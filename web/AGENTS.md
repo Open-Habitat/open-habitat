@@ -16,7 +16,10 @@ and open menus stay in the owning component. History is never persisted in
 browser storage, and no database library is added. The UI is in Finnish and
 English (below) and desktop-first. Keyboard shortcuts must work on a Finnish keyboard, the one its
 users type on: match `event.code`, and never require a dead-key character
-such as `` ` ``, `´` or `~` (Ctrl+` could not be typed there). `design-system/AGENTS.md` holds the visual decisions and the
+such as `` ` ``, `´` or `~` (Ctrl+` could not be typed there). A global
+shortcut leaves alone keys typed into the browser terminal
+(`.ah-terminal-surface`) and the server browser's picture (`.sb-viewer`):
+those belong to the remote program, which has shortcuts of its own. `design-system/AGENTS.md` holds the visual decisions and the
 token source, and `src/components/` holds the production components that both
 the app and Storybook import, so a story shows states of the real component
 rather than a copy of it.
