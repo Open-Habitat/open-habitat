@@ -1,15 +1,19 @@
 // node scripts/check-landing.mjs <site-dir> <shots-dir> [<path>...]
 // Serves a built site (dist/) on 127.0.0.1 and opens each path (default /)
-// in Chromium at 1440 and 390 px. It scrolls the whole page, opens Show work
-// in a screen, presses Copy on the install prompt and reads the clipboard,
-// pauses and resumes the browser row's live demo (play must continue from the
-// paused frame, in the same iframe), turns the wheel over the demo and over
-// every screen (the page must scroll, nothing scrolls on its own), and checks
-// that under reduced motion the demo starts on its poster and plays on
-// request. It fails on a console error or warning, an uncaught exception, a
-// failed or 4xx/5xx request, any request to another origin, a broken image or
-// sideways scrolling. Screenshots go down the page and of the demo.
-// Playwright comes from web/node_modules, or PROTO_WEB=<dir with
+// in Chromium at 1440 and 390 px. The feature rows' live demos: no scene
+// loads before its demo comes into view; each one loads and plays when it
+// does, in an iframe sandboxed to scripts that takes no pointer events, while
+// every other demo is paused; it pauses and resumes from the paused frame in
+// the same iframe; the wheel over it scrolls the page; scrolling away pauses
+// it; and while the whole page is scrolled no more than one plays. Then it
+// opens Show work in a screen, presses Copy on the install prompt and reads
+// the clipboard, and turns the wheel over every screen (the page must scroll,
+// nothing scrolls on its own). Under reduced motion every demo stays on its
+// poster with no scene until play is pressed, and scrolling to the next one
+// starts nothing. It fails on a console error or warning, an uncaught
+// exception, a failed or 4xx/5xx request, any request to another origin, a
+// broken image or sideways scrolling. Screenshots go down the page and of
+// each demo. Playwright comes from web/node_modules, or PROTO_WEB=<dir with
 // package.json and node_modules>. Exits 1 with the list of failures.
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -66,6 +70,12 @@ async function wheelScrolls(page, loc) {
   return (await scrollY(page)) - y0 >= 200;
 }
 
+// Each demo's control reflects the state its scene answered with.
+const demoState = (page) => page.$$eval('.demo', (figs) => figs.map((f) => ({ frame: !!f.querySelector('.demo-frame'), playing: f.querySelector('.demo-ctl')?.dataset.paused === 'false', t: Number(f.dataset.t) })));
+const playingCount = async (page) => (await demoState(page)).filter((d) => d.playing).length;
+// Brings a demo to the middle of the viewport, as a reader scrolling to it would.
+const toDemo = (page, k) => page.locator('.demo').nth(k).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+
 const browser = await chromium.launch();
 for (const p of paths.length ? paths : ['/']) {
   for (const width of [1440, 390]) {
@@ -75,13 +85,55 @@ for (const p of paths.length ? paths : ['/']) {
     const page = await ctx.newPage();
     watch(page, tag);
     await page.goto(origin + p, { waitUntil: 'load' });
+    await page.waitForTimeout(500);
 
-    // The whole page, step by step, so every lazy image loads.
-    const height = await page.evaluate(() => document.documentElement.scrollHeight);
-    for (let y = 0; y < height; y += 600) {
-      await page.evaluate((v) => window.scrollTo(0, v), y);
-      await page.waitForTimeout(40);
+    // The live demos, one by one from the top.
+    const demos = await page.locator('.demo').count();
+    if (demos < 1) fail(`${tag}: no demos on the page`);
+    if ((await page.locator('.demo-frame').count()) !== 0) fail(`${tag}: a demo scene loaded before it came into view`);
+    for (let k = 0; k < demos; k++) {
+      const dt = `${tag} demo ${k + 1}`;
+      const fig = page.locator('.demo').nth(k), ctl = fig.locator('.demo-ctl'), fr = fig.locator('.demo-frame');
+      if ((await demoState(page)).slice(k).some((d) => d.frame)) fail(`${dt}: loaded before it came into view`);
+      await toDemo(page, k);
+      await page.waitForTimeout(1800);
+      const st = await demoState(page);
+      if ((await fr.count()) !== 1) { fail(`${dt}: ${await fr.count()} iframes once in view`); continue; }
+      if ((await fr.getAttribute('sandbox')) !== 'allow-scripts') fail(`${dt}: the sandbox is "${await fr.getAttribute('sandbox')}"`);
+      if ((await fr.evaluate((e) => getComputedStyle(e).pointerEvents)) !== 'none') fail(`${dt}: the iframe takes pointer events`);
+      if (!st[k].playing) fail(`${dt}: not playing once in view`);
+      const others = st.map((d, i) => (i !== k && d.playing ? i + 1 : 0)).filter(Boolean);
+      if (others.length) fail(`${dt}: demo(s) ${others.join(', ')} play at the same time`);
+      await fig.screenshot({ path: path.join(shots, `${tag}-demo-${k + 1}.png`) });
+      // Pause holds the frame; play continues from it, in the same iframe.
+      await ctl.click();
+      await page.waitForTimeout(400);
+      if ((await ctl.getAttribute('data-paused')) !== 'true') fail(`${dt}: did not pause`);
+      const tp = Number(await fig.getAttribute('data-t'));
+      await page.waitForTimeout(800);
+      const handle = await fr.elementHandle();
+      await ctl.click();
+      await page.waitForTimeout(300);
+      const tq = Number(await fig.getAttribute('data-t'));
+      if ((await ctl.getAttribute('data-paused')) !== 'false') fail(`${dt}: did not play again`);
+      if (!(tq >= tp && tq - tp < 0.6)) fail(`${dt}: play did not continue from the paused frame (${tp} → ${tq} s)`);
+      if (!(await handle.evaluate((e) => e.isConnected)) || (await fr.count()) !== 1) fail(`${dt}: the iframe was replaced`);
+      if (!(await wheelScrolls(page, fig.locator('.demo-box')))) fail(`${dt}: the wheel over it did not scroll the page`);
     }
+    // Scrolled away from every demo, none plays.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(600);
+    if (await playingCount(page)) fail(`${tag}: a demo plays with none in view`);
+
+    // The whole page, step by step, so every lazy image loads; never more than one demo plays.
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    let most = 0;
+    for (let y = 0; y < height; y += 300) {
+      await page.evaluate((v) => window.scrollTo(0, v), y);
+      await page.waitForTimeout(250);
+      most = Math.max(most, await playingCount(page));
+    }
+    if (most > 1) fail(`${tag}: ${most} demos played at once while scrolling`);
     await page.waitForLoadState('networkidle');
     if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) fail(`${tag}: the page scrolls sideways`);
     const broken = await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.getAttribute('src')));
@@ -111,35 +163,6 @@ for (const p of paths.length ? paths : ['/']) {
     const clip = await page.evaluate(() => navigator.clipboard.readText());
     if (!clip.startsWith('Please install Open Habitat') || !clip.includes('docs/operations.md')) fail(`${tag}: Copy put "${clip}" on the clipboard`);
 
-    // The live demo: one iframe sandboxed to scripts, taking no pointer events.
-    const fr = page.locator('.demo-frame');
-    if ((await fr.count()) !== 1) fail(`${tag}: ${await fr.count()} demo iframes`);
-    else {
-      if ((await fr.getAttribute('sandbox')) !== 'allow-scripts') fail(`${tag}: the demo's sandbox is "${await fr.getAttribute('sandbox')}"`);
-      if ((await fr.evaluate((e) => getComputedStyle(e).pointerEvents)) !== 'none') fail(`${tag}: the demo iframe takes pointer events`);
-      await page.locator('.demo').scrollIntoViewIfNeeded();
-      await page.waitForTimeout(1500);
-      if (!(await wheelScrolls(page, page.locator('.demo-box')))) fail(`${tag}: the wheel over the demo did not scroll the page`);
-      await page.locator('.demo').scrollIntoViewIfNeeded();
-      await page.waitForTimeout(300);
-      await page.locator('.demo').screenshot({ path: path.join(shots, `${tag}-demo.png`) });
-      // Pause holds the frame; play continues from it, in the same iframe.
-      const ctl = page.locator('.demo-ctl');
-      if ((await ctl.getAttribute('data-paused')) !== 'false') fail(`${tag}: the demo is not playing`);
-      await ctl.click();
-      await page.waitForTimeout(400);
-      if ((await ctl.getAttribute('data-paused')) !== 'true') fail(`${tag}: the demo did not pause`);
-      const tp = Number(await page.locator('.demo').getAttribute('data-t'));
-      await page.waitForTimeout(800);
-      const handle = await fr.elementHandle();
-      await ctl.click();
-      await page.waitForTimeout(300);
-      const tq = Number(await page.locator('.demo').getAttribute('data-t'));
-      if ((await ctl.getAttribute('data-paused')) !== 'false') fail(`${tag}: the demo did not play again`);
-      if (!(tq >= tp && tq - tp < 0.6)) fail(`${tag}: play did not continue from the paused frame (${tp} → ${tq} s)`);
-      if (!(await handle.evaluate((e) => e.isConnected)) || (await fr.count()) !== 1) fail(`${tag}: the demo iframe was replaced`);
-    }
-
     // The wheel over every feature screen scrolls the page (desktop: screens sit beside the text).
     if (width > 900)
       for (let k = 0, n = await page.locator('.b-scr').count(); k < n; k++)
@@ -147,7 +170,7 @@ for (const p of paths.length ? paths : ['/']) {
 
     // Screenshots down the page.
     const h = await page.evaluate(() => document.documentElement.scrollHeight);
-    const n = Math.min(14, Math.ceil(h / vh));
+    const n = Math.min(16, Math.ceil(h / vh));
     for (let i = 0; i < n; i++) {
       await page.evaluate((y) => window.scrollTo(0, y), Math.round((i * (h - vh)) / Math.max(1, n - 1)));
       await page.waitForTimeout(250);
@@ -155,21 +178,35 @@ for (const p of paths.length ? paths : ['/']) {
     }
     await ctx.close();
 
-    // Reduced motion: the demo starts on its poster, and play starts the scene.
+    // Reduced motion: every demo stays on its poster until play is pressed,
+    // and moving on to the next demo starts nothing.
     const rctx = await browser.newContext({ viewport: { width, height: vh }, reducedMotion: 'reduce' });
     const rp = await rctx.newPage();
     watch(rp, `${tag} reduced`);
     await rp.goto(origin + p, { waitUntil: 'load' });
-    const ctl = rp.locator('.demo-ctl');
-    if (await ctl.count()) {
-      await ctl.scrollIntoViewIfNeeded();
-      await rp.waitForTimeout(300);
-      if ((await rp.locator('.demo-frame').count()) !== 0 || !(await rp.locator('.demo-poster').isVisible())) fail(`${tag} reduced: the demo does not start on its poster`);
-      if ((await ctl.getAttribute('data-paused')) !== 'true') fail(`${tag} reduced: the control does not offer play`);
+    const rd = await rp.locator('.demo').count();
+    for (let k = 0; k < rd; k++) {
+      await toDemo(rp, k);
+      await rp.waitForTimeout(600);
+      if ((await rp.locator('.demo-frame').count()) !== 0 || !(await rp.locator('.demo-poster').nth(k).isVisible())) fail(`${tag} reduced: demo ${k + 1} does not stay on its poster`);
+      if ((await rp.locator('.demo-ctl').nth(k).getAttribute('data-paused')) !== 'true') fail(`${tag} reduced: demo ${k + 1}'s control does not offer play`);
+    }
+    if (rd) {
+      const ctl = rp.locator('.demo-ctl').nth(0);
+      await toDemo(rp, 0);
       await ctl.click();
       await rp.waitForTimeout(1500);
       if ((await rp.locator('.demo-frame').count()) !== 1 || (await ctl.getAttribute('data-paused')) !== 'false') fail(`${tag} reduced: play did not start the scene`);
-    } else fail(`${tag} reduced: no demo control`);
+      if (rd > 1) {
+        await toDemo(rp, 1);
+        await rp.waitForTimeout(800);
+        if ((await ctl.getAttribute('data-paused')) !== 'true') fail(`${tag} reduced: the demo kept playing out of view`);
+        if ((await rp.locator('.demo-frame').count()) !== 1 || (await playingCount(rp))) fail(`${tag} reduced: the next demo started by itself`);
+        await toDemo(rp, 0);
+        await rp.waitForTimeout(800);
+        if (await playingCount(rp)) fail(`${tag} reduced: the demo started again by itself`);
+      }
+    } else fail(`${tag} reduced: no demo`);
     await rctx.close();
   }
 }
