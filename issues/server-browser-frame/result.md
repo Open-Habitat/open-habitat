@@ -1,5 +1,85 @@
 # Tulokset
 
+## Toteutus kierroksen 4 mukaan (28.11.2026)
+
+Testattavana. Selain avautuu oikeaan paneeliin (`ViewSplit`) minkä tahansa
+sivun viereen ja levenee keskustelun yli, kun ohjaat. Kuvassa on koko
+etä-Chromen ikkuna omine välilehtineen, osoiteriveineen, historioineen ja
+kirjanmerkkeineen. Habitatin palkissa ovat *Oma selain*, vuorosiru,
+puhelimen näppäimistöpainike ohjatessa, ⋯ sekä **Valmis** (sinä ohjaat) tai
+× (agentti ohjaa). Kierrosten 2–3 välilehtipalkkia, kioskitilaa,
+osoitearkkia, historialukijaa ja kirjanmerkkejä ei rakennettu.
+
+### Näin kokeilet testikoneella
+
+1. Asenna tämä versio ja kytke Asetukset › Kokeelliset › *Oma selain*
+   päälle. Avaa sivupalkin **Oma selain**.
+2. Katso, että paneeli on oikealla ja kuvassa näkyy Chromen oma
+   välilehtirivi ja osoiterivi. Palkissa ei ole välilehtiä eikä *Ota
+   ohjaus* -painiketta.
+3. Klikkaa kuvaa: ohjaus siirtyy sinulle, kehys muuttuu yhtenäiseksi ja
+   paneeli levenee. *Keskustelu*-reuna kaventaa sen takaisin.
+4. Kokeile Chromen omia ohjaimia kuvassa: välilehden +, ×, osoiterivi,
+   ←, ↻. Pikanäppäimet: Ctrl+H historia, Ctrl+Shift+O kirjanmerkit,
+   Ctrl+Shift+B kirjanmerkkipalkki (Macilla ⌃H, ⇧⌘O ja ⇧⌘B). ⌘T, ⌘W ja ⌘N
+   jäävät omalle selaimellesi.
+5. Paina ⌘W tai Ctrl+W ohjatessasi: selain kysyy ensin, eikä Habitat
+   sulkeudu.
+6. Avaa ⋯: *Anna agentille ja jatka katsomista*, *Leikkaa* / *Kopioi* /
+   *Liitä* pikanäppäimineen, *Sulje selain*, lause agentin oikeuksista ja
+   pikanäppäinlause. Avaa sivulla kirjautumisen ponnahdusikkuna: ⋯:ssa
+   näkyy *Sulje ponnahdusikkuna* vain silloin, kun se on edessä.
+7. Liitä teksti ⌘V:llä: se kirjoitetaan sivulle näppäilyinä. Monirivinen
+   tai yli 1 000 merkin teksti ei mene, ja kuittauksessa on painike *Liitä
+   leikepöydän kautta*.
+8. Paina **Valmis**: selain palautuu agentille, etäkoneen leikepöytä
+   tyhjenee ja näkymä sulkeutuu. Sovellus sanoo *Agentti jatkaa.*
+9. Sulje kuvassa jokainen välilehti: Chrome sulkeutuu, ja Habitat sulkee
+   näkymän ja kertoo syyn.
+10. Puhelimella (390 px): palkki mahtuu yhdelle riville, ja
+    näppäimistöpainike avaa puhelimen näppäimistön, jonka merkit menevät
+    sivulle.
+
+Synteettinen todiste: `web/tests/server-browser.spec.ts` (paneeli, palkki,
+Valmis, ⋯, ponnahdusikkunan sulkeminen, viimeisen välilehden sulkeminen,
+puhelin, vierekkäisyys, a11y, selitystila) ja natiivina oikealla Xvnc:llä ja
+Chromella `server-browser-frame-native`, `-popup-native` ja
+`-keyboard-native` sekä Go:n `TestNativePopupIsMarkedAndFitted`.
+Fyysisellä Macilla tai Windowsilla ei ole tarkistettu, mitkä näppäimet
+oma selain päästää sivulle: laboratorio on Linux, ja Mac-kuvaus on
+ajettu katselimen alustavalinnalla.
+
+### Päätökset myöhempää katselmointia varten
+
+- Paneeli on ViewHostin, joten selain avautuu minkä tahansa sivun viereen,
+  ei vain keskustelun. Muu sivu vierii omana palstanaan selaimen vieressä.
+  Toisen kohteen (näkymän, tiedoston tai oppaan) avaaminen sulkee selaimen
+  näkymän ja antaa selaimen agentille, jos ohjaat.
+- Ponnahdusikkuna on sivu, jonka toinen sivu avasi omaan Chrome-ikkunaansa
+  (`openerId` ja eri ikkuna). Linkin uusi välilehti ja oma uusi ikkuna eivät
+  ole ponnahdusikkunoita. Sopimukseen tuli valinnainen `popup: true`.
+- Uusi ponnahdusikkuna sovitetaan näyttöön, kun status luetaan seuraavan
+  kerran (enintään noin 1,5 s, kun näkymä tai sivupalkki on auki).
+  Erillistä taustakyselyä ei tehty.
+- *Sulje selain* toimii ilman varmistusta kuten tuotannossa. Prototyypin
+  `window.confirm` jäi pois.
+- Viimeisen välilehden viesti näytetään, kun selain pysähtyi itsestään
+  ohjatessasi tai yhden välilehden jäädessä. Muuten viesti on *Selain
+  sulkeutui* ilman syytä.
+- Puhelimen näppäimistön kenttä ottaa vastaan vain merkit, Backspacen ja
+  Enterin. Muut merkit kuin Latin-1/Latin Extended ja € hylätään, kuten
+  ⌘V:ssä.
+- Kun teksti ei mene näppäilyinä, *Liitä leikepöydän kautta* tarjotaan
+  vain painalluksena 15 sekunnin ajan. Teksti pysyy sen ajan selaimen
+  muistissa.
+- Kopio, jota oma selain ei antanut kirjoittaa, tarjotaan painikkeella
+  *Kopioi koneellesi* kuittauksessa.
+- Korjattu matkalla: kuvan klikkauksen toisto jätti noVNC:n
+  osoitinkaappauksen koko sivun päälle, jolloin seuraava klikkaus kuvan
+  ulkopuolella hukkui. Pikahaku (/ ja Ctrl+K) ja sivupalkin Alt+nuolet
+  eivät enää vie kuvaan kirjoitettuja näppäimiä. Macin ⇧⌘-kirjain lähtee
+  isona kirjaimena, joten Xvnc ei pudota Shiftiä.
+
 ### Jarin vastaukset kierrokseen 4 (28.11.2026)
 
 - Ponnahdusikkunan merkintä statusiin: **kyllä**.
