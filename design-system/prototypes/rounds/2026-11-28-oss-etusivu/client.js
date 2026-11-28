@@ -1,7 +1,6 @@
 // The page's browser half: the screens' interactions, the Copy button and the
 // feature rows' live demos. The page is rendered at build time; this script
 // holds no content.
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- Interactions inside the screens and sections (delegated) ----------
 document.addEventListener('click', (e) => {
@@ -44,61 +43,91 @@ document.addEventListener('click', (e) => {
 });
 
 // ---------- The feature rows' live demos (screens.mjs demo) ----------
-// A scene plays by itself in a loop once loaded. Its iframe is made only when
-// the demo comes into view, and only one scene plays at a time: the demo most
-// in view (at least a third of it) plays, every other one is paused and keeps
-// its frame, so scrolling back continues where it stopped. The control sends
-// {scenecast:'pause'|'play'} and shows the state the scene answers with
-// (accepted only from that scene's own window). A demo the reader paused
-// stays paused until they press play, and pressing play on a demo makes it the
-// one that plays. Under reduced motion every demo shows its poster until the
-// reader presses play, and nothing starts by itself.
+// Every demo starts on its poster with a play button. Play makes the scene's
+// iframe (sandboxed to allow-scripts, no same origin, no pointer events, so
+// the wheel over it scrolls the page) and sends it {scenecast:'play'}; the
+// corner button sends 'pause' and 'play', and the frame shows the state the
+// scene answers with ({scenecast:'state', playing, t, duration}, accepted only
+// from that iframe's own window), so play continues from the paused frame.
+// Only one demo plays: playing one pauses the one that played, and a demo that
+// leaves the screen pauses. Full screen is the frame's own requestFullscreen()
+// (Esc is the browser's way out), offered only where the page may go full
+// screen. While focus is in a frame, Space or K plays and pauses and F toggles
+// full screen.
+const canFs = () => !!(document.fullscreenEnabled ?? document.webkitFullscreenEnabled) && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
 const demos = [...document.querySelectorAll('[data-demo]')].map((fig) => {
-  const box = fig.querySelector('.demo-box'), btn = fig.querySelector('.demo-ctl');
-  const d = { fig, box, btn, frame: null, ratio: 0, held: reduced(), chosen: false, want: false };
+  const box = fig.querySelector('.demo-box'), big = box.querySelector('.demo-big'), toggle = box.querySelector('.demo-toggle'), fsBtn = box.querySelector('.demo-fs');
+  const d = { fig, box, frame: null, playing: false, want: false };
   const send = (m) => d.frame?.contentWindow?.postMessage({ scenecast: m }, '*');
-  const show = (playing) => { btn.dataset.paused = String(!playing); btn.setAttribute('aria-label', playing ? 'Pause the demo' : 'Play the demo'); };
-  // Play or pause; the iframe is made on the first play.
-  d.set = (on) => {
-    d.want = on;
-    if (!d.frame) {
-      if (!on) return;
-      const f = (d.frame = document.createElement('iframe'));
-      f.className = 'demo-frame'; f.src = fig.dataset.demo; f.title = fig.querySelector('.demo-poster').alt; f.setAttribute('sandbox', 'allow-scripts'); f.tabIndex = -1;
-      f.addEventListener('load', () => send(d.want ? 'play' : 'pause'), { once: true });
-      box.insertBefore(f, btn);
-      show(true);
-      return;
-    }
-    send(on ? 'play' : 'pause');
+  d.show = () => {
+    box.dataset.state = d.playing ? 'playing' : d.frame ? 'paused' : 'idle';
+    toggle.setAttribute('aria-label', d.playing ? 'Pause the demo' : 'Play the demo');
   };
-  addEventListener('message', (e) => { if (!d.frame || e.source !== d.frame.contentWindow || !e.data || e.data.scenecast !== 'state') return; show(!!e.data.playing); fig.dataset.t = e.data.t; });
-  show(false);
-  btn.hidden = false;
-  btn.addEventListener('click', () => {
-    if (btn.dataset.paused === 'true') { d.held = false; d.chosen = true; pick(d); } else { d.held = true; d.chosen = false; d.set(false); }
+  d.play = () => {
+    for (const o of demos) if (o !== d && o.want) o.pause();
+    d.want = true;
+    if (d.frame) return send('play');
+    const f = (d.frame = document.createElement('iframe'));
+    f.className = 'demo-frame'; f.src = fig.dataset.demo; f.title = box.querySelector('.demo-poster').alt; f.setAttribute('sandbox', 'allow-scripts'); f.tabIndex = -1;
+    f.addEventListener('load', () => send(d.want ? 'play' : 'pause'), { once: true });
+    box.querySelector('.demo-poster').after(f);
+    d.playing = true; // shown as playing until the scene answers
+    d.show();
+  };
+  d.pause = () => { d.want = false; if (d.frame) send('pause'); };
+  d.toggle = () => (d.want ? d.pause() : d.play());
+  d.fs = () => {
+    if (!canFs()) return;
+    const r = fsElement() === box ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (box.requestFullscreen || box.webkitRequestFullscreen).call(box);
+    r?.catch?.(() => {}); // refused: the frame stays in the page
+  };
+  d.answer = (data) => { d.playing = !!data.playing; box.dataset.t = String(+data.t || 0); if (data.duration) box.dataset.duration = String(+data.duration); d.show(); };
+  if (!canFs()) fsBtn.hidden = true;
+  big.hidden = false;
+  big.addEventListener('click', () => {
+    d.play();
+    // The big button goes; keep keyboard focus in the frame.
+    toggle.focus({ preventScroll: true });
   });
+  toggle.addEventListener('click', d.toggle);
+  box.querySelector('.demo-hit').addEventListener('click', d.toggle);
+  fsBtn.addEventListener('click', d.fs);
+  box.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
+    if (e.key === 'k' || e.key === 'K' || e.key === ' ') { e.preventDefault(); d.toggle(); }
+    else if ((e.key === 'f' || e.key === 'F') && canFs()) { e.preventDefault(); d.fs(); }
+  });
+  d.show();
   return d;
 });
-// The demo that should play: the one the reader just pressed play on, else the
-// one most in view that the reader has not paused.
-function pick(chosen) {
-  const best = chosen || demos.filter((d) => !d.held && d.ratio >= 1 / 3).sort((a, b) => b.ratio - a.ratio)[0];
-  for (const d of demos) {
-    if (d === best || !d.want) continue;
-    d.set(false);
-    d.chosen = false;
-    if (reduced()) d.held = true; // under reduced motion nothing starts again by itself
-  }
-  if (best && !best.want) best.set(true);
-}
 if (demos.length) {
+  addEventListener('message', (e) => {
+    const d = demos.find((x) => x.frame && e.source === x.frame.contentWindow);
+    if (d && e.data && e.data.scenecast === 'state') d.answer(e.data);
+  });
+  const onFs = () => {
+    const fe = fsElement();
+    for (const d of demos) {
+      const on = fe === d.box;
+      if (on === d.box.hasAttribute('data-fs')) continue;
+      d.box.toggleAttribute('data-fs', on);
+      d.box.querySelector('.demo-fs').setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
+      if (on) d.box.querySelector('.demo-big:not([hidden]), .demo-toggle')?.focus({ preventScroll: true });
+    }
+    // A demo in full screen is the one that plays; the rest pause.
+    const cur = demos.find((d) => d.box === fe);
+    if (cur) for (const d of demos) if (d !== cur && d.want) d.pause();
+  };
+  document.addEventListener('fullscreenchange', onFs);
+  document.addEventListener('webkitfullscreenchange', onFs);
+  // A playing demo that leaves the screen pauses (not while it fills the screen).
   const io = new IntersectionObserver((entries) => {
-    for (const e of entries) demos.find((d) => d.box === e.target).ratio = e.isIntersecting ? e.intersectionRatio : 0;
-    // The playing demo keeps playing while it is well in view and either the reader chose it or no other demo is more in view.
-    const cur = demos.find((d) => d.want);
-    if (cur && cur.ratio >= 1 / 3 && (cur.chosen || !demos.some((d) => d !== cur && !d.held && d.ratio > cur.ratio))) return;
-    pick();
-  }, { threshold: [0, 1 / 3, 0.5, 2 / 3, 1] });
+    for (const e of entries) {
+      const d = demos.find((x) => x.box === e.target);
+      if (d.want && e.intersectionRatio < 0.2 && !fsElement()) d.pause();
+    }
+  }, { threshold: [0, 0.2] });
   for (const d of demos) io.observe(d.box);
 }

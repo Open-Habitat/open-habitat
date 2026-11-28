@@ -27,32 +27,37 @@ the page is Päivä whatever the theme menu on the documentation says.
 
 Five feature rows show a live demo: a self-contained HTML scene (nothing it
 loads may come from outside the file) in an iframe sandboxed to
-`allow-scripts` (no same origin), over its poster. The iframe is made only
-when its demo comes into view, and only the demo most in view plays; the
-others are paused, because five scenes running at once would load the whole
-page's worth of animation on every reader. The iframe takes no pointer
-events, so the wheel over it scrolls the page; the page's control talks to it
-by `postMessage` (`{scenecast:'pause'|'play'}`, answered by
-`{scenecast:'state', playing, t, duration}`, accepted only from that iframe's
-window). Under reduced motion every poster shows until the reader presses
-play, and nothing starts by itself.
+`allow-scripts` (no same origin), over its poster. A demo starts on its
+poster with a play button and the scene's length (`DEMOS` in `screens.mjs`
+carries it, so the page needs no scene to show it), and the iframe is made
+only when the reader presses play, so a reader who never plays loads no
+scene. Only one demo plays: playing one pauses the one that played, and a
+demo that leaves the screen pauses, because several scenes running at once
+would load the whole page's worth of animation on every reader. The iframe
+takes no pointer events, so the wheel over it scrolls the page; the page's
+buttons talk to it by `postMessage` (`{scenecast:'pause'|'play'}`, answered
+by `{scenecast:'state', playing, t, duration}`, accepted only from that
+iframe's window). Full screen is the frame element's own
+`requestFullscreen()`, and its button is left out where the page may not go
+full screen.
 
 The page's binary assets (images, the demo scene and its poster) are not in
 the round. The workers that make them leave them in `$ETUSIVU_ASSETS`,
 outside git, as `<id>/<name>`; `ETUSIVU_ASSETS=<dir> node
 scripts/sync-landing-assets.mjs` copies exactly the files the page uses into
-`public/landing/<id>/` (served as `/landing/<id>/<name>`) and removes files it
-no longer uses, and `--check` only reports. The conductor reviews each file at
-full size and commits `public/landing/` by hand. The build fails, listing the
-files, while an asset the page uses is missing there. `node
+`public/landing/<id>/` (served as `/landing/<id>/<name>`) and removes files
+it no longer uses, and `--check` only reports. The conductor reviews each
+file at full size and commits `public/landing/` by hand. The build fails,
+listing the files, while an asset the page uses is missing there. `node
 scripts/check-landing.mjs dist <shots>` serves a build and checks `/` at 1440
 and 390 px: it scrolls the page, opens Show work, presses Copy and reads the
-clipboard, brings each demo into view (it loads then and not before, plays
-while the others are paused, pauses and resumes from the paused frame in the
-same iframe), checks that no more than one demo plays while the page is
-scrolled, turns the wheel over the demos and the screens, checks the
-reduced-motion posters, and fails on a console error or warning, a failed
-request, a request to another origin, a broken image or sideways scrolling.
+clipboard, plays each demo from its poster (no scene before play; pause and
+resume from the paused frame in the same iframe; playing another pauses the
+first; full screen opens and closes; leaving the screen pauses), checks that
+no more than one demo plays while the page is scrolled, turns the wheel over
+the demos and the screens, checks reduced motion and touch, and fails on a
+console error or warning, a failed request, a request to another origin, a
+broken image or sideways scrolling.
 
 What a shared link shows is in `src/share.ts`: the site's description and
 one share image for every page, which the front page's head and the

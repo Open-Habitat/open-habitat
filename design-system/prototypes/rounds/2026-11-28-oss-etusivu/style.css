@@ -131,20 +131,53 @@
 /* The phone screen's feed keeps its newest messages in view without scrolling on its own. */
 .j-page [data-block="alice-07-lunch-phone"] .lp-feed { overflow: hidden; }
 
-/* ===================== The live demo in the browser row ===================== */
+/* ===================== The feature rows' live demos (screens.mjs demo) =====================
+   The poster with a frosted glass play button and the scene's length; once it
+   plays, a pause/play and a full-screen button in the corner that show on
+   hover, focus and pause (always on touch and in full screen). The circle
+   scales with the frame (a container unit), and its SVG covers the circle, so
+   the triangle keeps its 40 %. */
 .demo { margin: 0; }
-.demo-box { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--ah-line); border-radius: 14px; overflow: hidden; background: var(--ah-sunken); box-shadow: var(--ah-shadow-app); }
+.demo-box { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--ah-line); border-radius: 14px; overflow: hidden; background: #0d1210; box-shadow: var(--ah-shadow-app); color: var(--ah-ink); isolation: isolate; container-type: inline-size; }
 .demo-poster, .demo-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .demo-poster { object-fit: cover; }
 .demo-frame { pointer-events: none; background: transparent; }
-.demo-ctl { position: absolute; right: 12px; bottom: 12px; z-index: 2; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(10, 10, 10, .72); color: #fff; cursor: pointer; transition: background-color 150ms ease-out; }
-.demo-ctl:hover { background: rgba(10, 10, 10, .86); }
-.demo-ctl:focus-visible { outline: 2px solid var(--ah-focus); outline-offset: 2px; }
-.demo-i-pause { width: 12px; height: 14px; border-left: 4px solid currentColor; border-right: 4px solid currentColor; }
-.demo-i-play svg { width: 18px; height: 18px; margin-left: 2px; }
-.demo-ctl[data-paused="false"] .demo-i-play, .demo-ctl[data-paused="true"] .demo-i-pause { display: none; }
+.demo-hit { position: absolute; inset: 0; z-index: 1; cursor: pointer; }
+.demo-box[data-state="idle"] :is(.demo-hit, .demo-corner) { display: none; }
+.demo-box button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px var(--ah-accent); }
+
+.demo-big { position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: var(--ah-ink); cursor: pointer; }
+.demo-big[hidden], .demo-box:not([data-state="idle"]) .demo-big { display: none; }
+.demo-big-i { display: grid; place-items: center; width: clamp(56px, 12cqi, 88px); height: clamp(56px, 12cqi, 88px); border-radius: 50%; background: rgba(255, 255, 255, .78); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 8px 28px rgba(8, 14, 10, .22), 0 1px 3px rgba(8, 14, 10, .16); transition: transform 180ms cubic-bezier(.23, 1, .32, 1), background-color 180ms ease-out, box-shadow 180ms ease-out; }
+.demo-big-i svg { display: block; width: 100%; height: 100%; }
+.demo-big:hover .demo-big-i { transform: scale(1.04); background: rgba(255, 255, 255, .9); box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 10px 32px rgba(8, 14, 10, .26), 0 1px 3px rgba(8, 14, 10, .16); }
+.demo-big:active .demo-big-i { transform: scale(.97); }
+.demo-big:focus-visible { outline: none; box-shadow: none; }
+.demo-big:focus-visible .demo-big-i { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px var(--ah-accent); }
+.demo-len { padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, .78); color: var(--ah-ink); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font: 500 13px var(--ah-mono); font-variant-numeric: tabular-nums; }
+
+.demo-corner { position: absolute; z-index: 2; right: 12px; bottom: 12px; display: flex; gap: 8px; opacity: 0; transform: translateY(4px); transition: opacity 180ms ease-out, transform 180ms ease-out; }
+.demo-box:is(:hover, :focus-within, [data-fs], [data-state="paused"]) .demo-corner { opacity: 1; transform: none; }
+@media (hover: none) { .demo-corner { opacity: 1; transform: none; } }
+.demo-btn { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .78); color: var(--ah-ink); cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: background-color 150ms ease-out, transform 120ms ease-out; }
+.demo-btn:hover { background: rgba(255, 255, 255, .92); }
+.demo-btn:active { transform: scale(.95); }
+.demo-btn svg { display: block; width: 100%; height: 100%; }
+.demo-btn[hidden] { display: none; }
+.demo-box[data-state="playing"] .demo-i-play, .demo-box:not([data-state="playing"]) .demo-i-pause, .demo-box[data-fs] .demo-i-fs, .demo-box:not([data-fs]) .demo-i-fs-exit { display: none; }
+
+/* Full screen: the box fills the screen, letterboxed; the scene scales itself. */
+.demo-box:fullscreen { box-sizing: border-box; aspect-ratio: auto; width: 100vw; height: 100vh; border: 0; border-radius: 0; background: #000; }
+.demo-box:-webkit-full-screen { aspect-ratio: auto; width: 100vw; height: 100vh; border: 0; border-radius: 0; background: #000; }
+.demo-box[data-fs] .demo-poster { object-fit: contain; }
+.demo-box[data-fs] .demo-btn { width: 48px; height: 48px; }
+.demo-box[data-fs] .demo-big-i { width: 96px; height: 96px; }
 .demo figcaption { margin-top: 10px; font-size: 13.5px; color: var(--ah-ink-2); }
-@media (max-width: 640px) { .demo-ctl { width: 32px; height: 32px; right: 8px; bottom: 8px; } .demo-i-pause { width: 10px; height: 12px; border-width: 0 3px; } }
+@media (max-width: 640px) { .demo-btn { width: 34px; height: 34px; } .demo-corner { right: 8px; bottom: 8px; } }
+@media (prefers-reduced-motion: reduce) {
+  .demo-box *, .demo-box *::before { transition: none !important; }
+  .demo-big:is(:hover, :active) .demo-big-i, .demo-btn:active { transform: none; }
+}
 
 /* The release line's caveat under the hero's buttons. */
 .pg .j-hero .j-release { margin: 16px auto 0; max-width: 640px; font-size: 14px; color: var(--ah-muted); }
