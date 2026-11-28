@@ -215,7 +215,9 @@ export function useBrowserInstalled(
 
 /** The browser stopped while its view was open and nobody here stopped it:
  * Chrome exits when its last tab closes, so the view closes and says why.
- * A stop asked from this tab says so itself. */
+ * Only the person closes the last tab (the agent's close keeps one), so a
+ * stop while they drove, or with one tab left, is that; anything else is
+ * said without a reason. A stop asked from this tab says so itself. */
 function observe(status: BrowserStatus) {
   const before = state.status;
   const exited =
@@ -231,7 +233,10 @@ function observe(status: BrowserStatus) {
       ? {
           sheet: undefined,
           notice: {
-            kind: before.windows.length <= 1 ? "lastTab" : "exited",
+            kind:
+              before.control === "person" || before.windows.length <= 1
+                ? "lastTab"
+                : "exited",
             n: (state.notice?.n ?? 0) + 1,
           },
         }

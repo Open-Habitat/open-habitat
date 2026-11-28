@@ -81,7 +81,7 @@ export function railKeyboardDirection(event: KeyboardEvent): number {
   if (
     target instanceof Element &&
     target.closest(
-      '.ah-terminal-surface, iframe, .cm-editor, [role="dialog"], [role="menu"], [role="listbox"]',
+      '.ah-terminal-surface, .sb-viewer, iframe, .cm-editor, [role="dialog"], [role="menu"], [role="listbox"]',
     )
   )
     return 0;

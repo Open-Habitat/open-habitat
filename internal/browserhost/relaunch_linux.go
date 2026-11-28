@@ -26,10 +26,12 @@ import (
 // nothing during the first hour after it notices a new version, so relaunching
 // within that hour keeps the prompt from appearing.
 
+// relaunchSettle lets a package upgrade finish replacing Chrome's files
+// before the new program starts: dpkg renames them one at a time. A native
+// test shortens it, since a file's change time cannot be set back.
+var relaunchSettle = 2 * time.Minute
+
 const (
-	// relaunchSettle lets a package upgrade finish replacing Chrome's files
-	// before the new program starts: dpkg renames them one at a time.
-	relaunchSettle = 2 * time.Minute
 	// relaunchQuiet is how long nobody may have used the browser before a
 	// relaunch that nobody asked for. It is longer than the daemon's
 	// viewer touch, so an open viewer always counts as use.

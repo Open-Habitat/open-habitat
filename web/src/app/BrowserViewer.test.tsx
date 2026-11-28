@@ -295,3 +295,52 @@ it.each(["disconnect", "replacement", "unmount"])(
     }
   },
 );
+
+it("on a Mac, ⇧⌘ with a letter reaches the remote Linux Chrome as Ctrl+Shift with the capital", () => {
+  vi.stubGlobal("WebSocket", Socket);
+  const platform = Object.getOwnPropertyDescriptor(
+    Object.getPrototypeOf(navigator),
+    "platform",
+  );
+  Object.defineProperty(navigator, "platform", {
+    configurable: true,
+    get: () => "MacIntel",
+  });
+  try {
+    render(
+      <BrowserViewer
+        csrf="first"
+        status={{ ...status, control: "person" }}
+        busy={false}
+        onTake={async () => true}
+        onGiveBack={async () => true}
+        {...handlers}
+      />,
+    );
+    const client = connect();
+    client.viewOnly = false;
+    fireEvent.keyDown(screen.getByTestId("browser-viewer"), {
+      key: "B",
+      code: "KeyB",
+      metaKey: true,
+      shiftKey: true,
+    });
+    expect(
+      client.sendKey.mock.calls.map((c) => [c[0], c[2] ?? "press"]),
+    ).toEqual([
+      [0xffe3, true],
+      [0xffe1, true],
+      [0x42, "press"],
+      [0xffe1, false],
+      [0xffe3, false],
+    ]);
+  } finally {
+    delete (navigator as { platform?: string }).platform;
+    if (platform)
+      Object.defineProperty(
+        Object.getPrototypeOf(navigator),
+        "platform",
+        platform,
+      );
+  }
+});

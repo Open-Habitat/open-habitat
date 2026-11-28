@@ -84,7 +84,7 @@ for (const mac of [true, false]) {
       });
       const canvas = viewer.locator("canvas");
       await canvas.click();
-      await expect(page.getByTestId("browser-sheet")).toHaveAttribute(
+      await expect(page.getByTestId("browser-view")).toHaveAttribute(
         "data-mode",
         "control",
       );
@@ -171,7 +171,7 @@ for (const mac of [true, false]) {
         await paste("äö€ abc");
         await expect.poll(() => values.text).toBe("äö€ abc");
       }
-      await page.clock.fastForward(6100);
+      await page.clock.fastForward(16100);
       await expect(page.getByTestId("browser-toast")).toBeEmpty();
       await paste("prefix😀");
       await expect(page.getByTestId("browser-toast")).toBeVisible();
@@ -191,7 +191,7 @@ for (const mac of [true, false]) {
       await paste("äö€ abc");
       await expect.poll(() => values.editable).toBe("äö€ abc");
       await page.keyboard.press("Tab");
-      await page.clock.fastForward(6100);
+      await page.clock.fastForward(16100);
       await expect(page.getByTestId("browser-toast")).toBeEmpty();
       await paste("first\nsecond");
       await expect(page.getByTestId("browser-toast")).toBeVisible();
@@ -199,10 +199,10 @@ for (const mac of [true, false]) {
       await expect.poll(() => values.multiline).toBe("!");
       await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Shift+Tab");
+      // A password pasted with the shortcut is typed as keystrokes, with no
+      // field of Habitat's own and no remote clipboard.
       const password = "pässÖÅ€@Łœǿ1";
-      await page.getByTestId("browser-clip-toggle").click();
-      await page.getByTestId("browser-paste-text").fill(password);
-      await page.getByTestId("browser-type-send").click();
+      await paste(password);
       await expect.poll(() => values.password).toBe(password);
       await canvas.focus();
       await key("ä", "Quote");
@@ -221,10 +221,8 @@ for (const mac of [true, false]) {
           await page.keyboard.press("CapsLock");
         }
         for (let i = 0; i < latin.length; i += 4) {
-          await page
-            .getByTestId("browser-paste-text")
-            .fill(latin.slice(i, i + 4));
-          await page.getByTestId("browser-type-send").click();
+          await canvas.focus();
+          await paste(latin.slice(i, i + 4));
           await expect
             .poll(() => values.text, {
               message: `through U+${(0xa0 + i).toString(16)}, CapsLock=${caps}`,

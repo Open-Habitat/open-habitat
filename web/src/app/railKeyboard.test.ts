@@ -150,6 +150,7 @@ describe("rail keyboard", () => {
   it("leaves terminal, editor, dialogs and composer lists alone", () => {
     for (const selector of [
       'class="ah-terminal-surface"',
+      'class="sb-viewer"',
       'class="cm-editor"',
       'role="dialog"',
       'role="menu"',

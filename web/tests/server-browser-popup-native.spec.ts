@@ -5,7 +5,7 @@ import { createHostTest, expect } from "./worker-host";
 
 const test = createHostTest(false, { BROWSER_HOST_LAB: "1" });
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
-test("feature popups can be switched, closed and close themselves", async ({
+test("feature popups are marked, fitted in front, closed from ⋯ and close themselves", async ({
   page,
 }) => {
   test.skip(!process.env.BROWSER_HOST_REAL_BROWSER, "requires Xvnc and Chrome");
@@ -24,7 +24,7 @@ test("feature popups can be switched, closed and close themselves", async ({
       </script>`);
     } else {
       res.end(`<!doctype html><title>Main fixture</title><h1>Main</h1><script>
-        document.onkeydown = e => { if(e.key==='p') window.open('/popup','flow','popup,width=400,height=300,left=100,top=100'); if(e.key==='b') window.open('about:blank#popup','blank-flow','popup,width=400,height=300,left=100,top=100'); if(e.key==='m') fetch('/event/main'); };
+        document.onkeydown = e => { if(e.key==='p') window.open('/popup','flow','popup,width=400,height=300,left=2000,top=100'); if(e.key==='b') window.open('about:blank#popup','blank-flow','popup,width=400,height=300,left=100,top=100'); if(e.key==='t') window.open('/tab','_blank'); if(e.key==='m') fetch('/event/main'); };
         window.onmessage = e => { if(e.origin===location.origin && e.data==='complete') fetch('/event/complete'); };
         window.onload = () => fetch('/event/ready');
       </script>`);
@@ -61,7 +61,7 @@ test("feature popups can be switched, closed and close themselves", async ({
     });
     const canvas = viewer.locator("canvas");
     await canvas.click();
-    await expect(page.getByTestId("browser-sheet")).toHaveAttribute(
+    await expect(page.getByTestId("browser-view")).toHaveAttribute(
       "data-mode",
       "control",
     );
@@ -69,97 +69,93 @@ test("feature popups can be switched, closed and close themselves", async ({
     await page.keyboard.type(`http://127.0.0.1:${addr.port}/`);
     await page.keyboard.press("Enter");
     await expect.poll(() => events.includes("ready")).toBe(true);
-    async function select(chip: ReturnType<typeof page.locator>) {
-      await chip.getByTestId("browser-window-select").click();
-      await expect(chip.getByTestId("browser-window-select")).toBeEnabled();
+    type Win = { id: string; title: string; popup?: true };
+    async function windows(): Promise<Win[]> {
+      return (await (await page.request.get("/api/v1/browser")).json()).windows;
     }
-    const list = page.getByTestId("browser-window-list");
-    const main = list.locator(".sb-window-chip").filter({
-      has: page
-        .getByTestId("browser-window-select")
-        .filter({ hasText: "Main fixture" }),
-    });
-    const popup = list.locator(".sb-window-chip").filter({
-      has: page
-        .getByTestId("browser-window-select")
-        .filter({ hasText: "Popup fixture" }),
-    });
-    await expect(main).toBeVisible();
-    await page.keyboard.press("p");
-    await expect(popup).toBeVisible();
-    await select(main);
-    await page.keyboard.press("m");
-    // Real X input must reach the main page, not the still-open popup.
-    await expect.poll(() => events.filter((e) => e === "main").length).toBe(1);
-    await select(popup);
-    await page.keyboard.press("v");
+    // Keys go to the picture, as after the person's click on the page;
+    // ⋯ keeps the focus once its menu has closed.
+    async function key(k: string) {
+      await page
+        .getByTestId("browser-viewer")
+        .locator("canvas")
+        .click({ position: { x: 300, y: 400 } });
+      await page.keyboard.press(k);
+    }
+    async function popupOffered() {
+      await page.getByTestId("browser-more").click();
+      const n = await page.getByTestId("browser-menu-close-popup").count();
+      await page.keyboard.press("Escape");
+      // The menu gives the focus back to ⋯ once it has closed.
+      await expect(page.getByTestId("browser-more")).toBeFocused();
+      return n === 1;
+    }
+    async function closePopup() {
+      await page.getByTestId("browser-more").click();
+      await page.getByTestId("browser-menu-close-popup").click();
+      await expect(page.getByTestId("browser-toast")).toHaveText(
+        "Ponnahdusikkuna suljettu.",
+      );
+    }
+    await expect
+      .poll(async () => (await windows()).map((w) => w.title))
+      .toEqual(["Main fixture"]);
+    const [main] = await windows();
+    expect(main.popup).toBeUndefined();
+    await expect.poll(popupOffered).toBe(false);
+    // A feature popup asked for outside the display: the host marks it and
+    // fits it in front, so keys reach it and ⋯ offers to close it.
+    await key("p");
+    await expect
+      .poll(async () =>
+        (await windows()).filter((w) => w.popup).map((w) => w.title),
+      )
+      .toEqual(["Popup fixture"]);
+    await expect.poll(popupOffered).toBe(true);
+    await key("v");
     await expect.poll(() => events.includes("popup")).toBe(true);
     if (process.env.OH_POPUP_CAPTURE) {
       await snapshot(page, `${process.env.OH_POPUP_CAPTURE}/popup`, {
         labOrigin: new URL(page.url()).origin,
       });
     }
-    await popup.getByTestId("browser-window-close").click();
-    await expect(popup).toHaveCount(0);
-    await page.keyboard.press("m");
-    await expect.poll(() => events.filter((e) => e === "main").length).toBe(2);
-    await page.keyboard.press("p");
-    await expect(popup).toBeVisible();
-    await select(popup);
-    await page.keyboard.press("c");
+    await closePopup();
+    await expect
+      .poll(async () => (await windows()).map((w) => w.id))
+      .toEqual([main.id]);
+    await expect.poll(popupOffered).toBe(false);
+    // The opener receives keys again.
+    await key("m");
+    await expect.poll(() => events.filter((e) => e === "main").length).toBe(1);
+    // An OAuth-style popup that closes itself after telling its opener.
+    await key("p");
+    await expect.poll(popupOffered).toBe(true);
+    await key("c");
     await expect.poll(() => events.includes("complete")).toBe(true);
-    await expect(popup).toHaveCount(0);
-    await page.keyboard.press("m");
-    await expect.poll(() => events.filter((e) => e === "main").length).toBe(3);
-    // A blank feature popup must not replace or hide its opener in status.
-    const mainID = await main.getAttribute("data-window");
-    await page.keyboard.press("b");
-    const blank = list.locator(".sb-window-chip").filter({
-      has: page
-        .getByTestId("browser-window-select")
-        .filter({ hasText: "about:blank#popup" }),
-    });
-    await expect(blank).toBeVisible();
-    const blankID = await blank.getAttribute("data-window");
-    if (!mainID || !blankID) throw new Error("missing window identity");
+    await expect.poll(popupOffered).toBe(false);
+    await key("m");
+    await expect.poll(() => events.filter((e) => e === "main").length).toBe(2);
+    // A blank feature popup is marked too, and does not replace or hide its
+    // opener in status.
+    await key("b");
     await expect
-      .poll(async () => {
-        const status = await (await page.request.get("/api/v1/browser")).json();
-        return status.windows.map((w: { id: string }) => w.id).sort();
-      })
-      .toEqual([mainID, blankID].sort());
-    await blank.getByTestId("browser-window-close").click();
-    await expect(blank).toHaveCount(0);
-    await expect(main).toHaveAttribute("data-window", mainID);
-    await page.keyboard.press("m");
-    await expect.poll(() => events.filter((e) => e === "main").length).toBe(4);
-    // Reproduce the reported singleton inventory without assuming how the
-    // opener disappeared: close it explicitly, leaving only its blank popup.
-    await page.keyboard.press("b");
-    await expect(blank).toBeVisible();
-    await main.getByTestId("browser-window-close").click();
-    await expect(main).toHaveCount(0);
-    await expect(list.locator(".sb-window-chip")).toHaveCount(1);
-    const solePopupID = await blank.getAttribute("data-window");
-    await blank.getByTestId("browser-window-close").click();
-    await expect(blank).toHaveCount(0);
-    await expect(list.locator(".sb-window-chip")).toHaveCount(1);
+      .poll(async () =>
+        (await windows()).map((w) => [w.id === main.id, !!w.popup]).sort(),
+      )
+      .toEqual([
+        [false, true],
+        [true, false],
+      ]);
+    await closePopup();
     await expect
-      .poll(async () => {
-        const status = await (await page.request.get("/api/v1/browser")).json();
-        return (
-          status.windows.length === 1 &&
-          status.windows[0].id !== solePopupID &&
-          status.windows[0].title === "about:blank"
-        );
-      })
-      .toBe(true);
-    // No selection click: the replacement must already receive X input.
-    await page.keyboard.press("Control+l");
-    await page.keyboard.type(`http://127.0.0.1:${addr.port}/`);
-    await page.keyboard.press("Enter");
-    await expect.poll(() => events.filter((e) => e === "ready").length).toBe(2);
-    await expect(main).toBeVisible();
+      .poll(async () => (await windows()).map((w) => w.id))
+      .toEqual([main.id]);
+    // A link's new tab shares its opener's window: no popup.
+    await key("t");
+    await expect.poll(async () => (await windows()).length).toBe(2);
+    expect((await windows()).some((w) => w.popup)).toBe(false);
+    await expect.poll(popupOffered).toBe(false);
+    await page.getByTestId("browser-more").click();
     await page.getByTestId("browser-stop").click();
   } finally {
     await new Promise<void>((resolve, reject) =>

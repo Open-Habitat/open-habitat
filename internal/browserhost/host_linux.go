@@ -199,10 +199,6 @@ type chromeProcess struct {
 	cmd  *exec.Cmd
 	done chan error
 	mux  *cdpMux
-	// path and id are the program Chrome runs, read once it has started
-	// (the launcher is a script that execs it).
-	path string
-	id   binaryID
 }
 
 func startChrome(cfg Config, display, cookie string, log *slog.Logger) (*chromeProcess, error) {
@@ -265,22 +261,21 @@ func (p *chromeProcess) close(log *slog.Logger) {
 
 // updated says whether the program at the running Chrome's path has been
 // replaced, whether one is there at all, and when it changed.
+// It reads the process afresh each time: the launcher is a script that execs
+// Chrome, so a read just after the start can still see the shell.
 func (p *chromeProcess) updated() (updated, installed bool, changed time.Time) {
 	if p.cmd == nil || p.cmd.Process == nil {
 		return false, false, time.Time{}
 	}
-	if p.path == "" {
-		path, id, err := runningBinary(p.cmd.Process.Pid)
-		if err != nil {
-			return false, false, time.Time{}
-		}
-		p.path, p.id = path, id
-	}
-	id, changed, err := installedBinary(p.path)
+	path, running, err := runningBinary(p.cmd.Process.Pid)
 	if err != nil {
 		return false, false, time.Time{}
 	}
-	return id != p.id, true, changed
+	id, changed, err := installedBinary(path)
+	if err != nil {
+		return false, false, time.Time{}
+	}
+	return id != running, true, changed
 }
 
 // relaunchIfDue relaunches Chrome for an update when relaunchDue says so.

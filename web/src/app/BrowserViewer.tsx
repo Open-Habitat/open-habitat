@@ -560,8 +560,12 @@ export default function BrowserViewer({
       if (mac && (kind === "copy" || kind === "command")) {
         e.preventDefault();
         e.stopPropagation();
+        // With Shift the letter's own keysym is the capital: Xvnc would
+        // lift Shift to type a small letter, and ⇧⌘B would arrive as Ctrl+B.
         const letter = shortcutLetter(e);
-        const k = letter ? keysymOfKey(letter) : keysymOfKey(e.key);
+        const k = letter
+          ? keysymOfKey(e.shiftKey ? letter.toUpperCase() : letter)
+          : keysymOfKey(e.key);
         if (k !== undefined) chord(k, e.shiftKey);
       }
     };

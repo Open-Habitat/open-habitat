@@ -158,6 +158,18 @@ it("leaves Ctrl+K to the terminal", () => {
   terminal.remove();
 });
 
+it("leaves every key on the server browser's picture to the remote page", () => {
+  mount();
+  const picture = document.createElement("section");
+  picture.className = "sb-viewer";
+  picture.tabIndex = 0;
+  document.body.append(picture);
+  fireEvent.keyDown(picture, { code: "KeyK", key: "k", ctrlKey: true });
+  fireEvent.keyDown(picture, { code: "Slash", key: "/" });
+  expect(screen.queryByTestId("switcher")).toBeNull();
+  picture.remove();
+});
+
 it("finds names at once, adds message hits, and Enter jumps to the shown sentence", async () => {
   mount();
   fireEvent.keyDown(window, { code: "KeyK", key: "k", ctrlKey: true });
