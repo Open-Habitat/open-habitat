@@ -39,7 +39,10 @@ buttons talk to it by `postMessage` (`{scenecast:'pause'|'play'}`, answered
 by `{scenecast:'state', playing, t, duration}`, accepted only from that
 iframe's window). Full screen is the frame element's own
 `requestFullscreen()`, and its button is left out where the page may not go
-full screen.
+full screen. The poster stays over the iframe until the scene's first
+`state` answer, which comes only once the scene has drawn its first frame,
+and then fades out (cut under reduced motion): before that the iframe shows a
+blank page and the unscaled stage, which read as a flash.
 
 The page's binary assets (images, the demo scene and its poster) are not in
 the round. The workers that make them leave them in `$ETUSIVU_ASSETS`,
@@ -51,7 +54,8 @@ file at full size and commits `public/landing/` by hand. The build fails,
 listing the files, while an asset the page uses is missing there. `node
 scripts/check-landing.mjs dist <shots>` serves a build and checks `/` at 1440
 and 390 px: it scrolls the page, opens Show work, presses Copy and reads the
-clipboard, plays each demo from its poster (no scene before play; pause and
+clipboard, plays each demo from its poster (no blank frame or jump in the
+frames painted as play is pressed; no scene before play; pause and
 resume from the paused frame in the same iframe; playing another pauses the
 first; full screen opens and closes; leaving the screen pauses), checks that
 no more than one demo plays while the page is scrolled, turns the wheel over

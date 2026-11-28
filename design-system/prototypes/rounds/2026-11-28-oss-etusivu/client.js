@@ -45,7 +45,13 @@ document.addEventListener('click', (e) => {
 // ---------- The feature rows' live demos (screens.mjs demo) ----------
 // Every demo starts on its poster with a play button. Play makes the scene's
 // iframe (sandboxed to allow-scripts, no same origin, no pointer events, so
-// the wheel over it scrolls the page) and sends it {scenecast:'play'}; the
+// the wheel over it scrolls the page) under the poster and sends it
+// {scenecast:'play'}. The poster stays on top until the scene's first answer:
+// before that the iframe paints a blank page, then the stage at full size
+// before it scales, then the scene's state before its first frame, which
+// showed as a flash. The scene answers only once it is ready and has drawn
+// its first frame; two frames later, so that frame is on the screen, the
+// poster fades out (CSS; no fade under reduced motion). The
 // corner button sends 'pause' and 'play', and the frame shows the state the
 // scene answers with ({scenecast:'state', playing, t, duration}, accepted only
 // from that iframe's own window), so play continues from the paused frame.
@@ -70,10 +76,19 @@ const demos = [...document.querySelectorAll('[data-demo]')].map((fig) => {
     if (d.frame) return send('play');
     const f = (d.frame = document.createElement('iframe'));
     f.className = 'demo-frame'; f.src = fig.dataset.demo; f.title = box.querySelector('.demo-poster').alt; f.setAttribute('sandbox', 'allow-scripts'); f.tabIndex = -1;
-    f.addEventListener('load', () => send(d.want ? 'play' : 'pause'), { once: true });
-    box.querySelector('.demo-poster').after(f);
+    f.addEventListener('load', () => {
+      send(d.want ? 'play' : 'pause');
+      setTimeout(d.reveal, 4000); // a scene that never answers still shows
+    }, { once: true });
+    box.dataset.loading = '';
+    box.querySelector('.demo-poster').before(f);
     d.playing = true; // shown as playing until the scene answers
     d.show();
+  };
+  d.reveal = () => {
+    if (!('loading' in box.dataset) || d.revealing) return;
+    d.revealing = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => delete box.dataset.loading));
   };
   d.pause = () => { d.want = false; if (d.frame) send('pause'); };
   d.toggle = () => (d.want ? d.pause() : d.play());
@@ -82,7 +97,7 @@ const demos = [...document.querySelectorAll('[data-demo]')].map((fig) => {
     const r = fsElement() === box ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (box.requestFullscreen || box.webkitRequestFullscreen).call(box);
     r?.catch?.(() => {}); // refused: the frame stays in the page
   };
-  d.answer = (data) => { d.playing = !!data.playing; box.dataset.t = String(+data.t || 0); if (data.duration) box.dataset.duration = String(+data.duration); d.show(); };
+  d.answer = (data) => { d.playing = !!data.playing; box.dataset.t = String(+data.t || 0); if (data.duration) box.dataset.duration = String(+data.duration); d.show(); d.reveal(); };
   if (!canFs()) fsBtn.hidden = true;
   big.hidden = false;
   big.addEventListener('click', () => {

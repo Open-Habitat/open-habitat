@@ -8,11 +8,13 @@
 // never more than one plays; full screen opens and closes (button and F);
 // Space/K play and pause from the keyboard; every button has a label; the
 // wheel over a demo scrolls the page; on a touch screen the corner buttons
-// show without hover. Then it opens Show work in a screen, presses Copy on
+// show without hover. Pressing play must not flash: the frames painted in
+// the first 700 ms (the screencast) show no blank frame and no change from
+// one frame to the next larger than a fade's step. Then it opens Show work in a screen, presses Copy on
 // the install prompt and reads the clipboard, and turns the wheel over every
 // screen (the page must scroll, nothing scrolls on its own). Under reduced
-// motion no demo loads a scene until play, play still plays, and the
-// frame's transitions are off. It fails on a console error or warning, an
+// motion no demo loads a scene until play, play still plays without a
+// blank frame, and the frame's transitions are off. It fails on a console error or warning, an
 // uncaught exception, a failed or 4xx/5xx request, any request to another
 // origin, a broken image or sideways scrolling. Screenshots go down the page
 // and of each demo. Playwright comes from web/node_modules, or
@@ -80,6 +82,64 @@ const playingCount = async (page) => (await demoState(page)).filter((d) => d.pla
 const toDemo = (page, k) => page.locator('.demo').nth(k).evaluate((e) => e.scrollIntoView({ block: 'center' }));
 const fsBox = (page) => page.evaluate(() => { const fe = document.fullscreenElement; return fe ? [...document.querySelectorAll('.demo-box')].indexOf(fe) : -1; });
 
+// The frames Chromium paints while pressing play: the demo box of every
+// screencast frame from just before the press to 700 ms after it, as a 48x27
+// grey thumbnail, decoded in a blank page of the same context.
+async function playFrames(ctx, page, fig) {
+  const box = await fig.locator('.demo-box').boundingBox();
+  const cdp = await ctx.newCDPSession(page);
+  const frames = [];
+  cdp.on('Page.screencastFrame', (f) => {
+    frames.push({ ts: f.metadata.timestamp, data: f.data });
+    cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+  });
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 80, maxWidth: 720, maxHeight: 720, everyNthFrame: 1 });
+  await page.waitForTimeout(200);
+  await fig.locator('.demo-big').click();
+  await page.waitForTimeout(700);
+  await cdp.send('Page.stopScreencast');
+  await cdp.detach();
+  const dec = await ctx.newPage();
+  const vw = page.viewportSize().width;
+  const px = await dec.evaluate(async ({ frames, box, vw }) => {
+    const c = new OffscreenCanvas(48, 27), g = c.getContext('2d', { willReadFrequently: true });
+    const out = [];
+    for (const f of frames) {
+      const bm = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${f.data}`)).blob());
+      const k = bm.width / vw;
+      g.drawImage(bm, (box.x + 3) * k, (box.y + 3) * k, (box.width - 6) * k, (box.height - 6) * k, 0, 0, 48, 27);
+      const d = g.getImageData(0, 0, 48, 27).data, grey = [];
+      for (let i = 0; i < d.length; i += 4) grey.push(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]);
+      out.push({ ts: f.ts, grey });
+    }
+    return out;
+  }, { frames, box, vw });
+  await dec.close();
+  return px;
+}
+// What a flash looks like in those frames: a blank frame (all light and flat),
+// or (unless jumps is false: reduced motion cuts without a fade) a change between two frames larger than a 180 ms fade makes in one frame
+// (measured 37 for the blank frame and 13 for the unscaled stage, under 6
+// for the fade; allowed in proportion when frames were dropped).
+function flashes(frames, { jumps = true } = {}) {
+  const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+  const sd = (a) => { const m = mean(a); return Math.sqrt(mean(a.map((v) => (v - m) ** 2))); };
+  const diff = (a, b) => mean(a.map((v, i) => Math.abs(v - b[i])));
+  const out = [];
+  if (frames.length < 2) return [`only ${frames.length} frame(s) painted`];
+  const t0 = frames[0].ts;
+  frames.forEach((f, i) => {
+    const ms = Math.round((f.ts - t0) * 1000);
+    if (mean(f.grey) > 246 && sd(f.grey) < 5) out.push(`a blank frame at ${ms} ms`);
+    if (i && jumps) {
+      const steps = Math.max(1, (f.ts - frames[i - 1].ts) / (1 / 60));
+      const d = diff(f.grey, frames[i - 1].grey);
+      if (d > 9 * steps) out.push(`a jump of ${d.toFixed(1)} at ${ms} ms`);
+    }
+  });
+  return out;
+}
+
 const browser = await chromium.launch();
 for (const p of paths.length ? paths : ['/']) {
   for (const width of [1440, 390]) {
@@ -114,8 +174,9 @@ for (const p of paths.length ? paths : ['/']) {
       await page.waitForTimeout(300);
       const before = await demoState(page);
       if (before[k].frame) fail(`${dt}: a scene before play`);
-      await fig.locator('.demo-big').click();
-      await page.waitForTimeout(1500);
+      const flash = flashes(await playFrames(ctx, page, fig));
+      if (flash.length) fail(`${dt}: pressing play flashes: ${flash.slice(0, 3).join('; ')}`);
+      await page.waitForTimeout(800);
       const st = await demoState(page);
       if ((await fr.count()) !== 1) { fail(`${dt}: ${await fr.count()} iframes after play`); continue; }
       if ((await fr.getAttribute('sandbox')) !== 'allow-scripts') fail(`${dt}: the sandbox is "${await fr.getAttribute('sandbox')}"`);
@@ -278,10 +339,12 @@ for (const p of paths.length ? paths : ['/']) {
     if (rd) {
       const fig = rp.locator('.demo').nth(0);
       await toDemo(rp, 0);
-      const moving = await fig.evaluate((f) => [...f.querySelectorAll('.demo-big-i, .demo-corner, .demo-btn')].filter((e) => getComputedStyle(e).transitionDuration.split(',').some((d) => parseFloat(d) > 0)).length);
+      const moving = await fig.evaluate((f) => [...f.querySelectorAll('.demo-big, .demo-big-i, .demo-poster, .demo-corner, .demo-btn')].filter((e) => getComputedStyle(e).transitionDuration.split(',').some((d) => parseFloat(d) > 0)).length);
       if (moving) fail(`${tag} reduced: ${moving} demo element(s) still have transitions`);
-      await fig.locator('.demo-big').click();
-      await rp.waitForTimeout(1500);
+      // No fade: the poster gives way to the scene in one step, never to a blank frame.
+      const flash = flashes(await playFrames(rctx, rp, fig), { jumps: false });
+      if (flash.length) fail(`${tag} reduced: pressing play flashes: ${flash.slice(0, 3).join('; ')}`);
+      await rp.waitForTimeout(800);
       if ((await rp.locator('.demo-frame').count()) !== 1 || !(await demoState(rp))[0].playing) fail(`${tag} reduced: play did not start the scene`);
     } else fail(`${tag} reduced: no demo`);
     await rctx.close();
