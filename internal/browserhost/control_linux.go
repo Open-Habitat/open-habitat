@@ -138,6 +138,14 @@ func (h *host) fetchWindows(ctx context.Context) ([]window, error) {
 	for i := range out {
 		out[i].popup = popups[out[i].id]
 	}
+	// A request for a window that has gone answers nothing; it would only
+	// hold back a relaunch. The host hears of a closed target only while an
+	// agent has discovery on.
+	m.mu.Lock()
+	if m.request != nil && !hasWindow(out, m.request.target) {
+		m.request = nil
+	}
+	m.mu.Unlock()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.windows, h.listed = out, time.Now()
@@ -356,6 +364,19 @@ func clip(s string, n int) string {
 func (h *host) status(ctx context.Context) Status {
 	windows := h.list(ctx)
 	h.fitPopups(ctx, windows)
+	return h.statusOf(windows)
+}
+
+// cachedStatus answers from the last list without asking Chrome, while a
+// relaunch replaces it: the daemon reads a slow answer as a stopped browser.
+func (h *host) cachedStatus() Status {
+	h.mu.Lock()
+	windows := h.windows
+	h.mu.Unlock()
+	return h.statusOf(windows)
+}
+
+func (h *host) statusOf(windows []window) Status {
 	m := h.cdp()
 	m.mu.Lock()
 	st := Status{Control: "agent", Agent: m.agent != nil, Windows: []Window{}}
@@ -502,21 +523,41 @@ func decodeExact(r *http.Request, v any) bool {
 
 func (h *host) controlHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A request that changes the browser waits for a relaunch to finish,
+		// so it acts on the Chrome that will stay. A read never waits: during
+		// a relaunch it answers from the last list and asks Chrome nothing,
+		// and otherwise it holds the lock too, so nothing it learnt from the
+		// old Chrome lands in the new one's caches.
+		relaunching := false
 		if r.Method == http.MethodPost {
-			// A request that changes the browser waits for a relaunch to
-			// finish, so it acts on the Chrome that will stay. Reads never
-			// wait: during a relaunch they answer from the last list.
 			h.chromeMu.RLock()
 			defer h.chromeMu.RUnlock()
+			// A change whose asker gave up while it waited is not made: the
+			// daemon has already answered that it failed. A stop still is.
+			if r.Context().Err() != nil && r.URL.Path != StopPath {
+				return
+			}
+		} else if h.chromeMu.TryRLock() {
+			defer h.chromeMu.RUnlock()
+		} else {
+			relaunching = true
 		}
 		m := h.cdp()
 		switch {
 		case r.URL.Path == StatusPath && r.Method == http.MethodGet:
+			if relaunching {
+				controlJSON(w, 200, h.cachedStatus())
+				return
+			}
 			controlJSON(w, 200, h.status(r.Context()))
 		case r.URL.Path == WindowPath && r.Method == http.MethodGet:
 			id := r.URL.Query().Get("id")
 			if !TargetPattern.MatchString(id) {
 				controlJSON(w, 400, map[string]string{"error": "invalid_request"})
+				return
+			}
+			if relaunching {
+				controlJSON(w, 404, map[string]string{"error": "window_unavailable"})
 				return
 			}
 			img, ok := h.picture(r.Context(), id)
@@ -635,7 +676,11 @@ func (h *host) controlHandler() http.Handler {
 				controlJSON(w, 400, map[string]string{"error": "invalid_request"})
 				return
 			}
-			windows := h.list(r.Context())
+			windows, err := h.fetchWindows(r.Context())
+			if err != nil {
+				controlJSON(w, 503, map[string]string{"error": "window_list_failed"})
+				return
+			}
 			if body.Window != "" && !hasWindow(windows, body.Window) {
 				controlJSON(w, 404, map[string]string{"error": "window_unavailable"})
 				return

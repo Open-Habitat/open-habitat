@@ -325,3 +325,22 @@ func TestViewerOpeningSignalsTheHostOnce(t *testing.T) {
 		t.Fatal("unknown field accepted")
 	}
 }
+
+// A request whose window has gone is dropped on the next fresh list, so it
+// can no longer hold back a relaunch for an update.
+func TestARequestForAClosedWindowIsDropped(t *testing.T) {
+	c := newFakeChrome(t)
+	h := &host{mux: c.mux}
+	gone, kept := strings.Repeat("A", 32), strings.Repeat("B", 32)
+	c.mux.setRequest(gone, "Kirjaudu")
+	done := make(chan error, 1)
+	go func() { _, err := h.fetchWindows(context.Background()); done <- err }()
+	query := c.next()
+	c.send(map[string]any{"id": query["id"], "result": map[string]any{"targetInfos": []map[string]any{{"targetId": kept, "type": "page"}}}})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if c.mux.usage().request {
+		t.Fatal("a request for a closed window still counts")
+	}
+}

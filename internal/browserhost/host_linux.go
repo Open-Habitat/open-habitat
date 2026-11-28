@@ -310,6 +310,12 @@ func (h *host) relaunchIfDue(cur *chromeProcess, display, cookie string, opening
 		h.log.Warn("browser_relaunch", "outcome", "failed", "reason", "chrome_failed")
 		return nil, false
 	}
+	// Reads answer from the last list until the new Chrome answers once: a
+	// first read that waited on a Chrome still starting would look like a
+	// stopped browser to the daemon.
+	rctx, rcancel := context.WithTimeout(context.Background(), 20*time.Second)
+	_, _ = next.mux.call(rctx, "Browser.getVersion", map[string]any{}, "")
+	rcancel()
 	next.mux.carry(cur.mux)
 	h.muxMu.Lock()
 	h.mux = next.mux

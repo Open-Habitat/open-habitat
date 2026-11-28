@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -198,5 +200,42 @@ func TestRelaunchReplacesAnUpdatedChromeOnlyWhenNobodyUsesIt(t *testing.T) {
 	// The new Chrome runs the installed program.
 	if updated, installed, _ := next.updated(); updated || !installed {
 		t.Fatalf("the relaunched Chrome is not the installed one: %v %v", updated, installed)
+	}
+}
+
+// While a relaunch holds the browser, a status read answers from the last
+// list at once and asks the closing Chrome nothing: the daemon would read a
+// slow answer as a stopped browser and the person's view would close.
+func TestStatusDuringARelaunchAnswersFromTheLastList(t *testing.T) {
+	c := newFakeChrome(t)
+	main := strings.Repeat("A", 32)
+	h := &host{mux: c.mux, windows: []window{{id: main, title: "Laskut", url: "https://energia.example/laskut"}}}
+	h.chromeMu.Lock()
+	defer h.chromeMu.Unlock()
+	for _, path := range []string{StatusPath, WindowPath + "?id=" + main} {
+		w := httptest.NewRecorder()
+		done := make(chan struct{})
+		go func() {
+			h.controlHandler().ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+			close(done)
+		}()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+			t.Fatalf("%s waited for the relaunch", path)
+		}
+		if path == StatusPath {
+			var st Status
+			if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &st) != nil || len(st.Windows) != 1 || st.Windows[0].ID != main {
+				t.Fatalf("status %d %s", w.Code, w.Body)
+			}
+		} else if w.Code != 404 {
+			t.Fatalf("picture %d", w.Code)
+		}
+	}
+	select {
+	case cmd := <-c.got:
+		t.Fatalf("asked the closing Chrome %v", cmd)
+	default:
 	}
 }
