@@ -89,9 +89,6 @@ const fi = {
   agentSeesOutput: "Agentti näkee tulosteen",
   commands: "Komennot",
   file: "Tiedosto",
-  commandsTip: "Komennot ja taidot · kirjoita myös / kentässä",
-  fileTip: (mod: string) =>
-    `Tiedosto · kirjoita myös @ kentässä, ${mod}+P avaa valitsimen`,
   steerPlaceholder: "Ohjaa agenttia",
   followUpPlaceholder: "Kirjoita, mitä agentti tekee työn jälkeen",
   modeLabel: (mode: string, other: string) =>
@@ -199,8 +196,6 @@ export const composerText = catalog(fi, {
   agentSeesOutput: "The agent sees the output",
   commands: "Commands",
   file: "File",
-  commandsTip: "Commands and skills · or type / in the field",
-  fileTip: (mod) => `File · or type @ in the field; ${mod}+P opens the picker`,
   steerPlaceholder: "Steer the agent",
   followUpPlaceholder: "Write what the agent does once its work is done",
   modeLabel: (mode, other) => `Message mode: ${mode}. Switch to: ${other}`,

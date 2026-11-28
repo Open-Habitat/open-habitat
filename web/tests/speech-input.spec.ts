@@ -216,9 +216,6 @@ test("@speech Enter ends a dictation as Valmis does and sends nothing; the short
   // Off the Mac the shortcut is Ctrl and the key left of 1, named after
   // what the layout types there: ` on this US layout.
   await expect(mic(page)).toHaveAttribute("aria-keyshortcuts", "Control+`");
-  await expect(page.getByTestId("dictation-mic-tip").locator("kbd")).toHaveText(
-    "Ctrl+`",
-  );
 
   await field.fill("Alku");
   await page.keyboard.press("Control+Backquote");
@@ -284,9 +281,6 @@ test("@speech on a Mac ISO board ⌘ and the key left of 1 dictates at the caret
   await expect(mic(page)).toHaveAttribute(
     "aria-keyshortcuts",
     "Meta+§ Meta+Shift+Space",
-  );
-  await expect(page.getByTestId("dictation-mic-tip").locator("kbd")).toHaveText(
-    "⌘§",
   );
 
   const press = (key: string, code: string) =>

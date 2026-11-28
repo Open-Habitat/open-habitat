@@ -290,38 +290,47 @@ test("@dictation-bar Esc while dictating silently discards the words like ×", a
   await expect(page.getByTestId("dictation-notice")).toHaveCount(0);
 });
 
-test("@dictation-bar Sanele's shortcut is in the app's own tooltip, shown at once on hover and on keyboard focus", async ({
+test("@dictation-bar the row's aids show no hover help over the text and keep their names, also as icons", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   await setUp(page);
-  // Hidden it is no tooltip to the accessibility tree; shown it is one.
-  const hidden = page.getByTestId("dictation-mic-tip");
-  const tip = page.getByRole("tooltip").and(hidden);
-  // Not the browser's title, whose delay the app does not control.
-  await expect(mic(page)).not.toHaveAttribute("title", /./);
-  await expect(mic(page)).toHaveAttribute(
-    "aria-describedby",
-    (await hidden.getAttribute("id")) ?? "",
-  );
-  await expect(hidden).toBeHidden();
-  await mic(page).hover();
-  await expect(tip).toBeVisible({ timeout: 600 });
-  // It names the shortcut the layout has (Ctrl and the key left of 1 here).
-  await expect(tip.locator("kbd")).toHaveText(/^Ctrl\+.$/);
-  // It opens above the mic and stays inside the window.
-  const t = await box(tip);
-  const m = await box(mic(page));
-  expect(t.y + t.height).toBeLessThanOrEqual(m.y);
-  expect(t.x).toBeGreaterThanOrEqual(0);
-  await shot(page, "tyopoyta-vihje");
-  await page.mouse.move(0, 0);
-  await expect(tip).toBeHidden();
-  await field(page).focus();
-  // Tab through the row's aids to Sanele.
-  for (let i = 0; i < 8; i++) {
-    await page.keyboard.press("Tab");
-    if (await mic(page).evaluate((el) => el === document.activeElement)) break;
-  }
-  await expect(mic(page)).toBeFocused();
-  await expect(tip).toBeVisible({ timeout: 600 });
+  await field(page).fill("Kirjoitan tähän viestiä");
+  const aids = [
+    ["attach-file", "Lisää liite"],
+    ["command-palette", "Komennot"],
+    ["file-picker", "Tiedosto"],
+    ["dictation-mic", "Sanele"],
+  ] as const;
+  const check = async () => {
+    for (const [testId, name] of aids) {
+      const aid = page.getByRole("button", { name, exact: true });
+      await expect(aid).toHaveAttribute("data-testid", testId);
+      // Not the browser's delayed title either.
+      await expect(aid).not.toHaveAttribute("title", /./);
+      await expect(aid).not.toHaveAttribute("aria-describedby", /./);
+      await aid.hover();
+      // Longer than any hover help's warm-up.
+      await page.waitForTimeout(900);
+      await expect(page.getByRole("tooltip")).toHaveCount(0);
+      await page.mouse.move(0, 0);
+    }
+    // Keyboard focus brings no help either.
+    await field(page).focus();
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press("Tab");
+      if (await mic(page).evaluate((el) => el === document.activeElement))
+        break;
+    }
+    await expect(mic(page)).toBeFocused();
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+  };
+  await check();
+  // On a phone while Pi works the row drops its labels; the names still
+  // say what each aid is.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await work(page);
+  for (const [testId] of aids)
+    await expect(page.getByTestId(testId).locator(".ah-crow-lbl")).toBeHidden();
+  await check();
 });

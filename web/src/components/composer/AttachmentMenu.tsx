@@ -16,9 +16,9 @@ export function AttachmentMenu({
       size="inline"
       data-testid="attach-file"
       className="ah-crow-btn"
+      // No hover help: it covered the text being written. The name carries
+      // the button also when the row drops its label (useRowFit).
       aria-label={t.add}
-      // The label goes when the row has no room for it (useRowFit).
-      tooltip={t.add}
       isDisabled={disabled}
       onPress={onAttach}
     >

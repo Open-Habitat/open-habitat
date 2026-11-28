@@ -2,7 +2,6 @@ import {
   type RefObject,
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -463,9 +462,9 @@ export function useDictation(
 
 export type DictationState = ReturnType<typeof useDictation>;
 
-/** Sanele at rest: a tap starts, a hold talks until it is let go. Its
- * shortcut is in the app's own tooltip, which appears at once on hover or
- * keyboard focus, where the browser's title would wait seconds. */
+/** Sanele at rest: a tap starts, a hold talks until it is let go. It has
+ * no hover help, which covered the text being written; its name and
+ * aria-keyshortcuts carry it also as an icon (useRowFit). */
 function MicButton({
   dictation,
   text,
@@ -481,7 +480,6 @@ function MicButton({
 }) {
   const t = useText(dictationText);
   const pressed = useRef(false);
-  const tip = useId();
   return (
     <button
       type="button"
@@ -489,7 +487,6 @@ function MicButton({
       className="ah-crow-btn ah-dictation-mic"
       aria-label={t.dictate}
       aria-keyshortcuts={shortcut.aria}
-      aria-describedby={tip}
       disabled={disabled}
       onPointerDown={(event) => {
         if (event.button !== 0 || disabled) return;
@@ -507,14 +504,6 @@ function MicButton({
     >
       <Icon name="mic" />
       <span className="ah-crow-lbl">{t.dictate}</span>
-      <span
-        id={tip}
-        role="tooltip"
-        data-testid="dictation-mic-tip"
-        className="ah-dictation-tip"
-      >
-        {t.micTip(<kbd>{either(shortcut.labels)}</kbd>)}
-      </span>
     </button>
   );
 }

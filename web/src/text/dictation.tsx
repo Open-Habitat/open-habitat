@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { catalog } from "../i18n";
 
 // Speech input in the composer (components/composer/Dictation.tsx): the mic,
@@ -40,9 +39,6 @@ const fi = {
   unavailableText:
     "Sanelu ei alkanut. Yritä hetken päästä uudelleen ja tarkista Soniox-konsolista, että tilillä on saldoa.",
   dictate: "Sanele",
-  micTip: (keys: ReactNode) => (
-    <>{keys} · napauta aloittaaksesi, pidä pohjassa puhuaksesi</>
-  ),
   opening: "avataan mikrofonia…",
   openingShort: "avataan…",
   listening: "kuuntelee",
@@ -109,7 +105,6 @@ export const dictationText = catalog(fi, {
   unavailableText:
     "Dictation did not start. Try again in a moment, and check in the Soniox console that the account has credit.",
   dictate: "Dictate",
-  micTip: (keys) => <>{keys} · tap to start, hold to talk</>,
   opening: "opening the microphone…",
   openingShort: "opening…",
   listening: "listening",
