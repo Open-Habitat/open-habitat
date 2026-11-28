@@ -1,6 +1,6 @@
 // Screens of our own, drawn in the product's shapes: the connectors as a hub
 // (Settings → Integrations' providers and services), the programs as a cloud
-// of logos, and the browser row's live demo.
+// of logos, and the feature rows' live demos.
 import { esc, mark } from './kit.mjs';
 
 // ---------- Logos (Simple Icons, logos/; each one's source and licence in logos/index.json, credited in the footer) ----------
@@ -81,19 +81,39 @@ export function programCloud() {
 
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
 
-// The browser row's demo: the live scene (a self-contained HTML file that plays by
-// itself and scales to its box) in a sandboxed iframe over its poster. client.js
-// adds the iframe unless motion is reduced; without JavaScript the poster stays.
-// The iframe takes no pointer events, so the wheel over it scrolls the page; the
-// control on top sends the scene {scenecast:'pause'|'play'} and shows the state
-// it answers with, so play continues from the paused frame.
-export const DEMO_SRC = 'assets/demo/05-server-browser-live.html';
-export const DEMO_POSTER = 'assets/demo/05-server-browser-poster.webp';
-export function browserDemo() {
-  return `<figure class="demo" data-demo="${DEMO_SRC}">
-  <div class="demo-box"><img class="demo-poster" src="${DEMO_POSTER}" width="1920" height="1080" alt="Demo: the agent opens a service with no API in the server browser, and the person signs in there"><button type="button" class="demo-ctl" hidden aria-label="Play the demo" data-paused="true"><span class="demo-i-pause" aria-hidden="true"></span><span class="demo-i-play" aria-hidden="true">${PLAY}</span></button></div>
-  <figcaption>The agent opens a service that has no API in the server browser, and the person signs in there.</figcaption>
+// A row's demo: a live scene (a self-contained HTML file that plays by itself
+// in a loop and scales to its box) in a sandboxed iframe over its poster.
+// client.js adds the iframe when the demo comes into view and pauses it when
+// it leaves, so only one scene plays at a time; under reduced motion, or
+// without JavaScript, the poster stays until the reader presses play. The
+// iframe takes no pointer events, so the wheel over it scrolls the page; the
+// control on top sends the scene {scenecast:'pause'|'play'} and shows the
+// state it answers with, so play continues from the paused frame.
+// [scene file, poster, the poster's description, caption]
+export const DEMOS = {
+  workers: ['01-parallel-agents-live.html', '01-parallel-agents-poster.webp',
+    'Demo: the agent splits a change across many pages between workers in their own Git worktrees, and the person keeps working while they run',
+    'The agent splits one request between workers, each in its own Git worktree, and reviews each result as it lands.'],
+  linux: ['02-real-computer-live.html', '02-real-computer-poster.webp',
+    'Demo: the agent installs ffmpeg in the person’s own account and cuts market clips into a 30-second video',
+    'There is no ffmpeg on the server, so the agent installs it in its own account and cuts the video.'],
+  browser: ['05-server-browser-live.html', '05-server-browser-poster.webp',
+    'Demo: the agent opens a service with no API in the server browser, and the person signs in there',
+    'The agent opens a service that has no API in the server browser, and the person signs in there.'],
+  server: ['03-while-away-live.html', '03-while-away-poster.webp',
+    'Demo: the agent sorts October’s receipts on the server while the laptop is closed, and the person picks the conversation up on a phone',
+    'The agent keeps working with the laptop closed, and the conversation continues on the phone.'],
+  history: ['04-every-step-live.html', '04-every-step-poster.webp',
+    'Demo: the agent undoes one page of an earlier change, and the undo appears in the page’s Git history',
+    'The agent undoes one page of an earlier change. Every command shows, and the undo is its own entry in the history.'],
+};
+export const demoAssets = () => Object.values(DEMOS).flatMap(([src, poster]) => [`assets/demo/${src}`, `assets/demo/${poster}`]);
+export function demo(key) {
+  const [src, poster, alt, caption] = DEMOS[key];
+  return `<figure class="demo" data-demo="assets/demo/${src}">
+  <div class="demo-box"><img class="demo-poster" src="assets/demo/${poster}" width="1920" height="1080" loading="lazy" decoding="async" alt="${esc(alt)}"><button type="button" class="demo-ctl" hidden aria-label="Play the demo" data-paused="true"><span class="demo-i-pause" aria-hidden="true"></span><span class="demo-i-play" aria-hidden="true">${PLAY}</span></button></div>
+  <figcaption>${esc(caption)}</figcaption>
 </figure>`;
 }
 
-export const OWN = { connectors, 'browser-demo': browserDemo };
+export const OWN = { connectors, ...Object.fromEntries(Object.keys(DEMOS).map((k) => [`demo-${k}`, () => demo(k)])) };

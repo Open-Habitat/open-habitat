@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ROUND, SHOWN, USED_ASSETS, blockFile } from './kit.mjs';
 import { page } from './page.mjs';
-import { DEMO_SRC, DEMO_POSTER } from './screens.mjs';
+import { demoAssets } from './screens.mjs';
 
 const read = (p) => readFileSync(p, 'utf8');
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
@@ -34,7 +34,7 @@ export async function render() {
     assets.get(id).add(name);
   };
   for (const id of SHOWN) for (const name of USED_ASSETS.get(id) || []) if (html.includes(`assets/${id}/${name}`)) add(`assets/${id}/${name}`);
-  for (const ref of ['assets/hero/hero.webp', DEMO_SRC, DEMO_POSTER]) add(ref);
+  for (const ref of ['assets/hero/hero.webp', ...demoAssets()]) add(ref);
   // Every assets/ path in the HTML must be one the caller is told about.
   const named = new Set(html.match(/(?<=["'(])assets\/[\w-]+\/[\w.-]+/g) || []);
   const unknown = [...named].filter((r) => !assets.get(r.split('/')[1])?.has(r.split('/')[2]));

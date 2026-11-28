@@ -27,7 +27,7 @@ export function page() {
   const rows = C.features
     .map(([a, h, p, id], i) => {
       const notes = a === 'browser' ? `<ul class="b-notes">${C.browserNotes.map(([k, t]) => `<li><b>${esc(k)}</b><span>${esc(t)}</span></li>`).join('')}</ul>` : '';
-      return `<article class="b-row${i % 2 ? ' b-flip' : ''}${OWN[id] ? ' b-own' : ''}" id="f-${a}"><div class="b-txt"><p class="b-n">${n2(i)}</p><h3>${esc(h)}</h3><p>${esc(p)}</p>${notes}</div><div class="b-scr${id === 'connectors' || id === 'browser-demo' ? ' b-scr-open' : ''}">${shot(id)}</div></article>`;
+      return `<article class="b-row${i % 2 ? ' b-flip' : ''}${OWN[id] ? ' b-own' : ''}" id="f-${a}"><div class="b-txt"><p class="b-n">${n2(i)}</p><h3>${esc(h)}</h3><p>${esc(p)}</p>${notes}</div><div class="b-scr${id === 'connectors' || id.startsWith('demo-') ? ' b-scr-open' : ''}">${shot(id)}</div></article>`;
     })
     .join('');
   const [rn0, rnLink, rn1] = C.releaseNote;

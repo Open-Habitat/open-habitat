@@ -18,19 +18,24 @@ because it finds its own files through `import.meta.url`. Its `content.mjs`
 holds every sentence on the page; `page.mjs` lays them out; feature rows show
 screens from the landing page v1 round beside it (`2026-11-23-etusivu-v1/`,
 read in place) or the round's own (`screens.mjs`: the connectors hub, the
-program cloud and the browser row's live demo). The logos are inline SVG from
+program cloud and the rows' live demos). The logos are inline SVG from
 `logos/`, whose `index.json` records each one's source and licence; the six
 that are not CC0 are credited by name in the page's footer, which also carries
 the font licence. The page brings its own top bar and footer, so the Astro
 shell is only the head. It is drawn and checked in the light theme only, so
 the page is Päivä whatever the theme menu on the documentation says.
 
-The browser row's demo is a self-contained HTML scene in an iframe sandboxed
-to `allow-scripts` (no same origin), over its poster. The iframe takes no
-pointer events, so the wheel over it scrolls the page; the page's control
-talks to it by `postMessage` (`{scenecast:'pause'|'play'}`, answered by
-`{scenecast:'state', playing, t}`, accepted only from that iframe's window).
-Under reduced motion the poster shows until the reader presses play.
+Five feature rows show a live demo: a self-contained HTML scene (nothing it
+loads may come from outside the file) in an iframe sandboxed to
+`allow-scripts` (no same origin), over its poster. The iframe is made only
+when its demo comes into view, and only the demo most in view plays; the
+others are paused, because five scenes running at once would load the whole
+page's worth of animation on every reader. The iframe takes no pointer
+events, so the wheel over it scrolls the page; the page's control talks to it
+by `postMessage` (`{scenecast:'pause'|'play'}`, answered by
+`{scenecast:'state', playing, t, duration}`, accepted only from that iframe's
+window). Under reduced motion every poster shows until the reader presses
+play, and nothing starts by itself.
 
 The page's binary assets (images, the demo scene and its poster) are not in
 the round. The workers that make them leave them in `$ETUSIVU_ASSETS`,
@@ -42,9 +47,11 @@ full size and commits `public/landing/` by hand. The build fails, listing the
 files, while an asset the page uses is missing there. `node
 scripts/check-landing.mjs dist <shots>` serves a build and checks `/` at 1440
 and 390 px: it scrolls the page, opens Show work, presses Copy and reads the
-clipboard, pauses and resumes the demo (play continues from the paused frame
-in the same iframe), turns the wheel over the demo and the screens, checks the
-reduced-motion poster, and fails on a console error or warning, a failed
+clipboard, brings each demo into view (it loads then and not before, plays
+while the others are paused, pauses and resumes from the paused frame in the
+same iframe), checks that no more than one demo plays while the page is
+scrolled, turns the wheel over the demos and the screens, checks the
+reduced-motion posters, and fails on a console error or warning, a failed
 request, a request to another origin, a broken image or sideways scrolling.
 
 What a shared link shows is in `src/share.ts`: the site's description and

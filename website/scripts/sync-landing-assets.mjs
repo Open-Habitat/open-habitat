@@ -1,6 +1,6 @@
 // node scripts/sync-landing-assets.mjs [--check]
 // Makes public/landing/ hold exactly the binary assets the front page uses
-// (images, video, audio, the live demo's HTML), copied from
+// (images, video, audio, the live demos' HTML), copied from
 // $ETUSIVU_ASSETS/<id>/<name>, where the workers that make them leave them
 // outside git. Files the page no longer uses are removed. Exits 1 listing the
 // assets the page uses that the source does not have. With --check it
