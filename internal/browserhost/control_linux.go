@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -46,6 +47,10 @@ type Window struct {
 	Origin string `json:"origin"`
 	// Agent marks the window the agent last acted in.
 	Agent bool `json:"agent"`
+	// Popup marks a window a page opened in front of its own: it has no
+	// tab strip and no close control, so the person's view offers to close
+	// it.
+	Popup bool `json:"popup,omitempty"`
 }
 
 // Pointer is the agent's pointer in a window, in fractions of its viewport.
@@ -73,6 +78,7 @@ type Request struct {
 
 type window struct {
 	id, title, url string
+	popup          bool
 }
 
 const (
@@ -99,7 +105,8 @@ func (h *host) list(ctx context.Context) []window {
 // Mutations always read Chrome directly: an older concurrent status read can
 // repopulate the presentation cache even after invalidation.
 func (h *host) fetchWindows(ctx context.Context) ([]window, error) {
-	res, err := h.mux.call(ctx, "Target.getTargets", map[string]any{}, "")
+	m := h.cdp()
+	res, err := m.call(ctx, "Target.getTargets", map[string]any{}, "")
 	if err != nil {
 		h.mu.Lock()
 		defer h.mu.Unlock()
@@ -111,16 +118,25 @@ func (h *host) fetchWindows(ctx context.Context) ([]window, error) {
 			Type     string `json:"type"`
 			Title    string `json:"title"`
 			URL      string `json:"url"`
+			OpenerID string `json:"openerId"`
 		} `json:"targetInfos"`
 	}
 	if err := json.Unmarshal(res, &r); err != nil {
 		return nil, err
 	}
 	var out []window
+	opener := map[string]string{}
 	for _, t := range r.TargetInfos {
 		if t.Type == "page" && TargetPattern.MatchString(t.TargetID) {
-			out = append(out, window{t.TargetID, t.Title, t.URL})
+			out = append(out, window{id: t.TargetID, title: t.Title, url: t.URL})
+			if TargetPattern.MatchString(t.OpenerID) {
+				opener[t.TargetID] = t.OpenerID
+			}
 		}
+	}
+	popups := h.classifyPopups(ctx, m, out, opener)
+	for i := range out {
+		out[i].popup = popups[out[i].id]
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -132,7 +148,152 @@ func (h *host) fetchWindows(ctx context.Context) ([]window, error) {
 			delete(h.failed, id)
 		}
 	}
+	for id := range h.popup {
+		if !hasWindow(out, id) {
+			delete(h.popup, id)
+			delete(h.fitted, id)
+			delete(h.windowOf, id)
+		}
+	}
+	for id := range h.windowOf {
+		if !hasWindow(out, id) {
+			delete(h.windowOf, id)
+		}
+	}
 	return out, nil
+}
+
+// classifyPopups says which pages are popups. Chrome's target list has no
+// window type, but a page another page opened (openerId, set even for
+// noopener) in a Chrome window of its own is one: a link's new tab or
+// window.open without features shares its opener's window, and a window
+// the person opens has no opener. Each page is judged once, while its
+// opener can still be compared; a window's id is asked only for pages
+// with an opener and those openers. Without a window manager the newest
+// window covers the display, so a popup is in front of its opener.
+func (h *host) classifyPopups(ctx context.Context, m *cdpMux, pages []window, opener map[string]string) map[string]bool {
+	h.mu.Lock()
+	known := map[string]bool{}
+	for id, p := range h.popup {
+		known[id] = p
+	}
+	h.mu.Unlock()
+	out := map[string]bool{}
+	for _, w := range pages {
+		if p, ok := known[w.id]; ok {
+			out[w.id] = p
+			continue
+		}
+		parent, ok := opener[w.id]
+		if !ok {
+			h.judged(w.id, false)
+			continue
+		}
+		mine, err := h.windowFor(ctx, m, w.id)
+		if err != nil {
+			// Judged on a later read.
+			continue
+		}
+		var popup bool
+		if hasWindow(pages, parent) {
+			theirs, err := h.windowFor(ctx, m, parent)
+			if err != nil {
+				continue
+			}
+			popup = mine != theirs
+		} else {
+			// The opener has gone already: a popup is alone in its window,
+			// and another window remains under it.
+			alone, others := true, false
+			for _, o := range pages {
+				if o.id == w.id {
+					continue
+				}
+				id, err := h.windowFor(ctx, m, o.id)
+				if err != nil {
+					alone = false
+					break
+				}
+				if id == mine {
+					alone = false
+				} else {
+					others = true
+				}
+			}
+			popup = alone && others
+		}
+		h.judged(w.id, popup)
+		out[w.id] = popup
+	}
+	return out
+}
+
+func (h *host) judged(id string, popup bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.popup == nil {
+		h.popup = map[string]bool{}
+	}
+	h.popup[id] = popup
+}
+
+// windowFor is the Chrome window of a page, asked once: without a window
+// manager a page does not move between windows.
+func (h *host) windowFor(ctx context.Context, m *cdpMux, id string) (int, error) {
+	h.mu.Lock()
+	if w, ok := h.windowOf[id]; ok {
+		h.mu.Unlock()
+		return w, nil
+	}
+	h.mu.Unlock()
+	res, err := m.call(ctx, "Browser.getWindowForTarget", map[string]string{"targetId": id}, "")
+	if err != nil {
+		return 0, err
+	}
+	var win struct {
+		ID int `json:"windowId"`
+	}
+	if err := json.Unmarshal(res, &win); err != nil || win.ID == 0 {
+		return 0, errors.New("no window")
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.windowOf == nil {
+		h.windowOf = map[string]int{}
+	}
+	h.windowOf[id] = win.ID
+	return win.ID, nil
+}
+
+// fitPopups fits each new popup to the display once, through the same
+// path the person's window selection used: a feature popup may ask for a
+// size or position outside the display, where nobody could see or close
+// it. A person's window action in progress goes first; the popup is
+// fitted on a later read.
+func (h *host) fitPopups(ctx context.Context, windows []window) {
+	var due []string
+	h.mu.Lock()
+	for _, w := range windows {
+		if w.popup && !h.fitted[w.id] {
+			due = append(due, w.id)
+		}
+	}
+	h.mu.Unlock()
+	if len(due) == 0 || !h.windowAction.TryLock() {
+		return
+	}
+	defer h.windowAction.Unlock()
+	for _, id := range due {
+		if err := h.activateWindow(ctx, id); err != nil {
+			continue
+		}
+		h.mu.Lock()
+		if h.fitted == nil {
+			h.fitted = map[string]bool{}
+		}
+		h.fitted[id] = true
+		h.mu.Unlock()
+	}
 }
 
 func (h *host) invalidateWindows() {
@@ -144,7 +305,8 @@ func (h *host) invalidateWindows() {
 func (h *host) activateWindow(ctx context.Context, id string) error {
 	// Feature popups can choose dimensions and positions outside the display.
 	// Use normal bounds, not maximized: there is no window manager in Xvnc.
-	res, err := h.mux.call(ctx, "Browser.getWindowForTarget", map[string]string{"targetId": id}, "")
+	m := h.cdp()
+	res, err := m.call(ctx, "Browser.getWindowForTarget", map[string]string{"targetId": id}, "")
 	if err != nil {
 		return err
 	}
@@ -154,13 +316,13 @@ func (h *host) activateWindow(ctx context.Context, id string) error {
 	if err := json.Unmarshal(res, &win); err != nil {
 		return err
 	}
-	if _, err = h.mux.call(ctx, "Browser.setWindowBounds", map[string]any{"windowId": win.ID, "bounds": map[string]any{"windowState": "normal"}}, ""); err != nil {
+	if _, err = m.call(ctx, "Browser.setWindowBounds", map[string]any{"windowId": win.ID, "bounds": map[string]any{"windowState": "normal"}}, ""); err != nil {
 		return err
 	}
-	if _, err = h.mux.call(ctx, "Browser.setWindowBounds", map[string]any{"windowId": win.ID, "bounds": map[string]any{"left": 0, "top": 0, "width": h.cfg.Width, "height": h.cfg.Height}}, ""); err != nil {
+	if _, err = m.call(ctx, "Browser.setWindowBounds", map[string]any{"windowId": win.ID, "bounds": map[string]any{"left": 0, "top": 0, "width": h.cfg.Width, "height": h.cfg.Height}}, ""); err != nil {
 		return err
 	}
-	_, err = h.mux.call(ctx, "Target.activateTarget", map[string]string{"targetId": id}, "")
+	_, err = m.call(ctx, "Target.activateTarget", map[string]string{"targetId": id}, "")
 	return err
 }
 
@@ -193,7 +355,8 @@ func clip(s string, n int) string {
 
 func (h *host) status(ctx context.Context) Status {
 	windows := h.list(ctx)
-	m := h.mux
+	h.fitPopups(ctx, windows)
+	m := h.cdp()
 	m.mu.Lock()
 	st := Status{Control: "agent", Agent: m.agent != nil, Windows: []Window{}}
 	if m.person {
@@ -201,7 +364,7 @@ func (h *host) status(ctx context.Context) Status {
 	}
 	now := m.now()
 	for _, w := range windows {
-		st.Windows = append(st.Windows, Window{ID: w.id, Title: clip(w.title, 200), Origin: clip(origin(w.url), 200), Agent: w.id == m.lastWindow})
+		st.Windows = append(st.Windows, Window{ID: w.id, Title: clip(w.title, 200), Origin: clip(origin(w.url), 200), Agent: w.id == m.lastWindow, Popup: w.popup})
 	}
 	if r := m.request; r != nil && hasWindow(windows, r.target) {
 		st.Request = &Request{Window: r.target, Text: r.text, AgeMS: now.Sub(r.at).Milliseconds()}
@@ -272,12 +435,13 @@ func (h *host) picture(ctx context.Context, id string) ([]byte, bool) {
 		}
 		return nil, false
 	}
-	session, err := h.mux.hostSessionFor(cctx, id)
+	m := h.cdp()
+	session, err := m.hostSessionFor(cctx, id)
 	if err != nil {
 		return last()
 	}
 	var vp viewport
-	if res, err := h.mux.call(cctx, "Page.getLayoutMetrics", map[string]any{}, session); err == nil {
+	if res, err := m.call(cctx, "Page.getLayoutMetrics", map[string]any{}, session); err == nil {
 		var lm struct {
 			CSSLayoutViewport struct {
 				ClientWidth  float64 `json:"clientWidth"`
@@ -292,7 +456,7 @@ func (h *host) picture(ctx context.Context, id string) ([]byte, bool) {
 	if vp.w > 0 && vp.h > 0 {
 		params["clip"] = map[string]any{"x": 0, "y": 0, "width": vp.w, "height": vp.h, "scale": 0.5}
 	}
-	res, err := h.mux.call(cctx, "Page.captureScreenshot", params, session)
+	res, err := m.call(cctx, "Page.captureScreenshot", params, session)
 	if err != nil {
 		h.mu.Lock()
 		h.failed[id] = time.Now()
@@ -338,6 +502,14 @@ func decodeExact(r *http.Request, v any) bool {
 
 func (h *host) controlHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			// A request that changes the browser waits for a relaunch to
+			// finish, so it acts on the Chrome that will stay. Reads never
+			// wait: during a relaunch they answer from the last list.
+			h.chromeMu.RLock()
+			defer h.chromeMu.RUnlock()
+		}
+		m := h.cdp()
 		switch {
 		case r.URL.Path == StatusPath && r.Method == http.MethodGet:
 			controlJSON(w, 200, h.status(r.Context()))
@@ -375,11 +547,11 @@ func (h *host) controlHandler() http.Handler {
 				return
 			}
 			// Refused preconditions change nothing; an accepted close takes control.
-			h.mux.setControl(true)
+			m.setControl(true)
 			var replacement string
 			if len(windows) == 1 {
 				// Create first: closing Chrome's last page can terminate the browser.
-				res, err := h.mux.call(r.Context(), "Target.createTarget", map[string]any{"url": "about:blank"}, "")
+				res, err := m.call(r.Context(), "Target.createTarget", map[string]any{"url": "about:blank"}, "")
 				var created struct {
 					TargetID string `json:"targetId"`
 				}
@@ -390,7 +562,7 @@ func (h *host) controlHandler() http.Handler {
 				replacement = created.TargetID
 				h.invalidateWindows()
 			}
-			res, err := h.mux.call(r.Context(), "Target.closeTarget", map[string]string{"targetId": body.Window}, "")
+			res, err := m.call(r.Context(), "Target.closeTarget", map[string]string{"targetId": body.Window}, "")
 			var closed struct {
 				Success bool `json:"success"`
 			}
@@ -429,13 +601,13 @@ func (h *host) controlHandler() http.Handler {
 					controlJSON(w, 409, map[string]string{"error": "window_unavailable"})
 					return
 				}
-				h.mux.setControl(true)
+				m.setControl(true)
 				if err := h.activateWindow(r.Context(), body.Window); err != nil {
 					controlJSON(w, 503, map[string]string{"error": "window_activate_failed"})
 					return
 				}
 			} else {
-				h.mux.setControl(body.Control == "person")
+				m.setControl(body.Control == "person")
 			}
 			h.log.Info("browser_control", "outcome", "accepted", "reason", body.Control)
 			controlJSON(w, 200, h.status(r.Context()))
@@ -454,7 +626,7 @@ func (h *host) controlHandler() http.Handler {
 					controlJSON(w, 400, map[string]string{"error": "invalid_request"})
 					return
 				}
-				h.mux.clearRequest()
+				m.clearRequest()
 				controlJSON(w, 200, h.status(r.Context()))
 				return
 			}
@@ -474,18 +646,33 @@ func (h *host) controlHandler() http.Handler {
 			}
 			target := body.Window
 			if target == "" {
-				h.mux.mu.Lock()
-				last := h.mux.lastWindow
-				h.mux.mu.Unlock()
+				m.mu.Lock()
+				last := m.lastWindow
+				m.mu.Unlock()
 				if !hasWindow(windows, last) {
 					last = windows[0].id
 				}
 				target = last
 			}
-			h.mux.setRequest(target, text)
+			m.setRequest(target, text)
 			controlJSON(w, 200, h.status(r.Context()))
 		case r.URL.Path == ViewerPath && r.Method == http.MethodPost:
-			h.mux.touch()
+			// The daemon says once when a viewer opens the view: a moment
+			// when nobody looks at what a relaunch would interrupt.
+			var body struct {
+				Opened bool `json:"opened"`
+			}
+			if r.ContentLength != 0 && !decodeExact(r, &body) {
+				controlJSON(w, 400, map[string]string{"error": "invalid_request"})
+				return
+			}
+			m.touch()
+			if body.Opened {
+				select {
+				case h.opening <- struct{}{}:
+				default:
+				}
+			}
 			w.WriteHeader(http.StatusNoContent)
 		case r.URL.Path == StopPath && r.Method == http.MethodPost:
 			w.WriteHeader(http.StatusNoContent)

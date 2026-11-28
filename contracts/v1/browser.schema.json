@@ -19,7 +19,8 @@
         "id": {"$ref": "#/$defs/windowId"},
         "title": {"description": "The page's own title: untrusted text.", "type": "string", "maxLength": 200},
         "origin": {"description": "Scheme and host of the page, or empty for an internal page; never the path or query.", "type": "string", "maxLength": 200, "pattern": "^(https?://[^/?#\\s]+)?$"},
-        "agent": {"description": "The window the agent last acted in.", "type": "boolean"}
+        "agent": {"description": "The window the agent last acted in.", "type": "boolean"},
+        "popup": {"description": "A window a page opened in front of its own, with no tab strip or close control of its own (a sign-in popup); absent for a tab or an ordinary window. The person's view offers to close it through POST /api/v1/browser/window.", "const": true}
       }
     },
     "fraction": {"type": "number", "minimum": 0, "maximum": 1},

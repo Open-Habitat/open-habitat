@@ -140,7 +140,7 @@ func TestBrowserStatusPassesOnlyKnownShapesFromTheHost(t *testing.T) {
 	host := &standInHost{status: browserhost.Status{Control: "person", Agent: true, Windows: []browserhost.Window{
 		{ID: ok, Title: strings.Repeat("ö", 250), Origin: "https://login.example.invalid", Agent: true},
 		{ID: "not-a-target", Title: "x"},
-		{ID: strings.Repeat("B", 32), Title: "y", Origin: "javascript:alert(1)"},
+		{ID: strings.Repeat("B", 32), Title: "y", Origin: "javascript:alert(1)", Popup: true},
 	}, Pointer: &browserhost.Pointer{Window: ok, X: 2, Y: 0.5}, Request: &browserhost.Request{Window: ok, Text: "Syötä koodi"}}}
 	host.serve(t, dir)
 	w := browserGet(t, handler, "GET", BrowserPath, "")
@@ -150,6 +150,10 @@ func TestBrowserStatusPassesOnlyKnownShapesFromTheHost(t *testing.T) {
 	}
 	if len(v.Windows) != 2 || len([]rune(v.Windows[0].Title)) != 200 || v.Windows[1].Origin != "" {
 		t.Fatalf("windows %+v", v.Windows)
+	}
+	// The host's popup mark reaches the app; a tab carries none.
+	if v.Windows[0].Popup || !v.Windows[1].Popup || bytes.Count(w.Body.Bytes(), []byte(`"popup"`)) != 1 {
+		t.Fatalf("popup marks %s", w.Body)
 	}
 	if v.Pointer != nil {
 		t.Fatalf("a pointer outside its window passed: %+v", v.Pointer)
@@ -245,7 +249,8 @@ func TestBrowserWindowPictureMustBeAJPEG(t *testing.T) {
 func TestBrowserViewRelaysBinaryFramesToTheDisplay(t *testing.T) {
 	h, handler, dir := browserTestHost(t, true)
 	h.start = func(string) error { return nil }
-	(&standInHost{}).serve(t, dir)
+	host := &standInHost{}
+	host.serve(t, dir)
 	srv := httptest.NewUnstartedServer(handler)
 	srv.Config.ConnContext = nil
 	srv.Start()
@@ -276,6 +281,17 @@ func TestBrowserViewRelaysBinaryFramesToTheDisplay(t *testing.T) {
 	}
 	if string(got) != "RFB 003.008\n" {
 		t.Fatalf("display echoed %q", got)
+	}
+	// Opening the view tells the host once, so an updated Chrome may be
+	// relaunched before the person uses it.
+	opened := 0
+	for _, r := range host.requests() {
+		if r == "POST "+browserhost.ViewerPath+` {"opened":true}` {
+			opened++
+		}
+	}
+	if opened != 1 {
+		t.Fatalf("viewer touches %q", host.requests())
 	}
 }
 

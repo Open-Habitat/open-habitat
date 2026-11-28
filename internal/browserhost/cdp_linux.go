@@ -135,12 +135,17 @@ type cdpMux struct {
 	// activity is when an agent last left or the person last looked; an
 	// attached agent is activity by itself.
 	activity time.Time
-	closed   bool
+	// agentLeft is when an agent last disconnected (zero: none has), and
+	// looked when a viewer last looked or control last changed. A relaunch
+	// for an update waits until both are some time ago.
+	agentLeft time.Time
+	looked    time.Time
+	closed    bool
 }
 
 func newCDPMux(out io.Writer, log *slog.Logger, now func() time.Time) *cdpMux {
 	return &cdpMux{out: out, log: log, now: now, pending: map[int64]*route{}, owner: map[string]*agentConn{},
-		parent: map[string]string{}, target: map[string]string{}, page: map[string]bool{}, hostSession: map[string]string{}, hostAttaching: map[string]int{}, ambiguous: map[string][][]byte{}, activity: now()}
+		parent: map[string]string{}, target: map[string]string{}, page: map[string]bool{}, hostSession: map[string]string{}, hostAttaching: map[string]int{}, ambiguous: map[string][][]byte{}, activity: now(), looked: now()}
 }
 
 func (m *cdpMux) writeChrome(msg []byte) error {
@@ -617,6 +622,7 @@ func (m *cdpMux) leave(a *agentConn) {
 	m.agent = nil
 	m.held, m.heldSize = nil, 0
 	m.activity = m.now()
+	m.agentLeft = m.activity
 	var sessions []string
 	for s, own := range m.owner {
 		if own == a {
@@ -671,6 +677,7 @@ func (m *cdpMux) setControl(person bool) {
 	}
 	m.person = person
 	m.activity = m.now()
+	m.looked = m.activity
 	var out [][]byte
 	a := m.agent
 	if !person {
@@ -744,6 +751,31 @@ func grantsClipboard(fields map[string]json.RawMessage) bool {
 func (m *cdpMux) touch() {
 	m.mu.Lock()
 	m.activity = m.now()
+	m.looked = m.activity
+	m.mu.Unlock()
+}
+
+// usage is what a relaunch for an update must not interrupt.
+type usage struct {
+	person, agent, request bool
+	agentLeft, looked      time.Time
+}
+
+func (m *cdpMux) usage() usage {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return usage{person: m.person, agent: m.agent != nil, request: m.request != nil, agentLeft: m.agentLeft, looked: m.looked}
+}
+
+// carry takes over a relaunched browser's use, so idle stop and the next
+// relaunch count from the person's and the agent's last use, not from the
+// relaunch itself.
+func (m *cdpMux) carry(from *cdpMux) {
+	from.mu.Lock()
+	activity, left, looked := from.activity, from.agentLeft, from.looked
+	from.mu.Unlock()
+	m.mu.Lock()
+	m.activity, m.agentLeft, m.looked = activity, left, looked
 	m.mu.Unlock()
 }
 

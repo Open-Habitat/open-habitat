@@ -126,39 +126,21 @@ func Run(ctx context.Context, cfg Config) error {
 		return errors.New("browser keyboard unavailable")
 	}
 
-	toChrome, chromeIn, err := os.Pipe()
+	h := &host{cfg: cfg, log: log, stop: cancel, opening: make(chan struct{}, 1), images: map[string]*image{}, metrics: map[string]viewport{}, failed: map[string]time.Time{}}
+	chrome, err := startChrome(cfg, display, cookie, log)
 	if err != nil {
-		return err
-	}
-	chromeOut, fromChrome, err := os.Pipe()
-	if err != nil {
-		return err
-	}
-	chrome := exec.Command(cfg.Chrome, chromeArgs(cfg)...)
-	chrome.Env = append(append([]string{}, cfg.Env...), "DISPLAY=:"+display, "XAUTHORITY="+cookie)
-	chrome.Dir = filepath.Dir(cfg.Profile)
-	// Chrome reads commands from fd 3 and writes to fd 4.
-	chrome.ExtraFiles = []*os.File{toChrome, fromChrome}
-	chrome.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
-	if err := chrome.Start(); err != nil {
 		log.Warn("browser_start", "outcome", "failed", "reason", "chrome_failed")
 		return err
 	}
-	toChrome.Close()
-	fromChrome.Close()
-	chromeDone := make(chan error, 1)
-	go func() { chromeDone <- chrome.Wait() }()
-
-	m := newCDPMux(chromeIn, log, time.Now)
-	go func() { _ = m.readChrome(chromeOut) }()
-
-	h := &host{cfg: cfg, mux: m, log: log, stop: cancel, images: map[string]*image{}, metrics: map[string]viewport{}, failed: map[string]time.Time{}}
+	h.mux = chrome.mux
 	cdp, err := listenOwn(filepath.Join(cfg.Dir, CDPSocket))
 	if err != nil {
+		chrome.close(log)
 		return err
 	}
 	control, err := listenOwn(filepath.Join(cfg.Dir, ControlSocket))
 	if err != nil {
+		chrome.close(log)
 		return err
 	}
 	cdpServer := &http.Server{Handler: http.HandlerFunc(h.serveCDP), ReadHeaderTimeout: 10 * time.Second}
@@ -175,13 +157,26 @@ loop:
 		select {
 		case <-ctx.Done():
 			break loop
-		case <-chromeDone:
+		case <-chrome.done:
 			reason = "chrome_exited"
-			chrome = nil
+			chrome.cmd = nil
 			break loop
+		case <-h.opening:
+			if next, ok := h.relaunchIfDue(chrome, display, cookie, true); ok {
+				chrome = next
+			} else if next == nil {
+				reason = "relaunch_failed"
+				break loop
+			}
 		case <-idle.C:
-			if since := m.idleSince(); cfg.Idle > 0 && !since.IsZero() && time.Since(since) > cfg.Idle {
+			if since := h.cdp().idleSince(); cfg.Idle > 0 && !since.IsZero() && time.Since(since) > cfg.Idle {
 				reason = "idle"
+				break loop
+			}
+			if next, ok := h.relaunchIfDue(chrome, display, cookie, false); ok {
+				chrome = next
+			} else if next == nil {
+				reason = "relaunch_failed"
 				break loop
 			}
 		}
@@ -189,29 +184,149 @@ loop:
 	// The control socket answers until Chrome has gone, so the daemon sees
 	// the browser stopped only when a new one can start.
 	_ = cdpServer.Close()
-	if chrome != nil {
-		// Browser.close lets Chrome save the session it restores next time.
-		// It is sent aside: a Chrome that no longer reads its pipe would
-		// block the write, and the kill below must still come.
-		go func() {
-			cctx, ccancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer ccancel()
-			_, _ = m.call(cctx, "Browser.close", map[string]any{}, "")
-		}()
-		select {
-		case <-chromeDone:
-		case <-time.After(10 * time.Second):
-			_ = syscall.Kill(-chrome.Process.Pid, syscall.SIGKILL)
-			<-chromeDone
-		}
-	}
-	m.shutdown()
+	chrome.close(log)
 	stopProcess(xvnc)
 	xvnc = nil
 	_ = unix.Flock(int(lock.Fd()), unix.LOCK_UN)
 	_ = controlServer.Close()
 	log.Info("browser_stop", "outcome", "closed", "reason", reason)
 	return nil
+}
+
+// chromeProcess is one run of Chrome on the display and the host's share of
+// its DevTools pipe.
+type chromeProcess struct {
+	cmd  *exec.Cmd
+	done chan error
+	mux  *cdpMux
+	// path and id are the program Chrome runs, read once it has started
+	// (the launcher is a script that execs it).
+	path string
+	id   binaryID
+}
+
+func startChrome(cfg Config, display, cookie string, log *slog.Logger) (*chromeProcess, error) {
+	toChrome, chromeIn, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	chromeOut, fromChrome, err := os.Pipe()
+	if err != nil {
+		toChrome.Close()
+		chromeIn.Close()
+		return nil, err
+	}
+	cmd := exec.Command(cfg.Chrome, chromeArgs(cfg)...)
+	cmd.Env = append(append([]string{}, cfg.Env...), "DISPLAY=:"+display, "XAUTHORITY="+cookie)
+	cmd.Dir = filepath.Dir(cfg.Profile)
+	// Chrome reads commands from fd 3 and writes to fd 4.
+	cmd.ExtraFiles = []*os.File{toChrome, fromChrome}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
+	err = cmd.Start()
+	toChrome.Close()
+	fromChrome.Close()
+	if err != nil {
+		chromeIn.Close()
+		chromeOut.Close()
+		return nil, err
+	}
+	p := &chromeProcess{cmd: cmd, done: make(chan error, 1)}
+	go func() {
+		p.done <- cmd.Wait()
+		chromeIn.Close()
+		chromeOut.Close()
+	}()
+	p.mux = newCDPMux(chromeIn, log, time.Now)
+	go func() { _ = p.mux.readChrome(chromeOut) }()
+	return p, nil
+}
+
+// close lets Chrome save the session it restores next time, and kills it
+// if it does not exit.
+func (p *chromeProcess) close(log *slog.Logger) {
+	if p.cmd != nil {
+		// Browser.close is sent aside: a Chrome that no longer reads its
+		// pipe would block the write, and the kill below must still come.
+		go func() {
+			cctx, ccancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer ccancel()
+			_, _ = p.mux.call(cctx, "Browser.close", map[string]any{}, "")
+		}()
+		select {
+		case <-p.done:
+		case <-time.After(10 * time.Second):
+			_ = syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL)
+			<-p.done
+		}
+		p.cmd = nil
+	}
+	p.mux.shutdown()
+}
+
+// updated says whether the program at the running Chrome's path has been
+// replaced, whether one is there at all, and when it changed.
+func (p *chromeProcess) updated() (updated, installed bool, changed time.Time) {
+	if p.cmd == nil || p.cmd.Process == nil {
+		return false, false, time.Time{}
+	}
+	if p.path == "" {
+		path, id, err := runningBinary(p.cmd.Process.Pid)
+		if err != nil {
+			return false, false, time.Time{}
+		}
+		p.path, p.id = path, id
+	}
+	id, changed, err := installedBinary(p.path)
+	if err != nil {
+		return false, false, time.Time{}
+	}
+	return id != p.id, true, changed
+}
+
+// relaunchIfDue relaunches Chrome for an update when relaunchDue says so.
+// It answers the Chrome that runs afterwards and whether it is a new one;
+// nil when the new one could not start. While it runs, requests that change
+// the browser and new agent connections wait for it, and the decision is
+// made again under that lock, so nothing begins in between.
+func (h *host) relaunchIfDue(cur *chromeProcess, display, cookie string, opening bool) (*chromeProcess, bool) {
+	updated, installed, changed := cur.updated()
+	if !updated {
+		return cur, false
+	}
+	facts := func() relaunchFacts {
+		now := time.Now()
+		if h.clock != nil {
+			now = h.clock()
+		}
+		return relaunchFacts{Updated: updated, Installed: installed, Changed: changed, Now: now, Use: cur.mux.usage(), Opening: opening}
+	}
+	if !relaunchDue(facts()) {
+		return cur, false
+	}
+	h.chromeMu.Lock()
+	defer h.chromeMu.Unlock()
+	if !relaunchDue(facts()) {
+		return cur, false
+	}
+	started := time.Now()
+	cur.close(h.log)
+	next, err := startChrome(h.cfg, display, cookie, h.log)
+	if err != nil {
+		h.log.Warn("browser_relaunch", "outcome", "failed", "reason", "chrome_failed")
+		return nil, false
+	}
+	next.mux.carry(cur.mux)
+	h.muxMu.Lock()
+	h.mux = next.mux
+	h.muxMu.Unlock()
+	// The relaunched Chrome has new target ids.
+	h.mu.Lock()
+	h.windows, h.listed = nil, time.Time{}
+	h.images, h.metrics, h.failed = map[string]*image{}, map[string]viewport{}, map[string]time.Time{}
+	h.popup, h.fitted, h.windowOf = nil, nil, nil
+	h.mu.Unlock()
+	h.log.Info("browser_relaunch", "outcome", "accepted", "reason", map[bool]string{true: "viewer_opened", false: "quiet"}[opening], "duration_ms", time.Since(started).Milliseconds())
+	return next, true
 }
 
 func chromeArgs(cfg Config) []string {
@@ -423,10 +538,19 @@ type image struct {
 }
 
 type host struct {
-	cfg  Config
-	mux  *cdpMux
-	log  *slog.Logger
-	stop func()
+	cfg Config
+	// mux is the running Chrome's; a relaunch replaces it (cdp reads it).
+	muxMu sync.Mutex
+	mux   *cdpMux
+	// chromeMu is held by a relaunch; requests that change the browser and
+	// agent connections take it for reading.
+	chromeMu sync.RWMutex
+	log      *slog.Logger
+	stop     func()
+	// opening is signalled when a viewer opens the person's view.
+	opening chan struct{}
+	// clock, when set, is the relaunch decision's time (tests).
+	clock func() time.Time
 
 	// Serialize person window/control actions across viewer sessions.
 	windowAction sync.Mutex
@@ -437,6 +561,18 @@ type host struct {
 	shot         sync.Mutex
 	windows      []window
 	listed       time.Time
+	// popup is each page's judgement, windowOf its Chrome window and
+	// fitted the popups already fitted to the display.
+	popup    map[string]bool
+	windowOf map[string]int
+	fitted   map[string]bool
+}
+
+// cdp is the running Chrome's share of the DevTools pipe.
+func (h *host) cdp() *cdpMux {
+	h.muxMu.Lock()
+	defer h.muxMu.Unlock()
+	return h.mux
 }
 
 // serveCDP accepts one agent's DevTools WebSocket on any path, as Chrome's
@@ -457,7 +593,12 @@ func (h *host) serveCDP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ws := &wsConn{c: conn, r: brw.Reader}
-	a, err := h.mux.connect(ws)
+	// A relaunch in progress finishes first, so the agent drives the new
+	// Chrome.
+	h.chromeMu.RLock()
+	m := h.cdp()
+	a, err := m.connect(ws)
+	h.chromeMu.RUnlock()
 	if err != nil {
 		code, text := "409 Conflict", "another agent is using the browser; try again when it has finished"
 		if !errors.Is(err, errAgentBusy) {
@@ -479,7 +620,7 @@ func (h *host) serveCDP(w http.ResponseWriter, r *http.Request) {
 			a.disconnect(1000, "")
 			return
 		}
-		if err := h.mux.fromAgent(a, msg); err != nil {
+		if err := m.fromAgent(a, msg); err != nil {
 			a.disconnect(1008, "refused")
 			return
 		}

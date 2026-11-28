@@ -389,6 +389,7 @@ browser = json.loads((BASE / "examples" / "browser-status.json").read_text())
 must_reject("browser.schema.json", {**browser, "windows": [{**browser["windows"][0], "origin": "https://login.example.invalid/path?token=x"}]})
 must_reject("browser.schema.json", {**browser, "windows": [{**browser["windows"][0], "url": "https://login.example.invalid/"}]})
 must_reject("browser.schema.json", {**browser, "pointer": {**browser["pointer"], "x": 1.5}})
+must_reject("browser.schema.json", {**browser, "windows": [{**browser["windows"][0], "popup": False}]})
 must_reject("browser.schema.json", {"schema_version": 1, "state": "running", "agent_connected": False, "windows": [], "cdp_endpoint": "ws://127.0.0.1:9222/devtools/browser"})
 search = json.loads((BASE / "examples" / "search.json").read_text())
 search_hit = search["conversations"][0]["hits"][0]

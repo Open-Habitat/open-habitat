@@ -388,6 +388,7 @@ type browserWindow struct {
 	Title  string `json:"title"`
 	Origin string `json:"origin"`
 	Agent  bool   `json:"agent"`
+	Popup  bool   `json:"popup,omitempty"`
 }
 
 func clipRunes(s string, n int) string {
@@ -429,7 +430,7 @@ func (h *browserHost) fromHost(st browserhost.Status, survives bool) browserView
 		if !strings.HasPrefix(origin, "https://") && !strings.HasPrefix(origin, "http://") {
 			origin = ""
 		}
-		v.Windows = append(v.Windows, browserWindow{ID: w.ID, Title: clipRunes(w.Title, 200), Origin: clipRunes(origin, 200), Agent: w.Agent})
+		v.Windows = append(v.Windows, browserWindow{ID: w.ID, Title: clipRunes(w.Title, 200), Origin: clipRunes(origin, 200), Agent: w.Agent, Popup: w.Popup})
 	}
 	unit := func(f float64) bool { return f >= 0 && f <= 1 }
 	if p := st.Pointer; p != nil && ids[p.Window] && unit(p.X) && unit(p.Y) && p.AgeMS >= 0 {
@@ -604,15 +605,24 @@ func (h *browserHost) serveView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.log.Info("browser_view", "outcome", "opened", "reason", "relaying")
-	touch := func() {
+	// The first touch says the view opened: the host may relaunch an
+	// updated Chrome then, before the person starts using it.
+	touch := func(opened bool) {
 		ctx, cancel := context.WithTimeout(h.ctx, 2*time.Second)
 		defer cancel()
-		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://browser"+browserhost.ViewerPath, nil)
+		var body io.Reader
+		if opened {
+			body = strings.NewReader(`{"opened":true}`)
+		}
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://browser"+browserhost.ViewerPath, body)
+		if opened {
+			req.Header.Set("Content-Type", "application/json")
+		}
 		if res, err := h.control().Do(req); err == nil {
 			res.Body.Close()
 		}
 	}
-	touch()
+	touch(true)
 	var wmu sync.Mutex
 	write := func(op byte, p []byte) error {
 		wmu.Lock()
@@ -677,7 +687,7 @@ func (h *browserHost) serveView(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				if time.Since(last) > browserViewTouch {
-					touch()
+					touch(false)
 					last = time.Now()
 				}
 			}
