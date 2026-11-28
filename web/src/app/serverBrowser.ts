@@ -12,6 +12,8 @@ export type BrowserWindow = {
   title: string;
   origin: string;
   agent: boolean;
+  /** A popup a page opened in front of its own: it has no close control. */
+  popup?: true;
 };
 export type BrowserPointer = {
   window: string;
@@ -44,8 +46,17 @@ export function browserViewURL(origin = window.location.origin) {
   return `${origin.replace(/^http/, "ws")}/api/v1/browser/view`;
 }
 
-/** How the sheet shows the browser: looking never takes control. */
+/** How the panel shows the browser: looking never takes control. */
 export type SheetMode = "view" | "control";
+
+/** What Habitat says once the view has closed, in the app rather than the
+ * panel that is gone. */
+export type BrowserNotice =
+  | "back"
+  | "backCleared"
+  | "stopped"
+  | "lastTab"
+  | "exited";
 
 type State = {
   key?: string;
@@ -55,7 +66,9 @@ type State = {
   failed: boolean;
   busy?: "start" | "stop" | "control" | "closeWindow";
   error?: "start" | "stop" | "control" | "closeWindow";
+  /** The live view is open in the right-hand panel. */
   sheet?: SheetMode;
+  notice?: { kind: BrowserNotice; n: number };
 };
 
 const empty: State = {
@@ -66,6 +79,7 @@ const empty: State = {
   busy: undefined,
   error: undefined,
   sheet: undefined,
+  notice: undefined,
 };
 let state: State = { ...empty };
 const listeners = new Set<() => void>();
@@ -113,7 +127,7 @@ async function read() {
     if (!response.ok) throw new Error("browser unavailable");
     const data: unknown = await response.json();
     if (!valid(data)) throw new Error("contract");
-    if (state.key === key) set({ status: data, failed: false });
+    if (state.key === key) observe(data);
   } catch {
     if (state.key === key) set({ failed: true });
   } finally {
@@ -199,13 +213,72 @@ export function useBrowserInstalled(
   return known && known.key === key ? known.installed : undefined;
 }
 
-export function openBrowserSheet(mode: SheetMode) {
-  set({ sheet: mode });
+/** The browser stopped while its view was open and nobody here stopped it:
+ * Chrome exits when its last tab closes, so the view closes and says why.
+ * A stop asked from this tab says so itself. */
+function observe(status: BrowserStatus) {
+  const before = state.status;
+  const exited =
+    !!state.sheet &&
+    before?.state === "running" &&
+    status.state === "stopped" &&
+    state.busy !== "stop" &&
+    !stopping;
+  set({
+    status,
+    failed: false,
+    ...(exited
+      ? {
+          sheet: undefined,
+          notice: {
+            kind: before.windows.length <= 1 ? "lastTab" : "exited",
+            n: (state.notice?.n ?? 0) + 1,
+          },
+        }
+      : {}),
+  });
+}
+let stopping = false;
+
+export function openBrowserView(mode: SheetMode) {
+  set({ sheet: mode, notice: undefined });
   void read().then(schedule);
 }
 
-export function closeBrowserSheet() {
-  set({ sheet: undefined });
+/** Closes the panel. Use leaveBrowserView for the person's own close, which
+ * gives the browser back first when they drive. */
+export function closeBrowserView(notice?: BrowserNotice) {
+  set({
+    sheet: undefined,
+    ...(notice
+      ? { notice: { kind: notice, n: (state.notice?.n ?? 0) + 1 } }
+      : {}),
+  });
+}
+
+export function clearBrowserNotice() {
+  set({ notice: undefined });
+}
+
+/** The open viewer's give-back: it empties the remote clipboard before
+ * control goes back. Absent while no viewer is connected. */
+let release: (() => Promise<boolean>) | undefined;
+export function setBrowserRelease(f: (() => Promise<boolean>) | undefined) {
+  release = f;
+}
+
+/** Closing the view while the person drives gives the browser back (Jari,
+ * round 1): the agent would otherwise wait for someone who left. The panel
+ * stays open when the give-back fails, so the person still sees who
+ * drives. */
+export async function leaveBrowserView() {
+  if (!state.sheet) return true;
+  if (state.status?.control === "person") {
+    const ok = release ? await release() : await setBrowserControl("agent");
+    if (!ok) return false;
+  }
+  closeBrowserView();
+  return true;
 }
 
 async function write(
@@ -253,15 +326,20 @@ export function startBrowser() {
   );
 }
 
-export function stopBrowser() {
-  return write("stop", (csrf) =>
-    mutationFetch("browser.stop", "/api/v1/browser/stop", {
-      method: "POST",
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: { "X-Agent-Host-CSRF": csrf },
-    }),
-  );
+export async function stopBrowser() {
+  stopping = true;
+  try {
+    return await write("stop", (csrf) =>
+      mutationFetch("browser.stop", "/api/v1/browser/stop", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "X-Agent-Host-CSRF": csrf },
+      }),
+    );
+  } finally {
+    stopping = false;
+  }
 }
 
 /** Take control of the whole browser (the agent waits), for one window when

@@ -189,9 +189,9 @@ import { reconnectDiagnostic, reconnectFetch } from "./reconnectDiagnostic";
 import { interactionBlocksReload, watchReloadInput } from "./reloadSafety";
 import {
   observeBrowserTool,
+  ServerBrowserKeeper,
   ServerBrowserRail,
   ServerBrowserRowMarks,
-  ServerBrowserSheetHost,
 } from "./ServerBrowser";
 import {
   SharedPage,
@@ -3592,7 +3592,7 @@ export function App() {
               modeBar={
                 <>
                   <ExplainMode />
-                  <ServerBrowserSheetHost identity={identity} csrf={csrf} />
+                  <ServerBrowserKeeper identity={identity} csrf={csrf} />
                   <SwitcherHost
                     snapshot={snapshot}
                     daemonSessions={daemonSessions}

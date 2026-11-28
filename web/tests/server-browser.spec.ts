@@ -61,13 +61,16 @@ async function input(page: Page) {
     keysyms: number[];
     /** Text the viewer put on the remote clipboard, in order. */
     cuts: string[];
+    /** Windows the viewer asked the host to close. */
+    closed: string[];
   };
 }
 
 // X keysyms (keysymdef.h), an external contract.
 const XK_v = 0x76;
+const XK_c = 0x63;
+const XK_x = 0x78;
 const XK_Control_L = 0xffe3;
-const XK_Return = 0xff0d;
 
 /** Opens the running browser's live view from the rail, connected. */
 async function openView(page: Page) {
@@ -86,6 +89,21 @@ async function openView(page: Page) {
 
 const button = (page: Page, id: string) =>
   page.getByRole("button").and(page.getByTestId(id));
+
+/** Chooses an item of the bar's ⋯ menu. */
+async function menu(page: Page, id: string) {
+  await button(page, "browser-more").click();
+  await page.getByRole("menuitem").and(page.getByTestId(id)).click();
+}
+
+/** The person takes control from ⋯, as a keyboard user would. */
+async function takeFromMenu(page: Page) {
+  await menu(page, "browser-menu-take");
+  await expect(page.getByTestId("browser-view")).toHaveAttribute(
+    "data-mode",
+    "control",
+  );
+}
 
 test("@server-browser is absent until the experiment is turned on", async ({
   page,
@@ -144,7 +162,7 @@ test("@server-browser on a server without the browser the card explains and only
   expect(a11y.violations).toEqual([]);
 });
 
-test("@server-browser opens from the rail; looking sends no input, control does", async ({
+test("@server-browser opens in the right panel; looking sends no input, a click takes control and widens it, Valmis gives it back and closes", async ({
   page,
 }, testInfo) => {
   test.setTimeout(90000);
@@ -166,8 +184,12 @@ test("@server-browser opens from the rail; looking sends no input, control does"
   const row = button(page, "browser-rail-row");
   await expect(row).toHaveAttribute("data-state", "stopped");
   await row.click();
-  const sheet = page.getByTestId("browser-sheet");
-  await expect(sheet).toHaveAttribute("data-mode", "view");
+  const view = page.getByTestId("browser-view");
+  await expect(view).toHaveAttribute("data-mode", "view");
+  // The panel is ViewSplit's, beside the page; looking does not widen it.
+  const split = page.locator(".ah-view-split");
+  await expect(split).toHaveClass(/ah-view-open/);
+  await expect(split).not.toHaveClass(/ah-view-expanded/);
   const viewer = page.getByTestId("browser-viewer");
   await expect(viewer).toHaveAttribute("data-phase", "connected", {
     timeout: 20000,
@@ -179,11 +201,20 @@ test("@server-browser opens from the rail; looking sends no input, control does"
     )
     .toBeGreaterThan(0);
   await expect(row).not.toHaveAttribute("data-state", "stopped");
-  await page.screenshot({ path: testInfo.outputPath("sheet-view.png") });
+  // Habitat's bar: Oma selain, the turn, ⋯ and ×. Nothing about tabs and no
+  // Ota ohjaus button.
+  const bar = page.getByTestId("browser-bar");
+  await expect(bar.getByTestId("browser-bar-title")).toHaveText("Oma selain");
+  await expect(bar.getByTestId("browser-turn")).toHaveText("Agentti ohjaa");
+  await expect(bar.getByRole("button")).toHaveCount(2);
+  await expect(button(page, "browser-more")).toBeVisible();
+  await expect(button(page, "browser-close")).toBeVisible();
+  await expect(page.getByTestId("browser-window-list")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("panel-view.png") });
   expect(
     (
       await new AxeBuilder({ page })
-        .include('[data-testid="browser-sheet"]')
+        .include('[data-testid="browser-view"]')
         .analyze()
     ).violations,
   ).toEqual([]);
@@ -196,11 +227,10 @@ test("@server-browser opens from the rail; looking sends no input, control does"
     "B04",
   );
   await expect(page.locator(".ah-explain-toast")).toBeVisible();
-  await expect(sheet).toHaveAttribute("data-mode", "view");
+  await expect(view).toHaveAttribute("data-mode", "view");
+  // Escape ends the explain mode; the view stays.
   await page.keyboard.press("Escape");
-  await expect(sheet).toHaveCount(0);
-  await page.getByTestId("explain-stop").click();
-  await row.click();
+  await expect(page.getByTestId("explain-card")).toHaveCount(0);
   await expect(viewer).toHaveAttribute("data-phase", "connected");
 
   const canvas = viewer.locator("canvas");
@@ -215,68 +245,99 @@ test("@server-browser opens from the rail; looking sends no input, control does"
   const frame = page.getByTestId("browser-frame");
   await expect(frame).toHaveAttribute("data-control", "agent");
 
-  // The agent is idle: one click takes control and reaches the page.
+  // The agent is idle: one click takes control, reaches the page and widens
+  // the panel over the conversation, which stays one press away.
   await canvas.click({ position: { x: 40, y: 40 } });
-  await expect(sheet).toHaveAttribute("data-mode", "control");
+  await expect(view).toHaveAttribute("data-mode", "control");
   await expect(frame).toHaveAttribute("data-control", "person");
+  await expect(split).toHaveClass(/ah-view-expanded/);
+  await expect(page.getByTestId("view-show-conversation")).toBeVisible();
+  await expect(bar.getByTestId("browser-turn")).toHaveText("Sinä ohjaat");
+  await expect(button(page, "browser-close")).toHaveCount(0);
   await expect
     .poll(async () => (await input(page)).pointer_events)
     .toBeGreaterThan(0);
-  await page.screenshot({ path: testInfo.outputPath("sheet-control.png") });
+  await page.screenshot({ path: testInfo.outputPath("panel-control.png") });
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .include('[data-testid="browser-view"]')
+        .analyze()
+    ).violations,
+  ).toEqual([]);
+  // The strip narrows it back beside the conversation.
+  await page.getByTestId("view-show-conversation").click();
+  await expect(split).not.toHaveClass(/ah-view-expanded/);
 
-  // Done gives it back and empties the remote clipboard on the way.
-  await button(page, "browser-give-back").click();
-  await expect(sheet).toHaveAttribute("data-mode", "view");
+  // ⋯ › Anna agentille ja jatka katsomista: the view stays, the remote
+  // clipboard is emptied on the way.
+  await menu(page, "browser-menu-give-keep");
+  await expect(view).toHaveAttribute("data-mode", "view");
   expect((await input(page)).cuts.at(-1)).toBe("");
 
   // The agent is mid-step: a click only asks, and reaches nothing.
   await fixture(page, "agent=on");
-  await expect(
-    page.getByTestId("browser-top-bar").getByTestId("browser-take-control"),
-  ).toBeVisible();
   const before = await input(page);
   await expect(frame).toHaveAttribute("data-agent", "busy");
+  await expect(bar.getByTestId("browser-turn")).toHaveText("Agentti toimii");
   await canvas.click({ position: { x: 80, y: 80 } });
   await expect(page.getByTestId("browser-mid-step")).toBeVisible();
-  await expect(sheet).toHaveAttribute("data-mode", "view");
+  await expect(view).toHaveAttribute("data-mode", "view");
   expect((await input(page)).pointer_events).toBe(before.pointer_events);
   expect(
     (
       await new AxeBuilder({ page })
-        .include('[data-testid="browser-sheet"]')
+        .include('[data-testid="browser-view"]')
         .analyze()
     ).violations,
   ).toEqual([]);
-  // Escape answers the question, not the sheet.
+  // Escape answers the question, not the view.
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("browser-mid-step")).toHaveCount(0);
-  await expect(sheet).toBeVisible();
+  await expect(view).toBeVisible();
   // "Take when it's done" waits for the operation to end.
   await canvas.click({ position: { x: 80, y: 80 } });
   await button(page, "browser-take-after").click();
   await expect(frame).toHaveAttribute("data-waiting", "true");
+  await expect(button(page, "browser-cancel-wait")).toBeVisible();
   await page.waitForTimeout(300);
-  await expect(sheet).toHaveAttribute("data-mode", "view");
+  await expect(view).toHaveAttribute("data-mode", "view");
   await fixture(page, "agent=off");
-  await expect(sheet).toHaveAttribute("data-mode", "control");
+  await expect(view).toHaveAttribute("data-mode", "control");
   expect((await input(page)).pointer_events).toBe(before.pointer_events);
   await expect(frame).toHaveAttribute("data-agent", "idle");
-  await button(page, "browser-give-back").click();
-  await expect(sheet).toHaveAttribute("data-mode", "view");
+  await menu(page, "browser-menu-give-keep");
+  await expect(view).toHaveAttribute("data-mode", "view");
 
   // Mid-step again, "Take control now" takes it at once.
   await fixture(page, "agent=on");
   await expect(frame).toHaveAttribute("data-agent", "busy");
   await canvas.click({ position: { x: 80, y: 80 } });
   await button(page, "browser-take-now").click();
-  await expect(sheet).toHaveAttribute("data-mode", "control");
-  await button(page, "browser-give-back").click();
-  await expect(sheet).toHaveAttribute("data-mode", "view");
-  await button(page, "browser-sheet-close").click();
-  await expect(sheet).toHaveCount(0);
+  await expect(view).toHaveAttribute("data-mode", "control");
+  await fixture(page, "agent=off");
+
+  // Valmis gives the browser back, empties the remote clipboard and closes
+  // the view; Habitat says so where the view was.
+  const cutsBefore = (await input(page)).cuts.length;
+  await button(page, "browser-done").click();
+  await expect(view).toHaveCount(0);
+  await expect(split).not.toHaveClass(/ah-view-open/);
+  expect((await input(page)).cuts.slice(cutsBefore)).toEqual([""]);
+  await expect(page.getByTestId("browser-app-toast")).toHaveText(
+    "Agentti jatkaa.",
+  );
+  await expect(row).toHaveAttribute("data-state", "idle");
+
+  // × while the agent drives only closes.
+  await row.click();
+  await expect(view).toHaveAttribute("data-mode", "view");
+  await button(page, "browser-close").click();
+  await expect(view).toHaveCount(0);
+  await expect(row).toHaveAttribute("data-state", "idle");
 });
 
-test("@server-browser the clipboard: paste in by shortcut, field and keystrokes, copy out only when asked", async ({
+test("@server-browser the clipboard: paste by shortcut or ⋯ as keystrokes, the clipboard only on a press, copy out only when asked", async ({
   page,
   context,
 }, testInfo) => {
@@ -285,20 +346,19 @@ test("@server-browser the clipboard: paste in by shortcut, field and keystrokes,
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await signIn(page, true);
   const viewer = await openView(page);
-  const sheet = page.getByTestId("browser-sheet");
+  const view = page.getByTestId("browser-view");
   const canvas = viewer.locator("canvas");
 
   // The agent is idle, so typing on the focused picture takes control and
   // the keys reach the page.
   await canvas.click({ position: { x: 30, y: 30 } });
-  await expect(sheet).toHaveAttribute("data-mode", "control");
-  await button(page, "browser-give-back").click();
-  await expect(sheet).toHaveAttribute("data-mode", "view");
-  // Focus stays on the picture after Done.
-  await expect(canvas).toBeFocused();
+  await expect(view).toHaveAttribute("data-mode", "control");
+  await menu(page, "browser-menu-give-keep");
+  await expect(view).toHaveAttribute("data-mode", "view");
+  await canvas.focus();
   const typedBefore = (await input(page)).keysyms.length;
   await page.keyboard.type("ab");
-  await expect(sheet).toHaveAttribute("data-mode", "control");
+  await expect(view).toHaveAttribute("data-mode", "control");
   await expect
     .poll(async () => (await input(page)).keysyms.slice(typedBefore))
     .toEqual([0x61, 0x62]);
@@ -307,13 +367,13 @@ test("@server-browser the clipboard: paste in by shortcut, field and keystrokes,
   // It also takes control from an idle agent.
   const secret = "sälasana-42";
   await page.evaluate((t) => navigator.clipboard.writeText(t), secret);
+  await menu(page, "browser-menu-give-keep");
+  await expect(view).toHaveAttribute("data-mode", "view");
   await canvas.focus();
-  await button(page, "browser-give-back").click();
-  await expect(sheet).toHaveAttribute("data-mode", "view");
   const keysBefore = (await input(page)).keysyms.length;
   const shortcutCuts = (await input(page)).cuts;
   await page.keyboard.press("Control+V");
-  await expect(sheet).toHaveAttribute("data-mode", "control");
+  await expect(view).toHaveAttribute("data-mode", "control");
   await expect
     .poll(async () =>
       (await input(page)).keysyms
@@ -324,9 +384,11 @@ test("@server-browser the clipboard: paste in by shortcut, field and keystrokes,
       0x73, 0xe4, 0x6c, 0x61, 0x73, 0x61, 0x6e, 0x61, 0x2d, 0x34, 0x32,
     ]);
   expect((await input(page)).cuts).toEqual(shortcutCuts);
-  await expect(page.getByTestId("browser-clipboard")).toHaveCount(0);
   const toast = page.getByTestId("browser-toast");
   await expect(toast).not.toContainText(secret);
+  // No Leikepöytä menu and no password field any more.
+  await expect(page.getByTestId("browser-clip-toggle")).toHaveCount(0);
+  await expect(page.getByTestId("browser-password")).toHaveCount(0);
 
   // Every refusal must produce a new warning, not leave an earlier toast.
   // Invalid values are atomic refusals: no prefix and no clipboard fallback.
@@ -339,21 +401,23 @@ test("@server-browser the clipboard: paste in by shortcut, field and keystrokes,
     "a\fb",
     "a\tb",
   ]) {
-    await page.clock.fastForward(6100);
+    await page.clock.fastForward(16100);
     await expect(toast).toBeEmpty();
     await page.evaluate((t) => navigator.clipboard.writeText(t), value);
     const mark = (await input(page)).keysyms.length;
+    await canvas.focus();
     await page.keyboard.press("Control+V");
     await expect(toast).not.toBeEmpty();
     await expect
       .poll(async () => (await input(page)).keysyms.slice(mark))
       .toEqual([XK_Control_L]);
     expect((await input(page)).cuts).toEqual(shortcutCuts);
-    await expect(page.getByTestId("browser-clipboard")).toHaveCount(0);
   }
   // Plain-text paste is the same clipboard-free insertion while controlling.
+  await page.clock.fastForward(16100);
   await page.evaluate(() => navigator.clipboard.writeText("abc"));
   const controllingMark = (await input(page)).keysyms.length;
+  await canvas.focus();
   await page.keyboard.press("Control+Shift+V");
   await expect
     .poll(async () =>
@@ -364,104 +428,49 @@ test("@server-browser the clipboard: paste in by shortcut, field and keystrokes,
     .toEqual([0x61, 0x62, 0x63]);
   expect((await input(page)).cuts).toEqual(shortcutCuts);
 
-  // The clipboard popover: the paste field sends with its own Ctrl+V and
-  // clears itself.
-  await button(page, "browser-clip-toggle").click();
-  const pop = page.getByTestId("browser-clipboard");
-  await expect(pop).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("clipboard.png") });
+  // ⋯ › Liitä reads the person's own clipboard and types it the same way.
+  await page.evaluate(() => navigator.clipboard.writeText("koodi 123456"));
+  let mark = (await input(page)).keysyms.length;
+  await menu(page, "browser-menu-paste");
+  await expect
+    .poll(async () => (await input(page)).keysyms.slice(mark))
+    .toEqual([...("koodi 123456" as string)].map((c) => c.charCodeAt(0)));
+  expect((await input(page)).cuts).toEqual(shortcutCuts);
+
+  // A line break is refused as keystrokes; the refusal offers the remote
+  // clipboard as a press, which says the agent can see it.
+  await page.clock.fastForward(16100);
+  await page.evaluate(() => navigator.clipboard.writeText("rivi 1\nrivi 2"));
+  mark = (await input(page)).keysyms.length;
+  await canvas.focus();
+  await page.keyboard.press("Control+V");
+  const offer = button(page, "browser-toast-action");
+  await expect(offer).toHaveText("Liitä leikepöydän kautta");
+  expect((await input(page)).cuts).toEqual(shortcutCuts);
+  await page.screenshot({ path: testInfo.outputPath("paste-offer.png") });
   expect(
     (
       await new AxeBuilder({ page })
-        .include('[data-testid="browser-sheet"]')
+        .include('[data-testid="browser-view"]')
         .analyze()
     ).violations,
   ).toEqual([]);
-  const password = pop.getByTestId("browser-password");
-  await expect(password).toHaveAttribute("type", "password");
-  const eye = button(page, "browser-password-eye");
-  await expect(eye).toHaveAttribute("aria-pressed", "false");
-  await eye.click();
-  await expect(password).toHaveAttribute("type", "text");
-  await expect(eye).toHaveAttribute("aria-pressed", "true");
-  await eye.click();
-  await expect(password).toHaveAttribute("type", "password");
-  await password.fill("äöå€@Ł");
-  const passwordKeys = (await input(page)).keysyms.length;
-  const passwordCuts = (await input(page)).cuts.length;
-  await button(page, "browser-password-send").click();
-  await expect
-    .poll(async () => (await input(page)).keysyms.slice(passwordKeys))
-    .toEqual([0xe4, 0xf6, 0xe5, 0x20ac, 0x40, 0x1a3]);
-  await expect(password).toHaveValue("");
-  await expect(canvas).toBeFocused();
-  expect((await input(page)).cuts.length).toBe(passwordCuts);
-  await expect(toast).not.toContainText("äöå€@Ł");
-  // Refusal preserves the masked value without partially typing it.
-  await password.fill("ä😀");
-  await button(page, "browser-password-send").click();
-  await expect(password).toHaveValue("ä😀");
-  expect((await input(page)).keysyms.length).toBe(passwordKeys + 6);
-  await expect(password).toHaveAttribute("type", "password");
-
-  const field = pop.getByTestId("browser-paste-text");
-  await field.fill("koodi 123456");
-  let mark = (await input(page)).keysyms.length;
-  await button(page, "browser-paste-send").click();
+  await offer.click();
   await expect
     .poll(async () => (await input(page)).cuts)
-    .toContain("koodi 123456");
+    .toEqual([...shortcutCuts, "rivi 1\nrivi 2"]);
   await expect
-    .poll(async () => (await input(page)).keysyms.slice(mark))
-    .toEqual([XK_Control_L, XK_v]);
-  await expect(field).toHaveValue("");
-
-  // Typing as keystrokes never uses the remote clipboard; a line break is
-  // sent as Enter only after a second press.
-  const cutsBefore = (await input(page)).cuts.length;
-  await field.fill("äöå€@Ł");
-  mark = (await input(page)).keysyms.length;
-  await button(page, "browser-type-send").click();
-  await expect
-    .poll(async () => (await input(page)).keysyms.slice(mark))
-    .toEqual([0xe4, 0xf6, 0xe5, 0x20ac, 0x40, 0x1a3]);
-  await expect(field).toHaveValue("");
-  await expect(canvas).toBeFocused();
-  const followMark = (await input(page)).keysyms.length;
-  await page.keyboard.press("Backspace");
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Tab");
-  await expect
-    .poll(async () => (await input(page)).keysyms.slice(followMark))
-    .toEqual([0xff08, XK_Return, 0xff09]);
-  await field.fill("ä😀");
-  mark = (await input(page)).keysyms.length;
-  await button(page, "browser-type-send").click();
-  await expect(field).toHaveValue("ä😀");
-  await expect(toast).not.toBeEmpty();
-  expect((await input(page)).keysyms.length).toBe(mark);
-  await field.fill("A~\nx");
-  mark = (await input(page)).keysyms.length;
-  await button(page, "browser-type-send").click();
-  await expect(pop.getByRole("alert")).toBeVisible();
-  await page.waitForTimeout(300);
-  expect((await input(page)).keysyms.length).toBe(mark);
-  await button(page, "browser-type-send").click();
-  await expect
-    .poll(async () => (await input(page)).keysyms.slice(mark))
-    .toEqual([0x41, 0x7e, XK_Return, 0x78]);
-  expect((await input(page)).cuts.length).toBe(cutsBefore);
-  await expect(field).toHaveValue("");
-  await page.keyboard.press("Escape");
-  await expect(pop).toHaveCount(0);
-  await expect(sheet).toBeVisible();
+    .poll(async () =>
+      (await input(page)).keysyms.slice(mark).filter((k) => k !== XK_Control_L),
+    )
+    .toEqual([XK_v]);
+  await expect(toast).toContainText("Agentti näkee leikepöydän");
 
   // A remote copy the person did not ask for is not offered.
   await page.evaluate(() => navigator.clipboard.writeText("oma"));
   await fixture(page, `cut=${encodeURIComponent("sivun oma kopio")}`);
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("oma");
-  await expect(page.getByTestId("browser-remote-clip")).toHaveCount(0);
   // After the person's own Ctrl+C, the remote copy reaches their clipboard.
   await canvas.focus();
   await page.keyboard.press("Control+C");
@@ -469,14 +478,28 @@ test("@server-browser the clipboard: paste in by shortcut, field and keystrokes,
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe("FI-4471-2290");
+  // ⋯ › Kopioi and Leikkaa press Ctrl+C and Ctrl+X on the page, and the
+  // copy they ask for comes back the same way.
+  mark = (await input(page)).keysyms.length;
+  await menu(page, "browser-menu-copy");
+  await fixture(page, `cut=${encodeURIComponent("IBAN FI00")}`);
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe("IBAN FI00");
+  await menu(page, "browser-menu-cut");
+  await expect
+    .poll(async () =>
+      (await input(page)).keysyms.slice(mark).filter((k) => k !== XK_Control_L),
+    )
+    .toEqual([XK_c, XK_x]);
 
-  // Done empties the remote clipboard.
-  await button(page, "browser-give-back").click();
-  await expect(sheet).toHaveAttribute("data-mode", "view");
+  // Valmis empties the remote clipboard, and says so.
+  await button(page, "browser-done").click();
+  await expect(view).toHaveCount(0);
   expect((await input(page)).cuts.at(-1)).toBe("");
-  await button(page, "browser-clip-toggle").click();
-  await expect(password).toHaveValue("");
-  await expect(button(page, "browser-password-send")).toBeDisabled();
+  await expect(page.getByTestId("browser-app-toast")).toHaveText(
+    "Agentti jatkaa. Etäkoneen leikepöytä tyhjennettiin.",
+  );
 });
 
 test("@server-browser control goes back after three idle minutes, never while the agent asks", async ({
@@ -486,9 +509,8 @@ test("@server-browser control goes back after three idle minutes, never while th
   await page.clock.install();
   await signIn(page, true);
   await openView(page);
-  const sheet = page.getByTestId("browser-sheet");
-  await button(page, "browser-take-control").click();
-  await expect(sheet).toHaveAttribute("data-mode", "control");
+  const view = page.getByTestId("browser-view");
+  await takeFromMenu(page);
 
   // Two and a half minutes: the countdown shows, and keeping control
   // starts the three minutes again.
@@ -497,31 +519,125 @@ test("@server-browser control goes back after three idle minutes, never while th
   await button(page, "browser-keep").click();
   await expect(page.getByTestId("browser-idle")).toHaveCount(0);
   await page.clock.runFor("02:00");
-  await expect(sheet).toHaveAttribute("data-mode", "control");
+  await expect(view).toHaveAttribute("data-mode", "control");
   await page.clock.runFor("01:05");
-  await expect(sheet).toHaveAttribute("data-mode", "view");
+  await expect(view).toHaveAttribute("data-mode", "view");
   expect((await input(page)).cuts.at(-1)).toBe("");
 
   // With the agent's request open, control stays with the person.
   await fixture(page, `request=${encodeURIComponent("Kirjaudu")}&window=0`);
   await expect(page.getByTestId("browser-says")).toBeVisible();
-  await button(page, "browser-take-control").click();
-  await expect(sheet).toHaveAttribute("data-mode", "control");
+  await takeFromMenu(page);
+  await expect(page.getByTestId("browser-says")).toHaveCount(0);
   await page.clock.runFor("05:00");
   await expect(page.getByTestId("browser-idle")).toHaveCount(0);
-  await expect(sheet).toHaveAttribute("data-mode", "control");
+  await expect(view).toHaveAttribute("data-mode", "control");
 });
 
-const passwordTest = createHostTest(false, { BROWSER_HOST_LAB: "1" });
-passwordTest.use({
+test("@server-browser ⋯: the turn, cut, copy and paste with their shortcuts, a popup's close only while one is in front, Sulje selain", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90000);
+  await signIn(page, true);
+  await openView(page);
+  const view = page.getByTestId("browser-view");
+  await button(page, "browser-more").click();
+  const items = page.getByRole("menuitem");
+  await expect(items).toHaveText([
+    "Ota ohjaus",
+    "LeikkaaCtrl+X",
+    "KopioiCtrl+C",
+    "LiitäCtrl+V",
+    "Sulje selain",
+  ]);
+  await expect(page.getByTestId("browser-truth")).toHaveText(
+    "Agentti saa käyttää kaikkea, mihin tämä selain on kirjautunut, sinun nimissäsi.",
+  );
+  await expect(page.getByTestId("browser-own-keys")).toContainText(
+    "Chromen historia: Ctrl+H, kirjanmerkit: Ctrl+Shift+O, kirjanmerkkipalkki: Ctrl+Shift+B.",
+  );
+  await page.screenshot({ path: testInfo.outputPath("menu.png") });
+  expect(
+    (await new AxeBuilder({ page }).include(".sb-more").analyze()).violations,
+  ).toEqual([]);
+  await page.keyboard.press("Escape");
+
+  // A popup in front: ⋯ offers to close it through the window request.
+  await fixture(page, "popup=on");
+  await expect(page.getByTestId("browser-frame")).toBeVisible();
+  await expect
+    .poll(async () => {
+      await button(page, "browser-more").click();
+      const n = await page.getByTestId("browser-menu-close-popup").count();
+      await page.keyboard.press("Escape");
+      return n;
+    })
+    .toBe(1);
+  await menu(page, "browser-menu-close-popup");
+  await expect
+    .poll(async () => (await input(page)).closed)
+    .toEqual(["C0FFEE00C0FFEE00C0FFEE00C0FFEE00"]);
+  await expect(page.getByTestId("browser-toast")).toHaveText(
+    "Ponnahdusikkuna suljettu.",
+  );
+  await button(page, "browser-more").click();
+  await expect(page.getByTestId("browser-menu-close-popup")).toHaveCount(0);
+  // While the person drives, the turn item gives it back instead.
+  await expect(page.getByTestId("browser-menu-give-keep")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(view).toHaveAttribute("data-mode", "control");
+
+  // ⌘W or Ctrl+W would close Habitat mid-task: while the person drives,
+  // leaving the page asks first.
+  let asked = 0;
+  page.on("dialog", async (dialog) => {
+    if (dialog.type() === "beforeunload") asked++;
+    await dialog.dismiss();
+  });
+  await page.close({ runBeforeUnload: true });
+  await expect.poll(() => asked).toBe(1);
+  expect(page.isClosed()).toBe(false);
+});
+
+test("@server-browser Sulje selain, and Chrome exiting with its last tab, close the view and say why", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await signIn(page, true);
+  await openView(page);
+  const view = page.getByTestId("browser-view");
+  const row = button(page, "browser-rail-row");
+  await menu(page, "browser-stop");
+  await expect(view).toHaveCount(0);
+  await expect(page.getByTestId("browser-app-toast")).toHaveText(
+    "Selain suljettu.",
+  );
+  await expect(row).toHaveAttribute("data-state", "stopped");
+
+  // The person closes the last tab in the picture: Chrome exits, the host
+  // stops, and Habitat closes the view and says why.
+  await openView(page);
+  await fixture(page, "tabs=1");
+  await expect(page.getByTestId("browser-frame")).toBeVisible();
+  await page.waitForTimeout(1700);
+  await fixture(page, "exit=1");
+  await expect(view).toHaveCount(0, { timeout: 10000 });
+  await expect(page.getByTestId("browser-app-toast")).toHaveText(
+    "Selain sulkeutui, koska sen viimeinen välilehti suljettiin. Agentti avaa sen uudelleen, kun tarvitsee sitä.",
+  );
+  await expect(row).toHaveAttribute("data-state", "stopped");
+});
+
+const explainTest = createHostTest(false, { BROWSER_HOST_LAB: "1" });
+explainTest.use({
   baseURL: hostOrigin,
   ignoreHTTPSErrors: true,
   reducedMotion: "reduce",
 });
 for (const width of [1440, 390]) {
   for (const language of ["fi", "en-US"]) {
-    passwordTest(
-      `@server-browser password explanation holds sending ${width} ${language}`,
+    explainTest(
+      `@server-browser the bar explains itself and Valmis waits ${width} ${language}`,
       async ({ page }) => {
         const csrf = await signIn(page, true);
         for (const data of [
@@ -543,121 +659,85 @@ for (const width of [1440, 390]) {
         await page.reload();
         await expect(page.locator("html")).toHaveAttribute("lang", language);
         await openView(page);
-        await button(page, "browser-take-control").click();
-        await expect(page.getByTestId("browser-sheet")).toHaveAttribute(
-          "data-mode",
-          "control",
-        );
-        await button(page, "browser-sheet-close").click();
+        await takeFromMenu(page);
         await page.getByTestId("account-menu-trigger").click();
         await page.getByTestId("menu-explain").click();
-        await openView(page);
         await page.setViewportSize({ width, height: 900 });
-        const windowWrites: string[] = [];
+        const writes: string[] = [];
         page.on("request", (request) => {
           if (
             request.method() === "POST" &&
-            /\/api\/v1\/browser\/(control|window)$/.test(request.url())
+            /\/api\/v1\/browser\/(control|window|stop)$/.test(request.url())
           )
-            windowWrites.push(request.url());
+            writes.push(request.url());
         });
-        for (const [control, cardId] of [
-          ["browser-window-select", "B12"],
-          ["browser-window-close", "B13"],
-        ]) {
-          await page.getByTestId(control).first().click();
-          await expect(page.getByTestId("explain-card")).toHaveAttribute(
-            "data-card",
-            cardId,
-          );
-          expect(windowWrites).toEqual([]);
-          if (process.env.OH_POPUP_CAPTURE) {
+        const card = page.getByTestId("explain-card");
+        const parts: [string, string][] = [
+          ["browser-turn", "B12"],
+          ["browser-done", "B09"],
+        ];
+        if (width < 600) parts.push(["browser-keys", "B11"]);
+        parts.push(["browser-more", "B10"]);
+        for (const [id, cardId] of parts) {
+          // Valmis is pressed (it must wait); the others are pointed at.
+          if (cardId === "B09") await page.getByTestId(id).click();
+          else await page.getByTestId(id).hover();
+          await expect(card).toHaveAttribute("data-card", cardId);
+          if (process.env.OH_FRAME_CAPTURE) {
             await snapshot(
               page,
-              `${process.env.OH_POPUP_CAPTURE}/${cardId}-${width}-${language}`,
+              `${process.env.OH_FRAME_CAPTURE}/${cardId}-${width}-${language}`,
               { labOrigin: new URL(page.url()).origin },
             );
           }
         }
-        await button(page, "browser-clip-toggle").click();
-        const password = page.getByTestId("browser-password");
-        await password.fill("synthetic-only");
-        const before = (await input(page)).keysyms.length;
-        await button(page, "browser-password-send").click();
-        const card = page.getByTestId("explain-card");
-        await expect(card).toHaveAttribute("data-card", "B10");
-        await expect(password).toHaveValue("synthetic-only");
-        expect((await input(page)).keysyms.length).toBe(before);
-        if (process.env.OH_PASSWORD_CAPTURE) {
-          await snapshot(
-            page,
-            `${process.env.OH_PASSWORD_CAPTURE}/send-${width}-${language}`,
-            { labOrigin: new URL(page.url()).origin },
-          );
-        }
-        const eye = button(page, "browser-password-eye");
-        await eye.hover();
-        await expect(card).toHaveAttribute("data-card", "B11");
-        await eye.click();
-        await expect(password).toHaveAttribute("type", "text");
-        await eye.click();
-        await expect(password).toHaveAttribute("type", "password");
-        if (process.env.OH_PASSWORD_CAPTURE) {
-          await snapshot(
-            page,
-            `${process.env.OH_PASSWORD_CAPTURE}/eye-${width}-${language}`,
-            { labOrigin: new URL(page.url()).origin },
-          );
-        }
-        await password.hover();
-        await expect(card).toHaveAttribute("data-card", "B09");
-        if (process.env.OH_PASSWORD_CAPTURE) {
-          await snapshot(
-            page,
-            `${process.env.OH_PASSWORD_CAPTURE}/field-${width}-${language}`,
-            { labOrigin: new URL(page.url()).origin },
-          );
-        }
+        // Valmis waited: control stayed with the person.
+        expect(writes).toEqual([]);
+        await expect(page.getByTestId("browser-view")).toHaveAttribute(
+          "data-mode",
+          "control",
+        );
       },
     );
   }
 }
 
-test("@server-browser the frame fits a phone", async ({ page }, testInfo) => {
+test("@server-browser the panel fits a phone: one bar row, the keyboard button types into the page", async ({
+  page,
+}, testInfo) => {
   test.setTimeout(60000);
   await signIn(page, true);
   await openView(page);
   await page.setViewportSize({ width: 320, height: 844 });
-  const bar = page.getByTestId("browser-top-bar");
+  const bar = page.getByTestId("browser-bar");
   await fixture(
     page,
     `request=${encodeURIComponent("Please sign in to the example website, then return control when finished.")}&window=0`,
   );
-  await expect(bar.getByTestId("browser-says")).toBeVisible();
-  await bar.getByTestId("browser-take-control").click();
-  await expect(page.getByTestId("browser-sheet")).toHaveAttribute(
-    "data-mode",
-    "control",
-  );
-  await button(page, "browser-clip-toggle").click();
-  await expect(page.getByTestId("browser-clipboard")).toBeVisible();
+  await expect(page.getByTestId("browser-says")).toBeVisible();
+  // The keyboard is offered only while the person drives.
+  await expect(page.getByTestId("browser-keys")).toHaveCount(0);
+  await takeFromMenu(page);
+  const keys = button(page, "browser-keys");
+  await expect(keys).toBeVisible();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(320);
-  // All actions stay in the one bar without wrapping or overlapping at phone width.
+  // Every control stays in the one bar row without wrapping or overlapping.
   const controls = [
-    "browser-give-back",
-    "browser-clip-toggle",
-    "browser-stop",
-    "browser-sheet-close",
+    "browser-bar-title",
+    "browser-turn",
+    "browser-keys",
+    "browser-more",
+    "browser-done",
   ];
   const boxes = await Promise.all(
     controls.map((id) => bar.getByTestId(id).boundingBox()),
   );
-  const first = boxes[0];
-  if (!first) throw new Error("Missing top-bar control");
+  const first = boxes[1];
+  if (!first) throw new Error("Missing bar control");
   for (let i = 0; i < boxes.length; i++) {
     const box = boxes[i];
-    if (!box) throw new Error("Missing top-bar control");
+    if (!box) throw new Error(`Missing bar control ${controls[i]}`);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(320);
     expect(
@@ -667,25 +747,38 @@ test("@server-browser the frame fits a phone", async ({ page }, testInfo) => {
     if (previous)
       expect(box.x).toBeGreaterThanOrEqual(previous.x + previous.width);
   }
-  const popBox = await page.getByTestId("browser-clipboard").boundingBox();
-  const barBox = await bar.boundingBox();
-  if (!popBox || !barBox) throw new Error("Missing bar or clipboard popover");
-  expect(popBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height - 1);
-  expect(popBox.x + popBox.width).toBeLessThanOrEqual(320);
-  // The picture keeps a usable size beneath the bar and popover.
+  // The picture keeps a usable size beneath the bar.
   const canvasBox = await page
     .getByTestId("browser-viewer")
     .locator("canvas")
     .boundingBox();
   expect(canvasBox?.width ?? 0).toBeGreaterThan(200);
+
+  // The keyboard button focuses a field whose characters go to the page as
+  // keystrokes; nothing stays in it.
+  await keys.click();
+  await expect(keys).toHaveAttribute("aria-pressed", "true");
+  const field = page.getByTestId("browser-ime");
+  await expect(field).toBeFocused();
+  await expect(page.getByTestId("browser-ime-note")).toBeVisible();
+  const mark = (await input(page)).keysyms.length;
+  await page.keyboard.type("ä1");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(async () => (await input(page)).keysyms.slice(mark))
+    .toEqual([0xe4, 0x31, 0xff08, 0xff0d]);
+  await expect(field).toHaveValue("");
   await page.screenshot({ path: testInfo.outputPath("phone.png") });
   expect(
     (
       await new AxeBuilder({ page })
-        .include('[data-testid="browser-sheet"]')
+        .include('[data-testid="browser-view"]')
         .analyze()
     ).violations,
   ).toEqual([]);
+  await keys.click();
+  await expect(field).toHaveCount(0);
 });
 
 /** A new conversation in the git project, with the synthetic model. */
@@ -723,8 +816,8 @@ test("@server-browser the agent's request: the Selain card, the conversation row
   // Start the browser from the rail and leave the look.
   const rail = button(page, "browser-rail-row");
   await rail.click();
-  await expect(page.getByTestId("browser-sheet")).toBeVisible();
-  await button(page, "browser-sheet-close").click();
+  await expect(page.getByTestId("browser-view")).toBeVisible();
+  await button(page, "browser-close").click();
   await expect(rail).toHaveAttribute("data-state", "idle");
   // Oma selain is a plain row with its own window icon, not Tuotokset's.
   await expect(rail.locator("circle")).toHaveCount(0);
@@ -768,14 +861,20 @@ test("@server-browser the agent's request: the Selain card, the conversation row
   ).toEqual([]);
 
   await button(page, "browser-card-take").click();
-  const sheet = page.getByTestId("browser-sheet");
-  await expect(sheet).toHaveAttribute("data-mode", "control");
-  await button(page, "browser-sheet-close").click();
-  // Closing the look keeps control with the person until they give it back.
+  const view = page.getByTestId("browser-view");
+  await expect(view).toHaveAttribute("data-mode", "control");
   await expect(card).toHaveAttribute("data-state", "control");
   await expect(rail).toHaveAttribute("data-state", "person");
   await expect(mark).toHaveAttribute("data-state", "control");
-  await button(page, "browser-card-give-back").click();
+  // Taken from the card, the panel opens wide over the conversation.
+  await expect(page.locator(".ah-view-split")).toHaveClass(/ah-view-expanded/);
+  await page.screenshot({ path: testInfo.outputPath("card-take-panel.png") });
+  await page.getByTestId("view-show-conversation").click();
+  await expect(card).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("panel-beside.png") });
+  // Valmis gives the browser back and closes the view.
+  await button(page, "browser-done").click();
+  await expect(view).toHaveCount(0);
 
   // Giving control back clears the request: the card is the visit record,
   // Habitat says when, and the row's mark is gone.

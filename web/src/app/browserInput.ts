@@ -24,6 +24,7 @@ export const XK = {
   Shift_L: 0xffe1,
   v: 0x76,
   c: 0x63,
+  x: 0x78,
 } as const;
 
 const named: Record<string, number> = {

@@ -1,16 +1,16 @@
 import {
   lazy,
   type ReactNode,
+  type Ref,
   Suspense,
   useEffect,
   useMemo,
-  useRef,
 } from "react";
 import {
+  BrowserBar,
+  BrowserPanel,
   BrowserRailRow,
   BrowserRowMarks,
-  BrowserSheet,
-  BrowserWindows,
 } from "../components/ServerBrowser";
 import { useText } from "../i18n";
 import { serverBrowserText } from "../text/serverBrowser";
@@ -25,9 +25,11 @@ import {
 } from "./browserConversations";
 import type { ToolReport } from "./editorChanges";
 import {
-  closeBrowserSheet,
+  clearBrowserNotice,
+  closeBrowserView,
   closeBrowserWindow,
-  openBrowserSheet,
+  leaveBrowserView,
+  openBrowserView,
   setBrowserControl,
   startBrowser,
   stopBrowser,
@@ -105,7 +107,7 @@ export function useServerBrowserRail({
     conversation: owner ? titleOf?.(owner) : undefined,
     onOpen: async () => {
       if (summary.kind === "stopped" && !(await startBrowser())) return;
-      openBrowserSheet(
+      openBrowserView(
         browser.status?.control === "person" ? "control" : "view",
       );
     },
@@ -122,9 +124,11 @@ export function ServerBrowserRail(props: {
   return row ? <BrowserRailRow {...row} /> : null;
 }
 
-/** The live view, once for the whole app: the rail row and the Selain card
- * open it. Its read keeps the browser's state current for both. */
-export function ServerBrowserSheetHost({
+/** Keeps the browser read for the whole app while the experiment is on, so
+ * the rail row, the Selain card and the panel share one read, and says in
+ * the app what happened once the view has closed (it gave the browser
+ * back, or Chrome closed with its last tab). */
+export function ServerBrowserKeeper({
   identity,
   csrf,
 }: {
@@ -134,53 +138,139 @@ export function ServerBrowserSheetHost({
   const txt = useText(serverBrowserText);
   const on = useExperimentalFeature("remote-browser", { identity, csrf });
   const browser = useServerBrowser(identity, csrf, on);
-  const viewer = useRef<{ focus: () => void }>(null);
-  if (!on || !browser.sheet) return null;
-  const running = browser.status?.state === "running";
-  // The host decides who drives; the sheet follows it.
-  const mode = browser.status?.control === "person" ? "control" : "view";
+  const notice = browser.notice;
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(clearBrowserNotice, 8000);
+    return () => clearTimeout(id);
+  }, [notice]);
+  if (!on || !notice) return null;
   return (
-    <BrowserSheet
-      mode={mode}
-      running={running}
-      busy={browser.busy}
-      error={browser.error}
-      windows={
-        running ? (
-          <BrowserWindows
-            windows={browser.status?.windows ?? []}
-            busy={!!browser.busy}
-            onSelect={async (id) => {
-              if (await setBrowserControl("person", id))
-                viewer.current?.focus();
-            }}
-            onClose={async (id) => {
-              if (await closeBrowserWindow(id)) viewer.current?.focus();
-            }}
-          />
-        ) : undefined
-      }
-      onClose={closeBrowserSheet}
-      onStop={async () => {
-        if (await stopBrowser()) closeBrowserSheet();
-      }}
+    <p
+      className="sb-toast sb-app-toast"
+      role="status"
+      data-testid="browser-app-toast"
+      data-notice={notice.kind}
     >
-      {running && csrf && browser.status ? (
-        <Suspense
-          fallback={<p className="sb-viewer-note">{txt.sheet.connecting}</p>}
-        >
-          <BrowserViewer
-            ref={viewer}
-            csrf={csrf}
-            status={browser.status}
-            busy={!!browser.busy}
-            onTake={() => setBrowserControl("person")}
-            onGiveBack={() => setBrowserControl("agent")}
-          />
-        </Suspense>
-      ) : (
-        <p className="sb-viewer-note">{txt.sheet.notRunning}</p>
-      )}
-    </BrowserSheet>
+      {txt.toast[notice.kind]}
+    </p>
   );
 }
+
+/** The live view in the right-hand panel, while it is open. The panel's
+ * host (ViewHost) places it; the view gives way to nothing else's state. */
+export function ServerBrowserPanel({
+  csrf,
+  titleRef,
+  viewer,
+}: {
+  csrf: string;
+  titleRef?: Ref<HTMLHeadingElement>;
+  viewer?: Ref<{ focus: () => void }>;
+}) {
+  const txt = useText(serverBrowserText);
+  const browser = useServerBrowserState();
+  const running = browser.status?.state === "running";
+  const error = browser.error ? (
+    <p
+      role="alert"
+      className="sb-error sb-pane-error"
+      data-testid="browser-error"
+    >
+      {browser.error === "closeWindow"
+        ? txt.errors.closeWindow
+        : browser.error === "control"
+          ? txt.errors.control
+          : browser.error === "stop"
+            ? txt.errors.stop
+            : txt.errors.start}
+    </p>
+  ) : null;
+  const stop = async () => {
+    if (await stopBrowser()) closeBrowserView("stopped");
+  };
+  if (running && browser.status) {
+    return (
+      <Suspense
+        fallback={
+          <BrowserPanel
+            bar={
+              <BrowserBar
+                titleRef={titleRef}
+                control="agent"
+                agent="idle"
+                waiting={false}
+                running={false}
+                keysOn={false}
+                popup={false}
+                mac={false}
+                onTake={noop}
+                onGiveKeep={noop}
+                onClip={noop}
+                onClosePopup={noop}
+                onStop={noop}
+                onDone={noop}
+                onClose={() => void leaveBrowserView()}
+                onCancelWait={noop}
+                onKeys={noop}
+              />
+            }
+          >
+            <p className="sb-viewer-note sb-pane-note">
+              {txt.sheet.connecting}
+            </p>
+          </BrowserPanel>
+        }
+      >
+        {error}
+        <BrowserViewer
+          ref={viewer}
+          csrf={csrf}
+          titleRef={titleRef}
+          status={browser.status}
+          busy={!!browser.busy}
+          onTake={() => setBrowserControl("person")}
+          onGiveBack={() => setBrowserControl("agent")}
+          onDone={(cleared) =>
+            closeBrowserView(cleared ? "backCleared" : "back")
+          }
+          onClose={() => void leaveBrowserView()}
+          onClosePopup={(id) => closeBrowserWindow(id)}
+          onStop={() => void stop()}
+        />
+      </Suspense>
+    );
+  }
+  return (
+    <BrowserPanel
+      bar={
+        <BrowserBar
+          titleRef={titleRef}
+          control="agent"
+          agent="idle"
+          waiting={false}
+          running={false}
+          keysOn={false}
+          popup={false}
+          mac={false}
+          onTake={noop}
+          onGiveKeep={noop}
+          onClip={noop}
+          onClosePopup={noop}
+          onStop={noop}
+          onDone={noop}
+          onClose={() => closeBrowserView()}
+          onCancelWait={noop}
+          onKeys={noop}
+        />
+      }
+    >
+      {error}
+      <p className="sb-viewer-note sb-pane-note">
+        {browser.busy === "start" ? txt.sheet.connecting : txt.sheet.notRunning}
+      </p>
+    </BrowserPanel>
+  );
+}
+
+const noop = () => {};

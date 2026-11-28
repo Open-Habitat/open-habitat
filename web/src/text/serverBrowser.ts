@@ -2,7 +2,7 @@ import { catalog, formatNumber, plural } from "../i18n";
 
 // The person's own server browser (components/ServerBrowser.tsx): the rail's
 // Oma selain row, the browser mark on a conversation's row, the Selain card in
-// the conversation and the sheet with the live view. Window titles and the
+// the conversation and the live view in the right-hand panel. Window titles and the
 // agent's request come in as arguments and stay as they are.
 const fi = {
   ownBrowser: "Oma selain",
@@ -80,13 +80,36 @@ const fi = {
     gaveBack: (time: string) => `Annoit selaimen takaisin ${time}`,
   },
   sheet: {
-    close: "Sulje",
-    viewing: "Katselet. Agentti jatkaa työtään, eikä katselu vaikuta siihen.",
-    control: "Sinä ohjaat. Agentti odottaa, kunnes annat selaimen takaisin.",
     connecting: "Yhdistetään…",
     lost: "Yhteys selaimeen katkesi.",
     retry: "Yritä uudelleen",
     notRunning: "Selain ei ole käynnissä.",
+  },
+  // The bar above the picture in the right-hand panel: the turn, the
+  // phone's keyboard, ⋯ and Valmis or ×. Nothing about tabs: Chrome's own
+  // tab strip, address bar, history and bookmarks are in the picture.
+  bar: {
+    more: "Lisää",
+    keys: "Näppäimistö",
+    keysOn: "Kirjoitus menee sivulle",
+    doneHint: "Anna selain takaisin agentille ja sulje näkymä",
+    close: "Sulje näkymä",
+    closeHint: "Sulje näkymä. Agentti jatkaa.",
+  },
+  // The ⋯ menu. The shortcuts are shown beside cut, copy and paste.
+  menu: {
+    take: "Ota ohjaus",
+    giveKeep: "Anna agentille ja jatka katsomista",
+    cut: "Leikkaa",
+    copy: "Kopioi",
+    paste: "Liitä",
+    closePopup: "Sulje ponnahdusikkuna",
+    // The remote is Linux Chrome. On a Mac ⌘ becomes Ctrl there, except
+    // ⌘H, which the Mac keeps, so history is the Control key's.
+    ownKeys: (mac: boolean): string =>
+      mac
+        ? "⌘T, ⌘W ja ⌘N jäävät omalle selaimellesi, joten käytä kuvan + ja × -painikkeita. Chromen historia: ⌃H, kirjanmerkit: ⇧⌘O, kirjanmerkkipalkki: ⇧⌘B."
+        : "Ctrl+T, Ctrl+W ja Ctrl+N jäävät omalle selaimellesi, joten käytä kuvan + ja × -painikkeita. Chromen historia: Ctrl+H, kirjanmerkit: Ctrl+Shift+O, kirjanmerkkipalkki: Ctrl+Shift+B.",
   },
   frame: {
     you: "Sinä ohjaat",
@@ -102,7 +125,7 @@ const fi = {
     helpBusy:
       "Agentti on kesken. Klikkaus sivulla kysyy ennen kuin keskeyttää sen.",
     helpYou:
-      "Agentti odottaa, kunnes annat selaimen takaisin. Klikkaa ja kirjoita sivulla kuten omassa selaimessasi.",
+      "Agentti odottaa, kunnes annat selaimen takaisin. Käytä selainta kuten omaasi: välilehdet, osoiterivi ja kirjanmerkit ovat kuvassa.",
     hintAgent: "Klikkaa tai kirjoita ottaaksesi ohjauksen",
     hintBusy: "Agentti toimii · klikkaa ottaaksesi ohjauksen",
     midTitle: "Agentti on kesken",
@@ -114,72 +137,49 @@ const fi = {
       `Et ole käyttänyt selainta hetkeen. Se palautuu agentille 0:${String(s).padStart(2, "0")} kuluttua.`,
     keep: "Pidä ohjaus",
   },
-  clip: {
-    tab: "Leikepöytä",
-    password: "Salasana näppäilyinä",
-    passwordNote:
-      "Salasana menee sivulle eikä ole agentilta piilossa. Pidä salasananhallinta omalla laitteellasi.",
-    label: "Tavallinen teksti sivulle",
-    placeholder: "Liitä tai kirjoita tähän",
-    hintKeys:
-      "⌘/Ctrl+V kirjoittaa tekstin ilman etäkoneen leikepöytää. Liitä sivulle käyttää leikepöytää. Kummallakin tavalla teksti menee sivulle eikä ole agentilta piilossa.",
-    hintTouch: "Liitä tai kirjoita tähän ja lähetä sivulle.",
-    paste: "Liitä sivulle",
-    type: "Kirjoita näppäilyinä",
-    hide: "Piilota teksti",
-    show: "Näytä teksti",
-    keysNote:
-      "Näppäilyt toimivat myös sivuilla, jotka estävät liittämisen. Kenttä tyhjenee lähetyksen jälkeen.",
-    enterWarn: (n: number) =>
-      `Tekstissä on ${n === 1 ? "rivinvaihto" : `${n} rivinvaihtoa`}. Ne lähtevät Enter-painalluksina, mikä voi lähettää lomakkeen. Paina uudelleen, jos haluat sen.`,
-    copySelection: "Kopioi valinta",
-    copied: "Kopioitu etäsivulta",
-    copiedText: "Kopioitu teksti",
-    copyLocal: "Kopioi koneellesi",
-    note: "Etäkoneen leikepöytä tyhjennetään, kun annat ohjauksen takaisin.",
-  },
   toast: {
     took: "Sinä ohjaat. Agentti odottaa.",
     tookAfter: "Agentin toiminto päättyi. Sinä ohjaat.",
     back: "Agentti jatkaa.",
     backCleared: "Agentti jatkaa. Etäkoneen leikepöytä tyhjennettiin.",
     idleBack: "Selain palautui agentille tauon jälkeen.",
-    pasted: (n: number) => `Liitetty sivulle · ${n} merkkiä`,
     typed: (n: number) => `Kirjoitettiin sivulle näppäilyinä · ${n} merkkiä`,
+    pastedClipboard: (n: number) =>
+      `Liitetty etäkoneen leikepöydän kautta · ${n} merkkiä. Agentti näkee leikepöydän, kunnes annat selaimen takaisin.`,
+    viaClipboard: "Liitä leikepöydän kautta",
     pasteBlocked:
-      "Selain ei antanut liittää suoraan kuvaan. Liitä tekstikenttään ja lähetä.",
-    pasteBlockedAgent:
-      "Selain ei antanut liittää suoraan kuvaan. Ota ensin selaimen ohjaus, liitä sitten tekstikenttään ja lähetä.",
+      "Selain ei antanut liittää suoraan kuvaan. Käytä Lisää-valikon Liitä-toimintoa.",
+    pasteUnreadable:
+      "Selain ei antanut lukea leikepöytää. Liitä pikanäppäimellä ⌘V tai Ctrl+V.",
     shortcutRefused: {
-      empty:
-        "Liittäminen ei onnistu: leikepöydällä ei ole tekstiä. Voit käyttää Leikepöytä-valikon Liitä sivulle -toimintoa.",
-      long: "Liittäminen ei onnistu: tekstissä on yli 1 000 merkkiä. Käytä halutessasi Leikepöytä-valikon Liitä sivulle -toimintoa.",
+      empty: "Liittäminen ei onnistu: leikepöydällä ei ole tekstiä.",
+      long: "Tekstissä on yli 1 000 merkkiä, joten sitä ei kirjoitettu. Mitään ei lähetetty.",
       invalid_text:
-        "Liittäminen ei onnistu: tekstissä on ohjausmerkkejä. Käytä halutessasi Leikepöytä-valikon Liitä sivulle -toimintoa.",
+        "Liittäminen ei onnistu: tekstissä on ohjausmerkkejä. Mitään ei lähetetty.",
       unsupported:
-        "Liittäminen ei onnistu: kaikkia merkkejä ei voi kirjoittaa näppäilyinä. Mitään ei lähetetty. Käytä halutessasi Leikepöytä-valikon Liitä sivulle -toimintoa.",
-      not_in_control:
-        "Liittäminen ei onnistu: ota ensin selaimen ohjaus. Voit myös käyttää Leikepöytä-valikon Liitä sivulle -toimintoa.",
+        "Kaikkia merkkejä ei voi kirjoittaa näppäilyinä, joten tekstiä ei kirjoitettu. Mitään ei lähetetty.",
+      not_in_control: "Liittäminen ei onnistu: ota ensin selaimen ohjaus.",
       unavailable:
         "Mitään ei lähetetty: selaimeen ei ole yhteyttä. Odota yhteyttä ja yritä uudelleen.",
       multiline:
-        "Liittäminen ei onnistu: rivinvaihto voisi lähettää lomakkeen. Käytä halutessasi Leikepöytä-valikon Liitä sivulle -toimintoa.",
+        "Tekstissä on rivinvaihtoja, jotka voisivat lähettää lomakkeen, joten sitä ei kirjoitettu. Mitään ei lähetetty.",
     },
     tooLong: "Teksti on liian pitkä lähetettäväksi.",
-    unsupported:
-      "Tekstissä on merkkejä, joita ei voi kirjoittaa näppäilyinä, kuten emoji tai yhdistyvä tarke. Mitään ei lähetetty. Tavalliselle tekstille voit käyttää Liitä sivulle.",
-    empty: "Kirjoita tai liitä ensin teksti.",
     copiedLocal: "Kopioitu etäsivulta koneellesi.",
-    copyBlocked:
-      "Selain ei antanut kopioida suoraan koneellesi. Kopioi Leikepöytä-valikosta.",
+    copyBlocked: "Selain ei antanut kopioida suoraan koneellesi.",
+    copyLocal: "Kopioi koneellesi",
     copyRefused: "Kopiointi estettiin. Valitse teksti ja kopioi se itse.",
+    popupClosed: "Ponnahdusikkuna suljettu.",
+    stopped: "Selain suljettu.",
+    lastTab:
+      "Selain sulkeutui, koska sen viimeinen välilehti suljettiin. Agentti avaa sen uudelleen, kun tarvitsee sitä.",
+    exited: "Selain sulkeutui. Agentti avaa sen uudelleen, kun tarvitsee sitä.",
   },
   truth:
     "Agentti saa käyttää kaikkea, mihin tämä selain on kirjautunut, sinun nimissäsi.",
-  closeWindow: (title: string) => `Sulje ikkuna: ${title}`,
   errors: {
     closeWindow:
-      "Ikkunan sulkemista ei voitu vahvistaa. Tarkista ikkunaluettelo.",
+      "Ponnahdusikkunan sulkemista ei voitu vahvistaa. Yritä uudelleen.",
     start: "Selain ei käynnistynyt. Yritä hetken päästä uudelleen.",
     stop: "Selain ei sulkeutunut. Yritä uudelleen.",
     control: "Ohjauksen vaihto ei onnistunut. Yritä uudelleen.",
@@ -259,15 +259,30 @@ export const serverBrowserText = catalog(fi, {
     gaveBack: (time: string) => `You gave the browser back at ${time}`,
   },
   sheet: {
-    close: "Close",
-    viewing:
-      "You are watching. The agent carries on, and watching does not affect it.",
-    control:
-      "You are in control. The agent waits until you give the browser back.",
     connecting: "Connecting…",
     lost: "The connection to the browser was lost.",
     retry: "Try again",
     notRunning: "The browser is not running.",
+  },
+  bar: {
+    more: "More",
+    keys: "Keyboard",
+    keysOn: "Typing goes to the page",
+    doneHint: "Give the browser back to the agent and close the view",
+    close: "Close the view",
+    closeHint: "Close the view. The agent carries on.",
+  },
+  menu: {
+    take: "Take control",
+    giveKeep: "Give to the agent and keep watching",
+    cut: "Cut",
+    copy: "Copy",
+    paste: "Paste",
+    closePopup: "Close the popup",
+    ownKeys: (mac: boolean): string =>
+      mac
+        ? "⌘T, ⌘W and ⌘N stay with your own browser, so use the + and × buttons in the picture. Chrome’s history: ⌃H, bookmarks: ⇧⌘O, bookmarks bar: ⇧⌘B."
+        : "Ctrl+T, Ctrl+W and Ctrl+N stay with your own browser, so use the + and × buttons in the picture. Chrome’s history: Ctrl+H, bookmarks: Ctrl+Shift+O, bookmarks bar: Ctrl+Shift+B.",
   },
   frame: {
     you: "You are in control",
@@ -283,7 +298,7 @@ export const serverBrowserText = catalog(fi, {
     helpBusy:
       "The agent is mid-step. A click on the page asks before interrupting it.",
     helpYou:
-      "The agent waits until you give the browser back. Click and type on the page as in your own browser.",
+      "The agent waits until you give the browser back. Use it like your own browser: the tabs, address bar and bookmarks are in the picture.",
     hintAgent: "Click or type to take control",
     hintBusy: "Agent at work · click to take control",
     midTitle: "The agent is mid-step",
@@ -295,71 +310,49 @@ export const serverBrowserText = catalog(fi, {
       `You haven’t used the browser for a while. It goes back to the agent in 0:${String(s).padStart(2, "0")}.`,
     keep: "Keep control",
   },
-  clip: {
-    tab: "Clipboard",
-    password: "Password as keystrokes",
-    passwordNote:
-      "The password goes to the page and is not hidden from the agent. Keep your password manager on your own device.",
-    label: "Ordinary text for the page",
-    placeholder: "Paste or type here",
-    hintKeys:
-      "⌘/Ctrl+V inserts text without the remote clipboard. Paste into page uses the clipboard. Either way, the text goes to the page and is not hidden from the agent.",
-    hintTouch: "Paste or type here and send it to the page.",
-    paste: "Paste into page",
-    type: "Type as keystrokes",
-    hide: "Hide text",
-    show: "Show text",
-    keysNote:
-      "Keystrokes also work on sites that block pasting. The field clears after sending.",
-    enterWarn: (n: number) =>
-      `The text has ${n === 1 ? "a line break" : `${n} line breaks`}. They are sent as Enter, which may submit a form. Press again if you want that.`,
-    copySelection: "Copy selection",
-    copied: "Copied on the remote page",
-    copiedText: "Copied text",
-    copyLocal: "Copy to your computer",
-    note: "The remote clipboard is cleared when you give control back.",
-  },
   toast: {
     took: "You are in control. The agent waits.",
     tookAfter: "The agent’s step finished. You are in control.",
     back: "The agent continues.",
     backCleared: "The agent continues. The remote clipboard was cleared.",
     idleBack: "The browser went back to the agent after a pause.",
-    pasted: (n: number) => `Pasted into the page · ${n} characters`,
     typed: (n: number) => `Typed into the page as keystrokes · ${n} characters`,
+    pastedClipboard: (n: number) =>
+      `Pasted through the remote clipboard · ${n} characters. The agent can see the clipboard until you give the browser back.`,
+    viaClipboard: "Paste through the clipboard",
     pasteBlocked:
-      "Your browser did not allow pasting straight into the picture. Paste into the text field and send.",
-    pasteBlockedAgent:
-      "Your browser did not allow pasting straight into the picture. Take browser control first, then paste into the text field and send.",
+      "Your browser did not allow pasting straight into the picture. Use Paste in the More menu.",
+    pasteUnreadable:
+      "Your browser did not allow reading the clipboard. Paste with ⌘V or Ctrl+V.",
     shortcutRefused: {
-      empty:
-        "Cannot paste: the clipboard has no text. You can use Paste into page in the Clipboard menu.",
-      long: "Cannot paste: the text exceeds 1,000 characters. You can choose Paste into page in the Clipboard menu.",
+      empty: "Cannot paste: the clipboard has no text.",
+      long: "The text has more than 1,000 characters, so it was not typed. Nothing was sent.",
       invalid_text:
-        "Cannot paste: the text contains control characters. You can choose Paste into page in the Clipboard menu.",
+        "Cannot paste: the text contains control characters. Nothing was sent.",
       unsupported:
-        "Cannot paste: some characters cannot be typed as keystrokes. Nothing was sent. You can choose Paste into page in the Clipboard menu.",
-      not_in_control:
-        "Cannot paste: take browser control first. You can also use Paste into page in the Clipboard menu.",
+        "Some characters cannot be typed as keystrokes, so the text was not typed. Nothing was sent.",
+      not_in_control: "Cannot paste: take browser control first.",
       unavailable:
         "Nothing was sent: the browser is disconnected. Wait for the connection and try again.",
       multiline:
-        "Cannot paste: a line break could submit the form. You can choose Paste into page in the Clipboard menu.",
+        "The text has line breaks that could submit a form, so it was not typed. Nothing was sent.",
     },
     tooLong: "The text is too long to send.",
-    unsupported:
-      "The text contains characters that cannot be typed as keystrokes, such as an emoji or a combining accent. Nothing was sent. For ordinary text, you can use Paste into page.",
-    empty: "Type or paste some text first.",
     copiedLocal: "Copied from the remote page to your computer.",
     copyBlocked:
-      "Your browser did not allow copying straight to your computer. Copy it from the Clipboard menu.",
+      "Your browser did not allow copying straight to your computer.",
+    copyLocal: "Copy to your computer",
     copyRefused: "Copying was blocked. Select the text and copy it yourself.",
+    popupClosed: "Popup closed.",
+    stopped: "Browser closed.",
+    lastTab:
+      "The browser closed because its last tab was closed. The agent opens it again when it needs it.",
+    exited: "The browser closed. The agent opens it again when it needs it.",
   },
   truth:
     "The agent may use everything this browser is signed in to, in your name.",
-  closeWindow: (title: string) => `Close window: ${title}`,
   errors: {
-    closeWindow: "Could not confirm the window closed. Check the window list.",
+    closeWindow: "Could not confirm the popup closed. Try again.",
     start: "The browser did not start. Try again in a moment.",
     stop: "The browser did not close. Try again.",
     control: "Control could not be changed. Try again.",

@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import BrowserViewer from "./BrowserViewer";
 import type { BrowserStatus } from "./serverBrowser";
@@ -9,6 +8,7 @@ const mocks = vi.hoisted(() => ({
     viewOnly: boolean;
     sendKey: ReturnType<typeof vi.fn>;
     focus: ReturnType<typeof vi.fn>;
+    clipboardPasteFrom: ReturnType<typeof vi.fn>;
     emit: (name: string) => void;
   }>,
 }));
@@ -30,32 +30,6 @@ vi.mock("@novnc/novnc", () => ({
       this.listeners.get(name)?.();
     }
   },
-}));
-vi.mock("../components/ServerBrowser", () => ({
-  BrowserFrame: ({
-    children,
-    clipOpen,
-    clipboard,
-    toast,
-  }: {
-    children: ReactNode;
-    clipOpen: boolean;
-    clipboard: ReactNode;
-    toast?: string;
-  }) => (
-    <>
-      {children}
-      {clipOpen && clipboard}
-      {toast && <p role="status">{toast}</p>}
-    </>
-  ),
-  BrowserClipboard: ({ canCopy }: { canCopy: boolean }) => (
-    <input
-      id="sb-paste-text"
-      data-testid="fallback-field"
-      aria-disabled={!canCopy}
-    />
-  ),
 }));
 class Socket {
   static latest: Socket;
@@ -80,7 +54,22 @@ afterEach(() => {
   mocks.clients.length = 0;
 });
 
-it("opens the no-event fallback without taking control from the agent", () => {
+const handlers = {
+  onDone: () => {},
+  onClose: () => {},
+  onClosePopup: async () => true,
+  onStop: () => {},
+};
+
+function connect() {
+  act(() => {
+    Socket.latest.onopen?.();
+    mocks.clients[0].emit("connect");
+  });
+  return mocks.clients[0];
+}
+
+it("says where to paste when the browser gives no paste event, without taking control", () => {
   vi.useFakeTimers();
   vi.stubGlobal("WebSocket", Socket);
   const onTake = vi.fn(async () => true);
@@ -91,12 +80,10 @@ it("opens the no-event fallback without taking control from the agent", () => {
       busy={false}
       onTake={onTake}
       onGiveBack={async () => true}
+      {...handlers}
     />,
   );
-  act(() => {
-    Socket.latest.onopen?.();
-    mocks.clients[0].emit("connect");
-  });
+  connect();
   fireEvent.keyDown(screen.getByTestId("browser-viewer"), {
     key: "v",
     code: "KeyV",
@@ -105,12 +92,159 @@ it("opens the no-event fallback without taking control from the agent", () => {
   act(() => {
     vi.advanceTimersByTime(401);
   });
-  expect(
-    screen.getByTestId("fallback-field").getAttribute("aria-disabled"),
-  ).toBe("true");
-  expect(screen.getByRole("status").textContent).not.toBe("");
+  expect(screen.getByTestId("browser-toast").textContent).toContain("Liitä");
   expect(onTake).not.toHaveBeenCalled();
   expect(mocks.clients[0].sendKey).not.toHaveBeenCalled();
+});
+
+it("Valmis empties the remote clipboard before giving the browser back, then closes", async () => {
+  vi.stubGlobal("WebSocket", Socket);
+  const order: string[] = [];
+  const onDone = vi.fn((cleared: boolean) => order.push(`done:${cleared}`));
+  render(
+    <BrowserViewer
+      csrf="first"
+      status={{ ...status, control: "person" }}
+      busy={false}
+      onTake={async () => true}
+      onGiveBack={async () => {
+        order.push("give-back");
+        return true;
+      }}
+      {...handlers}
+      onDone={onDone}
+    />,
+  );
+  const client = connect();
+  client.clipboardPasteFrom.mockImplementation((t: string) =>
+    order.push(`clipboard:${t}`),
+  );
+  client.viewOnly = false;
+  // While the person drives there is no ×, and no Ota ohjaus button.
+  expect(screen.queryByTestId("browser-close")).toBeNull();
+  await act(async () => {
+    fireEvent.click(screen.getByTestId("browser-done"));
+  });
+  expect(order).toEqual(["clipboard:", "give-back", "done:false"]);
+});
+
+it("× only closes while the agent drives", () => {
+  vi.stubGlobal("WebSocket", Socket);
+  const onClose = vi.fn();
+  const onGiveBack = vi.fn(async () => true);
+  render(
+    <BrowserViewer
+      csrf="first"
+      status={status}
+      busy={false}
+      onTake={async () => true}
+      onGiveBack={onGiveBack}
+      {...handlers}
+      onClose={onClose}
+    />,
+  );
+  connect();
+  expect(screen.queryByTestId("browser-done")).toBeNull();
+  fireEvent.click(screen.getByTestId("browser-close"));
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(onGiveBack).not.toHaveBeenCalled();
+});
+
+it("asks before the page is left only while the person drives", () => {
+  vi.stubGlobal("WebSocket", Socket);
+  const props = {
+    csrf: "first",
+    busy: false,
+    onTake: async () => true,
+    onGiveBack: async () => true,
+    ...handlers,
+  };
+  const view = render(<BrowserViewer {...props} status={status} />);
+  const leave = () => {
+    const e = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  expect(leave()).toBe(false);
+  view.rerender(
+    <BrowserViewer {...props} status={{ ...status, control: "person" }} />,
+  );
+  expect(leave()).toBe(true);
+  view.rerender(<BrowserViewer {...props} status={status} />);
+  expect(leave()).toBe(false);
+});
+
+it("the phone's keyboard types each character into the page as a keystroke", () => {
+  vi.stubGlobal("WebSocket", Socket);
+  render(
+    <BrowserViewer
+      csrf="first"
+      status={{ ...status, control: "person" }}
+      busy={false}
+      onTake={async () => true}
+      onGiveBack={async () => true}
+      {...handlers}
+    />,
+  );
+  const client = connect();
+  client.viewOnly = false;
+  expect(screen.queryByTestId("browser-ime")).toBeNull();
+  fireEvent.click(screen.getByTestId("browser-keys"));
+  const field = screen.getByTestId("browser-ime") as HTMLTextAreaElement;
+  fireEvent.change(field, { target: { value: "aä" } });
+  fireEvent.keyDown(field, { key: "Backspace" });
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(client.sendKey.mock.calls.map((c) => c[0])).toEqual([
+    0x61, 0xe4, 0xff08, 0xff0d,
+  ]);
+  // Nothing stays in the field.
+  expect(field.value).toBe("");
+});
+
+it("offers to close a popup only while one is in front", async () => {
+  vi.stubGlobal("WebSocket", Socket);
+  const popup = "C".repeat(32);
+  const onClosePopup = vi.fn(async () => true);
+  const props = {
+    csrf: "first",
+    busy: false,
+    onTake: async () => true,
+    onGiveBack: async () => true,
+    ...handlers,
+    onClosePopup,
+  };
+  const view = render(<BrowserViewer {...props} status={status} />);
+  connect();
+  fireEvent.click(screen.getByTestId("browser-more"));
+  expect(await screen.findByTestId("browser-menu-cut")).toBeTruthy();
+  expect(screen.queryByTestId("browser-menu-close-popup")).toBeNull();
+  fireEvent.keyDown(document.activeElement ?? document.body, {
+    key: "Escape",
+  });
+  view.rerender(
+    <BrowserViewer
+      {...props}
+      status={{
+        ...status,
+        windows: [
+          { id: "A".repeat(32), title: "Main", origin: "", agent: false },
+          {
+            id: popup,
+            title: "Sign in",
+            origin: "https://login.example",
+            agent: false,
+            popup: true,
+          },
+        ],
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByTestId("browser-more"));
+  const item = await screen.findByTestId("browser-menu-close-popup");
+  await act(async () => {
+    fireEvent.click(item);
+  });
+  expect(onClosePopup).toHaveBeenCalledWith(popup);
 });
 
 it.each(["disconnect", "replacement", "unmount"])(
@@ -130,6 +264,7 @@ it.each(["disconnect", "replacement", "unmount"])(
       busy: false,
       onTake,
       onGiveBack: async () => true,
+      ...handlers,
     };
     const view = render(<BrowserViewer {...props} />);
     act(() => {

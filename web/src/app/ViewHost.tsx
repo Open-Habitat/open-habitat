@@ -52,6 +52,12 @@ import {
 } from "./fileOffers";
 import { readGuide, setGuide, useGuide } from "./goalGuide";
 import { offerReplyActive, useOfferReply } from "./offerReply";
+import { ServerBrowserPanel } from "./ServerBrowser";
+import {
+  leaveBrowserView,
+  readServerBrowser,
+  useServerBrowserState,
+} from "./serverBrowser";
 import {
   addressOf,
   defaultExpiry,
@@ -80,7 +86,10 @@ import {
 // panel is open at a time, a started goal's guide (Opas) included: the
 // conversation shown activates its guide owner, and the guide's open state
 // lives in the tab's guide memory (goalGuide) so that a conversation created
-// meanwhile takes it over.
+// meanwhile takes it over. The person's server browser opens in the same
+// panel (server-browser-frame round 4, Koko ikkuna) and widens it while the
+// person drives; anything else opening there closes the browser's view,
+// which gives the browser back when the person drives.
 
 type OfferControls = {
   /** The installation offers views (it has a view origin). */
@@ -217,6 +226,9 @@ export function ViewHost({
     if (owner && current?.open) setGuide(owner, { ...current, open: false });
   }, []);
   const title = useRef<HTMLHeadingElement>(null);
+  const browser = useServerBrowserState();
+  const browserShown = !!browser.sheet && !!csrf;
+  const browserDrives = browserShown && browser.status?.control === "person";
   const mintSeq = useRef(0);
   const viewSeq = useRef(0);
   const links = useViewLinks();
@@ -290,6 +302,7 @@ export function ViewHost({
   const openView = useCallback(
     (view: ViewSummary, opener: HTMLElement | null) => {
       if (!csrf) return;
+      if (readServerBrowser().sheet) void leaveBrowserView();
       const seq = ++mintSeq.current;
       displaceGuide();
       setOpened((current) => {
@@ -315,6 +328,7 @@ export function ViewHost({
 
   const openFile = useCallback(
     (offer: FileOfferSummary, opener: HTMLElement | null, path?: string) => {
+      if (readServerBrowser().sheet) void leaveBrowserView();
       mintSeq.current++;
       displaceGuide();
       setOpened((current) => {
@@ -383,9 +397,29 @@ export function ViewHost({
       setGuideFor((current) => (current === owner ? undefined : current)),
     [],
   );
+  // The browser's view takes the panel from an opened item or the guide.
+  useEffect(() => {
+    if (!browserShown) {
+      setExpanded(false);
+      return;
+    }
+    mintSeq.current++;
+    setOpened((current) => {
+      if (current?.kind === "view") setState(current.view.view_id, "idle");
+      return undefined;
+    });
+    displaceGuide();
+    title.current?.focus();
+  }, [browserShown, setState, displaceGuide]);
+  // The person driving widens it; the strip narrows it again.
+  useEffect(() => {
+    if (browserDrives) setExpanded(true);
+  }, [browserDrives]);
+
   // An opened guide takes the panel from an opened item.
   useEffect(() => {
     if (!guideOpen) return;
+    if (readServerBrowser().sheet) void leaveBrowserView();
     mintSeq.current++;
     setOpened((current) => {
       if (current?.kind === "view") setState(current.view.view_id, "idle");
@@ -395,7 +429,7 @@ export function ViewHost({
   }, [guideOpen, setState]);
   // Opened from the top bar, the guide takes focus once it is shown; opened by
   // Aloita, the field keeps it for the placeholder just selected.
-  const guideShown = !opened && guideOpen && guide;
+  const guideShown = !browserShown && !opened && guideOpen && guide;
   const guideVisible = !!guideShown;
   useEffect(() => {
     if (guideVisible && guideFocus.current !== undefined)
@@ -545,7 +579,7 @@ export function ViewHost({
     <OfferContext.Provider value={controls}>
       <GuideContext.Provider value={guideControls}>
         <ViewSplit
-          open={!!opened || !!guideShown}
+          open={browserShown || !!opened || !!guideShown}
           expanded={expanded}
           width={shown}
           min={bounds.min}
@@ -562,7 +596,9 @@ export function ViewHost({
           }
           onShowConversation={() => setExpanded(false)}
           panel={
-            opened?.kind === "view" ? (
+            browserShown && csrf ? (
+              <ServerBrowserPanel csrf={csrf} titleRef={title} />
+            ) : opened?.kind === "view" ? (
               <OpenedViewPanel
                 opened={opened}
                 controls={controls}

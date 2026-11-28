@@ -47,6 +47,13 @@ type fakeBrowser struct {
 	cuts    []string
 	viewers map[*rfbViewer]bool
 	stop    func()
+	// popup is a sign-in popup in front of the windows, as the real host
+	// marks one; closed through the window route.
+	popup bool
+	// tabs, when set, keeps only the first tabs of the fake windows.
+	tabs int
+	// closed are the window ids the viewer asked to close.
+	closed []string
 }
 
 // rfbViewer is one connected viewer; writes to it are serialized so a
@@ -74,6 +81,8 @@ var fakeWindows = []browserhost.Window{
 	{ID: "F9E8D7C6B5A4938271605F4E3D2C1B0A", Title: "Kustannuspaikat", Origin: "https://app.example.invalid"},
 	{ID: "11223344556677889900AABBCCDDEEFF", Title: "Lasku 48213", Origin: "https://app.example.invalid"},
 }
+
+var fakePopup = browserhost.Window{ID: "C0FFEE00C0FFEE00C0FFEE00C0FFEE00", Title: "Vahvista kirjautuminen", Origin: "https://login.example.invalid", Popup: true}
 
 const fakeScreenW, fakeScreenH = 800, 500
 
@@ -138,7 +147,14 @@ func (b *fakeBrowser) start(dir string) error {
 }
 
 func (b *fakeBrowser) status() browserhost.Status {
-	st := browserhost.Status{Control: b.control, Agent: b.agent, Windows: fakeWindows, Request: b.request, Pointer: b.pointer}
+	windows := append([]browserhost.Window{}, fakeWindows...)
+	if b.tabs > 0 && b.tabs < len(windows) {
+		windows = windows[:b.tabs]
+	}
+	if b.popup {
+		windows = append([]browserhost.Window{fakePopup}, windows...)
+	}
+	st := browserhost.Status{Control: b.control, Agent: b.agent, Windows: windows, Request: b.request, Pointer: b.pointer}
 	return st
 }
 
@@ -154,6 +170,25 @@ func (b *fakeBrowser) serveControl(w http.ResponseWriter, r *http.Request) {
 	case browserhost.StatusPath:
 		reply()
 	case browserhost.WindowPath:
+		if r.Method == http.MethodPost {
+			// The real host takes control and closes exactly that window.
+			var body struct {
+				Window string `json:"window"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			b.mu.Lock()
+			if !b.popup || body.Window != fakePopup.ID {
+				b.mu.Unlock()
+				w.WriteHeader(409)
+				return
+			}
+			b.popup = false
+			b.control = "person"
+			b.closed = append(b.closed, body.Window)
+			b.mu.Unlock()
+			reply()
+			return
+		}
 		id := r.URL.Query().Get("id")
 		for i, win := range fakeWindows {
 			if win.ID == id {
@@ -213,7 +248,10 @@ func (b *fakeBrowser) serveControl(w http.ResponseWriter, r *http.Request) {
 // fakeBrowserFixture is /fixture/browser: ?installed=on|off, ?agent=on|off, ?request=TEXT
 // (&window=N), ?clear=1, ?pointer=X,Y (fractions, window 0), ?pointer=off,
 // ?cut=TEXT (the remote page copies Latin-1 TEXT: a ServerCutText to every
-// viewer) and ?input=1, which answers the input the RFB server has seen.
+// viewer), ?popup=on|off (a sign-in popup in front), ?tabs=N (only the
+// first N windows), ?exit=1 (Chrome exits,
+// as when its last tab closes: the host stops) and ?input=1, which answers
+// the input the RFB server has seen and the windows the viewer closed.
 func fakeBrowserFixture(w http.ResponseWriter, r *http.Request, user string) {
 	if q := r.URL.Query(); q.Has("installed") {
 		browserRuntimeMissing.Store(q.Get("installed") == "off")
@@ -237,8 +275,22 @@ func fakeBrowserFixture(w http.ResponseWriter, r *http.Request, user string) {
 		if cuts == nil {
 			cuts = []string{}
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"pointer_events": b.pointers, "key_events": b.keys, "keysyms": keysyms, "cuts": cuts})
+		closed := b.closed
+		if closed == nil {
+			closed = []string{}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"pointer_events": b.pointers, "key_events": b.keys, "keysyms": keysyms, "cuts": cuts, "closed": closed})
 		return
+	case q.Has("popup"):
+		b.popup = q.Get("popup") == "on"
+	case q.Has("tabs"):
+		b.tabs, _ = strconv.Atoi(q.Get("tabs"))
+	case q.Get("exit") == "1":
+		if b.running {
+			b.stop()
+			b.running = false
+			b.control, b.request, b.popup = "agent", nil, false
+		}
 	case q.Has("cut"):
 		var latin []byte
 		for _, r := range q.Get("cut") {

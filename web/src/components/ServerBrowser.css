@@ -237,97 +237,131 @@ button.sb-rail-item:focus-visible {
   grid-column: 2;
 }
 
-/* ---- The sheet ---- */
-.ah-modal.sb-sheet {
-  display: flex;
-  width: min(1180px, 100%);
-  height: min(860px, calc(100dvh - 2 * var(--ah-s5)));
-  max-height: none;
-  overflow: hidden;
-  border-radius: var(--ah-r-xl);
-  box-shadow: var(--ah-shadow-dialog);
+/* ---- The live view in the right-hand panel (round 4, Koko ikkuna) ---- */
+.sb-pane {
+  position: relative;
 }
-.sb-sheet-dialog {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  outline: none;
-  background: var(--ah-surface);
-  border-radius: inherit;
-  overflow: hidden;
-}
-.sb-sheet-head {
+.sb-bar {
   position: relative;
   z-index: 4;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--ah-s3);
-  padding: var(--ah-s2) var(--ah-s3) var(--ah-s2) var(--ah-s4);
-  border-bottom: 1px solid var(--ah-line);
-}
-.sb-window-list {
-  display: flex;
-  flex: 0 0 100%;
   gap: var(--ah-s2);
-  overflow-x: auto;
-  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--ah-s2);
+  border-bottom: 1px solid var(--ah-line);
+  background: var(--ah-surface);
 }
-.sb-window-chip {
+.sb-bar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sb-bar-title:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-accent);
+  outline-offset: 2px;
+}
+.sb-bar-title svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.sb-bar-end {
   display: flex;
   align-items: center;
-  flex: 0 0 auto;
-  max-width: 220px;
-  border: 1px solid var(--ah-line);
-  border-radius: var(--ah-r-sm);
-}
-.sb-window-chip > button:first-child {
+  gap: var(--ah-s1);
+  margin-inline-start: auto;
   min-width: 0;
-  padding: var(--ah-s2);
+}
+.sb-bar-end > * {
+  flex: none;
+}
+.sb-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 10px;
+  border: 1px dashed var(--ah-line-strong);
+  border-radius: var(--ah-r-pill);
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  white-space: nowrap;
+}
+.sb-bar-end > .sb-turn {
+  flex: 0 1 auto;
+}
+.sb-turn strong {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  color: inherit;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
+  font-weight: 600;
 }
-.sb-sheet-head h2 {
-  margin: 0;
-  font-size: var(--ah-size-title);
+.sb-turn svg {
+  width: 15px;
+  height: 15px;
   flex: none;
 }
-.sb-sheet-head > button {
-  flex: none;
+.sb-turn[data-control="person"] {
+  border-style: solid;
+  border-color: var(--ah-accent);
+  background: var(--ah-accent-soft);
+  color: var(--ah-accent-ink, var(--ah-ink));
 }
-.sb-bar-slot {
-  flex: 1;
-  min-width: 0;
+.sb-phone-only {
+  display: none;
 }
-@media (max-width: 900px) {
-  .sb-sheet-head h2,
-  .sb-bar-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+.sb-more {
+  max-width: 22rem;
 }
-.sb-sheet-error {
-  padding: var(--ah-s2) var(--ah-s4);
-}
-.sb-sheet-screen {
-  position: relative;
-  flex: 1;
-  min-height: 0;
+.sb-more [data-ah-primitive="menu-item"] {
   display: flex;
-  padding: var(--ah-s3);
-  background: var(--ah-surface-2);
+  align-items: center;
+  gap: var(--ah-s2);
+}
+.sb-more svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.sb-menu-label,
+.sb-menu-text {
+  flex: 1;
+}
+/* Cut, copy and paste have no icon: their labels align with the others'. */
+.sb-menu-label {
+  padding-inline-start: 23px;
+}
+.sb-kbd {
+  margin-inline-start: var(--ah-s4);
+  color: var(--ah-ink-2);
+  font: 12px var(--ah-mono);
+}
+.sb-menu-sep {
+  height: 1px;
+  margin: var(--ah-s1) 0;
+  border: 0;
+  background: var(--ah-line);
+}
+.sb-menu-note {
+  margin: var(--ah-s2) 0 0;
+  padding: var(--ah-s2) var(--ah-s1) 0;
+  border-top: 1px solid var(--ah-line);
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  line-height: 1.4;
+}
+.sb-pane-error {
+  margin: 0;
+  padding: var(--ah-s2) var(--ah-s3);
+}
+.sb-pane-note {
+  margin: auto;
 }
 
 /* ---- The frame (Kehys): its border is the turn ---- */
@@ -335,151 +369,24 @@ button.sb-rail-item:focus-visible {
   position: relative;
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   border: 3px dashed var(--ah-line-strong);
-  border-radius: var(--ah-r-lg);
   background: var(--ah-surface);
 }
 .sb-frame[data-control="person"] {
   border-style: solid;
   border-color: var(--ah-accent);
 }
-.sb-bar-controls,
-.sb-bar-turn {
-  display: flex;
-  align-items: center;
-  gap: var(--ah-s2);
-  min-width: 0;
-  font-size: var(--ah-size-meta);
-}
-.sb-bar-turn > svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-.sb-bar-turn strong {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sb-bar-turn button,
-.sb-bar-clip {
-  flex: none;
-}
-.sb-bar-clip {
-  margin-left: auto;
-}
-.sb-clip-pop {
-  position: absolute;
-  top: 100%;
-  right: var(--ah-s3);
-  z-index: 4;
-  width: min(400px, calc(100% - 2 * var(--ah-s3)));
-  max-height: min(600px, calc(100dvh - 100px));
-  overflow: auto;
-  display: grid;
-  gap: var(--ah-s3);
-  padding: var(--ah-s3);
-  background: var(--ah-surface);
-  border: 1px solid var(--ah-line-strong);
-  border-radius: var(--ah-r-lg);
-  box-shadow: var(--ah-shadow-menu);
-}
-.sb-paste {
-  display: grid;
-  gap: var(--ah-s1);
-}
-.sb-paste > label {
-  font-weight: 600;
-  font-size: var(--ah-size-meta);
-}
-.sb-paste textarea,
-.sb-secret-field > input {
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-  padding: var(--ah-s1) var(--ah-s2);
-  border: 1px solid var(--ah-control-line);
-  border-radius: var(--ah-r-md);
-  background: var(--ah-surface);
-  color: var(--ah-ink);
-  font-family: var(--ah-mono);
-  font-size: var(--ah-size-meta);
-}
-.sb-secret-field {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--ah-s1);
-}
-.sb-paste textarea.sb-masked {
-  -webkit-text-security: disc;
-}
-.sb-paste small,
-.sb-clip-note {
-  color: var(--ah-ink-2);
-  font-size: var(--ah-size-meta);
-  line-height: 1.4;
-}
-.sb-paste-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ah-s2);
-  align-items: center;
-}
-.sb-check {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ah-s1);
-  font-size: var(--ah-size-meta);
-}
-.sb-enter-warn {
-  display: flex;
-  gap: var(--ah-s2);
-  margin: 0;
-  padding: var(--ah-s2);
-  border: 1px solid var(--ah-accent-line);
-  border-radius: var(--ah-r-md);
-  background: var(--ah-accent-soft);
-  font-size: var(--ah-size-meta);
-  line-height: 1.4;
-}
-.sb-enter-warn svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-.sb-remote-clip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ah-s2);
-  align-items: center;
-  padding: var(--ah-s2);
-  border: 1px dashed var(--ah-line-strong);
-  border-radius: var(--ah-r-md);
-  font-size: var(--ah-size-meta);
-}
-.sb-remote-clip input {
-  min-width: 0;
-  width: 100%;
-  padding: var(--ah-s1) var(--ah-s2);
-  border: 1px solid var(--ah-control-line);
-  border-radius: var(--ah-r-sm);
-  background: var(--ah-surface);
-  color: var(--ah-ink);
-  font-family: var(--ah-mono);
-  font-size: var(--ah-size-meta);
-}
 .sb-says {
-  flex: 1;
-  min-width: 0;
-  max-height: 3.5em;
+  flex: none;
+  max-height: 4.5em;
   overflow: auto;
   margin: 0;
   padding: var(--ah-s1) var(--ah-s3);
-  border: 1px solid var(--ah-line);
-  border-radius: var(--ah-r-md);
-  background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-accent-line);
+  background: var(--ah-accent-soft);
   font-size: var(--ah-size-meta);
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -491,7 +398,6 @@ button.sb-rail-item:focus-visible {
   display: grid;
   place-items: center;
   overflow: hidden;
-  border-radius: 0 0 calc(var(--ah-r-lg) - 3px) calc(var(--ah-r-lg) - 3px);
   background: var(--ah-surface-2);
 }
 .sb-viewer {
@@ -502,9 +408,10 @@ button.sb-rail-item:focus-visible {
 .sb-viewer:focus-visible {
   box-shadow: inset 0 0 0 2px var(--ah-accent);
 }
+/* At the picture's bottom edge: its top is Chrome's own tab strip. */
 .sb-canvas-hint {
   position: absolute;
-  top: var(--ah-s3);
+  bottom: var(--ah-s3);
   left: 50%;
   transform: translateX(-50%);
   display: inline-flex;
@@ -552,6 +459,11 @@ button.sb-rail-item:focus-visible {
   font-size: var(--ah-size-meta);
   line-height: 1.45;
 }
+.sb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s2);
+}
 .sb-frame-foot {
   position: absolute;
   left: var(--ah-s3);
@@ -594,6 +506,74 @@ button.sb-rail-item:focus-visible {
 .sb-toast:empty {
   display: none;
 }
+.sb-toast:has(.sb-toast-action) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2);
+  border-radius: var(--ah-r-md);
+}
+.sb-toast-action {
+  padding: 1px 8px;
+  border: 1px solid var(--ah-surface);
+  border-radius: var(--ah-r-pill);
+  background: transparent;
+  color: var(--ah-surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sb-toast-action:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-surface);
+  outline-offset: 2px;
+}
+/* What Habitat says once the view has closed. */
+.sb-app-toast {
+  position: fixed;
+  left: 50%;
+  bottom: var(--ah-s4);
+  z-index: 60;
+  max-width: calc(100vw - 2 * var(--ah-s4));
+  transform: translateX(-50%);
+  box-shadow: var(--ah-shadow-float);
+}
+/* The phone's keyboard field: invisible, but focusable so the system
+   keyboard opens; the note says where the typing goes. */
+.sb-ime {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  resize: none;
+  font-size: 16px;
+}
+.sb-ime-note {
+  position: absolute;
+  top: var(--ah-s2);
+  left: 50%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 3px 10px;
+  transform: translateX(-50%);
+  border: 1px solid var(--ah-accent);
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font-size: var(--ah-size-meta);
+  white-space: nowrap;
+  box-shadow: var(--ah-shadow-float);
+}
+p.sb-ime-note svg {
+  width: 14px;
+  height: 14px;
+}
 .sb-viewer-note {
   position: relative;
   z-index: 1;
@@ -601,16 +581,6 @@ button.sb-rail-item:focus-visible {
   justify-items: center;
   gap: var(--ah-s2);
   margin: 0;
-  color: var(--ah-ink-2);
-  font-size: var(--ah-size-meta);
-}
-.sb-sheet-screen > .sb-viewer-note {
-  margin: auto;
-}
-.sb-truth {
-  margin: 0;
-  padding: var(--ah-s2) var(--ah-s4);
-  border-top: 1px solid var(--ah-line);
   color: var(--ah-ink-2);
   font-size: var(--ah-size-meta);
 }
@@ -625,36 +595,40 @@ button.sb-rail-item:focus-visible {
   .sb-card-actions {
     padding: 0 var(--ah-s3) var(--ah-s2);
   }
-  .ah-overlay.sb-sheet-overlay {
-    padding: 0;
-    align-items: end;
+  .sb-desk-only {
+    display: none;
   }
-  .ah-modal.sb-sheet {
-    height: 100dvh;
-    border-radius: 0;
+  .sb-phone-only {
+    display: inline-flex;
   }
-  .sb-sheet-screen {
-    padding: var(--ah-s2);
-  }
-  .sb-sheet-head {
+  .sb-bar {
     gap: var(--ah-s1);
-    padding: var(--ah-s2);
+    padding: 0 var(--ah-s1);
   }
-  .sb-bar-controls,
-  .sb-bar-turn {
-    gap: var(--ah-s1);
+  .sb-turn {
+    padding: 3px 8px;
   }
-  .sb-bar-turn {
-    flex: 1;
+  .sb-frame {
+    border-width: 2px;
   }
-  .sb-bar-turn:has(+ .sb-says) {
-    flex: 0 0 auto;
+  /* While you drive, Valmis and the solid border say it; the chip keeps
+     its icon and its words for a screen reader. */
+  .sb-turn[data-control="person"] {
+    padding: 3px 6px;
   }
-  .sb-bar-turn:has(+ .sb-says) strong {
-    max-width: 4em;
+  .sb-turn strong {
+    max-width: 9.5em;
   }
-  .sb-says {
-    padding: var(--ah-s1);
+  .sb-turn[data-control="person"] strong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sb-kbd {
+    display: none;
   }
   .sb-mid {
     left: var(--ah-s2);
@@ -662,7 +636,39 @@ button.sb-rail-item:focus-visible {
     width: auto;
   }
   .sb-frame-foot {
-    position: static;
-    padding: var(--ah-s2);
+    left: var(--ah-s2);
+    right: var(--ah-s2);
+    bottom: var(--ah-s2);
   }
+}
+
+/* The browser opens beside any page, not only a conversation: the panel is
+   ViewHost's, around every route. The main area gives its padding and
+   scroll to the split, and the page keeps its own column and scrolls beside
+   the browser. */
+.ah-app-shell:has(.ah-rail) > .ah-shell-body > main:has(.sb-pane) {
+  height: 100%;
+  padding: 0;
+  overflow: clip;
+}
+.ah-app-shell:has(.ah-rail) .ah-state:has(.sb-pane) {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+}
+.ah-state:has(.sb-pane):not(:has(.ah-conversation-frame))
+  .ah-view-split:not(.ah-view-expanded)
+  > .ah-view-conversation {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(var(--ah-s7), 4vw, 64px);
+}
+.ah-state:has(.sb-pane):not(:has(.ah-conversation-frame))
+  .ah-view-conversation
+  > * {
+  max-width: 720px;
+  margin-inline: auto;
 }

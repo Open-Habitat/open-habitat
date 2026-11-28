@@ -14,7 +14,7 @@ import {
 } from "./browserConversations";
 import type { HistoryEntry } from "./history";
 import {
-  openBrowserSheet,
+  openBrowserView,
   setBrowserControl,
   useServerBrowserState,
 } from "./serverBrowser";
@@ -225,11 +225,11 @@ function LiveBrowserCard({
         you={span}
         busy={!!browser.busy}
         onLook={() =>
-          openBrowserSheet(status?.control === "person" ? "control" : "view")
+          openBrowserView(status?.control === "person" ? "control" : "view")
         }
         onTake={async () => {
           if (asking && (await setBrowserControl("person", asking.window)))
-            openBrowserSheet("control");
+            openBrowserView("control");
         }}
         onGiveBack={() => void setBrowserControl("agent")}
       />
