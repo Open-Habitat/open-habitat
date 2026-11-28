@@ -14,7 +14,13 @@ import {
   useState,
 } from "react";
 import { ControlButton } from "../components/ControlElements";
-import { BrowserClipboard, BrowserFrame } from "../components/ServerBrowser";
+import {
+  BrowserBar,
+  BrowserFrame,
+  BrowserPanel,
+  BrowserPhoneKeys,
+  type FrameToast,
+} from "../components/ServerBrowser";
 import { useText } from "../i18n";
 import { serverBrowserText } from "../text/serverBrowser";
 import {
@@ -31,11 +37,18 @@ import {
   usesCommand,
   XK,
 } from "./browserInput";
-import { type BrowserStatus, browserViewURL } from "./serverBrowser";
+import {
+  type BrowserStatus,
+  browserViewURL,
+  setBrowserRelease,
+} from "./serverBrowser";
 
 const toastFor = 6000;
+// A toast that offers a press (and holds the text it would send) stays a
+// little longer, then goes with what it held.
+const actionToastFor = 15000;
 // A shortcut paste the browser did not turn into a paste event (Safari
-// fires none on a canvas) opens the paste field after this long.
+// fires none on a canvas) says so after this long.
 const pasteFallbackMs = 400;
 // Keys typed while a takeover is on its way are replayed, up to this many.
 const keyBuffer = 16;
@@ -57,33 +70,48 @@ const modifierKeys = new Set([
   "Escape",
 ]);
 
-/** The live view of the person's server browser: noVNC on a WebSocket to
- * the person's daemon through the gateway, inside the frame that says who
- * drives. The first message proves the session's CSRF token, as for the
- * browser shell; after that the socket is RFB.
+/** The live view of the person's server browser in the right-hand panel:
+ * noVNC on a WebSocket to the person's daemon through the gateway, inside
+ * the bar and the frame that say who drives. The first message proves the
+ * session's CSRF token, as for the browser shell; after that the socket is
+ * RFB. The picture is the whole remote Chrome window, its tab strip and
+ * address bar included.
  *
  * While the agent drives the view is noVNC's view-only mode, which sends no
  * input and no clipboard at all. Clicking or typing on the picture takes
  * control: when the agent is idle the same click or keys reach the page
  * once the host has granted it; when the agent is mid-step the click only
  * asks. While the person drives, ⌘ means Ctrl on the remote Linux browser,
- * their own paste goes to the page, and a remote copy they asked for comes
- * back to their clipboard. Giving control back empties the remote
- * clipboard first, so nothing they pasted outlives their turn there. */
+ * their own paste is typed into the page as keystrokes, and a remote copy
+ * they asked for comes back to their clipboard. The remote clipboard is
+ * used only when they press for it, never as a fallback, and giving control
+ * back empties it first, so nothing they pasted outlives their turn there. */
 export default function BrowserViewer({
   ref,
   csrf,
   status,
   busy,
+  titleRef,
   onTake,
   onGiveBack,
+  onDone,
+  onClose,
+  onClosePopup,
+  onStop,
 }: {
   ref?: Ref<{ focus: () => void }>;
   csrf: string;
   status: BrowserStatus;
   busy: boolean;
+  titleRef?: Ref<HTMLHeadingElement>;
   onTake: () => Promise<boolean>;
   onGiveBack: () => Promise<boolean>;
+  /** After Valmis gave the browser back: close the view, saying whether the
+   * remote clipboard was emptied of a paste. */
+  onDone: (cleared: boolean) => void;
+  onClose: () => void;
+  onClosePopup: (id: string) => Promise<boolean>;
+  onStop: () => void;
 }) {
   const txt = useText(serverBrowserText);
   const target = useRef<HTMLElement>(null);
@@ -101,27 +129,16 @@ export default function BrowserViewer({
   const viewOnly = control !== "person";
   const mid = agentMidStep(status);
   const asked = !!status.request;
+  const popup = status.windows.find((w) => w.popup);
   const mac = useMemo(
     () => typeof navigator !== "undefined" && usesCommand(navigator),
-    [],
-  );
-  const touch = useMemo(
-    () =>
-      typeof matchMedia === "function" &&
-      matchMedia("(pointer: coarse)").matches,
     [],
   );
 
   const [waiting, setWaiting] = useState(false);
   const [midAt, setMidAt] = useState<{ x: number; y: number }>();
-  const [clipOpen, setClipOpen] = useState(false);
-  const [text, setText] = useState("");
-  const [password, setPassword] = useState("");
-  const [hidden, setHidden] = useState(true);
-  const [enterWarn, setEnterWarn] = useState<number>();
-  const [remote, setRemote] = useState<string>();
-  const [remoteShown, setRemoteShown] = useState(false);
-  const [toast, setToast] = useState<{ text: string; n: number }>();
+  const [keysOn, setKeysOn] = useState(false);
+  const [toast, setToast] = useState<FrameToast & { n: number }>();
   const [idle, setIdle] = useState<number>();
 
   // The listeners read the latest state through refs; they are bound once
@@ -142,12 +159,15 @@ export default function BrowserViewer({
   const turn = useRef(0);
   const returning = useRef(false);
 
-  const say = useCallback((t: string) => {
-    setToast((old) => ({ text: t, n: (old?.n ?? 0) + 1 }));
+  const say = useCallback((t: string, action?: FrameToast["action"]) => {
+    setToast((old) => ({ text: t, action, n: (old?.n ?? 0) + 1 }));
   }, []);
   useEffect(() => {
     if (!toast) return;
-    const id = setTimeout(() => setToast(undefined), toastFor);
+    const id = setTimeout(
+      () => setToast(undefined),
+      toast.action ? actionToastFor : toastFor,
+    );
     return () => clearTimeout(id);
   }, [toast]);
   const noteInput = useCallback(() => {
@@ -189,6 +209,10 @@ export default function BrowserViewer({
         if (!gone) {
           connected.current = true;
           setPhase("connected");
+          // Opened to take control (the card's Ota ohjaus): typing goes to
+          // the page at once.
+          if (live.current.control === "person")
+            client.focus({ preventScroll: true });
         }
       });
       client.addEventListener("disconnect", lost);
@@ -202,12 +226,21 @@ export default function BrowserViewer({
         if (Date.now() - copyAt.current > copyWindowMs) return;
         copyAt.current = 0;
         const mine = turn.current;
+        // The copy came back after the press, so the browser may refuse
+        // to write it without one: the toast offers the press.
         const blocked = () => {
           if (mine !== turn.current) return;
-          setRemote(copied);
-          setRemoteShown(false);
-          setClipOpen(true);
-          say(txt.toast.copyBlocked);
+          say(txt.toast.copyBlocked, {
+            label: txt.toast.copyLocal,
+            run: () => {
+              setToast(undefined);
+              if (mine !== turn.current) return;
+              navigator.clipboard?.writeText(copied).then(
+                () => say(txt.toast.copiedLocal),
+                () => say(txt.toast.copyRefused),
+              );
+            },
+          });
         };
         if (!navigator.clipboard?.writeText) return blocked();
         navigator.clipboard.writeText(copied).then(() => {
@@ -226,7 +259,7 @@ export default function BrowserViewer({
       rfb.current = undefined;
       if (client) {
         // Leaving the view while in control empties the remote clipboard
-        // too; the give-back from the strip has no viewer to do it.
+        // too, whatever closed it.
         if (!client.viewOnly) client.clipboardPasteFrom("");
         client.disconnect();
       } else socket.close(1000);
@@ -235,17 +268,13 @@ export default function BrowserViewer({
 
   useEffect(() => {
     turn.current++;
+    setToast((t) => (t?.action ? undefined : t));
     if (control === "person") {
       lastInput.current = Date.now();
       setWaiting(false);
       setMidAt(undefined);
     } else {
-      setClipOpen(false);
-      setRemote(undefined);
-      setRemoteShown(false);
-      setText("");
-      setPassword("");
-      setEnterWarn(undefined);
+      setKeysOn(false);
       setIdle(undefined);
       pasted.current = false;
     }
@@ -254,9 +283,18 @@ export default function BrowserViewer({
   useEffect(() => {
     if (rfb.current) {
       rfb.current.viewOnly = viewOnly;
-      if (!viewOnly) rfb.current.focus({ preventScroll: true });
+      if (!viewOnly && !keysOn) rfb.current.focus({ preventScroll: true });
     }
-  }, [viewOnly]);
+  }, [viewOnly, keysOn]);
+
+  // ⌘W or Ctrl+W closes the local browser's tab before the remote page can
+  // see it. While the person drives, the browser asks first.
+  useEffect(() => {
+    if (control !== "person") return;
+    const guard = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [control]);
 
   /** Ctrl+key on the remote browser, whatever the person holds. */
   const chord = useCallback((keysym: number, shift = false) => {
@@ -306,15 +344,15 @@ export default function BrowserViewer({
   );
 
   const giveBack = useCallback(
-    async (auto = false) => {
+    async (auto = false, quiet = false) => {
       const c = rfb.current;
       if (c && !c.viewOnly) c.clipboardPasteFrom("");
       const hadPaste = pasted.current;
       const ok = await onGiveBack();
-      // Done disappears with control; focus stays on the picture, where
-      // typing takes control again.
-      if (ok) rfb.current?.focus({ preventScroll: true });
-      if (ok)
+      if (ok) pasted.current = false;
+      // Focus stays on the picture, where typing takes control again.
+      if (ok && !quiet) {
+        rfb.current?.focus({ preventScroll: true });
         say(
           auto
             ? txt.toast.idleBack
@@ -322,40 +360,108 @@ export default function BrowserViewer({
               ? txt.toast.backCleared
               : txt.toast.back,
         );
-      return ok;
+      }
+      return { ok, hadPaste };
     },
     [onGiveBack, say, txt.toast],
   );
 
-  /** The popover's deliberate remote-clipboard route, never a fallback. */
-  const paste = useCallback(
+  // Closing the view another way while the person drives (another panel
+  // opens) gives the browser back through the same path.
+  useEffect(() => {
+    setBrowserRelease(async () => (await giveBack(false, true)).ok);
+    return () => setBrowserRelease(undefined);
+  }, [giveBack]);
+
+  /** The remote clipboard route, only from the person's own press. */
+  const pasteThroughClipboard = useCallback(
     (value: string) => {
       const c = rfb.current;
-      if (!c || c.viewOnly) return false;
-      if (!value) {
-        say(txt.toast.empty);
-        return false;
+      if (!c || c.viewOnly) {
+        say(txt.toast.shortcutRefused.not_in_control);
+        return;
       }
       if (!fitsClipboard(value)) {
         say(txt.toast.tooLong);
-        return false;
+        return;
       }
       c.clipboardPasteFrom(value);
       chord(XK.v);
       pasted.current = true;
-      say(txt.toast.pasted(charCount(value)));
-      return true;
+      say(txt.toast.pastedClipboard(charCount(value)));
     },
     [chord, say, txt.toast],
   );
 
-  const openPasteField = useCallback(() => {
-    setHidden(true);
-    setClipOpen(true);
-    requestAnimationFrame(() =>
-      document.getElementById("sb-paste-text")?.focus(),
-    );
-  }, []);
+  /** Types the person's own clipboard text into the page as keystrokes,
+   * taking control from an idle agent first. Text that cannot be typed is
+   * refused whole; for line breaks, length or characters keystrokes cannot
+   * carry, the refusal offers the clipboard route as a press. */
+  const typeText = useCallback(
+    (value: string) => {
+      const result = shortcutKeystrokes(value);
+      if (!result.ok) {
+        const offer =
+          result.why === "multiline" ||
+          result.why === "long" ||
+          result.why === "unsupported";
+        say(
+          txt.toast.shortcutRefused[result.why],
+          offer && live.current.control === "person"
+            ? {
+                label: txt.toast.viaClipboard,
+                run: () => {
+                  setToast(undefined);
+                  pasteThroughClipboard(value);
+                },
+              }
+            : undefined,
+        );
+        return;
+      }
+      if (live.current.waiting || taking.current) {
+        say(txt.toast.shortcutRefused.not_in_control);
+        return;
+      }
+      if (live.current.control !== "person" && live.current.mid) {
+        setMidAt({ x: 0.2, y: 0.2 });
+        return;
+      }
+      const epoch = connection.current;
+      const client = rfb.current;
+      if (!connected.current || !client) {
+        say(txt.toast.shortcutRefused.unavailable);
+        return;
+      }
+      const send = async () => {
+        if (live.current.control !== "person" && !(await take())) {
+          if (epoch === connection.current)
+            say(txt.toast.shortcutRefused.not_in_control);
+          return;
+        }
+        if (
+          epoch !== connection.current ||
+          !connected.current ||
+          client !== rfb.current
+        )
+          return;
+        if (client.viewOnly) {
+          say(txt.toast.shortcutRefused.not_in_control);
+          return;
+        }
+        // Type literally even while the shortcut's Ctrl/Shift is down.
+        // Restore only keys still held now (takeover may have awaited a grant),
+        // so Ctrl+C after pasting with Ctrl still down remains a shortcut.
+        for (const [code, sym] of Object.entries(textModifiers))
+          client.sendKey(sym, code, false);
+        for (const k of result.keysyms) client.sendKey(k, null);
+        for (const code of heldModifiers.current)
+          client.sendKey(textModifiers[code], code, true);
+      };
+      void send();
+    },
+    [pasteThroughClipboard, say, take, txt.toast],
+  );
 
   // Input on the picture: capture phase on noVNC's container, ahead of
   // noVNC's own handlers on the canvas.
@@ -401,7 +507,17 @@ export default function BrowserViewer({
               canvas.dispatchEvent(
                 new MouseEvent("mousedown", { ...init, buttons: 1 }),
               );
-              canvas.dispatchEvent(
+              // noVNC captures the pointer on a press with an element over
+              // the whole page and lets go only on a release that reaches
+              // that element; one sent to the canvas would leave it there,
+              // eating the person's next click anywhere.
+              const capture = document.getElementById(
+                "noVNC_mouse_capture_elem",
+              );
+              (capture && capture.style.display !== "none"
+                ? capture
+                : canvas
+              ).dispatchEvent(
                 new MouseEvent("mouseup", { ...init, buttons: 0 }),
               );
             }
@@ -418,14 +534,10 @@ export default function BrowserViewer({
         // the clipboard. Never forward V to noVNC, even during takeover.
         e.stopPropagation();
         clearTimeout(pasteWait.current);
-        pasteWait.current = setTimeout(() => {
-          say(
-            live.current.control === "person"
-              ? txt.toast.pasteBlocked
-              : txt.toast.pasteBlockedAgent,
-          );
-          openPasteField();
-        }, pasteFallbackMs);
+        pasteWait.current = setTimeout(
+          () => say(txt.toast.pasteBlocked),
+          pasteFallbackMs,
+        );
         return;
       }
       if (live.current.control !== "person") {
@@ -453,8 +565,12 @@ export default function BrowserViewer({
       if (mac && (kind === "copy" || kind === "command")) {
         e.preventDefault();
         e.stopPropagation();
+        // With Shift the letter's own keysym is the capital: Xvnc would
+        // lift Shift to type a small letter, and ⇧⌘B would arrive as Ctrl+B.
         const letter = shortcutLetter(e);
-        const k = letter ? keysymOfKey(letter) : keysymOfKey(e.key);
+        const k = letter
+          ? keysymOfKey(e.shiftKey ? letter.toUpperCase() : letter)
+          : keysymOfKey(e.key);
         if (k !== undefined) chord(k, e.shiftKey);
       }
     };
@@ -470,52 +586,7 @@ export default function BrowserViewer({
       if (!e.isTrusted) return;
       clearTimeout(pasteWait.current);
       noteInput();
-      const value = e.clipboardData?.getData("text/plain") ?? "";
-      const result = shortcutKeystrokes(value);
-      if (!result.ok) {
-        say(txt.toast.shortcutRefused[result.why]);
-        return;
-      }
-      if (live.current.waiting || taking.current) {
-        say(txt.toast.shortcutRefused.not_in_control);
-        return;
-      }
-      if (live.current.control !== "person" && live.current.mid) {
-        setMidAt({ x: 0.2, y: 0.2 });
-        return;
-      }
-      const epoch = connection.current;
-      const client = rfb.current;
-      if (!connected.current || !client) {
-        say(txt.toast.shortcutRefused.unavailable);
-        return;
-      }
-      const send = async () => {
-        if (live.current.control !== "person" && !(await take())) {
-          if (epoch === connection.current)
-            say(txt.toast.shortcutRefused.not_in_control);
-          return;
-        }
-        if (
-          epoch !== connection.current ||
-          !connected.current ||
-          client !== rfb.current
-        )
-          return;
-        if (client.viewOnly) {
-          say(txt.toast.shortcutRefused.not_in_control);
-          return;
-        }
-        // Type literally even while the shortcut's Ctrl/Shift is down.
-        // Restore only keys still held now (takeover may have awaited a grant),
-        // so Ctrl+C after pasting with Ctrl still down remains a shortcut.
-        for (const [code, sym] of Object.entries(textModifiers))
-          client.sendKey(sym, code, false);
-        for (const k of result.keysyms) client.sendKey(k, null);
-        for (const code of heldModifiers.current)
-          client.sendKey(textModifiers[code], code, true);
-      };
-      void send();
+      typeText(e.clipboardData?.getData("text/plain") ?? "");
     };
     const onBlur = () => heldModifiers.current.clear();
     const onWheel = () => noteInput();
@@ -534,7 +605,7 @@ export default function BrowserViewer({
       el.removeEventListener("paste", onPaste, true);
       el.removeEventListener("wheel", onWheel, true);
     };
-  }, [mac, take, chord, noteInput, openPasteField, say, txt.toast]);
+  }, [mac, take, chord, noteInput, say, typeText, txt.toast]);
 
   // "Take when it's done": once the agent's operation ends.
   useEffect(() => {
@@ -564,152 +635,158 @@ export default function BrowserViewer({
     return () => clearInterval(id);
   }, [control, phase]);
 
-  useEffect(() => {
-    if (phase !== "connected") setPassword("");
-  }, [phase]);
+  /** Cut, copy and paste from ⋯ act like their keys on the picture: while
+   * the agent waits they take control first; mid-step they ask. */
+  const clip = async (op: "cut" | "copy" | "paste") => {
+    noteInput();
+    if (waiting) return;
+    if (op === "paste") {
+      let value: string;
+      try {
+        if (!navigator.clipboard?.readText) throw new Error("unavailable");
+        value = await navigator.clipboard.readText();
+      } catch {
+        say(txt.toast.pasteUnreadable);
+        return;
+      }
+      typeText(value);
+      return;
+    }
+    if (control !== "person") {
+      if (mid) {
+        setMidAt({ x: 0.2, y: 0.2 });
+        return;
+      }
+      if (!(await take())) return;
+    }
+    copyAt.current = Date.now();
+    chord(op === "cut" ? XK.x : XK.c);
+    if (!keysOn) rfb.current?.focus({ preventScroll: true });
+  };
 
-  const sendType = (secret = false) => {
+  const closePopup = async () => {
+    noteInput();
+    if (!popup) return;
+    if (control !== "person" && mid) {
+      setMidAt({ x: 0.2, y: 0.2 });
+      return;
+    }
+    if (await onClosePopup(popup.id)) {
+      say(txt.toast.popupClosed);
+      rfb.current?.focus({ preventScroll: true });
+    }
+  };
+
+  /** The phone keyboard's characters, as keystrokes. */
+  const typeKeys = (text: string) => {
     noteInput();
     const c = rfb.current;
     if (!c || c.viewOnly || phase !== "connected") return;
-    const r = keystrokes(secret ? password : text);
+    const r = keystrokes(text);
     if (!r.ok) {
       say(
         r.why === "long"
           ? txt.toast.tooLong
-          : r.why === "empty"
-            ? txt.toast.empty
-            : txt.toast.unsupported,
+          : txt.toast.shortcutRefused.unsupported,
       );
       return;
     }
-    if (!secret && r.enters > 0 && enterWarn !== r.enters) {
-      setEnterWarn(r.enters);
-      return;
-    }
     for (const k of r.keysyms) c.sendKey(k, null);
-    if (secret) setPassword("");
-    else {
-      setText("");
-      setEnterWarn(undefined);
-    }
-    rfb.current?.focus({ preventScroll: true });
-    say(txt.toast.typed(r.keysyms.length));
-  };
-
-  const copyLocal = async () => {
-    noteInput();
-    if (remote === undefined) return;
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error("unavailable");
-      await navigator.clipboard.writeText(remote);
-      setRemote(undefined);
-      setRemoteShown(false);
-      say(txt.toast.copiedLocal);
-    } catch {
-      setRemoteShown(true);
-      say(txt.toast.copyRefused);
-    }
   };
 
   const agent = mid ? "busy" : asked ? "waits" : "idle";
   return (
-    <BrowserFrame
+    <BrowserPanel
       control={control}
-      agent={agent}
-      waiting={waiting}
-      says={status.request?.text}
-      busy={busy}
-      clipOpen={clipOpen}
-      mid={midAt}
-      idle={idle}
-      toast={toast?.text}
-      onTake={() => void take()}
-      onDone={() => void giveBack()}
-      onCancelWait={() => setWaiting(false)}
-      onClipToggle={() => {
-        noteInput();
-        setHidden(true);
-        setClipOpen((v) => !v);
-      }}
-      onTakeNow={() => void take()}
-      onTakeAfter={() => {
-        setMidAt(undefined);
-        setWaiting(true);
-      }}
-      onMidCancel={() => setMidAt(undefined)}
-      onKeep={noteInput}
-      onClipClose={() => setClipOpen(false)}
-      clipboard={
-        <BrowserClipboard
-          password={password}
-          onPassword={(v) => {
-            noteInput();
-            setPassword(v);
+      says={control === "agent" ? status.request?.text : undefined}
+      bar={
+        <BrowserBar
+          titleRef={titleRef}
+          control={control}
+          agent={agent}
+          waiting={waiting}
+          running
+          busy={busy}
+          keysOn={keysOn}
+          popup={!!popup}
+          mac={mac}
+          onTake={() => {
+            if (mid) setMidAt({ x: 0.2, y: 0.2 });
+            else void take();
           }}
-          onTypePassword={() => sendType(true)}
-          text={text}
-          hidden={hidden}
-          touch={touch}
-          enterWarn={enterWarn}
-          remote={remote}
-          remoteShown={remoteShown}
-          canCopy={control === "person" && phase === "connected"}
-          onText={(v) => {
-            noteInput();
-            setText(v);
-            setEnterWarn(undefined);
+          onGiveKeep={() => void giveBack()}
+          onClip={(op) => void clip(op)}
+          onClosePopup={() => void closePopup()}
+          onStop={onStop}
+          onDone={async () => {
+            const r = await giveBack(false, true);
+            if (r.ok) onDone(r.hadPaste);
           }}
-          onHidden={setHidden}
-          onPaste={() => {
-            noteInput();
-            if (paste(text)) {
-              setText("");
-              setEnterWarn(undefined);
-            }
-          }}
-          onType={() => sendType()}
-          onCopySelection={() => {
-            noteInput();
-            copyAt.current = Date.now();
-            chord(XK.c);
-          }}
-          onCopyLocal={() => void copyLocal()}
+          onClose={onClose}
+          onCancelWait={() => setWaiting(false)}
+          onKeys={() => setKeysOn((v) => !v)}
         />
       }
     >
-      <section
-        ref={target}
-        className="sb-viewer"
-        data-testid="browser-viewer"
-        data-phase={phase}
-        data-view-only={viewOnly || undefined}
-        aria-label={txt.frame.screen}
-        aria-describedby="sb-screen-help"
-      />
-      <span id="sb-screen-help" hidden>
-        {control === "person"
-          ? txt.frame.helpYou
-          : mid
-            ? txt.frame.helpBusy
-            : txt.frame.helpAgent}
-      </span>
-      {phase === "connecting" ? (
-        <p className="sb-viewer-note">{txt.sheet.connecting}</p>
-      ) : null}
-      {phase === "lost" ? (
-        <div className="sb-viewer-note" role="alert">
-          <p>{txt.sheet.lost}</p>
-          <ControlButton
-            size="row"
-            data-testid="browser-viewer-retry"
-            onPress={() => setAttempt((n) => n + 1)}
-          >
-            {txt.sheet.retry}
-          </ControlButton>
-        </div>
-      ) : null}
-    </BrowserFrame>
+      <BrowserFrame
+        control={control}
+        agent={agent}
+        waiting={waiting}
+        mid={midAt}
+        idle={idle}
+        toast={toast}
+        onTakeNow={() => void take()}
+        onTakeAfter={() => {
+          setMidAt(undefined);
+          setWaiting(true);
+        }}
+        onMidCancel={() => setMidAt(undefined)}
+        onKeep={noteInput}
+      >
+        <section
+          ref={target}
+          className="sb-viewer"
+          data-testid="browser-viewer"
+          data-phase={phase}
+          data-view-only={viewOnly || undefined}
+          aria-label={txt.frame.screen}
+          aria-describedby="sb-screen-help"
+        />
+        <span id="sb-screen-help" hidden>
+          {control === "person"
+            ? txt.frame.helpYou
+            : mid
+              ? txt.frame.helpBusy
+              : txt.frame.helpAgent}
+        </span>
+        <BrowserPhoneKeys
+          on={keysOn && control === "person"}
+          onText={typeKeys}
+          onKey={(key) => {
+            noteInput();
+            const c = rfb.current;
+            if (c && !c.viewOnly)
+              c.sendKey(key === "Enter" ? XK.Return : XK.BackSpace, null);
+          }}
+          onPaste={typeText}
+        />
+        {phase === "connecting" ? (
+          <p className="sb-viewer-note">{txt.sheet.connecting}</p>
+        ) : null}
+        {phase === "lost" ? (
+          <div className="sb-viewer-note" role="alert">
+            <p>{txt.sheet.lost}</p>
+            <ControlButton
+              size="row"
+              data-testid="browser-viewer-retry"
+              onPress={() => setAttempt((n) => n + 1)}
+            >
+              {txt.sheet.retry}
+            </ControlButton>
+          </div>
+        ) : null}
+      </BrowserFrame>
+    </BrowserPanel>
   );
 }
 

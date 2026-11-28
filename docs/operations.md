@@ -930,7 +930,15 @@ writes them, refreshes only that source's index and installs
 Ubuntu requirements. An existing `google-chrome.list` of the administrator's
 is used as it is. From then on Chrome's package owns both files and the host
 apt updates Chrome; allow Google's origin in unattended-upgrades if Chrome
-should update unattended. AppArmor needs nothing extra: Ubuntu's own profile
+should update unattended. A person's browser keeps running the old Chrome
+until it restarts, and Chrome itself asks to be relaunched an hour after it
+notices the new version. The browser host relaunches Chrome first, inside the
+same display and profile so tabs and sign-ins come back: when the person next
+opens the view after the agent has been away for a couple of minutes, or when
+nobody has used the browser for ten minutes, and never while the person
+drives, an agent command holds it or the agent waits for the person. No flag
+or policy hides Chrome's own prompt: the only switch that does also stops
+Safe Browsing and extension updates. AppArmor needs nothing extra: Ubuntu's own profile
 for `/opt/google/chrome/chrome` grants its sandbox the user namespaces it
 needs.
 

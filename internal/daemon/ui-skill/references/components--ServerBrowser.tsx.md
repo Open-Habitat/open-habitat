@@ -7,24 +7,19 @@ import {
   type CSSProperties,
   createContext,
   type ReactNode,
-  useContext,
+  type Ref,
   useEffect,
   useId,
+  useRef,
   useState,
 } from "react";
-import {
-  Dialog as AriaDialog,
-  Heading,
-  Modal,
-  ModalOverlay,
-} from "react-aria-components";
-import { createPortal } from "react-dom";
+import { Menu, MenuTrigger, Popover, Separator } from "react-aria-components";
 import type { BrowserRowState } from "../app/browserConversations";
-import type { BrowserSummary, BrowserWindow } from "../app/serverBrowser";
+import type { BrowserSummary } from "../app/serverBrowser";
 import type { BrowserVisits } from "../app/turnBrowserVisits";
 import { formatDate, useText } from "../i18n";
 import { serverBrowserText } from "../text/serverBrowser";
-import { ControlButton } from "./ControlElements";
+import { ControlButton, ControlMenuItem } from "./ControlElements";
 import controls from "./Controls.module.css";
 import { Icon } from "./Icon";
 import "./Multiplayer.css";
@@ -521,268 +516,42 @@ export function BrowserGaveBackLine({ at }: { at: number }) {
   );
 }
 
-// The viewer owns its controls; the sheet supplies their place in the one header.
-const BrowserBarTarget = createContext<HTMLElement | null>(null);
+/** Who the agent is for the turn controls, as the app layer reads the host. */
+export type FrameAgent = "idle" | "busy" | "waits";
 
-export function BrowserWindows({
-  windows,
-  busy,
-  onSelect,
-  onClose,
+/** A toast, with the one press it may offer (the clipboard route of a paste
+ * that could not be typed, or a copy the browser did not let through). */
+export type FrameToast = {
+  text: string;
+  action?: { label: string; run: () => void };
+};
+
+/** The live view in the right-hand panel (server-browser-frame round 4,
+ * Koko ikkuna): a slim bar, the agent's request when it asks, and the frame
+ * with the whole remote Chrome window in it. Habitat's bar has nothing
+ * about tabs: Chrome's own tab strip, address bar, history and bookmarks
+ * are in the picture. */
+export function BrowserPanel({
+  bar,
+  says,
+  control,
+  children,
 }: {
-  windows: BrowserWindow[];
-  busy: boolean;
-  onSelect: (id: string) => void;
-  onClose: (id: string) => void;
+  bar: ReactNode;
+  /** The agent's request, in its own words, while the agent drives. */
+  says?: string;
+  control?: "person" | "agent";
+  children: ReactNode;
 }) {
   const txt = useText(serverBrowserText);
   return (
     <section
-      className="sb-window-list"
-      data-testid="browser-window-list"
+      className="ah-view-pane sb-pane"
       aria-label={txt.ownBrowser}
+      data-testid="browser-view"
+      data-mode={control === "person" ? "control" : "view"}
     >
-      {windows.map((w) => (
-        <div className="sb-window-chip" key={w.id} data-window={w.id}>
-          <button
-            type="button"
-            data-testid="browser-window-select"
-            disabled={busy}
-            title={w.title || w.origin || txt.ownBrowser}
-            onClick={() => onSelect(w.id)}
-          >
-            {w.title || w.origin || txt.ownBrowser}
-          </button>
-          <ControlButton
-            size="inline"
-            variant="quiet"
-            presentation="icon"
-            data-testid="browser-window-close"
-            aria-label={txt.closeWindow(w.title || w.origin || txt.ownBrowser)}
-            isDisabled={busy}
-            onPress={() => onClose(w.id)}
-          >
-            <Icon name="cross" />
-          </ControlButton>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-/** The sheet: the live view of the whole browser. */
-export function BrowserSheet({
-  mode,
-  running,
-  busy,
-  error,
-  windows,
-  children,
-  onClose,
-  onStop,
-}: {
-  mode: "view" | "control";
-  running: boolean;
-  windows?: ReactNode;
-  busy?: string;
-  error?: string;
-  children: ReactNode;
-  onClose: () => void;
-  onStop: () => void;
-}) {
-  const txt = useText(serverBrowserText);
-  const [barTarget, setBarTarget] = useState<HTMLDivElement | null>(null);
-  return (
-    <ModalOverlay
-      className="ah-overlay sb-sheet-overlay"
-      isDismissable
-      isOpen
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <Modal className="ah-modal sb-sheet">
-        <AriaDialog
-          className="sb-sheet-dialog"
-          data-testid="browser-sheet"
-          data-mode={mode}
-          aria-label={txt.ownBrowser}
-        >
-          <div className="sb-sheet-head" data-testid="browser-top-bar">
-            <Heading slot="title">{txt.ownBrowser}</Heading>
-            <div className="sb-bar-slot" ref={setBarTarget} />
-            {running ? (
-              <ControlButton
-                size="row"
-                variant="quiet"
-                data-testid="browser-stop"
-                aria-label={txt.stop}
-                title={txt.stop}
-                isDisabled={!!busy}
-                onPress={onStop}
-              >
-                <Icon name="stop" />
-                <span className="sb-bar-label">{txt.stop}</span>
-              </ControlButton>
-            ) : null}
-            <ControlButton
-              size="row"
-              presentation="icon"
-              variant="quiet"
-              aria-label={txt.sheet.close}
-              data-testid="browser-sheet-close"
-              onPress={onClose}
-            >
-              <Icon name="cross" />
-            </ControlButton>
-            {windows}
-          </div>
-          {error ? (
-            <p
-              role="alert"
-              className="sb-error sb-sheet-error"
-              data-testid="browser-error"
-            >
-              {error === "closeWindow"
-                ? txt.errors.closeWindow
-                : error === "control"
-                  ? txt.errors.control
-                  : error === "stop"
-                    ? txt.errors.stop
-                    : txt.errors.start}
-            </p>
-          ) : null}
-          <BrowserBarTarget.Provider value={barTarget}>
-            <div className="sb-sheet-screen">{children}</div>
-          </BrowserBarTarget.Provider>
-          <p className="sb-truth">{txt.truth}</p>
-        </AriaDialog>
-      </Modal>
-    </ModalOverlay>
-  );
-}
-
-/** Who the agent is for the turn controls, as the app layer reads the host. */
-export type FrameAgent = "idle" | "busy" | "waits";
-
-/** The frame around the live picture (Kehys): its border is the turn
- * (solid accent: the person, dashed: the agent). Turn and clipboard controls
- * appear in the sheet's top bar. The picture
- * itself is `children`; the app layer owns noVNC and every decision. */
-export function BrowserFrame({
-  control,
-  agent,
-  waiting,
-  says,
-  busy,
-  clipOpen,
-  clipboard,
-  mid,
-  idle,
-  toast,
-  children,
-  onTake,
-  onDone,
-  onCancelWait,
-  onClipToggle,
-  onTakeNow,
-  onTakeAfter,
-  onMidCancel,
-  onKeep,
-  onClipClose,
-}: {
-  control: "person" | "agent";
-  agent: FrameAgent;
-  waiting: boolean;
-  /** The agent's request, in its own words. */
-  says?: string;
-  busy?: boolean;
-  clipOpen: boolean;
-  clipboard: ReactNode;
-  /** The mid-step question, where the click landed (fractions). */
-  mid?: { x: number; y: number };
-  /** Seconds before the browser goes back to the agent by itself. */
-  idle?: number;
-  toast?: string;
-  children: ReactNode;
-  onTake: () => void;
-  onDone: () => void;
-  onCancelWait: () => void;
-  onClipToggle: () => void;
-  onTakeNow: () => void;
-  onTakeAfter: () => void;
-  onMidCancel: () => void;
-  onKeep: () => void;
-  onClipClose: () => void;
-}) {
-  const txt = useText(serverBrowserText);
-  // Escape closes the question or the popover before it closes the sheet.
-  const dismiss = mid ? onMidCancel : clipOpen ? onClipClose : undefined;
-  useEffect(() => {
-    if (!dismiss) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      e.preventDefault();
-      dismiss();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [dismiss]);
-  const barTarget = useContext(BrowserBarTarget);
-  const mine = control === "person";
-  const turn = mine
-    ? txt.frame.you
-    : agent === "busy"
-      ? txt.frame.agentBusy
-      : agent === "waits"
-        ? txt.frame.agentWaits
-        : txt.frame.agent;
-  const controls = (
-    <div className="sb-bar-controls">
-      <div className="sb-bar-turn" data-testid="browser-turn">
-        <Icon name={mine ? "user" : "agent"} />
-        <strong title={waiting ? txt.frame.waiting : turn}>
-          {waiting ? txt.frame.waiting : turn}
-        </strong>
-        {mine ? (
-          <ControlButton
-            size="inline"
-            variant="primary"
-            data-testid="browser-give-back"
-            aria-label={txt.frame.done}
-            title={txt.frame.done}
-            isDisabled={busy}
-            onPress={onDone}
-          >
-            <Icon name="check" />
-            <span className="sb-bar-label">{txt.frame.done}</span>
-          </ControlButton>
-        ) : waiting ? (
-          <ControlButton
-            size="inline"
-            data-testid="browser-cancel-wait"
-            aria-label={txt.frame.cancel}
-            title={txt.frame.cancel}
-            onPress={onCancelWait}
-          >
-            <Icon name="cross" />
-            <span className="sb-bar-label">{txt.frame.cancel}</span>
-          </ControlButton>
-        ) : (
-          <ControlButton
-            size="inline"
-            data-testid="browser-take-control"
-            aria-label={txt.takeControl}
-            title={txt.takeControl}
-            isDisabled={busy}
-            onPress={onTake}
-          >
-            <Icon name="user" />
-            <span className="sb-bar-label">{txt.takeControl}</span>
-          </ControlButton>
-        )}
-      </div>
+      {bar}
       {says ? (
         <section
           className="sb-says"
@@ -794,33 +563,286 @@ export function BrowserFrame({
           <b>{txt.frame.says}:</b> <span>{says}</span>
         </section>
       ) : null}
-      <div className="sb-bar-clip">
-        <ControlButton
-          size="inline"
-          variant="quiet"
-          data-testid="browser-clip-toggle"
-          aria-label={txt.clip.tab}
-          title={txt.clip.tab}
-          aria-expanded={clipOpen}
-          aria-controls="sb-clip-pop"
-          onPress={onClipToggle}
-        >
-          <Icon name="copy" />
-          <span className="sb-bar-label">{txt.clip.tab}</span>
-        </ControlButton>
+      {children}
+    </section>
+  );
+}
+
+/** The bar: what this is, who drives, the phone's keyboard while the person
+ * drives, ⋯, and one end action: Valmis while the person drives (gives the
+ * browser back, empties the remote clipboard and closes), × while the agent
+ * does (only closes), Peru while a take waits for the agent's step. */
+export function BrowserBar({
+  titleRef,
+  control,
+  agent,
+  waiting,
+  running,
+  busy,
+  keysOn,
+  popup,
+  mac,
+  onTake,
+  onGiveKeep,
+  onClip,
+  onClosePopup,
+  onStop,
+  onDone,
+  onClose,
+  onCancelWait,
+  onKeys,
+}: {
+  titleRef?: Ref<HTMLHeadingElement>;
+  control: "person" | "agent";
+  agent: FrameAgent;
+  waiting: boolean;
+  /** The browser runs: the turn, the keyboard and ⋯ are shown. */
+  running: boolean;
+  busy?: boolean;
+  keysOn: boolean;
+  /** A popup is in front, which has no close control of its own. */
+  popup: boolean;
+  /** The person's machine uses ⌘ for shortcuts. */
+  mac: boolean;
+  onTake: () => void;
+  onGiveKeep: () => void;
+  onClip: (op: "cut" | "copy" | "paste") => void;
+  onClosePopup: () => void;
+  onStop: () => void;
+  onDone: () => void;
+  onClose: () => void;
+  onCancelWait: () => void;
+  onKeys: () => void;
+}) {
+  const txt = useText(serverBrowserText);
+  const mine = control === "person";
+  const turn = waiting
+    ? txt.frame.waiting
+    : mine
+      ? txt.frame.you
+      : agent === "busy"
+        ? txt.frame.agentBusy
+        : agent === "waits"
+          ? txt.frame.agentWaits
+          : txt.frame.agent;
+  const mod = (k: string) => (mac ? `⌘${k}` : `Ctrl+${k}`);
+  const clip = (id: "cut" | "copy" | "paste", label: string, key: string) => (
+    <ControlMenuItem
+      id={id}
+      textValue={label}
+      data-testid={`browser-menu-${id}`}
+    >
+      <span className="sb-menu-label">{label}</span>
+      <kbd className="sb-kbd">{mod(key)}</kbd>
+    </ControlMenuItem>
+  );
+  return (
+    <div className="sb-bar" data-testid="browser-bar">
+      <h2
+        className="sb-bar-title"
+        ref={titleRef}
+        tabIndex={-1}
+        data-testid="browser-bar-title"
+      >
+        <Icon name="browser" />
+        <span>{txt.ownBrowser}</span>
+      </h2>
+      <div className="sb-bar-end" data-testid="browser-bar-end">
+        {running ? (
+          <span
+            className="sb-turn"
+            data-testid="browser-turn"
+            data-control={control}
+            title={turn}
+          >
+            <Icon name={mine ? "user" : "agent"} />
+            <strong>{turn}</strong>
+          </span>
+        ) : null}
+        {running && mine ? (
+          <ControlButton
+            size="row"
+            variant="quiet"
+            presentation="icon"
+            className="sb-phone-only"
+            data-testid="browser-keys"
+            aria-pressed={keysOn}
+            aria-label={txt.bar.keys}
+            title={txt.bar.keys}
+            onPress={onKeys}
+          >
+            <Icon name="key" />
+          </ControlButton>
+        ) : null}
+        {running ? (
+          <MenuTrigger>
+            <ControlButton
+              size="row"
+              variant="quiet"
+              presentation="icon"
+              data-testid="browser-more"
+              aria-label={txt.bar.more}
+              title={txt.bar.more}
+            >
+              <Icon name="more" />
+            </ControlButton>
+            <Popover placement="bottom end" className="ah-popover sb-more">
+              <Menu
+                aria-label={txt.bar.more}
+                onAction={(key) => {
+                  if (key === "cut" || key === "copy" || key === "paste")
+                    onClip(key);
+                  else if (key === "take") onTake();
+                  else if (key === "keep") onGiveKeep();
+                  else if (key === "popup") onClosePopup();
+                  else if (key === "stop") onStop();
+                }}
+              >
+                {mine ? (
+                  <ControlMenuItem
+                    id="keep"
+                    textValue={txt.menu.giveKeep}
+                    data-testid="browser-menu-give-keep"
+                    isDisabled={busy}
+                  >
+                    <Icon name="agent" />
+                    <span className="sb-menu-text">{txt.menu.giveKeep}</span>
+                  </ControlMenuItem>
+                ) : (
+                  <ControlMenuItem
+                    id="take"
+                    textValue={txt.menu.take}
+                    data-testid="browser-menu-take"
+                    isDisabled={busy || waiting}
+                  >
+                    <Icon name="user" />
+                    <span className="sb-menu-text">{txt.menu.take}</span>
+                  </ControlMenuItem>
+                )}
+                <Separator className="sb-menu-sep" />
+                {clip("cut", txt.menu.cut, "X")}
+                {clip("copy", txt.menu.copy, "C")}
+                {clip("paste", txt.menu.paste, "V")}
+                <Separator className="sb-menu-sep" />
+                {popup ? (
+                  <ControlMenuItem
+                    id="popup"
+                    textValue={txt.menu.closePopup}
+                    data-testid="browser-menu-close-popup"
+                    isDisabled={busy}
+                  >
+                    <Icon name="cross" />
+                    <span className="sb-menu-text">{txt.menu.closePopup}</span>
+                  </ControlMenuItem>
+                ) : null}
+                <ControlMenuItem
+                  id="stop"
+                  textValue={txt.stop}
+                  danger
+                  data-testid="browser-stop"
+                  isDisabled={busy}
+                >
+                  <Icon name="stop" />
+                  <span className="sb-menu-text">{txt.stop}</span>
+                </ControlMenuItem>
+              </Menu>
+              <p className="sb-menu-note" data-testid="browser-truth">
+                {txt.truth}
+              </p>
+              <p
+                className="sb-menu-note sb-desk-only"
+                data-testid="browser-own-keys"
+              >
+                {txt.menu.ownKeys(mac)}
+              </p>
+            </Popover>
+          </MenuTrigger>
+        ) : null}
+        {waiting ? (
+          <ControlButton
+            size="inline"
+            data-testid="browser-cancel-wait"
+            onPress={onCancelWait}
+          >
+            <Icon name="cross" />
+            <span>{txt.frame.cancel}</span>
+          </ControlButton>
+        ) : running && mine ? (
+          <ControlButton
+            size="inline"
+            variant="primary"
+            data-testid="browser-done"
+            aria-label={txt.bar.doneHint}
+            title={txt.bar.doneHint}
+            isDisabled={busy}
+            onPress={onDone}
+          >
+            <Icon name="check" />
+            <span>{txt.frame.done}</span>
+          </ControlButton>
+        ) : (
+          <ControlButton
+            size="row"
+            variant="quiet"
+            presentation="icon"
+            data-testid="browser-close"
+            aria-label={txt.bar.closeHint}
+            title={txt.bar.closeHint}
+            onPress={onClose}
+          >
+            <Icon name="cross" />
+          </ControlButton>
+        )}
       </div>
-      {clipOpen ? (
-        <section
-          className="sb-clip-pop"
-          id="sb-clip-pop"
-          data-testid="browser-clipboard"
-          aria-label={txt.clip.tab}
-        >
-          {clipboard}
-        </section>
-      ) : null}
     </div>
   );
+}
+
+/** The frame around the live picture (Kehys): its border is the turn
+ * (solid accent: the person, dashed: the agent). The picture itself is
+ * `children`; the app layer owns noVNC and every decision. The hint sits at
+ * the picture's bottom edge, since its top is Chrome's own tab strip. */
+export function BrowserFrame({
+  control,
+  agent,
+  waiting,
+  mid,
+  idle,
+  toast,
+  children,
+  onTakeNow,
+  onTakeAfter,
+  onMidCancel,
+  onKeep,
+}: {
+  control: "person" | "agent";
+  agent: FrameAgent;
+  waiting: boolean;
+  /** The mid-step question, where the click landed (fractions). */
+  mid?: { x: number; y: number };
+  /** Seconds before the browser goes back to the agent by itself. */
+  idle?: number;
+  toast?: FrameToast;
+  children: ReactNode;
+  onTakeNow: () => void;
+  onTakeAfter: () => void;
+  onMidCancel: () => void;
+  onKeep: () => void;
+}) {
+  const txt = useText(serverBrowserText);
+  // Escape answers the question; otherwise it goes to the page.
+  useEffect(() => {
+    if (!mid) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      e.preventDefault();
+      onMidCancel();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [mid, onMidCancel]);
+  const mine = control === "person";
   return (
     <div
       className="sb-frame"
@@ -829,10 +851,9 @@ export function BrowserFrame({
       data-agent={agent}
       data-waiting={waiting || undefined}
     >
-      {barTarget ? createPortal(controls, barTarget) : controls}
       <div className="sb-frame-screen">
         {children}
-        {!mine && !waiting && !mid ? (
+        {!mine && !waiting && !mid && !toast ? (
           <div className="sb-canvas-hint" aria-hidden="true">
             <Icon name={agent === "busy" ? "agent" : "user"} />
             <span>
@@ -888,204 +909,98 @@ export function BrowserFrame({
             </div>
           </div>
         ) : null}
-      </div>
-      <div className="sb-frame-foot">
-        {idle !== undefined && mine ? (
-          <div className="sb-idle" data-testid="browser-idle">
-            <span>{txt.frame.idle(idle)}</span>
-            <ControlButton
-              size="row"
-              data-testid="browser-keep"
-              onPress={onKeep}
-            >
-              {txt.frame.keep}
-            </ControlButton>
-          </div>
-        ) : null}
-        <p
-          className="sb-toast"
-          role="status"
-          aria-live="polite"
-          data-testid="browser-toast"
-        >
-          {toast ?? ""}
-        </p>
+        <div className="sb-frame-foot">
+          {idle !== undefined && mine ? (
+            <div className="sb-idle" data-testid="browser-idle">
+              <span>{txt.frame.idle(idle)}</span>
+              <ControlButton
+                size="row"
+                data-testid="browser-keep"
+                onPress={onKeep}
+              >
+                {txt.frame.keep}
+              </ControlButton>
+            </div>
+          ) : null}
+          <p
+            className="sb-toast"
+            role="status"
+            aria-live="polite"
+            data-testid="browser-toast"
+          >
+            {toast?.text ?? ""}
+            {toast?.action ? (
+              <button
+                type="button"
+                className="sb-toast-action"
+                data-testid="browser-toast-action"
+                onClick={toast.action.run}
+              >
+                {toast.action.label}
+              </button>
+            ) : null}
+          </p>
+        </div>
       </div>
     </div>
   );
 }
 
-/** The clipboard popover's content: a paste field for when the shortcut
- * does not reach the page (and for phones, whose keyboard the picture
- * cannot raise), typing as keystrokes, and a remote copy waiting for the
- * person's own press. */
-export function BrowserClipboard({
-  password,
-  onPassword,
-  onTypePassword,
-  text,
-  hidden,
-  touch,
-  enterWarn,
-  remote,
-  remoteShown,
-  canCopy,
+/** The phone's keyboard: a picture cannot raise the system keyboard, so the
+ * bar's key button focuses this invisible field. Nothing stays in it; each
+ * character goes to the remote page as a keystroke, as a desktop keyboard's
+ * would, so a password shows only as the page's own masked field. */
+export function BrowserPhoneKeys({
+  on,
   onText,
-  onHidden,
+  onKey,
   onPaste,
-  onType,
-  onCopySelection,
-  onCopyLocal,
 }: {
-  password: string;
-  onPassword: (password: string) => void;
-  onTypePassword: () => void;
-  text: string;
-  hidden: boolean;
-  touch: boolean;
-  /** Line breaks waiting for a second press before they go as Enter. */
-  enterWarn?: number;
-  /** Text copied on the remote page that did not reach the person's
-   * clipboard by itself. */
-  remote?: string;
-  remoteShown: boolean;
-  canCopy: boolean;
+  on: boolean;
   onText: (text: string) => void;
-  onHidden: (hidden: boolean) => void;
-  onPaste: () => void;
-  onType: () => void;
-  onCopySelection: () => void;
-  onCopyLocal: () => void;
+  onKey: (key: "Backspace" | "Enter") => void;
+  onPaste: (text: string) => void;
 }) {
   const txt = useText(serverBrowserText);
-  const [passwordShown, setPasswordShown] = useState(false);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (on) ref.current?.focus({ preventScroll: true });
+  }, [on]);
+  if (!on) return null;
   return (
     <>
-      <div className="sb-paste">
-        <label htmlFor="sb-password">{txt.clip.password}</label>
-        <div className="sb-secret-field">
-          <input
-            id="sb-password"
-            type={passwordShown ? "text" : "password"}
-            data-testid="browser-password"
-            autoComplete="off"
-            spellCheck={false}
-            value={password}
-            onChange={(e) => onPassword(e.target.value)}
-            aria-describedby="sb-password-note"
-          />
-          <ControlButton
-            size="row"
-            variant="quiet"
-            data-testid="browser-password-eye"
-            aria-label={passwordShown ? txt.clip.hide : txt.clip.show}
-            aria-pressed={passwordShown}
-            onPress={() => setPasswordShown((v) => !v)}
-          >
-            <Icon name={passwordShown ? "eyeOff" : "eye"} />
-          </ControlButton>
-        </div>
-        <div className="sb-paste-actions">
-          <ControlButton
-            size="row"
-            variant="primary"
-            data-testid="browser-password-send"
-            isDisabled={!canCopy || !password}
-            onPress={onTypePassword}
-          >
-            <Icon name="key" />
-            {txt.clip.type}
-          </ControlButton>
-        </div>
-        <small id="sb-password-note">{txt.clip.passwordNote}</small>
-      </div>
-      <div className="sb-paste">
-        <label htmlFor="sb-paste-text">{txt.clip.label}</label>
-        <div className="sb-secret-field">
-          <textarea
-            id="sb-paste-text"
-            data-testid="browser-paste-text"
-            rows={2}
-            className={hidden ? "sb-masked" : undefined}
-            placeholder={txt.clip.placeholder}
-            autoComplete="off"
-            spellCheck={false}
-            value={text}
-            onChange={(e) => onText(e.target.value)}
-          />
-          <ControlButton
-            size="row"
-            variant="quiet"
-            data-testid="browser-paste-hide"
-            aria-label={hidden ? txt.clip.show : txt.clip.hide}
-            aria-pressed={!hidden}
-            onPress={() => onHidden(!hidden)}
-          >
-            <Icon name={hidden ? "eye" : "eyeOff"} />
-          </ControlButton>
-        </div>
-        <small>{touch ? txt.clip.hintTouch : txt.clip.hintKeys}</small>
-        <div className="sb-paste-actions">
-          <ControlButton
-            size="row"
-            data-testid="browser-paste-send"
-            isDisabled={!canCopy}
-            onPress={onPaste}
-          >
-            {txt.clip.paste}
-          </ControlButton>
-          <ControlButton
-            size="row"
-            data-testid="browser-type-send"
-            isDisabled={!canCopy}
-            onPress={onType}
-          >
-            <Icon name="key" />
-            {txt.clip.type}
-          </ControlButton>
-        </div>
-        {enterWarn ? (
-          <p className="sb-enter-warn" role="alert">
-            <Icon name="warning" />
-            {txt.clip.enterWarn(enterWarn)}
-          </p>
-        ) : null}
-        <small>{txt.clip.keysNote}</small>
-      </div>
-      {remote !== undefined ? (
-        <div className="sb-remote-clip" data-testid="browser-remote-clip">
-          <span>{txt.clip.copied}</span>
-          {remoteShown ? (
-            <input
-              readOnly
-              value={remote}
-              aria-label={txt.clip.copiedText}
-              data-testid="browser-remote-text"
-              onFocus={(e) => e.currentTarget.select()}
-            />
-          ) : null}
-          <ControlButton
-            size="row"
-            data-testid="browser-copy-local"
-            onPress={onCopyLocal}
-          >
-            <Icon name="copy" />
-            {txt.clip.copyLocal}
-          </ControlButton>
-        </div>
-      ) : null}
-      <div className="sb-paste-actions">
-        <ControlButton
-          size="row"
-          data-testid="browser-copy-selection"
-          isDisabled={!canCopy}
-          onPress={onCopySelection}
-        >
-          <Icon name="copy" />
-          {txt.clip.copySelection}
-        </ControlButton>
-      </div>
-      <small className="sb-clip-note">{txt.clip.note}</small>
+      <textarea
+        ref={ref}
+        className="sb-ime"
+        data-testid="browser-ime"
+        aria-label={txt.bar.keysOn}
+        autoCapitalize="off"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        value=""
+        onPointerDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Backspace" || e.key === "Enter") {
+            e.preventDefault();
+            onKey(e.key);
+          }
+        }}
+        onPaste={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.nativeEvent.isTrusted)
+            onPaste(e.clipboardData.getData("text/plain"));
+        }}
+        onChange={(e) => {
+          if (e.target.value) onText(e.target.value);
+        }}
+      />
+      <p className="sb-ime-note" data-testid="browser-ime-note">
+        <Icon name="key" />
+        {txt.bar.keysOn}
+      </p>
     </>
   );
 }

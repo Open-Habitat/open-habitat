@@ -31,7 +31,11 @@ this guidance in a conversation that began before the skill was there.
 
 In the status, `windows` shows what the person has open, which is a good
 starting point for a vague request. `agent: true` marks the last tab an agent
-acted in, as the person sees it in their window list; it is not ownership.
+acted in; it is not ownership. `popup: true` marks a window a page opened in
+front of its own (a sign-in popup); the person can close it from their view.
+After a system update Chrome may restart by itself between operations, never
+during one: the tabs come back with new ids, so take ids from a fresh `tabs`
+or `status` rather than from memory.
 While running, `control` is `agent` or `person`; while it is `person`, page
 actions refuse. `agent_connected` means another operation may still hold the one
 agent connection the browser allows.
@@ -112,11 +116,12 @@ open-habitat agent browser request --window <id> --text "The service asks for a 
 
 Tell them in the conversation too. They take control in the viewer, do their
 part and hand control back, which clears the request; `request --clear`
-withdraws one that is no longer needed. They type a secret with the viewer's
-**Password as keystrokes** (Salasana näppäilyinä), which uses a masked field and
-bypasses the remote clipboard, or paste it into the page. The clipboard is
-theirs, not something to read or use, and it is cleared when control returns.
-Their password manager stays on their own device.
+withdraws one that is no longer needed. They paste a secret with ⌘V or
+Ctrl+V, which types it into the page as keystrokes without the remote
+clipboard; only text keystrokes cannot carry goes through the remote clipboard,
+and only when they press for it. The clipboard is theirs, not something to
+read or use, and it is cleared when control returns. Their password manager
+stays on their own device.
 
 The person can also take control in the middle of your work by clicking the
 picture. New page actions refuse with `browser_person_control`; a CDP call

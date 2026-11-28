@@ -187,8 +187,10 @@ export function SwitcherHost({
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
       const target = e.target instanceof Element ? e.target : null;
-      // The terminal keeps Ctrl+K (readline's kill-line).
-      if (target?.closest(".ah-terminal-surface")) return;
+      // The terminal keeps Ctrl+K (readline's kill-line), and the server
+      // browser's picture every key, "/" and Ctrl+K included: they are
+      // typed into the remote page.
+      if (target?.closest(".ah-terminal-surface, .sb-viewer")) return;
       const key = switcherKeyEvent(e);
       const slash =
         e.key === "/" &&

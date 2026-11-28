@@ -360,9 +360,10 @@ The host needs `xkbcomp` and XKB data (already dependencies of TigerVNC).
 Without the variable this spec skips; the ordinary server-browser spec uses a
 synthetic RFB peer and cannot prove Chrome's keyboard mapping.
 
-The native case checks Finnish canvas input (including AltGr), password input
-through the clipboard-free keystroke field, the shared keysym lookup, and the
-complete supported Latin repertoire with Caps Lock off and on. It does not
+The native case checks Finnish canvas input (including AltGr), a password
+pasted with the shortcut and typed as keystrokes without the remote clipboard,
+the shared keysym lookup, and the complete supported Latin repertoire with
+Caps Lock off and on. It does not
 prove physical keyboards, IMEs, other client browsers, installed-host isolation
 or Chrome's sandbox. A sandbox-disabled Chromium wrapper may be used only in
 this disposable lab, never as sandbox qualification.
@@ -371,13 +372,38 @@ this disposable lab, never as sandbox qualification.
 
 With the same `BROWSER_HOST_REAL_BROWSER` setting, run
 `./scripts/test-focused.sh --area browser --spec server-browser-popup-native.spec.ts`.
-The synthetic site opens a real `window.open` feature popup. Viewer header
-controls must switch keyboard input between main and popup, close only the
-popup, and leave the opener usable after both an explicit close and an
-OAuth-style `postMessage` plus self-close. `OH_POPUP_CAPTURE` names an external
-evidence directory for paired snapshots. The native CLI fixture above also
-checks that existing `tabs` and `close` commands handle a feature popup.
-These are disposable-profile tests, not provider OAuth or sandbox qualification.
+The synthetic site opens real `window.open` feature popups, one asked for
+outside the display. The host must mark each in status and fit it in front,
+so keys reach it; ⋯ must offer *Sulje ponnahdusikkuna* only while one is
+there and close only the popup; the opener must stay usable after both that
+close and an OAuth-style `postMessage` plus self-close; a link's new tab is
+not a popup. `OH_POPUP_CAPTURE` names an external evidence directory for
+paired snapshots. The native CLI fixture above also checks that existing
+`tabs` and `close` commands handle a feature popup. These are
+disposable-profile tests, not provider OAuth or sandbox qualification.
+
+### Native server-browser frame
+
+With the same setting, `--spec server-browser-frame-native.spec.ts` shows
+that the picture is the whole Chrome window and that Chrome's own shortcuts
+reach it through the viewer: the bookmarks bar, bookmarks and history, with
+the Mac mapping exercised by the viewer's platform switch. Closing every tab
+closes Chrome, and the view closes and says why. On a Linux lab this proves
+which keys reach the remote Chrome, not which keys a physical Mac or Windows
+browser lets a page receive; Ctrl+W reaches the page only because Playwright
+types into it.
+
+`OH_BROWSER_NATIVE=/usr/bin/Xtigervnc:/opt/google/chrome/google-chrome
+./scripts/test-focused.sh --area go --go-package ./internal/browserhost`
+runs the host's own native cases: a popup is marked, fitted to the display
+and closed by the window request. Adding `OH_BROWSER_NATIVE_COPY`, a writable
+copy of `/opt/google/chrome` without its `chrome-sandbox`, also replaces that
+copy's program as a package upgrade does and checks that the host relaunches
+Chrome when a viewer opens after the agent has been away, keeping the tabs, a
+session cookie and the open display connection (about two minutes). A copy
+outside `/opt/google/chrome` gets no sandbox from Ubuntu's AppArmor profile,
+so that case runs with `--no-sandbox`: it is relaunch evidence, never sandbox
+qualification.
 
 ### Inspect Playwright traces
 
