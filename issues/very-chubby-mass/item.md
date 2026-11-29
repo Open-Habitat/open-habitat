@@ -2,7 +2,7 @@
 created: 2026-11-29
 updated: 2026-11-29
 type: improvement
-status: untriaged
+status: open
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m8jvseqzq3es3xxynkav1nw4/review-finding:sha1:3a690b3cafb268b742bf77f1ab2da8dd3e5d01b1
@@ -16,6 +16,8 @@ assessment_outcome: DISCUSS
 review_confidence: MED
 review_severity: should-fix
 review_target: 94833ccfb..9bca19352
+lane: unlaned
+preparation: ready
 ---
 
 # Taskfleet worker Pi runs guarded Microsoft calls (sends, deletes, sharing) without the permission question
@@ -69,3 +71,9 @@ Either workers count as sessions the person started (document it), or the
 worker launcher loads the hook too, which then blocks guarded calls with its
 `noApiReason` because no browser can answer (the hook file would have to ship
 in the runtime payload).
+
+## Decisions
+
+### 2026-11-29T19:21:54Z · @jari
+
+(via conductor) Jari 29.11.2026: a call that needs the person's approval must not succeed in a worker. Fix: guarded Microsoft calls fail closed in Taskfleet workers with an error telling the agent the person must approve it in a conversation.

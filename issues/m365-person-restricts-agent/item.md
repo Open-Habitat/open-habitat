@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:conductor-2911/ms-person-restrict
 lane: unlaned
-preparation: pending
+preparation: ready
 ---
 
 # Microsoft: can a person restrict their own agent below the administrator's consent?
@@ -18,3 +18,9 @@ preparation: pending
 The maintainer, 29.11.2026: could the Microsoft integration work so that the organisation's administrator consents to the permissions much as now, but each person can then restrict their own agent, so that some API calls are blocked for that agent in software? Is that possible?
 
 Research question first (no implementation): how far today's levels (separate Entra applications per level, `--enabled-tools`, the permission hook) already go, what a per-person restriction on top of an administrator-consented grant would look like, what it can and cannot guarantee (the token still carries the consented scopes), and how it would appear in Settings.
+
+## Decisions
+
+### 2026-11-29T19:21:54Z · @jari
+
+(via conductor) Jari 29.11.2026: wants a prototype of the Settings view for the personal restriction, and asks whether the token bypass can be made at least one step harder (research follow-up).
