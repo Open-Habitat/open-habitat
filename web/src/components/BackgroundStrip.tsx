@@ -23,6 +23,7 @@ import { SpinoffContext } from "./Spinoffs";
 import { WarningBanner } from "./WarningBanner";
 import { WorkerMark } from "./WorkerMark";
 import "./BackgroundStrip.css";
+import { factSeparator } from "../i18n/facts";
 import { isImeKey } from "./ime";
 
 // Merkit (Jari 16.10.2026, round 2026-10-16-taustatyo-riff): two small pills
@@ -912,7 +913,7 @@ export function BackgroundStrip({
             exit?.tone === "err" && p.signal ? p.signal : "",
           ]
             .filter(Boolean)
-            .join(" · ") +
+            .join(factSeparator()) +
           (!live && p.ended_at ? ` · ${clock(p.ended_at)}` : "");
     return (
       <div
@@ -1336,7 +1337,7 @@ function runAgent(r: Spinoff) {
     r.profile && r.profile.toLowerCase() !== name.toLowerCase()
       ? r.profile
       : "";
-  return [name, profile].filter(Boolean).join(" · ");
+  return [name, profile].filter(Boolean).join(factSeparator());
 }
 
 /** Keep the worker's state visible even when the parent waits for it. */

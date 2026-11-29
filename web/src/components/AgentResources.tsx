@@ -13,6 +13,7 @@ import {
 } from "../app/agentResources";
 import { syncedTime } from "../app/integrations";
 import { useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { agentResourcesText } from "../text/agentResources";
 import { ControlButton, ExternalLink, LinkRow } from "./ControlElements";
 import { Icon } from "./Icon";
@@ -64,7 +65,9 @@ function SourceRow({
         <span className="ar-text">
           <span className="ar-name">{source.name}</span>
           <span className="ar-meta">
-            {[source.account, source.place].filter(Boolean).join(" · ")}
+            {[source.account, source.place]
+              .filter(Boolean)
+              .join(factSeparator())}
           </span>
         </span>
         <Pill pill={source.pill} />
@@ -173,7 +176,7 @@ function Head({ source }: { source: Source }) {
           <span className="ar-meta">
             {[source.account, source.who, source.place]
               .filter(Boolean)
-              .join(" · ")}
+              .join(factSeparator())}
           </span>
         </div>
         <Pill pill={source.pill} />
@@ -498,7 +501,7 @@ export function FolderBrowser({
                       <span className="ar-meta">
                         {[when, e.bytes ? fileSize(e.bytes) : ""]
                           .filter(Boolean)
-                          .join(" · ")}
+                          .join(factSeparator())}
                       </span>
                     </span>
                   </li>

@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 import type { AgentNavModel } from "./Navigation";
 import { WorkspaceIcon, type WorkspaceIconModel } from "./WorkspaceIcon";
 import "./QuietSection.css";
+import { factSeparator } from "../i18n/facts";
 
 /** The one workspace a rail section is narrowed to, kept in the person's
  * account preferences so it follows them to every device. Sinun vuorosi,
@@ -81,7 +82,7 @@ export type SectionView = ReturnType<typeof sectionView>;
 /** A kept row says why it is shown. */
 export function keptDetail(agent: AgentNavModel, kept: string) {
   return agent.kept
-    ? [agent.detail, kept].filter(Boolean).join(" · ")
+    ? [agent.detail, kept].filter(Boolean).join(factSeparator())
     : agent.detail;
 }
 

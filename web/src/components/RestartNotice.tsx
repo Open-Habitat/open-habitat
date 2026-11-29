@@ -1,5 +1,6 @@
-import { syncedTime } from "../app/integrations";
+import { clockTime, syncedTime } from "../app/integrations";
 import { textNow, useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { restartNoticeText } from "../text/restartNotice";
 import { Icon, type IconName } from "./Icon";
 
@@ -107,9 +108,7 @@ export function RestCard({
   const runs = notice?.runs ?? [];
   const working = notice?.still_running ?? [];
   const cut = notice?.processes ?? [];
-  const range = wokeAt
-    ? `${syncedTime(stop.at)}–${syncedTime(wokeAt).replace(/^.*\b(klo|at) /, "")}`
-    : "";
+  const range = wokeAt ? `${syncedTime(stop.at)}–${clockTime(wokeAt)}` : "";
   return (
     <aside
       className={`ah-rest-card${marker ? " ah-rest-marker" : ""}`}
@@ -153,7 +152,7 @@ export function RestCard({
                       run.ended_at ? syncedTime(run.ended_at) : "",
                     ]
                       .filter(Boolean)
-                      .join(" · ")}
+                      .join(factSeparator())}
                   </span>
                   {run.summary ? (
                     <p className="ah-rest-summary">{run.summary}</p>
@@ -186,7 +185,7 @@ export function RestCard({
                         ? txt.runningSince(syncedTime(run.created_at))
                         : txt.running,
                       marker || run.waited ? txt.waitCut : txt.nobodyWaits,
-                    ].join(" · ")}
+                    ].join(factSeparator())}
                   </span>
                 </div>
               </li>

@@ -55,6 +55,7 @@ import {
 } from "./viewLinks";
 import { conversationViews, mintViewURL, viewTabPath } from "./views";
 import "../components/Shares.css";
+import { factSeparator } from "../i18n/facts";
 
 const date = (value: string) =>
   formatDate(new Date(value), {
@@ -363,8 +364,9 @@ export function SharesPage({
                                       hour: "numeric",
                                       minute: "numeric",
                                     }),
-                                  )}{" "}
-                                  · <ShareFacts share={s} short />
+                                  )}
+                                  {factSeparator()}
+                                  <ShareFacts share={s} short />
                                 </span>
                                 <ShareState share={s} />
                               </span>
@@ -411,7 +413,7 @@ function ShareFacts({
         : offerFacts(share.item, offer)
       )
         .slice(0, short ? 1 : undefined)
-        .join(" · ")}
+        .join(factSeparator())}
     </>
   );
 }

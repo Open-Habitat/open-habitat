@@ -69,6 +69,7 @@ import {
 import { Badge, StatusMark } from "./Status";
 import "./ServerIntegrations.css";
 import { formatDate, liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { microsoftLevelsText } from "../text/microsoftLevels";
 import { microsoftOrganisationsText } from "../text/microsoftOrganisations";
 import { serverIntegrationsText } from "../text/serverIntegrations";
@@ -281,7 +282,7 @@ function AppLine({
           <code>{shortClientID(app.provider, app.client_id)}</code>
         </>
       )}
-      {" · "}
+      {factSeparator()}
       {by}
       {app.provider === "dropbox" && (
         <span className="si-menunote" data-testid="si-limit-note">

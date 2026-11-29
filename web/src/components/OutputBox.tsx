@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { outputBoxText } from "../text/outputBox";
 import { ControlButton, IconButton } from "./ControlElements";
 import { Icon } from "./Icon";
@@ -255,7 +256,7 @@ export function OutputBox({
         {language || long ? (
           <small className="ah-output-meta">
             {language}
-            {language && long ? " · " : ""}
+            {language && long ? factSeparator() : ""}
             {long ? txt.lines(lines.length) : ""}
           </small>
         ) : null}

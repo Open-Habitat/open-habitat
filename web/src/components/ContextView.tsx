@@ -15,6 +15,7 @@ import { FileLinkContext, parseFileRef } from "./fileRefs";
 import { Icon, type IconName } from "./Icon";
 import { TextArea } from "./Primitives";
 import "./ContextView.css";
+import { factSeparator } from "../i18n/facts";
 
 // The context view (Jari 7.11.2026, proto-conversation-context-view round 3,
 // direction 2 without its own Open column): what fills the context, item by
@@ -77,7 +78,7 @@ function itemRow(item: ContextItem): Row {
     return {
       key: `f:${item.name}`,
       name: basename(item.name) || item.name,
-      meta: [folder(item.name), did].filter((x) => !!x).join(" · "),
+      meta: [folder(item.name), did].filter((x) => !!x).join(factSeparator()),
       tokens: item.tokens,
       icon: "file",
       item,
@@ -87,7 +88,7 @@ function itemRow(item: ContextItem): Row {
     name: item.name,
     meta: [item.kind === "command" ? txt.commandOutput : txt.toolOutput, did]
       .filter((x) => !!x)
-      .join(" · "),
+      .join(factSeparator()),
     tokens: item.tokens,
     icon: item.kind === "command" ? "terminal" : "plug",
     item,

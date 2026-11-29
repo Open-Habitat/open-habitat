@@ -10,6 +10,7 @@ import type { ClaudeReads } from "./agentInstructions";
 import { browserAnswerLanguage } from "./answerLanguage";
 import { useAgentInstructions } from "./useAgentInstructions";
 import "./AgentInstructions.css";
+import { factSeparator } from "../i18n/facts";
 
 const PI_FILE = "~/.pi/agent/AGENTS.md";
 
@@ -146,7 +147,9 @@ function Source({
       data-claude={claude}
     >
       <p>
-        {t.file} <code>{PI_FILE}</code> · {date ? t.modified(date) : t.notYet}
+        {t.file} <code>{PI_FILE}</code>
+        {factSeparator()}
+        {date ? t.modified(date) : t.notYet}
       </p>
       <p>
         {t.pi}{" "}

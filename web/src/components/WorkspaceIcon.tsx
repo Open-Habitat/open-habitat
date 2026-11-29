@@ -5,6 +5,7 @@ import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import "./WorkspaceIcon.css";
 import { liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { statusText } from "../text/status";
 
 const txt = liveText(statusText);
@@ -131,7 +132,7 @@ export function WorkspaceIconButton({
                 {icon.source}
                 {icon.where ? (
                   <>
-                    {" · "}
+                    {factSeparator()}
                     <code>{icon.where}</code>
                   </>
                 ) : null}

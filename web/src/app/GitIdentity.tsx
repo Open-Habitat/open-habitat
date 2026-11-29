@@ -3,6 +3,7 @@ import schema from "../../../contracts/v1/git-identity.schema.json";
 import { ControlButton } from "../components/ControlElements";
 import { Button } from "../components/Primitives";
 import { liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { gitIdentityText } from "../text/gitIdentity";
 import { LazyAjv } from "./lazyAjv";
 import { mutationFetch, refusalReason, writeOutcome } from "./mutations";
@@ -141,10 +142,7 @@ export function GitIdentity({
       >
         <div className="s-lbl">
           <strong>{txt.label}</strong>
-          <span className="s-desc">
-            {txt.descBefore} <code>~/.gitconfig</code>
-            {txt.descAfter}
-          </span>
+          <span className="s-desc">{txt.desc(<code>~/.gitconfig</code>)}</span>
         </div>
         <div className="s-val">
           {identity ? (
@@ -254,15 +252,17 @@ export function GitIdentity({
           <p>
             <strong data-testid="git-identity-name">
               {identity.name || txt.nameMissing}
-            </strong>{" "}
-            · {identity.email || txt.emailMissing}
+            </strong>
+            {factSeparator()}
+            {identity.email || txt.emailMissing}
             <br />
-            {txt.source}{" "}
-            <code>
-              {identity.source === "Gitin globaali asetus"
-                ? txt.globalSetting
-                : identity.source}
-            </code>
+            {txt.source(
+              <code>
+                {identity.source === "Gitin globaali asetus"
+                  ? txt.globalSetting
+                  : identity.source}
+              </code>,
+            )}
           </p>
           <Button
             data-testid="git-identity-continue"

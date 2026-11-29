@@ -45,6 +45,7 @@ import {
   type UpgradeSchedule,
 } from "../components/UpgradeNotice";
 import { setPersonalLanguage, textNow, useLanguage } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { agentResourcesText } from "../text/agentResources";
 import { appText } from "../text/app";
 import { conversationLinkText } from "../text/conversationLink";
@@ -1884,7 +1885,7 @@ export function App() {
           helperDetail =
             [helpersArchiveDetail(runs), wakesArchiveDetail(wakes)]
               .filter(Boolean)
-              .join(" · ") || undefined;
+              .join(factSeparator()) || undefined;
         },
         { wakes },
       );

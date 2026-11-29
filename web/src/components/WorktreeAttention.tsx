@@ -19,6 +19,7 @@ import { ControlButton, LinkRow } from "./ControlElements";
 import { Icon } from "./Icon";
 import { WorkerMark, type WorkerMarkKind } from "./WorkerMark";
 import "./WorktreeAttention.css";
+import { factSeparator } from "../i18n/facts";
 
 // A workspace page's worktrees, direction 1 Huomio of the worktree list
 // prototype (Jari 8.11.2026): each row is named by what it is for the person
@@ -381,7 +382,7 @@ function AttentionRow({
                     <>
                       {" → "}
                       <code>{w.base}</code>
-                      {" · "}
+                      {factSeparator()}
                       {w.ahead
                         ? t.aheadOf(w.ahead, w.base)
                         : w.state === "merged"

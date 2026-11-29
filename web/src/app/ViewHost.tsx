@@ -38,6 +38,7 @@ import {
 } from "../components/ViewOffer";
 import { ViewPanel, ViewSplit } from "../components/ViewPanel";
 import { useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { guideText } from "../text/guide";
 import type { StartGoal } from "./composerReads";
 import {
@@ -712,8 +713,8 @@ function OpenedViewPanel({
       title={opened.view.title}
       facts={
         <>
-          {viewFacts(opened.view).join(" · ")}
-          {" · "}
+          {viewFacts(opened.view).join(factSeparator())}
+          {factSeparator()}
           <OfferSeen words until={shown ? visibility?.until : undefined} />
         </>
       }

@@ -22,6 +22,7 @@ import { Icon } from "./Icon";
 import { StatusMark } from "./Status";
 import "./Integrations.css";
 import { liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { gitlabText } from "../text/gitlab";
 
 const txt = liveText(gitlabText);
@@ -254,7 +255,7 @@ export function GitLabCard({
                         ? txt.fine
                         : known.scopes.join(", ") || txt.noRights}
                     </span>
-                    {" · "}
+                    {factSeparator()}
                     {expires
                       ? lapsed
                         ? txt.expiredOn(fiDate(expires))

@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 import { Menu } from "./Overlays";
 import { Button, Checkbox } from "./Primitives";
 import "./Rewind.css";
+import { factSeparator } from "../i18n/facts";
 
 // Palaa tähän (experimental; prototype round 2026-11-06-palaa-tahan-vahvistus,
 // C Pieni arkki with C Valitse mitä). The same conversation continues from
@@ -362,7 +363,9 @@ export function RewindRow({
       <div className="ah-rewind-branch-row">
         <Icon name="branch" />
         <span>
-          <strong>{t.earlier}</strong> · {t.counted(marker.own, marker.replies)}
+          <strong>{t.earlier}</strong>
+          {factSeparator()}
+          {t.counted(marker.own, marker.replies)}
           {marker.files_restored ? t.restoredNote(marker.files_restored) : null}
           {errors}
         </span>

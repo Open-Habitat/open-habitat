@@ -27,6 +27,7 @@ import { Icon } from "./Icon";
 import { relativeRecapAge } from "./RecapCard";
 import "./WorkspaceTrash.css";
 import { liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { trashText } from "../text/trash";
 
 const txt = liveText(trashText);
@@ -593,7 +594,9 @@ export function TrashList({
                 <code className="ah-trash-meta">{row.original_path}</code>
               ) : null}
               {meta.length ? (
-                <span className="ah-trash-meta">{meta.join(" · ")}</span>
+                <span className="ah-trash-meta">
+                  {meta.join(factSeparator())}
+                </span>
               ) : null}
               {row.facts && row.kind === "workspace" ? (
                 <span className="ah-trash-chips">

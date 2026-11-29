@@ -84,6 +84,7 @@ import { goalRequest } from "../components/StartHere";
 import { WarningBanner } from "../components/WarningBanner";
 import { UnpresentedEvents } from "../components/WorkingProgress";
 import { formatDate, liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { browserConversationText } from "../text/browserConversation";
 import { permissionQuestionText } from "../text/permissionQuestion";
 import {
@@ -2553,7 +2554,9 @@ function BrowserConversationContent({
               className={`md-pill ${controlClassName({ size: "inline", presentation: "pill" })}`}
               aria-disabled="true"
             >
-              {displayModel} · {selectedThinking ?? txt.agent}
+              {displayModel}
+              {factSeparator()}
+              {selectedThinking ?? txt.agent}
             </span>
           ),
           value: draft,
@@ -2796,7 +2799,9 @@ function BrowserConversationContent({
             <summary
               className={`md-new-toggle ${controlClassName({ size: "row", text: true })}`}
             >
-              {displayModel} · {selectedThinking ?? txt.agent}
+              {displayModel}
+              {factSeparator()}
+              {selectedThinking ?? txt.agent}
             </summary>
             <PiModelSelector
               csrf={csrf}
@@ -3070,7 +3075,7 @@ function BrowserConversationContent({
                         elapsed === undefined ? "" : elapsedLabel(elapsed),
                       ]
                         .filter(Boolean)
-                        .join(" · ")
+                        .join(factSeparator())
                     : undefined
               }
               activityKind={

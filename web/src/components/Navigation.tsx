@@ -10,6 +10,7 @@ import {
 import { Input, Label, TextField } from "react-aria-components";
 import { useLocation, useNavigate } from "react-router";
 import { textNow, useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { navigationText } from "../text/navigation";
 import { scheduledWakeText } from "../text/scheduledWake";
 import { sectionFilterText } from "../text/sectionFilter";
@@ -829,7 +830,7 @@ export function AgentNavItem({
     wake?.said,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(factSeparator());
   return (
     <li
       data-testid={`agent-item-${agentId}`}
@@ -1115,7 +1116,9 @@ export function WorkspaceNavRow({
   workspaceMenu?: ReactNode;
 }) {
   const summaryId = useId();
-  const description = [hint?.text, summary].filter(Boolean).join(" · ");
+  const description = [hint?.text, summary]
+    .filter(Boolean)
+    .join(factSeparator());
   return (
     <li
       className="ah-workspace ah-workspace-row"
@@ -1169,7 +1172,7 @@ function NowDot(agent: AgentNavModel) {
     agent.detail ?? agent.activityLabel ?? ballLabel(ball),
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(factSeparator());
   return (
     <li data-testid={`agent-item-${agent.agentId}`} data-ball={ball}>
       <LinkRow

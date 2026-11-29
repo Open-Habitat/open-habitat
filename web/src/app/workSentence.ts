@@ -1,5 +1,6 @@
 import type { GitSummaryFacts } from "../components/GitStatus";
 import { liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { workSentenceText } from "../text/workSentence";
 import type { WorkerPullRequest, WorkerWork } from "./spinoffWork";
 
@@ -34,7 +35,7 @@ export function workClause(work: {
   ].filter(Boolean);
   // Without the comparison a clean worktree says nothing for sure.
   if (!parts.length) return undefined;
-  return { text: parts.join(" · "), tone: "work" };
+  return { text: parts.join(factSeparator()), tone: "work" };
 }
 
 /** The checks in one word and tone: a failure outranks a running check,

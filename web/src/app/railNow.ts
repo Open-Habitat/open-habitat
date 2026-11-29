@@ -8,6 +8,7 @@ import {
 import type { AgentNavModel, WorkspaceHint } from "../components/Navigation";
 import type { WorkspaceIconModel } from "../components/WorkspaceIcon";
 import { liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { statusText } from "../text/status";
 import { agentTitle } from "./agentTitle";
 import {
@@ -316,7 +317,7 @@ export function railNow({
       failed: failed || undefined,
       detail: [name, state, waits, servicesClause, presentation.operationLabel]
         .filter(Boolean)
-        .join(" · "),
+        .join(factSeparator()),
       pendingLabel,
       worktree: a.worktree_id
         ? (() => {

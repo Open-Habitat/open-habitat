@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { formatDate, liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { conversationText } from "../text/conversation";
 import { AttachmentChips, attachmentsIn, messageText } from "./AttachmentChips";
 import { DisclosureButton } from "./ControlElements";
@@ -553,7 +554,7 @@ export function NativeQuestion({
         />
       ) : null}
       {kind === "unknown" && choices.length ? (
-        <p>{choices.join(" · ")}</p>
+        <p>{choices.join(factSeparator())}</p>
       ) : null}
       {state === "uncertain" ? (
         <p role="status">{txt.questionUncertain}</p>

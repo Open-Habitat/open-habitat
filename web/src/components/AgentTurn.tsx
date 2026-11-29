@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { formatDate, liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { agentTurnText } from "../text/agentTurn";
 import { conversationTimesText } from "../text/conversationTimes";
 import { getWorkPreference } from "../workPreference";
@@ -193,16 +194,19 @@ export function stageSummary(work: Stage["work"]): string {
     thoughts ? txt.thoughts(thoughts) : "",
     tools ? txt.tools(tools) : "",
   ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : txt.work;
+  return parts.length ? parts.join(factSeparator()) : txt.work;
 }
 
 /** "14 s", "1 min 05 s", "2 h 03 min": how long a closed stage took. */
 export function elapsedLabel(seconds: number): string {
   const s = Math.round(seconds);
   const pad = (n: number) => String(n).padStart(2, "0");
-  if (s < 60) return `${s} s`;
-  if (s < 3600) return `${Math.floor(s / 60)} min ${pad(s % 60)} s`;
-  return `${Math.floor(s / 3600)} h ${pad(Math.floor((s % 3600) / 60))} min`;
+  if (s < 60) return txt.seconds(s);
+  if (s < 3600) return txt.minutesSeconds(Math.floor(s / 60), pad(s % 60));
+  return txt.hoursMinutes(
+    Math.floor(s / 3600),
+    pad(Math.floor((s % 3600) / 60)),
+  );
 }
 
 /**
@@ -256,7 +260,7 @@ function StageRow({
         <span className="ah-stage-sum">{stageSummary(work)}</span>
         {failures ? (
           <>
-            {" · "}
+            {factSeparator()}
             <span data-testid="turn-failures" className="ah-turn-failures">
               {txt.failures(failures)}
             </span>
@@ -264,7 +268,7 @@ function StageRow({
         ) : null}
         {elapsed !== undefined ? (
           <>
-            {" · "}
+            {factSeparator()}
             <span className="ah-stage-elapsed">{elapsedLabel(elapsed)}</span>
           </>
         ) : null}
@@ -374,7 +378,7 @@ function StoppedRow({
         {by === "restart" ? txt.stoppedRestart : txt.stopped}
         {time ? (
           <>
-            {" · "}
+            {factSeparator()}
             <time
               dateTime={time.toISOString()}
               title={formatDate(time, {

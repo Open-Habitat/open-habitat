@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { permissionQuestionText } from "../text/permissionQuestion";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
@@ -22,7 +23,9 @@ function Technical({ call }: { call: Permission["call"] }) {
     <details className="ah-permission-tech" data-testid="permission-technical">
       <summary>{t.technical}</summary>
       <code className="ah-permission-call">
-        {call.area} · {call.tool}
+        {call.area}
+        {factSeparator()}
+        {call.tool}
       </code>
       {call.arguments ? (
         <code className="ah-permission-call ah-permission-args">
@@ -170,7 +173,9 @@ export function PermissionLine({
         </span>
       ) : (
         <span className="ah-permission-line-text">
-          <strong>{t.waiting}</strong> · {action}
+          <strong>{t.waiting}</strong>
+          {factSeparator()}
+          {action}
         </span>
       )}
     </div>

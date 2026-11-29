@@ -19,6 +19,7 @@ import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import { BlockerList, Facts, TrashModal } from "./WorkspaceTrash";
 import "./WorkspaceTrash.css";
+import { factSeparator } from "../i18n/facts";
 
 // Worktree cleanup (ADR 0025): every linked worktree of the person's Git
 // workspaces with what Git says about it, and the removals the host would
@@ -85,7 +86,9 @@ export function WorktreeList({
                 </span>
               ) : null}
               {meta.length ? (
-                <span className="ah-trash-meta">{meta.join(" · ")}</span>
+                <span className="ah-trash-meta">
+                  {meta.join(factSeparator())}
+                </span>
               ) : null}
               <span className="ah-trash-chips">
                 <span className={`ah-trash-chip ${state.tone}`}>

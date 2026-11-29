@@ -10,6 +10,7 @@ import { Icon } from "./Icon";
 import { type PendingWakeModel, WakeArchiveRows } from "./ScheduledWake";
 import { WorkerMark } from "./WorkerMark";
 import "./HelperArchive.css";
+import { factSeparator } from "../i18n/facts";
 
 function HelperDialog({
   title,
@@ -75,7 +76,9 @@ export function HelperArchiveRows({
                 }
               />
               <div>
-                <strong>{r.name}</strong> · {run.title}
+                <strong>{r.name}</strong>
+                {factSeparator()}
+                {run.title}
                 <p>{spinoffStateLabel(run)}</p>
                 {restored && r.report ? (
                   <p data-testid="helper-restore-report">

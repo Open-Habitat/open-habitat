@@ -33,6 +33,7 @@ import {
   spinoffLabel,
 } from "../app/processes";
 import { formatDate, textNow, useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { processTrayText } from "../text/processTray";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
@@ -426,7 +427,7 @@ export function InterruptedProcesses({
               <span className="ah-process-name">{p.name}</span>
               <span className="ah-process-meta">
                 {interruptedLabel(p)}
-                {" · "}
+                {factSeparator()}
                 <time dateTime={new Date(p.started_at).toISOString()}>
                   {txt.started(
                     formatDate(p.started_at, {
@@ -647,8 +648,9 @@ export function ProcessCompletion({ event }: { event: ProcessEvent }) {
         aria-expanded={expanded}
         onPress={() => setExpanded(!expanded)}
       >
-        <span className="ah-process-completion-name">{event.process_name}</span>{" "}
-        · <span className="ah-process-completion-label">{reading.label}</span>
+        <span className="ah-process-completion-name">{event.process_name}</span>
+        {factSeparator()}
+        <span className="ah-process-completion-label">{reading.label}</span>
         {event.exit_code !== null ? txt.code(event.exit_code) : ""}
         {delivery === "wake"
           ? txt.woke
@@ -663,14 +665,18 @@ export function ProcessCompletion({ event }: { event: ProcessEvent }) {
           {event.summary ? <p>{event.summary}</p> : null}
           {event.signal ? (
             <p>
-              {event.signal} · {event.end_reason}
+              {event.signal}
+              {factSeparator()}
+              {event.end_reason}
             </p>
           ) : null}
           {event.spinoff?.length ? (
             <ul>
               {event.spinoff.map((run) => (
                 <li key={run.run_id}>
-                  {run.title || run.run_id} · {spinoffLabel(run)}
+                  {run.title || run.run_id}
+                  {factSeparator()}
+                  {spinoffLabel(run)}
                   {run.commit ? ` · ${run.commit.slice(0, 8)}` : ""}{" "}
                   <small>{txt.now}</small>
                 </li>
@@ -731,7 +737,9 @@ export function ProcessStartCard({
       {record ? (
         <>
           <p>
-            {processLabel(record)} · {record.command_preview}
+            {processLabel(record)}
+            {factSeparator()}
+            {record.command_preview}
           </p>
           <ControlButton
             size="row"

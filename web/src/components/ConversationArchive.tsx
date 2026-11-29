@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 import { Button, TextField } from "./Primitives";
 import { WorkerMark, type WorkerMarkKind } from "./WorkerMark";
 import "./ConversationArchive.css";
+import { factSeparator } from "../i18n/facts";
 
 type Text = (typeof conversationArchiveText)["fi"];
 
@@ -122,7 +123,7 @@ export function archiveTraces(runs: Spinoff[], t: Text) {
       key: `workers:${kind}`,
       mark: kind,
       short: t.traces[kind](these.length),
-      detail: these.map((run) => run.title).join(" · "),
+      detail: these.map((run) => run.title).join(factSeparator()),
       attention,
     });
   }

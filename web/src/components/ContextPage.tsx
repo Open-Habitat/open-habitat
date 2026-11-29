@@ -6,6 +6,7 @@ import { type ContextUsage, contextFacts } from "./ContextRing";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import "./ContextPage.css";
+import { factSeparator } from "../i18n/facts";
 import { isImeKey } from "./ime";
 
 // The detailed context status as its own page (Sivu, Jari 26.10.2026, issue
@@ -343,7 +344,9 @@ function Compactions({ detail }: { detail: ContextDetail }) {
               <p className="ah-cd-comp-h">
                 <strong>{txt.compaction(n)}</strong>
                 <span>
-                  {clock(c.at)} · {txt.intoSummary(c.kept_from_turn - 1)}
+                  {clock(c.at)}
+                  {factSeparator()}
+                  {txt.intoSummary(c.kept_from_turn - 1)}
                 </span>
               </p>
               <p className="ah-cd-comp-n num">
@@ -654,7 +657,7 @@ export function ContextPage({
                     <span className="mono">
                       {usage?.model ?? detail.model ?? txt.modelUnknown}
                     </span>
-                    {" · "}
+                    {factSeparator()}
                     {txt.windowMeta(
                       view.window ? full(view.window) : undefined,
                     )}

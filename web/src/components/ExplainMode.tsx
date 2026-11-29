@@ -23,6 +23,7 @@ import { type CardId, hoverOnly, parts, waiting } from "./explainParts";
 import { GeneralFeedback } from "./GeneralFeedback";
 import { Icon } from "./Icon";
 import "./ExplainMode.css";
+import { factSeparator } from "../i18n/facts";
 import {
   hideState,
   showState,
@@ -1378,7 +1379,9 @@ function ExplainLayer({
           {part.key ? <kbd>{part.key}</kbd> : null}
           {pinned && !touch ? (
             <span className="ah-explain-pinned" data-testid="explain-pinned">
-              {t.card.pinned} · <kbd>Esc</kbd>
+              {t.card.pinned}
+              {factSeparator()}
+              <kbd>Esc</kbd>
             </span>
           ) : null}
           {touch ? (

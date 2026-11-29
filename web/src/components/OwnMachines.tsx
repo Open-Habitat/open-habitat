@@ -26,6 +26,7 @@ import { Badge } from "./Status";
 import type { Tone } from "./types";
 import "./OwnMachines.css";
 import { liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { ownMachinesText } from "../text/ownMachines";
 import { sshConfigMachinesText } from "../text/sshConfigMachines";
 import {
@@ -279,7 +280,9 @@ function TailscaleCard({
           <dl className="om-facts" data-testid="own-machines-node">
             <dt>{txt.device}</dt>
             <dd className="om-mono">
-              {ts.node.name} · {ts.node.address}
+              {ts.node.name}
+              {factSeparator()}
+              {ts.node.address}
             </dd>
             <dt>{txt.network}</dt>
             <dd>

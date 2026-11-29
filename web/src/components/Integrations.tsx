@@ -44,6 +44,7 @@ import {
   syncedTime,
 } from "../app/integrations";
 import { liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { atlassianText } from "../text/atlassian";
 import { integrationsText } from "../text/integrations";
 import { trelloText } from "../text/trello";
@@ -510,7 +511,7 @@ function SyncProgressStatus({ progress: p }: { progress: SyncProgress }) {
         : p.phase === "preparing"
           ? txt.preparing
           : txt.copying}
-      {" · "}
+      {factSeparator()}
       {txt.elapsed(minutesLeft(p.elapsed_seconds))}
       {p.total_bytes > 0 && (
         <>
@@ -518,7 +519,12 @@ function SyncProgressStatus({ progress: p }: { progress: SyncProgress }) {
           · {gigabytes(p.bytes)} / {gigabytes(p.total_bytes)}
         </>
       )}
-      {p.total_files > 0 && <> · {txt.files(p.files, p.total_files)}</>}
+      {p.total_files > 0 && (
+        <>
+          {factSeparator()}
+          {txt.files(p.files, p.total_files)}
+        </>
+      )}
       {p.total_bytes > 0 && (
         <span className="ig-bar" aria-hidden="true">
           <span
@@ -644,7 +650,7 @@ export function AccountCard({
       data-tenant={account.tenant_id}
       aria-label={[copy.name, account.address, organisation]
         .filter(Boolean)
-        .join(" · ")}
+        .join(factSeparator())}
     >
       <div className="ig-acc">
         <ProviderMark provider={account.provider} />
@@ -910,7 +916,10 @@ export function AppleCard({
               <span className="ig-rn">{serviceName("apple", service)}</span>
               <span className="ig-meta">
                 {service === "mail" && a.address !== appleId ? (
-                  <>{a.address} · </>
+                  <>
+                    {a.address}
+                    {factSeparator()}
+                  </>
                 ) : null}
                 {gets("apple", s)}
               </span>
@@ -1092,7 +1101,7 @@ export function IntegrationsOverview({
         <span className="ig-rn">{providerCopy[p.id].name}</span>
         <span className="ig-meta">
           {p.available
-            ? p.services.map((s) => serviceName(p.id, s)).join(" · ")
+            ? p.services.map((s) => serviceName(p.id, s)).join(factSeparator())
             : p.unavailable_reason === "app_credentials_required"
               ? txt.waitingAdmin
               : txt.unavailableHere}

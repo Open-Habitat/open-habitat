@@ -19,6 +19,7 @@ import type { ReturnConversation } from "./ReturnView";
 import { StatusMark } from "./Status";
 import { WorkspaceActions } from "./WorkspaceActions";
 import "./HomeWorkspaces.css";
+import { factSeparator } from "../i18n/facts";
 
 const txt = liveText(homeWorkspacesText);
 
@@ -300,7 +301,7 @@ function WorktreeCardLine({
           <code>{worktree.base}</code>
         </>
       ) : null}
-      {facts.length ? <span>{facts.join(" · ")}</span> : null}
+      {facts.length ? <span>{facts.join(factSeparator())}</span> : null}
     </p>
   );
 }

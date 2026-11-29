@@ -21,6 +21,7 @@ import {
   ViewsUnavailable,
 } from "../app/views";
 import { liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { offerPanelText } from "../text/offerPanel";
 import { viewPanelText } from "../text/viewPanel";
 import { usePreview } from "./AttachmentPreview";
@@ -368,12 +369,14 @@ export function OfferPanel({
         title={title}
         facts={
           <>
-            {(item ? fileFacts(item) : offerFacts(offer, state)).join(" · ")}
-            {" · "}
+            {(item ? fileFacts(item) : offerFacts(offer, state)).join(
+              factSeparator(),
+            )}
+            {factSeparator()}
             <OfferSeen words until={shown ? visibility?.until : undefined} />
             {problem ? (
               <span role="status">
-                {" · "}
+                {factSeparator()}
                 {problem}
               </span>
             ) : null}

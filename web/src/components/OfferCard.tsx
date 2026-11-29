@@ -13,6 +13,7 @@ import { Menu, MenuTrigger, Popover } from "react-aria-components";
 import type { FileKind } from "../app/fileOffers";
 import { daysLabel, defaultExpiry, expiryChoices } from "../app/viewLinks";
 import { liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { offerCardText } from "../text/offerCard";
 import { viewLinksText } from "../text/viewLinks";
 import {
@@ -647,10 +648,10 @@ export function OfferCard({
           </span>
         </strong>
         <span className="ah-offer-facts">
-          {facts.join(" · ")}
+          {facts.join(factSeparator())}
           {inert ? null : (
             <>
-              {facts.length ? " · " : null}
+              {facts.length ? factSeparator() : null}
               <OfferSeen until={until} />
             </>
           )}

@@ -63,6 +63,7 @@ import {
 import { commitNote, useWorkspaceIconWrite } from "./workspaceIconWrite";
 import "./WorkspacePage.css";
 import "./WorkspaceHeader.css";
+import { factSeparator } from "../i18n/facts";
 
 const txt = liveText(workspacePageText);
 
@@ -295,7 +296,7 @@ export function WorkspacePage({
     background ? txt.background(background) : "",
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(factSeparator());
   const gitControl = isGit ? (
     <WorkspaceGitLayer
       label={label}

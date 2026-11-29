@@ -7,6 +7,7 @@ import { WarningBannerView } from "../components/WarningBanner";
 import { formatDate, useText } from "../i18n";
 import { storageBreakdownText } from "../text/storageBreakdown";
 import "./StorageBreakdown.css";
+import { factSeparator } from "../i18n/facts";
 import {
   type StorageBreakdown as Breakdown,
   type BreakdownGroup,
@@ -320,7 +321,9 @@ export function StorageBreakdown({
               <li key={p.key}>
                 <span className={`ah-trash-swatch ah-sb-sw-${p.key}`} />
                 <span>
-                  {t.legend[p.key] ?? t.groups[p.key]} · {bytes(p.bytes)}
+                  {t.legend[p.key] ?? t.groups[p.key]}
+                  {factSeparator()}
+                  {bytes(p.bytes)}
                 </span>
               </li>
             ))}

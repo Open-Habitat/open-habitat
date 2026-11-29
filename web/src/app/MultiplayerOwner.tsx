@@ -16,6 +16,7 @@ import { Button } from "../components";
 import { PersonAvatar, SharedCard } from "../components/Multiplayer";
 import { useProcessView } from "../components/ProcessTray";
 import { formatDate, useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { multiplayerText } from "../text/multiplayer";
 import { NotAdmitted, respondQuestion, type Status } from "./conversations";
 import type { HistoryEntry } from "./history";
@@ -290,7 +291,9 @@ export function OwnerPeopleBand({
               className="ah-mp-role"
               data-role="full_rights"
             >
-              {m.display_name} · {t.roles.full_rights}
+              {m.display_name}
+              {factSeparator()}
+              {t.roles.full_rights}
             </span>
           ))}
       </button>

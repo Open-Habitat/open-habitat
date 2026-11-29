@@ -17,6 +17,7 @@ import {
   when,
 } from "./repoCatalog";
 import "./ClonePage.css";
+import { factSeparator } from "../i18n/facts";
 
 const txt = liveText(clonePageText);
 
@@ -528,7 +529,9 @@ export function RepoDetails({
             <dt>{txt.source}</dt>
             <dd>
               <span className="ah-mono" data-testid="repo-details-source">
-                {gitea.login} · {gitlab ? `GitLab ${gitea.label}` : gitea.label}
+                {gitea.login}
+                {factSeparator()}
+                {gitlab ? `GitLab ${gitea.label}` : gitea.label}
               </span>
             </dd>
           </>

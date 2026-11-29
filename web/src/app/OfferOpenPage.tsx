@@ -11,6 +11,7 @@ import { OfferActions, OfferMark } from "../components/OfferCard";
 import { OfferedFileView, OfferFolder } from "../components/OfferPanel";
 import { Button } from "../components/Primitives";
 import { useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { offerPanelText } from "../text/offerPanel";
 import { fileOfferIdPattern, offerTabPath, useFileOffer } from "./fileOffers";
 import { accountSession } from "./pi";
@@ -177,7 +178,9 @@ function OfferTab({
         <span className="ah-offer-pane-title">
           <h1 className="ah-view-title">{title}</h1>
           <span className="ah-offer-facts">
-            {(item ? fileFacts(item) : offerFacts(offer, state)).join(" · ")}
+            {(item ? fileFacts(item) : offerFacts(offer, state)).join(
+              factSeparator(),
+            )}
           </span>
         </span>
         <span className="ah-editor-controls">
