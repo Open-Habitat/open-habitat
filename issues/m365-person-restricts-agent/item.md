@@ -32,3 +32,7 @@ Research question first (no implementation): how far today's levels (separate En
 ### 2026-11-29T19:40:07Z · @jari
 
 (via conductor) Jari 29.11.2026: the four recommendations in research.md are accepted (A on the existing apps with their grant ceilings; per-connection groups, existing selections preserved, opt-in for new groups; guarded worker calls fail closed until a browser confirmation route exists; no app merge now). Token isolation (the agent never sees tokens) is a future, not-yet-planned capability, not part of this work. A prototype of the Microsoft permissions settings is needed in any case.
+
+### 2026-11-29T19:57:51Z · @jari
+
+(via conductor) Jari 29.11.2026 (prototype round 2): direction Ikkunassa. The view itself is still heavy with that many rows; lay them out more cleanly. Next: round 3 within Ikkunassa.

@@ -88,3 +88,7 @@ Jari 29.11.2026 (2): he did not like round 1. Redo as separate prototypes, one s
 ### 2026-11-29T19:14:03Z · @jari
 
 (via conductor) Jari 29.11.2026 (round 2, Settings › Tekoäly): Pikavalinnat. Kimi Code and SuperGrok as the terms check says (Kimi Code as a subscription with a key, SuperGrok off), with a visible note saying why. If Pi itself supports a subscription login, we can allow it too: check Pi's support. Next: the next surface (model picker) as its own round.
+
+### 2026-11-29T19:57:51Z · @jari
+
+(via conductor) Jari 29.11.2026 (round 3, model picker): Yksi lista, this time straight to production to feel it there. One credential per Pi provider id (SuperGrok vs xAI key, Kimi Code sign-in vs key) is acceptable for now. Claude subscription (claude-bridge) and Anthropic key (anthropic) are separate provider ids and coexist, as do ChatGPT (openai-codex) and an OpenAI key.

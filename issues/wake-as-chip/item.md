@@ -25,3 +25,7 @@ Prototype it first (a layout and behaviour change).
 ### 2026-11-29T19:14:03Z · @jari
 
 (via conductor) Jari 29.11.2026 (round 1): Ponnahdus. The word Herätys need not show. A plain chip is enough until the wake (no countdown or highlight). Prototype several wakes: the chip shows the next time and some indication that there are more. Next: round 2.
+
+### 2026-11-29T19:57:51Z · @jari
+
+(via conductor) Jari 29.11.2026 (round 3): direction 1 Luku (+N). Next: implementation.
