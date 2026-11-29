@@ -14,6 +14,9 @@
   tilauksella" -polut. Muut kiinalaiset *coding planit* (GLM, MiniMax, Qwen)
   ovat tilauksia, mutta Pi:lle ne näkyvät **avaimena**: tilaus ostetaan
   palvelun sivulla ja sen avain liitetään Habitatiin.
+  *Ehtojen tarkistus 29.11.2026 muutti tämän:* Kimi Code tarjotaan avaimella
+  eikä laitekoodilla, ja SuperGrok-tilausta ei tarjota (kohta "Ehtojen
+  tarkistus" alempana).
 - **Google ei tarjoa tilauspolkua kolmannelle osapuolelle.** Gemini CLI:n
   OAuth kolmannen osapuolen työkalussa rikkoo Googlen ehtoja ja on johtanut
   tilien sulkemisiin. Gemini on Habitatissa vain API-avaimena (AI Studio).
@@ -205,6 +208,67 @@ muut. Rekisteri voi myöhemmin ottaa minkä tahansa näistä samalla mallilla;
 OpenRouter on varteenotettava, koska sillä yksi avain antaa pääsyn kaikkiin
 edellä mainittuihin malleihin (mutta Kiinasta se ei ratkaise mitään).
 
+## Ehtojen tarkistus: Kimi Code ja SuperGrok (29.11.2026)
+
+Kysymys: saako Habitatin palvelimella ajettava agentti (Pi henkilön omana
+Unix-käyttäjänä, hänen omilla tunnuksillaan) käyttää näitä tilauksia?
+
+### Kimi Code: sallittu avaimella, ei Pi:n laitekoodikirjautumisella
+
+- Kimi sallii tilauksen kolmannen osapuolen agenteissa nimenomaisesti:
+  "Subscribers can also obtain an API Key to integrate Kimi Code's model
+  capabilities into third-party development tools and platforms"
+  ([Kimi Code Overview](https://www.kimi.com/code/docs/en/), luettu 29.11.2026).
+  Avain tehdään Kimi Code Consolessa (enintään viisi, muoto `sk-kimi-…`)
+  ([Hermes-ohje](https://www.kimi.com/code/docs/en/third-party-tools/hermes.html)).
+- Ehdot ([Community Guidelines](https://www.kimi.com/code/docs/en/kimi-code/community-guidelines.html)):
+  "for interactive use only", yhteensopiva mm. Claude Coden, OpenCoden ja
+  OpenClaw'n kanssa; kielletty: tilin tai API-pääsyn jälleenmyynti, Kimi
+  Coden myyminen palveluna muille, asiakastunnisteen väärentäminen tai
+  peittäminen, ja ei-vuorovaikutteinen automaatio ("scripted batch execution
+  or data annotation pipelines"). Tilin jakaminen käänteisvälityspalvelimen
+  kautta on rikkomus; usea laite ja työkalu on sallittua.
+- Pi 1.5.2:n `kimi-coding`-tarjoaja tuntee sekä avaimen (`KIMI_API_KEY`) että
+  laitekoodikirjautumisen. Laitekoodi käyttää kiinteää OAuth-asiakasta
+  (`17e5f671-…`, `pi-ai/dist/auth/oauth/kimi-coding.js`), jota Kimin
+  ohjeet eivät nimeä kolmansien työkalujen tavaksi; ne ohjaavat avaimeen.
+  Toisen ohjelman asiakastunnisteella kirjautuminen on lähellä kiellettyä
+  "spoof or alter client identity" -kohtaa.
+- **Ratkaisu:** Kimi Code tarjotaan *tilauksena avaimella* kuten coding
+  planit, henkilön omalla avaimella. Ei laitekoodia, ei palvelimen yhteiseksi
+  avaimeksi (jälleenmyynti), ja näkymä kertoo vuorovaikutteisen käytön
+  rajan. Ajastetut ajot ja taustaworkerit Kimi Code -mallilla ovat
+  harmaata aluetta (ei-vuorovaikutteinen automaatio), ja se on kirjattu
+  `result.md`:n kysymyksiin.
+- Huomio päätepisteestä: Kimin ohjeet antavat Kimi Codelle kaksi osoitetta,
+  Kiina `api.kimi.com/coding/v1` ja muu maailma `api.kimi.ai/coding/v1`;
+  Pi 1.5.2 tuntee vain ensimmäisen. Kierros näyttää Kimi Coden ilman
+  aluevalintaa, kunnes Pi:n tarjoaja kertoo toisen.
+
+### SuperGrok / X Premium: epäselvä, tarjotaan vain API-avaimena
+
+- xAI on julkistanut tilauskirjautumisen nimetyille työkaluille, myös
+  palvelin- ja VPS-käyttöön: OpenCode "xAI Grok OAuth (Headless / Remote /
+  VPS) — prints a code and URL for SSH or remote hosts"
+  ([x.ai/news/grok-opencode](https://x.ai/news/grok-opencode), 21.5.2026) ja
+  Kilo Code samoin ([x.ai/news/grok-kilocode](https://x.ai/news/grok-kilocode),
+  27.5.2026): "More open-source agents and integrations are coming soon."
+  Etäpalvelin ei siis sinänsä ole este.
+- Pi ei ole nimettyjen joukossa. Pi 1.5.2:n xAI-kirjautuminen käyttää
+  OAuth-asiakasta `b1a00492-…` laajuudella `grok-cli:access`
+  (`pi-ai/dist/auth/oauth/xai.js`), eli xAI:n oman Grok CLI:n asiakasta;
+  yhteisön lähteiden mukaan xAI hyväksyy kirjautumisen vain sallituilta
+  asiakkailta ([pi-xai-oauth](https://pi.dev/packages/pi-xai-oauth)) ja
+  päättää itse, mitkä tilit saavat OAuth-tokenin
+  ([OpenClaw xAI](https://docs.openclaw.ai/providers/xai)).
+- xAI:n kuluttajaehtoja ([x.ai/legal/terms-of-service](https://x.ai/legal/terms-of-service))
+  ei voitu lukea automaattisesti (Cloudflare estää), eikä xAI:n
+  kehittäjädokumentaatio ([docs.x.ai/llms-full.txt](https://docs.x.ai/llms-full.txt))
+  sano mitään kolmansien agenttien tilauskäytöstä.
+- **Ratkaisu:** ehdot ovat Pi:n kohdalla epäselvät, joten xAI näytetään vain
+  API-avaimena ja näkymä kertoo syyn. Avautuu, jos xAI lisää Pi:n (tai
+  Habitatin) listalleen tai sen ehdot sallivat toisen ohjelman asiakkaan.
+
 ## Yhteenveto
 
 | Palvelu | Tilaus Habitatissa | Avain | Alue | API-muoto | Kiinasta |
@@ -212,10 +276,10 @@ edellä mainittuihin malleihin (mutta Kiinasta se ei ratkaise mitään).
 | OpenAI | ChatGPT (laitekoodi) | `sk-` | – | OpenAI | ei |
 | Anthropic | Claude (silta) | `sk-ant-` | – | Anthropic | ei |
 | Google | ei (ehdot kieltävät) | AI Studio | – | Gemini | ei |
-| xAI | SuperGrok / X Premium (laitekoodi) | `xai-` | – | OpenAI Responses | ei |
+| xAI | ei (ehdot epäselvät Pi:lle, ks. ehtojen tarkistus) | `xai-` | – | OpenAI Responses | ei |
 | DeepSeek | ei tilausta | `sk-` | yksi | OpenAI ja Anthropic | kyllä |
 | GLM (Z.ai) | coding plan avaimena | kyllä | maailma / Kiina | OpenAI | kyllä (Kiinan tili) |
-| Kimi | Kimi Code (laitekoodi) | kyllä (Code tai Moonshot) | maailma / Kiina | OpenAI | kyllä |
+| Kimi | Kimi Code avaimella (ei laitekoodia) | kyllä (Code tai Moonshot) | maailma / Kiina | OpenAI | kyllä |
 | MiniMax | M Plan avaimena | kyllä | maailma / Kiina | Anthropic | kyllä |
 | Qwen | Token Plan avaimena (tiimi / henkilö) | kyllä | Singapore / Peking | OpenAI | kyllä |
 
