@@ -37,3 +37,7 @@ Jari 29.11.2026: A, an Ajastukset place in the rail. The agent must be able to c
 ### 2026-11-29T19:14:03Z · @jari
 
 (via conductor) Jari 29.11.2026 (round 2): A, Lista ja ajot, is clearly best. The single run's record is confusing: riff it in round 3. The no-switch decision and schedules.json were not commented on.
+
+### 2026-11-29T19:40:07Z · @jari
+
+(via conductor) Jari 29.11.2026: no Vaaralliset toiminnot switch (agent creation is an ordinary capability, protected by visibility, the administrator's site switch and the per-person maximum) and storage in schedules.json with the shared wake timer, as recommended. Implement them.

@@ -68,3 +68,7 @@ Jari 29.11.2026: direction 1 (additional questions) is better, but give Habitat'
 ### 2026-11-29T19:14:03Z · @jari
 
 (via conductor) Jari 29.11.2026 (round 2): direction 3, free text (Vapaa ohje), is best. Open: whether the agent writes the note itself or the page saves the agent's draft on Save (conductor recommends the page save).
+
+### 2026-11-29T19:40:07Z · @jari
+
+(via conductor) Jari 29.11.2026: the agent saves the note itself with its own file tools, like every other file; no page Save button. Direction: free-form instructions (decided earlier).

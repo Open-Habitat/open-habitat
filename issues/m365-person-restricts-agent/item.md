@@ -28,3 +28,7 @@ Research question first (no implementation): how far today's levels (separate En
 ### 2026-11-29T19:26:36Z · @jari
 
 (via conductor) Jari 29.11.2026: consider a security model where the agent never reaches or sees the tokens at all: calls go through a separate process, Unix user or a separate server/container (podman?). Design it (architecture and consequences first).
+
+### 2026-11-29T19:40:07Z · @jari
+
+(via conductor) Jari 29.11.2026: the four recommendations in research.md are accepted (A on the existing apps with their grant ceilings; per-connection groups, existing selections preserved, opt-in for new groups; guarded worker calls fail closed until a browser confirmation route exists; no app merge now). Token isolation (the agent never sees tokens) is a future, not-yet-planned capability, not part of this work. A prototype of the Microsoft permissions settings is needed in any case.
