@@ -87,8 +87,8 @@ func agentCommand(args []string) (any, error) {
 	output := ""
 	if len(args) == 4 && args[0] == "workspace" && args[1] == "list" && args[2] == "--output" {
 		output = args[3]
-		if output == "" || strings.TrimSpace(output) != output || !strings.HasSuffix(output, ".jsonl") {
-			return nil, usage(fmt.Sprintf("invalid --output %q; expected a nonempty .jsonl path", output))
+		if output == "" || strings.TrimSpace(output) != output || (output != "-" && !strings.HasSuffix(output, ".jsonl")) {
+			return nil, usage(fmt.Sprintf("invalid --output %q; expected a new FILE.jsonl or -; omit --output to print the result to stdout", output))
 		}
 		args = args[:2]
 	}
@@ -300,7 +300,7 @@ func writeWorkspaceOutput(path string, data json.RawMessage) (any, error) {
 		return nil, system("invalid_agent_response", "workspace result could not be decoded")
 	}
 	out, err := writeRowsOutput(path, list.Workspaces)
-	if err == nil {
+	if err == nil && path != "-" {
 		var wire map[string]json.RawMessage
 		if json.Unmarshal(data, &wire) == nil {
 			for _, key := range []string{"state", "user_observation_token", "annotation_state"} {
@@ -312,10 +312,24 @@ func writeWorkspaceOutput(path string, data json.RawMessage) (any, error) {
 	}
 	return out, err
 }
+func encodeRows(w io.Writer, rows []map[string]any) error {
+	encoder := json.NewEncoder(w)
+	for _, row := range rows {
+		row["schema_version"] = 1
+		if encoder.Encode(row) != nil {
+			return system("io_output", "result export failed")
+		}
+	}
+	return nil
+}
+
 func writeRowsOutput(path string, rows []map[string]any) (any, error) {
+	if path == "-" {
+		return stdoutExport(func(w io.Writer) error { return encodeRows(w, rows) }), nil
+	}
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if os.IsExist(err) {
-		return nil, &cliError{code: "already_exists", message: "output file exists; choose a new path", exit: 1}
+		return nil, &cliError{code: "already_exists", message: "output file exists; choose a new path, use --output - for JSONL, or omit --output to print the result to stdout", exit: 1}
 	}
 	if err != nil {
 		return nil, system("io_output", "output file could not be created")
@@ -327,12 +341,8 @@ func writeRowsOutput(path string, rows []map[string]any) (any, error) {
 			os.Remove(path)
 		}
 	}()
-	encoder := json.NewEncoder(f)
-	for _, w := range rows {
-		w["schema_version"] = 1
-		if encoder.Encode(w) != nil {
-			return nil, system("io_output", "result export failed")
-		}
+	if err := encodeRows(f, rows); err != nil {
+		return nil, err
 	}
 	if f.Close() != nil {
 		return nil, system("io_output", "result export could not be closed")

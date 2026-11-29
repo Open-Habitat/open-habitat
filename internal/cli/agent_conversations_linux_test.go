@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,7 +23,7 @@ func TestConversationListTitleJSON(t *testing.T) {
 		}
 		return wire, nil
 	}
-	for _, output := range []string{"", filepath.Join(t.TempDir(), "conversations.jsonl")} {
+	for _, output := range []string{"", "-", filepath.Join(t.TempDir(), "conversations.jsonl")} {
 		args := []string{"conversation", "list"}
 		if output != "" {
 			args = append(args, "--output", output)
@@ -55,6 +56,14 @@ func TestConversationListTitleJSON(t *testing.T) {
 				t.Fatalf("unexpected envelope: %s", encoded)
 			}
 			row = envelope.Data.Result.Sessions[0]
+		} else if output == "-" {
+			var buf bytes.Buffer
+			if err := result.(stdoutExport)(&buf); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(buf.Bytes(), &row); err != nil {
+				t.Fatal(err)
+			}
 		} else {
 			encoded, err := os.ReadFile(output)
 			if err != nil {

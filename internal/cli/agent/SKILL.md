@@ -64,7 +64,12 @@ native state cannot be reserved between a plan and its execution.
 
 **Large output.** Lists that advertise `--output` take `FILE.jsonl`; the file
 is private (0600), never overwrites an existing one and is removed if the
-export fails half way. Stdout then reports only the path and count. In worktree, Trash,
+export fails half way. Stdout then reports only the path and count. Use
+`--output -` for the same JSONL records directly on stdout, without a trailing
+envelope, even with `--json`; an empty row list writes nothing. Check the exit
+status: a failed stream can leave partial records. Omit `--output` for the
+normal inline result (with `--json`, inside `data.result`). Binary attachment
+exports remain file-only and refuse `-`. In worktree, Trash,
 repository and clone exports the first line is the observation with its
 listing tokens (`record_type: observation`) and the entries follow.
 

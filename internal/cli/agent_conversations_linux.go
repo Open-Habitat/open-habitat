@@ -294,8 +294,8 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		return req, &cliError{code: "dry_run_unsupported", message: "conversation control is race-sensitive; inspect current state and safety observations, then apply explicitly", exit: 1}
 	}
 	if output, ok := values["--output"]; ok {
-		if !strings.HasSuffix(output, ".jsonl") {
-			return req, usage("--output requires a new FILE.jsonl")
+		if output != "-" && !strings.HasSuffix(output, ".jsonl") {
+			return req, usage("--output requires a new FILE.jsonl or -; omit --output to print the result to stdout")
 		}
 		req.output = output
 	}

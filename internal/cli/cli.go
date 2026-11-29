@@ -32,6 +32,9 @@ var version = "0.0.0-dev"
 var buildCommit = ""
 
 type options struct{ json, verbose bool }
+
+// stdoutExport owns stdout completely, including when --json is present.
+type stdoutExport func(io.Writer) error
 type cliError struct {
 	code, message string
 	// detail is a fixed, enumerated word logged beside code on a service's
@@ -134,12 +137,22 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		}
 		return emitError(err, opts, stderr)
 	}
+	return emitOutput(out, opts, helpRequested(rest), stdout, stderr)
+}
+
+func emitOutput(out any, opts options, help bool, stdout, stderr io.Writer) int {
+	if stream, ok := out.(stdoutExport); ok {
+		if err := stream(stdout); err != nil {
+			return emitError(err, opts, stderr)
+		}
+		return 0
+	}
 	if out != nil {
 		if opts.json {
 			_ = json.NewEncoder(stdout).Encode(out)
 		} else {
 			printWarnings(out, stderr)
-			if helpRequested(rest) {
+			if help {
 				fmt.Fprintln(stdout, helpText(out))
 			} else {
 				fmt.Fprintln(stdout, text(out))

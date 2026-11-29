@@ -85,6 +85,16 @@ func TestAgentResourceExports(t *testing.T) {
 	if _, e := runResourceRequest(req, exchange); e == nil || calls != 2 {
 		t.Fatal("overwrote output or made remote call", e, calls)
 	}
+	req.output = "-"
+	calls = 0
+	stream, e := runResourceRequest(req, exchange)
+	if e != nil {
+		t.Fatal(e)
+	}
+	var stdout bytes.Buffer
+	if e := stream.(stdoutExport)(&stdout); e != nil || !bytes.Equal(stdout.Bytes(), data) || calls != 2 {
+		t.Fatalf("stdout export differs from file: %s %v (%d calls)", stdout.Bytes(), e, calls)
+	}
 	req.output = filepath.Join(dir, "failed.jsonl")
 	calls = 0
 	_, e = runResourceRequest(req, func(method, path string, body []byte, binary bool) (json.RawMessage, error) {
@@ -99,6 +109,23 @@ func TestAgentResourceExports(t *testing.T) {
 	}
 	if _, e := os.Stat(req.output); !os.IsNotExist(e) {
 		t.Fatal("left partial export", e)
+	}
+	req.output = "-"
+	calls = 0
+	stream, e = runResourceRequest(req, func(method, path string, body []byte, binary bool) (json.RawMessage, error) {
+		b, err := exchange(method, path, body, binary)
+		if calls == 2 {
+			b = bytes.ReplaceAll(b, []byte("r1"), []byte("r2"))
+		}
+		return b, err
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	stdout.Reset()
+	var stderr bytes.Buffer
+	if code := emitOutput(stream, options{json: true}, false, &stdout, &stderr); code != 1 || bytes.Count(stdout.Bytes(), []byte("\n")) != 1 || !bytes.Contains(stderr.Bytes(), []byte("stale_precondition")) {
+		t.Fatalf("partial export did not fail separately: %d %s %s", code, stdout.Bytes(), stderr.Bytes())
 	}
 	block, e := parseResourceRequest([]string{"history-block", "show", "--conversation", "pi:11111111-1111-4111-8111-111111111111", "--entry", "e", "--block", "0", "--revision", "r", "--output", filepath.Join(dir, "block.jsonl")})
 	if e != nil {
@@ -117,6 +144,9 @@ func TestAgentResourceExports(t *testing.T) {
 	})
 	if e != nil || calls != 2 {
 		t.Fatal(e, calls)
+	}
+	if _, e := parseResourceRequest([]string{"attachment", "show", "--attachment", "11111111-1111-4111-8111-111111111111", "--output", "-"}); e == nil {
+		t.Fatal("binary attachment accepted stdout export")
 	}
 	attachment, e := parseResourceRequest([]string{"attachment", "show", "--attachment", "11111111-1111-4111-8111-111111111111", "--output", filepath.Join(dir, "image.png")})
 	if e != nil {

@@ -85,8 +85,11 @@ func parseResourceRequest(args []string) (resourceRequest, error) {
 		return r, &cliError{code: "dry_run_unsupported", message: "native resource operations cannot reserve state; inspect observations, then apply explicitly", exit: 1}
 	}
 	if o := v["--output"]; o != "" {
-		if !r.binary && !strings.HasSuffix(o, ".jsonl") {
-			return r, usage("--output requires a new FILE.jsonl")
+		if r.binary && o == "-" {
+			return r, usage("binary attachments require a new output file; --output - is only supported for JSONL exports")
+		}
+		if !r.binary && o != "-" && !strings.HasSuffix(o, ".jsonl") {
+			return r, usage("--output requires a new FILE.jsonl or -; omit --output to print the result to stdout")
 		}
 		r.output = o
 	}
@@ -238,7 +241,24 @@ func resourceFailure(key string, data json.RawMessage) error {
 	return nil
 }
 
+func outputExistsMessage(binary bool) string {
+	if binary {
+		return "output exists; choose a new path; binary attachments cannot be printed to stdout"
+	}
+	return "output exists; choose a new path, use --output - for JSONL, or omit --output to print the result to stdout"
+}
+
 func runResourceRequest(req resourceRequest, exchange resourceExchange) (any, error) {
+	if req.output == "-" {
+		return stdoutExport(func(w io.Writer) error {
+			_, err := exportResource(req, exchange, w)
+			return err
+		}), nil
+	}
+	return exportResource(req, exchange, nil)
+}
+
+func exportResource(req resourceRequest, exchange resourceExchange, writer io.Writer) (any, error) {
 	fetch := func(path string) (json.RawMessage, error) {
 		b, e := exchange(req.method, path, req.body, req.binary)
 		if e == nil && !req.binary {
@@ -253,23 +273,31 @@ func runResourceRequest(req resourceRequest, exchange resourceExchange) (any, er
 		}
 		return envelope(map[string]any{"cli_version": version, "result": b}), nil
 	}
-	// Stream bounded native pages/chunks to a private no-clobber file. Any missing
-	// boundary or changing revision aborts and removes the incomplete export.
-	f, e := os.OpenFile(req.output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	// File exports are removed on failure. Stdout cannot be rolled back, so
+	// callers must check the exit status before trusting a streamed export.
+	var f *os.File
+	var e error
+	if writer == nil {
+		f, e = os.OpenFile(req.output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		writer = f
+	}
 	if os.IsExist(e) {
-		return nil, &cliError{code: "already_exists", message: "output exists; choose a new path", exit: 1}
+		return nil, &cliError{code: "already_exists", message: outputExistsMessage(req.binary), exit: 1}
 	}
 	if e != nil {
 		return nil, system("io_output", "output file could not be created")
 	}
 	complete := false
 	defer func() {
+		if f == nil {
+			return
+		}
 		f.Close()
 		if !complete {
 			os.Remove(req.output)
 		}
 	}()
-	encoder := json.NewEncoder(f)
+	encoder := json.NewEncoder(writer)
 	path := req.path
 	count := 0
 	revision := ""
@@ -285,7 +313,7 @@ func runResourceRequest(req resourceRequest, exchange resourceExchange) (any, er
 			return nil, err
 		}
 		if req.binary {
-			if _, err = f.Write(data); err != nil {
+			if _, err = writer.Write(data); err != nil {
 				return nil, system("io_output", "attachment export failed")
 			}
 			count = len(data)
@@ -350,6 +378,9 @@ func runResourceRequest(req resourceRequest, exchange resourceExchange) (any, er
 			continue
 		}
 		break
+	}
+	if f == nil {
+		return nil, nil
 	}
 	if f.Close() != nil {
 		return nil, system("io_output", "export close failed")

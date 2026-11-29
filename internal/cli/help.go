@@ -222,7 +222,7 @@ func commandHelp(args []string) (any, error) {
 				flag["description"] = "Required: regular file or - for stdin containing raw attachment bytes, 1 byte to 20 MiB; not JSON"
 			}
 			if key == "agent attachment show" && f == "--output" {
-				flag["description"] = "Required: new private file for binary attachment bytes, not JSONL; never overwrites or prints bytes inline"
+				flag["description"] = "Required: new private file for binary attachment bytes, not JSONL; never overwrites or prints bytes inline; - is not supported"
 			}
 			if key == "agent conversation create" {
 				switch f {
@@ -493,7 +493,7 @@ func helpFlag(name string) map[string]any {
 	case "--idempotency-key":
 		v["description"] = "Explicit UUID for notice/view-offer/file-offer/message/control intent; spent control IDs are refused, never replayed; never use a new key to retry uncertain work"
 	case "--output":
-		v["description"] = "Export result rows to a new FILE.jsonl (refuses overwrite); stdout reports path and count"
+		v["description"] = "Export to a new FILE.jsonl (refuses overwrite; stdout reports path and count), or - for JSONL records only on stdout, even with --json. Omit --output for the normal inline result. A failed stream may be partial: check exit status"
 	case "--component":
 		v["possible_values"] = []string{"gateway", "daemon"}
 		v["description"] = "Explicit operator component; omit for personal native configuration"

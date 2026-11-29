@@ -110,7 +110,10 @@ func parseWorkspaceRequest(args []string) (conversationRequest, error) {
 		case "--observation-token", "--user-observation-token", "--listing-token":
 			valid = len(v) >= 8 && len(v) <= 200
 		case "--output":
-			valid = strings.HasSuffix(v, ".jsonl")
+			valid = v == "-" || strings.HasSuffix(v, ".jsonl")
+			if !valid {
+				return req, usage("--output requires a new FILE.jsonl or -; omit --output to print the result to stdout")
+			}
 		}
 		if !valid {
 			if flag == "--repository" {
