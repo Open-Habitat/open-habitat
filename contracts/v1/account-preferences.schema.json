@@ -10,13 +10,7 @@
     },
     "language": {
       "description": "The interface language the person chose. system leaves it to the server default and then the browser.",
-      "enum": [
-        "system",
-        "fi",
-        "en",
-        "en-US",
-        "en-GB"
-      ]
+      "$ref": "common.schema.json#/$defs/languageChoice"
     },
     "quiet_sort": {
       "description": "The order of the rail's Hiljaiset section: newest first, grouped by workspace, or by title. The browser lists newest first instead of by workspace while one workspace is chosen, and keeps this value.",

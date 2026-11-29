@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/contracts"
 )
 
 // BoundUser is the broker's public selection projection: never a route or credential.
@@ -88,7 +90,7 @@ func validName(name string) bool {
 	return true
 }
 func validLanguage(language string) bool {
-	return language == "system" || language == "fi" || language == "en" || language == "en-US" || language == "en-GB"
+	return slices.Contains(contracts.V1LanguageChoices, language)
 }
 
 // defaultLanguage is the server's default interface language: the

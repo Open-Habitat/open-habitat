@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/contracts"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"golang.org/x/sys/unix"
 )
@@ -193,7 +194,7 @@ var preferencesLock sync.Mutex
 func validEditorEngine(engine string) bool { return engine == "codemirror6" || engine == "vscode" }
 
 func validLanguage(language string) bool {
-	return language == "system" || language == "fi" || language == "en" || language == "en-US" || language == "en-GB"
+	return slices.Contains(contracts.V1LanguageChoices, language)
 }
 
 func validQuietSort(sort string) bool {

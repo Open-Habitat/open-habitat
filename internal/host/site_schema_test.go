@@ -2,10 +2,13 @@ package host
 
 import (
 	"encoding/json"
+	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/open-habitat/open-habitat/internal/contracts"
 	"github.com/open-habitat/open-habitat/internal/testpython"
 )
 
@@ -217,5 +220,31 @@ func TestSitePilotWildcard(t *testing.T) {
 	s.Editor.OriginTemplate = "https://oh-code-{identity}.example.org"
 	if e := s.Validate(); e == nil || !strings.Contains(e.Error(), "$.editor.origin_template") {
 		t.Fatal(e)
+	}
+}
+
+// The site file's ui.default_language is validated against the contract's
+// one list of languages; its published schema must offer the same choices.
+func TestSiteSchemaLanguagesMatchContract(t *testing.T) {
+	b, e := os.ReadFile("../../site/schema.json")
+	if e != nil {
+		t.Fatal(e)
+	}
+	var schema struct {
+		Properties struct {
+			UI struct {
+				Properties struct {
+					DefaultLanguage struct {
+						Enum []string `json:"enum"`
+					} `json:"default_language"`
+				} `json:"properties"`
+			} `json:"ui"`
+		} `json:"properties"`
+	}
+	if e := json.Unmarshal(b, &schema); e != nil {
+		t.Fatal(e)
+	}
+	if got := schema.Properties.UI.Properties.DefaultLanguage.Enum; !slices.Equal(got, contracts.V1LanguageChoices) {
+		t.Fatalf("site schema languages %v, contract %v", got, contracts.V1LanguageChoices)
 	}
 }

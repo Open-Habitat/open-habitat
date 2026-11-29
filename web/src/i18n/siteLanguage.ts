@@ -1,8 +1,9 @@
+import common from "../../../contracts/v1/common.schema.json";
 import schema from "../../../contracts/v1/site-language.schema.json";
 import { LazyAjv } from "../app/lazyAjv";
 import { type LanguageChoice, setServerLanguage } from ".";
 
-const validate = new LazyAjv({ strict: false }).compile<{
+const validate = new LazyAjv({ strict: false }).addSchema(common).compile<{
   schema_version: 1;
   default_language: LanguageChoice;
 }>(schema);

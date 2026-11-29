@@ -19,6 +19,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/open-habitat/open-habitat/internal/contracts"
 	"github.com/open-habitat/open-habitat/internal/provision"
 )
 
@@ -464,8 +465,8 @@ func (s Site) Validate() error {
 	if s.Views != nil && s.Views.LinkMaxDays != nil && (*s.Views.LinkMaxDays < 1 || *s.Views.LinkMaxDays > 365) {
 		return siteError("$.views.link_max_days", "require 1 to 365 days")
 	}
-	if s.UI != nil && s.UI.DefaultLanguage != nil && !slices.Contains([]string{"system", "fi", "en", "en-US", "en-GB"}, *s.UI.DefaultLanguage) {
-		return siteError("$.ui.default_language", "require system, fi, en-US, en-GB or en")
+	if s.UI != nil && s.UI.DefaultLanguage != nil && !slices.Contains(contracts.V1LanguageChoices, *s.UI.DefaultLanguage) {
+		return siteError("$.ui.default_language", "require one of "+strings.Join(contracts.V1LanguageChoices, ", "))
 	}
 	return nil
 }

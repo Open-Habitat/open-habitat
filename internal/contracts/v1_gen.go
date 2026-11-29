@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "347701d3563230df9475ec19f28942056f607fe93710fcca1ea6d0ed93c12c98"
+const V1SchemaFingerprint = "6b5072a250aad4dc6bcef245f97634943f2b606461130c6c1dd0d55bcd5698aa"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -119,6 +119,15 @@ var V1SchemaFiles = []string{
 	"workspace-git.schema.json",
 	"workspace-icon-suggestions.schema.json",
 	"workspace-worktrees.schema.json",
+}
+
+// The interface languages a person or server may choose (common.schema.json#/$defs/languageChoice).
+var V1LanguageChoices = []string{
+	"system",
+	"fi",
+	"en",
+	"en-US",
+	"en-GB",
 }
 
 // Wire families remain opaque until validated against their canonical JSON Schema.
