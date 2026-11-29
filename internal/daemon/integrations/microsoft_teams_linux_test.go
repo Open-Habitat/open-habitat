@@ -293,3 +293,36 @@ func TestMicrosoftGuestChatsProbe(t *testing.T) {
 		})
 	}
 }
+
+// A widening found for one registration is never applied to another: a
+// change of level between the check and the alignment leaves the new
+// registration's scopes as its sign-in wrote them.
+func TestMicrosoftStaleTeamsWideningIsDropped(t *testing.T) {
+	env := microsoftEnv(t)
+	address, _ := mailboxSignIn(t, env, microsoftMailGrant, inboxPresent, "")
+	_, entry := registeredEntry(t, env, address)
+	full := entry[microsoftAllowedEnv]
+	m := &microsoft{}
+	m.noteGrant(address, full, microsoftGranted(strings.Fields(full+" "+teamsFull)))
+	if m.widened(address, full) == "" {
+		t.Fatal("no widening noted")
+	}
+	// The connection is registered again at the read level.
+	read := "User.Read Mail.Read Calendars.Read Contacts.Read Files.Read.All Sites.Read.All"
+	n, err := microsoftReadNative(env, address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := microsoftRegister(context.Background(), env, MicrosoftApp{ClientID: n.mcpClient, TenantID: n.mcpTenant}, address, read, n.pin(address), false, false); err != nil {
+		t.Fatal(err)
+	}
+	if m.Misaligned(env, address) {
+		t.Fatal("stale widening seen as misaligned")
+	}
+	if err := m.Align(context.Background(), env, address, func() {}); err != nil {
+		t.Fatal(err)
+	}
+	if _, entry := registeredEntry(t, env, address); entry[microsoftAllowedEnv] != read {
+		t.Fatal(entry[microsoftAllowedEnv])
+	}
+}

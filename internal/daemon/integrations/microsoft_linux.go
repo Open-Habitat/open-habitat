@@ -237,11 +237,16 @@ type microsoft struct {
 
 	// widen is, by connection, the registration's scopes with the Teams
 	// scopes a check found the tenant now grants (microsoftWidenTeams),
-	// waiting for Align. Kept in memory only: the next check after a
-	// restart finds the same grant again.
+	// waiting for Align, beside the registration it was computed from.
+	// Kept in memory only: the next check after a restart finds the same
+	// grant again.
 	widenMu sync.Mutex
-	widen   map[string]string
+	widen   map[string]microsoftWidening
 }
+
+// microsoftWidening is a waiting Teams widening: from is the registration's
+// --allowed-scopes the check saw, to the same with the Teams scopes added.
+type microsoftWidening struct{ from, to string }
 
 // noteGrant records whether a check's grant widens the connection's Teams.
 func (m *microsoft) noteGrant(key, registered string, granted map[string]bool) {
@@ -253,25 +258,27 @@ func (m *microsoft) noteGrant(key, registered string, granted map[string]bool) {
 		return
 	}
 	if m.widen == nil {
-		m.widen = map[string]string{}
+		m.widen = map[string]microsoftWidening{}
 	}
-	m.widen[key] = w
+	m.widen[key] = microsoftWidening{from: registered, to: w}
 }
 
 // widened is the connection's waiting Teams widening, "" when none waits
-// or the registration has changed since the check that found it.
+// or the registration has changed since the check that found it: a sign-in
+// at another level, or a removal, replaces what the grant was read against,
+// and the next check reads the new one.
 func (m *microsoft) widened(key, registered string) string {
 	m.widenMu.Lock()
 	defer m.widenMu.Unlock()
-	w := m.widen[key]
-	if w == "" {
+	w, ok := m.widen[key]
+	if !ok {
 		return ""
 	}
-	if microsoftWidenTeams(registered, microsoftGranted(strings.Fields(w))) == "" {
+	if w.from != registered {
 		delete(m.widen, key)
 		return ""
 	}
-	return w
+	return w.to
 }
 
 // release makes the shared Microsoft process let go of a removed connection.
@@ -1394,6 +1401,9 @@ func (l *microsoftLogin) Commit(ctx context.Context, address string) (result err
 	}
 	published = true
 
+	// A widening a check found for the registration this sign-in replaces
+	// no longer applies.
+	l.entry.noteGrant(address, "", nil)
 	if err := microsoftRegister(ctx, l.env, l.app, address, l.allowed, microsoftPin{home: l.home}, filesOnly, guestTeams); err != nil {
 		return err
 	}
@@ -1429,6 +1439,7 @@ func (m *microsoft) Remove(ctx context.Context, env Env, address string) error {
 	if !validMicrosoftAccount(address) {
 		return ToolFailed
 	}
+	m.noteGrant(address, "", nil)
 	resume, err := m.pause(ctx)
 	if err != nil {
 		return ToolFailed
