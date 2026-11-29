@@ -1,5 +1,6 @@
 import {
   type CSSProperties,
+  createContext,
   type ReactNode,
   useContext,
   useEffect,
@@ -632,6 +633,31 @@ export interface RailRename {
   reason: (agentId: string) => string;
   save: (agentId: string, name: string) => Promise<void>;
 }
+/** The name being typed into a rail row, held by the rail rather than the
+ * row. A row changes section when its conversation's state does (opening a
+ * reply marks it read, a reply arrives, work starts), and a row in another
+ * section's list is a new element, so state of its own would end the edit
+ * and drop what was typed. */
+type RailRenaming = {
+  held?: { agentId: string; draft: string };
+  hold: (held?: { agentId: string; draft: string }) => void;
+};
+const RailRenamingContext = createContext<RailRenaming | null>(null);
+function useRailRenaming(agentId: string) {
+  const rail = useContext(RailRenamingContext);
+  // A row outside a rail (a story, a unit test) cannot move sections.
+  const [own, setOwn] = useState<string>();
+  const draft = rail
+    ? rail.held?.agentId === agentId
+      ? rail.held.draft
+      : undefined
+    : own;
+  const setDraft = (next?: string) =>
+    rail
+      ? rail.hold(next === undefined ? undefined : { agentId, draft: next })
+      : setOwn(next);
+  return [draft, setDraft] as const;
+}
 /** The rail rows' up and down (raise-to-your-turn): raise a
  * quiet row, lower a raised one, or say Ei nyt to one waiting on a reply. */
 export interface RailTurn {
@@ -798,7 +824,8 @@ export function AgentNavItem({
   const archiveReason = archive?.reason(agentId);
   const closes = archive?.closes?.(agentId) ?? false;
   const renameReason = rename?.reason(agentId);
-  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useRailRenaming(agentId);
+  const editing = draft !== undefined;
   // A saved name shows at once, until the snapshot's title changes.
   const [saved, setSaved] = useState<{ name: string; over: string }>();
   if (saved && saved.over !== title) setSaved(undefined);
@@ -932,7 +959,7 @@ export function AgentNavItem({
                       size="inline"
                       aria-label={t.renameNamed(shownTitle)}
                       isDisabled={!!renameReason}
-                      onPress={() => setEditing(true)}
+                      onPress={() => setDraft(shownTitle)}
                     >
                       <Icon name="pencil" />
                     </ControlButton>
@@ -996,10 +1023,12 @@ export function AgentNavItem({
         {editing && rename ? (
           <NameEditor
             value={shownTitle}
+            draft={draft}
+            onDraft={setDraft}
             label={t.conversationName}
             onSave={(name) => rename.save(agentId, name)}
             onClose={(name) => {
-              setEditing(false);
+              setDraft(undefined);
               if (name) setSaved({ name, over: title });
             }}
           />
@@ -1341,6 +1370,7 @@ export function NowSections({
   const runningId = useId();
   const yoursHead = useRef<HTMLHeadingElement>(null);
   const runningHead = useRef<HTMLHeadingElement>(null);
+  const [heldName, holdName] = useState<RailRenaming["held"]>();
   const now = useMinuteNow();
   const iconed = [...yours, ...running].some((a) => a.workspaceIcon);
   const yoursView = sectionView(
@@ -1375,7 +1405,7 @@ export function NowSections({
       </div>
     );
   return (
-    <>
+    <RailRenamingContext.Provider value={{ held: heldName, hold: holdName }}>
       <section
         className={iconed ? "ah-now ah-now-iconed" : "ah-now"}
         data-testid="rail-yours"
@@ -1491,7 +1521,7 @@ export function NowSections({
         ) : null}
       </section>
       {quiet}
-    </>
+    </RailRenamingContext.Provider>
   );
 }
 export function WorkspaceRail({

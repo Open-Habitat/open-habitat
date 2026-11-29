@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { conversationName } from "../app/conversationName";
 import { NameNotSaved } from "../app/namingRefusal";
-import { AgentHeader, AgentNavItem } from "./Navigation";
+import { AgentHeader, AgentNavItem, NowSections } from "./Navigation";
 
 function header(onSave: (name: string) => Promise<void>, title = "Vanha") {
   return (
@@ -182,6 +182,45 @@ describe("naming a conversation by hand", () => {
     expect(view.container.querySelector("a")?.textContent).toContain(
       "Rivin uusi nimi",
     );
+  });
+
+  it("keeps a rail rename and its text when the row moves to another section", async () => {
+    const saved: [string, string][] = [];
+    const agent = {
+      agentId: "pi:a",
+      href: "/workspaces/ws_example00?conversation=pi:a",
+      title: "Rivin nimi",
+      activity: "waiting" as const,
+      activityLabel: "Valmis",
+      controlLabel: "",
+    };
+    const rename = {
+      reason: () => "",
+      save: async (id: string, name: string) => {
+        saved.push([id, name]);
+      },
+    };
+    const rail = (yours: (typeof agent)[], running: (typeof agent)[]) => (
+      <MemoryRouter>
+        <NowSections yours={yours} running={running} rename={rename} />
+      </MemoryRouter>
+    );
+    const view = render(rail([agent], []));
+    fireEvent.click(view.getByTestId("rail-rename-conversation"));
+    fireEvent.change(field(view.container) as HTMLInputElement, {
+      target: { value: "Kesken" },
+    });
+    // Opening a reply, a new reply or work starting moves the row: a new
+    // element in another list.
+    view.rerender(rail([], [agent]));
+    const moved = field(view.container) as HTMLInputElement;
+    expect(moved.closest('[data-testid="rail-running"]')).not.toBeNull();
+    expect(moved.value).toBe("Kesken");
+    await act(async () => {
+      fireEvent.keyDown(moved, { key: "Enter" });
+    });
+    expect(saved).toEqual([["pi:a", "Kesken"]]);
+    expect(field(view.container)).toBeNull();
   });
 
   it("bounds a name as the daemon does", () => {
