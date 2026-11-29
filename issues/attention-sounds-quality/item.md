@@ -1,6 +1,6 @@
 ---
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-29
 type: improvement
 reporter: jari
 status: open
@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:conductor-2711/sounds-quality
 lane: sounds-quality
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # Attention sounds are not yet as good as a reference system sound (e.g. Apple Glass)
@@ -21,3 +21,7 @@ as good as Apple's basic "Glass" sound. Study the waveform and character of
 such a reference sound against ours, find what is wrong with ours, and improve
 them in a prototype round. (Key/navigation sounds, `key-sounds`, are not part
 of this.)
+
+### 2026-11-29 · @jari (via conductor)
+
+Jari 29.11.2026: round 1 did not improve. Analyse the real macOS system sounds on one of the household's Macs (/System/Library/Sounds; measurements only, never copy or commit Apple audio), find what ours lack, and make a new round.

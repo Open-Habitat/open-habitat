@@ -1,6 +1,6 @@
 ---
 created: 2026-11-10
-updated: 2026-11-28
+updated: 2026-11-29
 type: feature
 reporter: jari
 status: open
@@ -12,7 +12,7 @@ originating_run: 01m72a87fs3bc4k0f73bdsg4sa
 originating_run_kind: spinoff
 lane: m365-teams
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # Microsoft 365: the agent cannot read the person's Teams chats and channel messages
@@ -44,3 +44,7 @@ To design with Jari:
 ### 2026-11-28 · @jari (via conductor)
 
 Not implemented yet; it should be. Design and build it (design first, levels and privacy, then implementation).
+
+### 2026-11-29 · @jari (via conductor)
+
+Jari 29.11.2026: Teams sending belongs with mail sending (level becomes 'Kaikki paitsi viestien lähetys'); the agent sees all chats and channels without a separate choice; Täysi sends Teams messages in v1 (each send asks). Approved for implementation on top of ms-365-mcp-server 0.191.0 (landed). He thought a pilot already had Teams messages: it has Teams channel files only; messages need new scopes and the organisation's re-consent.

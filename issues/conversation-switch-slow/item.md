@@ -1,6 +1,6 @@
 ---
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-29
 type: bug
 reporter: jari
 status: open
@@ -21,3 +21,7 @@ host load average ~13 on 8 cores (agent workers running browser test suites),
 memory fine. Find out where the time goes (browser rendering of long
 histories, history API latency in the daemon, native Pi session reads,
 contention under load, cold Pi start) and what to fix.
+
+### 2026-11-29 · @jari (via conductor)
+
+Jari 29.11.2026: fixes 1-4 approved as recommended (two workers in sequence: 1+2, then 3+4; the minimal part of 1 already landed with history-unavailable-retry-noop). Fix 5 (agents in a lower-weight cgroup) awaits his decision after an explanation.

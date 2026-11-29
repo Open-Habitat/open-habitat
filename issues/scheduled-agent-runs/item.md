@@ -1,6 +1,6 @@
 ---
 created: 2026-11-19
-updated: 2026-11-28
+updated: 2026-11-29
 type: feature
 reporter: jari
 status: open
@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:2026-11-19/scheduled-agent-runs
 lane: scheduled-runs
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # Scheduled agent runs: work an agent does on a recurring schedule
@@ -27,3 +27,7 @@ Next action: discuss with Jari and agree the design before anything is built.
 ### 2026-11-28 · @jari (via conductor)
 
 Design the concept first (how scheduled runs are managed, where they are listed, who owns them, what a run looks like), then prototype from it.
+
+### 2026-11-29 · @jari (via conductor)
+
+Jari 29.11.2026: A, an Ajastukset place in the rail. The agent must be able to create schedules (agents make them, not people); decide how (Vaaralliset toiminnot switch per the research, or ordinary). A new conversation per run; it may reference earlier runs' conversations, and the open-habitat CLI must list schedules and runs since the UI shows them. Next: round 2 + design update.

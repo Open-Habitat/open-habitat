@@ -1,6 +1,6 @@
 ---
 created: 2026-11-24
-updated: 2026-11-28
+updated: 2026-11-29
 type: feature
 reporter: Jari
 status: open
@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:2026-11-24/ai-provider-registry
 lane: ai-providers
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # AI options: a provider registry with GLM, Kimi, MiniMax, Qwen and other Pi providers, global and China endpoints
@@ -74,3 +74,7 @@ DeepSeek, GLM, Kimi, MiniMax and Qwen should say which ones can carry the
 ### 2026-11-28 · @jari (via conductor)
 
 We want to support Chinese developers. Research the providers' models and plans (subscription vs API key), add Google and xAI Grok, and prototype how every model surface looks with them, subscription and API-key flows visible.
+
+### 2026-11-29 · @jari (via conductor)
+
+Jari 29.11.2026: grouping by payment method. US services folded on a China server is enough (he asked why regions/folding exist; answered in the conductor's conversation). Kimi Code and SuperGrok subscriptions: check their terms for server use before offering. Next: terms check + round 2 covering the remaining surfaces.

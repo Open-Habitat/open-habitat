@@ -1,6 +1,6 @@
 ---
 created: 2026-11-24
-updated: 2026-11-28
+updated: 2026-11-29
 type: feature
 reporter: Jari
 status: open
@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:2026-11-24/multiplayer-own-kind
 lane: multiplayer
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # Multiplayer conversations are their own kind, started with a multiplayer button, always on an API-key model
@@ -76,3 +76,7 @@ from API-key providers, and the invite into an ordinary conversation goes.
 ### 2026-11-28 · @jari (via conductor)
 
 Check that working prototypes exist for: configuration, starting, owner's view, others' view, corner cases. Fill the gaps with prototypes.
+
+### 2026-11-29 · @jari (via conductor)
+
+Jari 29.11.2026: round 1 is confusing. Redo as separate prototype rounds per area, in order, preferably one at a time: configuration, starting, owner's view, participant's view, corner cases.

@@ -1,6 +1,6 @@
 ---
 created: 2026-11-24
-updated: 2026-11-28
+updated: 2026-11-29
 type: feature
 reporter: Jari
 status: open
@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:2026-11-24/oidc-sign-in
 lane: sign-in
 lane_seq: 1
-preparation: ready
+preparation: pending
 ---
 
 # Sign-in with generic OpenID Connect beside GitHub, configured by the administrator
@@ -64,3 +64,7 @@ CONTRIBUTING):
 ### 2026-11-28 · @jari (via conductor)
 
 Research how this would be implemented and what it means in practice.
+
+### 2026-11-29 · @jari (via conductor)
+
+Jari 29.11.2026: identity = hash of (issuer, sub), the standard way: yes. Stage 1: exactly one sign-in source per installation (several later). Session lifetime: whatever does not bother a signed-in person with re-logins. He asked how the 15-20 issues divide and how big the architecture change is; discuss before Stage 0 (ADR).

@@ -1,6 +1,6 @@
 ---
 created: 2026-11-23
-updated: 2026-11-28
+updated: 2026-11-29
 type: task
 reporter: jari
 status: open
@@ -75,3 +75,7 @@ Attended session 24.11.2026 (conductor, person at the desktop Mac):
 ### 2026-11-28 · @jari (via conductor)
 
 Start the research.
+
+### 2026-11-29 · @jari (via conductor)
+
+Jari 29.11.2026: yes to the recommendation. Next: the agent guide only (Notes read + new text notes, Reminders without recurrence, AppleScript over the own-machines SSH connection, the agent says beforehand which macOS prompt appears). No new component.

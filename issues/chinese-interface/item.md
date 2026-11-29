@@ -1,6 +1,6 @@
 ---
 created: 2026-11-24
-updated: 2026-11-28
+updated: 2026-11-29
 type: feature
 reporter: Jari
 status: open
@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:2026-11-24/chinese-interface
 lane: i18n
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # Chinese interface (zh-CN, zh-TW), after opening the text catalogs to more languages
@@ -64,3 +64,7 @@ Korean possible and lets an English announcement invite translators honestly.
 ### 2026-11-28 · @jari (via conductor)
 
 Prototype it, then plan a good code-level implementation (catalogs open to more languages).
+
+### 2026-11-29 · @jari (via conductor)
+
+Jari 29.11.2026: the system font (B). Use established terms (智能体 in zh-CN). Pseudo-locale in stage 1: yes. Next: stages 0-1 of design.md.
