@@ -1,0 +1,37 @@
+---
+created: 2026-11-29
+updated: 2026-11-29
+type: feature
+reporter: jari
+status: open
+priority: normal
+provenance: conductor
+provenance_detail: Jari's observation in the overnight conductor conversation 29.11.2026
+---
+
+# Take over a conversation's workers, especially from an archived conversation
+
+## Problem
+
+When a conversation that conducts worker runs ends (handed off, archived, or
+replaced by a fresh conversation), the runs it started keep going, but their
+callbacks, questions and landings still point at the old conversation. A new
+conversation has to adopt them by hand: read the handoff for full run ids, run
+`taskfleet run show` and start its own `run wait` for each. On 29.11.2026 a
+new conductor adopted nine runs this way, and the old conversation, still
+alive, answered one run's question before the new one saw it, so two
+conversations were deciding for the same worker.
+
+## Proposal (Jari 29.11.2026, to be designed)
+
+Open Habitat could offer taking over workers as its own action, especially
+from an archived conversation: see the runs a conversation owns (spinoffs,
+helpers, release drivers), move them to the current conversation so that
+questions, completion wakes and the rail state follow, and make the old
+conversation stop answering for them. Design first: what moves (creator
+session, callback, open asks, helpers), what the old conversation shows
+afterwards, and whether archiving offers it.
+
+## Acceptance Criteria
+
+- [ ] A design (prototype round in the usual picker) that Jari has chosen from.
