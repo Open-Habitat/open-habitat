@@ -85,7 +85,7 @@ type Reply = {
   experimental: Record<string, true>;
   risky: Partial<Record<RiskyFeatureId, RiskyAllowance>>;
 };
-const ajv = new LazyAjv({ strict: false });
+const ajv = new LazyAjv({ strict: false, addFormats: true });
 ajv.addSchema(common);
 const validate = ajv.compile<Reply>({
   ...schema,
