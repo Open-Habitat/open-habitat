@@ -24,3 +24,7 @@ Research question first (no implementation): how far today's levels (separate En
 ### 2026-11-29T19:21:54Z · @jari
 
 (via conductor) Jari 29.11.2026: wants a prototype of the Settings view for the personal restriction, and asks whether the token bypass can be made at least one step harder (research follow-up).
+
+### 2026-11-29T19:26:36Z · @jari
+
+(via conductor) Jari 29.11.2026: consider a security model where the agent never reaches or sees the tokens at all: calls go through a separate process, Unix user or a separate server/container (podman?). Design it (architecture and consequences first).
