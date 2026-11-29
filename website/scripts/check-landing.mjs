@@ -1,6 +1,14 @@
 // node scripts/check-landing.mjs <site-dir> <shots-dir> [<path>...]
 // Serves a built site (dist/) on 127.0.0.1 and opens each path (default /)
-// in Chromium at 1440 and 390 px. The feature rows' live demos: every demo
+// in Chromium at 1440 and 390 px, once with the system asking for Päivä
+// (light) and once for Yö (dark); the page must follow it. In each theme the
+// text of the page's own frame (not the product screens and demos) must
+// reach WCAG AA contrast against what it sits on. The top bar's Day/Night
+// choice: it shows the theme in aria-pressed, a click or Enter or Space
+// switches the theme, the choice is stored in localStorage['starlight-theme']
+// as the documentation's theme menu stores it and holds over a reload and on
+// the documentation, and the head sets the theme before the page's styles
+// so a Yö reader sees no light flash. The feature rows' live demos: every demo
 // starts on its poster with a play button and no scene; play makes its
 // iframe (sandboxed to scripts, no pointer events) and plays it; pause holds
 // the frame and play continues from it in the same iframe; playing another
@@ -140,16 +148,108 @@ function flashes(frames, { jumps = true } = {}) {
   return out;
 }
 
+// Text in the page's own frame that falls under WCAG AA: 4.5:1, or 3:1 for
+// large text (24 px, or 18.66 px bold). The background is what the text sits
+// on: its own and its ancestors' background colours, composed down to the
+// first opaque one. Text over an image or a gradient, the product screens
+// (.blk, drawn by the product's own CSS) and the demos (pictures of Päivä)
+// are left out.
+const lowContrast = (page) =>
+  page.evaluate(() => {
+    const parse = (c) => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const [r, g, b, a = 1] = m[1].split(/[,\s/]+/).filter(Boolean).map(Number); return [r, g, b, a]; };
+    const over = (top, under) => { const a = top[3]; return [0, 1, 2].map((i) => top[i] * a + under[i] * (1 - a)).concat(1); };
+    const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+    const out = [];
+    for (const el of document.querySelectorAll('.pg *')) {
+      if (el.closest('.blk, .demo-box, svg, [aria-hidden="true"]')) continue;
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      if (!r.width || !r.height || cs.visibility === 'hidden' || cs.display === 'none') continue;
+      const layers = [];
+      let unknown = false;
+      for (let e = el; e; e = e.parentElement) {
+        const s = getComputedStyle(e);
+        if (s.backgroundImage !== 'none') { unknown = true; break; }
+        const bg = parse(s.backgroundColor);
+        if (bg && bg[3] > 0) { layers.push(bg); if (bg[3] >= 1) break; }
+      }
+      if (unknown) continue;
+      let bg = [255, 255, 255, 1];
+      for (const l of layers.reverse()) bg = over(l, bg);
+      const fg = over(parse(cs.color), bg);
+      const size = parseFloat(cs.fontSize), bold = Number(cs.fontWeight) >= 700;
+      const need = size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5;
+      const k = ratio(fg, bg);
+      if (k < need) out.push(`"${el.textContent.trim().slice(0, 40)}" (${el.tagName.toLowerCase()}.${[...el.classList].join('.')}) ${k.toFixed(2)}:1, needs ${need}:1`);
+    }
+    return out;
+  });
+const themeOf = (page) => page.evaluate(() => document.documentElement.dataset.theme);
+const pressed = (page) => page.$$eval('[data-theme-choice]', (bs) => bs.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.themeChoice));
+const stored = (page) => page.evaluate(() => localStorage.getItem('starlight-theme'));
+
 const browser = await chromium.launch();
+
+// The theme is set in the head, before the page's styles, so the first paint is already in it.
+{
+  const html = await (await fetch(origin + '/')).text();
+  const at = html.search(/<script[^>]*>[^<]*starlight-theme/), css = html.search(/<style|<link[^>]+stylesheet/);
+  if (at < 0 || !(at < css) || at > html.indexOf('</head>')) fail('/: the theme is not set in the head before the styles');
+}
+// The Day/Night choice, at both widths, starting from either system theme.
+for (const width of [1440, 390])
+  for (const system of ['light', 'dark']) {
+    const tag = `${width} theme from ${system}`;
+    const other = system === 'light' ? 'dark' : 'light';
+    const ctx = await browser.newContext({ viewport: { width, height: 844 }, colorScheme: system });
+    const page = await ctx.newPage();
+    watch(page, tag);
+    await page.goto(origin + '/', { waitUntil: 'load' });
+    if ((await themeOf(page)) !== system || String(await pressed(page)) !== system) fail(`${tag}: the page shows ${await themeOf(page)} (pressed ${await pressed(page)}) for a ${system} system`);
+    if ((await stored(page)) !== null) fail(`${tag}: a choice was stored before the reader made one`);
+    const labels = await page.$$eval('[data-theme-choice]', (bs) => bs.map((b) => b.getAttribute('aria-label')));
+    if (String(labels) !== 'Day,Night') fail(`${tag}: the choice's labels are ${labels}`);
+    const btn = (t) => page.locator(`[data-theme-choice="${t}"]`);
+    if (!(await btn(other).isVisible())) { fail(`${tag}: the theme choice is not visible`); await ctx.close(); continue; }
+    await btn(other).click();
+    if ((await themeOf(page)) !== other || String(await pressed(page)) !== other || (await stored(page)) !== other) fail(`${tag}: clicking ${other} shows ${await themeOf(page)}, pressed ${await pressed(page)}, stored ${await stored(page)}`);
+    await page.reload({ waitUntil: 'load' });
+    if ((await themeOf(page)) !== other || String(await pressed(page)) !== other) fail(`${tag}: ${other} did not hold over a reload (${await themeOf(page)})`);
+    // The documentation follows the same choice.
+    await page.goto(origin + '/docs/', { waitUntil: 'load' });
+    if ((await themeOf(page)) !== other) fail(`${tag}: the documentation shows ${await themeOf(page)} after ${other} was chosen on the front page`);
+    await page.goto(origin + '/', { waitUntil: 'load' });
+    // The keyboard: Enter and Space on a focused button.
+    await btn(system).focus();
+    await page.keyboard.press('Enter');
+    if ((await themeOf(page)) !== system || (await stored(page)) !== system) fail(`${tag}: Enter on ${system} did not switch`);
+    await btn(other).focus();
+    await page.keyboard.press('Space');
+    if ((await themeOf(page)) !== other || (await stored(page)) !== other) fail(`${tag}: Space on ${other} did not switch`);
+    await page.locator('.j-top').screenshot({ path: path.join(shots, `${width}-theme-from-${system}-top.png`) });
+    // Auto (an empty choice, as the documentation's menu stores it) follows the system again.
+    await page.evaluate(() => localStorage.setItem('starlight-theme', ''));
+    await page.reload({ waitUntil: 'load' });
+    if ((await themeOf(page)) !== system) fail(`${tag}: Auto shows ${await themeOf(page)}`);
+    await page.emulateMedia({ colorScheme: other });
+    await page.waitForTimeout(100);
+    if ((await themeOf(page)) !== other) fail(`${tag}: on Auto the page did not follow the system to ${other}`);
+    await ctx.close();
+  }
+
 for (const p of paths.length ? paths : ['/']) {
-  for (const width of [1440, 390]) {
-    const tag = `${width}${p.replace(/\//g, '-').replace(/-$/, '')}`;
+  for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
+    const tag = `${theme}-${width}${p.replace(/\//g, '-').replace(/-$/, '')}`;
     const vh = width > 600 ? 900 : 844;
-    const ctx = await browser.newContext({ viewport: { width, height: vh }, permissions: ['clipboard-read', 'clipboard-write'] });
+    const ctx = await browser.newContext({ viewport: { width, height: vh }, colorScheme: theme, permissions: ['clipboard-read', 'clipboard-write'] });
     const page = await ctx.newPage();
     watch(page, tag);
     await page.goto(origin + p, { waitUntil: 'load' });
     await page.waitForTimeout(500);
+    if ((await themeOf(page)) !== theme) fail(`${tag}: the page shows ${await themeOf(page)}, the system asks for ${theme}`);
+    for (const m of await lowContrast(page)) fail(`${tag}: low contrast: ${m}`);
 
     // Every demo starts on its poster with a play button and its length, and no scene.
     const demos = await page.locator('.demo').count();
@@ -326,7 +426,7 @@ for (const p of paths.length ? paths : ['/']) {
 
     // Reduced motion: no demo loads a scene by itself, play still plays,
     // and the frame's transitions are off.
-    const rctx = await browser.newContext({ viewport: { width, height: vh }, reducedMotion: 'reduce' });
+    const rctx = await browser.newContext({ viewport: { width, height: vh }, colorScheme: theme, reducedMotion: 'reduce' });
     const rp = await rctx.newPage();
     watch(rp, `${tag} reduced`);
     await rp.goto(origin + p, { waitUntil: 'load' });
@@ -350,7 +450,7 @@ for (const p of paths.length ? paths : ['/']) {
     await rctx.close();
 
     // On a touch screen the corner buttons show without hover once a demo plays.
-    const tctx = await browser.newContext({ viewport: { width, height: vh }, hasTouch: true, isMobile: width < 600 });
+    const tctx = await browser.newContext({ viewport: { width, height: vh }, colorScheme: theme, hasTouch: true, isMobile: width < 600 });
     const tp = await tctx.newPage();
     watch(tp, `${tag} touch`);
     await tp.goto(origin + p, { waitUntil: 'load' });
@@ -374,4 +474,4 @@ if (fails.length) {
   console.log(`${fails.length} failure(s)`);
   process.exit(1);
 }
-console.log(`ok: ${(paths.length ? paths : ['/']).join(' ')} at 1440 and 390 px; screenshots in ${shots}`);
+console.log(`ok: ${(paths.length ? paths : ['/']).join(' ')} in Päivä and Yö at 1440 and 390 px; screenshots in ${shots}`);
