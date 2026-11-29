@@ -81,7 +81,7 @@ test("@rail-groups @a11y Read replies with parked workers stay in Sinun vuorosi,
   await expect(row.locator(".ah-nav-detail")).toHaveCount(0);
   await expect(row).toHaveAttribute(
     "title",
-    /ordinary-dir · Luettu · odottaa vastaustasi · Worker odottaa sinua/,
+    /ordinary-dir · Luettu · odottaa vastaustasi · Worker pysähtyi · odottaa agenttia/,
   );
 
   // Two hours quiet: the open conversation never folds away.
