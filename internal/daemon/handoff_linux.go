@@ -105,7 +105,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	// write: that snapshot may carry "checking" under a cursor already past
 	// this news, so it leaves another notice after its cursor.
 	adapter.OnChange(func() { journal.appendInvalidation("") })
-	githubOrgs.changed = journal.appendSnapshotRaceInvalidation
+	githubOrgs.changed = journal.appendSnapshotNotice
 	controller.github = &githubWatch{recheck: adapter.Recheck, orgs: githubOrgs}
 	if len(agents) > 0 {
 		controller.setVersion(agents[0].Version)

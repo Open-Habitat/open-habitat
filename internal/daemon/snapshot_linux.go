@@ -659,7 +659,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		// change arrived during discovery, leave an explicit resnapshot signal
 		// *after* the controller cursor instead of silently consuming it.
 		if journal != nil && beforeNative != afterNative {
-			journal.appendSnapshotRaceInvalidation()
+			journal.appendSnapshotRaceInvalidation(beforeNative)
 		}
 		expected := opaque("wid_", cfg.Provider+":"+cfg.Subject)
 		display := "GitHub user " + cfg.Subject

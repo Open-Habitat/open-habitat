@@ -265,8 +265,11 @@ func (c *ConversationController) drain(s *conversation) {
 		e = diagnosticPiFrame(raw)
 		s.events = append(s.events, e)
 		if c.journal != nil {
+			// The write is this conversation's: a notice for every history
+			// made each open page read all its conversations again, up to
+			// four times a second while one agent worked.
 			if piEventChangesNative(frame.Type) {
-				c.journal.invalidateNative()
+				c.journal.invalidateNativeAgent("pi:" + s.id)
 			}
 		}
 		if c.journal != nil && !hideArguments {

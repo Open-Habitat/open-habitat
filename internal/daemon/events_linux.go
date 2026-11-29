@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -49,12 +50,40 @@ type eventJournal struct {
 	pending       bool            // one trailing invalidation coalesces bursty Pi deltas
 	pendingAgents map[string]bool // per-session file hints do not reload unrelated histories
 	nativeGen     uint64
-	tails         map[string]*turnTail
+	// Which native generation last changed each agent's history, and the
+	// last one whose change named no agent: a snapshot that raced changes
+	// names the agents it may have missed instead of every open history.
+	agentGen  map[string]uint64
+	globalGen uint64
+	tails     map[string]*turnTail
+}
+
+// raceAgentLimit bounds the agent-scoped notices one raced snapshot leaves;
+// more changed agents than this are announced with one notice for all.
+const raceAgentLimit = 16
+
+// agentGenLimit bounds agentGen. Forgetting it counts as a change of every
+// history, which only makes a racing snapshot's notice global.
+const agentGenLimit = 4096
+
+// noteNativeLocked counts one native change, of agent's history or ("") of
+// anything.
+func (j *eventJournal) noteNativeLocked(agent string) {
+	j.nativeGen++
+	if agent == "" {
+		j.globalGen = j.nativeGen
+		return
+	}
+	if len(j.agentGen) >= agentGenLimit {
+		clear(j.agentGen)
+		j.globalGen = j.nativeGen
+	}
+	j.agentGen[agent] = j.nativeGen
 }
 
 func newEventJournal() *eventJournal {
 	id, _ := uuid()
-	return &eventJournal{instance: id, changed: make(chan struct{}), tails: make(map[string]*turnTail), pendingAgents: make(map[string]bool)}
+	return &eventJournal{instance: id, changed: make(chan struct{}), tails: make(map[string]*turnTail), pendingAgents: make(map[string]bool), agentGen: make(map[string]uint64)}
 }
 func (j *eventJournal) cursor(seq uint64) string { return fmt.Sprintf("ev1:%s:%d", j.instance, seq) }
 
@@ -115,7 +144,39 @@ func (j *eventJournal) invalidateNativeAgent(agent string) {
 
 // A snapshot can straddle a native write. Its recovery notification must not
 // itself count as another native write to snapshots running in other tabs.
-func (j *eventJournal) appendSnapshotRaceInvalidation() {
+// It names the agents whose histories changed since the snapshot began
+// (generation before), one agent-scoped notice each, so a page reads only
+// those histories again; a change that named no agent, or more agents than
+// raceAgentLimit, leaves one notice for everything. Each such change already
+// had its own notice, at or before the snapshot's cursor; this one only says
+// that the snapshot may not show it.
+func (j *eventJournal) appendSnapshotRaceInvalidation(before uint64) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.instance == "" || j.nativeGen == before {
+		return
+	}
+	var agents []string
+	if j.globalGen <= before {
+		for agent, gen := range j.agentGen {
+			if gen > before {
+				agents = append(agents, agent)
+			}
+		}
+	}
+	if len(agents) == 0 || len(agents) > raceAgentLimit {
+		j.appendLocked("snapshot.invalidated", "", "", map[string]string{"reason": "source_changed"})
+		return
+	}
+	sort.Strings(agents)
+	for _, agent := range agents {
+		j.appendLocked("snapshot.invalidated", agent, "", map[string]string{"reason": "source_changed"})
+	}
+}
+
+// appendSnapshotNotice tells every page to read the snapshot again without
+// counting as a native change (a GitHub connection check that ended).
+func (j *eventJournal) appendSnapshotNotice() {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.instance != "" {
@@ -131,7 +192,7 @@ func (j *eventJournal) appendInvalidation(agent string) string {
 	if j.instance == "" {
 		return ""
 	}
-	j.nativeGen++
+	j.noteNativeLocked(agent)
 	before := j.seq
 	j.appendLocked("snapshot.invalidated", agent, "", map[string]string{"reason": "source_changed"})
 	if j.seq == before {
@@ -150,7 +211,7 @@ func (j *eventJournal) appendWorkspaceChange(change map[string]any, commandID st
 	}
 	// A snapshot that read user-state.json before this write must not claim
 	// to cover it: count it as a native change for the snapshot race check.
-	j.nativeGen++
+	j.noteNativeLocked("")
 	resource := map[string]string{"workspace_id": change["workspace_id"].(string)}
 	if commandID != "" {
 		resource["client_command_id"] = commandID
@@ -445,7 +506,7 @@ func (j *eventJournal) nativeEntry(agent string, entry historyEntry) {
 	defer j.mu.Unlock()
 	t := j.tail(agent)
 	j.flushTextLocked(agent, t)
-	j.nativeGen++
+	j.noteNativeLocked(agent)
 	j.appendLocked("history.entry", agent, entry.Key, nativeEntryPayload(entry))
 	// Filtering below can remove the open text frame; never extend a frame
 	// that is no longer the newest.

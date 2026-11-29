@@ -5,6 +5,7 @@ package daemon
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -134,14 +135,80 @@ func TestExternalPiAppendReachesTwoStreamsAndNativeHistory(t *testing.T) {
 
 func TestSnapshotRaceSignalDoesNotBecomeAnotherNativeChange(t *testing.T) {
 	j := newEventJournal()
+	before := j.nativeGeneration()
 	j.appendInvalidation("") // one actual native change
 	generation := j.nativeGeneration()
-	j.appendSnapshotRaceInvalidation()
+	j.appendSnapshotRaceInvalidation(before)
 	if got := j.nativeGeneration(); got != generation {
 		t.Fatalf("race signal fed back into native generation: %d → %d", generation, got)
 	}
 	if cursor, _ := j.watermark(); !strings.HasSuffix(cursor, ":2") {
 		t.Fatalf("race signal missing from replay: %s", cursor)
+	}
+}
+
+// raceFrames returns the resources of the invalidations after sequence from.
+func raceFrames(t *testing.T, j *eventJournal, from int) []map[string]string {
+	t.Helper()
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	var out []map[string]string
+	for _, frame := range j.frames[from:] {
+		var event struct {
+			Kind     string            `json:"kind"`
+			Resource map[string]string `json:"resource"`
+		}
+		if err := json.Unmarshal(frame, &event); err != nil || event.Kind != "snapshot.invalidated" {
+			t.Fatalf("unexpected frame %s", frame)
+		}
+		out = append(out, event.Resource)
+	}
+	return out
+}
+
+// A snapshot that raced one conversation's writes names that conversation,
+// so a page reads that history again and not every one it holds.
+func TestSnapshotRaceSignalNamesTheChangedAgents(t *testing.T) {
+	const a, b = "pi:11111111-1111-4111-8111-111111111111", "pi:22222222-2222-4222-8222-222222222222"
+	j := newEventJournal()
+	j.appendInvalidation(a) // before the snapshot: not its race
+	before := j.nativeGeneration()
+	j.appendInvalidation(b)
+	j.nativeEntry(a, historyEntry{Key: "e1", Kind: "user"})
+	j.appendInvalidation(b)
+	from := len(j.frames)
+	j.appendSnapshotRaceInvalidation(before)
+	got := raceFrames(t, j, from)
+	if len(got) != 2 || got[0]["agent_id"] != a || got[1]["agent_id"] != b {
+		t.Fatalf("race notices %v, want one each for %s and %s", got, a, b)
+	}
+
+	// A change that named no agent still reaches every history.
+	before = j.nativeGeneration()
+	j.appendInvalidation(a)
+	j.appendWorkspaceChange(map[string]any{"workspace_id": "ws_example123"}, "")
+	from = len(j.frames)
+	j.appendSnapshotRaceInvalidation(before)
+	if got := raceFrames(t, j, from); len(got) != 1 || got[0]["agent_id"] != "" || got[0]["scope"] != "user" {
+		t.Fatalf("race after a global change %v, want one global notice", got)
+	}
+
+	// So do more changed agents than one snapshot names one by one.
+	before = j.nativeGeneration()
+	for i := 0; i <= raceAgentLimit; i++ {
+		j.appendInvalidation(fmt.Sprintf("pi:33333333-3333-4333-8333-%012d", i))
+	}
+	from = len(j.frames)
+	j.appendSnapshotRaceInvalidation(before)
+	if got := raceFrames(t, j, from); len(got) != 1 || got[0]["scope"] != "user" {
+		t.Fatalf("race after %d agents %v, want one global notice", raceAgentLimit+1, got)
+	}
+
+	// No change during the snapshot leaves no notice.
+	from = len(j.frames)
+	j.appendSnapshotRaceInvalidation(j.nativeGeneration())
+	if got := raceFrames(t, j, from); len(got) != 0 {
+		t.Fatalf("unraced snapshot left %v", got)
 	}
 }
 
