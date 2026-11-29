@@ -52,3 +52,9 @@ Jari 29.11.2026: Teams sending belongs with mail sending (level becomes 'Kaikki 
 ### 2026-11-29 · @jari (via conductor)
 
 Jari 29.11.2026 (2): top priority; the goal is that the pilot organisation's people can read Teams chats and channel messages. After landing, the pilot needs a release and its administrator's re-consent.
+
+## Decisions
+
+### 2026-11-29T20:17:14Z · @jari
+
+(via conductor) Jari 29.11.2026: the rewritten Teams agent text (843e186cd) is proofread and approved for the pilots.

@@ -41,3 +41,7 @@ Jari 29.11.2026: A, an Ajastukset place in the rail. The agent must be able to c
 ### 2026-11-29T19:40:07Z · @jari
 
 (via conductor) Jari 29.11.2026: no Vaaralliset toiminnot switch (agent creation is an ordinary capability, protected by visibility, the administrator's site switch and the per-person maximum) and storage in schedules.json with the shared wake timer, as recommended. Implement them.
+
+### 2026-11-29T20:17:14Z · @jari
+
+(via conductor) Jari 29.11.2026 (round 3): all three directions are weak. The record's centre must be the prompt and when it runs; the other details are looked at on demand or shown compactly, perhaps with icons. The top-right button (an odd corner glyph plus three dots) is wrong: use our standard component. Redo as round 4.

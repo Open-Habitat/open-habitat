@@ -86,3 +86,7 @@ Jari 29.11.2026: round 1 is confusing. Redo as separate prototype rounds per are
 ### 2026-11-29T19:14:03Z · @jari
 
 (via conductor) Jari 29.11.2026 (round 2, configuration): direction 3, Oma osio. Multiplayer stays in Kokeelliset ominaisuudet until it works (the point is to keep it out of sight of people who do not need it). The administrator can forbid multiplayer on the whole server: yes. Next: area 2, starting.
+
+### 2026-11-29T20:17:14Z · @jari
+
+(via conductor) Jari 29.11.2026 (round 3, starting): direction 2 Ketä kutsut. A declined invitation shows as a line in the chat. The owner may write and the agent answers before anyone joins. Next: riff how the multiplayer button really looks on the workspace's own front page, using the product's actual view (round 3 did not).

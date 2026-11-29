@@ -36,3 +36,9 @@ afterwards, and whether archiving offers it.
 ## Acceptance Criteria
 
 - [ ] A design (prototype round in the usual picker) that Jari has chosen from.
+
+## Decisions
+
+### 2026-11-29T20:17:14Z · @jari
+
+(via conductor) Jari 29.11.2026 (round 1): wrong direction, not a UI feature. A conversation takes workers over with a command-line tool: the new conductor announces it through the CLI, and the runs then appear at the bottom of the new conversation as its own. The workers need not know anything, and nothing is asked of the person. Handoffs in TODO files carry the run ids, so the next conductor runs the command.

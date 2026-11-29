@@ -36,3 +36,7 @@ Research question first (no implementation): how far today's levels (separate En
 ### 2026-11-29T19:57:51Z · @jari
 
 (via conductor) Jari 29.11.2026 (prototype round 2): direction Ikkunassa. The view itself is still heavy with that many rows; lay them out more cleanly. Next: round 3 within Ikkunassa.
+
+### 2026-11-29T20:17:14Z · @jari
+
+(via conductor) Jari 29.11.2026 (round 3): Nipuittain (read / write / send-and-share bundles) is what he wants in the restriction window. But what he asked to shorten was the Microsoft account card in Settings › Integrations itself (service rows with long descriptions, repeated 'Agentit käyttävät tätä taidon personal-data kautta', Toimii/Tarkistettu on every row, the Agentin käyttö row). Next: round 4 on that card.
