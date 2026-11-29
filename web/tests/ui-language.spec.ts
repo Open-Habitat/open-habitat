@@ -153,3 +153,31 @@ for (const [locale, language] of [
     }
   });
 }
+
+test("@ui-language the pseudo-locale loads its own chunk, is local and never offered", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("nah:language-override", "en-XA"),
+  );
+  const writes: unknown[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/v1/account/preferences") && r.method() === "PUT")
+      writes.push(r.postDataJSON());
+  });
+  await signIn(page);
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-XA");
+  await page.goto("/settings/appearance");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-XA");
+  // The language row offers the selectable languages only, and the
+  // person's stored choice is untouched by the override.
+  await expect(page.getByTestId("language-choice")).toHaveAttribute(
+    "data-value",
+    "system",
+  );
+  await page.getByTestId("language-choice").click();
+  await expect(page.getByTestId("choice-en-GB")).toBeVisible();
+  await expect(page.getByTestId("choice-en-XA")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  expect(writes).toEqual([]);
+});

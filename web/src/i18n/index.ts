@@ -145,8 +145,11 @@ const loaded = new Set<Language>(["fi", "en", "en-US", "en-GB"]);
 const loading = new Map<Language, Promise<void>>();
 
 // One chunk per language: text/locales/<tag>/index.ts imports every
-// catalog module of that language.
-const localeChunks = import.meta.glob<unknown>("../text/locales/*/index.ts");
+// catalog module of that language. Outside Vite (Playwright reads this
+// module in Node) there is no import.meta.env and no chunk to load.
+const localeChunks: Record<string, () => Promise<unknown>> = import.meta.env
+  ? import.meta.glob<unknown>("../text/locales/*/index.ts")
+  : {};
 
 function isLoaded(language: Language) {
   return loaded.has(language);
