@@ -108,11 +108,21 @@ for (const width of [320, 390]) {
     await expect(sheet).toHaveCount(0);
     await expect(trigger).toBeFocused();
     await trigger.tap();
+    // A slow phone can take Back before Settings has rendered at all; the
+    // router then commits the original location straight away. Leaving for
+    // Settings still closes the drawer.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 8 });
     await page.getByTestId("menu-settings").tap();
     await expect(page).toHaveURL(/\/settings(?:\/|$)/);
     await page.goBack();
     await expect(page).toHaveURL(originalURL);
     await expect(sheet).toHaveCount(0);
+    await expect(page.getByTestId("navigation-open")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
     await page.getByTestId("navigation-open").tap();
     await closeDrawer.tap();
     await expect(page.getByTestId("navigation-open")).toBeFocused();

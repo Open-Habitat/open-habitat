@@ -8,7 +8,11 @@ import {
   useState,
 } from "react";
 import { Input, Label, TextField } from "react-aria-components";
-import { useLocation, useNavigate } from "react-router";
+import {
+  UNSAFE_DataRouterContext,
+  useLocation,
+  useNavigate,
+} from "react-router";
 import { textNow, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { navigationText } from "../text/navigation";
@@ -177,6 +181,18 @@ function Shell({
   useEffect(() => {
     if (location.key) setMobileOpen(false);
   }, [location.key]);
+  // The router commits a navigation as a transition, so a quick Back can
+  // replace a navigation away before it ever renders: the shell then sees the
+  // drawer's own location again and the effect above never runs. The router
+  // itself reports every navigation, rendered or not. Back from an account
+  // sheet returns to the same location key, so the drawer under it stays.
+  const dataRouter = useContext(UNSAFE_DataRouterContext)?.router;
+  useEffect(() => {
+    if (!dataRouter || !mobileOpen) return;
+    return dataRouter.subscribe((state) => {
+      if (state.location.key !== openedAtKey) setMobileOpen(false);
+    });
+  }, [dataRouter, mobileOpen, openedAtKey]);
   useEffect(() => {
     if (!drawerActive) return;
     const onEscape = (event: KeyboardEvent) => {
