@@ -165,3 +165,78 @@ horizontal overflow, clean console: 1168 checks pass.
    (päätös 2), vai aina kun palvelimella on avain?
 3. Hyväksytkö, että poistetun osallistujan odottava pyyntö jää omistajan
    ratkaistavaksi (päätös 4)? Se ratkaisee `unusually-wary-care`:n.
+
+## Kierros 2: asetukset (29.11.2026)
+
+Kierros 1 näytti kaikki viisi aluetta kerralla, ja se oli sekava. Alueet
+käydään nyt läpi yksi kerrallaan. Tämä kierros koskee vain asetuksia:
+`design-system/prototypes/rounds/2026-11-29-moninpeli-2/` (rakennus ja
+tarkistus sen `NOTES.md`:ssä). Aloitus ja itse keskustelu ovat seuraavat
+kierrokset.
+
+**Akseli: kuinka paljon moninpelistä asetetaan etukäteen Asetuksissa.**
+
+- **1 Avaimissa**: moninpelillä ei ole omaa asetusta. API-avainrivi kertoo,
+  käykö avain moninpeleihin, tilausrivi kertoo, ettei se käy, ja malli
+  valitaan vasta aloittaessa.
+- **2 Malli**: Tekoäly-osiossa Oletusmallin alla yksi uusi rivi, Moninpelin
+  malli. Valittavana on vain API-avainten malleja. Ilman avainta rivillä
+  näkyy "Ei käytettävissä" ja Lisää API-avain.
+- **3 Oma osio**: Asetuksissa on Moninpeli-osio, jossa on malli, kuka voi
+  kutsua sinut (Kaikki palvelimella / Ei kukaan) ja mitä agentti tekee
+  osallistujan pyynnölle, joka tarvitsee työkaluja (Kysy minulta / Älä
+  koskaan salli).
+
+Kaikissa suunnissa ylläpitäjän AI-avain-osiossa sivuston avaimella on sama
+valinta: "Myös moninpeleihin" (oletuksena päällä). Kun valinnan ottaa pois,
+henkilön sivulla lukee, ettei ylläpitäjän antama avain käy moninpeleihin.
+
+**Suositus: 2 Malli.** Henkilön ainoa todellinen etukäteispäätös on se,
+millä avaimella ja mallilla moninpeli toimii. Sen paikka on Tekoäly-osiossa
+oletusmallin vieressä, ja sama rivi kertoo myös syyn silloin, kun avainta ei
+ole. Suunnassa 1 malli valitaan joka aloituksessa uudelleen, eikä Asetuksissa
+näy suoraan, onko moninpeli käytettävissä. Suunta 3 tekee kutsujen ja
+työkalujen oletuksista asetuksia, joita kukaan ei vielä ole pyytänyt. Kutsun
+voi jättää hyväksymättä jo nyt, ja kortti kysyy työkaluista tapaus kerrallaan.
+
+Checked with `check.mjs`: all three directions at 1440 light, 1440 dark and
+390 light, the person's page with every key state and the administrator's
+page with the choice on and off, the interactions clicked (unticking the
+site key, adding a key, choosing the model, direction 3's choices, the
+nav's Ylläpito, the picker keeping the state), spacing, overflow and a
+clean console: 861 checks pass. Screenshots (not committed):
+`/var/tmp/agent-keep/multiplayer-own-conversation-kind/kierros-2/`.
+
+### Päätökset myöhempää katselmointia varten
+
+1. **Moninpeli poistuu Kokeellisista eikä saa omaa päälle/pois-kytkintä.**
+   Moninpeli-painike on jo tietoinen aloitus, joten erillinen kytkin olisi
+   toinen portti samalle päätökselle. Vaihtoehto: kytkin jää Kokeellisiin,
+   kunnes moninpeli on valmis.
+2. **Ylläpitäjällä ei ole koko palvelimen moninpelikieltoa.** Hänen ainoa
+   valintansa koskee sivuston avainta, koska vain se maksetaan sivuston
+   tililtä. Vaihtoehto: "Moninpeli käytössä tällä palvelimella" -valinta
+   Palvelin-osioon.
+3. **"Myös moninpeleihin" on oletuksena päällä**, jotta kotikäytössä ei
+   tarvitse säätää mitään. Kun valinnan ottaa pois, sivuston avainta
+   käyttävät moninpelit odottavat, kunnes omistaja vaihtaa omaan avaimeen;
+   tavallisiin keskusteluihin se ei vaikuta.
+4. **Täydet oikeudet eivät ole asetus missään suunnassa.** Ne annetaan
+   keskustelussa henkilö kerrallaan, koska oletuksena ne lainaisivat
+   tiedostot ja yhteydet jokaiselle osallistujalle.
+5. **Suunnan 3 "Älä koskaan salli"** hylkää työkalupyynnön omistajan omassa
+   daemonissa samalla tavalla kuin kortin Älä salli. Uutta valtuutta tai
+   rajaa ei synny.
+
+Host facts the view assumes: the daemon can tell an API-key route from a
+subscription, and a copy of the site key from the person's own key (the
+site-key copy check already compares them); the multiplayer model is a
+per-person preference that the daemon reads when a conversation starts.
+
+### Kysymykset Jarille
+
+1. Mikä suunta: 1 Avaimissa, 2 Malli vai 3 Oma osio? Suositus on 2.
+2. Pidetäänkö ylläpitäjän "Myös moninpeleihin" -valinta, ja onko se
+   oletuksena päällä (päätös 3)? Vaihtoehto on, ettei valintaa ole lainkaan
+   ja sivuston avain käy moninpeleihin aina, kun henkilöllä on se.
+3. Poistuuko moninpeli Kokeellisista, kun tämä toteutetaan (päätös 1)?

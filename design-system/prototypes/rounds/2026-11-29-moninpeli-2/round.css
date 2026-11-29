@@ -1,0 +1,57 @@
+/* Review chrome above the page. It stays in the flow (not fixed): the two
+   introducing sentences and three direction lines would cover half a phone. */
+html, body { margin: 0; background: var(--ah-bg); }
+.rq-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  padding: 10px 16px 12px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.45 var(--ah-font, system-ui);
+}
+.rq-title { font-weight: 600; font-size: 15px; flex-basis: 100%; }
+.rq-intro { flex-basis: 100%; margin: 0; max-width: 980px; color: var(--ah-ink); }
+.rq-bar select, .rq-bar > button { font: inherit; max-width: 100%; }
+.rq-views { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-bg); }
+.rq-views button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 0; border-radius: calc(var(--ah-r-md) - 2px);
+  background: none; color: var(--ah-ink-2); font: inherit; font-weight: 600; cursor: pointer;
+}
+.rq-views button svg { width: 14px; height: 14px; }
+.rq-views button[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: var(--ah-shadow-menu); }
+.rq-views button:focus-visible { outline: 2px solid var(--ah-focus, var(--ah-accent)); outline-offset: 1px; }
+.rq-lines { flex-basis: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-muted); font-size: 12.5px; }
+.rq-lines li[data-current] { color: var(--ah-ink); }
+.rq-lines strong { font-weight: 600; margin-right: 4px; }
+@media (max-width: 600px) {
+  .rq-bar { padding: 8px 10px; gap: 6px 10px; font-size: 12px; }
+  .rq-title { font-size: 13px; }
+  .rq-bar label { font-size: 11px; }
+  .rq-bar select { max-width: 52vw; }
+  .rq-views { flex-basis: 100%; }
+  .rq-views button { flex: 1; justify-content: center; }
+  .rq-lines { font-size: 11px; line-height: 1.35; }
+}
+.rq-stage { padding-bottom: 96px; color: var(--ah-ink); }
+.rq-toast {
+  position: fixed; z-index: 200; left: 50%; top: 12px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui); overflow-wrap: anywhere;
+}
+
+/* Settings frame: production's nav and main classes, laid out by the round
+   (production's page grid assumes the app rail beside it). */
+.rq-shell.s-page { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--ah-s6, 32px); max-width: 1120px; margin: 0 auto; padding: var(--ah-s5, 24px) var(--ah-s4, 16px); height: auto; overflow: visible; }
+.rq-nav { position: sticky; top: var(--ah-s4, 16px); align-self: start; display: grid; gap: 2px; }
+.rq-nav h1 { font-size: 18px; margin: 0 0 var(--ah-s3, 12px); }
+.rq-main { min-width: 0; max-width: 760px; }
+.rq-main > h2 { margin: 0 0 var(--ah-s3, 12px); font-size: 20px; }
+@media (max-width: 720px) {
+  .rq-shell.s-page { grid-template-columns: minmax(0, 1fr); padding: var(--ah-s4, 16px) var(--ah-s3, 12px); }
+  .rq-nav { display: none; }
+}
+
+/* Direction 1's "not for multiplayer" sentence sits in the row's description. */
+.rq-mp-no { color: var(--ah-ink-2); font-weight: 600; }
+.rq-keys-lead { margin: 0 0 var(--ah-s2, 8px); }
+.rq-chips { display: inline-flex; flex-wrap: wrap; gap: var(--ah-s1, 4px); }
+
+/* The fixed, centred picker shrinks to half the phone width; keep each label on one line. */
+.proto-picker-item { white-space: nowrap; }
