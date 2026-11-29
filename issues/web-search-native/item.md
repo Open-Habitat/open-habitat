@@ -1,16 +1,10 @@
 ---
 created: 2026-11-10
-updated: 2026-11-10
+updated: 2026-11-29
 type: feature
 reporter: jari
 status: done
 priority: normal
-related: ['@pi-web-search-capability']
-preparation: ready
-lane: web-search
-lane_seq: 2
-closed: 2026-11-10
-closed_by: web-search-native-worker
 commits:
 - hash: 25d8a4302
   summary: provider-native web search
@@ -18,6 +12,11 @@ commits:
   summary: keep cited sources, stay under pause
 - hash: d7c2ac80e
   summary: pause notice
+preparation: ready
+lane: web-search
+lane_seq: 2
+closed: 2026-11-10
+closed_by: web-search-native-worker
 ---
 
 # Provider-native web search for every agent, Claude subscription included

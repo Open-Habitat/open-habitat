@@ -1,16 +1,15 @@
 ---
 created: 2026-11-10
-updated: 2026-11-23
+updated: 2026-11-29
 type: feature
 reporter: jari
 status: done
 priority: normal
-related: ['@pi-web-search-capability']
+closed_by: agent
 preparation: pending
 lane: web-search-key
 lane_seq: 1
 closed: 2026-11-23
-closed_by: agent
 ---
 
 # Design and prototype: search key in Settings › AI and the site key
