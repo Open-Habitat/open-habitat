@@ -1389,6 +1389,31 @@ esac
 						http.Error(w, "fixture failed", 500)
 						return
 					}
+				} else if mode == "conductor" && r.URL.Query().Has("id") {
+					id := strings.TrimPrefix(r.URL.Query().Get("id"), "pi:")
+					if !regexp.MustCompile(`^[0-9a-f-]{36}$`).MatchString(id) {
+						http.Error(w, "bad id", 400)
+						return
+					}
+					if e := appendConductorHistory(filepath.Dir(path), id); e != nil {
+						http.Error(w, "fixture failed", 500)
+						return
+					}
+				} else if mode == "conductor" {
+					if e := seedConductorHistory(path, filepath.Join(tmp, "alice", "src", "ordinary-dir")); e != nil {
+						http.Error(w, "fixture failed", 500)
+						return
+					}
+				} else if mode == "remove-other" {
+					if e := os.Remove(filepath.Join(filepath.Dir(path), "busy-other.jsonl")); e != nil && !os.IsNotExist(e) {
+						http.Error(w, "fixture failed", 500)
+						return
+					}
+				} else if mode == "append-other" {
+					if e := appendOtherSession(filepath.Dir(path), filepath.Join(tmp, "alice", "src", "ordinary-dir")); e != nil {
+						http.Error(w, "fixture failed", 500)
+						return
+					}
 				} else if mode == "tool-heavy" {
 					if e := seedToolHeavyHistory(path, filepath.Join(tmp, "alice", "src", "ordinary-dir"), 150); e != nil {
 						http.Error(w, "fixture failed", 500)

@@ -322,6 +322,115 @@ describe("recent conversation windows", () => {
       "streamed",
     ]);
   });
+  // A window that failed its first read holds nothing. Its re-read was
+  // cancelled at every reconciliation, and while other agents worked those
+  // came about once a second, faster than a large conversation's read: the
+  // window stayed "history unavailable" and its check waited on that read.
+  it("lets an unreadable window's read finish through reconciliations", async () => {
+    const tails: Array<{
+      resolve: (p: HistoryPage) => void;
+      reject: (e: Error) => void;
+    }> = [];
+    let land!: (v: { pages: HistoryPage[]; met: boolean }) => void;
+    const pager = {
+      tail: vi.fn(
+        () =>
+          new Promise<HistoryPage>((resolve, reject) =>
+            tails.push({ resolve, reject }),
+          ),
+      ),
+      older: vi.fn(),
+      reconnect: vi.fn(
+        () =>
+          new Promise<{ pages: HistoryPage[]; met: boolean }>((resolve) => {
+            land = resolve;
+          }),
+      ),
+      cancelAll: vi.fn(),
+    } as unknown as ConversationPager;
+    const store = new ConversationStore("person", pager);
+    store.view(id(1));
+    tails[0].reject(new Error("history unavailable"));
+    await flush();
+    expect(store.read(id(1))?.state).toBe("error");
+    void store.reconnect(id(1));
+    // Holding nothing, it reads only the newest page.
+    expect(vi.mocked(pager.reconnect).mock.calls[0][2]).toBe(1);
+    for (let i = 0; i < 5; i++) store.reconcileStale();
+    // Never cancelled nor begun again while it runs.
+    expect(pager.reconnect).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(pager.cancelAll).mock.calls.at(-1)?.[0]).toEqual(
+      new Set([id(1)]),
+    );
+    land({ pages: [page(id(1), ["a", "b"])], met: false });
+    await flush();
+    expect(store.read(id(1))?.state).toBe("ready");
+    expect(store.read(id(1))?.entries.map((e) => e.entry_key)).toEqual([
+      "a",
+      "b",
+    ]);
+    // The read owed after the invalidations is a tail read.
+    expect(pager.tail).toHaveBeenCalledTimes(2);
+  });
+  it("lets the visible window's catch-up finish through reconciliations", async () => {
+    const { store, finish } = setup();
+    const pager = (store as unknown as { pager: ConversationPager }).pager;
+    store.view(id(1));
+    store.view(id(2));
+    finish(page(id(2), ["a"]));
+    await flush();
+    store.setVisible(id(2));
+    let land!: (v: { pages: HistoryPage[]; met: boolean }) => void;
+    vi.mocked(pager.reconnect).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          land = resolve;
+        }),
+    );
+    store.markStale(id(2));
+    void store.reconnect(id(2));
+    store.reconcileStale();
+    store.reconcileStale();
+    expect(pager.reconnect).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(pager.cancelAll).mock.calls.at(-1)?.[0]).toEqual(
+      new Set([id(1), id(2)]),
+    );
+    land({ pages: [page(id(2), ["a", "b"])], met: true });
+    await flush();
+    expect(store.read(id(2))?.state).toBe("ready");
+    expect(store.read(id(2))?.entries.map((e) => e.entry_key)).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+  // The check of an unreadable history used to return at once while a read
+  // ran, so it began nothing and ended before the read it waited on.
+  it("an explicit read waits for the read under way and reads again if needed", async () => {
+    const { store, finish } = setup();
+    const pager = (store as unknown as { pager: ConversationPager }).pager;
+    store.view(id(1));
+    store.markAllStale();
+    expect(store.read(id(1))?.state).toBe("error");
+    let settled = false;
+    const check = store.readNow(id(1)).then(() => {
+      settled = true;
+    });
+    await flush();
+    expect(settled).toBe(false);
+    finish(page(id(1), ["a"]));
+    await check;
+    expect(store.read(id(1))?.state).toBe("ready");
+    expect(pager.reconnect).not.toHaveBeenCalled();
+    // With no read under way, a window still stale is read again.
+    store.markStale(id(1));
+    vi.mocked(pager.reconnect).mockResolvedValueOnce({
+      pages: [page(id(1), ["a", "b"])],
+      met: true,
+    });
+    await store.readNow(id(1));
+    expect(pager.reconnect).toHaveBeenCalledTimes(1);
+    expect(store.read(id(1))?.state).toBe("ready");
+  });
   it("does not carry a first read across a reseed", async () => {
     const resolves: Array<(p: HistoryPage) => void> = [];
     const tail = vi.fn(

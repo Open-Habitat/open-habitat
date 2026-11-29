@@ -92,9 +92,11 @@ type WindowRecord = {
   newestRead?: number;
   newestReadStatus?: number;
   readStatus?: number;
-  // A first read that reconciliation let run on (see reconcileStale): the
-  // read and the epoch it still belongs to.
+  // A read that reconciliation let run on (see reconcileStale): the read
+  // and the epoch it still belongs to.
   carried?: { read: number; epoch: number };
+  // Settles when the read under way (loading) has ended, applied or not.
+  reading?: Promise<void>;
 };
 const streamPosition = (live?: LiveTurn) =>
   live && { instance: live.instance, sequence: live.sequence };
@@ -761,6 +763,17 @@ export class ConversationStore {
         (record.carried?.read !== read || record.carried.epoch !== this.epoch))
     );
   }
+  // Numbers a read begun now and returns the call that marks it ended, so
+  // readNow can wait for it.
+  private beginRead(id: string, record: WindowRecord): () => void {
+    record.loading = ++this.readSeq;
+    record.readStatus = this.statusVersions.get(id) ?? 0;
+    let ended!: () => void;
+    record.reading = new Promise((resolve) => {
+      ended = resolve;
+    });
+    return ended;
+  }
   /** Every history read begun from now on is numbered above this. */
   readsBegun() {
     return this.readSeq;
@@ -794,10 +807,9 @@ export class ConversationStore {
   async loadTail(id: string, missing = false): Promise<void> {
     const record = this.windows.get(id);
     if (!record || record.loading) return;
-    record.loading = ++this.readSeq;
-    record.readStatus = this.statusVersions.get(id) ?? 0;
+    const ended = this.beginRead(id, record);
     record.readFrom = streamPosition(record.value.live);
-    const read = record.loading;
+    const read = record.loading as number;
     const epoch = this.epoch;
     try {
       const page = await this.pager.tail(id);
@@ -825,6 +837,7 @@ export class ConversationStore {
       }
     } finally {
       if (record.loading === read) this.finishRead(id, record);
+      ended();
     }
   }
   /** The caller must confirm a missing native history, not infer it from a 404 alone. */
@@ -844,18 +857,12 @@ export class ConversationStore {
     const record = this.windows.get(id);
     const cursor = record?.value.next;
     if (!record || !cursor || record.loading) return;
-    record.loading = ++this.readSeq;
-    record.readStatus = this.statusVersions.get(id) ?? 0;
-    const read = record.loading;
+    const ended = this.beginRead(id, record);
+    const read = record.loading as number;
     const epoch = this.epoch;
     try {
       const page = await this.pager.older(id, cursor);
-      if (
-        this.disposed ||
-        this.epoch !== epoch ||
-        this.windows.get(id) !== record
-      )
-        return;
+      if (this.outdated(id, record, read, epoch)) return;
       this.applyPage(
         id,
         page,
@@ -864,7 +871,7 @@ export class ConversationStore {
           : "tail",
       );
     } catch (error) {
-      if (this.epoch === epoch && this.windows.get(id) === record) {
+      if (!this.outdated(id, record, read, epoch)) {
         // A cut behind a readable tail is found only here, scrolling back.
         if ((error as Error).message === "history_cut")
           this.publish(id, {
@@ -876,23 +883,25 @@ export class ConversationStore {
       }
     } finally {
       if (record.loading === read) this.finishRead(id, record);
+      ended();
     }
   }
   // Two pages reach back 200 messages of missed activity, a few MiB at most;
   // a gap longer than that reloads the tail instead.
+  // A window that holds nothing has no range to reach back to: its newest
+  // page replaces it, so a second page would only be read and dropped.
   async reconnect(id: string, maxPages = 2): Promise<void> {
     const record = this.windows.get(id);
     if (!record || record.loading) return;
-    record.loading = ++this.readSeq;
-    record.readStatus = this.statusVersions.get(id) ?? 0;
+    const ended = this.beginRead(id, record);
     record.readFrom = streamPosition(record.value.live);
-    const read = record.loading;
+    const read = record.loading as number;
     const epoch = this.epoch;
     try {
       const { pages, met } = await this.pager.reconnect(
         id,
         new Set(record.value.entries.map((e) => e.entry_key)),
-        maxPages,
+        record.value.entries.length ? maxPages : 1,
       );
       if (this.outdated(id, record, read, epoch)) return;
       // Join the complete range before releasing the read overlay.
@@ -922,6 +931,26 @@ export class ConversationStore {
       }
     } finally {
       if (record.loading === read) this.finishRead(id, record);
+      ended();
+    }
+  }
+  /** An explicit check: waits for the read under way, which reconciliation
+   * lets the visible window finish, and reads again if the window is still
+   * stale or unreadable after it. Settles when that read has ended. */
+  async readNow(id: string): Promise<void> {
+    for (let waited = 0; ; waited++) {
+      const record = this.windows.get(id);
+      if (!record || this.disposed) return;
+      if (record.loading && waited < 2) {
+        await record.reading;
+        continue;
+      }
+      if (
+        !record.loading &&
+        (record.value.state === "stale" || record.value.state === "error")
+      )
+        await this.reconnect(id);
+      return;
     }
   }
   applyPage(
@@ -1089,8 +1118,8 @@ export class ConversationStore {
       // A carried read may have landed long after the daemon read the file,
       // and an entry the stream never carried can lie between its page and
       // the entries streamed since. A catch-up cannot join across that and
-      // would leave the window stale for good; the window holds only this
-      // first page, so a tail read replaces it instead.
+      // would leave the window stale for good. A tail read joins what it
+      // can and otherwise replaces the window with the newest page.
       if (carried) void this.loadTail(id);
       else void this.reconnect(id);
     }
@@ -1475,12 +1504,19 @@ export class ConversationStore {
     // loaded host, several a second) never ended, and a new conversation's
     // first turn stayed behind the loading notice until the turn was over.
     // The read after it is a tail read (finishRead).
+    // A window that failed to read shows nothing either, and the visible
+    // window is the one the person waits for: their reads run on too. While
+    // background windows were read again at every snapshot (about once a
+    // second when agents work), a read longer than that was cancelled each
+    // time, and a window that once failed stayed "history unavailable" with
+    // its retry waiting on the read that was being cancelled. Such a read
+    // can land after the invalidation; the read owed after it catches up.
     const carried = new Set<string>();
     for (const [id, record] of this.windows)
       if (
         record.loading &&
-        record.value.state === "loading" &&
-        !record.value.entries.length
+        !record.deferred &&
+        (!record.value.entries.length || id === this.visibleId)
       ) {
         record.carried = { read: record.loading, epoch: this.epoch };
         record.readAgain = true;

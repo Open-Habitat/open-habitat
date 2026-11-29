@@ -549,8 +549,13 @@ function BrowserConversationContent({
     )
       setContinuation(undefined);
     setRecheck({ key: recheckKey, state: "running" });
-    // An explicit check may prove an ended conversation.
-    void refresh(true, true).finally(() =>
+    // An explicit check may prove an ended conversation. It also reads the
+    // history: refresh alone returns at once while a read is under way, so
+    // the check would end before the read it was waiting for (readNow).
+    void Promise.allSettled([
+      refresh(true, true),
+      id ? store.readNow(id) : undefined,
+    ]).finally(() =>
       setRecheck((r) =>
         r?.key === recheckKey && r.state === "running"
           ? { key: recheckKey, state: "done", at: Date.now() }
