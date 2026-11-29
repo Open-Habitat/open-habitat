@@ -189,7 +189,11 @@ if ! $reuse_phases; then
     echo "ci-local phase storybook: $((SECONDS-step))s"
     step=$SECONDS
     go vet ./...
-    go test -race ./...
+    # internal/daemon alone takes about seven minutes under the race detector
+    # on an idle host and more beside the browser suites, so Go's default
+    # ten-minute package timeout would fail a run that is still progressing.
+    # Twenty minutes still ends a hang.
+    go test -race -timeout 20m ./...
     # Built without the race detector only: 40 MiB of JSON is too slow under it.
     go test ./internal/daemon -run '^TestLargeSession'
     echo "ci-local phase go-checks: $((SECONDS-step))s"

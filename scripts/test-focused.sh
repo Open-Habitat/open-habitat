@@ -64,7 +64,7 @@ case "$area" in
     if [[ -n $package ]]; then
       go test -count=1 "$package"
     else
-      go test -race -count=1 ./internal/...
+      go test -race -timeout 20m -count=1 ./internal/...
     fi;;
   contracts)
     echo 'Focused contract checks; skipped: web, browser, Go tests, packaging, clean receipt.' >&2

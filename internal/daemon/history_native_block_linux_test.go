@@ -23,13 +23,14 @@ import (
 // Seed through the pinned SDK, not a hand-written approximation of Pi JSONL.
 // The CLI requests 256 KiB even for short text. The browser uses 64 KiB for
 // text; the same browser route must also accept the endpoint's full budget.
+// The 400 KB bash output is past both budgets, so each route continues.
 func TestNativeHistoryBlockClientBudgets(t *testing.T) {
 	p, home := piFixture(t)
 	script := `const {SessionManager} = await import(process.argv[1]);
 const s = SessionManager.create(process.argv[2], process.argv[3]);
 const user = s.appendMessage({role:'user', content:[{type:'text',text:'synthetic user'}], timestamp:Date.now()});
 s.appendMessage({role:'assistant',api:'openai-responses',provider:'openai',model:'synthetic',content:[{type:'text',text:'synthetic answer'}],stopReason:'stop',timestamp:Date.now(),usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}});
-const bash = s.appendMessage({role:'bashExecution',command:'printf synthetic',output:'é'.repeat(600000),exitCode:0,cancelled:false,truncated:false,timestamp:Date.now()});
+const bash = s.appendMessage({role:'bashExecution',command:'printf synthetic',output:'é'.repeat(200000),exitCode:0,cancelled:false,truncated:false,timestamp:Date.now()});
 console.log(JSON.stringify({id:s.getSessionId(),user,bash}));`
 	cmd := exec.Command(p.Node, "--input-type=module", "-e", script, p.Entry, home, filepath.Join(home, historyRoot))
 	cmd.Env = append(os.Environ(), "PI_OFFLINE=1")
@@ -115,7 +116,7 @@ console.log(JSON.stringify({id:s.getSessionId(),user,bash}));`
 				key   string
 				index int
 				text  string
-			}{{seed.User, 0, "synthetic user"}, {page.Entries[1].Key, 0, "synthetic answer"}, {seed.Bash, 0, "printf synthetic"}, {seed.Bash, 1, strings.Repeat("é", 600000)}} {
+			}{{seed.User, 0, "synthetic user"}, {page.Entries[1].Key, 0, "synthetic answer"}, {seed.Bash, 0, "printf synthetic"}, {seed.Bash, 1, strings.Repeat("é", 200000)}} {
 				text := ""
 				offset := 0
 				for {
