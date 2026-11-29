@@ -14,10 +14,11 @@ package msmcp
 
 import "slices"
 
-// Area is one of the five topic areas an account's tools are divided into.
-// A tool may sit in more than one area: download-bytes-to-file fetches both
-// mail attachments and files, and mailbox administration lists the folders
-// and calendars it renames.
+// Area is one of the six topic areas an account's tools are divided into.
+// A tool may sit in more than one area: download-bytes-to-file fetches mail
+// attachments, files and Teams images, search-query searches files and Teams
+// messages, and mailbox administration lists the folders and calendars it
+// renames.
 type Area struct {
 	Name  string
 	Tools []string
@@ -63,6 +64,19 @@ var Areas = []Area{
 		"list-my-calendar-permissions", "create-my-calendar-permission", "update-my-calendar-permission",
 		"delete-my-calendar-permission", "list-contact-folders", "list-contact-folder-child-folders", "create-contact-folder",
 		"update-contact-folder", "delete-contact-folder", "create-contact-child-folder", "list-supported-languages",
+	}},
+	// Teams chats and the channel messages of the person's teams: find,
+	// read and, with a send grant, send into an existing chat or channel.
+	// Editing, deleting, reactions, pinning, creating chats and team
+	// administration are left out: they change what others see, and
+	// create-chat would let an agent start a conversation with anyone in
+	// the directory.
+	{"teams", []string{
+		"search-query", "list-chats", "get-chat", "list-chat-members", "list-joined-teams", "get-team",
+		"list-team-channels", "get-team-channel", "list-chat-messages", "get-chat-message", "list-pinned-chat-messages",
+		"list-chat-message-hosted-contents", "list-channel-messages", "get-channel-message", "list-channel-message-replies",
+		"list-channel-message-hosted-contents", "download-bytes-to-file", "send-chat-message", "send-channel-message",
+		"reply-to-channel-message",
 	}},
 }
 

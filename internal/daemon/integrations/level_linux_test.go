@@ -18,6 +18,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/integrationapps"
 )
 
 // levelDropbox is a synthetic Dropbox for level sign-ins: each authorization
@@ -347,7 +349,7 @@ func TestMicrosoftReadLevelIsItsApplicationAndMirrors(t *testing.T) {
 		os.WriteFile(filepath.Join(env.Home, "mcp-status-result"), reply, 0600)
 		return m.CheckGrant(context.Background(), env, address)
 	}
-	services, grant := verify(microsoftReadGrant + " " + microsoftTeamsScopes)
+	services, grant := verify(microsoftReadGrant + " " + microsoftTeamsScopes + " " + integrationapps.MicrosoftTeamsReadScopes)
 	if m.Level(env, address, services) != LevelRead || grant == nil || len(grant.NotGranted) != 0 {
 		t.Fatal(services, grant)
 	}
@@ -424,7 +426,7 @@ func TestMicrosoftNoSendLevelIsItsApplicationAndNeverSends(t *testing.T) {
 	if m.Misaligned(env, address) {
 		t.Fatal("the no-send level's application read as another application")
 	}
-	reply, _ := json.Marshal(map[string]any{"state": "ok", "scopes": strings.Fields(microsoftNoSendGrant + " " + microsoftTeamsScopes)})
+	reply, _ := json.Marshal(map[string]any{"state": "ok", "scopes": strings.Fields(microsoftNoSendGrant + " " + microsoftTeamsScopes + " " + integrationapps.MicrosoftTeamsReadScopes)})
 	os.WriteFile(filepath.Join(env.Home, "mcp-status-result"), reply, 0600)
 	services, grant := m.CheckGrant(context.Background(), env, address)
 	if m.Level(env, address, services) != LevelNoSend || grant == nil || len(grant.NotGranted) != 0 {
@@ -432,8 +434,12 @@ func TestMicrosoftNoSendLevelIsItsApplicationAndNeverSends(t *testing.T) {
 	}
 	for _, s := range services {
 		want := AccessFull
-		if s.ID == "mail" {
+		switch s.ID {
+		case "mail":
 			want = AccessDrafts
+		case "teams":
+			// Teams sending goes with mail sending.
+			want = AccessRead
 		}
 		if s.Access != want {
 			t.Fatal(s.ID, s.Access)

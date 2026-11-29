@@ -791,7 +791,7 @@ func TestMicrosoftConnectOffersNoFolderStepAndSyncsNothing(t *testing.T) {
 	for _, s := range services {
 		ids = append(ids, s.ID)
 	}
-	if !slices.Equal(ids, []string{"onedrive", "mail", "calendar", "contacts"}) || services[0].State != services[1].State || services[0].Failure != "" {
+	if !slices.Equal(ids, []string{"onedrive", "mail", "calendar", "contacts", "teams"}) || services[0].State != services[1].State || services[0].Failure != "" {
 		t.Fatalf("%+v", services)
 	}
 	skill := m.Skill(env, address)

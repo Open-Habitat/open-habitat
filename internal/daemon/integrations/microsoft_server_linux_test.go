@@ -78,7 +78,7 @@ func areaNames(index int) []string {
 }
 
 func TestMicrosoftAreaEntryNames(t *testing.T) {
-	if got := areaNames(1); !slices.Equal(got, []string{"ms-mail", "ms-calendar", "ms-contacts", "ms-files", "ms-admin"}) {
+	if got := areaNames(1); !slices.Equal(got, []string{"ms-mail", "ms-calendar", "ms-contacts", "ms-files", "ms-admin", "ms-teams"}) {
 		t.Fatal(got)
 	}
 	if got := areaNames(2); got[3] != "ms2-files" {
@@ -123,7 +123,7 @@ func TestMicrosoftAreaPrefixes(t *testing.T) {
 	for _, n := range areaNames(1) {
 		delete(servers, n)
 	}
-	if s := microsoftServerIn(env, servers, second); s.index != 2 || len(s.areas) != 5 {
+	if s := microsoftServerIn(env, servers, second); s.index != 2 || len(s.areas) != len(msmcp.Areas) {
 		t.Fatalf("second renamed after the first left: %+v", s)
 	}
 	if s := microsoftServerIn(env, servers, first); s.index != 1 {
@@ -152,14 +152,20 @@ func TestMicrosoftRegisterWritesAreas(t *testing.T) {
 	other := json.RawMessage(`{"url":"https://mcp.example.test"}`)
 	writePiMCP(t, env, map[string]json.RawMessage{microsoftLegacyServerName(address): microsoftServerEntry(env, address), microsoftPlainServer(address): microsoftServerEntry(env, address), "mine": other})
 	allowed := "User.Read Mail.ReadWrite Files.Read.All"
-	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, allowed, microsoftPin{username: microsoftAddressOf(address)}, false); err != nil {
+	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, allowed, microsoftPin{username: microsoftAddressOf(address)}, false, false); err != nil {
 		t.Fatal(err)
 	}
 	root, servers := readPiMCP(t, env)
 	if len(servers) != 6 || !sameJSON(servers["mine"], other) || !sameJSON(root["settings"], []byte(`{"kept":true}`)) {
 		t.Fatalf("%s", root["mcpServers"])
 	}
+	if servers["ms-teams"] != nil {
+		t.Fatal("a grant without Teams messages got the teams area")
+	}
 	for _, area := range msmcp.AreaNames() {
+		if area == "teams" {
+			continue
+		}
 		var e struct {
 			Command      string            `json:"command"`
 			Args         []string          `json:"args"`
@@ -185,7 +191,7 @@ func TestMicrosoftRegisterWritesAreas(t *testing.T) {
 	}
 	// Without the relay path nothing is written.
 	env.Relay = ""
-	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, allowed, microsoftPin{username: microsoftAddressOf(address)}, false); err == nil {
+	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, allowed, microsoftPin{username: microsoftAddressOf(address)}, false, false); err == nil {
 		t.Fatal("registered without a relay")
 	}
 }
@@ -308,7 +314,7 @@ func TestMicrosoftBinding(t *testing.T) {
 	if _, err := microsoftBinding(env, address); err == nil {
 		t.Fatal("unregistered account bound")
 	}
-	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, "User.Read Mail.Read", microsoftPin{username: microsoftAddressOf(address)}, false); err != nil {
+	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, "User.Read Mail.Read", microsoftPin{username: microsoftAddressOf(address)}, false, false); err != nil {
 		t.Fatal(err)
 	}
 	b, err := microsoftBinding(env, address)
@@ -321,7 +327,7 @@ func TestMicrosoftBinding(t *testing.T) {
 	if _, err := microsoftBinding(env, "someone@else.test"); err == nil {
 		t.Fatal("another address bound")
 	}
-	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, "User.Read Mail.ReadWrite", microsoftPin{username: microsoftAddressOf(address)}, false); err != nil {
+	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, "User.Read Mail.ReadWrite", microsoftPin{username: microsoftAddressOf(address)}, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if c, err := microsoftBinding(env, address); err != nil || c.Key == b.Key {
@@ -330,6 +336,9 @@ func TestMicrosoftBinding(t *testing.T) {
 	edit := func(area, key, value string) {
 		root, servers := readPiMCP(t, env)
 		var e map[string]any
+		if servers["ms-"+area] == nil {
+			return
+		}
 		json.Unmarshal(servers["ms-"+area], &e)
 		e["env"].(map[string]any)[key] = value
 		servers["ms-"+area], _ = json.Marshal(e)
@@ -361,10 +370,10 @@ func TestMicrosoftUnregister(t *testing.T) {
 	env := microsoftEnv(t)
 	address := "person@example.test"
 	other := json.RawMessage(`{"url":"https://mcp.example.test"}`)
-	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, "User.Read", microsoftPin{username: microsoftAddressOf(address)}, false); err != nil {
+	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, "User.Read", microsoftPin{username: microsoftAddressOf(address)}, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, "ville@example.test", "User.Read", microsoftPin{username: microsoftAddressOf("ville@example.test")}, false); err != nil {
+	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, "ville@example.test", "User.Read", microsoftPin{username: microsoftAddressOf("ville@example.test")}, false, false); err != nil {
 		t.Fatal(err)
 	}
 	root, servers := readPiMCP(t, env)
@@ -388,7 +397,7 @@ func TestMicrosoftRegisterKeepsForeignEntryUnderItsPrefix(t *testing.T) {
 	address := "person@example.test"
 	for _, foreignName := range []string{"ms-files", "ms_files"} {
 		env := microsoftEnv(t)
-		if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, "User.Read", microsoftPin{username: microsoftAddressOf(address)}, false); err != nil {
+		if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, "User.Read", microsoftPin{username: microsoftAddressOf(address)}, false, false); err != nil {
 			t.Fatal(err)
 		}
 		root, servers := readPiMCP(t, env)
@@ -402,7 +411,7 @@ func TestMicrosoftRegisterKeepsForeignEntryUnderItsPrefix(t *testing.T) {
 		root["mcpServers"], _ = json.Marshal(servers)
 		data, _ := json.Marshal(root)
 		os.WriteFile(filepath.Join(env.Home, ".pi/agent/mcp.json"), data, 0600)
-		if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, "User.Read", microsoftPin{username: microsoftAddressOf(address)}, false); err == nil {
+		if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, "User.Read", microsoftPin{username: microsoftAddressOf(address)}, false, false); err == nil {
 			t.Fatalf("%s: repair overwrote a foreign entry", foreignName)
 		}
 		if after, _ := os.ReadFile(filepath.Join(env.Home, ".pi/agent/mcp.json")); !bytes.Equal(after, data) {

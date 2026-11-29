@@ -21,9 +21,10 @@ import (
 	"github.com/open-habitat/open-habitat/internal/msmcp"
 )
 
-// An account's Microsoft tools are five entries in Pi's mcp.json, one per
-// topic area (ADR 0039): ms-mail, ms-calendar, ms-contacts, ms-files and
-// ms-admin for the first account, ms2-… for the second. Short names keep
+// An account's Microsoft tools are up to six entries in Pi's mcp.json, one
+// per topic area (ADR 0039): ms-mail, ms-calendar, ms-contacts, ms-files,
+// ms-admin and, when the grant reads Teams messages, ms-teams for the first
+// account, ms2-… for the second. Short names keep
 // Pi from hashing the tool names, whose words are the search's strongest
 // signal; the address goes in each entry's description. Every entry runs
 // the product's relay, not a Microsoft server: the person's daemon owns
@@ -69,7 +70,7 @@ func (p microsoftPin) env() map[string]string {
 	return map[string]string{microsoftUsernameEnv: p.username}
 }
 
-var microsoftAreaName = regexp.MustCompile(`^ms([0-9]*)-(mail|calendar|contacts|files|admin)$`)
+var microsoftAreaName = regexp.MustCompile(`^ms([0-9]*)-(mail|calendar|contacts|files|admin|teams)$`)
 
 // microsoftAreaEntryName is an account's entry for one area; index 1 is
 // the plain prefix.
@@ -174,20 +175,60 @@ type microsoftServer struct {
 // configured says whether any entry of the account exists.
 func (s microsoftServer) configured() bool { return len(s.areas) > 0 || len(s.old) > 0 }
 
-// filesOnly says whether the registration is the files area alone: the
-// record of a sign-in whose mailbox probe found no mailbox in the
-// organisation (microsoftProbeMailbox), as a B2B guest usually has none.
+// filesOnly says whether the registration is the files area, with or
+// without Teams, and no mail: the record of a sign-in whose mailbox probe
+// found no mailbox in the organisation (probeMailbox), as a B2B guest
+// usually has none.
 func (s microsoftServer) filesOnly() bool {
-	return len(s.old) == 0 && len(s.areas) == 1 && s.areas["files"] != ""
+	if len(s.old) > 0 || s.areas["files"] == "" {
+		return false
+	}
+	return len(s.areas) == 1 || len(s.areas) == 2 && s.areas["teams"] != ""
 }
 
-// microsoftRegisteredAreas are the areas a registration writes: all five,
-// or the files area alone for a connection without a mailbox.
-func microsoftRegisteredAreas(filesOnly bool) []string {
-	if filesOnly {
-		return []string{"files"}
+// guestTeams says whether a files-only registration also has its teams
+// area: the record of a sign-in whose chats probe found the account's
+// chats readable (probeChats).
+func (s microsoftServer) guestTeams() bool {
+	return s.filesOnly() && s.areas["teams"] != ""
+}
+
+// microsoftRegisteredAreas are the areas a registration writes: the five of
+// a mailbox, or the files area alone for a connection without one, and the
+// teams area when the allowed scopes read Teams messages, for a connection
+// without a mailbox only when its sign-in found its chats (guestTeams).
+func microsoftRegisteredAreas(allowed string, filesOnly, guestTeams bool) []string {
+	teams := microsoftTeamsReach(microsoftGranted(strings.Fields(allowed))) && (!filesOnly || guestTeams)
+	var out []string
+	for _, area := range msmcp.AreaNames() {
+		switch {
+		case area == "teams":
+			if teams {
+				out = append(out, area)
+			}
+		case !filesOnly || area == "files":
+			out = append(out, area)
+		}
 	}
-	return msmcp.AreaNames()
+	return out
+}
+
+// microsoftFreeAreas drops the teams area from areas when its name under
+// the account's prefix is another entry's: an entry the person or another
+// tool wrote under that name (a Teams server of their own, say) is never
+// replaced, and it must not stop the account's other areas either, since
+// the teams area arrived after the prefix was chosen.
+func microsoftFreeAreas(env Env, servers map[string]json.RawMessage, s microsoftServer, address string, areas []string) []string {
+	if s.index == 0 || s.areas["teams"] != "" || !slices.Contains(areas, "teams") {
+		return areas
+	}
+	want := folded(microsoftAreaEntryName(s.index, "teams"))
+	for name, raw := range servers {
+		if folded(name) == want && !microsoftOwnsServer(env, raw, address) {
+			return slices.DeleteFunc(slices.Clone(areas), func(a string) bool { return a == "teams" })
+		}
+	}
+	return areas
 }
 
 // names are every entry of the account.
@@ -277,6 +318,7 @@ var microsoftAreaDescriptions = map[string]string{
 	"contacts": "Outlook contacts of %s: find, add and update people.",
 	"files":    "OneDrive and SharePoint files of %s: search, browse and download; with a write grant, upload files, create folders, move, rename and copy. Deleting and sharing ask permission in Habitat's browser conversations.",
 	"admin":    "Arranging the Outlook mailbox of %s: create, rename or delete mail folders, calendars and contact folders; calendar sharing; Focused Inbox. Only when the person asks to arrange the mailbox.",
+	"teams":    "Microsoft Teams chats and channel messages of %s: search, read chats and the channels of the person's teams; with a send grant, send into an existing chat or channel, each send asking permission in Habitat's browser conversations.",
 }
 
 // microsoftDescribed is how an entry's description names the connection:
@@ -325,14 +367,15 @@ func microsoftAreaEntry(env Env, relay string, app MicrosoftApp, key, allowed st
 	}
 }
 
-// microsoftAreasCurrent says whether the account has its area entries (all
-// five, or the files area alone when filesOnly) exactly as this release
-// writes them, and nothing of an earlier form.
-func microsoftAreasCurrent(env Env, servers map[string]json.RawMessage, s microsoftServer, app MicrosoftApp, key, allowed string, pin microsoftPin, filesOnly bool) bool {
-	if len(s.old) > 0 || len(s.areas) != len(microsoftRegisteredAreas(filesOnly)) || env.Relay == "" {
+// microsoftAreasCurrent says whether the account has its area entries
+// (microsoftRegisteredAreas) exactly as this release writes them, and
+// nothing of an earlier form.
+func microsoftAreasCurrent(env Env, servers map[string]json.RawMessage, s microsoftServer, app MicrosoftApp, key, allowed string, pin microsoftPin, filesOnly, guestTeams bool) bool {
+	areas := microsoftFreeAreas(env, servers, s, key, microsoftRegisteredAreas(allowed, filesOnly, guestTeams))
+	if len(s.old) > 0 || len(s.areas) != len(areas) || env.Relay == "" {
 		return false
 	}
-	for _, area := range microsoftRegisteredAreas(filesOnly) {
+	for _, area := range areas {
 		if s.areas[area] == "" {
 			return false
 		}
@@ -392,10 +435,11 @@ func writePiServers(ctx context.Context, env Env, kind string, root, servers map
 // current application's environment and pin, and removes any entry of an
 // earlier form, in one atomic rewrite of mcp.json. filesOnly writes the
 // files area alone, for a connection without a mailbox: an agent offered
-// mail tools that can only fail is worse off than one offered none. The
-// prefix stays the one chosen for five, so the connection gains its other
-// areas under the same names once a sign-in finds a mailbox.
-func microsoftRegister(ctx context.Context, env Env, app MicrosoftApp, address, allowed string, pin microsoftPin, filesOnly bool) error {
+// mail tools that can only fail is worse off than one offered none; it gets
+// the teams area only when guestTeams. The prefix stays the one chosen for
+// all six, so the connection gains its other areas under the same names
+// once a sign-in finds a mailbox, or a grant Teams.
+func microsoftRegister(ctx context.Context, env Env, app MicrosoftApp, address, allowed string, pin microsoftPin, filesOnly, guestTeams bool) error {
 	if env.Relay == "" || !filepath.IsAbs(env.Relay) || !validMicrosoftAccount(address) || !pin.valid() {
 		return ToolFailed
 	}
@@ -418,7 +462,8 @@ func microsoftRegister(ctx context.Context, env Env, app MicrosoftApp, address, 
 	// A kept prefix is checked again: any of the names written, or a name
 	// Pi folds onto one of them, that is not the account's own is never
 	// overwritten.
-	for _, area := range microsoftRegisteredAreas(filesOnly) {
+	areas := microsoftFreeAreas(env, servers, s, address, microsoftRegisteredAreas(allowed, filesOnly, guestTeams))
+	for _, area := range areas {
 		want := microsoftAreaEntryName(s.index, area)
 		for name, raw := range servers {
 			if folded(name) == folded(want) && !microsoftOwnsServer(env, raw, address) {
@@ -429,7 +474,7 @@ func microsoftRegister(ctx context.Context, env Env, app MicrosoftApp, address, 
 	for _, name := range s.names() {
 		delete(servers, name)
 	}
-	for _, area := range microsoftRegisteredAreas(filesOnly) {
+	for _, area := range areas {
 		servers[microsoftAreaEntryName(s.index, area)], _ = json.Marshal(microsoftAreaEntry(env, env.Relay, app, address, allowed, pin, area))
 	}
 	return writePiServers(ctx, env, "register", root, servers)
@@ -606,6 +651,9 @@ func sameEnv(a, b map[string]string) bool {
 func microsoftAllowedValid(allowed string) bool {
 	known := map[string]bool{"User.Read": true}
 	for _, s := range []string{"Mail.ReadWrite", "Mail.Read", "Mail.Send", "Calendars.ReadWrite", "Calendars.Read", "Contacts.ReadWrite", "Contacts.Read", "Files.ReadWrite.All", "Files.Read.All", "Sites.ReadWrite.All", "Sites.Read.All"} {
+		known[s] = true
+	}
+	for _, s := range microsoftTeamsScopeNames {
 		known[s] = true
 	}
 	fields := strings.Fields(allowed)

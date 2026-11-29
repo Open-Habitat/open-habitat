@@ -77,6 +77,9 @@ type microsoftNative struct {
 	// sign-in's mailbox probe found no mailbox. Mail, calendar and contacts
 	// are then not the connection's services, whatever the grant says.
 	mcpFilesOnly bool
+	// mcpGuestTeams: a files-only registration that also has the teams
+	// area, because the sign-in found the account's chats readable.
+	mcpGuestTeams bool
 }
 
 // client is the application the configs were signed in with.
@@ -263,10 +266,11 @@ func microsoftReadNative(env Env, key string) (microsoftNative, error) {
 	} else {
 		n.mcpAllowed = server.Env[microsoftAllowedEnv]
 		n.mcpFilesOnly = registration.filesOnly()
+		n.mcpGuestTeams = registration.guestTeams()
 	}
 	if n.mcpClient != "" && !n.mcpOutdated() {
 		app := MicrosoftApp{ClientID: n.mcpClient, TenantID: n.mcpTenant}
-		n.mcpReshape = !microsoftAreasCurrent(env, servers, registration, app, key, n.mcpAllowed, n.pin(key), n.mcpFilesOnly)
+		n.mcpReshape = !microsoftAreasCurrent(env, servers, registration, app, key, n.mcpAllowed, n.pin(key), n.mcpFilesOnly, n.mcpGuestTeams)
 	}
 	return n, nil
 }
@@ -310,6 +314,9 @@ func (m *microsoft) Misaligned(env Env, key string) bool {
 		return true
 	}
 	_, _, reason, ok := microsoftAccountApp(env, key, n)
+	if ok && reason == "" && n.mcpClient != "" && n.mcpArgs == nil && env.Relay != "" && m.widened(key, n.mcpAllowed) != "" {
+		return true
+	}
 	return ok && reason == "" && n.mcpOutdated()
 }
 
@@ -348,9 +355,20 @@ func (m *microsoft) Align(ctx context.Context, env Env, key string, stop func())
 		if allowed == "" {
 			allowed = microsoftMCPScopes
 		}
-		return microsoftRegister(ctx, env, MicrosoftApp{ClientID: n.mcpClient, TenantID: n.mcpTenant}, key, allowed, n.pin(key), n.mcpFilesOnly)
+		return microsoftRegister(ctx, env, MicrosoftApp{ClientID: n.mcpClient, TenantID: n.mcpTenant}, key, allowed, n.pin(key), n.mcpFilesOnly, n.mcpGuestTeams)
 	}
 	app, _, reason, ok := microsoftAccountApp(env, key, n)
+	// The tenant has consented to Teams since the connection registered: the
+	// registration gains the Teams scopes, and with a read scope the teams
+	// area, from the grant a check read. The application and tenant are the
+	// connection's own (n's), never moved here.
+	if w := m.widened(key, n.mcpAllowed); ok && reason == "" && n.mcpClient != "" && n.mcpArgs == nil && env.Relay != "" && w != "" {
+		if err := microsoftRegister(ctx, env, MicrosoftApp{ClientID: n.mcpClient, TenantID: n.mcpTenant}, key, w, n.pin(key), n.mcpFilesOnly, n.mcpGuestTeams); err != nil {
+			return err
+		}
+		m.noteGrant(key, w, nil)
+		return nil
+	}
 	if !ok || reason != "" || !n.mcpOutdated() {
 		// A connection that cannot run is shown so (alignedView); nothing
 		// here may move it to another application or tenant.
@@ -372,7 +390,7 @@ func (m *microsoft) Align(ctx context.Context, env Env, key string, stop func())
 	default:
 		return ServerUnreachable
 	}
-	return microsoftRegister(ctx, env, app, key, allowed, n.pin(key), n.mcpFilesOnly)
+	return microsoftRegister(ctx, env, app, key, allowed, n.pin(key), n.mcpFilesOnly, n.mcpGuestTeams)
 }
 
 // alignedView shows a connection that cannot run with the operator's

@@ -47,7 +47,7 @@ func TestMicrosoftMCPArgsPerLevel(t *testing.T) {
 	} {
 		consented := strings.Fields(microsoftLevelScopes[level])
 		allowed := microsoftAllowed(microsoftGranted(consented))
-		if !strings.HasSuffix(allowed, " "+files) {
+		if !strings.Contains(allowed, " "+files+" ") {
 			t.Errorf("%s: allowed %q lacks %q", level, allowed, files)
 		}
 		for _, s := range strings.Fields(allowed) {
@@ -210,7 +210,7 @@ func TestMicrosoftOutdatedRegistrationAligns(t *testing.T) {
 	if n, err := microsoftReadNative(env, address); err != nil || n.mcpOutdated() || !n.mcpReshape {
 		t.Fatalf("current single entry: %+v %v", n, err)
 	}
-	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, outlook+" Files.Read.All", microsoftPin{username: microsoftAddressOf(address)}, false); err != nil {
+	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, address, outlook+" Files.Read.All", microsoftPin{username: microsoftAddressOf(address)}, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if (&microsoft{}).Misaligned(env, address) {
@@ -318,6 +318,32 @@ func TestMicrosoftMCPToolsPinnedServer(t *testing.T) {
 		t.Fatal("no tools/list reply", args)
 		return nil
 	}
+	// Teams: a grant of one read scope offers that half's reads and search,
+	// sending needs its send scope, and an organisation that consented
+	// before Teams messages (the names of teams alone) gets none of the
+	// message tools. list-chat-members runs on Chat.Read (the build's patch;
+	// the server's own ChatMember.Read needs an administrator).
+	for _, c := range []struct {
+		scopes          string
+		offered, absent []string
+	}{
+		{"User.Read Team.ReadBasic.All Channel.ReadBasic.All", nil, append([]string{"list-chats", "list-chat-messages", "list-channel-messages", "list-chat-members", "search-query"}, microsoftTeamsSendTools...)},
+		{"User.Read Chat.Read", []string{"list-chats", "get-chat", "list-chat-members", "list-chat-messages", "get-chat-message", "search-query"}, append([]string{"list-channel-messages"}, microsoftTeamsSendTools...)},
+		{"User.Read Team.ReadBasic.All Channel.ReadBasic.All ChannelMessage.Read.All", []string{"list-joined-teams", "list-team-channels", "list-channel-messages", "list-channel-message-replies", "search-query"}, append([]string{"list-chat-messages"}, microsoftTeamsSendTools...)},
+		{"User.Read Chat.Read ChatMessage.Send", []string{"send-chat-message"}, []string{"send-channel-message", "reply-to-channel-message"}},
+	} {
+		offered := tools(microsoftMCPArgs(c.scopes))
+		for _, name := range c.offered {
+			if !slices.Contains(offered, name) {
+				t.Errorf("%s: %s not offered", c.scopes, name)
+			}
+		}
+		for _, name := range c.absent {
+			if slices.Contains(offered, name) {
+				t.Errorf("%s: %s offered", c.scopes, name)
+			}
+		}
+	}
 	// Either broad write grant suffices; neither a read-only nor an absent
 	// files grant exposes any mutator, regardless of the application name.
 	for _, scopes := range []string{"Files.ReadWrite.All", "Sites.ReadWrite.All", "Files.Read.All Sites.Read.All", "User.Read"} {
@@ -353,6 +379,17 @@ func TestMicrosoftMCPToolsPinnedServer(t *testing.T) {
 				t.Errorf("%s: excluded tool %s offered", level, name)
 			}
 		}
+		// Every level reads Teams; only the full one sends.
+		for _, name := range microsoftTeamsTools {
+			if !slices.Contains(offered, name) {
+				t.Errorf("%s: Teams tool %s not offered", level, name)
+			}
+		}
+		for _, name := range microsoftTeamsSendTools {
+			if want := level == LevelFull; slices.Contains(offered, name) != want {
+				t.Errorf("%s: Teams send tool %s offered = %v, want %v", level, name, !want, want)
+			}
+		}
 		// Every tool the account's level offers sits in an area (ADR 0039);
 		// only the sign-in tools are in none.
 		for _, name := range offered {
@@ -368,7 +405,9 @@ func TestMicrosoftMCPToolsPinnedServer(t *testing.T) {
 		// The Outlook surface is what the earlier preset arguments gave, plus
 		// two reads: organisation mode adds free/busy (get-schedule), and the
 		// scope-free get-download-url fails without a files grant.
-		outlook := microsoftAllowed(microsoftGranted(slices.DeleteFunc(slices.Clone(consented), func(s string) bool { return strings.HasPrefix(s, "Files.") || strings.HasPrefix(s, "Sites.") })))
+		outlook := microsoftAllowed(microsoftGranted(slices.DeleteFunc(slices.Clone(consented), func(s string) bool {
+			return strings.HasPrefix(s, "Files.") || strings.HasPrefix(s, "Sites.") || slices.Contains(microsoftTeamsScopeNames, s)
+		})))
 		before := append(tools([]string{"--preset", "mail,calendar,contacts", "--allowed-scopes", outlook}), "get-download-url", "get-schedule")
 		before = slices.DeleteFunc(before, func(n string) bool { return slices.Contains(microsoftExcludedOutlookTools, n) })
 		slices.Sort(before)

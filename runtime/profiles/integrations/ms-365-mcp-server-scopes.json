@@ -37,7 +37,11 @@
     },
     "search-query": {
       "from": {"workScopes": ["Mail.Read", "Calendars.Read", "Files.Read.All", "People.Read", "Sites.Read.All", "Chat.Read", "ChannelMessage.Read.All"]},
-      "to": {"workScopes": [["Files.ReadWrite.All"], ["Files.Read.All"], ["Sites.ReadWrite.All"], ["Sites.Read.All"]]}
+      "to": {"workScopes": [["Files.ReadWrite.All"], ["Files.Read.All"], ["Sites.ReadWrite.All"], ["Sites.Read.All"], ["Chat.Read"], ["ChannelMessage.Read.All"]]}
+    },
+    "list-chat-members": {
+      "from": {"workScopes": ["ChatMember.Read"]},
+      "to": {"workScopes": [["Chat.Read"]]}
     },
     "search-onedrive-files": {
       "from": {"scopes": ["Files.Read"]},

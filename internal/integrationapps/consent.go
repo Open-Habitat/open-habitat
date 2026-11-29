@@ -8,29 +8,47 @@ import (
 // The Graph permissions of the Microsoft levels' applications: what an
 // administrator consents to for each level, and what a sign-in's grant is
 // shown against. MicrosoftFilesScopes and MicrosoftOutlookScopes together
-// with MicrosoftTeamsScopes are the full level.
+// with MicrosoftTeamsScopes, MicrosoftTeamsReadScopes and
+// MicrosoftTeamsSendScopes are the full level.
 const (
 	MicrosoftFilesScopes   = "openid profile User.Read offline_access Files.ReadWrite.All Sites.ReadWrite.All"
 	MicrosoftOutlookScopes = "User.Read Mail.ReadWrite Mail.Send Calendars.ReadWrite Contacts.ReadWrite"
-	// MicrosoftTeamsScopes let the folder step of earlier releases offer the
-	// libraries of the person's teams and channels. Nothing reads those
-	// lists now that agents search instead; they stay in each level's
-	// consent because dropping them changes the application an operator
-	// sets up in Entra, which is a decision of its own.
+	// MicrosoftTeamsScopes list the person's teams and channels by name,
+	// which is how the agent finds a channel to read.
 	MicrosoftTeamsScopes = "Team.ReadBasic.All Channel.ReadBasic.All"
+	// MicrosoftTeamsReadScopes read the person's chats and the channel
+	// messages of the teams they belong to, on every level: a level says
+	// what may leave the account, not which services are visible.
+	// ChannelMessage.Read.All always needs an administrator's consent.
+	MicrosoftTeamsReadScopes = "Chat.Read ChannelMessage.Read.All"
+	// MicrosoftTeamsSendScopes send into an existing chat and post or reply
+	// in a channel, as the person. Only the full level has them: a Teams
+	// message goes out in the person's name as mail does, so the level
+	// without sending leaves out both.
+	MicrosoftTeamsSendScopes = "ChatMessage.Send ChannelMessage.Send"
 )
+
+// microsoftTeamsMessageScopes are what a consent link leaves out when the
+// administrator approves a level without Teams messages.
+var microsoftTeamsMessageScopes = map[string]bool{}
+
+func init() {
+	for _, s := range strings.Fields(MicrosoftTeamsReadScopes + " " + MicrosoftTeamsSendScopes) {
+		microsoftTeamsMessageScopes[s] = true
+	}
+}
 
 // MicrosoftLevelScopes are the permissions each level's application has, by
 // level name. nosend is the full level without Mail.Send, the one permission
 // that sends mail. drafts sends nothing: mail is drafted, calendars and files
 // only read, since an event sends invitations and a file grant can create a
-// public sharing link. Every level lists the person's teams and channels by
-// name, which changes nothing.
+// public sharing link. Every level reads Teams chats and channel messages;
+// only the full level sends them.
 var MicrosoftLevelScopes = map[string]string{
-	"full":   MicrosoftFilesScopes + " " + MicrosoftOutlookScopes + " " + MicrosoftTeamsScopes,
-	"nosend": "openid profile offline_access User.Read Files.ReadWrite.All Sites.ReadWrite.All Mail.ReadWrite Calendars.ReadWrite Contacts.ReadWrite " + MicrosoftTeamsScopes,
-	"drafts": "openid profile offline_access User.Read Files.Read.All Sites.Read.All Mail.ReadWrite Calendars.Read Contacts.Read " + MicrosoftTeamsScopes,
-	"read":   "openid profile offline_access User.Read Files.Read.All Sites.Read.All Mail.Read Calendars.Read Contacts.Read " + MicrosoftTeamsScopes,
+	"full":   MicrosoftFilesScopes + " " + MicrosoftOutlookScopes + " " + MicrosoftTeamsScopes + " " + MicrosoftTeamsReadScopes + " " + MicrosoftTeamsSendScopes,
+	"nosend": "openid profile offline_access User.Read Files.ReadWrite.All Sites.ReadWrite.All Mail.ReadWrite Calendars.ReadWrite Contacts.ReadWrite " + MicrosoftTeamsScopes + " " + MicrosoftTeamsReadScopes,
+	"drafts": "openid profile offline_access User.Read Files.Read.All Sites.Read.All Mail.ReadWrite Calendars.Read Contacts.Read " + MicrosoftTeamsScopes + " " + MicrosoftTeamsReadScopes,
+	"read":   "openid profile offline_access User.Read Files.Read.All Sites.Read.All Mail.Read Calendars.Read Contacts.Read " + MicrosoftTeamsScopes + " " + MicrosoftTeamsReadScopes,
 }
 
 // MicrosoftSectionLevel is the level a Microsoft section's application
@@ -54,6 +72,14 @@ func MicrosoftSectionLevel(section string) string {
 // permissions for the application. The tenant is the organisation's GUID,
 // so the link can only be approved there. An unknown level is the full one.
 func MicrosoftConsentURL(tenant, client, level string) string {
+	return MicrosoftConsentURLOf(tenant, client, level, true)
+}
+
+// MicrosoftConsentURLOf is MicrosoftConsentURL with or without the Teams
+// message scopes. The v2 admin-consent endpoint grants exactly what the link
+// names, so an organisation that will not let agents read Teams approves
+// mail and files alone, and its people's cards show Teams as not approved.
+func MicrosoftConsentURLOf(tenant, client, level string, teams bool) string {
 	scopes, ok := MicrosoftLevelScopes[level]
 	if !ok {
 		scopes = MicrosoftLevelScopes["full"]
@@ -62,7 +88,7 @@ func MicrosoftConsentURL(tenant, client, level string) string {
 	var named []string
 	seen := map[string]bool{}
 	for _, s := range strings.Fields(scopes) {
-		if !identity[s] && !seen[s] {
+		if !identity[s] && !seen[s] && (teams || !microsoftTeamsMessageScopes[s]) {
 			named, seen[s] = append(named, s), true
 		}
 	}

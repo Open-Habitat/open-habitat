@@ -187,11 +187,11 @@ func TestMicrosoftNarrowerGrantConnectsAndLimitsOutlook(t *testing.T) {
 	verify, _ := json.Marshal(map[string]any{"state": "ok", "scopes": strings.Fields(strings.ReplaceAll(scopes, "https://graph.microsoft.com/", ""))})
 	os.WriteFile(filepath.Join(env.Home, "mcp-status-result"), verify, 0600)
 	services, grant := m.CheckGrant(context.Background(), env, address)
-	want := map[string]Access{"onedrive": AccessNone, "sharepoint": AccessNone, "mail": AccessDrafts, "calendar": AccessRead, "contacts": AccessFull}
+	want := map[string]Access{"onedrive": AccessNone, "sharepoint": AccessNone, "mail": AccessDrafts, "calendar": AccessRead, "contacts": AccessFull, "teams": AccessNone}
 	if got := accessOf(services); !maps(got, want) {
 		t.Fatalf("access %v", got)
 	}
-	if grant == nil || !slices.Equal(grant.NotGranted, []string{"Calendars.ReadWrite", "Channel.ReadBasic.All", "Files.ReadWrite.All", "Mail.Send", "Sites.ReadWrite.All", "Team.ReadBasic.All"}) || slices.Contains(grant.Granted, "openid") {
+	if grant == nil || !slices.Equal(grant.NotGranted, []string{"Calendars.ReadWrite", "Channel.ReadBasic.All", "ChannelMessage.Read.All", "ChannelMessage.Send", "Chat.Read", "ChatMessage.Send", "Files.ReadWrite.All", "Mail.Send", "Sites.ReadWrite.All", "Team.ReadBasic.All"}) || slices.Contains(grant.Granted, "openid") {
 		t.Fatalf("%+v", grant)
 	}
 
@@ -199,7 +199,7 @@ func TestMicrosoftNarrowerGrantConnectsAndLimitsOutlook(t *testing.T) {
 	// and no file rows for an account without roots.
 	os.WriteFile(filepath.Join(env.Home, "mcp-status-result"), []byte(`{"state":"unreachable"}`), 0600)
 	services, grant = m.CheckGrant(context.Background(), env, address)
-	if grant != nil || len(services) != 3 || services[0].Access != "" {
+	if grant != nil || len(services) != 4 || services[0].Access != "" {
 		t.Fatalf("%+v %v", grant, services)
 	}
 

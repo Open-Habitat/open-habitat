@@ -21,7 +21,7 @@ func Command(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return exit
 	}
 	if len(args) != 5 || args[0] != "microsoft" || args[1] != "--account" || args[3] != "--area" || strings.TrimSpace(args[2]) == "" || AreaTools(args[4]) == nil {
-		return fail("usage", "expected mcp-relay microsoft --account ADDRESS --area mail|calendar|contacts|files|admin", 1)
+		return fail("usage", "expected mcp-relay microsoft --account ADDRESS --area mail|calendar|contacts|files|admin|teams", 1)
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" || os.Geteuid() <= 0 {

@@ -41,7 +41,7 @@ func appendLine(path, line string) {
 	}
 }
 
-var fakeTools = []string{"list-folder-files", "search-query", "delete-mail-folder", "send-mail", "list-mail-folders", "login", "list-accounts"}
+var fakeTools = []string{"list-folder-files", "search-query", "delete-mail-folder", "send-mail", "list-mail-folders", "send-chat-message", "login", "list-accounts"}
 
 func fakeServer(dir string) {
 	account := os.Getenv("FAKE_ACCOUNT")
@@ -361,7 +361,7 @@ func TestOneChildFilteredAreas(t *testing.T) {
 		}
 	}
 	wg.Wait()
-	want := map[string][]string{"files": {"list-folder-files", "search-query"}, "mail": {"send-mail", "list-mail-folders"}, "admin": {"delete-mail-folder", "list-mail-folders"}, "calendar": nil, "contacts": nil}
+	want := map[string][]string{"files": {"list-folder-files", "search-query"}, "mail": {"send-mail", "list-mail-folders"}, "admin": {"delete-mail-folder", "list-mail-folders"}, "teams": {"search-query", "send-chat-message"}, "calendar": nil, "contacts": nil}
 	for area, names := range want {
 		slices.Sort(names)
 		if !slices.Equal(listings[area], names) {
@@ -374,6 +374,9 @@ func TestOneChildFilteredAreas(t *testing.T) {
 	files := h.dial("a@example.test", "files")
 	if m := files.call(1, "delete-mail-folder", map[string]any{}); errMessage(m) != errUnknownTool.Message {
 		t.Fatalf("files area ran an admin tool: %s", m)
+	}
+	if m := files.call(4, "send-chat-message", map[string]any{}); errMessage(m) != errUnknownTool.Message {
+		t.Fatalf("files area sent a Teams message: %s", m)
 	}
 	if m := files.call(2, "login", map[string]any{}); errMessage(m) != errUnknownTool.Message {
 		t.Fatalf("sign-in tool callable: %s", m)

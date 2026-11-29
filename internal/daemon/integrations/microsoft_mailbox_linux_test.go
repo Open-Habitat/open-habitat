@@ -270,7 +270,7 @@ func TestMicrosoftFilesOnlyKeepsItsPrefix(t *testing.T) {
 	env := microsoftEnv(t)
 	name, _ := mailboxSignIn(t, env, microsoftMailGrant, inboxGuest, "")
 	other := "other@example.test~" + testTenant
-	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, other, "User.Read", microsoftPin{username: "other@example.test"}, false); err != nil {
+	if err := microsoftRegister(context.Background(), env, *env.Config.Microsoft, other, "User.Read", microsoftPin{username: "other@example.test"}, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if s, _, _ := microsoftServerOf(env, other); s.areas["mail"] != "ms2-mail" {
