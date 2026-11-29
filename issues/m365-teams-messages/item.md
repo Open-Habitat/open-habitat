@@ -3,7 +3,7 @@ created: 2026-11-10
 updated: 2026-11-29
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: high
 provenance: other
 provenance_detail: Jari 10.11.2026, Contoso pilot; split from m365-teams-files-and-messages direction 2
