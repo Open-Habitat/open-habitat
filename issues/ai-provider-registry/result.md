@@ -129,3 +129,89 @@ alueen tiedon (ylläpitäjän asetus, myöhempi kierros), joka muuttaa
 Tarkistus: `check.mjs` 668 tarkistusta (kolme suuntaa × neljä tilannetta,
 1440 ja 390, vaalea ja tumma, vuorovaikutukset 1440 vaaleana). Kuvat:
 `/var/tmp/agent-keep/ai-provider-registry/round-2/` (ei repossa).
+
+## Kierros 3 (29.11.2026): mallivalitsin
+
+Prototyyppi: `design-system/prototypes/rounds/2026-11-29-ai-palveluntarjoajat-3/`
+(rakennus ja tarkistus kierroksen `NOTES.md`:ssä). Vain tämä pinta: uuden
+keskustelun kentän mallivalitsin. Tilanteet: muutama kytketty (ChatGPT-tilaus,
+GLM Coding Plan Manner-Kiinassa, DeepSeek-avain), monta kytketty (yhdeksän
+reittiä), ei mitään kytketty, palvelin Manner-Kiinassa ja Manner-Kiina ilman
+kytkentöjä.
+
+**Pi:n tilauskirjautumiset** ([research.md](research.md), "Pi:n
+tilauskirjautumiset"): kiinnitetty Pi 1.5.2 tarjoaa laitekoodikirjautumisen
+sekä Kimi Codelle (`kimi-coding`) että SuperGrokille / X Premiumille (`xai`).
+Jarin säännön mukaan molemmat ovat nyt *kirjaudu tilauksella* -reittejä kuten
+ChatGPT; Kimin vuorovaikutteisen käytön raja ja xAI:n huomautus näkyvät reitin
+kohdalla. Tämä muuttaa kierroksen 2 Pikavalintoja: Kimi Code ei ole enää
+"Tilaus avaimella" vaan kirjautuminen (avain jää vaihtoehdoksi), ja SuperGrok
+tulee Tilauksiin. Pi pitää yhden tunnuksen tarjoaja-id:tä kohden, joten
+SuperGrok-kirjautuminen ja xAI-avain ovat toisensa poissulkevia (molemmat
+`xai`), samoin Kimi Code -kirjautuminen ja -avain.
+
+**Kaikissa suunnissa samat:** vain kytketyt reitit, Pikavalintojen ryhmissä
+(Tilaukset, API-avaimet) ja järjestyksessä; alue ja paketti reitin nimen
+alla; Manner-Kiinan palvelimella yhdysvaltalainen reitti ryhmänsä lopussa
+pois käytöstä tekstillä "Ei toimi tältä palvelimelta"; ajattelutaso, Valitse,
+Muuta oletusmallia ja uutena Lisää tilaus tai avain. Kun mitään ei ole
+kytketty, pilleri sanoo "Ei mallia", Lähetä on pois käytöstä syyn kanssa ja
+valitsin näyttää Pikavalintojen painikkeet, joista kukin avaisi sen kytkennän
+Tekoäly-asetuksissa; Manner-Kiinassa yhdysvaltalaiset ovat taitettuina.
+
+**Akseli: miten reitti ja malli valitaan, kun reittejä on kymmenkunta.**
+
+1. **Reitti ensin:** nykyisen viisikohtaisen painikerivin paikalla yksi
+   Palveluntarjoaja-kenttä, joka avaa kytketyt reitit ryhmiteltyinä; alla vain
+   valitun reitin mallit.
+2. **Yksi lista:** ei reitin valintaa; kaikkien kytkettyjen reittien mallit
+   yhdessä listassa reittien otsikoiden alla, avautuu valitun mallin kohdalta.
+3. **Kaksi palstaa:** leveämpi ikkuna, reitit vasemmalla aina näkyvissä ja
+   valitun reitin mallit oikealla; puhelimessa reitit ja mallit ovat kaksi
+   peräkkäistä näkymää.
+
+**Suositus: Yksi lista.** Useimmilla on yhdestä kolmeen reittiä, ja silloin
+lista on lyhyt ja malli valitaan yhdellä painalluksella ilman välivaihetta.
+Se on sama rakenne kuin Pikavalintojen sivulla (samat ryhmät, sama järjestys,
+reitti otsikkona), joten henkilö tunnistaa asetuksissa kytkemänsä. Hinta:
+yhdeksällä reitillä lista on pitkä ja vierittyy. Reitti ensin pitää ikkunan
+pienenä mutta piilottaa muut reitit kentän taakse (reitin vaihto on kaksi
+painallusta lisää); Kaksi palstaa näyttää kaiken, mutta 640 pikselin ikkuna
+peittää keskustelun ja puhelimessa siinä on taaksepäin-vaihe.
+
+**Mitä näkymä olettaa hostilta:** mallilistan, jossa jokaisella mallilla on
+Pi:n tarjoaja-id ja jonka reitit rekisteri osaa nimetä, ryhmitellä ja
+järjestää (reitti, maksutapa, alue, paketti, Yhdysvaltain palvelu kyllä/ei);
+palvelimen alueen tiedon; ja tiedon siitä, onko `xai`- tai
+`kimi-coding`-tunnus kirjautuminen vai avain, jotta reitti nimetään oikein.
+
+**Kysymykset Jarille:**
+
+1. Mikä suunta: Reitti ensin, Yksi lista vai Kaksi palstaa? Suositus Yksi lista.
+2. SuperGrok-kirjautuminen ja xAI-avain (samoin Kimi Code -kirjautuminen ja
+   -avain) eivät voi olla Pi:ssä yhtä aikaa. Riittääkö "jompikumpi", vai
+   pitääkö rekisterin antaa toiselle oma tarjoaja-id (arkkitehtuurimuutos)?
+3. Sama malli voi tulla kahta reittiä (Claude Opus tilauksella ja
+   Anthropic-avaimella). Kentän pilleri näyttää nyt vain mallin nimen;
+   näytetäänkö siinä myös reitin merkki?
+
+**Päätökset myöhempää tarkistusta varten:**
+
+- *Kimi Code* kytketään Pi:n kirjautumisella, avain saman reitin
+  vaihtoehtona. Vaihtoehto: vain avain (kierroksen 2 linja), jos Kimin
+  ohjeiden "avain kolmansille työkaluille" painaa enemmän kuin Pi:n tuki.
+- *Pilleri ennallaan* (tuotannon `ModelChip`, ei reitin merkkiä), koska
+  valitsin näyttää reitin. Kysymys 3 avaa tämän.
+- *Yhdysvaltalainen reitti Manner-Kiinan palvelimella* näkyy valitsimessa
+  pois käytöstä eikä piiloudu, kuten kierroksen 2 asetussivulla.
+- *Tyhjän valitsimen painikkeet* vievät Tekoäly-asetuksiin kyseiseen
+  kytkentään eivätkä avaa kytkentää valitsimen sisällä, jotta kytkentä on
+  yhdessä paikassa. Vaihtoehto: sama ikkuna suoraan kentän päältä.
+- *Mallien kuvaukset* ovat tuotannon (vain Claude- ja GPT-perheille);
+  kiinalaisille malleille ei keksitty kuvauksia ennen laatuarviota.
+- *Kierroksen hakemisto* on `…-3`, koska kierros 2 oli jo
+  `2026-11-29-ai-palveluntarjoajat-2`.
+
+Tarkistus: `check.mjs` 890 tarkistusta (kolme suuntaa × viisi tilannetta, 1440 ja 390,
+vaalea ja tumma, vuorovaikutukset 1440 vaaleana ja puhelimen taaksepäin-vaihe).
+Kuvat: `/var/tmp/agent-keep/ai-provider-registry/round-3/` (ei repossa).

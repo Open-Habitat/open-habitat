@@ -269,6 +269,48 @@ Unix-käyttäjänä, hänen omilla tunnuksillaan) käyttää näitä tilauksia?
   API-avaimena ja näkymä kertoo syyn. Avautuu, jos xAI lisää Pi:n (tai
   Habitatin) listalleen tai sen ehdot sallivat toisen ohjelman asiakkaan.
 
+## Pi:n tilauskirjautumiset: Kimi Code ja SuperGrok (29.11.2026, kierros 3)
+
+Jarin päätös 29.11.2026: jos Pi itse tarjoaa palvelulle tilauskirjautumisen,
+Habitat voi sallia sen. Kysymys oli, tarjoaako kiinnitetty Pi sellaisen Kimi
+Codelle tai SuperGrokille / xAI:lle.
+
+- **Vastaus: kumpaankin.** `runtime/core/package.json` kiinnittää
+  `@earendil-works/pi-coding-agent@1.5.2`, ja lukitustiedosto
+  `@earendil-works/pi-ai@1.5.2`. Luettu npm-paketeista 29.11.2026:
+  - `pi-ai/dist/providers/kimi-coding.js`: tarjoaja `kimi-coding` ("Kimi For
+    Coding", `https://api.kimi.com/coding/v1`) tuntee avaimen
+    (`KIMI_API_KEY`) ja OAuthin `name: "Kimi Code (subscription)"`,
+    `isSubscription: true`, `loginLabel: "Sign in with Kimi Code"`.
+    Virta on `pi-ai/dist/auth/oauth/kimi-coding.js`: RFC 8628
+    -laitekoodi `auth.kimi.com`:ia vasten, sama malli kuin ChatGPT-tilauksen
+    `openai-codex`.
+  - `pi-ai/dist/providers/xai.js`: tarjoaja `xai` (`https://api.x.ai/v1`)
+    tuntee avaimen (`XAI_API_KEY`) ja OAuthin `name: "xAI (Grok/X
+    subscription)"`, `isSubscription: true`, `loginLabel: "Sign in with
+    SuperGrok or X Premium"`. Virta on `pi-ai/dist/auth/oauth/xai.js`:
+    laitekoodi `auth.x.ai`:ia vasten.
+  - Pi:n oma ohje (`pi-coding-agent/docs/providers.md`, "Authenticate
+    interactively") ohjaa näihin `/login`-komennolla, ja tallentaa
+    tunnuksen `auth.json`:iin.
+- **Sovellettu:** Kimi Code ja SuperGrok ovat Habitatissa *kirjaudu
+  tilauksella* -reittejä Pi:n omalla laitekoodikirjautumisella, kuten
+  ChatGPT. Ehtojen tarkistuksen huomiot jäävät näkyviin: Kimi Code on Kimin
+  ehtojen mukaan vain omaan vuorovaikutteiseen käyttöön, ja xAI ei nimeä
+  Pi:tä tilauskirjautumisen työkaluksi, xAI voi rajata OAuthin osaan
+  tasoista, ja kiintiö on yhteinen Grok-chatin kanssa. Kimi Coden avain
+  (`sk-kimi-…`) säilyy saman reitin vaihtoehtona.
+- **Rajoite, joka koskee rekisteriä:** Pi tallentaa yhden tunnuksen
+  tarjoaja-id:tä kohden (`pi-coding-agent/dist/core/model-runtime.js`:
+  `auth.get(providerId)?.type === "oauth"`). SuperGrok-kirjautuminen ja
+  xAI:n API-avain ovat siis molemmat `xai`, ja Kimi Code -kirjautuminen ja
+  -avain molemmat `kimi-coding`: henkilöllä voi olla kerrallaan vain
+  toinen. Mallivalitsimessa reitti on siksi "SuperGrok-tilaus" tai "xAI
+  API" sen mukaan, kumpi tunnus on tallessa, ei molemmat. Jos molemmat
+  halutaan rinnakkain, rekisterin pitää antaa toiselle oma tarjoaja-id
+  (Pi:n `models.json`-alias), mikä on arkkitehtuurikysymys eikä tämän
+  kierroksen asia.
+
 ## Yhteenveto
 
 | Palvelu | Tilaus Habitatissa | Avain | Alue | API-muoto | Kiinasta |
@@ -276,10 +318,10 @@ Unix-käyttäjänä, hänen omilla tunnuksillaan) käyttää näitä tilauksia?
 | OpenAI | ChatGPT (laitekoodi) | `sk-` | – | OpenAI | ei |
 | Anthropic | Claude (silta) | `sk-ant-` | – | Anthropic | ei |
 | Google | ei (ehdot kieltävät) | AI Studio | – | Gemini | ei |
-| xAI | ei (ehdot epäselvät Pi:lle, ks. ehtojen tarkistus) | `xai-` | – | OpenAI Responses | ei |
+| xAI | SuperGrok / X Premium (Pi:n laitekoodi; huomautus ehdoista) | `xai-` | – | OpenAI Responses | ei |
 | DeepSeek | ei tilausta | `sk-` | yksi | OpenAI ja Anthropic | kyllä |
 | GLM (Z.ai) | coding plan avaimena | kyllä | maailma / Kiina | OpenAI | kyllä (Kiinan tili) |
-| Kimi | Kimi Code avaimella (ei laitekoodia) | kyllä (Code tai Moonshot) | maailma / Kiina | OpenAI | kyllä |
+| Kimi | Kimi Code (Pi:n laitekoodi tai avain; vain vuorovaikutteinen käyttö) | kyllä (Code tai Moonshot) | maailma / Kiina | OpenAI | kyllä |
 | MiniMax | M Plan avaimena | kyllä | maailma / Kiina | Anthropic | kyllä |
 | Qwen | Token Plan avaimena (tiimi / henkilö) | kyllä | Singapore / Peking | OpenAI | kyllä |
 
