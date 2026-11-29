@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:conductor-2911/ms-person-restrict
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Microsoft: can a person restrict their own agent below the administrator's consent?
