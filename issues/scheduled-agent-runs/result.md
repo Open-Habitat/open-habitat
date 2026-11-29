@@ -125,6 +125,68 @@ Kysymykset Jarille:
    suositus) vai systemd-ajastin kutakin ajastusta kohden (kierroksen 1
    suositus)? Tämä on arkkitehtuuripäätös ennen toteutusta.
 
+## Kierros 3
+
+Jarin päätös 29.11.2026: kierroksen 2 suunta A, *Lista ja ajot*, on selvästi
+paras, mutta yhden ajon tiedot ovat sekavat. Tämä kierros pitää A:n
+asettelun ja vaihtaa vain sitä, miten yksi ajo näytetään. Prototyyppi:
+`design-system/prototypes/rounds/2026-11-29-ajastetut-ajot-3/` (rakennus ja
+tarkistus sen `NOTES.md`:ssä; `dist/` ei ole versionhallinnassa).
+Tarkistuksen kuvat: `/var/tmp/agent-keep/scheduled-agent-runs/round-3-check/`.
+
+**Akseli: mitä yhden ajon tiedot kertovat ensin ja missä avattu ajo näkyy.**
+
+- **1 · Lause ensin**: ajon rivi on lause, joka alkaa lopputuloksesta
+  ("Valmis: 3 päivitystä, testit vihreinä"), ja sen alla on milloin ja
+  kauanko. Rivi avautuu paikallaan: mitä agentti teki, edellinen ajo ja
+  *Avaa keskustelu*.
+- **2 · Ajokortti**: valittu ajo on kokonainen kortti ajojen yllä (numero,
+  tila, alku, kesto, malli, mitä tehtiin, *Vanhempi* / *Uudempi*). Taulukko on
+  tiivis hakemisto, joka vain valitsee ajon.
+- **3 · Agentin sanoin**: rivillä on agentin oman loppuvastauksen
+  ensimmäinen lause. Ajo avautuu keskustelun esikatseluna ajastuslistan
+  paikalle (puhelimessa koko ruudulle): Open Habitatin rivi ja agentin vastaus.
+
+Suositus on 1: rivi vastaa jo sellaisenaan kysymykseen "miten kävi", ja
+avattu rivi pysyy taulukossa paikallaan, myös puhelimessa. 2 sopii, jos ajoja
+verrataan usein toisiinsa. 3 on lähimpänä natiivia keskustelua, mutta
+epäonnistunut ja väliin jäänyt ajo jäävät siinä ilman agentin sanoja.
+
+Tilat ovat kaikissa samat, mutta kukin suunta sanoo ne omalla tavallaan:
+
+- **Epäonnistui**: syy Habitatin sanoin ("Mallin käyttökiintiö oli täynnä"),
+  "Ajoa ei yritetty uudelleen, eikä agentti ehtinyt tehdä mitään" sekä se,
+  mitä seuraavaksi tapahtui tai tapahtuu. *Aja nyt uudelleen* näkyy vain, kun epäonnistunut ajo on
+  viimeisin. Suunnassa 3 näkyy lisäksi Pi:n oma virheilmoitus.
+- **Jäi väliin**: ajolla ei ole numeroa eikä keskustelua. Rivi kertoo syyn
+  ja nimeää linkkinä sen myöhästyneen ajon, joka tehtiin tilalle.
+- **Myöhässä**: alkuaika on todellinen, ja sen perässä lukee ajastettu aika.
+- **Kysyi sinulta**: kysymys näkyy avatussa ajossa, ja pääpainike on
+  *Vastaa keskustelussa*.
+- **Käynnissä**: kulunut aika päivittyy, ja rivillä tai kortissa näkyy nykyinen
+  vaihe; painike on *Seuraa keskustelua*.
+
+Yhteinen muutos kierrokseen 2 nähden: ajot tulevat ennen ajastuksen tietoja
+ja ohjetta, ja erillinen "Ajo jäi väliin" -palkki on poistettu, koska ajon
+oma rivi kertoo sen.
+
+Näkymä olettaa hostilta kierroksen 2 tietojen lisäksi: ajon päättymisajan
+(`ended_at`) keston laskemiseen, ohitetun ajon viittauksen tilalle tehtyyn
+ajoon sekä keskustelun natiivin otsikon ja yhteenvedon (suunnat 1 ja 2), sen
+viimeisen vastauksen alun (suunta 3) ja käynnissä olevan ajon nykyisen
+vaiheen. Kaikki muu kuin `ended_at` ja ohitetun ajon viittaus tulee
+keskustelusta.
+
+Kysymykset Jarille:
+
+1. Mikä suunnista, 1, 2 vai 3, näyttää yhden ajon parhaiten?
+2. Saako rivin lopputulos olla keskustelun natiivi otsikko ja yhteenveto,
+   vai pitääkö agentin kirjoittaa ajon lopuksi oma yksirivinen tulos
+   (`schedule-run` -tietueeseen)? Jälkimmäinen olisi tarkempi, mutta se olisi
+   toinen tallennettu kuvaus ajosta.
+3. Kierroksen 2 avoimet kysymykset ovat yhä auki: ei Vaarallisten
+   toimintojen kytkintä, ja säilytys `schedules.json` vai systemd-ajastin.
+
 ## Decisions for later review
 
 - **Agent creation is an ordinary capability, no Vaaralliset toiminnot
@@ -163,3 +225,19 @@ Kysymykset Jarille:
   the CLI vocabulary (round 1 allowed hourly in principle). Why: the
   vocabulary has no hourly form, and the UI can describe every schedule in
   words.
+- **Round 3's run outcome line comes from the conversation's native title
+  and recap** (directions 1 and 2) or its last reply (direction 3).
+  Alternative: the agent writes a one-line result into the run record at
+  the end. Why: no second stored description of a run; asked of Jari as
+  round 3's question 2.
+- **A run's duration needs `ended_at` in `schedule-run list`.** Alternative:
+  derive it from the conversation's last message time. Why: the list must
+  not open every conversation to draw a table.
+- **A skipped run names its catch-up run** (`catch_up_run` in the run
+  index). Why: "jäi väliin" alone leaves the reader wondering whether the
+  work was ever done.
+- **Aja nyt uudelleen only on the latest failed run.** Why: retrying an old
+  failure after later runs succeeded means nothing.
+- **Round directory named `…-ajastetut-ajot-3`** although the brief's
+  pattern said `-2`, which is round 2's existing directory; the summary is
+  "Kierros 3" for the same reason.
