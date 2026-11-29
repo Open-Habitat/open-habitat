@@ -9,51 +9,51 @@ import {
   soundStrikes,
 } from "./soundSynth";
 
-// SHA-256 over interleaved 16-bit PCM, as the accepted prototype round
-// (2026-11-21-attention-sounds-4/fingerprints.json) recorded them: the
-// browser plays exactly the sounds Jari chose. A changed fingerprint is a
-// changed sound; update it only with a recipe change made on purpose.
+// SHA-256 over interleaved 16-bit PCM rendered independently by direction A
+// of 2026-11-29-aanet-laatu-2/candidates.mjs. These protect the accepted
+// voicing (register, modes, envelopes and room) across all ten sounds and
+// both lengths. Update only for a deliberate change to the selected sound.
 const accepted: Record<string, string> = {
   "kalimba/short":
-    "cc9f19b32183920dc3661ae7af31a8c03e6d6fc6598a07f70584128c3dc2019f",
+    "442e39f5a7485e175906b6c198e3aca77449dd2d66a2a92c615a20c1927580f5",
   "kalimba/long":
-    "b5523ccd1e2a59dcafd606096a8e7299459d5f7ecfb4839820945d183c8927c0",
+    "1f2c241c70d649f69d0258db53375499ab3839a31de210da0b6a9fcaa10c0470",
   "marimba/short":
-    "87f0a815a1f3dd8178561e932a07e42c6eade66e115a852498c4f0dc8eb946ba",
+    "836754f562c77a72459d743637629763fb3d7d33f699279499347050a7d45444",
   "marimba/long":
-    "14d184b58e89d4b7032068c13cd062a73e7c93b92e6f7e08319d8773d9074469",
+    "8539e504a111a7d7c0f27df1f758c89cc326f759540210ce4b8fed90cf7b49cb",
   "vibrafoni/short":
-    "b515aab3b46ee2c7c7e7bff6614fdcdc4d9cbfffb2a6319b0608d2c907c73aad",
+    "f960f28301de3fc951aa4f7edfd89e135a7cc7b6b4443d5497ca3c75aa82fb70",
   "vibrafoni/long":
-    "16549331e90365670ad26b2605b6ff419ab62bb1422a2661c2c34ea2e17ae4a9",
+    "bd3baa9736bd4a892b0e92aef68f2ed1e1eb4e8df8fbfb1bc14e831fe159eac1",
   "tunnus-puu/short":
-    "6beb9e4ac5805d8018e50d5e6a7f0ab94c2aca6cf8d1072e8a2717f05d51a6b4",
+    "3ab0b09603b953fe6945aadf33db993d7624adc5303490a7b7584e54850f182d",
   "tunnus-puu/long":
-    "cca08e19becb4e4144b180479adcf3640e76558faba3e790be9b2670c93c887c",
+    "e19c280958ba7d5318729eccf87715be19fa0ff5a2016ac47ef621aa74845d5f",
   "pisara/short":
-    "4e4d941b594fe4d17e594c8699e4a1bbc1dac8cfc9ac91277f2c3ddf16580434",
+    "b331e52158853be3fd18ead3faf059d317a9375b03b6dca0fa62a239425165bc",
   "pisara/long":
-    "1e14b28b03572b4c0eec5393797f7d8d047c99d029a72170605703b185dd43a7",
+    "1d48af619fdcf79a29269b059716db29dda22d7c4d6d8711b5c02ee2f4aa03d0",
   "lasit/short":
-    "77a247169baf97add5dfe67cd7c3b93b6e90b8ba50e18a0502c00af40d3885ee",
+    "3840ac5b69811eb5df1f7c9a2bec147b58eb4565ed947d3779b8399479a1b38e",
   "lasit/long":
-    "80417b48c794e93879775e7b2cfdf6aadb5c000d4b7a3722ced95a2b706b3532",
+    "efcdf817ea61ec945c32e009abefeb9893a348be8875ffd3069188b591ce024a",
   "tuulikello/short":
-    "ad1e5b565e8b7d0102239bbf5bb1685f96fd5841296554e7d609556ebe65700f",
+    "56b358d29a7cf67374da1c8b46acad79834f173e0ecde68345338386735a85f4",
   "tuulikello/long":
-    "605cfe87424777fd9f566b96c68f7bd403691e1ddd45cb58301836546facd0b8",
+    "d9c4c56f9642898fa941e267b7579da51846c297958e02853e28b6b9aaaa830c",
   "kuplat/short":
-    "b21f24dbf015d248548a9311d1ae50b56e785a391c369f8e70d29ca4d062accd",
+    "c83d63b44cac39c1dc5d12e31c6c13591430f7964d65db104cf5209950d5961a",
   "kuplat/long":
-    "bf2db0a5187e96a3bbd6d56aa2dd82d79a0d8514d106662d4196c58245e87ce5",
+    "e6f60f282dabfd36d61c122154f6ef216899784c3df1573f7e4b25b061ea7e3c",
   "kulho/short":
-    "6b6921c7d68d5d318cbc040f240aa6bed5701641169400db7c0ca60a99e1a67a",
+    "43de2ed4c0c5aa45868ce11ef25970d08a2adfb9fcb8d643e21fb43aa2e93924",
   "kulho/long":
-    "ebcc9fe095fe314c51fee0796b71d20952f920c53c8345b49ead0a5684068271",
+    "772e46a315a84ff1d19a4d06ae9b50a2e8540942422afd9f925baf3f9a8efab7",
   "jaapuikot/short":
-    "679526c6537cef0dc1a9c29908ab63fd16e01744304a26214f0ac4c4e8f78efb",
+    "c0fc4067a5d81c3d229fb638c0a1cfa785b4977d58bc0c8744b54054670f7433",
   "jaapuikot/long":
-    "711a88ceb473193a020b71cff7266fe8bd2be0cbf94cf9b37866cf90d17f62cc",
+    "35b3977c398c2eb1b8538d3ad9705fb8fadd657daf64bca4e2af3e1e57eb988e",
 };
 
 function fingerprint({

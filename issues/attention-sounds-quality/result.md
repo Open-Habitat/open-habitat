@@ -1,3 +1,76 @@
+# Toteutus: suunta A oletussoinniksi
+
+Jarin 29.11.2026 valitsema **Matala ja soiva** on nyt kaikkien kymmenen
+huomioäänen sointi, molemmissa pituuksissa. Aiemmat valinnat käyttävät sitä
+suoraan; uutta suuntavalitsinta ei lisätty. Äänet ovat edelleen oletuksena
+pois. Kalimba pysyy oletusäänenä, ja äänenvoimakkuus, mykistys,
+yöhiljaisuus sekä aktiivisen laitteen sääntö ovat ennallaan.
+
+## Live check
+
+Julkaisun jälkeen: avaa **Asetukset › Äänet**, laita äänet päälle ja
+kuuntele kaikkien kymmenen äänen esikuuntelu lyhyenä ja pitkänä. Kokeile
+myös työtilan omaa ääntä ja taustalla valmistuvaa vastausta. Soinnin pitäisi
+vastata kierroksen 2 suuntaa A: matalampi runko ja pidempään soivat
+yläsävelet, ei suuntien B/C napsahdusta eikä kukintaa. Kuuntele lopuksi
+omalla tavallisella äänenvoimakkuudella. Tätä toteutusta ei ole vielä
+julkaistu eikä kuunneltu elävässä asennuksessa.
+
+## Toteutuksen todisteet
+
+- `soundSynth.ts` on tyypitetty, pelkkään A:han rajattu siirto kierroksen
+  `2026-11-29-aanet-laatu-2/candidates.mjs` synteesistä. Ei äänitiedostoja,
+  Apple-ääntä, uusia riippuvuuksia eikä asetusten tai sopimuksen muutoksia.
+- Kaikkien 20 renderöinnin molemmat Float32-kanavat ovat **näyte näytteeltä
+  samat** kuin prototyypin A:ssa. Myös iskujen ajat, voimakkuudet ja
+  merkin aaltojen kestot täsmäävät. Testien PCM-sormenjäljet tuotettiin
+  prototyypistä, ei muutetusta tuotantokoodista.
+- Kierroksen mittarilla jokainen tuotannon renderöinti on −17 ±0,3 LUFS-M
+  ja true peak alle −2,9 dBFS. Vertailu ja mittaus:
+  `timeout 120 node --experimental-strip-types /var/tmp/agent-keep/attention-sounds-quality/implementation-a/verify-direction-a.mjs`
+  repositorion juuresta.
+- `timeout 240 flock --shared /var/tmp/agent-scratch/.lease ./scripts/test-web-fast.sh`:
+  staattiset tarkistukset, tyypitys ja **272 testitiedostoa / 2327 testiä läpi**.
+- `OH_BROWSER_WORKERS=2 OH_PORT_BASE=15300 timeout 360 flock --shared /var/tmp/agent-scratch/.lease ./scripts/test-focused.sh --area browser --spec attention-sound.spec.ts --spec attention-sound-active-device.spec.ts`:
+  **13/13 läpi**. Synteettinen host ja Chromium: esikuuntelu, valinnat,
+  mykistys, yöhiljaisuus, taustavastaukset ja aktiivisen laitteen säännöt.
+- Ensimmäinen staattinen ajo löysi tyypittämättömän paikallisen muuttujan
+  ja likiarvovaroitukset; ne korjattiin säilyttäen hyväksytyn suodattimen
+  kertoimet. Ensimmäinen selainajo pysähtyi puuttuvaan Pi SDK -fixtureen;
+  lukitut riippuvuudet asennettiin ja koko kohdistettu ajo uusittiin.
+- Mittaus- ja testilokit ovat hakemistossa
+  `/var/tmp/agent-keep/attention-sounds-quality/implementation-a/`.
+  Testatut Git-blobit: `soundSynth.ts`
+  `4fc6a280c86f3e12b44e6cc318189236f874ac5a`, `soundSynth.test.ts`
+  `39b4988f3de8fc4a28d21894bbc79fbf41569ee6`. Ajon jälkeen muutettiin vain
+  raporttia ja issuen tilaa. Koko selainpakettia tai julkaisun clean gatea
+  ei ajettu.
+- `issuectl --root . doctor --json`,
+  `python3 scripts/validate-project-view.py` ja `git diff --check`: läpi.
+
+## Focused review
+
+Matalan riskin paikallinen diff-katselmointi: vertasin A:n reseptit,
+satunnaissiementen järjestyksen, moodit, vaipat, kaiun, suodatuksen ja
+normituksen prototyyppiin sekä tarkistin toiston kutsujan kesto- ja
+voimakkuuskäytön. Poistettu B/C-koodi ei vaikuta A:n laskentaan; tarkka
+PCM-vertailu varmistaa tämän. Rajapinta, äänitunnisteet ja Kalimba-oletus
+säilyvät. Ei sessio-, daemon-, sopimus- tai valtuusrajan muutoksia, joten
+erillistä mallikatselmointia ei tarvittu. Ei jäljelle jääneitä löydöksiä.
+
+## Decisions for later review
+
+- **A korvaa soinnin myös aiemmissa valinnoissa.** Vaihtoehtona olisi ollut
+  uusi asetus tai vain uusien käyttäjien oletus; kumpikaan ei toteuttaisi
+  valintaa ottaa A kaikkiin ääniin eikä säilyttäisi asetuksia ennallaan.
+- **Prototyyppi on kuuntelun totuus.** Pituudet ovat 0,8/1,6 s ja Kuplat
+  käyttää A:n neljää iskua kummassakin pituudessa. Vanhan tuotannon
+  pituuksien tai Kuplien 5/7 iskun säilyttäminen muuttaisi hyväksyttyä ääntä.
+- Ei uusia tuotepäätöksiä vanhemman ratkaistavaksi eikä aikakatkaisulla
+  tehtyjä päätöksiä. Kuunteluhyväksyntä julkaisun jälkeen on vielä tekemättä.
+
+---
+
 # Huomioäänten laatu, kierros 1
 
 Kierros on hakemistossa
