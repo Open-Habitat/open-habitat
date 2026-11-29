@@ -29,3 +29,9 @@ Jari 29.11.2026: fixes 1-4 approved as recommended (two workers in sequence: 1+2
 ### 2026-11-29 · @jari (via conductor)
 
 Jari 29.11.2026 (2): fix 5 (agents in a lower-weight cgroup) is thinkable, but its architecture and consequences must be worked out first: a design note before any implementation.
+
+## Agent Runs
+
+### 2026-11-29T05:54:50Z · @agent
+
+Fixes 1–2 landed (agent-scoped invalidations, held windows read when opened, conditional tail reads with 304); measurements and decisions in result.md under "Fixes 1–2". Fixes 3–4 remain.

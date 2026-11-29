@@ -248,3 +248,150 @@ image-heavy conversations even on a quiet host.
   trace) in headless Chromium under `scripts/browser-focused.py`, with
   throwaway specs. The specs and the profiling test are not committed.
   Rendering on the person's own laptop is likely faster than these figures.
+
+## Fixes 1–2
+
+Landed on this branch: fix 1 (read again only what changed) and fix 2
+(conditional page reads). Fixes 3 and 4 follow in a later run; fix 5 waits
+for its design note.
+
+### What changed
+
+**Daemon, fix 1.**
+
+- A Pi event that changes native history invalidates only its own
+  conversation (`invalidateNativeAgent("pi:"+id)` in `pi_events_linux.go`).
+  The file watcher already did this for file writes. Directory events and
+  unreadable headers stay global.
+- The journal remembers which native generation last changed each agent
+  (`agentGen`) and the last change that named no agent (`globalGen`). A
+  snapshot that raced native writes (`appendSnapshotRaceInvalidation(before)`)
+  now leaves one agent-scoped notice per agent changed since it began, up to
+  16. A change without an agent (a workspace write, the GitHub check, a
+  directory event), or more than 16 agents, still leaves one global notice.
+  The GitHub organisation check keeps its non-native notice
+  (`appendSnapshotNotice`).
+
+**Web, fix 1.** In `conversationStore.ts` an invalidation owes a read only
+to the window of the open conversation (`visibleId` or the journal's
+`activeId`), read after the snapshot as before. Every other window held gets
+`owedOnView` and reads once when it is opened (`view()` or `setVisible`).
+The view shows its entries first and catches up, as it always has. A
+background catch-up that `reconcileStale` cancels is owed the same way.
+Stale and failed windows are still read again at reconciliation (recovery,
+unchanged), and so are a window's own process notifications and missed
+events.
+
+**Contract, daemon and gateway, fix 2.** A tail read may carry
+`if_revision=<native_revision>`. The daemon hashes the file with the same
+owner, open and identity checks as a page read and answers `304` with no
+body before parsing, if the hash matches and the file ends with a complete
+record (a trailing partial record is left to a full read, which decides
+whether it is being written or was cut by a quota). The gateway lets the
+parameter through on tail reads only, validates its shape, and sends the
+304 without a `Content-Length`. The parameter is described on
+`native_revision` in `contracts/v1/history.schema.json`. The page body did
+not change, so an open tab still running an older bundle keeps working, and
+a client that never sends `if_revision` gets the page as before.
+
+**Web, fix 2.** The store keeps the newest page each window joined, with
+the daemon life it was read in. Tail reads and catch-ups offer it. The pager
+sends `if_revision` only for a page whose process events carry no taskfleet
+run ids, and on 304 returns the held page. The store applies it like any
+read, so missed-event marks, ended turns and streamed entries resolve the
+same way they would with a full page.
+
+### Measurements (synthetic lab)
+
+Method, as in the analysis: the production web build in headless Chromium
+under `scripts/browser-focused.py` (one worker, no reply jitter), synthetic
+host. The page holds five windows: the 600-entry, 1 MB tool-heavy
+conversation and four browser-started ones. The fourth is open. Another
+agent's session is appended four times a second for 20 s. Then the page
+switches in-app to the long conversation three times under the same load.
+Host load average 2–7 during the runs. Specs and raw results:
+`/var/tmp/agent-keep/conversation-switch-slow/` (`lab-switch-a.spec.ts`,
+`lab-switch-b.spec.ts`, `lab-*.json.txt`).
+
+Scenario A, another agent writes:
+
+| build | snapshots in 20 s | history reads | reads of hidden windows | switch read of the long one |
+|---|---|---|---|---|
+| before (main) | 37 / 41 | 11 / 19 | 2–3 each, long 200s | 200, 24–32 ms |
+| after | 35–37 | 0–3 | 0 | 304, 3–6 ms |
+
+Scenario B, the same plus an agent turn running in the open conversation
+(2 s steps):
+
+| build | snapshots | history reads | reads of hidden windows | switch read of the long one |
+|---|---|---|---|---|
+| before | 37 / 38 | 26 / 26 | 3 each (12) | 200, 25–34 ms |
+| after | 36 / 37 | 11 / 13 | 0 | 304, 2–18 ms |
+
+After the fix, every read during the load was of the open conversation.
+Hidden windows were not read at all, and each switch back to a held window
+read once and got a 304. Switch-to-paint stayed 100–390 ms in both builds:
+a held window shows its entries before its read, and the synthetic host's
+reads are fast. The lab shows the load removed, not the seconds of the
+pilot installation. There the removed rereads were 20–28 a second, each
+up to 1 s, and they were what made a cold switch wait. The installation
+runs v0.1.9, so its figures come after the next release (see below).
+
+### Tests
+
+- Go: `TestSnapshotRaceSignalNamesTheChangedAgents` (agent-scoped, global
+  and over-limit race notices; no notice without a change) and
+  `TestHistoryTailReadUnchangedSinceRevision` (304 without a parse, a
+  changed or partial file read in full, invalid combinations refused).
+  Gateway allowlist cases in `history_path_test.go`.
+- Web unit: background windows are read once when opened, not at
+  snapshots; the newest page is offered only in its daemon life; the pager
+  sends and honours `if_revision`, skips pages with taskfleet runs, and
+  refuses an unasked 304. The two store tests fail on the previous store.
+- Playwright `held-windows-reread.spec.ts` (`@browser-conversation`): a held
+  long conversation is not read while another agent writes and reopens with
+  one 304. It fails on the previous store (a read at the snapshots).
+
+### How to confirm after the next release
+
+With several conversations open in one tab, the daemon log's history reads
+should no longer come in bursts of 20–28 a second after snapshots while
+agents work. Reopening an unchanged conversation should show up as a short
+read with status 304. Switching to a conversation not yet held should take
+about one read, not seconds, while agents work.
+
+### Decisions for later review
+
+- **Background windows defer agent-scoped invalidations too, not only
+  agent-less ones.** The brief named agent-less ones. Once Pi events became
+  agent-scoped, a running agent's held but hidden window would otherwise be
+  read at every snapshot (about once a second), the same storm for one
+  window. The stream keeps such a window's entries current anyway, and
+  the read on opening catches up what the stream does not carry.
+  Alternative: defer only agent-less ones. Not chosen because it keeps up
+  to one full read per second per working hidden conversation.
+- **The race notice names agents instead of becoming a hint that does not
+  count as a history change.** A hint without an agent would need a new
+  `reason` value in the event contract, which older tabs' closed schema
+  rejects. Naming agents needs no contract change and still lets the open
+  conversation catch up if its own write raced the snapshot. Bound: 16
+  agents per snapshot, then global.
+- **No per-agent native stamp in the snapshot.** The conditional read makes
+  an unneeded reread cost a hash (about 0.4 ms/MB) instead of a parse, which
+  covers what the stamp would have saved without another snapshot field.
+- **The conditional read is a query parameter and a 304, not
+  `If-None-Match`/`ETag`.** The gateway copies no browser headers to the
+  daemon by design, and an extra field in the page body would break older
+  tabs. Alternative: a 200 with an `unchanged` body (a schema change).
+- **Pages with taskfleet run ids are never revalidated.** Their spinoff
+  state comes from `taskfleet run show`, outside the file, and the view
+  presents it as current. Conductor conversations therefore still read in
+  full until fix 4 makes enrichment cheap. Alternative: let the daemon fold
+  enrichment state into the validator (needs the enrichment, which is fix 4's
+  cost).
+- **A page read before the first snapshot takes that snapshot's daemon
+  life.** A cold open reads before the stream has a life. Without this its
+  first page is never offered. The only wrong case is a daemon restart in
+  the second between that read and the snapshot, when an unchanged file
+  could keep the older daemon's projection until it changes or the window
+  is evicted.
