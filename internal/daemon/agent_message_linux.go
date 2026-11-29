@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/open-habitat/open-habitat/internal/agentblock"
@@ -42,6 +44,156 @@ type agentMessage struct {
 	quote    *agentblock.Quote
 	text     string // the agent's own text, without the block
 	marked   bool
+	replay   *agentReplay // set instead of marked when the key was spent
+
+	// The receiver's history read before admission (agentMessageInHistory).
+	history     agentblock.Block
+	historyText string
+	inHistory   bool
+}
+
+// agentSentRecord is what a spent agent message key carried, so a repeat of
+// the key can be told from another message under it, and how its native
+// write went for a steer or follow-up (a send's outcome is its receipt).
+// It lives as long as the command ID it belongs to.
+type agentSentRecord struct {
+	digest  [32]byte
+	quote   *agentblock.Quote
+	outcome string
+}
+
+// agentReplay is a repeated key's answer: the message as it was admitted
+// and its outcome now.
+type agentReplay struct {
+	commandID, state, outcome string
+	quote                     *agentblock.Quote
+}
+
+// agentDigest names an agent message's content: what the agent chose. The
+// sender is left out; it is the launch, which may have ended since.
+func agentDigest(delivery, text, quote string) [32]byte {
+	return sha256.Sum256([]byte(delivery + "\x00" + quote + "\x00" + text))
+}
+
+// rememberAgentMessageLocked records what key id carries before the message
+// is admitted under it. A refused message leaves a record for an unspent
+// key, which the next attempt replaces; such records are pruned when there
+// are as many as spent keys could be. Caller holds c.mu.
+func (c *ConversationController) rememberAgentMessageLocked(s *conversation, id string, digest [32]byte, quote *agentblock.Quote) {
+	if s.agentSent == nil {
+		s.agentSent = make(map[string]*agentSentRecord)
+	}
+	if len(s.agentSent) >= maxConversationCommands {
+		for key := range s.agentSent {
+			if !s.commands[key] {
+				delete(s.agentSent, key)
+			}
+		}
+	}
+	s.agentSent[id] = &agentSentRecord{digest: digest, quote: quote, outcome: "pending"}
+}
+
+// agentReplayLocked reads a spent key's message and outcome. A message that
+// went through as a send (or was held for one) has its receipt; a steer or
+// follow-up its record. Caller holds c.mu.
+func (c *ConversationController) agentReplayLocked(s *conversation, id string, rec *agentSentRecord) *agentReplay {
+	outcome := rec.outcome
+	if receipt := s.receipts[id]; receipt != "" {
+		outcome = receipt
+	}
+	state := "pending"
+	if outcome == "held" {
+		state = "held"
+	}
+	return &agentReplay{commandID: id, state: state, outcome: outcome, quote: rec.quote}
+}
+
+// agentMessageInHistory finds the message keyed key among the messages
+// conversation id received, in its native history. The daemon's record of a
+// spent key lasts as long as the conversation's handle, which a stopped
+// conversation loses; what Pi took into its history outlives both, so a
+// repeat of the key after that is still answered and not sent again. A
+// message Pi had only queued when it stopped never ran and is not found.
+func (c *ConversationController) agentMessageInHistory(id, key string) (agentblock.Block, string, bool) {
+	path, ok := c.rewindSessionPath(id)
+	if !ok {
+		return agentblock.Block{}, "", false
+	}
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return agentblock.Block{}, "", false
+	}
+	if c.cfg.UID >= 0 {
+		if owner, ok := fileOwner(info); !ok || owner != c.cfg.UID {
+			return agentblock.Block{}, "", false
+		}
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return agentblock.Block{}, "", false
+	}
+	defer f.Close()
+	if opened, err := f.Stat(); err != nil || !os.SameFile(info, opened) {
+		return agentblock.Block{}, "", false
+	}
+	var found agentblock.Block
+	var text string
+	needle := []byte(key)
+	_, _ = eachNativeLine(io.LimitReader(f, info.Size()), func(line []byte) bool {
+		if !bytes.Contains(line, needle) {
+			return true
+		}
+		var e struct {
+			Message json.RawMessage `json:"message"`
+		}
+		if json.Unmarshal(line, &e) != nil {
+			return true
+		}
+		if block, rest, ok := receivedAgentMessage(e.Message); ok && block.Message == key {
+			found, text = block, rest
+			return false
+		}
+		return true
+	})
+	return found, text, found.Message == key
+}
+
+// historyCarries reports whether stored, a message as the receiver's history
+// keeps it, is text as the agent sent it: alone, or followed by the path
+// lines promptAttachments adds for the attachments it names.
+func historyCarries(stored, text string) bool {
+	rest, ok := strings.CutPrefix(stored, text)
+	for ok && rest != "" {
+		if rest, ok = strings.CutPrefix(rest, "\nAttachment path: "); ok {
+			if i := strings.IndexByte(rest, '\n'); i >= 0 {
+				rest = rest[i:]
+			} else {
+				rest = ""
+			}
+		}
+	}
+	return ok
+}
+
+// agentOutcomeLocked keeps Pi's answer to a steer or follow-up for the
+// agent's key. Caller holds c.mu.
+func (c *ConversationController) agentOutcomeLocked(s *conversation, ids []string, accepted bool, err error, undelivered bool) {
+	for _, id := range ids {
+		rec := s.agentSent[id]
+		if rec == nil || !s.commands[id] {
+			continue
+		}
+		switch {
+		case undelivered:
+			rec.outcome = "undelivered"
+		case err != nil:
+			rec.outcome = "uncertain"
+		case !accepted:
+			rec.outcome = "rejected"
+		default:
+			rec.outcome = "accepted"
+		}
+	}
 }
 
 // sentAgentMessage is the typed result of `agent message create`
@@ -60,6 +212,7 @@ type sentAgentMessage struct {
 	Text            string          `json:"text"`
 	TextTruncated   bool            `json:"text_truncated,omitempty"`
 	Quote           *agentQuoteFact `json:"quote,omitempty"`
+	Outcome         string          `json:"outcome,omitempty"`
 	CommandID       string          `json:"command_id,omitempty"`
 	SchemaVersion   int             `json:"schema_version,omitempty"`
 }
@@ -399,40 +552,78 @@ func (r *agentReply) WriteHeader(status int) {
 // sendAgentMessage is the agent route's send, steer or follow-up: the same
 // admission as the browser's, with the daemon's block in front of the text
 // and the typed result in the reply.
+//
+// A refusal wrote nothing and left the key unspent. While another message is
+// still on its way to the same Pi, or Pi is starting, a steer or follow-up
+// refused only came a moment early, so the route waits for that to settle and
+// asks again before answering. A send would find the turn running then and
+// be refused all the same.
 func (c *ConversationController) sendAgentMessage(w http.ResponseWriter, r *http.Request, id, kind string) {
 	delivery := map[string]string{"send": "send", "steer": "steer", "follow_up": "follow-up"}[kind]
-	mark := &agentMessage{delivery: delivery}
-	rec := &agentReply{header: http.Header{}}
-	c.admitMessage(rec, r, id, kind, false, mark)
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 66001))
+	if err != nil {
+		snapshotError(w, 400, "invalid_request")
+		return
+	}
+	var mark *agentMessage
+	var rec *agentReply
+	deadline := time.Now().Add(agentAdmissionWait)
+	for {
+		attempt := r.Clone(r.Context())
+		attempt.Body = io.NopCloser(bytes.NewReader(raw))
+		mark = &agentMessage{delivery: delivery}
+		rec = &agentReply{header: http.Header{}}
+		c.admitMessage(rec, attempt, id, kind, false, mark)
+		if kind == "send" || rec.status != 409 || !bytes.Contains(rec.body.Bytes(), []byte(`"control_uncertain"`)) || !c.agentWaitSettled(id, deadline) {
+			break
+		}
+	}
 	status := rec.status
 	if status == 0 {
 		status = 200
 	}
 	body := rec.body.Bytes()
+	if status == 409 && bytes.Contains(body, []byte(`"control_uncertain"`)) {
+		// Admission refuses before it writes or spends the key: a definite
+		// answer, named so the agent is not told its message may be on its way.
+		refused := &agentReply{header: http.Header{}}
+		snapshotError(refused, 409, "message_not_admitted")
+		rec.header, body = refused.header, refused.body.Bytes()
+	}
+	commandID, state, quote := "", "", (*agentblock.Quote)(nil)
 	if status == 200 && mark.marked {
 		var reply struct {
 			CommandID string `json:"command_id"`
 			State     string `json:"state"`
 		}
 		if json.Unmarshal(body, &reply) == nil && reply.CommandID != "" {
-			workspace := ""
-			c.mu.Lock()
-			if s := c.sessions[id]; s != nil {
-				workspace = s.workspace
-			}
-			c.mu.Unlock()
-			title := agentblock.CleanTitle(c.conversationTitle(id))
-			if title == "" {
-				title, _ = sessionTitle("", "")
-			}
-			sent := sentAgentMessage{SchemaVersion: 1, CommandID: reply.CommandID, Kind: "agent_message_sent", MessageID: reply.CommandID, To: "pi:" + id, Title: title, WorkspaceID: workspace, Delivery: delivery, State: reply.State, Text: mark.text, Quote: quoteFact(mark.quote)}
-			if idPattern.MatchString(workspace) {
-				sent.ConversationURL = conversationURL(workspace, "pi:"+id)
-				sent.MessageURL = sent.ConversationURL + "&message=" + reply.CommandID
-			}
-			if b, err := json.Marshal(sent); err == nil {
-				body = b
-			}
+			commandID, state, quote = reply.CommandID, reply.State, mark.quote
+		}
+	}
+	if status == 200 && mark.replay != nil {
+		commandID, state, quote = mark.replay.commandID, mark.replay.state, mark.replay.quote
+	}
+	if commandID != "" {
+		workspace := ""
+		c.mu.Lock()
+		if s := c.sessions[id]; s != nil {
+			workspace = s.workspace
+		}
+		c.mu.Unlock()
+		title := agentblock.CleanTitle(c.conversationTitle(id))
+		if title == "" {
+			title, _ = sessionTitle("", "")
+		}
+		sent := sentAgentMessage{SchemaVersion: 1, CommandID: commandID, Kind: "agent_message_sent", MessageID: commandID, To: "pi:" + id, Title: title, WorkspaceID: workspace, Delivery: delivery, State: state, Text: mark.text, Quote: quoteFact(quote)}
+		if mark.replay != nil {
+			sent.Outcome = mark.replay.outcome
+		}
+		if idPattern.MatchString(workspace) {
+			sent.ConversationURL = conversationURL(workspace, "pi:"+id)
+			sent.MessageURL = sent.ConversationURL + "&message=" + commandID
+		}
+		if b, err := json.Marshal(sent); err == nil {
+			body = b
 		}
 	}
 	for k, v := range rec.header {
@@ -441,6 +632,33 @@ func (c *ConversationController) sendAgentMessage(w http.ResponseWriter, r *http
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(status)
 	_, _ = w.Write(body)
+}
+
+// agentAdmissionWait bounds how long the agent route waits for a message
+// already on its way to Pi, or for Pi's start, before it answers a refusal.
+// A prompt's own write is bounded by promptRequestTimeout.
+var agentAdmissionWait = 16 * time.Second
+
+// agentWaitSettled waits until conversation id has no native write in
+// flight and no Pi starting, and reports whether it got there before
+// deadline; false at once when there was nothing to wait for.
+func (c *ConversationController) agentWaitSettled(id string, deadline time.Time) bool {
+	busy := func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		s := c.sessions[id]
+		return s != nil && !c.closed && (s.state == "pending" || s.state == "starting" || s.waking)
+	}
+	if !busy() {
+		return false
+	}
+	for time.Now().Before(deadline) {
+		time.Sleep(25 * time.Millisecond)
+		if !busy() {
+			return true
+		}
+	}
+	return false
 }
 
 // guestAgentMessage is an agent message as a participant of the owner's

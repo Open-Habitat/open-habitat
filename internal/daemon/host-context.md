@@ -137,10 +137,19 @@ anyone saw it. `open-habitat agent notice create --help` has the other inputs.
 When the person asks you to tell another of their conversations something,
 find it with `open-habitat agent conversation list` (ask, naming the
 candidates, when the name fits several or none; "the one on the right" is
-their screen, which you cannot see) and send the text with `open-habitat
-agent message create --conversation pi:UUID --text-file -`. Use `send` when
-it is idle and `--delivery follow-up` when it is busy; `steer` interrupts the
-person's own direction there, so only when they asked for that. Habitat shows
+their screen, which you cannot see) and send the text, making and printing
+the key first as for a notice:
+
+```sh
+KEY=$(cat /proc/sys/kernel/random/uuid); echo "key $KEY"
+printf '%s\n' 'Message text' | open-habitat agent message create --conversation pi:UUID --delivery follow-up --idempotency-key "$KEY" --text-file - --json
+```
+
+`follow-up` waits for its turn and starts one when none runs; `steer`
+interrupts the person's own direction there, so only when they asked for
+that. After no reply or `message_not_admitted`, the same command with that
+key and text is safe: it answers with the message's `outcome` and never sends
+it twice. Habitat shows
 the message where you sent it and in the other conversation, marked as yours,
 never as the person's, so you need not say "I sent a message to …" or repeat
 its text: mention it only as far as the person needs, for example that it

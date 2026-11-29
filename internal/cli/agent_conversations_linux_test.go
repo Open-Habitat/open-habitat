@@ -4,10 +4,14 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/open-habitat/open-habitat/internal/daemon"
 )
 
 func TestConversationListTitleJSON(t *testing.T) {
@@ -204,5 +208,84 @@ func TestAgentMessageCarriesLaunchContextAndQuote(t *testing.T) {
 		if _, err := parseConversationRequest(bad); err == nil {
 			t.Fatalf("quote %q accepted", bad[len(bad)-1])
 		}
+	}
+}
+
+// The message examples in the agent guide and the agent skill make the key
+// first and parse as the CLI reads them, with the printed key filled in.
+func TestAgentMessageGuideExamplesParse(t *testing.T) {
+	const key = "00000000-0000-4000-8000-000000000002"
+	stdin := filepath.Join(t.TempDir(), "stdin")
+	for _, source := range []string{"../daemon/host-context.md", "agent/SKILL.md"} {
+		raw, err := os.ReadFile(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := 0
+		lines := strings.Split(string(raw), "\n")
+		for i, line := range lines {
+			at := strings.Index(line, "open-habitat agent message create")
+			if at < 0 || !strings.Contains(line, "--idempotency-key") {
+				continue
+			}
+			found++
+			if i == 0 || !strings.Contains(lines[i-1], `KEY=$(cat /proc/sys/kernel/random/uuid); echo "key $KEY"`) {
+				t.Errorf("%s: the key is not made right before the example", source)
+			}
+			fields := strings.Fields(line[at+len("open-habitat agent "):])
+			args := []string{}
+			for _, f := range fields {
+				switch f {
+				case `"$KEY"`:
+					f = key
+				case "pi:UUID":
+					f = "pi:00000000-0000-4000-8000-000000000001"
+				case "--json":
+					continue
+				}
+				args = append(args, f)
+			}
+			if err := os.WriteFile(stdin, []byte("Message text\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			f, err := os.Open(stdin)
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved := os.Stdin
+			os.Stdin = f
+			req, err := parseConversationRequest(args)
+			os.Stdin = saved
+			f.Close()
+			var body struct {
+				CommandID string `json:"command_id"`
+				Message   string `json:"message"`
+			}
+			if err != nil || json.Unmarshal(req.body, &body) != nil || body.CommandID != key || body.Message != "Message text\n" || !strings.HasSuffix(req.path, "/follow_up") {
+				t.Errorf("%s: %q: req=%+v err=%v", source, args, req, err)
+			}
+		}
+		if found == 0 {
+			t.Errorf("%s has no message example with a key", source)
+		}
+	}
+}
+
+// A refused message is told apart from an uncertain one: nothing was sent
+// and the same key may be used again; a message's write warns that its key,
+// not a new one, answers a lost reply.
+func TestAgentMessageRefusalAndReplayGuidance(t *testing.T) {
+	err := agentResponseError("POST", daemon.AgentConversationsPath+"/00000000-0000-4000-8000-000000000001/follow_up", 409, "message_not_admitted")
+	var cli *cliError
+	if !errors.As(err, &cli) || cli.code != "message_not_admitted" || !strings.Contains(cli.message, "nothing was sent") || !strings.Contains(cli.message, "same key and text") || strings.Contains(cli.message, "do not replay") {
+		t.Fatalf("refusal = %#v", err)
+	}
+	reply := json.RawMessage(`{"schema_version":1,"kind":"agent_message_sent","command_id":"00000000-0000-4000-8000-000000000002","outcome":"accepted"}`)
+	out, err := runConversationRequest(conversationRequest{method: "POST", path: daemon.AgentConversationsPath + "/00000000-0000-4000-8000-000000000001/follow_up"}, func(string, string, []byte) (json.RawMessage, error) { return reply, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if warnings := fmt.Sprint(out.(map[string]any)["warnings"]); !strings.Contains(warnings, "same key and text") {
+		t.Fatalf("warnings = %s", warnings)
 	}
 }

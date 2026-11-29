@@ -48,7 +48,9 @@ func runConversationRequest(req conversationRequest, exchange func(string, strin
 		return writeRowsOutput(req.output, wire.Sessions)
 	}
 	result := envelope(map[string]any{"cli_version": version, "result": data})
-	if req.method == "POST" {
+	if req.method == "POST" && (strings.HasSuffix(req.path, "/send") || strings.HasSuffix(req.path, "/steer") || strings.HasSuffix(req.path, "/follow_up")) {
+		result["warnings"] = []string{"After a missing reply, run the same command with the same key and text: it answers with the message's outcome and never sends it twice; a new key sends a second message."}
+	} else if req.method == "POST" {
 		result["warnings"] = []string{"Do not automatically replay writes after a missing reply or 503; inspect conversation state. A missing receipt is not rejection."}
 	}
 	return result, nil

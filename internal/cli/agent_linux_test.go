@@ -77,6 +77,7 @@ func TestAgentHelpDescribesProcessLifetimeAndCommandSpecificIO(t *testing.T) {
 		{"agent notice create", "--idempotency-key", []string{"before the command and print it", "passes that printed key", "agent notice list --current before retrying"}, nil},
 		{"agent view offer", "--idempotency-key", []string{"before the command and print it", "passes that printed key", "agent view list before retrying"}, nil},
 		{"agent file offer", "--idempotency-key", []string{"before the command and print it", "passes that printed key", "agent file list before retrying"}, nil},
+		{"agent message create", "--idempotency-key", []string{"before the command and print it", "that printed key and the same text", "is not sent twice", "idempotency_conflict"}, nil},
 	} {
 		t.Run(tc.path+"/"+tc.flag, func(t *testing.T) {
 			args := append(strings.Fields(tc.path), "--help", "--json")
@@ -182,7 +183,7 @@ func TestAgentSkillKeepsIdempotencyKeys(t *testing.T) {
 		t.Fatal(code, stderr.String())
 	}
 	skill := strings.Join(strings.Fields(raw.String()), " ")
-	for _, want := range []string{`KEY=$(cat /proc/sys/kernel/random/uuid); echo "key $KEY"`, "passes that printed key", "`view list`, `file list`", "data.result.notice.persistence", "data.result.offer.persistence"} {
+	for _, want := range []string{`KEY=$(cat /proc/sys/kernel/random/uuid); echo "key $KEY"`, "passes that printed key", "`view list`, `file list`", "data.result.notice.persistence", "data.result.offer.persistence", `agent message create --conversation pi:UUID --delivery follow-up --idempotency-key "$KEY"`} {
 		if !strings.Contains(skill, want) {
 			t.Errorf("agent skill lacks %q", want)
 		}

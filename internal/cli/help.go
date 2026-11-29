@@ -265,6 +265,11 @@ func commandHelp(args []string) (any, error) {
 				flag["description"] = "Required provider whose app credentials change; microsoft_nosend, microsoft_drafts, microsoft_read and dropbox_app_folder are the applications of a narrower account level, and microsoft_shared and its levels the multi-tenant applications for the allowed organisations"
 				flag["possible_values"] = integrationapps.Providers
 			}
+			if f == "--idempotency-key" && key == "agent message create" {
+				// The key must outlive the shell that made it: a retry with a
+				// fresh key is a second message, not a recovery.
+				flag["description"] = "UUID naming this one message; make it before the command and print it (KEY=$(cat /proc/sys/kernel/random/uuid); echo \"key $KEY\"), because the shell forgets it; after an uncertain result (timeout, no reply) or message_not_admitted (nothing was sent) run the command again with that printed key and the same text and delivery: a message already taken answers with its outcome and is not sent twice; other text under the key is refused (idempotency_conflict)"
+			}
 			if f == "--idempotency-key" {
 				if list, ok := map[string]string{"agent notice create": "agent notice list --current", "agent view offer": "agent view list", "agent file offer": "agent file list"}[key]; ok {
 					// The key must outlive the shell that made it: a retry with a
@@ -486,7 +491,7 @@ func helpFlag(name string) map[string]any {
 		v["description"] = "The account's topic area"
 		v["possible_values"] = []string{"mail", "calendar", "contacts", "files", "admin"}
 	case "--idempotency-key":
-		v["description"] = "Explicit UUID for notice/view-offer/file-offer/control intent; spent message/control IDs are refused, never replayed; never use a new key to retry uncertain work"
+		v["description"] = "Explicit UUID for notice/view-offer/file-offer/message/control intent; spent control IDs are refused, never replayed; never use a new key to retry uncertain work"
 	case "--output":
 		v["description"] = "Export result rows to a new FILE.jsonl (refuses overwrite); stdout reports path and count"
 	case "--component":

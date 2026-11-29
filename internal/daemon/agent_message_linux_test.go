@@ -409,3 +409,264 @@ for line in sys.stdin:
 		t.Fatalf("clear result: %d %s", w.Code, w.Body.String())
 	}
 }
+
+// busyPi is a child whose turn, once prompted, keeps running: it records
+// every message it is given with its kind and answers a follow-up only after
+// the given delay, as a Pi whose input handlers take a moment.
+func busyPi(t *testing.T, home, received string, followUpDelay time.Duration) *piRPC {
+	t.Helper()
+	script := filepath.Join(home, "pi-busy-"+filepath.Base(received))
+	body := `#!/usr/bin/env python3
+import sys,json,time
+q=[]
+for line in sys.stdin:
+ r=json.loads(line)
+ if r['type'] in ('prompt','steer','follow_up'):
+  open(` + fmt.Sprintf("%q", received) + `,'a').write(json.dumps([r['type'],r['message']])+'\n')
+ if r['type']=='prompt':
+  print(json.dumps({'type':'response','id':r['id'],'command':'prompt','success':True}),flush=True)
+  print(json.dumps({'type':'agent_start'}),flush=True)
+  continue
+ if r['type']=='follow_up':
+  time.sleep(` + fmt.Sprintf("%g", followUpDelay.Seconds()) + `)
+  q.append(r['message'])
+  print(json.dumps({'type':'queue_update','steering':[],'followUp':q}),flush=True)
+ print(json.dumps({'type':'response','id':r['id'],'command':r['type'],'success':True}),flush=True)
+`
+	if err := os.WriteFile(script, []byte(body), 0700); err != nil {
+		t.Fatal(err)
+	}
+	p, err := launchPiRPC(script, home, home, "", []string{"PATH=/usr/bin:/bin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = p.close() })
+	return p
+}
+
+// receivedKinds reads what busyPi was given: kind and text, in order.
+func receivedKinds(t *testing.T, path string) [][2]string {
+	t.Helper()
+	got, _ := os.ReadFile(path)
+	var out [][2]string
+	for _, line := range strings.Split(strings.TrimSpace(string(got)), "\n") {
+		if line == "" {
+			continue
+		}
+		var pair [2]string
+		if json.Unmarshal([]byte(line), &pair) != nil {
+			t.Fatalf("Pi received %q", line)
+		}
+		out = append(out, pair)
+	}
+	return out
+}
+
+// An agent's follow-up to a busy conversation is queued with a definite
+// answer, also when another message is still on its way to that Pi; a
+// repeat of its key answers with what happened and sends nothing again,
+// and other content under the key is refused.
+func TestAgentFollowUpToBusyConversationIsQueuedAndItsKeyAnswers(t *testing.T) {
+	home := t.TempDir()
+	aamSessions(t, home)
+	received := filepath.Join(home, "received")
+	target := busyPi(t, home, received, 500*time.Millisecond)
+	s := &conversation{id: aamTarget, cwd: home, workspace: aamWorkspace, rpc: target, state: "idle", commands: map[string]bool{}}
+	c := &ConversationController{home: home, cfg: transport.Config{Home: home, UID: os.Geteuid()}, sessions: map[string]*conversation{aamTarget: s}}
+	go c.drain(s)
+	post := func(kind, key, text string) (int, string) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]string{"message": text, "command_id": key})
+		req := httptest.NewRequest("POST", "http://unix/x", strings.NewReader(string(body)))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		c.sendAgentMessage(w, req, aamTarget, kind)
+		return w.Code, w.Body.String()
+	}
+	waitFor := func(what string, ok func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			c.mu.Lock()
+			done := ok()
+			c.mu.Unlock()
+			if done {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatalf("timed out waiting for %s", what)
+	}
+	key := func(n int) string { return fmt.Sprintf("bbbbbbbb-bbbb-4bbb-8bbb-%012d", n) }
+
+	// The person's turn runs.
+	if code, out := post("send", key(1), "Tee kuvaaja 3."); code != 200 {
+		t.Fatalf("send: %d %s", code, out)
+	}
+	waitFor("the turn", func() bool { return s.state == "accepted" && s.runActive })
+
+	// Two follow-ups back to back: the second arrives while the first is
+	// still on its way to Pi and is queued behind it, not refused.
+	code, out := post("follow_up", key(2), "Lisää syyskuu.")
+	if code != 200 {
+		t.Fatalf("follow-up: %d %s", code, out)
+	}
+	c.mu.Lock()
+	pending := s.state == "pending"
+	c.mu.Unlock()
+	if !pending {
+		t.Fatal("the first follow-up is no longer on its way")
+	}
+	if code, out := post("follow_up", key(3), "Lisää lokakuu."); code != 200 || !strings.Contains(out, `"state":"pending"`) {
+		t.Fatalf("follow-up behind a pending one: %d %s", code, out)
+	}
+	validateAgainstSchema(t, "agent-message-sent.schema.json", "", []byte(out))
+	waitFor("both follow-ups", func() bool {
+		return s.state == "accepted" && s.agentSent[key(2)].outcome == "accepted" && s.agentSent[key(3)].outcome == "accepted"
+	})
+
+	// The same key with the same text: the message as it was, with Pi's
+	// answer, and nothing sent again.
+	code, out = post("follow_up", key(2), "Lisää syyskuu.")
+	if code != 200 {
+		t.Fatalf("replay: %d %s", code, out)
+	}
+	validateAgainstSchema(t, "agent-message-sent.schema.json", "", []byte(out))
+	var sent sentAgentMessage
+	if err := json.Unmarshal([]byte(out), &sent); err != nil || sent.Kind != "agent_message_sent" || sent.MessageID != key(2) || sent.Delivery != "follow-up" || sent.State != "pending" || sent.Outcome != "accepted" || sent.Text != "Lisää syyskuu." || sent.Title != "Kaaviot" {
+		t.Fatalf("replay result: %s", out)
+	}
+	// Another text, or another delivery, under a spent key is refused.
+	if code, out := post("follow_up", key(2), "Lisää marraskuu."); code != 409 || !strings.Contains(out, "idempotency_conflict") {
+		t.Fatalf("other text: %d %s", code, out)
+	}
+	if code, out := post("steer", key(2), "Lisää syyskuu."); code != 409 || !strings.Contains(out, "idempotency_conflict") {
+		t.Fatalf("other delivery: %d %s", code, out)
+	}
+	// A key the browser spent is not an agent message's.
+	if code, out := post("follow_up", key(1), "Tee kuvaaja 3."); code != 409 || !strings.Contains(out, "idempotency_conflict") {
+		t.Fatalf("browser key: %d %s", code, out)
+	}
+
+	// The turn ended while the agent wrote: a steer is refused definitely,
+	// with the key unspent, and a follow-up starts the next turn.
+	c.mu.Lock()
+	s.state, s.runActive, s.settled = "idle", false, true
+	c.mu.Unlock()
+	if code, out := post("steer", key(4), "Lisää joulukuu."); code != 409 || !strings.Contains(out, "message_not_admitted") {
+		t.Fatalf("steer after the turn: %d %s", code, out)
+	}
+	if code, out := post("follow_up", key(4), "Lisää joulukuu."); code != 200 || !strings.Contains(out, `"delivery":"follow-up"`) {
+		t.Fatalf("follow-up after the turn: %d %s", code, out)
+	}
+	waitFor("the follow-up's turn", func() bool { return s.receipts[key(4)] == "accepted" })
+	if code, out := post("follow_up", key(4), "Lisää joulukuu."); code != 200 || !strings.Contains(out, `"outcome":"accepted"`) {
+		t.Fatalf("replay of a started follow-up: %d %s", code, out)
+	}
+
+	kinds := receivedKinds(t, received)
+	want := [][2]string{{"prompt", "Tee kuvaaja 3."}, {"follow_up", "Lisää syyskuu."}, {"follow_up", "Lisää lokakuu."}, {"prompt", "Lisää joulukuu."}}
+	if len(kinds) != len(want) {
+		t.Fatalf("Pi received %v", kinds)
+	}
+	for i := range want {
+		_, rest, _ := agentblock.Parse(kinds[i][1])
+		if kinds[i][0] != want[i][0] || rest != want[i][1] {
+			t.Fatalf("Pi received %v, want %v", kinds, want)
+		}
+	}
+}
+
+// The route waits for a message on its way only so long: past that, the
+// refusal is definite and leaves the key unspent for the same message.
+func TestAgentMessageRefusalAfterTheWaitIsDefinite(t *testing.T) {
+	home := t.TempDir()
+	aamSessions(t, home)
+	received := filepath.Join(home, "received")
+	target := busyPi(t, home, received, 1500*time.Millisecond)
+	s := &conversation{id: aamTarget, cwd: home, workspace: aamWorkspace, rpc: target, state: "accepted", runActive: true, commands: map[string]bool{}}
+	c := &ConversationController{home: home, cfg: transport.Config{Home: home, UID: os.Geteuid()}, sessions: map[string]*conversation{aamTarget: s}}
+	go c.drain(s)
+	wait := agentAdmissionWait
+	agentAdmissionWait = 100 * time.Millisecond
+	t.Cleanup(func() { agentAdmissionWait = wait })
+	post := func(key, text string) (int, string) {
+		body, _ := json.Marshal(map[string]string{"message": text, "command_id": key})
+		req := httptest.NewRequest("POST", "http://unix/x", strings.NewReader(string(body)))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		c.sendAgentMessage(w, req, aamTarget, "follow_up")
+		return w.Code, w.Body.String()
+	}
+	if code, out := post("bbbbbbbb-bbbb-4bbb-8bbb-000000000001", "eka"); code != 200 {
+		t.Fatalf("first: %d %s", code, out)
+	}
+	start := time.Now()
+	if code, out := post("bbbbbbbb-bbbb-4bbb-8bbb-000000000002", "toka"); code != 409 || !strings.Contains(out, "message_not_admitted") || time.Since(start) < 100*time.Millisecond {
+		t.Fatalf("second while the first is on its way: %d %s", code, out)
+	}
+	c.mu.Lock()
+	spent := s.commands["bbbbbbbb-bbbb-4bbb-8bbb-000000000002"]
+	c.mu.Unlock()
+	if spent {
+		t.Fatal("a refused message spent its key")
+	}
+}
+
+// A conversation that stopped and lost its handle forgets the keys spent
+// under it, but its history keeps what Pi took: a repeat of such a key is
+// answered from there and sent nowhere.
+func TestAgentMessageKeyIsAnsweredFromTheReceiversHistory(t *testing.T) {
+	home := t.TempDir()
+	aamSessions(t, home)
+	const key = "bbbbbbbb-bbbb-4bbb-8bbb-000000000077"
+	delivered := agentblock.Build(agentblock.Sender{Agent: agentblock.Outside}, key, nil, "Lisää syyskuu.\n")
+	content, _ := json.Marshal(delivered)
+	f, err := os.OpenFile(filepath.Join(home, historyRoot, "--work--", "target.jsonl"), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprintf(f, `{"type":"message","id":"v2","parentId":"j1","message":{"role":"user","content":%s}}`+"\n", content)
+	f.Close()
+	received := filepath.Join(home, "received")
+	target := recordingPi(t, home, received)
+	// The new handle knows no keys, and its Pi is idle: a follow-up would
+	// start a turn.
+	s := &conversation{id: aamTarget, cwd: home, workspace: aamWorkspace, rpc: target, state: "idle", commands: map[string]bool{}}
+	c := &ConversationController{home: home, cfg: transport.Config{Home: home, UID: os.Geteuid()}, sessions: map[string]*conversation{aamTarget: s}}
+	post := func(text string) (int, string) {
+		body, _ := json.Marshal(map[string]string{"message": text, "command_id": key})
+		req := httptest.NewRequest("POST", "http://unix/x", strings.NewReader(string(body)))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		c.sendAgentMessage(w, req, aamTarget, "follow_up")
+		return w.Code, w.Body.String()
+	}
+	if code, out := post("Lisää syyskuu.\n"); code != 200 || !strings.Contains(out, `"outcome":"accepted"`) || !strings.Contains(out, `"message_id":"`+key+`"`) {
+		t.Fatalf("repeat from history: %d %s", code, out)
+	}
+	if code, out := post("Lisää lokakuu.\n"); code != 409 || !strings.Contains(out, "idempotency_conflict") {
+		t.Fatalf("other text from history: %d %s", code, out)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if _, err := os.Stat(received); !os.IsNotExist(err) {
+		t.Fatalf("a repeated key reached Pi again: %v", err)
+	}
+}
+
+func TestHistoryCarriesTheAgentsTextAndAttachmentPaths(t *testing.T) {
+	for _, tc := range []struct {
+		stored, text string
+		want         bool
+	}{
+		{"Katso /api/v1/attachments/x", "Katso /api/v1/attachments/x", true},
+		{"Katso /api/v1/attachments/x\nAttachment path: /home/a/attachments/x", "Katso /api/v1/attachments/x", true},
+		{"a\nAttachment path: /p/1\nAttachment path: /p/2", "a", true},
+		{"a and more", "a", false},
+		{"b", "a", false},
+	} {
+		if got := historyCarries(tc.stored, tc.text); got != tc.want {
+			t.Errorf("historyCarries(%q, %q) = %v", tc.stored, tc.text, got)
+		}
+	}
+}

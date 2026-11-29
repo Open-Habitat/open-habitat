@@ -319,7 +319,7 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 	// A history still without a name is owed its first title (titleOwed).
 	s := &conversation{id: id, workspace: origin.Workspace, cwd: cwd, rpc: p, owner: owner, state: "starting", ack: "uncertain", lastUsed: time.Now(), events: make([]json.RawMessage, 0, 64), commands: make(map[string]bool), publishedHistory: published, historyPath: path, acceptedMessages: 4, firstText: firstPrompt(readNativeHeader(path, c.cfg.UID), c.cfg.UID)}
 	if old != nil {
-		s.commands = old.commands
+		s.commands, s.agentSent = old.commands, old.agentSent
 		s.receipts = old.receipts
 		s.command = old.command
 		s.held, s.heldChoice, s.lazy, s.interrupted = old.held, old.heldChoice, old.lazy, old.interrupted

@@ -102,13 +102,17 @@ func TestAgentConversationControls(t *testing.T) {
 			body += `,"message":"queued"`
 		}
 		body += "}"
-		// Idle steering is refused, never a new prompt; clear/cancel/abort use their
+		// Idle steering is refused, never a new prompt; an idle follow-up
+		// starts the next turn, as a send would. Clear/cancel/abort use their
 		// existing state-dependent responses, not an alternate agent implementation.
 		want := 200
-		if action == "steer" || action == "follow_up" || action == "abort" {
+		if action == "steer" || action == "abort" {
 			want = 409
 		}
 		request("POST", path+action, body, want)
+		if action == "follow_up" {
+			h.eventually("follow-up's turn settled", func() bool { _, s := h.status(c, id); return s.State == "idle" && len(h.prompts()) == 2 })
+		}
 	}
 	request("GET", path+"recap", "", 200)
 	request("POST", path+"recap", "", 200)

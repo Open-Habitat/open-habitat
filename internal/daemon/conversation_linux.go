@@ -169,6 +169,7 @@ type conversation struct {
 	clearStop                                               bool     // the clear in flight is a Stop's
 	clearReturn                                             []string // what that Stop gives back, set by the drain
 	commands                                                map[string]bool
+	agentSent                                               map[string]*agentSentRecord // agent_message_linux.go: what a spent agent key carried
 	command                                                 string
 	events                                                  []json.RawMessage
 	cursor                                                  uint64
@@ -966,6 +967,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		// repeat has been answered as the message it is.
 		from, status, code := c.agentSender(body.From)
 		agent.from = from
+		agent.history, agent.historyText, agent.inHistory = c.agentMessageInHistory(id, body.CommandID)
 		if status != 0 {
 			agentStatus, agentCode = status, code
 		} else if body.Quote != "" {
@@ -1001,7 +1003,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	// A conversation without a handle in this incarnation can still be resumed
 	// on send if the browser started it. Read that proof before taking the lock.
 	var origin *browserOrigin
-	if kind == "send" {
+	if kind == "send" || agent != nil && kind == "follow_up" {
 		c.mu.Lock()
 		missing := c.sessions[id] == nil
 		c.mu.Unlock()
@@ -1030,6 +1032,40 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 		} else {
 			snapshotError(w, 404, "resource_not_found")
 		}
+		return
+	}
+	if s.commands[body.CommandID] && agent != nil {
+		// An agent's key is the message: the same key with the same text
+		// answers with the message it was and how it went, so an agent that
+		// lost the reply can learn it. Another text under that key is
+		// refused; it would be a second message passed off as the first.
+		rec := s.agentSent[body.CommandID]
+		if rec == nil || rec.digest != agentDigest(agent.delivery, body.Message, body.Quote) {
+			c.mu.Unlock()
+			snapshotError(w, 409, "idempotency_conflict")
+			return
+		}
+		agent.replay = c.agentReplayLocked(s, body.CommandID, rec)
+		agent.text = body.Message
+		c.mu.Unlock()
+		diagnostic.New(os.Stderr, "daemon").Info("conversation_message_repeated", "agent_id", "pi:"+id, "kind", kind, "command_id", body.CommandID, "receipt", agent.replay.outcome, "request_id", diagnostic.RequestID(r.Context()))
+		return
+	}
+	if agent != nil && agent.inHistory {
+		// Spent before this handle: the receiver's history has it. Its
+		// delivery is not recorded there, so the text and quote decide.
+		quote := ""
+		if agent.history.Quote != nil {
+			quote = agent.history.Quote.Message
+		}
+		c.mu.Unlock()
+		if !historyCarries(agent.historyText, body.Message) || quote != body.Quote {
+			snapshotError(w, 409, "idempotency_conflict")
+			return
+		}
+		agent.replay = &agentReplay{commandID: body.CommandID, state: "pending", outcome: "accepted", quote: agent.history.Quote}
+		agent.text = body.Message
+		diagnostic.New(os.Stderr, "daemon").Info("conversation_message_repeated", "agent_id", "pi:"+id, "kind", kind, "command_id", body.CommandID, "receipt", "history", "request_id", diagnostic.RequestID(r.Context()))
 		return
 	}
 	// A spent command ID is this message arriving again, as a resend of a
@@ -1071,6 +1107,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	}
 	if agent != nil {
 		agent.text, agent.marked = body.Message, true
+		c.rememberAgentMessageLocked(s, body.CommandID, agentDigest(agent.delivery, body.Message, body.Quote), agent.quote)
 		body.Message = agentblock.Build(agent.from, body.CommandID, agent.quote, body.Message)
 	}
 	archiveState := "active"
@@ -1101,6 +1138,14 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	// starts the next turn instead, as Pi's own prompt would. Pi's queue
 	// never shows it; native history does.
 	if idleStarts && kind != "send" && !notRunning(s) && !s.waking && !s.runActive && (s.state == "idle" || s.state == "rejected") {
+		diagnostic.New(os.Stderr, "daemon").Info("conversation_message_started", "agent_id", "pi:"+id, "kind", kind, "command_id", body.CommandID, "request_id", diagnostic.RequestID(r.Context()))
+		kind = "send"
+	}
+	// An agent's follow-up waits for the turn that runs; when none runs,
+	// because it ended while the agent wrote or Pi rests, it starts the next
+	// one, as a send would. Refusing it would tell the agent nothing it
+	// could act on except to send the same message again.
+	if agent != nil && kind == "follow_up" && !s.runActive && !s.waking && (notRunning(s) || s.state == "idle" || s.state == "rejected") {
 		diagnostic.New(os.Stderr, "daemon").Info("conversation_message_started", "agent_id", "pi:"+id, "kind", kind, "command_id", body.CommandID, "request_id", diagnostic.RequestID(r.Context()))
 		kind = "send"
 	}
@@ -1264,6 +1309,11 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	// An agent's steer or follow-up keeps Pi's answer for a repeat of its
+	// key (a send's is its receipt).
+	if kind != "send" {
+		c.agentOutcomeLocked(s, ids, accepted, err, undelivered)
+	}
 	// A prompt Pi may have taken carries the catch-up of the rest it woke
 	// from; the card has said its piece.
 	if err != nil || accepted {

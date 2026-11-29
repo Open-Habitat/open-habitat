@@ -220,10 +220,16 @@ and pending question. Sessions started in a terminal can be read through
 - `conversation create --workspace ws_ID` starts a Pi; `--worktree NAME` makes
   it a browser worktree conversation, which is not a Taskfleet spinoff.
 - `message create --delivery send|steer|follow-up`: `steer` interrupts the
-  current direction, `follow-up` queues behind it. The key is the command's
-  ID and is spent on use; `receipt show --command UUID` reads its
-  acknowledgement, which says the message was taken, not that the turn is
-  done. To attach a file, register it with `attachment create` and put the
+  current direction, `follow-up` queues behind it and starts a turn when none
+  runs. The key is the message's ID; make and print it first as above:
+
+      KEY=$(cat /proc/sys/kernel/random/uuid); echo "key $KEY"
+      printf '%s\n' 'Text' | open-habitat agent message create --conversation pi:UUID --delivery follow-up --idempotency-key "$KEY" --text-file - --json
+
+  After no reply or `message_not_admitted` (nothing sent), run it again with
+  that key and the same text: a message already taken answers with its
+  `outcome` (`accepted` means Pi took it, into its queue for a follow-up)
+  and is not sent twice; other text under the key is `idempotency_conflict`. To attach a file, register it with `attachment create` and put the
   returned `/api/v1/attachments/UUID` in the message text.
   The daemon puts an `<agent-message>` block in front of every such message
   naming the sender: this conversation when the CLI runs in a Habitat Pi
@@ -236,7 +242,7 @@ and pending question. Sessions started in a terminal can be read through
   `delivery`, `state`, `text` and `quote`); the browser draws the message
   from it, so print it unfiltered, and the block makes your own "I sent …"
   sentence unnecessary. A conversation whose Pi is starting for a held
-  message refuses another one (`control_uncertain`) until it runs.
+  message refuses another one (`message_not_admitted`) until it runs.
 - `queue show|delete` (`delete --held` for messages the daemon still holds),
   `turn interrupt`, `conversation stop` (ends Pi and its managed background tools),
   `continuation show` and `conversation resume`.
