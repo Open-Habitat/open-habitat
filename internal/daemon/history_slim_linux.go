@@ -4,6 +4,8 @@ package daemon
 
 import (
 	"bytes"
+	"cmp"
+	"slices"
 	"strconv"
 )
 
@@ -31,6 +33,9 @@ func slimNativeLine(line []byte) (out []byte, slim bool) {
 	if len(s.cuts) == 0 {
 		return line, true
 	}
+	if s.unsorted {
+		slices.SortFunc(s.cuts, func(a, b slimCut) int { return cmp.Compare(a.start, b.start) })
+	}
 	out = make([]byte, 0, len(line)/8)
 	at := 0
 	for _, c := range s.cuts {
@@ -47,8 +52,9 @@ type slimCut struct {
 }
 
 type slimScanner struct {
-	line []byte
-	cuts []slimCut
+	line     []byte
+	cuts     []slimCut
+	unsorted bool
 }
 
 func (s *slimScanner) space(i int) int {
@@ -203,20 +209,13 @@ func (s *slimScanner) object(i, depth int) (int, bool) {
 			}
 			s.cuts = append(s.cuts, slimCut{span[0], span[1], size})
 		}
-		// Nested values were scanned first; keep the cuts in file order.
-		if len(data) > 0 && len(s.cuts) > len(data) {
-			sortCuts(s.cuts)
+		// An image nested in an earlier member closed first and put its cut
+		// before these; slimNativeLine puts the cuts in file order once.
+		if n := len(s.cuts) - len(data); len(data) > 0 && n > 0 && s.cuts[n-1].start > data[0][0] {
+			s.unsorted = true
 		}
 	}
 	return i + 1, true
-}
-
-func sortCuts(cuts []slimCut) {
-	for i := 1; i < len(cuts); i++ {
-		for j := i; j > 0 && cuts[j].start < cuts[j-1].start; j-- {
-			cuts[j], cuts[j-1] = cuts[j-1], cuts[j]
-		}
-	}
 }
 
 // slimImageSize is base64Size of a string token that is valid JSON, read in
