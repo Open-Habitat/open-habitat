@@ -111,12 +111,32 @@ export function localeCalls(file, source, textDir) {
             module: resolve(dirname(file), statement.source.value),
             name: spec.imported.name ?? spec.imported.value,
           });
+  // Only a call the module makes when imported registers anything: the
+  // chunk index imports each module and calls nothing in it.
+  const topLevel = new Set();
+  for (const statement of program.body) {
+    const declaration =
+      statement.type === "ExportNamedDeclaration" ||
+      statement.type === "ExportDefaultDeclaration"
+        ? statement.declaration
+        : statement.type === "ExpressionStatement"
+          ? statement.expression
+          : statement;
+    if (declaration?.type === "CallExpression") topLevel.add(declaration);
+    if (declaration?.type === "VariableDeclaration")
+      for (const d of declaration.declarations)
+        if (d.init?.type === "CallExpression") topLevel.add(d.init);
+  }
   const calls = [];
   walk(program, (node) => {
     if (node.type !== "CallExpression" || node.callee.type !== "Identifier")
       return;
     const callee = node.callee.name;
     if (callee !== "locale" && callee !== "settingsIndexLocale") return;
+    if (!topLevel.has(node))
+      throw new Error(
+        `${file}: ${callee}() must run when the module is imported, as its default export or a top-level statement`,
+      );
     const [tag, target, messages] =
       callee === "locale"
         ? node.arguments
@@ -281,8 +301,20 @@ export function localeMessages(textDir, tag) {
 // edit on languages its author cannot read.
 const sourceFile = (textDir, tag) =>
   join(textDir, "locales", tag, ".source.json");
-const hash = (text) =>
-  createHash("sha256").update(text).digest("hex").slice(0, 16);
+// A message's English is its source and the helpers it calls, so an edit
+// to a shared helper marks every message that uses it.
+const hash = (english) =>
+  createHash("sha256")
+    .update(english.source)
+    .update(
+      JSON.stringify(
+        Object.entries(english.helpers ?? {}).sort(([a], [b]) =>
+          a < b ? -1 : 1,
+        ),
+      ),
+    )
+    .digest("hex")
+    .slice(0, 16);
 
 /** `rows` from catalog-review.mjs readCatalogs(): which messages are
  * untranslated in `tag`, and which were translated from English that has
@@ -296,8 +328,7 @@ export function staleness(textDir, tag, rows) {
   const changed = [];
   for (const row of rows) {
     if (!own.has(row.key)) untranslated.push(row.key);
-    else if (recorded[row.key] !== hash(row["en-US"].source))
-      changed.push(row.key);
+    else if (recorded[row.key] !== hash(row["en-US"])) changed.push(row.key);
   }
   return { language: tag, untranslated, changed };
 }
@@ -309,7 +340,7 @@ export function recordSources(textDir, tag, rows) {
   const recorded = Object.fromEntries(
     rows
       .filter((row) => own.has(row.key))
-      .map((row) => [row.key, hash(row["en-US"].source)]),
+      .map((row) => [row.key, hash(row["en-US"])]),
   );
   writeFileSync(
     sourceFile(textDir, tag),

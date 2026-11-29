@@ -1,4 +1,10 @@
-import { createElement, Fragment, isValidElement, type ReactNode } from "react";
+import {
+  cloneElement,
+  createElement,
+  Fragment,
+  isValidElement,
+  type ReactNode,
+} from "react";
 import {
   settingsIndexEnglish,
   settingsIndexLocale,
@@ -75,10 +81,28 @@ export function pseudoText(text: string): string {
   return `[${text.replace(/[A-Za-z]/g, (c) => accents[c] ?? c)} ${pad}]`;
 }
 
+/** The text inside a React node, accented in place: element types and
+ * props stay, and code stays as it is because it is an identifier. */
+function pseudoNode(node: ReactNode): ReactNode {
+  if (typeof node === "string") return pseudoText(node);
+  if (Array.isArray(node)) return node.map(pseudoNode);
+  if (isValidElement<{ children?: ReactNode }>(node)) {
+    if (node.type === "code" || node.props.children === undefined) return node;
+    return cloneElement(node, undefined, pseudoNode(node.props.children));
+  }
+  return node;
+}
+
 function pseudoResult(value: unknown): unknown {
   if (typeof value === "string") return pseudoText(value);
   if (isValidElement(value) || Array.isArray(value))
-    return createElement(Fragment, null, "[", value as ReactNode, "]");
+    return createElement(
+      Fragment,
+      null,
+      "[",
+      pseudoNode(value as ReactNode),
+      "]",
+    );
   return value;
 }
 

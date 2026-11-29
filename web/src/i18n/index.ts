@@ -120,11 +120,14 @@ function show(next: Language) {
     return;
   }
   if (typeof document !== "undefined") document.documentElement.lang = next;
-  try {
-    window.localStorage.setItem(storageKey, next);
-  } catch {
-    // The language still applies to this page.
-  }
+  // A language nobody can select (the pseudo-locale) is not remembered: the
+  // next load's landing and initial language would not know it.
+  if (languageInfo(next)?.source !== "pseudo")
+    try {
+      window.localStorage.setItem(storageKey, next);
+    } catch {
+      // The language still applies to this page.
+    }
   if (next === current) return;
   current = next;
   events.dispatchEvent(new Event("change"));

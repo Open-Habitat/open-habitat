@@ -113,6 +113,15 @@ it("refuses a language with a missing message, catalog or chunk index", () => {
   expect(checkLocales(tree(), ["yy"])).toEqual([
     "yy: no locales/yy/ directory",
   ]);
+  // A registration that never runs when the chunk imports the module.
+  const deferred = tree({
+    ...complete,
+    "demo.ts": complete["demo.ts"].replace(
+      "export default locale(",
+      "export default () => locale(",
+    ),
+  });
+  expect(() => checkLocales(deferred, ["xx"])).toThrow(/must run when/);
 });
 
 it("fails vite build on an incomplete language", () => {
@@ -183,5 +192,11 @@ it("reports untranslated messages and translations whose English changed", () =>
   edited[2]["en-US"].source = "Deeper";
   expect(staleness(text, "xx", edited).changed).toEqual([
     "demo.ts#demoText.nested.deep",
+  ]);
+  // A helper the English calls is part of it.
+  const helped = rows("Title");
+  helped[1]["en-US"].helpers = { unit: "(n) => n" };
+  expect(staleness(text, "xx", helped).changed).toEqual([
+    "demo.ts#demoText.files",
   ]);
 });

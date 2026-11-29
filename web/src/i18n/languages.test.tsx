@@ -32,6 +32,20 @@ it("offers exactly the languages the contract accepts, and never the pseudo-loca
     expect(isLanguageChoice(l.tag)).toBe(l.source !== "pseudo");
 });
 
+it("lets the static landing know which remembered languages load later", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync("public/landing-bootstrap.js", "utf8");
+  const later = JSON.parse(
+    source.match(/const later = (\[[^\]]*\]);/)?.[1].replaceAll("'", '"') ??
+      "null",
+  );
+  expect(later).toEqual(
+    languages
+      .filter((l) => (l.source as string) === "catalogs")
+      .map((l) => l.tag),
+  );
+});
+
 it("falls back to other when a language's rule picks a form it does not need", () => {
   // Chinese writes only other; Finnish here gives only other as well.
   expect(plural("fi", 1, { other: "tiedostoa" })).toBe("tiedostoa");
@@ -73,6 +87,13 @@ it("generates the pseudo-locale for every catalog, with US English's shape", asy
   expect(textNow(factsText).separator).not.toBe(" · ");
   // The settings index names its sections in the loaded language.
   expect(shownSettingsSections("en-XA")[0].label).toMatch(/^\[/);
+  // Text inside a JSX message is generated too; code stays an identifier.
+  const { gitIdentityText } = await import("../text/gitIdentity");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const desc = renderToStaticMarkup(
+    gitIdentityText["en-XA"].desc(<code>~/.gitconfig</code>) as never,
+  );
+  expect(desc).toMatch(/^\[.*Ţĥé.*<code>~\/\.gitconfig<\/code>.*\]$/);
   // A catalog whose module loads after the language still gets it.
   const late = catalog({ word: "sana" }, { word: "word" });
   expect(late["en-XA"].word).toMatch(/^\[ŵöŕð ~+\]$/);
@@ -114,4 +135,14 @@ it("types a further language's messages by the catalog it translates", () => {
   });
   expect(translated).toBe(text);
   expect(text["en-XA"].files(2)).toBe("2 ƒîļéš");
+});
+
+it("never remembers the pseudo-locale as the language of the next load", async () => {
+  vi.resetModules();
+  localStorage.setItem("nah:language", "en-GB");
+  localStorage.setItem("nah:language-override", "en-XA");
+  const fresh = await import(".");
+  await fresh.loadLanguage("en-XA");
+  await vi.waitFor(() => expect(fresh.currentLanguage()).toBe("en-XA"));
+  expect(localStorage.getItem("nah:language")).toBe("en-GB");
 });
