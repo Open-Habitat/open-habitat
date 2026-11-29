@@ -1,0 +1,6588 @@
+{
+ "broken/page": {
+  "boundary": true,
+  "cut": false,
+  "entries": [
+   {
+    "bytes": 215,
+    "key": "e00057",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "2adce1a927e3c3fabc82c5c0",
+    "skill": ""
+   },
+   {
+    "bytes": 190,
+    "key": "e00056",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "b7ed559d75468d9772065f5f",
+    "skill": ""
+   }
+  ],
+  "id": "11111111-1111-4111-8111-111111111111",
+  "older": false,
+  "refusal": "broken_record",
+  "revision": "Zz5q5PoaZgZSbxIC3jPiHbna",
+  "state": "corrupt"
+ },
+ "broken/whole": {
+  "boundary": false,
+  "cut": false,
+  "entries": [
+   {
+    "bytes": 186,
+    "key": "e00001",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fa3bd45e80ebb13cc2a70fcd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00002",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "be3f91297ad0afb647c678f4",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00003",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "373c1c1bd7556659070e1116",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00004",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b50a81c7a0c87c8160d580a7",
+    "skill": ""
+   },
+   {
+    "bytes": 739,
+    "key": "e00005",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "b76ff7aebe0b4d9a1b0202fd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00006",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "0a165003a2759826299508a9",
+    "skill": ""
+   },
+   {
+    "bytes": 669,
+    "key": "e00007",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "20ce177dd5f7c20028dc3d27",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00008",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3824fb8bc134dcff0328c8e2",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00009",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "f2b3fcf24728eff08e4867c2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00010",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "76c1a676f1e40cb547668cf0",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00011",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "901aa02f7429cafa65e294b2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00012",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "62153defd592fd191d6e210b",
+    "skill": ""
+   },
+   {
+    "bytes": 739,
+    "key": "e00013",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "e0bb22f3347a38c116579395",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00014",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d06e07a6ee0c468e0d71feb7",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00015",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "bfb7f4b90bf27c1f5e7c2884",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00016",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "8c1bf4f26b192e89fbb3ecac",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00017",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8e04efd03734b92f6b32c964",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00018",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "a3fd73400c86f5684e2bccc9",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00019",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "f83e1df78f8f3a0f53f9a49a",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00020",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f70198c4c03bb14cc40620c9",
+    "skill": ""
+   },
+   {
+    "bytes": 739,
+    "key": "e00021",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "0fd3acb82dc5f341ddc4ad61",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00022",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "4d98e9d578fcd39998f57c76",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00023",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "cfcf4f852ab3e05f147ca72c",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00024",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "638af04ae57f688072725569",
+    "skill": ""
+   },
+   {
+    "bytes": 256,
+    "key": "e00025",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "4d66e3bbb769084db21e5238",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00026",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "89a7a71634e3b7e0e59282a4",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00027",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "cebd6c0492edfa3fd4041845",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00028",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3018e48818aeaa8e08cb1bd1",
+    "skill": ""
+   },
+   {
+    "bytes": 739,
+    "key": "e00029",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fcd80b38b74164141ef0851f",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00030",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "386410caf9fba0ba9613c764",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00031",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a90ee249ba0292f466e99d67",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00032",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "affb59cfaff640b4e2578bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 248,
+    "key": "e00033",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "961b7a5164cd1f1372ada24d",
+    "skill": ""
+   },
+   {
+    "bytes": 248,
+    "key": "e00034",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "dcc2052be9aa29f9632a881f",
+    "skill": ""
+   },
+   {
+    "bytes": 198,
+    "key": "e00035",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "920d2e442e12c9b5b6387c2f",
+    "skill": ""
+   },
+   {
+    "bytes": 198,
+    "key": "e00036",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "3c39865f076e21121c881a6b",
+    "skill": ""
+   },
+   {
+    "bytes": 198,
+    "key": "e00037",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "9ce0687cb4f950718e05029c",
+    "skill": ""
+   },
+   {
+    "bytes": 208,
+    "key": "e00038",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "2b82635b5b451b1c4a766e33",
+    "skill": ""
+   },
+   {
+    "bytes": 198,
+    "key": "e00039",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "00f7531691662b023e40a18e",
+    "skill": ""
+   },
+   {
+    "bytes": 198,
+    "key": "e00040",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "38cd831e6e392dfe81ad2920",
+    "skill": ""
+   },
+   {
+    "bytes": 198,
+    "key": "e00041",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "9872ab85be9e68b7d81720bc",
+    "skill": ""
+   },
+   {
+    "bytes": 211,
+    "key": "e00042",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "66862f576db3f69f8662f4df",
+    "skill": ""
+   },
+   {
+    "bytes": 211,
+    "key": "e00043",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "5765aadaae773855aca282eb",
+    "skill": ""
+   },
+   {
+    "bytes": 211,
+    "key": "e00044",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "61fb1875ce557760d030a328",
+    "skill": ""
+   },
+   {
+    "bytes": 211,
+    "key": "e00045",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "589d87b76248c457703b8584",
+    "skill": ""
+   },
+   {
+    "bytes": 211,
+    "key": "e00046",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "bc55a57b6225b2f349260e9e",
+    "skill": ""
+   },
+   {
+    "bytes": 182,
+    "key": "e00047",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "3c6f798fcce1d2dc12fbaeab",
+    "skill": ""
+   },
+   {
+    "bytes": 212,
+    "key": "e00048",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "bf19dace3e4ef2b8cf1037b2",
+    "skill": ""
+   },
+   {
+    "bytes": 211,
+    "key": "e00049",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "27fd1d5bb066a90a27db1ab0",
+    "skill": ""
+   },
+   {
+    "bytes": 172,
+    "key": "e00050",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "803fc5e41ba340272d49bf52",
+    "skill": ""
+   },
+   {
+    "bytes": 222,
+    "key": "e00051",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3d86fdc69e3ad38f699944c6",
+    "skill": ""
+   },
+   {
+    "bytes": 211,
+    "key": "e00052",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "11e10645836bbfdf55e570ac",
+    "skill": ""
+   },
+   {
+    "bytes": 244,
+    "key": "e00053",
+    "kind": "unknown",
+    "raw": 0,
+    "sha256": "964021782a806efcde7d889b",
+    "skill": ""
+   },
+   {
+    "bytes": 133,
+    "key": "e00054",
+    "kind": "unknown",
+    "raw": 0,
+    "sha256": "42afb0c3722d14a91859caf6",
+    "skill": ""
+   }
+  ],
+  "id": "11111111-1111-4111-8111-111111111111",
+  "older": false,
+  "refusal": "",
+  "revision": "Zz5q5PoaZgZSbxIC3jPiHbna",
+  "state": "corrupt"
+ },
+ "torn-false/before": {
+  "boundary": true,
+  "cut": false,
+  "entries": [
+   {
+    "bytes": 186,
+    "key": "e00001",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fa3bd45e80ebb13cc2a70fcd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00002",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "be3f91297ad0afb647c678f4",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00003",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "373c1c1bd7556659070e1116",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00004",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b50a81c7a0c87c8160d580a7",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00005",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fda2bf065fe99f9c438091cd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00006",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "0a165003a2759826299508a9",
+    "skill": ""
+   },
+   {
+    "bytes": 669,
+    "key": "e00007",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "20ce177dd5f7c20028dc3d27",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00008",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3824fb8bc134dcff0328c8e2",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00009",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "f2b3fcf24728eff08e4867c2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00010",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "76c1a676f1e40cb547668cf0",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00011",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "901aa02f7429cafa65e294b2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00012",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "62153defd592fd191d6e210b",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00013",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "0d933b7353dcf025da0a6e83",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00014",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d06e07a6ee0c468e0d71feb7",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00015",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "bfb7f4b90bf27c1f5e7c2884",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00016",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "8c1bf4f26b192e89fbb3ecac",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00017",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8e04efd03734b92f6b32c964",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00018",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "a3fd73400c86f5684e2bccc9",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00019",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "f83e1df78f8f3a0f53f9a49a",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00020",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f70198c4c03bb14cc40620c9",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00021",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "9a935971b0f19e9d3f7e5bac",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00022",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "4d98e9d578fcd39998f57c76",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00023",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "cfcf4f852ab3e05f147ca72c",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00024",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "638af04ae57f688072725569",
+    "skill": ""
+   },
+   {
+    "bytes": 256,
+    "key": "e00025",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "a233b2a1186f03f6d482ecaa",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00026",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "89a7a71634e3b7e0e59282a4",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00027",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "cebd6c0492edfa3fd4041845",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00028",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3018e48818aeaa8e08cb1bd1",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00029",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a7994278e22f0e8a390ef566",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00030",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "386410caf9fba0ba9613c764",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00031",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a90ee249ba0292f466e99d67",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00032",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "affb59cfaff640b4e2578bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00033",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "27a5a818778eed6cbe2587a4",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00034",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "5ddaff64974d6233870114a6",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00035",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "efa6f8c12db6ff71b19fc5cd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00036",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "63e9616038d55585bcf7998c",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00037",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "d09bcc556b62990daeedf8ec",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00038",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "40f1bd4158dc5cdac4bc5172",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00039",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a1730317a22e276771f4deef",
+    "skill": ""
+   },
+   {
+    "bytes": 8443,
+    "key": "e00040",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "4ef88862e273e0c3ca2cc8c0",
+    "skill": ""
+   }
+  ],
+  "id": "11111111-1111-4111-8111-111111111111",
+  "older": true,
+  "refusal": "",
+  "revision": "_2xIfettxMsJljOlJveDfkXz",
+  "state": "readable"
+ },
+ "torn-false/content": {
+  "boundary": true,
+  "cut": false,
+  "entries": [
+   {
+    "bytes": 351,
+    "key": "e00004",
+    "kind": "assistant",
+    "raw": 401,
+    "sha256": "b50a81c7a0c87c8160d580a7",
+    "skill": ""
+   }
+  ],
+  "id": "11111111-1111-4111-8111-111111111111",
+  "older": false,
+  "refusal": "",
+  "revision": "_2xIfettxMsJljOlJveDfkXz",
+  "state": "readable"
+ },
+ "torn-false/page": {
+  "boundary": true,
+  "cut": false,
+  "entries": [
+   {
+    "bytes": 186,
+    "key": "e00001",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fa3bd45e80ebb13cc2a70fcd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00002",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "be3f91297ad0afb647c678f4",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00003",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "373c1c1bd7556659070e1116",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00004",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b50a81c7a0c87c8160d580a7",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00005",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fda2bf065fe99f9c438091cd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00006",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "0a165003a2759826299508a9",
+    "skill": ""
+   },
+   {
+    "bytes": 669,
+    "key": "e00007",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "20ce177dd5f7c20028dc3d27",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00008",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3824fb8bc134dcff0328c8e2",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00009",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "f2b3fcf24728eff08e4867c2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00010",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "76c1a676f1e40cb547668cf0",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00011",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "901aa02f7429cafa65e294b2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00012",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "62153defd592fd191d6e210b",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00013",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "0d933b7353dcf025da0a6e83",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00014",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d06e07a6ee0c468e0d71feb7",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00015",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "bfb7f4b90bf27c1f5e7c2884",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00016",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "8c1bf4f26b192e89fbb3ecac",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00017",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8e04efd03734b92f6b32c964",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00018",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "a3fd73400c86f5684e2bccc9",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00019",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "f83e1df78f8f3a0f53f9a49a",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00020",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f70198c4c03bb14cc40620c9",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00021",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "9a935971b0f19e9d3f7e5bac",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00022",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "4d98e9d578fcd39998f57c76",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00023",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "cfcf4f852ab3e05f147ca72c",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00024",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "638af04ae57f688072725569",
+    "skill": ""
+   },
+   {
+    "bytes": 256,
+    "key": "e00025",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "a233b2a1186f03f6d482ecaa",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00026",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "89a7a71634e3b7e0e59282a4",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00027",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "cebd6c0492edfa3fd4041845",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00028",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3018e48818aeaa8e08cb1bd1",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00029",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a7994278e22f0e8a390ef566",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00030",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "386410caf9fba0ba9613c764",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00031",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a90ee249ba0292f466e99d67",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00032",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "affb59cfaff640b4e2578bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00033",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "27a5a818778eed6cbe2587a4",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00034",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "5ddaff64974d6233870114a6",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00035",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "efa6f8c12db6ff71b19fc5cd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00036",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "63e9616038d55585bcf7998c",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00037",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "d09bcc556b62990daeedf8ec",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00038",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "40f1bd4158dc5cdac4bc5172",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00039",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a1730317a22e276771f4deef",
+    "skill": ""
+   },
+   {
+    "bytes": 8443,
+    "key": "e00040",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "4ef88862e273e0c3ca2cc8c0",
+    "skill": ""
+   },
+   {
+    "bytes": 166,
+    "key": "e00041",
+    "kind": "model_change",
+    "raw": 0,
+    "sha256": "22ade92a752a64c31ead3f7f",
+    "skill": ""
+   },
+   {
+    "bytes": 247,
+    "key": "e00042",
+    "kind": "unknown",
+    "raw": 0,
+    "sha256": "b9ef0de3a1b885088615c680",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00043",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3737575f8a5d176bffbf7570",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00044",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "2f6e11d089741dcf148144bf",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00045",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3dd896b9a1dd1ab9964acd45",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00046",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "e3c0e6afb701e3bd82fd8115",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00047",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "10bc5428fa72f0abb0aaefc9",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00048",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89eaabb1c3d42fa33734e246",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00049",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c4edcdca3c0dcc34464dca29",
+    "skill": ""
+   },
+   {
+    "bytes": 669,
+    "key": "e00050",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "d6959bed1e7650cb24810419",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00051",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ff69d332897e952b12fbda1a",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00052",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "c5230fa799b95b48fb14deb3",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00053",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "e1a8790d03f24c050aad8ba1",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00054",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89c534ee6f3aa9e43f4a724d",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00055",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "6214c28556ad3ed0f27beca3",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00056",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "53c3d81a269c31379473060c",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00057",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "980f105d0df2f0e0fa1173fc",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00058",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "3a1d05fd5fec66d3b5cb231d",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00059",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3aee9ef3f49ad8a765a1fc79",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00060",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "4cc20f9ed44315eb52eebe76",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00061",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b00db886576e707e547fcafd",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00062",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "41d379eb610a074b00e586a1",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00063",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c30e52e0ef5d3b86c0181b40",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00064",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fefab890a8447550654463f4",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00065",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "e8cfbf527ed69393bbfcc227",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00066",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "261352f9fbb0d5c50095d643",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00067",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "1dbb20c92a00067717d3ad57",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00068",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "ee992fddd20896458ecfa1f7",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00069",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c640c8631d43f10e261c2f30",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00070",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "0301ae0502a5d57b369a0385",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00071",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ed60c33d788e8f9c77488588",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00072",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "f2ec436a1cdc3761e9e924f2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00073",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3cb090e4408cd05aef036021",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00074",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "b015b6488dcee14a0d250e1a",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00075",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ca5611817ee9c9eae2f17b81",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00076",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "cdf0d5166c8c91c40740e1ab",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00077",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "a5f80c5719de79ffcbb53eca",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00078",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "e129b99fe6adfdd06cbaf605",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00079",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "bf03f9709650b150f635114d",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00080",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "82fca7b3771441a0c32b47f5",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00081",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "7b42a5f625cf619505971ad6",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00082",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fc0fc4979fca1a0ae3aef2de",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00083",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "e321ccc46c595c51f3050cf4",
+    "skill": ""
+   },
+   {
+    "bytes": 257,
+    "key": "e00084",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "523dbb46dcd61899f472a3fe",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00085",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3e101200a789351c1076cb30",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00086",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "ad93be7d7c776c6b3567eada",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00087",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "2c87dcfa71a29221ff18f1d9",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00088",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "41d757a4c64d450a45e284bd",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00089",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "89ac924756f846a0ca24a89d",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00090",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "51f709971009eddd64622f89",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00091",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "dc7601f7de692fb5a3d30503",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00092",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "4a97e376786c23c6cd5d9833",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00093",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "de0b99c05262d38390d28b31",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00094",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "15adb70cdeab671f7bc96eac",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00095",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "259c7544f33501e07cac75d8",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00096",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "4ab8d4f2b97939fb18064374",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00097",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "acb1446f5ab4054f8900ffb0",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00098",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "c6e3de87f9962a3037438e92",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00099",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "0c57801ecdf7af07c9c24ad4",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00100",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "012d396ae36bab3d384c9895",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00101",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "26c97c636faf4294b6d42bd1",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00102",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "7848e0574df207f547c8d264",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00103",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "648bc1101c894a2aeda73833",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00104",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "9905195335ffbddfad6d3653",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00105",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c6f59f69378bcadf865b0bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00106",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a34376f6d241f50bd3f66682",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00107",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "bcdb952b4a666e7458074ca8",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00108",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fba8b321c4cc883774964ca5",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00109",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f1ce2bf5c282c29163128221",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00110",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "5c63047f26dc87579602b060",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00111",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "deeb0fd8e32b323d663ee062",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00112",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "00c678f272b31b7679edb4b0",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00113",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b4c4cf290cf94b1c88897423",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00114",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "413ff167966f59d38018dc76",
+    "skill": ""
+   },
+   {
+    "bytes": 8443,
+    "key": "e00115",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "e2ec266567b4a2a46769ba56",
+    "skill": ""
+   },
+   {
+    "bytes": 166,
+    "key": "e00116",
+    "kind": "model_change",
+    "raw": 0,
+    "sha256": "44efb453dc9cd216134e3b2d",
+    "skill": ""
+   },
+   {
+    "bytes": 247,
+    "key": "e00117",
+    "kind": "unknown",
+    "raw": 0,
+    "sha256": "58c6edc47e22fd7af00a1290",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00118",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "20a3a62a9e893a4abb37339c",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00119",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8d0909849830e60530700814",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00120",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ca7b3bd9a854982006118583",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00121",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89f4064a4d99143ff9e19128",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00122",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d362b5417fc27f4c85755638",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00123",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "2a04c1c5ac73a600e2a8e3ab",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00124",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "49f85562d536dee9ba9d7786",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00125",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "edfa2d459764f2d9baff4c40",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00126",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "aadf5f044a13f415bae4a99b",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00127",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "324720dc247cad0468284237",
+    "skill": ""
+   },
+   {
+    "bytes": 190,
+    "key": "e00273",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "09b11392fdc0f4713be95257",
+    "skill": ""
+   },
+   {
+    "bytes": 215,
+    "key": "e00274",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c9c872c6b3ee94c021b82870",
+    "skill": ""
+   }
+  ],
+  "id": "11111111-1111-4111-8111-111111111111",
+  "older": true,
+  "refusal": "",
+  "revision": "_2xIfettxMsJljOlJveDfkXz",
+  "state": "readable"
+ },
+ "torn-false/small": {
+  "boundary": true,
+  "cut": false,
+  "entries": [
+   {
+    "bytes": 352,
+    "key": "e00105",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c6f59f69378bcadf865b0bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00106",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a34376f6d241f50bd3f66682",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00107",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "bcdb952b4a666e7458074ca8",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00108",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fba8b321c4cc883774964ca5",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00109",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f1ce2bf5c282c29163128221",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00110",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "5c63047f26dc87579602b060",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00111",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "deeb0fd8e32b323d663ee062",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00112",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "00c678f272b31b7679edb4b0",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00113",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b4c4cf290cf94b1c88897423",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00114",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "413ff167966f59d38018dc76",
+    "skill": ""
+   },
+   {
+    "bytes": 8443,
+    "key": "e00115",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "e2ec266567b4a2a46769ba56",
+    "skill": ""
+   },
+   {
+    "bytes": 166,
+    "key": "e00116",
+    "kind": "model_change",
+    "raw": 0,
+    "sha256": "44efb453dc9cd216134e3b2d",
+    "skill": ""
+   },
+   {
+    "bytes": 247,
+    "key": "e00117",
+    "kind": "unknown",
+    "raw": 0,
+    "sha256": "58c6edc47e22fd7af00a1290",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00118",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "20a3a62a9e893a4abb37339c",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00119",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8d0909849830e60530700814",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00120",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ca7b3bd9a854982006118583",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00121",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89f4064a4d99143ff9e19128",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00122",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d362b5417fc27f4c85755638",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00123",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "2a04c1c5ac73a600e2a8e3ab",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00124",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "49f85562d536dee9ba9d7786",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00125",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "edfa2d459764f2d9baff4c40",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00126",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "aadf5f044a13f415bae4a99b",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00127",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "324720dc247cad0468284237",
+    "skill": ""
+   },
+   {
+    "bytes": 190,
+    "key": "e00273",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "09b11392fdc0f4713be95257",
+    "skill": ""
+   },
+   {
+    "bytes": 215,
+    "key": "e00274",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c9c872c6b3ee94c021b82870",
+    "skill": ""
+   }
+  ],
+  "id": "11111111-1111-4111-8111-111111111111",
+  "older": false,
+  "refusal": "",
+  "revision": "_2xIfettxMsJljOlJveDfkXz",
+  "state": "readable"
+ },
+ "torn-false/tail": {
+  "boundary": true,
+  "cut": false,
+  "entries": [
+   {
+    "bytes": 740,
+    "key": "e00080",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "82fca7b3771441a0c32b47f5",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00081",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "7b42a5f625cf619505971ad6",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00082",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fc0fc4979fca1a0ae3aef2de",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00083",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "e321ccc46c595c51f3050cf4",
+    "skill": ""
+   },
+   {
+    "bytes": 257,
+    "key": "e00084",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "523dbb46dcd61899f472a3fe",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00085",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3e101200a789351c1076cb30",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00086",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "ad93be7d7c776c6b3567eada",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00087",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "2c87dcfa71a29221ff18f1d9",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00088",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "41d757a4c64d450a45e284bd",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00089",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "89ac924756f846a0ca24a89d",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00090",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "51f709971009eddd64622f89",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00091",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "dc7601f7de692fb5a3d30503",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00092",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "4a97e376786c23c6cd5d9833",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00093",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "de0b99c05262d38390d28b31",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00094",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "15adb70cdeab671f7bc96eac",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00095",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "259c7544f33501e07cac75d8",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00096",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "4ab8d4f2b97939fb18064374",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00097",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "acb1446f5ab4054f8900ffb0",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00098",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "c6e3de87f9962a3037438e92",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00099",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "0c57801ecdf7af07c9c24ad4",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00100",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "012d396ae36bab3d384c9895",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00101",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "26c97c636faf4294b6d42bd1",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00102",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "7848e0574df207f547c8d264",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00103",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "648bc1101c894a2aeda73833",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00104",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "9905195335ffbddfad6d3653",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00105",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c6f59f69378bcadf865b0bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00106",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a34376f6d241f50bd3f66682",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00107",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "bcdb952b4a666e7458074ca8",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00108",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fba8b321c4cc883774964ca5",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00109",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f1ce2bf5c282c29163128221",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00110",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "5c63047f26dc87579602b060",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00111",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "deeb0fd8e32b323d663ee062",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00112",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "00c678f272b31b7679edb4b0",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00113",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b4c4cf290cf94b1c88897423",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00114",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "413ff167966f59d38018dc76",
+    "skill": ""
+   },
+   {
+    "bytes": 8443,
+    "key": "e00115",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "e2ec266567b4a2a46769ba56",
+    "skill": ""
+   },
+   {
+    "bytes": 166,
+    "key": "e00116",
+    "kind": "model_change",
+    "raw": 0,
+    "sha256": "44efb453dc9cd216134e3b2d",
+    "skill": ""
+   },
+   {
+    "bytes": 247,
+    "key": "e00117",
+    "kind": "unknown",
+    "raw": 0,
+    "sha256": "58c6edc47e22fd7af00a1290",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00118",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "20a3a62a9e893a4abb37339c",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00119",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8d0909849830e60530700814",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00120",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ca7b3bd9a854982006118583",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00121",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89f4064a4d99143ff9e19128",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00122",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d362b5417fc27f4c85755638",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00123",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "2a04c1c5ac73a600e2a8e3ab",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00124",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "49f85562d536dee9ba9d7786",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00125",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "edfa2d459764f2d9baff4c40",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00126",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "aadf5f044a13f415bae4a99b",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00127",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "324720dc247cad0468284237",
+    "skill": ""
+   },
+   {
+    "bytes": 190,
+    "key": "e00273",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "09b11392fdc0f4713be95257",
+    "skill": ""
+   },
+   {
+    "bytes": 215,
+    "key": "e00274",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c9c872c6b3ee94c021b82870",
+    "skill": ""
+   }
+  ],
+  "id": "11111111-1111-4111-8111-111111111111",
+  "older": false,
+  "refusal": "",
+  "revision": "",
+  "state": "readable"
+ },
+ "torn-false/whole": {
+  "boundary": false,
+  "cut": false,
+  "entries": [
+   {
+    "bytes": 186,
+    "key": "e00001",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fa3bd45e80ebb13cc2a70fcd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00002",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "be3f91297ad0afb647c678f4",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00003",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "373c1c1bd7556659070e1116",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00004",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b50a81c7a0c87c8160d580a7",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00005",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fda2bf065fe99f9c438091cd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00006",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "0a165003a2759826299508a9",
+    "skill": ""
+   },
+   {
+    "bytes": 669,
+    "key": "e00007",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "20ce177dd5f7c20028dc3d27",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00008",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3824fb8bc134dcff0328c8e2",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00009",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "f2b3fcf24728eff08e4867c2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00010",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "76c1a676f1e40cb547668cf0",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00011",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "901aa02f7429cafa65e294b2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00012",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "62153defd592fd191d6e210b",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00013",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "0d933b7353dcf025da0a6e83",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00014",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d06e07a6ee0c468e0d71feb7",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00015",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "bfb7f4b90bf27c1f5e7c2884",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00016",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "8c1bf4f26b192e89fbb3ecac",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00017",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8e04efd03734b92f6b32c964",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00018",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "a3fd73400c86f5684e2bccc9",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00019",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "f83e1df78f8f3a0f53f9a49a",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00020",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f70198c4c03bb14cc40620c9",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00021",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "9a935971b0f19e9d3f7e5bac",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00022",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "4d98e9d578fcd39998f57c76",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00023",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "cfcf4f852ab3e05f147ca72c",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00024",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "638af04ae57f688072725569",
+    "skill": ""
+   },
+   {
+    "bytes": 256,
+    "key": "e00025",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "a233b2a1186f03f6d482ecaa",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00026",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "89a7a71634e3b7e0e59282a4",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00027",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "cebd6c0492edfa3fd4041845",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00028",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3018e48818aeaa8e08cb1bd1",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00029",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a7994278e22f0e8a390ef566",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00030",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "386410caf9fba0ba9613c764",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00031",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a90ee249ba0292f466e99d67",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00032",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "affb59cfaff640b4e2578bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00033",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "27a5a818778eed6cbe2587a4",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00034",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "5ddaff64974d6233870114a6",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00035",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "efa6f8c12db6ff71b19fc5cd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00036",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "63e9616038d55585bcf7998c",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00037",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "d09bcc556b62990daeedf8ec",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00038",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "40f1bd4158dc5cdac4bc5172",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00039",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a1730317a22e276771f4deef",
+    "skill": ""
+   },
+   {
+    "bytes": 8443,
+    "key": "e00040",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "4ef88862e273e0c3ca2cc8c0",
+    "skill": ""
+   },
+   {
+    "bytes": 166,
+    "key": "e00041",
+    "kind": "model_change",
+    "raw": 0,
+    "sha256": "22ade92a752a64c31ead3f7f",
+    "skill": ""
+   },
+   {
+    "bytes": 247,
+    "key": "e00042",
+    "kind": "unknown",
+    "raw": 0,
+    "sha256": "b9ef0de3a1b885088615c680",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00043",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3737575f8a5d176bffbf7570",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00044",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "2f6e11d089741dcf148144bf",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00045",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3dd896b9a1dd1ab9964acd45",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00046",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "e3c0e6afb701e3bd82fd8115",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00047",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "10bc5428fa72f0abb0aaefc9",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00048",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89eaabb1c3d42fa33734e246",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00049",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c4edcdca3c0dcc34464dca29",
+    "skill": ""
+   },
+   {
+    "bytes": 669,
+    "key": "e00050",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "d6959bed1e7650cb24810419",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00051",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ff69d332897e952b12fbda1a",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00052",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "c5230fa799b95b48fb14deb3",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00053",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "e1a8790d03f24c050aad8ba1",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00054",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89c534ee6f3aa9e43f4a724d",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00055",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "6214c28556ad3ed0f27beca3",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00056",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "53c3d81a269c31379473060c",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00057",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "980f105d0df2f0e0fa1173fc",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00058",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "3a1d05fd5fec66d3b5cb231d",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00059",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3aee9ef3f49ad8a765a1fc79",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00060",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "4cc20f9ed44315eb52eebe76",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00061",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b00db886576e707e547fcafd",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00062",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "41d379eb610a074b00e586a1",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00063",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c30e52e0ef5d3b86c0181b40",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00064",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fefab890a8447550654463f4",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00065",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "e8cfbf527ed69393bbfcc227",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00066",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "261352f9fbb0d5c50095d643",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00067",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "1dbb20c92a00067717d3ad57",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00068",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "ee992fddd20896458ecfa1f7",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00069",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c640c8631d43f10e261c2f30",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00070",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "0301ae0502a5d57b369a0385",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00071",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ed60c33d788e8f9c77488588",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00072",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "f2ec436a1cdc3761e9e924f2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00073",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3cb090e4408cd05aef036021",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00074",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "b015b6488dcee14a0d250e1a",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00075",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ca5611817ee9c9eae2f17b81",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00076",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "cdf0d5166c8c91c40740e1ab",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00077",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "a5f80c5719de79ffcbb53eca",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00078",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "e129b99fe6adfdd06cbaf605",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00079",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "bf03f9709650b150f635114d",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00080",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "82fca7b3771441a0c32b47f5",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00081",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "7b42a5f625cf619505971ad6",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00082",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fc0fc4979fca1a0ae3aef2de",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00083",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "e321ccc46c595c51f3050cf4",
+    "skill": ""
+   },
+   {
+    "bytes": 257,
+    "key": "e00084",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "523dbb46dcd61899f472a3fe",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00085",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3e101200a789351c1076cb30",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00086",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "ad93be7d7c776c6b3567eada",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00087",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "2c87dcfa71a29221ff18f1d9",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00088",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "41d757a4c64d450a45e284bd",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00089",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "89ac924756f846a0ca24a89d",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00090",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "51f709971009eddd64622f89",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00091",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "dc7601f7de692fb5a3d30503",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00092",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "4a97e376786c23c6cd5d9833",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00093",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "de0b99c05262d38390d28b31",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00094",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "15adb70cdeab671f7bc96eac",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00095",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "259c7544f33501e07cac75d8",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00096",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "4ab8d4f2b97939fb18064374",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00097",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "acb1446f5ab4054f8900ffb0",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00098",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "c6e3de87f9962a3037438e92",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00099",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "0c57801ecdf7af07c9c24ad4",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00100",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "012d396ae36bab3d384c9895",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00101",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "26c97c636faf4294b6d42bd1",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00102",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "7848e0574df207f547c8d264",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00103",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "648bc1101c894a2aeda73833",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00104",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "9905195335ffbddfad6d3653",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00105",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c6f59f69378bcadf865b0bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00106",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a34376f6d241f50bd3f66682",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00107",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "bcdb952b4a666e7458074ca8",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00108",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fba8b321c4cc883774964ca5",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00109",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f1ce2bf5c282c29163128221",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00110",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "5c63047f26dc87579602b060",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00111",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "deeb0fd8e32b323d663ee062",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00112",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "00c678f272b31b7679edb4b0",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00113",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b4c4cf290cf94b1c88897423",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00114",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "413ff167966f59d38018dc76",
+    "skill": ""
+   },
+   {
+    "bytes": 8443,
+    "key": "e00115",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "e2ec266567b4a2a46769ba56",
+    "skill": ""
+   },
+   {
+    "bytes": 166,
+    "key": "e00116",
+    "kind": "model_change",
+    "raw": 0,
+    "sha256": "44efb453dc9cd216134e3b2d",
+    "skill": ""
+   },
+   {
+    "bytes": 247,
+    "key": "e00117",
+    "kind": "unknown",
+    "raw": 0,
+    "sha256": "58c6edc47e22fd7af00a1290",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00118",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "20a3a62a9e893a4abb37339c",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00119",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8d0909849830e60530700814",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00120",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ca7b3bd9a854982006118583",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00121",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89f4064a4d99143ff9e19128",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00122",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d362b5417fc27f4c85755638",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00123",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "2a04c1c5ac73a600e2a8e3ab",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00124",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "49f85562d536dee9ba9d7786",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00125",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "edfa2d459764f2d9baff4c40",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00126",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "aadf5f044a13f415bae4a99b",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00127",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "324720dc247cad0468284237",
+    "skill": ""
+   },
+   {
+    "bytes": 190,
+    "key": "e00273",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "09b11392fdc0f4713be95257",
+    "skill": ""
+   },
+   {
+    "bytes": 215,
+    "key": "e00274",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c9c872c6b3ee94c021b82870",
+    "skill": ""
+   }
+  ],
+  "id": "11111111-1111-4111-8111-111111111111",
+  "older": false,
+  "refusal": "",
+  "revision": "_2xIfettxMsJljOlJveDfkXz",
+  "state": "readable"
+ },
+ "torn-true/before": {
+  "boundary": true,
+  "cut": true,
+  "entries": [
+   {
+    "bytes": 186,
+    "key": "e00001",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fa3bd45e80ebb13cc2a70fcd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00002",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "be3f91297ad0afb647c678f4",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00003",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "373c1c1bd7556659070e1116",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00004",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b50a81c7a0c87c8160d580a7",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00005",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fda2bf065fe99f9c438091cd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00006",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "0a165003a2759826299508a9",
+    "skill": ""
+   },
+   {
+    "bytes": 669,
+    "key": "e00007",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "20ce177dd5f7c20028dc3d27",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00008",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3824fb8bc134dcff0328c8e2",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00009",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "f2b3fcf24728eff08e4867c2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00010",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "76c1a676f1e40cb547668cf0",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00011",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "901aa02f7429cafa65e294b2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00012",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "62153defd592fd191d6e210b",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00013",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "0d933b7353dcf025da0a6e83",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00014",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d06e07a6ee0c468e0d71feb7",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00015",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "bfb7f4b90bf27c1f5e7c2884",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00016",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "8c1bf4f26b192e89fbb3ecac",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00017",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8e04efd03734b92f6b32c964",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00018",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "a3fd73400c86f5684e2bccc9",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00019",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "f83e1df78f8f3a0f53f9a49a",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00020",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f70198c4c03bb14cc40620c9",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00021",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "9a935971b0f19e9d3f7e5bac",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00022",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "4d98e9d578fcd39998f57c76",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00023",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "cfcf4f852ab3e05f147ca72c",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00024",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "638af04ae57f688072725569",
+    "skill": ""
+   },
+   {
+    "bytes": 256,
+    "key": "e00025",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "a233b2a1186f03f6d482ecaa",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00026",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "89a7a71634e3b7e0e59282a4",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00027",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "cebd6c0492edfa3fd4041845",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00028",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3018e48818aeaa8e08cb1bd1",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00029",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a7994278e22f0e8a390ef566",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00030",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "386410caf9fba0ba9613c764",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00031",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a90ee249ba0292f466e99d67",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00032",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "affb59cfaff640b4e2578bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00033",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "27a5a818778eed6cbe2587a4",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00034",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "5ddaff64974d6233870114a6",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00035",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "efa6f8c12db6ff71b19fc5cd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00036",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "63e9616038d55585bcf7998c",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00037",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "d09bcc556b62990daeedf8ec",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00038",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "40f1bd4158dc5cdac4bc5172",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00039",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a1730317a22e276771f4deef",
+    "skill": ""
+   },
+   {
+    "bytes": 8443,
+    "key": "e00040",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "4ef88862e273e0c3ca2cc8c0",
+    "skill": ""
+   }
+  ],
+  "id": "11111111-1111-4111-8111-111111111111",
+  "older": true,
+  "refusal": "",
+  "revision": "WjydL16gANjBXIpunTvhdbE8",
+  "state": "readable"
+ },
+ "torn-true/content": {
+  "boundary": true,
+  "cut": true,
+  "entries": [
+   {
+    "bytes": 351,
+    "key": "e00004",
+    "kind": "assistant",
+    "raw": 401,
+    "sha256": "b50a81c7a0c87c8160d580a7",
+    "skill": ""
+   }
+  ],
+  "id": "11111111-1111-4111-8111-111111111111",
+  "older": false,
+  "refusal": "",
+  "revision": "WjydL16gANjBXIpunTvhdbE8",
+  "state": "readable"
+ },
+ "torn-true/page": {
+  "boundary": true,
+  "cut": true,
+  "entries": [
+   {
+    "bytes": 186,
+    "key": "e00001",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fa3bd45e80ebb13cc2a70fcd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00002",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "be3f91297ad0afb647c678f4",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00003",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "373c1c1bd7556659070e1116",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00004",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b50a81c7a0c87c8160d580a7",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00005",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fda2bf065fe99f9c438091cd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00006",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "0a165003a2759826299508a9",
+    "skill": ""
+   },
+   {
+    "bytes": 669,
+    "key": "e00007",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "20ce177dd5f7c20028dc3d27",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00008",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3824fb8bc134dcff0328c8e2",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00009",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "f2b3fcf24728eff08e4867c2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00010",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "76c1a676f1e40cb547668cf0",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00011",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "901aa02f7429cafa65e294b2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00012",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "62153defd592fd191d6e210b",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00013",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "0d933b7353dcf025da0a6e83",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00014",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d06e07a6ee0c468e0d71feb7",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00015",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "bfb7f4b90bf27c1f5e7c2884",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00016",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "8c1bf4f26b192e89fbb3ecac",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00017",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8e04efd03734b92f6b32c964",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00018",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "a3fd73400c86f5684e2bccc9",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00019",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "f83e1df78f8f3a0f53f9a49a",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00020",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f70198c4c03bb14cc40620c9",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00021",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "9a935971b0f19e9d3f7e5bac",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00022",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "4d98e9d578fcd39998f57c76",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00023",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "cfcf4f852ab3e05f147ca72c",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00024",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "638af04ae57f688072725569",
+    "skill": ""
+   },
+   {
+    "bytes": 256,
+    "key": "e00025",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "a233b2a1186f03f6d482ecaa",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00026",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "89a7a71634e3b7e0e59282a4",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00027",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "cebd6c0492edfa3fd4041845",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00028",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3018e48818aeaa8e08cb1bd1",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00029",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a7994278e22f0e8a390ef566",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00030",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "386410caf9fba0ba9613c764",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00031",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a90ee249ba0292f466e99d67",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00032",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "affb59cfaff640b4e2578bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00033",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "27a5a818778eed6cbe2587a4",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00034",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "5ddaff64974d6233870114a6",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00035",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "efa6f8c12db6ff71b19fc5cd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00036",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "63e9616038d55585bcf7998c",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00037",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "d09bcc556b62990daeedf8ec",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00038",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "40f1bd4158dc5cdac4bc5172",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00039",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a1730317a22e276771f4deef",
+    "skill": ""
+   },
+   {
+    "bytes": 8443,
+    "key": "e00040",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "4ef88862e273e0c3ca2cc8c0",
+    "skill": ""
+   },
+   {
+    "bytes": 166,
+    "key": "e00041",
+    "kind": "model_change",
+    "raw": 0,
+    "sha256": "22ade92a752a64c31ead3f7f",
+    "skill": ""
+   },
+   {
+    "bytes": 247,
+    "key": "e00042",
+    "kind": "unknown",
+    "raw": 0,
+    "sha256": "b9ef0de3a1b885088615c680",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00043",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3737575f8a5d176bffbf7570",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00044",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "2f6e11d089741dcf148144bf",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00045",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3dd896b9a1dd1ab9964acd45",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00046",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "e3c0e6afb701e3bd82fd8115",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00047",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "10bc5428fa72f0abb0aaefc9",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00048",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89eaabb1c3d42fa33734e246",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00049",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c4edcdca3c0dcc34464dca29",
+    "skill": ""
+   },
+   {
+    "bytes": 669,
+    "key": "e00050",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "d6959bed1e7650cb24810419",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00051",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ff69d332897e952b12fbda1a",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00052",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "c5230fa799b95b48fb14deb3",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00053",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "e1a8790d03f24c050aad8ba1",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00054",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89c534ee6f3aa9e43f4a724d",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00055",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "6214c28556ad3ed0f27beca3",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00056",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "53c3d81a269c31379473060c",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00057",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "980f105d0df2f0e0fa1173fc",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00058",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "3a1d05fd5fec66d3b5cb231d",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00059",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3aee9ef3f49ad8a765a1fc79",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00060",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "4cc20f9ed44315eb52eebe76",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00061",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b00db886576e707e547fcafd",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00062",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "41d379eb610a074b00e586a1",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00063",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c30e52e0ef5d3b86c0181b40",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00064",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fefab890a8447550654463f4",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00065",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "e8cfbf527ed69393bbfcc227",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00066",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "261352f9fbb0d5c50095d643",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00067",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "1dbb20c92a00067717d3ad57",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00068",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "ee992fddd20896458ecfa1f7",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00069",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c640c8631d43f10e261c2f30",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00070",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "0301ae0502a5d57b369a0385",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00071",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ed60c33d788e8f9c77488588",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00072",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "f2ec436a1cdc3761e9e924f2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00073",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3cb090e4408cd05aef036021",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00074",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "b015b6488dcee14a0d250e1a",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00075",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ca5611817ee9c9eae2f17b81",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00076",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "cdf0d5166c8c91c40740e1ab",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00077",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "a5f80c5719de79ffcbb53eca",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00078",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "e129b99fe6adfdd06cbaf605",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00079",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "bf03f9709650b150f635114d",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00080",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "82fca7b3771441a0c32b47f5",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00081",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "7b42a5f625cf619505971ad6",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00082",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fc0fc4979fca1a0ae3aef2de",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00083",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "e321ccc46c595c51f3050cf4",
+    "skill": ""
+   },
+   {
+    "bytes": 257,
+    "key": "e00084",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "523dbb46dcd61899f472a3fe",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00085",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3e101200a789351c1076cb30",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00086",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "ad93be7d7c776c6b3567eada",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00087",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "2c87dcfa71a29221ff18f1d9",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00088",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "41d757a4c64d450a45e284bd",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00089",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "89ac924756f846a0ca24a89d",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00090",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "51f709971009eddd64622f89",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00091",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "dc7601f7de692fb5a3d30503",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00092",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "4a97e376786c23c6cd5d9833",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00093",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "de0b99c05262d38390d28b31",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00094",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "15adb70cdeab671f7bc96eac",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00095",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "259c7544f33501e07cac75d8",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00096",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "4ab8d4f2b97939fb18064374",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00097",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "acb1446f5ab4054f8900ffb0",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00098",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "c6e3de87f9962a3037438e92",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00099",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "0c57801ecdf7af07c9c24ad4",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00100",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "012d396ae36bab3d384c9895",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00101",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "26c97c636faf4294b6d42bd1",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00102",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "7848e0574df207f547c8d264",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00103",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "648bc1101c894a2aeda73833",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00104",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "9905195335ffbddfad6d3653",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00105",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c6f59f69378bcadf865b0bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00106",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a34376f6d241f50bd3f66682",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00107",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "bcdb952b4a666e7458074ca8",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00108",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fba8b321c4cc883774964ca5",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00109",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f1ce2bf5c282c29163128221",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00110",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "5c63047f26dc87579602b060",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00111",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "deeb0fd8e32b323d663ee062",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00112",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "00c678f272b31b7679edb4b0",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00113",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b4c4cf290cf94b1c88897423",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00114",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "413ff167966f59d38018dc76",
+    "skill": ""
+   },
+   {
+    "bytes": 8443,
+    "key": "e00115",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "e2ec266567b4a2a46769ba56",
+    "skill": ""
+   },
+   {
+    "bytes": 166,
+    "key": "e00116",
+    "kind": "model_change",
+    "raw": 0,
+    "sha256": "44efb453dc9cd216134e3b2d",
+    "skill": ""
+   },
+   {
+    "bytes": 247,
+    "key": "e00117",
+    "kind": "unknown",
+    "raw": 0,
+    "sha256": "58c6edc47e22fd7af00a1290",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00118",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "20a3a62a9e893a4abb37339c",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00119",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8d0909849830e60530700814",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00120",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ca7b3bd9a854982006118583",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00121",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89f4064a4d99143ff9e19128",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00122",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d362b5417fc27f4c85755638",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00123",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "2a04c1c5ac73a600e2a8e3ab",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00124",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "49f85562d536dee9ba9d7786",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00125",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "edfa2d459764f2d9baff4c40",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00126",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "aadf5f044a13f415bae4a99b",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00127",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "324720dc247cad0468284237",
+    "skill": ""
+   },
+   {
+    "bytes": 190,
+    "key": "e00273",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "09b11392fdc0f4713be95257",
+    "skill": ""
+   },
+   {
+    "bytes": 215,
+    "key": "e00274",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c9c872c6b3ee94c021b82870",
+    "skill": ""
+   }
+  ],
+  "id": "11111111-1111-4111-8111-111111111111",
+  "older": true,
+  "refusal": "",
+  "revision": "WjydL16gANjBXIpunTvhdbE8",
+  "state": "readable"
+ },
+ "torn-true/small": {
+  "boundary": true,
+  "cut": true,
+  "entries": [
+   {
+    "bytes": 352,
+    "key": "e00105",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c6f59f69378bcadf865b0bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00106",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a34376f6d241f50bd3f66682",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00107",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "bcdb952b4a666e7458074ca8",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00108",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fba8b321c4cc883774964ca5",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00109",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f1ce2bf5c282c29163128221",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00110",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "5c63047f26dc87579602b060",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00111",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "deeb0fd8e32b323d663ee062",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00112",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "00c678f272b31b7679edb4b0",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00113",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b4c4cf290cf94b1c88897423",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00114",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "413ff167966f59d38018dc76",
+    "skill": ""
+   },
+   {
+    "bytes": 8443,
+    "key": "e00115",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "e2ec266567b4a2a46769ba56",
+    "skill": ""
+   },
+   {
+    "bytes": 166,
+    "key": "e00116",
+    "kind": "model_change",
+    "raw": 0,
+    "sha256": "44efb453dc9cd216134e3b2d",
+    "skill": ""
+   },
+   {
+    "bytes": 247,
+    "key": "e00117",
+    "kind": "unknown",
+    "raw": 0,
+    "sha256": "58c6edc47e22fd7af00a1290",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00118",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "20a3a62a9e893a4abb37339c",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00119",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8d0909849830e60530700814",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00120",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ca7b3bd9a854982006118583",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00121",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89f4064a4d99143ff9e19128",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00122",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d362b5417fc27f4c85755638",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00123",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "2a04c1c5ac73a600e2a8e3ab",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00124",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "49f85562d536dee9ba9d7786",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00125",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "edfa2d459764f2d9baff4c40",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00126",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "aadf5f044a13f415bae4a99b",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00127",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "324720dc247cad0468284237",
+    "skill": ""
+   },
+   {
+    "bytes": 190,
+    "key": "e00273",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "09b11392fdc0f4713be95257",
+    "skill": ""
+   },
+   {
+    "bytes": 215,
+    "key": "e00274",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c9c872c6b3ee94c021b82870",
+    "skill": ""
+   }
+  ],
+  "id": "11111111-1111-4111-8111-111111111111",
+  "older": false,
+  "refusal": "",
+  "revision": "WjydL16gANjBXIpunTvhdbE8",
+  "state": "readable"
+ },
+ "torn-true/tail": {
+  "boundary": true,
+  "cut": true,
+  "entries": [
+   {
+    "bytes": 740,
+    "key": "e00080",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "82fca7b3771441a0c32b47f5",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00081",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "7b42a5f625cf619505971ad6",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00082",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fc0fc4979fca1a0ae3aef2de",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00083",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "e321ccc46c595c51f3050cf4",
+    "skill": ""
+   },
+   {
+    "bytes": 257,
+    "key": "e00084",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "523dbb46dcd61899f472a3fe",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00085",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3e101200a789351c1076cb30",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00086",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "ad93be7d7c776c6b3567eada",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00087",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "2c87dcfa71a29221ff18f1d9",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00088",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "41d757a4c64d450a45e284bd",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00089",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "89ac924756f846a0ca24a89d",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00090",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "51f709971009eddd64622f89",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00091",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "dc7601f7de692fb5a3d30503",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00092",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "4a97e376786c23c6cd5d9833",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00093",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "de0b99c05262d38390d28b31",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00094",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "15adb70cdeab671f7bc96eac",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00095",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "259c7544f33501e07cac75d8",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00096",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "4ab8d4f2b97939fb18064374",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00097",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "acb1446f5ab4054f8900ffb0",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00098",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "c6e3de87f9962a3037438e92",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00099",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "0c57801ecdf7af07c9c24ad4",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00100",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "012d396ae36bab3d384c9895",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00101",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "26c97c636faf4294b6d42bd1",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00102",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "7848e0574df207f547c8d264",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00103",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "648bc1101c894a2aeda73833",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00104",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "9905195335ffbddfad6d3653",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00105",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c6f59f69378bcadf865b0bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00106",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a34376f6d241f50bd3f66682",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00107",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "bcdb952b4a666e7458074ca8",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00108",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fba8b321c4cc883774964ca5",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00109",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f1ce2bf5c282c29163128221",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00110",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "5c63047f26dc87579602b060",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00111",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "deeb0fd8e32b323d663ee062",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00112",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "00c678f272b31b7679edb4b0",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00113",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b4c4cf290cf94b1c88897423",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00114",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "413ff167966f59d38018dc76",
+    "skill": ""
+   },
+   {
+    "bytes": 8443,
+    "key": "e00115",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "e2ec266567b4a2a46769ba56",
+    "skill": ""
+   },
+   {
+    "bytes": 166,
+    "key": "e00116",
+    "kind": "model_change",
+    "raw": 0,
+    "sha256": "44efb453dc9cd216134e3b2d",
+    "skill": ""
+   },
+   {
+    "bytes": 247,
+    "key": "e00117",
+    "kind": "unknown",
+    "raw": 0,
+    "sha256": "58c6edc47e22fd7af00a1290",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00118",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "20a3a62a9e893a4abb37339c",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00119",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8d0909849830e60530700814",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00120",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ca7b3bd9a854982006118583",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00121",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89f4064a4d99143ff9e19128",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00122",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d362b5417fc27f4c85755638",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00123",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "2a04c1c5ac73a600e2a8e3ab",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00124",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "49f85562d536dee9ba9d7786",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00125",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "edfa2d459764f2d9baff4c40",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00126",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "aadf5f044a13f415bae4a99b",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00127",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "324720dc247cad0468284237",
+    "skill": ""
+   },
+   {
+    "bytes": 190,
+    "key": "e00273",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "09b11392fdc0f4713be95257",
+    "skill": ""
+   },
+   {
+    "bytes": 215,
+    "key": "e00274",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c9c872c6b3ee94c021b82870",
+    "skill": ""
+   }
+  ],
+  "id": "11111111-1111-4111-8111-111111111111",
+  "older": false,
+  "refusal": "",
+  "revision": "",
+  "state": "readable"
+ },
+ "torn-true/whole": {
+  "boundary": false,
+  "cut": true,
+  "entries": [
+   {
+    "bytes": 186,
+    "key": "e00001",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fa3bd45e80ebb13cc2a70fcd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00002",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "be3f91297ad0afb647c678f4",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00003",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "373c1c1bd7556659070e1116",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00004",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b50a81c7a0c87c8160d580a7",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00005",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fda2bf065fe99f9c438091cd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00006",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "0a165003a2759826299508a9",
+    "skill": ""
+   },
+   {
+    "bytes": 669,
+    "key": "e00007",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "20ce177dd5f7c20028dc3d27",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00008",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3824fb8bc134dcff0328c8e2",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00009",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "f2b3fcf24728eff08e4867c2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00010",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "76c1a676f1e40cb547668cf0",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00011",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "901aa02f7429cafa65e294b2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00012",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "62153defd592fd191d6e210b",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00013",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "0d933b7353dcf025da0a6e83",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00014",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d06e07a6ee0c468e0d71feb7",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00015",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "bfb7f4b90bf27c1f5e7c2884",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00016",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "8c1bf4f26b192e89fbb3ecac",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00017",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8e04efd03734b92f6b32c964",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00018",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "a3fd73400c86f5684e2bccc9",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00019",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "f83e1df78f8f3a0f53f9a49a",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00020",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f70198c4c03bb14cc40620c9",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00021",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "9a935971b0f19e9d3f7e5bac",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00022",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "4d98e9d578fcd39998f57c76",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00023",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "cfcf4f852ab3e05f147ca72c",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00024",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "638af04ae57f688072725569",
+    "skill": ""
+   },
+   {
+    "bytes": 256,
+    "key": "e00025",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "a233b2a1186f03f6d482ecaa",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00026",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "89a7a71634e3b7e0e59282a4",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00027",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "cebd6c0492edfa3fd4041845",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00028",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3018e48818aeaa8e08cb1bd1",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00029",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a7994278e22f0e8a390ef566",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00030",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "386410caf9fba0ba9613c764",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00031",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a90ee249ba0292f466e99d67",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00032",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "affb59cfaff640b4e2578bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00033",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "27a5a818778eed6cbe2587a4",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00034",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "5ddaff64974d6233870114a6",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00035",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "efa6f8c12db6ff71b19fc5cd",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00036",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "63e9616038d55585bcf7998c",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00037",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "d09bcc556b62990daeedf8ec",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00038",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "40f1bd4158dc5cdac4bc5172",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00039",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a1730317a22e276771f4deef",
+    "skill": ""
+   },
+   {
+    "bytes": 8443,
+    "key": "e00040",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "4ef88862e273e0c3ca2cc8c0",
+    "skill": ""
+   },
+   {
+    "bytes": 166,
+    "key": "e00041",
+    "kind": "model_change",
+    "raw": 0,
+    "sha256": "22ade92a752a64c31ead3f7f",
+    "skill": ""
+   },
+   {
+    "bytes": 247,
+    "key": "e00042",
+    "kind": "unknown",
+    "raw": 0,
+    "sha256": "b9ef0de3a1b885088615c680",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00043",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3737575f8a5d176bffbf7570",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00044",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "2f6e11d089741dcf148144bf",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00045",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3dd896b9a1dd1ab9964acd45",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00046",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "e3c0e6afb701e3bd82fd8115",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00047",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "10bc5428fa72f0abb0aaefc9",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00048",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89eaabb1c3d42fa33734e246",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00049",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c4edcdca3c0dcc34464dca29",
+    "skill": ""
+   },
+   {
+    "bytes": 669,
+    "key": "e00050",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "d6959bed1e7650cb24810419",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00051",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ff69d332897e952b12fbda1a",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00052",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "c5230fa799b95b48fb14deb3",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00053",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "e1a8790d03f24c050aad8ba1",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00054",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89c534ee6f3aa9e43f4a724d",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00055",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "6214c28556ad3ed0f27beca3",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00056",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "53c3d81a269c31379473060c",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00057",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "980f105d0df2f0e0fa1173fc",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00058",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "3a1d05fd5fec66d3b5cb231d",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00059",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3aee9ef3f49ad8a765a1fc79",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00060",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "4cc20f9ed44315eb52eebe76",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00061",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b00db886576e707e547fcafd",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00062",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "41d379eb610a074b00e586a1",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00063",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c30e52e0ef5d3b86c0181b40",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00064",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fefab890a8447550654463f4",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00065",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "e8cfbf527ed69393bbfcc227",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00066",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "261352f9fbb0d5c50095d643",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00067",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "1dbb20c92a00067717d3ad57",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00068",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "ee992fddd20896458ecfa1f7",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00069",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c640c8631d43f10e261c2f30",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00070",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "0301ae0502a5d57b369a0385",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00071",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ed60c33d788e8f9c77488588",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00072",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "f2ec436a1cdc3761e9e924f2",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00073",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3cb090e4408cd05aef036021",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00074",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "b015b6488dcee14a0d250e1a",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00075",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ca5611817ee9c9eae2f17b81",
+    "skill": ""
+   },
+   {
+    "bytes": 186,
+    "key": "e00076",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "cdf0d5166c8c91c40740e1ab",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00077",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "a5f80c5719de79ffcbb53eca",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00078",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "e129b99fe6adfdd06cbaf605",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00079",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "bf03f9709650b150f635114d",
+    "skill": ""
+   },
+   {
+    "bytes": 740,
+    "key": "e00080",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "82fca7b3771441a0c32b47f5",
+    "skill": ""
+   },
+   {
+    "bytes": 351,
+    "key": "e00081",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "7b42a5f625cf619505971ad6",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00082",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "fc0fc4979fca1a0ae3aef2de",
+    "skill": ""
+   },
+   {
+    "bytes": 236,
+    "key": "e00083",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "e321ccc46c595c51f3050cf4",
+    "skill": ""
+   },
+   {
+    "bytes": 257,
+    "key": "e00084",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "523dbb46dcd61899f472a3fe",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00085",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "3e101200a789351c1076cb30",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00086",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "ad93be7d7c776c6b3567eada",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00087",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "2c87dcfa71a29221ff18f1d9",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00088",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "41d757a4c64d450a45e284bd",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00089",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "89ac924756f846a0ca24a89d",
+    "skill": ""
+   },
+   {
+    "bytes": 670,
+    "key": "e00090",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "51f709971009eddd64622f89",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00091",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "dc7601f7de692fb5a3d30503",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00092",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "4a97e376786c23c6cd5d9833",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00093",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "de0b99c05262d38390d28b31",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00094",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "15adb70cdeab671f7bc96eac",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00095",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "259c7544f33501e07cac75d8",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00096",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "4ab8d4f2b97939fb18064374",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00097",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "acb1446f5ab4054f8900ffb0",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00098",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "c6e3de87f9962a3037438e92",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00099",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "0c57801ecdf7af07c9c24ad4",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00100",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "012d396ae36bab3d384c9895",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00101",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "26c97c636faf4294b6d42bd1",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00102",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "7848e0574df207f547c8d264",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00103",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "648bc1101c894a2aeda73833",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00104",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "9905195335ffbddfad6d3653",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00105",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c6f59f69378bcadf865b0bb7",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00106",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "a34376f6d241f50bd3f66682",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00107",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "bcdb952b4a666e7458074ca8",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00108",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "fba8b321c4cc883774964ca5",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00109",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "f1ce2bf5c282c29163128221",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00110",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "5c63047f26dc87579602b060",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00111",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "deeb0fd8e32b323d663ee062",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00112",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "00c678f272b31b7679edb4b0",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00113",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "b4c4cf290cf94b1c88897423",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00114",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "413ff167966f59d38018dc76",
+    "skill": ""
+   },
+   {
+    "bytes": 8443,
+    "key": "e00115",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "e2ec266567b4a2a46769ba56",
+    "skill": ""
+   },
+   {
+    "bytes": 166,
+    "key": "e00116",
+    "kind": "model_change",
+    "raw": 0,
+    "sha256": "44efb453dc9cd216134e3b2d",
+    "skill": ""
+   },
+   {
+    "bytes": 247,
+    "key": "e00117",
+    "kind": "unknown",
+    "raw": 0,
+    "sha256": "58c6edc47e22fd7af00a1290",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00118",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "20a3a62a9e893a4abb37339c",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00119",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "8d0909849830e60530700814",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00120",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "ca7b3bd9a854982006118583",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00121",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "89f4064a4d99143ff9e19128",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00122",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "d362b5417fc27f4c85755638",
+    "skill": ""
+   },
+   {
+    "bytes": 741,
+    "key": "e00123",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "2a04c1c5ac73a600e2a8e3ab",
+    "skill": ""
+   },
+   {
+    "bytes": 352,
+    "key": "e00124",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "49f85562d536dee9ba9d7786",
+    "skill": ""
+   },
+   {
+    "bytes": 671,
+    "key": "e00125",
+    "kind": "tool",
+    "raw": 0,
+    "sha256": "edfa2d459764f2d9baff4c40",
+    "skill": ""
+   },
+   {
+    "bytes": 237,
+    "key": "e00126",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "aadf5f044a13f415bae4a99b",
+    "skill": ""
+   },
+   {
+    "bytes": 187,
+    "key": "e00127",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "324720dc247cad0468284237",
+    "skill": ""
+   },
+   {
+    "bytes": 190,
+    "key": "e00273",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "09b11392fdc0f4713be95257",
+    "skill": ""
+   },
+   {
+    "bytes": 215,
+    "key": "e00274",
+    "kind": "assistant",
+    "raw": 0,
+    "sha256": "c9c872c6b3ee94c021b82870",
+    "skill": ""
+   }
+  ],
+  "id": "11111111-1111-4111-8111-111111111111",
+  "older": false,
+  "refusal": "",
+  "revision": "WjydL16gANjBXIpunTvhdbE8",
+  "state": "readable"
+ }
+}

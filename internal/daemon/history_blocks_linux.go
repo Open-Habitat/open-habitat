@@ -144,7 +144,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 			Role    string          `json:"role"`
 			Content json.RawMessage `json:"content"`
 		}{"user", content})
-		projected := nativeBlocks(nativeEntry{ID: e.ID, Type: "message", Message: projection})
+		projected := nativeBlocks(nativeEntry{ID: e.ID, Type: "message", Message: projection, slim: e.slim})
 		out.Blocks, out.TruncatedBlocks = projected.Blocks, projected.TruncatedBlocks
 		out.Kind = "unknown" // labelled native entry, not an assistant utterance
 		out.full = prefixBytes(top.Summary, 16384)
@@ -287,7 +287,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 			ID        string          `json:"id"`
 			Name      string          `json:"name"`
 			Arguments json.RawMessage `json:"arguments"`
-			Data      base64Size      `json:"data"`
+			Data      json.RawMessage `json:"data"`
 		}
 		if json.Unmarshal(raw, &b) != nil {
 			out.Blocks = append(out.Blocks, historyBlock{Type: "unknown"})
@@ -326,7 +326,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 			if len(b.MimeType) <= 100 {
 				block.MimeType = b.MimeType
 			}
-			block.Bytes = int64(b.Data)
+			block.Bytes = imageBytes(b.Data, e.slim)
 		case "toolCall":
 			block.Type = "toolCall"
 			block.Readable = len(b.Arguments) > 0 && json.Valid(b.Arguments)

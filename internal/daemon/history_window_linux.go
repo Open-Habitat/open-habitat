@@ -179,6 +179,9 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		result.cutOff = true
 	}
 	err = reverseLines(f, size, func(line []byte) bool {
+		// Every decode below reads the slim record; the original line is
+		// kept only for a content read, which serves the image itself.
+		record, slim := slimNativeLine(line)
 		var e struct {
 			ID   string `json:"id"`
 			Type string `json:"type"`
@@ -186,7 +189,7 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 			// root (Palaa tähän before the first message) is a chain of one.
 			ParentID json.RawMessage `json:"parentId"`
 		}
-		if json.Unmarshal(line, &e) != nil || !entryIDPattern.MatchString(e.ID) {
+		if json.Unmarshal(record, &e) != nil || !entryIDPattern.MatchString(e.ID) {
 			broken = true
 			cut = quotaCutRecord(line)
 			return false
@@ -231,11 +234,11 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 			return true
 		}
 		var full nativeEntry
-		if json.Unmarshal(line, &full) != nil {
+		if json.Unmarshal(record, &full) != nil {
 			broken = true
 			return false
 		}
-		full.Raw = line
+		full.Raw, full.slim = record, slim
 		entry := nativeBlocks(full)
 		if contentKey != "" {
 			entry.raw = append([]byte(nil), line...)
@@ -376,10 +379,7 @@ func reverseLines(f *os.File, size int64, visit func([]byte) bool) error {
 		if _, err := f.ReadAt(chunk, start); err != nil {
 			return err
 		}
-		for i := len(chunk) - 1; i >= 0; i-- {
-			if chunk[i] != '\n' {
-				continue
-			}
+		for i := bytes.LastIndexByte(chunk, '\n'); i >= 0; i = bytes.LastIndexByte(chunk[:i], '\n') {
 			more, err := emit(start+int64(i)+1, lineEnd)
 			if err != nil || !more {
 				return err

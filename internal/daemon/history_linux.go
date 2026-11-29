@@ -42,6 +42,9 @@ type nativeEntry struct {
 	ParentID  *string         `json:"parentId"`
 	Raw       json.RawMessage `json:"-"`
 	Timestamp string          `json:"timestamp"`
+	// slim: Raw and Message come from slimNativeLine, image data replaced
+	// by its decoded size.
+	slim bool
 }
 type nativeHeader struct {
 	Type      string `json:"type"`
@@ -409,7 +412,8 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 			ParentID  *string `json:"parentId"`
 			Timestamp string  `json:"timestamp"`
 		}
-		if json.Unmarshal(line, &tree) != nil || !entryIDPattern.MatchString(tree.ID) || seen[tree.ID] {
+		record, slim := slimNativeLine(line)
+		if json.Unmarshal(record, &tree) != nil || !entryIDPattern.MatchString(tree.ID) || seen[tree.ID] {
 			result.state = "corrupt"
 			return true
 		}
@@ -420,11 +424,11 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 			broken := false
 			project := func() historyEntry {
 				var e nativeEntry
-				if json.Unmarshal(line, &e) != nil {
+				if json.Unmarshal(record, &e) != nil {
 					broken = true
 					return historyEntry{}
 				}
-				e.Raw = line
+				e.Raw, e.slim = record, slim
 				return nativeBlocks(e)
 			}
 			kept, ok := keep(tree.ID, project)
