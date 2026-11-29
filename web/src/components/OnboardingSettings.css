@@ -29,7 +29,7 @@
   margin: 0 0 var(--ah-s1);
   font-size: var(--ah-size-label);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: calc(0.05em * var(--ah-tracking-caps));
   color: var(--ah-muted);
 }
 .ob-muted {

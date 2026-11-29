@@ -50,7 +50,7 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--ah-muted);
-  letter-spacing: 0.02em;
+  letter-spacing: calc(0.02em * var(--ah-tracking-caps));
 }
 .ah-archive-group ul {
   list-style: none;

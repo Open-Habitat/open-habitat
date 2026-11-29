@@ -24,7 +24,7 @@
   align-items: center;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: calc(0.06em * var(--ah-tracking-caps));
   font-size: var(--ah-size-label);
 }
 .ah-worker-band .ah-worker-parent {

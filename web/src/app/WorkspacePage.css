@@ -51,7 +51,7 @@
   font-size: 12px;
   color: var(--ah-muted);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: calc(0.04em * var(--ah-tracking-caps));
 }
 .ah-workspace-page h2 span {
   color: var(--ah-accent-ink);

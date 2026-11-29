@@ -58,4 +58,15 @@
   --ah-lh-body: 1.6;
   --ah-lh-ui: 1.55;
   --ah-measure: 70ch;
+
+  /* Multiplies the positive tracking of uppercase labels and eyebrows:
+     letter-spacing: calc(0.06em * var(--ah-tracking-caps)). Scripts without
+     letter case, written without spaces, are spread apart by it instead. */
+  --ah-tracking-caps: 1;
+}
+
+:root:lang(zh),
+:root:lang(ja),
+:root:lang(ko) {
+  --ah-tracking-caps: 0;
 }

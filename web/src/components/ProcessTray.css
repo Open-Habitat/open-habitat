@@ -10,7 +10,7 @@
   margin: var(--ah-s4) 0 var(--ah-s1);
   padding-inline: var(--ah-s3);
   font: 600 11px var(--ah-font);
-  letter-spacing: 0.06em;
+  letter-spacing: calc(0.06em * var(--ah-tracking-caps));
   text-transform: uppercase;
   color: var(--ah-muted);
 }

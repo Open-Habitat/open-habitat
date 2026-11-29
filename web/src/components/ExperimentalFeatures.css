@@ -32,7 +32,7 @@
   z-index: 1;
   font: 600 10.5px var(--ah-font);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: calc(0.05em * var(--ah-tracking-caps));
   color: var(--ah-muted);
 }
 .ex-pic {
@@ -128,7 +128,7 @@
 .ex-facts dt {
   font: 600 11px var(--ah-font);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: calc(0.05em * var(--ah-tracking-caps));
   color: var(--ah-muted);
 }
 .ex-facts dd {

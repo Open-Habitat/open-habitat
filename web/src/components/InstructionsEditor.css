@@ -68,7 +68,7 @@
 .ie-mark {
   margin: 0 0 4px;
   font: 600 11px / 1.4 var(--ah-font);
-  letter-spacing: 0.08em;
+  letter-spacing: calc(0.08em * var(--ah-tracking-caps));
   text-transform: uppercase;
   color: var(--ah-muted);
 }

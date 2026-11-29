@@ -82,7 +82,7 @@
   border: 0;
   padding: var(--ah-s2);
   font-size: clamp(16px, 5vw, 24px);
-  letter-spacing: 0.1em;
+  letter-spacing: calc(0.1em * var(--ah-tracking-caps));
   overflow-wrap: anywhere;
 }
 /* Inside a row of the onboarding AI step: no heading, tighter rhythm. */

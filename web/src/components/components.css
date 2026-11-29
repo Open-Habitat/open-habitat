@@ -681,7 +681,7 @@ select:focus-visible,
   color: var(--ah-muted);
   font-size: var(--ah-size-label);
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: calc(0.06em * var(--ah-tracking-caps));
   text-transform: uppercase;
 }
 .ah-continue-list {
@@ -1139,7 +1139,7 @@ select:focus-visible,
   font-size: var(--ah-size-meta);
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: calc(0.08em * var(--ah-tracking-caps));
 }
 .ah-inline-error {
   color: var(--ah-err);
@@ -1711,7 +1711,7 @@ details[open] > summary:not([class])::before {
 /* biome-ignore lint/style/noDescendingSpecificity: Existing view layout ordering; no primitive appearance is overridden here. */
 .ah-message header strong {
   font-size: var(--ah-size-label);
-  letter-spacing: 0.07em;
+  letter-spacing: calc(0.07em * var(--ah-tracking-caps));
   text-transform: uppercase;
 }
 /* biome-ignore lint/style/noDescendingSpecificity: Existing view layout ordering; no primitive appearance is overridden here. */
@@ -1871,7 +1871,7 @@ details[open] > summary:not([class])::before {
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);
   font-weight: 600;
-  letter-spacing: 0.07em;
+  letter-spacing: calc(0.07em * var(--ah-tracking-caps));
   text-transform: uppercase;
 }
 .ah-account-identity,
@@ -2111,7 +2111,7 @@ details[open] > summary:not([class])::before {
   margin: 0;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.07em;
+  letter-spacing: calc(0.07em * var(--ah-tracking-caps));
   text-transform: uppercase;
 }
 /* biome-ignore lint/style/noDescendingSpecificity: Existing view layout ordering; no primitive appearance is overridden here. */
@@ -2627,7 +2627,7 @@ details[open] > summary:not([class])::before {
 .ah-pi-local header strong {
   font-size: var(--ah-size-meta);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: calc(0.06em * var(--ah-tracking-caps));
 }
 .ah-pi-local header span {
   font-size: var(--ah-size-meta);
@@ -2713,7 +2713,7 @@ details[open] > summary:not([class])::before {
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: calc(0.07em * var(--ah-tracking-caps));
 }
 .ah-logout-effect-text {
   margin: 0;
@@ -3586,7 +3586,7 @@ details[open] > summary:not([class])::before {
   border: 0;
   font-size: 11px;
   font-weight: 400;
-  letter-spacing: 0.05em;
+  letter-spacing: calc(0.05em * var(--ah-tracking-caps));
   text-align: left;
   text-transform: uppercase;
 }
@@ -3858,7 +3858,7 @@ details[open] > summary:not([class])::before {
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: calc(0.04em * var(--ah-tracking-caps));
 }
 .ah-recap-skeleton {
   display: grid;
@@ -4310,7 +4310,7 @@ details[open] > summary:not([class])::before {
   min-height: 28px;
   color: var(--ah-muted);
   font-size: 11px;
-  letter-spacing: 0.05em;
+  letter-spacing: calc(0.05em * var(--ah-tracking-caps));
   text-transform: uppercase;
 }
 .ah-workspace-more {
@@ -5352,7 +5352,7 @@ h2.ah-rail-section-head {
   color: var(--ah-ink-2);
   font-size: var(--ah-size-meta);
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: calc(0.04em * var(--ah-tracking-caps));
   text-transform: uppercase;
 }
 .ah-rest-text {

@@ -494,7 +494,7 @@
 .ah-choice-group {
   padding: 8px 10px 3px;
   font: 600 11px var(--ah-font);
-  letter-spacing: 0.04em;
+  letter-spacing: calc(0.04em * var(--ah-tracking-caps));
   text-transform: uppercase;
   color: var(--ah-muted);
 }

@@ -299,7 +299,7 @@
   font-size: var(--ah-size-meta);
   color: var(--ah-muted);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: calc(0.05em * var(--ah-tracking-caps));
 }
 
 /* A provider's narrower account level: its own application, set under the

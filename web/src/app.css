@@ -69,7 +69,7 @@ main .eyebrow {
   margin: 0 0 var(--ah-s2);
   font-size: var(--ah-size-label);
   font-weight: 500;
-  letter-spacing: 0.09em;
+  letter-spacing: calc(0.09em * var(--ah-tracking-caps));
   text-transform: uppercase;
   color: var(--ah-muted);
 }
