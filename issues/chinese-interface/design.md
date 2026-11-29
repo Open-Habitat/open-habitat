@@ -208,7 +208,8 @@ The extract lists the current fragments as work for stage 0.
 
 ### Font
 
-Recommendation: the named system stack (prototype direction B), added per
+**Decided (Jari 29.11.2026): the named system stack, prototype direction
+B.** Self-hosting (C) only if testers report broken bold. Added per
 language in `design-system/tokens/typography.css`:
 
 ```css
@@ -320,6 +321,9 @@ candidates, and Enter, Space, Escape and the digits belong to the IME while
 
 ## Producing and keeping translations
 
+- **Established terms (Jari 29.11.2026).** Use the words people of the
+  language already use for AI tools, not literal translations: **智能体**
+  for "agent" in zh-CN. The glossary records each such choice.
 - **Drafting.** An agent drafts a whole language module by module from US
   English, with Finnish beside it for meaning, using
   `catalog-review.mjs`'s extract widened to any language and a per-language
@@ -332,9 +336,12 @@ candidates, and Enter, Space, Escape and the digits belong to the IME while
   reports (not fails) messages whose English changed since, and the
   report is the agent's work list. Failing would block every English copy
   edit on languages the author cannot read.
-- **Pseudo-locale.** A generated `en-XA` (accented, 40 % longer, bracketed)
-  available in development only catches hard-coded strings and layouts that
-  cannot take longer text, before any real language arrives.
+- **Pseudo-locale (Jari 29.11.2026: yes; landed in stage 1).** A generated
+  `en-XA` (accented, 40 % longer, bracketed) catches hard-coded strings and
+  layouts that cannot take longer text. It is development and test only:
+  not in the contract enum, never offered in the language row, never sent
+  to the server or remembered as `nah:language`; a developer or test turns
+  it on with `localStorage["nah:language-override"] = "en-XA"`.
 - **Review.** A native speaker of each variant reviews the extract; the
   language's status in `languages.ts` changes from `beta` to `reviewed`
   then, and only then may an announcement name it.
@@ -367,3 +374,29 @@ formats.
 Stages 0 and 1 are worth doing before any Chinese work: they are the same
 work Japanese, Korean or Swedish would need, and stage 1 is what lets an
 English announcement invite translators honestly.
+
+## As built in stages 0–1 (29.11.2026)
+
+Where the code differs from the plan above:
+
+- The language chunk needs no generated index: `locales/<tag>/index.ts` is a
+  fixed two-line `import.meta.glob("./*.{ts,tsx}", { eager: true })`, and the
+  build check (`web/scripts/catalog-locales.mjs`, a Vite plugin) requires it
+  verbatim, refuses a catalog without a top-level `locale()` call and repeats
+  the message-shape check the type check makes.
+- The extract and staleness report are `web/scripts/catalog-translate.mjs`
+  (`--extract`, `--stale`, `--record`); `.source.json` hashes each message's
+  US English with the helpers it calls. `scripts/check-generated.sh` prints
+  the counts and never fails.
+- The ` · ` separator is the `factSeparator()` catalog message rather than
+  `nowrap` on the parts; separators drawn in their own styled `<span>`
+  (aria-hidden, CSS-spaced) were left as they are.
+- `--ah-tracking-caps` is a multiplier (1 by default, 0 under
+  `:lang(zh|ja|ko)`), so every existing tracking value stays exact.
+- The landing knows the selectable not-bundled languages by a `later` list a
+  test keeps equal to `languages.ts`; any other unknown remembered value
+  follows the browser, as before.
+- Not done in stage 0, left for stage 2: the unit-literal scan in the spirit
+  of `finnishScan.ts`, the `.toLowerCase()` on a catalog label in the
+  composer, Chinese answer language, the server message codes and the IME
+  Playwright test.

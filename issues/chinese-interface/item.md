@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:2026-11-24/chinese-interface
 lane: i18n
 lane_seq: 1
-preparation: ready
+preparation: pending
 ---
 
 # Chinese interface (zh-CN, zh-TW), after opening the text catalogs to more languages
@@ -68,3 +68,9 @@ Prototype it, then plan a good code-level implementation (catalogs open to more 
 ### 2026-11-29 · @jari (via conductor)
 
 Jari 29.11.2026: the system font (B). Use established terms (智能体 in zh-CN). Pseudo-locale in stage 1: yes. Next: stages 0-1 of design.md.
+
+## Comments
+
+### 2026-11-29T06:45:11Z · @conductor
+
+29.11.2026: stages 0–1 landed (catalogs open to more languages, en-XA pseudo-locale, build refuses an incomplete language); stage 2 (zh-CN) waits for Jari's go. See result.md.
