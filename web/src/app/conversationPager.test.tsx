@@ -55,7 +55,7 @@ describe("conversation pager", () => {
       expect(query.has("before")).toBe(false);
     }
   });
-  it("reads a page with taskfleet runs in full, and refuses a 304 it did not ask for", async () => {
+  it("reads a page with unsettled taskfleet runs in full, and refuses a 304 it did not ask for", async () => {
     const withRuns = {
       ...(await page(["c"], true).json()),
       native_revision: "AbCdEfGhIjKlMnOpQrStUvWx",
@@ -79,6 +79,74 @@ describe("conversation pager", () => {
       expect(new URL(url, "https://host").searchParams.has("if_revision")).toBe(
         false,
       );
+  });
+  it("revalidates a page whose taskfleet runs are all settled, and no other", async () => {
+    const runId = "01m8jvsf96gr7qh3mdr9a4yds7";
+    const settled = {
+      run_id: runId,
+      title: "Synthetic work",
+      status: "done",
+      landed: true,
+      commit: null,
+      state: "merged",
+      preserved: false,
+    };
+    const base = {
+      ...(await page(["c"], true).json()),
+      native_revision: "AbCdEfGhIjKlMnOpQrStUvWx",
+    };
+    const withEvent = (event: object) => ({
+      ...base,
+      entries: [
+        {
+          ...base.entries[0],
+          blocks: [{ type: "process_event", process_event: event }],
+        },
+      ],
+    });
+    const cases: [object, boolean][] = [
+      [{ run_ids: [runId], spinoff: [settled] }, true],
+      [
+        {
+          run_ids: [runId],
+          spinoff: [{ ...settled, status: "failed", state: "failed" }],
+        },
+        true,
+      ],
+      [{ run_ids: [], spinoff: [] }, true],
+      [
+        {
+          run_ids: [runId],
+          spinoff: [{ ...settled, status: "running", state: "working" }],
+        },
+        false,
+      ],
+      [{ run_ids: [runId], spinoff: [{ ...settled, preserved: true }] }, false],
+      [
+        { run_ids: [runId], spinoff: [{ ...settled, preserved: undefined }] },
+        false,
+      ],
+      [{ run_ids: [runId], spinoff: [] }, false],
+      [{ run_ids: [runId] }, false],
+      [
+        { run_ids: [runId, "01m8jvsf96gr7qh3mdr9a4yds8"], spinoff: [settled] },
+        false,
+      ],
+    ];
+    for (const [event, revalidated] of cases) {
+      const held = withEvent(event);
+      const fetch = vi
+        .fn()
+        .mockResolvedValue(
+          revalidated ? new Response(null, { status: 304 }) : page(["c"], true),
+        );
+      vi.stubGlobal("fetch", fetch);
+      const result = await new ConversationPager().tail(id, undefined, held);
+      const query = new URL(fetch.mock.calls[0][0], "https://host")
+        .searchParams;
+      expect(query.has("if_revision"), JSON.stringify(event)).toBe(revalidated);
+      if (revalidated) expect(result).toBe(held);
+    }
   });
   it("reads backwards only until the first held key", async () => {
     const fetch = vi

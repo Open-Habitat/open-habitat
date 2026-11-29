@@ -1,4 +1,5 @@
 import { type HistoryPage, readHistory } from "./history";
+import type { ProcessEvent } from "./processes";
 
 /** Messages per page: the person's prompts and the agent's visible replies.
  * Tool steps between them come along without counting, so even a tool-heavy
@@ -8,16 +9,38 @@ export const historyPageMessages = 100;
 
 const nativeRevision = /^[A-Za-z0-9_-]{24}$/;
 
-/** Whether a held newest page can be revalidated instead of read again: its
- * process events carry no taskfleet runs, whose state the daemon reads
- * outside the native file and the view shows as current. A skill entry's
- * description, also read from outside (the skill's file), is a label that a
- * revalidated page keeps until the native file next changes. */
+/** Whether every taskfleet run a process event names was shown settled:
+ * ended (done, failed or cancelled) with no branch or worktree kept. Such a
+ * run cannot change any more, so the daemon would show it the same again. A
+ * run missing from the event (taskfleet did not answer in time) may still
+ * appear and is not settled. */
+function runsSettled(event: ProcessEvent): boolean {
+  return event.run_ids.every((runId) =>
+    event.spinoff?.some(
+      (run) =>
+        run.run_id === runId &&
+        (run.status === "done" ||
+          run.status === "failed" ||
+          run.status === "cancelled") &&
+        run.preserved === false,
+    ),
+  );
+}
+
+/** Whether a held newest page can be revalidated instead of read again. The
+ * daemon reads a process event's taskfleet runs outside the native file and
+ * the view shows them as current, so a page whose events name a run that may
+ * still change is read in full. A skill entry's description, also read from
+ * outside (the skill's file), is a label that a revalidated page keeps until
+ * the native file next changes. */
 export function revalidates(page: HistoryPage): boolean {
   return (
     nativeRevision.test(page.native_revision) &&
-    !page.entries.some((entry) =>
-      entry.blocks?.some((block) => block.process_event?.run_ids.length),
+    page.entries.every(
+      (entry) =>
+        !entry.blocks?.some(
+          (block) => block.process_event && !runsSettled(block.process_event),
+        ),
     )
   );
 }

@@ -500,3 +500,53 @@ func TestProcessWaitingMarksWaitsBeforeTheTurn(t *testing.T) {
 		t.Fatal(string(raw))
 	}
 }
+
+// A page that names ended runs without kept work reads each of them once per
+// daemon life; a live run or one that keeps a branch is read every time.
+func TestProcessTaskfleetRemembersSettledRuns(t *testing.T) {
+	home := t.TempDir()
+	binary := filepath.Join(home, ".local", "bin", "taskfleet")
+	os.MkdirAll(filepath.Dir(binary), 0700)
+	script := `#!/bin/sh
+printf '%s\n' "$3" >> "$HOME/queried"
+case "$3" in
+01m51veyk0hsa1br34epkr2rp1) status=done; kept='[]' ;;
+01m51veyk0hsa1br34epkr2rp2) status=failed; kept='[{"branch_present":true,"worktree_present":false}]' ;;
+01m51veyk0hsa1br34epkr2rp3) status=running; kept='[]' ;;
+*) status=cancelled; kept='[]' ;;
+esac
+printf '{"schema_version":1,"data":{"run_id":"%s","kind":"spinoff","source_repo":"/synthetic/source","created_by_session":{"harness":"pi","session_id":"11111111-1111-4111-8111-111111111111"},"title":"Synthetic %s","status":"%s","landed":false,"preserved_work":%s}}\n' "$3" "$3" "$status" "$kept"
+`
+	if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{"01m51veyk0hsa1br34epkr2rp1", "01m51veyk0hsa1br34epkr2rp2", "01m51veyk0hsa1br34epkr2rp3", "01m51veyk0hsa1br34epkr2rp4"}
+	parent := nativeSession{id: "11111111-1111-4111-8111-111111111111", cwd: "/synthetic/source"}
+	first := readProcessSpinoffs(context.Background(), home, nil, ids, parent)
+	second := readProcessSpinoffs(context.Background(), home, nil, ids, parent)
+	if len(first) != 4 || !reflect.DeepEqual(first, second) {
+		t.Fatalf("remembered runs changed the reply: %+v / %+v", first, second)
+	}
+	for i, run := range first {
+		if run.RunID != ids[i] {
+			t.Fatalf("runs out of order: %+v", first)
+		}
+	}
+	if !first[1].Preserved || first[1].State != "failed" {
+		t.Fatalf("kept work lost: %+v", first[1])
+	}
+	queried, _ := os.ReadFile(filepath.Join(home, "queried"))
+	counts := map[string]int{}
+	for _, id := range strings.Fields(string(queried)) {
+		counts[id]++
+	}
+	want := map[string]int{ids[0]: 1, ids[1]: 2, ids[2]: 2, ids[3]: 1}
+	if !reflect.DeepEqual(counts, want) {
+		t.Fatalf("taskfleet reads %v, want %v", counts, want)
+	}
+	// Another conversation never takes these rows: attribution is per parent.
+	other := readProcessSpinoffs(context.Background(), home, nil, ids[:1], nativeSession{id: "22222222-2222-4222-8222-222222222222", cwd: "/synthetic/source"})
+	if len(other) != 0 {
+		t.Fatalf("another parent got a remembered run: %+v", other)
+	}
+}
