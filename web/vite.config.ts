@@ -1,11 +1,21 @@
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { catalogLocales } from "./scripts/catalog-locales.mjs";
 export default defineConfig(({ command }) => {
   if (command === "build" && process.env.VITE_SYNTHETIC_DEMO === "true")
     throw new Error("Synthetic demo cannot be built as a production package");
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      // A further interface language is complete or the build fails.
+      catalogLocales({
+        textDir: fileURLToPath(new URL("./src/text", import.meta.url)),
+        languagesFile: fileURLToPath(
+          new URL("./src/i18n/languages.ts", import.meta.url),
+        ),
+      }),
+    ],
     resolve: {
       alias: {
         // noVNC exports only RFB; share its pinned Unicode-to-X11 table so

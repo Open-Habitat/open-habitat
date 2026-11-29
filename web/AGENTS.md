@@ -25,7 +25,13 @@ the app and Storybook import, so a story shows states of the real component
 rather than a copy of it.
 
 The interface speaks Finnish and English through typed catalogs, without an
-i18n library. Each view or module owns one catalog file in `src/text/`, named
+i18n library, and further languages extend the same catalogs
+(`src/text/TRANSLATING.md`). `src/i18n/languages.ts` is the one place in the
+browser that names a language, and the contract's `languageChoice` enum the
+one list the host accepts; nothing else branches on `language === "fi"` or
+writes a language list by hand. A further language is complete or the build
+fails, with no fallback to English, and it becomes current only after its
+chunk has loaded. Each view or module owns one catalog file in `src/text/`, named
 after it (`src/text/ownMachines.tsx` for `components/OwnMachines.tsx`): a
 `const fi = {...}` that defines the messages and
 `export const xText = catalog(fi, {...US English...}, {...UK overrides...})`,
@@ -39,7 +45,13 @@ functions of their parameters; a sentence with a link or `<code>` inside is a
 function taking those nodes (the file is then `.tsx`), never a sentence
 glued from fragments, because word order differs between the languages.
 Plurals go through `plural()` and numbers and dates through `formatNumber()`
-and `formatDate()` in `src/i18n`, never a hard-coded `fi-FI`. A component reads
+and `formatDate()` in `src/i18n`, never a hard-coded `fi-FI`. Units, clock
+words and the separator of facts joined on one line (`factSeparator()`) are
+catalog text too, and a component adds no words or punctuation around a
+message, because Chinese and other languages place them differently. A key
+handler that acts on Enter or Escape first lets an input method that is
+composing keep the key (`isImeKey()` in `src/components/ime.ts`), since
+Chinese, Japanese and Korean are typed through one. A component reads
 a catalog with `useText(xText)`; a module that names its messages once at the
 top uses `const txt = liveText(xText)`, which reads the current language at
 the moment a message is read, so a module-level constant must stay a function

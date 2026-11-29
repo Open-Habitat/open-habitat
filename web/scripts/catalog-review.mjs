@@ -285,7 +285,8 @@ export function languageFindings(rows) {
   return findings;
 }
 
-// A single JSON document on stdout, suitable for redirection.
+// A single JSON document on stdout, suitable for redirection. A further
+// language's extract and staleness report are scripts/catalog-translate.mjs.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.length !== 2)
     throw new Error(

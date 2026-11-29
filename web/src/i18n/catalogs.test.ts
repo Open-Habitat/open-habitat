@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import type { Catalog } from ".";
+import { type Catalog, type LoadedLanguage, loadLanguage } from ".";
+import { languages } from "./languages";
 
 // Every catalog under src/text: English has every message Finnish has (the
 // compiler checks the shape; this checks nothing was left in Finnish by
@@ -28,13 +29,14 @@ it("finds the catalogs", () => {
   expect(catalogs.length).toBeGreaterThan(20);
 });
 
+const keys = (v: unknown, path = ""): string[] =>
+  v && typeof v === "object"
+    ? Object.entries(v).flatMap(([k, x]) =>
+        typeof x === "function" ? [`${path}.${k}`] : keys(x, `${path}.${k}`),
+      )
+    : [path];
+
 it.each(catalogs)("%s has an English message for every Finnish one", (_, c) => {
-  const keys = (v: unknown, path = ""): string[] =>
-    v && typeof v === "object"
-      ? Object.entries(v).flatMap(([k, x]) =>
-          typeof x === "function" ? [`${path}.${k}`] : keys(x, `${path}.${k}`),
-        )
-      : [path];
   for (const language of ["en-US", "en-GB"] as const) {
     expect(keys(c[language]).sort()).toEqual(keys(c.fi).sort());
     const finnish = strings(c[language], language, []).filter(([, s]) =>
@@ -51,3 +53,30 @@ it.each(catalogs)("%s has an English message for every Finnish one", (_, c) => {
     ).toEqual([]);
   }
 });
+
+// Every further language (text/locales/<tag>/): the same messages as
+// Finnish once its chunk has loaded, and none left in English by copying.
+// A message that is the same in every language (a product or key name)
+// is listed here by catalog and key with its reason.
+const sameAsEnglish: Record<string, string> = {};
+const further = languages.filter(
+  (l) => (l.source as string) === "catalogs",
+) as readonly { tag: LoadedLanguage }[];
+
+it.each(further.map((l) => [l.tag] as const))(
+  "%s translates every catalog and every message",
+  async (tag) => {
+    await loadLanguage(tag);
+    for (const [name, c] of catalogs) {
+      expect(keys(c[tag]).sort(), name).toEqual(keys(c.fi).sort());
+      const english = new Map(strings(c["en-US"], "", []));
+      const copied = strings(c[tag], "", []).filter(
+        ([path, s]) =>
+          /\p{L}{3}/u.test(s) &&
+          english.get(path) === s &&
+          !(`${name}${path}` in sameAsEnglish),
+      );
+      expect(copied, name).toEqual([]);
+    }
+  },
+);
