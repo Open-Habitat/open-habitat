@@ -10,7 +10,9 @@ const nativeRevision = /^[A-Za-z0-9_-]{24}$/;
 
 /** Whether a held newest page can be revalidated instead of read again: its
  * process events carry no taskfleet runs, whose state the daemon reads
- * outside the native file. */
+ * outside the native file and the view shows as current. A skill entry's
+ * description, also read from outside (the skill's file), is a label that a
+ * revalidated page keeps until the native file next changes. */
 export function revalidates(page: HistoryPage): boolean {
   return (
     nativeRevision.test(page.native_revision) &&
