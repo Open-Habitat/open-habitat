@@ -1,5 +1,94 @@
 # Odottava herätys siruna kentän yllä
 
+## Toteutus ja tarkistus
+
+Toteutus: `f25d86a40`. Tila: **testing**, odottaa käyttökoetta julkaisun jälkeen.
+Kokeilu **Herätykset siruna** löytyy asetusten Kokeellisista ominaisuuksista.
+Seuraava aika ja `+N` avaavat kaikkien odottavien herätysten listan;
+jokaisen ajan voi siirtää tai herätyksen perua erikseen. Pois kytkeminen
+säilyttää vanhan palkin. Hostin nykyinen `wakes` ja `changeWake` riittivät:
+ei sopimus-, daemonin tilan-, istunnon elinkaaren- tai valtuusmuutosta.
+
+### Todennettu
+
+Kaikki raskaat komennot ajettiin aikarajalla ja `umask 077`:llä.
+
+- `OH_WEB_WORKERS=2 ./scripts/test-focused.sh --area web`: Biome,
+  TypeScript sekä 272 tiedostoa / 2327 testiä läpi. Ensimmäinen ajo
+  oletuksen kahdeksalla workerilla sai kuusi aikakatkaisua kolmessa
+  koskemattomassa integraatio-/näkymätestitiedostossa; koko tarkistus
+  kahdella workerilla meni läpi muuttamatta niitä.
+- `OH_BROWSER_WORKERS=2 OH_PORT_BASE=14700 ./scripts/test-focused.sh
+  --area browser --spec scheduled-wake.spec.ts`: **7/7 läpi**.
+- Sama nimetty spec Playwrightin `--repeat-each 3`:lla, kaksi workeria,
+  0–60 ms vastausviive: **21/21 läpi**. Ei koko selainpakettia eikä clean gatea.
+- Tapaukset 0, 1, 2 ja 5 herätykselle: seuraava aika hostin järjestyksestä,
+  `+1`/`+4`, kaikki kortit, myöhemmän siirto ensimmäiseksi, pysyvyys
+  sivun latauksen yli ja yksittäiset perumiset nollaan. Avaus ei liikuta
+  kirjoituskenttää eikä hävitä luonnosta. Escape, risti, ulkopuolinen
+  painallus ja fokuksen palautuminen tarkistettiin.
+- Vaalea/tumma, 1440/390 px, suomi/US-englanti: avattu lista pysyy
+  näkymässä, axe ei ilmoita listasta rikkeitä. Selityskortti WK01 osuu
+  siruun, mahtuu ruudulle ja sallii avaamisen; WK04 estää perumisen
+  selitystilassa. Myös vanhan palkin, arkistoinnin ja lauenneen herätyksen
+  olemassa olevat selainkokeet menivät läpi.
+- `./scripts/test-focused.sh --area go --go-package ./internal/experimental`:
+  katalogipaketti kääntyi (paketissa ei testejä).
+- `python3 scripts/generate-ui-reference.py` ja `--check` läpi.
+  Generointi päivitti myös ennen tätä työtä jälkeen jääneitä käyttöliittymän
+  viitteitä (mm. käännökset ja IME-käsittely); ne ovat erillisessä
+  dokumentaatiocommitissa, eivät tämän työn uusia toiminnallisia muutoksia.
+- `python3 scripts/validate-project-view.py`, `issuectl --root . doctor
+  --json` ja `git diff --check` läpi.
+
+Synteettisen hostin kuvakaappaus–HTML-parit ja lokit:
+`/var/tmp/agent-keep/wake-as-chip/implementation/`.
+Katsottu listat molemmissa teemoissa ja leveyksissä sekä suomen ja englannin
+selityskortit. Kuvia tai HTML-tallenteita ei ole lisätty gitiin.
+Todiste on tuotannon selainpaketti synteettistä hostia vasten, ei oikea
+mallivuoro, erillisten Unix-käyttäjien koe tai live-asennuksen tarkistus.
+
+### Katselmointi
+
+Rajattu oma diffikatselmointi ja host-backed-selainkokeet: toiminnallinen
+muutos on esitystavassa ja kokeilun katalogissa. Tarkistettu herätyksen
+ID:n käyttö jokaisessa toiminnossa, hostin vahvistuksen odottaminen,
+ajanmuokkauksen esto toisen kirjoituksen aikana, keskustelun vaihdon
+paikallisen tilan rajaus sekä selitystilan kirjoitusesto. Ei riippumatonta
+LLM-katselmointia: sopimus, daemonin tila ja valtuusrajat eivät muuttuneet.
+
+### Testipalvelimen live-koe (vielä tekemättä)
+
+Conductor hyväksyi, että synteettinen tarkistus riittää workerin mergeen
+ja live-koe tehdään **julkaisun jälkeen**. Tätä ajoa ei ole asennettu
+jaetulle testipalvelimelle.
+
+1. Kytke **Herätykset siruna** päälle. Pyydä agenttia asettamaan 1, 2 ja
+   5 tulevaa herätystä eri muistiinpanoilla: sirussa seuraava aika ja
+   tarvittaessa `+N`, ei lähtölaskentaa tai lähestyvän ajan korostusta.
+2. Avaa lista, siirrä myöhempi herätys ensimmäiseksi, lataa sivu uudelleen
+   ja peru muut yksitellen. Viimeisen jälkeen siru ja lista katoavat.
+3. Tarkista vaalea/tumma ja puhelinleveys. Avaa myös ?-selitys; ajan
+   tallennus ja peruminen eivät saa kirjoittaa selitystilassa.
+4. Kytke kokeilu pois: vanha palkki palaa muuttamatta jäljellä olevia
+   herätyksiä. Kytke takaisin ja anna yhden herätyksen laueta: se poistuu
+   sirusta, ja keskusteluun tulee tavallinen Habitatin herätysrivi.
+
+### Decisions for later review
+
+- **Oma kokeilu `wake-as-chip`, oletuksena pois.** Vaihtoehto: korvata
+  palkki kaikilta heti. Syy: uuden käyttöliittymän tuotantokonventio;
+  herätykset itsessään eivät riipu kokeilusta.
+- **Yhteinen olemassa oleva editori, kortti herätyksen ID:llä.** Vaihtoehto:
+  erillinen kopio prototyypin editorista. Syy: sama tulevan ajan sääntö,
+  virhetilat ja kirjoitusesto; siirto voi järjestää kortit uudelleen.
+- **React Arian popover ja dialogi.** Vaihtoehto: prototyypin käsin tehdyt
+  dokumenttitason kuuntelijat. Syy: tuotannon valmis näppäimistö-, fokus-
+  ja näkymän reunoihin sovittamisen tuki ilman uutta overlay-mekanismia.
+- **Ei kaikkien yhteisperumista.** Vaihtoehto: uusi Peru kaikki -toiminto.
+  Syy: valittu luonnos näyttää yksittäiset toiminnot, ja yhteisperuminen
+  olisi uusi valinta eikä sirun toteuttamista.
+
 ## Kierros 3
 
 Kierros: `design-system/prototypes/rounds/2026-11-29-heratys-siruna-3/`

@@ -3,7 +3,7 @@ created: 2026-11-29
 updated: 2026-11-29
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: chat
 source_ref: chat:conductor-2911/wake-chip
