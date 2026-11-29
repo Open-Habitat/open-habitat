@@ -64,6 +64,63 @@ Microsoft supports asking for delegated scopes as features are used; new grants 
 
 This is useful for *start small, enable more later*, not for a personal deny-list below an existing tenant-wide grant. Named-scope acquisition can accompany A, but must replace `.default` where narrowing is intended; they cannot be combined in one request [M1]. Verify actual returned scopes, MSAL cache behaviour and renewal in a synthetic fixture and an authorised tenant before claiming token minimisation. No live Entra experiment was run here.
 
+## Making the bypass harder (follow-up, 2026-11-29)
+
+The maintainer asked whether the bypass (the agent's shell reading the token
+cache under the same Unix user) can be made at least one step harder. Four
+concrete options, compared on what each truly stops. The full architecture of
+the strongest one is in `design.md`.
+
+**1. The existing root broker holds tokens and makes Graph calls.** Rejected.
+The broker's authority is creating and removing accounts; giving a root
+process every person's Microsoft tokens and an HTTP client turns any broker
+bug into cross-person data access, the opposite of keeping the three
+authorities apart.
+
+**2. Keep the cache key out of the home.** Move `.cache-key` out of
+`~/.config/ms-365-mcp-server/...` and hand it to the native child at start
+through an inherited file descriptor (not an environment variable:
+`/proc/<pid>/environ` is readable by the same UID). Ubuntu's default
+`kernel.yama.ptrace_scope=1` stops the agent's shell, which is not an
+ancestor of the MCP child, from reading the child's memory. *Stops:* a plain
+`cat` of the cache plus key, and a copied home (backup, archive, accidental
+commit) carrying usable tokens. *Does not stop:* the daemon itself must
+receive the key from somewhere a same-UID process can also reach (a systemd
+credential directory is readable by the service's user, so by the agent);
+rclone's plaintext tokens; the agent asking the MCP socket for any call;
+the agent reconfiguring what the daemon starts. *Cost:* low. One step harder
+in the literal sense, but against a deliberate agent it is obscurity.
+
+**3. Short-lived, narrowed access tokens handed to the MCP server.** A holder
+under another UID keeps the refresh token and gives the native child an
+access token requested with named scopes matching the person's selection
+(about an hour). *Stops:* theft of the refresh token, so lasting access; and
+use of scopes outside the selection where Graph scopes are fine-grained
+enough (`Mail.Send` yes; drafts versus delete within `Mail.ReadWrite` no).
+*Does not stop:* the holder authenticates its caller by UID, so the agent can
+request the same access token directly and call Graph with it for its
+lifetime; bearer tokens work from anywhere until expiry. Needs the native
+server to accept an externally supplied token (to be verified) and the
+holder service anyway. *Cost:* medium-high, most of option 4's machinery for
+a weaker result.
+
+**4. A per-person credential service under its own Unix user performs the
+calls** (`design.md`, option D). Tokens never enter the person's UID; the
+service enforces the allow-list on every call; the policy is written only
+through the gateway on behalf of a browser session. *Stops:* token reading
+and theft, direct Graph calls outside allowed groups, the agent widening its
+own policy, including from workers without the browser hook. *Does not
+stop:* allowed calls and what they expose, data already in the home, root.
+*Cost:* medium; a new service kind, companion accounts from the broker, a
+narrow gateway route, re-sign-in for existing connections.
+
+**Recommendation: 4, after design A.** Options 2 and 3 move the line without
+making the Settings promise true; 4 does, and is built from the product's own
+boundary (Unix users) rather than a container platform. Until 4 ships, the
+Settings note must keep saying that a restriction does not stop an agent that
+reads the person's files. Option 2 is not worth shipping as a separate step:
+it would invite exactly the stronger claim it cannot support.
+
 ## Questions for the maintainer
 
 1. Accept a clearly labelled normal-tool restriction, not protection against same-UID shell/token access? Recommend yes, using A and retaining the existing grant ceilings.
