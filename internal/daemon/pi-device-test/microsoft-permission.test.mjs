@@ -34,7 +34,7 @@ process.stdin.on('data', (c) => {
 });
 `, { mode: 0o700 });
   const entry = (area) => ({ command: relay, args: ['mcp-relay', 'microsoft', '--account', address, '--area', area], env: {}, description: 'x' });
-  writeFileSync(join(dir, '.pi', 'agent', 'mcp.json'), JSON.stringify({ mcpServers: { 'ms-admin': entry('admin'), 'ms-mail': entry('mail'), 'ms-files': entry('files'), 'other': { command: '/bin/true' } } }));
+  writeFileSync(join(dir, '.pi', 'agent', 'mcp.json'), JSON.stringify({ mcpServers: { 'ms-admin': entry('admin'), 'ms-mail': entry('mail'), 'ms-files': entry('files'), 'ms-teams': entry('teams'), 'other': { command: '/bin/true' } } }));
   return dir;
 }
 
@@ -55,6 +55,7 @@ const ui = (answer) => {
 test('Pi tool names map to the area entry and the Microsoft tool', () => {
   assert.deepEqual(parseTool('mcp__ms_admin__delete_mail_folder'), { server: 'ms-admin', prefix: 'ms', area: 'admin', tool: 'delete-mail-folder' });
   assert.deepEqual(parseTool('mcp__ms2_calendar__cancel_calendar_event'), { server: 'ms2-calendar', prefix: 'ms2', area: 'calendar', tool: 'cancel-calendar-event' });
+  assert.deepEqual(parseTool('mcp__ms_teams__send_chat_message'), { server: 'ms-teams', prefix: 'ms', area: 'teams', tool: 'send-chat-message' });
   for (const other of ['bash', 'mcp__mine__delete_mail_folder', 'mcp__ms_other__x', 'mcp__habitat_microsoft_x__send_mail', undefined]) {
     assert.equal(parseTool(other), null);
   }
@@ -137,6 +138,44 @@ test('file deletion and sharing require approval for the same account and exact 
   for (const call of calls) assert.deepEqual(call, { name: 'get-drive-item', arguments: { driveId: 'drive-A', driveItemId: 'item-B', select: 'name,folder' } });
 });
 
+test('every Teams send asks with the chat or channel and the text, and is blocked without a browser', async (t) => {
+  const dir = home(t, { topic: 'Tarjous Q1', displayName: 'Myynti', members: [{ displayName: 'Maija Meikäläinen' }, { displayName: 'Matti Malli' }], from: { user: { displayName: 'Maija Meikäläinen' } } });
+  const saved = process.env.HOME;
+  process.env.HOME = dir;
+  t.after(() => { process.env.HOME = saved; });
+  const { hook } = loaded();
+  const body = { body: { contentType: 'html', content: '<p>Hei <at id="0">Maija</at>, tarjous on liitteenä.</p>' } };
+  for (const [tool, input] of [
+    ['send-chat-message', { chatId: '19:chat', body }],
+    ['send-channel-message', { teamId: 'team-A', channelId: '19:channel', body }],
+    ['reply-to-channel-message', { teamId: 'team-A', channelId: '19:channel', chatMessageId: 'msg-1', body }],
+  ]) {
+    const event = { toolName: `mcp__ms_teams__${tool.replaceAll('-', '_')}`, input };
+    const denied = ui(false);
+    assert.deepEqual(await hook(event, denied.ctx), { block: true, reason: permissionReasons.denied });
+    assert.equal(denied.asked.length, 1);
+    assert.equal(denied.asked[0].account.address, address);
+    assert.deepEqual(denied.asked[0].call, { area: 'ms-teams', tool, arguments: JSON.stringify(input) });
+    // The words the person wrote reach the question unchanged, as text.
+    assert.ok(denied.asked[0].consequence.includes('Hei Maija, tarjous on liitteenä.'), denied.asked[0].consequence);
+    assert.ok(!denied.asked[0].consequence.includes('<'), denied.asked[0].consequence);
+    assert.equal(await hook(event, ui(true).ctx), undefined);
+    assert.deepEqual(await hook(event, { hasUI: false }), { block: true, reason: permissionReasons.noBrowser });
+  }
+  // Each lookup went through the same account's teams relay.
+  const runs = readFileSync(join(dir, 'relay-runs'), 'utf8').trim().split('\n').map(JSON.parse);
+  for (const run of runs) assert.deepEqual(run, ['mcp-relay', 'microsoft', '--account', address, '--area', 'teams']);
+});
+
+test('Teams reads pass untouched', async () => {
+  const { hook } = loaded();
+  const asking = ui(false);
+  for (const name of ['mcp__ms_teams__list_chats', 'mcp__ms_teams__list_chat_messages', 'mcp__ms_teams__list_channel_messages', 'mcp__ms_teams__search_query', 'mcp__ms_teams__download_bytes_to_file']) {
+    assert.equal(await hook({ toolName: name, input: {} }, asking.ctx), undefined);
+  }
+  assert.equal(asking.asked.length, 0);
+});
+
 test('other calls pass untouched', async () => {
   const { hook } = loaded();
   const asking = ui(false);
@@ -159,6 +198,9 @@ test('every guarded call reads as plain words, with lookups or without', async (
     'list-focused-inbox-overrides': { value: [{ id: 'o1', senderEmailAddress: { address: 'uutiset@example.test' } }] },
     'list-my-calendar-permissions': { value: [{ id: 'p1', emailAddress: { name: 'Ville' } }] },
     'list-mail-folders': { value: [{ id: 'm1', displayName: 'Laskut', totalItemCount: 2, childFolderCount: 1 }] },
+    'get-chat': { topic: null, members: [{ displayName: 'Maija' }, { email: 'matti@contoso.test' }] },
+    'get-team': { displayName: 'Myynti' }, 'get-team-channel': { displayName: 'Yleinen' },
+    'get-channel-message': { from: { user: { displayName: 'Maija' } } },
   };
   const inputs = {
     'delete-onedrive-file': { driveId: 'd', driveItemId: 'f' },
@@ -174,6 +216,9 @@ test('every guarded call reads as plain words, with lookups or without', async (
     'delete-calendar': { calendarId: 'c1' }, 'create-my-calendar-permission': { body: { emailAddress: { name: 'Ville', address: 'ville@contoso.test' }, role: 'read' } },
     'update-my-calendar-permission': { calendarPermissionId: 'p1', body: { role: 'write' } }, 'delete-my-calendar-permission': { calendarPermissionId: 'p1' },
     'delete-contact-folder': { contactFolderId: 'f1' },
+    'send-chat-message': { chatId: 'c', body: { body: { contentType: 'html', content: '<b>Hei</b> &amp; kiitos' } } },
+    'send-channel-message': { teamId: 't', channelId: 'ch', body: { body: { content: '' } } },
+    'reply-to-channel-message': { 'team-id': 't', 'channel-id': 'ch', 'chatMessage-id': 'm', body: {} },
   };
   assert.deepEqual(new Set(Object.keys(inputs)), guardedTools);
   for (const tool of guardedTools) {
@@ -184,6 +229,9 @@ test('every guarded call reads as plain words, with lookups or without', async (
       assert.ok(!/undefined|null|\[object/.test(d.action + d.consequence), `${tool}: ${JSON.stringify(d)}`);
     }
   }
+  assert.equal((await describe('send-chat-message', inputs['send-chat-message'], async (_a, n) => reads[n])).action, 'Lähetä Teams-viesti keskusteluun (Maija, matti@contoso.test)');
+  assert.ok((await describe('send-chat-message', inputs['send-chat-message'], async (_a, n) => reads[n])).consequence.endsWith('Teksti: ”Hei & kiitos”'));
+  assert.equal((await describe('reply-to-channel-message', inputs['reply-to-channel-message'], async (_a, n) => reads[n])).action, 'Vastaa viestiketjuun Teams-kanavalla ’Myynti › Yleinen’');
   assert.equal((await describe('cancel-calendar-event', inputs['cancel-calendar-event'], async (_a, n) => reads[n])).consequence, 'Peruutus lähtee heti 3 osallistujalle, ja tapahtuma poistuu kalenterista.');
   assert.equal((await describe('create-my-calendar-permission', inputs['create-my-calendar-permission'], async () => null)).action, 'Jaa kalenterisi henkilölle Ville');
   assert.equal((await describe('forward-mail-message', inputs['forward-mail-message'], async (_a, n) => reads[n])).consequence, 'Viesti lähtee heti 2 vastaanottajalle: a@b.test, Bea.');

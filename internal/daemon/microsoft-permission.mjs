@@ -1,5 +1,5 @@
 // Habitat's Microsoft permission hook. Before a Microsoft call that deletes,
-// sends or shares a calendar or file, the agent's Pi asks the person through the
+// sends or shares a calendar or file, or sends a Teams message, the agent's Pi asks the person through the
 // typed permission question (process-extension.mjs askPermission, the
 // browser's 2 Kenttä): the action in plain words, the account, what follows,
 // and the technical call. Names and counts come from a read call made first
@@ -21,11 +21,12 @@ export const guardedTools = new Set([
   'delete-focused-inbox-override', 'delete-calendar', 'create-my-calendar-permission',
   'update-my-calendar-permission', 'delete-my-calendar-permission', 'delete-contact-folder',
   'delete-onedrive-file', 'share-drive-item', 'create-drive-item-share-link',
+  'send-chat-message', 'send-channel-message', 'reply-to-channel-message',
 ]);
 
 // Pi names a tool mcp__<server>__<tool> with every other character turned
 // into `_`; the Microsoft tools are lowercase words joined by `-`.
-const toolPattern = /^mcp__(ms[0-9]*)_(mail|calendar|contacts|files|admin)__([a-z0-9_]+)$/;
+const toolPattern = /^mcp__(ms[0-9]*)_(mail|calendar|contacts|files|admin|teams)__([a-z0-9_]+)$/;
 
 export function parseTool(name) {
   const m = toolPattern.exec(String(name ?? ''));
@@ -108,6 +109,40 @@ function when(event) {
 const roles = { freeBusyRead: 'näkee, milloin olet varattu', limitedRead: 'näkee varatut ajat, aiheet ja paikat', read: 'näkee kalenterisi tapahtumat', write: 'voi lukea ja muokata kalenteriasi', delegateWithoutPrivateEventAccess: 'voi toimia puolestasi kalenterissasi', delegateWithPrivateEventAccess: 'voi toimia puolestasi kalenterissasi, myös yksityisissä tapahtumissa' };
 const role = (r) => roles[r] ?? (str(r) ? `saa oikeuden ${r}` : 'saa pääsyn kalenteriisi');
 
+// A Teams message as the person will see it in the question: its HTML body
+// as plain text, shortened. Mentions keep their names.
+const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
+function plain(html) {
+  if (typeof html !== 'string') return null;
+  const text = html
+    .replace(/<(br|\/p|\/div|\/li)\b[^>]*>/gi, ' ')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/g, (_m, e) => entities[e])
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text) return null;
+  const chars = [...text];
+  return chars.length > 240 ? chars.slice(0, 239).join('') + '…' : text;
+}
+function teamsText(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const inner = b.body && typeof b.body === 'object' ? b.body : b;
+  const text = plain(pick(inner, 'content', 'Content'));
+  return text ? ` Teksti: ”${text}”` : ' Viestissä ei ole tekstiä.';
+}
+function members(chat) {
+  const out = [];
+  for (const m of Array.isArray(chat?.members) ? chat.members : []) {
+    const name = str(m?.displayName) ?? str(m?.email);
+    if (name) out.push(name);
+  }
+  return out;
+}
+function named(names) {
+  const shown = names.slice(0, 5).join(', ') + (names.length > 5 ? ` ja ${names.length - 5} muuta` : '');
+  return shown;
+}
+
 async function find(read, area, tool, args, id) {
   const r = await read(area, tool, args);
   return items(r).find((x) => x?.id === id) ?? null;
@@ -116,7 +151,7 @@ async function find(read, area, tool, args, id) {
 // describe turns one guarded call into the question's action and
 // consequence. read(area, tool, args) is one lookup; it may return null.
 export async function describe(tool, input, read) {
-  const a = input && typeof input === 'object' ? input : {};
+  const a = input && typeof input === 'object' ? { ...input } : {};
   const body = a.body && typeof a.body === 'object' ? a.body : {};
   const message = pick(body, 'Message', 'message') ?? {};
   switch (tool) {
@@ -219,6 +254,30 @@ export async function describe(tool, input, read) {
       const o = await find(read, 'admin', 'list-focused-inbox-overrides', {}, a.inferenceClassificationOverrideId);
       const who = people([o?.senderEmailAddress])[0];
       return { action: who ? `Poista Kohdistetut-sääntö lähettäjälle ${who}` : `Poista Kohdistetut-sääntö (tunniste ${idOf(a.inferenceClassificationOverrideId)})`, consequence: 'Lähettäjän viestit lajitellaan taas Outlookin oman arvion mukaan.' };
+    }
+    case 'send-chat-message': {
+      // The server takes a path parameter in either spelling.
+      a.chatId ??= a['chat-id'];
+      const c = await read('teams', 'get-chat', { chatId: a.chatId, expand: 'members' });
+      const topic = str(c?.topic), people = members(c);
+      const action = topic ? `Lähetä Teams-viesti keskusteluun ${q(topic)}` : people.length ? `Lähetä Teams-viesti keskusteluun (${named(people)})` : `Lähetä Teams-viesti keskusteluun (tunniste ${idOf(a.chatId)})`;
+      const who = people.length ? `keskustelun ${people.length} jäsenelle${topic ? `: ${named(people)}` : ''}` : 'kaikille keskustelun jäsenille';
+      return { action, consequence: `Viesti lähtee heti sinun nimissäsi ${who}.${teamsText(body)}` };
+    }
+    case 'send-channel-message':
+    case 'reply-to-channel-message': {
+      a.teamId ??= a['team-id'];
+      a.channelId ??= a['channel-id'];
+      a.chatMessageId ??= a['chatMessage-id'];
+      const team = await read('teams', 'get-team', { teamId: a.teamId, select: 'displayName' });
+      const channel = await read('teams', 'get-team-channel', { teamId: a.teamId, channelId: a.channelId, select: 'displayName' });
+      const where = str(team?.displayName) && str(channel?.displayName) ? q(`${team.displayName} › ${channel.displayName}`) : `(tiimi ${idOf(a.teamId)}, kanava ${idOf(a.channelId)})`;
+      if (tool === 'send-channel-message') {
+        return { action: `Kirjoita Teams-kanavalle ${where}`, consequence: `Viesti näkyy heti sinun nimissäsi kaikille kanavan jäsenille.${teamsText(body)}` };
+      }
+      const m = await read('teams', 'get-channel-message', { teamId: a.teamId, channelId: a.channelId, chatMessageId: a.chatMessageId });
+      const from = str(m?.from?.user?.displayName);
+      return { action: `Vastaa viestiketjuun Teams-kanavalla ${where}`, consequence: `Vastaus näkyy heti sinun nimissäsi kaikille kanavan jäsenille${from ? ` ketjussa, jonka aloitti ${from}` : ''}.${teamsText(body)}` };
     }
     case 'create-my-calendar-permission': {
       const who = people([pick(body, 'emailAddress', 'EmailAddress')])[0];
