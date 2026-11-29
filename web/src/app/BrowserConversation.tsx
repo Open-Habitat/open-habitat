@@ -551,19 +551,18 @@ function BrowserConversationContent({
     )
       setContinuation(undefined);
     setRecheck({ key: recheckKey, state: "running" });
-    // An explicit check may prove an ended conversation. It also reads the
-    // history: refresh alone returns at once while a read is under way, so
-    // the check would end before the read it was waiting for (readNow).
-    void Promise.allSettled([
-      refresh(true, true),
-      id ? store.readNow(id) : undefined,
-    ]).finally(() =>
-      setRecheck((r) =>
-        r?.key === recheckKey && r.state === "running"
-          ? { key: recheckKey, state: "done", at: Date.now() }
-          : r,
-      ),
-    );
+    // Status reconciliation can start a history read after the check begins.
+    // Wait for that read after refresh, not alongside it: reconnect may have
+    // joined an in-flight read, while an earlier readNow saw nothing running.
+    void refresh(true, true)
+      .then(() => (id ? store.readNow(id) : undefined))
+      .finally(() =>
+        setRecheck((r) =>
+          r?.key === recheckKey && r.state === "running"
+            ? { key: recheckKey, state: "done", at: Date.now() }
+            : r,
+        ),
+      );
   };
   // A result belongs to the failure it checked: once the history reads
   // again, a later failure starts without one.
