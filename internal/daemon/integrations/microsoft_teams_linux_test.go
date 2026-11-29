@@ -326,3 +326,36 @@ func TestMicrosoftStaleTeamsWideningIsDropped(t *testing.T) {
 		t.Fatal(entry[microsoftAllowedEnv])
 	}
 }
+
+// The agent's Teams text names only what the grant reaches: an organisation
+// that consented to chats or to channels alone is not told of the other
+// half's tools, and a send tool is named only with its own send scope. The
+// reasons behind the rules are in every variant.
+func TestMicrosoftTeamsSkillFollowsTheGrant(t *testing.T) {
+	for _, c := range []struct {
+		scopes        string
+		names, leaves []string
+	}{
+		{teamsFull, []string{"`ms-teams`", "list-chats", "list-channel-message-replies", "get-chat-message", "get-channel-message", "send-chat-message", "send-channel-message", "reply-to-channel-message", "Taskfleet worker"}, []string{"does not cover", "cannot"}},
+		{teamsRead, []string{"list-chats", "list-channel-messages", "cannot send Teams messages"}, []string{"send-chat-message", "send-channel-message", "does not cover"}},
+		{"Chat.Read", []string{"list-chats", "get-chat-message", "does not cover channel messages", "cannot send Teams messages"}, []string{"channel-message", "list-joined-teams"}},
+		{"Chat.Read ChatMessage.Send", []string{"send-chat-message"}, []string{"channel-message", "cannot"}},
+		{teamsRead + " ChatMessage.Send", []string{"send-chat-message", "list-channel-messages", "cannot post in channels"}, []string{"send-channel-message", "cannot send Teams messages", "does not cover"}},
+		{"Team.ReadBasic.All Channel.ReadBasic.All ChannelMessage.Read.All ChannelMessage.Send", []string{"list-channel-messages", "send-channel-message", "does not cover chats"}, []string{"list-chats", "get-chat-message", "send-chat-message", "cannot"}},
+	} {
+		text := microsoftTeamsSkill("person@example.test", 1, microsoftGranted(strings.Fields(c.scopes)))
+		for _, s := range append(c.names, "at most once a day", "other people's writing", "~/cloud/microsoft-fetched/person@example.test/teams/") {
+			if !strings.Contains(text, s) {
+				t.Errorf("%q: text lacks %q", c.scopes, s)
+			}
+		}
+		for _, s := range c.leaves {
+			if strings.Contains(text, s) {
+				t.Errorf("%q: text names %q", c.scopes, s)
+			}
+		}
+		if strings.Contains(text, "\n") {
+			t.Errorf("%q: more than one paragraph", c.scopes)
+		}
+	}
+}
