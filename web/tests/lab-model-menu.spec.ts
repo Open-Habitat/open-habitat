@@ -37,6 +37,9 @@ test("@a11y model metadata names and capability order agree with the header at d
   );
   await page.route("**/api/v1/agents/*/history?*", async (route) => {
     const response = await route.fetch();
+    // A revalidation the daemon answers 304 has no body: the app keeps the
+    // page it holds, which this route already rewrote.
+    if (response.status() !== 200) return route.fulfill({ response });
     const history = await response.json();
     for (const entry of history.entries) {
       if (entry.kind === "model_change")
