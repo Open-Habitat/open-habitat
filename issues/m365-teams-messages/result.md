@@ -141,3 +141,66 @@ hyväksyä sovellukset uudelleen.
 
 Rakennetut ajoympäristöt ja arviointiraportti ovat koneella väliaikaisesti
 (`/var/tmp/agent-scratch/`). Niitä ei tarvita todisteeksi.
+
+## Teams-ohjeen faktantarkistus 29.11.
+
+Tarkistettiin funktion `microsoftTeamsSkill`
+(`internal/daemon/integrations/microsoft_linux.go`) teksti molemmissa
+muodoissa (lähetys sallittu / ei sallittu) sekä sen doc-kommentti.
+Työkalujen nimet ja parametrit katsottiin kiinnitetyn palvelimen
+`@softeria/ms-365-mcp-server@0.191.0` paketista (`dist/endpoints.json`,
+`dist/graph-tools.js`); myös vanhempi 0.170.1 tarjoaa samat 20 työkalua.
+Tuotteen suodatin on `internal/msmcp/areas.go` (`teams`-alue ja `Guarded`),
+palvelimen käynnistyslista `microsoftTeamsTools` / `microsoftTeamsSendTools`
+ja kysymyskoukku `internal/daemon/microsoft-permission.mjs`.
+
+| Väite | Lähde | Tulos | Muutos |
+|---|---|---|---|
+| Alue `ms<N>-teams`; `describeNamespace` listaa työkalut | `microsoftAreaEntryName`, `microsoftAreaName`; Pi:n codemode-laajennus (`describeNamespace`) | Pitää | – |
+| Kattaa kahdenkeskiset, ryhmä- ja kokouskeskustelut sekä jäsenenä olevien tiimien kanavaviestit; näkee sen, minkä ihminen näkee | Graph `GET /me/chats` (chatType oneOnOne/group/meeting), `/me/joinedTeams`, delegoidut luvat | Pitää | – |
+| `search-query`, entiteettityyppi `chatMessage` | Graph: *Use the Microsoft Search API to search Teams messages*; `search-query` on teams-alueella | Pitää | – |
+| KQL `from:"…"`, `sent>=2026-01-01`, `IsMentioned:true` | Sama Graph-sivu, taulukko *Supported scope terms* (from, sent, IsMentioned) | Pitää | – |
+| Osuma kantaa vain osan viestistä, avataan `get-chat-message` / `get-channel-message` | Graph: osumassa `summary`; *search doesn't return all properties … use the Teams API* | Pitää | – |
+| `list-chats` + `lastMessagePreview` näyttää viimeaikaiset keskustelut | Graph *List chats*: `$expand` tukee `lastMessagePreview`; järjestys vain `$orderby=lastMessagePreview/createdDateTime desc`, oletusjärjestystä ei luvata; työkalu hyväksyy `expand` ja `orderby` | Osin: ilman `$orderby`-parametria ensimmäinen sivu ei ole "viimeaikaiset" | Lisätty `$expand=lastMessagePreview` ja `$orderby=lastMessagePreview/createdDateTime desc` |
+| `list-chat-messages` lukee keskustelun uusin ensin | Graph *List messages in a chat*: oletus `lastModifiedDateTime` laskevasti | Pitää | – |
+| Kanavan viestilista ei sisällä vastauksia; ketju `$expand=replies` tai `list-channel-message-replies` | Graph *List channel messages*: "without the replies", `$expand` vastauksille (enintään 200/1000 + `replies@odata.nextLink`); työkalun `queryParams` sisältää `expand` | Pitää | – |
+| `list-joined-teams` ja `list-team-channels` löytävät kanavan | endpoints.json, teams-alue | Pitää | – |
+| Microsoft sallii resurssin kyselyn korkeintaan kerran päivässä | Graph *Teams API overview → Polling requirements*: "you can only do that once per day"; toistuva GET käyttäjän pyynnöstä on sallittu | Pitää | – |
+| Rungot enimmäkseen HTML:ää; kuvat ovat hosted contents, haetaan `download-bytes-to-file` | Graph-esimerkit (`<img src=…/hostedContents/…/$value>`); `download-bytes-to-file`-kuvaus ja `target`-polut chat- ja kanavaviesteille; työkalu on teams-alueella | Pitää | – |
+| Kohde `~/cloud/microsoft-fetched/<osoite>/teams/` | Tuotteen oma sopimus (sama juuri kuin tiedostohaun ohjeessa); koodi ei luo hakemistoa, työkalu vaatii olemassa olevan yläkansion eikä ylikirjoita | Pitää (ohjeistus, ei koodin luoma rakenne); yläkansion luominen kerrotaan tiedosto-ohjeessa ja työkalun kuvauksessa | – |
+| Viestin liitetiedosto on OneDrive/SharePoint-linkki, haetaan tiedostoalueen kautta | Graph chatMessageAttachment `contentType: reference`; tiedostoalue on olemassa myös vierasyhteydellä | Pitää (kortit ym. muut liitetyypit eivät ole tiedostoja) | – |
+| `send-chat-message` olemassa olevaan keskusteluun, `send-channel-message` kanavalle, `reply-to-channel-message` ketjuun ihmisen nimissä | endpoints.json (POST `/chats/{id}/messages`, `/channels/{id}/messages`, `/messages/{id}/replies`); `create-chat` ei ole alueella; palvelimen allekirjoitus (`--message-signoff-*`) on oletuksena pois eikä tuote aseta sitä | Pitää | – |
+| `contentType: html`, maininnat työkalun kuvauksen mukaan | `send-chat-message`-vihje: "Use contentType 'html' … `<at user-id=…>`" | Pitää | – |
+| Jokainen lähetys kysyy ensin selaimessa; kiellettäessä mitään ei lähetetä ja agentille kerrotaan | `microsoft-permission.mjs` (`guardedTools` sisältää kolme Teams-lähetystä, `habitat.block`) | Pitää | – |
+| Selainkeskustelun ulkopuolella (esim. Taskfleet-työntekijä) kutsut torjutaan | `3322ae6a4`: `msmcp.Guarded` + `errNotAsked` ("…must approve it in their Habitat conversation…"), `mux_linux_test.go` | Pitää: lause lisättiin jo samassa muutoksessa | – |
+| Lähetettyä viestiä ei muokata eikä poisteta, uusia keskusteluja ei aloiteta | Muokkaus-, poisto- ja `create-chat`-työkalut puuttuvat teams-alueelta (`areas.go`) | Pitää | – |
+| Ilman lähetyslupaa: tili ei voi lähettää, ehdotus kirjoitetaan keskusteluun | `microsoftRules["teams"]`: lukulupa ilman lähetyslupaa = `AccessRead`; `--allowed-scopes` piilottaa lähetystyökalut (`microsoft_search_linux_test.go`) | Pitää | – |
+| Doc-kommentti: kysely kerran päivässä, katsotaan vain pyydettäessä, viestit ovat muiden sanoja | Kuten yllä | Pitää | – |
+
+Tarkistukset: `./scripts/test-focused.sh --area go --go-package
+./internal/daemon/integrations` vihreä. Tekstiä ei kiinnitä mikään testi
+sanatarkasti (`microsoft_teams_linux_test.go` tarkistaa vain alueen nimen,
+lähetystyökalun ja lukutilan), joten testejä ei muutettu.
+
+Ei tarkistettu: KQL-esimerkkien toimintaa oikealla tilillä (dokumentaation
+varassa), eikä sitä, löytääkö `chatMessage`-haku kanavaviestit (jo listattu
+kohdassa *Mitä jää oikeilla tileillä testattavaksi*, 3).
+
+### Päätökset myöhempää tarkistusta varten (faktantarkistus)
+
+1. **Osittainen Teams-lupa.** `microsoftRules["teams"]` antaa tason *Full*
+   esim. luvilla `Chat.Read` + `ChatMessage.Send`, mutta silloin
+   `--allowed-scopes` tarjoaa vain `send-chat-message`-työkalun
+   (`microsoft_search_linux_test.go`), vaikka teksti nimeää myös
+   kanavalähetykset. Samoin pelkällä `Chat.Read`-luvalla teksti kuvaa
+   kanavaviestit, joita alue ei tarjoa. Tekstiä ei muutettu: oikea korjaus tekee
+   tekstistä luvasta riippuvan (koodimuutos), ja tilanne syntyy vain
+   organisaation itse kaventamalla luvalla; agentti näkee todelliset työkalut
+   `describeNamespace`-kutsulla ja kortti kertoo *Vain keskustelut*.
+   Vaihtoehdot: (a) jättää näin, (b) muotoilla lähetys- ja kanavakappale
+   luvan mukaan tulevassa uudelleenkirjoituksessa. Suositus (b) samalla, kun
+   teksti kirjoitetaan uudelleen.
+2. **`list-chats`-järjestys.** Lisättiin `$orderby` eikä esim. ohjetta lukea
+   `lastMessagePreview.createdDateTime` itse, koska Graph tukee vain tätä yhtä
+   järjestystä ja se on ainoa tapa saada ensimmäiselle sivulle viimeaikaiset
+   keskustelut.
