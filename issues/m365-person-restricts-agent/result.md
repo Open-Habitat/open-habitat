@@ -119,3 +119,69 @@ Kysymykset Jarille:
   rikkoisi Unix-käyttäjät turvarajana.
 - **rclone-synkronointi**: suositus lopettaa Microsoftin rclone-synkronointi
   siirrossa (design.md), vaihtoehtona merkitty poikkeus.
+
+## Kierros 3
+
+Jari valitsi kierroksella 2 suunnan *Ikkunassa*, mutta näkymä oli raskas.
+Akseli: miten ikkuna esittää toimintoryhmät. Kortin yhteenvetorivi, sääntö-
+ja huomautusosat sekä keskusteluesimerkki ovat samat kaikissa; ikkuna on
+oletusnäkymässä auki.
+
+- **Palveluittain**: viisi suljettua palveluriviä, kullakin yksi rivi
+  (*Saa lukea ja tallentaa · estetty: jakaa · lukko: lähettää*); rivi avautuu
+  palvelun 2–3 valintaan.
+- **Lyhyesti**: *Agentti saa* muutamana lauseena (*Lukea ja hakea: …*),
+  *Olet estänyt* -lista Salli-painikkein ja *Microsoft ei myönnä* erikseen;
+  kaikki valinnat avautuvat vain pyydettäessä.
+- **Nipuittain**: kolme nippua (luku, muutokset, lähetys ja jako), kukin
+  yksi valinta (sallittu / osittain / estetty); palvelut merkkeinä, joista
+  yhden voi rajata erikseen.
+
+Suositus: **Palveluittain**. Se on kevein suljettuna (viisi riviä) ja
+yhteenvetorivit kertovat silti kaiken, mutta valinnat pysyvät palvelun
+alla samassa järjestyksessä kuin kortin palvelurivit ja Microsoftin
+myöntämät oikeudet, joten mikään ei siirry uuteen käsitteeseen.
+*Lyhyesti* lukee parhaiten, mutta muuttaminen vaatii toisen tason ja estetyn
+uudelleen estäminen kulkee aina *Kaikki valinnat* -listan kautta.
+*Nipuittain* on tiivein ohjattava, mutta *Muutokset*-nippu sekoittaa
+sähköpostiluonnokset, kalenterikutsut ja tiedostojen tallennuksen, ja
+*Osittain*-tila on se rivi, jota joutuu tulkitsemaan.
+
+Kaikissa suunnissa sama hyväksytty käytäntö: ryhmät yhteyskohtaisesti,
+Microsoftin myöntämättä jättämä lukolla eikä valintana (ei sekoitu omaan
+estoon), uusi ryhmä tulee estettynä merkillä *Uusi*, ja yksi sääntörivi
+kertoo, että lähetys, poisto ja jako kysyvät luvan keskustelussa ja
+estetään taustatyössä. Tokenien eristystä ei näytetä ominaisuutena.
+Rehellinen huomautus on nyt yksi rivi, jonka kolme kohtaa avautuvat
+linkistä *Mitä rajaus ei estä*.
+
+Rakennettu sivu: `design-system/prototypes/dist/2026-11-29-microsoft-agentin-rajaus-3/offline.html`
+(ei versionhallinnassa). Tarkistus: `check.mjs`, 270 tarkistusta, kaikki
+suunnat 1440 ja 390, vaalea ja tumma, vuorovaikutukset klikattuina
+(jakamisen salliminen kunkin suunnan omalla tavalla, taso *Luonnokset*,
+ikkunan sulkeminen), konsoli puhdas. Kuvat:
+`/var/tmp/agent-keep/m365-person-restricts-agent/round3/`.
+
+Kysymykset Jarille:
+
+1. Mikä suunta: Palveluittain, Lyhyesti vai Nipuittain?
+2. Kelpaako sääntörivi (kysyy keskustelussa, estetty taustatyössä) yhtenä
+   rivinä ikkunan alareunassa, vai pitääkö se näkyä jokaisen vartioidun
+   valinnan kohdalla?
+3. Riittääkö rehellisestä huomautuksesta yksi näkyvä lause, kolme kohtaa
+   linkin takana?
+
+## Decisions for later review (kierros 3)
+
+- **Ikkuna auki oletuksena**: kierroksen sääntö vaatii suuntien eron
+  oletusnäkymään; tuotannossa ikkuna avataan kortin painikkeesta.
+- **Vartioidut toiminnot yhtenä sääntönä**: per rivi toistettu vihje teki
+  kierroksesta 2 raskaan. Poisto on ryhmien sisällä (luonnokset, tallennus,
+  yhteystiedot), joten sen vihje on ryhmän kuvauksessa (*poisto kysyy
+  luvan*). Vaihtoehto: merkki jokaisella vartioidulla rivillä.
+- **Opt-in-esimerkkinä yhteystietojen muutokset**: kierros merkitsee sen
+  uudeksi ryhmäksi, joka tulee estettynä. Mikä ryhmä on oikeasti uusi,
+  riippuu toteutuksen lähtötilasta.
+- **Niput**: kalenterin muutokset ovat *Muutokset*-nipussa, vaikka
+  osallistujien tapahtuma lähettää kutsut; vaihtoehto oli *Lähettäminen ja
+  jakaminen*. Syy: tapahtuman luonti on ensisijaisesti muutos.
