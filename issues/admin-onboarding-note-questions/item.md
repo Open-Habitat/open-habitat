@@ -11,7 +11,7 @@ originating_run: 01m7zbxs4sc2a2kmjkfb4dpxeh
 originating_run_kind: spinoff
 lane: onboarding-note
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # Administrator-defined questions for the person's agent note in onboarding
@@ -62,3 +62,9 @@ Prototype round first.
 ### 2026-11-29 · @jari (via conductor)
 
 Jari 29.11.2026: direction 1 (additional questions) is better, but give Habitat's own questions hide buttons too. One language is fine. No notice to people who already joined. Change of approach: no formal question UI for the person; the site's questions are given to the agent as instructions, the agent asks them in conversation (adapting), and writes the note file when done. Next: round 2 on that basis.
+
+## Decisions
+
+### 2026-11-29T19:14:03Z · @jari
+
+(via conductor) Jari 29.11.2026 (round 2): direction 3, free text (Vapaa ohje), is best. Open: whether the agent writes the note itself or the page saves the agent's draft on Save (conductor recommends the page save).

@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:2026-11-24/multiplayer-own-kind
 lane: multiplayer
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # Multiplayer conversations are their own kind, started with a multiplayer button, always on an API-key model
@@ -80,3 +80,9 @@ Check that working prototypes exist for: configuration, starting, owner's view, 
 ### 2026-11-29 · @jari (via conductor)
 
 Jari 29.11.2026: round 1 is confusing. Redo as separate prototype rounds per area, in order, preferably one at a time: configuration, starting, owner's view, participant's view, corner cases.
+
+## Decisions
+
+### 2026-11-29T19:14:03Z · @jari
+
+(via conductor) Jari 29.11.2026 (round 2, configuration): direction 3, Oma osio. Multiplayer stays in Kokeelliset ominaisuudet until it works (the point is to keep it out of sight of people who do not need it). The administrator can forbid multiplayer on the whole server: yes. Next: area 2, starting.

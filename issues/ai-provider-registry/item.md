@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:2026-11-24/ai-provider-registry
 lane: ai-providers
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # AI options: a provider registry with GLM, Kimi, MiniMax, Qwen and other Pi providers, global and China endpoints
@@ -82,3 +82,9 @@ Jari 29.11.2026: grouping by payment method. US services folded on a China serve
 ### 2026-11-29 · @jari (via conductor)
 
 Jari 29.11.2026 (2): he did not like round 1. Redo as separate prototypes, one surface at a time, for him to review in turn. Regions (two worlds, same borders for every service) are acceptable.
+
+## Decisions
+
+### 2026-11-29T19:14:03Z · @jari
+
+(via conductor) Jari 29.11.2026 (round 2, Settings › Tekoäly): Pikavalinnat. Kimi Code and SuperGrok as the terms check says (Kimi Code as a subscription with a key, SuperGrok off), with a visible note saying why. If Pi itself supports a subscription login, we can allow it too: check Pi's support. Next: the next surface (model picker) as its own round.

@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:2026-11-19/scheduled-agent-runs
 lane: scheduled-runs
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # Scheduled agent runs: work an agent does on a recurring schedule
@@ -31,3 +31,9 @@ Design the concept first (how scheduled runs are managed, where they are listed,
 ### 2026-11-29 · @jari (via conductor)
 
 Jari 29.11.2026: A, an Ajastukset place in the rail. The agent must be able to create schedules (agents make them, not people); decide how (Vaaralliset toiminnot switch per the research, or ordinary). A new conversation per run; it may reference earlier runs' conversations, and the open-habitat CLI must list schedules and runs since the UI shows them. Next: round 2 + design update.
+
+## Decisions
+
+### 2026-11-29T19:14:03Z · @jari
+
+(via conductor) Jari 29.11.2026 (round 2): A, Lista ja ajot, is clearly best. The single run's record is confusing: riff it in round 3. The no-switch decision and schedules.json were not commented on.
