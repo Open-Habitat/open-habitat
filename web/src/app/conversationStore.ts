@@ -82,6 +82,12 @@ type WindowRecord = {
   // Native history changed under a contiguous stream: one quiet read is owed
   // after the snapshot that answers the invalidation.
   sourceChanged?: boolean;
+  // The same for a window not shown: it is read once when it is opened,
+  // not at every snapshot (see owedRead).
+  owedOnView?: boolean;
+  // The newest page the window last joined, and the daemon life it was
+  // read in: a tail read can ask the daemon whether it is still the newest.
+  newestPage?: { page: HistoryPage; instance?: string };
   // The newest read begun before this window's events were missed. Only a
   // later read can show the native entries the missed events carried.
   missedBefore?: number;
@@ -201,8 +207,22 @@ export class ConversationStore {
   private visibleId?: string;
   setVisible = (id?: string) => {
     this.visibleId = id;
+    if (id) this.readOwed(id);
     if (id && document.visibilityState === "visible") this.markSeen(id);
   };
+  /** The window of the conversation the person has open. */
+  private shown(id: string, activeId?: string) {
+    return id === this.visibleId || id === activeId;
+  }
+  /** A window opened with a read owed reads now, once. */
+  private readOwed(id: string) {
+    const record = this.windows.get(id);
+    if (!record?.owedOnView || record.deferred) return;
+    record.owedOnView = false;
+    if (record.loading) record.readAgain = true;
+    else if (confirmedEmpty(record)) void this.loadTail(id);
+    else void this.reconnect(id);
+  }
   markSeen = (id: string) => {
     this.rememberReply(id);
     if (
@@ -585,6 +605,11 @@ export class ConversationStore {
             agent.history,
           );
           this.publish(agent.agent_id, { ...record.value, live });
+          // A page read before the first snapshot was read in the daemon
+          // life this snapshot comes from, unless the daemon restarted in
+          // the second between them.
+          if (record.newestPage && !record.newestPage.instance)
+            record.newestPage.instance = live.instance;
           // A deferred window reads once its status proves the history.
           if (live.missed && record.deferred)
             record.missedBefore = this.readSeq;
@@ -735,6 +760,7 @@ export class ConversationStore {
       this.confirmMissing(id);
     else if (!deferLoad && record.value.state === "loading" && !record.loading)
       void this.loadTail(id);
+    if (!deferLoad) this.readOwed(id);
     record.used = ++this.clock;
     if (this.windows.size > this.capacity) {
       const oldest = [...this.windows]
@@ -809,10 +835,11 @@ export class ConversationStore {
     if (!record || record.loading) return;
     const ended = this.beginRead(id, record);
     record.readFrom = streamPosition(record.value.live);
+    record.owedOnView = false;
     const read = record.loading as number;
     const epoch = this.epoch;
     try {
-      const page = await this.pager.tail(id);
+      const page = await this.pager.tail(id, undefined, this.heldPage(record));
       if (this.outdated(id, record, read, epoch)) return;
       this.applyPage(id, page, "tail");
     } catch (error) {
@@ -895,6 +922,7 @@ export class ConversationStore {
     if (!record || record.loading) return;
     const ended = this.beginRead(id, record);
     record.readFrom = streamPosition(record.value.live);
+    record.owedOnView = false;
     const read = record.loading as number;
     const epoch = this.epoch;
     try {
@@ -902,6 +930,8 @@ export class ConversationStore {
         id,
         new Set(record.value.entries.map((e) => e.entry_key)),
         record.value.entries.length ? maxPages : 1,
+        undefined,
+        this.heldPage(record),
       );
       if (this.outdated(id, record, read, epoch)) return;
       // Join the complete range before releasing the read overlay.
@@ -933,6 +963,14 @@ export class ConversationStore {
       if (record.loading === read) this.finishRead(id, record);
       ended();
     }
+  }
+  /** The newest page to revalidate: one read in the daemon life the stream
+   * follows now, since another life's projection of the same file may differ. */
+  private heldPage(record: WindowRecord): HistoryPage | undefined {
+    const held = record.newestPage;
+    return held?.instance && held.instance === record.value.live?.instance
+      ? held.page
+      : undefined;
   }
   /** An explicit check: waits for the read under way, which reconciliation
    * lets the visible window finish, and reads again if the window is still
@@ -1085,6 +1123,12 @@ export class ConversationStore {
     if (newest && record.loading !== false) {
       record.newestRead = record.loading;
       record.newestReadStatus = record.readStatus;
+      // A read begun before the stream had a daemon life (a cold open
+      // ahead of the first snapshot) takes the life known when it lands.
+      record.newestPage = {
+        page,
+        instance: record.readFrom?.instance ?? old.live?.instance,
+      };
     }
     this.noteHistoryRead(id, false);
     this.publish(id, {
@@ -1301,12 +1345,13 @@ export class ConversationStore {
         sequence: event.sequence,
       };
     for (const [id, record] of this.windows)
-      this.advanceWindow(id, record, event);
+      this.advanceWindow(id, record, event, activeId);
   }
   private advanceWindow(
     id: string,
     record: WindowRecord,
     event: ConversationEvent,
+    activeId?: string,
   ) {
     if (!record.value.live) return;
     if (
@@ -1315,7 +1360,7 @@ export class ConversationStore {
     )
       return;
     if (id === event.resource.agent_id) {
-      this.applyEvent(event);
+      this.applyEvent(event, activeId);
       return;
     }
     const result = applyTurnEvent(record.value.live, event, id);
@@ -1325,7 +1370,7 @@ export class ConversationStore {
       event.payload.reason !== "ring_truncated" &&
       result.turn.sequence === event.sequence
     )
-      this.owedRead(id, record, result.turn);
+      this.owedRead(id, record, result.turn, activeId);
     else if (
       result.recover &&
       event.kind === "snapshot.invalidated" &&
@@ -1341,7 +1386,7 @@ export class ConversationStore {
     else if (result.recover) this.recoverWindow(id, record, event);
     else this.publish(id, { ...record.value, live: result.turn });
   }
-  applyEvent(event: ConversationEvent) {
+  applyEvent(event: ConversationEvent, activeId?: string) {
     if (this.disposed) return;
     const id = event.resource.agent_id;
     if (!id) return;
@@ -1359,7 +1404,7 @@ export class ConversationStore {
       event.payload.reason !== "ring_truncated" &&
       result.turn.sequence === event.sequence
     ) {
-      this.owedRead(id, record, result.turn);
+      this.owedRead(id, record, result.turn, activeId);
       return;
     }
     if (
@@ -1422,8 +1467,19 @@ export class ConversationStore {
   // A native write (usually Pi's own) is announced as an invalidation. With
   // the stream contiguous, the view is not known to be wrong: keep it as it is
   // and read once the snapshot has answered, so a slow host shows no warning.
-  private owedRead(id: string, record: WindowRecord, turn: LiveTurn) {
-    record.sourceChanged = true;
+  // Only the open conversation's window reads then. Every other window held
+  // reads once when it is opened, showing its entries first as it always
+  // does: read at every snapshot, up to 50 windows were read again about
+  // once a second while any agent of the person worked, and the read of the
+  // conversation being opened waited behind them.
+  private owedRead(
+    id: string,
+    record: WindowRecord,
+    turn: LiveTurn,
+    activeId?: string,
+  ) {
+    if (this.shown(id, activeId)) record.sourceChanged = true;
+    else record.owedOnView = true;
     this.publish(id, { ...record.value, live: turn });
   }
   private recoverWindow(
@@ -1545,7 +1601,10 @@ export class ConversationStore {
         void this.reconnect(id);
       } else if (record.sourceChanged || interrupted) {
         record.sourceChanged = false;
-        if (confirmedEmpty(record)) void this.loadTail(id);
+        // A window not shown, or one whose quiet catch-up was cancelled,
+        // reads when it is opened (owedRead).
+        if (!this.shown(id)) record.owedOnView = true;
+        else if (confirmedEmpty(record)) void this.loadTail(id);
         else void this.reconnect(id);
       }
     }

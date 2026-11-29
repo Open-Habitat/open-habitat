@@ -662,6 +662,7 @@ describe("recent conversation windows", () => {
     const { store, tail, finish } = setup();
     const agent = id(1);
     store.view(agent, true);
+    store.setVisible(agent);
     // A stream recovery and a window gap prove nothing about native history.
     store.markAllStale();
     store.setLive(agent, {
@@ -987,9 +988,99 @@ describe("recent conversation windows", () => {
       } as never);
     expect(store.view(id(1), false, true).live?.sequence).toBe(8);
   });
+  it("reads the open window after a snapshot and every other held window once, when it is opened", async () => {
+    const { store, finish } = setup();
+    const instance = "11111111-1111-4111-8111-111111111111";
+    const live = {
+      cursor: `ev1:${instance}:0`,
+      instance,
+      sequence: 0,
+      fragments: [],
+      truncated: false,
+    };
+    for (const n of [1, 2, 3]) {
+      store.view(id(n));
+      finish(page(id(n), [`k${n}`]));
+      await flush();
+      store.setLive(id(n), live);
+    }
+    store.setVisible(id(1));
+    const reconnect = vi.mocked(
+      (store as unknown as { pager: ConversationPager }).pager.reconnect,
+    );
+    reconnect.mockImplementation(async (agent: string) => ({
+      pages: [page(agent, [`k${Number(agent.slice(3, 11))}`])],
+      met: true,
+    }));
+    const readsOf = (agent: string) =>
+      reconnect.mock.calls.filter(([read]) => read === agent).length;
+    // Agent-less invalidations, each answered by a snapshot, then one that
+    // names the third conversation.
+    for (let sequence = 1; sequence <= 4; sequence++) {
+      store.routeEvent(
+        {
+          resource: sequence === 4 ? { agent_id: id(3) } : { scope: "user" },
+          kind: "snapshot.invalidated",
+          payload: { reason: "source_changed" },
+          cursor: `ev1:${instance}:${sequence}`,
+          server_instance_id: instance,
+          sequence,
+          event_id: `change-${sequence}`,
+        } as never,
+        id(1),
+      );
+      store.reconcileStale();
+      await flush();
+    }
+    expect(readsOf(id(1))).toBe(3);
+    expect(readsOf(id(2))).toBe(0);
+    expect(readsOf(id(3))).toBe(0);
+    expect(store.read(id(2))?.state).toBe("ready");
+    // Opened, each reads once; later snapshots owe it nothing more.
+    store.setVisible(id(2));
+    store.view(id(2));
+    expect(readsOf(id(2))).toBe(1);
+    await flush();
+    store.reconcileStale();
+    await flush();
+    expect(readsOf(id(2))).toBe(1);
+    store.view(id(3));
+    expect(readsOf(id(3))).toBe(1);
+  });
+  it("offers the daemon the newest page it holds, read in the stream's daemon life", async () => {
+    const { store, finish } = setup();
+    const instance = "11111111-1111-4111-8111-111111111111";
+    const live = (of: string) => ({
+      cursor: `ev1:${of}:0`,
+      instance: of,
+      sequence: 0,
+      fragments: [],
+      truncated: false,
+    });
+    store.view(id(1));
+    const first = page(id(1), ["a"]);
+    // Begun before the stream had a daemon life, the first read lands in one.
+    store.setLive(id(1), live(instance));
+    finish(first);
+    await flush();
+    const reconnect = vi.mocked(
+      (store as unknown as { pager: ConversationPager }).pager.reconnect,
+    );
+    const newest = page(id(1), ["a", "b"]);
+    reconnect.mockResolvedValue({ pages: [newest], met: true });
+    await store.reconnect(id(1));
+    expect(reconnect.mock.calls[0][4]).toBe(first);
+    await store.reconnect(id(1));
+    expect(reconnect.mock.calls[1][4]).toBe(newest);
+    // Nor once the stream follows another daemon life.
+    store.setLive(id(1), live("22222222-2222-4222-8222-222222222222"));
+    await store.reconnect(id(1));
+    expect(reconnect.mock.calls[2][4]).toBeUndefined();
+  });
   it("keeps a contiguous view through a native invalidation and reads after the snapshot", async () => {
     const { store, finish } = setup();
     store.view(id(1));
+    store.setVisible(id(1));
     finish(page(id(1), ["a"]));
     await flush();
     const live = {
