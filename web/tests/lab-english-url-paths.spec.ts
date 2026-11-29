@@ -29,6 +29,7 @@ test("@a11y English settings links survive OAuth, reload and browser history", a
     "account",
     "devices",
     "keys",
+    "risky-features",
     "ai",
     "recap",
     "speech",
