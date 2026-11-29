@@ -22,6 +22,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
+- The agent guide says to start the next `taskfleet run wait` only after `run answer` has returned. A wait started in the same batch of tool calls read the question before the answer landed and returned it again as open.
 - `agent file offer --json` reports the card's persistence at `data.result.offer.persistence`, where `agent view offer` has it, so an agent reads one path for every offer. The agent guide, the agent skill and the offer and notice `--help` now make the idempotency key first and print it, reuse that key to retry the same card, and check `view list`, `file list` or `notice list` after an uncertain result, so a lost reply no longer invites a second card.
 
 ### Deprecated

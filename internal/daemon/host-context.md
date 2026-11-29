@@ -209,7 +209,9 @@ question (`open_ask`, with its default and deadline). Answer it with
 settles it. Otherwise ask the person, run
 `taskfleet run escalate <run-id> --ask <id> --extend 4h` so the worker keeps
 waiting, and answer with `--decided-by person` once they decide. Then start a
-fresh wait.
+fresh wait, once `run answer` has returned and not in the same batch of tool
+calls: a wait started alongside the answer reads the question before the
+answer lands and returns it again as open.
 
 ## Editor and shell
 
