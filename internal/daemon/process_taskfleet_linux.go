@@ -46,8 +46,14 @@ var settledSpinoffs = struct {
 
 const settledSpinoffLimit = 4096
 
-func settledSpinoff(run processSpinoff) bool {
-	return (run.Status == "done" || run.Status == "failed" || run.Status == "cancelled") && !run.Preserved
+// settledSpinoff: Taskfleet reports no retained-work observation at all only
+// when it verified that neither branch nor worktree exists. A row with
+// preserved false may still stand on an observation it could not verify (a
+// failed branch probe), which a later read can turn into kept work. Without
+// a branch, landed comes from the run's recorded merge report, so it is
+// fixed too.
+func settledSpinoff(d nativeSpinoff) bool {
+	return (d.Status == "done" || d.Status == "failed" || d.Status == "cancelled") && len(d.Preserved) == 0
 }
 
 // Read only the mapped user's native Taskfleet state, with fixed argv and
@@ -59,6 +65,7 @@ func readProcessSpinoffs(ctx context.Context, home string, env []string, ids []s
 		return runs
 	}
 	results := make([]*processSpinoff, len(ids))
+	settled := make([]bool, len(ids))
 	var pending []int
 	settledSpinoffs.Lock()
 	for i, id := range ids {
@@ -84,8 +91,8 @@ func readProcessSpinoffs(ctx context.Context, home string, env []string, ids []s
 			slots <- struct{}{}
 			go func(i int) {
 				defer func() { <-slots; wg.Done() }()
-				if run, ok := showProcessSpinoff(ctx, binary, home, env, ids[i], parent); ok {
-					results[i] = &run
+				if run, final, ok := showProcessSpinoff(ctx, binary, home, env, ids[i], parent); ok {
+					results[i], settled[i] = &run, final
 				}
 			}(i)
 		}
@@ -98,7 +105,7 @@ func readProcessSpinoffs(ctx context.Context, home string, env []string, ids []s
 			continue
 		}
 		runs = append(runs, *run)
-		if settledSpinoff(*run) {
+		if settled[i] {
 			if len(settledSpinoffs.runs) >= settledSpinoffLimit {
 				clear(settledSpinoffs.runs)
 			}
@@ -108,7 +115,8 @@ func readProcessSpinoffs(ctx context.Context, home string, env []string, ids []s
 	return runs
 }
 
-func showProcessSpinoff(ctx context.Context, binary, home string, env []string, id string, parent nativeSession) (processSpinoff, bool) {
+// showProcessSpinoff projects one run's row and says whether it is settled.
+func showProcessSpinoff(ctx context.Context, binary, home string, env []string, id string, parent nativeSession) (processSpinoff, bool, bool) {
 	child, cancel := context.WithTimeout(ctx, 350*time.Millisecond)
 	defer cancel()
 	cmd := exec.CommandContext(child, binary, "run", "show", id, "--output", "json")
@@ -118,20 +126,20 @@ func showProcessSpinoff(ctx context.Context, binary, home string, env []string, 
 	var output processReadBuffer
 	cmd.Stdout = &output
 	if cmd.Run() != nil {
-		return processSpinoff{}, false
+		return processSpinoff{}, false, false
 	}
 	var reply struct {
 		Schema int           `json:"schema_version"`
 		Data   nativeSpinoff `json:"data"`
 	}
 	if json.Unmarshal(output.Bytes(), &reply) != nil || reply.Schema != 1 || reply.Data.ID != id || !belongsSpinoff(reply.Data, parent) {
-		return processSpinoff{}, false
+		return processSpinoff{}, false, false
 	}
 	d := reply.Data
 	switch d.Status {
 	case "pending", "running", "done", "failed", "cancelled":
 	default:
-		return processSpinoff{}, false
+		return processSpinoff{}, false, false
 	}
 	// worker_oid is pre-rebase, not a verified integrated commit.
 	var commit *string
@@ -139,7 +147,7 @@ func showProcessSpinoff(ctx context.Context, binary, home string, env []string, 
 	for _, p := range d.Preserved {
 		preserved = preserved || p.BranchPresent || p.WorktreePresent
 	}
-	return processSpinoff{spinoffState(d), preserved, id, prefixBytes(d.Title, 200), d.Status, d.Landed, commit}, true
+	return processSpinoff{spinoffState(d), preserved, id, prefixBytes(d.Title, 200), d.Status, d.Landed, commit}, settledSpinoff(d), true
 }
 func processRunHome(p *piRPC) (string, []string) {
 	if p.cmd == nil {

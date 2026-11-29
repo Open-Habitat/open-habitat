@@ -112,7 +112,8 @@ func (s *slimScanner) value(i, depth int) (int, bool) {
 }
 
 // str returns the end of the string starting at i and whether it holds an
-// escape. Its content is not checked here.
+// escape. Its content is not checked here. Each byte is looked at a bounded
+// number of times however many escapes the string holds.
 func (s *slimScanner) str(i int) (int, bool, bool) {
 	escaped := false
 	i++
@@ -121,20 +122,23 @@ func (s *slimScanner) str(i int) (int, bool, bool) {
 		if q < 0 {
 			return 0, false, false
 		}
-		b := bytes.IndexByte(s.line[i:i+q], '\\')
-		if b < 0 {
-			return i + q + 1, escaped, true
-		}
-		escaped = true
-		i += b + 2
-		if i > len(s.line) {
-			return 0, false, false
+		q += i
+		for {
+			b := bytes.IndexByte(s.line[i:q], '\\')
+			if b < 0 {
+				return q + 1, escaped, true
+			}
+			escaped = true
+			i += b + 2
+			if i > q {
+				break // the quote at q was escaped; find the next one
+			}
 		}
 	}
 }
 
 func (s *slimScanner) object(i, depth int) (int, bool) {
-	image := false
+	image, typed := false, false
 	var data [][2]int
 	i = s.space(i + 1)
 	if i < len(s.line) && s.line[i] == '}' {
@@ -164,7 +168,13 @@ func (s *slimScanner) object(i, depth int) (int, bool) {
 		}
 		switch {
 		case isType:
-			// The last member wins, as in encoding/json.
+			// encoding/json lets a later member overwrite an earlier one,
+			// except that a later null leaves it as it was; a second type
+			// is left to encoding/json alone.
+			if typed {
+				return 0, false
+			}
+			typed = true
 			value := s.line[start:end]
 			if len(value) > 0 && value[0] == '"' && bytes.IndexByte(value, '\\') >= 0 {
 				return 0, false

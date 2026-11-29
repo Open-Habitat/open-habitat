@@ -513,6 +513,7 @@ case "$3" in
 01m51veyk0hsa1br34epkr2rp1) status=done; kept='[]' ;;
 01m51veyk0hsa1br34epkr2rp2) status=failed; kept='[{"branch_present":true,"worktree_present":false}]' ;;
 01m51veyk0hsa1br34epkr2rp3) status=running; kept='[]' ;;
+01m51veyk0hsa1br34epkr2rp5) status=failed; kept='[{"branch_present":false,"worktree_present":false}]' ;;
 *) status=cancelled; kept='[]' ;;
 esac
 printf '{"schema_version":1,"data":{"run_id":"%s","kind":"spinoff","source_repo":"/synthetic/source","created_by_session":{"harness":"pi","session_id":"11111111-1111-4111-8111-111111111111"},"title":"Synthetic %s","status":"%s","landed":false,"preserved_work":%s}}\n' "$3" "$3" "$status" "$kept"
@@ -520,11 +521,12 @@ printf '{"schema_version":1,"data":{"run_id":"%s","kind":"spinoff","source_repo"
 	if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	ids := []string{"01m51veyk0hsa1br34epkr2rp1", "01m51veyk0hsa1br34epkr2rp2", "01m51veyk0hsa1br34epkr2rp3", "01m51veyk0hsa1br34epkr2rp4"}
+	// rp5's branch could not be checked: no work shown kept, yet not settled.
+	ids := []string{"01m51veyk0hsa1br34epkr2rp1", "01m51veyk0hsa1br34epkr2rp2", "01m51veyk0hsa1br34epkr2rp3", "01m51veyk0hsa1br34epkr2rp4", "01m51veyk0hsa1br34epkr2rp5"}
 	parent := nativeSession{id: "11111111-1111-4111-8111-111111111111", cwd: "/synthetic/source"}
 	first := readProcessSpinoffs(context.Background(), home, nil, ids, parent)
 	second := readProcessSpinoffs(context.Background(), home, nil, ids, parent)
-	if len(first) != 4 || !reflect.DeepEqual(first, second) {
+	if len(first) != 5 || !reflect.DeepEqual(first, second) || first[4].Preserved {
 		t.Fatalf("remembered runs changed the reply: %+v / %+v", first, second)
 	}
 	for i, run := range first {
@@ -540,7 +542,7 @@ printf '{"schema_version":1,"data":{"run_id":"%s","kind":"spinoff","source_repo"
 	for _, id := range strings.Fields(string(queried)) {
 		counts[id]++
 	}
-	want := map[string]int{ids[0]: 1, ids[1]: 2, ids[2]: 2, ids[3]: 1}
+	want := map[string]int{ids[0]: 1, ids[1]: 2, ids[2]: 2, ids[3]: 1, ids[4]: 2}
 	if !reflect.DeepEqual(counts, want) {
 		t.Fatalf("taskfleet reads %v, want %v", counts, want)
 	}

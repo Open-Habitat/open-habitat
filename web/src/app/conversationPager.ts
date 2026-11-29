@@ -9,19 +9,21 @@ export const historyPageMessages = 100;
 
 const nativeRevision = /^[A-Za-z0-9_-]{24}$/;
 
-/** Whether every taskfleet run a process event names was shown settled:
- * ended (done, failed or cancelled) with no branch or worktree kept. Such a
- * run cannot change any more, so the daemon would show it the same again. A
- * run missing from the event (taskfleet did not answer in time) may still
- * appear and is not settled. */
+/** Whether every taskfleet run a process event names was shown merged, with
+ * no branch or worktree kept. A merged run's row cannot change what the view
+ * shows: its label does not depend on kept work, and with its branch gone
+ * taskfleet takes the landing from the recorded merge. An ended run that did
+ * not merge can still turn out to keep work (taskfleet may not have been able
+ * to check its branch), and a run missing from the event (taskfleet did not
+ * answer in time) may still appear, so neither is settled here. */
 function runsSettled(event: ProcessEvent): boolean {
   return event.run_ids.every((runId) =>
     event.spinoff?.some(
       (run) =>
         run.run_id === runId &&
-        (run.status === "done" ||
-          run.status === "failed" ||
-          run.status === "cancelled") &&
+        run.status === "done" &&
+        run.landed &&
+        run.state === "merged" &&
         run.preserved === false,
     ),
   );

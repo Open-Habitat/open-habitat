@@ -5,25 +5,25 @@
   "entries": [
    {
     "bytes": 215,
-    "key": "e00057",
+    "key": "e00060",
     "kind": "assistant",
     "raw": 0,
-    "sha256": "2adce1a927e3c3fabc82c5c0",
+    "sha256": "5d1b8e0a9f23436704d776a8",
     "skill": ""
    },
    {
     "bytes": 190,
-    "key": "e00056",
+    "key": "e00059",
     "kind": "user",
     "raw": 0,
-    "sha256": "b7ed559d75468d9772065f5f",
+    "sha256": "80e0b30db6e3bea24522a97d",
     "skill": ""
    }
   ],
   "id": "11111111-1111-4111-8111-111111111111",
   "older": false,
   "refusal": "broken_record",
-  "revision": "Zz5q5PoaZgZSbxIC3jPiHbna",
+  "revision": "pw01SDAvG7zLUlKJBXiI_Es2",
   "state": "corrupt"
  },
  "broken/whole": {
@@ -461,12 +461,36 @@
     "raw": 0,
     "sha256": "42afb0c3722d14a91859caf6",
     "skill": ""
+   },
+   {
+    "bytes": 8441,
+    "key": "e00055",
+    "kind": "bash",
+    "raw": 0,
+    "sha256": "21baad3a5de0098e92fba719",
+    "skill": ""
+   },
+   {
+    "bytes": 160,
+    "key": "e00056",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "6a1ce748e7a20c0449226d7c",
+    "skill": ""
+   },
+   {
+    "bytes": 160,
+    "key": "e00057",
+    "kind": "user",
+    "raw": 0,
+    "sha256": "908bdeb6c400ccd1fb0a388c",
+    "skill": ""
    }
   ],
   "id": "11111111-1111-4111-8111-111111111111",
   "older": false,
   "refusal": "",
-  "revision": "Zz5q5PoaZgZSbxIC3jPiHbna",
+  "revision": "pw01SDAvG7zLUlKJBXiI_Es2",
   "state": "corrupt"
  },
  "torn-false/before": {
@@ -797,7 +821,7 @@
   "id": "11111111-1111-4111-8111-111111111111",
   "older": true,
   "refusal": "",
-  "revision": "_2xIfettxMsJljOlJveDfkXz",
+  "revision": "lsSGySNpTJ4X_C2wo8YA_kwx",
   "state": "readable"
  },
  "torn-false/content": {
@@ -816,7 +840,7 @@
   "id": "11111111-1111-4111-8111-111111111111",
   "older": false,
   "refusal": "",
-  "revision": "_2xIfettxMsJljOlJveDfkXz",
+  "revision": "lsSGySNpTJ4X_C2wo8YA_kwx",
   "state": "readable"
  },
  "torn-false/page": {
@@ -1841,25 +1865,25 @@
    },
    {
     "bytes": 190,
-    "key": "e00273",
+    "key": "e00276",
     "kind": "user",
     "raw": 0,
-    "sha256": "09b11392fdc0f4713be95257",
+    "sha256": "b1a84ecbb3583490d62ce912",
     "skill": ""
    },
    {
     "bytes": 215,
-    "key": "e00274",
+    "key": "e00277",
     "kind": "assistant",
     "raw": 0,
-    "sha256": "c9c872c6b3ee94c021b82870",
+    "sha256": "74d9531ef83991a7ce42e248",
     "skill": ""
    }
   ],
   "id": "11111111-1111-4111-8111-111111111111",
   "older": true,
   "refusal": "",
-  "revision": "_2xIfettxMsJljOlJveDfkXz",
+  "revision": "lsSGySNpTJ4X_C2wo8YA_kwx",
   "state": "readable"
  },
  "torn-false/small": {
@@ -2052,25 +2076,25 @@
    },
    {
     "bytes": 190,
-    "key": "e00273",
+    "key": "e00276",
     "kind": "user",
     "raw": 0,
-    "sha256": "09b11392fdc0f4713be95257",
+    "sha256": "b1a84ecbb3583490d62ce912",
     "skill": ""
    },
    {
     "bytes": 215,
-    "key": "e00274",
+    "key": "e00277",
     "kind": "assistant",
     "raw": 0,
-    "sha256": "c9c872c6b3ee94c021b82870",
+    "sha256": "74d9531ef83991a7ce42e248",
     "skill": ""
    }
   ],
   "id": "11111111-1111-4111-8111-111111111111",
   "older": false,
   "refusal": "",
-  "revision": "_2xIfettxMsJljOlJveDfkXz",
+  "revision": "lsSGySNpTJ4X_C2wo8YA_kwx",
   "state": "readable"
  },
  "torn-false/tail": {
@@ -2463,18 +2487,18 @@
    },
    {
     "bytes": 190,
-    "key": "e00273",
+    "key": "e00276",
     "kind": "user",
     "raw": 0,
-    "sha256": "09b11392fdc0f4713be95257",
+    "sha256": "b1a84ecbb3583490d62ce912",
     "skill": ""
    },
    {
     "bytes": 215,
-    "key": "e00274",
+    "key": "e00277",
     "kind": "assistant",
     "raw": 0,
-    "sha256": "c9c872c6b3ee94c021b82870",
+    "sha256": "74d9531ef83991a7ce42e248",
     "skill": ""
    }
   ],
@@ -3506,25 +3530,25 @@
    },
    {
     "bytes": 190,
-    "key": "e00273",
+    "key": "e00276",
     "kind": "user",
     "raw": 0,
-    "sha256": "09b11392fdc0f4713be95257",
+    "sha256": "b1a84ecbb3583490d62ce912",
     "skill": ""
    },
    {
     "bytes": 215,
-    "key": "e00274",
+    "key": "e00277",
     "kind": "assistant",
     "raw": 0,
-    "sha256": "c9c872c6b3ee94c021b82870",
+    "sha256": "74d9531ef83991a7ce42e248",
     "skill": ""
    }
   ],
   "id": "11111111-1111-4111-8111-111111111111",
   "older": false,
   "refusal": "",
-  "revision": "_2xIfettxMsJljOlJveDfkXz",
+  "revision": "lsSGySNpTJ4X_C2wo8YA_kwx",
   "state": "readable"
  },
  "torn-true/before": {
@@ -3855,7 +3879,7 @@
   "id": "11111111-1111-4111-8111-111111111111",
   "older": true,
   "refusal": "",
-  "revision": "WjydL16gANjBXIpunTvhdbE8",
+  "revision": "Zp7eZvfUeRUnTspQ-kMLxXdy",
   "state": "readable"
  },
  "torn-true/content": {
@@ -3874,7 +3898,7 @@
   "id": "11111111-1111-4111-8111-111111111111",
   "older": false,
   "refusal": "",
-  "revision": "WjydL16gANjBXIpunTvhdbE8",
+  "revision": "Zp7eZvfUeRUnTspQ-kMLxXdy",
   "state": "readable"
  },
  "torn-true/page": {
@@ -4899,25 +4923,25 @@
    },
    {
     "bytes": 190,
-    "key": "e00273",
+    "key": "e00276",
     "kind": "user",
     "raw": 0,
-    "sha256": "09b11392fdc0f4713be95257",
+    "sha256": "b1a84ecbb3583490d62ce912",
     "skill": ""
    },
    {
     "bytes": 215,
-    "key": "e00274",
+    "key": "e00277",
     "kind": "assistant",
     "raw": 0,
-    "sha256": "c9c872c6b3ee94c021b82870",
+    "sha256": "74d9531ef83991a7ce42e248",
     "skill": ""
    }
   ],
   "id": "11111111-1111-4111-8111-111111111111",
   "older": true,
   "refusal": "",
-  "revision": "WjydL16gANjBXIpunTvhdbE8",
+  "revision": "Zp7eZvfUeRUnTspQ-kMLxXdy",
   "state": "readable"
  },
  "torn-true/small": {
@@ -5110,25 +5134,25 @@
    },
    {
     "bytes": 190,
-    "key": "e00273",
+    "key": "e00276",
     "kind": "user",
     "raw": 0,
-    "sha256": "09b11392fdc0f4713be95257",
+    "sha256": "b1a84ecbb3583490d62ce912",
     "skill": ""
    },
    {
     "bytes": 215,
-    "key": "e00274",
+    "key": "e00277",
     "kind": "assistant",
     "raw": 0,
-    "sha256": "c9c872c6b3ee94c021b82870",
+    "sha256": "74d9531ef83991a7ce42e248",
     "skill": ""
    }
   ],
   "id": "11111111-1111-4111-8111-111111111111",
   "older": false,
   "refusal": "",
-  "revision": "WjydL16gANjBXIpunTvhdbE8",
+  "revision": "Zp7eZvfUeRUnTspQ-kMLxXdy",
   "state": "readable"
  },
  "torn-true/tail": {
@@ -5521,18 +5545,18 @@
    },
    {
     "bytes": 190,
-    "key": "e00273",
+    "key": "e00276",
     "kind": "user",
     "raw": 0,
-    "sha256": "09b11392fdc0f4713be95257",
+    "sha256": "b1a84ecbb3583490d62ce912",
     "skill": ""
    },
    {
     "bytes": 215,
-    "key": "e00274",
+    "key": "e00277",
     "kind": "assistant",
     "raw": 0,
-    "sha256": "c9c872c6b3ee94c021b82870",
+    "sha256": "74d9531ef83991a7ce42e248",
     "skill": ""
    }
   ],
@@ -6564,25 +6588,25 @@
    },
    {
     "bytes": 190,
-    "key": "e00273",
+    "key": "e00276",
     "kind": "user",
     "raw": 0,
-    "sha256": "09b11392fdc0f4713be95257",
+    "sha256": "b1a84ecbb3583490d62ce912",
     "skill": ""
    },
    {
     "bytes": 215,
-    "key": "e00274",
+    "key": "e00277",
     "kind": "assistant",
     "raw": 0,
-    "sha256": "c9c872c6b3ee94c021b82870",
+    "sha256": "74d9531ef83991a7ce42e248",
     "skill": ""
    }
   ],
   "id": "11111111-1111-4111-8111-111111111111",
   "older": false,
   "refusal": "",
-  "revision": "WjydL16gANjBXIpunTvhdbE8",
+  "revision": "Zp7eZvfUeRUnTspQ-kMLxXdy",
   "state": "readable"
  }
 }

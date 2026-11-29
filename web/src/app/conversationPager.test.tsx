@@ -80,7 +80,7 @@ describe("conversation pager", () => {
         false,
       );
   });
-  it("revalidates a page whose taskfleet runs are all settled, and no other", async () => {
+  it("revalidates a page whose taskfleet runs all merged, and no other", async () => {
     const runId = "01m8jvsf96gr7qh3mdr9a4yds7";
     const settled = {
       run_id: runId,
@@ -109,9 +109,18 @@ describe("conversation pager", () => {
       [
         {
           run_ids: [runId],
-          spinoff: [{ ...settled, status: "failed", state: "failed" }],
+          spinoff: [
+            { ...settled, status: "failed", landed: false, state: "failed" },
+          ],
         },
-        true,
+        false,
+      ],
+      [
+        {
+          run_ids: [runId],
+          spinoff: [{ ...settled, landed: false, state: "unmerged" }],
+        },
+        false,
       ],
       [{ run_ids: [], spinoff: [] }, true],
       [

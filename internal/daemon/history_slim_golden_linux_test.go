@@ -66,6 +66,11 @@ func slimOddLines() []string {
 		`{"type":"message","id":"odd-torn","parentId":null,"message":{"role":"user","content":[{"type":"image","mimeType":"image/png","data":"QUJD`,
 		`{"type":"message","id":"odd-literal","parentId":nul,"message":{"role":"user","content":[{"type":"image","data":"QUJD"}]}}`,
 		`{"type":"message","id":"odd-bash","parentId":null,"message":{"role":"bashExecution","command":"ls","output":"` + strings.Repeat("x", 9000) + `","exitCode":0}}`,
+		`{"type":"message","id":"odd-typenull","parentId":null,"message":{"role":"user","content":[{"type":"image","type":null,"mimeType":"image/png","data":"QUJD"}]}}`,
+		`{"type":"message","id":"odd-typenull2","parentId":null,"message":{"role":"user","content":[{"type":"image","type":null,"mimeType":"image/png","data":12}]}}`,
+		`{"type":"message","id":"odd-nulltype","parentId":null,"message":{"role":"user","content":[{"type":null,"mimeType":"image/png","data":"QUJD"}]}}`,
+		`{"type":"message","id":"odd-escapes","parentId":null,"message":{"role":"toolResult","toolCallId":"c2","toolName":"bash","content":[{"type":"text","text":"` + strings.Repeat(`line "quoted"
+`, 2000) + `"},{"type":"image","mimeType":"image/png","data":"` + pic + `"}]}}`,
 		`[{"type":"image","data":"QUJD"}]`,
 		`"just a string"`,
 		``,
