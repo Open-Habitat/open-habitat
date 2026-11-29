@@ -206,11 +206,16 @@ func TestStatusFreshSyntheticIdentityAndErrors(t *testing.T) {
 	}
 	f.fail = ""
 	f.apiErr = rejected
-	a.verifyAfter = 0
 	// A first rejection is checked once more before it is believed.
 	if got := a.Status(context.Background()); got != "verifying" {
 		t.Fatal(got)
 	}
+	// The second check is due: the rejection is made older rather than
+	// verifyAfter zero, whose immediate timer could start a check of its own
+	// after this one and hand the next Status a stale rejection.
+	a.flightMu.Lock()
+	a.rejectedAt = a.rejectedAt.Add(-a.verifyAfter)
+	a.flightMu.Unlock()
 	if got := a.Status(context.Background()); got != "expired" {
 		t.Fatal(got)
 	}
