@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { catalog, plural } from "../i18n";
 
 // The settings search (components/SettingsSearch.tsx).
@@ -6,10 +7,17 @@ const fi = {
     n === 0 ? "Ei osumia" : n === 1 ? "1 osuma" : `${n} osumaa`,
   search: "Hae asetuksista",
   clear: "Tyhjennä haku",
-  noneBefore: "Ei osumia haulle",
-  noneAfter: ". Kokeile toista sanaa.",
+  none: (query: string) => (
+    <>
+      Ei osumia haulle <b>”{query}”</b>. Kokeile toista sanaa.
+    </>
+  ),
   results: "Hakutulokset",
-  matched: "osui:",
+  matched: (synonym: ReactNode) => <>osui: {synonym}</>,
+  /** Where a hit is, before the section's name. */
+  settings: "Asetukset",
+  administration: "Palvelimen ylläpito",
+  administrationShort: "Ylläpito",
 };
 
 export const settingsSearchText = catalog(fi, {
@@ -19,8 +27,14 @@ export const settingsSearchText = catalog(fi, {
       : `${n} ${plural("en", n, { one: "match", other: "matches" })}`,
   search: "Search settings",
   clear: "Clear search",
-  noneBefore: "No matches for",
-  noneAfter: ". Try another word.",
+  none: (query) => (
+    <>
+      No matches for <b>”{query}”</b>. Try another word.
+    </>
+  ),
   results: "Search results",
-  matched: "matched:",
+  matched: (synonym) => <>matched: {synonym}</>,
+  settings: "Settings",
+  administration: "Server administration",
+  administrationShort: "Administration",
 });

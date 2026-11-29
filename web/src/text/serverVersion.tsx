@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { catalog } from "../i18n";
 
 // The server's version in Settings (app/ServerVersion.tsx).
@@ -9,7 +10,7 @@ const fi = {
   unchecked: "Välilehden versiota ei ole vielä tarkistettu.",
   version: "Versio",
   desc: "Palvelimella nyt käynnissä oleva versio.",
-  line: "Palvelimen versio:",
+  line: (version: ReactNode) => <>Palvelimen versio: {version}</>,
 };
 
 export const serverVersionText = catalog(fi, {
@@ -20,5 +21,5 @@ export const serverVersionText = catalog(fi, {
   unchecked: "The tab's version has not been checked yet.",
   version: "Version",
   desc: "The version now running on the server.",
-  line: "Server version:",
+  line: (version) => <>Server version: {version}</>,
 });

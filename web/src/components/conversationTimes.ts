@@ -4,7 +4,7 @@
 // row already says it. Every time is native history's own entry timestamp
 // in the browser's time zone; nothing is guessed from neighbours.
 
-import { currentLanguage, formatDate, liveText } from "../i18n";
+import { formatDate, liveText } from "../i18n";
 import { conversationTimesText } from "../text/conversationTimes";
 
 const txt = liveText(conversationTimesText);
@@ -60,8 +60,7 @@ export function earlierDay(ms: number, now: number, timeZone?: string): string {
   const label = formatDate(ms, {
     weekday: "short",
     day: "numeric",
-    // "pe 20.11." in Finnish, "Fri 20 Nov" in English.
-    month: currentLanguage() === "fi" ? "numeric" : "short",
+    month: txt.numericMonth() ? "numeric" : "short",
     ...(year(ms) === year(now) ? {} : { year: "numeric" }),
     timeZone,
   }).replace(",", "");

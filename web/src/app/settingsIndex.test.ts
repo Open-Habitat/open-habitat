@@ -63,6 +63,18 @@ describe("settings search", () => {
     expect(rows("tusm")).toContain("default-model");
   });
 
+  it("finds a short term anywhere in text written without spaces", () => {
+    // Chinese has no spaces to begin a word at; two characters are a word.
+    const hit = (text: string, q: string) =>
+      highlight(text, q)
+        .filter((p) => p.hit)
+        .map((p) => p.text);
+    expect(hit("默认模型和思考级别", "模型")).toEqual(["模型"]);
+    expect(hit("界面语言", "语言")).toEqual(["语言"]);
+    // A short Latin term still has to begin a word.
+    expect(hit("Oletusmalli", "tus")).toEqual([]);
+  });
+
   it("needs every typed word, and a section name narrows to its rows", () => {
     expect(first("tekoäly")).toMatchObject({
       kind: "section",

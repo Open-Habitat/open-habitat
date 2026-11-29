@@ -79,8 +79,11 @@ export function ServerVersionLine({
 }) {
   return (
     <p className="md-note s-version-line">
-      {txt.line}{" "}
-      <code data-testid="version-value">{versionLabel(version, commit)}</code>{" "}
+      {txt.line(
+        <code data-testid="version-value">
+          {versionLabel(version, commit)}
+        </code>,
+      )}{" "}
       <TabState />
     </p>
   );

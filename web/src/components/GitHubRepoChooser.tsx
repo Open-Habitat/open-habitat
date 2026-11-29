@@ -257,15 +257,16 @@ export function GitHubRepoChooser({
                           data-known={!!repo.pushed_at}
                           className={styles.description}
                         >
-                          {t.lastUpdated}{" "}
-                          {repo.pushed_at
-                            ? formatDate(new Date(repo.pushed_at), {
-                                timeZone: "UTC",
-                                year: "numeric",
-                                month: "numeric",
-                                day: "numeric",
-                              })
-                            : t.unknown}
+                          {t.lastUpdated(
+                            repo.pushed_at
+                              ? formatDate(new Date(repo.pushed_at), {
+                                  timeZone: "UTC",
+                                  year: "numeric",
+                                  month: "numeric",
+                                  day: "numeric",
+                                })
+                              : t.unknown,
+                          )}
                         </span>
                         {repo.description ? (
                           <span className={styles.description}>

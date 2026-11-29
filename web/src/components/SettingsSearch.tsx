@@ -121,8 +121,7 @@ export function SettingsSearchResults({
   if (!hits.length)
     return (
       <p className="s-results-none" data-testid="settings-search-none">
-        {txt.noneBefore} <b>”{query.trim()}”</b>
-        {txt.noneAfter}
+        {txt.none(query.trim())}
       </p>
     );
   return (
@@ -155,7 +154,7 @@ export function SettingsSearchResults({
             <span className="s-result-path">{hit.path}</span>
             {hit.synonym ? (
               <span className="s-result-why">
-                {txt.matched} <Marked text={hit.synonym} query={query} />
+                {txt.matched(<Marked text={hit.synonym} query={query} />)}
               </span>
             ) : hit.desc ? (
               <span className="s-result-path">

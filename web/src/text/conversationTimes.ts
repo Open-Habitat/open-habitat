@@ -8,6 +8,9 @@ const fi = {
   minutes: (n: number) => `${n} min`,
   hours: (h: number, m: number) => (m ? `${h} t ${m} min` : `${h} t`),
   turnTook: (took: string) => `vuoro kesti ${took}`,
+  /** Whether an earlier day writes its month as a number: "pe 20.11." in
+   * Finnish, "Fri 20 Nov" in English. */
+  numericMonth: (): boolean => true,
 };
 
 export const conversationTimesText = catalog(fi, {
@@ -16,4 +19,5 @@ export const conversationTimesText = catalog(fi, {
   minutes: (n) => `${n} min`,
   hours: (h, m) => (m ? `${h} h ${m} min` : `${h} h`),
   turnTook: (took) => `the turn took ${took}`,
+  numericMonth: () => false,
 });

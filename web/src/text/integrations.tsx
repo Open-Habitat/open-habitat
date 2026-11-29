@@ -1365,3 +1365,20 @@ export const integrationsText = catalog(
       `You sign in on the ${gen} page with a short code. With a work account, the organisation's administrator may have to approve the app first.`,
   },
 );
+
+// Sizes and times in app/integrations.ts, which formats them for several
+// views: the unit, the clock word and the minute separator are language.
+export const integrationUnitsText = catalog(
+  {
+    gigabytes: (n: string) => `${n} Gt`,
+    at: (time: string) => `klo ${time}`,
+    dayAt: (day: string, time: string) => `${day} klo ${time}`,
+    minutesLeft: (minutes: number, seconds: string) => `${minutes}.${seconds}`,
+  },
+  {
+    gigabytes: (n) => `${n} GB`,
+    at: (time) => `at ${time}`,
+    dayAt: (day, time) => `${day} at ${time}`,
+    minutesLeft: (minutes, seconds) => `${minutes}:${seconds}`,
+  },
+);

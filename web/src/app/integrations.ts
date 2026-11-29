@@ -2,7 +2,8 @@ import accountSchema from "../../../contracts/v1/integration-account.schema.json
 import changeSchema from "../../../contracts/v1/integration-change.schema.json";
 import loginSchema from "../../../contracts/v1/integration-login.schema.json";
 import listSchema from "../../../contracts/v1/integrations.schema.json";
-import { currentLanguage, formatDate, formatNumber } from "../i18n";
+import { formatDate, formatNumber, liveText } from "../i18n";
+import { integrationUnitsText } from "../text/integrations";
 import type { GiteaConnections } from "./gitea";
 import type { GitLabConnections } from "./gitlab";
 import { LazyAjv } from "./lazyAjv";
@@ -20,6 +21,7 @@ ajv.addSchema(accountSchema);
 const validList = ajv.compile(listSchema);
 const validChange = ajv.compile(changeSchema);
 const validLogin = ajv.compile(loginSchema);
+const units = liveText(integrationUnitsText);
 
 export type ProviderId =
   | "imap"
@@ -583,7 +585,7 @@ export function gigabytes(bytes: number): string {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
-  return `${gb} ${currentLanguage() === "fi" ? "Gt" : "GB"}`;
+  return units.gigabytes(gb);
 }
 
 export function selectedBytes(folders: Folder[], selected: string[]): number {
@@ -608,17 +610,18 @@ export function syncedTime(iso: string, now: Date = new Date()): string {
     d.getFullYear() === now.getFullYear() &&
     d.getMonth() === now.getMonth() &&
     d.getDate() === now.getDate();
-  const at = `${currentLanguage() === "fi" ? "klo" : "at"} ${clockTime(iso)}`;
   return today
-    ? at
-    : `${formatDate(d, { day: "numeric", month: "numeric" })} ${at}`;
+    ? units.at(clockTime(iso))
+    : units.dayAt(
+        formatDate(d, { day: "numeric", month: "numeric" }),
+        clockTime(iso),
+      );
 }
 
 /** Minutes and seconds left, "14.59" ("14:59" in English). */
 export function minutesLeft(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
-  const separator = currentLanguage() === "fi" ? "." : ":";
-  return `${Math.floor(s / 60)}${separator}${String(s % 60).padStart(2, "0")}`;
+  return units.minutesLeft(Math.floor(s / 60), String(s % 60).padStart(2, "0"));
 }
 
 /** Services whose tool says the sign-in no longer works. */

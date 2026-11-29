@@ -1,4 +1,5 @@
 import type { SettingsSection } from "../app/settingsIndex";
+import type { Language } from "../i18n";
 
 type Rows<S extends SettingsSection> = {
   [R in S["rows"][number] as R["id"]]: R extends { group: string }
@@ -6,16 +7,18 @@ type Rows<S extends SettingsSection> = {
     : { label: string; desc: string };
 };
 
-/** English names of every settings section and row. The Finnish ones are in
- * app/settingsIndex.ts, which also owns the ids and search synonyms; a
- * section or row added there is a compile error here until it is named. */
-export type SettingsIndexEnglish = {
+/** The names of every settings section and row in a language other than
+ * Finnish. The Finnish ones are in app/settingsIndex.ts, which also owns the
+ * ids and search synonyms; a section or row added there is a compile error
+ * here, and in every further language's locales/<lang>/settingsIndex.ts,
+ * until it is named. */
+export type SettingsIndexNames = {
   [S in SettingsSection as S["id"]]: (S extends { intro: string }
     ? { label: string; intro: string }
     : { label: string }) & { rows: Rows<S> };
 };
 
-export const settingsIndexEnglish: SettingsIndexEnglish = {
+export const settingsIndexEnglish: SettingsIndexNames = {
   tili: {
     label: "Account",
     rows: {
@@ -504,3 +507,21 @@ export const settingsIndexEnglish: SettingsIndexEnglish = {
     },
   },
 };
+
+/** Names by language. English is bundled; a further language registers its
+ * own when its chunk loads, so the language is present before it is shown. */
+export const settingsIndexNames: Partial<Record<Language, SettingsIndexNames>> =
+  {
+    en: settingsIndexEnglish,
+    "en-US": settingsIndexEnglish,
+    "en-GB": settingsIndexEnglish,
+  };
+
+/** Called by locales/<lang>/settingsIndex.ts and the pseudo-locale. */
+export function settingsIndexLocale(
+  language: Language,
+  names: SettingsIndexNames,
+): SettingsIndexNames {
+  settingsIndexNames[language] = names;
+  return names;
+}
