@@ -92,8 +92,13 @@ The packages divide the work as follows.
   not authorization: discovery and execution both need the daemon's area and
   level checks, with sign-in tools unavailable. Keep useful administration
   tools in their own area; category words in a global search do not exclude
-  them from file searches. Human confirmation remains a mistake guard, not
-  protection against the person's own shell commands.
+  them from file searches. A call that needs the person's approval
+  (`msmcp.Guarded`, the permission hook's list) runs only through a relay
+  whose parent is one of the daemon's own conversation Pi processes, which
+  all load the hook; from any other relay, a Taskfleet worker's included, it
+  fails closed, because that Pi may load no hook and no one can be asked
+  there. Human confirmation remains a mistake guard, not protection against
+  the person's own shell commands.
 - `entryfence/`: the read-only deny-marker observation shared by HTTP and
   native mutation entry. It holds no identity or write authority; each caller
   retains its own peer and parent trust checks. Stage-first observation is part

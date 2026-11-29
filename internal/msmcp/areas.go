@@ -86,6 +86,25 @@ var Areas = []Area{
 // lists them again, and Pi's entries also hide them.
 var SignIn = []string{"login", "logout", "verify-login", "list-accounts", "select-account", "remove-account"}
 
+// Guarded are the calls that need the person's approval: every exposed
+// delete and sharing call, and those that reach another person at once
+// (sending, replying, forwarding, cancelling a meeting). A browser
+// conversation's Pi asks the person before each through Habitat's
+// permission hook (internal/daemon/microsoft-permission.mjs, whose
+// guardedTools must stay this set). The daemon makes such a call only for
+// a relay that such a Pi started; from anywhere else, a Taskfleet worker
+// included, it refuses the call before it reaches the native server, so a
+// Pi that loads no hook cannot send without the question.
+var Guarded = []string{
+	"delete-mail-message", "delete-mail-attachment", "send-mail", "send-draft-message", "reply-mail-message",
+	"reply-all-mail-message", "forward-mail-message", "delete-calendar-event", "delete-specific-calendar-event",
+	"cancel-calendar-event", "forward-calendar-event", "delete-outlook-contact", "delete-mail-folder",
+	"delete-focused-inbox-override", "delete-calendar", "create-my-calendar-permission",
+	"update-my-calendar-permission", "delete-my-calendar-permission", "delete-contact-folder",
+	"delete-onedrive-file", "share-drive-item", "create-drive-item-share-link",
+	"send-chat-message", "send-channel-message", "reply-to-channel-message",
+}
+
 // AreaTools is the set of an area's tool names, nil for an unknown area.
 func AreaTools(name string) map[string]bool {
 	for _, a := range Areas {

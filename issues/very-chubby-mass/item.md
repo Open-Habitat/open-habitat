@@ -2,7 +2,7 @@
 created: 2026-11-29
 updated: 2026-11-29
 type: improvement
-status: open
+status: testing
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m8jvseqzq3es3xxynkav1nw4/review-finding:sha1:3a690b3cafb268b742bf77f1ab2da8dd3e5d01b1

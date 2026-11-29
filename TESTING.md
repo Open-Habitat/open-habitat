@@ -928,6 +928,11 @@ production socket with the test binary standing in for the native server:
 one start under twenty concurrent connections, area filtering, per-client ids,
 progress and cancellation, account switches that drain and reap with no
 overlap, no replay after a crash, spoofed hellos and the endpoint's privacy.
+Guarded calls (sends, deletes, sharing) run only for a relay whose parent the
+daemon accepts as a conversation's Pi: a real child relay is accepted, the same
+relay under a shell and a worker-like peer are refused before the native
+server sees the call. A daemon test keeps the permission hook's list equal to
+`msmcp.Guarded`.
 An unprivileged test cannot connect as another kernel UID, so the foreign-UID
 case replaces the accepted peer's UID; the 0700 directory is what keeps other
 accounts out on a host. `TestMicrosoftFootprintLab` measures the whole

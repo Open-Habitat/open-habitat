@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"slices"
@@ -28,6 +29,13 @@ import (
 func TestMain(m *testing.M) {
 	if dir := os.Getenv("FAKE_MCP_DIR"); dir != "" {
 		fakeServer(dir)
+		os.Exit(0)
+	}
+	// Or as a Pi entry's relay, the process a Pi (or its shell) starts.
+	if home := os.Getenv("FAKE_RELAY_HOME"); home != "" {
+		if Relay(home, Hello{Provider: "microsoft", Account: "a@example.test", Area: os.Getenv("FAKE_RELAY_AREA")}, nil, os.Stdin, os.Stdout) != nil {
+			os.Exit(2)
+		}
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
@@ -175,6 +183,11 @@ func newHarness(t *testing.T, opt Options) *harness {
 	}
 	if opt.Stop == 0 {
 		opt.Stop = 300 * time.Millisecond
+	}
+	if opt.Asks == nil {
+		// The test's own connections stand for a browser conversation's
+		// relay: their peer is this process, whose parent is accepted.
+		opt.Asks = func(pid int) bool { return pid == os.Getppid() }
 	}
 	h.srv = NewServer(resolve, opt)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -387,6 +400,126 @@ func TestOneChildFilteredAreas(t *testing.T) {
 	admin := h.dial("a@example.test", "admin")
 	if got := text(t, admin.call("s", "delete-mail-folder", map[string]any{})); got != "a@example.test:delete-mail-folder:" {
 		t.Fatalf("admin call: %q", got)
+	}
+}
+
+// A guarded call (sending, deleting, sharing) runs only through a relay
+// whose parent Pi asks the person first. From any other relay, such as a
+// Taskfleet worker's Pi that loads no permission hook, it is refused with an
+// error that sends the agent back to the conversation, and the native server
+// never sees it; reads still run there. Without Asks nothing is guarded-callable.
+func TestGuardedCallsNeedAnAskingPi(t *testing.T) {
+	var mu sync.Mutex
+	var judged []int
+	worker := newHarness(t, Options{Asks: func(pid int) bool {
+		mu.Lock()
+		judged = append(judged, pid)
+		mu.Unlock()
+		return false
+	}})
+	mail := worker.dial("a@example.test", "mail")
+	if m := mail.call(1, "send-mail", map[string]any{"tag": "worker"}); errMessage(m) != errNotAsked.Message {
+		t.Fatalf("worker sent mail: %s", m)
+	}
+	teams := worker.dial("a@example.test", "teams")
+	if m := teams.call(1, "send-chat-message", map[string]any{"tag": "worker"}); errMessage(m) != errNotAsked.Message {
+		t.Fatalf("worker sent a Teams message: %s", m)
+	}
+	if got := text(t, mail.call(2, "list-mail-folders", map[string]any{"tag": "read"})); got != "a@example.test:list-mail-folders:read" {
+		t.Fatalf("worker read: %q", got)
+	}
+	// The filter judges the tool the native server will run: a second
+	// spelling of the key or a duplicate key cannot show it another name.
+	for i, raw := range []string{
+		`{"name":"send-mail","Name":"list-mail-folders","arguments":{"tag":"spelled"}}`,
+		`{"name":"list-mail-folders","name":"send-mail","arguments":{"tag":"duplicate"}}`,
+	} {
+		mail.send(map[string]any{"jsonrpc": "2.0", "id": 10 + i, "method": "tools/call", "params": json.RawMessage(raw)})
+		if m := mail.next(10 * time.Second); errMessage(m) != errNotAsked.Message {
+			t.Fatalf("%s: %s", raw, m)
+		}
+	}
+	mail.send(map[string]any{"jsonrpc": "2.0", "id": 20, "method": "tools/call", "params": json.RawMessage(`{"Name":"list-mail-folders"}`)})
+	if m := mail.next(10 * time.Second); errMessage(m) != errUnknownTool.Message {
+		t.Fatalf("a key other than name named the tool: %s", m)
+	}
+	for _, line := range worker.lines("calls") {
+		if strings.Contains(line, "send-") {
+			t.Fatalf("native server saw a refused call: %v", worker.lines("calls"))
+		}
+	}
+	mu.Lock()
+	if len(judged) == 0 || judged[0] != os.Getppid() {
+		t.Fatalf("Asks judged %v, want the relay's parent %d", judged, os.Getppid())
+	}
+	mu.Unlock()
+
+	browser := newHarness(t, Options{})
+	if got := text(t, browser.dial("a@example.test", "mail").call(1, "send-mail", map[string]any{"tag": "asked"})); got != "a@example.test:send-mail:asked" {
+		t.Fatalf("conversation send: %q", got)
+	}
+
+	unset := newHarness(t, Options{})
+	unset.srv.opt.Asks = nil
+	if m := unset.dial("a@example.test", "admin").call(1, "delete-mail-folder", map[string]any{}); errMessage(m) != errNotAsked.Message {
+		t.Fatalf("nil Asks ran a guarded call: %s", m)
+	}
+}
+
+// The relay a Pi starts itself is that Pi's child and is asked; the same
+// relay started by a shell under it (a Pi's bash tool, a worker's launcher)
+// has the shell as its parent and is refused.
+func TestGuardedCallsJudgeTheRelaysParent(t *testing.T) {
+	h := newHarness(t, Options{Asks: func(pid int) bool { return pid == os.Getpid() }})
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(cmd *exec.Cmd, tag string) (send, read map[string]json.RawMessage) {
+		t.Helper()
+		cmd.Env = []string{"FAKE_RELAY_HOME=" + h.home, "FAKE_RELAY_AREA=mail", "PATH=/usr/bin:/bin"}
+		in, _ := cmd.StdinPipe()
+		out, _ := cmd.StdoutPipe()
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		defer cmd.Wait()
+		defer in.Close()
+		r := bufio.NewReader(out)
+		next := func() map[string]json.RawMessage {
+			line, err := readLine(r, 1<<20)
+			if err != nil {
+				t.Fatalf("relay output: %v", err)
+			}
+			var m map[string]json.RawMessage
+			json.Unmarshal(line, &m)
+			return m
+		}
+		io.WriteString(in, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"send-mail","arguments":{"tag":"`+tag+`"}}}`+"\n")
+		send = next()
+		io.WriteString(in, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list-mail-folders","arguments":{"tag":"`+tag+`"}}}`+"\n")
+		return send, next()
+	}
+	send, _ := run(exec.Command(exe), "direct")
+	if got := text(t, send); got != "a@example.test:send-mail:direct" {
+		t.Fatalf("direct child: %q", got)
+	}
+	// The trailing command keeps the shell from exec'ing the relay in place.
+	send, read := run(exec.Command("/bin/sh", "-c", `"$0"; :`, exe), "shell")
+	if errMessage(send) != errNotAsked.Message {
+		t.Fatalf("relay under a shell sent mail: %s", send)
+	}
+	if got := text(t, read); got != "a@example.test:list-mail-folders:shell" {
+		t.Fatalf("relay under a shell could not read: %q", got)
+	}
+}
+
+func TestProcParent(t *testing.T) {
+	if got := procParent(os.Getpid()); got != os.Getppid() {
+		t.Fatalf("procParent = %d, want %d", got, os.Getppid())
+	}
+	if got := procParent(-1); got != 0 {
+		t.Fatalf("unknown process: %d", got)
 	}
 }
 

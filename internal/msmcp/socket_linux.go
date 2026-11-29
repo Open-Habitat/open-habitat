@@ -4,12 +4,14 @@ package msmcp
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -198,6 +200,64 @@ func peerUID(c *net.UnixConn) int {
 		}
 	})
 	return uid
+}
+
+// peerParent is the parent PID of the process that connected, 0 when it
+// cannot be established. Pi runs `open-habitat mcp-relay`, which execs the
+// relay in place, so a conversation's relay is the Pi's own child. The peer
+// is held by the pidfd the kernel took at connect (SO_PEERPIDFD, Linux 6.5;
+// the supported Ubuntu ships 6.8), and the answer counts
+// only if that process is still alive after its parent is read: a PID reused
+// after the relay exited is never read as the relay. Without that pidfd (the
+// peer already gone, or an older kernel) the answer is unknown; the PID is
+// never reopened by number.
+func peerParent(c *net.UnixConn) int {
+	raw, err := c.SyscallConn()
+	if err != nil {
+		return 0
+	}
+	pid, pidfd := 0, -1
+	_ = raw.Control(func(fd uintptr) {
+		cred, err := unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED)
+		if err != nil || cred.Pid <= 0 {
+			return
+		}
+		if p, err := unix.GetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_PEERPIDFD); err == nil && p >= 0 {
+			pid, pidfd = int(cred.Pid), p
+		}
+	})
+	if pidfd < 0 {
+		return 0
+	}
+	defer unix.Close(pidfd)
+	ppid := procParent(pid)
+	if ppid <= 0 || unix.PidfdSendSignal(pidfd, 0, nil, 0) != nil {
+		return 0
+	}
+	return ppid
+}
+
+// procParent reads a process's parent PID from /proc, 0 when unknown. The
+// command name in parentheses may hold any byte, so the fields are read
+// after its last ')'.
+func procParent(pid int) int {
+	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		return 0
+	}
+	i := bytes.LastIndexByte(data, ')')
+	if i < 0 {
+		return 0
+	}
+	fields := strings.Fields(string(data[i+1:]))
+	if len(fields) < 2 {
+		return 0
+	}
+	ppid, err := strconv.Atoi(fields[1])
+	if err != nil {
+		return 0
+	}
+	return ppid
 }
 
 // Hello is the relay's first line: which provider, account and area this

@@ -20,6 +20,9 @@ type client struct {
 	hello Hello
 	area  map[string]bool
 	ctx   context.Context
+	// asked is a relay started by a Pi that asks the person before each
+	// Guarded call (Options.Asks); only such a client's Guarded calls run.
+	asked bool
 
 	out    chan []byte
 	mu     sync.Mutex
@@ -39,6 +42,14 @@ var supportedProtocols = []string{"2024-11-05", "2025-03-26", "2025-06-18"}
 
 func (s *Server) serveConn(conn *net.UnixConn) {
 	defer conn.Close()
+	// Judged once, as the connection opens: the relay lives exactly as
+	// long as the Pi entry that started it.
+	asked := false
+	if s.opt.Asks != nil {
+		if parent := peerParent(conn); parent > 0 {
+			asked = s.opt.Asks(parent)
+		}
+	}
 	r := bufio.NewReaderSize(conn, 64<<10)
 	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
 	h, err := readHello(r)
@@ -48,7 +59,7 @@ func (s *Server) serveConn(conn *net.UnixConn) {
 	_ = conn.SetReadDeadline(time.Time{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cl := &client{s: s, conn: conn, hello: h, area: AreaTools(h.Area), ctx: ctx, out: make(chan []byte, 256), outstanding: map[string]bool{}, withdrawn: map[string]bool{}}
+	cl := &client{s: s, conn: conn, hello: h, area: AreaTools(h.Area), ctx: ctx, asked: asked, out: make(chan []byte, 256), outstanding: map[string]bool{}, withdrawn: map[string]bool{}}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -262,19 +273,31 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 	case "tools/list":
 		c.reply(id, map[string]any{"tools": c.filter(m)})
 	case "tools/call":
-		var p struct {
-			Name string          `json:"name"`
-			Meta json.RawMessage `json:"_meta"`
-		}
-		if json.Unmarshal(params, &p) != nil || !c.area[p.Name] || !m.offers(p.Name) {
+		// Keys are matched exactly and the native server gets the object
+		// re-encoded from what was checked: a struct would also take "Name"
+		// for "name", and a second spelling or duplicate key must not let
+		// the filter judge one tool while the server runs another.
+		var p map[string]json.RawMessage
+		var name string
+		if json.Unmarshal(params, &p) != nil || p == nil || json.Unmarshal(p["name"], &name) != nil || !c.area[name] || !m.offers(name) {
 			c.errorReply(id, errUnknownTool)
 			return
 		}
-		call := &call{c: c, id: id, method: method, params: params, binding: b}
+		if !c.asked && slices.Contains(Guarded, name) {
+			c.errorReply(id, errNotAsked)
+			return
+		}
+		p["name"], _ = json.Marshal(name)
+		checked, err := json.Marshal(p)
+		if err != nil {
+			c.errorReply(id, errUnknownTool)
+			return
+		}
+		call := &call{c: c, id: id, method: method, params: checked, binding: b}
 		var meta struct {
 			Token json.RawMessage `json:"progressToken"`
 		}
-		if len(p.Meta) > 0 && json.Unmarshal(p.Meta, &meta) == nil && len(meta.Token) > 0 && string(meta.Token) != "null" {
+		if raw := p["_meta"]; len(raw) > 0 && json.Unmarshal(raw, &meta) == nil && len(meta.Token) > 0 && string(meta.Token) != "null" {
 			call.progress = meta.Token
 		}
 		if c.cancelled(id) {

@@ -632,9 +632,20 @@ type Catalog struct {
 	// nil leaves GitLab out. gitlabWrite serializes its writes.
 	gitlab      *GitLabAdapter
 	gitlabWrite sync.Mutex
+
+	// microsoftAsks is msmcp.Options.Asks: which Pi processes put every
+	// guarded Microsoft call to the person. Nil refuses every guarded call.
+	microsoftAsks func(pid int) bool
 }
 
 type Option func(*Catalog)
+
+// WithMicrosoftAsks names the Pi processes whose guarded Microsoft calls
+// the person is asked about (the daemon's browser conversations); the
+// Microsoft slot refuses a guarded call from any other relay.
+func WithMicrosoftAsks(asks func(pid int) bool) Option {
+	return func(c *Catalog) { c.microsoftAsks = asks }
+}
 
 // WithTrash supplies the daemon's freedesktop Trash for removed directories.
 func WithTrash(trash func(rel string) error) Option {
@@ -735,7 +746,7 @@ func (c *Catalog) Start(ctx context.Context) {
 	// reach it, and Stop waits until the process is reaped.
 	if m, ok := c.entry(Microsoft).(*microsoft); ok && c.env.Relay != "" {
 		env := c.env
-		srv := msmcp.NewServer(func(account string) (msmcp.Binding, error) { return microsoftBinding(env, account) }, msmcp.Options{Log: c.log})
+		srv := msmcp.NewServer(func(account string) (msmcp.Binding, error) { return microsoftBinding(env, account) }, msmcp.Options{Log: c.log, Asks: c.microsoftAsks})
 		m.muxMu.Lock()
 		m.mux = srv
 		m.muxMu.Unlock()

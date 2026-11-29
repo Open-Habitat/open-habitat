@@ -160,7 +160,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle("/api/v1/agents/", HistoryHandler(cfg, server.TrustedPeer))
 	mux.Handle(SearchPath, SearchHandler(cfg, server.TrustedPeer))
 	mux.Handle(ContextDetailPattern, ContextDetailHandler(cfg, server.TrustedPeer, pi))
-	catalog := newIntegrations(ctx, cfg, integrationEnv, forges)
+	catalog := newIntegrations(ctx, cfg, integrationEnv, forges, controller.asksMicrosoft)
 	// A recovery, migration or login cancelled at shutdown finishes its step
 	// before the daemon exits.
 	defer catalog.Stop()
@@ -240,9 +240,9 @@ func listenerRefusal(refused, ended string, err error) error {
 // operator's pinned tools, run as this user, with sync clients supervised for
 // the daemon's lifetime. An untrusted or malformed operator configuration
 // leaves every entry unavailable rather than stopping the daemon.
-func newIntegrations(ctx context.Context, cfg transport.Config, env integrations.Env, forges Forges) *integrations.Catalog {
+func newIntegrations(ctx context.Context, cfg transport.Config, env integrations.Env, forges Forges, asks func(pid int) bool) *integrations.Catalog {
 	log := diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username, "component", "integrations")
-	opts := []integrations.Option{integrations.WithTrash(func(rel string) error { return TrashCloudDirectory(cfg.Home, rel) })}
+	opts := []integrations.Option{integrations.WithTrash(func(rel string) error { return TrashCloudDirectory(cfg.Home, rel) }), integrations.WithMicrosoftAsks(asks)}
 	if forges.Gitea != nil {
 		opts = append(opts, integrations.WithGitea(forges.Gitea))
 	}

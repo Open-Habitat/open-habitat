@@ -59,6 +59,11 @@ type Options struct {
 	// MaxLine bounds one message from the native server.
 	MaxLine int
 	Log     *slog.Logger
+	// Asks reports whether pid is a Pi that puts every Guarded call to the
+	// person first: a browser conversation's, which loads the permission
+	// hook. A Guarded call is made only through a relay whose parent it
+	// accepts; nil accepts none, so every Guarded call is refused.
+	Asks func(pid int) bool
 	// started, when set, observes every child start (tests).
 	started func(Binding)
 }
@@ -294,6 +299,7 @@ var (
 	errShutdown    = &rpcError{-32000, "Habitat's Microsoft connection is stopping; the call was not made."}
 	errAccount     = &rpcError{-32000, "This Microsoft account is not connected in Habitat; the person can connect it in Settings → Integrations."}
 	errChanged     = &rpcError{-32000, "The Microsoft account's connection changed or was removed while this call waited; the call was not made."}
+	errNotAsked    = &rpcError{-32000, "This Microsoft call sends, deletes or shares on the person's behalf, so the person must approve it in their Habitat conversation, where they are asked before each such call. It was not made, because this Pi is not that conversation (a Taskfleet worker, for example). Report back what you would do, with the details, and let the conversation make the call."}
 	errUnknownTool = &rpcError{-32602, "That tool is not in this area. describeNamespace on the area lists its tools; another area of the same account may have it."}
 )
 
