@@ -21,6 +21,7 @@ import { mintSpeechSession, type SpeechFailure } from "../../app/speech";
 import { liveText, useLanguage, useText } from "../../i18n";
 import { dictationText } from "../../text/dictation";
 import { Icon } from "../Icon";
+import { isImeKey } from "../ime";
 import { TooltipButton } from "../QuickTooltip";
 import {
   type DictationShortcut,
@@ -381,7 +382,8 @@ export function useDictation(
     if (!active) return;
     // Esc is ✕: Enter is done, Esc discards the dictation.
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || isImeKey(event) || event.defaultPrevented)
+        return;
       event.preventDefault();
       if (engine.current?.view.phase === "finishing") return;
       cancelling.current();

@@ -12,6 +12,7 @@ import { conversationAssetsText } from "../text/conversationAssets";
 import { ControlButton } from "./ControlElements";
 import { offerFacts, offerKind } from "./FileOffer";
 import { Icon } from "./Icon";
+import { isImeKey } from "./ime";
 import { OfferMark, OfferSeen } from "./OfferCard";
 import { useProcessView } from "./ProcessTray";
 import { type ViewSummary, viewFacts } from "./ViewOffer";
@@ -366,7 +367,8 @@ export function ConversationAssets({
       setOpen(false);
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || isImeKey(event) || event.defaultPrevented)
+        return;
       if (!pop.current?.contains(document.activeElement)) return;
       setOpen(false);
       chip.current?.focus();

@@ -4,6 +4,7 @@ import { NameNotSaved } from "../app/namingRefusal";
 import "./NameEditor.css";
 import { liveText } from "../i18n";
 import { overlaysText } from "../text/overlays";
+import { isImeKey } from "./ime";
 
 const txt = liveText(overlaysText);
 
@@ -86,6 +87,7 @@ export function NameEditor({
         onKeyDown={(event) => {
           // The rail row and header must not act on keys meant for the field.
           event.stopPropagation();
+          if (isImeKey(event)) return;
           if (event.key === "Enter") {
             event.preventDefault();
             void save();

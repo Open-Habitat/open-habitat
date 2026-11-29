@@ -31,6 +31,7 @@ import {
   toggle,
   useExplainState,
 } from "./explainModeState";
+import { isImeKey } from "./ime";
 import { suppressNativeTitles } from "./suppressNativeTitles";
 import { WorkerMark, type WorkerMarkKind } from "./WorkerMark";
 
@@ -888,6 +889,7 @@ function ExplainLayer({
       gesture = null;
     };
     const onKey = (event: KeyboardEvent) => {
+      if (isImeKey(event)) return;
       // The panel owns Escape and F; lasting actions elsewhere must still wait.
       if (
         (live.current.general ||

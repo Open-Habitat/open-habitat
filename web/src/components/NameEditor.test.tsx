@@ -53,6 +53,30 @@ describe("naming a conversation by hand", () => {
     expect(view.getByTestId("workspace-title").textContent).toBe("Vanha");
   });
 
+  it("leaves Enter and Escape to an input method that is composing", async () => {
+    const saved: string[] = [];
+    const view = render(
+      header(async (name) => {
+        saved.push(name);
+      }),
+    );
+    fireEvent.click(view.getByTestId("conversation-rename"));
+    const input = field(view.container) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "智能体" } });
+    await act(async () => {
+      fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+      fireEvent.keyDown(input, { key: "Escape", isComposing: true });
+      // Safari ends a composition with keyCode 229 and isComposing false.
+      fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+    });
+    expect(saved).toEqual([]);
+    expect(field(view.container)).toBe(input);
+    await act(async () => {
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+    expect(saved).toEqual(["智能体"]);
+  });
+
   it("keeps the old name on Escape and on an unchanged or empty name", async () => {
     const saved: string[] = [];
     const view = render(

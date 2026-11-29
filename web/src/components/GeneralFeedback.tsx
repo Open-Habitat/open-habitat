@@ -21,6 +21,7 @@ import { Icon } from "./Icon";
 import { useAccountSheetDrag } from "./useAccountSheet";
 import "./ExplainMode.css";
 import "./GeneralFeedback.css";
+import { isImeKey } from "./ime";
 
 /** A general report has no part context. The caller owns its entry point. */
 export function GeneralFeedback({
@@ -137,7 +138,7 @@ export function GeneralFeedback({
       if (!note.trim() || done) close();
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !isImeKey(e)) {
         block(e);
         if (sheet && note.trim() && !done) setNudge(true);
         else close();

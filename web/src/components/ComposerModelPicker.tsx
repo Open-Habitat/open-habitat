@@ -4,6 +4,7 @@ import type { ModelChoice } from "./ModelPicker";
 import "./ModelPicker.css";
 import { textNow } from "../i18n";
 import { conversationFrameText } from "../text/conversationFrame";
+import { isImeKey } from "./ime";
 
 /** A native disclosure: outside pointers dismiss without stealing their focus. */
 export function ComposerModelPicker({
@@ -38,7 +39,7 @@ export function ComposerModelPicker({
       className="md-empty-picker"
       ref={picker}
       onKeyDown={(event) => {
-        if (event.key === "Escape") {
+        if (event.key === "Escape" && !isImeKey(event)) {
           event.stopPropagation();
           close();
         }

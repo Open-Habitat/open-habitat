@@ -27,6 +27,7 @@ import type { TreeDirectories } from "./editorTree";
 import type { FileRef } from "./fileRefs";
 import { Icon } from "./Icon";
 import "./BrowserEditor.css";
+import { isImeKey } from "./ime";
 
 const CodeMirror = lazy(() => import("./CodeMirrorEditor"));
 const apple = () => /Mac|iPhone|iPad/.test(navigator.platform);
@@ -279,6 +280,7 @@ export function BrowserEditor(p: BrowserEditorProps) {
         save();
       } else if (
         e.key === "Escape" &&
+        !isImeKey(e) &&
         shown &&
         !e.defaultPrevented &&
         !(e.target as Element).closest?.(".ah-browser-picker")

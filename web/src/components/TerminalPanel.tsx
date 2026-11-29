@@ -15,6 +15,7 @@ import { Icon } from "./Icon";
 import { Menu } from "./Overlays";
 import { TooltipButton } from "./QuickTooltip";
 import "./TerminalPanel.css";
+import { isImeKey } from "./ime";
 import type { TerminalSelection } from "./Terminal";
 import { terminalSelectionPosition } from "./terminalSelectionPosition";
 
@@ -282,7 +283,10 @@ export function TerminalPanel({
         ];
       onSelectTab(next.key);
       focusTab(next.key);
-    } else if (event.key === "Enter" || event.key === "ArrowDown") {
+    } else if (
+      (event.key === "Enter" || event.key === "ArrowDown") &&
+      !isImeKey(event)
+    ) {
       event.preventDefault();
       onSelectTab(tab.key);
       onFocusTerminal();
@@ -554,7 +558,7 @@ export function TerminalPanel({
             className="ah-terminal-paste"
             aria-label={txt.paste}
             onKeyDown={(event) => {
-              if (event.key === "Escape") {
+              if (event.key === "Escape" && !isImeKey(event)) {
                 event.preventDefault();
                 event.stopPropagation();
                 onPasteAnswer(false);

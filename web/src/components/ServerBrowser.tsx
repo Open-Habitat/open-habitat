@@ -20,6 +20,7 @@ import { Icon } from "./Icon";
 import "./Multiplayer.css";
 import "./ServerBrowser.css";
 import "./TurnChanges.css";
+import { isImeKey } from "./ime";
 
 type Text = typeof serverBrowserText.fi;
 
@@ -829,7 +830,7 @@ export function BrowserFrame({
   useEffect(() => {
     if (!mid) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || isImeKey(e)) return;
       e.stopPropagation();
       e.preventDefault();
       onMidCancel();

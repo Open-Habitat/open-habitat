@@ -20,6 +20,7 @@ import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import { SoundEmblem } from "./SoundEmblem";
 import "./WorkspaceStrip.css";
+import { isImeKey } from "./ime";
 
 export type IconFrom = "derived" | "letters" | "emoji" | "logo";
 type Choice = SoundId | "default";
@@ -358,7 +359,7 @@ function NameBox({
           spellCheck={false}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Escape") {
+            if (event.key === "Escape" && !isImeKey(event)) {
               event.preventDefault();
               event.stopPropagation();
               finish(false);

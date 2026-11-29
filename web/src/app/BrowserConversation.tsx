@@ -60,6 +60,7 @@ import { EditorReplaceNote } from "../components/EditorReplaceNote";
 import { FileToolCard, fileStat } from "../components/FileToolCard";
 import type { MarkState } from "../components/HabitatMark";
 import { Icon } from "../components/Icon";
+import { isImeKey } from "../components/ime";
 import { ModelChip, modelSummary } from "../components/ModelChip";
 import { activityMark } from "../components/markState";
 import { NoticeStack, NoticeStackProvider } from "../components/NoticeStack";
@@ -3121,7 +3122,7 @@ function BrowserConversationContent({
                     className="md-chip-picker"
                     key={id}
                     onKeyDown={(event) => {
-                      if (event.key === "Escape") {
+                      if (event.key === "Escape" && !isImeKey(event)) {
                         event.currentTarget.open = false;
                         setChipOpen(false);
                         const phoneTrigger = event.currentTarget

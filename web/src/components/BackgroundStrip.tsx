@@ -23,6 +23,7 @@ import { SpinoffContext } from "./Spinoffs";
 import { WarningBanner } from "./WarningBanner";
 import { WorkerMark } from "./WorkerMark";
 import "./BackgroundStrip.css";
+import { isImeKey } from "./ime";
 
 // Merkit (Jari 16.10.2026, round 2026-10-16-taustatyo-riff): two small pills
 // above the composer, one for the agent's spinoffs and one for its processes.
@@ -418,7 +419,8 @@ export function BackgroundStrip({
     // open process window handles its own Escape first.
     if (!panel) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) closeRef.current();
+      if (e.key === "Escape" && !isImeKey(e) && !e.defaultPrevented)
+        closeRef.current();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

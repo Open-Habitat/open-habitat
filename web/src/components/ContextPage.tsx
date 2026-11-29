@@ -6,6 +6,7 @@ import { type ContextUsage, contextFacts } from "./ContextRing";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import "./ContextPage.css";
+import { isImeKey } from "./ime";
 
 // The detailed context status as its own page (Sivu, Jari 26.10.2026, issue
 // proto-context-detail): what fills the context, the next and earlier
@@ -569,7 +570,11 @@ export function ContextPage({
       data-state={read.state}
       aria-labelledby="ah-cd-title"
       onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.defaultPrevented) {
+        if (
+          event.key === "Escape" &&
+          !isImeKey(event) &&
+          !event.defaultPrevented
+        ) {
           event.preventDefault();
           onClose();
         }

@@ -17,6 +17,7 @@ import {
 } from "react-aria-components";
 import { flushSync } from "react-dom";
 import { useExplainState } from "./explainModeState";
+import { isImeKey } from "./ime";
 import styles from "./QuickTooltip.module.css";
 
 /** Where quick help opens. Below by default; beside the control, toward the
@@ -93,7 +94,7 @@ function TooltipContent({ label }: { label: string }) {
     if (!isOpen || !state) return;
     const onEscape = (event: KeyboardEvent) => {
       const trigger = props.triggerRef?.current;
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || isImeKey(event)) return;
       if (
         trigger &&
         event.target instanceof Node &&

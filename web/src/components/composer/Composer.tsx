@@ -94,6 +94,7 @@ import {
 } from "./GoalChip";
 import { useRowFit } from "./rowFit";
 import "./composer.css";
+import { isImeKey } from "../ime";
 
 const isMac =
   typeof navigator !== "undefined" &&
@@ -1447,7 +1448,7 @@ export function Composer({
       e.preventDefault();
       return openFiles();
     }
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (isImeKey(e)) return;
     if (open?.place === "caret" && open.kind === "file") {
       if (e.key === "Tab" && !e.shiftKey) {
         e.preventDefault();

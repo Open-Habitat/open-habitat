@@ -35,6 +35,7 @@ import { ExplainToggle, useExplainEntry } from "./ExplainMode";
 import { HabitatMark, type MarkState } from "./HabitatMark";
 import { HeaderActivity, useHeaderShortening } from "./HeaderShortening";
 import { Icon } from "./Icon";
+import { isImeKey } from "./ime";
 import { agentMark, markDrifts, subMarks } from "./markState";
 import { NameEditor } from "./NameEditor";
 import { NoticeAreaProvider, NoticeSlot } from "./NoticeArea";
@@ -178,7 +179,7 @@ function Shell({
   useEffect(() => {
     if (!drawerActive) return;
     const onEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !isImeKey(event)) {
         event.preventDefault();
         setMobileOpen(false);
         requestAnimationFrame(() => mobileTrigger.current?.focus());

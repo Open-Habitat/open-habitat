@@ -35,6 +35,7 @@ import {
   singleItem,
 } from "./FileOffer";
 import { Icon } from "./Icon";
+import { isImeKey } from "./ime";
 import { OfferActions, OfferSeen } from "./OfferCard";
 import type { ViewVisibility } from "./ViewOffer";
 import { ViewFrame, ViewHeader } from "./ViewPanel";
@@ -314,7 +315,7 @@ export function OfferPanel({
   const title = inFolder && item ? baseName(item.path) : offer.title;
   const shown = !!visibility?.public && !visibility.unknown;
   const keyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    if (event.key === "Escape" && !event.defaultPrevented) {
+    if (event.key === "Escape" && !isImeKey(event) && !event.defaultPrevented) {
       event.preventDefault();
       onClose();
     }
