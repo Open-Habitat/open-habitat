@@ -22,8 +22,24 @@ program cloud and the rows' live demos). The logos are inline SVG from
 `logos/`, whose `index.json` records each one's source and licence; the six
 that are not CC0 are credited by name in the page's footer, which also carries
 the font licence. The page brings its own top bar and footer, so the Astro
-shell is only the head. It is drawn and checked in the light theme only, so
-the page is Päivä whatever the theme menu on the documentation says.
+shell is only the head.
+
+The front page has Päivä and Yö, from the brand's themes like the rest of
+the site. Its top bar carries a Day/Night choice drawn as the product's
+theme segments, and the choice is the documentation's own:
+`localStorage['starlight-theme']`, `light`, `dark` or empty for Auto, so a
+reader's pick carries both ways. Until the reader picks, the page follows the
+system as Starlight's Auto does. The shell's head sets `data-theme` before
+the styles, because a Yö reader would otherwise see a light flash; without
+JavaScript the page is Päivä. The page's frame (hero, rows, hub, program
+cloud, install prompt, footer) is drawn in both themes. The product screens
+drawn with the product's CSS follow the theme, since the product has Yö too.
+Raster pictures of the product stay light: the hero capture stands framed
+on the dark page instead of on its light band, and the demos (posters,
+scenes and their glass buttons) are Päivä in both themes (`data-theme="light"`
+on the frame), because their scenes are recorded light. A program logo that
+would not stand out on Yö's page is lightened at build time to 4.5:1
+(`screens.mjs`).
 
 Five feature rows show a live demo: a self-contained HTML scene (nothing it
 loads may come from outside the file) in an iframe sandboxed to
@@ -53,7 +69,10 @@ it no longer uses, and `--check` only reports. The conductor reviews each
 file at full size and commits `public/landing/` by hand. The build fails,
 listing the files, while an asset the page uses is missing there. `node
 scripts/check-landing.mjs dist <shots>` serves a build and checks `/` at 1440
-and 390 px: it scrolls the page, opens Show work, presses Copy and reads the
+and 390 px in Päivä and Yö (the system's theme): the page follows the
+system, the Day/Night choice switches by mouse and keyboard, holds over a
+reload and on the documentation, and the frame's text reaches WCAG AA
+contrast in both themes; then it scrolls the page, opens Show work, presses Copy and reads the
 clipboard, plays each demo from its poster (no blank frame or jump in the
 frames painted as play is pressed; no scene before play; pause and
 resume from the paused frame in the same iframe; playing another pauses the
@@ -91,7 +110,8 @@ page loads the same two files and adds the round's CSS.
 The documentation's themes are Päivä (light) and Yö (dark), from the system
 or Starlight's theme menu, which names them Day/Night (`src/content/i18n/`).
 Korkea kontrasti is never in the menu: `contrast.mjs` shows it only while the
-menu is on Auto and the system asks for more contrast. The mark is markup
+menu is on Auto and the system asks for more contrast. The front page has no
+Korkea kontrasti; it shows Päivä or Yö. The mark is markup
 from `src/components/mark.ts` and CSS states; its animations stop under
 reduced motion.
 
