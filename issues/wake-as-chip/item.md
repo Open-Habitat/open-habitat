@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:conductor-2911/wake-chip
 lane: wake-chip
 lane_seq: 1
-preparation: ready
+preparation: pending
 ---
 
 # A pending wake shows as a chip above the composer, not a panel

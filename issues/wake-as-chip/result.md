@@ -1,5 +1,83 @@
 # Odottava herätys siruna kentän yllä
 
+## Kierros 3
+
+Kierros: `design-system/prototypes/rounds/2026-11-29-heratys-siruna-3/`
+(rakennus- ja tarkistusohje sen `NOTES.md`:ssä). Pohjana kierroksen 2
+suunta 1 Ponnahdus Jarin rajauksin: sirussa on seuraava aika ilman sanaa
+*Herätys*, se on tavallinen siru herätykseen asti (ei lähtölaskentaa eikä
+korostusta), ja painallus avaa kelluvan paneelin, jossa jokaisella
+herätyksellä on oma korttinsa. Yläpalkki näyttää valitun suunnan sirun
+1, 2 ja 5 herätyksellä; *Tilanne* vaihtaa näkymän yhteen, kahteen
+(oletus) tai viiteen herätykseen tai viiteen paneeli auki, ja *Leveys*
+puhelinsarakkeeseen. `check.mjs`: 1469 tarkistusta läpi (vaalea ja tumma
+1440, vaalea 390, kaikki tilat, avaus ja sulku, ajan muutos, peruminen
+viidestä nollaan, konsoli puhdas).
+
+Akseli: **miten siru kertoo, että seuraavan jälkeen odottaa muita**.
+
+- **1 Luku**: seuraava aika ja lukupilleri, `22.22 +1` / `22.22 +4`,
+  samalla pillerillä kuin tiedostosiru laskee tiedostonsa.
+- **2 Pino**: seuraava aika sirussa, jonka takana on yksi (kaksi
+  herätystä) tai kaksi (kolme tai enemmän) pinottua sirun reunaa; numeroa
+  ei ole, määrä on paneelissa ja ruudunlukijan nimessä.
+- **3 Kaksi aikaa**: kaksi seuraavaa aikaa, `22.22 · ti 7.30`, ja
+  enemmästä perään `…`.
+
+Paneeli on kaikissa sama: otsikko *Herätykset 5*, kortissa aika,
+*agentti asetti*, *Muuta aikaa…* ja *Peru* samalla rivillä ja agentin
+muistiinpano alla enintään kahdella rivillä; viisi herätystä mahtuu
+työpöydällä vierittämättä.
+
+**Suositus: 1 Luku.** Se kertoo sekä sen, että muita on, että kuinka
+monta, vie sirusta vähiten tilaa ja käyttää samaa merkkiä kuin viereinen
+tiedostosiru, joten mitään ei tarvitse oppia. 2 on rauhallisin, mutta kaksi
+ja viisi herätystä näyttävät lähes samalta, ja ohut reuna jää helposti
+huomaamatta (tummassa teemassa vielä enemmän). 3 kertoo eniten silloin,
+kun herätyksiä on kaksi, mutta siru on leveä, ja viidestä se sanoo vain
+`…`; puhelimessa kahden ajan ja tiedostosirun rivi on jo täynnä.
+
+### Kysymykset Jarille
+
+1. Mikä suunta? (Suositus 1.)
+2. Suunnassa 1: luetaanko `22.22 +4` lukumääränä, vai voiko sen sekoittaa
+   aikavyöhykkeeseen tai tunteihin? Vaihtoehto on `22.22 · 5` (kaikkien
+   määrä) tai pelkkä `+4` ilman plusmerkkiä.
+3. Pitääkö paneelissa voida perua kaikki herätykset kerralla, kun niitä on
+   monta? Nyt jokainen perutaan omasta kortistaan.
+
+### Päätökset myöhempää tarkistusta varten
+
+- **Sirun aika on `wakeShort`**, sama kuin sivupalkin rivillä: tänään
+  pelkkä kellonaika, viikon sisällä viikonpäivä (`ma 22.22`), muuten
+  päiväys. Vaihtoehto: aina pelkkä kellonaika. Syy: huomenna klo 7.30 ja
+  tänään klo 7.30 eivät saa näyttää samalta.
+- **Pinossa enintään kaksi reunaa.** Vaihtoehto: reuna jokaista
+  herätystä kohden. Syy: useampi reuna ei enää erotu eikä mahdu rivin
+  korkeuteen.
+- **Kaksi aikaa: `…` eikä lukumäärää** viidestä. Vaihtoehto: `+3`. Syy:
+  lukumäärä tekisi suunnasta suunnan 1 ja kahden ajan yhdistelmän, eikä
+  akselin vertailu silloin enää näyttäisi kolmatta tapaa.
+- **Kortin peru-painike on *Peru*** (ruudunlukijalle *Peru herätys ma
+  30.11. klo 22.22*), jotta aika ja toiminnot mahtuvat samalle riville ja
+  viisi korttia paneeliin. Vaihtoehto: tuotannon *Peru herätys*.
+- **Muistiinpano katkaistaan kahteen riviin** kortissa. Vaihtoehto: koko
+  teksti. Syy: viisi korttia mahtuu näkyviin; pitkä muistiinpano on
+  harvinainen, ja sen voi lukea muokkaamalla tai keskustelusta.
+- **Siirretty herätys järjestyy uudelleen**, ja siru näyttää uuden
+  seuraavan ajan heti.
+- **Puhelimessa toiminnot ovat muistiinpanon perässä** omalla rivillään,
+  jotta aika ei rivity painikkeiden takia.
+
+### Mitä näkymä olettaa hostilta
+
+Ei mitään uutta: odottavat herätykset (`pendingWakeModels`) ja
+`changeWake` (siirrä, peru tunnisteella) ovat jo snapshotissa ja
+daemonissa.
+
+Ruutukaappaukset: `/var/tmp/agent-keep/wake-as-chip/round-3/` (ei
+commitoitu).
+
 ## Kierros 2
 
 Kierros: `design-system/prototypes/rounds/2026-11-29-heratys-siruna-2/`

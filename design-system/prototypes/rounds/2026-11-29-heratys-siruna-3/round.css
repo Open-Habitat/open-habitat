@@ -1,0 +1,121 @@
+/* Review chrome above the production shell; the shell sits below the review
+   bar and clear of the floating picker. */
+html, body { margin: 0; background: var(--ah-bg); }
+.rq-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+  padding: 8px 16px 10px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.45 var(--ah-font, system-ui);
+}
+.rq-title { font-weight: 600; font-size: 15px; flex-basis: 100%; }
+.rq-intro { flex-basis: 100%; margin: 0; max-width: 1080px; }
+.rq-bar select, .rq-bar > button { font: inherit; max-width: 100%; }
+.rq-views { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-bg); }
+.rq-views button {
+  padding: 4px 12px; border: 0; border-radius: calc(var(--ah-r-md) - 2px);
+  background: none; color: var(--ah-ink-2); font: inherit; font-weight: 600; cursor: pointer;
+}
+.rq-views button[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: var(--ah-shadow-menu); }
+.rq-views button:focus-visible { outline: 2px solid var(--ah-focus, var(--ah-accent)); outline-offset: 1px; }
+.rq-lines { flex-basis: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-muted); font-size: 12.5px; }
+.rq-lines li[data-current] { color: var(--ah-ink); }
+.rq-lines strong { font-weight: 600; margin-right: 4px; }
+/* The specimens: this direction's chip for 1, 2 and 5 wakes. */
+.rq-specimens { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding-top: 6px; color: var(--ah-ink-2); font-size: 12.5px; }
+.rq-specimen { display: inline-flex; align-items: center; gap: 8px; }
+.rq-specimen-n { color: var(--ah-muted); font-variant-numeric: tabular-nums; }
+.rq-specimen-n::after { content: ":"; }
+.rq-specimen .wk-chip { pointer-events: none; }
+@media (max-width: 600px) {
+  .rq-bar { padding: 6px 10px; gap: 4px 10px; font-size: 12px; }
+  .rq-title { font-size: 13px; }
+  .rq-intro { display: none; }
+  .rq-width { display: none; }
+  .rq-specimens { gap: 6px 12px; padding-top: 4px; font-size: 11px; }
+  .rq-specimens > span:first-child { flex-basis: 100%; }
+  .rq-lines { font-size: 11px; line-height: 1.35; }
+  .rq-lines li:not([data-current]) { display: none; }
+}
+.rq-stage .ah-app-shell {
+  top: var(--review-h, 0px);
+  height: calc(100dvh - var(--review-h, 0px) - 60px);
+}
+.rq-stage .ah-rail { top: var(--review-h, 0px); }
+.rq-toast {
+  position: fixed; z-index: 200; left: 50%; top: calc(var(--review-h, 0px) + 12px); transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+.proto-picker-item { white-space: nowrap; }
+.wk-main { position: relative; display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.wk-main .ah-conversation-frame { position: relative; flex: 1 1 auto; min-height: 0; }
+
+/* Puhelin on the desktop: the conversation alone in a 390 px column. The
+   check's 390 px viewport shows the real phone layout. */
+.wk-phone-stage {
+  position: fixed; left: 0; right: 0; top: var(--review-h, 0px); bottom: 60px;
+  display: flex; justify-content: center; align-items: center; background: var(--ah-sunken, var(--ah-bg));
+}
+.wk-phone {
+  position: relative; display: flex; flex-direction: column; width: 390px; height: min(780px, 100%);
+  overflow: hidden; background: var(--ah-bg); border: 1px solid var(--ah-line); border-radius: 22px;
+  box-shadow: var(--ah-shadow-float);
+}
+.wk-phone .ah-conversation-frame { position: relative; flex: 1 1 auto; min-height: 0; }
+
+/* The chip: production's background pill, plain until the wake (no
+   countdown, no highlight); the clock in the accent ink says it is the
+   agent's own appointment, not work under way. */
+.wk-chip .wk-chip-ic { color: var(--ah-accent-ink); }
+.wk-chip-time { font-variant-numeric: tabular-nums; }
+
+/* 1 Luku: production's count pill, as the files chip counts. */
+.wk-chip-n { font-variant-numeric: tabular-nums; }
+
+/* 2 Pino: one or two chip edges behind the chip, up and to the right, as a
+   short stack of cards. The wrapper isolates them so they sit under the
+   chip and above the strip. */
+.wk-stack { position: relative; display: inline-flex; isolation: isolate; flex: none; }
+.wk-stack::before, .wk-stack::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; display: none;
+  border: 1px solid var(--ah-control-line); border-radius: var(--ah-r-pill);
+  background: var(--ah-surface);
+}
+.wk-stack[data-depth="1"] { margin-right: 4px; }
+.wk-stack[data-depth="2"] { margin-right: 8px; }
+.wk-stack[data-depth="1"]::before, .wk-stack[data-depth="2"]::before { display: block; transform: translate(4px, -3px); }
+.wk-stack[data-depth="2"]::after { display: block; transform: translate(8px, -6px); z-index: -2; background: var(--ah-sunken); }
+
+/* 3 Kaksi aikaa: the second time quieter than the next, "…" for more. */
+.wk-chip-next { display: inline-flex; align-items: center; gap: 5px; color: var(--ah-ink-2); font-weight: 500; }
+.wk-chip-sep, .wk-chip-ell { color: var(--ah-muted); }
+.wk-chip-ell { margin-left: -2px; }
+
+/* The popover (round 2's Ponnahdus): a compact card per wake, the time and
+   its actions on one line and the agent's note below. */
+.wk-pop { max-height: min(56vh, 460px); }
+/* Under the review bar the space above the chips is shorter than in the
+   product; keep the panel's head in view. */
+.rq-stage .wk-pop { max-height: min(56vh, 460px, calc(100dvh - var(--review-h, 0px) - 240px)); }
+.ah-bg-pop > .wk-pop-head { flex-direction: row; justify-content: space-between; padding-bottom: 6px; }
+.wk-pop-title { display: inline-flex; align-items: center; gap: 6px; padding-left: 6px; font: 600 12.5px var(--ah-font); color: var(--ah-ink); }
+.wk-cards { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.wk-card {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--ah-s1) var(--ah-s3);
+  padding: var(--ah-s2) var(--ah-s3);
+  font: var(--ah-size-meta) / 1.5 var(--ah-font);
+}
+.wk-card + .wk-card { border-top: 1px solid var(--ah-line-soft); }
+.wk-card > .wk-card-note {
+  flex-basis: 100%; order: 3; padding-left: 22px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.wk-card .wk-editor { order: 4; }
+.wk-card .wk-actions { order: 2; }
+/* Narrow: the actions follow the note instead of taking a line of their own. */
+@media (max-width: 600px) {
+  .wk-card > .wk-card-note { padding-left: 0; }
+  .wk-card .wk-actions { order: 4; margin-left: 0; }
+}
+.wk-phone .wk-card > .wk-card-note { padding-left: 0; }
+.wk-phone .wk-card .wk-actions { order: 4; margin-left: 0; }
