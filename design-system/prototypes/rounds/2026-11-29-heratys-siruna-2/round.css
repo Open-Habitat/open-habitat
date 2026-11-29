@@ -1,0 +1,107 @@
+/* Review chrome above the production shell; the shell sits below the review
+   bar and clear of the floating picker. */
+html, body { margin: 0; background: var(--ah-bg); }
+.rq-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+  padding: 8px 16px 10px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.45 var(--ah-font, system-ui);
+}
+.rq-title { font-weight: 600; font-size: 15px; flex-basis: 100%; }
+.rq-intro { flex-basis: 100%; margin: 0; max-width: 1080px; }
+.rq-bar select, .rq-bar > button { font: inherit; max-width: 100%; }
+.rq-views { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-bg); }
+.rq-views button {
+  padding: 4px 12px; border: 0; border-radius: calc(var(--ah-r-md) - 2px);
+  background: none; color: var(--ah-ink-2); font: inherit; font-weight: 600; cursor: pointer;
+}
+.rq-views button[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: var(--ah-shadow-menu); }
+.rq-views button:focus-visible { outline: 2px solid var(--ah-focus, var(--ah-accent)); outline-offset: 1px; }
+.rq-lines { flex-basis: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-muted); font-size: 12.5px; }
+.rq-lines li[data-current] { color: var(--ah-ink); }
+.rq-lines strong { font-weight: 600; margin-right: 4px; }
+@media (max-width: 600px) {
+  .rq-bar { padding: 6px 10px; gap: 4px 10px; font-size: 12px; }
+  .rq-title { font-size: 13px; }
+  .rq-intro { display: none; }
+  .rq-width { display: none; }
+  .rq-lines { font-size: 11px; line-height: 1.35; }
+  .rq-lines li:not([data-current]) { display: none; }
+}
+.rq-stage .ah-app-shell {
+  top: var(--review-h, 0px);
+  height: calc(100dvh - var(--review-h, 0px) - 60px);
+}
+.rq-stage .ah-rail { top: var(--review-h, 0px); }
+.rq-toast {
+  position: fixed; z-index: 200; left: 50%; top: calc(var(--review-h, 0px) + 12px); transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+.proto-picker-item { white-space: nowrap; }
+.wk-main { position: relative; display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.wk-main .ah-conversation-frame { position: relative; flex: 1 1 auto; min-height: 0; }
+
+/* Puhelin on the desktop: the conversation alone in a 390 px column. The
+   check's 390 px viewport shows the real phone layout. */
+.wk-phone-stage {
+  position: fixed; left: 0; right: 0; top: var(--review-h, 0px); bottom: 60px;
+  display: flex; justify-content: center; align-items: center; background: var(--ah-sunken, var(--ah-bg));
+}
+.wk-phone {
+  position: relative; display: flex; flex-direction: column; width: 390px; height: min(780px, 100%);
+  overflow: hidden; background: var(--ah-bg); border: 1px solid var(--ah-line); border-radius: 22px;
+  box-shadow: var(--ah-shadow-float);
+}
+.wk-phone .ah-conversation-frame { position: relative; flex: 1 1 auto; min-height: 0; }
+
+/* The chip: production's background pill; the clock in the accent ink
+   says it is the agent's own appointment, not work under way. */
+.wk-chip .wk-chip-ic { color: var(--ah-accent-ink); }
+.wk-chip-time { font-variant-numeric: tabular-nums; }
+.wk-chip-rest { color: var(--ah-ink-2); font-weight: 500; }
+.wk-chip[aria-expanded="true"] { background: var(--ah-surface-press); color: var(--ah-ink); }
+/* Herää pian: the time becomes a countdown on an accent ring. */
+.wk-chip[data-soon] { box-shadow: inset 0 0 0 1px var(--ah-accent); }
+.wk-chip[data-soon] .wk-chip-time,
+.wk-chip[data-soon] .wk-chip-count { color: var(--ah-accent-ink); }
+.wk-chip-count { background: var(--ah-accent-soft); }
+.wk-soon { color: var(--ah-accent-ink); font-weight: 600; }
+
+/* 1 Ponnahdus: the floating panel, a card per wake. */
+.wk-pop { max-height: min(56vh, 420px); }
+.ah-bg-pop > .wk-pop-head { flex-direction: row; justify-content: space-between; padding-bottom: 6px; }
+.wk-pop-title { display: inline-flex; align-items: center; gap: 6px; padding-left: 6px; font: 600 12.5px var(--ah-font); color: var(--ah-ink); }
+/* The tab head is a row too (production's .ah-bg-pop > div is a column). */
+.ah-bg-pop > .wk-tabhead { flex-direction: row; }
+.wk-cards { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.wk-card {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--ah-s1) var(--ah-s3);
+  padding: var(--ah-s2) var(--ah-s3); border-radius: var(--ah-r-md);
+  font: var(--ah-size-meta) / 1.5 var(--ah-font);
+}
+.wk-card + .wk-card { border-top: 1px solid var(--ah-line-soft); border-radius: 0; }
+.wk-card > .ah-wake-note { flex-basis: 100%; order: 3; }
+.wk-card .wk-editor { order: 4; }
+.wk-card .ah-wake-what strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* 3 Taustatyössä: the background panel's tab and one-line rows. */
+.wk-tabpop .ah-bg-tab { cursor: default; }
+.wk-rows { margin: 0; padding: 0; list-style: none; }
+.wk-row-time { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 6.5em; }
+.wk-row-note { flex: 1; min-width: 0; color: var(--ah-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-row-chev { flex: none; width: 14px; height: 14px; color: var(--ah-muted); }
+.wk-row-item[data-open] > .ah-bg-row { background: var(--ah-hover); }
+.wk-row-item[data-open] .wk-row-chev { transform: rotate(180deg); }
+.wk-row-detail {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--ah-s1) var(--ah-s3);
+  padding: var(--ah-s1) var(--ah-s3) var(--ah-s3) 30px;
+  font: var(--ah-size-meta) / 1.5 var(--ah-font);
+}
+.wk-row-detail > .ah-wake-note { flex-basis: 100%; order: 3; }
+.wk-row-detail .wk-editor { order: 4; }
+.wk-row-detail .ah-wake-what strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.wk-actions { order: 5; }
+@media (max-width: 600px) {
+  .wk-row-time { min-width: 0; }
+}
