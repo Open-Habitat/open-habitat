@@ -68,3 +68,7 @@ Research how this would be implemented and what it means in practice.
 ### 2026-11-29 · @jari (via conductor)
 
 Jari 29.11.2026: identity = hash of (issuer, sub), the standard way: yes. Stage 1: exactly one sign-in source per installation (several later). Session lifetime: whatever does not bother a signed-in person with re-logins. He asked how the 15-20 issues divide and how big the architecture change is; discuss before Stage 0 (ADR).
+
+### 2026-11-29 · @jari (via conductor)
+
+Jari 29.11.2026 (2): do not start with an ADR or a formal split into many issues. Stage 1 is done as one issue, step by step: study one topic at a time and decide together how to make it work while keeping it simple; nothing needlessly complex. Prototypes come after the technical principles are settled. Next action: the first topic discussed with Jari (prepare it, do not implement).

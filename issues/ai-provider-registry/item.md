@@ -78,3 +78,7 @@ We want to support Chinese developers. Research the providers' models and plans 
 ### 2026-11-29 · @jari (via conductor)
 
 Jari 29.11.2026: grouping by payment method. US services folded on a China server is enough (he asked why regions/folding exist; answered in the conductor's conversation). Kimi Code and SuperGrok subscriptions: check their terms for server use before offering. Next: terms check + round 2 covering the remaining surfaces.
+
+### 2026-11-29 · @jari (via conductor)
+
+Jari 29.11.2026 (2): he did not like round 1. Redo as separate prototypes, one surface at a time, for him to review in turn. Regions (two worlds, same borders for every service) are acceptable.

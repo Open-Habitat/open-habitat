@@ -25,3 +25,7 @@ contention under load, cold Pi start) and what to fix.
 ### 2026-11-29 · @jari (via conductor)
 
 Jari 29.11.2026: fixes 1-4 approved as recommended (two workers in sequence: 1+2, then 3+4; the minimal part of 1 already landed with history-unavailable-retry-noop). Fix 5 (agents in a lower-weight cgroup) awaits his decision after an explanation.
+
+### 2026-11-29 · @jari (via conductor)
+
+Jari 29.11.2026 (2): fix 5 (agents in a lower-weight cgroup) is thinkable, but its architecture and consequences must be worked out first: a design note before any implementation.

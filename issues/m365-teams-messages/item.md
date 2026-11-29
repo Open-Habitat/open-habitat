@@ -4,7 +4,7 @@ updated: 2026-11-29
 type: feature
 reporter: jari
 status: open
-priority: normal
+priority: high
 provenance: other
 provenance_detail: Jari 10.11.2026, Contoso pilot; split from m365-teams-files-and-messages direction 2
 source_ref: taskfleet:01m72a87fs3bc4k0f73bdsg4sa/split:m365-teams-messages
@@ -48,3 +48,7 @@ Not implemented yet; it should be. Design and build it (design first, levels and
 ### 2026-11-29 · @jari (via conductor)
 
 Jari 29.11.2026: Teams sending belongs with mail sending (level becomes 'Kaikki paitsi viestien lähetys'); the agent sees all chats and channels without a separate choice; Täysi sends Teams messages in v1 (each send asks). Approved for implementation on top of ms-365-mcp-server 0.191.0 (landed). He thought a pilot already had Teams messages: it has Teams channel files only; messages need new scopes and the organisation's re-consent.
+
+### 2026-11-29 · @jari (via conductor)
+
+Jari 29.11.2026 (2): top priority; the goal is that the pilot organisation's people can read Teams chats and channel messages. After landing, the pilot needs a release and its administrator's re-consent.
