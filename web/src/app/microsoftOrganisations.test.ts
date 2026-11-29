@@ -108,10 +108,21 @@ describe("microsoftConsentURL", () => {
     expect(
       microsoftConsentURL(one, "a1c9e7f5-4d3b-4e2a-8f6c-2b0d9e7a5c96", "read"),
     ).toBe(
-      "https://login.microsoftonline.com/9a4e7b21-5c3d-4f60-8e1a-7b2c9d0e4f35/v2.0/adminconsent?client_id=a1c9e7f5-4d3b-4e2a-8f6c-2b0d9e7a5c96&redirect_uri=https%3A%2F%2Flogin.microsoftonline.com%2Fcommon%2Foauth2%2Fnativeclient&scope=openid+profile+offline_access+User.Read+Files.Read.All+Sites.Read.All+Mail.Read+Calendars.Read+Contacts.Read+Team.ReadBasic.All+Channel.ReadBasic.All",
+      "https://login.microsoftonline.com/9a4e7b21-5c3d-4f60-8e1a-7b2c9d0e4f35/v2.0/adminconsent?client_id=a1c9e7f5-4d3b-4e2a-8f6c-2b0d9e7a5c96&redirect_uri=https%3A%2F%2Flogin.microsoftonline.com%2Fcommon%2Foauth2%2Fnativeclient&scope=openid+profile+offline_access+User.Read+Files.Read.All+Sites.Read.All+Mail.Read+Calendars.Read+Contacts.Read+Team.ReadBasic.All+Channel.ReadBasic.All+Chat.Read+ChannelMessage.Read.All",
     );
     expect(
       microsoftConsentURL(one, "a1c9e7f5-4d3b-4e2a-8f6c-2b0d9e7a5c96", "full"),
+    ).toBe(
+      "https://login.microsoftonline.com/9a4e7b21-5c3d-4f60-8e1a-7b2c9d0e4f35/v2.0/adminconsent?client_id=a1c9e7f5-4d3b-4e2a-8f6c-2b0d9e7a5c96&redirect_uri=https%3A%2F%2Flogin.microsoftonline.com%2Fcommon%2Foauth2%2Fnativeclient&scope=openid+profile+offline_access+User.Read+Files.ReadWrite.All+Sites.ReadWrite.All+Mail.ReadWrite+Mail.Send+Calendars.ReadWrite+Contacts.ReadWrite+Team.ReadBasic.All+Channel.ReadBasic.All+Chat.Read+ChannelMessage.Read.All+ChatMessage.Send+ChannelMessage.Send",
+    );
+    // Without Teams, as integrationapps.MicrosoftConsentURLOf(…, false).
+    expect(
+      microsoftConsentURL(
+        one,
+        "a1c9e7f5-4d3b-4e2a-8f6c-2b0d9e7a5c96",
+        "full",
+        false,
+      ),
     ).toBe(
       "https://login.microsoftonline.com/9a4e7b21-5c3d-4f60-8e1a-7b2c9d0e4f35/v2.0/adminconsent?client_id=a1c9e7f5-4d3b-4e2a-8f6c-2b0d9e7a5c96&redirect_uri=https%3A%2F%2Flogin.microsoftonline.com%2Fcommon%2Foauth2%2Fnativeclient&scope=openid+profile+offline_access+User.Read+Files.ReadWrite.All+Sites.ReadWrite.All+Mail.ReadWrite+Mail.Send+Calendars.ReadWrite+Contacts.ReadWrite+Team.ReadBasic.All+Channel.ReadBasic.All",
     );

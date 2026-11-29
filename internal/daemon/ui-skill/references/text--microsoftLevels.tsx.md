@@ -35,6 +35,7 @@ const fi = {
       calendar: "Outlook-kalenteri",
       contacts: "Yhteystiedot",
       files: "OneDrive ja SharePoint",
+      teams: "Teams-keskustelut ja -kanavat",
     },
     google: {
       mail: "Gmail",
@@ -208,6 +209,9 @@ const fi = {
     </>
   ),
   permCount: (n: number) => `${n} oikeutta · User.Read on taulukossa valmiina`,
+  teamsExisting:
+    "Jos sovellus on luotu ennen Teams-viestejä, lisää siihen Chat.Read ja ChannelMessage.Read.All (Täysi-tasolle myös ChatMessage.Send ja ChannelMessage.Send) ja hyväksy oikeudet uudelleen. Teams tulee ihmisten korteille sen jälkeen ilman uutta kirjautumista.",
+  teamsSends: "Lähettää viestejä",
   groupRow: (graph: ReactNode) => <>ryhmärivillä lukee {graph}.</>,
   grant: (grant: ReactNode, yes: ReactNode) => (
     <>
@@ -340,6 +344,7 @@ export const microsoftLevelsText = catalog(
         calendar: "Outlook calendar",
         contacts: "Contacts",
         files: "OneDrive and SharePoint",
+        teams: "Teams chats and channels",
       },
       google: {
         mail: "Gmail",
@@ -500,6 +505,9 @@ export const microsoftLevelsText = catalog(
       </>
     ),
     permCount: (n) => `${n} permissions · User.Read is in the table already`,
+    teamsExisting:
+      "If the app was created before Teams messages, add Chat.Read and ChannelMessage.Read.All to it (for the Full level also ChatMessage.Send and ChannelMessage.Send) and grant the permissions again. Teams then appears on people's cards without a new sign-in.",
+    teamsSends: "Sends messages",
     groupRow: (graph) => <>the group row reads {graph}.</>,
     grant: (grant, yes) => (
       <>

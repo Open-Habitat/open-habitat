@@ -1494,19 +1494,38 @@ delegated permissions:
 
 | Level | Section | Delegated permissions besides `openid`, `profile`, `User.Read`, `offline_access` |
 |---|---|---|
-| Täysi (full) | `microsoft` | `Files.ReadWrite.All`, `Sites.ReadWrite.All`, `Mail.ReadWrite`, `Mail.Send`, `Calendars.ReadWrite`, `Contacts.ReadWrite` |
-| Kaikki paitsi postin lähetys (nosend) | `microsoft_nosend` | `Files.ReadWrite.All`, `Sites.ReadWrite.All`, `Mail.ReadWrite`, `Calendars.ReadWrite`, `Contacts.ReadWrite` |
+| Täysi (full) | `microsoft` | `Files.ReadWrite.All`, `Sites.ReadWrite.All`, `Mail.ReadWrite`, `Mail.Send`, `Calendars.ReadWrite`, `Contacts.ReadWrite`, `ChatMessage.Send`, `ChannelMessage.Send` |
+| Kaikki paitsi viestien lähetys (nosend) | `microsoft_nosend` | `Files.ReadWrite.All`, `Sites.ReadWrite.All`, `Mail.ReadWrite`, `Calendars.ReadWrite`, `Contacts.ReadWrite` |
 | Luonnokset, muu vain luku (drafts) | `microsoft_drafts` | `Files.Read.All`, `Sites.Read.All`, `Mail.ReadWrite`, `Calendars.Read`, `Contacts.Read` |
 | Vain luku (read) | `microsoft_read` | `Files.Read.All`, `Sites.Read.All`, `Mail.Read`, `Calendars.Read`, `Contacts.Read` |
 
-Every level's application also has `Team.ReadBasic.All` and
-`Channel.ReadBasic.All`, beside `openid`, `profile`, `offline_access` and
-`User.Read`: they read team and channel names only, and nothing reads them
-now; the files are searched, fetched or synced through the level's own files
-and sites permissions.
+Every level's application also has `Team.ReadBasic.All`,
+`Channel.ReadBasic.All`, `Chat.Read` and `ChannelMessage.Read.All`, beside
+`openid`, `profile`, `offline_access` and `User.Read`: the agent finds the
+person's teams and channels and reads their Teams chats and the channel
+messages of the teams they belong to, delegated, so only what that person
+sees. `ChannelMessage.Read.All` always needs an administrator's consent; its
+delegated display name is *Read user channel messages* (*Read all channel
+messages* is the application permission, which Habitat never requests). The
+full level's `ChatMessage.Send` and `ChannelMessage.Send` send into an
+existing chat or channel as the person, and each send asks the person in the
+browser first.
 
-The nosend level is the full level without `Mail.Send`: mail is read,
-organised and drafted but never sent. Graph cannot change a calendar without
+**Adding Teams to existing applications.** An application created before
+Teams messages keeps working with what was consented: sign-ins ask for
+Graph's `.default`, which grants what the tenant consented, so nothing breaks
+and the cards show Teams as not approved. To bring Teams, add the permissions
+above to each level's application and grant admin consent again, in the
+operator's own organisation and in every client organisation (the
+Organisations dialog's approval links carry the new permissions). People's
+connections then gain Teams at their next status check, without signing in
+again. A client that will not let agents read Teams approves the links
+generated with *Pyydä myös Teams-viestien lukuoikeus* unticked: mail and files
+connect, and Teams stays not approved.
+
+The nosend level is the full level without `Mail.Send` and the Teams send
+permissions: mail is read, organised and drafted but never sent, and Teams is
+read only. Graph cannot change a calendar without
 sending invitations to attendees, nor files without the right to create a
 sharing link, so those stay possible at this level. The drafts level sends
 nothing: an event with attendees sends invitations and a file grant can

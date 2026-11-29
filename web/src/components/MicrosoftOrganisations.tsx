@@ -6,6 +6,7 @@ import {
   guid,
   hasShared,
   type MsLevelId,
+  microsoftConsentURL,
   validLabel,
 } from "../app/microsoftOrganisations";
 import type { AppChange, IntegrationApps } from "../app/serverIntegrations";
@@ -15,7 +16,7 @@ import { microsoftLevelsText } from "../text/microsoftLevels";
 import { microsoftOrganisationsText } from "../text/microsoftOrganisations";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
-import { TextField } from "./Primitives";
+import { Checkbox, TextField } from "./Primitives";
 import { Badge } from "./Status";
 import "./MicrosoftOrganisations.css";
 
@@ -325,10 +326,19 @@ function ConsentBody({
   publisher: string;
 }) {
   const level = (l: MsLevelId) => levelsTxt.short[l];
+  // Teams messages are asked by default; a client that will not let agents
+  // read Teams approves links without them, and its people's cards show
+  // Teams as not approved.
+  const [teams, setTeams] = useState(true);
+  const links = org.links.map((l) => ({
+    ...l,
+    url: microsoftConsentURL(org.tenant_id, l.client_id, l.level, teams),
+  }));
   const message = txt.message({
     org: organisationName(org),
     publisher,
-    links: org.links.map((l) => ({ level: level(l.level), url: l.url })),
+    links: links.map((l) => ({ level: level(l.level), url: l.url })),
+    teams,
   });
   if (!org.links.length)
     return (
@@ -339,6 +349,13 @@ function ConsentBody({
   return (
     <div className="mo-consent" data-testid="mo-consent">
       <p>{org.own ? txt.consentOwn : txt.consentLead}</p>
+      <Checkbox
+        data-testid="mo-teams"
+        label={txt.teamsBox}
+        hint={txt.teamsBoxHint}
+        checked={teams}
+        onChange={setTeams}
+      />
       {!org.own && (
         <>
           {/* It may scroll, so it takes focus to be read by keyboard. */}
@@ -361,7 +378,7 @@ function ConsentBody({
       )}
       <div className="mo-links" data-testid="mo-links">
         <span className="mo-linkstitle">{txt.linksTitle}</span>
-        {org.links.map((l) => (
+        {links.map((l) => (
           <CopyButton
             key={l.level}
             testId={`mo-link-${l.level}`}

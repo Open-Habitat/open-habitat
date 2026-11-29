@@ -75,17 +75,22 @@ const fi = {
   publisherUnknown: "<organisaationne nimi>",
   messageLabel: "Viesti asiakkaan pääkäyttäjälle",
   messageCopy: "Kopioi viesti",
+  teamsBox: "Pyydä myös Teams-viestien lukuoikeus",
+  teamsBoxHint:
+    "Ilman tätä linkit jättävät Teams-viestien oikeudet pois: posti ja tiedostot toimivat, Teams ei.",
   linksTitle: "Pelkät linkit",
   linkCopy: (level: string) => `Kopioi tason ${level} linkki`,
   copied: "Kopioitu.",
   moreConsent: [
     "Palvelin ei näe, onko organisaatio hyväksynyt. Ensimmäinen kirjautuminen kertoo sen; puuttuvasta hyväksynnästä kirjautuja saa viestin ja linkin.",
     "Osan tasoista voi jättää hyväksymättä.",
+    "Kun sovellukset saavat uusia oikeuksia, kuten Teams-viestit, jokaisen organisaation täytyy hyväksyä ne uudelleen, myös oman. Siihen asti yhteydet toimivat entisillä oikeuksilla.",
   ],
   message: (p: {
     org: string;
     publisher: string;
     links: { level: string; url: string }[];
+    teams: boolean;
   }) =>
     [
       "Hei,",
@@ -94,6 +99,15 @@ const fi = {
       "",
       `Julkaisija on ${p.publisher}; Microsoft voi näyttää sen vahvistamattomana. Oikeudet ovat delegoituja: sovellus näkee vain sen, minkä kirjautunut henkilö näkee.`,
       "",
+      ...(p.teams
+        ? [
+            "Jokainen taso sisältää Teams-viestien lukuoikeuden (Chat.Read ja ChannelMessage.Read.All, delegoituja). Agentti lukee niiden keskustelujen ja kanavien viestit, joissa kirjautunut henkilö on itse jäsenenä, myös muiden hänelle kirjoittamat. Microsoft näyttää delegoidun ChannelMessage.Read.All-oikeuden nimellä Read user channel messages; nimi Read all channel messages kuuluu sovellusoikeudelle, jota sovellus ei pyydä. Täysi-tasolla agentti voi myös lähettää Teams-viestejä henkilön nimissä (ChatMessage.Send ja ChannelMessage.Send), ja jokainen lähetys kysyy häneltä ensin luvan. Viestien sisältö kulkee henkilön agentin käyttämälle kielimallille, kuten sähköpostikin. Jos ette halua agenttien lukevan Teams-viestejä, kertokaa siitä, niin lähetämme linkit ilman niitä.",
+            "",
+          ]
+        : [
+            "Linkit eivät sisällä Teams-viestien oikeuksia, joten agentit eivät pääse Teams-keskusteluihin eivätkä -kanaviin.",
+            "",
+          ]),
       "Hyväksykää yksi tai useampi taso:",
       ...p.links.map((l) => `${l.level}: ${l.url}`),
       "",
@@ -177,12 +191,16 @@ export const microsoftOrganisationsText = catalog(
     publisherUnknown: "<your organization's name>",
     messageLabel: "Message to the client's administrator",
     messageCopy: "Copy message",
+    teamsBox: "Also ask to read Teams messages",
+    teamsBoxHint:
+      "Without this the links leave out the Teams message permissions: mail and files work, Teams does not.",
     linksTitle: "Links only",
     linkCopy: (level) => `Copy the ${level} link`,
     copied: "Copied.",
     moreConsent: [
       "The server cannot see whether the organization has approved. The first sign-in shows it; a missing approval gives the person a message and the link.",
       "Some levels can be left unapproved.",
+      "When the apps gain permissions, such as Teams messages, every organization has to approve them again, your own included. Until then connections keep working with the earlier permissions.",
     ],
     message: (p) =>
       [
@@ -192,6 +210,15 @@ export const microsoftOrganisationsText = catalog(
         "",
         `The publisher is ${p.publisher}; Microsoft may show it as unverified. The permissions are delegated: the application sees only what the signed-in person sees.`,
         "",
+        ...(p.teams
+          ? [
+              "Every level includes reading Teams messages (Chat.Read and ChannelMessage.Read.All, delegated). The agent reads the messages of the chats and channels the signed-in person is a member of, including what others wrote to them. Microsoft shows the delegated ChannelMessage.Read.All as Read user channel messages; the name Read all channel messages belongs to the application permission, which this application does not request. At the Full level the agent can also send Teams messages in the person's name (ChatMessage.Send and ChannelMessage.Send), and every send asks the person first. Message content passes to the language model the person's agent uses, as mail does. If you do not want agents to read Teams messages, tell us and we will send links without them.",
+              "",
+            ]
+          : [
+              "The links leave out the Teams message permissions, so agents cannot reach Teams chats or channels.",
+              "",
+            ]),
         "Approve one or more levels:",
         ...p.links.map((l) => `${l.level}: ${l.url}`),
         "",
@@ -244,6 +271,7 @@ export const microsoftOrganisationsText = catalog(
     moreConsent: [
       "The server cannot see whether the organisation has approved. The first sign-in shows it; a missing approval gives the person a message and the link.",
       "Some levels can be left unapproved.",
+      "When the apps gain permissions, such as Teams messages, every organisation has to approve them again, your own included. Until then connections keep working with the earlier permissions.",
     ],
     removeBody:
       "The organisation's Microsoft connections stop on this server. Nothing is revoked at Microsoft.",

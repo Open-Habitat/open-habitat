@@ -59,7 +59,7 @@ const txt = liveText(microsoftLevelsText);
 /* ---------- what each level allows ---------- */
 
 export type TableProvider = "microsoft" | "google" | "dropbox";
-type Svc = "mail" | "calendar" | "contacts" | "files";
+type Svc = "mail" | "calendar" | "contacts" | "files" | "teams";
 /** read; drafts = mail organised and drafted; edit = changed without
  * sending or sharing; full = changed and sent or shared; app = Dropbox's
  * app folder alone. */
@@ -67,7 +67,7 @@ type Ab = "read" | "drafts" | "edit" | "full" | "app";
 type Combo = Partial<Record<Svc, Ab>>;
 
 const svcs: Record<TableProvider, Svc[]> = {
-  microsoft: ["mail", "calendar", "contacts", "files"],
+  microsoft: ["mail", "calendar", "contacts", "files", "teams"],
   google: ["mail", "calendar", "contacts", "files"],
   dropbox: ["files"],
 };
@@ -76,18 +76,21 @@ const svcIcon: Record<Svc, IconName> = {
   calendar: "calendar",
   contacts: "contacts",
   files: "folder",
+  teams: "message",
 };
 const full: Combo = {
   mail: "full",
   calendar: "full",
   contacts: "edit",
   files: "full",
+  teams: "full",
 };
 const read: Combo = {
   mail: "read",
   calendar: "read",
   contacts: "read",
   files: "read",
+  teams: "read",
 };
 /** Each provider's levels, broadest first, as the daemon offers them
  * (microsoftLevelScopes, googleLevelScopes, dropboxRules). */
@@ -95,7 +98,7 @@ export const tableLevels: Record<TableProvider, { id: Level; combo: Combo }[]> =
   {
     microsoft: [
       { id: "full", combo: full },
-      { id: "nosend", combo: { ...full, mail: "drafts" } },
+      { id: "nosend", combo: { ...full, mail: "drafts", teams: "read" } },
       {
         id: "drafts",
         combo: {
@@ -103,6 +106,7 @@ export const tableLevels: Record<TableProvider, { id: Level; combo: Combo }[]> =
           calendar: "read",
           contacts: "read",
           files: "read",
+          teams: "read",
         },
       },
       { id: "read", combo: read },
@@ -144,6 +148,7 @@ function rows(p: TableProvider, s: Svc): Row[] {
       },
     ];
   if (s === "contacts") return [r, { ab: "edit", label: txt.edits }];
+  if (s === "teams") return [r, { ab: "full", label: txt.teamsSends }];
   if (p === "dropbox")
     return [
       r,
@@ -330,7 +335,7 @@ const appOf = (apps: IntegrationApp[], section: AnySection) =>
 const identity = ["openid", "profile", "User.Read", "offline_access"];
 // Each level's delegated Graph permissions, the set its administrator
 // consents to (microsoftLevelScopes in the daemon). The no-send level is the
-// full one without Mail.Send.
+// full one without Mail.Send and the Teams send permissions.
 const perms: Record<MsLevel, string[]> = {
   full: [
     "Files.ReadWrite.All",
@@ -339,6 +344,8 @@ const perms: Record<MsLevel, string[]> = {
     "Mail.Send",
     "Calendars.ReadWrite",
     "Contacts.ReadWrite",
+    "ChatMessage.Send",
+    "ChannelMessage.Send",
   ],
   nosend: [
     "Files.ReadWrite.All",
@@ -362,9 +369,15 @@ const perms: Record<MsLevel, string[]> = {
     "Contacts.Read",
   ],
 };
-// Every level lists the person's teams and channels by name, so their files
-// can be found (microsoftTeamsScopes in the daemon).
-const teams = ["Team.ReadBasic.All", "Channel.ReadBasic.All"];
+// Every level lists the person's teams and channels by name and reads their
+// chats and channel messages (microsoftTeamsScopes and
+// MicrosoftTeamsReadScopes in the daemon).
+const teams = [
+  "Team.ReadBasic.All",
+  "Channel.ReadBasic.All",
+  "Chat.Read",
+  "ChannelMessage.Read.All",
+];
 const permsOf = (l: MsLevel) => [...identity, ...perms[l], ...teams];
 // Entra's own descriptions, as its permission list shows them on hover.
 const says: Record<string, string> = {
@@ -384,6 +397,10 @@ const says: Record<string, string> = {
   "Contacts.Read": "Read user contacts",
   "Team.ReadBasic.All": "Read the names and descriptions of teams",
   "Channel.ReadBasic.All": "Read the names and descriptions of channels",
+  "Chat.Read": "Read user chat messages",
+  "ChannelMessage.Read.All": "Read user channel messages",
+  "ChatMessage.Send": "Send user chat messages",
+  "ChannelMessage.Send": "Send channel messages",
 };
 // The redirect the device-code sign-in names (microsoftConsent in the daemon).
 const redirect = "https://login.microsoftonline.com/common/oauth2/nativeclient";
@@ -924,6 +941,7 @@ function permissions(l: MsLevel): Part[] {
             {txt.oneByOne(em("Select permissions"), em("Add permissions"))}
           </Act>
           <PermGrid level={l} />
+          <Note icon="info">{txt.teamsExisting}</Note>
         </>
       ),
     },

@@ -555,7 +555,7 @@ test("the no-send level connects with mail drafted but never sent, and everythin
   const level = (id: string) =>
     dialog.getByTestId(`integration-level-${id}`).getByRole("radio");
   await expect(dialog.getByTestId("integration-level-nosend")).toContainText(
-    "Kaikki paitsi postin lähetys",
+    "Kaikki paitsi viestien lähetys",
   );
   await dialog.getByTestId("integration-level-nosend").click();
   await expect(level("nosend")).toBeChecked();

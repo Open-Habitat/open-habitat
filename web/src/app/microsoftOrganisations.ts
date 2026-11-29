@@ -53,24 +53,35 @@ export type AdminOrganisation = {
 
 // Each level's Graph permissions as its administrator consents to them, in
 // the order integrationapps.MicrosoftLevelScopes names them: the identity
-// scopes lead, then the level's own, then the teams' names every level lists.
+// scopes lead, then the level's own, then the teams' names every level lists,
+// then reading Teams messages, and on the full level sending them.
 const identity = "openid profile offline_access";
 const teams = "Team.ReadBasic.All Channel.ReadBasic.All";
+const teamsRead = "Chat.Read ChannelMessage.Read.All";
+const teamsSend = "ChatMessage.Send ChannelMessage.Send";
 const levelScopes: Record<MsLevelId, string> = {
-  full: `User.Read Files.ReadWrite.All Sites.ReadWrite.All Mail.ReadWrite Mail.Send Calendars.ReadWrite Contacts.ReadWrite ${teams}`,
-  nosend: `User.Read Files.ReadWrite.All Sites.ReadWrite.All Mail.ReadWrite Calendars.ReadWrite Contacts.ReadWrite ${teams}`,
-  drafts: `User.Read Files.Read.All Sites.Read.All Mail.ReadWrite Calendars.Read Contacts.Read ${teams}`,
-  read: `User.Read Files.Read.All Sites.Read.All Mail.Read Calendars.Read Contacts.Read ${teams}`,
+  full: `User.Read Files.ReadWrite.All Sites.ReadWrite.All Mail.ReadWrite Mail.Send Calendars.ReadWrite Contacts.ReadWrite ${teams} ${teamsRead} ${teamsSend}`,
+  nosend: `User.Read Files.ReadWrite.All Sites.ReadWrite.All Mail.ReadWrite Calendars.ReadWrite Contacts.ReadWrite ${teams} ${teamsRead}`,
+  drafts: `User.Read Files.Read.All Sites.Read.All Mail.ReadWrite Calendars.Read Contacts.Read ${teams} ${teamsRead}`,
+  read: `User.Read Files.Read.All Sites.Read.All Mail.Read Calendars.Read Contacts.Read ${teams} ${teamsRead}`,
 };
+const teamsMessages = new Set(`${teamsRead} ${teamsSend}`.split(" "));
 
 /** The admin-consent link of a level's application in one organisation, as
- * integrationapps.MicrosoftConsentURL builds it for root's CLI: the
- * organisation's own authority, so it can be approved only there. */
+ * integrationapps.MicrosoftConsentURLOf builds it for root's CLI: the
+ * organisation's own authority, so it can be approved only there. Without
+ * teams the link leaves out the Teams message permissions, and the v2
+ * endpoint grants exactly what it names. */
 export function microsoftConsentURL(
   tenant: string,
   client: string,
   level: MsLevelId,
+  teams = true,
 ): string {
+  const scopes = levelScopes[level]
+    .split(" ")
+    .filter((s) => teams || !teamsMessages.has(s))
+    .join(" ");
   // url.Values.Encode sorts its keys; URLSearchParams keeps insertion order.
   const query = new URLSearchParams([
     ["client_id", client],
@@ -78,7 +89,7 @@ export function microsoftConsentURL(
       "redirect_uri",
       "https://login.microsoftonline.com/common/oauth2/nativeclient",
     ],
-    ["scope", `${identity} ${levelScopes[level]}`],
+    ["scope", `${identity} ${scopes}`],
   ]);
   return `https://login.microsoftonline.com/${encodeURIComponent(tenant)}/v2.0/adminconsent?${query}`;
 }

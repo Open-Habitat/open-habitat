@@ -139,6 +139,10 @@ it("keeps Microsoft's four levels in one row, with the levels' count on its Leve
   expect(cell(table, "Muokkaa tapahtumia", "nosend")).toBe("yes");
   expect(cell(table, "Muokkaa tapahtumia", "drafts")).toBe("no");
   expect(cell(table, "Muokkaa ja voi jakaa", "nosend")).toBe("yes");
+  // Teams sending goes with mail sending: only the full level sends.
+  expect(cell(table, "Lähettää viestejä", "full")).toBe("yes");
+  for (const l of ["nosend", "drafts", "read"])
+    expect(cell(table, "Lähettää viestejä", l)).toBe("no");
 });
 
 it("keeps the other providers' tables behind Mitä tasot sallivat", () => {
@@ -247,9 +251,14 @@ it("shows the permissions of each level, the no-send one without Mail.Send", () 
   expect(names).toContain("Mail.ReadWrite");
   expect(names).not.toContain("Mail.Send");
   expect(names).not.toContain("User.Read");
-  // Every level finds the person's Teams files.
+  // Every level finds the person's teams and reads their messages; the
+  // no-send level sends no Teams message either.
   expect(names).toContain("Team.ReadBasic.All");
   expect(names).toContain("Channel.ReadBasic.All");
+  expect(names).toContain("Chat.Read");
+  expect(names).toContain("ChannelMessage.Read.All");
+  expect(names).not.toContain("ChatMessage.Send");
+  expect(names).not.toContain("ChannelMessage.Send");
 });
 
 it("asks the tenant in the first application when nothing is set, and keeps a refusal's input", async () => {

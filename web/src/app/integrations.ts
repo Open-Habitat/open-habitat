@@ -44,7 +44,8 @@ export type ServiceId =
   | "git"
   | "jira"
   | "confluence"
-  | "trello";
+  | "trello"
+  | "teams";
 export type ServiceState =
   | "ok"
   | "syncing"

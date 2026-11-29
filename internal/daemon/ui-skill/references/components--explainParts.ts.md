@@ -761,6 +761,7 @@ export const parts: Record<CardId, Part> = {
     opens: true,
   },
   MS09: { kind: "menu", sel: '[data-testid="integration-organisations"]' },
+  MS10: { kind: "menu", sel: '[data-testid="mo-teams"]' },
   N01: {
     kind: "menu",
     sel: 'fieldset[data-testid="segmented-choice"]:has([data-testid="segment-directory"])',

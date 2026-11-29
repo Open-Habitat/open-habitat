@@ -24,8 +24,9 @@ type Level string
 
 const (
 	LevelFull Level = "full"
-	// LevelNoSend is everything but sending mail: mail is read, organised
-	// and drafted, and calendars, contacts and files are changed. A calendar
+	// LevelNoSend is everything but sending messages: mail is read,
+	// organised and drafted, Microsoft Teams is read, and calendars,
+	// contacts and files are changed. A calendar
 	// change still sends invitations and a file grant can still create a
 	// sharing link, since Graph has no permission without them.
 	LevelNoSend Level = "nosend"

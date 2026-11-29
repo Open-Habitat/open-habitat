@@ -2109,6 +2109,11 @@ const fi = {
       lead: "Valitse, minkä organisaation tiedot yhteys tuo agenteille.",
       know: "Samalla osoitteella voi yhdistää usean organisaation tiedot, kunkin omana korttinaan.",
     },
+    MS10: {
+      name: "Teams-viestit",
+      lead: "Valitse, pyytävätkö hyväksyntälinkit myös Teams-keskustelujen ja -kanavien lukuoikeuden.",
+      know: "Ilman sitä posti ja tiedostot toimivat, ja ihmisten korteilla Teams näkyy hyväksymättömänä.",
+    },
     N01: {
       name: "Työtilan lähde",
       lead: "Valitse, kloonataanko työtila valmiista reposta vai luodaanko uusi tyhjä hakemisto.",
@@ -4308,6 +4313,11 @@ export const explainModeText = catalog(
         name: "Organization",
         lead: "Choose which organization's data the connection brings to agents.",
         know: "One address can connect several organizations' data, each as its own card.",
+      },
+      MS10: {
+        name: "Teams messages",
+        lead: "Choose whether the approval links also ask to read Teams chats and channels.",
+        know: "Without it mail and files work, and Teams shows as not approved on people's cards.",
       },
       N01: {
         name: "Workspace source",

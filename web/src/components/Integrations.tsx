@@ -137,6 +137,7 @@ const serviceIcons: Record<ServiceId, IconName> = {
   jira: "branch",
   confluence: "folder",
   trello: "grid",
+  teams: "message",
 };
 
 const fileServices: ServiceId[] = [
@@ -158,6 +159,12 @@ function CloudFolderHint() {
  * terms; the full level is described by what the agent gets. */
 function narrower(service: Service): string | null {
   const file = fileServices.includes(service.id);
+  if (service.id === "teams")
+    return service.access === "none"
+      ? txt.teamsNotGranted
+      : service.access === "read"
+        ? txt.teamsRead
+        : null;
   switch (service.access) {
     case "none":
       return txt.notGranted;
@@ -196,10 +203,12 @@ const levelCopy = new Proxy(
 export const levelName = (provider: ProviderId, level: Level) =>
   levelCopy[provider]?.[level]?.name ?? level;
 
-/** What a level promises a service: nosend is full but for sending mail,
- * and drafts sends nothing, so everything but mail is read only. */
+/** What a level promises a service: nosend is full but for sending
+ * messages (mail and Teams), and drafts sends nothing, so everything but
+ * mail is read only. */
 function levelAccess(level: Level, service: ServiceId): Access {
   if (level === "full" || level === "app_folder") return "full";
+  if (service === "teams") return "read";
   if ((level === "drafts" || level === "nosend") && service === "mail")
     return "drafts";
   if (level === "nosend") return "full";
@@ -225,7 +234,9 @@ function levelAbility(
       ? txt.mailFull
       : service === "calendar"
         ? txt.calendarFull
-        : txt.full;
+        : service === "teams"
+          ? txt.teamsFull
+          : txt.full;
   return narrower({ id: service, state: "ok", access }) ?? txt.readOnly;
 }
 
@@ -300,8 +311,28 @@ function missingOf(provider: ProviderId, service: Service): string | null {
 const scopeName = (scope: string) =>
   scope.replace(/^https:\/\/www\.googleapis\.com\/auth\//, "");
 
+/** Which half of Teams a read or full grant leaves out: Chat.Read reads
+ * chats, ChannelMessage.Read.All channel messages. */
+function teamsHalf(grant?: Account["grant"]): string | null {
+  if (!grant) return null;
+  const chats = grant.granted.includes("Chat.Read");
+  const channels = grant.granted.includes("ChannelMessage.Read.All");
+  if (chats && !channels) return txt.teamsChatsOnly;
+  if (channels && !chats) return txt.teamsChannelsOnly;
+  return null;
+}
+
 /** What the agent gets from a service, in a sentence. */
-function gets(provider: ProviderId, service: Service): ReactNode {
+function gets(
+  provider: ProviderId,
+  service: Service,
+  grant?: Account["grant"],
+): ReactNode {
+  if (service.id === "teams" && service.access && service.access !== "none") {
+    const half = teamsHalf(grant);
+    const what = service.access === "full" ? txt.teamsFull : txt.teamsRead;
+    return half ? `${what} ${half}` : what;
+  }
   if (service.access === "read" && service.directory)
     return txt.readFolder(<code>{service.directory}</code>);
   // Microsoft files that no earlier sync keeps here are reached on demand.
@@ -719,7 +750,9 @@ export function AccountCard({
           </span>
           <div>
             <span className="ig-rn">{serviceName(account.provider, s.id)}</span>
-            <span className="ig-meta">{gets(account.provider, s)}</span>
+            <span className="ig-meta">
+              {gets(account.provider, s, account.grant)}
+            </span>
             {s.progress &&
               !(
                 s.state === "sync_failed" && s.progress.phase === "inventory"
@@ -780,7 +813,9 @@ export function AccountCard({
       ))}
       {filesOnly(account) ? (
         <p className="ig-meta ig-offnote" data-testid="integration-files-only">
-          {txt.org.guestOff}
+          {account.services.some((s) => s.id === "teams")
+            ? txt.org.guestOff
+            : txt.org.guestOffTeams}
         </p>
       ) : null}
       {account.grant ? <GrantList grant={account.grant} /> : null}

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { AppChange, IntegrationApps } from "../app/serverIntegrations";
 import { MicrosoftOrganisationsDialog } from "./MicrosoftOrganisations";
@@ -98,4 +104,30 @@ it("lets the list be read but not changed while browser setup is off or root's l
       expect(b.hasAttribute("disabled")).toBe(false);
     unmount();
   }
+});
+
+it("asks for Teams messages in the approval links unless the administrator unticks it", () => {
+  setup(page(), { kind: "uncertain" });
+  fireEvent.click(screen.getByTestId(`mo-consent-open-${one}`));
+  const scopes = () => {
+    const link = /https:\/\/login\.microsoftonline\.com\/\S+/.exec(
+      screen.getByTestId("mo-message").textContent ?? "",
+    )?.[0];
+    return new URL(link ?? "https://invalid.test").searchParams
+      .get("scope")
+      ?.split(" ");
+  };
+  expect(scopes()).toEqual(
+    expect.arrayContaining(["Chat.Read", "ChannelMessage.Read.All"]),
+  );
+  fireEvent.click(within(screen.getByTestId("mo-teams")).getByRole("checkbox"));
+  const without = scopes() ?? [];
+  expect(without).toContain("Mail.Send");
+  for (const s of [
+    "Chat.Read",
+    "ChannelMessage.Read.All",
+    "ChatMessage.Send",
+    "ChannelMessage.Send",
+  ])
+    expect(without).not.toContain(s);
 });
