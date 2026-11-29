@@ -395,3 +395,160 @@ about one read, not seconds, while agents work.
   the second between that read and the snapshot, when an unchanged file
   could keep the older daemon's projection until it changes or the window
   is evicted.
+
+## Fixes 3–4
+
+Landed on this branch: fix 4 (taskfleet enrichment) and fix 3 (one cheap
+pass over image data). All four approved fixes are now in; fix 5 waits for
+its design note.
+
+### What changed
+
+**Fix 4, daemon.** `readProcessSpinoffs` remembers each row it projected for
+a run that is *settled*: ended (`done`, `failed`, `cancelled`) and reported
+by `run show` with no retained-work observation at all, which taskfleet
+does only after verifying that neither branch nor worktree exists. Taskfleet
+refuses to merge, salvage or resume such a run, and without a branch its
+`landed` comes from the recorded merge report, so the reply cannot change. The memory is keyed by home,
+parent conversation and run id, holds only the projected row, is cleared
+when it reaches 4096 rows and is lost with the daemon. Runs that are live or
+keep work are read every time, now up to four at once within the same
+500 ms budget, in the order the event names them. The same function serves
+the process inventory, which benefits the same way.
+
+**Fix 4, web and contract.** `revalidates()` in `conversationPager.ts`
+offers `if_revision` for a page with taskfleet runs when every run id of
+every process event has a spinoff row in that event that merged (status
+`done`, `landed`, state `merged`, `preserved: false`). A merged row's label
+does not depend on kept work. A run missing from the event (taskfleet did not
+answer in time), a live run, or an ended run that did not merge still makes
+the page read in full. The `native_revision` description in
+`contracts/v1/history.schema.json` says so. No field was added: the page
+bytes are unchanged.
+
+**Fix 3, daemon.** `slimNativeLine` (`history_slim_linux.go`) scans a
+record once and replaces the `data` string of every object whose `type` is
+`"image"` with its decoded size as a number. Every decode of the window read
+(`nativeWindow`) and the whole-file read (`decodeNativeStream`) then works on
+the slim record: the header (`type`/`id`/`parentId`), the entry, and all the
+block, text, reply and shared projections. `nativeBlocks` takes an image's
+size from the number when `nativeEntry.slim` is set. A content (block) read
+still keeps the original line, because it serves the picture itself. The
+scan leaves the record untouched whenever it cannot decide as encoding/json
+would: an escaped key, a key matching `type`/`data` only case-insensitively,
+an escaped type, image data that is not a string or is not a valid JSON
+string, a second `type` member (encoding/json keeps a string when a later
+duplicate is `null`), or a malformed record. Strings are skipped with
+`bytes.IndexByte`, keeping the closing quote's position across escapes so
+an escape-heavy text costs one pass. `reverseLines` finds newlines with
+`bytes.LastIndexByte`.
+
+### Measurements
+
+`BenchmarkNativeWindowImageTail` (`history_slim_golden_linux_test.go`): a
+synthetic 30 MB session of 110 tool-heavy turns, each with a 200 KB
+screenshot in a tool result, some pictures in prompts and extension
+messages; a 100-message tail read. The "before" reader is the same benchmark
+run in a checkout of the commit before fix 3. Same host, load average 4–7,
+`-benchtime 20x`, two runs each, after the review fixes:
+
+| reader | time per read | ms/MB of file | allocated |
+|---|---|---|---|
+| before (decode every record whole) | 256–259 ms | 8.5 | 158 MB |
+| after (slim records) | 44–46 ms | 1.4–1.5 | 38 MB |
+
+About 0.35 ms/MB of what remains is the SHA-256 for `native_revision`, which
+fix 2 needs; the rest is reading the bytes and the one scan. The analysis
+measured the old reader at about 20 ms/MB on the pilot installation's busier
+host; the same ratio puts the 48 MB conversation near 0.15 s and the 11 MB
+one near 40 ms.
+
+Fix 4 on this host: `taskfleet run show` costs about 7 ms per run quiet
+(32 runs ≈ 0.2 s, sequentially); under load that is what ran out the
+500 ms budget. After the first read, a conductor page whose runs have
+landed starts no subprocess, and a held page of such a conversation now
+revalidates with a 304 like any other.
+
+### Tests
+
+- `TestHistoryReadsMatchTheWholeRecordGolden`: page, small page, before
+  page, content read, tail and whole-file reads of synthetic sessions with
+  screenshots, tool-heavy turns, a branch, odd image records, a torn final
+  record and a broken record. `testdata/history-slim-golden.json` was
+  written by the previous reader (per entry: key, kind, page bytes length and
+  hash); the new reader gives the same bytes.
+- `TestSlimNativeLineKeepsTheProjection` and `FuzzSlimNativeLine`: for each
+  record, the slim record is valid exactly when the original is and projects
+  to the same entry (also `full`, skill, shared-conversation marks and the
+  header). Fuzzed for 2 + 2.5 minutes (about 1.5 million inputs) without a
+  finding after the review fixes; the review's duplicate-`type: null`
+  record is in the corpus and fails without the guard.
+- `TestProcessTaskfleetRemembersSettledRuns`: a settled run is read once;
+  live runs, kept runs and a run whose branch could not be checked (an
+  observation with both flags false) every time; order kept; another
+  conversation never takes a remembered row.
+- Web unit: `revalidates a page whose taskfleet runs all merged, and no
+  other` (merged, no runs; failed, unmerged, running, kept, missing
+  `preserved`, missing row, missing event list, a second unanswered run).
+
+### Review
+
+Independent `/llm-review` (gpt-6-astra as finder, claude-fable-5-2 as
+verifier probing the fixed code), then `/assess-findings`: four confirmed
+findings, all fixed on this branch: a duplicate `type: null` that changed an
+image projection, an unverifiable taskfleet observation remembered and
+revalidated as settled, and two quadratic paths in the scan (many escapes in
+one string, many images in one record; now linear: 80 000 escapes 0.6 ms,
+80 000 images 6.6 ms). The verifier's own 3.9-million-record differential
+found no other difference. Its one residual, not made concrete: a deleted
+branch name recreated by hand could flip `landed` on a remembered row
+until the daemon restarts.
+
+### How to confirm after the next release
+
+Open a conversation whose recent turns hold many screenshots: it should
+open in a fraction of a second also when not held. Open a conductor
+conversation that started many workers, switch away and back: the daemon
+log should show its history read as a short 304 rather than a read near
+500 ms. Reads of 500–549 ms should no longer cluster in the daemon log.
+
+### Decisions for later review
+
+- **Remember settled runs, not "list once and match".** `taskfleet run list`
+  carries neither `landed` nor `preserved_work`, nor the resident and open
+  ask state that the row's `state` needs, and on a large account it costs
+  more (about 90 ms and 3.5 MB here) than a few `run show` calls. So a list
+  could not replace the per-run reads. Alternative: a per-page list plus
+  shows for terminal runs; it would add a call without removing one.
+- **"Terminal" alone is not settled.** A failed or done run that still keeps
+  its branch or worktree can be salvaged or merged and change its row, so it
+  is read every time. Neither is `preserved: false` enough: taskfleet reports
+  an unverifiable observation with both flags false when a branch probe
+  fails (the review found this), so only a reply with no observation counts.
+- **The browser revalidates only merged runs.** It cannot see whether a
+  `preserved: false` row stood on an unverifiable observation, so an ended,
+  unmerged run might later show kept work. A merged row's label does not
+  depend on kept work. Conductor pages are mostly merged runs; a page with a
+  failed or cancelled run is read in full, which the daemon's memory keeps
+  cheap. The remaining gap: someone committing by hand to a merged worker's
+  branch while taskfleet could not check it; the held page then shows
+  "merged" until the conversation's file changes.
+- **Run state is not folded into `native_revision`.** The revision is the
+  file's hash and binds block reads and continuations to the file; mixing
+  taskfleet state in would change its meaning everywhere. Instead the
+  browser revalidates only pages whose runs are all settled, which it can
+  see from the page, so the 304 cannot hide a change.
+- **Unsettled runs are read four at a time.** It keeps a first read of a
+  conductor page within the budget; four short subprocesses at once are not
+  a load worth limiting further.
+- **The projections were not merged into one decode.** After the image data
+  is gone, the remaining decodes of a record cost a few percent of the read
+  (encoding/json about 5 % of CPU in the benchmark). Merging the block,
+  text, reply and fifteen-odd notice projections into one decode would touch
+  every projection for little gain and more risk on every read path. A tail
+  of very large text tool outputs still pays several decodes per record;
+  that is the place to look if one turns up slow.
+- **The slim marker is a number in place of the string, flagged on the
+  entry.** An in-band marker that a real record could also contain would
+  misreport a size; the flag makes the number mean a size only in records
+  the scan produced, where every image's data was replaced.
