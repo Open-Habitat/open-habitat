@@ -69,3 +69,120 @@ Marimba ja Tunnus puu muuttuvat lähes samaksi duurisoinnuksi.
    tasolla. Kuuntele erityisesti läppärin omista kaiuttimista.
 3. Saavatko puiset äänet (Marimba, Tunnus puu) jäädä lämpimiksi, vai
    pitäisikö niidenkin kirkastua?
+
+# Kierros 2: mitattu macOS:n järjestelmä­ääniä vasten
+
+Kierros on hakemistossa
+`design-system/prototypes/rounds/2026-11-29-aanet-laatu-2/`. Rakennus:
+`node design-system/prototypes/rounds/2026-11-29-aanet-laatu-2/build.mjs`,
+joka kirjoittaa `design-system/prototypes/dist/2026-11-29-aanet-laatu-2/offline.html`:n.
+Mittaukset ja perustelut ovat [research.md](research.md):n osiossa
+"Round 2".
+
+## Mitä mittaus näytti
+
+Mittasin Macilla 14 järjestelmä­ääntä samalla skriptillä kuin omamme.
+Macilta tuotiin vain luvut. Glass on matala ja kirkas yhtä aikaa:
+
+- G4-perussävel (390 Hz), jonka yläpuolella on vain harvoja korkeita
+  osasäveliä 2–15 kHz:ssä.
+- Osasävelet soivat noin sekunnin, yhtä pitkään kuin perussävel.
+- Iskun hetkellä kuuluu 8 kHz:n napsahdus.
+- Perussävel paisuu huippuunsa vasta 90 ms:ssa.
+
+Meidän äänemme ovat oktaavin korkeammalla, niiden kirkkaus sammuu ensin,
+iskussa ei ole napsahdusta, ja ne ovat sävelmiä. Kierros 1 nosti
+rekisteriä entisestään, joten se meni yhdessä tärkeimmistä asioista
+väärään suuntaan.
+
+## Suunnat
+
+Akseli: kuinka paljon mitatusta rakenteesta äänemme ottavat. Jokainen
+suunta lisää edellisen päälle.
+
+- **A Matala ja soiva:** samat eleet oktaavia matalammalta, ja
+  yläsävelet soivat lähes yhtä pitkään kuin perussävel. Isku on kuiva ja
+  keskellä, jälkikaiku leveä.
+- **B Isku ja kukinta:** lisäksi kirkas napsahdus iskun hetkellä
+  (esineen korkeimmat moodit, ohi 10–30 ms:ssa), ja perussävel paisuu
+  esiin noin 70 ms:ssa.
+- **C Yksi isku:** B yhtenä tapahtumana, vain äänen pääsävel. Äänet
+  erottuvat esineestä ja sävelkorkeudesta.
+
+Jokaisen rivin alla on lähimmän vertailuäänen (Glass, Ping tai Pop)
+mitatut luvut ja kuvaajat nykyisen äänen ja ehdotuksen rinnalla.
+Vertailuäänen ääntä sivulla ei ole.
+
+## Suositus
+
+**B Isku ja kukinta.** Se korjaa neljä viidestä mitatusta erosta ja
+pitää jokaisen äänen eleen. Työtilojen äänet erottuvat siis toisistaan,
+ja Tunnus puu on yhä Habitatin aihe. C korjaa myös viidennen, mutta
+kymmenen yksittäistä iskua samassa rekisterissä erottuu huonommin, ja
+aihe katoaa.
+
+## Todisteet
+
+- `check.mjs` meni läpi 1949 tarkistuksella. Kaikki 80 renderöintiä
+  ovat −17 ±0,3 LUFS:n sisällä, true peak on alle −2,9 dBFS, mikään
+  näyte ei leikkaannu, ja viimeiset 50 ms ovat alle −50 dBFS.
+- Joka suunta tekee sen, mitä sen rivi lupaa:
+  - A ja B pitävät iskujen määrän.
+  - C lyö kerran.
+  - A ja B ovat sävelellisissä äänissä vähintään 10 puolisävelaskelta
+    nykyistä matalammalla, ja C on enintään 700 Hz:ssä.
+  - B:n ja C:n isku on lasissa, jäässä ja putkissa vähintään 1,5 kertaa
+    A:ta kirkkaampi.
+- Mac-mittauksissa on vain lukuja.
+- Sivu tarkistettiin 1440 ja 390 px:n leveydellä Päivä- ja
+  Yö-teemoissa:
+  - kymmenen riviä, 20 aaltomuotoa ja kymmenen tavoitelohkoa, joissa
+    kaikissa on täytetty taulukko ja kaksi kuvaajaa
+  - ▶-painikkeiden vierekkäisyys ja ei vaakavieritystä
+  - klikattuina toisto (sama ääni kuin Noden renderöimä), Vertaa,
+    muiden suuntien painikkeet, pituus, äänenvoimakkuus ja Soita kaikki
+  - Lasien taulukon luvut ovat samat kuin Noden mittaamat.
+  - Konsoli pysyi puhtaana, eikä sivu tehnyt ulkoisia pyyntöjä.
+- Ruutukaappaukset: `/var/tmp/agent-keep/attention-sounds-quality/round-2-check/`
+  (Habitatin ulkopuolella, ei repossa).
+- Äänet arvioitiin mittaamalla, ei korvalla. Ratkaisu tehdään
+  kuuntelemalla.
+
+## Päätökset myöhempää katselmointia varten
+
+- **Mittaus Macilla, vain luvut.** Mittauskoodi lähetettiin Macille
+  väliaikaiseen hakemistoon, joka poistettiin, ja ffmpeg purki äänet
+  putkeen. Repoon tuli vain `macos-measurements.json` (luvut sekä 10 ms:n
+  verhokäyrä kuvaajia varten). Vaihtoehto olisi ollut mitata vain Glass
+  ja Ping, mutta 14 äänen joukko näyttää, mikä on yhteistä ja mikä on
+  Glassin omaa.
+- **Ei Glassin kopiota.** Glassin osasävelet ovat harvoja, lähes
+  kokonaislukuisia kerrannaisia (6, 8, 15, 20…). Me pidämme jokaisen
+  esineen omat, epäharmoniset moodit. Otimme rakenteen periaatteet
+  (rekisteri, kestävä kirkkaus, napsahdus, kukinta), emme sen sävyä.
+  Siksi B:n lasin napsahdus jää 5,6–6 kHz:iin Glassin 8,4 kHz:n sijaan.
+- **Vertailuäänet riveittäin:** Glass lasille, jäälle, putkille ja
+  kulholle, Ping kalimballe, puille ja vibrafonille, Pop pisaralle ja
+  kuplille. Vaihtoehto oli Glass kaikille, mutta puu ja vesi eivät ole
+  lasia.
+- **"Kirkkaus kestää" -luku** on yli 2 kHz:n osuus 0,3–0,8 s iskun
+  jälkeen. Yläsävelten T60-suhdetta ei voi lukea moni-iskuisista
+  äänistä, koska seuraava isku katkaisee osasävelen jäljen. Suhde
+  ilmoitetaan research.md:ssä yksittäisille iskuille ja nykyisille
+  resepteille suoraan niiden luvuista.
+- **Äänekkyys pysyy ennallaan** (−17 LUFS, huippu enintään −3 dBFS).
+  Glass on −22,6 LUFS, ja meidän äänemme soivat oletuksena 70 %:n
+  voimakkuudella noin −23 LUFS:ssa, joten äänekkyys ei ole vika.
+- **Kulho pysyy G4:ssä, pisarat laskevat 7 ja kuplat 2
+  puolisävelaskelta.** Niiden rekisteri oli jo lähellä vertailua.
+- **Pituudet ovat 0,8 ja 1,6 s** kuten kierroksella 1.
+
+## Kysymykset Jarille
+
+1. Mikä suunta: suosittelemani B, vai A tai C?
+2. Kuulostaako oktaavia matalampi rekisteri huomioääneltä vai liian
+   raskaalta, erityisesti puisissa äänissä (Marimba, Tunnus puu)?
+3. Onko B:n napsahdus läppärin kaiuttimista miellyttävä kilahdus vai
+   terävä naksahdus?
+4. Jos C:n yksi isku miellyttää eniten, saako Tunnus puu silti jäädä
+   kaksisäveliseksi aiheeksi?

@@ -1,5 +1,9 @@
 # Why our attention sounds fall short of a reference system sound
 
+Round 2 (below, "Round 2: measured against the macOS system sounds")
+replaces round 1's reference section: the macOS sounds have now been
+measured, and they show that round 1 moved our register the wrong way.
+
 ## Tiivistelmä Jarille
 
 Mittasin kaikki kymmenen huomioääntä molemmissa pituuksissa skriptillä
@@ -226,3 +230,174 @@ to return to 6.5 kHz.
 [material]: https://m2.material.io/design/sound/applying-sound-to-ui.html
 [hig]: https://developer.apple.com/design/human-interface-guidelines/playing-audio
 [bs1770]: https://www.itu.int/rec/R-REC-BS.1770
+
+## Round 2: measured against the macOS system sounds
+
+### Tiivistelmä Jarille
+
+Mittasin kotitalouden Macilla 14 macOS-järjestelmä­ääntä samalla
+skriptillä kuin omamme. Macilta tuotiin vain luvut, ei ääntä. Glass ja
+Ping eroavat meidän äänistämme viidellä tavalla, ja kierros 1 korjasi
+niistä vain osan:
+
+1. **Rekisteri.** Glass on G4 (390 Hz) ja Ping C5 (524 Hz). Kaikki
+   mitatut sävelelliset äänet ovat välillä 160–700 Hz (Sosumi 1,1 kHz).
+   Meidän perussävelemme ovat 590–1320 Hz, ja kierros 1 nosti metallin,
+   lasin ja jään vielä 3–7 puolisävelaskelta ylemmäs. Se oli väärä suunta.
+   Glass on yhtä aikaa matala ja kirkas: matala runko ja harvat, korkeat
+   osasävelet.
+2. **Kirkkaus kestää.** Glassin 6× ja 8× osasävelet (2,3 ja 3,1 kHz)
+   soivat yhtä pitkään kuin perussävel (T60 1,0–1,1 s, perussävel 0,9 s),
+   ja 0,3–0,8 s iskun jälkeen yli 2 kHz:n osuus on yhä −10 dB. Meidän
+   resepteissämme yläsävelet vaimenevat 2–10 kertaa perussäveltä
+   nopeammin. Kalimbassa, Marimbassa, Vibrafonissa, Tunnus puussa ja
+   Kulhossa sama osuus on −58…−83 dB.
+3. **Isku.** Glassin ensimmäisen 20 ms:n painopiste on 8,4 kHz: kirkas
+   napsahdus 11–15 kHz:n osasävelistä, joka on ohi 50 ms:ssa. Meidän
+   painopisteemme on iskun hetkelläkin perussävelessä (390–1380 Hz).
+4. **Kukinta.** Glassin perussävel paisuu huippuunsa vasta noin 90 ms:ssa
+   napsahduksen alla. Ääni alkaa 13 dB huipun alapuolelta. Meillä kaikki
+   alkaa täysillä samalla hetkellä.
+5. **Yksi tapahtuma.** Glass, Ping, Tink ja Submarine ovat yhden sävelen
+   ääniä. Meillä on 2–7 iskun sävelmiä.
+
+Äänekkyys, huiput, puhtaus ja stereokuva eivät ole vika. Glass on
+−22,6 LUFS (meidän äänemme 70 %:n voimakkuudella noin −23). Kohinaa sen
+rungossa on 0,3 %, ja sen L/R-korrelaatio on 0,94 iskussa ja 0,52
+hännässä: kuiva isku keskellä ja leveä jälkikaiku. Meidän äänemme ovat
+lähellä tätä.
+
+Kierroksen 2 suunnat ottavat nämä rakenteet käyttöön yksi kerrallaan:
+**A** rekisterin ja kestävän kirkkauden, **B** lisäksi napsahduksen ja
+kukinnan ja **C** lisäksi yhden iskun. Suosittelen B:tä.
+
+### Method
+
+`design-system/prototypes/rounds/2026-11-29-aanet-laatu-2/measure.mjs` is
+one self-contained file (Node, no packages) that measures a stereo 48 kHz
+signal. `remote-measure.sh` sends it to a Mac in a fresh `mktemp -d`.
+There ffmpeg decodes each `/System/Library/Sounds/*.aiff` to raw float
+PCM on a pipe that `measure.mjs` reads. The directory is removed
+afterwards, and only one JSON line of numbers per sound comes back
+(`macos-measurements.json`). No Apple audio was copied or written
+anywhere. `compare.mjs` runs the same `measure.mjs` on production's
+`soundSynth.ts` and on this round's candidate sets. One difference: our
+renders pass their known strike onsets, and a partial is followed only
+until the next strike. The Mac's onsets are detected from energy jumps,
+and for Ping, Submarine and Hero the "strikes" this finds are partly the
+dips of deep beating.
+
+The macOS files are 0.56–2.16 s long, stereo, 48 kHz, 24-bit (Basso…Tink,
+14 sounds).
+
+### The macOS sounds
+
+f0: the main pitch (lowest partial within 20 dB of the top, otherwise
+the median of a 10 ms pitch track). Tick: the spectral centroid of the
+first 20 ms. Bloom: when the fundamental's own envelope peaks. Upper:
+median T60 of the partials above 1.5× ÷ the fundamental's T60, read
+only for single strikes. Late > 2k: the energy share above 2 kHz from
+0.3 to 0.8 s after the onset. Corr: L/R correlation over the first
+100 ms and after the sound has fallen 30 dB.
+
+| Sound | f0 Hz | tick Hz | bloom ms | upper | > 2 kHz dB | late > 2 kHz dB | > 6 kHz dB | T60 s | strikes | corr early / late | LUFS-M | dBTP |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Glass | 390 | 8417 | 90 | 0.80 | −9.7 | −9.8 | −26 | 1.09 | 1 | 0.94 / 0.52 | −22.6 | −13.6 |
+| Ping | 524 | 658 | 0 | – | −14.8 | −20.7 | −57 | 0.50 | (4: beating) | 1.00 / 0.29 | −26.2 | −10.5 |
+| Tink | 697 | 698 | – | – | −57.7 | (silent) | −67 | 0.05 | 1 | 1.00 / – | −24.7 | −8.8 |
+| Submarine | 651 | 641 | 0 | – | −68.1 | −75.9 | −83 | 0.69 | (5: beating) | 0.41 / −0.05 | −21.6 | −8.9 |
+| Sosumi | 1105 | 1506 | 50 | – | −43.9 | −37.4 | −62 | 0.56 | 6 | 1.00 / 0.22 | −24.6 | −13.7 |
+| Hero | 251 | 1893 | 140 | – | −33.0 | −86.2 | −63 | 0.64 | 6 | 0.99 / 0.29 | −18.0 | −5.4 |
+| Funk | 158 | 265 | 45 | – | −39.3 | −70.1 | −57 | 0.70 | 2 | 1.00 / 0.10 | −20.4 | −10.7 |
+| Pop | 656 | 602 | 75 | – | −39.8 | (silent) | −41 | 0.06 | 4 | 1.00 / – | −29.0 | −11.1 |
+| Purr | 791 | 529 | 20 | – | −32.1 | −36.9 | −40 | 0.34 | 3 | 0.45 / 0.44 | −28.6 | −10.7 |
+| Blow | 391 | 391 | 85 | – | −88.2 | −93.3 | −90 | 1.04 | 6 | 0.99 / 0.83 | −18.8 | −10.0 |
+
+Glass in detail, the reference Jari named:
+
+- **Partials of the strike** (dB under the strongest, T60, beating
+  peak-to-peak): 390 Hz 0 dB, T60 0.92 s, peaks at 90 ms, beats 8 dB at
+  4 Hz; 2347 Hz (×6.0) −22 dB, 1.11 s; 3135 Hz (×8.0) −18 dB, 1.04 s;
+  5848 Hz (×15) −29 dB, 0.74 s; 7807 Hz (×20) −27 dB, 0.53 s; 10990 Hz
+  (×28) −28 dB, 0.42 s; 14667 Hz (×38) −27 dB, 0.33 s. Faint sidebands
+  at 304 and 438 Hz (−45 dB). The partials sit near integer ratios but
+  sparsely (6, 8, 15, 20…), with nothing between 0.5 and 2 kHz: octave
+  bands 500 Hz 0 dB, 1 kHz −47, 2 kHz −16, 4 kHz −11, 8 kHz −24,
+  16 kHz −32.
+- **Over time**: the centroid is 8.4 kHz in the first 20 ms, 3.8 kHz at
+  20–50 ms and 0.5–0.9 kHz after that. The envelope starts 13 dB under
+  its peak, reaches it at 90 ms, holds to about 140 ms and falls 77 dB/s
+  to −40 dB, then 38 dB/s, the room. It is audible for 1.17 s.
+- **Purity**: 0.3 % of the energy at 20–300 ms lies outside the partials.
+  The first 8 ms are noise-like (flatness −32 dB, against −55…−88 for the
+  other sounds): that is the tick.
+- **Stereo**: correlation 0.94 for the first 100 ms and 0.52 after −30 dB.
+  The side signal is 12.8 dB under the mid.
+
+Ping: C5 with odd partials, ×3 at −13 dB, ×5 at −18 dB (T60 0.82 s,
+longer than the fundamental's 0.47 s) and ×7 at −30 dB, all beating
+23–38 dB deep at 11–27 Hz. It decays at a constant 47 dB/s and is
+audible for 0.64 s.
+
+### Our sounds by the same measure
+
+Medians over the ten sounds, with the range in brackets. The current
+set is production's `soundSynth.ts`.
+
+| Set / length | f0 Hz | tick Hz | bloom ms | > 2 kHz dB | late > 2 kHz dB | > 6 kHz dB | T60 s | strikes | corr late |
+|---|---|---|---|---|---|---|---|---|---|
+| current short | 797 [195…1316] | 740 [393…1379] | 0 | −43.7 [−63…−16] | −55.4 [−83…−21] | −61 | 0.59 | 3 [1…5] | 0.37 |
+| current long | 797 [195…1317] | 740 [393…1383] | 0 | −46.2 [−62…−18] | −44.1 [−73…−18] | −67 | 1.08 | 3 [1…7] | 0.28 |
+| A long | 493 [294…691] | 505 [376…754] | 0 | −21.5 [−43…−16] | −23.9 [−45…−16] | −54 | 1.34 | 3 [1…5] | 0.15 |
+| B long | 494 [294…691] | 858 [417…5992] | 35 [0…160] | −28.5 [−43…−20] | −33.0 [−45…−21] | −50 | 1.13 | 3 [1…5] | 0.05 |
+| C long | 494 [349…627] | 743 [472…3353] | 50 [0…165] | −31.7 [−52…−19] | −35.9 [−52…−21] | −54 | 1.16 | 1 | 0.33 |
+
+The current set's "upper" ratio cannot be read from its renders, because
+a later strike cuts each partial's track short. The recipes give it
+directly: the first upper mode's decay time is 0.1 (tine), 0.17 (bar),
+0.23 (vibraphone), 0.38–0.43 (ice, tube, glass) and 0.56 (bowl) of the
+fundamental's, and the higher modes 0.03–0.28. Glass's partials are
+0.6–1.2. Round 1 B's single-strike Kulho reads 0.89, and this round's C
+reads 0.64–1.08 (median 0.75).
+
+### What ours lack, and what round 1 did about it
+
+| Measured gap | Glass / Ping | Current | Round 1 B | Round 2 |
+|---|---|---|---|---|
+| Register | 390 / 524 Hz | 590–1320 Hz | raised 3–7 semitones (1046–1760 Hz) | an octave down: 294–691 Hz (C: 349–727) |
+| Brightness lasts | late > 2 kHz −10 / −21 dB | −58…−83 dB for 5 of 10 | opened the top, but on a higher, thinner fundamental | upper modes decay as tau·ratio^−0.15 (wood ^−0.5): late > 2 kHz −16…−52 dB |
+| Strike tick | 8.4 kHz in 0–20 ms | on the fundamental | none | B, C: the object's two highest modes at 10–22 ms decay plus a 1 ms click above 5 kHz: glass 3.4–6 kHz, ice 1.5–2.6, tubes 1.6–3.2, wood 0.4–0.7 kHz |
+| Bloom | fundamental peaks at 90 ms | at once | none | B, C: the fundamental rises with tau 20–70 ms and peaks at 15–160 ms |
+| One event | Glass, Ping, Tink, Submarine | 2–7 strikes | at most 3 | C only |
+
+### Round 2 candidates
+
+`design-system/prototypes/rounds/2026-11-29-aanet-laatu-2/` (our own
+modal synthesis in `candidates.mjs`, no samples). It shows the current
+set beside one candidate set, and under every row the nearest reference's
+measured numbers and plots: Glass for glass, ice, tubes and the bowl, Ping
+for the tine, bars and vibraphone, Pop for drops and bubbles. One axis,
+how much of the measured structure the sounds take on, cumulatively:
+
+- **A Matala ja soiva**: the production gestures an octave lower (drops
+  7 semitones, bubbles 2, the bowl stays at G4). The upper modes ring
+  almost as long as the fundamental. A dry, near-centred strike, a wide
+  decorrelated tail, no damping curve, no octave-below mode, no body box.
+- **B Isku ja kukinta**: A plus the strike tick and the bloom.
+- **C Yksi isku**: B with only each sound's main note.
+
+All renders are −17 ±0.3 LUFS-M with true peaks under −2.9 dBFS
+(`check.mjs`, 1949 checks).
+
+**Recommendation: B.** It closes four of the five gaps and keeps each
+sound's gesture, so per-workspace sounds stay distinguishable and Tunnus
+puu stays the motif. C closes the fifth too, but ten single strikes in one
+register are harder to tell apart, and the motif disappears. A shows how
+much the register and the lasting brightness do on their own.
+
+**What the numbers do not settle.** Glass's 0–20 ms is brighter (8.4 kHz)
+than any of ours (B's glass reaches 5.6–6 kHz). Its partials are sparse
+near-harmonics, while ours keep each object's own inharmonic modes, on
+purpose: copying Glass's partial pattern would make a Glass imitation,
+not our glass. Whether the octave-lower wood still reads as light enough
+for an alert is a listening question.
