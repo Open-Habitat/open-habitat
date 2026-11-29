@@ -6,14 +6,32 @@ import { type HistoryPage, readHistory } from "./history";
  * still bounds a page by entries and bytes. */
 export const historyPageMessages = 100;
 
+const nativeRevision = /^[A-Za-z0-9_-]{24}$/;
+
+/** Whether a held newest page can be revalidated instead of read again: its
+ * process events carry no taskfleet runs, whose state the daemon reads
+ * outside the native file. */
+export function revalidates(page: HistoryPage): boolean {
+  return (
+    nativeRevision.test(page.native_revision) &&
+    !page.entries.some((entry) =>
+      entry.blocks?.some((block) => block.process_event?.run_ids.length),
+    )
+  );
+}
+
 /** Network-only pager. The consumer owns the contiguous window and scroll position. */
 export class ConversationPager {
   private readonly pending = new Map<AbortController, string>();
 
+  /** `held` is the newest page the window holds, read from the tail. The
+   * daemon answers 304 while the native file is unchanged since it was
+   * read, and the held page is then the page. */
   private async page(
     id: string,
     before: string | undefined,
     signal?: AbortSignal,
+    held?: HistoryPage,
   ): Promise<HistoryPage> {
     const controller = new AbortController();
     this.pending.set(controller, id);
@@ -25,6 +43,11 @@ export class ConversationPager {
         messages: String(historyPageMessages),
       });
       if (before !== undefined) query.set("before", before);
+      const conditional =
+        before === undefined && held?.agent_id === id && revalidates(held)
+          ? held
+          : undefined;
+      if (conditional) query.set("if_revision", conditional.native_revision);
       const response = await fetch(
         `/api/v1/agents/${encodeURIComponent(id).replace("%3A", ":")}/history?${query}`,
         {
@@ -34,6 +57,10 @@ export class ConversationPager {
         },
       );
       if (response.status === 404) throw new Error("history_missing");
+      if (response.status === 304) {
+        if (!conditional) throw new Error("invalid page");
+        return conditional;
+      }
       const value = await readHistory(response);
       if (
         !("entries" in value) ||
@@ -54,8 +81,12 @@ export class ConversationPager {
     }
   }
 
-  tail(id: string, signal?: AbortSignal): Promise<HistoryPage> {
-    return this.page(id, undefined, signal);
+  tail(
+    id: string,
+    signal?: AbortSignal,
+    held?: HistoryPage,
+  ): Promise<HistoryPage> {
+    return this.page(id, undefined, signal, held);
   }
 
   /** A lost boundary never authorizes joining disjoint pages: reload the tail. */
@@ -74,13 +105,19 @@ export class ConversationPager {
     heldKeys: ReadonlySet<string>,
     maxPages: number,
     signal?: AbortSignal,
+    held?: HistoryPage,
   ): Promise<{ pages: HistoryPage[]; met: boolean }> {
     if (!Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 100)
       throw new Error("invalid page bound");
     const pages: HistoryPage[] = [];
     let cursor: string | undefined;
     for (let i = 0; i < maxPages; i++) {
-      const page = await this.page(id, cursor, signal);
+      const page = await this.page(
+        id,
+        cursor,
+        signal,
+        cursor === undefined ? held : undefined,
+      );
       if (!page.boundary_found)
         return { pages: [await this.tail(id, signal)], met: false };
       pages.push(page);

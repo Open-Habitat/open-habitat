@@ -324,7 +324,10 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 		w.Header().Set("Content-Type", typ)
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	// A conditional history read's 304 has no body to measure.
+	if res.StatusCode != http.StatusNotModified {
+		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	}
 	w.WriteHeader(res.StatusCode)
 	_, _ = w.Write(data)
 }

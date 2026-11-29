@@ -54,6 +54,43 @@ func readNativeTail(path string, uid int, limit int) nativeSession {
 	return settleNativeWindow(func() nativeSession { return nativeWindow(path, uid, "", limit, 0, "", false) })
 }
 
+// unchangedNativeRevision reports whether the native file still has the
+// revision a page was read at, without parsing it: the same owner, open and
+// hash checks as nativeWindow, over the same bytes. A file that ends inside a
+// record is never unchanged here: whether that record is still being written
+// or was cut by a full quota is decided by a full read.
+func unchangedNativeRevision(path string, uid int, revision string) bool {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() < 1 {
+		return false
+	}
+	if uid >= 0 {
+		owner, ok := fileOwner(info)
+		if !ok || owner != uid {
+			return false
+		}
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	opened, err := f.Stat()
+	if err != nil || !os.SameFile(info, opened) {
+		return false
+	}
+	size := info.Size()
+	var last [1]byte
+	if _, err := f.ReadAt(last[:], size-1); err != nil || last[0] != '\n' {
+		return false
+	}
+	hash := sha256.New()
+	if _, err = io.CopyN(hash, f, size); err != nil {
+		return false
+	}
+	return base64.RawURLEncoding.EncodeToString(hash.Sum(nil)[:18]) == revision
+}
+
 // nativeWindowReadHook runs after a window read has taken its bytes and before
 // it checks the file again; tests append to the file there.
 var nativeWindowReadHook func()

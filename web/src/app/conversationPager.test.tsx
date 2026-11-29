@@ -27,6 +27,59 @@ function page(
 }
 afterEach(() => vi.unstubAllGlobals());
 describe("conversation pager", () => {
+  it("asks whether the held newest page is still the newest and keeps it on 304", async () => {
+    const revision = "AbCdEfGhIjKlMnOpQrStUvWx";
+    const held = {
+      ...(await page(["c", "d"], false, "c").json()),
+      native_revision: revision,
+    };
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 304 }))
+      .mockResolvedValueOnce(new Response(null, { status: 304 }));
+    vi.stubGlobal("fetch", fetch);
+    const pager = new ConversationPager();
+    // A reconnect stops at the held page: it holds the held keys.
+    const result = await pager.reconnect(
+      id,
+      new Set(["c"]),
+      2,
+      undefined,
+      held,
+    );
+    expect(result).toEqual({ pages: [held], met: true });
+    expect(await pager.tail(id, undefined, held)).toBe(held);
+    for (const [url] of fetch.mock.calls) {
+      const query = new URL(url, "https://host").searchParams;
+      expect(query.get("if_revision")).toBe(revision);
+      expect(query.has("before")).toBe(false);
+    }
+  });
+  it("reads a page with taskfleet runs in full, and refuses a 304 it did not ask for", async () => {
+    const withRuns = {
+      ...(await page(["c"], true).json()),
+      native_revision: "AbCdEfGhIjKlMnOpQrStUvWx",
+    };
+    withRuns.entries[0].blocks = [
+      {
+        type: "process_event",
+        process_event: { run_ids: ["01m8jvsf96gr7qh3mdr9a4yds7"] },
+      },
+    ];
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 304 }));
+    vi.stubGlobal("fetch", fetch);
+    const pager = new ConversationPager();
+    await expect(pager.tail(id, undefined, withRuns)).rejects.toThrow(
+      "invalid page",
+    );
+    await expect(pager.tail(id)).rejects.toThrow("invalid page");
+    for (const [url] of fetch.mock.calls)
+      expect(new URL(url, "https://host").searchParams.has("if_revision")).toBe(
+        false,
+      );
+  });
   it("reads backwards only until the first held key", async () => {
     const fetch = vi
       .fn()

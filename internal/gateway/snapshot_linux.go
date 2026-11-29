@@ -41,8 +41,13 @@ func historyGatewayPath(path string, q url.Values) bool {
 		if len(q) > 3 || (q.Has("after") && (q.Has("before") || q.Has("messages"))) {
 			return false
 		}
+		// if_revision (a tail read's held native_revision) takes the place
+		// of before, so a page read still has at most three parameters.
+		if q.Has("if_revision") && (q.Has("before") || q.Has("after") || !nativeRevision.MatchString(q.Get("if_revision"))) {
+			return false
+		}
 		for k, v := range q {
-			if (k != "after" && k != "before" && k != "limit" && k != "messages") || len(v) != 1 {
+			if (k != "after" && k != "before" && k != "limit" && k != "messages" && k != "if_revision") || len(v) != 1 {
 				return false
 			}
 		}
@@ -66,6 +71,7 @@ var spinoffWorkPath = regexp.MustCompile(`^/api/v1/agents/pi:[0-9a-fA-F-]{36}/sp
 var spinoffRunID = regexp.MustCompile(`^[0-9a-hjkmnp-tv-z]{26}$`)
 var recapPath = regexp.MustCompile(`^/api/v1/agents/pi:[0-9a-fA-F-]{36}/recap$`)
 var contextPath = regexp.MustCompile(`^/api/v1/agents/pi:[0-9a-fA-F-]{36}/context$`)
+var nativeRevision = regexp.MustCompile(`^[A-Za-z0-9_-]{24}$`)
 var historyPath = regexp.MustCompile(`^/api/v1/agents/pi:[0-9a-fA-F-]{36}/history$`)
 var blockReadPath = regexp.MustCompile(`^/api/v1/agents/pi:[0-9a-fA-F-]{36}/entries/[A-Za-z0-9_-]{1,128}/blocks/[0-9]{1,3}$`)
 

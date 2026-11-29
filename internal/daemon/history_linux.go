@@ -615,9 +615,14 @@ func HistoryHandlerWithNativeRoot(cfg transport.Config, trusted func(*http.Reque
 // for twice heavier tool output. The browser rejects a history body over
 // 2 MiB, so the entry budget leaves room for the envelope and separators.
 const historyPageMessages = 200
+
 const historyPageEntries = 1000
 const historyPageBudget = 2<<20 - 128<<10
 const historyBlockBudget = 1 << 20
+
+// nativeRevisionPattern is the shape of a native_revision nativeWindow binds:
+// 18 bytes of SHA-256 in unpadded base64url.
+var nativeRevisionPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{24}$`)
 
 // refuseHistory answers a history read the native source cannot serve now.
 // The wire code is the same for every such refusal; the request record names
@@ -719,10 +724,16 @@ func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, s
 			}
 			q := r.URL.Query()
 			for k := range q {
-				if k != "after" && k != "before" && k != "limit" && k != "messages" {
+				if k != "after" && k != "before" && k != "limit" && k != "messages" && k != "if_revision" {
 					snapshotError(w, 400, "invalid_request")
 					return
 				}
+			}
+			// if_revision is the native_revision of the newest page the
+			// browser holds; only a read from the tail can be unchanged.
+			if q.Has("if_revision") && (len(q["if_revision"]) != 1 || !nativeRevisionPattern.MatchString(q.Get("if_revision")) || q.Has("before") || q.Has("after")) {
+				snapshotError(w, 400, "invalid_request")
+				return
 			}
 			limit := historyPageEntries
 			if q.Has("limit") {
@@ -773,6 +784,17 @@ func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, s
 			if q.Has("before") || !q.Has("after") {
 				if q.Has("before") && (len(q["before"]) != 1 || !entryIDPattern.MatchString(q.Get("before"))) {
 					snapshotError(w, 400, "invalid_request")
+					return
+				}
+				// The file the page was read from is byte for byte the same,
+				// so the page would be too: answer before reading it again.
+				// Parsing an image-heavy tail takes about 20 ms per MB, and a
+				// page held in the browser is read again whenever its
+				// conversation is opened or its history may have changed.
+				if q.Has("if_revision") && unchangedNativeRevision(s.path, cfg.UID, q.Get("if_revision")) {
+					diagnostic.Reason(r.Context(), "unchanged")
+					w.Header().Set("Cache-Control", "no-store")
+					w.WriteHeader(http.StatusNotModified)
 					return
 				}
 				loaded := readNativePageSettled(s.path, cfg.UID, q.Get("before"), limit, messages)

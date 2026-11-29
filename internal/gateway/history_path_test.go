@@ -30,6 +30,11 @@ func TestHistoryGatewayBackwardQuery(t *testing.T) {
 		{"messages=100", true}, {"messages=100&before=native0226", true},
 		{"messages=100&before=a&limit=1000", true}, {"messages=100&after=", false},
 		{"messages=1&messages=2", false}, {"messages=100&before=a&limit=1&extra=x", false},
+		{"messages=100&if_revision=AAAAAAAAAAAAAAAAAAAAAAAA", true},
+		{"messages=100&limit=1000&if_revision=AAAAAAAAAAAAAAAAAAAAAAAA", true},
+		{"messages=100&before=a&if_revision=AAAAAAAAAAAAAAAAAAAAAAAA", false},
+		{"after=&if_revision=AAAAAAAAAAAAAAAAAAAAAAAA", false},
+		{"messages=100&if_revision=short", false},
 	} {
 		q, err := url.ParseQuery(tc.query)
 		if err != nil {
