@@ -5,7 +5,8 @@
 // landing. components/Landing.tsx takes over once the bundle runs.
 // The landing speaks the language of the last load (src/i18n remembers it
 // as nah:language), else the browser's: Finnish for fi*, else English. The
-// texts match text/landing.ts.
+// texts match text/landing.ts. A remembered language that is not bundled
+// (src/i18n/languages.ts) paints in English until its chunk has loaded.
 (() => {
   let language;
   try {
@@ -14,7 +15,9 @@
     /* Storage may be disabled. */
   }
   if (language === "en") language = "en-GB";
-  if (!["fi", "en-US", "en-GB"].includes(language)) {
+  if (language && !["fi", "en-US", "en-GB"].includes(language))
+    language = "en-US";
+  if (!language) {
     const first = navigator.languages?.[0] || navigator.language || "";
     language = /^fi(-|$)/i.test(first)
       ? "fi"

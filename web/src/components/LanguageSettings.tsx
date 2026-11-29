@@ -1,4 +1,5 @@
 import { type LanguageChoice, useText } from "../i18n";
+import { selectableLanguages } from "../i18n/languages";
 import { languageSettingsText } from "../text/languageSettings";
 import { ChoiceMenu } from "./ChoiceMenu";
 import { ControlButton } from "./ControlElements";
@@ -6,20 +7,23 @@ import { ControlButton } from "./ControlElements";
 /** Language names stay recognisable in every interface language. */
 function useLanguageOptions(server = false) {
   const t = useText(languageSettingsText);
-  return [
-    {
-      id: "system",
-      label: t.system,
-      description: server ? t.serverSystemNote : t.systemNote,
-    },
-    { id: "fi", label: "Suomi", description: t.fiNote },
-    { id: "en-US", label: "English (US)", description: t.usNote },
-    { id: "en-GB", label: "English (UK)", description: t.ukNote },
-  ] as const satisfies readonly {
-    id: LanguageChoice;
-    label: string;
-    description: string;
-  }[];
+  const options: { id: LanguageChoice; label: string; description: string }[] =
+    [
+      {
+        id: "system",
+        label: t.system,
+        description: server ? t.serverSystemNote : t.systemNote,
+      },
+    ];
+  for (const language of selectableLanguages) {
+    const note = t.notes[language.tag];
+    options.push({
+      id: language.tag,
+      label: language.autonym,
+      description: (language.status as string) === "beta" ? t.beta(note) : note,
+    });
+  }
+  return options;
 }
 
 /** The person's own interface language: a row in Settings › Ulkoasu. */

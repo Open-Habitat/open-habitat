@@ -14,7 +14,11 @@ const allowed: Record<string, { texts: readonly string[] | "*"; why: string }> =
       texts: "*",
       why: "the Finnish half of the settings index (English in text/settingsIndex.ts) and its bilingual search words",
     },
-    "components/LanguageSettings.tsx": {
+    "i18n/pseudo.ts": {
+      texts: ["ö", "Ö"],
+      why: "accented letters of the pseudo-locale, not Finnish",
+    },
+    "i18n/languages.ts": {
       texts: ["Suomi"],
       why: "language endonym stays recognisable in every interface language",
     },

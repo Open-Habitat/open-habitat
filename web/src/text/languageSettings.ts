@@ -1,16 +1,23 @@
-import { catalog } from "../i18n";
+import { catalog, type SelectableLanguage } from "../i18n";
 
 // The language rows of Settings: the person's own choice and the server's
-// default. A language's own name is always written in that language.
+// default. A language's own name is always written in that language
+// (i18n/languages.ts); its note here is in the interface's language, and a
+// language added there is a compile error here until it has a note.
 const fi = {
   label: "Kieli",
   desc: "Käyttöliittymän kieli. Koskee kaikkia laitteitasi. Järjestelmä seuraa palvelimen oletusta ja sen jälkeen selaimen kieltä.",
   system: "Järjestelmä",
   systemNote: "Palvelimen oletus, sitten selaimen kieli.",
   serverSystemNote: "Seuraa kunkin selaimen kieltä.",
-  fiNote: "Suomenkielinen käyttöliittymä.",
-  usNote: "Amerikanenglannin kirjoitusasu ja lukumuodot.",
-  ukNote: "Brittienglannin kirjoitusasu ja lukumuodot.",
+  notes: {
+    fi: "Suomenkielinen käyttöliittymä.",
+    "en-US": "Amerikanenglannin kirjoitusasu ja lukumuodot.",
+    "en-GB": "Brittienglannin kirjoitusasu ja lukumuodot.",
+  } satisfies Record<SelectableLanguage, string>,
+  /** A language whose messages native speakers have not yet reviewed. */
+  beta: (note: string) =>
+    `${note} Beta: tekoälyn luonnos, natiivitarkastus kesken.`,
   error:
     "Kielivalintaa ei voitu vahvistaa. Lue tallennettu valinta uudelleen ennen uutta yritystä.",
   reload: "Lue tallennettu valinta",
@@ -26,9 +33,12 @@ export const languageSettingsText = catalog(fi, {
   system: "System",
   systemNote: "Server default, then browser language.",
   serverSystemNote: "Follow each browser's language.",
-  fiNote: "Finnish interface.",
-  usNote: "US English spelling and number formats.",
-  ukNote: "UK English spelling and number formats.",
+  notes: {
+    fi: "Finnish interface.",
+    "en-US": "US English spelling and number formats.",
+    "en-GB": "UK English spelling and number formats.",
+  },
+  beta: (note) => `${note} Beta: an AI draft, native review in progress.`,
   error:
     "The language choice could not be confirmed. Read the saved choice again before trying again.",
   reload: "Read the saved choice",

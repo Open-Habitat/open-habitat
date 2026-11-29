@@ -4,13 +4,17 @@ import { MemoryRouter } from "react-router";
 import "../../design-system/styles.css";
 import "../src/app.css";
 import { isLanguageChoice, setPersonalLanguage } from "../src/i18n";
+import { selectableLanguages } from "../src/i18n/languages";
 
 const preview: Preview = {
   globalTypes: {
     language: {
       description: "Käyttöliittymän kieli / Interface language",
       defaultValue: "fi",
-      toolbar: { icon: "globe", items: ["fi", "en-US", "en-GB"] },
+      toolbar: {
+        icon: "globe",
+        items: selectableLanguages.map((l) => l.tag),
+      },
     },
     theme: {
       description: "Tuotantoteema",

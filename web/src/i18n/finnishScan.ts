@@ -65,6 +65,8 @@ export function finnishWords(textDir: string) {
   const fi = new Set<string>();
   const en = new Set<string>();
   for (const name of readdirSync(textDir)) {
+    // Further languages (locales/) and TRANSLATING.md are not catalogs.
+    if (!/\.tsx?$/.test(name)) continue;
     const file = join(textDir, name);
     const program = parse(file, readFileSync(file, "utf8"));
     const declarations = (program.body as Node[]).flatMap((s) =>

@@ -1,0 +1,117 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { shownSettingsSections } from "../app/settingsIndex";
+import { v1LanguageChoices } from "../contracts/v1.generated";
+import { factsText } from "../text/facts";
+import { languageSettingsText } from "../text/languageSettings";
+import {
+  type Catalog,
+  catalog,
+  currentLanguage,
+  isLanguageChoice,
+  languageChoices,
+  loadLanguage,
+  locale,
+  plural,
+  resetLanguageForTests,
+  textNow,
+} from ".";
+import { languages } from "./languages";
+
+afterEach(() => {
+  resetLanguageForTests("fi");
+  localStorage.clear();
+});
+
+it("offers exactly the languages the contract accepts, and never the pseudo-locale", () => {
+  // The contract also accepts the legacy alias en, which is not offered.
+  expect([...languageChoices, "en"].sort()).toEqual(
+    [...v1LanguageChoices].sort(),
+  );
+  expect(isLanguageChoice("en-XA")).toBe(false);
+  for (const l of languages)
+    expect(isLanguageChoice(l.tag)).toBe(l.source !== "pseudo");
+});
+
+it("falls back to other when a language's rule picks a form it does not need", () => {
+  // Chinese writes only other; Finnish here gives only other as well.
+  expect(plural("fi", 1, { other: "tiedostoa" })).toBe("tiedostoa");
+  expect(plural("en-US", 1, { one: "file", other: "files" })).toBe("file");
+  expect(plural("en-US", 0, { one: "file", other: "files" })).toBe("files");
+});
+
+const catalogs = Object.values(
+  import.meta.glob<Record<string, unknown>>("../text/*.{ts,tsx}", {
+    eager: true,
+  }),
+).flatMap((exports) =>
+  Object.values(exports).filter(
+    (v): v is Catalog<object> =>
+      !!v && typeof v === "object" && "fi" in v && "en-US" in v,
+  ),
+);
+
+function shape(value: unknown): unknown {
+  if (typeof value === "function") return "function";
+  if (Array.isArray(value)) return value.map(shape);
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k, shape(v)]),
+    );
+  return typeof value;
+}
+
+it("generates the pseudo-locale for every catalog, with US English's shape", async () => {
+  await loadLanguage("en-XA");
+  expect(catalogs.length).toBeGreaterThan(100);
+  for (const c of catalogs)
+    expect(shape(c["en-XA"])).toEqual(shape(c["en-US"]));
+  resetLanguageForTests("en-XA");
+  const t = textNow(languageSettingsText);
+  expect(t.label).toMatch(/^\[Ļáñĝûáĝé ~+\]$/);
+  expect(t.beta("x")).toMatch(/^\[.*~+\]$/);
+  // The separator is a catalog message too, so it is generated.
+  expect(textNow(factsText).separator).not.toBe(" · ");
+  // The settings index names its sections in the loaded language.
+  expect(shownSettingsSections("en-XA")[0].label).toMatch(/^\[/);
+  // A catalog whose module loads after the language still gets it.
+  const late = catalog({ word: "sana" }, { word: "word" });
+  expect(late["en-XA"].word).toMatch(/^\[ŵöŕð ~+\]$/);
+});
+
+it("refuses to load a language without messages", async () => {
+  await expect(loadLanguage("zz" as never)).rejects.toThrow();
+});
+
+it("switches to a language only after its messages have loaded", async () => {
+  vi.resetModules();
+  localStorage.setItem("nah:language-override", "en-XA");
+  const fresh = await import(".");
+  // Until the chunk answers the page stays in a bundled language.
+  expect(fresh.currentLanguage()).toBe("en-US");
+  await fresh.loadLanguage("en-XA");
+  await vi.waitFor(() => expect(fresh.currentLanguage()).toBe("en-XA"));
+  expect(document.documentElement.lang).toBe("en-XA");
+  // The override wins over a person's choice and is never theirs.
+  fresh.setPersonalLanguage("fi");
+  expect(fresh.currentLanguage()).toBe("en-XA");
+  expect(currentLanguage()).toBe("fi");
+});
+
+it("types a further language's messages by the catalog it translates", () => {
+  const text = catalog(
+    { files: (n: number) => `${n} tiedostoa`, title: "Otsikko" },
+    { files: (n) => `${n} files`, title: "Title" },
+  );
+  // A missing message is a compile error, as it is for English.
+  // @ts-expect-error title is missing
+  locale("en-XA", text, { files: (n: number) => `${n}` });
+  // So is a message with another signature.
+  // @ts-expect-error files takes a number
+  locale("en-XA", text, { files: (n: string) => n, title: "x" });
+  const translated = locale("en-XA", text, {
+    files: (n) => `${n} ƒîļéš`,
+    title: "Ţîţļé",
+  });
+  expect(translated).toBe(text);
+  expect(text["en-XA"].files(2)).toBe("2 ƒîļéš");
+});
