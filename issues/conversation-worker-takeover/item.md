@@ -7,6 +7,7 @@ status: open
 priority: normal
 provenance: conductor
 provenance_detail: Jari's observation in the overnight conductor conversation 29.11.2026
+preparation: pending
 ---
 
 # Take over a conversation's workers, especially from an archived conversation
