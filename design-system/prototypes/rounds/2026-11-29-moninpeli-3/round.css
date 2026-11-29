@@ -1,0 +1,150 @@
+/* Review chrome above the production shell, fixed so the shell keeps its
+   full-height layout below it. */
+html, body { margin: 0; background: var(--ah-bg); }
+.ra-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  display: grid; gap: 6px;
+  padding: 8px 16px 10px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.45 var(--ah-font, system-ui);
+}
+.ra-title { font-weight: 600; font-size: 15px; }
+.ra-intro { margin: 0; max-width: 1080px; }
+.ra-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.ra-bar label { white-space: nowrap; }
+.ra-bar select { font: inherit; max-width: 100%; }
+.ra-views { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-bg); }
+.ra-views button {
+  padding: 4px 12px; border: 0; border-radius: calc(var(--ah-r-md) - 2px);
+  background: none; color: var(--ah-ink-2); font: inherit; font-weight: 600; cursor: pointer;
+}
+.ra-views button[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: var(--ah-shadow-menu); }
+.ra-event {
+  font: inherit; padding: 2px 10px; cursor: pointer;
+  color: var(--ah-ink); background: var(--ah-surface);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md);
+}
+.ra-event:disabled { opacity: .5; cursor: default; }
+.ra-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-muted); font-size: 12.5px; }
+.ra-lines li[data-current] { color: var(--ah-ink); }
+.ra-lines strong { font-weight: 600; margin-right: 4px; }
+.ra-toast {
+  position: fixed; z-index: 200; left: 50%; bottom: 72px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+.proto-picker-item { white-space: nowrap; }
+.ra-stage .ah-app-shell { top: var(--review-h, 0px); height: calc(100dvh - var(--review-h, 0px) - 60px); }
+.ra-stage .ah-rail { top: var(--review-h, 0px); }
+@media (max-width: 800px) {
+  .ra-stage .ah-shell-body.ah-mobile-open > .ah-rail-slot { top: var(--review-h, 0px); bottom: 60px; }
+}
+@media (max-width: 600px) {
+  .ra-bar { padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; }
+  .ra-title { font-size: 13px; }
+  .ra-controls { gap: 4px 10px; }
+  .ra-views { flex-basis: 100%; }
+  .ra-views button { flex: 1; }
+  .ra-lines { font-size: 11px; line-height: 1.35; }
+}
+.mp3-main { height: 100%; min-width: 0; overflow: auto; }
+
+/* The multiplayer mark: a word and an icon, never colour alone. */
+.mp3-mark {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  padding: 0 8px; border-radius: 999px;
+  font: 600 var(--ah-size-meta)/20px var(--ah-font);
+  color: var(--ah-accent-ink); background: var(--ah-accent-soft);
+  border: 1px solid var(--ah-accent-line); white-space: nowrap;
+}
+.mp3-mark svg { width: 14px; height: 14px; }
+.mp3-head-extra { display: inline-flex; align-items: center; gap: var(--ah-s2); }
+@media (max-width: 600px) {
+  .ah-agent-header .mp3-mark { padding: 0 5px; }
+  .ah-agent-header .mp3-mark-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* The rail: a multiplayer row carries the people glyph after its title. */
+[data-testid^="agent-item-mp-"] .ah-nav-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+[data-testid^="agent-item-mp-"] .ah-nav-label::after {
+  content: ""; flex: none; width: 14px; height: 14px; background: var(--ah-accent-ink);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='9' cy='8.5' r='3'/%3E%3Cpath d='M3.5 19c.9-3 3-4.5 5.5-4.5s4.6 1.5 5.5 4.5M16 6a3 3 0 0 1 0 5.6M17.5 14.6c1.6.6 2.6 2 3 4.4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='9' cy='8.5' r='3'/%3E%3Cpath d='M3.5 19c.9-3 3-4.5 5.5-4.5s4.6 1.5 5.5 4.5M16 6a3 3 0 0 1 0 5.6M17.5 14.6c1.6.6 2.6 2 3 4.4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Workspace page. */
+.mp3-ws { padding: var(--ah-s6); max-width: 920px; }
+.mp3-ws-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ah-s4); }
+.mp3-ws-title { flex: 1 1 200px; min-width: 0; }
+.mp3-ws-title h1 { margin: 0; font-size: var(--ah-size-h2); }
+.mp3-ws-title p { margin: 2px 0 0; color: var(--ah-muted); }
+.mp3-ws-actions { display: flex; align-items: center; gap: var(--ah-control-gap, 8px); flex-wrap: wrap; }
+.mp3-h2 { font-size: var(--ah-size-body, 1rem); margin: var(--ah-s6) 0 var(--ah-s2); }
+.mp3-ws-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--ah-line); border-radius: var(--ah-r-lg); background: var(--ah-surface); }
+.mp3-ws-list li { display: flex; align-items: center; gap: var(--ah-s3); padding: 0 var(--ah-s4) 0 0; }
+.mp3-ws-list li + li { border-top: 1px solid var(--ah-line-soft); }
+.mp3-ws-list li > button {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--ah-s3);
+  padding: var(--ah-s3) var(--ah-s4); border: 0; background: none; color: var(--ah-ink); font: inherit; text-align: left; cursor: pointer;
+}
+.mp3-ws-list li > button:focus-visible { outline: var(--ah-focus-width, 2px) solid var(--ah-focus); outline-offset: -2px; }
+.mp3-ws-list svg { width: 16px; height: 16px; color: var(--ah-muted); flex: none; }
+.mp3-ws-list li > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Dialogs, the menu and the people picker. */
+.mp3-dialog { display: grid; gap: var(--ah-s3); max-width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; }
+.mp3-dialog p { margin: 0; }
+.mp3-popover { max-width: min(380px, calc(100vw - 24px)); }
+.mp3-menu { display: grid; gap: var(--ah-s3); padding: var(--ah-s4); outline: none; }
+.mp3-menu-title { margin: 0; font-size: var(--ah-size-body, 1rem); }
+.mp3-menu .ah-dialog-actions { margin: 0; }
+.mp3-help { color: var(--ah-muted); font-size: var(--ah-size-meta); line-height: 1.4; margin: 0; }
+.mp3-warn { padding: var(--ah-s2) var(--ah-s3); border-radius: var(--ah-r-md); background: var(--ah-accent-soft); color: var(--ah-ink); }
+.mp3-field { display: grid; gap: 4px; }
+.mp3-field .ah-native-select { width: 100%; }
+.mp3-input {
+  width: 100%; box-sizing: border-box; font: inherit; color: var(--ah-ink); background: var(--ah-control, var(--ah-surface));
+  border: 1px solid var(--ah-control-line, var(--ah-line)); border-radius: var(--ah-r-md); padding: 8px 12px; min-height: 40px; resize: vertical;
+}
+.mp3-input:focus-visible { outline: var(--ah-focus-width, 2px) solid var(--ah-focus); outline-offset: var(--ah-focus-offset, 2px); }
+.mp3-picker { border: 0; margin: 0; padding: 0; display: grid; gap: var(--ah-s2); min-width: 0; }
+.mp3-picker legend { padding: 0; margin-bottom: var(--ah-s2); }
+.mp3-picker ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ah-control-gap, 8px); }
+.mp3-picker li { display: flex; align-items: center; gap: var(--ah-s2); }
+
+/* 1 Heti: the invite panel at the start of the conversation. */
+.mp3-panel {
+  display: grid; gap: var(--ah-s3); max-width: 560px; margin: var(--ah-s4) auto var(--ah-s2);
+  padding: var(--ah-s4); border: 1px solid var(--ah-line); border-radius: var(--ah-r-lg); background: var(--ah-surface);
+}
+.mp3-panel h2 { margin: 0; font-size: var(--ah-size-body, 1rem); }
+.mp3-panel-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--ah-control-gap, 8px); }
+
+/* The owner's conversation until someone joins. */
+.mp3-band { flex-wrap: wrap; }
+.mp3-waiting { margin: 0 0 6px; color: var(--ah-muted); font-size: var(--ah-size-meta); line-height: 1.4; }
+
+/* The invitee. */
+.mp3-invite { max-width: 560px; margin: var(--ah-s8, 48px) auto; padding: 0 var(--ah-s5); display: grid; gap: var(--ah-s3); }
+.mp3-invite h1 { display: flex; align-items: center; gap: var(--ah-s3); font-size: var(--ah-size-h2); margin: 0; }
+.mp3-invite p { margin: 0; }
+.mp3-invite-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ah-s2); font-size: var(--ah-size-h3, 1.1rem); }
+.mp3-saate {
+  display: flex; gap: var(--ah-s3); align-items: flex-start; margin: 0;
+  padding: var(--ah-s3); border-left: 3px solid var(--ah-accent-line); background: var(--ah-surface); border-radius: var(--ah-r-md);
+}
+.mp3-invite-actions { display: flex; flex-wrap: wrap; gap: var(--ah-control-gap, 8px); }
+@media (max-width: 600px) {
+  .mp3-ws { padding: var(--ah-s4); }
+  .mp3-invite { margin: var(--ah-s5) auto; padding: 0 var(--ah-s4); }
+  .mp3-panel { margin: var(--ah-s3) var(--ah-s2); }
+}
+/* In the panel the heading names the list; people sit in columns. */
+.mp3-panel .mp3-picker legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mp3-panel .mp3-picker ul { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+/* The adaptive rail sizes its conversation region from live row counts the
+   round does not feed; let the region take what its rows need. */
+.ra-stage .ah-rail-adaptive[data-ready] .ah-rail-regions > .ah-rail-convs { flex: 0 1 auto; height: auto; }
+/* On a phone the picker floats over the bottom edge; keep the dialog's
+   actions clear of it. */
+@media (max-width: 600px) {
+  .mp3-dialog { max-height: calc(100dvh - 150px); }
+}

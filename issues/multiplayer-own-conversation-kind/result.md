@@ -240,3 +240,103 @@ per-person preference that the daemon reads when a conversation starts.
    oletuksena päällä (päätös 3)? Vaihtoehto on, ettei valintaa ole lainkaan
    ja sivuston avain käy moninpeleihin aina, kun henkilöllä on se.
 3. Poistuuko moninpeli Kokeellisista, kun tämä toteutetaan (päätös 1)?
+
+## Kierros 3: aloitus (29.11.2026)
+
+Tämä on alueista toinen, moninpelin aloitus. Asetukset valittiin
+kierroksella 2 (3 Oma osio): malli tulee Asetusten Moninpeli-osiosta,
+moninpeli pysyy Kokeellisissa ja ylläpitäjä voi kieltää sen koko
+palvelimelta. Lähde: `design-system/prototypes/rounds/2026-11-29-moninpeli-3/`
+(rakennus ja tarkistus sen `NOTES.md`:ssä). Itse keskustelua ei piirretä;
+se kuuluu seuraavalle kierrokselle.
+
+**Akseli: kuinka paljon Moninpeli-painike kysyy ennen kuin keskustelu syntyy.**
+
+- **1 Heti**: painike avaa moninpelin heti asetusten mallilla. Kutsut
+  lähetetään keskustelun alun paneelista, ja mallin voi vaihtaa siinä ennen
+  ensimmäistä viestiä.
+- **2 Ketä kutsut**: painikkeen viereen avautuu valikko, josta valitaan vain
+  kutsuttavat. Malli näkyy siinä rivinä sellaisena kuin se on asetuksissa.
+- **3 Ikkuna**: ikkuna kysyy nimen, mallin (oletuksena asetusten malli),
+  kutsuttavat ja saatteen kutsutuille ennen kuin keskustelu syntyy.
+
+Kaikissa suunnissa sama:
+- nimetty Moninpeli-painike Uusi keskustelu -painikkeen vieressä
+- sama painike tavallisen keskustelun otsikossa, ja sen vahvistus kertoo
+  mallin vaihdon
+- ilman API-avainta ikkuna, joka kertoo syyn
+- kutsu kohdassa Jaettu kanssasi, vastauksina Liity ja Kieltäydy
+- omistajan odotustila, kunnes joku liittyy.
+
+**Suositus: 2 Ketä kutsut.** Malli on jo valittu Moninpeli-osiossa, joten
+aloituksessa jää kysyttäväksi vain se, keitä kutsutaan. Valikko kysyy sen
+yhdellä silmäyksellä, ja keskustelu alkaa vasta, kun kutsuttavat ovat
+selvillä. Suunta 1 avaa keskustelun, jossa ei ole ketään. Kutsut jäävät
+helposti lähettämättä, ja keskustelusta tulee tavallinen keskustelu
+moninpelin mallilla. Suunta 3 kysyy toistamiseen asioita, jotka asetukset jo
+ratkaisivat (malli). Nimen voi antaa myöhemmin kuten tavalliselle
+keskustelulle. Saate on suunnan 3 ainoa oma etu.
+
+Checked with `check.mjs`:
+- all three directions at 1440 light, 1440 dark and 390 light
+- Aino's four situations and Ville's invitation
+- the flows clicked: starting with two invitees, the waiting state, joining
+  and declining, writing before anyone joins, inviting more, converting
+  with the model change, the no-key path, joining and declining the
+  invitation
+- spacing, overflow and a clean console.
+
+737 checks pass. Screenshots (not committed):
+`/var/tmp/agent-keep/multiplayer-own-conversation-kind/kierros-3/`.
+
+Host facts the view assumes:
+- the daemon reads the multiplayer model from the Moninpeli settings when a
+  conversation starts, and refuses a subscription route for it
+- the server can list the people who accept invitations (Moninpeli-asetukset:
+  Kuka voi kutsua sinut) without exposing those who do not
+- an invitation is a durable fact the invitee's rail reads, and declining
+  is reported to the owner
+- in direction 3, the note travels with the invitation.
+
+### Päätökset myöhempää katselmointia varten
+
+1. **Painike on nimetty "Moninpeli" ja sijaitsee Uusi keskustelu -painikkeen
+   vieressä kaikissa suunnissa.** Kierroksen 1 suositus pidettiin, jotta
+   akseli koskee vain sitä, mitä painike kysyy. Vaihtoehdot: ikoni
+   työtilan ikonirivissä tai lajivalinta tyhjässä keskustelussa
+   (kierros 1).
+2. **Kutsuttavien listalla näkyvät vain ne, jotka ottavat kutsuja vastaan.**
+   Ne, jotka valitsivat "Ei kukaan", eivät näy lainkaan. Himmennetty rivi
+   kertoisi heidän valintansa kaikille.
+3. **Kutsuun vastataan Liity tai Kieltäydy, ja kieltäytyminen näkyy
+   omistajalle rivinä "Ville ei liity".** Vastaamaton kutsu jää odottamaan.
+   Tuotannon nykyinen "Ei nyt" ei kerro omistajalle mitään, jolloin omistaja
+   odottaa turhaan. Vaihtoehto on pitää "Ei nyt" ja jättää kieltäytyminen
+   pois.
+4. **Omistaja voi kirjoittaa ennen kuin kukaan liittyy, ja agentti vastaa.**
+   Kutsutut näkevät koko keskustelun liityttyään, ja kutsu kertoo sen. Toinen
+   vaihtoehto olisi pitää keskustelu kiinni ensimmäiseen liittyjään asti,
+   mutta se olisi uusi tila, jota kukaan ei ole pyytänyt.
+5. **Moninpelin malli vaihdetaan vain ennen ensimmäistä viestiä**
+   (suunnan 1 paneeli ja suunnan 3 ikkuna). Myöhemmin vaihto kuuluu
+   keskustelun omaan mallivalitsimeen, ja se on seuraavan kierroksen aihe.
+6. **Kun moninpeli ei ole käytössä, painiketta ei ole.** Näin käy, kun
+   kokeilu on pois päältä tai ylläpitäjä on kieltänyt moninpelin. Selitys
+   olisi turhaa tietoa ihmiselle, joka ei voi asialle mitään. Ilman API-avainta
+   painike näkyy ja kertoo syyn, koska sen ihminen voi korjata itse.
+7. **Ilman API-avainta ikkuna vie Asetusten Moninpeli-osioon** eikä
+   AI-asetuksiin, koska kierroksen 2 valinnassa moninpelin malli ja sen
+   puute näkyvät siellä.
+8. **Muunnosvahvistus kysyy saman kuin suunnan aloitus.** Suunnassa 1 se ei
+   kysy mitään, suunnassa 2 se kysyy ihmiset ja suunnassa 3 mallin, ihmiset ja
+   saatteen. Muunnettu keskustelu säilyttää nimensä.
+9. **Ihmislistassa ei ole hakua.** Pilottipalvelimilla on vähän ihmisiä.
+   Haku lisätään, kun lista ei enää mahdu.
+
+### Kysymykset Jarille
+
+1. Mikä suunta: 1 Heti, 2 Ketä kutsut vai 3 Ikkuna? Suositus on 2.
+2. Näkyykö kieltäytyminen omistajalle (päätös 3), vai pidetäänkö tuotannon
+   "Ei nyt", josta omistaja ei saa tietoa?
+3. Saako omistaja kirjoittaa ja agentti vastata ennen kuin kukaan on
+   liittynyt (päätös 4)?
