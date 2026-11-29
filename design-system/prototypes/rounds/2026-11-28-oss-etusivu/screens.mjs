@@ -43,6 +43,26 @@ export function connectors() {
 </figure>`;
 }
 
+// In Yö a logo keeps its own colour where that stands out from the page; a
+// black one (Rust, Inkscape) takes the page's ink, as the hub's one-colour
+// logos do, and another dark one (Audacity's blue) is mixed towards white
+// until it reaches 4.5:1 against Yö's page (--ah-bg, read from the design
+// system's tokens), so its hue stays and it reads as clearly as the text
+// beside it. --c is Päivä's colour, --cd Yö's.
+const YO_BG = readFileSync(fileURLToPath(new URL('../../../tokens/colors.css', import.meta.url)), 'utf8').match(/\[data-theme="dark"\]\s*\{[^}]*?--ah-bg:\s*(#[0-9a-f]{6})/i)[1];
+const rgb = (hex) => [0, 2, 4].map((i) => parseInt(hex.replace('#', '').slice(i, i + 2), 16));
+const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+export const contrast = (a, b) => { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const hex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+export function onNight(color, min = 4.5) {
+  if (contrast(color, YO_BG) >= min) return color;
+  const c = rgb(color);
+  if (Math.max(...c) - Math.min(...c) < 16) return 'var(--ah-ink)';
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 20; i++) { const t = (lo + hi) / 2; if (contrast(hex(c.map((v) => v + (255 - v) * t)), YO_BG) >= min) hi = t; else lo = t; }
+  return hex(c.map((v) => v + (255 - v) * hi));
+}
+
 // The programs: a cloud of logos in their own colours, no lines, no claims.
 // Every one is an Ubuntu 24.04 package (checked by the v1 library-intro block with apt-cache show).
 export const PROGRAMS = [
@@ -76,7 +96,7 @@ function scatter(W, H, seed, scale = 1) {
 }
 export function programCloud() {
   const wide = scatter(1040, 440, 7), narrow = scatter(350, 760, 11, 0.8);
-  return `<ul class="pc" aria-label="Some of the open-source programs in Ubuntu 24.04">${PROGRAMS.map(([slug, name, pkg], i) => `<li class="pc-i" style="--c:#${META[slug].hex};--x:${wide[i].x.toFixed(2)}%;--y:${wide[i].y.toFixed(2)}%;--s:${wide[i].s}px;--mx:${narrow[i].x.toFixed(2)}%;--my:${narrow[i].y.toFixed(2)}%;--ms:${narrow[i].s}px" title="apt install ${esc(pkg)}"><span class="pc-l">${logo(slug)}</span><b>${esc(name)}</b></li>`).join('')}</ul>`;
+  return `<ul class="pc" aria-label="Some of the open-source programs in Ubuntu 24.04">${PROGRAMS.map(([slug, name, pkg], i) => `<li class="pc-i" style="--c:#${META[slug].hex};--cd:${onNight(`#${META[slug].hex}`)};--x:${wide[i].x.toFixed(2)}%;--y:${wide[i].y.toFixed(2)}%;--s:${wide[i].s}px;--mx:${narrow[i].x.toFixed(2)}%;--my:${narrow[i].y.toFixed(2)}%;--ms:${narrow[i].s}px" title="apt install ${esc(pkg)}"><span class="pc-l">${logo(slug)}</span><b>${esc(name)}</b></li>`).join('')}</ul>`;
 }
 
 // The demo frame's icons, drawn at build time on each button's own box, so a
@@ -109,7 +129,9 @@ const clock = (s) => { const n = Math.max(0, Math.round(s)); return `${Math.floo
 // iframe takes no pointer events, so the wheel over it scrolls the page; the
 // buttons send the scene {scenecast:'pause'|'play'} and show the state it
 // answers with, so play continues from the paused frame. The buttons stay
-// hidden without JavaScript, which leaves the poster.
+// hidden without JavaScript, which leaves the poster. The scenes are drawn
+// in Päivä, so the frame and its glass buttons stay Päivä in Yö as well
+// (data-theme="light" on the box).
 // [scene file, poster, the poster's description, caption, the scene's length in seconds]
 export const DEMOS = {
   workers: ['01-parallel-agents-live.html', '01-parallel-agents-poster.webp',
@@ -132,7 +154,7 @@ export const demoAssets = () => Object.values(DEMOS).flatMap(([src, poster]) => 
 export function demo(key) {
   const [src, poster, alt, caption, dur] = DEMOS[key];
   return `<figure class="demo" data-demo="assets/demo/${src}" data-dur="${dur}">
-  <div class="demo-box" data-state="idle"><img class="demo-poster" src="assets/demo/${poster}" width="1920" height="1080" loading="lazy" decoding="async" alt="${esc(alt)}"><div class="demo-hit" aria-hidden="true"></div><button type="button" class="demo-big" hidden aria-label="Play the demo, ${clock(dur)}"><span class="demo-big-i">${ICON.big}</span><span class="demo-len" aria-hidden="true">${clock(dur)}</span></button><div class="demo-corner"><button type="button" class="demo-btn demo-toggle" aria-label="Play the demo">${ICON.play}${ICON.pause}</button><button type="button" class="demo-btn demo-fs" aria-label="Full screen">${ICON.fs}${ICON.fsExit}</button></div></div>
+  <div class="demo-box" data-theme="light" data-state="idle"><img class="demo-poster" src="assets/demo/${poster}" width="1920" height="1080" loading="lazy" decoding="async" alt="${esc(alt)}"><div class="demo-hit" aria-hidden="true"></div><button type="button" class="demo-big" hidden aria-label="Play the demo, ${clock(dur)}"><span class="demo-big-i">${ICON.big}</span><span class="demo-len" aria-hidden="true">${clock(dur)}</span></button><div class="demo-corner"><button type="button" class="demo-btn demo-toggle" aria-label="Play the demo">${ICON.play}${ICON.pause}</button><button type="button" class="demo-btn demo-fs" aria-label="Full screen">${ICON.fs}${ICON.fsExit}</button></div></div>
   <figcaption>${esc(caption)}</figcaption>
 </figure>`;
 }

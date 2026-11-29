@@ -1,12 +1,25 @@
 /* open-habitat.ai's front page. Loaded after the design-system tokens, the
-   brand's Päivä theme (website brand.css), the v1 engine's page, screen,
+   brand's Päivä and Yö themes (website brand.css), the v1 engine's page, screen,
    product and views CSS and the shown blocks' own CSS. Page pieces .j-*, the
    feature rows .b-*, the connectors hub .hub-*, the program cloud .pc-*, the
    install prompt .ag-* and the live demo .demo-*. */
 
 /* ===================== Page ===================== */
 .j-page { padding-bottom: 96px; }
-.j-top nav { flex-wrap: wrap; justify-content: flex-end; }
+.j-top nav { flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+/* Day and Night: two icon segments of one track, drawn as the product's
+   Segmented (web/src/components/Controls.module.css). Left out without
+   JavaScript, which could not keep the choice. */
+.j-theme { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--ah-control-line); border-radius: var(--ah-r-md); }
+.no-js .j-theme { display: none; }
+.j-theme button { display: grid; place-items: center; width: 34px; height: 28px; padding: 0; border: 0; border-radius: calc(var(--ah-r-md) - 2px); background: transparent; color: var(--ah-muted); cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.j-theme button:hover { background: var(--ah-control-hover); color: var(--ah-ink); }
+.j-theme button[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: 0 0 0 1px var(--ah-control-line); }
+.j-theme button:focus-visible { outline: 2px solid var(--ah-focus); outline-offset: 2px; }
+.j-theme svg { width: 18px; height: 18px; }
+@media (prefers-reduced-motion: reduce) { .j-theme button { transition: none; } }
+/* Yö tells the browser, so scrollbars and form controls are dark too. */
+:root[data-theme="dark"] { color-scheme: dark; }
 .j-sec { max-width: 1240px; margin: 0 auto; padding: clamp(72px, 10vw, 120px) clamp(20px, 4vw, 40px) 0; }
 .j-head { max-width: 800px; margin: 0 auto clamp(32px, 5vw, 52px); text-align: center; }
 .pg .j-head h2 { font-size: clamp(30px, 4.4vw, 52px); line-height: 1.06; letter-spacing: -0.03em; font-weight: 600; margin-bottom: 18px; }
@@ -20,7 +33,9 @@
 .j-copy:focus-visible { outline: 2px solid var(--ah-focus); outline-offset: 2px; }
 .pg .foot.j-foot { margin-top: clamp(72px, 10vw, 120px); }
 @media (max-width: 900px) {
-  .j-top nav a:not(:last-child) { display: none; }
+  .j-top nav a:not(:last-of-type) { display: none; }
+  /* The v1 page hides every link but the last child, which is now the theme choice. */
+  .j-top nav a:last-of-type { display: inline; }
 }
 
 /* ===================== Feature rows ===================== */
@@ -43,6 +58,11 @@
 }
 
 /* ===================== Hero and core facts ===================== */
+/* The hero capture is a light picture of the product on its own background,
+   which the band continues edge to edge. In Yö a light band across the page
+   would glare, so the capture stands framed on the dark page instead. */
+[data-theme="dark"] .pg .hero-band { background: none; }
+[data-theme="dark"] .pg .hero-img { border: 1px solid var(--ah-line); border-radius: 16px; }
 .j-hero h1 { max-width: 900px; margin-left: auto; margin-right: auto; }
 .pg .j-hero .lede { max-width: 760px; }
 .j-hero .cta { justify-content: center; }
@@ -102,6 +122,7 @@
 .pc { list-style: none; position: relative; margin: 0 auto; padding: 0; max-width: 1040px; aspect-ratio: 1040 / 440; }
 .pc-i { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .pc-l { display: grid; place-items: center; color: var(--c); }
+[data-theme="dark"] .pc-l { color: var(--cd, var(--c)); }
 .pc-l svg { width: var(--s); height: var(--s); }
 .pc-i b { font-size: 12.5px; font-weight: 500; color: var(--ah-ink-2); white-space: nowrap; }
 @media (max-width: 640px) {
@@ -138,6 +159,8 @@
    scales with the frame (a container unit), and its SVG covers the circle, so
    the triangle keeps its 40 %. */
 .demo { margin: 0; }
+/* The box is Päivä in every theme (screens.mjs); the iframe's page is light too, so no dark canvas is laid under it. */
+.demo-box { color-scheme: light; }
 .demo-box { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--ah-line); border-radius: 14px; overflow: hidden; background: #0d1210; box-shadow: var(--ah-shadow-app); color: var(--ah-ink); isolation: isolate; container-type: inline-size; }
 .demo-poster, .demo-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 /* The iframe goes under the poster; the poster leaves once the scene has

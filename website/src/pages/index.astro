@@ -3,8 +3,11 @@
 // site shell. The page brings its own top bar, footer (with the links to the
 // documentation's security model and the font licence) and browser script;
 // the shell adds the head: title, robots switch, favicon, and the share tags
-// from src/share.ts. The page is drawn and checked in the light theme only,
-// so it is Päivä whatever the docs' theme menu says.
+// from src/share.ts. The page has Päivä and Yö and shares the reader's choice
+// with the documentation (localStorage['starlight-theme'], as Starlight's
+// theme menu keeps it; empty is Auto). The head script sets data-theme
+// before the first paint, so a Yö reader never sees a light flash; the
+// page's own script keeps it current. Without JavaScript the page is Päivä.
 import '../../../design-system/styles.css';
 import '../styles/brand.css';
 import landing from 'virtual:landing';
@@ -25,11 +28,19 @@ const share = [
   { name: 'twitter:card', content: 'summary_large_image' },
   ...shareTags(Astro.site!, title, description).map((t) => t.attrs),
 ];
+// Starlight's Auto shows light only when the system asks for light.
+const themeScript = `(() => {
+  const root = document.documentElement;
+  root.classList.replace('no-js', 'js');
+  let t = '';
+  try { t = localStorage.getItem('starlight-theme') || ''; } catch {}
+  root.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+})();`;
 const script = landing.js.replace(/<\/script/gi, '<\\/script');
 ---
 
 <!doctype html>
-<html lang="en" dir="ltr" data-theme="light" class="no-js">
+<html lang="en" dir="ltr" class="no-js">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -40,7 +51,7 @@ const script = landing.js.replace(/<\/script/gi, '<\\/script');
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     {share.map((attrs) => <meta {...attrs} />)}
     {!indexable && <meta name="robots" content="noindex, nofollow" />}
-    <script is:inline>document.documentElement.classList.replace('no-js', 'js');</script>
+    <script is:inline set:html={themeScript}></script>
     <style is:inline set:html={landing.css}></style>
   </head>
   <body>
