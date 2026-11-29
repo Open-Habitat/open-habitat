@@ -14,6 +14,12 @@ const fi = {
   // The bar at the conversation's foot.
   bar: (at: string) => `Herätys ${at}`,
   setByAgent: "agentti asetti",
+  title: "Herätykset",
+  close: "Sulje herätykset",
+  chip: (at: string, n: number) => `Seuraava herätys ${at}, yhteensä ${n}`,
+  extra: (n: number) => `+${n}`,
+  cancelShort: "Peru",
+  cancelAt: (at: string) => `Peru herätys ${at}`,
   more: (n: number) =>
     n === 1 ? "ja 1 herätys myöhemmin" : `ja ${n} herätystä myöhemmin`,
   change: "Muuta aikaa…",
@@ -61,6 +67,12 @@ export const scheduledWakeText = catalog(
     waitsWake: (at) => `Waiting for a wake ${at}`,
     bar: (at) => `Wake ${at}`,
     setByAgent: "set by the agent",
+    title: "Wakes",
+    close: "Close wakes",
+    chip: (at, n) => `Next wake ${at}, ${n} in total`,
+    extra: (n) => `+${n}`,
+    cancelShort: "Cancel",
+    cancelAt: (at) => `Cancel wake ${at}`,
     more: (n) =>
       `and ${n} later ${plural("en", n, { one: "wake", other: "wakes" })}`,
     change: "Change time…",

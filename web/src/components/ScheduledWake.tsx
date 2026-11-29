@@ -87,6 +87,7 @@ export function PendingWakeBar({
   busy = false,
   problem,
   now = Date.now(),
+  compact = false,
   onMove,
   onCancel,
 }: {
@@ -94,6 +95,7 @@ export function PendingWakeBar({
   busy?: boolean;
   problem?: string;
   now?: number;
+  compact?: boolean;
   onMove: (id: string, at: Date) => void;
   onCancel: (id: string) => void;
 }) {
@@ -106,6 +108,7 @@ export function PendingWakeBar({
   if (!next) return null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (busy) return;
     const when = new Date(value);
     if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) {
       setPast(true);
@@ -116,21 +119,25 @@ export function PendingWakeBar({
   };
   return (
     <aside
-      className="ah-wake-bar"
+      className={compact ? "ah-wake-bar ah-wake-card" : "ah-wake-bar"}
       data-testid="wake-bar"
       aria-label={t.bar(wakeFull(next.at, now))}
     >
       <span className="ah-wake-what">
         <Icon name="clock" className="ah-wake-icon" aria-hidden="true" />
         <strong data-testid="wake-bar-time">
-          {t.bar(wakeFull(next.at, now))}
+          {compact ? wakeFull(next.at, now) : t.bar(wakeFull(next.at, now))}
         </strong>
         <span className="ah-wake-by">· {t.setByAgent}</span>
         {wakes.length > 1 ? (
           <span className="ah-wake-by">· {t.more(wakes.length - 1)}</span>
         ) : null}
       </span>
-      <span className="ah-wake-note" data-testid="wake-bar-note">
+      <span
+        className="ah-wake-note"
+        data-testid="wake-bar-note"
+        title={next.note}
+      >
         {next.note}
       </span>
       {editing ? (
@@ -156,6 +163,7 @@ export function PendingWakeBar({
             variant="primary"
             size="row"
             data-testid="wake-save"
+            isDisabled={busy}
           >
             {t.save}
           </ControlButton>
@@ -192,10 +200,11 @@ export function PendingWakeBar({
             variant="quiet"
             size="inline"
             data-testid="wake-cancel"
+            aria-label={t.cancelAt(wakeFull(next.at, now))}
             isDisabled={busy}
             onPress={() => onCancel(next.id)}
           >
-            {t.cancel}
+            {compact ? t.cancelShort : t.cancel}
           </ControlButton>
         </span>
       )}

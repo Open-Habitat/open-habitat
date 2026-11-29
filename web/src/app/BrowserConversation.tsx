@@ -2442,6 +2442,7 @@ function BrowserConversationContent({
   const runningTurn = useRef<
     { id?: string; liveRow: boolean; known: Set<string> } | undefined
   >(undefined);
+  const wakeChipOn = useExperimentalFeature("wake-as-chip");
   const timesOn = useExperimentalFeature("conversation-times");
   const agentMessagesOn = useExperimentalFeature("agent-agent-messages");
   const savedTimeline = timelineItems(
@@ -4087,7 +4088,9 @@ function BrowserConversationContent({
               </ArchivedFoot>
             ) : view !== "opened" || controlled ? (
               <>
-                <WakeDock agent={archive} csrf={csrf} />
+                {!wakeChipOn ? (
+                  <WakeDock key={id} agent={archive} csrf={csrf} />
+                ) : null}
                 {view === "opened" && permission.open ? (
                   <PermissionQuestion
                     requestId={permission.requestId ?? ""}
@@ -4137,7 +4140,21 @@ function BrowserConversationContent({
                             }
                             piNotRunning={bridgeExpected}
                             ask={workerAsk}
-                            assets={assets}
+                            assets={
+                              wakeChipOn && archive?.wakes?.length ? (
+                                <>
+                                  {assets}
+                                  <WakeDock
+                                    key={id}
+                                    chip
+                                    agent={archive}
+                                    csrf={csrf}
+                                  />
+                                </>
+                              ) : (
+                                assets
+                              )
+                            }
                           />
                           {id ? (
                             <NextWaitingDock

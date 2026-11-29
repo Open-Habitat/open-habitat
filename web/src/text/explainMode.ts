@@ -122,6 +122,43 @@ const fi = {
     page: "Asetussivu",
   },
   cards: {
+    WK01: {
+      name: "Herätykset",
+      lead: "Näyttää seuraavan herätyksen ajan. +N laskee muut odottavat herätykset.",
+      know: "Avaa kaikki herätykset. Jokaisen aikaa voi muuttaa tai herätyksen perua erikseen.",
+      try: "Avaa herätykset",
+    },
+    WK02: {
+      name: "Odottavat herätykset",
+      lead: "Näyttää agentin asettamat ajat ja muistiinpanot aikajärjestyksessä.",
+    },
+    WK03: {
+      name: "Muuta aikaa…",
+      lead: "Avaa tämän herätyksen ajan muutettavaksi.",
+      know: "Muutos tulee voimaan vasta tallennettaessa.",
+      try: "Muuta aikaa",
+    },
+    WK04: {
+      name: "Peru herätys",
+      lead: "Poistaa tämän herätyksen. Muut herätykset jäävät voimaan.",
+      know: "Agentille kerrotaan perumisesta seuraavan viestisi mukana.",
+    },
+    WK05: {
+      name: "Tallenna",
+      lead: "Siirtää tämän herätyksen valitsemaasi tulevaan aikaan.",
+    },
+    WK06: {
+      name: "Älä muuta",
+      lead: "Sulkee ajan muokkauksen muuttamatta herätystä.",
+    },
+    WK07: {
+      name: "Sulje herätykset",
+      lead: "Sulkee listan. Herätykset pysyvät voimassa.",
+    },
+    WK08: {
+      name: "Uusi herätysaika",
+      lead: "Valitse tuleva päivä ja kellonaika laitteesi aikavyöhykkeessä.",
+    },
     GH01: {
       name: "GitHub-yhteys",
       lead: "Näyttää, toimiiko agenttien GitHub-yhteys tällä palvelimella.",
@@ -2330,6 +2367,43 @@ export const explainModeText = catalog(
       page: "Settings page",
     },
     cards: {
+      WK01: {
+        name: "Wakes",
+        lead: "Shows the next wake’s time. +N counts the other pending wakes.",
+        know: "Opens all wakes. Change each time or cancel a wake individually.",
+        try: "Open wakes",
+      },
+      WK02: {
+        name: "Pending wakes",
+        lead: "Shows the agent’s scheduled times and notes in time order.",
+      },
+      WK03: {
+        name: "Change time…",
+        lead: "Opens this wake’s time for editing.",
+        know: "The change takes effect only when saved.",
+        try: "Change time",
+      },
+      WK04: {
+        name: "Cancel wake",
+        lead: "Removes this wake. Other wakes remain scheduled.",
+        know: "The agent is told about the cancellation with your next message.",
+      },
+      WK05: {
+        name: "Save",
+        lead: "Moves this wake to the future time you chose.",
+      },
+      WK06: {
+        name: "Keep",
+        lead: "Closes the time editor without changing the wake.",
+      },
+      WK07: {
+        name: "Close wakes",
+        lead: "Closes the list. Wakes remain scheduled.",
+      },
+      WK08: {
+        name: "New wake time",
+        lead: "Choose a future date and time in your device’s time zone.",
+      },
       GH01: {
         name: "GitHub connection",
         lead: "Shows whether the agents’ GitHub connection works on this server.",

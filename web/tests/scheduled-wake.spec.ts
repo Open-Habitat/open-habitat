@@ -17,23 +17,32 @@ test.use({
 const row = (page: Page, section: string, id: string) =>
   page.getByTestId(section).getByTestId(`agent-item-${id}`);
 
-async function start(page: Page): Promise<string> {
+async function start(
+  page: Page,
+  chip = false,
+  language = "fi",
+): Promise<string> {
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto(`${hostOrigin}/workspaces`);
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   const session = await (await page.request.get("/auth/session")).json();
-  expect(
-    (
-      await page.request.put("/api/v1/account/preferences", {
-        headers: {
-          Origin: new URL(page.url()).origin,
-          "X-Agent-Host-CSRF": session.csrf,
-        },
-        data: { experimental: { "scheduled-wake": false } },
-      })
-    ).ok(),
-  ).toBe(true);
+  for (const data of [
+    { language },
+    { experimental: { "wake-as-chip": chip } },
+  ]) {
+    expect(
+      (
+        await page.request.put("/api/v1/account/preferences", {
+          headers: {
+            Origin: new URL(page.url()).origin,
+            "X-Agent-Host-CSRF": session.csrf,
+          },
+          data,
+        })
+      ).ok(),
+    ).toBe(true);
+  }
   await page.reload();
   await page
     .getByRole("navigation")
@@ -74,6 +83,136 @@ const inDays = (days: number, hour = 9) => {
   d.setHours(hour, 0, 0, 0);
   return d;
 };
+
+for (const [width, theme, language] of [
+  [1440, "light", "fi"],
+  [1440, "dark", "en-US"],
+  [390, "light", "en-US"],
+  [390, "dark", "fi"],
+] as const) {
+  test(`@wake-chip 0, 1, 2 and 5 wakes at ${width} ${theme} ${language}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    const id = await start(page, true, language);
+    await page.setViewportSize({ width, height: 900 });
+    const chip = page.getByTestId("wake-chip");
+    const list = page.getByTestId("wake-list");
+    await expect(chip).toHaveCount(0);
+    await page.getByTestId("message-input").fill("hidas wake fixture");
+    await page.getByTestId("send").click();
+    await expect(page.getByTestId("composer-stop")).toBeVisible();
+    // Create out of chronological order: the chip must still name the next.
+    const days = [3, 2, 5, 4, 6];
+    for (let i = 0; i < days.length; i++) {
+      await wake(page, id, inDays(days[i]), `Synthetic note ${i}`);
+      if (![0, 1, 4].includes(i)) continue;
+      await expect(chip).toBeVisible();
+      await expect(chip.getByTestId("wake-chip-time")).toHaveAttribute(
+        "datetime",
+        inDays(i === 0 ? 3 : 2).toISOString(),
+      );
+      if (i === 0)
+        await expect(chip.getByTestId("wake-chip-more")).toHaveCount(0);
+      else await expect(chip.getByTestId("wake-chip-more")).toHaveText(`+${i}`);
+      await expect(list).toHaveCount(0);
+      await chip.click();
+      await expect(list.getByTestId("wake-card")).toHaveCount(i + 1);
+      await page.keyboard.press("Escape");
+      await expect(list).toHaveCount(0);
+      await expect(chip).toBeFocused();
+    }
+    await expect(page.getByTestId("composer-stop")).toHaveCount(0, {
+      timeout: 60000,
+    });
+    const field = page.getByTestId("message-input");
+    await field.fill("Keep my draft");
+    const before = await field.boundingBox();
+    await chip.click();
+    await expect(list).toBeInViewport();
+    expect(await field.boundingBox()).toEqual(before);
+    const cards = list.getByTestId("wake-card");
+    await expect(cards.first().getByTestId("wake-bar-note")).toHaveText(
+      "Synthetic note 1",
+    );
+    await expect(cards.last().getByTestId("wake-bar-note")).toHaveText(
+      "Synthetic note 4",
+    );
+    const bounds = await list.boundingBox();
+    expect(bounds?.x).toBeGreaterThanOrEqual(0);
+    expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(width);
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('[data-testid="wake-list"]')
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+    if (process.env.OH_WAKE_CAPTURE) {
+      const base = `${process.env.OH_WAKE_CAPTURE}/chip-${width}-${theme}-${language}`;
+      await mkdir(process.env.OH_WAKE_CAPTURE, { recursive: true });
+      await page.screenshot({ path: `${base}.png` });
+      await writeFile(`${base}.html`, await page.content());
+    }
+    // Change a later card to become the first, then read back after reload.
+    const moved = inDays(1, 10);
+    await cards.last().getByTestId("wake-change").click();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    await list
+      .getByTestId("wake-input")
+      .fill(
+        `${moved.getFullYear()}-${pad(moved.getMonth() + 1)}-${pad(moved.getDate())}T10:00`,
+      );
+    await list.getByTestId("wake-save").click();
+    await expect(cards.first().getByTestId("wake-bar-note")).toHaveText(
+      "Synthetic note 4",
+    );
+    await expect(chip.getByTestId("wake-chip-time")).toHaveAttribute(
+      "datetime",
+      moved.toISOString(),
+    );
+    await list.getByTestId("wake-close").click();
+    await expect(chip).toBeFocused();
+    await page.reload();
+    await expect(chip.getByTestId("wake-chip-time")).toHaveAttribute(
+      "datetime",
+      moved.toISOString(),
+    );
+    await chip.click();
+    await page.mouse.click(width - 20, 80);
+    await expect(list).toHaveCount(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByTestId("explain-toggle").click();
+    await page.setViewportSize({ width, height: 900 });
+    await chip.hover();
+    const explanation = page.getByTestId("explain-card");
+    await expect(explanation).toHaveAttribute("data-card", "WK01");
+    await expect(explanation).toBeInViewport();
+    if (process.env.OH_WAKE_CAPTURE) {
+      const base = `${process.env.OH_WAKE_CAPTURE}/explain-${width}-${theme}-${language}`;
+      await page.screenshot({ path: `${base}.png` });
+      await writeFile(`${base}.html`, await page.content());
+    }
+    await chip.click();
+    await expect(cards).toHaveCount(5);
+    await cards.first().getByTestId("wake-cancel").click();
+    await expect(explanation).toHaveAttribute("data-card", "WK04");
+    await expect(cards).toHaveCount(5);
+    await list.getByTestId("wake-close").click();
+    await page.getByTestId("explain-stop").click();
+    await chip.click();
+    // Cancel by row, never a hard-coded first wake, down to none.
+    for (let n = 5; n > 0; n--) {
+      await expect(cards).toHaveCount(n);
+      await cards.last().getByTestId("wake-cancel").click();
+    }
+    await expect(chip).toHaveCount(0);
+    await expect(list).toHaveCount(0);
+    await expect(field).toHaveValue("Keep my draft");
+  });
+}
 
 test("@scheduled-wake the waiting row shows its wake time and the bar moves and cancels it", async ({
   page,
