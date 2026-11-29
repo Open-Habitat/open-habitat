@@ -8,6 +8,7 @@ import { controlClassName } from "./ControlElements";
 import "./NumberControls.css";
 import { formatNumber as formatLocal, liveText } from "../i18n";
 import { recapSettingsText } from "../text/recapSettings";
+import { isImeKey } from "./ime";
 
 const txt = liveText(recapSettingsText);
 
@@ -82,6 +83,7 @@ export function NumberStepper({
           onChange={(event) => setDraft(event.target.value)}
           onBlur={commit}
           onKeyDown={(event) => {
+            if (isImeKey(event)) return;
             if (event.key === "Enter") commit();
             else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
               event.preventDefault();

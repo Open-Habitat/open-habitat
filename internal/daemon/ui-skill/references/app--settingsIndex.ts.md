@@ -5,7 +5,12 @@ Generated from web/src/app/settingsIndex.ts; do not edit.
 ```tsx
 import type { IconName } from "../components/Icon";
 import { currentLanguage, type Language } from "../i18n";
-import { settingsIndexEnglish } from "../text/settingsIndex";
+import {
+  type SettingsIndexNames,
+  settingsIndexEnglish,
+  settingsIndexNames,
+} from "../text/settingsIndex";
+import { settingsSearchText } from "../text/settingsSearch";
 
 /** One setting row as the search knows it: its name, the words a person
  * might type for it, and a short description. This is a list of the rows'
@@ -1079,24 +1084,32 @@ export type ShownSection = {
   readonly rows: readonly RowEntry[];
 };
 
-const english: readonly ShownSection[] = settingsSections.map((section) => {
-  const en = settingsIndexEnglish[section.id] as {
-    label: string;
-    intro?: string;
-    rows: Record<string, { label: string; desc: string; group?: string }>;
-  };
-  return {
-    ...section,
-    label: en.label,
-    intro: en.intro,
-    kw: [...section.kw, section.label],
-    rows: section.rows.map((row) => ({
-      ...row,
-      ...en.rows[row.id],
-      kw: [...row.kw, row.label],
-    })),
-  };
-});
+/** The sections named in a language other than Finnish. A search also
+ * finds a section or row by its Finnish and English names. */
+function namedSections(names: SettingsIndexNames): readonly ShownSection[] {
+  return settingsSections.map((section) => {
+    const own = names[section.id] as {
+      label: string;
+      intro?: string;
+      rows: Record<string, { label: string; desc: string; group?: string }>;
+    };
+    const en = settingsIndexEnglish[section.id] as {
+      label: string;
+      rows: Record<string, { label: string }>;
+    };
+    return {
+      ...section,
+      label: own.label,
+      intro: own.intro,
+      kw: [...new Set([...section.kw, section.label, en.label])],
+      rows: section.rows.map((row) => ({
+        ...row,
+        ...own.rows[row.id],
+        kw: [...new Set([...row.kw, row.label, en.rows[row.id].label])],
+      })),
+    };
+  });
+}
 const finnish: readonly ShownSection[] = settingsSections.map((section) => {
   const en = settingsIndexEnglish[section.id] as {
     label: string;
@@ -1111,12 +1124,22 @@ const finnish: readonly ShownSection[] = settingsSections.map((section) => {
     })),
   };
 });
+const shown = new Map<SettingsIndexNames, readonly ShownSection[]>();
 
-/** Every section in the sidebar's order, named in `language`. */
+/** Every section in the sidebar's order, named in `language`. A language's
+ * names are present once it is loaded, which happens before it is current. */
 export function shownSettingsSections(
   language: Language = currentLanguage(),
 ): readonly ShownSection[] {
-  return language !== "fi" ? english : finnish;
+  if (language === "fi") return finnish;
+  const names = settingsIndexNames[language];
+  if (!names) throw new Error(`settings names for ${language} not loaded`);
+  let sections = shown.get(names);
+  if (!sections) {
+    sections = namedSections(names);
+    shown.set(names, sections);
+  }
+  return sections;
 }
 
 const rowOf = new Map<string, { row: RowEntry; section: SectionEntry }>(
@@ -1147,14 +1170,21 @@ export function fold(text: string) {
 }
 const terms = (query: string) => fold(query).split(/\s+/).filter(Boolean);
 
+/** Scripts written without spaces between words, where a word can start
+ * anywhere and two characters already make a word. */
+const unspaced =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
 /** Where `term` (folded) starts in `text`. A short term must begin a word;
  * from four letters it may sit inside one, because Finnish compounds
- * ("Oletusmalli", "Saneluavain") hide the word a person types. */
+ * ("Oletusmalli", "Saneluavain") hide the word a person types. A term in an
+ * unspaced script ("模型") may sit anywhere. */
 function wordHits(text: string, term: string) {
   const folded = fold(text);
+  const anywhere = term.length >= 4 || unspaced.test(term);
   const out: number[] = [];
   for (let i = folded.indexOf(term); i >= 0; i = folded.indexOf(term, i + 1))
-    if (term.length >= 4 || i === 0 || /[^a-z0-9]/.test(folded[i - 1]))
+    if (anywhere || i === 0 || /[^\p{L}\p{N}]/u.test(folded[i - 1]))
       out.push(i);
   return out;
 }
@@ -1186,20 +1216,14 @@ export function searchSettings(
   const ts = terms(query);
   if (!ts.length) return [];
   const hits: SettingsHit[] = [];
-  const en = language !== "fi";
+  const where = settingsSearchText[language];
   for (const section of shownSettingsSections(language)) {
     if (section.admin && !admin) continue;
     const entries = [
       {
         kind: "section" as const,
         label: section.label,
-        path: section.admin
-          ? en
-            ? "Server administration"
-            : "Palvelimen ylläpito"
-          : en
-            ? "Settings"
-            : "Asetukset",
+        path: section.admin ? where.administration : where.settings,
         kw: section.kw,
         desc: section.intro ?? "",
         row: undefined,
@@ -1208,7 +1232,7 @@ export function searchSettings(
         kind: "row" as const,
         label: row.label,
         path: [
-          section.admin ? (en ? "Administration" : "Ylläpito") : "",
+          section.admin ? where.administrationShort : "",
           section.label,
           row.group,
         ]
@@ -1244,7 +1268,10 @@ export function searchSettings(
           score += 30;
           return true;
         }
-        if (t.length >= 3 && wordHits(e.desc, t).length) {
+        if (
+          (t.length >= 3 || (t.length >= 2 && unspaced.test(t))) &&
+          wordHits(e.desc, t).length
+        ) {
           score += 20;
           byDesc = true;
           return true;

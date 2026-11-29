@@ -26,6 +26,7 @@ import {
   ViewsUnavailable,
 } from "../app/views";
 import { liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { offerPanelText } from "../text/offerPanel";
 import { viewPanelText } from "../text/viewPanel";
 import { usePreview } from "./AttachmentPreview";
@@ -40,6 +41,7 @@ import {
   singleItem,
 } from "./FileOffer";
 import { Icon } from "./Icon";
+import { isImeKey } from "./ime";
 import { OfferActions, OfferSeen } from "./OfferCard";
 import type { ViewVisibility } from "./ViewOffer";
 import { ViewFrame, ViewHeader } from "./ViewPanel";
@@ -319,7 +321,7 @@ export function OfferPanel({
   const title = inFolder && item ? baseName(item.path) : offer.title;
   const shown = !!visibility?.public && !visibility.unknown;
   const keyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    if (event.key === "Escape" && !event.defaultPrevented) {
+    if (event.key === "Escape" && !isImeKey(event) && !event.defaultPrevented) {
       event.preventDefault();
       onClose();
     }
@@ -372,12 +374,14 @@ export function OfferPanel({
         title={title}
         facts={
           <>
-            {(item ? fileFacts(item) : offerFacts(offer, state)).join(" · ")}
-            {" · "}
+            {(item ? fileFacts(item) : offerFacts(offer, state)).join(
+              factSeparator(),
+            )}
+            {factSeparator()}
             <OfferSeen words until={shown ? visibility?.until : undefined} />
             {problem ? (
               <span role="status">
-                {" · "}
+                {factSeparator()}
                 {problem}
               </span>
             ) : null}

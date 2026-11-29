@@ -30,6 +30,14 @@ const gs = (section: string) => `.ah-gs-sec[data-section="${section}"]`;
 const H = ".ah-agent-header";
 
 export const parts: Record<CardId, Part> = {
+  WK01: { kind: "panel", sel: '[data-testid="wake-chip"]', opens: true },
+  WK02: { kind: "info", sel: '[data-testid="wake-list"]' },
+  WK03: { kind: "panel", sel: '[data-testid="wake-change"]', opens: true },
+  WK04: { kind: "once", sel: '[data-testid="wake-cancel"]' },
+  WK05: { kind: "once", sel: '[data-testid="wake-save"]' },
+  WK06: { kind: "once", sel: '[data-testid="wake-keep"]' },
+  WK07: { kind: "once", sel: '[data-testid="wake-close"]' },
+  WK08: { kind: "info", sel: '[data-testid="wake-input"]' },
   GH01: { kind: "info", sel: '[data-testid="github-native-state"]' },
   GH02: { kind: "info", sel: '[data-testid="github-scopes"]' },
   GH03: { kind: "once", sel: '[data-testid="github-reconnect"]' },
@@ -819,6 +827,8 @@ export const parts: Record<CardId, Part> = {
  * workspace, send a wish to a model). In the mode they wait,
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
+  "WK04",
+  "WK05",
   "RK02",
   "RK03",
   "CL04",

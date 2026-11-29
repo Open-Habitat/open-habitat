@@ -5,6 +5,7 @@ Generated from web/src/components/Navigation.tsx; do not edit.
 ```tsx
 import {
   type CSSProperties,
+  createContext,
   type ReactNode,
   useContext,
   useEffect,
@@ -13,8 +14,13 @@ import {
   useState,
 } from "react";
 import { Input, Label, TextField } from "react-aria-components";
-import { useLocation, useNavigate } from "react-router";
+import {
+  UNSAFE_DataRouterContext,
+  useLocation,
+  useNavigate,
+} from "react-router";
 import { textNow, useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { navigationText } from "../text/navigation";
 import { scheduledWakeText } from "../text/scheduledWake";
 import { sectionFilterText } from "../text/sectionFilter";
@@ -40,6 +46,7 @@ import { ExplainToggle, useExplainEntry } from "./ExplainMode";
 import { HabitatMark, type MarkState } from "./HabitatMark";
 import { HeaderActivity, useHeaderShortening } from "./HeaderShortening";
 import { Icon } from "./Icon";
+import { isImeKey } from "./ime";
 import { agentMark, markDrifts, subMarks } from "./markState";
 import { NameEditor } from "./NameEditor";
 import { NoticeAreaProvider, NoticeSlot } from "./NoticeArea";
@@ -180,10 +187,22 @@ function Shell({
   useEffect(() => {
     if (location.key) setMobileOpen(false);
   }, [location.key]);
+  // The router commits a navigation as a transition, so a quick Back can
+  // replace a navigation away before it ever renders: the shell then sees the
+  // drawer's own location again and the effect above never runs. The router
+  // itself reports every navigation, rendered or not. Back from an account
+  // sheet returns to the same location key, so the drawer under it stays.
+  const dataRouter = useContext(UNSAFE_DataRouterContext)?.router;
+  useEffect(() => {
+    if (!dataRouter || !mobileOpen) return;
+    return dataRouter.subscribe((state) => {
+      if (state.location.key !== openedAtKey) setMobileOpen(false);
+    });
+  }, [dataRouter, mobileOpen, openedAtKey]);
   useEffect(() => {
     if (!drawerActive) return;
     const onEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !isImeKey(event)) {
         event.preventDefault();
         setMobileOpen(false);
         requestAnimationFrame(() => mobileTrigger.current?.focus());
@@ -619,6 +638,31 @@ export interface RailRename {
   reason: (agentId: string) => string;
   save: (agentId: string, name: string) => Promise<void>;
 }
+/** The name being typed into a rail row, held by the rail rather than the
+ * row. A row changes section when its conversation's state does (opening a
+ * reply marks it read, a reply arrives, work starts), and a row in another
+ * section's list is a new element, so state of its own would end the edit
+ * and drop what was typed. */
+type RailRenaming = {
+  held?: { agentId: string; draft: string };
+  hold: (held?: { agentId: string; draft: string }) => void;
+};
+const RailRenamingContext = createContext<RailRenaming | null>(null);
+function useRailRenaming(agentId: string) {
+  const rail = useContext(RailRenamingContext);
+  // A row outside a rail (a story, a unit test) cannot move sections.
+  const [own, setOwn] = useState<string>();
+  const draft = rail
+    ? rail.held?.agentId === agentId
+      ? rail.held.draft
+      : undefined
+    : own;
+  const setDraft = (next?: string) =>
+    rail
+      ? rail.hold(next === undefined ? undefined : { agentId, draft: next })
+      : setOwn(next);
+  return [draft, setDraft] as const;
+}
 /** The rail rows' up and down (raise-to-your-turn): raise a
  * quiet row, lower a raised one, or say Ei nyt to one waiting on a reply. */
 export interface RailTurn {
@@ -785,7 +829,8 @@ export function AgentNavItem({
   const archiveReason = archive?.reason(agentId);
   const closes = archive?.closes?.(agentId) ?? false;
   const renameReason = rename?.reason(agentId);
-  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useRailRenaming(agentId);
+  const editing = draft !== undefined;
   // A saved name shows at once, until the snapshot's title changes.
   const [saved, setSaved] = useState<{ name: string; over: string }>();
   if (saved && saved.over !== title) setSaved(undefined);
@@ -833,7 +878,7 @@ export function AgentNavItem({
     wake?.said,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(factSeparator());
   return (
     <li
       data-testid={`agent-item-${agentId}`}
@@ -919,7 +964,7 @@ export function AgentNavItem({
                       size="inline"
                       aria-label={t.renameNamed(shownTitle)}
                       isDisabled={!!renameReason}
-                      onPress={() => setEditing(true)}
+                      onPress={() => setDraft(shownTitle)}
                     >
                       <Icon name="pencil" />
                     </ControlButton>
@@ -983,10 +1028,12 @@ export function AgentNavItem({
         {editing && rename ? (
           <NameEditor
             value={shownTitle}
+            draft={draft}
+            onDraft={setDraft}
             label={t.conversationName}
             onSave={(name) => rename.save(agentId, name)}
             onClose={(name) => {
-              setEditing(false);
+              setDraft(undefined);
               if (name) setSaved({ name, over: title });
             }}
           />
@@ -1119,7 +1166,9 @@ export function WorkspaceNavRow({
   workspaceMenu?: ReactNode;
 }) {
   const summaryId = useId();
-  const description = [hint?.text, summary].filter(Boolean).join(" · ");
+  const description = [hint?.text, summary]
+    .filter(Boolean)
+    .join(factSeparator());
   return (
     <li
       className="ah-workspace ah-workspace-row"
@@ -1173,7 +1222,7 @@ function NowDot(agent: AgentNavModel) {
     agent.detail ?? agent.activityLabel ?? ballLabel(ball),
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(factSeparator());
   return (
     <li data-testid={`agent-item-${agent.agentId}`} data-ball={ball}>
       <LinkRow
@@ -1326,6 +1375,7 @@ export function NowSections({
   const runningId = useId();
   const yoursHead = useRef<HTMLHeadingElement>(null);
   const runningHead = useRef<HTMLHeadingElement>(null);
+  const [heldName, holdName] = useState<RailRenaming["held"]>();
   const now = useMinuteNow();
   const iconed = [...yours, ...running].some((a) => a.workspaceIcon);
   const yoursView = sectionView(
@@ -1360,7 +1410,7 @@ export function NowSections({
       </div>
     );
   return (
-    <>
+    <RailRenamingContext.Provider value={{ held: heldName, hold: holdName }}>
       <section
         className={iconed ? "ah-now ah-now-iconed" : "ah-now"}
         data-testid="rail-yours"
@@ -1476,7 +1526,7 @@ export function NowSections({
         ) : null}
       </section>
       {quiet}
-    </>
+    </RailRenamingContext.Provider>
   );
 }
 export function WorkspaceRail({

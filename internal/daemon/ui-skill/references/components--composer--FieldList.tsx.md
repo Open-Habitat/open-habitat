@@ -6,6 +6,7 @@ Generated from web/src/components/composer/FieldList.tsx; do not edit.
 import { useLayoutEffect, useRef } from "react";
 import type { FilePreview, TreeFolder } from "../../app/composerReads";
 import { useText } from "../../i18n";
+import { factSeparator } from "../../i18n/facts";
 import { fieldListText } from "../../text/fieldList";
 import { Icon } from "../Icon";
 import {
@@ -198,14 +199,19 @@ export function FieldList({
         {from === "caret" && !files && selected < 0 ? (
           <>
             {k("Tab")} {t.keyAddTop} · {k("↓")} {t.keySelects} · {k("Enter")}{" "}
-            {t.keySendsAsIs} · {k("Esc")} {t.keyClose}
+            {t.keySendsAsIs}
+            {factSeparator()}
+            {k("Esc")} {t.keyClose}
           </>
         ) : from === "caret" && !files ? (
           <>
             {k("↑")}
             {k("↓")} {t.keySelect} · {k("Tab")}{" "}
-            {runsNow ? t.keyRun : t.keyAddTop} · {k("Enter")}{" "}
-            {runsNow ? t.keyRun : t.keyInsert} · {k("Esc")} {t.keyClose}
+            {runsNow ? t.keyRun : t.keyAddTop}
+            {factSeparator()}
+            {k("Enter")} {runsNow ? t.keyRun : t.keyInsert}
+            {factSeparator()}
+            {k("Esc")} {t.keyClose}
           </>
         ) : files ? (
           <>
@@ -228,8 +234,9 @@ export function FieldList({
           <>
             {k("↑")}
             {k("↓")} {t.keySelect} · {k("Enter")}{" "}
-            {runsNow ? t.keyRun : t.keyAddToStart} · {k("Esc")}{" "}
-            {t.keyBackToText}
+            {runsNow ? t.keyRun : t.keyAddToStart}
+            {factSeparator()}
+            {k("Esc")} {t.keyBackToText}
           </>
         )}
         {from === "button" ? (

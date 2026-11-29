@@ -9,6 +9,7 @@ import { useText } from "../i18n";
 import { archiveNoticeText } from "../text/archiveNotice";
 import { ControlButton } from "./ControlElements";
 import type { IconName } from "./Icon";
+import { isImeKey } from "./ime";
 import { type NoticeKind, returnFocusToWork, useNotice } from "./NoticeArea";
 import { WarningBanner } from "./WarningBanner";
 
@@ -85,7 +86,7 @@ export function ArchiveNotice({
     if (hadFocus) requestAnimationFrame(returnFocusToWork);
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || isImeKey(event)) return;
     event.stopPropagation();
     dismiss();
   };

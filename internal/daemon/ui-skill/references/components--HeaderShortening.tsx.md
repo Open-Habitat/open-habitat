@@ -5,6 +5,7 @@ Generated from web/src/components/HeaderShortening.tsx; do not edit.
 ```tsx
 import { type RefObject, useEffect, useLayoutEffect, useState } from "react";
 import type { MarkState } from "./HabitatMark";
+import { isImeKey } from "./ime";
 import type { StatusKind } from "./Status";
 import { StatusMark } from "./Status";
 
@@ -179,7 +180,7 @@ export function HeaderActivity({
       onClick={() => setOpen(!open)}
       onBlur={() => setOpen(false)}
       onKeyDown={(event) => {
-        if (event.key === "Escape") setOpen(false);
+        if (event.key === "Escape" && !isImeKey(event)) setOpen(false);
       }}
     >
       <StatusMark label={label} tone="info" kind={kind} mark={mark} />

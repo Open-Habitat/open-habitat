@@ -65,6 +65,7 @@ import { EditorReplaceNote } from "../components/EditorReplaceNote";
 import { FileToolCard, fileStat } from "../components/FileToolCard";
 import type { MarkState } from "../components/HabitatMark";
 import { Icon } from "../components/Icon";
+import { isImeKey } from "../components/ime";
 import { ModelChip, modelSummary } from "../components/ModelChip";
 import { activityMark } from "../components/markState";
 import { NoticeStack, NoticeStackProvider } from "../components/NoticeStack";
@@ -88,6 +89,7 @@ import { goalRequest } from "../components/StartHere";
 import { WarningBanner } from "../components/WarningBanner";
 import { UnpresentedEvents } from "../components/WorkingProgress";
 import { formatDate, liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { browserConversationText } from "../text/browserConversation";
 import { permissionQuestionText } from "../text/permissionQuestion";
 import {
@@ -554,14 +556,18 @@ function BrowserConversationContent({
     )
       setContinuation(undefined);
     setRecheck({ key: recheckKey, state: "running" });
-    // An explicit check may prove an ended conversation.
-    void refresh(true, true).finally(() =>
-      setRecheck((r) =>
-        r?.key === recheckKey && r.state === "running"
-          ? { key: recheckKey, state: "done", at: Date.now() }
-          : r,
-      ),
-    );
+    // Status reconciliation can start a history read after the check begins.
+    // Wait for that read after refresh, not alongside it: reconnect may have
+    // joined an in-flight read, while an earlier readNow saw nothing running.
+    void refresh(true, true)
+      .then(() => (id ? store.readNow(id) : undefined))
+      .finally(() =>
+        setRecheck((r) =>
+          r?.key === recheckKey && r.state === "running"
+            ? { key: recheckKey, state: "done", at: Date.now() }
+            : r,
+        ),
+      );
   };
   // A result belongs to the failure it checked: once the history reads
   // again, a later failure starts without one.
@@ -2441,6 +2447,7 @@ function BrowserConversationContent({
   const runningTurn = useRef<
     { id?: string; liveRow: boolean; known: Set<string> } | undefined
   >(undefined);
+  const wakeChipOn = useExperimentalFeature("wake-as-chip");
   const timesOn = useExperimentalFeature("conversation-times");
   const agentMessagesOn = useExperimentalFeature("agent-agent-messages");
   const savedTimeline = timelineItems(
@@ -2552,7 +2559,9 @@ function BrowserConversationContent({
               className={`md-pill ${controlClassName({ size: "inline", presentation: "pill" })}`}
               aria-disabled="true"
             >
-              {displayModel} · {selectedThinking ?? txt.agent}
+              {displayModel}
+              {factSeparator()}
+              {selectedThinking ?? txt.agent}
             </span>
           ),
           value: draft,
@@ -2795,7 +2804,9 @@ function BrowserConversationContent({
             <summary
               className={`md-new-toggle ${controlClassName({ size: "row", text: true })}`}
             >
-              {displayModel} · {selectedThinking ?? txt.agent}
+              {displayModel}
+              {factSeparator()}
+              {selectedThinking ?? txt.agent}
             </summary>
             <PiModelSelector
               csrf={csrf}
@@ -3069,7 +3080,7 @@ function BrowserConversationContent({
                         elapsed === undefined ? "" : elapsedLabel(elapsed),
                       ]
                         .filter(Boolean)
-                        .join(" · ")
+                        .join(factSeparator())
                     : undefined
               }
               activityKind={
@@ -3121,7 +3132,7 @@ function BrowserConversationContent({
                     className="md-chip-picker"
                     key={id}
                     onKeyDown={(event) => {
-                      if (event.key === "Escape") {
+                      if (event.key === "Escape" && !isImeKey(event)) {
                         event.currentTarget.open = false;
                         setChipOpen(false);
                         const phoneTrigger = event.currentTarget
@@ -4082,7 +4093,9 @@ function BrowserConversationContent({
               </ArchivedFoot>
             ) : view !== "opened" || controlled ? (
               <>
-                <WakeDock agent={archive} csrf={csrf} />
+                {!wakeChipOn ? (
+                  <WakeDock key={id} agent={archive} csrf={csrf} />
+                ) : null}
                 {view === "opened" && permission.open ? (
                   <PermissionQuestion
                     requestId={permission.requestId ?? ""}
@@ -4132,7 +4145,21 @@ function BrowserConversationContent({
                             }
                             piNotRunning={bridgeExpected}
                             ask={workerAsk}
-                            assets={assets}
+                            assets={
+                              wakeChipOn && archive?.wakes?.length ? (
+                                <>
+                                  {assets}
+                                  <WakeDock
+                                    key={id}
+                                    chip
+                                    agent={archive}
+                                    csrf={csrf}
+                                  />
+                                </>
+                              ) : (
+                                assets
+                              )
+                            }
                           />
                           {id ? (
                             <NextWaitingDock

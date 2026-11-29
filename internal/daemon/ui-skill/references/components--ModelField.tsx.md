@@ -13,6 +13,7 @@ import "./ModelPicker.css";
 import "./Settings.css";
 import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
+import { isImeKey } from "./ime";
 
 const txt = liveText(modelsText);
 
@@ -98,7 +99,7 @@ export function ModelField({
     };
     // Escape anywhere in the chooser closes it and returns focus to the row.
     const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || isImeKey(event)) return;
       event.stopPropagation();
       setOpen(false);
       trigger.current?.focus();

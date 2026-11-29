@@ -30,6 +30,7 @@ import {
 import { InlineNotice, StatusMark } from "./Status";
 import "./ServerAccess.css";
 import { formatDate, liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { serverAccessText } from "../text/serverAccess";
 
 const txt = liveText(serverAccessText);
@@ -308,7 +309,7 @@ function Receipt({ id, r }: { id: string; r: OnboardingReceipt }) {
       {parts.length > 0 && ": "}
       {parts.map((p, i) => (
         <span key={p.key}>
-          {i > 0 && " · "}
+          {i > 0 && factSeparator()}
           {p}
         </span>
       ))}
@@ -903,7 +904,9 @@ function AddLogin({
             <span>
               <strong>{check.user.name || `@${check.user.login}`}</strong>{" "}
               <span className="sa-muted">
-                @{check.user.login} · {txt.githubId(check.user.id)}
+                @{check.user.login}
+                {factSeparator()}
+                {txt.githubId(check.user.id)}
               </span>
             </span>
             {check.kind === "duplicate" ? (

@@ -25,6 +25,8 @@ import { Icon } from "./Icon";
 import "./Multiplayer.css";
 import "./ServerBrowser.css";
 import "./TurnChanges.css";
+import { factSeparator } from "../i18n/facts";
+import { isImeKey } from "./ime";
 
 type Text = typeof serverBrowserText.fi;
 
@@ -192,7 +194,7 @@ function counts(txt: Text, v: BrowserVisits, live: boolean) {
   const parts = [txt.card.pages(s.pageCount)];
   if (s.downloadCount) parts.push(txt.card.downloads(s.downloadCount));
   if (!live && s.actionCount) parts.push(txt.card.actions(s.actionCount));
-  const line = parts.join(" · ");
+  const line = parts.join(factSeparator());
   return live ? txt.card.soFar(line) : line;
 }
 
@@ -834,7 +836,7 @@ export function BrowserFrame({
   useEffect(() => {
     if (!mid) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || isImeKey(e)) return;
       e.stopPropagation();
       e.preventDefault();
       onMidCancel();

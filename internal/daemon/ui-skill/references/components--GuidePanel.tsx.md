@@ -11,6 +11,7 @@ import "./EditorSplit.css";
 import "./GoalGuide.css";
 import { useText } from "../i18n";
 import { guideText } from "../text/guide";
+import { isImeKey } from "./ime";
 
 /** The started goal's guide beside the conversation, in the right-hand panel.
  * The steps are the authored instruction, not the agent's progress: the host
@@ -29,7 +30,7 @@ export function GuidePanel({
 }) {
   const t = useText(guideText);
   const keyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !isImeKey(event)) {
       event.preventDefault();
       onClose();
     }

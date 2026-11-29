@@ -18,6 +18,7 @@ import { viewPanelText } from "../text/viewPanel";
 import { isDarkTheme } from "../theme";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
+import { isImeKey } from "./ime";
 import { type OfferKind, OfferMark } from "./OfferCard";
 
 const txt = liveText(viewPanelText);
@@ -219,7 +220,7 @@ export function ViewPanel({
   onClose: () => void;
 }) {
   const keyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    if (event.key === "Escape" && !event.defaultPrevented) {
+    if (event.key === "Escape" && !isImeKey(event) && !event.defaultPrevented) {
       event.preventDefault();
       onClose();
     }

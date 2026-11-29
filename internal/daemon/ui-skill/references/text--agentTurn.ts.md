@@ -22,6 +22,10 @@ const fi = {
   workerWorking: "Worker työskentelee",
   stopped: "Keskeytit",
   stoppedRestart: "Katkesi palvelimen uudelleenkäynnistyksessä",
+  /** How long a closed stage took; minutes and seconds arrive padded. */
+  seconds: (s: number) => `${s} s`,
+  minutesSeconds: (m: number, s: string) => `${m} min ${s} s`,
+  hoursMinutes: (h: number, m: string) => `${h} h ${m} min`,
 };
 
 export const agentTurnText = catalog(fi, {
@@ -40,6 +44,9 @@ export const agentTurnText = catalog(fi, {
   workerWorking: "Worker working",
   stopped: "You stopped it",
   stoppedRestart: "Cut off when the server restarted",
+  seconds: (s) => `${s} s`,
+  minutesSeconds: (m, s) => `${m} min ${s} s`,
+  hoursMinutes: (h, m) => `${h} h ${m} min`,
 });
 
 ```

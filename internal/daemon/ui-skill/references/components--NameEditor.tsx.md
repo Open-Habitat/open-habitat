@@ -9,6 +9,7 @@ import { NameNotSaved } from "../app/namingRefusal";
 import "./NameEditor.css";
 import { liveText } from "../i18n";
 import { overlaysText } from "../text/overlays";
+import { isImeKey } from "./ime";
 
 const txt = liveText(overlaysText);
 
@@ -24,16 +25,26 @@ export function NameEditor({
   onSave,
   onClose,
   className,
+  draft: heldDraft,
+  onDraft,
 }: {
   value: string;
   label: string;
+  /** Text typed so far, when the owner keeps it across a remount of the
+   * editor (a rail row that moves to another section). */
+  draft?: string;
+  onDraft?: (draft: string) => void;
   /** Resolves once the host has the name; rejects when it is not known to. */
   onSave: (name: string) => Promise<void>;
   /** Editing ended: saved (with the name) or kept as it was. */
   onClose: (saved?: string) => void;
   className?: string;
 }) {
-  const [draft, setDraft] = useState(value);
+  const [draft, setOwnDraft] = useState(heldDraft ?? value);
+  const setDraft = (next: string) => {
+    setOwnDraft(next);
+    onDraft?.(next);
+  };
   const [state, setState] = useState<"editing" | "saving" | "failed">(
     "editing",
   );
@@ -91,6 +102,7 @@ export function NameEditor({
         onKeyDown={(event) => {
           // The rail row and header must not act on keys meant for the field.
           event.stopPropagation();
+          if (isImeKey(event)) return;
           if (event.key === "Enter") {
             event.preventDefault();
             void save();

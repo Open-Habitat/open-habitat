@@ -1,8 +1,9 @@
-# text/gitIdentity.ts
+# text/gitIdentity.tsx
 
-Generated from web/src/text/gitIdentity.ts; do not edit.
+Generated from web/src/text/gitIdentity.tsx; do not edit.
 
 ```tsx
+import type { ReactNode } from "react";
 import { catalog } from "../i18n";
 
 // The Git identity row of Settings › Tili and its onboarding step
@@ -13,8 +14,9 @@ const fi = {
     "Tallennuksen tulosta ei saatu varmistettua. Git-asetukset luettiin uudelleen.",
   retry: "Yritä uudelleen",
   label: "Git-identiteetti",
-  descBefore: "Commitien tekijä. Tallentuu globaaliin",
-  descAfter: "-tiedostoon.",
+  desc: (file: ReactNode) => (
+    <>Commitien tekijä. Tallentuu globaaliin {file}-tiedostoon.</>
+  ),
   nameMissing: "Nimi puuttuu",
   emailMissing: "Sähköposti puuttuu",
   edit: "Muokkaa Git-identiteettiä",
@@ -24,7 +26,7 @@ const fi = {
   cancel: "Peruuta",
   save: "Tallenna Git-identiteetti",
   noSuggestions: "GitHub-ehdotuksia ei saatu. Yritä uudelleen.",
-  source: "Lähde:",
+  source: (where: ReactNode) => <>Lähde: {where}</>,
   continue: "Jatka repoihin",
   saving: "Tallennetaan…",
   confirm: "Vahvista Git-identiteetti",
@@ -39,8 +41,7 @@ export const gitIdentityText = catalog(fi, {
     "The result of saving could not be confirmed. The Git settings were read again.",
   retry: "Try again",
   label: "Git identity",
-  descBefore: "The author of commits. Saved in the global",
-  descAfter: "file.",
+  desc: (file) => <>The author of commits. Saved in the global {file} file.</>,
   nameMissing: "Name missing",
   emailMissing: "Email missing",
   edit: "Edit Git identity",
@@ -50,7 +51,7 @@ export const gitIdentityText = catalog(fi, {
   cancel: "Cancel",
   save: "Save Git identity",
   noSuggestions: "No suggestions arrived from GitHub. Try again.",
-  source: "Source:",
+  source: (where) => <>Source: {where}</>,
   continue: "Continue to repositories",
   saving: "Saving…",
   confirm: "Confirm Git identity",

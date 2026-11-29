@@ -99,6 +99,7 @@ import {
 } from "./GoalChip";
 import { useRowFit } from "./rowFit";
 import "./composer.css";
+import { isImeKey } from "../ime";
 
 const isMac =
   typeof navigator !== "undefined" &&
@@ -1452,7 +1453,7 @@ export function Composer({
       e.preventDefault();
       return openFiles();
     }
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (isImeKey(e)) return;
     if (open?.place === "caret" && open.kind === "file") {
       if (e.key === "Tab" && !e.shiftKey) {
         e.preventDefault();
@@ -1801,8 +1802,10 @@ export function Composer({
       </span>
     </span>
   ) : null;
+  // The row's aids have no hover help, which covered the text being
+  // written; their names carry them also as icons (useRowFit).
   const listButton = (kind: "cmd" | "file") => (
-    <TooltipButton
+    <button
       data-testid={kind === "cmd" ? "command-palette" : "file-picker"}
       type="button"
       className="ah-crow-btn"
@@ -1810,7 +1813,6 @@ export function Composer({
       aria-haspopup="listbox"
       aria-expanded={open?.place === "button" && open.kind === kind}
       aria-label={kind === "cmd" ? t.commands : t.file}
-      title={kind === "cmd" ? t.commandsTip : t.fileTip(MOD)}
       disabled={fieldDisabled || dictating}
       onMouseDown={(e) => {
         lastCaret.current = fieldCaret();
@@ -1822,7 +1824,7 @@ export function Composer({
       <span className="ah-crow-lbl">
         {kind === "cmd" ? t.commands : t.file}
       </span>
-    </TooltipButton>
+    </button>
   );
   const busy = working || !!running;
   const placeholder = shellOn

@@ -28,6 +28,7 @@ import { type CardId, hoverOnly, parts, waiting } from "./explainParts";
 import { GeneralFeedback } from "./GeneralFeedback";
 import { Icon } from "./Icon";
 import "./ExplainMode.css";
+import { factSeparator } from "../i18n/facts";
 import {
   hideState,
   showState,
@@ -36,6 +37,7 @@ import {
   toggle,
   useExplainState,
 } from "./explainModeState";
+import { isImeKey } from "./ime";
 import { suppressNativeTitles } from "./suppressNativeTitles";
 import { WorkerMark, type WorkerMarkKind } from "./WorkerMark";
 
@@ -893,6 +895,7 @@ function ExplainLayer({
       gesture = null;
     };
     const onKey = (event: KeyboardEvent) => {
+      if (isImeKey(event)) return;
       // The panel owns Escape and F; lasting actions elsewhere must still wait.
       if (
         (live.current.general ||
@@ -1381,7 +1384,9 @@ function ExplainLayer({
           {part.key ? <kbd>{part.key}</kbd> : null}
           {pinned && !touch ? (
             <span className="ah-explain-pinned" data-testid="explain-pinned">
-              {t.card.pinned} · <kbd>Esc</kbd>
+              {t.card.pinned}
+              {factSeparator()}
+              <kbd>Esc</kbd>
             </span>
           ) : null}
           {touch ? (

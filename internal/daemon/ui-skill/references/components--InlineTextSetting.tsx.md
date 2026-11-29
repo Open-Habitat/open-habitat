@@ -6,6 +6,7 @@ Generated from web/src/components/InlineTextSetting.tsx; do not edit.
 import { useEffect, useId, useRef, useState } from "react";
 import { liveText } from "../i18n";
 import { inlineSettingsText } from "../text/inlineSettings";
+import { isImeKey } from "./ime";
 
 const txt = liveText(inlineSettingsText);
 
@@ -123,6 +124,7 @@ export function InlineTextSetting({
               void save();
             }}
             onKeyDown={(e) => {
+              if (isImeKey(e)) return;
               if (e.key === "Enter") {
                 e.preventDefault();
                 void save();

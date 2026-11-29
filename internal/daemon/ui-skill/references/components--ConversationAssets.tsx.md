@@ -13,10 +13,12 @@ import {
 } from "react";
 import type { FileOfferSummary, OfferState } from "../app/fileOffers";
 import { formatDate, useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { conversationAssetsText } from "../text/conversationAssets";
 import { ControlButton } from "./ControlElements";
 import { offerFacts, offerKind } from "./FileOffer";
 import { Icon } from "./Icon";
+import { isImeKey } from "./ime";
 import { OfferMark, OfferSeen } from "./OfferCard";
 import { useProcessView } from "./ProcessTray";
 import { type ViewSummary, viewFacts } from "./ViewOffer";
@@ -220,7 +222,7 @@ function EntryRow({
               <span className="ah-asset-title">{entry.offer.title}</span>
               <span className="ah-asset-meta">
                 {until ? <OfferSeen until={until} /> : null}
-                {offerFacts(entry.offer, entry.state).join(" · ")}
+                {offerFacts(entry.offer, entry.state).join(factSeparator())}
                 <span className="ah-asset-meta-time">{time(entry.at)}</span>
               </span>
             </span>
@@ -264,7 +266,7 @@ function EntryRow({
             ) : (
               <span className="ah-asset-meta">
                 {until ? <OfferSeen until={until} /> : null}
-                {viewFacts(view).join(" · ")}
+                {viewFacts(view).join(factSeparator())}
                 <span className="ah-asset-meta-time">
                   {time(view.created_at)}
                 </span>
@@ -371,7 +373,8 @@ export function ConversationAssets({
       setOpen(false);
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || isImeKey(event) || event.defaultPrevented)
+        return;
       if (!pop.current?.contains(document.activeElement)) return;
       setOpen(false);
       chip.current?.focus();

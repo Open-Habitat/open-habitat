@@ -14,6 +14,7 @@ import {
   useEffect,
   useRef,
 } from "react";
+import { isImeKey } from "./ime";
 
 /** Rinnakkain (proto-file-viewing-2): the editor on the left, the conversation
  * a column on the right behind a divider the person can drag, move with the
@@ -84,6 +85,7 @@ export function EditorSplit({
     if (!collapsed) onResize(width, true);
   };
   const keyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (isImeKey(event)) return;
     const step = event.shiftKey ? 96 : 32;
     let next: number | undefined;
     if (event.key === "ArrowLeft") next = width + step;

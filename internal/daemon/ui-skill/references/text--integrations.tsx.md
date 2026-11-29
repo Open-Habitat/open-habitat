@@ -1371,4 +1371,21 @@ export const integrationsText = catalog(
   },
 );
 
+// Sizes and times in app/integrations.ts, which formats them for several
+// views: the unit, the clock word and the minute separator are language.
+export const integrationUnitsText = catalog(
+  {
+    gigabytes: (n: string) => `${n} Gt`,
+    at: (time: string) => `klo ${time}`,
+    dayAt: (day: string, time: string) => `${day} klo ${time}`,
+    minutesLeft: (minutes: number, seconds: string) => `${minutes}.${seconds}`,
+  },
+  {
+    gigabytes: (n) => `${n} GB`,
+    at: (time) => `at ${time}`,
+    dayAt: (day, time) => `${day} at ${time}`,
+    minutesLeft: (minutes, seconds) => `${minutes}:${seconds}`,
+  },
+);
+
 ```
