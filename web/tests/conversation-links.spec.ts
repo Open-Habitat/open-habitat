@@ -219,11 +219,14 @@ test("@conversation-links Replace and Discard on the card", async ({
     await expect(held(page)).toBeVisible();
     await field(page).fill(own);
     await page.getByTestId("link-open-setting").click();
-    const on = page.getByTestId("risky-conversation-links-allow");
-    if (await on.isVisible()) {
-      await on.click();
-      await page.getByTestId("risky-allow-confirm").click();
-    }
+    // The held notice says links are off in both rounds, so the switch is
+    // always there to press; asking isVisible() would not wait for Settings
+    // to render it and, on a busy host, skip turning links on.
+    await page.getByTestId("risky-conversation-links-allow").click();
+    await page.getByTestId("risky-allow-confirm").click();
+    await expect(
+      page.getByTestId("risky-conversation-links-state"),
+    ).toHaveAttribute("data-on", "");
     await page.getByTestId("settings-close").click();
     await expect(card).toBeVisible();
     await page.getByTestId(`link-${choice}`).click();
