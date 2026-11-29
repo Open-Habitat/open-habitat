@@ -3,7 +3,7 @@ created: 2026-11-23
 updated: 2026-11-29
 type: task
 reporter: jari
-status: open
+status: testing
 priority: normal
 lane: unlaned
 preparation: ready
