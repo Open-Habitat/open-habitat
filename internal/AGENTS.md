@@ -101,6 +101,18 @@ The packages divide the work as follows.
   fails closed, because that Pi may load no hook and no one can be asked
   there. Human confirmation remains a mistake guard, not protection against
   the person's own shell commands.
+- `secrets/`: a person's secrets companion (ADR 0040), run by systemd as
+  that person's own system account `<person>-secrets`, never as the person,
+  the gateway or root, so the person's agents cannot read what it holds. Its
+  one listener is the control socket in the person's root-owned runtime
+  directory, and every accepted peer must be the gateway's kernel UID; the
+  browser never sees a token and the daemon never relays one. No route may
+  ever return a stored credential, token or key (connect and disconnect only
+  write into it), it never reads a home, never listens on TCP and never holds
+  a second person's credentials: a shared credential belongs to a separate
+  site holder for exactly the people who may use it. Giving it a group, a
+  capability, home access or a peer other than the gateway is a security
+  decision for Jari.
 - `entryfence/`: the read-only deny-marker observation shared by HTTP and
   native mutation entry. It holds no identity or write authority; each caller
   retains its own peer and parent trust checks. Stage-first observation is part
@@ -447,6 +459,13 @@ Identity and authority:
   withdrawal, continuing the apply and the broker's next start repeat only
   the stop, and restore and the next admitted sign-in bring the sockets
   back.
+- The broker creates exactly one companion account per committed, admitted
+  person (ADR 0040), records its UID in that binding, starts and stops only
+  that person's companion socket and service, and deletes the companion with
+  the person. It never adopts an account of the companion's name that the
+  ledger does not record, and a companion that cannot be created or verified
+  never refuses the person's login, route or the broker's start: the person
+  and their companion fail separately.
 - Removing a person (Jari, 2026-11-21) is the broker's only account
   deletion and the one way a binding leaves its ledger. It acts only on a
   committed binding with a durable removal entry, of a subject no source

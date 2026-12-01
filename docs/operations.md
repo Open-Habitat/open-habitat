@@ -1671,6 +1671,33 @@ conversations, through the gateway only; the daemon serves it from its own
 default-deny route table. A deployment that installs its units itself must
 install the guest socket template too, with the same directory and named ACL as
 `daemon.sock`, or this release's daemon cannot start.
+
+Each admitted person also gets a secrets companion (ADR 0040): a system
+account `<name>-secrets` that the broker creates with `useradd --system`
+(own group, no members or supplementary groups, home `/nonexistent`, shell
+`/usr/sbin/nologin`) and records in the binding, and the units
+`open-habitat-secrets@<name>.socket` and `open-habitat-secrets@<name>.service`.
+The socket is `secrets.sock` in the same runtime directory,
+`<name>-secrets:open-habitat-gateway` 0660, and its root `ExecStartPre`
+(`open-habitat secrets-activation-check <name>`) refuses to bind unless the
+binding, the recorded companion account and both units verify. The service
+runs as the companion with `ProtectHome=yes`, no capabilities and private
+state in `/var/lib/oh-secrets/<name>` (0700, created by systemd at the first
+start; the parent `/var/lib/oh-secrets` is root 0755). It starts only when
+the gateway connects. The broker creates missing companions after it has
+restored every person's own sockets and after a sign-in; a companion it
+cannot create or verify is logged as `broker_guard` with reason
+`companion_unavailable` (or `companion_unrecorded` when the ledger could not
+be written) and `broker_companion_start` with outcome `rejected`, and the
+person's login is unaffected. An existing account of the companion's name
+that the ledger does not record is never adopted: if a crash left one between
+`useradd` and the ledger write, remove it (`userdel <name>-secrets`) once
+nothing runs as it, and the broker creates a new one at its next start. A
+deployment that installs its units itself must install both companion
+templates, allow `<name>-secrets` system accounts and the
+`/var/lib/oh-secrets` state tree, and expect the extra socket in each
+per-user runtime directory. Person names ending in `-secrets` need an
+operator-approved alternative.
 Verify a cold request on each listener, including the first queued request,
 after boot and after an upgrade. Run `open-habitat agent environment show --json`
 as the mapped user to prove native quota reads under the installed confinement;
