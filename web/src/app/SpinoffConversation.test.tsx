@@ -67,6 +67,8 @@ function workerReply(
                 {
                   entry_key: "b1",
                   kind: "user",
+                  // A saved time puts a day separator above the brief.
+                  timestamp: "2026-10-26T10:00:05Z",
                   content: {
                     media_type: "text/plain",
                     text: "Lisää testit kesäajalle.",

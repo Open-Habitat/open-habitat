@@ -1283,7 +1283,27 @@ function restartCutReplies(entries: HistoryEntry[], lastCut?: boolean) {
   return cut;
 }
 
-export function timelineItems(
+export function timelineItems(...args: Parameters<typeof savedTimeline>) {
+  return savedTimeline(...args).items;
+}
+
+/** The day separator standing in front of the person's messages that
+ * native history has not saved yet, or none when the last saved entry is
+ * already on today's day. A message being sent is today's by definition,
+ * so its separator is drawn with it: the saved message then arrives under
+ * a separator that is already there and does not move. */
+export function unsavedDayItem(lastDay: number | undefined, now = Date.now()) {
+  if (localDay(now) === lastDay) return undefined;
+  return {
+    id: "day:unsaved",
+    kind: "day",
+    content: <DaySeparator at={now} />,
+  };
+}
+
+/** The timeline's items and the day of the last saved entry drawn, which
+ * decides whether the next message begins a new day. */
+export function savedTimeline(
   entries: HistoryEntry[],
   onLogin?: () => void,
   agentId?: string,
@@ -1744,7 +1764,7 @@ export function timelineItems(
           </div>
         ),
       };
-  return items;
+  return { items, lastDay };
 }
 
 /** When Pi saved a native entry; history without a timestamp has no time. */

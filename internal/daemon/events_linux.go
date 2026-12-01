@@ -748,6 +748,11 @@ func (j *eventJournal) serve(w http.ResponseWriter, r *http.Request, valid func(
 
 func nativeEntryPayload(entry historyEntry) map[string]any {
 	payload := map[string]any{"entry_key": entry.Key, "entry_kind": entry.Kind, "content": entry.Content}
+	// The saved time travels with the entry, so a message shows the same
+	// time and day when it arrives live as when its page is read.
+	if entry.Timestamp != "" {
+		payload["timestamp"] = entry.Timestamp
+	}
 	if entry.Skill != nil {
 		payload["skill"] = entry.Skill
 	}

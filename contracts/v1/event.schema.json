@@ -210,6 +210,10 @@
               "content": {
                 "$ref": "common.schema.json#/$defs/content"
               },
+              "timestamp": {
+                "$ref": "common.schema.json#/$defs/timestamp",
+                "description": "When native history saved the entry, as the history page gives it."
+              },
               "skill": {
                 "$ref": "history.schema.json#/$defs/recordedSkill"
               },

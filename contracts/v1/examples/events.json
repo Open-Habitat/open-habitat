@@ -62,6 +62,7 @@
     "payload": {
       "entry_key": "native_0045",
       "entry_kind": "assistant",
+      "timestamp": "2026-09-22T14:00:03.500Z",
       "content": {
         "media_type": "text/plain",
         "text": "Synthetic persisted response.",

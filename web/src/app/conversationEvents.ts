@@ -169,6 +169,7 @@ export function applyTurnEvent(
     const payload = event.payload;
     const entry: HistoryEntry = {
       entry_key: payload.entry_key as string,
+      timestamp: payload.timestamp as string | undefined,
       skill: payload.skill as HistoryEntry["skill"],
       reply_to: payload.reply_to as HistoryEntry["reply_to"],
       notice: payload.notice as HistoryEntry["notice"],

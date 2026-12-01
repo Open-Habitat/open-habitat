@@ -291,14 +291,16 @@ function WorkerConversation({
     );
     // A complete history starts with the task the main agent gave, shown
     // as the brief card: the task first, Taskfleet's run context on request.
-    if (!transcript?.truncated && list[0]?.kind === "user") {
+    // The day separator above it is not a message and stays where it is.
+    const first = list.findIndex((item) => item.kind !== "day");
+    if (!transcript?.truncated && list[first]?.kind === "user") {
       const text = entries.find((e) => e.kind === "user")?.content.text;
-      list[0] = {
-        ...list[0],
+      list[first] = {
+        ...list[first],
         content: text ? (
           <WorkerBrief text={text} />
         ) : (
-          <WorkerVoice voice="brief">{list[0].content}</WorkerVoice>
+          <WorkerVoice voice="brief">{list[first].content}</WorkerVoice>
         ),
       };
     }

@@ -6,7 +6,13 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { Entry, TurnText, timelineItems } from "./HistoryView";
+import {
+  Entry,
+  savedTimeline,
+  TurnText,
+  timelineItems,
+  unsavedDayItem,
+} from "./HistoryView";
 import type { HistoryEntry } from "./history";
 
 const entry: HistoryEntry = {
@@ -1471,4 +1477,34 @@ it("separates days between turns and gives saved messages their time", () => {
   render(on.map((item) => <div key={item.id}>{item.content}</div>));
   // Every saved message carries its time; the one without a timestamp none.
   expect(screen.getAllByTestId("message-time")).toHaveLength(7);
+});
+
+// A message being sent has no saved time yet. Its day separator is drawn
+// with it, exactly when its saved entry will bring one, so the message does
+// not move when the entry arrives.
+it("reserves today's separator for an unsaved message only when the saved one will have it", () => {
+  const user = (key: string, timestamp?: string): HistoryEntry => ({
+    entry_key: key,
+    kind: "user",
+    timestamp,
+    blocks: [{ type: "text", text: key }],
+    content: { media_type: "text/plain", text: key, complete: true },
+  });
+  const noon = Date.parse("2026-11-23T12:00:00Z");
+  const kinds = (entries: HistoryEntry[]) =>
+    savedTimeline(entries).items.map((item) => item.kind);
+  for (const saved of [
+    [],
+    [user("u0", "2026-11-21T12:00:00Z")],
+    [user("u0", "2026-11-23T11:00:00Z")],
+    [user("u0")],
+  ]) {
+    const reserved = unsavedDayItem(savedTimeline(saved).lastDay, noon);
+    const arrived = kinds([...saved, user("u1", "2026-11-23T12:00:01Z")]);
+    expect([
+      ...kinds(saved),
+      ...(reserved ? [reserved.kind] : []),
+      "user",
+    ]).toEqual(arrived);
+  }
 });

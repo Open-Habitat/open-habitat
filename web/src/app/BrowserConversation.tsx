@@ -174,8 +174,10 @@ import { ArchivedHelpers, HelperRestoreNote } from "./HelperArchiveFlow";
 import {
   Entry,
   type LiveTurnInput,
+  savedTimeline as savedTimelineOf,
   TurnText,
   timelineItems,
+  unsavedDayItem,
 } from "./HistoryView";
 import { piNotRunning, restoreToDraft, useHeldMessages } from "./heldMessages";
 import {
@@ -2460,7 +2462,7 @@ function BrowserConversationContent({
     { id?: string; liveRow: boolean; known: Set<string> } | undefined
   >(undefined);
   const agentMessagesOn = useExperimentalFeature("agent-agent-messages");
-  const savedTimeline = timelineItems(
+  const { items: savedTimeline, lastDay } = savedTimelineOf(
     entries,
     onLogin,
     id,
@@ -2539,6 +2541,21 @@ function BrowserConversationContent({
     historyReadable,
   );
   const matchedMessages = new Set(messageAliases.values());
+  // conversation-times: the person's unsaved messages stand under today's
+  // separator from the start when the saved history does not end today, so
+  // a message does not move down when its saved time arrives. Before the
+  // history is read the last day is not known and nothing is reserved.
+  const unsavedDay = turnsKnown ? unsavedDayItem(lastDay) : undefined;
+  const withUnsavedDay = <T extends { id: string; kind: string }>(
+    tail: T[],
+  ) => {
+    const first = tail.findIndex(
+      (item) => item.kind === "user" && /^(sent|held|kept):/.test(item.id),
+    );
+    return first < 0 || !unsavedDay
+      ? tail
+      : [...tail.slice(0, first), unsavedDay, ...tail.slice(first)];
+  };
   const timeline = settled.timeline.map((item) => ({
     ...item,
     id: messageAliases.get(item.id) ?? item.id,
@@ -3500,83 +3517,88 @@ function BrowserConversationContent({
                               },
                             ]
                           : []),
-                        ...(ownMessage &&
-                        !matchedMessages.has(`sent:${ownMessage.command}`)
-                          ? [
-                              {
-                                id: `sent:${ownMessage.command}`,
-                                kind: "user",
-                                content: pendingEntry(
-                                  `sent:${ownMessage.command}`,
-                                  ownMessage.text,
-                                  {
-                                    delivery: ownMessage.pending
-                                      ? "pending"
-                                      : "accepted",
-                                    label: ownMessage.pending
-                                      ? txt.sending
-                                      : undefined,
-                                  },
-                                ),
-                              },
-                            ]
-                          : sendObservation &&
-                              // The bubble or the queue card shows a message on its
-                              // way; a reload knows only that one is. An unknown
-                              // outcome is the one warning above the composer, and
-                              // its text is back in the field.
-                              sendObservation.state !== "uncertain" &&
-                              !(
-                                sendObservation.kind &&
-                                sendObservation.state === "pending"
-                              )
+                        ...withUnsavedDay([
+                          ...(ownMessage &&
+                          !matchedMessages.has(`sent:${ownMessage.command}`)
                             ? [
                                 {
-                                  id: "send-observation",
-                                  kind: "receipt",
-                                  content: (
-                                    <SendObservation
-                                      text={sendObservation.text}
-                                      state={sendObservation.state}
-                                      showText
-                                      onCopy={() =>
-                                        void navigator.clipboard?.writeText(
-                                          sendObservation.text,
-                                        )
-                                      }
-                                    />
+                                  id: `sent:${ownMessage.command}`,
+                                  kind: "user",
+                                  content: pendingEntry(
+                                    `sent:${ownMessage.command}`,
+                                    ownMessage.text,
+                                    {
+                                      delivery: ownMessage.pending
+                                        ? "pending"
+                                        : "accepted",
+                                      label: ownMessage.pending
+                                        ? txt.sending
+                                        : undefined,
+                                    },
                                   ),
                                 },
                               ]
-                            : []),
-                        ...held.waiting
-                          .filter(
-                            (w) => !matchedMessages.has(`held:${w.command_id}`),
-                          )
-                          .map((w) => ({
-                            id: `held:${w.command_id}`,
+                            : sendObservation &&
+                                // The bubble or the queue card shows a message on its
+                                // way; a reload knows only that one is. An unknown
+                                // outcome is the one warning above the composer, and
+                                // its text is back in the field.
+                                sendObservation.state !== "uncertain" &&
+                                !(
+                                  sendObservation.kind &&
+                                  sendObservation.state === "pending"
+                                )
+                              ? [
+                                  {
+                                    id: "send-observation",
+                                    kind: "receipt",
+                                    content: (
+                                      <SendObservation
+                                        text={sendObservation.text}
+                                        state={sendObservation.state}
+                                        showText
+                                        onCopy={() =>
+                                          void navigator.clipboard?.writeText(
+                                            sendObservation.text,
+                                          )
+                                        }
+                                      />
+                                    ),
+                                  },
+                                ]
+                              : []),
+                          ...held.waiting
+                            .filter(
+                              (w) =>
+                                !matchedMessages.has(`held:${w.command_id}`),
+                            )
+                            .map((w) => ({
+                              id: `held:${w.command_id}`,
+                              kind: "user",
+                              content: pendingEntry(
+                                `held:${w.command_id}`,
+                                w.text,
+                                {
+                                  waiting: creation?.problem
+                                    ? "failed"
+                                    : w.state,
+                                },
+                              ),
+                            })),
+                          ...keptItems.map((k) => ({
+                            id: `kept:${k.id}`,
                             kind: "user",
-                            content: pendingEntry(
-                              `held:${w.command_id}`,
-                              w.text,
-                              {
-                                waiting: creation?.problem ? "failed" : w.state,
-                              },
+                            content: (
+                              <WaitingMessage
+                                text={k.text}
+                                state="waiting"
+                                onCopy={() =>
+                                  void navigator.clipboard?.writeText(k.text)
+                                }
+                              />
                             ),
                           })),
-                        ...keptItems.map((k) => ({
-                          id: `kept:${k.id}`,
-                          kind: "user",
-                          content: (
-                            <WaitingMessage
-                              text={k.text}
-                              state="waiting"
-                              onCopy={() =>
-                                void navigator.clipboard?.writeText(k.text)
-                              }
-                            />
-                          ),
-                        })),
+                        ]),
                         ...(startFailed
                           ? [
                               {

@@ -103,6 +103,7 @@ describe("published conversation stream", () => {
       parse(1, "history.entry", {
         entry_key: "native-1",
         entry_kind: "user",
+        timestamp: "2026-09-30T19:59:58.250Z",
         skill: { name: "review" },
         content: {
           media_type: "text/plain",
@@ -114,6 +115,8 @@ describe("published conversation stream", () => {
       agent,
     );
     expect(result.entry?.skill).toEqual({ name: "review" });
+    // The saved time arrives with the entry, as a history page gives it.
+    expect(result.entry?.timestamp).toBe("2026-09-30T19:59:58.250Z");
     expect(result.entry?.content.text).toBe("My extra text");
     expect(result.entry?.blocks?.[0].text).toBe(
       "# Review\n\nRecorded instruction.",
