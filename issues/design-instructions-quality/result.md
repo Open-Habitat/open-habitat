@@ -843,3 +843,108 @@ sitä väitetä tehdyksi. Vaaditut dokumenttitarkistukset onnistuivat.
   ajon `spinoff_proposals`-kentässä. Laajemman design-issuen sulkeminen ja
   aikataulutus jäävät konduktorille. Vanhemmalta ajolta ei tarvittu päätöstä,
   eikä timeout-oletuksella tehty päätöksiä.
+
+## Kirjasinasteikko, kierros 1
+
+Kierros `design-system/prototypes/rounds/2026-12-01-kirjasinasteikko-1/`
+(rakennus ja tarkistus sen `NOTES.md`:ssä). Yksi suunta tuotantoa vasten;
+valitsin vaihtaa näkymää: **Rinnakkain** (oletus), **Nyt** ja **Nostettu**.
+
+- **Meta-kokoon nostettuna:** jokainen tuotannon teksti, joka on nyt alle
+  12,5 px, on 12,5 px (`--ah-size-meta`); uutta askelta ei tule, rivikorkeudet,
+  välit ja muodot pysyvät.
+
+**Mitä on alle metan.** 266 kohtaa 55 tiedostossa: 12 px 100, 11,5 px 47,
+11 px 93 (näistä `--ah-size-label` 24), 10,5 px 11, 10 px 10, 9,5 px 1,
+8 px 3, 7 px 1. 93 niistä on `font`-lyhenteen sisällä, jonka tutkimuksen
+laskenta (`font-size` yksin, 172) ohitti. Yksi 12 px:n kohdista on kentän ja
+palkin sisäisten kontrollien token `--ah-control-inline-font`. Lajeittain: juokseva
+teksti 183, monospace 35, label-token (isot kirjaimet) 24, merkki piirretyn
+muodon sisällä (nimikirjaimet, laskurit, työtilan kirjainkuvake) 23,
+kontrollitoken 1. Sivun lopun taulukko listaa jokaisen tiedostoineen,
+riveineen ja valitsimineen; lista tehdään rakennettaessa tuotannon CSS:stä.
+
+**Näkymät.** 24 tuotannon näkymää niiden omista storyistä, jokainen kahdesti:
+sivupalkki (leveä ja kapea), vaihtaja, keskustelu (yhteisen keskustelun
+viestit, vuoron muutokset, seuraava odottava), alakerta (jono, komento,
+sanelu), Git-tiedot, pääte, tilakello, työntekijän näkymä, asetusten
+integraatiot, palvelinintegraatiot, Microsoftin tasot, kokeelliset, avaimet,
+käyttöönotto, tekoälypalvelun valinta, uusi työtila, työtilan kuvake ja
+kuvake-ehdotukset, kirjainkuvakkeet, selaineditori ja työtilan sivu. Niissä
+näkyy 76 kohtaa 266:sta (puhelimessa 69); nostettuja tekstejä 242.
+
+**Rikkoutumat** (sivu liputtaa ne numeroin; Päivä ja Yö samat):
+
+1440 px, 12 rikkoutumaa, 7 sääntöä:
+- *Ei mahdu*: hiljaisten keskustelujen kirjainpino osion otsikossa
+  (`.ah-quiet-letters` 8 px, `QuietSection.css:76`): 16 × 15 px:n laattaan
+  tulee 20 px tekstiä, kirjaimet menevät päällekkäin (5 laattaa).
+- *Katkeaa*: päätteen välilehden "vain luku" -merkki (`.ah-terminal-ro`
+  10,5 px) jää 15 px piiloon.
+- *Rivittyy*: Microsoftin tasojen varoitukset (`.ml-cmp-warn`), uuden
+  työtilan vajaan listan vihje (`.ah-clone-hint`), kuvakevalitsimen
+  logon polku (`.ah-wsip-opt-text small` ja `code`).
+- *Rivi korkeampi*: selaineditorin tiedostopuun rivi +5 px
+  (`.ah-tree-row code`, label-token).
+
+390 px, 11 rikkoutumaa, 5 sääntöä: sama kirjainpino (5), Microsoftin
+tasojen taulukko (sarakeotsikot ja solut rivittyvät, rivit +7 ja +21 px)
+ja uuden työtilan vihje.
+
+Näkymien korkeus kasvaa muualla vain rivikorkeuden verran: kokeelliset
++33 px, uusi työtila +29 px, muut 2–9 px. Vaihtaja, alakerta, keskustelu,
+sivupalkin rivit, tilakello ja asetusten lomakkeet nousevat rikkoutumatta.
+
+**Suositus.** Nostetaan juokseva teksti, monospace ja label-token metaan,
+mutta ei merkkejä. Kaikki muodon sisällä olevat 23 kohtaa ovat kuvakkeita
+eivätkä luettavaa tekstiä, ja juuri ne rikkoutuvat: niiden koko kuuluu
+muodolle (merkin koko -token tai `em` muodon koosta), ei tekstiasteikolle.
+Muut rikkoutumat korjataan siinä yhteydessä: päätteen merkki saa tilaa,
+Microsoftin tasojen puhelinasettelu tiivistyy (se on jo nyt ahdas) ja
+tiedostopuun rivi saa kiinteän korkeuden. Kontrollitoken 12 → 12,5 px
+nousee rikkomatta, mutta se on Jarin roolipäätöksen arvo, joten se on
+kysymyksenä.
+
+**Kysymykset Jarille.**
+1. Jätetäänkö merkit (nimikirjaimet, laskurit, kirjainkuvakkeet) asteikon
+   ulkopuolelle omaksi muodon mukaiseksi kookseen?
+2. Nousevatko isoilla kirjaimilla kirjoitetut otsikot (label-token 11 px)
+   metaan, vai pidetäänkö label omana askeleenaan? Kierroksessa ne
+   nostettiin; isot kirjaimet näyttävät samassa koossa suuremmilta kuin
+   pienet, joten sivupalkin osio-otsikot korostuvat nostettuina.
+3. Nostetaanko myös kontrollien sisäinen koko (`--ah-control-inline-font`
+   12 px, pillerit ja segmentit) 12,5 px:iin?
+
+**Mitä näkymä olettaa.** Synteettinen sisältö storyistä, ei hostin tietoja.
+Rikkoutumat on mitattu sillä leveydellä, jolla sivu on auki; sivu ei näytä
+toista leveyttä samanaikaisesti, joten puhelinlista on yllä. Näkymät, joita
+mikään story ei näytä (taustatyön palkki, prosessit, työpuuhälytys,
+käyttöönoton kehyksen moduulit), ovat vain taulukossa.
+
+**Tarkistukset.** `check.mjs` Päivä ja Yö, 1440 ja 390: 152 tarkistusta
+läpi (valitsin, suunnan rivi, yhteenveto, jokainen näkymä piirtyi, kopiot
+samaa rakennetta, nostettu kopio isompi, jokainen rikkoutuma liputettu,
+taulukko täydellinen, Nyt/Nostettu-tilat, ei ulkoisia pyyntöjä, puhdas
+konsoli). Kuvat ja
+`breakages.json`: `/var/tmp/agent-keep/design-instructions-quality/kirjasinasteikko-1/`.
+
+### Decisions for later review (kirjasinasteikko 1)
+
+- **Kirjainkoko luettiin myös `font`-lyhenteestä ja kontrollitokenista.**
+  Vaihtoehto oli tutkimuksen `font-size`-laskenta (172). Lyhenteessä on 93
+  kohtaa, jotka näkyvät käyttäjälle aivan yhtä pieninä; ilman niitä
+  esimerkiksi alakerran ja kokeellisten näkymien pienet tekstit eivät olisi
+  nousseet.
+- **Suhteellisia `em`-kokoja (0,92em, 0,95em) ei laskettu.** Ne seuraavat
+  vanhempaansa ja nousevat sen mukana.
+- **Merkit ja label nostettiin kierroksessa,** vaikka suositus jättää merkit
+  pois. Vaihtoehto oli rajata ne pois jo suunnasta; nostettuina näkyy, mitä
+  ne maksaisivat, ja kysymys on Jarin.
+- **Lajit (teksti, monospace, label, merkki) on päätelty valitsimista**
+  `scan.mjs`:n listalla, ei mitattu; taulukko näyttää jokaisen kohdan lajin.
+- **Yksi suunta ja valitsimessa näkymätilat.** Brief pyysi yhtä suuntaa
+  vertailuineen; valitsin vaihtaa rinnakkain-, nyt- ja nostettu-näkymän,
+  jotta kierros täyttää valitsinsäännön ja eron voi vilkuttaa täysikokoisena.
+- **Storyt eivätkä labin näkymät.** Storyt ovat tuotannon komponentteja
+  valmiilla fixtureilla, ja ne voi piirtää kahdesti verkotta yhteen
+  tiedostoon; lab olisi vaatinut hostin ja kuvakaappaukset.
