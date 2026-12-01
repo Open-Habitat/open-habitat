@@ -1,0 +1,56 @@
+{
+  "accounts": [
+    {
+      "address": "open_habitat_trello",
+      "checked_at": "2026-01-01T00:00:00Z",
+      "grant": {
+        "granted": [
+          "offline_access",
+          "read:account",
+          "read:board:trello",
+          "read:me",
+          "read:member.inbox:trello",
+          "read:member.planner:trello",
+          "read:member:trello",
+          "read:organization:trello"
+        ],
+        "not_granted": []
+      },
+      "level": "read",
+      "provider": "trello",
+      "services": [
+        {
+          "access": "read",
+          "id": "trello",
+          "state": "ok"
+        }
+      ],
+      "sign_in": {
+        "expires_at": "2100-01-01T00:00:00Z",
+        "renews": false
+      }
+    }
+  ],
+  "providers": [
+    {
+      "available": true,
+      "id": "trello",
+      "levels": [
+        {
+          "available": true,
+          "id": "read"
+        },
+        {
+          "available": true,
+          "id": "full"
+        }
+      ],
+      "login": "pasted_redirect",
+      "services": [
+        "trello"
+      ]
+    }
+  ],
+  "schema_version": 1,
+  "skill": "failed"
+}

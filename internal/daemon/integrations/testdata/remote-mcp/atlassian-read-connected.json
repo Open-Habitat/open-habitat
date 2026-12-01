@@ -1,0 +1,61 @@
+{
+  "accounts": [
+    {
+      "address": "open_habitat_atlassian",
+      "checked_at": "2026-01-01T00:00:00Z",
+      "grant": {
+        "granted": [
+          "offline_access",
+          "read:account",
+          "read:confluence:agent-interface",
+          "read:jira:agent-interface",
+          "read:me",
+          "search:confluence:agent-interface",
+          "search:jira:agent-interface"
+        ],
+        "not_granted": []
+      },
+      "level": "read",
+      "provider": "atlassian",
+      "services": [
+        {
+          "access": "read",
+          "id": "jira",
+          "state": "ok"
+        },
+        {
+          "access": "read",
+          "id": "confluence",
+          "state": "ok"
+        }
+      ],
+      "sign_in": {
+        "expires_at": "2100-01-01T00:00:00Z",
+        "renews": false
+      }
+    }
+  ],
+  "providers": [
+    {
+      "available": true,
+      "id": "atlassian",
+      "levels": [
+        {
+          "available": true,
+          "id": "read"
+        },
+        {
+          "available": true,
+          "id": "full"
+        }
+      ],
+      "login": "pasted_redirect",
+      "services": [
+        "jira",
+        "confluence"
+      ]
+    }
+  ],
+  "schema_version": 1,
+  "skill": "failed"
+}

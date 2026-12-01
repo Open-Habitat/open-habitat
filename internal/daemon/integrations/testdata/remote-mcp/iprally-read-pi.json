@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "open_habitat_iprally": {
+      "oauth": {
+        "scope": "offline_access"
+      },
+      "url": "https://mcp.iprally.com/mcp"
+    }
+  }
+}

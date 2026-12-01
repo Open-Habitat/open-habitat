@@ -1,0 +1,38 @@
+{
+  "accounts": [
+    {
+      "address": "open_habitat_iprally",
+      "checked_at": "2026-01-01T00:00:00Z",
+      "grant": {
+        "granted": [
+          "offline_access"
+        ],
+        "not_granted": []
+      },
+      "provider": "iprally",
+      "services": [
+        {
+          "access": "read",
+          "id": "patents",
+          "state": "ok"
+        }
+      ],
+      "sign_in": {
+        "expires_at": "2100-01-01T00:00:00Z",
+        "renews": false
+      }
+    }
+  ],
+  "providers": [
+    {
+      "available": true,
+      "id": "iprally",
+      "login": "pasted_redirect",
+      "services": [
+        "patents"
+      ]
+    }
+  ],
+  "schema_version": 1,
+  "skill": "failed"
+}

@@ -1,0 +1,219 @@
+{
+  "accounts": [],
+  "providers": [
+    {
+      "available": false,
+      "id": "google",
+      "levels": [
+        {
+          "available": false,
+          "id": "full",
+          "reason": "application_missing"
+        },
+        {
+          "available": false,
+          "id": "drafts",
+          "reason": "not_offered"
+        },
+        {
+          "available": false,
+          "id": "read",
+          "reason": "application_missing"
+        }
+      ],
+      "login": "pasted_redirect",
+      "missing_tools": [
+        "rclone",
+        "gog"
+      ],
+      "services": [
+        "drive",
+        "mail",
+        "calendar",
+        "contacts"
+      ],
+      "unavailable_reason": "tool_unavailable"
+    },
+    {
+      "available": false,
+      "id": "microsoft",
+      "levels": [
+        {
+          "available": false,
+          "id": "full",
+          "reason": "application_missing"
+        },
+        {
+          "available": false,
+          "id": "nosend",
+          "reason": "application_missing"
+        },
+        {
+          "available": false,
+          "id": "drafts",
+          "reason": "application_missing"
+        },
+        {
+          "available": false,
+          "id": "read",
+          "reason": "application_missing"
+        }
+      ],
+      "login": "device_code",
+      "missing_tools": [
+        "rclone",
+        "ms-365-mcp-server",
+        "pi",
+        "microsoft-native"
+      ],
+      "services": [
+        "onedrive",
+        "sharepoint",
+        "mail",
+        "calendar",
+        "contacts",
+        "teams"
+      ],
+      "unavailable_reason": "tool_unavailable"
+    },
+    {
+      "available": false,
+      "id": "apple",
+      "login": "app_password",
+      "missing_tools": [
+        "himalaya",
+        "curl"
+      ],
+      "services": [
+        "mail",
+        "calendar",
+        "contacts"
+      ],
+      "unavailable_reason": "tool_unavailable"
+    },
+    {
+      "available": false,
+      "id": "atlassian",
+      "levels": [
+        {
+          "available": true,
+          "id": "read"
+        },
+        {
+          "available": true,
+          "id": "full"
+        }
+      ],
+      "login": "pasted_redirect",
+      "missing_tools": [
+        "pi"
+      ],
+      "services": [
+        "jira",
+        "confluence"
+      ],
+      "unavailable_reason": "tool_unavailable"
+    },
+    {
+      "available": false,
+      "id": "trello",
+      "levels": [
+        {
+          "available": true,
+          "id": "read"
+        },
+        {
+          "available": true,
+          "id": "full"
+        }
+      ],
+      "login": "pasted_redirect",
+      "missing_tools": [
+        "pi"
+      ],
+      "services": [
+        "trello"
+      ],
+      "unavailable_reason": "tool_unavailable"
+    },
+    {
+      "available": false,
+      "id": "iprally",
+      "login": "pasted_redirect",
+      "missing_tools": [
+        "pi"
+      ],
+      "services": [
+        "patents"
+      ],
+      "unavailable_reason": "tool_unavailable"
+    },
+    {
+      "available": false,
+      "id": "imap",
+      "login": "app_password",
+      "missing_tools": [
+        "himalaya"
+      ],
+      "services": [
+        "mail"
+      ],
+      "unavailable_reason": "tool_unavailable"
+    },
+    {
+      "available": false,
+      "id": "caldav",
+      "login": "app_password",
+      "missing_tools": [
+        "curl"
+      ],
+      "services": [
+        "calendar"
+      ],
+      "unavailable_reason": "tool_unavailable"
+    },
+    {
+      "available": false,
+      "id": "carddav",
+      "login": "app_password",
+      "missing_tools": [
+        "curl"
+      ],
+      "services": [
+        "contacts"
+      ],
+      "unavailable_reason": "tool_unavailable"
+    },
+    {
+      "available": false,
+      "id": "dropbox",
+      "levels": [
+        {
+          "available": false,
+          "id": "full",
+          "reason": "application_missing"
+        },
+        {
+          "available": false,
+          "id": "app_folder",
+          "reason": "application_missing"
+        },
+        {
+          "available": false,
+          "id": "read",
+          "reason": "application_missing"
+        }
+      ],
+      "login": "pasted_redirect",
+      "missing_tools": [
+        "rclone"
+      ],
+      "services": [
+        "dropbox"
+      ],
+      "unavailable_reason": "tool_unavailable"
+    }
+  ],
+  "schema_version": 1,
+  "skill": "none"
+}

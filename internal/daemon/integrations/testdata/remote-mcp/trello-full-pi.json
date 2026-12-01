@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "open_habitat_trello": {
+      "oauth": {
+        "scope": "read:me read:account offline_access read:board:trello read:organization:trello read:member:trello read:member.inbox:trello read:member.planner:trello write:board:trello write:member.inbox:trello write:member.planner:trello"
+      },
+      "url": "https://mcp.trello.com/v1"
+    }
+  }
+}

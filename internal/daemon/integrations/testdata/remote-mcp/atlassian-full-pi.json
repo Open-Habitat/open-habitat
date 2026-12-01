@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "open_habitat_atlassian": {
+      "oauth": {
+        "scope": "read:me read:account offline_access read:jira:agent-interface search:jira:agent-interface read:confluence:agent-interface search:confluence:agent-interface write:jira:agent-interface write:confluence:agent-interface"
+      },
+      "url": "https://mcp.atlassian.com/v2/mcp"
+    }
+  }
+}

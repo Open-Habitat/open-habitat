@@ -1,0 +1,11 @@
+[
+  "imap",
+  "caldav",
+  "carddav",
+  "dropbox",
+  "google",
+  "microsoft",
+  "atlassian",
+  "trello",
+  "iprally"
+]
