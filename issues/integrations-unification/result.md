@@ -188,3 +188,94 @@ katkaisu luvan palveluntarjoajalla.
 - Englanti, käyttöönoton tiivis lista ja tumma teema katsottu erikseen kuvina.
 - Katselmointi: oma tarkistus kuvista. Riippumatonta mallikatselmointia ei ajettu, koska muutos on vain prototyyppikierros eikä koske tuotantokoodia, sopimusta, istuntoja tai valtuusrajoja.
 - Kuvat: `/var/tmp/agent-keep/integrations-unification/kierros-1/` (ei versionhallinnassa).
+
+## Kierros 2
+
+Prototyyppikierros `2026-12-01-integraatiot-2` rakentaa kierroksen 1 valitun
+suunnan tuotannon tarkkuudella. Lähde on
+`design-system/prototypes/rounds/2026-12-01-integraatiot-2/`, ja rakennettu sivu
+`design-system/prototypes/dist/2026-12-01-integraatiot-2/offline.html` (ei
+versionhallinnassa; rakennuskomento on kierroksen `NOTES.md`:ssä).
+
+Sivulla on Jarin valinnat sellaisinaan: suunta Otsikossa (kirjautumisen tila
+otsikossa nimen alla, palvelut aina näkyvissä, toiminnot ⋯-valikossa,
+ensisijainen teko vain kun sitä tarvitaan), "Vaatii huomiota" -ryhmä listan
+alussa (päättyneet ensin, sitten vanhenevat, sitten tuntematon ja estetty),
+yksi Integraatiot-osio, piste tilivalikossa 14 päivää ennen vanhenemista,
+pyydetyn tason katkoviivapilleri, ei toistettua agenttivaroitusta pääsyn
+muutoksessa ja Kokeellinen-merkki listassa ja kortissa. Pinnat ovat samat
+viisi samoilla kahdeksalla synteettisellä yhteydellä: kortti, yhdistämis- /
+pääsyn muutos- / uudelleenkirjautumisikkuna kolmella kirjautumistavalla
+(liitettävä osoite, laitekoodi, lomake), kortin jokainen kirjautumisen tila
+sekä agentin vastaus keskustelussa ja tilivalikon piste, listan tilat
+(kahdeksan, kolme, ensimmäinen käynti, käyttöönotto) ja katkaisu neljällä
+lopputuloksella. Kortin toiminnot avaavat ikkunat oikeina modaaleina.
+Tuotannon osat: `ControlButton`, `ControlMenuItem`, `Menu` (pudotus ja
+alalaatikko), `TextField`, `AccountIdentity`, keskustelun komponentit,
+Asetusten kehys ja nykyiset tokenit. Suomi ja englanti, vaalea ja tumma,
+1440 ja 390.
+
+**Valitsin vaihtaa vain yhden avoimen yksityiskohdan: miten kortin toiminnot
+avautuvat puhelimessa.** Työpöytä on kaikissa sama; "Puhelimessa"-osio
+näyttää 390 px:n kehyksessä valitun tavan auki, joten ero näkyy myös
+työpöydällä.
+
+1. **Valikko**: sama ⋯-pudotusvalikko kuin työpöydällä.
+2. **Alalaatikko**: ⋯ avaa alalaatikon (tuotannon tilivalikon tapa
+   puhelimessa), jonka otsikossa ovat yhteys ja sen tila ja jonka jokaisella
+   toiminnolla on selite.
+3. **Alarivi**: ei ⋯-valikkoa; Tarkista, Muuta pääsyä ja Katkaise ovat
+   kortin alarivillä aina näkyvissä.
+
+**Suositus: 2 (Alalaatikko).** Se on tuotannossa jo puhelimen tapa
+tilivalikolle, joten käyttäjä tuntee sen, ja se on ainoa, joka kertoo
+toiminnon seurauksen ennen painamista ("Näyttää tallennetun tilan;
+tarkistus aloittaisi kirjautumisen", "Poistaa tunnisteen täältä") ja
+näyttää, minkä yhteyden toimintoja ollaan tekemässä. Valikko on halvin ja
+yhtenäisin, mutta pudotusvalikko peittää puhelimessa kortin, jota se
+koskee. Alarivi lisää kahdeksaan korttiin kaksi riviä painikkeita ja tuo
+Katkaise-painikkeen aina näkyviin, mikä rikkoo kierroksen 1 perustelun
+(yksi ensisijainen teko kerrallaan).
+
+Näkymä olettaa hostilta samat suunnitelman §2:n tiedot kuin kierros 1:
+yhteyskohtainen `sign_in` syineen ja päättymisaikoineen, `observed:
+stored|live`, palvelukohtainen `reach`, tason `enforced_by`,
+läpinäkymätön yhteystunniste ja tieto siitä, päättikö katkaisu luvan
+palveluntarjoajalla. Lisäksi tilivalikon piste tarvitsee kevyen yhteenvedon
+huomiota vaativista yhteyksistä sovelluksen tasolla, ei vain Asetuksissa.
+
+### Kysymykset Jarille
+
+1. Mikä tapa puhelimeen: Valikko, Alalaatikko vai Alarivi? (Suositus 2.)
+2. Tilivalikon piste: täytetty punainen kun kirjautuminen on päättynyt,
+   ontto punainen rengas kun vain vanhenee, ja valikon ensimmäinen rivi
+   "Integraatiot" kertoo mikä ja vie listalle. Riittääkö tämä ero, vai
+   näkyykö vanheneva vain valikossa ilman pistettä?
+3. Kun uudelleenkirjautuminen onnistuu, ikkuna sanoo, ettei odottamaan
+   jäänyt keskustelu jatku itsestään. Jätetäänkö näin, vai pitäisikö
+   agentin keskusteluun tulla rivi "IPRally on taas käytössä"? (Jälkimmäinen
+   on uusi tapahtuma daemonilta keskusteluun, ei pelkkä käyttöliittymä.)
+4. Puhelimessa taso näkyy omalla rivillään otsikon alla (kierros 1 piilotti
+   sen). Käykö?
+
+### Päätökset myöhempään tarkasteluun (kierros 2)
+
+| Mitä | Vaihtoehdot | Miksi tämä |
+| --- | --- | --- |
+| Valitsimen yksityiskohdaksi puhelimen toiminnot | Tilivalikon pisteen ulkoasu; huomioryhmän järjestys | Kortin ja listan muut asiat Jari jo päätti; puhelimen ⋯ on kierroksen 1 jäljelle jättämä avoin kohta, ja tuotannossa on jo kaksi tapaa (pudotus ja alalaatikko) |
+| Huomioryhmän järjestys: päättynyt, vanheneva, tuntematon, estetty | Yhdistämisjärjestys | Ensin se, mikä on jo rikki, sitten se, mikä rikkoutuu; estetty ei vaadi käyttäjältä tekoa |
+| Muiden ryhmän otsikko "Muut yhteydet" kun huomioryhmä on, muuten "Yhdistetyt" | "Toimivat" | Atlassianin "Uusiutuu" ja tallennettu tieto eivät ole todistetusti toimivia |
+| Tilivalikkoon oma "Integraatiot"-rivi vain kun jokin vaatii huomiota | Piste Asetukset-rivillä | Rivi kertoo syyn ja vie suoraan listalle; pelkkä piste Asetuksissa vaatisi vielä yhden haun |
+| Pisteen kaksi muotoa (täytetty / rengas) | Kaksi väriä; yksi piste | Tokeneissa ei ole varoitusväriä, eikä tieto saa olla vain värissä; muoto erottaa myös värisokealle |
+| Uusittu kirjautuminen ei jatka odottavaa keskustelua | Automaattinen jatko | Agentti lupasi keskustelussa, ettei aloita kirjautumista itse; jatko olisi uusi daemon-tapahtuma (kysymys 3) |
+| Tunnisteen ja salasanan uusimislomake kysyy vain uuden salaisuuden | Koko lomake uudelleen | Palvelin, osoite ja Git-apuri eivät muutu; vähemmän kenttiä, vähemmän virheitä |
+| Kortin toiminnot avaavat oikean modaalin, osioissa sama ikkuna sivulla | Vain sivulla kuten kierros 1 | Tuotannon tarkkuus vaatii oikean päällekkäisyyden ja sulkemisen; sivulla oleva versio pitää vaiheet läpikäytävinä |
+
+### Tarkistukset
+
+- `node design-system/prototypes/build-round.mjs rounds/2026-12-01-integraatiot-2`: rakentui.
+- Kierroksen tiedostojen tyyppitarkistus `tsc --noEmit` web-hakemiston asetuksilla: ei virheitä kierroksen omissa tiedostoissa (vain jaetun `lib/view-theme.js`:n puuttuva tyyppimäärittely, kuten aiemmin).
+- `check-round.mjs` (kolme suuntaa, vaalea ja tumma, 1440 ja 390; klikkauslistat kattavat ⋯-valikon ja alalaatikon, uudelleenkirjautumisen modaalina liitetyllä osoitteella ja tunnistelomakkeella, tilivalikon pisteen ja sen rivin, laitekoodin, pääsyn muutoksen, liitetyn osoitteen virheen, kaikki listan tilat ja katkaisun neljä lopputulosta): 140 kuvaa, ei konsolivirheitä, verkkopyyntöjä eikä vaakavieritystä.
+- Englanti puhelinleveydellä, tumma alalaatikko ja osioiden kuvat katsottu erikseen.
+- Katselmointi: oma tarkistus kuvista. Riippumatonta mallikatselmointia ei ajettu, koska muutos on vain prototyyppikierros eikä koske tuotantokoodia, sopimusta, istuntoja tai valtuusrajoja.
+- Kuvat: `/var/tmp/agent-keep/integrations-unification/kierros-2/` (ei versionhallinnassa).
