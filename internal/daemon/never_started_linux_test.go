@@ -92,7 +92,9 @@ func TestNeverStartedConversationKeepsAnAgentMessageAndCloses(t *testing.T) {
 		t.Fatalf("archive show: %d %s", w.Code, w.Body.String())
 	}
 	// A stop, as the person tried, changes none of that.
-	h.post(func(w http.ResponseWriter, r *http.Request) { c.stop(w, httptest.NewRequest("POST", "http://unix/stop", nil), id) }, "")
+	h.post(func(w http.ResponseWriter, r *http.Request) {
+		c.stop(w, httptest.NewRequest("POST", "http://unix/stop", nil), id)
+	}, "")
 	h.eventually("stopped", func() bool { _, v := h.status(c, id); return v.State == "stopped" })
 	if w := closeIt(); w.Code != 409 || refusalCode(w) != "undelivered_messages" {
 		t.Fatalf("close after stop: %d %s", w.Code, w.Body.String())
@@ -135,11 +137,15 @@ func heldAgentMessageDelivered(t *testing.T, stopFirst bool) {
 	}
 	h.eventually("held start failed", func() bool { return h.fullStatus(c, id)["start_problem"] == "pi_start_failed" })
 	if stopFirst {
-		h.post(func(w http.ResponseWriter, r *http.Request) { c.stop(w, httptest.NewRequest("POST", "http://unix/stop", nil), id) }, "")
+		h.post(func(w http.ResponseWriter, r *http.Request) {
+			c.stop(w, httptest.NewRequest("POST", "http://unix/stop", nil), id)
+		}, "")
 		h.eventually("stopped", func() bool { _, v := h.status(c, id); return v.State == "stopped" })
 	}
 	h.setFile("start-fail", "")
-	if w := h.post(func(w http.ResponseWriter, r *http.Request) { c.continueEnded(w, httptest.NewRequest("POST", "http://unix/continue", nil), id) }, ""); w.Code != 200 {
+	if w := h.post(func(w http.ResponseWriter, r *http.Request) {
+		c.continueEnded(w, httptest.NewRequest("POST", "http://unix/continue", nil), id)
+	}, ""); w.Code != 200 {
 		t.Fatalf("resume: %d %s", w.Code, w.Body.String())
 	}
 	h.eventually("delivered", func() bool { return h.receipt(c, id, neverStartedKey) == "accepted" })
