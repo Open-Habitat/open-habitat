@@ -300,3 +300,94 @@ riippumatonta `/llm-review`tä ei ajettu.
   Vaihtoehto oli jättää näistä vain syyt ja viitteet, jolloin tiedosto olisi
   noin puolet lyhyempi. Tehtävä käski säilyttää tarkistetut faktat, joten
   karsinta jää Jarin päätettäväksi.
+
+## Uudelleenkirjoitus, erä 4
+
+Kohde: `web/AGENTS.md`:n designiin liittyvät kappaleet
+(`/rethink-instructions`). Kieli säilyi englantina. Tila-, turva-, käännös-,
+kirjoitus-, editori- ja testi-infrakappaleisiin ei koskettu. Kappaleet ovat
+enimmäkseen tietoa, joten tiedosto ei lyhentynyt: yhden rivin mittainen
+labikappale (1 700 merkkiä) rivitettiin, mikä selittää rivimäärän kasvun.
+
+| | Rivejä | Sanoja | Merkkejä |
+| --- | --- | --- | --- |
+| Ennen | 338 | 3711 | 24569 |
+| Jälkeen | 376 | 3850 | 25303 |
+
+**Käsitellyt kappaleet:** näppäinoikotiet ja design-lähteet (avauskappaleen
+loppu), käyttöliittymän tekstit, selitystilan kortit sekä labi ja
+käyttöliittymäevidenssi.
+
+**Poistettu**
+
+- "(Jari 8.11.2026, after the Avustajat chip shipped without)":
+  ohjesäännön mukaan päiväys ja tapaus kuuluvat commit-viestiin, jossa ne
+  nyt ovat. Sääntö (kortiton ohjain on keskeneräinen) säilyi.
+- Käskymuodot "must work", "Do not explain", "never require": tilalla on
+  syy, josta sääntö seuraa. Evidenssin raja (vain labi, ei oikeaa hostia,
+  profiilia, kotia tai dataa) on yhä suora kielto, koska se on todellinen raja.
+
+**Yhdistetty**
+
+- Evidenssi oli kahdessa paikassa: labikappaleen lopussa (`shoot.mjs`,
+  `.cache/lab/`, "Never use a personal Chrome profile or real home") ja
+  45 riviä myöhemmin ("UI evidence is always…", "Never capture a live
+  host…"). Ne ovat nyt yksi kappale labikappaleen jälkeen, ja kaksi
+  kieltoa on yksi lause.
+
+**Järjestetty uudelleen**
+
+- Avauskappaleesta erotettiin kaksi omaa kappaletta: design-lähteet ja
+  näppäinoikotiet. Tilanomistusta kuvaavat virkkeet ovat sanasta sanaan
+  ennallaan.
+- Labikappale jaettiin kolmeen: mitä labi on ja mitä se ei todista,
+  evidenssin kaappaus, yhden issuen kaappausskriptit ja README-poikkeus.
+- Selitystilan kappale alkoi viittauksella "these cards" ennen kuin kortit
+  oli esitelty; skilliviite on nyt kortin kirjoittamisen kohdalla.
+
+**Lisätty** (ei uusia sääntöjä)
+
+- Viite testiin: `tests/lab-explain-coverage.spec.ts` ja sen sallittujen
+  lista `tests/explain-coverage.ts` (selvityksen taulukko "Ohjeteksti, jonka
+  testi voi korvata"). Testi hyväksyy ympäröivän alueen kortin eikä lue
+  sanamuotoa, joten ohje sanoo, mikä jää tekijälle.
+- Viite `design-system/design.md`:hen design-lähteiden kappaleeseen.
+- Syyt, jotka puuttuivat: `event.code` on fyysinen näppäin; ruututeksti
+  luetaan seuraavan painalluksen päättämiseksi; tunniste säilyy, kun se on
+  se, mitä ihminen katsoo tai valitsee; kaappaus oikeasta asennuksesta
+  sisältää oikeiden ihmisten aineistoa ja repositorio on julkinen
+  (juuren `AGENTS.md`:n sääntö).
+
+**Jätetty ennalleen:** äänikappale (pelkkää tietoa, ei menettelyä),
+jaettujen keskustelujen kappale (auktoriteettiraja, ei design) ja
+fixture-esikatselun kappale (tuotantobundlen erottelu).
+
+**Tarkistus:** vanhan ja uuden tiedoston koodinimet, polut, portit ja
+komennot verrattiin koneellisesti; uudesta ei puutu yhtään, ja uusia ovat
+vain kaksi testipolkua ja `design-system/design.md`. Faktantarkistuksen
+1.12. korjaamat `web/AGENTS.md`-väitteet (ei `--writers-paused`- tai
+`--untracked`-valitsimia, prune tunnistaa skriptit issuepoluista, evidenssi
+gitin ulkopuolelle) ovat ennallaan. Kattavuustestin ehto luettiin
+lähteestä (`missing = !c.card && !c.allowed`); testiä ei ajettu, koska
+muutos ei koske koodia. `validate-project-view.py`, `git diff --check` ja
+`issuectl doctor` menivät läpi. Review: oma diff-luku; muutos on yksi
+ohjetiedosto ilman sessio-, sopimus- tai auktoriteettimuutoksia, joten
+riippumatonta `/llm-review`tä ei ajettu.
+
+### Decisions for later review (erä 4)
+
+- **Mitkä kappaleet ovat "designiin liittyviä".** Valitsin ne, joita
+  design- ja prototyyppityöntekijä tarvitsee: oikotiet, tekstit,
+  selityskortit, labi ja evidenssi. Vaihtoehto oli ottaa mukaan myös
+  editorin ja jaettujen keskustelujen käyttöliittymäsäännöt; ne ovat
+  tila- ja auktoriteettirajoja, ja tehtävä käski jättää ne.
+- **Kaksi perustelua on omaa päättelyäni,** ei Jarin kirjattua sanaa:
+  ruututeksti luetaan seuraavan painalluksen päättämiseksi, ja valitsimen
+  tunniste säilyy, koska se on valinnan kohde. Lauseet voi poistaa
+  sääntöä muuttamatta.
+- **Väliotsikoita ei lisätty.** Tiedostossa ei ole otsikoita, ja niiden
+  lisääminen vain design-kappaleille olisi jakanut tiedoston kahteen
+  tyyliin. Koko tiedoston otsikointi olisi oma muutoksensa.
+- **Kattavuustestin raja kirjoitettiin näkyviin** eikä väitetty testin
+  valvovan sääntöä kokonaan: se hyväksyy alueen kortin, joten "jokainen
+  uusi ohjain saa oman korttinsa" on yhä osin tekijän varassa.

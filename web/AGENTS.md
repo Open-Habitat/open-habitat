@@ -13,16 +13,21 @@ so a streaming answer rerenders only its own view; session storage keeps
 per-tab drafts, outstanding command markers and each conversation's reading
 place (a native entry key and offset, never content); ephemeral things such as focus
 and open menus stay in the owning component. History is never persisted in
-browser storage, and no database library is added. The UI is in Finnish and
-English (below) and desktop-first. Keyboard shortcuts must work on a Finnish keyboard, the one its
-users type on: match `event.code`, and never require a dead-key character
-such as `` ` ``, `´` or `~` (Ctrl+` could not be typed there). A global
-shortcut leaves alone keys typed into the browser terminal
-(`.ah-terminal-surface`) and the server browser's picture (`.sb-viewer`):
-those belong to the remote program, which has shortcuts of its own. `design-system/AGENTS.md` holds the visual decisions and the
-token source, and `src/components/` holds the production components that both
-the app and Storybook import, so a story shows states of the real component
-rather than a copy of it.
+browser storage, and no database library is added.
+
+The UI is in Finnish and English (below) and desktop-first.
+`design-system/AGENTS.md` holds the visual decisions and the token source, and
+`design-system/design.md` the agreed design of each view. `src/components/`
+holds the production components that both the app and Storybook import, so a
+story shows states of the real component rather than a copy of it.
+
+The people who use the product type on a Finnish keyboard, so a shortcut has
+to be typeable there: it matches `event.code`, the physical key, and does not
+depend on a dead-key character such as `` ` ``, `´` or `~` (Ctrl+` cannot be
+typed on that keyboard). A global shortcut leaves alone keys typed into the
+browser terminal (`.ah-terminal-surface`) and the server browser's picture
+(`.sb-viewer`): those belong to the remote program, which has shortcuts of
+its own.
 
 The interface speaks Finnish and English through typed catalogs, without an
 i18n library, and further languages extend the same catalogs
@@ -90,12 +95,14 @@ reason. Text the daemon or gateway would show is better sent as a code or an
 empty value the browser words, as the title of an unnamed conversation is.
 
 Interface copy says what the person can do and what happens for them, not
-how it is implemented. Do not explain internal files, paths, encodings, model
-IDs or mechanisms in helper text. Show a size or character limit only in the
-error when it is reached. Actual user content and controls for choosing a file
-or model keep their identifiers. Technical facts an agent needs belong in the
-agent reference (catalog source comments are included), or the operator guide,
-not in screen copy.
+how it is implemented. They read the screen to decide what to press next, and
+an account of internal files, paths, encodings, model IDs or mechanisms in
+helper text does not help with that. A size or character limit is shown only
+in the error when it is reached. Actual user content and controls for choosing
+a file or model keep their identifiers, because there the identifier is what
+the person is looking at or choosing. A technical fact an agent needs has its
+own place: the agent reference, which includes the catalogs' source comments,
+or the operator guide.
 
 The shipped `open-habitat-ui` agent skill derives its references from these
 catalogs, the settings index/routes and keyboard-handler sources. Release
@@ -105,19 +112,23 @@ support direct Go development builds; refresh them with
 `python3 scripts/generate-ui-reference.py` when testing that guide locally.
 Edit the browser sources, not the generated copies.
 
-Use the repository skill `explain-card` (`.pi/skills/explain-card/SKILL.md`)
-when writing or revising these cards.
-The explain mode finds each part of the screen by the element's own test id
-or class, never by position: `src/components/explainParts.ts` names the
-element and `src/text/explainMode.ts` holds its card, which the agent
-reference reads too. Renaming such a test id or class means updating its
-part, and every new chip, button, panel or row control gets its card in the
-same change, in both languages: a control without one is unfinished (Jari
-8.11.2026, after the Avustajat chip shipped without). Standing rule text
-about how a feature works belongs in that card, not as a permanent line in
-the panel. Presses keep working in the mode; only lasting effects (archive,
-delete, sign out, send, stop, close, save) wait, so exploring never changes
-anything by accident.
+The explain mode (the ? view) shows a card for the part of the screen the
+person points at. It finds each part by the element's own test id or class,
+never by position: `src/components/explainParts.ts` names the element and
+`src/text/explainMode.ts` holds its card, which the agent reference reads
+too. Renaming such a test id or class therefore means updating its part. A
+control without a card is unfinished, so every new chip, button, panel or row
+control gets its card in the same change, in both languages.
+`tests/lab-explain-coverage.spec.ts` fails a lab view it visits when a
+control there is covered by no card and has no reason in the allow-list of
+`tests/explain-coverage.ts`. It accepts the card of the surrounding region
+and never reads wording, so whether a control has a card of its own that
+says the right thing stays with whoever adds it; the repository skill
+`explain-card` (`.pi/skills/explain-card/SKILL.md`) is the guide to writing
+and revising cards. Standing rule text about how a feature works belongs in
+that card, not as a permanent line in the panel. Presses keep working in the
+mode; only lasting effects (archive, delete, sign out, send, stop, close,
+save) wait, so exploring never changes anything by accident.
 
 The language resolves as the person's choice (System, Suomi, English (US),
 English (UK), kept in
@@ -217,7 +228,41 @@ host-backed synthetic evidence and should be described as such.
 
 Run `biome` from `web/`: invoked from the repository root it fails on the nested root configuration in `web/biome.json`.
 
-For extended synthetic UI exploration, `scripts/lab.sh start|stop|status|url` builds a production bundle and starts the lab on port 4175 by default, choosing a free port and recording it in `.cache/lab/port` if occupied. Set `OH_PORT_BASE` to a distinct value for concurrent browser suites in other worktrees (default listeners: 4174, 4175, 4183, 4184). Sign in through the fake provider as Alice or Bob. From the repository root, `PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/ms-playwright" node web/lab/shoot.mjs /workspaces .cache/lab/shots/workspaces.png` captures a desktop view (`--narrow` for 390px, `--bob` for Bob); `web/lab/session.mjs` is reusable for scripted Chromium exploration. Screenshots and lab logs live under ignored `.cache/lab/`. The lab scans invented homes and histories, adds richer fixture content to the same real controller/fake Pi setup, and uses synthetic gh/git/OAuth, and supports `/fixture/scenario?value=pi-onboarding`. It does not establish separate-UID isolation, real Pi/provider behavior or live-host behavior. Never use a personal Chrome profile or real home for exploration. A capture script written for one issue lives in `web/lab/` and writes evidence outside git; the issue records its location. `scripts/prune-closed.py` identifies such scripts by issue paths in their source and can remove them once none of those issue directories remain. The root README's images are the exception that stays: `web/lab/capture-readme.mjs` recaptures them from the lab started with `BROWSER_HOST_LAB_STORY=readme` (an invented studio's English home and scripted agent turns, `test/browser-host/readme_story.go`); its header gives the commands, and its output goes through the binary review before it enters the tree.
+For extended synthetic UI exploration, `scripts/lab.sh start|stop|status|url`
+builds a production bundle and starts the lab on port 4175 by default,
+choosing a free port and recording it in `.cache/lab/port` if occupied. Set
+`OH_PORT_BASE` to a distinct value for concurrent browser suites in other
+worktrees (default listeners: 4174, 4175, 4183, 4184). Sign in through the
+fake provider as Alice or Bob. The lab scans invented homes and histories,
+adds richer fixture content to the same real controller/fake Pi setup, uses
+synthetic gh/git/OAuth, and supports `/fixture/scenario?value=pi-onboarding`.
+It does not establish separate-UID isolation, real Pi/provider behavior or
+live-host behavior.
+
+UI evidence comes from that lab and is a screenshot paired with a static HTML
+snapshot. The image is the visual reference; the HTML opens offline, so
+layout and semantics can be inspected without a running lab. From the
+repository root,
+`PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/ms-playwright" node web/lab/shoot.mjs /workspaces .cache/lab/shots/workspaces.png`
+captures a desktop view with its HTML beside it (`--narrow` for 390px,
+`--bob` for Bob; `--no-html` is only for exceptional debugging).
+`web/lab/session.mjs` is reusable for scripted Chromium exploration, and its
+`snapshot(page, outBase)` saves the same pair during a scripted journey.
+Screenshots, snapshots and lab logs stay outside git, under ignored
+`.cache/lab/` or another directory the issue names, with the pair side by
+side. Exploration and captures use the lab only, never a live host, a
+personal Chrome profile, a real home or real user data: a capture of a real
+installation carries real people's material, and this repository is public.
+
+A capture script written for one issue lives in `web/lab/` and writes its
+evidence outside git; the issue records its location. `scripts/prune-closed.py`
+identifies such scripts by issue paths in their source and can remove them
+once none of those issue directories remain. The root README's images are the
+exception that stays: `web/lab/capture-readme.mjs` recaptures them from the
+lab started with `BROWSER_HOST_LAB_STORY=readme` (an invented studio's
+English home and scripted agent turns, `test/browser-host/readme_story.go`);
+its header gives the commands, and its output goes through the binary review
+before it enters the tree.
 
 Fixture code and the production bundle are kept apart by construction.
 `VITE_ENABLE_TEST_FIXTURES=true` makes the app lazy-load
@@ -261,13 +306,6 @@ is available for scripted inspection. Record traces with Playwright's
 `--trace on`; lab runs use `--config web/playwright.lab.config.ts` and write
 `web/test-results-lab`. Do not clear an extraction directory with shell globs;
 each invocation gets its own directory.
-
-UI evidence is always a screenshot paired with a static HTML snapshot from the
-synthetic lab, saved side by side outside git with their location in the issue. Use `snapshot(page, outBase)`
-from `lab/session.mjs` for scripted journeys; `lab/shoot.mjs` includes HTML by
-default (`--no-html` is only for exceptional debugging). Never capture a live
-host, real profile or real user data. Open the HTML offline to inspect layout
-and semantics without a running lab; the image remains the visual reference.
 
 Own-computer folders are shared through native OneDrive/Dropbox sync, not browser
 folder permissions. Browser folder sharing was deliberately removed: it required
