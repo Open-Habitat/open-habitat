@@ -108,9 +108,9 @@ test("@workspace-slice login, routed details, filtering, refresh, focus and logo
       .locator("main h1")
       .evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
   ).toBeLessThanOrEqual(32);
-  await expect(page.locator(".ah-workspace-page-title code")).toContainText(
-    "/src/git-project",
-  );
+  await expect(
+    page.getByTestId("workspace-path").locator("code"),
+  ).toContainText("/src/git-project");
   await expect(
     page.getByRole("link").and(page.getByTestId("workspace-git-project")),
   ).toHaveAttribute("aria-current", "page");
@@ -146,9 +146,9 @@ test("@workspace-slice login, routed details, filtering, refresh, focus and logo
     .getByRole("link")
     .and(page.getByTestId("workspace-without-metadata"))
     .click();
-  await expect(page.locator(".ah-workspace-page-title code")).toContainText(
-    "/src/without-metadata",
-  );
+  await expect(
+    page.getByTestId("workspace-path").locator("code"),
+  ).toContainText("/src/without-metadata");
   // A short desktop list needs no filter; the phone drawer keeps it.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("navigation-open").click();

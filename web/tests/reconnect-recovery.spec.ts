@@ -267,11 +267,14 @@ for (const created of [false, true]) {
       await route.fulfill({ status: 503, body: "{}" });
     });
     const start = page.getByTestId("conversation-start");
-    // Creation remains singular; the current header exposes workspace actions
-    // directly rather than under the old ellipsis menu.
-    const header = page.locator(".ah-workspace-page-head");
-    await expect(header.getByTestId("conversation-start")).toHaveCount(1);
-    await expect(header.getByTestId("copy-path")).toBeVisible();
+    // Creation remains singular: one start in the header's action group.
+    await expect(start).toHaveCount(1);
+    await expect(
+      page
+        .getByRole("group")
+        .and(page.getByTestId("workspace-actions"))
+        .getByTestId("conversation-start"),
+    ).toBeVisible();
     await start.click();
     await expect(
       page

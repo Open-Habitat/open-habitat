@@ -143,13 +143,16 @@ for (const width of [1440, 900, 390]) {
       // Row-role icon buttons: 32 px on the desktop, 40 px on the phone.
       const side = width <= 800 ? 40 : 32;
       const buttons = await page
-        .locator(".ah-workspace-icon-row button")
+        .getByTestId("workspace-actions")
+        .locator(".ah-c2a-icons button")
         .evaluateAll((nodes) =>
           nodes.map((n) => ({
             width: n.getBoundingClientRect().width,
             height: n.getBoundingClientRect().height,
           })),
         );
+      // GitHub, hide and delete; an empty list would prove nothing.
+      expect(buttons).toHaveLength(3);
       for (const box of buttons) {
         expect(box.width).toBeCloseTo(side, 0);
         expect(box.height).toBeCloseTo(side, 0);
@@ -237,11 +240,13 @@ test("@workspace-page sidebar plus creates directly; rename and hide use current
     .and(page.getByTestId(/^workspace-(archive|restore)$/))
     .click();
   await expect(page).toHaveURL(workspaceURL);
+  // Hidden, the same button offers to restore it.
   await expect(
     page
+      .locator("main")
       .getByRole("button")
-      .and(page.getByTestId(/^workspace-(archive|restore)$/)),
-  ).toHaveAttribute("aria-pressed", "true");
+      .and(page.getByTestId("workspace-restore")),
+  ).toBeVisible();
   await expect(page.locator(".ah-workspace-hidden")).toBeVisible();
   await expect(
     page

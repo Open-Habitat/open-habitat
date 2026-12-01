@@ -90,10 +90,14 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
       const actions = page
         .getByRole("group")
         .and(page.getByTestId("workspace-actions"));
-      // Renaming happens in the workspace strip's name, not in this group.
-      await expect(actions.getByRole("button")).toHaveCount(6);
+      // Renaming happens in the workspace strip's name and copying beside
+      // its path, not in this group: start, worktree, GitHub, hide, delete.
+      await expect(actions.getByRole("button")).toHaveCount(5);
       await expect(
-        actions.getByRole("button").and(page.getByTestId("copy-path")),
+        page
+          .getByTestId("workspace-path")
+          .getByRole("button")
+          .and(page.getByTestId("copy-path")),
       ).toBeVisible();
     }
     await expect(
@@ -128,7 +132,7 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
           .getByRole("group")
           .and(page.getByTestId("workspace-actions"))
           .getByRole("button"),
-      ).toHaveCount(6);
+      ).toHaveCount(5);
       await expect(
         page.getByRole("button").and(page.getByTestId("conversation-start")),
       ).toBeEnabled();

@@ -115,11 +115,10 @@ test("@workspace-archive a refused archive puts the workspace back and says so",
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(listed(page)).toBeVisible();
   await expect(archivedGroup(page)).toHaveCount(0);
+  // The header's single hide button names its state by what it does next.
   await expect(
-    page
-      .getByRole("button")
-      .and(page.getByTestId(/^workspace-(archive|restore)$/)),
-  ).toHaveAttribute("aria-pressed", "false");
+    page.getByRole("button").and(page.getByTestId("workspace-archive")),
+  ).toBeEnabled();
 });
 
 test("@workspace-archive the host's later answer wins over the overlay", async ({

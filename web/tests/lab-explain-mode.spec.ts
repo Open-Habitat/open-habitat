@@ -140,8 +140,9 @@ for (const width of [1440, 390]) {
           await page.getByTestId("account-menu-trigger").click();
           await page.getByTestId("menu-explain").click();
         }
+        // The standard header's name is its rename button inside the
+        // heading, so pointing at the name explains renaming (AS05).
         for (const [target, id] of [
-          ["workspace-title", "T01"],
           ["workspace-path", "T46"],
           ["copy-path", "T02"],
           ["open-github", "T03"],
@@ -163,7 +164,7 @@ for (const width of [1440, 390]) {
           await expect(card(page)).toHaveAttribute("data-card", id);
           if (
             process.env.OH_VISUAL_CAPTURE === "1" &&
-            (id === "T01" || id === "T46")
+            (id === "AS05" || id === "T46")
           )
             await snapshot(
               page,
