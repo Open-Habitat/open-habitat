@@ -167,3 +167,146 @@ because no product code changed.
 - **Upstream iron reports not filed here:** the port-binding, OAuth-context,
   exit-status and stale-file-source findings belong to the iron-proxy
   project; filing them there is outward-facing and left to the maintainer.
+
+## First product slice (2026-12-01)
+
+### What landed: step 1, the companion account and its gateway-only socket
+
+Recorded in [ADR 0040](../../docs/decisions/adr-0040-secrets-companion.md);
+the code is in `internal/provision/companion_linux.go`,
+`internal/secrets/` and `systemd/open-habitat-secrets@.*`.
+
+- The broker creates `<person>-secrets` (`useradd --system`, own group, no
+  members or supplementary groups, `/nonexistent`, `/usr/sbin/nologin`) for
+  every committed, admitted person, under the ledger lock, one per lock hold,
+  and records it as `companion_uid` in the binding. New people get it right
+  after their first sign-in, off the sign-in path; existing people get it at
+  the broker's next start (that is, on upgrade) or their next sign-in. An
+  account of that name the ledger does not record is never adopted, and
+  person names never take the `-secrets` suffix.
+- `open-habitat-secrets@<person>.socket` is `secrets.sock` in the person's
+  root-owned runtime directory, `<person>-secrets:open-habitat-gateway` 0660,
+  bound only after a root `ExecStartPre` (`secrets-activation-check`) has
+  verified the binding, the recorded companion and both units' effective
+  properties (no drop-ins). `open-habitat-secrets@.service` runs
+  `open-habitat secrets exec --person <person>` as the companion with
+  `ProtectHome=yes`, no capabilities and private state in
+  `/var/lib/oh-secrets/<person>` (0700). It admits only the gateway's kernel
+  UID, closes everyone else unread, and serves one status read
+  (`{"version":1,"state":"ready","connections":[]}`); no route returns stored
+  material and nothing listens on TCP.
+- A companion failure never touches the person: it is a fixed broker guard
+  (`companion_unavailable`, `companion_unrecorded`) and an inactive companion.
+- The companion stops with the person's listeners (withdrawal, root
+  revocation; a separate `systemctl` call, so an installation without the
+  templates still stops the daemon). Removal deletes its processes, state and
+  account, observing the account first. Host prepare installs both templates,
+  host upgrade stops their instances, `verify-release.sh` pins both units and
+  the changed broker unit, with negative package cases.
+
+Nothing user-visible changes in this step: no Settings, browser or CLI
+action is touched, so no new CLI surface was needed beyond the service role.
+
+### What remains
+
+- **Step 2, gateway control route** (connect, status, disconnect): the
+  companion's control socket and status read exist; the gateway client, the
+  contract routes and the Settings and CLI surfaces do not. Without step 3
+  there is nothing to connect, so steps 2 and 3 should land together.
+- **Step 3, Microsoft into the companion:** the native MCP and MSAL cache
+  under the companion, the daemon's mux reaching it over a peer-checked use
+  socket (the companion has no home access, so file tools stream through the
+  daemon), fresh sign-in written write-only through the gateway route, the
+  Settings sign-in and an `open-habitat` CLI equivalent, and legacy home
+  copies (cache, `.pending`/`.previous`, rclone configs) removed or labelled
+  "not isolated".
+- **Steps 4 and 5** as in experiment.md; iron-proxy and its release
+  packaging, and `/run/oh-egress/<person>`, arrive with step 4.
+
+### Operator changes
+
+An installation whose own preflight inspects the archive and host must learn:
+
+- **Archive inventory:** `systemd/open-habitat-secrets@.socket` and
+  `systemd/open-habitat-secrets@.service` are new files; the broker unit's
+  second `ReadWritePaths` line gains `-/var/lib/oh-secrets`; the tmpfiles
+  policy gains `d /var/lib/oh-secrets 0755 root root -`.
+- **Units installed by host prepare:** `/etc/systemd/system/open-habitat-secrets@.socket`
+  and `/etc/systemd/system/open-habitat-secrets@.service` (exact policy bytes,
+  no drop-ins; the companion's activation check refuses any drop-in).
+- **Accounts:** one system account per admitted person, `<person>-secrets`,
+  UID and GID in the system range (100–999), own group with no members, home
+  `/nonexistent`, shell `/usr/sbin/nologin`, no supplementary groups. A
+  preflight that refuses unknown system accounts must allow this pattern.
+- **Paths:** `/var/lib/oh-secrets` root:root 0755 (tmpfiles);
+  `/var/lib/oh-secrets/<person>` `<person>-secrets` 0700 (systemd
+  `StateDirectory`, created at the first start). No ACLs are added anywhere;
+  the per-user runtime directory's existing exact ACLs are unchanged.
+- **Sockets:** `/run/open-habitat/users/<person>/secrets.sock`,
+  `<person>-secrets:open-habitat-gateway` 0660, an extra entry in the per-user
+  runtime directory. Instances `open-habitat-secrets@<person>.socket` (and,
+  once the gateway connects, `.service`) may be active for each admitted
+  person; a check that refuses unexpected active product units must allow
+  them.
+- **Ledger:** a binding in `bindings.json` may carry `companion_uid`; the
+  file's own size bound is now 512 KiB.
+
+### Decisions for later review
+
+- **Iron deferred to step 4** (parent decided): nothing in steps 1–3 uses
+  iron; shipping it now would add a release build pipeline for a process with
+  no routes. Authority is identical: iron becomes the companion service's
+  supervised child under the same UID. `/run/oh-egress/<person>` waits with it.
+- **Companion UIDs from the system range** (`useradd --system`), not the
+  people's operator-declared pool: a service account, not a person, and the
+  pool stays for people. Alternative: a second declared range in
+  `broker.json`. Limit: about 900 system UIDs on a default Ubuntu.
+- **Control socket in the existing per-user runtime directory**, owned by
+  the companion in the gateway's group like `daemon.sock`, rather than a new
+  `/run/oh-egress` tree: the gateway already has search there and no ACL had
+  to change. The companion itself cannot traverse that directory, so its
+  socket owner, mode and directories are verified by the root activation
+  check, not by the companion.
+- **Companion failure is isolated from the person** rather than refused like
+  other drift: a new subsystem must not be able to block every login or the
+  broker's start. Security is unaffected because a companion that does not
+  verify never binds.
+- **Companion stops on withdrawal** with the daemon (the counterpart of the
+  restore that starts it), although it serves no web-only function.
+- **A leftover unrecorded companion** (crash between `useradd` and the ledger
+  write) is refused, not repaired; the operator removes it and the broker
+  creates a fresh one. Documented in docs/operations.md.
+- **Person names over 24 bytes** have no companion name and keep credentials
+  in the home; names ending in `-secrets` need an operator alternative.
+- **`bindings.json` bound raised** from the 4 KiB message size to 512 KiB:
+  the companion field would otherwise cut capacity from about 80 to about 58
+  people. Both ledger parsers now share one validator.
+
+### Checks and review
+
+- Go: `./scripts/test-focused.sh --area go` for `internal/provision`,
+  `internal/secrets`, `internal/cli`, `internal/host`, `internal/gateway`;
+  `go vet ./...` — passed.
+- `./scripts/test-secrets-companion-uids.sh` (networkless rootless container,
+  root plays systemd, synthetic UIDs): the person, another person and root
+  cannot use the control socket (connect refused, or closed unread even with
+  directories and socket widened), cannot read the companion's state,
+  `/proc` environ/mem/maps or signal it; the gateway gets the status and no
+  route returns the stored synthetic token; real `useradd` creates a system
+  companion, an existing `alice-secrets` and a leftover state directory are
+  refused, removal deletes state and account and never signals a foreign
+  holder of the UID; the companion stops separately — passed. A mutation that
+  disabled the peer check made it fail.
+- `./scripts/test-host-initialization-uids.sh` — passed.
+- Release: `package-release.sh` (stub web assets) then
+  `test-package-socket.sh` with eight new companion negative cases — passed.
+- `python3 scripts/validate-project-view.py`, `git diff --check` — passed.
+- Not run: a QEMU guest boot with the real units (`vm-test.sh`), so systemd's
+  actual handling of `ExecStartPre` on the socket and of `%i-secrets` is
+  proven only by the unit checks, not by a boot; no gateway client exists yet.
+- Review: critical rigor, `/llm-review` (finder GPT-6 Astra, verifier Claude
+  Fable 5.2) and `/assess-findings`: five findings, all confirmed and fixed —
+  the companion could not traverse its runtime directory (hidden by a
+  permissive test fixture), the broker sandbox could not delete companion
+  state, removal killed before verifying, an upgrade batch held the ledger
+  lock throughout, and drop-ins were not refused.
