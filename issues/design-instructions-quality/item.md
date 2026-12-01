@@ -1,6 +1,6 @@
 ---
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 type: task
 reporter: jari
 status: open
@@ -13,6 +13,8 @@ preparation: pending
 commits:
 - hash: 0fa1d243a
   summary: share prototype round builds and browser checks
+- hash: f717310082c86e266967aa03b46c7aac8700f1ed
+  summary: keep readable text on the meta type scale
 ---
 
 # Design instructions: fact-check, rethink and standard-component study

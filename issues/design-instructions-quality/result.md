@@ -1433,3 +1433,146 @@ ilman riippumatonta mallireviewtä.
   leveytenä, jälkimmäinen mitattu paneelin reunaviiva.
 - **Ajon päätökset.** Vanhemmalta ajolta ei kysytty mitään, eikä
   timeout-oletuksella tehty päätöksiä.
+
+## Kirjasinasteikko, toteutus
+
+Tuotannon alle meta-kokoiset tekstit, monospace-tunnisteet ja labelit
+nostettiin `--ah-size-meta`-tokeniin, myös `font`-lyhenteistä. Label- ja
+inline-kontrollitoken ovat saman tokenin aliaksia. Suhteellisille
+pienennyksille lisättiin meta-alaraja. Päätteen numerona tarvitsema koko
+luetaan sen CSS-isännän lasketusta koosta, joten puhelimen päätekin seuraa
+asteikkoa. Rivi- ja välimitat sekä merkkien muodot säilyvät.
+
+Inventaarion lajittelu ei ollut auktoriteetti: `.ah-place-tile` sisältää
+luettavia nimiä, jotka nostettiin; sen sijaan useita laskuripillereitä,
+askelnumeroita, kysymysmerkkiympyrä ja OH-kirjainlaatta puuttui merkkilistalta.
+Ne säilyttävät vanhan kokonsa. Sanalliset merkit (esimerkiksi kutsun tila)
+ovat tekstiä, vaikka niillä on tausta. Pi-kirjautumisen ympyränumero
+irrotettiin label-tokenista, jotta tokenin nosto ei suurenna sitä.
+
+`web/src/test/typeScale.test.ts` tarkistaa tuotannon CSS:n ja inline-koot,
+myös lyhenteet, tokenien aliakset, eri tiedostojen ja inline-tyylien
+kontrollikokojen ylikirjoitukset sekä suhteelliset pienennykset. Merkit ovat
+tiedosto- ja valitsinkohtainen sallittujen lista; kuvakkeen yhteydessä
+piilotettu label saa vain nollakoon. Tuntematon dynaaminen tekstikoko ei
+mene läpi huomaamatta. PostCSS on nyt suora testiriippuvuus; sama versio oli
+jo Viten mukana lukossa, eikä paketteja lisätty riippuvuuspuuhun.
+`design.md` ja typografian ohjekortti kertovat saman alarajan.
+
+Kapean editorijaon tarkistus löysi aidon kahden pikselin päällekkäisyyden:
+Tiedosto-painike päättyi kohtaan 1080 ja Ohjaa alkoi kohdasta 1078. Rivin
+olemassa oleva kuvaketila piilottaa nyt myös toimintatavan sanan, ei vain
+aputoimintojen sanoja. Kuvake, saavutettava nimi ja vihje säilyvät; osumapinta
+saa saman minimileveyden kuin muut rivin kuvakepainikkeet. Päätteen
+vain-luku-tunniste ei enää kutistu tekstinsä alle. Editorin tavalliset
+puurivit pysyivät labissa 32 px:n korkuisina ilman uutta kiinteää korkeutta.
+
+### Tarkistukset
+
+Tarkistettu toteutus: `f717310082c86e266967aa03b46c7aac8700f1ed`.
+Selainajoissa `umask 077`, `OH_PORT_BASE=23400`, `OH_BROWSER_WORKERS=2`
+ja `OH_LAB_WORKERS=2`. Kohdennetun ajon komento oli
+`timeout 1800 ./scripts/test-focused.sh --area browser`, jokaiselle
+seuraavista oma `--spec <nimi>.spec.ts`:
+
+```text
+design-system, lab-sidebar-default, lab-adaptive-rail, switcher-search,
+multiplayer, turn-changes, next-waiting-row, composer-geometry,
+lab-composer-narrow-row, dictation-bar, lab-git-status, browser-terminal,
+status-bell, worker-view, integrations, server-integrations,
+microsoft-shared-setup, settings-experimental, account-keys, lab-onboarding,
+site-ai-key, clone-page, lab-workspace-icon-setting,
+lab-workspace-icon-suggestions, rail-icons-quiet, lab-filetree,
+lab-browser-editor, lab-workspace-page, settings-width-sweep,
+settings-breakpoint, phone-composer-keyboard, lab-asset-row-alignment,
+lab-type-scale, own-machines, process-tray
+```
+
+Toistoajo oli `npx playwright test --config playwright.lab.config.ts
+ tests/lab-type-scale.spec.ts tests/lab-composer-narrow-row.spec.ts
+ --repeat-each 3` hakemistossa `web/`, 480 s:n timeoutilla, omalla
+scratch-hakemistolla ja sen leasella; `OH_REPLY_DELAY_MS=60`.
+
+- `timeout 180 ./scripts/test-focused.sh --area web`: **278 tiedostoa,
+  2 379 testiä läpi**, mukaan lukien lähdetarkistuksen 20 tapausta;
+  myös Biome ja TypeScript läpi (`web-complete.log`).
+- 35 nimetyn specin kohdennettu ajo: **131 tavallista ja 47 labitapausta
+  läpi**, neljä tarkoituksella ohitettua kuva-only-tapausta. Yksi ennestään
+  epävakaa sanelurivin tapaus epäonnistui; koko `dictation-bar.spec.ts`:n
+  erillinen uusinta oli **5/5 läpi** (`dictation-retry.log`). Kaikki valitut
+  tapaukset ovat näin läpäisseet viimeisimmän oman ajonsa, mutta ensiajon
+  virhettä ei ole peitetty: se toistui myös muuttamattomalla pohjakommitilla
+  ja kirjattiin unlaned-intakeen `dictation-phone-geometry-flake`.
+- `lab-type-scale.spec.ts` sekä `lab-composer-narrow-row.spec.ts`,
+  `--repeat-each 3`, kaksi workeria ja 0–60 ms vastausviive: **27/27 läpi**
+  (`repeat.log`). Vertailu kattaa 2/3/4 tasoa, 1440/390 px, lasketun
+  minimikoon, katkeamattomat sanat ja viimeisen sarakkeen saavutettavuuden.
+  Kirjoitusrivi kattaa 1280/1440 px:n kapeimman editorijaon ja 390 px:n
+  puhelimen. Viimeinen kolmisarakkeisen taulukon leveyden täsmennys on
+  mukana tässä toistoajossa ja lopullisissa kuvissa.
+- Alkuajoissa havaittu kirjoitusrivin aito päällekkäisyys korjattiin yllä.
+  Katalogin Vite-moduulilataus epäonnistui yhdessä väliajossa; paikallisen
+  Vite-välimuistin poiston jälkeen kaikki `design-system.spec.ts`:n
+  varsinaiset tapaukset läpäisivät. Yksittäinen työtilan piilotuksen
+  reload-odotus ei toistunut pohjakommitilla eikä viimeisessä labiajossa.
+  Epäonnistuneet lokit säilyvät `browser.log`/`browser-final.log`-tiedostoissa.
+- `python3 scripts/validate-project-view.py`, `issuectl doctor --json` ja
+  `git diff --check`: läpi.
+- Synteettisen labin kuvakaappaukset ja staattiset HTML-parit:
+  `/var/tmp/agent-keep/design-instructions-quality/type-scale/visual-final/`.
+  21 näkymää; kaappaaja `web/lab/capture-type-scale.mjs`. Kapeimman
+  kirjoitusrivin lisäkuva on `narrow-probe.png` HTML-parinsa kanssa
+  vanhemmassa hakemistossa. Lokit ja katselmoinnit saman
+  evidenssihakemiston vanhemmassa. Sivupalkki leveänä ja suljettuna,
+  keskustelu ja kirjoitusrivi 390 px:ssä, editorijako sekä asetukset ja
+  tasotaulukot katsottiin kuvista. Mitatuissa näkymissä sivu ei levennyt
+  ikkunaa leveämmäksi, ja jäljelle jääneet näkyvät alle-meta-koot olivat
+  sallittuja merkkejä. Puhelimen tumma teema katsottiin erikseen.
+  Samassa kapeimmassa editorijaossa havaittu live-tilarivin kellon
+  leikkautuminen toistettiin myös muuttamattomalla pohjakommitilla;
+  erillinen unlaned-intake `narrow-live-status-clips-timer`, ei tämän
+  fonttinoston regressio.
+- Ei live-asennuksen tarkistusta, koko selainsarjaa tai clean gatea:
+  kyse on tuotantokomponenteista synteettisellä hostilla. Oikeaa
+  mikrofoni-/palveluyhteyttä tai fyysistä puhelinta ei käytetty.
+
+Katselmointi: oma lähde- ja kuvakatselmointi sekä kohdennettu riippumaton
+`claude-fable-5-2`. Merkkiluokittelua, ohjekorttia ja lähdetarkistuksen
+alias-/inline-aukkoja koskevat löydökset vahvistettiin ja korjattiin;
+jatkokatselmoinnin eri tiedostojen ylikirjoitusaukko sai oman regression.
+Dropboxin kolmisarakkeinen vertailu lisättiin sekä kuva- että selaintarkistukseen.
+Viimeinen rajattu korjauskatselmointi ei löytänyt toiminnallista virhettä;
+malli tarkisti lähteet ja lähdetestin, ei selainta. Ei muutoksia istuntoihin,
+sopimukseen, daemonin tilaan tai valtuusrajoihin.
+
+### Decisions for later review (kirjasinasteikon toteutus)
+
+- **Merkkilista perustuu sisältöön ja muotoon, ei kierroksen heuristiikkaan.**
+  Vaihtoehto oli säilyttää vain inventaarion 23 kohtaa. Se olisi suurentanut
+  laskureita mutta jättänyt sivupalkin oikeita nimiä liian pieniksi.
+- **Suhteelliset koot ja pääte kuuluvat samaan minimiin.** Kierros ei laskenut
+  `em`-pienennyksiä eikä päätteen numeromuotoista asetusta. Niiden jättäminen
+  ennalleen olisi silti jättänyt luettavaa tekstiä alarajan alle.
+- **Pitkät tasotaulukot vierivät puhelimessa vaakaan.** Neljän tason taulukon
+  minimileveys on 38 em ja kolmen 36 em; kahden tason taulukko mahtuu edelleen
+  kokonaan ja antaa rivin nimelle 40 %. Vaihtoehtona oli katkoa pitkiä sanoja
+  pieniksi palasiksi tai rakentaa toinen mobiilitaulukko. Nykyinen vieritys
+  säilyttää taulukon rakenteen ja luettavuuden; viimeinen sarake tarkistetaan
+  selaimessa vierittämällä näkyviin.
+- **Ohjaa-/jonotustavan label väistyy vain rivin kuvaketilassa.** Vaihtoehdot
+  olivat pienentää välejä tai kasvattaa keskustelupaneelin minimileveyttä.
+  Nykyinen kuvaketila ratkaisee ahtauden ilman uusia katkaisukohtia,
+  komponentteja tai pienempää tekstiä. Tämä koskee jokaista kuvaketilaan
+  siirtyvää riviä, myös puhelinta, ei vain editorin kapeinta jakoa.
+- **Tiedostopuun korkeutta ei lukittu.** Nykyinen rivitoken mahtuu nostetun
+  tekstin ympärille; kiinteä korkeus voisi leikata linkin tai virheen lisärivin.
+- Nämä olivat briefin sallimia toteutusvalintoja. Vanhemmalta ei tarvittu
+  päätöstä eikä aikakatkaisun oletusta. Issue jää avoimeksi muille osille.
+
+### Live check (kirjasinasteikko)
+
+Kokeile julkaisun jälkeen sivupalkkia leveänä ja suljettuna, asetusten rivejä,
+keskustelun metatietoja ja kirjoitusriviä 390 px:n leveydessä sekä kapean
+editorin vieressä. Pienten tietojen pitää olla luettavampia; kirjainkuvakkeet
+ja laskurit pysyvät ennallaan. Tasotaulukoiden viimeinen sarake löytyy
+puhelimella vaakavierityksellä.
