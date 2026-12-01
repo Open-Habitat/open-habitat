@@ -19,7 +19,7 @@ test("a delayed pre-creation snapshot cannot strand a renamed conversation in th
   await expect(start).toBeEnabled();
 
   await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   const before = await (await page.request.get("/api/v1/snapshot")).json();
   let release!: () => void;
   const held = new Promise<void>((resolve) => {

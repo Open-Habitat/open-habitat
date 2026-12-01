@@ -219,7 +219,7 @@ test("@refresh-identity reads that keep disagreeing on identity end unavailable"
 }) => {
   await openWorkspace(page);
   await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   let sessionReads = 0;
   await page.route("**/auth/session", async (route) => {
     sessionReads++;
