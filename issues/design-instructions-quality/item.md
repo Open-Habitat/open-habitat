@@ -10,6 +10,9 @@ provenance_detail: Jari's request in the conductor conversation 1.12.2026
 lane: unlaned
 related: ['@replace-remaining-production-side-stripes']
 preparation: pending
+commits:
+- hash: 0fa1d243a
+  summary: share prototype round builds and browser checks
 ---
 
 # Design instructions: fact-check, rethink and standard-component study

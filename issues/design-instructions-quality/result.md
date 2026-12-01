@@ -948,3 +948,97 @@ konsoli). Kuvat ja
 - **Storyt eivätkä labin näkymät.** Storyt ovat tuotannon komponentteja
   valmiilla fixtureilla, ja ne voi piirtää kahdesti verkotta yhteen
   tiedostoon; lab olisi vaatinut hostin ja kuvakaappaukset.
+
+## Shared prototype build and check (study proposal 3)
+
+The pre-rebase implementation and verification used `d2d466693`, based on
+`fca69b819`. New TSX rounds use
+`node design-system/prototypes/build-round.mjs rounds/<name>` and
+`node design-system/prototypes/check-round.mjs rounds/<name> --out <evidence>`.
+The two converted rounds are `2026-12-01-ajastetut-ajot-5` and
+`2026-12-01-moninpeli-5`; their existing detailed interaction checks are
+preserved under `design-system/prototypes/tests/`, not replaced by a weaker
+smoke check. Other rounds are unchanged. No production or test-server UI
+changed, and no deployment was performed.
+
+The shared build uses the same three esbuild plugins, loaders and production
+defines. It reads exported literal `title` and `check` data through the parser
+already installed by the locked web toolchain, without executing the TSX
+entrypoint in Node. Output remains `offline.html`, the font-free `index.html`,
+and `build-inputs.json`. The source gate catches explicit picker hiding in
+`round.css`; the browser gate establishes actual visibility, active direction,
+switching, theme, overflow, clickability, console cleanliness and absence of
+external requests. A missing click list for any direction fails the check.
+
+### Evidence and verification
+
+Evidence is synthetic and untracked, at
+`/var/tmp/agent-keep/shared-prototype-round/`:
+
+- `before/<round>/offline.html`: built with the original builders before edits.
+- `final-smoke/<round>/`: shared checks of all three directions in light/dark
+  at 1440 × 900 and 390 × 844, with their exported click lists: 48 schedule
+  captures and 28 multiplayer captures, all passed.
+- `final-equivalence/<round>/`: exact PNG-buffer comparisons of before/after
+  renders. Schedule: 48 matching pairs, including each configured click.
+  Multiplayer: 12 matching pairs, the initial view of every direction/theme/
+  width. Both rounds' entire bundled CSS is also byte-identical to before.
+- Multiplayer post-click pixel comparison was attempted but is not claimed:
+  the bottom-of-page rendering varies even when comparing the original HTML
+  with itself (`self-comparison/`). Repeating with another Chromium executable
+  and without GPU did not eliminate that variation. Initial-view comparisons
+  and the full interaction assertions provide the equivalence evidence; this
+  is not proof of post-click pixel equality for multiplayer.
+- `regression/<round>/` and `<round>-check.log`: both original detailed suites
+  passed against the new output, without `--quick`: **1,340** schedule checks
+  and **1,095** multiplayer checks. Their assertions are unchanged; only the
+  imports changed when the files moved.
+
+Checks run under `umask 077`, with bounded timeouts:
+
+- `node --test design-system/prototypes/{round-config,build-round,check-round,picker-check}.test.mjs`:
+  6 passed. Covers literal parsing/refusal, pre-build picker failure without
+  publishing output, all three build plugins, font stripping, browser matrix,
+  page errors, unexpected requests and missing pickers.
+- `./scripts/test-focused.sh --area web`: 274 files / 2,333 tests passed,
+  plus static/component checks (`web-fast.log`). No whole browser suite or
+  clean gate was run.
+- `python3 scripts/validate-project-view.py`, `issuectl doctor --json` and
+  `git diff --check`: passed.
+
+Review: focused self-review of the final diff and the negative tests. The
+change is confined to prototype tooling and fixtures; no session, contract,
+daemon state or authorization boundary changed, so no independent model
+review was required or run.
+
+After rebasing onto `0d6255806`, the six tooling tests, both rebuilt shared
+smoke checks, both full legacy interaction suites, project-view validation,
+issue doctor and diff checks passed again. Fast web checks also passed again:
+274 files / 2,337 tests (`web-fast-rebased.log`). Rebased captures are in
+`rebased-smoke/` and `rebased-regression/`. Only the shared issue metadata and
+append-only result log needed conflict resolution; other workers' entries
+and the conductor's `preparation: pending` value were preserved. A subsequent
+rebases through `9dace78a7` integrated issue/research documents and an
+independent new prototype round; none of this implementation's runnable
+inputs changed.
+
+### Decisions for later review (shared prototype scripts)
+
+- **Conductor decision:** omit the side-stripe integration. Jari withdrew
+  that check during this run; neither new entrypoint imports or invokes it.
+- **Keep the old detailed checks as regression fixtures.** Deleting them
+  would lose actual interaction assertions; requiring future rounds to copy
+  them would defeat the shared harness. New rounds only supply literal
+  selectors; these two historical suites remain available separately.
+- **Literal TSX exports, not importing the module.** Importing would execute
+  its DOM mounting code in Node; evaluating extracted JavaScript would also
+  execute configuration code. The existing Babel parser reads literals and
+  rejects calls, references and spreads without adding a dependency.
+- **Evidence scope:** keep strict initial-view pixel comparisons for both
+  rounds, full clicked-state comparisons for schedules, and the complete
+  existing interaction suites for both. Do not mask the nondeterministic
+  multiplayer post-click pixels to manufacture a comparison pass.
+- The personal `/prototype` skill was not edited. Its current Phase 4 has
+  generic project/static branches, not an explicit `build.mjs` instruction.
+  The exact proposed shared-tooling amendment is in this run's discussion
+  report for the conductor to apply outside this repository.
