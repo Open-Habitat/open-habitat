@@ -1097,3 +1097,173 @@ mouse wheels and trackpads; touch input is Chromium CDP emulation.
   next assertion.
 - These were bounded implementation choices; no parent decision or timeout
   default was needed. The design issue stays open for its remaining work.
+
+## Pinnat ja huomautukset, kierros 2
+
+Kierros `design-system/prototypes/rounds/2026-12-01-pinnat-ja-huomautukset-2/`
+soveltaa kierroksen 1 vastaukset (Jari 1.12.2026 18:50) ja näyttää ehdotetut
+`Surface` ja `Callout` niin kuin ne oikeasti näyttäisivät: jokainen rivi on
+tuotannon komponentti niillä kontrolleilla, joita se kantaa (`ControlButton`,
+`Segmented`, `NumberStepper`, tilamerkit, Habitatin merkki), piirrettynä
+kahdesti samoilla propseilla. Ryhmät ovat kierroksen 1 ryhmät ilman tyhjää
+tilaa: asetuskortti, sisältökortti, upotettu, kelluva, valittu ja huomiota
+vaativa, tiedote, varoitus, virhe, onnistui. Rivejä on 39: 21
+tuotantokomponenttia suoraan, 9 Storybook-storynsa propseilla ja 9 tuotannon
+luokilla ja kontrolleilla, koska komponentti vaatii elävän hostin tai avoimen
+valintaikkunan. Rakennus:
+`node design-system/prototypes/build-round.mjs rounds/2026-12-01-pinnat-ja-huomautukset-2`,
+tulos `design-system/prototypes/dist/2026-12-01-pinnat-ja-huomautukset-2/offline.html`.
+
+- **Nyt** (vasen): tuotannon komponentti sellaisenaan.
+- **Ehdotus** (oikea): sama komponentti, laatikko vaihdettuna `Surface`ksi tai
+  `Callout`iksi; sisältö ja kontrollit ovat tuotannon, koskematta.
+- Valitsin: **Rinnakkain** (oletus), pelkkä **Nyt** tai pelkkä **Ehdotus**
+  täydessä leveydessä, jolloin eron näkee vilkuttamalla. Teemat Päivä, Yö ja
+  Korkea kontrasti.
+
+### Mitä kierroksen 1 vastauksista tuli
+
+- **`--ah-turn-soft`**: Päivä `#faf0dc`, Yö `#2a2110`, Korkea kontrasti
+  `#2a2000`. Sivun lopussa on varoitus kolmessa teemassa ja sivun itse
+  tokeneista laskemat kontrastit. Kaikki parit ylittävät rajansa (teksti
+  4,5:1, merkki ja tilan reuna 3:1; korkeassa kontrastissa 7:1 ja 4,5:1):
+
+  | Pari | Päivä | Yö | Korkea kontrasti |
+  | --- | --- | --- | --- |
+  | otsikko (`ink`) pohjalla | 14,76 | 13,14 | 16,09 |
+  | teksti (`ink-2`) pohjalla | 8,85 | 9,32 | 16,09 |
+  | merkki (`turn`) pohjalla | 4,14 | 8,37 | 11,25 |
+  | reuna (`turn-line`) pohjaa vasten | 3,28 | 3,13 | 11,25 |
+  | reuna (`turn-line`) korttia vasten | 3,71 | 3,46 | 14,68 |
+
+  Pohja nousee kortin pinnasta saman askeleen kuin muut pehmeät pohjat
+  (Päivä 1,13, kun `accent-soft` on 1,17, `ok-soft` 1,14 ja `err-soft` 1,11;
+  Yö 1,10, kun muut ovat 1,23, 1,10 ja 1,10). Päivän `turn` jää pohjalla alle
+  tekstin rajan (4,14), joten varoituksen otsikko on `ink` eikä sävyn väri.
+- **Valittu** on `accent-line`-reuna ja `accent-soft`-pohja; äänivalitsimen
+  ruudun tuplareuna (reuna ja `inset`-varjo) poistuu.
+- **Huomio** on pelkkä `accent-line`-reuna: etusivun uusi vastaus, yhteisen
+  keskustelun pyyntö, selaimen pyyntö ja ohjaus. Selainkortin koristeellinen
+  sivuraita poistuu, ja täysvärinen `accent`-reuna vaihtuu `accent-line`ksi.
+- **Upotettu** on yksi `sunken`.
+- **Tyhjä tila** ei ole kierroksessa.
+
+### Mitä aidot kontrollit näyttivät (muutokset ehdotukseen)
+
+- **`Surface` tarvitsee `divided`-valinnan.** Asetuskortin rivien väliviivat
+  ja kulmien leikkaus tulevat nyt `.s-card`ista. Ilman niitä rivit sulavat
+  yhteen, joten `pad="none"`-pinta saa valinnan, joka piirtää
+  `line-soft`-viivan lasten väliin.
+- **Neutraalin `Callout`in reuna on `line-strong`**, ei `line` kuten
+  kierroksella 1: laatikko kantaa tilaa ja sen pohja on lähes kortin värinen,
+  joten reunan pitää yltää 3:1:een kuten `WarningBanner`issa nyt.
+- **Toiminto siirtyy oikeaan reunaan.** `InlineNotice`n painike on nyt tekstin
+  alla; `Callout`issa se on oikealla kuten `WarningBanner`issa ja puhelimessa
+  tekstin alla. Laatikko madaltuu selvästi.
+- **Painike toimii sävypohjalla.** Toissijainen `ControlButton` erottuu
+  varoituksen pohjalla kaikissa kolmessa teemassa ja muilla sävyillä Päivässä
+  ilman omaa varianttia; muut sävyt Yössä ja korkeassa kontrastissa on
+  katsottu vain yksirivisinä ilman painiketta.
+
+### Mikä ei vielä sovi (merkitty sivulla)
+
+- **Odottava etusivukortti.** Tuotannossa Odottaa sinua -kortilla on aksentin
+  reuna, vaikka vastaus on nähty. Ehdotuksessa se on tavallinen kortti, ja
+  vain uusi vastaus tai kysymys on `attention`.
+- **Linkkikortti (`LinkCard`).** Katkoviiva ja aksentti kertovat viestin
+  odottavan päätöstä. `Surface`lla ei ole odottavaa tilaa, joten ehdotuksessa
+  kortti näyttää lainaukselta.
+- **Kortin sisäinen huomautuskaista** (Gitean Vain luku -rivi). Se on kortin
+  alareunan levyinen kaista; `Callout`ina se on laatikko laatikossa.
+- **Lomakkeen virhelista (`FormErrorSummary`).** Otsikko on `h2` sivun
+  otsikkokoossa ja reuna `ink`; paikallaan piirrettynä otsikko jää liian
+  suureksi, joten se tarvitsee `Callout`in oman otsikon.
+
+Lisäksi rivien huomautuksissa: keskustelun sisäiset kortit käyttävät nyt
+reunaa `line-strong` ja muut `line`; työntekijän päätteen runko on kortin osa
+eikä upotettu `Surface`; `EditorReplaceNote` on nimestään huolimatta kortti
+(otsake, sulkupainike, lista, päätoiminto) ja siksi `Surface`; editorin
+tallennusvirhe on neutraali kelluva pinta, vaikka sisältö on virhe.
+
+### Suositus
+
+Ota `Surface` (taso card, sunken tai floating; täyte card, row tai none; tila
+selected tai attention; `divided`) ja `Callout` (neutral, info, ok, warning,
+danger; enintään yksi toiminto oikealla) käyttöön tällaisinaan ja lisää
+`--ah-turn-soft` yllä olevilla arvoilla. Aidoilla kontrolleilla 39 rivistä
+neljä on merkitty sopimattomiksi, ja ne ratkeavat alla olevilla vastauksilla
+ilman uusia komponentteja. Siirto kannattaa aloittaa
+huomautuksista (`InlineNotice` → `Callout`, varoitussävy myös
+`WarningBanner`iin), koska siellä ero on suurin ja varoitus saa vihdoin oman
+sävynsä; kortit siirtyvät alue kerrallaan labin vertailulla.
+
+### Kysymykset Jarille
+
+1. **Keskustelun korttien reuna.** `SharedCard`, Selain nyt -kortti ja
+   työntekijän pääte käyttävät reunaa `line-strong`, vuoron muutokset ja kaikki
+   muut kortit reunaa `line`. Suositus: kaikki kortit `line`; vahvempi reuna
+   jää tilaa kantaville laatikoille (`Callout`, valittu, huomio).
+2. **Odottava pinta.** Saako `Surface` kolmannen tilan `pending`
+   (katkoviivareuna), jota linkkikortti käyttäisi? Suositus: kyllä, koska
+   design.md käyttää katkoviivaa jo odottavalle ja epävarmalle (Odottaa Pi:tä
+   -kupla, epävarma lähetys), ja ilman sitä linkkikortti jää omaksi
+   laatikokseen.
+3. **Huomautus kortin sisällä.** Suositus: kortin sisäinen kaista ei ole
+   `Callout` vaan tilarivi (selvityksen ehdotus 6), ja se jää ennalleen siihen
+   asti. `Callout` on aina oma laatikkonsa sisällön seassa.
+4. **Odottava etusivukortti.** Suositus: tavallinen kortti. design.md:n
+   mukaan huomio on uusi vastaus tai kysymys, ja jos jokainen odottava kortti
+   saa aksentin, lähes kaikki etusivun kortit ovat korostettuja.
+5. **Kulma.** Pienet ruudut ja kelluvat ilmoitukset (äänivalitsimen ruutu,
+   editorin ilmoitus) ovat nyt 8 px, ehdotuksessa kortin 10 px. Hyväksytkö,
+   vai saako `Surface` pienen koon 8 px:n kulmalla?
+
+### Tarkistukset ja evidenssi
+
+`node design-system/prototypes/check-round.mjs rounds/2026-12-01-pinnat-ja-huomautukset-2 --out <hakemisto>`
+meni läpi: kolme valitsimen tilaa Päivässä ja Yössä leveyksillä 1440 ja 390,
+76 kaappausta, valitsin näkyvissä ja vaihtuu, jokaisen ryhmän hyppypainike
+toimii, ei vaakavieritystä, ei ulkoisia pyyntöjä, konsoli puhdas. Sivu
+kirjoittaa itse konsolivirheen, jos näkymä ei piirry, rivin laatikkoa ei
+löydy tai `--ah-turn-soft`in kontrastipari jää alle rajansa, joten nekin ovat
+tarkistuksessa. Sivun vieritys rullalla varmistettiin erikseen molemmilla
+leveyksillä. Korkea kontrasti katsottiin token-osiosta, ei koko sivulta.
+Kuvakaappaukset ovat versionhallinnan ulkopuolella:
+`/var/tmp/agent-keep/design-instructions-quality/pinnat-2/`. Tuotantokoodi ei
+muuttunut.
+
+Review: oma läpikäynti lopullisesta diffistä ja kuvista. Muutos on yksi
+prototyyppikierros ja tämä issue; istuntoihin, sopimukseen, daemonin tilaan
+tai valtuutusrajoihin ei kosketa, joten riippumatonta mallikatselmusta ei
+tarvittu eikä ajettu.
+
+### Decisions for later review (pinnat 2)
+
+- **Valitsin Rinnakkain / Nyt / Ehdotus.** Kierroksella 1 ei ollut valitsinta.
+  Vaihtoehtona oli pitää oma `check.mjs` ilman valitsinta. Yhteinen
+  `check-round.mjs` vaatii valitsimen, ja kirjasinasteikon kierros käytti
+  samaa kolmen tilan mallia, joten rinnakkaisesitys on oletus ja kaksi muuta
+  tilaa näyttävät kummankin kopion yksin.
+- **Laatikko vaihdetaan paikallaan.** Vaihtoehtona oli rakentaa jokainen
+  kortti uudelleen ehdotetun komponentin sisään. Silloin sisältö olisi
+  jäljitelmä; nyt toinen kopio on sama tuotantokomponentti, ja vain laatikon
+  pohja, reuna, kulma, täyte ja varjo korvataan. Yhteisten huomautusten
+  rinnalla on ehdotettu `Callout`-komponentti, koska sen rakenne (merkki,
+  toiminto oikealla) on osa ehdotusta.
+- **39 riviä, ei kierroksen 1 kaikkia 72 näytettä.** Mukana on jokaisesta
+  ryhmästä ne laatikot, joilla on oma komponentti ja kontrolleja; saman
+  säännön toistot ja pelkät tekstilaatikot jäivät pois, koska kierros 1
+  näyttää ne jo.
+- **Yhdeksän riviä tuotannon luokilla.** Selityskortti, äänivalitsimen ruutu,
+  editorin ja päätteen ilmoitukset, työntekijän pääte ja riskialttiin
+  ominaisuuden varoitus vaatisivat elävän hostin tai avoimen valintaikkunan.
+  Työntekijän näkymän story jäi pois, koska se tuo etäselaimen katselimen,
+  jota yhteinen rakentaja ei tynkää.
+- **`divided` ja neutraalin `Callout`in `line-strong`** lisättiin ehdotukseen
+  ilman kysymistä, koska ilman niitä ehdotus olisi näkyvästi huonompi kuin
+  nykytila (rivit ilman väliviivoja, tilalaatikko ilman erottuvaa reunaa).
+- **`--ah-turn-soft`in arvot** valittiin muiden pehmeiden pohjien askeleen ja
+  kontrastirajojen mukaan. Vaihtoehto oli kierroksen 1 sekoitus (`turn` 9 %
+  pinnalla), joka ei anna arvoa korkealle kontrastille eikä ole token.
+- **Pitkät asetusnäkymät on leikattu** (kokeelliset ominaisuudet, yhteydet),
+  koska ne jatkuvat samanlaisina ja veivät kaksi kolmasosaa sivusta.

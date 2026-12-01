@@ -1,0 +1,113 @@
+/* Round 2: the page, the proposed Surface and Callout, and the proposed
+   --ah-turn-soft token. Tokens only; no decorative side stripe (design.md,
+   Ilme ja luettavuus). */
+
+/* ---------- proposal: the new token (for tokens/colors.css) ---------- */
+:root,
+[data-theme="light"] { --ah-turn-soft: #faf0dc; }
+[data-theme="dark"] { --ah-turn-soft: #2a2110; }
+[data-theme="contrast"] { --ah-turn-soft: #2a2000; }
+
+/* The app shell fixes the document's height; this page scrolls as a document. */
+html, body { height: auto !important; overflow: visible !important; margin: 0; }
+body { background: var(--ah-bg); color: var(--ah-ink); font-family: var(--ah-font-sans, system-ui); }
+#root { min-height: 100vh; }
+.pr-page { max-width: 1400px; margin: 0 auto; padding: var(--ah-s7) var(--ah-s7) 120px; font-size: var(--ah-size-ui); line-height: var(--ah-lh-ui, 1.45); }
+.pr-head h1 { margin: 0; font-size: var(--ah-size-h1); }
+.pr-head-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ah-s4); flex-wrap: wrap; }
+.pr-theme { display: inline-flex; align-items: center; gap: var(--ah-s2); color: var(--ah-ink-2); }
+.pr-theme select { font: inherit; }
+.pr-lines { margin: var(--ah-s4) 0; padding-left: 1.2em; color: var(--ah-ink-2); }
+.pr-lines li + li { margin-top: var(--ah-s1); }
+.pr-summary { padding: var(--ah-s4) var(--ah-s5); border: 1px solid var(--ah-line); border-radius: var(--ah-r-lg); background: var(--ah-surface); }
+.pr-summary h2 { margin: 0 0 var(--ah-s2); font-size: var(--ah-size-ui); }
+.pr-summary ul { margin: 0; padding-left: 1.2em; color: var(--ah-ink-2); }
+.pr-counts { margin: var(--ah-s3) 0 0; color: var(--ah-muted); font-size: var(--ah-size-meta); }
+.pr-counts span { color: var(--ah-ink); font-weight: 600; }
+.pr-jump { display: flex; flex-wrap: wrap; gap: var(--ah-control-gap); margin-top: var(--ah-s4); }
+.pr-jump button { height: var(--ah-control-inline); padding: 0 var(--ah-s3); border: 1px solid var(--ah-control-line); border-radius: var(--ah-r-pill); background: var(--ah-control); color: var(--ah-ink); font: inherit; font-size: var(--ah-size-meta); cursor: pointer; }
+.pr-group { margin-top: var(--ah-s8); scroll-margin-top: var(--ah-s4); }
+.pr-group > h2 { margin: 0 0 var(--ah-s1); font-size: var(--ah-size-h2); }
+.pr-purpose { margin: 0 0 var(--ah-s5); max-width: 90ch; color: var(--ah-ink-2); }
+.pr-row { margin: 0 0 var(--ah-s7); padding-top: var(--ah-s4); border-top: 1px solid var(--ah-line-soft); }
+.pr-row > header { display: grid; gap: 2px; margin-bottom: var(--ah-s3); }
+.pr-cls { font-family: var(--ah-font-mono, monospace); font-size: var(--ah-size-code); color: var(--ah-ink); overflow-wrap: anywhere; }
+.pr-file { font-size: var(--ah-size-meta); color: var(--ah-muted); overflow-wrap: anywhere; }
+.pr-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ah-s6); align-items: start; }
+.pr-pane { margin: 0; min-width: 0; display: grid; gap: var(--ah-s2); }
+.pr-pane figcaption { font-size: var(--ah-size-meta); color: var(--ah-muted); }
+.pr-pane figcaption b { color: var(--ah-ink-2); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.pr-pane figcaption code { font-family: var(--ah-font-mono, monospace); overflow-wrap: anywhere; }
+.pr-specimen { min-width: 0; }
+.pr-measured { font-size: var(--ah-size-meta); color: var(--ah-ink-2); }
+.pr-note { margin: var(--ah-s2) 0 0; max-width: 90ch; color: var(--ah-ink-2); font-size: var(--ah-size-meta); }
+.pr-misfit { display: flex; gap: var(--ah-s2); align-items: baseline; margin: var(--ah-s3) 0 0; padding: var(--ah-s2) var(--ah-s3); border: 1px solid var(--ah-turn-line); border-radius: var(--ah-r-md); background: var(--ah-turn-soft); color: var(--ah-ink); font-size: var(--ah-size-meta); }
+.pr-misfit svg { flex: none; color: var(--ah-turn); transform: translateY(1px); }
+.pr-specimen[data-crop] { overflow: hidden; }
+.pr-cropped { font-size: var(--ah-size-meta); color: var(--ah-muted); border-top: 1px dashed var(--ah-line-strong); padding-top: var(--ah-s1); }
+.pr-error { color: var(--ah-err); }
+/* Picker modes: one copy alone at full width. */
+.pr-page[data-mode="1"] .pr-pair, .pr-page[data-mode="2"] .pr-pair { grid-template-columns: minmax(0, 1fr); }
+.pr-page[data-mode="1"] [data-pane="after"], .pr-page[data-mode="2"] [data-pane="now"] { display: none; }
+/* Specimen helpers: never the box being shown. */
+.pr-static { position: static !important; inset: auto !important; transform: none !important; animation: none !important; max-width: none !important; width: auto !important; opacity: 1 !important; }
+.pr-one { display: block; }
+/* Stories pad themselves for the Storybook canvas; here the row gives the room. */
+.pr-specimen > div[style], .pr-unify > div[style] { padding: 0 !important; margin-bottom: 0 !important; }
+
+/* ---------- proposal: Surface ---------- */
+[data-pr="surface"] { border: 1px solid var(--ah-line) !important; border-radius: var(--ah-r-lg) !important; background: var(--ah-surface) !important; box-shadow: none !important; color: var(--ah-ink); }
+[data-pr="surface"][data-level="sunken"] { border-color: var(--ah-line-soft) !important; border-radius: var(--ah-r-md) !important; background: var(--ah-sunken) !important; }
+[data-pr="surface"][data-level="floating"] { border-color: var(--ah-line-strong) !important; box-shadow: var(--ah-shadow-float) !important; }
+[data-pr="surface"][data-pad="card"] { padding: var(--ah-s4) var(--ah-s5) !important; }
+[data-pr="surface"][data-pad="row"] { padding: var(--ah-s2) var(--ah-s3) !important; }
+[data-pr="surface"][data-pad="none"] { padding: 0 !important; }
+[data-pr="surface"][data-divided] { overflow: hidden; }
+[data-pr="surface"][data-divided] > * + * { border-top: 1px solid var(--ah-line-soft); }
+[data-pr="surface"][data-state="attention"] { border-color: var(--ah-accent-line) !important; }
+[data-pr="surface"][data-state="selected"] { border-color: var(--ah-accent-line) !important; background: var(--ah-accent-soft) !important; }
+
+/* ---------- proposal: Callout ---------- */
+.pr-callout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ah-s2) var(--ah-s3); padding: var(--ah-s3) var(--ah-s4); border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-md); background: var(--ah-surface-2); color: var(--ah-ink-2); font-size: var(--ah-size-ui); line-height: var(--ah-lh-ui); }
+.pr-callout-mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--ah-r-pill); background: var(--ah-surface); color: var(--ah-muted); }
+.pr-callout-body { flex: 1 1 16rem; min-width: 0; padding-block: 2px; }
+.pr-callout-body strong { display: block; color: var(--ah-ink); font-weight: 600; }
+.pr-callout-action { display: flex; flex-wrap: wrap; gap: var(--ah-s2); margin-inline-start: auto; }
+.pr-callout:not(:has(strong)) { align-items: center; }
+.pr-callout:not(:has(strong)) .pr-callout-body { padding-block: 0; }
+/* A production notice redrawn in place: the same box and mark around the
+   notice's own children and layout, which stay as production wrote them. */
+[data-pr="callout-in-place"] { position: relative; min-height: calc(24px + 2 * var(--ah-s3)); box-sizing: border-box; padding: var(--ah-s3) var(--ah-s4) var(--ah-s3) calc(var(--ah-s4) + 24px + var(--ah-s3)) !important; border: 1px solid var(--ah-line-strong) !important; border-radius: var(--ah-r-md) !important; background: var(--ah-surface-2) !important; box-shadow: none !important; color: var(--ah-ink-2) !important; }
+[data-pr="callout-in-place"] > .pr-callout-mark { position: absolute; left: var(--ah-s4); top: var(--ah-s3); }
+[data-pr="callout-in-place"] > :nth-child(2) { margin-top: 2px !important; }
+[data-pr="callout-in-place"][data-own-icon] { padding-left: var(--ah-s4) !important; }
+[data-tone="info"]:is(.pr-callout, [data-pr="callout-in-place"]) { border-color: var(--ah-accent-line) !important; background: var(--ah-accent-soft) !important; }
+[data-tone="info"] > .pr-callout-mark { color: var(--ah-accent-ink); }
+[data-tone="ok"]:is(.pr-callout, [data-pr="callout-in-place"]) { border-color: var(--ah-ok-line) !important; background: var(--ah-ok-soft) !important; }
+[data-tone="ok"] > .pr-callout-mark { color: var(--ah-ok); }
+[data-tone="warning"]:is(.pr-callout, [data-pr="callout-in-place"]) { border-color: var(--ah-turn-line) !important; background: var(--ah-turn-soft) !important; }
+[data-tone="warning"] > .pr-callout-mark { color: var(--ah-turn); }
+[data-tone="danger"]:is(.pr-callout, [data-pr="callout-in-place"]) { border-color: var(--ah-err-line) !important; background: var(--ah-err-soft) !important; }
+[data-tone="danger"] > .pr-callout-mark, .pr-callout[data-tone="danger"] strong { color: var(--ah-err); }
+
+/* ---------- the token section ---------- */
+.pr-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ah-s5); }
+.pr-theme-card { display: grid; gap: var(--ah-s3); align-content: start; padding: var(--ah-s4) var(--ah-s5); border: 1px solid var(--ah-line); border-radius: var(--ah-r-lg); background: var(--ah-surface); color: var(--ah-ink); }
+.pr-theme-card h3 { margin: 0; font-size: var(--ah-size-ui); }
+.pr-theme-card h3 code { margin-left: var(--ah-s2); font-family: var(--ah-font-mono, monospace); font-weight: 400; color: var(--ah-ink-2); }
+.pr-contrast { border-collapse: collapse; font-size: var(--ah-size-meta); width: 100%; }
+.pr-contrast th, .pr-contrast td { text-align: left; padding: 3px var(--ah-s2) 3px 0; border-top: 1px solid var(--ah-line-soft); font-weight: 400; color: var(--ah-ink-2); }
+.pr-contrast td { white-space: nowrap; color: var(--ah-ink); }
+.pr-contrast tr:not([data-ok]) td { color: var(--ah-err); }
+.pr-steps { margin: 0; font-size: var(--ah-size-meta); color: var(--ah-muted); }
+.pr-swatches { display: grid; gap: var(--ah-s2); }
+
+@media (max-width: 800px) {
+  .pr-page { padding: var(--ah-s4) var(--ah-s4) 120px; }
+  .pr-pair { grid-template-columns: minmax(0, 1fr); }
+  .pr-themes { grid-template-columns: minmax(0, 1fr); }
+  .pr-specimen { max-width: none !important; }
+}
+.pr-term { margin: 0; font-family: var(--ah-font-mono, monospace); font-size: var(--ah-size-code); }
+.pr-callout-text > p { margin: 0; }
+.pr-callout-text > p + p { margin-top: var(--ah-s1); }
