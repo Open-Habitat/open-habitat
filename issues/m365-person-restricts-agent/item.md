@@ -40,3 +40,7 @@ Research question first (no implementation): how far today's levels (separate En
 ### 2026-11-29T20:17:14Z · @jari
 
 (via conductor) Jari 29.11.2026 (round 3): Nipuittain (read / write / send-and-share bundles) is what he wants in the restriction window. But what he asked to shorten was the Microsoft account card in Settings › Integrations itself (service rows with long descriptions, repeated 'Agentit käyttävät tätä taidon personal-data kautta', Toimii/Tarkistettu on every row, the Agentin käyttö row). Next: round 4 on that card.
+
+### 2026-12-01T05:40:29Z · @jari
+
+(via conductor) Jari 1.12.2026 (round 4): direction Merkit for the account card, with round 3's Nipuittain as the restriction window. Drop the caveat sentence ('Rajaus ei estä agenttia, joka lukee kirjautumistiedot kotihakemistostasi') from the card, and do not add such caveat sentences across the UI: there would be no end to them. Next: implementation.
