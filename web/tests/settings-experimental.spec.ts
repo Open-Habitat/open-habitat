@@ -19,6 +19,7 @@ const features = [
   "agent-agent-messages",
   "wake-as-chip",
   "model-picker-one-list",
+  "scheduled-runs",
 ];
 const retired = [
   "workspace-header-c2a",

@@ -3,7 +3,7 @@ created: 2026-11-19
 updated: 2026-12-01
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: chat
 source_ref: chat:2026-11-19/scheduled-agent-runs
@@ -57,3 +57,9 @@ Jari 29.11.2026: A, an Ajastukset place in the rail. The agent must be able to c
 ### 2026-12-01T06:59:55Z · @jari
 
 (via conductor) Jari 1.12.2026 (round 6): speaker 2 Ajastin. With the earlier decisions (A, Lista ja ajot; agents create schedules, no Vaaralliset toiminnot switch; schedules.json + the shared wake timer; a new conversation per run; record as Viestinä/Avattavat), the design is settled. Next: implementation.
+
+## Agent Runs
+
+### 2026-12-01T08:04:57Z · @claude-agent
+
+Implemented as the experimental Ajastetut ajot (host, CLI, contract, browser place, skill text); review fixes applied; live check in result.md. Change-line follow-up filed as massively-melodic-toys.

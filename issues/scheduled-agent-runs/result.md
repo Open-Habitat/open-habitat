@@ -416,6 +416,17 @@ sopimustarkistus, selaimen yksikkötesti ja `web/tests/scheduled-runs.spec.ts`
 (paikka, ajastus, aja nyt, keskeytä/jatka, poista, puhelin, luontirivi,
 kytkin pois). Kuvat: `/var/tmp/agent-keep/scheduled-agent-runs/implementation/`.
 
+### Katselmointi
+
+Riippumaton `/llm-review` (etsijä gpt-6-astra, todentaja claude-fable-5-2)
+ja `/assess-findings`: kuusi havaintoa, kaikki todennettu koodista. Viisi
+korjattiin samassa työssä (edellisen henkilön ajastukset tilinvaihdon
+jälkeen, tallentamaton varaus, keskeneräisen käynnistyksen tulkinta
+hylätyksi, ajastimen herätys kytkimen palatessa, keskeytetty vuoro
+"käynnissä"). Kuudes, Habitatin luontirivin riippuvuus agentin
+tulosteesta, on oma suunnittelunsa ja kirjattu intake-issueksi
+`massively-melodic-toys`.
+
 ### Live check
 
 1. Asetukset › Kokeelliset ominaisuudet: kytke *Ajastetut ajot* päälle.
