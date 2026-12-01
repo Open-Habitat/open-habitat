@@ -340,3 +340,81 @@ Host facts the view assumes:
    "Ei nyt", josta omistaja ei saa tietoa?
 3. Saako omistaja kirjoittaa ja agentti vastata ennen kuin kukaan on
    liittynyt (päätös 4)?
+
+## Kierros 4: painike työtilan etusivulla (29.11.2026)
+
+Kierroksella 3 valittiin 2 Ketä kutsut. Tämä kierros näyttää painikkeen
+tuotannon oikealla työtilan etusivulla (otsake ja kuvakerivi, nauha,
+esittely ja tavoitteet, avoimet keskustelut) ja uuden keskustelun
+aloitusnäkymässä (aloitussivu ja kenttä: Liitä, Komennot, Tiedosto,
+mallisiru, Sanele). Näkymät on koottu tuotannon komponenteista, ja vain
+painikkeen paikka ja muoto vaihtelevat:
+`design-system/prototypes/rounds/2026-11-29-moninpeli-4/` (rakennus,
+tarkistus ja käytetyt tuotannon osat sen `NOTES.md`:ssä). Kaikissa suunnissa
+painike jatkuu samaan Ketä kutsut -valikkoon ja samaan moninpeliin
+kierroksen 3 valinnoin: kieltäytyminen näkyy rivinä, ja omistaja voi
+kirjoittaa ja agentti vastaa ennen kuin kukaan liittyy.
+
+**Akseli: missä Moninpeli-painike on ja minkä muotoinen se on.**
+
+- **1 Otsakkeessa**: etusivun kuvakerivissä vihreän +:n vasemmalla puolella
+  on nimetty Moninpeli-painike. Puhelimessa näkyy vain kuvake.
+- **2 Kentässä**: etusivulla ei ole erillistä painiketta. Uuden keskustelun
+  kentän rivillä on Moninpeli-siru mallisirun edellä, ja kenttään kirjoitettu
+  luonnos siirtyy moninpeliin.
+- **3 Plussan nuoli**: + aloittaa edelleen tavallisen keskustelun yhdellä
+  painalluksella. Sen kylkeen liitetty nuoli avaa valikon, jossa ovat
+  vaihtoehdot Uusi keskustelu ja Moninpeli….
+
+**Suositus: 1 Otsakkeessa.** Moninpeli aloitetaan tarkoituksella, ja
+suunta 1 on ainoa, jossa se on omana painikkeenaan samassa paikassa kuin
+tavallinen aloitus, sanana eikä valikon takana. Ketä kutsut aukeaa yhdellä
+painalluksella. Painike näkyy vain niille, jotka ovat ottaneet kokeilun
+käyttöön, joten se ei vie tilaa muilta. Suunnassa 2 moninpeli alkaa
+tavallisen keskustelun aloitusnäkymästä, jolloin raja hämärtyy juuri siinä
+kohdassa, jonka pitäisi olla selvä. Suunnassa 3 + pysyy siistinä, mutta
+moninpeli jää valikon taakse eikä painikkeen muodosta näe, mitä nuolen alla
+on.
+
+Tarkistettu `check.mjs`:llä: kolme suuntaa 1440 ja 390 px leveydellä päivä-
+ja yöteemassa, Ainon neljä tilannetta, Ketä kutsut avattuna suunnan omasta
+painikkeesta joka leveydellä ja teemalla (valikko näkymän sisällä), koko
+kulku leveydellä 1440 (aloitus, odotustila, kirjoittaminen ennen
+liittymistä, liittyminen ja kieltäytyminen riveinä, lisäkutsu, uusi
+keskustelu etusivulla ja sivupalkissa, ilman avainta asetuksiin, Escape,
++ aloittaa yhä tavallisen keskustelun), painikkeen viereisyys +:aan, välit,
+ylivuoto ja puhdas konsoli: 970 tarkistusta menee läpi. Ruutukaappaukset (ei
+commitoitu): `/var/tmp/agent-keep/multiplayer-own-conversation-kind/kierros-4/`.
+
+### Päätökset myöhempää katselmointia varten
+
+1. **Etusivu kootaan `WorkspacePage`n osista eikä `WorkspacePage`sta
+   itsestään.** `WorkspacePage` on sovelluskomponentti, joka lukee hostin
+   storea, Git-tilaa ja asetuksia. Kierros toistaa sen otsakkeen ja
+   osioiden merkinnän tuotannon komponenttien ympärillä (`WorkspaceActions`,
+   `WorkspaceStrip`, `WorkspaceIntro`, `HomeConversationGrid` ja muut) ja
+   käyttää samaa CSS:ää. Painike viedään portaalilla `WorkspaceActions`-ryhmän
+   sisään. Vaihtoehto olisi ollut sovelluskerroksen valestore, joka olisi
+   ollut suurempi ja hauraampi kopio kuin muutama rivi merkintää.
+2. **Etusivu näytetään työtilan kuvakkeet päällä ja kokeellinen c2a-otsake
+   pois päältä**, kuten labin oletus. c2a-otsakkeessa Uusi keskustelu on
+   sanallinen painike, ja suunta 1 asettuisi sen alle samaan pystyriviin.
+3. **Suunnan 1 painike on toissijainen**, jotta vihreä + pysyy sivun
+   päätoimintona. Puhelimessa kuvakeriville ei mahdu sanaa +:n viereen,
+   joten painike näkyy siellä kuvakkeena kuten rivin muutkin toiminnot.
+   Nimi jää ruudunlukijalle.
+4. **Suunnan 3 nuoli on kiinni +:ssa** (2 px), ja ne ovat yksi jaettu
+   painike. Tämä poikkeaa kuvakerivin välisäännöstä, jota tarkistus
+   noudattaa kaikkialla muualla. Valikossa ei ole Uusi worktree -kohtaa,
+   koska sille on oma kuvakkeensa samassa rivissä.
+5. **Suunnassa 2 kenttään jo kirjoitettu luonnos siirtyy moninpeliin**
+   lähettämättä. Vaihtoehto olisi ollut aloittaa moninpeli tyhjänä.
+6. **Tavallisen keskustelun muuttaminen moninpeliksi** (kierroksen 3
+   otsakkeen painike ja vahvistus) ei kuulu tähän kierrokseen eikä muutu.
+
+### Kysymykset Jarille
+
+1. Mikä suunta: 1 Otsakkeessa, 2 Kentässä vai 3 Plussan nuoli? Suositus
+   on 1.
+2. Käykö suunnassa 1, että puhelimessa painike on pelkkä kuvake (päätös 3)?
+   Vaihtoehto on, että kuvakerivi rivittyy ja sana mahtuu.

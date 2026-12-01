@@ -1,0 +1,129 @@
+/* Review chrome above the production shell, fixed so the shell keeps its
+   full-height layout below it. */
+html, body { margin: 0; background: var(--ah-bg); }
+.ra-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  display: grid; gap: 6px;
+  padding: 8px 16px 10px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.45 var(--ah-font, system-ui);
+}
+.ra-title { font-weight: 600; font-size: 15px; }
+.ra-intro { margin: 0; max-width: 1080px; }
+.ra-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.ra-bar label { white-space: nowrap; }
+.ra-bar select { font: inherit; max-width: 100%; }
+.ra-views { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-bg); }
+.ra-views button {
+  padding: 4px 12px; border: 0; border-radius: calc(var(--ah-r-md) - 2px);
+  background: none; color: var(--ah-ink-2); font: inherit; font-weight: 600; cursor: pointer;
+}
+.ra-views button[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: var(--ah-shadow-menu); }
+.ra-event {
+  font: inherit; padding: 2px 10px; cursor: pointer;
+  color: var(--ah-ink); background: var(--ah-surface);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md);
+}
+.ra-event:disabled { opacity: .5; cursor: default; }
+.ra-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-muted); font-size: 12.5px; }
+.ra-lines li[data-current] { color: var(--ah-ink); }
+.ra-lines strong { font-weight: 600; margin-right: 4px; }
+.ra-toast {
+  position: fixed; z-index: 200; left: 50%; bottom: 72px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+.proto-picker-item { white-space: nowrap; }
+.ra-stage .ah-app-shell { top: var(--review-h, 0px); height: calc(100dvh - var(--review-h, 0px) - 60px); }
+.ra-stage .ah-rail { top: var(--review-h, 0px); }
+@media (max-width: 800px) {
+  .ra-stage .ah-shell-body.ah-mobile-open > .ah-rail-slot { top: var(--review-h, 0px); bottom: 60px; }
+}
+@media (max-width: 600px) {
+  .ra-bar { padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; }
+  .ra-title { font-size: 13px; }
+  .ra-controls { gap: 4px 10px; }
+  .ra-views { flex-basis: 100%; }
+  .ra-views button { flex: 1; }
+  .ra-lines { font-size: 11px; line-height: 1.35; }
+}
+.mp3-main { height: 100%; min-width: 0; overflow: auto; }
+.mp4-scene { display: contents; }
+.mp4-slot { display: contents; }
+
+/* The multiplayer mark: a word and an icon, never colour alone. */
+.mp4-mark {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  padding: 0 8px; border-radius: 999px;
+  font: 600 var(--ah-size-meta)/20px var(--ah-font);
+  color: var(--ah-accent-ink); background: var(--ah-accent-soft);
+  border: 1px solid var(--ah-accent-line); white-space: nowrap;
+}
+.mp4-mark svg { width: 14px; height: 14px; }
+@media (max-width: 600px) {
+  .ah-agent-header .mp4-mark { padding: 0 5px; }
+  .ah-agent-header .mp4-mark-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* The rail: a multiplayer row carries the people glyph after its title. */
+[data-testid^="agent-item-mp-"] .ah-nav-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+[data-testid^="agent-item-mp-"] .ah-nav-label::after {
+  content: ""; flex: none; width: 14px; height: 14px; background: var(--ah-accent-ink);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='9' cy='8.5' r='3'/%3E%3Cpath d='M3.5 19c.9-3 3-4.5 5.5-4.5s4.6 1.5 5.5 4.5M16 6a3 3 0 0 1 0 5.6M17.5 14.6c1.6.6 2.6 2 3 4.4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='9' cy='8.5' r='3'/%3E%3Cpath d='M3.5 19c.9-3 3-4.5 5.5-4.5s4.6 1.5 5.5 4.5M16 6a3 3 0 0 1 0 5.6M17.5 14.6c1.6.6 2.6 2 3 4.4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* The adaptive rail sizes its conversation region from live row counts the
+   round does not feed; let the region take what its rows need. */
+.ra-stage .ah-rail-adaptive[data-ready] .ah-rail-regions > .ah-rail-convs { flex: 0 1 auto; height: auto; }
+
+/* 1 Otsakkeessa: a labelled secondary button in the icon row, so the word
+   sits beside the green + and does not take its colour. */
+.ah-workspace-icon-row .mp4-head-button { --i-fg: currentColor; color: var(--ah-ink); }
+.mp4-head-button svg { width: 16px; height: 16px; }
+
+/* 2 Kentässä: a chip in the composer's right-hand group before the model. */
+.mp4-model-row { display: inline-flex; align-items: center; gap: var(--ah-control-gap); min-width: 0; }
+.mp4-chip { gap: 4px; white-space: nowrap; flex: none; }
+.mp4-chip svg { width: 15px; height: 15px; }
+@media (max-width: 600px) {
+  .mp4-chip-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* 3 Plussan nuoli: the chevron joins the green + as one split button. */
+.ah-workspace-icon-row:has(.mp4-split) { gap: var(--ah-control-gap); }
+.ah-workspace-icon-row:has(.mp4-split) .ah-workspace-plus { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.ah-workspace-icon-row .mp4-split {
+  --i-fg: var(--ah-on-accent); margin-left: calc(2px - var(--ah-control-gap));
+  border-top-left-radius: 0; border-bottom-left-radius: 0; width: 28px; min-width: 28px; padding: 0;
+}
+.mp4-split .ah-menu-chevron { border-color: var(--ah-on-accent); }
+.mp4-split-menu { min-width: 280px; }
+.mp4-split-menu [role="menu"] { display: grid; gap: var(--ah-control-gap); }
+.mp4-split-menu [role="menuitem"] { display: flex; align-items: flex-start; gap: var(--ah-s2); }
+.mp4-split-menu [role="menuitem"] > svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+
+/* Ketä kutsut and the dialogs. */
+.mp4-dialog { display: grid; gap: var(--ah-s3); max-width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; }
+.mp4-dialog p { margin: 0; }
+.mp4-popover { max-width: min(380px, calc(100vw - 24px)); }
+.mp4-menu { display: grid; gap: var(--ah-s3); padding: var(--ah-s4); outline: none; }
+.mp4-menu-title { margin: 0; font-size: var(--ah-size-body, 1rem); }
+.mp4-menu .ah-dialog-actions { margin: 0; }
+.mp4-help { color: var(--ah-muted); font-size: var(--ah-size-meta); line-height: 1.4; margin: 0; }
+.mp4-picker { border: 0; margin: 0; padding: 0; display: grid; gap: var(--ah-s2); min-width: 0; }
+.mp4-picker legend { padding: 0; margin-bottom: var(--ah-s2); }
+.mp4-picker ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ah-control-gap, 8px); }
+.mp4-picker li { display: flex; align-items: center; gap: var(--ah-s2); }
+
+/* The owner's conversation until someone joins. */
+.mp4-band { flex-wrap: wrap; }
+.mp4-waiting { margin: 0 0 6px; color: var(--ah-muted); font-size: var(--ah-size-meta); line-height: 1.4; }
+@media (max-width: 600px) {
+  .mp4-dialog { max-height: calc(100dvh - 150px); }
+}
+/* On a phone the head's icon row has no room for a word beside +: the
+   button keeps its name for assistive tech and shows its icon, like the
+   row's other actions. */
+@container (max-width: 760px) {
+  .mp4-head-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* The review bar keeps the direction lines on a phone; the intro is for the desktop. */
+@media (max-width: 600px) { .ra-intro { display: none; } }
