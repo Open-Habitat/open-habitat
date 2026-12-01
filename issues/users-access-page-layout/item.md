@@ -36,7 +36,8 @@ browser):
 
 ## Next
 
-Prototype round (Jari 1.12.2026).
+Direction 1 (Rivit) is implemented; see `result.md` › Toteutus. Next: Jari
+tries it on the test server and closes the issue, or reports what to change.
 
 ## Decisions
 
