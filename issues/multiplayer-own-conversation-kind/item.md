@@ -94,3 +94,7 @@ Jari 29.11.2026: round 1 is confusing. Redo as separate prototype rounds per are
 ### 2026-12-01T05:58:03Z · @jari
 
 (via conductor) Jari 1.12.2026 (round 4): the multiplayer button must be built on the renewed workspace header (experimental workspace-header-c2a), which becomes a standard feature. Redo the round on top of it.
+
+### 2026-12-01T06:43:23Z · @jari
+
+(via conductor) Jari 1.12.2026 (round 5): direction 1 Sanana, so the multiplayer action is clearly visible.
