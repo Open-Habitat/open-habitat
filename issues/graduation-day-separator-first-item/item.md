@@ -2,13 +2,16 @@
 created: 2026-12-02
 updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: high
 provenance: other
 provenance_detail: v0.1.11 clean gate failure (attempt 2)
 source_ref: taskfleet:01m8sxcz1tfw73zvv55873gmy5/gate-finding:graduation-day-separator-first-item
 originating_run: 01m8sxcz1tfw73zvv55873gmy5
 originating_run_kind: spinoff
+lane: v0111-gate-fixes-2
+lane_seq: 1
+preparation: ready
 ---
 
 # Day separator in front of the first message hides the worker brief and makes the first message jump

@@ -2,13 +2,16 @@
 created: 2026-12-02
 updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: v0.1.11 clean gate failure (attempt 2)
 source_ref: taskfleet:01m8sxcz1tfw73zvv55873gmy5/gate-finding:no-writes-specs-count-active-device
 originating_run: 01m8sxcz1tfw73zvv55873gmy5
 originating_run_kind: spinoff
+lane: v0111-gate-fixes-2
+lane_seq: 3
+preparation: ready
 ---
 
 # No-writes specs count the active-device claim as a conversation write
