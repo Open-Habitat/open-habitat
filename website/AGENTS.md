@@ -103,8 +103,9 @@ The look is the product's design system itself: `astro.config.mjs` loads
 `../design-system/styles.css` (tokens and bundled fonts), and
 `src/styles/habitat.css` maps Starlight's variables onto the `--ah-*` tokens.
 A missing value is added to the tokens, not hard-coded here. The one
-exception is `src/styles/brand.css`, the new brand's themes and mark copied
-unchanged; it goes once the design system's tokens carry them. The front
+exception is `src/styles/brand.css`, a local copy of the brand's themes and
+mark. The design system already carries the three themes; this file still
+overrides some token values and supplies the website mark's styles. The front
 page loads the same two files and adds the round's CSS.
 
 The documentation's themes are Päivä (light) and Yö (dark), from the system

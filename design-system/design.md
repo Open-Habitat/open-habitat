@@ -3,7 +3,7 @@
 Open Habitatissa käyttäjä lukee agenttikeskustelua ja seuraa sen työtä.
 Keskustelu on pääsisältö; rauhallinen navigaatio, tilamerkit ja toiminnot
 auttavat löytämään olennaisen keskeyttämättä lukemista. Käyttöliittymä toimii
-työpöydällä ja puhelimessa, vaaleana ja tummana.
+työpöydällä ja puhelimessa, vaaleana, tummana ja korkealla kontrastilla.
 
 [Vedokset](drafts/) näyttävät sommittelun ja esitystilat. Navigaation,
 paluunäkymän, työtilasivun ja asetusten viite on
@@ -33,7 +33,7 @@ Neutraalit 1 px:n jakoviivat paneelien välissä, lainauksen harmaa viiva ja
 vuoron aikajana eivät ole korostusraitoja.
 Kopiointi näkyy hiljaisena toimintona viestin tai koodilohkon yhteydessä.
 
-Käyttöliittymä on suomeksi. Instrument Sans on ihmisen tekstille ja JetBrains
+Käyttöliittymä on suomeksi ja englanniksi. Instrument Sans on ihmisen tekstille ja JetBrains
 Mono poluille, komennoille, repoille ja muille koneellisille tunnisteille.
 Tunnisteet säilyvät siinä muodossa, jossa käyttäjä kohtaa ne terminaalissa.
 Fontit tulevat tuotteen mukana, ja yhteiset ikonit pitävät ulkonäön samana
@@ -48,8 +48,8 @@ valitaan sanan ja kuvakkeen välillä, kuvake voittaa, ja vihjeteksti kertoo
 tarkemmin, mitä painike tekee, esimerkiksi henkilörivin palautuskuvakkeen
 *Palauta oletukseen (20 GiB)* (Jari 7.11.2026).
 
-Järjestelmäteema on oletus; käyttäjä voi valita myös vaalean tai tumman teeman.
-Fokus näkyy molemmissa teemoissa. Vähennetyn liikkeen asetus poistaa pulssit ja
+Järjestelmäteema on oletus; käyttäjä voi valita myös vaalean, tumman tai korkean
+kontrastin teeman. Fokus näkyy kaikissa kolmessa teemassa. Vähennetyn liikkeen asetus poistaa pulssit ja
 siirtymät, joten liike täydentää tekstillä tai merkillä kerrottua tietoa.
 Pitkä teksti ja zoomaus saavat kasvattaa sisältöä peittämättä toimintoja.
 
@@ -116,10 +116,12 @@ kirjoitusoikeus ja operaation tulos esitetään erikseen, koska ne voivat olla
 voimassa samanaikaisesti. Merkki, sana ja väri tekevät tilasta tunnistettavan
 myös ilman liikettä tai värien erottamista.
 
-Odottaa tarkoittaa avointa agenttia, joka odottaa käyttäjän vastausta; sen
-merkki on ontto rengas. Odottaa taustatyötä tarkoittaa, että agentti odottaa
+Odottaa tarkoittaa avointa agenttia, joka odottaa käyttäjän vastausta.
+`HabitatMark` näyttää huomion erikseen: uusi vastaus tai kysymys tuo asukkaan
+ovelle vuorovärissä; pelkkää odotustilaa esittävän merkin ovi on suljettu.
+Odottaa taustatyötä tarkoittaa, että agentti odottaa
 omaa taustaprosessiaan tai workeriaan eikä käyttäjältä tarvita mitään; sen
-merkki on liikkumaton aksenttirengas, jonka keskellä on piste, ja yläpalkki
+merkin ovi kiertää hitaasti ja asukas on himmeä, ja yläpalkki
 kertoo vain tilan, odotettavat nimet ovat vihjeessä ja taustatyön paneelissa.
 Keskustelussa käynti poistaa huomiomerkinnän mutta
 jättää agentin odottamaan. Valmis tarkoittaa suljettua agenttia. Jos sulkemista
@@ -182,8 +184,9 @@ sivureunan korostusraitaa ei käytetä. Siinä on enintään yksi
 korjaustoiminto, joka puhelimessa vie koko rivin tekstin alla, ja
 puhelimessa teksti voi olla lyhyempi. Keskustelussa varoitus on
 kirjoituskentän yllä kentän levyisenä, muissa näkymissä yläreunan nauhana.
-Varoitusta ei voi sulkea: se tulee vasta, kun palvelin ei korjaa asiaa
-itse, ja poistuu itsestään, kun tila korjaantuu.
+Varoitusta ei voi sulkea: palvelimen oma yritys näkyy hiljaisena rivinä,
+korjausta tarvitseva tila muilla sävyillä, ja varoitus poistuu itsestään,
+kun tila korjaantuu.
 
 ## Sovelluskehys
 
@@ -222,8 +225,8 @@ Palvelimen ylläpito vain ylläpitäjälle, teeman valinta (Järjestelmä, Päiv
 Yö, Korkea kontrasti) ja Kirjaudu ulos. Palvelimen ylläpidolla ei ole muuta linkkiä
 sivupalkissa. Työtilat-otsikon vieressä on Uusi työtila, ja työtilarivin
 `…`-valikossa ovat Uusi keskustelu, Avaa työtilasivu, Kopioi polku, Avaa
-GitHubissa ja Poista työtila, joka on estetty, kunnes palautettava poisto on
-toteutettu. Valikko pysyy auki, vaikka keskustelu vierii (Jari 14.10.2026,
+GitHubissa ja Poista työtila, joka avaa poistotarkistuksen ja vahvistuksen;
+roskakoriin siirretyn työtilan voi palauttaa. Valikko pysyy auki, vaikka keskustelu vierii (Jari 14.10.2026,
 kierros `prototypes/rounds/2026-10-14-palkki`, suunta Tilivalikko alhaalla;
 kirjastossa `lib/account.*`). Asetusten osiot ovat Tili,
 Yhteydet tällä palvelimella, Ulkoasu ja Istunto.
@@ -301,8 +304,8 @@ spinoff päättyi mergeämättä ja sen haara on yhä olemassa. Piste pysyy, kun
 haara on poistettu tai mergetty; katsominen ei sitä poista. Kello on palkin
 ainoa odotusmerkki, koska yläpalkki sanoo jo *Odottaa taustatyötä*, ja
 odotusmerkki sykkii vain sivupalkissa: haaramerkistä sykkii vain haara ja sen
-pää, runko pysyy (Jari 17.10.2026). Työskentelevän keskustelun merkki on
-sykkivä aksenttipiste kuten [vedoksessa](drafts/Kontrollitilat%20ja%20agentin%20tila.dc.html).
+pää, runko pysyy (Jari 17.10.2026). Työskentelevän keskustelun `HabitatMark`-merkin ovi kiertää;
+merkin tilat ovat `web/src/components/HabitatMark.css`:ssä.
 Säikeessä ei ole erillistä spinoff-ryhmää; spinoffit näkyvät vain merkissä. Merkki avaa kelluvan paneelin, jossa
 lajit ovat välilehtinä ja päättyneet on taitettu; taite aukeaa itsestään, kun
 siellä on punainen piste. Prosessirivillä on nimi ja sen perässä lyhyt,
@@ -430,17 +433,19 @@ Pi-kysymyksiin vastataan ja ne perutaan dialogissa keskustelun sisällä.
 
 ## Käyttöönotto
 
-Yhteinen kehys näyttää tuotteen, palvelimen ja vaiheet GitHub → Repot → OpenAI.
+Yhteinen kehys näyttää tuotteen, palvelimen ja käyttäjän reitin:
+GitHub, Repot ja tekoälypalvelu sekä palvelimen valitsemat yhteydet.
+Palvelimen asetukset voivat ohittaa repovalinnan tai tekoälypalvelun valinnan.
 Repolistan koko rivi toimii valintana. Aikarajaus on käyttäjän valittavissa,
 ja valitut repot säilyvät löydettävissä. Kloonauksen eteneminen ja varmistettu
 tulos erottuvat epäselvästä tuloksesta.
 
-OpenAI-vaihe näyttää Pi:n kirjautumiskoodin, kopioinnin ja linkin
+OpenAI-kirjautuminen näyttää Pi:n kirjautumiskoodin, kopioinnin ja linkin
 palveluntarjoajan sivulle. Koodin valmistuminen näkyy odotustilana.
 Käyttöönoton keskeyttäminen on rauhallinen toissijainen toiminto, jonka
 vahvistus kertoo uloskirjautumisen vaikutuksen.
 
-Kokeellisena (agent-instructions) reitin viimeinen vaihe on Ohjeet agentille
+Ensikäyttöönoton reitin viimeinen vaihe on Ohjeet agentille
 (Jari 21.11.2026, A4.1 Keskustelu): lyhyt käsikirjoitettu keskustelu, jossa
 agentti kysyy ensin vastauskielen (oletus arvataan selaimen kielistä ja
 aikavyöhykkeestä), sitten vastaustyylin ja sen, mitä ei tehdä kysymättä, ja

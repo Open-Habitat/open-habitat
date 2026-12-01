@@ -36,6 +36,6 @@ so that design work stops producing such by-products.
 
 ## Acceptance Criteria
 
-- [ ] Fact-check landed, with its table in result.md.
+- [x] Fact-check landed, with its table in result.md.
 - [ ] Each batch rethought and landed.
 - [ ] Standard-component study written, with proposals for Jari.

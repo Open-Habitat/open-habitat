@@ -114,7 +114,8 @@ tarkistetaan headless-Chromiumilla työpöytä- ja puhelinleveydessä
 `check.mjs` tekee tämän: se käy jokaisen suunnan läpi vaaleana, tummana ja
 puhelimessa, odottaa vuoron asettumisen, klikkaa annetut valitsimet ja
 kirjoittaa kuvat omaan `dist/check-*`-hakemistoonsa (`--help`-tyyppinen ohje
-on tiedoston alussa). Yksi `node`-kutsu ilman `rm`-komentoja ei kysy lupia.
+on tiedoston alussa). `check.mjs` tyhjentää tuloshakemistonsa ennen ajoa, joten anna sille vain
+omaan tarkistukseen varattu hakemisto.
 
 ## Kun suunta valitaan
 
@@ -126,8 +127,8 @@ valitsimen tarkkuus: `lib/language.css`:n yleiset säännöt kuten
 saman tarkkuuden kuin sillä oli suuntaluokan alla. Sen jälkeen
 `agentin-vuoro` rakennetaan vedokseksi, ja kierroksen päätös kirjataan
 omistavaan issueen ja `../design.md`:hen. Prototyypin omat tokenit
-(`--ah-sunken`, `--ah-hover`) ovat `language.css`:n alussa, kunnes toteutus
-vie ne `../tokens/`-hakemistoon.
+(`--ah-sunken`, `--ah-hover`) ovat yhä `language.css`:n alussa paikallisina
+ohitusarvoina; yhteiset tokenit ovat jo `../tokens/colors.css`:ssä.
 Kirjastoon siirretty kierros määrittelee usein samoja nimiä kuin kirjasto
 (`const`-nimet törmäävät eikä kierros enää rakennu). Kierroksen koodi
 kääritään silloin omaan näkyvyysalueeseensa, `(() => { … window.v1 = … })()`,
@@ -152,9 +153,10 @@ konteksti säästyy; Jari arvioi ne. Workerin kierros:
   `lib/vendor/`-tiedostoja kokonaan: ne ovat satoja kilotavuja. Käytä
   `grep`iä, `head`iä ja `check.mjs`:ää, ja katso vain muutama ruutukaappaus.
 - Tarkista `check.mjs`:llä (vaalea, tumma, puhelin, vuorovaikutukset
-  klikattuina, konsoli puhdas). Issueen talletettavat ruutukaappaukset
-  ovat AVIF-kuvia (`issuectl doctor` varoittaa muista): muunna ne
-  `python3 scripts/screenshots-to-avif.py issues/<slug>/evidence`, joka
+  klikattuina, konsoli puhdas). Issueen liittyvät ruutukaappaukset
+  pidetään versionhallinnan ulkopuolella ja niiden sijainti kirjataan issueen.
+  Muunna ne AVIF-kuviksi komennolla
+  `python3 scripts/screenshots-to-avif.py <evidence-directory>`, joka
   varmistaa jokaisen AVIFin ja poistaa vasta sitten juuri sen PNG:n.
   Älä tee samaa `convert … && rm`-komennoilla. Commitoi kierroshakemisto; `dist/` ei ole
   versionhallinnassa, joten raportoi rakennuskomento ja suuntien nimet.

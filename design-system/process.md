@@ -23,7 +23,7 @@ mikä muuttuu ja miksi.
 
 Designer ei näe sovellusta. Paketin lähtökohta on versioitu tilainventaario:
 näkymät ja käyttäjälle näkyvät tilat, myös virheet, epävarmuus ja kontrollien
-olennaiset vuorovaikutustilat, puhelimessa ja työpöydällä, molemmissa teemoissa.
+olennaiset vuorovaikutustilat, puhelimessa ja työpöydällä, kaikissa kolmessa teemassa.
 Inventaariota ylläpitää paketin kokoaja, ei kehittäjä: paketti kootaan omassa
 worktreessä, joka lukee edellisen paketin commitista alkaen tehdyt muutokset
 ja täsmäyttää inventaarion koodin nykytilaan (reitit, storyt, labin
@@ -49,11 +49,11 @@ niiden yhteyden käyttöliittymään. Designeriltä pyydetään kommentti jokais
 esitettyyn muutokseen. Aukot näkyvät molempiin suuntiin: toteutettu tila ilman
 vedosta ja vedoksen tila ilman toteutusta.
 
-`design-package`-skilli kokoaa zip-paketin inventaariosta, tallenteista,
+Paketin kokoaja kokoaa zip-paketin inventaariosta, tallenteista,
 muutos- ja aukkolistoista, nykyisestä designista, komponenteista, tokeneista ja
 viitatuista issueista. Kierroksen issueen jäävä brief kertoo fokuksen ja
 ongelmat perusteluineen. Pysyvät odotukset, kuten kontrollien olennaisten
-tilojen suunnittelu, kuuluvat skillin ylläpidettyyn ohjeeseen. Jari vie paketin
+tilojen suunnittelu, kuuluvat tähän ylläpidettyyn ohjeeseen. Jari vie paketin
 design-työkaluun ja käy suunnittelukeskustelun siellä.
 
 Designer suunnittelee jokaisen keskustelulohkon esitystilat. Agentti kartoittaa
@@ -98,9 +98,10 @@ ratkaisun johdonmukaisesti; jokaista vedoksen pikselipoikkeamaa ei kopioida
 eikä hyväksytetä erikseen. Eroa arvioidaan sen merkityksen perusteella, sillä
 myös tarkoituksellinen tilaero voi olla pieni.
 
-Kierroksen issueen jäävät raportti ja rinnakkaiset kuvat vertailtuine
-revisioineen. Synteettisen labin käynnistyttyä komento
-`PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" node web/lab/measure-fidelity.mjs issues/<kierros>/pairs`
+Kierroksen issueen jäävät raportti, vertailtujen revisioiden tunnisteet ja
+versionhallinnan ulkopuolelle tallennettujen kuvien sijainti.
+Synteettisen labin käynnistyttyä komento
+`PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" node web/lab/measure-fidelity.mjs .cache/lab/<kierros>/pairs`
 kirjoittaa `report.md`, koneellisesti luettavan `report.json`-tiedoston ja AVIF-parit.
 `web/lab/inventory.json` yhdistää tilat ja maamerkit; vertailu ilmoittaa myös
 kartasta ja toistettavasta labista puuttuvat vastineet. Raportissa sisältöerot

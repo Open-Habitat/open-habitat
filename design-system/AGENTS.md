@@ -28,7 +28,7 @@ päätöksensä, ei toteutuksen sivutuote.
 
 Ensimmäinen versio on työpöytäsovellus, ja puhelinleveys pidetään mukana.
 
-Käyttöliittymä on suomeksi. Tekniset tunnisteet, kuten polut, komennot,
+Käyttöliittymä on suomeksi ja englanniksi. Tekniset tunnisteet, kuten polut, komennot,
 exit-koodit, resume-ID:t sekä workspacejen ja agenttien nimet, näytetään
 sellaisinaan monospacella. Käyttäjä kopioi ne terminaaliin ja vertaa niitä
 natiivilähteisiin, joten käännetty tai toiseksi muutettu tunniste katkaisee
@@ -97,4 +97,5 @@ logiikka, katalogi todistaa jonkin muun kuin tuotannon toimivuuden. Katalogi nä
 `TESTING.md` kertovat, millä komennoilla se tarkistetaan.
 
 Visual evidence is a paired synthetic-lab screenshot and offline static HTML
-snapshot stored side by side in the issue folder (see `web/AGENTS.md`).
+snapshot stored side by side outside git; the issue records their location
+(see `web/AGENTS.md`).

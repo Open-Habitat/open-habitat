@@ -1,0 +1,135 @@
+# Design instructions quality
+
+## Faktantarkistus 1.12.
+
+Tarkistus tehtiin `/fact-check-instructions`-ohjeen mukaan lähtörevisiosta
+`be249b909461e58d2f94c94be91f71dd5971afda`. Kohteena olivat pyydetyt kahdeksan
+Markdown-ohjetta ja yhdeksän HTML-ohjekorttia. Korjaukset koskevat faktoja,
+eivät ohjeiden rakennetta tai designin uudelleensuunnittelua. Lisäksi
+`TESTING.md`:n yksi evidenssikappale sovitettiin samaan tallennussääntöön,
+jotta design-ohjeiden viittaama testausohje ei neuvoisi vastakkaista.
+
+**Tuomioiden merkitys:** oikein = nimetty lähde tukee väitettä; korjattu =
+vanhentunut tai ristiriitainen väite muutettu; rajattu = esimerkki erotettu
+nykyisestä toteutuksesta; ei todennettu = lähteistä ei saada kyseistä näyttöä.
+Designpäätös on tavoite, ei koodin olemassaolosta johdettu fakta. Taulukon
+lähdekoodihavainnot eivät ole tuotannon käyttökokeita.
+
+| Tiedosto | Väite | Tarkistettu lähde | Tuomio | Muutos |
+| --- | --- | --- | --- | --- |
+| `design-system/AGENTS.md`, `design-system/design.md` | Käyttöliittymä on vain suomeksi. | `web/src/i18n/languages.ts`, `web/src/text/`, `web/AGENTS.md` | Korjattu | Suomi ja englanti; englannin US/UK-valinnat säilyvät web-ohjeessa. |
+| `design-system/design.md`, `design-system/process.md` | Tuettuja teemoja on kaksi. | `design-system/tokens/colors.css`, `web/src/theme.ts` | Korjattu | Päivä, Yö ja korkea kontrasti. |
+| `design-system/AGENTS.md` | Järjestelmäteema huomioi väri- ja kontrastitoiveen; teema on laitekohtainen. | `web/src/theme.ts` | Oikein | Ei muutosta. |
+| `design-system/AGENTS.md` | `styles.css` tuo tokenit; sovellus ja Storybook tuovat saman tiedoston. | `design-system/styles.css`, `web/src/main.tsx`, `web/.storybook/preview.ts` | Oikein | Ei muutosta. |
+| `design-system/AGENTS.md`, `design-system/design.md`, `web/AGENTS.md` | Tuotantokomponentit ja storyt ovat `web/src/components/`-hakemistossa. | Hakemisto, `ConversationStates.stories.tsx`, `WarningBanner.stories.tsx`, `ServerSection.stories.tsx` | Oikein | Ei rinnakkaista komponenttikopiota ohjeisiin. |
+| `design-system/design.md` | Painikkeiden primitiivit, page/row/inline-roolit, koot ja puhelinmuutokset. | `ControlElements.tsx`, `Controls.module.css`, `tokens/spacing.css` | Oikein | Nimet ja mittataulukko säilyivät. |
+| `design-system/design.md` | Fokus 2 px + 1 px, tila 3 px, väli 6 px ja sisäänpäin piirretty segmenttifokus. | `tokens/spacing.css`, `Controls.module.css` | Oikein | Ei muutosta. |
+| `design-system/design.md` | Odottava on ontto rengas, taustatyötä odottava liikkumaton rengas, työskentelevä sykkivä piste. | `HabitatMark.tsx`, `HabitatMark.css`, `markState.ts`, `agentPresentation.ts` | Korjattu | Nykyinen ovellinen merkki, huomion erillinen yhdistäminen ja taustatyön hidas liike. |
+| `design-system/design.md` | Taustaprosessi liikuttaa ovea muuttamatta merkin muuta tilaa. | `HabitatMark.css`, `markState.ts` (`markDrifts`) | Oikein | Ei muutosta. |
+| `design-system/design.md` | Varoituksella on palvelimen yritystä näyttävä sävy, mutta se tulee vasta kun palvelin ei korjaa itse. | `WarningBanner.tsx`, `WarningBanner.css`, `WarningBanner.stories.tsx` | Korjattu | Poistettu sisäinen ristiriita; yritys näkyy hiljaisena rivinä. |
+| `design-system/design.md` | Työtilan poisto on estetty kunnes palautettava poisto toteutetaan. | `WorkspaceActions.tsx`, `app/WorkspaceDeletion.tsx`, `app/workspaceTrash.ts`, `app/PersonalStorage.tsx` | Korjattu | Poistotarkistus ja vahvistus sekä roskakorista palauttaminen ovat olemassa. |
+| `design-system/design.md` | `ArchiveControls`, `ServerSection` ja `InstructionsEditor` ovat yhteisiä komponentteja; arkiston esimerkit ovat nimetyssä storyssa. | Samannimiset tuotantomoduulit ja `ConversationStates.stories.tsx` | Oikein | Ei muutosta. |
+| `design-system/design.md` | Pitkän tulosteen raja on kymmenen riviä; rivitys ei ole oletus; kontekstihuomion rajat ovat 70/90 %. | `OutputBox.tsx`, `ContextRing.tsx` | Oikein | Ei muutosta. |
+| `design-system/design.md` | Liitteen merkki näyttää edistymisen ja tallessa-tilan. | `AttachmentChips.tsx`, `AttachmentChips.stories.tsx`, `AttachmentChips.test.tsx` | Oikein | Ei muutosta; testilähteiden lukeminen ei ole niiden ajotulos. |
+| `design-system/design.md` | Käyttöönottoreitti on aina GitHub → Repot → OpenAI. | `OnboardingFrame.tsx`, `app/GitHubOnboarding.tsx`, `app/onboardingConfig.ts` | Korjattu | Reitti riippuu palvelimen valinnoista, integraatioista ja tekoälypalvelusta; OpenAI-kirjautumisen kuvaus rajattu siihen kirjautumiseen. |
+| `design-system/design.md` | Ohjeet agentille on kokeellinen `agent-instructions`-vaihe. | `app/GitHubOnboarding.tsx` (`instructionsStep = !skipChooser`), `app/AgentInstructionsOnboarding.tsx` | Korjattu | Kuvattu ensikäyttöönoton viimeiseksi vaiheeksi ilman poistunutta kokeellisuusrajausta. |
+| `design-system/design.md` | Nimetyt vedokset, tokenihakemisto ja prosessiohje löytyvät linkeistä. | Tiedostopuu ja Markdown-linkkien tarkistus | Oikein | Historiallisia kierrosnimiä ei muutettu nykyisiksi tiedostolinkeiksi. |
+| `design-system/process.md` | `design-package`-skill kokoaa paketin ja omistaa pysyvät ohjeet. | Repositorion skill-hakemistot ja tämän istunnon asennetut skillit | Korjattu | Skill ei ole käytettävissä; kokoajan vastuu kuvataan ilman olematonta komentoa. |
+| `design-system/process.md` | Inventaario, tallennin ja mittausvertailu ovat olemassa. | `web/lab/inventory.json`, `capture-inventory.mjs`, `measure-fidelity.mjs` | Oikein | Säilytetty rajaus kartoittamattomista tiloista aukkoina. |
+| `design-system/process.md` | Mittaus kirjoittaa Markdownin, JSONin ja AVIF-parit. | `web/lab/measure-fidelity.mjs` | Oikein | Esimerkin tulospaikaksi hyväksytty, ignoroitu `.cache/lab/<kierros>/pairs`, ei commitoitava issuehakemisto. |
+| `design-system/process.md` | Kaikkien kolmen teeman inventaario on jo kattava. | `web/lab/inventory.json` (`presentations`) | Ei tällainen näyttö | Nykyinen matriisi kattaa light/dark × desktop/phone, ei contrastia. Ohjeen kattavuusvaroitus säilyy; inventaariota ei laajennettu tässä työssä. |
+| `design-system/prototypes/AGENTS.md` | Rakennusliput, kirjaston osat, `app`, `composer`, `account`, `density`, `quiet`, `strip`, `R.startOpen`. | `prototypes/build.mjs`, `lib/`, `lib/live.js` | Oikein | Ei muutosta rakennusrajapintaan. |
+| `design-system/prototypes/AGENTS.md` | Valitsin perustuu `/prototype`-taidon `PICKER.md`:hen. | Asennettu `PICKER.md`, `lib/picker.js`, `lib/picker.css`, `build.mjs`, `picker-check.mjs` | Oikein | Ei muutosta. |
+| `design-system/prototypes/AGENTS.md` | Teema välittyy fragmentilla ja mediakyselyllä. | `lib/stage.js`, `lib/view-theme.js`, `web/src/components/ViewPanel.tsx` | Oikein | Light/dark-välitys säilyy; tämä ei väitä contrast-fragmenttia tuetuksi. |
+| `design-system/prototypes/AGENTS.md` | Merkkipeti ja highlight.js:n uudelleenrakennus ovat nimetyissä poluissa. | `merkki/build.mjs`, `merkki/peti.js`, `vendor-hljs.mjs`, `web/src/components/SyntaxCode.tsx` | Oikein | Ei rakennettu uudelleen eikä ladattu fontteja. |
+| `design-system/prototypes/AGENTS.md` | `check.mjs` tarkistaa suunnat, teemat, puhelimen ja annetut klikkaukset; yksittäinen node-kutsu ei kysy lupia. | `prototypes/check.mjs` | Osin korjattu | Tarkistuksen kuvaus säilyi; lupaus harnessin luvista korvattu todellisella tiedolla tuloshakemiston tyhjentämisestä. Klikkaukset tehdään vain valitussa suunnassa ensimmäisessä tilassa. |
+| `design-system/prototypes/AGENTS.md` | `--ah-sunken` ja `--ah-hover` odottavat siirtoa yhteisiin tokeneihin. | `lib/language.css`, `tokens/colors.css` | Korjattu | Yhteiset tokenit ovat jo olemassa; kirjaston arvot ovat paikallisia ohituksia. Ohituksia ei poistettu sivuvaikutuksena. |
+| `design-system/prototypes/AGENTS.md` | Poistettu kierros voidaan löytää `from-history.sh`:llä. | `scripts/from-history.sh` | Oikein | Hakemistopolku on sallittu; se listaa usean tiedoston palautuskomennot. |
+| `design-system/drafts/AGENTS.md` | Nimetyt vedokset ja `support.js` ovat olemassa, agentin vuoro rakennetaan prototyyppikirjastosta. | `drafts/`, `prototypes/agentin-vuoro/round.mjs`, `prototypes/build.mjs` | Oikein | Ei muutosta. |
+| `design-system/drafts/AGENTS.md` | Vedoksissa on ulkoisia esikatseluriippuvuuksia; vertailu käyttää erillistä kontekstia ja paketoituja fontteja. | Vedosten script/link-viitteet, `web/lab/measure-fidelity.mjs` | Oikein | Ei muutosta. Vedosten ehdollisia tiloja ei nostettu tuotantolupauksiksi. |
+| `design-system/fonts/AGENTS.md` | Fonttiperheet, painovälit, Latin/Latin-ext-tiedostot ja paikalliset URL:t. | `tokens/typography.css`, `fonts/` | Oikein | Ei muutosta. |
+| `design-system/fonts/AGENTS.md` | OFL 1.1 -tekstit ja Habitat Composerin generaattori ovat mukana; generaattori vaatii FontTools 4.60.1:n. | Molemmat paketoidut OFL-tekstit, `build-composer-font.py` | Oikein | Ei muutosta. Derivaatan uudelleenrakennusta ei ajettu. |
+| `design-system/fonts/AGENTS.md` | Fontit haettiin 24.9. tietyistä URL-revisioista. | Nykyiset tiedostot ja ohje | Ei todennettu | Ohje ei yksilöi tarkkoja toimitus-URL:eja; historiallista hakupäivää ei väitetä tämän tarkistuksen todistamaksi. |
+| `guidelines/colors-light.html` | Vaalean teeman harmaansiniset hex-arvot. | `tokens/colors.css` | Korjattu | Näytteet ja tunnisteet käyttävät `--ah-*`-tokeneita. |
+| `guidelines/colors-dark.html` | Tumman teeman vanhat pinnat ja tekstivärit. | `tokens/colors.css`, selaimen laskettu tyyli | Korjattu | Tokenit; lisäksi tumman näytealueen teksti saa saman teeman ink-arvon eikä peri vaalean bodyn tekstiä. |
+| `guidelines/colors-accent.html` | Vanha sinivihreä korostus ja tumman teeman vanha hex. | `tokens/colors.css` | Korjattu | Korostusperheen tokenit ja `--ah-on-accent`. |
+| `guidelines/colors-state.html` | Onnistumisen vanha vihreä ja vaalea pinta; punainen vain virheelle. | `tokens/colors.css`, `Controls.module.css`, `design.md`:n vaaralliset painikkeet | Korjattu | Näytteet tokeniviitteiksi; punainen kattaa myös vaaralliset toiminnot kuten tuotannon danger-painikkeissa. |
+| `guidelines/motion.html` | Syke 2,4 s, laajennus 900 ms, ilmestyminen 380 ms vasemmalta. | `tokens/motion.css` | Korjattu | Tokeninimet; nykyiset arvot ovat 1,6 s / 180 ms / 180 ms ja ilmestyminen 4 px ylhäältä. Liikkeen vähentämissääntö säilyi. |
+| `guidelines/spacing.html` | Välit 9/12/14/18/24 ja kulmat 5/8/10/12. | `tokens/spacing.css` | Oikein | Ei muutosta. |
+| `guidelines/type-ui.html` | Otsikkokoko 15 px. | `tokens/typography.css` | Korjattu | `--ah-size-title` (15,5 px), sekä näytteeseen että tunnisteeseen. Muut näytteen arvot täsmäävät. |
+| `guidelines/type-mono.html` | Monospace-perhe ja koodikoko 12,5 px. | `tokens/typography.css` | Oikein | Komento ja tiedostonimi ovat esimerkkisisältöä, eivät olemassaololupauksia. |
+| `guidelines/states.html` | Kortin ympyrät näyttävät tuotannon nykyiset merkit. | `HabitatMark.css`, `markState.ts` | Rajattu | Otsikko ja johdanto kertovat kortin esittävän merkityksiä pelkistetyin merkein; nykyisen esityksen lähde on nimetty. Ei rakennettu toista merkkikomponenttia HTML-korttiin. |
+| `web/AGENTS.md` | Fokusoidun ajon `--writers-paused` ja `--untracked`. | `scripts/test-focused.sh`, `scripts/browser-focused.py`, komentojen valitsimet | Korjattu | Poistettu olemattomat valitsimet. |
+| `web/AGENTS.md` | Labin, Storybookin, snapshotin ja fixture-preview'n polut ja komennot. | `web/package.json`, `web/lab/session.mjs`, `web/lab/shoot.mjs`, `web/.storybook/preview.ts`, `scripts/lab.sh` | Oikein | Ei väitettä näiden koko käyttöpolkujen ajamisesta tässä tarkistuksessa. |
+| `web/AGENTS.md` | Prune poistaa yksittäisen issuen capture-skriptin. | `scripts/prune-closed.py` (`one_off_lab_scripts`) | Täsmennetty | Tunnistus perustuu lähteessä oleviin issuepolkuihin ja niiden hakemistojen puuttumiseen. |
+| Design- ja prototyyppiohjeet, `web/AGENTS.md`, `TESTING.md` | Kuvaparit ja kaapattu HTML talletetaan issuehakemistoon. | Tämän työn evidenssirajaus, snapshotin ja mittausskriptin tulospolut | Korjattu | Yhtenäistetty: kuvat ja snapshotit versionhallinnan ulkopuolelle, sijainti issueen. Julkisten sivujen erikseen katselmoituja kuvia koskevaa poikkeusta ei muutettu. |
+| `website/AGENTS.md` | Astro/Starlight, renderöintikierros, virtuaalimoduuli, englanninkielinen juuri ja assettien synkronointi. | `website/package.json`, `astro.config.mjs`, `landing.mjs`, `src/pages/index.astro`, `scripts/sync-landing-assets.mjs` | Oikein | Ei muutosta. |
+| `website/AGENTS.md` | Viisi demoa, sandbox, laiska iframe, yhden demon toisto ja viestien lähettäjätarkistus. | Kierroksen `screens.mjs`, `client.js` | Oikein lähdekoodista | Ei sivuston uudelleenjulkaisua tai koko demotestin ajoa. |
+| `website/AGENTS.md` | Kuusi muuta kuin CC0-logoa ja lähteiden luettelo. | Kierroksen `logos/index.json`, `page.mjs` | Oikein paikallisen luettelon mukaan | Kuusi: gimp, git, inkscape, pandoc, r, rust. Ei uusi ulkoinen lisenssiauditointi. |
+| `website/AGENTS.md` | Jaon metatiedot, OG-generaattori ja tuotteen dokumenttien renderöinti paikallaan. | `src/share.ts`, `src/routeData.ts`, `scripts/og-image.mjs`, `docs.mjs` | Oikein | Ei muutosta. |
+| `website/AGENTS.md` | Teemat eivät vielä ole design systemissä; brand.css on muuttumaton kopio. | `tokens/colors.css`, `website/src/styles/brand.css`, `astro.config.mjs` | Korjattu | Kolme teemaa ovat jo tokeneissa; verkkosivun tiedosto yhä ohittaa arvoja ja sisältää merkin tyylejä. |
+| `website/AGENTS.md` | Teemavalinta jaetaan dokumentaation kanssa; kontrasti vain dokumentaation Autossa. | `src/pages/index.astro`, kierroksen `client.js`, `contrast.mjs` | Oikein | Ei muutosta. |
+| `website/AGENTS.md` | `indexable=false`, julkaisu vain main-commitin dispatchilla. | `website/launch.mjs`, `.github/workflows/pages.yml` | Oikein | Ei julkaisua. |
+| Viereiset `CLAUDE.md`:t | Ne ovat ohjeiden osoittimia. | Viisi symlinkkiä: design-system, drafts, fonts, prototypes, website | Oikein | Osoittavat edelleen `AGENTS.md`:hen. `web/CLAUDE.md`:tä ei ole, eikä sitä luotu. |
+
+### Tarkistukset
+
+- Kaikkien 17 kohdetiedoston Markdown-linkkien ja `var(--ah-…)`-käyttöjen
+  paikallinen tarkistus: ei puuttuvia linkkejä tai tuntemattomia tokenikäyttöjä.
+- `timeout 60s python3 scripts/validate-project-view.py`: hyväksytty.
+- `git diff --check`: hyväksytty.
+- `timeout 60s issuectl doctor --json`: hyväksytty hyväksymiskriteerin
+  päivityksen jälkeen; ei skeemavirheitä eikä varoituksia.
+- Erillinen Playwright-tarkistus yhdeksälle ohjekortille 700 ja 390 pikselin
+  leveydellä, yksi selain ja sivu kerrallaan, vähennetty liike: **18/18**.
+  Ei konsoli-/sivuvirheitä, epäonnistuneita pyyntöjä, vaakaylivuotoa,
+  puuttuvaa Instrument Sansia tai läpinäkyviä värinäytteitä. Vaalean ja
+  tumman värikortin kuvat katsottiin; tummaan korttiin korjattiin havaittu
+  vaaleasta bodysta periytyvä tekstiväri ja tarkistus ajettiin uudelleen.
+- Ajossa käytettiin `umask 077`:ää, scratch-leasen jaettua lukkoa sekä
+  120 sekunnin timeoutia. Tarkistuksen JSON ja kuvat ovat
+  `/var/tmp/agent-keep/design-instructions-quality/`-hakemistossa.
+  Nämä ovat staattisten ohjekorttien renderöintejä, eivät labin tai
+  tuotantopalvelimen käyttökokeita. Kuvia, kaapattua HTML:ää tai
+  kertakäyttöistä tarkistusskriptiä ei commitoitu.
+
+### Review ja rajat
+
+Valittu review-taso on lähdekoodiin sidottu oma diff-katselmointi sekä
+linkki-, tokeni-, dokumentti- ja renderöintitarkistukset. Muutos koskee vain
+ohjeita ja niiden staattisia näytteitä: ei sessioita, sopimuksia, daemonin
+tilaa, auktoriteettirajaa eikä tuotannon komponentteja. Siksi riippumaton
+`/llm-review` ja `/assess-findings` eivät ole tässä muutoksessa tarpeen.
+
+Koko selainpakettia, clean gatea, Storybook-buildia, design-paketin koontia,
+labin vastaavuusmittausta tai sivuston julkaisua ei ajettu. Ne eivät ole tämän
+dokumenttimuutoksen hyväksymistarkistuksia. Historiallisten katselmointien
+päivämääriä ja ihmisen hyväksyntöjä ei voida vahvistaa nykykoodista; niitä ei
+kirjoitettu uusiksi. Tilainventaarion nykyinen kontrastiaukko, prototyyppien
+paikalliset väriylikirjoitukset ja vanhojen vedosten suhde uusiin merkkeihin
+ovat näkyvissä tässä raportissa, eivät väitetysti korjattuja toteutuksia.
+
+### Decisions for later review
+
+- **Värikorttien arvot:** korvattiin vanhat hex-tekstit tokeninimillä eikä
+  uusilla kovilla arvoilla. Vaihtoehto oli päivittää numerot vain kerran;
+  tokenit toteuttavat jo voimassa olevan yhden lähteen säännön ja estävät
+  saman virheen palaamisen. Korttien rakenne säilyi.
+- **Tilakortti:** säilytettiin pelkistetty semanttinen näyte ja nimettiin
+  tuotannon oikea merkkikomponentti. Vaihtoehto olisi kopioida SVG ja
+  animaatiot korttiin; se loisi uuden vanhenevan esitystoteutuksen.
+- **Paketin kokoaminen:** poistettiin riippuvuus tässä ympäristössä
+  puuttuvasta `design-package`-skillistä, ei itse paketin tarkoitusta tai
+  sisältöä. Skillin rakentaminen uudelleen ei kuulu faktakorjaukseen.
+- **Evidenssin ristiriita:** noudatettiin tämän työn sääntöä pitää
+  ruutukaappaukset ja snapshotit gitin ulkopuolella ja korjattiin myös
+  `TESTING.md`:n vastakkainen lause. Kuvien formaattimuunnin ja mittausskripti
+  jäivät ennalleen.
+- **Design vs. toteutus:** komponenttien olemassaolo ja tekniset nimet
+  tarkistettiin, mutta visuaalisia päätöksiä ei kumottu sillä perusteella,
+  että vanha vedos tai jokin tuotantonäkymä poikkeaa niistä. Seuraava
+  rethink-kierros saa päättää vanhojen esimerkkien roolista.
+
+Näissä valinnoissa käytettiin tehtävän sallimaa omaa harkintaa; vanhemmalta
+ajolta ei tarvittu päätöstä. Uusia issueita ei avattu eikä aikataulutusta
+muutettu.

@@ -519,8 +519,9 @@ skipped on an ordinary developer machine. For visual changes, include
 proportionate screenshots and identify whether they show a synthetic or live
 environment.
 
-Visual evidence belongs in the issue folder as adjacent screenshot and static
-HTML from the synthetic lab (`web/lab/session.mjs` `snapshot`); never use live data.
+Visual evidence is an adjacent screenshot and static HTML from the synthetic
+lab (`web/lab/session.mjs` `snapshot`), stored outside git with its location
+recorded in the issue; never use live data.
 A Playwright spec that writes such evidence does so only when
 `OH_VISUAL_CAPTURE=1` (or its own named capture switch) is set, so the ordinary
 suite and the clean gate never rewrite tracked files under `issues/`.
