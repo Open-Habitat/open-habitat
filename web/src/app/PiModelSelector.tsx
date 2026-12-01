@@ -11,9 +11,9 @@ import {
 import { modelDisplayName } from "../components/modelPresentation";
 import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
-import { read as readClaudeLogin } from "./ClaudeSignIn";
 import { usePiModels } from "./PiModels";
 import { settingsHref } from "./settingsRoute";
+import { useClaudeReady } from "./useClaudeReady";
 
 const txt = liveText(modelsText);
 
@@ -60,7 +60,6 @@ export function PiModelSelector({
     defaultRefusal,
   } = usePiModels();
   const [choiceProvider, setChoiceProvider] = useState(provider);
-  const [claudeReady, setClaudeReady] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const writing = useRef(false);
   const [selected, setSelected] = useState<string>();
@@ -72,28 +71,7 @@ export function PiModelSelector({
   useEffect(() => {
     refresh();
   }, [refresh]);
-  const hasClaudeModels = !!data?.models.some(
-    (model) => model.provider === "claude-bridge",
-  );
-  useEffect(() => {
-    // Each catalog read also re-reads Claude's sign-in: a sign-in finished on
-    // the same settings page refreshes the catalog, not this selector.
-    void data;
-    if (!hasClaudeModels) return;
-    const controller = new AbortController();
-    void fetch("/api/v1/pi/claude-login", {
-      credentials: "same-origin",
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(readClaudeLogin)
-      .then((login) => {
-        if (!controller.signal.aborted)
-          setClaudeReady(login.state === "completed");
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [hasClaudeModels, data]);
+  const claudeReady = useClaudeReady(data);
   // Initialize before the preloaded rows become interactive.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only defaults initialize selection, not observations.
   useLayoutEffect(() => {

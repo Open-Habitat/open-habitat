@@ -1546,6 +1546,15 @@ const fi = {
       know: "Nykyinen keskustelu säilyy. Käynnissä oleva työ ei pysähdy.",
       try: "Avaa uusi keskustelu",
     },
+    L15: {
+      name: "Kytke palvelu",
+      lead: "Vie Tekoäly-asetuksiin kohtaan, jossa kirjaudut tähän tilaukseen tai lisäät tämän avaimen.",
+      know: "Kun se on kytketty, sen mallit tulevat mallivalitsimeen.",
+    },
+    L16: {
+      name: "Lisää tilaus tai avain",
+      lead: "Avaa Tekoäly-asetukset, joissa kytket uuden tilauksen tai API-avaimen.",
+    },
     P01: {
       name: "Git-tila",
       lead: "Työtilan haara verrattuna etärepoon ja pohjahaaraan, sekä muuttuneet tiedostot.",
@@ -3787,6 +3796,15 @@ export const explainModeText = catalog(
         lead: "Opens a new conversation in the same workspace.",
         know: "The current conversation is kept. Work in progress does not stop.",
         try: "Open a new conversation",
+      },
+      L15: {
+        name: "Connect a service",
+        lead: "Takes you to the place in the AI settings where you sign in to this subscription or add this key.",
+        know: "Once it is connected, its models appear in the model picker.",
+      },
+      L16: {
+        name: "Add a subscription or key",
+        lead: "Opens the AI settings, where you connect another subscription or API key.",
       },
       P01: {
         name: "Git state",

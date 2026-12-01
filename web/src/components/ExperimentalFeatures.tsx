@@ -50,7 +50,8 @@ function Picture({ id, on }: { id: string; on: boolean }) {
     id === "reply-to-message" ||
     id === "conversation-times" ||
     id === "agent-agent-messages" ||
-    id === "wake-as-chip"
+    id === "wake-as-chip" ||
+    id === "model-picker-one-list"
   )
     body = (
       <>

@@ -1,0 +1,121 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { ModelListPicker } from "./ModelListPicker";
+import type { ModelChoice } from "./ModelPicker";
+
+// The catalog's order is Pi's, not the settings order the list follows.
+const models: ModelChoice[] = [
+  { provider: "deepseek", id: "deepseek-chat", name: "DeepSeek Chat" },
+  { id: "gpt-6-luna", name: "GPT-6 Luna", thinking_levels: ["off", "low"] },
+  { provider: "claude-bridge", id: "claude-opus-5-5", name: "Claude Opus 5.5" },
+  {
+    provider: "openai",
+    id: "gpt-6-luna",
+    name: "GPT-6 Luna",
+    thinking_levels: ["off", "low", "high"],
+  },
+];
+const radios = () =>
+  screen
+    .getAllByRole("radio")
+    .map((r) => r.getAttribute("data-testid") as string);
+const sections = () =>
+  [...document.querySelectorAll("[data-testid^='model-route-']")].map((s) =>
+    s.getAttribute("data-testid"),
+  );
+const picker = (props: Partial<Parameters<typeof ModelListPicker>[0]>) =>
+  render(
+    <ModelListPicker
+      models={models}
+      ready={(p) => p !== "claude-bridge"}
+      onSelect={vi.fn()}
+      onThinking={vi.fn()}
+      onCommit={vi.fn()}
+      {...props}
+    />,
+  );
+
+describe("one-list model picker", () => {
+  it("lists connected routes in the settings order and hides an unconfirmed Claude sign-in", () => {
+    picker({});
+    expect(sections()).toEqual([
+      "model-route-openai-codex",
+      "model-route-openai",
+      "model-route-deepseek",
+    ]);
+    // The same model id under two routes stays two distinct choices.
+    expect(radios()).toEqual([
+      "model-openai-codex-gpt-6-luna",
+      "model-openai-gpt-6-luna",
+      "model-deepseek-deepseek-chat",
+    ]);
+  });
+
+  it("keeps the chosen route visible but unusable when its sign-in is not confirmed", () => {
+    picker({
+      selected: { provider: "claude-bridge", model: "claude-opus-5-5" },
+    });
+    const claude = screen.getByTestId(
+      "model-claude-bridge-claude-opus-5-5",
+    ) as HTMLInputElement;
+    expect(claude.checked).toBe(true);
+    expect(claude.disabled).toBe(true);
+    expect(
+      (screen.getByTestId("model-commit") as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(screen.getByTestId("settings-claude")).toBeTruthy();
+  });
+
+  it("selects by route, and the levels follow the chosen route's model", () => {
+    const onSelect = vi.fn();
+    const { rerender } = picker({
+      onSelect,
+      selected: { provider: "openai-codex", model: "gpt-6-luna" },
+      thinking: "low",
+    });
+    expect(
+      (screen.getByTestId("segment-high") as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByTestId("model-openai-gpt-6-luna"));
+    expect(onSelect).toHaveBeenCalledWith({
+      provider: "openai",
+      model: "gpt-6-luna",
+    });
+    rerender(
+      <ModelListPicker
+        models={models}
+        ready={() => true}
+        selected={{ provider: "openai", model: "gpt-6-luna" }}
+        thinking="low"
+        onSelect={onSelect}
+        onThinking={vi.fn()}
+        onCommit={vi.fn()}
+      />,
+    );
+    expect(
+      (screen.getByTestId("segment-high") as HTMLButtonElement).disabled,
+    ).toBe(false);
+    expect(
+      (screen.getByTestId("model-openai-codex-gpt-6-luna") as HTMLInputElement)
+        .checked,
+    ).toBe(false);
+  });
+
+  it("offers every product route as a way to connect when nothing is connected", () => {
+    picker({
+      models: models.filter((m) => m.provider === "claude-bridge"),
+    });
+    expect(screen.queryByTestId("model-list")).toBeNull();
+    expect(screen.queryByTestId("model-commit")).toBeNull();
+    const links = [
+      ...document.querySelectorAll("[data-testid^='model-connect-']"),
+    ].map((a) => a.getAttribute("data-testid"));
+    expect(links).toEqual([
+      "model-connect-openai-codex",
+      "model-connect-claude-bridge",
+      "model-connect-openai",
+      "model-connect-anthropic",
+      "model-connect-deepseek",
+    ]);
+  });
+});

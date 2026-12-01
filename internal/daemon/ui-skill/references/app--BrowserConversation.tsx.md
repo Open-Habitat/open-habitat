@@ -219,6 +219,7 @@ import {
   loadingHeader,
   useCreation,
 } from "./PendingConversation";
+import { PiModelList } from "./PiModelList";
 import {
   type Choice,
   ConversationModelInfo,
@@ -2449,6 +2450,7 @@ function BrowserConversationContent({
   >(undefined);
   const wakeChipOn = useExperimentalFeature("wake-as-chip");
   const timesOn = useExperimentalFeature("conversation-times");
+  const oneListPicker = useExperimentalFeature("model-picker-one-list");
   const agentMessagesOn = useExperimentalFeature("agent-agent-messages");
   const savedTimeline = timelineItems(
     entries,
@@ -2601,19 +2603,32 @@ function BrowserConversationContent({
                 thinking={selectedThinking}
                 models={models?.models}
               >
-                {(close) => (
-                  <PiModelSelector
-                    csrf={csrf}
-                    scope="empty"
-                    onBlocked={setModelBlocked}
-                    current={selectedModel}
-                    currentThinking={selectedThinking}
-                    onChoice={(choice) => {
-                      setModelChoice(choice);
-                      close();
-                    }}
-                  />
-                )}
+                {(close) =>
+                  oneListPicker ? (
+                    <PiModelList
+                      csrf={csrf}
+                      onBlocked={setModelBlocked}
+                      current={selectedModel}
+                      currentThinking={selectedThinking}
+                      onChoice={(choice) => {
+                        setModelChoice(choice);
+                        close();
+                      }}
+                    />
+                  ) : (
+                    <PiModelSelector
+                      csrf={csrf}
+                      scope="empty"
+                      onBlocked={setModelBlocked}
+                      current={selectedModel}
+                      currentThinking={selectedThinking}
+                      onChoice={(choice) => {
+                        setModelChoice(choice);
+                        close();
+                      }}
+                    />
+                  )
+                }
               </ComposerModelPicker>
             ) : !controlled ? (
               <span

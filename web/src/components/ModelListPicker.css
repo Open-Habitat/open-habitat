@@ -1,0 +1,85 @@
+/* Yksi lista: every connected route's models
+   in one list, grouped as Settings › Tekoäly groups the routes. The rows
+   are the single-route picker's md-row; only the headings are new. */
+.ml-pick {
+  margin-bottom: 0;
+}
+.ml-list {
+  display: grid;
+  gap: var(--ah-s4);
+}
+.ml-group {
+  display: grid;
+  gap: var(--ah-s3);
+}
+.ml-gh {
+  margin: 0;
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.ml-sec {
+  display: grid;
+  gap: 6px;
+  scroll-margin: 8px;
+}
+.ml-route {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  margin: 0;
+  color: var(--ah-ink);
+  font-size: var(--ah-size-ui);
+  font-weight: 600;
+}
+.ml-sec[data-off] .ml-route {
+  opacity: 0.7;
+}
+.ml-actions {
+  flex-wrap: wrap;
+}
+.ml-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px var(--ah-s3);
+}
+
+/* Nothing connected: Pikavalinnat's quick buttons, as links to settings. */
+.ml-empty {
+  display: grid;
+  gap: var(--ah-s3);
+}
+.ml-empty p {
+  margin: 0;
+}
+.ml-empty-g {
+  display: grid;
+  gap: 6px;
+}
+.ml-quicks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s2);
+}
+.ml-quick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 10px 3px 4px;
+  box-sizing: border-box;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font-size: 13px;
+  text-decoration: none;
+}
+.ml-quick:hover {
+  border-color: var(--ah-ink-2);
+}
+.ml-quick:focus-visible {
+  outline: 2px solid var(--ah-focus, var(--ah-accent));
+  outline-offset: 2px;
+}

@@ -837,6 +837,21 @@ export const settingsSections = [
         ],
         desc: "Toiselle keskustelulle lähetetty viesti näkyy molemmissa keskusteluissa omana lohkonaan.",
       },
+      {
+        id: "model-picker-one-list",
+        label: "Yksi mallilista",
+        kw: [
+          "mallivalitsin",
+          "model picker",
+          "palveluntarjoaja",
+          "provider",
+          "tilaus",
+          "subscription",
+          "avain",
+          "key",
+        ],
+        desc: "Uuden keskustelun mallivalitsin näyttää kaikkien kytkettyjen tilausten ja avainten mallit yhdessä listassa.",
+      },
     ],
   },
   {

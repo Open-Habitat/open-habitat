@@ -10,7 +10,8 @@
     { "id": "reply-to-message", "landed": true },
     { "id": "conversation-times", "landed": true },
     { "id": "agent-agent-messages", "landed": true },
-    { "id": "wake-as-chip", "landed": true }
+    { "id": "wake-as-chip", "landed": true },
+    { "id": "model-picker-one-list", "landed": true }
   ],
   "fi": {
     "features": {
@@ -101,6 +102,14 @@
         "shows": "Keskustelun nimen linkkinä samaan viestiin toisessa keskustelussa, ajan ja viestin. Kun agentti lainasi aiempaa viestiä, lainaus on yhtenä rivinä viestin yllä. Jonossa odottava viesti nimeää lähettäjänsä.",
         "needs": "Viestit kulkevat vain omien keskustelujesi välillä. Toisen agentin viesti näkyy aina lähettäjänsä nimellä eikä koskaan sinun viestinäsi, ja vastaanottava agentti tietää, ettei se tullut sinulta, myös ominaisuuden ollessa pois päältä; silloin nimi ei ole linkki, lainausta ei näy ja lähetetty viesti on komentorivi.",
         "caption": "Viesti keskustelusta Kvartaaliraportti"
+      },
+      "model-picker-one-list": {
+        "name": "Yksi mallilista",
+        "desc": "Uuden keskustelun mallivalitsin näyttää kaikkien kytkettyjen tilaustesi ja avaintesi mallit yhdessä listassa. Palveluntarjoajaa ei valita erikseen.",
+        "where": "Uuden keskustelun kirjoituskentän mallipainikkeessa. Asetusten oletusmallin valinta pysyy ennallaan.",
+        "shows": "Ryhmät Tilaukset ja API-avaimet samassa järjestyksessä kuin Tekoäly-asetuksissa, ja kunkin tilauksen tai avaimen nimen alla sen mallit. Lista avautuu valitun mallin kohdalta. Jos mitään ei ole kytketty, valitsin näyttää painikkeet, jotka vievät kytkemään tilauksen tai avaimen.",
+        "needs": "Näkyvät vain tilaukset ja avaimet, jotka on kytketty Tekoäly-asetuksissa. Claude-tilaus näkyy, kun sen kirjautuminen on vahvistettu.",
+        "caption": "Kaikki mallit yhdessä"
       }
     },
     "picture": {
@@ -216,6 +225,14 @@
         "shows": "The conversation's name as a link to the same message in the other conversation, the time and the message. When the agent quoted an earlier message, the quote is one line above it. A message waiting in the queue names its sender.",
         "needs": "Messages travel only between your own conversations. Another agent's message always shows its sender's name and never as your message, and the receiving agent knows it did not come from you, even with this feature off; then the name is not a link, no quote shows and a sent message is a command row.",
         "caption": "Message from Quarterly report"
+      },
+      "model-picker-one-list": {
+        "name": "One model list",
+        "desc": "The new conversation's model picker shows the models of all your connected subscriptions and keys in one list. You do not choose the provider separately.",
+        "where": "In the model button of a new conversation's message field. Choosing the default model in Settings stays as it is.",
+        "shows": "The groups Subscriptions and API keys in the same order as in the AI settings, and each subscription's or key's models under its name. The list opens where the chosen model is. When nothing is connected, the picker shows buttons that take you to connect a subscription or key.",
+        "needs": "Only the subscriptions and keys connected in the AI settings show. The Claude subscription shows once its sign-in is confirmed.",
+        "caption": "All models together"
       }
     },
     "picture": {

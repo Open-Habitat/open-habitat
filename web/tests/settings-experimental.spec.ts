@@ -18,6 +18,8 @@ const features = [
   "reply-to-message",
   "conversation-times",
   "agent-agent-messages",
+  "wake-as-chip",
+  "model-picker-one-list",
 ];
 const retired = [
   "agent-instructions",

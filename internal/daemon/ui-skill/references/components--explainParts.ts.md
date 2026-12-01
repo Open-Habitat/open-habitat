@@ -573,6 +573,12 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="composer-command-new"]',
     opens: true,
   },
+  L15: {
+    kind: "nav",
+    sel: '[data-testid^="model-connect-"]',
+    opens: true,
+  },
+  L16: { kind: "nav", sel: '[data-testid="model-add-route"]', opens: true },
   P01: {
     kind: "panel",
     sel: '[data-testid="git-dialog"] .ah-gs-top, [data-testid="workspace-git-dialog"] > h2',

@@ -1,0 +1,211 @@
+import AxeBuilder from "@axe-core/playwright";
+import { hostOrigin } from "../test-ports.mjs";
+import { expect, type Page, test } from "./worker-host";
+
+// The composer's model picker as one list (experimental card
+// model-picker-one-list) through the real gateway, daemon and preference
+// store. The model catalog and Claude's sign-in are routed in the page, so
+// the list can show several routes the synthetic Pi does not have.
+test.use({
+  baseURL: hostOrigin,
+  ignoreHTTPSErrors: true,
+  reducedMotion: "reduce",
+});
+
+const levels = ["off", "low", "medium", "high"];
+const connected = [
+  { id: "gpt-6-luna", name: "GPT-6 Luna" },
+  { id: "gpt-6-astra", name: "GPT-6 Astra" },
+  {
+    provider: "claude-bridge",
+    id: "claude-sonnet-5-5",
+    name: "Claude Sonnet 5.5",
+  },
+  { provider: "claude-bridge", id: "claude-opus-5-5", name: "Claude Opus 5.5" },
+  { provider: "deepseek", id: "deepseek-chat", name: "DeepSeek Chat" },
+  {
+    provider: "openai",
+    id: "gpt-6-luna",
+    name: "GPT-6 Luna",
+    thinking_levels: ["off", "low", "medium", "high", "xhigh"],
+  },
+].map((m) => ({ thinking_levels: levels, ...m }));
+
+async function catalog(
+  page: Page,
+  models: object[],
+  claude: "completed" | "idle",
+) {
+  let writes = 0;
+  await page.route("**/api/v1/pi/models", (route) => {
+    if (route.request().method() !== "GET") writes++;
+    return route.fulfill({
+      json: {
+        schema_version: 1,
+        default_provider: "openai-codex",
+        default_model: "gpt-6-luna",
+        default_thinking: "medium",
+        models,
+      },
+    });
+  });
+  await page.route("**/api/v1/pi/claude-login", (route) =>
+    route.fulfill({ json: { schema_version: 1, state: claude } }),
+  );
+  return () => writes;
+}
+
+async function prefer(page: Page, on: boolean) {
+  const s = await (await page.request.get("/auth/session")).json();
+  const put = await page.request.put("/api/v1/account/preferences", {
+    headers: {
+      Origin: new URL(page.url()).origin,
+      "X-Agent-Host-CSRF": s.csrf,
+    },
+    data: { experimental: { "model-picker-one-list": on } },
+  });
+  expect(put.status()).toBe(200);
+}
+
+async function newConversation(page: Page, width: number, on: boolean) {
+  await page.setViewportSize({ width, height: 800 });
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  await expect(page.getByTestId("workspace-navigation")).toBeAttached();
+  await prefer(page, on);
+  await page.reload();
+  if (width < 760) await page.getByTestId("navigation-open").click();
+  await page
+    .getByTestId("workspace-navigation")
+    .getByTestId("workspace-ordinary-dir")
+    .click();
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+}
+
+const ids = (page: Page, selector: string) =>
+  page
+    .getByTestId("composer-model-menu")
+    .locator(selector)
+    .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-testid")));
+
+for (const width of [1280, 390]) {
+  test(`@model-picker-one-list one list: every connected route's models, keyboard choice, light and dark ${width}`, async ({
+    page,
+  }, info) => {
+    test.setTimeout(90000);
+    const writes = await catalog(page, connected, "completed");
+    await newConversation(page, width, true);
+    const trigger = page.getByTestId("composer-model-picker");
+    const menu = page.getByTestId("composer-model-menu");
+    await trigger.click();
+    await expect(menu.getByTestId("model-list")).toBeVisible();
+    // Settings › Tekoäly's order, not the catalog's; no route choice.
+    expect(await ids(page, "[data-testid^='model-route-']")).toEqual([
+      "model-route-openai-codex",
+      "model-route-claude-bridge",
+      "model-route-openai",
+      "model-route-deepseek",
+    ]);
+    expect(await ids(page, "[data-testid^='model-group-']")).toEqual([
+      "model-group-subscription",
+      "model-group-key",
+    ]);
+    await expect(menu.getByTestId("segment-openai")).toHaveCount(0);
+    // It opens at Pi's default, and the same id under another route is
+    // another choice.
+    await expect(
+      menu.getByTestId("model-openai-codex-gpt-6-luna"),
+    ).toBeChecked();
+    await expect(menu.getByTestId("model-openai-gpt-6-luna")).not.toBeChecked();
+
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(
+        (value) => document.documentElement.setAttribute("data-theme", value),
+        theme,
+      );
+      const box = await menu.boundingBox();
+      expect(box).not.toBeNull();
+      if (box) {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height).toBeLessThanOrEqual(800);
+      }
+      expect(await menu.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(
+        false,
+      );
+      expect(
+        (await new AxeBuilder({ page }).include(".md-empty-picker").analyze())
+          .violations,
+      ).toEqual([]);
+      await page.screenshot({
+        path: info.outputPath(`one-list-${width}-${theme}.png`),
+      });
+    }
+
+    // Keyboard: the radios are one group across the routes, so the arrow
+    // keys move from one route's models into the next route's.
+    await page.keyboard.press("Escape");
+    await expect(menu).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(menu).toBeVisible();
+    await menu.getByTestId("model-openai-codex-gpt-6-luna").focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(
+      menu.getByTestId("model-claude-bridge-claude-opus-5-5"),
+    ).toBeChecked();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByTestId("model-openai-gpt-6-luna")).toBeChecked();
+    // The levels follow the chosen route's model.
+    await expect(menu.getByTestId("segment-xhigh")).toBeEnabled();
+    await menu.getByTestId("segment-xhigh").click();
+    await menu.getByTestId("model-commit").focus();
+    await page.keyboard.press("Enter");
+    await expect(menu).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute("data-model", "openai/gpt-6-luna");
+    await expect(trigger).toHaveAttribute("data-thinking", "xhigh");
+    // Choosing for one conversation never writes Pi's default.
+    expect(writes()).toBe(0);
+  });
+}
+
+test("@model-picker-one-list one list with nothing connected offers the ways to connect, and an unconfirmed Claude sign-in hides its models", async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  await catalog(
+    page,
+    connected.filter((m) => m.provider === "claude-bridge"),
+    "idle",
+  );
+  await newConversation(page, 1280, true);
+  const menu = page.getByTestId("composer-model-menu");
+  await page.getByTestId("composer-model-picker").click();
+  await expect(menu.getByTestId("model-list-empty")).toBeVisible();
+  await expect(menu.getByTestId("model-list")).toHaveCount(0);
+  await expect(menu.getByTestId("model-commit")).toHaveCount(0);
+  expect(await ids(page, "[data-testid^='model-connect-']")).toHaveLength(5);
+  expect(
+    (await new AxeBuilder({ page }).include(".md-empty-picker").analyze())
+      .violations,
+  ).toEqual([]);
+  await page.screenshot({ path: info.outputPath("one-list-empty.png") });
+  await menu.getByTestId("model-connect-claude-bridge").click();
+  await expect(page).toHaveURL(/\/settings\/ai#claude$/);
+});
+
+test("@model-picker-one-list with the card off the composer keeps the provider row picker", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await catalog(page, connected, "completed");
+  await newConversation(page, 1280, false);
+  const menu = page.getByTestId("composer-model-menu");
+  await page.getByTestId("composer-model-picker").click();
+  await expect(menu.getByTestId("segment-openai")).toBeVisible();
+  await expect(menu.getByTestId("model-list-picker")).toHaveCount(0);
+});
