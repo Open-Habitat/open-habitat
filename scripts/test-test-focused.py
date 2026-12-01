@@ -137,7 +137,7 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
         result = self.run_area('go', '--go-package', './cmd/runtime-release')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(self.log.read_text()),
-                         ['test', '-count=1', './cmd/runtime-release'])
+                         ['test', '-race', '-timeout', '20m', '-count=1', './cmd/runtime-release'])
         self.assert_scratch_removed('ohf')
         for package in ('./cmd/../internal/host', './cmd/...', '-exec=bad', './other/pkg'):
             result = self.run_area('go', '--go-package', package)

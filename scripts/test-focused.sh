@@ -61,8 +61,10 @@ case "$area" in
           ! $pi/node_modules/.package-lock.json -nt $pi/package-lock.json ]]; then
       npm ci --prefix "$pi" --ignore-scripts --prefer-offline --no-audit --no-fund >&2
     fi
+    # The gate runs Go under the race detector; a focused run that does not
+    # passes fixture races the gate then fails on.
     if [[ -n $package ]]; then
-      go test -count=1 "$package"
+      go test -race -timeout 20m -count=1 "$package"
     else
       go test -race -timeout 20m -count=1 ./internal/...
     fi;;

@@ -165,6 +165,19 @@ type harness struct {
 
 func newHarness(t *testing.T, opt Options) *harness {
 	t.Helper()
+	if opt.Asks == nil {
+		// The test's own connections stand for a browser conversation's
+		// relay: their peer is this process, whose parent is accepted.
+		opt.Asks = func(pid int) bool { return pid == os.Getppid() }
+	}
+	return startHarness(t, opt)
+}
+
+// startHarness starts the server with opt exactly as given, so a test can
+// prove what a server with no Asks judge does. Options must be final here:
+// connections read them concurrently once Serve runs.
+func startHarness(t *testing.T, opt Options) *harness {
+	t.Helper()
 	home := t.TempDir()
 	dir := t.TempDir()
 	exe, err := os.Executable()
@@ -183,11 +196,6 @@ func newHarness(t *testing.T, opt Options) *harness {
 	}
 	if opt.Stop == 0 {
 		opt.Stop = 300 * time.Millisecond
-	}
-	if opt.Asks == nil {
-		// The test's own connections stand for a browser conversation's
-		// relay: their peer is this process, whose parent is accepted.
-		opt.Asks = func(pid int) bool { return pid == os.Getppid() }
 	}
 	h.srv = NewServer(resolve, opt)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -459,8 +467,7 @@ func TestGuardedCallsNeedAnAskingPi(t *testing.T) {
 		t.Fatalf("conversation send: %q", got)
 	}
 
-	unset := newHarness(t, Options{})
-	unset.srv.opt.Asks = nil
+	unset := startHarness(t, Options{})
 	if m := unset.dial("a@example.test", "admin").call(1, "delete-mail-folder", map[string]any{}); errMessage(m) != errNotAsked.Message {
 		t.Fatalf("nil Asks ran a guarded call: %s", m)
 	}
