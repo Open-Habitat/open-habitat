@@ -106,6 +106,8 @@ test("@run-takeover a run taken over shows in the new conversation's worker list
 
   // The old conversation no longer lists it.
   await page.goto(oldURL);
-  await expect(page.locator("main")).toContainText('Kysyit: "käynnistä worker"');
+  await expect(page.locator("main")).toContainText(
+    'Kysyit: "käynnistä worker"',
+  );
   await expect(workers(page)).toHaveCount(0);
 });
