@@ -2,7 +2,7 @@
 created: 2026-12-01
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: observed by a fix worker running the daemon race suite
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: v0111-gate-fixes
 lane_seq: 3
 preparation: ready
+closed: 2026-12-02
 ---
 
 # Data race in TestScheduleAgentCommandsGateAndLimits (test writes c.site while schedule goroutine reads it)

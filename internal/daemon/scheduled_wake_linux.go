@@ -401,7 +401,7 @@ func (c *ConversationController) agentWakes(w http.ResponseWriter, r *http.Reque
 				next = wk.at()
 			}
 		}
-		go c.processDueWakes(context.Background())
+		c.detachWakeWork(func() { c.processDueWakes(context.Background()) })
 		reply := map[string]any{"schema_version": 1, "due": due}
 		if !next.IsZero() {
 			reply["next_at"] = stamp(next)
@@ -999,7 +999,18 @@ func (c *ConversationController) watchScheduledWakes(ctx context.Context) {
 
 // scheduleWakes moves both timers to the next wake after a change.
 func (c *ConversationController) scheduleWakes() {
-	go c.reconcileWakes()
+	c.detachWakeWork(func() { c.reconcileWakes() })
+}
+
+// detachWakeWork runs wake work nobody waits for: a request that changed a
+// wake or took a timer's call answers before the timers move or the due
+// work fires.
+func (c *ConversationController) detachWakeWork(work func()) {
+	c.wakeWork.Add(1)
+	go func() {
+		defer c.wakeWork.Done()
+		work()
+	}()
 }
 
 // nextWake is when the next pending wake is due, or a retry of an overdue

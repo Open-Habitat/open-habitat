@@ -214,7 +214,10 @@ func (h *heldHarness) daemon() (*ConversationController, context.CancelFunc) {
 	c.mu.Unlock()
 	// Cancelling alone shuts down in the background; close Pi before the
 	// stop returns, so nothing still writes when the temporary home goes.
-	return c, func() { c.shutdown(); cancel() }
+	// A wake or schedule change moves the timers on a goroutine of its own,
+	// which reads the home and the site's facts; it ends before the stop
+	// returns too, so it never reads into the next test.
+	return c, func() { c.shutdown(); cancel(); c.wakeWork.Wait() }
 }
 
 func (h *heldHarness) post(handler func(http.ResponseWriter, *http.Request), body string) *httptest.ResponseRecorder {

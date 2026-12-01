@@ -512,7 +512,10 @@ func TestDueWakesAreReadAgainBeforeEachDelivery(t *testing.T) {
 	if got[ids[0]].Status != "fired" || got[ids[1]].Status != "cancelled" || got[ids[2]].Status != "pending" || got[ids[2]].MovedFrom == "" {
 		t.Fatalf("after: %+v", got)
 	}
-	// A busy Pi: the wake waits a minute and keeps its retries.
+	// A busy Pi: the wake waits a minute and keeps its retries. The cancel
+	// and the move still reconcile on their own goroutines, which read the
+	// clock: let them end before the fixture changes.
+	c.wakeWork.Wait()
 	c.wakeDeliver = func(scheduledWake, int64) (string, bool) { return "busy", true }
 	c.wakeClock = func() time.Time { return now.Add(2 * time.Hour) }
 	c.processDueWakes(context.Background())

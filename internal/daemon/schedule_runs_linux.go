@@ -900,7 +900,7 @@ func (c *ConversationController) agentSchedules(w http.ResponseWriter, r *http.R
 			snapshotError(w, 400, "invalid_arguments")
 			return
 		}
-		go c.processDueWakes(context.Background())
+		c.detachWakeWork(func() { c.processDueWakes(context.Background()) })
 		reply := map[string]any{"schema_version": 1, "due": 0}
 		if next := c.nextScheduleWake(c.wakeNow()); !next.IsZero() {
 			reply["next_at"] = stamp(next)

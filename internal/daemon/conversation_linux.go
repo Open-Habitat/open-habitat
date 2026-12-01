@@ -99,7 +99,10 @@ type ConversationController struct {
 	// wakeSync serializes timer reconciles, wakeMu guards the in-process
 	// timer's next time and kick, wakeTimer is the person's user timer (nil
 	// writes none), and wakeClock and wakeDeliver stand in for the clock
-	// and the delivery in unit tests.
+	// and the delivery in unit tests. wakeWork counts the reconciles and
+	// firings started without a caller to wait for them; the daemon's exit
+	// ends those, and a test joins them before its home goes.
+	wakeWork    sync.WaitGroup
 	wakeFire    sync.Mutex
 	wakeSync    sync.Mutex
 	wakeMu      sync.Mutex

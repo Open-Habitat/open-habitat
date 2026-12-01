@@ -223,7 +223,10 @@ func TestScheduleAgentCommandsGateAndLimits(t *testing.T) {
 	if code, out := h.agentSchedule(c, "GET", "/"+schID, "", ""); code != 404 || errCode(out) != "schedule_not_found" {
 		t.Fatalf("show deleted: %d %v", code, out)
 	}
-	// The administrator's switch turns it off for everyone.
+	// The administrator's switch turns it off for everyone. The changes
+	// above still move the timers on their own goroutines, which read the
+	// site's facts: let them end before the fixture changes.
+	c.wakeWork.Wait()
 	c.site = func() (siteFacts, error) { return siteFacts{ScheduledRunsOff: true}, nil }
 	if code, out := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Neljäs", nil)); code != 409 || errCode(out) != "site_disabled" {
 		t.Fatalf("site off: %d %v", code, out)
