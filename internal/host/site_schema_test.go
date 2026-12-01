@@ -151,6 +151,7 @@ func TestSiteSchemaDrift(t *testing.T) {
 	change("views.link_origin", "https://habitat.other.test")
 	change("views.link_origin", "https://oh-view-x.example.org")
 	change("views.link_origin", "https://oh-code-x.example.org")
+	change("views.link_origin", "https://127.0.0.1")
 	payload, _ := json.Marshal(cases)
 	cmd := exec.Command(testpython.Validator(t), "-c", `
 import json,sys
@@ -175,7 +176,7 @@ print(json.dumps([v.is_valid(c) for c in json.load(sys.stdin)]))
 	for i, b := range cases {
 		_, e := ParseSite(b)
 		if i >= runtimeOnlyStart {
-			wantPaths := []string{"$.gateway.uid", "$.gateway.uid", "$.identities.admission[0]", "$.gateway.origin", "$.gateway.origin", "$.gateway.oauth_callback", "$.gateway.oauth_secret_file", "$.identities.uid_max", "$.gateway.uid", "$.identities.login_shell.subjects[0]", "$.views.origin_template", "$.views.link_origin", "$.views.link_origin", "$.views.link_origin"}
+			wantPaths := []string{"$.gateway.uid", "$.gateway.uid", "$.identities.admission[0]", "$.gateway.origin", "$.gateway.origin", "$.gateway.oauth_callback", "$.gateway.oauth_secret_file", "$.identities.uid_max", "$.gateway.uid", "$.identities.login_shell.subjects[0]", "$.views.origin_template", "$.views.link_origin", "$.views.link_origin", "$.views.link_origin", "$.views.link_origin"}
 			se, ok := e.(*SiteError)
 			if !accepted[i] || !ok || se.Path != wantPaths[i-runtimeOnlyStart] {
 				t.Errorf("declared runtime-only boundary changed case %d: schema=%v parser=%v", i, accepted[i], e)

@@ -48,6 +48,12 @@ var fileInlineTypes = map[string]string{
 
 const fileOfferCSP = "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
 
+// publicFileCSP is fileOfferCSP with its sources named: a public address's
+// own host, or its token path on the public link host.
+func publicFileCSP(self string) string {
+	return "sandbox; default-src 'none'; img-src " + self + "; media-src " + self + "; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
+}
+
 // fileOffers routes the app origin's offer reads: the list and one offer's
 // facts go through the ordinary bounded proxy, file bytes and the zip through
 // fileRelay.
@@ -244,7 +250,13 @@ func (a *Auth) fileRelay(w http.ResponseWriter, r *http.Request, target Identity
 		}
 	}
 	h := w.Header()
-	h.Set("Content-Security-Policy", fileOfferCSP)
+	csp := fileOfferCSP
+	if pub != nil {
+		// On the shared public link host 'self' would be every public
+		// address; a public file may show only its own address's files.
+		csp = publicFileCSP(a.viewSelf(r))
+	}
+	h.Set("Content-Security-Policy", csp)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", "no-store")
 	h.Set("Referrer-Policy", "no-referrer")

@@ -254,8 +254,9 @@ func TestViewLinkHostServesPublishedOfferPages(t *testing.T) {
 	}
 	assertNoCookieNoIndex(t, res, "offer page")
 	res = d.open(l.ContentURL, "f/kuvat/a%20b.png")
-	if b := readBody(res); res.StatusCode != 200 || b != "png" || res.Header.Get("Set-Cookie") != "" {
-		t.Fatalf("offer file: %d %q", res.StatusCode, b)
+	fileCSP := res.Header.Get("Content-Security-Policy")
+	if b := readBody(res); res.StatusCode != 200 || b != "png" || res.Header.Get("Set-Cookie") != "" || !strings.HasPrefix(fileCSP, "sandbox;") || !strings.Contains(fileCSP, "img-src https://"+linkHost+"/"+token+"/;") || strings.Contains(fileCSP, "'self'") {
+		t.Fatalf("offer file: %d %q %q", res.StatusCode, b, fileCSP)
 	}
 }
 

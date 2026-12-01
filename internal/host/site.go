@@ -528,6 +528,9 @@ func validSiteLinkOrigin(app, view, link string, editor *Editor) bool {
 		return false
 	}
 	host := u.Host
+	if net.ParseIP(host) != nil {
+		return false
+	}
 	labels := strings.Split(host, ".")
 	if len(labels) < 2 {
 		return false
