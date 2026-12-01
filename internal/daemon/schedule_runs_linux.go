@@ -391,6 +391,14 @@ func (c *ConversationController) nextScheduleTimes(now time.Time) (due, settle t
 		return
 	}
 	if ok, _, _ := c.scheduleGate(); !ok {
+		// Turned off by the person or the site: no run is due, but the
+		// in-process timer looks again each minute so that runs resume,
+		// with their catch-up, soon after the switch comes back on.
+		for _, s := range value.Schedules {
+			if s.State == "active" {
+				settle = now.Add(scheduleOutcomeEvery)
+			}
+		}
 		return
 	}
 	for _, s := range value.Schedules {
@@ -405,6 +413,31 @@ func (c *ConversationController) nextScheduleTimes(now time.Time) (due, settle t
 		}
 	}
 	return
+}
+
+func runKey(id string, n int) string { return id + "#" + strconv.Itoa(n) }
+
+// starting marks reserved runs as being started by this daemon, or no
+// longer (on false).
+func (c *ConversationController) starting(on bool, keys ...string) {
+	c.scheduleStartingMu.Lock()
+	defer c.scheduleStartingMu.Unlock()
+	if c.scheduleStarting == nil {
+		c.scheduleStarting = map[string]bool{}
+	}
+	for _, k := range keys {
+		if on {
+			c.scheduleStarting[k] = true
+		} else {
+			delete(c.scheduleStarting, k)
+		}
+	}
+}
+
+func (c *ConversationController) isStarting(key string) bool {
+	c.scheduleStartingMu.Lock()
+	defer c.scheduleStartingMu.Unlock()
+	return c.scheduleStarting[key]
 }
 
 // plannedRun is a run reserved in the file, still to be started.
@@ -429,7 +462,7 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 	c.settleRuns()
 	now := c.wakeNow()
 	var plans []plannedRun
-	_ = changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
+	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
 		changed := false
 		for i := range value.Schedules {
 			s := &value.Schedules[i]
@@ -483,16 +516,28 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 			run := scheduleRun{N: s.RunCount, DueAt: stamp(last), StartedAt: stamp(now), State: "running", Trigger: "schedule"}
 			s.Runs = append(s.Runs, run)
 			plans = append(plans, plannedRun{schedule: *s, run: run, previous: previous})
+			c.starting(true, runKey(s.ID, run.N))
 		}
 		return changed, nil
 	})
+	if err != nil {
+		// Nothing was reserved: a run started now could start again on the
+		// next pass. The timers try again.
+		for _, p := range plans {
+			c.starting(false, runKey(p.schedule.ID, p.run.N))
+		}
+		diagnostic.New(os.Stderr, "daemon").Warn("schedule_run", "outcome", "not_reserved", "reason", "schedules_unwritable")
+		return 0
+	}
 	for _, p := range plans {
 		if ctx.Err() != nil {
 			c.recordRunStart(p.schedule.ID, p.run.N, "", "start_unavailable")
+			c.starting(false, runKey(p.schedule.ID, p.run.N))
 			continue
 		}
 		agentID, problem := c.startRun(ctx, p.schedule, p.run, p.previous)
 		c.recordRunStart(p.schedule.ID, p.run.N, agentID, problem)
+		c.starting(false, runKey(p.schedule.ID, p.run.N))
 	}
 	if len(plans) > 0 {
 		c.scheduleChanged()
@@ -532,12 +577,16 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 			run := scheduleRun{N: s.RunCount, DueAt: stamp(now), StartedAt: stamp(now), State: "running", Trigger: trigger}
 			s.Runs = append(s.Runs, run)
 			plan = &plannedRun{schedule: *s, run: run, previous: previous}
+			c.starting(true, runKey(s.ID, run.N))
 			return true, nil
 		}
 		status, code = 404, "schedule_not_found"
 		return false, nil
 	})
 	if err != nil {
+		if plan != nil {
+			c.starting(false, runKey(id, plan.run.N))
+		}
 		return nil, 503, "native_source_unavailable"
 	}
 	if status != 0 {
@@ -545,6 +594,7 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 	}
 	agentID, problem := c.startRun(context.Background(), plan.schedule, plan.run, plan.previous)
 	c.recordRunStart(id, plan.run.N, agentID, problem)
+	c.starting(false, runKey(id, plan.run.N))
 	c.scheduleChanged()
 	run := plan.run
 	run.AgentID = agentID
@@ -722,11 +772,11 @@ func (c *ConversationController) settleRuns() {
 			if r.State != "running" {
 				continue
 			}
-			key := s.ID + "#" + strconv.Itoa(r.N)
+			key := runKey(s.ID, r.N)
 			if r.AgentID == "" {
 				// Reserved but never recorded: this daemon stopped while
-				// starting it.
-				if now.Sub(parseStamp(r.StartedAt)) > 2*time.Minute {
+				// starting it, unless it is starting it still.
+				if !c.isStarting(key) && now.Sub(parseStamp(r.StartedAt)) > 2*time.Minute {
 					found[key] = outcome{"failed", "interrupted", stamp(now)}
 				}
 				continue
@@ -747,7 +797,7 @@ func (c *ConversationController) settleRuns() {
 			s := &value.Schedules[i]
 			for j := range s.Runs {
 				r := &s.Runs[j]
-				o, ok := found[s.ID+"#"+strconv.Itoa(r.N)]
+				o, ok := found[runKey(s.ID, r.N)]
 				if !ok || r.State != "running" {
 					continue
 				}
@@ -824,7 +874,9 @@ func (c *ConversationController) runOutcome(agentID string, started, now time.Ti
 		return "failed", "turn_error", at(scan.last)
 	case scan.reply != "":
 		return "done", "", at(scan.replyAt)
-	case !alive && now.Sub(started) > 2*time.Minute:
+	case now.Sub(started) > 2*time.Minute:
+		// Neither an answer nor an error, and no turn runs: the turn was
+		// stopped (an abort leaves Pi alive and idle) or Pi ended mid-turn.
 		return "failed", "interrupted", at(scan.last)
 	}
 	return "running", "", ""

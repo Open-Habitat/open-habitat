@@ -127,7 +127,8 @@ export function refreshSchedules(): Promise<void> {
       if (mine === generation && state.kind !== "ready")
         set({ kind: "failed", code: "unavailable" });
     } finally {
-      inflight = undefined;
+      // A reset meanwhile has already let a new read start.
+      if (mine === generation) inflight = undefined;
     }
   })();
   return inflight;

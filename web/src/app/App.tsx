@@ -205,6 +205,7 @@ import {
 } from "./SharedConversation";
 import { SharesPage, SharesRail } from "./SharesPage";
 import { SwitcherHost } from "./SwitcherHost";
+import { resetSchedules } from "./schedules";
 import { ownWrites } from "./sentMessages";
 import {
   isSettingsRoute,
@@ -603,6 +604,9 @@ export function App() {
     loadDiagnostic.current.clear();
     // The person's shared link URLs are bearer keys: never the next person's.
     resetViewLinks();
+    // Nor are their schedules, prompts and runs; a read still on its way
+    // for the previous person is dropped.
+    resetSchedules();
     window.clearTimeout(quietRetry.current.timer);
     quietRetry.current = { failures: 0 };
     owned.current.journal?.stop();

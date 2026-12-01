@@ -479,3 +479,69 @@ func TestScheduleRunStartsConversation(t *testing.T) {
 	b, _ = json.Marshal(runs)
 	validateAgainstSchema(t, "agent-schedule.schema.json", "", b)
 }
+
+// A run starts only once its reservation is saved; a run still being
+// started is not taken for an abandoned one by a list read meanwhile; and
+// with the switch off the in-process timer keeps looking, so runs resume
+// when it comes back on.
+func TestScheduleReservationsAndTheSwitch(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	h.scheduledRunsOn(true)
+	id := h.create(c)
+	h.converse(c, id, "Joka päivä", heldA)
+	hel := mustLoc(t, "Europe/Helsinki")
+	var clockMu sync.Mutex
+	now := time.Date(2026, 11, 20, 12, 0, 0, 0, hel)
+	c.wakeClock = func() time.Time { clockMu.Lock(); defer clockMu.Unlock(); return now }
+	setNow := func(t time.Time) { clockMu.Lock(); now = t; clockMu.Unlock() }
+	release := make(chan struct{})
+	entered := make(chan struct{}, 1)
+	var starts int
+	c.scheduleStart = func(schedule, scheduleRun) (string, string) {
+		starts++
+		entered <- struct{}{}
+		<-release
+		return "pi:00000000-0000-4000-8000-000000000009", ""
+	}
+	c.runOutcomeOf = func(string) (string, string, string) { return "running", "", "" }
+	if code, out := h.agentSchedule(c, "POST", "", h.current(c, id), scheduleBodyJSON("Varmuuskopiot", map[string]any{"every": "daily", "on": nil, "time": "03:00"})); code != 200 {
+		t.Fatalf("create: %d %v", code, out)
+	}
+	// The state directory cannot be written: nothing is reserved, nothing
+	// starts.
+	state := filepath.Join(h.root, ".local/state/open-habitat")
+	if err := os.Chmod(state, 0500); err != nil {
+		t.Fatal(err)
+	}
+	setNow(time.Date(2026, 11, 21, 3, 10, 0, 0, hel))
+	if n := c.processDueSchedules(context.Background()); n != 0 || starts != 0 {
+		t.Fatalf("started without a reservation: %d %d", n, starts)
+	}
+	_ = os.Chmod(state, 0700)
+	// The run is reserved and its start takes long; a list read three
+	// minutes later leaves it alone.
+	done := make(chan int)
+	go func() { done <- c.processDueSchedules(context.Background()) }()
+	<-entered
+	setNow(time.Date(2026, 11, 21, 3, 14, 0, 0, hel))
+	if _, status, _ := c.listSchedules("", 10); status != 0 {
+		t.Fatal("list")
+	}
+	if r := h.storedSchedules()[0].Runs; r[len(r)-1].State != "running" {
+		t.Fatalf("in-flight run settled: %+v", r[len(r)-1])
+	}
+	close(release)
+	if n := <-done; n != 1 {
+		t.Fatalf("fired %d", n)
+	}
+	if r := h.storedSchedules()[0].Runs; r[len(r)-1].AgentID == "" || r[len(r)-1].State != "running" {
+		t.Fatalf("start not recorded: %+v", r[len(r)-1])
+	}
+	// Off: no run is due, but the daemon keeps looking each minute.
+	h.scheduledRunsOn(false)
+	if next, timer := c.nextWakes(); next.IsZero() || !timer.IsZero() {
+		t.Fatalf("switch off: next %v, user timer %v", next, timer)
+	}
+}

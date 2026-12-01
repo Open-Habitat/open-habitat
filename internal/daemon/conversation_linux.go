@@ -112,11 +112,16 @@ type ConversationController struct {
 	// scheduleFire serializes starting runs; scheduleStart and runOutcomeOf
 	// stand in for starting a run's conversation and reading its outcome in
 	// unit tests.
-	scheduleFire   sync.Mutex
-	scheduleStart  func(schedule, scheduleRun) (string, string)
-	runOutcomeOf   func(string) (string, string, string)
-	restartWaits   map[string]bool
-	restartScanned bool
+	scheduleFire sync.Mutex
+	// scheduleStarting holds the runs reserved and still being started
+	// (schedule id#n), so settling outcomes elsewhere never takes one for
+	// a run this daemon abandoned. Guarded by scheduleStartingMu.
+	scheduleStartingMu sync.Mutex
+	scheduleStarting   map[string]bool
+	scheduleStart      func(schedule, scheduleRun) (string, string)
+	runOutcomeOf       func(string) (string, string, string)
+	restartWaits       map[string]bool
+	restartScanned     bool
 	// maxLive overrides the live-child limit; zero uses the default
 	// (liveLimit). Protected by mu.
 	maxLive int
