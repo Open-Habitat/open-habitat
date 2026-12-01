@@ -501,3 +501,114 @@ istuntoja, sopimusta, daemonia tai valtuusrajaa, joten riippumatonta
   oikeaksi ja ohje pyysi säilyttämään sen tiedot.
 - **Rivimäärä ei laskenut.** Vaihtoehto oli karsia ansakohtia; ne ovat
   tietoa, jota worker ei saa muualta.
+
+## Uudelleenkirjoitus, erä 2
+
+Kohteet: `design-system/AGENTS.md`, `design-system/process.md`,
+`design-system/drafts/AGENTS.md` ja `design-system/fonts/AGENTS.md`
+(`/rethink-instructions`). Kielet säilyivät: kaksi ensimmäistä suomeksi,
+kaksi jälkimmäistä englanniksi. Tiedostoissa oli hyvin vähän menettelyä
+purettavaksi: ne ovat lähes kokonaan tietoa ja Jarin päätöksiä syineen.
+Viat olivat toisto, väärään kohtaan päätyneet lauseet, puuttuvat syyt ja
+kahden pienen tiedoston yhden rivin mittaiset kappaleet. Siksi tiedostot
+eivät lyhentyneet; rivimäärän kasvu on enimmäkseen rivitystä.
+
+| Tiedosto | Ennen (riviä / sanaa / merkkiä) | Jälkeen |
+| --- | --- | --- |
+| `design-system/AGENTS.md` | 106 / 669 / 5934 | 116 / 718 / 6446 |
+| `design-system/process.md` | 128 / 787 / 7406 | 136 / 805 / 7439 |
+| `design-system/drafts/AGENTS.md` | 22 / 253 / 1883 | 44 / 326 / 2222 |
+| `design-system/fonts/AGENTS.md` | 10 / 140 / 1059 | 23 / 199 / 1363 |
+| Yhteensä | 266 / 1849 / 16282 | 319 / 2048 / 17470 |
+
+**Poistettu**
+
+- `drafts/AGENTS.md`: päiväys "of 2026-10-12" agentin vuoron vedoksen
+  valinnasta. Ohjesäännön mukaan se kuuluu commit-viestiin, jossa se nyt on.
+  Sääntö (vedos on agentin vuoron viite ja ohittaa vanhemman vedoksen
+  kuplattoman vastauksen ja suljetun ajattelun) säilyi.
+- `design-system/AGENTS.md`: kieltolista "Se ei avaa verkkoa, muodosta
+  command ID:tä, …" on nyt toteava lause siitä, mikä kuuluu
+  sovelluskerrokselle. Sisältö ja syy ovat samat.
+- `design-system/AGENTS.md`: käskymuoto "lisää tai korjaa token sen sijaan,
+  että teet näkymään poikkeuksen" on nyt kuvaus siitä, miten täällä
+  toimitaan; syy säilyi.
+
+**Yhdistetty** (sama asia oli kahdessa paikassa)
+
+- `process.md`: "Mittaus ei korvaa kuvaparin ihmistulkintaa" ja "Mittaus
+  kertoo vertaamistaan ominaisuuksista; kuvat antavat Jarille kokonaisuuden"
+  ovat yksi virke.
+- `process.md`: aukko oli neljässä lauseessa kahdessa osiossa (kartasta ja
+  labista puuttuvat vastineet, sisältöerot, "puuttuva vertailutila on aukko,
+  ei onnistunut vertailu", "muut jäävät raporttiin aukoiksi"). Nyt yksi
+  kappale kertoo, mikä aukko on ja mistä se syntyy.
+- `process.md`: mittauskomento ja `inventory.json`in rooli olivat sekä
+  osiossa "Miten vastaavuus osoitetaan" että "Työkalujen nykytila"; ne ovat
+  nyt vain jälkimmäisessä, ja edellinen osio kertoo pelkän periaatteen.
+- `drafts/AGENTS.md`: "ehdollinen esimerkki, ei tuotannon käytöstä" oli
+  kahden vedoksen kohdalla erikseen; nyt yksi kappale nimeää molemmat.
+
+**Järjestetty uudelleen**
+
+- `design-system/AGENTS.md`: sivuraitakappale kertoo nyt ensin säännön
+  yhdellä lauseella ja osoittaa `design.md`:n osioon, jossa sääntö, syy ja
+  korvaava ratkaisu ovat; sen jälkeen testin. Aiemmin kappale kuvasi vain
+  testin eikä sanonut, missä itse sääntö on.
+- `design-system/AGENTS.md`: tiedoston ainoa englanninkielinen kappale
+  (visuaalinen evidenssi) on suomeksi ja Storybook-osion yhteydessä.
+- `drafts/AGENTS.md`: yksi 250 sanan kappale on jaettu luetteloksi "mikä
+  vedos on minkä näkymän viite", kappaleeksi vanhoista koosteista,
+  kappaleeksi ehdollisista tiloista ja osioksi avaamisesta.
+- `fonts/AGENTS.md`: yhden rivin kappale jaettu kahdeksi (paikallinen
+  lataus; lisenssi ja alkuperä).
+
+**Lisätty** (ei uusia sääntöjä)
+
+- `design-system/AGENTS.md`: viite `process.md`:hen lähteiden luetteloon,
+  testin polku `web/src/sideStripes.test.ts` ja prototyyppien `check.mjs`,
+  sekä testin raja (se lukee lähdetekstiä eikä näe pseudo-elementillä
+  maalattua tai ajossa koottua raitaa; kirjattu tämän tiedoston osioon
+  "Side-stripe test"). "Tilojen sanasto on tuotantodesignissa" nimeää nyt
+  tiedoston `design.md`.
+- `process.md`: inventaarion nykyinen kattavuus (vaalea ja tumma, työpöytä
+  ja puhelin; korkea kontrasti puuttuu). Faktantarkistus 1.12. totesi tämän
+  mutta jätti sen vain raporttiin; ohje lupaa kolme teemaa, joten aukko
+  kuuluu osioon "Työkalujen nykytila".
+- Syyt säännöille, joilla sitä ei ollut (ks. alla).
+
+**Tarkistus:** vanhan ja uuden tiedoston koodinimet ja luvut verrattiin
+koneellisesti; uudesta puuttuu vain päiväys 2026-10-12, ja uusia ovat
+`check.mjs`, `design.md` ja `web/src/sideStripes.test.ts`. Faktantarkistuksen
+1.12. korjaamat väitteet (suomi ja englanti, kolme teemaa, paketin kokoaja
+ilman olematonta skilliä, `.cache/lab/<kierros>/pairs`, evidenssi gitin
+ulkopuolelle) ovat ennallaan. Linkkien kohteet ovat olemassa;
+`validate-project-view.py`, `git diff --check` ja `issuectl doctor` menivät
+läpi. Koodi ei muuttunut, joten testejä ei ajettu. Review: oma diff-luku;
+muutos on neljä ohjetiedostoa ilman sessio-, sopimus- tai
+auktoriteettimuutoksia, joten riippumatonta `/llm-review`tä ei ajettu.
+
+### Decisions for later review (erä 2)
+
+- **Fonttien hakupäivä 2026-09-24 säilyi.** Ohjesääntö siirtää päiväykset
+  commit-viesteihin, mutta tämä ei ole päätöksen päiväys vaan alkuperätieto:
+  se on ainoa, mikä yksilöi paketoitujen fonttien revision. Vaihtoehto oli
+  siirtää se commit-viestiin; silloin lisenssin alkuperäkirjaus ei olisi
+  enää tiedostojen vieressä.
+- **Viisi perustelua on omaa päättelyäni,** ei Jarin kirjattua sanaa.
+  Fontit ladataan paikallisesti, jolloin sivun lataus ei kerro käynnistä
+  kolmannelle osapuolelle ja toimii ilman ulkoverkkoa. Lisenssitekstit
+  kulkevat fonttien mukana, koska OFL vaatii sitä jakelulta. Vedokset
+  avataan erillisessä selainkontekstissa, koska ne lataavat kirjastoja
+  verkosta ja vieras skripti ajetaan avaavassa selaimessa. Agentin vuoron
+  vedokseen tehty muokkaus katoaa seuraavassa rakennuksessa. Pysyvät
+  odotukset kuuluvat `process.md`:hen, koska brief poistuu issuen mukana.
+  Jos jokin on väärä, lauseen voi poistaa sääntöä muuttamatta.
+- **"Ensimmäinen versio on työpöytäsovellus, ja puhelinleveys pidetään
+  mukana" jäi ilman syytä.** En löytänyt syytä lähteistä enkä keksinyt
+  sellaista Jarin päätökselle.
+- **Otsikko "Agent Host UI" säilyi,** vaikka tuotteen nimi on Open Habitat.
+  Nimen vaihto ei ole uudelleenkirjoitusta.
+- **`process.md`:n toteutuskuvausta ei karsittu.** Osio "Työkalujen
+  nykytila" kuvaa koodin tilaa ja vanhenee sen mukana; se säilyi, koska
+  tehtävä käski pitää tarkistetut faktat.
