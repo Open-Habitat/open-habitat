@@ -1683,8 +1683,12 @@ The socket is `secrets.sock` in the same runtime directory,
 binding, the recorded companion account and both units verify. The service
 runs as the companion with `ProtectHome=yes`, no capabilities and private
 state in `/var/lib/oh-secrets/<name>` (0700, created by systemd at the first
-start; the parent `/var/lib/oh-secrets` is root 0755). It starts only when
-the gateway connects. The broker creates missing companions after it has
+start). The parent `/var/lib/oh-secrets` (root 0755) comes from the shipped
+tmpfiles policy and is in the broker's `ReadWritePaths`, because the broker
+deletes a person's companion state with them; the companion cannot traverse
+the per-user runtime directory and relies on its root activation check for
+the socket's owner, mode and directories. It starts only when the gateway
+connects. The broker creates missing companions after it has
 restored every person's own sockets and after a sign-in; a companion it
 cannot create or verify is logged as `broker_guard` with reason
 `companion_unavailable` (or `companion_unrecorded` when the ledger could not
@@ -1694,8 +1698,8 @@ that the ledger does not record is never adopted: if a crash left one between
 `useradd` and the ledger write, remove it (`userdel <name>-secrets`) once
 nothing runs as it, and the broker creates a new one at its next start. A
 deployment that installs its units itself must install both companion
-templates, allow `<name>-secrets` system accounts and the
-`/var/lib/oh-secrets` state tree, and expect the extra socket in each
+templates and the updated broker unit and tmpfiles policy, allow
+`<name>-secrets` system accounts and the `/var/lib/oh-secrets` state tree, and expect the extra socket in each
 per-user runtime directory. Person names ending in `-secrets` need an
 operator-approved alternative.
 Verify a cold request on each listener, including the first queued request,

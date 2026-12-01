@@ -6,9 +6,11 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 )
 
@@ -289,8 +291,8 @@ func companionUnitOutputs(person string) map[string]string {
 	pre := "ExecStartPre={ path=/opt/open-habitat/current/open-habitat ; argv[]=/opt/open-habitat/current/open-habitat secrets-activation-check " + person + " ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }"
 	exec := "ExecStart={ path=/opt/open-habitat/current/open-habitat ; argv[]=/opt/open-habitat/current/open-habitat secrets exec --person " + person + " ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }"
 	return map[string]string{
-		"socket":  "LoadState=loaded\nFragmentPath=/etc/systemd/system/open-habitat-secrets@.socket\nSocketMode=0660\nDirectoryMode=0710\nSocketUser=" + person + "-secrets\nSocketGroup=open-habitat-gateway\nRemoveOnStop=yes\nFileDescriptorName=secrets\nTriggers=open-habitat-secrets@" + person + ".service\nListen=/run/open-habitat/users/" + person + "/secrets.sock (Stream)\nAccept=no\n" + pre + "\n",
-		"service": "LoadState=loaded\nUser=" + person + "-secrets\nGroup=" + person + "-secrets\nSupplementaryGroups=\nNoNewPrivileges=yes\nProtectHome=yes\nDynamicUser=no\n" + exec + "\n",
+		"socket":  "LoadState=loaded\nFragmentPath=/etc/systemd/system/open-habitat-secrets@.socket\nSocketMode=0660\nDirectoryMode=0710\nSocketUser=" + person + "-secrets\nSocketGroup=open-habitat-gateway\nRemoveOnStop=yes\nFileDescriptorName=secrets\nTriggers=open-habitat-secrets@" + person + ".service\nListen=/run/open-habitat/users/" + person + "/secrets.sock (Stream)\nAccept=no\nDropInPaths=\n" + pre + "\n",
+		"service": "LoadState=loaded\nUser=" + person + "-secrets\nGroup=" + person + "-secrets\nSupplementaryGroups=\nNoNewPrivileges=yes\nProtectHome=yes\nDynamicUser=no\nDropInPaths=\n" + exec + "\n",
 	}
 }
 
@@ -325,6 +327,8 @@ func TestCompanionUnitPolicyRefusesWidening(t *testing.T) {
 		"privilege gain":           {"service", "NoNewPrivileges=yes", "NoNewPrivileges=no"},
 		"another person's command": {"service", "--person carol", "--person alice"},
 		"an extra argument":        {"service", "--person carol ;", "--person carol --root / ;"},
+		"a service drop-in":        {"service", "DropInPaths=", "DropInPaths=/etc/systemd/system/open-habitat-secrets@carol.service.d/caps.conf"},
+		"a socket drop-in":         {"socket", "DropInPaths=", "DropInPaths=/etc/systemd/system/open-habitat-secrets@.socket.d/x.conf"},
 	} {
 		out := companionUnitOutputs("carol")
 		if !strings.Contains(out[change[0]], change[1]) {
@@ -403,6 +407,25 @@ func TestCompanionAccountAsRoot(t *testing.T) {
 	}
 	if err := e.removeCompanion(ctx, carol); err != nil {
 		t.Fatal("a repeated removal must succeed", err)
+	}
+	// A companion UID that now belongs to another account is never signalled
+	// or deleted: the observation comes before any destructive step.
+	if _, err := e.command(ctx, useradd, "--system", "--user-group", "--no-create-home", "--home-dir", "/nonexistent", "--shell", "/usr/sbin/nologin", "--", "unrelated-svc"); err != nil {
+		t.Fatal(err)
+	}
+	rec, _, _ := e.lookup(ctx, "passwd", "unrelated-svc")
+	other, _ := parseUID(strings.Split(rec, ":")[2])
+	sleeper := exec.Command("/bin/sleep", "60")
+	sleeper.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: other, Gid: other, Groups: []uint32{}}}
+	if err := sleeper.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { sleeper.Process.Kill(); sleeper.Wait() }()
+	if err := e.removeCompanion(ctx, ExecutorIdentity{provider: "github", id: "46", username: "frank", uid: 22004, companionUID: other}); err == nil {
+		t.Fatal("removed a companion whose UID belongs to another account")
+	}
+	if err := sleeper.Process.Signal(syscall.Signal(0)); err != nil {
+		t.Fatal("killed the other account's process", err)
 	}
 	// A state directory owned by someone else is never deleted.
 	foreign := companionStateFor("erin")

@@ -198,8 +198,8 @@ func (e *LinuxHostExecutor) companionUnitPolicy(ctx context.Context, i ExecutorI
 		return errCompanion
 	}
 	service, socket := companionUnits(i.username)[0], companionUnits(i.username)[1]
-	b, err := e.command(ctx, systemctl, "show", socket, "--property=LoadState,FragmentPath,SocketMode,DirectoryMode,SocketUser,SocketGroup,RemoveOnStop,FileDescriptorName,Triggers,Listen,Accept,ExecStartPre", "--no-pager")
-	if err != nil || !properties(b, map[string]string{"LoadState": "loaded", "SocketMode": "0660", "DirectoryMode": "0710", "SocketUser": name, "SocketGroup": "open-habitat-gateway", "RemoveOnStop": "yes", "FileDescriptorName": "secrets", "Triggers": service, "Listen": companionSocketFor(i.username) + " (Stream)", "Accept": "no"}) || !strings.Contains(string(b), "FragmentPath=/") {
+	b, err := e.command(ctx, systemctl, "show", socket, "--property=LoadState,FragmentPath,SocketMode,DirectoryMode,SocketUser,SocketGroup,RemoveOnStop,FileDescriptorName,Triggers,Listen,Accept,ExecStartPre,DropInPaths", "--no-pager")
+	if err != nil || !properties(b, map[string]string{"LoadState": "loaded", "SocketMode": "0660", "DirectoryMode": "0710", "SocketUser": name, "SocketGroup": "open-habitat-gateway", "RemoveOnStop": "yes", "FileDescriptorName": "secrets", "Triggers": service, "Listen": companionSocketFor(i.username) + " (Stream)", "Accept": "no", "DropInPaths": ""}) || !strings.Contains(string(b), "FragmentPath=/") {
 		return errCompanion
 	}
 	// The socket's root activation check must stay exactly the one command:
@@ -207,8 +207,11 @@ func (e *LinuxHostExecutor) companionUnitPolicy(ctx context.Context, i ExecutorI
 	if !exactExec(b, "ExecStartPre", companionBinary+" secrets-activation-check "+i.username) {
 		return errCompanion
 	}
-	b, err = e.command(ctx, systemctl, "show", service, "--property=LoadState,User,Group,SupplementaryGroups,NoNewPrivileges,ProtectHome,DynamicUser,ExecStart", "--no-pager")
-	if err != nil || !properties(b, map[string]string{"LoadState": "loaded", "User": name, "Group": name, "SupplementaryGroups": "", "NoNewPrivileges": "yes", "ProtectHome": "yes", "DynamicUser": "no"}) {
+	b, err = e.command(ctx, systemctl, "show", service, "--property=LoadState,User,Group,SupplementaryGroups,NoNewPrivileges,ProtectHome,DynamicUser,DropInPaths,ExecStart", "--no-pager")
+	// No drop-in may change either unit: the shipped templates, which host
+	// maintenance verifies byte for byte, are the whole policy, so a
+	// capability, group or path a drop-in would add cannot pass.
+	if err != nil || !properties(b, map[string]string{"LoadState": "loaded", "User": name, "Group": name, "SupplementaryGroups": "", "NoNewPrivileges": "yes", "ProtectHome": "yes", "DynamicUser": "no", "DropInPaths": ""}) {
 		return errCompanion
 	}
 	if !exactExec(b, "ExecStart", companionBinary+" secrets exec --person "+i.username) {
@@ -290,12 +293,6 @@ func (e *LinuxHostExecutor) removeCompanion(ctx context.Context, i ExecutorIdent
 	if name == "" || !companionUIDValid(i.companionUID) || i.companionUID == i.uid || i.companionUID == e.GatewayUID {
 		return ErrInvalid
 	}
-	if e.endProcesses(ctx, i.companionUID) != nil {
-		return ErrInvalid
-	}
-	if removeCompanionState(i.username, i.companionUID) != nil {
-		return ErrInvalid
-	}
 	byName, nameFound, err := e.lookup(ctx, "passwd", name)
 	if err != nil {
 		return ErrInvalid
@@ -312,6 +309,16 @@ func (e *LinuxHostExecutor) removeCompanion(ctx context.Context, i ExecutorIdent
 		if len(parts) != 7 || parts[0] != name || parts[2] != number(i.companionUID) || parts[5] != companionHome {
 			return ErrInvalid
 		}
+	}
+	// Only now, with the name and UID observed to be exactly the recorded
+	// companion or both free, are its processes ended and its state deleted.
+	if e.endProcesses(ctx, i.companionUID) != nil {
+		return ErrInvalid
+	}
+	if removeCompanionState(i.username, i.companionUID) != nil {
+		return ErrInvalid
+	}
+	if nameFound {
 		if _, err := e.command(ctx, userdel, "--", name); err != nil {
 			return ErrInvalid
 		}
@@ -375,72 +382,121 @@ func removeCompanionState(person string, uid uint32) error {
 }
 
 // provideCompanions creates the companion of every admitted binding that has
-// none (only one subject when only is set), records each UID in the ledger
-// under its lock, and returns the identities whose companion is recorded.
-// A failure for one person is reported and skipped; it never fails the
-// broker, a login or another person.
+// none (only one subject when only is set), records each UID in the ledger,
+// and returns the identities whose companion is recorded. The ledger lock is
+// taken for one companion at a time and the state is read again each time,
+// as a first sign-in holds it for one account: a batch after an upgrade never
+// keeps other people's authorizations waiting for all of it. A failure for
+// one person is reported and skipped; it never fails the broker, a login or
+// another person.
 func (w Writer) provideCompanions(ctx context.Context, only string) []ExecutorIdentity {
 	host, ok := w.Executor.(companionHost)
 	if !ok || ctx == nil || !w.valid() {
 		return nil
 	}
+	tried := map[string]bool{}
+	for ctx.Err() == nil {
+		id, more := w.provideNextCompanion(ctx, host, only, tried)
+		if !more {
+			break
+		}
+		tried[id] = true
+	}
+	return w.companionIdentities(ctx, only)
+}
+
+// companionCandidate is a binding that may have a companion now: committed,
+// admitted, not under removal and in the people's pool.
+func (w Writer) companionCandidate(a allowFile, b binding, only string) bool {
+	return (only == "" || b.ID == only) && b.UID >= w.UIDMin && b.UID <= w.UIDMax && a.removal(b.ID) == nil && (w.AdmitAny || a.admits(b.ID))
+}
+
+// lockedLedger opens the committed state under the ledger lock, refusing
+// pending or staged writes. The caller closes it.
+func (w Writer) lockedLedger(ctx context.Context) (int, allowFile, ledgerFile, []byte, []byte, head, error) {
+	var h head
 	fd, err := lockedDir(ctx, w.Dir, w.owner)
+	if err != nil {
+		return -1, allowFile{}, ledgerFile{}, nil, nil, h, err
+	}
+	fail := func() (int, allowFile, ledgerFile, []byte, []byte, head, error) {
+		unix.Flock(fd, unix.LOCK_UN)
+		unix.Close(fd)
+		return -1, allowFile{}, ledgerFile{}, nil, nil, h, ErrInvalid
+	}
+	for _, n := range []string{"pending.json", "pending.json.next", "bindings.json.next", "head.json.next", "allowlist.json.next"} {
+		if !absent(fd, n) {
+			return fail()
+		}
+	}
+	a, l, ab, lb, err := stateAt(ctx, fd, w.owner)
+	if err != nil {
+		return fail()
+	}
+	hb, err := readAt(fd, "head.json", w.owner)
+	if err != nil || decode(hb, &h, "version", "epoch", "generation") != nil || h.Version != 1 || h.Generation != l.Generation {
+		return fail()
+	}
+	return fd, a, l, ab, lb, h, nil
+}
+
+// provideNextCompanion creates and records at most one companion under one
+// hold of the ledger lock. It reports the subject it worked on and whether
+// another pass may find more; a ledger it cannot read or write ends the run.
+func (w Writer) provideNextCompanion(ctx context.Context, host companionHost, only string, tried map[string]bool) (string, bool) {
+	fd, a, l, ab, lb, h, err := w.lockedLedger(ctx)
+	if err != nil {
+		return "", false
+	}
+	defer unix.Close(fd)
+	defer unix.Flock(fd, unix.LOCK_UN)
+	for idx, b := range l.Bindings {
+		if tried[b.ID] || b.CompanionUID != 0 || !w.companionCandidate(a, b, only) {
+			continue
+		}
+		if ctx.Err() != nil || !sameState(ctx, fd, w.owner, ab, lb, a.Epoch) || l.Generation == ^uint64(0) {
+			return "", false
+		}
+		uid, err := host.CreateCompanion(ctx, b.identity())
+		if err != nil || !companionUIDValid(uid) || l.uidTaken(uid) {
+			w.guard("companion_unavailable")
+			return b.ID, true
+		}
+		next := l
+		next.Bindings = append([]binding{}, l.Bindings...)
+		next.Bindings[idx].CompanionUID = uid
+		next.Generation++
+		if replace(fd, "bindings.json", marshal(next)) != nil {
+			w.guard("companion_unrecorded")
+			return "", false
+		}
+		h.Generation = next.Generation
+		if replace(fd, "head.json", marshal(h)) != nil || durable(fd) != nil {
+			w.guard("companion_unrecorded")
+			return "", false
+		}
+		return b.ID, true
+	}
+	return "", false
+}
+
+// companionIdentities reads, under the lock, the candidates whose companion
+// is recorded.
+func (w Writer) companionIdentities(ctx context.Context, only string) []ExecutorIdentity {
+	if ctx.Err() != nil {
+		return nil
+	}
+	fd, a, l, _, _, _, err := w.lockedLedger(ctx)
 	if err != nil {
 		return nil
 	}
 	defer unix.Close(fd)
 	defer unix.Flock(fd, unix.LOCK_UN)
-	for _, n := range []string{"pending.json", "pending.json.next", "bindings.json.next", "head.json.next", "allowlist.json.next"} {
-		if !absent(fd, n) {
-			return nil
-		}
-	}
-	a, l, ab, lb, err := stateAt(ctx, fd, w.owner)
-	if err != nil {
-		return nil
-	}
-	hb, err := readAt(fd, "head.json", w.owner)
-	var h head
-	if err != nil || decode(hb, &h, "version", "epoch", "generation") != nil || h.Version != 1 || h.Generation != l.Generation {
-		return nil
-	}
 	var out []ExecutorIdentity
-	for idx := range l.Bindings {
-		b := l.Bindings[idx]
-		if only != "" && b.ID != only {
-			continue
+	for _, b := range l.Bindings {
+		if b.CompanionUID != 0 && w.companionCandidate(a, b, only) {
+			out = append(out, b.identity())
 		}
-		if ctx.Err() != nil || b.UID < w.UIDMin || b.UID > w.UIDMax || a.removal(b.ID) != nil || !(w.AdmitAny || a.admits(b.ID)) {
-			continue
-		}
-		i := b.identity()
-		if b.CompanionUID == 0 {
-			if !sameState(ctx, fd, w.owner, ab, lb, a.Epoch) || l.Generation == ^uint64(0) {
-				return out
-			}
-			uid, err := host.CreateCompanion(ctx, i)
-			if err != nil || !companionUIDValid(uid) || l.uidTaken(uid) {
-				w.guard("companion_unavailable")
-				continue
-			}
-			next := l
-			next.Bindings = append([]binding{}, l.Bindings...)
-			next.Bindings[idx].CompanionUID = uid
-			next.Generation++
-			nb := marshal(next)
-			if replace(fd, "bindings.json", nb) != nil {
-				w.guard("companion_unrecorded")
-				return out
-			}
-			h.Generation = next.Generation
-			if replace(fd, "head.json", marshal(h)) != nil || durable(fd) != nil {
-				w.guard("companion_unrecorded")
-				return out
-			}
-			l, lb = next, nb
-			i.companionUID = uid
-		}
-		out = append(out, i)
 	}
 	return out
 }

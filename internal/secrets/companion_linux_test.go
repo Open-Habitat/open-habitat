@@ -229,13 +229,16 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 		t.Fatal("container root required")
 	}
 	const alice, companion, bob, gateway = 21001, 21101, 21002, 21900
-	for _, dir := range []string{"/run/open-habitat", "/run/open-habitat/users", "/run/open-habitat/users/alice"} {
-		if err := os.MkdirAll(dir, 0711); err != nil {
+	// The runtime directories as installed: root's, searchable only by the
+	// gateway (production adds the person's named ACL on the last two; the
+	// companion has none, so it works from its inherited descriptor alone).
+	dirs := []string{"/run/open-habitat", "/run/open-habitat/users", "/run/open-habitat/users/alice"}
+	for _, dir := range dirs {
+		if err := os.MkdirAll(dir, 0710); err != nil {
 			t.Fatal(err)
 		}
-		// Traversal is open to everyone here on purpose: the socket's own
-		// owner, mode and the companion's peer check must deny by themselves.
-		os.Chmod(dir, 0711)
+		os.Chown(dir, 0, gateway)
+		os.Chmod(dir, 0710)
 	}
 	state := StatePath("alice")
 	if err := os.MkdirAll(state, 0700); err != nil {
@@ -302,8 +305,12 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 	expect("person reads state", alice, alice, "SECRETS_EXPECT=private")
 	expect("other person reads state", bob, bob, "SECRETS_EXPECT=private")
 
-	// Defence in depth: with the socket opened to everyone by mistake, the
-	// companion's kernel peer check still closes every non-gateway peer.
+	// Defence in depth: with the directories and the socket opened to
+	// everyone by mistake, the companion's kernel peer check still closes
+	// every non-gateway peer.
+	for _, dir := range dirs {
+		os.Chmod(dir, 0711)
+	}
 	os.Chmod(path, 0666)
 	expect("person through a widened socket", alice, alice, "SECRETS_EXPECT=closed")
 	expect("other person through a widened socket", bob, bob, "SECRETS_EXPECT=closed")

@@ -366,7 +366,7 @@ for values, expected in [(socket, {'Service':'open-habitat-broker.service'}), (s
 # Pin the ordered list: resets, duplicates and extra writable paths must fail.
 if service.get('ReadWritePaths') != [
     '/etc /var/lib/open-habitat /home /run/open-habitat /opt/open-habitat',
-    '/tmp /var/tmp -/var/spool/cron -/var/mail -/var/log/journal -/run/log/journal',
+    '/tmp /var/tmp -/var/spool/cron -/var/mail -/var/log/journal -/run/log/journal -/var/lib/oh-secrets',
 ]:
     sys.exit('error: packaged broker ReadWritePaths differs or duplicates')
 PY

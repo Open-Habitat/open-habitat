@@ -127,9 +127,12 @@ func Resolve(person string) (Config, error) {
 	return Config{Person: person, UID: uid, GatewayUID: gwUID, GatewayGID: gwGID, Socket: SocketPath(person), State: StatePath(person)}, nil
 }
 
-// Activated takes the one systemd-passed control socket and proves that the
-// pathname reaches this descriptor: owned by the companion, in the gateway's
-// group, mode 0660, behind root-owned directories nobody else can write.
+// Activated takes the one systemd-passed control socket. The companion
+// cannot traverse the person's runtime directory (it has no ACL there, by
+// design), so the socket's owner, group, mode and directories are checked by
+// the socket's root activation check (secrets-activation-check) before
+// systemd binds it; here the descriptor must be the named one, bound at
+// exactly the person's control socket path.
 func Activated(c Config) (*net.UnixListener, error) {
 	defer func() {
 		for _, k := range []string{"LISTEN_PID", "LISTEN_FDS", "LISTEN_FDNAMES"} {
@@ -158,18 +161,12 @@ func Activated(c Config) (*net.UnixListener, error) {
 	return ul, nil
 }
 
-// ValidateListener checks the listener's path and inode as described at
-// Activated, and that the descriptor really is the socket at that path.
+// ValidateListener checks that the descriptor is a listening Unix stream
+// socket bound at exactly the person's control socket path.
 func ValidateListener(c Config, ln *net.UnixListener) error {
 	if ln == nil || c.Socket != SocketPath(c.Person) || ln.Addr().String() != c.Socket {
 		return ErrRefused
 	}
-	if socketPolicy(c) != nil {
-		return ErrRefused
-	}
-	// The descriptor's own inode must be the file at the path: a socket
-	// bound elsewhere and renamed, or a path replaced after systemd bound
-	// it, is refused.
 	raw, err := ln.SyscallConn()
 	if err != nil {
 		return ErrRefused
@@ -183,23 +180,6 @@ func ValidateListener(c Config, ln *net.UnixListener) error {
 			name = u.Name
 		}
 	}) != nil || serr != nil || name != c.Socket {
-		return ErrRefused
-	}
-	return nil
-}
-
-func socketPolicy(c Config) error {
-	for dir := filepath.Dir(c.Socket); ; dir = filepath.Dir(dir) {
-		var st unix.Stat_t
-		if unix.Lstat(dir, &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFDIR || st.Uid != 0 || st.Mode&0022 != 0 {
-			return ErrRefused
-		}
-		if dir == "/" {
-			break
-		}
-	}
-	var st unix.Stat_t
-	if unix.Lstat(c.Socket, &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFSOCK || int(st.Uid) != c.UID || int(st.Gid) != c.GatewayGID || st.Mode&07777 != 0660 {
 		return ErrRefused
 	}
 	return nil
