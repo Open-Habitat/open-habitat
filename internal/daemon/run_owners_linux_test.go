@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
@@ -272,5 +273,46 @@ func TestRunTakeoverInvalidatesTheListingCache(t *testing.T) {
 	}
 	if after, ok := taskfleetStamp(home, binary); !ok || after == before {
 		t.Fatal("the stamp missed the takeover")
+	}
+}
+
+// A full record gives way only for runs that no longer exist; a record of a
+// run that still exists is never dropped to make room, so the new takeover is
+// refused instead and nothing changes.
+func TestRunTakeoverNeverDropsARunThatStillExists(t *testing.T) {
+	c, home := takeoverFixture(t)
+	const alphabet = "0123456789abcdefghjkmnpqrstvwxyz"
+	gone := runOwners{SchemaVersion: 1, Runs: map[string]runOwnerRecord{}}
+	byID := map[string]nativeSpinoff{}
+	for i := 0; len(gone.Runs) < maxRunOwners; i++ {
+		id := "01m53wnktnxb4w2xgdd79a" + string(alphabet[i/32/32%32]) + string(alphabet[i/32%32]) + string(alphabet[i%32]) + "z"
+		gone.Runs[id] = runOwnerRecord{Conversation: "pi:" + takeoverOld, At: "2026-11-01T00:00:00Z"}
+		byID[id] = nativeSpinoff{ID: id}
+	}
+	if err := saveRunOwners(home, gone); err != nil {
+		t.Fatal(err)
+	}
+	// None of those runs is in the inventory any more: they give way.
+	if w := postRuns(c, turnTestID, sectionGeneration, `{"runs":["`+takeoverWorker+`"]}`); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+	if stored, _ := readRunOwners(home); len(stored.Runs) != 1 || stored.Runs[takeoverWorker].Conversation != "pi:"+turnTestID {
+		t.Fatalf("kept %d records", len(stored.Runs))
+	}
+	// All of them still exist: the new takeover is refused, none dropped.
+	full, _ := readRunOwners(home)
+	for id, r := range gone.Runs {
+		full.Runs[id] = r
+	}
+	delete(full.Runs, takeoverWorker)
+	if err := saveRunOwners(home, full); err != nil {
+		t.Fatal(err)
+	}
+	byID[takeoverSecond] = nativeSpinoff{ID: takeoverSecond}
+	if status, code := recordRunOwners(home, full, "pi:"+turnTestID, []runTakeover{{RunID: takeoverSecond, Outcome: "taken_over"}}, byID, time.Now()); status != 409 || code != "run_owners_full" {
+		t.Fatalf("%d %s", status, code)
+	}
+	if stored, _ := readRunOwners(home); len(stored.Runs) != maxRunOwners {
+		t.Fatalf("a refusal changed the record: %d", len(stored.Runs))
 	}
 }

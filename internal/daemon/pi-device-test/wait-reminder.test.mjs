@@ -21,6 +21,7 @@ test('only own live runs no waking wait covers, and a failed read says nothing',
   assert.deepEqual(one.map(r => r.run_id), [ids.b], 'the shared wait grammar decides coverage');
   assert.deepEqual(await uncoveredRuns({ sessionId: 's1', cwd: '/w', waits: [`taskfleet run wait ${ids.a} ${ids.b} --any --output json`], read }), []);
   assert.equal(await uncoveredRuns({ sessionId: 's1', cwd: '/w', waits: [], read: async () => null }), null);
+  assert.deepEqual(await uncoveredRuns({ sessionId: 's1', cwd: '/w', waits: [], read, owners: () => new Map(all.map(r => [r.run_id, 's2'])) }), [], 'runs another conversation took over remind it, not their creator');
   assert.deepEqual(await uncoveredRuns({ sessionId: 's1', cwd: '/w', waits: ['npm test'], read }), all);
   assert.equal(await uncoveredRuns({ sessionId: 's1', cwd: '/w', waits: ['taskfleet run wait $(cat active.txt)'], read }), null);
 });

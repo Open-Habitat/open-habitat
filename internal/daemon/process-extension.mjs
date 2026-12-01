@@ -211,20 +211,36 @@ function spinoffState(r) {
   if (r.attention_required || r.awaiting_input) return 'awaiting';
   return { done: 'not_merged', failed: 'failed', cancelled: 'cancelled' }[r.status] ?? null;
 }
-// A run this conversation's Pi created itself (the daemon's belongsSpinoff).
-const ownRun = sessionId => r => typeof r?.source_repo === 'string' && r.source_repo.startsWith('/') &&
-  runPattern.test(r?.run_id ?? '') && ['spinoff', 'research', 'technical-decision', 'fan-out'].includes(r.kind) && r.agent_owner !== 'caller' && r.created_by_run_id == null && r.created_by_session?.harness === 'pi' && r.created_by_session.session_id === sessionId;
+// Habitat's record of the runs a conversation took over (open-habitat agent
+// run update, run_owners_linux.go): run id → the session now responsible. An
+// unreadable record leaves Taskfleet's creator in charge, as the daemon does.
+export function readRunOwners(home = homedir()) {
+  const owners = new Map();
+  try {
+    const value = JSON.parse(readFileSync(join(home, '.config', 'open-habitat', 'run-owners.json'), 'utf8'));
+    if (value?.schema_version !== 1 || typeof value.runs !== 'object' || value.runs === null) return owners;
+    for (const [id, o] of Object.entries(value.runs)) {
+      if (runPattern.test(id) && typeof o?.conversation === 'string' && /^pi:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(o.conversation)) owners.set(id, o.conversation.slice(3));
+    }
+  } catch { return new Map(); }
+  return owners;
+}
+// A run this conversation is responsible for (the daemon's belongsSpinoff):
+// one it took over, else one its Pi created itself.
+const ownRun = (sessionId, owners = new Map()) => r => typeof r?.source_repo === 'string' && r.source_repo.startsWith('/') &&
+  runPattern.test(r?.run_id ?? '') && ['spinoff', 'research', 'technical-decision', 'fan-out'].includes(r.kind) && r.agent_owner !== 'caller' && r.created_by_run_id == null &&
+  (owners.get(r.run_id) ?? (r.created_by_session?.harness === 'pi' ? r.created_by_session.session_id : undefined)) === sessionId;
 // Still working on its own: a default `run wait` would not have returned yet.
 const liveRun = r => ['pending', 'running'].includes(r.status) && !r.attention_required && !r.awaiting_input && !r.stalled && !betweenRounds(r);
 // Only the user's own Taskfleet records: runs this conversation created that
 // settled after the branch's last entry, and the ones it was waiting for.
 const unread = Object.freeze({ settled: [], rearm: [], available: false });
 // An unread inventory is not an empty one: available says whether it was read.
-export async function readSpinoffs({ sessionId, cwd, since, waited, reported, read = taskfleet }) {
+export async function readSpinoffs({ sessionId, cwd, since, waited, reported, read = taskfleet, owners = readRunOwners }) {
   const result = { settled: [], rearm: [], available: true };
   const list = await read(['run', 'list', '--output', 'json'], cwd);
   if (!Array.isArray(list?.runs)) return unread;
-  const belongs = ownRun(sessionId), live = liveRun;
+  const belongs = ownRun(sessionId, owners()), live = liveRun;
   const mine = list.runs.filter(belongs);
   // A named worker's wait names it; the wait is for its run (the daemon's
   // resolveWaitOperands): the one live own resident of that name.
@@ -574,7 +590,7 @@ export function remindedRuns(branch) {
 // Agent-worker wait model A: the conversation's own live runs that no running,
 // agent-waking process waits for. Taskfleet is read with a short bound; an
 // error, timeout or missing inventory says nothing, never "remind".
-export async function uncoveredRuns({ sessionId, cwd, waits, read = taskfleet }) {
+export async function uncoveredRuns({ sessionId, cwd, waits, read = taskfleet, owners = readRunOwners }) {
   const list = await read(['run', 'list', '--output', 'json'], cwd, 1500);
   if (!Array.isArray(list?.runs)) return null;
   const covered = new Set();
@@ -585,7 +601,7 @@ export async function uncoveredRuns({ sessionId, cwd, waits, read = taskfleet })
     if (ids === null) return null;
     for (const id of ids) covered.add(id);
   }
-  return list.runs.filter(ownRun(sessionId)).filter(liveRun).filter(r => !covered.has(r.run_id))
+  return list.runs.filter(ownRun(sessionId, owners())).filter(liveRun).filter(r => !covered.has(r.run_id))
     .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
     .map(r => ({ run_id: r.run_id, title: String(r.title ?? '').slice(0, 200) }));
 }

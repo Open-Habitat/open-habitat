@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"syscall"
@@ -285,8 +284,17 @@ func (c *ConversationController) takeOverRuns(ctx context.Context, q agentConver
 	if !ok {
 		return nil, 503, "native_source_unavailable"
 	}
+	// The record is read again and the outcomes decided under the lock, so
+	// two takeovers of overlapping runs end as one of them after the other.
+	runOwnersLock.Lock()
+	defer runOwnersLock.Unlock()
+	owners, err := readRunOwners(c.home)
+	if err != nil {
+		return nil, 503, "native_source_unavailable"
+	}
 	byID := map[string]nativeSpinoff{}
 	for _, r := range runs {
+		r.adoptedBy = strings.TrimPrefix(owners.Runs[r.ID].Conversation, "pi:")
 		byID[r.ID] = r
 	}
 	me := strings.TrimPrefix(q.id, "pi:")
@@ -325,8 +333,8 @@ func (c *ConversationController) takeOverRuns(ctx context.Context, q agentConver
 	if c.staleLaunch(q) {
 		return nil, 409, "current_context_stale"
 	}
-	if err := recordRunOwners(c.home, q.id, results, byID, time.Now()); err != nil {
-		return nil, 503, "native_source_unavailable"
+	if status, code := recordRunOwners(c.home, owners, q.id, results, byID, time.Now()); status != 0 {
+		return nil, status, code
 	}
 	reply["applied"] = true
 	if c.journal != nil {
@@ -346,44 +354,40 @@ func (c *ConversationController) takeOverRuns(ctx context.Context, q agentConver
 	return reply, 0, ""
 }
 
-// recordRunOwners stores the takeovers. A run handed back to the
-// conversation that created it needs no record: Taskfleet's creator says
-// the same, so the record is removed. The oldest records of other runs give
-// way first, so a write never leaves a file the next read refuses; a run
-// that old has long ended.
-func recordRunOwners(home, conversation string, results []runTakeover, byID map[string]nativeSpinoff, now time.Time) error {
-	runOwnersLock.Lock()
-	defer runOwnersLock.Unlock()
-	value, err := readRunOwners(home)
-	if err != nil {
-		return err
-	}
+// recordRunOwners stores the takeovers into value, the record read under
+// runOwnersLock, which the caller holds. A run handed back to the
+// conversation that created it needs no record: Taskfleet's creator says the
+// same, so the record is removed. When the record would outgrow its bound,
+// records of runs no longer in the person's inventory (byID) give way; a
+// record of a run that still exists never does, so a takeover is never undone
+// silently, and a record still too large refuses the new takeover instead.
+func recordRunOwners(home string, value runOwners, conversation string, results []runTakeover, byID map[string]nativeSpinoff, now time.Time) (int, string) {
 	at := now.UTC().Format(time.RFC3339Nano)
-	mine := map[string]bool{}
 	for _, row := range results {
 		if row.Outcome != "taken_over" {
 			continue
 		}
-		mine[row.RunID] = true
 		if "pi:"+creatorSession(byID[row.RunID]) == conversation {
 			delete(value.Runs, row.RunID)
 			continue
 		}
 		value.Runs[row.RunID] = runOwnerRecord{Conversation: conversation, Previous: row.Previous, At: at}
 	}
-	keys := make([]string, 0, len(value.Runs))
-	for k := range value.Runs {
-		if !mine[k] {
-			keys = append(keys, k)
+	over := func() bool { return len(value.Runs) > maxRunOwners || len(encodeRunOwners(value)) > maxRunOwnersSize }
+	if over() {
+		for id := range value.Runs {
+			if _, exists := byID[id]; !exists {
+				delete(value.Runs, id)
+			}
 		}
 	}
-	when := func(k string) time.Time { t, _ := time.Parse(time.RFC3339Nano, value.Runs[k].At); return t }
-	sort.Slice(keys, func(i, j int) bool { return when(keys[i]).Before(when(keys[j])) })
-	for len(keys) > 0 && (len(value.Runs) > maxRunOwners || len(encodeRunOwners(value)) > maxRunOwnersSize) {
-		delete(value.Runs, keys[0])
-		keys = keys[1:]
+	if over() {
+		return 409, "run_owners_full"
 	}
-	return saveRunOwners(home, value)
+	if saveRunOwners(home, value) != nil {
+		return 503, "native_source_unavailable"
+	}
+	return 0, ""
 }
 
 // FixtureTakeOverRuns makes the conversation's live launch take runs over,

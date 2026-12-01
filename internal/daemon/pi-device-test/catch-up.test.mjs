@@ -4,7 +4,8 @@ import net from 'node:net';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import companion, { branchFacts, readSpinoffs, catchUpMessage, stopFact } from '../process-extension.mjs';
+import companion, { branchFacts, readSpinoffs, readRunOwners, catchUpMessage, stopFact } from '../process-extension.mjs';
+import { mkdir, writeFile } from 'node:fs/promises';
 
 const start = (id, startTime, command = 'sleep 9', notify = { onSuccess: 'turn', onFailure: 'turn' }) =>
   ({ type: 'message', message: { role: 'toolResult', toolName: 'process', details: { action: 'start', process: { id, name: id, command, startTime }, notify } } });
@@ -260,4 +261,28 @@ test('a named worker\'s round report is told by its round and name, and a told r
   assert.deepEqual(msg.details.spinoffs, [{ run_id: run.run_id, state: 'round_reported', title: 'Prototyyppi', round: 3, name: 'proto-a', summary: 'Kierros 3 valmis.' }]);
   const told = branchFacts([{ type: 'custom_message', customType: msg.customType, details: msg.details }]);
   assert.deepEqual([...told.runs], [`${run.run_id}:round_reported:3`], 'the next round is news again');
+});
+
+test('a run another conversation took over is its news, not its creator\'s', async () => {
+  const since = Date.parse('2026-10-16T12:00:00Z');
+  const runs = [run(ids.own, { landed: true, manifest: { updated_at: '2026-10-16T12:30:00Z' } }), run(ids.old, { landed: true, manifest: { updated_at: '2026-10-16T12:30:00Z' } })];
+  const read = async args => (args[1] === 'list' ? { runs } : runs.find(r => r.run_id === args[2]) ?? null);
+  const taken = () => new Map([[ids.own, 's2']]);
+  const creator = await readSpinoffs({ sessionId: 's1', cwd: '/w', since, waited: new Set(), reported: new Set(), read, owners: taken });
+  assert.deepEqual(creator.settled.map(r => r.run_id), [ids.old]);
+  const taker = await readSpinoffs({ sessionId: 's2', cwd: '/w', since, waited: new Set(), reported: new Set(), read, owners: taken });
+  assert.deepEqual(taker.settled.map(r => r.run_id), [ids.own]);
+
+  const home = await mkdtemp(join(tmpdir(), 'oh-owners-'));
+  try {
+    assert.equal(readRunOwners(home).size, 0, 'no record is no takeover');
+    await mkdir(join(home, '.config', 'open-habitat'), { recursive: true });
+    const file = join(home, '.config', 'open-habitat', 'run-owners.json');
+    await writeFile(file, JSON.stringify({ schema_version: 1, runs: { [ids.own]: { conversation: 'pi:12345678-1234-4123-8123-123456789abc', at: '2026-11-29T08:00:00Z' }, bad: { conversation: 'pi:x', at: '' } } }));
+    assert.deepEqual([...readRunOwners(home)], [[ids.own, '12345678-1234-4123-8123-123456789abc']]);
+    await writeFile(file, 'not json');
+    assert.equal(readRunOwners(home).size, 0, 'an unreadable record leaves the creator in charge');
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
 });

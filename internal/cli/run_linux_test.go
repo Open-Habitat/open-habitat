@@ -78,6 +78,9 @@ func TestRunUpdateRefusalNamesTheRuns(t *testing.T) {
 	if e, ok := agentResponseError("POST", "/agent/v1/runs?current=true", 404, "taskfleet_unavailable").(*cliError); !ok || e.code != "taskfleet_unavailable" || e.exit != 1 {
 		t.Fatalf("taskfleet absent: %v", e)
 	}
+	if e, ok := agentResponseError("POST", "/agent/v1/runs?current=true", 409, "run_owners_full").(*cliError); !ok || e.code != "run_owners_full" || e.exit != 1 {
+		t.Fatalf("full: %v", e)
+	}
 	if e, ok := agentResponseError("POST", "/agent/v1/runs?current=true", 409, "current_context_stale").(*cliError); !ok || e.exit != 1 {
 		t.Fatalf("stale: %v", e)
 	}

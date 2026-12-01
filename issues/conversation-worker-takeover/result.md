@@ -16,7 +16,11 @@ kirjoittaa sen henkilön tiedostoon `~/.config/open-habitat/run-owners.json`
 (0600, käännösmerkintöjen vieressä) muodossa `run_id → {conversation,
 previous, at}`. Jos ajo palautetaan keskustelulle, joka sen loi, merkintä
 poistetaan, koska luoja kertoo saman. Tiedosto on rajattu (512 merkintää,
-128 KiB); vanhimmat väistyvät ensin.
+128 KiB). Kun raja tulee vastaan, väistyvät vain merkinnät ajoista, joita
+henkilön Taskfleet-luettelossa ei enää ole; olemassa olevan ajon merkintää ei
+pudoteta, vaan uusi siirto torjutaan (`run_owners_full`). Tulokset
+päätetään ja tiedosto kirjoitetaan saman lukon alla, joten päällekkäiset
+siirrot päättyvät kuin peräkkäin tehtyinä.
 
 **Mihin se vaikuttaa.** `belongsSpinoff` on se yksi paikka, jossa Habitat
 liittää ajon keskusteluun; se lukee nyt vastuullisen (siirron tekijä, muuten
@@ -25,7 +29,11 @@ työtilan worker-tiedot, prosessien ajorivit, `run show`) liittävät
 merkinnät ajoihin (`applyRunOwners`). Siksi siirretty ajo näkyy uuden
 keskustelun alalaidan worker-listassa, sen nauhan laskurissa,
 lepo- ja herätyskoosteessa (`rest`), Käynnissä-osion päättelyssä ja
-worktreen omistajana täsmälleen kuin sen itse aloittama. Snapshotin
+worktreen omistajana täsmälleen kuin sen itse aloittama. Myös keskustelun
+Pi:ssä toimiva Habitatin laajennus (`process-extension.mjs`), joka lukee
+Taskfleetiä itse herätyskoosteeseen ja odotusmuistutukseen, lukee saman
+tiedoston: koosteen ja muistutuksen siirretystä ajosta saa uusi keskustelu,
+ei vanha. Snapshotin
 Taskfleet-välimuisti leimaa tiedoston, joten muutos näkyy heti.
 
 **Mitä vanha keskustelu näyttää.** Ajo katoaa sen worker-listasta, laskurista
