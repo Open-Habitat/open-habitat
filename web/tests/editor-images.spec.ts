@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot as captureSnapshot } from "../lab/session.mjs";
@@ -64,6 +64,8 @@ for (const width of [1366, 390])
         { name: "sample.avif", type: "image/avif", w: 64, h: 32 },
         { name: "tall.svg", type: "image/svg+xml", w: 200, h: 4000 },
       ];
+      const offeredRoot = join(root, "..", "file-fixture", "paketti");
+      await mkdir(offeredRoot, { recursive: true });
       for (const sample of samples) {
         let bytes: Buffer;
         if (sample.name.endsWith("avif")) bytes = Buffer.from(avif, "base64");
@@ -90,6 +92,7 @@ for (const width of [1366, 390])
         if (sample.name === "photo.jpg")
           bytes = Buffer.concat([bytes, Buffer.alloc(9 * 1024 * 1024)]);
         await writeFile(join(root, sample.name), bytes);
+        await writeFile(join(offeredRoot, sample.name), bytes);
       }
       for (const sample of samples) {
         if (!(await page.getByTestId("editor-file-picker").isVisible()))
@@ -194,5 +197,149 @@ for (const width of [1366, 390])
         .include('[data-testid="image-viewer"]')
         .analyze();
       expect(audit.violations).toEqual([]);
+
+      const workspace = state.workspaces.find(
+        (w: { path: string }) => w.path === root,
+      );
+      await page.goto(`/workspaces/${workspace.workspace_id}`);
+      await page.getByTestId("conversation-start").click();
+      await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+      const target = new URL(page.url()).searchParams.get("conversation") ?? "";
+      const offered = await page.request.get(
+        `/fixture/files?target=${encodeURIComponent(target)}&set=folder`,
+      );
+      expect(offered.ok()).toBe(true);
+      const [id] = (await offered.json()).offer_ids;
+      await page
+        .locator(`[data-testid="file-offer"][data-offer-id="${id}"]`)
+        .getByTestId("offer-open")
+        .click();
+      const panel = page.getByTestId("offer-panel");
+      for (const sample of samples) {
+        await panel
+          .locator(
+            `[data-testid="offer-folder-row"][data-path="${sample.name}"]`,
+          )
+          .click();
+        const image = panel.locator("img.ah-attachment-preview-image");
+        await expect
+          .poll(() =>
+            image.evaluate((img: HTMLImageElement) => [
+              img.naturalWidth,
+              img.naturalHeight,
+            ]),
+          )
+          .toEqual([sample.w, sample.h]);
+        const fitsPanel = await panel.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const image = el
+            .querySelector("img.ah-attachment-preview-image")
+            ?.getBoundingClientRect();
+          return (
+            !!image &&
+            image.left >= box.left &&
+            image.right <= box.right + 1 &&
+            image.top >= box.top &&
+            image.bottom <= box.bottom + 1
+          );
+        });
+        expect(fitsPanel).toBe(true);
+        await panel.getByTestId("image-size-toggle").click();
+        await expect
+          .poll(() =>
+            image.evaluate((img) => [
+              img.getBoundingClientRect().width,
+              img.getBoundingClientRect().height,
+            ]),
+          )
+          .toEqual([sample.w, sample.h]);
+        await panel.getByTestId("image-size-toggle").click();
+        if (sample.name === "tall.png" && process.env.OH_VISUAL_CAPTURE === "1")
+          await captureSnapshot(
+            page,
+            `/var/tmp/agent-keep/file-browser-image-open/${width}-${theme}-offer`,
+            { labOrigin: new URL(page.url()).origin },
+          );
+        const opened = page.context().waitForEvent("page");
+        await panel.getByTestId("offer-open-tab").click();
+        const tab = await opened;
+        await expect(tab.getByTestId("offer-open-page")).toBeVisible();
+        await expect
+          .poll(() =>
+            tab
+              .locator("img.ah-attachment-preview-image")
+              .evaluate((img: HTMLImageElement) => img.naturalWidth),
+          )
+          .toBe(sample.w);
+        expect(
+          await tab
+            .locator("img.ah-attachment-preview-image")
+            .evaluate((img) => {
+              const r = img.getBoundingClientRect();
+              return (
+                r.left >= 0 &&
+                r.right <= innerWidth &&
+                r.top >= 0 &&
+                r.bottom <= innerHeight
+              );
+            }),
+        ).toBe(true);
+        await tab.getByTestId("image-size-toggle").click();
+        await expect
+          .poll(() =>
+            tab
+              .locator("img.ah-attachment-preview-image")
+              .evaluate((img) => [
+                img.getBoundingClientRect().width,
+                img.getBoundingClientRect().height,
+              ]),
+          )
+          .toEqual([sample.w, sample.h]);
+        await tab.close();
+        await panel.getByTestId("offer-panel-back").click();
+      }
+      await panel.getByTestId("close-view").click();
+      const chooser = page.waitForEvent("filechooser");
+      await page.getByTestId("attach-file").click();
+      await (await chooser).setFiles(join(root, "tall.png"));
+      await page.locator(".ah-composer").getByTestId("attachment-open").click();
+      const dialog = page.getByTestId("attachment-preview");
+      const attachedImage = dialog.locator("img");
+      await expect
+        .poll(() =>
+          attachedImage.evaluate((img: HTMLImageElement) => img.naturalHeight),
+        )
+        .toBe(4000);
+      expect(
+        await attachedImage.evaluate((img) => {
+          const r = img.getBoundingClientRect();
+          return (
+            r.left >= 0 &&
+            r.right <= innerWidth &&
+            r.top >= 0 &&
+            r.bottom <= innerHeight
+          );
+        }),
+      ).toBe(true);
+      await dialog.getByTestId("image-size-toggle").click();
+      await expect
+        .poll(() =>
+          attachedImage.evaluate((img) => img.getBoundingClientRect().height),
+        )
+        .toBe(4000);
+      await dialog.getByTestId("image-size-toggle").click();
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('[data-testid="attachment-preview"]')
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+      if (process.env.OH_VISUAL_CAPTURE === "1")
+        await captureSnapshot(
+          page,
+          `/var/tmp/agent-keep/file-browser-image-open/${width}-${theme}-attachment`,
+          { labOrigin: new URL(page.url()).origin },
+        );
     });
   }

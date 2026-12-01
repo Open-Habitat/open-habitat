@@ -20,6 +20,7 @@ import type { Attachment } from "./AttachmentChips";
 import { ControlButton, controlClassName } from "./ControlElements";
 import { tableRows } from "./csvTable";
 import { Icon } from "./Icon";
+import { ImageViewer } from "./ImageViewer";
 
 // The renderers and their libraries load only when a document is opened.
 const DocumentPreview = lazy(() => import("./DocumentPreview"));
@@ -175,10 +176,11 @@ export function usePreview({
     </dl>
   );
   const content = attachment.image ? (
-    <img
-      className="ah-attachment-preview-image"
+    <ImageViewer
+      key={attachment.url}
+      imageClassName="ah-attachment-preview-image"
       src={attachment.url}
-      alt={attachment.name}
+      name={attachment.name}
     />
   ) : offeredKind === "video" ? (
     // biome-ignore lint/a11y/useMediaCaption: An agent's file has no captions to offer.

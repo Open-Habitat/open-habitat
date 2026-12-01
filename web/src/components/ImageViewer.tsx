@@ -17,7 +17,15 @@ export function BlobImageViewer({ blob, name }: { blob: Blob; name: string }) {
 }
 
 /** Only inert image sources belong here, never an SVG blob on the app origin. */
-export function ImageViewer({ src, name }: { src: string; name: string }) {
+export function ImageViewer({
+  src,
+  name,
+  imageClassName,
+}: {
+  src: string;
+  name: string;
+  imageClassName?: string;
+}) {
   const t = useText(imageViewerText);
   const [full, setFull] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -55,6 +63,7 @@ export function ImageViewer({ src, name }: { src: string; name: string }) {
           // biome-ignore lint/a11y/noNoninteractiveElementInteractions: load/error events, not user interactions.
           <img
             src={src}
+            className={imageClassName}
             alt={name}
             data-testid="editor-preview-image"
             onLoad={(event) =>
