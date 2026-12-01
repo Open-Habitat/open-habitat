@@ -1815,6 +1815,12 @@ const fi = {
       lead: "Näyttää tavoitteen vaiheet ja agentille tarkoitetun aloituspyynnön.",
       know: "Muokkaa ohjetta Teksti-näkymässä. Esikatselu ei suorita sitä.",
     },
+    D14: {
+      name: "Kuvan koko",
+      lead: "Vaihtaa kokonaisen kuvan ja täysikokoisten yksityiskohtien välillä.",
+      know: "Täydessä koossa voit vierittää kuvaa. Tiedosto ei muutu.",
+      try: "Vaihda kuvan kokoa",
+    },
     D08: {
       name: "Ei tiedostoa auki",
       lead: "Avaa tiedosto puusta tai keskustelun tiedostolinkistä.",
@@ -4136,6 +4142,12 @@ export const explainModeText = catalog(
         name: "Goal guides",
         lead: "Shows the goal's steps and the starting request intended for the agent.",
         know: "Edit the guide in Text view. The preview does not run it.",
+      },
+      D14: {
+        name: "Image size",
+        lead: "Switches between the whole image and full-size detail.",
+        know: "Scroll the image at full size. The file stays unchanged.",
+        try: "Change image size",
       },
       D08: {
         name: "No file open",

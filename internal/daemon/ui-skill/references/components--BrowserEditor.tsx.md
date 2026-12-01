@@ -31,6 +31,7 @@ import {
 import type { TreeDirectories } from "./editorTree";
 import type { FileRef } from "./fileRefs";
 import { Icon } from "./Icon";
+import { BlobImageViewer } from "./ImageViewer";
 import "./BrowserEditor.css";
 import { isImeKey } from "./ime";
 
@@ -76,6 +77,7 @@ export type DiskChanges =
     }
   | { kind: "undone"; source: MergeSource };
 export interface BrowserEditorProps {
+  image?: { path: string; blob: Blob };
   workspace?: string;
   csrf?: string;
   /** Workspace layout controls, alongside the document's own actions. */
@@ -194,8 +196,8 @@ export function BrowserEditor(p: BrowserEditorProps) {
   const pickerButton = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const place = useRef<EditorPlaceApi | undefined>(undefined);
-  const path = p.document?.path;
-  const view = fileView(path);
+  const path = p.image?.path ?? p.document?.path;
+  const view = p.image ? undefined : fileView(path);
   // A new file chooses its initial view afresh. Text stays mounted while
   // hidden, so undo history and the cursor survive preview switches.
   const selection = p.document?.selection;
@@ -376,8 +378,8 @@ export function BrowserEditor(p: BrowserEditorProps) {
         >
           <Icon name="folder" />
         </ControlButton>
-        <code className="ah-browser-filename" title={p.document?.path}>
-          {p.document?.path ?? t.chooseFile}
+        <code className="ah-browser-filename" title={path}>
+          {path ?? t.chooseFile}
         </code>
         <span
           className="ah-browser-state"
@@ -479,7 +481,7 @@ export function BrowserEditor(p: BrowserEditorProps) {
           visible={p.picker}
           directories={p.directories}
           reveal={p.reveal}
-          openPath={p.document?.path}
+          openPath={path}
           dirty={p.dirty}
           onLoad={p.onLoadDirectory}
           onOpen={p.onOpen}
@@ -492,7 +494,9 @@ export function BrowserEditor(p: BrowserEditorProps) {
           className="ah-browser-document"
           data-preview={shown ? "only" : "off"}
         >
-          {p.document ? (
+          {p.image ? (
+            <BlobImageViewer blob={p.image.blob} name={p.image.path} />
+          ) : p.document ? (
             <>
               <div className="ah-browser-source">
                 <Suspense fallback={<p role="status">{t.loadingEditor}</p>}>
