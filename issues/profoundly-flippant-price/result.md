@@ -1,6 +1,6 @@
 # Result: diagnostic delivery; original delay remains open
 
-Status remains **testing**. Commit `0fbb94df59fa517f31150d5a1a55bbc2ebbfb7d5` adds diagnostics and regression coverage, not a proven fix for the reported delay. The conductor explicitly chose this narrower delivery after the synthetic reproduction attempts converged normally.
+Status remains **testing**. The tree at commit `965627d98` contains diagnostics and regression coverage, not a proven fix for the reported delay. The conductor explicitly chose this narrower delivery after the synthetic reproduction attempts converged normally.
 
 ## Analysis
 
@@ -25,13 +25,13 @@ All new payload fields are closed enums or bounded numbers. Conversation IDs, na
 
 ## Verification
 
-The final runnable code is commit `0fbb94df59fa517f31150d5a1a55bbc2ebbfb7d5`; checks below ran against its working-tree contents before committing. Runs used `umask 077`, outer timeouts and at most two browser workers. No full browser suite or clean gate ran.
+The final runnable code is commit `965627d98`; the final checks below cover that tree. Merge preparation rebased the work onto newer main and conflicted only in generated contract fingerprints. Regenerating from both sets of schemas preserved both changes; range-diff showed no other change to the replayed implementation. Web, gateway, contracts and changed browser specs were checked again after the rebase. Runs used `umask 077`, outer timeouts and at most two browser workers. No full browser suite or clean gate ran.
 
-- `./scripts/test-focused.sh --area web`: passed static checks, TypeScript and **274 files / 2337 tests**.
+- `./scripts/test-focused.sh --area web`: passed static checks, TypeScript and **275 files / 2338 tests**.
 - `./scripts/test-focused.sh --area go --go-package ./internal/gateway`: passed. Includes closed diagnostic input, authentication/CSRF/origin refusals, rate limiting, ongoing logging and zero accepted snapshots for catalog episodes.
-- `./scripts/test-focused.sh --area contracts`: passed generated drift and **113 schemas / 188 fixture files / 45 scenarios**.
+- `./scripts/test-focused.sh --area contracts`: passed generated drift and **114 schemas / 189 fixture files / 45 scenarios**.
 - Focused browser run of `conversation-rename-convergence.spec.ts`, `loading-landing.spec.ts`, `refresh-identity.spec.ts`, `reconnect-recovery.spec.ts`, and `lab-snapshot-refresh-live.spec.ts`: loading/reconnect and live-refresh cases passed. The identity-mismatch expectation initially still waited for recovery after identity cleanup; it was changed to assert the ongoing report before cleanup.
-- Final direct, named Playwright run with `--repeat-each 3` of `conversation-rename-convergence.spec.ts` and `refresh-identity.spec.ts`: **21 passed**. A repeat exposed a test clock advancing past the diagnostic's deadline before its response; the test now awaits the response before advancing time. This was a fixture-ordering correction, not an unexplained ignored failure.
+- Final direct, named Playwright run with `--repeat-each 3` of `conversation-rename-convergence.spec.ts` and `refresh-identity.spec.ts`: **21 passed**. A repeat exposed a test clock advancing past the diagnostic's deadline before its response; the test now awaits the response before advancing time. The rebased repeat also exposed an existing `pauseAt(new Date())` target arriving in the browser after its target time; both touched clock setups now pause ahead of the browser's own clock. These were fixture-ordering corrections, not unexplained ignored failures.
 - Final lab `lab-snapshot-refresh-live.spec.ts --repeat-each 3`: **3 passed**. The browser received HTTP 204 for an ongoing live snapshot-failure report without showing a connection-loss banner.
 - Existing `lab-conversation-name.spec.ts`: **3 passed** during initial investigation, including its accessibility check. The initial attempt lacked the Pi SDK fixture; installing the pinned dependencies resolved that prerequisite before the passing run.
 - `issuectl doctor --json`, `python3 scripts/validate-project-view.py`, and `git diff --check`: passed.
