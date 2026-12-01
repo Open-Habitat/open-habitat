@@ -1,0 +1,107 @@
+/* Review chrome above the production shell, fixed so the shell keeps its
+   full-height layout below it. */
+html, body { margin: 0; background: var(--ah-bg); }
+.ra-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  display: grid; gap: 6px;
+  padding: 8px 16px 10px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.45 var(--ah-font, system-ui);
+}
+.ra-title { font-weight: 600; font-size: 15px; }
+.ra-intro { margin: 0; max-width: 1080px; }
+.ra-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.ra-bar label { white-space: nowrap; }
+.ra-bar select { font: inherit; max-width: 100%; }
+  padding: 4px 12px; border: 0; border-radius: calc(var(--ah-r-md) - 2px);
+  background: none; color: var(--ah-ink-2); font: inherit; font-weight: 600; cursor: pointer;
+}
+.ra-event {
+  font: inherit; padding: 2px 10px; cursor: pointer;
+  color: var(--ah-ink); background: var(--ah-surface);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md);
+}
+.ra-event:disabled { opacity: .5; cursor: default; }
+.ra-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-muted); font-size: 12.5px; }
+.ra-lines li[data-current] { color: var(--ah-ink); }
+.ra-lines strong { font-weight: 600; margin-right: 4px; }
+.ra-toast {
+  position: fixed; z-index: 200; left: 50%; bottom: 72px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+.proto-picker-item { white-space: nowrap; }
+.ra-stage .ah-app-shell { top: var(--review-h, 0px); height: calc(100dvh - var(--review-h, 0px) - 60px); }
+.ra-stage .ah-rail { top: var(--review-h, 0px); }
+@media (max-width: 800px) {
+  .ra-stage .ah-shell-body.ah-mobile-open > .ah-rail-slot { top: var(--review-h, 0px); bottom: 60px; }
+}
+@media (max-width: 600px) { .ra-intro { display: none; } }
+
+/* The multiplayer mark in the header, as round 5. */
+.mpk-mark {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  padding: 0 8px; border-radius: 999px;
+  font: 600 var(--ah-size-meta)/20px var(--ah-font);
+  color: var(--ah-accent-ink); background: var(--ah-accent-soft);
+  border: 1px solid var(--ah-accent-line); white-space: nowrap;
+}
+.mpk-mark svg { width: 14px; height: 14px; }
+@media (max-width: 600px) {
+  .ah-agent-header .mpk-mark { padding: 0 5px; }
+  .ah-agent-header .mpk-mark-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* ---------- Shared by the directions ----------
+   A person's bubble has the geometry of production's own-message bubble
+   (max 560 px, 10 px radius, 1 px line) so the people read as one family
+   and the agent's replies stay the bubble-less thread. */
+.mpk-thread .mpk-bubble {
+  max-width: min(560px, 100%);
+  border: 1px solid var(--ah-line);
+  border-radius: 10px;
+  background: var(--ah-surface-2);
+}
+.mpk-thread .mpk-bubble > header,
+.mpk-head {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
+  font-size: var(--ah-size-meta); color: var(--ah-muted);
+}
+.mpk-name { color: var(--ah-ink); font-weight: 600; }
+.mpk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mpk-thread .ah-feed > li[data-kind="participant"] { display: flex; justify-content: flex-start; }
+
+/* ---------- 1 Kasvot ---------- */
+.mpk-row { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 8px; align-items: start; max-width: min(600px, 100%); }
+.mpk-gutter { display: flex; justify-content: center; padding-top: 6px; }
+.mpk-gutter .ah-mp-avatar { width: 28px; height: 28px; font-size: 11px; }
+.mpk-row .mpk-bubble { justify-self: start; }
+/* A continuation sits close under the previous bubble of the same person. */
+.mpk-thread .ah-feed > li:has(> .mpk-row[data-cont]) { margin-top: calc(-1 * var(--ah-s2)); }
+
+/* ---------- 2 Nimirivi ---------- */
+.mpk-named { display: grid; gap: 4px; max-width: min(560px, 100%); }
+.mpk-head { padding-inline: 2px; }
+.mpk-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ah-mp-hue); }
+.mpk-named .mpk-bubble { justify-self: start; }
+
+/* ---------- 3 Sävy ----------
+   The author's colour on the whole surface: a soft background and a full
+   1 px line (design.md's answer to a stripe), never a fill strong enough
+   to take the text's contrast. */
+.mpk-thread .mpk-bubble.mpk-tint {
+  background: color-mix(in oklab, var(--ah-mp-hue) var(--mpk-tint, 10%), var(--ah-surface));
+  border-color: color-mix(in oklab, var(--ah-mp-hue) 55%, var(--ah-line));
+}
+
+/* Own messages are production's UserMessage; the wrapper that carries the
+   test id passes the right-hand alignment on to it. */
+.mpk-thread .ah-feed > li[data-kind="user"] > [data-own] { display: flex; justify-content: flex-end; min-width: 0; flex: 1; }
+.ra-short { display: none; }
+@media (max-width: 600px) {
+  .ra-long { display: none; }
+  .ra-short { display: inline; }
+  .ra-bar { padding-block: 6px 8px; gap: 4px; }
+  .ra-title { font-size: 14px; }
+}
+/* A dark surface needs a little more of the hue for the tint to read. */
+[data-theme="dark"] .mpk-thread { --mpk-tint: 16%; }
