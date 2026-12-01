@@ -579,6 +579,7 @@ it("marks a waiting change and an uncertain one, and shows a new id before the b
       "43": { kind: "remove" },
       "47": { kind: "add", login: "frank", name: "Frank Example" },
       "44": { kind: "uncertain" },
+      "45": { kind: "uncertain" },
     },
   });
   expect(row("43").dataset.pending).toBe("remove");
@@ -589,6 +590,10 @@ it("marks a waiting change and an uncertain one, and shows a new id before the b
   expect(row("44").dataset.pending).toBe("uncertain");
   // The uncertain row's Päivitä is on the row itself, not behind opening it.
   expect(actions("44")).toEqual([]);
+  // Nothing else is offered until the list has been read again, not even a
+  // disabled restore.
+  expect(actions("45")).toEqual([]);
+  expect(button("access-refresh-45")).toBeTruthy();
   fireEvent.click(screen.getByTestId("access-refresh-44"));
   expect(calls.onRefresh).toHaveBeenCalled();
 });

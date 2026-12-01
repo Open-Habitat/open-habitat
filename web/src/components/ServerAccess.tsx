@@ -490,6 +490,9 @@ function RowActions({
   onCancelRemoval?: (r: Row) => void;
   onRemove: (r: Row) => void;
 }) {
+  // An uncertain row offers only Päivitä, on the row itself: nothing is
+  // sent again until the list has been read.
+  if (r.pending?.kind === "uncertain") return null;
   const busy = !!r.pending;
   const buttons: ReactNode[] = [];
   const role = r.administrator_role;
@@ -1700,6 +1703,7 @@ export function ServerAccess({
       </SectionCard>
       {removing && (
         <RemoveDialog
+          key={removing.id}
           r={removing}
           {...removable(removing)}
           size={homeSize?.[removing.id] ?? ""}
