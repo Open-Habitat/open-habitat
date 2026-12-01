@@ -1,0 +1,40 @@
+---
+created: 2026-12-01
+updated: 2026-12-01
+type: task
+reporter: jari
+status: open
+priority: normal
+provenance: conductor
+provenance_detail: Jari 1.12.2026, conductor conversation
+lane: unlaned
+---
+
+# Keep API keys and OAuth tokens out of the agent's reach (secret egress)
+
+## Problem
+
+Agents should be able to use external services without holding the real API
+keys or OAuth tokens, while their other work and direct network access stay
+unrestricted (Jari 1.12.2026: protect the secrets, do not restrict agents for
+the sake of restricting). Today an agent runs as the person's Unix user, so
+anything stored in that home (for example integration tokens) is readable
+by it.
+
+## Direction to research (from a discussion Jari had; not verified)
+
+A separate secret-egress service under its own unprivileged system user; the
+agent gets a sentinel instead of the real key, and the proxy swaps in the
+real credential only when sending to an allowed host; one proxy for
+per-person and server/organisation credentials; integrations declared in
+configuration (secret reference, permissions, allowed hosts, auth method);
+not all traffic goes through it; a separate repository under the Open
+Habitat organisation if it needs its own binary.
+
+Related: `m365-person-restricts-agent` (its design.md on token isolation via a
+per-person companion user), `integrations-unification`,
+`iprally-integration`.
+
+## Next
+
+Research only (`research.md`), then a decision.
