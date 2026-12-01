@@ -1,0 +1,227 @@
+import { useEffect, useSyncExternalStore } from "react";
+import schema from "../../../contracts/v1/agent-schedule.schema.json";
+import common from "../../../contracts/v1/common.schema.json";
+import { LazyAjv } from "./lazyAjv";
+import { jsonWrite, writeOutcome } from "./mutations";
+import { readJSON } from "./readJSON";
+
+// The person's scheduled runs as their daemon lists them
+// (contracts/v1/agent-schedule.schema.json): one read shared by the
+// Ajastukset place, its count in the rail and Habitat's lines in
+// conversations. Nothing here keeps a copy of its own: the list is read
+// again after every action, while the place is open, and when a page
+// learns that something changed.
+
+export type RunState = "running" | "done" | "asks" | "failed" | "skipped";
+export type ScheduleRun = {
+  n?: number;
+  due_at: string;
+  started_at?: string;
+  ended_at?: string;
+  state: RunState;
+  reason?:
+    | "missed"
+    | "previous_running"
+    | "start_failed"
+    | "turn_error"
+    | "interrupted"
+    | "workspace_missing"
+    | "model_unavailable"
+    | "capacity"
+    | "start_unavailable";
+  agent_id?: string;
+  trigger?: "schedule" | "person" | "agent";
+  catch_up_run?: number;
+  late_seconds?: number;
+};
+export type ScheduleChange = {
+  agent_id: string | null;
+  at: string;
+  what: "created" | "updated" | "paused" | "resumed";
+};
+export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+export type Cadence = {
+  every: "daily" | "weekdays" | "weekly" | "monthly";
+  on?: Weekday[];
+  day?: number;
+  time: string;
+  zone: string;
+};
+export type Schedule = Cadence & {
+  id: string;
+  name: string;
+  workspace_id: string;
+  prompt: string;
+  cadence_text: string;
+  model?: string;
+  notify: "always" | "attention";
+  state: "active" | "paused" | "paused_after_failures";
+  paused_by?: "person" | "agent" | "failures" | "workspace";
+  paused_at?: string;
+  next_run_at?: string;
+  new: boolean;
+  run_count: number;
+  created_by: ScheduleChange;
+  changed_by?: ScheduleChange;
+  last_run?: ScheduleRun;
+  runs?: ScheduleRun[];
+};
+export type ScheduleList = {
+  schedules: Schedule[];
+  enabled: boolean;
+  disabled_reason?: "site_disabled" | "feature_disabled";
+  limits: { active: number; max_active: number };
+};
+type Reply = ScheduleList & { schema_version: 1 };
+const validate = new LazyAjv({ strict: false })
+  .addSchema(common)
+  .compile<Reply>(schema);
+const url = "/api/v1/schedules";
+
+export type SchedulesState =
+  | { kind: "idle" }
+  | { kind: "loading" }
+  | { kind: "ready"; list: ScheduleList; at: number }
+  | { kind: "failed"; code: "unavailable" | "login" };
+
+let state: SchedulesState = { kind: "idle" };
+let generation = 0;
+let inflight: Promise<void> | undefined;
+const listeners = new Set<() => void>();
+const set = (next: SchedulesState) => {
+  state = next;
+  for (const l of listeners) l();
+};
+
+/** Read the list again; concurrent callers share one read. */
+export function refreshSchedules(): Promise<void> {
+  if (inflight) return inflight;
+  const mine = ++generation;
+  if (state.kind !== "ready") set({ kind: "loading" });
+  inflight = (async () => {
+    try {
+      const response = await fetch(url, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (response.status === 401) {
+        if (mine === generation) set({ kind: "failed", code: "login" });
+        return;
+      }
+      const value = response.ok
+        ? await readJSON(response, 8 << 20).catch(() => null)
+        : null;
+      if (mine !== generation) return;
+      if (!validate(value)) {
+        if (state.kind !== "ready")
+          set({ kind: "failed", code: "unavailable" });
+        return;
+      }
+      const { schedules, enabled, disabled_reason, limits } = value;
+      set({
+        kind: "ready",
+        list: { schedules, enabled, disabled_reason, limits },
+        at: Date.now(),
+      });
+    } catch {
+      if (mine === generation && state.kind !== "ready")
+        set({ kind: "failed", code: "unavailable" });
+    } finally {
+      inflight = undefined;
+    }
+  })();
+  return inflight;
+}
+
+/** Forget the list, for a new identity or a test. */
+export function resetSchedules() {
+  generation++;
+  inflight = undefined;
+  set({ kind: "idle" });
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+/** The list, read on first use and every `every` ms while `on`. */
+export function useSchedules(on: boolean, every = 30_000): SchedulesState {
+  const value = useSyncExternalStore(subscribe, () => state);
+  useEffect(() => {
+    if (!on) return;
+    void refreshSchedules();
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== "hidden") void refreshSchedules();
+    }, every);
+    const focus = () => void refreshSchedules();
+    window.addEventListener("focus", focus);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", focus);
+    };
+  }, [on, every]);
+  return value;
+}
+
+/** What needs the person: a schedule an agent made that they have not
+ * opened, a latest run that failed, a schedule that paused itself. */
+export function needsYou(s: Schedule): boolean {
+  return s.new || s.state === "paused_after_failures" || latestFailed(s);
+}
+export function latestFailed(s: Schedule): boolean {
+  const latest =
+    (s.runs ?? []).find((r) => r.state !== "skipped") ?? s.last_run;
+  return latest?.state === "failed";
+}
+export function runningRun(s: Schedule): ScheduleRun | undefined {
+  return (
+    (s.runs ?? []).find((r) => r.state === "running") ??
+    (s.last_run?.state === "running" ? s.last_run : undefined)
+  );
+}
+
+export type ScheduleAction = "run_now" | "pause" | "resume" | "delete" | "seen";
+export type ActionOutcome =
+  | { kind: "ok"; run?: ScheduleRun }
+  | { kind: "refused"; code: string }
+  | { kind: "uncertain" }
+  | { kind: "login" };
+
+/** One of the person's actions; the list is read again whatever came of it. */
+export async function scheduleAction(
+  csrf: string,
+  id: string,
+  action: ScheduleAction,
+): Promise<ActionOutcome> {
+  let response: Response | undefined;
+  try {
+    response = await jsonWrite(
+      "schedule.action",
+      `${url}/${id}`,
+      { action },
+      csrf,
+    );
+  } catch {
+    response = undefined;
+  }
+  const outcome = await writeOutcome(response);
+  void refreshSchedules();
+  if (outcome.kind !== "ok") return outcome;
+  try {
+    const reply = (await readJSON(outcome.response, 1 << 20)) as {
+      run?: ScheduleRun;
+    };
+    return { kind: "ok", run: reply?.run };
+  } catch {
+    return { kind: "ok" };
+  }
+}
+
+/** How many schedules need the person; 0 while unknown. */
+export function useSchedulesCount(on: boolean): number {
+  const state = useSchedules(on, 60_000);
+  return state.kind === "ready"
+    ? state.list.schedules.filter(needsYou).length
+    : 0;
+}

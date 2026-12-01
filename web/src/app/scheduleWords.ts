@@ -1,0 +1,117 @@
+import { wakeFull } from "../components/wakeTime";
+import { formatDate, liveText } from "../i18n";
+import { schedulesText } from "../text/schedules";
+import type { Cadence, Schedule, ScheduleRun } from "./schedules";
+
+// What a schedule and its runs say in words, shared by the Ajastukset page
+// and Habitat's lines in conversations. The cadence is the schedule's own
+// wall-clock time in its zone; every other time is the browser's.
+
+const txt = liveText(schedulesText);
+const weekOrder = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const dayIndex = (d: string) =>
+  ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(d);
+
+/** "06:00" as the person reads a time: 6.00 or 6:00. */
+export function wallClock(time: string): string {
+  const [h, m] = time.split(":");
+  return txt.clock(Number(h), m ?? "00");
+}
+
+/** "Arkisin klo 7.30", "Joka maanantai klo 6.00". */
+export function cadenceText(c: Cadence): string {
+  const t = wallClock(c.time);
+  switch (c.every) {
+    case "daily":
+      return txt.daily(t);
+    case "weekdays":
+      return txt.weekdays(t);
+    case "monthly":
+      return txt.monthly(c.day ?? 1, t);
+  }
+  const days = [...(c.on ?? [])]
+    .sort((a, b) => weekOrder.indexOf(a) - weekOrder.indexOf(b))
+    .map((d) => txt.weekdaysLong[dayIndex(d)]);
+  return days.length === 1
+    ? txt.weeklyOne(days[0], t)
+    : txt.weeklyMany(days.join(", "), t);
+}
+
+/** The cadence in the middle of a sentence. */
+export const cadenceInline = (c: Cadence) => {
+  const text = cadenceText(c);
+  return text.charAt(0).toLowerCase() + text.slice(1);
+};
+
+export const ms = (s: string) => Date.parse(s);
+/** "ma 30.11. klo 6.00" in the browser's zone. */
+export const fullTime = (s: string) => wakeFull(ms(s));
+/** "ma 30.11." */
+export function shortDay(s: string): string {
+  const d = new Date(ms(s));
+  return `${txt.weekdaysShort[d.getDay()]} ${txt.date(d.getDate(), d.getMonth() + 1)}`;
+}
+export const clockOf = (s: string) =>
+  formatDate(new Date(ms(s)), { hour: "numeric", minute: "2-digit" });
+
+export const runStateLabel = (r: ScheduleRun) =>
+  `${txt.state[r.state]}${r.late_seconds ? txt.late : ""}`;
+
+/** How long a finished run took, or that it stopped at once. */
+export function duration(r: ScheduleRun): string {
+  if (!r.started_at || !r.ended_at || r.state === "running") return "";
+  const minutes = Math.round((ms(r.ended_at) - ms(r.started_at)) / 60e3);
+  return txt.minutes(Math.max(0, minutes));
+}
+
+/** The schedule's state badge: Käytössä, Keskeytetty, Viimeisin ajo
+ * epäonnistui or Keskeytyi itsestään. */
+export function health(
+  s: Schedule,
+): "ok" | "paused" | "failed" | "pausedFailures" {
+  if (s.state === "paused_after_failures") return "pausedFailures";
+  if (s.state === "paused") return "paused";
+  const latest =
+    (s.runs ?? []).find(
+      (r) => r.state !== "skipped" && r.state !== "running",
+    ) ?? (s.last_run?.state !== "running" ? s.last_run : undefined);
+  return latest?.state === "failed" ? "failed" : "ok";
+}
+
+/** What the hero says under the cadence when no run is coming. */
+export function noRunsText(s: Schedule, enabled: boolean): string {
+  if (!enabled) return txt.noRuns.off;
+  switch (s.paused_by) {
+    case "failures":
+      return txt.noRuns.failures;
+    case "workspace":
+      return txt.noRuns.workspace;
+    case "agent":
+      return txt.noRuns.agent(s.paused_at ? shortDay(s.paused_at) : "");
+    default:
+      return txt.noRuns.person(s.paused_at ? shortDay(s.paused_at) : "");
+  }
+}
+
+/** The Ajot disclosure's summary. */
+export function runsSummary(s: Schedule): string {
+  const runs = s.runs ?? [];
+  const real = runs.filter((r) => r.n);
+  if (!real.length)
+    return txt.runsNone(s.next_run_at ? fullTime(s.next_run_at) : undefined);
+  const head = txt.runsCount(real.length);
+  const latest = runs[0];
+  if (latest.state === "running") {
+    const previous = runs.find((r) => r.state !== "running");
+    return txt.runsRunning(
+      head,
+      previous
+        ? `${shortDay(previous.due_at)} ${txt.state[previous.state].toLowerCase()}`
+        : undefined,
+    );
+  }
+  return txt.runsLatest(
+    head,
+    `${shortDay(latest.due_at)} ${txt.state[latest.state].toLowerCase()}`,
+  );
+}

@@ -20,7 +20,9 @@ const fi = {
   title: "Ajastukset",
   place: "Ajastukset",
   placeSaid: (n: number) =>
-    n === 1 ? "Ajastukset, 1 vaatii huomiota" : `Ajastukset, ${n} vaatii huomiota`,
+    n === 1
+      ? "Ajastukset, 1 vaatii huomiota"
+      : `Ajastukset, ${n} vaatii huomiota`,
   lead: (active: number, attention: number) =>
     `Työ, jonka agentit tekevät puolestasi toistuvasti. ${active} käytössä${attention ? `, ${attention} vaatii huomiota` : ""}. Uuden ajastuksen saat pyytämällä agenttia missä tahansa keskustelussa.`,
   empty:
@@ -131,7 +133,8 @@ const fi = {
     `${name} ${when}, ${state}: avaa keskustelu`,
   madeIn: (at: string) => `Agentti loi tämän ${at} keskustelussa`,
   madeOutside: (at: string) => `Ajastus luotiin ${at}.`,
-  changedIn: (at: string, what: string) => `Viimeksi ${what} ${at} keskustelussa`,
+  changedIn: (at: string, what: string) =>
+    `Viimeksi ${what} ${at} keskustelussa`,
   changedOutside: (at: string, what: string) =>
     `Viimeksi ${what} ${at} komentoriviltä.`,
   changedWhat: {
@@ -168,11 +171,14 @@ const fi = {
   keep: "Älä poista",
   confirmDelete: "Poista ajastus",
   // What happened, said once.
-  paused: (name: string) => `${name} keskeytetty. Ajoja ei tehdä ennen kuin jatkat.`,
+  paused: (name: string) =>
+    `${name} keskeytetty. Ajoja ei tehdä ennen kuin jatkat.`,
   resumed: (name: string) => `${name} jatkuu.`,
-  runStarted: "Ajo aloitettu uutena keskusteluna. Se näkyy Ajoissa ja Käynnissä-osiossa.",
+  runStarted:
+    "Ajo aloitettu uutena keskusteluna. Se näkyy Ajoissa ja Käynnissä-osiossa.",
   runFailed: (reason: string) => `Ajoa ei voitu aloittaa: ${reason}.`,
-  deleted: (name: string) => `${name} poistettu. Sen ajot jäävät keskusteluiksi.`,
+  deleted: (name: string) =>
+    `${name} poistettu. Sen ajot jäävät keskusteluiksi.`,
   copied: (id: string) => `Tunniste ${id} kopioitu.`,
   failed: {
     schedule_limit_reached:
@@ -216,7 +222,8 @@ export const schedulesText = catalog(
   {
     title: "Schedules",
     place: "Schedules",
-    placeSaid: (n) => `Schedules, ${n} ${plural("en", n, { one: "needs", other: "need" })} attention`,
+    placeSaid: (n) =>
+      `Schedules, ${n} ${plural("en", n, { one: "needs", other: "need" })} attention`,
     lead: (active, attention) =>
       `Work agents do for you on a schedule. ${active} active${attention ? `, ${attention} ${plural("en", attention, { one: "needs", other: "need" })} attention` : ""}. To get a new schedule, ask an agent in any conversation.`,
     empty:
@@ -281,7 +288,8 @@ export const schedulesText = catalog(
     scheduler: "Scheduler",
     changePrompt: "Change the prompt or time in a conversation",
     panes: { runs: "Runs", origin: "Origin", settings: "Settings and limits" },
-    runsNone: (first) => (first ? `No runs yet; the first ${first}` : "No runs yet"),
+    runsNone: (first) =>
+      first ? `No runs yet; the first ${first}` : "No runs yet",
     runsCount: (n) => `${n} ${plural("en", n, { one: "run", other: "runs" })}`,
     runsRunning: (head, previous) =>
       `${head} · running now${previous ? `, previous ${previous}` : ""}`,
@@ -299,7 +307,8 @@ export const schedulesText = catalog(
         "Habitat could not start the run on time: the server was not running or runs were off",
       previous_running: "The previous run was still going",
       start_failed: "The agent did not start",
-      turn_error: "The model or its service returned an error, such as a full quota",
+      turn_error:
+        "The model or its service returned an error, such as a full quota",
       interrupted: "The run was cut off when the server or the agent stopped",
       workspace_missing: "The workspace was not found",
       model_unavailable: "The schedule's model cannot be used",
@@ -314,7 +323,8 @@ export const schedulesText = catalog(
     runsNote:
       "Every run is a conversation of its own. Deleting the schedule does not delete them.",
     runName: (n) => `Run ${n}`,
-    openRun: (name, when, state) => `${name} ${when}, ${state}: open the conversation`,
+    openRun: (name, when, state) =>
+      `${name} ${when}, ${state}: open the conversation`,
     madeIn: (at) => `An agent made this ${at} in the conversation`,
     madeOutside: (at) => `The schedule was made ${at}.`,
     changedIn: (at, what) => `Last ${what} ${at} in the conversation`,
@@ -329,7 +339,8 @@ export const schedulesText = catalog(
     conversationGone: "a conversation that no longer exists",
     originSummary: (made, changed) =>
       `Made by an agent ${made}${changed ? `, changed ${changed}` : ""}`,
-    settingsSummary: (model, quiet) => `${model} · ${quiet ? "Quiet" : "Your turn"}`,
+    settingsSummary: (model, quiet) =>
+      `${model} · ${quiet ? "Quiet" : "Your turn"}`,
     facts: {
       model: "Model",
       notify: "When a run finishes",
@@ -352,7 +363,8 @@ export const schedulesText = catalog(
     confirmDelete: "Delete schedule",
     paused: (name) => `${name} paused. No runs start until you resume it.`,
     resumed: (name) => `${name} resumed.`,
-    runStarted: "Run started as a new conversation. It shows in Runs and in Running.",
+    runStarted:
+      "Run started as a new conversation. It shows in Runs and in Running.",
     runFailed: (reason) => `The run could not start: ${reason}.`,
     deleted: (name) => `${name} deleted. Its runs stay as conversations.`,
     copied: (id) => `Id ${id} copied.`,
@@ -365,7 +377,8 @@ export const schedulesText = catalog(
       other: "That did not work. Read the situation again.",
     },
     habitat: "Open Habitat",
-    runLine: (name, n, at) => `started the scheduled run ${name} (run ${n}) ${at}.`,
+    runLine: (name, n, at) =>
+      `started the scheduled run ${name} (run ${n}) ${at}.`,
     runLineLate: (name, n, started, due) =>
       `started the scheduled run ${name} (run ${n}) only ${started}, though it was due ${due}.`,
     runLinePerson: (name, n, at) =>
@@ -384,7 +397,8 @@ export const schedulesText = catalog(
         `The agent changed the schedule ${name}: now ${cadence} in workspace ${workspace}.`,
       paused: (name) => `The agent paused the schedule ${name}.`,
       resumed: (name) => `The agent resumed the schedule ${name}.`,
-      deleted: (name) => `The agent deleted the schedule ${name}. Its runs stay as conversations.`,
+      deleted: (name) =>
+        `The agent deleted the schedule ${name}. Its runs stay as conversations.`,
     },
     firstAt: (at) => `First run ${at}.`,
     nextAt: (at) => `Next run ${at}.`,

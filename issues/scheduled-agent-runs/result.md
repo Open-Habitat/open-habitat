@@ -368,6 +368,54 @@ Kysymykset Jarille:
    suurempi ja ohje keskustelun viestin kokoinen?
 3. Onko sivu tämän jälkeen valmis speksiksi ja toteutukseen?
 
+## Toteutus
+
+Jarin päätökset 29.11.–1.12.2026 on toteutettu kokeellisena ominaisuutena
+(Asetukset › Kokeelliset ominaisuudet › *Ajastetut ajot*, oletuksena pois).
+
+- **Host.** Henkilön daemon pitää ajastukset ja ajoindeksin tiedostossa
+  `~/.local/state/open-habitat/schedules.json` (0600) herätysten vieressä, ja
+  herätysten ajastimet (prosessin oma ajastin ja käyttäjän
+  `open-habitat-wake.timer`, joka ajaa `agent wake due`) käynnistävät myös
+  ajot. Jokainen ajo on uusi keskustelu ajastuksen työtilassa; sen nimi on
+  ajastuksen nimi ja päivä, ja ensimmäinen viesti on ohje
+  `<scheduled-run>`-lohkon takana (`internal/scheduleblock`), joka kertoo
+  agentille ajastuksen, ajon numeron ja edellisen ajon keskustelun.
+  Väliin jääneistä ajoista tehdään yksi myöhästynyt ajo vuorokauden sisällä,
+  muut kirjataan ohitetuiksi (`missed`, enintään 10 kerrallaan); käynnissä
+  olevan ajon päälle ei aloiteta uutta (`previous_running`); kolme
+  epäonnistumista peräkkäin keskeyttää ajastuksen, samoin puuttuva työtila.
+  Ajon tila luetaan sen keskustelusta (käynnissä, kysyi, epäonnistui,
+  valmis); Habitat ei tallenna omaa yhteenvetoa.
+- **Komentorivi.** `open-habitat agent schedule create|list|show|update|delete|due`
+  ja `agent schedule-run list|create` (`--json`, ohje, kanoniset virheet,
+  idempotenssiavain luonnille). Agentin taito (`skill print agent`) ja
+  hostin konteksti opettavat, milloin ajastus tehdään ja miten ohje
+  kirjoitetaan.
+- **Sopimus.** `contracts/v1/agent-schedule.schema.json` (lista, muutos,
+  ajot, henkilön toiminto), historian `scheduled_run` ja `schedule_change`
+  sekä niiden esimerkit ja negatiiviset tarkistukset.
+- **Selain.** Ajastukset-paikka sivupalkissa (luku: uusi ajastus,
+  epäonnistunut viimeisin ajo, itsestään keskeytynyt), sivu kierrosten
+  mukaan: lista ja valittu ajastus, toistuvuus ja seuraava ajo, ohje
+  *Ajastimen* viestinä, *Muuta ohjetta tai aikaa keskustelussa* ja kolme
+  avattavaa (*Ajot*, *Alkuperä*, *Asetukset ja rajat*), *Aja nyt*,
+  *Keskeytä*/*Jatka* ja tuotannon ikoni-`Menu` (*Muuta keskustelussa*,
+  *Kopioi tunniste*, *Poista…*). Ajon keskustelu alkaa Open Habitatin
+  rivillä ja Ajastimen viestillä; luonti- ja muutoskeskustelussa on Open
+  Habitatin rivi agentin vastauksen alla (*Avaa ajastus*, *Keskeytä*,
+  *Poista…*). Selitystilan kortit SR01–SR12 suomeksi ja englanniksi.
+- **Ylläpitäjä.** `site.json`:n `scheduled_runs.enabled` ja
+  `scheduled_runs.max_active` (1–100, oletus 20); host apply julkaisee ne
+  site-tiedoissa, joita jokainen daemon lukee (`docs/operations.md`).
+
+Tarkistukset: Go-yksikkötestit (`TestSchedule*`: toistuvuus kesäajan yli,
+tallennus, rajat, kytkimet, väliin jääneet ajot, epäonnistumiset, oikea
+ajokeskustelu ja sopimuksen mukaiset vastaukset), CLI:n argumenttitesti,
+sopimustarkistus, selaimen yksikkötesti ja `web/tests/scheduled-runs.spec.ts`
+(paikka, ajastus, aja nyt, keskeytä/jatka, poista, puhelin, luontirivi,
+kytkin pois). Kuvat: `/var/tmp/agent-keep/scheduled-agent-runs/implementation/`.
+
 ## Decisions for later review
 
 - **Agent creation is an ordinary capability, no Vaaralliset toiminnot
@@ -467,3 +515,54 @@ Kysymykset Jarille:
 - **The run's conversation opens with the same speaker as the schedule
   page.** Why: the page's label promises "every run begins with this
   message", so the two must be the same.
+- **Implementation: the administrator's switch is a site declaration
+  field** (`scheduled_runs.enabled`, `max_active`), published in the site
+  facts, not a browser setting in Palvelin. Alternative: a Palvelin card
+  written through the root broker like the live-conversation limit. Why:
+  the broker route is a new root write path (an authority change worth its
+  own decision); the declaration needs none and already reaches every
+  daemon.
+- **Weekly days are `--days mon,thu` on the CLI**, not `--on` as design.md
+  wrote. Why: the CLI's help/parser arity check requires one meaning per
+  flag name, and `--on` is already the experimental switch's boolean. The
+  wire field stays `on`.
+- **`--dry-run` is refused with `dry_run_unsupported`** for schedule create,
+  update, delete and schedule-run create, as for wakes; create has a
+  durable idempotency key instead. Alternative: a client-side preview. Why:
+  a preview that the daemon did not validate (workspace, limits, switches)
+  would promise more than it knows.
+- **Update and delete work without a conversation context** (from the
+  person's own terminal, which is the same Unix user); the change then
+  records no conversation (`agent_id: null`, "komentoriviltä"). Create
+  needs the conversation, which it records as the maker. Why: design.md's
+  "any of the person's agents" plus SSH parity with the browser.
+- **notify attention is carried out twice**: the run's block asks the agent
+  to finish with `section update --section quiet` when nothing needs the
+  person, and the daemon places a run that ended done in Hiljaiset when it
+  settles the outcome. Why: the agent's own choice is immediate; the
+  daemon's is the guarantee.
+- **A run's outcome is read lazily** (on every list, every timer pass and
+  each minute while a run is open), not on Pi's turn-end event. Why: no new
+  hook into the event path; the timer already runs.
+- **Runs due at the same minute spread by a fixed 0–3 min offset per
+  schedule id.** Why: design.md's "spread over a few minutes" without a
+  queue.
+- **A run fails at once when Habitat is at capacity** (`capacity`) rather
+  than retrying. Alternative: wakes' retry each minute for an hour. Why:
+  simpler and visible; three such failures pause the schedule. Revisit if
+  pilots hit it.
+- **Alkuperä links the making conversation instead of quoting the person's
+  original request** (round 4 showed the request). Why: quoting needs a
+  read of the other conversation's history per page view; the link is one
+  press away. Revisit with the place's usage.
+- **The place's selection is `/schedules?schedule=…&pane=…`**, like
+  Tuotokset' `?share=`, instead of round 6's `/schedules/<id>/<pane>`. Why:
+  the places share one navigation model (`placeNavigation.ts`).
+- **The place count and Habitat's lines read the list by polling** (every
+  20–60 s, on focus and after each action), not through the snapshot. Why:
+  no snapshot contract change for an experimental feature; the daemon
+  still publishes a snapshot invalidation on every change.
+- **While the feature is off (site or person), schedules stay listed and no
+  run starts**; a run due meanwhile is a missed run when it comes back on
+  (one catch-up within a day). Why: the same rule as a server outage.
+

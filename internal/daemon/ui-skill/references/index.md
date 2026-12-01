@@ -210,6 +210,7 @@ A label alone does not establish that a control is available to this person.
 - [text/rewind.ts](text--rewind.ts.md)
 - [text/riskyFeatures.ts](text--riskyFeatures.ts.md)
 - [text/scheduledWake.ts](text--scheduledWake.ts.md)
+- [text/schedules.ts](text--schedules.ts.md)
 - [text/sectionFilter.ts](text--sectionFilter.ts.md)
 - [text/serverAccess.tsx](text--serverAccess.tsx.md)
 - [text/serverAdministration.ts](text--serverAdministration.ts.md)

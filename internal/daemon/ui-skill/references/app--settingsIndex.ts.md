@@ -857,6 +857,21 @@ export const settingsSections = [
         ],
         desc: "Uuden keskustelun mallivalitsin näyttää kaikkien kytkettyjen tilausten ja avainten mallit yhdessä listassa.",
       },
+      {
+        id: "scheduled-runs",
+        label: "Ajastetut ajot",
+        kw: [
+          "ajastus",
+          "schedule",
+          "toistuva",
+          "recurring",
+          "joka viikko",
+          "weekly",
+          "ajastukset",
+          "cron",
+        ],
+        desc: "Agentti tekee pyytämääsi työtä toistuvasti, ja jokainen ajo on uusi keskustelu.",
+      },
     ],
   },
   {

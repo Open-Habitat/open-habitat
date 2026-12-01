@@ -1135,9 +1135,10 @@ func (c *ConversationController) FixtureSchedule(id string, body []byte) (int, [
 	if dec.Decode(&in) != nil {
 		return 400, nil
 	}
-	reply, status, _ := c.createSchedule(q, in)
+	reply, status, code := c.createSchedule(q, in)
 	if status != 0 {
-		return status, nil
+		b, _ := json.Marshal(map[string]string{"code": code})
+		return status, b
 	}
 	b, _ := json.Marshal(reply)
 	return 200, b

@@ -1,0 +1,257 @@
+import AxeBuilder from "@axe-core/playwright";
+import { hostOrigin } from "../test-ports.mjs";
+import { expect, type Page, test } from "./worker-host";
+
+// Scheduled agent runs: an agent makes a schedule (here the fixture, as the
+// conversation's Pi running open-habitat agent schedule create would), the
+// Ajastukset place counts it as new until the person opens it, and the
+// person pauses, resumes, runs it now and deletes it. A run is a new
+// conversation that opens with Habitat's line and the prompt as the
+// Ajastin's message; the conversation that made the schedule shows
+// Habitat's line under the agent's reply.
+test.use({
+  baseURL: hostOrigin,
+  ignoreHTTPSErrors: true,
+  viewport: { width: 1280, height: 900 },
+});
+
+const schedule = {
+  name: "README-tarkistus",
+  prompt:
+    "Tarkista, vastaavatko README ja kuvat sovellusta. Vertaa edelliseen ajoon.",
+  every: "weekly",
+  on: ["mon"],
+  time: "06:00",
+  zone: "Europe/Helsinki",
+};
+
+async function signIn(page: Page, on = true) {
+  await page.request.get("/fixture/scenario?value=ready");
+  await page.goto(`${hostOrigin}/workspaces`);
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  const session = await (await page.request.get("/auth/session")).json();
+  for (const data of [
+    { language: "fi" },
+    { experimental: { "scheduled-runs": on } },
+  ]) {
+    expect(
+      (
+        await page.request.put("/api/v1/account/preferences", {
+          headers: {
+            Origin: new URL(page.url()).origin,
+            "X-Agent-Host-CSRF": session.csrf,
+          },
+          data,
+        })
+      ).ok(),
+    ).toBe(true);
+  }
+  await page.reload();
+}
+
+/** Starts a conversation and has its agent make the schedule. */
+async function agentMakes(page: Page): Promise<string> {
+  await page
+    .getByRole("navigation")
+    .getByTestId("workspace-ordinary-dir")
+    .click();
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+  const id = new URL(page.url()).searchParams.get("conversation") ?? "";
+  let made = "";
+  await expect
+    .poll(
+      async () => {
+        const reply = await page.request.post(
+          `/fixture/schedule?id=${encodeURIComponent(id)}`,
+          { data: schedule },
+        );
+        if (reply.ok()) made = (await reply.json()).schedule.id;
+        return reply.status();
+      },
+      { timeout: 15000 },
+    )
+    .toBe(200);
+  return made;
+}
+
+test("@scheduled-runs the place counts a new schedule, and the person pauses, resumes, runs now and deletes it", async ({
+  page,
+}) => {
+  await signIn(page);
+  const id = await agentMakes(page);
+  await page.reload();
+  const place = page.getByTestId("rail-schedules");
+  await expect(place).toHaveAccessibleName(/Ajastukset, 1 vaatii huomiota/, {
+    timeout: 15000,
+  });
+  await place.click();
+  await expect(page).toHaveURL(/\/schedules/);
+  const detail = page.getByTestId("schedule-detail");
+  await expect(detail).toHaveAttribute("data-schedule", id);
+  // The cadence in words and the prompt as the Ajastin's message.
+  await expect(page.getByTestId("schedule-when")).toContainText(
+    "Joka maanantai klo 6.00",
+  );
+  await expect(page.getByTestId("schedule-when")).toContainText("Seuraava ajo");
+  const prompt = page.getByTestId("schedule-prompt");
+  await expect(prompt).toContainText("Ajastin");
+  await expect(prompt).toContainText("Vertaa edelliseen ajoon");
+  await expect(prompt).not.toContainText("Sinä");
+  // Opening it is enough to have seen it: Uusi and the count go.
+  await expect(page.getByTestId("schedule-new")).toHaveCount(0, {
+    timeout: 15000,
+  });
+  await expect(place).not.toHaveAccessibleName(/vaatii huomiota/);
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .include('[data-testid="schedules-page"]')
+        .analyze()
+    ).violations,
+  ).toEqual([]);
+
+  // Pause and resume.
+  await page.getByTestId("schedule-pause").click();
+  await expect(page.getByTestId("schedules-said")).toContainText(
+    "README-tarkistus keskeytetty",
+  );
+  await expect(detail.getByTestId("schedule-state")).toHaveAttribute(
+    "data-state",
+    "paused",
+  );
+  await expect(page.getByTestId("schedule-when")).toContainText(
+    "Ei ajoja: keskeytit",
+  );
+  await page.getByTestId("schedule-resume").click();
+  await expect(page.getByTestId("schedule-pause")).toBeVisible();
+  await expect(detail.getByTestId("schedule-state")).toHaveAttribute(
+    "data-state",
+    "ok",
+  );
+
+  // Run now: a new conversation; its row opens it.
+  await page.getByTestId("schedule-run-now").click();
+  await expect(page.getByTestId("schedules-said")).toContainText(
+    "Ajo aloitettu",
+    { timeout: 30000 },
+  );
+  await page.getByTestId("schedule-pane-runs").locator("summary").click();
+  const run = page.getByTestId("schedule-run-1");
+  await expect(run).toBeVisible();
+  await expect(page.getByTestId("schedule-pane-runs")).toContainText("1 ajo");
+  await run.click();
+  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)|\/agents\/pi:/);
+  const line = page.getByTestId("schedule-run-line");
+  await expect(line).toBeVisible({ timeout: 30000 });
+  await expect(line).toContainText(
+    "Open Habitat aloitti ajastetun ajon README-tarkistus (1. ajo)",
+  );
+  await expect(line).toContainText("kun pyysit Aja nyt");
+  await expect(line).toContainText("Tämä on ensimmäinen ajo.");
+  const message = page.locator('[data-kind="user"]').filter({
+    hasText: "Vertaa edelliseen ajoon",
+  });
+  await expect(message).toContainText("Ajastin");
+  await expect(message).not.toContainText("<scheduled-run");
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .include('[data-testid="schedule-run-line"]')
+        .analyze()
+    ).violations,
+  ).toEqual([]);
+  // Avaa ajastus returns to the schedule's runs.
+  await line.getByTestId("schedule-run-line-open").click();
+  await expect(page).toHaveURL(
+    /\/schedules\?schedule=sch_[0-9a-f]{16}&pane=runs/,
+  );
+  await expect(page.getByTestId("schedule-run-1")).toBeVisible();
+
+  // Delete asks once and leaves the runs as conversations.
+  await page.getByTestId("schedule-more").click();
+  await page.getByRole("menuitem", { name: "Poista…" }).click();
+  const dialog = page.getByTestId("schedule-delete-dialog");
+  await expect(dialog).toContainText("Poistetaanko README-tarkistus?");
+  await expect(dialog).toContainText("jäävät tavallisiksi keskusteluiksi");
+  await page.getByTestId("schedule-delete-confirm").click();
+  await expect(page.getByTestId("schedules-empty")).toBeVisible();
+  await expect(page.getByTestId("schedules-said")).toContainText(
+    "README-tarkistus poistettu",
+  );
+});
+
+test("@scheduled-runs on a phone the list opens one schedule with a way back", async ({
+  page,
+}) => {
+  await signIn(page);
+  const id = await agentMakes(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${hostOrigin}/schedules`);
+  await expect(page.getByTestId("schedule-detail")).toHaveCount(0);
+  await page.getByTestId(`schedule-open-${id}`).click();
+  await expect(page.getByTestId("schedule-detail")).toBeVisible();
+  await expect(page.getByTestId("schedule-list")).toHaveCount(0);
+  await expect(page.getByTestId("schedule-prompt")).toContainText("Ajastin");
+  await page.getByTestId("schedule-back").click();
+  await expect(page.getByTestId("schedule-list")).toBeVisible();
+});
+
+test("@scheduled-runs the conversation that made a schedule shows Habitat's line with its controls", async ({
+  page,
+}) => {
+  await signIn(page);
+  const id = await agentMakes(page);
+  const ws = (await (await page.request.get("/api/v1/schedules")).json())
+    .schedules[0].workspace_id;
+  expect(
+    (
+      await page.request.get(
+        `/fixture/history?mode=schedule-created&schedule=${id}&name=README-tarkistus&workspace=${ws}`,
+      )
+    ).status(),
+  ).toBe(204);
+  await page.goto("/agents/pi:11111111-1111-4111-8111-111111111111");
+  const line = page.getByTestId("schedule-change-line");
+  await expect(line).toBeVisible({ timeout: 15000 });
+  await expect(line).toContainText(
+    "Agentti loi ajastuksen README-tarkistus: joka maanantai klo 6.00 työtilassa",
+  );
+  await expect(line).toContainText("Ensimmäinen ajo");
+  await line.getByTestId("schedule-change-line-pause").click();
+  await expect(line.getByTestId("schedule-change-line-resume")).toBeVisible();
+  await line.getByTestId("schedule-change-line-open").click();
+  await expect(page).toHaveURL(new RegExp(`/schedules\\?schedule=${id}`));
+  await expect(page.getByTestId("schedule-detail")).toHaveAttribute(
+    "data-schedule",
+    id,
+  );
+});
+
+test("@scheduled-runs with the switch off there is no place and the agent is refused", async ({
+  page,
+}) => {
+  await signIn(page, false);
+  await expect(page.getByTestId("rail-schedules")).toHaveCount(0);
+  await page
+    .getByRole("navigation")
+    .getByTestId("workspace-ordinary-dir")
+    .click();
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+  const id = new URL(page.url()).searchParams.get("conversation") ?? "";
+  // Once the conversation's Pi runs, the daemon refuses the agent.
+  await expect
+    .poll(
+      async () =>
+        (
+          await page.request.post(
+            `/fixture/schedule?id=${encodeURIComponent(id)}`,
+            { data: schedule },
+          )
+        ).text(),
+      { timeout: 15000 },
+    )
+    .toContain("feature_disabled");
+});

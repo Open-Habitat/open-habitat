@@ -461,6 +461,12 @@ export function useEditorChoice(identity?: string, csrf?: string) {
 
 const Session = createContext<{ identity?: string; csrf?: string }>({});
 
+/** The signed-in session that `AccountPreferencesProvider` names, for a
+ * line deep in a conversation that writes on the person's behalf. */
+export function useSession(): { identity?: string; csrf?: string } {
+  return useContext(Session);
+}
+
 /** Names the session whose preferences `useExperimentalFeature` reads, and
  * keeps them read while the app is open. */
 export function AccountPreferencesProvider({

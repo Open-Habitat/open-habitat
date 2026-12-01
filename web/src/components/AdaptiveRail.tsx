@@ -29,13 +29,19 @@ import "./AdaptiveRail.css";
 // them. This file draws the places, measures the rail into the rule's
 // constants and says what Työtilat's edges hide.
 
-export type RailPlaceId = "home" | "shares" | "browser" | "resources";
+export type RailPlaceId =
+  | "home"
+  | "shares"
+  | "schedules"
+  | "browser"
+  | "resources";
 
 /** The places' icons, in one place: an icon round for them waits for Jari,
  * and its choice is a change here. */
 export const PLACE_ICONS: Record<RailPlaceId | "search", IconName> = {
   home: "home",
   shares: "outputs",
+  schedules: "clock",
   browser: "browser",
   resources: "access",
   search: "search",

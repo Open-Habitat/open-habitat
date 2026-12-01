@@ -16,7 +16,8 @@ Generated from internal/experimental/catalog.json; do not edit.
     { "id": "conversation-times", "landed": true },
     { "id": "agent-agent-messages", "landed": true },
     { "id": "wake-as-chip", "landed": true },
-    { "id": "model-picker-one-list", "landed": true }
+    { "id": "model-picker-one-list", "landed": true },
+    { "id": "scheduled-runs", "landed": true }
   ],
   "fi": {
     "features": {
@@ -115,6 +116,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Ryhmät Tilaukset ja API-avaimet samassa järjestyksessä kuin Tekoäly-asetuksissa, ja kunkin tilauksen tai avaimen nimen alla sen mallit. Lista avautuu valitun mallin kohdalta. Jos mitään ei ole kytketty, valitsin näyttää painikkeet, jotka vievät kytkemään tilauksen tai avaimen.",
         "needs": "Näkyvät vain tilaukset ja avaimet, jotka on kytketty Tekoäly-asetuksissa. Claude-tilaus näkyy, kun sen kirjautuminen on vahvistettu.",
         "caption": "Kaikki mallit yhdessä"
+      },
+      "scheduled-runs": {
+        "name": "Ajastetut ajot",
+        "desc": "Pyydä agenttia tekemään jotain toistuvasti, esimerkiksi tarkistamaan joka maanantaiaamu, vastaavatko README ja kuvat sovellusta. Agentti luo ajastuksen, ja joka ajo on uusi keskustelu, joka voi verrata edelliseen.",
+        "where": "Sivupalkin yläosan Ajastukset-paikassa ja keskustelussa, jossa agentti loi tai muutti ajastuksen: Open Habitatin rivi agentin vastauksen alla.",
+        "shows": "Jokaisen ajastuksen toistuvuuden, seuraavan ajon, ohjeen Ajastimen viestinä ja ajot keskusteluineen. Voit ajaa heti, keskeyttää, jatkaa ja poistaa; muut muutokset pyydät agentilta. Uusi ajastus ja epäonnistunut ajo näkyvät paikan luvussa.",
+        "needs": "Ajot käyttävät omaa mallikiintiötäsi. Enintään 20 käytössä olevaa ajastusta, tiheimmillään kerran päivässä. Ylläpitäjä voi poistaa ajastetut ajot käytöstä koko palvelimelta.",
+        "caption": "Ajastus"
       }
     },
     "picture": {
@@ -238,6 +247,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "The groups Subscriptions and API keys in the same order as in the AI settings, and each subscription's or key's models under its name. The list opens where the chosen model is. When nothing is connected, the picker shows buttons that take you to connect a subscription or key.",
         "needs": "Only the subscriptions and keys connected in the AI settings show. The Claude subscription shows once its sign-in is confirmed.",
         "caption": "All models together"
+      },
+      "scheduled-runs": {
+        "name": "Scheduled runs",
+        "desc": "Ask the agent to do something on a recurring schedule, for example to check every Monday morning whether the README and screenshots still match the app. The agent creates the schedule, and every run is a new conversation that can compare with the previous one.",
+        "where": "In the Schedules place at the top of the sidebar, and in the conversation where the agent created or changed a schedule: Open Habitat's line under the agent's reply.",
+        "shows": "Each schedule's cadence, next run, prompt as the Scheduler's message and its runs with their conversations. You can run now, pause, resume and delete; for other changes you ask the agent. A new schedule and a failed run show in the place's count.",
+        "needs": "Runs use your own model quota. At most 20 active schedules, at most once a day. The administrator can turn scheduled runs off for the whole server.",
+        "caption": "Schedule"
       }
     },
     "picture": {

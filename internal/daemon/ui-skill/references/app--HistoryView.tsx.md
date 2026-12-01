@@ -67,6 +67,7 @@ import { WaitReminderMarker } from "../components/WaitReminder";
 import { formatDate, liveText } from "../i18n";
 import { historyViewText } from "../text/historyView";
 import { largeContentText } from "../text/largeContent";
+import { schedulesText } from "../text/schedules";
 import { useExperimentalFeature } from "./accountPreferences";
 import { useAgentMessageControls, useMessageLink } from "./agentMessages";
 import { agentTitle } from "./agentTitle";
@@ -101,6 +102,7 @@ import { useNewConversationAsk } from "./newConversationAsk";
 import { sshTarget } from "./ownMachines";
 import { OwnMachineUseProvider, useOpenMachines } from "./ownMachineUse";
 import { RewindContext, RewindEntryRow } from "./rewindView";
+import { ScheduleChangeLine, ScheduledRunLine } from "./ScheduleLines";
 import { SpinoffProvider } from "./SpinoffConversation";
 import { useStoragePressure } from "./StoragePressure";
 import { SearchJumpBand, useJumpToHit, useSearchJump } from "./searchJump";
@@ -132,6 +134,9 @@ export function failedTurnLine(entry: HistoryEntry): string | undefined {
   return entry.turn_failure ? txt.turnFailures[entry.turn_failure] : undefined;
 }
 const sizes = liveText(largeContentText);
+const scheduleWords = liveText(schedulesText);
+/** The scheduled run's speaker, never "Sinä" (round 6, direction 2). */
+const scheduler = () => scheduleWords.scheduler;
 
 // A tab-local preference changes presentation only, never the native block.
 const resultEdge = new Map<string, "head" | "tail">();
@@ -934,6 +939,7 @@ export function Entry({
       {entry.kind === "user" ? (
         <UserMessage
           sourceText={content.text}
+          speaker={entry.scheduled_run ? scheduler() : undefined}
           at={times && !pending ? atOf(entry) : undefined}
           onCopy={copy}
           actions={pending ? undefined : rewind?.menu(entry)}
@@ -1544,6 +1550,21 @@ export function timelineItems(
         />
       ),
     });
+    // Habitat's line under the reply for each schedule the turn's agent
+    // made or changed (scheduled-agent-runs).
+    for (const entry of group)
+      for (const block of entry.blocks ?? []) {
+        const change =
+          block.type === "toolCall" && block.tool_call_id
+            ? results.get(block.tool_call_id)?.schedule_change
+            : undefined;
+        if (change)
+          items.push({
+            id: `schedule-change:${block.tool_call_id}`,
+            kind: "habitat-line",
+            content: <ScheduleChangeLine fact={change} />,
+          });
+      }
   };
   // conversation-times: the day of the last saved entry drawn. A turn
   // begins on a new day when its first message's day differs from it, so a
@@ -1663,6 +1684,14 @@ export function timelineItems(
         daySeparator(entry);
         turnId = `turn:${entry.entry_key}`;
         turnStart = savedAt(entry);
+        // A scheduled run's conversation opens with Habitat's line, then
+        // the prompt as the Ajastin's message.
+        if (entry.scheduled_run)
+          items.push({
+            id: `schedule-run:${entry.entry_key}`,
+            kind: "habitat-line",
+            content: <ScheduledRunLine fact={entry.scheduled_run} />,
+          });
       }
       if (
         entry.kind !== "tool" ||

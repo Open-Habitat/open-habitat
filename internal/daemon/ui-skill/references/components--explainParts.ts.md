@@ -30,6 +30,43 @@ const gs = (section: string) => `.ah-gs-sec[data-section="${section}"]`;
 const H = ".ah-agent-header";
 
 export const parts: Record<CardId, Part> = {
+  SR01: {
+    kind: "nav",
+    sel: '[data-testid="rail-schedules"], [data-testid="schedule-back"]',
+    opens: true,
+  },
+  SR02: { kind: "nav", sel: '[data-testid^="schedule-open-"]', opens: true },
+  SR03: {
+    kind: "once",
+    sel: '[data-testid="schedule-run-now"], [data-testid="schedule-run-retry"]',
+  },
+  SR04: {
+    kind: "once",
+    sel: '[data-testid="schedule-pause"], [data-testid="schedule-resume"], [data-testid="schedule-change-line-pause"], [data-testid="schedule-change-line-resume"]',
+  },
+  SR05: { kind: "menu", sel: '[data-testid="schedule-more"]', opens: true },
+  SR06: { kind: "info", sel: '[data-testid="schedule-when"]' },
+  SR07: { kind: "info", sel: '[data-testid="schedule-prompt"]' },
+  SR08: { kind: "nav", sel: '[data-testid="schedule-change"]', opens: true },
+  SR09: {
+    kind: "list",
+    sel: '[data-testid="schedule-pane-runs"]',
+    opens: true,
+  },
+  SR10: {
+    kind: "nav",
+    sel: '[data-testid="schedule-run-line-open"], [data-testid="schedule-change-line-open"]',
+    opens: true,
+  },
+  SR11: {
+    kind: "nav",
+    sel: '[data-testid="schedule-run-line-previous"]',
+    opens: true,
+  },
+  SR12: {
+    kind: "once",
+    sel: '[data-testid="schedule-delete-confirm"], [data-testid="schedule-change-line-delete"]',
+  },
   WK01: { kind: "panel", sel: '[data-testid="wake-chip"]', opens: true },
   WK02: { kind: "info", sel: '[data-testid="wake-list"]' },
   WK03: { kind: "panel", sel: '[data-testid="wake-change"]', opens: true },
@@ -835,6 +872,9 @@ export const parts: Record<CardId, Part> = {
  * workspace, send a wish to a model). In the mode they wait,
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
+  "SR03",
+  "SR04",
+  "SR12",
   "WK04",
   "WK05",
   "RK02",

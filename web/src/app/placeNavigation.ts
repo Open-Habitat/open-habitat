@@ -7,7 +7,7 @@ import {
 } from "react-router";
 
 export const isPlace = (path: string) =>
-  path === "/shares" || path === "/resources";
+  path === "/shares" || path === "/schedules" || path === "/resources";
 
 /** The return location is navigation state, not a second selected conversation. */
 export function placeBackground(
@@ -75,7 +75,7 @@ export function usePlaceEscape(enabled: boolean) {
       if (location.pathname !== (background?.pathname ?? "/workspaces")) return;
       document
         .querySelector<HTMLElement>(
-          `[data-testid="rail-${before.pathname === "/shares" ? "shares" : "resources"}"]`,
+          `[data-testid="rail-${before.pathname.slice(1)}"]`,
         )
         ?.focus({ preventScroll: true });
     }

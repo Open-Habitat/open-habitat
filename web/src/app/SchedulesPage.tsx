@@ -1,0 +1,767 @@
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { ControlButton, LinkRow } from "../components/ControlElements";
+import { UserMessage } from "../components/Conversation";
+import { Icon } from "../components/Icon";
+import { Markdown } from "../components/Markdown";
+import { Menu } from "../components/Overlays";
+import { PlaceHeader } from "../components/PlaceHeader";
+import { Badge } from "../components/Status";
+import { formatNumber, useText } from "../i18n";
+import { schedulesText } from "../text/schedules";
+import { agentTitle } from "./agentTitle";
+import { usePlaceNavigation, usePlaceSearchParams } from "./placeNavigation";
+import { ScheduleDeleteDialog } from "./ScheduleLines";
+import {
+  needsYou,
+  refreshSchedules,
+  runningRun,
+  type Schedule,
+  type ScheduleAction,
+  type ScheduleList,
+  type ScheduleRun,
+  scheduleAction,
+  useSchedules,
+  useSchedulesCount,
+} from "./schedules";
+import {
+  cadenceText,
+  clockOf,
+  duration,
+  fullTime,
+  health,
+  noRunsText,
+  runStateLabel,
+  runsSummary,
+  shortDay,
+} from "./scheduleWords";
+import type { Snapshot } from "./snapshot";
+import "../components/Schedules.css";
+
+// The Ajastukset place (scheduled-agent-runs; round 2 direction A, Lista ja
+// ajot, with round 4's Avattavat, round 5's Viestinä and round 6's Ajastin):
+// every schedule in a list, the chosen one beside it with its cadence and
+// next run, the prompt as the message every run starts with, and three
+// disclosures for its runs, its origin and its settings. The person runs
+// now, pauses, resumes and deletes here; anything else they ask an agent
+// for, so the one change that is not a button opens a conversation.
+
+type Pane = "runs" | "origin" | "settings";
+const panes: Pane[] = ["runs", "origin", "settings"];
+type Places = Pick<Snapshot, "agents" | "workspaces">;
+
+/** The rail row of the place in the phone drawer and the collapsed rail. */
+export function SchedulesRail({
+  current,
+  collapsed,
+  onNavigate,
+}: {
+  onNavigate?: (href: string) => void;
+  current: boolean;
+  collapsed: boolean;
+}) {
+  const t = useText(schedulesText);
+  const count = useSchedulesCount(true);
+  return (
+    <div className="ah-rail-home-row">
+      <LinkRow
+        href="/schedules"
+        onNavigate={onNavigate}
+        data-testid="rail-schedules"
+        kind="home"
+        current={current}
+        className="ah-rail-home"
+        aria-label={
+          collapsed ? (count ? t.placeSaid(count) : t.place) : undefined
+        }
+      >
+        <Icon name="clock" />
+        <span className="ah-rail-home-label">{t.place}</span>
+        {count ? (
+          <span className="ah-rail-place-count" data-testid="schedules-count">
+            {formatNumber(count)}
+          </span>
+        ) : null}
+      </LinkRow>
+    </div>
+  );
+}
+
+const workspaceName = (places: Places, id: string) => {
+  const w = places.workspaces.find((x) => x.workspace_id === id);
+  return w ? (w.display_name ?? w.name) : id;
+};
+const conversationTitle = (places: Places, id: string | null | undefined) => {
+  if (!id) return undefined;
+  const a = places.agents.find((x) => x.agent_id === id);
+  return a && a.archive !== "archived" ? agentTitle(a.title) : undefined;
+};
+
+export function SchedulesPage({
+  snapshot,
+  csrf,
+  identity,
+  onOpenConversation,
+}: {
+  snapshot: Places;
+  csrf?: string;
+  identity?: string;
+  /** Opens a conversation by its agent id. */
+  onOpenConversation: (agentId: string, workspaceId: string) => void;
+}) {
+  const t = useText(schedulesText);
+  const navigatePlace = usePlaceNavigation();
+  const [params, setParams] = usePlaceSearchParams();
+  const state = useSchedules(true, 20_000);
+  const [narrow, setNarrow] = useState(
+    () => window.matchMedia("(max-width: 800px)").matches,
+  );
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 800px)");
+    const change = () => setNarrow(query.matches);
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, []);
+  const [said, setSaid] = useState<string>();
+  const list = state.kind === "ready" ? state.list : undefined;
+  const chosenId = params.get("schedule") ?? undefined;
+  const chosen =
+    list?.schedules.find((s) => s.id === chosenId) ??
+    (narrow ? undefined : list?.schedules[0]);
+  const pane = (params.get("pane") ?? undefined) as Pane | undefined;
+  // Opening a schedule is enough to have seen it.
+  const seen = useRef(new Set<string>());
+  useEffect(() => {
+    if (!chosen?.new || !csrf || seen.current.has(chosen.id)) return;
+    seen.current.add(chosen.id);
+    void scheduleAction(csrf, chosen.id, "seen");
+  }, [chosen, csrf]);
+  const select = (id?: string, p?: Pane) => {
+    const next = new URLSearchParams();
+    if (id) next.set("schedule", id);
+    if (id && p) next.set("pane", p);
+    setParams(next);
+  };
+  const active =
+    list?.schedules.filter((s) => s.state === "active").length ?? 0;
+  const attention = list?.schedules.filter(needsYou).length ?? 0;
+  return (
+    <section className="sc-page" data-testid="schedules-page">
+      <PlaceHeader title={t.title} onClose={() => navigatePlace("/schedules")}>
+        {list ? <p>{t.lead(active, attention)}</p> : null}
+      </PlaceHeader>
+      {said ? (
+        <p className="sc-said" role="status" data-testid="schedules-said">
+          {said}
+        </p>
+      ) : null}
+      {state.kind === "idle" || state.kind === "loading" ? (
+        <p role="status">{t.loading}</p>
+      ) : state.kind === "failed" ? (
+        <div role="alert">
+          <p>{t.loadFailed}</p>
+          <ControlButton size="row" onPress={() => void refreshSchedules()}>
+            {t.retry}
+          </ControlButton>
+        </div>
+      ) : (
+        <>
+          {list && !list.enabled && list.disabled_reason ? (
+            <p className="sc-off" role="note" data-testid="schedules-off">
+              {t.disabled[list.disabled_reason]}
+            </p>
+          ) : null}
+          {!list?.schedules.length ? (
+            <p className="sc-empty" data-testid="schedules-empty">
+              {t.empty}
+            </p>
+          ) : (
+            <div className="sc-layout" data-detail={chosenId ? "" : undefined}>
+              {!narrow || !chosenId ? (
+                <ul
+                  className="sc-list"
+                  data-testid="schedule-list"
+                  aria-label={t.list}
+                >
+                  {list.schedules.map((s) => (
+                    <ListRow
+                      key={s.id}
+                      s={s}
+                      current={chosen?.id === s.id}
+                      enabled={list.enabled}
+                      workspace={workspaceName(snapshot, s.workspace_id)}
+                      onOpen={() => select(s.id)}
+                    />
+                  ))}
+                </ul>
+              ) : null}
+              {chosenId && !chosen ? (
+                <p className="sc-empty" role="status">
+                  {t.notFound}
+                </p>
+              ) : chosen && list && (!narrow || chosenId) ? (
+                <div className="sc-detail-pane">
+                  <Detail
+                    key={chosen.id}
+                    s={chosen}
+                    list={list}
+                    places={snapshot}
+                    csrf={csrf}
+                    identity={identity}
+                    pane={pane}
+                    narrow={narrow}
+                    onPane={(p) => select(chosen.id, p)}
+                    onBack={() => select()}
+                    onSaid={setSaid}
+                    onOpenConversation={onOpenConversation}
+                  />
+                </div>
+              ) : null}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function StateBadges({ s }: { s: Schedule }) {
+  const t = useText(schedulesText);
+  const h = health(s);
+  const tone = h === "ok" ? "success" : h === "paused" ? "neutral" : "danger";
+  return (
+    <span className="sc-badges" data-testid="schedule-state" data-state={h}>
+      {s.new ? (
+        <span data-testid="schedule-new">
+          <Badge label={t.isNew} tone="info" />
+        </span>
+      ) : null}
+      {runningRun(s) ? (
+        <Badge label={t.runningBadge} tone="info" />
+      ) : (
+        <Badge label={t.health[h]} tone={tone} />
+      )}
+    </span>
+  );
+}
+
+function ListRow({
+  s,
+  current,
+  enabled,
+  workspace,
+  onOpen,
+}: {
+  s: Schedule;
+  current: boolean;
+  enabled: boolean;
+  workspace: string;
+  onOpen: () => void;
+}) {
+  const t = useText(schedulesText);
+  return (
+    <li>
+      <button
+        type="button"
+        className="sc-row"
+        data-testid={`schedule-open-${s.id}`}
+        data-state={health(s)}
+        aria-current={current ? "true" : undefined}
+        onClick={onOpen}
+      >
+        <span className="sc-row-name">{s.name}</span>
+        <span className="sc-row-state">
+          <StateBadges s={s} />
+        </span>
+        <span className="sc-row-meta">
+          <Icon name="clock" />
+          <span>{cadenceText(s)}</span>
+          <span aria-hidden="true">·</span>
+          <code>{workspace}</code>
+        </span>
+        <span className="sc-row-meta">
+          {s.state === "active" && s.next_run_at && enabled
+            ? `${t.nextRun} ${fullTime(s.next_run_at)}`
+            : noRunsText(s, enabled)}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function Detail({
+  s,
+  list,
+  places,
+  csrf,
+  identity,
+  pane,
+  narrow,
+  onPane,
+  onBack,
+  onSaid,
+  onOpenConversation,
+}: {
+  s: Schedule;
+  list: ScheduleList;
+  places: Places;
+  csrf?: string;
+  identity?: string;
+  pane?: Pane;
+  narrow: boolean;
+  onPane: (p?: Pane) => void;
+  onBack: () => void;
+  onSaid: (text: string) => void;
+  onOpenConversation: (agentId: string, workspaceId: string) => void;
+}) {
+  const t = useText(schedulesText);
+  const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const running = runningRun(s);
+  const workspace = workspaceName(places, s.workspace_id);
+  const act = async (action: ScheduleAction) => {
+    if (!csrf || busy) return;
+    setBusy(true);
+    const outcome = await scheduleAction(csrf, s.id, action);
+    setBusy(false);
+    if (outcome.kind === "ok") {
+      if (action === "pause") onSaid(t.paused(s.name));
+      if (action === "resume") onSaid(t.resumed(s.name));
+      if (action === "delete") {
+        onSaid(t.deleted(s.name));
+        onBack();
+      }
+      if (action === "run_now")
+        onSaid(
+          outcome.run?.state === "failed" && outcome.run.reason
+            ? t.runFailed(t.reason[outcome.run.reason].toLowerCase())
+            : t.runStarted,
+        );
+    } else if (outcome.kind === "refused") {
+      onSaid(t.failed[outcome.code as keyof typeof t.failed] ?? t.failed.other);
+    } else if (outcome.kind !== "login") onSaid(t.failed.other);
+  };
+  const change = () => {
+    const made = s.created_by.agent_id;
+    const draft = t.draft(s.name, s.id);
+    const live = made && conversationTitle(places, made) !== undefined;
+    const key = live
+      ? `nah:${identity}:draft:${made}`
+      : `nah:${identity}:draft:new:${s.workspace_id}`;
+    if (identity && !sessionStorage.getItem(key)?.trim())
+      sessionStorage.setItem(key, draft);
+    if (live && made) onOpenConversation(made, s.workspace_id);
+    else onOpenConversation("new", s.workspace_id);
+  };
+  const copy = () => {
+    void navigator.clipboard?.writeText(s.id);
+    onSaid(t.copied(s.id));
+  };
+  const summaries: Record<Pane, string> = {
+    runs: runsSummary(s),
+    origin: t.originSummary(
+      shortDay(s.created_by.at),
+      s.changed_by ? shortDay(s.changed_by.at) : undefined,
+    ),
+    settings: t.settingsSummary(
+      s.model ?? t.defaultModel,
+      s.notify === "attention",
+    ),
+  };
+  return (
+    <article
+      className="sc-detail"
+      data-testid="schedule-detail"
+      data-schedule={s.id}
+      aria-labelledby={`sc-t-${s.id}`}
+    >
+      {narrow ? (
+        <ControlButton
+          className="sc-back"
+          variant="quiet"
+          size="row"
+          presentation="back"
+          data-testid="schedule-back"
+          onPress={onBack}
+        >
+          {t.back}
+        </ControlButton>
+      ) : null}
+      <header className="sc-detail-head">
+        <div className="sc-detail-title">
+          <h2 id={`sc-t-${s.id}`}>{s.name}</h2>
+          <StateBadges s={s} />
+        </div>
+        <div className="sc-actions" data-testid="schedule-actions">
+          <ControlButton
+            data-testid="schedule-run-now"
+            size="row"
+            variant="secondary"
+            isDisabled={!!running || busy || !list.enabled}
+            title={running ? t.runAlready : undefined}
+            onPress={() => void act("run_now")}
+          >
+            <Icon name="run" />
+            {t.runNow}
+          </ControlButton>
+          {s.state === "active" ? (
+            <ControlButton
+              data-testid="schedule-pause"
+              size="row"
+              variant="secondary"
+              isDisabled={busy}
+              onPress={() => void act("pause")}
+            >
+              <Icon name="stop" />
+              {t.pause}
+            </ControlButton>
+          ) : (
+            <ControlButton
+              data-testid="schedule-resume"
+              size="row"
+              variant="secondary"
+              isDisabled={busy}
+              onPress={() => void act("resume")}
+            >
+              <Icon name="restore" />
+              {t.resume}
+            </ControlButton>
+          )}
+          <Menu
+            label={t.actions(s.name)}
+            trigger={<Icon name="more" />}
+            triggerPresentation="icon"
+            triggerClassName="ah-rewind-more"
+            triggerTestId="schedule-more"
+            placement="bottom end"
+            items={[
+              { id: "change", label: t.change },
+              { id: "copy", label: t.copyId(s.id) },
+              { id: "delete", label: t.remove, danger: true },
+            ]}
+            onAction={(k) => {
+              // Let the menu close and give focus back before what follows.
+              setTimeout(() =>
+                k === "change"
+                  ? change()
+                  : k === "copy"
+                    ? copy()
+                    : setDeleting(true),
+              );
+            }}
+          />
+        </div>
+      </header>
+      <section className="sc-hero" aria-label={t.title}>
+        <div
+          className="sc-when"
+          data-testid="schedule-when"
+          data-paused={s.state !== "active" ? "" : undefined}
+        >
+          <Icon name="clock" className="sc-when-icon" aria-hidden="true" />
+          <div>
+            <p className="sc-when-main">{cadenceText(s)}</p>
+            <p className="sc-when-sub">
+              {s.state === "active" && s.next_run_at && list.enabled ? (
+                <>
+                  {t.nextRun} <strong>{fullTime(s.next_run_at)}</strong>
+                </>
+              ) : (
+                noRunsText(s, list.enabled)
+              )}
+              <span aria-hidden="true"> · </span>
+              {t.inWorkspace} <code>{workspace}</code>
+              <span aria-hidden="true"> · </span>
+              <code>{s.zone}</code>
+            </p>
+          </div>
+        </div>
+        <section className="sc-prompt" aria-labelledby={`sc-p-${s.id}`}>
+          <h3 id={`sc-p-${s.id}`} className="sc-label">
+            {t.promptLabel}
+          </h3>
+          <ol className="ah-feed sc-feed">
+            <li data-kind="user" data-testid="schedule-prompt">
+              <UserMessage
+                speaker={t.scheduler}
+                sourceText={s.prompt}
+                onCopy={() => void navigator.clipboard?.writeText(s.prompt)}
+              >
+                <Markdown text={s.prompt} />
+              </UserMessage>
+            </li>
+          </ol>
+          <ControlButton
+            size="inline"
+            variant="quiet"
+            className="sc-change"
+            data-testid="schedule-change"
+            onPress={change}
+          >
+            <Icon name="message" />
+            {t.changePrompt}
+          </ControlButton>
+        </section>
+      </section>
+      <div className="sc-stack" data-testid="schedule-secondary">
+        {panes.map((p) => (
+          <details
+            key={`${p}-${pane === p}`}
+            className="sc-item"
+            data-testid={`schedule-pane-${p}`}
+            data-tone={p === "runs" ? s.runs?.[0]?.state : undefined}
+            open={pane === p}
+            onToggle={(e) => {
+              const open = (e.currentTarget as HTMLDetailsElement).open;
+              if (open !== (pane === p)) onPane(open ? p : undefined);
+            }}
+          >
+            <summary>
+              {t.panes[p]}
+              <small>{summaries[p]}</small>
+            </summary>
+            <div className="sc-panel">
+              {p === "runs" ? (
+                <RunsPane
+                  s={s}
+                  busy={busy || !list.enabled}
+                  onRetry={() => void act("run_now")}
+                  onOpen={(r) =>
+                    r.agent_id && onOpenConversation(r.agent_id, s.workspace_id)
+                  }
+                />
+              ) : p === "origin" ? (
+                <OriginPane
+                  s={s}
+                  places={places}
+                  onOpen={(id) => onOpenConversation(id, s.workspace_id)}
+                />
+              ) : (
+                <SettingsPane s={s} list={list} workspace={workspace} />
+              )}
+            </div>
+          </details>
+        ))}
+      </div>
+      {deleting ? (
+        <ScheduleDeleteDialog
+          name={s.name}
+          runs={(s.runs ?? []).filter((r) => r.agent_id).length}
+          workspace={workspace}
+          onKeep={() => setDeleting(false)}
+          onDelete={() => {
+            setDeleting(false);
+            void act("delete");
+          }}
+        />
+      ) : null}
+    </article>
+  );
+}
+
+function RunsPane({
+  s,
+  busy,
+  onRetry,
+  onOpen,
+}: {
+  s: Schedule;
+  busy: boolean;
+  onRetry: () => void;
+  onOpen: (r: ScheduleRun) => void;
+}) {
+  const t = useText(schedulesText);
+  const runs = s.runs ?? [];
+  if (!runs.length)
+    return (
+      <div className="sc-pane" data-testid="schedule-runs">
+        <p className="sc-note">
+          {t.runsNone(s.next_run_at ? fullTime(s.next_run_at) : undefined)}
+        </p>
+      </div>
+    );
+  const latest = runs[0];
+  return (
+    <div className="sc-pane" data-testid="schedule-runs">
+      {latest.state === "failed" ? (
+        <p className="sc-fail" data-testid="schedule-run-failed">
+          <Icon name="warning" aria-hidden="true" />
+          <span>
+            {t.failedNote(
+              latest.reason ? t.reason[latest.reason] : t.state.failed,
+            )}{" "}
+            <ControlButton
+              size="inline"
+              variant="quiet"
+              data-testid="schedule-run-retry"
+              isDisabled={busy}
+              onPress={onRetry}
+            >
+              {t.retryRun}
+            </ControlButton>
+          </span>
+        </p>
+      ) : null}
+      <ol className="sc-runs" data-testid="schedule-run-list">
+        {runs.map((r, i) => {
+          const what: ReactNode =
+            r.state === "skipped"
+              ? `${r.reason ? t.reason[r.reason] : t.state.skipped}; ${r.catch_up_run ? t.catchUp(r.catch_up_run) : t.noConversation}`
+              : r.state === "failed" && r.reason
+                ? `${t.reason[r.reason]}${duration(r) ? ` · ${duration(r)}` : ""}`
+                : duration(r);
+          const body = (
+            <>
+              <span className="sc-run-icon" aria-hidden="true">
+                {r.state === "running" ? (
+                  <span className="sc-pulse" />
+                ) : (
+                  <Icon name={runIcon[r.state]} />
+                )}
+              </span>
+              <span className="sc-run-when">
+                {shortDay(r.started_at ?? r.due_at)}{" "}
+                {clockOf(r.started_at ?? r.due_at)}
+              </span>
+              <span className="sc-run-state">{runStateLabel(r)}</span>
+              <span className="sc-run-what">{what}</span>
+            </>
+          );
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: skipped runs have no number; the list is the daemon's order.
+            <li key={`${r.n ?? "s"}:${r.due_at}:${i}`} data-state={r.state}>
+              {r.agent_id ? (
+                <button
+                  type="button"
+                  className="sc-run"
+                  data-testid={`schedule-run-${r.n}`}
+                  aria-label={t.openRun(
+                    r.n ? t.runName(r.n) : t.state.skipped,
+                    fullTime(r.started_at ?? r.due_at),
+                    runStateLabel(r),
+                  )}
+                  onClick={() => onOpen(r)}
+                >
+                  {body}
+                </button>
+              ) : (
+                <div
+                  className="sc-run"
+                  data-testid={r.n ? `schedule-run-${r.n}` : undefined}
+                >
+                  {body}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <p className="sc-note">{t.runsNote}</p>
+    </div>
+  );
+}
+const runIcon = {
+  done: "check",
+  asks: "question",
+  failed: "warning",
+  skipped: "slash",
+  running: "run",
+} as const;
+
+function OriginPane({
+  s,
+  places,
+  onOpen,
+}: {
+  s: Schedule;
+  places: Places;
+  onOpen: (agentId: string) => void;
+}) {
+  const t = useText(schedulesText);
+  const link = (id: string | null | undefined) => {
+    if (!id) return null;
+    const title = conversationTitle(places, id);
+    return title ? (
+      <ControlButton
+        size="inline"
+        variant="quiet"
+        data-testid="schedule-origin-link"
+        onPress={() => onOpen(id)}
+      >
+        {title}
+      </ControlButton>
+    ) : (
+      <span>{t.conversationGone}</span>
+    );
+  };
+  const changed = s.changed_by;
+  return (
+    <div className="sc-pane" data-testid="schedule-origin">
+      <p className="sc-fact">
+        <Icon name="agent" aria-hidden="true" />
+        <span>
+          {s.created_by.agent_id ? (
+            <>
+              {t.madeIn(fullTime(s.created_by.at))}{" "}
+              {link(s.created_by.agent_id)}.
+            </>
+          ) : (
+            t.madeOutside(fullTime(s.created_by.at))
+          )}
+        </span>
+      </p>
+      <p className="sc-fact" data-testid="schedule-changed">
+        <Icon name="pencil" aria-hidden="true" />
+        <span>
+          {changed ? (
+            changed.agent_id ? (
+              <>
+                {t.changedIn(fullTime(changed.at), t.changedWhat[changed.what])}{" "}
+                {link(changed.agent_id)}.
+              </>
+            ) : (
+              t.changedOutside(
+                fullTime(changed.at),
+                t.changedWhat[changed.what],
+              )
+            )
+          ) : (
+            t.noChanges
+          )}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+function SettingsPane({
+  s,
+  list,
+  workspace,
+}: {
+  s: Schedule;
+  list: ScheduleList;
+  workspace: string;
+}) {
+  const t = useText(schedulesText);
+  const facts: [string, ReactNode][] = [
+    [t.facts.model, <code key="m">{s.model ?? t.defaultModel}</code>],
+    [
+      t.facts.notify,
+      s.notify === "attention" ? t.notifyAttention : t.notifyAlways,
+    ],
+    [t.facts.workspace, <code key="w">{workspace}</code>],
+    [t.facts.zone, <code key="z">{s.zone}</code>],
+    [t.facts.limits, t.limits(list.limits.active, list.limits.max_active)],
+    [t.facts.id, <code key="i">{s.id}</code>],
+  ];
+  return (
+    <dl className="sc-pane sc-facts" data-testid="schedule-settings">
+      {facts.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

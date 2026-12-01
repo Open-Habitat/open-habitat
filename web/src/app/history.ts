@@ -66,6 +66,11 @@ export interface HistoryEntry {
   wait_reminder?: WaitReminder;
   /** Habitat's line on a scheduled wake (scheduled-wake). */
   scheduled_wake?: WakeLine;
+  /** A scheduled run's first message: Habitat's line and the Ajastin's
+   * prompt (scheduled-agent-runs). */
+  scheduled_run?: import("./ScheduleLines").ScheduledRunFact;
+  /** A schedule the agent made or changed with this tool call. */
+  schedule_change?: import("./ScheduleLines").ScheduleChangeFact;
   /** Habitat's line where the agent got an upgrade announcement. */
   upgrade_notice?: UpgradeNoticeLineModel;
   entry_key: string;

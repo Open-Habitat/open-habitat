@@ -277,5 +277,5 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 // the workspace and reads the message from the fragment, which never reaches
 // the host.
 func knownUIRoute(path string) bool {
-	return path == "/" || path == "/link" || path == "/view" || path == "/offer" || (path == "/settings" || strings.HasPrefix(path, "/settings/")) || path == "/administration" || path == "/resources" || path == "/shares" || path == "/schedules" || strings.HasPrefix(path, "/schedules/") || path == "/workspaces" || strings.HasPrefix(path, "/workspaces/") || strings.HasPrefix(path, "/agents/pi:") || strings.HasPrefix(path, "/operations/") || strings.HasPrefix(path, "/new/")
+	return path == "/" || path == "/link" || path == "/view" || path == "/offer" || (path == "/settings" || strings.HasPrefix(path, "/settings/")) || path == "/administration" || path == "/resources" || path == "/shares" || path == "/schedules" || path == "/workspaces" || strings.HasPrefix(path, "/workspaces/") || strings.HasPrefix(path, "/agents/pi:") || strings.HasPrefix(path, "/operations/") || strings.HasPrefix(path, "/new/")
 }

@@ -376,6 +376,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "One model list",
         desc: "The new conversation's model picker shows every connected subscription's and key's models in one list.",
       },
+      "scheduled-runs": {
+        label: "Scheduled runs",
+        desc: "The agent does work you asked for on a schedule, and every run is a new conversation.",
+      },
     },
   },
   palvelin: {

@@ -682,6 +682,13 @@ esac
 		}))
 		mux.Handle("/api/v1/conversations", serveConversation)
 		mux.Handle("/api/v1/conversations/", serveConversation)
+		// Scheduled runs (scheduled-agent-runs): the real handler of the
+		// current incarnation, like the conversations it starts.
+		serveSchedules := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			current.Load().(*daemon.ConversationController).SchedulesHandler().ServeHTTP(w, r)
+		})
+		mux.Handle(daemon.SchedulesPath, serveSchedules)
+		mux.Handle(daemon.SchedulesPath+"/", serveSchedules)
 		mux.Handle("/api/v1/events", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if scenario.Load() != "ready" && scenario.Load() != "pi-deltas" && scenario.Load() != "pi-typed" && scenario.Load() != "pi-visual-hold" && scenario.Load() != "pi-auth-failure" && scenario.Load() != "pi-model-unsupported" && scenario.Load() != "pi-recap" && scenario.Load() != "pi-recap-unsupported" && scenario.Load() != "pi-recap-failing" && scenario.Load() != "pi-rewind" && scenario.Load() != "pi-snapshots" && scenario.Load() != "pi-slow-start" && scenario.Load() != "pi-start-fail" && scenario.Load() != "pi-slow-intake" {
 				http.NotFound(w, r) // Fault scenarios exercise the HTTP fallback.
@@ -1299,6 +1306,24 @@ esac
 				}
 				w.WriteHeader(204)
 				return
+			case "/fixture/schedule":
+				// As the conversation's Pi running open-habitat agent schedule
+				// create: the body is the command's flags as the daemon reads
+				// them, and the reply is what the command prints as its result.
+				body, err := io.ReadAll(io.LimitReader(r.Body, 16<<10))
+				if err != nil || r.Method != http.MethodPost {
+					http.Error(w, "fixture failed", 400)
+					return
+				}
+				status, reply := conversationHandlers[0].Load().(*daemon.ConversationController).FixtureSchedule(r.URL.Query().Get("id"), body)
+				if status != 200 && reply == nil {
+					http.Error(w, "fixture failed", status)
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(status)
+				_, _ = w.Write(reply)
+				return
 			case "/fixture/notice":
 				if !conversationHandlers[0].Load().(*daemon.ConversationController).FixtureNotice(r.URL.Query().Get("id"), r.URL.Query().Get("text")) {
 					http.Error(w, "fixture failed", 400)
@@ -1365,6 +1390,12 @@ esac
 					}
 				} else if mode == "times" {
 					if e := seedTimesHistory(path, filepath.Join(tmp, "alice", "src", "ordinary-dir")); e != nil {
+						http.Error(w, "fixture failed", 500)
+						return
+					}
+				} else if mode == "schedule-created" {
+					q := r.URL.Query()
+					if e := seedScheduleCreatedHistory(path, filepath.Join(tmp, "alice", "src", "ordinary-dir"), q.Get("schedule"), q.Get("name"), q.Get("workspace")); e != nil {
 						http.Error(w, "fixture failed", 500)
 						return
 					}

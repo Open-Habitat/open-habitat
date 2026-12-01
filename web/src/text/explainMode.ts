@@ -122,6 +122,67 @@ const fi = {
     page: "Asetussivu",
   },
   cards: {
+    SR01: {
+      name: "Ajastukset",
+      lead: "Avaa työn, jonka agentit tekevät puolestasi toistuvasti.",
+      know: "Luku kertoo uudet ajastukset ja epäonnistuneet ajot. Uuden ajastuksen saat pyytämällä agenttia.",
+      try: "Avaa Ajastukset",
+    },
+    SR02: {
+      name: "Ajastus",
+      lead: "Avaa ajastuksen toistuvuuden, ohjeen ja ajot.",
+      know: "Uusi-merkki pysyy, kunnes avaat ajastuksen. Se ajetaan ajallaan avaamattakin.",
+      try: "Avaa ajastus",
+    },
+    SR03: {
+      name: "Aja nyt",
+      lead: "Aloittaa ajon heti uutena keskusteluna.",
+      know: "Seuraava ajastettu ajo pysyy ennallaan. Ajo ei ala, jos edellinen on yhä käynnissä.",
+    },
+    SR04: {
+      name: "Keskeytä",
+      lead: "Lopettaa ajot, kunnes jatkat. Ajastus ja sen ajot säilyvät.",
+      know: "Jatka laskee seuraavan ajon siitä hetkestä; keskeytyksen aikaisia ajoja ei tehdä jälkikäteen.",
+    },
+    SR05: {
+      name: "Ajastuksen toiminnot",
+      lead: "Muuta keskustelussa, kopioi tunniste tai poista ajastus.",
+      try: "Avaa valikko",
+    },
+    SR06: {
+      name: "Milloin",
+      lead: "Toistuvuus ajastuksen omassa aikavyöhykkeessä ja seuraava ajo laitteesi ajassa.",
+    },
+    SR07: {
+      name: "Ajastimen viesti",
+      lead: "Ohje, jolla jokainen ajo alkaa. Agentti kirjoitti sen, kun ajastus tehtiin.",
+      know: "Ajon agentti ei näe keskustelua, jossa ajastus tehtiin, vaan vain tämän viestin.",
+    },
+    SR08: {
+      name: "Muuta keskustelussa",
+      lead: "Avaa keskustelun, jossa ajastus tehtiin, valmiilla luonnoksella.",
+      know: "Ohjetta, aikaa ja mallia muuttaa agentti, kun pyydät.",
+      try: "Avaa keskustelu",
+    },
+    SR09: {
+      name: "Ajot",
+      lead: "Jokainen ajo uusimmasta alkaen; ajo avaa oman keskustelunsa.",
+      know: "Väliin jäänyt ajo kertoo syyn ja sen ajon, joka tehtiin tilalle.",
+    },
+    SR10: {
+      name: "Avaa ajastus",
+      lead: "Avaa ajastuksen, jonka ajo tämä keskustelu on.",
+      try: "Avaa ajastus",
+    },
+    SR11: {
+      name: "Edellinen ajo",
+      lead: "Avaa saman ajastuksen edellisen ajon keskustelun.",
+      try: "Avaa edellinen ajo",
+    },
+    SR12: {
+      name: "Poista ajastus",
+      lead: "Poistaa ajastuksen vahvistuksen jälkeen. Sen ajot jäävät keskusteluiksi.",
+    },
     WK01: {
       name: "Herätykset",
       lead: "Näyttää seuraavan herätyksen ajan. +N laskee muut odottavat herätykset.",
@@ -2386,6 +2447,67 @@ export const explainModeText = catalog(
       page: "Settings page",
     },
     cards: {
+      SR01: {
+        name: "Schedules",
+        lead: "Opens the work agents do for you on a schedule.",
+        know: "The count shows new schedules and failed runs. To get a new schedule, ask an agent.",
+        try: "Open Schedules",
+      },
+      SR02: {
+        name: "Schedule",
+        lead: "Opens the schedule's cadence, prompt and runs.",
+        know: "The New badge stays until you open the schedule. It runs on time even unopened.",
+        try: "Open schedule",
+      },
+      SR03: {
+        name: "Run now",
+        lead: "Starts a run at once as a new conversation.",
+        know: "The next scheduled run stays as it was. No run starts while the previous one still goes.",
+      },
+      SR04: {
+        name: "Pause",
+        lead: "Stops the runs until you resume. The schedule and its runs are kept.",
+        know: "Resume counts the next run from that moment; runs due while paused are not made up.",
+      },
+      SR05: {
+        name: "Schedule actions",
+        lead: "Change in a conversation, copy the id or delete the schedule.",
+        try: "Open the menu",
+      },
+      SR06: {
+        name: "When",
+        lead: "The cadence in the schedule's own time zone and the next run in your device's time.",
+      },
+      SR07: {
+        name: "The Scheduler's message",
+        lead: "The prompt every run starts with. An agent wrote it when the schedule was made.",
+        know: "The run's agent does not see the conversation where the schedule was made, only this message.",
+      },
+      SR08: {
+        name: "Change in a conversation",
+        lead: "Opens the conversation where the schedule was made, with a draft ready.",
+        know: "The agent changes the prompt, time and model when you ask.",
+        try: "Open conversation",
+      },
+      SR09: {
+        name: "Runs",
+        lead: "Every run, newest first; a run opens its own conversation.",
+        know: "A skipped run says why and which run was made instead.",
+      },
+      SR10: {
+        name: "Open schedule",
+        lead: "Opens the schedule this conversation is a run of.",
+        try: "Open schedule",
+      },
+      SR11: {
+        name: "Previous run",
+        lead: "Opens the conversation of the same schedule's previous run.",
+        try: "Open previous run",
+      },
+      SR12: {
+        name: "Delete schedule",
+        lead: "Deletes the schedule after you confirm. Its runs stay as conversations.",
+      },
       WK01: {
         name: "Wakes",
         lead: "Shows the next wake’s time. +N counts the other pending wakes.",
