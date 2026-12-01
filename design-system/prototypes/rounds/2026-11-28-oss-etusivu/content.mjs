@@ -13,7 +13,9 @@ export const eyebrow = 'Open source (MIT) · self-hosted on Ubuntu 24.04 · pre-
 // The release line's caveat, said beside the line it qualifies.
 export const releaseNote = ['0.1 is a pre-release line, published as v0.1.N on', 'GitHub Releases', '. Formats and interfaces still change.'];
 export const hero = {
-  h1: 'Coding-grade agents on a server for you and your team',
+  h1: 'Coding agents on a server',
+  // Says who the coding agents are for; the h1 says what they are, in the words developers use.
+  sub: 'For everyone on your team',
   lede: 'Open Habitat runs on a Linux server you control. Every person on the team is a Linux user there, and their agents run as that user with a shell, files, Git and the programs installed on the server. People work with their agents in a browser tab, so nobody needs a terminal.',
 };
 

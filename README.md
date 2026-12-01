@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <strong>Coding-grade AI agents for your whole team. No terminal required.</strong><br/>
+  <strong>Coding agents on a server for everyone on your team. No terminal required.</strong><br/>
   Open Habitat gives everyone on your team a real coding agent with its own Linux account, in a browser tab.<br/>
   One person sets up one server. Everyone else signs in and gets to work, with nothing to install.
 </p>

@@ -32,10 +32,11 @@ const { chromium } = require('playwright');
 const outDir = path.resolve(process.argv[2] || path.join(site, 'public'));
 const file = (p) => pathToFileURL(path.join(site, p)).href;
 
-// The hero's headline and eyebrow, as the front page says them.
+// The hero's headline, the line under it and the eyebrow, as the front page says them.
 const { hero, eyebrow } = await import(pathToFileURL(path.join(landingRound, 'content.mjs')).href);
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const headline = esc(hero.h1);
+const sub = esc(hero.sub);
 
 const og = `<!doctype html>
 <html lang="en" data-theme="light">
@@ -60,6 +61,7 @@ const og = `<!doctype html>
     margin: 22px auto 0; max-width: 1060px; font-size: 62px; line-height: 1.04;
     letter-spacing: -0.03em; font-weight: 600; text-wrap: balance;
   }
+  .sub { margin: 8px 0 0; font-size: 34px; line-height: 1.15; font-weight: 500; letter-spacing: -0.02em; color: var(--ah-ink-2); }
   .eyebrow { margin: 16px 0 0; font-size: 22px; color: var(--ah-muted); letter-spacing: 0.01em; }
   /* The capture spans the full width: its background is a soft vignette, so
      a band colour beside it would show a seam. */
@@ -72,6 +74,7 @@ const og = `<!doctype html>
   <div class="head">
     <div class="brand">${mark('idle', 40)}<span>Open Habitat</span></div>
     <h1>${headline}</h1>
+    <p class="sub">${sub}</p>
     <p class="eyebrow">${esc(eyebrow)}</p>
   </div>
 </body>
