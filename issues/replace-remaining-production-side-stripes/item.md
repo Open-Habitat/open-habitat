@@ -2,12 +2,13 @@
 created: 2026-12-01
 updated: 2026-12-01
 type: improvement
-status: untriaged
+status: wontfix
 priority: normal
 provenance: other
 source_ref: taskfleet:01m8r3ke1j92wz6myj11768xfj/production-side-stripes
 originating_run: 01m8r3ke1j92wz6myj11768xfj
 originating_run_kind: spinoff
+closed: 2026-12-01
 ---
 
 # Replace the remaining side stripes in production
@@ -34,3 +35,9 @@ Remove each named exception in `scripts/side-stripes.mjs` as its replacement lan
 ### 2026-12-01T06:39:38Z · @jari
 
 (via conductor) Jari 1.12.2026: the multiplayer message keeps its author-colour stripe for now; prototype how the author is presented.
+
+## Resolution
+
+### 2026-12-01T06:45:44Z · @issuectl
+
+No mechanical side-stripe replacement campaign: decorative stripes remain discouraged as design guidance, while stripes that carry information are acceptable. Multiplayer author presentation is being prototyped separately.

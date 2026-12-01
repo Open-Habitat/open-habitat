@@ -39,17 +39,16 @@ kuuluvat kelluviin valikoihin, laatikoihin ja viimeisimpään vievään
 painikkeeseen. Kopiointi näkyy hiljaisena toimintona viestin tai koodilohkon
 yhteydessä.
 
-Värillistä reunaraitaa ei käytetä korostukseen, valintaan eikä tilaan: ei
-levennettyä `border-left`iä eikä `inset`-varjoa pinnan sivussa. Raita on
-tunnistettava maneeri, "vähän niin kuin emdash", eikä se kerro mitään, mitä
-kuvake, teksti tai pinta ei jo kerro. Se syntyy helposti, kun tarvitaan
-korostettu laatikko, joten sille on valmis vastaus: tila näkyy merkistä ja
-tekstistä, ja jos pinta tarvitsee lisäksi korostusta, se saa pehmeän taustan ja
-koko reunan ympäri 1 px:n tilan viivan (`--ah-*-line`). Epäonnistunut
-työkalurivi on reunoiltaan samanlainen kuin onnistunut. Neutraalit 1 px:n
-jakoviivat paneelien välissä, lainauksen harmaa viiva ja vuoron aikajana eivät
-ole korostusraitoja. Raitaa on jäljellä vanhassa koodissa ja vanhoissa
-kierroksissa; ne eivät ole malleja.
+Vältä koristeellista sivuraitaa, kuten levennettyä `border-left`iä tai
+`inset`-varjoa pinnan sivussa: se on helposti toistuva maneeri, jos kuvake,
+teksti tai pinta kertoo jo saman asian. Tila näkyy merkistä ja tekstistä,
+ja jos pinta tarvitsee lisäksi korostusta, suosi pehmeää taustaa ja koko
+reunan ympäri 1 px:n tilan viivaa (`--ah-*-line`). Tietoa kantava raita,
+kuten yhteisen keskustelun kirjoittajan väri, on kuitenkin sallittu;
+olennainen tieto ei silloinkaan saa jäädä pelkän värin varaan.
+Epäonnistunut työkalurivi on reunoiltaan samanlainen kuin onnistunut.
+Neutraalit 1 px:n jakoviivat paneelien välissä, lainauksen harmaa viiva ja
+vuoron aikajana eivät ole koristeellisia korostusraitoja.
 
 Käyttöliittymä on suomeksi ja englanniksi. Instrument Sans on ihmisen
 tekstille ja JetBrains Mono poluille, komennoille, repoille ja muille

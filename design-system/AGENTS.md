@@ -54,15 +54,6 @@ komponentti päättelisi host-tilaa itse, sovelluksessa olisi kaksi käsitystä
 siitä, mitä agentti tekee, ja ne eroaisivat juuri katkosten aikana, kun
 rehellisyys on tärkeintä.
 
-Värillistä sivuraitaa ei käytetä korostukseen, valintaan eikä tilaan. Sääntö,
-sen syy ja raidan tilalle tuleva ratkaisu ovat `design.md`:n osiossa Ilme ja
-luettavuus. Webin nopeat testit (`web/src/sideStripes.test.ts`) ja
-prototyyppien `check.mjs` hylkäävät levennetyn tai värillisen sivureunan ja
-terävän sivun inset-korostuksen, jotta raita ei palaudu huomaamatta; neutraalit
-1 px:n jakoviivat sallitaan, ja nimetyt poikkeukset perusteluineen ovat
-`scripts/side-stripes.mjs`:ssä. Tarkistus lukee lähdetekstiä, joten
-pseudo-elementillä maalattu tai ajon aikana koottu raita jää siltä näkemättä.
-
 ## Tokenit, ohjekortit ja fontit
 
 `styles.css` on ainoa linkitettävä sisääntulo, ja se tuo `tokens/`-hakemiston

@@ -50,3 +50,9 @@ so that design work stops producing such by-products.
 ### 2026-12-01T06:43:23Z · @jari
 
 (via conductor) Jari 1.12.2026: no side-stripe test at all; it is overkill, since there are cases where a stripe must be accepted. Remove the check; the design rule stays as guidance in design.md.
+
+## Comments
+
+### 2026-12-01T06:45:44Z · @agent
+
+Removing the shared side-stripe source check and its prototype hook; the design guidance now distinguishes decorative stripes from information-bearing author colour. The replacement campaign is closed as wontfix. Detailed verification is recorded in result.md.

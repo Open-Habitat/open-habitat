@@ -13,7 +13,6 @@
 // The default output directory is dist/check-<page>; it is emptied first.
 // Run from the repository root with PLAYWRIGHT_BROWSERS_PATH=$PWD/.cache/ms-playwright.
 import { checkPicker } from './picker-check.mjs';
-import { scanSources } from '../../scripts/side-stripes.mjs';
 import { existsSync, rmSync, mkdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,8 +25,6 @@ const all = (name) => args.flatMap((a, i) => a === name ? [args[i + 1]] : []);
 const page = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'));
 if (!page) { console.error('usage: node check.mjs <page.html> [--out <dir>] [--target <text>] [--click <selector>]... [--modes ...]'); process.exit(2); }
 const file = resolve(page);
-const stripes = scanSources(resolve(here, '../..'));
-if (stripes.length) throw new Error(`Side accent stripes are forbidden:\n${stripes.join('\n')}`);
 const out = resolve(opt('--out') ?? join(here, 'dist', `check-${basename(file, '.html')}`));
 const target = opt('--target'); const at = Number(opt('--at') ?? 1); const clicks = all('--click');
 const modes = (opt('--modes') ?? 'desk-light,desk-dark,phone-light').split(',');

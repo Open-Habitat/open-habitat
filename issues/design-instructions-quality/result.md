@@ -612,3 +612,50 @@ auktoriteettimuutoksia, joten riippumatonta `/llm-review`tä ei ajettu.
 - **`process.md`:n toteutuskuvausta ei karsittu.** Osio "Työkalujen
   nykytila" kuvaa koodin tilaa ja vanhenee sen mukana; se säilyi, koska
   tehtävä käski pitää tarkistetut faktat.
+
+## Side-stripe check removed
+
+Removed the Vitest entry, shared source scanner, its eight named production
+exceptions and scanner tests, and the shared prototype `check.mjs` hook.
+Removed the enforcement paragraphs from both design instruction files.
+`design.md` now discourages decorative stripes while allowing information-bearing
+stripes such as multiplayer author colour, without making colour the only cue.
+The replacement campaign is closed as `wontfix`; multiplayer author presentation
+is being prototyped separately. Production CSS and the formatter fix in
+`efe31dfe6` are unchanged.
+
+The deleted tests caught source-level coloured/widened side borders and sharp
+inset accents outside an exception list. That prohibition is intentionally no
+longer automated: visual design review applies the contextual guidance instead.
+No additional shared round build/check integration was present at the tested
+base `8ef96fcf7`. Historical report sections above describe superseded work.
+
+### Verification and review
+
+Tested the working diff on `8ef96fcf7`:
+
+- `timeout 240 ./scripts/test-focused.sh --area web` under `umask 077`: passed
+  formatting, type checks and all 273 test files / 2,332 tests.
+- `timeout 60 node --test design-system/prototypes/picker-check.test.mjs design-system/prototypes/view-theme.test.mjs`:
+  all four tests passed, including the Chromium picker check. The initial attempt
+  lacked web dependencies; installed them with `npm ci --prefix web` and reran.
+- `node --check design-system/prototypes/check.mjs`: passed.
+- `python3 scripts/validate-project-view.py`, `issuectl doctor --json` and
+  `git diff --check`: passed.
+- Repository search found no remaining shared scanner imports or enforcement
+  references outside historical issue text.
+
+Review: focused self-review of the complete diff and reference search. This
+removes tooling and adjusts design guidance, with no production rendering,
+session, contract, daemon-state or authorization changes; independent model
+review and product browser journeys were not warranted. No live verification,
+whole browser suite or clean gate was run. No test-server trial note is needed
+because the product UI is unchanged.
+
+### Decisions for later review
+
+- Kept round-specific visual assertions in existing prototype rounds: these
+  describe those particular proposals, not the shared enforcement added by
+  `8cc74b899`. Removing them too would change unrelated prototype checks.
+- Kept earlier issue result sections as history and recorded this reversal here,
+  rather than rewriting the evidence of the original implementation.

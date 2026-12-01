@@ -148,11 +148,6 @@ kokeillaan omilla ajoillaan (`--at`). Ohje on tiedoston alussa. `check.mjs`
 tyhjentää tuloshakemistonsa ennen ajoa, joten sille annetaan vain omaan
 tarkistukseen varattu hakemisto.
 
-`check.mjs` ajaa myös sivuraitakiellon (`../design.md`) samalla säännöllä
-kuin webin nopeat testit, lähteistä eikä rakennetusta sivusta. Yhteinen
-`lib/` ja uudet kierrokset tarkistetaan aina; `scripts/side-stripes.mjs`
-rajaa, mitkä vanhat päivätyt kierrokset ovat historiallisia poikkeuksia.
-
 ## Kun suunta valitaan
 
 Valitun suunnan säännöt ja piirtäjät siirretään `lib/`-tiedostoihin ilman
