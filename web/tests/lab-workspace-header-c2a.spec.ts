@@ -11,7 +11,7 @@ for (const width of [1280, 390]) {
         locale,
         reducedMotion: "reduce",
       });
-      test("@workspace-header-c2a opt-in, tile editing, action layout and Explain survive switching", async ({
+      test("@workspace-header-c2a default header supports tile editing, action layout and Explain", async ({
         page,
       }) => {
         test.setTimeout(60000);
@@ -34,24 +34,26 @@ for (const width of [1280, 390]) {
             })
           ).ok(),
         ).toBe(true);
+        // A saved opt-out must not restore the retired header.
+        if (locale === "en-US") {
+          const response = await page.request.put(
+            "/api/v1/account/preferences",
+            {
+              headers: {
+                Origin: new URL(page.url()).origin,
+                "X-Agent-Host-CSRF": session.csrf,
+              },
+              data: { experimental: { "workspace-header-c2a": false } },
+            },
+          );
+          expect(response.ok()).toBe(true);
+        }
         const model = await (await page.request.get("/api/v1/snapshot")).json();
         const ws = model.workspaces.find(
           (w: { name: string }) => w.name === "aurinkokello",
         );
         let route = `/workspaces/${ws.workspace_id}`;
         const header = page.getByTestId("workspace-strip");
-        const switchTo = async (value: "on" | "off") => {
-          await page.goto("/settings/experimental");
-          const choice = page.getByTestId(
-            "experimental-workspace-header-c2a-choice",
-          );
-          await choice.getByTestId(`segment-${value}`).click();
-          await expect(choice.getByTestId(`segment-${value}`)).toHaveAttribute(
-            "aria-pressed",
-            "true",
-          );
-          await page.goto(route);
-        };
         const capture = async (state: string) => {
           if (!process.env.OH_HEADER_CAPTURE) return;
           await mkdir(process.env.OH_HEADER_CAPTURE, { recursive: true });
@@ -62,10 +64,6 @@ for (const width of [1280, 390]) {
           );
         };
         await page.goto(route);
-        await expect(page.locator(".ah-workspace-page-head")).toBeVisible();
-        await expect(header.getByTestId("workspace-title")).toHaveCount(0);
-        await capture("off");
-        await switchTo("on");
         await expect(header.getByTestId("workspace-title")).toBeVisible();
         await expect(page.locator(".ah-workspace-page-head")).toHaveCount(0);
         await expect(page.getByTestId("workspace-title")).toHaveCount(1);
@@ -237,13 +235,9 @@ for (const width of [1280, 390]) {
         await header.getByTestId("new-worktree").click();
         await expect(page.getByTestId("message-input")).toBeVisible();
         await page.goto(route);
-        await switchTo("off");
-        await expect(page.locator(".ah-workspace-page-head")).toBeVisible();
-        await expect(header.getByTestId("workspace-title")).toHaveCount(0);
         await expect(page.getByTestId("workspace-title")).toHaveText(
           "Header layout example",
         );
-        await switchTo("on");
         await header.getByTestId("conversation-start").click();
         await expect(page.getByTestId("message-input")).toBeVisible();
       });

@@ -89,13 +89,8 @@ test("@attention-sound the strip is available without opting in and renames in p
   const strip = page.getByTestId("workspace-strip");
   await expect(strip).toBeVisible();
   await expect(page.getByTestId("rename-workspace")).toHaveCount(0);
-  // The icon editor lives in the strip only; the head shows the picture.
-  await expect(page.getByTestId("workspace-head-icon")).toBeVisible();
-  await expect(
-    page
-      .locator(".ah-workspace-page-head")
-      .getByTestId("workspace-icon-picker"),
-  ).toHaveCount(0);
+  // The composed header has exactly one icon editor.
+  await expect(page.getByTestId("workspace-icon-picker")).toHaveCount(1);
   await expect(strip.getByTestId("workspace-icon-picker")).toBeVisible();
 
   // Nimi edits in place: Esc cancels, Enter saves, and nothing moves.

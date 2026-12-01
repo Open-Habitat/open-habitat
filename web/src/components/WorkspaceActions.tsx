@@ -62,7 +62,6 @@ export function WorkspaceActions({
   onDelete,
   onNewWorktree,
   page = false,
-  c2a = false,
 }: {
   workspace: Workspace;
   onNew?: (id: string) => void;
@@ -76,7 +75,6 @@ export function WorkspaceActions({
   deleteRef?: RefObject<HTMLButtonElement | null>;
   onDelete?: () => void;
   page?: boolean;
-  c2a?: boolean;
 }) {
   const t = useText(workspaceActionsText);
   const hidden = workspace.visibility === "hidden";
@@ -86,15 +84,9 @@ export function WorkspaceActions({
       data-workspace-name={workspace.display_name ?? workspace.name}
       variant={page ? "primary" : "quiet"}
       size={page ? "row" : "inline"}
-      presentation={c2a ? undefined : "icon"}
+      presentation={page ? undefined : "icon"}
       className={
-        c2a
-          ? "ah-c2a-primary"
-          : page
-            ? "ah-workspace-plus"
-            : rail
-              ? "ah-workspace-more"
-              : "ah-home-more"
+        page ? "ah-c2a-primary" : rail ? "ah-workspace-more" : "ah-home-more"
       }
       data-testid={
         page ? "conversation-start" : `workspace-start-${workspace.name}`
@@ -106,11 +98,11 @@ export function WorkspaceActions({
       }
       isDisabled={!onNew || !!newReason}
       title={newReason || t.newConversation}
-      tooltip={c2a ? newReason || t.newConversation : undefined}
+      tooltip={page ? newReason || t.newConversation : undefined}
       onPress={() => onNew?.(workspace.workspace_id)}
     >
       <Icon name="plus" />
-      {c2a ? t.newConversation : null}
+      {page ? t.newConversation : null}
     </ControlButton>
   );
   const worktree =
@@ -118,17 +110,16 @@ export function WorkspaceActions({
       <ControlButton
         data-testid="new-worktree"
         size="row"
-        variant={c2a ? "secondary" : "quiet"}
-        presentation={c2a ? undefined : "icon"}
-        className={c2a ? "ah-c2a-worktree" : undefined}
+        variant="secondary"
+        className="ah-c2a-worktree"
         aria-label={t.newWorktreeIn(workspace.display_name ?? workspace.name)}
         title={newReason || t.newWorktreeHint}
-        tooltip={c2a ? newReason || t.newWorktreeHint : undefined}
+        tooltip={newReason || t.newWorktreeHint}
         isDisabled={!onNewWorktree || !!newReason}
         onPress={() => onNewWorktree?.(workspace.workspace_id)}
       >
         <Icon name="worktreeNew" />
-        {c2a ? <span>{t.newWorktree}</span> : null}
+        <span>{t.newWorktree}</span>
       </ControlButton>
     ) : null;
   const other = (
@@ -136,7 +127,7 @@ export function WorkspaceActions({
       <ControlButton
         data-testid="open-github"
         size="row"
-        variant={c2a ? "secondary" : "quiet"}
+        variant="secondary"
         presentation="icon"
         aria-label={t.openGitHub}
         title={github ? t.openGitHubRepo(github) : t.noOrigin}
@@ -154,30 +145,29 @@ export function WorkspaceActions({
       </ControlButton>
       <ControlButton
         size="row"
-        variant={c2a ? "secondary" : "quiet"}
+        variant="secondary"
         presentation="icon"
         data-testid={hidden ? "workspace-restore" : "workspace-archive"}
         aria-label={hidden ? t.restore : t.hide}
         title={
-          c2a && (!settingsAvailable || !onHide || hidePending)
+          !settingsAvailable || !onHide || hidePending
             ? t.changesUnavailable
             : hidden
               ? t.restoreHint
               : t.hideHint
         }
-        aria-pressed={c2a ? undefined : hidden}
         isDisabled={!settingsAvailable || !onHide || hidePending}
         onPress={onHide}
       >
         <Icon name={hidden ? "eye" : "eyeOff"} />
       </ControlButton>
-      {c2a ? <span className="ah-c2a-delete-gap" aria-hidden="true" /> : null}
+      <span className="ah-c2a-delete-gap" aria-hidden="true" />
       <ControlButton
         data-testid="delete-workspace"
         size="row"
         ref={deleteRef}
-        variant={c2a ? "secondary" : "danger-subtle"}
-        className={c2a ? "ah-c2a-delete" : undefined}
+        variant="secondary"
+        className="ah-c2a-delete"
         presentation="icon"
         aria-label={t.delete}
         title={onDelete && settingsAvailable ? t.delete : t.deleteUnavailable}
@@ -193,38 +183,23 @@ export function WorkspaceActions({
     <div
       data-testid={page ? "workspace-actions" : undefined}
       className={
-        c2a
+        page
           ? "ah-c2a-actions"
-          : page
-            ? "ah-workspace-icon-row"
-            : rail
-              ? "ah-rail-workspace-actions"
-              : "ah-home-actions"
+          : rail
+            ? "ah-rail-workspace-actions"
+            : "ah-home-actions"
       }
       role="group"
       aria-label={page ? t.group : undefined}
     >
-      {c2a ? (
+      {page ? (
         <>
           {start}
           {worktree}
           <div className="ah-c2a-icons">{other}</div>
         </>
       ) : (
-        <>
-          {page ? (
-            <>
-              <WorkspacePathCopy path={workspace.path} />
-              {other}
-              <span
-                className="ah-workspace-action-divider"
-                aria-hidden="true"
-              />
-              {worktree}
-            </>
-          ) : null}
-          {start}
-        </>
+        start
       )}
     </div>
   );

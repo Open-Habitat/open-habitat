@@ -29,7 +29,6 @@ const fi = {
   iconSource: "Kuvake:",
   hidden: "Piilotettu · tiedostot ja keskustelut säilyvät ·",
   hiddenNotice: "Piilotettu",
-  restore: "Palauta",
   hiddenRail:
     "Tiedostot ja keskustelut säilyvät. Löydät sen sivupalkin lopusta, Piilotetut-ryhmästä.",
   repoLogo: "Repon logo",
@@ -85,7 +84,6 @@ export const workspacePageText = catalog(fi, {
   iconSource: "Icon:",
   hidden: "Hidden · files and conversations are kept ·",
   hiddenNotice: "Hidden",
-  restore: "Restore",
   hiddenRail:
     "Files and conversations are kept. You find it at the end of the sidebar, in the Hidden group.",
   repoLogo: "Repository logo",

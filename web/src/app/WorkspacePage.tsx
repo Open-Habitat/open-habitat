@@ -21,10 +21,7 @@ import {
   WorkspacePathCopy,
 } from "../components/WorkspaceActions";
 import { WorkspaceGitLayer } from "../components/WorkspaceGitLayer";
-import {
-  WorkspaceIcon,
-  type WorkspaceIconModel,
-} from "../components/WorkspaceIcon";
+import type { WorkspaceIconModel } from "../components/WorkspaceIcon";
 import { WorkspaceIconPicker } from "../components/WorkspaceIconPicker";
 import { WorkspaceIconSuggestions } from "../components/WorkspaceIconSuggestions";
 import { type IconFrom, WorkspaceStrip } from "../components/WorkspaceStrip";
@@ -33,7 +30,6 @@ import { liveText } from "../i18n";
 import { workspacePageText } from "../text/workspacePage";
 import {
   chooseWorkspaceSound,
-  useExperimentalFeature,
   useSessionPreferences,
 } from "./accountPreferences";
 import { playSound } from "./attentionSound";
@@ -199,7 +195,6 @@ export function WorkspacePage({
   onRestoreConversation?: (id: string) => Promise<boolean>;
 }) {
   const navigate = useNavigate();
-  const c2a = useExperimentalFeature("workspace-header-c2a");
   const archiveAction = useCardArchiveAction(onArchive);
   const metadata = useConversationMetadata(store);
   const decorated = conversations.map((c) => ({
@@ -355,7 +350,6 @@ export function WorkspacePage({
   const actions = (
     <WorkspaceActions
       page
-      c2a={c2a}
       workspace={workspace}
       onNew={onNew}
       onNewWorktree={onNewWorktree}
@@ -371,60 +365,15 @@ export function WorkspacePage({
     />
   );
   return (
-    <div className="ah-workspace-page" data-header-c2a={c2a || undefined}>
-      {c2a ? null : (
-        <header className="ah-workspace-page-head">
-          {icon ? (
-            <span
-              className="ah-workspace-head-icon"
-              data-testid="workspace-head-icon"
-            >
-              <WorkspaceIcon
-                icon={iconPicker(icon, workspace, iconWrite.pending).icon}
-                size="l"
-              />
-            </span>
-          ) : (
-            iconPickerElement
-          )}
-          <div className="ah-workspace-page-title">
-            <h1 data-testid="workspace-title" tabIndex={-1}>
-              {workspace.display_name ?? workspace.name}
-            </h1>
-            <p data-testid="workspace-path">
-              <code title={workspace.path}>{displayPath}</code>
-            </p>
-            {hidden ? (
-              <span className="ah-workspace-hidden">
-                {txt.hidden}{" "}
-                <ControlButton
-                  variant="quiet"
-                  size="inline"
-                  isDisabled={
-                    !onVisibility ||
-                    !csrf ||
-                    workspace.mutation_state !== "allowed"
-                  }
-                  onPress={() => archive(false)}
-                >
-                  {txt.restore}
-                </ControlButton>
-              </span>
-            ) : null}
-          </div>
-          {actions}
-        </header>
-      )}
+    <div className="ah-workspace-page">
       <WorkspaceStrip
         headingPath={
-          c2a ? (
-            <div className="ws-heading-path" data-testid="workspace-path">
-              <code title={workspace.path}>{displayPath}</code>
-              <WorkspacePathCopy path={workspace.path} inline />
-            </div>
-          ) : undefined
+          <div className="ws-heading-path" data-testid="workspace-path">
+            <code title={workspace.path}>{displayPath}</code>
+            <WorkspacePathCopy path={workspace.path} inline />
+          </div>
         }
-        actions={c2a ? actions : undefined}
+        actions={actions}
         workspaceId={workspace.workspace_id}
         icon={iconPickerElement}
         iconFrom={
@@ -464,7 +413,7 @@ export function WorkspacePage({
         }
         onPreview={(id, where) => playSound(id, sound.length, where)}
       />
-      {c2a && hidden ? (
+      {hidden ? (
         <span className="ah-workspace-hidden">{txt.hidden}</span>
       ) : null}
       {csrf && onDeleted && deleteOpen ? (

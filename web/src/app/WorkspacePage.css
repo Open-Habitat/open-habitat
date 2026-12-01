@@ -7,38 +7,6 @@
   container-type: inline-size;
   margin: 0 auto var(--ah-s6);
 }
-.ah-workspace-page-head {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--ah-s3);
-}
-.ah-workspace-page-title {
-  flex: 1;
-  min-width: 0;
-}
-/* With the settings strip (attention-sound) the head's icon
-   is a picture only: the strip is where it changes. */
-.ah-workspace-head-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  padding: 3px;
-  margin-top: -2px;
-}
-.ah-workspace-page-title h1 {
-  margin: 0 0 4px;
-  font: 600 21px / 1.25 var(--ah-mono);
-  overflow-wrap: anywhere;
-}
-.ah-workspace-page-title p {
-  margin: 0;
-  color: var(--ah-muted);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-.ah-workspace-page-title .ah-workspace-icon-source {
-  margin-top: 4px;
-}
 .ah-workspace-icon-source code {
   color: var(--ah-ink-2);
   font-size: 11.5px;
@@ -179,26 +147,6 @@
   color: var(--ah-muted);
 }
 
-/* A packed row of icon actions: neighbours keep --ah-control-gap so their
-   focus rings never touch (focus rule). */
-.ah-workspace-icon-row {
-  display: flex;
-  align-items: center;
-  gap: var(--ah-control-gap);
-  flex: none;
-}
-.ah-workspace-icon-row button {
-  --i-fg: var(--ah-muted);
-}
-.ah-workspace-icon-row button[aria-pressed="true"] {
-  background: var(--ah-accent-soft);
-  color: var(--ah-accent-ink);
-}
-.ah-workspace-action-divider {
-  width: 1px;
-  height: 20px;
-  background: var(--ah-line);
-}
 .ah-workspace-hidden {
   display: inline-flex;
   align-items: center;
@@ -212,19 +160,6 @@
 @container (max-width: 760px) {
   .ah-home-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .ah-workspace-page-head {
-    flex-wrap: wrap;
-  }
-  .ah-workspace-page-title h1 {
-    font-size: 18px;
-  }
-  .ah-workspace-icon-row {
-    flex-basis: 100%;
-  }
-  .ah-workspace-action-divider {
-    flex: 1;
-    visibility: hidden;
   }
 }
 .ah-workspace-git {
@@ -254,12 +189,4 @@
     inset: calc(-1 * var(--ah-s5)) calc(-1 * var(--ah-s6)) -1px;
     background: var(--ah-bg);
   }
-}
-.ah-workspace-icon-row .ah-workspace-plus {
-  --i-fg: var(--ah-on-accent);
-}
-.ah-workspace-icon-row button:disabled {
-  border-color: transparent;
-  background: transparent;
-  opacity: 0.45;
 }

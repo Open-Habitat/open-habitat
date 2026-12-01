@@ -253,7 +253,7 @@ function NameBox({
   name: string;
   folder: string;
   onRename?: (display: string) => void;
-  headingPath?: ReactNode;
+  headingPath: ReactNode;
 }) {
   const t = useText(attentionSoundText);
   const [editing, setEditing] = useState(false);
@@ -279,7 +279,7 @@ function NameBox({
   const display = (
     <Button
       ref={button}
-      className={headingPath ? "ws-heading-button" : "ws-item ws-flat"}
+      className="ws-heading-button"
       data-testid="strip-name"
       aria-label={t.nameLabel(name)}
       isDisabled={!onRename}
@@ -288,12 +288,6 @@ function NameBox({
         setEditing(true);
       }}
     >
-      {headingPath ? null : (
-        <span className="ws-label">
-          <Icon name="pencil" />
-          {t.stripName}
-        </span>
-      )}
       <span className="ws-box">
         <span className="ws-name" title={name} data-testid="strip-name-value">
           {name}
@@ -304,9 +298,7 @@ function NameBox({
   const editor = (
     // biome-ignore lint/a11y/noNoninteractiveElementInteractions: focus leaving the field and its buttons saves, as a rename in a file manager does
     <form
-      className={
-        headingPath ? "ws-name-form" : "ws-item ws-flat ws-name-editing"
-      }
+      className="ws-name-form"
       data-testid="strip-name"
       data-editing=""
       onSubmit={(event) => {
@@ -372,7 +364,6 @@ function NameBox({
       </span>
     </form>
   );
-  if (!headingPath) return editing ? editor : display;
   return (
     <div
       className="ws-item ws-flat ws-header-name"
@@ -398,14 +389,8 @@ function NameBox({
   );
 }
 
-/**
- * The workspace's settings strip under its head (attention-sound,
- * A Yksi rivi, Jari 21.11.2026): Kuvake and Ääni as squares,
- * Nimi as a wider box, one row of one height. The kind of a button, never
- * its value, sets its size, so a new choice moves nothing. While it shows,
- * it is the one place to change the icon and the name: the head's own icon
- * button and rename pencil step aside.
- */
+/** The workspace header keeps icon, name and sound editing together.
+ * Button sizes follow their kind, not their value, so choices move nothing. */
 export function WorkspaceStrip({
   workspaceId,
   icon,
@@ -423,8 +408,8 @@ export function WorkspaceStrip({
   headingPath,
   actions,
 }: {
-  headingPath?: ReactNode;
-  actions?: ReactNode;
+  headingPath: ReactNode;
+  actions: ReactNode;
   workspaceId: string;
   /** The real icon editor, its trigger stretched over the square. */
   icon?: ReactNode;
@@ -447,7 +432,7 @@ export function WorkspaceStrip({
   const [open, setOpen] = useState(false);
   return (
     <section
-      className={headingPath ? "ws-strip ws-header-c2a" : "ws-strip"}
+      className="ws-strip ws-header-c2a"
       data-testid="workspace-strip"
       aria-label={t.strip}
     >

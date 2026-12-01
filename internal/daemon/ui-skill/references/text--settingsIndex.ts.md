@@ -356,10 +356,6 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Conversation row movement",
         desc: "A conversation's row slides into its new section when its state changes.",
       },
-      "workspace-header-c2a": {
-        label: "Workspace header: tiles and buttons",
-        desc: "The workspace icon and name as one header, with small action buttons beside the tiles.",
-      },
       "reply-to-message": {
         label: "Reply to an agent message",
         desc: "Reply to an earlier agent message; the agent gets the quote with it.",

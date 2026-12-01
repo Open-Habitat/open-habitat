@@ -781,21 +781,6 @@ export const settingsSections = [
         desc: "Keskustelun rivi liukuu uuteen osioonsa, kun sen tila muuttuu.",
       },
       {
-        id: "workspace-header-c2a",
-        label: "Työtilan yläosa: laatat ja painikkeet",
-        kw: [
-          "työtila",
-          "workspace",
-          "yläosa",
-          "header",
-          "laatat",
-          "tiles",
-          "painikkeet",
-          "buttons",
-        ],
-        desc: "Työtilan kuvake ja nimi yhtenä yläosana, toiminnot pieninä painikkeina laattojen vieressä.",
-      },
-      {
         id: "reply-to-message",
         label: "Vastaa agentin viestiin",
         kw: [

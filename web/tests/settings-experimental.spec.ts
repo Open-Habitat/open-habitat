@@ -14,7 +14,6 @@ const features = [
   "own-machines-ssh-config",
   "sounds-active-device",
   "rail-state-motion",
-  "workspace-header-c2a",
   "reply-to-message",
   "conversation-times",
   "agent-agent-messages",
@@ -22,6 +21,7 @@ const features = [
   "model-picker-one-list",
 ];
 const retired = [
+  "workspace-header-c2a",
   "agent-instructions",
   "attention-sound",
   "adaptive-rail",
@@ -68,7 +68,11 @@ test("@settings-experimental only remaining experiments have switches; saved ret
         Origin: new URL(page.url()).origin,
         "X-Agent-Host-CSRF": session.csrf,
       },
-      data: { experimental: { [id]: id !== "adaptive-rail" } },
+      data: {
+        experimental: {
+          [id]: !["adaptive-rail", "workspace-header-c2a"].includes(id),
+        },
+      },
     });
     expect(response.ok()).toBe(true);
   }
