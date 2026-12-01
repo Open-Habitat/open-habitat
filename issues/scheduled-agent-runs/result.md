@@ -247,6 +247,78 @@ Kysymykset Jarille:
 3. Kierroksen 2 avoimet kysymykset (ei Vaarallisten toimintojen kytkintä,
    `schedules.json`) on päätetty 29.11.; tämä kierros ei muuta niitä.
 
+## Kierros 5
+
+Jarin päätös 1.12.2026: kierroksen 4 suunta 2, *Avattavat*, on hyvä, mutta
+ohjelohkon sivuraita on `design-system/design.md`:n vastainen. Tämä kierros
+pitää Avattavat-sivun ennallaan: lista vasemmalla, toistuvuus isolla,
+seuraava ajo, ohje kokonaan, *Muuta ohjetta tai aikaa keskustelussa* ja
+kolme suljettua osiota (*Ajot*, *Alkuperä*, *Asetukset ja rajat*)
+yhteenvetoineen. Oikean yläkulman ⋯ on edelleen tuotannon ikoni-`Menu`.
+Prototyyppi:
+`design-system/prototypes/rounds/2026-12-01-ajastetut-ajot-5/` (rakennus ja
+tarkistus sen `NOTES.md`:ssä; `dist/` ei ole versionhallinnassa).
+Tarkistuksen kuvat: `/var/tmp/agent-keep/scheduled-agent-runs/round-5-check/`.
+
+**Akseli: kuinka paljon pintaa ohje ja aika saavat**, ja kukin suunta
+käyttää siihen pintaan kuuluvaa tuotannon avattavaa.
+
+- **1 · Kortti**: aika, ohje ja avattavat ovat yksi asetuskortti
+  (`Settings.css`:n `s-card`), jonka rivit erottaa kortin oma 1 px viiva;
+  avattavat ovat tuotannon `Disclosure` kortin riveinä.
+- **2 · Viestinä**: ohje näkyy tuotannon `UserMessage`-kuplana, samana kuin
+  jokainen ajo alkaa ("Jokainen ajo alkaa tällä viestillä"); avattavat ovat
+  natiivi `<details>` tuotannon nuolella kuten *Valmiit* ja *Arkisto*.
+- **3 · Teksti**: ei pintaa, vaan pienet otsikot *Milloin* ja *Mitä agentti
+  tekee*, ja niiden alla aika isolla ja ohje lukutekstinä; avattavat ovat
+  tuotannon `Disclosure` sellaisenaan.
+
+Suositus on 3: ohje on tekstiä, ja otsikko ja leipäteksti kantavat sen ilman
+laatikkoa, joka pitäisi taas erottaa jotenkin. Avattavat ovat silloin
+tuotannon komponentti ilman kierroksen omia sääntöjä. 1 on jäsennellyin,
+mutta ohje näyttää siinä asetukselta. 2 kertoo parhaiten, mitä agentti
+oikeasti saa, mutta kupla on keskustelun pinta hallintasivun keskellä, ja
+sen "Sinä" on vähän harhaanjohtava, koska ohjeen kirjoitti agentti.
+
+`design.md`:n säännöt, joita kierros noudattaa:
+
+- *Ilme ja luettavuus*: ei värillistä reunaraitaa eikä levennettyä
+  `border-left`iä tai `inset`-varjoa. Pinnalla on joko koko reunan 1 px:n
+  viiva (kortti, kupla) tai ei pintaa lainkaan. `check.mjs` hylkää raidan
+  listasta ja ajastuksen tiedoista. Paneelien välinen neutraali 1 px:n
+  jakoviiva säilyy, koska sääntö sallii sen nimenomaisesti.
+- *Ilme ja luettavuus*: hiljainen oletustila. Toiminnoista mikään ei ole
+  ensisijainen, ja *Aja nyt*, *Keskeytä* ja ⋯ ovat toissijaisia, eikä
+  korostus tule pinnasta vaan koosta (toistuvuus ja ohje ovat sivun
+  suurimmat tekstit).
+- *Ilme ja luettavuus*: Instrument Sans ihmisen tekstille ja JetBrains
+  Mono tunnisteille (`kirjasto-api`, `npm outdated`, `sch_…`) sellaisinaan.
+- *Tilat*: tila näkyy merkistä ja tekstistä (otsikon ja rivin merkki).
+  Uuden ajastuksen rivi ei enää saa aksenttireunaa, koska *Uusi*-merkki
+  kertoo sen.
+- *Tilat*: nykyinen navigaatiokohde erottuu neutraalilla pinnalla. Listan
+  valittu ajastus käyttää nyt `--ah-current`-pintaa aksentin sijaan.
+- *Painikkeet*: kaikki painikkeet ovat `ControlButton` roolin mukaisessa
+  koossa. ⋯ on ikonipainike toissijaisella pinnalla nimettyjen painikkeiden
+  vieressä, ja *Poista…* on valikon viimeinen ja punainen.
+- *Painikkeet*: natiivit avattavat saavat sivupalkin nuolen selaimen kolmion
+  sijaan (suunta 2).
+- *Ilme ja luettavuus*: lainauksen harmaa viiva olisi sallittu, mutta
+  henkilön pyyntö *Alkuperä*-kohdassa on nyt lainausmerkeissä ilman viivaa,
+  ettei sitäkään lueta raidaksi.
+- Toimii työpöydällä ja puhelimessa, vaaleana ja tummana. Vähennetty liike
+  pysäyttää käynnissä olevan ajon pulssin.
+
+Näkymä olettaa hostilta saman kuin kierros 4.
+
+Kysymykset Jarille:
+
+1. Mikä suunnista, 1, 2 vai 3, esittää ohjeen ja ajan parhaiten?
+2. Jos 2: pitäisikö kuplan puhujan olla "Sinä" (kuten ajon keskustelussa nyt
+   on) vai esimerkiksi "Ajastus", koska ohjeen kirjoitti agentti?
+3. Onko sivu nyt valmis speksiksi, kun suunta on valittu? Silloin seuraava
+   askel on toteutus.
+
 ## Decisions for later review
 
 - **Agent creation is an ordinary capability, no Vaaralliset toiminnot
@@ -314,3 +386,13 @@ Kysymykset Jarille:
   creating conversation. Alternative: only the link. Why: it says in the
   person's own words why the schedule exists; it is read from the native
   conversation, not stored again.
+- **Round 5's axis is how much surface the prompt gets, with the matching
+  production disclosure per direction.** Alternative: keep one disclosure
+  style and vary only the prompt block. Why: Jari asked for both
+  questions; tying them keeps three whole, shippable pages rather than
+  combinations.
+- **Round 5 also removes round 4's other departures from design.md**: the
+  accent on the selected list row (now the neutral current surface), the
+  accent border on a new schedule's row (the *Uusi* badge says it) and the
+  quote line on the person's request. Why: same rule family as the stripe;
+  leaving them would invite the same correction next round.
