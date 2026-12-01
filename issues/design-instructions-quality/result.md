@@ -659,3 +659,131 @@ because the product UI is unchanged.
   `8cc74b899`. Removing them too would change unrelated prototype checks.
 - Kept earlier issue result sections as history and recorded this reversal here,
   rather than rewriting the evidence of the original implementation.
+
+## Pinnat ja huomautukset, kierros 1
+
+Kierros `design-system/prototypes/rounds/2026-12-01-pinnat-ja-huomautukset-1/`
+on esittely eikä valinta kolmen asettelun välillä, joten siinä ei ole
+valitsinta. Sivulla on yksi näkymä: kymmenen ryhmää käyttötarkoituksen mukaan,
+vasemmalla tuotannon nykyiset variantit ja oikealla ehdotettu `Surface` tai
+`Callout` samalla sisällöllä. Rakennus: `node build.mjs` kierroshakemistossa,
+ja tulos menee `design-system/prototypes/dist/2026-12-01-pinnat-ja-huomautukset-1/offline.html`.
+
+- **Nyt** (vasen palsta): tuotannon oma CSS tuodaan sellaisenaan, näytteet
+  käyttävät tuotannon luokkanimiä (ja säännön tarvitsemia vanhempia), ja
+  `WarningBanner` ja `InlineNotice` ovat tuotannon komponentit. Jokaisen alla
+  ovat tiedosto ja luokka sekä selaimen mittaama pohja, reuna, kulma, täyte ja
+  varjo token-niminä.
+- **Ehdotus** (oikea palsta): `Surface` (taso card, sunken tai floating;
+  täyte card, row tai none; tila selected tai attention) ja `Callout` (sävy
+  neutral, info, ok, warning tai danger: pehmeä pohja, koko reunan 1 px:n
+  sävyviiva, pyöreä merkki, enintään yksi toiminto).
+
+### Yhteenveto (sivun omat mittaukset)
+
+72 näytettä, joista 58 on keskenään erilaisia. Ehdotuksen jälkeen niitä on 12,
+kahdesta komponentista. 18 näytettä ei sovi ehdotukseen (alla), ja kolmessa on
+sivuraita tai inset-varjolla piirretty reuna.
+
+| Mikä katoaa | Nyt (ehdotukseen sopivat) | Ehdotus |
+| --- | --- | --- |
+| Pohjat | 8 (myös `bg` ja ei pohjaa) | 7 (yksi uusi: varoituksen pehmeä pohja) |
+| Reunat | 12 (accent, err, ok ja currentColor täysvärisinä, sekä ei reunaa) | 7, kaikki `*-line`-tokeneita |
+| Kulmat | 3 (0, 8, 10) | 2 (8 huomautukselle ja upotetulle, 10 kortille) |
+| Täytteet | 16 | 4 (0, 6/9, 9/12, 12/14) |
+| Varjot | 4 (float, menu, dialog, ei) | 2 (float kelluvalle, ei) |
+
+Ryhmittäin: asetuskortti 8 → 2, sisältökortti 10 → 1, upotettu 5 → 1,
+kelluva 5 → 1, valittu ja huomiota vaativa 6 → 2, tiedote 13 → 3,
+varoitus 7 → 1, virhe 10 → 1, onnistui 4 → 1, tyhjä 4 → 1.
+
+Mitä erot ovat nyt: seitsemän asetuskortin luokkaa on sama `.s-card` eri
+täytteellä; `.ob-notice` ja `.sk-notice` ovat sama sääntö kahdesti; virhe on
+viittä eri laatikkoa (reuna `err-line`, `err` tai currentColor, pohja
+`err-soft`, `surface-2`, `surface` tai ei mitään); varoitusta ei ole omana
+sävynään, vaan se on vuoron väri, virheen väri tai harmaa, eikä yhteisessä
+`WarningBanner`issa ole varoitussävyä lainkaan.
+
+### Mikä ei sovi ehdotukseen (merkitty sivulla)
+
+- **Raidat ja tuplareunat:** `.sb-card[data-state=control]` (`inset 3px 0 0`,
+  koristeellinen raita, jota design.md neuvoo välttämään; ehdotuksessa attention ja ohjaus merkistä ja sanasta),
+  `.ws-card[data-checked]` (1 px:n reuna ja 1 px:n inset-varjo),
+  `.ah-yaml-card` (reuna pelkkänä inset-varjona).
+- **Eivät ole Surface tai Callout:** kuvake ja teksti ilman laatikkoa
+  (`.si-warn`, `.ap-warn`, `.ws-warn`, `.mo-problem`, `.ah-clone-problem`)
+  kuuluvat tilariviin tai kentän virheeseen (selvityksen ehdotus 6); pillerit
+  (`.ar-warn`, `.sb-canvas-hint`, `.sb-ime-note`) ovat siruja tai vihjeitä;
+  `.ah-editor-workspace-warning` on paneelin yläreunan nauha
+  (`WarningBanner`in page-sijoitus); keskustelun kupla (`.ah-agent-letter`) on
+  Agentin vuoron esityskieltä; käyttöönoton kehyksen `.card` on sivun runko.
+- **Merkitys muuttuu:** `.rk-warn` ja `.ig-warn` ovat varoituksia virheen
+  sävyssä, `.ah-link-card` nostaa reunan aksenttiin ilman tilaa ja
+  `.ah-trash-empty` käyttää katkoviivaa, jonka design.md varaa epävarmalle ja
+  vain luku -tilalle.
+- Sivun lopussa ovat haun osumat, jotka eivät ole kortteja eivätkä
+  huomautuksia (kontrollien osat, QR-pohja, reunattomat paneelit, sirut,
+  tallennusmittarin rajaviiva, sivun yläreunan nauhat).
+
+### Suositus
+
+Ota `Surface` ja `Callout` käyttöön tällaisinaan. Ne kattavat kaikki 54 ehdotukseen sopivaa
+näytettä ilman näkyvää menetystä: sama sisältö näyttää
+oikeassa palstassa samalta, ja vain sattumanvaraiset erot (täytteet, kulmat,
+täysväriset reunat) katoavat. `WarningBanner` jää yläreunan ja kirjoituskentän
+yllä olevaksi varoitukseksi, ja sen sisältö voisi käyttää `Callout`in sävyjä,
+jolloin varoitussävy tulee sinnekin.
+
+### Kysymykset Jarille
+
+1. **Varoituksen sävy.** Tokeneissa ei ole `--ah-turn-soft`ia. Ehdotus
+   sekoittaa pohjan (`turn` 9 % `surface`n päällä). Lisätäänkö token, vai
+   jääkö varoitus harmaalle pohjalle `turn-line`-reunalla kuten nykyinen
+   `InlineNotice`?
+2. **Valittu kortti.** Ehdotuksessa valittu on `accent-line`-reuna ja
+   `accent-soft`-pohja, eikä reunaa enää tuplata. design.md:n mukaan nykyinen
+   navigaatiokohde erottuu neutraalilla pinnalla. Onko valintakortti (kuten
+   työtilan valinta) eri asia kuin navigaatiokohde, vai pitäisikö sekin olla
+   neutraali?
+3. **Huomio ilman pohjaa.** Attention on vain `accent-line`-reuna. Riittääkö
+   se, vai tarvitseeko huomiota vaativa kortti (uusi vastaus, kysymys) myös
+   merkin?
+4. **Upotetun pinnan pohja.** Ehdotus yhdistää `sunken`, `surface-2` ja
+   `surface` yhdeksi `sunken`iksi. Hyväksytkö, että esimerkiksi
+   tallennuksen erittely ja tiivistyksen ilmoitus tummenevat hieman?
+5. **Tyhjä tila.** Roskakorin katkoviiva poistuu, ja tyhjä tila on upotettu
+   pinta tai pelkkä teksti. Vai jätetäänkö tyhjä tila omaan EmptyState-kierrokseensa
+   (selvityksen ehdotus 8)?
+
+### Tarkistukset ja evidenssi
+
+`node check.mjs <offline.html> <out>` meni läpi Päivässä ja Yössä leveydillä
+1440 ja 390 (135 tarkistusta): ylärivit, yhteenvedon luvut ja viisi riviä,
+kymmenen ryhmää näytteineen, jokaisella näytteellä mittausrivi ja tiedosto,
+ehdotuksessa ei raitaa eikä inset-reunaa, teeman vaihto, ei vaakavieritystä,
+ei ulkoisia pyyntöjä ja konsoli puhdas. Kuvakaappaukset ovat versionhallinnan ulkopuolella:
+`/var/tmp/agent-keep/design-instructions-quality/pinnat-1/`.
+Tuotantokoodi ei muuttunut.
+
+### Decisions for later review (pinnat 1)
+
+- **Ei valitsinta.** Vaihtoehtona oli pakottaa kaksi "suuntaa" (nyt ja
+  ehdotus) valitsimen taakse. Toimeksianto pyysi rinnakkaisesitystä, ja
+  valitsin piilottaisi juuri sen vertailun, joten `check.mjs` ei aja
+  valitsintarkistusta.
+- **Näytteet tuotannon CSS:stä eivätkä tuotantokomponenteista.** Vaihtoehtona
+  oli renderöidä jokainen tuotantokomponentti tiloineen. Useimmat tarvitsevat
+  host-dataa ja kontekstia; laatikon ulkonäön ratkaisee CSS, joten näyte
+  käyttää tuotannon luokkia sellaisinaan. Kaksi yhteistä komponenttia
+  (`WarningBanner`, `InlineNotice`) ovat aitoja.
+- **Mittaus ajonaikana.** Luvut lasketaan sivulla `getComputedStyle`illa
+  eikä kirjoiteta käsin, jotta ne eivät eroa näytteistä. `inventory.mjs`
+  listaa tuotannon laatikon piirtävät säännöt (41 kortti- ja 62
+  huomautussääntöä), joista näytteet on valittu; saman säännön toistot ja
+  tilat on yhdistetty.
+- **Ryhmittely.** Toimeksiannon esimerkkiryhmien lisäksi upotettu, kelluva
+  ja onnistui ovat omia ryhmiään, koska niiden pinnat eroavat
+  käyttötarkoitukseltaan.
+- **Täytteet.** Ehdotuksessa on kolme täytettä (card 12/14, row 6/9, none)
+  ja huomautukselle 9/12, koska selvitys totesi, että nykyiset erot ovat
+  osin tarkoituksellisia eikä yksi arvo riitä.
