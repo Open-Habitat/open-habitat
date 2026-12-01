@@ -787,3 +787,59 @@ Tuotantokoodi ei muuttunut.
 - **Täytteet.** Ehdotuksessa on kolme täytettä (card 12/14, row 6/9, none)
   ja huomautukselle 9/12, koska selvitys totesi, että nykyiset erot ovat
   osin tarkoituksellisia eikä yksi arvo riitä.
+
+## Katkaisukohtien tutkimus
+
+Raportti: `issues/design-instructions-quality/breakpoints.md`.
+Lähtörevisio `7372bc485`. Tuotantokoodi, designpäätökset ja issuen tila eivät
+muuttuneet. Suositus on säilyttää 800px kehykselle, nimetä 600px
+korkeusraja ja käyttää sisältöpalstan 520/760px sääntöjä siellä, missä sisältö
+ne perustelee. Paneelit tarvitsevat omasta tilastaan johdetun ehdon; nykyiset
+mitoitustavoitteet ovat näkymälle 320 + 360px ja editorille 560 + 320px.
+
+Raportti vertaa neljän pyydetyn issuen aiempaa ajattelua nykykoodiin.
+Oleellinen ero: vanha 80rem/two-row-otsakeratkaisu on korvattu mitatulla
+lyhentämisellä; sitä ei ehdoteta takaisin. Liitteessä ovat kaikki 185
+mediakyselyn ja 20 container-kyselyn sijainnit, JavaScriptin leveyskyselyt
+sekä paneelien, navigaation ja kirjoituskentän mitoitusperiaatteet.
+
+### Tarkistukset ja review
+
+- Koneellinen vertailu raportin taulukoiden ja `web/src`-lähteiden välillä:
+  **205/205 kyselyesiintymää**, 38 eri ehtoa; ei puuttuvia tai ylimääräisiä.
+- Kaikki kuusi raportissa nimeltä ehdotettua selainspesiä löytyvät puusta.
+- `timeout 60s python3 scripts/validate-project-view.py`: hyväksytty.
+- `timeout 60s issuectl doctor --json`: hyväksytty, ei varoituksia tai
+  metatietomuutoksia.
+- `git diff --check`: hyväksytty.
+- Lähteisiin sidottu oma katselmointi: aiempi tulos ei ole nykytilan todiste,
+  paneelitaulukko on laskelma eikä renderöintimittaus, ja uudet rajat ovat
+  ehdotuksia. Ulkoiset lähteet ovat W3C:n ja selaintoimittajan omia ohjeita.
+
+Selainajoa, kuvakaappauksia, deployta, koko testipakettia tai clean gatea ei
+tehty. Tutkimus ei muuta sessioita, sopimusta, daemonin tilaa tai
+auktoriteettirajaa, joten riippumatonta mallireviewtä ei tarvittu.
+Ehdotettujen uusien rajojen visuaalinen validointi kuuluu jatkotyöhön eikä
+sitä väitetä tehdyksi. Vaaditut dokumenttitarkistukset onnistuivat.
+
+### Decisions for later review (katkaisukohdat)
+
+- **Ei laiteluokkien breakpoint-portaita.** Vaihtoehto oli tablet/laptop/wide;
+  avoin paneeli voi kuitenkin kaventaa saman ikkunan sisällön puhelinleveyteen.
+  Siksi 800px kehys ja sisältökohtaiset säännöt ovat suositus.
+- **520/760px ovat aloitusarvoja, eivät mitattuja uusia minimileveyksiä.**
+  Ne ovat jo nykyisissä sisältökyselyissä; niiden yhteistäminen vaatii
+  pitkien tekstien, zoomauksen ja molempien kielten tarkistuksen.
+- **700px tilivalikkoa ei muuteta tutkimuksen sivutuotteena.** Se oli aiemman
+  työn kirjattu valinta. Suositus on verrata sen yhtenäistämistä 800px:iin
+  prototyypissä yhdessä muiden viewport-valikoiden kanssa.
+- **Editorin johdettu 880px-raja ei määrää fallbackia.** Nykyinen pystypino
+  ja yhden pinnan/paluutoiminnon vaihtoehto pitää näyttää rinnakkain, etenkin
+  matalassa vaakapuhelimessa. Vanha teksti tai näkymäpaneelin 680px ei ratkaise
+  editorin tilantarvetta.
+- **Ei käyttöjakaumaa eikä uutta laitelupausta.** Raportin laitemitat ovat
+  ehdotettu testimatriisi; käyttäjien laiteosuuksia ei ollut lähteenä.
+- **Jatkotyöt ehdotuksina, ei uusina issueina.** Kolme ehdotusta toimitetaan
+  ajon `spinoff_proposals`-kentässä. Laajemman design-issuen sulkeminen ja
+  aikataulutus jäävät konduktorille. Vanhemmalta ajolta ei tarvittu päätöstä,
+  eikä timeout-oletuksella tehty päätöksiä.
