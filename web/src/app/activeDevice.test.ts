@@ -156,7 +156,7 @@ describe("useAttentionSound with the active device", () => {
     readyKey,
   });
   const sound = { ...defaultSoundPreferences, enabled: true, night: false };
-  const mount = (activeDevice: boolean) => {
+  const mount = () => {
     plays.length = 0;
     window.localStorage.clear();
     setDeviceMuted(false);
@@ -168,7 +168,6 @@ describe("useAttentionSound with the active device", () => {
           yours,
           loaded: true,
           stale: false,
-          activeDevice,
           currentSound: async () => sound,
         }),
       { initialProps: { yours: [row("a", "reply:r1")] } },
@@ -185,7 +184,7 @@ describe("useAttentionSound with the active device", () => {
     stop = startActiveDevice("csrf");
     await settle();
     answer = () => reply(false);
-    await due(mount(true));
+    await due(mount());
     expect(plays).toHaveLength(0);
   });
 
@@ -193,12 +192,12 @@ describe("useAttentionSound with the active device", () => {
     stop = startActiveDevice("csrf");
     await settle();
     answer = () => reply(true);
-    await due(mount(true));
+    await due(mount());
     expect(plays).toHaveLength(1);
   });
 
-  it("does not ask, and plays, with the feature off", async () => {
-    await due(mount(false));
+  it("plays when no active-device reporter is available", async () => {
+    await due(mount());
     expect(plays).toHaveLength(1);
     expect(sent).toEqual([]);
   });
@@ -206,7 +205,7 @@ describe("useAttentionSound with the active device", () => {
   it("does not ask when the sound is muted on this device", async () => {
     stop = startActiveDevice("csrf");
     await settle();
-    const hook = mount(true);
+    const hook = mount();
     setDeviceMuted(true);
     const before = sent.length;
     await due(hook);

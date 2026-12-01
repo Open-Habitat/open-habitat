@@ -14,7 +14,6 @@ import {
 } from "../components/ServerBrowser";
 import { useText } from "../i18n";
 import { serverBrowserText } from "../text/serverBrowser";
-import { useExperimentalFeature } from "./accountPreferences";
 import {
   browserRowStates,
   noteBrowserUse,
@@ -54,13 +53,11 @@ export function observeBrowserTool(report: ToolReport) {
 }
 
 /** The browser marks of the conversation rows, for the rail. `running` is
- * the conversations whose agent runs now; `on` is the experiment. */
+ * the conversations whose agent runs now. */
 export function ServerBrowserRowMarks({
-  on,
   running,
   children,
 }: {
-  on: boolean;
   running: ReadonlySet<string>;
   children: ReactNode;
 }) {
@@ -69,8 +66,8 @@ export function ServerBrowserRowMarks({
   useEffect(() => settleBrowserUse(running), [running]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: version is the registry's change signal.
   const marks = useMemo(
-    () => (on ? browserRowStates(browser.status, running) : new Map()),
-    [on, browser.status, running, version],
+    () => browserRowStates(browser.status, running),
+    [browser.status, running, version],
   );
   return (
     <BrowserRowMarks.Provider value={marks}>
@@ -79,8 +76,8 @@ export function ServerBrowserRowMarks({
   );
 }
 
-/** What the rail's Oma selain shows and does, or nothing while the
- * experiment is off. `titleOf` names the conversation an open request
+/** What the rail's Oma selain shows and does when the runtime is available.
+ * `titleOf` names the conversation an open request
  * belongs to, when one of the conversation's own commands named its
  * window. A press opens the live view, and starts a stopped browser first. */
 export function useServerBrowserRail({
@@ -92,11 +89,11 @@ export function useServerBrowserRail({
   csrf?: string;
   titleOf?: (agentId: string) => string | undefined;
 }): Parameters<typeof BrowserRailRow>[0] | undefined {
-  const on = useExperimentalFeature("remote-browser", { identity, csrf });
-  const browser = useServerBrowser(identity, csrf, on);
+  const browser = useServerBrowser(identity, csrf);
   useBrowserConversations();
   const summary = summarize(browser.status);
-  if (!on) return undefined;
+  if (!browser.status || browser.status.state === "unavailable")
+    return undefined;
   const asked =
     summary.kind === "ask" ? browser.status?.request?.window : undefined;
   const owner = asked ? ownerOfWindow(asked) : undefined;
@@ -124,7 +121,7 @@ export function ServerBrowserRail(props: {
   return row ? <BrowserRailRow {...row} /> : null;
 }
 
-/** Keeps the browser read for the whole app while the experiment is on, so
+/** Keeps the browser read for the whole app, so
  * the rail row, the Selain card and the panel share one read, and says in
  * the app what happened once the view has closed (it gave the browser
  * back, or Chrome closed with its last tab). */
@@ -136,15 +133,14 @@ export function ServerBrowserKeeper({
   csrf?: string;
 }) {
   const txt = useText(serverBrowserText);
-  const on = useExperimentalFeature("remote-browser", { identity, csrf });
-  const browser = useServerBrowser(identity, csrf, on);
+  const browser = useServerBrowser(identity, csrf);
   const notice = browser.notice;
   useEffect(() => {
     if (!notice) return;
     const id = setTimeout(clearBrowserNotice, 8000);
     return () => clearTimeout(id);
   }, [notice]);
-  if (!on || !notice) return null;
+  if (!notice) return null;
   return (
     <p
       className="sb-toast sb-app-toast"

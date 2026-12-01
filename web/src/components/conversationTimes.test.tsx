@@ -111,7 +111,6 @@ describe("AgentTurn with times", () => {
   it("puts a multi-stage turn's duration on its final answer only", () => {
     const view = render(
       <AgentTurn
-        times
         startedAt={t0}
         steps={[
           tool("a", s(60)),
@@ -138,7 +137,6 @@ describe("AgentTurn with times", () => {
   it("gives a single-stage turn its time but no duration", () => {
     const view = render(
       <AgentTurn
-        times
         startedAt={t0}
         steps={[tool("a", s(22 * 60)), say("final", s(23 * 60 + 5))]}
       />,
@@ -150,7 +148,6 @@ describe("AgentTurn with times", () => {
   it("measures a stopped multi-stage turn to its aborted entry on the stop row", () => {
     const view = render(
       <AgentTurn
-        times
         startedAt={t0}
         stopped={{ at: s(8 * 60 + 20) }}
         steps={[
@@ -176,7 +173,6 @@ describe("AgentTurn with times", () => {
   it("gives a turn stopped mid-tool in its only stage no duration", () => {
     const view = render(
       <AgentTurn
-        times
         startedAt={t0}
         stopped={{ at: s(12 * 60 + 31) }}
         steps={[tool("a", s(12 * 60 + 30))]}
@@ -189,7 +185,6 @@ describe("AgentTurn with times", () => {
   it("treats a restart-cut turn like a stopped one", () => {
     const view = render(
       <AgentTurn
-        times
         startedAt={t0}
         stopped={{ at: s(11 * 60 + 10), by: "restart" }}
         steps={[
@@ -206,21 +201,13 @@ describe("AgentTurn with times", () => {
     );
   });
 
-  it("gives a running turn no duration, and the switch off no times at all", () => {
+  it("gives a running turn no duration", () => {
     const steps = [
       tool("a", s(60)),
       say("interim", s(10 * 60)),
       tool("b", s(40 * 60)),
     ];
-    const running = render(
-      <AgentTurn times working startedAt={t0} steps={steps} />,
-    );
+    const running = render(<AgentTurn working startedAt={t0} steps={steps} />);
     expect(running.queryByTestId("turn-took")).toBeNull();
-    running.unmount();
-    const off = render(
-      <AgentTurn startedAt={t0} stopped={{ at: s(41 * 60) }} steps={steps} />,
-    );
-    expect(off.queryByTestId("message-time")).toBeNull();
-    expect(off.queryByTestId("turn-took")).toBeNull();
   });
 });

@@ -25,7 +25,7 @@ import {
 import type { TurnMark } from "./snapshot";
 import { readFetch } from "./transportFailure";
 
-/** What a message answers (reply-to-message, experimental): an agent
+/** What a message answers (reply-to-message): an agent
  * message's or an offer notice's native entry, and for an offer optionally
  * one file of it. The daemon writes the quote from these. */
 export type ReplyTo = { entry_key: string; path?: string };
@@ -914,8 +914,7 @@ export async function send(
   commandId: string,
   csrf: string,
   choice?: { provider?: string; model: string; thinking?: string },
-  /** The agent message or offer this one answers (reply-to-message,
-   * experimental). */
+  /** The agent message or offer this one answers (reply-to-message). */
   replyTo?: ReplyTo,
 ): Promise<"pending" | "held"> {
   if (

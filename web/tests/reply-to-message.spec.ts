@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 
-// Replying to one agent message (reply-to-message, experimental) through the
+// Replying to one agent message through the
 // real gateway and daemon. The synthetic Pi answers with the exact text it
 // received, so its answer shows what the daemon prepended; native history
 // then carries the block back as the person's message's quote.
@@ -53,7 +53,6 @@ for (const width of [1280, 390]) {
   }) => {
     test.setTimeout(90000);
     await open(page, width);
-    await prefer(page, true);
     await page.reload();
     if (width === 390) await page.getByTestId("navigation-open").click();
     await page
@@ -132,12 +131,11 @@ for (const width of [1280, 390]) {
   });
 }
 
-test("with the switch off there is no corner control, and a sent reply keeps its quote", async ({
+test("a retired off choice keeps the reply control and a sent quote", async ({
   page,
 }) => {
   test.setTimeout(90000);
   await open(page, 1280);
-  await prefer(page, true);
   await page.reload();
   await page
     .getByTestId("workspace-navigation")
@@ -153,7 +151,9 @@ test("with the switch off there is no corner control, and a sent reply keeps its
   await prefer(page, false);
   await page.reload();
   await expect(answer(page, "Kysymys")).toBeVisible({ timeout: 20000 });
-  await expect(page.getByTestId("message-reply")).toHaveCount(0);
+  await expect(
+    answer(page, "Kysymys").getByTestId("message-reply"),
+  ).toBeVisible();
   await expect(page.getByTestId("sent-quote")).toBeVisible();
   await expect(page.locator('[data-testid="composer-quote"]')).toHaveCount(0);
 });

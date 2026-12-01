@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 import { catalog } from "../i18n";
 
 // Settings › Omat koneet: the hosts of the person's own ~/.ssh/config
-// (components/SSHConfigMachines.tsx), behind the experimental switch
-// own-machines-ssh-config. Aliases, addresses and paths come in as
+// (components/SSHConfigMachines.tsx). Aliases, addresses and paths come in as
 // arguments and stay as they are.
 const fi = {
   intro:
@@ -151,7 +150,6 @@ const fi = {
     </>
   ),
   errors: {
-    feature_off: "Kokeellinen ominaisuus on pois päältä.",
     unknown_host: "Yhteyttä ei enää ole ~/.ssh/config:ssa.",
   },
 };
@@ -301,7 +299,6 @@ export const sshConfigMachinesText = catalog(fi, {
     </>
   ),
   errors: {
-    feature_off: "The experimental feature is off.",
     unknown_host: "The connection is no longer in ~/.ssh/config.",
   },
 });

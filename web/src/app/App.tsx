@@ -1651,23 +1651,15 @@ export function App() {
     search: location.search,
     icons,
   });
-  // The server browser's marks on the conversation rows (remote-browser,
-  // experimental): a conversation is linked to a window by its own
-  // commands, read here from every conversation's live stream.
-  const browserOn = useExperimentalFeature("remote-browser", {
-    identity,
-    csrf,
-  });
+  // A conversation is linked to a browser window by its own commands,
+  // read here from every conversation's live stream.
   // Ajastetut ajot (scheduled-agent-runs, experimental): the place in the
   // rail and Habitat's lines about schedules in conversations.
   const schedulesOn = useExperimentalFeature("scheduled-runs", {
     identity,
     csrf,
   });
-  useEffect(
-    () => (browserOn ? journal?.subscribeTools(observeBrowserTool) : undefined),
-    [browserOn, journal],
-  );
+  useEffect(() => journal?.subscribeTools(observeBrowserTool), [journal]);
   const runningIds = (snapshot?.agents ?? [])
     .filter((a) => a.activity === "running" || a.activity === "settling")
     .map((a) => a.agent_id)
@@ -1678,20 +1670,15 @@ export function App() {
   );
   const browserTitle = (id: string) =>
     snapshot?.agents.find((a) => a.agent_id === id)?.title.display || undefined;
-  // One sound when a conversation becomes the person's turn; with the
-  // experiment on, only in the tab the person is using.
-  const activeDevice = useExperimentalFeature("sounds-active-device", {
-    identity,
-    csrf,
-  });
-  useActiveDeviceReports(csrf, activeDevice);
+  // One sound when a conversation becomes the person's turn, only in
+  // the tab the person is using.
+  useActiveDeviceReports(csrf);
   useAttentionSound({
     identity,
     yours: now.yours,
     loaded:
       confirmedPreferences.loaded && confirmedPreferences.error !== "read",
     stale: phase === "stale",
-    activeDevice,
     currentSound: async () =>
       identity && csrf
         ? currentSoundPreferences(identity, csrf)
@@ -3821,10 +3808,7 @@ export function App() {
                   snapshot &&
                   conversationStore &&
                   !landing.show ? (
-                    <ServerBrowserRowMarks
-                      on={browserOn}
-                      running={browserRunning}
-                    >
+                    <ServerBrowserRowMarks running={browserRunning}>
                       <AdaptiveRailPlaces
                         on={!mobileLayout && !railCompact}
                         identity={identity}

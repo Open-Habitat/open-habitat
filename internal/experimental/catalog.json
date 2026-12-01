@@ -1,17 +1,10 @@
 {
   "features": [
     { "id": "rewind-conversation", "landed": true },
-    { "id": "remote-browser", "landed": true },
     { "id": "multiplayer", "landed": true },
-    { "id": "own-machines-ssh-config", "landed": true },
-    { "id": "sounds-active-device", "landed": true },
     { "id": "rail-state-motion", "landed": true },
     { "id": "workspace-header-c2a", "landed": true },
-    { "id": "reply-to-message", "landed": true },
-    { "id": "conversation-times", "landed": true },
     { "id": "agent-agent-messages", "landed": true },
-    { "id": "wake-as-chip", "landed": true },
-    { "id": "model-picker-one-list", "landed": true },
     { "id": "scheduled-runs", "landed": true },
     { "id": "iprally-connect", "landed": true }
   ],
@@ -25,14 +18,6 @@
         "needs": "Tiedostot palautuvat viesteistä, jotka lähetit ominaisuuden ollessa päällä. Agentin muokkaamien tiedostojen kaikki myöhemmät muutokset korvataan, myös omasi. Nykyinen sisältö tallennetaan ensin, jotta voit perua palautuksen. Vain komennoilla muutetut tiedostot jäävät ennalleen. Kopiot tiedostoista jäävät omalle tilillesi.",
         "caption": "Oman viestin valikko"
       },
-      "remote-browser": {
-        "name": "Oma palvelinselain",
-        "desc": "Oma Chrome-selain palvelimella. Kirjaudut sillä palveluun, ja agentti käyttää samaa kirjautunutta selainta. Näet livenä, mitä agentti tekee, ja otat ohjauksen, kun ikkuna tarvitsee sinua.",
-        "where": "Keskustelun kirjoituskentän yllä Selain-sirussa, josta aukeaa palkki ikkunoiden kuvineen, ja sivupalkin ylimpänä rivinä.",
-        "shows": "Ikkunat pieninä kuvina, agentin osoittimen ja klikkaukset. Ikkuna, joka tarvitsee sinua, nousee isoksi pyyntönsä viereen. Katselu ei vie ohjausta agentilta.",
-        "needs": "Palvelimen, jolle selain on asennettu. Agentti toimii selaimessa sinun tunnuksillasi: se saa käyttää kaikkea, mihin selain on kirjautunut. Selain sulkeutuu vuorokauden käyttämättömyyden jälkeen, ja kirjautumiset säilyvät.",
-        "caption": "Selain kentän yllä"
-      },
       "multiplayer": {
         "name": "Muut ihmiset keskustelussa",
         "desc": "Kutsu toinen tämän palvelimen käyttäjä mukaan keskusteluusi agentin kanssa. Agentti on sinun: sinun mallisi, kiintiösi ja yhteytesi.",
@@ -40,14 +25,6 @@
         "shows": "Osallistujan viestit tulevat keskusteluun hänen nimellään. Hänen viesteihinsä agentti vastaa ilman työkaluja, kunnes päästät sen jatkamaan tai annat hänelle Täydet oikeudet.",
         "needs": "Kutsuttavan pitää olla kirjautunut tälle palvelimelle.",
         "caption": "Muut mukana"
-      },
-      "own-machines-ssh-config": {
-        "name": "Koneet ~/.ssh/config:sta",
-        "desc": "Omat koneet näyttää myös yhteydet, jotka olet itse kirjoittanut ~/.ssh/config-tiedostoosi. Voit näyttää ne omina koneinasi tai piilottaa ne.",
-        "where": "Asetusten Omat koneet -sivulla koneiden alla ryhmässä Löytyi ~/.ssh/config:sta. Näytetty yhteys siirtyy koneiden listaan korttina.",
-        "shows": "Jokaisesta yhteydestä osoitteen, käyttäjän, portin, avaintiedostot ja onko ne olemassa, ProxyJumpin sekä tiedoston ja rivin. Yhteys tarkistetaan vain, kun painat Tarkista yhteys.",
-        "needs": "Habitat lukee tiedoston omana käyttäjänäsi eikä koskaan kirjoita siihen tai known_hostsiin. Jokeririvejä, Match-lohkoja ja Git-palveluita ei näytetä.",
-        "caption": "Löytyi ~/.ssh/config:sta"
       },
       "rail-state-motion": {
         "name": "Keskustelurivin siirtyminen",
@@ -65,38 +42,6 @@
         "needs": "Ei muita kokeiluja. Pois kytkeminen palauttaa nykyisen yläosan muuttamatta työtilan asetuksia.",
         "caption": "Laatat ja toiminnot"
       },
-      "sounds-active-device": {
-        "name": "Ääni vain käyttämälläsi laitteella",
-        "desc": "Kun Habitat on auki usealla laitteella, merkkiääni soi vain siinä, jota käytät: sillä, jolla kirjoitit, klikkasit tai kosketit viimeksi.",
-        "where": "Merkkiäänessä, kun keskustelu tulee sinun vuorollesi. Asetukset eivät muutu.",
-        "shows": "Muut avoimet välilehdet ja laitteet ovat hiljaa. Jos mitään laitetta ei ole käytetty viiteen minuuttiin, ääni soi kaikilla kuten ennen.",
-        "needs": "Jokainen avoin välilehti kertoo omalle palvelimellesi, onko se näkyvissä ja milloin sitä viimeksi käytettiin. Tieto on vain muistissa, eikä sitä näe kukaan muu. Välilehti, joka ei saa palvelimeen yhteyttä, soittaa äänen.",
-        "caption": "Vain tällä laitteella"
-      },
-      "reply-to-message": {
-        "name": "Vastaa agentin viestiin",
-        "desc": "Vastaa johonkin agentin aiempaan viestiin tai sen tarjoamaan näkymään tai tiedostoon. Agentti saa viestisi mukana lainauksen, josta se tietää, mihin vastaat.",
-        "where": "Agentin viestin oikeassa yläkulmassa Kopioi-painikkeen vieressä ja näkymä- ja tiedostokortin oikeassa yläkulmassa. Tiedostopaketin tiedostolistassa jokaisella tiedostolla on oma painikkeensa. Lainaus tulee kirjoituskentän ylimmäksi riviksi, ja ✕ poistaa sen.",
-        "shows": "Lähetetyn viestisi yllä näkyy lainaus: viestin alku tai kortin otsikko. Lainauksen napautus vie alkuperäiseen viestiin tai korttiin ja korostaa sen hetkeksi.",
-        "needs": "Agentti saa viestin ensimmäisen virkkeen, enintään 160 merkkiä, tai näkymän tai tiedoston tunnisteen ja lähteen. Viestin tai kortin pitää olla yhä tässä keskustelussa; Palaa tähän -toiminnolla sivuun jäänyttä viestiä ei voi lainata, eikä poistettuun tiedostoon voi vastata.",
-        "caption": "Vastaat agentin viestiin"
-      },
-      "conversation-times": {
-        "name": "Ajat keskustelussa",
-        "desc": "Keskustelu näyttää, milloin mikin viesti kirjoitettiin. Päivän vaihtuessa on erotin, ja pitkä monivaiheinen vuoro kertoo, kauanko se kesti.",
-        "where": "Jokaisen viestin otsakkeessa heti nimen perässä (”Sinä 16.40”, ”Vastaus valmis 17.03”) ja keskustelussa päivän vaihtuessa (Tänään, Eilen, päivämäärä).",
-        "shows": "Viestin tallennusajan laitteesi aikavyöhykkeessä. Yli viiden minuutin vuoro, jossa on useampi vaihe, saa viimeiseen vastaukseensa keston (”vuoro kesti 48 min”); keskeytetty vuoro saa sen keskeytysriville. Yksivaiheisen vuoron kesto on jo työrivillä.",
-        "needs": "Ajat tulevat agentin omasta historiasta. Viesti, jolle historia ei ole tallentanut aikaa, näkyy ilman aikaa.",
-        "caption": "Sinä 16.40"
-      },
-      "wake-as-chip": {
-        "name": "Herätykset siruna",
-        "desc": "Odottavat herätykset vievät vain yhden sirun kirjoituskentän yllä. Avaa siru, kun haluat katsoa tai muuttaa niitä.",
-        "where": "Keskustelun kirjoituskentän yllä, tiedostojen ja taustatyön vieressä.",
-        "shows": "Seuraavan herätyksen ajan ja +N-merkillä, kuinka monta muuta odottaa. Avattu lista näyttää jokaisen ajan, agentin muistiinpanon ja omat toiminnot.",
-        "needs": "Agentin asettaman herätyksen. Pois kytkeminen palauttaa herätyspalkin; asetetut herätykset eivät muutu.",
-        "caption": "22.22 +4"
-      },
       "agent-agent-messages": {
         "name": "Agenttien viestit keskustelujen välillä",
         "desc": "Kun pyydät agenttia kertomaan jotain toiselle keskustelullesi, viesti näkyy molemmissa keskusteluissa omana lohkonaan eikä koskaan sinun viestinäsi.",
@@ -104,14 +49,6 @@
         "shows": "Keskustelun nimen linkkinä samaan viestiin toisessa keskustelussa, ajan ja viestin. Kun agentti lainasi aiempaa viestiä, lainaus on yhtenä rivinä viestin yllä. Jonossa odottava viesti nimeää lähettäjänsä.",
         "needs": "Viestit kulkevat vain omien keskustelujesi välillä. Toisen agentin viesti näkyy aina lähettäjänsä nimellä eikä koskaan sinun viestinäsi, ja vastaanottava agentti tietää, ettei se tullut sinulta, myös ominaisuuden ollessa pois päältä; silloin nimi ei ole linkki, lainausta ei näy ja lähetetty viesti on komentorivi.",
         "caption": "Viesti keskustelusta Kvartaaliraportti"
-      },
-      "model-picker-one-list": {
-        "name": "Yksi mallilista",
-        "desc": "Uuden keskustelun mallivalitsin näyttää kaikkien kytkettyjen tilaustesi ja avaintesi mallit yhdessä listassa. Palveluntarjoajaa ei valita erikseen.",
-        "where": "Uuden keskustelun kirjoituskentän mallipainikkeessa. Asetusten oletusmallin valinta pysyy ennallaan.",
-        "shows": "Ryhmät Tilaukset ja API-avaimet samassa järjestyksessä kuin Tekoäly-asetuksissa, ja kunkin tilauksen tai avaimen nimen alla sen mallit. Lista avautuu valitun mallin kohdalta. Jos mitään ei ole kytketty, valitsin näyttää painikkeet, jotka vievät kytkemään tilauksen tai avaimen.",
-        "needs": "Näkyvät vain tilaukset ja avaimet, jotka on kytketty Tekoäly-asetuksissa. Claude-tilaus näkyy, kun sen kirjautuminen on vahvistettu.",
-        "caption": "Kaikki mallit yhdessä"
       },
       "scheduled-runs": {
         "name": "Ajastetut ajot",
@@ -151,8 +88,7 @@
     "where": "Missä",
     "shows": "Mitä näkyy",
     "needs": "Edellyttää",
-    "coming": "Tulossa. Tämä versio ei vielä näytä ominaisuutta; valintasi tulee voimaan, kun se on valmis.",
-    "unavailable": "Tällä palvelimella ei ole selainympäristöä (TigerVNC ja Google Chrome), joten selain ei käynnisty. Asia kuuluu ylläpitäjälle: Open Habitatin päivitys asentaa ympäristön."
+    "coming": "Tulossa. Tämä versio ei vielä näytä ominaisuutta; valintasi tulee voimaan, kun se on valmis."
   },
   "en": {
     "features": {
@@ -164,14 +100,6 @@
         "needs": "Files are restored for messages you sent while the feature was on. All later changes to files the agent edited are replaced, including your own. The current contents are saved first so you can undo the restore. Files changed only by commands stay as they are. Copies of the files stay in your own account.",
         "caption": "Your message's menu"
       },
-      "remote-browser": {
-        "name": "Your own server browser",
-        "desc": "Your own Chrome on the server. You sign in to a service with it, and the agent uses the same signed-in browser. You see live what the agent does and take control when a window needs you.",
-        "where": "Above the conversation's message field in the Browser chip, which opens a strip with pictures of the windows, and as the top row of the sidebar.",
-        "shows": "The windows as small pictures, the agent's pointer and clicks. A window that needs you grows large beside its request. Watching never takes control from the agent.",
-        "needs": "A server with the browser installed. The agent may use everything the browser is signed in to, in your name. The browser closes after a day unused, and sign-ins are kept.",
-        "caption": "Browser above the field"
-      },
       "multiplayer": {
         "name": "Other people in a conversation",
         "desc": "Invite another person on this server into your conversation with the agent. The agent stays yours: your model, quota and connections.",
@@ -179,14 +107,6 @@
         "shows": "A participant's messages appear under their name. The agent answers them without tools until you let it continue or give them full rights.",
         "needs": "The invited person must have signed in to this server.",
         "caption": "Others in"
-      },
-      "own-machines-ssh-config": {
-        "name": "Machines from ~/.ssh/config",
-        "desc": "Your own machines also shows the connections you wrote yourself in your ~/.ssh/config. You can show them as your own machines or hide them.",
-        "where": "On the Your own machines page in Settings, below the machines, in the group Found in ~/.ssh/config. A shown connection moves into the machine list as a card.",
-        "shows": "For each connection the address, user, port, key files and whether they exist, the ProxyJump, and the file and line. A connection is checked only when you press Check connection.",
-        "needs": "Habitat reads the file as your own user and never writes to it or to known_hosts. Wildcard lines, Match blocks and Git services are not shown.",
-        "caption": "Found in ~/.ssh/config"
       },
       "rail-state-motion": {
         "name": "Conversation row movement",
@@ -204,38 +124,6 @@
         "needs": "No other experiments. Switching it off restores the current header without changing workspace settings.",
         "caption": "Tiles and actions"
       },
-      "sounds-active-device": {
-        "name": "Sound only on the device you use",
-        "desc": "When Habitat is open on several devices, the attention sound plays only on the one you are using: where you last typed, clicked or touched.",
-        "where": "In the attention sound, when a conversation becomes your turn. The settings stay as they are.",
-        "shows": "Your other open tabs and devices stay quiet. If no device has been used for five minutes, the sound plays on all of them as before.",
-        "needs": "Each open tab tells your own server whether it is visible and when it was last used. This is kept in memory only, and nobody else sees it. A tab that cannot reach the server plays the sound.",
-        "caption": "Only on this device"
-      },
-      "reply-to-message": {
-        "name": "Reply to an agent message",
-        "desc": "Reply to one of the agent's earlier messages, or to a view or file it offered. The agent gets a quote with your message, so it knows what you are answering.",
-        "where": "In the top-right corner of the agent's message, next to Copy, and in the top-right corner of a view or file card. In a file package's list each file has its own button. The quote becomes the first row of the message field, and ✕ removes it.",
-        "shows": "The quote shows above your sent message: the start of the message or the card's title. Tapping the quote takes you to the original message or card and highlights it for a moment.",
-        "needs": "The agent gets the message's first sentence, at most 160 characters, or the view's or file's id and source. The message or card must still be in this conversation; a message set aside with Go back here cannot be quoted, and a removed file cannot be answered.",
-        "caption": "Replying to the agent's message"
-      },
-      "conversation-times": {
-        "name": "Times in a conversation",
-        "desc": "The conversation shows when each message was written. A separator marks a new day, and a long multi-stage turn says how long it took.",
-        "where": "In every message's header right after the name (“You 16:40”, “Reply done 17:03”) and in the conversation where the day changes (Today, Yesterday, the date).",
-        "shows": "When the message was saved, in your device's time zone. A turn longer than five minutes with more than one stage gets its duration on its last reply (“the turn took 48 min”); a stopped turn on its stopped row. A single-stage turn's duration is already on its work row.",
-        "needs": "The times come from the agent's own history. A message the history saved no time for shows none.",
-        "caption": "You 16:40"
-      },
-      "wake-as-chip": {
-        "name": "Wakes as a chip",
-        "desc": "Pending wakes take just one chip above the message field. Open it to inspect or change them.",
-        "where": "Above the conversation’s message field, beside files and background work.",
-        "shows": "The next wake’s time and +N for how many others are pending. The list shows each time, the agent’s note and individual controls.",
-        "needs": "A wake set by the agent. Turning this off restores the wake bar without changing any scheduled wakes.",
-        "caption": "22:22 +4"
-      },
       "agent-agent-messages": {
         "name": "Agent messages between conversations",
         "desc": "When you ask an agent to tell another of your conversations something, the message shows in both conversations as its own block, never as your message.",
@@ -243,14 +131,6 @@
         "shows": "The conversation's name as a link to the same message in the other conversation, the time and the message. When the agent quoted an earlier message, the quote is one line above it. A message waiting in the queue names its sender.",
         "needs": "Messages travel only between your own conversations. Another agent's message always shows its sender's name and never as your message, and the receiving agent knows it did not come from you, even with this feature off; then the name is not a link, no quote shows and a sent message is a command row.",
         "caption": "Message from Quarterly report"
-      },
-      "model-picker-one-list": {
-        "name": "One model list",
-        "desc": "The new conversation's model picker shows the models of all your connected subscriptions and keys in one list. You do not choose the provider separately.",
-        "where": "In the model button of a new conversation's message field. Choosing the default model in Settings stays as it is.",
-        "shows": "The groups Subscriptions and API keys in the same order as in the AI settings, and each subscription's or key's models under its name. The list opens where the chosen model is. When nothing is connected, the picker shows buttons that take you to connect a subscription or key.",
-        "needs": "Only the subscriptions and keys connected in the AI settings show. The Claude subscription shows once its sign-in is confirmed.",
-        "caption": "All models together"
       },
       "scheduled-runs": {
         "name": "Scheduled runs",
@@ -290,7 +170,6 @@
     "where": "Where",
     "shows": "What shows",
     "needs": "Needs",
-    "coming": "Coming. This version does not show the feature yet; your choice takes effect when it is ready.",
-    "unavailable": "This server has no browser environment (TigerVNC and Google Chrome), so the browser cannot start. This is for the administrator: upgrading Open Habitat installs it."
+    "coming": "Coming. This version does not show the feature yet; your choice takes effect when it is ready."
   }
 }

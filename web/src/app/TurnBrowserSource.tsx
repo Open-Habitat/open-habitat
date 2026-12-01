@@ -5,7 +5,6 @@ import {
   BrowserGaveBackLine,
   BrowserTurnCard,
 } from "../components/ServerBrowser";
-import { useExperimentalFeature } from "./accountPreferences";
 import {
   controlSpans,
   noteBrowserUse,
@@ -97,7 +96,7 @@ async function readSteps(
  * history; the browser's live state, read by the sheet host, only says
  * whether the request this turn made is still open and who drives. A window
  * the turn's commands named links the browser to this conversation for the
- * rail. Behind the remote-browser experiment.
+ * rail.
  */
 export function TurnBrowserSource({
   entries,
@@ -112,7 +111,6 @@ export function TurnBrowserSource({
   revision?: string;
   working?: boolean;
 }) {
-  const on = useExperimentalFeature("remote-browser");
   const shared = useContext(SharedViewer);
   const owner = !shared && !!agentId;
   const calls: Call[] = entries.flatMap((entry) =>
@@ -146,7 +144,7 @@ export function TurnBrowserSource({
   const latest = useRef(calls);
   latest.current = calls;
   useEffect(() => {
-    if (!on || !near || !key) return;
+    if (!near || !key) return;
     let current = true;
     readSteps(owner ? agentId : undefined, latest.current)
       .then((steps) => {
@@ -164,14 +162,14 @@ export function TurnBrowserSource({
     return () => {
       current = false;
     };
-  }, [on, near, key, agentId, owner]);
+  }, [near, key, agentId, owner]);
   const visits = read?.visits;
   useEffect(() => {
     if (!owner || !agentId || !visits) return;
     if (visits.windows?.length) noteBrowserWindows(agentId, visits.windows);
     if (working) noteBrowserUse(agentId);
   }, [owner, agentId, visits, working]);
-  if (!on || !key) return null;
+  if (!key) return null;
   if (!read)
     return <span ref={ref} className="ah-tc-sentinel" aria-hidden="true" />;
   if (!visits) return null;

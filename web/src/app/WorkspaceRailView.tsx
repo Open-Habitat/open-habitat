@@ -179,7 +179,7 @@ export function WorkspaceRailView({
   /** Desktop places; the phone drawer and collapsed rail use their own rows. */
   places?: readonly RailPlace[];
   shares?: ReactNode;
-  /** The person's server browser's row (remote-browser, experimental). */
+  /** The person's server browser's row (remote-browser). */
   browser?: ReactNode;
   /** The rows' raise and lower (raise-to-your-turn). */
   turnConversation?: RailTurn;

@@ -13,8 +13,8 @@ import (
 	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 )
 
-// ReplyFeature is the experimental switch for replying to one agent message
-// or one view or file offer card (reply-to-message). The browser sends only
+// Replies answer one agent message or one view or file offer card.
+// The browser sends only
 // the entry's native key (and for an offer, optionally one file's path in
 // it); this daemon reads the excerpt or the offer's facts from the native
 // session and the person's own offer store and writes them as a `<reply-to>`
@@ -22,13 +22,6 @@ import (
 // this daemon builds never carries text from the browser.
 // (A person can still type such a block into their own message, as they can
 // Pi's <skill> wrapper; it is projected the same way and misleads only them.)
-const ReplyFeature = "reply-to-message"
-
-func replyEnabled(home string) bool {
-	p, err := readPreferences(home)
-	return err == nil && p.Experimental[ReplyFeature]
-}
-
 // replyRef is the projection of a person's message that answers one agent
 // message or one offer card: the entry and the block's body the agent
 // received. Offer is set when the body names an offer the daemon wrote, so

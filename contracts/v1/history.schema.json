@@ -542,7 +542,7 @@
       ]
     },
     "replyTo": {
-      "description": "A person's message that answers one agent message or one offer card (reply-to-message, experimental). The daemon reads a leading <reply-to entry=\"…\"> block from the native user text: entry_key is the answered agent or offer entry and excerpt the text the agent received with the message. content and the first text block omit the block; block reads use the same projection.",
+      "description": "A person's message that answers one agent message or one offer card. The daemon reads a leading <reply-to entry=\"…\"> block from the native user text: entry_key is the answered agent or offer entry and excerpt the text the agent received with the message. content and the first text block omit the block; block reads use the same projection.",
       "type": "object",
       "additionalProperties": false,
       "required": [

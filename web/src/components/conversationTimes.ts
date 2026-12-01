@@ -1,4 +1,4 @@
-// Times in a conversation (conversation-times, experimental; Jari
+// Times in a conversation (conversation-times; Jari
 // 24.–26.11.2026): a day separator where the date changes, the saved time
 // right after each message's name, and a turn's duration only where no work
 // row already says it. Every time is native history's own entry timestamp

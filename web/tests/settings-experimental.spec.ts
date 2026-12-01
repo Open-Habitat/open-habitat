@@ -9,20 +9,20 @@ test.use({
 });
 const features = [
   "rewind-conversation",
-  "remote-browser",
   "multiplayer",
-  "own-machines-ssh-config",
-  "sounds-active-device",
   "rail-state-motion",
-  "reply-to-message",
-  "conversation-times",
   "agent-agent-messages",
-  "wake-as-chip",
-  "model-picker-one-list",
   "scheduled-runs",
   "iprally-connect",
 ];
 const retired = [
+  "remote-browser",
+  "own-machines-ssh-config",
+  "sounds-active-device",
+  "reply-to-message",
+  "conversation-times",
+  "wake-as-chip",
+  "model-picker-one-list",
   "workspace-header-c2a",
   "agent-instructions",
   "attention-sound",
@@ -103,11 +103,11 @@ test("@settings-experimental only remaining experiments have switches; saved ret
     (r) =>
       r.url().endsWith("/api/v1/account/preferences") && r.method() === "PUT",
   );
-  await segment(page, "remote-browser", "on").click();
+  await segment(page, "multiplayer", "on").click();
   expect((await write).postDataJSON()).toEqual({
-    experimental: { "remote-browser": true },
+    experimental: { multiplayer: true },
   });
-  await expect(segment(page, "remote-browser", "on")).toHaveAttribute(
+  await expect(segment(page, "multiplayer", "on")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -118,15 +118,15 @@ test("@settings-experimental only remaining experiments have switches; saved ret
   const other = await context.newPage();
   try {
     await other.goto("/settings/experimental");
-    await expect(segment(other, "remote-browser", "on")).toHaveAttribute(
+    await expect(segment(other, "multiplayer", "on")).toHaveAttribute(
       "aria-pressed",
       "true",
     );
   } finally {
     await other.close();
   }
-  await segment(page, "remote-browser", "off").click();
-  await expect(segment(page, "remote-browser", "off")).toHaveAttribute(
+  await segment(page, "multiplayer", "off").click();
+  await expect(segment(page, "multiplayer", "off")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -138,13 +138,13 @@ test("@settings-experimental follows an own-user agent change without focus or r
   await signIn(page);
   await page.clock.install();
   await page.goto("/settings/experimental");
-  await expect(segment(page, "remote-browser", "off")).toHaveAttribute(
+  await expect(segment(page, "multiplayer", "off")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   for (const enabled of [true, false]) {
     const response = await page.request.put("/fixture/agent-experimental", {
-      data: { id: "remote-browser", enabled },
+      data: { id: "multiplayer", enabled },
     });
     expect(response.status()).toBe(200);
     const observed = page.waitForResponse(
@@ -155,7 +155,7 @@ test("@settings-experimental follows an own-user agent change without focus or r
     await page.clock.runFor(5000);
     await observed;
     await expect(
-      segment(page, "remote-browser", enabled ? "on" : "off"),
+      segment(page, "multiplayer", enabled ? "on" : "off"),
     ).toHaveAttribute("aria-pressed", "true");
   }
 });

@@ -17,20 +17,13 @@ test.use({
 const row = (page: Page, section: string, id: string) =>
   page.getByTestId(section).getByTestId(`agent-item-${id}`);
 
-async function start(
-  page: Page,
-  chip = false,
-  language = "fi",
-): Promise<string> {
+async function start(page: Page, language = "fi"): Promise<string> {
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto(`${hostOrigin}/workspaces`);
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   const session = await (await page.request.get("/auth/session")).json();
-  for (const data of [
-    { language },
-    { experimental: { "wake-as-chip": chip } },
-  ]) {
+  for (const data of [{ language }]) {
     expect(
       (
         await page.request.put("/api/v1/account/preferences", {
@@ -96,7 +89,7 @@ for (const [width, theme, language] of [
     test.setTimeout(120000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-    const id = await start(page, true, language);
+    const id = await start(page, language);
     await page.setViewportSize({ width, height: 900 });
     const chip = page.getByTestId("wake-chip");
     const list = page.getByTestId("wake-list");
@@ -214,7 +207,7 @@ for (const [width, theme, language] of [
   });
 }
 
-test("@scheduled-wake the waiting row shows its wake time and the bar moves and cancels it", async ({
+test("@scheduled-wake the waiting row shows its wake time and the chip moves and cancels it", async ({
   page,
 }) => {
   test.setTimeout(120000);
@@ -233,6 +226,7 @@ test("@scheduled-wake the waiting row shows its wake time and the bar moves and 
   await expect(row(page, "rail-yours", id)).toHaveCount(0);
   const time = quiet.getByTestId("rail-wake-time");
   await expect(time).toHaveAttribute("datetime", first.toISOString());
+  await page.getByTestId("wake-chip").click();
   const bar = page.getByTestId("wake-bar");
   await expect(bar).toBeVisible();
   // The agent's note is its own content, shown unchanged.
@@ -246,33 +240,6 @@ test("@scheduled-wake the waiting row shows its wake time and the bar moves and 
         .analyze()
     ).violations,
   ).toEqual([]);
-
-  // Notices, turns and the composer share one column even when the frame
-  // is wider than its maximum measure, or narrowed to a phone.
-  for (const width of [1280, 1440, 1920, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect
-      .poll(async () => {
-        const notice = await bar.boundingBox();
-        const composer = await page.locator(".ah-cbox").boundingBox();
-        const turn = await page.getByTestId("agent-turn").last().boundingBox();
-        if (!notice || !composer || !turn) return Number.POSITIVE_INFINITY;
-        return Math.max(
-          ...[composer, turn].flatMap((column) => [
-            Math.abs(notice.x - column.x),
-            Math.abs(notice.x + notice.width - column.x - column.width),
-          ]),
-        );
-      })
-      .toBeLessThanOrEqual(1);
-    if (process.env.OH_WAKE_CAPTURE) {
-      const directory = process.env.OH_WAKE_CAPTURE;
-      await mkdir(directory, { recursive: true });
-      await page.screenshot({ path: `${directory}/wake-${width}.png` });
-      await writeFile(`${directory}/wake-${width}.html`, await page.content());
-    }
-  }
-  await page.setViewportSize({ width: 1280, height: 900 });
 
   // Muuta aikaa…: the person moves it a day on.
   const moved = inDays(3, 10);
@@ -292,7 +259,8 @@ test("@scheduled-wake the waiting row shows its wake time and the bar moves and 
     row(page, "rail-quiet", id).getByTestId("rail-wake-time"),
   ).toHaveAttribute("datetime", moved.toISOString(), { timeout: 15000 });
 
-  // Peru herätys: the bar and the time go; the row stays in Hiljaiset.
+  // Peru herätys: the chip and the time go; the row stays in Hiljaiset.
+  await page.getByTestId("wake-chip").click();
   await page.getByTestId("wake-bar").getByTestId("wake-cancel").click();
   await expect(page.getByTestId("wake-bar")).toHaveCount(0);
   await expect(

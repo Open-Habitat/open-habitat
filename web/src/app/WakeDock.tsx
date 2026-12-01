@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { PendingWakeBar } from "../components/ScheduledWake";
 import { WakeChip } from "../components/WakeChip";
 import { useText } from "../i18n";
 import { scheduledWakeText } from "../text/scheduledWake";
@@ -7,16 +6,13 @@ import { changeWake } from "./conversations";
 import type { Agent } from "./snapshot";
 import { pendingWakeModels } from "./wakesArchive";
 
-/** Writes stay here; either presentation reads the same pending wakes and
- * waits for the daemon's published change. */
+/** Writes wait for the daemon's published change. */
 export function WakeDock({
   agent,
   csrf,
-  chip = false,
 }: {
   agent?: Pick<Agent, "agent_id" | "wakes" | "archive">;
   csrf?: string;
-  chip?: boolean;
 }) {
   const t = useText(scheduledWakeText);
   const [busy, setBusy] = useState(false);
@@ -32,9 +28,8 @@ export function WakeDock({
       .catch(() => setProblem({ agent: agent.agent_id, text: t.changeFailed }))
       .finally(() => setBusy(false));
   };
-  const View = chip ? WakeChip : PendingWakeBar;
   return (
-    <View
+    <WakeChip
       key={agent.agent_id}
       wakes={wakes}
       busy={busy || !csrf}

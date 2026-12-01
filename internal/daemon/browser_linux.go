@@ -27,7 +27,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// The person's server browser (experimental): one per person, started on
+// The person's server browser: one per person, started on
 // demand by this daemon as the person, like the editor, and stopped by the
 // browser host itself after a day nobody used it. The host and its sockets
 // are in browserhost; this file starts and stops it, answers the browser
@@ -46,9 +46,6 @@ const (
 	AgentBrowserPath        = "/agent/v1/browser"
 	AgentBrowserStartPath   = "/agent/v1/browser/start"
 	AgentBrowserRequestPath = "/agent/v1/browser/request"
-
-	// BrowserFeature is the experimental switch in the person's preferences.
-	BrowserFeature = "remote-browser"
 
 	// Install and upgrade provide these: TigerVNC as a core Ubuntu
 	// requirement, Chrome from Google's apt repository (internal/host's
@@ -92,7 +89,6 @@ type browserHost struct {
 	self         string
 	xvnc, chrome string
 	trusted      func(string) bool
-	feature      func() bool
 	extraArgs    []string
 	start        func(dir string) error
 	installed    func() bool
@@ -112,10 +108,6 @@ func newBrowserHost(ctx context.Context, cfg transport.Config, log *slog.Logger)
 	if exe, err := os.Executable(); err == nil {
 		h.self = launchedExecutable(exe, os.Args[0])
 	}
-	h.feature = func() bool {
-		p, err := readPreferences(cfg.Home)
-		return err == nil && p.Experimental[BrowserFeature]
-	}
 	return h
 }
 
@@ -132,7 +124,7 @@ type BrowserFixture struct {
 // MountBrowserFixture serves the browser routes in the synthetic browser
 // host and returns its agent routes.
 func MountBrowserFixture(ctx context.Context, mux *http.ServeMux, cfg transport.Config, trusted func(*http.Request) bool, f BrowserFixture, log *slog.Logger) map[string]http.Handler {
-	h := &browserHost{cfg: cfg, ctx: ctx, log: log, privateDir: f.Dir, start: f.Start, installed: f.Installed, trusted: func(string) bool { return false }, feature: func() bool { return true }}
+	h := &browserHost{cfg: cfg, ctx: ctx, log: log, privateDir: f.Dir, start: f.Start, installed: f.Installed, trusted: func(string) bool { return false }}
 	h.mount(mux, trusted)
 	return h.agentRoutes()
 }
@@ -708,7 +700,6 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 		v := h.view(r.Context())
 		out := map[string]any{"schema_version": 1, "state": v.State, "agent_connected": v.AgentConnected, "windows": v.Windows,
 			"skill_command":              "open-habitat skill print browser",
-			"feature_enabled":            h.feature(),
 			"default_download_directory": browserhost.DefaultDownloadDirectory(filepath.Join(h.cfg.Home, ".local", "share", "open-habitat", "browser", "profile"))}
 		if v.State == "unavailable" {
 			out["reason"] = "runtime_not_installed"
@@ -736,10 +727,6 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 		AgentBrowserStartPath: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodPost || r.URL.RawQuery != "" || r.ContentLength > 16 {
 				snapshotError(w, 400, "invalid_arguments")
-				return
-			}
-			if !h.feature() {
-				snapshotError(w, 409, "browser_feature_off")
 				return
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), browserStartTime+5*time.Second)
@@ -789,10 +776,9 @@ func (h *browserHost) agentRoutes() map[string]http.Handler {
 	}
 }
 
-// installBrowserSkill writes the agent's browser skill when the browser is
-// offered and the person turned the experiment on.
+// installBrowserSkill writes the agent's browser skill when the runtime is available.
 func (h *browserHost) installSkill(dir string) (string, bool) {
-	if h == nil || !h.available() || !h.feature() {
+	if h == nil || !h.available() {
 		return "", false
 	}
 	path := filepath.Join(dir, "browser", "SKILL.md")

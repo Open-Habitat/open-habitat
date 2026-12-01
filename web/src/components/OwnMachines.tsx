@@ -547,8 +547,7 @@ export function OwnMachinesPage({
   config,
 }: {
   data: OwnMachines;
-  /** The hosts of ~/.ssh/config, while own-machines-ssh-config is on and
-   * the daemon read them. */
+  /** The hosts of ~/.ssh/config, as read by the daemon. */
   config?: SSHConfigState;
   /** The last check this page made per machine. */
   checks: Readonly<Record<string, Check>>;

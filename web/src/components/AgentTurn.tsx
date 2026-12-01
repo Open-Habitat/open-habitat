@@ -343,19 +343,13 @@ function StageReply({
 function StoppedRow({
   at,
   by,
-  times = false,
   took,
 }: {
   at?: number;
   by?: "restart";
-  /** conversation-times: the time follows the verb as it follows a
-   * message's name ("Keskeytit 14.52"), and a long multi-stage turn's
-   * duration joins it. */
-  times?: boolean;
   took?: string;
 }) {
-  const time = at === undefined ? undefined : new Date(at);
-  if (times && at !== undefined)
+  if (at !== undefined)
     return (
       <div
         data-testid="turn-stopped"
@@ -376,20 +370,6 @@ function StoppedRow({
     >
       <span className="ah-turn-stopped-text">
         {by === "restart" ? txt.stoppedRestart : txt.stopped}
-        {time ? (
-          <>
-            {factSeparator()}
-            <time
-              dateTime={time.toISOString()}
-              title={formatDate(time, {
-                dateStyle: "short",
-                timeStyle: "medium",
-              })}
-            >
-              {formatDate(time, { hour: "2-digit", minute: "2-digit" })}
-            </time>
-          </>
-        ) : null}
       </span>
     </div>
   );
@@ -412,7 +392,6 @@ export function AgentTurn({
   duration,
   changes,
   browser,
-  times = false,
 }: {
   steps: TurnStep[];
   /** When native history saved the message that started the turn. */
@@ -432,10 +411,6 @@ export function AgentTurn({
   /** The Selain card: the browser the turn used, under its working row
    * while it runs and beside Muutokset once it has finished. */
   browser?: ReactNode;
-  /** Times in a conversation (conversation-times, experimental): each
-   * saved reply's time after its name, and a settled multi-stage turn's
-   * duration on its final answer or its stopped row. */
-  times?: boolean;
 }) {
   const voice = useContext(ConversationVoice);
   const stages = turnStages(steps);
@@ -481,7 +456,7 @@ export function AgentTurn({
   const lastEnd = !working ? lastStage?.end : undefined;
   const finalStep = lastEnd?.kind === "text" ? lastEnd : undefined;
   const minutes =
-    times && !working && (stopped || !failed)
+    !working && (stopped || !failed)
       ? turnMinutes({
           startedAt,
           endedAt: stopped ? stopped.at : finalStep?.at,
@@ -496,7 +471,7 @@ export function AgentTurn({
     step: Extract<TurnStep, { kind: "text" }>,
     role: string,
   ): MessageAt | undefined =>
-    times && role !== "streaming" && step.at !== undefined
+    role !== "streaming" && step.at !== undefined
       ? {
           ms: step.at,
           took: !stopped && step === finalStep ? took : undefined,
@@ -614,7 +589,7 @@ export function AgentTurn({
       {!working ? changes : null}
       {browser}
       {stopped && !working ? (
-        <StoppedRow at={stopped.at} by={stopped.by} times={times} took={took} />
+        <StoppedRow at={stopped.at} by={stopped.by} took={took} />
       ) : null}
     </section>
   );

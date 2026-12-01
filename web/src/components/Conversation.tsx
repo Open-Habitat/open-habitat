@@ -157,7 +157,7 @@ function Message({
   children: ReactNode;
   time?: string;
   /** The saved time right after the name, and a long turn's duration with
-   * it (conversation-times, experimental). */
+   * it (conversation-times). */
   at?: MessageAt;
   state?: string;
   stateTone?: Tone;

@@ -27,11 +27,13 @@ function Reader({
   entries,
   store,
   intro = false,
+  days = false,
 }: {
   id: string;
   entries: HistoryEntry[];
   store: ConversationStore;
   intro?: boolean;
+  days?: boolean;
 }) {
   const position = useReadingPosition(entries, undefined, id, store);
   useFollowLatest({
@@ -84,6 +86,7 @@ function Reader({
     >
       {intro && <div data-reading-intro>Authored guide</div>}
       <ul className="ah-feed">
+        {days && <li data-kind="day">Today</li>}
         {entries.map((e) => (
           <li key={e.entry_key} data-key={e.entry_key}>
             <button type="button">{e.entry_key}</button>
@@ -363,6 +366,37 @@ for (const { row, offset } of [
     }
   });
 }
+
+it("keeps reading anchors on native messages rather than day separators", () => {
+  const restore = geometry();
+  try {
+    const store = new ConversationStore("reader-days");
+    const entries = Array.from({ length: 20 }, (_, n) =>
+      entry(`reply-${n + 1}`),
+    );
+    const view = render(
+      <Reader id="controlled" entries={entries} store={store} days />,
+    );
+    const viewport = view.container.querySelector<HTMLElement>(".viewport")!;
+    viewport.scrollTop = 150;
+    fireEvent.scroll(viewport);
+    expect(store.position("controlled")).toEqual({
+      key: "reply-1",
+      offset: -50,
+      tail: "reply-20",
+    });
+    view.unmount();
+    const returned = render(
+      <Reader id="controlled" entries={entries} store={store} days />,
+    );
+    expect(
+      returned.container.querySelector<HTMLElement>(".viewport")?.scrollTop,
+    ).toBe(150);
+    returned.unmount();
+  } finally {
+    restore();
+  }
+});
 
 it("returns to latest, still following, when the reader left at the end", () => {
   const restore = geometry();

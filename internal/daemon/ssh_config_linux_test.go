@@ -415,8 +415,7 @@ func TestClassifyConfigCheck(t *testing.T) {
 	}
 }
 
-// Off, the daemon does not read the file and refuses every config action.
-// On, the hosts come from the file, the choices are aliases in the
+// The hosts come from the file without opt-in, the choices are aliases in the
 // preferences, a check runs the person's own ssh only for a shown host,
 // and neither ~/.ssh/config nor known_hosts is ever written.
 func TestOwnMachinesSSHConfigHosts(t *testing.T) {
@@ -425,18 +424,9 @@ func TestOwnMachinesSSHConfigHosts(t *testing.T) {
 	writeHomeFile(t, f.home, ".ssh/config.d/old.conf", "Host vanha\n  HostName old.example.net\n")
 	before, _ := os.ReadFile(filepath.Join(f.home, ".ssh/config"))
 
-	if reply := f.must(t, ""); reply["ssh_config"] != nil {
-		t.Fatalf("read while off: %v", reply["ssh_config"])
-	}
-	if code, reply := f.do(t, `{"action":"config_show","alias":"nas"}`); code != 409 || field(reply, "error", "code") != "feature_off" {
-		t.Fatalf("show while off: %d %v", code, reply)
-	}
-	if _, err := applyPreferences(f.home, preferencesWrite{Experimental: map[string]bool{SSHConfigFeature: true}}); err != nil {
-		t.Fatal(err)
-	}
 	reply := f.must(t, "")
 	if field(reply, "ssh_config", "state") != "ok" || len(field(reply, "ssh_config", "hosts").([]any)) != 6 {
-		t.Fatalf("on: %v", reply["ssh_config"])
+		t.Fatalf("default: %v", reply["ssh_config"])
 	}
 	for _, refused := range []string{
 		`{"action":"config_check","alias":"nas"}`,       // not shown yet

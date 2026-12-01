@@ -122,7 +122,7 @@
       }
     },
     "ssh_config": {
-      "description": "The person's own ~/.ssh/config, read only, present only while the experimental feature own-machines-ssh-config is on. shown and hidden are the person's choices for hosts the file has now.",
+      "description": "The person's own ~/.ssh/config, read only. shown and hidden are the person's choices for hosts the file has now.",
       "type": "object",
       "additionalProperties": false,
       "required": ["state", "files", "hosts", "skipped", "match", "shown", "hidden"],

@@ -1,4 +1,4 @@
-// Replying to one agent message (reply-to-message, experimental; Jari
+// Replying to one agent message (reply-to-message; Jari
 // 23.11.2026). The daemon reads the excerpt the agent receives from the
 // native session (internal/replyblock); the field shows the same excerpt
 // before sending, so this is the same rule over the text the view already

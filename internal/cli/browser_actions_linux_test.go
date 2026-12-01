@@ -48,8 +48,8 @@ func TestBrowserActionsRespectFeatureAndPersonControl(t *testing.T) {
 		st   browserConnectionInfo
 		code string
 	}{
-		{browserConnectionInfo{State: "running", Control: "agent"}, "browser_feature_off"},
-		{browserConnectionInfo{Enabled: true, State: "running", Control: "person"}, "browser_person_control"},
+		{browserConnectionInfo{State: "stopped"}, "browser_not_running"},
+		{browserConnectionInfo{State: "running", Control: "person"}, "browser_person_control"},
 	} {
 		_, err := executeBrowserAction(browserAction{verb: "tabs"}, tc.st)
 		var cli *cliError
@@ -129,7 +129,7 @@ func TestBrowserActionsNative(t *testing.T) {
 			t.Error("browser did not stop")
 		}
 	}()
-	st := browserConnectionInfo{Enabled: true, State: "running", Control: "agent", Socket: filepath.Join(dir, browserhost.CDPSocket), Path: "/devtools/browser", Downloads: filepath.Join(root, "profile", "Downloads")}
+	st := browserConnectionInfo{State: "running", Control: "agent", Socket: filepath.Join(dir, browserhost.CDPSocket), Path: "/devtools/browser", Downloads: filepath.Join(root, "profile", "Downloads")}
 	// Readiness polling observes a socket, never substitutes for navigation load.
 	for {
 		if _, err := os.Stat(st.Socket); err == nil {

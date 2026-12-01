@@ -993,21 +993,17 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 			agent.quote = quote
 		}
 	}
-	// A reply to one agent message or offer card (reply-to-message,
-	// experimental): only while the switch is on, and never in front of a
-	// slash command, which Pi reads only at the very start of the text.
-	excerpt, enabled := "", false
+	// Never prepend a reply to a slash command, which Pi reads only at
+	// the very start of the text.
+	excerpt := ""
 	if body.ReplyTo != nil {
 		if !replyblock.ValidKey(body.ReplyTo.EntryKey) || body.ReplyTo.Path != "" && !validViewPath(body.ReplyTo.Path) || strings.HasPrefix(body.Message, "/") {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
-		// Read from the native file before taking the lock. The switch and a
-		// target that is gone are refused only below, after a repeat has
-		// been answered as the message it is.
-		if enabled = replyEnabled(c.home); enabled {
-			excerpt, _ = c.replyBody(id, body.ReplyTo.EntryKey, body.ReplyTo.Path)
-		}
+		// Read before taking the lock. Refuse a missing target only after
+		// answering a repeat as the message it already is.
+		excerpt, _ = c.replyBody(id, body.ReplyTo.EntryKey, body.ReplyTo.Path)
 	}
 	if body.FirstChoice != nil {
 		if kind != "send" || !c.validFirstChoice(r.Context(), body.FirstChoice) {
@@ -1103,11 +1099,6 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	}
 	reply := body.ReplyTo != nil
 	if reply {
-		if !enabled {
-			c.mu.Unlock()
-			snapshotError(w, 400, "invalid_request")
-			return
-		}
 		if excerpt == "" {
 			c.mu.Unlock()
 			snapshotError(w, 409, "reply_target_gone")

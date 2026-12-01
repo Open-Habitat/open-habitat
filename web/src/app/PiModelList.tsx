@@ -15,9 +15,8 @@ import { useClaudeReady } from "./useClaudeReady";
 
 const txt = liveText(modelsText);
 
-/** The composer's first-model choice as one list (experimental card
- * model-picker-one-list). Like PiModelSelector's "empty" scope it only
- * records the intent for the new conversation; Pi's default is untouched,
+/** The composer's first-model choice only records the intent for the new
+ * conversation; Pi's default is untouched,
  * and Valitse hands the choice to the composer. */
 export function PiModelList({
   csrf,

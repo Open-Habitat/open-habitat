@@ -71,7 +71,7 @@ export type CheckResult =
   | "failed";
 export type Check = { machine: string; result: CheckResult; host_key?: string };
 /** A host of the person's own ~/.ssh/config with the values `ssh <alias>`
- * uses; read only, present while own-machines-ssh-config is on. */
+ * uses; read only. */
 export type SSHConfigHost = {
   alias: string;
   host_name: string;
@@ -279,8 +279,6 @@ export function ownMachinesRefusal(code: string) {
       return txt.errors.host_key_mismatch;
     case "own_machines_busy":
       return txt.errors.busy;
-    case "feature_off":
-      return configTxt.errors.feature_off;
     case "unknown_host":
       return configTxt.errors.unknown_host;
     default:

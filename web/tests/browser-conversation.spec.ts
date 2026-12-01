@@ -3711,7 +3711,7 @@ test("@browser-conversation explicit new-conversation choice leaves native defau
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const pill = page.locator(".md-empty-picker");
   await pill.locator(":scope > summary").click();
-  await pill.getByTestId("model-gpt-6-nova").check();
+  await pill.getByTestId("model-openai-codex-gpt-6-nova").check();
   await pill.getByTestId("segment-high").click();
   expect(
     (await (await page.request.get("/api/v1/pi/models")).json()).default_model,
@@ -3907,10 +3907,14 @@ for (const width of [1280, 390]) {
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await pill.click();
     const picker = page.locator(".md-empty-picker .md-pop");
-    await expect(picker.getByTestId("model-gpt-6-nova")).toBeVisible({
+    await expect(
+      picker.getByTestId("model-openai-codex-gpt-6-nova"),
+    ).toBeVisible({
       timeout: 1000,
     });
-    await expect(picker.getByTestId("model-gpt-6-nova")).toBeVisible();
+    await expect(
+      picker.getByTestId("model-openai-codex-gpt-6-nova"),
+    ).toBeVisible();
     expect(
       (await new AxeBuilder({ page }).include(".md-empty-picker").analyze())
         .violations,
@@ -3919,7 +3923,7 @@ for (const width of [1280, 390]) {
     if (!panel) throw new Error("missing panel");
     expect(panel.x).toBeGreaterThanOrEqual(0);
     expect(panel.x + panel.width).toBeLessThanOrEqual(width);
-    await picker.getByTestId("model-gpt-6-nova").check();
+    await picker.getByTestId("model-openai-codex-gpt-6-nova").check();
     await picker.getByTestId("segment-high").click();
     await picker
       .getByTestId(/^(model-commit|conversation-model-start)$/)

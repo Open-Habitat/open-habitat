@@ -20,11 +20,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// SSHConfigFeature is the experimental switch that shows the hosts of the
-// person's own ~/.ssh/config on Omat koneet. While it is off the daemon does
-// not even read the file.
-const SSHConfigFeature = "own-machines-ssh-config"
-
 // The hosts of the person's own ~/.ssh/config, read as the person (prototype
 // round 2026-11-22-omat-koneet-ssh-config, direction "Oma ryhmä"):
 //

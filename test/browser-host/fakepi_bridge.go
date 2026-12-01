@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -44,23 +43,8 @@ type fakeProc struct {
 	lastOutput        int64
 }
 
-// multiplayerOn reads the person's own experimental switches, as the daemon
-// does. Only with multiplayer, or with reply-to-message (whose offer replies
-// need native offer notices), does the stand-in listen: every other case
-// keeps the unavailable bridge it had before, where a dial fails at once.
-func multiplayerOn(home string) bool {
-	b, err := os.ReadFile(filepath.Join(home, ".config", "open-habitat", "preferences.json"))
-	if err != nil {
-		return false
-	}
-	var p struct {
-		Experimental map[string]bool `json:"experimental"`
-	}
-	return json.Unmarshal(b, &p) == nil && (p.Experimental["multiplayer"] || p.Experimental["reply-to-message"])
-}
-
 func (b *fakeBridge) serve(path string) {
-	if path == "" || !multiplayerOn(os.Getenv("HOME")) {
+	if path == "" {
 		return
 	}
 	_ = os.Remove(path)

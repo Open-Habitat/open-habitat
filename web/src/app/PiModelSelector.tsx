@@ -37,13 +37,7 @@ export function PiModelSelector({
   onBlocked,
 }: {
   csrf?: string;
-  scope?:
-    | "default"
-    | "new"
-    | "recovery"
-    | "conversation"
-    | "empty"
-    | "background";
+  scope?: "default" | "new" | "recovery" | "conversation" | "background";
   current?: string;
   currentThinking?: string;
   onChoice?: (choice: Choice) => void | Promise<void>;
@@ -319,23 +313,9 @@ export function PiModelSelector({
               {txt.alsoDefault}
             </label>
           ) : null}
-          {scope === "conversation" ||
-          scope === "recovery" ||
-          scope === "empty" ? (
-            <div
-              className={scope === "empty" ? "md-picker-actions" : undefined}
-            >
-              {scope !== "empty" ? (
-                <p className="md-note">{txt.notChanged}</p>
-              ) : (
-                <a
-                  className="md-note"
-                  data-testid="model-default-settings"
-                  href={settingsHref("tekoaly", "default-model")}
-                >
-                  {txt.changeDefault}
-                </a>
-              )}
+          {scope === "conversation" || scope === "recovery" ? (
+            <div>
+              <p className="md-note">{txt.notChanged}</p>
               <ControlButton
                 variant="primary"
                 size="page"
@@ -354,9 +334,7 @@ export function PiModelSelector({
                   if (selected) void commit({ model: selected, thinking });
                 }}
               >
-                {scope === "empty"
-                  ? txt.choose
-                  : txt.startWith(selected ?? "…")}
+                {txt.startWith(selected ?? "…")}
               </ControlButton>
             </div>
           ) : null}

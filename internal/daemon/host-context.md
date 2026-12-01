@@ -282,7 +282,7 @@ filename or "Prototype". Each offer command's `--help` has the limits and other 
 
 For a task on a website that needs the person signed in, read
 `open-habitat skill print browser` and
-`open-habitat agent browser status --json`. This experimental server browser
+`open-habitat agent browser status --json`. This server browser
 is separate from the Habitat page, and its commands are built in; no Node or
 external browser client is needed. There you act as the person on their own
 accounts, so purchases, cancellations, bookings, messages, changes to account

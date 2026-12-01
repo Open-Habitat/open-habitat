@@ -60,7 +60,7 @@ test("@context-view lists what fills the context, opens a file by its name and c
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const pill = page.locator(".md-empty-picker");
   await pill.locator(":scope > summary").click();
-  await pill.getByTestId("model-gpt-6-nova").check();
+  await pill.getByTestId("model-openai-codex-gpt-6-nova").check();
   await pill.getByTestId(/^(model-commit|conversation-model-start)$/).click();
   // Two large reads of one file and a short turn: Pi's own cut keeps the
   // newest 20 000 tokens or so and has the first read to summarize.

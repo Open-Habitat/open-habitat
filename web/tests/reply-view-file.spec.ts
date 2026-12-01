@@ -2,8 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Locator, type Page } from "./worker-host";
 
-// Replying to a view or file offer card (reply-view-file, behind the
-// experimental reply-to-message switch) through the real gateway and daemon.
+// Replying to a view or file offer card through the real gateway and daemon.
 // The fixture freezes synthetic offers through the real export and writes
 // their notices into the native session through the conversation's bridge,
 // as an agent's offer is written. The synthetic Pi answers with the exact
@@ -63,7 +62,6 @@ async function offers(page: Page, width: number) {
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await expect(page.getByTestId("workspace-navigation")).toBeAttached();
-  await prefer(page, true);
   await page.reload();
   if (width < 800) await page.getByTestId("navigation-open").click();
   await page
@@ -249,7 +247,7 @@ for (const width of [1440, 390]) {
   });
 }
 
-test("with the switch off the cards have no reply control", async ({
+test("a retired off choice leaves the cards' reply controls available", async ({
   page,
 }) => {
   test.setTimeout(90000);
@@ -261,6 +259,7 @@ test("with the switch off the cards have no reply control", async ({
   await page.reload();
   await expect(card.view).toBeVisible({ timeout: 20000 });
   await expect(card.file).toHaveAttribute("data-state", "ready");
-  await expect(page.getByTestId("offer-reply")).toHaveCount(0);
-  await expect(card.view).not.toHaveAttribute("data-reply", /.*/);
+  await expect(card.view.getByTestId("offer-reply")).toBeVisible();
+  await card.view.getByTestId("offer-reply").click();
+  await expect(quote(page)).toBeVisible();
 });

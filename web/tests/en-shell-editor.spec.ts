@@ -106,7 +106,7 @@ test("@en-shell-editor the context page speaks English", async ({ page }) => {
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const pill = page.locator(".md-empty-picker");
   await pill.locator(":scope > summary").click();
-  await pill.getByTestId("model-gpt-6-nova").check();
+  await pill.getByTestId("model-openai-codex-gpt-6-nova").check();
   await pill.getByTestId(/^(model-commit|conversation-model-start)$/).click();
   await send(page, "konteksti 205300");
   const ring = page.locator(".ah-agent-header").getByTestId("context-ring");

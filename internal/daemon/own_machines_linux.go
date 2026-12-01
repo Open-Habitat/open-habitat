@@ -336,8 +336,7 @@ type ownMachinesView struct {
 	// Windows keeps an administrator's keys in one file for all of them.
 	WindowsRemoveCommand      string `json:"windows_remove_command"`
 	WindowsAdminRemoveCommand string `json:"windows_admin_remove_command"`
-	// SSHConfig is the person's own ~/.ssh/config, only while
-	// SSHConfigFeature is on.
+	// SSHConfig is the person's own ~/.ssh/config.
 	SSHConfig *sshConfigView `json:"ssh_config,omitempty"`
 	status    tailnetStatus
 }
@@ -459,7 +458,7 @@ func (e ownMachineEnv) read(ctx context.Context) (ownMachinesView, error) {
 		view.Machines = append(view.Machines, mv)
 	}
 	view.SSHInclude = e.includePresent()
-	if prefs, err := readPreferences(e.home); err == nil && prefs.Experimental[SSHConfigFeature] {
+	if prefs, err := readPreferences(e.home); err == nil {
 		cfg := readSSHConfig(e.home, e.username)
 		// Habitat's own machines are on the page already.
 		hosts := cfg.Hosts[:0]
@@ -1243,7 +1242,7 @@ func decodeOwnMachinesRequest(b []byte) (ownMachinesRequest, bool) {
 		"save":       {"peer", "user", "expires", "host_key"},
 		"extend":     {"machine", "expires"},
 		"remove":     {"machine"},
-		// The hosts of ~/.ssh/config, behind SSHConfigFeature.
+		// The hosts of ~/.ssh/config.
 		"config_show":   {"alias"},
 		"config_unshow": {"alias"},
 		"config_hide":   {"alias"},
@@ -1486,7 +1485,7 @@ func (e ownMachineEnv) act(ctx context.Context, req ownMachinesRequest, reply ma
 func (e ownMachineEnv) actConfig(ctx context.Context, view ownMachinesView, req ownMachinesRequest, reply map[string]any) (int, string) {
 	cfg := view.SSHConfig
 	if cfg == nil {
-		return 409, "feature_off"
+		return 503, "preferences_unavailable"
 	}
 	known := map[string]bool{}
 	for _, h := range cfg.Hosts {

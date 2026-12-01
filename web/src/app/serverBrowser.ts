@@ -1,9 +1,9 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import schema from "../../../contracts/v1/browser.schema.json";
 import { LazyAjv } from "./lazyAjv";
 import { jsonWrite, mutationFetch, writeOutcome } from "./mutations";
 
-/** The person's server browser as their daemon reads it (experimental). The
+/** The person's server browser as their daemon reads it. The
  * browser is a viewer here: the host owns the windows, who drives, the
  * agent's pointer and its request. Titles and the request text are the
  * page's and the agent's own words, shown only as text. */
@@ -102,7 +102,7 @@ export function subscribeServerBrowser(l: () => void) {
 const subscribe = subscribeServerBrowser;
 
 /** The browser as last read, for whoever only shows it: the sheet host
- * keeps it read while the experiment is on, so a turn's card or a rail row
+ * keeps it read while signed in, so a turn's card or a rail row
  * adds no reads of its own. `key` names the session it belongs to. */
 export function readServerBrowser(): State {
   return state;
@@ -146,15 +146,13 @@ function schedule() {
   }, every);
 }
 
-/** Keeps the browser read while a view shows it. `on` is the experiment's
- * switch: off, nothing is read. A new session starts from nothing, so one
- * person's browser never shows to another. */
+/** Keeps the browser read while a view shows it. A new session starts
+ * from nothing, so one person's browser never shows to another. */
 export function useServerBrowser(
   identity: string | undefined,
   csrf: string | undefined,
-  on: boolean,
 ): State {
-  const key = on && identity && csrf ? `${identity}\u0000${csrf}` : undefined;
+  const key = identity && csrf ? `${identity}\u0000${csrf}` : undefined;
   useEffect(() => {
     if (!key) return;
     if (state.key !== key) {
@@ -168,8 +166,7 @@ export function useServerBrowser(
       subscribers--;
       if (subscribers > 0) return;
       clearTimeout(timer);
-      // Nobody keeps it read any more (signed out, or the experiment is
-      // off): what was read stops showing anywhere.
+      // Nobody keeps it read any more: what was read stops showing anywhere.
       queueMicrotask(() => {
         if (subscribers === 0 && state.key === key) set({ ...empty });
       });
@@ -177,40 +174,6 @@ export function useServerBrowser(
   }, [key, csrf]);
   const s = useSyncExternalStore(subscribe, () => state);
   return key && s.key === key ? s : { failed: false };
-}
-
-/** Whether this server can run the browser at all, read once for the
- * experiment's card whatever the switch says: a server without TigerVNC and
- * Chrome answers "unavailable". Undefined until known or when the read
- * fails, so a failed read never hides the switch. */
-export function useBrowserInstalled(
-  identity: string | undefined,
-  csrf: string | undefined,
-): boolean | undefined {
-  const key = identity && csrf ? `${identity}\u0000${csrf}` : undefined;
-  const [known, setKnown] = useState<{ key: string; installed: boolean }>();
-  useEffect(() => {
-    if (!key) return;
-    let current = true;
-    void (async () => {
-      try {
-        const response = await fetch(browserPath, {
-          credentials: "same-origin",
-          cache: "no-store",
-        });
-        if (!response.ok) return;
-        const data: unknown = await response.json();
-        if (current && valid(data))
-          setKnown({ key, installed: data.state !== "unavailable" });
-      } catch {
-        /* Unknown: the card stays as it is. */
-      }
-    })();
-    return () => {
-      current = false;
-    };
-  }, [key]);
-  return known && known.key === key ? known.installed : undefined;
 }
 
 /** The browser stopped while its view was open and nobody here stopped it:

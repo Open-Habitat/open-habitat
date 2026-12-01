@@ -2,8 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 
-// The composer's model picker as one list (experimental card
-// model-picker-one-list) through the real gateway, daemon and preference
+// The composer's model picker as one list through the real gateway, daemon and preference
 // store. The model catalog and Claude's sign-in are routed in the page, so
 // the list can show several routes the synthetic Pi does not have.
 test.use({
@@ -73,7 +72,8 @@ async function newConversation(page: Page, width: number, on: boolean) {
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await expect(page.getByTestId("workspace-navigation")).toBeAttached();
-  await prefer(page, on);
+  // A retired false value must not restore the old provider picker.
+  if (!on) await prefer(page, false);
   await page.reload();
   if (width < 760) await page.getByTestId("navigation-open").click();
   await page
@@ -198,7 +198,7 @@ test("@model-picker-one-list one list with nothing connected offers the ways to 
   await expect(page).toHaveURL(/\/settings\/ai#claude$/);
 });
 
-test("@model-picker-one-list with the card off the composer keeps the provider row picker", async ({
+test("@model-picker-one-list a retired off choice still uses one model list", async ({
   page,
 }) => {
   test.setTimeout(60000);
@@ -206,6 +206,6 @@ test("@model-picker-one-list with the card off the composer keeps the provider r
   await newConversation(page, 1280, false);
   const menu = page.getByTestId("composer-model-menu");
   await page.getByTestId("composer-model-picker").click();
-  await expect(menu.getByTestId("segment-openai")).toBeVisible();
-  await expect(menu.getByTestId("model-list-picker")).toHaveCount(0);
+  await expect(menu.getByTestId("segment-openai")).toHaveCount(0);
+  await expect(menu.getByTestId("model-list-picker")).toBeVisible();
 });

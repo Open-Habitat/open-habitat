@@ -275,7 +275,6 @@ function SharedConversationView({
   onLogin: () => void;
 }) {
   const t = useText(multiplayerText);
-  const timesOn = useExperimentalFeature("conversation-times");
   const agentMessagesOn = useExperimentalFeature("agent-agent-messages");
   const [state, setState] = useState<GuestState>();
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
@@ -532,7 +531,6 @@ function SharedConversationView({
     undefined,
     undefined,
     undefined,
-    timesOn,
     agentMessagesOn,
   );
   const mine = state.waiting_requests.filter(

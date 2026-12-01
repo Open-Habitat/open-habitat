@@ -83,7 +83,7 @@ it("does not unblock the applied refused model until an empty-conversation choic
     <PiModelsProvider enabled>
       <PiModelSelector
         csrf="csrf"
-        scope="empty"
+        scope="conversation"
         onBlocked={onBlocked}
         onChoice={onChoice}
       />

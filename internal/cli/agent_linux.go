@@ -300,9 +300,6 @@ func agentResponseError(method, path string, status int, code string) error {
 	if path == daemon.AgentBrowserStartPath && code == "browser_unavailable" {
 		return &cliError{code: code, message: daemon.BrowserUnavailableHint, exit: 1}
 	}
-	if path == daemon.AgentBrowserStartPath && code == "browser_feature_off" {
-		return &cliError{code: code, message: "the person has not turned on the server browser (Settings › Experimental features › Your own server browser); ask them, or work without it", exit: 1}
-	}
 	if path == daemon.AgentRunsPath && code == "run_owners_full" {
 		return &cliError{code: code, message: "the person's record of taken-over runs is full of runs that still exist; nothing was changed; hand some runs back to the conversations that created them, or let them end, then run the command again", exit: 1}
 	}

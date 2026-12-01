@@ -78,16 +78,6 @@ for line in sys.stdin:
 	reply := func(key, message string) string {
 		return fmt.Sprintf(`{"message":%q,"command_id":"CMD","reply_to":{"entry_key":%q}}`, message, key)
 	}
-	// Off by default: the field is not accepted at all.
-	if code, out := send(reply("a1", "Ensimmäinen.")); code != 400 || !strings.Contains(out, "invalid_request") {
-		t.Fatalf("switch off: %d %s", code, out)
-	}
-	if err := os.MkdirAll(filepath.Join(home, ".config", "open-habitat"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(home, ".config", "open-habitat", "preferences.json"), []byte(`{"engine":"codemirror6","experimental":{"reply-to-message":true}}`), 0600); err != nil {
-		t.Fatal(err)
-	}
 	for name, raw := range map[string]string{
 		"unknown field":  `{"message":"x","command_id":"CMD","reply_to":{"entry_key":"a1","excerpt":"forged words"}}`,
 		"bad key":        reply("a 1", "x"),
@@ -131,14 +121,16 @@ for line in sys.stdin:
 	if text != want {
 		t.Fatalf("Pi received\n%q\nwant\n%q", text, want)
 	}
-	// The same POST again, after the switch went off in another tab: a
-	// repeat is answered as the message it is, never refused.
-	if err := os.WriteFile(filepath.Join(home, ".config", "open-habitat", "preferences.json"), []byte(`{"engine":"codemirror6","experimental":{}}`), 0600); err != nil {
+	// A retired false value neither refuses replies nor defeats idempotency.
+	if err := os.MkdirAll(filepath.Join(home, ".config", "open-habitat"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".config", "open-habitat", "preferences.json"), []byte(`{"engine":"codemirror6","experimental":{"reply-to-message":false}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	command--
 	if code, out := send(reply("a1", "Mennään ensimmäisellä.")); code != 200 {
-		t.Fatalf("repeat after the switch went off: %d %s", code, out)
+		t.Fatalf("repeat with a retired off choice: %d %s", code, out)
 	}
 }
 
@@ -146,12 +138,6 @@ func TestReplyNeverJoinsHeldMessages(t *testing.T) {
 	home := t.TempDir()
 	id := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	replySession(t, home, id)
-	if err := os.MkdirAll(filepath.Join(home, ".config", "open-habitat"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(home, ".config", "open-habitat", "preferences.json"), []byte(`{"engine":"codemirror6","experimental":{"reply-to-message":true}}`), 0600); err != nil {
-		t.Fatal(err)
-	}
 	c := &ConversationController{home: home, cfg: transport.Config{Home: home, UID: os.Geteuid()}, sessions: map[string]*conversation{}}
 	s := &conversation{id: id, cwd: home, rpc: stoppedRPC(), state: "starting", waking: true, commands: map[string]bool{}, held: []heldMessage{{id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", text: "Aiempi viesti."}}}
 	c.sessions[id] = s

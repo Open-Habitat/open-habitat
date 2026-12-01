@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 
-// Times in a conversation (conversation-times, experimental) through the
+// Times in a conversation through the
 // real gateway and daemon. The synthetic native session spans Friday
 // 20.11.2026 to Tuesday 24.11.; the page's clock stands on Tuesday morning in
 // Helsinki, so the days read Friday's date, Eilen and Tänään.
@@ -48,7 +48,6 @@ for (const width of [1440, 390]) {
     test.setTimeout(60000);
     await page.setViewportSize({ width, height: 900 });
     await signIn(page);
-    await prefer(page, true);
     await page.goto(`/agents/${agent}`);
     await expect(feed(page)).toContainText("Synthetic 18 pages.", {
       timeout: 15000,
@@ -116,7 +115,7 @@ for (const width of [1440, 390]) {
   });
 }
 
-test("@conversation-times the switch off keeps the conversation without times", async ({
+test("@conversation-times a retired off choice still shows times", async ({
   page,
 }) => {
   test.setTimeout(60000);
@@ -127,9 +126,9 @@ test("@conversation-times the switch off keeps the conversation without times", 
   await expect(feed(page)).toContainText("Synthetic 18 pages.", {
     timeout: 15000,
   });
-  await expect(feed(page).getByTestId("day-separator")).toHaveCount(0);
-  await expect(feed(page).getByTestId("message-time")).toHaveCount(0);
-  await expect(feed(page).getByTestId("turn-took")).toHaveCount(0);
+  await expect(feed(page).getByTestId("day-separator").first()).toBeVisible();
+  await expect(feed(page).getByTestId("message-time").first()).toBeAttached();
+  await expect(feed(page).getByTestId("turn-took").first()).toBeAttached();
   // The stopped row keeps its own time as before.
   await expect(
     feed(page).getByTestId("turn-stopped").locator("time"),

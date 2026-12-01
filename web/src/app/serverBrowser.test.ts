@@ -49,7 +49,7 @@ afterEach(() => {
 
 async function mounted(key: string) {
   serve();
-  const hook = renderHook(() => useServerBrowser(key, "csrf", true));
+  const hook = renderHook(() => useServerBrowser(key, "csrf"));
   await waitFor(() => expect(readServerBrowser().status).toEqual(answer));
   return hook;
 }

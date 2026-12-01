@@ -190,7 +190,9 @@ export function useJumpToHit({
     const viewport = feed.current;
     if (!viewport) return;
     const index = rowIndexOf(entries, key);
-    const row = viewport.querySelectorAll<HTMLElement>(".ah-feed > li")[index];
+    const row = viewport.querySelectorAll<HTMLElement>(
+      '.ah-feed > li:not([data-kind="day"])',
+    )[index];
     if (!row) return;
     shown.current = jump.serial;
     const target =

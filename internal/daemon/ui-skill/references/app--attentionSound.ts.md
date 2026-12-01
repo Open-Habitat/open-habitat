@@ -11,9 +11,9 @@ Generated from web/src/app/attentionSound.ts; do not edit.
 // clock, independently of its theme.
 //
 // The decision is made from the rail state the browser already has, and the
-// sounds are rendered from their recipes (soundSynth.ts) on first play. Only
-// with the experimental sounds-active-device does a due sound ask the
-// person's daemon whether this tab is the one in use (activeDevice.ts).
+// sounds are rendered from their recipes (soundSynth.ts) on first play.
+// A due sound asks the person's daemon whether this tab is the one in use
+// (activeDevice.ts).
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { AgentNavModel } from "../components/Navigation";
 import { formatDate } from "../i18n";
@@ -314,7 +314,7 @@ const settleMs = 4000;
  * chose otherwise), when the sound is off, this device is muted or it is
  * night; the first rows after loading are the baseline, not news. A due
  * sound is decided from the person's choices read again at that moment,
- * not from what this tab last read. With `activeDevice`, a sound that would
+ * not from what this tab last read. A sound that would
  * play here plays only in the tab the person is using; those silences come
  * first and are not asked about.
  */
@@ -323,7 +323,6 @@ export function useAttentionSound({
   yours,
   loaded,
   stale,
-  activeDevice = false,
   currentSound,
 }: {
   identity?: string;
@@ -332,8 +331,6 @@ export function useAttentionSound({
   loaded: boolean;
   /** The connection is lost: the rail is the last observation. */
   stale: boolean;
-  /** Experimental sounds-active-device is on. */
-  activeDevice?: boolean;
   /** Reads the person's choices as they are now, or the last confirmed
    * when the read fails. A tab in the background is where the sound plays,
    * and it does not poll: a choice made since on another device (the sound
@@ -405,7 +402,7 @@ export function useAttentionSound({
       if (!due) return;
       // Another tab of this browser that is not in use must not claim the
       // burst before the one that is, so the claim waits for the answer.
-      if (activeDevice && !(await activeDevicePlays())) return;
+      if (!(await activeDevicePlays())) return;
       if (claimBurst(Date.now())) playSound(due.id, due.length);
     });
   });

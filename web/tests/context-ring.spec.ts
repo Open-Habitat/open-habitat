@@ -50,7 +50,7 @@ test("@context-ring the ring follows Pi's usage, compaction and reload", async (
   await expect(ring).toHaveCount(0);
   const pill = page.locator(".md-empty-picker");
   await pill.locator(":scope > summary").click();
-  await pill.getByTestId("model-gpt-6-nova").check();
+  await pill.getByTestId("model-openai-codex-gpt-6-nova").check();
   await pill.getByTestId(/^(model-commit|conversation-model-start)$/).click();
   await send(page, "konteksti 205300");
   await expect(ring).toHaveAttribute("data-tokens", "205300");

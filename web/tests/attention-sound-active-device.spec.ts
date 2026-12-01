@@ -2,8 +2,8 @@ import type { Browser } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 
-// The attention sound on the device in use (sounds-active-device,
-// experimental): the same person has Habitat open on two devices, here two
+// The attention sound on the device in use: the same person has Habitat
+// open on two devices, here two
 // browser contexts with their own storage, signed in as the same synthetic
 // person. The real daemon decides which tab plays. Headless Chromium has no
 // ears, so each page's own record of what it started is what is read.
@@ -48,7 +48,8 @@ async function twoDevices(browser: Browser, page: Page, feature: boolean) {
   // Sounds are off by default; this person turned them on.
   await prefer(page, { sound: { enabled: true } });
   await prefer(page, { sound: { night: false } });
-  await prefer(page, { experimental: { "sounds-active-device": feature } });
+  if (!feature)
+    await prefer(page, { experimental: { "sounds-active-device": false } });
   const other = await browser.newContext(options);
   const laptop = await other.newPage();
   await laptop.clock.install();
@@ -125,14 +126,17 @@ test("@attention-sound every device plays after five minutes without input", asy
   await close();
 });
 
-test("@attention-sound with the feature off every device plays as before", async ({
+test("@attention-sound a retired off choice still plays only on the active device", async ({
   browser,
   page,
 }) => {
   const { laptop, agent, close } = await twoDevices(browser, page, false);
+  await page.keyboard.press("Shift");
+  await page.waitForTimeout(1500);
   await laptop.keyboard.press("Shift");
   await reply([page, laptop], agent);
-  for (const device of [page, laptop])
-    await expect.poll(() => plays(device), { timeout: 10000 }).toHaveLength(1);
+  await expect.poll(() => plays(laptop), { timeout: 10000 }).toHaveLength(1);
+  await page.waitForTimeout(1000);
+  expect(await plays(page)).toEqual([]);
   await close();
 });

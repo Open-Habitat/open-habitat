@@ -29,7 +29,8 @@ async function signIn(page: Page, on: boolean) {
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   const session = await (await page.request.get("/auth/session")).json();
-  if (on) {
+  // Exercise old saved off choices without opting ordinary cases in.
+  if (!on) {
     expect(
       (
         await page.request.put("/api/v1/account/preferences", {
@@ -37,7 +38,7 @@ async function signIn(page: Page, on: boolean) {
             Origin: new URL(page.url()).origin,
             "X-Agent-Host-CSRF": session.csrf,
           },
-          data: { experimental: { "remote-browser": true } },
+          data: { experimental: { "remote-browser": false } },
         })
       ).ok(),
     ).toBe(true);
@@ -105,61 +106,27 @@ async function takeFromMenu(page: Page) {
   );
 }
 
-test("@server-browser is absent until the experiment is turned on", async ({
+test("@server-browser is available despite a retired off choice", async ({
   page,
 }) => {
   await signIn(page, false);
   await expect(page.getByTestId("workspace-git-project").first()).toBeVisible();
-  await expect(page.getByTestId("browser-rail-row")).toHaveCount(0);
+  await expect(page.getByTestId("browser-rail-row")).toBeVisible();
 });
 
-// A server without TigerVNC and Chrome: the card explains it, a switch that
-// is off cannot be turned on, and one already on can still be turned off.
-test("@server-browser on a server without the browser the card explains and only lets it off", async ({
+// Runtime availability, not a preference, determines whether the rail offers it.
+test("@server-browser is offered only where the runtime is installed", async ({
   page,
 }) => {
   await fixture(page, "installed=off");
-  await signIn(page, false);
-  await page.goto("/settings/experimental");
-  const card = page
-    .getByRole("region")
-    .and(page.getByTestId("experimental-remote-browser"));
-  const segment = (value: "on" | "off") =>
-    card
-      .getByTestId("experimental-remote-browser-choice")
-      .getByTestId(`segment-${value}`);
-  await expect(
-    card.getByTestId("experimental-remote-browser-unavailable"),
-  ).toBeVisible();
-  await expect(segment("on")).toBeDisabled();
-  // Other experiments are not affected.
-  await expect(
-    page
-      .getByTestId("experimental-rewind-conversation-choice")
-      .getByTestId("segment-on"),
-  ).toBeEnabled();
+  await signIn(page, true);
+  await expect(page.getByTestId("browser-rail-row")).toHaveCount(0);
   await fixture(page, "installed=on");
   await page.reload();
-  await expect(segment("on")).toBeEnabled();
-  await expect(
-    card.getByTestId("experimental-remote-browser-unavailable"),
-  ).toHaveCount(0);
-  await segment("on").click();
-  await expect(segment("on")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("browser-rail-row")).toBeVisible();
   await fixture(page, "installed=off");
   await page.reload();
-  await expect(
-    card.getByTestId("experimental-remote-browser-unavailable"),
-  ).toBeVisible();
-  await expect(segment("off")).toBeEnabled();
-  await segment("off").click();
-  await expect(segment("off")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("browser-rail-row")).toHaveCount(0);
-  const a11y = await new AxeBuilder({ page })
-    .include('[data-testid="experimental-remote-browser"]')
-    .exclude(".ex-pic")
-    .analyze();
-  expect(a11y.violations).toEqual([]);
 });
 
 test("@server-browser opens in the right panel; looking sends no input, a click takes control and widens it, Valmis gives it back and closes", async ({
@@ -790,7 +757,7 @@ async function converse(page: Page, words: string) {
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const pill = page.locator(".md-empty-picker");
   await pill.locator(":scope > summary").click();
-  await pill.getByTestId("model-gpt-6-nova").check();
+  await pill.getByTestId("model-openai-codex-gpt-6-nova").check();
   await pill.getByTestId(/^(model-commit|conversation-model-start)$/).click();
   await page.getByTestId("message-input").fill(words);
   await page

@@ -1205,11 +1205,9 @@ function BrowserConversationContent({
   // Pi is not running: a send is held by the daemon and starts Pi. A previous
   // uncertain send does not block a new message then; it is never resent.
   const notStarted = piNotRunning(current?.state);
-  // Replying to one agent message or offer card (reply-to-message,
-  // experimental): what the field's quote answers, for this conversation
+  // What the field's quote answers, for this conversation
   // only. The next message sent takes it; a slash command goes without it,
   // since Pi reads one only at the start of the text.
-  const replyOn = useExperimentalFeature("reply-to-message");
   const [replyTarget, setReplyTarget] = useState<{
     agent: string;
     key: string;
@@ -1219,9 +1217,7 @@ function BrowserConversationContent({
     offer?: ReplyOffer & { id: string };
   }>();
   const replyNow =
-    replyOn && replyTarget && replyTarget.agent === id
-      ? replyTarget
-      : undefined;
+    replyTarget && replyTarget.agent === id ? replyTarget : undefined;
   const takeReply = (text: string) => {
     if (!replyNow || text.startsWith("/")) return undefined;
     setReplyTarget(undefined);
@@ -2326,44 +2322,43 @@ function BrowserConversationContent({
   const replyControls = useMemo<ReplyControl>(
     () => ({
       active: replyNow?.offer ? undefined : replyNow?.key,
-      onReply:
-        replyOn && controlled
-          ? (key) => {
-              const entry = entries.find((e) => e.entry_key === key);
-              const excerpt = entry && replyExcerpt(replyText(entry));
-              if (!id || !entry || !excerpt) return;
-              const at = entry.timestamp ? Date.parse(entry.timestamp) : NaN;
-              setReplyTarget({
-                agent: id,
-                key,
-                excerpt,
-                time: Number.isNaN(at)
-                  ? undefined
-                  : formatDate(new Date(at), {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    }),
-              });
-              requestAnimationFrame(() =>
-                document
-                  .querySelector<HTMLTextAreaElement>(
-                    '[data-testid="message-input"]',
-                  )
-                  ?.focus(),
-              );
-            }
-          : undefined,
+      onReply: controlled
+        ? (key) => {
+            const entry = entries.find((e) => e.entry_key === key);
+            const excerpt = entry && replyExcerpt(replyText(entry));
+            if (!id || !entry || !excerpt) return;
+            const at = entry.timestamp ? Date.parse(entry.timestamp) : NaN;
+            setReplyTarget({
+              agent: id,
+              key,
+              excerpt,
+              time: Number.isNaN(at)
+                ? undefined
+                : formatDate(new Date(at), {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }),
+            });
+            requestAnimationFrame(() =>
+              document
+                .querySelector<HTMLTextAreaElement>(
+                  '[data-testid="message-input"]',
+                )
+                ?.focus(),
+            );
+          }
+        : undefined,
       onJump: (key) => {
         if (id) jumpToReply(id, key);
       },
     }),
-    [replyNow?.key, replyNow?.offer, replyOn, controlled, entries, id],
+    [replyNow?.key, replyNow?.offer, controlled, entries, id],
   );
   // Offer cards and the panel's file rows (reply-view-file): an offer is
   // answered through its notice's native entry on the loaded branch, the
   // newest one if it was offered again.
   const offerReplyControl = useMemo<OfferReplyControl | undefined>(() => {
-    if (!replyOn || !controlled || !id) return undefined;
+    if (!controlled || !id) return undefined;
     const noticeOf = (offerId: string) =>
       entries.findLast(
         (e) =>
@@ -2413,7 +2408,7 @@ function BrowserConversationContent({
         );
       },
     };
-  }, [replyOn, controlled, id, entries, replyNow?.offer]);
+  }, [controlled, id, entries, replyNow?.offer]);
   useProvideOfferReply(offerReplyControl);
   const agentMessageControls = useAgentMessageControls(store, id);
   // Other people in this conversation (ADR 0038, experimental): the owner's
@@ -2467,9 +2462,6 @@ function BrowserConversationContent({
   const runningTurn = useRef<
     { id?: string; liveRow: boolean; known: Set<string> } | undefined
   >(undefined);
-  const wakeChipOn = useExperimentalFeature("wake-as-chip");
-  const timesOn = useExperimentalFeature("conversation-times");
-  const oneListPicker = useExperimentalFeature("model-picker-one-list");
   const agentMessagesOn = useExperimentalFeature("agent-agent-messages");
   const savedTimeline = timelineItems(
     entries,
@@ -2504,7 +2496,6 @@ function BrowserConversationContent({
           );
         }
       : undefined,
-    timesOn,
     agentMessagesOn,
   );
   const liveMerged = savedTimeline.some((item) => item.live);
@@ -2622,32 +2613,18 @@ function BrowserConversationContent({
                 thinking={selectedThinking}
                 models={models?.models}
               >
-                {(close) =>
-                  oneListPicker ? (
-                    <PiModelList
-                      csrf={csrf}
-                      onBlocked={setModelBlocked}
-                      current={selectedModel}
-                      currentThinking={selectedThinking}
-                      onChoice={(choice) => {
-                        setModelChoice(choice);
-                        close();
-                      }}
-                    />
-                  ) : (
-                    <PiModelSelector
-                      csrf={csrf}
-                      scope="empty"
-                      onBlocked={setModelBlocked}
-                      current={selectedModel}
-                      currentThinking={selectedThinking}
-                      onChoice={(choice) => {
-                        setModelChoice(choice);
-                        close();
-                      }}
-                    />
-                  )
-                }
+                {(close) => (
+                  <PiModelList
+                    csrf={csrf}
+                    onBlocked={setModelBlocked}
+                    current={selectedModel}
+                    currentThinking={selectedThinking}
+                    onChoice={(choice) => {
+                      setModelChoice(choice);
+                      close();
+                    }}
+                  />
+                )}
               </ComposerModelPicker>
             ) : !controlled ? (
               <span
@@ -4133,9 +4110,6 @@ function BrowserConversationContent({
               </ArchivedFoot>
             ) : view !== "opened" || controlled ? (
               <>
-                {!wakeChipOn ? (
-                  <WakeDock key={id} agent={archive} csrf={csrf} />
-                ) : null}
                 {view === "opened" && permission.open ? (
                   <PermissionQuestion
                     requestId={permission.requestId ?? ""}
@@ -4159,10 +4133,7 @@ function BrowserConversationContent({
                     {...composer}
                     fieldQuote={
                       linkMark ??
-                      (view === "opened" &&
-                      controlled &&
-                      replyOn &&
-                      replyNow ? (
+                      (view === "opened" && controlled && replyNow ? (
                         <ComposerQuote
                           excerpt={replyNow.excerpt}
                           offer={replyNow.offer}
@@ -4186,12 +4157,11 @@ function BrowserConversationContent({
                             piNotRunning={bridgeExpected}
                             ask={workerAsk}
                             assets={
-                              wakeChipOn && archive?.wakes?.length ? (
+                              archive?.wakes?.length ? (
                                 <>
                                   {assets}
                                   <WakeDock
                                     key={id}
-                                    chip
                                     agent={archive}
                                     csrf={csrf}
                                   />

@@ -441,8 +441,8 @@ async function setFeature(page: Page, on: boolean) {
 }
 
 // The person's own ~/.ssh/config (a synthetic one in the disposable home)
-// behind the experimental switch, through the real gateway and daemon.
-test("@own-machines ~/.ssh/config hosts appear only with the feature on, and one is shown and checked", async ({
+// through the real gateway and daemon.
+test("@own-machines ~/.ssh/config hosts appear by default, and one is shown and checked", async ({
   page,
 }, testInfo) => {
   test.setTimeout(90_000);
@@ -452,14 +452,8 @@ test("@own-machines ~/.ssh/config hosts appear only with the feature on, and one
   const configMachine = (alias: string) =>
     page.locator(`[data-testid="config-machine"][data-machine="${alias}"]`);
 
-  // Off: nothing of the file, though it has hosts.
   await page.goto("/settings/machines");
   await expect(page.getByTestId("own-machines-tailscale")).toBeVisible();
-  await expect(page.getByTestId("found-group")).toHaveCount(0);
-  await expect(page.getByTestId("config-machine")).toHaveCount(0);
-
-  await setFeature(page, true);
-  await page.reload();
   const group = page.getByTestId("found-group");
   await expect(group).toBeVisible();
   // The Include's host is there; the Git service and Host * are not.
@@ -524,10 +518,10 @@ test("@own-machines ~/.ssh/config hosts appear only with the feature on, and one
   });
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  // Off again: the page shows none of it, and the daemon refuses choices.
+  // A retired off choice leaves the hosts and saved choices available.
   await setFeature(page, false);
   await page.reload();
   await expect(page.getByTestId("own-machines-tailscale")).toBeVisible();
-  await expect(page.getByTestId("found-group")).toHaveCount(0);
-  await expect(page.getByTestId("config-machine")).toHaveCount(0);
+  await expect(page.getByTestId("found-group")).toBeVisible();
+  await expect(configMachine("nas")).toBeVisible();
 });

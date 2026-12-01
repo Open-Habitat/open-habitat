@@ -16,7 +16,7 @@ import (
 const ActiveDevicePath = "/api/v1/account/active-device"
 
 // The attention sound plays only in the tab the person is using
-// (sounds-active-device, experimental): each open tab reports whether it is
+// (sounds-active-device): each open tab reports whether it is
 // visible and how long ago it last had input, and the freshest input wins.
 // The reports live only in this daemon's memory, which is the person's own,
 // so one person's tabs never learn of another's; a restart forgets them and

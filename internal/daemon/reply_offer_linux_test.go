@@ -143,12 +143,6 @@ func TestReplyToOfferResolvesFromTheConversation(t *testing.T) {
 
 func TestReplyToOfferAdmission(t *testing.T) {
 	c, home := offerReplySetup(t)
-	if err := os.MkdirAll(filepath.Join(home, ".config", "open-habitat"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(home, ".config", "open-habitat", "preferences.json"), []byte(`{"engine":"codemirror6","experimental":{"reply-to-message":true}}`), 0600); err != nil {
-		t.Fatal(err)
-	}
 	c.sessions[replyConvID] = &conversation{id: replyConvID, cwd: home, rpc: stoppedRPC(), state: "stopped", dead: true, commands: map[string]bool{}}
 	n := 0
 	send := func(body string) (int, string) {

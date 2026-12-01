@@ -340,45 +340,17 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Go back here",
         desc: "Go back to an earlier message of yours in the same conversation and, if you want, restore the files the agent changed.",
       },
-      "remote-browser": {
-        label: "Your own server browser",
-        desc: "Your own browser on the server: sign in to a service, and the agent uses the same browser, which you see live.",
-      },
       multiplayer: {
         label: "Other people in a conversation",
         desc: "Invite another person on this server into your conversation with the agent.",
-      },
-      "own-machines-ssh-config": {
-        label: "Machines from ~/.ssh/config",
-        desc: "Your own machines also shows the connections you wrote in your ~/.ssh/config.",
-      },
-      "sounds-active-device": {
-        label: "Sound only on the device you use",
-        desc: "The attention sound plays only on the device you used last.",
       },
       "rail-state-motion": {
         label: "Conversation row movement",
         desc: "A conversation's row slides into its new section when its state changes.",
       },
-      "reply-to-message": {
-        label: "Reply to an agent message",
-        desc: "Reply to an earlier agent message; the agent gets the quote with it.",
-      },
-      "conversation-times": {
-        label: "Times in a conversation",
-        desc: "A message's time after its name, day separators and a long multi-stage turn's duration.",
-      },
       "agent-agent-messages": {
         label: "Agent messages between conversations",
         desc: "A message sent to another conversation shows in both conversations as its own block.",
-      },
-      "wake-as-chip": {
-        label: "Wakes as a chip",
-        desc: "Pending wakes take just one chip above the message field.",
-      },
-      "model-picker-one-list": {
-        label: "One model list",
-        desc: "The new conversation's model picker shows every connected subscription's and key's models in one list.",
       },
       "scheduled-runs": {
         label: "Scheduled runs",

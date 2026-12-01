@@ -71,7 +71,7 @@ export function OwnMachineUseProvider({ children }: { children: ReactNode }) {
       .then((data) => {
         if (controller.signal.aborted) return;
         // A ~/.ssh/config host the person showed as their own machine is
-        // one too; the daemon lists them only while that feature is on.
+        // one too; the daemon lists them from the person's configuration.
         setMachines(
           new Set([
             ...data.machines.map((m) => m.name),

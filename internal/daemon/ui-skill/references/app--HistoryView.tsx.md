@@ -876,11 +876,8 @@ export function Entry({
   results,
   liveTools,
   toolExpansion,
-  times = false,
 }: {
   entry: HistoryEntry;
-  /** The saved time after the name (conversation-times, experimental). */
-  times?: boolean;
   /** Local presentation only; never enters the native-history store. */
   pending?: {
     waiting?: "waiting" | "failed";
@@ -940,7 +937,7 @@ export function Entry({
         <UserMessage
           sourceText={content.text}
           speaker={entry.scheduled_run ? scheduler() : undefined}
-          at={times && !pending ? atOf(entry) : undefined}
+          at={!pending ? atOf(entry) : undefined}
           onCopy={copy}
           actions={pending ? undefined : rewind?.menu(entry)}
           quote={
@@ -1304,9 +1301,6 @@ export function timelineItems(
   restartCut?: boolean,
   /** Whether the last commit drew this turn as the running turn. */
   wasRunning?: (id: string) => boolean,
-  /** Times in a conversation (conversation-times, experimental): day
-   * separators, each saved message's time and long turns' durations. */
-  times = false,
   /** Agent messages between the person's conversations
    * (agent-agent-messages, experimental): a received message and a sent
    * one are drawn as their own blocks instead of the person's message and
@@ -1416,7 +1410,7 @@ export function timelineItems(
               peerId={sent.to}
               peerTitle={sent.title}
               peerWorkspace={sent.workspace_id}
-              at={times && result ? savedAt(result) : undefined}
+              at={result ? savedAt(result) : undefined}
               text={sent.text}
               truncated={sent.text_truncated}
               quote={sent.quote}
@@ -1507,7 +1501,6 @@ export function timelineItems(
       live: merged || undefined,
       content: (
         <AgentTurn
-          times={times}
           startedAt={startedAt}
           failed={group.at(-1)?.stop_reason === "error"}
           failure={failure}
@@ -1572,7 +1565,7 @@ export function timelineItems(
   let lastDay: number | undefined;
   const daySeparator = (entry: HistoryEntry) => {
     const at = savedAt(entry);
-    if (!times || at === undefined) return;
+    if (at === undefined) return;
     const day = localDay(at);
     if (day !== lastDay)
       items.push({
@@ -1589,7 +1582,7 @@ export function timelineItems(
       daySeparator(entry);
       turnId = `turn:${entry.entry_key}`;
       turnStart = savedAt(entry);
-      const at = times ? savedAt(entry) : undefined;
+      const at = savedAt(entry);
       items.push({
         id: entry.entry_key,
         kind: "participant",
@@ -1600,7 +1593,7 @@ export function timelineItems(
           />
         ),
       });
-      if (times) lastDay = dayOf(entry) ?? lastDay;
+      lastDay = dayOf(entry) ?? lastDay;
       continue;
     }
     // A message from another conversation starts a turn as the person's
@@ -1626,7 +1619,7 @@ export function timelineItems(
             peerId={fact.from_agent_id}
             peerTitle={fact.title}
             peerWorkspace={fact.workspace_id}
-            at={times ? savedAt(entry) : undefined}
+            at={savedAt(entry)}
             text={entry.content.text}
             truncated={!entry.content.complete}
             plain={!agentMessages}
@@ -1638,7 +1631,7 @@ export function timelineItems(
           />
         ),
       });
-      if (times) lastDay = dayOf(entry) ?? lastDay;
+      lastDay = dayOf(entry) ?? lastDay;
       continue;
     }
     if (entry.conversation_line) {
@@ -1710,12 +1703,11 @@ export function timelineItems(
               onLogin={onLogin}
               agentId={agentId}
               revision={revision}
-              times={times}
             />
           ),
         });
     }
-    if (times) lastDay = dayOf(entry) ?? lastDay;
+    lastDay = dayOf(entry) ?? lastDay;
   }
   if (turn.length) flush(true);
   else if (
@@ -1839,7 +1831,6 @@ function HistoryViewContent({
   archiveBusy?: boolean;
 }) {
   const openMachines = useOpenMachines();
-  const timesOn = useExperimentalFeature("conversation-times");
   const agentMessagesOn = useExperimentalFeature("agent-agent-messages");
   const agentMessageControls = useAgentMessageControls(store, agent.agent_id);
   useMessageLink(agent.agent_id);
@@ -2318,7 +2309,6 @@ function HistoryViewContent({
                 undefined,
                 agent.rest?.cause === "restart" && !!agent.interrupted_turn,
                 undefined,
-                timesOn,
                 agentMessagesOn,
               )}
               emptyLabel={txt.empty}

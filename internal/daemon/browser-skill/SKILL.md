@@ -22,9 +22,8 @@ not hidden from you; leave them out of commands and output for the same reason.
 
 ## Whether it is there
 
-`open-habitat agent browser status --json` says. The browser is an experiment
-the person switches on (`feature_enabled`); while it is off page actions and
-`start` refuse, even if a browser was left running. `start` starts a stopped one. If
+`open-habitat agent browser status --json` says. The browser is available when
+its runtime is installed on the server. `start` starts a stopped one. If
 it is unavailable, tell the person: the point is their signed-in session, and
 nothing you could install has it. `open-habitat skill print browser` prints
 this guidance in a conversation that began before the skill was there.

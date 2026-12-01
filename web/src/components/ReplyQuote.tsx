@@ -8,10 +8,9 @@ import "./ReplyQuote.css";
 const txt = liveText(replyQuoteText);
 
 /**
- * Replying to one agent message (reply-to-message, experimental; round
- * 2026-11-23-reply-to-message-3: corner control A, quote A). The app
- * provides what a press does; `onReply` is absent while the person's switch
- * is off, so no corner control is drawn, but a sent reply's quote still
+ * Replying to one agent message (round 2026-11-23-reply-to-message-3:
+ * corner control A, quote A). The app provides what a press does;
+ * read-only conversations have no reply control, but a sent quote still
  * leads to its original.
  */
 export type ReplyControl = {

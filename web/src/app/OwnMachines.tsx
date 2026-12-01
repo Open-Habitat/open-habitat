@@ -9,7 +9,6 @@ import { Button } from "../components/Primitives";
 import type { SSHConfigState } from "../components/SSHConfigMachines";
 import { liveText } from "../i18n";
 import { ownMachinesText } from "../text/ownMachines";
-import { useExperimentalFeature } from "./accountPreferences";
 import { jsonWrite, writeOutcome } from "./mutations";
 import {
   type Check,
@@ -46,9 +45,6 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
     Record<string, ConfigCheckResult>
   >({});
   const [configChecking, setConfigChecking] = useState<string>();
-  // The daemon reads ~/.ssh/config only while the switch is on; the page
-  // shows it only then too, so turning it off hides it at once.
-  const configFeature = useExperimentalFeature("own-machines-ssh-config");
   const pendingRead = useRef<AbortController | undefined>(undefined);
   const phone = useRef(
     typeof window !== "undefined" &&
@@ -58,7 +54,6 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
   useEffect(() => {
     void csrf;
     void refresh;
-    void configFeature;
     const controller = new AbortController();
     pendingRead.current = controller;
     void fetch(ownMachinesPath, {
@@ -82,7 +77,7 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
         if (!controller.signal.aborted) setError(true);
       });
     return () => controller.abort();
-  }, [csrf, refresh, configFeature]);
+  }, [csrf, refresh]);
 
   // While Tailscale waits for the person's login, read again until it is
   // done; nothing is sent meanwhile.
@@ -335,16 +330,15 @@ export function OwnMachines({ csrf }: { csrf?: string }) {
       } else if (!r.ok) setNotice(r.message);
     },
   };
-  const config: SSHConfigState | undefined =
-    configFeature && data?.ssh_config
-      ? {
-          config: data.ssh_config,
-          checks: configChecks,
-          checking: configChecking,
-          busy,
-          actions: configActions,
-        }
-      : undefined;
+  const config: SSHConfigState | undefined = data?.ssh_config
+    ? {
+        config: data.ssh_config,
+        checks: configChecks,
+        checking: configChecking,
+        busy,
+        actions: configActions,
+      }
+    : undefined;
 
   if (!data)
     return error ? (

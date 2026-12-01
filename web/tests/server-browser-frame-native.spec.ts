@@ -49,18 +49,6 @@ for (const mac of [false, true]) {
         .getByRole("link")
         .and(page.locator('a[href*="code=42"]'))
         .click();
-      const session = await (await page.request.get("/auth/session")).json();
-      expect(
-        (
-          await page.request.put("/api/v1/account/preferences", {
-            headers: {
-              Origin: new URL(page.url()).origin,
-              "X-Agent-Host-CSRF": session.csrf,
-            },
-            data: { experimental: { "remote-browser": true } },
-          })
-        ).ok(),
-      ).toBe(true);
       await page.reload();
       await page.getByTestId("browser-rail-row").click();
       const viewer = page.getByTestId("browser-viewer");

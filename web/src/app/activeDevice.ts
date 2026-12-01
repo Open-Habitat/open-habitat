@@ -1,5 +1,5 @@
 // The attention sound only on the device the person is using
-// (sounds-active-device, experimental; Jari 23.11.2026). Each open tab tells
+// (sounds-active-device; Jari 23.11.2026). Each open tab tells
 // the person's own daemon whether it is visible and how long ago it last had
 // keyboard, pointer or touch input; when a sound is due, the tab asks the
 // daemon whether it is the one to play. The daemon picks the freshest input
@@ -180,16 +180,16 @@ export function startActiveDevice(csrf: string): () => void {
   };
 }
 
-/** Reports this tab while the feature is on and a session is known. */
-export function useActiveDeviceReports(csrf: string | undefined, on: boolean) {
+/** Reports this tab while a session is known. */
+export function useActiveDeviceReports(csrf: string | undefined) {
   useEffect(() => {
-    if (!on || !csrf) return;
+    if (!csrf) return;
     return startActiveDevice(csrf);
-  }, [csrf, on]);
+  }, [csrf]);
 }
 
-/** Whether a sound due now plays in this tab. Without the feature every tab
- * plays; without an answer in time this one does. */
+/** Whether a sound due now plays in this tab. Without an answer in time
+ * this one plays. */
 export async function activeDevicePlays(): Promise<boolean> {
   const r = running;
   if (!r) return true;

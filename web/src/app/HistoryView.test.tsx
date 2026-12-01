@@ -888,7 +888,7 @@ it("splits a settled turn into stages closed by its interim replies", () => {
       ],
     },
   ]);
-  expect(items.map((item) => item.id)).toEqual(["u", "turn:u"]);
+  expect(items.map((item) => item.id)).toEqual(["day:u", "u", "turn:u"]);
   const view = render(
     items.map((item) => <div key={item.id}>{item.content}</div>),
   );
@@ -1455,19 +1455,7 @@ it("separates days between turns and gives saved messages their time", () => {
     { ...message("u4", "user", ""), timestamp: undefined },
     message("a4", "assistant", "2026-11-24T12:00:00Z"),
   ];
-  const on = timelineItems(
-    entries,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    true,
-  );
+  const on = timelineItems(entries);
   expect(on.map((item) => item.kind)).toEqual([
     "day",
     "user",
@@ -1483,7 +1471,4 @@ it("separates days between turns and gives saved messages their time", () => {
   render(on.map((item) => <div key={item.id}>{item.content}</div>));
   // Every saved message carries its time; the one without a timestamp none.
   expect(screen.getAllByTestId("message-time")).toHaveLength(7);
-  expect(timelineItems(entries).some((item) => item.kind === "day")).toBe(
-    false,
-  );
 });

@@ -46,15 +46,9 @@ function Picture({ id, on }: { id: string; on: boolean }) {
   if (
     id === "rewind-conversation" ||
     id === "multiplayer" ||
-    id === "own-machines-ssh-config" ||
-    id === "sounds-active-device" ||
     id === "rail-state-motion" ||
     id === "workspace-header-c2a" ||
-    id === "reply-to-message" ||
-    id === "conversation-times" ||
     id === "agent-agent-messages" ||
-    id === "wake-as-chip" ||
-    id === "model-picker-one-list" ||
     id === "scheduled-runs" ||
     id === "iprally-connect"
   )
@@ -64,21 +58,6 @@ function Picture({ id, on }: { id: string; on: boolean }) {
         <b>{txt.features[id].caption}</b>
         <span className="ex-ghost" />
         <span className="ex-ghost" style={{ width: "70%" }} />
-      </>
-    );
-  else if (id === "remote-browser")
-    body = (
-      <>
-        <span className="ex-ghost" style={{ width: "80%" }} />
-        <span className="ex-browser">
-          <span className="ex-browser-pic" data-ask="" />
-          <span className="ex-browser-pic" />
-          <span className="ex-browser-pic" />
-        </span>
-        <span className="ex-composer ex-crow">
-          <span className="ex-turn">◍ {txt.picture.browser}</span>
-          <span>{txt.picture.browserWaits}</span>
-        </span>
       </>
     );
   else body = null;
@@ -99,7 +78,6 @@ export function ExperimentalFeaturesControl({
   error,
   onChange,
   onReload,
-  unavailable = [],
   features = experimentalFeatureCards(),
 }: {
   enabled: (id: string) => boolean;
@@ -111,9 +89,6 @@ export function ExperimentalFeaturesControl({
   error?: string;
   onChange: (id: string, on: boolean) => void;
   onReload?: () => void;
-  /** Features this server cannot run. Their switch can only be turned off,
-   * and the card says why and whose matter it is. */
-  unavailable?: readonly string[];
   features?: readonly ExperimentalFeature[];
 }) {
   const alert = (testId: string, text: string) => (
@@ -143,7 +118,6 @@ export function ExperimentalFeaturesControl({
       )}
       {features.map((f) => {
         const on = enabled(f.id);
-        const missing = unavailable.includes(f.id);
         return (
           <section
             key={f.id}
@@ -169,7 +143,7 @@ export function ExperimentalFeaturesControl({
                     { id: "on", label: txt.on },
                   ]}
                   value={on ? "on" : "off"}
-                  isDisabled={disabled || (missing && !on)}
+                  isDisabled={disabled}
                   onChange={(v) => {
                     if ((v === "on") !== on) onChange(f.id, v === "on");
                   }}
@@ -178,14 +152,6 @@ export function ExperimentalFeaturesControl({
             </div>
             {error === f.id &&
               alert(`experimental-${f.id}-error`, txt.writeError)}
-            {missing && (
-              <p
-                className="ex-unavailable"
-                data-testid={`experimental-${f.id}-unavailable`}
-              >
-                {txt.unavailable}
-              </p>
-            )}
             <div className="ex-body">
               <figure className="ex-figure">
                 <figcaption>{f.caption}</figcaption>

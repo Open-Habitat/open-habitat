@@ -58,7 +58,6 @@ async function signIn(page: Page) {
   for (const data of [
     { experimental: { "explain-mode": true } },
     { experimental: { "named-workers": true } },
-    { experimental: { "remote-browser": true } },
   ])
     expect(
       (

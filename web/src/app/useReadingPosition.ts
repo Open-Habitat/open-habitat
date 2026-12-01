@@ -214,7 +214,9 @@ export function useReadingPosition(
   const captureAnchor = useCallback(() => {
     const viewport = feed.current;
     if (!viewport || wasAtBottom.current || overscrolled(viewport)) return;
-    const rows = viewport.querySelectorAll<HTMLElement>(".ah-feed > li");
+    const rows = viewport.querySelectorAll<HTMLElement>(
+      '.ah-feed > li:not([data-kind="day"])',
+    );
     const top = viewport.getBoundingClientRect().top;
     const keys = visibleEntryKeys(latest.current.entries);
     for (let i = 0; i < rows.length; i++) {
@@ -241,8 +243,9 @@ export function useReadingPosition(
       const viewport = feed.current;
       if (!viewport || !anchor) return false;
       const index = rowIndexOf(pages, anchor.key);
-      const row =
-        viewport.querySelectorAll<HTMLElement>(".ah-feed > li")[index];
+      const row = viewport.querySelectorAll<HTMLElement>(
+        '.ah-feed > li:not([data-kind="day"])',
+      )[index];
       if (!row) return false;
       // The reader's own overscroll returns by itself; a write would cut it.
       if (overscrolled(viewport)) return true;
@@ -261,10 +264,9 @@ export function useReadingPosition(
   const adoptPlace = useCallback((place: ReadingPlace) => {
     const pages = latest.current.entries;
     const viewport = feed.current;
-    const row =
-      viewport?.querySelectorAll<HTMLElement>(".ah-feed > li")[
-        rowIndexOf(pages, place.key)
-      ];
+    const row = viewport?.querySelectorAll<HTMLElement>(
+      '.ah-feed > li:not([data-kind="day"])',
+    )[rowIndexOf(pages, place.key)];
     // Until its row is laid out the view stays an ordinary opening.
     if (!viewport || !row) return false;
     const tail = place.tail

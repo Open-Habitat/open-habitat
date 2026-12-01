@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 // Replying to a view or file offer card (reply-view-file, Jari 27.11.2026;
-// behind the reply-to-message switch). The opened conversation provides it;
+// reply-view-file). The opened conversation provides it;
 // the offer cards in the conversation and the file list in the panel beside
 // it, which lives outside the conversation's tree, both read it. An offer
 // can be answered only where the conversation's own history holds its
@@ -35,7 +35,7 @@ function subscribe(listener: () => void) {
 }
 
 /** The conversation's offer replies while it is open; undefined turns them
- * off (the switch, or a conversation the person does not control). */
+ * unavailable in a conversation the person does not control. */
 export function useProvideOfferReply(control: OfferReplyControl | undefined) {
   useEffect(() => {
     set(control);

@@ -1,21 +1,10 @@
 import { cleanup, render, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import example from "../../../contracts/v1/examples/own-machines.json";
 import { OwnMachines } from "./OwnMachines";
 import { configGroups, missingKey, type SSHConfig } from "./ownMachines";
 
-// The ~/.ssh/config hosts behind own-machines-ssh-config. The switch is
-// the account preference the provider reads; here it is set directly.
-const feature = vi.hoisted(() => ({ on: false }));
-vi.mock("./accountPreferences", async (actual) => ({
-  ...(await actual<typeof import("./accountPreferences")>()),
-  useExperimentalFeature: () => feature.on,
-}));
-
-beforeEach(() => {
-  feature.on = false;
-});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -59,16 +48,7 @@ function daemon() {
   return { posts, fetch };
 }
 
-it("shows nothing of ~/.ssh/config while the feature is off", async () => {
-  daemon();
-  const view = render(<OwnMachines csrf="fixture-csrf" />);
-  await view.findByTestId("own-machines");
-  expect(view.queryByTestId("found-group")).toBeNull();
-  expect(view.queryByTestId("config-machine")).toBeNull();
-});
-
 it("groups the found hosts, shows one as a machine and checks only on request", async () => {
-  feature.on = true;
   const { posts } = daemon();
   const view = render(<OwnMachines csrf="fixture-csrf" />);
   const group = await view.findByTestId("found-group");
@@ -122,7 +102,6 @@ it("groups the found hosts, shows one as a machine and checks only on request", 
 });
 
 it("says an empty and an unreadable config", async () => {
-  feature.on = true;
   for (const state of ["empty", "unreadable"] as const) {
     vi.stubGlobal(
       "fetch",

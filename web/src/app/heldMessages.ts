@@ -38,7 +38,7 @@ export type LocalHeld = {
   preexisting?: string[];
   /** The first message's model intent for a still-empty new conversation. */
   choice?: { provider?: string; model: string; thinking?: string };
-  /** The agent message or offer it answers (reply-to-message, experimental). */
+  /** The agent message or offer it answers (reply-to-message). */
   reply_to?: ReplyTo;
 };
 

@@ -160,7 +160,7 @@ The packages divide the work as follows.
   minimum version, updated as the OS delivers it, because a browser that opens
   the web goes stale within days. Apply and upgrade add Google's repository
   only as its own package would. Chrome and TigerVNC are required on every
-  installation, even while the server-browser UI is experimental. Chrome's
+  installation. Chrome's
   apt step runs after entries reopen so Google availability cannot extend
   downtime; failure must fail the command and host readiness, never silently
   waive the requirement. Other non-Ubuntu components, archives with no

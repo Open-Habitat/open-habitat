@@ -39,7 +39,7 @@ describe("settings search", () => {
     // Only the experiment that is itself about the sound is listed there.
     expect(
       aani.filter((h) => h.section === "kokeelliset").map((h) => h.row),
-    ).toEqual(["sounds-active-device"]);
+    ).toEqual([]);
     expect(first("agents.md")).toMatchObject({
       section: "tili",
       row: "instructions",

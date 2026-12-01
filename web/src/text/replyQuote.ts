@@ -1,7 +1,7 @@
 import { catalog } from "../i18n";
 
 // Replying to one agent message or offer card (components/ReplyQuote.tsx,
-// reply-to-message, experimental): the corner control on an agent message
+// reply-to-message): the corner control on an agent message
 // and on a view or file card, the quote in the message field and the quote
 // on the person's sent message. The agent receives the message's first
 // sentence, at most 160 characters, or the offer's id and source; the quote

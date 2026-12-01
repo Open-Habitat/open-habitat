@@ -55,3 +55,32 @@ it("says missing when the whole history is read without the hit", () => {
   );
   expect(result.current).toBe("missing");
 });
+
+it("does not count day separators when locating a native entry", () => {
+  const viewport = document.createElement("div");
+  viewport.innerHTML =
+    '<ol class="ah-feed"><li data-kind="day">Today</li><li data-kind="user">x</li></ol>';
+  const hold = vi.fn();
+  const { result } = renderHook(() =>
+    useJumpToHit({
+      jump: { ...jump, entryKey: "new", terms: [] },
+      entries,
+      next: undefined,
+      older: async () => {},
+      feed: { current: viewport },
+      hold,
+    }),
+  );
+  expect(result.current).toBe("shown");
+  expect(
+    viewport
+      .querySelector('[data-kind="user"]')
+      ?.classList.contains("ah-search-target"),
+  ).toBe(true);
+  expect(
+    viewport
+      .querySelector('[data-kind="day"]')
+      ?.classList.contains("ah-search-target"),
+  ).toBe(false);
+  expect(hold).toHaveBeenCalledWith({ key: "new", offset: 16 });
+});

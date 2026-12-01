@@ -6,7 +6,7 @@ Generated from web/src/text/modelListPicker.ts; do not edit.
 import { catalog } from "../i18n";
 
 // The composer's one-list model picker (components/ModelListPicker.tsx and
-// app/PiModelList.tsx), the experimental card model-picker-one-list: every
+// app/PiModelList.tsx): every
 // connected route's models in one list under the route's name, grouped by
 // how the route is paid, as Settings › Tekoäly groups them. Route names and
 // the shared model words are in text/models.tsx.
