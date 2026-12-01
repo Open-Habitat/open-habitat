@@ -2182,6 +2182,31 @@ const fi = {
       lead: "Poistaa tämän yhteyden kirjautumisen agenttien käytöstä.",
       know: "Tauluja ja kortteja ei poisteta. Muut Trello-yhteydet säilyvät.",
     },
+    IP01: {
+      name: "IPRally",
+      lead: "Yhdistä IPRally-patenttihaku agenttien käyttöön omalla IPRally-tililläsi.",
+      know: "Agentti hakee ja lukee, mutta ei muuta mitään IPRallyssa. Tulokset ovat tutkimusaineistoa, eivät oikeudellinen arvio.",
+    },
+    IP02: {
+      name: "Pyyntö IPRally-ylläpitäjälle",
+      lead: "Kopioi pyyntö ja toimita se yrityksesi IPRally-ylläpitäjälle.",
+      know: "MCP-käyttö vaatii lisenssin ja ylläpitäjän myöntämän oikeuden. Habitat ei lähetä mitään.",
+    },
+    IP03: {
+      name: "Kirjautuminen IPRallyyn",
+      lead: "Aloittaa kirjautumisen tai viimeistelee sen liittämälläsi paluuosoitteella.",
+      know: "Kirjaudut omalla IPRally-tililläsi. Kirjautuminen on vain sinun, eikä muut palvelimen käyttäjät näe sitä.",
+    },
+    IP04: {
+      name: "Poista IPRally-yhteys",
+      lead: "Poistaa IPRally-kirjautumisen agenttien käytöstä.",
+      know: "IPRallyyn tallennettuja töitäsi ei poisteta. Voit yhdistää tilin uudelleen.",
+    },
+    IP05: {
+      name: "Kirjautumisen voimassaolo",
+      lead: "Kertoo, mihin asti pääsy on voimassa ja uusiutuuko se itsestään.",
+      know: "Uusiutuva pääsy uusitaan, kun agentti seuraavaksi käyttää yhteyttä. Jos palvelu ei enää hyväksy sitä, kortti pyytää kirjautumaan uudelleen.",
+    },
     MS01: {
       name: "Organisaatiot",
       lead: "Näyttää organisaatiot, joiden ihmiset voivat yhdistää Microsoft 365:n tällä palvelimella.",
@@ -4509,6 +4534,31 @@ export const explainModeText = catalog(
         name: "Remove Trello connection",
         lead: "Removes this connection's sign-in from agents' use.",
         know: "Boards and cards are not deleted. Your other Trello connections stay.",
+      },
+      IP01: {
+        name: "IPRally",
+        lead: "Connect IPRally patent search for your agents with your own IPRally account.",
+        know: "The agent searches and reads but changes nothing in IPRally. Results are research material, not a legal opinion.",
+      },
+      IP02: {
+        name: "Request to the IPRally administrator",
+        lead: "Copy the request and give it to your company's IPRally administrator.",
+        know: "MCP use needs a licence and access granted by the administrator. Habitat sends nothing.",
+      },
+      IP03: {
+        name: "IPRally sign-in",
+        lead: "Starts the sign-in or finishes it with the return address you paste.",
+        know: "You sign in with your own IPRally account. The sign-in is yours alone; other people on the server do not see it.",
+      },
+      IP04: {
+        name: "Remove IPRally connection",
+        lead: "Removes the IPRally sign-in from agents' use.",
+        know: "Work you saved in IPRally is not deleted. You can connect the account again.",
+      },
+      IP05: {
+        name: "Sign-in validity",
+        lead: "Shows until when access lasts and whether it renews by itself.",
+        know: "Renewable access is renewed the next time an agent uses the connection. If the service no longer accepts it, the card asks you to sign in again.",
       },
       MS01: {
         name: "Organizations",

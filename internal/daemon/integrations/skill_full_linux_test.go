@@ -119,6 +119,14 @@ func fullSkill(t *testing.T) string {
 		}
 		add(&trello{}, env, got)
 	}
+	{
+		env := iprallyFixture(t)
+		got, _, err := iprallySignIn(t, env, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		add(&iprally{}, env, got)
+	}
 	return string(renderSkill(accounts))
 }
 
@@ -149,6 +157,7 @@ func TestFullPersonalDataSkill(t *testing.T) {
 		"`~/cloud/microsoft-fetched/person@example.test/`",
 		"the Pi MCP server `" + atlassianServer + "`",
 		"the Pi MCP server `" + trelloServer + "`",
+		"the Pi MCP server `" + iprallyServer + "`", "or for patent and prior-art search",
 		// The limits whose loss would cost the person something.
 		"A change is made because the\nperson asked for it, whichever tool makes it",
 		"prepared as a draft in the account's Drafts mailbox",

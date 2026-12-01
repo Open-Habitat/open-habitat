@@ -23,7 +23,8 @@ const trelloMaxConnections = 9
 
 var trelloMCP = piMCP{
 	provider: Trello, base: trelloServer, max: trelloMaxConnections, url: trelloURL,
-	read: trelloReadScopes, write: trelloWriteScopes, known: trelloWriteScopes + " write:organization:trello",
+	authorize: atlassianAuthorize,
+	read:      trelloReadScopes, write: trelloWriteScopes, known: trelloWriteScopes + " write:organization:trello",
 	services: []string{"trello"},
 	access: func(_ string, granted map[string]bool) Access {
 		// Any granted write, even one Habitat did not ask for, rules out
@@ -74,3 +75,4 @@ func (t *trello) Skill(env Env, address string) SkillAccount {
 	services, _ := t.CheckGrant(context.Background(), env, address)
 	return SkillAccount{Label: "Trello", Kinds: []string{"trello"}, Body: "Trello boards and cards are reached through the Pi MCP server `" + address + "`. Each Trello connection is a sign-in of its own, and Trello's consent screen decided which Workspaces it reaches; the connection's name does not say. Ask the server for the signed-in member and the accessible Workspaces and boards before acting, and when the person has several Trello connections, use the one whose Workspace holds the board. Workspace and board permissions and the organisation's Atlassian MCP policy apply as they do in the browser. " + piMCPGrantSkill + accessSummary(services, map[string]string{"trello": "Trello cards"})}
 }
+func (*trello) SignIn(env Env, address string) *SignIn { return trelloMCP.signIn(env, address) }

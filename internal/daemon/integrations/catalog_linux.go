@@ -44,7 +44,7 @@ const (
 )
 
 // providerOrder is the order of the page's provider tiles and accounts.
-var providerOrder = []Provider{Google, Microsoft, Atlassian, Trello, IMAP, CalDAV, CardDAV, Dropbox}
+var providerOrder = []Provider{Google, Microsoft, Atlassian, Trello, IPRally, IMAP, CalDAV, CardDAV, Dropbox}
 
 type LoginKind string
 
@@ -130,6 +130,24 @@ type Account struct {
 	// organisation's label on the allowed list, when it is listed.
 	TenantID     string `json:"tenant_id,omitempty"`
 	Organisation string `json:"organisation,omitempty"`
+	// SignIn is a native Pi MCP connection's stored access: when it ends and
+	// whether Pi can renew it at the next use.
+	SignIn *SignIn `json:"sign_in,omitempty"`
+}
+
+// SignIn is read from the tool's own credential file, never from a record
+// of Habitat's. Renews says Pi holds a refresh token; the provider may still
+// refuse it, which the next use or a renewal shows.
+type SignIn struct {
+	ExpiresAt string `json:"expires_at"`
+	Renews    bool   `json:"renews"`
+}
+
+// SignInEntry reports a connection's stored access expiry (SignIn), read
+// from native files without starting the tool or refreshing anything.
+type SignInEntry interface {
+	Entry
+	SignIn(env Env, address string) *SignIn
 }
 
 // Env is everything an entry may use: the person's home and the operator's
@@ -587,7 +605,7 @@ func (env Env) Tool(name string) (string, bool) {
 
 // Production is the catalog the product ships.
 func Production() []Entry {
-	return []Entry{&himalaya{}, &dav{CalDAV}, &dav{CardDAV}, &dropbox{}, &google{}, &microsoft{}, &atlassian{}, &trello{}}
+	return []Entry{&himalaya{}, &dav{CalDAV}, &dav{CardDAV}, &dropbox{}, &google{}, &microsoft{}, &atlassian{}, &trello{}, &iprally{}}
 }
 
 // Catalog drives the entries for one person: listing and checking accounts,
@@ -1142,6 +1160,9 @@ func (c *Catalog) check(ctx context.Context, e Entry, address string) Account {
 		out.Level = le.Level(c.env, address, services)
 	}
 	out.AppleID, _ = c.appleMember(e, address)
+	if se, ok := e.(SignInEntry); ok && !nativeBusy {
+		out.SignIn = se.SignIn(c.env, address)
+	}
 	return out
 }
 

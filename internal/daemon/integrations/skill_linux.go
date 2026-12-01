@@ -64,14 +64,14 @@ func renderSkill(accounts []SkillAccount) []byte {
 		mirrored = mirrored || a.Mirrored
 	}
 	var what []string
-	for _, k := range []string{"mail", "calendar", "contacts", "files", "jira", "confluence", "trello"} {
+	for _, k := range []string{"mail", "calendar", "contacts", "files", "jira", "confluence", "trello", "patents"} {
 		if kinds[k] {
-			what = append(what, map[string]string{"mail": "mail", "calendar": "calendars", "contacts": "contacts", "files": "cloud files", "jira": "Jira issues", "confluence": "Confluence pages", "trello": "Trello cards"}[k])
+			what = append(what, map[string]string{"mail": "mail", "calendar": "calendars", "contacts": "contacts", "files": "cloud files", "jira": "Jira issues", "confluence": "Confluence pages", "trello": "Trello cards", "patents": "IPRally patent searches"}[k])
 		}
 	}
 	// A JSON string is a YAML double-quoted scalar, so the description may
 	// hold the colons and parentheses a plain scalar cannot.
-	description, _ := json.Marshal(fmt.Sprintf("The person's own %s across their connected accounts: %s. Use when they ask about their mail, calendar, contacts, cloud files, Jira issues, Confluence pages or Trello cards; says which account is which, which tool or directory reaches it, and what is at stake in changing it. Not for repository or source files.",
+	description, _ := json.Marshal(fmt.Sprintf("The person's own %s across their connected accounts: %s. Use when they ask about their mail, calendar, contacts, cloud files, Jira issues, Confluence pages or Trello cards, or for patent and prior-art search; says which account is which, which tool or directory reaches it, and what is at stake in changing it. Not for repository or source files.",
 		joinAnd(what), strings.Join(described, "; ")))
 	fmt.Fprintf(&b, "---\nname: personal-data\ndescription: %s\n---\n%s\n\n", description, skillMarker)
 	b.WriteString(`# Personal data

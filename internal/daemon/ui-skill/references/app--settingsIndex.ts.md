@@ -435,6 +435,12 @@ export const settingsSections = [
         desc: "Trello-taulut ja -kortit agenttien käyttöön.",
       },
       {
+        id: "iprally",
+        label: "IPRally",
+        kw: ["iprally", "patentti", "patent", "prior art", "tekniikan taso"],
+        desc: "Patenttihaku omalla IPRally-tililläsi agenttien käyttöön.",
+      },
+      {
         id: "microsoft",
         label: "Microsoft 365",
         kw: [
@@ -871,6 +877,12 @@ export const settingsSections = [
           "cron",
         ],
         desc: "Agentti tekee pyytämääsi työtä toistuvasti, ja jokainen ajo on uusi keskustelu.",
+      },
+      {
+        id: "iprally-connect",
+        label: "IPRally",
+        kw: ["iprally", "patentti", "patent", "prior art"],
+        desc: "Patenttihaku omalla IPRally-tililläsi Integraatiot-sivulla.",
       },
     ],
   },

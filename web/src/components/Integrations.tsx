@@ -43,10 +43,11 @@ import {
   selectedBytes,
   syncedTime,
 } from "../app/integrations";
-import { liveText } from "../i18n";
+import { formatDate, liveText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { atlassianText } from "../text/atlassian";
 import { integrationsText } from "../text/integrations";
+import { iprallyText } from "../text/iprally";
 import { trelloText } from "../text/trello";
 import { ControlButton, controlClassName, Segmented } from "./ControlElements";
 import { GiteaCard } from "./GiteaConnection";
@@ -118,6 +119,7 @@ const providerMarks: Record<ProviderId, Pick<Copy, "mark" | "tone">> = {
   gitlab: { mark: "GL", tone: 2 },
   atlassian: { mark: "A", tone: 2 },
   trello: { mark: "T", tone: 1 },
+  iprally: { mark: "IP", tone: 2 },
 };
 
 /** Each provider's names in the current language, with its letter tile. */
@@ -139,6 +141,7 @@ const serviceIcons: Record<ServiceId, IconName> = {
   confluence: "folder",
   trello: "grid",
   teams: "message",
+  patents: "search",
 };
 
 const fileServices: ServiceId[] = [
@@ -541,9 +544,13 @@ function SyncProgressStatus({ progress: p }: { progress: SyncProgress }) {
 function ServiceStatus({
   service,
   checking,
+  renewsOnUse = false,
 }: {
   service: Service;
   checking: boolean;
+  /** A native Pi MCP access that ended with a refresh token held: the
+   * state is unverified because nothing refreshed it yet, not unknown. */
+  renewsOnUse?: boolean;
 }) {
   if (checking)
     return (
@@ -572,9 +579,10 @@ function ServiceStatus({
       "quota_full",
       "sync_failed",
     ].includes(service.state) && service.failure !== "not_chosen";
-  const warn = ["unreachable", "sync_restarting", "unknown"].includes(
-    service.state,
-  );
+  const renewing = renewsOnUse && service.state === "unknown";
+  const warn =
+    !renewing &&
+    ["unreachable", "sync_restarting", "unknown"].includes(service.state);
   // An ok file service with a pass running is syncing right now.
   const passing = service.state === "ok" && !!service.progress;
   const text =
@@ -591,7 +599,9 @@ function ServiceStatus({
           ? txt.syncingNow
           : service.state === "ok" && service.directory
             ? txt.syncingAlways
-            : stateText[service.state];
+            : renewing
+              ? txt.signIn.renewsState
+              : stateText[service.state];
   return (
     <span
       data-testid="integration-service-state"
@@ -607,13 +617,62 @@ function ServiceStatus({
               ? "info"
               : service.state === "pending_first_sync"
                 ? "clock"
-                : service.state === "syncing" || passing
+                : service.state === "syncing" || passing || renewing
                   ? "refresh"
                   : "check"
         }
       />
       {text}
     </span>
+  );
+}
+
+/** When the stored access ends, as a date and time in the person's
+ * language. */
+function signInTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return formatDate(d, {
+    day: "numeric",
+    month: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function signInEnded(account: Account, now = Date.now()): boolean {
+  const end = account.sign_in && Date.parse(account.sign_in.expires_at);
+  return !!end && end <= now;
+}
+
+/** An ended access Pi holds a refresh token for. */
+function renewsOnUse(account: Account): boolean {
+  return !!account.sign_in?.renews && signInEnded(account);
+}
+
+/** A native Pi MCP connection's stored access: until when it holds and
+ * whether it renews by itself, read without refreshing it. An access that
+ * ended without a refresh token is already a sign-in to renew. */
+function SignInLine({ account }: { account: Account }) {
+  const s = account.sign_in;
+  if (!s) return null;
+  const when = signInTime(s.expires_at);
+  if (!when) return null;
+  const ended = signInEnded(account);
+  if (ended && !s.renews) return null;
+  return (
+    <p
+      className="ig-meta"
+      data-testid="integration-sign-in"
+      data-renews={s.renews}
+      data-ended={ended}
+    >
+      {s.renews
+        ? ended
+          ? txt.signIn.renewsEnded(when, providerCopy[account.provider].site)
+          : txt.signIn.renewsUntil(when)
+        : txt.signIn.endsAt(when)}
+    </p>
   );
 }
 
@@ -668,6 +727,10 @@ export function AccountCard({
         </div>
         <LevelPill account={account} />
         {(needsSignIn(account) ||
+          // An ended native MCP access can be renewed now instead of at the
+          // next use; the sign-in refreshes it without a browser step when
+          // the provider still accepts the refresh token.
+          renewsOnUse(account) ||
           // Google lets the person grant what was left out by signing in again.
           (account.provider === "google" &&
             !!account.grant?.not_granted.length)) &&
@@ -744,6 +807,7 @@ export function AccountCard({
         ) : null;
       })()}
       <GrantNotice account={account} />
+      <SignInLine account={account} />
       {account.services.map((s) => (
         <div
           data-testid={`integration-service-${s.id}`}
@@ -791,7 +855,11 @@ export function AccountCard({
               )}
           </div>
           <div className="ig-sv">
-            <ServiceStatus service={s} checking={checking} />
+            <ServiceStatus
+              service={s}
+              checking={checking}
+              renewsOnUse={renewsOnUse(account)}
+            />
             {checking || s.access === "none" ? null : s.directory ? (
               // A file service's moving clock is its last successful pass,
               // not the status check: only that says the files sync.
@@ -1357,7 +1425,12 @@ export function IntegrationsOverview({
                   </>
                 );
               })()}
-              {p.available ? (
+              {p.available &&
+              // IPRally is one licensed account per person.
+              !(
+                p.id === "iprally" &&
+                list.accounts.some((a) => listedProvider(a) === p.id)
+              ) ? (
                 <div className="ig-another">
                   <ControlButton
                     data-testid={`integration-add-${p.id}`}
@@ -1577,10 +1650,14 @@ function DeviceCodeStep({
 
 /** The providers Pi signs in through its own remote MCP OAuth. Their
  * administrator request, refusal and re-consent copy is their own. */
-const mcpText = { atlassian: atlassianText, trello: trelloText } as const;
+const mcpText = {
+  atlassian: atlassianText,
+  trello: trelloText,
+  iprally: iprallyText,
+} as const;
 type MCPProvider = keyof typeof mcpText;
 const isMCP = (p?: ProviderId): p is MCPProvider =>
-  p === "atlassian" || p === "trello";
+  p === "atlassian" || p === "trello" || p === "iprally";
 
 function ApprovalRequest({ provider }: { provider: MCPProvider }) {
   const text = liveText(mcpText[provider]);
@@ -2876,13 +2953,21 @@ function Intro({
                   ? txt.pickFiles
                   : s === "mail"
                     ? txt.pickMail
-                    : txt.pickOther}
+                    : s === "patents"
+                      ? txt.pickSearch
+                      : txt.pickOther}
               </span>
             </span>
           </li>
         ))}
       </ul>
       <p className="ig-p">{how}</p>
+      {provider.id === "iprally" && (
+        <p className="ig-p" data-testid="iprally-scope">
+          {liveText(iprallyText).scope}
+        </p>
+      )}
+      {isMCP(provider.id) && <ApprovalRequest provider={provider.id} />}
       <AgentWarning />
       {buttons}
     </>

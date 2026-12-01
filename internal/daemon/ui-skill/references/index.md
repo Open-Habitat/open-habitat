@@ -164,6 +164,7 @@ A label alone does not establish that a control is available to this person.
 - [text/integrationOnboarding.ts](text--integrationOnboarding.ts.md)
 - [text/integrations.tsx](text--integrations.tsx.md)
 - [text/integrationsSettings.ts](text--integrationsSettings.ts.md)
+- [text/iprally.ts](text--iprally.ts.md)
 - [text/landing.ts](text--landing.ts.md)
 - [text/languageSettings.ts](text--languageSettings.ts.md)
 - [text/largeContent.ts](text--largeContent.ts.md)

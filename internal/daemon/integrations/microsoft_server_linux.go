@@ -446,7 +446,7 @@ func microsoftRegister(ctx context.Context, env Env, app MicrosoftApp, address, 
 	if _, ok := env.Tool("ms-365-mcp-server"); !ok {
 		return ToolFailed
 	}
-	// Pi's mcp.json is one file: Atlassian and Trello rewrite it whole from
+	// Pi's mcp.json is one file: Atlassian, Trello and IPRally rewrite it whole from
 	// what they read, so no change may run beside theirs, and the name is
 	// chosen from the file as it is now.
 	piMCPNative.Lock()

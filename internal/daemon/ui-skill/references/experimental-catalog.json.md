@@ -17,7 +17,8 @@ Generated from internal/experimental/catalog.json; do not edit.
     { "id": "agent-agent-messages", "landed": true },
     { "id": "wake-as-chip", "landed": true },
     { "id": "model-picker-one-list", "landed": true },
-    { "id": "scheduled-runs", "landed": true }
+    { "id": "scheduled-runs", "landed": true },
+    { "id": "iprally-connect", "landed": true }
   ],
   "fi": {
     "features": {
@@ -124,6 +125,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Jokaisen ajastuksen toistuvuuden, seuraavan ajon, ohjeen Ajastimen viestinä ja ajot keskusteluineen. Voit ajaa heti, keskeyttää, jatkaa ja poistaa; muut muutokset pyydät agentilta. Uusi ajastus ja epäonnistunut ajo näkyvät paikan luvussa.",
         "needs": "Ajot käyttävät omaa mallikiintiötäsi. Enintään 20 käytössä olevaa ajastusta, tiheimmillään kerran päivässä. Ylläpitäjä voi poistaa ajastetut ajot käytöstä koko palvelimelta.",
         "caption": "Ajastus"
+      },
+      "iprally-connect": {
+        "name": "IPRally",
+        "desc": "Yhdistä IPRally-patenttihaku agenttien käyttöön omalla IPRally-tililläsi. Agentti hakee samankaltaisia patentteja kuvauksesta tai julkaisunumerosta, tekee Boolean-hakuja ja lukee patenttien vaatimukset ja perheet sekä tallentamasi IPRally-työt.",
+        "where": "Asetukset › Integraatiot.",
+        "shows": "IPRally-yhteyden tilan ja sen, mihin asti kirjautuminen on voimassa ja uusiutuuko se itsestään.",
+        "needs": "IPRallyn Professional- tai Lite-lisenssi ja yrityksesi myöntämä MCP-käyttöoikeus. Tulokset ovat tutkimusaineistoa, eivät oikeudellinen arvio.",
+        "caption": "IPRally"
       }
     },
     "picture": {
@@ -255,6 +264,14 @@ Generated from internal/experimental/catalog.json; do not edit.
         "shows": "Each schedule's cadence, next run, prompt as the Scheduler's message and its runs with their conversations. You can run now, pause, resume and delete; for other changes you ask the agent. A new schedule and a failed run show in the place's count.",
         "needs": "Runs use your own model quota. At most 20 active schedules, at most once a day. The administrator can turn scheduled runs off for the whole server.",
         "caption": "Schedule"
+      },
+      "iprally-connect": {
+        "name": "IPRally",
+        "desc": "Connect IPRally patent search for your agents with your own IPRally account. The agent finds similar patents from a description or a publication number, runs Boolean searches, and reads patents' claims and families as well as your saved IPRally work.",
+        "where": "Settings › Integrations.",
+        "shows": "The IPRally connection's state, until when its sign-in lasts and whether it renews by itself.",
+        "needs": "An IPRally Professional or Lite licence and MCP access granted by your company. Results are research material, not a legal opinion.",
+        "caption": "IPRally"
       }
     },
     "picture": {

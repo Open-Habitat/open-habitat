@@ -84,7 +84,7 @@ type providerCount struct {
 }
 
 // disconnectProviders are the providers a daemon may count.
-var disconnectProviders = []string{"google", "microsoft", "atlassian", "trello", "imap", "caldav", "carddav", "dropbox", "gitea", "gitlab", "tailscale"}
+var disconnectProviders = []string{"google", "microsoft", "atlassian", "trello", "iprally", "imap", "caldav", "carddav", "dropbox", "gitea", "gitlab", "tailscale"}
 
 func validRemovalRecords(m map[string]removalRecord) bool {
 	if len(m) > maxDenied {

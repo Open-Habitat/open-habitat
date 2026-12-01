@@ -13,6 +13,12 @@ const fi = {
       ill: "Atlassianiin",
     },
     trello: { name: "Trello", site: "Trello", gen: "Trellon", ill: "Trelloon" },
+    iprally: {
+      name: "IPRally",
+      site: "IPRally",
+      gen: "IPRallyn",
+      ill: "IPRallyyn",
+    },
     google: { name: "Google", site: "Google", gen: "Googlen", ill: "Googleen" },
     microsoft: {
       name: "Microsoft 365",
@@ -61,6 +67,7 @@ const fi = {
   services: {
     atlassian: { jira: "Jira-tehtävät", confluence: "Confluence-sivut" },
     trello: { trello: "Trello-taulut ja -kortit" },
+    iprally: { patents: "Patenttihaku" },
     google: {
       mail: "Gmail",
       calendar: "Google-kalenteri",
@@ -310,6 +317,15 @@ const fi = {
   synced: "Synkronoitu",
   notSynced: "Ei vielä synkronoitu",
   checkedAt: (time: string) => `Tarkistettu klo ${time}`,
+  signIn: {
+    renewsUntil: (when: string) =>
+      `Pääsy on voimassa ${when} asti ja uusiutuu itsestään, kun agentti käyttää yhteyttä.`,
+    renewsEnded: (when: string, site: string) =>
+      `Pääsy päättyi ${when}. Se uusiutuu, kun agentti seuraavan kerran käyttää yhteyttä, ellei ${site} ole lopettanut kirjautumista. Voit uusia sen myös nyt.`,
+    endsAt: (when: string) =>
+      `Kirjautuminen päättyy ${when}. Sen jälkeen kirjaudu uudelleen.`,
+    renewsState: "Uusiutuu käytettäessä",
+  },
   newPassword: "Anna uusi salasana",
   appleWhy:
     "Apple mitätöi sovellussalasanat, kun Apple-tilin salasana vaihdetaan. Yksi uusi salasana korjaa kaikki palvelut.",
@@ -585,6 +601,7 @@ const fi = {
     "Lukeminen, muokkaus ja poistaminen; tiedostot synkronoidaan kotihakemistoosi.",
   pickMail: "Postin lukeminen ja luonnokset.",
   pickOther: "Lukeminen ja muokkaus.",
+  pickSearch: "Haku ja lukeminen. Mitään ei muuteta.",
   titleLevel: (name: string) => `Vaihda taso: ${name}`,
   titleRelogin: (name: string) => `Kirjaudu uudelleen: ${name}`,
   titleConnect: (name: string) => `Yhdistä tili: ${name}`,
@@ -681,6 +698,12 @@ export const integrationsText = catalog(
         ill: "Atlassian",
       },
       trello: { name: "Trello", site: "Trello", gen: "Trello", ill: "Trello" },
+      iprally: {
+        name: "IPRally",
+        site: "IPRally",
+        gen: "IPRally",
+        ill: "IPRally",
+      },
       google: { name: "Google", site: "Google", gen: "Google", ill: "Google" },
       microsoft: {
         name: "Microsoft 365",
@@ -724,6 +747,7 @@ export const integrationsText = catalog(
     services: {
       atlassian: { jira: "Jira issues", confluence: "Confluence pages" },
       trello: { trello: "Trello boards and cards" },
+      iprally: { patents: "Patent search" },
       google: {
         mail: "Gmail",
         calendar: "Google Calendar",
@@ -967,6 +991,14 @@ export const integrationsText = catalog(
     synced: "Synchronized",
     notSynced: "Not synchronized yet",
     checkedAt: (time) => `Checked at ${time}`,
+    signIn: {
+      renewsUntil: (when) =>
+        `Access lasts until ${when} and renews by itself when an agent uses the connection.`,
+      renewsEnded: (when, site) =>
+        `Access ended ${when}. It renews the next time an agent uses the connection, unless ${site} has ended the sign-in. You can also renew it now.`,
+      endsAt: (when) => `Sign-in ends ${when}. After that, sign in again.`,
+      renewsState: "Renews when used",
+    },
     newPassword: "Give a new password",
     appleWhy:
       "Apple invalidates app-specific passwords when the Apple account's password is changed. One new password fixes all services.",
@@ -1236,6 +1268,7 @@ export const integrationsText = catalog(
       "Reading, editing and deleting; the files are synchronized to your home directory.",
     pickMail: "Reading mail and drafts.",
     pickOther: "Reading and editing.",
+    pickSearch: "Searching and reading. Nothing is changed.",
     titleLevel: (name) => `Change level: ${name}`,
     titleRelogin: (name) => `Sign in again: ${name}`,
     titleConnect: (name) => `Connect an account: ${name}`,

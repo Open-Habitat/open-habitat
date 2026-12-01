@@ -20,6 +20,7 @@ const features = [
   "wake-as-chip",
   "model-picker-one-list",
   "scheduled-runs",
+  "iprally-connect",
 ];
 const retired = [
   "workspace-header-c2a",

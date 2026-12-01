@@ -33,18 +33,25 @@ type piMCP struct {
 	base string
 	max  int
 	url  string
+	// authorize is the provider's authorization endpoint, the one address
+	// a sign-in relays to the browser.
+	authorize string
 	// read and write are the scopes each level requests. Pi merges them with
-	// whatever the server challenges for, so they are never a ceiling.
+	// whatever the server challenges for, so they are never a ceiling. A
+	// provider without a write level (a search service such as IPRally)
+	// leaves write empty and offers no level choice.
 	read, write string
 	// known are the scopes whose meaning access understands. A grant holding
-	// anything else earns neither a read-only nor a full-access label.
+	// anything else earns neither a read-only nor a full-access label. Empty
+	// when the provider's scopes say nothing about access (IPRally's grant is
+	// only offline_access): access then decides from the grant alone.
 	known    string
 	services []string
 	access   func(service string, granted map[string]bool) Access
 }
 
 // piMCPNative serializes every change this daemon makes to Pi's one
-// mcp.json, across Atlassian, Trello and Microsoft: a start rewrites the
+// mcp.json, across Atlassian, Trello, IPRally and Microsoft: a start rewrites the
 // whole file, so an unserialized start beside another's start or removal
 // would drop or resurrect that entry.
 var piMCPNative sync.Mutex
@@ -55,6 +62,8 @@ func piMCPOf(p Provider) *piMCP {
 		return &atlassianMCP
 	case Trello:
 		return &trelloMCP
+	case IPRally:
+		return &iprallyMCP
 	}
 	return nil
 }
@@ -217,7 +226,7 @@ func (m *piMCP) startLogin(ctx context.Context, env Env, address string, level L
 			return nil, ToolFailed
 		}
 	}
-	native, err := startPiOAuth(ctx, env, server, fresh)
+	native, err := startPiOAuth(ctx, env, server, m.authorize, fresh)
 	if err != nil {
 		cleanup()
 		return nil, err
@@ -246,7 +255,7 @@ func (m *piMCP) configure(ctx context.Context, env Env, address string, level Le
 		return "", false, false, ToolFailed
 	}
 	scope := m.read
-	if level == LevelFull {
+	if level == LevelFull && m.write != "" {
 		scope = m.write
 	} else if level != LevelRead && level != "" {
 		return "", false, false, ToolFailed
@@ -484,7 +493,7 @@ func (m *piMCP) checkGrant(env Env, address string) ([]Service, *Grant) {
 	known := scopeSet(strings.Fields(m.known), func(s string) string { return s })
 	understood := true
 	for _, scope := range strings.Fields(s.Tokens.Scope) {
-		if !known[scope] {
+		if m.known != "" && !known[scope] {
 			understood = false
 		}
 	}
@@ -500,6 +509,36 @@ func (m *piMCP) checkGrant(env Env, address string) ([]Service, *Grant) {
 		}
 	}
 	return services, grantOf(granted, strings.Fields(configured.OAuth.Scope), nil)
+}
+
+// signIn reads when the connection's stored access ends and whether Pi
+// holds a refresh token to renew it at the next use. Like checkGrant it reads
+// only the exact name + URL key, never starts Pi and never refreshes; nil when
+// Pi recorded no expiry or holds no access for this connection.
+func (m *piMCP) signIn(env Env, address string) *SignIn {
+	if !m.owns(address) {
+		return nil
+	}
+	states, err := m.states(env)
+	if err != nil {
+		return nil
+	}
+	raw, ok := states["mcp__"+address+"|"+m.url]
+	if !ok {
+		return nil
+	}
+	var s struct {
+		Tokens struct {
+			Access  string `json:"access_token"`
+			Refresh string `json:"refresh_token"`
+		} `json:"tokens"`
+		Expires int64 `json:"tokensExpireAt"`
+	}
+	// Far-future sentinels and nonsense are not an expiry worth showing.
+	if json.Unmarshal(raw, &s) != nil || s.Tokens.Access == "" || s.Expires <= 0 || s.Expires > 253402300799000 {
+		return nil
+	}
+	return &SignIn{ExpiresAt: time.UnixMilli(s.Expires).UTC().Format(time.RFC3339), Renews: s.Tokens.Refresh != ""}
 }
 
 func (m *piMCP) level(services []Service) Level {

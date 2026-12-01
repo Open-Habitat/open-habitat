@@ -24,6 +24,7 @@ import {
 } from "../components/Integrations";
 import { liveText } from "../i18n";
 import { integrationsSettingsText } from "../text/integrationsSettings";
+import { useExperimentalFeature } from "./accountPreferences";
 import {
   connectGitea,
   type GiteaCheck,
@@ -157,6 +158,13 @@ export function IntegrationsSettings({
   /** Opens Uusi työtila, offered once a code host is connected. */
   onNewWorkspace?: () => void;
 }) {
+  const iprallyEnabled = useExperimentalFeature("iprally-connect");
+  // An experimental provider stays out of sight, sign-in included, until
+  // the person turns it on.
+  const hidden = useCallback(
+    (id: ProviderId) => id === "iprally" && !iprallyEnabled,
+    [iprallyEnabled],
+  );
   const [list, setList] = useState<IntegrationList | undefined>(initial);
   const search = useWebSearchPerson(csrf, webSearch);
   const [failed, setFailed] = useState(false);
@@ -337,7 +345,8 @@ export function IntegrationsSettings({
         // A page resumes only the sign-in of a provider it shows.
         if (
           view.provider &&
-          ((only && !only.includes(view.provider)) ||
+          (hidden(view.provider) ||
+            (only && !only.includes(view.provider)) ||
             except?.includes(view.provider))
         )
           return;
@@ -352,7 +361,7 @@ export function IntegrationsSettings({
         });
       })
       .catch(() => {});
-  }, [load, only, except]);
+  }, [load, only, except, hidden]);
 
   // While the tool waits, ask the daemon how far it got.
   // A failed read schedules the next one: a lost poll must not strand the
@@ -911,7 +920,7 @@ export function IntegrationsSettings({
   };
 
   const shows = (id: ProviderId) =>
-    (!only || only.includes(id)) && !except?.includes(id);
+    !hidden(id) && (!only || only.includes(id)) && !except?.includes(id);
   if (!list)
     return failed ? (
       <p role="alert">{txt.listFailed}</p>
@@ -933,7 +942,7 @@ export function IntegrationsSettings({
         compact={compact}
         webSearch={search}
         list={
-          only || except
+          only || except || !iprallyEnabled
             ? {
                 ...list,
                 providers: list.providers.filter((p) => shows(p.id)),

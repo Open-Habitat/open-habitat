@@ -204,6 +204,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Trello",
         desc: "Trello boards and cards for your agents to use.",
       },
+      iprally: {
+        label: "IPRally",
+        desc: "Patent search with your own IPRally account for your agents.",
+      },
       microsoft: {
         label: "Microsoft 365",
         desc: "Outlook, calendar, contacts, OneDrive and SharePoint.",
@@ -379,6 +383,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       "scheduled-runs": {
         label: "Scheduled runs",
         desc: "The agent does work you asked for on a schedule, and every run is a new conversation.",
+      },
+      "iprally-connect": {
+        label: "IPRally",
+        desc: "Patent search with your own IPRally account in Integrations.",
       },
     },
   },

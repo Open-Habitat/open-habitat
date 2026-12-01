@@ -13,7 +13,15 @@ agent = home / ".pi/agent"
 def url_of(name):
     if name.startswith("open_habitat_trello"):
         return "https://mcp.trello.com/v1"
+    if name == "open_habitat_iprally":
+        return "https://mcp.iprally.com/mcp"
     return "https://mcp.atlassian.com/v2/mcp"
+
+
+def authorize_of(name):
+    if name == "open_habitat_iprally":
+        return "https://login.iprally.com/authorize?"
+    return "https://auth.atlassian.com/authorize?"
 
 
 if sys.argv[1:3] == ["mcp", "logout"]:
@@ -37,7 +45,7 @@ assert message.startswith("/mcp login ")
 name = message.split(" ", 2)[2]
 key = "mcp__" + name + "|" + url_of(name)
 scope = json.loads((agent / "mcp.json").read_text())["mcpServers"][name]["oauth"]["scope"]
-url = "https://auth.atlassian.com/authorize?" + urllib.parse.urlencode({
+url = authorize_of(name) + urllib.parse.urlencode({
     "redirect_uri": "http://127.0.0.1:45678/callback", "state": "fixture-state", "scope": scope,
 })
 print(json.dumps({"type": "extension_ui_request", "method": "notify", "message": "Sign in:\n" + url}), flush=True)
@@ -52,7 +60,10 @@ else:
     assert query["code"] == ["fixture-code"]
     path = agent / "mcp-auth.json"
     data = json.loads(path.read_text()) if path.exists() else {}
-    data[key] = {"tokens": {"access_token": "synthetic-never-real", "scope": scope}, "tokensExpireAt": 9999999999999}
+    tokens = {"access_token": "synthetic-never-real", "scope": scope}
+    if name == "open_habitat_iprally":
+        tokens["refresh_token"] = "synthetic-refresh-never-real"
+    data[key] = {"tokens": tokens, "tokensExpireAt": 9999999999999}
     path.write_text(json.dumps(data))
     path.chmod(0o600)
     print(json.dumps({"type": "extension_ui_request", "method": "notify", "message": 'Signed in to MCP server "' + name + '".'}), flush=True)

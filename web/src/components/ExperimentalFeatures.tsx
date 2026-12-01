@@ -55,7 +55,8 @@ function Picture({ id, on }: { id: string; on: boolean }) {
     id === "agent-agent-messages" ||
     id === "wake-as-chip" ||
     id === "model-picker-one-list" ||
-    id === "scheduled-runs"
+    id === "scheduled-runs" ||
+    id === "iprally-connect"
   )
     body = (
       <>

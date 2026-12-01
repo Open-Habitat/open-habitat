@@ -69,7 +69,7 @@ func piOAuthBuiltRuntime(t *testing.T, pi string, cimd bool) {
 	env := Env{Home: home, FixtureTools: true, Config: Config{Tools: map[string]string{"pi": pi}}}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	login, err := startPiOAuth(ctx, env, atlassianServer, true)
+	login, err := startPiOAuth(ctx, env, atlassianServer, atlassianAuthorize, true)
 	if err != nil {
 		t.Fatal(err)
 	}

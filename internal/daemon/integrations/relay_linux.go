@@ -19,7 +19,7 @@ import (
 // Each provider has at most one attempt, and of the providers whose sign-in
 // may copy files (copiesFiles) only one at a time: a first pass reserves the
 // home's room and writes the provider's native configuration, so two of them
-// would race for both. A sign-in that copies no files (Atlassian, Trello) runs beside
+// would race for both. A sign-in that copies no files (Atlassian, Trello, IPRally) runs beside
 // them, though Pi's MCP sign-ins run one at a time: Pi keeps all their
 // credentials in one file. A finished attempt stays until its provider's next start, so its
 // outcome can still be read.

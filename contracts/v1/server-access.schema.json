@@ -109,11 +109,11 @@
         "at": {"type": "string", "format": "date-time"},
         "reason": {"enum": ["close_failed", "admitted", "home_unsafe", "files_remain", "step_failed"]},
         "disconnect": {"enum": ["done", "not_reached"]},
-        "providers": {"type": "array", "maxItems": 11, "items": {
+        "providers": {"type": "array", "maxItems": 12, "items": {
           "type": "object", "additionalProperties": false,
           "required": ["provider", "revoked", "local_only", "failed"],
           "properties": {
-            "provider": {"enum": ["google", "microsoft", "atlassian", "trello", "imap", "caldav", "carddav", "dropbox", "gitea", "gitlab", "tailscale"]},
+            "provider": {"enum": ["google", "microsoft", "atlassian", "trello", "iprally", "imap", "caldav", "carddav", "dropbox", "gitea", "gitlab", "tailscale"]},
             "revoked": {"type": "integer", "minimum": 0, "maximum": 1024},
             "local_only": {"type": "integer", "minimum": 0, "maximum": 1024},
             "failed": {"type": "integer", "minimum": 0, "maximum": 1024}

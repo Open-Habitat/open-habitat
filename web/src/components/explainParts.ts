@@ -779,6 +779,20 @@ export const parts: Record<CardId, Part> = {
     kind: "once",
     sel: '[data-provider="trello"] [data-testid="integration-remove-confirm"]',
   },
+  IP01: {
+    kind: "panel",
+    sel: '[data-testid="integration-tile-iprally"], [data-testid="integration-account-iprally"]',
+  },
+  IP02: { kind: "panel", sel: '[data-testid="iprally-approval-request"]' },
+  IP03: {
+    kind: "once",
+    sel: '[data-provider="iprally"] [data-testid="integration-continue"], [data-provider="iprally"] [data-testid="integration-connect"]',
+  },
+  IP04: {
+    kind: "once",
+    sel: '[data-provider="iprally"] [data-testid="integration-remove-confirm"]',
+  },
+  IP05: { kind: "panel", sel: '[data-testid="integration-sign-in"]' },
   MS01: {
     kind: "panel",
     sel: '[data-testid="si-orgs-microsoft"]',

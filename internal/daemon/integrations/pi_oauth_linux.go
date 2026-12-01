@@ -31,7 +31,7 @@ func (e piOAuthUnavailable) diagnostic() []any { return []any{"detail", e.class}
 const (
 	// piOAuthNoStep: Pi showed no authorization address at all.
 	piOAuthNoStep = "no_authorization_step"
-	// piOAuthHost: the address was not Atlassian's authorization page.
+	// piOAuthHost: the address was not the provider's authorization page.
 	piOAuthHost = "authorization_host_unexpected"
 	// piOAuthRedirect: the address returned to a loopback callback of a
 	// shape Habitat does not relay.
@@ -58,9 +58,16 @@ type piOAuthLogin struct {
 	done   chan struct{}
 	err    error
 	fresh  bool
+	// authorize is the provider's fixed authorization endpoint, the only
+	// address relayed to the browser.
+	authorize *url.URL
 }
 
-func startPiOAuth(ctx context.Context, env Env, server string, fresh bool) (*piOAuthLogin, error) {
+func startPiOAuth(ctx context.Context, env Env, server, authorize string, fresh bool) (*piOAuthLogin, error) {
+	endpoint, err := url.Parse(authorize)
+	if err != nil || endpoint.Scheme != "https" || endpoint.Host == "" || endpoint.RawQuery != "" || endpoint.User != nil {
+		return nil, ToolFailed
+	}
 	pi, ok := env.Tool("pi")
 	if !ok {
 		return nil, ToolFailed
@@ -69,7 +76,7 @@ func startPiOAuth(ctx context.Context, env Env, server string, fresh bool) (*piO
 	if err != nil {
 		return nil, ToolFailed
 	}
-	l := &piOAuthLogin{tool: tool, server: server, prompt: make(chan Prompt, 1), done: make(chan struct{}), fresh: fresh}
+	l := &piOAuthLogin{tool: tool, server: server, prompt: make(chan Prompt, 1), done: make(chan struct{}), fresh: fresh, authorize: endpoint}
 	if err := l.send(map[string]any{"type": "prompt", "message": "/mcp"}); err != nil {
 		tool.Stop()
 		return nil, ToolFailed
@@ -179,13 +186,14 @@ func (l *piOAuthLogin) read(ctx context.Context) {
 					finish(unavailable())
 					return
 				}
-				// Pi's native message ends with the authorization URL. Only Atlassian's
-				// fixed authorization host, which Trello's MCP also uses, is exposed,
-				// not arbitrary extension output.
+				// Pi's native message ends with the authorization URL. Only the
+				// provider's fixed authorization endpoint (Atlassian's, which
+				// Trello's MCP also uses, or IPRally's) is exposed, not arbitrary
+				// extension output.
 				parts := strings.Split(e.Message, "\n")
 				candidate := parts[len(parts)-1]
 				u, err := url.Parse(candidate)
-				if err == nil && u.Scheme == "https" && u.Host == "auth.atlassian.com" && u.Path == "/authorize" && u.User == nil && u.Fragment == "" && len(candidate) <= 4096 {
+				if err == nil && u.Scheme == "https" && u.Host == l.authorize.Host && u.Path == l.authorize.Path && u.User == nil && u.Fragment == "" && len(candidate) <= 4096 {
 					redirect := u.Query().Get("redirect_uri")
 					state := u.Query().Get("state")
 					p := Prompt{AuthorizationURL: candidate, RedirectPrefix: redirect, ExpiresAt: time.Now().Add(5 * time.Minute)}

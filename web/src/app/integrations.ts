@@ -34,7 +34,8 @@ export type ProviderId =
   | "gitea"
   | "gitlab"
   | "atlassian"
-  | "trello";
+  | "trello"
+  | "iprally";
 export type ServiceId =
   | "mail"
   | "calendar"
@@ -47,7 +48,8 @@ export type ServiceId =
   | "jira"
   | "confluence"
   | "trello"
-  | "teams";
+  | "teams"
+  | "patents";
 export type ServiceState =
   | "ok"
   | "syncing"
@@ -170,6 +172,9 @@ export type Account = {
   tenant_id?: string;
   /** Microsoft: the organisation's name on the allowed list, while listed. */
   organisation?: string;
+  /** Native Pi MCP connections: when the stored access ends and whether Pi
+   * holds a refresh token to renew it at the next use. */
+  sign_in?: { expires_at: string; renews: boolean };
 };
 export type IntegrationList = {
   schema_version: 1;

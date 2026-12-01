@@ -23,7 +23,7 @@ func TestPiOAuthCompletionDoesNotRequirePaste(t *testing.T) {
 			var l Login
 			var err error
 			if mode == "immediate" {
-				l, err = startPiOAuth(ctx, env, atlassianServer, false)
+				l, err = startPiOAuth(ctx, env, atlassianServer, atlassianAuthorize, false)
 			} else {
 				l, err = (&atlassian{}).StartLevelLogin(ctx, env, "", LevelRead)
 			}
