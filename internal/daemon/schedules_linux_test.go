@@ -374,6 +374,11 @@ func TestScheduleFiringMissedRunsAndFailures(t *testing.T) {
 	if _, status, code := c.runNow(schID, "person"); status != 409 || code != "run_in_progress" {
 		t.Fatalf("second run now: %d %s", status, code)
 	}
+	// While the run is open the daemon looks again each minute, but the
+	// person's user timer is not rewritten for it: nothing else is due.
+	if next, timer := c.nextWakes(); next.IsZero() || !timer.IsZero() {
+		t.Fatalf("open run: next %v, user timer %v", next, timer)
+	}
 	// The workspace gone: the run fails and the schedule pauses.
 	fake.mu.Lock()
 	fake.outcome, fake.problem = "done", "workspace_missing"

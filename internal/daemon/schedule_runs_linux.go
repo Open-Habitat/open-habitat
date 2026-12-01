@@ -371,31 +371,40 @@ func (c *ConversationController) listSchedules(workspace string, runs int) (map[
 // earliest due run (with its spread), or soon while a run's outcome is
 // still open. Zero when nothing is scheduled or the feature is off.
 func (c *ConversationController) nextScheduleWake(now time.Time) time.Time {
+	due, settle := c.nextScheduleTimes(now)
+	if due.IsZero() || !settle.IsZero() && settle.Before(due) {
+		return settle
+	}
+	return due
+}
+
+// nextScheduleTimes separates the earliest due run, which the person's user
+// timer must also know so it fires while the daemon is stopped, from the
+// in-process check of an open run's outcome: rewriting the user timer every
+// minute would reload the person's user manager for nothing.
+func (c *ConversationController) nextScheduleTimes(now time.Time) (due, settle time.Time) {
 	if c.home == "" {
-		return time.Time{}
+		return
 	}
 	value, err := readSchedules(c.home)
 	if err != nil || len(value.Schedules) == 0 {
-		return time.Time{}
+		return
 	}
 	if ok, _, _ := c.scheduleGate(); !ok {
-		return time.Time{}
+		return
 	}
-	var next time.Time
 	for _, s := range value.Schedules {
 		if s.runningRun() != nil {
-			if t := now.Add(scheduleOutcomeEvery); next.IsZero() || t.Before(next) {
-				next = t
-			}
+			settle = now.Add(scheduleOutcomeEvery)
 		}
 		if s.State != "active" || s.NextAt == "" {
 			continue
 		}
-		if t := parseStamp(s.NextAt).Add(s.spread()); next.IsZero() || t.Before(next) {
-			next = t
+		if t := parseStamp(s.NextAt).Add(s.spread()); due.IsZero() || t.Before(due) {
+			due = t
 		}
 	}
-	return next
+	return
 }
 
 // plannedRun is a run reserved in the file, still to be started.

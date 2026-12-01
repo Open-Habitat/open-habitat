@@ -416,6 +416,26 @@ sopimustarkistus, selaimen yksikkötesti ja `web/tests/scheduled-runs.spec.ts`
 (paikka, ajastus, aja nyt, keskeytä/jatka, poista, puhelin, luontirivi,
 kytkin pois). Kuvat: `/var/tmp/agent-keep/scheduled-agent-runs/implementation/`.
 
+### Live check
+
+1. Asetukset › Kokeelliset ominaisuudet: kytke *Ajastetut ajot* päälle.
+   Sivupalkin yläosaan tulee *Ajastukset*.
+2. Pyydä jossain keskustelussa: "Tarkista joka maanantaiaamu klo 6,
+   vastaako README sovellusta." Agentti ajaa `open-habitat agent schedule
+   create`; vastauksen alla on Open Habitatin rivi "Agentti loi ajastuksen …:
+   joka maanantai klo 6.00 työtilassa …. Ensimmäinen ajo …" ja *Avaa
+   ajastus*, *Keskeytä*, *Poista…*. Paikan luku on 1.
+3. Avaa Ajastukset: ajastus on *Uusi*, kunnes sen avaa; sitten luku häviää.
+   Toistuvuus "Joka maanantai klo 6.00", seuraava ajo, ohje *Ajastimen*
+   viestinä, kolme avattavaa.
+4. *Aja nyt*: "Ajo aloitettu uutena keskusteluna." Uusi keskustelu
+   "README-tarkistus · <päivä>" on Käynnissä-osiossa; sen ensimmäinen rivi on
+   "Open Habitat aloitti ajastetun ajon … (1. ajo) …, kun pyysit Aja nyt.
+   Tämä on ensimmäinen ajo." ja ohje on Ajastimen viesti, ei "Sinä".
+5. *Keskeytä* → "Ei ajoja: keskeytit …"; *Jatka* palauttaa seuraavan ajon.
+   ⋯ › *Poista…* kysyy kerran; ajot jäävät keskusteluiksi.
+6. SSH:ssa `open-habitat agent schedule list --json` näyttää saman.
+
 ## Decisions for later review
 
 - **Agent creation is an ordinary capability, no Vaaralliset toiminnot

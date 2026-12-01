@@ -1005,8 +1005,28 @@ func (c *ConversationController) scheduleWakes() {
 // nextWake is when the next pending wake is due, or a retry of an overdue
 // one.
 func (c *ConversationController) nextWake() time.Time {
+	next, _ := c.nextWakes()
+	return next
+}
+
+// nextWakes is the in-process timer's next time and the user timer's: the
+// latter leaves out the minute checks of an open scheduled run's outcome.
+func (c *ConversationController) nextWakes() (time.Time, time.Time) {
 	// Scheduled runs share these timers (schedule_runs_linux.go).
-	next := c.nextScheduleWake(c.wakeNow())
+	due, settle := c.nextScheduleTimes(c.wakeNow())
+	next := c.nextWakeOnly()
+	if !due.IsZero() && (next.IsZero() || due.Before(next)) {
+		next = due
+	}
+	timer := next
+	if !settle.IsZero() && (next.IsZero() || settle.Before(next)) {
+		next = settle
+	}
+	return next, timer
+}
+
+func (c *ConversationController) nextWakeOnly() time.Time {
+	var next time.Time
 	value, err := readWakes(c.home)
 	if err != nil {
 		return next
@@ -1031,7 +1051,7 @@ func (c *ConversationController) nextWake() time.Time {
 func (c *ConversationController) reconcileWakes() time.Time {
 	c.wakeSync.Lock()
 	defer c.wakeSync.Unlock()
-	next := c.nextWake()
+	next, timerNext := c.nextWakes()
 	c.wakeMu.Lock()
 	c.wakeNext = next
 	kick := c.wakeKick
@@ -1046,7 +1066,7 @@ func (c *ConversationController) reconcileWakes() time.Time {
 	if timer != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
-		if err := timer.sync(ctx, next); err != nil {
+		if err := timer.sync(ctx, timerNext); err != nil {
 			diagnostic.New(os.Stderr, "daemon").Warn("scheduled_wake_timer", "outcome", "failed", "reason", err.Error())
 		}
 	}

@@ -162,6 +162,12 @@ func TestSiteFactsFileNamesViews(t *testing.T) {
 	if got := siteFactsFile(s); got != `{"origin":"https://habitat.example.org","views":true}` {
 		t.Fatalf("with views: %s", got)
 	}
+	// The administrator's scheduled-runs switch and maximum, when declared.
+	limit := 5
+	s.ScheduledRuns = &ScheduledRuns{Enabled: false, MaxActive: &limit}
+	if got := siteFactsFile(s); got != `{"origin":"https://habitat.example.org","scheduled_runs":{"enabled":false,"max_active":5},"views":true}` {
+		t.Fatalf("with scheduled runs: %s", got)
+	}
 }
 
 func mustRuntime(t *testing.T, gen, profile string) string {
