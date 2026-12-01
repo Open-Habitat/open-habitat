@@ -3,13 +3,14 @@ created: 2026-11-22
 updated: 2026-12-01
 type: improvement
 reporter: jari
-status: testing
+status: done
 priority: normal
 provenance: chat
 source_ref: habitat:pi-current/2026-11-22-workspace-page-header-round
 lane: workspace-header
 lane_seq: 1
 preparation: ready
+closed: 2026-12-01
 ---
 
 # Workspace page header C2a (experimental)

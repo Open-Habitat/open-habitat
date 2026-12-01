@@ -1,3 +1,63 @@
+# Standard header (2026-12-01)
+
+Implemented in `c4dcfb603`. C2a is the only workspace header, including for
+people with a saved off preference. Removed the old heading/action path,
+its exclusive styles and restore text, and the experiment's Settings card
+and search entry. Regenerated the UI references. The existing catalog entry
+remains `landed: true`, with its required bilingual catalog metadata, so
+saved switches remain accepted. No daemon state, contract or authority changed.
+
+## Verification
+
+- `./scripts/test-focused.sh --area web`: passed static/type checks and
+  2,332 tests in 273 files.
+- Focused browser entry selected `lab-workspace-header-c2a.spec.ts`,
+  `settings-experimental.spec.ts`, `attention-sound.spec.ts`. Initial setup
+  lacked the Pi SDK fixture; installed its locked dependencies. The first
+  lab run then exposed an invalid test request combining two preference
+  sections; split it into two accepted writes and reran.
+- Final Playwright runs: `--repeat-each 3`, `OH_BROWSER_WORKERS=2`,
+  `OH_REPLY_DELAY_MS=60`, `OH_PORT_BASE=15300`, under timeout and private
+  scratch/lease. Lab header: **12 passed**. Settings and sound: **42 passed**.
+  Each run built fresh production assets. Header cases cover 1280px and
+  390px, Finnish and English, default and explicitly saved-off preferences,
+  rename/cancel/focus, action layout, Explain, axe, and conversation/worktree
+  creation. Settings confirms the retired card is absent and old choices save.
+- Removed assertions only described the retired header and switching between
+  variants. Unique icon editing, title and rename persistence remain covered
+  in the updated journeys; no test cases were deleted.
+- Synthetic screenshot/HTML pairs and logs:
+  `/var/tmp/agent-keep/workspace-header-standard/`. Inspected the Finnish
+  390px and English 1280px light captures; the suite also captured dark,
+  contrast and Explain states. No live installation was captured or deployed.
+- UI-reference drift check, project-view validator, issue doctor and
+  `git diff --check`: passed.
+
+Review: focused self-review of the final diff and all callers, plus existing
+behavioral/browser regression coverage. Low-risk presentation retirement;
+no session, wire-contract, daemon-state or authorization changes, so no
+independent model review was required or run. Go and the whole clean gate
+were not run; no Go runtime code or packaging inputs changed.
+
+## Decisions for later review
+
+- Retain the already-landed catalog identity and its required metadata rather
+  than deleting it or changing catalog semantics; hide just its Settings card.
+  This follows the brief's saved-switch requirement without a backend change.
+- Keep the existing C2a CSS names to avoid an unrelated selector rename.
+  Rail/home still use their existing compact action presentation.
+- No unanswered parent decisions or timeout defaults.
+
+## Live check
+
+After release, open a workspace on desktop and phone without enabling an
+experiment: check the unified name/icon/sound header, rename, copy-path,
+hide/restore and new conversation/worktree actions. The old header switch
+must be absent from Settings and search. Deployment/live verification belongs
+to the release conductor and is not claimed by this synthetic test result.
+
+---
+
 # Toteutus: C2a kokeellisena ominaisuutena (23.11.2026)
 
 Toteutus `eabf4fe7f` (integroitu mainin `a908f3cf6` päälle): `workspace-header-c2a` on oletuksena pois.
