@@ -104,7 +104,7 @@
     border-radius: var(--ah-s1);
     background: transparent;
     color: var(--ah-muted);
-    font: 500 12px / 18px var(--ah-font);
+    font: 500 var(--ah-size-meta) / 18px var(--ah-font);
     white-space: nowrap;
   }
   .ah-agent-header .ah-phone-facts:hover,

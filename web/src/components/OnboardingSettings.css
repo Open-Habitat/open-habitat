@@ -27,7 +27,7 @@
 }
 .ob-eyebrow {
   margin: 0 0 var(--ah-s1);
-  font-size: var(--ah-size-label);
+  font-size: var(--ah-size-meta);
   text-transform: uppercase;
   letter-spacing: calc(0.05em * var(--ah-tracking-caps));
   color: var(--ah-muted);
@@ -452,7 +452,7 @@
 .ob-dev-url {
   flex: 1;
   min-width: 0;
-  font: 12px var(--ah-mono);
+  font: var(--ah-size-meta) var(--ah-mono);
   color: var(--ah-muted);
   background: var(--ah-bg);
   border: 1px solid var(--ah-line);

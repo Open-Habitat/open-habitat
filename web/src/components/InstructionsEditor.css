@@ -15,7 +15,7 @@
 .ie-state {
   padding: 0 8px;
   border-radius: 999px;
-  font: 500 11px / 20px var(--ah-font);
+  font: 500 var(--ah-size-meta) / 20px var(--ah-font);
   color: var(--ah-ink-2);
   border: 1px solid var(--ah-line);
 }
@@ -67,7 +67,7 @@
 }
 .ie-mark {
   margin: 0 0 4px;
-  font: 600 11px / 1.4 var(--ah-font);
+  font: 600 var(--ah-size-meta) / 1.4 var(--ah-font);
   letter-spacing: calc(0.08em * var(--ah-tracking-caps));
   text-transform: uppercase;
   color: var(--ah-muted);

@@ -9,14 +9,14 @@
 }
 .ah-workspace-icon-source code {
   color: var(--ah-ink-2);
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
 }
 .ah-workspace-page h2 {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0 0 var(--ah-s3);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
   text-transform: uppercase;
   letter-spacing: calc(0.04em * var(--ah-tracking-caps));
@@ -33,7 +33,7 @@
 }
 .ah-git-note {
   color: var(--ah-muted);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
 }
 .ah-git-files,
 .ah-git-commits {
@@ -66,7 +66,7 @@
 .ah-git-commits small {
   flex: none;
   color: var(--ah-muted);
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
 }
 .ah-workspace-done summary,
 .ah-workspace-archive > summary {
@@ -112,7 +112,7 @@
   font-size: 14px;
 }
 .ah-git-layer h3 {
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
 }
 .ah-git-sheet {
@@ -143,7 +143,7 @@
   font-size: 16px;
 }
 .ah-git-sheet h3 {
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
 }
 
@@ -155,7 +155,7 @@
   border: 1px dashed var(--ah-line-strong);
   border-radius: var(--ah-r-pill);
   color: var(--ah-ink-2);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
 }
 @container (max-width: 760px) {
   .ah-home-grid {

@@ -11,7 +11,7 @@
   --i-bg: var(--ah-surface-press);
 }
 .ah-bell-serious {
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
 }
 .ah-bell-count {
   position: absolute;
@@ -84,7 +84,7 @@
   margin: 0;
   padding: 8px 14px 2px;
   color: var(--ah-muted);
-  font-size: var(--ah-size-label);
+  font-size: var(--ah-size-meta);
   font-weight: 600;
   letter-spacing: calc(0.04em * var(--ah-tracking-caps));
   text-transform: uppercase;

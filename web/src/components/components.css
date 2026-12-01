@@ -198,7 +198,7 @@ body:has(.ah-app-shell .ah-rail) {
 }
 .ah-rail-title .ah-status {
   max-width: 100%;
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -286,7 +286,7 @@ body:has(.ah-app-shell .ah-rail) {
 .ah-rail-content > p {
   margin: var(--ah-s2) 8px;
   color: var(--ah-muted);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   overflow-wrap: anywhere;
 }
 .ah-rail-create {
@@ -300,7 +300,7 @@ body:has(.ah-app-shell .ah-rail) {
 }
 .ah-rail-create .ah-control-reason {
   padding: 4px 10px 0;
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
 }
 .ah-rail-foot {
   margin-top: auto;
@@ -322,7 +322,7 @@ body:has(.ah-app-shell .ah-rail) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   font-weight: 600;
 }
 .ah-rail-collapsed .ah-rail-identity,
@@ -679,7 +679,7 @@ select:focus-visible,
 .ah-return-group h2 {
   margin: 0 0 var(--ah-s2);
   color: var(--ah-muted);
-  font-size: var(--ah-size-label);
+  font-size: var(--ah-size-meta);
   font-weight: 600;
   letter-spacing: calc(0.06em * var(--ah-tracking-caps));
   text-transform: uppercase;
@@ -798,7 +798,7 @@ select:focus-visible,
 .ah-workspace-row .ah-status {
   flex: none;
   padding-inline-end: 8px;
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   font-weight: 500;
 }
 .ah-workspace-row .ah-status-dot {
@@ -1710,7 +1710,7 @@ details[open] > summary:not([class])::before {
 /* Conversation landmarks share the frame's column and control tokens. */
 /* biome-ignore lint/style/noDescendingSpecificity: Existing view layout ordering; no primitive appearance is overridden here. */
 .ah-message header strong {
-  font-size: var(--ah-size-label);
+  font-size: var(--ah-size-meta);
   letter-spacing: calc(0.07em * var(--ah-tracking-caps));
   text-transform: uppercase;
 }
@@ -2109,7 +2109,7 @@ details[open] > summary:not([class])::before {
 }
 .ah-queue-heading h2 {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   font-weight: 600;
   letter-spacing: calc(0.07em * var(--ah-tracking-caps));
   text-transform: uppercase;
@@ -3059,7 +3059,7 @@ details[open] > summary:not([class])::before {
 }
 .ah-turn-clock {
   margin-left: auto;
-  font: 12px var(--ah-mono);
+  font: var(--ah-size-meta) var(--ah-mono);
   font-variant-numeric: tabular-nums;
 }
 /* biome-ignore lint/style/noDescendingSpecificity: Reveal only newly mounted work. */
@@ -3101,7 +3101,7 @@ details[open] > summary:not([class])::before {
     gap: 2px 8px;
   }
   .ah-turn-status-name {
-    font-size: 11px;
+    font-size: var(--ah-size-meta);
   }
 }
 .ah-think-row {
@@ -3584,7 +3584,7 @@ details[open] > summary:not([class])::before {
   gap: 10px;
   width: 100%;
   border: 0;
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   font-weight: 400;
   letter-spacing: calc(0.05em * var(--ah-tracking-caps));
   text-align: left;
@@ -4139,7 +4139,7 @@ details[open] > summary:not([class])::before {
   border-radius: var(--ah-r-sm);
   background: color-mix(in srgb, var(--ah-sunken) 88%, transparent);
   color: var(--ah-muted);
-  font: 500 var(--ah-size-label) var(--ah-mono);
+  font: 500 var(--ah-size-meta) var(--ah-mono);
   opacity: 0.85;
   transition: opacity var(--ah-transition);
 }
@@ -4198,7 +4198,7 @@ details[open] > summary:not([class])::before {
 }
 .ah-file-stat {
   flex: none;
-  font: 400 12px var(--ah-mono);
+  font: 400 var(--ah-size-meta) var(--ah-mono);
   color: var(--ah-muted);
 }
 .ah-file-diff-box {
@@ -4309,7 +4309,7 @@ details[open] > summary:not([class])::before {
   justify-content: space-between;
   min-height: 28px;
   color: var(--ah-muted);
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   letter-spacing: calc(0.05em * var(--ah-tracking-caps));
   text-transform: uppercase;
 }
@@ -4435,7 +4435,7 @@ details[open] > summary:not([class])::before {
 }
 .ah-worktree-intro-code {
   font-family: var(--ah-mono);
-  font-size: 0.95em;
+  font-size: max(var(--ah-size-meta), 0.95em);
 }
 /* A failed Pi start: one line beside the kept message, as in the round. */
 .ah-held-failure {
@@ -4822,7 +4822,7 @@ h2.ah-rail-section-head,
   align-items: center;
   gap: var(--ah-s2);
   margin: 0;
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   font-weight: 600;
 }
 h2.ah-rail-section-head {
@@ -4834,13 +4834,14 @@ h2.ah-rail-section-head {
 }
 .ah-rail-count {
   color: var(--ah-muted);
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   text-transform: none;
 }
 .ah-rail-count-attention {
+  font-size: 11px;
   min-width: 18px;
   padding: 0 6px;
   border-radius: var(--ah-r-pill);
@@ -4855,7 +4856,7 @@ h2.ah-rail-section-head {
   margin-inline-start: auto;
   padding-inline-end: 6px;
   color: var(--ah-muted);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
@@ -4864,7 +4865,7 @@ h2.ah-rail-section-head {
   margin: 0;
   padding: 2px 8px 6px;
   color: var(--ah-muted);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
 }
 /* One line (Ryhmät tiiviinä, Aika): the state ball, the title and the time
    since the last change. Workspace, state and what it waits for are in the
@@ -4900,7 +4901,7 @@ h2.ah-rail-section-head {
 .ah-nav-time {
   flex: none;
   color: var(--ah-muted);
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   font-variant-numeric: tabular-nums;
 }
 /* The rail row's end: a clock and the wake time where the age is, while
@@ -4957,7 +4958,7 @@ h2.ah-rail-section-head {
   padding: 5px 8px 1px;
   background: var(--ah-rail);
   color: var(--ah-ink-2);
-  font: 600 12px var(--ah-mono);
+  font: 600 var(--ah-size-meta) var(--ah-mono);
 }
 .ah-now-group-name {
   min-width: 0;
@@ -5044,7 +5045,7 @@ h2.ah-rail-section-head {
   padding: 4px 8px;
   border-radius: var(--ah-r-nav);
   color: var(--ah-muted);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   font-weight: 500;
   text-decoration: none;
 }
@@ -5200,7 +5201,7 @@ h2.ah-rail-section-head {
   overflow: hidden;
   background: var(--ah-rail);
   color: var(--ah-muted);
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   white-space: nowrap;
 }
 .ah-rail-beyond[data-edge="below"] {

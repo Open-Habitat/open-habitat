@@ -69,7 +69,7 @@
   --ah-control-row-icon: 16px;
   --ah-control-row-gap: 6px;
   --ah-control-inline: 26px;
-  --ah-control-inline-font: 12px;
+  --ah-control-inline-font: var(--ah-size-meta);
   --ah-control-inline-pad: 9px;
   --ah-control-inline-icon: 14px;
   --ah-control-inline-gap: 5px;

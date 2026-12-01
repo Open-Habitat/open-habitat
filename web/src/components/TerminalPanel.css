@@ -75,7 +75,7 @@
 .ah-terminal-ws {
   flex: none;
   padding: 0 2px 0 6px;
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
 }
 .ah-terminal-back {
@@ -185,7 +185,7 @@
   width: 12px;
 }
 .ah-terminal-prompt {
-  font: 600 11px var(--ah-mono);
+  font: 600 var(--ah-size-meta) var(--ah-mono);
   color: var(--ah-muted);
 }
 .ah-terminal-busy {
@@ -210,10 +210,11 @@
   }
 }
 .ah-terminal-ro {
+  flex: none;
   padding: 0 5px;
   border: 1px solid var(--ah-line);
   border-radius: 4px;
-  font-size: 10.5px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
 }
 .ah-terminal-tools {
@@ -242,6 +243,7 @@
   background: var(--ah-sunken);
 }
 .ah-terminal-surface {
+  font-size: var(--ah-size-meta);
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -266,7 +268,7 @@
   border: 1px dashed var(--ah-line-strong);
   border-radius: var(--ah-r-pill);
   background: var(--ah-surface);
-  font: 500 11.5px var(--ah-font);
+  font: 500 var(--ah-size-meta) var(--ah-font);
   color: var(--ah-muted);
 }
 .ah-terminal-notice {
@@ -365,7 +367,7 @@
   padding: 6px 10px;
   border-radius: var(--ah-r-md);
   background: var(--ah-sunken);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   line-height: 1.5;
   white-space: pre-wrap;
 }
@@ -418,7 +420,7 @@
   padding: 6px 10px;
   border-radius: var(--ah-r-md);
   background: var(--ah-sunken);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -461,7 +463,7 @@
   border-radius: 6px;
   background: transparent;
   color: var(--ah-ink);
-  font: 500 12px var(--ah-font);
+  font: 500 var(--ah-size-meta) var(--ah-font);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -532,7 +534,7 @@
   padding: 5px 14px;
   border-top: 1px solid var(--ah-line-soft);
   background: var(--ah-surface);
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -543,7 +545,7 @@
   border: 1px solid var(--ah-line-strong);
   border-radius: 4px;
   background: var(--ah-surface-2);
-  font: 500 10.5px var(--ah-mono);
+  font: 500 var(--ah-size-meta) var(--ah-mono);
 }
 @media (pointer: coarse) {
   .ah-terminal-keys {

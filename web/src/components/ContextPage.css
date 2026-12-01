@@ -111,7 +111,7 @@
 }
 .ah-cd-page .mono {
   font-family: var(--ah-mono);
-  font-size: 0.95em;
+  font-size: max(var(--ah-size-meta), 0.95em);
 }
 .ah-cd-bar {
   position: relative;

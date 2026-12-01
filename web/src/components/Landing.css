@@ -68,7 +68,7 @@ main:has(.ah-landing) > .ah-mobile-toolbar {
   margin: 0;
   color: var(--ah-muted);
   font-family: var(--ah-mono);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   overflow-wrap: anywhere;
 }
 .ah-landing-bar {

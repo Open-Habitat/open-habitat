@@ -186,7 +186,7 @@
   border-radius: var(--ah-r-pill);
   background: var(--ah-surface-2);
   color: var(--ah-ink-2);
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   line-height: 17px;
   white-space: nowrap;
 }
@@ -196,7 +196,7 @@
   color: var(--ah-err);
 }
 .ah-tc-tag-plain {
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
   white-space: nowrap;
 }
@@ -296,7 +296,7 @@
   overflow: hidden;
   border-left: 1px solid var(--ah-line-strong);
   color: var(--ah-ink-2);
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   line-height: 16px;
   white-space: nowrap;
 }
@@ -304,7 +304,7 @@
   position: absolute;
   bottom: 0;
   color: var(--ah-muted);
-  font: 11px / 14px var(--ah-mono);
+  font: var(--ah-size-meta) / 14px var(--ah-mono);
 }
 .ah-tc-tick-end {
   transform: translateX(-100%);

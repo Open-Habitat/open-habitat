@@ -32,7 +32,7 @@
 .ah-clone-h2 {
   margin: 0;
   color: var(--ah-muted);
-  font: 600 var(--ah-size-label) / 1.3 var(--ah-font);
+  font: 600 var(--ah-size-meta) / 1.3 var(--ah-font);
   letter-spacing: calc(0.04em * var(--ah-tracking-caps));
   text-transform: uppercase;
 }
@@ -113,7 +113,7 @@
   gap: var(--ah-s2);
   margin: 0 0 2px;
   color: var(--ah-ink-2);
-  font: 600 12px var(--ah-font);
+  font: 600 var(--ah-size-meta) var(--ah-font);
 }
 .ah-clone-sec-owner {
   color: var(--ah-ink);
@@ -175,7 +175,7 @@ a.ah-clone-row[aria-current="page"] {
   display: flex;
   gap: 10px;
   color: var(--ah-muted);
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
 }
 .ah-clone-big {
   color: var(--ah-err);
@@ -186,7 +186,7 @@ a.ah-clone-row[aria-current="page"] {
   margin-left: auto;
   padding: 1px 8px;
   border-radius: var(--ah-r-pill);
-  font: 600 11px var(--ah-font);
+  font: 600 var(--ah-size-meta) var(--ah-font);
   font-variant-numeric: tabular-nums;
 }
 .ah-clone-chip-ok {
@@ -217,7 +217,7 @@ a.ah-clone-row[aria-current="page"] {
   margin: 0;
   padding-left: 10px;
   color: var(--ah-muted);
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
 }
 .ah-clone-secfoot:empty {
   display: none;
@@ -226,7 +226,7 @@ a.ah-clone-row[aria-current="page"] {
 .ah-clone-hint {
   margin: 0;
   color: var(--ah-muted);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   line-height: 1.45;
 }
 .ah-clone-empty {
@@ -295,7 +295,7 @@ a.ah-clone-back {
   margin: 0;
 }
 .ah-clone-facts .ah-clone-sub {
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
 }
 .ah-clone-ic-muted {
   flex: none;
@@ -330,7 +330,7 @@ a.ah-clone-back {
   margin-bottom: 4px;
   padding: 0;
   color: var(--ah-muted);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   font-weight: 600;
 }
 .ah-clone-mode label {
@@ -558,7 +558,7 @@ a.ah-rail-clones[aria-current="page"] {
 .ah-rail-clone-p {
   flex: none;
   color: var(--ah-muted);
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   font-variant-numeric: tabular-nums;
 }
 
@@ -608,7 +608,7 @@ a.ah-rail-clones[aria-current="page"] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-ink-2);
 }
 .ah-onboarding-clone-p {

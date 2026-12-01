@@ -56,6 +56,14 @@ koneellisille tunnisteille. Tunnisteet säilyvät siinä muodossa, jossa käytt�
 kohtaa ne terminaalissa. Fontit tulevat tuotteen mukana, ja yhteiset ikonit
 pitävät ulkonäön samana käyttöjärjestelmästä riippumatta.
 
+Tekstiasteikon pienin koko on `--ah-size-meta`. Juokseva teksti,
+monospace-tunnisteet, isoilla kirjaimilla kirjoitetut labelit ja kentän
+sisäiset kontrollit eivät alita sitä, jotta myös pienet tiedot ovat
+luettavia. Koko otetaan tokenista, myös `font`-lyhenteessä; suhteellinen
+pienennys saa alarajakseen saman tokenin. Nimikirjaimet, laskurit ja
+kirjainkuvakkeet piirretyn muodon sisällä ovat merkkejä, eivät tekstiaskel:
+niiden koko määräytyy muodosta. Tekstin nosto ei suurenna näitä muotoja.
+
 Täällä suositaan symboleita. Toiminnot ja tilat näytetään ikoneilla ja
 pienillä graafisilla merkeillä aina, kun merkitys on tunnistettava: uusi
 keskustelu "+", päivitys kahtena kiertävänä nuolena, sulkeminen, arkistointi,

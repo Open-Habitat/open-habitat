@@ -115,7 +115,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   font-weight: 400;
   color: var(--ah-muted);
 }
@@ -128,7 +128,7 @@
   align-items: center;
   gap: 6px;
   margin: 0 0 4px;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   font-weight: 600;
   color: var(--ah-ink-2);
 }
@@ -152,7 +152,7 @@
   font-weight: 500;
 }
 .ah-gs-sub {
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
 }
 .ah-gs-cmp-n {
@@ -177,7 +177,7 @@
   padding: 0 6px;
   border-radius: var(--ah-r-md);
   color: var(--ah-ink-2);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   font-weight: 500;
   cursor: pointer;
   list-style: none;
@@ -211,7 +211,7 @@
   display: flex;
   gap: 8px;
   padding: 4px 6px 4px 24px;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
 }
 .ah-gs-none {
@@ -241,7 +241,7 @@
   font-size: 12.5px;
 }
 .ah-gs-hash {
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
 }
 .ah-gs-commit.in .ah-gs-hash {
@@ -253,7 +253,7 @@
   white-space: nowrap;
 }
 .ah-gs-commit time {
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -263,7 +263,7 @@
   gap: 6px;
   margin: 2px 0;
   padding: 0 6px;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-ok);
 }
 .ah-gs-merged svg {
@@ -280,7 +280,7 @@
 .ah-gs-st {
   flex: none;
   width: 16px;
-  font: 600 11px var(--ah-mono);
+  font: 600 var(--ah-size-meta) var(--ah-mono);
   text-align: center;
   color: var(--ah-ink-2);
 }
@@ -297,7 +297,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
 }
 .ah-gs-file-path .dir {
   color: var(--ah-muted);
@@ -306,7 +306,7 @@
   display: inline-flex;
   flex: none;
   gap: 5px;
-  font: 500 11.5px var(--ah-mono);
+  font: 500 var(--ah-size-meta) var(--ah-mono);
   font-variant-numeric: tabular-nums;
 }
 .ah-gs-stat .add {
@@ -324,7 +324,7 @@
 }
 .ah-gs-note {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   line-height: 1.45;
   color: var(--ah-muted);
 }

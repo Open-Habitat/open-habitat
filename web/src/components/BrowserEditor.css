@@ -121,7 +121,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--ah-size-label);
+  font-size: var(--ah-size-meta);
 }
 .ah-tree-label {
   flex: 1;
@@ -138,11 +138,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--ah-muted);
-  font-size: var(--ah-size-label);
+  font-size: var(--ah-size-meta);
 }
 .ah-tree-unavailable {
   color: var(--ah-muted);
-  font-size: var(--ah-size-label);
+  font-size: var(--ah-size-meta);
   white-space: normal;
 }
 .ah-tree-row[aria-current] code {
@@ -167,7 +167,7 @@
 }
 .ah-tree-state {
   flex: none;
-  font-size: var(--ah-size-label);
+  font-size: var(--ah-size-meta);
   color: var(--ah-ink-2);
   white-space: nowrap;
 }
@@ -261,7 +261,7 @@
   border-radius: var(--ah-r-pill);
   color: var(--ah-ink-2);
   font-family: var(--ah-font);
-  font-size: var(--ah-size-label);
+  font-size: var(--ah-size-meta);
   line-height: 16px;
   vertical-align: 1px;
   user-select: none;
@@ -347,7 +347,7 @@
   left: 0;
   background: var(--ah-surface-2);
   color: var(--ah-muted);
-  font: 400 var(--ah-size-label) var(--ah-mono);
+  font: 400 var(--ah-size-meta) var(--ah-mono);
   text-align: right;
 }
 .ah-preview-table thead .ah-preview-line {
@@ -411,7 +411,7 @@
 .ah-merge-theirs small {
   display: block;
   font-family: var(--ah-font);
-  font-size: var(--ah-size-label);
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
 }
 .ah-merge-actions {

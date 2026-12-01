@@ -69,7 +69,7 @@
   place-items: center;
   border: 1px solid var(--ah-line);
   border-radius: 50%;
-  font-size: var(--ah-size-label);
+  font-size: 11px;
 }
 .code {
   border: 1px solid var(--ah-line);

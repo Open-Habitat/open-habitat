@@ -73,7 +73,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 12px / 1.4 var(--ah-mono);
+  font: var(--ah-size-meta) / 1.4 var(--ah-mono);
   color: var(--ah-muted);
 }
 .ws-heading-path .ah-button {

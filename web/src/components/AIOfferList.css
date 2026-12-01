@@ -8,7 +8,7 @@
 }
 .ah-ai-group {
   margin: var(--ah-s2) 0 0;
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   font-weight: 600;
   letter-spacing: calc(0.06em * var(--ah-tracking-caps));
   text-transform: uppercase;
@@ -102,7 +102,7 @@
 }
 .ah-ai-badge {
   flex: none;
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   font-weight: 600;
   padding: 2px 8px;
   border-radius: var(--ah-r-pill);

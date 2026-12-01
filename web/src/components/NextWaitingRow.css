@@ -40,7 +40,7 @@
 .ah-next-label {
   flex: none;
   color: var(--ah-accent-ink);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   font-weight: 600;
 }
 .ah-next-ball {
@@ -64,7 +64,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--ah-muted);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
 }
 .ah-next-go {
   flex: none;
@@ -79,7 +79,7 @@
   font-weight: 600;
 }
 .ah-next-go kbd {
-  font: 600 11px var(--ah-mono);
+  font: 600 var(--ah-size-meta) var(--ah-mono);
 }
 @media (max-width: 800px) {
   .ah-next-open {

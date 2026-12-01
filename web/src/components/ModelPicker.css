@@ -215,7 +215,7 @@
 .md-facts code {
   margin-left: 6px;
   color: var(--ah-muted);
-  font: 12px var(--ah-mono);
+  font: var(--ah-size-meta) var(--ah-mono);
 }
 .md-others-h {
   margin: 0 0 var(--ah-s2);

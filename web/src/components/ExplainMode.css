@@ -96,7 +96,7 @@ html[data-explain-mode] {
   color: var(--ah-ink);
 }
 .ah-explain-bar kbd {
-  font: 11px var(--ah-mono);
+  font: var(--ah-size-meta) var(--ah-mono);
   padding: 0 5px;
   border: 1px solid var(--ah-line-strong);
   border-bottom-width: 2px;
@@ -243,7 +243,7 @@ html[data-explain-mode] {
   box-shadow: inset 0 0 0 1px var(--ah-accent-line);
 }
 .ah-explain-top kbd {
-  font: 11px var(--ah-mono);
+  font: var(--ah-size-meta) var(--ah-mono);
   padding: 0 5px;
   border: 1px solid var(--ah-line-strong);
   border-bottom-width: 2px;

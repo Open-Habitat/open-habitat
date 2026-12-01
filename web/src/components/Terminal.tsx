@@ -148,13 +148,12 @@ export function TerminalSurface({
   useEffect(() => {
     const el = host.current;
     if (!el) return;
-    const narrow = window.matchMedia("(max-width: 760px)").matches;
     const css = getComputedStyle(el);
     const xterm = new XTerm({
       allowProposedApi: true,
       cursorBlink: true,
       fontFamily: css.getPropertyValue("--ah-mono").trim() || "monospace",
-      fontSize: narrow ? 12 : 12.5,
+      fontSize: Number.parseFloat(css.fontSize),
       lineHeight: 1.25,
       scrollback: 1000,
       macOptionClickForcesSelection: true,

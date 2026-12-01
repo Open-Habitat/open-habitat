@@ -53,7 +53,7 @@
   border: 1px dashed var(--ah-line);
   border-radius: var(--ah-r-sm);
   background: var(--ah-sunken);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   line-height: 1.35;
   color: var(--ah-ink-2);
 }

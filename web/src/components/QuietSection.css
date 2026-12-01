@@ -98,7 +98,7 @@ h2.ah-rail-section-head.ah-quiet-head {
   border: 0;
   border-radius: var(--ah-r-nav);
   color: var(--ah-muted);
-  font: 500 11px var(--ah-font);
+  font: 500 var(--ah-size-meta) var(--ah-font);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -125,7 +125,7 @@ h2.ah-rail-section-head.ah-quiet-head {
     0 0 0 1px color-mix(in srgb, var(--ah-wsi-hue) 32%, transparent) inset;
 }
 .ah-quiet-tag {
-  font-size: 10.5px;
+  font-size: var(--ah-size-meta);
 }
 .ah-quiet-caret {
   width: 9px;
@@ -210,7 +210,7 @@ h2.ah-rail-section-head.ah-quiet-head {
 .ah-quiet-tile-name {
   max-width: 100%;
   overflow: hidden;
-  font: 500 10.5px var(--ah-mono);
+  font: 500 var(--ah-size-meta) var(--ah-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -228,7 +228,7 @@ h2.ah-rail-section-head.ah-quiet-head {
   flex: 1;
   margin: 0;
   color: var(--ah-err);
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
 }
 
 /* Folded: the open row, then the workspaces as pills. */
@@ -250,7 +250,7 @@ h2.ah-rail-section-head.ah-quiet-head {
   border-radius: var(--ah-r-pill);
   background: var(--ah-surface);
   color: var(--ah-muted);
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -283,7 +283,7 @@ h2.ah-rail-section-head.ah-quiet-head {
   max-width: 40%;
   overflow: hidden;
   color: var(--ah-muted);
-  font: 500 10.5px var(--ah-mono);
+  font: 500 var(--ah-size-meta) var(--ah-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

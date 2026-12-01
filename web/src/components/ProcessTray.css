@@ -9,7 +9,7 @@
 .ah-process-group-heading h2 {
   margin: var(--ah-s4) 0 var(--ah-s1);
   padding-inline: var(--ah-s3);
-  font: 600 11px var(--ah-font);
+  font: 600 var(--ah-size-meta) var(--ah-font);
   letter-spacing: calc(0.06em * var(--ah-tracking-caps));
   text-transform: uppercase;
   color: var(--ah-muted);
@@ -46,7 +46,7 @@
   grid-area: meta;
   margin-left: var(--ah-s3);
   color: var(--ah-ink-2);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -59,7 +59,7 @@
 .ah-process-command {
   grid-area: command;
   min-width: 0;
-  font: 11.5px var(--ah-mono);
+  font: var(--ah-size-meta) var(--ah-mono);
   color: var(--ah-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -97,7 +97,7 @@
 .ah-process-output-head code {
   flex: 1;
   min-width: 0;
-  font: 11.5px var(--ah-mono);
+  font: var(--ah-size-meta) var(--ah-mono);
   color: var(--ah-ink-2);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -113,7 +113,7 @@
 .ah-process-output p,
 .ah-bg-pop-body .ah-process-group-heading ~ p {
   margin: var(--ah-s2) var(--ah-s3);
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   line-height: 1.45;
   color: var(--ah-muted);
 }
@@ -126,7 +126,7 @@
   padding: var(--ah-s3) var(--ah-s4);
   border-block: 1px solid var(--ah-line-soft);
   background: var(--ah-sunken);
-  font: 12px / 1.55 var(--ah-mono);
+  font: var(--ah-size-meta) / 1.55 var(--ah-mono);
   font-variant-ligatures: none;
   color: var(--ah-ink);
 }
@@ -203,7 +203,7 @@
   margin-left: auto;
 }
 .ah-process-window-command {
-  font: 12px var(--ah-mono);
+  font: var(--ah-size-meta) var(--ah-mono);
   color: var(--ah-muted);
   overflow-wrap: anywhere;
 }

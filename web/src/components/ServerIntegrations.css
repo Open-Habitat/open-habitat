@@ -20,7 +20,7 @@
   outline-offset: 2px;
 }
 .si-step .ah-status {
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
 }
 .si-note,
 .si-bad,
@@ -59,7 +59,7 @@
 }
 .si-app code,
 .si-quiet code {
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
 }
 .ah-menu-heading .si-app {
   display: block;
@@ -176,7 +176,7 @@
 }
 .si-cmd {
   font-family: var(--ah-mono);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   background: var(--ah-sunken);
   border: 1px solid var(--ah-line-soft);
   border-radius: var(--ah-r-md);

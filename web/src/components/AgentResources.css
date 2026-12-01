@@ -303,7 +303,7 @@
   border: 1px solid var(--ah-line);
   border-radius: var(--ah-r-pill);
   color: var(--ah-muted);
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   line-height: 1.6;
 }
 .ar-chip-none svg {
@@ -354,7 +354,7 @@
   border: 1px solid var(--ah-line);
   border-radius: var(--ah-r-pill);
   color: var(--ah-ink-2);
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
 }
 .ar-warn svg {
   width: 12px;

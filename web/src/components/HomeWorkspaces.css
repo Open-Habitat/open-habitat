@@ -131,7 +131,7 @@
   overflow-wrap: anywhere;
 }
 .ah-home-next strong {
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   text-transform: uppercase;
   flex: none;
   color: var(--ah-muted);

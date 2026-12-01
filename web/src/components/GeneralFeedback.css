@@ -65,5 +65,5 @@
   cursor: pointer;
 }
 .ah-general-cancel kbd {
-  font: 11px var(--ah-mono);
+  font: var(--ah-size-meta) var(--ah-mono);
 }

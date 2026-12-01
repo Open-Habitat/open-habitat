@@ -52,7 +52,7 @@
   --ah-size-body: 14.5px;
   --ah-size-ui: 13.5px;
   --ah-size-meta: 12.5px;
-  --ah-size-label: 11px;
+  --ah-size-label: var(--ah-size-meta);
   --ah-size-code: 12.5px;
 
   --ah-lh-body: 1.6;

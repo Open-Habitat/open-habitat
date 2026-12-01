@@ -208,7 +208,7 @@
   align-items: center;
   gap: 4px;
   padding: 0 2px;
-  font: 600 11.5px var(--ah-font);
+  font: 600 var(--ah-size-meta) var(--ah-font);
   font-variant-numeric: tabular-nums;
 }
 [data-state="merged"] .ah-bg-mark {
@@ -237,7 +237,7 @@
 .ah-bg-cmd {
   flex: 1 1 0;
   min-width: 0;
-  font: 400 11.5px var(--ah-mono);
+  font: 400 var(--ah-size-meta) var(--ah-mono);
   color: var(--ah-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -245,7 +245,7 @@
 }
 .ah-bg-meta {
   flex: none;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -307,7 +307,7 @@
   flex-wrap: wrap;
   gap: 0 5px;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   line-height: 18px;
   color: var(--ah-muted);
 }
@@ -352,7 +352,7 @@
   padding: 6px 10px;
   border-radius: var(--ah-r-md);
   background: var(--ah-surface-2);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   line-height: 1.45;
   color: var(--ah-ink-2);
 }
@@ -370,7 +370,7 @@
   border-radius: var(--ah-r-pill);
   box-shadow: inset 0 0 0 1px var(--ah-line);
   color: var(--ah-ink-2);
-  font: 500 11px var(--ah-mono);
+  font: 500 var(--ah-size-meta) var(--ah-mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -423,7 +423,7 @@
 .ah-bg-unavail,
 .ah-bg-notice {
   margin: 6px 8px;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   line-height: 1.45;
   color: var(--ah-muted);
 }

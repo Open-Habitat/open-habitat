@@ -201,7 +201,7 @@
 }
 .sc-label {
   margin: 0;
-  font: 600 var(--ah-size-label) var(--ah-font);
+  font: 600 var(--ah-size-meta) var(--ah-font);
   color: var(--ah-muted, var(--ah-ink-2));
   letter-spacing: calc(0.05em * var(--ah-tracking-caps, 1));
   text-transform: uppercase;

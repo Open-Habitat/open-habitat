@@ -54,7 +54,7 @@
 }
 .ah-mp-message time {
   color: var(--ah-muted);
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
 }
 .ah-mp-text {
   margin: 6px 0 0;
@@ -62,7 +62,7 @@
   overflow-wrap: anywhere;
 }
 .ah-mp-role {
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   padding: 0 6px;
   border-radius: 999px;
   border: 1px solid var(--ah-line-strong);
@@ -232,7 +232,7 @@
   display: inline-flex;
   align-items: center;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-ink);
   background: none;
   border: 1px solid var(--ah-accent);
@@ -373,7 +373,7 @@
   margin: 4px 0;
 }
 .ah-mp-rail h2 {
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   font-weight: 600;
   margin: 6px 12px 2px;
   color: var(--ah-muted);
@@ -400,7 +400,7 @@
 }
 .ah-mp-badge {
   margin-left: auto;
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   padding: 0 6px;
   border-radius: 999px;
   border: 1px solid var(--ah-accent);

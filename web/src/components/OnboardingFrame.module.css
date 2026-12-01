@@ -20,7 +20,7 @@
   flex: none;
 }
 .host {
-  font: 12px var(--ah-mono);
+  font: var(--ah-size-meta) var(--ah-mono);
   color: var(--ah-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -40,7 +40,7 @@
 }
 .kicker {
   margin: 0 0 var(--ah-s3);
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   font-weight: 600;
   letter-spacing: calc(0.09em * var(--ah-tracking-caps));
   text-transform: uppercase;

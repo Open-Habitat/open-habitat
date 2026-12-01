@@ -378,7 +378,7 @@
   display: inline-flex;
   gap: 4px;
   align-items: center;
-  font: 600 11.5px / 1.3 var(--ah-font);
+  font: 600 var(--ah-size-meta) / 1.3 var(--ah-font);
   color: var(--ah-accent-ink);
 }
 .ws-picker .ws-pick-state svg {

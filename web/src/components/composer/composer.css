@@ -136,7 +136,7 @@
   padding: 0 9px;
   border-radius: var(--ah-r-pill);
   color: var(--ah-ink-2);
-  font: 500 12px var(--ah-font);
+  font: 500 var(--ah-size-meta) var(--ah-font);
   transition:
     background var(--ah-transition),
     color var(--ah-transition);
@@ -167,7 +167,7 @@
   min-height: 28px;
   padding: 0 8px 0 6px;
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-ink-2);
   white-space: nowrap;
 }
@@ -177,11 +177,11 @@
 }
 .ah-crow-shell code,
 .ah-crow-run code {
-  font: 400 12px var(--ah-mono);
+  font: 400 var(--ah-size-meta) var(--ah-mono);
   color: var(--ah-muted);
 }
 .ah-crow-bang {
-  font: 700 12px var(--ah-mono);
+  font: 700 var(--ah-size-meta) var(--ah-mono);
   color: var(--ah-source-2);
 }
 .ah-crow-ctx {
@@ -206,7 +206,7 @@
   border-radius: var(--ah-r-pill);
   box-shadow: inset 0 0 0 1px var(--ah-line-strong);
   color: var(--ah-ink);
-  font: 500 12px var(--ah-font);
+  font: 500 var(--ah-size-meta) var(--ah-font);
   white-space: nowrap;
 }
 .ah-crow .ah-crow-chip svg {
@@ -232,7 +232,7 @@
   min-width: 0;
   max-width: 220px;
   padding: 0 4px 0 8px;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-ink-2);
   white-space: nowrap;
 }
@@ -243,7 +243,7 @@
   font-weight: 500;
 }
 .ah-crow-clock {
-  font: 400 12px var(--ah-mono);
+  font: 400 var(--ah-size-meta) var(--ah-mono);
   color: var(--ah-muted);
 }
 .ah-crow-send,
@@ -315,11 +315,11 @@
   min-height: 28px;
   color: var(--ah-muted);
   font-weight: 500;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
 }
 .ah-cq-n {
   margin-left: 2px;
-  font: 500 11.5px var(--ah-mono);
+  font: 500 var(--ah-size-meta) var(--ah-mono);
   color: var(--ah-ink-2);
 }
 .ah-cq-restore {
@@ -332,7 +332,7 @@
   border-radius: var(--ah-r-pill);
   background: none;
   color: var(--ah-ink-2);
-  font: 500 12px var(--ah-font);
+  font: 500 var(--ah-size-meta) var(--ah-font);
   cursor: pointer;
 }
 /* biome-ignore lint/style/noDescendingSpecificity: composer-local geometry; the generic rule it follows targets other elements. */
@@ -372,7 +372,7 @@
   align-items: center;
   gap: 5px;
   color: var(--ah-ink-2);
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   font-weight: 500;
 }
 /* biome-ignore lint/style/noDescendingSpecificity: composer-local geometry; the generic rule it follows targets other elements. */
@@ -400,7 +400,7 @@
   align-items: center;
   gap: 6px;
   color: var(--ah-muted);
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   white-space: nowrap;
 }
 .ah-cq-unknown {
@@ -415,7 +415,7 @@
 }
 .ah-choice-head {
   padding: 8px 12px 2px;
-  font: 500 12px var(--ah-font);
+  font: 500 var(--ah-size-meta) var(--ah-font);
   color: var(--ah-muted);
 }
 .ah-choice-search {
@@ -493,7 +493,7 @@
 }
 .ah-choice-group {
   padding: 8px 10px 3px;
-  font: 600 11px var(--ah-font);
+  font: 600 var(--ah-size-meta) var(--ah-font);
   letter-spacing: calc(0.04em * var(--ah-tracking-caps));
   text-transform: uppercase;
   color: var(--ah-muted);
@@ -532,14 +532,14 @@
   grid-column: 1 / -1;
   min-width: 0;
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-ink-2);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .ah-choice-why {
   grid-column: 1 / -1;
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   font-style: italic;
   color: var(--ah-muted);
 }
@@ -550,7 +550,7 @@
   border-radius: var(--ah-r-pill);
   background: var(--ah-sunken);
   color: var(--ah-ink-2);
-  font: 500 11px var(--ah-font);
+  font: 500 var(--ah-size-meta) var(--ah-font);
   white-space: nowrap;
 }
 .ah-choice-tag-browser {
@@ -582,7 +582,7 @@
   flex: none;
   padding: 0 5px;
   border-radius: 4px;
-  font: 600 11px var(--ah-mono);
+  font: 600 var(--ah-size-meta) var(--ah-mono);
 }
 .ah-choice-git-changed {
   color: var(--ah-source-2);
@@ -605,7 +605,7 @@
   gap: 4px;
   padding: 6px 12px 8px;
   border-top: 1px solid var(--ah-line-soft);
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
 }
 .ah-choice-keys kbd {
@@ -614,10 +614,10 @@
   border-radius: 4px;
   background: var(--ah-surface-2);
   color: var(--ah-ink-2);
-  font: 500 11px var(--ah-mono);
+  font: 500 var(--ah-size-meta) var(--ah-mono);
 }
 .ah-choice-keys code {
-  font: 400 11.5px var(--ah-mono);
+  font: 400 var(--ah-size-meta) var(--ah-mono);
 }
 
 /* ---- the selected row's preview ---- */
@@ -648,7 +648,7 @@
   border: 1px solid var(--ah-line-soft);
   border-radius: 8px;
   background: var(--ah-sunken);
-  font: 400 12px / 1.55 var(--ah-mono);
+  font: 400 var(--ah-size-meta) / 1.55 var(--ah-mono);
   white-space: pre;
 }
 .ah-pal-add {
@@ -662,7 +662,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: 4px 12px;
   margin: 10px 0;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
 }
 .ah-pal-prev dt {
   color: var(--ah-muted);
@@ -724,7 +724,7 @@
 }
 .ah-choice-note {
   margin-left: auto;
-  font: 500 11.5px var(--ah-font);
+  font: 500 var(--ah-size-meta) var(--ah-font);
   color: var(--ah-source-2);
 }
 /* The list and the preview side by side. */
@@ -743,12 +743,12 @@
   border-left: 1px solid var(--ah-line-soft);
 }
 .ah-choice-in .ah-pal-prev pre {
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   white-space: pre-wrap;
 }
 .ah-pal-state {
   margin: 0 0 8px;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
   color: var(--ah-muted);
 }
 /* A file or folder row: mark, chevron, icon, name, Git mark, count. */
@@ -815,7 +815,7 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
 }
 /* Several marked: what Enter adds, as a row a thumb also reaches. */
 .ah-choice-marked {
@@ -864,7 +864,7 @@
   }
   .ah-choice-where {
     max-width: 100%;
-    font-size: 11.5px;
+    font-size: var(--ah-size-meta);
   }
   .ah-choice-check {
     width: 20px;
@@ -1090,7 +1090,7 @@
   animation: ah-dictation-pulse 1.6s ease-in-out infinite;
 }
 .ah-dictation-time {
-  font: 500 12px var(--ah-mono);
+  font: 500 var(--ah-size-meta) var(--ah-mono);
   font-variant-numeric: tabular-nums;
 }
 .ah-dictation-time.countdown {
@@ -1128,7 +1128,7 @@
   background: var(--ah-err-soft);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ah-err) 40%, transparent);
   color: var(--ah-ink);
-  font: 500 12px var(--ah-font);
+  font: 500 var(--ah-size-meta) var(--ah-font);
   white-space: nowrap;
 }
 .ah-dictation-pill.busy .ah-dictation-dot {
@@ -1366,7 +1366,7 @@
   background: var(--ah-surface);
   box-shadow: 0 0 0 1px var(--ah-line-strong);
   color: var(--ah-ink);
-  font: 500 12px var(--ah-font);
+  font: 500 var(--ah-size-meta) var(--ah-font);
   white-space: nowrap;
 }
 .ah-crow .ah-dictation-finish:hover {
@@ -1397,7 +1397,7 @@
   background: var(--ah-err-soft);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ah-err) 40%, transparent);
   color: var(--ah-ink);
-  font: 500 12px var(--ah-font);
+  font: 500 var(--ah-size-meta) var(--ah-font);
   white-space: nowrap;
   animation: ah-dictation-bar-in 180ms cubic-bezier(0.2, 0.7, 0.3, 1);
 }
@@ -1462,14 +1462,14 @@
   align-items: center;
   gap: 4px;
   color: var(--ah-muted);
-  font-size: 11.5px;
+  font-size: var(--ah-size-meta);
 }
 .ah-dictation-hint kbd {
   padding: 0 4px;
   border: 1px solid var(--ah-line-strong);
   border-bottom-width: 2px;
   border-radius: 4px;
-  font: 500 10.5px var(--ah-mono);
+  font: 500 var(--ah-size-meta) var(--ah-mono);
   line-height: 15px;
 }
 @keyframes ah-dictation-bar-in {
@@ -1567,8 +1567,14 @@
 .ah-crow[data-fit="icons"] .ah-dictation-bar .ah-dictation-state {
   display: none;
 }
-.ah-crow[data-fit="icons"] .ah-crow-chip-short {
-  display: inline;
+.ah-crow[data-fit="icons"] .ah-crow-chip > span {
+  display: none;
+}
+/* The mode label also yields to its named icon: at the narrowest editor
+   split, keeping it would overlap the last aid even after the aids shrink. */
+.ah-crow[data-fit="icons"] .ah-crow-chip {
+  min-width: var(--ah-crow-icon);
+  justify-content: center;
 }
 .ah-crow[data-fit="icons"] .ah-crow-mslot {
   width: var(--ah-crow-icon);

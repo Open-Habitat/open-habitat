@@ -62,7 +62,7 @@
   height: 26px;
   padding-block: 0;
   padding-inline: 8px;
-  font-size: 12px;
+  font-size: var(--ah-size-meta);
 }
 .ah-rail-adaptive .ah-rail-section-head > .ah-rail-refresh {
   display: inline-flex;
@@ -123,7 +123,7 @@
   gap: 2px;
   min-height: 50px;
   padding: 4px 2px;
-  font-size: 11px;
+  font-size: var(--ah-size-meta);
   text-align: center;
 }
 .ah-place-mark {
@@ -213,7 +213,7 @@
   border: 0;
   background: var(--ah-rail);
   color: var(--ah-ink-2);
-  font: 600 11.5px / 1 var(--ah-font);
+  font: 600 var(--ah-size-meta) / 1 var(--ah-font);
   cursor: pointer;
 }
 .ah-rail-ws-edge[data-edge="above"] {
