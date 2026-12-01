@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline tree-keyed gate receipt regression tests."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -19,7 +20,7 @@ for _name in subprocess.run(['git', 'rev-parse', '--local-env-vars'],
 
 class ReceiptTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(dir='/var/tmp')
+        self.tmp = tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR', '/var/tmp'))
         self.addCleanup(self.tmp.cleanup)
         self.repo = Path(self.tmp.name)
         (self.repo / 'scripts').mkdir()
@@ -77,6 +78,81 @@ class ReceiptTests(unittest.TestCase):
         result = subprocess.run(['python3', str(linked / 'scripts/gate-receipt.py'), 'check'],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_failed_receipt_identity_tests_and_pass_isolation(self):
+        evidence = self.repo / '.cache/failure'
+        evidence.mkdir(parents=True)
+        for phase in ('browser', 'browser-ordinary', 'go-and-contracts'):
+            (evidence / (phase + '.exit')).write_text('1')
+            (evidence / (phase + '.log')).write_text('synthetic failure\n')
+        (evidence / 'browser-lab.exit').write_text('0')
+        (evidence / 'packaging.exit').write_text('reused')
+        (evidence / 'browser-ordinary.json').write_text(json.dumps({'suites': [
+            {'title': 'failure.spec.ts', 'suites': [{'title': 'nested', 'specs': [
+                {'title': 'loses connection', 'file': 'failure.spec.ts', 'line': 17,
+                 'tests': [{'projectName': 'chromium', 'status': 'unexpected'},
+                           {'projectName': 'retry', 'status': 'flaky'},
+                           {'projectName': 'expected-failure', 'status': 'expected'}]}
+            ]}]}]}))
+        (evidence / 'go-race.jsonl').write_text('\n'.join(json.dumps(event) for event in [
+            {'Action': 'fail', 'Package': 'example.invalid/product/host', 'Test': 'TestSocket'},
+            {'Action': 'fail', 'Package': 'example.invalid/product/host'},
+            {'Action': 'pass', 'Package': 'example.invalid/product/other'}]))
+        commit = self.git('rev-parse', 'HEAD')
+        tree = self.git('rev-parse', 'HEAD^{tree}')
+        args = ('--source-commit', commit, '--evidence-dir', str(evidence))
+        result = self.run_receipt('record-failure', *args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        path = Path(result.stdout.strip())
+        self.assertEqual(path.name, tree + '.failed.json')
+        failed = json.loads(path.read_text())
+        self.assertEqual(failed['status'], 'failed')
+        self.assertEqual(failed['source_commit'], commit)
+        self.assertEqual(failed['tree'], tree)
+        self.assertEqual(failed['gate_inputs'], {'committed_tree': tree})
+        self.assertTrue(failed['checkout_unchanged'])
+        self.assertEqual(failed['phases']['browser-ordinary'], {
+            'status': 'failed', 'log_sha256': hashlib.sha256(b'synthetic failure\n').hexdigest()})
+        self.assertEqual(failed['phases']['browser-lab'], {'status': 'passed', 'log_sha256': None})
+        self.assertNotIn('setup', failed['phases'])
+        self.assertNotIn('packaging', failed['phases'])
+        self.assertEqual(failed['failed_tests'], [
+            {'phase': 'browser-ordinary', 'file': 'failure.spec.ts', 'line': 17,
+             'title': 'failure.spec.ts › nested › loses connection', 'project': 'chromium'},
+            {'phase': 'go-and-contracts', 'file': 'example.invalid/product/host', 'line': None,
+             'title': 'TestSocket', 'project': 'go'},
+            {'phase': 'go-and-contracts', 'file': 'example.invalid/product/host', 'line': None,
+             'title': 'example.invalid/product/host', 'project': 'go'}])
+        self.assertNotEqual(self.run_receipt('check').returncode, 0)
+        self.assertNotEqual(self.run_receipt('record', '--reused-phase', 'browser').returncode, 0)
+        # Even a failed receipt misnamed as a passing one is rejected.
+        pass_path = path.with_name(tree + '.json')
+        pass_path.write_bytes(path.read_bytes())
+        self.assertNotEqual(self.run_receipt('check').returncode, 0)
+        self.assertEqual(self.run_receipt('record').returncode, 0)
+        passed = pass_path.read_bytes()
+        self.assertEqual(self.run_receipt('record-failure', *args).returncode, 0)
+        self.assertEqual(pass_path.read_bytes(), passed)
+        self.assertEqual(self.run_receipt('check').returncode, 0)
+        self.assertEqual(self.run_receipt('record', '--reused-phase', 'browser').returncode, 0)
+        # Formatting edits during a failed gate do not lose the entry identity,
+        # but are explicitly disclosed rather than claiming an unchanged tree.
+        (self.repo / 'input').write_text('formatter changed it')
+        self.assertEqual(self.run_receipt('record-failure', *args).returncode, 0)
+        self.assertFalse(json.loads(path.read_text())['checkout_unchanged'])
+
+    def test_incomplete_report_is_disclosed(self):
+        evidence = self.repo / '.cache/failure'
+        evidence.mkdir(parents=True)
+        (evidence / 'browser-ordinary.exit').write_text('1')
+        (evidence / 'browser-lab.exit').write_text('1')
+        (evidence / 'browser-lab.json').write_text('{incomplete')
+        result = self.run_receipt('record-failure', '--source-commit', self.git('rev-parse', 'HEAD'),
+                                  '--evidence-dir', str(evidence))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        failed = json.loads(Path(result.stdout.strip()).read_text())
+        self.assertEqual(failed['failed_tests'], [])
+        self.assertEqual({e['phase'] for e in failed['report_errors']}, {'browser-ordinary', 'browser-lab'})
 
     def test_dirty_and_corrupt(self):
         self.assertEqual(self.run_receipt('record').returncode, 0)

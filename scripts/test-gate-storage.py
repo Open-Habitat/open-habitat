@@ -31,7 +31,7 @@ class StorageTests(unittest.TestCase):
         subprocess.run(['git', 'init', '-q', str(self.repo)], env=self.env, check=True)
         shutil.copy(SOURCE.parent / '.gitignore', self.repo)
         (self.repo / 'scripts').mkdir()
-        for name in ('ci-local.sh', 'gate-storage.py', 'scratch.sh'):
+        for name in ('ci-local.sh', 'gate-storage.py', 'gate-receipt.py', 'scratch.sh'):
             shutil.copy(SOURCE / name, self.repo / 'scripts' / name)
         (self.repo / 'scripts/browser-hosts.py').write_text('print("synthetic host diagnostic")\n')
         for name in storage.OUTPUTS + storage.CACHES + storage.BROWSER_EVIDENCE:
@@ -113,9 +113,8 @@ class StorageTests(unittest.TestCase):
         self.assertIn('already using', result.stderr)
         self.assertTrue((self.repo / 'web/node_modules/sentinel').exists())
 
-    def test_successful_shell_cleans_before_recording_receipt(self):
-        # Exercise the real shell orchestration with tiny stand-ins for expensive
-        # phases. A prior synthetic receipt selects phase reuse; no suite runs.
+    def prepare_synthetic_gate(self):
+        # Tiny stand-ins exercise the real shell without downloads or suites.
         shutil.copy(SOURCE / 'gate-receipt.py', self.repo / 'scripts')
         bins = self.root / 'bin'
         bins.mkdir()
@@ -161,6 +160,10 @@ echo archive >"$8/open-habitat-$2-$4.tar.gz"
         subprocess.run(['git', 'add', '.'], cwd=self.repo, env=self.env, check=True)
         subprocess.run(['git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
                         'commit', '-qm', 'fixture'], cwd=self.repo, env=self.env, check=True)
+        return bins
+
+    def test_successful_shell_cleans_before_recording_receipt(self):
+        bins = self.prepare_synthetic_gate()
         subprocess.run(['python3', 'scripts/gate-receipt.py', 'record'], cwd=self.repo,
                        env=self.env, check=True, capture_output=True)
         result = self.run_gate('--clean', '--json', PATH=f'{bins}:{self.env["PATH"]}',
@@ -183,7 +186,56 @@ echo archive >"$8/open-habitat-$2-$4.tar.gz"
         self.assertIn('symlink', result.stderr)
         self.assertNotIn('"status":"passed"', result.stdout)
         self.assertEqual(receipt_path.read_bytes(), before)
+        failure_path = Path(json.loads(result.stdout.splitlines()[-1])['data']['failure_receipt'])
+        failure = json.loads(failure_path.read_text())
+        self.assertEqual(failure['status'], 'failed')
+        self.assertEqual(failure['phases']['cleanup']['status'], 'failed')
+        self.assertNotIn('browser', failure['phases'])
         self.assertTrue((self.shared / 'keep').exists())
+
+    def test_failed_heavy_phases_produce_structured_receipt(self):
+        bins = self.prepare_synthetic_gate()
+        go = bins / 'go'
+        go.write_text('''#!/bin/sh
+if [ "$1" = test ]; then
+  echo '{"Action":"fail","Package":"example.invalid/fixture","Test":"TestFailure"}'
+  exit 1
+fi
+''')
+        npx = bins / 'npx'
+        npx.write_text('''#!/bin/sh
+case "$PLAYWRIGHT_JSON_OUTPUT_FILE" in
+  *ordinary.json)
+    printf '%s\\n' '{"suites":[{"title":"fixture.spec.ts","specs":[{"title":"fails","file":"fixture.spec.ts","line":8,"tests":[{"status":"unexpected","projectName":"chromium"}]}]}]}' >"$PLAYWRIGHT_JSON_OUTPUT_FILE"
+    echo synthetic-browser-failure
+    exit 1;;
+  *) echo '{"suites":[]}' >"$PLAYWRIGHT_JSON_OUTPUT_FILE";;
+esac
+''')
+        npx.chmod(0o755)
+        (self.repo / 'scripts/check-generated.sh').write_text('#!/bin/sh\nexit 0\n')
+        (self.repo / 'scripts/check-generated.sh').chmod(0o755)
+        shutil.copy(SOURCE / 'browser-suite-lock.py', self.repo / 'scripts')
+        subprocess.run(['git', 'add', '.'], cwd=self.repo, env=self.env, check=True)
+        subprocess.run(['git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                        'commit', '-qm', 'heavy fixtures'], cwd=self.repo, env=self.env, check=True)
+        result = self.run_gate('--clean', '--json', PATH=f'{bins}:{self.env["PATH"]}',
+                               OH_SCRATCH_ROOT=str(self.root),
+                               OH_BROWSER_SUITE_LOCK=str(self.root / 'suite.lock'))
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        data = json.loads(result.stdout.splitlines()[-1])['data']
+        failed = json.loads(Path(data['failure_receipt']).read_text())
+        self.assertEqual(failed['phases']['browser']['status'], 'failed')
+        self.assertEqual(failed['phases']['browser-lab']['status'], 'passed')
+        self.assertEqual(failed['phases']['go-and-contracts']['status'], 'failed')
+        self.assertEqual(failed['phases']['packaging']['status'], 'passed')
+        self.assertEqual({test['title'] for test in failed['failed_tests']},
+                         {'fixture.spec.ts › fails', 'TestFailure'})
+        self.assertEqual(len(failed['phases']['browser-ordinary']['log_sha256']), 64)
+        self.assertEqual(failed['report_errors'], [])
+        check = subprocess.run(['python3', 'scripts/gate-receipt.py', 'check'], cwd=self.repo,
+                               env=self.env, capture_output=True)
+        self.assertNotEqual(check.returncode, 0)
 
     def test_termination_keeps_logs_and_reclaims_own_scratch(self):
         bins = self.root / 'bin'
@@ -223,9 +275,16 @@ echo archive >"$8/open-habitat-$2-$4.tar.gz"
         subprocess.run(['git', 'add', '.'], cwd=self.repo, env=self.env, check=True)
         subprocess.run(['git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
                         'commit', '-qm', 'fixture'], cwd=self.repo, env=self.env, check=True)
-        result = self.run_gate('--clean', '--no-reuse', PATH=f'{bins}:{self.env["PATH"]}',
+        result = self.run_gate('--clean', '--no-reuse', '--json', PATH=f'{bins}:{self.env["PATH"]}',
                                OH_SCRATCH_ROOT=str(self.root))
         self.assertEqual(result.returncode, 42, result.stderr)
+        data = json.loads(result.stdout.splitlines()[-1])['data']
+        self.assertEqual(data['status'], 'failed')
+        failure = json.loads(Path(data['failure_receipt']).read_text())
+        self.assertEqual(failure['phases']['setup']['status'], 'failed')
+        self.assertEqual(failure['failed_tests'], [])
+        self.assertEqual(failure['source_commit'], subprocess.check_output(
+            ['git', 'rev-parse', 'HEAD'], cwd=self.repo, env=self.env, text=True).strip())
         logs = self.repo / '.git/open-habitat-gate-failure'
         self.assertIn('synthetic-download-failure', (logs / 'gate.stderr.log').read_text())
         self.assertFalse((logs / 'old.log').exists())

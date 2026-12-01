@@ -52,6 +52,8 @@ shared_core_unchanged(){
 # Diagnostic only: never kill another run's processes as part of a gate.
 python3 scripts/browser-hosts.py --json >&2
 if $clean && [[ -n $(git status --short) ]];then echo 'error: --clean requires a clean tree at entry' >&2;exit 1;fi
+source_commit=''
+if $clean;then source_commit=$(git rev-parse HEAD);fi
 # A prior complete gate on the identical committed tree is local evidence for
 # unchanged phase inputs. The full tree is the conservative input hash: no
 # narrower list can safely omit fixtures, scripts or package metadata.
@@ -87,6 +89,9 @@ phase(){
   local now
   now=$(date +%s)
   printf 'ci-local phase %s: %ss\n' "$phase_name" "$((now-phase_start))" >&2
+  local phase_rc=0
+  if [[ $phase_name == browser-go-contracts-and-packaging ]] && $heavy_failed;then phase_rc=1;fi
+  printf '%s\n' "$phase_rc" >"$tmp/$phase_name.exit"
   phase_name=$1
   phase_start=$now
 }
@@ -110,11 +115,15 @@ cleanup(){
   if [[ -n ${browser_pid-} ]]; then
     wait "$browser_pid" || true
   fi
+  if [[ ! -f $tmp/$phase_name.exit ]];then printf '%s\n' "$rc" >"$tmp/$phase_name.exit";fi
   shared_core_unchanged || rc=1
   local args=()
   if ! $clean;then args+=(--keep-caches);fi
   if ((rc == 0));then args+=(--success);fi
-  "$gate_python" scripts/gate-storage.py "${args[@]}" >&2 || rc=1
+  local cleanup_rc=0
+  "$gate_python" scripts/gate-storage.py "${args[@]}" >&2 || cleanup_rc=$?
+  printf '%s\n' "$cleanup_rc" >"$tmp/cleanup.exit"
+  if ((cleanup_rc));then rc=1;fi
   # Close tee's writers before waiting and copying the completed logs. Keep only
   # the latest failed run in this checkout; receipts live in a separate directory.
   exec 1>&3 2>&4
@@ -122,14 +131,28 @@ cleanup(){
   if ((rc != 0));then
     local logs="$git_dir/open-habitat-gate-failure"
     mkdir -p "$logs"
-    for log in "$logs"/*.log;do
+    for log in "$logs"/*.log "$logs"/*.json "$logs"/*.jsonl "$logs"/*.exit;do
       if [[ -f $log ]];then rm -- "$log";fi
     done
-    for log in "$tmp"/*.log;do
+    for log in "$tmp"/*.log "$tmp"/*.json "$tmp"/*.jsonl "$tmp"/*.exit;do
       [[ -f $log ]] && cp "$log" "$logs/"
     done
     printf 'exit=%s phase=%s\n' "$rc" "$phase_name" >"$logs/status"
     echo "ci-local failure logs: $logs" >&2
+    local failure_receipt=''
+    if $clean;then
+      failure_receipt=$("$gate_python" scripts/gate-receipt.py record-failure \
+        --source-commit "$source_commit" --evidence-dir "$logs") || failure_receipt=''
+      if [[ -n $failure_receipt ]];then echo "ci-local failure receipt: $failure_receipt" >&2;fi
+    fi
+    if $json;then
+      "$gate_python" - "$clean" "$failure_receipt" "$rc" <<'PY'
+import json, sys
+print(json.dumps({'schema_version': 1, 'data': {'status': 'failed',
+    'clean': sys.argv[1] == 'true', 'failure_receipt': sys.argv[2] or None,
+    'exit_code': int(sys.argv[3])}, 'warnings': []}))
+PY
+    fi
   fi
   chmod -R u+w "$tmp" 2>/dev/null || true
   rm -rf "$tmp"
@@ -183,7 +206,7 @@ if ! $reuse_phases; then
   ./scripts/check-generated.sh
   (
     start=$SECONDS
-    trap 'echo "ci-local phase go-and-contracts: $((SECONDS-start))s"' EXIT
+    trap 'rc=$?; printf "%s\n" "$rc" >"$tmp/go-and-contracts.exit"; echo "ci-local phase go-and-contracts: $((SECONDS-start))s"' EXIT
     step=$SECONDS
     npm run build-storybook --prefix web
     echo "ci-local phase storybook: $((SECONDS-step))s"
@@ -193,9 +216,9 @@ if ! $reuse_phases; then
     # on an idle host and more beside the browser suites, so Go's default
     # ten-minute package timeout would fail a run that is still progressing.
     # Twenty minutes still ends a hang.
-    go test -race -timeout 20m ./...
+    go test -json -race -timeout 20m ./... | tee "$tmp/go-race.jsonl"
     # Built without the race detector only: 40 MiB of JSON is too slow under it.
-    go test ./internal/daemon -run '^TestLargeSession'
+    go test -json ./internal/daemon -run '^TestLargeSession' | tee "$tmp/go-large-session.jsonl"
     echo "ci-local phase go-checks: $((SECONDS-step))s"
     "$PYTHON" scripts/test-ui-reference.py
     "$PYTHON" scripts/validate-contracts.py
@@ -229,6 +252,7 @@ fi
 # the browser and Go phase, which leaves a part of the machine idle.
 (
   set -e
+  trap 'rc=$?; printf "%s\n" "$rc" >"$tmp/packaging.exit"' EXIT
   step=$SECONDS
   ./scripts/native-fixture.sh create --output "$tmp/native-fixture"
   test "$(wc -l < "$tmp/native-fixture/home/.pi/agent/sessions/fixture.jsonl")" -eq 2500
@@ -284,7 +308,7 @@ print(f'ci-local resources: inotify_max_user_instances={limit} visible_uid_inoti
 PY
   (
     start=$SECONDS
-    trap 'echo "ci-local phase browser: $((SECONDS-start))s"' EXIT
+    trap 'rc=$?; printf "%s\n" "$rc" >"$tmp/browser.exit"; echo "ci-local phase browser: $((SECONDS-start))s"' EXIT
     # Both suites run under one hold of the host-wide whole-suite lock. Its
     # waiting message goes to the gate's stderr (fd 9), not the buffered log.
     # The ordinary and lab suites run side by side: each is a few minutes of
@@ -301,7 +325,8 @@ PY
       export OH_WEB_PREBUILT=1 OH_BROWSER_HOST_PREBUILT=1
       suite(){
         local name=$1 start=$SECONDS rc=0; shift
-        (cd web && "$@") >"$tmp/browser-$name.log" 2>&1 || rc=$?
+        (cd web && PLAYWRIGHT_JSON_OUTPUT_FILE="$tmp/browser-$name.json" "$@" --reporter=line,json) >"$tmp/browser-$name.log" 2>&1 || rc=$?
+        printf "%s\n" "$rc" >"$tmp/browser-$name.exit"
         echo "ci-local phase browser-$name: $((SECONDS-start))s (exit $rc)" >>"$tmp/browser-$name.log"
         return "$rc"
       }
@@ -325,6 +350,7 @@ PY
     heavy_failed=true
   fi
 else
+  printf 'reused\n' | tee "$tmp/browser.exit" >"$tmp/go-and-contracts.exit"
   echo 'ci-local phase browser and go-and-contracts: reused from passed receipt for identical committed tree' >&2
 fi
 packaging_rc=0
@@ -336,8 +362,9 @@ phase final-checks
 issuectl doctor --json
 git diff --check
 if $clean && [[ -n $(git status --short) ]];then git status --short >&2;echo 'error: green gate changed the clean tree' >&2;exit 1;fi
-if $heavy_failed;then echo 'error: gate failed; no receipt written' >&2;exit 1;fi
 shared_core_unchanged || exit 1
+printf '0\n' >"$tmp/final-checks.exit"
+if $heavy_failed;then echo 'error: gate failed; no passing receipt written' >&2;exit 1;fi
 # Cleanup must succeed before publishing a passing receipt or JSON result.
 trap - EXIT
 cleanup 0

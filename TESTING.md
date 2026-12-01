@@ -201,7 +201,18 @@ diagnosis, and the latest failure's console and phase logs are kept in
 `<git dir>/open-habitat-gate-failure/`. Repeated failures replace these logs rather
 than accumulating run directories; copy evidence you want to retain before the
 next run. Receipts remain under `<git common dir>/open-habitat-gate-receipts/`;
-cleanup does not change them or invent a passing receipt. Source, Git history,
+A failed `--clean` run writes `<entry tree>.failed.json` beside the passing
+receipts, and the final failure JSON envelope names it in `data.failure_receipt`.
+It records the entry commit/tree, completion time, outcomes and log SHA-256s,
+and failed tests from the ordinary/lab Playwright JSON reports and Go JSON
+events. Go entries use the package as `file`, the test (or package-level
+failure) as `title`, `project: "go"` and `line: null`. Missing or unreadable
+browser reports are disclosed in `report_errors`; an empty `failed_tests` is
+not evidence that only known test defects occurred. `checkout_unchanged` is
+false if the gate changed the checkout or HEAD. Failure receipts never qualify
+for `check`, phase reuse or a clean-gate release, and do not overwrite a passing
+receipt for the same tree. A later pass remains independently usable. Cleanup
+does not change receipts or invent a passing one. Source, Git history,
 unrelated ignored files and tool caches such as `.tools/` remain untouched.
 
 For a finished gate clone, run **from that clone**:
