@@ -377,7 +377,8 @@ it("keeps reading anchors on native messages rather than day separators", () => 
     const view = render(
       <Reader id="controlled" entries={entries} store={store} days />,
     );
-    const viewport = view.container.querySelector<HTMLElement>(".viewport")!;
+    const viewport = view.container.querySelector<HTMLElement>(".viewport");
+    if (!viewport) throw new Error("missing viewport");
     viewport.scrollTop = 150;
     fireEvent.scroll(viewport);
     expect(store.position("controlled")).toEqual({
