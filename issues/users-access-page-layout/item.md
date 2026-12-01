@@ -1,0 +1,38 @@
+---
+created: 2026-12-01
+updated: 2026-12-01
+type: bug
+reporter: jari
+status: open
+priority: normal
+provenance: conductor
+provenance_detail: Jari's screenshot from a pilot installation, 1.12.2026 (not stored)
+lane: unlaned
+---
+
+# Users and access page is cramped and hard to read with many people
+
+## Problem
+
+On a pilot installation with about ten people (1.12.2026, v0.1.9), Settings ›
+Users and access looks bad (Jari, from a screenshot of a desktop-width
+browser):
+
+- The Person column is very narrow, so GitHub usernames break mid-word over
+  two lines, and every detail (Unix name, last seen, administrator since,
+  onboarding status, "default repositories offered") stacks vertically in
+  it, making rows very tall.
+- One person's onboarding detail dumps the full list of repositories they
+  have no access to inline, in monospace, broken character by character down
+  the narrow column: one row is taller than the screen.
+- The Role column and the action buttons take most of the width while the
+  person is squeezed; buttons differ by row (Make administrator + Remove for
+  people not signed in; Remove administrator role + Remove access + Remove
+  person for others), so the right edge is ragged.
+- The operator's own row has overlapping, clipped text and no role or
+  actions shown.
+- "Remove" vs "Remove access" vs "Remove person" is unclear side by side.
+
+## Next
+
+Prototype round (Jari 1.12.2026).
