@@ -37,13 +37,14 @@ per-person companion user), `integrations-unification`,
 
 ## Next
 
-Research is in [research.md](research.md); verification and limits are in
-[result.md](result.md). Await the maintainer's authority decision before
-implementation: per-person companion UID and gateway control route, with
-iron-proxy as the first adoption candidate rather than a new MITM engine.
-Microsoft's native MCP/cache relocation avoids pretending generic sentinel
-replacement implements its OAuth client. The issue remains open; research
-completion is not architecture approval.
+Research is in [research.md](research.md). The bounded adoption experiment
+is in [experiment.md](experiment.md), rerunnable with
+`scripts/test-secret-egress.sh`: per-person companions on pinned iron-proxy
+held the cross-person boundary once iron listens on peer-checked Unix
+sockets; OAuth stays in a companion-owned native owner; site-level keys
+belong to one site holder reached directly by people. Next is the first
+product slice described there, after the maintainer settles its remaining
+decisions.
 
 ## Decisions
 

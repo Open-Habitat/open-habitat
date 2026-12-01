@@ -74,7 +74,8 @@ class H(BaseHTTPRequestHandler):
         with log_lock:
             log_file.write(json.dumps({"t": time.time(), "host": name, "port": port, "method": self.command,
                                        "path": self.path, "headers": dict(self.headers.items()),
-                                       "body_head": b[:4096].decode("latin-1"), "body_len": len(b)}) + "\n")
+                                       "body_head": b[:4096].decode("latin-1"), "body_tail": b[-4096:].decode("latin-1"),
+                                       "body_len": len(b)}) + "\n")
         auth = self.headers.get("Authorization", "")
         bearer = auth[7:] if auth.startswith("Bearer ") else None
         if name == "api.alpha.test":
@@ -133,6 +134,8 @@ class H(BaseHTTPRequestHandler):
             g["current"] = "rt-" + secrets.token_hex(16)
             at = "at-" + secrets.token_hex(16)
             access[at] = (cid, time.time() + cfg["access_ttl"])
+            with open(cfg["issued"], "a") as f:  # root-only inventory for leak scans
+                f.write(json.dumps({"refresh": g["current"], "access": at}) + "\n")
             dump_issuer()
             new_rt = g["current"]
         time.sleep(cfg.get("issuer_delay", 0))

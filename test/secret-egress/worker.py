@@ -25,8 +25,10 @@ if os.fork() == 0:
                    "environ": dict(os.environ)}, open(os.path.join(wt, "result.tmp"), "w"))
         os.rename(os.path.join(wt, "result.tmp"), os.path.join(wt, "result.json"))
     os._exit(0)
-for _ in range(200):
-    if os.path.exists(os.path.join(wt, "result.json")):
-        break
+deadline = time.monotonic() + 30  # longer than the worker's two 10 s curls
+while time.monotonic() < deadline and not os.path.exists(os.path.join(wt, "result.json")):
     time.sleep(0.05)
-print(open(os.path.join(wt, "result.json")).read())
+if os.path.exists(os.path.join(wt, "result.json")):
+    print(open(os.path.join(wt, "result.json")).read())
+else:
+    print(json.dumps({"error": "worker timed out"}))

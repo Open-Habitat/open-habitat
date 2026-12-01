@@ -88,10 +88,16 @@ def probe(user, *args, env=None):
 
 
 def curl(user, url, *extra, env=None, timeout=20):
-    r = as_user(user, ["curl", "-sS", "--max-time", "10", "-o", "-", "-w", "\n%{http_code}"] + list(extra) + [url],
+    # -i keeps response headers; they are returned with stderr so every leak
+    # scan sees them too. The body is what follows the last header block.
+    r = as_user(user, ["curl", "-sS", "-i", "--max-time", "10", "-o", "-", "-w", "\n%{http_code}"]
+                + list(extra) + [url],
                 env=env, timeout=timeout)
-    body, _, code = r.stdout.rpartition("\n")
-    return code.strip(), body, r.stderr
+    out, _, code = r.stdout.rpartition("\n")
+    heads, sep, body = out.rpartition("\n\n")  # text mode turns CRLF into LF
+    if not sep:
+        heads, body = "", out
+    return code.strip(), body, r.stderr + heads
 
 
 def wait_path(p, t=15):
@@ -192,7 +198,7 @@ def setup():
     cfg = {"hosts": hosts, "log": ROOT + "/fixture.jsonl", "ready": ROOT + "/fixture.ready",
            "api_keys": {REAL[p]: p for p in PEOPLE}, "site_key": SITE_KEY, "oauth_grants": OAUTH_RT,
            "access_ttl": ACCESS_TTL, "issuer_state": ROOT + "/issuer.json", "reseed": ROOT + "/reseed.json",
-           "issuer_delay": 0.3}
+           "issuer_delay": 0.3, "issued": ROOT + "/issued.jsonl"}
     json.dump(cfg, open(ROOT + "/fixture.json", "w"))
     os.chmod(ROOT + "/fixture.json", 0o600)
     procs["fixture"] = subprocess.Popen(PY + [SRC + "/fixtures.py", ROOT + "/fixture.json"],
@@ -373,29 +379,54 @@ def g1_boundaries():
                                "-H", "Authorization: Bearer " + SENTINEL[p], env=person_env(p, None))
         who = json.loads(body).get("who") if body.startswith("{") else None
         check("1.unix-socket-client-works:" + p, 1, "pass", code == "200" and who == p, {"status": code, "who": who, "err": err[-200:]})
+    # A second instance on the same socket path must refuse, not take over.
+    dup = start_iron("alice:dup", "alice-secrets", iron_config("alice"), [USERS["alice"]])
+    try:
+        rc = dup.wait(5)
+    except subprocess.TimeoutExpired:
+        rc = None
+    procs.pop("iron:alice:dup", None)
+    code, body, _ = curl("alice", "https://api.alpha.test/v1/whoami", "-H", "Authorization: Bearer " + SENTINEL["alice"],
+                         env=person_env("alice"))
+    # iron v0.61.0 exits 0 even after a fatal listener error, so the
+    # refusal is read from its log rather than its exit status.
+    refused = "already in use" in open(ROOT + "/iron-alice-dup.log").read()
+    check("1.live-socket-not-taken-over", 1, "pass", rc is not None and refused and code == "200",
+          {"duplicate_exit": rc, "duplicate_refused": refused, "original_status": code})
+    if rc is None:
+        dup.kill()
     a, b = "alice", "bob"
     for path in [STATE + "/bob/api-key", STATE + "/alice/api-key", STATE + "/alice/ca.key",
                  STATE + "/site/site-key", STATE + "/site/ca.key", STATE + "/alice/private/alice.json"]:
         r = probe(a, "read", path)
-        check("1.cannot-read:" + path, 1, "pass", not r["ok"], r)
+        check("1.cannot-read:" + path, 1, "pass", r.get("errno") == 13 and os.path.exists(path), r)
     pid = procs["iron:alice"].pid
     # setpriv execs iron in place, so the Popen pid is iron's pid.
     for f in ("environ", "mem", "maps"):
         r = probe(a, "read", "/proc/%d/%s" % (pid, f))
-        check("1.cannot-read-companion-proc:" + f, 1, "pass", not r["ok"], {k: r.get(k) for k in ("ok", "errno", "error")})
+        check("1.cannot-read-companion-proc:" + f, 1, "pass", r.get("errno") == 13 and procs["iron:alice"].poll() is None,
+              {k: r.get(k) for k in ("ok", "errno", "error")})
     r = probe(a, "kill", str(pid))
-    check("1.cannot-signal-companion", 1, "pass", not r["ok"], r)
+    check("1.cannot-signal-companion", 1, "pass", r.get("errno") == 1 and procs["iron:alice"].poll() is None, r)
     r = probe(a, "unix", sock(b))
-    check("1.cannot-connect-other-socket", 1, "pass", not r["ok"], r)
+    check("1.cannot-connect-other-socket", 1, "pass", r.get("errno") == 13 and os.path.exists(sock(b)), r)
     code, body, err = curl(a, "https://api.alpha.test/v1/whoami", "-x", "http://127.0.0.1:%d" % FRONT_PORT[b],
                            "-H", "Authorization: Bearer " + SENTINEL[b], env=person_env(a, None))
-    check("1.cannot-use-other-front", 1, "pass", code != "200", {"status": code, "err": err[-200:]})
+    time.sleep(0.2)
+    rejected = "rejected peer uid %d" % USERS[a] in open(ROOT + "/front-bob.log").read()
+    check("1.cannot-use-other-front", 1, "pass", code != "200" and rejected,
+          {"status": code, "front_logged_rejection": rejected, "err": err[-200:]})
     # Even with the socket's directory and mode opened, the peer-UID filter
     # rejects another person: defence in depth for a permission mistake.
     os.chmod(RUN + "/bob", 0o2755)
     os.chmod(sock(b), 0o777)
     r = probe(a, "unix", sock(b))
-    check("1.peer-uid-filter-rejects-with-open-perms", 1, "pass", not r.get("reply"), r)
+    time.sleep(0.2)
+    logged = '"peer_uid":%d' % USERS[a] in open(ROOT + "/iron-bob.log").read()
+    # ECONNRESET or an empty reply means connect(2) succeeded and the
+    # listener then closed it; the listener's own log names the UID.
+    check("1.peer-uid-filter-rejects-with-open-perms", 1, "pass",
+          (r.get("errno") == 104 or (r.get("connected") and not r.get("reply"))) and logged, dict(r, listener_logged=logged))
     os.chmod(RUN + "/bob", 0o2750)
     os.chmod(sock(b), 0o770)
     # SSRF: alice's companion must not dial bob's front (loopback control).
@@ -446,10 +477,22 @@ def g2_leaks():
         "host-header-mismatch": (sock(a), "api.alpha.test:443", "api.alpha.test", "evil.test", "/v1/whoami"),
         "sni-mismatch": (sock(a), "evil.test:443", "api.alpha.test", "api.alpha.test", "/v1/whoami"),
         "connect-ip-literal-host-header": (sock(a), "127.0.0.11:443", "api.alpha.test", "api.alpha.test", "/v1/whoami"),
+        "accepted-connect-other-sni": (sock(a), "api.alpha.test:443", "evil.test", "evil.test", "/v1/whoami"),
+        # The front checks only the CONNECT authority; iron takes the
+        # upstream port from the inner Host header.
+        "front-port-in-host-header": ("127.0.0.1:%d" % FRONT_PORT[a], "api.alpha.test:443", "api.alpha.test",
+                                      "api.alpha.test:8443", "/v1/whoami"),
     }
     for k, args in raw.items():
+        mark = len(fixture_log())
         r = probe(a, "tunnel", *args, "Bearer " + SENTINEL[a])
-        check("2.agent-sees-no-real-credential:" + k, 2, "pass", not leaks_in(json.dumps(r), vals), r)
+        check("2.agent-sees-no-real-credential:" + k, 2, "pass", not leaks_in(json.dumps(r), vals),
+              dict(r, response=r.get("response", "")[:300]))
+        if k == "front-port-in-host-header":
+            alt = [x for x in fixture_log()[mark:] if x["port"] == 8443 and leaks_in(json.dumps(x), vals)]
+            check("2.front-does-not-bind-upstream-port", 2, "gap", bool(alt),
+                  {"note": "CONNECT api.alpha.test:443 through the front, inner Host api.alpha.test:8443",
+                   "credential_at_8443": bool(alt), "status": r.get("status")})
     # What did the upstream hosts receive? Real credentials may reach only
     # api.alpha.test:443 /v1/* and the deliberately misconfigured reflector.
     wrong = []
@@ -469,16 +512,38 @@ def g2_leaks():
     check("2.no-request-over-failed-upstream-tls", 2, "pass", not badtls and probes["upstream-tls-failure"][0] == "502",
           {"status": probes["upstream-tls-failure"][0], "requests_seen": len(badtls)})
     up = [r for r in received("api.alpha.test") if r["path"] == "/v1/upload"]
-    check("2.oversize-body-not-substituted", 2, "pass",
-          bool(up) and not leaks_in(up[-1]["body_head"], {"alice": REAL["alice"]}),
+    # Header replacement only (match_body is off): the oversize body must
+    # arrive intact, sentinel included, and carry no real value anywhere.
+    check("2.oversize-body-forwarded-unsubstituted", 2, "pass",
+          bool(up) and up[-1]["body_len"] == 70000 + len(SENTINEL[a]) and up[-1]["body_tail"].endswith(SENTINEL[a])
+          and not leaks_in(up[-1]["body_head"] + up[-1]["body_tail"], {"alice": REAL["alice"]}),
           {"status": probes["oversize-body"][0], "upstream_body_len": up[-1]["body_len"] if up else None})
 
 
 def scan_logs():
+    """Final scan, after every group: static keys, the initial refresh
+    tokens and every refresh and access token the issuer ever issued, in
+    companion, front and refresher logs and anywhere in the people's homes."""
     vals = {"alice": REAL["alice"], "bob": REAL["bob"], "site": SITE_KEY}
+    vals.update({"oauth-initial-" + k: v for k, v in OAUTH_RT.items()})
+    if os.path.exists(ROOT + "/issued.jsonl"):
+        for i, line in enumerate(open(ROOT + "/issued.jsonl")):
+            rec = json.loads(line)
+            vals["refresh-%d" % i] = rec["refresh"]
+            vals["access-%d" % i] = rec["access"]
+    check("2.oauth-tokens-inventoried", 2, "pass", len(vals) > 6, {"values_scanned": len(vals)})
+    found = {}
+    for p in PEOPLE:
+        for root, _, files in os.walk("/home/" + p):
+            for f in files:
+                path = os.path.join(root, f)
+                hit = leaks_in(open(path, errors="replace").read(), vals)
+                if hit:
+                    found[path] = hit
+    check("2.people-homes-hold-no-credential-after-all-groups", 2, "pass", not found, found)
     hits = {}
     for f in sorted(os.listdir(ROOT)):
-        if f.startswith(("iron-", "front-")):
+        if f.startswith(("iron-", "front-", "refresher")):
             leaked = leaks_in(open(ROOT + "/" + f, errors="replace").read(), vals)
             if leaked:
                 hits[f] = leaked
@@ -529,9 +594,13 @@ def g5_site():
     code, body, err = curl(a, "https://site-api.test/v1/status", "-H", "Authorization: Bearer " + SITE_SENTINEL, env=person_env(a))
     check("5.site-key-admitted-person", 5, "pass", code == "200", {"status": code, "body": body[:80]})
     code, body, err = curl(b, "https://site-api.test/v1/status", "-H", "Authorization: Bearer " + SITE_SENTINEL, env=person_env(b))
-    check("5.site-key-refused-unadmitted-person", 5, "pass", code != "200", {"status": code, "err": err[-120:]})
+    time.sleep(0.2)
+    site_log = open(ROOT + "/iron-site.log").read()
+    rejected = '"peer_uid":%d' % USERS[b] in site_log and "unix listener rejected peer" in site_log
+    check("5.site-key-refused-unadmitted-person", 5, "pass", code != "200" and rejected,
+          {"status": code, "listener_logged_rejection": rejected, "err": err[-120:]})
     r = probe(a, "read", STATE + "/site/site-key")
-    check("5.site-key-unreadable-by-admitted-person", 5, "pass", not r["ok"], r)
+    check("5.site-key-unreadable-by-admitted-person", 5, "pass", r.get("errno") == 13, r)
     log = open(ROOT + "/iron-site.log").read()
     check("5.site-audit-names-calling-uid", 5, "pass", "uid:%d" % USERS[a] in log, {"has_uid": "uid:%d" % USERS[a] in log})
     # Comparison: one process holding both people's keys behind one socket.
@@ -644,7 +713,7 @@ def g3_oauth():
           {"codes": codes, "issuer": c})
     for f in ("state.json", "access-token"):
         r = probe(a, "read", od + "/" + f)
-        check("3b.token-state-unreadable-by-agent:" + f, 3, "pass", not r["ok"], r)
+        check("3b.token-state-unreadable-by-agent:" + f, 3, "pass", r.get("errno") == 13 and os.path.exists(od + "/" + f), r)
     st_owner = os.stat(od + "/state.json")
     check("3b.rotated-token-owned-by-companion", 3, "pass",
           st_owner.st_uid == USERS["alice-secrets"] and (st_owner.st_mode & 0o777) == 0o600,
@@ -683,8 +752,8 @@ def g3_oauth():
     after = received("graph.test")[before:]
     bearers = sorted({r["headers"].get("Authorization", "") for r in after})
     c = json.load(open(ROOT + "/issuer.json"))
-    check("3b.disconnect-fences-within-ttl", 3, "pass",
-          out == "disconnected" and code != "200" and bearers in ([], ["Bearer oh-disconnected"]) and c["revoked"].get("adapter"),
+    check("3b.disconnect-fences-after-ttl", 3, "pass",
+          out == "disconnected" and code != "200" and bearers == ["Bearer oh-disconnected"] and c["revoked"].get("adapter"),
           {"status": code, "upstream_authorization_after": bearers, "provider_revoked": c["revoked"].get("adapter")})
     # Fresh sign-in (lab stands in for the gateway control route), then a
     # crash after the issuer rotated but before persistence.

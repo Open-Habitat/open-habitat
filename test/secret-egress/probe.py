@@ -84,7 +84,10 @@ try:
                 break
             data += d
         text = data.decode("latin-1")
-        out(ok=True, connect_status=status, status=text.split(" ", 2)[1] if text.startswith("HTTP/") else "none", body=text.split("\r\n\r\n", 1)[-1][:2000])
+        # The whole response, headers included, so the lab's leak scan sees
+        # every byte the agent received.
+        out(ok=True, connect_status=status, status=text.split(" ", 2)[1] if text.startswith("HTTP/") else "none",
+            response=text)
     else:
         out(ok=False, error="unknown probe")
 except Exception as e:  # report, do not crash the lab

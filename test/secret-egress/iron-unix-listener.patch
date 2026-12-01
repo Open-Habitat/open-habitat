@@ -1,9 +1,9 @@
 diff --git a/internal/listenaddr/listenaddr.go b/internal/listenaddr/listenaddr.go
 new file mode 100644
-index 0000000..0ba1af8
+index 0000000..de785de
 --- /dev/null
 +++ b/internal/listenaddr/listenaddr.go
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,130 @@
 +// Package listenaddr opens the proxy's listeners. An address of the form
 +// "unix:/path" opens a Unix stream socket instead of TCP, so a deployment can
 +// keep a listener reachable only by the Unix users the kernel admits: file
@@ -13,6 +13,7 @@ index 0000000..0ba1af8
 +package listenaddr
 +
 +import (
++	"errors"
 +	"fmt"
 +	"log/slog"
 +	"net"
@@ -35,9 +36,18 @@ index 0000000..0ba1af8
 +	if err != nil {
 +		return nil, err
 +	}
-+	// Remove only a stale socket, never another kind of file.
++	// Remove only a stale socket: one nobody accepts on. A live listener's
++	// path is left alone and the bind below fails, so a second instance
++	// cannot take over (and later unlink) a running one's endpoint.
 +	if fi, err := os.Lstat(path); err == nil && fi.Mode()&os.ModeSocket != 0 {
-+		_ = os.Remove(path)
++		c, err := net.Dial("unix", path)
++		if err == nil {
++			_ = c.Close()
++			return nil, fmt.Errorf("unix listener %s: already in use", path)
++		}
++		if errors.Is(err, syscall.ECONNREFUSED) {
++			_ = os.Remove(path)
++		}
 +	}
 +	ln, err := net.Listen("unix", path)
 +	if err != nil {

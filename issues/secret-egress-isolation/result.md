@@ -126,3 +126,44 @@ routing, engine qualification, native Microsoft relocation, migration and
 legacy copies, repository ownership, and whether SDK compatibility may use
 a local bearer bridge instead of Unix peer identity. None is approved by
 merging this report. No new issues, lane assignments or notifications were made.
+
+## Adoption experiment (2026-12-01)
+
+Results, reasoning and the recommended first product slice are in
+[experiment.md](experiment.md). Rerun with `scripts/test-secret-egress.sh`
+(iron-proxy v0.61.0, commit `0250cd313d24e45a8f244aed14679cab2bf9c6ce`,
+Apache-2.0; networkless rootless Podman container, digest-pinned Playwright
+image). Final run: 70 checks, none failed, 9 documented gaps observed.
+Evidence on the run machine:
+`/var/tmp/agent-keep/secret-egress-isolation/lab-output.jsonl` (synthetic
+values only). No product runtime code changed; nothing was installed on the
+host.
+
+Review: independent `/llm-review` (one finder model, verifier not called
+because every candidate was settled locally by execution or source reading)
+and `/assess-findings`: 8 findings, all confirmed and fixed in this run. The
+most important one, a port-smuggling path through the front, changed the
+conclusions: iron must bind the upstream port before a static-key route is
+safe against a hostile agent.
+
+Checks: the lab itself; `go vet` and `go test ./internal/proxy` on the
+patched iron-proxy; `python3 scripts/validate-project-view.py`;
+`issuectl doctor`; `git diff --check`. Product Go/browser suites were not run
+because no product code changed.
+
+### Decisions for later review (this run)
+
+- **Disposable environment:** a rootless networkless container rather than
+  the QEMU harness, because the experiment needs distinct UIDs and Unix
+  sockets, not systemd or boot; the QEMU guest would add minutes per run
+  without testing anything more here.
+- **Pinned release, not upstream main:** v0.61.0 is the latest release; the
+  three commits after it do not touch the code exercised.
+- **Front runs as the person:** it holds nothing, and blind tunnels then use
+  the person's own network identity; listed as a maintainer decision in
+  experiment.md.
+- **Known gaps asserted as passing checks:** so an upstream fix surfaces as a
+  failing check that asks for the conclusion to be re-read.
+- **Upstream iron reports not filed here:** the port-binding, OAuth-context,
+  exit-status and stale-file-source findings belong to the iron-proxy
+  project; filing them there is outward-facing and left to the maintainer.
