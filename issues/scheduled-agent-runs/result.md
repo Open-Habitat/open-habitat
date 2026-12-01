@@ -187,6 +187,66 @@ Kysymykset Jarille:
 3. Kierroksen 2 avoimet kysymykset ovat yhä auki: ei Vaarallisten
    toimintojen kytkintä, ja säilytys `schedules.json` vai systemd-ajastin.
 
+## Kierros 4
+
+Jarin palaute 29.11.2026: kierroksen 3 kaikki suunnat ovat heikkoja.
+Ajastuksen näkymän keskiössä pitää olla ohje ja se, milloin ajo tehdään;
+muut tiedot katsotaan tarvittaessa tai näytetään tiiviisti. Prototyyppi:
+`design-system/prototypes/rounds/2026-11-29-ajastetut-ajot-4/` (rakennus ja
+tarkistus sen `NOTES.md`:ssä; `dist/` ei ole versionhallinnassa).
+Tarkistuksen kuvat: `/var/tmp/agent-keep/scheduled-agent-runs/round-4-check/`.
+
+Kaikissa suunnissa sama iso osa: toistuvuus isolla ("Arkisin klo 7.30"),
+sen alla seuraava ajo ja työtila, sitten ohje kokonaan suurella tekstillä
+ja sen alla *Muuta ohjetta tai aikaa keskustelussa*. Tila näkyy otsikon
+merkkinä (Käytössä, Ajo käynnissä, Keskeytetty, Viimeisin ajo epäonnistui).
+
+**Akseli: miten toissijaiset tiedot (ajot, kuka loi ja muutti, malli,
+ilmoitus, rajat, tunniste) tavoitetaan.**
+
+- **1 · Kuvakkeet**: ohjeen alla rivi hiljaisia kuvakepainikkeita (ajojen
+  määrä viimeisimmän ajon tilan kuvakkeella, kuka loi, muutos, malli,
+  ilmoitus, rajat); vihje kertoo asian osoittaessa, painallus avaa sen
+  ponnahdukseen.
+- **2 · Avattavat**: ohjeen alla kolme suljettua osiota, *Ajot*,
+  *Alkuperä* ja *Asetukset ja rajat*, joiden yhteenveto kertoo pääasian
+  ("6 ajoa · nyt käynnissä, edellinen pe 27.11. valmis").
+- **3 · Sivupaneeli**: sivulla on vain aika ja ohje; otsikon *Tiedot*
+  avaa sivupaneelin listan paikalle (puhelimessa alapaneelin), jossa ovat
+  välilehdet *Ajot* ja *Tiedot*.
+
+Suositus on 2: ohje ja aika ovat sivun ainoa iso asia, mutta ajojen tila
+näkyy yhteenvedosta avaamatta mitään, ja sama toimii puhelimessa ilman
+vihjeitä. 1 on tiivein, mutta kuvakkeiden merkitys pitää oppia, eikä
+kosketusnäytöllä ole vihjettä ennen painallusta. 3 pitää sivun
+puhtaimpana, mutta ajot ovat aina yhden painalluksen päässä.
+
+Oikean yläkulman ⋯ on nyt tuotannon `Menu` (`web/src/components/Overlays.tsx`)
+samoin kuin keskustelun otsikon ja oman viestin valikossa:
+`triggerPresentation="icon"`, laukaisimena `<Icon name="more" />`, luokka,
+joka piilottaa yleisen valikkonuolen (`ah-rewind-more`), ja pelkät
+tekstikohdat (*Muuta keskustelussa*, *Kopioi tunniste*, *Poista…*).
+Kierroksen 3 outo kulma oli juuri tuo nuoli, koska luokka puuttui.
+Toteutus voi antaa nuolen piilottavalle säännölle yleisemmän nimen.
+
+Ajot avaavat edelleen oman keskustelunsa, ja ajon Open Habitat -rivin
+*Avaa ajastus* palaa ajastuksen ajoihin. Yhden ajon omaa tietonäkymää ei
+enää ole: ajon rivi kertoo tilan, ajan, tuloksen ja keston, ja loput ovat
+keskustelussa.
+
+Näkymä olettaa hostilta kierroksen 2 tiedot sekä henkilön alkuperäisen
+pyynnön tekstin luontikeskustelusta (*Alkuperä*-tiedossa) ja
+henkilökohtaisen rajan (käytössä/enimmäismäärä).
+
+Kysymykset Jarille:
+
+1. Mikä suunnista, 1, 2 vai 3, tavoittaa toissijaiset tiedot parhaiten?
+2. Riittääkö iso osa sellaisenaan: toistuvuus, seuraava ajo, työtila ja
+   ohje? Puuttuuko jotain, minkä pitäisi olla näkyvissä aina (esimerkiksi
+   viimeisimmän ajon tulos)?
+3. Kierroksen 2 avoimet kysymykset (ei Vaarallisten toimintojen kytkintä,
+   `schedules.json`) on päätetty 29.11.; tämä kierros ei muuta niitä.
+
 ## Decisions for later review
 
 - **Agent creation is an ordinary capability, no Vaaralliset toiminnot
@@ -241,3 +301,16 @@ Kysymykset Jarille:
 - **Round directory named `…-ajastetut-ajot-3`** although the brief's
   pattern said `-2`, which is round 2's existing directory; the summary is
   "Kierros 3" for the same reason.
+- **Round 4 drops the separate record of a single run.** A run is one row
+  (state, time, outcome, duration) that opens its conversation.
+  Alternative: keep round 3's opened run. Why: Jari put the prompt and
+  the schedule at the centre; a run's detail already lives in its
+  conversation.
+- **Round 4's ⋯ menu has text-only items** and a *Kopioi tunniste* item;
+  *Muuta keskustelussa* is also a quiet button under the prompt. Why:
+  production's text menus carry no icons, and changing the prompt belongs
+  next to it.
+- **Round 4's Alkuperä shows the person's original request** from the
+  creating conversation. Alternative: only the link. Why: it says in the
+  person's own words why the schedule exists; it is read from the native
+  conversation, not stored again.

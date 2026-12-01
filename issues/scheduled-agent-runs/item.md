@@ -1,6 +1,6 @@
 ---
 created: 2026-11-19
-updated: 2026-11-29
+updated: 2026-12-01
 type: feature
 reporter: jari
 status: open
