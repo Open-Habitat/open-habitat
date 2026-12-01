@@ -3,7 +3,7 @@ created: 2026-12-01
 updated: 2026-12-01
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: conductor
 provenance_detail: Jari 1.12.2026, from another agent's proposal he accepted
@@ -42,7 +42,7 @@ reason. The person's own private views keep their per-view hosts.
 
 ## Acceptance Criteria
 
-- [ ] A configured public link host serves published views at `/<key>/` without a redirect; the shared link shown to the person is that address.
-- [ ] CSP sandbox without same-origin, no cookies, no network, as today; tests prove one public view cannot read another's storage or the app's cookies.
-- [ ] Old `/n/<id>` links still resolve.
-- [ ] ADR 0032 amended; `docs/operations.md` describes the new host (one DNS name, one certificate).
+- [x] A configured public link host serves published views at `/<key>/` without a redirect; the shared link shown to the person is that address.
+- [x] CSP sandbox without same-origin, no cookies, no network, as today; tests prove one public view cannot read another's storage or the app's cookies.
+- [x] Old `/n/<id>` links still resolve.
+- [x] ADR 0032 amended; `docs/operations.md` describes the new host (one DNS name, one certificate).
