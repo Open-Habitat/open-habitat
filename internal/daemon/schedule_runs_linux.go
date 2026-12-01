@@ -1,0 +1,1144 @@
+//go:build linux
+
+package daemon
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/internal/scheduleblock"
+)
+
+// The agent's and the person's operations on schedules, firing runs and
+// reading their outcomes (schedules_linux.go has the record).
+
+const (
+	AgentSchedulesPath    = "/agent/v1/schedules"
+	AgentScheduleRunsPath = "/agent/v1/schedule-runs"
+	SchedulesPath         = "/api/v1/schedules"
+)
+
+// scheduleInput is a create or an update from the agent; nil fields are
+// unchanged on update.
+type scheduleInput struct {
+	WorkspaceID    *string   `json:"workspace_id"`
+	Name           *string   `json:"name"`
+	Prompt         *string   `json:"prompt"`
+	Every          *string   `json:"every"`
+	On             *[]string `json:"on"`
+	Day            *int      `json:"day"`
+	Time           *string   `json:"time"`
+	Zone           *string   `json:"zone"`
+	Model          *string   `json:"model"`
+	Notify         *string   `json:"notify"`
+	State          *string   `json:"state"`
+	IdempotencyKey string    `json:"idempotency_key"`
+}
+
+func (c *ConversationController) scheduleChanged() {
+	if c.journal != nil {
+		c.journal.appendInvalidation("")
+	}
+	c.scheduleWakes()
+}
+
+// workspaceUsable says whether a conversation could start in the workspace
+// now.
+func (c *ConversationController) workspaceUsable(id string) bool {
+	if c.discover == nil {
+		return false
+	}
+	f, _, err := c.workspaceFD(id)
+	if err != nil {
+		return false
+	}
+	f.Close()
+	return true
+}
+
+// createSchedule stores a new schedule made by the conversation of the
+// verified current launch q. A repeat with the same idempotency key returns
+// the stored schedule (replayed) when it is the same and is refused when
+// it is not.
+func (c *ConversationController) createSchedule(q agentConversationQuery, in scheduleInput) (map[string]any, int, string) {
+	ok, reason, limit := c.scheduleGate()
+	if !ok {
+		return nil, 409, reason
+	}
+	if in.State != nil || in.Name == nil || in.Prompt == nil || in.Every == nil || in.Time == nil || in.Zone == nil || in.IdempotencyKey != "" && !sessionIDPattern.MatchString(in.IdempotencyKey) {
+		return nil, 400, "invalid_arguments"
+	}
+	now := c.wakeNow()
+	s := schedule{Name: *in.Name, WorkspaceID: q.workspace, Prompt: *in.Prompt, Every: *in.Every, Time: *in.Time, Zone: *in.Zone, Notify: "always", State: "active", New: true, CreatedBy: scheduleChange{AgentID: q.id, At: stamp(now), What: "created"}, IdempotencyKey: in.IdempotencyKey, Runs: []scheduleRun{}}
+	if in.WorkspaceID != nil {
+		s.WorkspaceID = *in.WorkspaceID
+	}
+	if in.On != nil {
+		s.On = *in.On
+	}
+	if in.Day != nil {
+		s.Day = *in.Day
+	}
+	if in.Model != nil {
+		s.Model = *in.Model
+	}
+	if in.Notify != nil {
+		s.Notify = *in.Notify
+	}
+	s.ID = "sch_0000000000000000"
+	if !s.valid() {
+		return nil, 400, "invalid_arguments"
+	}
+	if s.Model != "" && !piConversationProvider(strings.SplitN(s.Model, "/", 2)[0]) {
+		return nil, 400, "model_unavailable"
+	}
+	if !c.workspaceUsable(s.WorkspaceID) {
+		return nil, 404, "workspace_not_found"
+	}
+	var made schedule
+	replayed := false
+	status, code := 0, ""
+	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
+		if s.IdempotencyKey != "" {
+			for _, old := range value.Schedules {
+				if old.IdempotencyKey == s.IdempotencyKey {
+					if old.Name != s.Name || old.Prompt != s.Prompt || old.WorkspaceID != s.WorkspaceID || old.Every != s.Every || old.Time != s.Time || old.Zone != s.Zone || old.Day != s.Day || strings.Join(old.On, ",") != strings.Join(s.On, ",") || old.Model != s.Model || old.Notify != s.Notify {
+						status, code = 409, "idempotency_conflict"
+						return false, nil
+					}
+					made, replayed = old, true
+					return false, nil
+				}
+			}
+		}
+		if activeSchedules(*value) >= limit || len(value.Schedules) >= maxStoredSchedules {
+			status, code = 409, "schedule_limit_reached"
+			return false, nil
+		}
+		id, err := newScheduleID()
+		if err != nil {
+			return false, err
+		}
+		s.ID = id
+		s.NextAt = stamp(s.cadence().next(now))
+		made = s
+		value.Schedules = append(value.Schedules, s)
+		return true, nil
+	})
+	if err != nil {
+		return nil, 503, "native_source_unavailable"
+	}
+	if status != 0 {
+		return nil, status, code
+	}
+	if !replayed {
+		diagnostic.New(os.Stderr, "daemon").Info("schedule", "outcome", "created", "agent_id", q.id, "schedule_id", made.ID)
+		c.scheduleChanged()
+	}
+	return map[string]any{"schema_version": 1, "kind": "schedule_changed", "action": "created", "schedule": scheduleView(made), "replayed": replayed}, 0, ""
+}
+
+// updateSchedule changes a schedule for an agent: any of the person's
+// agents may change any of the person's schedules, and the change records
+// which conversation made it (agentID, empty outside a conversation).
+func (c *ConversationController) updateSchedule(agentID, id string, in scheduleInput) (map[string]any, int, string) {
+	if in.IdempotencyKey != "" {
+		return nil, 400, "invalid_arguments"
+	}
+	_, _, limit := c.scheduleGate()
+	now := c.wakeNow()
+	if in.WorkspaceID != nil && !c.workspaceUsable(*in.WorkspaceID) {
+		return nil, 404, "workspace_not_found"
+	}
+	if in.Model != nil && *in.Model != "" && (!scheduleModel.MatchString(*in.Model) || !piConversationProvider(strings.SplitN(*in.Model, "/", 2)[0])) {
+		return nil, 400, "model_unavailable"
+	}
+	var out schedule
+	action := "updated"
+	status, code := 0, ""
+	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
+		for i := range value.Schedules {
+			s := &value.Schedules[i]
+			if s.ID != id {
+				continue
+			}
+			next := *s
+			if in.WorkspaceID != nil {
+				next.WorkspaceID = *in.WorkspaceID
+			}
+			if in.Name != nil {
+				next.Name = *in.Name
+			}
+			if in.Prompt != nil {
+				next.Prompt = *in.Prompt
+			}
+			timing := in.Every != nil || in.On != nil || in.Day != nil || in.Time != nil || in.Zone != nil
+			if in.Every != nil {
+				next.Every = *in.Every
+				// A new cadence takes only the fields it names.
+				if in.On == nil {
+					next.On = nil
+				}
+				if in.Day == nil {
+					next.Day = 0
+				}
+			}
+			if in.On != nil {
+				next.On = *in.On
+			}
+			if in.Day != nil {
+				next.Day = *in.Day
+			}
+			if in.Time != nil {
+				next.Time = *in.Time
+			}
+			if in.Zone != nil {
+				next.Zone = *in.Zone
+			}
+			if in.Model != nil {
+				next.Model = *in.Model
+			}
+			if in.Notify != nil {
+				next.Notify = *in.Notify
+			}
+			if in.State != nil {
+				switch *in.State {
+				case "active":
+					if s.State != "active" {
+						if activeSchedules(*value) >= limit {
+							status, code = 409, "schedule_limit_reached"
+							return false, nil
+						}
+						next.State, next.PausedBy, next.PausedAt, next.ResumedAt = "active", "", "", stamp(now)
+						timing = true
+						action = "resumed"
+					}
+				case "paused":
+					if s.State == "active" {
+						next.State, next.PausedBy, next.PausedAt, next.NextAt = "paused", "agent", stamp(now), ""
+						action = "paused"
+					}
+				default:
+					status, code = 400, "invalid_arguments"
+					return false, nil
+				}
+			}
+			if timing && next.State == "active" {
+				next.NextAt = stamp(next.cadence().next(now))
+			}
+			if !next.valid() {
+				status, code = 400, "invalid_arguments"
+				return false, nil
+			}
+			next.ChangedBy = &scheduleChange{AgentID: agentID, At: stamp(now), What: action}
+			*s = next
+			out = next
+			return true, nil
+		}
+		status, code = 404, "schedule_not_found"
+		return false, nil
+	})
+	if err != nil {
+		return nil, 503, "native_source_unavailable"
+	}
+	if status != 0 {
+		return nil, status, code
+	}
+	diagnostic.New(os.Stderr, "daemon").Info("schedule", "outcome", action, "agent_id", agentID, "schedule_id", id)
+	c.scheduleChanged()
+	return map[string]any{"schema_version": 1, "kind": "schedule_changed", "action": action, "schedule": scheduleView(out)}, 0, ""
+}
+
+// deleteSchedule removes a schedule; its runs stay as ordinary
+// conversations.
+func (c *ConversationController) deleteSchedule(id, by string) (map[string]any, int, string) {
+	var gone schedule
+	found := false
+	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
+		for i, s := range value.Schedules {
+			if s.ID == id {
+				gone, found = s, true
+				value.Schedules = append(value.Schedules[:i], value.Schedules[i+1:]...)
+				return true, nil
+			}
+		}
+		return false, nil
+	})
+	if err != nil {
+		return nil, 503, "native_source_unavailable"
+	}
+	if !found {
+		return nil, 404, "schedule_not_found"
+	}
+	diagnostic.New(os.Stderr, "daemon").Info("schedule", "outcome", "deleted", "by", by, "schedule_id", id)
+	c.scheduleChanged()
+	return map[string]any{"schema_version": 1, "kind": "schedule_changed", "action": "deleted", "schedule": scheduleView(gone)}, 0, ""
+}
+
+// personSchedule is the person's own pause, resume or seen from the browser.
+func (c *ConversationController) personSchedule(id, action string) (map[string]any, int, string) {
+	_, _, limit := c.scheduleGate()
+	now := c.wakeNow()
+	var out schedule
+	status, code := 0, ""
+	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
+		for i := range value.Schedules {
+			s := &value.Schedules[i]
+			if s.ID != id {
+				continue
+			}
+			switch action {
+			case "seen":
+				if !s.New {
+					out = *s
+					return false, nil
+				}
+				s.New = false
+			case "pause":
+				if s.State != "active" {
+					out = *s
+					return false, nil
+				}
+				s.State, s.PausedBy, s.PausedAt, s.NextAt = "paused", "person", stamp(now), ""
+			case "resume":
+				if s.State == "active" {
+					out = *s
+					return false, nil
+				}
+				if activeSchedules(*value) >= limit {
+					status, code = 409, "schedule_limit_reached"
+					return false, nil
+				}
+				s.State, s.PausedBy, s.PausedAt, s.ResumedAt = "active", "", "", stamp(now)
+				s.NextAt = stamp(s.cadence().next(now))
+			}
+			// Opening a schedule is enough to have seen it.
+			s.New = false
+			out = *s
+			return true, nil
+		}
+		status, code = 404, "schedule_not_found"
+		return false, nil
+	})
+	if err != nil {
+		return nil, 503, "native_source_unavailable"
+	}
+	if status != 0 {
+		return nil, status, code
+	}
+	c.scheduleChanged()
+	return map[string]any{"schema_version": 1, "schedule": scheduleView(out)}, 0, ""
+}
+
+// listSchedules is what both the agent's `schedule list` and the browser's
+// Ajastukset read: every schedule, outcomes brought up to date first.
+func (c *ConversationController) listSchedules(workspace string, runs int) (map[string]any, int, string) {
+	c.settleRuns()
+	value, err := readSchedules(c.home)
+	if err != nil {
+		return nil, 503, "native_source_unavailable"
+	}
+	enabled, reason, limit := c.scheduleGate()
+	list := []map[string]any{}
+	for _, s := range value.Schedules {
+		if workspace != "" && s.WorkspaceID != workspace {
+			continue
+		}
+		v := scheduleView(s)
+		if runs > 0 {
+			v["runs"] = runsView(s, runs)
+		}
+		list = append(list, v)
+	}
+	reply := map[string]any{"schema_version": 1, "schedules": list, "enabled": enabled, "limits": map[string]any{"active": activeSchedules(value), "max_active": limit}}
+	if !enabled {
+		reply["disabled_reason"] = reason
+	}
+	return reply, 0, ""
+}
+
+// ---- Firing ----
+
+// nextScheduleWake is when the timers must next look at schedules: the
+// earliest due run (with its spread), or soon while a run's outcome is
+// still open. Zero when nothing is scheduled or the feature is off.
+func (c *ConversationController) nextScheduleWake(now time.Time) time.Time {
+	if c.home == "" {
+		return time.Time{}
+	}
+	value, err := readSchedules(c.home)
+	if err != nil || len(value.Schedules) == 0 {
+		return time.Time{}
+	}
+	if ok, _, _ := c.scheduleGate(); !ok {
+		return time.Time{}
+	}
+	var next time.Time
+	for _, s := range value.Schedules {
+		if s.runningRun() != nil {
+			if t := now.Add(scheduleOutcomeEvery); next.IsZero() || t.Before(next) {
+				next = t
+			}
+		}
+		if s.State != "active" || s.NextAt == "" {
+			continue
+		}
+		if t := parseStamp(s.NextAt).Add(s.spread()); next.IsZero() || t.Before(next) {
+			next = t
+		}
+	}
+	return next
+}
+
+// plannedRun is a run reserved in the file, still to be started.
+type plannedRun struct {
+	schedule schedule
+	run      scheduleRun
+	previous *scheduleRun
+}
+
+// processDueSchedules starts every run whose time has come, records the
+// runs missed meanwhile, and settles the outcomes of runs that have ended.
+// It runs on the wake timers (processDueWakes).
+func (c *ConversationController) processDueSchedules(ctx context.Context) int {
+	if c.home == "" {
+		return 0
+	}
+	if ok, _, _ := c.scheduleGate(); !ok {
+		return 0
+	}
+	c.scheduleFire.Lock()
+	defer c.scheduleFire.Unlock()
+	c.settleRuns()
+	now := c.wakeNow()
+	var plans []plannedRun
+	_ = changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
+		changed := false
+		for i := range value.Schedules {
+			s := &value.Schedules[i]
+			if s.State != "active" || s.NextAt == "" || parseStamp(s.NextAt).Add(s.spread()).After(now) {
+				continue
+			}
+			k := s.cadence()
+			var dues []time.Time
+			for t := parseStamp(s.NextAt); !t.IsZero() && !t.After(now) && len(dues) < 1000; t = k.next(t) {
+				dues = append(dues, t)
+			}
+			s.NextAt = stamp(k.next(now))
+			changed = true
+			if len(dues) == 0 {
+				continue
+			}
+			last := dues[len(dues)-1]
+			missed := dues[:len(dues)-1]
+			fire := now.Sub(last) <= scheduleCatchUp && s.runningRun() == nil
+			if !fire {
+				missed = dues
+			}
+			if len(missed) > maxSkippedRecords {
+				missed = missed[len(missed)-maxSkippedRecords:]
+			}
+			catchUp := 0
+			if fire {
+				catchUp = s.RunCount + 1
+			}
+			for _, t := range missed {
+				reason := "missed"
+				if t.Equal(last) && s.runningRun() != nil && now.Sub(last) <= scheduleCatchUp {
+					reason = "previous_running"
+				}
+				r := scheduleRun{DueAt: stamp(t), State: "skipped", Reason: reason}
+				if fire {
+					r.CatchUp = catchUp
+				}
+				s.Runs = append(s.Runs, r)
+			}
+			if !fire {
+				continue
+			}
+			prev := s.previousRun()
+			var previous *scheduleRun
+			if prev != nil {
+				p := *prev
+				previous = &p
+			}
+			s.RunCount++
+			run := scheduleRun{N: s.RunCount, DueAt: stamp(last), StartedAt: stamp(now), State: "running", Trigger: "schedule"}
+			s.Runs = append(s.Runs, run)
+			plans = append(plans, plannedRun{schedule: *s, run: run, previous: previous})
+		}
+		return changed, nil
+	})
+	for _, p := range plans {
+		if ctx.Err() != nil {
+			c.recordRunStart(p.schedule.ID, p.run.N, "", "start_unavailable")
+			continue
+		}
+		agentID, problem := c.startRun(ctx, p.schedule, p.run, p.previous)
+		c.recordRunStart(p.schedule.ID, p.run.N, agentID, problem)
+	}
+	if len(plans) > 0 {
+		c.scheduleChanged()
+	}
+	return len(plans)
+}
+
+// runNow starts a run outside the schedule's time: the person's Aja nyt or
+// an agent's schedule-run create. It does not move the next run.
+func (c *ConversationController) runNow(id, trigger string) (map[string]any, int, string) {
+	if ok, reason, _ := c.scheduleGate(); !ok {
+		return nil, 409, reason
+	}
+	c.scheduleFire.Lock()
+	defer c.scheduleFire.Unlock()
+	c.settleRuns()
+	now := c.wakeNow()
+	var plan *plannedRun
+	status, code := 0, ""
+	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
+		for i := range value.Schedules {
+			s := &value.Schedules[i]
+			if s.ID != id {
+				continue
+			}
+			if s.runningRun() != nil {
+				status, code = 409, "run_in_progress"
+				return false, nil
+			}
+			var previous *scheduleRun
+			if prev := s.previousRun(); prev != nil {
+				p := *prev
+				previous = &p
+			}
+			s.RunCount++
+			s.New = s.New && trigger != "person"
+			run := scheduleRun{N: s.RunCount, DueAt: stamp(now), StartedAt: stamp(now), State: "running", Trigger: trigger}
+			s.Runs = append(s.Runs, run)
+			plan = &plannedRun{schedule: *s, run: run, previous: previous}
+			return true, nil
+		}
+		status, code = 404, "schedule_not_found"
+		return false, nil
+	})
+	if err != nil {
+		return nil, 503, "native_source_unavailable"
+	}
+	if status != 0 {
+		return nil, status, code
+	}
+	agentID, problem := c.startRun(context.Background(), plan.schedule, plan.run, plan.previous)
+	c.recordRunStart(id, plan.run.N, agentID, problem)
+	c.scheduleChanged()
+	run := plan.run
+	run.AgentID = agentID
+	if problem != "" {
+		run.State, run.Reason, run.EndedAt = "failed", problem, stamp(c.wakeNow())
+	}
+	return map[string]any{"schema_version": 1, "kind": "schedule_run_started", "schedule_id": id, "run": runView(run)}, 0, ""
+}
+
+// recordRunStart stores the conversation a reserved run started, or why it
+// could not start. A workspace that is gone pauses the schedule: every
+// later run would fail the same way.
+func (c *ConversationController) recordRunStart(id string, n int, agentID, problem string) {
+	now := c.wakeNow()
+	_ = changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
+		for i := range value.Schedules {
+			s := &value.Schedules[i]
+			if s.ID != id {
+				continue
+			}
+			for j := range s.Runs {
+				r := &s.Runs[j]
+				if r.N != n || r.State != "running" {
+					continue
+				}
+				if problem == "" {
+					r.AgentID = agentID
+				} else {
+					r.State, r.Reason, r.EndedAt = "failed", problem, stamp(now)
+					if agentID != "" {
+						r.AgentID = agentID
+					}
+					if problem == "workspace_missing" && s.State == "active" {
+						s.State, s.PausedBy, s.PausedAt, s.NextAt = "paused_after_failures", "workspace", stamp(now), ""
+					}
+					c.pauseAfterFailures(s, now)
+				}
+				return true, nil
+			}
+		}
+		return false, nil
+	})
+	log := diagnostic.New(os.Stderr, "daemon")
+	if problem != "" {
+		log.Warn("schedule_run", "outcome", "failed", "reason", problem, "schedule_id", id, "run", n)
+	} else {
+		log.Info("schedule_run", "outcome", "started", "schedule_id", id, "run", n, "agent_id", agentID)
+	}
+}
+
+func (c *ConversationController) pauseAfterFailures(s *schedule, now time.Time) {
+	if s.State == "active" && s.failuresInARow() >= scheduleFailuresToPause {
+		s.State, s.PausedBy, s.PausedAt, s.NextAt = "paused_after_failures", "failures", stamp(now), ""
+	}
+}
+
+// startRun starts the run's conversation: a new conversation in the
+// schedule's workspace, named after the schedule and the day, whose first
+// message is the prompt behind Habitat's block. It returns the
+// conversation, or why it did not start.
+func (c *ConversationController) startRun(ctx context.Context, s schedule, run scheduleRun, previous *scheduleRun) (string, string) {
+	if c.scheduleStart != nil {
+		return c.scheduleStart(s, run)
+	}
+	if !c.workspaceUsable(s.WorkspaceID) {
+		return "", "workspace_missing"
+	}
+	body := map[string]any{"workspace_id": s.WorkspaceID, "name": c.runTitle(s, parseStamp(run.DueAt))}
+	if s.Model != "" {
+		parts := strings.SplitN(s.Model, "/", 2)
+		body["provider"], body["model"] = parts[0], parts[1]
+	}
+	status, reply := c.internalCall(ctx, c.create, body)
+	if status != 200 {
+		switch {
+		case status == 400 && s.Model != "":
+			return "", "model_unavailable"
+		case status == 404:
+			return "", "workspace_missing"
+		case status == 429 || status == 409:
+			return "", "capacity"
+		}
+		return "", "start_unavailable"
+	}
+	var created struct {
+		AgentID string `json:"agent_id"`
+	}
+	if json.Unmarshal(reply, &created) != nil || !strings.HasPrefix(created.AgentID, "pi:") {
+		return "", "start_unavailable"
+	}
+	block := scheduleblock.Run{ScheduleID: s.ID, Name: s.Name, N: run.N, DueAt: parseStamp(run.DueAt), StartedAt: parseStamp(run.StartedAt), Trigger: run.Trigger, Quiet: s.Notify == "attention"}
+	if previous != nil && previous.AgentID != "" {
+		state := previous.State
+		if state == "skipped" {
+			state = "failed"
+		}
+		block.Previous = &scheduleblock.Previous{AgentID: previous.AgentID, State: state, DueAt: parseStamp(previous.DueAt)}
+	}
+	if !block.Valid() {
+		return created.AgentID, "start_unavailable"
+	}
+	command, ok := uuid()
+	if !ok {
+		return created.AgentID, "start_unavailable"
+	}
+	id := strings.TrimPrefix(created.AgentID, "pi:")
+	status, _ = c.internalCall(ctx, func(w http.ResponseWriter, r *http.Request) { c.sendKind(w, r, id, "send") }, map[string]any{"message": scheduleblock.Build(block, s.Prompt), "command_id": command})
+	if status != 200 {
+		return created.AgentID, "start_unavailable"
+	}
+	return created.AgentID, ""
+}
+
+// internalCall runs one of the controller's own handlers for a request the
+// daemon itself makes, as the browser's would arrive.
+func (c *ConversationController) internalCall(ctx context.Context, handler func(http.ResponseWriter, *http.Request), body any) (int, []byte) {
+	b, _ := json.Marshal(body)
+	ctx, cancel := context.WithTimeout(ctx, 50*time.Second)
+	defer cancel()
+	r, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://unix/internal", bytes.NewReader(b))
+	if err != nil {
+		return 0, nil
+	}
+	r.Header.Set("Content-Type", "application/json")
+	w := &agentReply{header: http.Header{}}
+	handler(w, r)
+	if w.status == 0 {
+		w.status = 200
+	}
+	return w.status, w.body.Bytes()
+}
+
+// runTitle is the run conversation's name: the schedule's and the day's, in
+// the person's chosen language.
+func (c *ConversationController) runTitle(s schedule, due time.Time) string {
+	if loc, err := time.LoadLocation(s.Zone); err == nil {
+		due = due.In(loc)
+	}
+	prefs, _ := readPreferences(c.home)
+	day := due.Format("2006-01-02")
+	switch {
+	case strings.HasPrefix(prefs.Language, "fi"):
+		day = []string{"su", "ma", "ti", "ke", "to", "pe", "la"}[due.Weekday()] + " " + strconv.Itoa(due.Day()) + "." + strconv.Itoa(int(due.Month())) + "."
+	case strings.HasPrefix(prefs.Language, "en"):
+		day = due.Format("Mon 2 Jan")
+	}
+	title := s.Name + " · " + day
+	if !validTitle(title) {
+		return ""
+	}
+	return title
+}
+
+// ---- Outcomes ----
+
+// settleRuns reads the outcome of every run still marked running from its
+// conversation: running while its turn goes on, asks when it waits on the
+// person's answer to a question, failed when the turn ended in an error or
+// was cut off, done when the model's answer ends the turn. A run that has
+// ended counts toward pausing the schedule after failures, and a done run of
+// a schedule that notifies only when needed is placed in Hiljaiset.
+func (c *ConversationController) settleRuns() {
+	if c.home == "" {
+		return
+	}
+	value, err := readSchedules(c.home)
+	if err != nil {
+		return
+	}
+	type outcome struct{ state, reason, ended string }
+	now := c.wakeNow()
+	found := map[string]outcome{}
+	for _, s := range value.Schedules {
+		for _, r := range s.Runs {
+			if r.State != "running" {
+				continue
+			}
+			key := s.ID + "#" + strconv.Itoa(r.N)
+			if r.AgentID == "" {
+				// Reserved but never recorded: this daemon stopped while
+				// starting it.
+				if now.Sub(parseStamp(r.StartedAt)) > 2*time.Minute {
+					found[key] = outcome{"failed", "interrupted", stamp(now)}
+				}
+				continue
+			}
+			state, reason, ended := c.runOutcome(r.AgentID, parseStamp(r.StartedAt), now)
+			if state != "running" {
+				found[key] = outcome{state, reason, ended}
+			}
+		}
+	}
+	if len(found) == 0 {
+		return
+	}
+	var quiet []string
+	_ = changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
+		changed := false
+		for i := range value.Schedules {
+			s := &value.Schedules[i]
+			for j := range s.Runs {
+				r := &s.Runs[j]
+				o, ok := found[s.ID+"#"+strconv.Itoa(r.N)]
+				if !ok || r.State != "running" {
+					continue
+				}
+				r.State, r.Reason, r.EndedAt = o.state, o.reason, o.ended
+				changed = true
+				if o.state == "done" && s.Notify == "attention" && r.AgentID != "" {
+					quiet = append(quiet, r.AgentID)
+				}
+			}
+			c.pauseAfterFailures(s, now)
+		}
+		return changed, nil
+	})
+	for _, id := range quiet {
+		if _, changed, err := setAgentSection(c.home, id, "quiet", now); err == nil && changed && c.journal != nil {
+			c.journal.appendInvalidation(id)
+		}
+	}
+	if c.journal != nil {
+		c.journal.appendInvalidation("")
+	}
+}
+
+// runOutcome reads one run's state from its conversation.
+func (c *ConversationController) runOutcome(agentID string, started, now time.Time) (string, string, string) {
+	if c.runOutcomeOf != nil {
+		return c.runOutcomeOf(agentID)
+	}
+	id := strings.TrimPrefix(agentID, "pi:")
+	c.mu.Lock()
+	s := c.sessions[id]
+	alive := s != nil && !s.dead && s.state != "stopped"
+	if s != nil {
+		if s.state == "start_failed" {
+			c.mu.Unlock()
+			return "failed", "start_failed", stamp(now)
+		}
+		if s.questionID != "" {
+			c.mu.Unlock()
+			return "asks", "", stamp(now)
+		}
+		if alive && (s.runActive || s.waking || len(s.held) > 0 || s.state == "starting" || s.state == "pending" || s.state == "accepted") {
+			c.mu.Unlock()
+			return "running", "", ""
+		}
+	}
+	c.mu.Unlock()
+	var path string
+	if sessions, err := nativeSessions(c.nativeCfg()); err == nil {
+		for _, n := range sessions {
+			if n.id == id && n.state == "readable" {
+				path = n.path
+			}
+		}
+	}
+	if path == "" {
+		if alive || now.Sub(started) < 2*time.Minute {
+			return "running", "", ""
+		}
+		return "failed", "interrupted", stamp(now)
+	}
+	scan, ok := scanBranchFile(path, c.cfg.UID)
+	if !ok {
+		return "running", "", ""
+	}
+	at := func(ms int64) string {
+		if ms <= 0 {
+			return stamp(now)
+		}
+		return stamp(time.UnixMilli(ms))
+	}
+	switch {
+	case scan.turnError:
+		return "failed", "turn_error", at(scan.last)
+	case scan.reply != "":
+		return "done", "", at(scan.replyAt)
+	case !alive && now.Sub(started) > 2*time.Minute:
+		return "failed", "interrupted", at(scan.last)
+	}
+	return "running", "", ""
+}
+
+// ---- The agent's routes ----
+
+// agentSchedules serves /agent/v1/schedules[/<id>|/due] on the person's own
+// agent socket. Creating needs a conversation's live launch context, which
+// it records as the maker; changing, deleting and reading take it when the
+// command runs in a conversation and work without it from the person's
+// own terminal, which is the same Unix user.
+func (c *ConversationController) agentSchedules(w http.ResponseWriter, r *http.Request) {
+	if c == nil || c.home == "" {
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
+	rest := strings.TrimPrefix(r.URL.Path, AgentSchedulesPath)
+	if rest == "/due" {
+		if r.Method != http.MethodPost || r.URL.RawQuery != "" {
+			snapshotError(w, 400, "invalid_arguments")
+			return
+		}
+		go c.processDueWakes(context.Background())
+		reply := map[string]any{"schema_version": 1, "due": 0}
+		if next := c.nextScheduleWake(c.wakeNow()); !next.IsZero() {
+			reply["next_at"] = stamp(next)
+		}
+		historyJSON(w, reply)
+		return
+	}
+	id := ""
+	if rest != "" {
+		id = strings.TrimPrefix(rest, "/")
+		if !strings.HasPrefix(rest, "/") || !scheduleIDPattern.MatchString(id) {
+			snapshotError(w, 404, "route_not_found")
+			return
+		}
+	}
+	q, workspace, bad := parseScheduleQuery(r)
+	if bad || workspace != "" && (id != "" || r.Method != http.MethodGet) {
+		snapshotError(w, 400, "invalid_arguments")
+		return
+	}
+	if q.current && c.staleLaunch(q) {
+		snapshotError(w, 409, "current_context_stale")
+		return
+	}
+	var reply map[string]any
+	status, code := 0, ""
+	switch {
+	case r.Method == http.MethodGet && id == "":
+		reply, status, code = c.listSchedules(workspace, 0)
+	case r.Method == http.MethodGet:
+		reply, status, code = c.showSchedule(id)
+	case r.Method == http.MethodPost && id == "":
+		if !q.current {
+			snapshotError(w, 409, "current_context_required")
+			return
+		}
+		var in scheduleInput
+		if !decodeAgentBody(w, r, 16<<10, &in) {
+			return
+		}
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
+		reply, status, code = c.createSchedule(q, in)
+	case r.Method == http.MethodPatch && id != "":
+		var in scheduleInput
+		if !decodeAgentBody(w, r, 16<<10, &in) {
+			return
+		}
+		if in == (scheduleInput{}) {
+			snapshotError(w, 400, "invalid_arguments")
+			return
+		}
+		reply, status, code = c.updateSchedule(q.id, id, in)
+	case r.Method == http.MethodDelete && id != "":
+		if r.ContentLength > 0 || len(r.TransferEncoding) != 0 {
+			snapshotError(w, 400, "invalid_arguments")
+			return
+		}
+		by := "terminal"
+		if q.current {
+			by = q.id
+		}
+		reply, status, code = c.deleteSchedule(id, by)
+	default:
+		snapshotError(w, 404, "route_not_found")
+		return
+	}
+	if status != 0 {
+		snapshotError(w, status, code)
+		return
+	}
+	historyJSON(w, reply)
+}
+
+func (c *ConversationController) showSchedule(id string) (map[string]any, int, string) {
+	c.settleRuns()
+	value, err := readSchedules(c.home)
+	if err != nil {
+		return nil, 503, "native_source_unavailable"
+	}
+	for _, s := range value.Schedules {
+		if s.ID == id {
+			return map[string]any{"schema_version": 1, "schedule": scheduleView(s), "runs": runsView(s, maxScheduleRuns)}, 0, ""
+		}
+	}
+	return nil, 404, "schedule_not_found"
+}
+
+// parseScheduleQuery reads an optional current launch context and an
+// optional workspace filter.
+func parseScheduleQuery(r *http.Request) (agentConversationQuery, string, bool) {
+	values, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		return agentConversationQuery{}, "", true
+	}
+	workspace := ""
+	if len(values["workspace_id"]) == 1 && len(values["current"]) == 0 {
+		workspace = values.Get("workspace_id")
+		if !idPattern.MatchString(workspace) || len(values) != 1 {
+			return agentConversationQuery{}, "", true
+		}
+		return agentConversationQuery{}, workspace, false
+	}
+	if len(values) == 0 {
+		return agentConversationQuery{}, "", false
+	}
+	q, bad := parseAgentConversation(r)
+	if bad || !q.current {
+		return agentConversationQuery{}, "", true
+	}
+	return q, "", false
+}
+
+// agentScheduleRuns serves /agent/v1/schedule-runs: GET lists one
+// schedule's runs (?schedule=, or the schedule the current conversation is
+// a run of), POST ?schedule= starts a run now.
+func (c *ConversationController) agentScheduleRuns(w http.ResponseWriter, r *http.Request) {
+	if c == nil || c.home == "" {
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
+	if r.URL.Path != AgentScheduleRunsPath {
+		snapshotError(w, 404, "route_not_found")
+		return
+	}
+	values, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		snapshotError(w, 400, "invalid_arguments")
+		return
+	}
+	limit := 20
+	if l := values["limit"]; len(l) == 1 {
+		n, err := strconv.Atoi(l[0])
+		if err != nil || n < 1 || n > maxScheduleRuns {
+			snapshotError(w, 400, "invalid_arguments")
+			return
+		}
+		limit = n
+		values.Del("limit")
+	}
+	scheduleID := ""
+	var cur agentConversationQuery
+	if len(values["schedule"]) == 1 && len(values) == 1 {
+		scheduleID = values.Get("schedule")
+		if !scheduleIDPattern.MatchString(scheduleID) {
+			snapshotError(w, 400, "invalid_arguments")
+			return
+		}
+	} else {
+		cr := r.Clone(r.Context())
+		cr.URL.RawQuery = values.Encode()
+		q, bad := parseAgentConversation(cr)
+		if bad || !q.current || r.Method != http.MethodGet {
+			snapshotError(w, 400, "invalid_arguments")
+			return
+		}
+		if c.staleLaunch(q) {
+			snapshotError(w, 409, "current_context_stale")
+			return
+		}
+		cur = q
+	}
+	switch r.Method {
+	case http.MethodGet:
+		c.settleRuns()
+		value, err := readSchedules(c.home)
+		if err != nil {
+			snapshotError(w, 503, "native_source_unavailable")
+			return
+		}
+		for _, s := range value.Schedules {
+			match := s.ID == scheduleID
+			if cur.current {
+				for _, run := range s.Runs {
+					match = match || run.AgentID == cur.id
+				}
+			}
+			if match {
+				historyJSON(w, map[string]any{"schema_version": 1, "schedule_id": s.ID, "name": s.Name, "runs": runsView(s, limit)})
+				return
+			}
+		}
+		if cur.current {
+			snapshotError(w, 404, "not_a_scheduled_run")
+			return
+		}
+		snapshotError(w, 404, "schedule_not_found")
+	case http.MethodPost:
+		if !decodeAgentBody(w, r, 64, &struct{}{}) {
+			return
+		}
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(55 * time.Second))
+		reply, status, code := c.runNow(scheduleID, "agent")
+		if status != 0 {
+			snapshotError(w, status, code)
+			return
+		}
+		historyJSON(w, reply)
+	default:
+		snapshotError(w, 404, "route_not_found")
+	}
+}
+
+// ---- The person's routes ----
+
+// SchedulesHandler serves the Ajastukset place: GET /api/v1/schedules lists
+// every schedule with its runs, POST /api/v1/schedules/<id> is the person's
+// run_now, pause, resume, delete or seen. Only the person's own browser
+// reaches it, through the gateway's relay to this daemon.
+func (c *ConversationController) SchedulesHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !historyAuthorized(c.cfg, c.trusted, r) {
+			snapshotError(w, 403, "cross_user_denied")
+			return
+		}
+		if c.home == "" {
+			snapshotError(w, 503, "native_source_unavailable")
+			return
+		}
+		if r.URL.RawQuery != "" || r.URL.EscapedPath() != r.URL.Path || len(r.TransferEncoding) != 0 {
+			snapshotError(w, 400, "invalid_request")
+			return
+		}
+		if r.URL.Path == SchedulesPath {
+			if r.Method != http.MethodGet || r.ContentLength > 0 {
+				snapshotError(w, 400, "invalid_request")
+				return
+			}
+			reply, status, code := c.listSchedules("", maxScheduleRuns)
+			if status != 0 {
+				snapshotError(w, status, code)
+				return
+			}
+			historyJSON(w, reply)
+			return
+		}
+		id := strings.TrimPrefix(r.URL.Path, SchedulesPath+"/")
+		if !scheduleIDPattern.MatchString(id) || r.Method != http.MethodPost {
+			snapshotError(w, 404, "route_not_found")
+			return
+		}
+		var body struct {
+			Action string `json:"action"`
+		}
+		if decodeControl(r, &body, 128) != nil {
+			snapshotError(w, 400, "invalid_request")
+			return
+		}
+		var reply map[string]any
+		status, code := 0, ""
+		switch body.Action {
+		case "run_now":
+			// Starting Pi can take longer than the socket's default five
+			// seconds; stay below the gateway's finite-request ceiling.
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(55 * time.Second))
+			reply, status, code = c.runNow(id, "person")
+		case "pause", "resume", "seen":
+			reply, status, code = c.personSchedule(id, body.Action)
+		case "delete":
+			reply, status, code = c.deleteSchedule(id, "person")
+		default:
+			snapshotError(w, 400, "invalid_request")
+			return
+		}
+		if status != 0 {
+			snapshotError(w, status, code)
+			return
+		}
+		historyJSON(w, reply)
+	})
+}
+
+// FixtureSchedule creates a schedule for the conversation's live launch, as
+// open-habitat agent schedule create run by its Pi would, and returns the
+// reply. It is not mounted by the product and refuses outside the
+// browser-host controller.
+func (c *ConversationController) FixtureSchedule(id string, body []byte) (int, []byte) {
+	if !c.fixture || !strings.HasPrefix(id, "pi:") {
+		return 400, nil
+	}
+	c.mu.Lock()
+	s := c.sessions[strings.TrimPrefix(id, "pi:")]
+	q := agentConversationQuery{id: id, current: true}
+	if s != nil && s.rpc != nil {
+		q.workspace, q.generation = s.workspace, s.rpc.processGeneration
+	}
+	c.mu.Unlock()
+	if c.staleLaunch(q) {
+		return 409, nil
+	}
+	var in scheduleInput
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&in) != nil {
+		return 400, nil
+	}
+	reply, status, _ := c.createSchedule(q, in)
+	if status != 0 {
+		return status, nil
+	}
+	b, _ := json.Marshal(reply)
+	return 200, b
+}

@@ -309,6 +309,12 @@
         "scheduled_wake": {
           "$ref": "#/$defs/scheduledWake"
         },
+        "scheduled_run": {
+          "$ref": "#/$defs/scheduledRun"
+        },
+        "schedule_change": {
+          "$ref": "#/$defs/scheduleChange"
+        },
         "upgrade_notice": {
           "$ref": "#/$defs/upgradeNotice"
         },
@@ -653,6 +659,49 @@
         }
       }
     },
+    "scheduledRun": {
+      "description": "The first message of a scheduled run's conversation (scheduled-runs), read from the block the person's daemon wrote in front of the prompt: which schedule, which run, when it was due and started, what started it (schedule, person for Aja nyt, agent) and the previous run's conversation with its state at the time. The view draws Habitat's line from it and the prompt as the Ajastin's message, never as the person's. The agent's context carries its own English text.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schedule_id", "name", "run", "due_at", "started_at", "trigger"],
+      "properties": {
+        "schedule_id": { "type": "string", "pattern": "^sch_[0-9a-f]{16}$" },
+        "name": { "type": "string", "pattern": "^[^\"<>\\u0000-\\u001f\\u007f]{1,80}$" },
+        "run": { "type": "integer", "minimum": 1 },
+        "due_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "started_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "trigger": { "enum": ["schedule", "person", "agent"] },
+        "previous": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["agent_id", "state", "due_at"],
+          "properties": {
+            "agent_id": { "$ref": "common.schema.json#/$defs/agentId" },
+            "state": { "enum": ["done", "asks", "failed", "running"] },
+            "due_at": { "$ref": "common.schema.json#/$defs/timestamp" }
+          }
+        }
+      }
+    },
+    "scheduleChange": {
+      "description": "A schedule this conversation's agent created, changed, paused, resumed or deleted with open-habitat agent schedule, read from the command's printed result (a bash tool result). The view draws Habitat's line under the agent's reply with the schedule's current controls from the person's schedule list; the agent cannot word it away. A replayed create draws none.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "schedule_id", "name", "workspace_id", "every", "time", "zone"],
+      "properties": {
+        "action": { "enum": ["created", "updated", "paused", "resumed", "deleted"] },
+        "schedule_id": { "type": "string", "pattern": "^sch_[0-9a-f]{16}$" },
+        "name": { "type": "string", "pattern": "^[^\"<>\\u0000-\\u001f\\u007f]{1,80}$" },
+        "workspace_id": { "$ref": "common.schema.json#/$defs/workspaceId" },
+        "every": { "enum": ["daily", "weekdays", "weekly", "monthly"] },
+        "on": { "type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true, "items": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] } },
+        "day": { "type": "integer", "minimum": 1, "maximum": 28 },
+        "time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+        "zone": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "next_run_at": { "$ref": "common.schema.json#/$defs/timestamp" }
+      }
+    },
+
     "scheduledWake": {
       "description": "Habitat's line on a scheduled wake (scheduled-wake). fired: the wake that started this turn, with when it was set and fired, how late when more than two minutes, and moved_from when the person moved it. cancelled: the cancellations told to the agent with the person's message that follows (reason person or archived). The agent's context carries its own English text; this is the person's presentation of it.",
       "type": "object",

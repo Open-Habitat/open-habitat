@@ -8,6 +8,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/agentblock"
 	"github.com/open-habitat/open-habitat/internal/replyblock"
+	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 )
 
 // A bounded, explicitly selected projection of native message structure. Raw
@@ -97,8 +98,13 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		} else if block, _, ok := receivedAgentMessage(e.Message); ok {
 			out.AgentMessage = agentMessageFactOf(block)
 			out.full = agentblock.Strip(out.full)
+		} else if run, ok := receivedScheduledRun(e.Message); ok {
+			out.ScheduledRun = run
+			out.full = scheduleblock.Strip(out.full)
 		} else if sent, ok := sentAgentMessageResult(e.Message); ok {
 			out.SentAgentMessage = sentAgentMessageFact(sent)
+		} else if change, ok := scheduleChangeResult(e.Message); ok {
+			out.ScheduleChange = change
 		}
 	}
 
@@ -306,6 +312,9 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 			}
 			if out.AgentMessage != nil && index == 0 && b.Type == "text" {
 				text = agentblock.Strip(text)
+			}
+			if out.ScheduledRun != nil && index == 0 && b.Type == "text" {
+				text = scheduleblock.Strip(text)
 			}
 			if b.Type == "thinking" {
 				text = b.Thinking

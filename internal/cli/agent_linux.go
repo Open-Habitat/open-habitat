@@ -78,6 +78,12 @@ func agentCommand(args []string) (any, error) {
 	if len(args) > 0 && args[0] == "wake" {
 		return agentWakeCommand(args[1:])
 	}
+	if len(args) > 0 && args[0] == "schedule" {
+		return agentScheduleCommand(args[1:])
+	}
+	if len(args) > 0 && args[0] == "schedule-run" {
+		return agentScheduleRunCommand(args[1:])
+	}
 	if len(args) > 0 && args[0] == "run" {
 		return agentRunCommand(args[1:])
 	}
@@ -250,6 +256,12 @@ func agentRequestTimeout(path string) time.Duration {
 	if path == daemon.AgentModelsPath {
 		timeout = 16 * time.Second // Native catalog lookup has a 12-second deadline.
 	}
+	if path == daemon.AgentSchedulesPath || strings.HasPrefix(path, daemon.AgentSchedulesPath+"/") {
+		timeout = 35 * time.Second // Create checks the workspace; list reads run outcomes.
+	}
+	if path == daemon.AgentScheduleRunsPath {
+		timeout = 60 * time.Second // A run starts Pi in a new conversation.
+	}
 	if strings.HasPrefix(path, daemon.AgentRepositoriesPath) || strings.HasPrefix(path, daemon.AgentRepositoryPath) || strings.HasPrefix(path, daemon.AgentCheckoutPath) {
 		timeout = 45 * time.Second
 	}
@@ -263,6 +275,11 @@ func agentResponseError(method, path string, status int, code string) error {
 	path, _, _ = strings.Cut(path, "?")
 	if path == daemon.AgentWakesPath || strings.HasPrefix(path, daemon.AgentWakesPath+"/") {
 		if e := wakeError(code); e != nil {
+			return e
+		}
+	}
+	if path == daemon.AgentSchedulesPath || strings.HasPrefix(path, daemon.AgentSchedulesPath+"/") || path == daemon.AgentScheduleRunsPath {
+		if e := scheduleError(code); e != nil {
 			return e
 		}
 	}

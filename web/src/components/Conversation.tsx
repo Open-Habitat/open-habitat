@@ -233,9 +233,13 @@ export function UserMessage({
   waiting,
   onCopy,
   actions,
+  speaker,
 }: {
   sourceText: string;
   actions?: ReactNode;
+  /** Who sent the message when it is not the person's own words (the
+   * Ajastin of a scheduled run, scheduled-agent-runs round 6). */
+  speaker?: string;
   /** The agent message this one answers (reply-to-message). */
   quote?: ReactNode;
   waiting?: "waiting" | "failed";
@@ -266,7 +270,7 @@ export function UserMessage({
   const shared = useContext(SharedViewer);
   return (
     <Message
-      speaker={shared ? shared.owner : txt.you}
+      speaker={speaker ?? (shared ? shared.owner : txt.you)}
       person
       time={time}
       at={at}

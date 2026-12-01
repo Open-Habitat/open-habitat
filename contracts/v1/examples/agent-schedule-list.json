@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "schedules": [
+    {
+      "id": "sch_0123456789abcdef",
+      "name": "README check",
+      "workspace_id": "ws_example123",
+      "prompt": "Compare README.md and docs/images/ with the running app. Update what is out of date on a branch of its own and say what changed since the previous run.",
+      "every": "weekly",
+      "on": ["mon"],
+      "time": "06:00",
+      "zone": "Europe/Helsinki",
+      "cadence_text": "every Monday at 06:00 Europe/Helsinki",
+      "notify": "always",
+      "state": "active",
+      "next_run_at": "2026-12-07T04:00:00Z",
+      "new": false,
+      "run_count": 2,
+      "created_by": { "agent_id": "pi:2f1a7c3e-0d4b-4e5f-9a6b-7c8d9e0f1a2b", "at": "2026-11-20T10:05:00Z", "what": "created" },
+      "changed_by": { "agent_id": null, "at": "2026-11-25T08:00:00Z", "what": "updated" },
+      "last_run": { "n": 2, "due_at": "2026-11-30T04:00:00Z", "started_at": "2026-11-30T04:01:10Z", "ended_at": "2026-11-30T04:12:00Z", "state": "done", "agent_id": "pi:3a2b1c0d-9e8f-4a7b-8c6d-5e4f3a2b1c0d", "trigger": "schedule" },
+      "runs": [
+        { "n": 2, "due_at": "2026-11-30T04:00:00Z", "started_at": "2026-11-30T04:01:10Z", "ended_at": "2026-11-30T04:12:00Z", "state": "done", "agent_id": "pi:3a2b1c0d-9e8f-4a7b-8c6d-5e4f3a2b1c0d", "trigger": "schedule" },
+        { "due_at": "2026-11-23T04:00:00Z", "state": "skipped", "reason": "missed", "catch_up_run": 1 },
+        { "n": 1, "due_at": "2026-11-23T04:00:00Z", "started_at": "2026-11-23T09:30:00Z", "ended_at": "2026-11-23T09:31:00Z", "state": "failed", "reason": "turn_error", "agent_id": "pi:4b3c2d1e-0f9a-4b8c-9d7e-6f5a4b3c2d1e", "trigger": "schedule", "late_seconds": 19800 }
+      ]
+    },
+    {
+      "id": "sch_fedcba9876543210",
+      "name": "Weekly summary",
+      "workspace_id": "ws_example123",
+      "prompt": "Summarise this week's notes into summaries/<year>-<week>.md.",
+      "every": "monthly",
+      "day": 1,
+      "time": "08:00",
+      "zone": "Europe/Helsinki",
+      "cadence_text": "on day 1 of every month at 08:00 Europe/Helsinki",
+      "model": "anthropic/claude-sonnet-4-5",
+      "notify": "attention",
+      "state": "paused_after_failures",
+      "paused_by": "failures",
+      "paused_at": "2026-11-27T14:00:15Z",
+      "new": true,
+      "run_count": 0,
+      "created_by": { "agent_id": "pi:2f1a7c3e-0d4b-4e5f-9a6b-7c8d9e0f1a2b", "at": "2026-11-29T18:40:00Z", "what": "created" },
+      "runs": []
+    }
+  ],
+  "enabled": true,
+  "limits": { "active": 1, "max_active": 20 }
+}

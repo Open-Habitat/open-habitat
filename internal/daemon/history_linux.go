@@ -24,6 +24,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/agentblock"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/replyblock"
+	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
@@ -88,16 +89,20 @@ type historyEntry struct {
 	ReplyTo *replyRef      `json:"reply_to,omitempty"`
 	// An agent's message from another of the person's conversations, and
 	// one this conversation's agent sent (agent_message_linux.go).
-	AgentMessage     *agentMessageFact  `json:"agent_message,omitempty"`
-	SentAgentMessage *sentAgentMessage  `json:"sent_agent_message,omitempty"`
-	Notice           *agentNotice       `json:"notice,omitempty"`
-	FailureCause     *bashFailure       `json:"failure_cause,omitempty"`
-	Recap            *recapData         `json:"recap,omitempty"`
-	Rewind           *rewindMarker      `json:"rewind,omitempty"`
-	Restart          *restartNotice     `json:"restart,omitempty"`
-	WaitReminder     *waitReminder      `json:"wait_reminder,omitempty"`
-	ScheduledWake    *wakeLine          `json:"scheduled_wake,omitempty"`
-	UpgradeNotice    *upgradeNoticeLine `json:"upgrade_notice,omitempty"`
+	AgentMessage     *agentMessageFact `json:"agent_message,omitempty"`
+	SentAgentMessage *sentAgentMessage `json:"sent_agent_message,omitempty"`
+	// A scheduled run's first message, and a schedule an agent made or
+	// changed with its tool call (schedule_history_linux.go).
+	ScheduledRun   *scheduledRunFact   `json:"scheduled_run,omitempty"`
+	ScheduleChange *scheduleChangeFact `json:"schedule_change,omitempty"`
+	Notice         *agentNotice        `json:"notice,omitempty"`
+	FailureCause   *bashFailure        `json:"failure_cause,omitempty"`
+	Recap          *recapData          `json:"recap,omitempty"`
+	Rewind         *rewindMarker       `json:"rewind,omitempty"`
+	Restart        *restartNotice      `json:"restart,omitempty"`
+	WaitReminder   *waitReminder       `json:"wait_reminder,omitempty"`
+	ScheduledWake  *wakeLine           `json:"scheduled_wake,omitempty"`
+	UpgradeNotice  *upgradeNoticeLine  `json:"upgrade_notice,omitempty"`
 	// A shared conversation's own entries (ADR 0038): who wrote a
 	// participant message, and what a Habitat line says happened.
 	ParticipantMessage *participantMessageFact `json:"participant_message,omitempty"`
@@ -943,7 +948,7 @@ func historyHandlerFor(cfg transport.Config, trusted func(*http.Request) bool, s
 					if entry.Key != key {
 						continue
 					}
-					if guest && (guestHidden(entry) || entry.SentAgentMessage != nil) {
+					if guest && (guestHidden(entry) || entry.SentAgentMessage != nil || entry.ScheduleChange != nil) {
 						snapshotError(w, 404, "resource_not_found")
 						return
 					}
@@ -1012,7 +1017,7 @@ func firstPrompt(s nativeSession, uid int) string {
 		}
 		kind, text := nativeText(entry)
 		if kind == "user" && strings.TrimSpace(text) != "" {
-			text = agentblock.Strip(replyblock.Strip(text))
+			text = scheduleblock.Strip(agentblock.Strip(replyblock.Strip(text)))
 			if skill, ok := projectUserSkill(entry.Message); ok {
 				text = skill.name
 				if skill.arguments != "" {

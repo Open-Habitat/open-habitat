@@ -1005,11 +1005,12 @@ func (c *ConversationController) scheduleWakes() {
 // nextWake is when the next pending wake is due, or a retry of an overdue
 // one.
 func (c *ConversationController) nextWake() time.Time {
+	// Scheduled runs share these timers (schedule_runs_linux.go).
+	next := c.nextScheduleWake(c.wakeNow())
 	value, err := readWakes(c.home)
 	if err != nil {
-		return time.Time{}
+		return next
 	}
-	var next time.Time
 	for _, w := range pendingWakes(value) {
 		due := w.at()
 		if w.LastAttempt != "" {
@@ -1078,6 +1079,7 @@ func (c *ConversationController) processDueWakes(ctx context.Context) (int, time
 		}
 	}
 	c.wakeFire.Unlock()
+	fired += c.processDueSchedules(ctx)
 	return fired, c.reconcileWakes()
 }
 

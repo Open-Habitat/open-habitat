@@ -10,6 +10,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/agentblock"
 	"github.com/open-habitat/open-habitat/internal/replyblock"
+	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 )
 
 // ReplyFeature is the experimental switch for replying to one agent message
@@ -205,6 +206,9 @@ func userText(text string) string {
 		return rest
 	}
 	if _, rest, ok := agentblock.Parse(text); ok {
+		return rest
+	}
+	if _, rest, ok := scheduleblock.Parse(text); ok {
 		return rest
 	}
 	return skillInstruction(text)

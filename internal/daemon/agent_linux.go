@@ -105,6 +105,14 @@ func agentHandlerWithLogins(cfg transport.Config, controller *ConversationContro
 				return
 			}
 		}
+		if r.URL.RawPath == "" && r.RequestURI == r.URL.RequestURI() && (r.URL.Path == AgentSchedulesPath || strings.HasPrefix(r.URL.Path, AgentSchedulesPath+"/")) {
+			controller.agentSchedules(w, r)
+			return
+		}
+		if r.URL.RawPath == "" && r.RequestURI == r.URL.RequestURI() && r.URL.Path == AgentScheduleRunsPath {
+			controller.agentScheduleRuns(w, r)
+			return
+		}
 		if r.URL.RawPath == "" && r.RequestURI == r.URL.RequestURI() && (r.URL.Path == AgentWakesPath || strings.HasPrefix(r.URL.Path, AgentWakesPath+"/")) {
 			controller.agentWakes(w, r)
 			return

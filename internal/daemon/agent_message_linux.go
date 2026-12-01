@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/open-habitat/open-habitat/internal/agentblock"
+	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 )
 
 // AgentMessagesFeature is the experimental switch for agent messages between
@@ -514,6 +515,9 @@ func heldHasAgentMessage(held []heldMessage) bool {
 		if _, _, ok := agentblock.Parse(h.text); ok {
 			return true
 		}
+		if _, _, ok := scheduleblock.Parse(h.text); ok {
+			return true
+		}
 	}
 	return false
 }
@@ -667,6 +671,15 @@ func (c *ConversationController) agentWaitSettled(id string, deadline time.Time)
 // a link the participant could not open. A sent message's tool result
 // carries the same names, so its blocks are left out too.
 func guestAgentMessage(e *historyEntry) {
+	// A schedule is the owner's own: a participant reads its run's prompt as
+	// a message and nothing of the schedule or its changes.
+	e.ScheduledRun = nil
+	if e.ScheduleChange != nil {
+		e.ScheduleChange = nil
+		e.Blocks = nil
+		e.TruncatedBlocks = false
+		e.Content = historyContent{MediaType: "text/plain", Text: "", Complete: true}
+	}
 	if m := e.AgentMessage; m != nil {
 		redacted := &agentMessageFact{MessageID: m.MessageID}
 		if m.Quote != nil {
@@ -689,10 +702,18 @@ func guestAgentMessage(e *historyEntry) {
 // guestAgentMessagePayload applies guestAgentMessage to a live history.entry
 // payload; it reports whether it changed anything.
 func guestAgentMessagePayload(payload map[string]any) bool {
+	_, run := payload["scheduled_run"]
+	_, change := payload["schedule_change"]
+	delete(payload, "scheduled_run")
+	if change {
+		delete(payload, "schedule_change")
+		delete(payload, "blocks")
+		payload["content"] = historyContent{MediaType: "text/plain", Text: "", Complete: true}
+	}
 	_, received := payload["agent_message"]
 	_, sent := payload["sent_agent_message"]
 	if !received && !sent {
-		return false
+		return run || change
 	}
 	var e historyEntry
 	if raw, err := json.Marshal(map[string]any{"agent_message": payload["agent_message"], "sent_agent_message": payload["sent_agent_message"]}); err != nil || json.Unmarshal(raw, &e) != nil {

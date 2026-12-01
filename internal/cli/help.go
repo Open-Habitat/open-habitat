@@ -144,6 +144,14 @@ var helpSpecs = []helpSpec{
 	{"agent wake update", "Move a pending wake of your own conversation or change its note", "agent wake update wk_0123456789abcdef --current --at 2026-11-20T09:00:00+02:00 --json", []string{"--current", "--at", "--note"}},
 	{"agent wake delete", "Cancel a pending wake of your own conversation, for example when the conversation made it moot", "agent wake delete wk_0123456789abcdef --current --json", []string{"--current"}},
 	{"agent wake due", "Fire the person's wakes that are due; the person's own systemd timer runs this, and it fires nothing that is not due", "agent wake due --json", nil},
+	{"agent schedule create", "Make a scheduled run for the person (scheduled runs): from the conversation where they asked for recurring work, every --every at --time in --zone Habitat starts a new conversation in the workspace whose first message is the prompt; only when the person asked for recurring work, and say in your reply what you created; at most 20 active schedules per person unless the administrator set otherwise, daily is the finest step", "agent schedule create --name README-tarkistus --prompt-file - --every weekly --days mon --time 06:00 --zone Europe/Helsinki --idempotency-key 00000000-0000-4000-8000-000000000004 --json", []string{"--current", "--name", "--prompt-file", "--every", "--days", "--day", "--time", "--zone", "--workspace", "--model", "--notify", "--idempotency-key", "--dry-run"}},
+	{"agent schedule list", "List the person's schedules as the Ajastukset page shows them: cadence in fields and words, next run, state, new, maker, last change and last run", "agent schedule list --json", []string{"--workspace", "--output"}},
+	{"agent schedule show", "Show one schedule with its runs, newest first", "agent schedule show sch_0123456789abcdef --json", []string{"--current"}},
+	{"agent schedule update", "Change any of the person's schedules when they ask: name, prompt, cadence, zone, workspace, model, notify, or --state paused|active; the change records this conversation", "agent schedule update sch_0123456789abcdef --every weekly --days tue --time 06:00 --json", []string{"--current", "--name", "--prompt-file", "--every", "--days", "--day", "--time", "--zone", "--workspace", "--model", "--notify", "--state", "--dry-run"}},
+	{"agent schedule delete", "Delete one of the person's schedules when they ask; its runs stay as ordinary conversations", "agent schedule delete sch_0123456789abcdef --json", []string{"--current", "--dry-run"}},
+	{"agent schedule due", "Start the person's scheduled runs that are due; the person's own systemd timer runs agent wake due, which does the same", "agent schedule due --json", nil},
+	{"agent schedule-run list", "List a schedule's runs newest first: number, due and start time, state (running, done, asks, failed, skipped), reason and conversation; --current lists the runs of the schedule this conversation is a run of, to compare with earlier runs", "agent schedule-run list --current --limit 5 --json", []string{"--schedule", "--current", "--limit", "--output"}},
+	{"agent schedule-run create", "Start a schedule's run now in a new conversation, when the person asks; refused while its previous run is still going", "agent schedule-run create --schedule sch_0123456789abcdef --json", []string{"--schedule", "--dry-run"}},
 	{"agent section update", "Place your own conversation in the person's rail after your reply: yours (Sinun vuorosi, the default), running (Käynnissä while your workers or waits run) or quiet (Hiljaiset, when the person asked or the turn only waits for your wake and asks nothing); holds until the next turn or the person's message, and the person's own Nosta or Ei nyt wins; idempotent", "agent section update --current --section running --json", []string{"--current", "--section"}},
 	{"agent run update", "Take Taskfleet runs over into your own conversation, for example the workers a handoff names: they then show at the bottom of this conversation as its own, as if it had started them, and leave the conversation that had them; the workers are not told and nothing changes in Taskfleet, so start your own taskfleet run wait for them; all or nothing: an unknown run id, or a fan-out unit or caller-owned run, changes none; repeating it reports unchanged", "agent run update --current --run 01m53wnktnxb4w2xgdd79a66de --run 01m521vczarx5bkx086n64t1t2 --json", []string{"--current", "--run", "--dry-run"}},
 	{"agent notice list", "Read the latest 200 native conversation notices", "agent notice list --current --json", []string{"--conversation", "--current", "--output"}},
@@ -248,6 +256,28 @@ func commandHelp(args []string) (any, error) {
 				case "--idempotency-key":
 					flag["description"] = "UUID naming this wake; repeating create with it after a lost reply returns the stored wake, a different time or note is refused"
 				}
+			}
+			if strings.HasPrefix(key, "agent schedule") {
+				if d, ok := map[string]string{
+					"--name":            "The schedule's name in the person's language, 1–80 bytes without quotes or angle brackets; each run's conversation is named after it and the day",
+					"--prompt-file":     "The prompt every run starts with, 1–8000 bytes of UTF-8 from a file or - for stdin: write it so an agent can follow it unattended, and say when to compare with the previous run",
+					"--every":           "daily, weekdays, weekly (with --days) or monthly (with --day); daily is the finest step",
+					"--days":            "Weekdays for --every weekly, comma-separated: mon,tue,wed,thu,fri,sat,sun",
+					"--day":             "Day of the month for --every monthly, 1–28",
+					"--time":            "Wall-clock HH:MM on a 24-hour clock in --zone",
+					"--zone":            "IANA zone, such as Europe/Helsinki; the time stays the same across daylight saving",
+					"--workspace":       "ws_ ID of the workspace each run starts in; create defaults to this conversation's",
+					"--model":           "PROVIDER/MODEL from model list for each run; omit, or empty on update, for the person's default",
+					"--notify":          "always: every finished run rises to Sinun vuorosi (default); attention: Hiljaiset unless the run asks or fails",
+					"--state":           "paused stops runs until active again",
+					"--idempotency-key": "UUID naming this schedule; repeating create with it after a lost reply returns the stored schedule, a different schedule is refused",
+					"--schedule":        "sch_ ID from schedule list",
+					"--current":         "The current conversation; schedule commands take it from the launch context anyway",
+					"--limit":           "Runs to list, 1–60 (default 20)",
+				}[f]; ok {
+					flag["description"] = d
+				}
+
 			}
 			if f == "--provider" && key == "agent code-host create" {
 				flag["description"] = "Required code host; later commands take it from the connection ID"

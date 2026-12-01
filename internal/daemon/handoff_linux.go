@@ -171,6 +171,9 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle(DisconnectAllPath, DisconnectAllHandler(cfg, server.TrustedPeer, catalog, ownMachines))
 	mux.Handle("/api/v1/conversations", controller)
 	mux.Handle("/api/v1/conversations/", controller)
+	schedules := controller.SchedulesHandler()
+	mux.Handle(SchedulesPath, schedules)
+	mux.Handle(SchedulesPath+"/", schedules)
 	defer controller.shutdown()
 	browser := newBrowserHost(ctx, cfg, diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username, "component", "browser"))
 	controller.browser = browser

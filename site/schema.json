@@ -302,6 +302,24 @@
         }
       }
     },
+    "scheduled_runs": {
+      "description": "The administrator's control over scheduled agent runs: enabled turns them on or off for the site, max_active is the most schedules one person may have active (1-100). Omitted means on with 20. Host apply publishes it in the site facts each person's daemon reads.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "max_active": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
     "ui": {
       "type": "object",
       "additionalProperties": false,

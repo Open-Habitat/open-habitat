@@ -125,6 +125,15 @@ type IntegrationSettings struct {
 	BrowserSetup *bool `json:"browser_setup,omitempty"`
 }
 
+// ScheduledRuns is the administrator's control over scheduled agent runs:
+// on or off for the site and the most schedules one person may have active.
+// Omitted means on with each daemon's default of 20. Host apply publishes it
+// in the site facts, where every person's daemon reads it.
+type ScheduledRuns struct {
+	Enabled   bool `json:"enabled"`
+	MaxActive *int `json:"max_active,omitempty"`
+}
+
 // UI is the installation's interface defaults; omitted means system.
 type UI struct {
 	DefaultLanguage *string `json:"default_language,omitempty"`
@@ -149,6 +158,7 @@ type Site struct {
 	Editor        *Editor              `json:"editor,omitempty"`
 	Views         *Views               `json:"views,omitempty"`
 	Integrations  *IntegrationSettings `json:"integrations,omitempty"`
+	ScheduledRuns *ScheduledRuns       `json:"scheduled_runs,omitempty"`
 	UI            *UI                  `json:"ui,omitempty"`
 }
 
@@ -470,6 +480,9 @@ func (s Site) Validate() error {
 	}
 	if s.Views != nil && s.Views.LinkOrigin != nil && !validSiteLinkOrigin(g.Origin, s.Views.OriginTemplate, *s.Views.LinkOrigin, s.Editor) {
 		return siteError("$.views.link_origin", "require one exact HTTPS DNS name without port, path or *, other than the application host and outside the view and editor namespaces")
+	}
+	if s.ScheduledRuns != nil && s.ScheduledRuns.MaxActive != nil && (*s.ScheduledRuns.MaxActive < 1 || *s.ScheduledRuns.MaxActive > 100) {
+		return siteError("$.scheduled_runs.max_active", "require 1 to 100 active schedules per person")
 	}
 	if s.UI != nil && s.UI.DefaultLanguage != nil && !slices.Contains(contracts.V1LanguageChoices, *s.UI.DefaultLanguage) {
 		return siteError("$.ui.default_language", "require one of "+strings.Join(contracts.V1LanguageChoices, ", "))

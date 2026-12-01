@@ -310,6 +310,12 @@
               "scheduled_wake": {
                 "$ref": "history.schema.json#/$defs/scheduledWake"
               },
+              "scheduled_run": {
+                "$ref": "history.schema.json#/$defs/scheduledRun"
+              },
+              "schedule_change": {
+                "$ref": "history.schema.json#/$defs/scheduleChange"
+              },
               "upgrade_notice": {
                 "$ref": "history.schema.json#/$defs/upgradeNotice"
               }

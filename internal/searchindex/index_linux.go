@@ -28,6 +28,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/agentblock"
 	"github.com/open-habitat/open-habitat/internal/replyblock"
+	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 )
 
 // schemaVersion is PRAGMA user_version. A file with another version is
@@ -334,7 +335,7 @@ func readMessage(e entryLine) (message, bool) {
 	if m.Role == "user" {
 		// A reply's quote is the agent's words, already indexed as theirs;
 		// an agent message's block is Habitat's, not anyone's words.
-		text = agentblock.Strip(replyblock.Strip(text))
+		text = scheduleblock.Strip(agentblock.Strip(replyblock.Strip(text)))
 	}
 	if strings.TrimSpace(text) == "" {
 		return message{}, false

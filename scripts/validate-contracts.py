@@ -96,6 +96,9 @@ checks = {
     "agent-runs.json": "agent-runs.schema.json",
     "agent-wake.json": "agent-wake.schema.json",
     "agent-wake-list.json": "agent-wake.schema.json",
+    "agent-schedule-list.json": "agent-schedule.schema.json",
+    "agent-schedule-change.json": "agent-schedule.schema.json",
+    "agent-schedule-runs.json": "agent-schedule.schema.json",
     "process-inventory.json": "process.schema.json",
     "process-output.json": "process.schema.json",
     "process-stop.json": "process-control.schema.json",
@@ -447,6 +450,24 @@ for good in ({"action": "cancel", "wake_id": "wk_0123456789abcdef"}, {"action": 
     wake_person.validate(good)
 for bad in ({"action": "move", "wake_id": "wk_0123456789abcdef"}, {"action": "cancel", "wake_id": "wk_0123456789abcdef", "at": "2026-11-19T07:00:00Z"}, {"action": "snooze", "wake_id": "wk_0123456789abcdef"}):
     assert not wake_person.is_valid(bad), f"wake person request accepted {bad!r}"
+# A schedule says its cadence in the vocabulary's own fields: weekly with
+# days, monthly with a day, nothing finer than daily, and a paused schedule
+# has no next run.
+sched = json.loads((BASE / "examples" / "agent-schedule-change.json").read_text())
+for bad in ({"every": "hourly"}, {"every": "weekly"}, {"on": ["mon"]}, {"day": 29, "every": "monthly"}, {"time": "6:00"}, {"name": "a\"b"}, {"state": "paused"}, {"id": "sch_XYZ"}, {"prompt": ""}):
+    must_reject("agent-schedule.schema.json", {**sched, "schedule": {**sched["schedule"], **bad}})
+schedule_person = Draft202012Validator({"$ref": schemas["agent-schedule.schema.json"]["$id"] + "#/$defs/personRequest"}, registry=registry)
+for good in ({"action": "run_now"}, {"action": "seen"}):
+    schedule_person.validate(good)
+for bad in ({"action": "edit"}, {}, {"action": "pause", "at": "2026-11-19T07:00:00Z"}):
+    assert not schedule_person.is_valid(bad), f"schedule person request accepted {bad!r}"
+scheduled_run = Draft202012Validator({"$ref": schemas["history.schema.json"]["$id"] + "#/$defs/scheduledRun"}, registry=registry)
+scheduled_run.validate({"schedule_id": "sch_0123456789abcdef", "name": "README check", "run": 12, "due_at": "2026-11-30T04:00:00Z", "started_at": "2026-11-30T04:00:03Z", "trigger": "schedule", "previous": {"agent_id": "pi:2f1a7c3e-0d4b-4e5f-9a6b-7c8d9e0f1a2b", "state": "done", "due_at": "2026-11-23T04:00:00Z"}})
+for bad in ({"schedule_id": "sch_0123456789abcdef", "name": "x", "run": 0, "due_at": "2026-11-30T04:00:00Z", "started_at": "2026-11-30T04:00:03Z", "trigger": "schedule"}, {"schedule_id": "sch_0123456789abcdef", "name": "x", "run": 1, "due_at": "2026-11-30T04:00:00Z", "started_at": "2026-11-30T04:00:03Z", "trigger": "cron"}):
+    assert not scheduled_run.is_valid(bad), f"scheduled run accepted {bad!r}"
+schedule_change = Draft202012Validator({"$ref": schemas["history.schema.json"]["$id"] + "#/$defs/scheduleChange"}, registry=registry)
+schedule_change.validate({"action": "created", "schedule_id": "sch_0123456789abcdef", "name": "README check", "workspace_id": "ws_example123", "every": "weekly", "on": ["mon"], "time": "06:00", "zone": "Europe/Helsinki", "next_run_at": "2026-12-07T04:00:00Z"})
+assert not schedule_change.is_valid({"action": "renamed", "schedule_id": "sch_0123456789abcdef", "name": "x", "workspace_id": "ws_example123", "every": "daily", "time": "06:00", "zone": "UTC"})
 turn_request = Draft202012Validator({"$ref": schemas["turn-mark.schema.json"]["$id"] + "#/$defs/request"}, registry=registry)
 for good in ({"mark": "raised"}, {"mark": "not_now"}, {"mark": "not_now", "reply_id": "a1b2c3d4"}):
     turn_request.validate(good)

@@ -49,6 +49,9 @@ export const mutationClasses = {
   // Confirmed: only that the command is on its way.
   "conversation.stop": "confirmed",
   "conversation.wake": "confirmed",
+  // The person's Aja nyt, Keskeytä, Jatka, Poista and having seen a
+  // schedule: the Ajastukset page reads the daemon's list again after it.
+  "schedule.action": "confirmed",
   "conversation.recap": "confirmed",
   "conversation.presence": "confirmed",
   // Other people in a conversation (ADR 0038): the owner's record changes

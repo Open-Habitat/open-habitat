@@ -114,6 +114,11 @@ and your reply rises to Sinun vuorosi. Set `WAKE_AT` to a future RFC 3339 time w
 unconfirmed wake may still exist: inspect `wake list --current` before
 promising a reminder. The agent skill has `wake list`, `update` and `delete`.
 
+Recurring work the person asks for ("every Monday morning, check …") is a
+scheduled run, not a chain of wakes: each run is a new conversation that
+starts with your prompt. Read the agent skill's *A scheduled run* before
+`open-habitat agent schedule create`, and make one only when they ask.
+
 A notice is a note that appears in the conversation now and that the person
 can dismiss. It is what "leave a reminder or notice here" asks for; a reply is
 not one. One bash call does it, with no help lookup first:

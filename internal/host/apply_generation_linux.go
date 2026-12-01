@@ -586,6 +586,14 @@ func runtimePackageTransition(ctx context.Context, s Site, r AuthenticatedReleas
 // offer can show them anything. It is display data, never identity, so every
 // user may read it.
 func siteFactsFile(s Site) string {
-	b, _ := json.Marshal(map[string]any{"origin": s.Gateway.Origin, "views": s.Views != nil})
+	facts := map[string]any{"origin": s.Gateway.Origin, "views": s.Views != nil}
+	if r := s.ScheduledRuns; r != nil {
+		limit := 0
+		if r.MaxActive != nil {
+			limit = *r.MaxActive
+		}
+		facts["scheduled_runs"] = map[string]any{"enabled": r.Enabled, "max_active": limit}
+	}
+	b, _ := json.Marshal(facts)
 	return string(b)
 }

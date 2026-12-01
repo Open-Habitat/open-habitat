@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/agent-schedule.schema.json",
+  "title": "A person's scheduled agent runs",
+  "description": "Root: the reply of the agent socket's /agent/v1/schedules and /agent/v1/schedule-runs routes (open-habitat agent schedule create|list|show|update|delete|due, schedule-run list|create) and of the browser's GET /api/v1/schedules and POST /api/v1/schedules/<id> (personRequest). An agent makes a schedule from the conversation where the person asked for recurring work; at each due time the person's daemon starts a new conversation in the schedule's workspace whose first message is the prompt (history scheduled_run). Schedules belong to the person and live in their own state directory; any of their agents may change them, and every change records its conversation. Refusals: feature_disabled while the person's experimental switch is off, site_disabled when the administrator turned scheduled runs off, schedule_limit_reached at limits.max_active active schedules, idempotency_conflict for a reused key with another schedule, run_in_progress for a run now while the previous run still goes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version"],
+  "properties": {
+    "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "kind": { "enum": ["schedule_changed", "schedule_run_started"] },
+    "action": {
+      "description": "schedule_changed: what the command did. Habitat draws its line from it in the conversation that ran the command (history schedule_change).",
+      "enum": ["created", "updated", "paused", "resumed", "deleted"]
+    },
+    "replayed": { "type": "boolean" },
+    "schedule": { "$ref": "#/$defs/schedule" },
+    "schedule_id": { "$ref": "#/$defs/scheduleId" },
+    "name": { "$ref": "#/$defs/name" },
+    "schedules": {
+      "description": "schedule list and the browser's list, in creation order. The browser's list carries each schedule's runs.",
+      "type": "array",
+      "maxItems": 120,
+      "items": { "$ref": "#/$defs/schedule" }
+    },
+    "runs": {
+      "description": "A schedule's runs, newest first (schedule show, schedule-run list).",
+      "type": "array",
+      "maxItems": 71,
+      "items": { "$ref": "#/$defs/run" }
+    },
+    "run": { "$ref": "#/$defs/run" },
+    "enabled": {
+      "description": "Whether scheduled runs are available to the person now: the site's switch and the person's experimental switch. Existing schedules stay listed while off and no run starts.",
+      "type": "boolean"
+    },
+    "disabled_reason": { "enum": ["site_disabled", "feature_disabled"] },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["active", "max_active"],
+      "properties": {
+        "active": { "type": "integer", "minimum": 0 },
+        "max_active": { "type": "integer", "minimum": 1, "maximum": 100 }
+      }
+    },
+    "due": {
+      "description": "schedule due: always 0; the daemon starts what is due after replying.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "next_at": {
+      "description": "schedule due: when the timers next look at schedules; absent when nothing is scheduled.",
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "$defs": {
+    "scheduleId": { "type": "string", "pattern": "^sch_[0-9a-f]{16}$" },
+    "name": {
+      "description": "The schedule's name in the person's language; each run's conversation is named after it and the day.",
+      "type": "string",
+      "pattern": "^[^\"<>\\u0000-\\u001f\\u007f]{1,80}$"
+    },
+    "weekday": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
+    "change": {
+      "description": "Who made or last changed the schedule: the conversation (null for a command from the person's own terminal), when, and what.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agent_id", "at", "what"],
+      "properties": {
+        "agent_id": { "oneOf": [{ "type": "null" }, { "$ref": "common.schema.json#/$defs/agentId" }] },
+        "at": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "what": { "enum": ["created", "updated", "paused", "resumed"] }
+      }
+    },
+    "run": {
+      "description": "One run. n is the run's number; a skipped run has none, no conversation, a reason (missed: Habitat could not start it on time, previous_running: the previous run still went) and catch_up_run naming the late run made instead. state running while its conversation's turn goes on, asks while it waits on the person's answer, failed (reason start_failed, turn_error, interrupted, workspace_missing, model_unavailable, capacity, start_unavailable) or done when the model's answer ends the turn. late_seconds when it started more than two minutes after due_at. trigger person for the person's Aja nyt, agent for schedule-run create.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["due_at", "state"],
+      "properties": {
+        "n": { "type": "integer", "minimum": 1 },
+        "due_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "started_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "ended_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "state": { "enum": ["running", "done", "asks", "failed", "skipped"] },
+        "reason": { "enum": ["missed", "previous_running", "start_failed", "turn_error", "interrupted", "workspace_missing", "model_unavailable", "capacity", "start_unavailable"] },
+        "agent_id": { "$ref": "common.schema.json#/$defs/agentId" },
+        "trigger": { "enum": ["schedule", "person", "agent"] },
+        "catch_up_run": { "type": "integer", "minimum": 1 },
+        "late_seconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "schedule": {
+      "description": "One schedule as the Ajastukset page and schedule list show it. every daily, weekdays, weekly (on) or monthly (day); time is wall-clock HH:MM in zone, so it stays the same across daylight saving. cadence_text says it in English for the agent; the browser says it in the person's language from the fields. state active (next_run_at), paused (paused_by person or agent) or paused_after_failures (paused_by failures after three failed runs in a row, or workspace when the workspace is gone). new until the person has opened it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "workspace_id", "prompt", "every", "time", "zone", "cadence_text", "notify", "state", "new", "run_count", "created_by"],
+      "properties": {
+        "id": { "$ref": "#/$defs/scheduleId" },
+        "name": { "$ref": "#/$defs/name" },
+        "workspace_id": { "$ref": "common.schema.json#/$defs/workspaceId" },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "every": { "enum": ["daily", "weekdays", "weekly", "monthly"] },
+        "on": { "type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true, "items": { "$ref": "#/$defs/weekday" } },
+        "day": { "type": "integer", "minimum": 1, "maximum": 28 },
+        "time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+        "zone": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "cadence_text": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "model": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,39}/[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$" },
+        "notify": { "enum": ["always", "attention"] },
+        "state": { "enum": ["active", "paused", "paused_after_failures"] },
+        "paused_by": { "enum": ["person", "agent", "failures", "workspace"] },
+        "paused_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "next_run_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "new": { "type": "boolean" },
+        "run_count": { "type": "integer", "minimum": 0 },
+        "created_by": { "$ref": "#/$defs/change" },
+        "changed_by": { "$ref": "#/$defs/change" },
+        "last_run": { "$ref": "#/$defs/run" },
+        "runs": { "type": "array", "maxItems": 71, "items": { "$ref": "#/$defs/run" } }
+      },
+      "allOf": [
+        { "if": { "properties": { "every": { "const": "weekly" } } }, "then": { "required": ["on"], "not": { "required": ["day"] } } },
+        { "if": { "properties": { "every": { "const": "monthly" } } }, "then": { "required": ["day"], "not": { "required": ["on"] } } },
+        { "if": { "properties": { "every": { "enum": ["daily", "weekdays"] } } }, "then": { "allOf": [{ "not": { "required": ["on"] } }, { "not": { "required": ["day"] } }] } },
+        { "if": { "properties": { "state": { "const": "active" } } }, "then": { "not": { "required": ["paused_by"] } }, "else": { "required": ["paused_by"], "not": { "required": ["next_run_at"] } } }
+      ]
+    },
+    "personRequest": {
+      "description": "POST /api/v1/schedules/<id>: the person's Aja nyt (run_now), Keskeytä (pause), Jatka (resume), Poista (delete) or having opened it (seen).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action"],
+      "properties": { "action": { "enum": ["run_now", "pause", "resume", "delete", "seen"] } }
+    }
+  }
+}

@@ -100,14 +100,21 @@ type ConversationController struct {
 	// timer's next time and kick, wakeTimer is the person's user timer (nil
 	// writes none), and wakeClock and wakeDeliver stand in for the clock
 	// and the delivery in unit tests.
-	wakeFire       sync.Mutex
-	wakeSync       sync.Mutex
-	wakeMu         sync.Mutex
-	wakeNext       time.Time
-	wakeKick       chan struct{}
-	wakeTimer      *wakeTimerEnv
-	wakeClock      func() time.Time
-	wakeDeliver    func(scheduledWake, int64) (string, bool)
+	wakeFire    sync.Mutex
+	wakeSync    sync.Mutex
+	wakeMu      sync.Mutex
+	wakeNext    time.Time
+	wakeKick    chan struct{}
+	wakeTimer   *wakeTimerEnv
+	wakeClock   func() time.Time
+	wakeDeliver func(scheduledWake, int64) (string, bool)
+	// Scheduled runs (schedules_linux.go) share the wakes' timers:
+	// scheduleFire serializes starting runs; scheduleStart and runOutcomeOf
+	// stand in for starting a run's conversation and reading its outcome in
+	// unit tests.
+	scheduleFire   sync.Mutex
+	scheduleStart  func(schedule, scheduleRun) (string, string)
+	runOutcomeOf   func(string) (string, string, string)
 	restartWaits   map[string]bool
 	restartScanned bool
 	// maxLive overrides the live-child limit; zero uses the default

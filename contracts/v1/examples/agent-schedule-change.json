@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "kind": "schedule_changed",
+  "action": "created",
+  "replayed": false,
+  "schedule": {
+    "id": "sch_0123456789abcdef",
+    "name": "README check",
+    "workspace_id": "ws_example123",
+    "prompt": "Compare README.md and docs/images/ with the running app.",
+    "every": "weekdays",
+    "time": "07:30",
+    "zone": "Europe/Helsinki",
+    "cadence_text": "every weekday at 07:30 Europe/Helsinki",
+    "notify": "always",
+    "state": "active",
+    "next_run_at": "2026-12-02T05:30:00Z",
+    "new": true,
+    "run_count": 0,
+    "created_by": { "agent_id": "pi:2f1a7c3e-0d4b-4e5f-9a6b-7c8d9e0f1a2b", "at": "2026-12-01T10:05:00Z", "what": "created" }
+  }
+}

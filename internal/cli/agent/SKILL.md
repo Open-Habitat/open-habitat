@@ -1,6 +1,6 @@
 ---
 name: agent
-description: Operate the person's own Open Habitat from the command line. Tell or show them something (notices, HTML views, file offers), place the conversation in their rail, schedule a wake, read and steer their other conversations, manage workspaces, clones, worktrees and Trash, change models and settings, connect code hosts, mail and API keys, use the account's keys and the person's own machines. Not for gateway sessions or server administration.
+description: Operate the person's own Open Habitat from the command line. Tell or show them something (notices, HTML views, file offers), place the conversation in their rail, schedule a wake or a recurring scheduled run, read and steer their other conversations, manage workspaces, clones, worktrees and Trash, change models and settings, connect code hosts, mail and API keys, use the account's keys and the person's own machines. Not for gateway sessions or server administration.
 cli_version: "0.0.0-dev"
 schema_version: 1
 ---
@@ -146,6 +146,45 @@ confirmed (waking while the daemon is stopped needs a working user manager;
 `wake_limit_reached` at 100 pending means none was set). `wake list|update|delete`
 manage them; the person can move or cancel one too, and archiving the
 conversation cancels its wakes.
+
+**A scheduled run** (`schedule create`, *Ajastetut ajot*) is recurring work
+for the person: "check the README and screenshots every Monday morning". Make
+one only when they ask for recurring work, never on your own initiative. At
+each due time Habitat starts a new conversation in the schedule's workspace
+whose first message is your prompt, shown to the person as the *Ajastin*'s
+message; you are not in that conversation. So write the prompt for an agent
+who knows nothing of this conversation and works unattended: what to do, in
+which files or commands, what to leave alone (say "on a branch of its own"
+rather than letting it merge), what to report, and whether to compare with the
+previous run. The person sees the prompt in Ajastukset, so write it in their
+language. Resolve "Monday morning" into `--every weekly --days mon --time
+06:00 --zone <their IANA zone>` and ask when it is unclear; the vocabulary is
+`daily`, `weekdays`, `weekly --days mon,thu` and `monthly --day 1..28`,
+nothing more frequent. `--notify attention` keeps finished runs in Hiljaiset
+unless they ask or fail; the default `always` raises each one.
+
+    open-habitat agent schedule create --name README-tarkistus --prompt-file prompt.md --every weekly --days mon --time 06:00 --zone Europe/Helsinki --idempotency-key "$KEY" --json
+
+It runs from this conversation and records it as the maker; the workspace
+defaults to this conversation's (`--workspace ws_…` for another). Habitat puts
+its own line under your reply saying what was created, so in your reply say it
+too, with the first run's time from `next_run_at`. The schedule is new for the
+person until they open it, and it runs whether or not they do. Refusals
+change nothing: `feature_disabled` (the person has not turned on Ajastetut ajot
+in Kokeelliset ominaisuudet), `site_disabled`, `schedule_limit_reached` (20
+active by default). `schedule list` shows every schedule as the person's
+Ajastukset page does; any of their schedules can be changed from any
+conversation when they ask (`schedule update sch_… --time 07:00`, `--state
+paused|active`, `--prompt-file`, …) or deleted (`schedule delete`); runs stay
+as conversations. In the browser the person can only run now, pause, resume
+and delete; for any other change they ask you.
+
+In a run's conversation, the first message's Habitat block names the schedule,
+the run's number and the previous run's conversation. Do the work and end with
+a short report the person can read at a glance. When the prompt asks you to
+compare, read the previous run with `schedule-run list --current` and `history
+list --conversation pi:…`. A run never creates or changes schedules unless the
+prompt says so.
 
 **A view** (`view offer`) shows an HTML report or a static prototype. You
 cannot open the person's browser or show them a dev server; the offer puts a

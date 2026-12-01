@@ -760,6 +760,12 @@ func nativeEntryPayload(entry historyEntry) map[string]any {
 	if entry.SentAgentMessage != nil {
 		payload["sent_agent_message"] = entry.SentAgentMessage
 	}
+	if entry.ScheduledRun != nil {
+		payload["scheduled_run"] = entry.ScheduledRun
+	}
+	if entry.ScheduleChange != nil {
+		payload["schedule_change"] = entry.ScheduleChange
+	}
 	if entry.ParticipantMessage != nil {
 		payload["participant_message"] = entry.ParticipantMessage
 	}
