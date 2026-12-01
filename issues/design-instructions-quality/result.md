@@ -133,3 +133,85 @@ ovat näkyvissä tässä raportissa, eivät väitetysti korjattuja toteutuksia.
 Näissä valinnoissa käytettiin tehtävän sallimaa omaa harkintaa; vanhemmalta
 ajolta ei tarvittu päätöstä. Uusia issueita ei avattu eikä aikataulutusta
 muutettu.
+
+## Uudelleenkirjoitus, erä 1
+
+Kohde: `design-system/design.md` (`/rethink-instructions`). Kieli säilyi
+suomena. Sivu on lähes kokonaan tietoa (sovittuja ratkaisuja), ei
+menettelyä, joten se ei lyhentynyt paljon: tavoite oli, että lukija löytää
+säännön ja sen syyn.
+
+| | Rivejä | Sanoja | Merkkejä |
+| --- | --- | --- | --- |
+| Ennen | 476 | 3655 | 31740 |
+| Jälkeen | 530 | 3623 | 30847 |
+
+Rivimäärä kasvoi, koska Keskustelu-osion pitkät (jopa 700 merkin) rivit
+rivitettiin ja osio sai väliotsikot; teksti lyheni.
+
+**Poistettu**
+
+- Päiväykset ja "(Jari D.M.YYYY)" -merkinnät, kierrosten polut ja suuntien
+  nimet (noin 45 kohtaa). Repositorion ohjesääntö sijoittaa ne
+  commit-viestiin; tämän erän commit-viesti luettelee ne säännöittäin.
+  Neljästätoista nimetystä kierroksesta yksitoista oli jo poistettu puusta.
+  Tilalle tuli yksi lause sivun alkuun: ratkaisut on sovittu Jarin kanssa,
+  muutos on hänen päätöksensä, päivä ja kierros löytyvät Git-historiasta.
+- Luonnostunnisteet "A4.1 Keskustelu" ja "B1" sekä suuntien nimet
+  ("Rooli ratkaisee", "Merkki täyttyy" jne.): ne nimesivät kierroksen
+  vaihtoehdon, eivät sääntöä.
+- Erillinen "Toteutuksen lähteet" -osio; sen neljä viitettä ovat nyt sivun
+  alun lähdekappaleessa.
+
+**Yhdistetty** (sama asia oli kahdessa paikassa)
+
+- Reunaraita: varoituksen "sivureunan korostusraitaa ei käytetä" sulautui
+  yleissääntöön.
+- Kuvake ennen sanaa: kaksi eri päivän kappaletta yhdeksi.
+- Vedosten ehdolliset tilat (sivun alku ja Keskustelun loppu).
+- "PI · malli" avausnappina, yksirivinen ajattelu, yli kymmenen rivin
+  tuloste ja oma ikkuna, valmiin säikeen yhteenvetorivi, puhelimen
+  tilamerkki: kukin oli kahdesti Keskustelu-osiossa.
+- "Otsikko ja malli ovat jo yläpalkissa" perustelee nyt yhdessä kappaleessa
+  kaikki kolme asiaa, joita keskustelu ei siksi toista.
+
+**Järjestetty uudelleen**
+
+- Agentin tilat ovat luettelona tila kerrallaan (aiemmin yksi kappale).
+- Keskustelu jaettu väliotsikoihin: Yläpalkki, Puhelimen yläpalkki, Agentin
+  vuoro, Työkalut ja tulostelaatikko, Sisällön rajat, Agentin taustatyö,
+  Tilannekatsaus, Kirjoituskenttä, Pi:n kysymykset. Sovelluskehys ja Tilat
+  samoin.
+
+**Lisätty** (ei uusia sääntöjä)
+
+- Lukuohje sivun alkuun: mitä sivu on ja miten toimitaan, kun se ei sano
+  jotain.
+- Reunaraidan kohdalle selvityksen (`study.md`) havainto: raita syntyy, kun
+  tarvitaan korostettu laatikko, ja sitä on vanhassa koodissa ja
+  kierroksissa, jotka eivät ole malleja.
+- Viite testiin `web/tests/control-spacing.ts`, joka mittaa painikkeiden
+  välit ja poiston etäisyyden. Reunaraidan testiä ei ole vielä, joten sääntö
+  on yhä kokonaan proosana.
+
+**Tarkistus:** vanhan ja uuden tiedoston koodinimet, lainatut
+käyttöliittymätekstit ja luvut verrattiin koneellisesti; uudesta puuttuvat
+vain päiväykset ja kierrospolut. Faktantarkistuksen 1.12. korjaamat väitteet
+ovat ennallaan. `validate-project-view.py`, `git diff --check` ja
+Markdown-linkkien tarkistus menivät läpi. Review: oma diff-luku; muutos on
+yksi ohjetiedosto, joten riippumatonta `/llm-review`tä ei ajettu.
+
+### Decisions for later review (erä 1)
+
+- **Kierrosviitteet pois myös kolmelta vielä olemassa olevalta
+  kierrokselta.** Vaihtoehto oli jättää ne linkeiksi. Kierrokset poistuvat
+  karsinnassa, ja vedokset ovat sivun viite.
+- **Kaksi perustelua on omaa päättelyäni,** ei Jarin kirjattua sanaa:
+  rooli ratkaisee koon, "jolloin sama toiminto on samankokoinen
+  kaikkialla", ja varoitusta ei voi sulkea, "koska se kuvaa tilaa eikä
+  tapahtumaa". Jos ne ovat vääriä, lauseet voi poistaa sääntöä muuttamatta.
+- **"Kun sivu ei sano jotain" -lause** tiivistää sivun omat periaatteet
+  (hiljainen oletus, tila sellaisena kuin host sen tietää); se on
+  lukuohje, ei uusi sääntö.
+- **Kokeilu-merkinnät säilyivät** (taustatyö merkissä, ajastettu herätys),
+  koska en voinut tästä erästä varmistaa, ovatko ne jo vakioita.
