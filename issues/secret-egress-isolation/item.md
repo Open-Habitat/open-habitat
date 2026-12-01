@@ -1,9 +1,9 @@
 ---
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 type: task
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: conductor
 provenance_detail: Jari 1.12.2026, conductor conversation
