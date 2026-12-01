@@ -353,32 +353,6 @@
 .ah-preview-table thead .ah-preview-line {
   z-index: 2;
 }
-/* A picture on a checkerboard, so transparency shows in both themes. */
-.ah-preview-image {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--ah-s2);
-  margin: 0;
-  padding: var(--ah-s5) var(--ah-s4);
-}
-.ah-preview-checker {
-  max-width: 100%;
-  padding: var(--ah-s3);
-  border: 1px solid var(--ah-line);
-  border-radius: var(--ah-r-md);
-  background:
-    repeating-conic-gradient(var(--ah-sunken) 0 25%, var(--ah-surface) 0 50%) 0
-    0 / 16px 16px;
-}
-.ah-preview-image img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-.ah-browser-preview[data-kind="image"] > .ah-preview-caption {
-  padding: var(--ah-s4);
-}
 /* A page fills the view below the line that says what does not work. */
 .ah-browser-preview[data-kind="page"] {
   display: flex;

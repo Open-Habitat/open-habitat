@@ -147,6 +147,52 @@ export const readEditorFile = (
   path: string,
   signal?: AbortSignal,
 ) => read("file", workspace, path, signal) as Promise<EditorDocument>;
+export const isRasterImage = (path: string) =>
+  /\.(png|jpe?g|gif|webp|avif)$/i.test(path);
+
+export async function readEditorImage(
+  workspace: string,
+  path: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  if (!validPath(path)) throw new EditorReadError("unavailable");
+  const response = await fetch(
+    `${prefix}image?${new URLSearchParams({ workspace_id: workspace, path })}`,
+    {
+      credentials: "same-origin",
+      cache: "no-store",
+      signal,
+    },
+  );
+  if (!response.ok)
+    throw new EditorReadError(
+      response.status === 413
+        ? "too_large"
+        : response.status === 415
+          ? "unsupported"
+          : "unavailable",
+    );
+  const type = response.headers.get("content-type") ?? "";
+  if (!/^image\/(png|jpeg|gif|webp|avif)$/.test(type) || !response.body)
+    throw new EditorReadError("unsupported");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 32 * 1024 * 1024) throw new EditorReadError("too_large");
+      chunks.push(new Uint8Array(value));
+    }
+    return new Blob(chunks, { type });
+  } finally {
+    await reader.cancel();
+    reader.releaseLock();
+  }
+}
+
 export const listEditorFiles = (
   workspace: string,
   path: string,

@@ -683,6 +683,7 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="start-page-preview"] .ah-start-goal',
   },
   D13: { kind: "panel", sel: '[data-testid="preview-goal-guides"]' },
+  D14: { kind: "once", sel: '[data-testid="image-size-toggle"]' },
   D08: { kind: "info", sel: '.ah-browser-document > p[role="status"]' },
   W01: { kind: "info", sel: '[data-testid="worker-band"]' },
   W02: { kind: "nav", sel: '[data-testid="parent-top"]' },

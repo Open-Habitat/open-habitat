@@ -35,8 +35,10 @@ import {
 import {
   type EditorDocument,
   EditorReadError,
+  isRasterImage,
   listEditorFiles,
   readEditorFile,
+  readEditorImage,
   saveEditorFile,
 } from "./editorFiles";
 import { keepsEditor } from "./editorRoute";
@@ -118,6 +120,7 @@ export default function BrowserDocument({
   onLeaveSaved?: (save: LeaveSave) => void;
 }) {
   const [doc, setDoc] = useState<EditorDocument>();
+  const [image, setImage] = useState<{ path: string; blob: Blob }>();
   const [content, setContent] = useState("");
   const [revision, setRevision] = useState(0);
   const [selection, setSelection] = useState<FileRef>();
@@ -145,6 +148,7 @@ export default function BrowserDocument({
   const deferred = useRef<{ claim?: Claim } | undefined>(undefined);
   const dirty = !!doc && doc.content !== content;
   const current = useRef({
+    image,
     doc,
     content,
     dirty,
@@ -152,7 +156,15 @@ export default function BrowserDocument({
     saveBlocked,
     loading,
   });
-  current.current = { doc, content, dirty, saving, saveBlocked, loading };
+  current.current = {
+    image,
+    doc,
+    content,
+    dirty,
+    saving,
+    saveBlocked,
+    loading,
+  };
   const setPending = (next?: Pending) => {
     pendingRef.current = next;
     setPendingState(next);
@@ -161,12 +173,13 @@ export default function BrowserDocument({
     writtenRef.current = next;
     setWrittenState(next);
   };
-  const adopt = useCallback((next: EditorDocument) => {
+  const adopt = useCallback((next: EditorDocument | undefined) => {
     current.current.doc = next;
     setDoc(next);
   }, []);
   const abort = useRef(new AbortController());
   const generation = useRef(0);
+  const reading = useRef<AbortController | undefined>(undefined);
   const [asking, setAsking] = useState<string>();
   const answer = useRef<((discard: boolean) => void) | undefined>(undefined);
   useLayoutEffect(() => {
@@ -327,13 +340,30 @@ export default function BrowserDocument({
       // Do not save or replace the current buffer until the candidate was
       // read safely.
       const token = ++generation.current;
+      reading.current?.abort();
+      const candidate = new AbortController();
+      reading.current = candidate;
+      const signal = AbortSignal.any([abort.current.signal, candidate.signal]);
+      let imageRead = isRasterImage(target.path);
       setLoading(true);
       try {
-        const next = await readEditorFile(
-          workspace,
-          target.path,
-          abort.current.signal,
-        );
+        let picture: Blob | undefined;
+        if (imageRead) {
+          try {
+            picture = await readEditorImage(workspace, target.path, signal);
+          } catch (error) {
+            // An image extension can name an LFS pointer or a text placeholder.
+            if (
+              !(error instanceof EditorReadError) ||
+              error.code !== "unsupported"
+            )
+              throw error;
+            imageRead = false;
+          }
+        }
+        const next = picture
+          ? undefined
+          : await readEditorFile(workspace, target.path, signal);
         if (abort.current.signal.aborted || token !== generation.current)
           return false;
         // Opening another file saves the text, also what was typed during
@@ -344,15 +374,16 @@ export default function BrowserDocument({
             return false;
         }
         // Reveal only the explicit target's ancestors, never scan recursively.
-        const parts = next.path.split("/");
+        const parts = target.path.split("/");
         for (let i = 1; i < parts.length; i++)
           void loadDirectory(parts.slice(0, i).join("/"));
         forget();
         adopt(next);
-        setContent(next.content);
+        setImage(picture ? { path: target.path, blob: picture } : undefined);
+        setContent(next?.content ?? "");
         setRevision((n) => n + 1);
         setSelection(target);
-        setReveal({ path: next.path });
+        setReveal({ path: target.path });
         setProblem(undefined);
         setSaveBlocked(false);
         if (window.innerWidth <= 800) setPicker(false);
@@ -363,11 +394,14 @@ export default function BrowserDocument({
             error instanceof EditorReadError && error.code === "unsupported"
               ? txt.unsupported
               : error instanceof EditorReadError && error.code === "too_large"
-                ? txt.tooLarge
+                ? imageRead
+                  ? txt.imageTooLarge
+                  : txt.tooLarge
                 : txt.unreadable,
           );
         return false;
       } finally {
+        if (reading.current === candidate) reading.current = undefined;
         if (token === generation.current) setLoading(false);
       }
     },
@@ -469,7 +503,12 @@ export default function BrowserDocument({
     checking.current = checking.current
       .then(async () => {
         const state = current.current;
-        if (!state.doc || state.loading) return;
+        if (state.loading) return;
+        if (state.image) {
+          await open({ path: state.image.path });
+          return;
+        }
+        if (!state.doc) return;
         if (state.saving) {
           deferred.current = {
             claim: claim ?? deferred.current?.claim,
@@ -513,8 +552,9 @@ export default function BrowserDocument({
   });
   const observe = (report: ToolReport) => {
     const state = current.current;
-    if (!state.doc || report.workspace !== workspace) return;
-    const bearing = attribution(report, state.doc.path);
+    const path = state.image?.path ?? state.doc?.path;
+    if (!path || report.workspace !== workspace) return;
+    const bearing = attribution(report, path);
     if (bearing === "other") return;
     check(
       bearing === "agent"
@@ -694,6 +734,7 @@ export default function BrowserDocument({
   return (
     <>
       <BrowserEditor
+        image={image}
         workspace={doc?.workspace_id ?? workspace}
         csrf={csrf}
         toolbarActions={toolbarActions}
@@ -731,7 +772,8 @@ export default function BrowserDocument({
         }}
         onSave={() => void save()}
         onReload={() => {
-          if (doc) void open({ path: doc.path });
+          const path = image?.path ?? doc?.path;
+          if (path) void open({ path });
         }}
         onImportNow={() => void importNow()}
         onUndoImport={() => mergeApi.current?.undo()}

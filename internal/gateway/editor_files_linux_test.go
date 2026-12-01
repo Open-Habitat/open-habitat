@@ -63,7 +63,19 @@ func TestEditorFilesRelayIsSessionBoundAndLimited(t *testing.T) {
 	if s := call("GET", p+"?workspace_id=other&path=x", "", "", ""); s != 200 {
 		t.Fatal(s)
 	}
-	if calls != 2 {
+	if s := call("GET", editorFilesPrefix+"image?workspace_id=other&path=picture.png", "", "", ""); s != 200 {
+		t.Fatal(s)
+	}
+	if s := call("PUT", editorFilesPrefix+"image", "{}", "token", "https://host.test"); s != 400 {
+		t.Fatal(s)
+	}
+	r := httptest.NewRequest("GET", "https://host.test"+editorFilesPrefix+"image?workspace_id=other&path=picture.png", nil)
+	w := httptest.NewRecorder()
+	host.ServeHTTP(w, r)
+	if w.Code != 401 {
+		t.Fatal("unauthenticated image read", w.Code)
+	}
+	if calls != 3 {
 		t.Fatal("rejected request reached daemon", calls)
 	}
 }

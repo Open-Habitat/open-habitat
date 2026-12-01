@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type EditorDocument,
   readEditorFile,
+  readEditorImage,
   saveEditorFile,
   validEditorText,
 } from "./editorFiles";
@@ -29,6 +30,35 @@ const reply = (value: unknown, status = 200) =>
     headers: { "Content-Type": "application/json" },
   });
 describe("editor text and HTTP boundary", () => {
+  it("refuses active content and bounds image bodies even without Content-Length", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    for (const type of [
+      "text/html",
+      "image/svg+xml",
+      "application/octet-stream",
+    ]) {
+      fetch.mockResolvedValueOnce(
+        new Response("unsafe", { headers: { "Content-Type": type } }),
+      );
+      await expect(
+        readEditorImage(document.workspace_id, "picture.png"),
+      ).rejects.toThrow();
+    }
+    fetch.mockResolvedValueOnce(
+      new Response(new Uint8Array(32 * 1024 * 1024 + 1), {
+        headers: { "Content-Type": "image/png" },
+      }),
+    );
+    await expect(
+      readEditorImage(document.workspace_id, "picture.png"),
+    ).rejects.toMatchObject({ code: "too_large" });
+    fetch.mockClear();
+    await expect(
+      readEditorImage(document.workspace_id, "../picture.png"),
+    ).rejects.toThrow();
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("refuses lone surrogates and control encodings before writing, not legitimate replacement characters", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);

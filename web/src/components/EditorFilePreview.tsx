@@ -2,11 +2,12 @@
 // editor, loaded with the first such preview. Each shows the buffer as data:
 // nothing in the file runs, and nothing it names is fetched.
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { frameCSP, inertMarkup } from "../app/documentPreview";
 import { useText } from "../i18n";
 import { editorFilePreviewText } from "../text/editorFilePreview";
 import { readTable } from "./csvTable";
+import { ImageViewer } from "./ImageViewer";
 import { YamlPreview } from "./YamlPreview";
 
 /** Rows past this are left out, and the caption says so: the editor opens
@@ -86,33 +87,7 @@ export function ImagePreview({ text, name }: { text: string; name: string }) {
     () => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`,
     [text],
   );
-  const t = useText(editorFilePreviewText);
-  const [size, setSize] = useState<{ url: string; w: number; h: number }>();
-  const [failed, setFailed] = useState<string>();
-  useEffect(() => {
-    const probe = new Image();
-    probe.onload = () =>
-      setSize({ url, w: probe.naturalWidth, h: probe.naturalHeight });
-    probe.onerror = () => setFailed(url);
-    probe.src = url;
-  }, [url]);
-  if (failed === url)
-    return (
-      <p className="ah-preview-caption" data-testid="editor-preview-failed">
-        {t.notSvg}
-      </p>
-    );
-  return (
-    <figure className="ah-preview-image">
-      <div className="ah-preview-checker">
-        <img src={url} alt={name} data-testid="editor-preview-image" />
-      </div>
-      <figcaption className="ah-preview-caption">
-        {size?.url === url && size.w ? `${size.w} × ${size.h} · ` : ""}
-        {t.checker}
-      </figcaption>
-    </figure>
-  );
+  return <ImageViewer key={url} src={url} name={name} />;
 }
 
 /** An HTML file as a self-contained page for a sandboxed frame, made inert

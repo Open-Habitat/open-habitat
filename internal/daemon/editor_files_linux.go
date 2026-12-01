@@ -496,7 +496,7 @@ func (c *ConversationController) EditorFiles() http.Handler {
 			return
 		}
 		op := strings.TrimPrefix(r.URL.Path, EditorFilesPrefix)
-		if r.URL.Path != EditorFilesPrefix+op || r.URL.EscapedPath() != r.URL.Path || op != "file" && op != "list" && op != "stat" {
+		if r.URL.Path != EditorFilesPrefix+op || r.URL.EscapedPath() != r.URL.Path || op != "file" && op != "list" && op != "stat" && op != "image" {
 			fail(fileError(400, "invalid_request"))
 			return
 		}
@@ -538,7 +538,7 @@ func (c *ConversationController) EditorFiles() http.Handler {
 			in.Workspace = q.Get("workspace_id")
 			in.Path = q.Get("path")
 		}
-		if !idPattern.MatchString(in.Workspace) || !validEditorPath(in.Path, op != "file") {
+		if !idPattern.MatchString(in.Workspace) || !validEditorPath(in.Path, op == "list" || op == "stat") {
 			fail(fileError(400, "invalid_request"))
 			return
 		}
@@ -578,6 +578,22 @@ func (c *ConversationController) EditorFiles() http.Handler {
 		}
 		result := map[string]any{"schema_version": 1, "workspace_id": in.Workspace, "path": in.Path}
 		switch op {
+		case "image":
+			raw, mime, err := editorImage(int(ws.Fd()), in.Path, uint32(c.cfg.UID))
+			if err != nil {
+				fail(err)
+				return
+			}
+			if !c.editorAdmitted(ws, cwd) {
+				fail(fileError(503, "file_busy"))
+				return
+			}
+			w.Header().Set("Content-Type", mime)
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+			w.Header().Set("Content-Length", strconv.Itoa(len(raw)))
+			_, _ = w.Write(raw)
+			return
 		case "file":
 			var o *editorObservation
 			if save {

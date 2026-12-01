@@ -20,6 +20,7 @@ import {
   EditorReadError,
   listEditorFiles,
   readEditorFile,
+  readEditorImage,
   saveEditorFile,
 } from "./editorFiles";
 
@@ -50,6 +51,7 @@ vi.mock("./editorFiles", async (original) => ({
     size_bytes: 4,
     mode: 384,
   }),
+  readEditorImage: vi.fn(),
   saveEditorFile: vi.fn(),
 }));
 afterEach(() => {
@@ -213,6 +215,114 @@ it("opening another file saves the current text after the new one was read", asy
   expect(model.dirty).toBe(false);
 });
 
+it("saves dirty text before showing a read-only image, then returns to text", async () => {
+  const { ref, left } = await openOnRoute();
+  act(() => change("dirty text"));
+  vi.mocked(readEditorImage).mockResolvedValueOnce(
+    new Blob(["pixels"], { type: "image/png" }),
+  );
+  vi.mocked(saveEditorFile).mockImplementationOnce(async (doc, content) => ({
+    kind: "ok",
+    document: { ...doc, content, version: `sha256:v1:${"b".repeat(64)}` },
+  }));
+  await act(async () => {
+    expect(await ref.current?.open({ path: "photo.png" })).toBe(true);
+  });
+  expect(saveEditorFile).toHaveBeenCalledTimes(1);
+  expect(left).toHaveLength(1);
+  expect(model.image?.path).toBe("photo.png");
+  expect(model.document).toBeUndefined();
+  expect(model.dirty).toBe(false);
+  const refreshed = new Blob(["new pixels"], { type: "image/png" });
+  vi.mocked(readEditorImage).mockResolvedValueOnce(refreshed);
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await waitFor(() => expect(model.image?.blob).toBe(refreshed));
+  expect(saveEditorFile).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    await ref.current?.open({ path: "text.txt" });
+  });
+  expect(model.image).toBeUndefined();
+  expect(model.document?.path).toBe("text.txt");
+});
+
+it("keeps dirty text instead of the image when the person keeps a refused save", async () => {
+  const { ref } = await openOnRoute();
+  act(() => change("dirty text"));
+  vi.mocked(readEditorImage).mockResolvedValueOnce(
+    new Blob(["pixels"], { type: "image/png" }),
+  );
+  vi.mocked(saveEditorFile).mockResolvedValueOnce({
+    kind: "refused",
+    status: 403,
+    code: "file_denied",
+  });
+  let opening: Promise<boolean> | undefined;
+  await act(async () => {
+    opening = ref.current?.open({ path: "photo.png" });
+  });
+  await screen.findByTestId("unsaved-dialog");
+  await act(async () => {
+    fireEvent.click(screen.getByTestId("unsaved-keep"));
+  });
+  expect(await opening).toBe(false);
+  expect(model.image).toBeUndefined();
+  expect(model.document?.path).toBe("text.txt");
+  expect(model.dirty).toBe(true);
+});
+
+it("cancels superseded image reads and discards late results", async () => {
+  const { ref } = await openOnRoute();
+  let finish: (blob: Blob) => void = () => {};
+  let signal: AbortSignal | undefined;
+  vi.mocked(readEditorImage).mockImplementationOnce(
+    (_workspace, _path, abort) => {
+      signal = abort;
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    },
+  );
+  let opening: Promise<boolean> | undefined;
+  await act(async () => {
+    opening = ref.current?.open({ path: "photo.png" });
+  });
+  await act(async () => {
+    await ref.current?.open({ path: "text.txt" });
+  });
+  expect(signal?.aborted).toBe(true);
+  await act(async () => {
+    finish(new Blob(["late pixels"]));
+    expect(await opening).toBe(false);
+  });
+  expect(model.document?.path).toBe("text.txt");
+  expect(model.image).toBeUndefined();
+});
+
+it("opens an image-named text placeholder without masking other image read failures", async () => {
+  const { ref } = await openOnRoute();
+  vi.mocked(readEditorImage).mockRejectedValueOnce(
+    new EditorReadError("unsupported"),
+  );
+  await act(async () => {
+    expect(await ref.current?.open({ path: "pointer.png" })).toBe(true);
+  });
+  expect(readEditorFile).toHaveBeenLastCalledWith(
+    "ws_example123",
+    "pointer.png",
+    expect.any(AbortSignal),
+  );
+  const reads = vi.mocked(readEditorFile).mock.calls.length;
+  vi.mocked(readEditorImage).mockRejectedValueOnce(
+    new EditorReadError("unavailable"),
+  );
+  await act(async () => {
+    expect(await ref.current?.open({ path: "photo.png" })).toBe(false);
+  });
+  expect(readEditorFile).toHaveBeenCalledTimes(reads);
+});
+
 it("asks with Habitat's own window only when the save on leaving fails", async () => {
   const { router, left } = await openOnRoute();
   act(() => change("dirty text"));
@@ -271,12 +381,17 @@ it.each(["codemirror6"] as const)(
       await ref.current?.open({ path: "text.txt" });
     });
     act(() => change("unsaved text"));
+    vi.mocked(readEditorImage).mockRejectedValueOnce(
+      new EditorReadError("unsupported"),
+    );
     vi.mocked(readEditorFile).mockRejectedValueOnce(
       new EditorReadError("unsupported"),
     );
     await act(async () => {
       expect(await ref.current?.open({ path: "image.png" })).toBe(false);
     });
+    expect(readEditorImage).toHaveBeenCalledTimes(1);
+    expect(readEditorFile).toHaveBeenCalledTimes(2);
     expect(model.document?.path).toBe("text.txt");
     expect(model.dirty).toBe(true);
     // A file that cannot be opened is no reason to write the current one.
