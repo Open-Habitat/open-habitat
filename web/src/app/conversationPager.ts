@@ -1,5 +1,6 @@
 import { type HistoryPage, readHistory } from "./history";
 import type { ProcessEvent } from "./processes";
+import { readFetch } from "./transportFailure";
 
 /** Messages per page: the person's prompts and the agent's visible replies.
  * Tool steps between them come along without counting, so even a tool-heavy
@@ -75,7 +76,7 @@ export class ConversationPager {
           ? held
           : undefined;
       if (conditional) query.set("if_revision", conditional.native_revision);
-      const response = await fetch(
+      const response = await readFetch(
         `/api/v1/agents/${encodeURIComponent(id).replace("%3A", ":")}/history?${query}`,
         {
           credentials: "same-origin",

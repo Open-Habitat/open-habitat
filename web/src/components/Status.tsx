@@ -214,18 +214,22 @@ export function ConnectionBanner({
   // It is not a connectivity failure and does not need a page-wide warning.
   if (state === "online") return null;
   const visibleState = state;
+  const interrupted = {
+    title: txt.interrupted,
+    detail: txt.interruptedDetail(lastConfirmedAt || undefined),
+    tone: "neutral" as WarningTone,
+  };
   const copy: Record<
     Exclude<ConnectionState, "online">,
     { title: string; detail: string; tone: WarningTone }
   > = {
     loading: { ...txt.connection.loading, tone: "progress" },
-    connecting: { ...txt.connection.connecting, tone: "progress" },
-    reconnecting: { ...txt.connection.reconnecting, tone: "progress" },
-    stale: {
-      title: txt.connection.stale.title,
-      detail: txt.staleDetail(lastConfirmedAt || undefined),
-      tone: "neutral",
-    },
+    // A lost connection, a reconnect attempt and a stale snapshot are one
+    // problem to the person: the same calm words and tone in each, so a
+    // flaky network that moves between them shows one steady notice.
+    connecting: interrupted,
+    reconnecting: interrupted,
+    stale: interrupted,
     "resnapshot-required": {
       ...txt.connection["resnapshot-required"],
       tone: "neutral",
@@ -248,12 +252,24 @@ export function ConnectionBanner({
   const value = copy[visibleState as Exclude<ConnectionState, "online">];
   return (
     <WarningBanner
-      data-testid={`connection-${visibleState}`}
+      data-testid={
+        // One element for the one problem: it keeps its identity as the
+        // connection moves between down, retrying and stale (data-state).
+        value === interrupted
+          ? "connection-interrupted"
+          : `connection-${visibleState}`
+      }
       data-state={state}
       tone={value.tone}
       placement="page"
       title={value.title}
-      short={visibleState === "stale" ? txt.lastConfirmed : undefined}
+      short={
+        visibleState === "stale" ||
+        visibleState === "reconnecting" ||
+        visibleState === "connecting"
+          ? txt.lastConfirmed
+          : undefined
+      }
       actions={
         visibleState === "version-changed" || visibleState === "part-failed" ? (
           onReload ? (

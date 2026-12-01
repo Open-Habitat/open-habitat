@@ -98,6 +98,7 @@ export function useConversationActions({
   sendObservation,
   problem,
   serverUnavailable,
+  connectionQuiet = false,
   alive,
   generation,
   submittedKey,
@@ -135,6 +136,8 @@ export function useConversationActions({
   sendObservation?: Observation;
   problem: string;
   serverUnavailable: boolean;
+  /** An outage episode is open (connectionNotice.ts). */
+  connectionQuiet?: boolean;
   alive: RefObject<boolean>;
   generation: RefObject<number>;
   submittedKey: string;
@@ -632,8 +635,11 @@ export function useConversationActions({
           {receipt}
         </WarningBanner>
       ) : null}
+      {/* During an outage a read that got no answer is the connection's
+          problem, which its banner says (connectionNotice.ts); the read is
+          retried by itself. A reply the view could not use still shows. */}
       {problem &&
-      (!serverUnavailable ||
+      (!(serverUnavailable || connectionQuiet) ||
         !inEitherLanguage(problem, (l) => [
           useConversationText[l].disconnected,
         ])) ? (

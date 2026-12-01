@@ -222,6 +222,16 @@ Keskustelussa varoitus on kirjoituskentän yllä kentän levyisenä, muissa
 näkymissä yläreunan nauhana. Varoitusta ei voi sulkea, koska se kuvaa tilaa
 eikä tapahtumaa: se poistuu itsestään, kun tila korjaantuu.
 
+Yksi ongelma, yksi ilmoitus. Kun yhteys palvelimeen on poikki, sen kertoo vain
+yläreunan yhteysilmoitus, samoin sanoin ja samalla sävyllä, yritettiinpä
+yhteyttä parhaillaan uudelleen tai ei. Lyhyt katko ei näytä mitään: ilmoitus
+odottaa muutaman sekunnin ja pysyy hetken yhteyden palattua, jotta pätkivä
+verkko näyttää yhden pysyvän ilmoituksen eikä vilkkuvaa sarjaa. Siitä
+seuraavat ilmoitukset (tila epävarma, historiaa ei saada, lähetyksen tulos,
+tapahtumia jäi väliin) odottavat, kunnes yhteys on palannut ja näkymä on
+lukenut tilan uudelleen; ne näkyvät vain, jos ongelma jää silloin voimaan
+erillisenä. Kirjoittamisen esto ei odota, ja luonnos pysyy kentässä.
+
 ## Sovelluskehys
 
 ### Etusivu

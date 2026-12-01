@@ -1,7 +1,14 @@
 // Closed fields only: never log URLs with query strings, cursors, identities,
 // response bodies or exception text. Console lifetime follows the browser tab.
 type Diagnostic =
-  | { event: "manual-retry" | "retry-stopped" | "recover" | "revive" }
+  | {
+      event:
+        | "manual-retry"
+        | "retry-stopped"
+        | "recover"
+        | "revive"
+        | "suspect";
+    }
   | {
       event: "stream";
       outcome: "connecting" | "open" | "error" | "timeout" | "silent";

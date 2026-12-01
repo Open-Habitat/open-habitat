@@ -359,6 +359,7 @@ function BrowserConversationContent({
   store,
   journalOffline,
   serverUnavailable,
+  connectionQuiet = false,
   recoverySnapshot,
   onStatusEvent,
   csrf,
@@ -404,6 +405,11 @@ function BrowserConversationContent({
   store: ConversationStore;
   journalOffline: boolean;
   serverUnavailable: boolean;
+  /** An outage episode is open (connectionNotice.ts): the frame's
+   * connection banner owns it, so the notices that follow from it (state
+   * uncertain, history not read, event gap, send outcome) stay quiet until
+   * the view has recovered. Writes are guarded by the other two props. */
+  connectionQuiet?: boolean;
   recoverySnapshot?: Snapshot;
   onStatusEvent: (
     listener: (
@@ -505,12 +511,14 @@ function BrowserConversationContent({
   // A journal invalidation starts a status re-read, not an outage. Writes
   // remain blocked by statusStale immediately; only its warning waits for
   // the read so a normal first send does not flash an outage card.
+  // During an outage the connection banner says it; these wait for the
+  // recovery reads after it rather than appearing as it ends.
   const visibleStatusStale = useSettledWarning(
-    statusStale,
+    statusStale && !connectionQuiet,
     `${identity}/${id ?? ""}`,
   );
   const visibleHistoryError = useSettledWarning(
-    historyError,
+    historyError && !connectionQuiet,
     `${identity}/${id ?? ""}`,
   );
   // Missed events start a native re-read at once (conversationStore). A new
@@ -519,13 +527,13 @@ function BrowserConversationContent({
   // notice waits for the read, as the stale-status warning does.
   const missedEvents = showMissedEvents(!!live?.missed, current);
   const visibleMissedEvents = useSettledWarning(
-    missedEvents,
+    missedEvents && !connectionQuiet,
     `${identity}/${id ?? ""}`,
   );
   // The card waits for the quiet re-read (useConversation): a refusal it
   // fixes is never shown. A cut record is shown at once.
   const historyCard = useSettledWarning(
-    historyError,
+    historyError && !connectionQuiet,
     `${identity}/${id ?? ""}`,
     historyCut ? 800 : historyCardDelay,
   );
@@ -576,12 +584,13 @@ function BrowserConversationContent({
     setRecheck(undefined);
   }, [sendObservation?.command]);
   const visibleRecovery = useSettledWarning(
-    !!(
-      (ambiguous && !busy && sendObservation?.state !== "pending") ||
-      current?.state === "uncertain" ||
-      historyError ||
-      (continuation && !["ready", "pending"].includes(continuation))
-    ),
+    !connectionQuiet &&
+      !!(
+        (ambiguous && !busy && sendObservation?.state !== "pending") ||
+        current?.state === "uncertain" ||
+        historyError ||
+        (continuation && !["ready", "pending"].includes(continuation))
+      ),
     `${identity}/${id ?? ""}`,
   );
   const nativeSettings = latestSettings(entries);
@@ -1103,6 +1112,7 @@ function BrowserConversationContent({
     sendObservation,
     problem,
     serverUnavailable,
+    connectionQuiet,
     alive,
     generation,
     submittedKey,
@@ -1274,7 +1284,7 @@ function BrowserConversationContent({
         ? txt.archiveUnknown
         : modelBlocked
           ? txt.chooseOtherModel
-          : serverUnavailable
+          : serverUnavailable || (connectionQuiet && statusStale)
             ? txt.serverLost
             : statusStale
               ? txt.statusStale
@@ -3708,7 +3718,9 @@ function BrowserConversationContent({
             {compactionState ? (
               <CompactionNotice notice={compactionState} />
             ) : null}
-            {(!current?.pending_question || statusStale) && questionOutcome ? (
+            {connectionQuiet ? null : (!current?.pending_question ||
+                statusStale) &&
+              questionOutcome ? (
               <WarningBanner subject="question" tone="neutral">
                 {questionOutcome === "stale"
                   ? txt.questionStale
@@ -3733,7 +3745,8 @@ function BrowserConversationContent({
               <WorkingProgress state="uncertain" events={events} />
             ) : null}
             {(visibleStatusStale || (statusStale && !!unknownSend)) &&
-            !serverUnavailable ? (
+            !serverUnavailable &&
+            !connectionQuiet ? (
               <WarningBanner
                 data-testid="conversation-stale"
                 title={txt.stale}
@@ -3756,15 +3769,6 @@ function BrowserConversationContent({
                 }
               >
                 {txt.staleDetail}
-              </WarningBanner>
-            ) : null}
-            {journalOffline && !statusStale && !serverUnavailable ? (
-              <WarningBanner
-                subject="connection"
-                title={txt.journalLost}
-                tone="neutral"
-              >
-                {txt.journalLostDetail}
               </WarningBanner>
             ) : null}
             {!statusStale && !serverUnavailable && visibleMissedEvents ? (
@@ -3883,7 +3887,9 @@ function BrowserConversationContent({
                     />
                   ) : null}
                 </div>
-                {!statusStale && historyCard && historyCut ? (
+                {connectionQuiet ? null : !statusStale &&
+                  historyCard &&
+                  historyCut ? (
                   <div className="ah-status-check">
                     <WarningBanner
                       data-testid="history-unavailable"
@@ -4003,7 +4009,7 @@ function BrowserConversationContent({
                       {titleError}
                     </WarningBanner>
                   ) : null}
-                  {statusStale ? null : notices}
+                  {statusStale || connectionQuiet ? null : notices}
                   {held.notice ? (
                     <WarningBanner
                       data-testid="held-message-notice"

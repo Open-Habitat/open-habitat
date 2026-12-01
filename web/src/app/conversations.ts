@@ -23,6 +23,7 @@ import {
   writeOutcome,
 } from "./mutations";
 import type { TurnMark } from "./snapshot";
+import { readFetch } from "./transportFailure";
 
 /** What a message answers (reply-to-message, experimental): an agent
  * message's or an offer notice's native entry, and for an offer optionally
@@ -312,7 +313,7 @@ async function request(
     if (!command || !csrf) throw new Error("unknown write");
     response = await jsonWrite(command, path, body, csrf, { signal });
   } else
-    response = await fetch(path, {
+    response = await readFetch(path, {
       credentials: "same-origin",
       cache: "no-store",
       signal,

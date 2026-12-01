@@ -599,6 +599,27 @@ export class ConversationJournal {
     this.timer = undefined;
   }
   /**
+   * A read failed without an answer from the host while the stream looks
+   * open: on a flaky network it often stays so while everything else fails.
+   * Check it as a dropped stream is checked, one probe at a time; a stream
+   * still connecting has its own watchdog. Whether a check started.
+   */
+  suspect(): boolean {
+    const source = this.source;
+    if (
+      this.stopped ||
+      this.recovering ||
+      this.offline ||
+      this.probe ||
+      !source ||
+      source !== this.openSource
+    )
+      return false;
+    reconnectDiagnostic({ event: "suspect" });
+    source.onerror?.(new Event("error"));
+    return true;
+  }
+  /**
    * The network returned or the machine woke: a stream that looks open may be
    * dead without an error. Reopen it now at the validated cursor.
    */

@@ -2257,7 +2257,11 @@ test("@browser-conversation restart replaces an in-place running turn with nativ
     );
     await page.getByTestId("snapshot-refresh").click();
     await snapshotRead;
-    await expect(page.getByTestId("conversation-stale")).toBeVisible();
+    // The event stream is down: the connection banner is the one notice.
+    await expect(
+      page.locator('[data-testid^="connection-"][data-state]'),
+    ).toBeVisible();
+    await expect(page.getByTestId("conversation-stale")).toHaveCount(0);
     await expect(page).toHaveURL(/conversation=pi:/);
     releaseStatus();
     await expect(page).toHaveURL(/\/agents\/pi:/);

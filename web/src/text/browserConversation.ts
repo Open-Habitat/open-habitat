@@ -93,9 +93,6 @@ const fi = {
   staleDetail:
     "Näytetään viimeisin tunnettu historia. Tarkista tila ennen ohjaamista.",
   check: "Tarkista tila",
-  journalLost: "Tapahtumayhteys katkesi",
-  journalLostDetail:
-    "Tila ja natiivi historia tarkistetaan uudelleen. Viestiä ei lähetetä uudelleen.",
   missed: "Tapahtumia jäi väliin",
   missedDetail:
     "Live-tapahtumien häntä ei ole täydellinen. Tarkista natiivi historia.",
@@ -241,9 +238,6 @@ export const browserConversationText = catalog(fi, {
   staleDetail:
     "Showing the last known history. Check the status before steering the agent.",
   check: "Check status",
-  journalLost: "The event stream was lost",
-  journalLostDetail:
-    "The status and native history are being checked again. The message is not resent.",
   missed: "Some events were missed",
   missedDetail:
     "The tail of the live events is incomplete. Check the native history.",

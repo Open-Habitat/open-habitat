@@ -3,11 +3,12 @@ created: 2026-12-01
 updated: 2026-12-01
 type: bug
 reporter: jari
-status: open
+status: fixed
 priority: normal
 provenance: conductor
 provenance_detail: Jari's report 1.12.2026
 lane: unlaned
+closed: 2026-12-01
 ---
 
 # Conversation view flashes connection, state and history notices
@@ -31,3 +32,9 @@ conversation that collected this.
 ### 2026-12-01T12:36:46Z · @jari
 
 (via conductor) Jari 1.12.2026: the trigger was a flaky Wi-Fi on his side, not the servers. The product problem: one network outage shows 3-4 different notices at once about the same thing, flashing as the connection comes and goes.
+
+## Resolution
+
+### 2026-12-01T13:12:52Z · @issuectl
+
+One outage shows one calm connection notice after a short grace; dependent conversation notices wait for recovery. Notice map and rule in result.md.

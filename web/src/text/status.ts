@@ -10,16 +10,6 @@ const fi = {
       title: "Ladataan palvelimen tilaa",
       detail: "Haetaan tuoreita tietoja…",
     },
-    connecting: {
-      title: "Yhdistetään…",
-      detail: "Tarkistetaan palvelimen tila ja avataan tapahtumayhteys.",
-    },
-    reconnecting: {
-      title: "Yhteys katkesi",
-      detail:
-        "Yritetään yhdistää uudelleen. Viimeisintä viestiä ei lähetetä toistamiseen.",
-    },
-    stale: { title: "Yhteys katkesi · tiedot voivat olla vanhoja", detail: "" },
     "resnapshot-required": {
       title: "Tiedot on tarkistettava uudelleen",
       detail:
@@ -47,8 +37,12 @@ const fi = {
       detail: "Yhteys toimii, mutta työtilojen muokkaus ei ole käytettävissä.",
     },
   } as Record<string, { title: string; detail: string }>,
-  staleDetail: (at?: string) =>
-    `${at ? `Näet klo ${at} vahvistetut tiedot.` : "Näet viimeksi vahvistetut tiedot."} Kirjoittavat toiminnot odottavat yhteyttä; luonnos ja lukukohta säilyvät.`,
+  // One steady notice for a connection that is down, reconnecting or
+  // retrying: the words do not change between attempts, so a flaky network
+  // does not make the banner flicker (components/Status.tsx).
+  interrupted: "Yhteys palvelimeen on poikki",
+  interruptedDetail: (at?: string) =>
+    `Yhdistetään uudelleen itsestään. ${at ? `Näet klo ${at} vahvistetut tiedot.` : "Näet viimeksi vahvistetut tiedot."} Luonnos ja lukukohta säilyvät, ja lähettäminen odottaa yhteyttä.`,
   alsoReadOnly: " Työtilojen muokkaus ei myöskään ole käytettävissä.",
   lastConfirmed: "Näet viimeksi vahvistetut tiedot.",
   connect: "Yhdistä",
@@ -165,19 +159,6 @@ export const statusText = catalog(fi, {
       title: "Loading the server's state",
       detail: "Fetching fresh information…",
     },
-    connecting: {
-      title: "Connecting…",
-      detail: "Checking the server's state and opening the event connection.",
-    },
-    reconnecting: {
-      title: "The connection broke",
-      detail:
-        "Trying to connect again. The latest message is not sent a second time.",
-    },
-    stale: {
-      title: "The connection broke · information may be old",
-      detail: "",
-    },
     "resnapshot-required": {
       title: "The information must be checked again",
       detail:
@@ -205,8 +186,9 @@ export const statusText = catalog(fi, {
       detail: "The connection works, but editing workspaces is not available.",
     },
   },
-  staleDetail: (at) =>
-    `${at ? `You see the information confirmed at ${at}.` : "You see the information last confirmed."} Writing actions wait for the connection; the draft and the reading position stay.`,
+  interrupted: "The connection to the server is interrupted",
+  interruptedDetail: (at) =>
+    `Reconnecting by itself. ${at ? `You see the information confirmed at ${at}.` : "You see the information last confirmed."} Your draft and reading place stay, and sending waits for the connection.`,
   alsoReadOnly: " Editing workspaces is not available either.",
   lastConfirmed: "You see the information last confirmed.",
   connect: "Connect",

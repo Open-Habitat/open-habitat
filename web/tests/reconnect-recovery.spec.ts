@@ -15,6 +15,20 @@ async function open(page: Page) {
   await expect(page.getByTestId("conversation-start")).toBeEnabled();
 }
 
+/** The connection banner waits out a short grace (connectionNotice.ts).
+ * With the clock paused, step browser time just far enough to show it:
+ * stepping stops as it appears, before the first automatic reconnect. */
+async function noticeShown(page: Page) {
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(100);
+        return page.locator('[data-testid^="connection-"][data-state]').count();
+      },
+      { timeout: 15000, intervals: [50] },
+    )
+    .toBe(1);
+}
 /** Restore fixture reads on the real user action, not ahead of clickability. */
 async function recoverOnClick(page: Page, testId: string) {
   await page.evaluate((id) => {
@@ -70,6 +84,7 @@ for (const restart of [false, true]) {
       ).status(),
     ).toBe(204);
     await page.getByTestId("snapshot-refresh").click();
+    await noticeShown(page);
     const retry = page.getByTestId("connection-retry");
     await expect(retry).toBeVisible();
     await recoverOnClick(page, "connection-retry");
@@ -117,6 +132,7 @@ test("@reconnect reports progress and failure, then recovers across TLS gateway 
     route.fulfill({ status: 503 }),
   );
   await page.request.get("/fixture/daemon-restart");
+  await noticeShown(page);
   await expect(page.getByTestId("connection-retry")).toBeVisible();
   // Recreate the production gateway auth from its durable session file, and
   // replace the actual TLS server/listener. This is not a mocked HTTP response.
@@ -166,6 +182,8 @@ test("@reconnect reports progress and failure, then recovers across TLS gateway 
   );
   await page.getByTestId("connection-retry").click();
   await stream;
+  // The banner stays through a short hold after recovery (connectionNotice.ts).
+  await page.clock.runFor(2000);
   await expect(
     page.locator('[data-testid^="connection-"][data-state]'),
   ).toHaveCount(0);
@@ -433,6 +451,7 @@ test("@reconnect a failed recovery snapshot ends progress immediately, not at th
     route.fulfill({ status: 409 }),
   );
   await page.request.get("/fixture/daemon-restart?transport_only=1");
+  await noticeShown(page);
   await expect(
     page.locator(
       '[data-testid^="connection-"][data-state][data-state="stale"]',

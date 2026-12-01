@@ -83,6 +83,7 @@ import {
 } from "./bundleRelease";
 import { WorkspaceArchive } from "./ConversationArchiveFlow";
 import { CloneJobs } from "./cloneJobs";
+import { useConnectionNotice } from "./connectionNotice";
 import { ConversationJournal } from "./conversationJournal";
 import {
   conversationLinkAt,
@@ -234,6 +235,7 @@ import {
   unavailable,
 } from "./store";
 import { TrashNotice } from "./TrashNotice";
+import { onTransportFailure } from "./transportFailure";
 import { ViewHost } from "./ViewHost";
 import { resetViewLinks } from "./viewLinks";
 import type { DeletionOutcome } from "./WorkspaceDeletion";
@@ -863,6 +865,49 @@ export function App() {
     if (hostSnapshot && (phase === "authenticated" || phase === "stale"))
       journal?.resume(hostSnapshot);
   }, [hostSnapshot, journal, phase]);
+  // One outage, one notice (connectionNotice.ts): the banner below owns a
+  // degraded connection, after a grace and through a short hold, and the
+  // views keep their dependent notices quiet meanwhile.
+  const connectionDegraded = phase === "stale" || journalOffline;
+  const connectionNotice = useConnectionNotice(connectionDegraded);
+  // While the journal checks a connection a failed read put in doubt, the
+  // views stay quiet too: the check decides whether it is an outage, and on
+  // a lossy network it can take seconds. It does not show the banner.
+  const [suspecting, setSuspecting] = useState(false);
+  const suspectConnection = useRef(() => {});
+  suspectConnection.current = () => {
+    if (journal?.suspect()) setSuspecting(true);
+  };
+  const journalState = journalConnection.state;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: any connection news ends the check; journalState and journalOffline are the triggers.
+  useEffect(() => {
+    setSuspecting(false);
+  }, [journalState, journalOffline]);
+  useEffect(() => {
+    if (!suspecting) return;
+    const timer = window.setTimeout(() => setSuspecting(false), 8000);
+    return () => window.clearTimeout(timer);
+  }, [suspecting]);
+  // The banner keeps the state and cause it last showed through the hold,
+  // and a reconnect attempt does not erase the cause of the failure before.
+  const outageState =
+    connectionDegraded && journalConnection.state === "connecting"
+      ? ("connecting" as const)
+      : phase === "stale"
+        ? ("stale" as const)
+        : journalOffline
+          ? ("reconnecting" as const)
+          : undefined;
+  const lastOutage = useRef<{
+    state: "connecting" | "stale" | "reconnecting";
+    reason?: string;
+  }>({ state: "stale" });
+  if (outageState)
+    lastOutage.current = {
+      state: outageState,
+      reason: journalConnection.reason ?? lastOutage.current.reason,
+    };
+  else if (!connectionNotice.quiet) lastOutage.current = { state: "stale" };
   useEffect(() => {
     if (!journalOffline) return;
     const timer = window.setInterval(refresh, 60000);
@@ -894,7 +939,17 @@ export function App() {
     }, 15000);
     window.addEventListener("online", revive);
     document.addEventListener("resume", revive);
+    // A conversation read the host never answered: check the connection
+    // here, so its banner, not the reading view, says the connection is out.
+    const stopSuspecting = onTransportFailure(() =>
+      suspectConnection.current(),
+    );
+    // The browser saying the network went away is the same doubt.
+    const offline = () => suspectConnection.current();
+    window.addEventListener("offline", offline);
     return () => {
+      stopSuspecting();
+      window.removeEventListener("offline", offline);
       window.clearInterval(tick);
       window.removeEventListener("online", revive);
       document.removeEventListener("resume", revive);
@@ -991,6 +1046,9 @@ export function App() {
         });
         if (live) {
           recordFailure("live", failure?.diagnostic);
+          // No answer at all may mean the stream only looks open.
+          if (failure?.outcome === "network" || failure?.outcome === "timeout")
+            suspectConnection.current();
           // The open event stream proves the host reachable and keeps the
           // conversation current, so one failed read is not a lost
           // connection: a live turn refreshes at every interim reply and tool
@@ -1583,7 +1641,10 @@ export function App() {
     snapshot,
     workspaces: visible,
     daemonSessions,
-    phase,
+    // The rows say a lost connection only once its banner does, so a brief
+    // drop does not flash every row.
+    phase:
+      phase === "stale" && !connectionNotice.shown ? "authenticated" : phase,
     closing,
     selectedAgentId,
     selectedId,
@@ -3379,6 +3440,7 @@ export function App() {
                     identity={identity}
                     journalOffline={journalOffline}
                     serverUnavailable={phase === "stale"}
+                    connectionQuiet={connectionNotice.quiet || suspecting}
                     recoverySnapshot={snapshot}
                     onStatusEvent={onStatusEvent}
                     title={(() => {
@@ -3725,29 +3787,25 @@ export function App() {
                     landing.show ? null : (
                       <ConnectionBanner
                         onRetry={
-                          phase === "stale" || journalOffline
+                          connectionDegraded || connectionNotice.shown
                             ? manualRefresh
                             : undefined
                         }
                         onReload={reloadForNewBundle}
                         connectionDetail={
-                          versionChanged ? undefined : journalConnection.reason
+                          versionChanged ? undefined : lastOutage.current.reason
                         }
                         state={
                           recoveredUpdate ||
-                          ((phase === "stale" || journalOffline) &&
-                            versionChanged)
+                          (connectionDegraded && versionChanged)
                             ? "version-changed"
-                            : (phase === "stale" || journalOffline) &&
-                                journalConnection.state === "connecting"
-                              ? "connecting"
-                              : phase === "stale"
-                                ? "stale"
-                                : phase === "authenticated"
-                                  ? journalOffline
-                                    ? "reconnecting"
-                                    : "online"
-                                  : "loading"
+                            : connectionDegraded || connectionNotice.shown
+                              ? connectionNotice.shown
+                                ? lastOutage.current.state
+                                : "online"
+                              : phase === "authenticated"
+                                ? "online"
+                                : "loading"
                         }
                         hostWriteState={
                           snapshot?.write_state === "read_only"

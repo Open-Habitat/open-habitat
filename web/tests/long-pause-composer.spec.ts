@@ -88,7 +88,9 @@ for (const stream of ["survives", "drops"] as const)
     }
     await expect(editor(page)).toBeFocused();
     await expect(editor(page)).toHaveValue("luonnos ja jatka");
-    await expect(page.getByTestId("connection-stale")).toHaveCount(0, {
+    await expect(
+      page.locator('[data-testid^="connection-"][data-state]'),
+    ).toHaveCount(0, {
       timeout: 20000,
     });
     await editor(page).press("Enter");
