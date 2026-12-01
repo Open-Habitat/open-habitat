@@ -8,6 +8,7 @@ priority: normal
 provenance: conductor
 provenance_detail: Jari's screenshot from a pilot installation, 1.12.2026 (not stored)
 lane: unlaned
+preparation: pending
 ---
 
 # Users and access page is cramped and hard to read with many people
