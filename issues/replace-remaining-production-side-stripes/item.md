@@ -28,3 +28,9 @@ Paths below are relative to `web/src/`:
 | `components/AgentNoteStep.css` | `.an-thread blockquote` | Accent-coloured quotation |
 
 Remove each named exception in `scripts/side-stripes.mjs` as its replacement lands. Verify affected views in all themes and run their focused checks. Neutral quotation guides, meter ticks and disclosure icons are not part of this replacement work.
+
+## Decisions
+
+### 2026-12-01T06:39:38Z · @jari
+
+(via conductor) Jari 1.12.2026: the multiplayer message keeps its author-colour stripe for now; prototype how the author is presented.

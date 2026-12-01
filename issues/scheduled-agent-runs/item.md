@@ -49,3 +49,7 @@ Jari 29.11.2026: A, an Ajastukset place in the rail. The agent must be able to c
 ### 2026-12-01T05:58:03Z · @jari
 
 (via conductor) Jari 1.12.2026 (round 4): direction 2 Avattavat. The side stripe on the prompt block is forbidden by the design rules (design.md: no widened border-left or inset side stripe). Next: round 5 riffing Avattavat within the rules.
+
+### 2026-12-01T06:39:38Z · @jari
+
+(via conductor) Jari 1.12.2026 (round 5): direction 2 Viestinä, but the message's speaker should have a name of its own. Font sizes are off: the text is large compared with the rest of the interface. Riff a round 6.

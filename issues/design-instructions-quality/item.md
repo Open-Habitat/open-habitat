@@ -40,3 +40,9 @@ so that design work stops producing such by-products.
 - [x] Fact-check landed, with its table in result.md.
 - [ ] Each batch rethought and landed.
 - [ ] Standard-component study written, with proposals for Jari.
+
+## Decisions
+
+### 2026-12-01T06:39:38Z · @jari
+
+(via conductor) Jari 1.12.2026 on study.md: the side-stripe ban as a test is too absolute (soften it). Surface/Callout: show first, as a prototype round, what the existing cards and notes are and what they would become when unified. Type scale: raise the sub-meta texts to meta, but show it as a prototype first. Breakpoints: have a worker think them through from different viewpoints (earlier work exists).
