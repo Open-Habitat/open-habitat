@@ -3,7 +3,7 @@ created: 2026-12-01
 updated: 2026-12-01
 type: feature
 reporter: jari
-status: open
+status: in-progress
 priority: normal
 provenance: conductor
 provenance_detail: Agent friction report relayed by Jari, 1.12.2026

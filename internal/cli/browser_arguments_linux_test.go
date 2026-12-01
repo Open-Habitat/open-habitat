@@ -101,6 +101,33 @@ func TestBrowserPositionalHelp(t *testing.T) {
 	}
 }
 
+func TestBrowserTextArguments(t *testing.T) {
+	id := strings.Repeat("A", 32)
+	for _, within := range [][]string{nil, {"--within", "dialog"}} {
+		a, err := parseBrowserAction(append([]string{"click", "--tab", id, "--text", "Save"}, within...))
+		if err != nil || a.text != "Save" || a.selector != "" {
+			t.Fatalf("text action = %+v, %v", a, err)
+		}
+	}
+	for _, flags := range [][]string{
+		{"--text", ""}, {"--text", " "}, {"--text", strings.Repeat("x", 4097)},
+		{"--text", "Save", "--selector", "button"}, {"button", "--text", "Save"},
+		{"--text", "Save", "--text", "Other"}, {"--text"},
+		{"--text", "Save", "--within", "page"}, {"--text", "Save", "--within", ""},
+		{"--selector", "button", "--within", "dialog"},
+	} {
+		_, err := parseBrowserAction(append([]string{"click", "--tab", id}, flags...))
+		if e, ok := err.(*cliError); !ok || e.exit != 1 || e.code != "invalid_arguments" {
+			t.Fatalf("%q: expected usage exit 1, got %v", flags, err)
+		}
+	}
+	for _, verb := range []string{"type", "links", "eval"} {
+		if _, err := parseBrowserAction([]string{verb, "--tab", id, "--text", "Save"}); err == nil {
+			t.Fatalf("%s accepted --text", verb)
+		}
+	}
+}
+
 func TestBrowserArgumentErrors(t *testing.T) {
 	id := strings.Repeat("A", 32)
 	type testCase struct {

@@ -85,7 +85,7 @@ var helpSpecs = []helpSpec{
 	{"agent browser goto", "Open an own tab in the signed-in context and wait for navigation load; --tab reuses an explicit tab", "agent browser goto https://example.com --json", []string{"--tab", "--timeout-seconds", "--dry-run"}},
 	{"agent browser text", "Read loaded page text (bounded to 200000 characters)", "agent browser text --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--timeout-seconds"}},
 	{"agent browser links", "Read loaded page links (bounded to 2000)", "agent browser links --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--timeout-seconds"}},
-	{"agent browser click", "Real mouse click at the visible centre of exactly one CSS match, scrolled into view; refuses hidden or covered elements", "agent browser click --tab 0123456789ABCDEF0123456789ABCDEF --selector 'a.receipts' --json", []string{"--tab", "--selector", "--timeout-seconds", "--dry-run"}},
+	{"agent browser click", "Real mouse click on exactly one CSS or exact case-sensitive text match; refuses hidden or covered elements", "agent browser click --tab 0123456789ABCDEF0123456789ABCDEF --text Save --within dialog --json", []string{"--tab", "--selector", "--text", "--within", "--timeout-seconds", "--dry-run"}},
 	{"agent browser type", "Replace an input value from a UTF-8 file or stdin; never submits", "agent browser type --tab 0123456789ABCDEF0123456789ABCDEF --selector 'input[name=query]' --text-file query.txt --json", []string{"--tab", "--selector", "--text-file", "--timeout-seconds", "--dry-run"}},
 	{"agent browser screenshot", "Save a PNG in the default download directory; refuses existing names", "agent browser screenshot --tab 0123456789ABCDEF0123456789ABCDEF --name page.png --json", []string{"--tab", "--name", "--timeout-seconds", "--dry-run"}},
 	{"agent browser download", "Fetch original HTTP(S) response using Chrome credentials (64 MiB max), never print the PDF viewer", "agent browser download https://example.com/receipt.pdf --tab 0123456789ABCDEF0123456789ABCDEF --name receipt.pdf --json", []string{"--tab", "--name", "--timeout-seconds", "--dry-run"}},
@@ -328,6 +328,13 @@ func commandHelp(args []string) (any, error) {
 					flag["description"] = "Unused filename (not a path), up to 200 bytes, in status.default_download_directory; never overwrites"
 				case "--selector":
 					flag["description"] = "CSS selector matching exactly one element; at most 4096 bytes; use this flag or a positional selector, not both"
+				case "--text":
+					if key == "agent browser click" {
+						flag["description"] = "Exact case-sensitive accessible name or trimmed visible text of one visible enabled button/link (including button/link roles); main document only; at most 4096 bytes; mutually exclusive with positional/--selector; zero or multiple matches refuse with candidate diagnostics (exit 1)"
+					}
+				case "--within":
+					flag["description"] = "Only dialog is accepted, with --text: search the topmost visible open [role=dialog] or dialog[open]; no fallback to the page if absent"
+					flag["accepted_values"] = []string{"dialog"}
 				case "--text-file":
 					flag["description"] = "UTF-8 text file or - for stdin, at most 64 KiB; used verbatim including trailing newlines; never submits"
 				case "--timeout-seconds":
@@ -354,7 +361,11 @@ func commandHelp(args []string) (any, error) {
 	case "agent browser goto", "agent browser download":
 		arguments = append(arguments, map[string]any{"name": "url", "required": true, "description": "Absolute HTTP(S) URL without embedded credentials; before or after flags"})
 	case "agent browser click", "agent browser type":
-		arguments = append(arguments, map[string]any{"name": "selector", "required": false, "description": "Exactly one CSS selector, positional or --selector, not both; before or after flags"})
+		description := "Exactly one CSS selector, positional or --selector, not both; before or after flags"
+		if key == "agent browser click" {
+			description += "; mutually exclusive with --text"
+		}
+		arguments = append(arguments, map[string]any{"name": "selector", "required": false, "description": description})
 	case "agent browser eval":
 		arguments = append(arguments, map[string]any{"name": "javascript", "required": true, "description": "JavaScript expression (up to 64 KiB), before or after flags; awaited if a Promise; same ask-first rule as clicks"})
 	case "agent experimental update":

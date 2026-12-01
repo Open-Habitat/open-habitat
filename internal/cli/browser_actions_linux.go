@@ -21,6 +21,7 @@ import (
 
 type browserAction struct {
 	verb, tab, value, selector, name string
+	text, within                     string
 	timeout                          time.Duration
 }
 
@@ -45,7 +46,7 @@ func parseBrowserAction(args []string) (browserAction, error) {
 		if flag == "--dry-run" {
 			return a, &cliError{code: "dry_run_unsupported", message: "browser actions cannot be previewed without executing page code", exit: 1}
 		}
-		allowed := flag == "--timeout-seconds" || (flag == "--tab" && a.verb != "tabs") || (flag == "--name" && (a.verb == "download" || a.verb == "screenshot")) || (flag == "--selector" && (a.verb == "click" || a.verb == "type")) || (flag == "--text-file" && a.verb == "type")
+		allowed := flag == "--timeout-seconds" || (flag == "--tab" && a.verb != "tabs") || (flag == "--name" && (a.verb == "download" || a.verb == "screenshot")) || (flag == "--selector" && (a.verb == "click" || a.verb == "type")) || (flag == "--text-file" && a.verb == "type") || ((flag == "--text" || flag == "--within") && a.verb == "click")
 		if !allowed || i+1 == len(args) {
 			return a, usage("invalid browser argument " + flag + "; see agent browser " + a.verb + " --help")
 		}
@@ -56,6 +57,18 @@ func parseBrowserAction(args []string) (browserAction, error) {
 		values[flag] = args[i]
 	}
 	a.tab, a.selector, a.name = values["--tab"], values["--selector"], values["--name"]
+	a.text, a.within = values["--text"], values["--within"]
+	if text, supplied := values["--text"]; supplied {
+		if strings.TrimSpace(text) == "" || len(text) > 4096 {
+			return a, usage("--text requires a nonempty exact label of at most 4096 bytes")
+		}
+		if _, selector := values["--selector"]; selector || len(positional) != 0 {
+			return a, usage("use --text or a CSS selector, not both")
+		}
+	}
+	if within, supplied := values["--within"]; supplied && (within != "dialog" || a.text == "") {
+		return a, usage("--within accepts only dialog and requires --text")
+	}
 	switch a.verb {
 	case "goto", "download", "eval":
 		expected := "a URL"
@@ -102,7 +115,7 @@ func parseBrowserAction(args []string) (browserAction, error) {
 	if a.verb != "tabs" && a.verb != "goto" && a.tab == "" {
 		return a, usage("--tab is required; use the id returned by goto")
 	}
-	if (a.verb == "click" || a.verb == "type") && (strings.TrimSpace(a.selector) == "" || len(a.selector) > 4096) {
+	if (a.verb == "click" || a.verb == "type") && a.text == "" && (strings.TrimSpace(a.selector) == "" || len(a.selector) > 4096) {
 		return a, usage("expected a nonempty CSS selector of at most 4096 bytes, positional or --selector")
 	}
 	if a.verb == "download" || a.verb == "screenshot" {
@@ -265,7 +278,14 @@ func runBrowserAction(c *browserCDP, a browserAction, downloads string) (any, er
 	c.session = attached.Session
 	result := map[string]any{"tab": tab, "browser_action": a.verb}
 	if a.verb == "click" || a.verb == "type" {
-		result["selector"] = a.selector
+		if a.text != "" {
+			result["text"] = a.text
+			if a.within != "" {
+				result["within"] = a.within
+			}
+		} else {
+			result["selector"] = a.selector
+		}
 	}
 	switch a.verb {
 	case "goto":
@@ -375,7 +395,13 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 					return nil, err
 				}
 			}
-			v, err := c.evaluate(expr)
+			var v json.RawMessage
+			var err error
+			if a.verb == "click" && a.text != "" {
+				v, err = c.textClickPoint(a)
+			} else {
+				v, err = c.evaluate(expr)
+			}
 			if err != nil {
 				return nil, err
 			}

@@ -1,0 +1,146 @@
+//go:build linux
+
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+)
+
+// Keep remote element handles for this command only: no page attributes, global
+// variables or selector re-resolution between matching and the pointer check.
+// Chromium computes accessible names, including labelledby and native labels.
+func (c *browserCDP) textClickPoint(a browserAction) (json.RawMessage, error) {
+	const group = "habitat-text-click"
+	defer c.call("Runtime.releaseObjectGroup", map[string]any{"objectGroup": group}, nil)
+	within, _ := json.Marshal(a.within)
+	var collected struct {
+		Result    struct{ ObjectID string }
+		Exception json.RawMessage `json:"exceptionDetails"`
+	}
+	if err := c.call("Runtime.evaluate", map[string]any{
+		"expression":  `(()=>{` + textClickHelpers + `const root=scope(` + string(within) + `);return root ? Array.from(root.querySelectorAll('button,a[href],input[type=button],input[type=submit],input[type=reset],input[type=image],[role~=button],[role~=link]')).filter(eligible) : [];})()`,
+		"objectGroup": group,
+	}, &collected); err != nil {
+		return nil, err
+	}
+	if len(collected.Exception) != 0 || collected.Result.ObjectID == "" {
+		return nil, fmt.Errorf("cannot inspect text-click candidates; inspect the page before retrying")
+	}
+	var properties struct {
+		Result []struct {
+			Name  string
+			Value struct{ ObjectID string }
+		}
+	}
+	if err := c.call("Runtime.getProperties", map[string]any{"objectId": collected.Result.ObjectID, "ownProperties": true}, &properties); err != nil {
+		return nil, err
+	}
+	type candidate struct {
+		Text     string `json:"text"`
+		Name     string `json:"name"`
+		Role     string `json:"role"`
+		Locator  string `json:"locator"`
+		objectID string
+	}
+	candidates := []candidate{}
+	var matches []candidate
+	for _, property := range properties.Result {
+		if _, err := strconv.Atoi(property.Name); err != nil || property.Value.ObjectID == "" {
+			continue
+		}
+		if len(candidates) >= 500 {
+			return nil, browserActionRefused("more than 500 visible controls; narrow with --within dialog or use --selector; nothing was clicked")
+		}
+		id := property.Value.ObjectID
+		var ax struct {
+			Nodes []struct {
+				Name, Role struct{ Value string }
+			}
+		}
+		if err := c.call("Accessibility.getPartialAXTree", map[string]any{"objectId": id, "fetchRelatives": false}, &ax); err != nil {
+			return nil, err
+		}
+		v, err := c.elementValue(id, `function(){const e=this;let locator=e.localName;if(e.id){locator+='#'+CSS.escape(e.id)}else{let p=e;const parts=[];while(p && p!==document.documentElement && parts.length<4){parts.unshift(p.localName+':nth-child('+(Array.from(p.parentNode.children).indexOf(p)+1)+')');p=p.parentElement;}locator=parts.join(' > ');}return {Text:(e.innerText || '').trim(),Locator:locator.slice(0,200),Role:e.matches('a[href]')?'link':'button'};}`)
+		if err != nil {
+			return nil, err
+		}
+		var row candidate
+		if err := json.Unmarshal(v, &row); err != nil {
+			return nil, err
+		}
+		row.objectID = id
+		if len(ax.Nodes) != 0 {
+			row.Name = ax.Nodes[0].Name.Value
+			if ax.Nodes[0].Role.Value != "" {
+				row.Role = ax.Nodes[0].Role.Value
+			}
+		}
+		candidates = append(candidates, row)
+		if row.Name == a.text || row.Text == a.text {
+			matches = append(matches, row)
+		}
+	}
+	if len(matches) != 1 {
+		rows := candidates
+		if len(matches) > 0 {
+			rows = matches
+		}
+		// Diagnostics are bounded, but matching always considers every candidate.
+		total := len(rows)
+		if len(rows) > 20 {
+			rows = rows[:20]
+		}
+		for i := range rows {
+			rows[i].Text = truncateBrowserLabel(rows[i].Text)
+			rows[i].Name = truncateBrowserLabel(rows[i].Name)
+		}
+		b, _ := json.Marshal(rows)
+		return nil, browserActionRefused(fmt.Sprintf("--text %q matched %d visible enabled controls; nothing was clicked; candidates (text, accessible name, role, locator; first 20 of %d): %s; use --within dialog or --selector to disambiguate", a.text, len(matches), total, b))
+	}
+	return c.elementValue(matches[0].objectID, `function(){return (()=>{`+textClickHelpers+`const e=this, root=scope(`+string(within)+`);if(!e.isConnected || !root || !root.contains(e) || !eligible(e))return {refused:'text_target_changed'};`+clickPointExpression+`;}`)
+}
+
+func truncateBrowserLabel(s string) string {
+	r := []rune(s)
+	if len(r) > 200 {
+		return string(r[:200]) + "…"
+	}
+	return s
+}
+
+func (c *browserCDP) elementValue(objectID, function string) (json.RawMessage, error) {
+	var out struct {
+		Result    struct{ Value json.RawMessage }
+		Exception json.RawMessage `json:"exceptionDetails"`
+	}
+	if err := c.call("Runtime.callFunctionOn", map[string]any{"objectId": objectID, "functionDeclaration": function, "returnByValue": true}, &out); err != nil {
+		return nil, err
+	}
+	if len(out.Exception) != 0 || len(out.Result.Value) == 0 {
+		return nil, fmt.Errorf("text-click target changed or could not be inspected; inspect the page before retrying")
+	}
+	return out.Result.Value, nil
+}
+
+const textClickHelpers = `
+const visible=e=>e.checkVisibility({visibilityProperty:true,opacityProperty:true}) && Array.from(e.getClientRects()).some(r=>r.width>=1 && r.height>=1);
+const eligible=e=>visible(e) && !e.matches(':disabled') && !e.closest('[inert],[aria-disabled="true"]');
+const scope=within=>{
+  if(!within)return document;
+  const dialogs=Array.from(document.querySelectorAll('[role=dialog],dialog[open]')).filter(e=>visible(e) && !e.closest('[inert]') && (!e.matches('dialog') || e.open));
+  // Paint-order hit testing handles top-layer modals and overlapping stacking
+  // contexts. For disjoint dialogs use z-index, then document order.
+  return dialogs.reduce((top,e)=>{
+    if(!top)return e;
+    if(top.contains(e))return e;
+    if(e.contains(top))return top;
+    const a=top.getBoundingClientRect(),b=e.getBoundingClientRect();
+    const l=Math.max(a.left,b.left,0),r=Math.min(a.right,b.right,innerWidth),t=Math.max(a.top,b.top,0),d=Math.min(a.bottom,b.bottom,innerHeight);
+    if(l<r && t<d){for(const hit of document.elementsFromPoint((l+r)/2,(t+d)/2)){if(e===hit || e.contains(hit))return e;if(top===hit || top.contains(hit))return top;}}
+    if(top.matches(':modal')!==e.matches(':modal'))return e.matches(':modal')?e:top;
+    return (parseInt(getComputedStyle(top).zIndex)||0)>(parseInt(getComputedStyle(e).zIndex)||0)?top:e;
+  },null);
+};
+`

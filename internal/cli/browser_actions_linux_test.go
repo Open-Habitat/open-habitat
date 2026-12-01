@@ -170,6 +170,8 @@ func TestBrowserActionsNative(t *testing.T) {
 			w.WriteHeader(204)
 		case "/listbox":
 			io.WriteString(w, listboxFixture)
+		case "/text-click":
+			io.WriteString(w, textClickFixture)
 		case "/held":
 			requested <- struct{}{}
 			select {
@@ -400,6 +402,8 @@ func TestBrowserActionsNative(t *testing.T) {
 	if got := run(browserAction{verb: "eval", tab: tab, value: "window.coveredClicks"}); got["value"] != float64(0) {
 		t.Fatalf("refused click reached the page: %v", got)
 	}
+	run(browserAction{verb: "goto", tab: tab, value: server.URL + "/text-click"})
+	testBrowserTextClicks(t, st, tab, run)
 	// Closing must remain a recovery path when the renderer cannot evaluate
 	// metadata (for example a modal dialog left by a page action).
 	if _, err := executeBrowserAction(browserAction{verb: "eval", tab: tab, value: "alert('synthetic dialog')", timeout: time.Second}, st); err == nil {

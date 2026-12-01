@@ -71,6 +71,16 @@ CSS selector either positionally or with `--selector`, never both:
 `click 'button.save' --tab <id> --json`. `type` still takes its text only
 through `--text-file PATH` (or `--text-file -` for stdin), not positionally.
 
+For a button or link, prefer `click --text 'Save' --tab <id> --json`
+instead of using `eval` to tag an element with generated CSS classes. It matches
+an exact, case-sensitive accessible name or trimmed visible text, among visible,
+enabled buttons, links and button/link roles in the main document (not frames
+or shadow roots). Use `--text` instead of a selector, never together.
+`--within dialog` restricts it to the topmost visible open dialog, with no
+page fallback. Zero or several matches refuse without clicking and list bounded
+candidate text, accessible names, roles and short locators; use the dialog scope
+or a specific selector to resolve ambiguity. Matching never picks the first hit.
+
 A selector has to match exactly one element. `click` scrolls it into view and
 presses the mouse at its visible centre, as a person would, so menus and
 listbox options that react to pointer or mouse down work; the result gives the
