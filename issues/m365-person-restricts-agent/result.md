@@ -185,3 +185,75 @@ Kysymykset Jarille:
 - **Niput**: kalenterin muutokset ovat *Muutokset*-nipussa, vaikka
   osallistujien tapahtuma lähettää kutsut; vaihtoehto oli *Lähettäminen ja
   jakaminen*. Syy: tapahtuman luonti on ensisijaisesti muutos.
+
+## Kierros 4
+
+Jari valitsi rajausikkunan sisällöksi *Nipuittain*, ja se on tällä
+kierroksella ikkunana sellaisenaan. Lyhennettävänä on itse Microsoft-tilin
+kortti Asetukset › Integraatiot -näkymässä: otsikko tasomerkkeineen ja
+kolmine painikkeineen, viisi palveluriviä, joista jokainen toistaa *Toimii*
+ja *Tarkistettu klo* ja kolme saman taitolauseen, Agentin käyttö -rivi ja
+myönnetyt oikeudet. Akseli: kuinka paljon kortista jää näkyviin, kun kaikki
+toimii. Ongelma näkyy kaikissa palvelukohtaisesti; per-palvelun tila ei näy,
+kun kaikki toimii.
+
+- **Tilarivi**: nykyinen otsikko painikkeineen; alla yksi rivi *Kaikki 5
+  palvelua toimivat · … · Tarkistettu klo 10.10* ja yksi rivi *Agentin käyttö
+  · 7/10 sallittu · estetty …* [Muuta…]; palvelurivit (yksi lyhyt lause kukin,
+  taitolause kerran) ja oikeudet *Palvelut*-linkistä. Korkeus 176 px
+  (nykyinen 481 px) työpöydällä, 370 px (898 px) puhelimessa.
+- **Merkit**: otsikko (Tarkista kuvakkeena); alla yksi merkkirivi
+  *Tiedostot ✓ · Posti ✓ · Kalenteri ✓ · Yhteystiedot ✓ · Teams ✓ | Agentti 7/10
+  · Oikeudet 9*; merkki avaa palvelun tiedot rivin alle, ongelmamerkki on
+  punainen ja sen tiedot avautuvat itsestään. 157 px / 292 px.
+- **Otsikkorivi**: koko kortti on yksi rivi: merkki, nimi ja osoite, taso,
+  *✓ Toimii* palvelukuvakkein (avaa palvelut), *Agentti 7/10* ja …-valikko
+  (Palvelut ja oikeudet, Vaihda taso…, Tarkista, Poista…). Ongelmassa
+  tilapainike sanoo *Kalenteri: kirjautuminen vanhentunut* ja *Kirjaudu
+  uudelleen* tulee riville. 62 px / 160 px.
+
+Kaikissa Agentin käyttö avaa kierroksen 3 Nipuittain-ikkunan, ja ikkunassa
+tehty muutos näkyy kortin yhteenvedossa (7/10 → 8/10).
+
+Suositus: **Merkit**. Se näyttää jokaisen palvelun ja sen tilan yhdellä
+silmäyksellä ilman toistoa, joten ongelmapalvelu erottuu paikallaan eikä
+vaadi avaamista, ja agentin rajaus on samalla rivillä tasavertaisena
+merkkinä. *Otsikkorivi* on lyhin, mutta piilottaa Vaihda taso- ja Poista-
+toiminnot valikkoon ja kertoo palveluista vain kuvakkein; se sopii, jos
+tilejä on monta. *Tilarivi* muuttaa vähiten nykyisestä, mutta on kahden
+tekstirivin verran pidempi eikä näytä palveluita erikseen.
+
+Rakennettu sivu: `design-system/prototypes/dist/2026-11-29-microsoft-agentin-rajaus-4/offline.html`
+(ei versionhallinnassa). Tarkistus: `check.mjs`, 222 tarkistusta, kaikki
+suunnat 1440 ja 390, vaalea ja tumma; vuorovaikutukset klikattuina
+(tiedot pyydettäessä, rajausikkuna ja jakamisen salliminen, kalenterin
+vanhentunut kirjautuminen), kortin korkeus alle puolet nykyisestä, konsoli
+puhdas. Kuvat: `/var/tmp/agent-keep/m365-person-restricts-agent/round4/`.
+
+Kysymykset Jarille:
+
+1. Mikä suunta: Tilarivi, Merkit vai Otsikkorivi?
+2. Kelpaavatko lyhennetyt palvelukuvaukset (*Hakee, noutaa ja tallentaa
+   tiedostoja. Poisto ja jako kysyvät luvan.*) tuotannon pitkien kappaleiden
+   tilalle, myös tiedot-näkymässä?
+3. Saako kortin rehellinen lause (*Rajaus ei estä agenttia, joka lukee
+   kirjautumistiedot…*) poistua kortista, kun sivun yläosan varoitus ja
+   rajausikkuna sanovat sen jo?
+
+## Decisions for later review (kierros 4)
+
+- **Kortin rehellinen lause pois kortista**: kierroksen 3 yhteenvetorivin
+  lause on nyt vain rajausikkunassa ja sivun varoituksessa. Vaihtoehto:
+  pitää se kortissa. Syy: toisto oli juuri se, mitä pyydettiin karsimaan.
+- **Taitolause kerran**: *personal-data*-taidon maininta on kerran kortin
+  tiedoissa (Merkit: postin, kalenterin ja yhteystietojen tiedoissa), ei
+  joka rivillä. Ylläpitäjän lisäämien oikeuksien ohje on samassa lauseessa.
+- **Lyhennetyt kuvaukset**: palveluiden kuvaukset ovat tiivistettyjä
+  ehdotuksia; tuotannon pitkä OneDrive-kappale (noudetun kopion muokkaus,
+  kirjastojen synkronointi) jää pois. Vaihtoehto: pitkä teksti tiedoissa.
+- **Tarkistusaika kerran**: yksi *Tarkistettu klo* koko tilille, koska
+  tarkistus koskee tiliä kerralla. Synkronoitavien tiedostopalvelujen oma
+  *Synkronoitu*-aika (tuotannossa) ei ole tällä kierroksella; se näkyisi
+  palvelun tiedoissa ja ongelmana palvelukohtaisesti.
+- **Vertailu**: tuotannon `AccountCard` samalla tilillä näkyy valinnalla
+  *Nykyinen kortti alle*; oletusnäkymässä vain uusi kortti.

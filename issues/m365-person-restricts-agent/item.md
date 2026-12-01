@@ -1,6 +1,6 @@
 ---
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-12-01
 type: task
 reporter: jari
 status: open
