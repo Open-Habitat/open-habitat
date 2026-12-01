@@ -25,7 +25,7 @@ func TestPiOAuthCompletionDoesNotRequirePaste(t *testing.T) {
 			if mode == "immediate" {
 				l, err = startPiOAuth(ctx, env, atlassianServer, atlassianAuthorize, false)
 			} else {
-				l, err = (&atlassian{}).StartLevelLogin(ctx, env, "", LevelRead)
+				l, err = atlassianEntry.StartLevelLogin(ctx, env, "", LevelRead)
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -59,7 +59,7 @@ func TestAtlassianUnacceptedNewLoginCleansOnlyItsNativeEntry(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			l, err := (&atlassian{}).StartLevelLogin(ctx, env, "", LevelRead)
+			l, err := atlassianEntry.StartLevelLogin(ctx, env, "", LevelRead)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -68,7 +68,7 @@ func TestAtlassianUnacceptedNewLoginCleansOnlyItsNativeEntry(t *testing.T) {
 				t.Fatal("failure hidden")
 			}
 			l.Cancel()
-			accounts, err := (&atlassian{}).Accounts(env)
+			accounts, err := atlassianEntry.Accounts(env)
 			if err != nil || len(accounts) != 0 {
 				t.Fatal(accounts, err)
 			}
@@ -98,7 +98,7 @@ func TestAtlassianNativeIdentityCollisionIsNotAdopted(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, file), []byte(contents), 0600); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := (&atlassian{}).StartLevelLogin(context.Background(), env, "", LevelRead); err == nil {
+			if _, err := atlassianEntry.StartLevelLogin(context.Background(), env, "", LevelRead); err == nil {
 				t.Fatal("adopted another native identity")
 			}
 			after, _ := os.ReadFile(filepath.Join(dir, file))
@@ -126,7 +126,7 @@ func TestAtlassianExpiryDoesNotPretendToRefresh(t *testing.T) {
 		if err := os.WriteFile(path, data, 0600); err != nil {
 			t.Fatal(err)
 		}
-		services, _ := (&atlassian{}).CheckGrant(context.Background(), env, atlassianServer)
+		services, _ := atlassianEntry.CheckGrant(context.Background(), env, atlassianServer)
 		want := StateLoginExpired
 		if refresh != "" {
 			want = StateUnknown
@@ -155,7 +155,7 @@ func TestAtlassianNativeSettingsAndWriteShortfall(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "mcp-auth.json"), token, 0600); err != nil {
 		t.Fatal(err)
 	}
-	a := &atlassian{}
+	a := atlassianEntry
 	accounts, err := a.Accounts(env)
 	if err != nil || len(accounts) != 1 {
 		t.Fatal(accounts, err)

@@ -64,9 +64,9 @@ func renderSkill(accounts []SkillAccount) []byte {
 		mirrored = mirrored || a.Mirrored
 	}
 	var what []string
-	for _, k := range []string{"mail", "calendar", "contacts", "files", "jira", "confluence", "trello", "patents"} {
-		if kinds[k] {
-			what = append(what, map[string]string{"mail": "mail", "calendar": "calendars", "contacts": "contacts", "files": "cloud files", "jira": "Jira issues", "confluence": "Confluence pages", "trello": "Trello cards", "patents": "IPRally patent searches"}[k])
+	for _, k := range personalDataKinds() {
+		if kinds[k.id] {
+			what = append(what, k.description)
 		}
 	}
 	// A JSON string is a YAML double-quoted scalar, so the description may

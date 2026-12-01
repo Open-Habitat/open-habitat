@@ -57,13 +57,8 @@ type piMCP struct {
 var piMCPNative sync.Mutex
 
 func piMCPOf(p Provider) *piMCP {
-	switch p {
-	case Atlassian:
-		return &atlassianMCP
-	case Trello:
-		return &trelloMCP
-	case IPRally:
-		return &iprallyMCP
+	if m := remoteMCPOf(p); m != nil {
+		return &m.piMCP
 	}
 	return nil
 }

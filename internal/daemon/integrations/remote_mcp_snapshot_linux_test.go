@@ -72,9 +72,9 @@ func TestRemoteMCPMigrationSnapshots(t *testing.T) {
 		m *piMCP
 		e Entry
 	}{
-		{Atlassian, &atlassianMCP, &atlassian{}},
-		{Trello, &trelloMCP, &trello{}},
-		{IPRally, &iprallyMCP, &iprally{}},
+		{Atlassian, atlassianMCP, atlassianEntry},
+		{Trello, trelloMCP, trelloEntry},
+		{IPRally, iprallyMCP, iprallyEntry},
 	} {
 		t.Run(string(tc.p), func(t *testing.T) {
 			env := atlassianFixture(t)

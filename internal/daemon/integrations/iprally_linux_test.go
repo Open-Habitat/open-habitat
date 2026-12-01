@@ -74,7 +74,7 @@ func iprallySignIn(t *testing.T, env Env, address string) (string, Prompt, error
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	l, err := (&iprally{}).StartLogin(ctx, env, address)
+	l, err := iprallyEntry.StartLogin(ctx, env, address)
 	if err != nil {
 		return "", Prompt{}, err
 	}
@@ -148,7 +148,7 @@ func TestIPRallySignInConfiguresThePersonsOwnPi(t *testing.T) {
 	if json.Unmarshal(data, &root) != nil || root.Servers[iprallyServer].URL != iprallyURL || root.Servers[iprallyServer].OAuth.Scope != iprallyScopes {
 		t.Fatal(string(data))
 	}
-	ip := &iprally{}
+	ip := iprallyEntry
 	if accounts, err := ip.Accounts(env); err != nil || len(accounts) != 1 || accounts[0] != iprallyServer {
 		t.Fatal(accounts, err)
 	}
@@ -183,7 +183,7 @@ func TestIPRallyConnectionsDoNotCrossPeople(t *testing.T) {
 	if got, _, err := iprallySignIn(t, alice, ""); err != nil || got != iprallyServer {
 		t.Fatal(got, err)
 	}
-	ip := &iprally{}
+	ip := iprallyEntry
 	if accounts, err := ip.Accounts(bob); err != nil || len(accounts) != 0 {
 		t.Fatal("bob sees a connection", accounts, err)
 	}
@@ -219,7 +219,7 @@ func TestIPRallyConnectionsDoNotCrossPeople(t *testing.T) {
 // refused), an ended access with no refresh token, and no access at all.
 func TestIPRallyExpiryAndRenewalStates(t *testing.T) {
 	env := Env{Home: newHome(t)}
-	ip := &iprally{}
+	ip := iprallyEntry
 	past, future := time.Now().Add(-time.Hour).UnixMilli(), time.Now().Add(time.Hour).UnixMilli()
 	for _, tc := range []struct {
 		name   string
@@ -252,7 +252,7 @@ func TestIPRallyExpiryAndRenewalStates(t *testing.T) {
 func TestIPRallySignInIgnoresEntriesHabitatCannotRenew(t *testing.T) {
 	env := Env{Home: newHome(t)}
 	writeIPRallyState(t, env.Home, map[string]any{"tokens": map[string]any{"access_token": "a", "refresh_token": "r", "scope": "offline_access"}, "tokensExpireAt": time.Now().Add(-time.Hour).UnixMilli()})
-	if (&iprally{}).SignIn(env, iprallyServer) == nil {
+	if iprallyEntry.SignIn(env, iprallyServer) == nil {
 		t.Fatal("fixture: an ordinary entry should report its sign-in")
 	}
 	for _, extra := range []string{`"enabled":false`, `"headers":{"Authorization":"x"}`, `"auth":"bearer"`} {
@@ -260,7 +260,7 @@ func TestIPRallySignInIgnoresEntriesHabitatCannotRenew(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(env.Home, ".pi/agent/mcp.json"), []byte(config), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if s := (&iprally{}).SignIn(env, iprallyServer); s != nil {
+		if s := iprallyEntry.SignIn(env, iprallyServer); s != nil {
 			t.Fatalf("%s: sign-in %+v", extra, s)
 		}
 	}
@@ -304,13 +304,13 @@ func TestIPRallyRelaysOnlyItsOwnAuthorizationHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The abandoned new connection leaves no entry behind.
-	if accounts, _ := (&iprally{}).Accounts(env); len(accounts) != 0 {
+	if accounts, _ := iprallyEntry.Accounts(env); len(accounts) != 0 {
 		t.Fatal(accounts)
 	}
 }
 
 func TestIPRallySkillSaysWhatItIsAndIsNot(t *testing.T) {
-	body := (&iprally{}).Skill(Env{Home: newHome(t)}, iprallyServer).Body
+	body := iprallyEntry.Skill(Env{Home: newHome(t)}, iprallyServer).Body
 	for _, want := range []string{"`" + iprallyServer + "`", "`searchPatents`", "`booleanSearch`", "`getPatentDocument`", "`readIprallyDoc`", "never a legal opinion", "Settings → Integrations → IPRally", "`sendFeedback`", "rate limit"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("skill lacks %q", want)

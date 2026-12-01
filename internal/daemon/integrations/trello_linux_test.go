@@ -65,7 +65,7 @@ func trelloSignIn(t *testing.T, env Env, address string, level Level) (string, e
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	l, err := (&trello{}).StartLevelLogin(ctx, env, address, level)
+	l, err := trelloEntry.StartLevelLogin(ctx, env, address, level)
 	if err != nil {
 		return "", err
 	}
@@ -100,7 +100,7 @@ func readJSON(t *testing.T, path string) map[string]json.RawMessage {
 // other's native configuration and credential alone.
 func TestTrelloSeveralConnectionsAreSeparateNativeIdentities(t *testing.T) {
 	env := trelloFixture(t)
-	tr := &trello{}
+	tr := trelloEntry
 	first, err := trelloSignIn(t, env, "", LevelRead)
 	if err != nil || first != trelloServer {
 		t.Fatal(first, err)
@@ -164,7 +164,7 @@ func TestTrelloGrantLabelsComeFromTheNativeGrant(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "mcp.json"), config, 0600); err != nil {
 		t.Fatal(err)
 	}
-	tr := &trello{}
+	tr := trelloEntry
 	for _, tc := range []struct {
 		scope  string
 		level  Level
@@ -226,7 +226,7 @@ func TestTrelloNamesAndForeignNativeEntries(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tc.contents), 0600); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := (&trello{}).StartLevelLogin(context.Background(), env, "", LevelRead); err == nil {
+			if _, err := trelloEntry.StartLevelLogin(context.Background(), env, "", LevelRead); err == nil {
 				t.Fatal("adopted foreign native state")
 			}
 			if after, _ := os.ReadFile(path); string(after) != tc.contents {
@@ -252,10 +252,10 @@ func TestTrelloNamesAndForeignNativeEntries(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "mcp.json"), data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if accounts, err := (&trello{}).Accounts(env); err != nil || len(accounts) != trelloMaxConnections {
+	if accounts, err := trelloEntry.Accounts(env); err != nil || len(accounts) != trelloMaxConnections {
 		t.Fatal("an unowned name was listed", accounts, err)
 	}
-	if _, err := (&trello{}).StartLevelLogin(context.Background(), env, "", LevelRead); !errors.Is(err, ToolFailed) {
+	if _, err := trelloEntry.StartLevelLogin(context.Background(), env, "", LevelRead); !errors.Is(err, ToolFailed) {
 		t.Fatal(err)
 	}
 	if after, _ := os.ReadFile(filepath.Join(dir, "mcp.json")); string(after) != string(data) {
@@ -268,7 +268,7 @@ func TestTrelloNamesAndForeignNativeEntries(t *testing.T) {
 // personal-data skill lists every connection.
 func TestTrelloCatalogAddsAnotherConnection(t *testing.T) {
 	env := trelloFixture(t)
-	c := testCatalog(t, env.Home, []Entry{&trello{}, &atlassian{}})
+	c := testCatalog(t, env.Home, []Entry{trelloEntry, atlassianEntry})
 	c.env.Config.Tools["pi"] = env.Config.Tools["pi"]
 	h := c.Handler(allow)
 	connect := func(want, outcome string) {

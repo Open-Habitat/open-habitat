@@ -100,7 +100,7 @@ func fullSkill(t *testing.T) string {
 		if err := os.WriteFile(filepath.Join(env.Home, "mode"), []byte("loopback"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		l, err := (&atlassian{}).StartLevelLogin(ctx, env, "", LevelFull)
+		l, err := atlassianEntry.StartLevelLogin(ctx, env, "", LevelFull)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -109,7 +109,7 @@ func fullSkill(t *testing.T) string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		add(&atlassian{}, env, got)
+		add(atlassianEntry, env, got)
 	}
 	{
 		env := trelloFixture(t)
@@ -117,7 +117,7 @@ func fullSkill(t *testing.T) string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		add(&trello{}, env, got)
+		add(trelloEntry, env, got)
 	}
 	{
 		env := iprallyFixture(t)
@@ -125,7 +125,7 @@ func fullSkill(t *testing.T) string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		add(&iprally{}, env, got)
+		add(iprallyEntry, env, got)
 	}
 	return string(renderSkill(accounts))
 }

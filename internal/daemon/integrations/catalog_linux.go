@@ -44,7 +44,7 @@ const (
 )
 
 // providerOrder is the order of the page's provider tiles and accounts.
-var providerOrder = []Provider{Google, Microsoft, Atlassian, Trello, IPRally, IMAP, CalDAV, CardDAV, Dropbox}
+var providerOrder = catalogProviderOrder()
 
 type LoginKind string
 
@@ -605,7 +605,11 @@ func (env Env) Tool(name string) (string, bool) {
 
 // Production is the catalog the product ships.
 func Production() []Entry {
-	return []Entry{&himalaya{}, &dav{CalDAV}, &dav{CardDAV}, &dropbox{}, &google{}, &microsoft{}, &atlassian{}, &trello{}, &iprally{}}
+	entries := []Entry{&himalaya{}, &dav{CalDAV}, &dav{CardDAV}, &dropbox{}, &google{}, &microsoft{}}
+	for i := range remoteMCPProviders {
+		entries = append(entries, remoteMCPProviders[i].entry())
+	}
+	return entries
 }
 
 // Catalog drives the entries for one person: listing and checking accounts,

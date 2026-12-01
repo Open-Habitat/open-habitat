@@ -71,7 +71,7 @@ func TestAtlassianNativeRPCRelay(t *testing.T) {
 	env := atlassianFixture(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	a := &atlassian{}
+	a := atlassianEntry
 	login, err := a.StartLevelLogin(ctx, env, "", LevelRead)
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +119,7 @@ func TestAtlassianRefusedCallback(t *testing.T) {
 	env := atlassianFixture(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	l, err := (&atlassian{}).StartLevelLogin(ctx, env, "", LevelRead)
+	l, err := atlassianEntry.StartLevelLogin(ctx, env, "", LevelRead)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestAtlassianGrantNeverUsesRequestedScopeAsCeiling(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "mcp.json"), config, 0600); err != nil {
 		t.Fatal(err)
 	}
-	a := &atlassian{}
+	a := atlassianEntry
 	for _, tc := range []struct {
 		scope string
 		level Level
@@ -189,7 +189,7 @@ func TestAtlassianRefusesForeignNativeConfig(t *testing.T) {
 	if err := os.WriteFile(path, original, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (&atlassian{}).StartLevelLogin(context.Background(), env, "", LevelRead); err == nil {
+	if _, err := atlassianEntry.StartLevelLogin(context.Background(), env, "", LevelRead); err == nil {
 		t.Fatal("replaced foreign config")
 	}
 	after, _ := os.ReadFile(path)
@@ -208,7 +208,7 @@ func TestAtlassianServerSpecificCallback(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	a := &atlassian{}
+	a := atlassianEntry
 	login, err := a.StartLevelLogin(ctx, env, "", LevelRead)
 	if err != nil {
 		t.Fatal(err)
@@ -255,7 +255,7 @@ func TestPiOAuthUnrelayableStepFailsPromptly(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
-			login, err := (&atlassian{}).StartLevelLogin(ctx, env, "", LevelRead)
+			login, err := atlassianEntry.StartLevelLogin(ctx, env, "", LevelRead)
 			if err != nil {
 				t.Fatal(err)
 			}
