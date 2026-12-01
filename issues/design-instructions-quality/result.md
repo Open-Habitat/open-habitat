@@ -215,3 +215,88 @@ yksi ohjetiedosto, joten riippumatonta `/llm-review`tä ei ajettu.
   lukuohje, ei uusi sääntö.
 - **Kokeilu-merkinnät säilyivät** (taustatyö merkissä, ajastettu herätys),
   koska en voinut tästä erästä varmistaa, ovatko ne jo vakioita.
+
+## Uudelleenkirjoitus, erä 5
+
+Kohde: `website/AGENTS.md` (`/rethink-instructions`). Kieli säilyi
+englantina. Tiedostossa ei ollut portteja eikä kieltolistoja purettavaksi:
+se on lähes kokonaan tietoa. Vika oli järjestyksessä. Sivuston kuusi
+lupausta olivat rivillä 119, pitkän toteutuskuvauksen takana, ja
+etusivun kuvaus oli yksi 75 rivin jakso ilman väliotsikoita.
+
+| | Rivejä | Sanoja | Merkkejä |
+| --- | --- | --- | --- |
+| Ennen | 158 | 1499 | 9470 |
+| Jälkeen | 190 | 1654 | 10224 |
+
+Tiedosto piteni: väliotsikot ja demojen luettelo tuovat rivejä, ja
+säännöt saivat syynsä. Lyhentäminen olisi vaatinut tarkistettujen
+faktojen poistamista, mitä tehtävä ei sallinut.
+
+**Poistettu**
+
+- "(Jari, 21.11.2026)" etusivun luonnetta koskevasta säännöstä ja kappale
+  suomenkielisten sivujen poistosta 24.11.2026 (vanha `/fi/`-etusivu ja
+  käännetty dokumentaatio). Sääntö on nyt alussa yhtenä lauseena: sivusto on
+  vain englanniksi, suomenkielistä versiota ei ole. Päiväykset ovat tämän
+  erän commit-viestissä.
+- "English only" oli kolmesti (Layout-osion alku, etusivun kuvaus,
+  loppukappale); nyt kerran.
+- Osio "Launch switches" omana otsikkonaan; sen sisältö on julkaisun
+  kanssa samassa osiossa.
+
+**Yhdistetty**
+
+- Korkea kontrasti: "etusivulla ei ole" oli dokumentaation teemakappaleessa;
+  nyt etusivun teemojen kohdalla.
+- `check-landing.mjs`:n tarkistusluettelo ryhmiteltiin sen mukaan, mitä
+  sääntöä kukin tarkistus valvoo, ja loppuun tuli viite skriptin otsakkeeseen,
+  jossa täysi luettelo on. Itsenäisyyssääntö (ei pyyntöjä muualle) mainitsee
+  nyt, että sama tarkistus valvoo sitä.
+
+**Järjestetty uudelleen**
+
+- Lupaukset ensin ("What the site keeps true"), sitten rakenne.
+- Etusivu omana osionaan, jonka otsikko sanoo työn kannalta tärkeimmän:
+  etusivu on prototyyppikierros, joten kierroksen muokkaus muuttaa julkista
+  sivua seuraavassa julkaisussa. Alaosiot: Themes, Live demos, Binary assets,
+  Checking it.
+- Demojen käyttäytyminen luettelona, kukin kohta syineen (aiemmin yksi
+  kappale).
+
+**Lisätty** (ei uusia sääntöjä)
+
+- Johdantokappale: sivusto on se osa repositoriota, jonka vieras lukee
+  ensin, ja siksi sen lupaukset ovat ennen rakennetta.
+- Syy neljälle säännölle, joilla sitä ei ollut (ks. alla).
+- `<shots>` on repositorion ulkopuolella: sama evidenssisääntö, jonka
+  faktantarkistus yhtenäisti muihin ohjeisiin.
+
+**Tarkistus:** vanhan ja uuden tiedoston koodinimet ja luvut verrattiin
+koneellisesti; uudesta puuttuvat vain `/fi/` ja kaksi päiväystä.
+Faktantarkistuksen 1.12. korjaama `brand.css`-kappale on sisällöltään
+ennallaan. `validate-project-view.py` ja `git diff --check` menivät läpi.
+Sivustoa ei rakennettu eikä `check-landing.mjs`:ää ajettu, koska koodi ei
+muuttunut. Review: oma diff-luku; muutos on yksi ohjetiedosto, joten
+riippumatonta `/llm-review`tä ei ajettu.
+
+### Decisions for later review (erä 5)
+
+- **Neljä perustelua on omaa päättelyäni,** ei Jarin kirjattua sanaa.
+  Turvallisuusmalli sanotaan paikan päällä, "because a reader choosing
+  where to put their files decides on it". Kypsyys: formaatit muuttuvat
+  oikeasti, joten vakautta ei väitetä. Tokenit: arvo lisätään tokeneihin,
+  "so the site and the product cannot drift apart in colour or type".
+  Kohtaus ei lataa mitään tiedostonsa ulkopuolelta, mikä mahdollistaa
+  hiekkalaatikon ja pitää sivuston itsenäisenä. Jos jokin on väärä, lauseen
+  voi poistaa sääntöä muuttamatta.
+- **Kaksi seurausta on kirjoitettu auki** olemassa olevista faktoista:
+  lisätty tai vaihdettu logo tarvitsee merkintänsä `index.json`iin ja
+  alatunnisteeseen, ja sivulle tehdyn kohtauksen on vastattava
+  `postMessage`-viesteihin. Vaihtoehto oli jättää ne lukijan pääteltäviksi.
+- **Toteutuskuvausta ei karsittu,** vaikka osa siitä toistaa koodin
+  kommentteja (`landing.mjs`, kierroksen `client.js`, `check-landing.mjs`:n
+  otsake), mikä on vastoin repositorion "koodi on tallenne" -periaatetta.
+  Vaihtoehto oli jättää näistä vain syyt ja viitteet, jolloin tiedosto olisi
+  noin puolet lyhyempi. Tehtävä käski säilyttää tarkistetut faktat, joten
+  karsinta jää Jarin päätettäväksi.
