@@ -51,7 +51,21 @@ func (h *heldHarness) rename(c *ConversationController, id, workspace, name stri
 	return w.Code, reply.State
 }
 
+// nativeName is a single read of a settled session file: the exact reader
+// calling the name unknowable is then a failure.
 func (h *heldHarness) nativeName(id string) string {
+	h.t.Helper()
+	name, ok := h.nativeNameNow(id)
+	if !ok {
+		h.t.Fatalf("unreadable native name of %s", id)
+	}
+	return name
+}
+
+// nativeNameNow is the exact reader's answer as it stands. While Pi appends
+// to the session file the reader says the name is unknowable right now
+// (ok false), which a poll waits through as "not yet".
+func (h *heldHarness) nativeNameNow(id string) (string, bool) {
 	h.t.Helper()
 	sessions, err := nativeSessions(h.cfg)
 	if err != nil {
@@ -59,14 +73,17 @@ func (h *heldHarness) nativeName(id string) string {
 	}
 	for _, s := range sessions {
 		if s.id == id {
-			name, ok := nativeNameExact(s, h.cfg.UID)
-			if !ok {
-				h.t.Fatalf("unreadable native name of %s", id)
-			}
-			return name
+			return nativeNameExact(s, h.cfg.UID)
 		}
 	}
-	return ""
+	return "", true
+}
+
+// named reports whether the session's name is readable and is want.
+func (h *heldHarness) named(id, want string) bool {
+	h.t.Helper()
+	name, ok := h.nativeNameNow(id)
+	return ok && name == want
 }
 
 func (h *heldHarness) snapshotTitle(c *ConversationController, id string) (string, string) {
@@ -264,7 +281,10 @@ func TestGivenNameSurvivesFreshRelaunch(t *testing.T) {
 	if w := h.send(c, id, "Toinen", heldB); w.Code != 200 {
 		t.Fatalf("send after Pi ended: %d %s", w.Code, w.Body.String())
 	}
-	h.eventually("turn settled", func() bool { return h.receipt(c, id, heldB) == "accepted" && h.nativeName(id) != "" })
+	h.eventually("turn settled", func() bool {
+		name, ok := h.nativeNameNow(id)
+		return h.receipt(c, id, heldB) == "accepted" && ok && name != ""
+	})
 	if name := h.nativeName(id); name != "Käsin annettu" {
 		t.Fatalf("native name after relaunch: %q", name)
 	}
@@ -316,7 +336,7 @@ func TestTitleLostInRestartIsWrittenAfterContinuation(t *testing.T) {
 	if w := h.send(second, id, "Jatka", heldB); w.Code != 200 {
 		t.Fatalf("resume send: %d %s", w.Code, w.Body.String())
 	}
-	h.eventually("continued conversation named", func() bool { return h.nativeName(id) == "Lokien tutkinta" })
+	h.eventually("continued conversation named", func() bool { return h.named(id, "Lokien tutkinta") })
 	if title, source := h.snapshotTitle(second, id); title != "Lokien tutkinta" || source != "native_session" {
 		t.Fatalf("snapshot title: %q %q", title, source)
 	}
@@ -405,7 +425,7 @@ func TestOwedTitleWaitsForRecapStartedHandleToBeTakenOver(t *testing.T) {
 	if w := h.send(second, id, "Jatka", heldB); w.Code != 200 {
 		t.Fatalf("send to recap Pi: %d %s", w.Code, w.Body.String())
 	}
-	h.eventually("taken-over conversation named", func() bool { return h.nativeName(id) == "Levyn siivous" })
+	h.eventually("taken-over conversation named", func() bool { return h.named(id, "Levyn siivous") })
 	if calls.Load() != 1 {
 		t.Fatalf("title model calls: %d", calls.Load())
 	}
