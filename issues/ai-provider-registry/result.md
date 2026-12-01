@@ -215,3 +215,90 @@ palvelimen alueen tiedon; ja tiedon siitä, onko `xai`- tai
 Tarkistus: `check.mjs` 890 tarkistusta (kolme suuntaa × viisi tilannetta, 1440 ja 390,
 vaalea ja tumma, vuorovaikutukset 1440 vaaleana ja puhelimen taaksepäin-vaihe).
 Kuvat: `/var/tmp/agent-keep/ai-provider-registry/round-3/` (ei repossa).
+
+## Tuotantoon: mallivalitsin Yksi lista (1.12.2026)
+
+Jarin valinta kierroksen 3 jälkeen (29.11.): Yksi lista suoraan tuotantoon
+kokeiltavaksi. Vain uuden keskustelun kirjoituskentän mallivalitsin; muut
+pinnat (Asetukset › Tekoäly, käyttöönotto, palvelimen alue, uudet
+tarjoajat) ovat yhä auki, joten issue pysyy auki.
+
+**Mitä tuli.** Kokeellinen ominaisuus `model-picker-one-list` (Asetukset ›
+Kokeelliset ominaisuudet › Yksi mallilista). Päällä ollessaan kentän
+mallipainike avaa listan, jossa ovat kaikkien kytkettyjen reittien mallit
+ryhmissä Tilaukset (ChatGPT-tilaus, Claude-tilaus) ja API-avaimet (OpenAI,
+Anthropic, DeepSeek), reitin nimi ja kirjainmerkki mallien otsikkona,
+Tekoäly-asetusten järjestyksessä. Palveluntarjoajan painikeriviä ei ole.
+Radiopainikkeet ovat yksi ryhmä, joten nuolinäppäimet kulkevat reitiltä
+toiselle; sama malli-id kahdella reitillä (esim. GPT-6 Luna ChatGPT:llä ja
+OpenAI-avaimella) on kaksi eri valintaa. Lista avautuu valitun mallin
+kohdalta. Ajattelutaso seuraa valitun reitin mallia; alla Muuta
+oletusmallia, Lisää tilaus tai avain ja Valitse. Kun mitään ei ole
+kytketty, valitsin näyttää Pikavalintojen painikkeet (viisi reittiä
+kahdessa ryhmässä), joista kukin vie kyseiseen kohtaan Tekoäly-asetuksissa.
+Valinta koskee vain uutta keskustelua eikä kirjoita Pi:n oletusta. Vanha
+valitsin pysyy kaikille, joilla ominaisuus on pois. Selitystilaan tuli
+kortit L15 (Kytke palvelu) ja L16 (Lisää tilaus tai avain), ja agentin
+UI-opas on generoitu uudelleen.
+
+**Rakenne myöhempiä tarjoajia varten.** Mallilista tulee jo nyt vain
+kytketyiltä reiteiltä (daemonin Pi-luettelo lukee tunnukset; Claude-silta
+on aina luettelossa, siksi valitsin lukee sen kirjautumisen erikseen).
+`web/src/components/modelRoutes.ts` on selaimen reittitaulu (Pi:n
+tarjoaja-id, maksutapa, merkki, asetusrivi), jonka järjestys on asetusten
+järjestys. Uusi Pi-tarjoaja tulee valitsimeen lisäämällä sille rivi ja nimi
+(`text/models.tsx` `routes`, `text/modelListPicker.ts` `short`) sekä
+sopimuksen `pi-models.schema.json` provider-enumiin ja daemonin luetteloon;
+valitsin itse ei muutu. Sopimukseen ei tarvittu muutosta: nykyinen
+`provider`-kenttä riittää viidelle tuetulle reitille.
+
+**Tarkistus** (kaikki aikarajalla ja `umask 077`:llä):
+
+- `./scripts/test-focused.sh --area web`: Biome, TypeScript ja 273
+  tiedostoa / 2332 testiä läpi, mukana `ModelListPicker.test.tsx`
+  (järjestys, vahvistamaton Claude, reittikohtainen valinta ja tasot, tyhjä
+  tila).
+- `OH_BROWSER_WORKERS=2 ./scripts/test-focused.sh --area browser --spec
+  model-picker-one-list.spec.ts --spec settings-experimental.spec.ts`:
+  4/4 ja 4/4 läpi oikeaa gatewayta, daemonia ja asetusvarastoa vasten.
+  Yksi lista 1280 ja 390 px, vaalea ja tumma, axe ilman rikkeitä, ikkuna
+  näkymässä ilman vaakavieritystä; näppäimistö: Enter avaa, nuolet
+  reitiltä toiselle, Enter Valitse, Escape sulkee ja palauttaa kohdistuksen;
+  Pi:n oletusta ei kirjoiteta; tyhjä tila ja sen linkki Claude-riville;
+  kortti pois → vanha valitsin. Ei koko selainpakettia eikä clean gatea.
+- `python3 scripts/generate-ui-reference.py --check` ja
+  `scripts/test-ui-reference.py` läpi.
+- Kuvat: `/var/tmp/agent-keep/ai-provider-registry/one-list/` (ei repossa).
+
+**Käyttökoe julkaisun jälkeen** (ei vielä tehty, testipalvelimella):
+kytke kortti päälle, avaa uusi keskustelu, avaa mallipainike. Odotus:
+kytketyt tilaukset ja avaimet ryhmissä asetusten järjestyksessä, valittu
+malli näkyvissä, Valitse vaihtaa kentän mallin; vahvistamaton
+Claude-kirjautuminen ei tuo Claude-malleja listaan. Kortti pois palauttaa
+painikerivin.
+
+**Päätökset myöhempää tarkistusta varten:**
+
+- *Kortin nimi "Yksi mallilista"*, ei "Mallit yhtenä listana": asetusten
+  haku "malli" nosti jälkimmäisen Oletusmallin edelle.
+- *Vahvistamaton Claude-tilaus* ei näy listassa (sillan mallit tulevat
+  luetteloon kirjautumatta); se näkyy pois käytöstä syyn ja
+  asetuslinkin kanssa vain, jos se on valittuna. Vaihtoehto: aina näkyvissä
+  pois käytöstä.
+- *Pikavalintojen painikkeet* ovat linkkejä asetusriveille (`chatgpt`,
+  `claude`, `api-keys`); avainreitit vievät API-avainten kohtaan eivätkä
+  avaa suoraan sen palvelun lisäysikkunaa, koska asetussivulla ei ole
+  sellaista osoitetta. Vaihtoehto: rivikohtainen osoite, kun Asetukset ›
+  Tekoäly saa Pikavalinnat.
+- *Pilleri ennallaan* (tuotannon `ModelChip`): kun mitään ei ole kytketty,
+  se sanoo "Malli ei tiedossa" eikä Lähetä ole pois käytöstä syyn kanssa
+  kuten kierroksella. Lähettämisen esto kuuluu keskustelun aloituksen
+  logiikkaan, ei valitsimen pintaan.
+- *Otsikkotasot*: ryhmät ovat h2 ja reitit h3, koska valitsin avautuu
+  keskustelun h1:n alle; kierroksen h3/h4 hyppäsi tason yli (axe).
+- *Alue ja paketti reitin nimen alla* ja Manner-Kiinan palvelimen
+  käsittely puuttuvat, koska tuotannon reiteillä ei ole alueita eikä
+  palvelimen aluetta ole vielä asetuksena.
+- *Vain kirjoituskentän valitsin* vaihtui; Uusi keskustelu -sivun
+  valitsin, keskustelun palautus ja Asetusten oletusmalli käyttävät yhä
+  painikeriviä.
