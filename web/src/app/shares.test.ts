@@ -10,6 +10,7 @@ const address = (id: string, created: string): ViewAddress => ({
   title: id,
   url: "",
   content_url: "",
+  share_url: "",
   created_at: created,
   state: "private",
 });

@@ -50,6 +50,12 @@ type OAuthConfig struct {
 	// ADR 0035) and is a publication's longest period in days; 0 shares
 	// none. It needs a view origin.
 	ViewLinkMaxDays int `json:"view_link_max_days,omitempty"`
+	// ViewLinkOrigin is the one fixed host published view addresses are
+	// served on (https://share.example.org, ADR 0032's public-host
+	// amendment): a public link is then https://<host>/<token>/ with no
+	// redirect. Empty keeps each address on its own host of the view
+	// namespace. It needs a view origin.
+	ViewLinkOrigin string `json:"view_link_origin,omitempty"`
 	// DefaultLanguage is the installation's default interface language
 	// (system, fi, en-US, en-GB or legacy en; empty is system). An administrator's choice in
 	// Settings takes its place.
@@ -266,6 +272,7 @@ type Auth struct {
 	viewAddresses    map[string]viewAddress // keyed by reservation ID
 	viewLinkHosts    map[string]string      // content host -> reservation ID
 	viewEntries      map[string]string      // viewEntryKey(entry) -> reservation ID
+	viewTokens       map[string]string      // viewTokenKey(token) -> reservation ID, for the public link host
 	viewAddressFault string                 // why the address store is unusable
 	viewLinkTraffic  viewLinkTraffic
 	shares           map[string]shareEntry // participation index, keyed by share ID
@@ -320,6 +327,9 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	}
 	if cfg.ViewLinkMaxDays < 0 || cfg.ViewLinkMaxDays > viewLinkMaxDays || cfg.ViewLinkMaxDays > 0 && cfg.ViewOrigin == "" {
 		return nil, errors.New("invalid view link expiry")
+	}
+	if cfg.ViewLinkOrigin != "" && (cfg.ViewOrigin == "" || !validViewLinkOrigin(cfg.Origin, cfg.EditorOrigin, cfg.ViewOrigin, cfg.ViewLinkOrigin)) {
+		return nil, errors.New("invalid view link origin")
 	}
 	if cfg.DefaultLanguage != "" && !validLanguage(cfg.DefaultLanguage) {
 		return nil, errors.New("invalid default language")

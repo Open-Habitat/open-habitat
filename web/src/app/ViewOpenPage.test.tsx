@@ -27,6 +27,7 @@ function address() {
     title: "Raportti",
     url: `https://${window.location.host}/n/${secret}`,
     content_url: `https://oh-view-${"b".repeat(52)}.example.invalid/${"K".repeat(43)}/`,
+    share_url: `https://${window.location.host}/n/${secret}`,
     state: "private",
     created_at: "2026-11-01T12:00:00Z",
   };

@@ -39,6 +39,7 @@ type addressReply struct {
 	Title       string `json:"title"`
 	URL         string `json:"url"`
 	ContentURL  string `json:"content_url"`
+	ShareURL    string `json:"share_url"`
 	State       string `json:"state"`
 	PublicUntil string `json:"public_until"`
 }

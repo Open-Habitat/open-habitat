@@ -19,6 +19,7 @@ const address = {
   title: view.title,
   url: `https://${window.location.host}/n/${"A".repeat(43)}`,
   content_url: `https://oh-view-${"a".repeat(52)}.example.invalid/${"A".repeat(43)}/`,
+  share_url: `https://${window.location.host}/n/${"A".repeat(43)}`,
   state: "public",
   created_at: view.created_at,
   public_until: "2999-01-01T00:00:00Z",
@@ -107,4 +108,28 @@ it("keeps a newly shared native output's address when view refresh fails", async
     ]),
   );
   expect(page.getAllByTestId("shares-row")).toHaveLength(1);
+});
+
+it("shows and copies the public link host's address where the site has one", async () => {
+  const content = `https://share.example.invalid/${"A".repeat(43)}/`;
+  const linked = { ...address, content_url: content, share_url: content };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url === "/api/v1/file-offers")
+        return json({ schema_version: 1, offers: [] });
+      if (url === "/api/v1/view-addresses")
+        return json({ schema_version: 1, max_days: 30, addresses: [linked] });
+      if (url.startsWith("/api/v1/views"))
+        return json({ schema_version: 1, views: [view] });
+      if (url === "/auth/view") return json({}, 503);
+      throw new Error(`unexpected ${url}`);
+    }),
+  );
+  const page = open();
+  await page.findByTestId("shares-copy");
+  const field = page
+    .getByTestId("shares-address")
+    .querySelector("input") as HTMLInputElement;
+  expect(field.value).toBe(content);
 });

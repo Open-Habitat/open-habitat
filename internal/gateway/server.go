@@ -168,6 +168,9 @@ func (s *Server) routes() http.Handler {
 		// Health probes remain available independently of the public host routing.
 		editor := s.auth.accessIngress(http.HandlerFunc(s.auth.editorServe))
 		view := s.auth.viewHeaders(s.auth.accessIngress(http.HandlerFunc(s.auth.viewServe)))
+		// The public link host gets the same sandboxing headers before
+		// anything else, and nothing of the app, the editor or a view session.
+		viewLink := s.auth.viewHeaders(s.auth.accessIngress(http.HandlerFunc(s.auth.viewLinkHostServe)))
 		appHost := strings.TrimPrefix(s.auth.cfg.Origin, "https://")
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Host == appHost || (r.Method == http.MethodGet || r.Method == http.MethodHead) && (r.URL.Path == "/healthz" || r.URL.Path == "/readyz") {
@@ -180,6 +183,10 @@ func (s *Server) routes() http.Handler {
 			}
 			if s.auth.isViewHost(r.Host) {
 				view.ServeHTTP(w, r)
+				return
+			}
+			if s.auth.isViewLinkHost(r.Host) {
+				viewLink.ServeHTTP(w, r)
 				return
 			}
 			http.Error(w, "misdirected request", http.StatusMisdirectedRequest)

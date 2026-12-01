@@ -201,8 +201,7 @@ func offerZipName(facts offerFacts) string {
 // offerPageCSP: the page is plain HTML. It runs nothing, may only show the
 // offer's own images and media from this host, and may start downloads,
 // which a sandbox otherwise blocks.
-func offerPageCSP(host string) string {
-	self := "https://" + host
+func offerPageCSP(self string) string {
 	return "sandbox allow-downloads; default-src 'none'; img-src " + self + "; media-src " + self + "; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
 }
 
@@ -354,7 +353,7 @@ func (a *Auth) offerPage(w http.ResponseWriter, r *http.Request, l viewAddress, 
 		return
 	}
 	h := w.Header()
-	h.Set("Content-Security-Policy", offerPageCSP(r.Host))
+	h.Set("Content-Security-Policy", offerPageCSP(a.viewSelf(r)))
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Content-Language", t.lang)
 	h.Set("Content-Length", strconv.Itoa(body.Len()))

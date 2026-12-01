@@ -282,7 +282,13 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 365,
-          "description": "Shared view links (ADR 0033): anyone with a link a person created opens that view, for at most this many days. Links live on hosts of the view namespace. Absent offers no links."
+          "description": "Shared view links (ADR 0033): anyone with a link a person created opens that view, for at most this many days. Links live on hosts of the view namespace unless link_origin names one fixed host. Absent offers no links."
+        },
+        "link_origin": {
+          "type": "string",
+          "pattern": "^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$(?![\\s\\S])",
+          "maxLength": 261,
+          "description": "Public view links on one fixed host (ADR 0032 amendment): a published view or file offer is https://<this host>/<token>/, served directly without a redirect. One exact DNS name, not the application host and outside the view and editor namespaces; it needs one DNS name and one certificate. Absent keeps each link on a host of the view namespace."
         }
       }
     },

@@ -19,10 +19,10 @@
     "days": {"type": "integer", "minimum": 1, "maximum": 365},
     "title": {"description": "The view's or offer's title when the address was reserved; agent text, shown as data.", "type": "string", "minLength": 1, "maxLength": 200},
     "address": {
-      "description": "One of the person's addresses, of exactly one view (view_id) or one file offer (offer_id). url is the stable entry address on the app's own origin, the one to open and copy; content_url is the address's content host, which redirects nothing and serves the export, or the host's page of the offer and its files, only while public. Both stay the same until the address is deleted.",
+      "description": "One of the person's addresses, of exactly one view (view_id) or one file offer (offer_id). url is the stable entry address on the app's own origin; content_url is where the content is read, below the address's token on the operator's fixed public link host when one is configured and otherwise on the address's own host, which redirects nothing and serves the export, or the page of the offer and its files, only while public. share_url is the address to show and copy: content_url when a public link host is configured, url otherwise. All stay the same until the address is deleted or the operator changes the public link host.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["address_id", "title", "url", "content_url", "state", "created_at"],
+      "required": ["address_id", "title", "url", "content_url", "share_url", "state", "created_at"],
       "oneOf": [{"required": ["view_id"]}, {"required": ["offer_id"]}],
       "properties": {
         "address_id": {"$ref": "#/$defs/addressId"},
@@ -31,6 +31,7 @@
         "title": {"$ref": "#/$defs/title"},
         "url": {"type": "string", "maxLength": 400, "pattern": "^https://[a-z0-9.-]+(:[0-9]{1,5})?/n/[A-Za-z0-9_-]{43}$"},
         "content_url": {"type": "string", "maxLength": 400, "pattern": "^https://[a-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9_-]{43}/$"},
+        "share_url": {"type": "string", "maxLength": 400, "pattern": "^https://[a-z0-9.-]+(:[0-9]{1,5})?/(n/[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]{43}/)$"},
         "state": {"description": "private: never published or made private; public: anyone with it reads the view until public_until; expired: the publication ended, the address stays.", "enum": ["private", "public", "expired"]},
         "created_at": {"$ref": "common.schema.json#/$defs/timestamp"},
         "public_until": {"$ref": "common.schema.json#/$defs/timestamp"}

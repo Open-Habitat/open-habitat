@@ -132,6 +132,66 @@ func validViewOrigin(app, editor, view string) bool {
 	return !overlap
 }
 
+// validViewLinkOrigin accepts the fixed public link host: one exact HTTPS
+// DNS name without port, path or wildcard that is not the app host and that
+// neither the view namespace nor the editor namespace can name, so no view
+// session, editor session or app cookie ever belongs to it.
+func validViewLinkOrigin(app, editor, view, link string) bool {
+	u, err := url.Parse(link)
+	appURL, appErr := url.Parse(app)
+	if err != nil || appErr != nil || u.Scheme != "https" || u.Host == "" || u.User != nil ||
+		link != "https://"+u.Host || u.Port() != "" || strings.ContainsAny(u.Host, ":*") || !validEditorDNSName(u.Host) {
+		return false
+	}
+	host := u.Host
+	if host == appURL.Hostname() {
+		return false
+	}
+	// A template's hosts are prefix + label + suffix; refuse any host the
+	// template could produce with a label of any length.
+	covers := func(template string) bool {
+		prefix, suffix, _ := strings.Cut(template, "*")
+		return len(host) > len(prefix)+len(suffix) && strings.HasPrefix(host, prefix) && strings.HasSuffix(host, suffix)
+	}
+	if covers(strings.TrimPrefix(view, "https://")) {
+		return false
+	}
+	if editor == "" {
+		return true
+	}
+	editorHost := strings.TrimPrefix(editor, "https://")
+	if !strings.Contains(editorHost, "*") {
+		if host == editorHost {
+			return false
+		}
+		editorHost = "*." + editorHost
+	}
+	return !covers(editorHost)
+}
+
+// isViewLinkHost is the configured fixed public link host.
+func (a *Auth) isViewLinkHost(host string) bool {
+	return a.cfg.ViewLinkOrigin != "" && "https://"+host == a.cfg.ViewLinkOrigin
+}
+
+// viewSelf is the CSP source a content response may load and frame from.
+// A per-view host's files are all the view's, so it is the exact host. On
+// the shared public link host every published view is a sibling, so it is
+// that view's own token path (a CSP source path ending in "/" matches only
+// URLs below it): a published prototype still frames and loads its own
+// pages, and no other public view's.
+func (a *Auth) viewSelf(r *http.Request) string {
+	if a.isViewHost(r.Host) {
+		return "https://" + r.Host
+	}
+	if a.isViewLinkHost(r.Host) {
+		if token, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/"); validViewLinkToken(token) {
+			return "https://" + r.Host + "/" + token + "/"
+		}
+	}
+	return "'none'"
+}
+
 func (a *Auth) viewTemplate() string { return strings.TrimPrefix(a.cfg.ViewOrigin, "https://") }
 
 // viewOrigin is the per-view host: a full SHA-256 of the authenticated
@@ -313,7 +373,7 @@ func (a *Auth) viewZip(w http.ResponseWriter, r *http.Request) {
 func (a *Auth) viewHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", a.viewCSP(r.Host, true))
+		h.Set("Content-Security-Policy", a.viewCSP(r, true))
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
@@ -322,19 +382,16 @@ func (a *Auth) viewHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// viewCSP is a view host's policy. A view may frame only its own host,
-// whose files are the view's (a link host's sit below its token), so a
+// viewCSP is a view host's policy. A view may frame only its own files
+// (viewSelf: its host, or its token path on the public link host), so a
 // same-view page can embed another; the app, the editor, other views,
 // external pages and data:/blob: documents stay refused. framedByApp keeps
 // frame-ancestors, which every response carries except a view's non-entry
 // HTML page loaded as a frame (viewFrameable): a sandboxed view's origin is
 // opaque and matches no frame-ancestors source, so only a page without the
 // directive can load inside it.
-func (a *Auth) viewCSP(host string, framedByApp bool) string {
-	self := "'none'"
-	if a.isViewHost(host) {
-		self = "https://" + host
-	}
+func (a *Auth) viewCSP(r *http.Request, framedByApp bool) string {
+	self := a.viewSelf(r)
 	csp := "sandbox allow-scripts; default-src 'none'; script-src " + self + " 'unsafe-inline' 'unsafe-eval'; style-src " + self + " 'unsafe-inline'; img-src " + self + " data: blob:; font-src " + self + " data:; media-src " + self + " data: blob:; connect-src 'none'; frame-src " + self + "; child-src " + self + "; worker-src 'none'; object-src 'none'; manifest-src 'none'; form-action 'none'; base-uri 'none'"
 	if framedByApp {
 		csp += "; frame-ancestors " + a.cfg.Origin
@@ -678,7 +735,7 @@ func (a *Auth) viewRelay(w http.ResponseWriter, r *http.Request, target Identity
 			isEntry = rel == entry
 		}
 		if viewFrameable(r, isEntry) {
-			w.Header().Set("Content-Security-Policy", a.viewCSP(r.Host, false))
+			w.Header().Set("Content-Security-Policy", a.viewCSP(r, false))
 		}
 	}
 	w.Header().Set("Content-Type", kind)

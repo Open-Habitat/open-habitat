@@ -175,8 +175,23 @@ func (a *Auth) viewLinkHost(id string) string {
 	return strings.Replace(a.viewTemplate(), "*", label, 1)
 }
 
+// viewContentURL is where the address's content is read: below its token on
+// the fixed public link host when the operator configured one, otherwise on
+// the address's own host.
 func (a *Auth) viewContentURL(v viewAddress) string {
+	if a.cfg.ViewLinkOrigin != "" {
+		return a.cfg.ViewLinkOrigin + "/" + v.Token + "/"
+	}
 	return "https://" + a.viewLinkHost(v.ID) + "/" + v.Token + "/"
+}
+
+// viewShareURL is the address shown and copied: the content's own address
+// on the public link host, or the app origin's entry where there is none.
+func (a *Auth) viewShareURL(v viewAddress) string {
+	if a.cfg.ViewLinkOrigin != "" {
+		return a.viewContentURL(v)
+	}
+	return a.viewEntryURL(v)
 }
 
 // viewEntryURL is the stable address opened and copied for the view.
@@ -191,14 +206,22 @@ func viewEntryKey(entry string) string {
 	return string(h[:])
 }
 
+// viewTokenKey indexes a content secret by its hash, for the same reason.
+func viewTokenKey(token string) string {
+	h := sha256.Sum256([]byte("view-token\x00" + token))
+	return string(h[:])
+}
+
 // publishViewAddresses replaces the in-memory store and its host and entry
 // indexes. Call under mu.
 func (a *Auth) publishViewAddresses(next map[string]viewAddress) {
 	a.viewAddresses = next
 	a.viewLinkHosts = make(map[string]string, len(next))
 	a.viewEntries = make(map[string]string, len(next))
+	a.viewTokens = make(map[string]string, len(next))
 	for id, v := range next {
 		a.viewEntries[viewEntryKey(v.Entry)] = id
+		a.viewTokens[viewTokenKey(v.Token)] = id
 	}
 	if a.cfg.ViewOrigin == "" {
 		return
@@ -234,7 +257,8 @@ func (a *Auth) publicViewAccess(w http.ResponseWriter, r *http.Request) bool {
 	if r.Host == strings.TrimPrefix(a.cfg.Origin, "https://") {
 		return strings.HasPrefix(r.URL.Path, viewEntryPrefix) && a.viewEntry(w, r)
 	}
-	if !a.isViewHost(r.Host) {
+	linkHost := a.isViewLinkHost(r.Host)
+	if !linkHost && !a.isViewHost(r.Host) {
 		return false
 	}
 	token, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
@@ -243,6 +267,9 @@ func (a *Auth) publicViewAccess(w http.ResponseWriter, r *http.Request) bool {
 	}
 	a.mu.Lock()
 	id, linked := a.viewLinkHosts[r.Host]
+	if linkHost {
+		id, linked = a.viewTokens[viewTokenKey(token)]
+	}
 	v, ok := a.viewAddresses[id]
 	public := linked && ok && subtle.ConstantTimeCompare([]byte(token), []byte(v.Token)) == 1 && a.servableLocked(v)
 	a.mu.Unlock()
@@ -254,7 +281,8 @@ func (a *Auth) publicViewAccess(w http.ResponseWriter, r *http.Request) bool {
 }
 
 // viewEntry is the app origin's stable address of a view, /n/<entry>. A
-// public one redirects to its content host, the owner's own open included,
+// public one redirects to its content address (the public link host's when
+// configured, so links copied before it keep working), the owner's own open included,
 // so every public read goes through the content host's checks and budgets.
 // Anything else (private, expired, paused, deleted, unknown or malformed)
 // reports false and the caller serves the app's own page, the same bytes
@@ -579,13 +607,14 @@ type viewAddressReply struct {
 	Title       string `json:"title"`
 	URL         string `json:"url"`
 	ContentURL  string `json:"content_url"`
+	ShareURL    string `json:"share_url"`
 	State       string `json:"state"`
 	CreatedAt   string `json:"created_at"`
 	PublicUntil string `json:"public_until,omitempty"`
 }
 
 func (a *Auth) viewAddressReply(v viewAddress) viewAddressReply {
-	reply := viewAddressReply{AddressID: v.ID, ViewID: v.ViewID, OfferID: v.OfferID, Title: v.Title, URL: a.viewEntryURL(v), ContentURL: a.viewContentURL(v), State: "private", CreatedAt: v.Created.UTC().Format(time.RFC3339)}
+	reply := viewAddressReply{AddressID: v.ID, ViewID: v.ViewID, OfferID: v.OfferID, Title: v.Title, URL: a.viewEntryURL(v), ContentURL: a.viewContentURL(v), ShareURL: a.viewShareURL(v), State: "private", CreatedAt: v.Created.UTC().Format(time.RFC3339)}
 	if !v.PublicUntil.IsZero() {
 		reply.State, reply.PublicUntil = "expired", v.PublicUntil.UTC().Format(time.RFC3339)
 		if v.public(a.now()) {
@@ -1071,6 +1100,29 @@ func (a *Auth) adminViewLinksHTTP(w http.ResponseWriter, r *http.Request) {
 	a.deleteViewAddress(w, nil, body.AddressID, func(viewAddress) bool { return true }, "administrator")
 }
 
+// viewLinkHostServe is the whole of the fixed public link host: every
+// published address below its own token, found by the token's hash and
+// compared in constant time in viewLinkServe. Unknown, private, expired and
+// deleted tokens answer alike, and the host never sets or reads a cookie.
+func (a *Auth) viewLinkHostServe(w http.ResponseWriter, r *http.Request) {
+	if r.TLS == nil || !a.isViewLinkHost(r.Host) {
+		viewFailure(w, r, 400, viewBadRequest)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead || r.Header.Get("Upgrade") != "" || r.ContentLength > 0 || len(r.TransferEncoding) != 0 {
+		viewFailure(w, r, 405, viewReadOnly)
+		return
+	}
+	token, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+	id := ""
+	if validViewLinkToken(token) {
+		a.mu.Lock()
+		id = a.viewTokens[viewTokenKey(token)]
+		a.mu.Unlock()
+	}
+	a.viewLinkServe(w, r, id)
+}
+
 // viewLinkServe is the whole of a content host: robots.txt, and the
 // export's files under the content secret while it is public. Publication,
 // expiry, the site's switch and the owner's denial are checked on every
@@ -1096,6 +1148,16 @@ func (a *Auth) viewLinkServe(w http.ResponseWriter, r *http.Request, id string) 
 	a.mu.Unlock()
 	if !valid {
 		gone()
+		return
+	}
+	if a.cfg.ViewLinkOrigin != "" && !a.isViewLinkHost(r.Host) {
+		// The address's own host from before the public link host was
+		// configured: one redirect to the same path there, built from the
+		// configured origin and the checked token, never from the request's
+		// host or query.
+		rest := strings.TrimPrefix(r.URL.EscapedPath(), "/"+token)
+		w.Header().Set("Location", a.cfg.ViewLinkOrigin+"/"+token+rest)
+		w.WriteHeader(http.StatusFound)
 		return
 	}
 	if !slash {

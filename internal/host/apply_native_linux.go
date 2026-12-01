@@ -853,6 +853,9 @@ func gatewayDesired(s Site) (map[string][]byte, error) {
 		if s.Views.LinkMaxDays != nil {
 			oauth["view_link_max_days"] = *s.Views.LinkMaxDays
 		}
+		if s.Views.LinkOrigin != nil {
+			oauth["view_link_origin"] = *s.Views.LinkOrigin
+		}
 	}
 	if language := s.DefaultLanguage(); language != "" {
 		oauth["default_language"] = language

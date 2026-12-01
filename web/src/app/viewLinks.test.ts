@@ -26,6 +26,7 @@ const address = (id: string, state = "private") => ({
   title: "Näkymä",
   url: `https://${here}/n/${id.toUpperCase().repeat(43)}`,
   content_url: `https://oh-view-${"a".repeat(52)}.example.invalid/${id.toUpperCase().repeat(43)}/`,
+  share_url: `https://${here}/n/${id.toUpperCase().repeat(43)}`,
   state,
   created_at: "2026-10-29T12:00:00Z",
   ...(state === "private" ? {} : { public_until: "2999-11-28T12:00:00Z" }),
@@ -94,6 +95,10 @@ describe("view address store", () => {
     for (const bad of [
       { ...address("c"), url: `https://elsewhere.invalid/n/${"C".repeat(43)}` },
       { ...address("c"), content_url: `https://${here}/${"C".repeat(43)}/` },
+      {
+        ...address("c"),
+        share_url: `https://share.example.invalid/${"D".repeat(43)}/`,
+      },
     ]) {
       vi.stubGlobal(
         "fetch",
@@ -105,6 +110,26 @@ describe("view address store", () => {
       await expect(refreshViewLinks()).rejects.toThrow();
       expect(await seen()).toBe("unavailable");
     }
+  });
+
+  it("accepts the content address as the shared one on a public link host", async () => {
+    const content = `https://share.example.invalid/${"C".repeat(43)}/`;
+    const linked = {
+      ...address("c"),
+      content_url: content,
+      share_url: content,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({ schema_version: 1, max_days: 90, addresses: [linked] }),
+      ),
+    );
+    await refreshViewLinks();
+    const list = await seen();
+    expect(
+      list !== "unavailable" && list !== "off" && list?.addresses[0].share_url,
+    ).toBe(content);
   });
 
   it("keeps a vanished address out of the list", async () => {

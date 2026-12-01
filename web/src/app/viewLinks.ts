@@ -33,8 +33,12 @@ export type ViewAddress = {
   title: string;
   /** The stable entry address on this app's origin. */
   url: string;
-  /** The content host's address, readable by anyone while public. */
+  /** The content's address, readable by anyone while public: below its
+   * token on the operator's public link host, or on its own host. */
   content_url: string;
+  /** The address to show and copy: content_url where the operator has a
+   * public link host, the entry url otherwise. */
+  share_url: string;
   state: "private" | "public" | "expired";
   created_at: string;
   public_until?: string;
@@ -132,12 +136,15 @@ async function boundedJSON(response: Response, max: number): Promise<unknown> {
   });
 }
 
-/** The entry address is this app's own; the content address never is. */
+/** The entry address is this app's own; the content address never is, and
+ * the shared address is one of the two. */
 function trustedAddress(address: ViewAddress): boolean {
   const here = window.location.host;
   return (
     new URL(address.url).host === here &&
-    new URL(address.content_url).host !== here
+    new URL(address.content_url).host !== here &&
+    (address.share_url === address.url ||
+      address.share_url === address.content_url)
   );
 }
 

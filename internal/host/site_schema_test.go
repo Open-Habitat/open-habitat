@@ -26,7 +26,7 @@ func TestSiteSchemaDrift(t *testing.T) {
 	base["identities"].(map[string]any)["login_shell"] = map[string]any{"shell": "/bin/bash", "subjects": []any{"123456"}}
 	base["profiles"] = []any{"core", "editor", "integrations"}
 	base["editor"] = map[string]any{"origin_template": "https://oh-code-*.example.org"}
-	base["views"] = map[string]any{"origin_template": "https://oh-view-*.example.org", "link_max_days": 90}
+	base["views"] = map[string]any{"origin_template": "https://oh-view-*.example.org", "link_max_days": 90, "link_origin": "https://share.example.net"}
 	base["ui"] = map[string]any{"default_language": "en"}
 	var cases []json.RawMessage
 	add := func(v any) {
@@ -115,6 +115,9 @@ func TestSiteSchemaDrift(t *testing.T) {
 	for _, v := range []int{0, 1, 365, 366, -1} {
 		change("views.link_max_days", v)
 	}
+	for _, v := range []string{"https://share.example.org", "https://s.example.org", "https://share.example.org:443", "https://share.example.org/", "https://*.example.org", "http://share.example.org", "https://share", "https://Share.example.org", "https://-share.example.org"} {
+		change("views.link_origin", v)
+	}
 	for _, v := range []string{"system", "fi", "en", "en-US", "en-GB", "en-AU", "sv", "EN", "fi-FI"} {
 		change("ui.default_language", v)
 	}
@@ -145,6 +148,9 @@ func TestSiteSchemaDrift(t *testing.T) {
 	change("gateway.uid", 32000)
 	change("identities.login_shell.subjects", []any{"654321"})
 	change("views.origin_template", "https://oh-code-*.example.org")
+	change("views.link_origin", "https://habitat.other.test")
+	change("views.link_origin", "https://oh-view-x.example.org")
+	change("views.link_origin", "https://oh-code-x.example.org")
 	payload, _ := json.Marshal(cases)
 	cmd := exec.Command(testpython.Validator(t), "-c", `
 import json,sys
@@ -169,7 +175,7 @@ print(json.dumps([v.is_valid(c) for c in json.load(sys.stdin)]))
 	for i, b := range cases {
 		_, e := ParseSite(b)
 		if i >= runtimeOnlyStart {
-			wantPaths := []string{"$.gateway.uid", "$.gateway.uid", "$.identities.admission[0]", "$.gateway.origin", "$.gateway.origin", "$.gateway.oauth_callback", "$.gateway.oauth_secret_file", "$.identities.uid_max", "$.gateway.uid", "$.identities.login_shell.subjects[0]", "$.views.origin_template"}
+			wantPaths := []string{"$.gateway.uid", "$.gateway.uid", "$.identities.admission[0]", "$.gateway.origin", "$.gateway.origin", "$.gateway.oauth_callback", "$.gateway.oauth_secret_file", "$.identities.uid_max", "$.gateway.uid", "$.identities.login_shell.subjects[0]", "$.views.origin_template", "$.views.link_origin", "$.views.link_origin", "$.views.link_origin"}
 			se, ok := e.(*SiteError)
 			if !accepted[i] || !ok || se.Path != wantPaths[i-runtimeOnlyStart] {
 				t.Errorf("declared runtime-only boundary changed case %d: schema=%v parser=%v", i, accepted[i], e)

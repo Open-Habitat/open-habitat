@@ -176,7 +176,7 @@ function useItemVisibility(
     ? {
         public: shown,
         until: shown ? address?.public_until : undefined,
-        url: shown ? address?.url : undefined,
+        url: shown ? address?.share_url : undefined,
         maxDays: controls.maxDays,
         pending: mark === "busy",
         unknown: mark === "uncertain" || unknownList,

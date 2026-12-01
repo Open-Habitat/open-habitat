@@ -11,6 +11,7 @@ const address = {
   title: "Synthetic export",
   url: `https://${window.location.host}/n/${"A".repeat(43)}`,
   content_url: `https://oh-view-${"a".repeat(52)}.example.invalid/${"A".repeat(43)}/`,
+  share_url: `https://${window.location.host}/n/${"A".repeat(43)}`,
   state: "public",
   created_at: "2026-01-01T00:00:00Z",
   public_until: "2999-01-01T00:00:00Z",

@@ -281,6 +281,7 @@ test("place count stays at the row end", async ({ page }) => {
             title: "Synthetic output",
             url: `${new URL(route.request().url()).origin}/n/${"a".repeat(43)}`,
             content_url: `https://example.test/${"a".repeat(43)}/`,
+            share_url: `${new URL(route.request().url()).origin}/n/${"a".repeat(43)}`,
             state: "public",
             created_at: "2026-01-01T00:00:00Z",
             public_until: "2099-01-01T00:00:00Z",

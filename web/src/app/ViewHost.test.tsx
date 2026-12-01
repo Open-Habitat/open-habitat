@@ -138,6 +138,7 @@ describe("shared view addresses", () => {
     title: view.title,
     url: `https://${window.location.host}/n/${"E".repeat(43)}`,
     content_url: `https://oh-view-${"b".repeat(52)}.example.invalid/${"K".repeat(43)}/`,
+    share_url: `https://${window.location.host}/n/${"E".repeat(43)}`,
     state: "private",
     created_at: "2026-10-29T12:00:00Z",
   };
@@ -327,6 +328,7 @@ describe("shared file offer addresses", () => {
     title: offer.title,
     url: `https://${window.location.host}/n/${"G".repeat(43)}`,
     content_url: `https://oh-view-${"c".repeat(52)}.example.invalid/${"C".repeat(43)}/`,
+    share_url: `https://${window.location.host}/n/${"G".repeat(43)}`,
     state: "private",
     created_at: "2026-11-08T12:00:00Z",
   };

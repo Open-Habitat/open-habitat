@@ -107,10 +107,13 @@ type Editor struct {
 
 // Views is the per-view origin of agent HTML views (ADR 0032); absent means
 // the installation offers no views. LinkMaxDays enables shared view links
-// (ADR 0033) and is their longest expiry; absent offers none.
+// (ADR 0033) and is their longest expiry; absent offers none. LinkOrigin is
+// the one fixed host published views are served on; absent keeps each on a
+// host of the view namespace.
 type Views struct {
-	OriginTemplate string `json:"origin_template"`
-	LinkMaxDays    *int   `json:"link_max_days,omitempty"`
+	OriginTemplate string  `json:"origin_template"`
+	LinkMaxDays    *int    `json:"link_max_days,omitempty"`
+	LinkOrigin     *string `json:"link_origin,omitempty"`
 }
 
 // IntegrationSettings is root's control over the browser's part in the
@@ -465,6 +468,9 @@ func (s Site) Validate() error {
 	if s.Views != nil && s.Views.LinkMaxDays != nil && (*s.Views.LinkMaxDays < 1 || *s.Views.LinkMaxDays > 365) {
 		return siteError("$.views.link_max_days", "require 1 to 365 days")
 	}
+	if s.Views != nil && s.Views.LinkOrigin != nil && !validSiteLinkOrigin(g.Origin, s.Views.OriginTemplate, *s.Views.LinkOrigin, s.Editor) {
+		return siteError("$.views.link_origin", "require one exact HTTPS DNS name without port, path or *, other than the application host and outside the view and editor namespaces")
+	}
 	if s.UI != nil && s.UI.DefaultLanguage != nil && !slices.Contains(contracts.V1LanguageChoices, *s.UI.DefaultLanguage) {
 		return siteError("$.ui.default_language", "require one of "+strings.Join(contracts.V1LanguageChoices, ", "))
 	}
@@ -510,6 +516,37 @@ func siteOriginsOverlap(a, b string) bool {
 	ap, as, _ := strings.Cut(strings.TrimPrefix(a, "https://"), "*")
 	bp, bs, _ := strings.Cut(strings.TrimPrefix(b, "https://"), "*")
 	return len(ap)+len(as) == len(bp)+len(bs) && (strings.HasPrefix(ap, bp) || strings.HasPrefix(bp, ap)) && (strings.HasSuffix(as, bs) || strings.HasSuffix(bs, as))
+}
+
+// validSiteLinkOrigin matches the gateway's check of the public link host:
+// an exact name that is not the app host and that neither the view nor the
+// editor template can produce.
+func validSiteLinkOrigin(app, view, link string, editor *Editor) bool {
+	u, e := url.Parse(link)
+	appURL, appErr := url.Parse(app)
+	if e != nil || appErr != nil || u.Scheme != "https" || u.User != nil || link != "https://"+u.Host || u.Port() != "" || strings.ContainsAny(u.Host, ":*") || len(u.Host) > 253 || u.Host == appURL.Hostname() {
+		return false
+	}
+	host := u.Host
+	labels := strings.Split(host, ".")
+	if len(labels) < 2 {
+		return false
+	}
+	for _, label := range labels {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, c := range label {
+			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	covers := func(template string) bool {
+		prefix, suffix, _ := strings.Cut(strings.TrimPrefix(template, "https://"), "*")
+		return len(host) > len(prefix)+len(suffix) && strings.HasPrefix(host, prefix) && strings.HasSuffix(host, suffix)
+	}
+	return !covers(view) && (editor == nil || !covers(editor.OriginTemplate))
 }
 
 // Immutable is the only persisted site policy needed to reject a migration.

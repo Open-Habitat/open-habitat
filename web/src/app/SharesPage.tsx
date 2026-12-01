@@ -530,10 +530,14 @@ function ShareDetail({
         <ShareState share={share} />
         {pub && maxDays > 0 && !unknown && share.item && share.address && (
           <div className="sh-url" data-testid="shares-address">
-            <input aria-label={t.address} readOnly value={share.address.url} />
+            <input
+              aria-label={t.address}
+              readOnly
+              value={share.address.share_url}
+            />
             <CopyButton
               iconOnly
-              text={share.address.url}
+              text={share.address.share_url}
               data-testid="shares-copy"
             />
           </div>
