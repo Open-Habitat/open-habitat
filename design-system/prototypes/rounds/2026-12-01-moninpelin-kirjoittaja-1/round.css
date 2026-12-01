@@ -84,15 +84,20 @@ html, body { margin: 0; background: var(--ah-bg); }
 .mpk-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ah-mp-hue); }
 .mpk-named .mpk-bubble { justify-self: start; }
 
-/* ---------- 3 Sävy ----------
-   The author's colour on the whole surface: a soft background and a full
-   1 px line (design.md's answer to a stripe), never a fill strong enough
-   to take the text's contrast. */
-.mpk-thread .mpk-bubble.mpk-tint {
-  background: color-mix(in oklab, var(--ah-mp-hue) var(--mpk-tint, 10%), var(--ah-surface));
-  border-color: color-mix(in oklab, var(--ah-mp-hue) 55%, var(--ah-line));
+/* ---------- 3 Raita ----------
+   The author's colour as an information-bearing stripe (design.md allows
+   it): 2 px instead of production's 3, one unbroken stripe along a run of
+   one person's messages, the name once at its start. */
+.mpk-stripe {
+  max-width: min(var(--ah-measure), 100%);
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--ah-mp-hue);
 }
-
+.mpk-stripe > .mpk-head { margin-bottom: 4px; padding-inline: 0; }
+.mpk-stripe .ah-prose :first-child { margin-top: 0; }
+.mpk-stripe .ah-prose :last-child { margin-bottom: 0; }
+.mpk-thread .ah-feed > li:has(> .mpk-stripe[data-cont]) { margin-top: calc(-1 * var(--ah-feed-gap, 12px)); }
+.mpk-stripe[data-cont] { padding-top: 6px; }
 /* Own messages are production's UserMessage; the wrapper that carries the
    test id passes the right-hand alignment on to it. */
 .mpk-thread .ah-feed > li[data-kind="user"] > [data-own] { display: flex; justify-content: flex-end; min-width: 0; flex: 1; }
@@ -103,5 +108,3 @@ html, body { margin: 0; background: var(--ah-bg); }
   .ra-bar { padding-block: 6px 8px; gap: 4px; }
   .ra-title { font-size: 14px; }
 }
-/* A dark surface needs a little more of the hue for the tint to read. */
-[data-theme="dark"] .mpk-thread { --mpk-tint: 16%; }

@@ -1,18 +1,19 @@
 // node check.mjs <offline.html> <out-dir> [--quick]
 // Authored synthetic lab, not a host-backed acceptance test. For all three
-// directions (1 Kasvot, 2 Nimirivi, 3 Sävy) it opens the page in Päivä and
+// directions (1 Kasvot, 2 Nimirivi, 3 Raita) it opens the page in Päivä and
 // Yö at 1440 × 900 and at 390 × 844 (touch, reduced motion; Päivä only with
 // --quick), as Aino (owner) and as Ville (participant), and checks: the
 // picker contract and the three direction lines on the default view; the
 // whole conversation (six people's messages, five agent replies, seven
 // Habitat lines including "Maija ei liity."); every message of someone else
 // names its author for a screen reader and, except direction 1's
-// continuation, visibly; own messages say Sinä, sit on the right in 1 and 3
+// and 3's continuations, visibly; own messages say Sinä, sit on the right in 1 and 3
 // and in the shared column in 2; direction 1 draws one avatar per run of
-// one person; direction 3's bubbles differ by author and keep text contrast
-// of at least 4.5:1; nothing in the thread draws a side stripe (a
-// border-left wider than 1 px and wider than its right border, or an inset
-// box-shadow) and the round's CSS passes the repository's stripe scan; no
+// one person; directions 1 and 2 draw no side stripe (a border-left wider
+// than 1 px and wider than its right border, or an inset box-shadow), so
+// they are judged without one; direction 3 draws a 2 px stripe in each
+// author's own colour that runs unbroken along one person's consecutive
+// messages; every message's text keeps a contrast of at least 4.5:1; no
 // horizontal overflow. "Näytä nykyinen tuotanto" brings production's
 // ParticipantMessage back. No external requests, clean console. Screenshots
 // go to <out-dir>.
@@ -22,7 +23,6 @@ import {fileURLToPath} from 'node:url';
 import {readFileSync,mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {checkPicker} from '../../picker-check.mjs';
-import {scanText} from '../../../../scripts/side-stripes.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const require=createRequire(resolve(here,'../../../../web/package.json'));
 const {chromium}=require('playwright');
@@ -35,8 +35,6 @@ let checks=0;const errors=[];const external=[];
 const ok=(v,m)=>{assert.ok(v,m);checks++;};
 const eq=(a,b,m)=>{assert.deepEqual(a,b,m);checks++;};
 
-const css=readFileSync(resolve(here,'round.css'),'utf8');
-eq(scanText(css,`design-system/prototypes/rounds/${round}/round.css`),[],'round.css: no side stripe');
 
 const browser=await chromium.launch(process.env.PROTO_CHROMIUM?{executablePath:process.env.PROTO_CHROMIUM}:{});
 const html=readFileSync(input,'utf8');
@@ -66,14 +64,15 @@ const facts=page=>page.evaluate(()=>{
  const contrast=(a,b)=>{const [l1,l2]=[lum(a),lum(b)].sort((p,q)=>q-p);return (l1+0.05)/(l2+0.05);};
  const stream=document.querySelector('.mpk-thread').getBoundingClientRect();
  return [...document.querySelectorAll('[data-testid="person-message"]')].map(el=>{
-  const bubble=el.matches('.ah-message')?el:el.querySelector('.ah-message');
+  const bubble=el.matches('article')?el:el.querySelector('article');
   const b=bubble.getBoundingClientRect(),s=getComputedStyle(bubble);
   const name=el.closest('li').querySelector('strong');
-  const bg=rgb(s.backgroundColor),fg=rgb(getComputedStyle(bubble.querySelector('.ah-prose')).color);
+  let o=bubble;while(o&&/rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(o).backgroundColor))o=o.parentElement;
+  const bg=rgb(o?getComputedStyle(o).backgroundColor:'#fff'),fg=rgb(getComputedStyle(bubble.querySelector('.ah-prose')).color);
   return {who:el.dataset.who,own:el.hasAttribute('data-own')||!!el.closest('[data-own]'),
    name:name?.textContent??'',nameVisible:!!name&&!name.closest('.mpk-sr')&&name.getBoundingClientRect().width>1,
    avatar:!!el.closest('li').querySelector('.mpk-gutter .ah-mp-avatar'),
-   right:stream.right-b.right,left:b.left-stream.left,bg:bg.join(','),contrast:contrast(fg,bg)};
+   right:stream.right-b.right,left:b.left-stream.left,top:b.top,bottom:b.bottom,stripe:parseFloat(s.borderLeftWidth),stripeColor:rgb(s.borderLeftColor).join(','),bg:bg.join(','),contrast:contrast(fg,bg)};
  });
 });
 // The thread scrolls inside the shell: one shot at its top, one at its end.
@@ -107,14 +106,19 @@ for(let d=0;d<3;d++)for(const theme of themes)for(const [w,h,size] of sizes)for(
   }else{
    ok(m.name.includes(NAME[m.who]),`${tag} #${i}: names ${m.who}`);
    const cont=i>0&&f[i-1].who===m.who;
-   if(d===0){eq(m.avatar,!cont,`${tag} #${i}: one avatar per run`);eq(m.nameVisible,!cont,`${tag} #${i}: visible name on the run's first`);}
+   if(d===0)eq(m.avatar,!cont,`${tag} #${i}: one avatar per run`);
+   if(d!==1)eq(m.nameVisible,!cont,`${tag} #${i}: visible name on the run's first`);
    else ok(m.nameVisible,`${tag} #${i}: visible name`);
    ok(m.left<48,`${tag} #${i}: others on the left`);
   }
   ok(m.contrast>=4.5,`${tag} #${i}: text contrast ${m.contrast.toFixed(2)}`);
  }
- if(d===2){const others=f.filter(m=>!m.own);ok(new Set(others.map(m=>m.bg)).size===new Set(others.map(m=>m.who)).size,`${tag}: one tint per author`);}
- eq(await stripes(page),[],`${tag}: no side stripe`);
+ if(d===2){
+  const others=f.filter(m=>!m.own);
+  for(const m of others)eq(m.stripe,2,`${tag}: 2 px stripe for ${m.who}`);
+  eq(new Set(others.map(m=>m.stripeColor)).size,new Set(others.map(m=>m.who)).size,`${tag}: one stripe colour per author`);
+  for(const [i,m] of f.entries())if(i>0&&!m.own&&f[i-1].who===m.who)ok(Math.abs(m.top-f[i-1].bottom)<1,`${tag} #${i}: the run's stripe is unbroken`);
+ }else eq(await stripes(page),[],`${tag}: no side stripe`);
  ok(await fits(page),`${tag}: no horizontal overflow`);
  await shots(page,tag);
  if(theme==='light'&&as==='aino'){

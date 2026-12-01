@@ -513,3 +513,83 @@ Tarkistettu `check.mjs`:llä:
 3. Käykö, että puhelimessa otsake kasvaa yhden rivin, kun Moninpeli on
    käytössä (päätös 3)? Puhelimessa vain suunta 2 käyttää pelkkää
    kuvaketta.
+
+## Kirjoittajan esitys, kierros 1 (1.12.2026)
+
+Jari 1.12.: moninpeliviesti pitää kirjoittajan väriraidan toistaiseksi,
+mutta kirjoittajan esitys prototypoidaan. Kierros tehtiin alun perin
+sivuraitojen korvausissueen, joka suljettiin kierroksen aikana, kun
+design.md salli tietoa kantavan raidan; siksi tulos on tässä.
+
+Kierros `design-system/prototypes/rounds/2026-12-01-moninpelin-kirjoittaja-1/`.
+Kolmen ihmisen (Aino omistajana, Ville täysin oikeuksin, Juha osallistujana)
+ja agentin moninpeli: Habitatin aloitus- ja kutsurivit, kaksi liittymistä,
+täydet oikeudet, rivi "Maija ei liity.", Ville kirjoittaa kaksi viestiä
+peräkkäin, Juhan pyyntö jatketaan työkaluilla, ja lopussa Aino ja Juha
+kirjoittavat peräkkäin ennen agentin vastausta. Agentin vastaukset,
+Habitatin rivit, yläpalkki, ihmisrivi ja kirjoituskenttä ovat tuotannon.
+
+Akseli: **mikä kantaa kirjoittajan: kasvo, nimirivi vai värinen raita**.
+Kaikissa nimi on tekstinä, joten väri ei kanna tietoa yksin. Yläpalkin
+*Kenen silmin* vaihtaa Ainon ja Villen näkymän (omat viestit), ja *Näytä
+nykyinen tuotanto* piirtää samat viestit tuotannon raidallisena viestinä
+vertailuksi.
+
+- **1 Kasvot**: muiden viestit vasemmalla, värirenkainen avatar kuplan
+  vieressä ja nimi kuplassa; saman ihmisen peräkkäiset viestit yhden
+  avatarin alla. Omat viestit oikealla kuten nyt.
+- **2 Nimirivi**: kaikki ihmisten viestit, omat mukaan lukien, samassa
+  palstassa; kuplan yllä nimirivi, jonka alussa kirjoittajan värinen piste.
+  Ei vasen–oikea-jakoa eikä ryhmittelyä.
+- **3 Raita**: tuotannon raita hiottuna: ohuempi (2 px) kirjoittajan
+  värinen raita kulkee saman ihmisen peräkkäisten viestien vierellä
+  yhtenä, nimi kerran raidan alussa, ei avataria eikä kuplaa. Omat oikealla
+  kuten nyt.
+
+**Suositus: 1 Kasvot.** Avatar on sama merkki, jolla ihmiset jo näkyvät
+ihmisrivillä, joten kirjoittajan tunnistaa samasta kuvasta kuin sen, kuka
+on paikalla, ja GitHub-kuva tulee siihen ilman uutta ratkaisua. Omat
+oikealla ja muut vasemmalla on tuttu keskustelun muoto, ja ryhmittely pitää
+peräkkäiset viestit tiiviinä. 2 on rauhallisin ja lähimpänä agentin
+PI-riviä, mutta omat viestit eivät enää erotu muista yhdellä silmäyksellä.
+3 on pienin muutos nykyiseen ja kevein lukea, mutta kirjoittaja
+tunnistetaan raidan väristä ja nimestä, ja seitsemän värin perheessä kaksi
+ihmistä voi saada saman raidan.
+
+### Kysymykset Jarille (kirjoittajan esitys)
+
+1. Mikä suunta, vai jatketaanko jonkin ympäriltä?
+2. Ryhmitelläänkö saman ihmisen peräkkäiset viestit (1:ssä ja 3:ssa on,
+   2:ssa ei)?
+3. Pitääkö omistajan omien viestien näkyä osallistujan näkymässä samoin
+   kuin muiden ihmisten (nyt kaikissa suunnissa kyllä), vai erottuuko
+   omistaja jollain muulla kuin Omistaja-merkillä?
+
+Rakennettu sivu: `design-system/prototypes/dist/2026-12-01-moninpelin-kirjoittaja-1/offline.html`
+(`node design-system/prototypes/rounds/2026-12-01-moninpelin-kirjoittaja-1/build.mjs`).
+Kierroksen `check.mjs` meni läpi Päivänä ja Yönä 1440 ja 390 px:n
+leveydellä molempien katsojien silmin (970 tarkistusta). Ruutukaappaukset
+ovat versionhallinnan ulkopuolella:
+`/var/tmp/agent-keep/moninpelin-kirjoittaja-1-UOv0/final-wglP/`.
+
+### Päätökset myöhempää katselmointia varten (kirjoittajan esitys)
+
+- **"Kolme osallistujaa"** luettiin kolmeksi ihmiseksi omistaja mukaan
+  lukien (Aino, Ville, Juha) ja Maijaksi, joka kieltäytyy. Vaihtoehto oli
+  omistaja ja kolme muuta; kolme kirjoittajaa riittää näyttämään erot, ja
+  neljäs olisi vain pidentänyt keskustelua.
+- **Kolmas suunta** oli ensin "Sävy" (kirjoittajan väri kuplan pehmeänä
+  taustana ja 1 px:n reunana), koska design.md kielsi raidan. Kun main
+  salli tietoa kantavan raidan kesken kierroksen, sen tilalle tuli
+  briefin ehdottama hiottu raita, joka on lähempänä Jarin linjausta
+  (raita pysyy toistaiseksi). Sävy löytyy kierroksen historiasta.
+- **Kutsusta kieltäytymisen rivi** ("Maija ei liity.") on moninpelin
+  kierroksen 3 sanamuoto. Tuotannon `declined`-rivi tarkoittaa
+  pyynnön jatkamisen epäämistä eikä kutsua, joten kierros piirtää rivin
+  itse tuotannon rivin luokilla.
+- **Värit** tulevat tuotannon `personHue`-funktiosta. Aiheet valittiin niin,
+  että kolme ihmistä sai eri värit; oikeassa käytössä kahdella ihmisellä voi
+  olla sama väri, mikä koskee eniten suuntaa 3.
+- **Osallistuja-merkki** näkyy vain omistajalla ja täysillä oikeuksilla,
+  ei tavallisella osallistujalla, jotta nimirivit pysyvät lyhyinä.
+  Tuotanto näyttää merkin kaikille.

@@ -1,10 +1,11 @@
 # Moninpelin kirjoittaja 1 · 1.12.2026
 
-Issue `replace-remaining-production-side-stripes`. Suunnat, suositus ja
-kysymykset Jarille ovat issuen `result.md`:n kohdassa *Kierros 1*.
+Issue `multiplayer-own-conversation-kind` (sivuraitojen korvausissue
+suljettiin kierroksen aikana). Suunnat, suositus ja kysymykset Jarille ovat
+issuen `result.md`:n kohdassa *Kirjoittajan esitys, kierros 1*.
 
 Akseli: **mikä kantaa moninpeliviestin kirjoittajan: kasvo, nimirivi vai
-kuplan väri**. Yksikään suunta ei käytä sivuraitaa.
+värinen raita**.
 
 - **1 Kasvot**: muiden viestit vasemmalla, kirjoittajan värirenkainen
   avatar kuplan vieressä ja nimi kuplan ylärivillä. Saman ihmisen
@@ -13,8 +14,9 @@ kuplan väri**. Yksikään suunta ei käytä sivuraitaa.
 - **2 Nimirivi**: kaikki ihmisten viestit samassa palstassa, omat mukaan
   lukien. Kuplan yläpuolella nimirivi, jonka alussa kirjoittajan värinen
   piste. Ei ryhmittelyä.
-- **3 Sävy**: muiden kuplissa kirjoittajan väri pehmeänä taustana ja koko
-  reunan 1 px:n viivana, nimi kuplan ylärivillä. Omat oikealla neutraaleina.
+- **3 Raita**: tuotannon raita hiottuna. 2 px:n kirjoittajan värinen raita
+  (tuotannossa 3 px) kulkee saman ihmisen peräkkäisten viestien vierellä
+  yhtenä, nimi kerran raidan alussa, ei avataria eikä kuplaa. Omat oikealla.
 
 ## Rajaus
 

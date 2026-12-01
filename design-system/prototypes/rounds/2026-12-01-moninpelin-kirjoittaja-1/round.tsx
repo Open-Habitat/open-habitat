@@ -37,10 +37,12 @@ import "./round.css";
 //   as production's UserMessage.
 // 2 Nimirivi: every person's message, own included, in one column; a name
 //   row with a colour dot above each bubble, shaped like the agent's head.
-// 3 Sävy: others' bubbles carry the author's colour as a soft background
-//   and a full 1 px line; own on the right, neutral.
-// No direction draws a side stripe (design.md). "Näytä nykyinen tuotanto"
-// draws production's ParticipantMessage for comparison.
+// 3 Raita: production's stripe refined: a thinner author-colour stripe
+//   runs unbroken beside one person's consecutive messages, the name once
+//   at its start, no avatar and no bubble; own on the right.
+// design.md allows a stripe that carries information, such as a shared
+// conversation's author colour. "Näytä nykyinen tuotanto" draws
+// production's ParticipantMessage for comparison.
 setPersonalLanguage("fi");
 
 const params = new URLSearchParams(location.search);
@@ -120,11 +122,11 @@ function NameRow({ m }: { m: Shown }) {
   );
 }
 
-/** 3 Sävy: the author's colour as the bubble's soft surface and full line. */
-function Tint({ m }: { m: Shown }) {
+/** 3 Raita: the stripe beside a run of one person's messages; the name at the run's start. */
+function Stripe({ m }: { m: Shown }) {
   return (
-    <article className="ah-message mpk-bubble mpk-tint" data-testid="person-message" data-who={m.who} style={hue(m.who)}>
-      <header>
+    <article className="mpk-stripe" data-cont={m.cont || undefined} data-testid="person-message" data-who={m.who} style={hue(m.who)}>
+      <header className={m.cont ? "mpk-sr" : "mpk-head"}>
         <Name m={m} />
       </header>
       <div className="ah-prose">
@@ -209,7 +211,7 @@ function items(direction: number, viewer: Viewer, baseline: boolean) {
     return {
       id,
       kind: "participant",
-      content: direction === 0 ? <Faces m={m} /> : direction === 1 ? <NameRow m={m} /> : <Tint m={m} />,
+      content: direction === 0 ? <Faces m={m} /> : direction === 1 ? <NameRow m={m} /> : <Stripe m={m} />,
     };
   });
 }

@@ -98,18 +98,18 @@ export const CONVO: Entry[] = [
 export const T = {
   title: "Moninpelin kirjoittaja · kierros 1",
   intro:
-    "Kolmen ihmisen ja agentin moninpeli. Vain se vaihtelee, miten kunkin ihmisen viestistä näkyy, kuka sen kirjoitti. Agentin vastaukset, Habitatin rivit, yläpalkki ja kirjoituskenttä ovat tuotannon. Tuotannon raitaa ei käytetä missään suunnassa.",
-  directions: ["1 Kasvot", "2 Nimirivi", "3 Sävy"],
+    "Kolmen ihmisen ja agentin moninpeli. Vain se vaihtelee, miten kunkin ihmisen viestistä näkyy, kuka sen kirjoitti. Agentin vastaukset, Habitatin rivit, yläpalkki ja kirjoituskenttä ovat tuotannon. Näytä nykyinen tuotanto -valinta näyttää samat viestit tuotannon raidallisina.",
+  directions: ["1 Kasvot", "2 Nimirivi", "3 Raita"],
   lines: [
     "Muiden viestit vasemmalla, kirjoittajan värirenkainen avatar kuplan vieressä ja nimi kuplassa; saman ihmisen peräkkäiset viestit yhden avatarin alla. Omat viestit oikealla kuten nyt.",
     "Kaikki ihmisten viestit samassa palstassa, omat mukaan lukien. Jokaisen kuplan yläpuolella nimirivi, jonka alussa kirjoittajan värinen piste, samassa muodossa kuin agentin PI-rivi. Ei ryhmittelyä.",
-    "Muiden kuplat saavat kirjoittajan värin pehmeänä taustana ja koko reunan 1 px:n viivana, nimi kuplan ylärivillä. Omat viestit oikealla neutraaleina kuten nyt.",
+    "Tuotannon raita hiottuna: ohuempi kirjoittajan värinen raita kulkee saman ihmisen peräkkäisten viestien vierellä yhtenä, nimi kerran raidan alussa, ei avataria eikä kuplaa. Omat viestit oikealla kuten nyt.",
   ],
   /** The same lines for a phone, where the review bar must leave room for the conversation. */
   short: [
     "avatar kuplan vieressä, peräkkäiset viestit yhden alla; omat oikealla.",
     "värillinen piste ja nimi kuplan yllä, kaikki samassa palstassa.",
-    "kirjoittajan värinen tausta ja viiva kuplassa; omat oikealla.",
+    "ohut värinen raita peräkkäisten viestien vierellä, nimi kerran; omat oikealla.",
   ],
   viewer: "Kenen silmin",
   viewers: { aino: "Aino (omistaja)", ville: "Ville (osallistuja)" } as Record<Viewer, string>,
