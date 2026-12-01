@@ -129,6 +129,17 @@ not prove systemd lifecycle, Chromium interaction, real OAuth/provider, or a
 live host. The tested revision and limits belong in the result of the issue
 that runs it.
 
+## Secret-egress experiment
+
+`test-secret-egress.sh` fetches iron-proxy at an exact tag and commit into
+scratch, checks its licence, builds it stock and with
+`test/secret-egress/iron-unix-listener.patch`, and runs `test/secret-egress/lab.py`
+in a networkless container. It is an experiment about a proposed authority
+change, not a test of product code, and the gate does not run it. A check
+marked `gap` passes when the documented upstream limitation is still observed,
+so an upstream fix shows up as a failure that asks for the conclusion to be
+re-read. Bumping the pin means changing tag and commit together and rerunning.
+
 ## Carried patches
 
 `core-runtime-build.py` patches pi-claude-bridge at build time

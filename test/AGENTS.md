@@ -40,6 +40,13 @@ rootless namespace and its homes/sockets are disposable; it tests Pi attempt
 peer/UID/socket and native-read denials, not systemd or a live host. It skips
 under ordinary `go test` without the container marker.
 
+`test/secret-egress/` is the material for `scripts/test-secret-egress.sh`: a
+synthetic HTTPS internet and rotating OAuth issuer, a per-person loopback front,
+a companion-owned refresh owner, attacker probes and Pi-, Taskfleet- and
+CLI-like clients. Real credential values are generated at run time, never
+written into these files, and the lab scans every agent-visible output and
+companion log for them in several encodings.
+
 `test/browser-host/` is a standalone Go TLS host that Playwright starts against
 a production `web/dist` build. It mounts the real gateway and daemon handlers
 with synthetic seams and is never imported by the product binary.
