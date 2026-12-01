@@ -828,6 +828,21 @@ export const settingsSections = [
         desc: "Toiselle keskustelulle lähetetty viesti näkyy molemmissa keskusteluissa omana lohkonaan.",
       },
       {
+        id: "wake-as-chip",
+        label: "Herätykset siruna",
+        kw: [
+          "herätys",
+          "wake",
+          "ajastus",
+          "schedule",
+          "siru",
+          "chip",
+          "muistutus",
+          "reminder",
+        ],
+        desc: "Odottavat herätykset vievät vain yhden sirun kirjoituskentän yllä.",
+      },
+      {
         id: "model-picker-one-list",
         label: "Yksi mallilista",
         kw: [

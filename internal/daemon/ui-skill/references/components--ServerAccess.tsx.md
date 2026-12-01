@@ -21,12 +21,7 @@ import {
 import { ControlButton, Segmented } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
 import { RadioGroup, TextField } from "./Primitives";
-import {
-  PeopleList,
-  PeopleRow,
-  SectionCard,
-  SectionSubhead,
-} from "./ServerSection";
+import { SectionCard, SectionSubhead } from "./ServerSection";
 import { InlineNotice, StatusMark } from "./Status";
 import "./ServerAccess.css";
 import { formatDate, liveText } from "../i18n";
@@ -35,13 +30,17 @@ import { serverAccessText } from "../text/serverAccess";
 
 const txt = liveText(serverAccessText);
 
-// Asetukset › Käyttäjät ja pääsy (proto-admin-server-onboarding round 6, Yksi
-// lista): one row per GitHub account whose state is its stage. The broker
+// Asetukset › Käyttäjät ja pääsy: one row per GitHub account whose state is
+// its stage (proto-admin-server-onboarding round 6, Yksi lista). The broker
 // decides; a change shows as waiting until its reply, and as uncertain when
 // no definite reply came. A GitHub team is added in the same field
 // (proto-org-admission, Syy riveillä): rows then show their reasons as
 // chips, and someone the latest sign-in found gone from the team is raised
-// as a notice above the list.
+// as a notice above the list. With many people (users-access-page-layout
+// round 1, Rivit) a row is the login and one status line, equally low for
+// everyone; its details and actions open in place, so nothing stacks in a
+// narrow column and the right edge stays even, and removal is one Poista…
+// that asks what goes.
 
 /** A change the browser sent and the host has not settled. login and name
  * come from the lookup, for a row the list does not have yet. */
@@ -181,38 +180,6 @@ function StateMark({ r }: { r: Row }) {
   );
 }
 
-function Facts({ r }: { r: Row }) {
-  const items = [];
-  if (!r.login_hint) items.push(<span key="i">{txt.githubId(r.id)}</span>);
-  if (r.username)
-    items.push(
-      <span key="u">
-        {txt.unix} <code>{r.username}</code>
-      </span>,
-    );
-  if (r.state === "allowed" && r.at)
-    items.push(<span key="a">{txt.allowedOn(day(r.at))}</span>);
-  if (r.last_seen)
-    items.push(<span key="s">{txt.lastSeen(day(r.last_seen))}</span>);
-  const role = r.administrator_role;
-  if (role?.source === "operator")
-    items.push(<span key="r">{txt.adminFromServer}</span>);
-  else if (role)
-    items.push(
-      <span key="r">
-        {role.state === "pending" ? txt.named : txt.admin}
-        {role.at && ` ${day(role.at)}`}
-      </span>,
-    );
-  if (r.state === "withdrawn" && r.at && !r.removal)
-    items.push(<span key="w">{txt.removedOn(day(r.at))}</span>);
-  if (r.state === "left" && r.at)
-    items.push(<span key="l">{txt.leftOn(day(r.at))}</span>);
-  if (r.state === "unconfirmed")
-    items.push(<span key="c">{txt.unconfirmedFact}</span>);
-  return items.length ? <span className="sa-facts">{items}</span> : null;
-}
-
 // Why the person may sign in, one chip per reason: the server's settings,
 // one by one, and each team the latest sign-in confirmed (or found them
 // gone from).
@@ -253,24 +220,25 @@ function Reasons({ r }: { r: Row }) {
   );
 }
 
-// The sign-in receipt (ADR 0030), short: how many defaults went to the
-// person's daemon, and by name only those that did not. A clone was handed
-// over, not finished, so the words never say fetched.
-const left = (): [
-  OnboardingReceipt["defaults"][number]["outcome"],
-  string,
-][] => [
-  ["no_access", txt.left.no_access],
-  ["check_failed", txt.left.check_failed],
-  ["unknown", txt.left.unknown],
-];
+// The sign-in receipt (ADR 0030): how many defaults went to the person's
+// daemon, and the ones that did not as a count whose names open on demand,
+// so a long list never stretches the row. A clone was handed over, not
+// finished, so the words never say fetched.
+const notHandedOver = (r: OnboardingReceipt) =>
+  r.defaults.filter(
+    (d) =>
+      d.outcome === "no_access" ||
+      d.outcome === "check_failed" ||
+      d.outcome === "unknown",
+  );
 const aiKey = new Proxy(
   {} as Partial<Record<OnboardingReceipt["ai_key"], string>>,
   { get: (_target, key: string) => txt.aiKey[key] },
 );
 
 function Receipt({ id, r }: { id: string; r: OnboardingReceipt }) {
-  const parts = [];
+  const [open, setOpen] = useState(false);
+  const parts: ReactNode[] = [day(r.at)];
   const total = r.defaults.length;
   if (total) {
     const preselected = r.mode === "preselected";
@@ -279,45 +247,62 @@ function Receipt({ id, r }: { id: string; r: OnboardingReceipt }) {
         ? d.outcome === "preselected"
         : d.outcome === "queued" || d.outcome === "already_present",
     ).length;
-    parts.push(<span key="n">{txt.defaults(done, total, preselected)}</span>);
-  }
-  for (const [outcome, words] of left()) {
-    const names = r.defaults.filter((d) => d.outcome === outcome);
-    if (names.length)
-      parts.push(
-        <span key={outcome} data-outcome={outcome}>
-          {words}:{" "}
-          {names.map((d, i) => (
-            <span key={d.repository}>
-              {i > 0 && ", "}
-              <code>{d.repository}</code>
-            </span>
-          ))}
-        </span>,
-      );
+    parts.push(txt.defaults(done, total, preselected));
   }
   const ai = aiKey[r.ai_key];
-  if (ai)
-    parts.push(
-      <span key="ai" data-outcome={`ai_${r.ai_key}`}>
-        {ai}
-      </span>,
-    );
+  if (ai) parts.push(<span data-outcome={`ai_${r.ai_key}`}>{ai}</span>);
+  const missing = notHandedOver(r);
+  const listId = `access-repos-${id}`;
   return (
-    <span className="sa-receipt" data-testid={`access-onboarding-${id}`}>
-      {txt.onboarding(day(r.at))}
-      {parts.length > 0 && ": "}
-      {parts.map((p, i) => (
-        <span key={p.key}>
-          {i > 0 && factSeparator()}
-          {p}
-        </span>
-      ))}
-    </span>
+    <div className="sa-receipt" data-testid={`access-onboarding-${id}`}>
+      <span>
+        {parts.map((p, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed sequence of facts.
+          <span key={i}>
+            {i > 0 && factSeparator()}
+            {p}
+          </span>
+        ))}
+      </span>
+      {missing.length > 0 && (
+        <button
+          type="button"
+          className="sa-repos-count"
+          data-testid={`access-repos-count-${id}`}
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <Icon name="warning" />
+          {txt.missingRepos(missing.length)}
+        </button>
+      )}
+      {open && (
+        <div className="sa-repos" id={listId} data-testid={listId}>
+          {(["no_access", "check_failed", "unknown"] as const).map(
+            (outcome) => {
+              const names = missing.filter((d) => d.outcome === outcome);
+              return names.length ? (
+                <div key={outcome} data-outcome={outcome}>
+                  <span className="sa-muted">{txt.left[outcome]}</span>
+                  <ul>
+                    {names.map((d) => (
+                      <li key={d.repository}>
+                        <code>{d.repository}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null;
+            },
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
-// What the row says about a scheduled removal: the services the person's
+// What the details say about a scheduled removal: the services the person's
 // daemon disconnected, and while a step is held, why and that the server
 // tries again.
 function RemovalFacts({ r }: { r: Row }) {
@@ -356,174 +341,281 @@ function RemovalFacts({ r }: { r: Row }) {
   );
 }
 
-function RowAction({
+/** The facts the row's one status line adds beside its state mark. */
+function lineFacts(r: Row, self?: string): string[] {
+  const out: string[] = [];
+  if (r.id === self) out.push(txt.you);
+  if (!r.login_hint) out.push(txt.githubId(r.id));
+  if (r.removal || r.pending) return out;
+  if (r.state === "allowed" && r.at) out.push(txt.allowedOn(day(r.at)));
+  else if (r.state === "withdrawn" && r.at) out.push(txt.removedOn(day(r.at)));
+  else if (r.state === "left" && r.at) out.push(txt.leftOn(day(r.at)));
+  else if (r.last_seen) out.push(txt.lastSeen(day(r.last_seen)));
+  return out;
+}
+
+function roleText(r: Row): string | undefined {
+  const role = r.administrator_role;
+  if (role?.source === "operator") return txt.adminFromServer;
+  if (role?.state === "pending")
+    return role.at ? txt.namedOn(day(role.at)) : txt.adminFromFirst;
+  if (role) return role.at ? txt.adminSince(day(role.at)) : txt.admin;
+  if (r.administrator) return txt.admin;
+  if (closed(r)) return undefined;
+  return r.state === "allowed" ? txt.notSignedIn : txt.user;
+}
+
+/** How the person came to have access, when no reason chips say it. */
+function accessText(r: Row): ReactNode {
+  if (r.source === "operator") return txt.fromServer;
+  if (r.state === "withdrawn" && r.at && !r.removal)
+    return txt.removedOn(day(r.at));
+  if (r.state === "left" && r.at) return txt.leftOn(day(r.at));
+  if (r.state === "unconfirmed") return txt.unconfirmedFact;
+  if (r.source === "site_admin" && r.at) return txt.allowedOn(day(r.at));
+  return null;
+}
+
+/** Everything about the person as labelled rows, shown when the row is
+ * opened. */
+function Details({
   r,
-  locked,
-  addLocked,
-  self,
-  onRemove,
-  onRemovePerson,
-  onCancelRemoval,
-  onRestore,
-  onRefresh,
+  reasons,
+  size,
 }: {
   r: Row;
-  locked: boolean;
-  addLocked: boolean;
-  /** The signed-in administrator, who has no removal action on themselves. */
-  self?: string;
-  onRemove: (r: Row) => void;
-  onRemovePerson?: (r: Row) => void;
-  onCancelRemoval?: (r: Row) => void;
-  onRestore: (r: Row) => void;
-  onRefresh: () => void;
+  reasons: boolean;
+  size?: string;
 }) {
-  if (r.removal && r.pending?.kind !== "uncertain") {
-    if (r.removal.stage !== "scheduled" || !onCancelRemoval) return null;
-    return (
-      <ControlButton
-        data-testid={`access-cancel-removal-${r.id}`}
-        size="row"
-        variant="secondary"
-        isDisabled={!!r.pending || locked}
-        aria-label={txt.cancelRemovalNamed(who(r))}
-        onPress={() => onCancelRemoval(r)}
-      >
-        {txt.cancelRemoval}
-      </ControlButton>
-    );
-  }
-  // Removing a person: a separate, final action beside withdrawal, on an
-  // account that exists, never on oneself or someone site.json admits.
-  const removable =
-    !!onRemovePerson &&
-    !!r.username &&
-    r.id !== self &&
-    r.source !== "operator" &&
-    r.administrator_role?.source !== "operator" &&
-    (r.state === "joined" || r.state === "withdrawn");
-  const removePerson = removable && (
-    <ControlButton
-      data-testid={`access-remove-person-${r.id}`}
-      size="row"
-      variant="quiet"
-      isDisabled={!!r.pending || locked}
-      aria-label={txt.removePersonNamed(who(r))}
-      onPress={() => onRemovePerson?.(r)}
-    >
-      {txt.removePerson}
-    </ControlButton>
-  );
-  if (r.pending?.kind === "uncertain")
-    return (
-      <ControlButton
-        data-testid={`access-refresh-${r.id}`}
-        size="row"
-        variant="secondary"
-        onPress={onRefresh}
-      >
-        <Icon name="refresh" />
-        {txt.refresh}
-      </ControlButton>
-    );
-  if (r.source === "operator")
-    return <span className="sa-note">{txt.fromServer}</span>;
-  // A team row that no longer admits is let back in one by one.
-  if (r.state === "left" || r.state === "unconfirmed")
-    return (
-      <ControlButton
-        data-testid={`access-allow-${r.id}`}
-        size="row"
-        variant="secondary"
-        isDisabled={!!r.pending || locked || addLocked}
-        onPress={() => onRestore(r)}
-      >
-        {txt.allowAsPerson}
-      </ControlButton>
-    );
-  if (r.state === "withdrawn")
-    return (
-      <>
-        <ControlButton
-          data-testid={`access-restore-${r.id}`}
-          size="row"
-          variant="secondary"
-          isDisabled={!!r.pending || locked || addLocked}
-          onPress={() => onRestore(r)}
-        >
-          {txt.restore}
-        </ControlButton>
-        {removePerson}
-      </>
-    );
-  // A deny with no admission row: there is nothing here to remove or restore.
-  if (r.source === "none") return null;
-  return (
+  const rows: [string, string, ReactNode][] = [];
+  if (r.name) rows.push(["name", txt.dName, r.name]);
+  rows.push([
+    "github",
+    txt.dGithub,
     <>
-      <ControlButton
-        data-testid={`access-remove-${r.id}`}
-        size="row"
-        variant="quiet"
-        isDisabled={!!r.pending || locked}
-        aria-label={txt.removeNamed(who(r))}
-        onPress={() => onRemove(r)}
-      >
-        <Icon name="cross" />
-        {r.state === "joined" ? txt.removeAccess : txt.remove}
-      </ControlButton>
-      {removePerson}
-    </>
+      {r.login_hint && <>@{r.login_hint} </>}
+      <span className="sa-muted">{txt.githubId(r.id)}</span>
+    </>,
+  ]);
+  if (r.username)
+    rows.push([
+      "unix",
+      txt.dUnix,
+      r.state === "withdrawn" && !r.pending && !r.removal ? (
+        txt.unixRemains(<code>{r.username}</code>)
+      ) : (
+        <code key="unix">{r.username}</code>
+      ),
+    ]);
+  const role = roleText(r);
+  if (role) rows.push(["role", txt.dRole, role]);
+  const access = reasons ? <Reasons r={r} /> : accessText(r);
+  if (access) rows.push(["access", txt.dAccess, access]);
+  if (r.last_seen) rows.push(["seen", txt.dLastSeen, day(r.last_seen)]);
+  if (r.onboarding)
+    rows.push([
+      "onboarding",
+      txt.dOnboarding,
+      <Receipt key="onboarding" id={r.id} r={r.onboarding} />,
+    ]);
+  if (r.site_key_copy)
+    rows.push([
+      "ai",
+      txt.dAiKey,
+      <span key="ai" data-testid={`access-ai-given-${r.id}`}>
+        {txt.aiGiven(day(r.site_key_copy.at))}
+        {!r.site_key_copy.current && txt.earlierKey}
+      </span>,
+    ]);
+  if (size) rows.push(["home", txt.dHome, size]);
+  return (
+    <dl className="sa-details" data-testid={`access-details-${r.id}`}>
+      {rows.map(([key, label, value]) => (
+        <div key={key} data-detail={key}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
-// The role control: an administrator names an admitted person, signed in or
-// not, and revokes only a role named here. site.json's roles have none.
-function RoleAction({
+/** What the one Poista… dialog may offer a row: withdrawing the admission
+ * (Vain pääsy) and removing the person for good (Henkilö kokonaan). The
+ * conditions are those of the earlier separate buttons, so the dialog
+ * sends exactly the operations they did. */
+function removals(
+  r: Row,
+  self: string | undefined,
+  canRemovePerson: boolean,
+): { access: boolean; person: boolean } {
+  if (r.removal || r.pending?.kind === "uncertain" || r.id === self)
+    return { access: false, person: false };
+  const access =
+    r.source !== "operator" &&
+    r.source !== "none" &&
+    r.state !== "withdrawn" &&
+    r.state !== "left" &&
+    r.state !== "unconfirmed";
+  // Removing a person needs an account that exists, never someone
+  // site.json admits or makes administrator.
+  const person =
+    canRemovePerson &&
+    !!r.username &&
+    r.source !== "operator" &&
+    r.administrator_role?.source !== "operator" &&
+    (r.state === "withdrawn" || (r.state === "joined" && r.source !== "none"));
+  return { access, person };
+}
+
+/** The opened row's actions, in one order on every row: role, restore or
+ * allow, undo a removal, and Poista… last. */
+function RowActions({
   r,
   locked,
+  open,
+  addLocked,
+  remove,
   onGrant,
   onRevoke,
+  onRestore,
+  onCancelRemoval,
+  onRemove,
 }: {
   r: Row;
+  /** No session to write with. */
   locked: boolean;
-  onGrant: (r: Row) => void;
-  onRevoke: (r: Row) => void;
+  /** Open admission: nobody is added or removed here. */
+  open: boolean;
+  addLocked: boolean;
+  remove: { access: boolean; person: boolean };
+  onGrant?: (r: Row) => void;
+  onRevoke?: (r: Row) => void;
+  onRestore: (r: Row) => void;
+  onCancelRemoval?: (r: Row) => void;
+  onRemove: (r: Row) => void;
 }) {
-  if (r.pending) return null;
+  // An uncertain row offers only Päivitä, on the row itself: nothing is
+  // sent again until the list has been read.
+  if (r.pending?.kind === "uncertain") return null;
+  const busy = !!r.pending;
+  const buttons: ReactNode[] = [];
   const role = r.administrator_role;
-  if (role?.source === "site_admin")
-    return (
+  // An administrator names an admitted person, signed in or not, and
+  // revokes only a role named here; site.json's roles have none. Revoking
+  // only subtracts, so it is offered whatever the row's state.
+  if (!busy && onRevoke && role?.source === "site_admin")
+    buttons.push(
       <ControlButton
+        key="role"
         data-testid={`access-role-${r.id}`}
         size="row"
-        variant="quiet"
+        variant="secondary"
         isDisabled={locked}
         aria-label={txt.revokeNamed(who(r))}
         onPress={() => onRevoke(r)}
       >
+        <Icon name="user" />
         {txt.revoke}
-      </ControlButton>
+      </ControlButton>,
     );
-  // Naming needs an open admission; revoking only subtracts, so it is
-  // offered whatever the row's state.
-  if (
-    role ||
-    r.administrator ||
-    r.denied ||
-    (r.state !== "allowed" && r.state !== "joined")
+  else if (
+    !busy &&
+    onGrant &&
+    !role &&
+    !r.administrator &&
+    !r.denied &&
+    (r.state === "allowed" || r.state === "joined")
   )
-    return null;
+    buttons.push(
+      <ControlButton
+        key="role"
+        data-testid={`access-role-${r.id}`}
+        size="row"
+        variant="secondary"
+        isDisabled={locked}
+        aria-label={txt.grantNamed(who(r))}
+        onPress={() => onGrant(r)}
+      >
+        <Icon name="shield" />
+        {txt.grant}
+      </ControlButton>,
+    );
+  if (r.removal) {
+    if (r.removal.stage === "scheduled" && onCancelRemoval)
+      buttons.push(
+        <ControlButton
+          key="cancel"
+          data-testid={`access-cancel-removal-${r.id}`}
+          size="row"
+          variant="secondary"
+          isDisabled={busy || open || locked}
+          aria-label={txt.cancelRemovalNamed(who(r))}
+          onPress={() => onCancelRemoval(r)}
+        >
+          <Icon name="restore" />
+          {txt.cancelRemoval}
+        </ControlButton>,
+      );
+  } else if (r.source !== "operator") {
+    // A team row that no longer admits is let back in one by one.
+    if (r.state === "left" || r.state === "unconfirmed")
+      buttons.push(
+        <ControlButton
+          key="allow"
+          data-testid={`access-allow-${r.id}`}
+          size="row"
+          variant="secondary"
+          isDisabled={busy || open || locked || addLocked}
+          onPress={() => onRestore(r)}
+        >
+          {txt.allowAsPerson}
+        </ControlButton>,
+      );
+    else if (r.state === "withdrawn")
+      buttons.push(
+        <ControlButton
+          key="restore"
+          data-testid={`access-restore-${r.id}`}
+          size="row"
+          variant="secondary"
+          isDisabled={busy || open || locked || addLocked}
+          aria-label={txt.restoreNamed(who(r))}
+          onPress={() => onRestore(r)}
+        >
+          <Icon name="restore" />
+          {txt.restore}
+        </ControlButton>,
+      );
+  }
+  if (remove.access || remove.person)
+    buttons.push(
+      <span key="remove" className="sa-remove-slot">
+        <ControlButton
+          data-testid={`access-remove-${r.id}`}
+          size="row"
+          variant="secondary"
+          className="sa-remove"
+          isDisabled={busy || open || locked}
+          aria-label={txt.removeNamed(who(r))}
+          onPress={() => onRemove(r)}
+        >
+          <Icon name="trash" />
+          {txt.removeEllipsis}
+        </ControlButton>
+      </span>,
+    );
+  if (!buttons.length) return null;
   return (
-    <ControlButton
-      data-testid={`access-role-${r.id}`}
-      size="row"
-      variant="quiet"
-      isDisabled={locked}
-      aria-label={txt.grantNamed(who(r))}
-      onPress={() => onGrant(r)}
+    // biome-ignore lint/a11y/useSemanticElements: a group of row actions, not a form fieldset.
+    <div
+      className="sa-actions"
+      role="group"
+      aria-label={txt.actionsNamed(who(r))}
+      data-testid={`access-actions-${r.id}`}
     >
-      {txt.grant}
-    </ControlButton>
+      {buttons}
+    </div>
   );
 }
 
@@ -924,16 +1016,44 @@ function AddLogin({
   );
 }
 
+/** The removal's due day in 14 days, as the broker will set it. */
+const graceDay = () => day(new Date(Date.now() + 14 * 864e5).toISOString());
+
+// One Poista… for every row (users-access-page-layout round 1, Rivit): it
+// asks whether only the access goes (the admission is withdrawn; the Unix
+// account and files stay and access can be restored) or the whole person
+// (ADR 0037: after a grace period or now, confirmed with their typed
+// login). A row offers only what its state allows, and the default is the
+// reversible one.
 function RemoveDialog({
   r,
-  onConfirm,
+  access,
+  person,
+  size,
+  onAccess,
+  onPerson,
   onClose,
 }: {
   r: Row;
-  onConfirm: () => void;
+  access: boolean;
+  person: boolean;
+  /** The home's size, as Levytila shows it; empty when unknown. */
+  size: string;
+  onAccess: () => void;
+  onPerson: (when: "grace" | "now", login: string) => void;
   onClose: () => void;
 }) {
+  const [what, setWhat] = useState<"access" | "person">(
+    access ? "access" : "person",
+  );
+  const [when, setWhen] = useState<"grace" | "now">("grace");
+  const [typed, setTyped] = useState("");
+  const due = graceDay();
+  const login = r.login_hint;
+  const choosing = access && person;
+  const removingPerson = what === "person";
   const joined = r.state === "joined";
+  const ready = removingPerson ? !!login && confirmsLogin(typed, login) : true;
   return (
     <ModalOverlay
       className="ah-overlay"
@@ -945,36 +1065,114 @@ function RemoveDialog({
         <Dialog
           className="ah-dialog sa-dialog"
           data-testid="access-remove-dialog"
+          data-what={what}
         >
           <Heading slot="title">
-            {joined
-              ? txt.removeAccessQuestion(who(r))
-              : txt.removeQuestion(who(r))}
+            {choosing
+              ? txt.removeQuestion(who(r))
+              : removingPerson
+                ? txt.personQuestion(who(r))
+                : r.username
+                  ? txt.removeAccessQuestion(who(r))
+                  : txt.removeAllowedQuestion(who(r))}
           </Heading>
-          <ul className="sa-consequences">
-            <li>
-              <Icon name="cross" />
-              <span>
-                {txt.cannotSignIn}
-                {joined && txt.sessionsEnd}
-              </span>
-            </li>
-            {joined && (
+          {choosing && (
+            <div data-testid="access-remove-what">
+              <RadioGroup
+                label={txt.removeWhat}
+                value={what}
+                onChange={setWhat}
+                options={[
+                  {
+                    value: "access",
+                    label: txt.onlyAccess,
+                    description: txt.onlyAccessDetail(r.username ?? ""),
+                  },
+                  {
+                    value: "person",
+                    label: txt.wholePerson,
+                    description: txt.wholePersonDetail(size),
+                  },
+                ]}
+              />
+            </div>
+          )}
+          {!removingPerson && !choosing && (
+            <ul className="sa-consequences">
               <li>
-                <Icon name="terminal" />
+                <Icon name="cross" />
                 <span>
-                  {txt.unixStays(
-                    r.username && (
-                      <>
-                        {" "}
-                        <code>{r.username}</code>
-                      </>
-                    ),
-                  )}
+                  {r.username ? txt.cannotSignIn : txt.notYetSignedIn}
+                  {joined && txt.sessionsEnd}
                 </span>
               </li>
-            )}
-          </ul>
+              {joined && (
+                <li>
+                  <Icon name="terminal" />
+                  <span>
+                    {txt.unixStays(
+                      r.username && (
+                        <>
+                          {" "}
+                          <code>{r.username}</code>
+                        </>
+                      ),
+                    )}
+                  </span>
+                </li>
+              )}
+            </ul>
+          )}
+          {removingPerson && (
+            <>
+              <ul
+                className="sa-consequences"
+                data-testid="access-remove-person-consequences"
+              >
+                <li>
+                  <Icon name="cross" />
+                  <span>
+                    {r.state === "withdrawn" ? txt.accessGone : txt.accessNow}
+                  </span>
+                </li>
+                <li>
+                  <Icon name="plug" />
+                  <span>{txt.servicesNow}</span>
+                </li>
+                <li>
+                  <Icon name="link" />
+                  <span>{txt.linksNow}</span>
+                </li>
+                <li>
+                  <Icon name="trash" />
+                  <span data-testid="access-remove-person-home">
+                    {when === "now" ? txt.homeNow(size) : txt.homeOn(due, size)}
+                  </span>
+                </li>
+              </ul>
+              <p className="sa-muted">{txt.tellThem}</p>
+              <div data-testid="access-remove-when">
+                <RadioGroup
+                  label={txt.when}
+                  value={when}
+                  onChange={setWhen}
+                  options={[
+                    { value: "grace", label: txt.whenGrace(due) },
+                    { value: "now", label: txt.whenNow },
+                  ]}
+                />
+              </div>
+              {login && (
+                <TextField
+                  data-testid="access-remove-person-login"
+                  label={txt.typeLogin(login)}
+                  value={typed}
+                  onChange={setTyped}
+                  mono
+                />
+              )}
+            </>
+          )}
           <div className="ah-dialog-actions">
             <ControlButton size="page" variant="secondary" onPress={onClose}>
               {txt.cancel}
@@ -983,110 +1181,22 @@ function RemoveDialog({
               data-testid="access-remove-confirm"
               size="page"
               variant="danger"
+              isDisabled={!ready}
               onPress={() => {
-                onConfirm();
+                if (removingPerson) {
+                  if (!login || !confirmsLogin(typed, login)) return;
+                  onPerson(when, login);
+                } else onAccess();
                 onClose();
               }}
             >
-              {joined ? txt.removeAccess : txt.remove}
-            </ControlButton>
-          </div>
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
-  );
-}
-
-/** The removal's due day in 14 days, as the broker will set it. */
-const graceDay = () => day(new Date(Date.now() + 14 * 864e5).toISOString());
-
-function RemovePersonDialog({
-  r,
-  size,
-  onConfirm,
-  onClose,
-}: {
-  r: Row;
-  /** The home's size, as Levytila shows it; empty when unknown. */
-  size: string;
-  onConfirm: (when: "grace" | "now", login: string) => void;
-  onClose: () => void;
-}) {
-  const [when, setWhen] = useState<"grace" | "now">("grace");
-  const [typed, setTyped] = useState("");
-  const due = graceDay();
-  const login = r.login_hint;
-  const ready = confirmsLogin(typed, login);
-  return (
-    <ModalOverlay
-      className="ah-overlay"
-      isOpen
-      isDismissable
-      onOpenChange={(open) => !open && onClose()}
-    >
-      <Modal className="ah-modal">
-        <Dialog
-          className="ah-dialog sa-dialog"
-          data-testid="access-remove-person-dialog"
-        >
-          <Heading slot="title">{txt.personQuestion(who(r))}</Heading>
-          <ul className="sa-consequences">
-            <li>
-              <Icon name="cross" />
-              <span>
-                {r.state === "withdrawn" ? txt.accessGone : txt.accessNow}
-              </span>
-            </li>
-            <li>
-              <Icon name="plug" />
-              <span>{txt.servicesNow}</span>
-            </li>
-            <li>
-              <Icon name="link" />
-              <span>{txt.linksNow}</span>
-            </li>
-            <li>
-              <Icon name="trash" />
-              <span data-testid="access-remove-person-home">
-                {when === "now" ? txt.homeNow(size) : txt.homeOn(due, size)}
-              </span>
-            </li>
-          </ul>
-          <p className="sa-muted">{txt.tellThem}</p>
-          <RadioGroup
-            label={txt.when}
-            value={when}
-            onChange={setWhen}
-            options={[
-              { value: "grace", label: txt.whenGrace(due) },
-              { value: "now", label: txt.whenNow },
-            ]}
-          />
-          {login && (
-            <TextField
-              data-testid="access-remove-person-login"
-              label={txt.typeLogin(login)}
-              value={typed}
-              onChange={setTyped}
-              mono
-            />
-          )}
-          <div className="ah-dialog-actions">
-            <ControlButton size="page" variant="secondary" onPress={onClose}>
-              {txt.cancel}
-            </ControlButton>
-            <ControlButton
-              data-testid="access-remove-person-confirm"
-              size="page"
-              variant="danger"
-              isDisabled={!ready || !login}
-              onPress={() => {
-                if (!login) return;
-                onConfirm(when, login);
-                onClose();
-              }}
-            >
-              {when === "now" ? txt.confirmNow : txt.confirmOn(due)}
+              {removingPerson
+                ? when === "now"
+                  ? txt.confirmNow
+                  : txt.confirmOn(due)
+                : r.username
+                  ? txt.removeAccess
+                  : txt.removeAllowed}
             </ControlButton>
           </div>
         </Dialog>
@@ -1315,8 +1425,8 @@ export function ServerAccess({
   children?: ReactNode;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [opened, setOpened] = useState<string>();
   const [removing, setRemoving] = useState<Row>();
-  const [removingPerson, setRemovingPerson] = useState<Row>();
   const [granting, setGranting] = useState<Row>();
   const [detaching, setDetaching] = useState<AccessTeam>();
   const open = view.mode === "any";
@@ -1353,6 +1463,12 @@ export function ServerAccess({
   const reasons = view.teams.length > 0 || rows.some((r) => r.team_state);
   const leavers = rows.filter((r) => leaver(r) && !r.pending);
   const canAllow = !open && canWrite && view.runtime_admission;
+  const restore = (x: Row) =>
+    void onAdd(
+      { id: x.id, login: x.login_hint ?? "", name: x.name ?? "" },
+      x.state === "withdrawn",
+    );
+  const removable = (r: Row) => removals(r, self, !!onRemovePerson);
   return (
     <div
       className="sa s-stack"
@@ -1462,91 +1578,127 @@ export function ServerAccess({
         {txt.people} <span className="s-count">{rows.length}</span>
       </SectionSubhead>
       <SectionCard>
-        <PeopleList
-          row="access-people"
-          testId="access-list"
-          actions
-          columns={[txt.person, txt.role]}
+        <ul
+          className="sa-rows"
+          data-testid="access-list"
+          data-settings-row="access-people"
+          tabIndex={-1}
         >
-          {shown.map((r) => (
-            <PeopleRow
-              key={r.id}
-              testId={`access-row-${r.id}`}
-              data-state={unfinished(r) ? "unfinished" : stage(r)}
-              data-pending={r.pending?.kind}
-              data-admin={r.administrator_role?.state}
-              name={<Who r={r} />}
-              detail={
-                <>
-                  {r.name && <span className="sa-muted">{r.name}</span>}
-                  {reasons && <Reasons r={r} />}
-                  <Facts r={r} />
-                  <RemovalFacts r={r} />
-                  {r.onboarding && <Receipt id={r.id} r={r.onboarding} />}
-                  {r.site_key_copy && (
+          {shown.map((r) => {
+            const isOpen = opened === r.id;
+            const facts = lineFacts(r, self);
+            const missing = r.onboarding
+              ? notHandedOver(r.onboarding).length
+              : 0;
+            const bodyId = `access-body-${r.id}`;
+            return (
+              <li
+                key={r.id}
+                className="sa-row"
+                data-testid={`access-row-${r.id}`}
+                data-state={unfinished(r) ? "unfinished" : stage(r)}
+                data-pending={r.pending?.kind}
+                data-admin={r.administrator_role?.state}
+                data-self={r.id === self ? "" : undefined}
+                data-open={isOpen ? "" : undefined}
+              >
+                <div className="sa-row-top">
+                  <button
+                    type="button"
+                    className="sa-row-head"
+                    data-testid={`access-open-${r.id}`}
+                    aria-expanded={isOpen}
+                    aria-controls={bodyId}
+                    onClick={() => setOpened(isOpen ? undefined : r.id)}
+                  >
+                    <span className="sa-row-who">
+                      <Who r={r} />
+                      {r.name && <span className="sa-name">{r.name}</span>}
+                    </span>
                     <span
-                      className="sa-receipt"
-                      data-testid={`access-ai-given-${r.id}`}
+                      className="sa-line"
+                      data-testid={`access-line-${r.id}`}
                     >
-                      {txt.aiGiven(day(r.site_key_copy.at))}
-                      {!r.site_key_copy.current && txt.earlierKey}
+                      <StateMark r={r} />
+                      {facts.map((f) => (
+                        <span key={f} className="sa-fact">
+                          {factSeparator()}
+                          {f}
+                        </span>
+                      ))}
+                      {missing > 0 && (
+                        <span className="sa-fact sa-warn">
+                          {factSeparator()}
+                          <Icon name="warning" />
+                          {txt.missingRepos(missing)}
+                        </span>
+                      )}
                     </span>
-                  )}
-                  {r.state === "withdrawn" &&
-                    r.username &&
-                    !r.pending &&
-                    !r.removal && (
-                      <span className="sa-muted">
-                        {txt.unixRemains(<code>{r.username}</code>)}
-                      </span>
-                    )}
-                  {problem?.id === r.id && !r.pending && (
-                    <span className="sa-bad" role="alert">
-                      <Icon name="warning" />
-                      {problem.text}
-                    </span>
-                  )}
-                </>
-              }
-              cells={[<StateMark key="state" r={r} />]}
-              end={
-                <>
-                  {onRole && (
-                    <RoleAction
-                      r={r}
-                      locked={!canWrite}
-                      onGrant={setGranting}
-                      onRevoke={(x) => onRole(x, false)}
+                    <Icon
+                      name="forward"
+                      className={
+                        isOpen ? "sa-chev ah-icon-expanded" : "sa-chev"
+                      }
                     />
+                  </button>
+                  {r.pending?.kind === "uncertain" && (
+                    <ControlButton
+                      data-testid={`access-refresh-${r.id}`}
+                      size="row"
+                      variant="secondary"
+                      onPress={onRefresh}
+                    >
+                      <Icon name="refresh" />
+                      {txt.refresh}
+                    </ControlButton>
                   )}
-                  <RowAction
-                    r={r}
-                    locked={open || !canWrite}
-                    addLocked={!view.runtime_admission}
-                    self={self}
-                    onRemove={setRemoving}
-                    onRemovePerson={onRemovePerson && setRemovingPerson}
-                    onCancelRemoval={onCancelRemoval}
-                    onRestore={(x) =>
-                      void onAdd(
-                        {
-                          id: x.id,
-                          login: x.login_hint ?? "",
-                          name: x.name ?? "",
-                        },
-                        x.state === "withdrawn",
-                      )
-                    }
-                    onRefresh={onRefresh}
-                  />
-                </>
-              }
-            />
-          ))}
-          {!shown.length && (
-            <li className="ah-people-row sa-muted">{txt.nobody}</li>
-          )}
-        </PeopleList>
+                </div>
+                {problem?.id === r.id && !r.pending && (
+                  <p className="sa-bad sa-row-problem" role="alert">
+                    <Icon name="warning" />
+                    {problem.text}
+                  </p>
+                )}
+                {isOpen && (
+                  <div className="sa-row-body" id={bodyId} data-testid={bodyId}>
+                    <Details r={r} reasons={reasons} size={homeSize?.[r.id]} />
+                    <RemovalFacts r={r} />
+                    {r.id === self ? (
+                      <p
+                        className="sa-note"
+                        data-testid={`access-note-${r.id}`}
+                      >
+                        {txt.selfNote}
+                      </p>
+                    ) : r.source === "operator" ? (
+                      <p
+                        className="sa-note"
+                        data-testid={`access-note-${r.id}`}
+                      >
+                        {txt.operatorNote}
+                      </p>
+                    ) : null}
+                    {r.id !== self && (
+                      <RowActions
+                        r={r}
+                        locked={!canWrite}
+                        open={open}
+                        addLocked={!view.runtime_admission}
+                        remove={removable(r)}
+                        onGrant={onRole && setGranting}
+                        onRevoke={onRole && ((x) => onRole(x, false))}
+                        onRestore={restore}
+                        onCancelRemoval={onCancelRemoval}
+                        onRemove={setRemoving}
+                      />
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+          {!shown.length && <li className="sa-row sa-muted">{txt.nobody}</li>}
+        </ul>
         {problem && !rows.some((r) => r.id === problem.id) && (
           <p className="s-row sa-bad" role="alert" data-testid="access-problem">
             <Icon name="warning" />
@@ -1556,19 +1708,13 @@ export function ServerAccess({
       </SectionCard>
       {removing && (
         <RemoveDialog
+          key={removing.id}
           r={removing}
-          onConfirm={() => onRemove(removing)}
+          {...removable(removing)}
+          size={homeSize?.[removing.id] ?? ""}
+          onAccess={() => onRemove(removing)}
+          onPerson={(when, login) => onRemovePerson?.(removing, when, login)}
           onClose={() => setRemoving(undefined)}
-        />
-      )}
-      {removingPerson && onRemovePerson && (
-        <RemovePersonDialog
-          r={removingPerson}
-          size={homeSize?.[removingPerson.id] ?? ""}
-          onConfirm={(when, login) =>
-            onRemovePerson(removingPerson, when, login)
-          }
-          onClose={() => setRemovingPerson(undefined)}
         />
       )}
       {detaching && onRemoveTeam && (

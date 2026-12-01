@@ -368,6 +368,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Agent messages between conversations",
         desc: "A message sent to another conversation shows in both conversations as its own block.",
       },
+      "wake-as-chip": {
+        label: "Wakes as a chip",
+        desc: "Pending wakes take just one chip above the message field.",
+      },
       "model-picker-one-list": {
         label: "One model list",
         desc: "The new conversation's model picker shows every connected subscription's and key's models in one list.",

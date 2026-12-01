@@ -2036,6 +2036,16 @@ const fi = {
       lead: "Kopioi koko pyyntö ja toimita se ylläpitäjällesi.",
       know: "Habitat ei lähetä mitään. Vain ylläpitäjä voi rajata Trellon varmasti pelkkään lukuun.",
     },
+    UA01: {
+      name: "Henkilön rivi",
+      lead: "Tunnus ja yksi tilarivi. Avaa paikalleen henkilön tiedot ja toiminnot: rooli, pääsyn palautus ja Poista….",
+      know: "Käyttöönotossa saamatta jääneet oletusrepot näkyvät rivillä lukuna, ja nimet saa auki tiedoista.",
+    },
+    UA02: {
+      name: "Poista…",
+      lead: "Kysyy, poistetaanko vain pääsy vai henkilö kokonaan. Oletus on vain pääsy.",
+      know: "Vain pääsy: henkilö ei voi kirjautua, mutta Unix-tili ja tiedostot jäävät ja pääsyn voi palauttaa. Henkilö kokonaan: palvelut ja linkit loppuvat ja kotihakemisto poistetaan, 14 päivän päästä tai heti, kun tunnus on kirjoitettu.",
+    },
     MP01: {
       name: "Keskustelun ihmiset",
       lead: "Näyttää, ketkä ovat mukana keskustelussasi ja ketkä ovat paikalla. Avaa paneelin, jossa voit muuttaa heidän oikeuksiaan.",
@@ -4286,6 +4296,16 @@ export const explainModeText = catalog(
         name: "Request for your administrator",
         lead: "Copy the full request and give it to your administrator.",
         know: "Habitat sends nothing. Only an administrator can reliably limit Trello to reading.",
+      },
+      UA01: {
+        name: "A person's row",
+        lead: "The login and one status line. Opens the person's details and actions in place: role, restoring access and Remove….",
+        know: "Default repositories the onboarding could not hand over show on the row as a count; their names open in the details.",
+      },
+      UA02: {
+        name: "Remove…",
+        lead: "Asks whether only the access goes or the whole person. The default is only the access.",
+        know: "Only access: the person cannot sign in, but the Unix account and files stay and access can be restored. The whole person: services and links end and the home directory is deleted, in 14 days or now, once the login is typed.",
       },
       MP01: {
         name: "People in the conversation",

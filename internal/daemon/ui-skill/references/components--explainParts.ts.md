@@ -801,6 +801,8 @@ export const parts: Record<CardId, Part> = {
     kind: "once",
     sel: '[data-testid="clone-job"] [data-testid="retry"], [data-testid="restart-clone"]',
   },
+  UA01: { kind: "panel", sel: ".sa-row-head", opens: true },
+  UA02: { kind: "once", sel: ".sa-remove", opens: true },
   MP01: { kind: "panel", sel: '[data-testid="people-band-open"]', opens: true },
   MP02: {
     kind: "panel",
