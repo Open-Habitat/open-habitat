@@ -77,9 +77,16 @@ test("quota warning, full storage and recovery keep the conversation mounted wit
   ).toBeVisible();
   await expect(bell(page)).toHaveAttribute("data-tone", "danger");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  let writes = 0;
+  // Nothing is resent or written to the conversation. The page saying which
+  // device the person is on (sound only on the active device) is an account
+  // fact every page reports, not such a write.
+  const writes: string[] = [];
   page.on("request", (request) => {
-    if (request.method() !== "GET") writes++;
+    if (
+      request.method() !== "GET" &&
+      new URL(request.url()).pathname !== "/api/v1/account/active-device"
+    )
+      writes.push(request.url());
   });
   await page.goto(conversationURL);
   await expect(bell(page)).toHaveAttribute("data-tone", "danger");
@@ -101,5 +108,5 @@ test("quota warning, full storage and recovery keep the conversation mounted wit
   await page.keyboard.press("Escape");
   await expect(bell(page)).toHaveCount(0);
   await expect(page.locator(".ah-feed li")).toHaveCount(101);
-  expect(writes).toBe(0);
+  expect(writes).toEqual([]);
 });

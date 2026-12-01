@@ -35,8 +35,15 @@ test("@native-history native page, continuation, unknown, reopen and no writes",
 }) => {
   await fixture(page, "short");
   const writes: string[] = [];
+  // Reading a native history writes nothing to it. The page saying which
+  // device the person is on (sound only on the active device) is an account
+  // fact every page reports, not a write to the conversation.
   page.on("request", (r) => {
-    if (r.method() !== "GET") writes.push(r.url());
+    if (
+      r.method() !== "GET" &&
+      new URL(r.url()).pathname !== "/api/v1/account/active-device"
+    )
+      writes.push(r.url());
   });
   await login(page);
   await (
