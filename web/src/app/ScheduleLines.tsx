@@ -19,8 +19,10 @@ import "../components/Schedules.css";
 // Habitat's lines about schedules in a conversation (scheduled-agent-runs):
 // the first line of a run's conversation, which names its schedule, its run
 // and the previous run; and the line under an agent's reply that made or
-// changed a schedule, with the schedule's own controls. The agent cannot
-// word either away: they come from the host's facts, not from its text.
+// changed a schedule, with the schedule's own controls. The first comes from
+// the block the daemon wrote, the second from the command's printed result:
+// an agent that hides that output leaves no line, and the place's Uusi mark
+// and count still show the new schedule.
 
 export type ScheduledRunFact = {
   schedule_id: string;
