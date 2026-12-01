@@ -1267,3 +1267,169 @@ tarvittu eikä ajettu.
   pinnalla), joka ei anna arvoa korkealle kontrastille eikä ole token.
 - **Pitkät asetusnäkymät on leikattu** (kokeelliset ominaisuudet, yhteydet),
   koska ne jatkuvat samanlaisina ja veivät kaksi kolmasosaa sivusta.
+
+## Katkaisukohdat, kierros 1
+
+Kierros `design-system/prototypes/rounds/2026-12-01-katkaisukohdat-1/` näyttää
+`breakpoints.md`:n nimeämät vaikeat kohdat ennen toteutusta. Sivulla on yksi
+näkymä: viisi kohtaa, joissa tuotannon komponentit ja tuotannon CSS piirtyvät
+tarkan kokoisiin kehyksiin kahdesti, vasemmalla tuotanto ja oikealla ehdotettu
+sääntö. Sivu mittaa kehykset itse ja merkitsee punaisella kehyksellä ja
+numerolla kohdat, jotka eivät täytä mittaansa. Rakennus:
+`node design-system/prototypes/rounds/2026-12-01-katkaisukohdat-1/build.mjs`,
+tulos `design-system/prototypes/dist/2026-12-01-katkaisukohdat-1/offline.html`.
+
+- **Nyt**: asettelu kysyy ikkunan leveyttä (800, 760, 700 ja 600 px), ja
+  paneelin leveys lasketaan ikkunasta, vaikka navigaatio vie siitä osan.
+- **Ehdotus**: 800 px on vain kehyksen raja (navigaatio, yläpalkki, koko
+  näytön valikot). Paneelit, kortit ja laatat katsovat omaa palstaansa:
+  näkymä 320 + 360, editori 560 + 320, kortit yhteen palstaan alle 760.
+- **Vaihtoehto** (vain kohdassa 1, 1024 px): navigaatio kapenee itse 52 px:n
+  kaistaksi paneelin ajaksi.
+
+Valitsin vaihtaa Rinnakkain-, Nyt- ja Ehdotus-näkymän välillä; kaksi
+jälkimmäistä näyttävät yhden puolen täydessä koossa.
+
+### Mitä sivu mittaa
+
+Seitsemän kohtaa on rikki nyt, ei yhtään ehdotuksessa.
+
+| Kohta | Kehys | Nyt | Ehdotus |
+| --- | --- | --- | --- |
+| 1. Näkymä, navigaatio auki | 820 × 700 | näkymä peittää keskustelun (jako 524 px) | sama |
+| | 1024 × 768 | **keskustelu 215 px** (vähintään 360), näkymä 512 | keskustelu 360, näkymä 367 |
+| | 1100 × 768 | **keskustelu 253 px**, näkymä 550 | keskustelu 360, näkymä 443 |
+| 2. Editori, navigaatio auki | 1024 × 768 | **editori 287 px** (tavoite 560), keskustelu 440 | yksi pinta kerrallaan: editori 687 px ja keskustelun kaista |
+| | 1280 × 800 | **editori 483 px**, keskustelu 440 | editori 560, keskustelu 363 |
+| 3. Vaakapuhelin | 844 × 390, editori | **editori 227 px**, keskustelu 320 | yksi pinta kerrallaan |
+| | 740 × 360, editori | pino: editori 235 px, **keskustelusta näkyy 125 px** (vähintään 330) | yksi pinta kerrallaan |
+| | 844 × 390, näkymä | näkymä peittää keskustelun | sama |
+| 4. Valikot | 720 × 800, tilivalikko | laatikko ja sen päällä 296 px:n ankkuroitu valikko | laatikko ja alalaidan arkki |
+| | 780 × 700, mallin valinta | 400 px:n ankkuroitu valikko kentän yllä | alalaidan arkki koko leveydellä |
+| 5. Kortit ja laatat | 1024 × 768, etusivu | kaksi palstaa 646 px:n alueella, **otsikko rivittyy** | yksi palsta |
+| | 690 × 768, etusivu | yksi palsta 654 px:n alueella | sama |
+| | 1280 × 800 ja 860 × 760, äänet | 5 ja 3 laattaa rinnakkain | sama tulos ilman kolmea ikkunarajaa |
+
+Havainnot, jotka eivät näy pelkistä luvuista:
+
+- **Näkymäpaneelin vika on laskennassa, ei rajassa.** Näkymän oma 680 px:n
+  ehto katsoo jo jakoa ja toimii (820 px ja vaakapuhelin). Vika on, että
+  leveys ja sen yläraja lasketaan ikkunasta: 1024 px:n ikkunassa näkymä saa
+  puolet ikkunasta (512 px), vaikka jaossa on vain 728 px. Kun sama kaava saa
+  jaon oman leveyden, molemmat mahtuvat. Jakajan 1 px pitää laskea mukaan,
+  muuten keskustelu jää 359 px:ään.
+- **Editori on sama vika pahempana**, koska sen tarve on 880 px. Navigaatio
+  auki se täyttyy vasta noin 1240 px:n ikkunassa, joten tavallinen kannettava
+  (1280 px) on rajalla ja 1024 px selvästi alle.
+- **Yksi pinta kerrallaan käyttää tuotannon omaa kaistaa.** Editoripuoli on
+  tuotannon nykyinen tila, jossa keskustelu on piilotettu reunan kaistaan;
+  ehdotus lisää vain saman kaistan toiseen suuntaan (keskustelusta takaisin
+  editoriin). Kehyksessä sitä voi kokeilla.
+- **Valikoissa mikään ei ole rikki nyt.** Tilivalikko ja mallin valinta
+  mahtuvat ja toimivat 700–800 px:ssä ankkuroituina. Ero on yhtenäisyys:
+  ehdotuksessa kaikki, mikä on laatikon kanssa samassa kehyksessä, on arkki.
+  Mallin valinnassa arkki peittää kirjoituskentän leveämmin kuin nykyinen
+  valikko.
+- **Äänilaatoissa ei löytynyt näkyvää vikaa.** Asetusten palsta on aina
+  vähintään noin 507 px, joten 1100/900/600 px:n porras osuu kohdalleen.
+  Laattojen oma ruudukko (vähintään 132 px laatta) antaa saman tuloksen
+  kolmella säännöllä vähemmän; se on siivous, ei korjaus.
+
+### Suositus
+
+Toteuta ehdotus kahdessa osassa, joista ensimmäinen korjaa näkyvät viat:
+
+1. **Jaot mittaavat itsensä** (kohdat 1–3): näkymän ja editorin leveys ja
+   rajat lasketaan jaon omasta leveydestä jakajan pikseli mukaan lukien, ja
+   editori näyttää yhden pinnan kerrallaan, kun jako on alle 880 px. Pino jää
+   kapeaan ja riittävän korkeaan ikkunaan (leveys enintään 800 ja korkeus yli
+   600 px), jossa sen vähimmäiskorkeudet mahtuvat.
+2. **Korttialue kysyy omaa leveyttään** (kohta 5): etusivun kortit yhteen
+   palstaan alle 760 px:n alueella, kuten työtilasivu jo tekee.
+
+Valikoiden siirto 800 px:ään ja äänilaattojen ruudukko ovat yhtenäistämistä,
+joiden puolesta sivu ei näytä vikaa. Tilivalikon siirtäisin (laatikko ja arkki
+kuuluvat yhteen, ja 701–800 px on nyt ainoa väli, jossa laatikon päälle
+aukeaa ankkuroitu valikko). Mallin valinnan jättäisin 760 px:ään, kunnes
+jokin muu syy siirtää sen: nykyinen valikko on tässä välissä parempi kuin
+arkki. Navigaation automaattista kapenemista (Vaihtoehto) en ottaisi mukaan
+ensimmäiseen toteutukseen: ehdotus korjaa saman ilman, että kehys muuttuu
+käyttäjän tekemättä mitään.
+
+### Kysymykset Jarille
+
+1. **Editori alle 880 px:n jaossa.** Hyväksytkö yhden pinnan kerrallaan
+   (editori, ja keskustelu reunan kaistasta) myös työpöydällä, eli 1024 px:n
+   ikkunassa navigaatio auki editori peittää keskustelun? Vaihtoehto on pitää
+   molemmat näkyvissä ja antaa editorin olla kapeampi kuin 560 px.
+2. **Navigaation kapeneminen paneelin ajaksi.** Pitäisikö navigaation
+   kaventua itse, kun näkymä tai editori avataan eikä tila riitä (kohdan 1
+   kolmas kehys)? Silloin 1024 px:ssä näkymä pitää puolen ikkunan leveytensä
+   ja keskustelu saa 459 px. Hinta on, että kehys muuttuu avaamisesta, ja
+   paluu vaatii säännön (palaako navigaatio, kun paneeli suljetaan).
+3. **Vaakapuhelin, jonka leveys ylittää 800 px.** 844 × 390 saa nyt
+   työpöydän kehyksen ja 296 px:n navigaation, ja sisällölle jää 548 px.
+   Ehdotus ei muuta tätä (matala ikkuna ei yksin vaihda navigaation tilaa).
+   Riittääkö se, vai pitäisikö matalan ikkunan (korkeus enintään 600 px)
+   saada laatikko leveydestä riippumatta?
+4. **Tilivalikko 701–800 px:ssä.** Siirretäänkö arkin raja 700 px:stä
+   800 px:ään, jolloin arkki ja laatikko vaihtuvat samassa kohdassa?
+5. **Mallin valinta ja muut 760 px:n valikot.** Siirretäänkö nekin 800 px:ään
+   yhtenäisyyden vuoksi, vaikka arkki peittää kirjoituskentän leveämmin, vai
+   jäävätkö ne nykyiselleen?
+6. **Korttien raja.** Onko 760 px oikea kohta etusivun korteille? Kehyksessä
+   646 px:n alueella kaksi palstaa rivittää pitkän otsikon, yksi palsta ei.
+
+### Tarkistukset ja evidenssi
+
+`node check.mjs <offline.html> <out>` meni läpi Päivässä ja Yössä leveyksillä
+1440 ja 390 (618 tarkistusta): suuntarivit, yhteinen valitsin ja sen kolme
+tilaa, jokaisen 29 kehyksen tarkka koko ja mittaukset, kehys vastaa omalla
+koollaan (laatikko ja puhelimen palkki 800 px:ssä ja alle, navigaatio sen
+yli), yllä olevat seitsemän rikkoutumaa ja niiden puuttuminen ehdotuksesta,
+valikoiden muoto kummallakin puolella, yhden pinnan vaihto keskusteluun ja
+takaisin, navigaation sulkeminen kehyksessä, teeman vaihto, ei vaakavieritystä,
+ei ulkoisia pyyntöjä ja konsoli puhdas. Kuvakaappaukset ovat versionhallinnan
+ulkopuolella: `/var/tmp/agent-keep/design-instructions-quality/katkaisukohdat-1/`.
+Tuotantokoodi ei muuttunut. Muutos on prototyyppikierros ja dokumentti eikä
+koske sessioita, sopimusta, daemonin tilaa tai auktoriteettirajaa, joten
+katselmointi oli oma läpikäynti kuvakaappauksista ja tarkistuksen tuloksista
+ilman riippumatonta mallireviewtä.
+
+### Decisions for later review (katkaisukohdat 1)
+
+- **Yksi näkymä, vertailu rinnakkain, valitsin vaihtaa vain näkymää.**
+  Vaihtoehtona oli kolme suuntaa valitsimen takana. Toimeksianto pyysi
+  tuotannon ja ehdotuksen rinnakkain, joten valitsin näyttää molemmat, vain
+  tuotannon tai vain ehdotuksen, kuten kirjasinasteikon kierros.
+- **Kehykset ilman iframea, mediakyselyt luokkina.** Vaihtoehtona oli käsin
+  kirjoitettu kopio kustakin tilasta. Rakennus muuttaa tuotannon kokoa
+  kysyvät mediakyselyt kehyksen juuren luokiksi ja kehys vastaa
+  `matchMedia`- ja `innerWidth`-kysymyksiin, jolloin sama tuotannon CSS ja
+  samat komponentit piirtyvät jokaiseen kokoon. Kehys ei ole oikea ikkuna:
+  näppäimistö, turva-alueet ja kosketus eivät ole mukana.
+- **Pienennetyt kehykset.** Kaksi 1024 px:n kehystä ei mahdu rinnakkain, joten
+  Rinnakkain-näkymä pienentää parin ja kertoo sen; mitat ovat kehyksen omia
+  pikseleitä. Vaihtoehtona oli vaakavieritys, joka olisi piilottanut
+  ehdotuksen oletusnäkymästä.
+- **Näkymän sisältö on piirretty paikalleen.** Tuotannossa se on eristetty
+  kehys; kierroksessa ei saa olla iframeja, ja vertailu koskee jaon leveyksiä.
+- **Editorin fallback on yksi pinta, pino jää korkeaan kapeaan ikkunaan.**
+  `breakpoints.md` jätti fallbackin auki. Vaihtoehdot olivat pino kaikkialla
+  alle 880 px:n jaossa tai editorin päästäminen alle 560 px:n. Yksi pinta
+  käyttää tuotannon omaa kaistaa eikä vaadi uutta komponenttia.
+- **Lomakerivit eivät ole kehyksissä.** Asetusten rivit, joilla on 600 px:n
+  ikkunasääntö (koodipalveluiden oikeudet, vaaralliset toiminnot,
+  integraatiot), tarvitsevat hostin tietoja, joita kierroksessa ei ole.
+  Asetusten palsta on lisäksi aina vähintään noin 507 px leveä tai koko
+  ikkunan levyinen, joten näkyvää vikaa ei löytynyt äänilaatoistakaan.
+  520 px:n rivisääntö jää siksi näyttämättä ja arvioitavaksi toteutuksen
+  yhteydessä oikealla datalla.
+- **Mittarit.** Näkymän ja editorin rajat ovat tuotannon omat vakiot
+  (320, 360, 560, 320, pinon 235 ja 330). Kortin rikkoutuman mittari on
+  otsikon rivittyminen, koska korteille ei ole sovittua vähimmäisleveyttä.
+- **Äänilaattojen 132 px ja jakajan 1 px** ovat kierroksen omia arvoja:
+  ensimmäinen on nykyisen 600 px:n säännön laatan vähimmäiskorkeus käytettynä
+  leveytenä, jälkimmäinen mitattu paneelin reunaviiva.
+- **Ajon päätökset.** Vanhemmalta ajolta ei kysytty mitään, eikä
+  timeout-oletuksella tehty päätöksiä.

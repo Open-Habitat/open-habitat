@@ -1,0 +1,103 @@
+/* Breakpoints, round 1. Review chrome (bk-) around production components in
+   fixed-size frames, and the proposal's own rules at the end. Production
+   tokens only; a flag is a full outline. */
+html, body { margin: 0; background: var(--ah-bg); }
+html { --bar-h: 96px; }
+.bk-review { color: var(--ah-ink); font: var(--ah-size-ui)/var(--ah-lh-ui) var(--ah-font); }
+.bk-bar {
+  position: sticky; top: 0; z-index: 60;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
+  padding: 8px 16px; background: var(--ah-surface); border-bottom: 1px solid var(--ah-line);
+  font-size: 13px; line-height: 1.4;
+}
+.bk-bar strong { font-weight: 600; }
+.bk-theme { display: inline-flex; gap: 6px; margin-left: auto; }
+.bk-theme button {
+  height: var(--ah-control-inline, 26px); padding: 0 10px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-pill, 999px);
+  background: transparent; color: var(--ah-ink-2); font: inherit; font-size: 12px; cursor: pointer;
+}
+.bk-theme button[aria-pressed="true"] { background: var(--ah-surface-2, var(--ah-sunken)); color: var(--ah-ink); border-color: var(--ah-line-strong); }
+.bk-lines { flex-basis: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-ink-2); font-size: 12.5px; }
+.bk-lines b { color: var(--ah-ink); font-weight: 600; }
+.bk-main { padding: 16px 16px 96px; }
+.bk-summary { margin: 0 0 24px; padding: 12px 16px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md, 8px); background: var(--ah-surface); max-width: 1100px; }
+.bk-summary p { margin: 0; }
+.bk-summary p + p { margin-top: 6px; }
+.bk-dim { color: var(--ah-ink-2); font-size: 12.5px; }
+.bk-case { margin: 0 0 40px; }
+.bk-case-head h2 { margin: 0; font-size: var(--ah-size-h2); font-weight: 600; }
+.bk-case-head p { margin: 2px 0 12px; color: var(--ah-ink-2); max-width: 900px; }
+.bk-row { margin: 0 0 24px; }
+.bk-row h3 { margin: 0 0 6px; font-size: var(--ah-size-ui); font-weight: 600; }
+.bk-size { margin-left: 6px; color: var(--ah-muted); font: 400 12px var(--ah-mono); }
+.bk-pair { display: flex; gap: 16px; align-items: flex-start; }
+.bk-pair[data-stacked] { flex-direction: column; }
+.bk-side { margin: 0; min-width: 0; flex: none; }
+.bk-side figcaption { margin-bottom: 4px; font-size: 12.5px; color: var(--ah-ink-2); min-height: 2.8em; }
+.bk-side figcaption b { color: var(--ah-ink); font-weight: 600; margin-right: 4px; }
+html[data-mode="1"] .bk-next, html[data-mode="1"] .bk-alt, html[data-mode="2"] .bk-now { display: none; }
+html:not([data-mode="0"]) .bk-side figcaption { min-height: 0; }
+.bk-fit { position: relative; overflow: hidden; }
+/* transform and contain make the frame the containing block of production's
+   fixed and full-screen layouts, so each stays inside its own frame. */
+.bk-frame {
+  position: relative; box-sizing: content-box; overflow: hidden; contain: layout paint;
+  transform-origin: 0 0; border: 1px solid var(--ah-line-strong); border-radius: 4px; background: var(--ah-bg);
+}
+/* The frame's root stands in for html and body. */
+.bk-vp {
+  position: relative; width: 100%; height: 100%; overflow: hidden;
+  background: var(--ah-bg); color: var(--ah-ink);
+  font: 400 var(--ah-size-body) / var(--ah-lh-body) var(--ah-font);
+}
+.bk-host { width: 100%; height: 100%; }
+/* The shell writes the real window's visible height on itself. */
+.bk-vp .ah-app-shell { --ah-visible-height: var(--bk-h) !important; --ah-visible-top: 0px !important; }
+.bk-split-box { display: flex; flex: 1; min-width: 0; min-height: 0; height: 100%; position: relative; }
+.bk-flag {
+  position: absolute; z-index: 2000; box-sizing: border-box; pointer-events: none;
+  outline: 2px solid var(--ah-err, #b42318); outline-offset: -2px; border-radius: 3px;
+}
+.bk-flag::before, .bk-n {
+  content: attr(data-n); display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 9px; background: var(--ah-err, #b42318); color: var(--ah-bg); font: 600 11px/18px var(--ah-font);
+}
+.bk-flag::before { position: absolute; top: 4px; left: 4px; }
+.bk-findings { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 12.5px; color: var(--ah-ink-2); }
+.bk-findings li { display: flex; gap: 6px; align-items: baseline; }
+.bk-findings li[data-ok="false"] { color: var(--ah-ink); }
+.bk-ok { display: inline-grid; place-items: center; min-width: 18px; color: var(--ah-ok, var(--ah-muted)); font-weight: 600; }
+/* The agent's page, drawn in place of the isolated frame. */
+.bk-report { height: 100%; padding: 20px; overflow: auto; background: var(--ah-surface); }
+.bk-report h4 { margin: 0; font-size: var(--ah-size-ui); font-weight: 600; color: var(--ah-ink-2); }
+.bk-report-total { margin: 2px 0 12px; font-size: 28px; font-weight: 600; }
+.bk-bars { display: flex; align-items: flex-end; gap: 8px; height: 120px; margin-bottom: 12px; }
+.bk-bars span { flex: 1; background: var(--ah-accent-soft); border: 1px solid var(--ah-accent-line); border-radius: 4px 4px 0 0; }
+.bk-report table { width: 100%; border-collapse: collapse; font-size: var(--ah-size-meta); }
+.bk-report td { padding: 5px 0; border-bottom: 1px solid var(--ah-line); }
+.bk-report td:last-child { text-align: right; font-family: var(--ah-mono); }
+@media (max-width: 600px) {
+  .bk-bar { position: static; padding: 6px 10px; }
+  .bk-main { padding: 12px 10px 96px; }
+}
+
+/* ------------------------------------------------------------ the proposal */
+
+/* Editor split narrower than its two minimums: one surface at a time. The
+   editor side is production's own collapsed state (the strip); the
+   conversation side hides the editor and offers the same strip back. */
+.bk-single-conversation > .ah-editor-split > .ah-editor-pane,
+.bk-single-conversation > .ah-editor-split > .ah-editor-divider { display: none; }
+.bk-single-conversation > .ah-editor-split > .ah-editor-conversation { width: auto; flex: 1; border-left: 0; }
+.bk-single-conversation > .bk-return { border-left: 0; border-right: 1px solid var(--ah-line); }
+
+/* content-columns: the card area asks about its own width. */
+.bk-content-columns { container: content-columns / inline-size; }
+@container content-columns (max-width: 760px) {
+  .ah-home-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* The sound tiles fill their own column instead of counting from the window. */
+.bk-content-rules .ss-tiles { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+/* One surface: the editor's own header takes the place of the phone toolbar,
+   as in production's stack; the conversation side keeps the toolbar. */
+.ah-shell-body > main:has(.bk-single:not(.bk-single-conversation)) > .ah-mobile-toolbar { display: none; }
