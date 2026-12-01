@@ -770,8 +770,8 @@ type worktreeOwner struct {
 
 func runOwner(r nativeSpinoff, o *worktreeObs) *worktreeOwner {
 	w := &worktreeOwner{RunID: r.ID, Role: "worker", Title: prefixBytes(r.Title, 200)}
-	if r.CreatorRun == nil && r.Creator != nil && r.Creator.Harness == "pi" && sessionIDPattern.MatchString(r.Creator.SessionID) {
-		w.ConversationID = "pi:" + r.Creator.SessionID
+	if owner := r.ownerSession(); r.CreatorRun == nil && sessionIDPattern.MatchString(owner) {
+		w.ConversationID = "pi:" + owner
 	}
 	switch r.Status {
 	case "done", "cancelled", "failed":

@@ -1,0 +1,276 @@
+//go:build linux
+
+package daemon
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/open-habitat/open-habitat/internal/transport"
+)
+
+const (
+	takeoverOld       = "22222222-2222-4222-8222-222222222222" // the conductor that created the runs
+	takeoverOldGen    = "44444444-4444-4444-8444-444444444444"
+	takeoverWorker    = "01m521vczarx5bkx086n64t1t2"
+	takeoverSecond    = "01m53wnktnxb4w2xgdd79a66de"
+	takeoverUnit      = "01m53wnktnxb4w2xgdd79a66df" // a fan-out unit: follows its driver
+	takeoverCaller    = "01m53wnktnxb4w2xgdd79a66dg" // caller-owned
+	takeoverUnknownID = "01m53wnktnxb4w2xgdd79a66dh"
+)
+
+// takeoverFixture is the section fixture (the new conversation turnTestID,
+// launched by the daemon) with a synthetic Taskfleet whose runs the old
+// conversation created, and the old conversation still live too.
+func takeoverFixture(t *testing.T) (*ConversationController, string) {
+	t.Helper()
+	c, _, home := sectionFixture(t, true)
+	c.sessions[takeoverOld] = &conversation{id: takeoverOld, workspace: "ws_example123", rpc: &piRPC{processGeneration: takeoverOldGen, exited: make(chan struct{})}}
+	creator := map[string]string{"harness": "pi", "session_id": takeoverOld}
+	run := func(id, title string) map[string]any {
+		return map[string]any{"run_id": id, "kind": "spinoff", "title": title, "status": "running", "agent_owner": "taskfleet", "source_repo": filepath.Join(home, "src", "project"), "created_at": "2026-11-29T08:00:00Z", "created_by_session": creator, "node_transcripts": []any{}}
+	}
+	unit := run(takeoverUnit, "Unit")
+	unit["created_by_run_id"] = takeoverSecond
+	caller := run(takeoverCaller, "Caller")
+	caller["agent_owner"] = "caller"
+	list, _ := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{"runs": []any{run(takeoverWorker, "Worker"), run(takeoverSecond, "Second"), unit, caller}}})
+	bin := filepath.Join(home, ".local", "bin", "taskfleet")
+	if err := os.MkdirAll(filepath.Dir(bin), 0700); err != nil {
+		t.Fatal(err)
+	}
+	script := "#!/bin/sh\ncase \"$1 $2\" in \"version --output\") printf '%s' '{\"schema_version\":1,\"data\":{\"version\":\"0.15.0\"}}';; \"run list\") printf '%s' '" + string(list) + "';; *) exit 1;; esac\n"
+	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	return c, home
+}
+
+func postRuns(c *ConversationController, id, generation, body string) *httptest.ResponseRecorder {
+	query := "current=true&id=pi:" + id + "&workspace_id=ws_example123&generation=" + generation
+	r := httptest.NewRequest("POST", AgentRunsPath+"?"+query, strings.NewReader(body))
+	w := httptest.NewRecorder()
+	c.agentRunsUpdate(w, r)
+	return w
+}
+
+type takeoverReply struct {
+	Applied     bool          `json:"applied"`
+	DryRun      bool          `json:"dry_run"`
+	Runs        []runTakeover `json:"runs"`
+	EventCursor string        `json:"event_cursor"`
+}
+
+func decodeTakeover(t *testing.T, w *httptest.ResponseRecorder) takeoverReply {
+	t.Helper()
+	if w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+	var reply takeoverReply
+	if err := json.Unmarshal(w.Body.Bytes(), &reply); err != nil {
+		t.Fatal(err)
+	}
+	return reply
+}
+
+// owner says which conversation Habitat attributes a run to now, as every
+// attribution path sees it.
+func owner(t *testing.T, c *ConversationController, home, id string) string {
+	t.Helper()
+	runs, ok := listTaskfleetRuns(t.Context(), home)
+	if !ok {
+		t.Fatal("inventory unreadable")
+	}
+	for _, r := range runs {
+		if r.ID != id {
+			continue
+		}
+		for _, s := range []string{turnTestID, takeoverOld} {
+			if belongsSpinoff(r, nativeSession{id: s}) {
+				return s
+			}
+		}
+		return ""
+	}
+	t.Fatalf("run %s missing", id)
+	return ""
+}
+
+// The new conductor takes a run over from the conversation that created it:
+// the run is then the new conversation's own and no longer the old one's,
+// in a record of Habitat's own beside the person's preferences. Repeating it
+// changes and publishes nothing.
+func TestRunTakeoverMovesTheRunToTheCurrentConversation(t *testing.T) {
+	c, home := takeoverFixture(t)
+	if got := owner(t, c, home, takeoverWorker); got != takeoverOld {
+		t.Fatalf("before: %q", got)
+	}
+	w := postRuns(c, turnTestID, sectionGeneration, `{"runs":["`+takeoverWorker+`"]}`)
+	matchesSchema(t, "agent-runs.schema.json", w.Body.String())
+	reply := decodeTakeover(t, w)
+	if !reply.Applied || reply.DryRun || len(reply.Runs) != 1 || reply.Runs[0].Outcome != "taken_over" || reply.Runs[0].Previous != "pi:"+takeoverOld || reply.Runs[0].Title != "Worker" || reply.EventCursor == "" {
+		t.Fatalf("reply %+v", reply)
+	}
+	if got := owner(t, c, home, takeoverWorker); got != turnTestID {
+		t.Fatalf("after: %q", got)
+	}
+	if got := owner(t, c, home, takeoverSecond); got != takeoverOld {
+		t.Fatalf("an unnamed run moved: %q", got)
+	}
+	stored, err := readRunOwners(home)
+	if err != nil || stored.Runs[takeoverWorker].Conversation != "pi:"+turnTestID || stored.Runs[takeoverWorker].Previous != "pi:"+takeoverOld {
+		t.Fatalf("record %+v %v", stored, err)
+	}
+	st, err := os.Stat(runOwnersPath(home))
+	if err != nil || st.Mode().Perm() != 0600 {
+		t.Fatalf("record file %v %v", st, err)
+	}
+	before, _ := os.ReadFile(runOwnersPath(home))
+	again := decodeTakeover(t, postRuns(c, turnTestID, sectionGeneration, `{"runs":["`+takeoverWorker+`"]}`))
+	if !again.Applied || again.Runs[0].Outcome != "unchanged" || again.Runs[0].Previous != "" || again.EventCursor != "" {
+		t.Fatalf("repeat %+v", again)
+	}
+	if after, _ := os.ReadFile(runOwnersPath(home)); string(after) != string(before) {
+		t.Fatal("a repeat rewrote the record")
+	}
+
+	// Handing it back to the conversation that created it needs no record:
+	// Taskfleet's creator says the same.
+	back := decodeTakeover(t, postRuns(c, takeoverOld, takeoverOldGen, `{"runs":["`+takeoverWorker+`"]}`))
+	if !back.Applied || back.Runs[0].Outcome != "taken_over" || back.Runs[0].Previous != "pi:"+turnTestID {
+		t.Fatalf("hand back %+v", back)
+	}
+	if got := owner(t, c, home, takeoverWorker); got != takeoverOld {
+		t.Fatalf("handed back: %q", got)
+	}
+	if stored, _ := readRunOwners(home); len(stored.Runs) != 0 {
+		t.Fatalf("handed-back record kept: %+v", stored)
+	}
+}
+
+// One unknown run (not in the person's own inventory, which is all a run of
+// another person can be) or one the conversation cannot own refuses the
+// whole command, and a dry run stores nothing.
+func TestRunTakeoverIsAllOrNothingAndOnlyForOwnTopLevelRuns(t *testing.T) {
+	c, home := takeoverFixture(t)
+	for body, want := range map[string]map[string]string{
+		`{"runs":["` + takeoverSecond + `","` + takeoverUnknownID + `"]}`: {takeoverSecond: "taken_over", takeoverUnknownID: "not_found"},
+		`{"runs":["` + takeoverSecond + `","` + takeoverUnit + `"]}`:      {takeoverSecond: "taken_over", takeoverUnit: "not_adoptable"},
+		`{"runs":["` + takeoverCaller + `"]}`:                             {takeoverCaller: "not_adoptable"},
+		`{"runs":["` + takeoverSecond + `"],"dry_run":true}`:              {takeoverSecond: "taken_over"},
+	} {
+		w := postRuns(c, turnTestID, sectionGeneration, body)
+		matchesSchema(t, "agent-runs.schema.json", w.Body.String())
+		reply := decodeTakeover(t, w)
+		if reply.Applied || reply.EventCursor != "" || len(reply.Runs) != len(want) {
+			t.Fatalf("%s: %+v", body, reply)
+		}
+		for _, r := range reply.Runs {
+			if want[r.RunID] != r.Outcome {
+				t.Fatalf("%s: %s is %s", body, r.RunID, r.Outcome)
+			}
+		}
+		if got := owner(t, c, home, takeoverSecond); got != takeoverOld {
+			t.Fatalf("%s moved a run: %q", body, got)
+		}
+		if _, err := os.Stat(runOwnersPath(home)); !os.IsNotExist(err) {
+			t.Fatalf("%s wrote a record", body)
+		}
+	}
+}
+
+// Only the conversation's own live launch takes runs, into itself; the
+// request names exact runs, each once.
+func TestRunTakeoverRefusesWithoutTheLiveLaunch(t *testing.T) {
+	c, home := takeoverFixture(t)
+	if w := postRuns(c, turnTestID, takeoverOldGen, `{"runs":["`+takeoverWorker+`"]}`); w.Code != 409 || !strings.Contains(w.Body.String(), "current_context_stale") {
+		t.Fatalf("stale launch: %d %s", w.Code, w.Body.String())
+	}
+	r := httptest.NewRequest("POST", AgentRunsPath+"?id=pi:"+turnTestID, strings.NewReader(`{"runs":["`+takeoverWorker+`"]}`))
+	w := httptest.NewRecorder()
+	c.agentRunsUpdate(w, r)
+	if w.Code != 400 {
+		t.Fatalf("without current: %d", w.Code)
+	}
+	many := make([]string, 21)
+	for i := range many {
+		many[i] = `"01m53wnktnxb4w2xgdd79a6` + string("0123456789abcdefghjkmnpqrstvwxyz"[i]) + `de"`
+	}
+	for _, body := range []string{
+		`{}`,
+		`{"runs":[]}`,
+		`{"runs":["01m521vc"]}`,
+		`{"runs":["helper-name"]}`,
+		`{"runs":["` + takeoverWorker + `","` + takeoverWorker + `"]}`,
+		`{"runs":[` + strings.Join(many, ",") + `]}`,
+		`{"runs":["` + takeoverWorker + `"],"conversation":"pi:` + takeoverOld + `"}`,
+		`{"runs":["` + takeoverWorker + `"]} {}`,
+	} {
+		if w := postRuns(c, turnTestID, sectionGeneration, body); w.Code != 400 {
+			t.Errorf("%s: %d", body, w.Code)
+		}
+	}
+	if got := owner(t, c, home, takeoverWorker); got != takeoverOld {
+		t.Fatalf("a refusal moved the run: %q", got)
+	}
+}
+
+// The worker list reads the record: the run is listed in the conversation
+// that took it over and no longer in the one that created it. An unreadable
+// record leaves the creator in charge rather than hiding the run.
+func TestRunTakeoverMovesTheWorkerList(t *testing.T) {
+	c, home := takeoverFixture(t)
+	if w := postRuns(c, turnTestID, sectionGeneration, `{"runs":["`+takeoverWorker+`"]}`); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	cfg := c.cfg
+	cfg.Home = home
+	sessions := []nativeSession{{id: turnTestID, state: "readable"}, {id: takeoverOld, state: "readable"}}
+	h := historyHandlerWithReader(cfg, func(*http.Request) bool { return true }, func(transport.Config) ([]nativeSession, error) { return sessions, nil })
+	list := func(id string) string {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+id+"/spinoffs", nil))
+		if w.Code != 200 {
+			t.Fatalf("%s: %d %s", id, w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	if got := list(turnTestID); !strings.Contains(got, takeoverWorker) || strings.Contains(got, takeoverSecond) {
+		t.Fatalf("new conversation: %s", got)
+	}
+	if got := list(takeoverOld); strings.Contains(got, takeoverWorker) || !strings.Contains(got, takeoverSecond) {
+		t.Fatalf("old conversation: %s", got)
+	}
+	if err := os.WriteFile(runOwnersPath(home), []byte("not json"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := owner(t, c, home, takeoverWorker); got != takeoverOld {
+		t.Fatalf("unreadable record: %q", got)
+	}
+	// A later takeover refuses to overwrite a record it cannot read.
+	if w := postRuns(c, turnTestID, sectionGeneration, `{"runs":["`+takeoverSecond+`"]}`); w.Code != 503 {
+		t.Fatalf("overwrote an unreadable record: %d", w.Code)
+	}
+}
+
+// The snapshot's Taskfleet listing cache stamps the record, so a takeover
+// shows at once although no Taskfleet record changed.
+func TestRunTakeoverInvalidatesTheListingCache(t *testing.T) {
+	c, home := takeoverFixture(t)
+	binary := taskfleetBinary(home)
+	before, ok := taskfleetStamp(home, binary)
+	if !ok {
+		t.Fatal("unstamped")
+	}
+	if w := postRuns(c, turnTestID, sectionGeneration, `{"runs":["`+takeoverWorker+`"]}`); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	if after, ok := taskfleetStamp(home, binary); !ok || after == before {
+		t.Fatal("the stamp missed the takeover")
+	}
+}

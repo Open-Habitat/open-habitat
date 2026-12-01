@@ -1312,7 +1312,7 @@ const fi = {
     },
     V11: {
       name: "Workerit",
-      lead: "Workerit, joille agentti antoi työtä.",
+      lead: "Workerit, joille agentti antoi työtä tai jotka se otti omikseen toisesta keskustelusta.",
       know: "Agentti voi odottaa workerin valmistumista ja jatkaa itse sen jälkeen.",
       try: "Avaa workerit",
     },
@@ -3563,7 +3563,7 @@ export const explainModeText = catalog(
       },
       V11: {
         name: "Workers",
-        lead: "Workers the agent handed work to.",
+        lead: "Workers the agent handed work to, or took over from another conversation.",
         know: "The agent can wait for a worker to finish and carry on by itself afterwards.",
         try: "Open workers",
       },

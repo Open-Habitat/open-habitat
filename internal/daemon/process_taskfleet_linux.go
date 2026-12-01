@@ -132,7 +132,12 @@ func showProcessSpinoff(ctx context.Context, binary, home string, env []string, 
 		Schema int           `json:"schema_version"`
 		Data   nativeSpinoff `json:"data"`
 	}
-	if json.Unmarshal(output.Bytes(), &reply) != nil || reply.Schema != 1 || reply.Data.ID != id || !belongsSpinoff(reply.Data, parent) {
+	if json.Unmarshal(output.Bytes(), &reply) != nil || reply.Schema != 1 || reply.Data.ID != id {
+		return processSpinoff{}, false, false
+	}
+	one := []nativeSpinoff{reply.Data}
+	applyRunOwners(home, one)
+	if reply.Data = one[0]; !belongsSpinoff(reply.Data, parent) {
 		return processSpinoff{}, false, false
 	}
 	d := reply.Data

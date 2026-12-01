@@ -95,6 +95,7 @@ func serveSpinoffWork(w http.ResponseWriter, req *http.Request, cfg transport.Co
 			availability = "partial"
 		}
 		runs := reply.Data.Runs
+		applyRunOwners(cfg.Home, runs)
 		sort.Slice(runs, func(i, j int) bool { return runs[i].CreatedAt > runs[j].CreatedAt })
 		for _, r := range runs {
 			if !belongsSpinoff(r, *parent) {

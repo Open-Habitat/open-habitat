@@ -256,7 +256,8 @@ func taskfleetStamp(home, binary string) (string, bool) {
 		return "", false
 	}
 	root := filepath.Join(home, ".taskfleet")
-	if !add(filepath.Join(root, "config.toml"), true) || !add(filepath.Join(root, "runs"), true) {
+	// A takeover changes whose a run is without touching Taskfleet's records.
+	if !add(runOwnersPath(home), true) || !add(filepath.Join(root, "config.toml"), true) || !add(filepath.Join(root, "runs"), true) {
 		return "", false
 	}
 	runs, err := os.ReadDir(filepath.Join(root, "runs"))

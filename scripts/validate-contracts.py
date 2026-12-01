@@ -93,6 +93,7 @@ checks = {
     "turn-mark.json": "turn-mark.schema.json",
     "turn-mark-not-now.json": "turn-mark.schema.json",
     "agent-section.json": "agent-section.schema.json",
+    "agent-runs.json": "agent-runs.schema.json",
     "agent-wake.json": "agent-wake.schema.json",
     "agent-wake-list.json": "agent-wake.schema.json",
     "process-inventory.json": "process.schema.json",
@@ -432,6 +433,10 @@ section = json.loads((BASE / "examples" / "agent-section.json").read_text())
 for choice in ({"section": "hidden", "at": "2026-11-17T09:20:00Z"}, {"section": "quiet"}, {"section": "quiet", "at": "2026-11-17T09:20:00Z", "reply_id": "a1"}):
     must_reject("agent-section.schema.json", {**section, "agent_section": choice})
 must_reject("agent-section.schema.json", {k: v for k, v in section.items() if k != "changed"})
+runs_reply = json.loads((BASE / "examples" / "agent-runs.json").read_text())
+must_reject("agent-runs.schema.json", {**runs_reply, "runs": [{**runs_reply["runs"][0], "outcome": "adopted"}]})
+must_reject("agent-runs.schema.json", {**runs_reply, "runs": [{**runs_reply["runs"][0], "run_id": "01m53wnk"}]})
+must_reject("agent-runs.schema.json", {k: v for k, v in runs_reply.items() if k != "applied"})
 # A scheduled wake names its own id shape, an agent-set note within bounds, and
 # a cancel reason only together with when it was cancelled.
 wake = json.loads((BASE / "examples" / "agent-wake.json").read_text())

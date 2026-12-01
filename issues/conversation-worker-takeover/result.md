@@ -1,6 +1,79 @@
 # Keskustelun työntekijöiden siirto toiseen keskusteluun
 
-## Kierros 1
+## Toteutus (komentorivi, Jarin päätös 29.11.)
+
+Uusi johtaja ottaa edellisen keskustelun ajot omikseen komennolla
+
+    open-habitat agent run update --current --run <run-id> [--run <run-id>…] [--dry-run] --json
+
+Nimi seuraa CLI-kaanonin §7:ää: siirto vaihtaa ajon vastuullisen keskustelun,
+eli se on ajon `update`, ei oma verbi (`adopt`).
+
+**Mitä tallennetaan ja minne.** Taskfleetin `created_by_session` on
+muuttumaton tieto siitä, kuka ajon aloitti, eikä Taskfleetiin tarvita
+muutosta. Vastuullinen keskustelu on Habitatin oma näkymätila: daemon
+kirjoittaa sen henkilön tiedostoon `~/.config/open-habitat/run-owners.json`
+(0600, käännösmerkintöjen vieressä) muodossa `run_id → {conversation,
+previous, at}`. Jos ajo palautetaan keskustelulle, joka sen loi, merkintä
+poistetaan, koska luoja kertoo saman. Tiedosto on rajattu (512 merkintää,
+128 KiB); vanhimmat väistyvät ensin.
+
+**Mihin se vaikuttaa.** `belongsSpinoff` on se yksi paikka, jossa Habitat
+liittää ajon keskusteluun; se lukee nyt vastuullisen (siirron tekijä, muuten
+Pi-luoja). Kaikki ajoluettelon lukijat (`listTaskfleetRuns`, workerlista,
+työtilan worker-tiedot, prosessien ajorivit, `run show`) liittävät
+merkinnät ajoihin (`applyRunOwners`). Siksi siirretty ajo näkyy uuden
+keskustelun alalaidan worker-listassa, sen nauhan laskurissa,
+lepo- ja herätyskoosteessa (`rest`), Käynnissä-osion päättelyssä ja
+worktreen omistajana täsmälleen kuin sen itse aloittama. Snapshotin
+Taskfleet-välimuisti leimaa tiedoston, joten muutos näkyy heti.
+
+**Mitä vanha keskustelu näyttää.** Ajo katoaa sen worker-listasta, laskurista
+ja koosteista; selaimen molemmat keskustelut saavat invalidoinnin. Erillistä
+"siirretty"-merkintää ei näytetä (Jari: ei UI-ominaisuus).
+
+**Säännöt.** Vain nykyinen keskustelu voi ottaa ajoja itselleen (`--current`
+todennetaan elävää käynnistystä vasten, kuten `section update`). Ajot haetaan
+henkilön omasta Taskfleet-luettelosta hänen Unix-käyttäjänään, joten toisen
+ihmisen ajo on yksinkertaisesti tuntematon. Kaikki tai ei mitään: tuntematon
+(`run_not_found`) tai sellainen ajo, jota keskustelu ei voi omistaa
+(`run_not_adoptable`: fan-out-yksikkö seuraa ajuriaan, caller-owned kutsujaansa),
+ei muuta mitään, ja virhe nimeää ajot. Toisto antaa `unchanged` eikä kirjoita.
+`--dry-run` kertoo tulokset tallentamatta. Vastaus: `contracts/v1/agent-runs.schema.json`.
+
+**Mikä ei siirry.** Työntekijöille ei kerrota mitään, eikä Taskfleet muutu.
+Vanhan keskustelun agentti voi yhä ajaa `taskfleet run answer`/`run wait`
+näille ajoille, joten kaksi keskustelua voi edelleen vastata samalle
+työntekijälle, jos vanha on käynnissä. Sen estäminen vaatii Taskfleetiin
+vaihdettavan vastuullisen istunnon; tarve on kirjattu Taskfleetin
+seurantaan (ks. ajon raportti). Agenttitaito ohjeistaa uuden johtajan
+aloittamaan omat `run wait` -odotuksensa ja kertomaan vanhalle agentille.
+
+Testit: `internal/daemon/run_owners_linux_test.go`,
+`internal/cli/run_linux_test.go`, `web/tests/run-takeover.spec.ts`.
+
+### Decisions for later review
+
+- **Komennon muoto `agent run update`** eikä `agent run adopt`. Vaihtoehto:
+  oma verbi `adopt`. Peruste: kaanonin §7 sallii oman verbin vain siirtymälle,
+  jota `update` ei voi ilmaista; tämä on vastuukentän päivitys.
+- **Kaikki tai ei mitään** useiden `--run`-arvojen kanssa. Vaihtoehto: siirtää
+  kelvolliset ja raportoida loput. Peruste: virheen jälkeen korjattu sama
+  komento on koko toipuminen, eikä puolittaista tilaa tarvitse tulkita.
+- **Ajon, jota ei aloitettu Pi-keskustelusta** (luoja puuttuu tai on toinen
+  harness), voi ottaa keskustelulle. Vaihtoehto: vain Pi-keskustelujen ajot.
+  Peruste: henkilön oma ajo kuuluu jollekin, eikä luettelo muuten näytä sitä
+  missään.
+- **Päättyneet ajot, joilla on säilynyttä työtä**, voi ottaa (lista näyttää
+  ne, kunnes haara ja worktree ovat poissa). Vaihtoehto: vain elävät ajot.
+  Peruste: niiden yhdistäminen tai hylkääminen kuuluu jollekin keskustelulle.
+- **Vanha keskustelu ei näytä siirtomerkintää.** Vaihtoehto: rivi "siirretty
+  keskusteluun X". Peruste: Jarin linjaus ei UI-ominaisuutta; tieto on
+  `previous`-kentässä, jos sitä myöhemmin tarvitaan.
+- **Opas (selitystila V11)** kertoo nyt, että listassa ovat myös toisesta
+  keskustelusta otetut workerit.
+
+## Kierros 1 (hylätty suunta)
 
 Kierros: `design-system/prototypes/rounds/2026-11-29-tyontekijoiden-siirto-1/`
 (rakennus- ja tarkistusohje sen `NOTES.md`:ssä). Tarina: keskustelu

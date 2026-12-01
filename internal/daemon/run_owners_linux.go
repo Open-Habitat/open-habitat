@@ -1,0 +1,411 @@
+//go:build linux
+
+package daemon
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+// AgentRunsPath is where a conversation takes Taskfleet runs over:
+// open-habitat agent run update --current --run <id>. A new conductor that
+// inherits another conversation's workers announces them here, and they are
+// then its own in every place Habitat attributes a run to a conversation
+// (belongsSpinoff): the worker list, the rail's working count, the rest
+// catch-up and wake, and the worktree's owner.
+const AgentRunsPath = "/agent/v1/runs"
+
+// maxRunsPerUpdate bounds one command: a handoff names a handful of runs.
+const maxRunsPerUpdate = 20
+
+// runOwnerRecord is Habitat's record that a conversation took a run over from the
+// one Taskfleet names as its creator (or from an earlier taker). Taskfleet's
+// created_by_session is an immutable fact about who started the run, so the
+// responsible conversation is Habitat's own view state, kept beside the
+// person's turn marks in ~/.config/open-habitat/run-owners.json. Workers
+// know nothing of it and nothing in Taskfleet changes.
+type runOwnerRecord struct {
+	Conversation string `json:"conversation"`
+	// Previous is who had the run before this record; empty when nobody
+	// Habitat could name had it (a run started outside a Pi conversation).
+	Previous string `json:"previous,omitempty"`
+	At       string `json:"at"`
+}
+
+type runOwners struct {
+	SchemaVersion int                       `json:"schema_version"`
+	Runs          map[string]runOwnerRecord `json:"runs"`
+}
+
+const (
+	maxRunOwners     = 512
+	maxRunOwnersSize = 128 << 10
+	runOwnersFile    = "run-owners.json"
+)
+
+// runOwnersLock serializes the read-change-replace of the file in the
+// person's daemon.
+var runOwnersLock sync.Mutex
+
+func (o runOwnerRecord) valid() bool {
+	_, err := time.Parse(time.RFC3339Nano, o.At)
+	return err == nil && validTurnMarkKey(o.Conversation) && (o.Previous == "" || validTurnMarkKey(o.Previous))
+}
+
+// readRunOwners returns the person's records. A missing file is none; an
+// unsafe or unreadable one is an error, never silently empty, so a write
+// does not replace records it could not read.
+func readRunOwners(home string) (runOwners, error) {
+	result := runOwners{SchemaVersion: 1, Runs: map[string]runOwnerRecord{}}
+	dir, err := preferencesDir(home, false)
+	if errors.Is(err, os.ErrNotExist) {
+		return result, nil
+	}
+	if err != nil {
+		return result, err
+	}
+	defer dir.Close()
+	fd, err := unix.Openat(int(dir.Fd()), runOwnersFile, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	if errors.Is(err, os.ErrNotExist) {
+		return result, nil
+	}
+	if err != nil {
+		return result, err
+	}
+	f := os.NewFile(uintptr(fd), "run-owners")
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return result, err
+	}
+	if !st.Mode().IsRegular() || st.Size() > maxRunOwnersSize || st.Mode().Perm()&0022 != 0 || st.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+		return result, errors.New("unsafe run owners file")
+	}
+	var value runOwners
+	dec := json.NewDecoder(io.LimitReader(f, maxRunOwnersSize+1))
+	dec.DisallowUnknownFields()
+	if err = dec.Decode(&value); err != nil || dec.Decode(new(any)) != io.EOF || value.SchemaVersion != 1 || len(value.Runs) > maxRunOwners {
+		return result, errors.New("invalid run owners")
+	}
+	for id, owner := range value.Runs {
+		if !taskfleetIDPattern.MatchString(id) || !owner.valid() {
+			return result, errors.New("invalid run owners")
+		}
+	}
+	if value.Runs == nil {
+		value.Runs = map[string]runOwnerRecord{}
+	}
+	return value, nil
+}
+
+func encodeRunOwners(value runOwners) []byte {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(value)
+	return b.Bytes()
+}
+
+func saveRunOwners(home string, value runOwners) error {
+	encoded := encodeRunOwners(value)
+	if len(encoded) > maxRunOwnersSize {
+		return errors.New("run owners exceed readable bound")
+	}
+	dir, err := preferencesDir(home, true)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	var random [16]byte
+	if _, err = rand.Read(random[:]); err != nil {
+		return err
+	}
+	name := ".run-owners-" + hex.EncodeToString(random[:])
+	fd, err := unix.Openat(int(dir.Fd()), name, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0600)
+	if err != nil {
+		return err
+	}
+	defer unix.Unlinkat(int(dir.Fd()), name, 0)
+	f := os.NewFile(uintptr(fd), "run-owners")
+	defer f.Close()
+	if _, err = f.Write(encoded); err != nil {
+		return err
+	}
+	if err = f.Sync(); err != nil {
+		return err
+	}
+	if err = f.Close(); err != nil {
+		return err
+	}
+	if err = unix.Renameat(int(dir.Fd()), name, int(dir.Fd()), runOwnersFile); err != nil {
+		return err
+	}
+	return dir.Sync()
+}
+
+// runOwnersPath is the file the Taskfleet listing cache stamps, so that a
+// takeover is seen at once rather than after the run records next change.
+func runOwnersPath(home string) string {
+	return filepath.Join(home, ".config", "open-habitat", runOwnersFile)
+}
+
+// applyRunOwners marks each run a conversation took over with its taker.
+// Every path that reads runs for attribution passes them through here. An
+// unreadable record leaves Taskfleet's creator in charge: the run shows where
+// it started, never in a conversation nobody chose.
+func applyRunOwners(home string, runs []nativeSpinoff) {
+	if len(runs) == 0 || home == "" {
+		return
+	}
+	owners, err := readRunOwners(home)
+	if err != nil || len(owners.Runs) == 0 {
+		return
+	}
+	for i := range runs {
+		if o, ok := owners.Runs[runs[i].ID]; ok {
+			runs[i].adoptedBy = strings.TrimPrefix(o.Conversation, "pi:")
+		}
+	}
+}
+
+// adoptableRun is a run Habitat attributes to a conversation at all: a
+// top-level worker of a kind the panel shows. A fan-out's units follow
+// their driver (created_by_run) and a caller-owned run belongs to its
+// caller, so neither is taken over on its own.
+func adoptableRun(r nativeSpinoff) bool {
+	return taskfleetIDPattern.MatchString(r.ID) && observedTaskfleetKind(r.Kind) && r.AgentOwner != "caller" && r.CreatorRun == nil && filepath.IsAbs(r.SourceRepo)
+}
+
+// ownerSession is the bare session id of the conversation responsible for
+// the run: the one that took it over, else the Pi conversation that created
+// it, else none.
+func (r nativeSpinoff) ownerSession() string {
+	if r.adoptedBy != "" {
+		return r.adoptedBy
+	}
+	if r.Creator != nil && r.Creator.Harness == "pi" {
+		return r.Creator.SessionID
+	}
+	return ""
+}
+
+func creatorSession(r nativeSpinoff) string {
+	if r.Creator != nil && r.Creator.Harness == "pi" && sessionIDPattern.MatchString(r.Creator.SessionID) {
+		return r.Creator.SessionID
+	}
+	return ""
+}
+
+// runTakeover is one run's outcome in a takeover reply.
+type runTakeover struct {
+	RunID    string `json:"run_id"`
+	Title    string `json:"title,omitempty"`
+	Outcome  string `json:"outcome"` // taken_over, unchanged, not_found, not_adoptable
+	Previous string `json:"previous_conversation_id,omitempty"`
+}
+
+// agentRunsUpdate is POST /agent/v1/runs?<current context>. Only a caller
+// holding the conversation's live launch context may take runs over, and
+// only into that conversation; the runs are looked up in the person's own
+// Taskfleet inventory, read as their Unix user, so a run of another person
+// is simply not found. The socket admits only the person's own Unix user,
+// who could already message, stop or answer any of their workers.
+func (c *ConversationController) agentRunsUpdate(w http.ResponseWriter, r *http.Request) {
+	q, bad := parseAgentConversation(r)
+	if bad || !q.current {
+		snapshotError(w, 400, "invalid_arguments")
+		return
+	}
+	var body struct {
+		Runs   []string `json:"runs"`
+		DryRun bool     `json:"dry_run"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&body) != nil || decoder.Decode(new(any)) != io.EOF || !validRunList(body.Runs) {
+		snapshotError(w, 400, "invalid_arguments")
+		return
+	}
+	reply, status, code := c.takeOverRuns(r.Context(), q, body.Runs, body.DryRun)
+	if status != 0 {
+		snapshotError(w, status, code)
+		return
+	}
+	historyJSON(w, reply)
+}
+
+func validRunList(runs []string) bool {
+	if len(runs) == 0 || len(runs) > maxRunsPerUpdate {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, id := range runs {
+		if !taskfleetIDPattern.MatchString(id) || seen[id] {
+			return false
+		}
+		seen[id] = true
+	}
+	return true
+}
+
+// takeOverRuns makes the verified current launch q responsible for runs.
+// It is all or nothing: one unknown or unadoptable run changes none, so a
+// retry with the corrected list is the whole recovery. Repeating a takeover
+// reports unchanged and writes nothing. A nonzero status is a refusal with
+// its code.
+func (c *ConversationController) takeOverRuns(ctx context.Context, q agentConversationQuery, ids []string, dryRun bool) (map[string]any, int, string) {
+	if c.home == "" {
+		return nil, 503, "native_source_unavailable"
+	}
+	if c.staleLaunch(q) {
+		return nil, 409, "current_context_stale"
+	}
+	if taskfleetBinary(c.home) == "" {
+		// Without Taskfleet no run exists to take over.
+		return nil, 404, "taskfleet_unavailable"
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	runs, ok := listTaskfleetRuns(ctx, c.home)
+	if !ok {
+		return nil, 503, "native_source_unavailable"
+	}
+	byID := map[string]nativeSpinoff{}
+	for _, r := range runs {
+		byID[r.ID] = r
+	}
+	me := strings.TrimPrefix(q.id, "pi:")
+	results := make([]runTakeover, 0, len(ids))
+	refused := false
+	for _, id := range ids {
+		r, found := byID[id]
+		row := runTakeover{RunID: id}
+		switch {
+		case !found:
+			row.Outcome, refused = "not_found", true
+		case !adoptableRun(r):
+			row.Title, row.Outcome, refused = prefixBytes(r.Title, 200), "not_adoptable", true
+		case r.ownerSession() == me:
+			row.Title, row.Outcome = prefixBytes(r.Title, 200), "unchanged"
+		default:
+			row.Title, row.Outcome = prefixBytes(r.Title, 200), "taken_over"
+			if prev := r.ownerSession(); sessionIDPattern.MatchString(prev) {
+				row.Previous = "pi:" + prev
+			}
+		}
+		results = append(results, row)
+	}
+	reply := map[string]any{"schema_version": 1, "agent_id": q.id, "applied": false, "dry_run": dryRun, "runs": results}
+	if refused || dryRun {
+		return reply, 0, ""
+	}
+	changed := false
+	for _, row := range results {
+		changed = changed || row.Outcome == "taken_over"
+	}
+	if !changed {
+		reply["applied"] = true
+		return reply, 0, ""
+	}
+	if c.staleLaunch(q) {
+		return nil, 409, "current_context_stale"
+	}
+	if err := recordRunOwners(c.home, q.id, results, byID, time.Now()); err != nil {
+		return nil, 503, "native_source_unavailable"
+	}
+	reply["applied"] = true
+	if c.journal != nil {
+		// Both conversations' worker lists and rail counts change.
+		cursor := c.journal.appendInvalidation(q.id)
+		told := map[string]bool{q.id: true}
+		for _, row := range results {
+			if row.Previous != "" && !told[row.Previous] {
+				told[row.Previous] = true
+				c.journal.appendInvalidation(row.Previous)
+			}
+		}
+		if cursor != "" {
+			reply["event_cursor"] = cursor
+		}
+	}
+	return reply, 0, ""
+}
+
+// recordRunOwners stores the takeovers. A run handed back to the
+// conversation that created it needs no record: Taskfleet's creator says
+// the same, so the record is removed. The oldest records of other runs give
+// way first, so a write never leaves a file the next read refuses; a run
+// that old has long ended.
+func recordRunOwners(home, conversation string, results []runTakeover, byID map[string]nativeSpinoff, now time.Time) error {
+	runOwnersLock.Lock()
+	defer runOwnersLock.Unlock()
+	value, err := readRunOwners(home)
+	if err != nil {
+		return err
+	}
+	at := now.UTC().Format(time.RFC3339Nano)
+	mine := map[string]bool{}
+	for _, row := range results {
+		if row.Outcome != "taken_over" {
+			continue
+		}
+		mine[row.RunID] = true
+		if "pi:"+creatorSession(byID[row.RunID]) == conversation {
+			delete(value.Runs, row.RunID)
+			continue
+		}
+		value.Runs[row.RunID] = runOwnerRecord{Conversation: conversation, Previous: row.Previous, At: at}
+	}
+	keys := make([]string, 0, len(value.Runs))
+	for k := range value.Runs {
+		if !mine[k] {
+			keys = append(keys, k)
+		}
+	}
+	when := func(k string) time.Time { t, _ := time.Parse(time.RFC3339Nano, value.Runs[k].At); return t }
+	sort.Slice(keys, func(i, j int) bool { return when(keys[i]).Before(when(keys[j])) })
+	for len(keys) > 0 && (len(value.Runs) > maxRunOwners || len(encodeRunOwners(value)) > maxRunOwnersSize) {
+		delete(value.Runs, keys[0])
+		keys = keys[1:]
+	}
+	return saveRunOwners(home, value)
+}
+
+// FixtureTakeOverRuns makes the conversation's live launch take runs over,
+// as open-habitat agent run update --current run by its Pi would. It is not
+// mounted by the product and refuses outside the browser-host controller.
+func (c *ConversationController) FixtureTakeOverRuns(id string, runs []string) int {
+	if !c.fixture || !validRunList(runs) || !strings.HasPrefix(id, "pi:") {
+		return 400
+	}
+	c.mu.Lock()
+	s := c.sessions[strings.TrimPrefix(id, "pi:")]
+	q := agentConversationQuery{id: id, current: true}
+	if s != nil && s.rpc != nil {
+		q.workspace, q.generation = s.workspace, s.rpc.processGeneration
+	}
+	c.mu.Unlock()
+	reply, status, _ := c.takeOverRuns(context.Background(), q, runs, false)
+	if status != 0 {
+		return status
+	}
+	if reply["applied"] != true {
+		return 409
+	}
+	return 204
+}

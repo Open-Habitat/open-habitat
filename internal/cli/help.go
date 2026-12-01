@@ -145,6 +145,7 @@ var helpSpecs = []helpSpec{
 	{"agent wake delete", "Cancel a pending wake of your own conversation, for example when the conversation made it moot", "agent wake delete wk_0123456789abcdef --current --json", []string{"--current"}},
 	{"agent wake due", "Fire the person's wakes that are due; the person's own systemd timer runs this, and it fires nothing that is not due", "agent wake due --json", nil},
 	{"agent section update", "Place your own conversation in the person's rail after your reply: yours (Sinun vuorosi, the default), running (Käynnissä while your workers or waits run) or quiet (Hiljaiset, when the person asked or the turn only waits for your wake and asks nothing); holds until the next turn or the person's message, and the person's own Nosta or Ei nyt wins; idempotent", "agent section update --current --section running --json", []string{"--current", "--section"}},
+	{"agent run update", "Take Taskfleet runs over into your own conversation, for example the workers a handoff names: they then show at the bottom of this conversation as its own, as if it had started them, and leave the conversation that had them; the workers are not told and nothing changes in Taskfleet, so start your own taskfleet run wait for them; all or nothing: an unknown run id, or a fan-out unit or caller-owned run, changes none; repeating it reports unchanged", "agent run update --current --run 01m53wnktnxb4w2xgdd79a66de --run 01m521vczarx5bkx086n64t1t2 --json", []string{"--current", "--run", "--dry-run"}},
 	{"agent notice list", "Read the latest 200 native conversation notices", "agent notice list --current --json", []string{"--conversation", "--current", "--output"}},
 	{"agent view offer", "Offer a readable HTML file, or a directory with --entry-file, as a frozen view the person opens in a side panel or own tab; publishes a card in the --current or --conversation conversation, never opens anything; refused with views_unavailable where the site has no view origin", "agent view offer --current --source /var/tmp/report.html --title Quarterly-results --idempotency-key 00000000-0000-4000-8000-000000000002 --json", []string{"--workspace", "--source", "--entry-file", "--title", "--conversation", "--current", "--idempotency-key", "--dry-run"}},
 	{"agent view list", "List the person's frozen views, newest first", "agent view list --json", []string{"--output"}},
@@ -505,6 +506,8 @@ func helpFlag(name string) map[string]any {
 	case "--target":
 		v["description"] = "Skill installation base directory"
 		v["default"] = "."
+	case "--run":
+		v["description"] = "Required, repeatable (at most 20): a full 26-character Taskfleet run id of your own, as run_id in taskfleet run list or a handoff; not a prefix or helper name"
 	case "--section":
 		v["description"] = "Required rail section for your own conversation"
 		v["possible_values"] = []string{"yours", "running", "quiet"}

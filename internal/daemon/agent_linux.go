@@ -113,7 +113,7 @@ func agentHandlerWithLogins(cfg transport.Config, controller *ConversationContro
 			controller.agentConversations(w, r)
 			return
 		}
-		if (r.Method != "GET" && !(r.Method == "POST" && (r.URL.Path == AgentNoticesPath || r.URL.Path == AgentModelsPath || r.URL.Path == AgentSectionPath))) || r.URL.RawPath != "" || r.RequestURI != r.URL.RequestURI() {
+		if (r.Method != "GET" && !(r.Method == "POST" && (r.URL.Path == AgentNoticesPath || r.URL.Path == AgentModelsPath || r.URL.Path == AgentSectionPath || r.URL.Path == AgentRunsPath))) || r.URL.RawPath != "" || r.RequestURI != r.URL.RequestURI() {
 			snapshotError(w, 404, "route_not_found")
 			return
 		}
@@ -132,6 +132,12 @@ func agentHandlerWithLogins(cfg transport.Config, controller *ConversationContro
 				return
 			}
 			controller.agentSectionUpdate(w, r)
+		case AgentRunsPath:
+			if r.Method != "POST" {
+				snapshotError(w, 404, "route_not_found")
+				return
+			}
+			controller.agentRunsUpdate(w, r)
 		case AgentEnvironmentPath:
 			if r.URL.RawQuery != "" {
 				snapshotError(w, 400, "invalid_arguments")

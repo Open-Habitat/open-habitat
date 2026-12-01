@@ -95,6 +95,9 @@ type nativeSpinoff struct {
 			PaneID   string `json:"pane_id"`
 		} `json:"identity"`
 	} `json:"attach"`
+	// adoptedBy is the bare session id of the conversation that took the
+	// run over (run_owners_linux.go), set by applyRunOwners; never decoded.
+	adoptedBy string
 }
 type spinoffRow struct {
 	Harness       string `json:"harness"`
@@ -207,10 +210,12 @@ func spinoffState(r nativeSpinoff) string {
 	return "unknown"
 }
 
-// Creator-session attribution is independent of the target repository. The
-// inventory is already read as this Unix user; cwd is not a security boundary.
+// A run belongs to the conversation responsible for it: the one that took
+// it over (agent run update), else the Pi conversation that created it.
+// Attribution is independent of the target repository. The inventory is
+// already read as this Unix user; cwd is not a security boundary.
 func belongsSpinoff(r nativeSpinoff, parent nativeSession) bool {
-	return taskfleetIDPattern.MatchString(r.ID) && observedTaskfleetKind(r.Kind) && r.AgentOwner != "caller" && r.CreatorRun == nil && r.Creator != nil && r.Creator.Harness == "pi" && r.Creator.SessionID == parent.id && filepath.IsAbs(r.SourceRepo)
+	return adoptableRun(r) && parent.id != "" && r.ownerSession() == parent.id
 }
 
 // otherRepository names the worker's repository only when the parent
@@ -264,8 +269,13 @@ func showSpinoff(ctx context.Context, home, runID string, parent nativeSession) 
 		Schema int           `json:"schema_version"`
 		Data   nativeSpinoff `json:"data"`
 	}
-	ok := taskfleetRead(ctx, home, []string{"run", "show", runID, "--output", "json"}, &detail) && detail.Schema == 1 && detail.Data.ID == runID && belongsSpinoff(detail.Data, parent)
-	return detail.Data, ok
+	ok := taskfleetRead(ctx, home, []string{"run", "show", runID, "--output", "json"}, &detail) && detail.Schema == 1 && detail.Data.ID == runID
+	if ok {
+		one := []nativeSpinoff{detail.Data}
+		applyRunOwners(home, one)
+		detail.Data = one[0]
+	}
+	return detail.Data, ok && belongsSpinoff(detail.Data, parent)
 }
 func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Config, sessions []nativeSession) bool {
 	path := req.URL.EscapedPath()
@@ -319,6 +329,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 		if len(reply.Warnings) > 0 {
 			availability = "partial"
 		}
+		applyRunOwners(cfg.Home, reply.Data.Runs)
 		// The creator and transcript fields were released together. Never portray an
 		// older binary's un-attributable inventory as proof that no children exist.
 		sort.Slice(reply.Data.Runs, func(i, j int) bool { return reply.Data.Runs[i].CreatedAt > reply.Data.Runs[j].CreatedAt })
@@ -558,6 +569,7 @@ func listTaskfleetRuns(ctx context.Context, home string) ([]nativeSpinoff, bool)
 	if !taskfleetRead(ctx, home, []string{"run", "list", "--output", "json"}, &reply) || reply.Schema != 1 {
 		return nil, false
 	}
+	applyRunOwners(home, reply.Data.Runs)
 	return reply.Data.Runs, true
 }
 

@@ -284,6 +284,26 @@ asks for termination (`--force` kills), and `terminate_timeout`, `not_found`
 and `error` mean it did not stop. `process delete --finished-only` clears
 finished records and nothing else. Taskfleet runs are managed with `taskfleet`.
 
+**Taking over another conversation's workers** (`run update --current --run
+RUN_ID`). Habitat lists a Taskfleet run at the bottom of the conversation that
+started it. When you continue someone else's work, typically a handoff or
+TODO file that names run ids, take those runs over so they are yours:
+
+    open-habitat agent run update --current --run 01m53wnktnxb4w2xgdd79a66de --run 01m521vczarx5bkx086n64t1t2 --json
+
+They then show in your conversation's worker list, count in your rail and
+reach you after a restart exactly as runs you started, and they leave the
+conversation that had them. Repeat `--run` for each id (full ids, at most 20).
+Nothing is asked of the person and the workers are not told; Taskfleet itself
+does not change, so start your own `taskfleet run wait` for them and answer
+their questions yourself. The old conversation's agent can still run
+`taskfleet` against them, so tell it, if it is still running, that you took
+them over. A repeat reports `unchanged`. It is all or nothing: a run that is
+not in the person's inventory (`run_not_found`), or a fan-out unit or
+caller-owned run (`run_not_adoptable`, a unit follows its driver), changes
+none, and the error names them. `--dry-run` shows the outcomes without
+taking anything.
+
 ## Workspaces, clones, worktrees and Trash
 
 Workspaces are directories under `~/src`, and ordinary file tools and Git work

@@ -1279,6 +1279,15 @@ esac
 				}
 				w.WriteHeader(204)
 				return
+			case "/fixture/take-over-runs":
+				// As the conversation's Pi running open-habitat agent run
+				// update --current --run <id>…: the runs become its own.
+				if status := conversationHandlers[0].Load().(*daemon.ConversationController).FixtureTakeOverRuns(r.URL.Query().Get("id"), r.URL.Query()["run"]); status != 204 {
+					http.Error(w, "fixture failed", status)
+					return
+				}
+				w.WriteHeader(204)
+				return
 			case "/fixture/wake":
 				// As the conversation's Pi running open-habitat agent wake
 				// create --current: the wake is stored and, during a turn,

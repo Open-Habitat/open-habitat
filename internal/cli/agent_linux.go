@@ -78,6 +78,9 @@ func agentCommand(args []string) (any, error) {
 	if len(args) > 0 && args[0] == "wake" {
 		return agentWakeCommand(args[1:])
 	}
+	if len(args) > 0 && args[0] == "run" {
+		return agentRunCommand(args[1:])
+	}
 	if len(args) > 0 && args[0] == "view" {
 		return agentViewCommand(args[1:])
 	}
@@ -277,6 +280,9 @@ func agentResponseError(method, path string, status int, code string) error {
 	}
 	if path == daemon.AgentBrowserStartPath && code == "browser_feature_off" {
 		return &cliError{code: code, message: "the person has not turned on the server browser (Settings › Experimental features › Your own server browser); ask them, or work without it", exit: 1}
+	}
+	if path == daemon.AgentRunsPath && code == "taskfleet_unavailable" {
+		return &cliError{code: code, message: "Taskfleet is not installed for this account, so there is no run to take over; nothing was changed", exit: 1}
 	}
 	if path == daemon.AgentSectionPath && code == "conversation_not_running" {
 		return &cliError{code: code, message: "the conversation's turn is not running; choose the section during your own turn, after writing the reply it describes", exit: 1}

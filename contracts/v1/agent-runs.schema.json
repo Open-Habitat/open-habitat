@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/agent-runs.schema.json",
+  "title": "A conversation's takeover of Taskfleet runs",
+  "description": "Root: the reply of POST /agent/v1/runs on the person's agent socket (open-habitat agent run update --current --run …). The conversation of the verified current launch becomes responsible for each named run of the person's own Taskfleet inventory: Habitat then attributes the run to it wherever it attributes runs to a conversation (worker list, rail counts, rest catch-up, worktree owner), and no longer to the conversation that created it or took it earlier. The person's daemon keeps this in its own record; Taskfleet and the workers are not changed or told. It is all or nothing: when any run is not_found or not_adoptable, applied is false and nothing changed. unchanged is a run this conversation already owns. dry_run reports the outcomes without storing them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "agent_id", "applied", "dry_run", "runs"],
+  "properties": {
+    "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "agent_id": { "$ref": "common.schema.json#/$defs/agentId" },
+    "applied": { "type": "boolean" },
+    "dry_run": { "type": "boolean" },
+    "runs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": { "$ref": "#/$defs/run" }
+    },
+    "event_cursor": { "$ref": "common.schema.json#/$defs/cursor" }
+  },
+  "$defs": {
+    "runId": {
+      "type": "string",
+      "pattern": "^[0-9a-hjkmnp-tv-z]{26}$"
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_id", "outcome"],
+      "properties": {
+        "run_id": { "$ref": "#/$defs/runId" },
+        "title": { "type": "string", "maxLength": 200 },
+        "outcome": {
+          "enum": ["taken_over", "unchanged", "not_found", "not_adoptable"]
+        },
+        "previous_conversation_id": {
+          "description": "The conversation that was responsible before a taken_over run, when it was a Pi conversation.",
+          "$ref": "common.schema.json#/$defs/agentId"
+        }
+      }
+    },
+    "request": {
+      "description": "The body of POST /agent/v1/runs: full run ids, each at most once.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runs"],
+      "properties": {
+        "runs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/runId" }
+        },
+        "dry_run": { "type": "boolean" }
+      }
+    }
+  }
+}
