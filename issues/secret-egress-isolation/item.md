@@ -55,3 +55,7 @@ decisions.
 ### 2026-12-01T18:54:19Z · @jari
 
 (via conductor) Jari 1.12.2026: per-person companion users accepted (e.g. jari and jari-secrets). Build on iron-proxy (not only qualify it). Open question he raised: server/organisation-level keys. Conductor's answer to verify in the experiment: personal credentials stay in each person's companion (the kernel keeps people apart); server-level credentials live with one site-level holder (its own system user), which the per-person companions or the proxy consult; no single process holds every person's tokens. Start the bounded experiment now.
+
+### 2026-12-01T20:44:23Z · @jari
+
+(via conductor) Jari 1.12.2026: yes to all four experiment decisions (front runs as the person; carry the pinned iron patch and propose it upstream; site holder reached directly; crash between rotation and persistence ends in re-sign-in) and yes to reporting the four iron-proxy findings upstream. Requirement for the product slice: Settings sign-in and key entry keep working (they write into the companion; write-only, the agent never reads a secret back), and everything in Settings and server settings can also be done with the open-habitat CLI.
