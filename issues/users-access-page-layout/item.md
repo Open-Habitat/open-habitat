@@ -37,3 +37,9 @@ browser):
 ## Next
 
 Prototype round (Jari 1.12.2026).
+
+## Decisions
+
+### 2026-12-01T06:44:47Z · @jari
+
+(via conductor) Jari 1.12.2026 (round 1): direction 1 Rivit. The single Poista… dialog (Vain pääsy / Henkilö kokonaan, default Vain pääsy) replaces the separate buttons, per the round's recommendation. Next: implementation.
