@@ -98,3 +98,7 @@ Jari 29.11.2026: round 1 is confusing. Redo as separate prototype rounds per are
 ### 2026-12-01T06:43:23Z · @jari
 
 (via conductor) Jari 1.12.2026 (round 5): direction 1 Sanana, so the multiplayer action is clearly visible.
+
+### 2026-12-01T07:00:32Z · @jari
+
+(via conductor) Jari 1.12.2026 (author round 1): direction 1 Kasvot (coloured avatar/initial with the name) replaces the author-colour stripe.
