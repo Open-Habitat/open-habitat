@@ -122,6 +122,13 @@ func ServeBroker(ctx context.Context) error {
 		log.Info("binding_published", "outcome", "published", "operation", "ensure", "user", user)
 	}
 	writer.LingerEvent = lingerLogger(log)
+	writer.CompanionEvent = func(user string, started bool) {
+		if started {
+			log.Info("broker_companion_start", "outcome", "ready", "user", user)
+		} else {
+			log.Warn("broker_companion_start", "outcome", "rejected", "reason", "companion_unavailable", "user", user)
+		}
+	}
 	writer.StopEvent = func(user string, stopped bool) {
 		if stopped {
 			log.Info("broker_withdrawal_stop", "outcome", "stopped", "user", user)
@@ -137,7 +144,7 @@ func ServeBroker(ctx context.Context) error {
 	writer.GuardEvent = func(stage string) {
 		// Writer supplies fixed literals only. Never log request, candidate,
 		// UID, route, path, command output or raw host errors.
-		if stage != "persistent_identity" && stage != "availability_error" && stage != "no_available_binding" && stage != "invalid_executor" && stage != "nss_probe" && stage != "group_probe" && stage != "parent_policy" && stage != "acl_policy" && stage != "path_probe" && stage != "unit_probe" && stage != "slice_dropin" && stage != "quota_not_enforced" && stage != "binding_quota_missing" && stage != "activation_uncertain" && stage != "quota_charged" {
+		if stage != "persistent_identity" && stage != "availability_error" && stage != "no_available_binding" && stage != "invalid_executor" && stage != "nss_probe" && stage != "group_probe" && stage != "parent_policy" && stage != "acl_policy" && stage != "path_probe" && stage != "unit_probe" && stage != "slice_dropin" && stage != "quota_not_enforced" && stage != "binding_quota_missing" && stage != "activation_uncertain" && stage != "quota_charged" && stage != "companion_unavailable" && stage != "companion_unrecorded" {
 			return
 		}
 		log.Warn("broker_guard", "outcome", "rejected", "reason", stage)
@@ -157,7 +164,13 @@ func ServeBroker(ctx context.Context) error {
 	// Activation is outside the ledger lock: the native binding gate takes
 	// that same lock before systemd starts each socket. A failure for one binding
 	// must not prevent the broker serving the others.
-	go writer.restoreSockets(ctx, bindings, restored(log), synced(log))
+	// Companions (ADR 0040) come after every person's own sockets: a
+	// binding committed before companions existed gets one here, and none
+	// of it can hold up a person's restore.
+	go func() {
+		writer.restoreSockets(ctx, bindings, restored(log), synced(log))
+		writer.startCompanions(withStartupProbes(ctx), "")
+	}()
 	// Removals: due data stages and unconfirmed close-outs, now and hourly.
 	writer.RemovalHost = writer.Executor.(*LinuxHostExecutor)
 	writer.RemovalEvent = func(id, user, stage, outcome, reason string) {
@@ -298,7 +311,7 @@ func (w Writer) startupBindings(ctx context.Context) ([]ExecutorIdentity, error)
 				return nil, ErrBrokerStartup
 			}
 		}
-		i := ExecutorIdentity{provider: "github", id: b.ID, username: b.Username, uid: b.UID}
+		i := b.identity()
 		// The broker owns each binding's daemon slice drop-in and the
 		// verification below requires it. A binding committed before the
 		// drop-in existed gets it here, under the ledger lock, whatever
@@ -328,7 +341,7 @@ func (w Writer) startupBindings(ctx context.Context) ([]ExecutorIdentity, error)
 		// Preserve and verify revoked bindings, but never ask the gate to
 		// activate one the broker would deny under current admission.
 		if w.AdmitAny || a.admits(b.ID) {
-			bindings = append(bindings, ExecutorIdentity{provider: "github", id: b.ID, username: b.Username, uid: b.UID})
+			bindings = append(bindings, b.identity())
 		}
 	}
 	if ctx.Err() != nil {

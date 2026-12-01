@@ -84,7 +84,7 @@ func activationAt(ctx context.Context, fd int, owner uint32, name string) (broke
 		if !admitted {
 			return cfg, i, ErrInvalid
 		}
-		i = ExecutorIdentity{provider: "github", id: b.ID, username: b.Username, uid: b.UID}
+		i = b.identity()
 	}
 	if i.username == "" {
 		return cfg, i, ErrInvalid
@@ -119,4 +119,30 @@ func (e *LinuxHostExecutor) startupIdentity(ctx context.Context, i ExecutorIdent
 		return availabilityGuard("unit_probe")
 	}
 	return nil
+}
+
+// CheckCompanionActivation is the secrets companion socket's fixed-path,
+// root-only systemd precondition (ADR 0040): the committed binding of an
+// admitted person with a recorded companion, whose account and units verify
+// exactly, and whose per-user runtime directory the binding gate has made.
+// It never creates, repairs or starts anything.
+func CheckCompanionActivation(ctx context.Context, name string) error {
+	if os.Geteuid() != 0 || ctx == nil || !username(name) {
+		return ErrInvalid
+	}
+	fd, err := lockedDir(ctx, brokerState, 0)
+	if err != nil {
+		return ErrInvalid
+	}
+	defer unix.Close(fd)
+	defer unix.Flock(fd, unix.LOCK_UN)
+	cfg, i, err := activationAt(ctx, fd, 0, name)
+	if err != nil || i.companionUID == 0 {
+		return ErrInvalid
+	}
+	e := NewLinuxHostExecutor(cfg.GatewayUID, cfg.GatewayGID)
+	if e.persistentIdentity(ctx, i) != nil || e.socket(ctx, i) != nil {
+		return ErrInvalid
+	}
+	return e.VerifyCompanion(ctx, i)
 }

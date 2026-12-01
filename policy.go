@@ -38,6 +38,12 @@ var GuestSocket string
 //go:embed systemd/open-habitat-binding@.service
 var BindingService string
 
+//go:embed systemd/open-habitat-secrets@.socket
+var SecretsSocket string
+
+//go:embed systemd/open-habitat-secrets@.service
+var SecretsService string
+
 //go:embed systemd/open-habitat-daemon@.service
 var DaemonService string
 

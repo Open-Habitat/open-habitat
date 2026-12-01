@@ -102,6 +102,7 @@ var helpSpecs = []helpSpec{
 	{"daemon exec", "Run the per-user daemon with both activated sockets", "daemon exec --config /etc/open-habitat/daemon.json --verbose", []string{"--config"}},
 	{"daemon browser-host", "Run the person's server browser; their daemon starts it as them with every path chosen", "daemon browser-host --dir /run/user/1000/open-habitat/browser --xvnc /usr/bin/Xtigervnc --chrome /opt/google/chrome/google-chrome --profile /home/a/.local/share/open-habitat/browser/profile --cache /home/a/.cache/open-habitat/browser", []string{"--dir", "--xvnc", "--chrome", "--profile", "--cache", "--idle-seconds"}},
 	{"broker exec", "Run the root provisioning broker", "broker exec --verbose", nil},
+	{"secrets exec", "Run a person's secrets companion as its own account <person>-secrets, on its activated gateway-only control socket (systemd unit open-habitat-secrets@.service)", "secrets exec --person alice", []string{"--person"}},
 	{"admin readiness show", "Inspect privileged readiness", "admin readiness show --json", nil},
 	{"admin settings show", "Inspect host settings", "admin settings show --json", nil},
 	{"admin settings update", "Update host name or default quota", "admin settings update --name Example --dry-run --json", []string{"--name", "--default-limit-bytes", "--dry-run"}},

@@ -219,7 +219,7 @@ func publishLoginShells(ctx context.Context, dir string, owner uint32, shell str
 	x := executor(state.Policy.GatewayUID, state.Policy.GatewayGID)
 	x.shells = func() (loginShellFile, error) { return want, nil }
 	for _, b := range ledger.Bindings {
-		i := ExecutorIdentity{provider: "github", id: b.ID, username: b.Username, uid: b.UID}
+		i := b.identity()
 		if e = x.reconcileShell(ctx, i); e != nil {
 			return e
 		}
@@ -265,7 +265,7 @@ func loginShellsPublished(ctx context.Context, dir string, owner uint32, shell s
 	x := executor(state.Policy.GatewayUID, state.Policy.GatewayGID)
 	x.shells = func() (loginShellFile, error) { return want, nil }
 	for _, b := range ledger.Bindings {
-		if x.identity(ctx, ExecutorIdentity{provider: "github", id: b.ID, username: b.Username, uid: b.UID}) != nil {
+		if x.identity(ctx, b.identity()) != nil {
 			return false
 		}
 	}

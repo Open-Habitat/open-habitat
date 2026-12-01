@@ -29,12 +29,17 @@ type ExecutorIdentity struct {
 	id       string
 	username string
 	uid      uint32
+	// companionUID is the recorded secrets companion, 0 when none is.
+	companionUID uint32
 }
 
 func (i ExecutorIdentity) Provider() string { return i.provider }
 func (i ExecutorIdentity) ID() string       { return i.id }
 func (i ExecutorIdentity) Username() string { return i.username }
 func (i ExecutorIdentity) UID() uint32      { return i.uid }
+
+// CompanionUID is the recorded secrets companion's UID, 0 when none is.
+func (i ExecutorIdentity) CompanionUID() uint32 { return i.companionUID }
 
 // HostExecutor is deliberately not implemented by this package. Available must
 // inspect NSS (user AND group), home, socket, config and unit instance for both
@@ -128,6 +133,9 @@ type Writer struct {
 	GuardEvent func(string)
 	// LingerEvent reports only the committed username and success, not host errors.
 	LingerEvent func(string, bool)
+	// CompanionEvent reports a companion socket start by committed username
+	// and success only (ADR 0040).
+	CompanionEvent func(string, bool)
 	// Published is called only after the binding and head are durable. It is
 	// diagnostic only and must not affect the result of an ensure.
 	Published func(string)
@@ -331,7 +339,7 @@ func stateAt(ctx context.Context, fd int, owner uint32) (allowFile, ledgerFile, 
 	if e = validRemovals(ar["removals"]); e != nil {
 		return a, l, nil, nil, e
 	}
-	lr, e := object(lb, "version", "generation", "bindings")
+	lr, e := objectSized(lb, maxBindings, "version", "generation", "bindings")
 	if e != nil {
 		return a, l, nil, nil, e
 	}
@@ -358,17 +366,8 @@ func stateAt(ctx context.Context, fd int, owner uint32) (allowFile, ledgerFile, 
 			alts[x.Alternate] = true
 		}
 	}
-	ids = map[string]bool{}
-	uids := map[uint32]bool{}
-	names := map[string]bool{}
-	for _, raw := range bb {
-		var x binding
-		if decode(raw, &x, "id", "uid", "username") != nil || !numericID(x.ID) || x.UID == 0 || !username(x.Username) || ids[x.ID] || uids[x.UID] || names[x.Username] {
-			return a, l, nil, nil, ErrInvalid
-		}
-		ids[x.ID] = true
-		uids[x.UID] = true
-		names[x.Username] = true
+	if validBindings(bb, l) != nil {
+		return a, l, nil, nil, ErrInvalid
 	}
 	return a, l, ab, lb, nil
 }
@@ -432,6 +431,16 @@ func (w Writer) Handle(ctx context.Context, r Request) Reply {
 		return failure(StateUnavailable)
 	}
 	w.enableLinger(ctx, identity)
+	// The person's secrets companion is created and started off the
+	// sign-in's path, with its own bound: it never delays, fails or
+	// changes the route this ensure returns (ADR 0040).
+	if _, ok := w.Executor.(companionHost); ok {
+		go func(id string) {
+			bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+			defer cancel()
+			w.startCompanions(bounded, id)
+		}(r.ID)
+	}
 	// Only the call that committed the binding reports it. A failed
 	// activation above already returned without it, so the plan it gates
 	// is never replayed by a later ensure.
@@ -550,7 +559,7 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 					// A binding under removal is not verified: its account
 					// and home may already be partly gone.
 					if ctx.Err() == nil && b.UID >= w.UIDMin && b.UID <= w.UIDMax && a.removal(b.ID) == nil {
-						verified[index] = w.Executor.Verify(ctx, ExecutorIdentity{provider: "github", id: b.ID, username: b.Username, uid: b.UID}) == nil
+						verified[index] = w.Executor.Verify(ctx, b.identity()) == nil
 					}
 				}
 			}()
@@ -660,7 +669,7 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 			if ctx.Err() != nil {
 				return failure(StateUnavailable)
 			}
-			identity := ExecutorIdentity{provider: "github", id: b.ID, username: b.Username, uid: b.UID}
+			identity := b.identity()
 			if e := w.Executor.Verify(ctx, identity); e != nil {
 				return failure(Drift)
 			}
@@ -724,11 +733,14 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 	if entry.Alternate != "" {
 		name = entry.Alternate
 	}
-	if !username(name) {
+	// A person's name never takes the companion suffix: "bob-secrets" is
+	// bob's secrets companion (ADR 0040), so such a login needs an
+	// operator-approved alternative.
+	if !username(name) || strings.HasSuffix(name, companionSuffix) {
 		return failure(NameCollision)
 	}
 	for _, b := range l.Bindings {
-		if b.Username == name {
+		if b.Username == name || companionName(b.Username) == name {
 			return failure(NameCollision)
 		}
 	}

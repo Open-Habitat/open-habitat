@@ -47,6 +47,21 @@ func main() {
 		return
 	}
 
+	// The secrets companion socket's root precondition (ADR 0040).
+	if len(os.Args) == 3 && os.Args[1] == "secrets-activation-check" {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		reason := "verified"
+		if bootguard.Upgrade() != "verified" || provision.CheckCompanionActivation(ctx, os.Args[2]) != nil {
+			reason = "companion_activation_refused"
+		}
+		fmt.Fprintf(os.Stderr, `{"component":"broker","event":"companion_activation_check","reason":%q}`+"\n", reason)
+		if reason != "verified" {
+			os.Exit(1)
+		}
+		return
+	}
+
 	if len(os.Args) == 2 && os.Args[1] == "boot-storage-check" {
 		reason := bootguard.Upgrade()
 		if reason == "verified" {

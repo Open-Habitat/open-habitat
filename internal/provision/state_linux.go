@@ -24,7 +24,15 @@ type binding struct {
 	ID       string `json:"id"`
 	UID      uint32 `json:"uid"`
 	Username string `json:"username"`
+	// CompanionUID is the person's secrets companion account (ADR 0040),
+	// absent until the broker has created and recorded it.
+	CompanionUID uint32 `json:"companion_uid,omitempty"`
 }
+
+func (b binding) identity() ExecutorIdentity {
+	return ExecutorIdentity{provider: "github", id: b.ID, username: b.Username, uid: b.UID, companionUID: b.CompanionUID}
+}
+
 type allowFile struct {
 	Version int       `json:"version"`
 	Epoch   uint64    `json:"epoch"`
@@ -180,12 +188,19 @@ func (a allowFile) team(teamID string) *teamSource {
 const maxAllowlist = 1 << 17
 const maxIntegrationState = 16384
 
+// maxBindings bounds the committed ledger: the largest pool (4096) of
+// bindings with their companion UIDs, with room to spare.
+const maxBindings = 512 << 10
+
 func fileLimit(name string) int64 {
 	if strings.HasPrefix(name, "allowlist.json") {
 		return maxAllowlist
 	}
 	if strings.HasPrefix(name, integrationState) {
 		return maxIntegrationState
+	}
+	if strings.HasPrefix(name, "bindings.json") {
+		return maxBindings
 	}
 	return MaxMessage
 }
@@ -425,7 +440,7 @@ func readState(dir string, owner uint32) (allowFile, ledgerFile, error) {
 	if err = validRemovals(ar["removals"]); err != nil {
 		return a, l, err
 	}
-	lr, err := object(lb, "version", "generation", "bindings")
+	lr, err := objectSized(lb, maxBindings, "version", "generation", "bindings")
 	if err != nil {
 		return a, l, err
 	}
@@ -452,19 +467,46 @@ func readState(dir string, owner uint32) (allowFile, ledgerFile, error) {
 			alternates[x.Alternate] = true
 		}
 	}
-	ids = map[string]bool{}
+	if validBindings(bb, l) != nil {
+		return a, l, ErrInvalid
+	}
+	return a, l, nil
+}
+
+// validBindings checks the committed ledger's bindings, raw and decoded:
+// canonical, unique subjects, UIDs and names, and a recorded secrets
+// companion (ADR 0040) that is a system account of its own, never a
+// person's UID, never another person's companion, and only for a name the
+// companion suffix fits.
+func validBindings(bb []json.RawMessage, l ledgerFile) error {
+	if len(bb) != len(l.Bindings) {
+		return ErrInvalid
+	}
+	ids := map[string]bool{}
 	uids := map[uint32]bool{}
 	names := map[string]bool{}
 	for _, raw := range bb {
 		var x binding
-		if decode(raw, &x, "id", "uid", "username") != nil || !numericID(x.ID) || x.UID == 0 || !username(x.Username) || ids[x.ID] || uids[x.UID] || names[x.Username] {
-			return a, l, ErrInvalid
+		fields, err := object(raw, "id", "uid", "username", "companion_uid")
+		if err != nil || decode(raw, &x, "id", "uid", "username", "companion_uid") != nil || !numericID(x.ID) || x.UID == 0 || !username(x.Username) || ids[x.ID] || uids[x.UID] || names[x.Username] {
+			return ErrInvalid
+		}
+		if _, ok := fields["companion_uid"]; ok && (!companionUIDValid(x.CompanionUID) || companionName(x.Username) == "") {
+			return ErrInvalid
 		}
 		ids[x.ID] = true
 		uids[x.UID] = true
 		names[x.Username] = true
 	}
-	return a, l, nil
+	for _, x := range l.Bindings {
+		if x.CompanionUID != 0 {
+			if uids[x.CompanionUID] {
+				return ErrInvalid
+			}
+			uids[x.CompanionUID] = true
+		}
+	}
+	return nil
 }
 
 func evaluate(dir string, owner uint32, r Request) Reply {
@@ -501,11 +543,11 @@ func evaluate(dir string, owner uint32, r Request) Reply {
 	if entry.Alternate != "" {
 		name = entry.Alternate
 	}
-	if !username(name) {
+	if !username(name) || strings.HasSuffix(name, companionSuffix) {
 		return fail(NameCollision)
 	}
 	for _, b := range l.Bindings {
-		if b.Username == name {
+		if b.Username == name || companionName(b.Username) == name {
 			return fail(NameCollision)
 		}
 	}

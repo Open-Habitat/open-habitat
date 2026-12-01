@@ -188,6 +188,7 @@ func (n *nativeUpgrade) quiesce(ctx context.Context, l *Lock, o Operation) error
 	// units stop; user managers, SSH sessions and their tmux are never signalled.
 	for _, u := range n.proof.Users {
 		units := append([]string{"open-habitat-daemon@" + u.Name + ".service"}, installedListenerSockets(u.Name)...)
+		units = append(units, installedCompanionUnits(u.Name)...)
 		if _, e := nativeCommand(ctx, "/usr/bin/systemctl", append([]string{"stop"}, units...)...); e != nil {
 			return e
 		}
@@ -725,6 +726,7 @@ func (n *nativeUpgrade) failureFence(ctx context.Context) error {
 	}
 	for _, u := range users {
 		units = append(units, installedListenerSockets(u.Name)...)
+		units = append(units, installedCompanionUnits(u.Name)...)
 		if n.proof.OperationID != "" {
 			units = append(units, "open-habitat-daemon@"+u.Name+".service")
 		}
@@ -1015,4 +1017,17 @@ func installedListenerSockets(name string) []string {
 		return sockets[:2]
 	}
 	return sockets
+}
+
+// installedCompanionUnits are a person's secrets companion service and
+// socket (ADR 0040), once their templates are installed. The upgrade only
+// stops them, so the companion restarts on the new release; the broker
+// creates missing companions and starts their sockets when it starts again.
+func installedCompanionUnits(name string) []string {
+	for _, t := range []string{"open-habitat-secrets@.socket", "open-habitat-secrets@.service"} {
+		if _, err := os.Lstat("/etc/systemd/system/" + t); err != nil {
+			return nil
+		}
+	}
+	return []string{"open-habitat-secrets@" + name + ".service", "open-habitat-secrets@" + name + ".socket"}
 }

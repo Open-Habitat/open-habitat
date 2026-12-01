@@ -1,0 +1,403 @@
+//go:build linux
+
+package secrets
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"os/user"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+)
+
+// asUser re-runs this test binary in a role, as uid:gid with no
+// supplementary group and an empty environment, like a systemd service.
+func asUser(uid, gid int, role string) *exec.Cmd {
+	self, err := os.Executable()
+	if err != nil {
+		self = os.Args[0]
+	}
+	cmd := exec.Command(self, "-test.run=^TestCompanionDistinctUIDs$", "-test.count=1")
+	cmd.Dir = "/"
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "SECRETS_UID_CONTAINER=1", "SECRETS_ROLE=" + role}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid), Groups: []uint32{}}}
+	return cmd
+}
+
+func TestAccountNames(t *testing.T) {
+	for person, want := range map[string]string{
+		"alice":                     "alice-secrets",
+		"a":                         "a-secrets",
+		"abcdefghijklmnopqrstuvwx":  "abcdefghijklmnopqrstuvwx-secrets",
+		"abcdefghijklmnopqrstuvwxy": "",
+		"Alice":                     "",
+		"../x":                      "",
+		"":                          "",
+	} {
+		if got := Account(person); got != want {
+			t.Errorf("Account(%q) = %q, want %q", person, got, want)
+		}
+	}
+	if SocketPath("alice") != "/run/open-habitat/users/alice/secrets.sock" || StatePath("alice") != "/var/lib/oh-secrets/alice" {
+		t.Fatal("fixed paths changed")
+	}
+}
+
+func stubLookup(t *testing.T, accounts map[string][2]int) {
+	t.Helper()
+	old := lookup
+	lookup = func(name string) (*user.User, error) {
+		ids, ok := accounts[name]
+		if !ok {
+			return nil, user.UnknownUserError(name)
+		}
+		return &user.User{Username: name, Uid: strconv.Itoa(ids[0]), Gid: strconv.Itoa(ids[1])}, nil
+	}
+	t.Cleanup(func() { lookup = old })
+}
+
+func TestResolveRunsOnlyAsTheCompanion(t *testing.T) {
+	uid, gid := os.Geteuid(), os.Getegid()
+	if uid == 0 {
+		t.Skip("the companion never runs as root; this case needs an ordinary account")
+	}
+	if groups, _ := os.Getgroups(); len(groups) > 1 || len(groups) == 1 && groups[0] != gid {
+		t.Skip("the runner has supplementary groups, which Resolve refuses by design")
+	}
+	ok := map[string][2]int{"alice-secrets": {uid, gid}, "alice": {uid + 1, uid + 1}, GatewayAccount: {uid + 2, uid + 2}}
+	stubLookup(t, ok)
+	c, err := Resolve("alice")
+	if err != nil || c.UID != uid || c.GatewayUID != uid+2 || c.GatewayGID != uid+2 || c.Socket != SocketPath("alice") || c.State != StatePath("alice") {
+		t.Fatalf("resolve: %+v %v", c, err)
+	}
+	for name, accounts := range map[string]map[string][2]int{
+		"another companion":      {"alice-secrets": {uid + 5, gid}, "alice": {uid + 1, uid + 1}, GatewayAccount: {uid + 2, uid + 2}},
+		"another primary group":  {"alice-secrets": {uid, gid + 1}, "alice": {uid + 1, uid + 1}, GatewayAccount: {uid + 2, uid + 2}},
+		"running as the person":  {"alice-secrets": {uid, gid}, "alice": {uid, uid}, GatewayAccount: {uid + 2, uid + 2}},
+		"running as the gateway": {"alice-secrets": {uid, gid}, "alice": {uid + 1, uid + 1}, GatewayAccount: {uid, uid}},
+		"no gateway account":     {"alice-secrets": {uid, gid}, "alice": {uid + 1, uid + 1}},
+		"no such person":         {"alice-secrets": {uid, gid}, GatewayAccount: {uid + 2, uid + 2}},
+		"no companion account":   {"alice": {uid + 1, uid + 1}, GatewayAccount: {uid + 2, uid + 2}},
+	} {
+		stubLookup(t, accounts)
+		if _, err := Resolve("alice"); err == nil {
+			t.Errorf("%s: resolved", name)
+		}
+	}
+	stubLookup(t, ok)
+	if _, err := Resolve("abcdefghijklmnopqrstuvwxy"); err == nil {
+		t.Fatal("resolved a person whose companion name cannot exist")
+	}
+}
+
+func TestControlRouteIsDefaultDenyAndHoldsNoSecret(t *testing.T) {
+	h := Handler(Config{Person: "alice", State: "/nonexistent-state"})
+	for _, tc := range []struct {
+		method, target string
+		code           int
+	}{
+		{"GET", "/v1/status", 200},
+		{"POST", "/v1/status", 405},
+		{"PUT", "/v1/status", 405},
+		{"GET", "/v1/status?x=1", 405},
+		{"GET", "/v1/token", 404},
+		{"GET", "/v1/secret", 404},
+		{"GET", "/v1/status/", 404},
+		{"GET", "/v1/%73tatus", 404},
+		{"GET", "/", 404},
+		{"GET", "/v1/connections/x/token", 404},
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.target, nil))
+		if rec.Code != tc.code {
+			t.Errorf("%s %s = %d, want %d", tc.method, tc.target, rec.Code, tc.code)
+		}
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/v1/status", nil))
+	var body map[string]json.RawMessage
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body) != 3 || string(body["version"]) != "1" || string(body["connections"]) != "[]" {
+		t.Fatalf("status body %s", rec.Body.String())
+	}
+	// The state directory is not this companion's: the reply says so, and
+	// still carries nothing from it.
+	if string(body["state"]) != `"state_unavailable"` || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("status %s", rec.Body.String())
+	}
+}
+
+func TestValidateListenerRequiresTheSystemdPath(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "secrets.sock")
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	c := Config{Person: "alice", UID: os.Geteuid(), GatewayUID: 65534, GatewayGID: os.Getegid(), Socket: path}
+	if ValidateListener(c, ln) == nil {
+		t.Fatal("accepted a socket outside the person's runtime directory")
+	}
+	c.Socket = SocketPath("alice")
+	if ValidateListener(c, ln) == nil {
+		t.Fatal("accepted a descriptor bound at another path")
+	}
+}
+
+// A same-UID peer is not the gateway: the companion closes the connection
+// before the HTTP server reads anything.
+func TestServeClosesEveryPeerButTheGateway(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "secrets.sock")
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gateway := os.Geteuid() + 7
+	c := Config{Person: "alice", UID: os.Geteuid(), GatewayUID: gateway, Socket: path}
+	ctx, cancel := context.WithCancel(context.Background())
+	served := make(chan error, 1)
+	reached := make(chan struct{}, 1)
+	go func() {
+		served <- Serve(ctx, ln, c, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached <- struct{}{} }))
+	}()
+	conn, err := net.DialTimeout("unix", path, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn.SetDeadline(time.Now().Add(3 * time.Second))
+	fmt.Fprint(conn, "GET /v1/status HTTP/1.1\r\nHost: unix\r\n\r\n")
+	if _, err := http.ReadResponse(bufio.NewReader(conn), nil); err == nil {
+		t.Fatal("a non-gateway peer got a response")
+	}
+	conn.Close()
+	select {
+	case <-reached:
+		t.Fatal("a non-gateway peer reached the handler")
+	default:
+	}
+	cancel()
+	if err := <-served; err != nil {
+		t.Fatal(err)
+	}
+	if Serve(context.Background(), ln, Config{Person: "alice", UID: os.Geteuid(), GatewayUID: os.Geteuid(), Socket: path}, Handler(c)) == nil {
+		t.Fatal("served with the gateway equal to the companion")
+	}
+}
+
+// TestCompanionDistinctUIDs runs as root in scripts/test-secrets-companion-uids.sh,
+// in a disposable networkless container with synthetic accounts: the person
+// alice (21001), her companion alice-secrets (21101), another person bob
+// (21002) and the gateway (21900, group 21900). Root plays systemd: it binds
+// the control socket at the production path, owned by the companion in the
+// gateway's group, and starts the production companion (Resolve, StateReady,
+// Activated, Serve) as alice-secrets with the socket passed as fd 3.
+func TestCompanionDistinctUIDs(t *testing.T) {
+	if os.Getenv("SECRETS_UID_CONTAINER") != "1" {
+		t.Skip("requires scripts/test-secrets-companion-uids.sh disposable container")
+	}
+	switch os.Getenv("SECRETS_ROLE") {
+	case "companion":
+		if os.Getenv("LISTEN_PID") == "self" {
+			os.Setenv("LISTEN_PID", strconv.Itoa(os.Getpid()))
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		if err := Run(ctx, "alice"); err != nil {
+			t.Fatal("companion refused", err)
+		}
+		return
+	case "probe":
+		probe(t)
+		return
+	}
+	if os.Geteuid() != 0 {
+		t.Fatal("container root required")
+	}
+	const alice, companion, bob, gateway = 21001, 21101, 21002, 21900
+	for _, dir := range []string{"/run/open-habitat", "/run/open-habitat/users", "/run/open-habitat/users/alice"} {
+		if err := os.MkdirAll(dir, 0711); err != nil {
+			t.Fatal(err)
+		}
+		// Traversal is open to everyone here on purpose: the socket's own
+		// owner, mode and the companion's peer check must deny by themselves.
+		os.Chmod(dir, 0711)
+	}
+	state := StatePath("alice")
+	if err := os.MkdirAll(state, 0700); err != nil {
+		t.Fatal(err)
+	}
+	os.Chmod("/var/lib/oh-secrets", 0755)
+	os.Chown(state, companion, companion)
+	os.Chmod(state, 0700)
+	secret := filepath.Join(state, "refresh-token")
+	if err := os.WriteFile(secret, []byte("synthetic-refresh-token-not-real"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	os.Chown(secret, companion, companion)
+
+	path := SocketPath("alice")
+	os.Remove(path)
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln.SetUnlinkOnClose(false)
+	os.Chown(path, companion, gateway)
+	os.Chmod(path, 0660)
+	f, err := ln.File()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := asUser(companion, companion, "companion")
+	srv.ExtraFiles = []*os.File{f}
+	srv.Env = append(srv.Env, "LISTEN_PID=self", "LISTEN_FDS=1", "LISTEN_FDNAMES=secrets")
+	out := &strings.Builder{}
+	srv.Stdout, srv.Stderr = out, out
+	if err := srv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	ln.Close()
+	defer func() {
+		srv.Process.Kill()
+		srv.Wait()
+	}()
+	time.Sleep(500 * time.Millisecond)
+	pid := strconv.Itoa(srv.Process.Pid)
+
+	expect := func(name string, uid, gid int, env ...string) {
+		t.Helper()
+		cmd := asUser(uid, gid, "probe")
+		cmd.Env = append(cmd.Env, env...)
+		cmd.Env = append(cmd.Env, "SECRETS_PID="+pid, "SECRETS_FILE="+secret)
+		if b, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v\n%s\ncompanion: %s", name, err, b, out.String())
+		}
+	}
+	// The gateway reaches the control route, and its reply holds nothing
+	// from the state directory.
+	expect("gateway status", gateway, gateway, "SECRETS_EXPECT=status")
+	// The person, the person's other processes and another person cannot
+	// even connect; root can connect but the companion closes it unread.
+	expect("person connect", alice, alice, "SECRETS_EXPECT=eacces")
+	expect("other person connect", bob, bob, "SECRETS_EXPECT=eacces")
+	expect("root connect", 0, 0, "SECRETS_EXPECT=closed")
+	// The person cannot read the companion's files, memory or environment,
+	// nor signal it.
+	expect("person reads state", alice, alice, "SECRETS_EXPECT=private")
+	expect("other person reads state", bob, bob, "SECRETS_EXPECT=private")
+
+	// Defence in depth: with the socket opened to everyone by mistake, the
+	// companion's kernel peer check still closes every non-gateway peer.
+	os.Chmod(path, 0666)
+	expect("person through a widened socket", alice, alice, "SECRETS_EXPECT=closed")
+	expect("other person through a widened socket", bob, bob, "SECRETS_EXPECT=closed")
+	expect("gateway through a widened socket", gateway, gateway, "SECRETS_EXPECT=status")
+	os.Chmod(path, 0660)
+	if srv.ProcessState != nil {
+		t.Fatalf("companion ended: %s", out.String())
+	}
+}
+
+func probe(t *testing.T) {
+	path := SocketPath("alice")
+	switch os.Getenv("SECRETS_EXPECT") {
+	case "private":
+		if _, err := os.ReadFile(os.Getenv("SECRETS_FILE")); !errors.Is(err, os.ErrPermission) {
+			t.Fatal("read the companion's state:", err)
+		}
+		if _, err := os.ReadDir(filepath.Dir(os.Getenv("SECRETS_FILE"))); !errors.Is(err, os.ErrPermission) {
+			t.Fatal("listed the companion's state:", err)
+		}
+		pid := os.Getenv("SECRETS_PID")
+		for _, f := range []string{"environ", "mem", "maps", "cmdline"} {
+			b, err := os.ReadFile("/proc/" + pid + "/" + f)
+			if f == "cmdline" {
+				// The command line is public on Linux without hidepid,
+				// and carries only the person's name.
+				if err == nil && strings.Contains(string(b), "token") {
+					t.Fatal("command line carries a secret")
+				}
+				continue
+			}
+			if err == nil {
+				t.Fatalf("read /proc/<companion>/%s", f)
+			}
+		}
+		n, _ := strconv.Atoi(pid)
+		if p, err := os.FindProcess(n); err == nil {
+			if err := p.Signal(os.Interrupt); err == nil {
+				t.Fatal("signalled the companion")
+			}
+		}
+		return
+	case "eacces":
+		conn, err := net.DialTimeout("unix", path, time.Second)
+		if err == nil {
+			conn.Close()
+			t.Fatal("connected to the companion socket")
+		}
+		if !errors.Is(err, os.ErrPermission) {
+			t.Fatal("refused for another reason:", err)
+		}
+		return
+	}
+	conn, err := net.DialTimeout("unix", path, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(3 * time.Second))
+	fmt.Fprint(conn, "GET /v1/status HTTP/1.1\r\nHost: unix\r\nConnection: close\r\n\r\n")
+	res, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if os.Getenv("SECRETS_EXPECT") == "closed" {
+		if err == nil {
+			res.Body.Close()
+			t.Fatal("a non-gateway peer got a reply")
+		}
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var s Status
+	if res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&s) != nil || s.Version != 1 || s.State != "ready" || len(s.Connections) != 0 {
+		t.Fatalf("status %d %+v", res.StatusCode, s)
+	}
+	// No route hands back a stored value.
+	for _, target := range []string{"/v1/token", "/v1/state/refresh-token", "/v1/status/../state"} {
+		c, err := net.DialTimeout("unix", path, time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.SetDeadline(time.Now().Add(3 * time.Second))
+		fmt.Fprint(c, "GET "+target+" HTTP/1.1\r\nHost: unix\r\nConnection: close\r\n\r\n")
+		r, err := http.ReadResponse(bufio.NewReader(c), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := make([]byte, 4096)
+		n, _ := r.Body.Read(body)
+		r.Body.Close()
+		c.Close()
+		if r.StatusCode == 200 || strings.Contains(string(body[:n]), "synthetic-refresh-token") {
+			t.Fatalf("%s answered %d", target, r.StatusCode)
+		}
+	}
+}

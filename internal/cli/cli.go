@@ -61,7 +61,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	}
 	var err error
 	if len(rest) == 0 {
-		return emitError(usage("a subcommand is required; expected version, config, doctor, gateway, daemon, broker, admin, maintenance, or skill"), opts, stderr)
+		return emitError(usage("a subcommand is required; expected version, config, doctor, gateway, daemon, broker, secrets, admin, maintenance, or skill"), opts, stderr)
 	}
 	if rest[0] == "--version" {
 		rest[0] = "version"
@@ -115,6 +115,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 			out, err = execCommand(rest[0], rest[1:], opts, stderr)
 		case "broker":
 			out, err = brokerCommand(rest[1:])
+		case "secrets":
+			out, err = secretsCommand(rest[1:])
 		case "admin":
 			out, err = adminCommand(rest[1:])
 		case "maintenance":
@@ -132,7 +134,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		// Service stderr is an operator diagnostic stream, not a place for
 		// arbitrary config paths, native errors or credential-bearing URLs.
-		if len(rest) >= 2 && rest[1] == "exec" && (rest[0] == "gateway" || rest[0] == "daemon" || rest[0] == "broker") {
+		if len(rest) >= 2 && rest[1] == "exec" && (rest[0] == "gateway" || rest[0] == "daemon" || rest[0] == "broker" || rest[0] == "secrets") {
 			return logServiceFailure(stderr, rest[0], err)
 		}
 		return emitError(err, opts, stderr)

@@ -375,7 +375,7 @@ func MaintenanceIdentities(ctx context.Context) ([]ExecutorIdentity, error) {
 	executor := NewLinuxHostExecutor(state.Policy.GatewayUID, state.Policy.GatewayGID)
 	ids := []ExecutorIdentity{}
 	for _, b := range ledger.Bindings {
-		i := ExecutorIdentity{provider: "github", id: b.ID, username: b.Username, uid: b.UID}
+		i := b.identity()
 		if e = executor.persistentIdentity(ctx, i); e != nil {
 			return nil, e
 		}

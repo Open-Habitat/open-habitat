@@ -550,6 +550,9 @@ func (e *LinuxHostExecutor) RemoveArtifacts(ctx context.Context, i ExecutorIdent
 	if removeSocketDir(i.username) != nil {
 		return removalHold(RemovalStepFailed)
 	}
+	if e.removeCompanion(ctx, i) != nil {
+		return removalHold(RemovalStepFailed)
+	}
 	for _, p := range []string{"/run/open-habitat", socketBase} {
 		if e.dropNamedACL(ctx, p, i.uid) != nil {
 			return removalHold(RemovalStepFailed)

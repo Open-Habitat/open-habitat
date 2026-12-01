@@ -1,0 +1,374 @@
+//go:build linux
+
+// Package secrets is the person's secrets companion: a service that runs as
+// the person's own companion system account (`<person>-secrets`), never as
+// the person, the gateway or root, so the kernel keeps what it holds out of
+// the reach of the person's agents (ADR 0040). The broker creates the
+// account; systemd runs this service from open-habitat-secrets@.service with
+// the companion socket open-habitat-secrets@.socket.
+//
+// Its one listener is the control socket in the person's root-owned runtime
+// directory, owned by the companion in the gateway's group (0660), and every
+// accepted peer must be the gateway's kernel UID: the person, their agents,
+// root and every other account are closed before a byte is read. The control
+// route never answers with a credential, token or key. Nothing here listens
+// on TCP.
+package secrets
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"os"
+	"os/user"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+// Suffix names a person's companion account: person "alice" has "alice-secrets".
+const Suffix = "-secrets"
+
+// GatewayAccount is the gateway's fixed system account (sysusers.d).
+const GatewayAccount = "open-habitat-gateway"
+
+const (
+	socketBase = "/run/open-habitat/users"
+	stateBase  = "/var/lib/oh-secrets"
+	// FDName is the socket unit's FileDescriptorName.
+	FDName = "secrets"
+)
+
+// ErrRefused is the one error this package returns; the cause stays local.
+var ErrRefused = errors.New("secrets companion refused")
+
+// SocketPath is the control socket of person's companion.
+func SocketPath(person string) string { return filepath.Join(socketBase, person, "secrets.sock") }
+
+// StatePath is the companion's private state directory (systemd's
+// StateDirectory=oh-secrets/%i, 0700, owned by the companion).
+func StatePath(person string) string { return filepath.Join(stateBase, person) }
+
+// Account is person's companion account name, or "" when the name would not
+// be a valid account name (the person's name is too long for the suffix).
+func Account(person string) string {
+	name := person + Suffix
+	if !accountName(person) || !accountName(name) {
+		return ""
+	}
+	return name
+}
+
+func accountName(s string) bool {
+	if len(s) < 1 || len(s) > 32 || s[0] < 'a' || s[0] > 'z' {
+		return false
+	}
+	for _, c := range s[1:] {
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+// Config is the companion's identity, resolved from the kernel and NSS only.
+type Config struct {
+	Person     string
+	UID        int
+	GatewayUID int
+	GatewayGID int
+	Socket     string
+	State      string
+}
+
+// lookup is NSS; tests replace it.
+var lookup = user.Lookup
+
+// Resolve builds the companion's configuration for person. The process must
+// already run as exactly person's companion account: never root, never the
+// person, never the gateway. The gateway's UID and group come from its fixed
+// account name, never from an argument.
+func Resolve(person string) (Config, error) {
+	account := Account(person)
+	if account == "" {
+		return Config{}, ErrRefused
+	}
+	uid := os.Geteuid()
+	if uid <= 0 || os.Getuid() != uid {
+		return Config{}, ErrRefused
+	}
+	own, err := lookup(account)
+	if err != nil || own.Uid != strconv.Itoa(uid) || own.Gid != strconv.Itoa(os.Getegid()) {
+		return Config{}, ErrRefused
+	}
+	// The companion holds no supplementary group: a group would be
+	// authority the broker did not give it.
+	if groups, err := os.Getgroups(); err != nil || len(groups) > 1 || len(groups) == 1 && groups[0] != os.Getegid() {
+		return Config{}, ErrRefused
+	}
+	if p, err := lookup(person); err != nil || p.Uid == own.Uid {
+		return Config{}, ErrRefused
+	}
+	gw, err := lookup(GatewayAccount)
+	if err != nil {
+		return Config{}, ErrRefused
+	}
+	gwUID, e1 := strconv.Atoi(gw.Uid)
+	gwGID, e2 := strconv.Atoi(gw.Gid)
+	if e1 != nil || e2 != nil || gwUID <= 0 || gwGID <= 0 || gwUID == uid {
+		return Config{}, ErrRefused
+	}
+	return Config{Person: person, UID: uid, GatewayUID: gwUID, GatewayGID: gwGID, Socket: SocketPath(person), State: StatePath(person)}, nil
+}
+
+// Activated takes the one systemd-passed control socket and proves that the
+// pathname reaches this descriptor: owned by the companion, in the gateway's
+// group, mode 0660, behind root-owned directories nobody else can write.
+func Activated(c Config) (*net.UnixListener, error) {
+	defer func() {
+		for _, k := range []string{"LISTEN_PID", "LISTEN_FDS", "LISTEN_FDNAMES"} {
+			os.Unsetenv(k)
+		}
+	}()
+	if os.Getenv("LISTEN_PID") != strconv.Itoa(os.Getpid()) || os.Getenv("LISTEN_FDS") != "1" || os.Getenv("LISTEN_FDNAMES") != FDName {
+		return nil, ErrRefused
+	}
+	unix.CloseOnExec(3)
+	f := os.NewFile(3, FDName)
+	ln, err := net.FileListener(f)
+	f.Close()
+	if err != nil {
+		return nil, ErrRefused
+	}
+	ul, ok := ln.(*net.UnixListener)
+	if !ok {
+		ln.Close()
+		return nil, ErrRefused
+	}
+	if ValidateListener(c, ul) != nil {
+		ul.Close()
+		return nil, ErrRefused
+	}
+	return ul, nil
+}
+
+// ValidateListener checks the listener's path and inode as described at
+// Activated, and that the descriptor really is the socket at that path.
+func ValidateListener(c Config, ln *net.UnixListener) error {
+	if ln == nil || c.Socket != SocketPath(c.Person) || ln.Addr().String() != c.Socket {
+		return ErrRefused
+	}
+	if socketPolicy(c) != nil {
+		return ErrRefused
+	}
+	// The descriptor's own inode must be the file at the path: a socket
+	// bound elsewhere and renamed, or a path replaced after systemd bound
+	// it, is refused.
+	raw, err := ln.SyscallConn()
+	if err != nil {
+		return ErrRefused
+	}
+	var name string
+	var serr error
+	if raw.Control(func(fd uintptr) {
+		var sa unix.Sockaddr
+		sa, serr = unix.Getsockname(int(fd))
+		if u, ok := sa.(*unix.SockaddrUnix); ok {
+			name = u.Name
+		}
+	}) != nil || serr != nil || name != c.Socket {
+		return ErrRefused
+	}
+	return nil
+}
+
+func socketPolicy(c Config) error {
+	for dir := filepath.Dir(c.Socket); ; dir = filepath.Dir(dir) {
+		var st unix.Stat_t
+		if unix.Lstat(dir, &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFDIR || st.Uid != 0 || st.Mode&0022 != 0 {
+			return ErrRefused
+		}
+		if dir == "/" {
+			break
+		}
+	}
+	var st unix.Stat_t
+	if unix.Lstat(c.Socket, &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFSOCK || int(st.Uid) != c.UID || int(st.Gid) != c.GatewayGID || st.Mode&07777 != 0660 {
+		return ErrRefused
+	}
+	return nil
+}
+
+// StateReady checks the companion's private state directory: a real
+// directory owned by the companion, mode 0700, below root-owned parents.
+func StateReady(c Config) error {
+	if c.State != StatePath(c.Person) {
+		return ErrRefused
+	}
+	for dir := filepath.Dir(c.State); ; dir = filepath.Dir(dir) {
+		var st unix.Stat_t
+		if unix.Lstat(dir, &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFDIR || st.Uid != 0 || st.Mode&0022 != 0 {
+			return ErrRefused
+		}
+		if dir == "/" {
+			break
+		}
+	}
+	var st unix.Stat_t
+	if unix.Lstat(c.State, &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFDIR || int(st.Uid) != c.UID || st.Mode&07777 != 0700 {
+		return ErrRefused
+	}
+	return nil
+}
+
+func peerUID(c *net.UnixConn) int {
+	raw, err := c.SyscallConn()
+	if err != nil {
+		return -1
+	}
+	var cred *unix.Ucred
+	var cerr error
+	if raw.Control(func(fd uintptr) { cred, cerr = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED) }) != nil || cerr != nil || cred == nil {
+		return -1
+	}
+	return int(cred.Uid)
+}
+
+// gatewayOnly closes every accepted connection whose kernel peer is not the
+// gateway, before the HTTP server reads from it, and bounds concurrency.
+type gatewayOnly struct {
+	*net.UnixListener
+	gateway int
+	ctx     context.Context
+	slots   chan struct{}
+}
+
+func (l *gatewayOnly) Accept() (net.Conn, error) {
+	for {
+		if l.ctx.Err() != nil {
+			return nil, net.ErrClosed
+		}
+		_ = l.UnixListener.SetDeadline(time.Now().Add(time.Second))
+		c, err := l.UnixListener.AcceptUnix()
+		if err != nil {
+			if ne, ok := err.(net.Error); ok && ne.Timeout() {
+				continue
+			}
+			return nil, err
+		}
+		if peerUID(c) != l.gateway {
+			_ = c.Close()
+			continue
+		}
+		select {
+		case l.slots <- struct{}{}:
+			return &slotConn{UnixConn: c, release: func() { <-l.slots }}, nil
+		default:
+			_ = c.Close()
+		}
+	}
+}
+
+type slotConn struct {
+	*net.UnixConn
+	once    sync.Once
+	release func()
+}
+
+func (c *slotConn) Close() error {
+	err := c.UnixConn.Close()
+	c.once.Do(c.release)
+	return err
+}
+
+const (
+	deadline   = 10 * time.Second
+	maxHeaders = 8 << 10
+)
+
+// Status is the companion's whole control reply in this release: whether it
+// runs, and which isolated connections it holds (none yet). It never carries
+// a credential, token, key or account secret.
+type Status struct {
+	Version     int      `json:"version"`
+	State       string   `json:"state"`
+	Connections []string `json:"connections"`
+}
+
+// Handler is the control route table. It is default-deny: only the status
+// read exists, and no route returns stored material. Every request has
+// already passed the gateway peer check.
+func Handler(c Config) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/status", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.RawQuery != "" || r.ContentLength > 0 {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		state := "ready"
+		if StateReady(c) != nil {
+			state = "state_unavailable"
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(Status{Version: 1, State: state, Connections: []string{}})
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/status" || strings.Contains(r.URL.RawPath, "%") {
+			http.NotFound(w, r)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+
+// Serve answers the control route on ln until ctx ends.
+func Serve(ctx context.Context, ln *net.UnixListener, c Config, h http.Handler) error {
+	if ln == nil || h == nil || c.UID <= 0 || c.UID != os.Geteuid() || c.GatewayUID <= 0 || c.GatewayUID == c.UID || ln.Addr().String() != c.Socket {
+		return ErrRefused
+	}
+	guard := &gatewayOnly{UnixListener: ln, gateway: c.GatewayUID, ctx: ctx, slots: make(chan struct{}, 16)}
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: deadline, ReadTimeout: deadline, WriteTimeout: deadline, IdleTimeout: deadline, MaxHeaderBytes: maxHeaders}
+	srv.SetKeepAlivesEnabled(false)
+	done := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(done)
+		grace, cancel := context.WithTimeout(context.Background(), deadline)
+		defer cancel()
+		_ = srv.Shutdown(grace)
+	})
+	defer func() {
+		if !stop() {
+			<-done
+		}
+	}()
+	err := srv.Serve(guard)
+	if ctx.Err() != nil || errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return ErrRefused
+}
+
+// Run is `open-habitat secrets exec --person <name>`: resolve, take the
+// activated socket, check the state directory and serve.
+func Run(ctx context.Context, person string) error {
+	c, err := Resolve(person)
+	if err != nil {
+		return err
+	}
+	if StateReady(c) != nil {
+		return ErrRefused
+	}
+	ln, err := Activated(c)
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+	return Serve(ctx, ln, c, Handler(c))
+}

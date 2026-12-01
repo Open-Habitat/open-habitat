@@ -546,6 +546,7 @@ func (w Writer) runRemoval(ctx context.Context, id string) {
 		return
 	}
 	due := e.Due <= stamp(w.removalNow())
+	companion := b.CompanionUID
 	g.close()
 	if !due {
 		// Before the due time only the close-out is repeated, when it has
@@ -562,7 +563,7 @@ func (w Writer) runRemoval(ctx context.Context, id string) {
 		e.Stage, e.Reason = RemovalRemoving, ""
 		w.removalEvent(e, "data", "started", "")
 	}
-	w.removeData(ctx, e)
+	w.removeData(ctx, e, companion)
 }
 
 func (w Writer) recordHeld(ctx context.Context, e removalEntry, reason string) {
@@ -574,8 +575,9 @@ func (w Writer) recordHeld(ctx context.Context, e removalEntry, reason string) {
 
 // removeData is stage 2: each step observes and acts, and a failure leaves
 // the entry with its reason for the next hourly repeat.
-func (w Writer) removeData(ctx context.Context, e removalEntry) {
+func (w Writer) removeData(ctx context.Context, e removalEntry, companion uint32) {
 	i := e.identity()
+	i.companionUID = companion
 	hold := func(step string, err error, fallback string) {
 		reason := holdReason(err, fallback)
 		record, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)

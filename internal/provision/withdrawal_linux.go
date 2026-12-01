@@ -142,7 +142,7 @@ func (w Writer) revokedBindings(ctx context.Context, id string) (revokedState, [
 		if b.UID < w.UIDMin || b.UID > w.UIDMax {
 			return none, nil, ErrInvalid
 		}
-		out = append(out, ExecutorIdentity{provider: "github", id: b.ID, username: b.Username, uid: b.UID})
+		out = append(out, b.identity())
 	}
 	return state, out, ctx.Err()
 }
@@ -152,13 +152,15 @@ func listenerUnits(name string) []string {
 }
 
 // StopListeners widens the broker's systemd authority by exactly the stop
-// of one committed person's daemon service and three sockets. It takes the
+// of one committed person's daemon service and three sockets, and of their
+// secrets companion's service and socket. It takes the
 // name only from the committed binding and does not verify the account
 // first: ending a revoked person's daemon must not depend on their home
 // or NSS entry being intact. A stop that ran into the service's stop
 // timeout can leave a unit failed; resetting that lets a later restore and
 // the broker's startup see an ordinary inactive binding. The person counts
-// as stopped only when all four units are inactive.
+// as stopped only when all four units, and the companion's two, are
+// inactive.
 func (e *LinuxHostExecutor) StopListeners(ctx context.Context, i ExecutorIdentity) error {
 	if os.Geteuid() != 0 || ctx == nil || ctx.Err() != nil || !username(i.username) || i.uid < 1000 || i.uid > 60000 {
 		return ErrInvalid
@@ -166,7 +168,14 @@ func (e *LinuxHostExecutor) StopListeners(ctx context.Context, i ExecutorIdentit
 	units := listenerUnits(i.username)
 	_, _ = e.command(ctx, systemctl, append([]string{"stop"}, units...)...)
 	_, _ = e.command(ctx, systemctl, append([]string{"reset-failed"}, units...)...)
-	for _, unit := range units {
+	// The person's secrets companion stops with them (ADR 0040), in a call
+	// of its own: an installation without the companion templates cannot
+	// load those instances, and a refused name must not keep the daemon's
+	// stop from running. A unit that cannot load reads as inactive.
+	companion := companionUnits(i.username)
+	_, _ = e.command(ctx, systemctl, append([]string{"stop"}, companion...)...)
+	_, _ = e.command(ctx, systemctl, append([]string{"reset-failed"}, companion...)...)
+	for _, unit := range append(units, companion...) {
 		b, err := e.command(ctx, systemctl, "show", unit, "--property=ActiveState", "--no-pager")
 		if err != nil || string(b) != "ActiveState=inactive\n" {
 			return ErrInvalid

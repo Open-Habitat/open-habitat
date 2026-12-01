@@ -141,7 +141,7 @@ func (w Writer) handleAccess(ctx context.Context, r Request) Reply {
 		if index >= 0 && a.Runtime[index].State == "admitted" {
 			// A repeat after an unavailable reply finishes the runtime rebuild.
 			if b, ok := bound[r.ID]; ok {
-				if native, ok := w.Executor.(*LinuxHostExecutor); ok && native.startupIdentity(ctx, ExecutorIdentity{provider: "github", id: b.ID, username: b.Username, uid: b.UID}, true) != nil {
+				if native, ok := w.Executor.(*LinuxHostExecutor); ok && native.startupIdentity(ctx, b.identity(), true) != nil {
 					return failure(Drift)
 				}
 			}
@@ -156,7 +156,7 @@ func (w Writer) handleAccess(ctx context.Context, r Request) Reply {
 		// after the commit, as the broker does at startup. A team member
 		// admitted one by one keeps the member record: two reasons.
 		if b, ok := bound[r.ID]; ok {
-			i := ExecutorIdentity{provider: "github", id: b.ID, username: b.Username, uid: b.UID}
+			i := b.identity()
 			verify := w.Executor.Verify
 			if native, ok := w.Executor.(*LinuxHostExecutor); ok {
 				verify = native.persistentIdentity
@@ -269,7 +269,7 @@ func (w Writer) handleAccess(ctx context.Context, r Request) Reply {
 		// on an unchanged answer rebuilt again in case an earlier
 		// reconstruction was interrupted.
 		if b, ok := bound[r.ID]; ok && next.teamAdmits(r.ID) && !operator && !(index >= 0 && a.Runtime[index].State == "admitted") {
-			i := ExecutorIdentity{provider: "github", id: b.ID, username: b.Username, uid: b.UID}
+			i := b.identity()
 			native, isNative := w.Executor.(*LinuxHostExecutor)
 			switch {
 			case changed && !a.admits(r.ID):
