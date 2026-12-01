@@ -21,9 +21,10 @@ it first, then prototype whatever interface it needs.
 
 ## Next
 
-1. Design: how a person connects Airtable (OAuth vs personal access token,
-   scopes, which bases), how the agent reaches it (MCP server or CLI, the
-   integration area pattern, what is guarded and asks first: deletes, bulk
-   updates, schema changes), where credentials live, rate limits, and
-   multi-person installations.
-2. Prototype the Settings › Integrations surface and any consent screens.
+1. Review the recommendations in [design.md](design.md), especially the official
+   MCP transport, OAuth/DCR and asking before every write. These are proposals,
+   not authorization to implement a new transport.
+2. Prototype the six Settings, connection and conversation-permission surfaces
+   listed in the design.
+3. Qualify native OAuth/transport reuse and guarded worker refusal before
+   product implementation. Design-only evidence is in [result.md](result.md).
