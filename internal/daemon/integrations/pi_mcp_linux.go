@@ -514,9 +514,19 @@ func (m *piMCP) checkGrant(env Env, address string) ([]Service, *Grant) {
 // signIn reads when the connection's stored access ends and whether Pi
 // holds a refresh token to renew it at the next use. Like checkGrant it reads
 // only the exact name + URL key, never starts Pi and never refreshes; nil when
-// Pi recorded no expiry or holds no access for this connection.
+// Pi recorded no expiry or holds no access for this connection, and for an
+// entry Habitat would not sign in again (disabled or another authentication),
+// whose stored refresh token promises no renewal Settings could carry out.
 func (m *piMCP) signIn(env Env, address string) *SignIn {
 	if !m.owns(address) {
+		return nil
+	}
+	_, servers, err := m.config(env)
+	if err != nil {
+		return nil
+	}
+	var entry map[string]json.RawMessage
+	if json.Unmarshal(servers[address], &entry) != nil || !piMCPOAuthEntry(entry) {
 		return nil
 	}
 	states, err := m.states(env)

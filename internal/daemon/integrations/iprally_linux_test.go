@@ -246,6 +246,26 @@ func TestIPRallyExpiryAndRenewalStates(t *testing.T) {
 	}
 }
 
+// A native entry Habitat would not sign in again (disabled, or switched to
+// another authentication) never claims a renewal from its stored refresh
+// token, since Settings could not carry one out.
+func TestIPRallySignInIgnoresEntriesHabitatCannotRenew(t *testing.T) {
+	env := Env{Home: newHome(t)}
+	writeIPRallyState(t, env.Home, map[string]any{"tokens": map[string]any{"access_token": "a", "refresh_token": "r", "scope": "offline_access"}, "tokensExpireAt": time.Now().Add(-time.Hour).UnixMilli()})
+	if (&iprally{}).SignIn(env, iprallyServer) == nil {
+		t.Fatal("fixture: an ordinary entry should report its sign-in")
+	}
+	for _, extra := range []string{`"enabled":false`, `"headers":{"Authorization":"x"}`, `"auth":"bearer"`} {
+		config := `{"mcpServers":{"` + iprallyServer + `":{"url":"` + iprallyURL + `","oauth":{"scope":"offline_access"},` + extra + `}}}`
+		if err := os.WriteFile(filepath.Join(env.Home, ".pi/agent/mcp.json"), []byte(config), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if s := (&iprally{}).SignIn(env, iprallyServer); s != nil {
+			t.Fatalf("%s: sign-in %+v", extra, s)
+		}
+	}
+}
+
 // Renewing a connection whose refresh token IPRally still accepts finishes
 // without a browser step; one IPRally refuses shows its authorization step.
 func TestIPRallyRenewalRefreshesOrAsksForSignIn(t *testing.T) {
