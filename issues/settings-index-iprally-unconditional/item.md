@@ -1,14 +1,17 @@
 ---
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: v0.1.11 clean gate failure
 source_ref: taskfleet:01m8sq9jf84hsdf3n3xbtht778/gate-finding:iprally-settings-index-when
 originating_run: 01m8sq9jf84hsdf3n3xbtht778
 originating_run_kind: spinoff
+lane: v0111-gate-fixes
+lane_seq: 1
+preparation: ready
 ---
 
 # Settings search offers IPRally when its experimental switch is off

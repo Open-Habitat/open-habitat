@@ -1,14 +1,17 @@
 ---
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: v0.1.11 clean gate failure
 source_ref: taskfleet:01m8sq9jf84hsdf3n3xbtht778/gate-finding:context-ring-outage-timing
 originating_run: 01m8sq9jf84hsdf3n3xbtht778
 originating_run_kind: spinoff
+lane: v0111-gate-fixes
+lane_seq: 4
+preparation: ready
 ---
 
 # context-ring spec too tight for the outage episode's recovery after b7d2d2ff6

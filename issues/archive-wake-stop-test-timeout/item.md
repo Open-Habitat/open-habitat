@@ -1,14 +1,17 @@
 ---
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed daemon race-suite failure during remote-MCP refactor validation
 source_ref: taskfleet:01m8sq9nbhbf8daxvwhqhsztw9/observed:archive-wake-stop-timeout
 originating_run: 01m8sq9nbhbf8daxvwhqhsztw9
 originating_run_kind: spinoff
+lane: v0111-gate-fixes
+lane_seq: 5
+preparation: ready
 ---
 
 # Daemon archive-wake test times out waiting for archived Pi to stop

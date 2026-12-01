@@ -1,14 +1,17 @@
 ---
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: observed by a fix worker running the daemon race suite
 source_ref: taskfleet:01m8sfjz8ct940h4xpynw4d70m/observed:schedule-gate-test-race
 originating_run: 01m8sfjz8ct940h4xpynw4d70m
 originating_run_kind: spinoff
+lane: v0111-gate-fixes
+lane_seq: 3
+preparation: ready
 ---
 
 # Data race in TestScheduleAgentCommandsGateAndLimits (test writes c.site while schedule goroutine reads it)
