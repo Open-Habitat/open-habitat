@@ -29,7 +29,9 @@ The packages divide the work as follows.
   through the fixed export-read route, or one published offer through its
   fixed per-offer routes with the reserved ID, the token compared in
   constant time and publication, expiry, the site's switch and the owner's
-  denial checked on every read, no cookie set or read on a content host, no
+  denial checked on every read, no cookie set or read on a content host
+  (the optional fixed public link host is one, holding every public address
+  below its token, with each view's CSP sources scoped to that token path), no
   listing beyond an offer page's own files, no content copy. An address is never moved to another view or
   given a new secret; it is only made public, private or deleted. Only the
   person's app session reserves, publishes, changes or deletes one; the

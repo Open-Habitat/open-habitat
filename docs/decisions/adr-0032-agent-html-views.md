@@ -104,3 +104,41 @@ page at phone width without rewriting it as `srcdoc`.
 - The panel's injected check reports a refused embed from any depth: a page
   framed inside the view passes the refusal up to the view, which reports it
   to the app with its challenge.
+
+## Amendment: public links on one fixed host (2026-12-01, Jari)
+
+A published view's link redirected from the app origin to a 52-character
+host of the view namespace. The person passed on a long machine-made
+address, the recipient saw a redirect, and the per-address host needed a
+two-level wildcard certificate that common free certificates do not cover.
+
+- An operator may configure one fixed public link host
+  (`views.link_origin`, published as `oauth.view_link_origin`). A published
+  view or file offer is then `https://<link host>/<token>/`, and the shown
+  and copied address (`share_url` in the address contract) is that one: the
+  content's own address, with no redirect in front of it. Without the
+  setting nothing changes.
+- Isolation on a shared host rests on what already confined public content:
+  every response carries the sandbox CSP without `allow-same-origin`, so each
+  document has an opaque origin with no cookies and no storage of its own or
+  of another view, and no network. A public read needs no view session,
+  which was the per-view host's other reason. The link host sets and reads
+  no cookie, has no handoff, API or app route, and is neither the app host
+  nor inside the view or editor namespace, so no Habitat cookie belongs to
+  it. The person's private views keep their per-view hosts.
+- `frame-src` is scoped by path. On the link host a view's own sources, for
+  scripts, styles, images, fonts, media, `frame-src` and `child-src` alike,
+  are `https://<link host>/<token>/`, a CSP path source that matches only
+  URLs below the view's own token. A published prototype still frames and
+  loads its own pages, and one public view cannot frame or load another's,
+  as before. CSP ignores a source's path after a redirect; the link host
+  redirects only within the same token, so that does not widen the rule.
+  The gateway cannot do the check itself: a sandboxed framer is opaque and
+  sends no referrer, so a request does not say which view framed it.
+- Old links keep working. `/n/<entry>` on the app origin redirects once to
+  the new address, and a content URL on the address's former own host
+  redirects to the same path on the link host, while the address is public.
+- All public views now share one domain's reputation. An operator who
+  wants it kept apart from the app's domain uses a link host under a
+  different registrable domain, which also keeps the app's cookies
+  cross-site to public content.
