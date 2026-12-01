@@ -37,4 +37,10 @@ per-person companion user), `integrations-unification`,
 
 ## Next
 
-Research only (`research.md`), then a decision.
+Research is in [research.md](research.md); verification and limits are in
+[result.md](result.md). Await the maintainer's authority decision before
+implementation: per-person companion UID and gateway control route, with
+iron-proxy as the first adoption candidate rather than a new MITM engine.
+Microsoft's native MCP/cache relocation avoids pretending generic sentinel
+replacement implements its OAuth client. The issue remains open; research
+completion is not architecture approval.
