@@ -631,6 +631,10 @@ export class ConversationJournal {
       return;
     }
     this.drop();
+    // Failures counted before the network returned say nothing about it
+    // now: a check the browser's offline event started has just failed, and
+    // kept, it would double the wait if this first attempt fails too.
+    this.failures = 0;
     this.connect();
   }
   /** Explicit reconnect bypasses transport backoff without rewinding the cursor. */

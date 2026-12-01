@@ -514,6 +514,30 @@ describe("one tab-wide journal", () => {
     journal.revive();
     expect(FakeSource.all).toHaveLength(2);
   });
+  it("starts the backoff again when the network returns", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("EventSource", FakeSource);
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("net")));
+      const { journal } = setup();
+      journal.start(snapshot(0));
+      FakeSource.all[0].onopen?.();
+      // The browser's offline event: the check fails, as it must offline.
+      expect(journal.suspect()).toBe(true);
+      await vi.advanceTimersByTimeAsync(0);
+      // Online again, but the first attempt still does not get through.
+      journal.revive();
+      FakeSource.all[1].onerror?.();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(FakeSource.all).toHaveLength(2);
+      // The next comes after the first step of the backoff, not the second.
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(FakeSource.all).toHaveLength(3);
+      journal.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("reconnects a dropped stream silently when the probe answers, and goes offline only when it fails", async () => {
     vi.useFakeTimers();
     try {
