@@ -108,3 +108,67 @@ verkkopyyntöjä). Ruutukaappaukset (58 kpl) ovat hakemistossa
   (1, 2) tai Tila-sarakkeessa (3).
 - **Suodattimen kääntyminen puhelimessa** kahdelle riville on tuotannon
   `Segmented`-käytöstä, eikä kierros muuttanut sitä.
+
+## Toteutus (suunta 1 · Rivit)
+
+Tuotannossa `web/src/components/ServerAccess.tsx`: henkilö on tunnus ja
+yksi tilarivi (tilamerkki · sallittu/poistettu/viimeksi · puuttuvien
+oletusrepojen määrä), ja kaikki rivit ovat yhtä matalia. Rivin painallus
+avaa paikalleen tiedot nimettyinä riveinä (GitHub, Unix-tili, rooli,
+pääsy, viimeksi, käyttöönotto, AI-avain, kotihakemisto, poiston tila) ja
+toiminnot yhtenä ryhmänä järjestyksessä rooli, palauta/salli, peru poisto,
+*Poista…* viimeisenä. Puuttuvat oletusrepot ovat luku, jonka nimet aukeavat
+syittäin rajatun korkeuteen ruutuun. GitHub-tunnus- ja tiimikenttä,
+tiimirivit, lähtijäilmoitukset ja suodatin ovat ennallaan. Epävarman rivin
+*Päivitä* ja kieltäytymisen syy näkyvät rivillä avaamatta.
+
+Yksi *Poista…* korvaa *Poista pääsy*- ja *Poista henkilö* -painikkeet.
+Ikkuna tarjoaa vain sen, mitä vanhat painikkeet tarjosivat samoilla
+ehdoilla: kirjautuneelle valinnan *Vain pääsy* (oletus, sama `remove`) tai
+*Henkilö kokonaan* (sama `removePerson`, armonaika tai heti, tunnus
+kirjoitettava), sallitulle vain sallinnan poiston, poistetulle vain
+henkilön poiston. Host-operaatioihin tai sopimukseen ei tullut muutoksia;
+`ServerAccessSettings.tsx` on ennallaan.
+
+Testit: `ServerAccess.test.tsx` (kaikki tilat, rivin avaus, molemmat
+poistopolut ja niiden tarjoamisehdot, oma rivi, repot pyynnöstä),
+`ServerAccessSettings.test.tsx`, ja selaimessa `server-access.spec.ts`
+(lisäys/poisto/palautus, epävarma vastaus, ylläpitäjän nimeäminen, tiimi,
+henkilön poisto armonajalla, peruminen ja heti, sekä uusi asettelutesti:
+rivit yhtä matalia, oman rivin teksti ei mene päällekkäin, ei sivuttaisvieritystä,
+toimintojen välit, axe ja poistoikkuna mahtuu; työpöytä vaalea suomeksi ja
+puhelin tumma englanniksi), `onboarding-default-repos.spec.ts`,
+`site-ai-key.spec.ts`, `account-settings.spec.ts`. Uudet tarinat
+`ManyPeople` ja `ManyPeoplePhone`.
+
+Ruutukaappaukset (labra, yksitoista keksittyä henkilöä, työpöytä ja
+puhelin, vaalea ja tumma, FI/EN, suljettu, oma rivi auki, rivi ja repot
+auki, poistoikkuna kummallakin valinnalla):
+`/var/tmp/agent-keep/users-access-page-layout/toteutus/`, tehty
+skriptillä `web/lab/capture-users-access.mjs`.
+
+### Päätökset myöhempää tarkistusta varten
+
+- **Oma rivi ei voi sanoa *Sinä*.** Selain ei tiedä, mikä rivi on
+  kirjautuneen ylläpitäjän: pääsylistassa, istunnossa tai snapshotissa ei
+  ole kirjautuneen GitHub-id:tä, ja `self`-ominaisuutta ei ole koskaan
+  välitetty. Vaihtoehto oli lisätä sopimukseen näyttötieto (esim.
+  `self: true` riville), mutta brief kielsi sopimusmuutoksen. Raportoitu
+  ongelma, palvelimen asetuksista tulevan operaattorin rivi, näkyy nyt
+  oikein: rooli tilarivillä ja tiedoissa, ja avattuna se kertoo, että pääsy
+  tulee palvelimen asetuksista. `self` on toteutettu (Sinä tilarivillä, ei
+  toimintoja, selitys) valmiiksi sitä varten, että host joskus nimeää
+  rivin.
+- **Oma rivi ilman toimintoja.** Kun `self` tunnetaan, rivillä ei ole
+  mitään toimintoa (kierroksen mukaisesti), vaikka host sallisi oman pääsyn
+  poiston tai itse nimetyn roolin poiston. Vaihtoehto oli jättää ne;
+  valitsin pois, koska molemmat lukitsisivat ylläpitäjän ulos tältä
+  sivulta, ja toinen ylläpitäjä voi tehdä ne.
+- **Yksi avoin rivi kerrallaan.** Toisen rivin avaaminen sulkee edellisen.
+  Vaihtoehto oli sallia useampi; yksi pitää listan lyhyenä ja vastaa
+  kierrosta.
+- **Puuttuvat repot kattavat kaikki luovuttamatta jääneet** (ei pääsyä, ei
+  tarkistettu, ei vastausta), ei vain *ei pääsyä*. Rivillä luku sanoo
+  "N oletusrepoa puuttuu", ja nimet ovat syittäin ryhmiteltyinä.
+- **Explain-kortit** UA01 (henkilön rivi) ja UA02 (*Poista…*) lisättiin;
+  vanhoilla painikkeilla ei ollut omaa korttia.
