@@ -3,7 +3,7 @@ created: 2026-12-01
 updated: 2026-12-01
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: conductor
 provenance_detail: Jari 1.12.2026, conductor conversation
@@ -31,3 +31,9 @@ and the agent's instructions say what IPRally is good for and how to use it
 well. Build it on a shared "remote MCP with per-person OAuth" path so that
 Airtable (`airtable-integration`, also an official remote MCP with OAuth)
 reuses it.
+
+## Comments
+
+### 2026-12-01T11:40:46Z · @agent
+
+Implemented on the native Pi MCP path behind the experimental switch iprally-connect; route, qualification and the proposed public-origin callback in design.md, delivery and pilot steps in result.md. Remaining: a live sign-in with a licensed IPRally account (pilot user), and Jari's decision on the public-origin callback.
