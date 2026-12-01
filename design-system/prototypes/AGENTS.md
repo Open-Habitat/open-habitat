@@ -121,6 +121,19 @@ välkyttää korostusta.
 
 ## Rakentaminen ja näyttäminen
 
+Uusi TSX-kierros käyttää yhteisiä `build-round.mjs rounds/<nimi>`- ja
+`check-round.mjs rounds/<nimi> --out <kuvahakemisto>`-komentoja tämän
+hakemiston alta (repojuuresta `node design-system/prototypes/…`). Näin
+valitsimen tarkistus ja rakennus eivät jää workerin oman kopion varaan.
+Kierroksessa ovat `round.tsx`, `round.css` ja `NOTES.md` sekä tarvittava
+fixturedata. `round.tsx` vie literaalivakiot `title` ja
+`check = {ready: '<näkyvä valitsin>', clicks: [['<CSS-valitsin>', …], …]}`:
+yksi klikkauslista kutakin `?v=1…N`-suuntaa kohti. Tarkistus käy kaikki
+suunnat läpi vaaleana ja tummana, 1440 ja 390 pikselin levyisinä; listat
+kattavat kierroksen olennaiset vuorovaikutukset. Tulos on
+`dist/<nimi>/{offline.html,index.html,build-inputs.json}`. Vanhat
+`round.mjs`-kierrokset käyttävät edelleen alla olevaa rakentajaa.
+
 ```
 node build.mjs rounds/<kierros>                     # dist/<kierros>.html
 node build.mjs rounds/<kierros> --out ../../issues/<slug>/prototype.html

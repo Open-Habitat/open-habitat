@@ -1,6 +1,16 @@
 import {type ReactNode, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
+
+export const title = 'Ajastetut ajot · kierros 5';
+export const check = {
+  ready: '.rq-bar',
+  clicks: [
+    ['[data-testid="secondary-open-runs"] button', '[data-testid="run-row-deps-8"]', '[data-testid="run-line-schedule"]'],
+    ['[data-testid="secondary-open-runs"] summary', '[data-testid="run-row-deps-8"]', '[data-testid="run-line-schedule"]'],
+    ['[data-testid="secondary-open-runs"] button', '[data-testid="run-row-deps-8"]', '[data-testid="run-line-schedule"]'],
+  ],
+};
 import {MemoryRouter, useLocation, useNavigate} from 'react-router';
 import {Dialog, Heading, Modal, ModalOverlay} from 'react-aria-components';
 import pickerSource from '../../lib/picker.js?raw';

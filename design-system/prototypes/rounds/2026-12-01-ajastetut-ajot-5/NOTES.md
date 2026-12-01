@@ -54,12 +54,14 @@ linkitetty päächeckoutin hakemistoon). Linuxissa scratch-hakemistossa omalla
 TMPDIR:llä.
 
 ```sh
-round=design-system/prototypes/rounds/2026-12-01-ajastetut-ajot-5
-node "$round/build.mjs"   # dist/2026-12-01-ajastetut-ajot-5/offline.html ja index.html
-PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright timeout 1500 \
-  node "$round/check.mjs" design-system/prototypes/dist/2026-12-01-ajastetut-ajot-5/offline.html <kuvahakemisto> [--quick]
+node design-system/prototypes/build-round.mjs rounds/2026-12-01-ajastetut-ajot-5
+PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright timeout 180 \
+  node design-system/prototypes/check-round.mjs rounds/2026-12-01-ajastetut-ajot-5 --out <kuvahakemisto>
+# Kierroksen laajemmat regressiot:
+timeout 300 node design-system/prototypes/tests/2026-12-01-ajastetut-ajot-5.mjs \
+  design-system/prototypes/dist/2026-12-01-ajastetut-ajot-5/offline.html <regressiokuvat> [--quick]
 ```
 
-`check.mjs`:n alku kertoo, mitä se käy läpi; se myös hylkää sivuraidan
+Regressiotiedoston alku kertoo, mitä se käy läpi; se myös hylkää sivuraidan
 (yli 1 px:n ja oikeaa reunaa leveämmän `border-left`in tai `inset`-varjon)
 listassa ja ajastuksen tiedoissa.

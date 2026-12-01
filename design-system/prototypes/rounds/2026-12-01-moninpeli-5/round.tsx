@@ -1,6 +1,16 @@
 import React, { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+
+export const title = 'Moninpeli 5: painike C2a-otsakkeessa';
+export const check = {
+  ready: '.ra-bar',
+  clicks: [
+    ['[data-testid="mp-start"]'],
+    ['[data-testid="mp-start"]'],
+    ['[data-testid="mp-split"]', '[data-testid="split-mp"]'],
+  ],
+};
 import {
   Dialog as AriaDialog,
   DialogTrigger,
