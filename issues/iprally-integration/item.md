@@ -37,3 +37,9 @@ reuses it.
 ### 2026-12-01T11:40:46Z · @agent
 
 Implemented on the native Pi MCP path behind the experimental switch iprally-connect; route, qualification and the proposed public-origin callback in design.md, delivery and pilot steps in result.md. Remaining: a live sign-in with a licensed IPRally account (pilot user), and Jari's decision on the public-origin callback.
+
+## Decisions
+
+### 2026-12-01T18:50:12Z · @jari
+
+(via conductor) Jari 1.12.2026: the public-origin callback is decided together for all remote MCP connections once the IPRally pilot shows whether pasting is a real obstacle (integrations-unification decision 8).

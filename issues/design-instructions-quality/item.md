@@ -55,6 +55,10 @@ so that design work stops producing such by-products.
 
 (via conductor) Jari 1.12.2026: no side-stripe test at all; it is overkill, since there are cases where a stripe must be accepted. Remove the check; the design rule stays as guidance in design.md.
 
+### 2026-12-01T18:50:12Z · @jari
+
+(via conductor) Jari 1.12.2026: surfaces round 1 questions as recommended (add --ah-turn-soft; a selection card is not a navigation item and gets the accent; attention as border only; the three sunken surfaces become one; empty state in its own round). Type scale round 1 questions as recommended (marks stay off the text scale; uppercase label raised to meta; inline control font 12 -> 12.5 px).
+
 ## Comments
 
 ### 2026-12-01T06:45:44Z · @agent

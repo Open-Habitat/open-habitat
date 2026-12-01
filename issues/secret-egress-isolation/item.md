@@ -44,3 +44,9 @@ iron-proxy as the first adoption candidate rather than a new MITM engine.
 Microsoft's native MCP/cache relocation avoids pretending generic sentinel
 replacement implements its OAuth client. The issue remains open; research
 completion is not architecture approval.
+
+## Decisions
+
+### 2026-12-01T18:50:12Z · @jari
+
+(via conductor) Jari 1.12.2026: the six recommendations in research.md are accepted (per-person companion UIDs and a gateway-to-companion control route; qualify iron-proxy instead of building a proxy; Microsoft first by moving its native MCP and MSAL cache into the companion; fresh sign-in, legacy copies removed or labelled as not isolated; implement in this repository first; Unix peer identity first, a local bearer bridge only where an SDK requires it). Next: the bounded adoption experiment.
