@@ -418,3 +418,98 @@ commitoitu): `/var/tmp/agent-keep/multiplayer-own-conversation-kind/kierros-4/`.
    on 1.
 2. Käykö suunnassa 1, että puhelimessa painike on pelkkä kuvake (päätös 3)?
    Vaihtoehto on, että kuvakerivi rivittyy ja sana mahtuu.
+
+## Kierros 5: painike C2a-otsakkeessa (1.12.2026)
+
+Jari 1.12.: kierros 4 tehtiin vanhalla otsakkeella, ja työtilan C2a-otsake
+(Kuvake, Nimi ja Ääni sekä toimintosarake niiden oikealla puolella) tulee
+vakio-otsakkeeksi. Tämä kierros näyttää etusivun sellaisena kuin
+`WorkspacePage` sen piirtää C2a päällä (tuotannon `WorkspaceStrip` ja
+`WorkspaceActions c2a`), ja vain Moninpeli-toiminnon paikka C2a:n
+toiminnoissa vaihtelee:
+`design-system/prototypes/rounds/2026-12-01-moninpeli-5/` (rakennus,
+tarkistus ja käytetyt tuotannon osat sen `NOTES.md`:ssä). Kaikissa suunnissa
+painike jatkuu kierroksen 3 Ketä kutsut -valikkoon ja samaan moninpeliin:
+kieltäytyminen näkyy rivinä, ja omistaja voi kirjoittaa ja agentti vastaa
+ennen kuin kukaan liittyy.
+
+**Akseli: missä Moninpeli on C2a:n toimintosarakkeessa ja kuinka näkyvä se on.**
+
+- **1 Sanana**: sarakkeen toisella rivillä Uusi keskustelu -painikkeen alla
+  on sanallinen Moninpeli-painike, ja Uusi worktree siirtyy pieneksi
+  kuvakkeeksi. Puhelimessa Uusi keskustelu ja Moninpeli ovat sanoina
+  rinnakkain, ja kuvakkeet ovat rivi alempana (ei pelkkää kuvaketta).
+- **2 Kuvakkeena**: Moninpeli on pieni kuvakepainike (ihmiset-kuvake, vihje
+  "Aloita moninpeli: kutsu ihmisiä samaan keskusteluun") pienten
+  painikkeiden rivin alussa. Muuten otsake on ennallaan. Puhelimessakin
+  se on pelkkä kuvake.
+- **3 Nuolena**: Uusi keskustelu -painikkeen kylkeen liitetty nuoli avaa
+  valikon, jossa ovat Uusi keskustelu ja Moninpeli…. Puhelimessa se on
+  sama (ei pelkkää kuvaketta).
+
+**Suositus: 1 Sanana.** Kierroksen 4 perustelu pätee yhä. Moninpeli on toinen
+kahdesta keskustelulajista, ja se aloitetaan tarkoituksella, joten sen
+paikka on sanana tavallisen aloituksen vieressä. Ketä kutsut aukeaa yhdellä
+painalluksella. C2a:ssa tähän on tilaa vain, jos Uusi worktree luopuu
+sanastaan. Se sopii, koska worktree on jo puhelimessa kuvake ja sillä on
+vihje ja Explain-kortti. Lisäksi painike näkyy vain niille, jotka ovat
+ottaneet moninpelin käyttöön; muille otsake on tuotannon C2a sellaisenaan.
+Suunta 2 jättää otsakkeen ennalleen, mutta ihmiset-kuvake pienten
+painikkeiden joukossa näyttää työtilan asetukselta (jako, jäsenet) eikä
+keskustelun aloitukselta. Kosketuksessa vihjettä ei näy. Suunnassa 3 + pysyy
+yhtenä painalluksena, mutta moninpeli jää valikon taakse, eikä nuolesta näe,
+mitä sen alla on.
+
+Tarkistettu `check.mjs`:llä:
+
+- kolme suuntaa 1440 ja 390 px leveydellä päivä- ja yöteemassa sekä Ainon
+  neljä tilannetta
+- C2a-merkintä (nauha, polku nimen alla, toimintosarake, ei vanhaa otsaketta)
+  ja otsakkeen 120 px:n rivi työpöydällä
+- jokaisen suunnan paikka, nimi ja vihje
+- Ketä kutsut avattuna suunnan omasta painikkeesta joka leveydellä ja
+  teemalla
+- koko kulku leveydellä 1440: aloitus, odotustila, kirjoittaminen ennen
+  liittymistä, liittyminen ja kieltäytyminen riveinä, lisäkutsu, uusi
+  keskustelu etusivulla ja sivupalkissa, ilman avainta asetuksiin ja Escape.
+  Uusi keskustelu aloittaa yhä tavallisen keskustelun.
+- välit, ylivuoto ja puhdas konsoli.
+
+1095 tarkistusta menee läpi. Ruutukaappaukset (ei commitoitu):
+`/var/tmp/agent-keep/multiplayer-own-conversation-kind/kierros-5/`.
+
+### Päätökset myöhempää katselmointia varten
+
+1. **Etusivu kootaan C2a-merkinnällä `WorkspacePage`n osista**, ei
+   `WorkspacePage`sta itsestään, samasta syystä kuin kierroksella 4
+   (sovelluskomponentti lukee hostin storea). Lippu on kierroksessa
+   käytännössä aina päällä: merkintä on se, jonka `WorkspacePage` kirjoittaa
+   `workspace-header-c2a`n ollessa päällä, ja CSS tuodaan samassa
+   järjestyksessä kuin sovelluksessa. Rinnakkainen työ, joka tekee
+   C2a:sta vakion, ei muuta tätä merkintää.
+2. **Suunnassa 1 Uusi worktree menettää sanansa työpöydällä**, jotta C2a:n
+   kolmen rivin sarake ja 120 px:n otsake säilyvät. Vaihtoehto oli neljäs
+   rivi, joka kasvattaisi otsaketta 38 px ja jättäisi laatat sarakkeen
+   alapuolelle lyhyemmiksi, tai Moninpeli ja worktree puoliksi samalla
+   rivillä, jolloin kumpikaan sana ei mahtuisi 168 px:n sarakkeeseen.
+3. **Puhelimessa suunnat 2 ja 3 vievät pienet painikkeet toiselle riville.**
+   C2a:n puhelinrivillä on 12 px vapaata, joten kuudes kuvake (46 px) tai
+   nuoli (30 px) rivittäisi Uusi keskustelu -tekstin kahdelle riville.
+   Kaikissa suunnissa otsake kasvaa siksi puhelimessa yhden rivin (46 px).
+   Vaihtoehto suunnalle 2 oli piilottaa Poista valikkoon, mutta se muuttaisi
+   C2a:n hyväksyttyä ryhmää.
+4. **Suunnan 3 nuoli on kiinni Uusi keskustelu -painikkeessa** (2 px) ja
+   yhdessä ne ovat yksi jaettu painike, kuten kierroksella 4. Uusi
+   keskustelu -painikkeen sivutäyte on siinä 10 px, jotta sana mahtuu
+   yhdelle riville 138 px:iin.
+5. **Suunnan 2 kuvake on pienten painikkeiden ensimmäinen**, koska C2a:n
+   järjestyssääntö on päätoiminto, luo, avaa muualla, piilota, Poista.
+
+### Kysymykset Jarille
+
+1. Mikä suunta: 1 Sanana, 2 Kuvakkeena vai 3 Nuolena? Suositus on 1.
+2. Jos 1: käykö, että Uusi worktree on työpöydälläkin pelkkä kuvake
+   (päätös 2)?
+3. Käykö, että puhelimessa otsake kasvaa yhden rivin, kun Moninpeli on
+   käytössä (päätös 3)? Puhelimessa vain suunta 2 käyttää pelkkää
+   kuvaketta.
