@@ -50,3 +50,7 @@ completion is not architecture approval.
 ### 2026-12-01T18:50:12Z · @jari
 
 (via conductor) Jari 1.12.2026: the six recommendations in research.md are accepted (per-person companion UIDs and a gateway-to-companion control route; qualify iron-proxy instead of building a proxy; Microsoft first by moving its native MCP and MSAL cache into the companion; fresh sign-in, legacy copies removed or labelled as not isolated; implement in this repository first; Unix peer identity first, a local bearer bridge only where an SDK requires it). Next: the bounded adoption experiment.
+
+### 2026-12-01T18:54:19Z · @jari
+
+(via conductor) Jari 1.12.2026: per-person companion users accepted (e.g. jari and jari-secrets). Build on iron-proxy (not only qualify it). Open question he raised: server/organisation-level keys. Conductor's answer to verify in the experiment: personal credentials stay in each person's companion (the kernel keeps people apart); server-level credentials live with one site-level holder (its own system user), which the per-person companions or the proxy consult; no single process holds every person's tokens. Start the bounded experiment now.
