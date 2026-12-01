@@ -279,3 +279,79 @@ huomiota vaativista yhteyksistä sovelluksen tasolla, ei vain Asetuksissa.
 - Englanti puhelinleveydellä, tumma alalaatikko ja osioiden kuvat katsottu erikseen.
 - Katselmointi: oma tarkistus kuvista. Riippumatonta mallikatselmointia ei ajettu, koska muutos on vain prototyyppikierros eikä koske tuotantokoodia, sopimusta, istuntoja tai valtuusrajoja.
 - Kuvat: `/var/tmp/agent-keep/integrations-unification/kierros-2/` (ei versionhallinnassa).
+
+## Vaihe 2
+
+Toteutus on valmis worker-haarassa, mutta **ei yhdistetty**: laajempi daemonin
+race-tarkistus epäonnistui jäljempänä nimetyissä, muuttamattomissa testeissä.
+Issue jää avoimeksi ja `preparation` ennalleen.
+
+Atlassian, Trello ja IPRally ovat yhden `remoteMCP`-tyypin kuvauksia.
+Yksi järjestetty taulukko tuottaa katalogin tuotantorekisteröinnin,
+palvelukorttien järjestyksen, Pi-MCP-haun (ja sen kautta nimitarkistuksen)
+sekä taidon tietolajit ja niiden kuvausfraasit. Palvelukohtaiset kopiot ja
+myönnettyjen oikeuksien tulkinta säilyvät. Uusi etä-MCP tarvitsee tässä
+kerroksessa yhden taulukkoalkion ja oman kopionsa, ei uusia rekisteröintilistoja.
+Sopimuksen enumit ja selaintekstit kuuluvat edelleen myöhempiin vaiheisiin.
+
+Ei muutoksia sopimukseen, istuntoihin, natiiveihin tunnistetiedostoihin,
+kirjautumiskuljetukseen, käyttöliittymään tai agenttitekstin sanamuotoihin.
+Vaiheen 3 lyhyttä indeksiä ja yhteyskohtaisia viitetiedostoja ei tehty.
+
+### Todisteet ja katselmointi
+
+- `8c6a20af0` tallensi vertailut **ennen** tuotantokoodin muutosta:
+  katalogin tyhjä lista, kytkettyjen palvelujen vastaukset kullakin tasolla,
+  palvelu- ja tuotantojärjestys, Pi:n kirjoitetut MCP-asetukset sekä kunkin
+  etäpalvelun ja koko personal-data-taidon teksti. Katalogin testikello on
+  kiinteä. Vertailut luotiin alkuperäisellä koodilla ja ajettiin uudelleen
+  ilman päivityslippua ennen refaktorointia.
+- `b4aba5a9e` on tarkistettu toteutus. Vertailutiedostoja ei muutettu.
+  Rekisteröintitesti tarkistaa myös valinnaiset rajapinnat ja nimialueet;
+  synteettisen uuden alkion testi osoittaa, että tuotantorekisteröinti,
+  järjestys, nimitarkistus ja taidon kuvaus johdetaan siitä.
+- `umask 077; timeout 240 ./scripts/test-focused.sh --area go --go-package ./internal/daemon/integrations`:
+  läpi race-tarkistuksella (59.330 s). Hakemistossa ei ole muita Go-paketteja;
+  runner ei hyväksy `...`-päätettä, joten käytettiin paketin tarkkaa nimeä.
+- `timeout 120 ./scripts/test-focused.sh --area contracts`: läpi,
+  generoidut sopimukset ennallaan; 115 skeemaa, 192 fixtureä, 45 skenaariota.
+- Daemonin koko paketti samalla runnerilla: ensimmäinen ajo katkesi
+  asetettuun 360 sekunnin ulkoiseen aikarajaan. Kaksi 1000 sekunnin rajalla
+  loppuun ajettua yritystä epäonnistuivat (444.037 s ja 545.423 s).
+  Molemmat havaitsivat aiemmin kirjatun @schedule-gate-test-race-ongelman
+  (`TestScheduleAgentCommandsGateAndLimits`); jälkimmäinen myös sen jo
+  kirjatun vaikutuksen `TestAgentSiteUntrustedFileIsUnavailable`-testiin.
+  Jälkimmäisessä `TestArchiveCancelsWakesUndoRestoresLaterRestoreTells`
+  aikakatkaisi odotuksen `archived Pi stopped`. Tämä erillinen havainto on
+  kirjattu ilman kaistaa issueen @archive-wake-stop-test-timeout.
+- Arkistointitesti erikseen:
+  `GOFLAGS='-run=^TestArchiveCancelsWakesUndoRestoresLaterRestoreTells$' timeout 180 ./scripts/test-focused.sh --area go --go-package ./internal/daemon`:
+  läpi (1.185 s). Tämä ei muuta koko paketin epäonnistumista onnistumiseksi.
+  Erillistä main-checkoutin toistoa ei ajettu.
+- Oma lähdekoodiin perustuva katselmointi: siirretyt kuvaukset, metodien
+  delegointi, valinnaiset rajapinnat, nimitarkistus, järjestys ja tekstien
+  tavut tarkistettu. Riippumatonta mallikatselmointia ei ajettu: muutos ei
+  koske istuntoja, sopimusta, daemonin tilan omistusta tai valtuusrajaa;
+  ennakkolukitut vertailut ja vanhat elinkaaritestit kattavat johdetut listat.
+- Selainspesifikaatioita ei muutettu eikä ajettu; käyttöliittymä ei muutu.
+  Oikean palveluntarjoajan kirjautumista, asennusta tai koko clean gatea ei
+  ajettu eikä väitetä todennetuksi.
+
+Dokumentaatiotarkistukset `python3 scripts/validate-project-view.py`,
+`issuectl doctor --json` ja `git diff --check`: läpi.
+
+Ajolokit: `/var/tmp/agent-keep/integrations-unification-step2/` (ei gitissä).
+
+### Decisions for later review
+
+| What | Alternatives | Why this |
+| --- | --- | --- |
+| Yksi järjestetty remote-MCP-taulukko; muut palvelut jäävät nykyisille paikoilleen | Koko katalogin yleistäminen samalla | Rajattu vaihe säilyttää sekä korttien että tuotantokatalogin erilaiset nykyjärjestykset ilman muiden integraatioiden muutosta |
+| Yhteinen valinnainen `remoteMCPLevels`-sovitin vain kirjoitustason kuvaaville alkioille | Kaikki toteuttaisivat `LevelEntry`-rajapinnan ja palauttaisivat tarvittaessa tyhjän listan | Rajapinnan olemassaolo vaikuttaa pyyntöjen hylkäyskoodiin; IPRallyn sopimusvastauksia ei saa muuttaa |
+| Nykyiset oikeustulkinnat ja kopion muodostimet säilyvät kuvauksen funktioina | Uusi deklaratiivinen oikeussääntökieli tai agenttitekstipohja nyt | Niiden muuttaminen ei ole listojen yhdistämistä; teksti ja natiivilukujen ajoitus pysyvät samoina, vaihe 3 omistaa tekstirakenteen |
+| Taidon tietolajien järjestys ja kuvausfraasit johdetaan, mutta kiinteä käyttötilanteiden lause säilyy | Uudistaa koko kuvauslause samalla | Toimeksianto vaatii tavuntarkan tekstin; lauseen uudistaminen kuuluu vaiheeseen 3 |
+| Työ säilytetään ilman mergeä daemon-paketin epäonnistuttua | Ohittaa tunnetut testiviat tai korjata istuntokoodia tässä työssä | Epäonnistunutta vaadittua tarkistusta ei ilmoiteta onnistumiseksi; istuntotestien korjaus ei kuulu tähän refaktorointiin |
+
+Vanhemman päätöstä ei kysytty eikä saatu; aikarajalla otettuja päätöksiä ei ollut.
+
+Kapellimestari yhdisti työn 1.12.2026 (`run salvage`): daemon-paketin epäonnistumiset ovat koskemattomassa koodissa ja jo seurannassa (`schedule-gate-test-race`, `archive-wake-stop-test-timeout`), mikä ei projektin käytännön mukaan estä yhdistämistä.

@@ -9,6 +9,11 @@ provenance: conductor
 provenance_detail: Jari 1.12.2026, conductor conversation
 lane: unlaned
 preparation: pending
+commits:
+- hash: 8c6a20af0
+  summary: pin remote MCP outputs before catalog unification
+- hash: b4aba5a9e
+  summary: register remote MCP providers as catalog data
 ---
 
 # Unify the API integrations into one standard way
