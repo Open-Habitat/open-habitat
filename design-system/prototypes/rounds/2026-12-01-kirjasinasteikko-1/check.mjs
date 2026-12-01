@@ -8,7 +8,8 @@
 // really larger where production is below meta; every breakage in the list
 // flagged in its view; the full table of places; Nyt and Nostettu showing
 // one copy each; no horizontal overflow of the review chrome; no external
-// requests; clean console. Writes a
+// requests; clean console; document scrolling by wheel and touch through
+// the final section, both standalone and in an opaque sandbox. Writes a
 // screenshot of the top and breakages.json per state into <out-dir>, which
 // it empties first.
 import {createRequire} from 'node:module';
@@ -33,7 +34,7 @@ const eq=(a,b,m)=>{assert.deepEqual(a,b,m);checks++;};
 const browser=await chromium.launch(process.env.PROTO_CHROMIUM?{executablePath:process.env.PROTO_CHROMIUM}:{});
 async function open(width,height,theme){
  const phone=width<600;
- const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:phone?2:1,reducedMotion:'reduce',hasTouch:phone});
+ const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:phone?2:1,reducedMotion:'reduce',hasTouch:true});
  const tag=`${width}/${theme}`;
  page.on('pageerror',e=>errors.push(`${tag}: ${e.message}`));page.on('console',m=>{if(m.type()==='error')errors.push(`${tag}: ${m.text()}`);});
  await page.route('**/*',r=>{const u=r.request().url();
@@ -43,6 +44,38 @@ async function open(width,height,theme){
  await page.goto(`http://prototype.test/?theme=${theme}`);
  await page.locator('[data-testid="break-count"]').waitFor({state:'visible',timeout:60000});
  return page;
+}
+async function checkScrolling(page, doc, tag, w, h){
+ const metrics=()=>doc.evaluate(()=>({height:document.scrollingElement.scrollHeight,viewport:innerHeight,y:scrollY}));
+ const initial=await metrics();
+ ok(initial.height>initial.viewport,`${tag}: document taller than viewport`);
+ // The outer gutter belongs to the review page, not a specimen's own scroller.
+ await page.mouse.move(w-3,h/2);
+ await page.mouse.wheel(0,600);
+ await doc.waitForFunction(()=>scrollY>100,{},{timeout:5000});
+ ok((await metrics()).y>100,`${tag}: wheel/trackpad scrolls document`);
+ await page.mouse.wheel(0,initial.height);
+ await doc.waitForFunction(()=>Math.abs(document.scrollingElement.scrollHeight-innerHeight-scrollY)<=2,{},{timeout:5000}).catch(async e=>{throw new Error(`${tag}: bottom not reached ${JSON.stringify(await metrics())}`,{cause:e});});
+ ok(await doc.locator('[data-testid="places"] tbody tr').last().evaluate(e=>{
+  const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;
+ }),`${tag}: last table row reachable at bottom`);
+ await page.screenshot({path:`${out}/${tag.replaceAll('/','-')}-bottom.png`});
+ {
+  await doc.evaluate(()=>scrollTo(0,0));
+  await doc.waitForFunction(()=>scrollY===0);
+  const cdp=await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:w-3,y:h-100}]});
+  for(let y=h-120;y>=200;y-=40){
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:w-3,y}]});
+  }
+  // Cancel instead of releasing into a fling: the following checks start at top.
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+  await doc.waitForFunction(()=>scrollY>100,{},{timeout:5000});
+  ok((await metrics()).y>100,`${tag}: touch scrolls document`);
+  await cdp.detach();
+ }
+ await doc.evaluate(()=>scrollTo(0,0));
+ await doc.waitForFunction(()=>scrollY===0);
 }
 const states=quick?[[1440,900,'light'],[390,844,'light']]:[[1440,900,'light'],[1440,900,'dark'],[390,844,'light'],[390,844,'dark']];
 const report={};
@@ -77,6 +110,7 @@ for(const [w,h,theme] of states){
  eq(await page.locator('[data-testid="places"] tbody td:last-child',{hasText:'kyllä'}).count(),covered,`${tag}: table marks the shown places`);
  ok(await page.evaluate(()=>document.querySelector('.rq-bar').scrollWidth<=innerWidth+1),`${tag}: chrome fits`);
  eq(await page.evaluate(()=>scrollY),0,`${tag}: starts at the top`);
+ await checkScrolling(page,page,tag,w,h);
  await page.screenshot({path:`${out}/${tag}-top.png`});
  report[tag]={summary,breaks,specs};
  if(theme==='light'){
@@ -93,6 +127,16 @@ for(const [w,h,theme] of states){
   ok(await page.locator('.kk-now').first().isVisible()&&await page.locator('.kk-meta').first().isVisible(),`${tag}: Rinnakkain shows both`);
  }
  await page.close();
+ // Habitat views have an opaque origin: do not accidentally qualify only a
+ // top-level page or a same-origin frame. Reuse the same built offline bytes.
+ const framed=await browser.newPage({viewport:{width:w,height:h},hasTouch:true,reducedMotion:'reduce'});
+ await framed.route('http://prototype.test/**',r=>r.fulfill({contentType:'text/html',body:new URL(r.request().url()).pathname==='/view'?html:`<style>html,body{margin:0;height:100%;overflow:hidden}iframe{border:0;width:100%;height:100%}</style><iframe sandbox="allow-scripts" src="/view?theme=${theme}"></iframe>`}));
+ await framed.goto('http://prototype.test/');
+ const doc=framed.frames().find(f=>f.parentFrame());
+ await doc.locator('[data-testid="break-count"]').waitFor({state:'visible',timeout:60000});
+ eq(await doc.evaluate(()=>document.documentElement.dataset.theme),theme,`${tag}/sandbox: theme`);
+ await checkScrolling(framed,doc,`${tag}/sandbox`,w,h);
+ await framed.close();
 }
 await browser.close();
 writeFileSync(`${out}/breakages.json`,JSON.stringify(report,null,1));

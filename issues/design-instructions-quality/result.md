@@ -1042,3 +1042,58 @@ inputs changed.
   generic project/static branches, not an explicit `build.mjs` instruction.
   The exact proposed shared-tooling amendment is in this run's discussion
   report for the conductor to apply outside this repository.
+
+## Type-scale prototype document scrolling
+
+The production selector `html/body:has(.ah-app-shell .ah-rail)` set both
+roots to `height: 100%; overflow: hidden`. The sidebar story activated it.
+The round's existing `html` overflow override left `body` clipped: the
+new regression failed before the fix because document scrollHeight was no
+larger than the viewport. The round now restores automatic height on both
+roots and visible body overflow, retaining the html override for modal locks.
+Production CSS and the shared prototype harness are unchanged.
+
+Verification on the worker tree based on `d19b6e044`:
+
+- Built with `node design-system/prototypes/rounds/2026-12-01-kirjasinasteikko-1/build.mjs`;
+  output rebuilt in the main checkout at
+  `design-system/prototypes/dist/2026-12-01-kirjasinasteikko-1/offline.html`.
+- Round `check.mjs <offline.html> <evidence-directory>`: **188 checks passed,
+  three consecutive runs**. Each covers 1440 × 900 and 390 × 844, light and
+  dark, both top-level and in an opaque `sandbox="allow-scripts"` frame.
+  The document must exceed the viewport, move under wheel and touch input,
+  reach its bottom with wheel input, and expose the last table row. Existing
+  picker, specimen, breakage and console checks remain green.
+- `timeout 180 ./scripts/test-focused.sh --area web`: **274 files / 2,339
+  tests passed**. An initial run using symlinked dependencies failed Vite's
+  path allowlist; installing the checkout's own locked dependencies resolved
+  it. No product defect was involved.
+- Evidence: `/var/tmp/agent-keep/type-scale-scroll/final-{1,2,3}/`, including
+  top and bottom captures; build and web logs are in its parent directory.
+  Desktop light and phone dark bottom captures were visually inspected.
+- Build warnings about existing CSS-module composition and `import.meta`
+  remain; no new runtime console errors. Project-view, issue doctor and
+  whitespace validation passed.
+
+Review: focused self-review plus a demonstrated failing-before/passing-after
+browser regression. This changes only this prototype and its check, not
+sessions, contracts, daemon state or authorization. No independent model
+review, full browser suite or clean gate was required or run. The sandbox is
+synthetic, not a live-server verification; physical trackpad hardware and
+Safari were not exercised. Wheel input covers the browser path shared by
+mouse wheels and trackpads; touch input is Chromium CDP emulation.
+
+### Decisions for later review (scrolling fix)
+
+- Keep the override local. The shared builder adds no scroll lock; other
+  current app-shell rounds deliberately use a fixed full-height shell with
+  internal scrolling, rather than a long specimen document. A shared blanket
+  reset would change those intended layouts. No equivalent long-document
+  failure was found by source inspection of the other new rounds.
+- Test real input as well as geometry: programmatic scrollIntoView alone can
+  pass on an overflow-hidden ancestor even when a reader cannot scroll it.
+  Use the outer review gutter so specimen-local scrollers do not consume the
+  gesture. Touch cancellation avoids a synthetic fling leaking into the
+  next assertion.
+- These were bounded implementation choices; no parent decision or timeout
+  default was needed. The design issue stays open for its remaining work.

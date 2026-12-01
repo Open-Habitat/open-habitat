@@ -63,8 +63,10 @@ html, body { margin: 0; background: var(--ah-bg); }
   .kk-main { padding-left: 8px; padding-right: 8px; }
   .kk-places th:nth-child(2), .kk-places td:nth-child(2) { display: none; }
 }
-/* An open react-aria Modal locks the page's scroll and hides the rest from
-   assistive tech; here two copies of it are specimens on a long page. */
+/* App-shell specimens trigger production's html/body :has(.ah-rail)
+   viewport lock; open react-aria modals also lock html inline. Neither owns
+   this long review document. Keep both roots in normal document flow. */
+html, body { height: auto !important; overflow: visible !important; }
 html { overflow: auto !important; padding-right: 0 !important; }
 .kk-error { margin: 12px; color: var(--ah-danger-ink, var(--ah-ink)); }
 /* react-aria places the icon picker's popover in page coordinates; inside a

@@ -60,3 +60,7 @@ so that design work stops producing such by-products.
 ### 2026-12-01T06:45:44Z · @agent
 
 Removing the shared side-stripe source check and its prototype hook; the design guidance now distinguishes decorative stripes from information-bearing author colour. The replacement campaign is closed as wontfix. Detailed verification is recorded in result.md.
+
+### 2026-12-01T07:46:44Z · @agent
+
+The corrected type-scale offline file must be offered as a new view: previously offered views retain their frozen HTML bytes and do not pick up a rebuilt file.
