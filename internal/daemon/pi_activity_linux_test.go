@@ -273,6 +273,56 @@ func TestArchiveStopsIdlePiButNotBackgroundWork(t *testing.T) {
 	}
 }
 
+// An archive that lands while Habitat still uses the child itself (the
+// finished turn's history, a title, a recap) stops the Pi once that work
+// ends, instead of leaving it in its place until the idle period.
+func TestArchiveStopWaitsForHabitatsOwnWork(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.converse(c, id, "Arkistoitava", activityCommand(1))
+	h.quiescent(c, id)
+	// Habitat is naming it when the archive lands.
+	c.mu.Lock()
+	c.sessions[id].naming = true
+	c.mu.Unlock()
+	h.archive(c, id)
+	done := make(chan struct{})
+	go func() { c.stopIfIdle(context.Background(), id); close(done) }()
+	select {
+	case <-done:
+		t.Fatal("the stop gave up while Habitat's own work ran")
+	case <-time.After(200 * time.Millisecond):
+	}
+	if !h.live(c, id) {
+		t.Fatal("stopped a Pi Habitat was using")
+	}
+	c.mu.Lock()
+	c.sessions[id].naming = false
+	c.mu.Unlock()
+	<-done
+	// The archive's own stop waited beside this one; either may reap it.
+	h.eventually("archived Pi stopped", func() bool { return !h.live(c, id) })
+
+	// A restore during the wait keeps the child.
+	kept := h.create(c)
+	h.converse(c, kept, "Palautettava", activityCommand(2))
+	h.quiescent(c, kept)
+	c.mu.Lock()
+	c.sessions[kept].naming = true
+	c.mu.Unlock()
+	h.archive(c, kept)
+	h.unarchive(c, kept)
+	c.mu.Lock()
+	c.sessions[kept].naming = false
+	c.mu.Unlock()
+	c.stopIfIdle(context.Background(), kept)
+	if !h.live(c, kept) {
+		t.Fatal("stopped the Pi of a conversation restored during the wait")
+	}
+}
+
 // The production limit protects only the host: a person runs clearly more
 // than ten turns at once, none stopped to make room for another.
 func TestMoreThanTenConversationsWorkAtOnce(t *testing.T) {

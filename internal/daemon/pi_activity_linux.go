@@ -385,11 +385,57 @@ func lastSeen(s *conversation) time.Time {
 	return s.lastUsed
 }
 
+// archiveStopWait bounds how long an archive's stop waits for Habitat's own
+// use of the child; the idle watcher stops a child that outlasts it.
+const archiveStopWait = time.Minute
+
 // stopIfIdle stops one conversation's child if it is idle; archive uses it.
+// The archive admits a conversation as soon as its turn has ended, while
+// Habitat may still use the child itself: publishing the finished turn's
+// history, a title, a recap. That work ends by itself, so the stop waits
+// for it instead of leaving an archived conversation's Pi in its place
+// until the idle period. The person's work (a turn, a question, a command)
+// keeps the child, as does a restore that came during the wait.
 func (c *ConversationController) stopIfIdle(ctx context.Context, id string) {
+	c.mu.Lock()
+	s := c.sessions[id]
+	c.mu.Unlock()
+	for deadline := time.Now().Add(archiveStopWait); ; {
+		c.mu.Lock()
+		same := !c.closed && s != nil && c.sessions[id] == s && liveChild(s)
+		var work []string
+		if same {
+			work = heldWork(s)
+		}
+		c.mu.Unlock()
+		if !same {
+			return
+		}
+		if len(work) == 0 {
+			break
+		}
+		for _, kind := range work {
+			if kind != "habitat" {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
 	_, idle := c.classify(ctx, func(s *conversation) bool { return s.id == id })
 	c.mu.Lock()
-	marked := c.stopIdleLocked(idle, "person") // archiving is the person's act
+	var marked []*conversation
+	// Archive and restore commit the annotation under c.mu, so this read
+	// and the mark are one step against a restore.
+	if state, err := loadVisibility(c.home); err == nil && archiveFact(state, nil, "pi:"+id) == "archived" {
+		marked = c.stopIdleLocked(idle, "person") // archiving is the person's act
+	}
 	c.mu.Unlock()
 	c.closeStopping(marked)
 }

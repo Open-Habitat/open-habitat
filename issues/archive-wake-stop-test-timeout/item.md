@@ -2,7 +2,7 @@
 created: 2026-12-01
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Observed daemon race-suite failure during remote-MCP refactor validation
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: v0111-gate-fixes
 lane_seq: 5
 preparation: ready
+closed: 2026-12-02
 ---
 
 # Daemon archive-wake test times out waiting for archived Pi to stop
