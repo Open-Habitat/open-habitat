@@ -41,6 +41,9 @@ heldValidator.addSchema(heldSchema);
 const validHeldList = heldValidator.compile({
   $ref: `${heldSchema.$id}#/$defs/heldList`,
 });
+const validHeldOthers = heldValidator.compile({
+  $ref: `${heldSchema.$id}#/$defs/heldOthersList`,
+});
 
 const validTurnMark = new LazyAjv({ strict: false, addFormats: true });
 validTurnMark.addSchema(common);
@@ -93,6 +96,10 @@ export type Status = Session & {
   queue?: { revision: number; steering: string[]; follow_up: string[] };
   /** Messages the daemon holds until Pi runs, in send order. */
   held?: HeldMessage[];
+  /** Held messages that are not the person's (another agent's, a scheduled
+   * run's): never drawn as theirs, but they make the conversation nonempty
+   * and wait for the same start. */
+  held_others?: HeldOther[];
   /** Fixed code of a failed Pi start; the held messages are kept. */
   start_problem?: string;
   /** Pi ended during a turn; whether that work finished is not known. */
@@ -134,6 +141,12 @@ export type Status = Session & {
   } | null;
 };
 export type HeldMessage = { command_id: string; text: string };
+export type HeldOther = {
+  command_id: string;
+  source: "agent" | "schedule";
+  from_agent_id?: string | null;
+  text: string;
+};
 /** The daemon's reasons a recap was not written (recap_linux.go). */
 export const recapFailureReasons = [
   "no_message",
@@ -748,6 +761,7 @@ export function parseStatus(v: unknown, id: string): Status {
         ))) ||
     v.history_query !== `/api/v1/agents/${id}/history` ||
     (v.held !== undefined && !validHeldList(v.held)) ||
+    (v.held_others !== undefined && !validHeldOthers(v.held_others)) ||
     (v.bash !== undefined && !validBashStatus(v.bash)) ||
     (v.interrupted !== undefined && typeof v.interrupted !== "boolean") ||
     (v.recap_failure != null &&

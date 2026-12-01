@@ -455,6 +455,7 @@ export function HeldStartFailure({
           onPress={onRetry}
         />
         <Button
+          data-testid="take-back"
           label={txt.edit}
           variant="secondary"
           size="row"

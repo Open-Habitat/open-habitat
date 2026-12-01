@@ -262,6 +262,10 @@ func TestCloseEmptyAfterIdleStop(t *testing.T) {
 			if w.Code != 409 || c.sessions[id] != s || s.state != "stopped" {
 				t.Fatalf("refusal: %d %s %q", w.Code, w.Body.String(), s.state)
 			}
+			// The refusals the person can act on name their reason.
+			if want := map[string]string{"held": "undelivered_messages", "nonempty": "not_empty"}[mode]; want != "" && refusalCode(w) != want {
+				t.Fatalf("refusal code: %s, want %s", w.Body.String(), want)
+			}
 			if mode == "nonempty" {
 				if _, err := os.Stat(path); err != nil {
 					t.Fatal("history changed", err)

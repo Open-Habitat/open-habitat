@@ -216,6 +216,9 @@ type sentAgentMessage struct {
 	Outcome         string          `json:"outcome,omitempty"`
 	CommandID       string          `json:"command_id,omitempty"`
 	SchemaVersion   int             `json:"schema_version,omitempty"`
+	// StartProblem is the receiver's failed start while the message is still
+	// held for it: the message waits, undelivered, for a start that succeeds.
+	StartProblem string `json:"start_problem,omitempty"`
 }
 
 // agentQuoteFact is a quote as history and the typed result carry it.
@@ -608,10 +611,13 @@ func (c *ConversationController) sendAgentMessage(w http.ResponseWriter, r *http
 		commandID, state, quote = mark.replay.commandID, mark.replay.state, mark.replay.quote
 	}
 	if commandID != "" {
-		workspace := ""
+		workspace, startProblem := "", ""
 		c.mu.Lock()
 		if s := c.sessions[id]; s != nil {
 			workspace = s.workspace
+			if s.state == "start_failed" || s.state == "stopped" {
+				startProblem = s.startProblem
+			}
 		}
 		c.mu.Unlock()
 		title := agentblock.CleanTitle(c.conversationTitle(id))
@@ -621,6 +627,9 @@ func (c *ConversationController) sendAgentMessage(w http.ResponseWriter, r *http
 		sent := sentAgentMessage{SchemaVersion: 1, CommandID: commandID, Kind: "agent_message_sent", MessageID: commandID, To: "pi:" + id, Title: title, WorkspaceID: workspace, Delivery: delivery, State: state, Text: mark.text, Quote: quoteFact(quote)}
 		if mark.replay != nil {
 			sent.Outcome = mark.replay.outcome
+			if sent.Outcome == "held" {
+				sent.StartProblem = startProblem
+			}
 		}
 		if idPattern.MatchString(workspace) {
 			sent.ConversationURL = conversationURL(workspace, "pi:"+id)

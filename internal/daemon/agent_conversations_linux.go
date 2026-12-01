@@ -140,5 +140,15 @@ func (c *ConversationController) agentArchiveObservation(w http.ResponseWriter, 
 		historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "observation_token": archiveObservation(s), "archive": archiveFact(state, nil, "pi:"+id)})
 		return
 	}
+	// A conversation this daemon holds, or one a browser started, whose Pi
+	// has written no history yet: there is nothing to archive, and saying so
+	// points at close rather than at a wrong ID.
+	c.mu.Lock()
+	held := c.sessions[id] != nil
+	c.mu.Unlock()
+	if _, err := peekBrowserOrigin(c.home, id); held || err == nil {
+		snapshotError(w, 409, "no_native_history")
+		return
+	}
 	snapshotError(w, 404, "resource_not_found")
 }

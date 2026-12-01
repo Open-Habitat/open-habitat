@@ -23,6 +23,19 @@ const fi = {
   startFailed: "Pi pysähtyi käynnistyessään.",
   startUnknown:
     "Habitat ei voinut varmistaa, ettei keskustelua kirjoiteta muualla.",
+  startWorkspaceGone:
+    "Keskustelun työtilaa ei enää löytynyt, tai se on poistumassa. Agenttia ei käynnistetty muualle.",
+  startWorkspaceChanged:
+    "Keskustelun työtila on nyt eri kansio kuin keskustelun alkaessa. Agenttia ei käynnistetty.",
+  startNoHistory:
+    "Keskustelulla ei ole historiaa, josta agentin voisi käynnistää uudelleen.",
+  undeliveredMessages:
+    "Keskustelussa on viesti, joka odottaa agentin käynnistymistä ja katoaisi. Yritä käynnistystä uudelleen tai ota viesti takaisin, ja sulje sitten.",
+  notEmpty: "Keskustelussa on jo vuoroja, joten se arkistoidaan eikä poisteta.",
+  conversationBusy:
+    "Agentti käynnistyy tai työskentelee. Odota, että se on vapaa tai pysähtynyt.",
+  noNativeHistory:
+    "Keskustelulla ei ole historiaa arkistoitavaksi. Sulje se sen sijaan.",
   cloneRunning:
     "GitHub-repositorion tuonti tai sen valmistelu on kesken. Odota sen valmistumista ja yritä uudelleen.",
   checkoutCheck:
@@ -80,6 +93,20 @@ export const refusalsText = catalog(fi, {
   startFailed: "Pi stopped while starting.",
   startUnknown:
     "Habitat could not make sure the conversation is not being written elsewhere.",
+  startWorkspaceGone:
+    "The conversation's workspace was no longer found, or it is being deleted. The agent was not started elsewhere.",
+  startWorkspaceChanged:
+    "The conversation's workspace is now a different folder than when the conversation began. The agent was not started.",
+  startNoHistory:
+    "The conversation has no history to start the agent again from.",
+  undeliveredMessages:
+    "The conversation holds a message that waits for the agent to start and would be lost. Retry the start or take the message back, then close it.",
+  notEmpty:
+    "The conversation already has turns, so it is archived rather than deleted.",
+  conversationBusy:
+    "The agent is starting or working. Wait until it is free or stopped.",
+  noNativeHistory:
+    "The conversation has no history to archive. Close it instead.",
   cloneRunning:
     "Importing a GitHub repository, or preparing it, is under way. Wait for it to finish and try again.",
   checkoutCheck:

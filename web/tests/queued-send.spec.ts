@@ -303,6 +303,62 @@ test("@queued-send a failed start keeps the message and a retry delivers it once
   expect(await nativeUserTexts(page, id)).toEqual(["säilyvä viesti"]);
 });
 
+test("@queued-send a never-started conversation holding another agent's message says so, then closes", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await scenario(page, "pi-start-fail");
+  await openWorkspace(page);
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  await expect(page).toHaveURL(/conversation=pi:/);
+  const id = conversationId(page);
+  await expect
+    .poll(async () => (await status(page, id)).state)
+    .toBe("start_failed");
+  const header = page.locator(".ah-agent-header");
+  const close = header.getByTestId(/^(close|dialog-close|process-close)$/);
+  // Empty, it can be closed as it is.
+  await expect(close).toBeEnabled();
+  // As open-habitat agent message create --delivery follow-up from outside.
+  const sent = await page.request.get(
+    `/fixture/agent-message?${new URLSearchParams({ target: id, kind: "follow_up", text: "Synthetic brief from another agent." })}`,
+  );
+  expect(sent.status()).toBe(200);
+  expect((await sent.json()).state).toBe("held");
+  // Its start fails too: the message is kept, and the page says so although
+  // the message is not the person's own.
+  await expect(page.getByTestId("agent-start-failed")).toBeVisible({
+    timeout: 20000,
+  });
+  const observed = await status(page, id);
+  expect(observed.held).toEqual([]);
+  expect(observed.held_others).toHaveLength(1);
+  const closes: number[] = [];
+  page.on("response", (response) => {
+    if (
+      response.request().method() === "POST" &&
+      response.url().endsWith(`/conversations/${id.slice(3)}/close`)
+    )
+      closes.push(response.status());
+  });
+  // Closing would lose the message: the page does not offer it (the
+  // daemon refuses it the same way, never-started Go tests).
+  await expect(close).toBeDisabled();
+  // Taken back, nothing is left to lose and it closes for good.
+  await page.getByTestId("take-back").click();
+  await expect
+    .poll(async () => (await status(page, id)).held_others?.length)
+    .toBe(0);
+  await expect(close).toBeEnabled();
+  await close.click();
+  await expect.poll(() => closes).toEqual([200]);
+  await expect(page).toHaveURL(/\/workspaces\/ws_[^?]*$/);
+  await page.reload();
+  await expect(
+    page.getByRole("navigation").locator(`a[href*="conversation=${id}"]`),
+  ).toHaveCount(0);
+});
+
 test("@queued-send a reload while a message waits draws it once and never posts it again", async ({
   page,
 }) => {

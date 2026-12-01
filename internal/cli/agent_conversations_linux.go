@@ -314,6 +314,27 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 	return req, nil
 }
 
+// conversationRefusal words the daemon's definite conversation refusals so
+// the person or agent knows the next step. Nothing was changed by any of them.
+func conversationRefusal(code string) error {
+	message := ""
+	switch code {
+	case "undelivered_messages":
+		message = "not empty: the conversation holds a message that waits for Pi to start (conversation show lists it under held or held_others); nothing was deleted. Deliver it with conversation resume, or take it back with queue delete --held (the person's own text is returned, an agent's message is marked cancelled for its sender), then delete again"
+	case "not_empty":
+		message = "not empty: the conversation has had a turn or holds native history; nothing was deleted. Archive it instead (archive show, then conversation update --archived true)"
+	case "conversation_busy":
+		message = "the conversation's Pi is working or starting; nothing was changed. Read conversation show and try again once it is idle or stopped"
+	case "no_native_history":
+		message = "the conversation has no native history (its Pi never started or failed to start), so there is nothing to archive or continue; read conversation show (state, start_problem, held_others), then remove it with conversation delete --empty-only"
+	case "workspace_unavailable", "workspace_moved":
+		message = "the conversation's workspace is gone, moved or busy being deleted, so Pi was not started; read workspace list, or remove a conversation without history with conversation delete --empty-only"
+	default:
+		return nil
+	}
+	return &cliError{code: code, message: message, exit: 1}
+}
+
 // launchContext is the daemon-launched Pi's own context from the
 // environment, or nil when any part is missing or malformed.
 func launchContext() map[string]string {

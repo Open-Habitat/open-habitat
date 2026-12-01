@@ -157,7 +157,7 @@ export const conversationText = catalog(
     notSent: "Not sent",
     waitingAgent: "Waiting for the agent",
     heldFailed: (reason, count) =>
-      `The agent did not start. ${reason ? `${reason} ` : ""}${count > 1 ? "Your messages are" : "Your message is"} safe.`,
+      `The agent did not start. ${reason ? `${reason} ` : ""}${count > 1 ? "The messages are" : "The message is"} safe.`,
     retry: "Try again",
     edit: "Edit",
     sendStates: {

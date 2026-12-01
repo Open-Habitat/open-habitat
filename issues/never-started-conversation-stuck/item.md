@@ -3,11 +3,12 @@ created: 2026-12-01
 updated: 2026-12-01
 type: bug
 reporter: jari
-status: open
+status: fixed
 priority: normal
 provenance: conductor
 provenance_detail: Agent report relayed by Jari 1.12.2026
 lane: unlaned
+closed: 2026-12-01
 ---
 
 # A conversation whose Pi never started cannot be closed, and its message is lost

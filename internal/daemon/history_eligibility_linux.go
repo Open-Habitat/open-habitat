@@ -37,7 +37,7 @@ func (c *ConversationController) historyEligibility(w http.ResponseWriter, r *ht
 			_ = owner.release()
 		}
 		if proof != "source_unavailable" {
-			continuation = proof
+			continuation = continuationView(proof)
 		}
 	}
 	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "process": process, "continuation": continuation})

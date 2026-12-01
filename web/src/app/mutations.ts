@@ -324,6 +324,12 @@ export function startProblemReason(code: string | undefined): string {
       return txt.sourceUnavailable;
     case "pi_start_failed":
       return txt.startFailed;
+    case "workspace_unavailable":
+      return txt.startWorkspaceGone;
+    case "workspace_moved":
+      return txt.startWorkspaceChanged;
+    case "no_native_history":
+      return txt.startNoHistory;
     default:
       return txt.startUnknown;
   }
@@ -415,6 +421,17 @@ export function refusalReason(code: string, status = 409): string {
     case "history_damaged":
     case "quota_full":
     case "storage_full":
+      return startProblemReason(code);
+    case "undelivered_messages":
+      return txt.undeliveredMessages;
+    case "not_empty":
+      return txt.notEmpty;
+    case "conversation_busy":
+      return txt.conversationBusy;
+    case "no_native_history":
+      return txt.noNativeHistory;
+    case "workspace_unavailable":
+    case "workspace_moved":
       return startProblemReason(code);
     case "worktree_base_unavailable":
       return txt.worktreeBase;

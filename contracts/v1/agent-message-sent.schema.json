@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/agent-message-sent.schema.json",
   "title": "agent-message-sent",
-  "description": "The agent route's reply to send, steer and follow_up (agent message create), and the CLI's typed result: the message the agent sent to another of the person's conversations. message_id is the command id, carried in the receiver's <agent-message> block; to, title and workspace_id name the receiver; conversation_url opens it and message_url opens it at this message. delivery is the kind asked for and state the admission (pending: given to Pi or queued behind its turn; held: Pi starts for it). text is the agent's message without the daemon's block; quote the quoted message as the receiver reads it. A repeat of the command id with the same delivery, text and quote answers with the message as it was admitted and its outcome now (pending: still on its way to Pi; held: waiting for Pi to start; accepted: Pi took it, a follow-up or steer into its queue; rejected: Pi refused it; uncertain: Pi did not answer; cancelled: removed before Pi ran; undelivered: it never reached Pi). The same id with other content is refused as idempotency_conflict.",
+  "description": "The agent route's reply to send, steer and follow_up (agent message create), and the CLI's typed result: the message the agent sent to another of the person's conversations. message_id is the command id, carried in the receiver's <agent-message> block; to, title and workspace_id name the receiver; conversation_url opens it and message_url opens it at this message. delivery is the kind asked for and state the admission (pending: given to Pi or queued behind its turn; held: Pi starts for it). text is the agent's message without the daemon's block; quote the quoted message as the receiver reads it. A repeat of the command id with the same delivery, text and quote answers with the message as it was admitted and its outcome now (pending: still on its way to Pi; held: waiting for Pi to start; accepted: Pi took it, a follow-up or steer into its queue; rejected: Pi refused it; uncertain: Pi did not answer; cancelled: removed before Pi ran; undelivered: it never reached Pi). start_problem, only beside outcome held, is the receiver's failed Pi start (a fixed code, as conversation show reports it): the message stays held, undelivered, until a start succeeds (conversation resume, or the person's retry) or someone takes it back (queue delete --held, outcome cancelled); it is lost if the daemon restarts first. The same id with other content is refused as idempotency_conflict.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -82,6 +82,10 @@
         "cancelled",
         "undelivered"
       ]
+    },
+    "start_problem": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{2,63}$"
     }
   }
 }

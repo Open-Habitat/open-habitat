@@ -287,13 +287,26 @@ and pending question. Sessions started in a terminal can be read through
   from it, so print it unfiltered, and the block makes your own "I sent …"
   sentence unnecessary. A conversation whose Pi is starting for a held
   message refuses another one (`message_not_admitted`) until it runs.
+  `state: held` means the receiver's Pi was not running: the daemon keeps
+  the message and starts Pi for it. If that start fails the message stays
+  held, never dropped: the same command with the same key then answers
+  `outcome: held` with a `start_problem`, and it is delivered when a start
+  succeeds (`conversation resume` on the receiver, or the person's retry).
+  A held message lives only as long as the daemon; after a restart its
+  outcome is unknown, so check before sending it again under a new key.
 - `queue show|delete` (`delete --held` for messages the daemon still holds),
   `turn interrupt`, `conversation stop` (ends Pi and its managed background tools),
   `continuation show` and `conversation resume`.
 - Archive and restore: read `archive show`, then `conversation update
   --archived true|false` with its token and the previous value.
-  `conversation delete --empty-only` closes only a fresh empty conversation;
-  nonempty history is never deleted here.
+  `conversation delete --empty-only` closes only a fresh empty conversation,
+  including one whose Pi never started (`state: start_failed`, no native
+  history, which has nothing to archive: `no_native_history`); nonempty
+  history is never deleted here (`not_empty`). One that holds a message
+  waiting for Pi is refused with `undelivered_messages` until the message
+  is delivered or taken back with `queue delete --held`; `conversation
+  show` lists it under `held` (the person's) or `held_others` (an agent's
+  or a scheduled run's) and says why Pi did not start in `start_problem`.
 - `title create` and `recap create`/`recap show` may make model calls;
   `state: failed` in a reply is not completion.
 - A `pending_question` is answered with `question answer --input-file -` and

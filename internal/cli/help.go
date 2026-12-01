@@ -68,7 +68,7 @@ var helpSpecs = []helpSpec{
 	{"agent conversation create", "Start a conversation; lost replies are uncertain, inspect list before acting", "agent conversation create --workspace ws_example123 --json", []string{"--workspace", "--provider", "--model", "--thinking", "--worktree", "--dry-run"}},
 	{"agent conversation resume", "Resume after the existing native ownership and one-writer proof", "agent conversation resume --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation", "--dry-run"}},
 	{"agent conversation stop", "Stop the daemon-owned Pi and its managed background processes (process tool). Work started from its tools that remains in the daemon's cgroup also ends when the daemon stops, even if detached. Independently owned work survives: Taskfleet workers, user-manager units (XDG_RUNTIME_DIR=/run/user/$(id -u) systemd-run --user), shell-tab and SSH work", "agent conversation stop --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation", "--dry-run"}},
-	{"agent conversation delete", "Close only a fresh empty daemon-owned conversation", "agent conversation delete --conversation pi:00000000-0000-4000-8000-000000000001 --empty-only --json", []string{"--conversation", "--empty-only", "--dry-run"}},
+	{"agent conversation delete", "Close only a fresh empty daemon-owned conversation, also one whose Pi never started", "agent conversation delete --conversation pi:00000000-0000-4000-8000-000000000001 --empty-only --json", []string{"--conversation", "--empty-only", "--dry-run"}},
 	{"agent conversation update", "Change archive annotation using an explicit fresh observation", "agent conversation update --conversation pi:00000000-0000-4000-8000-000000000001 --workspace ws_example123 --archived true --previous-archive active --observation-token obs_example --json", []string{"--conversation", "--workspace", "--archived", "--previous-archive", "--observation-token", "--dry-run"}},
 	{"agent archive show", "Read the native archive state and freshness token", "agent archive show --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation"}},
 	{"agent continuation show", "Read native continuation eligibility without starting Pi", "agent continuation show --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation"}},
@@ -496,7 +496,7 @@ func helpFlag(name string) map[string]any {
 		v["possible_values"] = []string{"send", "steer", "follow-up"}
 		v["default"] = "send"
 	case "--empty-only":
-		v["description"] = "Required opt-in: only a fresh, provably empty daemon-owned conversation may close"
+		v["description"] = "Required opt-in: only a fresh, provably empty daemon-owned conversation may close; one holding an undelivered message is refused (undelivered_messages) until it is delivered or taken back"
 		v["default"] = false
 	case "--held":
 		v["description"] = "Cancel daemon-held messages instead of clearing Pi's queue"

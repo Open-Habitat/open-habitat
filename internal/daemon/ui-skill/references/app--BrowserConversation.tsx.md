@@ -193,7 +193,7 @@ import {
   withWaitingCards,
 } from "./MultiplayerOwner";
 import { useMessageIdentity } from "./messageIdentity";
-import { startProblemReason } from "./mutations";
+import { refusalReason, startProblemReason } from "./mutations";
 import { type NextWaiting, NextWaitingDock } from "./NextWaitingDock";
 import {
   nameRefused,
@@ -364,6 +364,7 @@ function BrowserConversationContent({
   store,
   journalOffline,
   serverUnavailable,
+  connectionQuiet = false,
   recoverySnapshot,
   onStatusEvent,
   csrf,
@@ -409,6 +410,11 @@ function BrowserConversationContent({
   store: ConversationStore;
   journalOffline: boolean;
   serverUnavailable: boolean;
+  /** An outage episode is open (connectionNotice.ts): the frame's
+   * connection banner owns it, so the notices that follow from it (state
+   * uncertain, history not read, event gap, send outcome) stay quiet until
+   * the view has recovered. Writes are guarded by the other two props. */
+  connectionQuiet?: boolean;
   recoverySnapshot?: Snapshot;
   onStatusEvent: (
     listener: (
@@ -510,12 +516,14 @@ function BrowserConversationContent({
   // A journal invalidation starts a status re-read, not an outage. Writes
   // remain blocked by statusStale immediately; only its warning waits for
   // the read so a normal first send does not flash an outage card.
+  // During an outage the connection banner says it; these wait for the
+  // recovery reads after it rather than appearing as it ends.
   const visibleStatusStale = useSettledWarning(
-    statusStale,
+    statusStale && !connectionQuiet,
     `${identity}/${id ?? ""}`,
   );
   const visibleHistoryError = useSettledWarning(
-    historyError,
+    historyError && !connectionQuiet,
     `${identity}/${id ?? ""}`,
   );
   // Missed events start a native re-read at once (conversationStore). A new
@@ -524,13 +532,13 @@ function BrowserConversationContent({
   // notice waits for the read, as the stale-status warning does.
   const missedEvents = showMissedEvents(!!live?.missed, current);
   const visibleMissedEvents = useSettledWarning(
-    missedEvents,
+    missedEvents && !connectionQuiet,
     `${identity}/${id ?? ""}`,
   );
   // The card waits for the quiet re-read (useConversation): a refusal it
   // fixes is never shown. A cut record is shown at once.
   const historyCard = useSettledWarning(
-    historyError,
+    historyError && !connectionQuiet,
     `${identity}/${id ?? ""}`,
     historyCut ? 800 : historyCardDelay,
   );
@@ -581,12 +589,13 @@ function BrowserConversationContent({
     setRecheck(undefined);
   }, [sendObservation?.command]);
   const visibleRecovery = useSettledWarning(
-    !!(
-      (ambiguous && !busy && sendObservation?.state !== "pending") ||
-      current?.state === "uncertain" ||
-      historyError ||
-      (continuation && !["ready", "pending"].includes(continuation))
-    ),
+    !connectionQuiet &&
+      !!(
+        (ambiguous && !busy && sendObservation?.state !== "pending") ||
+        current?.state === "uncertain" ||
+        historyError ||
+        (continuation && !["ready", "pending"].includes(continuation))
+      ),
     `${identity}/${id ?? ""}`,
   );
   const nativeSettings = latestSettings(entries);
@@ -1108,6 +1117,7 @@ function BrowserConversationContent({
     sendObservation,
     problem,
     serverUnavailable,
+    connectionQuiet,
     alive,
     generation,
     submittedKey,
@@ -1253,9 +1263,18 @@ function BrowserConversationContent({
   );
   const waitingForPi =
     notStarted && held.waiting.some((w) => w.state === "waiting");
+  // Another agent's message waits for the same start; it is not drawn as
+  // the person's, but the failure and its retry are theirs to see.
+  const heldOthers = current?.held_others?.length ?? 0;
+  // A failed start someone then stopped keeps its messages too: without
+  // history there is nothing else to show, so the same notice offers the
+  // retry (which delivers them) and the take-back.
   const startFailed =
-    current?.state === "start_failed" &&
-    held.waiting.some((w) => w.state === "failed");
+    (current?.state === "start_failed" &&
+      (held.waiting.some((w) => w.state === "failed") || heldOthers > 0)) ||
+    (current?.state === "stopped" &&
+      current.native_history === "missing" &&
+      (held.waiting.length > 0 || heldOthers > 0));
   const canSend =
     controlled &&
     archive?.archive !== "archived" &&
@@ -1279,7 +1298,7 @@ function BrowserConversationContent({
         ? txt.archiveUnknown
         : modelBlocked
           ? txt.chooseOtherModel
-          : serverUnavailable
+          : serverUnavailable || (connectionQuiet && statusStale)
             ? txt.serverLost
             : statusStale
               ? txt.statusStale
@@ -2756,6 +2775,14 @@ function BrowserConversationContent({
   // what the person is typing, its focus and caret, an open list or a
   // dictation carry on while the conversation becomes ready.
   const view = id ? (opened ? "opened" : "loading") : creating && "creation";
+  // A conversation whose Pi is not running and that holds a message (the
+  // person's or another agent's) would lose it on closing: the close says
+  // so instead of offering a refusal, until the message is delivered by a
+  // retried start or taken back (the daemon refuses it the same way).
+  const notRunningNow =
+    current?.state === "stopped" || current?.state === "start_failed";
+  const undelivered =
+    notRunningNow && (held.waiting.length > 0 || heldOthers > 0);
   const headerArchive: ArchiveControlsProps = {
     state: archive?.archive ?? "unknown",
     empty:
@@ -2766,15 +2793,17 @@ function BrowserConversationContent({
       current.native_history !== "unavailable",
     blockedReason: archiveAwaitingSnapshot
       ? txt.awaitingArchive
-      : archive
-        ? undefined
-        : txt.loadingArchive,
+      : !archive
+        ? txt.loadingArchive
+        : undelivered && current?.native_history === "missing"
+          ? refusalReason("undelivered_messages")
+          : undefined,
     eligible:
       !busy &&
       !statusStale &&
       !serverUnavailable &&
       (current?.state === "idle" ||
-        (current?.state === "stopped" && !held.waiting.length) ||
+        (notRunningNow && !undelivered) ||
         current?.continuation === "eligible"),
     busy: !!archiveBusy || !!closeBusy,
     onArchive: () => {
@@ -2786,10 +2815,10 @@ function BrowserConversationContent({
       csrf &&
       !serverUnavailable &&
       !statusStale &&
-      // A Pi stopped for idleness before the first message leaves
-      // nothing to archive; the daemon closes that one too.
-      (current?.state === "idle" ||
-        (current?.state === "stopped" && !held.waiting.length)) &&
+      // A Pi stopped for idleness before the first message, or one that
+      // never started, leaves nothing to archive; the daemon closes that
+      // one too.
+      (current?.state === "idle" || (notRunningNow && !undelivered)) &&
       !busy
         ? () => {
             // Close removes this view immediately. Fence in-flight
@@ -3581,7 +3610,7 @@ function BrowserConversationContent({
                                 kind: "receipt",
                                 content: (
                                   <HeldStartFailure
-                                    count={held.waiting.length}
+                                    count={held.waiting.length + heldOthers}
                                     reason={startProblemReason(
                                       current?.start_problem,
                                     )}
@@ -3713,7 +3742,9 @@ function BrowserConversationContent({
             {compactionState ? (
               <CompactionNotice notice={compactionState} />
             ) : null}
-            {(!current?.pending_question || statusStale) && questionOutcome ? (
+            {connectionQuiet ? null : (!current?.pending_question ||
+                statusStale) &&
+              questionOutcome ? (
               <WarningBanner subject="question" tone="neutral">
                 {questionOutcome === "stale"
                   ? txt.questionStale
@@ -3738,7 +3769,8 @@ function BrowserConversationContent({
               <WorkingProgress state="uncertain" events={events} />
             ) : null}
             {(visibleStatusStale || (statusStale && !!unknownSend)) &&
-            !serverUnavailable ? (
+            !serverUnavailable &&
+            !connectionQuiet ? (
               <WarningBanner
                 data-testid="conversation-stale"
                 title={txt.stale}
@@ -3761,15 +3793,6 @@ function BrowserConversationContent({
                 }
               >
                 {txt.staleDetail}
-              </WarningBanner>
-            ) : null}
-            {journalOffline && !statusStale && !serverUnavailable ? (
-              <WarningBanner
-                subject="connection"
-                title={txt.journalLost}
-                tone="neutral"
-              >
-                {txt.journalLostDetail}
               </WarningBanner>
             ) : null}
             {!statusStale && !serverUnavailable && visibleMissedEvents ? (
@@ -3888,7 +3911,9 @@ function BrowserConversationContent({
                     />
                   ) : null}
                 </div>
-                {!statusStale && historyCard && historyCut ? (
+                {connectionQuiet ? null : !statusStale &&
+                  historyCard &&
+                  historyCut ? (
                   <div className="ah-status-check">
                     <WarningBanner
                       data-testid="history-unavailable"
@@ -4008,7 +4033,7 @@ function BrowserConversationContent({
                       {titleError}
                     </WarningBanner>
                   ) : null}
-                  {statusStale ? null : notices}
+                  {statusStale || connectionQuiet ? null : notices}
                   {held.notice ? (
                     <WarningBanner
                       data-testid="held-message-notice"

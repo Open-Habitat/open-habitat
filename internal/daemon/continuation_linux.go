@@ -69,14 +69,18 @@ func (c *ConversationController) continuationProof(id string) (*piOwnership, bro
 		return fail("read_only_history")
 	}
 	if old != nil && (old.workspace != origin.Workspace || old.cwd != origin.Cwd) {
-		return fail("unproven")
+		return fail("workspace_moved")
 	}
 	ws, cwd, err := c.workspaceFD(origin.Workspace)
-	if err != nil || cwd != origin.Cwd {
+	if err != nil {
 		if ws != nil {
 			_ = ws.Close()
 		}
-		return fail("unproven")
+		return fail("workspace_unavailable")
+	}
+	if cwd != origin.Cwd {
+		_ = ws.Close()
+		return fail("workspace_moved")
 	}
 	histories, err := nativeSessions(c.nativeCfg())
 	if err != nil {
@@ -95,7 +99,7 @@ func (c *ConversationController) continuationProof(id string) (*piOwnership, bro
 	}
 	if path == "" {
 		_ = ws.Close()
-		return fail("unproven")
+		return fail("no_native_history")
 	}
 	// A stable cut-off tail is eligible: resume removes it before Pi starts
 	// (readyNativeTail). Damage elsewhere is said, never skipped.
@@ -122,6 +126,18 @@ func (c *ConversationController) continuationProof(id string) (*piOwnership, bro
 	}
 }
 
+// continuationView is a proof as the status and eligibility reads report
+// it. The start problems that only say why a proof failed (the workspace is
+// gone or moved, there is no native history to continue) are kept for
+// start_problem and the log; to those reads they are unproven.
+func continuationView(proof string) string {
+	switch proof {
+	case "workspace_unavailable", "workspace_moved", "no_native_history":
+		return "unproven"
+	}
+	return proof
+}
+
 // continueEnded wakes a browser conversation: it starts Pi without a turn, as
 // the person begins to type into a resting conversation, or retries a failed
 // start. Waking is idempotent (ADR 0020 as amended 2026-10-27): a Pi that is
@@ -140,7 +156,10 @@ func (c *ConversationController) continueEnded(w http.ResponseWriter, r *http.Re
 	// Retrying a failed start takes the same path as the send that started it,
 	// so a fresh conversation without native history can be started again.
 	c.mu.Lock()
-	if old := c.sessions[id]; old != nil && old.state == "start_failed" && !c.closed {
+	// So does a stopped conversation that still holds messages (a failed
+	// start someone stopped): the retry delivers them, also when Pi never
+	// wrote a history to continue.
+	if old := c.sessions[id]; old != nil && (old.state == "start_failed" || old.state == "stopped" && len(old.held) > 0 && !liveChild(old)) && !c.closed {
 		old.state = "starting"
 		old.startProblem = ""
 		// A failed wake has nothing to deliver; its retry is a wake again.
@@ -179,8 +198,8 @@ func (c *ConversationController) continueEnded(w http.ResponseWriter, r *http.Re
 			snapshotError(w, 503, "native_source_unavailable")
 		case "capacity_exceeded", "session_records_exhausted":
 			snapshotError(w, 429, problem)
-		case "history_damaged":
-			snapshotError(w, 409, "history_damaged")
+		case "history_damaged", "no_native_history", "workspace_unavailable", "workspace_moved":
+			snapshotError(w, 409, problem)
 		case "quota_full", "storage_full":
 			snapshotError(w, 507, problem)
 		default:

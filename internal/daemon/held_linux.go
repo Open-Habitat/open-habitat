@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -81,6 +82,40 @@ func heldView(held []heldMessage) []map[string]string {
 	return view
 }
 
+// heldOthersView is what heldView leaves out: the held messages of another
+// agent or of a scheduled run, as the person and their agents read them in
+// status. Nothing else shows that such a message waits, so a conversation
+// whose Pi never started would otherwise look empty while it is not, and
+// what it would lose on closing could not be seen first.
+func heldOthersView(held []heldMessage) []map[string]any {
+	view := make([]map[string]any, 0)
+	for _, h := range held {
+		if block, rest, ok := agentblock.Parse(h.text); ok {
+			entry := map[string]any{"command_id": h.id, "source": "agent", "from_agent_id": agentIDOrNull(block.From.Agent), "text": rest}
+			view = append(view, entry)
+			continue
+		}
+		if _, rest, ok := scheduleblock.Parse(h.text); ok {
+			view = append(view, map[string]any{"command_id": h.id, "source": "schedule", "text": rest})
+		}
+	}
+	return view
+}
+
+// logStart records one start of Pi for held messages or a wake, and its
+// failure with the classified reason that start_problem also carries, so
+// the operator sees why a conversation did not start without asking the
+// person for it.
+func logStart(id, outcome, reason string, fields ...any) {
+	log := diagnostic.New(os.Stderr, "daemon")
+	kv := append([]any{"outcome", outcome, "reason", reason, "agent_id", "pi:" + id}, fields...)
+	if outcome == "failed" {
+		log.Warn("conversation_start", kv...)
+		return
+	}
+	log.Info("conversation_start", kv...)
+}
+
 // heldFailed tells the event stream that the start failed while the messages
 // are still held. Caller holds c.mu.
 func (c *ConversationController) heldFailed(s *conversation) {
@@ -145,12 +180,17 @@ func (c *ConversationController) holdLocked(w http.ResponseWriter, s *conversati
 // conversation created in this incarnation that has no native file yet is
 // started fresh under its own ID.
 func (c *ConversationController) startHeld(s *conversation) {
-	problem := ""
+	problem, route := "", "fresh"
 	if s.created && !c.nativeFileExists(s.id) {
+		logStart(s.id, "attempt", route)
 		problem = c.relaunchFresh(s)
 	} else if release, ok := c.proofPermit(context.Background()); !ok {
+		route = "continue"
+		logStart(s.id, "attempt", route)
 		problem = "source_unavailable"
 	} else {
+		route = "continue"
+		logStart(s.id, "attempt", route)
 		_, problem = c.resume(s.id, s, startHeldSend)
 		release()
 	}
@@ -158,12 +198,17 @@ func (c *ConversationController) startHeld(s *conversation) {
 		return
 	}
 	c.mu.Lock()
-	if c.sessions[s.id] == s && s.state == "starting" {
+	failed := c.sessions[s.id] == s && s.state == "starting"
+	if failed {
 		s.state = "start_failed"
 		s.startProblem = problem
 		c.heldFailed(s)
 	}
 	c.mu.Unlock()
+	// A start someone cancelled meanwhile is not a failure of theirs.
+	if failed {
+		logStart(s.id, "failed", problem, "route", route)
+	}
 }
 
 func (c *ConversationController) nativeFileExists(id string) bool {
@@ -182,13 +227,15 @@ func (c *ConversationController) nativeFileExists(id string) bool {
 // relaunchFresh starts a new child for a conversation created in this daemon
 // incarnation whose earlier child ended before Pi wrote any history.
 func (c *ConversationController) relaunchFresh(old *conversation) string {
+	// The workspace has gone (deleted, moved to the Trash, renamed or
+	// unreadable) or is another directory now: Pi must not start elsewhere.
 	ws, cwd, err := c.workspaceFD(old.workspace)
 	if err != nil {
-		return "unproven"
+		return "workspace_unavailable"
 	}
 	defer ws.Close()
 	if cwd != old.cwd {
-		return "unproven"
+		return "workspace_moved"
 	}
 	select {
 	case <-old.rpc.exited:
@@ -219,7 +266,7 @@ func (c *ConversationController) relaunchFresh(old *conversation) string {
 		return "capacity_exceeded"
 	}
 	if !c.admits(ws, cwd) {
-		return "unproven"
+		return "workspace_unavailable"
 	}
 	prefix, err := c.piArgs()
 	if err != nil {
@@ -271,6 +318,7 @@ func (c *ConversationController) awaitReady(s *conversation) {
 		c.mu.Unlock()
 		_ = s.rpc.close()
 		c.mu.Lock()
+		var failure []any // logged after unlocking: the log write may block
 		if c.sessions[s.id] == s && s.state == "starting" && !s.startupCancelled {
 			if s.recapOnly || s.autoWake && len(s.held) == 0 {
 				// Nobody asked for this start (recap_resting_linux.go,
@@ -289,9 +337,13 @@ func (c *ConversationController) awaitReady(s *conversation) {
 				s.state = "start_failed"
 				s.startProblem = "pi_start_failed"
 				c.heldFailed(s)
+				failure = startFailureDetail(s, err, initial.Accepted)
 			}
 		}
 		c.mu.Unlock()
+		if failure != nil {
+			logStart(s.id, "failed", "pi_start_failed", failure...)
+		}
 		return
 	}
 	if initial.Choice != nil {
@@ -336,6 +388,26 @@ func (c *ConversationController) awaitReady(s *conversation) {
 		// them at its settle instead.
 		go c.deliverMemberLines(s)
 	}
+}
+
+// startFailureDetail says how a launched Pi failed to become ready, for the
+// log only: it exited (with its exit status and the class of its last stderr
+// line, never the text), it did not answer in time, or it refused the state
+// request. Caller holds c.mu.
+func startFailureDetail(s *conversation, err error, accepted bool) []any {
+	switch {
+	case s.dead:
+		exit := "unknown"
+		if s.rpc.cmd != nil && s.rpc.cmd.ProcessState != nil {
+			exit = strconv.Itoa(s.rpc.cmd.ProcessState.ExitCode())
+		}
+		return []any{"detail", "exited", "exit_status", exit, "stderr_class", s.rpc.stderrDiagnostics.lastClass()}
+	case err != nil:
+		return []any{"detail", "no_answer", "stderr_class", s.rpc.stderrDiagnostics.lastClass()}
+	case !accepted:
+		return []any{"detail", "refused"}
+	}
+	return []any{"detail", "unknown"}
 }
 
 type heldBatch struct {
@@ -555,5 +627,5 @@ func (c *ConversationController) stoppedStatus(w http.ResponseWriter, id, positi
 			revision = opaque("rev_", fmt.Sprintf("%d:%d:%d", info.Size(), info.ModTime().UnixNano(), info.Mode()))
 		}
 	}
-	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "workspace_id": origin.Workspace, "state": "stopped", "recap_failure": c.recapRecoveryFailure(id), "run_active": false, "startup_choice": nil, "continuation": "unproven", "command_id": "", "ack": "", "send_receipt": "", "turn_settled": nil, "auth_error": "", "pending_question": nil, "event_cursor": 0, "journal_cursor": position, "events": []json.RawMessage{}, "event_loss": false, "native_history": history, "native_revision": revision, "history_query": "/api/v1/agents/pi:" + id + "/history", "queue": map[string]any{"revision": 0, "steering": []string{}, "follow_up": []string{}}, "held": []map[string]string{}, "start_problem": "", "interrupted_turn": history == "present" && c.turnCut(path), "bash": nil})
+	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "workspace_id": origin.Workspace, "state": "stopped", "recap_failure": c.recapRecoveryFailure(id), "run_active": false, "startup_choice": nil, "continuation": "unproven", "command_id": "", "ack": "", "send_receipt": "", "turn_settled": nil, "auth_error": "", "pending_question": nil, "event_cursor": 0, "journal_cursor": position, "events": []json.RawMessage{}, "event_loss": false, "native_history": history, "native_revision": revision, "history_query": "/api/v1/agents/pi:" + id + "/history", "queue": map[string]any{"revision": 0, "steering": []string{}, "follow_up": []string{}}, "held": []map[string]string{}, "held_others": []map[string]any{}, "start_problem": "", "interrupted_turn": history == "present" && c.turnCut(path), "bash": nil})
 }

@@ -286,6 +286,11 @@ func agentResponseError(method, path string, status int, code string) error {
 	if path == daemon.AgentViewsPath && code == "views_unavailable" {
 		return &cliError{code: code, message: "this Open Habitat has no view origin, so the person's browser would show no view card; nothing was published; tell the person the page cannot be shown here and offer the files instead with agent file offer (they preview and download them)", exit: 1}
 	}
+	if strings.HasPrefix(path, daemon.AgentConversationsPath) {
+		if e := conversationRefusal(code); e != nil {
+			return e
+		}
+	}
 	if strings.HasPrefix(path, daemon.AgentConversationsPath) && code == "message_not_admitted" {
 		return &cliError{code: code, message: "the conversation could not take the message now (its turn ended for a steer, a send while it works, Pi stopping, archived or still busy starting); nothing was sent and the key is unspent: read conversation show, then run the command again with the same key and text, or with another --delivery", exit: 1}
 	}

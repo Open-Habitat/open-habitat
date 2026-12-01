@@ -228,8 +228,8 @@ func TestArchiveKeepsNativeHistoryAndRejectsUnknownWriters(t *testing.T) {
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if status, code := requestDetail(false, token); status != http.StatusConflict || code != "control_uncertain" {
-		t.Fatalf("missing history mislabeled as damage: %d %s", status, code)
+	if status, code := requestDetail(false, token); status != http.StatusConflict || code != "no_native_history" {
+		t.Fatalf("missing history mislabeled: %d %s", status, code)
 	}
 	if err := os.WriteFile(path, original, 0600); err != nil {
 		t.Fatal(err)

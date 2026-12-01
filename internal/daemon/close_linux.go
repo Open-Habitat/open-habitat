@@ -10,6 +10,10 @@ import (
 	"syscall"
 )
 
+// errHistoryHasContent is a readable history that holds a conversation, the
+// one emptiness failure that is a definite answer rather than uncertainty.
+var errHistoryHasContent = errors.New("history contains conversation content")
+
 // emptyNativeFile checks every branch, not just the active leaf projected by
 // readNative. A malformed or changing history is never evidence of emptiness.
 // The first conversation record ends the check, so a long history is refused
@@ -54,7 +58,7 @@ func emptyNativeFile(path string, uid int, id, cwd string) (os.FileInfo, error) 
 		case "model_change", "thinking_level_change", "session_info", "label":
 			return true
 		}
-		problem = errors.New("history contains conversation content")
+		problem = errHistoryHasContent
 		return false
 	})
 	if problem != nil {
@@ -96,6 +100,28 @@ func (c *ConversationController) closeEmpty(w http.ResponseWriter, r *http.Reque
 	s := c.sessions[id]
 	live := s != nil && s.rpc != nil && !s.dead && s.state == "idle"
 	reaped := s != nil && s.created && s.dead && !liveChild(s) && (s.state == "stopped" || s.state == "start_failed")
+	// The refusals a person or agent can act on say why: messages that wait
+	// for Pi and would be lost (`queue delete --held` takes them back first,
+	// or a retried start delivers them), a conversation that has had a turn,
+	// and one whose Pi is starting or working now. Anything else stays
+	// control_uncertain below.
+	if !c.closed && s != nil && s.owner != nil && s.owner.id == id {
+		code := ""
+		working := s.state == "starting" || s.state == "stopping" || liveChild(s) && s.state != "idle"
+		switch {
+		case len(s.held) != 0:
+			code = "undelivered_messages"
+		case s.acceptedMessages != 0 || (live && len(s.commands) != 0):
+			code = "not_empty"
+		case working || s.bash.active() || s.aborting || s.naming || s.recapping || s.compacting || s.questionID != "":
+			code = "conversation_busy"
+		}
+		if code != "" {
+			c.mu.Unlock()
+			snapshotError(w, 409, code)
+			return
+		}
+	}
 	// Command IDs are never forgotten, so a reaped handle keeps those of a
 	// held send that was cancelled; there the native check below is the
 	// evidence of emptiness. A live child may have taken one.
@@ -163,7 +189,11 @@ func (c *ConversationController) closeEmpty(w http.ResponseWriter, r *http.Reque
 	}
 	if path != "" {
 		if _, err := emptyNativeFile(path, c.cfg.UID, id, s.cwd); err != nil {
-			snapshotError(w, 409, "control_uncertain")
+			code := "control_uncertain"
+			if errors.Is(err, errHistoryHasContent) {
+				code = "not_empty"
+			}
+			snapshotError(w, 409, code)
 			return
 		}
 		if c.piWriter(path, s.cwd) != "not_observed" {

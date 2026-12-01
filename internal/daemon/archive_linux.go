@@ -79,7 +79,10 @@ func (c *ConversationController) archiveInput(ctx context.Context, w http.Respon
 		}
 	}
 	if native == nil {
-		snapshotError(w, 409, "control_uncertain")
+		// Archive keeps a history; a conversation whose Pi never wrote one
+		// (never started, or its start failed) has none to keep and is
+		// removed with close instead.
+		snapshotError(w, 409, "no_native_history")
 		return
 	}
 	if in.ObservationToken != archiveObservation(*native) {

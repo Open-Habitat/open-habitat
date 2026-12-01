@@ -27,6 +27,23 @@
       "maxItems": 32,
       "items": { "$ref": "#/$defs/heldMessage" }
     },
+    "heldOther": {
+      "description": "A held message that is not the person's: another agent's (source agent, from_agent_id null when it was sent from outside a conversation) or a scheduled run's prompt. Status lists them as held_others so a conversation whose Pi never started is not mistaken for an empty one; text is the message without the daemon's block. Cancel takes them back with the person's own, without returning their text.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command_id", "source", "text"],
+      "properties": {
+        "command_id": { "type": "string", "format": "uuid" },
+        "source": { "enum": ["agent", "schedule"] },
+        "from_agent_id": { "oneOf": [{ "$ref": "common.schema.json#/$defs/agentId" }, { "type": "null" }] },
+        "text": { "type": "string", "maxLength": 65536 }
+      }
+    },
+    "heldOthersList": {
+      "type": "array",
+      "maxItems": 32,
+      "items": { "$ref": "#/$defs/heldOther" }
+    },
     "sendReply": {
       "description": "Reply to a message send. pending: written to a running Pi, outcome follows in the receipt. held: Pi is not running yet; the daemon holds the message and starts Pi.",
       "type": "object",
