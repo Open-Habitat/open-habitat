@@ -1,0 +1,156 @@
+/* Review chrome above the page, clear of the floating picker. */
+html, body { margin: 0; background: var(--ah-bg); }
+.at-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+  padding: 8px 16px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.4 var(--ah-font, system-ui);
+}
+.at-title { font-weight: 600; }
+.at-bar select, .at-bar > button { font: inherit; max-width: 100%; }
+.at-lines { flex-basis: 100%; margin: 0; padding-left: 0; list-style: none; color: var(--ah-muted); font-size: 12px; }
+.at-lines li[data-current] { color: var(--ah-ink); font-weight: 600; }
+@media (max-width: 600px) {
+  .at-bar { padding: 6px 10px; gap: 4px 10px; }
+  .at-title { display: none; }
+  .at-bar label { font-size: 11px; }
+  .at-lines { font-size: 11px; line-height: 1.3; }
+  .at-lines li:not([data-current]) { display: none; }
+}
+.at-stage {
+  max-width: 960px; margin: 0 auto; box-sizing: border-box;
+  padding: calc(var(--review-h, 0px) + var(--ah-s5)) var(--ah-s4) 112px;
+  display: grid; gap: var(--ah-s7, 40px); color: var(--ah-ink);
+  font: var(--ah-size-ui) / var(--ah-lh-ui, 1.45) var(--ah-font);
+}
+.at-toast {
+  position: fixed; z-index: 200; left: 50%; top: calc(var(--review-h, 0px) + 8px); transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+
+/* A surface: its review heading, note and state buttons (chrome). */
+.at-section { display: grid; gap: var(--ah-s3); min-width: 0; scroll-margin-top: calc(var(--review-h, 0px) + 12px); }
+.at-shead { display: grid; gap: 4px; padding-bottom: var(--ah-s2); border-bottom: 1px dashed var(--ah-line); }
+.at-h2 { margin: 0; font-size: var(--ah-size-h2, 18px); }
+.at-h3 { margin: var(--ah-s2) 0 0; font-size: var(--ah-size-title, 15px); }
+.at-note { margin: 0; color: var(--ah-muted); font-size: var(--ah-size-meta); }
+.at-states { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.at-states button {
+  padding: 3px 10px; border: 1px dashed var(--ah-line-strong); border-radius: 999px;
+  background: transparent; color: var(--ah-ink-2); font: 12px/1.4 var(--ah-font, system-ui); cursor: pointer;
+}
+.at-states button[aria-pressed="true"] { border-style: solid; border-color: var(--ah-ink-2); background: var(--ah-sunken); color: var(--ah-ink); font-weight: 600; }
+.at-states button:focus-visible { outline: 2px solid var(--ah-accent); outline-offset: 2px; }
+
+/* Production pieces placed outside their own page. */
+.at-ig { display: grid; gap: var(--ah-s4); }
+.at-pad { padding: 0 var(--ah-s5) var(--ah-s4); margin: 0; }
+.ig-acc code, .ig-rn code, .at-id, .at-ns { font: var(--ah-size-code, 12.5px) var(--ah-mono); }
+.at-ns { color: var(--ah-muted); font-weight: 400; margin-left: 4px; }
+.at-exc-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ah-s2); margin-top: var(--ah-s2); }
+.at-link { padding: 0; border: 0; background: none; color: var(--ah-accent-ink, var(--ah-accent)); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.at-link:focus-visible { outline: 2px solid var(--ah-accent); outline-offset: 2px; border-radius: 2px; }
+@container (max-width: 600px) {
+  .ig-acc { flex-wrap: wrap; }
+  .ig-acc > div { flex-basis: calc(100% - 48px); }
+}
+
+/* The grant under the card's header, one element per direction. */
+.at-grant { padding: 0 var(--ah-s5) var(--ah-s4); }
+.at-grant:empty { display: none; }
+/* 1 · Rinnakkain */
+.at-grant-side { display: grid; gap: var(--ah-s2); overflow-x: auto; }
+.at-grant-side table { width: 100%; border-collapse: collapse; font-size: var(--ah-size-meta); }
+.at-grant-side th, .at-grant-side td { padding: 5px 8px; border-top: 1px solid var(--ah-line-soft); text-align: left; vertical-align: top; }
+.at-grant-side thead th { border-top: 0; color: var(--ah-muted); font-weight: 500; }
+.at-grant-side tbody th { font-weight: 500; }
+.at-grant-side tbody th span { display: block; color: var(--ah-ink); }
+.at-grant-side tbody th code { color: var(--ah-muted); font: 11.5px var(--ah-mono); overflow-wrap: anywhere; }
+.at-grant-side tr[data-odd] { background: var(--ah-err-soft); }
+.at-yes, .at-unk { display: inline-flex; align-items: center; gap: 4px; color: var(--ah-muted); white-space: nowrap; }
+.at-yes svg, .at-unk svg { width: 13px; height: 13px; }
+.at-yes.on { color: var(--ah-ink); }
+.at-yes.odd { color: var(--ah-err); font-weight: 600; }
+.at-gnote { display: flex; gap: 6px; margin: 0; color: var(--ah-ink-2); font-size: var(--ah-size-meta); }
+.at-gnote svg { flex: none; width: 14px; height: 14px; margin-top: 2px; }
+/* 2 · Poikkeus */
+.at-grant[data-direction="1"] { display: grid; gap: var(--ah-s2); }
+.at-grant-list { margin: 0; }
+.at-scope-name { color: var(--ah-muted); margin-left: 6px; }
+/* 3 · Kyvyt */
+.at-abilities { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--ah-line-soft); border-radius: var(--ah-r-md); }
+.at-abilities li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--ah-s2); padding: 7px 10px; font-size: var(--ah-size-meta); }
+.at-abilities li + li { border-top: 1px solid var(--ah-line-soft); }
+.at-abilities li > svg { width: 15px; height: 15px; color: var(--ah-ink-2); flex: none; }
+.at-ab-name { flex: 1; min-width: 12em; color: var(--ah-ink); }
+.at-ab-state { display: inline-flex; align-items: center; gap: 4px; color: var(--ah-muted); white-space: nowrap; }
+.at-ab-state svg { width: 13px; height: 13px; }
+.at-abilities li[data-state="on"] .at-ab-state { color: var(--ah-ok); font-weight: 600; }
+.at-abilities li[data-state="extra"], .at-abilities li[data-state="missing"] { background: var(--ah-err-soft); }
+.at-abilities li[data-state="extra"] .at-ab-state, .at-abilities li[data-state="missing"] .at-ab-state { color: var(--ah-err); font-weight: 600; }
+.at-abilities .at-ab-note { color: var(--ah-ink-2); justify-content: space-between; }
+.at-abilities .at-ab-note span { flex: 1; min-width: 14em; }
+
+/* The connect dialog's content, in place instead of over the page. */
+.ah-modal.at-dlg { max-height: none; overflow: visible; margin: 0 auto; }
+.at-dlg .ah-dialog { border: 1px solid var(--ah-line); }
+@media (max-width: 600px) { .at-dlg .ah-dialog { padding: var(--ah-s4); } }
+.at-from { display: flex; align-items: center; gap: var(--ah-s2); }
+.at-rm { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ah-ink-2); }
+
+/* Bases */
+.at-bases-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ah-s2); padding: 0 var(--ah-s5) var(--ah-s3); }
+.at-baselist { margin: 0; padding: 0; list-style: none; }
+.at-base { display: flex; align-items: flex-start; gap: var(--ah-s3); padding: var(--ah-s3) var(--ah-s5); border-top: 1px solid var(--ah-line-soft); }
+.at-base > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.at-id { color: var(--ah-muted); overflow-wrap: anywhere; }
+.at-role { white-space: nowrap; }
+.at-base[data-revoked] .ig-rn { color: var(--ah-muted); text-decoration: line-through; }
+.at-base[data-revoked] .at-role { color: var(--ah-err); }
+.at-warnline, .at-dupnote { display: inline-flex; align-items: center; gap: 4px; }
+.at-warnline svg, .at-dupnote svg { width: 13px; height: 13px; flex: none; }
+.at-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ah-s2); padding: var(--ah-s3) var(--ah-s5); border-top: 1px solid var(--ah-line-soft); }
+.ig-st.at-pad { display: flex; gap: 6px; align-items: center; }
+@media (max-width: 600px) {
+  .at-base { flex-wrap: wrap; }
+  .at-role { flex-basis: 100%; padding-left: 40px; }
+}
+.at-client { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ah-s2); }
+.at-client code { font: var(--ah-size-code, 12.5px) var(--ah-mono); color: var(--ah-ink); overflow-wrap: anywhere; }
+
+/* The conversation and its question. */
+.at-convo {
+  display: grid; gap: var(--ah-s3); padding: var(--ah-s4) 0 0;
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-lg); background: var(--ah-bg); overflow: hidden;
+}
+.at-convo .ah-timeline { padding: 0 var(--ah-s4); }
+.at-convo .ah-permission-dock { padding-bottom: var(--ah-s4); }
+@media (max-width: 600px) { .at-convo .ah-timeline { padding: 0 var(--ah-s3); } .at-convo .ah-permission-dock { padding-bottom: 0; } }
+.at-after, .at-worker, .at-viewer { margin: 0 var(--ah-s4); }
+.at-convo .ah-feed .at-after, .at-convo .ah-feed .at-worker { margin: 0; }
+.at-worker ul { margin: 6px 0 0; padding-left: 18px; }
+.at-worker code { font: 11.5px var(--ah-mono); }
+.at-replay { display: flex; justify-content: center; padding-bottom: var(--ah-s4); }
+.at-viewer { margin-bottom: 0; }
+
+/* The multi-record preview inside the question (proposed slot). */
+.at-preview { margin-top: var(--ah-s1); font-size: var(--ah-size-meta); color: var(--ah-ink-2); }
+.at-preview s { color: var(--ah-muted); }
+.at-preview b { color: var(--ah-ink); font-weight: 600; }
+.at-pv-table { max-height: 15.5em; overflow: auto; border: 1px solid var(--ah-line-soft); border-radius: var(--ah-r-md); }
+.at-pv-table table { width: 100%; border-collapse: collapse; }
+.at-pv-table th, .at-pv-table td { padding: 4px 8px; text-align: left; border-top: 1px solid var(--ah-line-soft); white-space: nowrap; }
+.at-pv-table th[scope="row"] { font-weight: 500; color: var(--ah-ink); white-space: normal; min-width: 10em; }
+.at-pv-table thead th { position: sticky; top: 0; border-top: 0; background: var(--ah-surface); color: var(--ah-muted); font-weight: 500; }
+.at-pv-sum p, .at-pv-group p { margin: 0; }
+.at-pv-sum ul, .at-pv-group ul { margin: 4px 0; padding-left: 18px; }
+.at-pv-groups { display: grid; gap: var(--ah-s2); }
+.at-pv-group ul { columns: 2 14em; column-gap: var(--ah-s4); }
+
+/* Agent guide and Explain cards shown in place. */
+.at-explain-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--ah-s4); align-items: start; }
+@media (max-width: 800px) { .at-explain-grid { grid-template-columns: minmax(0, 1fr); } }
+.at-guide ol { margin: 0; padding: 0 var(--ah-s5) var(--ah-s4) calc(var(--ah-s5) + 18px); display: grid; gap: 6px; color: var(--ah-ink-2); font-size: var(--ah-size-meta); }
+.at-cards { display: grid; gap: var(--ah-s3); }
+.ah-explain-card.at-explain { position: static; width: auto; max-width: none; max-height: none; pointer-events: auto; }

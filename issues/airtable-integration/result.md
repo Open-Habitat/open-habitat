@@ -72,3 +72,88 @@ Approve the five decisions before building the transport. If native Pi
 OAuth/transport reuse cannot satisfy single-owner refresh without duplicating
 credentials, return with the demonstrated limitation rather than silently
 choosing a new token store or unguarded write path.
+
+## Kierros 1
+
+Kierros `2026-12-01-airtable-1`
+(`design-system/prototypes/rounds/2026-12-01-airtable-1/`). Yksi sivu näyttää
+kaikki kuusi [design.md](design.md):n §8 pintaa suunnitelman suositusten
+mukaan: virallinen MCP ja OAuth, Vain luku oletuksena ja erilliset tietue- ja
+rakennetasot, tietokannat valitaan Airtablessa, jokainen kirjoitus kysyy
+luvan ja taustatyöntekijä palauttaa ehdotuksen. Pinnat ovat Integraatiot-sivu
+korteineen, lupakysymys keskustelussa, yhdistämis- ja tasoikkuna,
+tietokantalista, ongelmatilat ja poisto sekä agentin taito ja
+Explain-kortit. Kunkin pinnan tilat vaihdetaan sen otsikon alta. Sivu on
+suomeksi ja englanniksi (Kieli), vaaleana ja tummana, työpöydällä ja
+puhelimessa. Tuotannon osat ovat mukana sellaisinaan (`GrantLimits`,
+`AgentWarning`, `ig-*`-kortit ja -ikkunat, `PermissionQuestion`,
+`PermissionLine`, keskustelun viestit, Explain-kortin tyyli).
+
+Valitsimen akseli on, kuinka paljon totuudesta kirjoitetaan auki. Akseli
+koskee kahta suunnitelman auki jättämää elementtiä: kuinka kortti näyttää
+pyydetyn ja myönnetyn eron ja kuinka kysymys näyttää usean tietueen muutoksen.
+Elementit ovat toisistaan riippumattomia, joten niistä voi valita eri
+suunnat.
+
+1. **Rinnakkain**: kortti näyttää kaikki kuusi Airtable-oikeutta pyydettynä ja myönnettynä rinnakkain; usean tietueen kysymys on taulukko tietueista ja muuttuvista kentistä.
+2. **Poikkeus**: kortti näyttää vain agentin tason ja varoittaa vain, kun Airtablen myöntö poikkeaa pyydetystä; oikeudet ovat avattavan takana. Kysymys on yhteenvetolause, kolme esimerkkiä ja Näytä kaikki.
+3. **Kyvyt**: kortti listaa kolme kykyä (lukea, muokata tietueita, muuttaa rakennetta) ja kunkin tilan (Käytössä, Ei pyydetty, Myönnetty mutta ei käytössä, Pyydetty mutta ei myönnetty, Ei tiedossa); kysymys ryhmittelee tietueet sen mukaan, minkä muutoksen ne saavat.
+
+**Suositus:** kortille *Kyvyt* ja kysymykselle *Poikkeus*. Kyvyt kertoo
+saman kuin Rinnakkain kolmella rivillä kuuden sijaan ja ihmisen sanoin, ja
+se näyttää eron myös silloin, kun kaikki on kunnossa. Poikkeus-kortti
+piilottaa yhtäläisyyden niin hyvin, että Laajempi kuin pyydetty -tilan
+näkee vain varoituksesta. Kysymyksessä Poikkeus sopii keskustelun kapeaan
+kenttään ja puhelimen alapaneeliin, ja koko lista aukeaa yhdellä
+painalluksella. Taulukko vie puhelimessa näkymän, ja ryhmittely auttaa vain,
+kun muutoksia on useampaa lajia.
+
+Kysymykset Jarille:
+
+1. Kumpi korttiesitys: Rinnakkain, Poikkeus vai Kyvyt?
+2. Kumpi usean tietueen kysymys: taulukko, yhteenveto vai ryhmittely?
+3. Kun Airtable myöntää enemmän kuin pyydettiin, riittääkö varoitus ja
+   Muuta Airtablessa, vai pitäisikö yhteys jättää kokonaan tallentamatta?
+   Prototyyppi tallentaa yhteyden ja antaa agentille vain pyydetyt työkalut.
+4. Saako kysymyksen tuotantokomponentti tyypitetyn kohdelistan (tietueet,
+   kentät, vanha ja uusi arvo)? Tämä on muutos `contracts/v1/`:n
+   kysymysskeemaan (`question_kind` permission). Ilman sitä esikatselu
+   jää teknisen kutsun JSONiin.
+
+### Mitä näkymä olettaa hostilta
+
+- Havaitut oikeudet luetaan natiivista OAuth-vastauksesta (tai `whoami`sta).
+  Kun niitä ei saada, kortti näyttää *Ei tiedossa*, ei Vain luku.
+- Airtable-käyttäjätunniste (`usr…`) näytetään vain, jos se saatiin natiivin
+  kuljetuksen kautta. Sähköpostia ei pyydetä.
+- Tietokantalista haetaan pyydettäessä ja sivuittain, ja jokaisella rivillä
+  on oma rooli (`permissionLevel`). Interface-only-tietokanta tunnistetaan.
+- Lupakysymys saa kohteet valmiiksi selvitettyinä. Usean tietueen esikatselu
+  vaatii skeemaan tyypitetyn kohdelistan (kysymys 4).
+- Kirjoituksen tulos erottelee vahvistetut, epäonnistuneet ja tuntemattomat
+  tietueet.
+
+### Päätökset myöhempää tarkistusta varten
+
+| Mitä | Vaihtoehdot | Miksi näin |
+| --- | --- | --- |
+| Airtablen merkki on kirjaintiili `At` sävyllä 3 | Airtablen oma logo; `A` kuten Atlassian | Tuotteen kaikki palvelut ovat kirjaintiiliä, ja `A` on jo Atlassianilla |
+| Yhteyden nimi `air1`, alla Airtable-käyttäjätunniste | Sähköposti; vapaa nimi | Suunnitelma kieltää arvatun identiteetin ja sähköpostin pyytämisen pelkän näytön vuoksi |
+| Kortissa erilliset rivit Tietueet (`air1-records`), Rakenne (`air1-schema`) ja Tietokannat | Yksi palvelurivi | Suunnitelman kaksi nimiavaruutta näkyvät samoin kuin Microsoftin palvelurivit |
+| Tietokantalista on oma kortti, johon kortin Näytä vie | Avautuu kortin sisään; oma ikkuna | Lista on havainto eikä asetus. Erillisenä se ei näytä valintaruuduilta |
+| Ikkunassa näkyy tuotannon `AgentWarning`, jonka teksti puhuu postista ja kalentereista | Airtable-kohtainen teksti | Tuotannon komponenttia ei muutettu. Toteutuksessa tarvitaan palvelukohtainen lause tietueista ja automaatioista |
+| Lupakysymyksen tilirivi on `Airtable-tilillä air1 · Projektit`, ja kuvake on tuotannon postikuvake | Palvelukohtainen kuvake | Tuotannon komponentti sellaisenaan. Kuvake palvelun mukaan on pieni toteutusmuutos |
+| Organisaation hyväksynnässä näytetään julkinen asiakastunnus ja kopiointi | Ohjelinkki ylläpitäjälle | Suunnitelma §2 |
+| Tuntematon tulos raportoi määrät (10 varmasti, 2 tuntematon) eikä tarjoa Yritä uudelleen -painiketta | Uudelleenyritys | Suunnitelma kieltää automaattisen uusinnan; agentti tarkistaa ensin |
+| Katsoja näkee kysymyksen estettynä tuotannon `available=false`-tilassa | Kysymys piilotettuna | Tuotannon nykyinen käytös; vain omistaja vastaa |
+
+### Tarkistus ja evidenssi
+
+- `node design-system/prototypes/build-round.mjs rounds/2026-12-01-airtable-1`
+  rakentaa `design-system/prototypes/dist/2026-12-01-airtable-1/offline.html`:n
+  (ei versionhallinnassa).
+- `check-round.mjs` meni läpi: 48 kuvaa, kolme suuntaa, vaalea ja tumma,
+  1440 ja 390 pikseliä, konsoli puhdas, ei vaakavieritystä. Kuvat ovat
+  hakemistossa `/var/tmp/agent-keep/airtable-integration/round-1-checks/`.
+- Tuotantokoodia ei muutettu. Oikeaa Airtable-tiliä tai kirjautumista ei
+  käytetty; kaikki tieto on synteettistä.
