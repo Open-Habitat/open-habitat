@@ -223,7 +223,17 @@ test("@site-defaults the administrator sees the sign-in receipt on the person's 
   await admin.getByRole("link").nth(0).click();
   await expect(admin).not.toHaveURL(/fixture\/provider/);
   await admin.goto("/settings/users");
+  // The row counts what was not handed over; its names open on demand.
+  await admin
+    .getByRole("button")
+    .and(admin.getByTestId("access-open-43"))
+    .click();
   const receipt = admin.getByTestId("access-onboarding-43");
+  await expect(receipt.locator("code")).toHaveCount(0);
+  await admin
+    .getByRole("button")
+    .and(admin.getByTestId("access-repos-count-43"))
+    .click();
   // The unreadable default is the one named; the handed-over ones are only
   // counted.
   await expect(receipt.locator('[data-outcome="no_access"] code')).toHaveText([

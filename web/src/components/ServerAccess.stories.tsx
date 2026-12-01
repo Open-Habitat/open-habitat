@@ -320,9 +320,10 @@ export const Phone: Story = {
   globals: { viewport: { value: "mobile1" } },
 };
 
-/** Removing a person (ADR 0037): Poista henkilö beside Poista pääsy, a
- * scheduled removal with its date and Peru poisto, and a removal held with
- * its reason. Open Poista henkilö on maija-esim for the dialog. */
+/** Removing a person (ADR 0037): a scheduled removal with its date and Peru
+ * poisto, and a removal held with its reason. Open maija-esim and press
+ * Poista… for the dialog that asks whether only the access or the whole
+ * person goes. */
 export const PersonRemoval: Story = {
   args: {
     onRemovePerson: () => {},
@@ -376,4 +377,123 @@ export const PersonRemoval: Story = {
       ],
     },
   },
+};
+
+// Eleven people, as on a site that has grown (users-access-page-layout):
+// the signed-in operator's own row, two named administrators, users (one
+// through a team, one whose onboarding met nine repositories it had no
+// access to, with long names), four allowed who have not signed in, and one
+// whose access was removed. Every row is equally low; open one for its
+// details and actions.
+const repo = (name: string) => `northstar-demo-tutkimus/${name}`;
+const many: AccessEntry[] = [
+  { ...entries[0], login_hint: "kaisa-virtanen-admin" },
+  {
+    id: "51234020",
+    source: "site_admin",
+    state: "joined",
+    username: "mikko",
+    login_hint: "mikko",
+    at: "2026-10-02T08:00:00Z",
+    last_seen: "2026-11-30T08:00:00Z",
+    administrator: true,
+    denied: false,
+    administrator_role: {
+      source: "site_admin",
+      state: "granted",
+      actor: "51234000",
+      at: "2026-11-12T08:00:00Z",
+    },
+  },
+  {
+    id: "51234021",
+    source: "site_admin",
+    state: "joined",
+    username: "sanna",
+    login_hint: "sanna-lehtinen-dev",
+    at: "2026-10-05T08:00:00Z",
+    last_seen: "2026-11-28T08:00:00Z",
+    administrator: true,
+    denied: false,
+    administrator_role: {
+      source: "site_admin",
+      state: "granted",
+      actor: "51234000",
+      at: "2026-11-03T08:00:00Z",
+    },
+  },
+  {
+    id: "51234022",
+    source: "site_admin",
+    state: "joined",
+    username: "jukkapekka",
+    login_hint: "jukka-pekka-hamalainen",
+    at: "2026-11-18T08:00:00Z",
+    last_seen: "2026-11-30T08:00:00Z",
+    administrator: false,
+    denied: false,
+    onboarding: {
+      at: "2026-11-20T08:00:00Z",
+      mode: "auto",
+      ai_key: "seeded",
+      defaults: [
+        { repository: "northstar-demo/handbook", outcome: "queued" },
+        { repository: "northstar-demo/site", outcome: "queued" },
+        ...[
+          "tuulimallin-kalibrointi-ja-validointi",
+          "sensoriverkon-laiteohjelmisto",
+          "asiakasportaali-taustapalvelu",
+          "asiakasportaali-kayttoliittyma",
+          "sisainen-laskutus-ja-raportointi",
+          "infrastruktuuri-terraform-moduulit",
+          "vanha-mittausdata-arkisto-2019-2022",
+          "mittausaseman-huoltokirja",
+        ].map((n) => ({ repository: repo(n), outcome: "no_access" as const })),
+        { repository: repo("ennustemallit"), outcome: "check_failed" },
+      ],
+    },
+  },
+  {
+    id: "51234023",
+    source: "team",
+    state: "joined",
+    username: "tuomas",
+    login_hint: "tuomas-k",
+    at: "2026-11-10T08:00:00Z",
+    last_seen: "2026-11-29T08:00:00Z",
+    administrator: false,
+    denied: false,
+    team_state: "member",
+    teams: [team],
+  },
+  ...["eeva-maria-korhonen-lab", "ottoh", "kirsi-aaltonen", "v-nieminen"].map(
+    (login, i): AccessEntry => ({
+      id: `5123403${i}`,
+      source: "site_admin",
+      state: "allowed",
+      login_hint: login,
+      at: `2026-11-2${i}T08:00:00Z`,
+      administrator: false,
+      denied: false,
+    }),
+  ),
+  { ...entries[3] },
+  { ...entries[1] },
+];
+const manyArgs = {
+  self: "51234000",
+  onRemovePerson: () => {},
+  onCancelRemoval: () => {},
+  homeSize: {
+    "51234000": "6,1 GiB",
+    "51234022": "840 MiB",
+    "51234004": "5,0 GiB",
+  },
+  view: { ...teamView, entries: many },
+  onAddTeam: async () => ({ kind: "changed" as const }),
+};
+export const ManyPeople: Story = { args: manyArgs };
+export const ManyPeoplePhone: Story = {
+  args: manyArgs,
+  globals: { viewport: { value: "mobile1" } },
 };

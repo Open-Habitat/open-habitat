@@ -49,7 +49,8 @@ it("keeps a change whose reply was lost uncertain until the list is read again, 
     ]);
   });
   render(<ServerAccessSettings csrf="csrf" />);
-  fireEvent.click(await screen.findByTestId("access-remove-43"));
+  fireEvent.click(await screen.findByTestId("access-open-43"));
+  fireEvent.click(screen.getByTestId("access-remove-43"));
   fireEvent.click(screen.getByTestId("access-remove-confirm"));
   const row = () => screen.getByTestId("access-row-43");
   await waitFor(() => expect(row().dataset.pending).toBe("uncertain"));
@@ -76,7 +77,8 @@ it("settles a confirmed restore from the reply and shows a refusal on the row", 
     return list([{ ...bob, state: "withdrawn", denied: true }]);
   });
   render(<ServerAccessSettings csrf="csrf" />);
-  fireEvent.click(await screen.findByTestId("access-restore-43"));
+  fireEvent.click(await screen.findByTestId("access-open-43"));
+  fireEvent.click(screen.getByTestId("access-restore-43"));
   const row = () => screen.getByTestId("access-row-43");
   await waitFor(() => expect(row().dataset.state).toBe("joined"));
   expect(row().dataset.pending).toBeUndefined();
@@ -123,11 +125,13 @@ it("does not let a list read that a change overtook undo the change", async () =
   });
   render(<ServerAccessSettings csrf="csrf" />);
   const row = (id: string) => screen.getByTestId(`access-row-${id}`);
-  fireEvent.click(await screen.findByTestId("access-remove-43"));
+  fireEvent.click(await screen.findByTestId("access-open-43"));
+  fireEvent.click(screen.getByTestId("access-remove-43"));
   fireEvent.click(screen.getByTestId("access-remove-confirm"));
   await waitFor(() => expect(row("43").dataset.pending).toBe("uncertain"));
   fireEvent.click(screen.getByTestId("access-refresh-43"));
   await waitFor(() => expect(holdRead).toBeDefined());
+  fireEvent.click(screen.getByTestId("access-open-44"));
   fireEvent.click(screen.getByTestId("access-remove-44"));
   fireEvent.click(screen.getByTestId("access-remove-confirm"));
   await waitFor(() => expect(row("44").dataset.state).toBe("withdrawn"));

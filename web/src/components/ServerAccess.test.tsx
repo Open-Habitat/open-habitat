@@ -86,20 +86,39 @@ function setup(props: Partial<Parameters<typeof ServerAccess>[0]> = {}) {
 }
 const row = (id: string) => screen.getByTestId(`access-row-${id}`);
 const button = (id: string) => screen.queryByTestId(id);
+/** Opens a row's details and actions in place (one row at a time). */
+const openRow = (id: string) => {
+  const head = screen.getByTestId(`access-open-${id}`);
+  if (head.getAttribute("aria-expanded") !== "true") fireEvent.click(head);
+};
+/** The test ids of an opened row's actions, in their order. */
+const actions = (id: string) => {
+  openRow(id);
+  const group = screen.queryByTestId(`access-actions-${id}`);
+  return group
+    ? [...group.querySelectorAll("button")].map((b) => b.dataset.testid)
+    : [];
+};
 
 it("shows each stage and offers only the action that stage allows", () => {
   setup();
   expect(
     ["42", "43", "44", "45", "46"].map((id) => row(id).dataset.state),
   ).toEqual(["joined", "joined", "allowed", "withdrawn", "unfinished"]);
-  // Root's site.json entries, administrators included, are not removable.
-  expect(within(row("42")).queryByRole("button")).toBeNull();
-  expect(button("access-remove-43")).toBeTruthy();
-  expect(button("access-remove-44")).toBeTruthy();
-  expect(button("access-restore-45")).toBeTruthy();
-  expect(button("access-remove-45")).toBeNull();
+  // Every row is closed until opened: no action shows on the list.
+  expect(screen.queryAllByTestId(/^access-actions-/)).toEqual([]);
+  // Root's site.json entries, administrators included, are not removable;
+  // the opened row says where their access comes from.
+  expect(actions("42")).toEqual([]);
+  expect(screen.getByTestId("access-note-42")).toBeTruthy();
+  expect(actions("43")).toEqual(["access-remove-43"]);
+  expect(actions("44")).toEqual(["access-remove-44"]);
+  // Without person removal a withdrawn row has only restore.
+  expect(actions("45")).toEqual(["access-restore-45"]);
   // An unconfirmed withdrawal can be sent again.
-  expect(button("access-remove-46")).toBeTruthy();
+  expect(actions("46")).toEqual(["access-remove-46"]);
+  // Only one row is open at a time.
+  expect(screen.getAllByTestId(/^access-body-/)).toHaveLength(1);
   // The administrator role is read-only here.
   expect(screen.queryByTestId("account-role-toggle")).toBeNull();
 });
@@ -342,12 +361,141 @@ it("drops a lookup answer that arrives after the login changed", async () => {
 
 it("confirms a removal before sending it", () => {
   const calls = setup();
+  openRow("43");
   fireEvent.click(screen.getByTestId("access-remove-43"));
   expect(calls.onRemove).not.toHaveBeenCalled();
+  // Without person removal there is nothing to choose.
+  expect(screen.queryByTestId("access-remove-what")).toBeNull();
   fireEvent.click(screen.getByTestId("access-remove-confirm"));
   expect(calls.onRemove).toHaveBeenCalledWith(
     expect.objectContaining({ id: "43" }),
   );
+});
+
+const radio = (dialog: HTMLElement, value: string) => {
+  const input = dialog.querySelector<HTMLInputElement>(
+    `input[type=radio][value="${value}"]`,
+  );
+  if (!input) throw new Error(`no ${value} choice`);
+  return input;
+};
+
+it("one Poista… removes only the access by default, the same operation as before", () => {
+  const onRemovePerson = vi.fn();
+  const calls = setup({ onRemovePerson });
+  openRow("43");
+  fireEvent.click(screen.getByTestId("access-remove-43"));
+  const dialog = screen.getByTestId("access-remove-dialog");
+  expect(radio(dialog, "access").checked).toBe(true);
+  expect(radio(dialog, "person").checked).toBe(false);
+  // Only access asks for no typed login.
+  expect(screen.queryByTestId("access-remove-person-login")).toBeNull();
+  fireEvent.click(screen.getByTestId("access-remove-confirm"));
+  expect(calls.onRemove).toHaveBeenCalledTimes(1);
+  expect(calls.onRemove).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "43" }),
+  );
+  expect(onRemovePerson).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("access-remove-dialog")).toBeNull();
+});
+
+it("one Poista… removes the whole person only after their login is typed, with the timing chosen", () => {
+  const onRemovePerson = vi.fn();
+  const calls = setup({ onRemovePerson, homeSize: { "43": "9,69 GiB" } });
+  openRow("43");
+  fireEvent.click(screen.getByTestId("access-remove-43"));
+  const dialog = screen.getByTestId("access-remove-dialog");
+  fireEvent.click(radio(dialog, "person"));
+  expect(dialog.dataset.what).toBe("person");
+  expect(screen.getByTestId("access-remove-person-home").textContent).toContain(
+    "9,69 GiB",
+  );
+  // Nothing from the home is named: no workspaces, accounts or files.
+  expect(dialog.textContent).not.toContain("bob/");
+  const confirm = screen.getByTestId("access-remove-confirm");
+  expect(confirm.hasAttribute("disabled")).toBe(true);
+  fireEvent.change(screen.getByTestId("access-remove-person-login"), {
+    target: { value: "carol" },
+  });
+  expect(confirm.hasAttribute("disabled")).toBe(true);
+  fireEvent.change(screen.getByTestId("access-remove-person-login"), {
+    target: { value: "@BOB" },
+  });
+  expect(confirm.hasAttribute("disabled")).toBe(false);
+  fireEvent.click(radio(dialog, "now"));
+  fireEvent.click(confirm);
+  expect(onRemovePerson).toHaveBeenCalledTimes(1);
+  expect(onRemovePerson).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "43" }),
+    "now",
+    "bob",
+  );
+  expect(calls.onRemove).not.toHaveBeenCalled();
+});
+
+it("offers in Poista… only what the row's state allows", () => {
+  const onRemovePerson = vi.fn();
+  const calls = setup({
+    onRemovePerson,
+    self: "46",
+    view: {
+      ...base,
+      entries: [
+        ...entries,
+        // An administrator from site.json: access stays theirs to keep, but
+        // the admission is the administrator's to withdraw.
+        {
+          id: "49",
+          source: "site_admin",
+          state: "joined",
+          username: "gus",
+          login_hint: "gus",
+          administrator: true,
+          denied: false,
+          administrator_role: { source: "operator", state: "granted" },
+        },
+      ],
+    },
+  });
+  // Not yet signed in: only the admission goes, nothing to choose.
+  openRow("44");
+  fireEvent.click(screen.getByTestId("access-remove-44"));
+  expect(screen.queryByTestId("access-remove-what")).toBeNull();
+  expect(screen.queryByTestId("access-remove-person-login")).toBeNull();
+  fireEvent.click(screen.getByTestId("access-remove-confirm"));
+  expect(calls.onRemove).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: "44" }),
+  );
+  // Withdrawn: only the person is left to remove, grace period by default.
+  expect(actions("45")).toEqual(["access-restore-45", "access-remove-45"]);
+  fireEvent.click(screen.getByTestId("access-remove-45"));
+  expect(screen.queryByTestId("access-remove-what")).toBeNull();
+  expect(screen.getByTestId("access-remove-dialog").dataset.what).toBe(
+    "person",
+  );
+  fireEvent.change(screen.getByTestId("access-remove-person-login"), {
+    target: { value: "dave" },
+  });
+  fireEvent.click(screen.getByTestId("access-remove-confirm"));
+  expect(onRemovePerson).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: "45" }),
+    "grace",
+    "dave",
+  );
+  // site.json's administrator: only the access.
+  openRow("49");
+  fireEvent.click(screen.getByTestId("access-remove-49"));
+  expect(screen.queryByTestId("access-remove-what")).toBeNull();
+  expect(screen.getByTestId("access-remove-dialog").dataset.what).toBe(
+    "access",
+  );
+  fireEvent.click(screen.getByTestId("access-remove-confirm"));
+  // The signed-in administrator's own row has no actions and says so.
+  expect(row("46").dataset.self).toBeDefined();
+  expect(actions("46")).toEqual([]);
+  expect(screen.getByTestId("access-note-46")).toBeTruthy();
+  expect(onRemovePerson).toHaveBeenCalledTimes(1);
+  expect(calls.onRemove).toHaveBeenCalledTimes(2);
 });
 
 it("names an admitted person administrator after confirming, and revokes only a designation", () => {
@@ -378,9 +526,11 @@ it("names an admitted person administrator after confirming, and revokes only a 
   });
   // site.json's administrator has no role control; a withdrawal still in
   // doubt is no time to change a role.
-  expect(within(row("42")).queryByRole("button")).toBeNull();
-  expect(button("access-role-46")).toBeNull();
-  // Carol has not signed in: she can be named all the same.
+  expect(actions("42")).toEqual([]);
+  expect(actions("46")).not.toContain("access-role-46");
+  // Carol has not signed in: she can be named all the same, and the role
+  // comes before removal.
+  expect(actions("44")).toEqual(["access-role-44", "access-remove-44"]);
   fireEvent.click(screen.getByTestId("access-role-44"));
   expect(onRole).not.toHaveBeenCalled();
   fireEvent.click(screen.getByTestId("access-grant-confirm"));
@@ -389,6 +539,7 @@ it("names an admitted person administrator after confirming, and revokes only a 
     true,
   );
   // A designated role is revocable even after the person's access ended.
+  openRow("45");
   fireEvent.click(screen.getByTestId("access-role-45"));
   expect(onRole).toHaveBeenLastCalledWith(
     expect.objectContaining({ id: "45" }),
@@ -419,8 +570,7 @@ it("shows a pending designation, and one whose admission is gone", () => {
   });
   expect(row("44").dataset.admin).toBe("pending");
   expect(row("48").dataset.state).toBe("withdrawn");
-  expect(button("access-role-48")).toBeTruthy();
-  expect(button("access-remove-48")).toBeNull();
+  expect(actions("48")).toEqual(["access-role-48"]);
 });
 
 it("marks a waiting change and an uncertain one, and shows a new id before the broker lists it", () => {
@@ -432,11 +582,13 @@ it("marks a waiting change and an uncertain one, and shows a new id before the b
     },
   });
   expect(row("43").dataset.pending).toBe("remove");
+  openRow("43");
   expect(button("access-remove-43")).toHaveProperty("disabled", true);
   expect(row("47").dataset.pending).toBe("add");
   expect(row("47").textContent).toContain("frank");
   expect(row("44").dataset.pending).toBe("uncertain");
-  expect(button("access-remove-44")).toBeNull();
+  // The uncertain row's Päivitä is on the row itself, not behind opening it.
+  expect(actions("44")).toEqual([]);
   fireEvent.click(screen.getByTestId("access-refresh-44"));
   expect(calls.onRefresh).toHaveBeenCalled();
 });
@@ -448,7 +600,9 @@ it("disables adding and restoring while root's runtime switch is off, but keeps 
     true,
   );
   expect(screen.getByTestId("access-check").dataset.kind).toBe("disabled");
+  openRow("45");
   expect(button("access-restore-45")).toHaveProperty("disabled", true);
+  openRow("43");
   expect(button("access-remove-43")).toHaveProperty("disabled", false);
 });
 
@@ -456,8 +610,15 @@ it("in open mode says so and offers neither adding nor removal", () => {
   setup({ view: { ...base, mode: "any" } });
   expect(screen.getByTestId("access-open")).toBeTruthy();
   expect(screen.queryByTestId("access-login-input")).toBeNull();
-  for (const b of screen.queryAllByTestId(/^access-(remove|restore)-/))
-    expect(b).toHaveProperty("disabled", true);
+  let seen = 0;
+  for (const id of ["43", "44", "45", "46"]) {
+    openRow(id);
+    for (const b of screen.queryAllByTestId(/^access-(remove|restore)-\d/)) {
+      seen++;
+      expect(b).toHaveProperty("disabled", true);
+    }
+  }
+  expect(seen).toBe(4);
 });
 
 it("names only the defaults a sign-in did not hand over", () => {
@@ -479,7 +640,15 @@ it("names only the defaults a sign-in did not hand over", () => {
       entries: entries.map((e) => (e.id === "43" ? { ...e, onboarding } : e)),
     },
   });
+  // The row counts what is missing; the names wait until asked for.
+  expect(screen.getByTestId("access-line-43").textContent).toContain("3");
+  openRow("43");
   const receipt = screen.getByTestId("access-onboarding-43");
+  expect(receipt.querySelector("code")).toBeNull();
+  const count = screen.getByTestId("access-repos-count-43");
+  expect(count.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(count);
+  expect(count.getAttribute("aria-expanded")).toBe("true");
   const named = (outcome: string) =>
     [...receipt.querySelectorAll(`[data-outcome="${outcome}"] code`)].map(
       (c) => c.textContent,
@@ -493,7 +662,11 @@ it("names only the defaults a sign-in did not hand over", () => {
   expect(receipt.textContent).not.toContain("acme/docs");
   expect(receipt.querySelector('[data-outcome^="ai_"]')).toBeNull();
   // A person who joined without a receipt shows none.
+  openRow("42");
   expect(screen.queryByTestId("access-onboarding-42")).toBeNull();
+  expect(screen.getByTestId("access-line-42").textContent).not.toMatch(
+    /oletusrepo/,
+  );
 });
 
 it("names a site key copy the site gave, and whether it is an earlier key", () => {
@@ -522,6 +695,7 @@ it("names a site key copy the site gave, and whether it is an earlier key", () =
       onRefresh={vi.fn()}
     />,
   );
+  openRow("43");
   expect(screen.getByTestId("access-ai-given-43").textContent).toBe(
     "AI-avain annettu 21.10. (aiempi avain)",
   );
@@ -589,10 +763,12 @@ teamView.entries = teamView.entries.map((e) =>
 
 it("shows each row's reasons as chips once a team is a source", () => {
   setup({ view: teamView });
-  const chips = (id: string) =>
-    [...screen.getByTestId(`access-reasons-${id}`).children].map(
+  const chips = (id: string) => {
+    openRow(id);
+    return [...screen.getByTestId(`access-reasons-${id}`).children].map(
       (c) => `${(c as HTMLElement).dataset.kind}:${c.textContent}`,
     );
+  };
   expect(chips("42")).toEqual(["server:palvelimen asetukset"]);
   expect(chips("43")).toEqual([
     "individual:henkilönä",
@@ -605,14 +781,15 @@ it("shows each row's reasons as chips once a team is a source", () => {
   ]);
   // A team member can still be removed at once; a leaver is let back in
   // one by one.
-  expect(button("access-remove-61")).toBeTruthy();
+  expect(actions("61")).toEqual(["access-remove-61"]);
   expect(row("62").dataset.state).toBe("withdrawn");
-  expect(button("access-allow-62")).toBeTruthy();
-  expect(button("access-allow-63")).toBeTruthy();
+  expect(actions("62")).toEqual(["access-allow-62"]);
+  expect(actions("63")).toEqual(["access-allow-63"]);
 });
 
 it("lists no chips on a site without teams", () => {
   setup();
+  openRow("42");
   expect(screen.queryByTestId("access-reasons-42")).toBeNull();
 });
 
@@ -691,37 +868,6 @@ it("detaches a team after confirming what ends", () => {
   expect(onRemoveTeam).toHaveBeenCalledWith(teamView.teams[0]);
 });
 
-it("removes a person only after their login is typed, with the timing chosen", () => {
-  const onRemovePerson = vi.fn();
-  setup({ onRemovePerson, homeSize: { "43": "9,69 GiB" } });
-  // Root's people and administrators have no removal; an account does.
-  expect(button("access-remove-person-42")).toBeNull();
-  expect(button("access-remove-person-44")).toBeNull();
-  expect(button("access-remove-person-45")).toBeTruthy();
-  fireEvent.click(screen.getByTestId("access-remove-person-43"));
-  const dialog = screen.getByTestId("access-remove-person-dialog");
-  expect(dialog.textContent).toContain("9,69 GiB");
-  // Nothing from the home is named: no workspaces, accounts or files.
-  expect(dialog.textContent).not.toContain("bob/");
-  const confirm = screen.getByTestId("access-remove-person-confirm");
-  expect(confirm.hasAttribute("disabled")).toBe(true);
-  fireEvent.change(screen.getByTestId("access-remove-person-login"), {
-    target: { value: "carol" },
-  });
-  expect(confirm.hasAttribute("disabled")).toBe(true);
-  fireEvent.change(screen.getByTestId("access-remove-person-login"), {
-    target: { value: "@BOB" },
-  });
-  expect(confirm.hasAttribute("disabled")).toBe(false);
-  fireEvent.click(within(dialog).getByRole("radio", { name: /^(Heti|Now)/ }));
-  fireEvent.click(screen.getByTestId("access-remove-person-confirm"));
-  expect(onRemovePerson).toHaveBeenCalledWith(
-    expect.objectContaining({ id: "43" }),
-    "now",
-    "bob",
-  );
-});
-
 it("shows a scheduled removal with its date and Undo, and a held one with its reason", () => {
   const onCancelRemoval = vi.fn();
   setup({
@@ -761,15 +907,15 @@ it("shows a scheduled removal with its date and Undo, and a held one with its re
   expect(screen.getByTestId("access-state-45").textContent).toMatch(
     /5\.12\.|12\/5|5\/12/,
   );
+  // Undo is the only action on a scheduled removal.
+  expect(actions("45")).toEqual(["access-cancel-removal-45"]);
   expect(screen.getByTestId("access-services-45").textContent).toMatch(/1.*2/);
-  expect(button("access-restore-45")).toBeNull();
-  expect(button("access-remove-person-45")).toBeNull();
   fireEvent.click(screen.getByTestId("access-cancel-removal-45"));
   expect(onCancelRemoval).toHaveBeenCalledWith(
     expect.objectContaining({ id: "45" }),
   );
   // Once deletion has begun there is no undo; the hold says why.
-  expect(button("access-cancel-removal-43")).toBeNull();
+  expect(actions("43")).toEqual([]);
   expect(screen.getByTestId("access-removal-reason-43").dataset.reason).toBe(
     "files_remain",
   );

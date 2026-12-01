@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { catalog } from "../i18n";
+import { catalog, plural } from "../i18n";
 
 // Settings › Käyttäjät ja pääsy (components/ServerAccess.tsx,
 // app/ServerAccessSettings.tsx, app/serverAccess.ts).
@@ -24,16 +24,18 @@ const fi = {
   notSignedIn: "Ei vielä kirjautunut",
   admin: "Ylläpitäjä",
   user: "Käyttäjä",
-  unix: "Unix:",
   allowedOn: (day: string) => `Sallittu ${day}`,
   lastSeen: (day: string) => `Viimeksi ${day}`,
   adminFromServer: "Ylläpitäjä palvelimen asetuksista",
-  named: "Nimetty ylläpitäjäksi",
+  namedOn: (day: string) =>
+    `Nimetty ylläpitäjäksi ${day}, voimassa ensimmäisestä kirjautumisesta`,
+  adminSince: (day: string) => `Ylläpitäjä ${day} alkaen`,
+  you: "Sinä",
   removedOn: (day: string) => `Poistettu ${day}`,
   left: {
-    no_access: "ei pääsyä",
-    check_failed: "ei tarkistettu",
-    unknown: "ei vastausta",
+    no_access: "Ei pääsyä",
+    check_failed: "Ei tarkistettu",
+    unknown: "Ei vastausta",
   } as Record<string, string>,
   aiKey: {
     seeded: "AI-avain annettu",
@@ -43,13 +45,29 @@ const fi = {
   } as Record<string, string>,
   defaults: (done: number, total: number, preselected: boolean) =>
     `${done}/${total} oletusrepoa${preselected ? " tarjolla" : ""}`,
-  onboarding: (day: string) => `Käyttöönotto ${day}`,
+  missingRepos: (n: number) =>
+    `${n} ${plural("fi", n, { one: "oletusrepo puuttuu", other: "oletusrepoa puuttuu" })}`,
+  dName: "Nimi",
+  dGithub: "GitHub",
+  dUnix: "Unix-tili",
+  dRole: "Rooli",
+  dAccess: "Pääsy",
+  dLastSeen: "Viimeksi",
+  dOnboarding: "Käyttöönotto",
+  dAiKey: "AI-avain",
+  dHome: "Kotihakemisto",
   refresh: "Päivitä",
   fromServer: "Palvelimen asetuksista",
   restore: "Palauta pääsy",
-  removeNamed: (who: string) => `Poista ${who}`,
+  restoreNamed: (who: string) => `Palauta ${who} pääsy`,
+  removeNamed: (who: string) => `Poista ${who}…`,
+  removeEllipsis: "Poista…",
   removeAccess: "Poista pääsy",
-  remove: "Poista",
+  removeAllowed: "Poista sallituista",
+  actionsNamed: (who: string) => `Henkilön ${who} toiminnot`,
+  selfNote: "Oma tilisi. Omaa pääsyäsi tai rooliasi ei muuteta täältä.",
+  operatorNote:
+    "Pääsy tulee palvelimen asetuksista, eikä sitä poisteta täältä.",
   revokeNamed: (who: string) => `Poista ${who} ylläpitäjyys`,
   revoke: "Poista ylläpitäjyys",
   grantNamed: (who: string) => `Tee ${who} ylläpitäjäksi`,
@@ -105,7 +123,7 @@ const fi = {
   detachNamed: (name: string) => `Irrota tiimi ${name}`,
   detachQuestion: (name: string) => `Irrota ${name}?`,
   detachEnds:
-    "Tiimin kautta tulleiden pääsy päättyy heidän seuraavalla kirjautumisellaan. Avoimet istunnot jatkuvat; Poista pääsy päättää ne heti.",
+    "Tiimin kautta tulleiden pääsy päättyy heidän seuraavalla kirjautumisellaan. Avoimet istunnot jatkuvat; henkilön Poista… › Vain pääsy päättää ne heti.",
   detachKeeps:
     "Henkilönä sallitut pitävät pääsynsä. Unix-tilit ja tiedostot jäävät.",
   detachConfirm: "Irrota",
@@ -129,14 +147,25 @@ const fi = {
   sameUnix: "Palaa samalle Unix-tilille.",
   removeAccessQuestion: (who: string) => `Poista ${who} pääsy?`,
   removeQuestion: (who: string) => `Poista ${who}?`,
+  removeAllowedQuestion: (who: string) => `Poista ${who} sallituista?`,
+  removeWhat: "Mitä poistetaan",
+  onlyAccess: "Vain pääsy",
+  onlyAccessDetail: (username: string) =>
+    username
+      ? `Ei voi enää kirjautua, ja avoimet istunnot päättyvät. Unix-tili ${username} ja tiedostot jäävät, ja pääsyn voi palauttaa.`
+      : "Ei voi enää kirjautua, ja avoimet istunnot päättyvät. Unix-tili ja tiedostot jäävät, ja pääsyn voi palauttaa.",
+  wholePerson: "Henkilö kokonaan",
+  wholePersonDetail: (size: string) =>
+    size
+      ? `Pääsy, yhdistetyt palvelut ja jaetut linkit loppuvat nyt, ja kotihakemisto (${size}) poistetaan pysyvästi.`
+      : "Pääsy, yhdistetyt palvelut ja jaetut linkit loppuvat nyt, ja kotihakemisto poistetaan pysyvästi.",
+  notYetSignedIn:
+    "Ei voi kirjautua. Hän ei ole vielä kirjautunut, joten tällä palvelimella ei ole hänen tiliään eikä tiedostojaan.",
   cannotSignIn: "Ei voi enää kirjautua.",
   sessionsEnd:
     " Avoimet istunnot ja selaimesta käynnistetyt keskustelut päättyvät.",
   unixStays: (username: ReactNode): ReactNode => (
-    <>
-      Unix-tili{username} ja tiedostot jäävät, ja pääsyn voi palauttaa. Henkilön
-      voi poistaa kokonaan Poista henkilö -painikkeella.
-    </>
+    <>Unix-tili{username} ja tiedostot jäävät, ja pääsyn voi palauttaa.</>
   ),
   cancel: "Peruuta",
   grantQuestion: (who: string) => `Tee ${who} ylläpitäjäksi?`,
@@ -146,8 +175,6 @@ const fi = {
   addDisabled: "Lisäys selaimesta on poissa käytöstä palvelimen asetuksissa.",
   open: "Pääsy on avoin: kuka tahansa GitHub-käyttäjä voi kirjautua.",
   people: "Henkilöt",
-  person: "Henkilö",
-  role: "Rooli",
   show: "Näytä",
   all: "Kaikki",
   joined: (n: number) => `Liittyneet ${n}`,
@@ -188,8 +215,6 @@ const fi = {
   } as Record<string, string>,
   // Removing a person (ADR 0037; prototype round 2026-11-21-person-removal,
   // 1 Armonaika).
-  removePerson: "Poista henkilö",
-  removePersonNamed: (who: string) => `Poista henkilö ${who}`,
   scheduledMark: (day: string) => `Poistetaan ${day}`,
   runningMark: "Poistetaan…",
   scheduledNote:
@@ -261,16 +286,18 @@ export const serverAccessText = catalog(
     notSignedIn: "Not signed in yet",
     admin: "Administrator",
     user: "User",
-    unix: "Unix:",
     allowedOn: (day) => `Allowed ${day}`,
     lastSeen: (day) => `Last seen ${day}`,
     adminFromServer: "Administrator from the server's settings",
-    named: "Named administrator",
+    namedOn: (day) =>
+      `Named administrator on ${day}, in effect from the first sign-in`,
+    adminSince: (day) => `Administrator since ${day}`,
+    you: "You",
     removedOn: (day) => `Removed ${day}`,
     left: {
-      no_access: "no access",
-      check_failed: "not checked",
-      unknown: "no answer",
+      no_access: "No access",
+      check_failed: "Not checked",
+      unknown: "No answer",
     },
     aiKey: {
       seeded: "AI key given",
@@ -280,13 +307,30 @@ export const serverAccessText = catalog(
     },
     defaults: (done, total, preselected) =>
       `${done}/${total} default repositories${preselected ? " offered" : ""}`,
-    onboarding: (day) => `Onboarding ${day}`,
+    missingRepos: (n) =>
+      `${n} ${plural("en", n, { one: "default repository missing", other: "default repositories missing" })}`,
+    dName: "Name",
+    dGithub: "GitHub",
+    dUnix: "Unix account",
+    dRole: "Role",
+    dAccess: "Access",
+    dLastSeen: "Last seen",
+    dOnboarding: "Onboarding",
+    dAiKey: "AI key",
+    dHome: "Home directory",
     refresh: "Refresh",
     fromServer: "From the server's settings",
     restore: "Restore access",
-    removeNamed: (who) => `Remove ${who}`,
+    restoreNamed: (who) => `Restore ${who}'s access`,
+    removeNamed: (who) => `Remove ${who}…`,
+    removeEllipsis: "Remove…",
     removeAccess: "Remove access",
-    remove: "Remove",
+    removeAllowed: "Remove from allowed",
+    actionsNamed: (who) => `Actions for ${who}`,
+    selfNote:
+      "Your own account. Your own access and role are not changed here.",
+    operatorNote:
+      "Access comes from the server's settings and is not removed here.",
     revokeNamed: (who) => `Remove ${who}'s administrator role`,
     revoke: "Remove administrator role",
     grantNamed: (who) => `Make ${who} an administrator`,
@@ -342,7 +386,7 @@ export const serverAccessText = catalog(
     detachNamed: (name) => `Detach team ${name}`,
     detachQuestion: (name) => `Detach ${name}?`,
     detachEnds:
-      "Access through the team ends at each member's next sign-in. Open sessions continue; Remove access ends them at once.",
+      "Access through the team ends at each member's next sign-in. Open sessions continue; the person's Remove… › Only access ends them at once.",
     detachKeeps:
       "People allowed one by one keep their access. Unix accounts and files stay.",
     detachConfirm: "Detach",
@@ -366,12 +410,26 @@ export const serverAccessText = catalog(
     sameUnix: "Returns to the same Unix account.",
     removeAccessQuestion: (who) => `Remove ${who}'s access?`,
     removeQuestion: (who) => `Remove ${who}?`,
+    removeAllowedQuestion: (who) => `Remove ${who} from the allowed people?`,
+    removeWhat: "What is removed",
+    onlyAccess: "Only access",
+    onlyAccessDetail: (username) =>
+      username
+        ? `Can no longer sign in, and open sessions end. The Unix account ${username} and the files stay, and access can be restored.`
+        : "Can no longer sign in, and open sessions end. The Unix account and the files stay, and access can be restored.",
+    wholePerson: "The whole person",
+    wholePersonDetail: (size) =>
+      size
+        ? `Access, connected services and shared links end now, and the home directory (${size}) is deleted for good.`
+        : "Access, connected services and shared links end now, and the home directory is deleted for good.",
+    notYetSignedIn:
+      "Cannot sign in. They have not signed in yet, so there is no account or files of theirs on this server.",
     cannotSignIn: "Can no longer sign in.",
     sessionsEnd: " Open sessions and conversations started in the browser end.",
     unixStays: (username) => (
       <>
         The Unix account{username} and the files stay, and access can be
-        restored. You can remove the person entirely with Remove person.
+        restored.
       </>
     ),
     cancel: "Cancel",
@@ -384,8 +442,6 @@ export const serverAccessText = catalog(
       "Adding from the browser is turned off in the server's settings.",
     open: "Access is open: any GitHub user can sign in.",
     people: "People",
-    person: "Person",
-    role: "Role",
     show: "Show",
     all: "All",
     joined: (n) => `Joined ${n}`,
@@ -425,8 +481,6 @@ export const serverAccessText = catalog(
       login_mismatch:
         "The typed username is not this person's GitHub username.",
     },
-    removePerson: "Remove person",
-    removePersonNamed: (who) => `Remove person ${who}`,
     scheduledMark: (day) => `Removed on ${day}`,
     runningMark: "Removing…",
     scheduledNote:

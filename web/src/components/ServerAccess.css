@@ -167,3 +167,233 @@
   display: grid;
   gap: var(--ah-s2);
 }
+/* The people list as rows (users-access-page-layout round 1, Rivit): the
+   login and one status line, equally low for everyone; details and actions
+   open in place under the row. */
+.sa-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sa-row + .sa-row {
+  border-top: 1px solid var(--ah-line);
+}
+.sa-rows > .sa-row.sa-muted {
+  padding: var(--ah-s3) var(--ah-s4);
+}
+.sa-row-top {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+  min-width: 0;
+}
+.sa-row[data-open] > .sa-row-top {
+  background: var(--ah-current);
+}
+.sa-row-top > .ah-button {
+  flex: none;
+  margin-right: var(--ah-s3);
+}
+.sa-row-head {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--ah-s3);
+  row-gap: 2px;
+  align-items: center;
+  min-width: 0;
+  padding: var(--ah-s3) var(--ah-s4);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sa-row-head:hover {
+  background: var(--ah-hover);
+}
+.sa-row-head:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: calc(-1 * var(--ah-focus-width));
+}
+.sa-row-who {
+  grid-column: 1;
+  min-width: 0;
+}
+/* A login breaks only at its own hyphens, never mid-word. */
+.sa-row-who .sa-login {
+  font-weight: 600;
+  color: var(--ah-ink);
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.sa-row-who .sa-login[data-unnamed] {
+  font-weight: 400;
+  color: var(--ah-ink-2);
+}
+.sa-name {
+  margin-left: var(--ah-s2);
+  color: var(--ah-ink-2);
+}
+.sa-line {
+  grid-column: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 0;
+  min-width: 0;
+  font-size: var(--ah-size-meta);
+  color: var(--ah-muted);
+}
+.sa-fact {
+  white-space: pre-wrap;
+}
+.sa-warn {
+  color: var(--ah-ink-2);
+}
+.sa-warn svg,
+.sa-repos-count svg {
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  color: var(--ah-turn);
+}
+.sa-chev {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 16px;
+  height: 16px;
+  color: var(--ah-muted);
+  transition: transform 150ms ease-out;
+}
+.sa-chev.ah-icon-expanded {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-chev {
+    transition: none;
+  }
+}
+.sa-row-problem {
+  margin: 0;
+  padding: 0 var(--ah-s4) var(--ah-s3);
+}
+.sa-row-body {
+  display: grid;
+  gap: var(--ah-s3);
+  padding: var(--ah-s3) var(--ah-s4) var(--ah-s4);
+}
+.sa-row-body > .sa-muted,
+.sa-row-body > .sa-bad {
+  display: block;
+}
+.sa-details {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--ah-size-meta);
+}
+.sa-details > div {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr);
+  gap: var(--ah-s3);
+  align-items: baseline;
+}
+.sa-details dt {
+  color: var(--ah-muted);
+}
+.sa-details dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--ah-ink);
+}
+.sa-details .sa-receipt {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  color: var(--ah-ink);
+  overflow-wrap: normal;
+}
+@media (max-width: 600px) {
+  .sa-details > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+.sa-repos-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ah-ink-2);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.sa-repos-count:focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: var(--ah-focus-offset);
+  border-radius: 4px;
+}
+/* The names on demand, in a box of bounded height; a name wraps at its
+   slash and hyphens, never one character at a time. */
+.sa-repos {
+  justify-self: stretch;
+  display: grid;
+  gap: 2px;
+  max-height: 12.5em;
+  overflow: auto;
+  margin: var(--ah-s1) 0 0;
+  padding: var(--ah-s2) var(--ah-s3);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface-2, var(--ah-surface));
+}
+.sa-repos ul {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 var(--ah-s1);
+  padding: 0;
+  list-style: none;
+}
+.sa-repos code {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.sa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-control-gap, 6px);
+}
+/* Remove is last, at least --ah-s4 from the previous control, red on the
+   secondary surface (design.md, Pienet painikkeet). */
+.sa-remove-slot {
+  margin-left: calc(var(--ah-s4) - var(--ah-control-gap, 6px));
+}
+.sa-remove-slot:first-child {
+  margin-left: 0;
+}
+.sa-remove {
+  --i-fg: var(--ah-err);
+  --i-hover: var(--ah-err-soft);
+  --i-hover-fg: var(--ah-err);
+  --i-pressed: var(--ah-err-soft-hover);
+  color: var(--ah-err);
+}
+.sa-note {
+  margin: 0;
+}
+.sa-dialog .ah-radio-group {
+  margin: var(--ah-s3) 0;
+}
+.sa-dialog .ah-radio-group small {
+  display: block;
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}

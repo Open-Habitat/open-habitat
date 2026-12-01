@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
+import { spacing } from "./control-spacing";
 import { expect, type Page, test } from "./worker-host";
 
 test.use({
@@ -22,6 +23,24 @@ async function signIn(page: Page, who: 0 | 1) {
   await expect(page).not.toHaveURL(/fixture\/provider/);
 }
 
+/** Opens a person's row in place; its details and actions show under it. */
+async function openRow(page: Page, id: string) {
+  const head = page
+    .getByRole("button")
+    .and(page.getByTestId(`access-open-${id}`));
+  if ((await head.getAttribute("aria-expanded")) !== "true") await head.click();
+  await expect(head).toHaveAttribute("aria-expanded", "true");
+}
+
+/** Presses a row's action, opening the row first. */
+async function press(page: Page, id: string, action: string) {
+  await openRow(page, id);
+  await page
+    .getByRole("button")
+    .and(page.getByTestId(`access-${action}-${id}`))
+    .click();
+}
+
 test("@server-access an administrator adds, removes and restores a person; removal ends their session", async ({
   page,
   browser,
@@ -38,8 +57,11 @@ test("@server-access an administrator adds, removes and restores a person; remov
   await page.goto("/settings/users");
   const row = (id: string) => page.getByTestId(`access-row-${id}`);
   await expect(row("43")).toHaveAttribute("data-state", "joined");
-  // Root's administrator has no remove action and no role control here.
-  await expect(row("42").getByRole("button")).toHaveCount(0);
+  // Root's administrator has no remove action and no role control here;
+  // the opened row says where their access comes from.
+  await openRow(page, "42");
+  await expect(page.getByTestId("access-actions-42")).toHaveCount(0);
+  await expect(page.getByTestId("access-note-42")).toBeVisible();
   // The broker keeps no login for root's entry; the gateway names it from
   // GitHub, so the label is the login and not the numeric id.
   await expect(page.getByTestId("access-login-42")).toContainText("alice");
@@ -81,12 +103,12 @@ test("@server-access an administrator adds, removes and restores a person; remov
     "duplicate",
   );
 
-  // Remove Bob: the row waits, then stays as withdrawn, and his browser
-  // session is gone.
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("access-remove-43"))
-    .click();
+  // Remove Bob's access, the dialog's default: the row waits, then stays
+  // as withdrawn, and his browser session is gone.
+  await press(page, "43", "remove");
+  await expect(
+    page.getByTestId("access-remove-dialog").locator('input[value="access"]'),
+  ).toBeChecked();
   await page
     .getByRole("dialog")
     .getByRole("button")
@@ -98,10 +120,7 @@ test("@server-access an administrator adds, removes and restores a person; remov
   expect((await bob.request.get("/api/v1/server")).status()).toBe(401);
 
   // Restore Bob: he signs in to the same account again.
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("access-restore-43"))
-    .click();
+  await press(page, "43", "restore");
   await expect(row("43")).toHaveAttribute("data-pending", "restore");
   await expect(row("43")).toHaveAttribute("data-state", "joined");
   await signIn(bob, 1);
@@ -137,10 +156,7 @@ test("@server-access @a11y a lost broker reply leaves the row uncertain until re
   ).toBeLessThanOrEqual(0);
   await page.setViewportSize({ width: 1280, height: 900 });
   expect((await page.request.get("/fixture/access?lose=1")).status()).toBe(204);
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("access-remove-43"))
-    .click();
+  await press(page, "43", "remove");
   await page
     .getByRole("dialog")
     .getByRole("button")
@@ -161,6 +177,7 @@ test("@server-access @a11y a lost broker reply leaves the row uncertain until re
   await page.reload();
   await expect(page.getByTestId("access-open")).toBeVisible();
   await expect(page.getByTestId("access-login-input")).toHaveCount(0);
+  await openRow(page, "43");
   await expect(page.getByTestId("access-restore-43")).toBeDisabled();
 });
 
@@ -175,7 +192,9 @@ test("@server-access an administrator names a person before their first sign-in;
   await signIn(page, 0);
   await page.goto("/settings/users");
   const row = page.getByTestId("access-row-43");
-  const role = page.getByRole("button").and(page.getByTestId("access-role-43"));
+  const role = {
+    click: () => press(page, "43", "role"),
+  };
   const name = async () => {
     await role.click();
     await page
@@ -238,9 +257,11 @@ test("@server-access @a11y a team is added in the same field, rows show their re
   const notice = page.getByTestId("access-leaver-44");
   await expect(notice).toContainText("@carol");
   await expect(notice).toContainText("example-org/habitat");
+  await openRow(page, "43");
   await expect(page.getByTestId("access-reasons-43")).toContainText(
     "henkilönä",
   );
+  await openRow(page, "44");
   await expect(page.getByTestId("access-reasons-44")).toContainText(
     "example-org/habitat – lähti",
   );
@@ -309,16 +330,18 @@ test("@server-access an administrator removes a person: grace period, undo, then
   const row = (id: string) => page.getByTestId(`access-row-${id}`);
   await expect(row("43")).toHaveAttribute("data-state", "joined");
   // Root's administrator, and so the signed-in one here, has no removal.
-  await expect(page.getByTestId("access-remove-person-42")).toHaveCount(0);
+  await openRow(page, "42");
+  await expect(page.getByTestId("access-remove-42")).toHaveCount(0);
 
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("access-remove-person-43"))
-    .click();
-  const dialog = page.getByTestId("access-remove-person-dialog");
+  // One Poista… asks what goes; the whole person needs the typed login.
+  await press(page, "43", "remove");
+  const dialog = page.getByTestId("access-remove-dialog");
   const confirm = dialog
     .getByRole("button")
-    .and(page.getByTestId("access-remove-person-confirm"));
+    .and(page.getByTestId("access-remove-confirm"));
+  await expect(confirm).toBeEnabled();
+  await dialog.locator('input[value="person"]').check({ force: true });
+  await expect(dialog).toHaveAttribute("data-what", "person");
   await expect(confirm).toBeDisabled();
   await dialog.getByTestId("access-remove-person-login").fill("@BOB");
   await expect(confirm).toBeEnabled();
@@ -337,23 +360,20 @@ test("@server-access an administrator removes a person: grace period, undo, then
 
   // Undo leaves access withdrawn and offers removal again.
   await page.goto("/settings/users");
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("access-cancel-removal-43"))
-    .click();
+  await press(page, "43", "cancel-removal");
   await expect(page.getByTestId("access-restore-43")).toBeVisible();
   await expect(page.getByTestId("access-state-43")).not.toContainText(
     "Poistetaan",
   );
 
-  // Removal now; when the broker has deleted the data, the row is gone.
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("access-remove-person-43"))
-    .click();
-  await dialog.getByRole("radio", { name: /^Heti/ }).check({ force: true });
+  // Removal now; with access already gone only the person is left to
+  // remove, so nothing is asked. When the broker has deleted the data, the
+  // row is gone.
+  await press(page, "43", "remove");
+  await expect(dialog).toHaveAttribute("data-what", "person");
+  await expect(dialog.getByTestId("access-remove-what")).toHaveCount(0);
+  await dialog.locator('input[value="now"]').check({ force: true });
   await dialog.getByTestId("access-remove-person-login").fill("bob");
-  await expect(confirm).toHaveText("Poista heti");
   await confirm.click();
   await expect(page.getByTestId("access-state-43")).toContainText("Poistetaan");
   expect((await page.request.get("/fixture/access?complete=43")).status()).toBe(
@@ -363,4 +383,86 @@ test("@server-access an administrator removes a person: grace period, undo, then
   await expect(row("42")).toBeVisible();
   await expect(row("43")).toHaveCount(0);
   await bobContext.close();
+});
+
+/** The closed list on a page: every row equally low, the operator's own row
+ * with its login above its state line and nothing overlapping, no sideways
+ * scroll; then one opened row's actions spaced and the page accessible. */
+async function checkList(page: Page, what: string) {
+  await expect(page.getByTestId("access-row-43")).toBeVisible();
+  const heights = await page
+    .locator('[data-testid^="access-open-"]')
+    .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  expect(heights.length, what).toBeGreaterThan(1);
+  expect(Math.max(...heights) - Math.min(...heights), what).toBeLessThan(1);
+  const login = await page.getByTestId("access-login-42").boundingBox();
+  const state = await page.getByTestId("access-state-42").boundingBox();
+  const own = await page.getByTestId("access-row-42").boundingBox();
+  if (!login || !state || !own)
+    throw new Error(`${what}: own row not laid out`);
+  expect(login.y + login.height, what).toBeLessThanOrEqual(state.y + 0.5);
+  expect(state.x + state.width, what).toBeLessThanOrEqual(own.x + own.width);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - innerWidth,
+    ),
+    what,
+  ).toBeLessThanOrEqual(0);
+  // The own row opens to its details and the note instead of actions.
+  await openRow(page, "42");
+  await expect(page.getByTestId("access-details-42")).toBeVisible();
+  await expect(page.getByTestId("access-note-42")).toBeVisible();
+  await openRow(page, "43");
+  await expect(page.getByTestId("access-body-42")).toHaveCount(0);
+  await expect(page.getByTestId("access-details-43")).toBeVisible();
+  await spacing(page.getByTestId("access-actions-43"), what);
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .include("[data-testid=server-access]")
+        .analyze()
+    ).violations,
+    what,
+  ).toEqual([]);
+  // The removal dialog fits the page.
+  await page
+    .getByRole("button")
+    .and(page.getByTestId("access-remove-43"))
+    .click();
+  const dialog = page
+    .getByRole("dialog")
+    .and(page.getByTestId("access-remove-dialog"));
+  await expect(dialog.locator('input[value="access"]')).toBeChecked();
+  const box = await dialog.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  if (!box) throw new Error(`${what}: dialog not laid out`);
+  expect(box.x, what).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, what).toBeLessThanOrEqual(width);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+}
+
+test("@server-access @a11y the list is one low row per person on a desktop and a phone, light and dark, in Finnish and English", async ({
+  page,
+  browser,
+}) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await signIn(page, 0);
+  await page.goto("/settings/users");
+  await checkList(page, "desktop, light, Finnish");
+
+  const context = await browser.newContext({
+    baseURL: hostOrigin,
+    ignoreHTTPSErrors: true,
+    locale: "en-US",
+    colorScheme: "dark",
+    reducedMotion: "reduce",
+    viewport: { width: 390, height: 844 },
+  });
+  const phone = await context.newPage();
+  await signIn(phone, 0);
+  await phone.goto("/settings/users");
+  await expect(phone.locator("html")).toHaveAttribute("lang", /^en/);
+  await checkList(phone, "phone, dark, English");
+  await context.close();
 });

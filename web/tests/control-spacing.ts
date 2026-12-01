@@ -62,7 +62,7 @@ export async function spacing(scope: Locator, what: string) {
           out.push(`${name(a)} | ${name(b)}: ${g.toFixed(1)}px`);
       }
     for (const d of root.querySelectorAll<HTMLElement>(
-      ".mo-destructive, .si-destructive",
+      ".mo-destructive, .si-destructive, .sa-remove",
     )) {
       const i = els.indexOf(d);
       if (i < 1) continue;

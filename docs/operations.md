@@ -166,7 +166,7 @@ sign-in the gateway asks GitHub, with that person's own token (the `read:org`
 scope sign-in already requests), whether they are an active member; a pending
 invitation is not membership. Nothing is stored for this but the answer.
 Leaving takes effect at the next sign-in: it is refused, the account and files
-stay, and an open session continues until it ends, so use Poista pääsy to end
+stay, and an open session continues until it ends, so use Poista… › Vain pääsy to end
 it at once. Someone also allowed one by one keeps access. Before adding a
 team:
 
@@ -1676,7 +1676,8 @@ storage policy. Installing
 templates alone cannot establish a complete multi-user installation; test the
 effective gates and both native user managers on the customer host.
 
-Withdrawing a person (Settings › Käyttäjät ja pääsy › Poista pääsy, or
+Withdrawing a person (Settings › Käyttäjät ja pääsy, the person's Poista… ›
+Vain pääsy, or
 `open-habitat admin access remove --github-id <id>`) also stops what Habitat
 started for the web: once the withdrawal is committed, the broker stops
 `open-habitat-daemon@<name>.service`, which ends the Pi conversations the
@@ -1705,9 +1706,10 @@ bring the sockets back. An installation gate that refuses socket starts while
 a revoked person's socket is active therefore needs no manual cleanup after a
 withdrawal or a revocation.
 
-Removing a person (Settings › Käyttäjät ja pääsy › Poista henkilö, or
+Removing a person (Settings › Käyttäjät ja pääsy, the person's Poista… ›
+Henkilö kokonaan, or
 `open-habitat admin access remove-person --github-id <id> --login <login>
-[--now]`) is a separate, final action beside withdrawal; the login must name
+[--now]`) is a final action beyond withdrawal; the login must name
 the id, and neither the administrator themselves nor a person or
 administrator `site.json` declares can be removed this way. The gateway ends
 access and the person's sessions, view addresses and shares as on

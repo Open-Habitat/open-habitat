@@ -316,6 +316,10 @@ test("@site-ai-key a new site key replaces the given copies and never a person's
 
   // Käyttäjät ja pääsy shows only that the key was given.
   await page.goto("/settings/users");
+  await page
+    .getByRole("button")
+    .and(page.getByTestId("access-open-43"))
+    .click();
   await expect(page.getByTestId("access-ai-given-43")).toContainText(
     "AI-avain annettu",
   );
