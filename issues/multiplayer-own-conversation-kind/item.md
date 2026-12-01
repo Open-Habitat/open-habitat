@@ -90,3 +90,7 @@ Jari 29.11.2026: round 1 is confusing. Redo as separate prototype rounds per are
 ### 2026-11-29T20:17:14Z · @jari
 
 (via conductor) Jari 29.11.2026 (round 3, starting): direction 2 Ketä kutsut. A declined invitation shows as a line in the chat. The owner may write and the agent answers before anyone joins. Next: riff how the multiplayer button really looks on the workspace's own front page, using the product's actual view (round 3 did not).
+
+### 2026-12-01T05:58:03Z · @jari
+
+(via conductor) Jari 1.12.2026 (round 4): the multiplayer button must be built on the renewed workspace header (experimental workspace-header-c2a), which becomes a standard feature. Redo the round on top of it.

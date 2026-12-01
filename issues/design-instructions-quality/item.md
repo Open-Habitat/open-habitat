@@ -1,0 +1,41 @@
+---
+created: 2026-12-01
+updated: 2026-12-01
+type: task
+reporter: jari
+status: open
+priority: normal
+provenance: conductor
+provenance_detail: Jari's request in the conductor conversation 1.12.2026
+lane: unlaned
+---
+
+# Design instructions: fact-check, rethink and standard-component study
+
+## Problem
+
+Prototype and UI workers keep producing things the design rules already
+forbid (1.12.2026: a side stripe on a block, which `design-system/design.md`
+rules out), and recurring patterns are rebuilt by hand in each round. Jari
+(1.12.2026) wants the design instructions themselves made better, top down,
+so that design work stops producing such by-products.
+
+## Plan (conductor, from Jari's outline)
+
+1. Inventory the design instructions: `design-system/design.md`,
+   `design-system/AGENTS.md`, `design-system/process.md`,
+   `design-system/prototypes/AGENTS.md`, `design-system/drafts/AGENTS.md`,
+   `design-system/fonts/AGENTS.md`, `design-system/guidelines/*.html`, the
+   design parts of `web/AGENTS.md`, and `website/AGENTS.md`.
+2. Fact-check them against the code and tokens as they are now
+   (`/fact-check-instructions`), repairing stale claims.
+3. Rethink them in small batches on Fable (`/rethink-instructions`).
+4. In parallel, a Fable study of which design principles and recurring
+   patterns could become standard components (so a rule is enforced by
+   using the component rather than remembered), plus other refactors.
+
+## Acceptance Criteria
+
+- [ ] Fact-check landed, with its table in result.md.
+- [ ] Each batch rethought and landed.
+- [ ] Standard-component study written, with proposals for Jari.

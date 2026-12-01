@@ -45,3 +45,7 @@ Jari 29.11.2026: A, an Ajastukset place in the rail. The agent must be able to c
 ### 2026-11-29T20:17:14Z · @jari
 
 (via conductor) Jari 29.11.2026 (round 3): all three directions are weak. The record's centre must be the prompt and when it runs; the other details are looked at on demand or shown compactly, perhaps with icons. The top-right button (an odd corner glyph plus three dots) is wrong: use our standard component. Redo as round 4.
+
+### 2026-12-01T05:58:03Z · @jari
+
+(via conductor) Jari 1.12.2026 (round 4): direction 2 Avattavat. The side stripe on the prompt block is forbidden by the design rules (design.md: no widened border-left or inset side stripe). Next: round 5 riffing Avattavat within the rules.
