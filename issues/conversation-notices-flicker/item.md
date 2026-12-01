@@ -25,3 +25,9 @@ snapshot request returned 200 (about 10 % client_canceled), no daemon errors;
 `browser_agent` opened/closed pairs about every 6 seconds (1 632 in 3 hours,
 reason connected / agent_left). The gateway log was not readable from the
 conversation that collected this.
+
+## Decisions
+
+### 2026-12-01T12:36:46Z · @jari
+
+(via conductor) Jari 1.12.2026: the trigger was a flaky Wi-Fi on his side, not the servers. The product problem: one network outage shows 3-4 different notices at once about the same thing, flashing as the connection comes and goes.
