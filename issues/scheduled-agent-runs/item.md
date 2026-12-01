@@ -53,3 +53,7 @@ Jari 29.11.2026: A, an Ajastukset place in the rail. The agent must be able to c
 ### 2026-12-01T06:39:38Z · @jari
 
 (via conductor) Jari 1.12.2026 (round 5): direction 2 Viestinä, but the message's speaker should have a name of its own. Font sizes are off: the text is large compared with the rest of the interface. Riff a round 6.
+
+### 2026-12-01T06:59:55Z · @jari
+
+(via conductor) Jari 1.12.2026 (round 6): speaker 2 Ajastin. With the earlier decisions (A, Lista ja ajot; agents create schedules, no Vaaralliset toiminnot switch; schedules.json + the shared wake timer; a new conversation per run; record as Viestinä/Avattavat), the design is settled. Next: implementation.
