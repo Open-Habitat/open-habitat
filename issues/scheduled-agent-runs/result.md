@@ -319,6 +319,55 @@ Kysymykset Jarille:
 3. Onko sivu nyt valmis speksiksi, kun suunta on valittu? Silloin seuraava
    askel on toteutus.
 
+## Kierros 6
+
+Jarin päätös 1.12.2026: kierroksen 5 suunta 2, *Viestinä*, mutta viestin
+puhujalla pitää olla oma nimensä (ei "Sinä" eikä pelkkä "Ajastus"), ja
+tekstikoot ovat isoja muuhun käyttöliittymään verrattuna. Sivu on muuten
+Viestinä sellaisenaan. Prototyyppi:
+`design-system/prototypes/rounds/2026-12-01-ajastetut-ajot-6/` (rakennus ja
+tarkistus sen `NOTES.md`:ssä; `dist/` ei ole versionhallinnassa).
+Tarkistuksen kuvat: `/var/tmp/agent-keep/scheduled-agent-runs/round-6-check/`.
+
+Koot ovat nyt kaikissa suunnissa samat ja tulevat tuotannon tekstirooleista
+kuten Asetuksissa: sivun otsikko `--ah-size-h1`, ajastuksen nimi
+`--ah-size-h2`, toistuvuus `--ah-size-title` (15,5 px, kierroksessa 5 oli
+28 px), ohje viestin omalla leipätekstillä (14,5 px, oli 17 px) ja muu
+`--ah-size-ui`, `-meta` ja `-label`. `check.mjs` hylkää ajastuksen tiedoista
+tekstin, joka on `--ah-size-h2`:ta suurempi.
+
+**Akseli: kenen viesti ohje on.** Sama puhuja aloittaa myös jokaisen ajon
+keskustelun (tilanne *Ajon keskustelu*).
+
+- **1 · Ajastuksen nimi**: lähettäjä on ajastus itse, kello ja nimi
+  (*Riippuvuuksien päivitys*), toisen lähettäjän viestipinnalla
+  (tuotannon agentin kirjeen pinta); ajon keskustelussa nimi avaa ajastuksen.
+- **2 · Ajastin**: kaikkien ajastettujen viestien lähettäjä on sama nimetty
+  *Ajastin*, ja viesti on omassa kuplassasi kuten nyt; vain puhuja vaihtuu.
+- **3 · Agentin kirje**: viesti on tuotannon agentin kirje siitä
+  keskustelusta, jossa agentti kirjoitti ohjeen (*Riippuvuudet ajan
+  tasalle*); nimi avaa sen keskustelun.
+
+Suositus on 1: ajon keskustelussa näkee heti, mikä työ alkoi, nimi on sama
+kuin Ajastukset-listassa ja sivupalkin ajorivillä, ja se vie ajastukseen.
+2 on pienin muutos tuotantoon, mutta *Ajastin* on sama kaikille ajastuksille
+eikä kerro, mikä niistä puhuu, ja oma kupla näyttää yhä siltä kuin
+henkilö olisi kirjoittanut ohjeen. 3 kertoo rehellisimmin, kuka ohjeen
+kirjoitti, mutta luontikeskustelun nimi ei kerro ajosta mitään, ja
+keskustelu voi olla arkistoitu tai poistettu.
+
+Näkymä olettaa hostilta saman kuin kierros 4. Suunta 1 tarvitsee lisäksi
+ajon keskustelun ensimmäiselle viestille tiedon siitä, että sen lähetti
+ajastus (tunniste ja nimi), jotta historia piirtää sen ajastuksen viestinä
+eikä henkilön viestinä; suunta 3 tarvitsee saman tiedon luontikeskustelusta.
+
+Kysymykset Jarille:
+
+1. Mikä puhujista, 1, 2 vai 3, on oikea?
+2. Ovatko koot nyt oikeat, eli toistuvuus vain vähän leipätekstiä
+   suurempi ja ohje keskustelun viestin kokoinen?
+3. Onko sivu tämän jälkeen valmis speksiksi ja toteutukseen?
+
 ## Decisions for later review
 
 - **Agent creation is an ordinary capability, no Vaaralliset toiminnot
@@ -396,3 +445,25 @@ Kysymykset Jarille:
   accent border on a new schedule's row (the *Uusi* badge says it) and the
   quote line on the person's request. Why: same rule family as the stripe;
   leaving them would invite the same correction next round.
+- **Round 6 makes sizes common to all directions, not part of the axis.**
+  Alternative: vary the type scale per direction. Why: Jari's note was a
+  correction (use the product's type roles as production views do), not a
+  question; one fixed scale keeps the picker on one axis, who speaks.
+- **Round 6's three speakers: the schedule's name, one named sender
+  "Ajastin", and the creating conversation as an agent letter.**
+  Alternatives considered: "Open Habitat" as the sender (already the run's
+  first line, so the message would repeat it), the person's name (the
+  person did not write the prompt). Why: these three are the distinct
+  answers to "who is sending this": the schedule, the scheduler, the agent
+  that wrote it.
+- **Direction 1 borrows production's agent-letter surface** (surface and a
+  full 1 px accent line), with a clock instead of the agent icon. Why: the
+  message is not the person's own, and that surface already says "from
+  another sender" in the product. It is a full border, not a side stripe.
+- **Direction 2 names the speaker through the `SharedViewer` context**,
+  which already gives a message's speaker in shared views. Why: it keeps
+  production `UserMessage` unchanged in the prototype; an implementation
+  would add a speaker prop instead.
+- **The run's conversation opens with the same speaker as the schedule
+  page.** Why: the page's label promises "every run begins with this
+  message", so the two must be the same.
