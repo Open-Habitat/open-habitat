@@ -391,3 +391,24 @@ riippumatonta `/llm-review`tä ei ajettu.
 - **Kattavuustestin raja kirjoitettiin näkyviin** eikä väitetty testin
   valvovan sääntöä kokonaan: se hyväksyy alueen kortin, joten "jokainen
   uusi ohjain saa oman korttinsa" on yhä osin tekijän varassa.
+
+## Side-stripe test (proposal 1)
+
+Proposal 1 is implemented: fast web tests and the prototype `check.mjs` path reject side accent stripes, with eight named production exceptions owned by `replace-remaining-production-side-stripes` (filed unlaned). Production styles are unchanged.
+
+### Verification
+
+- `./scripts/test-focused.sh --area web`: static checks, TypeScript and 274 test files / 2333 tests passed, including the shared scanner's seven regression checks.
+- `OH_BROWSER_WORKERS=1 ./scripts/test-focused.sh --area browser --spec run-takeover.spec.ts`: 1 passed after installing the pinned Pi test fixture. This spec received only a formatter correction.
+- `node --test design-system/prototypes/picker-check.test.mjs`: passed in headless Chromium.
+- `node --check design-system/prototypes/check.mjs`, `python3 scripts/validate-project-view.py`, `issuectl doctor --json`, and `git diff --check`: passed.
+- Logs: `/var/tmp/agent-keep/design-instructions-quality/`. No screenshots or captured HTML were committed.
+
+Review: focused self-review plus negative/boundary tests; no session, contract, daemon, authorization or rendered UI behavior changed. The scanner is a source heuristic, not a CSS cascade evaluator: it does not detect painted pseudo-element bars or dynamically assembled styles. No full browser suite, clean gate or live installation verification was needed or claimed.
+
+### Decisions for later review (proposal 1)
+
+- Scan prototype CSS, HTML and JS/MJS sources, including embedded CSS and inline HTML styles, rather than only `.css`: custom round builders otherwise escape the rule. Only correctly dated `YYYY-MM-DD-name` rounds before `2026-12-01` are historical; same-day, future and undated rounds are checked.
+- Use one dependency-free Node scanner and regression suite, invoked by Vitest and the prototype checker, rather than duplicate detection logic. The prototype checker scans all current sources so custom output names cannot bypass it.
+- Neutral `--ah-line*` side borders up to 1 px and neutral 1 px inset dividers (`--ah-line*` or `--ah-surface`) pass. Wider sides, state-coloured sides and sharp one-sided inset accents fail; full borders and blurred overflow shadows pass. Existing neutral quote guides, meter ticks and disclosure icons have exact file/selector exceptions with reasons. Stale exceptions fail the test.
+- The parent explicitly authorized a separate formatter-only commit for `web/tests/run-takeover.spec.ts`, whose pre-existing formatting failure blocked the web check. No decision was taken by timeout default.

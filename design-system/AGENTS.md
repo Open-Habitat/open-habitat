@@ -52,6 +52,11 @@ päättele Pi-capabilityä eikä tallenna luonnosta; nämä omistaa sovelluskerr
 sovelluksessa olisi kaksi käsitystä siitä, mitä agentti tekee, ja ne eroaisivat
 juuri katkosten aikana, kun rehellisyys on tärkeintä.
 
+Sivuraitakielto tarkistetaan webin nopeissa testeissä: levennetty tai värillinen
+sivureuna ja terävä sivun inset-korostus hylätään, jotta raita ei palaudu
+huomaamatta. Neutraalit 1 px:n jakoviivat sallitaan; nimetyt poikkeukset perusteluineen ovat
+`scripts/side-stripes.mjs`:ssä.
+
 ## Tokenit, ohjekortit ja fontit
 
 `styles.css` on ainoa linkitettävä sisääntulo, ja se tuo `tokens/`-hakemiston

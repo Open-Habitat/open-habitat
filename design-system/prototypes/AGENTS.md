@@ -117,6 +117,11 @@ kirjoittaa kuvat omaan `dist/check-*`-hakemistoonsa (`--help`-tyyppinen ohje
 on tiedoston alussa). `check.mjs` tyhjentää tuloshakemistonsa ennen ajoa, joten anna sille vain
 omaan tarkistukseen varattu hakemisto.
 
+`check.mjs` tarkistaa lähteiden sivuraitakiellon samalla säännöllä kuin webin
+nopeat testit, jotta uusi kierros ei tuo korostusraitaa takaisin. Vain
+`YYYY-MM-DD-nimi`-muotoiset, ennen `2026-12-01` päivätyt kierrokset ovat
+historiallisia poikkeuksia; yhteinen `lib/` tarkistetaan aina.
+
 ## Kun suunta valitaan
 
 Valitun suunnan säännöt ja piirtäjät siirretään `lib/`-tiedostoihin ilman
