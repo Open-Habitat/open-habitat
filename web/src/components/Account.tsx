@@ -16,7 +16,10 @@ import { createPortal } from "react-dom";
 import { AccountKeys } from "../app/AccountKeys";
 import { AgentInstructionsSettings } from "../app/AgentInstructionsSettings";
 import { useAISignIn } from "../app/AISignIn";
-import { useSessionPreferences } from "../app/accountPreferences";
+import {
+  useExperimentalFeature,
+  useSessionPreferences,
+} from "../app/accountPreferences";
 import { announceSignedIn } from "../app/aiSignIn";
 import { EditorSettings } from "../app/EditorSettings";
 import { ExperimentalFeatures } from "../app/ExperimentalFeatures";
@@ -613,7 +616,11 @@ export function AccountSettings({
   const searching = query.trim() !== "";
   // Keskustelut lives only in the server area, which is still experimental;
   // its route opens anyway, as the limit card's administrator link does.
-  const listed = (hit: SettingsHit) => hit.section !== "keskustelut";
+  // IPRally's row is on Integraatiot only while its experimental switch is
+  // on; until then the search offers the switch, not a row that is absent.
+  const iprally = useExperimentalFeature("iprally-connect");
+  const listed = (hit: SettingsHit) =>
+    hit.section !== "keskustelut" && (hit.row !== "iprally" || iprally);
   const hits = searching
     ? searchSettings(query, { admin: false }).filter(listed)
     : [];

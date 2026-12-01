@@ -124,6 +124,12 @@ test("@settings-search / finds a setting, arrows preview results beside the list
     .analyze()
     .then((r) => expect(r.violations).toEqual([]));
 
+  // A row behind an experimental switch that is off is not offered; the
+  // switch itself is.
+  await field(page).fill("iprally");
+  await expect(option(page, "row-iprally-connect")).toBeVisible();
+  await expect(option(page, "row-iprally")).toHaveCount(0);
+
   // One input event, so the list changes once: once the previous search's
   // result is gone the list is the final one, and its second result is the
   // one the arrows reach (typing letter by letter let a loaded run read the

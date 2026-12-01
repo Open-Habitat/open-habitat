@@ -2,7 +2,7 @@
 created: 2026-12-01
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: v0.1.11 clean gate failure
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: v0111-gate-fixes
 lane_seq: 1
 preparation: ready
+closed: 2026-12-02
 ---
 
 # Settings search offers IPRally when its experimental switch is off
