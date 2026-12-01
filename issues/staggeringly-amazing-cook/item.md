@@ -59,3 +59,9 @@ evidence, or run `scripts/browser-stress.sh @next-waiting-row` until it
 reproduces. If the page missed the settlement, the fix is in the product's
 reconciliation; if the steer overtook `unrouteAll`, the spec should wait for
 the refused steer response before unrouting.
+
+## Comments
+
+### 2026-12-01T21:55:11Z · @agent
+
+v0.1.11 release gate on e1593f85e (run 01m8sq9jf84hsdf3n3xbtht778): a different test in the same spec failed, next-waiting-row.spec.ts:217 '@rail-keyboard composer shortcuts traverse all visible sections and Shift cycles waiting conversations'. Full suite: quiet row agent-item-… never appeared in rail-quiet within 30 s (line 242). On the idle held VM it is flaky in isolation too: 1/3 single runs, 2/6 with --repeat-each=6 --workers=1 (failure: rail-yours had 3 agent-links, expected 2, line 251), and still 1/6 with b7d2d2ff6 (outage notices) reverted, so it is not that change. The spec assumes a fixed section membership while earlier conversations in the same test are still settling between sections; the expectation races the rail's section moves. Needs the same test-side fix family as :344 (wait on the conversation's state before counting rows).

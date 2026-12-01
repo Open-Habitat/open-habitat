@@ -38,3 +38,7 @@ goroutine before changing it.
 ### 2026-12-01T19:41:56Z · @agent
 
 The same schedule goroutine (scheduleGate via nextScheduleTimes) outlives TestScheduleAgentCommandsGateAndLimits and was also reported racing the package-level write in TestAgentSiteUntrustedFileIsUnavailable (internal/daemon/site_origin_linux_test.go:51), which passes alone (-race -count=3). The controller's schedule goroutine is apparently not stopped when its test ends.
+
+### 2026-12-01T21:55:11Z · @agent
+
+Recurred in the v0.1.11 release gate on e1593f85e (clean CCX43 VM, full race suite, run 01m8sq9jf84hsdf3n3xbtht778): TestScheduleAgentCommandsGateAndLimits (write schedules_linux_test.go:227 c.site vs read schedules_linux.go:505 in scheduleGate via nextScheduleTimes/reconcileWakes) and TestAgentSiteUntrustedFileIsUnavailable (write site_origin_linux_test.go:51 siteOriginPath vs read schedules_linux.go:507 from the same leftover schedule goroutine), failing the internal/daemon package. Same diagnosis as above. Note: the release cut's known-test-defects route only accepts browser-phase failures, so this race blocks a cut outright until fixed (or the cut learns Go test defects).
