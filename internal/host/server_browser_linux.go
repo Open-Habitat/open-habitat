@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// The person's server browser (experimental) runs Google Chrome on a TigerVNC
+// The person's server browser runs Google Chrome on a TigerVNC
 // display. TigerVNC is an Ubuntu package and is declared in the core
 // runtime's Ubuntu requirements like every other. Chrome is not: no build of
 // Chromium that may be redistributed exists for both architectures (Chrome

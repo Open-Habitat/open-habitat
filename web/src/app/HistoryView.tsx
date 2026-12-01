@@ -110,6 +110,7 @@ import type { Agent } from "./snapshot";
 import { TurnBrowserSource } from "./TurnBrowserSource";
 import { TurnChangesRoot, TurnChangesSource } from "./TurnChangesSource";
 import {
+  feedRows,
   rowIndexOf,
   scrollToEnd,
   useReturnToPlace,
@@ -1976,7 +1977,7 @@ function HistoryViewContent({
     if (!paging && following.current) return;
     following.current = false;
     const top = viewport.getBoundingClientRect().top;
-    const rows = viewport.querySelectorAll<HTMLElement>(".ah-feed > li");
+    const rows = feedRows(viewport);
     const keys = visibleEntryKeys(entries);
     for (let i = 0; i < rows.length; i++) {
       const rect = rows[i].getBoundingClientRect();
@@ -2000,7 +2001,7 @@ function HistoryViewContent({
       return;
     }
     const index = rowIndexOf(entries, saved.key);
-    const row = viewport.querySelectorAll<HTMLElement>(".ah-feed > li")[index];
+    const row = feedRows(viewport)[index];
     const shift = row
       ? row.getBoundingClientRect().top -
         viewport.getBoundingClientRect().top -
@@ -2058,10 +2059,7 @@ function HistoryViewContent({
   const hold = useCallback(
     (held: { key: string; offset: number }) => {
       const viewport = stream.current;
-      const row =
-        viewport?.querySelectorAll<HTMLElement>(".ah-feed > li")[
-          rowIndexOf(entries, held.key)
-        ];
+      const row = viewport && feedRows(viewport)[rowIndexOf(entries, held.key)];
       if (!viewport || !row) return false;
       following.current = false;
       anchor.current = { key: held.key, offset: held.offset };

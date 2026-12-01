@@ -1,5 +1,5 @@
 // Package replyblock is the text a person's reply to one agent message
-// carries in the native session (reply-to-message, experimental): a leading
+// carries in the native session (reply-to-message): a leading
 // `<reply-to entry="…">` block with a short excerpt of the message, then the
 // person's own text. The block lives only in that text, so a terminal, the
 // Claude bridge and a compacted context read the same reference; the daemon

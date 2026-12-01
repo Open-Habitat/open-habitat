@@ -1,9 +1,9 @@
 ---
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 type: improvement
 reporter: jari
-status: open
+status: in-progress
 priority: normal
 preparation: ready
 provenance: chat

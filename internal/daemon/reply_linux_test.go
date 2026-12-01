@@ -121,16 +121,16 @@ for line in sys.stdin:
 	if text != want {
 		t.Fatalf("Pi received\n%q\nwant\n%q", text, want)
 	}
-	// A retired false value neither refuses replies nor defeats idempotency.
+	// A saved retired choice neither changes replies nor defeats idempotency.
 	if err := os.MkdirAll(filepath.Join(home, ".config", "open-habitat"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, ".config", "open-habitat", "preferences.json"), []byte(`{"engine":"codemirror6","experimental":{"reply-to-message":false}}`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, ".config", "open-habitat", "preferences.json"), []byte(`{"engine":"codemirror6","experimental":{"reply-to-message":true}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	command--
 	if code, out := send(reply("a1", "Mennään ensimmäisellä.")); code != 200 {
-		t.Fatalf("repeat with a retired off choice: %d %s", code, out)
+		t.Fatalf("repeat with a retired choice: %d %s", code, out)
 	}
 }
 

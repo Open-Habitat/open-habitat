@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/browser.schema.json",
-  "title": "The person's own server browser (experimental)",
+  "title": "The person's own server browser",
   "description": "Read and asked of the person's daemon, which runs one Google Chrome on a virtual display as the person. App routes: GET /api/v1/browser (status; reading never starts it), POST /api/v1/browser/start and /stop (empty bodies), POST /api/v1/browser/control (who drives), GET /api/v1/browser/window?id= (one window's picture as image/jpeg, not JSON), POST /api/v1/browser/window (close one page) and the viewer WebSocket /api/v1/browser/view, whose first message is the CSRF proof as for the browser shell and the rest RFB. Agent routes: GET /agent/v1/browser, POST /agent/v1/browser/start and POST /agent/v1/browser/request. No field carries a page's address beyond its origin, page content, a cookie or a credential.",
   "oneOf": [
     {"$ref": "#/$defs/status"},

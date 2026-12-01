@@ -2437,7 +2437,9 @@ function BrowserConversationContent({
     renderEntries: (list) => (
       <ol className="ah-feed">
         {timelineItems(list).map((item) => (
-          <li key={item.id}>{item.content}</li>
+          <li key={item.id} data-kind={item.kind}>
+            {item.content}
+          </li>
         ))}
       </ol>
     ),

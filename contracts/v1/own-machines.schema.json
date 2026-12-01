@@ -159,7 +159,7 @@
         {"type": "object", "additionalProperties": false, "required": ["action", "machine"], "properties": {"action": {"enum": ["recheck", "remove"]}, "machine": {"$ref": "#/$defs/name"}}},
         {"type": "object", "additionalProperties": false, "required": ["action", "peer", "user", "expires", "host_key"], "properties": {"action": {"const": "save"}, "peer": {"$ref": "#/$defs/name"}, "user": {"$ref": "#/$defs/user"}, "expires": {"$ref": "#/$defs/expires"}, "host_key": {"$ref": "#/$defs/fingerprint"}}},
         {"type": "object", "additionalProperties": false, "required": ["action", "machine", "expires"], "properties": {"action": {"const": "extend"}, "machine": {"$ref": "#/$defs/name"}, "expires": {"$ref": "#/$defs/expires"}}},
-        {"description": "A choice or an on-request check for a host of ~/.ssh/config; refused with feature_off while the experimental feature is off. Only a shown host is checked.", "type": "object", "additionalProperties": false, "required": ["action", "alias"], "properties": {"action": {"enum": ["config_show", "config_unshow", "config_hide", "config_unhide", "config_check"]}, "alias": {"$ref": "#/$defs/alias"}}}
+        {"description": "A choice or an on-request check for a host of ~/.ssh/config. Only a shown host is checked. Unreadable preferences refuse the action with preferences_unavailable.", "type": "object", "additionalProperties": false, "required": ["action", "alias"], "properties": {"action": {"enum": ["config_show", "config_unshow", "config_hide", "config_unhide", "config_check"]}, "alias": {"$ref": "#/$defs/alias"}}}
       ]
     },
     "result": {

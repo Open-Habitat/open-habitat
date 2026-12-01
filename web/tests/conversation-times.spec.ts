@@ -115,6 +115,49 @@ for (const width of [1440, 390]) {
   });
 }
 
+test("@conversation-times read-only history saves the message, not a date-offset neighbour", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await signIn(page);
+  await page.goto(`/agents/${agent}`);
+  await expect(feed(page)).toContainText("Synthetic 18 pages.");
+  const history = await (
+    await page.request.get(`/api/v1/agents/${agent}/history?messages=100`)
+  ).json();
+  const key = history.entries.find(
+    (entry: { content: { text?: string } }) =>
+      entry.content.text === "Synthetic language pass",
+  )?.entry_key;
+  expect(key).toBeTruthy();
+  const row = feed(page)
+    .locator(":scope > li")
+    .filter({
+      has: page.getByText("Synthetic language pass", { exact: true }),
+    });
+  await row.evaluate((element) => {
+    const stream = element.closest<HTMLElement>(".ah-conversation-stream");
+    if (!stream) throw new Error("Missing conversation stream");
+    stream.dispatchEvent(new WheelEvent("wheel"));
+    stream.scrollTop +=
+      element.getBoundingClientRect().top -
+      stream.getBoundingClientRect().top +
+      1;
+  });
+  await expect
+    .poll(() =>
+      page.evaluate((id) => {
+        const storageKey = Object.keys(sessionStorage).find((key) =>
+          key.endsWith(`:place:${id}`),
+        );
+        return storageKey
+          ? JSON.parse(sessionStorage.getItem(storageKey) ?? "null")?.key
+          : null;
+      }, agent),
+    )
+    .toBe(key);
+});
+
 test("@conversation-times a retired off choice still shows times", async ({
   page,
 }) => {

@@ -53,7 +53,7 @@ test("@a11y new conversation picker fits, dismisses without saving, and commits 
   // A new native session may not report its model yet. Make a local choice
   // so the comparison exercises formatted model and thinking names too.
   await trigger.click();
-  await menu.getByTestId("model-claude-opus-5-5").click();
+  await menu.getByTestId("model-claude-bridge-claude-opus-5-5").click();
   await menu.getByTestId("segment-medium").click();
   await menu.getByTestId("model-commit").click();
   await expect(trigger).toHaveAttribute(
@@ -93,7 +93,9 @@ test("@a11y new conversation picker fits, dismisses without saving, and commits 
       });
       await trigger.click();
       await expect(menu).toBeVisible();
-      await expect(menu.getByTestId("model-claude-opus-5-5")).toBeEnabled();
+      await expect(
+        menu.getByTestId("model-claude-bridge-claude-opus-5-5"),
+      ).toBeEnabled();
       expect(
         await menu
           .getByRole("radio")
@@ -101,10 +103,10 @@ test("@a11y new conversation picker fits, dismisses without saving, and commits 
             nodes.map((n) => n.getAttribute("data-testid")),
           ),
       ).toEqual([
-        "model-claude-fable-5-1",
-        "model-claude-opus-5-5",
-        "model-claude-sonnet-5",
-        "model-claude-haiku-4-5",
+        "model-claude-bridge-claude-fable-5-1",
+        "model-claude-bridge-claude-opus-5-5",
+        "model-claude-bridge-claude-sonnet-5",
+        "model-claude-bridge-claude-haiku-4-5",
       ]);
       const geometry = await menu.evaluate((element) => {
         const r = element.getBoundingClientRect();
@@ -144,7 +146,7 @@ test("@a11y new conversation picker fits, dismisses without saving, and commits 
         }),
       ).toBe(true);
       expect(
-        (await new AxeBuilder({ page }).include(".md-empty-picker").analyze())
+        (await new AxeBuilder({ page }).include(".ml-pick").analyze())
           .violations,
       ).toEqual([]);
       await snapshot(page, info.outputPath(`picker-${width}-${theme}`), {
@@ -157,7 +159,7 @@ test("@a11y new conversation picker fits, dismisses without saving, and commits 
       await trigger.focus();
       await page.keyboard.press("Enter");
       await expect(menu).toBeVisible();
-      await menu.getByTestId("model-claude-fable-5-1").click();
+      await menu.getByTestId("model-claude-bridge-claude-fable-5-1").click();
       await expect(menu).toBeVisible();
       await menu.getByTestId("segment-high").click();
       await page.keyboard.press("Escape");
@@ -168,8 +170,10 @@ test("@a11y new conversation picker fits, dismisses without saving, and commits 
   expect(writes).toBe(0);
   await trigger.click();
   await menu.getByTestId("older-models-toggle").click();
-  await expect(menu.getByTestId("model-claude-opus-4-1")).toBeVisible();
-  await menu.getByTestId("model-claude-fable-5-1").click();
+  await expect(
+    menu.getByTestId("model-claude-bridge-claude-opus-4-1"),
+  ).toBeVisible();
+  await menu.getByTestId("model-claude-bridge-claude-fable-5-1").click();
   await menu.getByTestId("model-commit").click();
   await expect(menu).not.toBeVisible();
   await expect(trigger).toBeFocused();

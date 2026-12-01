@@ -912,14 +912,14 @@ build is not stripped. Chromium's Ubuntu libraries (in the core's
 `ubuntu-packages.json`) add up to 64 MB of packages and 262 MB on disk on a
 minimal system; a server that already has some of them needs less.
 
-The experimental server browser (a person's own Chrome on the server, which
+The server browser (a person's own Chrome on the server, which
 they watch and sign in to and their agents drive) runs Google Chrome on a
 TigerVNC display. TigerVNC (`tigervnc-standalone-server`, from Ubuntu's
 universe component) is a core Ubuntu requirement like the others. Chrome
 comes from Google's own apt repository, because no Chromium build that may
 be redistributed exists for both architectures and a browser people sign in
 to must take security updates as they appear. Both are required on every
-installation, independent of whether anyone enables the experimental feature.
+installation, independent of whether anyone uses the browser.
 After apply or upgrade reopens entries (also on a no-change run), the operator
 checks Chrome's installed package state, minimum version and executable. If
 missing, broken or too old, it writes
@@ -962,10 +962,10 @@ a qualifying Chrome package installed through its administrator's package
 supply before acceptance; otherwise installation fails rather than silently
 omitting the browser.
 
-Without Chrome or TigerVNC the browser remains unavailable: the experimental
-switch's card in Settings says the environment is not installed and is the
-administrator's matter, and an agent's `open-habitat agent browser start`
-answers `browser_unavailable` with the same explanation.
+Without Chrome or TigerVNC the browser remains unavailable and its row is
+absent from the rail. An agent's `open-habitat agent browser start` answers
+`browser_unavailable`, explaining that the environment must be installed by
+the administrator.
 
 The proc exemption group must have no ordinary members. Only logind and polkit
 receive it through the installed drop-ins; never exempt the gateway, daemons,

@@ -97,6 +97,13 @@ export function visibleEntryKeys(entries: HistoryEntry[]): string[] {
   return keys;
 }
 
+/** Date separators have no entry key and must not shift reading anchors. */
+export function feedRows(viewport: Element) {
+  return viewport.querySelectorAll<HTMLElement>(
+    '.ah-feed > li:not([data-kind="day"])',
+  );
+}
+
 /** An orphan result can become a child of its call when older pages arrive. */
 export function rowIndexOf(entries: HistoryEntry[], key: string): number {
   const keys = visibleEntryKeys(entries);
@@ -214,9 +221,7 @@ export function useReadingPosition(
   const captureAnchor = useCallback(() => {
     const viewport = feed.current;
     if (!viewport || wasAtBottom.current || overscrolled(viewport)) return;
-    const rows = viewport.querySelectorAll<HTMLElement>(
-      '.ah-feed > li:not([data-kind="day"])',
-    );
+    const rows = feedRows(viewport);
     const top = viewport.getBoundingClientRect().top;
     const keys = visibleEntryKeys(latest.current.entries);
     for (let i = 0; i < rows.length; i++) {
@@ -243,9 +248,7 @@ export function useReadingPosition(
       const viewport = feed.current;
       if (!viewport || !anchor) return false;
       const index = rowIndexOf(pages, anchor.key);
-      const row = viewport.querySelectorAll<HTMLElement>(
-        '.ah-feed > li:not([data-kind="day"])',
-      )[index];
+      const row = feedRows(viewport)[index];
       if (!row) return false;
       // The reader's own overscroll returns by itself; a write would cut it.
       if (overscrolled(viewport)) return true;
@@ -264,9 +267,7 @@ export function useReadingPosition(
   const adoptPlace = useCallback((place: ReadingPlace) => {
     const pages = latest.current.entries;
     const viewport = feed.current;
-    const row = viewport?.querySelectorAll<HTMLElement>(
-      '.ah-feed > li:not([data-kind="day"])',
-    )[rowIndexOf(pages, place.key)];
+    const row = viewport && feedRows(viewport)[rowIndexOf(pages, place.key)];
     // Until its row is laid out the view stays an ordinary opening.
     if (!viewport || !row) return false;
     const tail = place.tail

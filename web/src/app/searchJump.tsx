@@ -11,7 +11,7 @@ import { replyQuoteText } from "../text/replyQuote";
 import { switcherText } from "../text/switcher";
 import type { HistoryEntry } from "./history";
 import { daysAgo } from "./switcherModel";
-import { rowIndexOf } from "./useReadingPosition";
+import { feedRows, rowIndexOf } from "./useReadingPosition";
 
 /** A conversation opened from a search hit: which message to show, and the
  * words to mark in it. It lives for this tab until the band is closed or
@@ -190,9 +190,7 @@ export function useJumpToHit({
     const viewport = feed.current;
     if (!viewport) return;
     const index = rowIndexOf(entries, key);
-    const row = viewport.querySelectorAll<HTMLElement>(
-      '.ah-feed > li:not([data-kind="day"])',
-    )[index];
+    const row = feedRows(viewport)[index];
     if (!row) return;
     shown.current = jump.serial;
     const target =
