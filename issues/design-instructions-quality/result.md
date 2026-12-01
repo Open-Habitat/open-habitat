@@ -412,3 +412,92 @@ Review: focused self-review plus negative/boundary tests; no session, contract, 
 - Use one dependency-free Node scanner and regression suite, invoked by Vitest and the prototype checker, rather than duplicate detection logic. The prototype checker scans all current sources so custom output names cannot bypass it.
 - Neutral `--ah-line*` side borders up to 1 px and neutral 1 px inset dividers (`--ah-line*` or `--ah-surface`) pass. Wider sides, state-coloured sides and sharp one-sided inset accents fail; full borders and blurred overflow shadows pass. Existing neutral quote guides, meter ticks and disclosure icons have exact file/selector exceptions with reasons. Stale exceptions fail the test.
 - The parent explicitly authorized a separate formatter-only commit for `web/tests/run-takeover.spec.ts`, whose pre-existing formatting failure blocked the web check. No decision was taken by timeout default.
+
+## Uudelleenkirjoitus, erä 3
+
+Kohde: `design-system/prototypes/AGENTS.md` (`/rethink-instructions`). Kieli
+säilyi suomena. Tiedosto on enimmäkseen tietoa (kirjaston osat, kytkimet,
+ansat), joten se ei lyhentynyt: tavoite oli, että worker näkee ensin, mitä
+varten kierros on, ja löytää säännön syineen.
+
+| | Rivejä | Sanoja | Merkkejä |
+| --- | --- | --- | --- |
+| Ennen | 169 | 1163 | 10575 |
+| Jälkeen | 205 | 1218 | 10756 |
+
+Rivimäärä kasvoi, koska 45-rivinen `lib/`-luettelokohta ja Rakenne-osion
+sekalaiset kohdat jaettiin lyhyiksi kappaleiksi ja listoiksi; sanamäärä on
+käytännössä sama.
+
+**Poistettu**
+
+- Päiväykset ja kierrosnimet: kirjaston pilkkominen yhdestä tiedostosta
+  (12.10.2026) ja sen kuvavertailu, "(Jari 15.10.2026)" prototyyppi ennen
+  toteutusta -säännöstä ja taustatyön palkin kierros
+  `2026-10-16-taustatyo-riff`. Säännöt säilyivät; päivät ovat commit-viestissä.
+- Sivuraitatestin päivämääräraja ja nimimuoto (`YYYY-MM-DD-nimi`, ennen
+  `2026-12-01`). Ohje kertoo nyt säännön kerran ja osoittaa
+  `scripts/side-stripes.mjs`:ään, jossa raja on; kopio vanhenisi.
+- `check.mjs`:n tuloshakemiston oletusnimi ja "`--help`-tyyppinen ohje":
+  tiedoston alku kertoo ne.
+- Workerin tarkistuslistan toisto ("vaalea, tumma, puhelin,
+  vuorovaikutukset klikattuina, konsoli puhdas"), joka oli jo
+  Rakentaminen-osiossa.
+
+**Yhdistetty**
+
+- "Kolme suuntaa yhdellä akselilla, sisältö samaa kaikissa" oli johdannossa
+  ja workerin listassa; nyt kerran johdannossa.
+- Prototyyppi ennen toteutusta -sääntö siirtyi workerin osiosta sivun
+  alkuun, koska se on koko hakemiston tarkoitus.
+- Valitsinta koskevat lauseet (oma rakennus, `picker-check.mjs`) yhdeksi
+  kappaleeksi.
+
+**Järjestetty uudelleen**
+
+- Rakenne-osio jaettu kolmeen: Kierros (mitä hakemisto sisältää), Kirjasto
+  (aina mukana olevat osat erikseen valituista ratkaisuista, jotka kierros
+  voi korvata) ja "Mikä ei näy koodista" (teeman välitys, kehystysrajat,
+  vierityksen seuranta, `closest`-ansa, elävän rivin päivitys).
+- Workerin viisi käskykohtaa ovat proosaa, jossa kullakin on syynsä:
+  "älä lue" on nyt tieto tiedostojen koosta, "älä tee `convert … && rm`"
+  tieto siitä, mitä muunnosskripti varmistaa.
+- Kiellot muutettu toteaviksi lauseiksi siellä, missä syy oli jo vieressä
+  (vierityksen tulkinta, elävän rivin uudelleenpiirto).
+
+**Lisätty** (ei uusia sääntöjä; koodista tarkistettuja tietoja)
+
+- `recap.*` ja `recap = false`: `build.mjs` tuo tilannekatsauksen kortin
+  kehyksen mukana, mutta ohje ei maininnut sitä.
+- `etusivu/` on olemassa `agentin-vuoro/`:n rinnalla; ohje ei maininnut sitä.
+- `density = false` ja viite `build.mjs`:n alkuun kytkinten lähteenä.
+- Klikkaukset tehdään vain yhdessä suunnassa ensimmäisessä tilassa (`--at`):
+  faktantarkistuksen 1.12. toteama rajaus, joka ei ollut ohjeessa.
+- `check.mjs` hylkää vertailun, jonka valitsin ei näy: aiempi "oma rakennus
+  ei ohita tarkistusta" sanottuna sen mukaan, mitä koodi tekee.
+- Viite `../design.md`:hen visuaalisten sääntöjen lähteenä.
+
+**Tarkistus:** vanhan ja uuden tiedoston koodinimet verrattiin koneellisesti;
+uudesta puuttuvat vain yllä luetellut. Faktantarkistuksen 1.12. toteamat
+väitteet ovat ennallaan. `validate-project-view.py` ja `git diff --check`
+menivät läpi. Review: oma diff-luku; muutos on yksi ohjetiedosto eikä koske
+istuntoja, sopimusta, daemonia tai valtuusrajaa, joten riippumatonta
+`/llm-review`tä ei ajettu.
+
+### Decisions for later review (erä 3)
+
+- **Neljä perustelua on omaa päättelyäni,** ei kirjattua sanaa: sama
+  sisältö kaikissa suunnissa, "jotta hän vertaa yhtä ratkaisua kerrallaan";
+  "prototyypin koodi ei ole toteutuksen malli"; "vanha kierros on usein
+  hylätty suunta eikä malli uudelle"; ja valitsinsäännön syy "Jari valitsee
+  joka kierroksella samalla valitsimella". Jos jokin on väärä, lauseen voi
+  poistaa sääntöä muuttamatta.
+- **`etusivu/`:n kohde jätettiin sanomatta.** Sen `round.mjs` nimeää
+  vedoksen `../drafts/Etusivu.proto.html`, jota ei ole puussa. Vaihtoehto
+  oli toistaa kommentin väite; en korjannut kommenttia, koska erä koskee
+  vain tätä ohjetta.
+- **Kirjastoluettelo säilyi,** vaikka se osin toistaa `build.mjs`:n alkua.
+  Vaihtoehto oli pelkkä viite; faktantarkistus oli todennut luettelon
+  oikeaksi ja ohje pyysi säilyttämään sen tiedot.
+- **Rivimäärä ei laskenut.** Vaihtoehto oli karsia ansakohtia; ne ovat
+  tietoa, jota worker ei saa muualta.
