@@ -68,3 +68,123 @@ IPRally are taken from those issues' own designs, not re-verified here.
    template) can start beside the prototype once IPRally has landed.
 3. Decisions 1, 2, 4 and 5 shape steps 4–7; decision 8 is an authority change
    shared with the IPRally design.
+
+## Kierros 1
+
+Prototyyppikierros `2026-12-01-integraatiot-1` suunnitelman §3:n viidestä
+pinnasta. Lähde on `design-system/prototypes/rounds/2026-12-01-integraatiot-1/`,
+ja rakennettu sivu `design-system/prototypes/dist/2026-12-01-integraatiot-1/offline.html`
+(ei versionhallinnassa; rakennuskomento on kierroksen `NOTES.md`:ssä).
+
+Sivulla on kerralla: Asetukset › Integraatiot kahdeksalla synteettisellä
+yhteydellä (Microsoft 365 organisaatioineen, Google synkronoivalla Drivellä,
+Atlassian pyydetyllä tasolla, IPRally päättyneellä kirjautumisella, Gitea,
+GitLab vanhenevalla tunnisteella, IMAP-postilaatikko, Apple iCloud), lisäksi
+listan tilat "kolme yhdistetty", "ensimmäinen käynti" ja "käyttöönotossa";
+jokainen kirjautumisen arvo kortilla; agentin vastaus, kun kirjautuminen on
+päättynyt; yksi yhdistämisikkuna kolmella alkukohdalla (yhdistä, muuta
+pääsyä, kirjaudu uudelleen) ja kolmella kirjautumisvaiheella (liitettävä
+osoite, laitekoodi, lomake); ja katkaisuikkuna neljällä lopputuloksella.
+Suomi ja englanti, vaalea ja tumma, työpöytä ja puhelin.
+
+**Akseli:** kuinka paljon kortti näyttää levossa ja missä yhteyden
+kirjautumisen tila on. Suunnitelma jätti tämän kortin ja listan avoimimmaksi
+(tila otsikossa vai ensimmäisenä rivinä, napit vai valikko puhelimessa,
+paljonko lisätietojen takana). Lista seuraa samaa akselia. Ikkunat,
+tilasanasto ja keskustelu ovat kaikissa suunnissa samat.
+
+1. **Otsikossa**: täysi kortti, kirjautumisen tila otsikossa nimen alla,
+   palvelut aina näkyvissä, ⋯-valikko (Tarkista, Muuta pääsyä, Kirjaudu
+   uudelleen, Katkaise) ja ensisijainen teko otsikossa vain kun sitä
+   tarvitaan; lisättävät ryhmitelty tiedon lajin mukaan.
+2. **Rivinä**: täysi kortti, kirjautuminen on kortin ensimmäinen rivi
+   omine tekoineen, Muuta pääsyä · Tarkista · Katkaise näkyvinä painikkeina
+   (puhelimessa valikossa); lisättävät aakkosjärjestyksessä haulla.
+3. **Tiivis**: yksi rivi per yhteys (nimi, tilasiru, tarvittaessa yksi teko),
+   avautuu palveluihin, lisätietoihin ja tekoihin; huomiota vaativat omana
+   ryhmänään ensin; lisättävät pieninä riveinä ryhmittäin.
+
+**Suositus: 1 (Otsikossa), ja siihen suunnasta 3 "Vaatii huomiota" -ryhmä
+listan alkuun.** Yhtenäistämisen ydin on, että kortti kertoo rehellisesti,
+mitä agentti kullakin palvelulla saa ja mikä kysyy ensin; suunta 3 piilottaa
+juuri sen avauksen taakse. Suunta 2 tuplaa kortin rivit ja tuo jokaiseen
+korttiin kolme painiketta, mikä kahdeksalla yhteydellä rikkoo "yksi
+ensisijainen teko kerrallaan" -periaatetta. Suunnassa 1 hiljainen kortti on
+hiljainen ja huomiota vaativassa on yksi vihreä painike. Huomio ensin
+-ryhmittely on kuitenkin suunnan 3 paras osa, ja se sopii suuntaan 1
+sellaisenaan.
+
+Yhteiset ehdotukset, jotka ovat kaikissa suunnissa:
+
+- Liitettävän osoitteen vaihe on kolme numeroitua askelta: avaa ja hyväksy;
+  kuva sivusta, joka ei aukea, osoiterivi korostettuna; liitä. Kenttä
+  tarkistaa liitetyn heti kolmella merkillä (paluuosoite, koodi mukana,
+  kuuluu tähän yritykseen) ja nimeää virheen: palveluntarjoajan oma sivu,
+  vanha yritys, palvelussa valittu Peruuta, vanhentunut yritys. Yhdistä on
+  käytössä vasta, kun kaikki kolme täsmäävät. Puhelimelle oma ohjelause ja
+  Liitä leikepöydältä -painike.
+- Pyydetty, rajaamaton taso (Atlassian, Trello) on katkoviivapilleri
+  "Täysi · pyydetty"; palveluntarjoajan rajaama on tuotannon kiinteä pilleri
+  lukolla. Selitys on vihjeessä, ruudunlukijalle ja Lisätiedoissa, ei
+  kortin tekstinä.
+- Lista piirretään tallennetusta tilasta; turvallisesti tarkistettavat
+  yhteydet näyttävät "Tarkistetaan…" ja sitten "Tarkistettu 12.00".
+  Pi-MCP-yhteydet jäävät "Tallennettu tieto" -tilaan, ja vihje kertoo miksi
+  (suunnitelman päätös 2).
+- Huomiota vaativien määrä näkyy Asetusten sivupalkin Integraatiot-kohdassa
+  numeromerkkinä.
+- Katkaisu kertoo kahdessa sarakkeessa, mitä poistetaan täältä ja mitä jää
+  palveluntarjoajalle; Googlella lupa päätetään myös siellä (ja kerrotaan,
+  jos se ei onnistunut, ja mistä sen poistaa itse), Atlassianilla ohjataan
+  poistamaan itse, IMAPilla kerrotaan, että sovellussalasana jää voimaan.
+  Synkronoitu kansio säilytetään tai siirretään roskakoriin.
+
+Näkymä olettaa hostilta suunnitelman §2:n tiedot, joita ei vielä ole:
+yhteyskohtaisen `sign_in`-arvon (`ok`, `renews`, `expiring`,
+`sign_in_required`, `blocked`, `unknown`) syineen ja päättymisaikoineen,
+`observed: stored|live` -tiedon, palvelukohtaisen `reach`-arvon,
+tason `enforced_by`-tiedon, läpinäkymättömän yhteystunnisteen ja sen, päättikö
+katkaisu luvan palveluntarjoajalla.
+
+### Kysymykset Jarille
+
+1. Mikä suunta, ja otetaanko suunnan 3 huomio ensin -ryhmä mukaan? (Suositus
+   yllä.)
+2. Yhdistetäänkö Asetusten "Koodipalvelut" ja "Tiedot agenteille" yhdeksi
+   "Integraatiot"-osioksi, kuten kierros piirtää? Suunnitelman päätös 7 tuo
+   koodipalvelut samaan korttiin; kahdessa osiossa sama kortti olisi kahdessa
+   paikassa.
+3. Näkyykö vanheneva tai päättynyt kirjautuminen Asetusten ulkopuolella?
+   Kierros näyttää vain numeron Asetusten sivupalkissa. Vaihtoehdot: piste
+   tilivalikossa, tai etusivun varoitusnauha päättyneestä (ei vanhenevasta).
+   Ja alkaako "vanhenee pian" 14 päivää ennen?
+4. Riittääkö katkoviivapilleri "Täysi · pyydetty" erottamaan pyydetyn tason
+   rajatusta, vai pitääkö kortilla olla lause?
+5. Pääsyn muutos ei toista agenttivaroitusta (se näytetään yhdistäessä).
+   Käykö?
+6. Merkitäänkö kokeelliset palvelut (IPRally, Airtable) listaan
+   "Kokeellinen"-merkillä, kuten kierros tekee, vai näkyvätkö ne vain
+   kytkimen takana?
+
+### Päätökset myöhempään tarkasteluun (kierros 1)
+
+| Mitä | Vaihtoehdot | Miksi tämä |
+| --- | --- | --- |
+| Akseliksi kortin levossa näyttämä määrä ja tilan paikka | Listan ryhmittely; tason esitys | Suunnitelma kysyy kortista eniten juuri tätä, ja se ratkaisee myös puhelimen teot ja lisätietojen määrän |
+| Ikkunat ja tilasanasto yhteisiä, ei suuntakohtaisia | Kullekin suunnalle oma ikkuna | Yksi akseli kerrallaan; ikkunoissa avoimet kysymykset on ratkaistu yhdellä ehdotuksella, jonka Jari voi hylätä |
+| Agenttivaroitus ja tason valinta yhdessä vaiheessa | Kaksi vaihetta | Varoitus kertoo, mitä taso tarkoittaa; erillinen askel olisi pelkkä Jatka-painallus |
+| Liitettävä osoite tarkistetaan heti, Yhdistä käytössä vasta kun kaikki täsmää, ei automaattista lähetystä | Lähetys liittämisestä | Ihminen näkee, mitä liitti; virheen nimeäminen on hyödyllisempää kuin hylätty lähetys |
+| Pyydetty taso katkoviivapillerinä ilman lausetta | Lause kortilla; varoitusväri | Suunnitelma pyysi eroa ilman tekstikappaletta; selitys on Lisätiedoissa ja vihjeessä |
+| Huomiomäärä vain Asetusten sivupalkissa | Tilivalikko, etusivun nauha | Pienin näkyvä muutos; laajempi on kysymys 3 |
+| Palvelimen yhteydet (verkkohaku) erillisenä katkoviivaosiona sivun lopussa | Kortti muiden joukossa | Ne eivät ole henkilön yhteyksiä, eikä niitä voi katkaista täältä |
+| Tunnistelomakkeessa luvataan varoitus 14 päivää ennen vanhenemista | 7 tai 30 päivää | GitLabin oletusvanheneminen on kuukausia; kaksi viikkoa riittää uusimiseen ilman jatkuvaa varoitusta |
+| Puhelimessa suunnan 1 ensisijainen teko omalle rivilleen otsikon alle | Otsikossa | Otsikossa painike puristi nimen ja osoitteen kapeaksi |
+
+### Tarkistukset
+
+- `node design-system/prototypes/build-round.mjs rounds/2026-12-01-integraatiot-1`: rakentui.
+- Kierroksen tiedostojen tyyppitarkistus `tsc --noEmit` web-hakemiston asetuksilla: ei virheitä.
+- `check-round.mjs` (kolme suuntaa, vaalea ja tumma, 1440 ja 390, klikkauslistat kattavat yhdistämisen, pääsyn muutoksen, uudelleenkirjautumisen, liitetyn osoitteen virheet, laitekoodin, katkaisun ja listan tilat): 100 kuvaa, ei konsolivirheitä eikä vaakavieritystä.
+- Englanti, käyttöönoton tiivis lista ja tumma teema katsottu erikseen kuvina.
+- Katselmointi: oma tarkistus kuvista. Riippumatonta mallikatselmointia ei ajettu, koska muutos on vain prototyyppikierros eikä koske tuotantokoodia, sopimusta, istuntoja tai valtuusrajoja.
+- Kuvat: `/var/tmp/agent-keep/integrations-unification/kierros-1/` (ei versionhallinnassa).

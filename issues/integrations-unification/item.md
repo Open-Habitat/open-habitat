@@ -8,6 +8,7 @@ priority: normal
 provenance: conductor
 provenance_detail: Jari 1.12.2026, conductor conversation
 lane: unlaned
+preparation: pending
 ---
 
 # Unify the API integrations into one standard way
