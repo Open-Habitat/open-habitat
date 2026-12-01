@@ -230,6 +230,7 @@ test("@refresh-identity reads that keep disagreeing on identity end unavailable"
       json: { ...body, web_identity_id: "wid_example-other" },
     });
   });
+  const report = page.waitForResponse("**/api/v1/client/load-failure");
   await page.reload();
   await expect(
     page
@@ -241,19 +242,20 @@ test("@refresh-identity reads that keep disagreeing on identity end unavailable"
     page.getByRole("button").and(page.getByTestId("account-menu-trigger")),
   ).toHaveCount(0);
   await expect(page.getByTestId("landing-sign-in")).toBeVisible();
+  // Let the diagnostic finish before advancing past its request deadline.
+  const response = await report;
   await page.clock.runFor(16 * 60 * 1000);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   expect(sessionReads).toBe(3);
   await page.unroute("**/auth/session");
-  const report = page.waitForResponse("**/api/v1/client/load-failure");
   await page.getByTestId("retry").click();
   await page.clock.runFor(1000);
   await expect(rail(page)).toBeVisible();
-  const response = await report;
   expect(response.status()).toBe(204);
   expect(response.request().postDataJSON()).toMatchObject({
     read: "identity_pair",
     reason: "identity_mismatch",
     phase: "landing",
+    outcome: "ongoing",
   });
 });

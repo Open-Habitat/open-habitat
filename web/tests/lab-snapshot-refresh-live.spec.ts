@@ -93,6 +93,14 @@ test("@lab failed snapshot refreshes during a live turn show no connection loss"
     await expect(
       turn.locator('[data-reply-role="interim"], [data-interim="true"]'),
     ).not.toHaveCount(0, { timeout: 20000 });
+    // The failed refresh is logged while it is still failing, even though
+    // the live stream correctly keeps the connection banner out of the way.
+    const ongoing = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/v1/client/load-failure") &&
+        response.request().postDataJSON().phase === "live" &&
+        response.request().postDataJSON().outcome === "ongoing",
+    );
     // Every read from the interim reply until the turn ends fails.
     failing = true;
     const finalReply = turn
@@ -101,6 +109,13 @@ test("@lab failed snapshot refreshes during a live turn show no connection loss"
     // The event stream still carries the turn to its end.
     await expect(finalReply).toBeVisible({ timeout: 30000 });
     await expect.poll(() => failed, { timeout: 15000 }).toBeGreaterThan(2);
+    const report = await ongoing;
+    expect(report.status()).toBe(204);
+    expect(report.request().postDataJSON()).toMatchObject({
+      read: "snapshot",
+      reason: "network",
+      missing_conversations: 0,
+    });
     // The host is readable again: the page reads it without being asked.
     failing = false;
     await expect.poll(() => recovered, { timeout: 20000 }).toBeGreaterThan(0);

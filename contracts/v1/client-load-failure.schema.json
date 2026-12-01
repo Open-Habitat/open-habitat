@@ -3,16 +3,23 @@
   "$id": "https://open-habitat.invalid/contracts/v1/client-load-failure.schema.json",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "read", "reason", "status", "phase", "online", "read_duration_ms", "episode_duration_ms", "attempts"],
+  "required": ["schema_version", "read", "reason", "status", "phase", "online", "read_duration_ms", "episode_duration_ms", "attempts", "outcome", "missing_conversations"],
   "properties": {
     "schema_version": {"const": 1},
     "read": {"enum": ["session", "snapshot", "onboarding", "identity_pair"]},
-    "reason": {"enum": ["network", "http", "invalid", "timeout", "identity_mismatch", "other"]},
+    "reason": {"enum": ["network", "http", "invalid", "timeout", "identity_mismatch", "catalog_missing", "other"]},
     "status": {"type": "integer", "minimum": 0, "maximum": 599},
-    "phase": {"enum": ["landing", "stale"]},
+    "phase": {"enum": ["landing", "stale", "live"]},
+    "outcome": {"enum": ["ongoing", "recovered"]},
+    "missing_conversations": {"type": "integer", "minimum": 0, "maximum": 10000, "description": "Missing creations at the last failed observation, retained on recovery."},
     "online": {"type": "boolean"},
     "read_duration_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
     "episode_duration_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
-    "attempts": {"type": "integer", "minimum": 1, "maximum": 10000}
-  }
+    "attempts": {"type": "integer", "minimum": 0, "maximum": 10000, "description": "Read attempts for load failures; accepted snapshots since creation tracking began for catalog_missing (zero while no new snapshot is accepted)."}
+  },
+  "allOf": [{
+    "if": {"properties": {"reason": {"const": "catalog_missing"}}},
+    "then": {"properties": {"read": {"const": "snapshot"}, "phase": {"const": "live"}, "missing_conversations": {"minimum": 1}}},
+    "else": {"properties": {"missing_conversations": {"const": 0}, "attempts": {"minimum": 1}}}
+  }]
 }

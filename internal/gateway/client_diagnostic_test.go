@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const validClientDiagnostic = `{"schema_version":1,"read":"session","reason":"network","status":0,"phase":"landing","online":false,"read_duration_ms":42,"episode_duration_ms":1000,"attempts":2}`
+const validClientDiagnostic = `{"schema_version":1,"read":"session","reason":"network","status":0,"phase":"landing","online":false,"read_duration_ms":42,"episode_duration_ms":1000,"attempts":2,"outcome":"recovered","missing_conversations":0}`
 
 func TestClientDiagnosticClosedInput(t *testing.T) {
 	var original map[string]any
@@ -44,7 +44,7 @@ func TestClientDiagnosticClosedInput(t *testing.T) {
 		key   string
 		value any
 	}{
-		{"read", "secret-path"}, {"reason", "secret-error"}, {"phase", "unknown"}, {"extra", "secret"}, {"schema_version", 2}, {"status", 600}, {"status", -1}, {"online", "false"}, {"attempts", 0}, {"attempts", 10001}, {"read_duration_ms", -1}, {"read_duration_ms", 86400001}, {"episode_duration_ms", 86400001}, {"attempts", 1.5},
+		{"outcome", "secret-value"}, {"missing_conversations", -1}, {"missing_conversations", 10001}, {"missing_conversations", 1}, {"missing_conversations", 1.5}, {"reason", "catalog_missing"}, {"read", "secret-path"}, {"reason", "secret-error"}, {"phase", "unknown"}, {"extra", "secret"}, {"schema_version", 2}, {"status", 600}, {"status", -1}, {"online", "false"}, {"attempts", 0}, {"attempts", 10001}, {"read_duration_ms", -1}, {"read_duration_ms", 86400001}, {"episode_duration_ms", 86400001}, {"attempts", 1.5},
 	} {
 		fields := make(map[string]any)
 		for k, v := range original {
@@ -115,7 +115,15 @@ func TestClientDiagnosticAuthLogAndBudget(t *testing.T) {
 		t.Fatal(event)
 	}
 	*clock = clock.Add(3 * time.Second)
-	if got := send(validClientDiagnostic, true, "https://host.test", csrf); got != 204 {
+	ongoing := strings.NewReplacer(`"session"`, `"snapshot"`, `"network"`, `"catalog_missing"`, `"landing"`, `"live"`, `"recovered"`, `"ongoing"`, `"missing_conversations":0`, `"missing_conversations":2`, `"attempts":2`, `"attempts":0`).Replace(validClientDiagnostic)
+	if got := send(ongoing, true, "https://host.test", csrf); got != 204 {
 		t.Fatal(got)
+	}
+	lines := bytes.Split(bytes.TrimSpace(logs.Bytes()), []byte("\n"))
+	if err := json.Unmarshal(lines[len(lines)-1], &event); err != nil {
+		t.Fatal(err)
+	}
+	if event["outcome"] != "ongoing" || event["reason"] != "catalog_missing" || event["missing_conversations"] != float64(2) || event["phase"] != "live" || event["attempts"] != float64(0) {
+		t.Fatal(event)
 	}
 }

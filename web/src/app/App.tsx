@@ -111,6 +111,7 @@ import {
   sendTurnMark,
   worktreeNameFrom,
 } from "./conversations";
+import { useCreationDiagnostic } from "./creationDiagnostic";
 import { EditorSaveNotice } from "./EditorSaveNotice";
 import { conversationLocation } from "./editorRoute";
 import { FallbackAccount } from "./FallbackAccount";
@@ -595,6 +596,7 @@ export function App() {
   // Local concealment does not prove the server session ended.
   const clearPerson = useCallback((person?: string) => {
     ++identityGeneration.current;
+    loadDiagnostic.current.clear();
     // The person's shared link URLs are bearer keys: never the next person's.
     resetViewLinks();
     window.clearTimeout(quietRetry.current.timer);
@@ -909,13 +911,17 @@ export function App() {
       ? "snapshot"
       : "onboarding";
     loadDiagnostic.current.attempt();
-    const recordFailure = (phase: "landing" | "stale", error?: LoadReadError) =>
+    const recordFailure = (
+      phase: "landing" | "stale" | "live",
+      error?: LoadReadError,
+    ) =>
       loadDiagnostic.current.failed(
         error?.read ?? diagnosticRead,
         timedOut ? "timeout" : (error?.reason ?? "other"),
         error?.status ?? 0,
         phase,
         performance.now() - readStarted,
+        sessionBinding.current,
       );
     const deadline = window.setTimeout(
       () => {
@@ -976,6 +982,7 @@ export function App() {
             setVersionChanged(status === "newer");
         });
         if (live) {
+          recordFailure("live", failure?.diagnostic);
           // The open event stream proves the host reachable and keeps the
           // conversation current, so one failed read is not a lost
           // connection: a live turn refreshes at every interim reply and tool
@@ -1130,8 +1137,10 @@ export function App() {
               response.status,
             ),
           });
-        const next = await observeLoadRead("snapshot", () =>
-          readSnapshot(response),
+        const next = await observeLoadRead(
+          "snapshot",
+          () => readSnapshot(response),
+          response.status,
         );
         if (!ready()) return;
         if (
@@ -1533,8 +1542,8 @@ export function App() {
     () => (snapshot ? workspaceIcons(snapshot.workspaces) : undefined),
     [snapshot],
   );
-  const now = useRailNow({
-    creations: Object.entries(creationViews).flatMap(([workspaceId, view]) => {
+  const railCreations = Object.entries(creationViews).flatMap(
+    ([workspaceId, view]) => {
       if (view.rechecked) return [];
       if (
         view.session &&
@@ -1545,7 +1554,18 @@ export function App() {
       return [
         { workspaceId, agentId: view.session?.agent_id, route: view.route },
       ];
-    }),
+    },
+  );
+  useCreationDiagnostic(
+    identity,
+    railCreations.flatMap((creation) =>
+      creation.agentId ? [creation.agentId] : [],
+    ),
+    hostSnapshot,
+    csrf,
+  );
+  const now = useRailNow({
+    creations: railCreations,
     names: new Map(
       (mutations?.entries<string>("conversation:") ?? [])
         .filter((entry) => entry.command === "conversation.name")
