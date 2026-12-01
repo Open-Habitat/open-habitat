@@ -148,6 +148,24 @@ test("@next-waiting-row acceptance opens, live list empties and reopens, finish 
   await send(page, "Keep the change focused");
   const queue = page.getByTestId("composer-queue");
   await expect(queue).toBeVisible();
+  // The strip between them is there only while the conversation has
+  // background facts to show. A pending wake is one: its chip sits in the
+  // strip, as the agent's own wake command during this turn would put it.
+  const wakeAt = new Date(Date.now() + 2 * 864e5)
+    .toISOString()
+    .replace(/\.\d+Z$/, "Z");
+  await expect
+    .poll(
+      async () =>
+        (
+          await page.request.get(
+            `/fixture/wake?id=${encodeURIComponent(conversationNow(page) ?? "")}&at=${encodeURIComponent(wakeAt)}&note=${encodeURIComponent("Synthetic wake")}`,
+          )
+        ).status(),
+      { timeout: 15000 },
+    )
+    .toBe(204);
+  await expect(page.locator(".ah-bg-strip")).toBeVisible();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(async () => {
