@@ -1469,7 +1469,11 @@ puurivit pysyivät labissa 32 px:n korkuisina ilman uutta kiinteää korkeutta.
 
 ### Tarkistukset
 
-Tarkistettu toteutus: `f717310082c86e266967aa03b46c7aac8700f1ed`.
+Tarkistettu toteutus: `10b00e1734e9efb62ed93c3073d7ce86ca13e029`
+(ennen mainin päälle uudelleenpeluuta
+`f717310082c86e266967aa03b46c7aac8700f1ed`). Tuotannon web- ja design-tiedostot
+ovat identtiset ennen ja jälkeen; tämän dokumentin rinnakkaisten
+prototyyppikierrosten lisäykset säilytettiin.
 Selainajoissa `umask 077`, `OH_PORT_BASE=23400`, `OH_BROWSER_WORKERS=2`
 ja `OH_LAB_WORKERS=2`. Kohdennetun ajon komento oli
 `timeout 1800 ./scripts/test-focused.sh --area browser`, jokaiselle
@@ -1495,7 +1499,8 @@ scratch-hakemistolla ja sen leasella; `OH_REPLY_DELAY_MS=60`.
 
 - `timeout 180 ./scripts/test-focused.sh --area web`: **278 tiedostoa,
   2 379 testiä läpi**, mukaan lukien lähdetarkistuksen 20 tapausta;
-  myös Biome ja TypeScript läpi (`web-complete.log`).
+  myös Biome ja TypeScript läpi (`web-complete.log`). Uudelleenpeluun
+  jälkeinen koko web-tarkistus antoi saman tuloksen (`web-rebased.log`).
 - 35 nimetyn specin kohdennettu ajo: **131 tavallista ja 47 labitapausta
   läpi**, neljä tarkoituksella ohitettua kuva-only-tapausta. Yksi ennestään
   epävakaa sanelurivin tapaus epäonnistui; koko `dictation-bar.spec.ts`:n
@@ -1509,7 +1514,9 @@ scratch-hakemistolla ja sen leasella; `OH_REPLY_DELAY_MS=60`.
   minimikoon, katkeamattomat sanat ja viimeisen sarakkeen saavutettavuuden.
   Kirjoitusrivi kattaa 1280/1440 px:n kapeimman editorijaon ja 390 px:n
   puhelimen. Viimeinen kolmisarakkeisen taulukon leveyden täsmennys on
-  mukana tässä toistoajossa ja lopullisissa kuvissa.
+  mukana tässä toistoajossa ja lopullisissa kuvissa. Uudelleenpeluun jälkeen
+  samat kaksi spec-tiedostoa ajettiin vielä `test-focused.sh --area browser`
+  -kautta: **9/9 läpi**, kaksi workeria (`browser-rebased.log`).
 - Alkuajoissa havaittu kirjoitusrivin aito päällekkäisyys korjattiin yllä.
   Katalogin Vite-moduulilataus epäonnistui yhdessä väliajossa; paikallisen
   Vite-välimuistin poiston jälkeen kaikki `design-system.spec.ts`:n

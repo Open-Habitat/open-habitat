@@ -15,6 +15,8 @@ commits:
   summary: share prototype round builds and browser checks
 - hash: f717310082c86e266967aa03b46c7aac8700f1ed
   summary: keep readable text on the meta type scale
+- hash: 10b00e173
+  summary: meta type scale rebased onto current main, unchanged production diff
 ---
 
 # Design instructions: fact-check, rethink and standard-component study
