@@ -23,6 +23,7 @@ Jari (2.12.2026): file links that point into another workspace (another reposito
 - [x] Which of the person's files may open this way, and what happens to a path the person cannot read or that lies outside what the file browser serves, is decided and recorded (no other person's files; no new authority).
 - [x] The agent guide says how to link a file anywhere, replacing "named in words".
 - [x] Specs cover a cross-workspace link and a refused path.
+- [x] Any file the person's Unix user can read opens for viewing from a link by its absolute or `~/` path (Jari 2.12.2026): workspace files in the editor, others in a read-only viewer with path and line range; an unreadable path says so; only regular files outside pseudo-filesystems, with a size cap.
 
 ## Decisions
 
