@@ -98,6 +98,15 @@ vaaleaksi; kierroksen oma `?theme=` voittaa edelleen. Näkymät ovat
 jäädytettyjä kopioita, joten vanha kierros muuttuu vasta rakennettuna ja
 tarjottuna uudelleen.
 
+Tuotannon CSS lukitsee `html`:n ja `body`:n ikkunan korkuisiksi, kun
+sivulla on sovelluksen kuori navigaatioineen
+(`html/body:has(.ah-app-shell .ah-rail)`), ja avoin react-aria-ikkuna lukitsee
+`html`:n. Pitkä arviointisivu, joka piirtää kuoren kehyksiin, ei silloin
+vieri lainkaan. Sellainen kierros palauttaa molemmat juuret normaaliin
+virtaan omassa CSS:ssään, ja sen tarkistus vierittää dokumenttia rullalla ja
+kosketuksella loppuun asti myös `sandbox="allow-scripts"`-kehyksessä, koska
+Habitatin näkymä on sellainen.
+
 Näkymä kehystää vain omia tiedostojaan. Puhelinlevyinen esikatselu tai muu
 upotettu sivu on kierroksen oma tiedosto `<iframe src="puhelin.html">`-
 kehyksessä tai `<iframe srcdoc=…>`-kehys; kehyksellä on oma leveytensä, joten

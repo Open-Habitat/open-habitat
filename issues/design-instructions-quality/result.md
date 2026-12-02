@@ -1434,6 +1434,38 @@ ilman riippumatonta mallireviewtä.
 - **Ajon päätökset.** Vanhemmalta ajolta ei kysytty mitään, eikä
   timeout-oletuksella tehty päätöksiä.
 
+### Vieritys Habitatin näkymänä (korjaus 2.12.2026)
+
+Sivu ei vierinyt, joten sitä ei voinut arvioida. Syy on sama kuin
+kirjasinasteikon kierroksessa (alla "Type-scale prototype document
+scrolling"): tuotannon sääntö `html/body:has(.ah-app-shell .ah-rail)` lukitsee
+molemmat juuret ikkunan korkuisiksi (`height: 100%; overflow: hidden`), ja
+kehyksissä on tuotannon kuori navigaatioineen. Dokumentin korkeus oli
+tarkalleen ikkunan korkeus (900 / 900), myös ilman Habitatin kehystä. Vika ei
+ole yhteisessä prototyyppikirjastossa: sääntö tulee tuotannon CSS:stä, jonka
+vain omalla `build.mjs`:llä rakennettu kierros tuo sivulle.
+
+Kierroksen `round.css` pitää nyt molemmat juuret normaalissa virrassa ja
+antaa `html`:n vieriä, myös silloin kun kehyksessä avattu react-aria-ikkuna
+lukitsee `html`:n. Tuotannon CSS ja yhteinen kirjasto eivät muuttuneet.
+Sääntö on kirjattu `design-system/prototypes/AGENTS.md`:ään, koska sama vika
+tuli kahdessa kierroksessa peräkkäin.
+
+`check.mjs` tarkistaa vierityksen jokaisessa neljässä tilassa (Päivä ja Yö,
+1440 × 900 ja 390 × 844) sekä päätasolla että Habitatin näkymää vastaavassa
+`sandbox="allow-scripts"`-kehyksessä: dokumentti on ikkunaa korkeampi, rulla
+ja kosketus vierittävät sitä sivun omasta reunuksesta, rulla pääsee loppuun ja
+viimeinen mittausrivi on silloin näkyvissä. Tarkistus kaatui ennen korjausta
+ensimmäiseen kohtaan ja menee nyt läpi: **678 tarkistusta**. Kuvat (alku ja
+loppu kustakin tilasta):
+`/var/tmp/agent-keep/design-instructions-quality/katkaisukohdat-1-scroll/`.
+
+Mitä tarkistus ei kata: rulla kehyksen päällä vierittää ensin kehyksen omaa
+vieritettävää sisältöä (keskustelu, asetukset) ja siirtyy sivulle vasta sen
+loputtua, kuten selaimessa aina. Puhelinleveydessä kehykset ovat noin 5 px
+sivun palstaa leveämmät, koska sovitus laskee leveyden ennen vierityspalkin
+tilaa; tämä oli jo ennen korjausta eikä aiheuta vaakavieritystä.
+
 ## Kirjasinasteikko, toteutus
 
 Tuotannon alle meta-kokoiset tekstit, monospace-tunnisteet ja labelit

@@ -2,6 +2,13 @@
    fixed-size frames, and the proposal's own rules at the end. Production
    tokens only; a flag is a full outline. */
 html, body { margin: 0; background: var(--ah-bg); }
+/* Production locks html and body to the window when its shell with the rail
+   is on the page (height: 100%, overflow: hidden), and an open react-aria
+   modal locks html inline. Both are meant for the app's own window; here the
+   shells live in frames and the review is one long document, so both roots
+   stay in normal flow and html scrolls. */
+html, body { height: auto !important; overflow: visible !important; }
+html { overflow: auto !important; padding-right: 0 !important; }
 html { --bar-h: 96px; }
 .bk-review { color: var(--ah-ink); font: var(--ah-size-ui)/var(--ah-lh-ui) var(--ah-font); }
 .bk-bar {

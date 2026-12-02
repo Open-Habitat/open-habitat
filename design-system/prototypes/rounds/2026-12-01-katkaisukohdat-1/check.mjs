@@ -9,7 +9,9 @@
 // the account menu and the model menu are a sheet or an anchored menu on the
 // side that should have each; the proposal's one-surface editor flips to the
 // conversation and back; the theme buttons; no horizontal overflow; no
-// external requests; clean console. Writes screenshots into <out-dir>.
+// external requests; clean console; the document scrolls by wheel and touch
+// down to its last finding, both top-level and as a Habitat view shows it (an
+// opaque `sandbox="allow-scripts"` frame). Writes screenshots into <out-dir>.
 import {createRequire} from 'node:module';
 import {dirname, resolve, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -47,6 +49,43 @@ async function open(width, height, theme, v = 1) {
 }
 const findings = (page, key) => page.locator(`[data-findings="${key}"] li`).evaluateAll((items) => items.map((li) => ({ok: li.dataset.ok === 'true', text: li.textContent})));
 const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+
+// The review is one long document. Production's stylesheet locks html and
+// body to the window for its own shell, so the page must prove that the
+// document itself moves: taller than the window, scrolled by the wheel and by
+// touch from the page's own gutter, and its last finding reachable.
+async function checkScrolling(page, doc, tag, h) {
+  const metrics = () => doc.evaluate(() => ({height: document.scrollingElement.scrollHeight, viewport: innerHeight, y: scrollY}));
+  const initial = await metrics();
+  ok(initial.y === 0, `${tag}: starts at the top`);
+  ok(initial.height > initial.viewport, `${tag}: document taller than the window (${initial.height} in ${initial.viewport})`);
+  // The page's own left gutter: over a frame the frame's scroller would take
+  // the gesture first, and the right edge is the scrollbar's.
+  const x = 5;
+  ok(await doc.evaluate(([px, py]) => document.elementFromPoint(px, py)?.matches('.bk-main'), [x, h / 2]), `${tag}: the gutter is the page's own`);
+  await page.mouse.move(x, h / 2);
+  await page.mouse.wheel(0, 600);
+  await doc.waitForFunction(() => scrollY > 100, {}, {timeout: 5000}).catch(() => {});
+  ok((await metrics()).y > 100, `${tag}: the wheel scrolls the document`);
+  await page.mouse.wheel(0, initial.height);
+  await doc.waitForFunction(() => Math.abs(document.scrollingElement.scrollHeight - innerHeight - scrollY) <= 2, {}, {timeout: 5000}).catch(() => {});
+  const end = await metrics();
+  ok(Math.abs(end.height - end.viewport - end.y) <= 2, `${tag}: the wheel reaches the bottom ${JSON.stringify(end)}`);
+  ok(await doc.locator('.bk-findings li').last().evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), `${tag}: the last finding is in view at the bottom`);
+  await page.screenshot({path: `${out}/${tag.replaceAll('/', '-')}-bottom.png`});
+  await doc.evaluate(() => scrollTo(0, 0));
+  await doc.waitForFunction(() => scrollY === 0);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: h - 100}]});
+  for (let y = h - 120; y >= 200; y -= 40) await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x, y}]});
+  // Cancelled, not released into a fling: what follows starts at the top.
+  await cdp.send('Input.dispatchTouchEvent', {type: 'touchCancel', touchPoints: []});
+  await doc.waitForFunction(() => scrollY > 100, {}, {timeout: 5000}).catch(() => {});
+  ok((await metrics()).y > 100, `${tag}: touch scrolls the document`);
+  await cdp.detach();
+  await doc.evaluate(() => scrollTo(0, 0));
+  await doc.waitForFunction(() => scrollY === 0);
+}
 
 for (const [w, h, theme] of [[1440, 900, 'light'], [1440, 900, 'dark'], [390, 844, 'light'], [390, 844, 'dark']]) {
   const tag = `${theme}-${w}`; const page = await open(w, h, theme);
@@ -95,6 +134,7 @@ for (const [w, h, theme] of [[1440, 900, 'light'], [1440, 900, 'dark'], [390, 84
   ok(/Yksi pinta/.test(await text('ed-1024-next')) && /Yksi pinta/.test(await text('land-740-next')) && !/Yksi pinta/.test(await text('ed-1280-next')), `${tag}: one surface only under 880 px`);
   ok(/2 palstaa/.test(await text('home-1024-now')) && /1 palsta,/.test(await text('home-1024-next')) && /1 palsta,/.test(await text('home-690-now')), `${tag}: card columns`);
   ok(await noOverflow(page), `${tag}: horizontal overflow`);
+  await checkScrolling(page, page, tag, h);
   await page.screenshot({path: `${out}/${tag}-top.png`});
   for (const id of ['navigaatio', 'editori', 'vaaka', 'valikot', 'sisalto']) {
     await page.locator(`#${id}`).scrollIntoViewIfNeeded(); await page.waitForTimeout(250);
@@ -136,8 +176,28 @@ for (const [w, h, theme] of [[1440, 900, 'light'], [1440, 900, 'dark'], [390, 84
   await page.locator(`[data-theme-choice="${other}"]`).click(); await page.waitForTimeout(150);
   ok(await page.evaluate((t) => document.documentElement.dataset.theme === t, other), `${tag}: theme switch`);
   await page.close();
+
+  // A Habitat view is an opaque-origin frame that fills its pane, so the
+  // same built bytes are checked there too, not only as a top-level page.
+  const framed = await browser.newPage({viewport: {width: w, height: h}, deviceScaleFactor: w < 600 ? 2 : 1, hasTouch: true, reducedMotion: 'reduce'});
+  framed.setDefaultTimeout(20000);
+  framed.on('pageerror', (e) => errors.push(`${tag}/sandbox: ${e.message}`));
+  framed.on('console', (m) => { if (m.type() === 'error') errors.push(`${tag}/sandbox: ${m.text()}`); });
+  await framed.route('**/*', (r) => {
+    const u = r.request().url();
+    if (u.startsWith('http://prototype.test/')) return r.fulfill({contentType: 'text/html', body: new URL(u).pathname === '/view' ? html : `<style>html,body{margin:0;height:100%;overflow:hidden}iframe{border:0;width:100%;height:100%}</style><iframe sandbox="allow-scripts" src="/view?theme=${theme}"></iframe>`});
+    if (u.startsWith('data:') || u.startsWith('blob:')) return r.continue();
+    external.push(u); return r.abort();
+  });
+  await framed.goto('http://prototype.test/');
+  const doc = framed.frames().find((f) => f.parentFrame());
+  await doc.locator('[data-testid="review"][data-ready]').waitFor();
+  await framed.waitForTimeout(300);
+  ok(await doc.evaluate((t) => document.documentElement.dataset.theme === t, theme), `${tag}/sandbox: theme`);
+  await checkScrolling(framed, doc, `${tag}/sandbox`, h);
+  await framed.close();
 }
 await browser.close();
 ok(!external.length, `external requests: ${external.join(', ')}`);
 ok(!errors.length, `console errors: ${errors.join(' | ')}`);
-console.log(`ok ${checks} checks, 4 modes`);
+console.log(`ok ${checks} checks, 4 modes, each top-level and sandboxed`);
