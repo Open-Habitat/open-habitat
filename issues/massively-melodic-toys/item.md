@@ -1,8 +1,8 @@
 ---
 created: 2026-12-01
 updated: 2026-12-02
-type: improvement
-status: open
+type: bug
+status: fixed
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m8r6f3h0s3ed2h3nxq5e5h6k/review-finding:sha1:512ea2fc74aba3c368fd5b388c266506f73fde52
@@ -20,6 +20,7 @@ labels:
 lane: schedule-change-line
 lane_seq: 1
 preparation: ready
+closed: 2026-12-02
 ---
 
 # Scheduled runs: Habitat's change line should not depend on the agent's printed command output
@@ -45,3 +46,8 @@ Found in the independent review of the scheduled-runs implementation (finder and
 ## Direction
 
 Have the daemon record the change in the making conversation itself when the mutation succeeds, for example a companion-written custom message as scheduled wakes use (`oh-scheduled-wake`), and project the line from that record instead of from stdout. This adds a daemon write into the conversation's native branch and a history contract change, so it needs its own design.
+
+## Acceptance Criteria
+
+- [x] Successful conversation-scoped schedule mutations produce native change lines independently of printed output; replayed creates do not duplicate them.
+- [x] Daemon, companion, web, contract and repeated focused browser checks cover the change; the agent guide and result describe persistence uncertainty.
