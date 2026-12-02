@@ -159,9 +159,15 @@ type Writer struct {
 	// subject, committed username, stage, outcome and fixed reason.
 	RemovalHost  RemovalExecutor
 	RemovalEvent func(id, user, stage, outcome, reason string)
-	owner        uint32
-	activation   *activationState
-	removal      *removalState
+	// UpgradeFenced reports a host upgrade in progress (its fence marker
+	// present or unreadable). A removal changes the admission and ledger an
+	// upgrade requires preserved, so none starts or advances while it holds;
+	// the hourly sweep after the upgrade's acceptance takes them up again.
+	// nil is never fenced (tests and hosts without upgrades).
+	UpgradeFenced func() bool
+	owner         uint32
+	activation    *activationState
+	removal       *removalState
 }
 
 // A single broker serializes activations, including login ensures. An

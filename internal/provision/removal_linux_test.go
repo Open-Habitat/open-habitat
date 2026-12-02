@@ -589,3 +589,67 @@ func TestHostPublicationRefusesPendingRemoval(t *testing.T) {
 		t.Fatal("publication dropped the removal")
 	}
 }
+
+// A removal that falls due while a host upgrade holds its fence does not
+// start, an interrupted one does not advance, and nothing in the broker's
+// admission or ledger changes until the fence is gone; the next sweep then
+// runs it as usual. Only a removal in its data stage counts as under way
+// for the upgrade; a scheduled one does not.
+func TestRemovalWaitsForAHostUpgrade(t *testing.T) {
+	w, _, f, clock, _ := removalWriter(t)
+	accessRow(t, schedule(w, "50", RemovalGrace))
+	f.taken()
+	ctx := context.Background()
+	// The installation reading host upgrade plans with needs the broker's
+	// configuration, which this writer fixture does not carry.
+	put(t, w.Dir, "broker.json", string(marshal(brokerConfig{Version: 1, GatewayUID: 1500, GatewayGID: 1500, UIDMin: 2100, UIDMax: 2102, StateDir: brokerState, Admission: "allowlist"})))
+	if s, e := inspectInstallation(ctx, w.Dir, w.owner); e != nil || len(s.Removing) != 0 {
+		t.Fatalf("scheduled removal reported under way: %+v %v", s.Removing, e)
+	}
+	fenced := true
+	guards := []string{}
+	w.UpgradeFenced = func() bool { return fenced }
+	w.GuardEvent = func(stage string) { guards = append(guards, stage) }
+	state := func() string {
+		return string(mustRead(t, w.Dir, "allowlist.json")) + string(mustRead(t, w.Dir, "bindings.json")) + string(mustRead(t, w.Dir, "head.json"))
+	}
+	clock.add(RemovalGracePeriod)
+	before := state()
+	w.RunRemovals(ctx)
+	if got := f.taken(); len(got) != 0 || state() != before {
+		t.Fatalf("due removal ran during the upgrade: %v", got)
+	}
+	if len(guards) != 1 || guards[0] != "removal_upgrade_deferred" {
+		t.Fatal("deferral not reported", guards)
+	}
+	if r := cancelRemoval(w, "50"); r.Failure != HostBusy || state() != before {
+		t.Fatal("removal request served during the upgrade", r)
+	}
+	// A sweep already past its fence check cannot begin the data stage once
+	// the fence appears: the transition is refused under the ledger lock.
+	if e := (allowState(t, w.Dir)).removal("50"); w.recordStage(ctx, *e, RemovalRemoving, "") || state() != before {
+		t.Fatal("data stage began under the fence")
+	}
+	// After the upgrade the sweep runs it; a held data stage is under way.
+	fenced = false
+	f.fail["home"] = 1
+	w.RunRemovals(ctx)
+	if got := f.taken(); !reflect.DeepEqual(got, []string{"close:newcomer", "outside:newcomer", "home:newcomer"}) {
+		t.Fatal("data stage after the upgrade", got)
+	}
+	if s, e := inspectInstallation(ctx, w.Dir, w.owner); e != nil || !reflect.DeepEqual(s.Removing, []string{"50"}) {
+		t.Fatalf("removal in its data stage not under way: %+v %v", s.Removing, e)
+	}
+	// An upgrade fence published meanwhile holds the interrupted one too.
+	fenced = true
+	before = state()
+	w.RunRemovals(ctx)
+	if got := f.taken(); len(got) != 0 || state() != before {
+		t.Fatal("interrupted removal advanced during the upgrade", got)
+	}
+	fenced = false
+	w.RunRemovals(ctx)
+	if l := ledgerState(t, w.Dir); len(l.Bindings) != 0 {
+		t.Fatalf("removal did not complete after the upgrade: %+v", l)
+	}
+}

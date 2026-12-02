@@ -116,7 +116,7 @@ func upgradeNative(ctx context.Context, req UpgradeRequest) (UpgradeResult, erro
 			return errors.Join(ErrRuntimePackages, e)
 		}
 		return nil
-	}, payloads: func() []PayloadTiming { return n.n.payloads }, isOwner: func() bool { exe, e := os.Executable(); return e == nil && exe == generationPath(s)+"/open-habitat" }, prepare: n.prepare, fence: n.failureFence, verifyComplete: n.complete, finishAccepted: n.finishAccepted, notice: upgradenotice.Path, reach: func() []upgradeUser { return n.proof.Users }, daemonsActive: daemonsActive,
+	}, payloads: func() []PayloadTiming { return n.n.payloads }, isOwner: func() bool { exe, e := os.Executable(); return e == nil && exe == generationPath(s)+"/open-habitat" }, prepare: n.prepare, fence: n.failureFence, verifyComplete: n.complete, finishAccepted: n.finishAccepted, notice: upgradenotice.Path, reach: func() []upgradeUser { return n.proof.Users }, daemonsActive: daemonsActive, removing: removalUnderWay,
 		steps: []upgradeStep{{"quiescing", n.quiesce}, {"activating", n.activate}, {"verifying", n.verify}, {"verified", n.open}}}
 	r, e := executeUpgrade(ctx, req, d)
 	// As in apply: after the upgrade, never inside its downtime or journal.
@@ -127,6 +127,23 @@ func upgradeNative(ctx context.Context, req UpgradeRequest) (UpgradeResult, erro
 		}
 	}
 	return r, e
+}
+
+// removalCheck is the plan's view of removals: one in its data stage blocks
+// the upgrade, a scheduled one does not.
+func removalCheck(state provision.InstallationState) Check {
+	if len(state.Removing) > 0 {
+		return Check{"upgrade.removal", "fail", "removal_in_progress"}
+	}
+	return Check{"upgrade.removal", "pass", "no_removal_in_progress"}
+}
+
+func removalUnderWay(ctx context.Context) (bool, error) {
+	state, e := provision.InspectInstallation(ctx)
+	if e != nil {
+		return false, e
+	}
+	return removalCheck(state).Status != "pass", nil
 }
 
 func (n *nativeUpgrade) prepare(ctx context.Context, l *Lock, o Operation) error {

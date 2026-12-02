@@ -113,3 +113,29 @@ func TestRecoveryRecordValidation(t *testing.T) {
 		t.Fatal("apply record carried an upgrade recovery reason")
 	}
 }
+
+// An operation begun but never quiescing has closed nothing; resuming it,
+// even immediately and without a countdown, refuses over a removal under
+// way just as a fresh start does.
+func TestUpgradeResumedBeforeTheStopRefusesARemovalUnderWay(t *testing.T) {
+	d, req, events, _ := upgradeTestDriver(t)
+	req.Immediate = true
+	prepare := d.prepare
+	d.prepare = func(context.Context, *Lock, Operation) error { return errors.New("failed before the stop") }
+	r, e := executeUpgrade(context.Background(), req, d)
+	if e == nil || r.Operation == nil || r.Operation.Phase != "started" || len(*events) != 1 {
+		t.Fatalf("%+v %v %v", r, e, *events)
+	}
+	d.prepare = prepare
+	removing := true
+	d.removing = func(context.Context) (bool, error) { return removing, nil }
+	*events = nil
+	r, e = executeUpgrade(context.Background(), req, d)
+	if !errors.Is(e, ErrRemovalUnderWay) || r.EntryClosure != "" || len(*events) != 0 || r.Operation.Phase != "started" {
+		t.Fatalf("%+v %v %v", r, e, *events)
+	}
+	removing = false
+	if r, e = executeUpgrade(context.Background(), req, d); e != nil || r.Outcome != "upgraded" {
+		t.Fatalf("after the removal %+v %v", r, e)
+	}
+}

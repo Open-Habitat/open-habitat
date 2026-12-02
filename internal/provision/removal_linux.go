@@ -227,6 +227,9 @@ func (w Writer) handleRemoval(ctx context.Context, r Request) Reply {
 	case <-ctx.Done():
 		return failure(StateUnavailable)
 	}
+	if w.upgradeFenced() {
+		return failure(HostBusy)
+	}
 	if r.Operation == OpRemovalCancel {
 		return w.cancelRemoval(ctx, r)
 	}
@@ -392,6 +395,13 @@ func (w Writer) recordStage(ctx context.Context, e removalEntry, stage, reason s
 	if cur.Stage == stage && cur.Reason == reason {
 		return true
 	}
+	// The data stage begins under the ledger lock only while no upgrade
+	// fence is published: an upgrade publishes its fence before it stops
+	// the broker, so a sweep that checked before the fence appeared still
+	// cannot start a removal over the upgrade's stop.
+	if stage == RemovalRemoving && cur.Stage != RemovalRemoving && w.upgradeFenced() {
+		return false
+	}
 	next := copyAllow(g.a)
 	x := next.removal(e.ID)
 	x.Stage, x.Reason = stage, reason
@@ -476,6 +486,12 @@ func (w Writer) RunRemovals(ctx context.Context) {
 	case <-ctx.Done():
 		return
 	}
+	// Checked before the ledger is even opened (opening can write the
+	// watermark), and again before each subject: an upgrade may begin
+	// while a sweep runs.
+	if w.upgradeDeferred() {
+		return
+	}
 	g, err := w.openLedger(ctx)
 	if err != nil {
 		return
@@ -483,11 +499,25 @@ func (w Writer) RunRemovals(ctx context.Context) {
 	entries := append([]removalEntry{}, g.a.Removals...)
 	g.close()
 	for _, e := range entries {
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || w.upgradeDeferred() {
 			return
 		}
 		w.runRemoval(ctx, e.ID)
 	}
+}
+
+func (w Writer) upgradeFenced() bool { return w.UpgradeFenced != nil && w.UpgradeFenced() }
+
+// upgradeDeferred reports, once per sweep it stops, that removals wait for
+// a host upgrade.
+func (w Writer) upgradeDeferred() bool {
+	if !w.upgradeFenced() {
+		return false
+	}
+	if w.GuardEvent != nil {
+		w.GuardEvent("removal_upgrade_deferred")
+	}
+	return true
 }
 
 // removalLoop runs RunRemovals at start, every hour and on a kick, until ctx

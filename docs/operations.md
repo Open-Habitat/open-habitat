@@ -524,6 +524,17 @@ upgrading, and let the operator's tooling wait for the command's terminal
 result instead; a published release is not permission to restart an
 installation.
 
+A person's removal and an upgrade never overlap. While a removal is under
+way (its data stage has begun; `admin access list --state removing` shows
+it removing), the preview reports `upgrade.removal` as
+`removal_in_progress` and is not approvable, and a removal the broker starts
+during the countdown stops the run at the deadline with
+`upgrade_removal_in_progress`, before anything closes. No approval overrides
+either; upgrade with a fresh plan after the removal completes, or resolve
+the hold that keeps it from completing. A removal that is only scheduled,
+still before its due time, does not block: it waits for the upgrade instead,
+as the person-removal section below describes.
+
 Schedule the maintenance window explicitly. Add `--approve-interruption` only
 when interruption of daemon work is approved; the preview's `work` lists each
 live daemon with what stopping it would cut. `active_turns` counts the work a
@@ -1978,6 +1989,15 @@ as interrupted with the reason:
   `find / -xdev -uid <uid>` on that filesystem and remove them.
 - `step_failed`: a deletion or account step failed; the journal's stage
   names which.
+
+While a host upgrade holds its fence (`/etc/open-habitat/upgrade-closed`),
+the broker starts no removal and advances none: a removal falling due then,
+or one interrupted earlier, waits, and the journal logs `broker_guard` with
+`removal_upgrade_deferred`. A removal request reaching the broker meanwhile
+is refused. The upgrade requires the people and admission it recorded at its
+stop to be unchanged until its acceptance, and a removal changes exactly
+those. Removals resume on their usual hourly check after the upgrade has
+been accepted and its fence removed.
 
 The broker's unit therefore sees the host's `/tmp` and `/var/tmp` and may
 write the cron, mail and journal spools (`ReadWritePaths` in

@@ -2,7 +2,7 @@
 created: 2026-12-02
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m8tf5xv5ahhzqhqbg7mjt33f/review-finding:sha1:42c3b1253b80b98414b4a886a87bf201730176d2
@@ -20,6 +20,7 @@ labels:
 lane: upgrade-reasons
 lane_seq: 2
 preparation: ready
+closed: 2026-12-02
 ---
 
 # A person removal falling due during a host upgrade fences the upgrade

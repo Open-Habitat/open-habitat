@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/internal/entryfence"
 	"github.com/open-habitat/open-habitat/internal/storagebaseline"
 )
 
@@ -144,7 +145,7 @@ func ServeBroker(ctx context.Context) error {
 	writer.GuardEvent = func(stage string) {
 		// Writer supplies fixed literals only. Never log request, candidate,
 		// UID, route, path, command output or raw host errors.
-		if stage != "persistent_identity" && stage != "availability_error" && stage != "no_available_binding" && stage != "invalid_executor" && stage != "nss_probe" && stage != "group_probe" && stage != "parent_policy" && stage != "acl_policy" && stage != "path_probe" && stage != "unit_probe" && stage != "slice_dropin" && stage != "quota_not_enforced" && stage != "binding_quota_missing" && stage != "activation_uncertain" && stage != "quota_charged" && stage != "companion_unavailable" && stage != "companion_unrecorded" {
+		if stage != "persistent_identity" && stage != "availability_error" && stage != "no_available_binding" && stage != "invalid_executor" && stage != "nss_probe" && stage != "group_probe" && stage != "parent_policy" && stage != "acl_policy" && stage != "path_probe" && stage != "unit_probe" && stage != "slice_dropin" && stage != "quota_not_enforced" && stage != "binding_quota_missing" && stage != "activation_uncertain" && stage != "quota_charged" && stage != "companion_unavailable" && stage != "companion_unrecorded" && stage != "removal_upgrade_deferred" {
 			return
 		}
 		log.Warn("broker_guard", "outcome", "rejected", "reason", stage)
@@ -180,6 +181,7 @@ func ServeBroker(ctx context.Context) error {
 			log.Warn("broker_removal", "outcome", outcome, "stage", stage, "reason", reason, "subject", id, "user", user)
 		}
 	}
+	writer.UpgradeFenced = func() bool { return entryfence.Closed(entryfence.UpgradePath) }
 	go writer.removalLoop(ctx)
 	if ctx.Err() != nil {
 		return ErrBrokerStartup

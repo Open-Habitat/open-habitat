@@ -41,6 +41,10 @@ type InstallationState struct {
 	// TeamAdmitted are the ids a listed team's member record admits; like
 	// Runtime, the broker's and never converged by host apply.
 	TeamAdmitted []string `json:"team_admitted"`
+	// Removing are the subjects whose removal has entered its data stage
+	// (removing): under way, unlike a removal still waiting for its due
+	// time. A host upgrade does not start while there is one.
+	Removing []string `json:"removing"`
 }
 
 // RuntimeEntry is a site_admin admission as host plan reports it.
@@ -139,6 +143,12 @@ func installationAt(ctx context.Context, fd int, owner uint32) (InstallationStat
 	for _, x := range a.Members {
 		if a.teamAdmits(x.ID) {
 			s.TeamAdmitted = append(s.TeamAdmitted, x.ID)
+		}
+	}
+	s.Removing = []string{}
+	for _, x := range a.Removals {
+		if x.Stage == RemovalRemoving {
+			s.Removing = append(s.Removing, x.ID)
 		}
 	}
 	s.Epoch = a.Epoch

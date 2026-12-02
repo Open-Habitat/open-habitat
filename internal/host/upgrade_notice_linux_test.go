@@ -249,3 +249,29 @@ func TestUpgradeImmediateStagedAndPreviewAnnounceNothing(t *testing.T) {
 	}
 	_, _ = owner, d
 }
+
+// A removal the predecessor broker started during the lead refuses the
+// upgrade before its stop, and no approval overrides it; once the removal
+// has finished the same approval upgrades.
+func TestUpgradeRemovalStartedDuringTheLeadRefusesBeforeClosing(t *testing.T) {
+	d, req, events, _, path := noticeDriver(t)
+	d.removing = func(context.Context) (bool, error) {
+		return strings.Contains(strings.Join(*events, ","), "countdown"), nil
+	}
+	req.ApproveInterruption = true
+	r, e := executeUpgrade(context.Background(), req, d)
+	if !errors.Is(e, ErrRemovalUnderWay) || r.Announcement.State != "withdrawn" || r.Operation != nil || r.EntryClosure != "" || strings.Contains(strings.Join(*events, ","), "quiescing") {
+		t.Fatalf("%+v %v %v", r, e, *events)
+	}
+	if rec, ok := readNotice(t, path); !ok || rec.State != upgradenotice.Withdrawn {
+		t.Fatal("left its schedule announced")
+	}
+	if _, e = os.Stat(filepath.Join(d.journal, "active.json")); !errors.Is(e, os.ErrNotExist) {
+		t.Fatal("began an operation", e)
+	}
+	d.removing = func(context.Context) (bool, error) { return false, nil }
+	*events = nil
+	if r, e = executeUpgrade(context.Background(), req, d); e != nil || r.Outcome != "upgraded" {
+		t.Fatalf("after the removal %+v %v", r, e)
+	}
+}

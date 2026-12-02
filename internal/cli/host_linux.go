@@ -124,6 +124,8 @@ func hostErrorBase(e error) *cliError {
 		return &cliError{code: "host_upgrade_blocked", message: "upgrade qualification is incomplete; inspect typed checks", exit: 1}
 	case errors.Is(e, host.ErrMaintenanceApproval):
 		return &cliError{code: "maintenance_approval_required", message: "explicit --approve-maintenance is required", exit: 1}
+	case errors.Is(e, host.ErrRemovalUnderWay):
+		return &cliError{code: "upgrade_removal_in_progress", message: "a person's removal is deleting data (admin access list shows it removing); nothing was stopped; after the removal completes, repeat the upgrade: with a fresh plan, or with the same plan when error.result.data.operation shows one already begun", exit: 1}
 	case errors.Is(e, host.ErrWorkBusy):
 		return &cliError{code: "upgrade_work_busy", message: "active or unobservable work requires explicit --approve-interruption; unavailable service inventory cannot be guessed", exit: 1}
 	case errors.Is(e, host.ErrEntryFence):

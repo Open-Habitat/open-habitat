@@ -22,6 +22,12 @@ var ErrUpgradeBlocked = errors.New("host_upgrade_blocked: successor qualificatio
 var ErrMaintenanceApproval = errors.New("maintenance_approval_required: explicitly approve the maintenance window")
 var ErrWorkBusy = errors.New("upgrade_work_busy: active or unobservable native work requires explicit interruption approval")
 
+// ErrRemovalUnderWay refuses an upgrade while a person's removal is in its
+// data stage. The removal changes the admission and ledger the upgrade
+// must find preserved, so the two never overlap; a removal that is only
+// scheduled does not block, and waits for the upgrade instead.
+var ErrRemovalUnderWay = errors.New("upgrade_removal_in_progress: a person's removal is deleting data; upgrade after it completes")
+
 type UpgradeRequest struct {
 	SitePath            string
 	ApprovedPlan        string
@@ -155,6 +161,10 @@ func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error)
 	if e != nil {
 		return p, e
 	}
+	if c := removalCheck(state); c.Status != "pass" {
+		p.Checks = append(p.Checks, c)
+		p.Approvable = false
+	}
 	machine, e := hostIdentity(productionSources())
 	if e != nil {
 		return p, e
@@ -221,6 +231,9 @@ type upgradeDriver struct {
 	// daemonsActive is the local, bounded part of the interruption check
 	// (systemd's view of the daemons, no daemon request).
 	daemonsActive func(context.Context) (bool, error)
+	// removing reports a person's removal under way, checked again at the
+	// countdown's deadline; nil checks nothing (unit drivers).
+	removing func(context.Context) (bool, error)
 }
 type upgradeStep struct {
 	phase string
@@ -348,6 +361,22 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 		}
 		return wait(ctx, lead)
 	}
+	// A removal under way refuses every stop that has closed nothing yet:
+	// fresh or resumed from started, with or without a countdown (the
+	// predecessor broker may start a due removal during the lead).
+	refuseRemoval := func() error {
+		if d.removing == nil {
+			return nil
+		}
+		busy, e := d.removing(ctx)
+		if e != nil {
+			return e
+		}
+		if busy {
+			return ErrRemovalUnderWay
+		}
+		return nil
+	}
 	defer func() {
 		if resultErr != nil {
 			resultErr = errors.Join(resultErr, l.recordAptFailure(r.Operation, resultErr))
@@ -451,6 +480,9 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 				}
 			}
 		}
+		if e = refuseRemoval(); e != nil {
+			return r, e
+		}
 		o, e = l.begin("upgrade", p.PlanID, p.Target, func(o Operation) error {
 			b, _ := json.Marshal(applyIntent{binding, o.ID, p.PlanID})
 			return replacePrivateAt(l.fd, o.ID+"-upgrade.json", b)
@@ -488,8 +520,13 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 	// A begun operation that never recorded quiescing intent (a failure
 	// between begin and the first step) announces a fresh full lead before
 	// its stop, like a fresh one.
-	if resume && o.Phase == "started" && announce {
-		if e = countdown(o.Target.Version); e != nil {
+	if resume && o.Phase == "started" {
+		if announce {
+			if e = countdown(o.Target.Version); e != nil {
+				return r, e
+			}
+		}
+		if e = refuseRemoval(); e != nil {
 			return r, e
 		}
 	}
