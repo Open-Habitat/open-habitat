@@ -3783,8 +3783,6 @@ details[open] > summary:not([class])::before {
   overflow: auto;
   box-sizing: border-box;
   margin: var(--ah-s2) auto var(--ah-composer-pad-block);
-  padding: var(--ah-s2) var(--ah-s3) var(--ah-s3);
-  background: var(--ah-surface);
 }
 /* The card owns the gap to every footer state; do not add the editor's
    usual top inset a second time when a recap precedes it. The composer

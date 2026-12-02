@@ -138,6 +138,59 @@ yhteiset tilat.
 Välit ja poiston etäisyyden mittaa selaintesteissä
 `web/tests/control-spacing.ts`.
 
+## Pinnat ja huomautukset
+
+Laatikoita on kahdenlaisia, ja kumpikin on yksi komponentti: kortti on
+`Surface` (`web/src/components/Surface.tsx`) ja huomautus sisällön seassa
+`Callout` (`web/src/components/Callout.tsx`). Näkymä valitsee tason, täytteen,
+tilan tai sävyn eikä piirrä pohjaa, reunaa, kulmaa, täytettä tai varjoa itse.
+Silloin sama asia näyttää samalta kaikkialla, eikä jokainen näkymä keksi omaa
+korttiaan, joka eroaa muista pikselin tai sävyn verran. Näkymän oma luokka
+saa asetella sisällön, ei piirtää toista laatikkoa.
+
+`Surface`:
+
+| Valinta | Arvot | Mihin |
+| --- | --- | --- |
+| `level` | `card` (oletus) · `sunken` · `floating` | kortti sivulla · pinta toisen pinnan sisällä (lainaus, linkin viesti, tiivistyksen rivi) · muun sisällön päällä (selitys, päätteen ja editorin ilmoitus) |
+| `pad` | `card` (oletus) · `row` · `none` | tavallinen kortti · tiivis upotettu rivi · sisältö tuo täytteensä (asetusrivit, otsakerivi) |
+| `state` | `selected` · `attention` · `pending` | valittu kortti (aksentin reuna ja pehmeä pohja) · uusi vastaus tai kysymys (pelkkä aksentin reuna) · odottaa päätöstä tai on epävarma (katkoviiva) |
+| `divided` | | rivien väliin `line-soft`-viiva, kun rivit tuovat täytteensä |
+| `size` | `small` | pieni ruutu tai kelluva ilmoitus |
+
+Kortin reuna on aina `line`; vahvempi reuna kuuluu tilaa kantaville
+laatikoille (`Callout`, valittu, huomio, kelluva). Huomio on reuna eikä
+korostettu kortti: merkki ja sana kertovat syyn, ja jos jokainen odottava
+kortti saisi aksentin, lähes kaikki etusivun kortit olisivat korostettuja.
+Siksi käyttäjää odottava etusivukortti on tavallinen kortti. Kulma seuraa
+kokoa: kortti 10 px (`--ah-r-lg`), pieni pinta ja upotettu pinta 8 px
+(`--ah-r-md`) kuten painike.
+
+`Callout` kertoo tilan sisällön seassa: pehmeä sävypohja, 1 px:n sävyreuna ja
+pyöreä merkki, teksti aina `ink-2`, ei sivuraitaa. Sävyjä on viisi:
+
+- **neutral:** hyvä tietää tai ei toimi, mutta ei kiireellinen.
+- **info:** mitä tapahtuu tai mitä kannattaa tietää, aksentin sävyssä.
+- **ok:** jokin onnistui tai palautui.
+- **warning:** jokin on menossa pieleen tai vaatii pian toimia, mutta toimii
+  vielä. Pohja on `--ah-turn-soft`, reuna `--ah-turn-line` ja merkki
+  `--ah-turn`; otsikko on `ink`, koska vuoron väri jää pohjalla merkiksi.
+  Varoitus ei käytä virheen sävyä, kun mikään ei ole rikki.
+- **danger:** jokin, jonka varassa käyttäjä on, ei toimi ennen kuin joku
+  tekee jotain.
+
+Huomautuksessa on enintään yksi toiminto oikeassa reunassa, ja puhelimessa se
+vie koko rivin tekstin alla. Ilman otsikkoa huomautus on yksi rivi. Kortti,
+jossa on otsake, sulkupainike tai useampi toiminto, on `Surface`, vaikka sen
+sisältö olisi ilmoitus. Kortin sisäinen kaista (esimerkiksi palvelun Vain luku
+-rivi) on kortin tilarivi eikä `Callout`, koska laatikko laatikossa näyttää
+kahdelta asialta. `InlineNotice` ja `WarningBanner` piirtävät laatikkonsa
+`Callout`illa.
+
+`web/src/test/boundaryContrast.test.ts` pitää sävyreunat ja varoituksen tekstin
+ja merkin `--ah-turn-soft`-pohjalla kontrastirajojen yläpuolella kaikissa
+teemoissa.
+
 ## Tilat ja toimintojen palaute
 
 Agentin aktiivisuus, uuden vastauksen tai virheen vaatima huomio,
@@ -221,11 +274,11 @@ yläreunan ilmoituksessa, ja aiempi sisältö jää luettavaksi.
 ### Varoitus
 
 Yhteinen varoitus (`WarningBanner`) kertoo, mitä palvelin tekee viasta tai
-mitä käyttäjä voi tehdä. Sävyjä on neljä: palvelimen oma yritys (yksi hiljainen
-rivi pyörivällä merkillä, ei toimintoa), neutraali, vakava ja hetken näkyvä
-paluu. Sävy näkyy pehmeänä pintana, ohuena reunana ja kuvakkeen pyöreänä
-merkkinä. Varoituksessa on enintään yksi korjaustoiminto, joka puhelimessa vie
-koko rivin tekstin alla, ja puhelimessa teksti voi olla lyhyempi.
+mitä käyttäjä voi tehdä. Sen laatikko on `Callout`. Sävyjä on viisi:
+palvelimen oma yritys (yksi hiljainen rivi pyörivällä merkillä, ei
+toimintoa), neutraali, varoitus (toimii vielä, mutta vaatii pian toimia),
+vakava ja hetken näkyvä paluu. Varoituksessa on enintään yksi
+korjaustoiminto, ja puhelimessa teksti voi olla lyhyempi.
 Keskustelussa varoitus on kirjoituskentän yllä kentän levyisenä, muissa
 näkymissä yläreunan nauhana. Varoitusta ei voi sulkea, koska se kuvaa tilaa
 eikä tapahtumaa: se poistuu itsestään, kun tila korjaantuu.

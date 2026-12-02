@@ -1,8 +1,7 @@
 /* Settings › Vaaralliset toiminnot (keskustelulinkit round 3): deliberately
    not Kokeelliset's look. One card of rows, the state in words, a button
    that names the act, and what the capability allows always in view. The
-   warning colour is the danger tone's soft surface: the tokens have no
-   separate warning tone. */
+   confirmation's warning is the shared Callout in the warning tone. */
 .rk-member {
   outline: none;
 }

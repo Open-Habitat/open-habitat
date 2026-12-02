@@ -294,9 +294,6 @@
 }
 
 @media (max-width: 600px) {
-  .ah-sb-card {
-    padding: var(--ah-s3);
-  }
   .ah-sb-numbers strong {
     font-size: var(--ah-size-ui);
   }
