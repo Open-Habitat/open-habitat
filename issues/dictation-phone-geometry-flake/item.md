@@ -2,7 +2,7 @@
 created: 2026-12-01
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Observed focused browser failure reproduced on the unchanged base commit
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: gate-flakes
 lane_seq: 5
 preparation: ready
+closed: 2026-12-02
 ---
 
 # Phone dictation-row geometry check intermittently reports overlapping controls

@@ -125,9 +125,27 @@ function same(a: Box, b: Box) {
 const apart = (left: Box, right: Box) =>
   expect(left.x + left.width).toBeLessThanOrEqual(right.x + 0.5);
 
-/** A slow fake Pi turn, so the row shows Ohjaa and Stop for a while. */
+// Related controls must be measured in one browser task: a status refresh can
+// remove Stop while the working chip remains, then put it back before the next
+// locator call. Combining those two layouts invents an overlap.
+async function rowBoxes<T extends string>(page: Page, ids: T[]) {
+  return page.locator(".ah-crow").evaluate((row, ids) => {
+    return Object.fromEntries(
+      ids.map((id) => {
+        const node = row.querySelector(`[data-testid="${id}"]`);
+        if (!node) throw new Error(`missing row control: ${id}`);
+        const { x, y, width, height } = node.getBoundingClientRect();
+        if (!width || !height) throw new Error(`hidden row control: ${id}`);
+        return [id, { x, y, width, height }];
+      }),
+    );
+  }, ids) as Promise<Record<T, Box>>;
+}
+
+/** Hold the fake turn until host teardown; browser load cannot end it. */
 async function work(page: Page) {
-  await field(page).fill("hidas vuoro");
+  await page.request.get("/fixture/scenario?value=pi-visual-hold");
+  await field(page).fill("held turn");
   await send(page).and(page.locator('[data-mode="send"]')).click();
   await expect(stop(page)).toBeVisible();
 }
@@ -242,28 +260,45 @@ for (const width of [390, 360])
     );
 
     await work(page);
-    const working = {
-      chip: await box(chip(page)),
-      stop: await box(stop(page)),
-    };
-    expect(working.chip.height).toBeGreaterThanOrEqual(36);
-    same(await box(mic(page)), rest.mic);
-    same(await box(send(page)), rest.send);
-    apart(working.chip, working.stop);
-    apart(working.stop, rest.mic);
-    const aids = await Promise.all(controls().slice(0, 3).map(box));
-    apart(aids[2] as Box, working.chip);
+    let working!: { chip: Box; stop: Box };
+    await expect(async () => {
+      const row = await rowBoxes(page, [
+        "composer-mode",
+        "composer-stop",
+        "dictation-mic",
+        "send",
+        "file-picker",
+      ]);
+      working = { chip: row["composer-mode"], stop: row["composer-stop"] };
+      expect(working.chip.height).toBeGreaterThanOrEqual(36);
+      same(row["dictation-mic"], rest.mic);
+      same(row.send, rest.send);
+      apart(working.chip, working.stop);
+      apart(working.stop, row["dictation-mic"]);
+      apart(row["file-picker"], working.chip);
+    }).toPass({ timeout: 5000 });
 
     // Dictating while the agent works: Valmis does not cover Ohjaa.
     await mic(page).click();
     await expect(bar(page)).toBeVisible();
     await shot(page, `puhelin-${width}-sanelee-tyossa`);
-    const valmis = await box(done(page));
-    same(valmis, rest.mic);
-    expect(valmis.height).toBeGreaterThanOrEqual(36);
-    same(await box(chip(page)), working.chip);
-    apart(await box(bar(page)), working.chip);
-    apart(working.stop, valmis);
+    await expect(async () => {
+      const row = await rowBoxes(page, [
+        "dictation-stop",
+        "composer-mode",
+        "composer-stop",
+        "dictation-bar",
+        "send",
+      ]);
+      same(row["dictation-stop"], rest.mic);
+      expect(row["dictation-stop"].height).toBeGreaterThanOrEqual(36);
+      same(row["composer-mode"], working.chip);
+      same(row["composer-stop"], working.stop);
+      same(row.send, rest.send);
+      apart(row["dictation-bar"], row["composer-mode"]);
+      apart(row["composer-mode"], row["composer-stop"]);
+      apart(row["composer-stop"], row["dictation-stop"]);
+    }).toPass({ timeout: 5000 });
     await page
       .getByRole("button")
       .and(page.getByTestId("dictation-cancel"))
