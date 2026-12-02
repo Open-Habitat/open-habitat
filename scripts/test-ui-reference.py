@@ -40,7 +40,8 @@ class ReferenceTest(unittest.TestCase):
             root = Path(directory)
             scripts = root / "scripts"
             scripts.mkdir()
-            copy_with_sourced(("test-focused.sh", "test-web-fast.sh", "generate-ui-reference.py"), scripts)
+            copy_with_sourced(("test-focused.sh", "test-focused-run.sh", "browser-suite-lock.py",
+                               "test-web-fast.sh", "generate-ui-reference.py"), scripts)
             self.assertTrue((scripts / "scratch.sh").exists())
             src = root / "web/src/app"
             src.mkdir(parents=True)
@@ -53,7 +54,8 @@ class ReferenceTest(unittest.TestCase):
                 tool = bins / name
                 tool.write_text("#!/bin/sh\necho npm-reached\n")
                 tool.chmod(0o755)
-            env = dict(os.environ, PATH=f"{bins}:{os.environ['PATH']}")
+            env = dict(os.environ, PATH=f"{bins}:{os.environ['PATH']}",
+                       OH_FOCUSED_LOCK=str(root / 'focused.lock'))
             for command in (["bash", str(scripts / "test-web-fast.sh")],
                             ["bash", str(scripts / "test-focused.sh"), "--area", "web"]):
                 with self.subTest(command=command):

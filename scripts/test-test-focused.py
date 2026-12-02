@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the focused shell/Python entrypoint without building or launching browsers."""
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -14,19 +15,37 @@ REPO = Path(__file__).resolve().parent.parent
 
 class FocusedTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix='oh-focused-test-', dir='/var/tmp')
+        self.temp = tempfile.TemporaryDirectory(prefix='oh-focused-test-', dir=os.environ.get('TMPDIR', '/var/tmp'))
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.log = self.root / 'calls.jsonl'
         npx = self.root / 'npx'
         npx.write_text('''#!/usr/bin/env python3
 import json, os, sys
+if os.environ.get('FOCUSED_IGNORE_SIGNALS'):
+    import signal
+    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
+        signal.signal(sig, signal.SIG_IGN)
 with open(os.environ['FOCUSED_CALLS'], 'a') as out:
     out.write(json.dumps(sys.argv[1:]) + '\\n')
 with open(os.environ['FOCUSED_ENV'], 'w') as out:
     json.dump({key: os.environ.get(key) for key in ('OH_REPLY_DELAY_MS', 'OH_REPLY_SEED', 'TMPDIR', 'PYTHON', 'PATH')}, out)
 with open(os.path.join(os.environ['TMPDIR'], 'left-behind'), 'w') as out:
     out.write('a killed child leaves this\\n')
+if os.environ.get('FOCUSED_DETACH'):
+    import subprocess
+    child = subprocess.Popen(['sleep', '30'], start_new_session=True, close_fds=False,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+    with open(os.environ['FOCUSED_DETACH'], 'w') as out:
+        out.write(str(child.pid))
+if os.environ.get('FOCUSED_RELEASE'):
+    import time
+    deadline = time.monotonic() + 8
+    while not os.path.exists(os.environ['FOCUSED_RELEASE']):
+        if time.monotonic() > deadline:
+            sys.exit(99)
+        time.sleep(0.02)
 if os.environ.get('FOCUSED_HANG'):
     import time
     time.sleep(float(os.environ['FOCUSED_HANG']))
@@ -46,6 +65,9 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
                     'FOCUSED_CALLS': str(self.log),
                     'FOCUSED_ENV': str(self.root / 'env.json'),
                     'OH_BROWSER_SUITE_LOCK': str(self.root / 'suite.lock'),
+                    'OH_GO_TEST_LOCK': str(self.root / 'go.lock'),
+                    'OH_FOCUSED_LOCK': str(self.root / 'focused.lock'),
+                    'OH_TEST_LOCK_TIMEOUT': '5',
                     'OH_SCRATCH_ROOT': str(self.scratch),
                     # A given interpreter skips building the pinned venv.
                     'PYTHON': '/oh-test/bin/python'}
@@ -198,6 +220,105 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
                                         text=True, capture_output=True, timeout=10)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn('OH_SCRATCH_ROOT', result.stderr)
+
+    def wait_for(self, predicate):
+        deadline = time.monotonic() + 8
+        while not predicate() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertTrue(predicate())
+
+    def start_run(self, area, env, name):
+        output = self.root / (name + '.stderr')
+        stream = output.open('w')
+        self.addCleanup(stream.close)
+        proc = subprocess.Popen([str(REPO / 'scripts/test-focused.sh'), '--area', area],
+                                env=env, stdout=subprocess.DEVNULL, stderr=stream)
+        def stop():
+            if proc.poll() is None:
+                proc.terminate()
+            proc.wait(timeout=10)
+        self.addCleanup(stop)
+        return proc, output
+
+    def test_concurrent_areas_queue_and_identify_holder(self):
+        release = self.root / 'release'
+        first, _ = self.start_run('go', {**self.env, 'FOCUSED_RELEASE': str(release)}, 'first')
+        self.wait_for(self.log.exists)
+        second, output = self.start_run('browser', self.env, 'second')
+        self.wait_for(lambda: 'waiting for ' in output.read_text())
+        self.assertIn(': go ', output.read_text())
+        self.assertIn('bounded', output.read_text())
+        self.assertEqual(len(self.log.read_text().splitlines()), 1)
+        self.assertIsNone(second.poll())
+        release.touch()
+        self.assertEqual(first.wait(timeout=10), 0)
+        self.assertEqual(second.wait(timeout=10), 0)
+        self.assertEqual(len(self.log.read_text().splitlines()), 2)
+
+    def test_host_locks_bound_wait_and_do_not_launch_tests(self):
+        for area, key in [('go', 'OH_GO_TEST_LOCK'), ('browser', 'OH_BROWSER_SUITE_LOCK')]:
+            with self.subTest(area=area), open(self.env[key], 'w+') as lock:
+                lock.write('synthetic competing checkout')
+                lock.flush()
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                proc, output = self.start_run(area, {**self.env, 'OH_TEST_LOCK_TIMEOUT': '0.1'}, area)
+                self.assertEqual(proc.wait(timeout=10), 124)
+                self.assertIn('waiting for synthetic competing checkout', output.read_text())
+                self.assertIn('timed out', output.read_text())
+                self.assertFalse(self.log.exists())
+            # Persistent holder text is not a pid lock: releasing the kernel
+            # lock suffices; no removal or stale-record recovery is needed.
+            result = self.run_area(area)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.log.unlink()
+
+    def test_hup_waits_for_child_cleanup(self):
+        release = self.root / 'release'
+        first, _ = self.start_run('go', {**self.env, 'FOCUSED_RELEASE': str(release),
+                                        'FOCUSED_IGNORE_SIGNALS': '1'}, 'hup')
+        self.addCleanup(release.touch)
+        self.wait_for(self.log.exists)
+        first.send_signal(signal.SIGHUP)
+        second, _ = self.start_run('go', {**self.env, 'OH_TEST_LOCK_TIMEOUT': '0.1'}, 'waiter')
+        self.assertEqual(second.wait(timeout=10), 124)
+        self.assertTrue(self.observed_tmp().exists())
+        self.assertIsNone(first.poll())
+        release.touch()
+        self.assertEqual(first.wait(timeout=10), 129)
+        self.assert_scratch_removed('ohf')
+
+    def test_killed_wrapper_does_not_unlock_live_command(self):
+        release = self.root / 'release'
+        first, _ = self.start_run('go', {**self.env, 'FOCUSED_RELEASE': str(release)}, 'killed')
+        self.addCleanup(release.touch)
+        self.wait_for(self.log.exists)
+        first.kill()
+        first.wait(timeout=10)
+        second, output = self.start_run('go', {**self.env, 'OH_TEST_LOCK_TIMEOUT': '0.1'}, 'waiter')
+        self.assertEqual(second.wait(timeout=10), 124)
+        self.assertIn('waiting for ', output.read_text())
+        self.assertEqual(len(self.log.read_text().splitlines()), 1)
+        release.touch()
+        self.wait_for(lambda: not self.observed_tmp().exists())
+        self.assertEqual(self.run_area('go').returncode, 0)
+
+    def test_detached_fixture_cannot_keep_queue_locked(self):
+        pid_file = self.root / 'detached.pid'
+        self.env['FOCUSED_DETACH'] = str(pid_file)
+        try:
+            self.assertEqual(self.run_area('go').returncode, 0)
+            self.env.pop('FOCUSED_DETACH')
+            self.env['OH_TEST_LOCK_TIMEOUT'] = '0.1'
+            self.assertEqual(self.run_area('go').returncode, 0)
+        finally:
+            if pid_file.exists():
+                os.kill(int(pid_file.read_text()), signal.SIGKILL)
+
+    def test_invalid_wait_limits(self):
+        for value in ('0', '-1', 'nan', 'inf', 'oops'):
+            self.env['OH_TEST_LOCK_TIMEOUT'] = value
+            self.assertEqual(self.run_area('go').returncode, 2)
+        self.assertFalse(self.log.exists())
 
     def test_whole_suite(self):
         self.assertEqual(self.run_focused(), [['playwright', 'test']])

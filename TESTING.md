@@ -83,11 +83,25 @@ While editing, choose checks from the behavior and boundaries touched, not from 
 ./scripts/test-focused.sh --area contracts
 ```
 
+Focused invocations queue themselves: one run at a time per checkout, with
+Go runs additionally serialized across checkouts on the host. All browser
+runs, including named specs and tags, share the host-wide browser lock below.
+Do not poll processes or write caller-side wait loops. A waiter prints the
+blocking run's checkout/area and remaining wait budget. Each lock acquisition
+phase waits at most 1200 seconds (checkout and Go locks share one budget);
+`OH_TEST_LOCK_TIMEOUT` sets a finite positive seconds budget. Expiry exits 124
+without launching that phase. An outer `timeout` can also bound execution.
+Locks are kernel `flock`, not pid files: persistent lock files need no cleanup.
+Go still receives its private short TMPDIR only after acquiring its locks.
+`OH_FOCUSED_LOCK` and `OH_GO_TEST_LOCK` override the checkout and Go lock paths
+for isolated tooling tests, not for bypassing a busy development run.
+
 Repeat `--spec` to select several files; every name is validated before any run.
 Ordinary and lab specs use separate configurations when combined; a failure in
 one group does not skip the other. `--tag` filters all selected files.
-`python3 scripts/test-test-focused.py` checks selection, validation and exit
-status through the shell entrypoint with a fake `npx`, without launching browsers.
+`python3 scripts/test-test-focused.py` checks selection, validation, exit
+status, concurrent queueing and bounded lock waits through the shell entrypoint
+with fake `npx`/`go` commands, without launching browsers.
 
 `test-web-fast.sh` checks pure client logic and rendering on an installed checkout. It does **not** run a browser, build production assets or check Go, generated contracts or packaging. For browser-facing changes, run the relevant Playwright specs or grep tags as well (and a11y for affected interactions); use `npm run test:browser --prefix web` when behavior crosses journeys or the affected specs are not clear. For Go changes, run the affected package tests and callers at the boundary; use the full gate when ownership/contract or release coverage is uncertain. Go tests need two things a host does not supply, and `test-focused.sh --area go` prepares both as the gate does. The daemon's Pi credential, device, model and startup tests drive the pinned Pi SDK; the focused entry runs `npm ci` in `internal/daemon/pi-device-test` when it is missing or older than its lockfile, and without it a direct `go test ./internal/daemon` fails with "native Pi credentials unavailable" rather than skip. Daemon and host schema tests run `scripts/validate-contracts.py` with `$PYTHON`, which must have `requirements-ci.txt` installed. The focused `go` and `contracts` areas use a caller's `$PYTHON` or a venv built from those pins, cached under the git common directory (`oh-ci-python/`) and shared by worktrees. A direct `go test` without such a `$PYTHON` fails those tests with that hint, not with a bare `ModuleNotFoundError`.
 
@@ -116,13 +130,15 @@ suites side by side take about 5½ minutes on an idle 8-core machine and leave
 about a fifth of it idle, so a second whole run would saturate it, slow every
 other worker and anything else the machine serves, and make timing-sensitive
 cases fail. `scripts/test-focused.sh --area browser` and `browser-focused.py`
-without `--spec` or `--tag` (including `npm run test:browser` and
+(including named specs/tags, `npm run test:browser` and
 `test:browser:lab`), and the gate's browser phase, therefore run under
 `scripts/browser-suite-lock.py`: an flock on
 `/var/tmp/open-habitat-browser-suite.lock` that waits for the other run and says
-which worktree holds it. The kernel releases the lock when the holder dies, so
-a killed run never blocks the next. Runs of named specs or tags take no lock.
-Bare `npx playwright test` bypasses it, so use the scripts for whole suites.
+which run holds it, with the bounded wait described above. The command
+inherits the lock so killing only its wrapper cannot unlock still-running
+tests; the kernel releases it when the last holder exits. Named specs share
+the lock because they also use the host's ports and Chromium budget.
+Bare `npx playwright test` bypasses it, so use the scripts for browser checks.
 `OH_BROWSER_SUITE_LOCK` names a different lock file, for testing the lock.
 
 Landing on `main` requires the checks that match the change: the fast web

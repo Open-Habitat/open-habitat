@@ -61,7 +61,7 @@ def main():
     # disk-backed TMPDIR, so whatever a killed child leaves goes with the run.
     run_tmp, lease = scratch_dir()
     os.environ['TMPDIR'] = run_tmp
-    for sig in (signal.SIGTERM, signal.SIGHUP):
+    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
         signal.signal(sig, lambda signum, _frame: sys.exit(128 + signum))
     try:
         return run(args, repo)
@@ -97,11 +97,16 @@ def run(args, repo):
         command += ['tests/' + spec for spec in specs]
         if args.tag:
             command += ['--grep', args.tag]
-        if not args.spec and not args.tag:
-            # A whole suite waits for any other whole suite on this host.
-            command = [sys.executable, str(repo / 'scripts/browser-suite-lock.py'),
-                       '--label', str(repo), '--'] + command
-        status = subprocess.call(command, cwd=repo / 'web')
+        # Named specs share the same ports and Chromium budget as whole suites.
+        command = [sys.executable, str(repo / 'scripts/browser-suite-lock.py'),
+                   '--label', f'{repo}: browser {specs or args.tag or "whole suite"}', '--'] + command
+        child = subprocess.Popen(command, cwd=repo / 'web')
+        try:
+            status = child.wait()
+        except BaseException:
+            child.terminate()
+            child.wait()
+            raise
         if status and not result:
             result = status if status > 0 else 1
     return result
