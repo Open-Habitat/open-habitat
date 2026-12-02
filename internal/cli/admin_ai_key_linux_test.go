@@ -106,7 +106,7 @@ func TestAdminAIKeyCommands(t *testing.T) {
 		t.Fatal("show after set", code, out)
 	}
 	// The onboarding document now keeps site_key; changing it is refused.
-	doc := writeDoc(t, `{"repositories":{"mode":"preselected","defaults":[]},"integrations":[],"ai_account":{"offer":"claude"}}`)
+	doc := writeDoc(t, `{"repositories":{"mode":"preselected","defaults":[]},"integrations":[],"ai_account":{"offer":"claude"},"instructions":{"text":"","hidden":[]}}`)
 	if code, _, stderr = call(t, "--json", "admin", "onboarding", "update", "--file", doc, "--expected-version", "1"); code != 1 || !strings.Contains(stderr, "site_key_stored") {
 		t.Fatalf("offer moved with a stored key: %d %s", code, stderr)
 	}

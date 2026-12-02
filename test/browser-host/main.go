@@ -1492,8 +1492,10 @@ esac
 			case "/fixture/onboarding":
 				// Root's admin onboarding update, as the installing agent runs
 				// it: mode, comma-separated defaults, integration steps
-				// ("google:required,microsoft"; none when absent) and the AI
-				// offer ("all" when absent).
+				// ("google:required,microsoft"; none when absent), the AI
+				// offer ("all" when absent), the site's note instruction
+				// (note) and Habitat's note questions it hides (hidden,
+				// comma-separated).
 				defaults := []string{}
 				if raw := r.URL.Query().Get("defaults"); raw != "" {
 					defaults = strings.Split(raw, ",")
@@ -1521,7 +1523,12 @@ esac
 					http.Error(w, "fixture failed", 500)
 					return
 				}
-				doc, _ := json.Marshal(map[string]any{"repositories": map[string]any{"mode": mode, "defaults": defaults}, "integrations": steps, "ai_account": map[string]any{"offer": offer}})
+				hidden := []string{}
+				if raw := r.URL.Query().Get("hidden"); raw != "" {
+					hidden = strings.Split(raw, ",")
+				}
+				instructions := map[string]any{"text": r.URL.Query().Get("note"), "hidden": hidden}
+				doc, _ := json.Marshal(map[string]any{"repositories": map[string]any{"mode": mode, "defaults": defaults}, "integrations": steps, "ai_account": map[string]any{"offer": offer}, "instructions": instructions})
 				payload, _ := json.Marshal(map[string]any{"operation": "onboarding_update", "expected_version": current.Version, "document": json.RawMessage(doc)})
 				if _, err := currentAuth.Load().AdminControl(r.Context(), payload); err != nil {
 					http.Error(w, "fixture refused", 400)

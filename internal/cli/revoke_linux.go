@@ -106,9 +106,9 @@ func serveRevocations(ctx context.Context, ln net.Listener, auth *gateway.Auth) 
 			if err != nil || uid != 0 {
 				return
 			}
-			// An ADMIN line carries at most an 8192-byte request.
-			line, err := bufio.NewReader(io.LimitReader(c, 8210)).ReadString('\n')
-			if err != nil || len(line) > 8200 {
+			// An ADMIN line carries at most one control request.
+			line, err := bufio.NewReader(io.LimitReader(c, gateway.MaxControlPayload+18)).ReadString('\n')
+			if err != nil || len(line) > gateway.MaxControlPayload+8 {
 				return
 			}
 			payload := []byte(strings.TrimSuffix(strings.TrimPrefix(line, "ADMIN "), "\n"))

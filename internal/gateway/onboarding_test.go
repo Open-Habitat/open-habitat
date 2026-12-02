@@ -64,7 +64,7 @@ func signedIn(t *testing.T) (http.Handler, *Auth, *http.Cookie, string, string) 
 	return h, a, cookie, session.CSRF, path
 }
 
-const onboardingBody = `{"repositories":{"mode":"auto","defaults":["example-org/product","example-org/infra"]},"integrations":[{"provider":"dropbox","required":false},{"provider":"google","required":true}],"ai_account":{"offer":"claude"}}`
+const onboardingBody = `{"repositories":{"mode":"auto","defaults":["example-org/product","example-org/infra"]},"integrations":[{"provider":"dropbox","required":false},{"provider":"google","required":true}],"ai_account":{"offer":"claude"},"instructions":{"text":"","hidden":[]}}`
 
 func withExpected(body string, version int) string {
 	return fmt.Sprintf(`{"expected_version":%d,%s`, version, strings.TrimPrefix(body, "{"))
@@ -91,7 +91,7 @@ func TestOnboardingRoundTripBrowserAndControl(t *testing.T) {
 	if e != nil || json.Unmarshal(b, &control) != nil || control.Version != 1 || control.Repositories.Defaults[1] != "example-org/infra" {
 		t.Fatalf("control read: %s %v", b, e)
 	}
-	b, e = a.AdminControl(context.Background(), []byte(`{"operation":"onboarding_update","expected_version":1,"document":{"repositories":{"mode":"skip","defaults":[]},"integrations":[],"ai_account":{"offer":"all"}}}`))
+	b, e = a.AdminControl(context.Background(), []byte(`{"operation":"onboarding_update","expected_version":1,"document":{"repositories":{"mode":"skip","defaults":[]},"integrations":[],"ai_account":{"offer":"all"},"instructions":{"text":"","hidden":[]}}}`))
 	if e != nil || json.Unmarshal(b, &control) != nil || control.Version != 2 {
 		t.Fatalf("control write: %s %v", b, e)
 	}
@@ -127,7 +127,7 @@ func TestOnboardingRejectionsIdenticalOnBothPaths(t *testing.T) {
 		defaults[i] = fmt.Sprintf(`"example-org/repo-%d"`, i)
 	}
 	doc := func(mode, defaults, integrations, offer string) string {
-		return fmt.Sprintf(`{"repositories":{"mode":%q,"defaults":[%s]},"integrations":[%s],"ai_account":{"offer":%q}}`, mode, defaults, integrations, offer)
+		return fmt.Sprintf(`{"repositories":{"mode":%q,"defaults":[%s]},"integrations":[%s],"ai_account":{"offer":%q},"instructions":{"text":"","hidden":[]}}`, mode, defaults, integrations, offer)
 	}
 	cases := []struct {
 		name, document string
@@ -147,10 +147,19 @@ func TestOnboardingRejectionsIdenticalOnBothPaths(t *testing.T) {
 		{"unknown mode", doc("always", "", "", "all"), 0, "invalid_mode", 400},
 		{"unknown offer", doc("auto", "", "", "gemini"), 0, "invalid_offer", 400},
 		{"site key without a key", doc("auto", "", "", "site_key"), 0, "site_key_unavailable", 400},
-		{"missing defaults", `{"repositories":{"mode":"auto"},"integrations":[],"ai_account":{"offer":"all"}}`, 0, "invalid_document", 400},
+		{"missing defaults", `{"repositories":{"mode":"auto"},"integrations":[],"ai_account":{"offer":"all"},"instructions":{"text":"","hidden":[]}}`, 0, "invalid_document", 400},
 		{"missing required", doc("auto", "", `{"provider":"google"}`, "all"), 0, "invalid_document", 400},
 		{"null required", doc("auto", "", `{"provider":"google","required":null}`, "all"), 0, "invalid_document", 400},
-		{"unknown field", `{"repositories":{"mode":"auto","defaults":[]},"integrations":[],"ai_account":{"offer":"all"},"steps":[]}`, 0, "invalid_document", 400},
+		{"missing instructions", `{"repositories":{"mode":"auto","defaults":[]},"integrations":[],"ai_account":{"offer":"all"}}`, 0, "invalid_document", 400},
+		{"missing instruction text", `{"repositories":{"mode":"auto","defaults":[]},"integrations":[],"ai_account":{"offer":"all"},"instructions":{"hidden":[]}}`, 0, "invalid_document", 400},
+		{"null hidden", `{"repositories":{"mode":"auto","defaults":[]},"integrations":[],"ai_account":{"offer":"all"},"instructions":{"text":"","hidden":null}}`, 0, "invalid_document", 400},
+		{"unknown hidden question", withInstructions(`"Ask the team."`, `"team"`), 0, "invalid_instructions", 400},
+		{"hidden twice", withInstructions(`""`, `"style","style"`), 0, "invalid_instructions", 400},
+		{"control character", withInstructions(`"Ask\u001b[31m"`, ``), 0, "invalid_instructions", 400},
+		{"carriage return", withInstructions(`"one\r\ntwo"`, ``), 0, "invalid_instructions", 400},
+		{"line separator", withInstructions(`"one\u2028two"`, ``), 0, "invalid_instructions", 400},
+		{"instruction too long", withInstructions(`"`+strings.Repeat("ä", maxInstructionRunes+1)+`"`, ``), 0, "invalid_instructions", 400},
+		{"unknown field", `{"repositories":{"mode":"auto","defaults":[]},"integrations":[],"ai_account":{"offer":"all"},"instructions":{"text":"","hidden":[]},"steps":[]}`, 0, "invalid_document", 400},
 	}
 	for _, c := range cases {
 		w := onboardingPut(h, cookie, csrf, withExpected(c.document, c.expected))
@@ -166,6 +175,50 @@ func TestOnboardingRejectionsIdenticalOnBothPaths(t *testing.T) {
 	}
 	if c, _ := a.onboardingView(); c.Version != 0 {
 		t.Fatalf("a rejected document was written: %+v", c)
+	}
+}
+
+func withInstructions(text, hidden string) string {
+	return fmt.Sprintf(`{"repositories":{"mode":"auto","defaults":[]},"integrations":[],"ai_account":{"offer":"all"},"instructions":{"text":%s,"hidden":[%s]}}`, text, hidden)
+}
+
+// The site's note instruction is kept as written, up to its limit and with
+// its line breaks, Habitat's hidden questions in their asking order, and
+// both reach a signed-in person's read and root's show unchanged.
+func TestOnboardingInstructionsRoundTrip(t *testing.T) {
+	h, a, cookie, csrf, path := signedIn(t)
+	text := strings.Repeat("ä", maxInstructionRunes-12) + "\n\tAsk team "
+	body, _ := json.Marshal(text)
+	w := onboardingPut(h, cookie, csrf, withExpected(withInstructions(string(body), `"own","language"`), 0))
+	var got onboardingReply
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Instructions.Text != text || strings.Join(got.Instructions.Hidden, ",") != "language,own" {
+		t.Fatalf("write: %d %.200s", w.Code, w.Body.String())
+	}
+	w = request(h, "GET", "/api/v1/onboarding/site", cookie)
+	var site siteOnboarding
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &site) != nil || site.Instructions.Text != text || strings.Join(site.Instructions.Hidden, ",") != "language,own" {
+		t.Fatalf("person read: %d %.200s", w.Code, w.Body.String())
+	}
+	// Root reads and writes the same part through the control socket, inside
+	// one control request even at the longest instruction.
+	b, e := a.AdminControl(context.Background(), []byte(`{"operation":"onboarding_show"}`))
+	var control onboardingConfig
+	if e != nil || json.Unmarshal(b, &control) != nil || control.Instructions.Text != text {
+		t.Fatalf("control read: %v", e)
+	}
+	worst, _ := json.Marshal(map[string]any{"operation": "onboarding_update", "expected_version": 1, "document": json.RawMessage(withInstructions(`"`+strings.Repeat("<", maxInstructionRunes)+`"`, `"language","style","ask","own"`))})
+	if len(worst) > MaxControlPayload {
+		t.Fatalf("longest instruction does not fit a control request: %d", len(worst))
+	}
+	if _, e = a.AdminControl(context.Background(), worst); e != nil {
+		t.Fatalf("control write of the longest instruction: %v", e)
+	}
+	fresh := &Auth{}
+	if e := fresh.loadAdministration(path); e != nil {
+		t.Fatal(e)
+	}
+	if c, _ := fresh.onboardingView(); c.Instructions.Text != strings.Repeat("<", maxInstructionRunes) || len(c.Instructions.Hidden) != 4 {
+		t.Fatalf("restart lost instructions: %+v", c.Instructions.Hidden)
 	}
 }
 
@@ -220,7 +273,7 @@ func TestSiteOnboardingOmitsDefaults(t *testing.T) {
 	if json.Unmarshal(w.Body.Bytes(), &v) != nil {
 		t.Fatal(w.Body.String())
 	}
-	want := `{"ai_account":{"offer":"deepseek_key"},"integrations":[{"provider":"microsoft","required":true}],"repositories":{"mode":"auto"},"schema_version":1}`
+	want := `{"ai_account":{"offer":"deepseek_key"},"instructions":{"hidden":[],"text":""},"integrations":[{"provider":"microsoft","required":true}],"repositories":{"mode":"auto"},"schema_version":1}`
 	if b, _ := json.Marshal(v); string(b) != want {
 		t.Fatalf("person read shape: %s", b)
 	}
@@ -276,5 +329,25 @@ func TestStoredOnboardingMustBeCanonical(t *testing.T) {
 		if e := (&Auth{}).loadAdministration(path); e == nil {
 			t.Fatalf("accepted %s", record)
 		}
+	}
+	// A record from before the site's note instruction existed is read as
+	// one with no instruction and nothing hidden.
+	old := `{"version":1,"name":"","administrators":[],"onboarding":{"version":3,"repositories":{"mode":"auto","defaults":[]},"integrations":[],"ai_account":{"offer":"all"}}}`
+	if e := os.WriteFile(path, []byte(old), 0600); e != nil {
+		t.Fatal(e)
+	}
+	a := &Auth{}
+	if e := a.loadAdministration(path); e != nil {
+		t.Fatalf("earlier record refused: %v", e)
+	}
+	if c, _ := a.onboardingView(); c.Version != 3 || c.Instructions.Text != "" || c.Instructions.Hidden == nil {
+		t.Fatalf("earlier record: %+v", c)
+	}
+	hidden := `{"version":1,"name":"","administrators":[],"onboarding":{"version":3,"repositories":{"mode":"auto","defaults":[]},"integrations":[],"ai_account":{"offer":"all"},"instructions":{"text":"","hidden":["own","style"]}}}`
+	if e := os.WriteFile(path, []byte(hidden), 0600); e != nil {
+		t.Fatal(e)
+	}
+	if e := (&Auth{}).loadAdministration(path); e == nil {
+		t.Fatal("accepted hidden questions out of order")
 	}
 }

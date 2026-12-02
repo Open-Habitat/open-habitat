@@ -568,6 +568,11 @@ site_onboarding = json.loads((BASE / "examples" / "site-onboarding.json").read_t
 must_reject("site-onboarding.schema.json", {**site_onboarding, "repositories": {"mode": "auto", "defaults": ["example-org/infra"]}})
 must_reject("site-onboarding.schema.json", {**site_onboarding, "repositories": {"mode": "auto", "default_count": 2}})
 must_reject("site-onboarding.schema.json", {**site_onboarding, "defaults": ["example-org/infra"]})
+# The site's note instruction is plain text with a bound, and only Habitat's
+# own questions can be hidden.
+for bad in ({"text": "a\u001b[31m", "hidden": []}, {"text": "a" * 4001, "hidden": []}, {"text": "", "hidden": ["team"]}, {"text": "", "hidden": ["own", "own"]}, {"text": "a\u2028b", "hidden": []}):
+    must_reject("site-onboarding.schema.json", {**site_onboarding, "instructions": bad})
+must_reject("site-onboarding.schema.json", {k: v for k, v in site_onboarding.items() if k != "instructions"})
 # The site AI key is read back only as provider, suffix and time, is set
 # only as one literal key, and delete names the replacement offer.
 site_key = json.loads((BASE / "examples" / "server-onboarding-site-key.json").read_text())

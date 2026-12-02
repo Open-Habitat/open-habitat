@@ -9,11 +9,13 @@ import (
 	"io"
 	"os"
 	"strconv"
+
+	"github.com/open-habitat/open-habitat/internal/gateway"
 )
 
-// onboardingFileLimit leaves room for the control envelope inside the
-// gateway's 8192-byte request.
-const onboardingFileLimit = 7680
+// onboardingFileLimit leaves room for the control envelope inside one
+// gateway control request.
+const onboardingFileLimit = gateway.MaxControlPayload - 512
 
 type controlOnboarding struct {
 	Version      int `json:"version"`
@@ -28,12 +30,20 @@ type controlOnboarding struct {
 	AIAccount struct {
 		Offer string `json:"offer"`
 	} `json:"ai_account"`
+	// Instructions is the site's part of the onboarding note conversation:
+	// its own instruction to a new person's agent and the Habitat questions
+	// it hides.
+	Instructions struct {
+		Text   string   `json:"text"`
+		Hidden []string `json:"hidden"`
+	} `json:"instructions"`
 }
 
 // onboardingReasons are the gateway's fixed rejections, the same words the
 // browser receives as error codes.
 var onboardingReasons = map[string]string{
-	"invalid_document":        "expected one JSON object with repositories {mode, defaults}, integrations [{provider, required}] and ai_account {offer}; nothing else",
+	"invalid_document":        "expected one JSON object with repositories {mode, defaults}, integrations [{provider, required}], ai_account {offer} and instructions {text, hidden}; nothing else",
+	"invalid_instructions":    "instructions.text must be plain text of at most 4000 characters (newlines and tabs, no other control characters), and instructions.hidden may name each of language, style, ask and own at most once",
 	"invalid_mode":            "repositories.mode must be preselected, auto or skip",
 	"invalid_repository_name": "every default must be a GitHub owner/repo name",
 	"too_many_defaults":       "at most 20 default repositories",
@@ -58,7 +68,7 @@ func readOnboarding(reply *controlOnboarding) error {
 	if e := adminOperation("onboarding_show", nil, reply); e != nil {
 		return e
 	}
-	if reply.Version < 0 || reply.Repositories.Defaults == nil || reply.Integrations == nil || reply.AIAccount.Offer == "" {
+	if reply.Version < 0 || reply.Repositories.Defaults == nil || reply.Integrations == nil || reply.AIAccount.Offer == "" || reply.Instructions.Hidden == nil {
 		return system("invalid_control_response", "gateway returned an invalid onboarding configuration")
 	}
 	return nil
@@ -213,6 +223,12 @@ func onboardingChanges(a, b controlOnboarding) []string {
 	}
 	if a.AIAccount.Offer != b.AIAccount.Offer {
 		changed = append(changed, "ai_account.offer")
+	}
+	if a.Instructions.Text != b.Instructions.Text {
+		changed = append(changed, "instructions.text")
+	}
+	if !same(a.Instructions.Hidden, b.Instructions.Hidden) {
+		changed = append(changed, "instructions.hidden")
 	}
 	return changed
 }

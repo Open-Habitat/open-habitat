@@ -103,7 +103,7 @@ func TestSiteKeySetReadDelete(t *testing.T) {
 	}
 
 	// A document write keeps site_key and cannot change it.
-	doc := `{"repositories":{"mode":"preselected","defaults":[]},"integrations":[],"ai_account":{"offer":"claude"}}`
+	doc := `{"repositories":{"mode":"preselected","defaults":[]},"integrations":[],"ai_account":{"offer":"claude"},"instructions":{"text":"","hidden":[]}}`
 	if w := onboardingPut(h, cookie, csrf, withExpected(doc, 1)); w.Code != 400 || errorCode(t, w) != "site_key_stored" {
 		t.Fatal("offer moved off site_key while the key is stored", w.Code, w.Body.String())
 	}

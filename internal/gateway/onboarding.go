@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // The site onboarding configuration (ADR 0030) is gateway administration
@@ -17,6 +18,10 @@ import (
 // it and the person-side read never carries the default repositories.
 
 const maxOnboardingDefaults = 20
+
+// maxOnboardingRequest bounds a browser write: twenty defaults and the
+// site's instruction at its longest, JSON-escaped.
+const maxOnboardingRequest = 32768
 
 var onboardingModes = []string{"preselected", "auto", "skip"}
 var onboardingOffers = []string{"all", "chatgpt", "claude", "openai_key", "anthropic_key", "deepseek_key", "site_key"}
@@ -39,12 +44,52 @@ type onboardingAIAccount struct {
 	Offer string `json:"offer"`
 }
 
+// onboardingInstructions is the site's part of the onboarding note
+// conversation (ADR 0030, amended for the note): the administrator's own
+// instruction to a new person's agent and which of Habitat's own questions it
+// leaves out. It is presentation only. The browser shows it to the person and
+// puts it in their new conversation's field, unsent; no daemon reads it, and
+// the person's agent writes the note with its own tools only after they send.
+type onboardingInstructions struct {
+	Text   string   `json:"text"`
+	Hidden []string `json:"hidden"`
+}
+
+// maxInstructionRunes bounds the site's instruction: a briefing of a few
+// paragraphs, and with JSON's HTML escaping (six bytes a character at worst)
+// still inside one root control request.
+const maxInstructionRunes = 4000
+
+// noteQuestions are Habitat's own note questions in the order the agent asks
+// them; an administrator may hide any of them, and a stored list keeps this
+// order.
+var noteQuestions = []string{"language", "style", "ask", "own"}
+
+// validInstructionText accepts plain text: UTF-8, lines separated by \n, tabs,
+// and no other control characters, so what the person sees is what the
+// agent is given.
+func validInstructionText(s string) bool {
+	if !utf8.ValidString(s) || utf8.RuneCountInString(s) > maxInstructionRunes {
+		return false
+	}
+	for _, r := range s {
+		if r == '\n' || r == '\t' {
+			continue
+		}
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || r == 0x2028 || r == 0x2029 || r == 0xfeff {
+			return false
+		}
+	}
+	return true
+}
+
 // onboardingDocument is what an administrator writes; onboardingConfig adds
 // the revision that guards a whole-document replacement.
 type onboardingDocument struct {
 	Repositories onboardingRepositories  `json:"repositories"`
 	Integrations []onboardingIntegration `json:"integrations"`
 	AIAccount    onboardingAIAccount     `json:"ai_account"`
+	Instructions onboardingInstructions  `json:"instructions"`
 }
 type onboardingConfig struct {
 	Version int `json:"version"`
@@ -60,6 +105,7 @@ func defaultOnboarding() onboardingConfig {
 		Repositories: onboardingRepositories{Mode: "preselected", Defaults: []string{}},
 		Integrations: []onboardingIntegration{},
 		AIAccount:    onboardingAIAccount{Offer: "all"},
+		Instructions: onboardingInstructions{Text: "", Hidden: []string{}},
 	}}
 }
 
@@ -137,10 +183,26 @@ func normalizeOnboarding(d onboardingDocument) (onboardingDocument, error) {
 	if !slices.Contains(onboardingOffers, d.AIAccount.Offer) {
 		return d, onboardingInvalid("invalid_offer")
 	}
+	if !validInstructionText(d.Instructions.Text) {
+		return d, onboardingInvalid("invalid_instructions")
+	}
+	hidden := map[string]bool{}
+	for _, q := range d.Instructions.Hidden {
+		if !slices.Contains(noteQuestions, q) || hidden[q] {
+			return d, onboardingInvalid("invalid_instructions")
+		}
+		hidden[q] = true
+	}
 	out := onboardingDocument{
 		Repositories: onboardingRepositories{Mode: d.Repositories.Mode, Defaults: append([]string{}, d.Repositories.Defaults...)},
 		Integrations: make([]onboardingIntegration, 0, len(d.Integrations)),
 		AIAccount:    d.AIAccount,
+		Instructions: onboardingInstructions{Text: d.Instructions.Text, Hidden: []string{}},
+	}
+	for _, q := range noteQuestions {
+		if hidden[q] {
+			out.Instructions.Hidden = append(out.Instructions.Hidden, q)
+		}
 	}
 	for _, p := range onboardingProviders {
 		for _, i := range d.Integrations {
@@ -156,6 +218,10 @@ func normalizeOnboarding(d onboardingDocument) (onboardingDocument, error) {
 func validStoredOnboarding(c *onboardingConfig) bool {
 	if c == nil {
 		return true
+	}
+	// A record written before the site's note instruction existed has none.
+	if c.Instructions.Hidden == nil && c.Instructions.Text == "" {
+		c.Instructions.Hidden = []string{}
 	}
 	n, e := normalizeOnboarding(c.onboardingDocument)
 	if e != nil || c.Version < 1 || c.Version > 1<<30 {
@@ -173,6 +239,15 @@ func (a *Auth) onboardingLocked() onboardingConfig {
 	return *a.settings.Onboarding
 }
 
+// onboardingCopyLocked is the current configuration with its own slices.
+func (a *Auth) onboardingCopyLocked() onboardingConfig {
+	c := a.onboardingLocked()
+	c.Repositories.Defaults = append([]string{}, c.Repositories.Defaults...)
+	c.Integrations = append([]onboardingIntegration{}, c.Integrations...)
+	c.Instructions.Hidden = append([]string{}, c.Instructions.Hidden...)
+	return c
+}
+
 // onboardingView reads the current configuration; ok is false when the
 // administration state is unavailable, which is never answered with defaults.
 func (a *Auth) onboardingView() (onboardingConfig, bool) {
@@ -181,10 +256,7 @@ func (a *Auth) onboardingView() (onboardingConfig, bool) {
 	if !a.administrationHealthy() {
 		return onboardingConfig{}, false
 	}
-	c := a.onboardingLocked()
-	c.Repositories.Defaults = append([]string{}, c.Repositories.Defaults...)
-	c.Integrations = append([]onboardingIntegration{}, c.Integrations...)
-	return c, true
+	return a.onboardingCopyLocked(), true
 }
 
 // onboardingWithKey is onboardingView with the site key's description from
@@ -196,10 +268,7 @@ func (a *Auth) onboardingWithKey() (onboardingConfig, *siteKeyView, bool) {
 	if !a.administrationHealthy() {
 		return onboardingConfig{}, nil, false
 	}
-	c := a.onboardingLocked()
-	c.Repositories.Defaults = append([]string{}, c.Repositories.Defaults...)
-	c.Integrations = append([]onboardingIntegration{}, c.Integrations...)
-	return c, a.siteKey.view(), true
+	return a.onboardingCopyLocked(), a.siteKey.view(), true
 }
 
 // checkOnboarding validates a replacement against the current version without
@@ -273,10 +342,18 @@ func decodeOnboardingDocument(r io.Reader, limit int64) (d onboardingDocument, e
 		Repositories    *onboardingRepositories `json:"repositories"`
 		Integrations    *[]integration          `json:"integrations"`
 		AIAccount       *onboardingAIAccount    `json:"ai_account"`
+		Instructions    *struct {
+			Text   *string   `json:"text"`
+			Hidden *[]string `json:"hidden"`
+		} `json:"instructions"`
 	}
 	dec := json.NewDecoder(io.LimitReader(r, limit+1))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&raw) != nil || dec.Decode(new(any)) != io.EOF || raw.Repositories == nil || raw.Integrations == nil || raw.AIAccount == nil {
+	// The whole document is replaced, so a missing part is refused rather
+	// than read as empty: an older document would otherwise erase the
+	// site's instruction without saying so.
+	if dec.Decode(&raw) != nil || dec.Decode(new(any)) != io.EOF || raw.Repositories == nil || raw.Integrations == nil || raw.AIAccount == nil ||
+		raw.Instructions == nil || raw.Instructions.Text == nil || raw.Instructions.Hidden == nil {
 		return d, nil, nil, onboardingInvalid("invalid_document")
 	}
 	integrations := make([]onboardingIntegration, 0, len(*raw.Integrations))
@@ -286,7 +363,8 @@ func decodeOnboardingDocument(r io.Reader, limit int64) (d onboardingDocument, e
 		}
 		integrations = append(integrations, onboardingIntegration{Provider: i.Provider, Required: *i.Required})
 	}
-	return onboardingDocument{Repositories: *raw.Repositories, Integrations: integrations, AIAccount: *raw.AIAccount}, raw.ExpectedVersion, raw.Version, nil
+	instructions := onboardingInstructions{Text: *raw.Instructions.Text, Hidden: *raw.Instructions.Hidden}
+	return onboardingDocument{Repositories: *raw.Repositories, Integrations: integrations, AIAccount: *raw.AIAccount, Instructions: instructions}, raw.ExpectedVersion, raw.Version, nil
 }
 
 type onboardingReply struct {
@@ -312,7 +390,10 @@ type siteOnboarding struct {
 	} `json:"repositories"`
 	Integrations []onboardingIntegration `json:"integrations"`
 	AIAccount    onboardingAIAccount     `json:"ai_account"`
-	AIKeySeeded  bool                    `json:"ai_key_seeded,omitempty"`
+	// Instructions is the site's part of the note conversation, which the
+	// person sees before anything reaches their agent.
+	Instructions onboardingInstructions `json:"instructions"`
+	AIKeySeeded  bool                   `json:"ai_key_seeded,omitempty"`
 	// SiteKeyCopy is the site key copy the site gave this person, from the
 	// site's own record: it says what was given, not what their Pi holds.
 	SiteKeyCopy *copyView `json:"site_key_copy,omitempty"`
@@ -323,7 +404,7 @@ type siteOnboarding struct {
 // readable ones from the sign-in that created their account
 // (onboarding_plan.go).
 func personOnboarding(c onboardingConfig, r *onboardingReceipt) siteOnboarding {
-	v := siteOnboarding{SchemaVersion: 1, Integrations: c.Integrations, AIAccount: c.AIAccount}
+	v := siteOnboarding{SchemaVersion: 1, Integrations: c.Integrations, AIAccount: c.AIAccount, Instructions: c.Instructions}
 	// The site key is seeded at the sign-in that created the account, and
 	// native Pi status decides whether the step shows at all. When it does
 	// the seed did not give a usable key, so every option is offered.
@@ -428,7 +509,7 @@ func (a *Auth) serverOnboardingHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, 400, "invalid_request")
 		return
 	}
-	d, expected, version, e := decodeOnboardingDocument(r.Body, 16384)
+	d, expected, version, e := decodeOnboardingDocument(r.Body, maxOnboardingRequest)
 	if e == nil && (expected == nil || version != nil) {
 		e = onboardingInvalid("invalid_document")
 	}

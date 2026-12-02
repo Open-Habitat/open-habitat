@@ -5,6 +5,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,7 +43,7 @@ func writeDoc(t *testing.T, body string) string {
 	return p
 }
 
-const cliOnboarding = `{"repositories":{"mode":"skip","defaults":["example-org/product"]},"integrations":[{"provider":"microsoft","required":true}],"ai_account":{"offer":"anthropic_key"}}`
+const cliOnboarding = `{"repositories":{"mode":"skip","defaults":["example-org/product"]},"integrations":[{"provider":"microsoft","required":true}],"ai_account":{"offer":"anthropic_key"},"instructions":{"text":"Ask which team they are in.\nReviews before merging.","hidden":["own"]}}`
 
 func TestAdminOnboardingShowUpdateAndDryRun(t *testing.T) {
 	viaGateway(t)
@@ -62,7 +63,7 @@ func TestAdminOnboardingShowUpdateAndDryRun(t *testing.T) {
 	}
 	would := out["data"].(map[string]any)["would"].([]any)[0].(map[string]any)
 	effects := would["known_effects"].(map[string]any)
-	if out["data"].(map[string]any)["dry_run"] != true || effects["next"].(map[string]any)["version"] != float64(1) || len(effects["changed"].([]any)) != 4 {
+	if out["data"].(map[string]any)["dry_run"] != true || effects["next"].(map[string]any)["version"] != float64(1) || len(effects["changed"].([]any)) != 6 {
 		t.Fatalf("dry-run plan: %v", out)
 	}
 	if _, out, _ = call(t, "--json", "admin", "onboarding", "show"); out["data"].(map[string]any)["version"] != float64(0) {
@@ -93,6 +94,11 @@ func TestAdminOnboardingShowUpdateAndDryRun(t *testing.T) {
 	if code, out, stderr = call(t, "--json", "admin", "onboarding", "update", "--file", edited, "--expected-version", "1"); code != 0 || out["data"].(map[string]any)["onboarding"].(map[string]any)["repositories"].(map[string]any)["mode"] != "auto" {
 		t.Fatalf("edited show output: %d %v %s", code, out, stderr)
 	}
+	// The site's note instruction travels through show and update unchanged.
+	instructions := out["data"].(map[string]any)["onboarding"].(map[string]any)["instructions"].(map[string]any)
+	if instructions["text"] != "Ask which team they are in.\nReviews before merging." || fmt.Sprint(instructions["hidden"]) != "[own]" {
+		t.Fatalf("instructions after round trip: %v", instructions)
+	}
 }
 
 // The CLI reports the gateway's rejection reasons, the same codes the browser receives.
@@ -106,6 +112,7 @@ func TestAdminOnboardingRejections(t *testing.T) {
 		"invalid_repository_name": strings.Replace(cliOnboarding, "example-org/product", "example-org/a b", 1),
 		"too_many_defaults":       strings.Replace(cliOnboarding, `"example-org/product"`, strings.Join(long, ","), 1),
 		"unknown_provider":        strings.Replace(cliOnboarding, "microsoft", "teams", 1),
+		"invalid_instructions":    strings.Replace(cliOnboarding, `"hidden":["own"]`, `"hidden":["team"]`, 1),
 		"site_key_unavailable":    strings.Replace(cliOnboarding, "anthropic_key", "site_key", 1),
 		"invalid_document":        `{"repositories":{"mode":"skip","defaults":[]}}`,
 	} {
@@ -135,7 +142,7 @@ func TestAdminOnboardingArgumentValidation(t *testing.T) {
 		{"admin", "onboarding", "update", "--file", file, "--expected-version", "0", "--force"},
 		{"admin", "onboarding", "update", "--file", filepath.Join(t.TempDir(), "missing.json"), "--expected-version", "0"},
 		{"admin", "onboarding", "update", "--file", t.TempDir(), "--expected-version", "0"},
-		{"admin", "onboarding", "update", "--file", writeDoc(t, strings.Repeat(" ", 7681)+"{}"), "--expected-version", "0"},
+		{"admin", "onboarding", "update", "--file", writeDoc(t, strings.Repeat(" ", onboardingFileLimit+1)+"{}"), "--expected-version", "0"},
 	} {
 		code, _, err := call(t, append([]string{"--json"}, cmd...)...)
 		if code != 1 || !strings.Contains(err, "invalid_arguments") {

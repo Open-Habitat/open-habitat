@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/server-onboarding.schema.json",
   "title": "The site onboarding configuration an administrator reads and replaces",
-  "description": "GET /api/v1/server/onboarding returns the configuration with its version; PUT replaces the whole document when expected_version is the current version (409 version_conflict otherwise) and returns the new configuration. Administrator, session and CSRF are required. Rejections are fixed codes shared with root's admin onboarding CLI: invalid_document, invalid_mode, invalid_repository_name, too_many_defaults, duplicate_default, duplicate_destination, unknown_provider, duplicate_provider, invalid_offer, site_key_unavailable (offer site_key without a stored key), site_key_stored (offer changed while one is stored). Integrations come back in the integrations catalog's order. A change applies only to onboardings that start afterwards. The site AI key has its own writes, each answered with the configuration: POST /api/v1/server/onboarding/ai-key/set {provider, key} stores it and makes offer site_key; POST /api/v1/server/onboarding/ai-key/delete {offer} removes it and sets that offer. Their rejections are invalid_key, invalid_offer and site_key_unavailable (nothing to delete); a 503 may or may not have written, and nothing is retried. The key is read back only as site_key {provider, suffix, set_at}; it is copied into a new person's own Pi credentials at the sign-in that created their account, never over a credential they have. People who joined earlier are given it by an administrator: GET /api/v1/server/onboarding/ai-key/copies lists joined people with the copy the site gave each (the site's own record, not what their Pi holds); POST …/ai-key/check {subject} asks that person's own daemon for one word about their Pi and writes nothing; POST …/ai-key/seed {subject, provider, suffix, set_at} has their daemon write the key under Pi's lock where the provider has no entry or exactly an earlier site copy, never over their own credential. Their rejections are subject_unavailable (404: not a joined, admitted person), site_key_unavailable, site_key_changed (409: the stored key is not the one named) and site_key_busy (409: another key change is running). A set that replaces a key also replaces every recorded copy of an earlier key of the same provider and answers each in rotation; a delete leaves copies with their people.",
+  "description": "GET /api/v1/server/onboarding returns the configuration with its version; PUT replaces the whole document when expected_version is the current version (409 version_conflict otherwise) and returns the new configuration. Administrator, session and CSRF are required. Rejections are fixed codes shared with root's admin onboarding CLI: invalid_document, invalid_mode, invalid_repository_name, too_many_defaults, duplicate_default, duplicate_destination, unknown_provider, duplicate_provider, invalid_offer, invalid_instructions, site_key_unavailable (offer site_key without a stored key), site_key_stored (offer changed while one is stored). Integrations come back in the integrations catalog's order. A change applies only to onboardings that start afterwards. The site AI key has its own writes, each answered with the configuration: POST /api/v1/server/onboarding/ai-key/set {provider, key} stores it and makes offer site_key; POST /api/v1/server/onboarding/ai-key/delete {offer} removes it and sets that offer. Their rejections are invalid_key, invalid_offer and site_key_unavailable (nothing to delete); a 503 may or may not have written, and nothing is retried. The key is read back only as site_key {provider, suffix, set_at}; it is copied into a new person's own Pi credentials at the sign-in that created their account, never over a credential they have. People who joined earlier are given it by an administrator: GET /api/v1/server/onboarding/ai-key/copies lists joined people with the copy the site gave each (the site's own record, not what their Pi holds); POST …/ai-key/check {subject} asks that person's own daemon for one word about their Pi and writes nothing; POST …/ai-key/seed {subject, provider, suffix, set_at} has their daemon write the key under Pi's lock where the provider has no entry or exactly an earlier site copy, never over their own credential. Their rejections are subject_unavailable (404: not a joined, admitted person), site_key_unavailable, site_key_changed (409: the stored key is not the one named) and site_key_busy (409: another key change is running). A set that replaces a key also replaces every recorded copy of an earlier key of the same provider and answers each in rotation; a delete leaves copies with their people.",
   "oneOf": [{"$ref": "#/$defs/configuration"}, {"$ref": "#/$defs/change"}, {"$ref": "#/$defs/site_key_set"}, {"$ref": "#/$defs/site_key_delete"}, {"$ref": "#/$defs/copies"}, {"$ref": "#/$defs/check_request"}, {"$ref": "#/$defs/check_reply"}, {"$ref": "#/$defs/seed_request"}, {"$ref": "#/$defs/seed_reply"}],
   "$defs": {
     "repository_name": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$", "not": {"pattern": "/\\.{1,2}$"}},
@@ -31,15 +31,25 @@
         "offer": {"description": "all: every option; one option: suggested first with the rest behind a link; site_key: exactly while the site holds an AI key, which skips the step.", "enum": ["all", "chatgpt", "claude", "openai_key", "anthropic_key", "deepseek_key", "site_key"]}
       }
     },
+    "instructions": {
+      "description": "The site's part of the onboarding note conversation. The person sees it before anything reaches their agent; the browser puts Habitat's own frame, Habitat's questions not hidden here and this text into a new conversation's field, unsent, and the person's agent writes the note with its own tools after they send it and accept the note. No daemon reads it. A change applies to note conversations started afterwards.",
+      "type": "object", "additionalProperties": false,
+      "required": ["text", "hidden"],
+      "properties": {
+        "text": {"description": "The administrator's own instruction to a new person's agent, plain text in one language: at most 4000 characters, lines separated by \\n, tabs allowed, no other control characters (invalid_instructions). Empty when the site adds nothing.", "type": "string", "maxLength": 4000, "pattern": "^[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u2028\\u2029\\ufeff]*$"},
+        "hidden": {"description": "Habitat's own note questions the agent is not asked to raise, in their asking order: language (which language it answers in), style (what kind of answers), ask (what it must not do without asking), own (the person's own words).", "type": "array", "maxItems": 4, "uniqueItems": true, "items": {"enum": ["language", "style", "ask", "own"]}}
+      }
+    },
     "configuration": {
       "type": "object", "additionalProperties": false,
-      "required": ["schema_version", "version", "repositories", "integrations", "ai_account"],
+      "required": ["schema_version", "version", "repositories", "integrations", "ai_account", "instructions"],
       "properties": {
         "schema_version": {"const": 1},
         "version": {"description": "Revision of the stored document; 0 until the first save.", "type": "integer", "minimum": 0, "maximum": 1073741824},
         "repositories": {"$ref": "#/$defs/repositories"},
         "integrations": {"$ref": "#/$defs/integrations"},
         "ai_account": {"$ref": "#/$defs/ai_account"},
+        "instructions": {"$ref": "#/$defs/instructions"},
         "site_key": {"$ref": "#/$defs/site_key"},
         "rotation": {"description": "Only in the reply of a set that replaced the site key: each person whose recorded copy was of an earlier key of the same provider, with their daemon's answer.", "type": "array", "maxItems": 4096, "items": {"$ref": "#/$defs/rotation_result"}}
       }
@@ -127,12 +137,13 @@
     },
     "change": {
       "type": "object", "additionalProperties": false,
-      "required": ["expected_version", "repositories", "integrations", "ai_account"],
+      "required": ["expected_version", "repositories", "integrations", "ai_account", "instructions"],
       "properties": {
         "expected_version": {"type": "integer", "minimum": 0, "maximum": 1073741824},
         "repositories": {"$ref": "#/$defs/repositories"},
         "integrations": {"$ref": "#/$defs/integrations"},
-        "ai_account": {"$ref": "#/$defs/ai_account"}
+        "ai_account": {"$ref": "#/$defs/ai_account"},
+        "instructions": {"$ref": "#/$defs/instructions"}
       }
     }
   }

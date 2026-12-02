@@ -586,9 +586,12 @@ func (a *Auth) siteLanguageHTTP(w http.ResponseWriter, r *http.Request) {
 	}{1, a.defaultLanguage()})
 }
 
-// maxControlPayload bounds one root control request; an onboarding document
-// with 20 default repositories is the largest.
-const maxControlPayload = 8192
+// MaxControlPayload bounds one root control request; an onboarding document
+// with 20 default repositories and the site's note instruction at its
+// longest, JSON-escaped, is the largest.
+const MaxControlPayload = 32768
+
+const maxControlPayload = MaxControlPayload
 
 // AdminControl is called only after the private control listener verifies root
 // peer credentials. The CLI client belongs to server-administration-cli.
