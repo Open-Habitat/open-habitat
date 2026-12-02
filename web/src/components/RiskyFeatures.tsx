@@ -11,6 +11,7 @@ import { riskyFeaturesText } from "../text/riskyFeatures";
 import { Callout } from "./Callout";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
+import { Surface } from "./Surface";
 import "./RiskyFeatures.css";
 
 /** The warning window *Salli…* opens: what the feature allows and to whom,
@@ -139,9 +140,11 @@ export function RiskyFeaturesControl({
     <div className="s-stack" data-testid="risky-features">
       <p className="s-intro">{t.intro}</p>
       {error === "read" && (
-        <div className="s-card">{alert("risky-read-error", t.readError)}</div>
+        <Surface pad="none" divided className="s-card">
+          {alert("risky-read-error", t.readError)}
+        </Surface>
       )}
-      <div className="s-card rk-card">
+      <Surface pad="none" divided className="s-card rk-card">
         {features.map((id) => {
           const f = t.features[id];
           const on = allowed(id);
@@ -201,7 +204,7 @@ export function RiskyFeaturesControl({
             </section>
           );
         })}
-      </div>
+      </Surface>
       {asking && (
         <AllowDialog
           id={asking}

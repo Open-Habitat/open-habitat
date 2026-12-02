@@ -1,7 +1,4 @@
 /* Storage with the storage-breakdown experiment (StorageBreakdown.tsx). */
-.ah-sb-card {
-  padding: var(--ah-s4);
-}
 .ah-sb-card + .s-card,
 .ah-warning + .ah-sb-card {
   margin-top: var(--ah-s4);

@@ -14,6 +14,7 @@ import { Checkbox } from "./Primitives";
 import { PeopleList, PeopleRow } from "./ServerSection";
 import { keyNames } from "./SiteKeySettings";
 import { StatusMark } from "./Status";
+import { Surface } from "./Surface";
 import "./ServerAccess.css";
 import "./SiteKeySettings.css";
 import { formatDate, liveText } from "../i18n";
@@ -89,7 +90,9 @@ export function JoinedCard({
 }) {
   const key = copies.site_key;
   return (
-    <div
+    <Surface
+      pad="none"
+      divided
       className="s-card sk-joined"
       data-testid="joined-card"
       data-settings-row="site-key-copies"
@@ -146,7 +149,7 @@ export function JoinedCard({
         {txt.removedNotListed}
         {!key && txt.setFirst}
       </p>
-    </div>
+    </Surface>
   );
 }
 

@@ -7,6 +7,7 @@ import {
   validSiteKey,
 } from "../app/onboardingConfig";
 import { ControlButton, Segmented } from "./ControlElements";
+import { Surface } from "./Surface";
 import "./SiteKeySettings.css";
 import { liveText } from "../i18n";
 import { siteKeyText } from "../text/siteKey";
@@ -301,7 +302,7 @@ export function SiteKeyPage({
 }) {
   const [removing, setRemoving] = useState(false);
   return (
-    <div
+    <Surface
       className="s-card sk-page"
       data-testid="site-key-page"
       data-settings-row="site-key"
@@ -327,6 +328,6 @@ export function SiteKeyPage({
           void actions?.remove("all");
         }}
       />
-    </div>
+    </Surface>
   );
 }

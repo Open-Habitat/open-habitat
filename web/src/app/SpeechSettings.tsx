@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { ControlButton } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
 import { SectionLead, ServerSection } from "../components/ServerSection";
+import { Surface } from "../components/Surface";
 import { formatDate, liveText } from "../i18n";
 import { speechSettingsText } from "../text/speechSettings";
 import {
@@ -181,7 +182,7 @@ export function SpeechSettings({ csrf }: { csrf?: string }) {
   if (state === undefined) return <p role="status">{txt.reading}</p>;
   if (state === "unavailable")
     return (
-      <div className="s-card">
+      <Surface pad="none" divided className="s-card">
         <div
           className="s-row"
           role="alert"
@@ -192,12 +193,12 @@ export function SpeechSettings({ csrf }: { csrf?: string }) {
             {txt.reload}
           </ControlButton>
         </div>
-      </div>
+      </Surface>
     );
   const site = state.source === "site";
   return (
     <div className="s-stack">
-      <div className="s-card">
+      <Surface pad="none" divided className="s-card">
         <div
           className="s-row s-marked"
           data-testid="speech-key-state"
@@ -289,7 +290,7 @@ export function SpeechSettings({ csrf }: { csrf?: string }) {
             <li>{txt.stored(<code>~/.config/soniox/key.json</code>)}</li>
           </SpeechKeyMore>
         </div>
-      </div>
+      </Surface>
     </div>
   );
 }
@@ -343,14 +344,14 @@ export function SpeechKeyAdministration({ csrf }: { csrf?: string }) {
   if (state === undefined) return <p role="status">{txt.siteReading}</p>;
   if (state === "unavailable")
     return (
-      <div className="s-card">
+      <Surface pad="none" divided className="s-card">
         <div className="s-row" role="alert">
           {txt.siteReadFailed}
           <ControlButton size="row" onPress={() => load()}>
             {txt.reload}
           </ControlButton>
         </div>
-      </div>
+      </Surface>
     );
   const key = state.site_key;
   const given = Object.entries(state.given ?? {}).filter(([, n]) => n);
@@ -358,7 +359,7 @@ export function SpeechKeyAdministration({ csrf }: { csrf?: string }) {
   return (
     <ServerSection>
       <SectionLead>{txt.siteIntro}</SectionLead>
-      <div className="s-card ah-administration">
+      <Surface pad="none" divided className="s-card ah-administration">
         <div
           className="s-row s-marked"
           data-testid="site-speech-key"
@@ -456,7 +457,7 @@ export function SpeechKeyAdministration({ csrf }: { csrf?: string }) {
             <li>{txt.siteLimit}</li>
           </SpeechKeyMore>
         </div>
-      </div>
+      </Surface>
     </ServerSection>
   );
 }

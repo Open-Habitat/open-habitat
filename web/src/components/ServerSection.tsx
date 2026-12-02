@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import { NumberStepper } from "./NumberStepper";
+import { Surface } from "./Surface";
 import "./ServerSection.css";
 
 // The parts every Palvelimen ylläpito section is written from (Jari
@@ -74,14 +75,16 @@ export function SectionCard({
   children: ReactNode;
 }) {
   return (
-    <div
+    <Surface
+      pad="none"
+      divided
       className="s-card ah-administration"
       data-testid={testId}
       data-settings-row={row}
       tabIndex={row ? -1 : undefined}
     >
       {children}
-    </div>
+    </Surface>
   );
 }
 

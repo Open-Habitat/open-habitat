@@ -20,6 +20,7 @@ import {
 import { ControlButton, ExternalLink } from "./ControlElements";
 import { Icon } from "./Icon";
 import { StatusMark } from "./Status";
+import { Surface } from "./Surface";
 import "./Integrations.css";
 import { liveText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
@@ -100,7 +101,9 @@ export function GitLabCard({
   const lapsed = expired || (left !== undefined && left <= 0);
   const gitReady = c.git === "registered";
   return (
-    <article
+    <Surface
+      as="article"
+      pad="none"
       data-testid="gitlab-connection"
       data-connection={c.id}
       data-git={c.git}
@@ -298,7 +301,7 @@ export function GitLabCard({
           </div>
         </>
       )}
-    </article>
+    </Surface>
   );
 }
 

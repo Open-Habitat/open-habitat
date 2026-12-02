@@ -16,6 +16,7 @@ import {
   list,
 } from "../components/SiteKeyCopies";
 import { SiteKeyPage } from "../components/SiteKeySettings";
+import { Surface } from "../components/Surface";
 import { liveText } from "../i18n";
 import { siteKeyText } from "../text/siteKey";
 import {
@@ -152,14 +153,14 @@ export function SiteKeyAdministration({ csrf }: { csrf?: string }) {
 
   if (loadError)
     return (
-      <div className="s-card">
+      <Surface pad="none" divided className="s-card">
         <div className="s-row" role="alert">
           {txt.readFailed}
           <ControlButton size="row" onPress={reload}>
             {txt.reload}
           </ControlButton>
         </div>
-      </div>
+      </Surface>
     );
   if (!loaded) return <p role="status">{txt.loading}</p>;
   const stopped = problem?.kind === "uncertain";
@@ -232,14 +233,14 @@ export function SiteKeyAdministration({ csrf }: { csrf?: string }) {
         ) : null}
       </SiteKeyPage>
       {copies === "unavailable" ? (
-        <div className="s-card">
+        <Surface pad="none" divided className="s-card">
           <div className="s-row" role="alert" data-testid="joined-unavailable">
             {txt.joinedFailed}
             <ControlButton size="row" onPress={() => void loadCopies()}>
               {txt.reload}
             </ControlButton>
           </div>
-        </div>
+        </Surface>
       ) : people ? (
         <JoinedCard
           copies={people}

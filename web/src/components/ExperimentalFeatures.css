@@ -1,9 +1,7 @@
 /* Kokeelliset ominaisuudet: a card per feature (Esittely), built from the
    settings row and the design tokens. */
+/* Each feature is a Surface (pad none). */
 .ex-card {
-  border: 1px solid var(--ah-line);
-  border-radius: var(--ah-r-lg);
-  background: var(--ah-surface);
   overflow: hidden;
 }
 .ex-card > .s-row {

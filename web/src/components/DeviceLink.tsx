@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { encode } from "uqr";
+import { Surface } from "./Surface";
 import "./DeviceLink.css";
 import {
   type BrowserSession,
@@ -66,7 +67,9 @@ export function LinkCard({
 }) {
   const showing = phase.kind !== "idle" && phase.kind !== "minting";
   return (
-    <div
+    <Surface
+      pad="none"
+      divided
       className="s-card dl-card"
       data-settings-row="device-link"
       tabIndex={-1}
@@ -158,7 +161,7 @@ export function LinkCard({
           </ControlButton>
         </div>
       )}
-    </div>
+    </Surface>
   );
 }
 

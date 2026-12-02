@@ -8,6 +8,7 @@ import {
   recipientGroups,
   shortKey,
 } from "../app/accountKeys";
+import { Surface } from "./Surface";
 import "./AccountKeys.css";
 import { liveText } from "../i18n";
 import { accountKeysText } from "../text/accountKeys";
@@ -186,7 +187,9 @@ export function AccountKeysTable({
           {notice}
         </p>
       )}
-      <div
+      <Surface
+        pad="none"
+        divided
         className="s-card ak-card"
         data-settings-row="account-keys"
         tabIndex={-1}
@@ -348,7 +351,7 @@ export function AccountKeysTable({
             )}
           </div>
         ))}
-      </div>
+      </Surface>
       {keys.length > 0 && <p className="s-desc">{txt.openHint}</p>}
     </div>
   );

@@ -7,6 +7,7 @@ import { LetterMark } from "../components/Integrations";
 import { type ModelChoice, refused } from "../components/ModelPicker";
 import { modelDisplayName } from "../components/modelPresentation";
 import { Badge, StatusMark } from "../components/Status";
+import { Surface } from "../components/Surface";
 import { formatDate, liveText } from "../i18n";
 import { piCredentialsText } from "../text/piCredentials";
 import { announceSignedIn } from "./aiSignIn";
@@ -320,7 +321,7 @@ export function PiCredentials({
           <span className="s-count">{present.length}</span>
         ) : null}
       </h3>
-      <div className="s-card">
+      <Surface pad="none" divided className="s-card">
         {present.map((provider) => {
           const site = siteOf(provider);
           const offered = models.filter(
@@ -453,7 +454,7 @@ export function PiCredentials({
             </div>
           </div>
         )}
-      </div>
+      </Surface>
       <ModalOverlay
         className="ah-overlay"
         isOpen={adding !== undefined}

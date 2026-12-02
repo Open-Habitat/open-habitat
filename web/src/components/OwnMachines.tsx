@@ -23,6 +23,7 @@ import { QrCode } from "./DeviceLink";
 import { Icon } from "./Icon";
 import { TextField } from "./Primitives";
 import { Badge } from "./Status";
+import { Surface } from "./Surface";
 import type { Tone } from "./types";
 import "./OwnMachines.css";
 import { liveText } from "../i18n";
@@ -221,7 +222,9 @@ function TailscaleCard({
   const label = txt.tsPill[ts.state as keyof typeof txt.tsPill] ?? "";
   const tone = pill[ts.state] ?? "neutral";
   return (
-    <div
+    <Surface
+      pad="none"
+      divided
       className="s-card om-card"
       data-testid="own-machines-tailscale"
       data-state={ts.state}
@@ -336,7 +339,7 @@ function TailscaleCard({
           )}
         </div>
       )}
-    </div>
+    </Surface>
   );
 }
 
@@ -366,7 +369,9 @@ function MachineCard({
   const mac = os === "mac";
   const node = data.tailscale.node?.name ?? txt.habitatDevice;
   return (
-    <div
+    <Surface
+      pad="none"
+      divided
       className="s-card om-card om-machine"
       data-testid="own-machine"
       data-machine={machine.name}
@@ -531,7 +536,7 @@ function MachineCard({
           </ControlButton>
         </div>
       )}
-    </div>
+    </Surface>
   );
 }
 
@@ -616,7 +621,7 @@ export function OwnMachinesPage({
             <CopyBox text={sshInclude} onCopy={actions.copy} />
           </div>
         )}
-        <div className="s-card om-card">
+        <Surface pad="none" divided className="s-card om-card">
           <div className="om-blk om-btns">
             {none && <span className="om-muted">{txt.none}</span>}
             <ControlButton
@@ -631,7 +636,7 @@ export function OwnMachinesPage({
             </ControlButton>
             {none && <span className="s-desc">{txt.addTime}</span>}
           </div>
-        </div>
+        </Surface>
       </div>
       {config && <ConfigGroup state={config} />}
     </div>

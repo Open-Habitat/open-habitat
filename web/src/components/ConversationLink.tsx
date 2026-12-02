@@ -4,6 +4,7 @@ import { conversationLinkText } from "../text/conversationLink";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
+import { Surface } from "./Surface";
 import { WarningBanner } from "./WarningBanner";
 import "./ReplyQuote.css";
 import "./ConversationLink.css";
@@ -17,8 +18,10 @@ import "./ConversationLink.css";
 export function LinkMark({ onRemove }: { onRemove: () => void }) {
   const t = useText(conversationLinkText);
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a labelled row with one control, as the reply quote.
-    <div
+    <Surface
+      level="sunken"
+      pad="row"
+      state="pending"
       className="ah-reply-quote ah-link-mark"
       role="group"
       aria-label={t.markGroup}
@@ -40,7 +43,7 @@ export function LinkMark({ onRemove }: { onRemove: () => void }) {
           </ControlButton>
         </span>
       </div>
-    </div>
+    </Surface>
   );
 }
 
@@ -59,7 +62,11 @@ export function LinkCard({
 }) {
   const t = useText(conversationLinkText);
   return (
-    <section
+    <Surface
+      as="section"
+      level="sunken"
+      pad="row"
+      state="pending"
       className="ah-reply-quote ah-link-card"
       aria-label={t.markGroup}
       data-testid="link-card"
@@ -97,7 +104,7 @@ export function LinkCard({
           {t.dismiss}
         </ControlButton>
       </div>
-    </section>
+    </Surface>
   );
 }
 
@@ -217,7 +224,11 @@ export function LinkMissingWorkspace({
       </h1>
       <p>{t.missingBody(<code>{workspace}</code>, !!text)}</p>
       {text ? (
-        <section
+        <Surface
+          as="section"
+          level="sunken"
+          pad="row"
+          state="pending"
           className="ah-reply-quote ah-link-card"
           aria-label={t.markGroup}
         >
@@ -250,7 +261,7 @@ export function LinkMissingWorkspace({
               </span>
             ) : null}
           </div>
-        </section>
+        </Surface>
       ) : null}
       <h2>{text ? t.otherWithMessage : t.other}</h2>
       {others.length ? (

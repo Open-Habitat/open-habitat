@@ -36,6 +36,7 @@ import {
   SiteKeyPageLink,
   SiteKeyRemoval,
 } from "./SiteKeySettings";
+import { Surface } from "./Surface";
 import "./OnboardingSettings.css";
 import { liveText } from "../i18n";
 import { onboardingSettingsText } from "../text/onboardingSettings";
@@ -183,7 +184,7 @@ function RouteList({
     );
   };
   return (
-    <div className="s-card ob-listcol">
+    <Surface pad="row" divided className="s-card ob-listcol">
       <p className="ob-eyebrow">{txt.route}</p>
       <ol className="ob-steplist" aria-label={txt.routeSteps}>
         {row("github", txt.signIn, true)}
@@ -209,7 +210,7 @@ function RouteList({
           doc.ai_account.offer !== "site_key",
         )}
       </ol>
-    </div>
+    </Surface>
   );
 }
 
@@ -855,9 +856,9 @@ export function OnboardingSettings({
           onStep={onStep}
           siteKey={siteKey}
         />
-        <div className="s-card ob-cfg-card">
+        <Surface className="s-card ob-cfg-card">
           {preview ? <p className="ob-muted">{txt.inPanel}</p> : settings}
-        </div>
+        </Surface>
       </div>
       <OnboardingPreview
         open={preview}

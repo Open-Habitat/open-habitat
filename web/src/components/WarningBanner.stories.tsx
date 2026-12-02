@@ -48,6 +48,18 @@ export const Neutral: Story = {
     actions: reconnect("Yhdistä GitHub"),
   },
 };
+/** Going wrong soon but still working: the warning tone's own fill. */
+export const Warning: Story = {
+  args: {
+    tone: "warning",
+    icon: undefined,
+    title: "Keskustelu alkaa olla raskas",
+    children:
+      "Pitkä keskustelu hidastaa vastauksia. Aloita uusi keskustelu, kun tämä työ on valmis.",
+    short: "Pitkä keskustelu hidastaa vastauksia.",
+    actions: undefined,
+  },
+};
 /** The host is trying by itself: one quiet line, nothing asked. */
 export const Progress: Story = {
   args: {

@@ -196,12 +196,7 @@ html[data-explain-mode] {
   overflow-y: auto;
   overscroll-behavior: contain;
   box-sizing: border-box;
-  padding: 12px 14px;
-  border: 1px solid var(--ah-line-strong);
-  border-radius: var(--ah-r-lg);
-  background: var(--ah-surface);
-  color: var(--ah-ink);
-  box-shadow: var(--ah-shadow-float);
+  /* The box is a Surface (floating; attention while pinned). */
   font: var(--ah-size-ui) / 1.45 var(--ah-font);
   pointer-events: none;
 }
@@ -217,7 +212,8 @@ html[data-explain-mode] {
     width: calc(100vw - 16px);
   }
 }
-.ah-explain-card.ah-explain-linger {
+/* Lingering over empty space: quieter than the floating shadow. */
+.ah-explain-card.ah-explain-linger[data-surface] {
   box-shadow: var(--ah-shadow-menu);
 }
 .ah-explain-top {
@@ -389,10 +385,6 @@ html[data-explain-mode] {
 .ah-explain-card[data-pinned],
 .ah-explain-card[data-held] {
   pointer-events: auto;
-}
-.ah-explain-card[data-pinned] {
-  border-color: var(--ah-accent-line);
-  box-shadow: var(--ah-shadow-dialog);
 }
 .ah-explain-card[data-nudge] {
   animation: ah-explain-nudge 0.3s ease-in-out 2;

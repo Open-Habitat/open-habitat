@@ -50,9 +50,6 @@
 }
 
 /* The route list */
-.ob-listcol {
-  padding: var(--ah-s3) var(--ah-s2);
-}
 .ob-listcol > .ob-eyebrow {
   margin: var(--ah-s2) var(--ah-s3);
 }
@@ -138,12 +135,6 @@
 }
 
 /* The selected step's settings */
-.ob-cfg-card {
-  padding: var(--ah-s4);
-}
-.ob-cfg-card > * + * {
-  border-top: 0;
-}
 .ob-config {
   display: grid;
   gap: var(--ah-s3);

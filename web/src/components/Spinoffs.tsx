@@ -31,6 +31,7 @@ import { AgentHeader } from "./Navigation";
 import { PiBoundary } from "./PiBlocks";
 import { Button } from "./Primitives";
 import { InlineNotice, type StatusKind } from "./Status";
+import { Surface } from "./Surface";
 import type { TimelineItem } from "./types";
 import {
   prFact,
@@ -325,7 +326,9 @@ export function WorkerView({
       id: "worker-terminal-card",
       kind: "marker",
       content: (
-        <section
+        <Surface
+          as="section"
+          pad="none"
           className="ah-worker-termcard"
           data-testid="worker-terminal-card"
           aria-label={txt.terminalLabel}
@@ -358,7 +361,7 @@ export function WorkerView({
             ) : null}
             {why}
           </p>
-        </section>
+        </Surface>
       ),
     });
   if (!live && !readable && run)

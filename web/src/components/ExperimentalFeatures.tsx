@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ControlButton, Segmented } from "./ControlElements";
+import { Surface } from "./Surface";
 import "./ExperimentalFeatures.css";
 import catalog from "../../../internal/experimental/catalog.json";
 import { experimentalFeatureIds } from "../app/accountPreferences";
@@ -112,14 +113,16 @@ export function ExperimentalFeaturesControl({
     <div className="s-stack" data-testid="experimental-features">
       <p className="s-intro">{txt.intro}</p>
       {error === "read" && (
-        <div className="s-card">
+        <Surface pad="none" divided className="s-card">
           {alert("experimental-read-error", txt.readError)}
-        </div>
+        </Surface>
       )}
       {features.map((f) => {
         const on = enabled(f.id);
         return (
-          <section
+          <Surface
+            as="section"
+            pad="none"
             key={f.id}
             className="ex-card"
             data-settings-row={f.id}
@@ -180,7 +183,7 @@ export function ExperimentalFeaturesControl({
                 {txt.coming}
               </p>
             )}
-          </section>
+          </Surface>
         );
       })}
     </div>

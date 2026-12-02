@@ -63,11 +63,13 @@ export function Surface({
     {
       ...rest,
       className: className ? `ah-surface ${className}` : "ah-surface",
-      "data-level": level,
-      "data-pad": pad,
-      "data-state": state,
-      "data-divided": divided ? "" : undefined,
-      "data-size": size,
+      // Namespaced: a component keeps data-state and the like for its own
+      // meaning (tests and explain mode read them).
+      "data-surface": level,
+      "data-surface-pad": pad,
+      "data-surface-state": state,
+      "data-surface-divided": divided ? "" : undefined,
+      "data-surface-size": size,
     },
     children,
   );

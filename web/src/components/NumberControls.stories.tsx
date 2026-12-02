@@ -3,12 +3,13 @@ import { useState } from "react";
 import { NumberStepper } from "./NumberStepper";
 import { formatDelay, recapDelayStops } from "./RecapSettings";
 import { ScaleSlider } from "./ScaleSlider";
+import { Surface } from "./Surface";
 
 function Controls() {
   const [delay, setDelay] = useState(180);
   const [messages, setMessages] = useState(64);
   return (
-    <div className="s-card" style={{ maxWidth: 760 }}>
+    <Surface pad="none" divided className="s-card" style={{ maxWidth: 760 }}>
       <div className="s-row">
         <div className="s-lbl">
           <strong>Hiljaisuus ennen katsausta</strong>
@@ -37,7 +38,7 @@ function Controls() {
           onChange={setMessages}
         />
       </div>
-    </div>
+    </Surface>
   );
 }
 

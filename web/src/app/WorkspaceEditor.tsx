@@ -1,3 +1,4 @@
+import { Surface } from "../components/Surface";
 // The workspace editor beside the conversation (Rinnakkain). The editor is
 // the person's own code-server on the separate editor origin, in a frame; this
 // controller owns the frame, its hand-off, the layout state and the one key
@@ -660,13 +661,17 @@ function WorkspaceEditorInner({
             ) : null}
             {overlay}
             {note ? (
-              <p
+              <Surface
+                as="p"
+                level="floating"
+                pad="row"
+                size="small"
                 data-testid="editor-problem"
                 className="ah-editor-note"
                 role="status"
               >
                 {note}
-              </p>
+              </Surface>
             ) : null}
           </div>
         )}

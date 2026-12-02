@@ -6,6 +6,7 @@ import { recapCardText } from "../text/recapCard";
 import { ControlButton, controlClassName } from "./ControlElements";
 import { Icon } from "./Icon";
 import { TooltipLink } from "./QuickTooltip";
+import { Surface } from "./Surface";
 
 const txt = liveText(recapCardText);
 
@@ -90,7 +91,8 @@ export function RecapCard({
       ? txt.pending
       : "";
   return (
-    <aside
+    <Surface
+      as="aside"
       data-testid="recap-card"
       data-trigger={recap?.trigger}
       className="ah-recap"
@@ -194,6 +196,6 @@ export function RecapCard({
               : `${txt.failed}${failure ? ` ${txt.failures[failure]}` : ""} ${failure === "model_timeout" ? txt.timeoutAction : txt.retry}`}
         </p>
       ) : null}
-    </aside>
+    </Surface>
   );
 }

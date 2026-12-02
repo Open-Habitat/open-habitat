@@ -8,6 +8,7 @@ import {
   Radio,
 } from "react-aria-components";
 import { Callout } from "./Callout";
+import { Surface } from "./Surface";
 import "./Integrations.css";
 import type { GiteaCheck, GiteaConnection } from "../app/gitea";
 import type { GitLabAPI, GitLabConnection } from "../app/gitlab";
@@ -711,7 +712,9 @@ export function AccountCard({
 }) {
   const copy = providerCopy[account.provider];
   return (
-    <article
+    <Surface
+      as="article"
+      pad="none"
       data-testid={`integration-account-${account.provider}`}
       className="ig-card"
       data-tenant={account.tenant_id}
@@ -901,7 +904,7 @@ export function AccountCard({
         </p>
       ) : null}
       {account.grant ? <GrantList grant={account.grant} /> : null}
-    </article>
+    </Surface>
   );
 }
 
@@ -930,7 +933,9 @@ export function AppleCard({
   );
   const rejected = accounts.some(needsSignIn);
   return (
-    <article
+    <Surface
+      as="article"
+      pad="none"
       data-testid="integration-apple-card"
       className="ig-card"
       aria-label={`${providerCopy.apple.name} · ${appleId}`}
@@ -1036,7 +1041,7 @@ export function AppleCard({
           </ControlButton>
         </div>
       ) : null}
-    </article>
+    </Surface>
   );
 }
 
@@ -1395,7 +1400,9 @@ export function IntegrationsOverview({
                       if (mine.length) return mine.map(card);
                       const label = organisationLabel(o.tenant_id, p);
                       return (
-                        <article
+                        <Surface
+                          as="article"
+                          pad="none"
                           key={o.tenant_id}
                           className="ig-card"
                           data-testid={`integration-org-${o.tenant_id}`}
@@ -1422,7 +1429,7 @@ export function IntegrationsOverview({
                               {txt.org.connect}
                             </ControlButton>
                           </div>
-                        </article>
+                        </Surface>
                       );
                     })}
                     {accounts

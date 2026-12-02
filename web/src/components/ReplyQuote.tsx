@@ -3,6 +3,7 @@ import { liveText } from "../i18n";
 import { replyQuoteText } from "../text/replyQuote";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
+import { Surface } from "./Surface";
 import "./ReplyQuote.css";
 
 const txt = liveText(replyQuoteText);
@@ -124,8 +125,9 @@ export function ComposerQuote({
 }) {
   const head = offer ? txt.replyingOffer(offerHead(offer)) : txt.replying;
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a group of the quote's two controls, not a form fieldset.
-    <div
+    <Surface
+      level="sunken"
+      pad="row"
       className="ah-reply-quote"
       data-testid="composer-quote"
       data-offer={offer ? offerHead(offer) : undefined}
@@ -163,7 +165,7 @@ export function ComposerQuote({
           {offer ? offerTitle(offer) : quotePlain(excerpt)}
         </span>
       </button>
-    </div>
+    </Surface>
   );
 }
 

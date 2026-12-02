@@ -90,15 +90,9 @@
   transform: translateY(-1px);
 }
 
+/* A Surface (card); attention is its state. */
 .ah-mp-card {
-  border: 1px solid var(--ah-line-strong);
-  border-radius: 10px;
-  padding: 12px 14px;
   margin: 10px 0;
-  background: var(--ah-surface);
-}
-.ah-mp-card[data-tone="attention"] {
-  border-color: var(--ah-accent);
 }
 .ah-mp-card h3 {
   margin: 0;

@@ -125,11 +125,7 @@
   inset: auto var(--ah-s4) var(--ah-s4) auto;
   z-index: 3;
   max-width: min(28rem, calc(100% - 2 * var(--ah-s4)));
-  padding: var(--ah-s3) var(--ah-s4);
-  border: 1px solid var(--ah-line);
-  border-radius: var(--ah-r-md);
-  background: var(--ah-surface);
-  box-shadow: var(--ah-shadow-float);
+  /* A small floating Surface. */
   font-size: var(--ah-size-ui);
 }
 .ah-editor-controls {

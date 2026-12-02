@@ -8,13 +8,11 @@
   height: 1px;
   pointer-events: none;
 }
+/* A Surface (card, pad none); the head row brings its own padding. */
 .ah-turn-changes {
   grid-column: 2;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--ah-line);
-  border-radius: var(--ah-r-lg);
-  background: var(--ah-surface);
 }
 /* A card (Muutokset or the server browser) is a separate object below the
    turn's rows, so it keeps the feed's gap from the reply above it rather

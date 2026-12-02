@@ -1,3 +1,4 @@
+import { Surface } from "./Surface";
 import "./Multiplayer.css";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { initials, personHue } from "../app/multiplayer";
@@ -169,7 +170,9 @@ export function SharedCard({
   state?: string;
 }) {
   return (
-    <section
+    <Surface
+      as="section"
+      state={tone === "attention" ? "attention" : undefined}
       className="ah-mp-card"
       data-testid={testId}
       data-tone={tone}
@@ -181,6 +184,6 @@ export function SharedCard({
       {subtitle ? <p className="ah-mp-card-sub">{subtitle}</p> : null}
       {children}
       {actions ? <div className="ah-mp-card-actions">{actions}</div> : null}
-    </section>
+    </Surface>
   );
 }

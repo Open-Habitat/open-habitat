@@ -9,47 +9,47 @@
   background: var(--ah-surface);
   color: var(--ah-ink);
 }
-.ah-surface[data-size="small"] {
+.ah-surface[data-surface-size="small"] {
   border-radius: var(--ah-r-md);
 }
 /* Inside another surface: one sunken fill with a quiet line. */
-.ah-surface[data-level="sunken"] {
+.ah-surface[data-surface="sunken"] {
   border-color: var(--ah-line-soft);
   border-radius: var(--ah-r-md);
   background: var(--ah-sunken);
 }
 /* Over other content: the boundary line and the float shadow. */
-.ah-surface[data-level="floating"] {
+.ah-surface[data-surface="floating"] {
   border-color: var(--ah-line-strong);
   box-shadow: var(--ah-shadow-float);
 }
-.ah-surface[data-pad="card"] {
+.ah-surface[data-surface-pad="card"] {
   padding: var(--ah-s4) var(--ah-s5);
 }
-.ah-surface[data-pad="row"] {
+.ah-surface[data-surface-pad="row"] {
   padding: var(--ah-s2) var(--ah-s3);
 }
-.ah-surface[data-pad="none"] {
+.ah-surface[data-surface-pad="none"] {
   padding: 0;
 }
-.ah-surface[data-divided] {
+.ah-surface[data-surface-divided] {
   overflow: hidden;
 }
-.ah-surface[data-divided] > * + * {
+.ah-surface[data-surface-divided] > * + * {
   border-top: 1px solid var(--ah-line-soft);
 }
 /* States: a boundary line, never a stripe down one side. Attention is the
    line alone; the mark and the words inside say why. */
-.ah-surface[data-state="attention"] {
+.ah-surface[data-surface-state="attention"] {
   border-color: var(--ah-accent-line);
 }
-.ah-surface[data-state="selected"] {
+.ah-surface[data-surface-state="selected"] {
   border-color: var(--ah-accent-line);
   background: var(--ah-accent-soft);
 }
 /* Waiting for the person's decision, or not yet known: dashed, as the
    waiting bubble and the uncertain send are. */
-.ah-surface[data-state="pending"] {
+.ah-surface[data-surface-state="pending"] {
   border-style: dashed;
   border-color: var(--ah-accent-line);
 }

@@ -81,10 +81,8 @@
 
 /* The worker's terminal inside its conversation: a card under the task
    while the history cannot be read, then one row at the end. */
+/* A Surface (card, pad none); the terminal body is a band of the card. */
 .ah-worker-termcard {
-  border: 1px solid var(--ah-line-strong);
-  border-radius: var(--ah-r-lg);
-  background: var(--ah-surface);
   overflow: hidden;
 }
 .ah-worker-termcard > header,

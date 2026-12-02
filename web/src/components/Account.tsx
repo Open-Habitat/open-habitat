@@ -26,6 +26,7 @@ import { ExperimentalFeatures } from "../app/ExperimentalFeatures";
 import { OwnMachines } from "../app/OwnMachines";
 import { SoundSummary } from "../app/SoundStatus";
 import { serverSettingsText } from "../text/serverSettings";
+import { Surface } from "./Surface";
 import "./Settings.css";
 import "./AccountSheet.css";
 import {
@@ -1021,7 +1022,7 @@ export function AccountSettings({
           {title}
         </h2>
         {section === "tili" && (
-          <div className="s-card">
+          <Surface pad="none" divided className="s-card">
             <div className="s-row" data-settings-row="account" tabIndex={-1}>
               <AccountIdentity profile={person} />
               <div className="s-val">
@@ -1037,17 +1038,17 @@ export function AccountSettings({
               </div>
             </div>
             <GitIdentity csrf={csrf} />
-          </div>
+          </Surface>
         )}
         {section === "tili" && (
           <>
             <h3 className="s-h3">{t.agentInstructions}</h3>
-            <div className="s-card">
+            <Surface pad="none" divided className="s-card">
               <AgentInstructionsSettings
                 csrf={csrf}
                 name={person?.name ?? ""}
               />
-            </div>
+            </Surface>
           </>
         )}
         {section === "laitteet" && <Devices csrf={csrf} onLogout={onLogout} />}
@@ -1059,7 +1060,7 @@ export function AccountSettings({
         {section === "tekoaly" && (
           <div className="s-stack">
             <p className="s-intro">{t.aiIntro}</p>
-            <div className="s-card">
+            <Surface pad="none" divided className="s-card">
               <DefaultModelRow
                 provider={piModels?.default_provider}
                 model={piModels?.default_model}
@@ -1094,9 +1095,9 @@ export function AccountSettings({
                   />
                 </div>
               </div>
-            </div>
+            </Surface>
             <h3 className="s-h3">{t.subscriptions}</h3>
-            <div className="s-card">
+            <Surface pad="none" divided className="s-card">
               <div
                 className="s-row s-marked"
                 data-settings-row="chatgpt"
@@ -1159,7 +1160,7 @@ export function AccountSettings({
                 }}
                 refused={aiRefused.includes("claude-bridge")}
               />
-            </div>
+            </Surface>
             {/* A provider's first key makes its model Pi's default: the
                 selector above reads Pi again after every key change. */}
             <PiCredentials
@@ -1202,7 +1203,7 @@ export function AccountSettings({
           />
         )}
         {section === "ulkoasu" && (
-          <div className="s-card">
+          <Surface pad="none" divided className="s-card">
             <div
               className="s-row ah-account-theme-row"
               data-settings-row="theme"
@@ -1228,7 +1229,7 @@ export function AccountSettings({
               </div>
             </div>
             <LanguageSettings identity={editorIdentity} csrf={csrf} />
-          </div>
+          </Surface>
         )}
         {section === "tila" && (
           <PersonalStorage

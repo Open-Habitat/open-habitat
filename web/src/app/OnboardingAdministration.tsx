@@ -19,6 +19,7 @@ import {
   exactName,
   type Since,
 } from "../components/repoCatalog";
+import { Surface } from "../components/Surface";
 import { liveText } from "../i18n";
 import { onboardingSettingsText } from "../text/onboardingSettings";
 import type { NativeState } from "./CodeHostSettings";
@@ -421,7 +422,7 @@ export function OnboardingAdministration({
 
   if (loadError)
     return (
-      <div className="s-card">
+      <Surface pad="none" divided className="s-card">
         <div className="s-row" role="alert">
           {txt.loadFailed}
           <ControlButton
@@ -431,7 +432,7 @@ export function OnboardingAdministration({
             {txt.reload}
           </ControlButton>
         </div>
-      </div>
+      </Surface>
     );
   if (!doc) return <p role="status">{txt.loading}</p>;
   return (

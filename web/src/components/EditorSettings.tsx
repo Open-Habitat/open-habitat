@@ -1,6 +1,7 @@
 import { liveText } from "../i18n";
 import { editorSettingsText } from "../text/editorSettings";
 import { ControlButton, Segmented } from "./ControlElements";
+import { Surface } from "./Surface";
 
 const txt = liveText(editorSettingsText);
 
@@ -18,7 +19,12 @@ export function EditorSettingsControl({
   onReload?: () => void;
 }) {
   return (
-    <div className="s-card" data-testid="editor-settings">
+    <Surface
+      pad="none"
+      divided
+      className="s-card"
+      data-testid="editor-settings"
+    >
       <div className="s-row" data-settings-row="editor" tabIndex={-1}>
         <div className="s-lbl">
           <strong>{txt.label}</strong>
@@ -56,6 +62,6 @@ export function EditorSettingsControl({
           )}
         </div>
       )}
-    </div>
+    </Surface>
   );
 }

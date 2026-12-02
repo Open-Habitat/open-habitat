@@ -13,6 +13,7 @@ import { turnChangesText } from "../text/turnChanges";
 import { ControlButton } from "./ControlElements";
 import { FileToolCard } from "./FileToolCard";
 import { Icon } from "./Icon";
+import { Surface } from "./Surface";
 import "./TurnChanges.css";
 
 const txt = liveText(turnChangesText);
@@ -461,7 +462,9 @@ export function TurnChanges({
   const one = files.length === 1 ? files[0] : undefined;
   const timed = files.some((f) => f.events.some((e) => e.at !== undefined));
   return (
-    <section
+    <Surface
+      as="section"
+      pad="none"
       className="ah-turn-changes"
       data-testid="turn-changes"
       data-open={open || undefined}
@@ -571,6 +574,6 @@ export function TurnChanges({
           ) : null}
         </div>
       ) : null}
-    </section>
+    </Surface>
   );
 }

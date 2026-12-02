@@ -281,11 +281,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
-  background: var(--ah-surface);
-  border: 1px solid var(--ah-line);
-  border-radius: var(--ah-r-lg);
-  box-shadow: var(--ah-shadow-menu);
+  /* A floating Surface. */
   font-size: var(--ah-size-ui);
   color: var(--ah-ink-2);
 }

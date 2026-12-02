@@ -83,9 +83,14 @@ button.sb-rail-item:focus-visible {
 .sb-card-head > .ah-tc-toggle {
   flex: 1 1 16rem;
 }
+/* Centred on their own, whichever of .ah-tc-head (stretch) and
+   .sb-card-head (center) loads last: stretched, the buttons grew to the
+   height of a wrapped request line. */
 .sb-card-actions {
   display: inline-flex;
   flex-wrap: wrap;
+  align-self: center;
+  align-items: center;
   gap: 6px;
   padding: 4px var(--ah-s3) 4px 0;
 }
@@ -109,21 +114,11 @@ button.sb-rail-item:focus-visible {
   color: var(--ah-muted);
   font-variant-numeric: tabular-nums;
 }
-.sb-card[data-state="working"] {
-  border-color: var(--ah-line-strong);
-}
-.sb-card[data-state="ask"] {
-  border-color: var(--ah-accent);
-}
 .sb-card[data-state="ask"] .ah-tc-title {
   color: var(--ah-accent-ink, var(--ah-ink));
 }
 .sb-card[data-state="ask"] .sb-card-says {
   color: var(--ah-ink);
-}
-.sb-card[data-state="control"] {
-  border-color: var(--ah-accent);
-  box-shadow: inset 3px 0 0 var(--ah-accent);
 }
 .sb-card-body {
   display: grid;

@@ -18,10 +18,6 @@
   gap: 2px;
   min-width: 0;
   margin: var(--ah-s2) var(--ah-s2) 0;
-  padding: var(--ah-s1) var(--ah-s1) var(--ah-s2) var(--ah-s3);
-  border: 1px solid var(--ah-line-soft);
-  border-radius: var(--ah-r-md);
-  background: var(--ah-sunken);
 }
 .ah-reply-quote-head {
   display: flex;

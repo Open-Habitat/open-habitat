@@ -8,6 +8,7 @@ import {
 import { ControlButton } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
 import { Badge } from "./Status";
+import { Surface } from "./Surface";
 import type { Tone } from "./types";
 import "./SSHConfigMachines.css";
 import { liveText } from "../i18n";
@@ -164,7 +165,9 @@ export function ConfigMachineCard({
   const r = state.checks[host.alias];
   const checking = state.checking === host.alias;
   return (
-    <div
+    <Surface
+      pad="none"
+      divided
       className="s-card om-card om-machine omc-machine"
       data-testid="config-machine"
       data-machine={host.alias}
@@ -230,7 +233,7 @@ export function ConfigMachineCard({
           {txt.unshow}
         </ControlButton>
       </div>
-    </div>
+    </Surface>
   );
 }
 
@@ -362,7 +365,7 @@ export function ConfigGroup({ state }: { state: SSHConfigState }) {
           {txt.empty(file(), <code>Host</code>)}
         </p>
       ) : (
-        <div className="s-card om-card">
+        <Surface pad="none" divided className="s-card om-card">
           <p className="om-blk s-desc">{txt.groupIntro(file())}</p>
           {found.length ? (
             <ul className="omc-rows">
@@ -379,7 +382,7 @@ export function ConfigGroup({ state }: { state: SSHConfigState }) {
             <Skipped config={config} />
             <Hidden hosts={hidden} state={state} />
           </div>
-        </div>
+        </Surface>
       )}
     </div>
   );

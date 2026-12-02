@@ -14,6 +14,7 @@ import { ControlButton, Segmented } from "./ControlElements";
 import { FileLinkContext, parseFileRef } from "./fileRefs";
 import { Icon, type IconName } from "./Icon";
 import { TextArea } from "./Primitives";
+import { Surface } from "./Surface";
 import "./ContextView.css";
 import { factSeparator } from "../i18n/facts";
 
@@ -345,17 +346,31 @@ function Compaction({
   let state: ReactNode;
   if (control.running)
     state = (
-      <p className="ah-cv-bar-note" data-testid="compacting" role="status">
+      <Surface
+        as="p"
+        level="sunken"
+        pad="row"
+        className="ah-cv-bar-note"
+        data-testid="compacting"
+        role="status"
+      >
         <span className="ah-cv-spin" aria-hidden="true" />
         {txt.compacting}
-      </p>
+      </Surface>
     );
   else if (detail.just_compacted && last)
     state = (
-      <p className="ah-cv-bar-note" data-testid="compacted" role="status">
+      <Surface
+        as="p"
+        level="sunken"
+        pad="row"
+        className="ah-cv-bar-note"
+        data-testid="compacted"
+        role="status"
+      >
         <Icon name="check" />
         <span>{txt.compacted(clock(last.at) ?? { time: "–" })}</span>
-      </p>
+      </Surface>
     );
   else
     state = (

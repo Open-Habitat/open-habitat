@@ -58,15 +58,8 @@
   font-size: var(--ah-size-h2);
   margin: 0 0 var(--ah-s4);
 }
-.s-card {
-  border: 1px solid var(--ah-line);
-  border-radius: var(--ah-r-lg);
-  background: var(--ah-surface);
-  overflow: hidden;
-}
-.s-card > * + * {
-  border-top: 1px solid var(--ah-line-soft);
-}
+/* A settings card is a Surface (pad none, divided); .s-card only names it
+   for the rules below. */
 .s-row {
   display: grid;
   grid-template-columns: minmax(160px, 1fr) minmax(0, auto);
@@ -942,7 +935,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--ah-s3);
-  padding: var(--ah-s4) var(--ah-s5);
 }
 .ah-recap-preview .ah-recap {
   margin: 0;
@@ -988,9 +980,6 @@
     border-top: 1px solid var(--ah-line);
     border-left: 0;
   }
-}
-.s-card.ah-recap-preview > * + * {
-  border-top: 0;
 }
 /* Search (proto-settings-search, Sivupalkissa): the field under the title;
    while it holds text its results replace the section list. */

@@ -1,10 +1,8 @@
+/* A card (Surface), not a Callout: a head, a close button, a list and an
+   action. */
 .ah-replace-note {
   display: grid;
   gap: var(--ah-s2);
-  padding: var(--ah-s3);
-  border: 1px solid var(--ah-err-line);
-  border-radius: var(--ah-r-md);
-  background: var(--ah-surface-2);
   font-size: var(--ah-size-meta);
 }
 .ah-replace-note p {

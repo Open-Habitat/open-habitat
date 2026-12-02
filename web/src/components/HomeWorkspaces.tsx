@@ -17,6 +17,7 @@ import { activityMark } from "./markState";
 import { LatestMessageAge, useMinuteNow } from "./RecapCard";
 import type { ReturnConversation } from "./ReturnView";
 import { StatusMark } from "./Status";
+import { Surface } from "./Surface";
 import { WorkspaceActions } from "./WorkspaceActions";
 import "./HomeWorkspaces.css";
 import { factSeparator } from "../i18n/facts";
@@ -112,7 +113,9 @@ export function HomeCard({
         ? txt.reply
         : txt.open;
   return (
-    <article
+    <Surface
+      as="article"
+      state={conversation.attention === "new" ? "attention" : undefined}
       data-testid={`conversation-card-${conversation.id}`}
       data-agent-id={conversation.id}
       className={`ah-home-card ah-home-card-${activity}${conversation.attention === "new" ? " ah-home-card-new" : ""}${conversation.pendingLabel ? " ah-pending-item" : ""}`}
@@ -230,7 +233,7 @@ export function HomeCard({
           {label} →
         </LinkRow>
       )}
-    </article>
+    </Surface>
   );
 }
 function GitLine({ workspace }: { workspace: Workspace }) {

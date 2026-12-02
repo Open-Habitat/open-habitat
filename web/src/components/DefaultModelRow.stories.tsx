@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Segmented } from "./ControlElements";
 import { DefaultModelRow } from "./DefaultModelRow";
 import { type ModelChoice, ModelPicker } from "./ModelPicker";
+import { Surface } from "./Surface";
 
 const models: ModelChoice[] = [
   { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
@@ -26,7 +27,12 @@ const meta = {
     const [model, setModel] = useState(args.model ?? undefined);
     const [thinking, setThinking] = useState(args.thinking);
     return (
-      <div className="s-card" style={{ maxWidth: 760, marginBottom: 520 }}>
+      <Surface
+        pad="none"
+        divided
+        className="s-card"
+        style={{ maxWidth: 760, marginBottom: 520 }}
+      >
         <DefaultModelRow {...args} model={model} thinking={thinking}>
           <Segmented
             label="Palveluntarjoaja"
@@ -42,7 +48,7 @@ const meta = {
             onThinking={setThinking}
           />
         </DefaultModelRow>
-      </div>
+      </Surface>
     );
   },
 } satisfies Meta<typeof DefaultModelRow>;

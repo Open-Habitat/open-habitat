@@ -1,17 +1,9 @@
 /* Conversation links (round 2026-11-27-keskustelulinkit-3): the field's
-   mark and the card share the reply quote's shape, with a dashed accent
-   border that says the text came from a link. */
-.ah-link-mark {
-  border-style: dashed;
-  border-color: var(--ah-accent);
-}
+   mark and the card share the reply quote's sunken Surface, pending
+   (dashed): the text came from a link and waits for the person's decision. */
 .ah-link-card {
   margin: 0 0 var(--ah-s2);
   gap: var(--ah-s2);
-  padding: var(--ah-s2) var(--ah-s3);
-  border-style: dashed;
-  border-color: var(--ah-accent);
-  background: var(--ah-surface);
 }
 .ah-link-card .ah-reply-quote-head > span {
   min-width: 0;
@@ -20,7 +12,8 @@
   margin: 0;
   padding: var(--ah-s2) var(--ah-s3);
   border-radius: var(--ah-r-md);
-  background: var(--ah-sunken, var(--ah-bg));
+  /* The message on the card's sunken fill. */
+  background: var(--ah-surface);
   color: var(--ah-ink);
   max-height: 9em;
   overflow: auto;

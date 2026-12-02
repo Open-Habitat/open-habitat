@@ -5,6 +5,7 @@ import { LetterMark } from "../components/Integrations";
 import { NativeDisconnect } from "../components/NativeDisconnect";
 import { Button } from "../components/Primitives";
 import { StatusMark } from "../components/Status";
+import { Surface } from "../components/Surface";
 import { liveText } from "../i18n";
 import { codeHostsText } from "../text/codeHosts";
 import { setGitHubWorkflow, useAccountPreferences } from "./accountPreferences";
@@ -427,7 +428,7 @@ export function CodeHostSettings({
   return (
     <div className="s-stack">
       <p className="s-intro">{txt.intro}</p>
-      <div className="s-card">
+      <Surface pad="none" divided className="s-card">
         <div
           className="s-row s-marked"
           data-settings-row="github"
@@ -525,7 +526,7 @@ export function CodeHostSettings({
             </div>
           </div>
         )}
-      </div>
+      </Surface>
       {/* Gitea's and GitLab's own rows carry their row ids. */}
       <div className="s-gitea">
         <IntegrationsSettings
@@ -548,7 +549,12 @@ export function CodeHostSettings({
             <span className="s-count">{hosted.length}</span>
           ) : null}
         </h3>
-        <div className="s-card" data-testid="code-host-workspaces">
+        <Surface
+          pad="none"
+          divided
+          className="s-card"
+          data-testid="code-host-workspaces"
+        >
           {hosted.map(({ w, kind, repo, base }) => {
             const trouble =
               kind === "github"
@@ -600,7 +606,7 @@ export function CodeHostSettings({
               </div>
             ) : null}
           </div>
-        </div>
+        </Surface>
       </section>
     </div>
   );

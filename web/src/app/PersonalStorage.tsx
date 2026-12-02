@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ControlButton } from "../components/ControlElements";
+import { Surface } from "../components/Surface";
 import {
   TrashEmptyDialog,
   TrashList,
@@ -76,7 +77,7 @@ export function PersonalStorage({
           onAskAgent={onAskAgent}
         />
       ) : (
-        <div className="s-card">
+        <Surface pad="none" divided className="s-card">
           <section
             aria-label={txt.usage}
             data-settings-row="usage"
@@ -84,7 +85,7 @@ export function PersonalStorage({
           >
             {error ? <p>{txt.usageFailed}</p> : <p>{txt.usageLoading}</p>}
           </section>
-        </div>
+        </Surface>
       )}
       {csrf ? (
         <WorktreeCleanup

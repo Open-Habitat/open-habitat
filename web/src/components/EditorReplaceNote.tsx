@@ -2,6 +2,7 @@ import { useText } from "../i18n";
 import { editorReplaceNoteText } from "../text/editorReplaceNote";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
+import { Surface } from "./Surface";
 import "./EditorReplaceNote.css";
 
 /** At the end of the conversation whose agent's changes a save in the
@@ -25,7 +26,7 @@ export function EditorReplaceNote({
 }) {
   const t = useText(editorReplaceNoteText);
   return (
-    <aside className="ah-replace-note" data-testid="replace-note">
+    <Surface as="aside" className="ah-replace-note" data-testid="replace-note">
       <p className="ah-replace-note-head">
         <Icon name="info" />
         <strong>{t.title}</strong>
@@ -64,6 +65,6 @@ export function EditorReplaceNote({
           {t.tellAgent}
         </ControlButton>
       </div>
-    </aside>
+    </Surface>
   );
 }

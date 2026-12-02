@@ -58,19 +58,14 @@
   gap: var(--ah-s3);
   align-items: start;
 }
+/* A Surface; attention (a new reply) is its state, and a card that only
+   waits for the person is an ordinary card. */
 .ah-home-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  border: 1px solid var(--ah-line);
-  background: var(--ah-surface);
-  border-radius: var(--ah-r-lg);
-  padding: 12px 14px;
   font-size: 13px;
-}
-.ah-home-card-new {
-  border-color: var(--ah-accent-line);
 }
 .ah-home-card-head {
   display: grid;
@@ -213,9 +208,6 @@
 }
 .ah-home-card-meta > span:first-child {
   font-weight: 600;
-}
-.ah-home-card-waiting {
-  border-color: var(--ah-accent-line);
 }
 .ah-home-card .ah-home-live {
   padding: 6px 10px;

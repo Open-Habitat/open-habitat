@@ -6,6 +6,7 @@ import { LetterMark } from "../components/Integrations";
 import { Menu } from "../components/Overlays";
 import { PeopleRow } from "../components/ServerSection";
 import { StatusMark } from "../components/Status";
+import { Surface } from "../components/Surface";
 import { formatDate, liveText } from "../i18n";
 import { webSearchText } from "../text/webSearch";
 import { usePiModels } from "./PiModels";
@@ -576,7 +577,9 @@ export function useWebSearchPerson(
       tabIndex={-1}
       aria-label={backendName[key.backend]}
     >
-      <article
+      <Surface
+        as="article"
+        pad="none"
         className="ig-card"
         data-testid="search-key"
         data-source={key.source}
@@ -649,7 +652,7 @@ export function useWebSearchPerson(
             )}
           </div>
         </div>
-      </article>
+      </Surface>
       {problemLine}
     </section>
   ) : null;

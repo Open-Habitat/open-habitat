@@ -8,6 +8,7 @@ import {
 import { Icon } from "../components/Icon";
 import { ScaleSlider } from "../components/ScaleSlider";
 import { SoundEmblem } from "../components/SoundEmblem";
+import { Surface } from "../components/Surface";
 import { useText } from "../i18n";
 import { attentionSoundText } from "../text/attentionSound";
 import {
@@ -258,7 +259,7 @@ export function SoundSettings({
       ) : null}
       <p className="s-intro">{t.intro}</p>
       {soundError ? (
-        <div className="s-card">
+        <Surface pad="none" divided className="s-card">
           <div className="s-row ss-alert">
             <p role="alert" data-testid="sound-settings-error">
               {error === "read" ? t.readError : t.writeError}
@@ -273,9 +274,9 @@ export function SoundSettings({
               </ControlButton>
             ) : null}
           </div>
-        </div>
+        </Surface>
       ) : null}
-      <div className="s-card">
+      <Surface pad="none" divided className="s-card">
         <div
           className="s-row"
           data-settings-row="attention-sound-on"
@@ -304,7 +305,7 @@ export function SoundSettings({
             />
           </div>
         </div>
-      </div>
+      </Surface>
       <h3 className="s-h3">{t.sound}</h3>
       <p className="s-desc ss-lead">{t.soundDesc}</p>
       {nightNow ? (
@@ -332,7 +333,7 @@ export function SoundSettings({
           />
         ))}
       </div>
-      <div className="s-card">
+      <Surface pad="none" divided className="s-card">
         <div
           className="s-row"
           data-settings-row="attention-sound-length"
@@ -360,9 +361,9 @@ export function SoundSettings({
             />
           </div>
         </div>
-      </div>
+      </Surface>
       <h3 className="s-h3">{t.when}</h3>
-      <div className="s-card">
+      <Surface pad="none" divided className="s-card">
         <div
           className="s-row"
           data-settings-row="attention-sound-in-view"
@@ -447,9 +448,11 @@ export function SoundSettings({
             ))}
           </div>
         ) : null}
-      </div>
+      </Surface>
       <h3 className="s-h3">{t.workspaces}</h3>
-      <div
+      <Surface
+        pad="none"
+        divided
         className="s-card"
         data-settings-row="attention-sound-workspaces"
         tabIndex={-1}
@@ -489,9 +492,9 @@ export function SoundSettings({
         ) : (
           <p className="s-desc ss-pad">{t.noWorkspaces}</p>
         )}
-      </div>
+      </Surface>
       <h3 className="s-h3">{t.device}</h3>
-      <div className="s-card">
+      <Surface pad="none" divided className="s-card">
         <p className="s-desc ss-pad">{t.deviceDesc}</p>
         <div
           className="s-row"
@@ -551,7 +554,7 @@ export function SoundSettings({
             {t.testNight}
           </p>
         ) : null}
-      </div>
+      </Surface>
     </div>
   );
 }

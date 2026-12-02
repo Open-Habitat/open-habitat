@@ -17,6 +17,7 @@ import {
 } from "../app/gitea";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
+import { Surface } from "./Surface";
 import "./Integrations.css";
 import { liveText } from "../i18n";
 import { giteaText } from "../text/gitea";
@@ -79,7 +80,9 @@ export function GiteaCard({
   const ok = usable(c);
   const name = c.user && c.base_url ? `${c.user} · ${host(c.base_url)}` : "";
   return (
-    <article
+    <Surface
+      as="article"
+      pad="none"
       data-testid="gitea-connection"
       data-connection={c.id}
       data-git={c.git}
@@ -185,7 +188,7 @@ export function GiteaCard({
           {txt.pushUnknown}
         </p>
       ) : null}
-    </article>
+    </Surface>
   );
 }
 

@@ -3,6 +3,7 @@ import { ControlButton } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
 import { Checkbox } from "../components/Primitives";
 import { StatusMark } from "../components/Status";
+import { Surface } from "../components/Surface";
 import { WarningBannerView } from "../components/WarningBanner";
 import { formatDate, useText } from "../i18n";
 import { storageBreakdownText } from "../text/storageBreakdown";
@@ -246,7 +247,7 @@ export function StorageBreakdown({
   return (
     <>
       {warning}
-      <div className="s-card ah-sb-card" data-testid="storage-breakdown">
+      <Surface className="s-card ah-sb-card" data-testid="storage-breakdown">
         <section
           className="ah-sb"
           aria-label={t.freeable}
@@ -490,7 +491,7 @@ export function StorageBreakdown({
             ) : null}
           </div>
         </section>
-      </div>
+      </Surface>
       {problem ? <p role="alert">{problem}</p> : null}
     </>
   );

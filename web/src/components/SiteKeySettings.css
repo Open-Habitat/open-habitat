@@ -2,10 +2,6 @@
 .sk-page {
   display: grid;
   gap: var(--ah-s3);
-  padding: var(--ah-s4) var(--ah-s5);
-}
-.s-card.sk-page > * + * {
-  border-top: 0;
 }
 .ob-sitekey-acts {
   display: flex;

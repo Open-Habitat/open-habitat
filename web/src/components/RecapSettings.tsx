@@ -4,6 +4,7 @@ import { Segmented } from "./ControlElements";
 import { formatNumber, NumberStepper } from "./NumberStepper";
 import { RecapCard } from "./RecapCard";
 import { ScaleSlider } from "./ScaleSlider";
+import { Surface } from "./Surface";
 import "./Settings.css";
 import { liveText } from "../i18n";
 import { recapSettingsText } from "../text/recapSettings";
@@ -300,7 +301,7 @@ export function RecapSettings({
     <div className="s-stack" data-testid="recap-settings">
       <p className="s-intro">{txt.intro}</p>
       {value ? (
-        <div className="s-card ah-recap-preview">
+        <Surface className="s-card ah-recap-preview">
           <span className="ah-recap-label">{txt.preview}</span>
           <RecapCard
             recap={{
@@ -313,9 +314,9 @@ export function RecapSettings({
             error={false}
             unavailable={false}
           />
-        </div>
+        </Surface>
       ) : null}
-      <div className="s-card ah-recap-timing">
+      <Surface pad="none" divided className="s-card ah-recap-timing">
         <div className="s-row" data-settings-row="recap-automatic">
           <div className="s-lbl">
             <strong>{txt.automatic}</strong>
@@ -363,9 +364,9 @@ export function RecapSettings({
           ) : null}
         </div>
         {modelField}
-      </div>
+      </Surface>
       <h3 className="s-h3">{txt.scope}</h3>
-      <div className="s-card ah-recap-levels">
+      <Surface pad="none" divided className="s-card ah-recap-levels">
         <div className="s-row" data-settings-row="recap-level" tabIndex={-1}>
           <div className="s-lbl">
             <strong>{txt.level}</strong>
@@ -426,7 +427,7 @@ export function RecapSettings({
           </div>
         ) : null}
         {level === "custom" ? [...readRows, ...writeRows].map(stepper) : null}
-      </div>
+      </Surface>
       <p
         role="status"
         className="s-desc"
