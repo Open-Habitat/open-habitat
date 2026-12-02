@@ -28,6 +28,7 @@ const saved: OnboardingDocument = {
     { provider: "dropbox", required: false },
   ],
   ai_account: { offer: "chatgpt" },
+  instructions: { text: "", hidden: [] },
 };
 const availability: ProviderAvailability = {
   google: true,
@@ -131,6 +132,21 @@ export const AIAccountSiteKey: Story = {
       provider: "anthropic",
       suffix: "Xa1b",
       set_at: "2026-10-24T09:00:00Z",
+    },
+  },
+};
+/** Ohjeet agentille with nothing of the site's own: Habitat's questions. */
+export const AgentInstructions: Story = { args: { step: "instructions" } };
+/** The site's own instruction, with one of Habitat's questions hidden. */
+export const AgentInstructionsSite: Story = {
+  args: {
+    step: "instructions",
+    initial: {
+      ...saved,
+      instructions: {
+        text: "Täällä on kolme tiimiä: tuotekehitys, asiakastuki ja hallinto. Kysy, missä tiimissä henkilö on.\n\nTalon sääntö on, että muutokset kulkevat aina katselmoinnin kautta. Älä kysy tätä, vaan kerro se ja kirjaa lappuun.",
+        hidden: ["style"],
+      },
     },
   },
 };

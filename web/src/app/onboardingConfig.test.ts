@@ -39,6 +39,7 @@ it("rejects an administrator read outside the contract", async () => {
       repositories: { mode: "auto", defaults: ["example-org/../x"] },
       integrations: [],
       ai_account: { offer: "all" },
+      instructions: { text: "", hidden: [] },
     }),
   );
   await expect(readServerOnboarding()).rejects.toThrow();
@@ -52,6 +53,7 @@ it("sends the whole document under its expected version and reads the outcome", 
       { provider: "google" as const, required: true },
     ],
     ai_account: { offer: "all" as const },
+    instructions: { text: "", hidden: [] },
   };
   const fetch = vi
     .spyOn(globalThis, "fetch")

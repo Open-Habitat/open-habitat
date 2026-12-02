@@ -535,7 +535,7 @@ export function AccountSettings({
   workspaces?: readonly Workspace[];
   onNewWorkspace?: () => void;
   /** Opens a new conversation in the workspace with text in its field,
-   * unsent: Storage's clean-up request. */
+   * unsent: Storage's clean-up request and the note conversation. */
   onAskAgent?: (workspaceId: string, text: string) => boolean;
 }) {
   const theme = useThemeChoice();
@@ -1046,7 +1046,8 @@ export function AccountSettings({
             <Surface pad="none" divided className="s-card">
               <AgentInstructionsSettings
                 csrf={csrf}
-                name={person?.name ?? ""}
+                workspaces={workspaces}
+                onAskAgent={onAskAgent}
               />
             </Surface>
           </>

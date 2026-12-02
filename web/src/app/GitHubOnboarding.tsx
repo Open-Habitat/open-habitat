@@ -85,11 +85,15 @@ export function GitHubOnboarding({
   forceSignIn = false,
   onReturn,
   clones,
+  onNoteConversation,
 }: {
   /** `claude` when Pi's Claude row signed in (see PiOnboarding). */
   onUsable: (signedIn?: "claude") => void;
   /** A forced sign-in's way back to the view that opened it. */
   onReturn?: () => void;
+  /** The route's last step asked for the note conversation: the app opens
+   * it with this instruction unsent in the field once Habitat shows. */
+  onNoteConversation?: (instruction: string) => void;
   /** This session's clone jobs and queue; Continue adds the selection to it. */
   clones?: CloneJobs;
   preferredName?: string;
@@ -680,8 +684,7 @@ export function GitHubOnboarding({
             note: instructionsOutcome
               ? instructionsText.notes[instructionsOutcome]
               : undefined,
-            skipped:
-              instructionsOutcome === "later" || instructionsOutcome === "kept",
+            skipped: instructionsOutcome === "later",
           },
         ]
       : []),
@@ -710,10 +713,10 @@ export function GitHubOnboarding({
   const content =
     step === "instructions" ? (
       <AgentInstructionsOnboarding
-        csrf={bound.current}
-        name={preferredName ?? ""}
+        site={site?.instructions ?? null}
         languageChosen={prefs.loaded && prefs.language !== "system"}
         onOutcome={setInstructionsOutcome}
+        onStart={(instruction) => onNoteConversation?.(instruction)}
         onDone={() => finishRoute(signedInWith.current)}
       />
     ) : step === "pi" && seeded && !aiNeeded ? (

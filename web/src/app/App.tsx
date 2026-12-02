@@ -174,6 +174,7 @@ import {
 import { NewConversationModelDialog } from "./NewConversationModelDialog";
 import { NewWorkspacePage } from "./NewWorkspacePage";
 import { NameNotSaved, nameRefusal } from "./namingRefusal";
+import { noteWorkspace } from "./noteInstruction";
 import type { Creation } from "./PendingConversation";
 import { type Choice, loadPiModels, PiModelSelector } from "./PiModelSelector";
 import { PiModelsProvider } from "./PiModels";
@@ -2804,6 +2805,58 @@ export function App() {
       });
     else navigate("/workspaces");
   };
+  const askAgent =
+    identity && csrf && snapshot?.write_state !== "read_only"
+      ? (workspaceId: string, text: string) => {
+          // The request waits in the new conversation's field, unsent; no
+          // start-page goal names or guides it. Whatever the person had
+          // already written there stays below it.
+          const owner = creationGuideOwner(identity, workspaceId);
+          const key = creationKeys(identity, workspaceId).draft;
+          const before = sessionStorage.getItem(key) ?? "";
+          const draft =
+            before.trim() && before !== text ? `${text}\n\n${before}` : text;
+          setGuide(owner, undefined);
+          sessionStorage.setItem(key, draft);
+          prepareField(owner, {
+            text: draft,
+            start: text.length,
+            end: text.length,
+          });
+          // A start that waits (the model chooser, a creation still
+          // pending) keeps the prepared draft for when it goes ahead.
+          return startFromHome(workspaceId);
+        }
+      : undefined;
+  // Onboarding's last step asked for the note conversation (issue
+  // admin-onboarding-note-questions). It opens in the first workspace the
+  // snapshot shows, once one is there: clones the route started may still
+  // be running. A person who went somewhere else meanwhile is not pulled
+  // away, and the request lapses with the tab or after ten minutes; Settings
+  // › Ohjeet agentille offers the same conversation at any time.
+  // The identity is the one the tab had when the route ended; onboarding
+  // may finish before the first snapshot names it.
+  const [noteRequest, setNoteRequest] = useState<{
+    instruction: string;
+    identity?: string;
+    until: number;
+  }>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new snapshot, route or default-agent observation can make the start possible.
+  useEffect(() => {
+    if (!noteRequest || !identity) return;
+    if (
+      (noteRequest.identity && noteRequest.identity !== identity) ||
+      Date.now() > noteRequest.until ||
+      (route.pathname !== "/" && route.pathname !== "/workspaces")
+    ) {
+      setNoteRequest(undefined);
+      return;
+    }
+    const workspace = noteWorkspace(snapshot?.workspaces ?? []);
+    if (!workspace || !askAgent || createReason(workspace.workspace_id)) return;
+    setNoteRequest(undefined);
+    askAgent(workspace.workspace_id, noteRequest.instruction);
+  }, [noteRequest, snapshot, identity, csrf, defaultStart, phase, route]);
   const settingsView = (
     <AccountSettings
       editorIdentity={identity}
@@ -2838,32 +2891,7 @@ export function App() {
       csrf={csrf}
       onDisconnect={refresh}
       onWorkspacesChanged={refresh}
-      onAskAgent={
-        identity && csrf && snapshot?.write_state !== "read_only"
-          ? (workspaceId, text) => {
-              // The request waits in the new conversation's field, unsent;
-              // no start-page goal names or guides it. Whatever the person
-              // had already written there stays below it.
-              const owner = creationGuideOwner(identity, workspaceId);
-              const key = creationKeys(identity, workspaceId).draft;
-              const before = sessionStorage.getItem(key) ?? "";
-              const draft =
-                before.trim() && before !== text
-                  ? `${text}\n\n${before}`
-                  : text;
-              setGuide(owner, undefined);
-              sessionStorage.setItem(key, draft);
-              prepareField(owner, {
-                text: draft,
-                start: text.length,
-                end: text.length,
-              });
-              // A start that waits (the model chooser, a creation still
-              // pending) keeps the prepared draft for when it goes ahead.
-              return startFromHome(workspaceId);
-            }
-          : undefined
-      }
+      onAskAgent={askAgent}
       onClose={closeSettings}
     />
   );
@@ -3031,6 +3059,13 @@ export function App() {
           piChecked.current = true;
           refresh();
         }}
+        onNoteConversation={(instruction) =>
+          setNoteRequest({
+            instruction,
+            identity,
+            until: Date.now() + 10 * 60_000,
+          })
+        }
         onLogin={requireLogin}
         onLogout={logout}
       />

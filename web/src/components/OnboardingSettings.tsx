@@ -1,6 +1,12 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import type { ProviderId } from "../app/integrations";
+import {
+  maxSiteInstruction,
+  type NoteQuestionId,
+  noteInstruction,
+  noteQuestionIds,
+} from "../app/noteInstruction";
 import {
   type AIOffer,
   hasRepositoryStep,
@@ -24,11 +30,13 @@ import { Callout } from "./Callout";
 import { ControlButton, Segmented } from "./ControlElements";
 import { Icon } from "./Icon";
 import { ProviderMark, providerCopy, settingsPlace } from "./Integrations";
+import { NoteConversationStep } from "./NoteConversationStep";
 import {
   OnboardingFrame,
   OnboardingRoute,
   type OnboardingRouteStep,
 } from "./OnboardingFrame";
+import { TextArea } from "./Primitives";
 import {
   keyNames,
   type SiteKeyActions,
@@ -38,7 +46,8 @@ import {
 } from "./SiteKeySettings";
 import { Surface } from "./Surface";
 import "./OnboardingSettings.css";
-import { liveText } from "../i18n";
+import { liveText, useLanguage, useText } from "../i18n";
+import { agentNoteText } from "../text/agentNote";
 import { onboardingSettingsText } from "../text/onboardingSettings";
 
 const txt = liveText(onboardingSettingsText);
@@ -55,6 +64,7 @@ export type OnboardingStep =
   | "repositories"
   | "add-integration"
   | "ai"
+  | "instructions"
   | `integration:${ProviderId}`;
 
 /** Whether this installation has a provider ready; undefined when unknown.
@@ -130,9 +140,12 @@ const stepName = (step: OnboardingStep) =>
       ? txt.repositories
       : step === "ai"
         ? txt.ai
-        : step === "add-integration"
-          ? txt.addIntegration
-          : providerCopy[step.slice("integration:".length) as ProviderId].name;
+        : step === "instructions"
+          ? txt.instructions
+          : step === "add-integration"
+            ? txt.addIntegration
+            : providerCopy[step.slice("integration:".length) as ProviderId]
+                .name;
 
 /** The administrator's list of the route: fixed order, one row per step. */
 function RouteList({
@@ -209,8 +222,159 @@ function RouteList({
           aiHint(doc.ai_account.offer, siteKey),
           doc.ai_account.offer !== "site_key",
         )}
+        {row("instructions", noteHint(doc), true)}
       </ol>
     </Surface>
+  );
+}
+
+function noteHint(d: OnboardingDocument): string {
+  const hidden = d.instructions.hidden.length;
+  return (
+    (d.instructions.text.trim() ? txt.noteHintOwn : txt.noteHintNone) +
+    (hidden ? txt.noteHintHidden(hidden) : "")
+  );
+}
+
+/** The note conversation's instruction as a person with this configuration
+ * gets it, in the administrator's own language. */
+function useCompiledNote(d: OnboardingDocument): string {
+  const t = useText(agentNoteText);
+  const language = useLanguage();
+  return noteInstruction(
+    t.instruction,
+    d.instructions,
+    t.langName[language.startsWith("en") ? "en" : "fi"],
+  );
+}
+
+/** Ohjeet agentille: Habitat's questions with Piilota, the site's own free
+ * instruction, and the whole text the person's agent gets (Jari
+ * 29.11.2026, round 2 direction 3). The text is saved a moment after
+ * typing stops, so each keystroke is not a write. */
+function InstructionSettings({
+  doc,
+  onChange,
+  disabled,
+}: {
+  doc: OnboardingDocument;
+  onChange: (doc: OnboardingDocument) => void;
+  disabled: boolean;
+}) {
+  const stored = doc.instructions.text;
+  const [text, setText] = useState(stored);
+  const sent = useRef(stored);
+  // A reload or a refused save brings the host's text back.
+  useEffect(() => {
+    if (stored !== sent.current) {
+      sent.current = stored;
+      setText(stored);
+    }
+  }, [stored]);
+  const latest = useRef({ doc, onChange });
+  latest.current = { doc, onChange };
+  const commit = useRef(() => {});
+  commit.current = () => {
+    if (text === sent.current || [...text].length > maxSiteInstruction) return;
+    sent.current = text;
+    latest.current.onChange({
+      ...latest.current.doc,
+      instructions: { ...latest.current.doc.instructions, text },
+    });
+  };
+  useEffect(() => {
+    if (text === sent.current) return;
+    const timer = setTimeout(() => commit.current(), 700);
+    return () => clearTimeout(timer);
+  }, [text]);
+  // Leaving the panel saves what was typed.
+  useEffect(() => () => commit.current(), []);
+  const hidden = doc.instructions.hidden;
+  const toggle = (q: NoteQuestionId) =>
+    onChange({
+      ...doc,
+      instructions: {
+        ...doc.instructions,
+        hidden: noteQuestionIds.filter((x) =>
+          x === q ? !hidden.includes(x) : hidden.includes(x),
+        ),
+      },
+    });
+  const compiled = useCompiledNote({
+    ...doc,
+    instructions: { ...doc.instructions, text },
+  });
+  const length = [...text].length;
+  return (
+    <>
+      <p className="ob-muted">{txt.noteLead}</p>
+      <p className="ob-lbl">{txt.habitatHead}</p>
+      <p className="ob-muted">{txt.habitatLead}</p>
+      <ul className="ob-note-questions" data-testid="onboarding-note-questions">
+        {noteQuestionIds.map((q) => {
+          const off = hidden.includes(q);
+          const name = txt.questionNames[q];
+          return (
+            <li
+              key={q}
+              className="ob-note-row"
+              data-testid={`onboarding-note-question-${q}`}
+              data-hidden={off}
+            >
+              <span className="ob-note-q">
+                {name}
+                {off ? (
+                  <span className="ob-muted ob-note-tag">{txt.hiddenTag}</span>
+                ) : null}
+              </span>
+              <ControlButton
+                data-testid={`onboarding-note-toggle-${q}`}
+                size="row"
+                variant="quiet"
+                isDisabled={disabled}
+                aria-label={off ? txt.showNamed(name) : txt.hideNamed(name)}
+                onPress={() => toggle(q)}
+              >
+                <Icon name={off ? "eye" : "eyeOff"} width={14} height={14} />
+                {off ? txt.showQuestion : txt.hideQuestion}
+              </ControlButton>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="ob-lbl">{txt.siteHead}</p>
+      <p className="ob-muted">{txt.siteLead}</p>
+      <TextArea
+        data-testid="onboarding-note-text"
+        label={txt.siteLabel}
+        placeholder={txt.sitePlaceholder}
+        rows={8}
+        value={text}
+        onChange={setText}
+        availability={
+          disabled ? { state: "disabled", reason: txt.notSaved } : undefined
+        }
+        error={
+          length > maxSiteInstruction
+            ? txt.siteCount(length, maxSiteInstruction)
+            : undefined
+        }
+        hint={
+          length > maxSiteInstruction
+            ? undefined
+            : txt.siteCount(length, maxSiteInstruction)
+        }
+      />
+      <details
+        className="ob-note-compiled"
+        data-testid="onboarding-note-compiled"
+      >
+        <summary>{txt.compiled}</summary>
+        <p className="ob-muted">{txt.compiledLead}</p>
+        <pre data-testid="onboarding-note-compiled-text">{compiled}</pre>
+      </details>
+      <Effect>{txt.noteEffect}</Effect>
+    </>
   );
 }
 
@@ -679,6 +843,12 @@ export function OnboardingStepSettings({
           onAdded={(p) => onStep(`integration:${p}`)}
           disabled={disabled}
         />
+      ) : step === "instructions" ? (
+        <InstructionSettings
+          doc={doc}
+          onChange={onChange}
+          disabled={disabled}
+        />
       ) : step === "ai" ? (
         <AISettings
           doc={doc}
@@ -881,6 +1051,7 @@ type PreviewStep =
   | { id: "repositories" }
   | { id: "integration"; provider: ProviderId; required: boolean }
   | { id: "ai" }
+  | { id: "instructions" }
   | { id: "done" };
 
 /** The steps the person stops at, as this configuration makes them. The
@@ -899,6 +1070,7 @@ export function previewSteps(
       required: i.required,
     })),
     ...(doc.ai_account.offer === "site_key" ? [] : [{ id: "ai" } as const]),
+    { id: "instructions" },
     { id: "done" },
   ];
 }
@@ -931,6 +1103,7 @@ function previewRoute(
       }),
     ),
     ...(doc.ai_account.offer === "site_key" ? [] : [{ id: "ai" as const }]),
+    { id: "instructions" as const },
   ];
 }
 
@@ -944,7 +1117,20 @@ function PreviewStepCard({
   onNext: (skipped?: boolean) => void;
 }) {
   const [choice, setChoice] = useState<AIOption>();
+  const compiled = useCompiledNote(doc);
   const { mode, defaults } = doc.repositories;
+  if (step.id === "instructions")
+    return (
+      <div className="ob-pv-card" data-testid="onboarding-preview-card">
+        <NoteConversationStep
+          instruction={compiled}
+          fromSite={!!doc.instructions.text.trim()}
+          autoFocus={false}
+          onStart={() => onNext()}
+          onLater={() => onNext(true)}
+        />
+      </div>
+    );
   if (step.id === "repositories")
     return (
       <div className="ob-pv-card" data-testid="onboarding-preview-card">

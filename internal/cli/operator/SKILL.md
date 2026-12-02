@@ -443,10 +443,14 @@ processes stay. Adding the id again returns the person to the same account. In
 that was never confirmed: repeat the remove or the add.
 
 **Site onboarding** (default repositories and their mode, integration steps,
-the AI offer) is one versioned document, read with `admin onboarding show`
-and replaced whole with `admin onboarding update`. `version_conflict` means
-someone saved in between: read again and merge instead of reusing the old
-version.
+the AI offer, and the site's instruction to the note conversation) is one
+versioned document, read with `admin onboarding show` and replaced whole with
+`admin onboarding update`. `version_conflict` means someone saved in between:
+read again and merge instead of reusing the old version. `instructions.text`
+is what a new person sees and may send to their own agent when it writes
+their note, so write it as plain text addressed to that agent;
+`instructions.hidden` leaves out Habitat's own questions (`language`,
+`style`, `ask`, `own`).
 
 **The site AI key** (`admin ai-key`) lets new people skip the AI step: each
 new person's Pi gets a copy at the sign-in that creates their account, and

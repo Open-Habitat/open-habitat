@@ -182,6 +182,8 @@ const fi = {
     version_conflict:
       "Käyttöönottoa on muutettu toisaalla sen jälkeen, kun avasit sen. Lataa nykyinen versio ja tee muutoksesi uudelleen.",
     invalid_repository_name: "Jokin oletusrepo ei ole muotoa omistaja/repo.",
+    invalid_instructions:
+      "Ohje agentille on liian pitkä tai sisältää merkkejä, jotka eivät ole tavallista tekstiä.",
     duplicate_default: "Sama oletusrepo on listassa kahdesti.",
     duplicate_destination:
       "Kahdella oletusrepolla on sama nimi eri omistajilla. Henkilölle voi hakea niistä vain yhden.",
@@ -200,6 +202,38 @@ const fi = {
   chosen: "✓ valittu",
   defaultReposCount: (n: number, max: number) => `${n} / ${max} oletusrepoa`,
   done: "Valmis",
+  // Ohjeet agentille: the note conversation's instruction.
+  instructions: "Ohjeet agentille",
+  noteHintNone: "Vain Habitatin kysymykset",
+  noteHintOwn: "Oma ohje",
+  noteHintHidden: (n: number) => ` · ${n} piilotettu`,
+  noteLead:
+    "Viimeisessä vaiheessa henkilö aloittaa keskustelun agenttinsa kanssa, ja agentti kirjoittaa hänelle muistilapun, jonka se lukee aina ensin. Tässä kerrot agentille, mitä sen pitää kysyä ja kertoa. Agentti kysyy omin sanoin, yksi asia kerrallaan.",
+  habitatHead: "Habitatin kysymykset",
+  habitatLead: "Habitat kysyy nämä oletuksena. Piilotettua agentti ei kysy.",
+  questionNames: {
+    language: "Millä kielellä agentti vastaa",
+    style: "Millaisia vastauksia henkilö haluaa",
+    ask: "Mitä agentti ei saa tehdä kysymättä",
+    own: "Mitä agentin pitäisi tietää henkilöstä, hänen omin sanoin",
+  },
+  hideQuestion: "Piilota",
+  showQuestion: "Näytä",
+  hideNamed: (q: string) => `Piilota: ${q}`,
+  showNamed: (q: string) => `Näytä: ${q}`,
+  hiddenTag: "Piilotettu",
+  siteHead: "Sivuston ohje agentille",
+  siteLead:
+    "Kirjoita kuin perehdyttäisit uutta kollegaa: mitä agentin pitää saada selville, miksi, ja mitä sen pitää kertoa kysymättä. Pelkkää tekstiä, yhdellä kielellä.",
+  siteLabel: "Ohje",
+  sitePlaceholder:
+    "Esimerkiksi: Kysy, missä tiimissä henkilö on. Talon sääntö on, että muutokset kulkevat katselmoinnin kautta; kerro se ja kirjaa lappuun.",
+  siteCount: (n: number, max: number) => `${n} / ${max} merkkiä`,
+  compiled: "Agentin saama ohje",
+  compiledLead:
+    "Koko teksti, jonka henkilö näkee ja lähettää agentilleen keskustelun alussa. Habitat lisää aina kehyksen: kysy yksi asia kerrallaan, kaiken saa ohittaa, ja lappu kirjoitetaan vasta hyväksynnän jälkeen.",
+  noteEffect:
+    "Muutos koskee keskusteluja, jotka alkavat tästä eteenpäin. Jo kirjoitettuihin lappuihin ei kosketa.",
 };
 
 export const onboardingSettingsText = catalog(fi, {
@@ -378,6 +412,8 @@ export const onboardingSettingsText = catalog(fi, {
       "Onboarding has been changed elsewhere since you opened it. Load the current version and make your changes again.",
     invalid_repository_name:
       "A default repository is not of the form owner/repository.",
+    invalid_instructions:
+      "The instruction to the agent is too long or has characters that aren't plain text.",
     duplicate_default: "The same default repository is in the list twice.",
     duplicate_destination:
       "Two default repositories have the same name under different owners. Only one of them can be fetched for a person.",
@@ -396,4 +432,36 @@ export const onboardingSettingsText = catalog(fi, {
   chosen: "✓ chosen",
   defaultReposCount: (n, max) => `${n} / ${max} default repositories`,
   done: "Done",
+  instructions: "Agent instructions",
+  noteHintNone: "Only Habitat's questions",
+  noteHintOwn: "Own instruction",
+  noteHintHidden: (n) => ` · ${n} hidden`,
+  noteLead:
+    "In the last step the person starts a conversation with their agent, and the agent writes them a note it always reads first. Here you tell the agent what to ask and what to tell. The agent asks in its own words, one thing at a time.",
+  habitatHead: "Habitat's questions",
+  habitatLead:
+    "Habitat asks these by default. The agent doesn't ask a hidden one.",
+  questionNames: {
+    language: "Which language the agent answers in",
+    style: "What kind of answers the person wants",
+    ask: "What the agent must not do without asking",
+    own: "What the agent should know about the person, in their own words",
+  },
+  hideQuestion: "Hide",
+  showQuestion: "Show",
+  hideNamed: (q) => `Hide: ${q}`,
+  showNamed: (q) => `Show: ${q}`,
+  hiddenTag: "Hidden",
+  siteHead: "The site's instruction to the agent",
+  siteLead:
+    "Write as if briefing a new colleague: what the agent should find out, why, and what it should tell without asking. Plain text, in one language.",
+  siteLabel: "Instruction",
+  sitePlaceholder:
+    "For example: Ask which team the person is in. The house rule is that changes go through review; say so and put it on the note.",
+  siteCount: (n, max) => `${n} / ${max} characters`,
+  compiled: "What the agent gets",
+  compiledLead:
+    "The whole text the person sees and sends to their agent at the start of the conversation. Habitat always adds the frame: one thing at a time, anything can be skipped, and the note is written only once accepted.",
+  noteEffect:
+    "The change applies to conversations started from now on. Notes already written are left alone.",
 });

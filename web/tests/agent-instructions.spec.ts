@@ -3,11 +3,13 @@ import { hostOrigin } from "../test-ports.mjs";
 import { confirmGitIdentity } from "./git-identity-helper";
 import { expect, type Page, test } from "./worker-host";
 
-// The person's own agent instructions (issue
-// new-user-agent-instructions-template):
-// onboarding's last step and Settings › Tili › Ohjeet agentille write
-// ~/.pi/agent/AGENTS.md through the person's daemon, compare-and-swap. The
-// real daemon handler runs in the synthetic host's disposable home.
+// The person's own agent instructions: Settings › Tili › Ohjeet agentille
+// writes ~/.pi/agent/AGENTS.md through the person's daemon,
+// compare-and-swap, with the real daemon handler in the synthetic host's
+// disposable home. The note conversation (issue
+// admin-onboarding-note-questions) writes nothing itself: it shows the
+// instruction, Habitat's and the site's, and leaves it unsent in a new
+// conversation's field, where the person's own agent takes over.
 test.use({
   baseURL: hostOrigin,
   ignoreHTTPSErrors: true,
@@ -43,19 +45,42 @@ async function file(page: Page): Promise<File> {
 }
 const button = (page: Page, id: string) =>
   page.getByRole("button").and(page.getByTestId(id));
-const reply = (page: Page, question: string, index: number) =>
-  page
-    .getByTestId("quick-replies")
-    .and(page.locator(`[data-question="${question}"]`))
-    .getByRole("button")
-    .nth(index);
+const field = (page: Page) => page.getByTestId("message-input");
+// The site's instruction is the administrator's own text: shown and sent
+// exactly as written.
+const SITE =
+  "Kysy, missä tiimissä henkilö on.\nMuutokset kulkevat aina katselmoinnin kautta.";
+const siteFixture = (page: Page) =>
+  page.request.get(
+    `/fixture/onboarding?note=${encodeURIComponent(SITE)}&hidden=style`,
+  );
 
-test("@agent-instructions onboarding's last step writes the note the person saw, through the daemon", async ({
+/** Every request the page makes, so a test can say a text stayed in the
+ * browser. */
+function watchRequests(page: Page) {
+  const seen: string[] = [];
+  const record = (r: { url(): string; postData(): string | null }) =>
+    seen.push(`${r.url()}\n${r.postData() ?? ""}`);
+  page.on("request", record);
+  return {
+    carries: (text: string) =>
+      seen.some(
+        (s) =>
+          s.includes(text) ||
+          s.includes(JSON.stringify(text).slice(1, -1)) ||
+          s.includes(encodeURIComponent(text)),
+      ),
+    stop: () => page.off("request", record),
+  };
+}
+
+test("@agent-instructions onboarding's last step shows the site's instruction and opens it unsent in a new conversation", async ({
   page,
 }) => {
   await page.request.get("/fixture/scenario?value=pi-onboarding");
   await page.request.get("/fixture/pi-state?value=missing");
   try {
+    expect((await siteFixture(page)).status()).toBe(204);
     await page.goto("/workspaces");
     await button(page, "github-sign-in").click();
     await page.getByRole("link").nth(0).click();
@@ -72,47 +97,61 @@ test("@agent-instructions onboarding's last step writes the note the person saw,
       .getByRole("region")
       .and(page.getByTestId("instructions-step"));
     await expect(step).toBeVisible();
-    await expect(
-      page.getByTestId("onboarding-step-instructions"),
-    ).toHaveAttribute("data-state", "current");
-    // Nothing is written before Save.
-    expect((await file(page)).exists).toBe(false);
-    await reply(page, "lang", 0).click();
-    await reply(page, "style", 0).click();
-    await reply(page, "ask", 1).click();
-    const own = "asun tampereella ja opettelen pythonia";
-    await page
-      .getByRole("textbox")
-      .and(page.getByTestId("own-field"))
-      .fill(own);
-    await button(page, "own-submit").click();
-    // A tidier version is offered; the person keeps their own words.
-    await reply(page, "tidy", 0).click();
-    await expect(page.getByTestId("reveal")).toBeVisible();
+    await expect(step).toHaveAttribute("data-from-site", "true");
+    const shown = page.getByTestId("note-instruction");
+    await expect(shown).toContainText(SITE);
+    const instruction = (await shown.textContent()) ?? "";
     const a11y = await new AxeBuilder({ page })
       .include('[data-testid="instructions-step"]')
       .analyze();
     expect(a11y.violations).toEqual([]);
-    await button(page, "editor-save").click();
-    await expect(page.getByTestId("route-done")).toHaveAttribute(
-      "data-outcome",
-      "saved",
-    );
-    const written = await file(page);
-    expect(written.exists).toBe(true);
-    expect(written.content).toContain(`\n${own}\n`);
-    expect(written.claude).toBe("imports");
-    await button(page, "enter-habitat").click();
-    await expect(
-      page.getByRole("heading").and(page.getByTestId("workspaces-title")),
-    ).toBeVisible();
+    const requests = watchRequests(page);
+    await button(page, "note-start").click();
+    // The conversation opens with the whole instruction in its field; it
+    // reaches no agent and no file until the person sends it.
+    await expect(page).toHaveURL(/\/workspaces\/ws_[^?]+\?conversation=/);
+    await expect(field(page)).toHaveValue(instruction);
+    expect(requests.carries(SITE)).toBe(false);
+    requests.stop();
+    expect((await file(page)).exists).toBe(false);
   } finally {
     await page.request.get("/fixture/pi-state?value=missing");
     await page.request.get("/fixture/scenario?value=ready");
   }
 });
 
-test("@agent-instructions Settings saves compare-and-swap, merges a change made meanwhile and adds with the agent", async ({
+test("@agent-instructions onboarding's last step can be left for later and writes nothing", async ({
+  page,
+}) => {
+  await page.request.get("/fixture/scenario?value=pi-onboarding");
+  await page.request.get("/fixture/pi-state?value=missing");
+  try {
+    await page.goto("/workspaces");
+    await button(page, "github-sign-in").click();
+    await page.getByRole("link").nth(0).click();
+    await confirmGitIdentity(page);
+    await page.request.get("/fixture/pi-state?value=usable");
+    await button(page, "repository-proceed").click();
+    const step = page.getByTestId("instructions-step");
+    await expect(step).toHaveAttribute("data-from-site", "false");
+    await button(page, "step-later").click();
+    await expect(page.getByTestId("route-done")).toHaveAttribute(
+      "data-outcome",
+      "later",
+    );
+    await button(page, "enter-habitat").click();
+    await expect(
+      page.getByRole("heading").and(page.getByTestId("workspaces-title")),
+    ).toBeVisible();
+    await expect(page).not.toHaveURL(/conversation=/);
+    expect((await file(page)).exists).toBe(false);
+  } finally {
+    await page.request.get("/fixture/pi-state?value=missing");
+    await page.request.get("/fixture/scenario?value=ready");
+  }
+});
+
+test("@agent-instructions Settings saves compare-and-swap, merges a change made meanwhile and opens the note conversation", async ({
   page,
 }) => {
   await page.request.get("/fixture/scenario?value=ready");
@@ -169,20 +208,20 @@ test("@agent-instructions Settings saves compare-and-swap, merges a change made 
     .analyze();
   expect(a11y.violations).toEqual([]);
 
-  // With the agent: an existing note is not asked a language and is kept
-  // byte for byte; the new part follows it.
+  // With the agent: the site's instruction as it is now, opened unsent in
+  // a new conversation; the file stays as it was until the agent writes it.
+  expect((await siteFixture(page)).status()).toBe(204);
   await button(page, "instructions-with-agent").click();
   await expect(block.getByTestId("instructions-step")).toBeVisible();
-  await expect(page.locator('[data-question="lang"]')).toHaveCount(0);
-  await reply(page, "style", 1).click();
-  await reply(page, "ask", 0).click();
-  await button(page, "own-skip").click();
-  await expect(block.getByTestId("editor-kept")).toBeVisible();
-  await expect(block.getByTestId("editor-added")).toBeVisible();
-  await button(page, "editor-save").click();
-  await expect(block.getByTestId("instructions-step")).toHaveCount(0);
-  await expect(block.getByTestId("instructions-editor")).toBeVisible();
-  const added = await file(page);
-  expect(added.content.startsWith(merged.content)).toBe(true);
-  expect(added.content.length).toBeGreaterThan(merged.content.length);
+  const shown = block.getByTestId("note-instruction");
+  await expect(shown).toContainText(SITE);
+  await expect(button(page, "note-start")).toBeEnabled();
+  const instruction = (await shown.textContent()) ?? "";
+  const requests = watchRequests(page);
+  await button(page, "note-start").click();
+  await expect(page).toHaveURL(/\/workspaces\/ws_[^?]+\?conversation=/);
+  await expect(field(page)).toHaveValue(instruction);
+  expect(requests.carries(SITE)).toBe(false);
+  requests.stop();
+  expect((await file(page)).content).toBe(merged.content);
 });

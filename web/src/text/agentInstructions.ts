@@ -38,25 +38,13 @@ const fi = {
   saveRefused: "Ohjeita ei tallennettu. Yritä hetken päästä uudelleen.",
   back: "Takaisin ohjeisiin",
   // The onboarding step's outcome.
-  doneSaved: "Valmis",
-  doneMerged: "Muistilappu täydennetty",
-  doneSavedLead:
-    "Agentti lukee muistilappusi jokaisen keskustelun alussa. Voit muuttaa sitä milloin vain: pyydä agenttia missä tahansa keskustelussa tai avaa Asetukset › Tili › Ohjeet agentille.",
   doneLater: "Voit tehdä tämän myöhemmin",
   doneLaterLead:
     "Mitään ei tallennettu. Kun haluat, pyydä agenttia kirjoittamaan muistilappu missä tahansa keskustelussa tai avaa Asetukset › Tili › Ohjeet agentille.",
-  doneKept: "Muistilappusi pysyi ennallaan",
-  doneKeptLead:
-    "Mitään ei muutettu. Voit täydentää sitä milloin vain kohdasta Asetukset › Tili › Ohjeet agentille.",
-  where: "Missä ohjeet ovat?",
-  whereText:
-    "Tiedostossa ~/.pi/agent/AGENTS.md. Claude lukee saman tiedoston, kun ~/.claude/CLAUDE.md viittaa siihen.",
   enter: "Siirry Habitatiin",
   notes: {
-    saved: "Tallennettu",
-    merged: "Täydennetty",
+    started: "Keskustelu avataan",
     later: "Myöhemmin",
-    kept: "Ennallaan",
   },
 };
 
@@ -93,24 +81,12 @@ export const agentInstructionsText = catalog(fi, {
   saveLogin: "Your session ended. Sign in again, then save.",
   saveRefused: "The instructions were not saved. Try again in a moment.",
   back: "Back to the instructions",
-  doneSaved: "All set",
-  doneMerged: "Note extended",
-  doneSavedLead:
-    "The agent reads your note at the start of every conversation. Change it any time: ask the agent in any conversation or open Settings › Account › Agent instructions.",
   doneLater: "You can do this later",
   doneLaterLead:
     "Nothing was saved. When you want, ask the agent to write your note in any conversation or open Settings › Account › Agent instructions.",
-  doneKept: "Your note stayed as it was",
-  doneKeptLead:
-    "Nothing was changed. You can extend it any time from Settings › Account › Agent instructions.",
-  where: "Where are the instructions?",
-  whereText:
-    "In the file ~/.pi/agent/AGENTS.md. Claude reads the same file when ~/.claude/CLAUDE.md points to it.",
   enter: "Go to Habitat",
   notes: {
-    saved: "Saved",
-    merged: "Extended",
+    started: "Conversation opens",
     later: "Later",
-    kept: "Unchanged",
   },
 });

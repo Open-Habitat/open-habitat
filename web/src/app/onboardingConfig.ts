@@ -9,6 +9,7 @@ import { onboardingSettingsText } from "../text/onboardingSettings";
 import type { IntegrationList, ProviderId } from "./integrations";
 import { LazyAjv } from "./lazyAjv";
 import { mutationFetch, writeOutcome } from "./mutations";
+import { type NoteSiteInstructions, noteQuestionIds } from "./noteInstruction";
 import { readJSON as bounded } from "./readJSON";
 
 const txt = liveText(onboardingSettingsText);
@@ -43,6 +44,9 @@ export type OnboardingDocument = {
   repositories: { mode: RepositoryMode; defaults: string[] };
   integrations: OnboardingIntegration[];
   ai_account: { offer: AIOffer };
+  /** The site's part of the note conversation: its own instruction to a
+   * new person's agent and the Habitat questions it hides. */
+  instructions: NoteSiteInstructions;
 };
 export type KeyProvider = "openai" | "anthropic" | "deepseek";
 /** The stored site AI key as it is ever read back. */
@@ -62,6 +66,8 @@ export type SiteOnboarding = {
   repositories: { mode: RepositoryMode; imports?: string[] };
   integrations: OnboardingIntegration[];
   ai_account: { offer: AIOffer };
+  /** The site's part of the note conversation, shown to the person. */
+  instructions: NoteSiteInstructions;
   /** The sign-in that created this person's account seeded the site AI
    * key: usable Pi credentials then do not end the route. */
   ai_key_seeded?: true;
@@ -75,6 +81,8 @@ export type SiteOnboarding = {
 };
 
 export const maxDefaults = 20;
+// Twenty defaults and the site's instruction at its longest, JSON-escaped.
+const replyLimit = 65536;
 /** The integrations catalog's order, which the route's steps follow. */
 export const providerOrder: ProviderId[] = [
   "google",
@@ -102,6 +110,10 @@ export function documentOf(c: OnboardingDocument): OnboardingDocument {
       c.integrations.filter((i) => i.provider === p),
     ),
     ai_account: { offer: c.ai_account.offer },
+    instructions: {
+      text: c.instructions.text,
+      hidden: noteQuestionIds.filter((q) => c.instructions.hidden.includes(q)),
+    },
   };
 }
 /** Whether this installation has each provider ready (its catalog entry is
@@ -144,7 +156,7 @@ async function read<T>(
     signal,
   });
   if (!r.ok) throw new Error("Onboarding unavailable");
-  const value = await bounded(r, 16384);
+  const value = await bounded(r, replyLimit);
   if (!valid(value)) throw new Error("Invalid onboarding");
   return value as T;
 }
@@ -196,7 +208,7 @@ export async function saveServerOnboarding(
     return { kind: "refused", code: outcome.code };
   if (outcome.kind !== "ok") return outcome;
   try {
-    const value = await bounded(outcome.response, 16384);
+    const value = await bounded(outcome.response, replyLimit);
     if (validServer(value))
       return { kind: "saved", config: value as OnboardingConfig };
   } catch {}
@@ -239,7 +251,7 @@ async function siteKeyWrite(
     return { kind: "refused", code: outcome.code };
   if (outcome.kind !== "ok") return outcome;
   try {
-    const value = await bounded(outcome.response, 16384);
+    const value = await bounded(outcome.response, replyLimit);
     if (validServer(value))
       return { kind: "saved", config: value as OnboardingConfig };
   } catch {}

@@ -555,3 +555,56 @@
     gap: var(--ah-s2);
   }
 }
+/* Ohjeet agentille: Habitat's questions with Piilota, the site's own text
+ * and the whole instruction. */
+.ob-note-questions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-bg);
+}
+.ob-note-q {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px var(--ah-s2);
+  min-width: 0;
+}
+.ob-note-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ah-s2);
+  padding: var(--ah-s2) var(--ah-s2) var(--ah-s2) var(--ah-s3);
+  border-bottom: 1px solid var(--ah-line);
+  font-size: var(--ah-size-meta);
+}
+.ob-note-row:last-child {
+  border-bottom: 0;
+}
+.ob-note-row[data-hidden="true"] .ob-note-q {
+  color: var(--ah-muted);
+}
+.ob-note-compiled {
+  display: grid;
+  gap: var(--ah-s2);
+  font-size: var(--ah-size-meta);
+}
+.ob-note-compiled summary {
+  cursor: pointer;
+  color: var(--ah-accent-ink);
+}
+.ob-note-compiled pre {
+  margin: var(--ah-s2) 0 0;
+  max-height: 18rem;
+  overflow: auto;
+  padding: var(--ah-s2) var(--ah-s3);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-sunken);
+  font: var(--ah-size-meta) / 1.5 var(--ah-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ah-ink);
+}

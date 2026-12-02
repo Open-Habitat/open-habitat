@@ -1,144 +1,108 @@
 import { useState } from "react";
-import { AgentNoteStep } from "../components/AgentNoteStep";
+import { NoteConversationStep } from "../components/NoteConversationStep";
 import { OnboardingFrame } from "../components/OnboardingFrame";
 import { Button } from "../components/Primitives";
 import { InlineNotice } from "../components/Status";
 import { useLanguage, useText } from "../i18n";
 import { agentInstructionsText } from "../text/agentInstructions";
+import { agentNoteText } from "../text/agentNote";
 import { browserAnswerLanguage } from "./answerLanguage";
-import { useAgentInstructions } from "./useAgentInstructions";
+import { type NoteSiteInstructions, noteInstruction } from "./noteInstruction";
 import "./AgentInstructions.css";
 
-export type InstructionsOutcome = "saved" | "merged" | "later" | "kept";
+export type InstructionsOutcome = "started" | "later";
 
-/** Onboarding's last step (issue new-user-agent-instructions-template,
- * A4.1): the note for the agent, written by
- * the page through the daemon's compare-and-swap write, then one plain
- * sentence with the technical facts folded away. Nothing is written by
- * "Tee myöhemmin" or "Jätä ennalleen". */
+/** The instruction the note conversation starts from, in the person's
+ * interface language with their guessed answer language suggested. */
+export function useNoteInstruction(
+  site: NoteSiteInstructions | undefined,
+  languageChosen: boolean,
+): string {
+  const t = useText(agentNoteText);
+  const language = useLanguage();
+  const answer = browserAnswerLanguage(
+    language.startsWith("en") ? "en" : "fi",
+    languageChosen,
+  );
+  return noteInstruction(t.instruction, site, t.langName[answer]);
+}
+
+/** Onboarding's last step (issue admin-onboarding-note-questions): the note
+ * conversation's instruction, shown whole. "Aloita keskustelu" finishes the
+ * route and hands the instruction to the app, which opens a new conversation
+ * with it unsent in the field; "Tee myöhemmin" ends with one plain sentence.
+ * Neither writes anything. */
 export function AgentInstructionsOnboarding({
-  csrf,
-  name,
+  site,
   languageChosen,
   onOutcome,
+  onStart,
   onDone,
 }: {
-  csrf?: string;
-  name: string;
+  /** The site's part; null when the site's onboarding could not be read. */
+  site: NoteSiteInstructions | null;
   /** The person chose Habitat's language rather than "system". */
   languageChosen: boolean;
   /** The step's result, for the route's note beside it. */
   onOutcome: (outcome: InstructionsOutcome) => void;
+  /** The person asked for the conversation with this instruction. */
+  onStart: (instruction: string) => void;
   onDone: () => void;
 }) {
   const t = useText(agentInstructionsText);
-  const language = useLanguage();
-  const { state, save } = useAgentInstructions(csrf);
-  const [outcome, setOutcome] = useState<InstructionsOutcome>();
-  const [written, setWritten] = useState("");
-  const end = (o: InstructionsOutcome, text = "") => {
-    setWritten(text);
-    setOutcome(o);
-    onOutcome(o);
-  };
-  const enter = (
-    <Button
-      data-testid="enter-habitat"
-      size="row"
-      variant="primary"
-      label={t.enter}
-      onPress={onDone}
-    />
-  );
-  if (outcome) {
-    const wrote = outcome === "saved" || outcome === "merged";
+  const note = useText(agentNoteText);
+  const instruction = useNoteInstruction(site ?? undefined, languageChosen);
+  const [later, setLater] = useState(false);
+  if (later)
     return (
       <OnboardingFrame step="done">
         <section
           className="ah-onboarding-step"
           data-testid="route-done"
-          data-outcome={outcome}
+          data-outcome="later"
           aria-labelledby="ai-done-title"
         >
           <header>
             <h1 id="ai-done-title" tabIndex={-1}>
-              {outcome === "saved"
-                ? t.doneSaved
-                : outcome === "merged"
-                  ? t.doneMerged
-                  : outcome === "later"
-                    ? t.doneLater
-                    : t.doneKept}
+              {t.doneLater}
             </h1>
-            <p>
-              {wrote
-                ? t.doneSavedLead
-                : outcome === "later"
-                  ? t.doneLaterLead
-                  : t.doneKeptLead}
-            </p>
+            <p>{t.doneLaterLead}</p>
           </header>
-          {wrote ? (
-            <details className="an-where" data-testid="where">
-              <summary>{t.where}</summary>
-              <p>{t.whereText}</p>
-              <pre className="an-written" data-testid="written-file">
-                {written}
-              </pre>
-            </details>
-          ) : null}
           <div className="ah-onboarding-actions">
             <span />
-            {enter}
+            <Button
+              data-testid="enter-habitat"
+              size="row"
+              variant="primary"
+              label={t.enter}
+              onPress={onDone}
+            />
           </div>
         </section>
       </OnboardingFrame>
     );
-  }
-  if (state.phase !== "ready")
-    return (
-      <OnboardingFrame step="instructions">
-        <section className="ah-onboarding-step" data-testid="instructions-step">
-          {state.phase === "loading" ? (
-            <p role="status">{t.loading}</p>
-          ) : (
-            <>
-              <InlineNotice
-                data-testid="instructions-error"
-                title={
-                  state.code === "file_unsupported"
-                    ? t.unsupported
-                    : state.code === "file_too_large"
-                      ? t.tooLarge
-                      : t.readError
-                }
-                tone="warning"
-              />
-              <div className="ah-onboarding-actions">
-                <span />
-                {enter}
-              </div>
-            </>
-          )}
-        </section>
-      </OnboardingFrame>
-    );
-  const existing = state.file.exists ? state.file.content : undefined;
   return (
     <OnboardingFrame step="instructions">
-      <AgentNoteStep
-        name={name}
-        defaultLanguage={browserAnswerLanguage(
-          language.startsWith("en") ? "en" : "fi",
-          languageChosen,
-        )}
-        existing={existing}
-        onLater={() => end(existing === undefined ? "later" : "kept")}
-        onSave={async (text) => {
-          const result = await save(text);
-          if ("ok" in result)
-            end(existing === undefined ? "saved" : "merged", text);
-          return result;
+      <NoteConversationStep
+        instruction={instruction}
+        fromSite={!!site?.text.trim()}
+        notice={
+          site === null ? (
+            <InlineNotice
+              data-testid="note-site-unread"
+              title={note.siteUnread}
+              tone="warning"
+            />
+          ) : undefined
+        }
+        onLater={() => {
+          setLater(true);
+          onOutcome("later");
+        }}
+        onStart={() => {
+          onOutcome("started");
+          onStart(instruction);
+          onDone();
         }}
       />
     </OnboardingFrame>

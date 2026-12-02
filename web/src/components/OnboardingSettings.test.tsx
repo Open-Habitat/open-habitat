@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { expect, it, vi } from "vitest";
@@ -18,6 +18,7 @@ const base: OnboardingDocument = {
   },
   integrations: [{ provider: "google", required: false }],
   ai_account: { offer: "all" },
+  instructions: { text: "", hidden: [] },
 };
 
 function Harness({
@@ -25,11 +26,14 @@ function Harness({
   availability = { google: true, microsoft: true, dropbox: false },
   onAdd = () => {},
   first = "repositories",
+  onChanged,
 }: {
   initial?: OnboardingDocument;
   availability?: ProviderAvailability;
   onAdd?: () => void;
   first?: OnboardingStep;
+  /** Each change the app would save. */
+  onChanged?: (d: OnboardingDocument) => void;
 }) {
   const [doc, setDoc] = useState(initial);
   const [step, setStep] = useState<OnboardingStep>(first);
@@ -41,7 +45,10 @@ function Harness({
         availability={availability}
         step={step}
         onStep={setStep}
-        onChange={setDoc}
+        onChange={(d) => {
+          onChanged?.(d);
+          setDoc(d);
+        }}
         onAddRepository={onAdd}
         save={{ kind: "idle" }}
         onReload={() => {}}
@@ -261,6 +268,7 @@ it("previews the person's route with the settings docked beside it", () => {
     "onboarding-step-repositories",
     "onboarding-step-google",
     "onboarding-step-ai",
+    "onboarding-step-instructions",
   ]);
   expect(
     within(preview).getByTestId("onboarding-step-google").dataset.required,
@@ -310,11 +318,72 @@ it("derives the preview route from the configuration", () => {
     a: ProviderAvailability = { google: true },
   ) =>
     previewSteps(d, a).map((s) => (s.id === "integration" ? s.provider : s.id));
-  expect(steps(base)).toEqual(["repositories", "google", "ai", "done"]);
+  expect(steps(base)).toEqual([
+    "repositories",
+    "google",
+    "ai",
+    "instructions",
+    "done",
+  ]);
   expect(
     steps({ ...base, repositories: { mode: "skip", defaults: [] } }),
-  ).toEqual(["google", "ai", "done"]);
+  ).toEqual(["google", "ai", "instructions", "done"]);
   // Hidden while not ready, and while readiness is unknown.
   for (const a of [{ google: false }, {}])
-    expect(steps(base, a)).toEqual(["repositories", "ai", "done"]);
+    expect(steps(base, a)).toEqual([
+      "repositories",
+      "ai",
+      "instructions",
+      "done",
+    ]);
+});
+
+it("hides Habitat's note questions in their asking order and saves the site's text once typing stops", () => {
+  vi.useFakeTimers();
+  try {
+    const saves: OnboardingDocument[] = [];
+    render(<Harness first="instructions" onChanged={(d) => saves.push(d)} />);
+    fireEvent.click(screen.getByTestId("onboarding-note-toggle-own"));
+    fireEvent.click(screen.getByTestId("onboarding-note-toggle-language"));
+    expect(doc().instructions.hidden).toEqual(["language", "own"]);
+    // Shown again, it leaves the list.
+    fireEvent.click(screen.getByTestId("onboarding-note-toggle-own"));
+    expect(doc().instructions.hidden).toEqual(["language"]);
+    const field = screen.getByTestId("onboarding-note-text");
+    const before = saves.length;
+    for (const text of ["K", "Ky", "Kysy tiimi"])
+      fireEvent.change(field, { target: { value: text } });
+    expect(saves.length).toBe(before);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(saves.length).toBe(before + 1);
+    expect(doc().instructions).toEqual({
+      text: "Kysy tiimi",
+      hidden: ["language"],
+    });
+    // The whole instruction the person gets carries the text and leaves
+    // the hidden question out.
+    const compiled =
+      screen.getByTestId("onboarding-note-compiled-text").textContent ?? "";
+    expect(compiled).toContain("Kysy tiimi");
+    expect(
+      screen.getByTestId("onboarding-route-instructions").dataset.shown,
+    ).toBe("true");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("does not save a site text over the limit", () => {
+  vi.useFakeTimers();
+  try {
+    const saves: OnboardingDocument[] = [];
+    render(<Harness first="instructions" onChanged={(d) => saves.push(d)} />);
+    fireEvent.change(screen.getByTestId("onboarding-note-text"), {
+      target: { value: "ä".repeat(4001) },
+    });
+    act(() => vi.advanceTimersByTime(1000));
+    expect(saves).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
 });

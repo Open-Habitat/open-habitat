@@ -20,6 +20,7 @@ const site = (copy?: object) => ({
   repositories: { mode: "preselected" },
   integrations: [],
   ai_account: { offer: "all" },
+  instructions: { text: "", hidden: [] },
   ...(copy ? { site_key_copy: copy } : {}),
 });
 function host(suffix: string, copy?: object) {

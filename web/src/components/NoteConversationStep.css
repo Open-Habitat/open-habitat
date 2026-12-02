@@ -1,0 +1,79 @@
+/* The note conversation's step (NoteConversationStep.tsx). Tokens only. */
+.nc-step {
+  display: grid;
+  gap: var(--ah-s4);
+  min-width: 0;
+  font: var(--ah-size-body, 1rem) / 1.5 var(--ah-font);
+}
+.nc-sees {
+  display: grid;
+  gap: var(--ah-s2);
+  min-width: 0;
+  padding: var(--ah-s4);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+}
+.nc-sees-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--ah-size-meta);
+  font-weight: 600;
+  letter-spacing: calc(0.09em * var(--ah-tracking-caps));
+  text-transform: uppercase;
+  color: var(--ah-muted);
+}
+.nc-sees-label svg {
+  width: 14px;
+  height: 14px;
+}
+.nc-sees-who {
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.nc-instruction {
+  margin: 0;
+  max-height: 18rem;
+  overflow: auto;
+  padding: var(--ah-s2) var(--ah-s3);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-sunken);
+  font: var(--ah-size-meta) / 1.5 var(--ah-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ah-ink);
+}
+.nc-instruction pre {
+  margin: 0;
+  font: inherit;
+  white-space: inherit;
+  overflow-wrap: inherit;
+}
+.nc-instruction:focus-visible {
+  outline: 2px solid var(--ah-focus);
+  outline-offset: 2px;
+}
+.nc-how,
+.nc-reason {
+  margin: 0;
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.nc-reason {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.nc-reason svg {
+  flex: none;
+  margin-top: 3px;
+}
+@media (max-width: 600px) {
+  .nc-sees {
+    padding: var(--ah-s3);
+  }
+}

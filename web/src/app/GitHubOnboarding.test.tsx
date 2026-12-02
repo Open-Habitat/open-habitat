@@ -130,6 +130,7 @@ function start(
     repositories: { mode: "preselected" },
     integrations,
     ai_account: { offer: "all" },
+    instructions: { text: "", hidden: [] },
     ...(seeded ? { ai_key_seeded: true as const } : {}),
   });
   vi.mocked(readIntegrations).mockResolvedValue(catalogOf(ready));

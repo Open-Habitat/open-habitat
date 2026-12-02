@@ -23,6 +23,7 @@ const config = (version: number, defaults: string[]) => ({
   repositories: { mode: "preselected", defaults },
   integrations: [{ provider: "google", required: false }],
   ai_account: { offer: "all" },
+  instructions: { text: "", hidden: [] },
 });
 
 function mockHost(
@@ -92,6 +93,7 @@ const answer = (version: number, body: Record<string, unknown>) =>
     repositories: body.repositories,
     integrations: body.integrations,
     ai_account: body.ai_account,
+    instructions: body.instructions,
   });
 const removeProduct = async () =>
   fireEvent.click(
@@ -128,12 +130,14 @@ it("saves each change as it is made, the next under the version the last returne
       repositories: { mode: "preselected", defaults: [] },
       integrations: [{ provider: "google", required: false }],
       ai_account: { offer: "all" },
+      instructions: { text: "", hidden: [] },
     },
     {
       expected_version: 3,
       repositories: { mode: "skip", defaults: [] },
       integrations: [{ provider: "google", required: false }],
       ai_account: { offer: "all" },
+      instructions: { text: "", hidden: [] },
     },
   ]);
 });

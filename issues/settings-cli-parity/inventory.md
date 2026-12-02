@@ -177,6 +177,7 @@ remains the gateway; a CLI-supplied subject is a target, never the actor.
 | onboarding | Repository step mode; default repository selection/add/remove | GET/PUT `/api/v1/server/onboarding` with expected version | R: `admin onboarding show/update --file … --expected-version …` | G4: non-root; selective surface rather than implicit replacement |
 | onboarding | Integration steps, order, enabled/omitted, required/skippable | same | R: same | G4 |
 | onboarding | AI offer choice; leaving site-key offer removes key | same; site-key removal via its own `/delete` route | R: onboarding update / ai-key delete | G4 + G5 for secret removal |
+| onboarding | Note conversation: site instruction text, hide/show Habitat's note questions | same (`instructions`) | R: same | G4 |
 | users | Allow/restore GitHub person (lookup by login, write numeric ID) | POST `/api/v1/server/access/lookup` and `/add` | R: `admin access lookup/add` | G4 |
 | users | Withdraw runtime access | POST same prefix `/remove` | R: `admin access remove` | G4; respect operator-source refusals |
 | users | Grant/revoke administrator designation | POST same prefix `/role`, `id`, `administrator` | **missing equivalent**: R `admin role update` changes root control role, not the browser designation operation | G4; source/last-admin/self rules stay server-enforced |

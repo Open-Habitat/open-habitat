@@ -504,6 +504,15 @@ Identity and authority:
   part can only select among the person's own native actions. The
   person-side read never carries the default repositories. `required` removes
   a step's skip action and gates no access.
+- The site's note instruction (`instructions` in that configuration) is
+  presentation only and reaches no daemon. The browser shows it to the
+  person whole, inside Habitat's fixed frame, and puts it unsent in a new
+  conversation's field; it becomes a prompt only when the person sends it,
+  in that one conversation, and their own agent writes the note with its own
+  tools. It is never made a standing prompt, a file the host writes into a
+  home, or anything a person's agent reads without the person seeing it. It
+  stays plain text within its bound so that what the person sees is what the
+  agent gets.
 - Default repositories are imported once, by the person's own daemon with the
   person's own `gh`, in the login in which the broker created the binding
   (`ensure` replies `created` only then). The gateway first checks each

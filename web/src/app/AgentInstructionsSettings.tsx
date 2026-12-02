@@ -1,13 +1,17 @@
-import { type ReactNode, useState } from "react";
-import { AgentNoteStep } from "../components/AgentNoteStep";
+import { type ReactNode, useEffect, useState } from "react";
 import { ControlButton } from "../components/ControlElements";
 import { InstructionsEditor } from "../components/InstructionsEditor";
+import { NoteConversationStep } from "../components/NoteConversationStep";
 import { InlineNotice } from "../components/Status";
-import { currentLanguage, useLanguage, useText } from "../i18n";
+import { currentLanguage, useText } from "../i18n";
 import { agentInstructionsText } from "../text/agentInstructions";
+import { agentNoteText } from "../text/agentNote";
+import { useNoteInstruction } from "./AgentInstructionsOnboarding";
 import { useLanguageChosen } from "./accountPreferences";
 import type { ClaudeReads } from "./agentInstructions";
-import { browserAnswerLanguage } from "./answerLanguage";
+import { type NoteSiteInstructions, noteWorkspace } from "./noteInstruction";
+import { readSiteOnboarding } from "./onboardingConfig";
+import type { Workspace } from "./snapshot";
 import { useAgentInstructions } from "./useAgentInstructions";
 import "./AgentInstructions.css";
 import { factSeparator } from "../i18n/facts";
@@ -17,21 +21,42 @@ const PI_FILE = "~/.pi/agent/AGENTS.md";
 /** Settings › Tili › Ohjeet agentille (issue
  * new-user-agent-instructions-template, B1): the person's instructions file
  * in the shared editor, opening in Esikatselu, with "Muokkaa agentin
- * kanssa" as the secondary action. That action opens the same note
- * conversation as onboarding's last step; it adds to an existing note and
- * never rewrites it. */
+ * kanssa" as the secondary action. That action shows the same note
+ * conversation as onboarding's last step, with the site's instruction as
+ * it is now, and opens it in a workspace; the agent adds to an existing
+ * note and never rewrites it. */
 export function AgentInstructionsSettings({
   csrf,
-  name,
+  workspaces,
+  onAskAgent,
 }: {
   csrf?: string;
-  name: string;
+  /** The snapshot's workspaces, one of which the conversation opens in. */
+  workspaces?: readonly Workspace[];
+  /** Opens a new conversation with the text in its field, unsent. */
+  onAskAgent?: (workspaceId: string, text: string) => boolean;
 }) {
   const t = useText(agentInstructionsText);
-  const language = useLanguage();
+  const note = useText(agentNoteText);
   const languageChosen = useLanguageChosen();
   const { state, save, retry } = useAgentInstructions(csrf);
   const [withAgent, setWithAgent] = useState(false);
+  // The site's part, read when the conversation is offered: undefined while
+  // reading, null when it could not be read.
+  const [site, setSite] = useState<NoteSiteInstructions | null>();
+  useEffect(() => {
+    if (!withAgent) return;
+    const controller = new AbortController();
+    setSite(undefined);
+    void readSiteOnboarding(controller.signal)
+      .then((s) => setSite(s.instructions))
+      .catch(() => {
+        if (!controller.signal.aborted) setSite(null);
+      });
+    return () => controller.abort();
+  }, [withAgent]);
+  const instruction = useNoteInstruction(site ?? undefined, languageChosen);
+  const workspace = noteWorkspace(workspaces ?? []);
   let body: ReactNode;
   if (state.phase === "loading")
     body = (
@@ -59,23 +84,35 @@ export function AgentInstructionsSettings({
       />
     );
   else if (withAgent) {
-    const ui = language.startsWith("en") ? "en" : "fi";
     body = (
-      <AgentNoteStep
+      <NoteConversationStep
         settings
-        name={name}
-        defaultLanguage={browserAnswerLanguage(ui, languageChosen)}
-        existing={state.file.exists ? state.file.content : undefined}
+        instruction={instruction}
+        fromSite={!!site?.text.trim()}
+        startReason={
+          site === undefined
+            ? t.loading
+            : !workspace || !onAskAgent
+              ? note.noWorkspace
+              : undefined
+        }
+        notice={
+          site === null ? (
+            <InlineNotice
+              data-testid="note-site-unread"
+              title={note.siteUnread}
+              tone="warning"
+            />
+          ) : undefined
+        }
         onLater={() => {
-          // The editor starts again from the file as it is now, never from
-          // a read older than the version the next save names.
+          // The editor starts again from the file as it is now.
           setWithAgent(false);
           retry();
         }}
-        onSave={async (text) => {
-          const result = await save(text);
-          if ("ok" in result) setWithAgent(false);
-          return result;
+        onStart={() => {
+          if (workspace && onAskAgent?.(workspace.workspace_id, instruction))
+            setWithAgent(false);
         }}
       />
     );

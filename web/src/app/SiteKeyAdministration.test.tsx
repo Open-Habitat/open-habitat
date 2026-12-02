@@ -20,6 +20,7 @@ const config = (offer: string, suffix?: string) => ({
   repositories: { mode: "preselected", defaults: [] },
   integrations: [],
   ai_account: { offer },
+  instructions: { text: "", hidden: [] },
   ...(suffix
     ? {
         site_key: {

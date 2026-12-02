@@ -206,6 +206,7 @@ test("@site-onboarding an administrator's every change saves itself, and the pre
     repositories: { mode: "auto" },
     integrations: after.integrations,
     ai_account: { offer: "all" },
+    instructions: { text: "", hidden: [] },
   });
 });
 
@@ -232,6 +233,7 @@ test("@site-onboarding a second administrator tab meets a conflict and never ove
     version: 1,
     repositories: { mode: "skip" },
     ai_account: { offer: "all" },
+    instructions: { text: "", hidden: [] },
   });
   // Editing stays closed until the host is read again.
   await expect(
@@ -322,10 +324,53 @@ test("@site-onboarding an ordinary person reads only the person-side onboarding"
       repositories: { mode: "skip", defaults: [] },
       integrations: [],
       ai_account: { offer: "all" },
+      instructions: { text: "", hidden: [] },
     },
   });
   expect(write.status()).toBe(403);
   await page.goto("/settings/onboarding");
   await expect(page.getByTestId("administration-denied")).toBeVisible();
   await expect(page.getByTestId("onboarding-settings")).toHaveCount(0);
+});
+
+test("@site-onboarding the site's note instruction and hidden questions save and reach a signed-in person", async ({
+  page,
+}) => {
+  await login(page);
+  await page.goto("/settings/onboarding");
+  await route(page, "instructions").click();
+  await page
+    .getByRole("button")
+    .and(page.getByTestId("onboarding-note-toggle-style"))
+    .click();
+  await saved(page, 1);
+  // The administrator's own text, kept as written, line break included.
+  const text = "Kysy, missä tiimissä henkilö on.\nKatselmointi aina ensin.";
+  await page
+    .getByRole("textbox")
+    .and(page.getByTestId("onboarding-note-text"))
+    .fill(text);
+  await saved(page, 2);
+  expect((await onboarding(page)).instructions).toEqual({
+    text,
+    hidden: ["style"],
+  });
+  expect(
+    (await (await page.request.get("/api/v1/onboarding/site")).json())
+      .instructions,
+  ).toEqual({ text, hidden: ["style"] });
+  // The preview's last step shows the person the same instruction.
+  await page
+    .getByRole("button")
+    .and(page.getByTestId("onboarding-preview-open"))
+    .click();
+  const preview = page.getByTestId("onboarding-preview-screen");
+  for (let i = 0; i < 4; i++) {
+    if ((await preview.getAttribute("data-at")) === "instructions") break;
+    await preview.getByTestId("onboarding-preview-next").click();
+  }
+  await expect(preview).toHaveAttribute("data-at", "instructions");
+  await expect(preview.getByTestId("note-instruction")).toContainText(
+    "Katselmointi aina ensin.",
+  );
 });
