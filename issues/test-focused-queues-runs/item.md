@@ -3,12 +3,13 @@ created: 2026-12-02
 updated: 2026-12-02
 type: improvement
 reporter: jari
-status: open
+status: done
 priority: normal
 preparation: ready
 provenance: chat
 lane: test-tooling
 lane_seq: 1
+closed: 2026-12-02
 ---
 
 # test-focused.sh queues its own runs, so workers never write wait loops
@@ -19,7 +20,7 @@ Maintainer (2.12.2026): workers improvise waits for their own earlier test runs,
 
 ## Acceptance Criteria
 
-- [ ] `scripts/test-focused.sh` serializes its own invocations within one checkout (and the heavy areas across checkouts where they share a resource) by taking a lock: a second invocation waits for the first, prints that it is waiting and for which run, and then runs; no caller writes a wait loop.
-- [ ] A waiting invocation is bounded and says so (its own timeout or the caller's `timeout`), and a stale lock from a dead run never blocks (kernel `flock`, not a pid file).
-- [ ] `TESTING.md` says that runs queue by themselves and that callers should not poll for other runs.
-- [ ] A test proves two concurrent invocations run one after the other and that the waiting one reports it.
+- [x] `scripts/test-focused.sh` serializes its own invocations within one checkout (and the heavy areas across checkouts where they share a resource) by taking a lock: a second invocation waits for the first, prints that it is waiting and for which run, and then runs; no caller writes a wait loop.
+- [x] A waiting invocation is bounded and says so (its own timeout or the caller's `timeout`), and a stale lock from a dead run never blocks (kernel `flock`, not a pid file).
+- [x] `TESTING.md` says that runs queue by themselves and that callers should not poll for other runs.
+- [x] A test proves two concurrent invocations run one after the other and that the waiting one reports it.
