@@ -658,6 +658,7 @@ esac
 		mux.Handle(daemon.EditorFilesPrefix, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			current.Load().(*daemon.ConversationController).EditorFiles().ServeHTTP(w, r)
 		}))
+		mux.Handle(daemon.FileViewPrefix, daemon.FileViewHandler(fixtureWorkspaceCfg, trusted))
 		mux.Handle(daemon.WorkspaceFilesPath, daemon.WorkspaceFilesHandler(fixtureWorkspaceCfg, trusted))
 		mux.Handle(daemon.WorkspaceFilePreviewPath, daemon.WorkspaceFilePreviewHandler(fixtureWorkspaceCfg, trusted))
 		mux.Handle(daemon.WorkspaceFileTreePath, daemon.WorkspaceFileTreeHandler(fixtureWorkspaceCfg, trusted))

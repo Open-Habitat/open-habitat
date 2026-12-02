@@ -77,13 +77,33 @@ describe("placing a home-path link in a workspace", () => {
     ).toEqual({ workspace: "ws_apiwide0001", ref: { path: "README.md" } });
   });
 
-  it("refuses paths in no present workspace", () => {
+  it("places an absolute path in a workspace by its checkout path", () => {
+    expect(
+      placeFileRef(
+        { path: "/home/alice/src/web/a.ts", line: 2, home: true },
+        workspaces,
+        home,
+      ),
+    ).toEqual({ workspace: "ws_web00000001", ref: { path: "a.ts", line: 2 } });
+    // Without a known home there is no checkout path to compare with.
+    expect(
+      placeFileRef(
+        { path: "/home/alice/src/web/a.ts", home: true },
+        [],
+        undefined,
+      ),
+    ).toBeNull();
+  });
+
+  it("leaves paths in no present workspace to the read-only viewer", () => {
     for (const path of [
       "~/attachments/report.pdf",
       "~/src/gone/a.ts",
       "~/src/apiextra/a.ts",
       "~/src/web/",
       "~/src/unknown/a.ts",
+      "/etc/app.conf",
+      "/home/bob/src/web/a.ts",
     ])
       expect(placeFileRef({ path, home: true }, workspaces, home)).toBeNull();
     // A workspace-relative reference is not placed by home path.

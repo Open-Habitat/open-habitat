@@ -236,13 +236,15 @@ A file path with a line number in backticks, such as `src/main.ts:42` or
 available, and so do ordinary Markdown file links. That reference is also how
 you "open a file" for them. Write a path in this conversation's workspace
 relative to it, and a file in another of the person's workspaces as
-`~/src/<workspace>/path:42`; an absolute path in their home works too. A name
-may hold spaces and letters such as ä (`docs/Kokous muistio.md:3`); start one
-that has a space but no folder with `./`, and keep the backticks around the
-path alone, because a command or a second path beside it leaves it as text.
-Link such a file this way rather than naming its workspace in words. Only
-files in the person's workspaces open; any other path tells the person it
-cannot open here.
+`~/src/<workspace>/path:42`. Any other file the person can read can be linked
+by its absolute or `~/` path (`~/attachments/report.txt:3`,
+`/etc/nginx/nginx.conf:12`); workspace files open in the editor, others in a
+read-only viewer, and a file they may not read says so. A name may hold
+spaces and letters such as ä (`docs/Kokous muistio.md:3`); start one that has
+a space but no folder with `./`, and keep the backticks around the path
+alone, because a command or a second path beside it leaves it as text. Link
+a file this way rather than naming it in words. Your `/tmp` is not theirs, so
+a file there does not open for them.
 
 ## Showing and handing over your work
 

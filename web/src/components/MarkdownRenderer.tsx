@@ -215,18 +215,6 @@ function InlineCode({
   return <InlineFileLink links={links} fileRef={ref} text={text} />;
 }
 
-function Refused() {
-  return (
-    <span
-      className="ah-file-link-refused"
-      role="status"
-      data-testid="file-link-refused"
-    >
-      {txt.cannotOpenHere}
-    </span>
-  );
-}
-
 function InlineFileLink({
   links,
   fileRef: ref,
@@ -236,29 +224,25 @@ function InlineFileLink({
   fileRef: FileRef;
   text: string;
 }) {
-  const [refused, setRefused] = useState(false);
   const where = ref.line
     ? ref.end
       ? txt.lines(ref.line, ref.end)
       : txt.line(ref.line)
     : "";
   return (
-    <>
-      <code className="ah-file-link-code">
-        <a
-          className={`ah-file-link${links.opened === text ? " ah-file-link-opened" : ""}`}
-          href={`#${encodeURIComponent(text)}`}
-          title={txt.openInEditor(`${ref.path}${where}`)}
-          onClick={(event) => {
-            event.preventDefault();
-            setRefused(links.open(ref, text) === false);
-          }}
-        >
-          {text}
-        </a>
-      </code>
-      {refused ? <Refused /> : null}
-    </>
+    <code className="ah-file-link-code">
+      <a
+        className={`ah-file-link${links.opened === text ? " ah-file-link-opened" : ""}`}
+        href={`#${encodeURIComponent(text)}`}
+        title={txt.openInEditor(`${ref.path}${where}`)}
+        onClick={(event) => {
+          event.preventDefault();
+          links.open(ref, text);
+        }}
+      >
+        {text}
+      </a>
+    </code>
   );
 }
 
@@ -272,7 +256,6 @@ function MarkdownLink({
   title?: string;
 }) {
   const links = useContext(FileLinkContext);
-  const [refused, setRefused] = useState(false);
   // The destination arrives percent-encoded; the file's name is what it says.
   const name = href ? decodeDestination(href) : "";
   const ref = name ? parseLinkRef(name, links?.home, true) : null;
@@ -283,22 +266,19 @@ function MarkdownLink({
     // editor is unavailable (e.g. on a phone).
     if (!links) return <>{children}</>;
     return (
-      <>
-        <a
-          href={`#${encodeURIComponent(name)}`}
-          className={`ah-file-link${links.opened === name ? " ah-file-link-opened" : ""}`}
-          title={txt.openInEditor(name)}
-          onClick={(event) => {
-            event.preventDefault();
-            setRefused(links.open(ref, name) === false);
-          }}
-        >
-          <FileLinkContext.Provider value={null}>
-            <InsideLink.Provider value={true}>{children}</InsideLink.Provider>
-          </FileLinkContext.Provider>
-        </a>
-        {refused ? <Refused /> : null}
-      </>
+      <a
+        href={`#${encodeURIComponent(name)}`}
+        className={`ah-file-link${links.opened === name ? " ah-file-link-opened" : ""}`}
+        title={txt.openInEditor(name)}
+        onClick={(event) => {
+          event.preventDefault();
+          links.open(ref, name);
+        }}
+      >
+        <FileLinkContext.Provider value={null}>
+          <InsideLink.Provider value={true}>{children}</InsideLink.Provider>
+        </FileLinkContext.Provider>
+      </a>
     );
   }
   return (
@@ -446,7 +426,7 @@ function cellClass(node: HastLike | undefined) {
 }
 const plainPlugins = [remarkGfm, remarkFileRefs];
 const breakPlugins = [remarkGfm, remarkBreaks, remarkFileRefs];
-// Where the home is known, absolute paths in it are file references too.
+// Where the home is known, absolute paths in it read as `~/` references.
 const homePlugins = new Map<string, Options["remarkPlugins"]>();
 function remarkPlugins(
   breaks: boolean,

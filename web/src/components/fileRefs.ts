@@ -7,14 +7,13 @@ export interface FileRef {
   end?: number;
   /** The path is a home (`~/…`) or absolute path, not relative to the
    * conversation's workspace; which workspace holds it, if any, is decided
-   * when it opens. */
+   * when it opens, and a file in none of them opens read-only. */
   home?: true;
 }
 
 // A relative directory ends in a slash; a file has an extension, optionally followed
-// by :line, :line-end or :line:column. Absolute paths, home paths, URLs and
-// paths that climb out (..) stay text: the browser never names anything
-// outside the workspace, and the daemon checks again.
+// by :line, :line-end or :line:column. URLs and paths that climb out (..)
+// stay text; home and absolute paths are read by parseLinkRef.
 //
 // A path segment is words of letters (of any script), digits and _.@+-
 // joined by single spaces, so `docs/Kokous muistio.md` and `Pöytäkirja.md`
@@ -102,11 +101,11 @@ export function parseFileRef(text: string, exact = false): FileRef | null {
 }
 
 /** A file reference as a conversation link: workspace-relative as
- * parseFileRef reads it, or a path in the person's home given as `~/…` or as
- * an absolute path below `home`. Only the home's own paths become links, so
- * an absolute path elsewhere (another person's home, the system) stays text;
- * the browser still names only a workspace and a path inside it when it
- * opens one, and the daemon resolves it there. */
+ * parseFileRef reads it, or a path the person names on the server, given as
+ * `~/…` or as an absolute path (one below `home` reads as `~/…`). Whether it
+ * opens is the kernel's decision under the person's own Unix user: a
+ * workspace file opens in the editor, any other file the person may read in
+ * a read-only viewer, and the daemon says when they may not read it. */
 export function parseLinkRef(
   text: string,
   home?: string,
@@ -114,14 +113,19 @@ export function parseLinkRef(
 ): FileRef | null {
   const trimmed = text.trim();
   let rest: string | undefined;
+  let root = "~/";
   if (trimmed.startsWith("~/")) rest = trimmed.slice(2);
   else if (home?.startsWith("/") && trimmed.startsWith(`${home}/`))
     rest = trimmed.slice(home.length + 1);
+  else if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    rest = trimmed.slice(1);
+    root = "/";
+  }
   if (rest === undefined) return parse(text, exact, false);
   if (rest.startsWith("./") || rest.startsWith("/")) return null;
   const inner = parse(rest, exact, true);
   if (!inner) return null;
-  return { ...inner, path: `~/${inner.path}`, home: true };
+  return { ...inner, path: `${root}${inner.path}`, home: true };
 }
 
 /** A Markdown link destination as the name it stands for: the renderer
@@ -138,9 +142,7 @@ export function decodeDestination(url: string): string {
  * editor last (it keeps a mark); null where the editor is not offered (no
  * editor, a phone), and links then stay plain code. */
 export interface FileLinks {
-  /** False when the link cannot open here (a home path in none of the
-   * person's workspaces); the link then says so beside itself. */
-  open: (ref: FileRef, text: string) => boolean | undefined;
+  open: (ref: FileRef, text: string) => void;
   opened?: string;
   /** The workspace whose files these links open. */
   workspace?: string;

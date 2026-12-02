@@ -134,8 +134,12 @@ func TestHostContextCrossWorkspaceFileLinks(t *testing.T) {
 	if !strings.Contains(guide, "`~/src/<workspace>/path:42`") {
 		t.Error("guide does not teach the cross-workspace file link form")
 	}
-	if strings.Contains(guide, "named in words.") || strings.Contains(guide, "path does not open") {
+	if strings.Contains(guide, "named in words.") || strings.Contains(guide, "path does not open") || strings.Contains(guide, "cannot open here") {
 		t.Error("guide still says other workspaces' files cannot be linked")
+	}
+	// Any file the person can read links by its absolute or home path.
+	if !strings.Contains(guide, "Any other file the person can read can be linked by its absolute or `~/` path") {
+		t.Error("guide does not teach linking any readable file")
 	}
 }
 

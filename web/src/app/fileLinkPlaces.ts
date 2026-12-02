@@ -27,15 +27,18 @@ export function homeOf(workspaces: readonly Place[]): string | undefined {
   return undefined;
 }
 
-/** The workspace (or worktree place) holding a `~/` link and the link
- * relative to it; null where no listed workspace holds it. */
+/** The workspace (or worktree place) holding a `~/` or absolute link and
+ * the link relative to it; null where no listed workspace holds it. */
 export function placeFileRef(
   ref: FileRef,
   workspaces: readonly Place[],
   home: string | undefined,
 ): { workspace: string; ref: FileRef } | null {
-  if (!ref.home || !ref.path.startsWith("~/")) return null;
-  const rest = ref.path.slice(2);
+  if (!ref.home) return null;
+  const absolute = ref.path.startsWith("/");
+  if (!absolute && !ref.path.startsWith("~/")) return null;
+  // An absolute path is placed only against workspaces whose path is known.
+  if (absolute && !home) return null;
   const present = workspaces.filter((w) => w.presence === "present");
   const roots: { id: string; root: string }[] = [];
   for (const w of present) {
@@ -46,7 +49,7 @@ export function placeFileRef(
     for (const t of w.worktrees ?? [])
       if (home) roots.push({ id: t.worktree_id, root: t.path });
   }
-  const target = `${home ?? "~"}/${rest}`;
+  const target = absolute ? ref.path : `${home ?? "~"}/${ref.path.slice(2)}`;
   let best: { id: string; root: string } | undefined;
   for (const r of roots)
     if (

@@ -55,6 +55,9 @@ import type { Workspace } from "./snapshot";
 
 const txt = liveText(workspaceEditorText);
 const BrowserDocument = lazy(() => import("./BrowserDocument"));
+const FileViewer = lazy(() =>
+  import("../components/FileViewer").then((m) => ({ default: m.FileViewer })),
+);
 
 type Phase = "idle" | "starting" | "loading" | "ready" | "failed";
 
@@ -417,17 +420,23 @@ function WorkspaceEditorInner({
   );
 
   const [opened, setOpened] = useState<string>();
+  // A linked file in none of the person's workspaces, shown read-only.
+  const [viewing, setViewing] = useState<FileRef>();
   const openFile = useCallback(
-    (link: FileRef, text: string): boolean | undefined => {
+    (link: FileRef, text: string): void => {
       if (!workspaceId) return;
       const request = ++openGeneration.current;
       let ref = link;
       let target = workspaceId;
       if (link.home) {
         const placed = placeFileRef(link, workspaces ?? [], home);
-        // In none of the person's workspaces: the link says so beside
-        // itself, and no editor starts for it.
-        if (!placed) return false;
+        // In none of the person's workspaces: no editor starts for it; the
+        // daemon shows it read-only if the person may read it.
+        if (!placed) {
+          setViewing(link);
+          setOpened(text);
+          return;
+        }
         ref = placed.ref;
         target = placed.workspace;
       }
@@ -807,6 +816,14 @@ function WorkspaceEditorInner({
             >
               {children}
             </EditorSplit>
+            {viewing ? (
+              <Suspense fallback={null}>
+                <FileViewer
+                  fileRef={viewing}
+                  onClose={() => setViewing(undefined)}
+                />
+              </Suspense>
+            ) : null}
           </FileLinkHome.Provider>
         </FileLinkContext.Provider>
       </EditorChannelContext.Provider>

@@ -154,12 +154,6 @@
   box-shadow: 0 0 0 2px var(--ah-accent-soft);
   border-radius: var(--ah-r-sm);
 }
-/* A link the editor cannot open says so beside itself, in passing. */
-.ah-file-link-refused {
-  margin-inline-start: var(--ah-s1);
-  color: var(--ah-muted);
-  font-size: var(--ah-size-meta);
-}
 @media (prefers-reduced-motion: reduce) {
   .ah-editor-overlay .ah-status-dot {
     animation: none;

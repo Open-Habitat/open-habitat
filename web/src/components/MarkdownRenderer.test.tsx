@@ -99,7 +99,7 @@ describe("file links in rendered Markdown", () => {
     expect(open).toHaveBeenCalledWith(expected, expect.any(String));
   });
 
-  it("links paths in the person's own home, never another home, the system or a climb", () => {
+  it("links any absolute or home path the person names, never a climb", () => {
     const open = vi.fn();
     const home = "/home/alice";
     const text =
@@ -116,12 +116,20 @@ describe("file links in rendered Markdown", () => {
       "/home/alice/src/project/src/main.ts:42-44",
       "~/src/other/lib.go:7",
       "/home/alice/notes/plan.md",
+      "/home/bob/src/project/a.ts",
+      "/etc/config.json",
+      "/home/alicex/a.ts",
     ]);
     for (const a of links) fireEvent.click(a);
+    // Below the home a path reads as ~/; elsewhere it stays absolute, and
+    // the kernel decides at opening whether the person may read it.
     expect(open.mock.calls.map(([ref]) => ref)).toEqual([
       { path: "~/src/project/src/main.ts", line: 42, end: 44, home: true },
       { path: "~/src/other/lib.go", line: 7, home: true },
       { path: "~/notes/plan.md", home: true },
+      { path: "/home/bob/src/project/a.ts", home: true },
+      { path: "/etc/config.json", home: true },
+      { path: "/home/alicex/a.ts", home: true },
     ]);
   });
 
@@ -148,30 +156,10 @@ describe("file links in rendered Markdown", () => {
     ).toEqual(expect.arrayContaining(["git add src/main.ts", "see the notes"]));
   });
 
-  it("says beside a link that it cannot open here when the editor refuses it", () => {
-    const open = vi.fn((ref: { path: string }) =>
-      ref.path.startsWith("~/attachments") ? false : undefined,
-    );
-    render(
-      <FileLinkContext.Provider value={{ open }}>
-        <MarkdownRenderer text="`~/attachments/report.pdf` and [plan](~/src/other/plan.md:3)" />
-      </FileLinkContext.Provider>,
-    );
-    const [refusedLink, openedLink] = screen.getAllByRole("link");
-    fireEvent.click(openedLink);
-    expect(screen.queryByTestId("file-link-refused")).toBeNull();
-    fireEvent.click(refusedLink);
-    expect(screen.getAllByTestId("file-link-refused")).toHaveLength(1);
-    expect(open).toHaveBeenLastCalledWith(
-      { path: "~/attachments/report.pdf", home: true },
-      "~/attachments/report.pdf",
-    );
-  });
-
-  it("does not scan code blocks, URLs, absolute paths without a home or traversal for file suffixes", () => {
+  it("does not scan code blocks, URLs or traversal for file suffixes", () => {
     const open = vi.fn();
     const text =
-      "`/home/alice/src/project/src/main.ts:42` ../other/main.ts:42 /etc/config.json\n\n```ts\nsrc/main.ts:42\n```\n\n[web](https://example.com/src/main.ts#L42) [bad](javascript:alert(1)) [escape](../other/main.ts:42)";
+      "../other/main.ts:42 /etc/../config.json //host/a.ts\n\n```ts\nsrc/main.ts:42\n```\n\n[web](https://example.com/src/main.ts#L42) [bad](javascript:alert(1)) [escape](../other/main.ts:42)";
     const { container } = render(
       <FileLinkContext.Provider value={{ open }}>
         <MarkdownRenderer text={text} />

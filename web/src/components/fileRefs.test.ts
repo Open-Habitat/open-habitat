@@ -72,7 +72,14 @@ describe("file names with spaces and letters of any script", () => {
     ).toEqual({ path: "~/src/web/Kokous muistio.md", home: true });
     expect(
       parseLinkRef("/home/bob/src/web/Kokous muistio.md", "/home/alice"),
-    ).toBeNull();
+    ).toEqual({ path: "/home/bob/src/web/Kokous muistio.md", home: true });
+    expect(parseLinkRef("/srv/data/report.csv:4")).toEqual({
+      path: "/srv/data/report.csv",
+      line: 4,
+      home: true,
+    });
+    expect(parseLinkRef("/srv/../etc/a.conf")).toBeNull();
+    expect(parseLinkRef("//srv/a.conf")).toBeNull();
     expect(parseLinkRef("~/src/web/a.ts and ~/src/web/b.ts")).toBeNull();
   });
 });

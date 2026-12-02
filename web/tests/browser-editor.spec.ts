@@ -7,7 +7,7 @@ import {
   unlink,
   writeFile,
 } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot as captureSnapshot } from "../lab/session.mjs";
@@ -124,7 +124,7 @@ test("@browser-editor @dot-file-link hidden reply paths open existing files and 
   );
 });
 
-test("@browser-editor @cross-workspace-link a link into another workspace opens its lines there, and a path in none says it cannot open here", async ({
+test("@browser-editor @cross-workspace-link @file-view a link into another workspace opens its lines there, and a file in none opens read-only", async ({
   page,
 }) => {
   await openFile(page, false);
@@ -137,24 +137,66 @@ test("@browser-editor @cross-workspace-link a link into another workspace opens 
     join(other, "notes/plan.md"),
     "first line\nsecond line\nthird line\nfourth line\n",
   );
+  // The invented home holds the workspaces under src/; beside it, outside
+  // the home, lies a file the same Unix user may read.
+  const home = dirname(dirname(other));
+  await mkdir(join(home, "attachments"), { recursive: true });
+  await writeFile(
+    join(home, "attachments/report.txt"),
+    "summary\nfindings\nnext steps\n",
+  );
+  const outside = join(dirname(home), `shared-${Date.now()}.log`);
+  await writeFile(outside, "alpha\nbeta\ngamma\n");
+  const closed = join(home, "attachments/closed.txt");
+  await writeFile(closed, "kept away\n", { mode: 0 });
   // Synthetic Pi echoes the prompt in its reply through native history.
   await page
     .getByTestId("message-input")
     .fill(
-      "See `~/src/ordinary-dir/notes/plan.md:2-3` and `~/attachments/report.pdf`.",
+      `See \`~/src/ordinary-dir/notes/plan.md:2-3\`, \`~/attachments/report.txt:2\`, \`${outside}:3\` and \`~/attachments/closed.txt\`.`,
     );
   await page.getByTestId("send").click();
   const reply = page.locator('li[data-kind="assistant"]').last();
-  const refused = reply
-    .getByRole("link")
-    .and(page.locator('a[href="#~%2Fattachments%2Freport.pdf"]'));
-  await expect(refused).toBeVisible({ timeout: 20000 });
-  await refused.click();
-  await expect(reply.getByTestId("file-link-refused")).toBeVisible();
-  // The refusal leaves the open document as it was.
+  const linkTo = (text: string) =>
+    reply
+      .getByRole("link")
+      .and(page.locator(`a[href="#${encodeURIComponent(text)}"]`));
+  const viewer = page.getByTestId("file-viewer");
+
+  await expect(linkTo("~/attachments/report.txt:2")).toBeVisible({
+    timeout: 20000,
+  });
+  await linkTo("~/attachments/report.txt:2").click();
+  await expect(viewer).toHaveAttribute("data-path", "~/attachments/report.txt");
+  await expect(page.getByTestId("file-viewer-text")).toContainText("findings");
+  await expect(
+    page.getByTestId("file-viewer-text").locator("[data-marked]"),
+  ).toHaveAttribute("data-line", "2");
+  // Read only: nothing in the viewer can be typed into.
+  await expect(viewer.locator("textarea, [contenteditable=true]")).toHaveCount(
+    0,
+  );
+  await page.getByTestId("file-viewer-close").click();
+  await expect(viewer).toBeHidden();
+  // The viewer leaves the open document as it was.
   await expect(page.getByTestId("editor-document")).toContainText(
     'println("hei")',
   );
+
+  await linkTo(`${outside}:3`).click();
+  await expect(viewer).toHaveAttribute("data-path", outside);
+  await expect(page.getByTestId("file-viewer-text")).toContainText("gamma");
+  await page.keyboard.press("Escape");
+  await expect(viewer).toBeHidden();
+
+  // A file the person may not read says so, calmly, without its content.
+  await linkTo("~/attachments/closed.txt").click();
+  await expect(page.getByTestId("file-viewer-problem")).toHaveAttribute(
+    "data-problem",
+    "not_readable",
+  );
+  await expect(viewer).not.toContainText("kept away");
+  await page.getByTestId("file-viewer-close").click();
 
   await reply
     .getByRole("link")
