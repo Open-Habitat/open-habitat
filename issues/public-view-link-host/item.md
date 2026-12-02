@@ -1,6 +1,6 @@
 ---
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 type: feature
 reporter: jari
 status: testing
@@ -46,3 +46,9 @@ reason. The person's own private views keep their per-view hosts.
 - [x] CSP sandbox without same-origin, no cookies, no network, as today; tests prove one public view cannot read another's storage or the app's cookies.
 - [x] Old `/n/<id>` links still resolve.
 - [x] ADR 0032 amended; `docs/operations.md` describes the new host (one DNS name, one certificate).
+
+## Comments
+
+### 2026-12-02T04:37:20Z · @jari
+
+(via conductor) Jari 2.12.2026: verified live on a pilot installation configured with views.link_origin: a newly published view's link is on the fixed host and opens without signing in. Redirect of an older /n/ link not separately tried.
