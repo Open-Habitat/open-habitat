@@ -12,28 +12,27 @@ import { createHostTest, expect, type Page } from "./worker-host";
 // each browser engine has to agree with. Same-UID synthetic evidence.
 // `playwright.engines.config.ts` runs this spec in Firefox (and WebKit where
 // its system libraries are installed).
+//
+// The hosts sit under a registrable domain on the public suffix list, as an
+// installation's do. WebKit decides whether a frame's cookie is third-party
+// by that list and, under a name it does not list (such as *.localhost),
+// counts every host as a site of its own, so it would refuse the view's
+// cookie in the app's frame although fetch metadata calls it same-site.
+// The names never reach DNS: every engine is sent to the listener below.
+const domain = "oh.example.com";
+// View hosts have the app's port only on its listener: the app names them
+// without one. Every engine, and the page's own requests, reach the listener
+// through this worker's CONNECT proxy, which sends every name there. It is a
+// context option, not a launch option, so a browser shared by several
+// workers (a remote Playwright server) still keeps each on its own host.
 const test = createHostTest(false, {
   BROWSER_HOST_VIEWS: "1",
   BROWSER_HOST_VIEW_LINKS: "1",
-});
-const port = workerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
-const app = `https://app.oh.localhost:${port}`;
-test.use({
-  baseURL: app,
-  ignoreHTTPSErrors: true,
-  viewport: { width: 1366, height: 800 },
-  locale: "fi-FI",
-  // View hosts have the app's port only on its listener: the app names them
-  // without one. Chromium maps the names to the listener; Firefox and WebKit
-  // reach it through a CONNECT proxy that sends every name there.
-  launchOptions: [
-    async ({ browserName }, use) => {
-      if (browserName === "chromium")
-        return use({
-          args: [
-            `--host-resolver-rules=MAP *.oh.localhost:443 127.0.0.1:${port}`,
-          ],
-        });
+  BROWSER_HOST_EDITOR_DOMAIN: domain,
+}).extend<object, { listenerProxy: string }>({
+  listenerProxy: [
+    // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the fixture's parameters
+    async ({}, use) => {
       const proxy = createServer();
       proxy.on("connect", (_req, client: Socket, head: Buffer) => {
         const upstream = connect(port, "127.0.0.1", () => {
@@ -47,14 +46,21 @@ test.use({
       });
       await new Promise<void>((done) => proxy.listen(0, "127.0.0.1", done));
       const { port: proxyPort } = proxy.address() as AddressInfo;
-      await use({
-        proxy: { server: `http://127.0.0.1:${proxyPort}`, bypass: "" },
-        firefoxUserPrefs: { "network.proxy.allow_hijacking_localhost": true },
-      });
+      await use(`http://127.0.0.1:${proxyPort}`);
       proxy.close();
     },
     { scope: "worker" },
   ],
+});
+const port = workerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
+const app = `https://app.${domain}:${port}`;
+test.use({
+  baseURL: app,
+  ignoreHTTPSErrors: true,
+  viewport: { width: 1366, height: 800 },
+  locale: "fi-FI",
+  proxy: async ({ listenerProxy }, use) =>
+    use({ server: listenerProxy, bypass: "" }),
 });
 
 async function offered(page: Page): Promise<string> {
@@ -109,12 +115,7 @@ function embed(src: string) {
 test("a view frames its own page in the panel and the own tab, and nothing else", async ({
   page,
   context,
-  browserName,
 }) => {
-  // WebKit's Linux build keeps no view session cookie in the app's frame:
-  // the panel already shows the session-ended page before any frame policy
-  // applies, so there is nothing of this case for it to show.
-  test.skip(browserName === "webkit", "no view session in WebKit's frame");
   await offered(page);
   const csp = policies(page);
   // Anything a foreign site would serve is recorded, never shown.
@@ -158,7 +159,7 @@ test("a view frames its own page in the panel and the own tab, and nothing else"
 
   // Habitat's app, the editor's namespace, another view, an outside page and
   // data:/blob: documents stay refused, each with the embed notice.
-  const otherView = `https://oh-view-${"a".repeat(52)}.oh.localhost:${port}/index.html`;
+  const otherView = `https://oh-view-${"a".repeat(52)}.${domain}:${port}/index.html`;
   for (const target of [
     `${app}/workspaces`,
     otherView,

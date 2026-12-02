@@ -543,6 +543,10 @@ func (a *Auth) redeemViewHandoff(w http.ResponseWriter, r *http.Request) {
 	// a browser that blocks third-party cookies drops even this one from
 	// every request of a top-level sandboxed document (no top-level site is
 	// the same as an opaque one), while a frame keeps the app's site.
+	// It keeps it only while the view host is the app's site by the public
+	// suffix list: WebKit refuses the cookie in the frame when the two names
+	// do not share a registrable domain there, whatever fetch metadata says,
+	// which is why the operator's view namespace must be same-site.
 	http.SetCookie(w, &http.Cookie{Name: viewCookie, Value: secret, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteNoneMode})
 	// An offered page goes straight to its own file: two files of one offer
 	// share the host and its one cookie, so a later redemption's session
