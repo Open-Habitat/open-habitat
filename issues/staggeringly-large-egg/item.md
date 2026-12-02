@@ -2,12 +2,15 @@
 created: 2026-12-02
 updated: 2026-12-02
 type: improvement
-status: untriaged
+status: open
 priority: normal
 provenance: agent
 source_ref: taskfleet:01m8tgeazxcec80x9ve2vg5ytp/finding:recovery-required-reason
 originating_run: 01m8tgeazxcec80x9ve2vg5ytp
 originating_run_kind: spinoff
+lane: upgrade-reasons
+lane_seq: 1
+preparation: ready
 ---
 
 # Give recovery_required from host upgrade a distinguishing reason

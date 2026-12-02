@@ -2,7 +2,7 @@
 created: 2026-12-02
 updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m8tf5xv5ahhzqhqbg7mjt33f/review-finding:sha1:42c3b1253b80b98414b4a886a87bf201730176d2
@@ -17,6 +17,9 @@ review_confidence: high
 labels:
 - ai-review-model:gpt-6-astra
 - ai-review-model:claude-fable-5-2
+lane: upgrade-reasons
+lane_seq: 2
+preparation: ready
 ---
 
 # A person removal falling due during a host upgrade fences the upgrade
@@ -44,3 +47,9 @@ Code reading at the fix commit: no `entryfence`/upgrade reference in `internal/p
 ## Direction
 
 Suspend automatic removal processing while the upgrade fence is present and resume after structural acceptance (or have the upgrade plan refuse while a removal is due within the window). Do not broaden preservation to accept removal changes. Add an upgrade test with a due removal.
+
+## Decisions
+
+### 2026-12-02T07:37:04Z · @jari
+
+(via conductor) Jari 2.12.2026: do not build special handling for the corner case. Rule instead: a person removal must not start while a server upgrade is in progress, and an upgrade must not start while a removal is in progress (mutual exclusion).
