@@ -211,7 +211,8 @@ function InlineCode({
     );
   const ref =
     links && !className && text ? parseLinkRef(text, links.home) : null;
-  if (!links || !ref) return <code className={className}>{children}</code>;
+  if (!links || !ref || (links.editor === false && !ref.home))
+    return <code className={className}>{children}</code>;
   return <InlineFileLink links={links} fileRef={ref} text={text} />;
 }
 
@@ -264,7 +265,7 @@ function MarkdownLink({
   if (ref) {
     // Never navigate a workspace file URL on the app origin, even when the
     // editor is unavailable (e.g. on a phone).
-    if (!links) return <>{children}</>;
+    if (!links || (links.editor === false && !ref.home)) return <>{children}</>;
     return (
       <a
         href={`#${encodeURIComponent(name)}`}

@@ -425,6 +425,16 @@ function WorkspaceEditorInner({
   const openFile = useCallback(
     (link: FileRef, text: string): void => {
       if (!workspaceId) return;
+      // Without an editor (none offered, or VS Code not running here) a
+      // home or absolute link still shows read-only; only the editor's own
+      // links wait for it.
+      if (!available) {
+        if (link.home && !preferenceBusy) {
+          setViewing(link);
+          setOpened(text);
+        }
+        return;
+      }
       const request = ++openGeneration.current;
       let ref = link;
       let target = workspaceId;
@@ -507,14 +517,22 @@ function WorkspaceEditorInner({
       browser,
       preference,
       engine,
+      available,
+      preferenceBusy,
     ],
   );
   const links = useMemo(
     () =>
-      available
-        ? { open: openFile, opened, workspace: workspaceId, home }
+      workspaceId && csrf
+        ? {
+            open: openFile,
+            opened,
+            workspace: workspaceId,
+            home,
+            editor: available,
+          }
         : null,
-    [available, openFile, opened, workspaceId, home],
+    [available, openFile, opened, workspaceId, home, csrf],
   );
 
   // The frame page's messages. Only its own window on the editor origin is

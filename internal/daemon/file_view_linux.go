@@ -204,17 +204,40 @@ func FileViewHandler(cfg transport.Config, trusted func(*http.Request) bool) htt
 		defer cancel()
 		select {
 		case slots <- struct{}{}:
+		case <-ctx.Done():
+			fail(fileError(503, "file_busy"))
+			return
+		}
+		limit := int64(editorTextLimit)
+		if op == "image" {
+			limit = editorImageLimit
+		}
+		// A lookup or read on a stalled network or FUSE mount cannot be
+		// cancelled, so it runs on its own and keeps its slot until the
+		// kernel returns; the request answers within its budget either way.
+		type viewRead struct {
+			raw []byte
+			err error
+		}
+		done := make(chan viewRead, 1)
+		go func() {
 			defer func() { <-slots }()
+			raw, err := fileViewRead(target, limit)
+			done <- viewRead{raw, err}
+		}()
+		var raw []byte
+		select {
+		case got := <-done:
+			if got.err != nil {
+				fail(got.err)
+				return
+			}
+			raw = got.raw
 		case <-ctx.Done():
 			fail(fileError(503, "file_busy"))
 			return
 		}
 		if op == "image" {
-			raw, err := fileViewRead(target, editorImageLimit)
-			if err != nil {
-				fail(err)
-				return
-			}
 			mime, ok := rasterImageType(raw)
 			if !ok {
 				fail(fileError(415, "file_unsupported"))
@@ -225,11 +248,6 @@ func FileViewHandler(cfg transport.Config, trusted func(*http.Request) bool) htt
 			w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 			w.Header().Set("Content-Length", strconv.Itoa(len(raw)))
 			_, _ = w.Write(raw)
-			return
-		}
-		raw, err := fileViewRead(target, editorTextLimit)
-		if err != nil {
-			fail(err)
 			return
 		}
 		text, err := fileViewText(raw)

@@ -57,7 +57,12 @@ export function webAddress(text: string): string | null {
   return null;
 }
 
-function parse(text: string, exact: boolean, rooted: boolean): FileRef | null {
+function parse(
+  text: string,
+  exact: boolean,
+  rooted: boolean,
+  bare = false,
+): FileRef | null {
   const trimmed = text.trim();
   if (trimmed.length > 1100) return null;
   // The domain rule holds for the first word, whatever follows it.
@@ -83,7 +88,10 @@ function parse(text: string, exact: boolean, rooted: boolean): FileRef | null {
     return null;
   if (!exact && !oneName(path, rooted || dotted)) return null;
   if (directory) return colon < 0 ? { path } : null;
-  if (!extension.test(path)) return null;
+  // A Markdown destination below the home names a file by itself
+  // (`[profile](~/.profile)`); elsewhere an extension is what tells a file
+  // from a word, a command or one of the app's own addresses (`/help`).
+  if (!extension.test(path) && !bare) return null;
   if (colon < 0) return { path };
   const m = lines.exec(normalized.slice(colon));
   if (!m) return null;
@@ -123,7 +131,7 @@ export function parseLinkRef(
   }
   if (rest === undefined) return parse(text, exact, false);
   if (rest.startsWith("./") || rest.startsWith("/")) return null;
-  const inner = parse(rest, exact, true);
+  const inner = parse(rest, exact, true, exact && root === "~/");
   if (!inner) return null;
   return { ...inner, path: `${root}${inner.path}`, home: true };
 }
@@ -139,8 +147,8 @@ export function decodeDestination(url: string): string {
 }
 
 /** How a recognised file link is opened, and which link text opened the
- * editor last (it keeps a mark); null where the editor is not offered (no
- * editor, a phone), and links then stay plain code. */
+ * editor last (it keeps a mark); null outside a workspace conversation, and
+ * links then stay plain code. */
 export interface FileLinks {
   open: (ref: FileRef, text: string) => void;
   opened?: string;
@@ -148,6 +156,9 @@ export interface FileLinks {
   workspace?: string;
   /** The person's home directory, when known, so absolute paths in it link. */
   home?: string;
+  /** False where no editor is offered here: only home and absolute links,
+   * which open read-only, are links then. Absent means an editor. */
+  editor?: boolean;
 }
 export const FileLinkContext = createContext<FileLinks | null>(null);
 /** The same home on its own: the Markdown parse depends on it, and a context

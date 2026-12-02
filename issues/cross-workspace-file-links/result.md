@@ -71,12 +71,15 @@ one such file in the conversation's workspace and one in another.
   tracefs, securityfs, selinuxfs, smackfs, apparmorfs, cgroup and cgroup2,
   bpf, efivarfs, pstore, devpts, binfmt_misc, resctrl, openprom, xenfs, nsfs,
   pidfs, anon-inode, sockfs, pipefs, binderfs, usbdevfs, devmem, secretmem,
-  hugetlbfs, configfs and fusectl. Alternative: an allowlist of disk and
+  hugetlbfs, configfs, fusectl, mqueue, nfsd and rpc_pipefs. Alternative: an allowlist of disk and
   network filesystems; rejected because an unlisted real filesystem would
   silently refuse ordinary files. FUSE and network filesystems (cloud mounts)
-  are allowed: a read there can stall on the remote side, so the route has
-  its own pool of two concurrent reads, separate from the editor's, and a
-  stalled read cannot take the editor with it.
+  are allowed: a lookup or read there can stall on the remote side and cannot
+  be cancelled, so the route has its own pool of two concurrent reads,
+  separate from the editor's; a stalled read keeps its slot until the kernel
+  returns while the request answers `file_busy` within five seconds. Two
+  stalled reads leave the viewer busy until the mount recovers; refusing such
+  mounts would contradict "whatever the shell can read".
 - **Symlinks are followed** as any program the person runs would follow them,
   each step under the same permission checks, so a link to an unreadable
   target says it cannot be read. `/proc` magic links are not followed
@@ -88,13 +91,23 @@ one such file in the conversation's workspace and one in another.
   "cannot be shown"; there is no directory listing.
 - **Absolute paths anywhere link**, in backticks, prose and Markdown
   destinations, when they read as a file (an extension, optionally a line).
+  Only a Markdown destination below the home may lack an extension
+  (`[profile](~/.profile)`); an absolute one without an extension stays the
+  app's own address (`[help](/help)` keeps navigating), so `/etc/hosts`
+  cannot be linked. Alternative: link every rooted destination; rejected
+  because same-origin app links in replies are kept on purpose.
   So an absolute URL path in prose such as `/docs/index.html` also links and
   opens the viewer (which says the file is missing); a Markdown link to such
   a same-origin path no longer navigates. Rejected alternative: link only the
   home's paths; the decision is that any readable file can be linked.
 - **The viewer is a dialog over the conversation**, not the editor pane, so it
   works the same beside VS Code, the browser editor and on a phone, and never
-  replaces or saves an open document.
+  replaces or saves an open document. It also works where no editor is
+  offered (VS Code chosen but not running, no editor origin): home and
+  absolute links stay links and open read-only, while workspace-relative
+  links stay plain code there. The text is rendered as a few text nodes
+  without wrapping (long lines scroll sideways) so a 1 MiB file of short
+  lines stays responsive; the linked lines are one marked span.
 - **Error codes**: 403 `file_not_readable` (EACCES/EPERM anywhere on the
   path), 404 `file_missing`, 415 `file_unsupported`, 413 `file_too_large`.
   The viewer tells "may not read" apart from "not found"; both are true for

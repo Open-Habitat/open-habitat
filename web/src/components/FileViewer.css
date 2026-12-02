@@ -16,29 +16,32 @@
   font-size: var(--ah-size-meta);
 }
 .ah-file-viewer-text {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
   min-height: 0;
-  margin: 0;
   overflow: auto;
   border: 1px solid var(--ah-line);
   border-radius: var(--ah-r-sm);
+}
+.ah-file-viewer-text > pre {
+  margin: 0;
+  padding-block: var(--ah-s2);
   font: var(--ah-size-ui) / 1.5 var(--ah-mono);
+  white-space: pre;
 }
-.ah-file-viewer-text > div {
-  display: grid;
-  grid-template-columns: 4.5em 1fr;
-}
-.ah-file-viewer-text > div > span:first-child {
-  padding-inline-end: var(--ah-s3);
+.ah-file-viewer-text > pre:first-child {
+  position: sticky;
+  left: 0;
+  padding-inline: var(--ah-s2) var(--ah-s3);
+  background: var(--ah-surface);
   color: var(--ah-muted);
   text-align: end;
   user-select: none;
 }
-.ah-file-viewer-text > div > span:last-child {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.ah-file-viewer-text > div[data-marked] {
+.ah-file-viewer-text mark {
   background: var(--ah-accent-soft);
+  color: inherit;
 }
 .ah-file-viewer > .ah-dialog > .ah-attachment-preview-note {
   align-self: start;

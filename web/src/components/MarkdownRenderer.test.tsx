@@ -156,6 +156,25 @@ describe("file links in rendered Markdown", () => {
     ).toEqual(expect.arrayContaining(["git add src/main.ts", "see the notes"]));
   });
 
+  it("keeps home and absolute links where no editor is offered, as read-only views", () => {
+    const open = vi.fn();
+    const { container } = render(
+      <FileLinkContext.Provider value={{ open, editor: false }}>
+        <MarkdownRenderer text="`src/main.ts:4` `~/attachments/report.txt:2` [conf](/etc/app.conf)" />
+      </FileLinkContext.Provider>,
+    );
+    const links = [...container.querySelectorAll(".ah-file-link")];
+    expect(links.map((a) => a.textContent)).toEqual([
+      "~/attachments/report.txt:2",
+      "conf",
+    ]);
+    for (const a of links) fireEvent.click(a);
+    expect(open.mock.calls.map(([ref]) => ref)).toEqual([
+      { path: "~/attachments/report.txt", line: 2, home: true },
+      { path: "/etc/app.conf", home: true },
+    ]);
+  });
+
   it("does not scan code blocks, URLs or traversal for file suffixes", () => {
     const open = vi.fn();
     const text =

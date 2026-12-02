@@ -145,7 +145,7 @@ function partRows(detail: ContextDetail): Row[] {
 function RowName({ row }: { row: Row }) {
   const links = useContext(FileLinkContext);
   const ref =
-    row.item?.kind === "file" && links
+    row.item?.kind === "file" && links && links.editor !== false
       ? parseFileRef(row.item.name, true)
       : null;
   const mono = row.item && row.item.kind !== "file";

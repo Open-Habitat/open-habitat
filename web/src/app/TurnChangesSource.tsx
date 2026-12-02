@@ -348,7 +348,9 @@ export function TurnChangesSource({
       end={end}
       interims={interims}
       onOpen={
-        links ? (path, line) => links.open({ path, line }, path) : undefined
+        links && links.editor !== false
+          ? (path, line) => links.open({ path, line }, path)
+          : undefined
       }
       unrecorded={read.unrecorded}
       unrecordedMore={read.unrecordedMore}

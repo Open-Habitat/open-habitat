@@ -195,4 +195,3 @@ func TestFileViewLeavesPermissionToTheKernel(t *testing.T) {
 		t.Fatalf("readable link: %d %#v", status, out)
 	}
 }
-

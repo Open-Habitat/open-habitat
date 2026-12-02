@@ -71,7 +71,7 @@ export function FileViewer({
   const value = loaded?.path === path ? loaded.value : undefined;
   const first = fileRef.line;
   const last = fileRef.end ?? fileRef.line;
-  const firstLine = useRef<HTMLDivElement>(null);
+  const firstLine = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (value?.kind === "text")
       firstLine.current?.scrollIntoView({ block: "center" });
@@ -108,31 +108,34 @@ export function FileViewer({
     );
   else if (value.kind === "image")
     body = <BlobImageViewer blob={value.blob} name={path} />;
-  else
+  else {
+    // A few text nodes, not elements per line: a 1 MiB file of short lines
+    // would otherwise be hundreds of thousands of rows. Lines do not wrap,
+    // so the numbers stay beside their lines.
+    const lines = value.lines;
+    const from = first && first <= lines.length ? first : undefined;
+    const to = from ? Math.min(last ?? from, lines.length) : undefined;
+    const numbers = lines.map((_, i) => i + 1).join("\n");
     body = (
-      <pre className="ah-file-viewer-text" data-testid="file-viewer-text">
-        {value.lines.map((line, i) => {
-          const n = i + 1;
-          const marked =
-            first !== undefined &&
-            last !== undefined &&
-            n >= first &&
-            n <= last;
-          return (
-            <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: a line's number is its identity.
-              key={i}
-              ref={n === first ? firstLine : undefined}
-              data-line={n}
-              data-marked={marked || undefined}
-            >
-              <span>{n}</span>
-              <span>{line}</span>
-            </div>
-          );
-        })}
-      </pre>
+      <div className="ah-file-viewer-text" data-testid="file-viewer-text">
+        <pre aria-hidden="true">{numbers}</pre>
+        {from && to ? (
+          <pre>
+            {lines
+              .slice(0, from - 1)
+              .map((l) => `${l}\n`)
+              .join("")}
+            <mark ref={firstLine} data-marked data-line={from}>
+              {lines.slice(from - 1, to).join("\n")}
+            </mark>
+            {to < lines.length ? `\n${lines.slice(to).join("\n")}` : ""}
+          </pre>
+        ) : (
+          <pre>{lines.join("\n")}</pre>
+        )}
+      </div>
     );
+  }
   return (
     <ModalOverlay
       className="ah-overlay"

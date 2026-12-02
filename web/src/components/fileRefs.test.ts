@@ -80,6 +80,16 @@ describe("file names with spaces and letters of any script", () => {
     });
     expect(parseLinkRef("/srv/../etc/a.conf")).toBeNull();
     expect(parseLinkRef("//srv/a.conf")).toBeNull();
+    // Without an extension only a Markdown destination below the home is a
+    // file; an absolute one may be the app's own address.
+    expect(parseLinkRef("~/.config/app/config:3", undefined, true)).toEqual({
+      path: "~/.config/app/config",
+      line: 3,
+      home: true,
+    });
+    expect(parseLinkRef("~/.config/app/config")).toBeNull();
+    expect(parseLinkRef("/help", undefined, true)).toBeNull();
+    expect(parseLinkRef("src/Makefile", undefined, true)).toBeNull();
     expect(parseLinkRef("~/src/web/a.ts and ~/src/web/b.ts")).toBeNull();
   });
 });

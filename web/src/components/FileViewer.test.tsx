@@ -36,11 +36,15 @@ describe("FileViewer", () => {
     expect(String(fetch.mock.calls[0][0])).toBe(
       `/api/v1/files/view?${new URLSearchParams({ path: "/srv/shared/notes.txt" })}`,
     );
-    const marked = [...text.querySelectorAll("[data-marked]")].map((l) =>
-      l.getAttribute("data-line"),
+    const marked = text.querySelectorAll("[data-marked]");
+    expect(marked).toHaveLength(1);
+    expect(marked[0].textContent).toBe("two\nthree");
+    expect(marked[0].getAttribute("data-line")).toBe("2");
+    expect(scrolled[0]).toBe(marked[0]);
+    // The file's text is shown unchanged around the mark.
+    expect(text.querySelector("pre:last-child")?.textContent).toBe(
+      "one\ntwo\nthree\nfour\n",
     );
-    expect(marked).toEqual(["2", "3"]);
-    expect(scrolled[0]?.getAttribute("data-line")).toBe("2");
   });
 
   it("tells an unreadable file from a missing one and shows no reply text", async () => {
