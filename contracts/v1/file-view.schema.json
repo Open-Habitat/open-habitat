@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/file-view.schema.json",
+  "title": "Read-only view of a file the person may read",
+  "description": "GET view/image under /api/v1/files/ takes exactly one query parameter, path: an absolute path or a path below the person's home written ~/..., UTF-8, at most 4096 bytes, with no empty, dot or dotdot component, no control character and no trailing slash. The person's daemon opens it under the person's own UID, so the kernel's permission check decides; it serves only a regular file outside pseudo-filesystems (proc, sysfs, debugfs and the like), never a directory, FIFO, socket or device. GET view answers viewResult: UTF-8 text without NUL, its BOM removed and CRLF/CR shown as LF, from a file of at most 1 MiB. GET image answers raw PNG/JPEG/GIF/WebP/AVIF bytes (not JSON), signature-checked, at most 32 MiB, with nosniff, sandbox CSP and no-store. Nothing is written. Errors: 400 invalid_request, 403 cross_user_denied/file_not_readable, 404 file_missing/file_unavailable, 409 file_changed, 413 file_too_large, 415 file_unsupported, 503 file_busy/file_io_failed. No-store.",
+  "$ref": "#/$defs/viewResult",
+  "$defs": {
+    "viewPath": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 4096,
+      "pattern": "^(/|~/)[^/]"
+    },
+    "viewResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "path", "content", "size_bytes"],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "path": {
+          "$ref": "#/$defs/viewPath"
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 1048576
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576
+        }
+      }
+    }
+  }
+}

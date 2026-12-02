@@ -30,6 +30,7 @@ func TestBrowserRoutesHTTP2(t *testing.T) {
 		{"POST", storageBreakdownPath, `{"measure":true}`, a.storageBreakdown},
 		{"POST", ownMachinesPath, `{"action":"connect"}`, a.ownMachines},
 		{"GET", editorFilesPrefix + "list?workspace_id=x&path=", "", a.editorFiles},
+		{"GET", fileViewPrefix + "view?path=%2Fetc%2Fhosts.conf", "", a.fileView},
 		{"GET", terminalsPath + "?workspace_id=" + "ws_" + strings.Repeat("a", 24), "", a.terminalList},
 		{"POST", terminalClosePath, "{}", a.terminalClose},
 		{"GET", "/api/v1/workspaces/git?workspace_id=" + "ws_" + strings.Repeat("a", 24), "", a.workspaceGit},

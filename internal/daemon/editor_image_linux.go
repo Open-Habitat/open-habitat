@@ -45,10 +45,18 @@ func editorImage(root int, path string, uid uint32) ([]byte, string, error) {
 	if before != after {
 		return nil, "", fileError(409, "file_changed")
 	}
+	if mime, ok := rasterImageType(raw); ok {
+		return raw, mime, nil
+	}
+	return nil, "", fileError(415, "file_unsupported")
+}
+
+// rasterImageType names the raster formats the browser shows as an image.
+func rasterImageType(raw []byte) (string, bool) {
 	mime := http.DetectContentType(raw)
 	switch mime {
 	case "image/png", "image/jpeg", "image/gif", "image/webp":
-		return raw, mime, nil
+		return mime, true
 	}
 	// AVIF's file-type box can name avif/avis as its major or compatible brand.
 	if len(raw) >= 16 && string(raw[4:8]) == "ftyp" {
@@ -59,10 +67,10 @@ func editorImage(root int, path string, uid uint32) ([]byte, string, error) {
 					continue
 				} // minor version, not a brand
 				if string(raw[i:i+4]) == "avif" || string(raw[i:i+4]) == "avis" {
-					return raw, "image/avif", nil
+					return "image/avif", true
 				}
 			}
 		}
 	}
-	return nil, "", fileError(415, "file_unsupported")
+	return "", false
 }

@@ -300,9 +300,9 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 	// daemon response must not leave a successful but truncated JSON document.
 	responseLimit := proxyBodyLimit
 	switch {
-	case r.URL.Path == editorFilesPrefix+"image":
+	case r.URL.Path == editorFilesPrefix+"image", r.URL.Path == fileViewPrefix+"image":
 		responseLimit = 32 << 20
-	case strings.HasPrefix(r.URL.Path, editorFilesPrefix):
+	case strings.HasPrefix(r.URL.Path, editorFilesPrefix), r.URL.Path == fileViewPrefix+"view":
 		responseLimit = 8 << 20
 	case r.URL.Path == integrationGiteaPath, r.URL.Path == integrationGitLabPath, r.URL.Path == integrationGitLabTokens:
 		responseLimit = giteaChangeLimit
@@ -325,7 +325,7 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 	if typ := res.Header.Get("Content-Type"); typ != "" {
 		w.Header().Set("Content-Type", typ)
 	}
-	if r.URL.Path == editorFilesPrefix+"image" {
+	if r.URL.Path == editorFilesPrefix+"image" || r.URL.Path == fileViewPrefix+"image" {
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	}
 	w.Header().Set("Cache-Control", "no-store")

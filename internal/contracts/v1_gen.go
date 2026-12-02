@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "df1bb2f36f8f72186859baff65b5ebf5d404beb9ee05d751da9fb145576fbe35"
+const V1SchemaFingerprint = "bc56415820632dbdfd796f3e57b39fcc85299405ff3af2da6969e48d0853093f"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -47,6 +47,7 @@ var V1SchemaFiles = []string{
 	"exchange.schema.json",
 	"experimental-features.schema.json",
 	"file-offer.schema.json",
+	"file-view.schema.json",
 	"first-route.schema.json",
 	"git-identity-update.schema.json",
 	"git-identity.schema.json",
@@ -174,6 +175,7 @@ type Event = json.RawMessage
 type Exchange = json.RawMessage
 type ExperimentalFeatures = json.RawMessage
 type FileOffer = json.RawMessage
+type FileView = json.RawMessage
 type FirstRoute = json.RawMessage
 type GitIdentityUpdate = json.RawMessage
 type GitIdentity = json.RawMessage
