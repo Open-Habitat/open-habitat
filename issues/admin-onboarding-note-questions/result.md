@@ -154,3 +154,101 @@ toteutusta.
    agentin luonnoksen henkilön Tallenna-painalluksesta?
 3. Onko keskustelu käyttöönoton viimeinen vaihe reitin kehyksessä, kuten
    prototyypissä, vai päättyykö käyttöönotto tavalliseen keskustelunäkymään?
+
+## Toteutus · 2.12.2026
+
+Toteutettu Jarin 29.11.2026 valitsema suunta (kierros 2, suunta 3 *Vapaa
+ohje*): ylläpitäjä kirjoittaa yhden vapaan ohjeen ja voi piilottaa
+Habitatin omia kysymyksiä, agentti kysyy keskustellen ja kirjoittaa lapun
+itse omilla työkaluillaan, eikä sivulla ole Tallenna-painiketta.
+
+- **Host:** käyttöönoton asetuksiin tuli `instructions {text, hidden}`.
+  `text` on pelkkää tekstiä, enintään 4000 merkkiä, ja rivinvaihto ja
+  sarkain sallitaan. Ohjausmerkit ja näkymättömät muotoilumerkit
+  hylätään (suunnanvaihdot, nollanleveät välilyönnit, tag-merkit), mutta
+  nollanleveät liitosmerkit sallitaan. `hidden` voi sisältää arvot
+  `language`, `style`, `ask` ja `own`, ja ne pidetään kysymysjärjestyksessä.
+  Selaimen PUT ja rootin ohjaussoketti validoivat samalla koodilla
+  (`invalid_instructions`). `GET /api/v1/onboarding/site` välittää osan
+  kirjautuneelle henkilölle esityksenä, eikä mikään daemon saa sitä.
+  Ennen tätä tallennettu tietue luetaan tyhjänä ohjeena.
+- **CLI-pariteetti:** `admin onboarding show/update` kantaa uuden osan, ja
+  dry-run nimeää muuttuneiksi kohdat `instructions.text` ja
+  `instructions.hidden`. Ohjauspyynnön raja nousi 8192 tavusta 32768
+  tavuun, jotta pisinkin ohje mahtuu. Operaattorin taito ja
+  asetuspariteetin inventaario on päivitetty.
+- **Henkilö:** käyttöönoton viimeinen vaihe ja Asetukset › Tili › Ohjeet
+  agentille › *Kirjoita agentin kanssa* näyttävät koko ohjeen, jonka
+  agentti saa. Siinä ovat Habitatin kehys, näkyvät Habitatin kysymykset ja
+  ylläpitäjän teksti omana otsikkonaan. *Aloita keskustelu* avaa uuden
+  keskustelun, jonka kentässä ohje odottaa lähettämättömänä. Vanha
+  käsikirjoitettu kysymyslomake ja sen tekstit on poistettu.
+- **Ylläpitäjä:** Asetukset › Käyttöönotto -reitille tuli viimeiseksi
+  riviksi *Ohjeet agentille*. Paneelissa on Habitatin kysymykset
+  Piilota/Näytä-painikkeineen ja vapaa ohje, joka tallentuu, kun
+  kirjoittaminen pysähtyy. *Agentin saama ohje* näyttää kootun tekstin, ja
+  esikatselun viimeinen vaihe näyttää henkilön näkymän.
+- **Arkkitehtuuri:** ADR 0030 on täydennetty kohdalla *The site's note
+  instruction*, jossa ovat auktoriteettimuutos ja hylätyt vaihtoehdot.
+  `internal/AGENTS.md` kertoo säännön: ohje on vain esitystä, eikä se
+  koskaan muutu pysyväksi kehotteeksi tai kotihakemistoon kirjoitettavaksi
+  tiedostoksi. Kierrosten 1 ja 2 prototyyppihakemistot on poistettu, koska
+  valittu suunta on toteutettu (`scripts/from-history.sh` palauttaa ne).
+
+### Tarkistukset
+
+- Go: `./internal/gateway` ja `./internal/cli` läpi, ja sopimusten
+  tarkistus läpi.
+- Web: `test-focused.sh --area web` läpi (2432 testiä).
+- Selain: `agent-instructions.spec.ts` ja `site-onboarding.spec.ts` läpi
+  myös `--repeat-each 3` -ajona (24/24), ja `site-ai-key`,
+  `onboarding-route-map` ja `first-use-ux` läpi.
+- Katselmointi: `/llm-review` (etsijä gpt-6-astra, varmentaja
+  claude-fable-5-2) ja `/assess-findings`. Kolme FIX-löydöstä on korjattu:
+  näkymättömät muotoilumerkit, käyttöönottotekstin viivästetty tallennus
+  epäonnistuneen tallennuksen jälkeen ja aiempi skeemavirhe, jossa
+  integraatioiden `maxItems` oli 6 vaikka palveluntarjoajia on 7. Yksi
+  harvinainen löydös (keskustelupyynnön sidonta istuntoon ennen ensimmäistä
+  snapshotia) on korjattu samalla, vaikka se luokiteltiin DROP-löydökseksi.
+- Kuvakaappauksia ei otettu. Agentin todellista käyttäytymistä kehyksen
+  mukaan ei voi todentaa synteettisesti.
+
+### Päätökset myöhempään arviointiin
+
+- **Toteutettu suunta:** workerin tehtävänanto pyysi issuen alkuperäistä
+  ehdotusta, eli rakenteisia kysymyksiä, joiden vastaukset sivu
+  tallentaa. Issuen 29.11. päätökset kumosivat sen, ja conductor päätti
+  kysyttäessä, että toteutetaan Jarin 29.11. suunta.
+- **Missä keskustelu käydään:** keskustelu käydään tavallisessa
+  keskustelunäkymässä eikä käyttöönoton kehyksessä (kierroksen 2 avoin
+  kysymys 3). Vaihtoehto olisi upottaa keskustelu reitin viimeiseen
+  vaiheeseen. Valitsin tavallisen näkymän, koska se käyttää natiivia
+  keskustelua sellaisenaan eikä vaadi toista keskustelukäyttöliittymää.
+  Keskustelu jää henkilön keskusteluihin.
+- **Ohje kenttään lähettämättömänä:** vaihtoehto olisi lähettää ohje
+  automaattisesti ensimmäisenä viestinä. Valitsin lähettämättömän, jotta
+  mikään sivustolta tullut ei päädy agentille ennen kuin henkilö itse
+  lähettää sen. Hinta on yksi painallus lisää.
+- **Työtila:** keskustelu avataan ensimmäiseen levyllä olevaan työtilaan,
+  ja näkyvä työtila on etusijalla. Käyttöönoton jälkeen pyyntö odottaa
+  enintään 10 minuuttia (kloonit voivat olla kesken). Jos henkilö siirtyy
+  muualle tai istunto vaihtuu, pyyntö raukeaa, ja Asetukset tarjoaa saman
+  keskustelun milloin tahansa. Vaihtoehto olisi kysyä työtilaa tai luoda
+  sellainen. Ilman työtilaa Asetusten aloituspainike on pois käytöstä ja
+  kertoo syyn.
+- **Asetusten polku:** myös *Kirjoita agentin kanssa* käyttää keskustelua,
+  ja käsikirjoitettu lomake poistettiin kokonaan, jotta polkuja on yksi
+  eikä kaksi. Muokkain ja daemonin compare-and-swap-tallennus ovat
+  ennallaan.
+- **Kieli:** kehys ja Habitatin kysymykset ovat henkilön käyttöliittymän
+  kielellä, ja vastauskieleksi ehdotetaan arvattua kieltä. Ylläpitäjän
+  teksti välitetään sellaisenaan otsikon alla, joka kertoo sen tulevan
+  ylläpitäjältä.
+- **Pakollinen kenttä kokonaiskirjoituksessa:** `instructions` vaaditaan
+  PUTissa ja CLI:n päivityksessä, joten vanha dokumentti ilman sitä
+  hylätään (`invalid_document`) eikä se pyyhi ohjetta hiljaa.
+- **Ei uutta lippua:** `agent-instructions` ei ole enää kokeellinen
+  (se on vakiintunut), joten ominaisuus ei ole minkään lipun takana.
+- **Rajat:** ohjeen enimmäispituus on 4000 merkkiä. Raja on valittu niin,
+  että muutaman kappaleen perehdytys mahtuu ja pahimman tapauksen
+  JSON-muoto mahtuu yhteen ohjauspyyntöön.

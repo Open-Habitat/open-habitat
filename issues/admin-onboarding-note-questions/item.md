@@ -1,8 +1,8 @@
 ---
 created: 2026-11-21
-updated: 2026-11-29
+updated: 2026-12-02
 type: feature
-status: open
+status: testing
 priority: normal
 provenance: other
 provenance_detail: worker proposal answering the maintainer's question in new-user-agent-instructions-template
