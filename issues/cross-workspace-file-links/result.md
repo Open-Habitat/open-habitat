@@ -92,8 +92,8 @@ one such file in the conversation's workspace and one in another.
 - **Absolute paths anywhere link**, in backticks, prose and Markdown
   destinations, when they read as a file (an extension, optionally a line).
   Only a Markdown destination below the home may lack an extension
-  (`[profile](~/.profile)`); an absolute one without an extension stays the
-  app's own address (`[help](/help)` keeps navigating), so `/etc/hosts`
+  (a profile link targeting `~/.profile`); an absolute one without an extension stays the
+  app's own address (a help link targeting `/help` keeps navigating), so `/etc/hosts`
   cannot be linked. Alternative: link every rooted destination; rejected
   because same-origin app links in replies are kept on purpose.
   So an absolute URL path in prose such as `/docs/index.html` also links and
