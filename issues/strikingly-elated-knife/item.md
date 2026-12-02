@@ -2,7 +2,7 @@
 created: 2026-11-24
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: release driver clean gate
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: gate-flakes
 lane_seq: 2
 preparation: ready
+closed: 2026-12-02
 ---
 
 # Browser terminal spec fails when the gate runs from inside tmux (caller's TMUX leaks in)

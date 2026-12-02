@@ -92,6 +92,10 @@ export function createHostTest(
               BROWSER_HOST_PORT: String(port),
               BROWSER_HOST_MARKER: marker,
               ...extraEnv,
+              // Synthetic shells must address their own tmux server, never
+              // inherit the terminal identity of the shell running the tests.
+              TMUX: undefined,
+              TMUX_PANE: undefined,
               OH_REPLY_SEED: replySeed,
             },
             stdio: ["ignore", "pipe", "pipe"],

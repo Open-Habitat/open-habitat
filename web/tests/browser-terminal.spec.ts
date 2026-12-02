@@ -10,7 +10,13 @@ import { createHostTest, expect, type Page } from "./worker-host";
 // the browser to open. Synthetic host-backed evidence, not a live host.
 const shots = process.env.OH_TERMINAL_SHOTS;
 // Captures use the synthetic lab so its guarded offline snapshot is available.
-const test = createHostTest(false, shots ? { BROWSER_HOST_LAB: "1" } : {});
+const test = createHostTest(false, {
+  ...(shots ? { BROWSER_HOST_LAB: "1" } : {}),
+  // Deliberately poison inherited identity: the host fixture must discard it
+  // so shell commands such as `tmux set mouse off` reach this test's server.
+  TMUX: "/nonexistent/synthetic-caller,1234,0",
+  TMUX_PANE: "%987",
+});
 test.use({
   baseURL: hostOrigin,
   ignoreHTTPSErrors: true,
