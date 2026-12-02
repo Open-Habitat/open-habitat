@@ -1,0 +1,25 @@
+---
+created: 2026-12-02
+updated: 2026-12-02
+type: feature
+reporter: jari
+status: open
+priority: normal
+preparation: ready
+provenance: chat
+lane: cross-workspace-links
+lane_seq: 1
+---
+
+# File links into another workspace open in the file browser
+
+## Description
+
+Jari (2.12.2026): file links that point into another workspace (another repository under `~/src`) do not open; today only workspace-relative paths of the conversation's own workspace open in the file browser, and the agent guide tells agents to name a sibling workspace in words instead (`internal/daemon/host-context.md`). Jari wants the file browser to be able to open any of the person's files, and the agent to put a real link to them, whichever repository they are in.
+
+## Acceptance Criteria
+
+- [ ] A file reference in an agent message that names a file in another workspace of the same person (absolute path, `~/src/<workspace>/…`, or a workspace-qualified form) opens that file in the file browser, with line ranges like workspace-relative references.
+- [ ] Which of the person's files may open this way, and what happens to a path the person cannot read or that lies outside what the file browser serves, is decided and recorded (no other person's files; no new authority).
+- [ ] The agent guide says how to link a file anywhere, replacing "named in words".
+- [ ] Specs cover a cross-workspace link and a refused path.
