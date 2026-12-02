@@ -67,30 +67,6 @@
 .rk-dialog h2 {
   margin: 0;
 }
-.rk-warn {
-  display: flex;
-  gap: var(--ah-s3);
-  align-items: flex-start;
-  padding: var(--ah-s3);
-  border: 1px solid var(--ah-err-line);
-  border-radius: var(--ah-r-md);
-  background: var(--ah-err-soft);
-  color: var(--ah-ink);
-}
-.rk-warn > svg {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin-top: 2px;
-  color: var(--ah-err);
-}
-.rk-warn p {
-  margin: 0;
-  line-height: 1.45;
-}
-.rk-warn p + p {
-  margin-top: var(--ah-s2);
-}
 .rk-note {
   margin: 0;
   color: var(--ah-ink-2);

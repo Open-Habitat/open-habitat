@@ -1,5 +1,6 @@
 import { useText } from "../i18n";
 import { operationsText } from "../text/operations";
+import { Callout } from "./Callout";
 import { ExternalLink } from "./ControlElements";
 import { Button } from "./Primitives";
 import { InlineNotice, StatusMark } from "./Status";
@@ -161,12 +162,14 @@ export function FormErrorSummary({
 }) {
   const txt = useText(operationsText);
   return (
-    <section
-      aria-labelledby="form-errors"
+    <Callout
+      tone="danger"
       className="ah-error-summary"
+      heading="h2"
+      titleId="form-errors"
+      title={heading ?? txt.fix}
       tabIndex={-1}
     >
-      <h2 id="form-errors">{heading ?? txt.fix}</h2>
       <ul>
         {errors.map((error) => (
           <li key={error.fieldId}>
@@ -176,6 +179,6 @@ export function FormErrorSummary({
           </li>
         ))}
       </ul>
-    </section>
+    </Callout>
   );
 }

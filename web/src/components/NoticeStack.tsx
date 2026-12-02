@@ -28,9 +28,10 @@ type Entry = {
 };
 const priority: Record<WarningTone, number> = {
   danger: 0,
-  neutral: 1,
-  progress: 2,
-  success: 3,
+  warning: 1,
+  neutral: 2,
+  progress: 3,
+  success: 4,
 };
 
 function createNotices() {

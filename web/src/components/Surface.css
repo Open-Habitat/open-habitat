@@ -1,0 +1,55 @@
+/* Surface: the one card box (design.md, Pinnat ja huomautukset). A view
+   picks a level, a padding and a state; it does not set the box's
+   background, border, corner, padding or shadow itself. */
+.ah-surface {
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-lg);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+}
+.ah-surface[data-size="small"] {
+  border-radius: var(--ah-r-md);
+}
+/* Inside another surface: one sunken fill with a quiet line. */
+.ah-surface[data-level="sunken"] {
+  border-color: var(--ah-line-soft);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-sunken);
+}
+/* Over other content: the boundary line and the float shadow. */
+.ah-surface[data-level="floating"] {
+  border-color: var(--ah-line-strong);
+  box-shadow: var(--ah-shadow-float);
+}
+.ah-surface[data-pad="card"] {
+  padding: var(--ah-s4) var(--ah-s5);
+}
+.ah-surface[data-pad="row"] {
+  padding: var(--ah-s2) var(--ah-s3);
+}
+.ah-surface[data-pad="none"] {
+  padding: 0;
+}
+.ah-surface[data-divided] {
+  overflow: hidden;
+}
+.ah-surface[data-divided] > * + * {
+  border-top: 1px solid var(--ah-line-soft);
+}
+/* States: a boundary line, never a stripe down one side. Attention is the
+   line alone; the mark and the words inside say why. */
+.ah-surface[data-state="attention"] {
+  border-color: var(--ah-accent-line);
+}
+.ah-surface[data-state="selected"] {
+  border-color: var(--ah-accent-line);
+  background: var(--ah-accent-soft);
+}
+/* Waiting for the person's decision, or not yet known: dashed, as the
+   waiting bubble and the uncertain send are. */
+.ah-surface[data-state="pending"] {
+  border-style: dashed;
+  border-color: var(--ah-accent-line);
+}

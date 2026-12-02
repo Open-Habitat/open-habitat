@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Icon, type IconName } from "./Icon";
+import { Callout, type CalloutTone } from "./Callout";
+import type { IconName } from "./Icon";
 import { type NoticeLifetime, NoticePlacement } from "./NoticeStack";
 import "./WarningBanner.css";
 
@@ -10,14 +11,25 @@ import "./WarningBanner.css";
  *
  * - progress: the host is trying by itself; nothing is asked.
  * - neutral: something does not work, and it is not urgent or not yours.
+ * - warning: something is going wrong or needs acting on soon, but still
+ *   works (an expiring key, a quota nearly used).
  * - danger: something you rely on is broken until you act.
- * - success: a fault just went away. */
-export type WarningTone = "progress" | "neutral" | "danger" | "success";
+ * - success: a fault just went away.
+ *
+ * The box is the shared Callout; the tone maps onto its tones. */
+export type WarningTone =
+  | "progress"
+  | "neutral"
+  | "warning"
+  | "danger"
+  | "success";
 
-const icons: Record<Exclude<WarningTone, "progress">, IconName> = {
-  neutral: "info",
-  danger: "warning",
-  success: "check",
+const tones: Record<WarningTone, CalloutTone> = {
+  progress: "neutral",
+  neutral: "neutral",
+  warning: "warning",
+  danger: "danger",
+  success: "ok",
 };
 
 export function WarningBanner({
@@ -89,33 +101,27 @@ export function WarningBannerView({
   placement = "inline",
 }: WarningBannerProps) {
   return (
-    <div
+    <Callout
       data-testid={testId}
       data-state={state}
       data-reason={reason}
-      data-tone={tone}
-      className={`ah-warning ah-warning-${tone} ah-warning-${placement}${title ? "" : " ah-warning-line"}`}
-      role={tone === "danger" ? "alert" : "status"}
+      tone={tones[tone]}
+      className={`ah-warning ah-warning-${tone} ah-warning-${placement}`}
+      title={title}
+      icon={icon}
+      mark={
+        tone === "progress" ? <span className="ah-warning-spin" /> : undefined
+      }
+      action={actions}
     >
-      <span className="ah-warning-mark" aria-hidden="true">
-        {tone === "progress" ? (
-          <span className="ah-warning-spin" />
-        ) : (
-          <Icon name={icon ?? icons[tone]} width={14} height={14} />
-        )}
-      </span>
-      <div className="ah-warning-body">
-        {title ? <strong>{title}</strong> : null}
-        {children && short ? (
-          <p>
-            <span className="ah-warning-wide">{children}</span>
-            <span className="ah-warning-narrow">{short}</span>
-          </p>
-        ) : children ? (
-          <div className="ah-warning-content">{children}</div>
-        ) : null}
-      </div>
-      {actions ? <div className="ah-warning-actions">{actions}</div> : null}
-    </div>
+      {children && short ? (
+        <p>
+          <span className="ah-warning-wide">{children}</span>
+          <span className="ah-warning-narrow">{short}</span>
+        </p>
+      ) : (
+        children
+      )}
+    </Callout>
   );
 }

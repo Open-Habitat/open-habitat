@@ -8,6 +8,7 @@ import {
 import type { RiskyAllowance, RiskyFeatureId } from "../app/accountPreferences";
 import { formatDate, useText } from "../i18n";
 import { riskyFeaturesText } from "../text/riskyFeatures";
+import { Callout } from "./Callout";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import "./RiskyFeatures.css";
@@ -42,15 +43,15 @@ function AllowDialog({
           role="alertdialog"
         >
           <Heading slot="title">{f.ask}</Heading>
-          <div className="rk-warn" data-testid="risky-allow-warning">
-            <Icon name="warning" />
-            <div>
-              <p>
-                <b>{t.whenOn}</b> {f.desc}
-              </p>
-              <p>{f.allows}</p>
-            </div>
-          </div>
+          <Callout
+            tone="warning"
+            role="note"
+            data-testid="risky-allow-warning"
+            title={t.whenOn}
+          >
+            <p>{f.desc}</p>
+            <p>{f.allows}</p>
+          </Callout>
           <p className="rk-note">
             <b>{t.neverLabel}</b> {f.never}
           </p>

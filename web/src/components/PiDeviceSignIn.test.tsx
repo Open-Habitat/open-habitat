@@ -152,9 +152,9 @@ describe("Pi device sign-in presentation", () => {
     for (const phase of ["interrupted", "unavailable"] as const) {
       view.rerender(<PiDeviceSignIn view={{ phase }} onRefresh={refresh} />);
       expect(view.getAllByRole("heading")).toBeTruthy();
-      expect(view.container.querySelector("aside")?.className).toContain(
-        "danger",
-      );
+      expect(
+        view.container.querySelector<HTMLElement>(".ah-notice")?.dataset.tone,
+      ).toBe("danger");
       expect(view.queryByTestId("pi-attempt-start")).toBeNull();
       await user.click(view.getByRole("button"));
     }

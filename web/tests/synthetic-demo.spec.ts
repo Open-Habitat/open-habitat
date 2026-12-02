@@ -77,7 +77,7 @@ test("synthetic login error is visually distinct and never echoes query detail",
   );
   await expect(page.getByTestId("login-heading")).toBeVisible();
   await expect(page.locator('[data-testid="login-error"]')).toBeVisible();
-  await expect(page.locator(".ah-notice.ah-tone-danger")).toBeVisible();
+  await expect(page.locator('.ah-notice[data-tone="danger"]')).toBeVisible();
   await expect(page.locator("body")).not.toContainText(/unsafe|script/);
   await page.screenshot({
     path: "test-results/evidence/demo-login-error.png",

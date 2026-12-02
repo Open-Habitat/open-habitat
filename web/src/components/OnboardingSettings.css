@@ -48,18 +48,6 @@
 .ob-list-lbl {
   margin-top: var(--ah-s4);
 }
-.ob-notice {
-  margin: 0;
-  padding: var(--ah-s3);
-  background: var(--ah-accent-soft);
-  border: 1px solid var(--ah-accent-line);
-  border-radius: var(--ah-r-md);
-  font-size: var(--ah-size-meta);
-}
-.ob-notice-error {
-  background: var(--ah-err-soft);
-  border-color: var(--ah-err-line);
-}
 
 /* The route list */
 .ob-listcol {
@@ -290,14 +278,6 @@
 }
 .ob-save-state[data-state="saved"] {
   color: var(--ah-ok);
-}
-.ob-notice-error {
-  display: grid;
-  justify-items: start;
-  gap: var(--ah-s2);
-}
-.ob-notice-error > p {
-  margin: 0;
 }
 
 /* The default-repository finder dialog: the list scrolls, the footer with

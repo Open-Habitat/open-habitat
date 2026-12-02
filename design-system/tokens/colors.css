@@ -71,6 +71,10 @@
   --ah-ok-soft: #e4f3f5;
   /* Sinun vuorosi: the state mark for a question or an unread reply. */
   --ah-turn: #a86400;
+  /* The warning tone's soft fill (Callout warning, WarningBanner warning):
+     the same step up from the card as the other soft fills. On it the
+     heading is --ah-ink; --ah-turn stays a mark (4.1:1 here). */
+  --ah-turn-soft: #faf0dc;
   --ah-err: #a3412b;
   --ah-err-soft: #fdf1ee;
   --ah-err-line: #bf7565;
@@ -146,6 +150,7 @@
   --ah-ok: #86dba6;
   --ah-ok-soft: #14261c;
   --ah-turn: #e8b450;
+  --ah-turn-soft: #2a2110;
   --ah-err: #ff8370;
   --ah-err-soft: #3a1814;
   --ah-err-line: #b0503f;
@@ -224,6 +229,7 @@
   --ah-ok: #7dffb0;
   --ah-ok-soft: #06240f;
   --ah-turn: #ffd34d;
+  --ah-turn-soft: #2a2000;
   --ah-err: #ffa08a;
   --ah-err-soft: #300c05;
   --ah-err-line: #ffa08a;

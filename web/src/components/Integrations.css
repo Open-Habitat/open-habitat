@@ -111,31 +111,19 @@
   width: 28px;
   height: 28px;
 }
-/* The warning about agents. There is no warning tone token; the error-tone
-   border on the sunken surface marks it. */
-.ig-warn,
+/* A state line inside a card: a status row, not a Callout (the warning about
+   agents is the shared Callout). */
 .ig-notice {
   display: flex;
   gap: 10px;
   margin: 0;
   padding: 10px 12px;
-  border: 1px solid var(--ah-err-line);
+  border: 1px solid var(--ah-line);
   border-radius: var(--ah-r-md);
   background: var(--ah-sunken);
   color: var(--ah-ink-2);
   font-size: var(--ah-size-meta);
   line-height: 1.5;
-}
-.ig-notice {
-  border-color: var(--ah-line);
-}
-.ig-warn strong {
-  color: var(--ah-ink);
-  font-weight: 600;
-}
-.ig-warn ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
 }
 /* The grant in the provider's own names: a quiet list for checking. */
 .ig-grant {
@@ -667,13 +655,6 @@
 .ig-ic svg {
   width: 15px;
   height: 15px;
-}
-.ig-warn svg {
-  flex: none;
-  width: 17px;
-  height: 17px;
-  margin-top: 1px;
-  color: var(--ah-err);
 }
 .ig-notice svg {
   flex: none;

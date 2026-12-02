@@ -65,7 +65,7 @@ test("@workspace-slice unknown mapping is denied before session", async ({
     .click();
   await page.getByRole("link").and(page.locator('a[href*="code=99"]')).click();
   await expect(page).toHaveURL(/auth_error=identity_mapping_denied$/);
-  await expect(page.locator(".ah-notice.ah-tone-danger")).toBeVisible();
+  await expect(page.locator('.ah-notice[data-tone="danger"]')).toBeVisible();
   expect((await page.request.get("/api/v1/snapshot")).status()).toBe(401);
 });
 test("@workspace-slice missing GitHub email can be supplied without changing the person", async ({
@@ -154,7 +154,7 @@ test("@workspace-slice untrusted auth error stays generic and retryable", async 
   page,
 }) => {
   await page.goto("/workspaces?auth_error=%3Cscript%3Esteal%3C%2Fscript%3E");
-  await expect(page.locator(".ah-notice.ah-tone-danger")).toBeVisible();
+  await expect(page.locator('.ah-notice[data-tone="danger"]')).toBeVisible();
   await expect(page.locator("body")).not.toContainText(/steal|script/);
   await expect(
     page.getByRole("button").and(page.getByTestId("github-sign-in")),
@@ -176,7 +176,7 @@ test("@workspace-slice callback errors never claim a session and preserve safe d
   await expect(page).toHaveURL(
     /\/workspaces\?auth_error=native_adapter_error$/,
   );
-  await expect(page.locator(".ah-notice.ah-tone-danger")).toBeVisible();
+  await expect(page.locator('.ah-notice[data-tone="danger"]')).toBeVisible();
   await expect((await page.request.get("/auth/session")).status()).toBe(401);
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto("/workspaces/ws_abcdefgh");

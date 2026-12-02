@@ -7,6 +7,7 @@ import {
   ModalOverlay,
   Radio,
 } from "react-aria-components";
+import { Callout } from "./Callout";
 import "./Integrations.css";
 import type { GiteaCheck, GiteaConnection } from "../app/gitea";
 import type { GitLabAPI, GitLabConnection } from "../app/gitlab";
@@ -401,17 +402,21 @@ export function LetterMark({
  * and what the grant, the only real limit, does not prevent. */
 export function GrantLimits() {
   return (
-    <div className="ig-warn" role="note" data-testid="integration-limits">
-      <Icon name="shield" />
-      <div>
-        <strong>{txt.limitsLead}</strong> {txt.limitsBody}
-        <ul>
-          <li>{txt.limitHome}</li>
-          <li>{txt.limitTell}</li>
-          <li>{txt.limitModes}</li>
-        </ul>
-      </div>
-    </div>
+    <Callout
+      tone="warning"
+      icon="shield"
+      role="note"
+      className="ig-warn"
+      data-testid="integration-limits"
+      title={txt.limitsLead}
+    >
+      <p>{txt.limitsBody}</p>
+      <ul>
+        <li>{txt.limitHome}</li>
+        <li>{txt.limitTell}</li>
+        <li>{txt.limitModes}</li>
+      </ul>
+    </Callout>
   );
 }
 
@@ -465,12 +470,15 @@ function GrantList({ grant }: { grant: Grant }) {
 /** The agent-exposure warning: it informs, it is not a permission system. */
 export function AgentWarning() {
   return (
-    <div className="ig-warn" role="note">
-      <Icon name="shield" />
-      <div>
-        <strong>{txt.warnLead}</strong> {txt.warnBody}
-      </div>
-    </div>
+    <Callout
+      tone="warning"
+      icon="shield"
+      role="note"
+      className="ig-warn"
+      title={txt.warnLead}
+    >
+      <p>{txt.warnBody}</p>
+    </Callout>
   );
 }
 

@@ -26,7 +26,7 @@
 }
 .ah-notice-stack
   .ah-warning.ah-warning-inline
-  .ah-warning-actions
+  .ah-callout-action
   > [data-testid="attachment-refusal-dismiss"] {
   flex: none;
   margin-inline-start: auto;

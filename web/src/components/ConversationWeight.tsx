@@ -39,8 +39,7 @@ export function ConversationWeight({
     <WarningBanner
       data-testid="conversation-weight"
       data-state={weight}
-      tone="neutral"
-      icon="warning"
+      tone="warning"
       title={heavy ? t.heavyTitle : t.nearTitle}
       short={heavy ? t.heavyShort(size) : t.nearShort(size)}
       actions={

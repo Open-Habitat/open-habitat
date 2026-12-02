@@ -123,7 +123,7 @@ it("says there is room once a stop freed a place", () => {
   const notice = screen.getByTestId("creation-problem");
   expect(notice.dataset.state).toBe("room");
   expect(notice.getAttribute("role")).toBe("status");
-  expect(notice.dataset.tone).toBe("success");
+  expect(notice.dataset.tone).toBe("ok");
   expect(notice.textContent).toContain("Tilaa on nyt");
   expect(notice.textContent).toContain(
     "2 keskustelua työskentelee; rajasi on 3.",

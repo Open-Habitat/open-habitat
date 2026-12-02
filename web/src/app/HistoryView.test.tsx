@@ -463,7 +463,7 @@ it.each([false, true])(
     if (fails) {
       await waitFor(() =>
         expect(
-          interim?.querySelector(".ah-notice.ah-tone-warning"),
+          interim?.querySelector('.ah-notice[data-tone="warning"]'),
         ).toBeTruthy(),
       );
       expect(
@@ -512,7 +512,9 @@ it("rejects a mismatched block response without replacing the visible prefix", a
   );
   fireEvent.click(screen.getByTestId("history-block-load"));
   await waitFor(() =>
-    expect(document.querySelector(".ah-notice.ah-tone-warning")).toBeTruthy(),
+    expect(
+      document.querySelector('.ah-notice[data-tone="warning"]'),
+    ).toBeTruthy(),
   );
   expect(screen.getByText("prefix")).toBeTruthy();
   expect(screen.queryByText("wrong")).toBeNull();

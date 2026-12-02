@@ -47,7 +47,7 @@ test("@a11y login error stays aligned with the login card on desktop and phone",
     await aligned(page, "login-error");
     // Shell/login states have full-page scans elsewhere; this case owns the error notice.
     expect(
-      (await new AxeBuilder({ page }).include("aside.ah-notice").analyze())
+      (await new AxeBuilder({ page }).include(".ah-notice").analyze())
         .violations,
     ).toEqual([]);
   }
@@ -72,7 +72,7 @@ test("@a11y failed session check offers reload under the repository card", async
     // The chooser's ordinary state is scanned in shell-accessibility; audit
     // the failed-session notice and its reload control, not the whole catalog.
     expect(
-      (await new AxeBuilder({ page }).include("aside.ah-notice").analyze())
+      (await new AxeBuilder({ page }).include(".ah-notice").analyze())
         .violations,
     ).toEqual([]);
     await page.unrouteAll();

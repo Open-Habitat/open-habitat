@@ -1,0 +1,111 @@
+/* Callout: the one notice box among content (design.md, Pinnat ja
+   huomautukset). The tone is the soft fill, the 1 px boundary line and the
+   round mark; there is no side stripe. The text is ink-2 in every tone: the
+   tone is told by the box and the mark, so the words stay readable. */
+.ah-callout {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ah-s2) var(--ah-s3);
+  min-width: 0;
+  padding: var(--ah-s3) var(--ah-s4);
+  border: 1px solid var(--ah-line-strong);
+  border-radius: var(--ah-r-md);
+  background: var(--ah-surface-2);
+  color: var(--ah-ink-2);
+  font-size: var(--ah-size-ui);
+  line-height: var(--ah-lh-ui);
+}
+.ah-callout-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--ah-r-pill);
+  background: var(--ah-surface);
+  color: var(--ah-muted);
+}
+.ah-callout-body {
+  flex: 1 1 16rem;
+  min-width: 0;
+  /* The mark is 24 px; the first line sits on its centre. */
+  padding-block: 2px;
+  overflow-wrap: anywhere;
+}
+.ah-callout-title {
+  display: block;
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  color: var(--ah-ink);
+  font-weight: 600;
+}
+.ah-callout-text > p,
+.ah-callout-text > ul,
+.ah-callout-text > ol {
+  margin: 0;
+}
+.ah-callout-text > ul,
+.ah-callout-text > ol {
+  padding-inline-start: 1.2em;
+}
+.ah-callout-text > * + * {
+  margin-top: var(--ah-s1);
+}
+.ah-callout-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2);
+  margin-inline-start: auto;
+}
+/* A one-line notice stays one row. */
+.ah-callout[data-line] {
+  align-items: center;
+}
+.ah-callout[data-line] .ah-callout-body {
+  padding-block: 0;
+}
+
+.ah-callout[data-tone="info"] {
+  border-color: var(--ah-accent-line);
+  background: var(--ah-accent-soft);
+}
+.ah-callout[data-tone="info"] .ah-callout-mark {
+  color: var(--ah-accent-ink);
+}
+.ah-callout[data-tone="ok"] {
+  border-color: var(--ah-ok-line);
+  background: var(--ah-ok-soft);
+}
+.ah-callout[data-tone="ok"] .ah-callout-mark {
+  color: var(--ah-ok);
+}
+.ah-callout[data-tone="warning"] {
+  border-color: var(--ah-turn-line);
+  background: var(--ah-turn-soft);
+}
+.ah-callout[data-tone="warning"] .ah-callout-mark {
+  color: var(--ah-turn);
+}
+.ah-callout[data-tone="danger"] {
+  border-color: var(--ah-err-line);
+  background: var(--ah-err-soft);
+}
+.ah-callout[data-tone="danger"] .ah-callout-mark,
+.ah-callout[data-tone="danger"] .ah-callout-title {
+  color: var(--ah-err);
+}
+
+/* Phone width: the action takes the whole row under the text. */
+@media (max-width: 800px) {
+  .ah-callout:not([data-line]) .ah-callout-action {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+  .ah-callout:not([data-line]) .ah-callout-action > * {
+    flex: 1 1 auto;
+  }
+}

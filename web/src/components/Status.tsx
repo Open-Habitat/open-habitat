@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { liveText } from "../i18n";
 import { statusText } from "../text/status";
+import { Callout, type CalloutTone } from "./Callout";
 import { HabitatMark, type MarkState } from "./HabitatMark";
 import { Icon } from "./Icon";
 import { Button } from "./Primitives";
@@ -136,6 +137,15 @@ function Problem({ problem }: { problem?: ProblemView }) {
     </div>
   ) : null;
 }
+const calloutTone: Record<Tone, CalloutTone> = {
+  neutral: "neutral",
+  info: "info",
+  success: "ok",
+  warning: "warning",
+  danger: "danger",
+};
+/** A notice among content, with its actions as one `Action` model: the
+ * shared Callout, which draws the box, the mark and the action. */
 export function InlineNotice({
   "data-state": state,
   "data-testid": testId,
@@ -154,30 +164,31 @@ export function InlineNotice({
   actions?: Action[];
 }) {
   return (
-    <aside
+    <Callout
       data-state={state}
       data-testid={testId}
-      className={`ah-notice ah-tone-${tone}`}
+      className="ah-notice"
+      tone={calloutTone[tone]}
+      title={title}
+      action={
+        actions.length
+          ? actions.map((action) => (
+              <Button
+                size="row"
+                data-testid={action.testId ?? "notice-action"}
+                key={action.label}
+                label={action.label}
+                variant="secondary"
+                availability={action.availability}
+                onPress={action.onPress}
+              />
+            ))
+          : undefined
+      }
     >
-      <strong>{title}</strong>
       {description ? <p>{description}</p> : null}
-      <Problem problem={problem} />
-      {actions.length ? (
-        <div className="ah-actions">
-          {actions.map((action) => (
-            <Button
-              size="row"
-              data-testid={action.testId ?? "notice-action"}
-              key={action.label}
-              label={action.label}
-              variant="secondary"
-              availability={action.availability}
-              onPress={action.onPress}
-            />
-          ))}
-        </div>
-      ) : null}
-    </aside>
+      {problem ? <Problem problem={problem} /> : null}
+    </Callout>
   );
 }
 export type ConnectionState =

@@ -106,9 +106,6 @@ main .ah-technical {
   max-width: 720px;
   margin-inline: auto;
 }
-.ah-login-view .ah-notice {
-  font-size: var(--ah-size-ui);
-}
 .ah-state > p {
   color: var(--ah-ink-2);
 }

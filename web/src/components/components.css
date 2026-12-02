@@ -608,29 +608,15 @@ select:focus-visible,
   border: 1px solid currentColor;
   border-radius: var(--ah-r-pill);
 }
-.ah-notice,
 .ah-question,
 .ah-unknown,
 .ah-uncertain,
 .ah-receipt,
-.ah-operation,
-.ah-error-summary {
+.ah-operation {
   padding: var(--ah-s5);
   border: 1px solid currentColor;
   border-radius: var(--ah-r-md);
   background: var(--ah-surface);
-}
-.ah-notice.ah-tone-info {
-  border-color: var(--ah-accent-line);
-  background: var(--ah-accent-soft);
-}
-.ah-notice.ah-tone-warning {
-  border-color: var(--ah-turn-line);
-  background: var(--ah-surface-2);
-}
-.ah-notice.ah-tone-danger {
-  border-color: var(--ah-err-line);
-  background: var(--ah-err-soft);
 }
 .ah-correlation {
   display: block;
@@ -1899,12 +1885,6 @@ details[open] > summary:not([class])::before {
   color: var(--ah-ink-2);
   font-size: var(--ah-size-ui);
 }
-/* biome-ignore lint/style/noDescendingSpecificity: Existing view layout ordering; no primitive appearance is overridden here. */
-.ah-account-section > .ah-notice {
-  padding: var(--ah-s2) 0;
-  border: 0;
-  background: transparent;
-}
 .ah-account-theme-row .ah-list-row,
 .ah-account-session-row .ah-list-row {
   flex-wrap: wrap;
@@ -2161,9 +2141,6 @@ details[open] > summary:not([class])::before {
 .ah-tool-row .ah-tool-output pre {
   margin: 0;
   padding: var(--ah-s2) var(--ah-s3);
-}
-.ah-conversation-notices .ah-notice p:last-child {
-  margin-bottom: 0;
 }
 .ah-send-accepted {
   display: none;

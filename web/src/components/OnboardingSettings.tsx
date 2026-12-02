@@ -20,6 +20,7 @@ import {
   aiStepLead,
   suggestionOf,
 } from "./AIOfferList";
+import { Callout } from "./Callout";
 import { ControlButton, Segmented } from "./ControlElements";
 import { Icon } from "./Icon";
 import { ProviderMark, providerCopy, settingsPlace } from "./Integrations";
@@ -743,25 +744,27 @@ function SaveStatus({
         )}
       </p>
       {save.kind === "refused" ? (
-        <p role="alert" className="ob-notice ob-notice-error">
-          {txt.refused(save.text)}
-        </p>
+        <Callout tone="danger" className="ob-notice">
+          <p>{txt.refused(save.text)}</p>
+        </Callout>
       ) : save.kind === "uncertain" || save.kind === "conflict" ? (
-        <div
-          role="alert"
-          className="ob-notice ob-notice-error"
+        <Callout
+          tone="danger"
+          className="ob-notice"
           data-testid="onboarding-save-failure"
           data-state={save.kind}
+          action={
+            <ControlButton
+              size="row"
+              data-testid="onboarding-reload"
+              onPress={onReload}
+            >
+              {txt.reloadCurrent}
+            </ControlButton>
+          }
         >
           <p>{save.kind === "conflict" ? txt.conflict : txt.uncertain}</p>
-          <ControlButton
-            size="row"
-            data-testid="onboarding-reload"
-            onPress={onReload}
-          >
-            {txt.reloadCurrent}
-          </ControlButton>
-        </div>
+        </Callout>
       ) : null}
     </div>
   );

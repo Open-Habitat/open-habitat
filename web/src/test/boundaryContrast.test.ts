@@ -71,6 +71,7 @@ const boundaries = [
 const ownFill: Record<string, string> = {
   "--ah-accent-line": "--ah-accent-soft",
   "--ah-ok-line": "--ah-ok-soft",
+  "--ah-turn-line": "--ah-turn-soft",
   "--ah-err-line": "--ah-err-soft",
 };
 
@@ -85,6 +86,20 @@ describe.each(Object.entries(themes))("%s theme boundaries", (name, theme) => {
         `${token} on ${fill}`,
       ).toBeGreaterThanOrEqual(minimum[name]);
     }
+  });
+
+  it("a warning's text and mark stay readable on its soft fill", () => {
+    const text = name === "contrast" ? 7 : 4.5;
+    for (const ink of ["--ah-ink", "--ah-ink-2"]) {
+      expect(
+        ratio(theme[ink], theme["--ah-turn-soft"]),
+        `${ink} on --ah-turn-soft`,
+      ).toBeGreaterThanOrEqual(text);
+    }
+    expect(
+      ratio(theme["--ah-turn"], theme["--ah-turn-soft"]),
+      "--ah-turn on --ah-turn-soft",
+    ).toBeGreaterThanOrEqual(minimum[name]);
   });
 
   it("terminal selection and its text remain readable, focused or not", () => {
