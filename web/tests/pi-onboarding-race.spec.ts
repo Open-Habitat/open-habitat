@@ -45,9 +45,8 @@ test("@pi-onboarding delayed old-session response cannot restore code after focu
     await a.evaluate(() => window.dispatchEvent(new Event("focus")));
     await capturedPromise;
     await b.goto("/workspaces");
-    // The route opens on the Git step, whose panel grows once the Git
-    // settings are read and moves the abort below it: a click aimed while it
-    // reads lands where the button was. Wait for the step's action first.
+    // Settle the Git read before changing accounts; abort geometry across
+    // that read is covered separately by lab-onboarding-abort.spec.ts.
     const gitPanel = b.getByTestId("git-identity");
     await expect(
       gitPanel

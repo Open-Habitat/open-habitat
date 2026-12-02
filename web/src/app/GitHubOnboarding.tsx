@@ -747,6 +747,7 @@ export function GitHubOnboarding({
       />
     ) : step === "identity" ? (
       <>
+        {exit}
         <OnboardingFrame step="github">
           <section
             className="ah-account-onboarding"
@@ -773,7 +774,6 @@ export function GitHubOnboarding({
             />
           </section>
         </OnboardingFrame>
-        {exit}
       </>
     ) : step === "integrations" ? (
       <>

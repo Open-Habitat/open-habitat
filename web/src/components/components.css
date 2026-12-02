@@ -390,6 +390,11 @@ body:has(.ah-app-shell .ah-rail) {
   flex-wrap: wrap;
   gap: var(--ah-s2);
 }
+/* The Git read may reveal a summary, a form or an error. Keep its exit
+   above the changing content so a pending click cannot hit Continue. */
+.ah-onboarding-exit:has(+ .ah-onboarding-frame) {
+  margin-block: 0 var(--ah-s5);
+}
 .ah-onboarding-step {
   display: grid;
   gap: var(--ah-s5);

@@ -2,7 +2,7 @@
 created: 2026-11-24
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: low
 provenance: agent
 source_ref: taskfleet:01m85ars0xxa88g6mmj6wb118f/observation:onboarding-abort-layout-shift
@@ -11,6 +11,7 @@ originating_run_kind: spinoff
 lane: small-ui-fixes
 lane_seq: 2
 preparation: ready
+closed: 2026-12-02
 ---
 
 # Onboarding's abort button moves when the Git step finishes reading
