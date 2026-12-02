@@ -19,7 +19,7 @@ Jari (2.12.2026): file links that point into another workspace (another reposito
 
 ## Acceptance Criteria
 
-- [ ] A file reference in an agent message that names a file in another workspace of the same person (absolute path, `~/src/<workspace>/…`, or a workspace-qualified form) opens that file in the file browser, with line ranges like workspace-relative references.
-- [ ] Which of the person's files may open this way, and what happens to a path the person cannot read or that lies outside what the file browser serves, is decided and recorded (no other person's files; no new authority).
-- [ ] The agent guide says how to link a file anywhere, replacing "named in words".
-- [ ] Specs cover a cross-workspace link and a refused path.
+- [x] A file reference in an agent message that names a file in another workspace of the same person (absolute path, `~/src/<workspace>/…`, or a workspace-qualified form) opens that file in the file browser, with line ranges like workspace-relative references.
+- [x] Which of the person's files may open this way, and what happens to a path the person cannot read or that lies outside what the file browser serves, is decided and recorded (no other person's files; no new authority).
+- [x] The agent guide says how to link a file anywhere, replacing "named in words".
+- [x] Specs cover a cross-workspace link and a refused path.
