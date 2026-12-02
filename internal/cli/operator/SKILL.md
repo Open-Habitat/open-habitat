@@ -94,7 +94,8 @@ The journal, receipts, fence and, for an upgrade, the proof
 approved, how far it got and what existed before it began. With the broker
 ledger, which ties each person to their UID, they are what lets a half-done
 change be completed with nobody's identity or data in doubt. That is why
-they are read and not edited, removed or replaced: an edited ledger is how a
+they are read and, in every supported route, never edited, removed or
+replaced: an edited ledger is how a
 UID gets reassigned, a proof rewritten to pass proves nothing afterwards, a
 hand-switched `current` selector leaves two generations each partly live,
 and a removed fence opens sign-in onto a half-switched host. The same holds
@@ -109,8 +110,9 @@ same binary, the same site file, secret files and release, and the original
 `--approved-plan` and approval flags. The operation continues under its own
 ID at a higher sequence, and repeating a finished one returns `no_change`.
 Keep those inputs unchanged and delivery tooling quiet in between: a running
-operation is bound to them, and restoring a changed file's bytes does not
-restore its identity. Two continuations take a fresh preview approval
+operation is bound to the site declaration's content, the product executable
+and each secret and certificate file as a file, and restoring such a file's
+bytes does not restore its identity. Two continuations take a fresh preview approval
 instead, as the guide describes: a verified `prepare` at
 `session_restarting`, and an `apply` that stopped before publication.
 
@@ -127,7 +129,9 @@ What particular signals mean:
   closure could not be persisted (the binary tries to stop the gateway as a
   last resort): keep external ingress closed and inspect the gateway.
   A later `server_browser_required` failure is different: entry is already
-  open and the generation transition complete; retry with a fresh apply plan.
+  open and the generation transition complete. After an apply, retry with a
+  fresh apply plan; after an upgrade, repeat the owner's command, which
+  returns `no_change` and runs the Chrome step again.
 - Exit 2 is a system or native action failure, so the cause is on the host:
   find and repair it, then continue. Signals exit 130 and 143.
 - `recovery_required` says the durable state does not permit continuing as
@@ -146,10 +150,25 @@ What particular signals mean:
 
 If the same refusal returns on unchanged state after the cause you found is
 repaired, the supported commands cannot finish this operation and the
-release has a defect. Report it to the project with the terminal events and
-`host operation show` output, and tell the administrator now: how long people
-stay locked out, against any repair outside the supported commands, is
-their decision to make with that evidence, not one to settle by waiting.
+release has a defect. For the two apply cases at the end of this text a
+corrected binary finishes the operation. An upgrade has no such route: another
+release cannot take it over, so waiting does not reopen the host. Report it to the project with the terminal
+events and `host operation show` output, and tell the administrator at once
+that the host is closed, why, and that reopening it means a repair outside
+the supported commands. That repair is their decision, because it sets aside
+a check that protects their people; it is not yours to take silently, and
+not one to settle by leaving the host closed. It stands on doing by hand the
+comparison the binary could not: every person's subject, UID, account name,
+home and admission shown to be what they were before the stop from evidence
+independent of the proof (a backup, a readback taken before the upgrade, the
+accounts and homes themselves), each remaining difference traced to the
+release's own source at its tag, and
+`/var/lib/open-habitat/host` with the broker state copied aside unchanged
+first. Then only the record the verified state contradicts is corrected,
+never the broker ledger, and the owning binary finishes the same operation
+so that its own checks still run. The guide's "Continuing a stopped upgrade"
+walks through it. A difference that stays unexplained is the check doing its
+job, and the host stays closed with the administrator informed.
 
 ## What the installation needs
 
@@ -360,13 +379,17 @@ completes, so finishing it is the urgent work. It is continued as any
 operation is: repair the cause, then run `plan.owner_binary` again with the
 same site file, release, `--approved-plan` and approval flags. The same
 operation ID then completes with `upgraded` at a higher sequence, and a
-further repeat returns `no_change`.
+further repeat returns `no_change`. Until it has been accepted, a
+continuation runs its steps again from `quiescing`, so the same refusal can
+come back at an earlier phase than it first appeared.
 
 Before reopening, the owner checks that people came through unchanged.
-After the broker had stopped it recorded, in the proof, the broker
-configuration and admission, every person's binding (subject, UID, account
-name and any companion) and the ledger head, with the gateway's session and
-administration state; after the successor has started it compares. The
+After the broker had stopped it recorded, in the proof, one digest over the
+broker configuration and admission, every person's binding (subject, UID,
+account name and any companion) and the ledger head, with digests of the
+gateway's session and administration state; after the successor has started
+it compares. The proof is a commitment, not a copy: it confirms a state and
+cannot show what the state was. The
 successor's declared first-start migrations are accepted: today that is a
 secrets companion recorded for each admitted person who had none, which
 advances the ledger by one generation per person and creates one account
@@ -378,8 +401,8 @@ happens, find what differs and what changed it. A change made during the
 window by something other than the release (an account tool, a restore,
 delivery tooling) is what the check exists to catch: stop that source and
 take the finding to the administrator before anything reopens. A difference
-the successor itself produced without declaring it is the release defect
-described above.
+that the successor's own first start produced and its owner does not accept
+is the release defect described under "When an operation stops".
 
 After an apply that a corrected binary finished (below), the next upgrade
 names the installed generation's release and executable digest as its

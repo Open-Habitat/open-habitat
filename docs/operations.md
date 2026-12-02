@@ -296,8 +296,10 @@ checks. A complete trusted policy `.next` matching the desired bytes and mode ma
 finish publication; unknown/partial policy stages and any journal publication
 split remain fenced. Any other phase, changed policy, missing probe or changed
 mount stays fenced for diagnosis. Continue before reboot/remount: the legacy
-probe is bound to its original kernel mount instance, not just a UUID. Do not delete files or hand-edit
-the unit. An interruption after numeric policy publication can be continued by
+probe is bound to its original kernel mount instance, not just a UUID. The
+continuation reads the journal, the probe's record and the installed unit as
+they stand, so they are left as found
+([When a host operation stops](#when-a-host-operation-stops)). An interruption after numeric policy publication can be continued by
 the same preview/approval procedure. Successful continuation returns `prepared`;
 verify the operation is completed and run `host check` before apply. Missing
 runtime inputs may still block installation independently of preparation.
@@ -395,13 +397,14 @@ without another receipt or service restart. Before an operation starts, a
 changed approved observation is `stale_plan`; obtain a fresh plan. After it
 starts, changed protected inputs block continuation: a fresh approval cannot
 supersede the incomplete operation. Restoring file bytes alone does not restore
-reference identity. Inspect operation evidence and `entry_closure`; there is no
-force/supersede route. An interrupted apply may continue only the
-same protected desired inputs and original approval, after native
-postconditions are reobserved. Malformed, partial broker transactions and
-foreign state stay closed for diagnosis. Never delete a fence/ledger, reset a
-counter or add a force/repair step to make it pass. Release changes and native
-non-Ubuntu tool drift require a separately qualified upgrade, not ordinary apply.
+reference identity. An interrupted apply is continued with the same protected
+desired inputs and its original approval, and it reobserves the native
+postconditions first; malformed or partial broker transactions and foreign
+state stay closed until their cause is found.
+[When a host operation stops](#when-a-host-operation-stops) says how a stopped
+apply is finished and why its fence, journal and ledger are left as they are.
+Release changes and native non-Ubuntu tool drift require a separately
+qualified upgrade, not ordinary apply.
 
 ### Named-release upgrade
 
@@ -473,8 +476,10 @@ needs it: immutability of its bytes does not replace source availability.
 The first real invocation stages the complete immutable generation and preflights
 its Ubuntu requirements with a read-only apt simulation, without changing selectors or installed packages. Its
 `staged` result names `plan.owner_binary`. Invoke **that exact absolute binary**
-with the same arguments/approval to enter maintenance. Never use `current` as the
-upgrade or recovery owner. Predecessor operation inspection reports the owning
+with the same arguments/approval to enter maintenance. That binary owns the
+upgrade until it completes, also for inspection and continuation: the
+`current` selector may point at either generation while the upgrade is open.
+Predecessor operation inspection reports the owning
 generation and binary; an older journal parser must not rewrite unfamiliar
 records. Upgrade journals use schema 2 and name their owner.
 
@@ -565,12 +570,19 @@ show <id> --json`, run with the owner binary, gives the phase; the operation's
   own plan and unchanged inputs, and announces a fresh full lead time.
 - From `quiescing` onwards HTTP and native entry are closed and stay closed
   through any failure, and nobody can work until the operation completes.
+- A completed operation whose command still failed with
+  `server_browser_required` is not closed: the successor is serving, and only
+  the Chrome requirement is unmet
+  ([Reading web pages](#reading-web-pages)).
 
 A stopped upgrade is continued by running the same command again: the exact
 `plan.owner_binary`, the same `--approved-plan` and the same approvals, with
-the site file, its secret files and the delivered release untouched since the
-plan (the plan binds the files' identity as well as their bytes, so keep
-delivery tooling quiet).
+the site declaration, its secret and certificate files and the delivered
+release untouched since the plan. The operation is bound to the declaration's
+content, to the product executable and to each secret and certificate file as
+a file (its inode, size and timestamps), so a secret or certificate that
+delivery tooling rewrites with the same content no longer matches; keep such
+tooling quiet until the upgrade completes.
 
 ```sh
 /opt/open-habitat/generations/<owner_generation>/open-habitat host upgrade \
@@ -578,10 +590,14 @@ delivery tooling quiet).
   --approve-maintenance [--approve-interruption] --output=jsonl
 ```
 
-It takes up the same operation ID at the phase it reached, without a second
-countdown once the stop has begun, and ends with `upgraded` on a completed
-operation at a higher sequence; one more repeat verifies the result and
-returns `no_change`. If structural acceptance was already recorded, it
+It takes up the same operation ID and its proof, without a second countdown
+once the stop has begun, and ends with `upgraded` on a completed operation at
+a higher sequence; one more repeat verifies the result and returns
+`no_change`. Until structural acceptance is recorded, the continuation runs
+the steps again from `quiescing`, each against the state it finds, so a
+refusal first met at `verifying` can come back at an earlier phase: the cause
+is the same, and the phase is not what identifies it. If structural
+acceptance was already recorded, it
 finishes reopening without quiescing again: it revalidates the installed
 successor and starts missing product consumers without stopping healthy user
 work or replaying old administrator and quota values.
@@ -623,17 +639,22 @@ cause, so tell them apart by the phase and by what the host shows:
   before deciding anything.
 - A proof that is missing after `quiescing`, unreadable, or written by
   another release's owner: run the owner that wrote it.
-- At a phase after the proof was written, most often `verifying`: the broker
-  or gateway state is not what the proof recorded, as described next.
+- At a phase after the proof was written, most often `verifying` and on a
+  repeat already `quiescing`: the broker or gateway state is not what the
+  proof recorded, as described next.
 - After the last step: the acceptance record is missing or a fence marker is
   still present, so completion is not claimed.
 
 Broker preservation is what shows that nobody's account changed hands while
-the host was closed. The proof
-(`/var/lib/open-habitat/host/<operation>-upgrade-proof.json`) records the
-broker once it has stopped: its configuration and admission byte for byte,
-every binding (subject, UID, account name and any recorded companion) and the
-ledger head. After the successor broker starts, the owner compares again and
+the host was closed. Once the broker has stopped, the proof
+(`/var/lib/open-habitat/host/<operation>-upgrade-proof.json`) commits to its
+state: one digest over its configuration and admission byte for byte and over
+the ledger (every binding's subject, UID, account name and any recorded
+companion) and its head, with the list of people who had no companion. Its
+`users` list does name each person's account, UID and whether they were
+admitted, as the owner saw them at the stop. For the rest it is a commitment
+and not a copy, so it can confirm a broker state but cannot show what that
+state was. After the successor broker starts, the owner compares again and
 accepts exactly the differences the successor declares for its own first
 start. There is one: a successor broker records a secrets companion
 (`companion_uid`) for an admitted person who had none, advancing the ledger
@@ -643,34 +664,58 @@ added, removed or renumbered, a changed admission or any other difference
 stops the upgrade with `recovery_required` and entry closed, and repeating
 the command stops the same way for as long as the difference is there.
 
-When the same owner and plan stop at the same place every time, find the
-difference itself: compare the broker's state under
-`/var/lib/open-habitat/broker` with what the proof holds. A change that
-happened outside the release (a restored ledger, a hand edit, another tool
-creating accounts) is the thing to undo or explain; the check has done its
-job. A change the release's own code makes on first start but does not
-declare is a product defect: no supported command finishes that operation,
-and the host is down until someone acts. Report it (a public issue with
-synthetic details, or private vulnerability reporting if it exposes
-anything), and tell the administrator plainly that restoring service now
-means a repair outside the supported commands, which is theirs to decide.
-Such a repair is defensible when you have done by hand the comparison the
-owner could not: every person's subject, UID, account name, home and
-admission are shown to be what they were before the stop, and each remaining
-difference is traced to the release's own source at its tag. Copy
-`/var/lib/open-habitat/host` and the broker state aside first, correct only
-the record that the verified state contradicts, and let the owner binary
-finish the same operation so that its structural and listener checks still
-run. The broker ledger is never changed to fit a record: it is what ties each
-person to their UID, and an edited or older ledger is how one person's UID,
-and with it their home, reaches someone else. A proof rewritten without that
-comparison proves nothing afterwards.
+When the same owner and plan return the same refusal every time, find the
+difference itself. The proof's digest cannot show it, so read the broker's
+state under `/var/lib/open-habitat/broker` against the proof's `users` and
+independent evidence of what it was before the stop (a backup, the operator's own readback of people and bindings
+taken before the upgrade, and people's accounts and homes on the host, which
+an upgrade leaves alone), and find what made it. There are two kinds, and they call for opposite things.
+
+A change that came from outside the release (a restored ledger, a hand edit,
+another tool creating accounts, delivery tooling) is what the check exists to
+catch. Stop its source, undo or explain it, and take the finding to the
+administrator before anything reopens.
+
+A change the release's own code makes at its first start, which its own owner
+then does not accept, is a defect in the release. No supported command
+finishes that operation, and a corrected release cannot take it over, so
+waiting does not reopen the host: everyone stays locked out until someone
+acts. Report it (a public issue with synthetic details, or private
+vulnerability reporting if it exposes anything), and tell the administrator
+at once that the host is closed, why, and that reopening it means a repair
+outside the supported commands. Whether to make that repair is the
+administrator's decision, because it sets aside a check that exists to protect
+their people; it is not the agent's to take silently, and not one to settle by
+leaving the host closed.
+
+The repair stands on doing by hand the comparison the owner could not:
+
+- every person's subject, UID, account name, home and admission are shown to
+  be what they were before the stop, from that independent evidence, the
+  ledger and the accounts themselves;
+- each remaining difference is traced to the release's own source at its tag,
+  so that nothing is left that the release does not account for. The proof
+  gives the strongest form of this: when undoing exactly the traced change in
+  a copy of the broker state, and computing the digest as that release's
+  source computes it, reproduces the proof's digest, nothing else moved;
+- `/var/lib/open-habitat/host` and the broker state are copied aside,
+  unchanged, before anything is touched.
+
+Then correct only the record that the verified state contradicts, and let the
+owner binary finish the same operation with its original plan and approvals,
+so that its structural and listener checks still run. The broker ledger is
+never the record that gives way: it is what ties each person to their UID,
+and an edited or older ledger is how one person's UID, and with it their
+home, reaches someone else. If any difference stays unexplained, the check is
+doing its job and the host stays closed with the administrator informed. A
+proof rewritten without that comparison proves nothing afterwards.
 
 v0.1.11's own upgrade owner compares the broker byte for byte and accepts no
 migration, so an upgrade into v0.1.11 from a release without companions stops
-at `verifying` in exactly this way. Take such an installation to a later
-successor that carries the declared migration and names the installed
-release as its predecessor.
+at `verifying` in exactly this way. An installation that has not started that
+upgrade goes to a later successor that carries the declared migration and
+names the installed release as its predecessor; one already closed by it is
+the release-defect case above.
 
 Keep public ingress closed until you verify certificate validation, an admitted
 GitHub browser callback, first-login quota and native Pi authorization. VM
@@ -1067,7 +1112,9 @@ installation is not accepted. `host check` reports
 Chrome check. These reads never contact Google or install anything.
 
 Resolve Google access or native apt/dpkg problems, obtain a **fresh host apply
-plan**, then apply again. Even an otherwise no-change apply retries Chrome,
+plan**, then apply again. After an upgrade, repeat the owner's upgrade command
+instead: it returns `no_change` and runs the Chrome step again without
+converging anything else. Even an otherwise no-change apply retries Chrome,
 and upgrading an existing installation without Chrome installs it the same
 way. The qualified minimum is 157.0.8103.38-1; newer versions are accepted and
 never downgraded. There is no site.json opt-out. An air-gapped host must have
@@ -2093,9 +2140,12 @@ which is why it is never edited, reseeded or restored from an older copy to
 get past a check. Sign-in, the separation between Unix users and TLS
 validation work as before. The installed bytes are the ones the release
 manifest authenticates. A refusal that still stands after its cause is
-understood, with no supported route past it, is a product defect: report it,
-and tell the administrator what is down and what the options are instead of
-leaving the host fenced in silence.
+understood, with no supported route past it, is a product defect, and the
+closed host is an outage for as long as that lasts: report it, and tell the
+administrator at once what is down and what the options are. A repair
+outside the supported commands is theirs to decide;
+[Continuing a stopped upgrade](#continuing-a-stopped-upgrade) says what has
+to be verified and kept aside before one.
 
 ### Rootless container session prerequisites
 
