@@ -86,19 +86,26 @@ export type SchedulesState =
 
 let state: SchedulesState = { kind: "idle" };
 let generation = 0;
-let inflight: Promise<void> | undefined;
+// Counts the person's finished writes. A read that began before the latest
+// one may have been answered before the daemon applied it, so a refresh
+// after a write never joins it: it starts a read of its own, and the older
+// one's answer is dropped by the generation check.
+let writes = 0;
+let inflight: { promise: Promise<void>; writes: number } | undefined;
 const listeners = new Set<() => void>();
 const set = (next: SchedulesState) => {
   state = next;
   for (const l of listeners) l();
 };
 
-/** Read the list again; concurrent callers share one read. */
+/** Read the list again; concurrent callers share one read begun after the
+ * person's latest write. */
 export function refreshSchedules(): Promise<void> {
-  if (inflight) return inflight;
+  if (inflight && inflight.writes === writes) return inflight.promise;
   const mine = ++generation;
   if (state.kind !== "ready") set({ kind: "loading" });
-  inflight = (async () => {
+  let settled = false;
+  const promise = (async () => {
     try {
       const response = await fetch(url, {
         credentials: "same-origin",
@@ -128,10 +135,13 @@ export function refreshSchedules(): Promise<void> {
         set({ kind: "failed", code: "unavailable" });
     } finally {
       // A reset meanwhile has already let a new read start.
+      settled = true;
       if (mine === generation) inflight = undefined;
     }
   })();
-  return inflight;
+  // A fetch that throws at once has already settled; nothing is in flight.
+  if (!settled) inflight = { promise, writes };
+  return promise;
 }
 
 /** Forget the list, for a new identity or a test. */
@@ -207,6 +217,8 @@ export async function scheduleAction(
     response = undefined;
   }
   const outcome = await writeOutcome(response);
+  // Even a refused or uncertain write may have changed the list.
+  writes++;
   void refreshSchedules();
   if (outcome.kind !== "ok") return outcome;
   try {
