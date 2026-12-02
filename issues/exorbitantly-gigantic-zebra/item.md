@@ -2,7 +2,7 @@
 created: 2026-12-02
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: high
 provenance: other
 provenance_detail: Observed during authorized named-release installation; sanitized operational report
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: upgrade-preservation
 lane_seq: 1
 preparation: ready
+closed: 2026-12-02
 ---
 
 # First companion allocation makes the named-release upgrade reject its own preservation proof
