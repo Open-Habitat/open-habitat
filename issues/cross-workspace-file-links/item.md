@@ -3,7 +3,7 @@ created: 2026-12-02
 updated: 2026-12-02
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 preparation: ready
 provenance: chat
