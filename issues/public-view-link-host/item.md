@@ -3,11 +3,12 @@ created: 2026-12-01
 updated: 2026-12-02
 type: feature
 reporter: jari
-status: testing
+status: done
 priority: normal
 provenance: conductor
 provenance_detail: Jari 1.12.2026, from another agent's proposal he accepted
 lane: unlaned
+closed: 2026-12-02
 ---
 
 # Public view links on one fixed host without a redirect
