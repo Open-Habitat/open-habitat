@@ -310,3 +310,24 @@ An installation whose own preflight inspects the archive and host must learn:
   permissive test fixture), the broker sandbox could not delete companion
   state, removal killed before verifying, an upgrade batch held the ledger
   lock throughout, and drop-ins were not refused.
+
+## Upstream findings rerun on unmodified iron-proxy (2026-12-02)
+
+Outcome in [upstream.md](upstream.md): every finding reproduces on unmodified
+iron-proxy at v0.61.0 and at upstream `main`, none depends on our patch, the
+OAuth refresh failure is already reported upstream, and nothing was sent or
+filed. Product code and the committed lab did not change; the rerun used a
+separate throwaway harness with the lab's fixtures.
+
+### Decisions for later review (this run)
+
+- **The stock harness is not committed.** It restates the port finding as a
+  working recipe; the committed lab already asserts the same gaps on the
+  patched build. Alternative: add stock-TCP groups to
+  `scripts/test-secret-egress.sh`, once the security report has been handled.
+- **Open upstream fix branches were built and run too** (the two that address
+  the port and OAuth findings), to learn what they change. Alternative: read
+  them only; running them was cheap and showed how far each one goes.
+- **The stale file-source value is treated as a feature request, not a
+  vulnerability,** because upstream's source documents it as intended.
+  Recommendation only; the disclosure route is the maintainer's decision.
