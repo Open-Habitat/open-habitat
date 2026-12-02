@@ -23,3 +23,9 @@ Jari (2.12.2026): file links that point into another workspace (another reposito
 - [x] Which of the person's files may open this way, and what happens to a path the person cannot read or that lies outside what the file browser serves, is decided and recorded (no other person's files; no new authority).
 - [x] The agent guide says how to link a file anywhere, replacing "named in words".
 - [x] Specs cover a cross-workspace link and a refused path.
+
+## Decisions
+
+### 2026-12-02T09:26:18Z · @jari
+
+(via conductor) Jari 2.12.2026: links open any file the person's Unix user may read, for viewing; the kernel's permission is the boundary, not the home directory or the workspaces.
