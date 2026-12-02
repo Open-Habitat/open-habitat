@@ -205,6 +205,12 @@ The packages divide the work as follows.
   reconcile old desired roles/defaults. Only the live immutable upgrade owner,
   holding both kernel leases, may exercise cold-start gates behind its fence;
   another host command holding the shared operation lock grants no such authority.
+  Broker preservation is the recorded baseline plus the successor's declared
+  migrations (`provision.brokerMigrations`), each undone in its exact shape
+  before the comparison. A broker change that runs on its own at startup
+  needs such a declaration and an upgrade test from a ledger without it, or
+  every installed upgrade fences; never relax the comparison to a subset of
+  fields or to "the token changed".
   An unpublished deny marker is denial, not absence or readiness; an interrupted
   publication must not reopen entry merely because its final name is missing.
   The upgrade announcement (`upgradenotice/`) is the one signal from host

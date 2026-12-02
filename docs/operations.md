@@ -559,6 +559,31 @@ production mapped-UID Node/Pi startup, both peer-authenticated listeners, broker
 and gateway state preservation precede reopening. A malformed/split publication
 returns `recovery_required`; no automatic binary rollback exists.
 
+Broker preservation compares the broker after the successor has started with
+what the upgrade recorded once the broker had stopped: the broker
+configuration and admission byte for byte, every binding (subject, UID,
+account name and any recorded companion) and the ledger head. The only
+accepted differences are the migrations the successor declares for its own
+first start. There is one: a successor broker records a secrets companion
+(`companion_uid`) for an admitted person who had none, advancing the ledger
+and head generation by one per person. A companion that changes, a person
+added, removed or renumbered, a changed admission or any other difference
+fails with `recovery_required` at the phase that saw it, entry stays closed,
+and running the same owner with the same approved plan fails the same way
+until the state is what the proof allows. The proof
+(`/var/lib/open-habitat/host/<operation>-upgrade-proof.json`) is evidence,
+not input: rewriting it so that the check passes makes the check prove
+nothing, and is not a recovery path.
+
+v0.1.11's own upgrade owner predates this rule: from a release without
+companions it fences at `verifying` with `recovery_required`, and since the
+ledger cannot return to its earlier generation without being edited, no
+supported command continues that operation. Do not upgrade an installation
+whose people have no companions to v0.1.11; wait for a successor that carries
+the declared migration and names your installed release as its predecessor.
+An installation already fenced this way stays fenced; report it rather than
+editing the proof or the ledger.
+
 Keep public ingress closed until you verify certificate validation, an admitted
 GitHub browser callback, first-login quota and native Pi authorization. VM
 production-daemon startup under two UIDs is not provider entitlement or browser

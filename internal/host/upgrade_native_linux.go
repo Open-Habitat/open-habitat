@@ -29,7 +29,9 @@ import (
 type upgradeProof struct {
 	SchemaVersion int    `json:"schema_version"`
 	OperationID   string `json:"operation_id"`
-	BrokerToken   string `json:"broker_token"`
+	// Broker is the baseline the successor may change only by the migrations
+	// it declares (provision.VerifyBrokerPreserved).
+	Broker provision.BrokerBaseline `json:"broker"`
 	// Hashes stay root-private. Session/bearer contents never enter output.
 	GatewayState map[string]string `json:"gateway_state"`
 	Users        []upgradeUser     `json:"users"`
@@ -85,14 +87,23 @@ type nativeUpgrade struct {
 	request UpgradeRequest
 	n       *nativeApply
 	proof   upgradeProof
+	// The broker's root-local baseline and its check; tests substitute a
+	// stand-in.
+	captureBroker func(context.Context) (provision.BrokerBaseline, error)
+	verifyBroker  func(context.Context, provision.BrokerBaseline) ([]provision.BrokerMigration, error)
+	gatewayDigest func(name string, uid uint32) (string, error)
 }
+
+// upgradeProofVersion 2 replaced the raw broker token, which the successor
+// broker's own first-start migration invalidates, with a baseline.
+const upgradeProofVersion = 2
 
 func upgradeNative(ctx context.Context, req UpgradeRequest) (UpgradeResult, error) {
 	s, e := LoadSite(req.SitePath)
 	if e != nil {
 		return UpgradeResult{}, e
 	}
-	n := &nativeUpgrade{site: s, request: req, n: &nativeApply{site: s}}
+	n := &nativeUpgrade{site: s, request: req, n: &nativeApply{site: s}, captureBroker: provision.CaptureBrokerBaseline, verifyBroker: provision.VerifyBrokerPreserved, gatewayDigest: gatewayStateDigest}
 	d := upgradeDriver{journal: operationDir, owner: 0, now: time.Now, plan: BuildUpgradePlan, binding: inputBinding, stage: func(c context.Context) error {
 		if e := n.n.stageGeneration(c, false); e != nil {
 			return e
@@ -119,9 +130,9 @@ func upgradeNative(ctx context.Context, req UpgradeRequest) (UpgradeResult, erro
 }
 
 func (n *nativeUpgrade) prepare(ctx context.Context, l *Lock, o Operation) error {
-	b, e := readPrivateAt(l.fd, o.ID+"-upgrade-proof.json", 0)
+	b, e := readPrivateAt(l.fd, o.ID+"-upgrade-proof.json", l.owner)
 	if e == nil {
-		if strictJSON(b) != nil || json.Unmarshal(b, &n.proof) != nil || n.proof.SchemaVersion != 1 || n.proof.OperationID != o.ID {
+		if strictJSON(b) != nil || json.Unmarshal(b, &n.proof) != nil || n.proof.SchemaVersion != upgradeProofVersion || n.proof.OperationID != o.ID {
 			return ErrRecovery
 		}
 		return nil
@@ -158,31 +169,16 @@ func (n *nativeUpgrade) quiesce(ctx context.Context, l *Lock, o Operation) error
 		return e
 	}
 	if n.proof.OperationID == "" {
-		state, e := provision.InspectInstallation(ctx)
-		if e != nil {
-			return e
-		}
 		users, e := observeUpgradeWork(ctx, n.site, generationParent+"/"+n.predecessorDigest()+"/open-habitat")
 		if e != nil {
 			return e
 		}
-		proof := upgradeProof{SchemaVersion: 1, OperationID: o.ID, BrokerToken: state.Token, GatewayState: map[string]string{}, Users: users}
 		if interruptionRequired(users) && !n.request.ApproveInterruption {
 			return ErrWorkBusy
 		}
-
-		for _, name := range []string{"sessions.json", "administration.json"} {
-			sum, e := gatewayStateDigest(name, n.site.Gateway.UID)
-			if e != nil {
-				return e
-			}
-			proof.GatewayState[name] = sum
-		}
-		b, _ := json.Marshal(proof)
-		if e = replacePrivateAt(l.fd, o.ID+"-upgrade-proof.json", b); e != nil {
+		if e = n.recordProof(ctx, l, o, users); e != nil {
 			return e
 		}
-		n.proof = proof
 	}
 	// Snapshot is durable before any daemon interruption. Only product system
 	// units stop; user managers, SSH sessions and their tmux are never signalled.
@@ -194,6 +190,29 @@ func (n *nativeUpgrade) quiesce(ctx context.Context, l *Lock, o Operation) error
 		}
 	}
 	return n.preserved(ctx)
+}
+
+// recordProof captures the stopped broker and gateway state durably, once,
+// before any daemon is interrupted and before the successor starts.
+func (n *nativeUpgrade) recordProof(ctx context.Context, l *Lock, o Operation, users []upgradeUser) error {
+	broker, e := n.captureBroker(ctx)
+	if e != nil {
+		return e
+	}
+	proof := upgradeProof{SchemaVersion: upgradeProofVersion, OperationID: o.ID, Broker: broker, GatewayState: map[string]string{}, Users: users}
+	for _, name := range []string{"sessions.json", "administration.json"} {
+		sum, e := n.gatewayDigest(name, n.site.Gateway.UID)
+		if e != nil {
+			return e
+		}
+		proof.GatewayState[name] = sum
+	}
+	b, _ := json.Marshal(proof)
+	if e = replacePrivateAt(l.fd, o.ID+"-upgrade-proof.json", b); e != nil {
+		return e
+	}
+	n.proof = proof
+	return nil
 }
 func (n *nativeUpgrade) predecessorDigest() string {
 	r, e := loadRelease(n.site)
@@ -497,12 +516,13 @@ func (n *nativeUpgrade) preserved(ctx context.Context) error {
 	if n.proof.OperationID == "" {
 		return ErrRecovery
 	}
-	s, e := provision.InspectInstallation(ctx)
-	if e != nil || s.Token != n.proof.BrokerToken {
+	// People, bindings, UIDs, admission and every other broker record must
+	// be the baseline; only the successor's declared migrations may differ.
+	if _, e := n.verifyBroker(ctx, n.proof.Broker); e != nil {
 		return ErrRecovery
 	}
 	for name, want := range n.proof.GatewayState {
-		sum, e := gatewayStateDigest(name, n.site.Gateway.UID)
+		sum, e := n.gatewayDigest(name, n.site.Gateway.UID)
 		if e != nil || sum != want {
 			return ErrRecovery
 		}
