@@ -135,6 +135,11 @@ function WorkspaceEditorInner({
   const wanted =
     linked && linked.from === workspaceId ? linked.to : workspaceId;
   const home = useMemo(() => homeOf(workspaces ?? []), [workspaces]);
+  // Leaving the conversation's workspace ends the link's workspace for good,
+  // so coming back shows the conversation's own files.
+  useEffect(() => {
+    if (linked && linked.from !== workspaceId) setLinked(undefined);
+  }, [linked, workspaceId]);
   const [state, setState] = useState<EditorState | undefined>(() =>
     csrf ? offered.get(csrf) : undefined,
   );
@@ -171,6 +176,8 @@ function WorkspaceEditorInner({
     undefined,
   );
   const lastMint = useRef(0);
+  // A newer link supersedes a move that still waits for the document to save.
+  const openGeneration = useRef(0);
   // `frame` is the VS Code window's workspace where it differs from the
   // file's: one window opens files of any workspace by their own path.
   const pendingOpen = useRef<
@@ -344,6 +351,7 @@ function WorkspaceEditorInner({
   const latest = useRef({ browser, workspaceId });
   latest.current = { browser, workspaceId };
   const close = useCallback(() => {
+    openGeneration.current++;
     setLinked(undefined);
     if (latest.current.browser) setBrowserWorkspace(latest.current.workspaceId);
     setCollapsed(false);
@@ -412,6 +420,7 @@ function WorkspaceEditorInner({
   const openFile = useCallback(
     (link: FileRef, text: string): boolean | undefined => {
       if (!workspaceId) return;
+      const request = ++openGeneration.current;
       let ref = link;
       let target = workspaceId;
       if (link.home) {
@@ -440,6 +449,7 @@ function WorkspaceEditorInner({
       }
       if (browser && target !== browserWorkspace) {
         const move = () => {
+          if (request !== openGeneration.current) return;
           pendingOpen.current = { ref, workspace: target, text };
           setLinked(away ? { from: workspaceId, to: away } : undefined);
           setBrowserWorkspace(target);
