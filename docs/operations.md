@@ -44,9 +44,20 @@ Nothing here is changed on a guess. `host check`, `host plan` and every
 person each plan and wait for their yes before the command that carries
 `--approved-plan`. `host prepare` restarts login and session services and
 interrupts everyone's running sessions on that server, so agree a time for
-it. A command that ends without a terminal record has an unknown outcome:
-inspect it with `host operation show` before doing anything else, and do not
-run it again to see what happens.
+it.
+
+A refusal or a stopped operation is evidence to understand, not the end of
+the work. What the release itself says it changes (its migrations, new
+accounts, new units) is expected; your judgement is telling that apart from
+something nobody declared, and you make it from the release, its source at
+that tag and what you observe on the server. A command that ends without a
+terminal record has an unknown outcome, so read `host operation show` before
+anything else; once you know where it stopped, the same command with its
+original approval is how an interrupted apply or upgrade is continued. A
+server left behind its fence serves nobody, which is a cost to the people who
+work there and not a safe place to rest.
+[When a host operation stops](#when-a-host-operation-stops) says what the
+fences protect and how each kind of operation is continued.
 
 Once the product package is extracted, `./bin/open-habitat skill print
 operator` prints the same procedure in a compact form that matches that
@@ -539,50 +550,127 @@ and are cut. A later command through `current`, the profile links or `PATH`
 runs the new generation; a security fix that must reach a long-running user
 process needs that process restarted deliberately.
 
-After quiescence, any failure remains closed for diagnosis and same-input
-fix-forward. Do not remove fences, restore a ledger, hand-switch selectors or
-request a new plan over an incomplete operation. The cold-start gate refuses a
-dead upgrade writer: a durable upgrade fence permits structural listener probes
-only while a live upgrade holds both the shared operation lock and its
-upgrade-specific kernel lease. Another host command cannot authorize probes
-after an interrupted upgrade. Structural acceptance is recorded durably before
-reopening; a crash after that checkpoint finishes reopening without a second
-quiescence. Gateway/session/administration hashes are preservation evidence only while
-entry is closed, never frozen snapshots to enforce after ordinary use resumes.
-Accepted recovery revalidates the installed successor and starts missing product
-consumers under the live lease without quiescing healthy user work or replaying
-historical administrator/quota values. Protocol 1 qualifies policy-content
-changes within the fixed policy path set; adding/removing policy paths requires
-a separately qualified compatibility protocol. A
-journal phase is not a readiness bit. Actual component executable adoption,
-production mapped-UID Node/Pi startup, both peer-authenticated listeners, broker
-and gateway state preservation precede reopening. A malformed/split publication
-returns `recovery_required`; no automatic binary rollback exists.
+#### Continuing a stopped upgrade
 
-Broker preservation compares the broker after the successor has started with
-what the upgrade recorded once the broker had stopped: the broker
-configuration and admission byte for byte, every binding (subject, UID,
-account name and any recorded companion) and the ledger head. The only
-accepted differences are the migrations the successor declares for its own
-first start. There is one: a successor broker records a secrets companion
+Where the upgrade stopped decides what state the host is in. `host operation
+show <id> --json`, run with the owner binary, gives the phase; the operation's
+`owner_generation` names that binary as
+`/opt/open-habitat/generations/<owner_generation>/open-habitat`.
+
+- A `staged` result, a refusal before the journal has an operation, and an
+  interruption during the countdown switched and stopped nothing: the
+  predecessor serves and a fresh preview is as good as the first.
+- An operation at `started` has closed nothing either, and the predecessor
+  still serves. It is in the journal, though, so it continues only with its
+  own plan and unchanged inputs, and announces a fresh full lead time.
+- From `quiescing` onwards HTTP and native entry are closed and stay closed
+  through any failure, and nobody can work until the operation completes.
+
+A stopped upgrade is continued by running the same command again: the exact
+`plan.owner_binary`, the same `--approved-plan` and the same approvals, with
+the site file, its secret files and the delivered release untouched since the
+plan (the plan binds the files' identity as well as their bytes, so keep
+delivery tooling quiet).
+
+```sh
+/opt/open-habitat/generations/<owner_generation>/open-habitat host upgrade \
+  --site /etc/open-habitat/site.json --approved-plan <ORIGINAL_UPGRADE_PLAN_ID> \
+  --approve-maintenance [--approve-interruption] --output=jsonl
+```
+
+It takes up the same operation ID at the phase it reached, without a second
+countdown once the stop has begun, and ends with `upgraded` on a completed
+operation at a higher sequence; one more repeat verifies the result and
+returns `no_change`. If structural acceptance was already recorded, it
+finishes reopening without quiescing again: it revalidates the installed
+successor and starts missing product consumers without stopping healthy user
+work or replaying old administrator and quota values.
+
+Before repeating, deal with whatever stopped it. A native failure (exit 2: a
+unit that did not start, a listener that did not answer, a package step) is
+found in the terminal event, `journalctl` and `systemctl status`, and
+repairing that condition on the host is ordinary upgrade work. What the
+operation recorded about itself is different: its journal, fence markers,
+selectors and proof are how the owner knows what it has done and what the
+host looked like before, so changing them does not move the upgrade forward;
+it removes what the remaining steps check against. A new plan cannot replace
+an unfinished upgrade, another release's binary cannot adopt it (the plan
+binds the product executable, and an owner reads only a proof it wrote), and
+there is no downgrade or binary rollback. The cold-start gate has the same
+shape: listener probes behind the fence are allowed only while a live upgrade
+holds both the operation lock and its own kernel lease, so no other host
+command can open a host whose upgrade writer died.
+
+Before reopening, the owner requires component executables adopted, Node and
+Pi starting under real mapped UIDs, both peer-authenticated listeners, and
+broker and gateway state preserved. A journal phase alone is intent, not
+readiness. The gateway, session and administration hashes are preservation
+evidence only while entry is closed; they are not snapshots to enforce once
+ordinary use resumes. Protocol 1 qualifies policy-content changes within the
+fixed policy path set; adding or removing policy paths needs a separately
+qualified compatibility protocol.
+
+`recovery_required` from an upgrade means the owner will not continue on its
+own from what it found. The terminal event carries the same code for every
+cause, so tell them apart by the phase and by what the host shows:
+
+- Before any step runs: the journal has an operation this command does not
+  match: it has another plan ID, the inputs changed since the plan, or it
+  is not an upgrade. Use the original plan and inputs.
+- A journal or acceptance record whose publication was cut in half (a
+  `.next` file beside the published name in `/var/lib/open-habitat/host`, or
+  a receipt that does not match) is never guessed forward. Read both copies
+  before deciding anything.
+- A proof that is missing after `quiescing`, unreadable, or written by
+  another release's owner: run the owner that wrote it.
+- At a phase after the proof was written, most often `verifying`: the broker
+  or gateway state is not what the proof recorded, as described next.
+- After the last step: the acceptance record is missing or a fence marker is
+  still present, so completion is not claimed.
+
+Broker preservation is what shows that nobody's account changed hands while
+the host was closed. The proof
+(`/var/lib/open-habitat/host/<operation>-upgrade-proof.json`) records the
+broker once it has stopped: its configuration and admission byte for byte,
+every binding (subject, UID, account name and any recorded companion) and the
+ledger head. After the successor broker starts, the owner compares again and
+accepts exactly the differences the successor declares for its own first
+start. There is one: a successor broker records a secrets companion
 (`companion_uid`) for an admitted person who had none, advancing the ledger
-and head generation by one per person. A companion that changes, a person
+and head generation by one per person. That is the release doing what it
+says, and the upgrade passes through it. A companion that changes, a person
 added, removed or renumbered, a changed admission or any other difference
-fails with `recovery_required` at the phase that saw it, entry stays closed,
-and running the same owner with the same approved plan fails the same way
-until the state is what the proof allows. The proof
-(`/var/lib/open-habitat/host/<operation>-upgrade-proof.json`) is evidence,
-not input: rewriting it so that the check passes makes the check prove
-nothing, and is not a recovery path.
+stops the upgrade with `recovery_required` and entry closed, and repeating
+the command stops the same way for as long as the difference is there.
 
-v0.1.11's own upgrade owner predates this rule: from a release without
-companions it fences at `verifying` with `recovery_required`, and since the
-ledger cannot return to its earlier generation without being edited, no
-supported command continues that operation. Do not upgrade an installation
-whose people have no companions to v0.1.11; wait for a successor that carries
-the declared migration and names your installed release as its predecessor.
-An installation already fenced this way stays fenced; report it rather than
-editing the proof or the ledger.
+When the same owner and plan stop at the same place every time, find the
+difference itself: compare the broker's state under
+`/var/lib/open-habitat/broker` with what the proof holds. A change that
+happened outside the release (a restored ledger, a hand edit, another tool
+creating accounts) is the thing to undo or explain; the check has done its
+job. A change the release's own code makes on first start but does not
+declare is a product defect: no supported command finishes that operation,
+and the host is down until someone acts. Report it (a public issue with
+synthetic details, or private vulnerability reporting if it exposes
+anything), and tell the administrator plainly that restoring service now
+means a repair outside the supported commands, which is theirs to decide.
+Such a repair is defensible when you have done by hand the comparison the
+owner could not: every person's subject, UID, account name, home and
+admission are shown to be what they were before the stop, and each remaining
+difference is traced to the release's own source at its tag. Copy
+`/var/lib/open-habitat/host` and the broker state aside first, correct only
+the record that the verified state contradicts, and let the owner binary
+finish the same operation so that its structural and listener checks still
+run. The broker ledger is never changed to fit a record: it is what ties each
+person to their UID, and an edited or older ledger is how one person's UID,
+and with it their home, reaches someone else. A proof rewritten without that
+comparison proves nothing afterwards.
+
+v0.1.11's own upgrade owner compares the broker byte for byte and accepts no
+migration, so an upgrade into v0.1.11 from a release without companions stops
+at `verifying` in exactly this way. Take such an installation to a later
+successor that carries the declared migration and names the installed
+release as its predecessor.
 
 Keep public ingress closed until you verify certificate validation, an admitted
 GitHub browser callback, first-login quota and native Pi authorization. VM
@@ -1901,9 +1989,11 @@ a site that contains it, so upgrade first and add the field afterwards.
 - **Version and upgrade:** identify the running binary with `version --json`
   and `readlink -f /opt/open-habitat/current`. Ordinary apply is not a release
   upgrade and never silently switches a predecessor. Use the explicit named-release upgrade above; it accounts for native work,
-  not just the gateway. Do not hand-switch `current`, replay an uncertain operation or restore
-  an older ledger. The older `maintenance enter` command is only an unrelated
-  marker; it is not the installer HTTP fence or a request drain.
+  not just the gateway. The `current` selector and the broker ledger change
+  only through it and through apply; what to do when either stops is in
+  [When a host operation stops](#when-a-host-operation-stops). The older
+  `maintenance enter` command is only an unrelated marker; it is not the
+  installer HTTP fence or a request drain.
 
 - **Recovered browser load failures:** `journalctl -u open-habitat-gateway.service -o cat --since today | grep '"event":"client_load_failed"'` selects browser reports. `phase` distinguishes a first-load landing from a retained stale view; `read` and `reason` identify the first failed read in that episode (session, snapshot, onboarding, or identity pairing; network, HTTP, invalid reply, deadline, or identity mismatch). `status` is the observed HTTP status when available, otherwise 0. `read_duration_ms` is elapsed time in the failing load attempt, `episode_duration_ms` is time from entering the failure state to a validated recovery, and `attempts` counts that failed attempt and subsequent load attempts. Durations saturate at one day and attempts at 10,000. `online` is the browser's hint at failure, not evidence that the host was reachable. Reports are untrusted client observations, not server diagnoses. `user` is the authenticated account when reporting, not proof of the identity at failure; `request_id` joins the reporting POST, not the failed read. The browser keeps only one volatile episode and sends once after a matching session/snapshot pair succeeds. Closing/reloading the tab, a login requirement, a lost report, or rate limiting can leave no event. No anonymous reports are accepted. The gateway budget allows a burst of 20 and refills one report every three seconds across the installation; it returns 429 when exhausted. Nothing is retried and no UI changes depend on delivery.
 - **Logs and failures:** `journalctl -u open-habitat-gateway.service -u open-habitat-broker.service --since today` and `journalctl -u 'open-habitat-daemon@<username>.service' --since today` read classified JSONL stderr diagnostics. Mutating, failed and slow (≥250 ms) requests appear as `http_request` records; `slow: true` marks those over 1 s, and a gateway and daemon record with the same `request_id` belong to one browser request (for example `journalctl -u open-habitat-gateway.service -u 'open-habitat-daemon@*' -o cat | grep '"request_id":"<id>"'`). Restrict journal access and retention. For failures, inspect `systemctl status` of the corresponding socket/service, `journalctl`, socket owner/mode and parent ACLs, quota enforcement and free space, config owner/parent paths, OAuth callback/HTTPS and pinned Pi selector. Broker startup refuses pending or drifted ledger/account/ACL/quota state; investigate it rather than deleting state or blindly restarting. A broken administrator state stops gateway startup; invalid session state may discard sessions and require login. Login records are not joined across services, and the system does not provide an audit log.
@@ -1963,7 +2053,49 @@ a site that contains it, so upgrade first and add the field afterwards.
   updates. The product does not reserve space or clean anything up for you.
 - **Backups:** back up `/home` with ownership, ACLs and user credentials protected; `/var/lib/open-habitat/broker` as **one consistent snapshot** including its monotonic head and an independently retained high-water record; `/var/lib/open-habitat-gateway`; the protected gateway configuration/TLS secrets; the UID-pool and quota/boot policy; and the selected release and Pi runtime provenance. Keep backup keys separate from the server. Do not back up `/run` as persistent authority. Test a restore offline and reestablish UID/GID, quotas, ACLs and socket activation before reopening ingress. A stale broker ledger can reassign another person's UID: if the snapshot's high-water cannot be proved current, do not restore it onto a host with newer identities. There is no supported one-command recovery or rollback operator for arbitrary installations. Removing a person deletes their home for good (see removing a person above): the product hands nobody a copy, so a backup of `/home` taken before the removal is the only one, and keeping, protecting and expiring it is the operator's responsibility. Lost session state requires new browser login; lost native home/history or credentials cannot be recreated from the release archive.
 
-Local automation invokes the shipped host operator; it must not replace its lock, qualification or broker transactions with ad-hoc state edits.
+Local automation invokes the shipped host operator. Its lock, qualification
+and broker transactions are what keep two changes from interleaving and a
+UID from being allocated twice, and a script that edits the same state
+directly has none of them.
+
+### When a host operation stops
+
+`host prepare`, `host apply` and `host upgrade` record each operation in
+root's journal, `/var/lib/open-habitat/host`, and from the moment one starts
+stopping things, any failure leaves HTTP entry closed (`entry_closure` in the
+result says whether that closure was verified). The fence keeps people out of
+a half-changed host. The journal, its receipts and the upgrade proof record
+what was intended and what the host held beforehand, so that the same
+operation can be finished and checked. While an operation is unfinished,
+`host check` reports `operation.fence / recovery_required`; that only says
+the fence is held.
+
+Being fenced is an outage: nobody can sign in, and running agents were
+stopped. The way out is forward, by finishing the operation that holds the
+fence. There is no force, reset or supersede command, because none of them
+could know which half-finished state it was declaring good, and deleting a
+fence or a journal opens the host without that knowledge. So read the
+operation first (`host operation show <id> --json`; a phase there is durable
+intent, not proof the step completed), find what stopped it, repair that
+condition on the host, and continue:
+
+- a prepare at `session_restarting`:
+  [Continuing a preparation stopped at session restart](#continuing-a-preparation-stopped-at-session-restart);
+- an apply, with the same inputs and its original approval, or by one of the
+  two corrected-release routes below;
+- an upgrade:
+  [Continuing a stopped upgrade](#continuing-a-stopped-upgrade).
+
+Whatever the repair, a few things have to be true afterwards, and they are
+the reason for every refusal in this area. Each person still has their own
+account, UID, home and data; the broker ledger is what ties them together,
+which is why it is never edited, reseeded or restored from an older copy to
+get past a check. Sign-in, the separation between Unix users and TLS
+validation work as before. The installed bytes are the ones the release
+manifest authenticates. A refusal that still stands after its cause is
+understood, with no supported route past it, is a product defect: report it,
+and tell the administrator what is down and what the options are instead of
+leaving the host fenced in silence.
 
 ### Rootless container session prerequisites
 
@@ -2012,15 +2144,15 @@ If a running apply stopped at `converging` because `/etc/open-habitat` was
 root:root 0700 without ACLs, keep ingress closed and use the independently
 verified corrected product package. Inspect `stat`/`getfacl` first, then as
 root run only `chmod 0711 /etc/open-habitat`. Keep site, secret source files,
-runtime pins and installed generation unchanged. This is a
-customer bootstrap-permission repair, not permission to rewrite generated
-files, reset journals or reseed identities.
+runtime pins and installed generation unchanged: the directory mode is the
+whole defect, and everything else the apply wrote is still what its journal
+says.
 
 Inspect the original journal with `host operation show <id> --json`, then use
 the new product's `host check --site /etc/open-habitat/site.json --json`.
 The parent error must disappear; `operation.fence / recovery_required` and
-unready gateway/control checks remain expected until continuation. Do not take
-a new plan ID over that fence. Invoke:
+unready gateway/control checks remain expected until continuation. This route
+continues with the original approval, not a new plan ID. Invoke:
 
 ```sh
 "$oh" host apply --site /etc/open-habitat/site.json \
@@ -2048,8 +2180,8 @@ successor upgrade, not this repair.
 Require successful terminal `applied` (or verified `no_change` on repeat),
 completed operation, `host check`, active broker/gateway/revoke units and
 CA-validating public `/healthz` before the normal reboot/post-boot checks.
-Do not reboot first or claim browser OAuth/provider authorization from this
-recovery; those still require the admitted person's browser.
+The reboot comes after that result, not before it. Browser OAuth and provider
+authorization are not shown by this recovery; they still need the admitted person's browser.
 
 
 ### Continuing an apply stopped before publication
@@ -2090,7 +2222,8 @@ journal stays fenced for diagnosis. Preparation is not repeated: the
 successor's preparation policies must match what `host prepare` installed,
 otherwise the plan stays blocked at `storage.boot_policy`. The empty
 `/var/lib/open-habitat/staging` left by the earlier release is no longer used.
-Do not reset the journal or delete the fence.
+The journal and fence stay as they are: the continuation binds that exact
+journal record.
 
 ### Gateway listen ports and low-port recovery
 
