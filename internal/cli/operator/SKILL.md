@@ -11,9 +11,14 @@ account, a home, credentials and running agents there, and the separation
 between them is the product. What you change as root reaches all of them: a
 restarted session service can disrupt people's running work, a wrong permission
 can expose one person's secrets to another, and broker state repaired by hand
-can hand one person's UID to someone else. The work is done when an admitted
-person has signed in through their own browser and their own Pi has reached
-its provider, not when a command returns.
+can hand one person's UID to someone else.
+
+The work is the declared installation, or the requested release, serving the
+people who already use the host, with their accounts and data as they were.
+It is done when an admitted person has signed in through their own browser and
+their own Pi has reached its provider, not when a command returns. A host
+left closed part way is not done either: people are locked out until someone
+finishes it.
 
 This text matches the binary that printed it. Every command and subcommand
 answers `--help` with its flags and examples, and
@@ -52,35 +57,99 @@ and polkit policy and so disturbs every session on the machine; `host apply`
 restarts the gateway when its configuration changes, which drops browser
 connections; `host upgrade` can interrupt people's running agents.
 
-There is no force, reset or supersede route, by design: the fences below are
-what keeps a half-finished operation from being papered over. If a route is
-refused, the refusal names what to diagnose.
+That yes covers the operation to its end. Repairing what stopped it and
+continuing it with its original approval is part of the approved work and
+needs no second permission. What does go back to the administrator is
+something the plan did not show them: a different release, other inputs, a
+further interruption, or a risk to people's accounts or data.
 
-- Before an operation starts, `stale_plan` means the host changed since the
-  observation; take a fresh dry run and a fresh approval.
-- Once an operation has started, it continues only with the same protected
-  inputs (site file, secret files, release) and its original approval, except
-  for verified `prepare` at `session_restarting` and pre-publication `apply`
-  continuations: those use a fresh preview approval as the guide describes.
-  Otherwise keep inputs unchanged and delivery tooling quiet; restoring a
-  changed file's bytes does not restore its identity.
-- An exact repeat of a finished apply verifies the native postconditions and
-  returns `no_change` without rewriting a receipt or restarting anything;
-  the required Chrome check/install still runs afterwards.
+## When an operation stops
+
+A refusal or a failure is evidence about the host to understand, not the end
+of the work. The host operations only go forward. There is no downgrade,
+rollback, force, reset or supersede route, so an operation that has started
+ends by being finished. From the moment maintenance begins until it
+completes, HTTP entry is fenced: nobody can sign in through the browser, and
+during an upgrade people's product daemons and Pi conversations are stopped.
+Their homes, SSH, tmux and user-manager services are untouched. The fenced
+state is therefore safe for data and costly for people, an outage and not a
+resting place. Aim to finish the operation. Where you cannot, the
+administrator has to hear at once that the host is closed, why, and what you
+found, because nothing else tells them.
+
+Two questions sort most stops. Did the host do what the plan and the release
+say they do? A release changes things by design: it installs new units and
+packages, and its broker can migrate its own records at first start, for
+instance by recording a secrets companion account for each existing person.
+Changes the release declares are the upgrade working, however many accounts
+or files they touch. The plan's actions, the release's manifest and notes,
+and the guide at that release's tag say what is declared. And is anything
+that belongs to a person at risk: a binding to a UID, a home, a credential,
+who may sign in? An undeclared difference there is the case that deserves
+caution, and the evidence for it is the observed state (the ledger, the
+accounts, the units' journals), not the fact that a check fired.
+
+The journal, receipts, fence and, for an upgrade, the proof
+(`/var/lib/open-habitat/host/<operation>-upgrade-proof.json`) record what was
+approved, how far it got and what existed before it began. With the broker
+ledger, which ties each person to their UID, they are what lets a half-done
+change be completed with nobody's identity or data in doubt. That is why
+they are read and not edited, removed or replaced: an edited ledger is how a
+UID gets reassigned, a proof rewritten to pass proves nothing afterwards, a
+hand-switched `current` selector leaves two generations each partly live,
+and a removed fence opens sign-in onto a half-switched host. The same holds
+for foreign or partial broker state and malformed journals. Everything else
+a stop points at (a permission, a failed unit, a missing package, a full
+disk, an unreachable repository) is ordinary host repair and yours to do.
+
+The supported way on is the same for every operation. Read the terminal
+event, `host operation show <operation-id> --json` and the journals of the
+units involved; repair the cause; then run the same command again, with the
+same binary, the same site file, secret files and release, and the original
+`--approved-plan` and approval flags. The operation continues under its own
+ID at a higher sequence, and repeating a finished one returns `no_change`.
+Keep those inputs unchanged and delivery tooling quiet in between: a running
+operation is bound to them, and restoring a changed file's bytes does not
+restore its identity. Two continuations take a fresh preview approval
+instead, as the guide describes: a verified `prepare` at
+`session_restarting`, and an `apply` that stopped before publication.
+
+What particular signals mean:
+
+- `stale_plan` before an operation starts means the host changed since the
+  observation: take a fresh dry run and a fresh approval.
 - A run that ends without a terminal event has an unknown outcome. It is not
   evidence that nothing changed or that HTTP is closed. Read `host operation
-  show <operation-id> --json` before anything else; a journal phase there is
-  durable intent, not proof the step completed.
+  show` first; a journal phase there is durable intent, not proof the step
+  completed. Then continue as above.
 - A failure returned after maintenance began reports `entry_closure`. With
   `verified_closed` the HTTP entry points are fenced. With `unavailable` the
   closure could not be persisted (the binary tries to stop the gateway as a
   last resort): keep external ingress closed and inspect the gateway.
   A later `server_browser_required` failure is different: entry is already
   open and the generation transition complete; retry with a fresh apply plan.
-- Exit 2 is a system or native action failure: inspect before retrying.
-  Signals exit 130 and 143.
-- Foreign or partial broker state and malformed journals stay closed for
-  diagnosis. Deleting or editing them is how a UID gets reassigned.
+- Exit 2 is a system or native action failure, so the cause is on the host:
+  find and repair it, then continue. Signals exit 130 and 143.
+- `recovery_required` says the durable state does not permit continuing as
+  asked. One code covers several causes, told apart by looking: another plan
+  ID or changed inputs over a running operation (compare with `host
+  operation show`), answered by returning to the original command and
+  inputs; a split or malformed publication (leftover `.next` files beside
+  the journal in `/var/lib/open-habitat/host`); and, for an upgrade, a
+  missing or unreadable proof, people's preserved state differing from it,
+  or the successor's services not yet verified as running.
+  `upgrade_owner_required` is simpler: the upgrade was invoked with a binary
+  other than its owner.
+- An exact repeat of a finished apply verifies the native postconditions and
+  returns `no_change` without rewriting a receipt or restarting anything;
+  the required Chrome check/install still runs afterwards.
+
+If the same refusal returns on unchanged state after the cause you found is
+repaired, the supported commands cannot finish this operation and the
+release has a defect. Report it to the project with the terminal events and
+`host operation show` output, and tell the administrator now: how long people
+stay locked out, against any repair outside the supported commands, is
+their decision to make with that evidence, not one to settle by waiting.
 
 ## What the installation needs
 
@@ -252,8 +321,8 @@ An upgrade moves the host from one exact release to a successor that names
 it. Even a product-only change needs a release with its own version and
 manifest digest, naming the exact predecessor and every successor binary and
 web file; unchanged runtime archives are reused. Leaving `site.release` on
-the old manifest cannot install new product bytes. There is no downgrade,
-automatic rollback or ledger restore, so the move is forward only.
+the old manifest cannot install new product bytes. The move is forward only,
+as for every host operation.
 
 Deliver the successor's manifest and archives and its verified product
 package, change only `site.release` (converge any other desired state
@@ -261,9 +330,11 @@ separately, before or after), and preview with the successor's own binary:
 `host upgrade --site /etc/open-habitat/site.json --dry-run --json`. The live
 form adds `--approved-plan ID --approve-maintenance --output=jsonl`. Its
 first run only stages: it returns `staged` and `plan.owner_binary` without
-switching anything or installing packages. Run that exact binary with the
-same arguments to enter maintenance, and use it, never the `current`
-selector, for any recovery of that upgrade.
+switching anything or installing packages. Running that exact binary with
+the same arguments enters maintenance. That binary owns the upgrade from
+then on, so inspection and continuation go through it and not through the
+`current` selector, which may point at either generation while the upgrade
+is open.
 
 Before stopping anything, the owner announces the stop, two minutes ahead by
 default (`--lead-time`, up to 60m; `--immediate` skips it in an emergency).
@@ -280,9 +351,35 @@ work in product daemons, not people's user-manager services. A live daemon
 counts as unobservable even when it lists nothing running, because the list is not a
 barrier against a request arriving; without this approval the upgrade refuses
 instead of claiming a drain. User-manager services, SSH and tmux survive.
-A failure after quiescence leaves HTTP and native entry fenced: inspect the
-generation-owned journal and the actual postconditions, and continue the
-same operation.
+
+Where a stop happens decides what it costs. A refusal in the preview, in
+staging or during the countdown leaves the predecessor serving everyone, and
+there is time to work out the cause. Once the stop has begun, any failure
+leaves HTTP and native entry fenced and nobody is served until the upgrade
+completes, so finishing it is the urgent work. It is continued as any
+operation is: repair the cause, then run `plan.owner_binary` again with the
+same site file, release, `--approved-plan` and approval flags. The same
+operation ID then completes with `upgraded` at a higher sequence, and a
+further repeat returns `no_change`.
+
+Before reopening, the owner checks that people came through unchanged.
+After the broker had stopped it recorded, in the proof, the broker
+configuration and admission, every person's binding (subject, UID, account
+name and any companion) and the ledger head, with the gateway's session and
+administration state; after the successor has started it compares. The
+successor's declared first-start migrations are accepted: today that is a
+secrets companion recorded for each admitted person who had none, which
+advances the ledger by one generation per person and creates one account
+each. Such new accounts are the release doing what it says. Any other
+difference (a person added, removed or renumbered, a changed companion or
+admission) returns `recovery_required` with entry closed, and a repeat
+returns it again until the state is what the proof allows. When that
+happens, find what differs and what changed it. A change made during the
+window by something other than the release (an account tool, a restore,
+delivery tooling) is what the check exists to catch: stop that source and
+take the finding to the administrator before anything reopens. A difference
+the successor itself produced without declaring it is the release defect
+described above.
 
 After an apply that a corrected binary finished (below), the next upgrade
 names the installed generation's release and executable digest as its
@@ -395,20 +492,21 @@ with its own server name and CA.
 Two known situations stop an activated apply at `converging`, with HTTP
 fenced: the gateway failing with `config_io` because `/etc/open-habitat` was
 0700, and `listen_failed` on a port below 1024 under a product whose unit
-lacked the bind capability. Both are finished, not restarted: an
-independently verified corrected product package continues the same
-operation with the original approval.
+lacked the bind capability. In both, the binary that started the operation
+cannot finish it, so an independently verified corrected product package
+continues the same operation with the original approval:
 
     "$oh" host apply --site /etc/open-habitat/site.json \
       --approved-plan <ORIGINAL_APPLY_APPROVAL> --output=jsonl
 
-Until then keep ingress closed and the site, secret files, release pins,
-selectors and installed generation unchanged (for `config_io`, the single
-`chmod 0711` above is the whole repair), and do not prepare again or take a
-new plan over the fence; `operation.fence / recovery_required` in the
-corrected package's `host check` is expected until the continuation. The
-corrected binary finishes only the late phases of that operation. It does
-not publish itself, rerun runtime-package installation or reinitialize anything, so the installed
+It is a continuation like any other, so the inputs stay as they were: site,
+secret files, release pins, selectors and installed generation, with ingress
+closed (for `config_io`, the single `chmod 0711` above is the whole repair).
+A second prepare or a new plan would be refused over the fence;
+`operation.fence / recovery_required` in the corrected package's `host
+check` is expected until the continuation. The corrected binary finishes
+only the late phases of that operation. It does not publish itself, rerun
+runtime-package installation or reinitialize anything, so the installed
 service binary stays the originally approved product, and replacing it is a
 separate named upgrade. Foreign unit bytes or overrides, unverified earlier
 phases, changed inputs and split or unknown state stay fenced.
