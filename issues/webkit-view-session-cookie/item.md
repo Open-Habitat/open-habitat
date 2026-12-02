@@ -2,7 +2,7 @@
 created: 2026-11-28
 updated: 2026-12-02
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: other
 provenance_detail: observed in a cross-engine Playwright run

@@ -79,3 +79,13 @@ line for the test server checks it on a real installation.
 - **`oh.example.com` in the spec.** A reserved documentation domain under
   `.com`; the names never reach DNS because every request goes through the
   worker's proxy.
+
+## Review
+
+An independent evidence-gated review (one finder model, routine rigor; the
+diff changes no gateway behavior) found one defect: the guide named
+`.home.arpa` as an unlisted suffix, but the current public suffix list
+carries `home.arpa`. It was removed from the examples. The finder found
+nothing in the spec's assertions, the proxy (Playwright's request context
+inherits the context proxy, which connects only to loopback) or the session
+boundary.
