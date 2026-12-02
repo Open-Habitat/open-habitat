@@ -135,20 +135,30 @@ func TestMicrosoftSingleGrantNativeRuntime(t *testing.T) {
 	}
 	config = string(original)
 	var tok map[string]any
+	var section, tokenLine string
 	for _, line := range strings.Split(config, "\n") {
-		if strings.HasPrefix(line, "token = ") {
+		if strings.HasPrefix(line, "[") {
+			section = line
+		}
+		if section == "["+microsoftAccount+"]" && strings.HasPrefix(line, "token = ") {
+			tokenLine = line
 			if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "token = ")), &tok); err != nil {
 				t.Fatal(err)
 			}
 			break
 		}
 	}
-	oldToken, _ := json.Marshal(tok)
+	if tok == nil || tok["refresh_token"] != "refresh-secret" {
+		t.Fatal("discovery did not write the expected native rclone refresh token")
+	}
 	tok["expiry"] = "2000-01-01T00:00:00Z"
-	expired, _ := json.Marshal(tok)
-	config = strings.ReplaceAll(config, string(oldToken), string(expired))
-	// The earlier roots' token has the expiry discovery wrote.
-	config = strings.ReplaceAll(config, `"expiry":"2099-01-01T00:00:00Z"`, `"expiry":"2000-01-01T00:00:00Z"`)
+	expired, err := json.Marshal(tok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Preserve every other field and remote. Remarshalling the old token
+	// would reorder its keys, so it would not match discovery's original line.
+	config = strings.Replace(config, tokenLine, "token = "+string(expired), 1)
 	if err := writeFileAt(fd, address+".conf", []byte(config), 0600); err != nil {
 		t.Fatal(err)
 	}
