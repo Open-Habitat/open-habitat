@@ -26,6 +26,11 @@ it("leaves height following to the conversation but anchors content-width reflow
       return { top, bottom: top + 100, width: 440, height: 100 } as DOMRect;
     },
   );
+  // A stream under display: none has no boxes.
+  let laidOut = true;
+  vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(
+    () => (laidOut ? [{}] : []) as unknown as DOMRectList,
+  );
   const view = render(
     <EditorSplit
       open={false}
@@ -104,6 +109,30 @@ it("leaves height following to the conversation but anchors content-width reflow
   contentHeight = 300;
   fireEvent.scroll(stream);
   contentHeight = 1000;
+  notify(412, 368);
+  expect(stream.scrollTop).toBe(1000);
+  // A panel over the conversation takes the stream out of layout, where it
+  // measures as nothing and the browser may drop its offset. A reader's row
+  // comes back to its height when the stream is shown at the same width.
+  contentHeight = 1000;
+  stream.scrollTop = 100;
+  rowTop = 80;
+  fireEvent.scroll(stream);
+  laidOut = false;
+  stream.scrollTop = 0;
+  fireEvent.scroll(stream);
+  notify(0, 0);
+  laidOut = true;
+  rowTop = 180;
+  notify(412, 368);
+  expect(stream.scrollTop).toBe(100);
+  // And a stream that was at its end is at its end again.
+  stream.scrollTop = 600;
+  fireEvent.scroll(stream);
+  laidOut = false;
+  stream.scrollTop = 0;
+  notify(0, 0);
+  laidOut = true;
   notify(412, 368);
   expect(stream.scrollTop).toBe(1000);
   view.unmount();
