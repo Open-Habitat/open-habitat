@@ -1,13 +1,16 @@
 ---
 created: 2026-11-21
-updated: 2026-11-21
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 source_ref: taskfleet:01m7zpqr1ee3f3x1f81qmcksbn/test-failure:long-draft-layout
 originating_run: 01m7zpqr1ee3f3x1f81qmcksbn
 originating_run_kind: spinoff
+lane: gate-flakes
+lane_seq: 4
+preparation: ready
 ---
 
 # Browser-shell long-draft layout check fails on main

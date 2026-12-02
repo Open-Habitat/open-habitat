@@ -1,13 +1,16 @@
 ---
 created: 2026-11-22
-updated: 2026-11-22
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 source_ref: taskfleet:01m821tvxs8gs3heebgma8fjgb/test-failure:nativegh-verify-after
 originating_run: 01m821tvxs8gs3heebgma8fjgb
 originating_run_kind: spinoff
+lane: gate-flakes
+lane_seq: 9
+preparation: ready
 ---
 
 # GitHub credential rejection test races its background verifier

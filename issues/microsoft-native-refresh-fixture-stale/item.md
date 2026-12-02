@@ -1,8 +1,8 @@
 ---
 created: 2026-11-22
-updated: 2026-11-22
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m829wjhf4bp5w8q7hstrkpjq/review-finding:sha1:9518cbf977d08977a7fb4d13f55d3333fa943959
@@ -17,6 +17,9 @@ assessment_outcome: FIX
 review_confidence: HIGH
 review_severity: should-fix
 review_target: internal/daemon/integrations/microsoft_native_linux_test.go
+lane: gate-flakes
+lane_seq: 16
+preparation: ready
 ---
 
 # Native Microsoft refresh fixture panics before exercising rclone

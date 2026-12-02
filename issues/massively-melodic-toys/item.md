@@ -1,8 +1,8 @@
 ---
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 type: improvement
-status: untriaged
+status: open
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m8r6f3h0s3ed2h3nxq5e5h6k/review-finding:sha1:512ea2fc74aba3c368fd5b388c266506f73fde52
@@ -17,6 +17,9 @@ review_confidence: high
 labels:
 - ai-review-model:gpt-6-astra
 - ai-review-model:claude-fable-5-2
+lane: schedule-change-line
+lane_seq: 1
+preparation: ready
 ---
 
 # Scheduled runs: Habitat's change line should not depend on the agent's printed command output

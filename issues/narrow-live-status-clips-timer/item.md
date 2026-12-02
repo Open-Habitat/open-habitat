@@ -2,13 +2,16 @@
 created: 2026-12-02
 updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Synthetic visual inspection, reproduced on the unchanged base commit
 source_ref: taskfleet:01m8sq9p43f1h9grahwmnv2sb7/observed:narrow-live-status-clock
 originating_run: 01m8sq9p43f1h9grahwmnv2sb7
 originating_run_kind: spinoff
+lane: small-ui-fixes
+lane_seq: 1
+preparation: ready
 ---
 
 # Live status row clips its timer beside a wide editor panel

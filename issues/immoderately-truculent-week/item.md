@@ -1,14 +1,17 @@
 ---
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: release driver gate observation
 source_ref: taskfleet:01m8k2c88m9jjxqr5vxysf18jm/gate-flake:1
 originating_run: 01m8k2c88m9jjxqr5vxysf18jm
 originating_run_kind: spinoff
+lane: gate-flakes
+lane_seq: 11
+preparation: ready
 ---
 
 # next-waiting-row composer shortcuts spec loses its quiet row under load

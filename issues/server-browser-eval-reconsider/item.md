@@ -1,12 +1,13 @@
 ---
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-12-02
 type: task
 reporter: jari
-status: untriaged
+status: wontfix
 priority: normal
 provenance: chat
 source_ref: chat:conductor-2711/eval-reconsider
+closed: 2026-12-02
 ---
 
 # Reconsider the server browser eval removal under an accident-only threat model

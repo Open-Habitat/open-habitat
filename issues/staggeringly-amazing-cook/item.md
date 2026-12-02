@@ -1,14 +1,17 @@
 ---
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: v0.1.10 clean gate failure
 source_ref: taskfleet:01m8r8a6dq2crj03bgqdznt3fp/gate-finding:next-waiting-row-344
 originating_run: 01m8r8a6dq2crj03bgqdznt3fp
 originating_run_kind: spinoff
+lane: gate-flakes
+lane_seq: 15
+preparation: ready
 ---
 
 # next-waiting-row: a released turn still shows Stop 30 s later under a loaded gate

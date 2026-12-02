@@ -1,13 +1,15 @@
 ---
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-12-02
 type: feature
 reporter: jari
 status: open
 priority: normal
 provenance: conductor
 provenance_detail: Jari's observation in the overnight conductor conversation 29.11.2026
-preparation: pending
+preparation: ready
+lane: worker-takeover-check
+lane_seq: 1
 ---
 
 # Take over a conversation's workers, especially from an archived conversation
@@ -42,3 +44,7 @@ afterwards, and whether archiving offers it.
 ### 2026-11-29T20:17:14Z · @jari
 
 (via conductor) Jari 29.11.2026 (round 1): wrong direction, not a UI feature. A conversation takes workers over with a command-line tool: the new conductor announces it through the CLI, and the runs then appear at the bottom of the new conversation as its own. The workers need not know anything, and nothing is asked of the person. Handoffs in TODO files carry the run ids, so the next conductor runs the command.
+
+### 2026-12-02T19:34:20Z · @jari
+
+(via conductor) Jari 2.12.2026: check what remains after the CLI takeover (open-habitat agent run update) landed; close if nothing.

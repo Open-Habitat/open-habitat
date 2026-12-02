@@ -1,14 +1,17 @@
 ---
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-12-02
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels: [runtime-pin-watch]
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin-watch:failing@2026-11-28T14:58:52Z
+lane: runtime-pin-watch
+lane_seq: 2
+preparation: ready
 ---
 
 # Runtime pin watch cycles are failing (since 2026-11-28 14:58 UTC)

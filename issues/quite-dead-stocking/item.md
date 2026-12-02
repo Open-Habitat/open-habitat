@@ -1,14 +1,17 @@
 ---
 created: 2026-11-21
-updated: 2026-11-21
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: observed while stabilising browser specs
 source_ref: taskfleet:01m7z8mgmn9va9m6v4b6p2efwh/observed:rail-archive-restore-does-not-hold
 originating_run: 01m7z8mgmn9va9m6v4b6p2efwh
 originating_run_kind: spinoff
+lane: gate-flakes
+lane_seq: 12
+preparation: ready
 ---
 
 # Rail archive restore sometimes does not hold under load (rail-archive spec)

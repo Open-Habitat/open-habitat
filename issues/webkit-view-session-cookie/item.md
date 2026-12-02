@@ -1,14 +1,17 @@
 ---
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: observed in a cross-engine Playwright run
 source_ref: taskfleet:01m8gc0zcga2wtf5hmcjxah6zj/webkit-view-session-cookie
 originating_run: 01m8gc0zcga2wtf5hmcjxah6zj
 originating_run_kind: spinoff
+lane: webkit-views
+lane_seq: 1
+preparation: ready
 ---
 
 # Private views do not open in WebKit's frame: the view session cookie is not sent after the hand-off

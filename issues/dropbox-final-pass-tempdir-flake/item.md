@@ -1,14 +1,17 @@
 ---
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: full clean gate during server-browser-frame round 4
 source_ref: taskfleet:01m8h9jc3sg64cv9snm4gqhxxw/gate-flake:dropbox-final-pass-tempdir
 originating_run: 01m8h9jc3sg64cv9snm4gqhxxw
 originating_run_kind: spinoff
+lane: gate-flakes
+lane_seq: 7
+preparation: ready
 ---
 
 # TestDropboxFinalPassOutlastsTheExchangeTimeout leaves files behind its TempDir under load (gate flake)

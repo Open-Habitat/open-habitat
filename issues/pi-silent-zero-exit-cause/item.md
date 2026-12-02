@@ -1,13 +1,14 @@
 ---
 created: 2026-11-14
-updated: 2026-11-14
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: cannot-reproduce
 priority: normal
 provenance: other
 source_ref: taskfleet:01m7crrar237qm1jfey7sfkpq7/remaining-exit-cause
 originating_run: 01m7crrar237qm1jfey7sfkpq7
 originating_run_kind: spinoff
+closed: 2026-12-02
 ---
 
 # Identify the remaining silent Pi status-zero exit with input open

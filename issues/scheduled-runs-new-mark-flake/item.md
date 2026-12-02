@@ -2,13 +2,16 @@
 created: 2026-12-02
 updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: whole browser suite run after the v0.1.11 attempt-2 gate fixes
 source_ref: taskfleet:01m8szqdgh8q6f5tt24wtaw501/suite-flake:scheduled-runs-new-mark
 originating_run: 01m8szqdgh8q6f5tt24wtaw501
 originating_run_kind: spinoff
+lane: gate-flakes
+lane_seq: 14
+preparation: ready
 ---
 
 # Opening a new schedule sometimes leaves its new mark: scheduled-runs spec flakes in the whole suite

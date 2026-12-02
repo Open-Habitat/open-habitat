@@ -1,13 +1,16 @@
 ---
 created: 2026-11-22
-updated: 2026-11-22
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: agent
 source_ref: taskfleet:01m81x267h3bxm6z80rkzx4g2h/flake:lab-explain-mode-600
 originating_run: 01m81x267h3bxm6z80rkzx4g2h
 originating_run_kind: spinoff
+lane: gate-flakes
+lane_seq: 6
+preparation: ready
 ---
 
 # Explain feedback short-viewport preview case timed out once under a focused lab run

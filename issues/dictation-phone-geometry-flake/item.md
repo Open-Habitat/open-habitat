@@ -1,14 +1,17 @@
 ---
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed focused browser failure reproduced on the unchanged base commit
 source_ref: taskfleet:01m8sq9p43f1h9grahwmnv2sb7/observed:dictation-phone-geometry
 originating_run: 01m8sq9p43f1h9grahwmnv2sb7
 originating_run_kind: spinoff
+lane: gate-flakes
+lane_seq: 5
+preparation: ready
 ---
 
 # Phone dictation-row geometry check intermittently reports overlapping controls

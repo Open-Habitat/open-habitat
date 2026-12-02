@@ -1,14 +1,17 @@
 ---
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: observed while verifying truly-moaning-car
 source_ref: taskfleet:01m8ba0av8n07xpsvw4v2wxppe/observed:dictation-bar-layout-flake
 originating_run: 01m8ba0av8n07xpsvw4v2wxppe
 originating_run_kind: spinoff
+lane: gate-flakes
+lane_seq: 10
+preparation: ready
 ---
 
 # dictation-bar spec measures the composer row before it settles under parallel load
