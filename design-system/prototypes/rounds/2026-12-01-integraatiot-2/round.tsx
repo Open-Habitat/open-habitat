@@ -5,7 +5,8 @@ import {Dialog as AriaDialog, Heading, Menu as AriaMenu, Modal, ModalOverlay, Ra
 
 export const title = 'Integraatiot yhdeksi · kierros 2';
 export const check = {
-  ready: '.un-bar',
+  // The three directions' open phone surfaces, side by side at every width.
+  ready: '[data-testid="un-compare"]:has([data-direction="0"] .un-static-pop):has([data-direction="1"] .un-static-sheet):has([data-direction="2"] .un-foot)',
   clicks: [
     ['#s-list [data-testid="un-more-iprally"]', '[data-testid="menu-renew"]', '.ah-overlay [data-testid="paste-open"]', '.ah-overlay [data-testid="paste-good"]', '.ah-overlay [data-testid="paste-submit"]', '.ah-overlay [data-testid="dlg-finish"]', '[data-testid="acct-trigger"]', '[data-testid="menu-integrations"]'],
     ['#s-list [data-testid="un-more-gitlab"]', '[data-testid="menu-renew"]', '.ah-overlay [data-testid="form-save"]', '.ah-overlay [data-testid="dlg-finish"]', '[data-testid="kind-microsoft"]', '[data-testid="dlg-continue"]', '[data-testid="device-done"]', '[data-testid="disc-googleFailed"]', '[data-testid="disc-confirm"]'],
@@ -45,8 +46,8 @@ import './round.css';
 //                     Menu `sheet`) headed by the connection and its state.
 //   3 · Alarivi       on a phone there is no ⋯; the actions are a quiet row
 //                     at the bottom of the card.
-// Desktop is identical in all three; the "Puhelimessa" section draws a 390 px
-// frame with the action surface open so the difference shows at 1440 too.
+// Desktop is identical in all three, so the page opens with the comparison:
+// one 390 px frame per direction with its action surface open.
 // Production, unchanged: ControlButton, ControlMenuItem, Icon, LetterMark,
 // Menu (dropdown and sheet), TextField, AccountIdentity, ConversationTimeline,
 // UserMessage, AssistantMessage, the Settings frame classes (s-page, s-nav,
@@ -568,8 +569,11 @@ function SettingsFrame({list, setList}: {list: ListState; setList: (s: ListState
 }
 
 // ---------- Phone: the open action surface, drawn at 390 px ----------
-// A static copy of what the direction opens, so the difference shows on the
-// default view at 1440 as well. The live behaviour is on the list at 390.
+// The directions differ only under 600 px, and the review opens at desktop
+// width, where the three looked identical. So the page starts with all three
+// side by side: one phone frame per direction with a static copy of what the
+// direction opens, and one line each saying what differs. The live behaviour
+// is on the list at 390.
 function StaticItems({c, describe}: {c: Conn; describe?: boolean}) {
   const t = useTx();
   return (
@@ -582,12 +586,14 @@ function StaticItems({c, describe}: {c: Conn; describe?: boolean}) {
     </AriaMenu>
   );
 }
-function PhoneSection() {
+function PhoneFrame({direction}: {direction: number}) {
   const t = useTx();
-  const {direction} = usePage();
-  const c = {...C.iprally, key: 'iprally-ph'};
-  const g = {...C.gitlab, key: 'gitlab-ph'};
-  const ok = {...C.microsoft, key: 'microsoft-ph'};
+  const outer = usePage();
+  // Cards in this frame follow the frame's direction, not the picker's.
+  const page = {...outer, direction};
+  const c = {...C.iprally, key: `iprally-ph${direction}`};
+  const g = {...C.gitlab, key: `gitlab-ph${direction}`};
+  const ok = {...C.microsoft, key: `microsoft-ph${direction}`};
   const frame = useRef<HTMLDivElement>(null);
   // Anchor the static dropdown under the open ⋯ button, as the popover would be.
   useLayoutEffect(() => {
@@ -600,7 +606,7 @@ function PhoneSection() {
     place(); const o = new ResizeObserver(place); o.observe(f); return () => o.disconnect();
   });
   return (
-    <Section id="s-phone" name={t.sections.phone} note={t.phoneNotes[direction]}>
+    <PageCtx.Provider value={page}>
       <div className="un-phone" ref={frame} data-testid="un-phone" data-direction={direction}>
         <div className="un-phone-screen" inert>
           <p className="un-phone-back"><Icon name="back" />{t.settings}</p>
@@ -625,6 +631,25 @@ function PhoneSection() {
             </div>
           </div>
         ) : null}
+      </div>
+    </PageCtx.Provider>
+  );
+}
+function CompareSection() {
+  const t = useTx();
+  const {direction} = usePage();
+  return (
+    <Section id="s-phone" name={t.sections.phone} note={t.phoneCompareNote}>
+      <div className="un-compare" data-testid="un-compare">
+        {NAMES.map((_, d) => (
+          <figure key={d} className="un-compare-side" data-testid={`un-compare-${d + 1}`} data-current={d === direction || undefined}>
+            <figcaption>
+              <span className="un-compare-line">{d + 1} · {t.phoneNotes[d]}</span>
+              {d === direction ? <span className="un-compare-now">{t.pickedNow}</span> : null}
+            </figcaption>
+            <PhoneFrame direction={d} />
+          </figure>
+        ))}
       </div>
     </Section>
   );
@@ -1062,7 +1087,7 @@ function App({direction}: {direction: number}) {
   }, [gen]); // eslint-disable-line react-hooks/exhaustive-deps
   const page: Page = {
     direction, lang,
-    obs: (c) => obs[c.key.replace(/-ph$/, '')] ?? 'stored',
+    obs: (c) => obs[c.key.replace(/-ph\d$/, '')] ?? 'stored',
     check: (c) => {
       if (!c.safeCheck) { setMessage(t.observed.storedWhy); return; }
       setObs((o) => ({...o, [c.key]: 'checking'}));
@@ -1097,8 +1122,8 @@ function App({direction}: {direction: number}) {
           </ol>
         </header>
         <main className="un-stage" key={gen}>
+          <CompareSection />
           <SettingsFrame list={list} setList={setList} />
-          <PhoneSection />
           <StatesSection />
           <AccountSection acct={acct} setAcct={setAcct} />
           <ConvoSection />

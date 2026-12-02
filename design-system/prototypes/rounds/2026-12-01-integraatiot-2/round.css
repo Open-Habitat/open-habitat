@@ -207,6 +207,19 @@ html, body { margin: 0; background: var(--ah-bg); }
   border: 1px solid var(--ah-line-strong); border-radius: 28px; background: var(--ah-bg);
   container-type: inline-size;
 }
+/* The three directions side by side. Three 390 px frames need 1202 px, so the
+   section reaches past the 1100 px stage where the window has the room;
+   narrower, the frames share the stage and stay phone-width (320 px and up),
+   and under that they stack. */
+.un-compare { min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 390px)); justify-content: center; align-items: start; gap: var(--ah-s4); }
+@media (min-width: 1280px) { .un-compare { margin-inline: -67px; } }
+@media (max-width: 700px) { .un-compare { grid-template-columns: minmax(0, 390px); } .un-compare-side figcaption { min-height: 0; } }
+.un-compare-side { margin: 0; min-width: 0; display: grid; gap: var(--ah-s2); grid-template: auto 1fr / minmax(0, 1fr); }
+.un-compare-side figcaption { display: grid; gap: 4px; align-content: start; min-height: 5.4em; color: var(--ah-ink-2); font-size: var(--ah-size-meta); }
+.un-compare-side[data-current] .un-compare-line { color: var(--ah-ink); font-weight: 600; }
+.un-compare-now { justify-self: start; padding: 1px 8px; border: 1px solid var(--ah-accent-line); border-radius: var(--ah-r-pill, 999px); background: var(--ah-accent-soft); color: var(--ah-ink); font-size: 12px; }
+.un-compare-side[data-current] .un-phone { border-color: var(--ah-accent-line); box-shadow: 0 0 0 2px var(--ah-accent-line); }
+.un-compare .un-phone { height: 620px; }
 .un-phone-screen { display: grid; gap: var(--ah-s3); padding: var(--ah-s4) var(--ah-s3); }
 .un-phone-back { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--ah-ink-2); font-size: var(--ah-size-meta); }
 .un-phone-back svg { width: 14px; height: 14px; }

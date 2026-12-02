@@ -6,7 +6,7 @@ kysymykset ovat issuen `result.md`:n kohdassa "Kierros 2".
 Kierros piirtää kierroksen 1 valitun suunnan (Otsikossa, huomiota vaativat
 omana ryhmänään ensin) tuotannon osista kaikille viidelle pinnalle samoilla
 kahdeksalla synteettisellä yhteydellä: Asetukset › Integraatiot -lista
-(kahdeksan, kolme, ensimmäinen käynti, käyttöönotto), puhelimen kehys,
+(kahdeksan, kolme, ensimmäinen käynti, käyttöönotto), puhelimen kehykset,
 kortin jokainen kirjautumisen tila, tilivalikon piste, agentin vastaus
 keskustelussa, yhdistämis-/pääsyn muutos-/uudelleenkirjautumisikkuna
 (liitettävä osoite, laitekoodi, lomake) ja katkaisu neljällä lopputuloksella.
@@ -15,8 +15,10 @@ sivulla ilman taustaa, jotta vaiheet voi käydä läpi. Katkoviivapainikkeet
 ovat arvioinnin kehys, eivät tuotetta.
 
 Valitsin vaihtaa vain yhden avoimen yksityiskohdan: miten kortin toiminnot
-avautuvat puhelimessa. Työpöytä on kaikissa sama, ja "Puhelimessa"-osio
-näyttää 390 px:n kehyksessä valitun tavan auki.
+avautuvat puhelimessa. Työpöytä on kaikissa sama, joten sivu alkaa osiolla
+"Suuntien ero rinnakkain": kolme 390 px:n kehystä, yksi kutakin suuntaa
+kohti, toiminnot auki ja rivi siitä, mikä eroaa. Valitsimen suunta on
+korostettu.
 
 - *Valikko*: sama ⋯-pudotusvalikko kuin työpöydällä.
 - *Alalaatikko*: ⋯ avaa tuotannon `Menu sheet` -alalaatikon, jonka

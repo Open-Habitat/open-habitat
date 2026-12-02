@@ -244,6 +244,27 @@ läpinäkymätön yhteystunniste ja tieto siitä, päättikö katkaisu luvan
 palveluntarjoajalla. Lisäksi tilivalikon piste tarvitsee kevyen yhteenvedon
 huomiota vaativista yhteyksistä sovelluksen tasolla, ei vain Asetuksissa.
 
+### Suuntien ero näkyviin (korjaus 2.12.2026)
+
+Jari ei nähnyt eroa suuntien Valikko, Alalaatikko ja Alarivi välillä. Ne
+eroavat vain alle 600 px:n leveydellä, oletusnäkymä on työpöytä, ja ainoa
+puhelimen kehys oli sivulla vasta pitkän listan alla ja näytti vain
+valitsimen suunnan.
+
+Sivu alkaa nyt osiolla "Suuntien ero rinnakkain": kolme 390 px:n puhelimen
+kehystä vierekkäin, yksi kutakin suuntaa kohti, samalla IPRally-kortilla
+toiminnot auki, ja jokaisen yllä yksi rivi siitä, mikä eroaa. Valitsimen
+suunta on korostettu kehyksellä ja merkinnällä "Valitsimessa nyt". Kapeassa
+ikkunassa kehykset kapenevat 320 px:ään ja menevät sitten allekkain. Entinen
+yhden suunnan "Puhelimessa"-osio on korvattu tällä; muu sivu on ennallaan,
+ja valitsin vaihtaa edelleen listan elävän käytöksen puhelinleveydellä.
+
+Kehykset ovat kuvia avoimesta tilasta, eivät käytettäviä. `check-round.mjs`
+odottaa nyt, että kaikki kolme avointa pintaa (pudotusvalikko, alalaatikko,
+alarivi) ovat sivulla jokaisessa suunnassa, teemassa ja leveydessä: 140
+kuvaa, ei konsolivirheitä, verkkopyyntöjä eikä vaakavieritystä. Kuvat
+oletusnäkymästä: `/var/tmp/agent-keep/integrations-unification/kierros-2-vertailu/`.
+
 ### Kysymykset Jarille
 
 1. Mikä tapa puhelimeen: Valikko, Alalaatikko vai Alarivi? (Suositus 2.)
@@ -270,6 +291,8 @@ huomiota vaativista yhteyksistä sovelluksen tasolla, ei vain Asetuksissa.
 | Uusittu kirjautuminen ei jatka odottavaa keskustelua | Automaattinen jatko | Agentti lupasi keskustelussa, ettei aloita kirjautumista itse; jatko olisi uusi daemon-tapahtuma (kysymys 3) |
 | Tunnisteen ja salasanan uusimislomake kysyy vain uuden salaisuuden | Koko lomake uudelleen | Palvelin, osoite ja Git-apuri eivät muutu; vähemmän kenttiä, vähemmän virheitä |
 | Kortin toiminnot avaavat oikean modaalin, osioissa sama ikkuna sivulla | Vain sivulla kuten kierros 1 | Tuotannon tarkkuus vaatii oikean päällekkäisyyden ja sulkemisen; sivulla oleva versio pitää vaiheet läpikäytävinä |
+| Suuntien vertailu sivun alussa kolmena puhelimen kehyksenä, entinen yhden suunnan puhelinosio pois (korjaus 2.12.) | Vertailu listan alle; valitsimen suunnan kehys erikseen; vain avoin kortti ilman muuta ruutua | Ero pitää nähdä oletusnäkymässä vierittämättä; kolme kehystä kattaa entisen osion, ja koko ruutu näyttää myös, että Alarivi toistuu jokaisella kortilla |
+| Vertailun kehykset 620 px korkeita ja yli 1280 px:n ikkunassa näyttämöä leveämmällä (korjaus 2.12.) | Koko puhelimen korkeus; kehykset 345 px leveinä näyttämön sisällä | Avoin pinta mahtuu 900 px:n ikkunaan, ja kehys on luvatut 390 px |
 
 ### Tarkistukset
 
