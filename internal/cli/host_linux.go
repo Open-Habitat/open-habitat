@@ -136,7 +136,17 @@ func hostErrorBase(e error) *cliError {
 	case errors.Is(e, host.ErrTrust):
 		return &cliError{code: "unsafe_host_input", message: "require root-owned trusted parents and private regular files; run deliberate operator reads as root", exit: 1}
 	case errors.Is(e, host.ErrRecovery):
-		return &cliError{code: "recovery_required", message: "operation evidence is incomplete; inspect the operator guide; only a verified prepare session_restarting or pre-publication apply continuation may use a fresh preview approval, never reset evidence", exit: 1}
+		message := "operation evidence is incomplete; inspect the operator guide; only a verified prepare session_restarting or pre-publication apply continuation may use a fresh preview approval, never reset evidence"
+		// An upgrade names its reason (error.result.data.recovery); the
+		// operator guide says what each one asks of the operator.
+		if r, _ := host.RecoveryOf(e); r.Reason != "unclassified" {
+			message = "upgrade refused with reason " + r.Reason
+			if r.Record != "" {
+				message += " on record " + r.Record
+			}
+			message += "; inspect error.result.data.recovery and the operator guide's reason table; never reset evidence or bypass the check"
+		}
+		return &cliError{code: "recovery_required", message: message, exit: 1}
 	case errors.Is(e, host.ErrUnstable):
 		return &cliError{code: "observation_unstable", message: "host inputs changed during observation; re-run the read", exit: 1}
 	case errors.Is(e, host.ErrReleaseArchive):

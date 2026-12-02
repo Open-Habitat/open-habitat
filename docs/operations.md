@@ -627,23 +627,44 @@ fixed policy path set; adding or removing policy paths needs a separately
 qualified compatibility protocol.
 
 `recovery_required` from an upgrade means the owner will not continue on its
-own from what it found. The terminal event carries the same code for every
-cause, so tell them apart by the phase and by what the host shows:
+own from what it found. The terminal result names the cause in
+`recovery.reason` (in the stream's terminal event `data`, and in
+`error.result.data` otherwise), and while the operation can still take it
+the operation record keeps it as `recovery_reason` and `recovery_record`
+until the next phase advance clears them. Read that record with the owner
+binary's `host operation show`: a predecessor binary older than these fields
+cannot read a record that carries them and reports only `recovery_required`. None of the
+reasons is a route past its check:
 
-- Before any step runs: the journal has an operation this command does not
-  match: it has another plan ID, the inputs changed since the plan, or it
-  is not an upgrade. Use the original plan and inputs.
-- A journal or acceptance record whose publication was cut in half (a
-  `.next` file beside the published name in `/var/lib/open-habitat/host`, or
-  a receipt that does not match) is never guessed forward. Read both copies
-  before deciding anything.
-- A proof that is missing after `quiescing`, unreadable, or written by
-  another release's owner: run the owner that wrote it.
-- At a phase after the proof was written, most often `verifying` and on a
-  repeat already `quiescing`: the broker or gateway state is not what the
-  proof recorded, as described next.
-- After the last step: the acceptance record is missing or a fence marker is
-  still present, so completion is not claimed.
+- `plan_mismatch`: the journal holds another plan ID or an operation that is
+  not a running upgrade. Use the original plan.
+- `inputs_changed`: the site inputs differ from those the operation recorded.
+  Return to the original inputs.
+- `publication_split`: a journal, proof or acceptance publication was cut in
+  half or is malformed (a `.next` file beside the published name in
+  `/var/lib/open-habitat/host`, a receipt that does not match, or a fence
+  stage file), or its stage file could not be created at all (a full or
+  read-only filesystem leaves no `.next` behind). It is never guessed
+  forward; read both copies before deciding anything.
+- `proof_unreadable`: the proof is missing after `quiescing`, unreadable, or
+  written by another release's owner: run the owner that wrote it.
+- `preservation_mismatch` and `preservation_unreadable`: the broker or
+  gateway state is not what the proof recorded, or could not be read to
+  compare, as described next. `recovery.record` names the record, never its
+  contents: `broker.configuration`, `broker.admission`, `broker.ledger_head`,
+  `broker.ledger`, `broker.binding:<subject>`, `gateway.sessions` or
+  `gateway.administration` (just `broker` when it cannot be narrowed).
+- `acceptance_incomplete`: after the last step the acceptance record is
+  missing or a fence marker is still present, so completion is not claimed.
+- `selector_unexpected`: a selector under `/opt/open-habitat` names neither
+  the predecessor nor the successor.
+- `admission_unpublished`: resuming after acceptance, the broker's published
+  admission is not the one the site declares.
+- `lease_unavailable`: another process holds the live upgrade lease.
+- `unclassified`: a refusal from code the upgrade shares with apply that it
+  did not name: a staged publication outside the upgrade's own records (look
+  for a `.next` file beside a policy, selector or journal name) or a stage
+  file that could not be created.
 
 Broker preservation is what shows that nobody's account changed hands while
 the host was closed. Once the broker has stopped, the proof
@@ -665,7 +686,9 @@ stops the upgrade with `recovery_required` and entry closed, and repeating
 the command stops the same way for as long as the difference is there.
 
 When the same owner and plan return the same refusal every time, find the
-difference itself. The proof's digest cannot show it, so read the broker's
+difference itself. `recovery.record` says which record moved (a changed
+`broker.admission` beside the ledger head is what an admission or removal
+change leaves); the proof's digests cannot show how, so read the broker's
 state under `/var/lib/open-habitat/broker` against the proof's `users` and
 independent evidence of what it was before the stop (a backup, the operator's own readback of people and bindings
 taken before the upgrade, and people's accounts and homes on the host, which

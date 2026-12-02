@@ -65,6 +65,9 @@ type UpgradeResult struct {
 	// Announcement is the countdown before the stop, reported apart from
 	// Outcome.
 	Announcement *UpgradeAnnouncement `json:"announcement,omitempty"`
+	// Recovery says why a recovery_required stop was refused, as the
+	// operation record keeps it.
+	Recovery *UpgradeRecovery `json:"recovery,omitempty"`
 }
 
 func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error) {
@@ -229,6 +232,9 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 		if resultErr != nil && ctx.Err() != nil {
 			resultErr = errors.Join(resultErr, ctx.Err())
 		}
+		if rec, ok := RecoveryOf(resultErr); ok {
+			r.Recovery = &rec
+		}
 	}()
 	r.DryRun = req.DryRun
 	lead := req.LeadTime
@@ -345,6 +351,9 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 	defer func() {
 		if resultErr != nil {
 			resultErr = errors.Join(resultErr, l.recordAptFailure(r.Operation, resultErr))
+			// The terminal result carries the reason whether or not the
+			// journal can take it: a split journal refuses this write too.
+			_ = l.recordRecovery(r.Operation, resultErr)
 		}
 		if resultErr != nil && closed {
 			cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -369,7 +378,7 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 				return r, e
 			}
 			if !ok {
-				return r, ErrRecovery
+				return r, upgradeRecovery("acceptance_incomplete")
 			}
 			r.Outcome = "no_change"
 			r.Would = []Action{}
@@ -447,7 +456,7 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 			return replacePrivateAt(l.fd, o.ID+"-upgrade.json", b)
 		})
 		if e != nil {
-			return r, e
+			return r, recoveryAs(e, "publication_split")
 		}
 	}
 	lease, e := l.upgradeLease()
@@ -468,7 +477,7 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 		if done {
 			o, e = l.Advance(o, "completed", "completed", "")
 			if e != nil {
-				return r, e
+				return r, recoveryAs(e, "publication_split")
 			}
 			r.Operation = &o
 			r.Outcome = "upgraded"
@@ -499,7 +508,7 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 		closed = true
 		o, e = l.Advance(o, step.phase, "running", "")
 		if e != nil {
-			return r, e
+			return r, recoveryAs(e, "publication_split")
 		}
 		r.Operation = &o
 		if req.Progress != nil {
@@ -514,7 +523,7 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 	if ok, e := d.verifyComplete(ctx, l, o); e != nil {
 		return r, e
 	} else if !ok {
-		return r, ErrRecovery
+		return r, upgradeRecovery("acceptance_incomplete")
 	}
 	current, e := d.binding(ctx, req.SitePath)
 	if e != nil {
@@ -525,7 +534,7 @@ func executeUpgrade(ctx context.Context, req UpgradeRequest, d upgradeDriver) (r
 	}
 	o, e = l.Advance(o, "completed", "completed", "")
 	if e != nil {
-		return r, e
+		return r, recoveryAs(e, "publication_split")
 	}
 	r.Operation = &o
 	r.Outcome = "upgraded"
@@ -565,22 +574,25 @@ func (l *Lock) resumeUpgrade(binding, approval string) (Operation, bool, error) 
 		return o, false, nil
 	}
 	if e != nil || decodeOperation(b, &o) != nil {
-		return o, false, ErrRecovery
+		return o, false, upgradeRecovery("publication_split")
 	}
 	// Split publication is inspectable but never guessed forward by upgrade.
 	if l.matchReceipt(o) != nil {
-		return o, false, ErrRecovery
+		return o, false, upgradeRecovery("publication_split")
 	}
 	for _, name := range []string{"active.json.next", o.ID + ".json.next"} {
 		if unix.Fstatat(l.fd, name, &unix.Stat_t{}, unix.AT_SYMLINK_NOFOLLOW) != unix.ENOENT {
-			return o, false, ErrRecovery
+			return o, false, upgradeRecovery("publication_split")
 		}
 	}
 	if o.Status == "completed" {
 		return o, false, nil
 	}
-	if o.Kind != "upgrade" || o.Status != "running" || o.PlanID != approval || !l.upgradeIntentMatches(o, binding) {
-		return o, false, ErrRecovery
+	if o.Kind != "upgrade" || o.Status != "running" || o.PlanID != approval {
+		return o, false, upgradeRecovery("plan_mismatch")
+	}
+	if !l.upgradeIntentMatches(o, binding) {
+		return o, false, upgradeRecovery("inputs_changed")
 	}
 	return o, true, nil
 }
@@ -599,7 +611,7 @@ func (l *Lock) upgradeLease() (int, error) {
 	}
 	if e = unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); e != nil {
 		unix.Close(fd)
-		return -1, ErrRecovery
+		return -1, upgradeRecovery("lease_unavailable")
 	}
 	return fd, nil
 }

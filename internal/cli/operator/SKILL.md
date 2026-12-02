@@ -135,13 +135,18 @@ What particular signals mean:
 - Exit 2 is a system or native action failure, so the cause is on the host:
   find and repair it, then continue. Signals exit 130 and 143.
 - `recovery_required` says the durable state does not permit continuing as
-  asked. One code covers several causes, told apart by looking: another plan
-  ID or changed inputs over a running operation (compare with `host
-  operation show`), answered by returning to the original command and
-  inputs; a split or malformed publication (leftover `.next` files beside
-  the journal in `/var/lib/open-habitat/host`); and, for an upgrade, a
-  missing or unreadable proof, people's preserved state differing from it,
-  or the successor's services not yet verified as running.
+  asked. For an upgrade the result's `recovery.reason` names the cause
+  (`plan_mismatch`, `inputs_changed`, `publication_split`,
+  `proof_unreadable`, `preservation_mismatch`, `preservation_unreadable`,
+  `acceptance_incomplete`, and the rarer ones in the operator guide), and a
+  preservation reason's `recovery.record` names the record that differs
+  without its contents; `host operation show` keeps both while the operation
+  can take them. A mismatch over a running operation is answered by
+  returning to the original command and inputs; a split publication by
+  reading both copies. For apply and prepare, tell the causes apart by
+  looking: another plan ID or changed inputs (compare with `host operation
+  show`), or leftover `.next` files beside the journal in
+  `/var/lib/open-habitat/host`.
   `upgrade_owner_required` is simpler: the upgrade was invoked with a binary
   other than its owner.
 - An exact repeat of a finished apply verifies the native postconditions and
@@ -397,7 +402,8 @@ each. Such new accounts are the release doing what it says. Any other
 difference (a person added, removed or renumbered, a changed companion or
 admission) returns `recovery_required` with entry closed, and a repeat
 returns it again until the state is what the proof allows. When that
-happens, find what differs and what changed it. A change made during the
+happens, `recovery.record` says which record differs; find how it differs
+and what changed it. A change made during the
 window by something other than the release (an account tool, a restore,
 delivery tooling) is what the check exists to catch: stop that source and
 take the finding to the administrator before anything reopens. A difference

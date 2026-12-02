@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -71,43 +72,59 @@ func TestUpgradeAcceptsTheSuccessorsCompanionMigration(t *testing.T) {
 
 func TestUpgradeFencesUndeclaredBrokerChanges(t *testing.T) {
 	ctx := context.Background()
-	cases := map[string]func(t *testing.T, dir string){
-		"generation advanced without a migration": func(t *testing.T, dir string) {
+	// Each refusal names the records that differ, by name only, so that an
+	// operator can tell an admission change from a binding or ledger change.
+	type change struct {
+		apply func(t *testing.T, dir string)
+		named []string
+	}
+	cases := map[string]change{
+		"generation advanced without a migration": {named: []string{"ledger_head", "ledger"}, apply: func(t *testing.T, dir string) {
 			put(t, dir, "bindings.json", `{"version":1,"generation":4,"bindings":[{"id":"101","uid":32000,"username":"ada"},{"id":"202","uid":32001,"username":"bea"}]}`)
 			put(t, dir, "head.json", `{"version":1,"epoch":1,"generation":4}`)
-		},
-		"companion without its generation": func(t *testing.T, dir string) {
+		}},
+		"companion without its generation": {named: []string{"ledger_head", "ledger"}, apply: func(t *testing.T, dir string) {
 			put(t, dir, "bindings.json", `{"version":1,"generation":3,"bindings":[{"id":"101","uid":32000,"username":"ada","companion_uid":995},{"id":"202","uid":32001,"username":"bea"}]}`)
-		},
-		"person's UID changed beside a companion": func(t *testing.T, dir string) {
+		}},
+		"person's UID changed beside a companion": {named: []string{"binding:101"}, apply: func(t *testing.T, dir string) {
 			put(t, dir, "bindings.json", `{"version":1,"generation":4,"bindings":[{"id":"101","uid":32002,"username":"ada","companion_uid":995},{"id":"202","uid":32001,"username":"bea"}]}`)
 			put(t, dir, "head.json", `{"version":1,"epoch":1,"generation":4}`)
-		},
-		"person renamed": func(t *testing.T, dir string) {
+		}},
+		"person renamed": {named: []string{"binding:101"}, apply: func(t *testing.T, dir string) {
 			put(t, dir, "bindings.json", `{"version":1,"generation":3,"bindings":[{"id":"101","uid":32000,"username":"ann"},{"id":"202","uid":32001,"username":"bea"}]}`)
-		},
-		"person removed": func(t *testing.T, dir string) {
+		}},
+		"person removed": {named: []string{"ledger_head", "ledger", "binding:202"}, apply: func(t *testing.T, dir string) {
 			put(t, dir, "bindings.json", `{"version":1,"generation":4,"bindings":[{"id":"101","uid":32000,"username":"ada"}]}`)
 			put(t, dir, "head.json", `{"version":1,"epoch":1,"generation":4}`)
-		},
-		"person added": func(t *testing.T, dir string) {
+		}},
+		"person added": {named: []string{"ledger_head", "ledger", "binding:303"}, apply: func(t *testing.T, dir string) {
 			put(t, dir, "bindings.json", `{"version":1,"generation":4,"bindings":[{"id":"101","uid":32000,"username":"ada"},{"id":"202","uid":32001,"username":"bea"},{"id":"303","uid":32002,"username":"cid"}]}`)
 			put(t, dir, "head.json", `{"version":1,"epoch":1,"generation":4}`)
-		},
-		"admission changed": func(t *testing.T, dir string) {
+		}},
+		"admission changed": {named: []string{"admission"}, apply: func(t *testing.T, dir string) {
 			put(t, dir, "allowlist.json", `{"version":1,"epoch":1,"ids":[{"id":"101"}]}`)
-		},
+		}},
 	}
-	for name, change := range cases {
+	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir, owner, _, _ := preCompanionBroker(t)
 			base, e := captureBrokerBaseline(ctx, dir, owner)
 			if e != nil {
 				t.Fatal(e)
 			}
-			change(t, dir)
-			if got, e := verifyBrokerPreserved(ctx, dir, owner, base); e == nil {
-				t.Fatalf("accepted an undeclared change: %+v", got)
+			c.apply(t, dir)
+			got, e := verifyBrokerPreserved(ctx, dir, owner, base)
+			var changed *BrokerChangedError
+			if !errors.As(e, &changed) || !errors.Is(e, ErrBrokerChanged) {
+				t.Fatalf("accepted or unnamed undeclared change: %+v %v", got, e)
+			}
+			if !slices.Equal(changed.Records, c.named) {
+				t.Fatalf("named %v, want %v", changed.Records, c.named)
+			}
+			// A baseline without per-record digests still refuses, naming none.
+			base.Records = nil
+			if _, e = verifyBrokerPreserved(ctx, dir, owner, base); !errors.As(e, &changed) || len(changed.Records) != 0 {
+				t.Fatalf("baseline without records: %v", e)
 			}
 		})
 	}

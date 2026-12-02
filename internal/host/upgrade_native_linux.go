@@ -133,12 +133,12 @@ func (n *nativeUpgrade) prepare(ctx context.Context, l *Lock, o Operation) error
 	b, e := readPrivateAt(l.fd, o.ID+"-upgrade-proof.json", l.owner)
 	if e == nil {
 		if strictJSON(b) != nil || json.Unmarshal(b, &n.proof) != nil || n.proof.SchemaVersion != upgradeProofVersion || n.proof.OperationID != o.ID {
-			return ErrRecovery
+			return upgradeRecovery("proof_unreadable")
 		}
 		return nil
 	}
 	if !errors.Is(e, os.ErrNotExist) || o.Phase != "started" && o.Phase != "quiescing" {
-		return ErrRecovery
+		return upgradeRecovery("proof_unreadable")
 	}
 	// Do not capture mutable sessions until the gateway and its entry points
 	// have stopped. This phase only requires the same authenticated predecessor.
@@ -209,7 +209,7 @@ func (n *nativeUpgrade) recordProof(ctx context.Context, l *Lock, o Operation, u
 	}
 	b, _ := json.Marshal(proof)
 	if e = replacePrivateAt(l.fd, o.ID+"-upgrade-proof.json", b); e != nil {
-		return e
+		return recoveryAs(e, "publication_split")
 	}
 	n.proof = proof
 	return nil
@@ -331,13 +331,13 @@ func (n *nativeUpgrade) accepted(l *Lock, o Operation) (bool, error) {
 	b, e := readPrivateAt(l.fd, o.ID+"-upgrade-accepted.json", 0)
 	if errors.Is(e, os.ErrNotExist) {
 		if unix.Fstatat(l.fd, o.ID+"-upgrade-accepted.json.next", &unix.Stat_t{}, unix.AT_SYMLINK_NOFOLLOW) != unix.ENOENT {
-			return false, ErrRecovery
+			return false, upgradeRecovery("publication_split")
 		}
 		return false, nil
 	}
 	var a upgradeAcceptance
 	if e != nil || strictJSON(b) != nil || json.Unmarshal(b, &a) != nil || a != (upgradeAcceptance{1, o.ID, o.OwnerGeneration}) {
-		return false, ErrRecovery
+		return false, upgradeRecovery("publication_split")
 	}
 	return true, nil
 }
@@ -352,7 +352,7 @@ func (n *nativeUpgrade) open(ctx context.Context, l *Lock, o Operation) error {
 	// proves preservation only in that window, never after ordinary use resumes.
 	b, _ := json.Marshal(upgradeAcceptance{1, o.ID, o.OwnerGeneration})
 	if e := replacePrivateAt(l.fd, o.ID+"-upgrade-accepted.json", b); e != nil {
-		return e
+		return recoveryAs(e, "publication_split")
 	}
 	if e := n.n.openEntriesMode(ctx, administrationDeclared); e != nil {
 		return e
@@ -390,7 +390,7 @@ func (n *nativeUpgrade) finishAccepted(ctx context.Context, l *Lock, o Operation
 		return false, e
 	}
 	if !ok {
-		return false, ErrRecovery
+		return false, upgradeRecovery("acceptance_incomplete")
 	}
 	return true, nil
 }
@@ -401,7 +401,7 @@ func (n *nativeUpgrade) complete(ctx context.Context, l *Lock, o Operation) (boo
 	}
 	for _, path := range []string{maintenanceFile, maintenanceFile + ".next", entryfence.UpgradePath, entryfence.UpgradePath + ".next", entryfence.AgentUpgradePath, entryfence.AgentUpgradePath + ".next"} {
 		if _, e = os.Lstat(path); !errors.Is(e, os.ErrNotExist) {
-			return false, ErrRecovery
+			return false, upgradeRecovery("acceptance_incomplete")
 		}
 	}
 	if e = n.currentAdoption(ctx); e != nil {
@@ -442,7 +442,7 @@ func (n *nativeUpgrade) acceptedRecoveryPrerequisites(ctx context.Context) error
 	}
 	state, e := provision.InspectInstallation(ctx)
 	if e != nil || !admissionPublished(state, n.site) || state.Epoch != state.ObservedEpoch {
-		return ErrRecovery
+		return upgradeRecovery("admission_unpublished")
 	}
 	return nil
 }
@@ -514,17 +514,33 @@ func (n *nativeUpgrade) currentAdoption(ctx context.Context) error {
 
 func (n *nativeUpgrade) preserved(ctx context.Context) error {
 	if n.proof.OperationID == "" {
-		return ErrRecovery
+		return upgradeRecovery("proof_unreadable")
 	}
 	// People, bindings, UIDs, admission and every other broker record must
 	// be the baseline; only the successor's declared migrations may differ.
 	if _, e := n.verifyBroker(ctx, n.proof.Broker); e != nil {
-		return ErrRecovery
+		var changed *provision.BrokerChangedError
+		switch {
+		case errors.As(e, &changed):
+			return preservationRecovery("preservation_mismatch", brokerRecord(changed.Records))
+		case errors.Is(e, provision.ErrBrokerChanged):
+			return preservationRecovery("preservation_mismatch", "broker")
+		}
+		return preservationRecovery("preservation_unreadable", "broker")
 	}
-	for name, want := range n.proof.GatewayState {
+	names := make([]string, 0, len(n.proof.GatewayState))
+	for name := range n.proof.GatewayState {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		record := "gateway." + strings.TrimSuffix(name, ".json")
 		sum, e := n.gatewayDigest(name, n.site.Gateway.UID)
-		if e != nil || sum != want {
-			return ErrRecovery
+		if e != nil {
+			return preservationRecovery("preservation_unreadable", record)
+		}
+		if sum != n.proof.GatewayState[name] {
+			return preservationRecovery("preservation_mismatch", record)
 		}
 	}
 	return nil
@@ -677,11 +693,11 @@ func replaceUpgradeLink(path, old, want string) error {
 		return nil
 	}
 	if have != old {
-		return ErrRecovery
+		return upgradeRecovery("selector_unexpected")
 	}
 	if staged, e := os.Readlink(path + ".next"); e == nil {
 		if staged != want {
-			return ErrRecovery
+			return upgradeRecovery("selector_unexpected")
 		}
 	} else if !errors.Is(e, os.ErrNotExist) {
 		return e
@@ -1015,7 +1031,7 @@ func interruptionRequired(users []upgradeUser) bool {
 func upgradePublicationsClear() error {
 	for _, path := range []string{maintenanceFile + ".next", entryfence.UpgradePath + ".next", entryfence.AgentUpgradePath + ".next"} {
 		if _, e := os.Lstat(path); !errors.Is(e, os.ErrNotExist) {
-			return ErrRecovery
+			return upgradeRecovery("publication_split")
 		}
 	}
 	return nil

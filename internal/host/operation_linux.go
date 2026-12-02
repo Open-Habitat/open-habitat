@@ -64,11 +64,15 @@ type Operation struct {
 	Reason          string  `json:"reason,omitempty"`
 	AptFailure      string  `json:"apt_failure,omitempty"`
 	OwnerGeneration string  `json:"owner_generation,omitempty"`
+	// An upgrade's recovery refusal, recorded in place at its phase and
+	// cleared by the next advance (UpgradeRecovery).
+	RecoveryReason string `json:"recovery_reason,omitempty"`
+	RecoveryRecord string `json:"recovery_record,omitempty"`
 }
 
 func (o Operation) valid() bool {
 	schema := o.SchemaVersion == 1 && o.OwnerGeneration == "" && o.Kind != "upgrade" || o.SchemaVersion == 2 && o.Kind == "upgrade" && digestRE.MatchString(o.OwnerGeneration) && o.OwnerGeneration == o.Target.ManifestSHA256
-	return schema && operationIDRE.MatchString(o.ID) && digestRE.MatchString(o.PlanID) && operationKind(o.Kind) && operationPhase(o.Phase) && o.Seq > 0 && versionRE.MatchString(o.Target.Version) && digestRE.MatchString(o.Target.ManifestSHA256) && (o.Status == "running" || o.Status == "completed" || o.Status == "failed" || o.Status == "cancelled") && operationReason(o.Reason) && len(o.AptFailure) <= maxAptExcerpt+128 && validTimestamp(o.StartedAt) && validTimestamp(o.UpdatedAt)
+	return schema && operationIDRE.MatchString(o.ID) && digestRE.MatchString(o.PlanID) && operationKind(o.Kind) && operationPhase(o.Phase) && o.Seq > 0 && versionRE.MatchString(o.Target.Version) && digestRE.MatchString(o.Target.ManifestSHA256) && (o.Status == "running" || o.Status == "completed" || o.Status == "failed" || o.Status == "cancelled") && operationReason(o.Reason) && (o.Kind == "upgrade" || o.RecoveryReason == "" && o.RecoveryRecord == "") && validRecovery(UpgradeRecovery{o.RecoveryReason, o.RecoveryRecord}) && len(o.AptFailure) <= maxAptExcerpt+128 && validTimestamp(o.StartedAt) && validTimestamp(o.UpdatedAt)
 }
 func validTimestamp(s string) bool {
 	_, e := time.Parse(time.RFC3339Nano, s)
@@ -197,9 +201,28 @@ func (l *Lock) advance(o Operation, phase, status, reason, aptFailure string) (O
 	return l.advanceAs(o, o, phase, status, reason, aptFailure)
 }
 
+// recordRecovery records an upgrade's recovery refusal on its running record
+// without changing its phase, as recordAptFailure does. A refusal whose
+// cause is the journal itself is refused by the same checks as any advance.
+func (l *Lock) recordRecovery(o *Operation, err error) error {
+	r, ok := RecoveryOf(err)
+	if o == nil || !ok || o.Kind != "upgrade" || o.Status != "running" {
+		return nil
+	}
+	next, e := l.advanceRecovery(*o, *o, o.Phase, o.Status, o.Reason, o.AptFailure, r)
+	if e == nil {
+		*o = next
+	}
+	return e
+}
+
 // advanceAs replaces the published prior record with o's next sequence; only
 // rollApplyForward passes an o whose approval differs from prior's.
 func (l *Lock) advanceAs(prior, o Operation, phase, status, reason, aptFailure string) (Operation, error) {
+	return l.advanceRecovery(prior, o, phase, status, reason, aptFailure, UpgradeRecovery{})
+}
+
+func (l *Lock) advanceRecovery(prior, o Operation, phase, status, reason, aptFailure string, recovery UpgradeRecovery) (Operation, error) {
 	b, e := readPrivateAt(l.fd, "active.json", l.owner)
 	if e != nil {
 		return Operation{}, e
@@ -212,6 +235,7 @@ func (l *Lock) advanceAs(prior, o Operation, phase, status, reason, aptFailure s
 	o.Status = status
 	o.Reason = reason
 	o.AptFailure = aptFailure
+	o.RecoveryReason, o.RecoveryRecord = recovery.Reason, recovery.Record
 	o.Seq++
 	o.UpdatedAt = l.now().UTC().Format(time.RFC3339Nano)
 	if !o.valid() {

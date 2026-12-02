@@ -17,7 +17,12 @@ import (
 // The broker comparison itself is provision's (TestUpgradeAcceptsThe
 // SuccessorsCompanionMigration runs it on a real pre-companion ledger);
 // here the broker answers as provision does for each state.
-type preservationBroker struct{ state string }
+type preservationBroker struct {
+	state string
+	// gateway answers the gateway state digests; afterStart replaces it at
+	// the successor's first start. Both default to absent files.
+	gateway, afterStart func(name string) (string, error)
+}
 
 var preCompanionBaseline = provision.BrokerBaseline{Version: 1, Digest: strings.Repeat("e", 64), WithoutCompanion: []string{"101", "202"}}
 
@@ -33,10 +38,17 @@ func (b *preservationBroker) upgrade(req UpgradeRequest) *nativeUpgrade {
 				return []provision.BrokerMigration{}, nil
 			case "companions":
 				return []provision.BrokerMigration{{Name: "companion_uid", Subject: "101"}, {Name: "companion_uid", Subject: "202"}}, nil
+			case "unreadable":
+				return nil, provision.ErrInvalid
 			}
-			return nil, provision.ErrBrokerChanged
+			return nil, &provision.BrokerChangedError{Records: []string{"admission", "binding:202"}}
 		},
-		gatewayDigest: func(string, uint32) (string, error) { return "absent", nil },
+		gatewayDigest: func(name string, _ uint32) (string, error) {
+			if b.gateway != nil {
+				return b.gateway(name)
+			}
+			return "absent", nil
+		},
 	}
 }
 
@@ -67,6 +79,9 @@ func preservationDriver(t *testing.T, b *preservationBroker, firstStart string) 
 				return e
 			}
 			b.state = firstStart // the successor broker's first start
+			if b.afterStart != nil {
+				b.gateway = b.afterStart
+			}
 			return nil
 		}},
 		{"verifying", func(ctx context.Context, _ *Lock, _ Operation) error { return n.preserved(ctx) }},
@@ -107,9 +122,47 @@ func TestUpgradeFencesAnUndeclaredBrokerChange(t *testing.T) {
 	if !errors.Is(e, ErrRecovery) || r.EntryClosure != "verified_closed" || r.Operation.Phase != "verifying" || (*events)[len(*events)-1] != "fence" {
 		t.Fatalf("%+v %v %v", r, e, *events)
 	}
+	// The stop names the first differing record, in the result and in the
+	// operation record, so the operator need not infer it from the phase.
+	want := UpgradeRecovery{Reason: "preservation_mismatch", Record: "broker.admission"}
+	if r.Recovery == nil || *r.Recovery != want || r.Operation.RecoveryReason != want.Reason || r.Operation.RecoveryRecord != want.Record {
+		t.Fatalf("recovery %+v %+v", r.Recovery, r.Operation)
+	}
+	if o, e := showOperation(d.journal, r.Operation.ID, d.owner); e != nil || o != *r.Operation {
+		t.Fatalf("journal %+v %v", o, e)
+	}
 	// The same approved plan does not get past it either.
 	*events = nil
-	if r, e = executeUpgrade(context.Background(), req, d); !errors.Is(e, ErrRecovery) || r.Outcome == "upgraded" || (*events)[len(*events)-1] != "fence" {
+	if r, e = executeUpgrade(context.Background(), req, d); !errors.Is(e, ErrRecovery) || r.Outcome == "upgraded" || (*events)[len(*events)-1] != "fence" || r.Recovery == nil || *r.Recovery != want {
 		t.Fatalf("re-run %+v %v %v", r, e, *events)
+	}
+}
+
+func TestUpgradePreservationReasonsNameTheRecord(t *testing.T) {
+	cases := map[string]struct {
+		firstStart string
+		gateway    func(name string) (string, error)
+		want       UpgradeRecovery
+	}{
+		"broker unreadable": {firstStart: "unreadable", want: UpgradeRecovery{"preservation_unreadable", "broker"}},
+		"gateway file changed": {firstStart: "companions", gateway: func(name string) (string, error) {
+			return map[string]string{"administration.json": "absent"}[name], nil
+		}, want: UpgradeRecovery{"preservation_mismatch", "gateway.sessions"}},
+		"gateway file unreadable": {firstStart: "companions", gateway: func(name string) (string, error) {
+			if name == "administration.json" {
+				return "", ErrTrust
+			}
+			return "absent", nil
+		}, want: UpgradeRecovery{"preservation_unreadable", "gateway.administration"}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			b := &preservationBroker{state: "baseline", afterStart: c.gateway}
+			d, req, _ := preservationDriver(t, b, c.firstStart)
+			r, e := executeUpgrade(context.Background(), req, d)
+			if !errors.Is(e, ErrRecovery) || r.Recovery == nil || *r.Recovery != c.want || r.Operation.RecoveryReason != c.want.Reason || r.Operation.RecoveryRecord != c.want.Record {
+				t.Fatalf("%+v %+v %v", r.Recovery, r.Operation, e)
+			}
+		})
 	}
 }

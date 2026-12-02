@@ -2,7 +2,7 @@
 created: 2026-12-02
 updated: 2026-12-02
 type: improvement
-status: open
+status: done
 priority: normal
 provenance: agent
 source_ref: taskfleet:01m8tgeazxcec80x9ve2vg5ytp/finding:recovery-required-reason
@@ -11,6 +11,7 @@ originating_run_kind: spinoff
 lane: upgrade-reasons
 lane_seq: 1
 preparation: ready
+closed: 2026-12-02
 ---
 
 # Give recovery_required from host upgrade a distinguishing reason
