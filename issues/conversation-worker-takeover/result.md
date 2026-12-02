@@ -1,5 +1,67 @@
 # Keskustelun työntekijöiden siirto toiseen keskusteluun
 
+## Acceptance check — 2026-12-02
+
+**Outcome:** the CLI takeover is implemented and documented, but the original
+old-conductor handoff requirement is not complete. The remaining native
+wait/answer gap is now @worker-takeover-native-handoff, filed unlaned for a
+separate design decision. This check is done; it does not certify full takeover.
+
+Checked revision: `14b0ae471ff1defdd0f9a59528ade3df643b0292`.
+
+| Requirement | Evidence and verdict |
+| --- | --- |
+| New conversation owns the worker list; old list loses it | Covered by `takeOverRuns` and `applyRunOwners` in `internal/daemon/run_owners_linux.go`, the common `belongsSpinoff` predicate, and `TestRunTakeoverMovesTheWorkerList`. Both conversations are invalidated; cache stamp coverage is `TestRunTakeoverInvalidatesTheListingCache`. |
+| Creator session | Taskfleet's `created_by_session` remains unchanged. Habitat overlays the responsible conversation using `ownerSession`; this is display/catch-up ownership, not a native Taskfleet responsibility transfer. |
+| Completion wakes | Habitat catch-up/rearm selection follows `ownRun` in `internal/daemon/process-extension.mjs`. The test “a run another conversation took over is its news, not its creator's” proves summary routing. Existing native wait tools are not transferred or cancelled by the takeover handler; B must start a new wait. |
+| Open asks and the old conductor | Worker rows expose `ParentAsk` after `belongsSpinoff` filtering (`spinoffs_linux.go`). The ask itself is not changed. The handler neither fences A's Taskfleet answers nor stops its existing wait, so the double-conductor decision hazard remains. |
+| Helpers | Resident helpers use the same adopted-owner predicate, `residentRow` and round-report catch-up (`resident_linux.go`, `process-extension.mjs`). Their Habitat rows/summaries follow the new owner; existing native waits do not. Full run-id wait operands remain valid independently of current owner (`resolveWaitOperands`). |
+| Agent instructions | `internal/cli/agent/SKILL.md`, “Taking over another conversation's workers”, documents full ids, batch/dry-run behavior, a new wait, and the explicit warning that the old agent can still operate on the runs. No missing command documentation was found. |
+
+### Verification
+
+Under `umask 077`, both checks passed on the revision above (no runnable code
+changed in this worker):
+
+- `timeout 900 ./scripts/test-focused.sh --area go --go-package ./internal/daemon`
+  — PASS, including takeover and `TestProcessCatchUpLogic` (which runs
+  `pi-device-test/catch-up.test.mjs`); package test time 733.990s.
+- `timeout 600 ./scripts/test-focused.sh --area go --go-package ./internal/cli`
+  — PASS; package test time 48.880s.
+
+Documentation checks: `issuectl doctor --json` and `git diff --check` passed.
+`python3 scripts/validate-project-view.py` failed on two existing inline
+Markdown examples in the unchanged `issues/cross-workspace-file-links/result.md`
+(lines 95–96): `[profile](~/.profile)` and `[help](/help)` are treated as
+missing local targets. No takeover artifact was named by the validator.
+Per the worker's required-check rule, this failure blocks merge; the work is
+committed and preserved for the conductor, not reported as landed.
+
+These are synthetic package tests, not a live two-conductor handoff. No browser
+suite, live installation experiment or distinct-UID test was required or run
+for this issue/evidence-only change. The remaining gap is confirmed from the
+handler's bounded effects and the guide's explicit limitation, not claimed as
+a newly executed end-to-end reproduction. No screenshots were produced.
+
+Review: focused self-review of source references, acceptance mapping and final
+diff. No session, contract, daemon-state or authorization code changed, so an
+independent model review was not required.
+
+### Decisions for later review
+
+- Close this check while tracking the larger gap separately, as the brief
+  permits; alternative: leave the original broad UI-era issue open. The new
+  issue isolates the unfinished native handoff without reviving the rejected UI.
+- Preserve immutable creator provenance; the missing behavior is responsible
+  session/delivery handoff, not rewriting history. Do not select or implement
+  a cross-component authority design in this verification worker.
+- Treat the earlier result's unnamed upstream tracker as unverified, not as
+  proof that the gap is already scheduled or fixed. File a durable local
+  acceptance gap instead. No external tracker or private installation was read.
+
+The earlier implementation and rejected prototype record below are historical;
+the check above is the current disposition.
+
 ## Toteutus (komentorivi, Jarin päätös 29.11.)
 
 Uusi johtaja ottaa edellisen keskustelun ajot omikseen komennolla

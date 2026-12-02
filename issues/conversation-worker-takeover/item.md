@@ -3,13 +3,14 @@ created: 2026-11-29
 updated: 2026-12-02
 type: feature
 reporter: jari
-status: open
+status: done
 priority: normal
 provenance: conductor
 provenance_detail: Jari's observation in the overnight conductor conversation 29.11.2026
 preparation: ready
 lane: worker-takeover-check
 lane_seq: 1
+closed: 2026-12-02
 ---
 
 # Take over a conversation's workers, especially from an archived conversation
@@ -37,7 +38,10 @@ afterwards, and whether archiving offers it.
 
 ## Acceptance Criteria
 
-- [ ] A design (prototype round in the usual picker) that Jari has chosen from.
+- [x] Check the landed CLI takeover against ownership, wakes, asks, helpers and the agent guide; record evidence in `result.md`.
+- [x] Track any larger remaining gap separately: @worker-takeover-native-handoff.
+
+The prototype acceptance criterion was superseded by the CLI-only decision below.
 
 ## Decisions
 
