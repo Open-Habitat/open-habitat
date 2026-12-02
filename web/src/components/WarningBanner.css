@@ -3,8 +3,9 @@
 .ah-warning {
   animation: ah-appear var(--ah-appear) both;
 }
-/* The full-width strip under the app's top bar. */
-.ah-warning-page {
+/* The full-width strip under the app's top bar. Two classes, so it holds
+   whichever of Callout.css and this file loads last. */
+.ah-callout.ah-warning-page {
   flex: none;
   align-items: center;
   padding: var(--ah-s3) 16px;
@@ -12,7 +13,7 @@
   border-radius: 0;
 }
 /* The host is trying by itself: the quietest box, a spinner as the mark. */
-.ah-warning-progress {
+.ah-callout.ah-warning-progress {
   background: var(--ah-surface);
 }
 .ah-warning-spin {
