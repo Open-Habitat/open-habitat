@@ -77,6 +77,7 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		ID      string         `json:"id"`
 		Token   string         `json:"token"`
 		Notice  map[string]any `json:"notice"`
+		Change  map[string]any `json:"change"`
 	}
 	if json.Unmarshal(scanner.Bytes(), &q) != nil {
 		return
@@ -100,6 +101,9 @@ func (b *fakeBridge) handle(conn net.Conn) {
 		data = b.participant(q.Message)
 	case "release":
 		data = b.release(q.Line)
+	case "schedule_change":
+		b.s.append(map[string]any{"type": "custom", "customType": "oh-schedule-change", "data": q.Change})
+		data = map[string]any{"written": true}
 	case "notice":
 		// The companion's native notice writer: one custom entry on the
 		// branch, outside the model's context.

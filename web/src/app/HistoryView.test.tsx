@@ -14,6 +14,7 @@ import {
   unsavedDayItem,
 } from "./HistoryView";
 import type { HistoryEntry } from "./history";
+import { rowIndexOf, visibleEntryKeys } from "./useReadingPosition";
 
 const entry: HistoryEntry = {
   entry_key: "synthetic-1",
@@ -27,6 +28,61 @@ const entry: HistoryEntry = {
 };
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("places native schedule changes after the reply without splitting its tool call", () => {
+  const change: HistoryEntry = {
+    entry_key: "change",
+    kind: "unknown",
+    content: { media_type: "text/plain", text: "", complete: true },
+    schedule_change: {
+      action: "created",
+      schedule_id: "sch_0000000000000001",
+      name: "Weekly check",
+      workspace_id: "ws_example",
+      every: "daily",
+      time: "06:00",
+      zone: "UTC",
+    },
+  };
+  const entries: HistoryEntry[] = [
+    { ...entry, entry_key: "request" },
+    {
+      ...entry,
+      entry_key: "call",
+      kind: "assistant",
+      content: { media_type: "text/plain", text: "", complete: true },
+      blocks: [{ type: "toolCall", tool_call_id: "bash1", tool_name: "bash" }],
+    },
+    change,
+    {
+      ...entry,
+      entry_key: "result",
+      kind: "tool",
+      tool_call_id: "bash1",
+      content: { media_type: "text/plain", text: "", complete: true },
+    },
+    {
+      ...entry,
+      entry_key: "reply",
+      kind: "assistant",
+      content: { media_type: "text/plain", text: "Done", complete: true },
+      blocks: [{ type: "text", text: "Done" }],
+    },
+  ];
+  const items = timelineItems(entries);
+  expect(visibleEntryKeys(entries)).toEqual(["request", "call", "change"]);
+  expect(rowIndexOf(entries, "reply")).toBe(1);
+  expect(rowIndexOf(entries, "change")).toBe(2);
+  expect(items.map(({ kind }) => kind)).toEqual([
+    "user",
+    "assistant",
+    "habitat-line",
+  ]);
+  expect(items.at(-1)?.id).toBe("schedule-change:change");
+  expect(timelineItems([change]).map(({ kind }) => kind)).toEqual([
+    "habitat-line",
+  ]);
+});
 
 it.each([
   { blocks: undefined },

@@ -1394,12 +1394,6 @@ esac
 						http.Error(w, "fixture failed", 500)
 						return
 					}
-				} else if mode == "schedule-created" {
-					q := r.URL.Query()
-					if e := seedScheduleCreatedHistory(path, filepath.Join(tmp, "alice", "src", "ordinary-dir"), q.Get("schedule"), q.Get("name"), q.Get("workspace")); e != nil {
-						http.Error(w, "fixture failed", 500)
-						return
-					}
 				} else if mode == "wake-fired" {
 					if e := seedWakeFiredHistory(path, filepath.Join(tmp, "alice", "src", "ordinary-dir")); e != nil {
 						http.Error(w, "fixture failed", 500)

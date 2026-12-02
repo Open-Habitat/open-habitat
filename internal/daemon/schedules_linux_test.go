@@ -470,15 +470,12 @@ func TestScheduleRunStartsConversation(t *testing.T) {
 	if w.Code != 200 || runs["schedule_id"] != schID || len(runs["runs"].([]any)) != 1 {
 		t.Fatalf("runs --current: %d %s", w.Code, w.Body.String())
 	}
-	// Habitat's line in the making conversation reads the CLI's result.
-	result, _ := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{"cli_version": "x", "result": out}, "warnings": []any{}})
-	tool, _ := json.Marshal(map[string]any{"role": "toolResult", "toolName": "bash", "isError": false, "content": []map[string]string{{"type": "text", "text": "warning\n" + string(result)}}})
-	change, ok := scheduleChangeResult(tool)
-	if !ok || change.Action != "created" || change.ScheduleID != schID || change.Every != "weekly" || change.NextRunAt == "" {
-		t.Fatalf("change %+v", change)
+	// Printed envelopes are tool output, never evidence of a change.
+	result, _ := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{"result": out}})
+	tool, _ := json.Marshal(map[string]any{"role": "toolResult", "toolName": "bash", "content": string(result)})
+	if e := nativeBlocks(nativeEntry{ID: "tool1", Type: "message", Message: tool}); e.ScheduleChange != nil {
+		t.Fatal("printed output projected as a schedule change")
 	}
-	b, _ = json.Marshal(change)
-	validateAgainstSchema(t, "history.schema.json", "scheduleChange", b)
 	b, _ = json.Marshal(runs)
 	validateAgainstSchema(t, "agent-schedule.schema.json", "", b)
 }

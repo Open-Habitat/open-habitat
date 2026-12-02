@@ -9,7 +9,7 @@ import companion from '../process-extension.mjs';
 // The actual bridge must turn a native EDQUOT exception into an explicit failed
 // write rather than an acknowledgement or a model prompt. Kernel enforcement is
 // separately live acceptance, not claimed by this injected filesystem exception.
-test('notice bridge exposes native write failure without processes or model calls', async () => {
+for (const op of ['notice', 'schedule_change']) test(`${op} bridge exposes native write failure without processes or model calls`, async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'oh-notice-'));
   const previous = process.env.OH_PROCESS_SOCKET;
   const previousId = process.env.OPEN_HABITAT_CONVERSATION_ID;
@@ -27,13 +27,15 @@ test('notice bridge exposes native write failure without processes or model call
     events: { on() {}, emit() { assert.fail('notice must not consult the process manager'); } },
     appendEntry(type, notice) {
       calls++;
-      assert.equal(type, 'oh-agent-notice');
-      assert.equal(notice.text, 'Quota full <script>data</script>');
+      assert.equal(type, op === 'notice' ? 'oh-agent-notice' : 'oh-schedule-change');
+      if (op === 'notice') assert.equal(notice.text, 'Quota full <script>data</script>');
+      else assert.equal(notice.fact.action, 'created');
       if (fail) throw Object.assign(new Error('synthetic EDQUOT private path'), { code: 'EDQUOT' });
     },
     sendMessage() { assert.fail('notice must not prompt the model'); },
   });
   const request = q => new Promise((resolve, reject) => {
+    if (op === 'schedule_change') q = { ...q, op, change: { id: q.notice.notice_id, fact: { action: 'created' } } };
     const socket = net.createConnection(socketPath);
     let data = '';
     socket.setTimeout(2000, () => socket.destroy(new Error('bridge timeout')));

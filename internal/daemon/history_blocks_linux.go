@@ -36,6 +36,12 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 	if line, ok := nativeUpgradeNotice(e); ok {
 		return line
 	}
+	if change, ok := nativeScheduleChange(e); ok {
+		out.Key, out.Timestamp, out.Kind = e.ID, nativeTimestamp(e.Timestamp), "unknown"
+		out.Content = historyContent{MediaType: "text/plain", Text: "", Complete: true}
+		out.ScheduleChange = &change.Fact
+		return
+	}
 	if n, ok := nativeNotice(e); ok {
 		out.Key, out.Timestamp, out.Kind = e.ID, nativeTimestamp(e.Timestamp), "unknown"
 		out.Content = historyContent{MediaType: "text/plain", Text: n.Text, Complete: true}
@@ -103,8 +109,6 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 			out.full = scheduleblock.Strip(out.full)
 		} else if sent, ok := sentAgentMessageResult(e.Message); ok {
 			out.SentAgentMessage = sentAgentMessageFact(sent)
-		} else if change, ok := scheduleChangeResult(e.Message); ok {
-			out.ScheduleChange = change
 		}
 	}
 

@@ -971,6 +971,9 @@ func (c *ConversationController) agentSchedules(w http.ResponseWriter, r *http.R
 		snapshotError(w, status, code)
 		return
 	}
+	if q.current && reply["kind"] == "schedule_changed" && reply["replayed"] != true {
+		reply["history_recorded"] = c.recordScheduleChange(r.Context(), q, reply)
+	}
 	historyJSON(w, reply)
 }
 
@@ -1200,6 +1203,9 @@ func (c *ConversationController) FixtureSchedule(id string, body []byte) (int, [
 	if status != 0 {
 		b, _ := json.Marshal(map[string]string{"code": code})
 		return status, b
+	}
+	if reply["replayed"] != true {
+		reply["history_recorded"] = c.recordScheduleChange(context.Background(), q, reply)
 	}
 	b, _ := json.Marshal(reply)
 	return 200, b

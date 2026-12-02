@@ -1287,6 +1287,12 @@ export default function (pi) {
     return null; // Pending log watches are not observable in 0.10.9.
   }
   async function operation(q) {
+    if (q.op === 'schedule_change') {
+      if (!context || shuttingDown || !q.change || !/^[0-9a-fA-F-]{36}$/.test(q.change.id ?? '') || !q.change.fact) throw new Error('invalid_request');
+      if (context.sessionManager.getSessionId?.() !== q.session_id || process.env.OPEN_HABITAT_CONVERSATION_ID !== `pi:${q.session_id}` || process.env.OPEN_HABITAT_LAUNCH_GENERATION !== q.generation) return { written: false, reason: 'conversation_mismatch' };
+      try { pi.appendEntry('oh-schedule-change', q.change); return { written: true }; }
+      catch { return { written: false, reason: 'native_write_failed' }; }
+    }
     if (q.op === 'notice') {
       const n = q.notice;
       if (!context || shuttingDown || !n || !/^[0-9a-fA-F-]{36}$/.test(n.notice_id ?? '') || n.origin !== 'agent' || typeof n.text !== 'string' || !n.text.trim() || Buffer.byteLength(n.text) > 4096 || !Number.isFinite(Date.parse(n.timestamp))) throw new Error('invalid_request');

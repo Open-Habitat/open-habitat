@@ -684,7 +684,7 @@
       }
     },
     "scheduleChange": {
-      "description": "A schedule this conversation's agent created, changed, paused, resumed or deleted with open-habitat agent schedule, read from the command's printed result (a bash tool result). The view draws Habitat's line under the agent's reply with the schedule's current controls from the person's schedule list; the agent cannot word it away. A replayed create draws none.",
+      "description": "A schedule this conversation's agent created, changed, paused, resumed or deleted with open-habitat agent schedule, read from the daemon's oh-schedule-change native custom entry, independently of command output. The view draws Habitat's line under the agent's reply with the schedule's current controls from the person's schedule list; the agent cannot word it away. A replayed create draws none.",
       "type": "object",
       "additionalProperties": false,
       "required": ["action", "schedule_id", "name", "workspace_id", "every", "time", "zone"],

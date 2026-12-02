@@ -273,6 +273,10 @@ func TestGuestFrameAllowlist(t *testing.T) {
 	j.appendEvent("question.requested", agent, map[string]any{"request_id": "q1", "question_kind": "approval", "prompt": "owner prompt", "approval": map[string]any{"arguments": "rm -rf"}})
 	j.appendEvent("history.entry", agent, map[string]any{"entry_key": "b2", "entry_kind": "bash", "exclude_from_context": true, "content": map[string]any{"text": "owner-only"}})
 	j.appendEvent("history.entry", agent, map[string]any{"entry_key": "n1", "entry_kind": "unknown", "content": map[string]any{"text": "x"}, "blocks": []any{map[string]any{"type": "process_event", "process_event": map[string]any{"kind": "exit", "spinoff": []any{map[string]any{"title": "owner run"}}}}}})
+	j.appendEvent("history.entry", agent, map[string]any{"entry_key": "schedule-line", "entry_kind": "unknown", "schedule_change": map[string]any{"name": "owner schedule"}})
+	if !guestHidden(historyEntry{Kind: "unknown", ScheduleChange: &scheduleChangeFact{Action: "created"}}) {
+		t.Fatal("guest page retained the schedule-only entry")
+	}
 	j.appendEvent("process.changed", agent, map[string]any{"owner_generation": "g"})
 	j.appendEvent("bash.output", agent, map[string]any{"text": "owner shell"})
 	j.appendEvent("some.future.kind", agent, map[string]any{"secret": "s"})

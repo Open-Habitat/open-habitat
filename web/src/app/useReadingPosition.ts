@@ -61,8 +61,11 @@ export function visibleEntryKeys(entries: HistoryEntry[]): string[] {
   const keys: string[] = [];
   let first: string | undefined;
   let lastText = false;
+  let scheduleChanges: string[] = [];
   const flush = () => {
     if (first) keys.push(first);
+    keys.push(...scheduleChanges);
+    scheduleChanges = [];
     first = undefined;
     lastText = false;
   };
@@ -72,6 +75,11 @@ export function visibleEntryKeys(entries: HistoryEntry[]): string[] {
       (entry.tool_call_id && joined.get(entry.tool_call_id) === entry)
     )
       continue;
+    if (entry.schedule_change) {
+      scheduleChanges.push(entry.entry_key);
+      if (!first) flush();
+      continue;
+    }
     if (entry.kind === "assistant") {
       if (first && lastText) flush();
       first ??= entry.entry_key;
@@ -112,6 +120,7 @@ export function rowIndexOf(entries: HistoryEntry[], key: string): number {
   const position = entries.findIndex((entry) => entry.entry_key === key);
   if (position >= 0 && entries[position].kind === "assistant") {
     for (let i = position - 1; i >= 0; i--) {
+      if (entries[i].schedule_change) continue;
       if (keys.includes(entries[i].entry_key))
         return keys.indexOf(entries[i].entry_key);
       if (entries[i].kind !== "assistant" && entries[i].kind !== "tool") break;

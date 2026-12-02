@@ -677,9 +677,10 @@ func historyHandlerWithBudget(cfg transport.Config, trusted func(*http.Request) 
 
 // guestHidden is what a participant's read of the conversation leaves out
 // (ADR 0038 section 6): the owner's `!!` commands, which the owner kept out
-// of the agent's context and so out of the conversation.
+// of the agent's context and so out of the conversation, and schedule-only
+// lines about the owner's private schedules.
 func guestHidden(e historyEntry) bool {
-	return e.ExcludeFromContext
+	return e.ExcludeFromContext || e.ScheduleChange != nil
 }
 
 // historyHandlerFor serves the history page and block reads. guest serves a

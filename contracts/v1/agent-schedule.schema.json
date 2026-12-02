@@ -10,10 +10,14 @@
     "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
     "kind": { "enum": ["schedule_changed", "schedule_run_started"] },
     "action": {
-      "description": "schedule_changed: what the command did. Habitat draws its line from it in the conversation that ran the command (history schedule_change).",
+      "description": "schedule_changed: what the command did. The daemon separately records history schedule_change in the making conversation; printed command output is not history evidence.",
       "enum": ["created", "updated", "paused", "resumed", "deleted"]
     },
     "replayed": { "type": "boolean" },
+    "history_recorded": {
+      "description": "Present for a non-replayed conversation-scoped mutation. True only after native history readback. False means the schedule changed but its conversation line could not be verified; do not retry the mutation to repair history.",
+      "type": "boolean"
+    },
     "schedule": { "$ref": "#/$defs/schedule" },
     "schedule_id": { "$ref": "#/$defs/scheduleId" },
     "name": { "$ref": "#/$defs/name" },

@@ -59,7 +59,16 @@ async function agentMakes(page: Page): Promise<string> {
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const id = new URL(page.url()).searchParams.get("conversation") ?? "";
+  await page.getByTestId("message-input").fill("Set up recurring work");
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("user-content")).toBeVisible();
+  // The fixture invokes the route outside a tool call. Let its synthetic
+  // reply settle first rather than race that writer with the bridge append.
+  await expect(page.getByTestId("composer-stop")).toHaveCount(0, {
+    timeout: 15000,
+  });
   let made = "";
+  let recorded: unknown;
   await expect
     .poll(
       async () => {
@@ -67,12 +76,17 @@ async function agentMakes(page: Page): Promise<string> {
           `/fixture/schedule?id=${encodeURIComponent(id)}`,
           { data: schedule },
         );
-        if (reply.ok()) made = (await reply.json()).schedule.id;
+        if (reply.ok()) {
+          const result = await reply.json();
+          recorded = result.history_recorded;
+          made = result.schedule.id;
+        }
         return reply.status();
       },
       { timeout: 15000 },
     )
     .toBe(200);
+  expect(recorded).toBe(true);
   return made;
 }
 
@@ -203,22 +217,12 @@ test("@scheduled-runs the conversation that made a schedule shows Habitat's line
 }) => {
   await signIn(page);
   const id = await agentMakes(page);
-  const ws = (await (await page.request.get("/api/v1/schedules")).json())
-    .schedules[0].workspace_id;
-  expect(
-    (
-      await page.request.get(
-        `/fixture/history?mode=schedule-created&schedule=${id}&name=README-tarkistus&workspace=${ws}`,
-      )
-    ).status(),
-  ).toBe(204);
-  await page.goto("/agents/pi:11111111-1111-4111-8111-111111111111");
+  // No bash result is printed or injected: the daemon's native record
+  // alone supplies the line, including after a fresh history read.
+  await page.reload();
   const line = page.getByTestId("schedule-change-line");
   await expect(line).toBeVisible({ timeout: 15000 });
-  await expect(line).toContainText(
-    "Agentti loi ajastuksen README-tarkistus: joka maanantai klo 6.00 työtilassa",
-  );
-  await expect(line).toContainText("Ensimmäinen ajo");
+  await expect(line).toHaveCount(1);
   await line.getByTestId("schedule-change-line-pause").click();
   await expect(line.getByTestId("schedule-change-line-resume")).toBeVisible();
   await line.getByTestId("schedule-change-line-open").click();

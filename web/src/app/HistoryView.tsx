@@ -1375,6 +1375,18 @@ export function savedTimeline(
     live?: boolean;
   }[] = [];
   let turn: HistoryEntry[] = [];
+  let scheduleChanges: HistoryEntry[] = [];
+  const flushScheduleChanges = () => {
+    for (const entry of scheduleChanges) {
+      if (!entry.schedule_change) continue;
+      items.push({
+        id: `schedule-change:${entry.entry_key}`,
+        kind: "habitat-line",
+        content: <ScheduleChangeLine fact={entry.schedule_change} />,
+      });
+    }
+    scheduleChanges = [];
+  };
   // A turn is named after the person's message that started it, so the
   // running turn keeps its identity when its first saved entry arrives.
   let turnId: string | undefined;
@@ -1559,21 +1571,7 @@ export function savedTimeline(
         />
       ),
     });
-    // Habitat's line under the reply for each schedule the turn's agent
-    // made or changed (scheduled-agent-runs).
-    for (const entry of group)
-      for (const block of entry.blocks ?? []) {
-        const change =
-          block.type === "toolCall" && block.tool_call_id
-            ? results.get(block.tool_call_id)?.schedule_change
-            : undefined;
-        if (change)
-          items.push({
-            id: `schedule-change:${block.tool_call_id}`,
-            kind: "habitat-line",
-            content: <ScheduleChangeLine fact={change} />,
-          });
-      }
+    flushScheduleChanges();
   };
   // conversation-times: the day of the last saved entry drawn. A turn
   // begins on a new day when its first message's day differs from it, so a
@@ -1591,6 +1589,13 @@ export function savedTimeline(
       });
   };
   for (const entry of visible) {
+    // Native change entries can arrive between a tool call and its result;
+    // keep the turn whole and place Habitat's lines after its reply.
+    if (entry.schedule_change) {
+      scheduleChanges.push(entry);
+      if (!turn.length) flushScheduleChanges();
+      continue;
+    }
     // A shared conversation's participant message starts a turn as the
     // owner's message does; Habitat's line stands between turns.
     if (entry.participant_message) {

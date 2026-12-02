@@ -575,6 +575,9 @@ func guestFrame(agent string, b []byte) []byte {
 		if hidden, _ := payload["exclude_from_context"].(bool); hidden {
 			return nil
 		}
+		if payload["schedule_change"] != nil {
+			return nil
+		}
 		changed := false
 		if blocks, ok := payload["blocks"].([]any); ok {
 			for _, block := range blocks {

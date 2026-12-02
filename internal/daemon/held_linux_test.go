@@ -76,6 +76,11 @@ if os.path.exists(os.path.join(home,"background")):
     def bridge():
         while True:
             conn,_=srv.accept(); q=json.loads(conn.makefile().readline() or "{}")
+            if q.get("op")=="schedule_change":
+                if not os.path.exists(os.path.join(home,"schedule-history-fail")):
+                    append(dict(type="custom",customType="oh-schedule-change",data=q["change"]))
+                conn.sendall((json.dumps(dict(ok=True,data=dict(written=True)))+"\n").encode()); conn.close()
+                continue
             if q.get("op")=="wake":
                 # Habitat's own wake: logged, declined with wake-decline,
                 # otherwise the catch-up becomes a turn as the companion's does.

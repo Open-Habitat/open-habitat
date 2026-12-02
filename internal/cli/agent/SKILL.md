@@ -167,8 +167,11 @@ unless they ask or fail; the default `always` raises each one.
 
 It runs from this conversation and records it as the maker; the workspace
 defaults to this conversation's (`--workspace ws_…` for another). Habitat puts
-its own line under your reply saying what was created, so in your reply say it
-too, with the first run's time from `next_run_at`. The schedule is new for the
+its own line under your reply saying what was created, independently of printed
+command output, so in your reply say it too, with the first run's time from
+`next_run_at`. If `history_recorded` is false, the schedule changed but Habitat
+could not verify that line: tell the person, and do not repeat the mutation to
+repair history. The schedule is new for the
 person until they open it, and it runs whether or not they do. Refusals
 change nothing: `feature_disabled` (the person has not turned on Ajastetut ajot
 in Kokeelliset ominaisuudet), `site_disabled`, `schedule_limit_reached` (20
