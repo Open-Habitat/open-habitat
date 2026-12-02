@@ -3015,12 +3015,20 @@ details[open] > summary:not([class])::before {
   color: var(--ah-ink-2);
 }
 .ah-turn-status-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
 }
 /* biome-ignore lint/style/noDescendingSpecificity: Turn labels never live in the collapsed rail. */
 .ah-turn-status-name > .ah-status {
+  display: inline;
   font-size: inherit;
+}
+.ah-turn-status-name :where(svg) {
+  vertical-align: middle;
+  margin-right: var(--ah-s2);
 }
 .ah-turn-activity {
   color: var(--ah-muted);
@@ -3031,6 +3039,8 @@ details[open] > summary:not([class])::before {
   white-space: nowrap;
 }
 .ah-turn-clock {
+  flex: none;
+  white-space: nowrap;
   margin-left: auto;
   font: var(--ah-size-meta) var(--ah-mono);
   font-variant-numeric: tabular-nums;

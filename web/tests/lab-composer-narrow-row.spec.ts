@@ -82,6 +82,7 @@ for (const width of [1280, 1440, 390]) {
   }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height: 900 });
+    await page.clock.install();
     await page.request.get("/fixture/conversations-reset");
     await page.request.get("/fixture/scenario?value=ready");
     await page.goto("/workspaces");
@@ -153,5 +154,37 @@ for (const width of [1280, 1440, 390]) {
       )
       .toBe(204);
     await expectRowLegible(page, true);
+    if (width > 800) {
+      const progress = page.getByTestId("turn-progress").last();
+      const clock = progress.locator(".ah-turn-clock");
+      const showWork = page.getByTestId("turn-work-toggle").last();
+      await page.clock.fastForward(3_661_000);
+      for (const reducedMotion of ["reduce", "no-preference"] as const) {
+        await page.emulateMedia({ reducedMotion });
+        await expect(clock).toBeVisible();
+        const outer = await box(page.locator(".ah-crow"));
+        const timer = await box(clock);
+        const control = await box(showWork);
+        expect(timer.x).toBeGreaterThanOrEqual(outer.x);
+        expect(timer.x + timer.width).toBeLessThanOrEqual(
+          outer.x + outer.width + 0.5,
+        );
+        expect(control.x).toBeGreaterThanOrEqual(outer.x);
+        expect(control.x + control.width).toBeLessThanOrEqual(timer.x);
+        expect(
+          await clock.evaluate((node) => node.scrollWidth <= node.clientWidth),
+        ).toBe(true);
+        await showWork.click();
+        await expect(showWork).toHaveAttribute("aria-expanded", "true");
+        await showWork.click();
+        if (process.env.OH_NARROW_STATUS_CAPTURE_DIR) {
+          const { snapshot } = await import("../lab/session.mjs");
+          await snapshot(
+            page,
+            `${process.env.OH_NARROW_STATUS_CAPTURE_DIR}/${width}-${reducedMotion}`,
+          );
+        }
+      }
+    }
   });
 }

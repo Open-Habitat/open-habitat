@@ -2,7 +2,7 @@
 created: 2026-12-02
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Synthetic visual inspection, reproduced on the unchanged base commit
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: small-ui-fixes
 lane_seq: 1
 preparation: ready
+closed: 2026-12-02
 ---
 
 # Live status row clips its timer beside a wide editor panel
