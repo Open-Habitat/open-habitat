@@ -125,6 +125,29 @@ describe("file links in rendered Markdown", () => {
     ]);
   });
 
+  it("opens names with spaces and non-ASCII letters, decoding a Markdown destination once", () => {
+    const open = vi.fn();
+    const text =
+      "`docs/Kokous muistio.md:12` Pöytäkirja.md [a](docs/Kokous%20muistio.md#L2) [b](<~/src/other/Kevät 2026/Pöytäkirja.md:3>) [c](P%C3%B6yt%C3%A4kirja.md) `git add src/main.ts` `see the notes` [d](docs/a%2520b.md)";
+    const { container } = render(
+      <FileLinkContext.Provider value={{ open }}>
+        <MarkdownRenderer text={text} />
+      </FileLinkContext.Provider>,
+    );
+    const links = [...container.querySelectorAll(".ah-file-link")];
+    for (const a of links) fireEvent.click(a);
+    expect(open.mock.calls.map(([ref]) => ref)).toEqual([
+      { path: "docs/Kokous muistio.md", line: 12 },
+      { path: "Pöytäkirja.md" },
+      { path: "docs/Kokous muistio.md", line: 2 },
+      { path: "~/src/other/Kevät 2026/Pöytäkirja.md", line: 3, home: true },
+      { path: "Pöytäkirja.md" },
+    ]);
+    expect(
+      [...container.querySelectorAll("code")].map((c) => c.textContent),
+    ).toEqual(expect.arrayContaining(["git add src/main.ts", "see the notes"]));
+  });
+
   it("says beside a link that it cannot open here when the editor refuses it", () => {
     const open = vi.fn((ref: { path: string }) =>
       ref.path.startsWith("~/attachments") ? false : undefined,

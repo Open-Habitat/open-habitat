@@ -15,10 +15,33 @@ export interface FileRef {
 // by :line, :line-end or :line:column. Absolute paths, home paths, URLs and
 // paths that climb out (..) stay text: the browser never names anything
 // outside the workspace, and the daemon checks again.
-const token =
-  /^(?:\.\/)?((?:[A-Za-z0-9_.@+-]+\/)*[A-Za-z0-9_.@+-]*\.[A-Za-z][A-Za-z0-9]{0,9})(?::([1-9][0-9]{0,6})(?:([-:])([1-9][0-9]{0,6}))?)?$/;
+//
+// A path segment is words of letters (of any script), digits and _.@+-
+// joined by single spaces, so `docs/Kokous muistio.md` and `Pöytäkirja.md`
+// are names. Other punctuation stays out: it is what separates a path from
+// the prose or the command around it.
+const segment = /^[\p{L}\p{N}\p{M}_.@+-]+(?: [\p{L}\p{N}\p{M}_.@+-]+)*$/u;
+const extension = /\.[A-Za-z][A-Za-z0-9]{0,9}$/;
+const lines = /^:([1-9][0-9]{0,6})(?:([-:])([1-9][0-9]{0,6}))?$/;
 
-const directoryToken = /^(?:[A-Za-z0-9_.@+-]+\/)+$/;
+/** A span of code with spaces in it is more often a command or a phrase than
+ * one file name (`git add src/main.ts`, `src/a.ts and src/b.ts`,
+ * `bin/tool --out a.txt`). It reads as one path only when it starts as a
+ * path: no space before its first slash, or an explicit ./ or ~/. */
+function oneName(path: string, rooted: boolean): boolean {
+  if (!path.includes(" ")) return true;
+  const slash = path.indexOf("/");
+  if (!rooted && (slash < 0 || path.indexOf(" ") < slash)) return false;
+  // A word with a space after it that is a file name of its own, or a word
+  // that is an option, belongs to a command or a list.
+  return !path.split("/").some((part) => {
+    const words = part.split(" ");
+    return (
+      words.slice(0, -1).some((word) => extension.test(word)) ||
+      words.some((word) => /^-[\p{L}-]/u.test(word))
+    );
+  });
+}
 
 /** Bare addresses are ambiguous with filenames. Recognise common web suffixes;
  * an explicit ./ always means a workspace path (including e.g. ./example.com).
@@ -35,30 +58,47 @@ export function webAddress(text: string): string | null {
   return null;
 }
 
-export function parseFileRef(text: string): FileRef | null {
-  if (webAddress(text.trim())) return null;
-  const directory = text.trim().replace(/^\.\//, "");
-  // A leading ./ is allowed, but dot segments are not path components.
-  if (directory.split("/").some((part) => part === "." || part === ".."))
-    return null;
-  if (directory.length <= 1024 && directoryToken.test(directory))
-    return { path: directory };
+function parse(text: string, exact: boolean, rooted: boolean): FileRef | null {
+  const trimmed = text.trim();
+  if (trimmed.length > 1100) return null;
+  // The domain rule holds for the first word, whatever follows it.
+  if (webAddress(trimmed.split(" ", 1)[0])) return null;
   // GitHub-style Markdown anchors are another common model output form.
-  const normalized = text
-    .trim()
-    .replace(
-      /#L([1-9][0-9]{0,6})(?:-L?([1-9][0-9]{0,6}))?$/,
-      (_, start, end) => `:${start}${end ? `-${end}` : ""}`,
-    );
-  const m = token.exec(normalized);
-  if (!m) return null;
-  const path = m[1];
-  if (path.length > 1024 || path.split("/").some((part) => part === ".."))
+  const normalized = trimmed.replace(
+    /#L([1-9][0-9]{0,6})(?:-L?([1-9][0-9]{0,6}))?$/,
+    (_, start, end) => `:${start}${end ? `-${end}` : ""}`,
+  );
+  const colon = normalized.indexOf(":");
+  const named = colon < 0 ? normalized : normalized.slice(0, colon);
+  // A leading ./ is allowed, but dot segments are not path components.
+  const dotted = named.startsWith("./");
+  const path = dotted ? named.slice(2) : named;
+  if (!path || path.length > 1024) return null;
+  const parts = path.split("/");
+  const directory = parts.at(-1) === "";
+  if (directory) parts.pop();
+  if (
+    !parts.length ||
+    parts.some((part) => part === "." || part === ".." || !segment.test(part))
+  )
     return null;
-  const line = m[2] ? Number(m[2]) : undefined;
-  const end = m[3] === "-" && m[4] ? Number(m[4]) : undefined;
-  if (line && end && end < line) return { path, line };
-  return { path, ...(line ? { line } : {}), ...(end ? { end } : {}) };
+  if (!exact && !oneName(path, rooted || dotted)) return null;
+  if (directory) return colon < 0 ? { path } : null;
+  if (!extension.test(path)) return null;
+  if (colon < 0) return { path };
+  const m = lines.exec(normalized.slice(colon));
+  if (!m) return null;
+  const line = Number(m[1]);
+  const end = m[2] === "-" && m[3] ? Number(m[3]) : undefined;
+  if (end && end < line) return { path, line };
+  return { path, line, ...(end ? { end } : {}) };
+}
+
+/** Reads text as a workspace-relative file reference. `exact` says the text
+ * is known to be one name (a Markdown link's destination, a listed file), so
+ * spaces need no further sign that it is a path. */
+export function parseFileRef(text: string, exact = false): FileRef | null {
+  return parse(text, exact, false);
 }
 
 /** A file reference as a conversation link: workspace-relative as
@@ -67,17 +107,31 @@ export function parseFileRef(text: string): FileRef | null {
  * an absolute path elsewhere (another person's home, the system) stays text;
  * the browser still names only a workspace and a path inside it when it
  * opens one, and the daemon resolves it there. */
-export function parseLinkRef(text: string, home?: string): FileRef | null {
+export function parseLinkRef(
+  text: string,
+  home?: string,
+  exact = false,
+): FileRef | null {
   const trimmed = text.trim();
   let rest: string | undefined;
   if (trimmed.startsWith("~/")) rest = trimmed.slice(2);
   else if (home?.startsWith("/") && trimmed.startsWith(`${home}/`))
     rest = trimmed.slice(home.length + 1);
-  if (rest === undefined) return parseFileRef(text);
+  if (rest === undefined) return parse(text, exact, false);
   if (rest.startsWith("./") || rest.startsWith("/")) return null;
-  const inner = parseFileRef(rest);
+  const inner = parse(rest, exact, true);
   if (!inner) return null;
   return { ...inner, path: `~/${inner.path}`, home: true };
+}
+
+/** A Markdown link destination as the name it stands for: the renderer
+ * percent-encodes spaces and non-ASCII letters, and an author may have. */
+export function decodeDestination(url: string): string {
+  try {
+    return decodeURIComponent(url);
+  } catch {
+    return url;
+  }
 }
 
 /** How a recognised file link is opened, and which link text opened the

@@ -181,6 +181,56 @@ test("@browser-editor @cross-workspace-link a link into another workspace opens 
   await expect(page.getByTestId("editor-linked-workspace")).toHaveCount(0);
 });
 
+test("@browser-editor @file-link-names links to names with spaces and non-ASCII letters open those files, here and in another workspace", async ({
+  page,
+}) => {
+  await openFile(page, false);
+  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+  const root = (name: string) =>
+    snapshot.workspaces.find((w: { name: string }) => w.name === name).path;
+  await mkdir(join(root("git-project"), "docs"), { recursive: true });
+  await writeFile(
+    join(root("git-project"), "docs/Kokous muistio.md"),
+    "alku\nkokouksen toinen rivi\nloppu\n",
+  );
+  await mkdir(join(root("ordinary-dir"), "Kevät 2026"), { recursive: true });
+  await writeFile(
+    join(root("ordinary-dir"), "Kevät 2026/Pöytäkirja.md"),
+    "otsikko\npäätös yksi\npäätös kaksi\n",
+  );
+  // Synthetic Pi echoes the prompt in its reply through native history.
+  await page
+    .getByTestId("message-input")
+    .fill(
+      "See `docs/Kokous muistio.md:2`, [the minutes](<~/src/ordinary-dir/Kevät 2026/Pöytäkirja.md:2-3>) and `git add cmd/main.go`.",
+    );
+  await page.getByTestId("send").click();
+  const reply = page.locator('li[data-kind="assistant"]').last();
+  const link = (text: string) =>
+    reply
+      .getByRole("link")
+      .and(page.locator(`a[href="#${encodeURIComponent(text)}"]`));
+  await expect(link("docs/Kokous muistio.md:2")).toBeVisible({
+    timeout: 20000,
+  });
+  // A command with a path in it is still code, not one long file name.
+  await expect(reply.getByRole("link")).toHaveCount(2);
+
+  await link("docs/Kokous muistio.md:2").click();
+  const doc = page.getByTestId("editor-document");
+  await expect(doc).toContainText("kokouksen toinen rivi");
+  await expect
+    .poll(() => page.evaluate(() => window.getSelection()?.toString()))
+    .toBe("kokouksen toinen rivi");
+
+  await link("~/src/ordinary-dir/Kevät 2026/Pöytäkirja.md:2-3").click();
+  await expect(doc).toContainText("päätös yksi");
+  await expect(page.getByTestId("editor-linked-workspace")).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.getSelection()?.toString()))
+    .toBe("päätös yksi\npäätös kaksi");
+});
+
 test("@browser-editor external file creation, rename and removal refresh the open tree without losing edits", async ({
   page,
 }) => {

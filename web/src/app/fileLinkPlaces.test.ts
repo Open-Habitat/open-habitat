@@ -47,6 +47,19 @@ describe("placing a home-path link in a workspace", () => {
     });
   });
 
+  it("keeps spaces and non-ASCII letters of the name inside the workspace", () => {
+    expect(
+      placeFileRef(
+        { path: "~/src/web/Kevät 2026/Pöytäkirja.md", line: 3, home: true },
+        workspaces,
+        home,
+      ),
+    ).toEqual({
+      workspace: "ws_web00000001",
+      ref: { path: "Kevät 2026/Pöytäkirja.md", line: 3 },
+    });
+  });
+
   it("prefers the innermost place, also a worktree outside src", () => {
     expect(
       placeFileRef(

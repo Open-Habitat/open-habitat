@@ -19,6 +19,7 @@ import { markdownRendererText } from "../text/markdownRenderer";
 import { AttachmentPreview } from "./AttachmentPreview";
 import { ControlButton, ExternalLink, IconButton } from "./ControlElements";
 import {
+  decodeDestination,
   FileLinkContext,
   FileLinkHome,
   type FileLinks,
@@ -272,7 +273,9 @@ function MarkdownLink({
 }) {
   const links = useContext(FileLinkContext);
   const [refused, setRefused] = useState(false);
-  const ref = href ? parseLinkRef(href, links?.home) : null;
+  // The destination arrives percent-encoded; the file's name is what it says.
+  const name = href ? decodeDestination(href) : "";
+  const ref = name ? parseLinkRef(name, links?.home, true) : null;
   // A home path that is no file reference has no address on this origin.
   if (!ref && href?.startsWith("~/")) return <>{children}</>;
   if (ref) {
@@ -282,12 +285,12 @@ function MarkdownLink({
     return (
       <>
         <a
-          href={`#${encodeURIComponent(href ?? "")}`}
-          className={`ah-file-link${links.opened === href ? " ah-file-link-opened" : ""}`}
-          title={txt.openInEditor(href ?? "")}
+          href={`#${encodeURIComponent(name)}`}
+          className={`ah-file-link${links.opened === name ? " ah-file-link-opened" : ""}`}
+          title={txt.openInEditor(name)}
           onClick={(event) => {
             event.preventDefault();
-            setRefused(links.open(ref, href ?? "") === false);
+            setRefused(links.open(ref, name) === false);
           }}
         >
           <FileLinkContext.Provider value={null}>

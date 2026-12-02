@@ -145,7 +145,9 @@ function partRows(detail: ContextDetail): Row[] {
 function RowName({ row }: { row: Row }) {
   const links = useContext(FileLinkContext);
   const ref =
-    row.item?.kind === "file" && links ? parseFileRef(row.item.name) : null;
+    row.item?.kind === "file" && links
+      ? parseFileRef(row.item.name, true)
+      : null;
   const mono = row.item && row.item.kind !== "file";
   const name = (
     <span className={mono ? "mono" : undefined} title={row.item?.name}>

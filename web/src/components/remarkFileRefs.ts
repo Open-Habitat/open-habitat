@@ -1,10 +1,10 @@
 import type { Link, Root, RootContent, Text } from "mdast";
-import { parseLinkRef, webAddress } from "./fileRefs";
+import { decodeDestination, parseLinkRef, webAddress } from "./fileRefs";
 
 // A workspace-relative reference becomes ./path; a home or absolute one keeps
 // its own form, which the link component reads again.
-function linkURL(text: string, home?: string): string | null {
-  const ref = parseLinkRef(text, home);
+function linkURL(text: string, home?: string, exact = false): string | null {
+  const ref = parseLinkRef(text, home, exact);
   if (!ref) return null;
   return ref.home ? text.trim() : `./${text.trim().replace(/^\.\//, "")}`;
 }
@@ -18,7 +18,10 @@ export default function remarkFileRefs(options?: { home?: string }) {
       if (node.type === "link" || node.type === "definition") {
         const web = webAddress(node.url);
         if (web) node.url = web;
-        else node.url = linkURL(node.url, home) ?? node.url;
+        // A destination is one name, spaces and all, however it was encoded.
+        else
+          node.url =
+            linkURL(decodeDestination(node.url), home, true) ?? node.url;
         return;
       }
       if (node.type === "code" || node.type === "inlineCode") return;
