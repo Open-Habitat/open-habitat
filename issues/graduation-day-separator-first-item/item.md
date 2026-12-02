@@ -2,7 +2,7 @@
 created: 2026-12-02
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: high
 provenance: other
 provenance_detail: v0.1.11 clean gate failure (attempt 2)
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: v0111-gate-fixes-2
 lane_seq: 1
 preparation: ready
+closed: 2026-12-02
 ---
 
 # Day separator in front of the first message hides the worker brief and makes the first message jump
