@@ -19,6 +19,7 @@ import { ControlButton, controlClassName, IconButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import { Menu } from "./Overlays";
 import { TooltipButton } from "./QuickTooltip";
+import { Surface } from "./Surface";
 import "./TerminalPanel.css";
 import { isImeKey } from "./ime";
 import type { TerminalSelection } from "./Terminal";
@@ -522,9 +523,13 @@ export function TerminalPanel({
           </p>
         ) : null}
         {notice ? (
-          <div data-testid="terminal-notice" className="ah-terminal-notice">
+          <Surface
+            level="floating"
+            data-testid="terminal-notice"
+            className="ah-terminal-notice"
+          >
             {notice}
-          </div>
+          </Surface>
         ) : null}
         {selection ? (
           <div

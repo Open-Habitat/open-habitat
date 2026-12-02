@@ -27,6 +27,7 @@ import {
 import { type CardId, hoverOnly, parts, waiting } from "./explainParts";
 import { GeneralFeedback } from "./GeneralFeedback";
 import { Icon } from "./Icon";
+import { Surface } from "./Surface";
 import "./ExplainMode.css";
 import { factSeparator } from "../i18n/facts";
 import {
@@ -1367,7 +1368,9 @@ function ExplainLayer({
       );
     }
     body = (
-      <div
+      <Surface
+        level="floating"
+        state={pinned ? "attention" : undefined}
         ref={card}
         className={`ah-explain-ui ah-explain-card${linger ? " ah-explain-linger" : ""}`}
         data-testid="explain-card"
@@ -1428,7 +1431,7 @@ function ExplainLayer({
         ) : (
           <div className="ah-explain-feedback">{report}</div>
         )}
-      </div>
+      </Surface>
     );
   } else if (showState && situation) {
     const state = t.states[situation];
@@ -1439,7 +1442,8 @@ function ExplainLayer({
       </>
     );
     body = (
-      <div
+      <Surface
+        level="floating"
         ref={card}
         className="ah-explain-ui ah-explain-card ah-explain-state"
         data-testid="explain-state-card"
@@ -1501,7 +1505,7 @@ function ExplainLayer({
             </ul>
           </div>
         ) : null}
-      </div>
+      </Surface>
     );
   }
 

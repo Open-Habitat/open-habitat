@@ -439,6 +439,7 @@ export const settingsSections = [
         label: "IPRally",
         kw: ["iprally", "patentti", "patent", "prior art", "tekniikan taso"],
         desc: "Patenttihaku omalla IPRally-tililläsi agenttien käyttöön.",
+        when: "the experimental IPRally switch is on",
       },
       {
         id: "microsoft",

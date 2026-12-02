@@ -24,6 +24,7 @@ import { attentionSoundText } from "../text/attentionSound";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import { SoundEmblem } from "./SoundEmblem";
+import { Surface } from "./Surface";
 import "./WorkspaceStrip.css";
 import { isImeKey } from "./ime";
 
@@ -155,8 +156,11 @@ function SoundPicker({
         className="ws-options"
         onKeyDown={onKey}
       >
-        <div
+        <Surface
+          size="small"
+          pad="none"
           className="ws-default-row"
+          state={value === "default" ? "selected" : undefined}
           data-checked={value === "default" || undefined}
         >
           {/* biome-ignore lint/a11y/useSemanticElements: a card that plays and chooses, with a separate listen button beside it; a native radio input cannot hold either */}
@@ -181,14 +185,17 @@ function SoundPicker({
             <span className="ws-default-state">{state("default")}</span>
           </button>
           {preview("default", `${t.pickerDefault} (${defaultName})`)}
-        </div>
+        </Surface>
         <div className="ws-grid">
           {soundIds.map((id) => {
             const [name, desc] = t.sounds[id];
             return (
-              <div
+              <Surface
+                size="small"
+                pad="none"
                 key={id}
                 className="ws-card"
+                state={value === id ? "selected" : undefined}
                 data-checked={value === id || undefined}
               >
                 {/* biome-ignore lint/a11y/useSemanticElements: a card that plays and chooses, with a separate listen button beside it; a native radio input cannot hold either */}
@@ -211,7 +218,7 @@ function SoundPicker({
                   <span className="ws-tile-foot">{state(id)}</span>
                 </button>
                 {preview(id, name)}
-              </div>
+              </Surface>
             );
           })}
         </div>

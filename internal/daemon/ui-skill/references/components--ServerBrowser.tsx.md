@@ -22,6 +22,7 @@ import { serverBrowserText } from "../text/serverBrowser";
 import { ControlButton, ControlMenuItem } from "./ControlElements";
 import controls from "./Controls.module.css";
 import { Icon } from "./Icon";
+import { Surface } from "./Surface";
 import "./Multiplayer.css";
 import "./ServerBrowser.css";
 import "./TurnChanges.css";
@@ -407,7 +408,10 @@ export function BrowserTurnCard({
     </>
   );
   return (
-    <section
+    <Surface
+      as="section"
+      pad="none"
+      state={state === "working" ? undefined : "attention"}
       className="ah-turn-changes sb-card"
       data-testid="browser-card"
       data-state={state}
@@ -498,7 +502,7 @@ export function BrowserTurnCard({
           />
         </div>
       ) : null}
-    </section>
+    </Surface>
   );
 }
 

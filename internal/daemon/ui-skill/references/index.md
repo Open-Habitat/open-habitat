@@ -141,6 +141,7 @@ A label alone does not establish that a control is available to this person.
 - [text/fieldList.ts](text--fieldList.ts.md)
 - [text/fileOffer.ts](text--fileOffer.ts.md)
 - [text/fileToolCard.ts](text--fileToolCard.ts.md)
+- [text/fileViewer.ts](text--fileViewer.ts.md)
 - [text/generalFeedback.ts](text--generalFeedback.ts.md)
 - [text/gitIdentity.tsx](text--gitIdentity.tsx.md)
 - [text/gitStatus.tsx](text--gitStatus.tsx.md)

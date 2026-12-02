@@ -3,6 +3,7 @@
 Generated from web/src/app/WorkspaceEditor.tsx; do not edit.
 
 ```tsx
+import { Surface } from "../components/Surface";
 // The workspace editor beside the conversation (Rinnakkain). The editor is
 // the person's own code-server on the separate editor origin, in a frame; this
 // controller owns the frame, its hand-off, the layout state and the one key
@@ -25,7 +26,11 @@ import {
 import { ControlButton } from "../components/ControlElements";
 import { EditorHeader, EditorHeaderActions } from "../components/EditorHeader";
 import { EditorSplit } from "../components/EditorSplit";
-import { FileLinkContext, type FileRef } from "../components/fileRefs";
+import {
+  FileLinkContext,
+  FileLinkHome,
+  type FileRef,
+} from "../components/fileRefs";
 import { HabitatMark } from "../components/HabitatMark";
 import { Icon } from "../components/Icon";
 import { WarningBanner } from "../components/WarningBanner";
@@ -50,9 +55,14 @@ import {
   rememberedConversationWidth,
 } from "./editor";
 import type { ReplaceNote } from "./editorChanges";
+import { homeOf, placeFileRef } from "./fileLinkPlaces";
+import type { Workspace } from "./snapshot";
 
 const txt = liveText(workspaceEditorText);
 const BrowserDocument = lazy(() => import("./BrowserDocument"));
+const FileViewer = lazy(() =>
+  import("../components/FileViewer").then((m) => ({ default: m.FileViewer })),
+);
 
 type Phase = "idle" | "starting" | "loading" | "ready" | "failed";
 
@@ -96,9 +106,11 @@ function WorkspaceEditorInner({
   onShownChange,
   onLeaveSaved,
   journal,
+  workspaces,
 }: {
   journal?: ConversationJournal;
   workspaceId?: string;
+  workspaces?: readonly Workspace[];
   csrf?: string;
   identity?: string;
   children: ReactNode;
@@ -124,6 +136,18 @@ function WorkspaceEditorInner({
   // A document's resource binding is not the selected workspace. A native
   // removal/refresh can remove the latter without permission to lose a buffer.
   const [browserWorkspace, setBrowserWorkspace] = useState(workspaceId);
+  // A link into another of the person's workspaces shows that workspace's
+  // files beside this conversation until a link of its own, closing the
+  // editor or going to another workspace's conversation brings it back.
+  const [linked, setLinked] = useState<{ from: string; to: string }>();
+  const wanted =
+    linked && linked.from === workspaceId ? linked.to : workspaceId;
+  const home = useMemo(() => homeOf(workspaces ?? []), [workspaces]);
+  // Leaving the conversation's workspace ends the link's workspace for good,
+  // so coming back shows the conversation's own files.
+  useEffect(() => {
+    if (linked && linked.from !== workspaceId) setLinked(undefined);
+  }, [linked, workspaceId]);
   const [state, setState] = useState<EditorState | undefined>(() =>
     csrf ? offered.get(csrf) : undefined,
   );
@@ -160,8 +184,13 @@ function WorkspaceEditorInner({
     undefined,
   );
   const lastMint = useRef(0);
+  // A newer link supersedes a move that still waits for the document to save.
+  const openGeneration = useRef(0);
+  // `frame` is the VS Code window's workspace where it differs from the
+  // file's: one window opens files of any workspace by their own path.
   const pendingOpen = useRef<
-    { ref: FileRef; workspace: string; text?: string } | undefined
+    | { ref: FileRef; workspace: string; text?: string; frame?: string }
+    | undefined
   >(undefined);
   const attachBrowser = useCallback(
     (handle: BrowserDocumentHandle | null) => {
@@ -179,25 +208,25 @@ function WorkspaceEditorInner({
     [browserWorkspace],
   );
   useLayoutEffect(() => {
-    if (!browser || browserWorkspace === workspaceId) return;
+    if (!browser || browserWorkspace === wanted) return;
     const handle = browserDocument.current;
     if (!handle?.retains()) {
-      setBrowserWorkspace(workspaceId);
+      setBrowserWorkspace(wanted);
       return;
     }
     // A workspace that vanished from an observation is not the person
     // leaving: the document stays bound to its own until they act.
-    if (!workspaceId) return;
+    if (!wanted) return;
     // Going to another workspace's conversation leaves the document, so it
     // saves as closing does; only a failed save asks.
     let live = true;
     void handle.leave().then((ok) => {
-      if (live && ok) setBrowserWorkspace(workspaceId);
+      if (live && ok) setBrowserWorkspace(wanted);
     });
     return () => {
       live = false;
     };
-  }, [browser, workspaceId, browserWorkspace]);
+  }, [browser, wanted, browserWorkspace]);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
@@ -330,6 +359,8 @@ function WorkspaceEditorInner({
   const latest = useRef({ browser, workspaceId });
   latest.current = { browser, workspaceId };
   const close = useCallback(() => {
+    openGeneration.current++;
+    setLinked(undefined);
     if (latest.current.browser) setBrowserWorkspace(latest.current.workspaceId);
     setCollapsed(false);
     focusConversationPending.current = true;
@@ -394,22 +425,48 @@ function WorkspaceEditorInner({
   );
 
   const [opened, setOpened] = useState<string>();
+  // A linked file in none of the person's workspaces, shown read-only.
+  const [viewing, setViewing] = useState<FileRef>();
   const openFile = useCallback(
-    (ref: FileRef, text: string) => {
+    (link: FileRef, text: string): void => {
       if (!workspaceId) return;
+      const request = ++openGeneration.current;
+      let ref = link;
+      let target = workspaceId;
+      if (link.home) {
+        const placed = placeFileRef(link, workspaces ?? [], home);
+        // In none of the person's workspaces: no editor starts for it; the
+        // daemon shows it read-only if the person may read it.
+        if (!placed) {
+          setViewing(link);
+          setOpened(text);
+          return;
+        }
+        ref = placed.ref;
+        target = placed.workspace;
+      }
+      const away = target === workspaceId ? undefined : target;
       if (
         !open &&
         (window.innerWidth <= 800 ? "codemirror6" : preference) !== engine
       ) {
-        pendingOpen.current = { ref, workspace: workspaceId, text };
+        pendingOpen.current = {
+          ref,
+          workspace: target,
+          text,
+          frame: workspaceId,
+        };
+        setLinked(away ? { from: workspaceId, to: away } : undefined);
         setOpened(text);
         show(true);
         return;
       }
-      if (browser && workspaceId !== browserWorkspace) {
+      if (browser && target !== browserWorkspace) {
         const move = () => {
-          pendingOpen.current = { ref, workspace: workspaceId, text };
-          setBrowserWorkspace(workspaceId);
+          if (request !== openGeneration.current) return;
+          pendingOpen.current = { ref, workspace: target, text };
+          setLinked(away ? { from: workspaceId, to: away } : undefined);
+          setBrowserWorkspace(target);
           setOpen(true);
         };
         const handle = browserDocument.current;
@@ -422,7 +479,7 @@ function WorkspaceEditorInner({
       }
       if (browser) {
         setOpen(true);
-        pendingOpen.current = { ref, workspace: workspaceId, text };
+        pendingOpen.current = { ref, workspace: target, text };
         if (browserDocument.current) {
           pendingOpen.current = undefined;
           void browserDocument.current.open(ref).then((ok) => {
@@ -434,11 +491,19 @@ function WorkspaceEditorInner({
       setOpened(text);
       if (!open) show(true);
       if (phaseRef.current === "ready" && frame?.workspace === workspaceId)
-        void deliver(ref, workspaceId);
-      else pendingOpen.current = { ref, workspace: workspaceId, text };
+        void deliver(ref, target);
+      else
+        pendingOpen.current = {
+          ref,
+          workspace: target,
+          text,
+          frame: workspaceId,
+        };
     },
     [
       workspaceId,
+      workspaces,
+      home,
       browserWorkspace,
       open,
       show,
@@ -451,8 +516,10 @@ function WorkspaceEditorInner({
   );
   const links = useMemo(
     () =>
-      available ? { open: openFile, opened, workspace: workspaceId } : null,
-    [available, openFile, opened, workspaceId],
+      available
+        ? { open: openFile, opened, workspace: workspaceId, home }
+        : null,
+    [available, openFile, opened, workspaceId, home],
   );
 
   // The frame page's messages. Only its own window on the editor origin is
@@ -499,7 +566,7 @@ function WorkspaceEditorInner({
           setPhase("ready");
           const queued = pendingOpen.current;
           pendingOpen.current = undefined;
-          if (queued && queued.workspace === frame.workspace)
+          if (queued && (queued.frame ?? queued.workspace) === frame.workspace)
             void deliver(queued.ref, queued.workspace);
           return;
         }
@@ -626,7 +693,16 @@ function WorkspaceEditorInner({
               </>
             }
           >
-            {browserWorkspace !== workspaceId && (
+            {browserWorkspace === wanted && wanted !== workspaceId && (
+              <p
+                className="ah-editor-workspace-linked"
+                role="status"
+                data-testid="editor-linked-workspace"
+              >
+                {txt.linkedWorkspace(placeName(workspaces ?? [], wanted))}
+              </p>
+            )}
+            {browserWorkspace !== wanted && (
               <p
                 className="ah-editor-workspace-warning"
                 role="status"
@@ -665,13 +741,17 @@ function WorkspaceEditorInner({
             ) : null}
             {overlay}
             {note ? (
-              <p
+              <Surface
+                as="p"
+                level="floating"
+                pad="row"
+                size="small"
                 data-testid="editor-problem"
                 className="ah-editor-note"
                 role="status"
               >
                 {note}
-              </p>
+              </Surface>
             ) : null}
           </div>
         )}
@@ -716,39 +796,61 @@ function WorkspaceEditorInner({
     <EditorContext.Provider value={controls}>
       <EditorChannelContext.Provider value={channel}>
         <FileLinkContext.Provider value={links}>
-          <EditorSplit
-            open={editorShown}
-            collapsed={collapsed}
-            width={shown}
-            min={conversationMin}
-            max={maxConversationWidth(total)}
-            editor={editor}
-            strip={{ ...pi, unread }}
-            onResize={(next, commit) => {
-              const clamped = clampConversationWidth(next, total);
-              setWidth(clamped);
-              if (commit) rememberConversationWidth(clamped);
-            }}
-            onCollapse={setCollapsed}
-            onReset={() => {
-              const next = defaultConversationWidth(total);
-              setCollapsed(false);
-              setWidth(next);
-              rememberConversationWidth(next);
-            }}
-            onShowConversation={showConversation}
-          >
-            {children}
-          </EditorSplit>
+          <FileLinkHome.Provider value={links ? home : undefined}>
+            <EditorSplit
+              open={editorShown}
+              collapsed={collapsed}
+              width={shown}
+              min={conversationMin}
+              max={maxConversationWidth(total)}
+              editor={editor}
+              strip={{ ...pi, unread }}
+              onResize={(next, commit) => {
+                const clamped = clampConversationWidth(next, total);
+                setWidth(clamped);
+                if (commit) rememberConversationWidth(clamped);
+              }}
+              onCollapse={setCollapsed}
+              onReset={() => {
+                const next = defaultConversationWidth(total);
+                setCollapsed(false);
+                setWidth(next);
+                rememberConversationWidth(next);
+              }}
+              onShowConversation={showConversation}
+            >
+              {children}
+            </EditorSplit>
+            {viewing ? (
+              <Suspense fallback={null}>
+                <FileViewer
+                  fileRef={viewing}
+                  onClose={() => setViewing(undefined)}
+                />
+              </Suspense>
+            ) : null}
+          </FileLinkHome.Provider>
         </FileLinkContext.Provider>
       </EditorChannelContext.Provider>
     </EditorContext.Provider>
   );
 }
 
+/** A workspace's or worktree place's name in the rail. */
+function placeName(workspaces: readonly Workspace[], id?: string): string {
+  for (const w of workspaces) {
+    if (w.workspace_id === id) return w.display_name ?? w.name;
+    const t = w.worktrees?.find((x) => x.worktree_id === id);
+    if (t) return t.name;
+  }
+  return "";
+}
+
 export function WorkspaceEditor(props: {
   journal?: ConversationJournal;
   workspaceId?: string;
+  /** The person's workspaces, to place links that name a home path. */
+  workspaces?: readonly Workspace[];
   csrf?: string;
   identity?: string;
   children: ReactNode;
