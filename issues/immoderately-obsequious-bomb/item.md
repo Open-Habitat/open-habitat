@@ -2,7 +2,7 @@
 created: 2026-11-26
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: observed while verifying truly-moaning-car
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: gate-flakes
 lane_seq: 10
 preparation: ready
+closed: 2026-12-02
 ---
 
 # dictation-bar spec measures the composer row before it settles under parallel load

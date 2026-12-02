@@ -107,8 +107,6 @@ const stop = (page: Page) =>
   page
     .getByTestId("composer-stop")
     .and(page.locator('[data-stop-target="agent"]'));
-const chip = (page: Page) =>
-  page.getByRole("button").and(page.getByTestId("composer-mode"));
 const field = (page: Page) => page.getByTestId("message-input");
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -212,19 +210,40 @@ test("@dictation-bar the bar covers the aids, Valmis takes Sanele's place, and n
   // While the agent works, Ohjaa and Stop are born left of Sanele, which
   // stays put with Send, and stay put when the dictation starts.
   await work(page);
-  await expect(chip(page)).toBeVisible();
-  same(await box(mic(page)), rest.mic);
-  same(await box(send(page)), rest.send);
-  const working = { chip: await box(chip(page)), stop: await box(stop(page)) };
-  apart(working.stop, rest.mic);
+  let working!: { chip: Box; stop: Box };
+  await expect(async () => {
+    const row = await rowBoxes(page, [
+      "composer-mode",
+      "composer-stop",
+      "dictation-mic",
+      "send",
+    ]);
+    working = { chip: row["composer-mode"], stop: row["composer-stop"] };
+    same(row["dictation-mic"], rest.mic);
+    same(row.send, rest.send);
+    apart(working.chip, working.stop);
+    apart(working.stop, row["dictation-mic"]);
+  }).toPass({ timeout: 5000 });
   await shot(page, "tyopoyta-tyossa");
   await mic(page).click();
   await expect(bar(page)).toBeVisible();
   await shot(page, "tyopoyta-sanelee-tyossa");
-  same(await box(done(page)), rest.mic);
-  same(await box(chip(page)), working.chip);
-  same(await box(stop(page)), working.stop);
-  apart(await box(bar(page)), working.chip);
+  await expect(async () => {
+    const row = await rowBoxes(page, [
+      "dictation-stop",
+      "composer-mode",
+      "composer-stop",
+      "dictation-bar",
+      "send",
+    ]);
+    same(row["dictation-stop"], rest.mic);
+    same(row.send, rest.send);
+    same(row["composer-mode"], working.chip);
+    same(row["composer-stop"], working.stop);
+    apart(row["dictation-bar"], row["composer-mode"]);
+    apart(row["composer-mode"], row["composer-stop"]);
+    apart(row["composer-stop"], row["dictation-stop"]);
+  }).toPass({ timeout: 5000 });
   await page
     .getByRole("button")
     .and(page.getByTestId("dictation-cancel"))
