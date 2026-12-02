@@ -17,6 +17,12 @@ commits:
   summary: keep readable text on the meta type scale
 - hash: 10b00e173
   summary: meta type scale rebased onto current main, unchanged production diff
+- hash: fe1d63a90
+  summary: Callout and Surface; notices onto Callout with a warning tone
+- hash: ef2673fcf
+  summary: cards onto Surface, area by area
+- hash: b25719a94
+  summary: warning strip placement independent of stylesheet order
 ---
 
 # Design instructions: fact-check, rethink and standard-component study

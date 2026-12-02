@@ -1615,3 +1615,115 @@ keskustelun metatietoja ja kirjoitusriviä 390 px:n leveydessä sekä kapean
 editorin vieressä. Pienten tietojen pitää olla luettavampia; kirjainkuvakkeet
 ja laskurit pysyvät ennallaan. Tasotaulukoiden viimeinen sarake löytyy
 puhelimella vaakavierityksellä.
+
+## Pinnat ja huomautukset, toteutus
+
+Jarin päätös 2.12.2026: kierroksen 2 ehdotus sellaisenaan, kysymykset 1–4
+suosituksen mukaan, ja pieni `Surface` pitää 8 px:n kulman. Tuotantoon tuli
+kaksi komponenttia:
+
+- **`Surface`** (`web/src/components/Surface.tsx`): `level` card · sunken ·
+  floating, `pad` card · row · none, `state` selected · attention · pending
+  (katkoviiva `accent-line`), `divided` ja `size="small"` (8 px). Attribuutit
+  ovat nimiavaruudessa (`data-surface`, `data-surface-pad`,
+  `data-surface-state` …), koska komponentit käyttävät omaa `data-state`ään
+  testeille ja selitystilalle (esim. selainkortin ask/control).
+- **`Callout`** (`web/src/components/Callout.tsx`): neutral · info · ok ·
+  warning · danger, merkki, otsikko (tarvittaessa `h2`), enintään yksi
+  toiminto oikealla ja puhelimessa tekstin alla.
+- **`--ah-turn-soft`** kierroksen arvoilla (Päivä `#faf0dc`, Yö `#2a2110`,
+  Korkea kontrasti `#2a2000`). `boundaryContrast.test.ts` pitää
+  `turn-line`:n omalla pohjallaan sekä tekstin ja merkin pohjalla rajojen
+  yläpuolella.
+
+Siirto: ensin huomautukset (`InlineNotice` ja `WarningBannerView` piirtävät
+`Callout`illa; `WarningBanner` sai sävyn `warning`, ja raskaan keskustelun
+varoitus käyttää sitä; riskialttiin ominaisuuden ja integraatioiden varoitus
+`Callout warning`; käyttöönottoasetusten tallennusvirheet ja lomakkeen
+virhelista `Callout danger`), sitten kortit alue kerrallaan: asetusten
+`.s-card` (41 korttia), kokeelliset ja yhteydet, etusivun ja katsauksen
+kortit, keskustelun yhteinen kortti, muutokset, selainkortti ja työntekijän
+pääte, lainaus ja linkkikortit (`sunken` + `pending`), tiivistyksen rivi,
+selitys-, pääte- ja editorin kelluvat ilmoitukset, äänivalitsimen ruudut
+(`small` + `selected`) ja editorin korvausilmoitus (kortti, ei huomautus).
+Gitean Vain luku -kaista (`.ig-notice`) jäi kortin tilariviksi (kysymys 3).
+Vanhoista luokista poistettiin pohja, reuna, kulma, täyte ja varjo; luokka
+jää vain asettelun nimeksi. Pinta-, huomio- ja valintasäännöt tulevat nyt
+yhdestä paikasta: kaikki kortit `line`, huomio pelkkä `accent-line`,
+selainkortin sivuraita ja äänivalitsimen tuplareuna poistuivat, ja käyttäjää
+odottava etusivukortti on tavallinen kortti.
+
+**Selainkortin korkeat painikkeet.** `.ah-tc-head` (TurnChanges) on
+`align-items: stretch` ja `.sb-card-head` `center` samalla spesifisyydellä,
+joten voittaja riippui tyylitiedostojen latausjärjestyksestä. Kierroksen
+sivulla TurnChanges.css latautui myöhemmin, ja `.sb-card-actions` venyi
+monirivisen pyyntötekstin korkuiseksi. Painikerivi keskittää nyt itsensä
+(`align-self` ja `align-items: center`) järjestyksestä riippumatta.
+Mittaus kierroksen sivulla tuotantokomponenteilla: painikkeet 26 px
+työpöydällä ja 32 px puhelimella kaikissa kolmessa teemassa. Sama
+järjestysriippuvuus löytyi riippumattomassa katselmuksessa
+`WarningBanner`in sivunauhasta, ja se korjattiin samalla tavalla.
+
+`design.md` sai luvun *Pinnat ja huomautukset* (komponentit, kumpaa
+käytetään milloin, kulma koon mukaan, varoitussävy), ja *Varoitus*-kohta
+kertoo viidennen sävyn. Storybookissa on *Production/Surface and Callout*
+ja `WarningBanner`in Warning-story.
+
+### Tarkistukset (pinnat ja huomautukset)
+
+- `npx vitest run src` (web): 276 tiedostoa, 2 376 testiä läpi, mukana uusi
+  `Surface.test.tsx` ja laajennettu `boundaryContrast.test.ts`; `tsc` ja
+  Biome puhtaat.
+- Selainspecit kaikilta siirretyiltä alueilta `OH_BROWSER_WORKERS=3`:
+  tavalliset 50 speciä, 366 läpi, 2 ohitettu, 1 kaatui kuormassa
+  (`browser-conversation` *warm controlled return*: ylimääräinen
+  työtilakuvake-ehdotusten haku; meni yksin ajettuna läpi, ei koske laatikoita).
+  Lab-specit 27 speciä: 143 läpi, 1 kaatui kuormassa
+  (`lab-onboarding` *cloned GitHub checkout …*: julkaisuotsikkoa ei löytynyt
+  ajoissa; meni yksin läpi). `synthetic-demo` omalla asetuksellaan 8/8.
+  Viimeisten CSS-korjausten jälkeen uudelleen: status-bell,
+  github-connection-warning, recap-resting, storage-breakdown,
+  connection-notice (23/23) ja lab-conversation, lab-notices-composer
+  (19/19).
+- `check-round.mjs` kierroksen 2 sivulle uudelleenrakennettuna: 76 kaappausta
+  Päivä/Yö × 1440/390, konsoli puhdas, ei vaakavieritystä. Nyt-sarake näyttää
+  tuotannon: mittarin rivit vastaavat ehdotusta (esim. varoitus `turn-soft` ·
+  `turn-line` · 8 px · 9/12, kortit `surface` · `line` · 10 px · 12/14,
+  linkkikortti katkoviiva `accent-line`). Kierroksen käsin kirjoitetut
+  luokkanäytteet (selitys, pääte, äänivalitsin, `.rk-warn`) näyttävät nyt
+  laatikottomilta, koska laatikko tulee komponentista.
+- Evidenssi: `/var/tmp/agent-keep/design-instructions-quality/surface-callout/`
+  (`round/`-kaappaukset ja `measured.json`).
+- Review: oma läpikäynti ja yksi kohdennettu riippumaton katselmus
+  (`/llm-review`, gpt-6-astra) CSS-kaskadista, saavutettavuudesta,
+  attribuuttitörmäyksistä ja codemodista; yksi löydös, korjattu. Istuntoihin,
+  sopimukseen, daemonin tilaan tai valtuutukseen ei kosketa.
+
+### Decisions for later review (pinnat ja huomautukset)
+
+- **`pending`-tilan väri on katkoviivainen `accent-line`.** Vaihtoehto oli
+  `line-strong` kuten Odottaa Pi:tä -kuplassa. Linkkikortin aksentti kertoi
+  jo, että viesti odottaa päätöstä, ja tilan reunaviivan pitää yltää 3:1:een.
+- **Vanha luokka jää elementtiin asettelun nimeksi** (`s-card`, `ah-notice`,
+  `ah-warning` …). Vaihtoehto oli poistaa ne ja kirjoittaa testit ja
+  jälkeläissäännöt uusiin valitsimiin; luokat nimeävät nyt vain sisällön
+  paikan, eivätkä enää piirrä laatikkoa, ja testit ja selitystila löytävät
+  elementit ennallaan.
+- **`InlineNotice` jäi `Action`-mallin sovittimeksi `Callout`in päälle**
+  eikä 45 kutsukohtaa kirjoitettu suoraan `Callout`iksi: toimintojen
+  saatavuus ja ongelmalohko pysyvät yhdessä paikassa. Lähtijärivin kaksi
+  toimintoa mahtuvat samaan toimintopaikkaan.
+- **Vain raskaan keskustelun varoitus vaihtui sävyyn `warning`.** GitHubin
+  yhteysvaroitukset pitävät sovitun neutraalin sävynsä (ei toimi, ei
+  kiireellinen), vaikka niissä on varoituskuvake.
+- **`WarningBanner`in `data-tone` on nyt `Callout`in sävy** (`success` →
+  `ok`); kaksi yksikkötestiä päivitettiin.
+- **Linkkikortin viestilohko on `surface`-pohjalla**, koska kortti on nyt
+  upotettu (`sunken`) eikä sama pohja erottuisi.
+- **Selityskortin kiinnitys menetti `shadow-dialog`-varjon** (huomio on
+  reuna); viipyvä kortti pitää hiljaisemman `shadow-menu`-varjon, koska se
+  kertoo selitystilan omasta tilasta.
+- **Korvausilmoitus on 10 px:n kortti** kierroksen mukaan, vaikka se oli
+  8 px; se on keskikokoinen kortti eikä pieni ruutu.
+- **Käyttöönoton reittilista sai `pad="row"`** (6/9 px aiemman 9/6 px:n
+  sijaan) ja säilytti väliviivat.
