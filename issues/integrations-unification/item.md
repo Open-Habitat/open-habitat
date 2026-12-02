@@ -1,6 +1,6 @@
 ---
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 type: task
 reporter: jari
 status: open
@@ -46,3 +46,9 @@ prototyping; then build new ones (Airtable first) within it.
 ### 2026-12-01T18:50:12Z · @jari
 
 (via conductor) Jari 1.12.2026: design decisions 1-5 and 7-9 accepted as recommended; prototype round 1 questions accepted as recommended (direction Otsikossa with Tiivis' attention-first group; one Integraatiot section; expiring shown also as a dot in the account menu, 14 days ahead; request-only pill; no repeated agent warning on access change; Kokeellinen mark in the list). Decision 6 amended: one personal-data skill, but its SKILL.md is a short index (one line per connected account: what, whose, how to reach, state) and each connection's full section lives in its own reference file the agent reads only when it uses that service, so the skill does not grow with every connection.
+
+## Comments
+
+### 2026-12-02T04:27:48Z · @jari
+
+(via conductor) Jari 2.12.2026 on round 2: he could not see any difference between the picker directions (Valikko / Alalaatikko / Alarivi). The differences exist only on the phone width, so the default desktop view shows identical pages. Fix the round so the difference is visible on the default view, then he answers the four questions.

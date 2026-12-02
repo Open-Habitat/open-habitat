@@ -63,6 +63,10 @@ so that design work stops producing such by-products.
 
 (via conductor) Jari 1.12.2026: surfaces round 1 questions as recommended (add --ah-turn-soft; a selection card is not a navigation item and gets the accent; attention as border only; the three sunken surfaces become one; empty state in its own round). Type scale round 1 questions as recommended (marks stay off the text scale; uppercase label raised to meta; inline control font 12 -> 12.5 px).
 
+### 2026-12-02T04:27:48Z · @jari
+
+(via conductor) Jari 2.12.2026 on Pinnat ja huomautukset round 2: the proposal is good except two rows, BrowserTurnCard state ask and state control, whose buttons are oddly tall. Questions 1-4 as recommended (all cards line border; Surface gets a pending state with dashed border; an in-card strip stays a status row, not a Callout; a waiting front-page card stays an ordinary card). Question 5: corners may differ by card size (a small Surface size keeps the 8 px corner). Next: implement Surface and Callout.
+
 ## Comments
 
 ### 2026-12-01T06:45:44Z · @agent
@@ -72,3 +76,7 @@ Removing the shared side-stripe source check and its prototype hook; the design 
 ### 2026-12-01T07:46:44Z · @agent
 
 The corrected type-scale offline file must be offered as a new view: previously offered views retain their frozen HTML bytes and do not pick up a rebuilt file.
+
+### 2026-12-02T04:27:48Z · @jari
+
+(via conductor) Jari 2.12.2026: the Katkaisukohdat round 1 page does not scroll in the Habitat view, so he cannot review it. Fix scrolling and re-offer.
