@@ -124,6 +124,63 @@ test("@browser-editor @dot-file-link hidden reply paths open existing files and 
   );
 });
 
+test("@browser-editor @cross-workspace-link a link into another workspace opens its lines there, and a path in none says it cannot open here", async ({
+  page,
+}) => {
+  await openFile(page, false);
+  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+  const other = snapshot.workspaces.find(
+    (w: { name: string }) => w.name === "ordinary-dir",
+  ).path;
+  await mkdir(join(other, "notes"), { recursive: true });
+  await writeFile(
+    join(other, "notes/plan.md"),
+    "first line\nsecond line\nthird line\nfourth line\n",
+  );
+  // Synthetic Pi echoes the prompt in its reply through native history.
+  await page
+    .getByTestId("message-input")
+    .fill(
+      "See `~/src/ordinary-dir/notes/plan.md:2-3` and `~/attachments/report.pdf`.",
+    );
+  await page.getByTestId("send").click();
+  const reply = page.locator('li[data-kind="assistant"]').last();
+  const refused = reply
+    .getByRole("link")
+    .and(page.locator('a[href="#~%2Fattachments%2Freport.pdf"]'));
+  await expect(refused).toBeVisible({ timeout: 20000 });
+  await refused.click();
+  await expect(reply.getByTestId("file-link-refused")).toBeVisible();
+  // The refusal leaves the open document as it was.
+  await expect(page.getByTestId("editor-document")).toContainText(
+    'println("hei")',
+  );
+
+  await reply
+    .getByRole("link")
+    .and(
+      page.locator(
+        `a[href="#${encodeURIComponent("~/src/ordinary-dir/notes/plan.md:2-3")}"]`,
+      ),
+    )
+    .click();
+  const doc = page.getByTestId("editor-document");
+  await expect(doc).toContainText("second line");
+  await expect(page.getByTestId("editor-linked-workspace")).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.getSelection()?.toString()))
+    .toBe("second line\nthird line");
+
+  // A link of the conversation's own workspace brings its files back.
+  await page
+    .getByRole("link")
+    .and(page.locator('a[href="#cmd%2Fmain.go%3A3-4"]'))
+    .first()
+    .click();
+  await expect(doc).toContainText('println("hei")');
+  await expect(page.getByTestId("editor-linked-workspace")).toHaveCount(0);
+});
+
 test("@browser-editor external file creation, rename and removal refresh the open tree without losing edits", async ({
   page,
 }) => {

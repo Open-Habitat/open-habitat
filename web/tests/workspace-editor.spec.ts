@@ -321,7 +321,7 @@ test("@workspace-editor file links open path:line and Ctrl+Alt+K moves between e
   // Synthetic Pi echoes the prompt in its reply, exercising native history.
   await conversationWithFileLink(
     page,
-    "Missä tiedosto on? cmd/main.go:3 ja [Entry point](cmd/main.go#L4).",
+    "Missä tiedosto on? cmd/main.go:3 ja [Entry point](cmd/main.go#L4). Toinen: `~/src/ordinary-dir/notes/plan.md:2`.",
   );
   const link = page
     .getByRole("link")
@@ -340,6 +340,22 @@ test("@workspace-editor file links open path:line and Ctrl+Alt+K moves between e
     .and(page.locator('a[href$="cmd%2Fmain.go%23L4"]'))
     .click();
   await expect(editorFrame(page).locator("#opened")).toHaveText("main.go:4");
+  // The same window opens a file of another of the person's workspaces.
+  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+  const other = snapshot.workspaces.find(
+    (w: { name: string }) => w.name === "ordinary-dir",
+  ).path;
+  await mkdir(join(other, "notes"), { recursive: true });
+  await writeFile(join(other, "notes/plan.md"), "one\ntwo\n");
+  await reply
+    .getByRole("link")
+    .and(
+      page.locator(
+        `a[href="#${encodeURIComponent("~/src/ordinary-dir/notes/plan.md:2")}"]`,
+      ),
+    )
+    .click();
+  await expect(editorFrame(page).locator("#opened")).toHaveText("plan.md:2");
   await link.click();
   // A name that is not a file in the workspace says so, and opens nothing.
   await page

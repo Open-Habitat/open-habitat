@@ -4069,6 +4069,7 @@ export function App() {
                                   <WorkspaceEditor
                                     journal={journal}
                                     workspaceId={editorWorkspaceId}
+                                    workspaces={snapshot?.workspaces}
                                     identity={identity}
                                     onShownChange={showEditor}
                                     onLeaveSaved={(save) =>

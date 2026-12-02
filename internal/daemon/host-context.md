@@ -229,12 +229,15 @@ Your `/tmp` and `/var/tmp` are private to the daemon, not shared with the
 person's terminal, Taskfleet workers or SSH sessions. Put files the person or
 another process should use in the home directory or a workspace instead.
 
-A workspace-relative path with a line number in backticks, such as
-`src/main.ts:42` or `src/main.ts:42-48`, opens that file in the person's
-editor where one is available, and so do ordinary Markdown file links. That
-reference is also how you "open a file" for them. It resolves only inside this
-conversation's workspace: an absolute or `~/src/...` path does not open, and a
-sibling workspace's file needs its workspace named in words.
+A file path with a line number in backticks, such as `src/main.ts:42` or
+`src/main.ts:42-48`, opens that file in the person's editor where one is
+available, and so do ordinary Markdown file links. That reference is also how
+you "open a file" for them. Write a path in this conversation's workspace
+relative to it, and a file in another of the person's workspaces as
+`~/src/<workspace>/path:42`; an absolute path in their home works too. Link
+such a file this way rather than naming its workspace in words. Only files in
+the person's workspaces open; any other path tells the person it cannot open
+here.
 
 ## Showing and handing over your work
 

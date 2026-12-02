@@ -154,6 +154,12 @@
   box-shadow: 0 0 0 2px var(--ah-accent-soft);
   border-radius: var(--ah-r-sm);
 }
+/* A link the editor cannot open says so beside itself, in passing. */
+.ah-file-link-refused {
+  margin-inline-start: var(--ah-s1);
+  color: var(--ah-muted);
+  font-size: var(--ah-size-meta);
+}
 @media (prefers-reduced-motion: reduce) {
   .ah-editor-overlay .ah-status-dot {
     animation: none;
@@ -228,6 +234,14 @@
   padding: var(--ah-s2);
   color: var(--ah-ink);
   background: var(--ah-accent-soft);
+  font-size: var(--ah-size-meta);
+  border-bottom: 1px solid var(--ah-line);
+}
+/* A link opened another of the person's workspaces beside this conversation. */
+.ah-editor-workspace-linked {
+  margin: 0;
+  padding: var(--ah-s2);
+  color: var(--ah-muted);
   font-size: var(--ah-size-meta);
   border-bottom: 1px solid var(--ah-line);
 }

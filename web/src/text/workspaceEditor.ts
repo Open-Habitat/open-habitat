@@ -25,6 +25,8 @@ const fi = {
   workspaceGone:
     "Työtila ei ole enää valittuna tai käytettävissä. Tallentamaton teksti säilyy, kunnes suljet sen.",
   vscodeFrame: "VS Code: työtilan editori",
+  linkedWorkspace: (name: string) =>
+    `Näytetään työtilan ${name} tiedostoja linkin kautta.`,
   closeEditor: "Sulje editori",
   editor: "Editori",
   openEditor: "Avaa työtilan editori keskustelun viereen (Ctrl+Alt+K)",
@@ -52,6 +54,7 @@ export const workspaceEditorText = catalog(fi, {
   workspaceGone:
     "The workspace is no longer selected or available. Unsaved text stays until you close it.",
   vscodeFrame: "VS Code: workspace editor",
+  linkedWorkspace: (name) => `Showing files of ${name}, from a link.`,
   closeEditor: "Close editor",
   editor: "Editor",
   openEditor: "Open the workspace editor beside the conversation (Ctrl+Alt+K)",

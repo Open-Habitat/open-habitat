@@ -126,6 +126,19 @@ func TestHostContextCrossWorkspaceGuidance(t *testing.T) {
 	}
 }
 
+// The browser opens `~/src/<workspace>/path:line` links into the person's
+// other workspaces; the guide must teach that form instead of naming the
+// workspace in words.
+func TestHostContextCrossWorkspaceFileLinks(t *testing.T) {
+	guide := strings.Join(strings.Fields(hostContext), " ")
+	if !strings.Contains(guide, "`~/src/<workspace>/path:42`") {
+		t.Error("guide does not teach the cross-workspace file link form")
+	}
+	if strings.Contains(guide, "named in words.") || strings.Contains(guide, "path does not open") {
+		t.Error("guide still says other workspaces' files cannot be linked")
+	}
+}
+
 // An agent that ends its turn with work in flight has to learn the command
 // that keeps the conversation out of the person's turn, in the guide and at
 // both places that start a turn-notified wait.

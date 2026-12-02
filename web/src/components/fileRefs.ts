@@ -5,6 +5,10 @@ export interface FileRef {
   path: string;
   line?: number;
   end?: number;
+  /** The path is a home (`~/…`) or absolute path, not relative to the
+   * conversation's workspace; which workspace holds it, if any, is decided
+   * when it opens. */
+  home?: true;
 }
 
 // A relative directory ends in a slash; a file has an extension, optionally followed
@@ -57,13 +61,39 @@ export function parseFileRef(text: string): FileRef | null {
   return { path, ...(line ? { line } : {}), ...(end ? { end } : {}) };
 }
 
+/** A file reference as a conversation link: workspace-relative as
+ * parseFileRef reads it, or a path in the person's home given as `~/…` or as
+ * an absolute path below `home`. Only the home's own paths become links, so
+ * an absolute path elsewhere (another person's home, the system) stays text;
+ * the browser still names only a workspace and a path inside it when it
+ * opens one, and the daemon resolves it there. */
+export function parseLinkRef(text: string, home?: string): FileRef | null {
+  const trimmed = text.trim();
+  let rest: string | undefined;
+  if (trimmed.startsWith("~/")) rest = trimmed.slice(2);
+  else if (home?.startsWith("/") && trimmed.startsWith(`${home}/`))
+    rest = trimmed.slice(home.length + 1);
+  if (rest === undefined) return parseFileRef(text);
+  if (rest.startsWith("./") || rest.startsWith("/")) return null;
+  const inner = parseFileRef(rest);
+  if (!inner) return null;
+  return { ...inner, path: `~/${inner.path}`, home: true };
+}
+
 /** How a recognised file link is opened, and which link text opened the
  * editor last (it keeps a mark); null where the editor is not offered (no
  * editor, a phone), and links then stay plain code. */
 export interface FileLinks {
-  open: (ref: FileRef, text: string) => void;
+  /** False when the link cannot open here (a home path in none of the
+   * person's workspaces); the link then says so beside itself. */
+  open: (ref: FileRef, text: string) => boolean | undefined;
   opened?: string;
   /** The workspace whose files these links open. */
   workspace?: string;
+  /** The person's home directory, when known, so absolute paths in it link. */
+  home?: string;
 }
 export const FileLinkContext = createContext<FileLinks | null>(null);
+/** The same home on its own: the Markdown parse depends on it, and a context
+ * that changes with every opened link would re-parse every reply. */
+export const FileLinkHome = createContext<string | undefined>(undefined);

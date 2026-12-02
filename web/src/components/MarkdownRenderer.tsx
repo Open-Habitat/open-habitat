@@ -18,7 +18,14 @@ import { liveText } from "../i18n";
 import { markdownRendererText } from "../text/markdownRenderer";
 import { AttachmentPreview } from "./AttachmentPreview";
 import { ControlButton, ExternalLink, IconButton } from "./ControlElements";
-import { FileLinkContext, parseFileRef, webAddress } from "./fileRefs";
+import {
+  FileLinkContext,
+  FileLinkHome,
+  type FileLinks,
+  type FileRef,
+  parseLinkRef,
+  webAddress,
+} from "./fileRefs";
 import { splitFrontmatter } from "./frontmatter";
 import { Icon } from "./Icon";
 import { YamlPreview } from "./YamlPreview";
@@ -87,7 +94,7 @@ function safeUrl(url: string): string {
   )
     return "";
   if (/^(https?:|mailto:)/i.test(url)) return url;
-  if (/^(\/[^/]|\/$|#|\.\/|\.\.\/)/.test(url)) return url;
+  if (/^(\/[^/]|\/$|#|\.\/|\.\.\/|~\/)/.test(url)) return url;
   return "";
 }
 
@@ -201,27 +208,56 @@ function InlineCode({
         </ExternalLink>
       </code>
     );
-  const ref = links && !className && text ? parseFileRef(text) : null;
+  const ref =
+    links && !className && text ? parseLinkRef(text, links.home) : null;
   if (!links || !ref) return <code className={className}>{children}</code>;
+  return <InlineFileLink links={links} fileRef={ref} text={text} />;
+}
+
+function Refused() {
+  return (
+    <span
+      className="ah-file-link-refused"
+      role="status"
+      data-testid="file-link-refused"
+    >
+      {txt.cannotOpenHere}
+    </span>
+  );
+}
+
+function InlineFileLink({
+  links,
+  fileRef: ref,
+  text,
+}: {
+  links: FileLinks;
+  fileRef: FileRef;
+  text: string;
+}) {
+  const [refused, setRefused] = useState(false);
   const where = ref.line
     ? ref.end
       ? txt.lines(ref.line, ref.end)
       : txt.line(ref.line)
     : "";
   return (
-    <code className="ah-file-link-code">
-      <a
-        className={`ah-file-link${links.opened === text ? " ah-file-link-opened" : ""}`}
-        href={`#${encodeURIComponent(text)}`}
-        title={txt.openInEditor(`${ref.path}${where}`)}
-        onClick={(event) => {
-          event.preventDefault();
-          links.open(ref, text);
-        }}
-      >
-        {children}
-      </a>
-    </code>
+    <>
+      <code className="ah-file-link-code">
+        <a
+          className={`ah-file-link${links.opened === text ? " ah-file-link-opened" : ""}`}
+          href={`#${encodeURIComponent(text)}`}
+          title={txt.openInEditor(`${ref.path}${where}`)}
+          onClick={(event) => {
+            event.preventDefault();
+            setRefused(links.open(ref, text) === false);
+          }}
+        >
+          {text}
+        </a>
+      </code>
+      {refused ? <Refused /> : null}
+    </>
   );
 }
 
@@ -235,25 +271,31 @@ function MarkdownLink({
   title?: string;
 }) {
   const links = useContext(FileLinkContext);
-  const ref = href ? parseFileRef(href) : null;
+  const [refused, setRefused] = useState(false);
+  const ref = href ? parseLinkRef(href, links?.home) : null;
+  // A home path that is no file reference has no address on this origin.
+  if (!ref && href?.startsWith("~/")) return <>{children}</>;
   if (ref) {
     // Never navigate a workspace file URL on the app origin, even when the
     // editor is unavailable (e.g. on a phone).
     if (!links) return <>{children}</>;
     return (
-      <a
-        href={`#${encodeURIComponent(href ?? "")}`}
-        className={`ah-file-link${links.opened === href ? " ah-file-link-opened" : ""}`}
-        title={txt.openInEditor(href ?? "")}
-        onClick={(event) => {
-          event.preventDefault();
-          links.open(ref, href ?? "");
-        }}
-      >
-        <FileLinkContext.Provider value={null}>
-          <InsideLink.Provider value={true}>{children}</InsideLink.Provider>
-        </FileLinkContext.Provider>
-      </a>
+      <>
+        <a
+          href={`#${encodeURIComponent(href ?? "")}`}
+          className={`ah-file-link${links.opened === href ? " ah-file-link-opened" : ""}`}
+          title={txt.openInEditor(href ?? "")}
+          onClick={(event) => {
+            event.preventDefault();
+            setRefused(links.open(ref, href ?? "") === false);
+          }}
+        >
+          <FileLinkContext.Provider value={null}>
+            <InsideLink.Provider value={true}>{children}</InsideLink.Provider>
+          </FileLinkContext.Provider>
+        </a>
+        {refused ? <Refused /> : null}
+      </>
     );
   }
   return (
@@ -401,6 +443,25 @@ function cellClass(node: HastLike | undefined) {
 }
 const plainPlugins = [remarkGfm, remarkFileRefs];
 const breakPlugins = [remarkGfm, remarkBreaks, remarkFileRefs];
+// Where the home is known, absolute paths in it are file references too.
+const homePlugins = new Map<string, Options["remarkPlugins"]>();
+function remarkPlugins(
+  breaks: boolean,
+  home?: string,
+): Options["remarkPlugins"] {
+  if (!home) return breaks ? breakPlugins : plainPlugins;
+  const key = `${breaks ? 1 : 0}${home}`;
+  let plugins = homePlugins.get(key);
+  if (!plugins) {
+    plugins = [
+      remarkGfm,
+      ...(breaks ? [remarkBreaks] : []),
+      [remarkFileRefs, { home }],
+    ];
+    homePlugins.set(key, plugins);
+  }
+  return plugins;
+}
 const rehypePlugins: Options["rehypePlugins"] = [
   [rehypeSanitize, schema],
   rehypeStableText,
@@ -417,6 +478,7 @@ const MarkdownRenderer = memo(function MarkdownRenderer({
   breaks?: boolean;
   document?: boolean;
 }) {
+  const home = useContext(FileLinkHome);
   const { frontmatter, body } = document
     ? splitFrontmatter(text)
     : { frontmatter: null, body: text };
@@ -425,7 +487,7 @@ const MarkdownRenderer = memo(function MarkdownRenderer({
       {frontmatter ? <YamlPreview text={frontmatter.raw} frontmatter /> : null}
       <SourceContext.Provider value={body}>
         <ReactMarkdown
-          remarkPlugins={breaks ? breakPlugins : plainPlugins}
+          remarkPlugins={remarkPlugins(breaks, home)}
           rehypePlugins={rehypePlugins}
           skipHtml
           urlTransform={safeUrl}

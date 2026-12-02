@@ -1,16 +1,24 @@
 import type { Link, Root, RootContent, Text } from "mdast";
-import { parseFileRef, webAddress } from "./fileRefs";
+import { parseLinkRef, webAddress } from "./fileRefs";
+
+// A workspace-relative reference becomes ./path; a home or absolute one keeps
+// its own form, which the link component reads again.
+function linkURL(text: string, home?: string): string | null {
+  const ref = parseLinkRef(text, home);
+  if (!ref) return null;
+  return ref.home ? text.trim() : `./${text.trim().replace(/^\.\//, "")}`;
+}
 
 // Work on Markdown nodes, never the source string: fences, existing links and
 // inline code must not be scanned as prose (or produce nested anchors).
-export default function remarkFileRefs() {
+export default function remarkFileRefs(options?: { home?: string }) {
+  const home = options?.home;
   return (tree: Root) => {
     function visit(node: Root | RootContent) {
       if (node.type === "link" || node.type === "definition") {
         const web = webAddress(node.url);
         if (web) node.url = web;
-        else if (parseFileRef(node.url))
-          node.url = `./${node.url.replace(/^\.\//, "")}`;
+        else node.url = linkURL(node.url, home) ?? node.url;
         return;
       }
       if (node.type === "code" || node.type === "inlineCode") return;
@@ -28,7 +36,8 @@ export default function remarkFileRefs() {
           const leading = word.match(/^[([“"']*/)?.[0].length ?? 0;
           const candidate = word.slice(leading).replace(/[)\],;.!?“”"']+$/, "");
           const web = webAddress(candidate);
-          if (!web && !parseFileRef(candidate)) continue;
+          const file = web ? null : linkURL(candidate, home);
+          if (!web && !file) continue;
           const start = match.index + leading;
           if (start > offset)
             parts.push({
@@ -37,7 +46,7 @@ export default function remarkFileRefs() {
             });
           parts.push({
             type: "link",
-            url: web ?? `./${candidate.replace(/^\.\//, "")}`,
+            url: web ?? file ?? "",
             children: [{ type: "text", value: candidate }],
           });
           offset = start + candidate.length;

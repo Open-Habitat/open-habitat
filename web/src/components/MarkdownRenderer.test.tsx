@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FileLinkContext } from "./fileRefs";
+import { FileLinkContext, FileLinkHome } from "./fileRefs";
 import MarkdownRenderer from "./MarkdownRenderer";
 
 afterEach(cleanup);
@@ -99,10 +99,56 @@ describe("file links in rendered Markdown", () => {
     expect(open).toHaveBeenCalledWith(expected, expect.any(String));
   });
 
-  it("does not scan code blocks, URLs, absolute/home paths or traversal for file suffixes", () => {
+  it("links paths in the person's own home, never another home, the system or a climb", () => {
+    const open = vi.fn();
+    const home = "/home/alice";
+    const text =
+      "`/home/alice/src/project/src/main.ts:42-44` ~/src/other/lib.go:7 /home/alice/notes/plan.md `/home/bob/src/project/a.ts` /etc/config.json ~/src/../etc/a.ts `/home/alicex/a.ts` [up](~/../bob/a.ts)";
+    const { container } = render(
+      <FileLinkContext.Provider value={{ open, home }}>
+        <FileLinkHome.Provider value={home}>
+          <MarkdownRenderer text={text} />
+        </FileLinkHome.Provider>
+      </FileLinkContext.Provider>,
+    );
+    const links = [...container.querySelectorAll(".ah-file-link")];
+    expect(links.map((a) => a.textContent)).toEqual([
+      "/home/alice/src/project/src/main.ts:42-44",
+      "~/src/other/lib.go:7",
+      "/home/alice/notes/plan.md",
+    ]);
+    for (const a of links) fireEvent.click(a);
+    expect(open.mock.calls.map(([ref]) => ref)).toEqual([
+      { path: "~/src/project/src/main.ts", line: 42, end: 44, home: true },
+      { path: "~/src/other/lib.go", line: 7, home: true },
+      { path: "~/notes/plan.md", home: true },
+    ]);
+  });
+
+  it("says beside a link that it cannot open here when the editor refuses it", () => {
+    const open = vi.fn((ref: { path: string }) =>
+      ref.path.startsWith("~/attachments") ? false : undefined,
+    );
+    render(
+      <FileLinkContext.Provider value={{ open }}>
+        <MarkdownRenderer text="`~/attachments/report.pdf` and [plan](~/src/other/plan.md:3)" />
+      </FileLinkContext.Provider>,
+    );
+    const [refusedLink, openedLink] = screen.getAllByRole("link");
+    fireEvent.click(openedLink);
+    expect(screen.queryByTestId("file-link-refused")).toBeNull();
+    fireEvent.click(refusedLink);
+    expect(screen.getAllByTestId("file-link-refused")).toHaveLength(1);
+    expect(open).toHaveBeenLastCalledWith(
+      { path: "~/attachments/report.pdf", home: true },
+      "~/attachments/report.pdf",
+    );
+  });
+
+  it("does not scan code blocks, URLs, absolute paths without a home or traversal for file suffixes", () => {
     const open = vi.fn();
     const text =
-      "`/home/alice/src/project/src/main.ts:42` ~/src/project/src/main.ts:42 ../other/main.ts:42 /etc/config.json\n\n```ts\nsrc/main.ts:42\n```\n\n[web](https://example.com/src/main.ts#L42) [bad](javascript:alert(1)) [escape](../other/main.ts:42)";
+      "`/home/alice/src/project/src/main.ts:42` ../other/main.ts:42 /etc/config.json\n\n```ts\nsrc/main.ts:42\n```\n\n[web](https://example.com/src/main.ts#L42) [bad](javascript:alert(1)) [escape](../other/main.ts:42)";
     const { container } = render(
       <FileLinkContext.Provider value={{ open }}>
         <MarkdownRenderer text={text} />
