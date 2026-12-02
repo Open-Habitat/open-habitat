@@ -42,7 +42,7 @@ answer was required.
 
 ## Verification
 
-Implementation revision: `909cec33d2dcb07e2d8d512fc6ec158c7d85f4d0`.
+Implementation revision: `3ab3254f3` (revalidated after rebasing onto integrated main).
 Under `umask 077`, private scratch and the scratch lease:
 
 - `timeout 120 python3 scripts/test-test-focused.py`: 19 tests pass. Real kernel
@@ -56,7 +56,9 @@ Under `umask 077`, private scratch and the scratch lease:
 - `bash -n scripts/test-focused.sh scripts/test-focused-run.sh`: pass.
 - `timeout 60 python3 scripts/validate-project-view.py`: pass. Its first run found
   two pre-existing inline Markdown fixture examples treated as broken links;
-  these were restated without link syntax in the other issue's result.
+  these were restated without link syntax in the other issue's result. Main
+  acquired the same correction before merge, so the redundant worker commit
+  was dropped during rebase.
 - `timeout 60 issuectl doctor --json` and `git diff --check`: pass.
 
 No whole browser suite, clean gate, live installation, or real Go race suite was
