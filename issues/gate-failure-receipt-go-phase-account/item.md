@@ -2,7 +2,7 @@
 created: 2026-12-02
 updated: 2026-12-02
 type: improvement
-status: open
+status: done
 priority: normal
 provenance: other
 provenance_detail: release-cut known-test-defects extension to Go tests
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: release-gate
 lane_seq: 1
 preparation: ready
+closed: 2026-12-02
 ---
 
 # Failed gate receipt cannot show that only listed Go tests failed
