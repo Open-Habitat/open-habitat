@@ -31,7 +31,7 @@ class StorageTests(unittest.TestCase):
         subprocess.run(['git', 'init', '-q', str(self.repo)], env=self.env, check=True)
         shutil.copy(SOURCE.parent / '.gitignore', self.repo)
         (self.repo / 'scripts').mkdir()
-        for name in ('ci-local.sh', 'gate-storage.py', 'gate-receipt.py', 'scratch.sh'):
+        for name in ('ci-local.sh', 'gate-storage.py', 'gate-receipt.py', 'scratch.sh', 'issue-doctor.sh'):
             shutil.copy(SOURCE / name, self.repo / 'scripts' / name)
         (self.repo / 'scripts/browser-hosts.py').write_text('print("synthetic host diagnostic")\n')
         for name in storage.OUTPUTS + storage.CACHES + storage.BROWSER_EVIDENCE:

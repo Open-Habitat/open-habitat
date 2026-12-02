@@ -227,6 +227,7 @@ if ! $reuse_phases; then
     step check-licenses "$PYTHON" scripts/check-licenses.py
     step gate-receipt "$PYTHON" scripts/test-gate-receipt.py
     step gate-storage "$PYTHON" scripts/test-gate-storage.py
+    step issue-doctor "$PYTHON" scripts/test-issue-doctor.py
     step browser-hosts "$PYTHON" scripts/test-browser-hosts.py
     step test-focused "$PYTHON" scripts/test-test-focused.py
     step cloud-qualify "$PYTHON" scripts/test-cloud-qualify.py
@@ -382,7 +383,7 @@ unset packaging_pid
 cat "$tmp/packaging.log"
 if ((packaging_rc));then echo "error: packaging exit=$packaging_rc" >&2;exit 1;fi
 phase final-checks
-issuectl doctor --json
+bash scripts/issue-doctor.sh
 git diff --check
 if $clean && [[ -n $(git status --short) ]];then git status --short >&2;echo 'error: green gate changed the clean tree' >&2;exit 1;fi
 shared_core_unchanged || exit 1

@@ -2,7 +2,7 @@
 created: 2026-12-02
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: v0.1.11 gate attempt 2 evidence, read while extending release-cut
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: gate-flakes
 lane_seq: 1
 preparation: ready
+closed: 2026-12-02
 ---
 
 # Clean gate final-checks fails near UTC midnight: issuectl doctor calls local next-day issue dates future
