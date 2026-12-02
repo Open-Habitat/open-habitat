@@ -2839,12 +2839,16 @@ export function App() {
   const [noteRequest, setNoteRequest] = useState<{
     instruction: string;
     identity?: string;
+    /** The identity generation it was asked in: a session change drops it
+     * even before the first snapshot names anyone. */
+    generation: number;
     until: number;
   }>();
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new snapshot, route or default-agent observation can make the start possible.
   useEffect(() => {
     if (!noteRequest || !identity) return;
     if (
+      noteRequest.generation !== identityGeneration.current ||
       (noteRequest.identity && noteRequest.identity !== identity) ||
       Date.now() > noteRequest.until ||
       (route.pathname !== "/" && route.pathname !== "/workspaces")
@@ -3063,6 +3067,7 @@ export function App() {
           setNoteRequest({
             instruction,
             identity,
+            generation: identityGeneration.current,
             until: Date.now() + 10 * 60_000,
           })
         }

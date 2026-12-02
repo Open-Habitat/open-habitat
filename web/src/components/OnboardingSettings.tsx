@@ -271,11 +271,27 @@ function InstructionSettings({
       setText(stored);
     }
   }, [stored]);
-  const latest = useRef({ doc, onChange });
-  latest.current = { doc, onChange };
+  // Editing closes while a save failed or another write runs, and the page
+  // starts again from the host's document when it reopens: text typed but
+  // not yet saved does not survive that as if it were saved.
+  const wasDisabled = useRef(disabled);
+  useEffect(() => {
+    if (wasDisabled.current && !disabled) {
+      sent.current = stored;
+      setText(stored);
+    }
+    wasDisabled.current = disabled;
+  }, [disabled, stored]);
+  const latest = useRef({ doc, onChange, disabled });
+  latest.current = { doc, onChange, disabled };
   const commit = useRef(() => {});
   commit.current = () => {
-    if (text === sent.current || [...text].length > maxSiteInstruction) return;
+    if (
+      latest.current.disabled ||
+      text === sent.current ||
+      [...text].length > maxSiteInstruction
+    )
+      return;
     sent.current = text;
     latest.current.onChange({
       ...latest.current.doc,

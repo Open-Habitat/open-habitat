@@ -23,7 +23,7 @@
         "required": {"description": "True removes the step's skip action; it gates no access.", "type": "boolean"}
       }
     },
-    "integrations": {"type": "array", "maxItems": 6, "items": {"$ref": "#/$defs/integration"}},
+    "integrations": {"type": "array", "maxItems": 7, "items": {"$ref": "#/$defs/integration"}},
     "ai_account": {
       "type": "object", "additionalProperties": false,
       "required": ["offer"],
@@ -36,7 +36,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["text", "hidden"],
       "properties": {
-        "text": {"description": "The administrator's own instruction to a new person's agent, plain text in one language: at most 4000 characters, lines separated by \\n, tabs allowed, no other control characters (invalid_instructions). Empty when the site adds nothing.", "type": "string", "maxLength": 4000, "pattern": "^[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u2028\\u2029\\ufeff]*$"},
+        "text": {"description": "The administrator's own instruction to a new person's agent, plain text in one language: at most 4000 characters, lines separated by \\n, tabs allowed, no other control characters and no invisible format characters such as bidirectional overrides, zero-width spaces or tag characters (zero-width joiners are allowed) (invalid_instructions); the gateway refuses every Unicode format character but the joiners. Empty when the site adds nothing.", "type": "string", "maxLength": 4000, "pattern": "^[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u00ad\\u0600-\\u0605\\u061c\\u06dd\\u070f\\u0890\\u0891\\u08e2\\u180e\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2064\\u2066-\\u206f\\ufeff\\ufff9-\\ufffb\uDB40\uDC01\uDB40\uDC20-\uDB40\uDC7F]*$"},
         "hidden": {"description": "Habitat's own note questions the agent is not asked to raise, in their asking order: language (which language it answers in), style (what kind of answers), ask (what it must not do without asking), own (the person's own words).", "type": "array", "maxItems": 4, "uniqueItems": true, "items": {"enum": ["language", "style", "ask", "own"]}}
       }
     },

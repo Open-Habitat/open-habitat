@@ -158,6 +158,11 @@ func TestOnboardingRejectionsIdenticalOnBothPaths(t *testing.T) {
 		{"control character", withInstructions(`"Ask\u001b[31m"`, ``), 0, "invalid_instructions", 400},
 		{"carriage return", withInstructions(`"one\r\ntwo"`, ``), 0, "invalid_instructions", 400},
 		{"line separator", withInstructions(`"one\u2028two"`, ``), 0, "invalid_instructions", 400},
+		// Invisible format characters would make the sent text differ from
+		// what the person reads.
+		{"bidirectional override", withInstructions(`"Be brief.\u202eetirw"`, ``), 0, "invalid_instructions", 400},
+		{"zero-width space", withInstructions(`"Be\u200bbrief."`, ``), 0, "invalid_instructions", 400},
+		{"tag characters", withInstructions(`"Be brief.\udb40\udc49\udb40\udc67"`, ``), 0, "invalid_instructions", 400},
 		{"instruction too long", withInstructions(`"`+strings.Repeat("ä", maxInstructionRunes+1)+`"`, ``), 0, "invalid_instructions", 400},
 		{"unknown field", `{"repositories":{"mode":"auto","defaults":[]},"integrations":[],"ai_account":{"offer":"all"},"instructions":{"text":"","hidden":[]},"steps":[]}`, 0, "invalid_document", 400},
 	}
@@ -187,7 +192,7 @@ func withInstructions(text, hidden string) string {
 // both reach a signed-in person's read and root's show unchanged.
 func TestOnboardingInstructionsRoundTrip(t *testing.T) {
 	h, a, cookie, csrf, path := signedIn(t)
-	text := strings.Repeat("ä", maxInstructionRunes-12) + "\n\tAsk team "
+	text := strings.Repeat("ä", maxInstructionRunes-14) + "\n\tAsk team 👩\u200d💻"
 	body, _ := json.Marshal(text)
 	w := onboardingPut(h, cookie, csrf, withExpected(withInstructions(string(body), `"own","language"`), 0))
 	var got onboardingReply

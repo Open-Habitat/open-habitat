@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -66,17 +67,19 @@ const maxInstructionRunes = 4000
 var noteQuestions = []string{"language", "style", "ask", "own"}
 
 // validInstructionText accepts plain text: UTF-8, lines separated by \n, tabs,
-// and no other control characters, so what the person sees is what the
-// agent is given.
+// and no other control or invisible format characters (bidirectional
+// overrides, zero-width spaces, tag characters), so what the person sees is
+// what the agent is given. The zero-width joiners stay, since emoji and some
+// scripts need them.
 func validInstructionText(s string) bool {
 	if !utf8.ValidString(s) || utf8.RuneCountInString(s) > maxInstructionRunes {
 		return false
 	}
 	for _, r := range s {
-		if r == '\n' || r == '\t' {
+		if r == '\n' || r == '\t' || r == 0x200c || r == 0x200d {
 			continue
 		}
-		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || r == 0x2028 || r == 0x2029 || r == 0xfeff {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == 0x2028 || r == 0x2029 {
 			return false
 		}
 	}

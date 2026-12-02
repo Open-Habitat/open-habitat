@@ -27,6 +27,7 @@ function Harness({
   onAdd = () => {},
   first = "repositories",
   onChanged,
+  disabled = false,
 }: {
   initial?: OnboardingDocument;
   availability?: ProviderAvailability;
@@ -34,6 +35,7 @@ function Harness({
   first?: OnboardingStep;
   /** Each change the app would save. */
   onChanged?: (d: OnboardingDocument) => void;
+  disabled?: boolean;
 }) {
   const [doc, setDoc] = useState(initial);
   const [step, setStep] = useState<OnboardingStep>(first);
@@ -51,6 +53,7 @@ function Harness({
         }}
         onAddRepository={onAdd}
         save={{ kind: "idle" }}
+        disabled={disabled}
         onReload={() => {}}
         preview={preview}
         onPreview={setPreview}
@@ -383,6 +386,36 @@ it("does not save a site text over the limit", () => {
     });
     act(() => vi.advanceTimersByTime(1000));
     expect(saves).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("drops a site text typed just before editing closed, and shows the host's text when it reopens", () => {
+  vi.useFakeTimers();
+  try {
+    const saves: OnboardingDocument[] = [];
+    const stored = { ...base, instructions: { text: "A", hidden: [] } };
+    const view = (disabled: boolean) => (
+      <Harness
+        first="instructions"
+        initial={stored}
+        onChanged={(d) => saves.push(d)}
+        disabled={disabled}
+      />
+    );
+    const { rerender } = render(view(false));
+    fireEvent.change(screen.getByTestId("onboarding-note-text"), {
+      target: { value: "B" },
+    });
+    // A save failed meanwhile: editing closes before the text was sent.
+    rerender(view(true));
+    act(() => vi.advanceTimersByTime(1000));
+    expect(saves).toEqual([]);
+    rerender(view(false));
+    expect(
+      (screen.getByTestId("onboarding-note-text") as HTMLTextAreaElement).value,
+    ).toBe("A");
   } finally {
     vi.useRealTimers();
   }

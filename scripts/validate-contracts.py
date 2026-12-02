@@ -570,7 +570,7 @@ must_reject("site-onboarding.schema.json", {**site_onboarding, "repositories": {
 must_reject("site-onboarding.schema.json", {**site_onboarding, "defaults": ["example-org/infra"]})
 # The site's note instruction is plain text with a bound, and only Habitat's
 # own questions can be hidden.
-for bad in ({"text": "a\u001b[31m", "hidden": []}, {"text": "a" * 4001, "hidden": []}, {"text": "", "hidden": ["team"]}, {"text": "", "hidden": ["own", "own"]}, {"text": "a\u2028b", "hidden": []}):
+for bad in ({"text": "a\u001b[31m", "hidden": []}, {"text": "a" * 4001, "hidden": []}, {"text": "", "hidden": ["team"]}, {"text": "", "hidden": ["own", "own"]}, {"text": "a\u2028b", "hidden": []}, {"text": "a\u202eb", "hidden": []}, {"text": "a\u200bb", "hidden": []}, {"text": "a\U000e0049", "hidden": []}):
     must_reject("site-onboarding.schema.json", {**site_onboarding, "instructions": bad})
 must_reject("site-onboarding.schema.json", {k: v for k, v in site_onboarding.items() if k != "instructions"})
 # The site AI key is read back only as provider, suffix and time, is set
@@ -922,6 +922,12 @@ must_reject("github-clone.schema.json", {"action": "start", "full_name": "exampl
 
 def must_accept(schema: str, instance: object) -> None:
     Draft202012Validator(schemas[schema], registry=registry, format_checker=format_checker).validate(instance)
+
+# Every provider of the integrations catalog can be a step at once, as the
+# gateway stores it; a narrower schema would make every reply unreadable.
+must_accept("site-onboarding.schema.json", {**site_onboarding, "integrations": [{"provider": p, "required": False} for p in ("google", "microsoft", "apple", "imap", "caldav", "carddav", "dropbox")]})
+# Zero-width joiners stay legal in the site's note instruction.
+must_accept("site-onboarding.schema.json", {**site_onboarding, "instructions": {"text": "Tiimi \U0001F469\u200d\U0001F4BB", "hidden": []}})
 
 # The announcement's reach: counts only, never an account or conversation.
 for change in ({"schedule_id": "x"}, {"revision": 0}, {"told": -1}, {"agent_id": "pi:00000000-0000-4000-8000-000000000001"}):
