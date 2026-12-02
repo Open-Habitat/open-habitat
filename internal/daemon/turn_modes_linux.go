@@ -231,8 +231,9 @@ func (c *ConversationController) releaseRequest(w http.ResponseWriter, r *http.R
 		return
 	}
 	// The line names the requester as the record names them; someone
-	// removed since is named by their subject.
-	name := in.Subject
+	// removed since is named as their waiting request in native history
+	// names them, and only failing that by their subject.
+	name := ""
 	c.memberMu.Lock()
 	if record, err := loadMembership(c.home); err == nil {
 		if conv := record.Conversations["pi:"+id]; conv != nil {
@@ -242,6 +243,20 @@ func (c *ConversationController) releaseRequest(w http.ResponseWriter, r *http.R
 		}
 	}
 	c.memberMu.Unlock()
+	if name == "" {
+		name = in.Subject
+		// The whole branch is read, as the owner's facts are.
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(historyReadWait))
+		if source, err := c.noticeSource(id); err == nil && source != nil {
+			if facts, ok := readSharedFacts(source.path, c.cfg.UID); ok {
+				for _, w := range facts.Waiting {
+					if w.Request == in.Request && w.Subject == in.Subject {
+						name = w.DisplayName
+					}
+				}
+			}
+		}
+	}
 	lineID, ok := uuid()
 	if !ok {
 		snapshotError(w, 503, "control_uncertain")

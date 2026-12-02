@@ -172,6 +172,54 @@ test("@multiplayer a participant's request waits for the owner, who approves eac
   await bob.context().close();
 });
 
+test("@multiplayer a removed participant's waiting request stays with the owner, who can still decline it", async ({
+  page: alice,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  const bob = await bobPage(browser);
+  await aliceConversation(alice);
+  await inviteAndJoin(alice, bob);
+
+  await bob.getByTestId("message-input").fill("Listaatko tiedostot?");
+  await bob.getByTestId("send").click();
+  await expect(bob.getByTestId("shared-strip-waiting")).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(alice.getByTestId("waiting-card")).toBeVisible({
+    timeout: 20000,
+  });
+
+  // Bob is removed, his last membership with him; his request still waits
+  // in the conversation, so the owner's card stays, after a reload too.
+  await alice.getByTestId("people-band-open").click();
+  await alice
+    .getByTestId("people-member")
+    .filter({ hasText: "Bob Example" })
+    .getByTestId("people-remove")
+    .click();
+  await expect(
+    alice.locator('[data-testid="habitat-line"][data-event="removed"]'),
+  ).toBeVisible({ timeout: 20000 });
+  await expect(bob.getByTestId("shared-unavailable")).toBeVisible({
+    timeout: 30000,
+  });
+  await bob.context().close();
+  await alice.reload();
+  const card = alice.getByTestId("waiting-card");
+  await expect(card).toBeVisible({ timeout: 20000 });
+  // The card names him as his request did, not by his account ID.
+  await expect(card).toContainText("Bob Example");
+
+  await card.getByTestId("waiting-decline").click();
+  const declined = alice.locator(
+    '[data-testid="habitat-line"][data-kind="declined"]',
+  );
+  await expect(declined).toBeVisible({ timeout: 20000 });
+  await expect(declined).toContainText("Bob Example");
+  await expect(alice.getByTestId("waiting-card")).toHaveCount(0);
+});
+
 test("@multiplayer full rights name what is lent, are taken back at once, and removal ends the participant's view", async ({
   page: alice,
   browser,

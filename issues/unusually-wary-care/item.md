@@ -2,7 +2,7 @@
 created: 2026-11-21
 updated: 2026-12-02
 type: improvement
-status: open
+status: done
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m7zetb9c2dwe7feak907cm0n/review-finding:sha1:b8fe40dfa251d72fab76a45ffeb716b76f8dfd7d
@@ -20,6 +20,7 @@ review_target: 01e1dc15..6135ad0a
 lane: multiplayer-fixes
 lane_seq: 1
 preparation: ready
+closed: 2026-12-02
 ---
 
 # A removed participant's waiting request disappears from the owner's card

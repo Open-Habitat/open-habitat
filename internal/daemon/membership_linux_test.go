@@ -369,8 +369,8 @@ func TestMembershipTellsRunningPi(t *testing.T) {
 		t.Fatalf("lines written: %v", lines)
 	}
 	record, _ = loadMembership(c.home)
-	if record.Conversations["pi:"+memberConv] != nil {
-		t.Fatalf("delivered lines stayed: %+v", record.Conversations["pi:"+memberConv])
+	if conv := record.Conversations["pi:"+memberConv]; conv == nil || len(conv.Lines) != 0 || len(conv.Members) != 0 {
+		t.Fatalf("after delivery: %+v", conv)
 	}
 }
 
@@ -493,5 +493,125 @@ func TestProcessStopForParticipantWritesTheLine(t *testing.T) {
 	}
 	if n != 1 {
 		t.Fatalf("lines for the stranger too: %v", lines)
+	}
+}
+
+// A participant removed while their request waits leaves the request with
+// the owner: the record keeps the conversation named, with nobody in it, so
+// the owner's facts still show the request to release or decline. The kept
+// entry admits nobody, gives way to a newly shared conversation when the
+// record is full, and takes the history's new place at the next invitation.
+func TestRemovedParticipantsRequestStillWaits(t *testing.T) {
+	c, _ := membershipFixture(t)
+	path := filepath.Join(c.home, ".pi", "agent", "sessions", "history-0.jsonl")
+	content, _ := json.Marshal("[Open Habitat] \"Example Participant\", a participant in the owner's conversation, writes.\nYou have no tools on this turn.\n\nPlease run the tests")
+	waiting := []string{
+		`{"type":"custom","id":"tm1","customType":"oh-turn-mode","data":{"schema_version":1,"mode":"text_only","by":"participant","covers":0,"subject":"github:1001","request":"` + guestMsgA + `"}}`,
+		`{"type":"custom_message","id":"p1","customType":"oh-participant-message","display":true,"content":` + string(content) + `,"details":{"schema_version":1,"message_id":"` + guestMsgA + `","subject":"github:1001","display_name":"Example Participant","role":"participant","generation":2,"at":"2026-11-21T10:00:00Z"}}`,
+		`{"type":"message","id":"a1","message":{"role":"assistant","content":[{"type":"text","text":"I would run the tests; the owner can let me continue."}]}}`,
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString(strings.Join(waiting, "\n") + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	shared := func() (int, string) {
+		w := httptest.NewRecorder()
+		c.sharedState(w, httptest.NewRequest("GET", "/api/v1/conversations/"+memberConv+"/shared", nil), memberConv)
+		return w.Code, w.Body.String()
+	}
+	// A conversation never shared is not read for facts.
+	if code, raw := shared(); code != 200 || !strings.Contains(raw, `"waiting_requests":[]`) {
+		t.Fatal("never shared", code, raw)
+	}
+	memberCall(t, c, "POST", control("invite", ville.Subject, ville.DisplayName))
+	if _, ok := c.joinMember(memberConv, ville); !ok {
+		t.Fatal("join")
+	}
+	if code, _, raw := memberCall(t, c, "POST", control("remove", ville.Subject, "")); code != 200 {
+		t.Fatal("remove", code, raw)
+	}
+	// Pi is not running: the removed line waits in the record. Once it is
+	// written the entry still names the conversation, with nobody in it.
+	record, _ := loadMembership(c.home)
+	conv := record.Conversations["pi:"+memberConv]
+	if conv == nil || len(conv.Members) != 0 {
+		t.Fatalf("record after removal: %+v", conv)
+	}
+	conv.Lines = nil
+	if err := saveMembership(c.home, record); err != nil {
+		t.Fatal(err)
+	}
+	code, raw := shared()
+	if code != 200 || !strings.Contains(raw, `"waiting_requests":[{"request":"`+guestMsgA+`","subject":"github:1001","display_name":"Example Participant","entry_key":"p1"}]`) {
+		t.Fatal("removed participant's request", code, raw)
+	}
+	validateAgainstSchema(t, "conversation-guest.schema.json", "ownerShared", []byte(raw))
+	if _, ok := c.authorizeGuest(memberConv, ville, true); ok {
+		t.Fatal("a removed person was admitted by the kept entry")
+	}
+	if code, body, raw := memberCall(t, c, "GET", nil); code != 200 || len(body.Members) != 0 {
+		t.Fatal("members", code, raw)
+	}
+
+	// The history moved since: nobody's sharing moves with it, so the next
+	// invitation takes the new place instead of refusing.
+	moved := filepath.Join(c.home, "src", "moved")
+	if err := os.MkdirAll(moved, 0700); err != nil {
+		t.Fatal(err)
+	}
+	record, _ = loadMembership(c.home)
+	record.Conversations["pi:"+memberConv].Cwd = moved
+	if err := saveMembership(c.home, record); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, raw := memberCall(t, c, "POST", control("invite", ville.Subject, ville.DisplayName)); code != 200 {
+		t.Fatal("invite after the history moved", code, raw)
+	}
+	record, _ = loadMembership(c.home)
+	if record.Conversations["pi:"+memberConv].Cwd == moved {
+		t.Fatal("the kept entry kept its old place")
+	}
+	memberCall(t, c, "POST", control("remove", ville.Subject, ""))
+
+	// A full record makes room for a newly shared conversation by dropping
+	// an entry that names nobody, but never one whose request still waits,
+	// nor one that still names someone.
+	const other = "22222222-3333-4444-8555-666666666666"
+	record, _ = loadMembership(c.home)
+	cwd := record.Conversations["pi:"+memberConv].Cwd
+	if err := os.WriteFile(filepath.Join(c.home, ".pi", "agent", "sessions", "history-1.jsonl"), []byte(fmt.Sprintf("{\"type\":\"session\",\"version\":3,\"id\":%q,\"cwd\":%q}\n", other, cwd)+`{"type":"message","id":"m1","message":{"role":"user","content":"saved"}}`+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; len(record.Conversations) < maxSharedConversations; i++ {
+		key := fmt.Sprintf("pi:aaaaaaaa-bbbb-4ccc-8ddd-%012d", i)
+		record.Conversations[key] = &membershipSettings{Cwd: cwd, Members: []memberRecord{{Subject: "github:7", DisplayName: "Someone", Role: roleParticipant, State: stateInvited, Generation: 1, InvitedAt: "2026-11-21T10:00:00Z", UpdatedAt: "2026-11-21T10:00:00Z"}}}
+	}
+	if err := saveMembership(c.home, record); err != nil {
+		t.Fatal(err)
+	}
+	invite := memberControl{Action: "invite", Subject: ville.Subject, DisplayName: ville.DisplayName}
+	if _, _, status, code := c.changeMember(other, invite); status != 409 || code != "membership_full" {
+		t.Fatal("a waiting request's conversation gave way", status, code)
+	}
+	if code, raw := shared(); code != 200 || !strings.Contains(raw, guestMsgA) {
+		t.Fatal("request lost at capacity", code, raw)
+	}
+	declined := `{"type":"custom_message","id":"l1","customType":"oh-conversation-line","display":true,"content":"[Open Habitat] declined","details":{"schema_version":1,"line_id":"` + guestLine + `","kind":"declined","request":"` + guestMsgA + `","subject":"github:1001","display_name":"Example Participant","at":"2026-11-21T10:01:00Z"}}`
+	if f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0); err != nil {
+		t.Fatal(err)
+	} else {
+		_, _ = f.WriteString(declined + "\n")
+		f.Close()
+	}
+	if _, _, status, code := c.changeMember(other, invite); status != 0 {
+		t.Fatal("invite once the request was settled", status, code)
+	}
+	record, _ = loadMembership(c.home)
+	if record.Conversations["pi:"+memberConv] != nil || record.Conversations["pi:"+other] == nil || len(record.Conversations) != maxSharedConversations {
+		t.Fatal("the settled entry was not the one dropped")
 	}
 }

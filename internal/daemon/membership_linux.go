@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -227,12 +229,13 @@ func memberLineEvent(e string) bool {
 	return false
 }
 
+// saveMembership writes the record. An entry whose last member was removed
+// stays: it is what marks the conversation as one that was shared, so the
+// owner's card still reads a removed person's request that waits in native
+// history (sharedState) and can release or decline it. Such an entry admits
+// nobody; it goes when the conversation is archived or deleted, or when a
+// new conversation needs its place (evictUnshared).
 func saveMembership(home string, m membershipRecord) error {
-	for key, conv := range m.Conversations {
-		if len(conv.Members) == 0 && len(conv.Lines) == 0 {
-			delete(m.Conversations, key)
-		}
-	}
 	if !m.valid() {
 		return errors.New("invalid membership record")
 	}
@@ -245,6 +248,70 @@ func saveMembership(home string, m membershipRecord) error {
 
 // writeMembership is the record's writer; a unit test fails it alone.
 var writeMembership = writeStateFile
+
+// unsharedKeys are the entries that name nobody and have no line waiting
+// to be written, in key order so a choice among them does not depend on map
+// order.
+func (m membershipRecord) unsharedKeys() []string {
+	keys := []string{}
+	for key, conv := range m.Conversations {
+		if len(conv.Members) == 0 && len(conv.Lines) == 0 {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// unsharedToEvict picks, when the record is full, the entry a newly shared
+// conversation may take the place of: one that names nobody and whose
+// native history reads with no participant request waiting, so dropping it
+// loses no request the owner could still answer. The histories are read
+// without memberMu, which guest checks and archives wait on; the caller
+// rechecks the record side under the lock. A history that is gone, or whose
+// working directory is, has nothing the owner can still answer; one that
+// cannot be read, or is listed twice, is kept.
+func (c *ConversationController) unsharedToEvict() string {
+	c.memberMu.Lock()
+	record, err := loadMembership(c.home)
+	c.memberMu.Unlock()
+	if err != nil || len(record.Conversations) < maxSharedConversations {
+		return ""
+	}
+	keys := record.unsharedKeys()
+	if len(keys) == 0 {
+		return ""
+	}
+	sessions, err := nativeSessions(c.nativeCfg())
+	if err != nil {
+		return ""
+	}
+	for _, key := range keys {
+		var match *nativeSession
+		duplicate := false
+		for i := range sessions {
+			if "pi:"+sessions[i].id == key {
+				duplicate = match != nil
+				match = &sessions[i]
+			}
+		}
+		switch {
+		case duplicate:
+			continue
+		case match == nil:
+			return key
+		case match.state != "readable":
+			continue
+		}
+		if _, err := os.Stat(match.cwd); errors.Is(err, fs.ErrNotExist) {
+			return key
+		}
+		if facts, ok := readSharedFacts(match.path, c.cfg.UID); ok && len(facts.Waiting) == 0 {
+			return key
+		}
+	}
+	return ""
+}
 
 func (s *membershipSettings) member(subject string) int {
 	for i := range s.Members {
@@ -402,6 +469,10 @@ func (c *ConversationController) members(w http.ResponseWriter, r *http.Request,
 		snapshotError(w, 409, "member_is_owner")
 		return
 	}
+	if in.Action == "invite" {
+		// A full record reads histories to find an entry that may give way.
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(historyReadWait))
+	}
 	reply, tell, status, code := c.changeMember(id, in)
 	if status != 0 {
 		snapshotError(w, status, code)
@@ -419,8 +490,10 @@ func (c *ConversationController) members(w http.ResponseWriter, r *http.Request,
 
 // sharedState serves GET /api/v1/conversations/<id>/shared on the owner's
 // daemon.sock: the facts the owner's card and strip need, the same a
-// participant's view reads (shared_facts_linux.go). A conversation never
-// shared is not read for them.
+// participant's view reads (shared_facts_linux.go). A conversation the
+// record does not name was never shared, or its sharing ended with an archive
+// or a deletion, and is not read for them; one whose last member was removed
+// is still read, because that person's request may still wait.
 func (c *ConversationController) sharedState(w http.ResponseWriter, r *http.Request, id string) {
 	if !multiplayerEnabled(c.home) {
 		snapshotError(w, 404, "resource_not_found")
@@ -477,6 +550,10 @@ type grantChange struct {
 }
 
 func (c *ConversationController) changeMember(id string, in memberControl) (map[string]any, *grantChange, int, string) {
+	evict := ""
+	if in.Action == "invite" {
+		evict = c.unsharedToEvict()
+	}
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
 	cwd, archived, err := c.shareableConversation(id)
@@ -499,9 +576,14 @@ func (c *ConversationController) changeMember(id string, in memberControl) (map[
 	key := "pi:" + id
 	conv := record.Conversations[key]
 	if conv != nil && cwd != "" && conv.Cwd != cwd && !removal {
-		// The history moved since the first invitation; its sharing does
-		// not move with it.
-		return nil, nil, 409, "conversation_moved"
+		if len(conv.Members) > 0 {
+			// The history moved since the first invitation; its sharing
+			// does not move with it.
+			return nil, nil, 409, "conversation_moved"
+		}
+		// Nobody is in it any more, so there is no sharing to carry
+		// over: the next invitation starts from where the history is.
+		conv.Cwd = cwd
 	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	at := -1
@@ -517,7 +599,12 @@ func (c *ConversationController) changeMember(id string, in memberControl) (map[
 	case "invite":
 		if conv == nil {
 			if len(record.Conversations) >= maxSharedConversations {
-				return nil, nil, 409, "membership_full"
+				// The entry picked to give way must still name nobody.
+				v := record.Conversations[evict]
+				if v == nil || len(v.Members) != 0 || len(v.Lines) != 0 {
+					return nil, nil, 409, "membership_full"
+				}
+				delete(record.Conversations, evict)
 			}
 			conv = &membershipSettings{Cwd: cwd, Members: []memberRecord{}}
 			record.Conversations[key] = conv
