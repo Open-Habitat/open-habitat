@@ -3,13 +3,14 @@ created: 2026-12-02
 updated: 2026-12-02
 type: bug
 reporter: jari
-status: open
+status: fixed
 priority: normal
 related: ['@agent-message-key-and-uncertain-follow-up']
 preparation: ready
 provenance: chat
 lane: agent-messages-stopped
 lane_seq: 1
+closed: 2026-12-02
 ---
 
 # agent message create to a stopped conversation fails with control_uncertain
@@ -24,6 +25,6 @@ Expected: per the agent guide, `follow-up` starts a turn when none runs (startin
 
 ## Acceptance Criteria
 
-- [ ] A follow-up (and send) to a stopped conversation starts its Pi and delivers, or returns a definite, retryable refusal naming the reason; never `control_uncertain` for a message that was not admitted.
-- [ ] A same-key retry after an uncertain or refused attempt returns the original outcome.
-- [ ] Daemon test for a stopped target; the agent guide matches the behaviour.
+- [x] A follow-up (and send) to a stopped conversation starts its Pi and delivers, or returns a definite, retryable refusal naming the reason; never `control_uncertain` for a message that was not admitted.
+- [x] A same-key retry after an uncertain or refused attempt returns the original outcome.
+- [x] Daemon test for a stopped target; the agent guide matches the behaviour.
