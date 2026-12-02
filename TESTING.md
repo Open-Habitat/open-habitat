@@ -208,7 +208,15 @@ and failed tests from the ordinary/lab Playwright JSON reports and Go JSON
 events. Go entries use the package as `file`, the test (or package-level
 failure) as `title`, `project: "go"` and `line: null`. Missing or unreadable
 browser reports are disclosed in `report_errors`; an empty `failed_tests` is
-not evidence that only known test defects occurred. `checkout_unchanged` is
+not evidence that only known test defects occurred. The Go/contracts phase
+runs every step whatever the earlier ones did, so its failed receipt can say
+what else passed: `go_and_contracts_steps` lists every step as `passed`,
+`failed`, `killed` (ended by a signal) or `not_run`, and `go_test_runs` says per `go test` step why each
+failed package failed. "Only these tests failed" holds only when every failed
+step is a `go test` run with no invalid events or unfinished packages, and
+each failed package has `build_failed: false`, `orderly_exit: true` (the test
+binary ran to its end), no `unfinished_tests` and at least one failed test; a
+panic, timeout or early exit leaves tests that never ran. `checkout_unchanged` is
 false if the gate changed the checkout or HEAD. Failure receipts never qualify
 for `check`, phase reuse or a clean-gate release, and do not overwrite a passing
 receipt for the same tree. A later pass remains independently usable. Cleanup

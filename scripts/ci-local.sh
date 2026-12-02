@@ -131,10 +131,10 @@ cleanup(){
   if ((rc != 0));then
     local logs="$git_dir/open-habitat-gate-failure"
     mkdir -p "$logs"
-    for log in "$logs"/*.log "$logs"/*.json "$logs"/*.jsonl "$logs"/*.exit;do
+    for log in "$logs"/*.log "$logs"/*.json "$logs"/*.jsonl "$logs"/*.exit "$logs"/*.steps;do
       if [[ -f $log ]];then rm -- "$log";fi
     done
-    for log in "$tmp"/*.log "$tmp"/*.json "$tmp"/*.jsonl "$tmp"/*.exit;do
+    for log in "$tmp"/*.log "$tmp"/*.json "$tmp"/*.jsonl "$tmp"/*.exit "$tmp"/*.steps;do
       [[ -f $log ]] && cp "$log" "$logs/"
     done
     printf 'exit=%s phase=%s\n' "$rc" "$phase_name" >"$logs/status"
@@ -204,37 +204,60 @@ if ! $reuse_phases; then
   go fmt ./...
   go generate ./internal/contracts
   ./scripts/check-generated.sh
+  # internal/daemon alone takes about seven minutes under the race detector
+  # on an idle host and more beside the browser suites, so Go's default
+  # ten-minute package timeout would fail a run that is still progressing.
+  # Twenty minutes still ends a hang.
+  # -failfast=false: an inherited GOFLAGS must not skip the tests after a
+  # failed one, or the events would show a run that ended in order.
+  go_race(){ go test -json -race -failfast=false -timeout 20m ./... | tee "$tmp/go-race.jsonl"; }
+  # Built without the race detector only: 40 MiB of JSON is too slow under it.
+  go_large_session(){ go test -json -failfast=false ./internal/daemon -run '^TestLargeSession' | tee "$tmp/go-large-session.jsonl"; }
+  # The one list of the phase's steps. A `go test` step is named after its
+  # go-<name>.jsonl, which is how the failed receipt finds its events.
+  go_and_contracts_steps(){
+    step storybook npm run build-storybook --prefix web
+    step go-vet go vet ./...
+    step go-race go_race
+    step go-large-session go_large_session
+    step ui-reference "$PYTHON" scripts/test-ui-reference.py
+    step validate-contracts "$PYTHON" scripts/validate-contracts.py
+    step validate-project-view "$PYTHON" scripts/validate-project-view.py
+    step project-scripts "$PYTHON" scripts/test-project-scripts.py
+    step check-licenses "$PYTHON" scripts/check-licenses.py
+    step gate-receipt "$PYTHON" scripts/test-gate-receipt.py
+    step gate-storage "$PYTHON" scripts/test-gate-storage.py
+    step browser-hosts "$PYTHON" scripts/test-browser-hosts.py
+    step test-focused "$PYTHON" scripts/test-test-focused.py
+    step cloud-qualify "$PYTHON" scripts/test-cloud-qualify.py
+    step profile-runtime-build "$PYTHON" scripts/test-profile-runtime-build.py
+    step prepare-release "$PYTHON" scripts/test-prepare-release.py
+    step prepare-release-closure "$PYTHON" scripts/test-prepare-release-closure.py
+    step screenshots-to-avif "$PYTHON" scripts/test-screenshots-to-avif.py
+    step vm-self-test ./scripts/vm-test.sh self-test --json
+  }
   (
     start=$SECONDS
     trap 'rc=$?; printf "%s\n" "$rc" >"$tmp/go-and-contracts.exit"; echo "ci-local phase go-and-contracts: $((SECONDS-start))s"' EXIT
-    step=$SECONDS
-    npm run build-storybook --prefix web
-    echo "ci-local phase storybook: $((SECONDS-step))s"
-    step=$SECONDS
-    go vet ./...
-    # internal/daemon alone takes about seven minutes under the race detector
-    # on an idle host and more beside the browser suites, so Go's default
-    # ten-minute package timeout would fail a run that is still progressing.
-    # Twenty minutes still ends a hang.
-    go test -json -race -timeout 20m ./... | tee "$tmp/go-race.jsonl"
-    # Built without the race detector only: 40 MiB of JSON is too slow under it.
-    go test -json ./internal/daemon -run '^TestLargeSession' | tee "$tmp/go-large-session.jsonl"
-    echo "ci-local phase go-checks: $((SECONDS-step))s"
-    "$PYTHON" scripts/test-ui-reference.py
-    "$PYTHON" scripts/validate-contracts.py
-    "$PYTHON" scripts/validate-project-view.py
-    "$PYTHON" scripts/test-project-scripts.py
-    "$PYTHON" scripts/check-licenses.py
-    "$PYTHON" scripts/test-gate-receipt.py
-    "$PYTHON" scripts/test-gate-storage.py
-    "$PYTHON" scripts/test-browser-hosts.py
-    "$PYTHON" scripts/test-test-focused.py
-    "$PYTHON" scripts/test-cloud-qualify.py
-    "$PYTHON" scripts/test-profile-runtime-build.py
-    "$PYTHON" scripts/test-prepare-release.py
-    "$PYTHON" scripts/test-prepare-release-closure.py
-    "$PYTHON" scripts/test-screenshots-to-avif.py
-    ./scripts/vm-test.sh self-test --json
+    # Every step runs whatever the earlier ones did, and the phase fails at
+    # its end: a failed receipt can then say that everything except one
+    # failed test passed, which a phase that stopped at the failure cannot.
+    # The planned list is written first and each outcome as its step ends, so
+    # a step without an outcome is one that did not run.
+    step(){ printf '%s\n' "$1"; }
+    go_and_contracts_steps >"$tmp/go-and-contracts-planned.steps"
+    : >"$tmp/go-and-contracts.steps"
+    failed_steps=0
+    step(){
+      local name=$1 began=$SECONDS rc=0
+      shift
+      "$@" || rc=$?
+      printf '%s %s\n' "$name" "$rc" >>"$tmp/go-and-contracts.steps"
+      echo "ci-local step $name: $((SECONDS-began))s (exit $rc)"
+      if ((rc));then failed_steps=$((failed_steps+1));fi
+    }
+    go_and_contracts_steps
+    if ((failed_steps));then echo "error: $failed_steps Go/contracts step(s) failed" >&2;exit 1;fi
   ) >"$tmp/go-and-contracts.log" 2>&1 & go_pid=$!
 fi
 phase web-checks

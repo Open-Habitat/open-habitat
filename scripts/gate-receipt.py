@@ -91,8 +91,104 @@ def failure_evidence(directory):
                                          'project': 'go'})
             except (ValueError, AttributeError):
                 errors.append({'phase': 'go-and-contracts', 'error': 'invalid Go JSON event'})
-    return {'phases': phases, 'phase_log_sha256': logs, 'failed_tests': failed_tests,
-            'report_errors': errors, 'reused_phases': reused}
+    evidence = {'phases': phases, 'phase_log_sha256': logs, 'failed_tests': failed_tests,
+                'report_errors': errors, 'reused_phases': reused}
+    if 'go-and-contracts' in phases:
+        steps = go_and_contracts_steps(directory)
+        if steps is not None:
+            evidence['go_and_contracts_steps'] = steps
+        evidence['go_test_runs'] = [go_test_run(path) for path in sorted(directory.glob('go-*.jsonl'))]
+    return evidence
+
+
+def go_and_contracts_steps(directory):
+    """Every planned step of the Go/contracts phase with its outcome, in order.
+
+    The gate writes the planned names before the first step and each outcome
+    as its step ends. A planned step without an outcome did not run, and is
+    reported as `not_run`, not left out: a reader must be able to tell a
+    whole account from one that merely lists no failure. A step ended by a
+    signal is `killed`, not `failed`: a killed `go test` leaves the packages
+    it had not started out of its events, so those events cannot show that
+    everything else ran. Evidence this cannot read as such an account gives
+    no field at all.
+    """
+    planned, outcomes = directory / 'go-and-contracts-planned.steps', directory / 'go-and-contracts.steps'
+    if not planned.exists() or not outcomes.exists():
+        return None
+    names = planned.read_text().split()
+    codes = {}
+    for line in outcomes.read_text().splitlines():
+        name, _, code = line.partition(' ')
+        if name not in names or name in codes or not code.isdecimal():
+            return None
+        codes[name] = int(code)
+    if not names or len(set(names)) != len(names):
+        return None
+
+    def outcome(name):
+        if name not in codes:
+            return {'name': name, 'status': 'not_run'}
+        code = codes[name]
+        # The shell reports a command ended by signal N as 128 + N.
+        return {'name': name, 'status': 'passed' if code == 0 else 'killed' if code > 128 else 'failed',
+                'exit_code': code}
+    return [outcome(name) for name in names]
+
+
+def go_test_run(path):
+    """Why each failed package of one `go test -json` run failed.
+
+    A package fails when a test fails, and also when it does not build or
+    vet, when a test panics or the run times out, and when the binary exits
+    by itself. Only in the first case did every other test of the package
+    run, and the events tell the cases apart: a binary that ran its tests to
+    the end prints a bare `FAIL` line of its own, and every test it started
+    has a terminal event.
+    """
+    data = path.read_bytes()
+    invalid = 0
+    started, ended, failed, orderly, build_failed = [], set(), [], set(), set()
+    tests = {}
+    for line in data.decode(errors='replace').splitlines():
+        try:
+            event = json.loads(line)
+            action, package, test = event.get('Action'), event.get('Package'), event.get('Test')
+        except (ValueError, AttributeError):
+            invalid += 1
+            continue
+        if not isinstance(package, str):
+            # Build output is keyed by ImportPath; its package's own fail
+            # event carries FailedBuild.
+            if not isinstance(event.get('ImportPath'), str):
+                invalid += 1
+            continue
+        if package not in tests:
+            started.append(package)
+            tests[package] = {'run': [], 'ended': set(), 'failed': []}
+        if isinstance(test, str):
+            seen = tests[package]
+            if action == 'run' and test not in seen['run']:
+                seen['run'].append(test)
+            elif action in ('pass', 'fail', 'skip'):
+                seen['ended'].add(test)
+                if action == 'fail' and test not in seen['failed']:
+                    seen['failed'].append(test)
+        elif action in ('pass', 'fail', 'skip'):
+            ended.add(package)
+            if action == 'fail':
+                if package not in failed:
+                    failed.append(package)
+                if event.get('FailedBuild'):
+                    build_failed.add(package)
+        elif action == 'output' and event.get('Output') == 'FAIL\n':
+            orderly.add(package)
+    return {'name': path.stem, 'events_sha256': hashlib.sha256(data).hexdigest(), 'invalid_events': invalid,
+            'unfinished_packages': [p for p in started if p not in ended],
+            'failed_packages': [{'package': p, 'failed_tests': tests[p]['failed'],
+                                 'build_failed': p in build_failed, 'orderly_exit': p in orderly,
+                                 'unfinished_tests': [t for t in tests[p]['run'] if t not in tests[p]['ended']]}
+                                for p in failed]}
 
 
 def main():
