@@ -2,13 +2,16 @@
 created: 2026-12-02
 updated: 2026-12-02
 type: bug
-status: untriaged
+status: open
 priority: high
 provenance: other
 provenance_detail: Observed during authorized named-release installation; sanitized operational report
 source_ref: taskfleet:01m8t8qfz7m5k74s06yp8fbg9a/companion-upgrade-preservation
 originating_run: 01m8t8qfz7m5k74s06yp8fbg9a
 originating_run_kind: spinoff
+lane: upgrade-preservation
+lane_seq: 1
+preparation: ready
 ---
 
 # First companion allocation makes the named-release upgrade reject its own preservation proof
