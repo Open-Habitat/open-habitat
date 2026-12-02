@@ -3,7 +3,7 @@ created: 2026-12-02
 updated: 2026-12-02
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels:
 - runtime-pin
@@ -11,6 +11,9 @@ labels:
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:@earendil-works/pi-coding-agent@1.7.0
+lane: runtime-pins
+lane_seq: 38
+preparation: pending
 ---
 
 # Runtime pin: @earendil-works/pi-coding-agent 1.7.0 is available (pinned 1.5.2)
