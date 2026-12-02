@@ -1,11 +1,13 @@
 ---
 created: 2026-11-24
-updated: 2026-11-28
+updated: 2026-12-02
 type: chore
 reporter: runtime-pin-watch
 status: testing
 priority: normal
-labels: [runtime-pin]
+labels:
+- runtime-pin
+- runtime-pin:reconciled-already-pinned
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:@softeria/ms-365-mcp-server@0.191.0
@@ -34,3 +36,9 @@ else stays here for the conductor.
 ### 2026-11-28 · @jari (via conductor)
 
 Bump approved.
+
+## Comments
+
+### 2026-12-02T19:47:27Z · @runtime-pin-watch
+
+Runtime pin watch: already-pinned. Keeping status testing and scheduling unchanged for the conductor.

@@ -1,9 +1,9 @@
 ---
 created: 2026-11-23
-updated: 2026-11-23
+updated: 2026-12-02
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,8 @@ source_ref: runtime-pin:@azure/msal-node@7.2.3
 lane: runtime-pins
 lane_seq: 14
 preparation: pending
+closed: 2026-12-02
+closed_by: runtime-pin-watch
 ---
 
 # Runtime pin: @azure/msal-node 7.2.3 is available (pinned 5.6.0)
@@ -38,3 +40,9 @@ else stays here for the conductor.
 ### 2026-11-23T12:40:17Z · @runtime-pin-watch
 
 Research verdict: needs-work; this release stays for the conductor.
+
+## Resolution
+
+### 2026-12-02T19:47:27Z · @runtime-pin-watch
+
+Runtime pin watch: already-pinned.
