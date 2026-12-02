@@ -2,7 +2,7 @@
 created: 2026-11-24
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: agent
 source_ref: taskfleet:01m85ars0xxa88g6mmj6wb118f/observation:rewind-switch-deletion-under-load
@@ -11,6 +11,7 @@ originating_run_kind: spinoff
 lane: rewind-fixes
 lane_seq: 1
 preparation: ready
+closed: 2026-12-02
 ---
 
 # Rewind switch can leave a deleted file in place and still report success under load
