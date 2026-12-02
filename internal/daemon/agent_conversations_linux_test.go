@@ -24,6 +24,13 @@ func TestAgentConversationControls(t *testing.T) {
 	script := strings.Replace(heldFakePi, `    elif r["type"]=="get_commands":`, `    elif r["type"]=="clear_queue":
         out(dict(type="response",id=r["id"],command="clear_queue",success=True,data=dict(steering=[],followUp=[])))
     elif r["type"]=="get_commands":`, 1)
+	// Extension commands finish before their prompt reply and do not start an
+	// agent turn. The generic fake's prompt path acknowledges first, then emits
+	// agent_start/end, which races the archive below with a fictitious writer.
+	script = strings.Replace(script, `    elif r["type"]=="prompt":`, `    elif r["type"]=="prompt" and r["message"]=="/oh-conversation-recap":
+        out(dict(type="extension_ui_request",method="notify",message='oh-conversation-recap:{"outcome":"model_error"}'))
+        out(dict(type="response",id=r["id"],command="prompt",success=True))
+    elif r["type"]=="prompt":`, 1)
 	if err := os.WriteFile(h.runtime.Node, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +122,13 @@ func TestAgentConversationControls(t *testing.T) {
 		}
 	}
 	request("GET", path+"recap", "", 200)
-	request("POST", path+"recap", "", 200)
+	recap := request("POST", path+"recap", "", 200)
+	if recap["state"] != "failed" || recap["reason"] != "model_error" {
+		t.Fatalf("recap did not report the extension outcome: %v", recap)
+	}
+	if n := len(h.prompts()); n != 2 {
+		t.Fatalf("recap started an agent turn: %d prompts", n)
+	}
 	request("POST", path+"regenerate_title", "", 200)
 	observation := request("GET", path+"archive", "", 200)
 	request("POST", path+"archive", fmt.Sprintf(`{"workspace_id":%q,"archived":true,"observation_token":"obs_stale","previous_archive":"active"}`, h.workspace), 409)

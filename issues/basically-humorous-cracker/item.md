@@ -2,7 +2,7 @@
 created: 2026-11-23
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 source_ref: taskfleet:01m839b5g98z2rg3enavw2g4bk/flake:TestAgentConversationControls
@@ -11,6 +11,7 @@ originating_run_kind: spinoff
 lane: gate-flakes
 lane_seq: 3
 preparation: ready
+closed: 2026-12-02
 ---
 
 # TestAgentConversationControls fails intermittently with writer_conflict on archive
