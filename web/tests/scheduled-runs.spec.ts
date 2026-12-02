@@ -62,6 +62,7 @@ async function agentMakes(page: Page): Promise<string> {
   await page.getByTestId("message-input").fill("Set up recurring work");
   await page.getByTestId("send").click();
   await expect(page.getByTestId("user-content")).toBeVisible();
+  await expect(page.getByTestId("stage-reply").last()).toBeVisible();
   // The fixture invokes the route outside a tool call. Let its synthetic
   // reply settle first rather than race that writer with the bridge append.
   await expect(page.getByTestId("composer-stop")).toHaveCount(0, {
