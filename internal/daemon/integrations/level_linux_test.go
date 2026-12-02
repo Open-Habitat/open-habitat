@@ -555,10 +555,10 @@ func TestDropboxFinalPassOutlastsTheExchangeTimeout(t *testing.T) {
 	scope = dropboxReadScopes
 	c := New(env, []Entry{d}, nil, WithQuota(func() Room { return Room{Free: 2048, OK: true} }))
 	c.signInWait = 200 * time.Millisecond
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	c.Start(ctx)
-	defer c.sync.stopAll()
+	c.Start(context.Background())
+	// Join login cleanup and startup reconciliation as well as sync children
+	// before TempDir removal; cancelling alone lets them keep writing.
+	defer c.Stop()
 	h := c.Handler(allow)
 	os.WriteFile(filepath.Join(env.Home, "hold-pass"), nil, 0600)
 	call(t, h, "POST", LoginPath, ownerA, map[string]any{"action": "start", "provider": "dropbox", "address": email, "level": "read"})

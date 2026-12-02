@@ -2,7 +2,7 @@
 created: 2026-11-28
 updated: 2026-12-02
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: full clean gate during server-browser-frame round 4
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: gate-flakes
 lane_seq: 7
 preparation: ready
+closed: 2026-12-02
 ---
 
 # TestDropboxFinalPassOutlastsTheExchangeTimeout leaves files behind its TempDir under load (gate flake)
