@@ -73,6 +73,10 @@ so that design work stops producing such by-products.
 
 (via conductor) Jari 2.12.2026 on Pinnat ja huomautukset round 2: the proposal is good except two rows, BrowserTurnCard state ask and state control, whose buttons are oddly tall. Questions 1-4 as recommended (all cards line border; Surface gets a pending state with dashed border; an in-card strip stays a status row, not a Callout; a waiting front-page card stays an ordinary card). Question 5: corners may differ by card size (a small Surface size keeps the 8 px corner). Next: implement Surface and Callout.
 
+### 2026-12-02T05:56:45Z · @jari
+
+(via conductor) Jari 2.12.2026 on Katkaisukohdat round 1: 800 px is the right boundary (the account menu's sheet and the 760 px menus such as the model picker move to the 800 px frame boundary). Questions 1-3 and 6 not yet answered.
+
 ## Comments
 
 ### 2026-12-01T06:45:44Z · @agent

@@ -47,6 +47,10 @@ prototyping; then build new ones (Airtable first) within it.
 
 (via conductor) Jari 1.12.2026: design decisions 1-5 and 7-9 accepted as recommended; prototype round 1 questions accepted as recommended (direction Otsikossa with Tiivis' attention-first group; one Integraatiot section; expiring shown also as a dot in the account menu, 14 days ahead; request-only pill; no repeated agent warning on access change; Kokeellinen mark in the list). Decision 6 amended: one personal-data skill, but its SKILL.md is a short index (one line per connected account: what, whose, how to reach, state) and each connection's full section lives in its own reference file the agent reads only when it uses that service, so the skill does not grow with every connection.
 
+### 2026-12-02T05:56:45Z · @jari
+
+(via conductor) Jari 2.12.2026 on round 2 (phone comparison): card actions on the phone open as Valikko (a menu). Questions 2-4 (account-menu dot shapes, line in the conversation after renewed sign-in, level on its own row on the phone) not yet answered.
+
 ## Comments
 
 ### 2026-12-02T04:27:48Z · @jari
