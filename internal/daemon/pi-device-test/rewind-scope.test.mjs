@@ -4,9 +4,9 @@
 // home, workspace and session tree with real turn snapshots.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const { default: extension, CHECKPOINT } = await import('../rewind-extension.mjs');
@@ -15,7 +15,7 @@ const { takeSnapshot } = await import('../turn-snapshots/src/turn-snapshots/stor
 // A home with the switch on, a workspace and a Pi-like session tree: entries
 // have parents, navigation moves the leaf as Pi's does (a person's message
 // goes back into the field, so the leaf becomes its parent).
-async function harness({ repository = true } = {}) {
+async function harness({ repository = true, linked = false } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'oh-rewind-scope-'));
   const oldHome = process.env.HOME;
   process.env.HOME = root;
@@ -34,6 +34,9 @@ async function harness({ repository = true } = {}) {
     git('init', '-q', '-b', 'main');
     git('add', '.'); git('-c', 'user.name=Synthetic', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'initial');
   }
+  // A conversation may run in a folder reached through a symbolic link.
+  const cwd = linked ? join(root, 'linked') : ws;
+  if (linked) await symlink(ws, cwd);
   const entries = [], hooks = new Map(), commands = new Map(), outcomes = [];
   let seq = 0, leaf = null;
   const add = (entry) => { const e = { ...entry, id: entry.id ?? `e${++seq}`, parentId: leaf }; entries.push(e); leaf = e.id; return e; };
@@ -47,7 +50,7 @@ async function harness({ repository = true } = {}) {
   };
   extension(pi);
   const ctx = {
-    cwd: ws, isIdle: () => true, hasPendingMessages: () => false,
+    cwd, isIdle: () => true, hasPendingMessages: () => false,
     ui: { notify: (text) => outcomes.push(JSON.parse(text.slice('oh-rewind:'.length))) },
     navigateTree: async (id) => { const e = byId(id); leaf = e.type === 'message' && e.message.role === 'user' ? e.parentId : id; await hooks.get('session_tree')({}, ctx); return { cancelled: false }; },
     sessionManager: {
@@ -56,9 +59,9 @@ async function harness({ repository = true } = {}) {
     },
   };
   const snapshot = async (userEntryId, phase) => {
-    const s = await takeSnapshot({ agentDir: agent, storeId: 'session', cwd: ws, sessionFile: session, label: `${userEntryId}-${phase}-${seq}` });
+    const s = await takeSnapshot({ agentDir: agent, storeId: 'session', cwd, sessionFile: session, label: `${userEntryId}-${phase}-${seq}` });
     if (repository) assert.ok(s.tree, `snapshot ${userEntryId} ${phase}`);
-    add({ type: 'custom', customType: 'turn-snapshot', data: { version: 1, userEntryId, phase, tree: s.tree, store: 'session', root: s.root, cwd: ws, timestamp: s.startedAt, reason: s.reason, skipped: s.skipped, ...(phase === 'end' ? { outcome: 'completed' } : {}) } });
+    add({ type: 'custom', customType: 'turn-snapshot', data: { version: 1, userEntryId, phase, tree: s.tree, store: 'session', root: s.root, cwd, timestamp: s.startedAt, reason: s.reason, skipped: s.skipped, ...(phase === 'end' ? { outcome: 'completed' } : {}) } });
   };
   // One turn: the person's message, its start snapshot, the agent's writes
   // through the write tool (copied first by the hook), an end snapshot and
@@ -238,5 +241,78 @@ test('a snapshot never writes a file Git ignores now, which its undo point could
     const undone = await h.command({ action: 'undo', marker: h.markers().at(-1).id });
     assert.equal(undone.outcome, 'done');
     assert.equal(await h.read('conf.local'), 'written later, ignored now\n', 'undo leaves it too');
+  } finally { await h.close(); }
+});
+
+// A Git slow to write a tree, as on a host under load: a snapshot taken while
+// it is installed outlasts the recorder's per-turn budget of 2 s.
+async function slowGit(root, ms) {
+  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  const bin = join(root, 'slow-bin');
+  await mkdir(bin);
+  await writeFile(join(bin, 'git'), `#!/bin/sh\nfor a in "$@"; do [ "$a" = write-tree ] && sleep ${ms / 1000}; done\nexec ${real} "$@"\n`, { mode: 0o755 });
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}:${path}`;
+  return () => { process.env.PATH = path; };
+}
+
+test('on a busy machine a switch back still removes the file the replaced continuation deleted', async () => {
+  const h = await harness();
+  try {
+    await writeFile(join(h.ws, 'old.txt'), 'to be removed\n');
+    h.git('add', 'old.txt'); h.git('-c', 'user.name=Synthetic', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'old');
+    await h.turn('u0');
+    // Only shell commands change files: no per-file copy can stand in.
+    await h.turn('u1', [], async () => { await writeFile(join(h.ws, 'a.txt'), 'changed by a command\n'); await rm(join(h.ws, 'old.txt')); });
+    await h.turn('u2');
+    const rewound = await h.command({ action: 'rewind', entry: 'u1', conversation: true, files: true });
+    assert.deepEqual([rewound.outcome, rewound.restored, rewound.errors], ['done', 2, 0]);
+    assert.equal(await h.read('old.txt'), 'to be removed\n');
+    const fast = await slowGit(dirname(h.ws), 2500);
+    let switched;
+    try { switched = await h.command({ action: 'switch', marker: h.markers().at(-1).id, files: true }); } finally { fast(); }
+    assert.deepEqual([switched.outcome, switched.restored, switched.errors], ['done', 2, 0]);
+    assert.equal(await h.read('a.txt'), 'changed by a command\n');
+    await assert.rejects(h.read('old.txt'), { code: 'ENOENT' }, 'the deleted file is gone again');
+  } finally { await h.close(); }
+});
+
+test('a file the snapshot skipped and no copy has is counted as not restored', async () => {
+  const h = await harness();
+  try {
+    await h.turn('u0');
+    // Over the snapshot's per-file limit when u1 starts, so its start tree has no copy.
+    await writeFile(join(h.ws, 'big.bin'), Buffer.alloc(21 * 1024 * 1024, 7));
+    await h.turn('u1', [], async () => { await writeFile(join(h.ws, 'big.bin'), 'small now\n'); });
+    const done = await h.command({ action: 'rewind', entry: 'u1', conversation: false, files: true });
+    assert.deepEqual([done.outcome, done.restored, done.errors], ['done', 0, 1]);
+    assert.equal(await h.read('big.bin'), 'small now\n');
+  } finally { await h.close(); }
+});
+
+test('a run without a snapshot since the chosen message is counted, not reported as a complete restore', async () => {
+  const h = await harness();
+  try {
+    await h.turn('u1', [], async () => { await writeFile(join(h.ws, 'a.txt'), 'changed by a command\n'); });
+    // The next run's boundaries ran out of time: no tree says what it changed.
+    h.add({ id: 'u2', type: 'message', message: { role: 'user', content: [{ type: 'text', text: 'u2' }] } });
+    for (const phase of ['start', 'end']) h.add({ type: 'custom', customType: 'turn-snapshot', data: { version: 1, userEntryId: 'u2', phase, tree: null, reason: 'time-budget', store: 'session', root: null, cwd: h.ws, timestamp: new Date().toISOString(), skipped: { count: 0, paths: [], truncated: false }, ...(phase === 'end' ? { outcome: 'completed' } : {}) } });
+    h.add({ id: 'u2-reply', type: 'message', message: { role: 'assistant', content: [{ type: 'text', text: 'done' }] } });
+    const done = await h.command({ action: 'rewind', entry: 'u1', conversation: false, files: true });
+    assert.deepEqual([done.outcome, done.restored, done.errors], ['done', 1, 1]);
+    assert.equal(await h.read('a.txt'), 'initial\n');
+  } finally { await h.close(); }
+});
+
+test('a skipped file a copy restores counts as restored when the conversation runs through a linked folder', async () => {
+  const h = await harness({ linked: true });
+  try {
+    await h.turn('u0');
+    const big = Buffer.alloc(21 * 1024 * 1024, 7);
+    await writeFile(join(h.ws, 'big.bin'), big);
+    await h.turn('u1', [['big.bin', 'small now\n']]);
+    const done = await h.command({ action: 'rewind', entry: 'u1', conversation: false, files: true });
+    assert.deepEqual([done.outcome, done.restored, done.errors], ['done', 1, 0]);
+    assert.ok((await readFile(join(h.ws, 'big.bin'))).equals(big));
   } finally { await h.close(); }
 });

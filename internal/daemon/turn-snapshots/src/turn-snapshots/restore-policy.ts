@@ -20,12 +20,22 @@ export interface RestoreOptions {
   storeId: string;
   sessionFile?: string | null;
   labelPrefix?: string;
+  /** Wall-clock budget for the undo point; see UNDO_TIME_BUDGET_MS. */
+  undoTimeBudgetMs?: number;
 }
+// A person waits for their own restore, and without an undo point nothing
+// comes back from the snapshot at all; the recorder's per-turn budget, sized
+// so a turn boundary never holds up the agent, is easily spent on a busy
+// machine. The host's own request deadline still bounds the wait.
+export const UNDO_TIME_BUDGET_MS = 15_000;
 export interface RestoreResult {
   covered: Set<string>;
   changed: string[];
   errors: PathError[];
   undo: UndoPoint | null;
+  // Absolute paths the target snapshot skipped: it has no copy of them, so
+  // the caller's own copies must answer for each or report it as an error.
+  deferred: string[];
 }
 const isNotFound = (e: unknown) => (e as NodeJS.ErrnoException)?.code === 'ENOENT';
 const resolveTracking = (cwd: string, path: string) => isAbsolute(path) ? path : resolve(cwd, path);
@@ -117,29 +127,33 @@ export async function restoreWithUndo(options: RestoreOptions, target: TurnSnaps
   try {
     return await restoreFromSnapshot(options, target, typeof pathsOrFind === 'function' ? await pathsOrFind() : pathsOrFind);
   } catch (e) {
-    return { covered: new Set(), changed: [], errors: [{ path: target.root ?? target.cwd, error: e instanceof Error ? e.message : String(e) }], undo: null };
+    return { covered: new Set(), changed: [], errors: [{ path: target.root ?? target.cwd, error: e instanceof Error ? e.message : String(e) }], undo: null, deferred: [] };
   }
 }
-async function restoreFromSnapshot({ agentDir: dir, storeId, sessionFile = null, labelPrefix = 'rewind' }: RestoreOptions, target: TurnSnapshotRecord, all: string[]): Promise<RestoreResult> {
+async function restoreFromSnapshot({ agentDir: dir, storeId, sessionFile = null, labelPrefix = 'rewind', undoTimeBudgetMs = UNDO_TIME_BUDGET_MS }: RestoreOptions, target: TurnSnapshotRecord, all: string[]): Promise<RestoreResult> {
   const m = await snapshotsModule();
   if (!target.root || !target.tree) throw new Error('target has no snapshot tree');
   // Skipped target paths belong to the per-file fallback, not this tree.
   const inTarget = skippedBy(target.skipped);
   let paths = all.filter((p) => !inTarget(p));
+  // An ignored file is never restored, so its missing copy is no error.
+  const skippedHere = all.filter(inTarget);
+  const skippedIgnored = skippedHere.length ? await checkIgnore(target.root, skippedHere) : null;
+  const deferred = [...absoluteUnder(target.root, skippedHere.filter((p) => !skippedIgnored?.has(p)))];
   const ignored = await checkIgnore(target.root, paths);
   const unanswered = ignored ? [] : paths;
   paths = ignored ? paths.filter((p) => !ignored.has(p)) : [];
-  if (!paths.length) return { covered: new Set(), changed: [], errors: unanswered.map((p) => ({ path: p, error: 'Git could not tell whether the file is ignored' })), undo: null };
-  const now = await m.snapshotNow({ agentDir: dir, storeId, cwd: target.cwd, sessionFile, labelPrefix });
+  if (!paths.length) return { covered: new Set(), changed: [], errors: unanswered.map((p) => ({ path: p, error: 'Git could not tell whether the file is ignored' })), undo: null, deferred };
+  const now = await m.snapshotNow({ agentDir: dir, storeId, cwd: target.cwd, sessionFile, labelPrefix, limits: { timeBudgetMs: undoTimeBudgetMs } });
   // A truncated skip list cannot prove which paths have a usable undo copy.
-  if (!now.tree || now.root !== target.root || now.skipped?.truncated) return { covered: new Set(), changed: [], errors: paths.map((p) => ({ path: p, error: `no undo point (${now.reason ?? (now.skipped?.truncated ? 'too many skipped files' : 'different repository')})` })), undo: null };
+  if (!now.tree || now.root !== target.root || now.skipped?.truncated) return { covered: new Set(), changed: [], errors: paths.map((p) => ({ path: p, error: `no undo point (${now.reason ?? (now.skipped?.truncated ? 'too many skipped files' : 'different repository')})` })), undo: null, deferred };
   const inUndo = skippedBy(now.skipped);
   const held = await inTree(dir, storeId, now.tree, target.root, paths);
   const unsaved = paths.filter((p) => inUndo(p) || !held(p));
   paths = paths.filter((p) => !inUndo(p) && held(p));
   const result = await m.restorePaths(dir, target, paths);
   const changed = rootRelative(target.root, result.changedFiles);
-  return { covered: absoluteUnder(target.root, paths), changed, errors: [...unanswered.map((p) => ({ path: p, error: 'Git could not tell whether the file is ignored' })), ...result.errors, ...unsaved.map((p) => ({ path: p, error: 'not in the undo point' }))], undo: { store: storeId, tree: now.tree, root: now.root, cwd: target.cwd, timestamp: now.startedAt, skipped: now.skipped, paths: changed } };
+  return { covered: absoluteUnder(target.root, paths), changed, errors: [...unanswered.map((p) => ({ path: p, error: 'Git could not tell whether the file is ignored' })), ...result.errors, ...unsaved.map((p) => ({ path: p, error: 'not in the undo point' }))], undo: { store: storeId, tree: now.tree, root: now.root, cwd: target.cwd, timestamp: now.startedAt, skipped: now.skipped, paths: changed }, deferred };
 }
 // A missing disk path needs no backup; any other path must occur in the tree.
 async function inTree(dir: string, storeId: string, tree: string, root: string, paths: string[]): Promise<(path: string) => boolean> {

@@ -53,10 +53,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { scopeFiles, restoreWithUndo } from './turn-snapshots/src/turn-snapshots/restore-policy.ts';
 export { checkIgnore, ignoredFiles, notARepository } from './turn-snapshots/src/turn-snapshots/restore-policy.ts';
 import { createReadStream, readFileSync } from 'node:fs';
-import { chmod, copyFile, lstat, mkdir, rename, stat, unlink } from 'node:fs/promises';
+import { chmod, copyFile, lstat, mkdir, realpath, rename, stat, unlink } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 export const CHECKPOINT = 'oh-rewind-checkpoint';
 export const MARKER = 'oh-rewind';
@@ -354,17 +354,37 @@ const undoRecord = (u) => ({ version: 1, userEntryId: 'oh-rewind', phase: 'start
 export async function restoreSnapshot(dir, ctx, storeId, target, pathsOrFind) {
   return restoreWithUndo({ agentDir: dir, storeId, sessionFile: ctx.sessionManager.getSessionFile?.() ?? null, labelPrefix: 'oh-rewind' }, target, pathsOrFind);
 }
-// The paths the agent's runs changed from the first run in `records` on.
-async function changedSince(dir, records, userEntryId) {
+// The paths the agent's runs changed from the first run in `records` on. A
+// run without a usable snapshot (one that ran out of time on a busy machine,
+// or ended in another repository) may have changed more: `gaps` says so, and
+// the restore counts it as an error instead of reporting a complete return.
+async function changedSince(dir, records, userEntryId, gaps) {
   const m = await snapshotsModule();
-  return (await m.pathsChangedSince(dir, records, userEntryId)).paths;
+  const changed = await m.pathsChangedSince(dir, records, userEntryId);
+  if (changed.incomplete) gaps.incomplete = true;
+  return changed.paths;
 }
+const gapErrors = (gaps, cwd) => gaps.incomplete ? [{ path: cwd, error: 'a run has no snapshot; what it changed may remain' }] : [];
 const snapshotRecords = async (entries) => (await snapshotsModule()).turnSnapshotsFromEntries(entries);
 // Back to the undo point for what a restore changed, best effort.
 async function returnTo(dir, undo) {
   if (!undo?.paths.length) return;
   const m = await snapshotsModule();
   await m.restorePaths(dir, undoRecord(undo), undo.paths).catch(() => {});
+}
+
+// Files the snapshot skipped, which only the per-file copies could return:
+// one no copy answers for stays as it is, and the person is told so. A copy
+// answers whether it restored the file or already reported why not. The
+// snapshot names files under Git's own (resolved) root, a copy under the
+// conversation's folder, so both are compared by their real folder.
+const place = async (file) => { try { return join(await realpath(dirname(file)), basename(file)); } catch { return file; } };
+async function unanswered(snap, cwd, answeredPaths) {
+  if (!snap?.deferred.length) return [];
+  const answered = new Set(await Promise.all(answeredPaths.map((p) => place(resolveTracking(cwd, p)))));
+  const left = [];
+  for (const f of snap.deferred) if (!answered.has(await place(f))) left.push({ path: f, error: 'the snapshot skipped this file and no copy has it' });
+  return left;
 }
 
 const report = (ctx, outcome, extra = {}) => {
@@ -446,7 +466,8 @@ export default function (pi) {
       const scoped = checkpoint ? await fallbackScope(s.history.paths(), cwd, later) : { scope: new Set(), errors: [] };
       // Every file the agent's runs changed from this message on, back to
       // the message's start snapshot, with an undo point.
-      if (start) snap = await restoreSnapshot(dir, ctx, s.storeId, start, async () => changedSince(dir, await snapshotRecords(branch), entry.id));
+      const gaps = {};
+      if (start) snap = await restoreSnapshot(dir, ctx, s.storeId, start, async () => changedSince(dir, await snapshotRecords(branch), entry.id, gaps));
       // The files as the agent left them, so this continuation can be
       // returned to with its files, or a files-only restore undone.
       // A file that cannot be copied now is left as it is.
@@ -457,8 +478,9 @@ export default function (pi) {
       const tracked = checkpoint ? s.history.paths().filter(uncovered) : [];
       before = await captureAll(tracked, cwd, dir, s.storeId);
       const { scope } = scoped;
-      restore = checkpoint ? await restoreVersions(checkpointVersions(s.history, checkpoint).filter(([p]) => scope.has(p) && before.files[p]), cwd, dir) : { changed: [], errors: [] };
-      restore.errors.push(...before.errors.filter((e) => scope.has(e.path)), ...scoped.errors.filter((e) => uncovered(e.path)));
+      const versions = checkpoint ? checkpointVersions(s.history, checkpoint).filter(([p]) => scope.has(p)) : [];
+      restore = await restoreVersions(versions.filter(([p]) => before.files[p]), cwd, dir);
+      restore.errors.push(...before.errors.filter((e) => scope.has(e.path)), ...scoped.errors.filter((e) => uncovered(e.path)), ...await unanswered(snap, cwd, [...versions.map(([p]) => p), ...scoped.errors.map((e) => e.path)]), ...gapErrors(gaps, cwd));
     }
     const data = { version: VERSION, action: args.conversation ? 'rewind' : 'files', at: entry.id, ...counts(later), cwd: checkpoint?.cwd ?? ctx.cwd, files: restore ? restoredFiles(restore, snap) : null, ...(before ? { before: before.files } : {}), ...(snap?.undo ? { snapshot: snap.undo } : {}) };
     if (args.conversation) {
@@ -509,13 +531,14 @@ export default function (pi) {
       // Decided before a snapshot writes anything, as in a rewind.
       const sinceMarker = branch.slice(branch.findIndex((e) => e.id === marker.id) + 1);
       const scoped = await fallbackScope([...new Set([...Object.keys(marker.data.before), ...trackedSince(branch, marker.id).keys()])], cwd, sinceMarker);
+      const gaps = {};
       if (point) {
         // Back to the files as the replaced continuation left them: what the
         // rewind changed, and what this branch's runs have changed since.
         snap = await restoreSnapshot(dir, ctx, s.storeId, undoRecord(point), async () => {
           const after = await snapshotRecords(sinceMarker);
           const first = after.find((r) => r.phase === 'start');
-          const since = first ? await changedSince(dir, after, first.userEntryId) : [];
+          const since = first ? await changedSince(dir, after, first.userEntryId, gaps) : [];
           return [...new Set([...point.paths, ...since])].sort();
         });
       }
@@ -529,8 +552,9 @@ export default function (pi) {
       // touched stays.
       const own = Array.isArray(marker.data.files?.paths) ? marker.data.files.paths.filter((p) => typeof p === 'string') : [];
       const scope = new Set([...scoped.scope, ...own]);
-      restore = await restoreVersions([...versions].filter(([p]) => scope.has(p) && keep(p) && before.files[p]), cwd, dir);
-      restore.errors.push(...before.errors.filter((e) => scope.has(e.path)), ...scoped.errors.filter((e) => keep(e.path) && !scope.has(e.path)));
+      const returned = [...versions].filter(([p]) => scope.has(p) && keep(p));
+      restore = await restoreVersions(returned.filter(([p]) => before.files[p]), cwd, dir);
+      restore.errors.push(...before.errors.filter((e) => scope.has(e.path)), ...scoped.errors.filter((e) => keep(e.path) && !scope.has(e.path)), ...await unanswered(snap, cwd, [...returned.map(([p]) => p), ...scoped.errors.map((e) => e.path)]), ...gapErrors(gaps, cwd));
     }
     const result = await ctx.navigateTree(target.id);
     if (result.cancelled) {
@@ -564,7 +588,7 @@ export default function (pi) {
     // The files as they are now, for the same reason.
     const before = await captureAll(versions.map(([p]) => p), cwd, dir, s.storeId);
     const restore = await restoreVersions(versions.filter(([p]) => before.files[p]), cwd, dir);
-    restore.errors.push(...before.errors);
+    restore.errors.push(...before.errors, ...await unanswered(snap, cwd, versions.map(([p]) => p)));
     const files = restoredFiles(restore, snap);
     pi.appendEntry(MARKER, { version: VERSION, action: 'undo', of: marker.id, cwd, files, before: before.files, ...(snap?.undo ? { snapshot: snap.undo } : {}) });
     if (files.restored) pi.sendMessage({ customType: NOTE, content: undoNote(files.restored), display: false }, { triggerTurn: false });

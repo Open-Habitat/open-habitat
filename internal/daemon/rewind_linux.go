@@ -1322,7 +1322,7 @@ func (c *ConversationController) rewind(w http.ResponseWriter, r *http.Request, 
 		snapshotError(w, 503, "control_uncertain")
 		return
 	}
-	log.Info("conversation_rewind", "outcome", "done", "action", body.Action, "agent_id", "pi:"+id)
+	log.Info("conversation_rewind", "outcome", "done", "action", body.Action, "agent_id", "pi:"+id, "restored", note.Restored, "file_errors", note.Errors)
 	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "action": body.Action, "state": "done", "restored": note.Restored, "file_errors": note.Errors})
 }
 

@@ -301,7 +301,7 @@ func TestTurnSnapshotsThroughPinnedPi(t *testing.T) {
 	}
 
 	// Conversation and files back to before the script.
-	if w := post(`{"action":"rewind","entry_key":"` + keys[0] + `","conversation":true,"files":true}`); w.Code != 200 || !strings.Contains(w.Body.String(), `"restored":4`) {
+	if w := post(`{"action":"rewind","entry_key":"` + keys[0] + `","conversation":true,"files":true}`); w.Code != 200 || !strings.Contains(w.Body.String(), `"restored":4`) || !strings.Contains(w.Body.String(), `"file_errors":0`) {
 		t.Fatalf("rewind: %d %s", w.Code, w.Body.String())
 	}
 	original := func(when string) {
@@ -317,7 +317,7 @@ func TestTurnSnapshotsThroughPinnedPi(t *testing.T) {
 		t.Fatalf("marker %+v", marker.Rewind)
 	}
 	// Back to the replaced continuation, with its files.
-	if w := post(`{"action":"switch","marker_key":"` + marker.Key + `","files":true}`); w.Code != 200 {
+	if w := post(`{"action":"switch","marker_key":"` + marker.Key + `","files":true}`); w.Code != 200 || !strings.Contains(w.Body.String(), `"file_errors":0`) {
 		t.Fatalf("switch: %d %s", w.Code, w.Body.String())
 	}
 	changed := func(when string) {
@@ -329,7 +329,7 @@ func TestTurnSnapshotsThroughPinnedPi(t *testing.T) {
 	changed("after switch")
 
 	// Files only, then undone.
-	if w := post(`{"action":"rewind","entry_key":"` + keys[0] + `","conversation":false,"files":true}`); w.Code != 200 {
+	if w := post(`{"action":"rewind","entry_key":"` + keys[0] + `","conversation":false,"files":true}`); w.Code != 200 || !strings.Contains(w.Body.String(), `"file_errors":0`) {
 		t.Fatalf("files only: %d %s", w.Code, w.Body.String())
 	}
 	original("after files-only restore")
@@ -338,7 +338,7 @@ func TestTurnSnapshotsThroughPinnedPi(t *testing.T) {
 	if filesMarker.Rewind == nil || filesMarker.Rewind.Action != "files" {
 		t.Fatalf("files marker %+v", filesMarker)
 	}
-	if w := post(`{"action":"undo","marker_key":"` + filesMarker.Key + `"}`); w.Code != 200 {
+	if w := post(`{"action":"undo","marker_key":"` + filesMarker.Key + `"}`); w.Code != 200 || !strings.Contains(w.Body.String(), `"file_errors":0`) {
 		t.Fatalf("undo: %d %s", w.Code, w.Body.String())
 	}
 	changed("after undo")
