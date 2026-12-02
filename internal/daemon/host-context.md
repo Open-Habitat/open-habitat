@@ -150,11 +150,13 @@ KEY=$(cat /proc/sys/kernel/random/uuid); echo "key $KEY"
 printf '%s\n' 'Message text' | open-habitat agent message create --conversation pi:UUID --delivery follow-up --idempotency-key "$KEY" --text-file - --json
 ```
 
-`follow-up` waits for its turn and starts one when none runs; `steer`
-interrupts the person's own direction there, so only when they asked for
-that. After no reply or `message_not_admitted`, the same command with that
-key and text is safe: it answers with the message's `outcome` and never sends
-it twice. Habitat shows
+`follow-up` waits for its turn and starts one when none runs, starting a
+stopped conversation's Pi for it (`state: held`); `steer` interrupts the
+person's own direction there, so only when they asked for that. A
+`start_problem` in the result means that start failed and the message waits
+undelivered. After no reply or a refusal (it says what to change; nothing
+was sent), the same command with that key and text is safe: it answers with
+the message's `outcome` and never sends it twice. Habitat shows
 the message where you sent it and in the other conversation, marked as yours,
 never as the person's, so you need not say "I sent a message to …" or repeat
 its text: mention it only as far as the person needs, for example that it

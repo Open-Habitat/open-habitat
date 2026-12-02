@@ -335,6 +335,26 @@ func conversationRefusal(code string) error {
 	return &cliError{code: code, message: message, exit: 1}
 }
 
+// messageRefusal words the definite refusals of message create: in each of
+// them nothing was sent and the key is unspent, so the same command may be
+// run again once what it names has changed.
+func messageRefusal(code string) error {
+	message := ""
+	switch code {
+	case "message_not_admitted":
+		message = "the conversation could not take the message now (its turn ended for a steer, a send while it works, Pi stopping or still busy starting); nothing was sent and the key is unspent: read conversation show, then run the command again with the same key and text, or with another --delivery"
+	case "undelivered_messages":
+		message = "the conversation holds earlier messages that are not delivered yet (its Pi is starting, could not start, or is compacting), and a message from an agent is never joined with them; nothing was sent and the key is unspent. If its Pi was stopped or had failed to start, this attempt tried to start it again; conversation show says whether it runs (state, start_problem, held, held_others). Once those messages have gone to Pi, run the command again with the same key and text; --delivery follow-up queues behind their turn"
+	case "conversation_archived":
+		message = "the conversation is archived, so it takes no messages; nothing was sent and the key is unspent. Restore it first if the person wants it used again (archive show, then conversation update --archived false), then run the command again with the same key and text"
+	case "read_only_history":
+		message = "the conversation has no Pi that Habitat may start (it was not started in Habitat, or its workspace is gone or moved), so nothing can be delivered to it; nothing was sent and the key is unspent. Read conversation list and workspace list; a retry will not help until that changes"
+	default:
+		return nil
+	}
+	return &cliError{code: code, message: message, exit: 1}
+}
+
 // launchContext is the daemon-launched Pi's own context from the
 // environment, or nil when any part is missing or malformed.
 func launchContext() map[string]string {

@@ -1037,7 +1037,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	}
 	if s == nil {
 		c.mu.Unlock()
-		if kind == "send" {
+		if kind == "send" || agent != nil && kind == "follow_up" {
 			// Definitely not held: terminal history and unknown IDs are not controllable.
 			snapshotError(w, 409, "read_only_history")
 		} else {
@@ -1124,9 +1124,13 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	// Held messages form one native prompt: admit a new message only if the
 	// combined attachment and expanded-text budget still fits, preserving the
 	// previous held messages when it does not.
+	// An agent's message is never joined with them (below), so its budget
+	// is its own.
 	texts := make([]string, 0, len(s.held)+1)
-	for _, h := range s.held {
-		texts = append(texts, h.text)
+	if agent == nil {
+		for _, h := range s.held {
+			texts = append(texts, h.text)
+		}
 	}
 	texts = append(texts, body.Message)
 	if expanded, _, err := promptAttachments(c.home, strings.Join(texts, "\n\n"), false); err != nil || len(expanded) > 65536 {
@@ -1166,13 +1170,35 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	// An agent's message is never joined with another held message, in
 	// either order (heldHasAgentMessage).
 	if kind == "send" && len(s.held) > 0 && (agent != nil || heldHasAgentMessage(s.held)) {
+		// The held messages wait for a start that failed or that someone
+		// stopped: an agent's message tries it again, as a person's send
+		// would, so that what waits is delivered and a follow-up asked again
+		// (sendAgentMessage) can queue behind its turn.
+		// Once for a request: a start that fails again is its answer.
+		retry := agent != nil && !agent.startRetried && archiveState == "active" && !c.closed && c.runtime != nil && (s.state == "start_failed" || s.state == "stopped") && !liveChild(s) && !s.waking && !s.compacting
+		if retry {
+			agent.startRetried = true
+			s.state, s.startProblem, s.lazy = "starting", "", true
+			if c.journal != nil {
+				c.journal.appendInvalidation("pi:" + s.id)
+			}
+		}
+		if agent != nil {
+			agent.refusal = "undelivered_messages"
+		}
 		c.mu.Unlock()
+		if retry {
+			go c.startHeld(s)
+		}
 		snapshotError(w, 409, "control_uncertain")
 		return
 	}
 	// A plain send to a conversation whose Pi is not running (yet) is held by
 	// the daemon and starts Pi if nothing is starting it already. Pi refuses
 	// a prompt while it compacts, so a send then is held until it is done.
+	if agent != nil && archiveState == "archived" {
+		agent.refusal = "conversation_archived"
+	}
 	if kind == "send" && (notRunning(s) || s.waking || s.compacting) {
 		if archiveState != "active" {
 			c.mu.Unlock()

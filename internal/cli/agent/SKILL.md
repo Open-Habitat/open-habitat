@@ -270,7 +270,9 @@ and pending question. Sessions started in a terminal can be read through
       KEY=$(cat /proc/sys/kernel/random/uuid); echo "key $KEY"
       printf '%s\n' 'Text' | open-habitat agent message create --conversation pi:UUID --delivery follow-up --idempotency-key "$KEY" --text-file - --json
 
-  After no reply or `message_not_admitted` (nothing sent), run it again with
+  After no reply or a refusal (`message_not_admitted`, `undelivered_messages`,
+  `conversation_archived`, `read_only_history`: nothing sent, key unspent, and
+  the error says what must change first), run it again with
   that key and the same text: a message already taken answers with its
   `outcome` (`accepted` means Pi took it, into its queue for a follow-up)
   and is not sent twice; other text under the key is `idempotency_conflict`. To attach a file, register it with `attachment create` and put the
@@ -285,13 +287,17 @@ and pending question. Sessions started in a terminal can be read through
   `message_id`, `to`, `title`, `conversation_url`, `message_url`,
   `delivery`, `state`, `text` and `quote`); the browser draws the message
   from it, so print it unfiltered, and the block makes your own "I sent …"
-  sentence unnecessary. A conversation whose Pi is starting for a held
-  message refuses another one (`message_not_admitted`) until it runs.
-  `state: held` means the receiver's Pi was not running: the daemon keeps
-  the message and starts Pi for it. If that start fails the message stays
-  held, never dropped: the same command with the same key then answers
+  sentence unnecessary. `state: held` means the receiver's Pi was not
+  running (stopped, or never started): the daemon keeps the message and
+  starts Pi for it. If that start fails the message stays held, never
+  dropped: the reply, and the same command with the same key later, carry
   `outcome: held` with a `start_problem`, and it is delivered when a start
-  succeeds (`conversation resume` on the receiver, or the person's retry).
+  succeeds (`conversation resume` on the receiver, another agent message
+  to it, or the person's retry). While messages wait for Pi like that, a
+  `send` is refused with `undelivered_messages`, because an agent's message
+  is never joined with them; the attempt starts Pi again if nothing was
+  starting it, and a `follow-up` waits for that start and queues behind
+  their turn.
   A held message lives only as long as the daemon; after a restart its
   outcome is unknown, so check before sending it again under a new key.
 - `queue show|delete` (`delete --held` for messages the daemon still holds),

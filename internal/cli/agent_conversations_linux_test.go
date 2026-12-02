@@ -289,6 +289,20 @@ func TestAgentMessageRefusalAndReplayGuidance(t *testing.T) {
 	if !errors.As(err, &cli) || cli.code != "message_not_admitted" || !strings.Contains(cli.message, "nothing was sent") || !strings.Contains(cli.message, "same key and text") || strings.Contains(cli.message, "do not replay") {
 		t.Fatalf("refusal = %#v", err)
 	}
+	// Each named refusal says that nothing was sent and what must change;
+	// none reads as an uncertain write that must not be repeated.
+	for code, names := range map[string]string{"undelivered_messages": "not delivered yet", "conversation_archived": "archived", "read_only_history": "no Pi that Habitat may start"} {
+		for _, action := range []string{"send", "follow_up"} {
+			err := agentResponseError("POST", daemon.AgentConversationsPath+"/00000000-0000-4000-8000-000000000001/"+action, 409, code)
+			if !errors.As(err, &cli) || cli.code != code || !strings.Contains(cli.message, "nothing was sent") || !strings.Contains(cli.message, names) || strings.Contains(cli.message, "do not replay") {
+				t.Fatalf("%s on %s = %#v", code, action, err)
+			}
+		}
+	}
+	// On delete the same code keeps its own wording.
+	if err := agentResponseError("POST", daemon.AgentConversationsPath+"/00000000-0000-4000-8000-000000000001/close", 409, "undelivered_messages"); !errors.As(err, &cli) || !strings.Contains(cli.message, "nothing was deleted") {
+		t.Fatalf("undelivered_messages on delete = %#v", err)
+	}
 	reply := json.RawMessage(`{"schema_version":1,"kind":"agent_message_sent","command_id":"00000000-0000-4000-8000-000000000002","outcome":"accepted"}`)
 	out, err := runConversationRequest(conversationRequest{method: "POST", path: daemon.AgentConversationsPath + "/00000000-0000-4000-8000-000000000001/follow_up"}, func(string, string, []byte) (json.RawMessage, error) { return reply, nil })
 	if err != nil {

@@ -46,6 +46,12 @@ type agentMessage struct {
 	text     string // the agent's own text, without the block
 	marked   bool
 	replay   *agentReplay // set instead of marked when the key was spent
+	// refusal names why admission refused, when the reason is one the sender
+	// can act on; the route answers with it in place of message_not_admitted.
+	refusal string
+	// startRetried says this request has already tried the receiver's failed
+	// start again (admitMessage), so that it does so at most once.
+	startRetried bool
 
 	// The receiver's history read before admission (agentMessageInHistory).
 	history     agentblock.Block
@@ -565,6 +571,11 @@ func (r *agentReply) WriteHeader(status int) {
 // refused only came a moment early, so the route waits for that to settle and
 // asks again before answering. A send would find the turn running then and
 // be refused all the same.
+//
+// A receiver whose Pi is not running is started for the message, which is
+// held meanwhile. The route waits for that start too, so a start that fails
+// is in the first reply (outcome held, start_problem) and "held" is not read
+// as "on its way".
 func (c *ConversationController) sendAgentMessage(w http.ResponseWriter, r *http.Request, id, kind string) {
 	delivery := map[string]string{"send": "send", "steer": "steer", "follow_up": "follow-up"}[kind]
 	raw, err := io.ReadAll(io.LimitReader(r.Body, 66001))
@@ -575,13 +586,22 @@ func (c *ConversationController) sendAgentMessage(w http.ResponseWriter, r *http
 	var mark *agentMessage
 	var rec *agentReply
 	deadline := time.Now().Add(agentAdmissionWait)
+	retried := false
 	for {
 		attempt := r.Clone(r.Context())
 		attempt.Body = io.NopCloser(bytes.NewReader(raw))
-		mark = &agentMessage{delivery: delivery}
+		mark = &agentMessage{delivery: delivery, startRetried: retried}
 		rec = &agentReply{header: http.Header{}}
 		c.admitMessage(rec, attempt, id, kind, false, mark)
-		if kind == "send" || rec.status != 409 || !bytes.Contains(rec.body.Bytes(), []byte(`"control_uncertain"`)) || !c.agentWaitSettled(id, deadline) {
+		// This attempt tried the receiver's start again: it is asked once
+		// more after that start, also when the start had settled before the
+		// first look at it.
+		started := mark.startRetried && !retried
+		retried = mark.startRetried
+		if kind == "send" || rec.status != 409 || !bytes.Contains(rec.body.Bytes(), []byte(`"control_uncertain"`)) {
+			break
+		}
+		if !c.agentWaitSettled(id, deadline) && !started {
 			break
 		}
 	}
@@ -593,8 +613,15 @@ func (c *ConversationController) sendAgentMessage(w http.ResponseWriter, r *http
 	if status == 409 && bytes.Contains(body, []byte(`"control_uncertain"`)) {
 		// Admission refuses before it writes or spends the key: a definite
 		// answer, named so the agent is not told its message may be on its way.
+		// The reason is named when the sender can act on it: messages that
+		// still wait for the receiver's Pi (undelivered_messages), or an
+		// archived receiver (conversation_archived).
+		code := "message_not_admitted"
+		if mark.refusal != "" {
+			code = mark.refusal
+		}
 		refused := &agentReply{header: http.Header{}}
-		snapshotError(refused, 409, "message_not_admitted")
+		snapshotError(refused, 409, code)
 		rec.header, body = refused.header, refused.body.Bytes()
 	}
 	commandID, state, quote := "", "", (*agentblock.Quote)(nil)
@@ -629,6 +656,13 @@ func (c *ConversationController) sendAgentMessage(w http.ResponseWriter, r *http
 			sent.Outcome = mark.replay.outcome
 			if sent.Outcome == "held" {
 				sent.StartProblem = startProblem
+			}
+		} else if state == "held" {
+			// Pi starts for this message. A start that fails at once would
+			// otherwise be learnt only from a repeat of the key, and the
+			// sender would take "held" for "on its way".
+			if problem := c.agentHeldStartProblem(id, commandID, deadline); problem != "" {
+				sent.Outcome, sent.StartProblem = "held", problem
 			}
 		}
 		if idPattern.MatchString(workspace) {
@@ -672,6 +706,27 @@ func (c *ConversationController) agentWaitSettled(id string, deadline time.Time)
 		}
 	}
 	return false
+}
+
+// agentHeldStartProblem waits, until deadline at most, for the start that a
+// just-held message asked for, and returns why it failed when it did and the
+// message still waits. It returns "" when Pi runs, when the start is still
+// under way at the deadline, or when the message is no longer held.
+func (c *ConversationController) agentHeldStartProblem(id, commandID string, deadline time.Time) string {
+	for {
+		c.mu.Lock()
+		s := c.sessions[id]
+		starting := s != nil && !c.closed && s.state == "starting"
+		problem := ""
+		if s != nil && s.state == "start_failed" && s.receipts[commandID] == "held" {
+			problem = s.startProblem
+		}
+		c.mu.Unlock()
+		if !starting || !time.Now().Before(deadline) {
+			return problem
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
 }
 
 // guestAgentMessage is an agent message as a participant of the owner's
