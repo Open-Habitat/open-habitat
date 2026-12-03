@@ -73,6 +73,7 @@ const fi = {
     action: {
       click: "Painoi",
       type: "Kirjoitti kenttään",
+      upload: "Liitti tiedostot",
       eval: "Suoritti skriptin sivulla",
     },
     coverage:
@@ -252,6 +253,7 @@ export const serverBrowserText = catalog(fi, {
     action: {
       click: "Pressed",
       type: "Typed into a field",
+      upload: "Attached files",
       eval: "Ran a script on the page",
     },
     coverage:

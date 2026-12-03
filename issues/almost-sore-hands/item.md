@@ -2,7 +2,7 @@
 created: 2026-12-03
 updated: 2026-12-03
 type: feature
-status: open
+status: testing
 priority: normal
 provenance: other
 originating_run: conductor

@@ -184,6 +184,7 @@ func TestBrowserActionsNative(t *testing.T) {
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
+	uploadFixture := newBrowserUploadFixture()
 	release := make(chan struct{})
 	requested := make(chan struct{}, 1)
 	clickRelease := make(chan struct{})
@@ -212,6 +213,8 @@ func TestBrowserActionsNative(t *testing.T) {
 			io.WriteString(w, listboxFixture)
 		case "/text-click":
 			io.WriteString(w, textClickFixture)
+		case "/upload", "/upload-frame", "/upload-churn", "/got":
+			uploadFixture.ServeHTTP(w, r)
 		case "/held":
 			requested <- struct{}{}
 			select {
@@ -232,6 +235,8 @@ func TestBrowserActionsNative(t *testing.T) {
 		}
 	}))
 	defer server.Close()
+	_, port, _ := net.SplitHostPort(server.Listener.Addr().String())
+	uploadFixture.cross = "http://localhost:" + port
 	run := func(a browserAction) map[string]any {
 		t.Helper()
 		a.timeout = 10 * time.Second
@@ -515,6 +520,7 @@ func TestBrowserActionsNative(t *testing.T) {
 	}
 	run(browserAction{verb: "goto", tab: tab, value: server.URL + "/text-click"})
 	testBrowserTextClicks(t, st, tab, run)
+	testBrowserUpload(t, st, tab, server.URL, uploadFixture, run)
 	// Closing must remain a recovery path when the renderer cannot evaluate
 	// metadata (for example a modal dialog left by a page action).
 	if _, err := executeBrowserAction(browserAction{verb: "eval", tab: tab, value: "alert('synthetic dialog')", timeout: time.Second}, st); err == nil {

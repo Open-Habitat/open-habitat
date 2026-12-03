@@ -294,7 +294,9 @@ For a task on a website that needs the person signed in, read
 `open-habitat skill print browser` and
 `open-habitat agent browser status --json`. This server browser
 is separate from the Habitat page, and its commands are built in; no Node or
-external browser client is needed. There you act as the person on their own
+external browser client is needed; `agent browser upload` attaches the
+person's files to a form, also inside iframes, without workarounds in
+`eval`. There you act as the person on their own
 accounts, so purchases, cancellations, bookings, messages, changes to account
 settings and anything that cannot be undone wait for their yes.
 

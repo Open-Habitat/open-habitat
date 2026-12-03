@@ -87,6 +87,7 @@ var helpSpecs = []helpSpec{
 	{"agent browser links", "Read loaded page links (bounded to 2000)", "agent browser links --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--timeout-seconds"}},
 	{"agent browser click", "Real mouse click on exactly one CSS or exact case-sensitive text match; refuses hidden or covered elements", "agent browser click --tab 0123456789ABCDEF0123456789ABCDEF --text Save --within dialog --json", []string{"--tab", "--selector", "--text", "--within", "--timeout-seconds", "--dry-run"}},
 	{"agent browser type", "Replace input/textarea value or contenteditable editing-host text from a UTF-8 file or stdin; never submits", "agent browser type --tab 0123456789ABCDEF0123456789ABCDEF --selector 'input[name=query]' --text-file query.txt --json", []string{"--tab", "--selector", "--text-file", "--timeout-seconds", "--dry-run"}},
+	{"agent browser upload", "Set local files on exactly one input[type=file] in the tab, iframes included; read as you, at most 32 files, 32 MiB each and 64 MiB in total; never submits", "agent browser upload --tab 0123456789ABCDEF0123456789ABCDEF --selector 'input[name=attachments]' --file receipt.pdf --file notes.txt --json", []string{"--tab", "--selector", "--file", "--timeout-seconds", "--dry-run"}},
 	{"agent browser screenshot", "Save a PNG in the default download directory; refuses existing names", "agent browser screenshot --tab 0123456789ABCDEF0123456789ABCDEF --name page.png --json", []string{"--tab", "--name", "--timeout-seconds", "--dry-run"}},
 	{"agent browser download", "Fetch original HTTP(S) response using Chrome credentials (64 MiB max), never print the PDF viewer", "agent browser download https://example.com/receipt.pdf --tab 0123456789ABCDEF0123456789ABCDEF --name receipt.pdf --json", []string{"--tab", "--name", "--timeout-seconds", "--dry-run"}},
 	{"agent browser tabs", "List page targets in the existing browser", "agent browser tabs --json", []string{"--timeout-seconds"}},
@@ -329,6 +330,9 @@ func commandHelp(args []string) (any, error) {
 					flag["description"] = "Unused filename (not a path), up to 200 bytes, in status.default_download_directory; never overwrites"
 				case "--selector":
 					flag["description"] = "CSS selector matching exactly one element; at most 4096 bytes; use this flag or a positional selector, not both"
+					if key == "agent browser upload" {
+						flag["description"] = "CSS selector matching exactly one enabled input[type=file] across the main document and all its iframes (cross-site included); at most 4096 bytes; positional or --selector, not both"
+					}
 				case "--text":
 					if key == "agent browser click" {
 						flag["description"] = "Exact case-sensitive accessible name or trimmed visible text of one visible enabled button/link (including button/link roles); main document only; at most 4096 bytes; mutually exclusive with positional/--selector; zero or multiple matches refuse with candidate diagnostics (exit 1)"
@@ -336,6 +340,8 @@ func commandHelp(args []string) (any, error) {
 				case "--within":
 					flag["description"] = "Only dialog is accepted, with --text: search the topmost visible open [role=dialog] or dialog[open]; no fallback to the page if absent"
 					flag["accepted_values"] = []string{"dialog"}
+				case "--file":
+					flag["description"] = "Repeatable path of one regular file you can read (relative to the current directory as in any shell command); symlinks are followed with your rights; directories, devices and FIFOs refuse; the file's name, type and bytes reach the page, never its path; at most 32 files, 32 MiB each and 64 MiB in total"
 				case "--text-file":
 					flag["description"] = "UTF-8 text file or - for stdin, at most 64 KiB; used verbatim including trailing newlines; never submits"
 				case "--timeout-seconds":
@@ -361,7 +367,7 @@ func commandHelp(args []string) (any, error) {
 	switch key {
 	case "agent browser goto", "agent browser download":
 		arguments = append(arguments, map[string]any{"name": "url", "required": true, "description": "Absolute HTTP(S) URL without embedded credentials; before or after flags"})
-	case "agent browser click", "agent browser type":
+	case "agent browser click", "agent browser type", "agent browser upload":
 		description := "Exactly one CSS selector, positional or --selector, not both; before or after flags"
 		if key == "agent browser click" {
 			description += "; mutually exclusive with --text"

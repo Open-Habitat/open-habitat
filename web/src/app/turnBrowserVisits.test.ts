@@ -152,6 +152,13 @@ describe("turnBrowserVisits", () => {
           "3",
           result("eval", { selector: "script-secret", value: "script-secret" }),
         ),
+        step(
+          "4",
+          result("upload", {
+            selector: "#attachments",
+            files: [{ name: "liite.pdf", type: "application/pdf", bytes: 3 }],
+          }),
+        ),
       ],
       "owner",
     );
@@ -164,15 +171,20 @@ describe("turnBrowserVisits", () => {
       },
     ]);
     expect(
-      visits?.detail?.actions.map(({ kind, selector }) => ({ kind, selector })),
+      visits?.detail?.actions.map(({ kind, selector, files }) => ({
+        kind,
+        selector,
+        files,
+      })),
     ).toEqual([
-      { kind: "type", selector: "input[name=query]" },
-      { kind: "eval", selector: undefined },
+      { kind: "type", selector: "input[name=query]", files: undefined },
+      { kind: "eval", selector: undefined, files: undefined },
+      { kind: "upload", selector: "#attachments", files: ["liite.pdf"] },
     ]);
     expect(visits?.summary).toMatchObject({
       pageCount: 0,
       downloadCount: 1,
-      actionCount: 2,
+      actionCount: 3,
     });
     expect(JSON.stringify(visits)).not.toContain("secret");
   });

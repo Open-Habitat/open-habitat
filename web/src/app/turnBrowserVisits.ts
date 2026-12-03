@@ -18,9 +18,11 @@ export type BrowserVisitDetail = {
   pages: (VisitPage & Timed)[];
   downloads: (Timed & { fileName: string; targetFolder: string })[];
   actions: (Timed & {
-    kind: "click" | "type" | "eval";
+    kind: "click" | "type" | "upload" | "eval";
     page?: VisitPage;
     selector?: string;
+    /** Names of the files an upload set on the page, never their paths. */
+    files?: string[];
   })[];
 };
 /** The person's help the turn asked for: `agent browser request`'s own
@@ -213,6 +215,7 @@ export function turnBrowserVisits(
           "goto",
           "click",
           "type",
+          "upload",
           "eval",
           "download",
           "text",
@@ -249,7 +252,19 @@ export function turnBrowserVisits(
           targetFolder: result.target_folder,
         });
       }
-      if (kind === "click" || kind === "type" || kind === "eval") {
+      if (
+        kind === "click" ||
+        kind === "type" ||
+        kind === "upload" ||
+        kind === "eval"
+      ) {
+        const files =
+          kind === "upload" && Array.isArray(result.files)
+            ? result.files.flatMap((f) => {
+                const name = object(f)?.name;
+                return typeof name === "string" ? [name] : [];
+              })
+            : [];
         detail.actions.push({
           ...timed,
           kind,
@@ -257,6 +272,7 @@ export function turnBrowserVisits(
           ...(kind !== "eval" && typeof result.selector === "string"
             ? { selector: result.selector }
             : {}),
+          ...(files.length ? { files } : {}),
         });
       }
     }

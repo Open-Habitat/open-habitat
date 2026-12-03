@@ -30,6 +30,9 @@ type browserCDP struct {
 	// Only the attached main frame matters when a click starts navigation.
 	clickFrame   string
 	clickLoading bool
+	// Non-nil while upload discovers out-of-process frames: the iframe
+	// sessions auto-attach reports, each the agent's as a child of its own.
+	frameSessions []string
 }
 
 var errBrowserCDPBusy = errors.New("another browser client is connected or disconnecting")
@@ -121,6 +124,18 @@ func (c *browserCDP) next() (map[string]json.RawMessage, error) {
 			}
 			if p.Name == "init" && c.loaders != nil && (len(c.loaders) < 256 || c.loaders[p.FrameID] != "") {
 				c.loaders[p.FrameID] = p.LoaderID
+			}
+		}
+		if method == "Target.attachedToTarget" && c.frameSessions != nil {
+			var p struct {
+				SessionID  string `json:"sessionId"`
+				TargetInfo struct {
+					Type string `json:"type"`
+				} `json:"targetInfo"`
+			}
+			json.Unmarshal(m["params"], &p)
+			if p.TargetInfo.Type == "iframe" && p.SessionID != "" && len(c.frameSessions) <= browserUploadMaxSessions {
+				c.frameSessions = append(c.frameSessions, p.SessionID)
 			}
 		}
 		if session == c.session && c.clickFrame != "" {

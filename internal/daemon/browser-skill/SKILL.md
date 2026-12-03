@@ -42,8 +42,8 @@ agent connection the browser allows.
 ## Working in it
 
 Everything is in the CLI: `open-habitat agent browser --help` lists the
-commands (`goto`, `text`, `links`, `click`, `type`, `screenshot`, `download`,
-`tabs`, `close`, `eval`) with an example of each, and each command's `--help`
+commands (`goto`, `text`, `links`, `click`, `type`, `upload`, `screenshot`,
+`download`, `tabs`, `close`, `eval`) with an example of each, and each command's `--help`
 gives its flags and limits. Nothing needs installing. Results come in the
 normal CLI envelope under `data.result`. Let that JSON reach your tool output
 as it is: Habitat builds the turn's record of browser visits from it.
@@ -66,7 +66,8 @@ the error, inspect or close it; otherwise check `tabs` for a tab left open.
 `goto` and `download` take one positional URL; `eval` takes one positional
 JavaScript expression. These arguments can come before or after flags, for
 example `eval --tab <id> 'document.title' --json`. `click` and `type` take one
-CSS selector either positionally or with `--selector`, never both:
+CSS selector either positionally or with `--selector`, never both (so does
+`upload`):
 `click 'button.save' --tab <id> --json`. `type` still takes its text only
 through `--text-file PATH` (or `--text-file -` for stdin), not positionally.
 
@@ -92,8 +93,23 @@ editing host, not just that descendant. The browser's native input path fires
 input events; supplied markup is text, never HTML. Empty text clears the host.
 It takes the text from a file or stdin verbatim, trailing newline included, so
 prepare a one-line value with `printf`. It refuses noneditable elements, password
-and file inputs, and input values the field would alter. `text`
+and file inputs (use `upload`), and input values the field would alter. `text`
 and `links` flag cut text or link counts as `truncated`, not shortened link labels.
+
+## Attaching a file to a form
+
+`upload --tab <id> --selector <css> --file <path> [--file <path>]...` sets
+files on one `input[type=file]`, as choosing them in a file dialog would, and
+does not submit. The selector is searched in the main document and every
+iframe, cross-site ones included, and has to match exactly one enabled file
+input in all of them together; several files need an input with `multiple`.
+A refusal (wrong element, several or no matches, directory, special file,
+unreadable or too large file) leaves the input as it was. The CLI reads the files with the person's rights, so
+the files are theirs to send in the same way as anything else you could send
+in their name: attach what the task calls for, not whatever lies near it. The
+page receives each file's name, type and bytes, never its path. The limits are
+in `upload --help`. Check what the form shows before submitting it, since a
+site may reject a type or a size it does not accept.
 
 ## Getting a file
 

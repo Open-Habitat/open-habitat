@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -52,7 +53,7 @@ func TestBrowserPositionalArguments(t *testing.T) {
 						t.Fatalf("text = %q", a.value)
 					}
 					named, err := parseBrowserAction(append(append([]string{verb}, flags...), "--selector", value))
-					if err != nil || named != a {
+					if err != nil || !reflect.DeepEqual(named, a) {
 						t.Fatalf("named differs: %+v, %v", named, err)
 					}
 				} else if a.value != value {

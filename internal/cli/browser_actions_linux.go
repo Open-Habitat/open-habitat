@@ -22,12 +22,13 @@ import (
 type browserAction struct {
 	verb, tab, value, selector, name string
 	text, within                     string
+	files                            []browserUploadFile
 	timeout                          time.Duration
 }
 
 func isBrowserAction(s string) bool {
 	switch s {
-	case "goto", "text", "links", "click", "type", "screenshot", "download", "tabs", "close", "eval":
+	case "goto", "text", "links", "click", "type", "upload", "screenshot", "download", "tabs", "close", "eval":
 		return true
 	}
 	return false
@@ -36,7 +37,7 @@ func isBrowserAction(s string) bool {
 func parseBrowserAction(args []string) (browserAction, error) {
 	a := browserAction{verb: args[0], timeout: browserCommandTimeout}
 	values := map[string]string{}
-	var positional []string
+	var positional, files []string
 	for i := 1; i < len(args); i++ {
 		flag := args[i]
 		if !strings.HasPrefix(flag, "--") {
@@ -46,7 +47,12 @@ func parseBrowserAction(args []string) (browserAction, error) {
 		if flag == "--dry-run" {
 			return a, &cliError{code: "dry_run_unsupported", message: "browser actions cannot be previewed without executing page code", exit: 1}
 		}
-		allowed := flag == "--timeout-seconds" || (flag == "--tab" && a.verb != "tabs") || (flag == "--name" && (a.verb == "download" || a.verb == "screenshot")) || (flag == "--selector" && (a.verb == "click" || a.verb == "type")) || (flag == "--text-file" && a.verb == "type") || ((flag == "--text" || flag == "--within") && a.verb == "click")
+		if flag == "--file" && a.verb == "upload" && i+1 < len(args) {
+			i++
+			files = append(files, args[i])
+			continue
+		}
+		allowed := flag == "--timeout-seconds" || (flag == "--tab" && a.verb != "tabs") || (flag == "--name" && (a.verb == "download" || a.verb == "screenshot")) || (flag == "--selector" && (a.verb == "click" || a.verb == "type" || a.verb == "upload")) || (flag == "--text-file" && a.verb == "type") || ((flag == "--text" || flag == "--within") && a.verb == "click")
 		if !allowed || i+1 == len(args) {
 			return a, usage("invalid browser argument " + flag + "; see agent browser " + a.verb + " --help")
 		}
@@ -89,7 +95,7 @@ func parseBrowserAction(args []string) (browserAction, error) {
 				return a, usage("expected an absolute http(s) URL without embedded credentials")
 			}
 		}
-	case "click", "type":
+	case "click", "type", "upload":
 		_, named := values["--selector"]
 		if len(positional) > 1 || (len(positional) > 0 && named) {
 			return a, usage(a.verb + " requires exactly one CSS selector: positional or --selector, not both")
@@ -115,12 +121,18 @@ func parseBrowserAction(args []string) (browserAction, error) {
 	if a.verb != "tabs" && a.verb != "goto" && a.tab == "" {
 		return a, usage("--tab is required; use the id returned by goto")
 	}
-	if (a.verb == "click" || a.verb == "type") && a.text == "" && (strings.TrimSpace(a.selector) == "" || len(a.selector) > 4096) {
+	if (a.verb == "click" || a.verb == "type" || a.verb == "upload") && a.text == "" && (strings.TrimSpace(a.selector) == "" || len(a.selector) > 4096) {
 		return a, usage("expected a nonempty CSS selector of at most 4096 bytes, positional or --selector")
 	}
 	if a.verb == "download" || a.verb == "screenshot" {
 		if a.name == "" || a.name == "." || a.name == ".." || filepath.Base(a.name) != a.name || strings.ContainsAny(a.name, "\x00\r\n") || len(a.name) > 200 {
 			return a, usage("--name is required: a filename, not a path (at most 200 bytes)")
+		}
+	}
+	if a.verb == "upload" {
+		var err error
+		if a.files, err = readBrowserUploadFiles(files); err != nil {
+			return a, err
 		}
 	}
 	if a.verb == "type" {
@@ -278,7 +290,7 @@ func runBrowserAction(c *browserCDP, a browserAction, downloads string) (any, er
 	}
 	c.session = attached.Session
 	result := map[string]any{"tab": tab, "browser_action": a.verb}
-	if a.verb == "click" || a.verb == "type" {
+	if a.verb == "click" || a.verb == "type" || a.verb == "upload" {
 		if a.text != "" {
 			result["text"] = a.text
 			if a.within != "" {
@@ -329,6 +341,17 @@ func runBrowserAction(c *browserCDP, a browserAction, downloads string) (any, er
 		}
 		result["closed"] = true
 		return result, nil
+	case "upload":
+		if err := c.loaded(); err != nil {
+			return nil, err
+		}
+		upload, err := c.upload(a)
+		if err != nil {
+			return nil, err
+		}
+		for key, value := range upload {
+			result[key] = value
+		}
 	case "download":
 		download, err := c.download(tab, a.value, downloads, a.name)
 		if err != nil {

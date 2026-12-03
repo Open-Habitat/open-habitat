@@ -297,7 +297,8 @@ function VisitDetail({
                 <time>{a.at !== undefined ? clock(a.at) : ""}</time>
                 <span className="sb-card-title">{txt.card.action[a.kind]}</span>
                 <code className="sb-card-path">
-                  {a.selector ??
+                  {a.files?.join(", ") ??
+                    a.selector ??
                     (a.page ? host(a.page.origin) + a.page.path : "")}
                 </code>
               </li>
