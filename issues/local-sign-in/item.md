@@ -43,3 +43,9 @@ made here.
 
 Start now: first a technical design of this stage (ADR, since the gateway
 holds sign-in authority), then the implementation.
+
+## Decisions
+
+### 2026-12-03T18:40:50Z · @jari
+
+(via conductor) Maintainer 3.12.2026 on ADR 0041: the go-webauthn dependency is fine; the ADR 0030 exception (root's link holder chooses the new owner account's name, the broker checks it) is natural. The 10-minute recent-passkey window for adding or revoking a passkey: explained, awaiting his answer.
