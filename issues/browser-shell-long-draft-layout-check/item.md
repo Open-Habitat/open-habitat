@@ -1,8 +1,8 @@
 ---
 created: 2026-11-21
-updated: 2026-12-02
+updated: 2026-12-03
 type: bug
-status: open
+status: cannot-reproduce
 priority: normal
 provenance: other
 source_ref: taskfleet:01m7zpqr1ee3f3x1f81qmcksbn/test-failure:long-draft-layout
@@ -11,6 +11,8 @@ originating_run_kind: spinoff
 lane: gate-flakes
 lane_seq: 4
 preparation: ready
+closed: 2026-12-03
+closed_by: taskfleet:01m8yptrxhy9gb53zq9g12w1q3
 ---
 
 # Browser-shell long-draft layout check fails on main
@@ -32,3 +34,9 @@ Observed on both unchanged main and the copy-on-select removal branch: timeout a
 ## Quick Test
 
 The reproduction should pass and a long draft should leave the conversation its intended share while the draft scrolls within the composer. Decide whether the layout or the test's expectation is wrong before changing either.
+
+## Resolution
+
+### 2026-12-03T19:45:20Z · @taskfleet:01m8yptrxhy9gb53zq9g12w1q3
+
+Passed 3/3 with the issue's command on 90d5c40d5 and the full spec 13/13; see result.md.
