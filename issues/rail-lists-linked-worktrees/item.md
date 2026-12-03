@@ -2,7 +2,7 @@
 created: 2026-12-03
 updated: 2026-12-03
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 originating_run: conductor
@@ -10,6 +10,10 @@ originating_run_kind: conductor
 lane: rail-worktrees
 lane_seq: 1
 preparation: ready
+closed: 2026-12-03
+commits:
+- hash: 7bde4735f4399ba5aa21a4ebaf15cac617ea9a5d
+  summary: 'fix: group linked sibling checkouts under their repository'
 ---
 
 # Rail lists Git linked worktrees under ~/src as separate workspaces
