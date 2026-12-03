@@ -1,5 +1,192 @@
 # Local sign-in demo: result
 
+## Kierros 3: vahvistus ennen pääsyavaimen lisäämistä tai poistoa
+
+**Lyhyesti:** demo näyttää, mitä tapahtuu, kun pääsyavain lisätään tai
+poistetaan ja edellisestä pääsyavaimen käytöstä tässä selaimessa on yli
+10 minuuttia (ADR 0041). Habitat kertoo yhdellä lauseella, miksi se kysyy,
+sitten aukeaa selaimen oma pääsyavainikkuna, ja toiminto jatkuu siitä,
+mihin se jäi. Suuntia on kaksi: missä Habitat kysyy vahvistuksen.
+Suositus on **2 · Kortissa**. Kysymyksiä on viisi.
+
+Round: `design-system/prototypes/rounds/2026-12-03-paikallinen-kirjautuminen-3/`
+(`NOTES.md` lists the production parts it reuses). Build and check from the
+repository root:
+
+```sh
+node design-system/prototypes/build-round.mjs rounds/2026-12-03-paikallinen-kirjautuminen-3
+PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright timeout 1200 \
+  node design-system/prototypes/check-round.mjs rounds/2026-12-03-paikallinen-kirjautuminen-3 --out <dir>
+```
+
+The build is `design-system/prototypes/dist/2026-12-03-paikallinen-kirjautuminen-3/offline.html`;
+the picker reads `1 · Ikkuna`, `2 · Kortissa`.
+
+### Mitä demossa näkyy
+
+Lähtökohta on kierroksen 2 Asetukset › Tili › Kirjautuminen: lista,
+uudelleennimeäminen ja poisto, ei lisäyslinkkiä eikä -koodia. Vasemmalla on
+kytkin **Viimeisin vahvistus: 2 min sitten / 3 h sitten**. Kytkin näkyy myös
+listassa: MacBookin rivin "viimeksi käytetty" on klo 14.08 tai 11.10. Demon
+kello on 14.10.
+
+Habitatin lause on sama kaikkialla:
+
+> Pääsyavaimen edellisestä käytöstä tässä selaimessa on yli 10 minuuttia,
+> joten Habitat varmistaa, että koneella olet sinä eikä joku, joka käyttää
+> auki jäänyttä selainta.
+
+Tilanteet:
+
+1. **Lisää pääsyavain.** Alle 10 min: selaimen oma ikkuna kysyy heti,
+   mihin uusi avain tallennetaan. Tämä Mac on harmaana, koska sillä on jo
+   avain. Yli 10 min: Habitat näyttää ensin otsikon "Vahvista ensin
+   pääsyavaimella", lauseen ja kaksi vaihetta (vahvista nykyisellä
+   avaimella, valitse mihin uusi tallennetaan). Vahvista ja jatka avaa
+   selaimen kirjautumisikkunan (Touch ID). Kun vahvistus menee läpi, selain
+   kysyy saman tien, mihin uusi avain tallennetaan. Jos luonnin peruu,
+   Habitat sanoo, että vahvistus on voimassa klo 14.20 asti, joten
+   uusi yritys ei kysy sitä uudelleen.
+2. **Poista toinen laite** (Työpöytäkone). Alle 10 min: vain
+   "Poistetaanko Työpöytäkone?" ja Poista. Yli 10 min: sama kysymys,
+   jossa on lisäksi lause, ja painike on **Vahvista ja poista**. Poistoon
+   tulee siis yksi selaimen ikkuna lisää, ei erillistä Habitatin
+   vaihetta.
+3. **Poista tämä laite** (MacBook, jolla tämä selain kirjautui).
+   Vahvistus kertoo, että kirjaudut ulos. Poiston jälkeen tulee
+   uloskirjautumissivu: "Kirjauduit ulos". Sivu kertoo, että avain voi olla
+   yhä Macin iCloud-avainnipussa mutta Habitat ei enää hyväksy sitä.
+   Kirjaudu toisella laitteella vie takaisin puhelimen avulla.
+4. **Viimeinen pääsyavain.** Poisto on estetty kuten kierroksessa 2.
+   Vahvistusta ei kysytä, koska se ei muuttaisi lopputulosta.
+5. **Laitelinkillä kirjautunut** (Windows-kone, joka sai kirjautumisen
+   MacBookin QR-laitelinkillä, ADR 0018). Lisää- ja poistopainikkeet ovat
+   pois käytöstä. Kortissa lukee "Tämä selain on kirjautunut
+   laitelinkillä": toiselta laitteelta siirretty kirjautuminen ei riitä
+   avainten lisäämiseen tai poistamiseen. Painike **Kirjaudu
+   pääsyavaimella** avaa selaimen ikkunan. Koneella ei ole omaa avainta,
+   joten selain tarjoaa puhelinta. Sen jälkeen Habitat tarjoaa
+   "Tallennetaanko pääsyavain myös tähän koneeseen?". Tallennus etenee
+   suoraan, koska kirjautuminen tehtiin juuri. Tätä tilannetta varten
+   10 minuutin ikkuna on olemassa.
+
+Selaimen vahvistusikkunassa voi **perua** tai simuloida **hylätyn
+vahvistuksen**. Peruminen: "Vahvistus keskeytyi. Mitään ei muutettu.
+Työpöytäkone on yhä listassa." Hylätty: "Vahvistus ei mennyt läpi. Habitat
+ei hyväksynyt pääsyavainta, joten mitään ei muutettu. Yritä uudelleen
+samalla tai toisella pääsyavaimella." Kummassakin vahvistus jää auki, ja
+painike on Yritä uudelleen. Selaimen ikkunassa on myös "Käytä toista
+laitetta" (puhelin), kuten kierroksessa 2.
+
+### Akseli ja suunnat
+
+Akseli on **missä Habitat kysyy vahvistuksen**. Sisältö, lause ja kulku
+ovat molemmissa samat.
+
+| # | Suunta | Mitä se tarkoittaa | Mitä se maksaa |
+|---|---|---|---|
+| 1 | **Ikkuna** | Habitatin oma modaali-ikkuna. Poistossa sama ikkuna, joka kysyy "Poistetaanko?", saa lauseen ja painikkeen Vahvista ja poista. Lisäyksessä ikkuna tulee ennen selaimen ikkunoita. | Selaimen pääsyavainikkuna aukeaa Habitatin ikkunan päälle, joten ruudulla on kaksi ikkunaa päällekkäin. Kun selaimen ikkuna sulkeutuu, Habitatin ikkuna on yhä auki. |
+| 2 | **Kortissa** (suositus) | Sama sisältö avautuu Kirjautuminen-kortin sisään sen rivin alle, jota se koskee. Lisäyksessä se on kortin otsikkorivin alla. | Poiston vahvistus ei ole enää ikkuna, kuten se oli kierroksessa 2. Kapealla näytöllä kortti venyy, ja demo vierittää vahvistuksen näkyviin. |
+
+**Miksi suositus on 2.** Selaimen pääsyavainikkuna on jo ikkuna. Kun
+Habitatin oma ikkuna ei ole sen alla, ruudulla on kerrallaan yksi
+kysymys. Tulos (rivi poistuu tai uusi rivi ilmestyy) näkyy samassa
+kohdassa, josta toiminto alkoi. Suunta 1 on tutumpi, ja sen puolesta puhuu
+se, että poiston vahvistus on ikkuna muuallakin Habitatissa.
+
+### Mitä host-tietoja demo olettaa
+
+ADR 0041:n mukaisesti:
+
+- Istunto tietää oman pääsyavainvahvistuksensa ajan (`passkeyAt`) ja
+  avaimen, jolla se tehtiin. Laitelinkki-istunto perii avaimen (jotta
+  avaimen poisto päättää myös sen) mutta ei vahvistuksen aikaa.
+- Lisäys ja poisto palauttavat "vahvistus vaaditaan", kun aika on yli
+  10 minuuttia. Selain tekee silloin tässä istunnossa uuden
+  pääsyavainvahvistuksen (assertion, `allowCredentials` = henkilön omat
+  avaimet), joka päivittää ajan.
+- Laitelinkki-istunnolle lisäys ja poisto palauttavat oman syyn ("vaatii
+  pääsyavaimella kirjautumisen"), jotta kortti voi näyttää ohjeen sen
+  sijaan, että se kysyisi vahvistusta, joka ei auttaisi.
+- Uudelleennimeäminen ei vaadi vahvistusta (ADR 0041 §6).
+
+### Päätökset myöhempää tarkistusta varten (kierros 3)
+
+- **Poistossa vahvistus yhdistyy "Poistetaanko?"-kysymykseen, ei tule
+  omaksi vaiheekseen.** Vaihtoehto oli ensin Poista ja sitten erillinen
+  "Vahvista, että olet sinä". Erillinen vaihe olisi kolmas napsautus
+  samalle päätökselle.
+- **Lisäyksessä Habitat näyttää oman vaiheen ennen selaimen ikkunoita.**
+  Vaihtoehto oli avata selaimen kirjautumisikkuna suoraan Lisää-painikkeesta.
+  Silloin selain sanoisi "Kirjaudu", vaikka olet jo sisällä, ja heti perään
+  tulisi toinen ikkuna ilman selitystä. Selaimen ikkuna sanoo aina
+  "Kirjaudu", koska selain ei erottele vahvistusta kirjautumisesta.
+- **Peruttu ja epäonnistunut vahvistus jättävät vahvistuksen auki
+  ("Yritä uudelleen"), eivätkä sulje sitä.** Selain ilmoittaa samalla
+  tavalla peruutuksen ja aikakatkaisun, joten "keskeytyi" kattaa molemmat.
+  "Ei mennyt läpi" tarkoittaa, että Habitat hylkäsi vahvistuksen
+  (esimerkiksi viiden minuutin haaste vanheni tai avain poistettiin
+  toisella laitteella). Tarkempaa syytä ei näytetä, koska henkilön teko
+  on molemmissa sama: yritä uudelleen.
+- **Viimeisen avaimen poisto estetään ennen vahvistusta**, koska
+  vahvistus ei muuttaisi lopputulosta.
+- **Laitelinkki-istunnossa painikkeet ovat näkyvissä mutta pois
+  käytöstä, ja syy kerrotaan kortissa.** Vaihtoehto oli piilottaa ne.
+  Piilotettu painike saisi kysymään, onko toiminto ylipäätään olemassa.
+- **Laitelinkki-istunnon ohje tarjoaa kirjautumista pääsyavaimella eikä
+  vahvistusta.** ADR 0041 vaatii `passkey`-istunnon. Kirjautuminen
+  pääsyavaimella tekee tästä selaimesta sellaisen, ja sen jälkeen
+  tallennus tähän koneeseen etenee 10 minuutin ikkunassa.
+- **Uloskirjautumissivu mainitsee, että avain voi jäädä Macin
+  avainnippuun.** Muuten seuraava kirjautuminen samalla Macilla tarjoaisi
+  poistettua avainta ilman selitystä.
+- **Lista näyttää "tämä istunto"** sen avaimen kohdalla, jolla istunto
+  tehtiin. Laitelinkki-istunnossa merkki on "tämä istunto · laitelinkin
+  kautta". Kierroksessa 2 merkki oli "tämä laite", mutta laitelinkki-
+  istunnossa se ei pidä paikkaansa.
+- **Demo on vain suomeksi.**
+
+### Kysymykset ylläpitäjälle
+
+1. **Kumpi suunta: 1 Ikkuna vai 2 Kortissa (suositus)?** Käytännössä:
+   1 tarkoittaa, että selaimen pääsyavainikkuna aukeaa Habitatin ikkunan
+   päälle. 2 tarkoittaa, että vahvistus on kortissa rivin alla eikä
+   poiston vahvistus ole enää ikkuna.
+2. **Kelpaako lause sellaisenaan?** ("…koneella olet sinä eikä joku, joka
+   käyttää auki jäänyttä selainta.") Käytännössä: lause kertoo syyn, jonka
+   jokainen ymmärtää. Varastettua istuntoevästettä se ei mainitse.
+3. **Saako poisto kysyä pääsyavainta vain kerran, yhdessä
+   "Poistetaanko?"-kysymyksen kanssa (Vahvista ja poista)?** Käytännössä:
+   kyllä tarkoittaa yhtä napsautusta ennen selaimen ikkunaa. Ei tarkoittaa
+   erillistä vahvistusvaihetta poistokysymyksen jälkeen.
+4. **Riittääkö laitelinkillä kirjautuneelle selaimelle ohje "Kirjaudu
+   pääsyavaimella", ja painikkeet pois käytöstä?** Käytännössä:
+   laitelinkillä sisään tullut kone ei koskaan lisää tai poista avaimia
+   ennen kuin se on itse kirjautunut pääsyavaimella, esimerkiksi
+   puhelimella.
+5. **Onko 10 minuuttia sopiva?** Käytännössä: lyhyempi aika kysyy
+   vahvistusta useammin. Pidempi aika jättää pidemmän hetken, jolloin
+   varastetulla istunnolla voisi lisätä avaimen. ADR 0041 valitsi
+   10 minuuttia, jotta "tallenna avain tähän koneeseen" toimii heti
+   puhelimella kirjautumisen jälkeen.
+
+### Tarkistukset ja evidenssi (kierros 3)
+
+- `check-round.mjs` passed: 204 captures across 2 directions, light and
+  dark, 1440 and 390 px, with no console errors or network requests. The
+  click lists walk, in both directions: add after more than 10 minutes
+  (confirm, then the security key), revoke the other device with cancel,
+  a refused confirmation and a successful retry, the device-link session
+  (sign in with the phone, then save a passkey on this computer), revoking
+  the passkey in use (under 10 minutes in direction 1, over 10 in
+  direction 2) through the signed-out page, and the last-passkey guard.
+  Direction 2 also cancels the create dialog after a confirmation and
+  retries it without a new confirmation.
+- Screenshots are outside the repository in
+  `/var/tmp/agent-keep/proto-local-sign-in/r3-check/` (PNG;
+  `screenshots-to-avif.py` only converts inside the repository). All
+  content is synthetic (`habitat.example.org`, invented people).
+
 ## Kierros 2: laitteiden ja avainten lisääminen
 
 **Lyhyesti:** demo on valmis Habitat-näkymäksi. Se jatkaa kierroksen 1
