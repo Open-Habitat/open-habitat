@@ -662,7 +662,12 @@ func mapBrokerReply(reply provision.Reply, err error) (gateway.BrokerReply, erro
 	case provision.Denied:
 		return gateway.BrokerReply{}, gateway.BrokerDenied
 	case provision.NameCollision:
+		if reply.Name != "" {
+			return gateway.BrokerReply{}, gateway.BrokerCollision{Name: reply.Name}
+		}
 		return gateway.BrokerReply{}, gateway.BrokerNameCollision
+	case provision.UIDsExhausted:
+		return gateway.BrokerReply{}, gateway.BrokerUIDsExhausted
 	case provision.Drift:
 		return gateway.BrokerReply{}, gateway.BrokerDrift
 	case provision.Invalid:

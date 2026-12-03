@@ -73,6 +73,8 @@ type fakeHost struct {
 	startCalls  []hostCall
 	stopErr     bool
 	stopCalls   []hostCall
+	nameProbes  int
+	uidProbes   int
 }
 
 func (h *fakeHost) StopListeners(_ context.Context, i ExecutorIdentity) error {
@@ -101,9 +103,19 @@ func (h *fakeHost) StartDaemon(_ context.Context, i ExecutorIdentity) error {
 	return nil
 }
 
+func (h *fakeHost) NameAvailable(_ context.Context, n string) (bool, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.nameProbes++
+	if h.fail == "available" {
+		return false, errors.New("injected")
+	}
+	return !h.occupied[n], nil
+}
 func (h *fakeHost) Available(_ context.Context, n string, u uint32) (bool, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.uidProbes++
 	if h.fail == "available" {
 		return false, errors.New("injected")
 	}

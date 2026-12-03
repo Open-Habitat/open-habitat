@@ -43,7 +43,7 @@ func TestCallbackDiagnostics(t *testing.T) {
 		{name: "provider", query: "&error=secret-query", reason: "provider_denied", status: 403},
 		{name: "exchange", query: "&code=x", reason: "exchange_failed", status: 403, setup: func(_ *Auth, p *fakeProvider, _ *fakeSink) { p.err = fmt.Errorf("secret-provider-error") }},
 		{name: "identity", query: "&code=x", reason: "identity_denied", status: 403, setup: func(_ *Auth, p *fakeProvider, _ *fakeSink) { p.login = "" }},
-		{name: "broker", query: "&code=x", reason: "broker_denied", status: 403, setup: func(a *Auth, _ *fakeProvider, _ *fakeSink) { a.broker = &fakeBroker{fail: true} }},
+		{name: "broker outage", query: "&code=x", reason: "broker_denied", status: 503, setup: func(a *Auth, _ *fakeProvider, _ *fakeSink) { a.broker = &fakeBroker{fail: true} }},
 		{name: "handoff", query: "&code=x", reason: "handoff_failed", status: 503, setup: func(_ *Auth, _ *fakeProvider, s *fakeSink) { s.err = fmt.Errorf("secret-sink-error") }},
 	}
 	for _, tc := range tests {

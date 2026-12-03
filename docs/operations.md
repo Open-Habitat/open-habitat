@@ -2153,6 +2153,43 @@ and broker transactions are what keep two changes from interleaving and a
 UID from being allocated twice, and a script that edits the same state
 directly has none of them.
 
+### First sign-in refused: account name taken
+
+An admitted person's first sign-in creates their Linux account, named after
+their GitHub login in lower case (or `gh<numeric id>` when the login is not a
+valid account name). When that name is already in use, the broker refuses and
+never takes over the existing account: it may be an administrator's SSH
+account, a service account or another person's. The person is told that the
+server could not create their account because the name is taken, and that
+the server's log tells you what to do; they are not told the name. The gateway journal names it:
+
+```text
+"event":"oauth_callback","outcome":"rejected","reason":"broker_denied",
+"broker_operation":"ensure","broker_reason":"name_collision",
+"user":"<account name>","next_step":"free_account_name_or_use_another_github_account"
+```
+
+The broker's line for the same attempt says where the name is taken:
+`broker_guard` with `reason=name_occupied` (a local user or group of that
+name exists, or a home, daemon configuration or socket directory under it), `name_bound` (another Habitat
+person has that account name or it is that person's secrets companion), or
+`name_reserved_suffix` (the login ends in `-secrets`, which is reserved for
+companions).
+
+Until account names can be declared in the site, the supported next steps
+are: rename or remove the colliding local account if it is yours to change
+(for example `usermod --login` an administrator's SSH account, then its group
+and home), or have the person sign in with another GitHub account. Do not edit
+the broker's state to work around it; apply and check refuse hand-written
+names. Then ask the person to sign in again.
+
+A refusal with `broker_reason=uids_exhausted` and the broker's
+`reason=no_available_binding` is different: every UID in the site's pool
+(`identities.uid_min` to `identities.uid_max`) is used or still charged on
+the home filesystem, so no new account fits. The person is told the server
+could not create their account. Removing people who no longer use the server
+frees UIDs once their removal has finished.
+
 ### When a host operation stops
 
 `host prepare`, `host apply` and `host upgrade` record each operation in

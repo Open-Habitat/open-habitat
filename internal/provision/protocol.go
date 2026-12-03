@@ -32,6 +32,9 @@ const (
 	StateUnavailable Failure = "state_unavailable"
 	NameCollision    Failure = "name_collision"
 	Drift            Failure = "drift"
+	// UIDsExhausted refuses a new account because no UID in the pool is
+	// free: a capacity problem, not a naming one.
+	UIDsExhausted Failure = "uids_exhausted"
 	// Runtime admission refusals: the switch is off, the runtime set is full,
 	// the installation admits anyone, or the id belongs to the operator source.
 	RuntimeDisabled Failure = "runtime_admission_disabled"
@@ -123,6 +126,10 @@ type Reply struct {
 	// binding (ADR 0030). It is not stored: once the binding exists no later
 	// ensure, failed handoff or broker restart can report it again.
 	Created bool `json:"created,omitempty"`
+	// Name is the Unix account name an ensure refused with name_collision.
+	// It goes only to the gateway's journal, so the operator learns which
+	// account is in the way; no other reply carries it.
+	Name string `json:"name,omitempty"`
 }
 
 func numericID(id string) bool {
@@ -293,7 +300,7 @@ func ParseRequest(b []byte) (Request, error) {
 }
 func ParseReply(b []byte) (Reply, error) {
 	var r Reply
-	raw, err := objectSized(b, MaxReply, "version", "failure", "route", "generation", "epoch", "users", "next", "quota", "quotas", "access", "created", "integrations", "live_limits")
+	raw, err := objectSized(b, MaxReply, "version", "failure", "route", "generation", "epoch", "users", "next", "quota", "quotas", "access", "created", "integrations", "live_limits", "name")
 	if err != nil {
 		return Reply{}, err
 	}
@@ -319,14 +326,20 @@ func ParseReply(b []byte) (Reply, error) {
 	}
 	if r.Failure != "" {
 		switch r.Failure {
-		case Denied, Invalid, StateUnavailable, NameCollision, Drift, RuntimeDisabled, RuntimeFull, AdmissionOpen, OperatorOwned, BrowserSetupOff, HostBusy, IntegrationsFile, TenantsFull, QuotaNotInUse, RemovalPending, RemovalStarted:
+		case Denied, Invalid, StateUnavailable, NameCollision, Drift, UIDsExhausted, RuntimeDisabled, RuntimeFull, AdmissionOpen, OperatorOwned, BrowserSetupOff, HostBusy, IntegrationsFile, TenantsFull, QuotaNotInUse, RemovalPending, RemovalStarted:
 		default:
+			return Reply{}, ErrInvalid
+		}
+		if _, present := raw["name"]; present && (r.Failure != NameCollision || !username(r.Name)) {
 			return Reply{}, ErrInvalid
 		}
 		if r.Route != nil || r.Generation != 0 || r.Epoch != 0 || r.Users != nil || r.Next != "" || (len(raw["quota"]) != 0 || len(raw["quotas"]) != 0 || len(raw["access"]) != 0 || len(raw["integrations"]) != 0 || len(raw["live_limits"]) != 0) {
 			return Reply{}, ErrInvalid
 		}
 		return r, nil
+	}
+	if _, present := raw["name"]; present {
+		return Reply{}, ErrInvalid
 	}
 	if len(raw["live_limits"]) != 0 {
 		return parseLiveReply(raw, r)

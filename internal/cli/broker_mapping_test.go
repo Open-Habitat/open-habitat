@@ -20,6 +20,7 @@ func TestMapBrokerReply(t *testing.T) {
 		{"state", provision.Reply{Failure: provision.StateUnavailable}, nil, gateway.BrokerStateUnavailable, true},
 		{"denied", provision.Reply{Failure: provision.Denied}, nil, gateway.BrokerDenied, false},
 		{"name", provision.Reply{Failure: provision.NameCollision}, nil, gateway.BrokerNameCollision, false},
+		{"uids", provision.Reply{Failure: provision.UIDsExhausted}, nil, gateway.BrokerUIDsExhausted, false},
 		{"drift", provision.Reply{Failure: provision.Drift}, nil, gateway.BrokerDrift, false},
 		{"invalid", provision.Reply{Failure: provision.Invalid}, nil, gateway.BrokerInvalidReply, false},
 		{"missing route", provision.Reply{}, nil, gateway.BrokerInvalidReply, false},
@@ -31,6 +32,13 @@ func TestMapBrokerReply(t *testing.T) {
 				t.Fatalf("classification: %v", err)
 			}
 		})
+	}
+	// A named collision keeps its class for every caller and carries the
+	// account name for the operator's journal.
+	_, err := mapBrokerReply(provision.Reply{Failure: provision.NameCollision, Name: "carol"}, nil)
+	var collision gateway.BrokerCollision
+	if !errors.Is(err, gateway.BrokerNameCollision) || !errors.As(err, &collision) || collision.Name != "carol" || errors.Is(err, gateway.ErrBrokerUnavailable) {
+		t.Fatalf("named collision: %v", err)
 	}
 	route, err := mapBrokerReply(provision.Reply{Route: &provision.Route{UID: 1001, Username: "synthetic", Socket: "/private"}, Generation: 2, Epoch: 1}, nil)
 	if err != nil || route.Route.UID != 1001 || route.Generation != 2 || route.Epoch != 1 {

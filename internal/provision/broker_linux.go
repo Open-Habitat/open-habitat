@@ -146,7 +146,7 @@ func ServeBroker(ctx context.Context) error {
 	writer.GuardEvent = func(stage string) {
 		// Writer supplies fixed literals only. Never log request, candidate,
 		// UID, route, path, command output or raw host errors.
-		if stage != "persistent_identity" && stage != "availability_error" && stage != "no_available_binding" && stage != "invalid_executor" && stage != "nss_probe" && stage != "group_probe" && stage != "parent_policy" && stage != "acl_policy" && stage != "path_probe" && stage != "unit_probe" && stage != "slice_dropin" && stage != "quota_not_enforced" && stage != "binding_quota_missing" && stage != "activation_uncertain" && stage != "quota_charged" && stage != "companion_unavailable" && stage != "companion_unrecorded" && stage != "removal_upgrade_deferred" {
+		if stage != "persistent_identity" && stage != "availability_error" && stage != "no_available_binding" && stage != "name_occupied" && stage != "name_bound" && stage != "name_reserved_suffix" && stage != "invalid_executor" && stage != "nss_probe" && stage != "group_probe" && stage != "parent_policy" && stage != "acl_policy" && stage != "path_probe" && stage != "unit_probe" && stage != "slice_dropin" && stage != "quota_not_enforced" && stage != "binding_quota_missing" && stage != "activation_uncertain" && stage != "quota_charged" && stage != "companion_unavailable" && stage != "companion_unrecorded" && stage != "removal_upgrade_deferred" {
 			return
 		}
 		log.Warn("broker_guard", "outcome", "rejected", "reason", stage)

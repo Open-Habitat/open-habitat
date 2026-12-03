@@ -286,7 +286,21 @@ func (e *LinuxHostExecutor) available(ctx context.Context, name string, uid uint
 	if !username(name) || uid < 1000 || uid > 60000 || e == nil || e.GatewayUID == 0 || e.GatewayGID == 0 || uid == e.GatewayUID || uid == e.GatewayGID || ctx == nil || ctx.Err() != nil {
 		return false, availabilityGuard("invalid_executor")
 	}
-	for _, pair := range [][2]string{{"passwd", name}, {"passwd", number(uid)}, {"group", name}, {"group", number(uid)}} {
+	return e.vacantName(ctx, name, [][2]string{{"passwd", name}, {"passwd", number(uid)}, {"group", name}, {"group", number(uid)}})
+}
+
+// nameAvailable is every check of available that does not depend on the UID.
+func (e *LinuxHostExecutor) nameAvailable(ctx context.Context, name string) (bool, error) {
+	if !username(name) || e == nil || e.GatewayUID == 0 || e.GatewayGID == 0 || ctx == nil || ctx.Err() != nil {
+		return false, availabilityGuard("invalid_executor")
+	}
+	return e.vacantName(ctx, name, [][2]string{{"passwd", name}, {"group", name}})
+}
+
+// vacantName probes the NSS entries first, which are cheap and settle an
+// occupied UID before the name's paths and units are looked at.
+func (e *LinuxHostExecutor) vacantName(ctx context.Context, name string, nss [][2]string) (bool, error) {
+	for _, pair := range nss {
 		ok, err := e.vacant(ctx, pair[0], pair[1])
 		if err != nil {
 			return false, availabilityGuard("nss_probe")
@@ -352,6 +366,9 @@ func (e *LinuxHostExecutor) inactiveUnit(ctx context.Context, unit, expected str
 }
 func (e *LinuxHostExecutor) Available(ctx context.Context, name string, uid uint32) (bool, error) {
 	return e.available(ctx, name, uid)
+}
+func (e *LinuxHostExecutor) NameAvailable(ctx context.Context, name string) (bool, error) {
+	return e.nameAvailable(ctx, name)
 }
 func (e *LinuxHostExecutor) account(ctx context.Context, i ExecutorIdentity) error {
 	ok, err := e.available(ctx, i.username, i.uid)

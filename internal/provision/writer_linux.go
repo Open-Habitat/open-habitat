@@ -53,6 +53,9 @@ func (i ExecutorIdentity) CompanionUID() uint32 { return i.companionUID }
 // steps. Cancellation cannot undo a host syscall already in progress; an
 // interrupted mutation may leave its journal for operator reconciliation.
 type HostExecutor interface {
+	// NameAvailable answers whether nothing on the host holds the account
+	// name, whatever the UID; Available answers for one name and UID pair.
+	NameAvailable(context.Context, string) (bool, error)
 	Available(context.Context, string, uint32) (bool, error)
 	Step(context.Context, string, ExecutorIdentity) error
 	Verify(context.Context, ExecutorIdentity) error
@@ -739,21 +742,53 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 	if entry.Alternate != "" {
 		name = entry.Alternate
 	}
+	if !username(name) {
+		return failure(NameCollision)
+	}
+	// Every refusal of the name names it to the gateway, so the operator's
+	// journal says which account is in the way. An existing account is never
+	// adopted or reused: the person's way forward is the operator's.
+	collision := func(stage string) Reply {
+		if w.GuardEvent != nil {
+			w.GuardEvent(stage)
+		}
+		return Reply{Version: 1, Failure: NameCollision, Name: name}
+	}
 	// A person's name never takes the companion suffix: "bob-secrets" is
 	// bob's secrets companion (ADR 0040), so such a login needs an
 	// operator-approved alternative.
-	if !username(name) || strings.HasSuffix(name, companionSuffix) {
-		return failure(NameCollision)
+	if strings.HasSuffix(name, companionSuffix) {
+		return collision("name_reserved_suffix")
 	}
 	for _, b := range l.Bindings {
 		if b.Username == name || companionName(b.Username) == name {
-			return failure(NameCollision)
+			return collision("name_bound")
 		}
 	}
 	for _, x := range a.IDs {
 		if x.ID != r.ID && x.Alternate == name {
-			return failure(NameCollision)
+			return collision("name_bound")
 		}
+	}
+	if ctx.Err() != nil {
+		return failure(StateUnavailable)
+	}
+	// One name-only probe first: an occupied name is answered at once and
+	// told apart from a full UID pool, instead of probing every free UID
+	// under the global lock before reporting it.
+	vacant, err := w.Executor.NameAvailable(ctx, name)
+	if err != nil {
+		if w.GuardEvent != nil {
+			stage := "availability_error"
+			if guard, ok := err.(availabilityGuard); ok {
+				stage = string(guard)
+			}
+			w.GuardEvent(stage)
+		}
+		return failure(Drift)
+	}
+	if !vacant {
+		return collision("name_occupied")
 	}
 	var uid uint32
 	for n := w.UIDMin; ; n++ {
@@ -804,7 +839,7 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 		if w.GuardEvent != nil {
 			w.GuardEvent("no_available_binding")
 		}
-		return failure(NameCollision)
+		return failure(UIDsExhausted)
 	}
 	if ctx.Err() != nil || !sameState(ctx, fd, w.owner, ab, lb, a.Epoch) {
 		return failure(StateUnavailable)

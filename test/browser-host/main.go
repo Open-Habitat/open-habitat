@@ -1546,6 +1546,17 @@ esac
 				fixtureProvider.missingName.Store(true)
 				w.WriteHeader(204)
 				return
+			case "/fixture/broker-refusal":
+				// Every ensure refuses: name_collision, uids_exhausted or
+				// state_unavailable; an empty value answers normally again.
+				value := r.URL.Query().Get("value")
+				if value != "" && value != "name_collision" && value != "uids_exhausted" && value != "state_unavailable" {
+					http.Error(w, "unknown refusal", 400)
+					return
+				}
+				broker.refusal.Store(value)
+				w.WriteHeader(204)
+				return
 			case "/fixture/profile-missing-email":
 				fixtureProvider.missingEmail.Store(true)
 				w.WriteHeader(204)
@@ -1976,13 +1987,26 @@ type fixtureBroker struct {
 	limits     sync.Map
 	mu         sync.Mutex
 	created    map[string]bool
+	// refusal is the broker failure every ensure answers with, as set by
+	// /fixture/broker-refusal; empty answers normally.
+	refusal atomic.Value
 }
 
 // Exchange binds each synthetic person at their first ensure on this host,
 // as the broker reports it, so that login carries the site's plan.
 func (b *fixtureBroker) Exchange(_ context.Context, r gateway.BrokerRequest) (gateway.BrokerReply, error) {
 	if !b.admitted(r.ID) {
-		return gateway.BrokerReply{}, errors.New("not allowlisted")
+		return gateway.BrokerReply{}, gateway.BrokerDenied
+	}
+	if refusal, _ := b.refusal.Load().(string); r.Operation == "ensure" && refusal != "" {
+		switch refusal {
+		case "name_collision":
+			return gateway.BrokerReply{}, gateway.BrokerCollision{Name: "alice"}
+		case "uids_exhausted":
+			return gateway.BrokerReply{}, gateway.BrokerUIDsExhausted
+		default:
+			return gateway.BrokerReply{}, gateway.BrokerStateUnavailable
+		}
 	}
 	if r.Operation == "ensure" {
 		// The first sign-in of a person who had none creates the binding.
@@ -2001,7 +2025,7 @@ func (b *fixtureBroker) Exchange(_ context.Context, r gateway.BrokerRequest) (ga
 			return gateway.BrokerReply{Route: &gateway.BrokerRoute{UID: uint32(m.UID), Username: m.Username, Socket: m.Socket}, Epoch: 1, Generation: 1, Created: created}, nil
 		}
 	}
-	return gateway.BrokerReply{}, errors.New("not allowlisted")
+	return gateway.BrokerReply{}, gateway.BrokerDenied
 }
 
 func (b *fixtureBroker) ListBound(context.Context) ([]gateway.BoundUser, error) {

@@ -64,15 +64,24 @@ export function LoginCard({
 // The callback currently supplies only a URL error code, not an authenticated,
 // user-safe support reference. Never echo that query value as a diagnostic.
 /** The sign-in's refusal in words: a refusal never names a team, but says
- * when GitHub could not answer whether the person belongs to one. */
+ * when GitHub could not answer whether the person belongs to one, and never
+ * names the account whose name is taken. */
 export function LoginErrorNotice({ code }: { code?: string | null }) {
   const t = useText(signInText);
+  // Only a denial is about access: a taken account name or a full server is
+  // the administrator's to fix, and an outage asks for another try.
   const [title, description] =
     code === "membership_unavailable"
       ? [t.membershipTitle, t.membershipDetail]
       : code === "identity_mapping_denied"
         ? [t.deniedTitle, t.deniedDetail]
-        : [t.errorTitle, t.errorDetail];
+        : code === "account_name_unavailable"
+          ? [t.nameTakenTitle, t.nameTakenDetail]
+          : code === "account_unavailable"
+            ? [t.accountTitle, t.accountDetail]
+            : code === "temporarily_unavailable"
+              ? [t.unavailableTitle, t.unavailableDetail]
+              : [t.errorTitle, t.errorDetail];
   return (
     <InlineNotice
       data-testid="login-error"

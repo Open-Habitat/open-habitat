@@ -154,7 +154,16 @@ const (
 	BrokerDrift            BrokerFailure = "drift"
 	BrokerInvalidReply     BrokerFailure = "invalid_reply"
 	BrokerBindingChanged   BrokerFailure = "binding_changed"
+	// BrokerUIDsExhausted: no UID in the broker's pool is free.
+	BrokerUIDsExhausted BrokerFailure = "uids_exhausted"
 )
+
+// BrokerCollision is a name_collision refusal that names the Unix account in
+// the way. The name goes to the operator's journal only, never to a browser.
+type BrokerCollision struct{ Name string }
+
+func (BrokerCollision) Error() string { return "broker refused" }
+func (BrokerCollision) Unwrap() error { return BrokerNameCollision }
 
 func (f BrokerFailure) Error() string { return "broker refused" }
 func (f BrokerFailure) Is(target error) bool {
@@ -165,7 +174,7 @@ func brokerReason(err error, valid bool) BrokerFailure {
 		var f BrokerFailure
 		if errors.As(err, &f) {
 			switch f {
-			case BrokerTransport, BrokerStateUnavailable, BrokerDenied, BrokerNameCollision, BrokerDrift, BrokerInvalidReply:
+			case BrokerTransport, BrokerStateUnavailable, BrokerDenied, BrokerNameCollision, BrokerDrift, BrokerInvalidReply, BrokerUIDsExhausted:
 				return f
 			}
 		}
@@ -175,6 +184,22 @@ func brokerReason(err error, valid bool) BrokerFailure {
 		return BrokerInvalidReply
 	}
 	return BrokerBindingChanged
+}
+
+// brokerCallbackCode is what the browser is told about a broker refusal.
+// Only a denial is about access; an outage asks the person to try again, and
+// a refused account name or a full UID pool says the server could not create
+// the account, which the operator resolves from the journal.
+func brokerCallbackCode(reason BrokerFailure) (int, string) {
+	switch reason {
+	case BrokerTransport, BrokerStateUnavailable:
+		return http.StatusServiceUnavailable, "temporarily_unavailable"
+	case BrokerNameCollision:
+		return http.StatusForbidden, "account_name_unavailable"
+	case BrokerUIDsExhausted:
+		return http.StatusServiceUnavailable, "account_unavailable"
+	}
+	return http.StatusForbidden, "identity_mapping_denied"
 }
 
 type BrokerRequest struct {
@@ -401,20 +426,29 @@ func attemptID() string {
 	}
 	return base64.RawURLEncoding.EncodeToString(b)
 }
-func (a *Auth) brokerEvent(attempt, operation string, reason BrokerFailure) {
+func (a *Auth) brokerEvent(attempt, operation string, err error, valid bool) BrokerFailure {
+	reason := brokerReason(err, valid)
 	if operation != "ensure" && operation != "authorize" {
-		return
+		return reason
 	}
 	switch reason {
-	case BrokerTransport, BrokerStateUnavailable, BrokerDenied, BrokerNameCollision, BrokerDrift, BrokerInvalidReply, BrokerBindingChanged:
+	case BrokerTransport, BrokerStateUnavailable, BrokerDenied, BrokerNameCollision, BrokerDrift, BrokerInvalidReply, BrokerBindingChanged, BrokerUIDsExhausted:
 	default:
 		reason = BrokerInvalidReply
 	}
 	fields := []any{"outcome", "rejected", "reason", "broker_denied", "broker_operation", operation, "broker_reason", string(reason)}
+	var collision BrokerCollision
+	if reason == BrokerNameCollision && errors.As(err, &collision) && collision.Name != "" {
+		// The operator's next step, named after the operations guide's
+		// section: the existing account is never adopted, so free the name
+		// or have the person sign in with another GitHub account.
+		fields = append(fields, "user", collision.Name, "next_step", "free_account_name_or_use_another_github_account")
+	}
 	if attempt != "" {
 		fields = append(fields, "attempt_id", attempt)
 	}
 	a.log.Info("oauth_callback", fields...)
+	return reason
 }
 
 // revokeUnused revokes the token this login obtained when the daemon answered
@@ -794,14 +828,14 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 	a.mu.Unlock()
 	if a.adminFile != "" && !ready {
 		a.authEvent(attempt, "rejected", "administration_unavailable")
-		a.callbackFailure(w, r, 503, "identity_mapping_denied")
+		a.callbackFailure(w, r, 503, "temporarily_unavailable")
 		return
 	}
 	// Team membership is asked of GitHub with this sign-in's token and told
 	// to the broker before ensure, which then decides admission from it.
 	teamsUnavailable, teamsRecorded := a.signInTeams(r.Context(), attempt, id, login, token)
 	if !teamsRecorded {
-		a.callbackFailure(w, r, 503, "identity_mapping_denied")
+		a.callbackFailure(w, r, 503, "temporarily_unavailable")
 		return
 	}
 	// The broker owns the storage mode: under user quotas it refuses to create
@@ -812,17 +846,18 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		if a.adminFile != "" && defaultLimit == 0 && errors.Is(err, BrokerInvalidReply) {
 			// Installation configuration, not this person's identity.
 			a.authEvent(attempt, "rejected", "quota_default_missing")
-			a.callbackFailure(w, r, 503, "identity_mapping_denied")
+			a.callbackFailure(w, r, 503, "account_unavailable")
 			return
 		}
-		a.brokerEvent(attempt, "ensure", brokerReason(err, valid))
+		reason := a.brokerEvent(attempt, "ensure", err, valid)
 		if teamsUnavailable && errors.Is(err, BrokerDenied) {
 			// Honest about why without naming any team: GitHub did not
 			// answer, so membership could not be confirmed.
 			a.callbackFailure(w, r, 403, "membership_unavailable")
 			return
 		}
-		a.callbackFailure(w, r, 403, "identity_mapping_denied")
+		status, code := brokerCallbackCode(reason)
+		a.callbackFailure(w, r, status, code)
 		return
 	}
 	// Old anonymous flows are identified only after the provider exchange.
@@ -889,8 +924,8 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 	checked, err := a.broker.Exchange(r.Context(), BrokerRequest{Operation: "authorize", ID: id})
 	rebound, valid := brokerIdentity(id, checked)
 	if err != nil || !valid || checked.Epoch != ensured.Epoch || checked.Generation < ensured.Generation || rebound != target {
-		a.brokerEvent(attempt, "authorize", brokerReason(err, valid))
-		a.callbackFailure(w, r, 403, "identity_mapping_denied")
+		status, code := brokerCallbackCode(a.brokerEvent(attempt, "authorize", err, valid))
+		a.callbackFailure(w, r, status, code)
 		return
 	}
 	a.mu.Lock()

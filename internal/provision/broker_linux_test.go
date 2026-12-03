@@ -101,6 +101,9 @@ type startupExecutor struct {
 	calls int
 }
 
+func (e *startupExecutor) NameAvailable(context.Context, string) (bool, error) {
+	panic("startup must not allocate")
+}
 func (e *startupExecutor) Available(context.Context, string, uint32) (bool, error) {
 	panic("startup must not allocate")
 }

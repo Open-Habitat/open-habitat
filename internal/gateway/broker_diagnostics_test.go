@@ -36,17 +36,21 @@ func TestBrokerCallbackClassification(t *testing.T) {
 		err              error
 		invalid, changed bool
 		reason           BrokerFailure
+		// What the person is told: only a denial is about access.
+		status int
+		code   string
 	}{
-		{name: "transport", err: fmt.Errorf("secret raw error %w", BrokerTransport), reason: BrokerTransport},
-		{name: "unavailable", err: BrokerStateUnavailable, reason: BrokerStateUnavailable},
-		{name: "denied", err: BrokerDenied, reason: BrokerDenied},
-		{name: "collision", err: BrokerNameCollision, reason: BrokerNameCollision},
-		{name: "drift", err: BrokerDrift, reason: BrokerDrift},
-		{name: "invalid reply error", err: BrokerInvalidReply, reason: BrokerInvalidReply},
-		{name: "invalid route", invalid: true, reason: BrokerInvalidReply},
-		{name: "binding changed", changed: true, reason: BrokerBindingChanged},
-		{name: "unknown error", err: errors.New("secret raw error"), reason: BrokerTransport},
-		{name: "untrusted typed error", err: BrokerFailure("secret raw error"), reason: BrokerTransport},
+		{name: "transport", err: fmt.Errorf("secret raw error %w", BrokerTransport), reason: BrokerTransport, status: 503, code: "temporarily_unavailable"},
+		{name: "unavailable", err: BrokerStateUnavailable, reason: BrokerStateUnavailable, status: 503, code: "temporarily_unavailable"},
+		{name: "denied", err: BrokerDenied, reason: BrokerDenied, status: 403, code: "identity_mapping_denied"},
+		{name: "collision", err: BrokerNameCollision, reason: BrokerNameCollision, status: 403, code: "account_name_unavailable"},
+		{name: "uid pool full", err: BrokerUIDsExhausted, reason: BrokerUIDsExhausted, status: 503, code: "account_unavailable"},
+		{name: "drift", err: BrokerDrift, reason: BrokerDrift, status: 403, code: "identity_mapping_denied"},
+		{name: "invalid reply error", err: BrokerInvalidReply, reason: BrokerInvalidReply, status: 403, code: "identity_mapping_denied"},
+		{name: "invalid route", invalid: true, reason: BrokerInvalidReply, status: 403, code: "identity_mapping_denied"},
+		{name: "binding changed", changed: true, reason: BrokerBindingChanged, status: 403, code: "identity_mapping_denied"},
+		{name: "unknown error", err: errors.New("secret raw error"), reason: BrokerTransport, status: 503, code: "temporarily_unavailable"},
+		{name: "untrusted typed error", err: BrokerFailure("secret raw error"), reason: BrokerTransport, status: 503, code: "temporarily_unavailable"},
 	}
 	for _, operation := range []string{"ensure", "authorize"} {
 		for _, tc := range cases {
@@ -60,8 +64,16 @@ func TestBrokerCallbackClassification(t *testing.T) {
 				a.log = CallbackLogger(&buf)
 				state, flow := start(t, h)
 				w := callback(h, state, flow)
-				if w.Code != 403 || sink.calls != map[string]int{"ensure": 0, "authorize": 1}[operation] {
+				if w.Code != tc.status || sink.calls != map[string]int{"ensure": 0, "authorize": 1}[operation] {
 					t.Fatalf("failure semantics: %d sink=%d", w.Code, sink.calls)
+				}
+				var body struct {
+					Error struct {
+						Code string `json:"code"`
+					} `json:"error"`
+				}
+				if json.Unmarshal(w.Body.Bytes(), &body) != nil || body.Error.Code != tc.code {
+					t.Fatalf("browser code: %s", w.Body.String())
 				}
 				if strings.Contains(w.Body.String(), "secret raw error") {
 					t.Fatal("browser leaked error")
@@ -112,5 +124,27 @@ func TestBrokerCallbackClassification(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A named collision tells the operator which account is in the way and what
+// to do, and tells the person nothing about it beyond the fixed code.
+func TestBrokerNamedCollisionJournal(t *testing.T) {
+	h, a, _, sink, _ := fixture(t)
+	a.broker = diagnosticBroker{operation: "ensure", err: BrokerCollision{Name: "synthetic-admin"}}
+	var buf bytes.Buffer
+	a.log = CallbackLogger(&buf)
+	state, flow := start(t, h)
+	w := callback(h, state, flow)
+	if w.Code != 403 || sink.calls != 0 || strings.Contains(w.Body.String(), "synthetic-admin") || !strings.Contains(w.Body.String(), `"account_name_unavailable"`) {
+		t.Fatalf("browser reply: %d %s", w.Code, w.Body.String())
+	}
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	var last map[string]any
+	if json.Unmarshal([]byte(lines[len(lines)-1]), &last) != nil {
+		t.Fatal("invalid JSONL")
+	}
+	if last["broker_reason"] != "name_collision" || last["user"] != "synthetic-admin" || last["next_step"] != "free_account_name_or_use_another_github_account" {
+		t.Fatalf("journal line: %v", last)
 	}
 }
