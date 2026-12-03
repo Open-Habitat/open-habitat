@@ -2,7 +2,7 @@
 created: 2026-11-29
 updated: 2026-12-03
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: release driver gate observation
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: gate-flakes
 lane_seq: 11
 preparation: ready
+closed: 2026-12-03
 ---
 
 # next-waiting-row composer shortcuts spec loses its quiet row under load

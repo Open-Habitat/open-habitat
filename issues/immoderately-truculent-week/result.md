@@ -1,24 +1,67 @@
-# Investigation
+# Result
 
-Left open: the reported missing Quiet row was not reproduced, and no fix is claimed.
+Fixed the spec, not the product. `sendSettled()` now shares setup's accepted-send
+and `turn_settled.state === "settled"` waits with the keyboard case. Before
+Ei nyt, that case also waits for its rail mark to show a read reply, so a
+settled host response alone cannot race a stale browser snapshot.
 
-At base `3ac75ab86`, the composer-shortcuts case passed 10/10 with two browser workers, Chromium CPU throttling ×4 and 0–250 ms reply jitter. A temporary route delaying each send request by two seconds also passed 3/3 with the same load settings. That instrumentation was removed.
+Reviewed every send and dismissal in `next-waiting-row.spec.ts`: this is the
+only Ei nyt action. The other cases deliberately keep turns active or test
+arrival while another conversation is running; their sends remain asynchronous.
+The existing setup calls now use the shared helper without changing their waits.
 
-The initial hypothesis was that Ei nyt dismissed the empty conversation rather than the later reply: `railNow.ts` deliberately scopes dismissal to `last_reply.id`. The delayed-send experiment did not demonstrate that ordering. Changing setup on this hypothesis alone would not establish the reported cause, so no runnable code changed.
+## Evidence
 
-Commands used, from `web/`, with a private scratch TMPDIR and the shared scratch lease:
+Base: `9a0ad2551`. Tested spec SHA-256:
+`cd92e7478656a9c7b1eb033a336dfeee6b7926d528e8d9a2e5b9628076817ef7`.
+All commands used `umask 077` and bounded execution.
 
-```
-OH_CPU_THROTTLE=4 OH_REPLY_DELAY_MS=250 OH_BROWSER_WORKERS=2 \
-  timeout 1800 python3 ../scripts/browser-suite-lock.py --label wave3-baseline -- \
-  npx playwright test tests/next-waiting-row.spec.ts \
-  --grep 'composer shortcuts' --repeat-each 10
-```
+- Controlled reproduction: temporarily restored the old quiet send, held its
+  POST before dispatch, clicked Ei nyt, and released the POST only after the row
+  appeared in Quiet. After the reply was rendered, the original assertion
+  failed with **3 Your turn rows, expected 2**. This forces the ordering rather
+  than hoping a fixed delay reproduces it. The temporary route was removed.
+- `timeout 600 env OH_BROWSER_WORKERS=2 ./scripts/test-focused.sh --area browser
+  --spec next-waiting-row.spec.ts`: **5/5 passed**.
+- Repeated load check: `timeout 600 env OH_BROWSER_WORKERS=2
+  OH_REPLY_DELAY_MS=250 OH_REPLY_SEED=quiet-settled python3
+  scripts/browser-suite-lock.py --label 'next-waiting-row repeated CPU-load
+  verification' -- bash …`, running from `web/`:
+  `npx playwright test tests/next-waiting-row.spec.ts --repeat-each 3`.
+  The locked shell started four `timeout 480 yes > /dev/null` CPU hogs on an
+  eight-CPU host and stopped/waited on their exact PIDs on exit.
+  **15/15 passed**, including three keyboard traversals, in 1.7 minutes.
+- `timeout 600 ./scripts/test-focused.sh --area web`: passed static checks and
+  **283 test files / 2438 tests**.
+- `git diff --check`, `issuectl doctor --json`, and
+  `python3 scripts/validate-project-view.py`: passed.
 
-The delayed-send experiment used the same command with `--repeat-each 3` and a 900-second outer bound. Logs: `/var/tmp/agent-keep/gate-flakes-wave3/quiet-before.log` and `quiet-ordered-before.log`. This is synthetic host-backed evidence, not live-host verification.
+Evidence is outside git at
+`/var/tmp/agent-keep/immoderately-truculent-week/`: `old-controlled.log`,
+`old-controlled-spec.ts`, `old-controlled-results/`, `browser-initial.log`,
+`browser-load.log`, and `web-fast.log`.
+These are synthetic same-UID host/browser checks, not live-server or kernel
+isolation evidence. No product behavior changed; no deployment or live
+verification was needed. The whole browser suite and clean gate were deliberately
+not run; the integrated release owns those checks.
+
+## Review
+
+Focused self-review of the final diff: the response waiter is installed before
+send and matches this conversation, settlement precedes dismissal, and the rail
+mark establishes browser consumption of the reply without matching UI wording.
+No fixed sleeps, increased existing timeouts, shared-fixture changes, product
+session changes, contracts, daemon state, or authorization changes. Independent
+model review was not warranted for this test-only synchronization fix.
 
 ## Decisions for later review
 
-Keep the issue open rather than add an unproven wait or increase its timeout. A failing trace with the turn-mark request and the corresponding reply identity is still needed.
-
-Focused self-review: evidence-only change; no product, session or authorization changes.
+- Reuse setup's settlement logic instead of changing product dismissal semantics:
+  the controlled reproduction confirms that a new reply correctly supersedes a
+  dismissal made against no reply.
+- Wait for the rail's existing `read` mark in addition to host settlement rather
+  than only waiting for the Ei nyt button, which is also present on an empty
+  conversation. The selected conversation sees its own reply as read.
+- Keep the deliberately broken ordering experiment outside the permanent suite:
+  it proves the diagnosis, while the existing keyboard journey retains the
+  intended behavior assertions. No parent decision was needed.

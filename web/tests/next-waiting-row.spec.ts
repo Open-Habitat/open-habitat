@@ -17,6 +17,30 @@ async function send(page: Page, text: string) {
   await page.getByTestId("message-input").fill(text);
   await page.getByTestId("send").click();
 }
+async function sendSettled(page: Page, text: string) {
+  const id = conversationNow(page)?.replace(/^pi:/, "");
+  const accepted = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith(`/conversations/${id}/send`) &&
+      response.ok(),
+  );
+  await send(page, text);
+  await accepted;
+  // Empty conversations also occupy Your turn and offer Not now. Neither
+  // proves that this send's reply has arrived and can be dismissed.
+  await expect
+    .poll(
+      async () => {
+        const response = await page.request.get(
+          `/api/v1/conversations/${id}/status`,
+        );
+        return (await response.json()).turn_settled?.state;
+      },
+      { timeout: 25000 },
+    )
+    .toBe("settled");
+}
 async function create(page: Page) {
   await page
     .getByRole("navigation")
@@ -41,28 +65,7 @@ async function setup(page: Page, writer: Page, count = 2) {
   const hrefs: string[] = [];
   for (let i = 0; i < count; i++) {
     hrefs.push(await create(writer));
-    const accepted = writer.waitForResponse(
-      (response) =>
-        response.request().method() === "POST" &&
-        response.url().endsWith("/send") &&
-        response.ok(),
-    );
-    await send(writer, `reply ${i}`);
-    await accepted;
-    // Empty new conversations also occupy Your turn. A row count alone can
-    // navigate the writer away before its send, or hold Pi before it replies.
-    const id = conversationNow(writer)?.replace(/^pi:/, "");
-    await expect
-      .poll(
-        async () => {
-          const response = await writer.request.get(
-            `/api/v1/conversations/${id}/status`,
-          );
-          return (await response.json()).turn_settled?.state;
-        },
-        { timeout: 25000 },
-      )
-      .toBe("settled");
+    await sendSettled(writer, `reply ${i}`);
     await expect(
       page.getByTestId("rail-yours").getByTestId("agent-link"),
     ).toHaveCount(i + 1, { timeout: 25000 });
@@ -241,7 +244,7 @@ test("@rail-keyboard composer shortcuts traverse all visible sections and Shift 
   await page.request.get("/fixture/conversations-reset");
   const { here } = await setup(page, writer);
   const quietId = new URL(here).searchParams.get("conversation");
-  await send(page, "completed quiet turn");
+  await sendSettled(page, "completed quiet turn");
   const nav = page.getByTestId("workspace-navigation");
   // The ready scenario also carries one legacy read-only history. Archive it
   // so every destination here has a composer; its exclusion is exercised too.
@@ -251,6 +254,12 @@ test("@rail-keyboard composer shortcuts traverse all visible sections and Shift 
   await legacy.getByTestId("rail-archive-conversation").click();
   await expect(legacy).toHaveCount(0);
   const quietRow = nav.getByTestId(`agent-item-${quietId}`);
+  // The host can settle before the rail consumes the reply snapshot.
+  await expect(quietRow.getByTestId("rail-mark")).toHaveAttribute(
+    "data-state",
+    "read",
+    { timeout: 30000 },
+  );
   await expect(quietRow.getByTestId("rail-not-now-conversation")).toBeVisible({
     timeout: 30000,
   });
