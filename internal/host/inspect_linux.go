@@ -8,9 +8,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/open-habitat/open-habitat/internal/provision"
@@ -94,10 +96,13 @@ type inspectSources struct {
 	// installRoot, when set, lets an apply plan verify a pre-publication
 	// continuation against the installation paths below it.
 	installRoot string
+	// accountOccupied reports whether a local account, group or home of a
+	// declared account name exists.
+	accountOccupied func(context.Context, uint32, uint32, string) (bool, error)
 }
 
 func productionSources() inspectSources {
-	return inspectSources{0, "/etc/os-release", "/run/systemd/system", "/proc/self/mountinfo", "/dev/disk/by-uuid/", operationDir, "/etc/machine-id", "/proc/sys/kernel/random/boot_id", provision.InspectInstallation, unix.Stat, readHomeSuperblock, homeQuotaEnforcement, provision.InspectIntegrations, homePinned, "/"}
+	return inspectSources{0, "/etc/os-release", "/run/systemd/system", "/proc/self/mountinfo", "/dev/disk/by-uuid/", operationDir, "/etc/machine-id", "/proc/sys/kernel/random/boot_id", provision.InspectInstallation, unix.Stat, readHomeSuperblock, homeQuotaEnforcement, provision.InspectIntegrations, homePinned, "/", provision.AccountNameOccupied}
 }
 
 // Inspect observes rather than reserves native state. Fixed read-only queries
@@ -180,6 +185,9 @@ func inspect(ctx context.Context, sitePath string, src inspectSources) (Inspecti
 			add("broker.state", "pass", "broker_state_observed")
 		}
 	}
+	if status, reason, declared := accountNamesCheck(ctx, s, state, e == nil, src.accountOccupied); declared {
+		add("identities.account_names", status, reason)
+	}
 	add("identity.pool", "unavailable", "pool_verification_required")
 	add("release.manifest", "unavailable", "release_verification_required")
 	add("release.runtime", "unavailable", "runtime_verification_required")
@@ -192,6 +200,42 @@ func inspect(ctx context.Context, sitePath string, src inspectSources) (Inspecti
 	}
 	return r, nil
 }
+// accountNamesCheck refuses, before anything is published, a declaration
+// apply would refuse (renaming a bound person's account, another person's
+// name) and a declared name a local account, group or home already holds:
+// the broker never adopts one, so that person's first sign-in would fail.
+// On a fresh installation there is no broker yet and only occupancy is
+// checked. It reports nothing when no name is declared or published.
+func accountNamesCheck(ctx context.Context, s Site, state provision.InstallationState, haveState bool, occupied func(context.Context, uint32, uint32, string) (bool, error)) (string, string, bool) {
+	names := s.AccountNamesPolicy()
+	if len(names) == 0 && (!haveState || len(state.AccountNames) == 0) {
+		return "", "", false
+	}
+	if haveState {
+		switch e := provision.AccountNamesConflict(state, s.Identities.Admission, names); {
+		case errors.Is(e, provision.ErrAccountNameBound):
+			return "fail", "account_name_bound", true
+		case errors.Is(e, provision.ErrAccountNameTaken):
+			return "fail", "account_name_taken", true
+		case e != nil:
+			return "fail", "account_name_invalid", true
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(names)) {
+		if _, bound := state.BoundAccounts[id]; haveState && bound {
+			continue
+		}
+		taken, e := occupied(ctx, s.Gateway.UID, s.Gateway.GID, names[id])
+		if e != nil {
+			return "unavailable", "account_name_observation_unavailable", true
+		}
+		if taken {
+			return "fail", "account_name_occupied", true
+		}
+	}
+	return "pass", "account_names_available", true
+}
+
 func osField(b, key string) string {
 	for _, line := range strings.Split(b, "\n") {
 		if strings.HasPrefix(line, key+"=") {

@@ -11,6 +11,7 @@ import (
 	"os"
 	"slices"
 	"sort"
+	"strings"
 
 	"golang.org/x/sys/unix"
 )
@@ -30,10 +31,16 @@ type InstallationState struct {
 	Policy        Initialization `json:"policy"`
 	Admission     []string       `json:"admission"`
 	BoundSubjects []string       `json:"bound_subjects"`
-	Epoch         uint64         `json:"epoch"`
-	ObservedEpoch uint64         `json:"observed_epoch"`
-	Generation    uint64         `json:"generation"`
-	Token         string         `json:"token"`
+	// AccountNames are the published operator alternates (ADR 0004): the
+	// account name an operator-admitted subject gets at first sign-in.
+	AccountNames map[string]string `json:"account_names"`
+	// BoundAccounts is each bound subject's committed account name, which
+	// never changes; a declared name is checked against it.
+	BoundAccounts map[string]string `json:"bound_accounts"`
+	Epoch         uint64            `json:"epoch"`
+	ObservedEpoch uint64            `json:"observed_epoch"`
+	Generation    uint64            `json:"generation"`
+	Token         string            `json:"token"`
 	// RuntimeAdmission is the switch as published; Runtime is the site_admin
 	// source, which host apply reports but never converges.
 	RuntimeAdmission bool           `json:"runtime_admission"`
@@ -120,9 +127,11 @@ func installationAt(ctx context.Context, fd int, owner uint32) (InstallationStat
 	s.Policy = Initialization{cfg.GatewayUID, cfg.GatewayGID, cfg.UIDMin, cfg.UIDMax}
 	s.Admission = []string{}
 	s.BoundSubjects = []string{}
+	s.AccountNames = map[string]string{}
+	s.BoundAccounts = map[string]string{}
 	for _, x := range a.IDs {
 		if x.Alternate != "" {
-			return InstallationState{}, ErrInvalid
+			s.AccountNames[x.ID] = x.Alternate
 		}
 		s.Admission = append(s.Admission, x.ID)
 	}
@@ -131,6 +140,7 @@ func installationAt(ctx context.Context, fd int, owner uint32) (InstallationStat
 			return InstallationState{}, ErrInvalid
 		}
 		s.BoundSubjects = append(s.BoundSubjects, x.ID)
+		s.BoundAccounts[x.ID] = x.Username
 	}
 	sort.Strings(s.Admission)
 	sort.Strings(s.BoundSubjects)
@@ -191,6 +201,23 @@ func validAdmission(ids []string) bool {
 			return false
 		}
 		seen[id] = true
+	}
+	return true
+}
+
+// validAccountNames accepts operator alternates only for listed operator
+// subjects: valid, unique account names without the secrets companion
+// suffix (ADR 0040), so no declared name is another's companion either.
+func validAccountNames(ids []string, names map[string]string) bool {
+	if len(names) > len(ids) {
+		return false
+	}
+	taken := map[string]bool{}
+	for id, name := range names {
+		if !slices.Contains(ids, id) || !username(name) || strings.HasSuffix(name, companionSuffix) || taken[name] {
+			return false
+		}
+		taken[name] = true
 	}
 	return true
 }
@@ -285,11 +312,15 @@ func equalStrings(a, b []string) bool { return bytes.Equal(marshal(a), marshal(b
 // The caller must keep entry points closed and revoke subjects the new
 // effective admission drops *before* this call. It must then wait for
 // ObservedEpoch; this function never advances the broker's head on its behalf.
-func PublishAdmission(ctx context.Context, expectedToken string, ids []string, runtimeAdmission bool) (InstallationState, error) {
+// names are the operator alternates, keyed by subject; each subject must be
+// in ids. An existing account is never renamed: a name that differs from a
+// bound subject's account, or the removal of a bound subject's published
+// name while the subject stays admitted, is refused.
+func PublishAdmission(ctx context.Context, expectedToken string, ids []string, names map[string]string, runtimeAdmission bool) (InstallationState, error) {
 	if os.Geteuid() != 0 {
 		return InstallationState{}, ErrInvalid
 	}
-	return publishAdmission(ctx, brokerState, 0, expectedToken, ids, runtimeAdmission)
+	return publishAdmission(ctx, brokerState, 0, expectedToken, ids, names, runtimeAdmission)
 }
 
 // operatorPublication is the admission file host apply stages: the given
@@ -297,12 +328,12 @@ func PublishAdmission(ctx context.Context, expectedToken string, ids []string, r
 // and member records, and epoch+1.
 // Bound ids it drops with nothing else admitting them are recorded as
 // revoked, so the broker stops their listeners (stopRevoked).
-func operatorPublication(current allowFile, ids []string, runtimeAdmission bool, bound map[string]bool) allowFile {
+func operatorPublication(current allowFile, ids []string, names map[string]string, runtimeAdmission bool, bound map[string]bool) allowFile {
 	want := append([]string{}, ids...)
 	sort.Strings(want)
 	next := allowFile{Version: 1, Epoch: current.Epoch + 1, IDs: []allowed{}, RuntimeAdmission: runtimeAdmission, Runtime: current.Runtime, Teams: current.Teams, Members: current.Members, Removals: current.Removals}
 	for _, id := range want {
-		next.IDs = append(next.IDs, allowed{ID: id})
+		next.IDs = append(next.IDs, allowed{ID: id, Alternate: names[id]})
 	}
 	keepRevoked(current, &next, bound)
 	return next
@@ -312,8 +343,64 @@ func operatorPublication(current allowFile, ids []string, runtimeAdmission bool,
 // whose removal is scheduled.
 var ErrAdmissionRemovalPending = errors.New("admission of a person whose removal is pending")
 
-func publishAdmission(ctx context.Context, dir string, owner uint32, token string, ids []string, runtimeAdmission bool) (InstallationState, error) {
-	if !validAdmission(ids) {
+// ErrAccountNameBound refuses a declared account name that would rename an
+// existing account: a different name for a bound subject, or removing the
+// published name of a bound subject who stays admitted.
+var ErrAccountNameBound = errors.New("declared account name differs from an existing account")
+
+// ErrAccountNameTaken refuses a declared name that is another person's
+// account or that person's secrets companion.
+var ErrAccountNameTaken = errors.New("declared account name belongs to another person")
+
+// accountNamesConflict is the broker-state half of a declaration's check;
+// host occupancy is the operator's preflight and the writer's at sign-in.
+func accountNamesConflict(s InstallationState, ids []string, names map[string]string) error {
+	for _, id := range ids {
+		account, bound := s.BoundAccounts[id]
+		if !bound {
+			continue
+		}
+		declared, ok := names[id]
+		if ok && declared != account || !ok && s.AccountNames[id] != "" {
+			return ErrAccountNameBound
+		}
+	}
+	for id, name := range names {
+		if _, bound := s.BoundAccounts[id]; bound {
+			continue
+		}
+		for other, account := range s.BoundAccounts {
+			if other != id && (account == name || companionName(account) == name) {
+				return ErrAccountNameTaken
+			}
+		}
+	}
+	return nil
+}
+
+// AccountNamesConflict reports, without changing anything, whether
+// publishing names would be refused against the broker state s.
+func AccountNamesConflict(s InstallationState, ids []string, names map[string]string) error {
+	if !validAccountNames(ids, names) {
+		return ErrInvalid
+	}
+	return accountNamesConflict(s, ids, names)
+}
+
+func equalNames(a, b map[string]string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range a {
+		if b[k] != v {
+			return false
+		}
+	}
+	return true
+}
+
+func publishAdmission(ctx context.Context, dir string, owner uint32, token string, ids []string, names map[string]string, runtimeAdmission bool) (InstallationState, error) {
+	if !validAdmission(ids) || !validAccountNames(ids, names) {
 		return InstallationState{}, ErrInvalid
 	}
 	fd, e := lockedDir(ctx, dir, owner)
@@ -330,8 +417,11 @@ func publishAdmission(ctx context.Context, dir string, owner uint32, token strin
 	}
 	want := append([]string{}, ids...)
 	sort.Strings(want)
-	if equalStrings(s.Admission, want) && s.RuntimeAdmission == runtimeAdmission {
+	if equalStrings(s.Admission, want) && equalNames(s.AccountNames, names) && s.RuntimeAdmission == runtimeAdmission {
 		return s, nil
+	}
+	if e = accountNamesConflict(s, ids, names); e != nil {
+		return InstallationState{}, e
 	}
 	if s.Epoch == ^uint64(0) {
 		return InstallationState{}, ErrInvalid
@@ -352,7 +442,7 @@ func publishAdmission(ctx context.Context, dir string, owner uint32, token strin
 			return InstallationState{}, ErrAdmissionRemovalPending
 		}
 	}
-	a := operatorPublication(current, ids, runtimeAdmission, bound)
+	a := operatorPublication(current, ids, names, runtimeAdmission, bound)
 	if ctx.Err() != nil {
 		return InstallationState{}, ctx.Err()
 	}

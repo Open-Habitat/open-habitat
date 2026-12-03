@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 )
 
 // MaxMessage bounds a request and every broker file but the admission list.
@@ -142,6 +143,16 @@ func numericOffset(s string) bool {
 	}
 	return numericID(s) && len(s) < 5
 }
+
+// companionSuffix names a person's secrets companion account (ADR 0040).
+const companionSuffix = "-secrets"
+
+// ValidAccountName is a name an operator may declare for a person: a valid
+// account name that is not a secrets companion's.
+func ValidAccountName(s string) bool {
+	return username(s) && !strings.HasSuffix(s, companionSuffix)
+}
+
 func username(s string) bool {
 	if len(s) < 1 || len(s) > 32 || s[0] < 'a' || s[0] > 'z' {
 		return false

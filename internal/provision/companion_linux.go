@@ -34,7 +34,6 @@ import (
 // that the ledger does not record is never adopted.
 
 const (
-	companionSuffix    = "-secrets"
 	companionHome      = "/nonexistent"
 	companionShell     = "/usr/sbin/nologin"
 	companionStateBase = "/var/lib/oh-secrets"

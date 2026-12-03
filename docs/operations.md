@@ -31,6 +31,13 @@ Only the person can supply these, so ask for them instead of guessing:
 - a GitHub OAuth app, which they register in GitHub's settings in their
   browser; give them the exact callback address and the option to turn off;
 - who may sign in and who administers: GitHub accounts or a team;
+- for each admitted GitHub account, whether a local account on the server
+  already has its name in lower case. The person's SSH account is often
+  named like their GitHub login, and the first sign-in creates a Linux
+  account under that name, so it would be refused. When `getent passwd`
+  or `getent group` finds the name, propose another one and declare it in
+  `identities.account_names` before the first sign-in (see
+  [Account names](#account-names));
 - the storage mode, explained below. It cannot be changed after the first
   preparation, so explain the two choices and let them choose.
 
@@ -230,6 +237,10 @@ maintenance runs; external delivery that changes them is an input drift refusal.
 App registrations go in the operator file described under Integrations; the
 site's `integrations.browser_setup` only decides whether a browser
 administrator may write them.
+
+When an admitted person's GitHub login in lower case is already a local
+account or group on the server, declare another name for them first; see
+[Account names](#account-names).
 
 Inspect effective inputs and the fixed installation paths:
 
@@ -2153,6 +2164,36 @@ and broker transactions are what keep two changes from interleaving and a
 UID from being allocated twice, and a script that edits the same state
 directly has none of them.
 
+### Account names
+
+A person's first sign-in creates their Linux account, named after their
+GitHub login in lower case (or `gh<numeric id>` when the login is not a
+valid account name). When that name is already in use on the server, most
+often because it is the installer's own SSH account, give the person
+another name before they sign in:
+
+```json
+"identities": {
+  "admission": ["123456"],
+  "account_names": {"123456": "habitat_admin"}
+}
+```
+
+The subject must also be listed in `identities.admission`; a person
+admitted only from the browser or through a team gets the login-derived
+name. A name is 1 to 32 characters from `[a-z0-9_-]`, starting with a
+letter, unique in the site, and must not end in `-secrets`, which names
+secrets companions. `host check` and `host plan` report
+`identities.account_names` as `account_name_occupied` while a local user,
+group or home of that name exists, and apply does not start until the name
+is free. An existing account is never taken over or renamed: once the
+person has an account, their entry may only keep that name, so apply
+refuses a different name (`account_name_bound`) or removing the entry while
+the person stays admitted, and refuses another person's account name or
+companion (`account_name_taken`). The declared name is what appears in
+`/home`, in SSH logins and in the administrator's lists; the person's
+GitHub profile name is unchanged.
+
 ### First sign-in refused: account name taken
 
 An admitted person's first sign-in creates their Linux account, named after
@@ -2166,7 +2207,7 @@ the server's log tells you what to do; they are not told the name. The gateway j
 ```text
 "event":"oauth_callback","outcome":"rejected","reason":"broker_denied",
 "broker_operation":"ensure","broker_reason":"name_collision",
-"user":"<account name>","next_step":"free_account_name_or_use_another_github_account"
+"user":"<account name>","next_step":"declare_identities_account_names"
 ```
 
 The broker's line for the same attempt says where the name is taken:
@@ -2176,12 +2217,13 @@ person has that account name or it is that person's secrets companion), or
 `name_reserved_suffix` (the login ends in `-secrets`, which is reserved for
 companions).
 
-Until account names can be declared in the site, the supported next steps
-are: rename or remove the colliding local account if it is yours to change
-(for example `usermod --login` an administrator's SSH account, then its group
-and home), or have the person sign in with another GitHub account. Do not edit
-the broker's state to work around it; apply and check refuse hand-written
-names. Then ask the person to sign in again.
+Give the person another account name in `identities.account_names` (see
+[Account names](#account-names)), run `host plan` and apply it, and ask the
+person to sign in again. The refused name in `user` is usually their GitHub
+login in lower case; `admin access lookup --login LOGIN` gives their numeric
+id. A person admitted only from the browser or by a team is added to
+`identities.admission` as well, since only that list can carry a name. Do not edit the broker's state by hand:
+the next apply replaces it with the site's declaration.
 
 A refusal with `broker_reason=uids_exhausted` and the broker's
 `reason=no_available_binding` is different: every UID in the site's pool

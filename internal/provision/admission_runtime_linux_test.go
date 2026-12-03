@@ -228,7 +228,7 @@ func TestHostPublicationKeepsRuntimeEntries(t *testing.T) {
 	if e != nil || !s.RuntimeAdmission || !s.Admits("50") || !s.RuntimeAdmits("50") || len(s.Runtime) != 1 || s.Runtime[0].Actor != "123" {
 		t.Fatalf("%+v %v", s, e)
 	}
-	n, e := publishAdmission(ctx, dir, owner, s.Token, []string{"456"}, false)
+	n, e := publishAdmission(ctx, dir, owner, s.Token, []string{"456"}, nil, false)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -239,7 +239,7 @@ func TestHostPublicationKeepsRuntimeEntries(t *testing.T) {
 	// A staging file from an interrupted broker withdraw is not this site's
 	// publication; completion refuses it.
 	put(t, dir, "allowlist.json.next", `{"version":1,"epoch":4,"ids":[{"id":"456"}]}`)
-	if e = completeAdmissionPublication(ctx, dir, policy, []string{"456"}, false, owner); e == nil {
+	if e = completeAdmissionPublication(ctx, dir, policy, []string{"456"}, nil, false, owner); e == nil {
 		t.Fatal("completed a broker staging file as an operator publication")
 	}
 }

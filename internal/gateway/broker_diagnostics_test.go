@@ -144,7 +144,7 @@ func TestBrokerNamedCollisionJournal(t *testing.T) {
 	if json.Unmarshal([]byte(lines[len(lines)-1]), &last) != nil {
 		t.Fatal("invalid JSONL")
 	}
-	if last["broker_reason"] != "name_collision" || last["user"] != "synthetic-admin" || last["next_step"] != "free_account_name_or_use_another_github_account" {
+	if last["broker_reason"] != "name_collision" || last["user"] != "synthetic-admin" || last["next_step"] != "declare_identities_account_names" {
 		t.Fatalf("journal line: %v", last)
 	}
 }

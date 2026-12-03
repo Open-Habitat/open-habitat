@@ -439,10 +439,10 @@ func (a *Auth) brokerEvent(attempt, operation string, err error, valid bool) Bro
 	fields := []any{"outcome", "rejected", "reason", "broker_denied", "broker_operation", operation, "broker_reason", string(reason)}
 	var collision BrokerCollision
 	if reason == BrokerNameCollision && errors.As(err, &collision) && collision.Name != "" {
-		// The operator's next step, named after the operations guide's
-		// section: the existing account is never adopted, so free the name
-		// or have the person sign in with another GitHub account.
-		fields = append(fields, "user", collision.Name, "next_step", "free_account_name_or_use_another_github_account")
+		// The operator's next step, as in the operations guide's section:
+		// the existing account is never adopted, so root declares another
+		// name for this person in site.json identities.account_names.
+		fields = append(fields, "user", collision.Name, "next_step", "declare_identities_account_names")
 	}
 	if attempt != "" {
 		fields = append(fields, "attempt_id", attempt)

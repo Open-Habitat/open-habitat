@@ -11,6 +11,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/provision"
 	"io"
+	"maps"
 	"net"
 	"slices"
 	"time"
@@ -100,10 +101,11 @@ func waitControl(ctx context.Context) error {
 	}
 }
 
-// admissionPublished reports whether the broker's operator source and switch
-// are exactly this site's. Runtime entries are the broker's, not the site's.
+// admissionPublished reports whether the broker's operator source, its
+// declared account names and the switch are exactly this site's. Runtime
+// entries are the broker's, not the site's.
 func admissionPublished(state provision.InstallationState, s Site) bool {
-	return slices.Equal(state.Admission, s.Identities.Admission) && state.RuntimeAdmission == s.Identities.RuntimeAdmission
+	return slices.Equal(state.Admission, s.Identities.Admission) && maps.Equal(state.AccountNames, s.AccountNamesPolicy()) && state.RuntimeAdmission == s.Identities.RuntimeAdmission
 }
 
 func (n *nativeApply) converge(ctx context.Context) error {
@@ -130,9 +132,14 @@ func (n *nativeApply) converge(ctx context.Context) error {
 		if e != nil {
 			return e
 		}
-		if _, e = provision.PublishAdmission(ctx, state.Token, n.site.Identities.Admission, n.site.Identities.RuntimeAdmission); e != nil {
-			if errors.Is(e, provision.ErrAdmissionRemovalPending) {
+		if _, e = provision.PublishAdmission(ctx, state.Token, n.site.Identities.Admission, n.site.AccountNamesPolicy(), n.site.Identities.RuntimeAdmission); e != nil {
+			switch {
+			case errors.Is(e, provision.ErrAdmissionRemovalPending):
 				return ErrAdmissionRemovalPending
+			case errors.Is(e, provision.ErrAccountNameBound):
+				return ErrAccountNameBound
+			case errors.Is(e, provision.ErrAccountNameTaken):
+				return ErrAccountNameTaken
 			}
 			return e
 		}
@@ -195,6 +202,14 @@ func (n *nativeApply) converge(ctx context.Context) error {
 // ErrAdmissionRemovalPending is a site.json admission of a person whose
 // removal is scheduled; nothing was published.
 var ErrAdmissionRemovalPending = errors.New("admission_removal_pending: site.json admits a person whose removal is scheduled")
+
+// ErrAccountNameBound is a declared account name that would rename a
+// person's existing account; accounts are never renamed.
+var ErrAccountNameBound = errors.New("account_name_bound: site.json changes or removes the account name of a person who already has an account")
+
+// ErrAccountNameTaken is a declared account name that is another person's
+// account or secrets companion.
+var ErrAccountNameTaken = errors.New("account_name_taken: site.json declares another person's account name")
 
 var ErrRevokedListeners = errors.New("revoked_listeners_running: a person site.json no longer admits still has a running Open Habitat daemon or socket")
 

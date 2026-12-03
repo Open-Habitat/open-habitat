@@ -276,6 +276,28 @@ func configParentPolicy(base string, stat func(string) (unix.Stat_t, error)) err
 	return nil
 }
 
+// AccountNameOccupied is root's preflight for a declared account name: a
+// local user or group of that name, or a home under it, already exists. It
+// is advice before the first sign-in; the writer's full vacancy check there
+// is what refuses an occupied name.
+func AccountNameOccupied(ctx context.Context, gatewayUID, gatewayGID uint32, name string) (bool, error) {
+	if !username(name) {
+		return false, ErrInvalid
+	}
+	e := NewLinuxHostExecutor(gatewayUID, gatewayGID)
+	for _, db := range []string{"passwd", "group"} {
+		ok, err := e.vacant(ctx, db, name)
+		if err != nil {
+			return false, err
+		}
+		if !ok {
+			return true, nil
+		}
+	}
+	ok, err := missing(filepath.Join(homeBase, name))
+	return !ok, err
+}
+
 // availabilityGuard is root-local; its closed stage is never put on the wire.
 // Underlying host errors and command output are deliberately discarded.
 type availabilityGuard string

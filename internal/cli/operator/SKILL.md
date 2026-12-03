@@ -250,6 +250,18 @@ includes apply. What the schema cannot tell you:
 - GitHub admission and administrator subjects are numeric ids. Profiles
   always include `core` and `integrations`. With per-user limits, the default
   quota is nonzero.
+- A person's first sign-in creates a Linux account named after their GitHub
+  login in lower case, and an existing account is never taken over. Before
+  the first sign-in, check each admitted login with `getent passwd` and
+  `getent group`; the installer's own SSH account is the usual collision.
+  When the name is taken, propose another and declare it in
+  `identities.account_names` (`{"<id>": "<name>"}`, the id also in
+  `identities.admission`). `host check` fails `identities.account_names`
+  with `account_name_occupied` while the name is taken. A declared name is
+  never changed or removed for a person who already has an account; apply
+  refuses it (`account_name_bound`). A first sign-in refused for a taken
+  name logs `next_step=declare_identities_account_names` with the name in
+  `user`; the fix is the same declaration, then the person signs in again.
 - With the `editor` profile, `editor.origin_template` is a separate wildcard
   HTTPS origin such as `https://oh-code-*.example.org`: one `*` in the first
   DNS label, at most 11 other characters in that label (a 52-character

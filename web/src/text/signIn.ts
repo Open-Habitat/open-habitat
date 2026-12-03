@@ -13,7 +13,7 @@ const fi = {
     "Tunnuksellasi ei ehkä ole pääsyä tälle palvelimelle. Pyydä palvelimen ylläpitäjää sallimaan se. Jos pääsysi tulee GitHub-organisaation kautta, tarkista, että kirjauduit oikealla GitHub-tilillä.",
   nameTakenTitle: "Käyttäjätiliäsi ei voitu luoda",
   nameTakenDetail:
-    "Sinulla on pääsy tälle palvelimelle, mutta palvelin ei voinut luoda sinulle käyttäjätiliä, koska sen nimi on jo käytössä. Palvelimen loki kertoo ylläpitäjälle, mitä tehdä. Kerro ylläpitäjälle, että yritit kirjautua.",
+    "Sinulla on pääsy tälle palvelimelle, mutta palvelin ei voinut luoda sinulle käyttäjätiliä, koska sen nimi on jo käytössä. Ylläpitäjä voi valita sinulle toisen käyttäjätilin nimen, ja palvelimen loki kertoo miten. Kerro ylläpitäjälle, että yritit kirjautua.",
   accountTitle: "Käyttäjätiliäsi ei voitu luoda",
   accountDetail:
     "Palvelin ei voinut luoda sinulle käyttäjätiliä. Palvelimen loki kertoo ylläpitäjälle, mitä tehdä. Kerro ylläpitäjälle, että yritit kirjautua.",
@@ -44,7 +44,7 @@ export const signInText = catalog(
       "Your account may not have access to this server. Ask the server's administrator to allow it. If your access comes through a GitHub organization, check that you signed in with the right GitHub account.",
     nameTakenTitle: "Your account could not be created",
     nameTakenDetail:
-      "You have access to this server, but it could not create an account for you because the account name is already taken. The server's log tells the administrator what to do. Let the administrator know you tried to sign in.",
+      "You have access to this server, but it could not create an account for you because the account name is already taken. The administrator can choose another account name for you, and the server's log says how. Let the administrator know you tried to sign in.",
     accountTitle: "Your account could not be created",
     accountDetail:
       "The server could not create an account for you. The server's log tells the administrator what to do. Let the administrator know you tried to sign in.",

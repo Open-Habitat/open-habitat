@@ -102,3 +102,41 @@ func TestSiteLoginShell(t *testing.T) {
 		}
 	}
 }
+
+func TestSiteAccountNames(t *testing.T) {
+	s, e := ParseSite(example(t))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if names := s.AccountNamesPolicy(); names == nil || len(names) != 0 {
+		t.Fatal("absent account_names is not the empty declaration", names)
+	}
+	with := func(v string) string {
+		return strings.Replace(string(example(t)), `"admission": [`, `"account_names": `+v+`, "admission": ["777",`, 1)
+	}
+	s, e = ParseSite([]byte(with(`{"777": "bob_oh", "123456": "admin"}`)))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if names := s.AccountNamesPolicy(); len(names) != 2 || names["777"] != "bob_oh" || names["123456"] != "admin" {
+		t.Fatal(names)
+	}
+	for v, path := range map[string]string{
+		`{"888": "bob"}`:                  "$.identities.account_names.888",
+		`{"777": "bob", "123456": "bob"}`: "$.identities.account_names.777",
+		`{"777": "bob-secrets"}`:          "$.identities.account_names.777",
+		`{"777": "Bob"}`:                  "$.identities.account_names.777",
+		`{"777": ""}`:                     "$.identities.account_names.777",
+		`{"0777": "bob"}`:                 "$.identities.account_names",
+		`{"777": "bob", "777": "carol"}`:  "$.identities.account_names.777",
+		`{"777": 1}`:                      "$.identities.account_names.777",
+		`["bob"]`:                         "$.identities.account_names",
+		`null`:                            "$.identities.account_names",
+	} {
+		_, e := ParseSite([]byte(with(v)))
+		se, ok := e.(*SiteError)
+		if !ok || se.Path != path {
+			t.Errorf("%s: want %s, got %v", v, path, e)
+		}
+	}
+}

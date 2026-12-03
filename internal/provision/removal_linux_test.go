@@ -576,13 +576,13 @@ func TestHostPublicationRefusesPendingRemoval(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, e := publishAdmission(ctx, dir, owner, s.Token, []string{"123", "50"}, true); !errors.Is(e, ErrAdmissionRemovalPending) {
+	if _, e := publishAdmission(ctx, dir, owner, s.Token, []string{"123", "50"}, nil, true); !errors.Is(e, ErrAdmissionRemovalPending) {
 		t.Fatal(e)
 	}
 	if string(mustRead(t, dir, "allowlist.json")) != allow {
 		t.Fatal("refused publication wrote")
 	}
-	if _, e := publishAdmission(ctx, dir, owner, s.Token, []string{"456"}, true); e != nil {
+	if _, e := publishAdmission(ctx, dir, owner, s.Token, []string{"456"}, nil, true); e != nil {
 		t.Fatal("unrelated publication", e)
 	}
 	if allowState(t, dir).removal("50") == nil {

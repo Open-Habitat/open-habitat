@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/url"
 	"path/filepath"
@@ -65,12 +66,25 @@ type Identities struct {
 	// SSH reaches the same Unix user as the browser. Omitted, every account
 	// keeps nologin. Host apply publishes it to the broker.
 	LoginShell *LoginShell `json:"login_shell,omitempty"`
+	// AccountNames gives operator-admitted subjects the Unix account name
+	// their first sign-in creates, instead of their GitHub login (ADR 0004's
+	// operator alternate). It never renames or adopts an existing account.
+	AccountNames map[string]string `json:"account_names,omitempty"`
 }
 
 // LoginShell names operator-admitted GitHub subjects whose accounts get Shell.
 type LoginShell struct {
 	Shell    string   `json:"shell"`
 	Subjects []string `json:"subjects"`
+}
+
+// AccountNamesPolicy is the declaration as the broker takes it, empty when
+// the site declares none.
+func (s Site) AccountNamesPolicy() map[string]string {
+	if s.Identities.AccountNames == nil {
+		return map[string]string{}
+	}
+	return s.Identities.AccountNames
 }
 
 // LoginShellPolicy is the declaration as the broker takes it: no shell and
@@ -261,6 +275,29 @@ func strictSiteJSON(b []byte) error {
 					return siteError(path+"."+name, "required field is missing")
 				}
 			}
+		case reflect.Map:
+			if t != json.Delim('{') {
+				return siteError(path, "require object (not null)")
+			}
+			seen := map[string]bool{}
+			for d.More() {
+				k, e := d.Token()
+				key, ok := k.(string)
+				if e != nil || !ok {
+					return siteError(path, "require object field")
+				}
+				fp := path + "." + key
+				if seen[key] {
+					return siteError(fp, "duplicate field is not allowed")
+				}
+				seen[key] = true
+				if e := value(typ.Elem(), fp, depth+1); e != nil {
+					return e
+				}
+			}
+			if t, e := d.Token(); e != nil || t != json.Delim('}') {
+				return siteError(path, "require closing object delimiter")
+			}
 		case reflect.Slice:
 			if t != json.Delim('[') {
 				return siteError(path, "require array (not null)")
@@ -442,6 +479,31 @@ func (s Site) Validate() error {
 				return siteError(fmt.Sprintf("$.identities.login_shell.subjects[%d]", i), "must also be listed in identities.admission")
 			}
 			seen[id] = true
+		}
+	}
+	if p.AccountNames != nil {
+		if len(p.AccountNames) > 128 {
+			return siteError("$.identities.account_names", "require object of at most 128 subjects")
+		}
+		taken := map[string]string{}
+		for _, id := range slices.Sorted(maps.Keys(p.AccountNames)) {
+			name, path := p.AccountNames[id], "$.identities.account_names."+id
+			n, e := strconv.ParseUint(id, 10, 64)
+			if !subjectRE.MatchString(id) || e != nil || n == 0 {
+				return siteError("$.identities.account_names", "require canonical nonzero uint64 subjects as keys")
+			}
+			// The broker's alternate belongs to an operator admission entry,
+			// so only an operator-admitted person can carry one.
+			if !slices.Contains(p.Admission, id) {
+				return siteError(path, "must also be listed in identities.admission")
+			}
+			if !provision.ValidAccountName(name) {
+				return siteError(path, "require Unix account name [a-z][a-z0-9_-]{0,31} not ending in -secrets")
+			}
+			if other, dup := taken[name]; dup {
+				return siteError(path, "account name already declared for subject "+other)
+			}
+			taken[name] = id
 		}
 	}
 	_, port, e := net.SplitHostPort(g.Listen)

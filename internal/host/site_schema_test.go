@@ -24,6 +24,7 @@ func TestSiteSchemaDrift(t *testing.T) {
 	base["gateway"].(map[string]any)["origin_ca_file"] = "/etc/open-habitat/ca.pem"
 	base["integrations"] = map[string]any{"browser_setup": false}
 	base["identities"].(map[string]any)["login_shell"] = map[string]any{"shell": "/bin/bash", "subjects": []any{"123456"}}
+	base["identities"].(map[string]any)["account_names"] = map[string]any{"123456": "admin_oh"}
 	base["profiles"] = []any{"core", "editor", "integrations"}
 	base["editor"] = map[string]any{"origin_template": "https://oh-code-*.example.org"}
 	base["views"] = map[string]any{"origin_template": "https://oh-view-*.example.org", "link_max_days": 90, "link_origin": "https://share.example.net"}
@@ -86,6 +87,9 @@ func TestSiteSchemaDrift(t *testing.T) {
 		for _, v := range []int{999, 60001} {
 			change(p, v)
 		}
+	}
+	for _, v := range []map[string]any{{}, {"123456": "a"}, {"123456": "admin-secrets"}, {"123456": "admin-secrets2"}, {"123456": "Admin"}, {"123456": "1admin"}, {"123456": "a" + strings.Repeat("b", 31)}, {"123456": "a" + strings.Repeat("b", 32)}, {"0123456": "admin"}, {"0": "admin"}, {"123456": "admin\n"}} {
+		change("identities.account_names", v)
 	}
 	for _, v := range []any{1048575, 1048576, 1125899906842624, 1125899906843648, 1048577} {
 		change("storage.default_limit_bytes", v)
@@ -152,6 +156,7 @@ func TestSiteSchemaDrift(t *testing.T) {
 	change("views.link_origin", "https://oh-view-x.example.org")
 	change("views.link_origin", "https://oh-code-x.example.org")
 	change("views.link_origin", "https://127.0.0.1")
+	change("identities.account_names", map[string]any{"654321": "admin"})
 	payload, _ := json.Marshal(cases)
 	cmd := exec.Command(testpython.Validator(t), "-c", `
 import json,sys
@@ -176,7 +181,7 @@ print(json.dumps([v.is_valid(c) for c in json.load(sys.stdin)]))
 	for i, b := range cases {
 		_, e := ParseSite(b)
 		if i >= runtimeOnlyStart {
-			wantPaths := []string{"$.gateway.uid", "$.gateway.uid", "$.identities.admission[0]", "$.gateway.origin", "$.gateway.origin", "$.gateway.oauth_callback", "$.gateway.oauth_secret_file", "$.identities.uid_max", "$.gateway.uid", "$.identities.login_shell.subjects[0]", "$.views.origin_template", "$.views.link_origin", "$.views.link_origin", "$.views.link_origin", "$.views.link_origin"}
+			wantPaths := []string{"$.gateway.uid", "$.gateway.uid", "$.identities.admission[0]", "$.gateway.origin", "$.gateway.origin", "$.gateway.oauth_callback", "$.gateway.oauth_secret_file", "$.identities.uid_max", "$.gateway.uid", "$.identities.login_shell.subjects[0]", "$.views.origin_template", "$.views.link_origin", "$.views.link_origin", "$.views.link_origin", "$.views.link_origin", "$.identities.account_names.654321"}
 			se, ok := e.(*SiteError)
 			if !accepted[i] || !ok || se.Path != wantPaths[i-runtimeOnlyStart] {
 				t.Errorf("declared runtime-only boundary changed case %d: schema=%v parser=%v", i, accepted[i], e)
@@ -185,7 +190,7 @@ print(json.dumps([v.is_valid(c) for c in json.load(sys.stdin)]))
 		}
 		// The schema cannot relate login_shell.subjects to admission, so a
 		// mutation that empties admission is refused only by the parser.
-		if se, ok := e.(*SiteError); ok && accepted[i] && strings.HasPrefix(se.Path, "$.identities.login_shell.subjects[") && se.Rule == "must also be listed in identities.admission" {
+		if se, ok := e.(*SiteError); ok && accepted[i] && (strings.HasPrefix(se.Path, "$.identities.login_shell.subjects[") || strings.HasPrefix(se.Path, "$.identities.account_names.")) && se.Rule == "must also be listed in identities.admission" {
 			continue
 		}
 		if (e == nil) != accepted[i] {
