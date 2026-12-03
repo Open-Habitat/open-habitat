@@ -637,10 +637,18 @@ func TestWorkspaceDeleteBlockers(t *testing.T) {
 		t.Fatalf("a stale worktree must be shown, not block: %v", check)
 	}
 
-	// 5. The workspace is itself a linked worktree, or holds one.
+	// 5. A formerly ordinary workspace becomes a linked checkout: its old
+	// workspace identity must no longer authorize workspace deletion.
 	f.pushedClone("base")
+	mustMkdir(f.src("linked"))
+	linkedID, linkedToken := f.target("linked")
+	if err := os.Remove(f.src("linked")); err != nil {
+		t.Fatal(err)
+	}
 	f.git(f.src("base"), "worktree", "add", "-q", f.src("linked"))
-	expectBlocked("linked", "is_linked_worktree")
+	if code, body := f.request(map[string]any{"action": "delete_check", "workspace_id": linkedID, "observation_token": linkedToken}); code != 409 || errorCode(body) != "workspace_missing" {
+		t.Fatalf("linked checkout still a workspace: %d %v", code, body)
+	}
 	// A mixed-use directory remains a workspace, unlike a worktree-only container.
 	mustMkdir(f.src("mixed-checkouts"))
 	write(t, filepath.Join(f.src("mixed-checkouts"), "notes.txt"), "keep\n")

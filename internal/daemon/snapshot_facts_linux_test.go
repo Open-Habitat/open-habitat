@@ -189,27 +189,17 @@ func TestSnapshotGitFactsFollowNativeInputs(t *testing.T) {
 
 	linked := filepath.Join(f.src, "linked")
 	f.git(repo, "worktree", "add", "-q", "-b", "side", linked)
-	if ws := workspaceNamed(f.snapshot(), "linked"); ws == nil || ws["kind"] != "git_linked_worktree" {
-		t.Fatalf("linked worktree: %v", ws)
-	}
-	if b, d, _ := f.summary("linked"); b != "side" || d != 0 {
-		t.Fatalf("linked: %s %d", b, d)
+	if ws := workspaceNamed(f.snapshot(), "linked"); ws != nil {
+		t.Fatalf("linked worktree listed as workspace: %v", ws)
 	}
 	// The linked worktree's HEAD lives in the main repository's Git directory.
 	f.git(linked, "checkout", "-qb", "elsewhere")
-	if b, _, _ := f.summary("linked"); b != "elsewhere" {
-		t.Fatalf("linked branch: %s", b)
-	}
+	expect("main unaffected by the linked branch", "feature", 0, "fixture/repo")
 	// Unstaging writes only the linked worktree's own index, outside its tree.
 	f.git(linked, "rm", "-q", "--cached", ".gitignore")
-	if _, d, _ := f.summary("linked"); d != 2 {
-		t.Fatalf("linked index change: %d", d)
-	}
+	expect("main unaffected by the linked index", "feature", 0, "fixture/repo")
 	f.git(linked, "reset", "-q")
 	f.write(filepath.Join(linked, "a.txt"), "linked edit\n")
-	if _, d, _ := f.summary("linked"); d != 1 {
-		t.Fatalf("linked dirty: %d", d)
-	}
 	expect("main unaffected by the linked edit", "feature", 0, "fixture/repo")
 
 	// The same name, a different directory: nothing carries over.

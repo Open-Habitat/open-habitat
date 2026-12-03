@@ -411,7 +411,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 						// A browser-started conversation resumes when the person
 						// sends to it. This is an offer, not a reservation: the
 						// start repeats the full ownership proof.
-						if origin, err := peekBrowserOrigin(nativeHome, session.id); err == nil && origin.Workspace == startedUnder && origin.Cwd == session.cwd && agent["process"] != "terminal_observed_live" {
+						if origin, err := peekBrowserOrigin(nativeHome, session.id); err == nil && origin.Cwd == session.cwd && (origin.Workspace == startedUnder || worktree != "" && formerWorkspaceOrigin(cfg, nativeHome, placeByPath[session.cwd], origin)) && agent["process"] != "terminal_observed_live" {
 							agent["control"] = "transfer_possible"
 							agent["capabilities"] = map[string]any{"agent_resume": map[string]string{"state": "supported", "reason_code": "browser_origin"}}
 						}

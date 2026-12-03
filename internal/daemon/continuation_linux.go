@@ -34,11 +34,19 @@ func (c *ConversationController) proofPermit(ctx context.Context) (func(), bool)
 	}
 }
 
+// continuationOrigin keeps the recorded identity separate from the current
+// place identity. Read-only proofs never rewrite the browser-origin marker.
+// A successful resume adopts resolvedWorkspace under the held owner fence.
+type continuationOrigin struct {
+	browserOrigin
+	resolvedWorkspace string
+}
+
 // continuationProof is the single admission proof used by status and continue.
 // The returned owner fence stays held through admission, or is released by the
 // status caller. The probe does no work past a failed non-blocking lock check.
-func (c *ConversationController) continuationProof(id string) (*piOwnership, browserOrigin, *os.File, string, string, *conversation, string) {
-	var zero browserOrigin
+func (c *ConversationController) continuationProof(id string) (*piOwnership, continuationOrigin, *os.File, string, string, *conversation, string) {
+	var zero continuationOrigin
 	c.mu.Lock()
 	old := c.sessions[id]
 	if c.closed || c.runtime == nil {
@@ -60,7 +68,7 @@ func (c *ConversationController) continuationProof(id string) (*piOwnership, bro
 	if err != nil {
 		return nil, zero, nil, "", "", old, "writer_present"
 	}
-	fail := func(kind string) (*piOwnership, browserOrigin, *os.File, string, string, *conversation, string) {
+	fail := func(kind string) (*piOwnership, continuationOrigin, *os.File, string, string, *conversation, string) {
 		_ = owner.release()
 		return nil, zero, nil, "", "", old, kind
 	}
@@ -71,7 +79,7 @@ func (c *ConversationController) continuationProof(id string) (*piOwnership, bro
 	if old != nil && (old.workspace != origin.Workspace || old.cwd != origin.Cwd) {
 		return fail("workspace_moved")
 	}
-	ws, cwd, err := c.workspaceFD(origin.Workspace)
+	ws, cwd, resolvedWorkspace, err := c.originWorkspaceFD(origin)
 	if err != nil {
 		if ws != nil {
 			_ = ws.Close()
@@ -119,7 +127,7 @@ func (c *ConversationController) continuationProof(id string) (*piOwnership, bro
 			_ = ws.Close()
 			return fail("history_damaged")
 		}
-		return owner, origin, ws, cwd, path, old, "eligible"
+		return owner, continuationOrigin{origin, resolvedWorkspace}, ws, cwd, path, old, "eligible"
 	default:
 		_ = ws.Close()
 		return fail("unproven")
@@ -326,6 +334,13 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 	woke, _, resting := c.restOf(old)
 	if !resting {
 		woke = restFact{}
+	}
+	// Only admitted continuation changes a former sibling-workspace origin.
+	// Keep an existing handle aligned even if the subsequent launch fails,
+	// so a retry proves the same marker and archiving uses the current ID.
+	if err := normalizeContinuationOrigin(owner, &origin, old); err != nil {
+		c.mu.Unlock()
+		return nil, "source_unavailable"
 	}
 	env := append([]string{agentPath(c.home), "USER=" + c.cfg.Username}, restEnv(woke)...)
 	p, err := launchPiRPCSession(c.runtime.Node, prefix, c.home, cwd, env, owner, ws, path, origin.Workspace)

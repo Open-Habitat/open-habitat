@@ -109,10 +109,14 @@ func (o *piOwnership) markBrowser(workspace, cwd string) (err error) {
 		return errors.New("invalid browser origin")
 	}
 	b, _ := json.Marshal(browserOrigin{workspace, cwd})
-	if err := o.file.Truncate(0); err != nil {
+	// Keep the existing allocation while replacing a marker. Truncating to
+	// zero first can lose a valid origin when a full filesystem rejects the
+	// replacement write.
+	b = append(b, '\n')
+	if _, err := o.file.WriteAt(b, 0); err != nil {
 		return err
 	}
-	if _, err := o.file.WriteAt(append(b, '\n'), 0); err != nil {
+	if err := o.file.Truncate(int64(len(b))); err != nil {
 		return err
 	}
 	return o.file.Sync()

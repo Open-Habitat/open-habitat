@@ -544,7 +544,7 @@ func (c *ConversationController) resumableOrigin(id string) (browserOrigin, erro
 	if err != nil {
 		return origin, err
 	}
-	ws, cwd, err := c.workspaceFD(origin.Workspace)
+	ws, cwd, _, err := c.originWorkspaceFD(origin)
 	if err != nil {
 		return origin, err
 	}

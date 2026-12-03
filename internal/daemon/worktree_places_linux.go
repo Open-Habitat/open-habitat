@@ -48,9 +48,9 @@ func workspaceIDOf(cfg transport.Config, entry Workspace) string {
 }
 
 // readWorktreePlaces lists the places of one discovered main checkout. A
-// registry entry is a place when its checkout is below home, is not itself a
-// directory directly under ~/src (that is a workspace of its own), and its
-// .git file points back to the same entry. ok is false when the registry
+// registry entry is a place when its checkout is below home and its .git
+// file points back to the same entry. Sibling checkouts directly under ~/src
+// are places too, not separate workspaces. ok is false when the registry
 // could not be read.
 func readWorktreePlaces(home string, entry Workspace, workspaceID string) ([]worktreePlace, bool) {
 	if entry.Kind != "git_main_worktree" || entry.Error != "" {
@@ -130,7 +130,7 @@ func placeOf(home, wsPath string, trees int, entry string) (worktreePlace, bool)
 		return worktreePlace{}, false
 	}
 	path := filepath.Dir(target)
-	if !insidePath(path, home) || path == home || filepath.Dir(path) == filepath.Join(home, "src") || insidePath(wsPath, path) {
+	if !insidePath(path, home) || path == home || insidePath(wsPath, path) {
 		return worktreePlace{}, false
 	}
 	fd, err := openCheckout(home, path)
@@ -212,27 +212,38 @@ func (c *ConversationController) placeFD(observation Discovery, id string) (*os.
 	return ws, p.Path, nil
 }
 
-// worktreeContainers names the directories directly under ~/src that hold
-// only checkouts of registered worktrees: they are the worktrees' sibling
-// container, not workspaces. Discovery already excludes conventional
-// __worktrees names; other names require evidence from Git's registry.
-func worktreeContainers(home string, entries []Workspace) map[string]bool {
+// worktreeWorkspaceExclusions identifies registered checkouts and directories
+// holding only registered checkouts directly under ~/src. Use the same
+// bidirectional registry proof as conversation places, so excluding a checkout
+// does not make its conversations unreachable.
+func worktreeWorkspaceExclusions(home string, entries []Workspace) map[string]bool {
 	candidate := false
 	for _, e := range entries {
-		candidate = candidate || e.Kind == "directory" && e.Metadata == "absent" && e.Error == ""
+		candidate = candidate || e.Kind != "git_main_worktree" && e.Error == ""
 	}
 	if !candidate {
 		return nil
 	}
 	var places []worktreePlace
 	for _, e := range entries {
+		if e.Metadata == "error" {
+			continue
+		}
 		found, _ := readWorktreePlaces(home, e, "")
 		places = append(places, found...)
 	}
 	src := filepath.Join(home, "src")
 	byParent := map[string]map[string]bool{}
+	byName := map[string]Workspace{}
+	for _, e := range entries {
+		byName[e.Name] = e
+	}
+	out := map[string]bool{}
 	for _, p := range places {
 		parent := filepath.Dir(p.Path)
+		if e, ok := byName[p.Name]; parent == src && ok && e.Error == "" && e.dev == p.dev && e.ino == p.ino {
+			out[p.Name] = true
+		}
 		if filepath.Dir(parent) != src {
 			continue
 		}
@@ -241,7 +252,6 @@ func worktreeContainers(home string, entries []Workspace) map[string]bool {
 		}
 		byParent[parent][p.Name] = true
 	}
-	out := map[string]bool{}
 	if len(byParent) == 0 {
 		return out
 	}

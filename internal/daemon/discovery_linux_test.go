@@ -90,7 +90,7 @@ func TestDiscoveryStatesAndFacts(t *testing.T) {
 			t.Fatalf("ordering: %+v", r)
 		}
 	}
-	if r.Entries[0].WorkspaceID != "ws_abcdefgh" || r.Entries[0].DisplayName != "Alpha" || r.Entries[1].Metadata != "error" || r.Entries[2].Kind != "git_linked_worktree" || r.Entries[3].Kind != "git_main_worktree" || r.Entries[4].Kind != "git_linked_worktree" || r.Entries[5].Kind != "directory" || r.Entries[5].Metadata != "absent" {
+	if r.Entries[0].WorkspaceID != "ws_abcdefgh" || r.Entries[0].DisplayName != "Alpha" || r.Entries[1].Metadata != "error" || r.Entries[2].Kind != "unknown" || r.Entries[3].Kind != "git_main_worktree" || r.Entries[4].Kind != "git_linked_worktree" || r.Entries[5].Kind != "directory" || r.Entries[5].Metadata != "absent" {
 		t.Fatalf("facts: %+v", r)
 	}
 	// The internal model is deliberately path-free, including error text.

@@ -207,10 +207,10 @@ func scan(home string, uid int, op openFunction, icons bool) Discovery {
 		}
 		result.Entries = append(result.Entries, w)
 	}
-	// Nonstandard container names still need Git's registry as evidence.
-	// Do this in discovery, not just the browser snapshot: agent listings
-	// and icon suggestions must observe the same workspace set.
-	if containers := worktreeContainers(home, result.Entries); len(containers) > 0 {
+	// Linked checkouts and nonstandard containers need Git's registry as
+	// evidence. All workspace consumers must agree, and a checkout must
+	// remain visible unless its repository can represent it as a place.
+	if containers := worktreeWorkspaceExclusions(home, result.Entries); len(containers) > 0 {
 		kept := result.Entries[:0]
 		for _, entry := range result.Entries {
 			if !containers[entry.Name] {
@@ -400,7 +400,10 @@ func gitKind(op openFunction, src, child int, home, name string) string {
 			return "unknown"
 		}
 	}
-	if parent == src && (len(parts) < 4 || parts[0] == name || parts[1] != ".git" || parts[2] != "worktrees") {
+	if parent == src && (len(parts) != 4 || parts[0] == name || parts[1] != ".git" || parts[2] != "worktrees") {
+		return "unknown"
+	}
+	if len(parts) < 3 || parts[len(parts)-2] != "worktrees" {
 		return "unknown"
 	}
 	fd, e = dir(op, parent, target, true)

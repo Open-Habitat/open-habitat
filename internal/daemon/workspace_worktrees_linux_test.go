@@ -563,9 +563,9 @@ func TestWorktreeRequestGrammar(t *testing.T) {
 	}
 }
 
-// A linked checkout directly in ~/src is a workspace of its own; worktree
-// cleanup never removes the person's only visible workspace either.
-func TestWorktreeRemovalKeepsTheLastVisibleWorkspace(t *testing.T) {
+// A linked checkout directly in ~/src is not a workspace, even when all
+// ordinary workspaces are hidden. Both worktree cleanup actions still apply.
+func TestWorktreeRemovalDoesNotCountLinkedCheckoutAsWorkspace(t *testing.T) {
 	f := newWorktreeFixture(t)
 	f.git(f.src("app"), "worktree", "add", "-q", "-b", "feature", f.src("feature"))
 	f.git(f.src("app"), "merge", "-q", "--ff-only", "feature")
@@ -576,15 +576,12 @@ func TestWorktreeRemovalKeepsTheLastVisibleWorkspace(t *testing.T) {
 		t.Fatalf("listed actions: %v", row)
 	}
 	code, body := f.removeRow(row, "remove", "")
-	if code != 200 || body["state"] != "blocked" || strings.Join(blockerKinds(body), ",") != "last_workspace" || !exists(f.src("feature")) {
-		t.Fatalf("removal of the last visible workspace: %d %v", code, body)
+	if code != 200 || body["state"] != "removed" || exists(f.src("feature")) {
+		t.Fatalf("removal of linked checkout: %d %v", code, body)
 	}
+	f.git(f.src("app"), "worktree", "add", "-q", "-b", "bulk", f.src("bulk"))
 	code, body = f.request(map[string]any{"action": "worktree_clean_merged", "workspace_id": f.id, "listing_token": f.listing(f.id)["listing_token"]})
-	if code != 200 || body["removed"] != float64(0) || !exists(f.src("feature")) {
-		t.Fatalf("bulk cleanup of the last visible workspace: %d %v", code, body)
-	}
-	f.hide("toinen", false)
-	if code, body = f.removeRow(f.row("feature"), "remove", ""); code != 200 || body["state"] != "removed" || exists(f.src("feature")) {
-		t.Fatalf("removal with another visible workspace: %d %v", code, body)
+	if code != 200 || body["removed"] != float64(1) || exists(f.src("bulk")) {
+		t.Fatalf("bulk cleanup of linked checkout: %d %v", code, body)
 	}
 }

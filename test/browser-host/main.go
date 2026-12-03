@@ -1724,7 +1724,7 @@ esac
 					http.NotFound(w, r)
 					return
 				}
-				if e := labWorktrees(filepath.Join(tmp, "alice")); e != nil {
+				if e := labWorktrees(filepath.Join(tmp, "alice"), r.URL.Query().Get("beside") == "1"); e != nil {
 					http.Error(w, "fixture failed", 500)
 					return
 				}
