@@ -2,7 +2,7 @@
 created: 2026-12-03
 updated: 2026-12-03
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 originating_run: conductor
@@ -10,6 +10,7 @@ originating_run_kind: conductor
 lane: unix-name-collision
 lane_seq: 1
 preparation: ready
+closed: 2026-12-03
 ---
 
 # First sign-in fails when the GitHub login matches an existing Linux user, and the message blames the allowlist
@@ -55,3 +56,10 @@ maintainer's.
 ### 2026-12-03T13:32:29Z · @jari
 
 (via conductor) Maintainer 3.12.2026: the recommended work is approved. This issue delivers (a): a correct refusal for name_collision (and for temporary outages), an operator-facing journal line and next step, and the broker's name-only probe before the UID loop. (b), operator-declared account names, follows as account-names-declared.
+
+## Acceptance Criteria
+
+- [x] A taken account name gives its own browser notice (Finnish and English), not the allowlist hint; temporary outages get retry text.
+- [x] The gateway journal line names the colliding account and the operator's next step, described in the operations guide.
+- [x] The broker probes the name once before the UID loop and reports a full UID pool distinctly.
+- [x] An existing account is never adopted or reused.

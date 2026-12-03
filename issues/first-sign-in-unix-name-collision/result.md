@@ -363,3 +363,68 @@ forward. (c), (d) and (b′) are not recommended at this time.**
 
 - `./scripts/test-focused.sh --area go --go-package ./internal/provision`: ok.
 - `./scripts/test-focused.sh --area go --go-package ./internal/gateway`: ok.
+
+# Fix: option (a)
+
+Delivered as decided: a correct refusal, an operator journal line and next
+step, and the broker's name-only probe. Nothing of (b); operator-declared
+account names follow as `account-names-declared`. An existing account is
+still never adopted or reused.
+
+## What changed
+
+- **Broker** (`internal/provision/writer_linux.go`, `executor_linux.go`):
+  `HostExecutor.NameAvailable` probes the name alone (NSS user and group,
+  supplementary groups, parent policy, home/config/socket paths, units)
+  before the UID loop. An occupied name is answered at once with guard
+  `name_occupied`; binding or alternate clashes log `name_bound`, a
+  `-secrets` login `name_reserved_suffix`. The UID loop and the account
+  step still run the full per-UID check, so the probe only adds a refusal.
+  A full pool is now its own failure, `uids_exhausted`, with the existing
+  `no_available_binding` guard. A `name_collision` reply carries the
+  refused Unix name (`name`); `ParseReply` accepts it only on that failure
+  and only as a valid account name.
+- **Gateway** (`internal/gateway/auth.go`, `internal/cli/cli.go`):
+  `BrokerCollision{Name}` wraps `name_collision` for the journal only. The
+  callback maps refusals to browser codes: `account_name_unavailable`
+  (403) for a taken name, `account_unavailable` (503) for a full pool or a
+  missing quota default, `temporarily_unavailable` (503) for broker
+  transport/state outages, administration unavailable and an unrecorded
+  team observation; only a real denial keeps `identity_mapping_denied`.
+  The `oauth_callback` line for a collision adds `user=<account name>` and
+  `next_step=free_account_name_or_use_another_github_account`.
+- **Browser** (`LoginCard.tsx`, `text/signIn.ts`): notices for each code
+  in Finnish and English (US/UK identical). The name never reaches the
+  browser.
+- **Operations guide**: "First sign-in refused: account name taken" names
+  the journal lines and the supported next steps.
+- **Browser fixture**: `/fixture/broker-refusal` and typed denials.
+
+## Checks
+
+- `./scripts/test-focused.sh --area go --go-package ./internal/provision`,
+  `./internal/gateway`, `./internal/cli`: ok. `go vet ./...`: clean.
+- `./scripts/test-focused.sh --area web`: passed.
+- Browser, `OH_BROWSER_WORKERS=2`: `sign-in-refusal.spec.ts` (new, fi-FI and
+  en-GB; also `--repeat-each 3`), `workspace-slice-security.spec.ts`,
+  `onboarding-notices.spec.ts`: 13 passed.
+- Independent review (`/llm-review`, finder gpt-6-astra, verifier
+  claude-fable-5-2 on the adoption / browser-leak / reply-parse boundary):
+  no findings; `/assess-findings`: nothing to triage.
+
+## Decisions for later review
+
+- **Person-facing wording "the server's log tells the administrator what
+  to do"** instead of "the administrator has been told": the product sends
+  no notification, so only the journal line exists. Alternative: a
+  notification to administrators, which is new state.
+- **Name carried in the broker reply** rather than the gateway guessing
+  `lower(login)`: only the broker knows the final name (fallback
+  `gh<id>`, alternate). Alternative: log the name in the broker's own guard
+  line, which by policy logs fixed literals only.
+- **Full UID pool as `uids_exhausted` with `account_unavailable`**, as the
+  investigation recommended; a missing quota default reuses that code.
+- **Status 503 for outages** (was 403), so API callers see a retryable
+  class.
+- **No try-list line**: reproducing a collision on the test server needs a
+  pre-existing Linux account named like a fresh admitted GitHub login.
