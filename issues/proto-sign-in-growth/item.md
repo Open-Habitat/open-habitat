@@ -9,7 +9,7 @@ originating_run: conductor
 originating_run_kind: conductor
 lane: local-sign-in-proto
 lane_seq: 2
-preparation: pending
+preparation: ready
 ---
 
 # Prototype: how local sign-in grows to a team and a company (invites, GitHub/OIDC, linking), simulated demo
@@ -48,3 +48,7 @@ Identity model to show consistently: `local:<id>`, `github:<numeric id>`,
 ### 2026-12-03T18:38:45Z · @jari
 
 (via conductor) Maintainer 3.12.2026, round 1: direction C Jaettu. Invite link 72 h: yes. A first sign-in through the company account goes through the same landing sequence as the invite and owner setup (account name, display name), with linking offered inside it. Whether ordinary people may also sign in with passkeys beside the company sign-in should be configurable by the administrator (round 2 shows it). Administrators are always named separately, never from a provider group (conductor's recommendation, put to the maintainer).
+
+### 2026-12-03T19:07:09Z · @jari
+
+(via conductor) Maintainer 3.12.2026, round 2: (1) A — company people do not sign in with passkeys by default. (2)(3) He wants a model in which these conflicts and corner cases cannot arise at all. Conductor's proposal for round 3: one person, one sign-in source. Each person has exactly one source, set when they are admitted (an invite without a company account gives a passkey person; the company rule gives a company person). Administrators additionally keep their passkeys as the fallback. Linking a company account is an explicit switch of the person's source: their passkeys are removed at that moment, with a clear notice. With this rule no gateway.passkeys setting is needed (q5 moot, q4 moot): company people are out the moment the company closes their account, external invitees keep their passkeys, and nobody is half one and half the other. Next action: round 3 showing this model, then the maintainer's choice.
