@@ -2,7 +2,7 @@
 created: 2026-12-03
 updated: 2026-12-03
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 originating_run: conductor
@@ -10,11 +10,10 @@ originating_run_kind: conductor
 lane: read-tool-fs
 lane_seq: 1
 preparation: ready
+closed: 2026-12-03
 ---
 
 # Agent read tool cannot see files the agent's own shell just wrote
-
-## Description
 
 ## Description
 
@@ -28,3 +27,8 @@ attached still read fine.
 
 Expected: the read tool sees the same filesystem as the agent's shell, so the
 agent can inspect images it renders, for example video stills.
+
+## Acceptance Criteria
+
+- [x] A read in the same assistant message as the shell command that writes the file sees it, under the workspace and under `~/attachments`, for text and images (native daemon test).
+- [x] What the agent's tools may read is unchanged, and a person's own tool override keeps precedence.
