@@ -480,7 +480,11 @@ func (n *nativeUpgrade) startAcceptedConsumers(ctx context.Context) error {
 		}
 	}
 	for _, unit := range units {
-		if _, e = nativeCommand(ctx, "/usr/bin/systemctl", "start", unit); e != nil {
+		budget := 5 * time.Minute
+		if unit == "open-habitat-broker.service" {
+			budget = brokerStartBudget
+		}
+		if _, e = nativeCommandTimeout(ctx, budget, "/usr/bin/systemctl", "start", unit); e != nil {
 			return e
 		}
 	}

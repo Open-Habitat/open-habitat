@@ -76,7 +76,7 @@ func (n *nativeApply) recoverGateway(ctx context.Context) error {
 	if _, e = nativeCommand(ctx, "/usr/bin/systemctl", "reset-failed", "open-habitat-gateway.service", "open-habitat-revoke.socket"); e != nil {
 		return e
 	}
-	if _, e = nativeCommand(ctx, "/usr/bin/systemctl", "start", "open-habitat-broker.service", "open-habitat-revoke.socket"); e != nil {
+	if _, e = nativeCommandTimeout(ctx, brokerStartBudget, "/usr/bin/systemctl", "start", "open-habitat-broker.service", "open-habitat-revoke.socket"); e != nil {
 		return e
 	}
 	// Even a still-running predecessor must acquire the reloaded capability

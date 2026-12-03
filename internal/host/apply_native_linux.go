@@ -34,6 +34,11 @@ func nativeCommand(ctx context.Context, path string, args ...string) ([]byte, er
 	return nativeCommandTimeout(ctx, 5*time.Minute, path, args...)
 }
 
+// brokerStartBudget outlasts the broker unit's TimeoutStartSec. The broker is
+// Type=notify, so its start waits for the startup verification of every
+// binding; systemd, not this client, bounds that startup.
+const brokerStartBudget = 16 * time.Minute
+
 func nativeCommandTimeout(ctx context.Context, budget time.Duration, path string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
@@ -609,7 +614,7 @@ func (n *nativeApply) activate(ctx context.Context) error {
 	if _, e = nativeCommand(ctx, "/usr/bin/systemctl", "enable", "open-habitat-broker.socket", "open-habitat-broker.service", "open-habitat-revoke.socket", "open-habitat-gateway.service"); e != nil {
 		return e
 	}
-	if _, e = nativeCommand(ctx, "/usr/bin/systemctl", "start", "open-habitat-broker.service"); e != nil {
+	if _, e = nativeCommandTimeout(ctx, brokerStartBudget, "/usr/bin/systemctl", "start", "open-habitat-broker.service"); e != nil {
 		return e
 	}
 	verb := "start"
