@@ -2,15 +2,14 @@
 created: 2026-12-03
 updated: 2026-12-03
 type: feature
-status: done
+status: open
 priority: normal
 provenance: other
 originating_run: conductor
 originating_run_kind: conductor
 lane: local-sign-in-proto
 lane_seq: 1
-preparation: pending
-closed: 2026-12-03
+preparation: ready
 ---
 
 # Prototype: local sign-in for a lone administrator (one-time link + passkey), simulated demo
@@ -57,8 +56,16 @@ fallback.
 
 (via conductor) Maintainer 3.12.2026, round 2: adding a second device needs nothing from Habitat. Synced passkeys (iCloud Keychain, Google Password Manager) appear on the person's other devices, and the browser's own 'use another device' (phone QR) covers the rest. So no add link, no add code, no backup page at setup and no home nudge. Conductor decided the remaining details: Settings › Kirjautuminen keeps the list with rename and revoke (the device in use may be revoked, which signs it out; the last one may not); a one-line note about synced passkeys where the passkey is created; no sync column in the list. Local sign-in for a lone owner is settled as round 1 direction Linkki plus these; next is the growth demo (proto-sign-in-growth).
 
+### 2026-12-03T18:49:56Z · @jari
+
+(via conductor) Maintainer 3.12.2026: show what the re-verification looks like when adding or revoking a passkey more than 10 minutes after the last passkey use (ADR 0041). Round 3, small.
+
 ## Resolution
 
 ### 2026-12-03T17:37:09Z · @issuectl
 
 Settled over two rounds (3.12.2026): Linkki; account name as in the demo; display name at setup; open-habitat host sign-in-link; recovery names the account; devices through synced passkeys and the browser's own cross-device sign-in. Implementation waits for the growth demo, since both shape the identity model.
+
+## Reopen Notes — 2026-12-03
+
+_Add rationale for reopening here._
