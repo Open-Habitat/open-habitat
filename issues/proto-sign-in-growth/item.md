@@ -9,7 +9,7 @@ originating_run: conductor
 originating_run_kind: conductor
 lane: local-sign-in-proto
 lane_seq: 2
-preparation: pending
+preparation: ready
 ---
 
 # Prototype: how local sign-in grows to a team and a company (invites, GitHub/OIDC, linking), simulated demo
@@ -42,3 +42,9 @@ Identity model to show consistently: `local:<id>`, `github:<numeric id>`,
 
 - [ ] A demo round, offered as a Habitat view, that the maintainer has
       walked through and chosen from.
+
+## Decisions
+
+### 2026-12-03T18:38:45Z · @jari
+
+(via conductor) Maintainer 3.12.2026, round 1: direction C Jaettu. Invite link 72 h: yes. A first sign-in through the company account goes through the same landing sequence as the invite and owner setup (account name, display name), with linking offered inside it. Whether ordinary people may also sign in with passkeys beside the company sign-in should be configurable by the administrator (round 2 shows it). Administrators are always named separately, never from a provider group (conductor's recommendation, put to the maintainer).
