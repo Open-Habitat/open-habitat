@@ -1,6 +1,6 @@
 ---
 created: 2026-11-24
-updated: 2026-11-29
+updated: 2026-12-03
 type: feature
 reporter: Jari
 status: open
@@ -72,3 +72,9 @@ Jari 29.11.2026: identity = hash of (issuer, sub), the standard way: yes. Stage 
 ### 2026-11-29 · @jari (via conductor)
 
 Jari 29.11.2026 (2): do not start with an ADR or a formal split into many issues. Stage 1 is done as one issue, step by step: study one topic at a time and decide together how to make it work while keeping it simple; nothing needlessly complex. Prototypes come after the technical principles are settled. Next action: the first topic discussed with Jari (prepare it, do not implement).
+
+## Decisions
+
+### 2026-12-03T14:58:22Z · @jari
+
+(via conductor) Maintainer 3.12.2026: local sign-in for a lone administrator (one-time link printed at install, passkey, SSH recovery, new Linux account with a chosen name) sounds good in principle. First a simulated, clickable demo of that flow (proto-local-sign-in); once it is settled, the same kind of demo for how it grows (invites, GitHub/OIDC as sign-in sources, linking a second method, the admin passkey as a fallback).
