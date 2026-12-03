@@ -2,13 +2,16 @@
 created: 2026-12-03
 updated: 2026-12-03
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: observed by a worker while running focused Go checks
 source_ref: taskfleet:01m8xkb0z2ktbkpm1bw21pbj90/ci-python-venv-arch
 originating_run: 01m8xkb0z2ktbkpm1bw21pbj90
 originating_run_kind: spinoff
+lane: test-tooling
+lane_seq: 2
+preparation: ready
 ---
 
 # Pinned CI Python venv cache reuses wheels built for another CPU architecture
