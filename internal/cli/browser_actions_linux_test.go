@@ -194,7 +194,7 @@ func TestBrowserActionsNative(t *testing.T) {
 		switch r.URL.Path {
 		case "/":
 			http.SetCookie(w, &http.Cookie{Name: "signed", Value: "yes", Path: "/"})
-			io.WriteString(w, `<!doctype html><title>Fixture</title><a id="next" href="/redirect">Next</a><a id="receipt" href="/receipt.pdf">Receipt</a><svg><a href="/receipt.pdf"><text>SVG receipt</text></a></svg><input name="query"><input type="number" value="42"><button id="apply" onclick="document.querySelector('#result').textContent=document.querySelector('input').value;window.activated=navigator.userActivation.isActive">Apply</button><p id="result"></p><img src="/held">`)
+			io.WriteString(w, `<!doctype html><title>Fixture</title><a id="next" href="/redirect">Next</a><a id="receipt" href="/receipt.pdf">Receipt</a><svg><a href="/receipt.pdf"><text>SVG receipt</text></a></svg><input name="query"><input type="number" value="42"><button id="apply" onclick="document.querySelector('#result').textContent=document.querySelector('input').value;window.activated=navigator.userActivation.isActive">Apply</button><p id="result"></p><img src="/held">`+editableFixture)
 		case "/redirect":
 			io.WriteString(w, `<!doctype html><script>location.replace('/final')</script><img src="/never">`)
 		case "/never":
@@ -327,6 +327,60 @@ func TestBrowserActionsNative(t *testing.T) {
 	}
 	if got := run(browserAction{verb: "eval", tab: tab, value: "document.querySelector('input[type=number]').value"}); got["value"] != "42" {
 		t.Fatalf("rejected value changed input: %v", got)
+	}
+	for _, tc := range []struct{ selector, host, text string }{
+		{"#rich-child", "rich", "<b>plain text</b> ä 🦊\nsecond line"},
+		{"#rich", "rich", "replacement, not appended"},
+		{"#rich", "rich", ""},
+		{"#plain", "plain", "plain-only ä\nsecond line"},
+	} {
+		run(browserAction{verb: "eval", tab: tab, value: "window.editEvents=[]"})
+		run(browserAction{verb: "type", tab: tab, selector: tc.selector, value: tc.text})
+		host, _ := json.Marshal(tc.host)
+		got := run(browserAction{verb: "eval", tab: tab, value: `(()=>{const e=document.getElementById(` + string(host) + `);return {text:e.innerText,markup:!!e.querySelector('b'),events:window.editEvents}})()`})["value"].(map[string]any)
+		// An emptied editing host may retain a browser-created line break.
+		text := got["text"].(string)
+		if tc.text == "" {
+			text = strings.TrimSuffix(text, "\n")
+		}
+		if text != tc.text || got["markup"] != false {
+			t.Fatalf("contenteditable replacement %q: %v", tc.selector, got)
+		}
+		events := got["events"].([]any)
+		if len(events) < 2 {
+			t.Fatalf("missing native editing events: %v", got)
+		}
+		for _, raw := range events {
+			event := raw.(map[string]any)
+			if event["trusted"] != true || event["target"] != tc.host {
+				t.Fatalf("not native host input: %v", event)
+			}
+		}
+		if events[0].(map[string]any)["type"] != "beforeinput" || events[len(events)-1].(map[string]any)["type"] != "input" {
+			t.Fatalf("missing beforeinput/input: %v", events)
+		}
+	}
+	run(browserAction{verb: "type", tab: tab, selector: "#empty-editor", value: ""})
+	if got := run(browserAction{verb: "eval", tab: tab, value: "window.emptyBackspaces"}); got["value"] != float64(0) {
+		t.Fatalf("empty clear sent a destructive key: %v", got)
+	}
+	_, cancelledErr := executeBrowserAction(browserAction{verb: "type", tab: tab, selector: "#cancelled-editor", value: "new", timeout: 5 * time.Second}, st)
+	var cancelledCLI *cliError
+	if !errors.As(cancelledErr, &cancelledCLI) || cancelledCLI.code != "browser_action_uncertain" {
+		t.Fatalf("cancelled native edit reported success: %v", cancelledErr)
+	}
+	if got := run(browserAction{verb: "eval", tab: tab, value: "document.querySelector('#cancelled-editor').textContent"}); got["value"] != "old" {
+		t.Fatalf("fixture did not cancel edit: %v", got)
+	}
+	for _, selector := range []string{"#locked-child", "#ordinary", "#hidden-editor"} {
+		_, err := executeBrowserAction(browserAction{verb: "type", tab: tab, selector: selector, value: "must not type", timeout: 5 * time.Second}, st)
+		var cli *cliError
+		if !errors.As(err, &cli) || cli.code != "browser_action_refused" || !strings.Contains(cli.message, "matches: 1") {
+			t.Fatalf("expected noneditable/hidden refusal for %s: %v", selector, err)
+		}
+	}
+	if got := run(browserAction{verb: "eval", tab: tab, value: "document.querySelector('#locked').textContent"}); got["value"] != "keep locked" {
+		t.Fatalf("noneditable content changed: %v", got)
 	}
 	shot := run(browserAction{verb: "screenshot", tab: tab, name: "page.png"})
 	png, _ := os.ReadFile(shot["path"].(string))
@@ -513,6 +567,20 @@ func TestHeldCommandFailsAsPersonTookControl(t *testing.T) {
 		t.Fatalf("held command error %v", err)
 	}
 }
+
+const editableFixture = `
+<div id="rich" contenteditable="true">old <b id="rich-child">nested content</b></div>
+<div id="plain" contenteditable="plaintext-only">old plain text</div>
+<div id="locked" contenteditable="true"><span id="locked-child" contenteditable="false">keep locked</span></div>
+<div id="ordinary">not editable</div>
+<div id="empty-editor" contenteditable="true" onkeydown="if(event.key==='Backspace')window.emptyBackspaces++"></div>
+<div id="cancelled-editor" contenteditable="true" onbeforeinput="event.preventDefault()">old</div>
+<div id="hidden-editor" contenteditable="true" style="display:none">hidden</div>
+<script>
+window.editEvents=[];
+window.emptyBackspaces=0;
+for(const type of ['beforeinput','input']) document.addEventListener(type,e=>window.editEvents.push({type:e.type,trusted:e.isTrusted,target:e.target.id}));
+</script>`
 
 const listboxFixture = `<!doctype html><title>Listbox</title>
 <style>body{margin:0}#spacer{height:1600px}#veil{position:fixed;left:0;top:0;width:300px;height:60px;background:#eee}#covered{position:fixed;left:10px;top:10px}</style>

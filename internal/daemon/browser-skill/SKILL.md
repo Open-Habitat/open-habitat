@@ -85,10 +85,14 @@ presses the mouse at its visible centre, as a person would, so menus and
 listbox options that react to pointer or mouse down work; the result gives the
 `point`. It refuses an element that is hidden or has no visible box, and one
 covered by something else at that point, naming what covers it; nothing is
-clicked then, so close the overlay or pick the element on top. `type` replaces the field's
-value and does not submit. It takes the text from a file or stdin verbatim,
-trailing newline included, so prepare a one-line value with `printf`. It
-refuses password and file inputs, and values the field would alter. `text`
+clicked then, so close the overlay or pick the element on top. `type` replaces an
+input/textarea value or a contenteditable editing host's text and does not submit.
+For contenteditable, a selector on an editable descendant replaces its whole
+editing host, not just that descendant. The browser's native input path fires
+input events; supplied markup is text, never HTML. Empty text clears the host.
+It takes the text from a file or stdin verbatim, trailing newline included, so
+prepare a one-line value with `printf`. It refuses noneditable elements, password
+and file inputs, and input values the field would alter. `text`
 and `links` flag cut text or link counts as `truncated`, not shortened link labels.
 
 ## Getting a file

@@ -373,7 +373,17 @@ func runBrowserAction(c *browserCDP, a browserAction, downloads string) (any, er
 				} else {
 					val, _ := json.Marshal(a.value)
 					expr += `
-if(!(e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement))return {refused:'expected_input_or_textarea'};
+if(!(e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement)){
+  if(!e.isContentEditable)return {refused:'expected_input_textarea_or_contenteditable',count:1};
+  let host=e;
+  while(host.parentElement?.isContentEditable)host=host.parentElement;
+  if(host.checkVisibility && !host.checkVisibility({visibilityProperty:true}))return {refused:'not_visible',count:1};
+  host.focus();
+  if(document.activeElement!==host)return {refused:'editable_not_focused',count:1};
+  const range=document.createRange();range.selectNodeContents(host);
+  const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+  return {insertText:true,empty:range.collapsed};
+}
 if(e.readOnly || ['password','file','checkbox','radio','button','submit','reset','image','hidden'].includes(e.type))return {refused:'unsupported_input'};
 const value=` + string(val) + `;
 const p=e instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
@@ -408,15 +418,36 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 			}
 			if a.verb == "click" || a.verb == "type" {
 				var guard struct {
-					Refused string
-					Count   int
-					Covered string
+					Refused    string
+					Count      int
+					Covered    string
+					InsertText bool
+					Empty      bool
 				}
 				if json.Unmarshal(v, &guard) == nil && guard.Refused != "" {
 					if guard.Refused == "covered" {
 						return nil, browserActionRefused("covered by " + guard.Covered + " at the element's visible centre; nothing was clicked; close or scroll past what covers it, or adjust --selector")
 					}
 					return nil, browserActionRefused(fmt.Sprintf("%s (selector matches: %d); inspect text/links or adjust --selector/input", guard.Refused, guard.Count))
+				}
+				if a.verb == "type" && guard.InsertText {
+					if a.value != "" || !guard.Empty {
+						if err := c.replaceBrowserSelection(a.value); err != nil {
+							return nil, err
+						}
+					}
+					// Native insertion can be cancelled or transformed by the page.
+					// Block layout contributes extra whitespace to innerText, so this
+					// is a conservative mismatch check, not byte-for-byte readback.
+					want, _ := json.Marshal(a.value)
+					check, err := c.evaluate(`(()=>{const h=document.activeElement,n=s=>s.replace(/\s/g,'');return !!h?.isContentEditable&&n(h.innerText)===n(` + string(want) + `)})()`)
+					if err != nil {
+						return nil, err
+					}
+					if string(check) != "true" {
+						return nil, fmt.Errorf("editor text differs after native input; the page may have cancelled or transformed the edit")
+					}
+					v = json.RawMessage(`{"typed":true}`)
 				}
 			}
 			if a.verb == "click" {
@@ -442,6 +473,23 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 		return nil, err
 	}
 	return result, nil
+}
+
+// Use the browser's editing path so rich editors receive trusted input events
+// and retain native undo behavior. An empty replacement needs a deletion key:
+// insertText with empty text does not reliably delete the selected content.
+func (c *browserCDP) replaceBrowserSelection(text string) error {
+	if text != "" {
+		return c.call("Input.insertText", map[string]any{"text": text}, nil)
+	}
+	for _, kind := range []string{"keyDown", "keyUp"} {
+		if err := c.call("Input.dispatchKeyEvent", map[string]any{
+			"type": kind, "key": "Backspace", "code": "Backspace", "windowsVirtualKeyCode": 8,
+		}, nil); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // clickPointExpression finishes the selector guard for click: it scrolls the
