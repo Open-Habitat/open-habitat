@@ -8,8 +8,9 @@ priority: normal
 provenance: chat
 source_ref: chat:2026-11-24/oidc-sign-in
 lane: sign-in
-lane_seq: 1
+lane_seq: 2
 preparation: pending
+blocked_by: ['@local-sign-in']
 ---
 
 # Sign-in with generic OpenID Connect beside GitHub, configured by the administrator

@@ -1,0 +1,45 @@
+---
+created: 2026-12-03
+updated: 2026-12-03
+type: feature
+status: open
+priority: normal
+provenance: other
+originating_run: conductor
+originating_run_kind: conductor
+lane: sign-in
+lane_seq: 1
+preparation: ready
+---
+
+# Local sign-in for a server's owner: one-time link and passkey, no outside provider
+
+## Description
+
+## Description
+
+Sign-in without GitHub or any outside identity provider, for a server's
+owner: the settled design of `proto-local-sign-in` (maintainer 3.12.2026).
+
+- At the end of installation, `open-habitat host sign-in-link` (root) prints
+  a one-time link (30 min, one use). The same command is the recovery route
+  later; its output names the account it recovers.
+- Opening the link: the person chooses a Linux account name (prefilled from
+  the SSH user, collisions shown and fixed as in the demo), a display name,
+  and creates a passkey. They become the owner (administrator).
+- Later sign-ins: one passkey prompt. Other devices through synced passkeys
+  and the browser's own cross-device sign-in; Habitat makes no add link or
+  code.
+- Settings › Kirjautuminen: the person's passkeys, rename, revoke (the one in
+  use may be revoked, which signs it out; the last one may not).
+- No passwords.
+
+Identity: `local:<id>` beside `github:<numeric id>`, leaving room for
+`oidc:<hash(issuer, sub)>`. The growth demo (`proto-sign-in-growth`: invites,
+GitHub/OIDC as sources, linking, fallback) must not be blocked by choices
+made here.
+
+## Next action (maintainer 3.12.2026)
+
+Start now: first a technical design of this stage (ADR, since the gateway
+holds sign-in authority), then the implementation.
