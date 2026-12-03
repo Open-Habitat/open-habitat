@@ -91,7 +91,7 @@ PY
   refused_for 'packaged template contains noncanonical bytes' "$tmp/$mode/err"
 done
 # Re-signed malicious inventories and continuation lines must also fail.
-for mode in secrets-mode secrets-group secrets-tcp secrets-unchecked secrets-route secrets-user secrets-home secrets-group-added storage-rate-limited binding-rate-limited binding-default-deps binding-cached binding-skipped binding-unordered storage-cached storage-skipped storage-private storage-unguarded extra-file omitted-manifest broker-continuation broker-prestart broker-failure-action proc-visible proc-private proc-exempt proc-members proc-unordered agent-mode agent-route agent-unordered guest-mode guest-group guest-route guest-unordered tmp-shared tmp-public tmp-unaged; do
+for mode in secrets-mode secrets-group secrets-tcp secrets-unchecked secrets-route secrets-user secrets-home secrets-group-added storage-rate-limited binding-rate-limited binding-default-deps binding-cached binding-skipped binding-unordered binding-before-broker broker-simple storage-cached storage-skipped storage-private storage-unguarded extra-file omitted-manifest broker-continuation broker-prestart broker-failure-action proc-visible proc-private proc-exempt proc-members proc-unordered agent-mode agent-route agent-unordered guest-mode guest-group guest-route guest-unordered tmp-shared tmp-public tmp-unaged; do
   mkdir -p "$tmp/$mode/stage"
   tar --same-permissions -xzf "$archive" -C "$tmp/$mode/stage"
   root=$(find "$tmp/$mode/stage" -mindepth 1 -maxdepth 1 -type d)
@@ -102,6 +102,8 @@ for mode in secrets-mode secrets-group secrets-tcp secrets-unchecked secrets-rou
     binding-cached) sed -i 's/RemainAfterExit=no/RemainAfterExit=yes/' "$root/systemd/open-habitat-binding@.service" ;;
     binding-skipped) sed -i 's@ExecStart=.*@ExecStart=/usr/bin/true@' "$root/systemd/open-habitat-binding@.service" ;;
     binding-unordered) sed -i 's/ open-habitat-binding@%i.service//' "$root/systemd/open-habitat-daemon@.socket" ;;
+    binding-before-broker) sed -i 's/^After=open-habitat-storage.service open-habitat-broker.service$/After=open-habitat-storage.service/' "$root/systemd/open-habitat-binding@.service" ;;
+    broker-simple) sed -i 's/^Type=notify$/Type=simple/' "$root/systemd/open-habitat-broker.service" ;;
     storage-cached) printf 'RemainAfterExit=yes\n' >> "$root/systemd/open-habitat-storage.service" ;;
     storage-skipped) sed -i 's@ExecStart=.*@ExecStart=/bin/true@' "$root/systemd/open-habitat-storage.service" ;;
     storage-private) printf 'PrivateMounts=yes\n' >> "$root/systemd/open-habitat-storage.service" ;;

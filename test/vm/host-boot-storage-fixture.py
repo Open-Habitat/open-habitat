@@ -22,11 +22,14 @@ for f in seed['write_files']:
  # a separate broker acceptance, not inferred from this storage-ordering lab.
  with open('/etc/tmpfiles.d/fixture-socket.conf','w') as f:f.write('d /run/open-habitat/users/agent-a 0710 root root -\\n')
  # Isolate startup ordering from the broker's independent config/ledger gates.
+ # The listeners are restored by the broker, as in production: enabling the
+ # instances would close an ordering cycle with the binding gate, which waits
+ # for the broker, through sockets.target and basic.target.
  os.makedirs('/etc/systemd/system/open-habitat-broker.service.d',exist_ok=True)
- with open('/etc/systemd/system/open-habitat-broker.service.d/fixture.conf','w') as f:f.write('[Service]\\nType=oneshot\\nRemainAfterExit=yes\\nExecStart=\\nExecStart=/usr/bin/touch /run/open-habitat/broker-body-started\\n')
+ with open('/etc/systemd/system/open-habitat-broker.service.d/fixture.conf','w') as f:f.write('[Service]\\nType=oneshot\\nRemainAfterExit=yes\\nExecStart=\\nExecStart=/usr/bin/touch /run/open-habitat/broker-body-started\\nExecStart=/usr/bin/systemctl start --no-block open-habitat-daemon@agent-a.socket open-habitat-agent@agent-a.socket\\n')
  with open('/var/lib/fixture-boot-state.json','w') as f:json.dump({'stage':0,'uuid':uuid,'boots':[]},f)
  checked(['systemctl','daemon-reload'])
- checked(['systemctl','enable','host-boot-storage-proof.service','open-habitat-broker.service','open-habitat-broker.socket','open-habitat-daemon@agent-a.socket','open-habitat-agent@agent-a.socket'])
+ checked(['systemctl','enable','host-boot-storage-proof.service','open-habitat-broker.service','open-habitat-broker.socket'])
  checked(['systemctl','reboot','--no-block'])
 '''+program[end:]
   f['content']=base64.b64encode(program.encode()).decode()

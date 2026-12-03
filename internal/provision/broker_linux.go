@@ -98,6 +98,7 @@ func ServeBroker(ctx context.Context) error {
 	if os.Geteuid() != 0 || ctx == nil {
 		return ErrBrokerStartup
 	}
+	notify := takeNotifySocket()
 	cfg, err := loadBrokerConfig()
 	if err != nil || !brokerSocketSafe(cfg.GatewayGID) {
 		return ErrBrokerStartup
@@ -184,6 +185,11 @@ func ServeBroker(ctx context.Context) error {
 	writer.UpgradeFenced = func() bool { return entryfence.Closed(entryfence.UpgradePath) }
 	go writer.removalLoop(ctx)
 	if ctx.Err() != nil {
+		return ErrBrokerStartup
+	}
+	// Readiness follows startup's verification and slice writes; the restore
+	// goroutine's socket starts wait on it through the binding gate's ordering.
+	if notifyReady(notify) != nil {
 		return ErrBrokerStartup
 	}
 	log.Info("service_ready", "outcome", "ready")

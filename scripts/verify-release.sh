@@ -168,7 +168,7 @@ if unit('open-habitat-storage.service') != {
 if unit('open-habitat-binding@.service') != {
     '[Unit]': {'Description': 'Verify committed binding and cold listener ACLs for %i', 'DefaultDependencies': 'no',
         'StartLimitIntervalSec': '0',
-        'Requires': 'open-habitat-storage.service', 'After': 'open-habitat-storage.service',
+        'Requires': 'open-habitat-storage.service', 'After': 'open-habitat-storage.service open-habitat-broker.service',
         'Before': 'shutdown.target', 'Conflicts': 'shutdown.target'},
     '[Service]': {'Type': 'oneshot', 'User': 'root',
         'ExecStart': '/opt/open-habitat/current/open-habitat binding-activation-check %i',
@@ -354,10 +354,10 @@ for values, key, expected in [
 # ExecStartPre/Post and systemd socket options); only reviewed keys may ship.
 if set(socket) != {'ListenStream','SocketUser','SocketGroup','SocketMode','DirectoryMode','FileDescriptorName','RemoveOnStop','Service'}:
     sys.exit('error: broker socket directive inventory differs')
-if set(service) != {'Type','User','Group','ExecStart','NoNewPrivileges','ProtectSystem','ProtectHome','ReadWritePaths','PrivateTmp','PrivateDevices','UMask','Restart'}:
+if set(service) != {'Type','TimeoutStartSec','User','Group','ExecStart','NoNewPrivileges','ProtectSystem','ProtectHome','ReadWritePaths','PrivateTmp','PrivateDevices','UMask','Restart'}:
     sys.exit('error: broker service directive inventory differs')
 for values, expected in [(socket, {'Service':'open-habitat-broker.service'}), (service, {
-    'Type':'simple','NoNewPrivileges':'yes','ProtectSystem':'strict','ProtectHome':'no',
+    'Type':'notify','TimeoutStartSec':'15min','NoNewPrivileges':'yes','ProtectSystem':'strict','ProtectHome':'no',
     'PrivateTmp':'no','PrivateDevices':'yes','UMask':'0077'})]:
     for key, value in expected.items():
         if values.get(key) != [value]:

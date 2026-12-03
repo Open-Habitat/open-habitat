@@ -8,7 +8,14 @@ After=open-habitat-storage.service open-habitat-proc.service open-habitat-broker
 # Storage is reverified by the required read-only boot guard.
 
 [Service]
-Type=simple
+# READY=1 is sent once startup has verified every binding and written what
+# the binding gate checks (daemon slice drop-ins, runtime directories). The
+# gate is ordered after this unit, so one transaction that starts the broker
+# and a daemon runs the gate only after that work.
+Type=notify
+# Startup's systemctl probes and stops are bounded per command; this only
+# ends a startup that hangs, generously for an installation with many people.
+TimeoutStartSec=15min
 User=root
 Group=root
 ExecStart=/opt/open-habitat/current/open-habitat broker exec

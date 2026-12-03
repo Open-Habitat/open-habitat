@@ -4,7 +4,13 @@ DefaultDependencies=no
 StartLimitIntervalSec=0
 Description=Verify committed binding and cold listener ACLs for %i
 Requires=open-habitat-storage.service
-After=open-habitat-storage.service
+# Ordering only: when the broker starts in the same transaction, wait for its
+# readiness (it writes what this check verifies). It is not pulled in; the
+# check refuses on its own if the broker never initialized the state.
+# Per-person socket instances therefore stay under broker control and are
+# never enabled: at boot this ordering would close a cycle through
+# sockets.target and basic.target.
+After=open-habitat-storage.service open-habitat-broker.service
 Before=shutdown.target
 Conflicts=shutdown.target
 

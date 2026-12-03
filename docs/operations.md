@@ -1851,8 +1851,13 @@ before reconstructing an
 partial/foreign ACL state is refused, not repaired. `DirectoryMode=0710` is a
 fallback, not authorization. After proving the installed boot ordering, enable
 `open-habitat-broker.socket open-habitat-broker.service` together; the service
-restores committed admitted accounts without waiting for browser login. Leave
-individual socket instances under broker control. Restore and preflight
+restores committed admitted accounts without waiting for browser login. The
+broker reports ready to systemd only after its startup verification, and the
+binding gate is ordered after it, so starting the broker and a daemon in one
+`systemctl start` works. Leave individual socket instances under broker
+control and never enable them: an enabled instance closes an ordering cycle
+at boot (instance socket, binding gate, broker, `basic.target`,
+`sockets.target`), which systemd breaks by dropping `sockets.target`. Restore and preflight
 `open-habitat-daemon@<name>.socket`, `open-habitat-agent@<name>.socket` and
 `open-habitat-guest@<name>.socket` for every admitted account: `daemon.sock`
 and `guest.sock` stay owner:gateway 0660, while `agent.sock` is owner:owner
