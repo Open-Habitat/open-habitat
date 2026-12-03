@@ -3,7 +3,7 @@ created: 2026-12-03
 updated: 2026-12-03
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels:
 - runtime-pin
@@ -11,6 +11,9 @@ labels:
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:@aliou/pi-processes@0.14.0
+lane: runtime-pins
+lane_seq: 44
+preparation: pending
 ---
 
 # Runtime pin: @aliou/pi-processes 0.14.0 is available (pinned 0.10.9)
