@@ -163,16 +163,6 @@ func ServeBroker(ctx context.Context) error {
 	if err != nil {
 		return ErrBrokerStartup
 	}
-	// Activation is outside the ledger lock: the native binding gate takes
-	// that same lock before systemd starts each socket. A failure for one binding
-	// must not prevent the broker serving the others.
-	// Companions (ADR 0040) come after every person's own sockets: a
-	// binding committed before companions existed gets one here, and none
-	// of it can hold up a person's restore.
-	go func() {
-		writer.restoreSockets(ctx, bindings, restored(log), synced(log))
-		writer.startCompanions(withStartupProbes(ctx), "")
-	}()
 	// Removals: due data stages and unconfirmed close-outs, now and hourly.
 	writer.RemovalHost = writer.Executor.(*LinuxHostExecutor)
 	writer.RemovalEvent = func(id, user, stage, outcome, reason string) {
@@ -187,11 +177,22 @@ func ServeBroker(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return ErrBrokerStartup
 	}
-	// Readiness follows startup's verification and slice writes; the restore
-	// goroutine's socket starts wait on it through the binding gate's ordering.
+	// Readiness follows startup's verification and slice writes. Every socket
+	// start below waits on it through the binding gate's ordering, so none is
+	// submitted before it.
 	if notifyReady(notify) != nil {
 		return ErrBrokerStartup
 	}
+	// Activation is outside the ledger lock: the native binding gate takes
+	// that same lock before systemd starts each socket. A failure for one binding
+	// must not prevent the broker serving the others.
+	// Companions (ADR 0040) come after every person's own sockets: a
+	// binding committed before companions existed gets one here, and none
+	// of it can hold up a person's restore.
+	go func() {
+		writer.restoreSockets(ctx, bindings, restored(log), synced(log))
+		writer.startCompanions(withStartupProbes(ctx), "")
+	}()
 	log.Info("service_ready", "outcome", "ready")
 	return (Server{GatewayUID: cfg.GatewayUID, SocketPath: BrokerSocket, Handler: loggedBrokerHandler(writer.Handle, log)}).Serve(ctx, []*os.File{fd})
 }
