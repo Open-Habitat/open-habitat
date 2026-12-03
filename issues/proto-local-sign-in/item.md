@@ -60,6 +60,10 @@ fallback.
 
 (via conductor) Maintainer 3.12.2026: show what the re-verification looks like when adding or revoking a passkey more than 10 minutes after the last passkey use (ADR 0041). Round 3, small.
 
+### 2026-12-03T19:39:50Z · @jari
+
+(via conductor) Maintainer 3.12.2026, round 3 (re-verification before adding or revoking a passkey): accepted all five recommendations. (1) Direction 2 Kortissa: the confirmation opens inside the Kirjautuminen card under the row it concerns, not as a Habitat dialog under the browser's passkey dialog. (2) The sentence stands as shown. (3) Revoke asks once, combined with 'Poistetaanko?' (Vahvista ja poista); no separate step. (4) A device-link session keeps add and revoke visible but disabled, with the card's 'Kirjaudu pääsyavaimella' guidance. (5) The 10-minute window stands. Round 3's 'decisions for later review' stand as built. Local sign-in for a lone owner is now fully settled for implementation (local-sign-in).
+
 ## Resolution
 
 ### 2026-12-03T17:37:09Z · @issuectl
