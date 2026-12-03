@@ -9,7 +9,7 @@ originating_run: conductor
 originating_run_kind: conductor
 lane: local-sign-in-proto
 lane_seq: 1
-preparation: ready
+preparation: pending
 ---
 
 # Prototype: local sign-in for a lone administrator (one-time link + passkey), simulated demo
