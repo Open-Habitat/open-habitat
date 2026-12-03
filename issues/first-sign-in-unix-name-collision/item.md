@@ -9,7 +9,7 @@ originating_run: conductor
 originating_run_kind: conductor
 lane: unix-name-collision
 lane_seq: 1
-preparation: ready
+preparation: pending
 ---
 
 # First sign-in fails when the GitHub login matches an existing Linux user, and the message blames the allowlist
