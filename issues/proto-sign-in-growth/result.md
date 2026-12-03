@@ -1,5 +1,278 @@
 # Sign-in growth demo: result
 
+## Kierros 3: yksi ihminen, yksi kirjautumistapa
+
+**Lyhyesti:** demo on valmis Habitat-näkymäksi. Kierroksen 2 asetus
+`gateway.passkeys` on poistettu kokonaan. Tilalla on keskustelussa ehdotettu
+sääntö: **jokaisella ihmisellä on yksi kirjautumistapa**, joka valitaan
+silloin, kun hänet päästetään sisään. Säännön sisällä jäi yksi aito
+valinta: ovatko ylläpitäjät poikkeus. Suuntia on siksi kaksi. Suositus on
+**B · Ei poikkeuksia**. Valintaa varten alla on viisi kysymystä.
+
+Round: `design-system/prototypes/rounds/2026-12-03-kirjautumisen-laajeneminen-3/`
+(`NOTES.md` lists the production parts it reuses). Build and check from the
+repository root:
+
+```sh
+node design-system/prototypes/build-round.mjs rounds/2026-12-03-kirjautumisen-laajeneminen-3
+PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright timeout 2400 \
+  node design-system/prototypes/check-round.mjs rounds/2026-12-03-kirjautumisen-laajeneminen-3 --out <dir>
+```
+
+The build is `design-system/prototypes/dist/2026-12-03-kirjautumisen-laajeneminen-3/offline.html`
+(one self-contained file, no network, embedded fonts). The picker reads
+`A · Ylläpitäjillä varapääsyavain` and `B · Ei poikkeuksia`.
+
+### Sanat, joita tämä kierros käyttää
+
+Kierrosten 1–2 sanasto on alempana ja pätee yhä. Lyhyesti tärkeimmät:
+
+- **Pääsyavain** (passkey): kirjautuminen ilman salasanaa. Laite (kone tai
+  puhelin) säilyttää avaimen ja kysyy sormenjäljen, kasvot tai PIN-koodin.
+- **Yritystili**: työpaikan oma kirjautuminen, jolla työntekijä kirjautuu
+  kaikkiin työjärjestelmiin (demossa Microsoft Entra ID). Kun yritys
+  sulkee tilin, kirjautuminen sillä lakkaa toimimasta kaikkialla.
+- **Yrityksen sääntö**: palvelimen asetustiedostossa oleva rivi, joka
+  päästää sisään esimerkiksi kaikki yrityksen ryhmän "Habitat-käyttäjät"
+  jäsenet. Lisäksi ylläpitäjä voi Asetuksissa **sallia** yksittäisen
+  yrityksen ihmisen, jota sääntö ei koske.
+- **Kutsu**: ylläpitäjän tekemä kertakäyttölinkki (voimassa 72 tuntia)
+  henkilölle, jolla ei ole yritystiliä, esimerkiksi alihankkijalle.
+- **Asennuslinkki**: palvelimen pääkäyttäjän (rootin) päätteessä tekemä
+  kertakäyttölinkki, jolla palvelimen omistaja tekee itselleen tilin
+  (ADR 0041).
+- **Pääsyavainihminen**: tuli asennuslinkillä tai kutsulla ja kirjautuu
+  pääsyavaimella. Hänen tunnisteensa on `local:<tunnus>`.
+- **Yrityksen ihminen**: tuli yrityksen säännöllä tai sallittuna ja
+  kirjautuu yritystilillä. Hänen tunnisteensa on `oidc:<tiiviste>`.
+- **Vaihto yritystiliin**: pääsyavainihminen, joka saa myöhemmin
+  yritystilin, muuttaa itse kirjautumistapansa yritystiliksi. Hänen
+  pääsyavaimensa poistetaan samalla hetkellä. Kierroksella 2 tätä
+  kutsuttiin liittämiseksi.
+- **Varapääsyavain** (vain suunnassa A): ylläpitäjän pääsyavain yritystilin
+  rinnalla, jotta hän pääsee sisään, kun yrityksen palvelu ei vastaa.
+- **Katko**: yrityksen kirjautumispalvelu ei vastaa tai hylkää Habitatin,
+  esimerkiksi koska Habitatin salaisuus siinä on vanhentunut.
+- **Istunto**: kirjautumisen jälkeinen tila, jossa selain pysyy sisällä
+  ilman uutta kirjautumista.
+
+### Sääntö
+
+- Tapa valitaan, kun henkilö päästetään sisään: asennuslinkki ja kutsu
+  antavat pääsyavaimen, yrityksen sääntö tai salliminen yritystilin.
+- Asetusta pääsyavainten käytöstä ei ole. Kuka kirjautuu millä, seuraa
+  siitä, miten hänet päästettiin sisään.
+- Kutsuttu voi itse vaihtaa yritystiliin. Vaihto kerrotaan ennen kuin
+  mitään muutetaan, ja pääsyavaimet poistetaan vasta vahvistuksessa.
+- Yrityksen ihminen ei voi itse vaihtaa takaisin pääsyavaimeen.
+
+### Mitä demossa kävellään läpi
+
+Vasemmalla on kulku (7 vaihetta), jokaiseen voi hypätä, ja vihje kertoo,
+mitä napsauttaa seuraavaksi. Kulun alla on säännön tiivistelmä.
+
+1. **Omistaja ottaa palvelimen käyttöön.** Pääkäyttäjä tekee päätteessä
+   asennuslinkin (`open-habitat host sign-in-link`). Selaimessa ehdotettu
+   tilin nimi `aino` on SSH-tili, joten sivu sanoo sen varatuksi ja tarjoaa
+   vapaat `aino-habitat` ja `aino2`. Sitten nimi ja pääsyavain. Ainon tapa
+   on pääsyavain.
+2. **Kutsuttu ulkopuolinen.** Aino kutsuu Eeron Asetuksissa. Eero käy saman
+   käyttöönoton (tilin nimi, nimi, pääsyavain). Eeron tapa on pääsyavain.
+3. **Kollega yrityksen säännöllä.** Pääkäyttäjä lisää asetustiedostoon
+   yrityksen kirjautumisen ja säännön; pääsyavaimille ei ole riviä.
+   `host apply` kertoo, ketkä kirjautuvat edelleen pääsyavaimella. Sanna
+   kirjautuu yritystilillä ensimmäistä kertaa, vastaa "Onko sinulla jo
+   tili?" (demossa voi kokeilla "Minulla on jo tili", jolloin selain ei
+   löydä pääsyavainta), valitsee tilin nimen (ehdotus `sanna` on varattu)
+   ja nimen. Pääsyavainvaihetta ei ole. Sannan tapa on yritystili.
+4. **Henkilöt ja heidän tapansa.** Asetukset › Käyttäjät ja pääsy:
+   jokaisen rivillä merkki **Pääsyavain** tai **Yritystili**, ja mistä hän
+   tuli. A:ssa ylläpitäjä Pirjo näyttää **Yritystili + varapääsyavain**.
+   Sannan tekeminen ylläpitäjäksi kertoo vahvistuksessa, mitä se tekee
+   kirjautumiselle (A: voi lisätä varapääsyavaimen; B: ei muutu). Sannan
+   omat asetukset näyttävät yhden tavan ja syyn, miksi pääsyavainta ei voi
+   lisätä (A:ssa ylläpitäjänä hän voi lisätä varapääsyavaimen).
+5. **Kutsutusta yritystiliin.** Eero saa työpaikan ja yritystilin.
+   Omista asetuksistaan hän valitsee "Vaihda yritystiliin…". Varoitus
+   kertoo ennen mitään muutosta, mitä poistuu (kaksi pääsyavainta ja niillä
+   avatut istunnot), mitä pysyy (tili, kotihakemisto, työtilat) ja mitä
+   jatkossa tapahtuu. Eero kirjautuu yritystilillä ja vahvistaa vielä
+   pääsyavaimella; vasta silloin avaimet poistuvat. Vasemmalta voi valita:
+   - *Sääntö ei koske Eeroa*: yritys vahvistaa tilin, mutta se ei kuulu
+     ryhmään. Sivu sanoo "Mitään ei muutettu": Eero kirjautuu yhä
+     pääsyavaimella. Aino sallii Eeron yritystilin Asetuksissa, ja Eero
+     yrittää uudelleen.
+   - *Kirjautumissivulta*: Eero napsauttaa yrityksen painiketta, saa saman
+     "Onko sinulla jo tili?" -kysymyksen kuin Sanna, vahvistaa vanhan
+     tilinsä pääsyavaimella ja päätyy samaan varoitukseen.
+6. **Lähdöt ja katkot.**
+   - *Käyttäjä lähtee*: yritys sulki Mikon tilin, eikä hän pääse sisään;
+     alihankkija Ville kirjautuu pääsyavaimella kuten ennen.
+   - *Ylläpitäjä lähtee*: Pirjo lähtee. A: varapääsyavain päästää hänet
+     yhä sisään ylläpitäjänä. B: hän on ulkona samalla hetkellä kuin Mikko.
+   - *Yrityksen palvelu ei vastaa*: Sanna näkee ilmoituksen, ettei hänen
+     tarvitse tehdä mitään; pääsyavainta hänellä ei ole. A: Pirjo pääsee
+     sisään varapääsyavaimella. B: Pirjo odottaa kuten Sanna.
+   - *Omistaja korjaa*: Aino kirjautuu pääsyavaimella, näkee syyn
+     Asetuksissa ja korjaa salaisuuden päätteessä.
+7. **Miksi ristiriitoja ei synny.** Taulukko kierroksen 2 yhdeksästä
+   ristiriidasta ja siitä, miten sääntö poistaa kunkin, ja sen alla
+   rehellisesti ne tapaukset, joita sääntö ei poista (alla).
+
+### Akseli ja suunnat
+
+Akseli on **ovatko ylläpitäjät poikkeus säännöstä**.
+
+| # | Suunta | Mitä se tarkoittaa käytännössä | Milloin se on oikea | Mitä se maksaa |
+|---|---|---|---|---|
+| A | **Ylläpitäjillä varapääsyavain** (keskustelussa ehdotettu) | Ylläpitäjä, joka kirjautuu yritystilillä, voi lisätä pääsyavaimen sen rinnalle. Hän pääsee selaimella sisään myös katkon aikana. | Kun ylläpitäjiä on useita, he eivät ole pääkäyttäjiä, ja heidän pitää päästä selaimeen katkon aikana. | Ylläpitäjä, joka lähtee yrityksestä, pääsee varapääsyavaimella sisään ylläpitäjänä, kunnes joku poistaa hänet. Tämä on juuri kierroksen 2 lähtijäongelma, nyt pahimmassa paikassa. |
+| B | **Ei poikkeuksia** (suositus) | Kenelläkään ei ole kahta tapaa. Katkon aikana sisään pääsevät pääsyavainihmiset (omistaja, kutsutut). | Useimmissa: yrityksen kirjautumisen vika korjataan joka tapauksessa päätteessä. | Yritystilillä kirjautuva ylläpitäjä odottaa katkon ajan kuten muut. Jos kaikki ylläpitäjät ovat vaihtaneet yritystiliin, selaimella ei pääse kukaan ylläpitäjä; pääkäyttäjä korjaa silti päätteessä. |
+
+**Mitä suunnat tarkoittavat valtuuksille:** kummassakaan ei mitään uutta.
+Pääkäyttäjä päättää edelleen, kenen sanaan palvelin luottaa (yrityksen
+kirjautuminen ja sääntö asetustiedostossa). Selaimen ylläpitäjä kutsuu,
+sallii ja poistaa ihmisiä. Vaihdon yritystiliin voi tehdä vain henkilö itse
+omasta istunnostaan ja vain todistamalla omistavansa molemmat; ylläpitäjä ei
+voi vaihtaa toisen tapaa. Kierroksen 2 asetus poistuu, joten pääkäyttäjältä
+poistuu yksi päätös.
+
+**Miksi suositus on B.** Sääntö poistaa kierroksen 2 ristiriidat kummassakin
+suunnassa. A jättää yhden, ja se osuu pahimpaan paikkaan: lähtevällä
+ylläpitäjällä on enemmän valtaa kuin kenelläkään muulla, ja hänen pääsynsä
+jää taas jonkun muistin varaan. A:n etu on pieni, koska suunnassa C
+yrityksen kirjautumisen vika korjataan päätteessä pääkäyttäjänä joka
+tapauksessa; selaimeen pääsy katkon aikana näyttää ylläpitäjälle vain syyn.
+Omistaja on pääsyavainihminen ja pääsee B:ssäkin aina sisään.
+
+### Mitä sääntö ei poista
+
+Demon vaihe 7 näyttää nämä. Ne ovat kysymyksinä alla.
+
+- **Vain A: ylläpitäjä lähtee yrityksestä** (kysymys 2): varapääsyavain
+  toimii, kunnes joku poistaa hänen ylläpitäjyytensä.
+- **Vain B: katko, kun ylläpitäjällä on yritystili** (kysymys 2): hän
+  odottaa kuten muut.
+- **Kaksi tiliä yhdelle ihmiselle** (kysymys 3): kutsuttu, joka valitsee
+  ensimmäisellä yritystilikirjautumisella "Olen uusi täällä", saa toisen
+  tilin. Habitat ei yhdistä tilejä sähköpostilla, joten se ei voi estää
+  tätä; kysymys ohjaa oikeaan, ja ylläpitäjä voi poistaa ylimääräisen.
+- **Jo avoin istunto** (kysymys 4): suljettu yritystili estää uuden
+  kirjautumisen heti, mutta avoin istunto päättyy vasta seuraavassa
+  tarkistuksessa (enintään 8 tuntia, kierroksen 2 päätös).
+- **Yrityksen ihminen jatkaa ulkopuolisena** (kysymys 5): esimerkiksi
+  työntekijästä tulee alihankkija. Hän ei voi itse vaihtaa takaisin
+  pääsyavaimeen.
+- **Tiedoksi, ei tämän säännön asia:** ylläpitäjän erikseen sallima
+  yrityksen ihminen pysyy sisällä, vaikka hänet poistetaan yrityksen
+  ryhmästä; vain tilin sulkeminen katkaisee pääsyn. Tämä on kierroksen 1
+  sallimisen ominaisuus.
+
+### Mitä host-tietoja demo olettaa
+
+- `site.json`: `gateway.sign_in: "local" | "github" | "oidc"` ja
+  `gateway.oidc` kuten kierroksella 2. `gateway.passkeys` ei ole olemassa.
+- Henkilön kirjautumistapa johdetaan hänen tunnisteestaan: `local:`
+  kirjautuu vain pääsyavaimella, `oidc:` (tai `github:`) vain
+  yrityksen kirjautumisella. A:ssa lisäksi ylläpitäjän pääsyavaimet
+  kirjaavat sisään yritystunnisteen rinnalla (ADR 0041:n pääsyavaimet on
+  tallennettu tunnisteen mukaan, joten ne voi liittää myös `oidc:`-ihmiseen).
+- Vaihto yritystiliin korvaa henkilön `local:`-tunnisteen `oidc:`-
+  tunnisteella saman Linux-tilin sidonnassa, poistaa hänen pääsyavaimensa ja
+  päättää niillä avatut istunnot yhdessä tapahtumassa. Se tehdään vain
+  henkilön omasta istunnosta, kun hän on juuri kirjautunut yritystilillä ja
+  vahvistanut pääsyavaimella. Vaihto edellyttää, että yrityksen sääntö tai
+  ylläpitäjän salliminen päästää yritystilin sisään; muuten mitään ei
+  muuteta.
+- Kutsu tekee aina pääsyavainihmisen. Kutsun voi tehdä ylläpitäjäksikin.
+- A: ylläpitäjäksi nimetty yrityksen ihminen voi lisätä varapääsyavaimen,
+  ja ylläpitäjyyden poisto poistaa sen. B: ylläpitäjyys ei muuta
+  kirjautumista.
+- Henkilöt-lista näyttää kunkin tavan ja sen, miten hän tuli
+  (asennuslinkki, kutsu, yrityksen sääntö, sallittu). Kierroksen 2
+  "kirjautuu vain pääsyavaimella" -merkintää ei tarvita.
+- GitHub-asennuksissa GitHub on yrityksen kirjautuminen: nykyiset
+  GitHub-ihmiset eivät muutu, ja A:ssa ylläpitäjät saavat
+  varapääsyavaimen.
+
+### Päätökset myöhempää tarkistusta varten
+
+- **Kaksi suuntaa yhden sijaan.** Ohje salli toisen suunnan, jos aito
+  vaihtoehto löytyy; ylläpitäjien poikkeus on se. Muuten kaikki on
+  suunnissa samaa.
+- **Kutsu tekee aina pääsyavainihmisen**, myös jos kutsuttavalla olisi
+  yritystili. Vaihtoehto oli, että kutsusivu tarjoaisi yritystiliä ja
+  kutsu sallisi sen. Yksi kutsu, yksi tulos pitää säännön yksinkertaisena;
+  yrityksen ihminen tulee säännöllä tai sallittuna.
+- **Vaihto, jota sääntö ei kata, hylätään eikä mitään muuteta.**
+  Vaihtoehto oli, että kutsun antama salliminen siirtyisi yritystilille.
+  Silloin yrityksen ryhmästä poisto ei koskisi häntä, ja yritys ei
+  päättäisikään hänestä. Ylläpitäjä voi sallia hänet erikseen.
+- **Varoitus ennen yrityksen kirjautumista, vahvistus sen jälkeen.**
+  Varoitus näkyy ennen kuin henkilö lähtee yrityksen sivulle, ja avaimet
+  poistuvat vasta, kun yritys on vahvistanut tilin ja sääntö on tarkistettu.
+  Asetuksista aloitettu vaihto pyytää vielä pääsyavaimen (ADR 0041:n
+  tuoreen vahvistuksen sääntö); kirjautumissivulta aloitettu on juuri
+  käyttänyt sitä, joten se ei kysy uudelleen.
+- **Yrityksen ihminen ei voi itse vaihtaa takaisin pääsyavaimeen.** Muuten
+  lähtijä voisi tehdä itselleen pääsyavaimen ennen lähtöään. Demo olettaa,
+  että ylläpitäjän uusi kutsu samaan tiliin tekee siitä taas
+  pääsyavainihmisen (kysymys 5).
+- **Sanna ylläpitäjäksi näytetään Henkilöt-vaiheessa**, koska suunnat
+  eroavat juuri siinä.
+- **Kirjautumissivulla on aina kaksi painiketta**: yrityksen ja
+  pääsyavaimen, jonka alla kerrotaan, kenelle se on. Pääsyavainihmisiä on
+  aina (omistaja, kutsutut), joten piilotettu linkki olisi väärä vihje.
+- **Demo on vain suomeksi**, ja kaikki nimet, yritys ja osoitteet ovat
+  keksittyjä. Yrityksen palveluksi on kiinnitetty Entra ID; palvelun
+  valinta näytettiin kierroksella 1.
+
+### Kysymykset ylläpitäjälle
+
+1. **Kelpaako sääntö "yksi ihminen, yksi kirjautumistapa" sellaisena kuin
+   demo sen näyttää?** Käytännössä: kutsu antaa aina pääsyavaimen ja
+   yrityksen sääntö aina yritystilin, asetusta ei ole, ja kutsuttu voi
+   itse vaihtaa yritystiliin, jolloin hänen pääsyavaimensa poistetaan.
+2. **Kumpi: A "ylläpitäjillä varapääsyavain" vai B "ei poikkeuksia"
+   (suositus)?** Käytännössä: A:ssa ylläpitäjä pääsee selaimeen katkon
+   aikana, mutta yrityksestä lähtenyt ylläpitäjä pääsee sisään, kunnes
+   joku poistaa hänet. B:ssä lähtenyt ylläpitäjä on ulkona heti, mutta
+   katkon aikana yritystilillä kirjautuva ylläpitäjä odottaa; omistaja
+   pääsee sisään pääsyavaimella, ja vika korjataan päätteessä.
+3. **Hyväksytäänkö, että sama ihminen voi päätyä kahdeksi tiliksi, jos hän
+   valitsee yritystilillä "Olen uusi täällä", vaikka hänellä on jo
+   pääsyavaintili?** Käytännössä: kyllä tarkoittaa, että ylläpitäjä
+   siivoaa ylimääräisen. Estäminen vaatisi tilien yhdistämistä
+   sähköpostin perusteella, minkä kierros 1 hylkäsi, koska sähköpostin voi
+   väärentää joissakin palveluissa.
+4. **Riittääkö, että jo avoin istunto päättyy enintään 8 tunnin kuluttua
+   tilin sulkemisesta?** Käytännössä: lyhyempi väli sulkee lähtijän
+   nopeammin mutta kuormittaa yrityksen palvelua ja voi katkaista
+   työpäivän useammin.
+5. **Miten yrityksen ihminen, joka jatkaa ulkopuolisena, saa
+   pääsyavaimen?** Käytännössä: demo olettaa, että ylläpitäjä tekee uuden
+   kutsun samaan tiliin, jolloin tili säilyy ja tapa vaihtuu
+   pääsyavaimeksi. Vaihtoehto on, että hänelle tehdään uusi tili ja vanha
+   poistetaan.
+
+### Tarkistukset ja evidenssi
+
+- `check-round.mjs` passed: 352 captures across 2 directions, light
+  and dark, 1440 and 390 px, with no console errors or network requests.
+  A's click list walks the owner's setup link with the taken SSH name,
+  the invite and Eero's landing, the site file and Sanna's first company
+  sign-in (the "already have an account" try, the taken name), the People
+  list, making Sanna an administrator and her fallback passkey, Eero's
+  switch refused by the rule, the individual allowance and the switch
+  confirmed, the leaver and the outsider, the leaving administrator's
+  fallback passkey, the outage for Sanna and the administrator, the
+  owner's fix and the panel. B's list walks Sanna's landing with the
+  other free name, the administrator step without a passkey, the switch
+  from the sign-in page, the leaving administrator and the outage without
+  a passkey, the owner's fix and the panel.
+- Screenshots are outside the repository in
+  `/var/tmp/agent-keep/proto-sign-in-growth/r3-check/`. All content is
+  synthetic (`habitat.example.org`, `esimerkki.fi`, invented people).
+
 ## Kierros 2: pääsyavaimet yritystilin rinnalla (suunta C)
 
 **Lyhyesti:** demo on valmis Habitat-näkymäksi. Se jatkaa kierroksen 1
