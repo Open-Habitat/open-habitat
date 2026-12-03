@@ -9,7 +9,7 @@ originating_run: conductor
 originating_run_kind: conductor
 lane: unix-name-collision
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # First sign-in fails when the GitHub login matches an existing Linux user, and the message blames the allowlist
@@ -49,3 +49,9 @@ Unix names today, what the options cost (operator-chosen name, ID-derived
 name, clearer refusal only), what each means for the Unix-user boundary,
 upgrades, renames and the person's visible identity. The decision is the
 maintainer's.
+
+## Decisions
+
+### 2026-12-03T13:32:29Z · @jari
+
+(via conductor) Maintainer 3.12.2026: the recommended work is approved. This issue delivers (a): a correct refusal for name_collision (and for temporary outages), an operator-facing journal line and next step, and the broker's name-only probe before the UID loop. (b), operator-declared account names, follows as account-names-declared.
