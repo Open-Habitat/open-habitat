@@ -2,7 +2,7 @@
 created: 2026-12-03
 updated: 2026-12-03
 type: feature
-status: open
+status: done
 priority: normal
 provenance: other
 originating_run: conductor
@@ -10,6 +10,7 @@ originating_run_kind: conductor
 lane: local-sign-in-proto
 lane_seq: 1
 preparation: pending
+closed: 2026-12-03
 ---
 
 # Prototype: local sign-in for a lone administrator (one-time link + passkey), simulated demo
@@ -51,3 +52,13 @@ fallback.
 ### 2026-12-03T16:27:23Z · @jari
 
 (via conductor) Maintainer 3.12.2026, round 1: direction 1 Linkki. Account name: keep the demo's way (prefill the SSH user, show the collision and its fix). Display name is asked during setup. Command: conductor decided open-habitat host sign-in-link (root's host surface beside apply/check; owner by default, --person <account> later for others). Recovery output names the account it recovers (decided by conductor: root already knows it). Round 2: Linkki only, and riff on adding more devices and keys (phone, another computer, security key, synced passkeys), including whether setup offers a backup device right away.
+
+### 2026-12-03T17:37:09Z · @jari
+
+(via conductor) Maintainer 3.12.2026, round 2: adding a second device needs nothing from Habitat. Synced passkeys (iCloud Keychain, Google Password Manager) appear on the person's other devices, and the browser's own 'use another device' (phone QR) covers the rest. So no add link, no add code, no backup page at setup and no home nudge. Conductor decided the remaining details: Settings › Kirjautuminen keeps the list with rename and revoke (the device in use may be revoked, which signs it out; the last one may not); a one-line note about synced passkeys where the passkey is created; no sync column in the list. Local sign-in for a lone owner is settled as round 1 direction Linkki plus these; next is the growth demo (proto-sign-in-growth).
+
+## Resolution
+
+### 2026-12-03T17:37:09Z · @issuectl
+
+Settled over two rounds (3.12.2026): Linkki; account name as in the demo; display name at setup; open-habitat host sign-in-link; recovery names the account; devices through synced passkeys and the browser's own cross-device sign-in. Implementation waits for the growth demo, since both shape the identity model.

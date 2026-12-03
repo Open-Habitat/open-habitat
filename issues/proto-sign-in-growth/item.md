@@ -1,0 +1,44 @@
+---
+created: 2026-12-03
+updated: 2026-12-03
+type: feature
+status: open
+priority: normal
+provenance: other
+originating_run: conductor
+originating_run_kind: conductor
+lane: local-sign-in-proto
+lane_seq: 2
+preparation: ready
+---
+
+# Prototype: how local sign-in grows to a team and a company (invites, GitHub/OIDC, linking), simulated demo
+
+## Description
+
+## Description
+
+Second demo of `oidc-sign-in`'s first topic (maintainer 3.12.2026: "once the
+lone-owner demo is settled, do the same for how it grows"). Starts where
+`proto-local-sign-in` ended: a server whose owner signs in with a local
+passkey (one-time link from `open-habitat host sign-in-link`). Simulate,
+clickably, how it grows to a team and to a company:
+
+- **Invites:** the owner invites a colleague; the colleague gets their own
+  Linux account and their own passkey, with no GitHub.
+- **Company sign-in source:** the administrator adds GitHub or an OpenID
+  Connect provider (Entra ID, Google Workspace, Keycloak) as the
+  installation's sign-in source; people sign in with it and are admitted by
+  the site's admission list.
+- **Linking:** a person who already signs in one way links another, so one
+  person never becomes two accounts.
+- **Fallback:** the administrators' local passkeys still work when the
+  company provider is down or misconfigured.
+
+Identity model to show consistently: `local:<id>`, `github:<numeric id>`,
+`oidc:<hash(issuer, sub)>` (the last decided 29.11.2026).
+
+## Acceptance Criteria
+
+- [ ] A demo round, offered as a Habitat view, that the maintainer has
+      walked through and chosen from.
