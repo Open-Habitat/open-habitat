@@ -2,7 +2,7 @@
 created: 2026-12-03
 updated: 2026-12-03
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: observed by a worker while running focused Go checks
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: test-tooling
 lane_seq: 2
 preparation: ready
+closed: 2026-12-03
 ---
 
 # Pinned CI Python venv cache reuses wheels built for another CPU architecture

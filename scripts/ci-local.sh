@@ -230,6 +230,7 @@ if ! $reuse_phases; then
     step issue-doctor "$PYTHON" scripts/test-issue-doctor.py
     step browser-hosts "$PYTHON" scripts/test-browser-hosts.py
     step test-focused "$PYTHON" scripts/test-test-focused.py
+    step ci-python "$PYTHON" scripts/test-ci-python.py
     step cloud-qualify "$PYTHON" scripts/test-cloud-qualify.py
     step profile-runtime-build "$PYTHON" scripts/test-profile-runtime-build.py
     step prepare-release "$PYTHON" scripts/test-prepare-release.py
