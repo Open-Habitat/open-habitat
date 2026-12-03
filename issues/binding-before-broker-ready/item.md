@@ -2,7 +2,7 @@
 created: 2026-12-03
 updated: 2026-12-03
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 originating_run: conductor
@@ -10,6 +10,7 @@ originating_run_kind: conductor
 lane: binding-order
 lane_seq: 1
 preparation: ready
+closed: 2026-12-03
 ---
 
 # binding@ check refused when started in the same job set as the broker
