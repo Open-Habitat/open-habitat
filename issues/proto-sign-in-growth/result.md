@@ -1,5 +1,254 @@
 # Sign-in growth demo: result
 
+## Kierros 2: pääsyavaimet yritystilin rinnalla (suunta C)
+
+**Lyhyesti:** demo on valmis Habitat-näkymäksi. Se jatkaa kierroksen 1
+valitusta suunnasta **C · Jaettu** ja lisää yhden uuden asetuksen: saavatko
+tavalliset käyttäjät kirjautua pääsyavaimella yrityksen kirjautumisen
+rinnalla. Suuntia on kaksi, ja ne eroavat siinä, mikä on asetuksen
+**oletus**. Suositus on **A · Oletus: vain ylläpitäjät**. Valintaa varten
+alla on viisi kysymystä.
+
+Round: `design-system/prototypes/rounds/2026-12-03-kirjautumisen-laajeneminen-2/`
+(`NOTES.md` lists the production parts it reuses). Build and check from the
+repository root:
+
+```sh
+node design-system/prototypes/build-round.mjs rounds/2026-12-03-kirjautumisen-laajeneminen-2
+PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright timeout 1500 \
+  node design-system/prototypes/check-round.mjs rounds/2026-12-03-kirjautumisen-laajeneminen-2 --out <dir>
+```
+
+The build is `design-system/prototypes/dist/2026-12-03-kirjautumisen-laajeneminen-2/offline.html`
+(one self-contained file, no network, embedded fonts). The picker reads
+`A · Oletus: vain ylläpitäjät` and `B · Oletus: kaikki`.
+
+### Sanat, joita tämä kierros lisää
+
+Kierroksen 1 sanasto (pääsyavain, kertakäyttölinkki, pääkäyttäjä,
+asetustiedosto, yrityksen kirjautuminen, OpenID Connect, pääsylista,
+tunniste) on alempana ja pätee yhä.
+
+- **`gateway.passkeys`**: uusi asetus palvelimen asetustiedostossa. Arvo
+  `"administrators"` tarkoittaa, että yrityksen kirjautumisen rinnalla
+  vain ylläpitäjät kirjautuvat pääsyavaimella; muut kirjautuvat aina
+  yritystilillä. Arvo `"everyone"` tarkoittaa, että kuka tahansa voi
+  lisätä itselleen pääsyavaimen. Jos riviä ei ole tiedostossa, käytetään
+  oletusta. Asetusta muuttaa vain pääkäyttäjä (C:ssä kirjautumistapa
+  kuuluu hänelle), ja Asetukset näyttävät nykyisen arvon ja muutoksen
+  komennon.
+- **Kutsuttu ilman yritystiliä** (vieras): henkilö, joka tuli
+  kutsulinkillä eikä ole liittänyt yritystiliä, esimerkiksi
+  alihankkija. Hänellä ei ole muuta tapaa kirjautua kuin pääsyavain, joten
+  hän pitää sen kummallakin asetuksella.
+- **Lähtijä**: henkilö, jonka yritys on sulkenut tilin. Yrityksen
+  palvelu ei enää päästä häntä läpi, mutta Habitat ei saa siitä erillistä
+  tietoa.
+- **Käyttöönotto** (landing sequence): sama sivusarja, jolla omistaja,
+  kutsuttu ja nyt myös yritystilillä ensimmäistä kertaa tuleva saa tilin:
+  tilin nimi (varattu nimi kerrotaan ja vapaita ehdotetaan), oma nimi ja
+  tarvittaessa pääsyavain.
+- **Istunto**: kirjautumisen jälkeinen tila, jossa selain pysyy sisällä
+  ilman uutta kirjautumista.
+
+### Mitä demossa kävellään läpi
+
+Vasemmalla on kulku (7 vaihetta), jokaiseen voi hypätä. Kulun alla on
+kytkin **Pääsyavaimet yritystilin rinnalla: Vain ylläpitäjät / Kaikki**,
+joka vaihtaa asetusta kummassakin suunnassa; suunta päättää vain, kumpi on
+oletus.
+
+1. **Omistaja kutsuu kollegan** Asetuksissa. Eero avaa kutsun ja käy
+   käyttöönoton: tilin nimi, nimi, pääsyavain.
+2. **Yrityksen kirjautuminen.** Pääkäyttäjä kirjoittaa asetustiedostoon
+   `gateway.sign_in: "oidc"` ja palvelun tiedot (ADR 0041:n kenttä, nyt
+   myös arvolla `"oidc"`) ja ajaa `host apply`. Sanna kirjautuu
+   ensimmäistä kertaa yritystilillä ja tulee **samaan käyttöönottoon**:
+   ensin "Onko sinulla jo tili tällä palvelimella?". Demossa voi kokeilla
+   "Minulla on jo tili": Sannalla ei ole, joten selain ei löydä
+   pääsyavainta ja sivu neuvoo valitsemaan "Olen uusi täällä". Sitten
+   tilin nimi: ehdotus `sanna` on varattu, ja sivu tarjoaa vapaat
+   `sanna-habitat` ja `sanna2`, kuten omistajan asennuksessa. Sitten nimi.
+   Asetuksella "kaikki" lopussa on vielä valinnainen pääsyavain.
+3. **Ketkä pääsevät sisään**: sääntö asetustiedostossa, yksittäinen
+   sallittu henkilö Asetuksissa, ja mitä ulkopuolinen näkee.
+4. **Liittäminen.** Eero, jolla on pääsyavain, kirjautuu ensimmäistä
+   kertaa yritystilillä ja saa saman ensimmäisen kysymyksen. Hän valitsee
+   "Minulla on jo tili" ja vahvistaa sen pääsyavaimella. Asetuksella
+   "vain ylläpitäjät" Eero kirjautuu sen jälkeen yritystilillä, ja
+   pääsyavain jää listaan kirjaamatta sisään (sivu sanoo sen ennen
+   liittämistä). "Toisin päin": asetuksella "kaikki" Sanna lisää
+   pääsyavaimen Asetuksista; asetuksella "vain ylläpitäjät" Asetukset
+   kertovat, miksi hän ei voi.
+5. **Pääsyavaimet yritystilin rinnalla** (uusi):
+   - *Kirjautumissivu* rinnakkain: "kaikki" näyttää kaksi samanarvoista
+     painiketta; "vain ylläpitäjät" näyttää yrityksen painikkeen ja sen
+     alla pienen "Ylläpitäjän pääsyavain" -linkin.
+   - *Asetukset*: Käyttäjät ja pääsy › Kirjautumistavat näyttää rivin
+     "Pääsyavaimet: vain ylläpitäjät" (tai "kaikki"), arvon
+     `gateway.passkeys: "…"`, onko se oletus, ja muutoksen komennon.
+     Pääte alla tekee muutoksen ja kertoo, keiden pääsyavaimet lakkasivat
+     kirjaamasta sisään.
+   - *Lähtijä* rinnakkain: Mikko lähti yrityksestä ja yritys sulki
+     tilin. "Vain ylläpitäjät": yrityksen sivu ei päästä häntä läpi, eikä
+     hänellä ole pääsyavainta. "Kaikki": hänen pääsyavaimensa päästää
+     hänet yhä sisään.
+   - *Ylläpitäjä poistaa*: Henkilöt-listassa ilmoitus "Kirjautuu vain
+     pääsyavaimella" ja Mikon rivillä "Yritystilillä viimeksi 28.2.2027.
+     Sen jälkeen vain pääsyavaimella." Ylläpitäjä avaa rivin ja poistaa
+     pääsyn; vahvistus kertoo, mitä poistuu ja mitä jää.
+6. **Kun yrityksen palvelu ei vastaa**, rinnakkain: "kaikki" päästää
+   Sannan pääsyavaimella töihin; "vain ylläpitäjät" kertoo Sannalle, että
+   hän pääsee sisään, kun palvelu toimii taas. Ylläpitäjä (Aino) pääsee
+   kummallakin asetuksella sisään pääsyavaimella ja korjaa vian
+   päätteessä.
+7. **Nykyiset GitHub-asennukset**: GitHub-kirjautuminen ei muutu.
+   Pääsyavaimet noudattavat samaa asetusta: oletuksella "vain
+   ylläpitäjät" ylläpitäjät saavat pääsyavaimen varatieksi, "kaikki"
+   antaa sen jokaiselle.
+
+### Akseli ja suunnat
+
+Akseli on **`gateway.passkeys`-asetuksen oletus**. Kumpikin arvo on
+kummassakin suunnassa valittavissa; suunta päättää, mitä palvelin tekee,
+kun pääkäyttäjä ei ole kirjoittanut riviä.
+
+| # | Suunta | Mitä se tarkoittaa käytännössä | Milloin se on oikea | Mitä se maksaa |
+|---|---|---|---|---|
+| A | **Oletus: vain ylläpitäjät** (suositus) | Yrityksen ihmiset kirjautuvat aina yritystilillä. Ylläpitäjillä ja kutsutuilla ilman yritystiliä on pääsyavain. Kirjautumissivulla yksi iso painike ja pieni "Ylläpitäjän pääsyavain". | Kun yritys hoitaa työsuhteen päättymisen sulkemalla tilin, kuten useimmat tekevät. | Kun yrityksen palvelu ei vastaa, tavalliset käyttäjät odottavat korjausta. Pääkäyttäjä voi vaihtaa arvoon "everyone". |
+| B | **Oletus: kaikki** | Jokainen voi lisätä pääsyavaimen yritystilin rinnalle, ja käyttöönotto tarjoaa sitä. Kirjautumissivulla kaksi samanarvoista painiketta. | Pieni työyhteisö, jossa yrityksen palvelu on epäluotettava tai jossa lähtijät poistetaan muutenkin käsin. | Lähtijä pääsee sisään pääsyavaimella, kunnes ylläpitäjä huomaa ja poistaa hänet. Habitat ei tiedä tilin sulkemisesta; se voi vain kertoa, kuka kirjautuu enää pelkällä pääsyavaimella. |
+
+**Mitä asetus tarkoittaa valtuuksille:** ei mitään uutta. C:ssä
+kirjautumistapa on pääkäyttäjän, ja tämä asetus on osa sitä: se päättää,
+kenen sanaan palvelin luottaa, kun yrityksen ihminen kirjautuu. Selain ei
+voi muuttaa sitä. Ylläpitäjä selaimessa voi edelleen poistaa ihmisiä ja
+kutsua uusia. Kutsun salliminen pääsyavaimella ei ohita asetusta, koska
+kutsu tehdään juuri henkilölle, jolla ei ole yritystiliä.
+
+**Miksi suositus on A.** Yrityksen tili on se paikka, jossa yritys päättää,
+kuka on töissä. Kun tili suljetaan, ihminen menettää pääsyn sähköpostiin,
+tiedostoihin ja muihin työjärjestelmiin samalla kertaa, eikä kenenkään
+tarvitse muistaa jokaista erikseen. Habitatissa ajetaan agentteja
+ihmisen omilla oikeuksilla ja avaimilla, joten unohtunut pääsy on
+suurempi riski kuin hetken katko. B jättää lähtijän poistamisen
+ylläpitäjän muistin varaan, ja demo näyttää, että Habitat voi vain
+arvata, kuka on lähtenyt. A:n hinta on katko: tavalliset käyttäjät
+odottavat, mutta ylläpitäjät pääsevät aina sisään korjaamaan, ja
+pääkäyttäjä voi valita B:n käytöksen yhdellä rivillä.
+
+### Mitä host-tietoja demo olettaa
+
+- `site.json`: `gateway.sign_in: "local" | "github" | "oidc"` (ADR 0041:n
+  kenttä saa arvon `"oidc"`), `gateway.oidc` (painikkeen teksti, palvelun
+  osoite, sovelluksen tunnus, salaisuustiedosto) ja
+  `gateway.passkeys: "administrators" | "everyone"`. Pääsyavaimet ovat aina
+  käytössä yrityksen kirjautumisen rinnalla; `passkeys` päättää vain,
+  kenelle. Arvolla `"local"` asetus ei vaikuta mitään (pääsyavain on
+  ainoa tapa). ADR 0041 ehdotti vaihtoehtona, että `sign_in` muuttuisi
+  listaksi; tämä demo pitää sen yhtenä arvona.
+- Pääsyavain kirjaa henkilön sisään, jos asetus on `"everyone"`, tai jos
+  hän on ylläpitäjä, tai jos hänellä ei ole yritystunnistetta (kutsuttu
+  ilman yritystiliä). Asetuksen vaihto ei poista avaimia; se lopettaa
+  pääsyavaimella avatut istunnot niiltä, joita se koskee, ja `host apply`
+  kertoo heidät.
+- Palvelin muistaa kunkin henkilön viimeisen kirjautumisen kullakin
+  tavalla, jotta Henkilöt-lista voi näyttää "Yritystilillä viimeksi …,
+  sen jälkeen vain pääsyavaimella".
+- Yritystilillä avattu istunto tarkistetaan yrityksen palvelusta
+  uudelleen enintään 8 tunnin välein, joten suljettu tili päättää myös
+  avoimen istunnon viimeistään silloin.
+- Pääsyn poisto selaimessa poistaa henkilön pääsyavaimet ja
+  yritystunnisteen liitoksen ja päättää istunnot heti; Linux-tili ja
+  kotihakemisto jäävät pääkäyttäjälle (`host plan`).
+- Tilin nimen tarkistus kertoo vain vapaa / varattu / ei kelpaa ja
+  ehdottaa kaksi vapaata (`<nimi>-habitat` ensin), kuten ADR 0041:n
+  `name_check`. Se ei kerro, kenen tili varattu nimi on.
+- Yritystilillä ensimmäistä kertaa tulevan ehdotus tulee sähköpostin
+  alusta pisteeseen asti, nimi yrityksen palvelulta.
+
+### Päätökset myöhempää tarkistusta varten
+
+- **Asetuksen nimi `gateway.passkeys` ja arvot `"administrators"` /
+  `"everyone"`.** Vaihtoehdot: `gateway.sign_in`-lista (ADR 0041:n
+  ehdotus) tai totuusarvo `passkeys_for_everyone`. Lista sekoittaisi
+  "mikä yrityksen palvelu" ja "kenelle pääsyavaimet" samaan kenttään;
+  nimetty arvo on luettavampi ja laajennettavissa.
+- **Kutsutut ilman yritystiliä pitävät pääsyavaimensa myös asetuksella
+  "administrators".** Vaihtoehto oli, että asetus koskee kaikkia
+  ei-ylläpitäjiä, jolloin kutsuja ei voisi tehdä kuin ylläpitäjille.
+  Asetuksen tarkoitus on, että yritys päättää yrityksen ihmisistä;
+  kutsuttu vieras ei ole yrityksen palvelussa ollenkaan.
+- **Liittäminen asetuksella "administrators" lopettaa tavallisen
+  käyttäjän pääsyavaimen kirjautumiskäytön.** Muuten kutsuttu, joka
+  myöhemmin liittää yritystilin, kiertäisi asetuksen. Sivu kertoo sen
+  ennen liittämistä, ja avain jää listaan.
+- **"Onko sinulla jo tili?" on käyttöönoton ensimmäinen vaihe**, ennen
+  tilin nimeä, koska vastaus päättää, tarvitaanko nimeä lainkaan.
+- **Ylläpitäjän pääsyavain on kirjautumissivulla pieni linkki**, ei
+  piilossa. Piilotettu tai erillinen osoite olisi vaikea löytää juuri
+  katkon aikana. Linkin alla kerrotaan, että kutsutut kirjautuvat samasta.
+- **Lähtijää ei tunnisteta automaattisesti.** OpenID Connect ei kerro
+  Habitatille tilin sulkemisesta. Henkilöt-lista näyttää, kuka on
+  kirjautunut viimeisen yritystilikirjautumisen jälkeen vain
+  pääsyavaimella; ilmoitus näkyy, kun sellaisia on.
+- **Avoin yritystilin istunto tarkistetaan 8 tunnin välein.** Lyhyempi
+  väli kuormittaa yrityksen palvelua ja katkaisee työpäivän useammin;
+  pidempi jättää lähtijän sisään pidempään.
+- **Asetuksen vaihto ei poista pääsyavaimia**, vaan ne lakkaavat
+  kirjaamasta sisään. Arvon palauttaminen ei silloin pakota ketään
+  tekemään avaimia uudelleen.
+- **Demo on vain suomeksi**, ja kaikki nimet, yritys ja osoitteet ovat
+  keksittyjä.
+
+### Kysymykset ylläpitäjälle
+
+1. **Kumpi oletus: A "vain ylläpitäjät" (suositus) vai B "kaikki"?**
+   Käytännössä: A:ssa yrityksen ihmiset kirjautuvat aina yritystilillä,
+   joten tilin sulkeminen yrityksessä päättää pääsyn Habitatiin heti; kun
+   yrityksen palvelu ei vastaa, he odottavat. B:ssä jokainen voi lisätä
+   pääsyavaimen, joten katko ei pysäytä töitä, mutta lähtijä pääsee
+   sisään, kunnes ylläpitäjä poistaa hänet.
+2. **Pitävätkö kutsutut ilman yritystiliä pääsyavaimensa, vaikka asetus
+   on "vain ylläpitäjät", kuten demossa?** Käytännössä: kyllä tarkoittaa,
+   että alihankkijan tai muun ulkopuolisen voi yhä kutsua. Ei
+   tarkoittaisi, että asetuksella "vain ylläpitäjät" kutsuja voi tehdä
+   vain ylläpitäjille.
+3. **Lakkaako tavallisen käyttäjän pääsyavain kirjaamasta sisään, kun hän
+   liittää yritystilin asetuksella "vain ylläpitäjät"?** Käytännössä:
+   kyllä tarkoittaa, että liittämisen jälkeen yritys päättää hänenkin
+   pääsystään. Ei tarkoittaisi, että joka tuli ensin kutsulla, pitää
+   pääsyavaimensa ja pääsee sisään yrityksestä lähdettyäänkin.
+4. **Riittääkö Henkilöt-listan merkintä "kirjautuu vain pääsyavaimella"
+   lähtijöiden löytämiseen asetuksella "kaikki"?** Käytännössä: Habitat ei
+   saa tietoa tilin sulkemisesta, joten se voi vain näyttää epäilyttävän
+   tilanteen. Jos halutaan enemmän, pääsyavaimet voisi vaatia uusimaan
+   yritystilillä esimerkiksi 30 päivän välein, mikä taas vie osan
+   katkosuojasta.
+5. **Kelpaako asetuksen nimi `gateway.passkeys` ja arvot
+   `"administrators"` / `"everyone"`?** Käytännössä: nimi näkyy
+   asetustiedostossa, Asetuksissa ja ohjeissa; se on helpointa vaihtaa
+   nyt ennen toteutusta.
+
+### Tarkistukset ja evidenssi
+
+- `check-round.mjs` passed: 296 captures across 2 directions, light and
+  dark, 1440 and 390 px, with no console errors or network requests. The
+  click list for A walks the invite in Settings and Eero's landing
+  sequence, the site file and `host apply`, Sanna's first company sign-in
+  (the "already have an account" try without a passkey, the new-account
+  path, the taken name and a free alternative), the "allowed people"
+  rule and an allowed person, the refused page, Eero's linking under
+  "administrators", Sanna's Settings, the side-by-side sign-in pages, the
+  setting changed in the terminal, the leaver side by side and his
+  passkey sign-in under "everyone", the administrator removing him, the
+  outage side by side with Sanna's passkey sign-in, the owner's fix and
+  the GitHub installation. B's list walks Google Workspace, the new
+  employee's optional passkey step, linking, both values of the switch in
+  the leaver and removal steps, and the owner's fix.
+- Screenshots are outside the repository in
+  `/var/tmp/agent-keep/proto-sign-in-growth/r2-check/`. All content is
+  synthetic (`habitat.example.org`, `esimerkki.fi`, invented people).
+
 ## Kierros 1: kutsut, yrityksen kirjautuminen ja liittäminen
 
 **Lyhyesti:** demo on valmis Habitat-näkymäksi. Se jatkaa siitä, mihin
