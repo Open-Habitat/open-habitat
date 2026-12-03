@@ -315,7 +315,8 @@ func equalStrings(a, b []string) bool { return bytes.Equal(marshal(a), marshal(b
 // names are the operator alternates, keyed by subject; each subject must be
 // in ids. An existing account is never renamed: a name that differs from a
 // bound subject's account, or the removal of a bound subject's published
-// name while the subject stays admitted, is refused.
+// name while the subject stays in ids, is refused. Dropping the subject from
+// ids drops its inert alternate; the binding keeps its name.
 func PublishAdmission(ctx context.Context, expectedToken string, ids []string, names map[string]string, runtimeAdmission bool) (InstallationState, error) {
 	if os.Geteuid() != 0 {
 		return InstallationState{}, ErrInvalid

@@ -2189,7 +2189,8 @@ group or home of that name exists, and apply does not start until the name
 is free. An existing account is never taken over or renamed: once the
 person has an account, their entry may only keep that name, so apply
 refuses a different name (`account_name_bound`) or removing the entry while
-the person stays admitted, and refuses another person's account name or
+the person stays listed in `identities.admission` (taking them out of that
+list takes the entry with it; their account keeps its name), and refuses another person's account name or
 companion (`account_name_taken`). The declared name is what appears in
 `/home`, in SSH logins and in the administrator's lists; the person's
 GitHub profile name is unchanged.

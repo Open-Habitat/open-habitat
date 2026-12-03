@@ -200,6 +200,7 @@ func inspect(ctx context.Context, sitePath string, src inspectSources) (Inspecti
 	}
 	return r, nil
 }
+
 // accountNamesCheck refuses, before anything is published, a declaration
 // apply would refuse (renaming a bound person's account, another person's
 // name) and a declared name a local account, group or home already holds:
