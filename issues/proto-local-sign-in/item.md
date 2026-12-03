@@ -9,7 +9,7 @@ originating_run: conductor
 originating_run_kind: conductor
 lane: local-sign-in-proto
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # Prototype: local sign-in for a lone administrator (one-time link + passkey), simulated demo
@@ -45,3 +45,9 @@ fallback.
 
 - [ ] A demo round in the usual picker, offered as a Habitat view, that the
       maintainer has walked through and chosen from.
+
+## Decisions
+
+### 2026-12-03T16:27:23Z · @jari
+
+(via conductor) Maintainer 3.12.2026, round 1: direction 1 Linkki. Account name: keep the demo's way (prefill the SSH user, show the collision and its fix). Display name is asked during setup. Command: conductor decided open-habitat host sign-in-link (root's host surface beside apply/check; owner by default, --person <account> later for others). Recovery output names the account it recovers (decided by conductor: root already knows it). Round 2: Linkki only, and riff on adding more devices and keys (phone, another computer, security key, synced passkeys), including whether setup offers a backup device right away.
