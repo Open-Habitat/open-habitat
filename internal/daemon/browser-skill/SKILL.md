@@ -105,7 +105,9 @@ one-time blob URL has to come through the page's own flow, not a guessed GET.
 
 Downloads and screenshots are saved privately in
 `status.default_download_directory`, the browser profile's `Downloads`, under
-an unused name. That is on the server, not the person's laptop. Files the
+an unused name. An existing name is refused with `invalid_arguments` before
+any browser action; choose another `--name`. Files are never overwritten.
+That is on the server, not the person's laptop. Files the
 person or a page downloads natively appear in `chrome://downloads` and go
 where Chrome is set to put them (`chrome://settings/downloads`), which the
 person may have changed. A site asked for several files does not always

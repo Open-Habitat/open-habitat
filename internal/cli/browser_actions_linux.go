@@ -171,6 +171,11 @@ func executeBrowserAction(a browserAction, st browserConnectionInfo) (any, error
 	if !filepath.IsAbs(st.Socket) || st.Path != "/devtools/browser" {
 		return nil, system("browser_protocol", "browser status has no usable socket_path/ws_path; check the installed versions")
 	}
+	if a.verb == "screenshot" || a.verb == "download" {
+		if err := checkBrowserOutput(st.Downloads, a.name); err != nil {
+			return nil, err
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), a.timeout)
 	defer cancel()
 	c, err := dialBrowserCDP(ctx, st.Socket, st.Path)

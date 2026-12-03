@@ -83,6 +83,46 @@ func TestBrowserFilesNeverOverwrite(t *testing.T) {
 	}
 }
 
+func TestBrowserOutputCollisionBeforeConnection(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "existing"), []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "directory"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("missing", filepath.Join(dir, "dangling")); err != nil {
+		t.Fatal(err)
+	}
+	for _, verb := range []string{"screenshot", "download"} {
+		for _, name := range []string{"existing", "directory", "dangling"} {
+			t.Run(verb+"/"+name, func(t *testing.T) {
+				// No CDP listener: reaching the connection would fail differently.
+				_, err := executeBrowserAction(browserAction{verb: verb, name: name, timeout: time.Second}, browserConnectionInfo{
+					State: "running", Control: "agent", Socket: filepath.Join(dir, "no.sock"), Path: "/devtools/browser", Downloads: dir,
+				})
+				var cli *cliError
+				if !errors.As(err, &cli) || cli.code != "invalid_arguments" || cli.exit != 1 || !strings.Contains(cli.message, filepath.Join(dir, name)) || !strings.Contains(cli.message, "--name") {
+					t.Fatalf("expected actionable collision before connection: %v", err)
+				}
+			})
+		}
+	}
+	if err := checkBrowserOutput(filepath.Join(dir, "new-directory"), "fresh.png"); err != nil {
+		t.Fatal(err)
+	}
+	// The final exclusive create also classifies a late collision correctly.
+	_, err := saveBrowserFile(dir, "existing", []byte("replacement"))
+	var cli *cliError
+	if !errors.As(err, &cli) || cli.code != "invalid_arguments" || cli.exit != 1 {
+		t.Fatalf("late collision: %v", err)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "existing"))
+	if string(b) != "keep" {
+		t.Fatalf("changed existing bytes: %q", b)
+	}
+}
+
 func TestBrowserSkillPrintInstall(t *testing.T) {
 	var raw, stderr bytes.Buffer
 	if code := Run([]string{"skill", "print", "browser"}, &raw, &stderr); code != 0 {
@@ -300,6 +340,23 @@ func TestBrowserActionsNative(t *testing.T) {
 	saved, _ := os.ReadFile(download["path"].(string))
 	if !bytes.Equal(saved, pdf) {
 		t.Fatalf("not original bytes: %q", saved)
+	}
+	for _, collision := range []browserAction{
+		{verb: "screenshot", tab: tab, name: "page.png"},
+		{verb: "download", tab: tab, value: server.URL + "/receipt.pdf", name: "receipt.pdf"},
+	} {
+		collision.timeout = time.Second
+		_, err := executeBrowserAction(collision, st)
+		var cli *cliError
+		if !errors.As(err, &cli) || cli.code != "invalid_arguments" || cli.exit != 1 {
+			t.Fatalf("collision: %v", err)
+		}
+	}
+	if after, _ := os.ReadFile(shot["path"].(string)); !bytes.Equal(after, png) {
+		t.Fatal("existing screenshot changed")
+	}
+	if after, _ := os.ReadFile(download["path"].(string)); !bytes.Equal(after, pdf) {
+		t.Fatal("existing download changed")
 	}
 	tabs := run(browserAction{verb: "tabs"})
 	b, _ = json.Marshal(tabs)

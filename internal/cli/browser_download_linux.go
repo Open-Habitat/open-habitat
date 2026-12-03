@@ -22,6 +22,24 @@ func readBoundedBrowserInput(r io.Reader) ([]byte, error) {
 	return b, nil
 }
 
+func browserOutputExists(dir, name string) error {
+	return usage(fmt.Sprintf("output %q already exists; choose an unused --name; existing files are never overwritten", filepath.Join(dir, name)))
+}
+
+// Refuse a known collision before connecting to Chrome, including dangling
+// symlinks. The final O_EXCL remains necessary if another writer races us.
+func checkBrowserOutput(dir, name string) error {
+	if !filepath.IsAbs(dir) {
+		return system("browser_output_unavailable", "default download directory unavailable")
+	}
+	if _, err := os.Lstat(filepath.Join(dir, name)); err == nil {
+		return browserOutputExists(dir, name)
+	} else if !os.IsNotExist(err) {
+		return system("browser_output_unavailable", "cannot inspect output in the default download directory")
+	}
+	return nil
+}
+
 // Filenames are caller-chosen, never taken from untrusted HTTP headers. O_EXCL
 // refuses existing files and symlinks; partial outputs are removed on error.
 func saveBrowserFile(dir, name string, b []byte) (string, error) {
@@ -38,7 +56,10 @@ func saveBrowserFile(dir, name string, b []byte) (string, error) {
 	defer root.Close()
 	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
-		return "", fmt.Errorf("cannot create output; choose an unused --name")
+		if os.IsExist(err) {
+			return "", browserOutputExists(dir, name)
+		}
+		return "", system("browser_output_unavailable", "cannot create output in the default download directory")
 	}
 	_, err = f.Write(b)
 	closeErr := f.Close()
