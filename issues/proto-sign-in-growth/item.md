@@ -1,6 +1,6 @@
 ---
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-04
 type: feature
 status: open
 priority: normal
@@ -52,3 +52,7 @@ Identity model to show consistently: `local:<id>`, `github:<numeric id>`,
 ### 2026-12-03T19:07:09Z · @jari
 
 (via conductor) Maintainer 3.12.2026, round 2: (1) A — company people do not sign in with passkeys by default. (2)(3) He wants a model in which these conflicts and corner cases cannot arise at all. Conductor's proposal for round 3: one person, one sign-in source. Each person has exactly one source, set when they are admitted (an invite without a company account gives a passkey person; the company rule gives a company person). Administrators additionally keep their passkeys as the fallback. Linking a company account is an explicit switch of the person's source: their passkeys are removed at that moment, with a clear notice. With this rule no gateway.passkeys setting is needed (q5 moot, q4 moot): company people are out the moment the company closes their account, external invitees keep their passkeys, and nobody is half one and half the other. Next action: round 3 showing this model, then the maintainer's choice.
+
+### 2026-12-04T05:54:27Z · @jari
+
+(via conductor) Maintainer 4.12.2026, round 3: (1) the rule 'one person, one sign-in source' is accepted as shown. (2) Direction B, no exceptions: company-person administrators have no fallback passkey; the owner (passkey person) is the way in during a company outage. (3) Changed from round 1: the same person must be the same account. A company email address identifies the person (same email, same account), because company mailboxes are not forged; the 'Olen uusi täällä' path must not create a second account for an email that already has one. Conductor's implementation condition, in line with his reason: the match uses only the email the configured company provider asserts as verified in the company's own domain, never an address a person typed. (4) Accepted: an open session ends at most 8 h after the company closes the account; removing the person in Settings ends it at once. (5) Too much of a corner case to take a position now; not designed. Sign-in growth is settled for oidc-sign-in.
