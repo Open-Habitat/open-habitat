@@ -466,5 +466,8 @@ forwards were stopped after testing.
 A separate fresh manual-trial guest was installed with the previously verified
 six-slice build and passes `host check`. It remains unclaimed, contains no real
 provider credentials, and no setup link has been minted. Its private browser
-route and trusted external TLS are awaiting explicit infrastructure/device
-approval; a prepared guest alone is not manual-browser acceptance.
+route and trusted external TLS still need explicit infrastructure/device
+approval; a prepared guest alone is not manual-browser acceptance. The routing
+question expired unanswered after escalation, so the declared default was taken:
+prepare the guest only and arrange the route/device separately. No permission
+was inferred. Both test guests are stopped; the manual one remains unclaimed.
