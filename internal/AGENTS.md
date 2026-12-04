@@ -545,8 +545,10 @@ Identity and authority:
   other source made is not honoured (`sessionHonouredLocked`). A local
   person's session lives exactly as long as the passkey that made it, which
   a device-link session inherits: the check is against the passkey record
-  on every request, not against whether the session's own record was
-  removed. Adding or revoking a passkey needs an assertion made in that
+  on every request and for every open relay, shared conversation and
+  editor session, not against whether the session's own record was
+  removed. What removes a passkey goes by the record in force, not by
+  whether the write reported an error. Adding or revoking a passkey needs an assertion made in that
   same session within ten minutes (the maintainer's decision; the accepted
   cost is a cookie stolen inside that window). A device-link session
   inherits the passkey and never its time, so it adds and revokes nothing.
@@ -561,8 +563,12 @@ Identity and authority:
   lost: the owner's role and the new passkey, marked pending. A pending
   passkey signs nobody in. An owner setup is settled by the broker's
   ledger alone, since the subject was made for that one redemption: an
-  account under it means the redemption committed, none means it did not,
-  and an unanswered question changes nothing. A recovery passkey becomes
+  account under it means the redemption committed, and an unanswered
+  question changes nothing. No account means it did not only once the
+  broker refused that redemption itself or the grant can no longer be
+  redeemed: a request the gateway sent can wait in the broker's socket and
+  commit long after the gateway gave up on it, also across a gateway
+  restart, so "no account yet" drops nothing before then. A recovery passkey becomes
   the person's only on the broker's own reply to the request that used the
   link, never on a later inference, because another holder of the same
   link would look the same. The link's secret is held only in the memory
