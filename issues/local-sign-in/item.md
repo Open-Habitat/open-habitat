@@ -1,6 +1,6 @@
 ---
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-04
 type: feature
 status: open
 priority: normal
@@ -83,3 +83,7 @@ the design's proposals, not acceptance criteria.
 ### 2026-12-03T19:39:50Z · @jari
 
 (via conductor) Maintainer 3.12.2026: the 10-minute recent-passkey window in ADR 0041 stands, after seeing it in proto-local-sign-in round 3. Its UI: direction 2 Kortissa (confirmation inside the Kirjautuminen card), revoke confirmation combined with 'Poistetaanko?', device-link sessions get add/revoke disabled with 'Kirjaudu pääsyavaimella' guidance. No open questions remain on ADR 0041; next is rethink-document with the maintainer, then implementation in ADR order.
+
+### 2026-12-04T07:55:51Z · @jari
+
+(via agent) Maintainer 4.12.2026: ADR 0041 as restated is accepted. Confirmed in the same round: no passkey beside a GitHub sign-in either (one person, one sign-in source applies to GitHub sites too).
