@@ -333,7 +333,7 @@ The initial test runs exposed a missing wait for sign-in before navigation and a
 
 **Remaining first-login proof:** the synthetic browser journey enters Habitat without GitHub, but this slice does not test a real root-minted link through account creation on an installed local site with a physical or synced authenticator. That is slice 7, together with operator/upgrade evidence. `local-sign-in` remains in progress; slice 7 was not started in that run.
 
-## Slice 7: operator path (partial; not landed)
+## Slice 7: initial operator-path evidence (previous preserved run)
 
 The operator guide now has a short local-install path, recovery and host-change
 instructions, and durable administrator-role recovery. Upgrade preservation
@@ -388,7 +388,7 @@ the pre-existing guest and its clean checkpoint were left untouched.
   the lost root designation.
 - No whole browser suite, clean gate, installed upgrade or physical-key test.
 
-### Blocking decision: root owner revocation
+### Decision pending at the previous handoff (subsequently approved)
 
 No revocation command has been implemented. Ending link admission leaves a
 policy choice: should the next root link create a new owner while preserving
@@ -407,3 +407,64 @@ implementation and its authorization review/tests, then installed qualification
 of the resulting final build. A human passkey trial also needs a deliberately
 arranged trusted HTTPS route from the chosen physical browser; no link secret
 has been retained or handed out for such a trial.
+
+## Slice 7 continuation: approved owner replacement
+
+The maintainer approved preserving the old Linux account and files while ending
+its Habitat admission/sessions and allowing the next setup link to create a
+new owner. The two preserved operator-path commits were restored in order.
+
+`host owner revoke <local:subject> [--dry-run]` implements that decision. It
+requires root and a local-sign-in site, targets the exact old subject, refuses
+another admission source, durably denies gateway access before publishing the
+broker-local removal, invalidates the outstanding recovery grant, and reuses
+the existing revoked-listener stop. It never gives the gateway an operation
+that removes link admission. Retry names the old subject, so a replacement's
+session and new recovery link survive. The operator guide covers the command
+and preserved native account, alongside installation, recovery and host changes.
+
+### Final installed ARM64 qualification
+
+Product commit `bea8d5a09` was packaged as `0.0.0-local-owner` for ARM64.
+The unchanged production web assets and native ARM64 runtime archives came from
+the previously verified six-slice build; a new successor manifest authenticated
+the new binaries, the exact predecessor and every product file. This was a
+private disposable test build, not a release or publication.
+
+On the separate automated Ubuntu 24.04 ARM64 guest, production `host upgrade`
+staged and activated that successor. The passkey file's SHA-256 stayed equal
+across maintenance, the existing browser session survived, and its virtual
+passkey signed in again after cookies were cleared. The first staging attempt
+correctly refused without explicit interruption approval; the authorized retry
+included it for this disposable guest's synthetic work.
+
+On that installed successor, root revocation ended the active browser session
+and unused recovery link and left the daemon service and daemon/agent/guest
+sockets inactive. The old account could still read its unchanged synthetic home
+file. A newly minted link was a setup link, the unchanged browser journey
+created a different owner with one virtual passkey, and retrying revocation of
+the old subject left the replacement signed in and its recovery target correct.
+Final `host check` reported ready. The automated guest and its temporary SSH
+forwards were stopped after testing.
+
+### Checks, review and limits
+
+- Focused Go suites: `./internal/provision`, `./internal/gateway`,
+  `./internal/host` and `./internal/cli` passed separately.
+- Focused contracts checks, project-view validator and `git diff --check` passed.
+- ARM64 package build and installed upgrade/replacement checks passed.
+- Independent critical defensive review: finder `gemini-3.8-flash`, verifier
+  `gpt-6-astra`; no actionable findings. The first finder request timed out,
+  the next response was truncated, and a concise continuation supplied its
+  conclusion. Local checks refuted its discarded lock-release and broker-head
+  hypotheses. `/assess-findings` produced an empty decision table; no issue filed.
+- No whole browser suite or clean release gate ran. No physical or synced
+  authenticator behavior is inferred from the virtual-authenticator results.
+- Private logs, review/assessment and synthetic screenshot are kept outside
+  product Git under the run's private worker-results directory.
+
+A separate fresh manual-trial guest was installed with the previously verified
+six-slice build and passes `host check`. It remains unclaimed, contains no real
+provider credentials, and no setup link has been minted. Its private browser
+route and trusted external TLS are awaiting explicit infrastructure/device
+approval; a prepared guest alone is not manual-browser acceptance.
