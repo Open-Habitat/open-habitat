@@ -3,13 +3,17 @@
 package host
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -230,4 +234,234 @@ func TestServerBrowserChromeAptContainer(t *testing.T) {
 func trustedOperatorExecutableForTest(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 && info.Mode()&0o022 == 0
+}
+
+// Apply puts the managed policy back however it went missing or changed, and
+// host check names each state. A file someone else could write is neither
+// trusted nor replaced: Chrome would still read what they wrote.
+func TestServerBrowserPolicyIsInstalledAndChecked(t *testing.T) {
+	root, owner := operationFixture(t)
+	path := filepath.Join(root, serverBrowserPolicyPath)
+	expect := func(status, reason string) {
+		t.Helper()
+		if c := observeServerBrowserPolicy(root, owner); c.Code != "server_browser.chrome_policy" || c.Status != status || c.Reason != reason {
+			t.Fatalf("check=%+v, want %s %s", c, status, reason)
+		}
+	}
+	install := func() {
+		t.Helper()
+		if err := installPolicy(root, serverBrowserPolicy, owner); err != nil {
+			t.Fatal(err)
+		}
+		expect("pass", "chrome_policy_installed")
+	}
+	expect("fail", "chrome_policy_missing")
+	install()
+	install()
+	if err := os.WriteFile(path, []byte(`{"PasswordManagerEnabled": true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	expect("fail", "chrome_policy_changed")
+	install()
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	expect("fail", "chrome_policy_changed")
+	install()
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	expect("fail", "chrome_policy_missing")
+	install()
+	// An administrator's directory that people cannot list is left as it
+	// is, and reported: their Chrome would not see the policy.
+	if err := os.Chmod(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	expect("fail", "chrome_policy_unreadable")
+	if err := installPolicy(root, serverBrowserPolicy, owner); err != nil {
+		t.Fatal(err)
+	}
+	expect("fail", "chrome_policy_unreadable")
+	if err := os.Chmod(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	expect("pass", "chrome_policy_installed")
+	// Chrome would read a stage beside the published file: a complete one is
+	// published, any other is left for the administrator.
+	if err := os.WriteFile(path+".next", []byte(serverBrowserPolicy.Content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path+".next", 0o644); err != nil { // whatever the umask
+		t.Fatal(err)
+	}
+	expect("fail", "chrome_policy_staged")
+	install()
+	if err := os.WriteFile(path+".next", []byte(`{"Passw`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	expect("fail", "chrome_policy_staged")
+	if err := installPolicy(root, serverBrowserPolicy, owner); !errors.Is(err, ErrRecovery) {
+		t.Fatalf("replaced a partial stage: %v", err)
+	}
+	if err := os.Remove(path + ".next"); err != nil {
+		t.Fatal(err)
+	}
+	expect("pass", "chrome_policy_installed")
+	if err := os.Chmod(path, 0o664); err != nil {
+		t.Fatal(err)
+	}
+	expect("fail", "chrome_policy_unsafe")
+	if err := installPolicy(root, serverBrowserPolicy, owner); !errors.Is(err, ErrTrust) {
+		t.Fatalf("replaced a group-writable policy: %v", err)
+	}
+}
+
+// Only scripts/test-chrome-policy.sh sets this opt-in, in a disposable
+// container whose /etc/opt is its own. It installs the policy as apply does,
+// starts the host's Chrome as an ordinary user, as a person's browser runs,
+// and reads chrome://policy: every policy must have reached Chrome as
+// mandatory machine policy that this Chrome knows.
+func TestServerBrowserChromePolicyContainer(t *testing.T) {
+	if os.Getenv("HOST_CHROME_POLICY_CONTAINER") != "1" {
+		t.Skip("requires a disposable container with the host's Chrome")
+	}
+	if os.Geteuid() != 0 {
+		t.Fatal("requires root in a disposable container")
+	}
+	if err := installPolicy("/", serverBrowserPolicy, 0); err != nil {
+		t.Fatal(err)
+	}
+	if c := ServerBrowserPolicyCheck(); c.Status != "pass" {
+		t.Fatal(c)
+	}
+	got := chromePolicyStatus(t, serverBrowserChrome)
+	for name := range serverBrowserPolicies {
+		p, ok := got[name]
+		if !ok {
+			t.Errorf("%s: not shown by Chrome", name)
+			continue
+		}
+		// Deprecated is reported for the older autofill switches, which
+		// still act; Error is an unknown name or a value Chrome refused.
+		if p.Source != "Platform" || p.Scope != "Machine" || p.Level != "Mandatory" || (p.Status != "OK" && p.Status != "Deprecated") || p.Problem != "" {
+			t.Errorf("%s: %+v", name, p)
+		}
+		t.Logf("%s: %s", name, p.Status)
+	}
+}
+
+type chromePolicy struct{ Source, Scope, Level, Status, Problem string }
+
+// chromePolicyStatus reads chrome://policy as rendered. The page has no data
+// interface, so this walks its leaf elements in document order: a policy's
+// name is followed by its value, source, scope, level and status cells and
+// then by labelled detail rows.
+func chromePolicyStatus(t *testing.T, chrome string) map[string]chromePolicy {
+	t.Helper()
+	toChrome, chromeIn, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	chromeOut, fromChrome, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	// nobody, so the policy must be readable by someone other than root.
+	const person = 65534
+	// Not t.TempDir: its parent is root's 0700 directory.
+	home, err := os.MkdirTemp("", "chrome-person-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(home) })
+	if err := os.Chown(home, person, person); err != nil {
+		t.Fatal(err)
+	}
+	// The container offers no user namespace for the sandbox; the sandbox is
+	// not what this test is about.
+	cmd := exec.CommandContext(ctx, chrome, "--headless=new", "--no-sandbox", "--remote-debugging-pipe", "--user-data-dir="+filepath.Join(home, "profile"), "--no-first-run", "about:blank")
+	cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin"}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: person, Gid: person}}
+	cmd.ExtraFiles = []*os.File{toChrome, fromChrome}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	toChrome.Close()
+	fromChrome.Close()
+	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
+	r := bufio.NewReader(chromeOut)
+	next := 0
+	call := func(method string, params any, session string) json.RawMessage {
+		t.Helper()
+		next++
+		msg := map[string]any{"id": next, "method": method, "params": params}
+		if session != "" {
+			msg["sessionId"] = session
+		}
+		b, _ := json.Marshal(msg)
+		if _, err := chromeIn.Write(append(b, 0)); err != nil {
+			t.Fatal(err)
+		}
+		for {
+			b, err := r.ReadBytes(0)
+			if err != nil {
+				t.Fatalf("%s: %v", method, err)
+			}
+			var reply struct {
+				ID     int             `json:"id"`
+				Result json.RawMessage `json:"result"`
+				Error  json.RawMessage `json:"error"`
+			}
+			if json.Unmarshal(b[:len(b)-1], &reply) == nil && reply.ID == next {
+				if reply.Error != nil {
+					t.Fatalf("%s: %s", method, reply.Error)
+				}
+				return reply.Result
+			}
+		}
+	}
+	var target struct{ TargetID string }
+	_ = json.Unmarshal(call("Target.createTarget", map[string]any{"url": "chrome://policy"}, ""), &target)
+	var attached struct{ SessionID string }
+	_ = json.Unmarshal(call("Target.attachToTarget", map[string]any{"targetId": target.TargetID, "flatten": true}, ""), &attached)
+	const read = `(() => {
+  const leaves = [];
+  const walk = n => {
+    if (n.shadowRoot) walk(n.shadowRoot);
+    for (const c of n.children || []) walk(c);
+    if (n.children && n.children.length === 0 && n.textContent.trim()) leaves.push([n.tagName, n.className || '', n.textContent.trim()]);
+  };
+  walk(document);
+  const out = {};
+  let cur = null, label = '';
+  for (const [tag, cls, text] of leaves) {
+    if (tag === 'SPAN' && cls === '') { cur = out[text] = {Source: '', Scope: '', Level: '', Status: '', Problem: ''}; label = ''; continue; }
+    if (!cur) continue;
+    if (cls === 'source') cur.Source = text;
+    else if (cls === 'scope') cur.Scope = text;
+    else if (cls === 'level') cur.Level = text;
+    else if (cls === 'messages') cur.Status = text;
+    else if (cls === 'name') label = text;
+    else if (cls === 'value' && (label === 'Error' || label === 'Warning')) cur.Problem += label + ': ' + text;
+  }
+  return JSON.stringify(out);
+})()`
+	got := map[string]chromePolicy{}
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(500 * time.Millisecond) {
+		var result struct {
+			Result struct{ Value string }
+		}
+		_ = json.Unmarshal(call("Runtime.evaluate", map[string]any{"expression": read, "returnByValue": true}, attached.SessionID), &result)
+		if json.Unmarshal([]byte(result.Result.Value), &got) == nil && len(got) > 0 {
+			if _, rendered := got["PasswordManagerEnabled"]; rendered {
+				return got
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("chrome://policy did not render: %s", result.Result.Value)
+		}
+	}
 }

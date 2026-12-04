@@ -1145,11 +1145,38 @@ Safe Browsing and extension updates. AppArmor needs nothing extra: Ubuntu's own 
 for `/opt/google/chrome/chrome` grants its sandbox the user namespaces it
 needs.
 
+Chrome's own offers to the person at the screen would stop an agent that
+drives the page while nobody watches: a bubble offering to save an address,
+a card or a password, to translate the page or to sign in to Chrome, a
+survey, a promotional tab, or a site's request for notifications, location,
+camera, microphone, clipboard reading or a USB, serial, HID or Bluetooth
+device. Apply and upgrade therefore install the root-owned managed policy
+`/etc/opt/chrome/policies/managed/open-habitat.json`, which turns those off
+and blocks those permissions, on every run and before the Chrome step, and put
+it back if it is changed or removed; local edits do not survive, but Chrome
+also reads any other file an administrator places in that directory. The
+policy is machine-wide, so it applies to every Chrome on the host, and
+`chrome://policy` in the server browser lists it. Saved passwords still fill
+and people can still sign in to Google's sites. Chrome reads policy when it
+starts, so a running browser follows a new file after its next relaunch.
+`host check` reports the file as `server_browser.chrome_policy`:
+`chrome_policy_missing`, `chrome_policy_changed`, `chrome_policy_unsafe` for
+a file or directory that is not root-owned or that others can write, which
+apply refuses to replace, or `chrome_policy_unreadable` for a directory on
+the path that people's browsers cannot enter or list, which apply does not
+widen, or `chrome_policy_staged` for an `open-habitat.json.next` left by an
+interrupted write, which Chrome reads too. Apply publishes a stage that
+matches; any other makes it fail with `chrome_policy_unavailable` until you
+remove it. A failing check does not block an apply plan; apply then fails
+with the same reason.
+
 Chrome installation adds no closed-entry downtime, but it is a required part
 of the command. The result's `server_browser` says `present`, `installed` or
 `failed` with a named reason (`google_source_unavailable`,
 `apt_candidate_cannot_meet_minimum`, `apt_solution_refused`,
-`apt_install_failed`, or `package_observation_unavailable`). Failure returns
+`apt_install_failed`, `package_observation_unavailable`, or
+`chrome_policy_unavailable` when the policy file cannot be written, or a
+`chrome_policy_*` check reason). Failure returns
 nonzero with `server_browser_required` and outcome `server_browser_failed`;
 the generation transition remains completed and entries remain open, but the
 installation is not accepted. `host check` reports

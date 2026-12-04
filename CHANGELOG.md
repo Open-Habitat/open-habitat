@@ -30,6 +30,8 @@ it carries. To upgrade, deliver the successor release and change only
 - `data.result.notice` in `agent file offer --json` is an alias of `data.result.offer.agent_id` and `data.result.offer.persistence`. It stays through the 0.2 releases and is removed after them.
 
 ### Fixed
+
+- The server browser no longer stops an agent with Chrome's own offers: `host apply` and `host upgrade` install a managed Chrome policy that turns off saving addresses, cards and passwords, translation, sign-in, survey and promotional prompts, and blocks site requests for notifications, location, camera, microphone, clipboard reading and devices. `host check` reports the file as `server_browser.chrome_policy`.
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.4] - 2026-11-21

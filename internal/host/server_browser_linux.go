@@ -5,6 +5,7 @@ package host
 import (
 	"context"
 	_ "embed"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -61,6 +62,124 @@ func googleChromeSources(arch string) string {
 		"Signed-By: " + googleChromeKeyringPath + "\n"
 }
 
+// serverBrowserPolicyPath is a Chrome managed policy file. Chrome on Linux
+// reads policy only from this host-wide directory, never from the profile, so
+// it applies to every person's server browser alike.
+const serverBrowserPolicyPath = "/etc/opt/chrome/policies/managed/open-habitat.json"
+
+// serverBrowserPolicies turn off what Chrome offers to the person at their own
+// desktop. In the server browser an agent drives the page while the person may
+// not be watching, and such a bubble or dialog takes the keyboard focus or
+// covers the page until someone answers it. They are mandatory rather than
+// recommended: a person who switched one back on would block their agents.
+// Each name is checked against the installed Chrome by
+// scripts/test-chrome-policy.sh, which fails on a policy Chrome no longer knows.
+var serverBrowserPolicies = map[string]any{
+	// The offer to save an address or a card, and filling them. The two older
+	// switches are deprecated (Chrome 156) but are still the ones that turn
+	// saving off; AutofillSettings is their successor and also blocks the
+	// data types Chrome adds later, each of which comes with its own offer.
+	"AutofillAddressEnabled":    false,
+	"AutofillCreditCardEnabled": false,
+	"AutofillSettings":          []any{map[string]any{"url_pattern": "*", "blocked_types": []any{"all"}}},
+	// The offer to save a password and the breach warning that interrupts a
+	// sign-in. Passwords saved before still fill.
+	"PasswordManagerEnabled":       false,
+	"PasswordLeakDetectionEnabled": false,
+	// The bubble on a page in another language. Agents read the page as it is.
+	"TranslateEnabled": false,
+	// Chrome's own setting and prompt to become the default browser.
+	"DefaultBrowserSettingEnabled": false,
+	// "Sign in to Chrome as …?" after a sign-in to a Google site. Signing in
+	// to Chrome is left alone: turning it off would sign out a person who
+	// already is, and with that their Google sites. Sync is off already.
+	"SigninInterceptionEnabled": false,
+	// Promotional tabs, which include the What's New page after an update.
+	"PromotionsEnabled": false,
+	// Chrome's own satisfaction surveys.
+	"FeedbackSurveysEnabled": false,
+	// The price tracking offer on product pages.
+	"ShoppingListEnabled": false,
+	// Permissions nothing on a server can satisfy: notifications are never
+	// seen, the location would be the data centre's, and there is no camera,
+	// microphone or USB, serial, HID or Bluetooth device. Blocking answers the
+	// page at once instead of leaving a prompt open.
+	"DefaultNotificationsSetting":     2,
+	"DefaultGeolocationSetting":       2,
+	"AudioCaptureAllowed":             false,
+	"VideoCaptureAllowed":             false,
+	"DefaultWebUsbGuardSetting":       2,
+	"DefaultSerialGuardSetting":       2,
+	"DefaultWebHidGuardSetting":       2,
+	"DefaultWebBluetoothGuardSetting": 2,
+	// A page reading the clipboard could read what the person pasted while
+	// they had control; the browser host refuses the agent the same grant.
+	// Pasting with the keyboard and a page writing the clipboard still work.
+	"DefaultClipboardSetting": 2,
+}
+
+var serverBrowserPolicy = func() policyFile {
+	b, err := json.MarshalIndent(serverBrowserPolicies, "", "  ")
+	if err != nil {
+		panic(err)
+	}
+	return policyFile{serverBrowserPolicyPath, string(b) + "\n"}
+}()
+
+// ServerBrowserPolicyCheck observes the managed policy file without writes.
+func ServerBrowserPolicyCheck() Check {
+	return observeServerBrowserPolicy("/", 0)
+}
+
+func observeServerBrowserPolicy(root string, owner uint32) Check {
+	check := Check{"server_browser.chrome_policy", "fail", ""}
+	got, err := policyBytes(root, serverBrowserPolicy, owner)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		check.Reason = "chrome_policy_missing"
+	case errors.Is(err, ErrTrust):
+		check.Reason = "chrome_policy_unsafe"
+	case err != nil:
+		check.Status, check.Reason = "unavailable", "chrome_policy_unavailable"
+	case got.Content != serverBrowserPolicy.Content || got.Mode != 0644:
+		check.Reason = "chrome_policy_changed"
+	case !policyReadableByPeople(root):
+		check.Reason = "chrome_policy_unreadable"
+	case policyStaged(root, owner):
+		// Chrome reads every file in the directory, the stage included.
+		check.Reason = "chrome_policy_staged"
+	default:
+		check.Status, check.Reason = "pass", "chrome_policy_installed"
+	}
+	return check
+}
+
+// policyReadableByPeople reports whether each person's Chrome, running as
+// that person, can reach the file and list its directory. Apply never widens
+// a directory an administrator created, so a restrictive one is reported
+// rather than mistaken for an installed policy Chrome cannot see.
+func policyReadableByPeople(root string) bool {
+	dir := filepath.Dir(serverBrowserPolicyPath)
+	for p := dir; p != "/"; p = filepath.Dir(p) {
+		info, err := os.Stat(filepath.Join(root, p))
+		need := os.FileMode(0o001)
+		if p == dir {
+			need = 0o005
+		}
+		if err != nil || info.Mode().Perm()&need != need {
+			return false
+		}
+	}
+	return true
+}
+
+// policyStaged reports a stage left by an interrupted write. installPolicy
+// finishes one that matches and refuses any other.
+func policyStaged(root string, owner uint32) bool {
+	_, err := policyBytes(root, policyFile{Path: serverBrowserPolicyPath + ".next"}, owner)
+	return !errors.Is(err, os.ErrNotExist)
+}
+
 // ServerBrowserOutcome says what apply or upgrade did about the server
 // browser's Chrome. Reason codes name the step that stopped; no apt output
 // is carried.
@@ -103,6 +222,18 @@ func requireServerBrowser(ctx context.Context, progress func(string) error) (*Se
 	defer lock.Close()
 	if status, _ := observeJournal(operationDir, 0); status != "pass" {
 		return failed("operation_incomplete", ErrRecovery)
+	}
+	// Before Chrome, and checked on every run: a local write that needs no
+	// network, so even a host whose Google access fails gets the policy, and
+	// a changed or removed file is put back by the next apply. A matching
+	// file is not rewritten, so a run that changes nothing writes nothing.
+	if observeServerBrowserPolicy("/", 0).Status != "pass" {
+		if err := installPolicy("/", serverBrowserPolicy, 0); err != nil {
+			return failed("chrome_policy_unavailable", err)
+		}
+		if check := observeServerBrowserPolicy("/", 0); check.Status != "pass" {
+			return failed(check.Reason, ErrTrust)
+		}
 	}
 	installed, err := installServerBrowser(ctx, "/", 0, runtime.GOARCH, nativeCommandTimeout, queryRuntimePackages)
 	if err != nil {

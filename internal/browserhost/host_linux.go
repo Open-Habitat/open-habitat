@@ -344,6 +344,11 @@ func chromeArgs(cfg Config) []string {
 		"--disable-sync",
 		"--no-first-run",
 		"--no-default-browser-check",
+		// The search engine choice dialog on a new profile in some regions
+		// covers every page until answered, and no policy turns it off short
+		// of imposing a search engine. The rest of Chrome's own prompts are
+		// off through the managed policy host apply installs.
+		"--disable-search-engine-choice-screen",
 		"--window-position=0,0",
 		fmt.Sprintf("--window-size=%d,%d", cfg.Width, cfg.Height),
 	}

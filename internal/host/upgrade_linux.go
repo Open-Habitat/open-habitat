@@ -117,7 +117,7 @@ func BuildUpgradePlan(ctx context.Context, sitePath string) (UpgradePlan, error)
 		// The successor is not active yet, so selector/unit checks belong to
 		// predecessor authentication. Keep target Ubuntu requirement/solver checks.
 		switch c.Code {
-		case "installation.generation", "installation.units", "storage.boot_policy", "server_browser.chrome":
+		case "installation.generation", "installation.units", "storage.boot_policy", "server_browser.chrome", "server_browser.chrome_policy":
 			continue
 		}
 		p.Checks = append(p.Checks, c)

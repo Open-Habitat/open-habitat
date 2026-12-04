@@ -116,10 +116,11 @@ func Inspect(ctx context.Context, sitePath string) (Inspection, error) {
 	r, err := inspect(ctx, sitePath, productionSources())
 	if err == nil {
 		inspectGitHubExpiry(&r)
-		check := ServerBrowserCheck(ctx)
-		r.Checks = append(r.Checks, check)
-		if check.Status != "pass" {
-			r.Ready = false
+		for _, check := range []Check{ServerBrowserCheck(ctx), ServerBrowserPolicyCheck()} {
+			r.Checks = append(r.Checks, check)
+			if check.Status != "pass" {
+				r.Ready = false
+			}
 		}
 	}
 	return r, err
