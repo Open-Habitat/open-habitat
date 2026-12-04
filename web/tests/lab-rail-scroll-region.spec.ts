@@ -8,7 +8,9 @@ import { rewrite, type World } from "./rail-worlds";
 // the top and Työtilat's list scrolls in its own, so browsing the
 // workspaces never moves a conversation. When the conversations do not fit
 // either, their region scrolls and its edges name the sections out of
-// sight. Desktop Hiljaiset stays open until the person folds it.
+// sight. Desktop Hiljaiset stays open until the person folds it. The phone
+// drawer, too short for two regions under its places, scrolls the lists as
+// one.
 // The lab's snapshot is rewritten on the wire into the
 // prototype's two worlds: crowded (6 waiting, 5 running, 30 quiet, 40
 // workspaces) and ordinary (2 / 1 / 5, 24 workspaces).
@@ -279,9 +281,15 @@ test.describe("phone drawer", () => {
     hasTouch: true,
     isMobile: true,
   });
-  test("@rail-scroll-region the drawer keeps the regions", async ({ page }) => {
+  test("@rail-scroll-region the drawer scrolls its lists as one", async ({
+    page,
+  }) => {
     await open(page, CROWDED, { phone: true });
-    await railStill(page);
+    // Under its places a phone has no room for two regions: the lists
+    // scroll together below the places (lab-phone-rail-lists.spec.ts).
+    expect((await scrolling(content(page))).overflow).toBe("auto");
+    expect((await scrolling(list(page))).scrolls).toBe(false);
+    expect((await scrolling(region(page))).scrolls).toBe(false);
     // Unlike desktop, the crowded drawer still folds automatically, without
     // storing that as the person's explicit choice.
     await expect(rail(page).getByTestId("rail-quiet-fold")).toHaveAttribute(
@@ -291,9 +299,12 @@ test.describe("phone drawer", () => {
     expect(
       await page.evaluate(() => localStorage.getItem("nah:rail-quiet-folded")),
     ).toBeNull();
-    await expect(rail(page).getByTestId("workspace-create")).toBeInViewport();
-    expect((await scrolling(list(page))).scrolls).toBe(true);
     await expect(selected(page)).toBeInViewport({ ratio: 1 });
+    // The last workspace and its + are one scroll away.
+    const last = list(page).locator(".ah-workspace-row").last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect(rail(page).getByTestId("home-link")).toBeInViewport();
     await shoot(page, "crowded-phone");
   });
 });

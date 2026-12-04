@@ -147,16 +147,25 @@ function crowdedNow(
   const kids = [...content.children] as HTMLElement[];
   for (const kid of kids) used += kid.offsetHeight;
   used += Math.max(0, kids.length - 1) * (Number.parseFloat(style.rowGap) || 0);
-  let slack = Math.max(0, content.clientHeight - used);
+  // Työtilat counts at its floor: above it, its height is room the
+  // conversations could take (the regions), or rows that scroll with them
+  // (the phone drawer and short windows, where the floor is off).
   const ws = content.querySelector<HTMLElement>(".ah-rail-workspaces");
-  if (ws)
-    slack += Math.max(
-      0,
-      ws.offsetHeight -
-        (Number.parseFloat(getComputedStyle(ws).minHeight) || 0),
-    );
+  if (ws) used += wsFloor(ws) - ws.offsetHeight;
+  const slack = Math.max(0, content.clientHeight - used);
   const room = region.clientHeight + slack;
   return was ? need > room - SLACK : need > room;
+}
+
+/** Työtilat's floor in pixels (components.css --ah-rail-ws-floor). */
+function wsFloor(ws: HTMLElement) {
+  const value = getComputedStyle(ws)
+    .getPropertyValue("--ah-rail-ws-floor")
+    .trim();
+  const n = Number.parseFloat(value) || 0;
+  if (!value.endsWith("rem")) return n;
+  const root = getComputedStyle(document.documentElement).fontSize;
+  return n * (Number.parseFloat(root) || 16);
 }
 
 const same = (a: RailBeyond, b: RailBeyond) =>
@@ -212,13 +221,26 @@ export function useRailRegions({
     const row = r
       .querySelector('[aria-current="page"]')
       ?.closest<HTMLElement>(ROW);
-    if (row && (resized || row !== shown.current.row)) revealIn(r, row);
-    shown.current.row = row;
+    // Where the regions do not scroll of their own (the phone drawer, a
+    // short window), the rail's content scrolls them as one: there an open
+    // row is revealed only when it changes, since the regions' own height
+    // follows their rows and a new row must not undo the person's scroll.
+    // The open conversation comes first.
+    const scrolls = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1;
+    // A closed phone drawer is still rendered, out of sight: its open rows
+    // count as new until it opens.
+    const drawn = c.clientHeight > 0;
+    const rowNew = drawn && row !== shown.current.row;
+    if (row && scrolls(r) && (resized || rowNew)) revealIn(r, row);
+    else if (row && rowNew) revealIn(c, row);
+    if (drawn) shown.current.row = row;
     const ws = l?.querySelector<HTMLElement>(
       ".ah-workspace-row[data-selected]",
     );
-    if (l && ws && (resized || ws !== shown.current.ws)) revealIn(l, ws);
-    shown.current.ws = ws;
+    const wsNew = drawn && ws !== shown.current.ws;
+    if (l && ws && scrolls(l) && (resized || wsNew)) revealIn(l, ws);
+    else if (ws && wsNew && !row) revealIn(c, ws);
+    if (drawn) shown.current.ws = ws;
     if (row || ws) {
       markEdges(r);
       if (l) markEdges(l);

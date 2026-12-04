@@ -1182,6 +1182,11 @@ details[open] > summary:not([class])::before {
   .ah-rail-collapsed {
     width: 100%;
   }
+  /* The drawer's places are a row each, each a full touch target; the
+     head's gap between them would cost the lists a row's height. */
+  .ah-rail-head > .ah-rail-home-row + .ah-rail-home-row {
+    margin-top: calc(2px - var(--ah-s3));
+  }
   .ah-rail-collapsed .ah-rail-head {
     padding: 10px;
     border-bottom: 0;
@@ -5098,18 +5103,21 @@ h2.ah-rail-section-head {
      appears only after the scroll. */
   scroll-padding-block: 30px;
 }
-/* Työtilat's floor: its heading, its filter and about three rows. */
+/* Työtilat's floor: its heading, its filter and about three rows. Named,
+   so the crowding rule (railRegions.tsx) still knows it where the rail
+   scrolls as a whole and the floor itself is off. */
 .ah-rail-workspaces {
+  --ah-rail-ws-floor: 11rem;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  min-height: 11rem;
+  min-height: var(--ah-rail-ws-floor);
   padding-top: var(--ah-s2);
   border-top: 1px solid var(--ah-line-soft);
 }
 @media (pointer: coarse) {
   .ah-rail-workspaces {
-    min-height: 13.5rem;
+    --ah-rail-ws-floor: 13.5rem;
   }
 }
 .ah-rail-workspaces > .ah-rail-section-head,
@@ -5228,8 +5236,13 @@ h2.ah-rail-section-head {
    region shrank to nothing and the clip cut off the rest; a phone held
    sideways could reach no conversation, and a 1280 × 360 window could not
    open a workspace. Here the rail scrolls as a whole again, as the narrow
-   rail does, so every row stays reachable. */
-@media (max-height: 600px) {
+   rail does, so every row stays reachable. The phone drawer does the same
+   at any height: under its places a phone has no room for two regions, and
+   Työtilat's floor left the workspaces a strip of a few rows scrolling
+   under its filter while the conversations' region was squeezed until its
+   edge chip covered its own heading. One scroll gives both lists the
+   drawer's height. */
+@media (max-height: 600px), (max-width: 800px) {
   .ah-rail-regions {
     overflow: auto;
   }
