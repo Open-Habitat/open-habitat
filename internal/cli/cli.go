@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 )
@@ -349,10 +350,13 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 			if cfg.OAuth.SignIn != gateway.SignInLocal {
 				provider = gateway.GitHubProvider{ClientID: cfg.OAuth.ClientID, ClientSecret: cfg.OAuth.ClientSecret, CallbackURL: cfg.OAuth.CallbackURL}
 			}
-			a, e := gateway.NewAuth(*cfg.OAuth, gateway.AuthOptions{GitHubExpiryFile: gateway.GitHubExpiryFile, Version: version, Commit: runningCommit(), Provider: provider, Sink: transport.NewSink(), Broker: gatewayBroker{}, SessionFile: "/var/lib/open-habitat-gateway/sessions.json", AdminFile: "/var/lib/open-habitat-gateway/administration.json", SiteKeyFile: "/var/lib/open-habitat-gateway/site-ai-key.json", Log: gateway.CallbackLogger(stderr)})
+			a, e := gateway.NewAuth(*cfg.OAuth, gateway.AuthOptions{GitHubExpiryFile: gateway.GitHubExpiryFile, Version: version, Commit: runningCommit(), Provider: provider, Sink: transport.NewSink(), Broker: gatewayBroker{}, SessionFile: "/var/lib/open-habitat-gateway/sessions.json", LocalFile: "/var/lib/open-habitat-gateway/local-identities.json", AdminFile: "/var/lib/open-habitat-gateway/administration.json", SiteKeyFile: "/var/lib/open-habitat-gateway/site-ai-key.json", Log: gateway.CallbackLogger(stderr)})
 			if e != nil {
 				if errors.Is(e, gateway.ErrAdministrationState) {
 					return nil, system("invalid_administration_state", "private gateway administration state requires operator repair")
+				}
+				if errors.Is(e, gateway.ErrLocalIdentityState) {
+					return nil, system("invalid_local_identity_state", "private gateway passkey record requires operator repair")
 				}
 				return nil, system("invalid_auth_config", "invalid gateway authentication configuration")
 			}
@@ -697,6 +701,72 @@ func (gatewayBroker) Exchange(ctx context.Context, r gateway.BrokerRequest) (gat
 	}
 	reply, err := (provision.Client{SocketPath: provision.BrokerSocket, SocketOwnerUID: 0}).Exchange(ctx, request)
 	return mapBrokerReply(reply, err)
+}
+
+// The sign-in grant operations (ADR 0041). The gateway relays the secret a
+// browser read from root's link; describing and checking a name name no
+// person, and a redemption names the local subject it is for. Only the
+// broker's fixed refusals are definite: any other failure of a redemption
+// leaves its outcome unknown to the caller.
+func (gatewayBroker) grant(ctx context.Context, r provision.Request) (gateway.SignInGrant, *provision.NameCheck, error) {
+	return mapGrantReply((provision.Client{SocketPath: provision.BrokerSocket, SocketOwnerUID: 0}).Exchange(ctx, r))
+}
+
+// mapGrantReply translates only validated protocol values, never wire text.
+func mapGrantReply(reply provision.Reply, err error) (gateway.SignInGrant, *provision.NameCheck, error) {
+	if err != nil {
+		return gateway.SignInGrant{}, nil, gateway.BrokerTransport
+	}
+	switch reply.Failure {
+	case "":
+	case provision.GrantInvalid:
+		return gateway.SignInGrant{}, nil, gateway.GrantInvalid
+	case provision.GrantExpired:
+		return gateway.SignInGrant{}, nil, gateway.GrantExpired
+	case provision.GrantUsed:
+		return gateway.SignInGrant{}, nil, gateway.GrantUsed
+	case provision.Invalid:
+		return gateway.SignInGrant{}, nil, gateway.GrantRequest
+	default:
+		_, err := mapBrokerReply(reply, nil)
+		return gateway.SignInGrant{}, nil, err
+	}
+	g := reply.Grant
+	if g == nil {
+		return gateway.SignInGrant{}, nil, gateway.BrokerInvalidReply
+	}
+	expires, err := time.Parse(time.RFC3339, g.Expires)
+	if err != nil {
+		return gateway.SignInGrant{}, nil, gateway.BrokerInvalidReply
+	}
+	return gateway.SignInGrant{Kind: g.Kind, Expires: expires, Subject: g.ID, Account: g.Username, Suggested: g.Suggested, Redeemed: g.Redeemed}, g.Name, nil
+}
+func (b gatewayBroker) GrantDescribe(ctx context.Context, secret string) (gateway.SignInGrant, error) {
+	g, _, err := b.grant(ctx, provision.Request{Version: 1, Operation: provision.OpGrantDescribe, Provider: "github", ID: "0", Secret: secret})
+	return g, err
+}
+func (b gatewayBroker) GrantNameCheck(ctx context.Context, secret, candidate string) (gateway.AccountNameCheck, error) {
+	_, name, err := b.grant(ctx, provision.Request{Version: 1, Operation: provision.OpGrantNameCheck, Provider: "github", ID: "0", Secret: secret, Candidate: candidate})
+	if err != nil {
+		return gateway.AccountNameCheck{}, err
+	}
+	if name == nil {
+		return gateway.AccountNameCheck{}, gateway.BrokerInvalidReply
+	}
+	return gateway.AccountNameCheck{State: name.State, Alternatives: name.Alternatives}, nil
+}
+func (b gatewayBroker) GrantRedeem(ctx context.Context, secret, subject, account string, defaultLimitBytes uint64) (gateway.SignInGrant, error) {
+	request := provision.Request{Version: 1, Operation: provision.OpGrantRedeem, Provider: provision.ProviderOf(subject), ID: subject, Secret: secret, Candidate: account}
+	// Only a setup creates an account, so only it carries the site's
+	// default limit; the broker decides whether limits are in use.
+	if account != "" && defaultLimitBytes != 0 {
+		request.DefaultLimitBytes = &defaultLimitBytes
+	}
+	g, _, err := b.grant(ctx, request)
+	if err == nil && !g.Redeemed {
+		return gateway.SignInGrant{}, gateway.BrokerInvalidReply
+	}
+	return g, err
 }
 
 // The gateway supplies only an authenticated provider subject. The broker

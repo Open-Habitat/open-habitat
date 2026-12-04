@@ -6,7 +6,18 @@ public domain), pure Go so the release builds without cgo, with its
 `modernc.org/libc`, `modernc.org/mathutil` and `modernc.org/memory`
 (BSD-3-Clause), `github.com/dustin/go-humanize`, `github.com/mattn/go-isatty`,
 `github.com/ncruces/go-strftime` (MIT), `github.com/google/uuid` and
-`github.com/remyoudompheng/bigfft` (BSD-3-Clause). Browser
+`github.com/remyoudompheng/bigfft` (BSD-3-Clause). Passkey verification
+(ADR 0041) uses `github.com/go-webauthn/webauthn` (BSD-3-Clause), chosen over
+a hand-written verifier because parsing attestation objects and COSE keys is
+where WebAuthn defects live, with its module graph:
+`github.com/go-webauthn/x` and `golang.org/x/crypto` (BSD-3-Clause),
+`github.com/fxamacker/cbor/v2`, `github.com/x448/float16`,
+`github.com/go-viper/mapstructure/v2`, `github.com/golang-jwt/jwt/v5`,
+`github.com/tinylib/msgp` and `github.com/philhofer/fwd` (MIT) and
+`github.com/google/go-tpm` (Apache-2.0). The gateway asks for no
+attestation and configures no metadata service; an attestation an
+authenticator sends anyway is parsed and checked by the library, and nothing
+is decided from it. Browser
 runtime and build dependencies are exact pins in `web/package-lock.json`.
 `scripts/check-licenses.py` requires every direct package to declare license
 metadata and rejects AGPL/GPL dependencies. Transitive notices remain available

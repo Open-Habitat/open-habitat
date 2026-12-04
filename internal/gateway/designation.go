@@ -18,7 +18,8 @@ import (
 // and the browser can revoke only these, never a role site.json gives.
 
 // designation is one role a browser administrator gave: pending until its
-// subject is in Administrators, granted after.
+// subject is in Administrators, granted after. The owner's role is one
+// too, with root as its actor, written when root's sign-in link is used.
 type designation struct {
 	ID    string `json:"id"`
 	Actor string `json:"actor"`
@@ -35,7 +36,7 @@ func validDesignations(s serverSettings) bool {
 	}
 	seen := map[string]bool{}
 	for _, d := range s.Designated {
-		if !canonicalSubject(d.ID) || seen[d.ID] || !canonicalSubject(d.Actor) || slices.Contains(s.PendingAdministrators, d.ID) {
+		if !canonicalSubject(d.ID) || seen[d.ID] || !canonicalSubject(d.Actor) && d.Actor != rootActor || slices.Contains(s.PendingAdministrators, d.ID) {
 			return false
 		}
 		if _, e := time.Parse(time.RFC3339, d.At); e != nil {
@@ -73,6 +74,13 @@ func roleFor(v serverSettings, id string) *roleEntry {
 			state := "pending"
 			if granted {
 				state = "granted"
+			}
+			// The owner's role came with root's sign-in link (ADR 0041).
+			// It is recorded as a designation so that host apply, which
+			// converges only site.json's roles, leaves it alone, and it
+			// reads as root's: the browser cannot revoke it.
+			if d.Actor == rootActor {
+				return &roleEntry{Source: "operator", State: state}
 			}
 			return &roleEntry{"site_admin", state, d.Actor, d.At}
 		}

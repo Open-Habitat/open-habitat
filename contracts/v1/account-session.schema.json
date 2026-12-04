@@ -7,7 +7,7 @@
   "required": ["schema_version", "provider", "web_identity_id", "csrf", "profile"],
   "properties": {
     "schema_version": {"const": 1},
-    "provider": {"const": "github"},
+    "provider": {"description": "The installation's sign-in source this person came through (ADR 0041).", "enum": ["github", "local"]},
     "web_identity_id": {"type": "string", "pattern": "^wid_[A-Za-z0-9_-]{8,80}$"},
     "csrf": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
     "profile": {"$ref": "#/$defs/profile"}

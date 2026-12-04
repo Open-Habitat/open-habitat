@@ -10,7 +10,7 @@ import (
 const githubDisconnectPath = "/api/v1/account/github/disconnect"
 
 func recentGitHubSignIn(s session, now time.Time) bool {
-	return !s.githubAt.IsZero() && now.Sub(s.githubAt) < 5*time.Minute
+	return !s.authAt.IsZero() && now.Sub(s.authAt) < 5*time.Minute
 }
 
 func (a *Auth) githubDisconnect(w http.ResponseWriter, r *http.Request) {

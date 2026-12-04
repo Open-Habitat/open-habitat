@@ -238,7 +238,7 @@ func TestDeviceLinkSessionIsNotARecentGitHubSignIn(t *testing.T) {
 	}
 	d.a.mu.Unlock()
 	if linked.created != *d.now || recentGitHubSignIn(linked, *d.now) {
-		t.Fatalf("link session counted as recent GitHub sign-in: %+v", linked.githubAt)
+		t.Fatalf("link session counted as recent GitHub sign-in: %+v", linked.authAt)
 	}
 }
 
@@ -315,7 +315,7 @@ func TestSessionStoreVersionTwo(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, s := range restarted.sessions {
-		if s.method == "link" && (s.device != "iPhone · Safari" || !s.githubAt.Before(s.created.Add(time.Nanosecond)) || !validSessionID(s.id)) {
+		if s.method == "link" && (s.device != "iPhone · Safari" || !s.authAt.Before(s.created.Add(time.Nanosecond)) || !validSessionID(s.id)) {
 			t.Fatalf("link session fields lost: %+v", s)
 		}
 	}

@@ -6,17 +6,20 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/go-webauthn/webauthn/protocol"
 )
 
 const signInOwner = "local:abcdefghijklmnopqrstuvwxyz"
 
 // localSite is a gateway whose installation signs people in locally (ADR
 // 0041): no OAuth app and no provider. owner is the cookie of a local
-// administrator's session, which nothing can make through a route before
-// passkeys exist, so the test places it.
+// administrator's session, placed here with the passkey that made it; the
+// passkey tests make theirs through the routes.
 func localSite(t *testing.T) (h http.Handler, a *Auth, owner *http.Cookie, csrf string) {
 	t.Helper()
 	now := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
@@ -27,7 +30,8 @@ func localSite(t *testing.T) (h http.Handler, a *Auth, owner *http.Cookie, csrf 
 	secret := strings.Repeat("L", 43)
 	a.mu.Lock()
 	a.settings.Administrators = []string{signInOwner}
-	a.sessions[a.cookieKey(secret)] = session{identity: Identity{Provider: "local", Subject: signInOwner, UID: 1001, Username: "owner", Socket: "/run/open-habitat/users/owner/daemon.sock"}, csrf: "owner-csrf", method: "link", idle: now.Add(time.Hour), absolute: now.Add(time.Hour)}
+	a.people[signInOwner] = localPerson{Name: "Owner", Created: "2026-12-04T00:00:00Z", Passkeys: []passkeyRecord{{ID: "AAAAAAAAAAAAAAAAAAAAAA", Credential: "Y3JlZGVudGlhbA", PublicKey: "a2V5", Name: "Key", Created: "2026-12-04T00:00:00Z"}}}
+	a.sessions[a.cookieKey(secret)] = session{identity: Identity{Provider: "local", Subject: signInOwner, UID: 1001, Username: "owner", Socket: "/run/open-habitat/users/owner/daemon.sock"}, csrf: "owner-csrf", method: "passkey", credential: "Y3JlZGVudGlhbA", passkeyAt: now, idle: now.Add(time.Hour), absolute: now.Add(time.Hour)}
 	a.mu.Unlock()
 	return NewWithAuth("", a), a, &http.Cookie{Name: cookieName, Value: secret}, "owner-csrf"
 }
@@ -59,7 +63,13 @@ func TestSignInSourceConfiguration(t *testing.T) {
 		{"source omitted without an app", OAuthConfig{Origin: "https://host.test"}, nil, false},
 		{"local", OAuthConfig{SignIn: "local", Origin: "https://host.test"}, nil, true},
 		{"local on a port", OAuthConfig{SignIn: "local", Origin: "https://host.test:8443"}, nil, true},
-		{"local on one label", OAuthConfig{SignIn: "local", Origin: "https://habitat"}, nil, true},
+		{"local on localhost", OAuthConfig{SignIn: "local", Origin: "https://localhost:8443"}, nil, true},
+		{"local on one label", OAuthConfig{SignIn: "local", Origin: "https://habitat"}, nil, false},
+		{"local on a rooted name", OAuthConfig{SignIn: "local", Origin: "https://habitat.example.org."}, nil, false},
+		{"local on a name in capitals", OAuthConfig{SignIn: "local", Origin: "https://Habitat.example.org"}, nil, false},
+		{"github on one label", with(github, func(c *OAuthConfig) {
+			c.Origin, c.CallbackURL = "https://habitat", "https://habitat/auth/github/callback"
+		}), provider, true},
 		{"local with a provider", OAuthConfig{SignIn: "local", Origin: "https://host.test"}, provider, false},
 		{"local with a client id", OAuthConfig{SignIn: "local", Origin: "https://host.test", ClientID: "fixture"}, nil, false},
 		{"local with a secret", OAuthConfig{SignIn: "local", Origin: "https://host.test", ClientSecret: "fixture"}, nil, false},
@@ -96,6 +106,34 @@ func TestAddressHost(t *testing.T) {
 	} {
 		if got := addressHost(host); got != want {
 			t.Errorf("addressHost(%q) = %v, want %v", host, got, want)
+		}
+	}
+}
+
+// A local installation's host must be one a passkey can be made for. The
+// rule is written by hand, as host check's is, and must admit exactly what
+// the passkey library takes as a relying party: a host it admitted and the
+// library refused would be a gateway that does not start.
+func TestPasskeyHost(t *testing.T) {
+	for host, want := range map[string]bool{
+		"habitat.example.org": true, "localhost": true, "xn--exmple-cua.org": true, "1.example.org": true, "a-b.example.org": true, "example.1a": true, "123.example": true,
+		// One label names no relying party, except localhost.
+		"habitat": false, "": false, ".": false, "example.org.": false, "habitat..example.org": false, ".example.org": false,
+		"-habitat.example.org": false, "habitat-.example.org": false, "habitat.example.-org": false,
+		"Habitat.example.org": false, "habitat_1.example.org": false, "habitat.example.org:8443": false, "habitat.example.org/": false, "ha bitat.example.org": false,
+		"192.0.2.1": false, "2001:db8::1": false, "127.1": false, "0x7f.1": false, "habitat.example.123": false, "192.0.2.1.": false,
+		"192.0.2.1\u3002": false, "\uff11\uff19\uff12.\uff10.\uff12.\uff11": false, "ex\u00e4mple.org": false,
+		strings.Repeat("a", 63) + ".example.org": true, strings.Repeat("a", 64) + ".example.org": false,
+		strings.Repeat("a.", 126) + "a": true, strings.Repeat("a.", 127) + "a": false,
+	} {
+		if got := passkeyHost(host); got != want {
+			t.Errorf("passkeyHost(%q) = %v, want %v", host, got, want)
+		}
+		if library := protocol.ValidateRPID(host) == nil; want && !library {
+			t.Errorf("passkeyHost admits %q, which the passkey library refuses", host)
+		}
+		if _, err := newRelyingParty(&url.URL{Scheme: "https", Host: host}, "https://"+host); want && err != nil {
+			t.Errorf("no relying party for %q: %v", host, err)
 		}
 	}
 }

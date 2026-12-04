@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "985f5af9e43a2cfc035aae8883b0c0afce1ce1b75b602a42cc8c3f699fdca289"
+const V1SchemaFingerprint = "c9b998c88226a5cdd67f4eddae82286d65b808ee0560716b0137b1f98923e7b2"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -73,6 +73,7 @@ var V1SchemaFiles = []string{
 	"notice.schema.json",
 	"operation.schema.json",
 	"own-machines.schema.json",
+	"passkeys.schema.json",
 	"pi-attempt.schema.json",
 	"pi-conversation-create.schema.json",
 	"pi-credential-update.schema.json",
@@ -202,6 +203,7 @@ type Integrations = json.RawMessage
 type Notice = json.RawMessage
 type Operation = json.RawMessage
 type OwnMachines = json.RawMessage
+type Passkeys = json.RawMessage
 type PiAttempt = json.RawMessage
 type PiConversationCreate = json.RawMessage
 type PiCredentialUpdate = json.RawMessage

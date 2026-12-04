@@ -60,7 +60,7 @@
       "required": ["id", "method", "device", "device_kind", "created_at", "current"],
       "properties": {
         "id": {"$ref": "#/$defs/sessionId"},
-        "method": {"enum": ["github", "link"]},
+        "method": {"description": "What made the session: the person's sign-in (GitHub, or a passkey on a local installation) or a device link.", "enum": ["github", "passkey", "link"]},
         "device": {"type": "string", "maxLength": 40, "description": "Coarse label from a fixed User-Agent vocabulary; empty when unknown. Only a description the browser supplied."},
         "device_kind": {"enum": ["phone", "computer"]},
         "created_at": {"type": "string", "format": "date-time"},

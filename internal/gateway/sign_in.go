@@ -59,6 +59,36 @@ func addressHost(host string) bool {
 	return strings.Trim(last, "0123456789") == ""
 }
 
+// passkeyHost reports whether a passkey can be made for an origin's host:
+// whether it can be a WebAuthn relying party. That is localhost or a DNS
+// name of at least two labels in the form browsers send, and never what a
+// browser reads as an IP address. The gateway's passkey library refuses
+// anything else, and host check refuses a site with another host first; this is
+// the gateway's own check, written as host's is.
+func passkeyHost(host string) bool {
+	if addressHost(host) || len(host) > 253 {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	labels := strings.Split(host, ".")
+	if len(labels) < 2 {
+		return false
+	}
+	for _, label := range labels {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for i := 0; i < len(label); i++ {
+			if c := label[i]; !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 const siteSignInPath = "/api/v1/site/sign-in"
 
 // siteSignInHTTP tells the sign-in page, which knows no person yet, how

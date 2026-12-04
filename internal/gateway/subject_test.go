@@ -55,31 +55,49 @@ func TestEarlierGitHubStateStillLoads(t *testing.T) {
 func TestSessionRecordSubjectForms(t *testing.T) {
 	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
 	key := strings.Repeat("ab", 32)
-	record := func(provider, subject, method string) session {
-		return session{identity: Identity{Provider: provider, Subject: subject, UID: 1001, Username: "alice", Socket: "/run/open-habitat/users/alice/daemon.sock"}, csrf: "c", idle: now.Add(time.Hour), absolute: now.Add(2 * time.Hour), id: "AAAAAAAAAAAAAAAAAAAAAA", method: method, created: now, githubAt: now}
+	record := func(provider, subject, method, credential string, passkeyAt time.Time) session {
+		return session{identity: Identity{Provider: provider, Subject: subject, UID: 1001, Username: "alice", Socket: "/run/open-habitat/users/alice/daemon.sock"}, csrf: "c", idle: now.Add(time.Hour), absolute: now.Add(2 * time.Hour), id: "AAAAAAAAAAAAAAAAAAAAAA", method: method, created: now, authAt: now, credential: credential, passkeyAt: passkeyAt}
 	}
+	never := time.Time{}
 	for _, c := range []struct {
-		provider, subject, method string
-		ok                        bool
+		provider, subject, method, credential string
+		passkeyAt                             time.Time
+		ok                                    bool
 	}{
-		{"github", "42", "github", true},
-		{"github", "42", "link", true},
-		{"github", "18446744073709551615", "github", true},
-		// A local person's session moved by a device link; GitHub made none.
-		{"local", localSubject, "link", true},
-		{"local", localSubject, "github", false},
-		{"github", localSubject, "link", false},
-		{"local", "42", "link", false},
-		{"github", "042", "github", false},
-		{"github", "0", "github", false},
-		{"github", "github:42", "github", false},
-		{"github", "", "github", false},
-		{"", "42", "github", false},
-		{"oidc", "oidc:abcdefghijklmnopqrstuvwxyz", "link", false},
-		{"local", "local:ABCDEFGHIJKLMNOPQRSTUVWXYZ", "link", false},
+		{"github", "42", "github", "", never, true},
+		{"github", "42", "link", "", never, true},
+		{"github", "18446744073709551615", "github", "", never, true},
+		// A local person's session names the passkey that made it: its
+		// own, or the one a device link inherited (ADR 0041). Only a
+		// session a passkey made itself has a passkey time.
+		{"local", localSubject, "passkey", "Y3JlZGVudGlhbA", now, true},
+		{"local", localSubject, "passkey", "Y3JlZGVudGlhbA", now.Add(time.Minute), true},
+		{"local", localSubject, "link", "Y3JlZGVudGlhbA", never, true},
+		{"local", localSubject, "link", "", never, false},
+		{"local", localSubject, "link", "Y3JlZGVudGlhbA", now, false},
+		{"local", localSubject, "passkey", "", now, false},
+		{"local", localSubject, "passkey", "Y3JlZGVudGlhbA", never, false},
+		{"local", localSubject, "passkey", "Y3JlZGVudGlhbA", now.Add(-time.Minute), false},
+		{"local", localSubject, "passkey", "not base64!", now, false},
+		{"local", localSubject, "passkey", "Y3JlZGVudGlhbA==", now, false},
+		// A GitHub person has no passkey beside their sign-in.
+		{"github", "42", "passkey", "", now, false},
+		{"github", "42", "github", "Y3JlZGVudGlhbA", never, false},
+		{"github", "42", "github", "", now, false},
+		{"github", "42", "link", "Y3JlZGVudGlhbA", never, false},
+		{"local", localSubject, "github", "Y3JlZGVudGlhbA", never, false},
+		{"github", localSubject, "link", "", never, false},
+		{"local", "42", "link", "Y3JlZGVudGlhbA", never, false},
+		{"github", "042", "github", "", never, false},
+		{"github", "0", "github", "", never, false},
+		{"github", "github:42", "github", "", never, false},
+		{"github", "", "github", "", never, false},
+		{"", "42", "github", "", never, false},
+		{"oidc", "oidc:abcdefghijklmnopqrstuvwxyz", "link", "", never, false},
+		{"local", "local:ABCDEFGHIJKLMNOPQRSTUVWXYZ", "link", "Y3JlZGVudGlhbA", never, false},
 	} {
-		if got := validSessionRecord(key, record(c.provider, c.subject, c.method)); got != c.ok {
-			t.Errorf("%s %q by %s: valid %v, want %v", c.provider, c.subject, c.method, got, c.ok)
+		if got := validSessionRecord(key, record(c.provider, c.subject, c.method, c.credential, c.passkeyAt)); got != c.ok {
+			t.Errorf("%s %q by %s (credential %q, passkey time %v): valid %v, want %v", c.provider, c.subject, c.method, c.credential, !c.passkeyAt.IsZero(), got, c.ok)
 		}
 	}
 }

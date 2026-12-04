@@ -28,7 +28,7 @@ type linkGrant struct {
 	identity    Identity
 	profile     AccountProfile
 	accessEmail string
-	githubAt    time.Time
+	authAt      time.Time
 	serial      uint64
 	until       time.Time
 	state       string // pending, redeeming, used or failed; expiry is read from until
@@ -135,7 +135,7 @@ func (a *Auth) mintLink(w http.ResponseWriter, r *http.Request) {
 	}
 	// Minting again replaces, and so cancels, the previous token.
 	a.serial++
-	a.links[key] = &linkGrant{hash: linkHash(token), parentID: s.id, identity: s.identity, profile: s.profile, accessEmail: s.accessEmail, githubAt: s.githubAt, serial: a.serial, until: now.Add(linkLifetime), state: "pending"}
+	a.links[key] = &linkGrant{hash: linkHash(token), parentID: s.id, identity: s.identity, profile: s.profile, accessEmail: s.accessEmail, authAt: s.authAt, serial: a.serial, until: now.Add(linkLifetime), state: "pending"}
 	a.mu.Unlock()
 	a.linkEvent("", "accepted", "minted", s.identity.Username)
 	writeJSON(w, map[string]any{"schema_version": 1, "token": token, "expires_in_seconds": int(linkLifetime / time.Second)})
@@ -241,7 +241,7 @@ func (a *Auth) liveGrant(r *http.Request, token string, now time.Time) (string, 
 		switch {
 		case g.state != "pending" || !now.Before(g.until):
 			return key, g, "link_expired"
-		case !ok || parent.id != g.parentID || parent.identity != g.identity || !now.Before(parent.idle) || !now.Before(parent.absolute):
+		case !ok || parent.id != g.parentID || parent.identity != g.identity || !now.Before(parent.idle) || !now.Before(parent.absolute) || !a.sessionHonouredLocked(parent):
 			return key, g, "parent_ended"
 		case a.subjectClosedLocked(g.identity.Subject, g.serial):
 			return key, g, "subject_revoked"
@@ -327,7 +327,7 @@ func (a *Auth) redeemLink(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	now := a.now()
 	parent, alive := a.sessions[key]
-	if !alive || parent.id != g.parentID || !now.Before(parent.idle) || !now.Before(parent.absolute) || a.subjectClosedLocked(g.identity.Subject, g.serial) {
+	if !alive || parent.id != g.parentID || !now.Before(parent.idle) || !now.Before(parent.absolute) || !a.sessionHonouredLocked(parent) || a.subjectClosedLocked(g.identity.Subject, g.serial) {
 		if g.state == "redeeming" {
 			g.state = "failed"
 		}
@@ -345,7 +345,10 @@ func (a *Auth) redeemLink(w http.ResponseWriter, r *http.Request) {
 		if old, e := r.Cookie(cookieName); e == nil {
 			delete(next, a.cookieKey(old.Value))
 		}
-		next[a.sessionKey(sid)] = session{identity: g.identity, profile: parent.profile, accessEmail: accessEmail(r), csrf: csrf, idle: now.Add(sessionIdle), absolute: now.Add(sessionAbsolute), id: publicID, method: "link", device: deviceLabel(r.UserAgent()), created: now, githubAt: g.githubAt}
+		// The new session inherits the passkey that made its parent, so
+		// revoking that passkey ends it too, and no passkey time: a moved
+		// session has proved no passkey of its own (ADR 0041).
+		next[a.sessionKey(sid)] = session{identity: g.identity, profile: parent.profile, accessEmail: accessEmail(r), csrf: csrf, idle: now.Add(sessionIdle), absolute: now.Add(sessionAbsolute), id: publicID, method: "link", device: deviceLabel(r.UserAgent()), created: now, authAt: g.authAt, credential: parent.credential}
 	})
 	if err == nil {
 		g.state = "used"

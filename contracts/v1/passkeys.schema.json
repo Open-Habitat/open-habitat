@@ -1,0 +1,868 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/passkeys.schema.json",
+  "title": "Local sign-in: root's one-time link, passkey ceremonies and the person's passkey list (ADR 0041)",
+  "description": "Gateway messages under /auth/setup, /auth/passkey and /auth/passkeys, which exist only where the installation's sign-in source is local. The link's secret travels only in a URL fragment and request bodies. A ceremony is one WebAuthn challenge: single use, five minutes, bound to its purpose and to the browser that began it. options is what navigator.credentials takes after PublicKeyCredential.parseCreationOptionsFromJSON or parseRequestOptionsFromJSON; credential is what the page posts back from the result's toJSON(), reduced to these members. No message carries another person's passkeys, and none carries a local person's id to anyone but that person's own browser, as the user handle of their own passkey.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/describeRequest"
+    },
+    {
+      "$ref": "#/$defs/describeSetup"
+    },
+    {
+      "$ref": "#/$defs/describeRecovery"
+    },
+    {
+      "$ref": "#/$defs/nameRequest"
+    },
+    {
+      "$ref": "#/$defs/nameReply"
+    },
+    {
+      "$ref": "#/$defs/setupBeginRequest"
+    },
+    {
+      "$ref": "#/$defs/setupBeginReply"
+    },
+    {
+      "$ref": "#/$defs/setupFinishRequest"
+    },
+    {
+      "$ref": "#/$defs/setupFinishReply"
+    },
+    {
+      "$ref": "#/$defs/ceremonyReply"
+    },
+    {
+      "$ref": "#/$defs/ceremonyAnswer"
+    },
+    {
+      "$ref": "#/$defs/verifyReply"
+    },
+    {
+      "$ref": "#/$defs/passkeyList"
+    },
+    {
+      "$ref": "#/$defs/addFinishRequest"
+    },
+    {
+      "$ref": "#/$defs/addFinishReply"
+    },
+    {
+      "$ref": "#/$defs/renameRequest"
+    },
+    {
+      "$ref": "#/$defs/revokeRequest"
+    },
+    {
+      "$ref": "#/$defs/revokeReply"
+    }
+  ],
+  "$defs": {
+    "secret": {
+      "description": "A sign-in grant's secret: 32 bytes as unpadded URL-safe base64.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+    },
+    "ceremony": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+    },
+    "passkeyId": {
+      "description": "A passkey's name in its person's own list; never the credential id.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{22}$"
+    },
+    "accountName": {
+      "description": "A Linux account name, as the broker accepts one.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+    },
+    "displayName": {
+      "description": "The name others see. Presentation only: nothing finds or admits a person by it.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "passkeyName": {
+      "description": "The person's label for a passkey; empty when neither they nor their browser gave one.",
+      "type": "string",
+      "maxLength": 64
+    },
+    "transports": {
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "usb",
+          "nfc",
+          "ble",
+          "smart-card",
+          "hybrid",
+          "internal"
+        ]
+      }
+    },
+    "passkey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "created_at",
+        "current",
+        "synced",
+        "backed_up",
+        "transports"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/passkeyId"
+        },
+        "name": {
+          "$ref": "#/$defs/passkeyName"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_used_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "current": {
+          "description": "This session was made by this passkey, or by a device link from a session that was.",
+          "type": "boolean"
+        },
+        "synced": {
+          "description": "The authenticator said at creation that the passkey can be synced to the person's other devices.",
+          "type": "boolean"
+        },
+        "backed_up": {
+          "description": "The authenticator last said the passkey is synced.",
+          "type": "boolean"
+        },
+        "aaguid": {
+          "description": "The authenticator model's identifier as 32 hex digits, absent when it gave none.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "transports": {
+          "$ref": "#/$defs/transports"
+        }
+      }
+    },
+    "describeRequest": {
+      "description": "Body of POST /auth/setup/describe.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "secret"
+      ],
+      "properties": {
+        "secret": {
+          "$ref": "#/$defs/secret"
+        }
+      }
+    },
+    "describeSetup": {
+      "description": "POST /auth/setup/describe for a link that sets the owner up. Describing does not use the link.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "expires_at"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "setup"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "suggested_account": {
+          "description": "The account name the link suggests: the administrator who made it. It is normally taken; the name check says so.",
+          "$ref": "#/$defs/accountName"
+        }
+      }
+    },
+    "describeRecovery": {
+      "description": "POST /auth/setup/describe for a link that recovers the owner's account, with the passkeys the page offers to remove. display_name is empty when the gateway has no record of the owner; setup begin then asks for one.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "expires_at",
+        "account",
+        "display_name",
+        "passkeys"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "recovery"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "account": {
+          "description": "The account the link recovers, as root's terminal named it. The one place a reply names a Linux account: its reader holds root's link.",
+          "$ref": "#/$defs/accountName"
+        },
+        "display_name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "passkeys": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/passkey"
+          }
+        }
+      }
+    },
+    "nameRequest": {
+      "description": "Body of POST /auth/setup/name: one account name as the person typed it. Setup links only.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "secret",
+        "account"
+      ],
+      "properties": {
+        "secret": {
+          "$ref": "#/$defs/secret"
+        },
+        "account": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    },
+    "nameReply": {
+      "description": "POST /auth/setup/name. A taken name comes with up to two free ones made from it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "state",
+        "alternatives"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "state": {
+          "enum": [
+            "free",
+            "taken",
+            "invalid"
+          ]
+        },
+        "alternatives": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/accountName"
+          }
+        }
+      }
+    },
+    "setupBeginRequest": {
+      "description": "Body of POST /auth/setup/begin. A setup carries the chosen account and display name. A recovery carries no account, and a display name exactly when the description's was empty.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "secret"
+      ],
+      "properties": {
+        "secret": {
+          "$ref": "#/$defs/secret"
+        },
+        "account": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "display_name": {
+          "$ref": "#/$defs/displayName"
+        }
+      }
+    },
+    "setupBeginReply": {
+      "description": "POST /auth/setup/begin: the ceremony that makes the new passkey. The link is still unused.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "ceremony",
+        "options"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "enum": [
+            "setup",
+            "recovery"
+          ]
+        },
+        "ceremony": {
+          "$ref": "#/$defs/ceremony"
+        },
+        "options": {
+          "$ref": "#/$defs/creationOptions"
+        }
+      }
+    },
+    "setupFinishRequest": {
+      "description": "Body of POST /auth/setup/finish. remove names the old passkeys a recovery takes away; a setup has none.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ceremony",
+        "credential"
+      ],
+      "properties": {
+        "ceremony": {
+          "$ref": "#/$defs/ceremony"
+        },
+        "credential": {
+          "$ref": "#/$defs/createdCredential"
+        },
+        "name": {
+          "$ref": "#/$defs/passkeyName"
+        },
+        "remove": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/passkeyId"
+          }
+        }
+      }
+    },
+    "setupFinishReply": {
+      "description": "POST /auth/setup/finish: the link is used and the passkey is the person's. signed_in is false when the sign-in that follows did not finish; the person then signs in with the new passkey.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "signed_in"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "enum": [
+            "setup",
+            "recovery"
+          ]
+        },
+        "signed_in": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ceremonyReply": {
+      "description": "POST /auth/passkey/sign-in/begin, /auth/passkey/verify/begin and /auth/passkeys/add/begin.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "ceremony",
+        "options"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "ceremony": {
+          "$ref": "#/$defs/ceremony"
+        },
+        "options": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/creationOptions"
+            },
+            {
+              "$ref": "#/$defs/requestOptions"
+            }
+          ]
+        }
+      }
+    },
+    "ceremonyAnswer": {
+      "description": "Body of POST /auth/passkey/sign-in/finish and /auth/passkey/verify/finish. A sign-in answers 204 with the session cookie.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ceremony",
+        "credential"
+      ],
+      "properties": {
+        "ceremony": {
+          "$ref": "#/$defs/ceremony"
+        },
+        "credential": {
+          "$ref": "#/$defs/assertedCredential"
+        }
+      }
+    },
+    "verifyReply": {
+      "description": "POST /auth/passkey/verify/finish: this session may add or revoke passkeys until verified_until.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "verified_until"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "verified_until": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "passkeyList": {
+      "description": "GET /auth/passkeys: the person's own passkeys, oldest first, and whether this session may add or revoke one now. sign_in_required: a device link moved this session, which has proved no passkey of its own. verification_required: its last passkey assertion is more than ten minutes old.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "passkeys",
+        "session_method",
+        "change"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "passkeys": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/passkey"
+          }
+        },
+        "session_method": {
+          "enum": [
+            "passkey",
+            "link"
+          ]
+        },
+        "change": {
+          "enum": [
+            "allowed",
+            "verification_required",
+            "sign_in_required"
+          ]
+        },
+        "verified_until": {
+          "description": "Present exactly when change is allowed.",
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "addFinishRequest": {
+      "description": "Body of POST /auth/passkeys/add/finish.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ceremony",
+        "credential"
+      ],
+      "properties": {
+        "ceremony": {
+          "$ref": "#/$defs/ceremony"
+        },
+        "credential": {
+          "$ref": "#/$defs/createdCredential"
+        },
+        "name": {
+          "$ref": "#/$defs/passkeyName"
+        }
+      }
+    },
+    "addFinishReply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "passkey"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "passkey": {
+          "$ref": "#/$defs/passkey"
+        }
+      }
+    },
+    "renameRequest": {
+      "description": "Body of POST /auth/passkeys/rename, which answers 204.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/passkeyId"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    },
+    "revokeRequest": {
+      "description": "Body of POST /auth/passkeys/revoke.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/passkeyId"
+        }
+      }
+    },
+    "revokeReply": {
+      "description": "POST /auth/passkeys/revoke: the passkey is gone with every session it made. signed_out says this browser's was one of them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "signed_out"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "signed_out": {
+          "type": "boolean"
+        }
+      }
+    },
+    "descriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id"
+      ],
+      "properties": {
+        "type": {
+          "const": "public-key"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,1364}$"
+        },
+        "transports": {
+          "$ref": "#/$defs/transports"
+        }
+      }
+    },
+    "creationOptions": {
+      "description": "WebAuthn's PublicKeyCredentialCreationOptionsJSON as the gateway writes it: a discoverable passkey with user verification, no attestation.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rp",
+        "user",
+        "challenge",
+        "pubKeyCredParams",
+        "timeout",
+        "authenticatorSelection",
+        "attestation"
+      ],
+      "properties": {
+        "rp": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "id"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253
+            }
+          }
+        },
+        "user": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "displayName",
+            "id"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "displayName": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "id": {
+              "description": "The user handle: the 16 bytes the person's local id is made from.",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            }
+          }
+        },
+        "challenge": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{22,86}$"
+        },
+        "pubKeyCredParams": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "alg"
+            ],
+            "properties": {
+              "type": {
+                "const": "public-key"
+              },
+              "alg": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "timeout": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300000
+        },
+        "excludeCredentials": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/descriptor"
+          }
+        },
+        "authenticatorSelection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "requireResidentKey",
+            "residentKey",
+            "userVerification"
+          ],
+          "properties": {
+            "requireResidentKey": {
+              "const": true
+            },
+            "residentKey": {
+              "const": "required"
+            },
+            "userVerification": {
+              "const": "required"
+            }
+          }
+        },
+        "attestation": {
+          "const": "none"
+        }
+      }
+    },
+    "requestOptions": {
+      "description": "WebAuthn's PublicKeyCredentialRequestOptionsJSON as the gateway writes it. A sign-in allows any passkey of this site; a verification allows the person's own.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "challenge",
+        "timeout",
+        "rpId",
+        "userVerification"
+      ],
+      "properties": {
+        "challenge": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{22,86}$"
+        },
+        "timeout": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300000
+        },
+        "rpId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253
+        },
+        "allowCredentials": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/descriptor"
+          }
+        },
+        "userVerification": {
+          "const": "required"
+        }
+      }
+    },
+    "createdCredential": {
+      "description": "The members of a created PublicKeyCredential's toJSON() the page posts.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "rawId",
+        "type",
+        "response"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,1364}$"
+        },
+        "rawId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,1364}$"
+        },
+        "type": {
+          "const": "public-key"
+        },
+        "authenticatorAttachment": {
+          "enum": [
+            "platform",
+            "cross-platform"
+          ]
+        },
+        "response": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clientDataJSON",
+            "attestationObject"
+          ],
+          "properties": {
+            "clientDataJSON": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,4096}$"
+            },
+            "attestationObject": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,65536}$"
+            },
+            "transports": {
+              "$ref": "#/$defs/transports"
+            }
+          }
+        },
+        "clientExtensionResults": {
+          "type": "object",
+          "maxProperties": 0
+        }
+      }
+    },
+    "assertedCredential": {
+      "description": "The members of an asserted PublicKeyCredential's toJSON() the page posts. A sign-in must carry the user handle.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "rawId",
+        "type",
+        "response"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,1364}$"
+        },
+        "rawId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,1364}$"
+        },
+        "type": {
+          "const": "public-key"
+        },
+        "authenticatorAttachment": {
+          "enum": [
+            "platform",
+            "cross-platform"
+          ]
+        },
+        "response": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clientDataJSON",
+            "authenticatorData",
+            "signature"
+          ],
+          "properties": {
+            "clientDataJSON": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,4096}$"
+            },
+            "authenticatorData": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{50,4096}$"
+            },
+            "signature": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,4096}$"
+            },
+            "userHandle": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,86}$"
+            }
+          }
+        },
+        "clientExtensionResults": {
+          "type": "object",
+          "maxProperties": 0
+        }
+      }
+    }
+  }
+}

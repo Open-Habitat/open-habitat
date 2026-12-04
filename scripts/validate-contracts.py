@@ -46,6 +46,14 @@ checks = {
     "account-preferences.json": "account-preferences.schema.json",
     "site-language.json": "site-language.schema.json",
     "site-sign-in.json": "site-sign-in.schema.json",
+    "passkey-list.json": "passkeys.schema.json",
+    "passkey-list-link-session.json": "passkeys.schema.json",
+    "sign-in-link-setup.json": "passkeys.schema.json",
+    "sign-in-link-recovery.json": "passkeys.schema.json",
+    "sign-in-link-name.json": "passkeys.schema.json",
+    "passkey-sign-in-ceremony.json": "passkeys.schema.json",
+    "passkey-setup-ceremony.json": "passkeys.schema.json",
+    "passkey-revoked.json": "passkeys.schema.json",
     "account-keys.json": "account-keys.schema.json",
     "account-keys-none.json": "account-keys.schema.json",
     "own-machines.json": "own-machines.schema.json",
@@ -378,6 +386,19 @@ must_reject("site-language.schema.json", {"schema_version": 1, "default_language
 must_reject("site-sign-in.schema.json", {"schema_version": 1, "source": "oidc"})
 must_reject("site-sign-in.schema.json", {"schema_version": 1})
 must_reject("site-sign-in.schema.json", {"schema_version": 1, "source": "local", "owner": "Example"})
+# Local sign-in (ADR 0041): no reply names a person's id or a credential id,
+# a list never says a session may change passkeys without saying until when
+# it cannot tell, and a setup link's description names no account.
+passkey_list = json.loads((BASE / "examples" / "passkey-list.json").read_text())
+must_reject("passkeys.schema.json", {**passkey_list, "subject": "local:abcdefghijklmnopqrstuvwxya"})
+must_reject("passkeys.schema.json", {**passkey_list, "passkeys": [{**passkey_list["passkeys"][0], "credential": "AAAA"}]})
+must_reject("passkeys.schema.json", {**passkey_list, "change": "denied"})
+must_reject("passkeys.schema.json", {**passkey_list, "session_method": "github"})
+must_reject("passkeys.schema.json", {"schema_version": 1, "kind": "setup", "expires_at": "2026-12-04T09:30:00Z", "account": "example"})
+must_reject("passkeys.schema.json", {"schema_version": 1, "kind": "recovery", "expires_at": "2026-12-04T09:30:00Z"})
+must_reject("passkeys.schema.json", {"schema_version": 1, "state": "free", "alternatives": ["a", "b", "c"]})
+must_reject("passkeys.schema.json", {"schema_version": 1, "signed_out": True, "sessions": 2})
+must_reject("account-session.schema.json", {"schema_version": 1, "provider": "oidc", "web_identity_id": "wid_example-a", "csrf": "c" * 43, "profile": {"name": "", "email": "", "avatar_url": ""}})
 
 # Account keys carry public halves only: no field a private key could fill,
 # no age identity in a recipient's place, and a creation names one kind.

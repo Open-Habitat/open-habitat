@@ -11,6 +11,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
 const sessionIdle = 90 * 24 * time.Hour
@@ -42,18 +44,22 @@ type diskSession struct {
 	Method      string         `json:"method"`
 	Device      string         `json:"device"`
 	Created     time.Time      `json:"created"`
-	GitHubAt    time.Time      `json:"github_at"`
+	// AuthAt keeps the key it had when GitHub was the only source, so the
+	// sessions of an installed gateway load unchanged.
+	AuthAt     time.Time `json:"github_at"`
+	Credential string    `json:"credential,omitempty"`
+	PasskeyAt  time.Time `json:"passkey_at,omitzero"`
 }
 
 func (s session) MarshalJSON() ([]byte, error) {
-	return json.Marshal(diskSession{s.identity, s.profile, s.accessEmail, s.csrf, s.idle, s.absolute, s.id, s.method, s.device, s.created, s.githubAt})
+	return json.Marshal(diskSession{s.identity, s.profile, s.accessEmail, s.csrf, s.idle, s.absolute, s.id, s.method, s.device, s.created, s.authAt, s.credential, s.passkeyAt})
 }
 func (s *session) UnmarshalJSON(b []byte) error {
 	var d diskSession
 	if err := json.Unmarshal(b, &d); err != nil {
 		return err
 	}
-	*s = session{identity: d.Identity, profile: d.Profile, accessEmail: d.AccessEmail, csrf: d.CSRF, idle: d.Idle, absolute: d.Absolute, id: d.ID, method: d.Method, device: d.Device, created: d.Created, githubAt: d.GitHubAt}
+	*s = session{identity: d.Identity, profile: d.Profile, accessEmail: d.AccessEmail, csrf: d.CSRF, idle: d.Idle, absolute: d.Absolute, id: d.ID, method: d.Method, device: d.Device, created: d.Created, authAt: d.AuthAt, credential: d.Credential, passkeyAt: d.PasskeyAt}
 	return nil
 }
 
@@ -69,7 +75,21 @@ func validSessionRecord(key string, s session) bool {
 	if s.identity.Provider == "" || subjectProvider(s.identity.Subject) != s.identity.Provider || s.method == "github" && s.identity.Provider != providerGitHub || s.csrf == "" || s.idle.IsZero() || s.absolute.IsZero() || s.idle.After(s.absolute) {
 		return false
 	}
-	if !validSessionID(s.id) || s.method != "github" && s.method != "link" || !knownDevice(s.device) || s.created.IsZero() || s.githubAt.IsZero() || s.githubAt.After(s.created) {
+	if !validSessionID(s.id) || s.method != "github" && s.method != "link" && s.method != "passkey" || !knownDevice(s.device) || s.created.IsZero() || s.authAt.IsZero() || s.authAt.After(s.created) {
+		return false
+	}
+	// A local person's session names the passkey that made it, and only a
+	// session a passkey made itself carries a passkey time. A GitHub
+	// person's has neither.
+	local := s.identity.Provider == subject.ProviderLocal
+	if local {
+		if _, ok := rawBase64(s.credential, maxCredentialID); !ok {
+			return false
+		}
+	} else if s.credential != "" {
+		return false
+	}
+	if passkey := s.method == "passkey"; passkey && !local || passkey == s.passkeyAt.IsZero() || passkey && s.passkeyAt.Before(s.authAt) {
 		return false
 	}
 	_, ok := brokerIdentity(s.identity.Subject, BrokerReply{Route: &BrokerRoute{UID: uint32(s.identity.UID), Username: s.identity.Username, Socket: s.identity.Socket}, Epoch: 1, Generation: 1})

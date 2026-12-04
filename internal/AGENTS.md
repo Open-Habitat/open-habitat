@@ -19,6 +19,8 @@ The packages divide the work as follows.
 - `gateway/`: TLS, OAuth, sessions, CSRF, static UI, the revocation listener
   and the per-request proxy to the mapped daemon socket. `auth.go` is the
   login flow, `session.go` the per-request cookie and write checks,
+  `passkey.go` a local installation's passkey ceremonies, `setup.go` root's
+  sign-in link in the browser, `local_identities.go` the passkey record,
   `proxy_linux.go` the forwarding, `terminal_linux.go` the browser shell's
   WebSocket relay, `editor_linux.go` the workspace editor's origin, its
   hand-off and relay, `views_linux.go` agent HTML views on per-view hosts.
@@ -526,6 +528,52 @@ Identity and authority:
   over and never converges it, the gateway cannot withdraw or remove a
   person it admits (their access row is root's), and ending the owner's
   admission is root's alone.
+- On a local installation the gateway is the WebAuthn relying party (ADR
+  0041), and that is all it is: it verifies passkeys and keeps their public
+  keys, each local person's display name and nothing else of theirs, in one
+  private file of its own (`local-identities.json`), never a secret. A
+  verified passkey admits nobody by itself: every sign-in asks the broker's
+  `ensure` and `authorize`, as a GitHub sign-in does, so withdrawal, denial
+  and root's revocation hold for passkeys too. The relying party is the
+  site's own host and the gateway accepts exactly the site origin, compared
+  as one string, because the editor or a view may live on a subdomain that
+  WebAuthn would let name the site; those origins also switch the browser's
+  passkey API off. User verification is always required; attestation is
+  not asked for and nothing is decided from one. An installation has one
+  sign-in source: the passkey and link routes exist only where it is local,
+  nothing attaches a passkey to a GitHub or OIDC person, and a session the
+  other source made is not honoured (`sessionHonouredLocked`). A local
+  person's session lives exactly as long as the passkey that made it, which
+  a device-link session inherits: the check is against the passkey record
+  on every request, not against whether the session's own record was
+  removed. Adding or revoking a passkey needs an assertion made in that
+  same session within ten minutes (the maintainer's decision; the accepted
+  cost is a cookie stolen inside that window). A device-link session
+  inherits the passkey and never its time, so it adds and revokes nothing.
+  The last passkey cannot be revoked, and there is no add link, add code,
+  password or email recovery: root's link is the only way out of having no
+  passkey. A person sees only their own passkeys; an administrator sees
+  nobody else's. A challenge lives in gateway memory, is used up before its
+  answer is looked at, and is good only for its purpose, in the browser
+  that began it, for five minutes.
+- The gateway writes what a link's redemption needs before it asks the
+  broker, because the broker's commit cannot be undone and its reply can be
+  lost: the owner's role and the new passkey, marked pending. A pending
+  passkey signs nobody in. An owner setup is settled by the broker's
+  ledger alone, since the subject was made for that one redemption: an
+  account under it means the redemption committed, none means it did not,
+  and an unanswered question changes nothing. A recovery passkey becomes
+  the person's only on the broker's own reply to the request that used the
+  link, never on a later inference, because another holder of the same
+  link would look the same. The link's secret is held only in the memory
+  of the ceremony it began, never stored or logged. The owner's role is a
+  designation whose actor is root: host apply, which converges only
+  site.json's roles, leaves it alone, the browser cannot revoke it, root's
+  role operations end it or take it over. Root's recovery link must work
+  for an owner the gateway has no record of. The passkey journal carries
+  fixed words, the account name the broker gave and a credential's short
+  fingerprint: never a subject, a credential id, a challenge, a name a
+  person typed or any part of a link.
 - The broker creates exactly one companion account per committed, admitted
   person (ADR 0040), records its UID in that binding, starts and stops only
   that person's companion socket and service, and deletes the companion with

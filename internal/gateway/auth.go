@@ -21,6 +21,8 @@ import (
 
 	"time"
 
+	"github.com/go-webauthn/webauthn/webauthn"
+
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/uiroutes"
 )
@@ -232,10 +234,14 @@ type AuthOptions struct {
 	AdminFile        string // gateway-private name and browser roles; empty only in synthetic tests
 	SiteKeyFile      string // gateway-private site AI key (site_key.go); empty: the site holds none
 	SessionFile      string // gateway-private persistent state; empty only in synthetic tests
-	Provider         Provider
-	Sink             TokenSink
-	Now              func() time.Time
-	Random           io.Reader
+	// LocalFile is the gateway-private record of local people and their
+	// passkeys (local_identities.go). It is read only where the sign-in
+	// source is local; empty only in synthetic tests.
+	LocalFile string
+	Provider  Provider
+	Sink      TokenSink
+	Now       func() time.Time
+	Random    io.Reader
 	// Log receives only fixed event fields and server-generated attempt IDs.
 	// Production defaults to JSONL on stderr.
 	Log             *slog.Logger
@@ -260,12 +266,21 @@ type session struct {
 	// id names the session to its person in the session list; it is never
 	// the cookie secret or its store key.
 	id      string
-	method  string // "github" or "link" (ADR 0018)
+	method  string // "github", "passkey" (ADR 0041) or "link" (ADR 0018)
 	device  string // coarse label from the fixed User-Agent vocabulary
 	created time.Time
-	// githubAt is the last proven GitHub sign-in. A link session inherits its
-	// parent's time, so a QR never counts as a recent GitHub sign-in.
-	githubAt time.Time
+	// authAt is the last sign-in the person proved with their sign-in
+	// source: GitHub's, or a passkey's. A link session inherits its parent's
+	// time, so a QR never counts as a recent sign-in.
+	authAt time.Time
+	// credential is the passkey that made a local person's session, as its
+	// credential id. A link session inherits it, so revoking the passkey
+	// ends both (sessionHonouredLocked). Empty for a GitHub person.
+	credential string
+	// passkeyAt is the last passkey assertion made in this session itself.
+	// Adding or revoking a passkey needs a recent one. It is never
+	// inherited: a link session has none, so it can do neither.
+	passkeyAt time.Time
 }
 type Auth struct {
 	githubExpiryFile string
@@ -307,6 +322,16 @@ type Auth struct {
 	shares           map[string]shareEntry // participation index, keyed by share ID
 	shareFault       string                // why the participation index is unusable
 	sessionFile      string
+	// Local sign-in (ADR 0041): the relying party, the record of local
+	// people and their passkeys, and the WebAuthn ceremonies in progress.
+	passkeys         *webauthn.WebAuthn
+	localFile        string
+	localEstablished bool
+	people           map[string]localPerson
+	ceremonies       map[string]ceremony
+	// redeeming counts, per subject, the grant redemptions the broker has
+	// been sent and not yet answered; nothing settles such a subject.
+	redeeming        map[string]int
 	adminFile        string
 	adminEstablished bool
 	settings         serverSettings
@@ -357,9 +382,10 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 		if cfg.ClientID != "" || cfg.ClientSecret != "" || cfg.CallbackURL != "" || opts.Provider != nil {
 			return nil, errors.New("local sign-in takes no OAuth app")
 		}
-		// WebAuthn takes no IP address as a relying party. host check
-		// refuses such a site first; this is the gateway's own check.
-		if addressHost(origin.Hostname()) {
+		// A passkey belongs to a relying party, which is localhost or a DNS
+		// name of at least two labels and never an IP address. host check
+		// refuses any other site first; this is the gateway's own check.
+		if !passkeyHost(origin.Hostname()) {
 			return nil, errors.New("local sign-in needs a DNS name")
 		}
 	default:
@@ -421,6 +447,15 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	}
 	a.loadViewLinks()
 	a.loadShares()
+	a.people, a.ceremonies, a.redeeming = map[string]localPerson{}, map[string]ceremony{}, map[string]int{}
+	if a.signInSource() == SignInLocal {
+		if a.passkeys, err = newRelyingParty(origin, cfg.Origin); err != nil {
+			return nil, errors.New("invalid passkey relying party")
+		}
+		if err := a.loadLocalIdentities(opts.LocalFile); err != nil {
+			return nil, err
+		}
+	}
 	if err := a.loadSessions(); err != nil {
 		// Unusable state cannot authenticate any cookie. Permit a new OAuth
 		// login to replace it, without trusting or copying its old contents.
@@ -539,6 +574,8 @@ func (a *Auth) routes(mux *http.ServeMux) {
 	if a.githubSignIn() {
 		mux.HandleFunc("GET /auth/github/start", a.start)
 		mux.HandleFunc("GET /auth/github/callback", a.callback)
+	} else {
+		a.passkeyRoutes(mux)
 	}
 	mux.HandleFunc("GET /auth/session", a.current)
 	mux.HandleFunc("POST /auth/profile", a.updateProfile)
@@ -715,10 +752,7 @@ func (a *Auth) start(w http.ResponseWriter, r *http.Request) {
 func (a *Auth) admit(r *http.Request, now time.Time) int {
 	// Use the direct peer, never an untrusted forwarded IP. A bounded per-peer
 	// bucket mitigates unauthenticated saturation of the global pending cap.
-	peer := r.RemoteAddr
-	if host, _, err := net.SplitHostPort(peer); err == nil {
-		peer = host
-	}
+	peer := admissionPeer(r)
 	for k, v := range a.admission {
 		if now.Sub(v.at) > 5*time.Minute {
 			delete(a.admission, k)
@@ -740,6 +774,14 @@ func (a *Auth) admit(r *http.Request, now time.Time) int {
 	bucket.at = now
 	a.admission[peer] = bucket
 	return 0
+}
+
+// admissionPeer names the bucket a request spends from.
+func admissionPeer(r *http.Request) string {
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		return host
+	}
+	return r.RemoteAddr
 }
 func (a *Auth) callbackFailure(w http.ResponseWriter, r *http.Request, status int, code string) {
 	// A browser can recover at the login card; API callers retain typed errors.
@@ -979,7 +1021,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		if old, e := r.Cookie(cookieName); e == nil {
 			delete(next, a.cookieKey(old.Value))
 		}
-		next[a.sessionKey(sid)] = session{identity: target, profile: profile, accessEmail: accessEmail(r), csrf: csrf, idle: now.Add(sessionIdle), absolute: now.Add(sessionAbsolute), id: publicID, method: "github", device: deviceLabel(r.UserAgent()), created: now, githubAt: now}
+		next[a.sessionKey(sid)] = session{identity: target, profile: profile, accessEmail: accessEmail(r), csrf: csrf, idle: now.Add(sessionIdle), absolute: now.Add(sessionAbsolute), id: publicID, method: "github", device: deviceLabel(r.UserAgent()), created: now, authAt: now}
 	})
 	a.mu.Unlock()
 	if err != nil {

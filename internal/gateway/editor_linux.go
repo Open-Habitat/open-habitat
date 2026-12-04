@@ -243,7 +243,16 @@ func (a *Auth) editorAuthenticated(r *http.Request) (editorSession, string, bool
 func (a *Auth) editorFrameHeaders(h http.Header) {
 	h.Del("X-Frame-Options")
 	h.Add("Content-Security-Policy", "frame-ancestors 'self' "+a.cfg.Origin)
+	// The editor runs extension and webview code on an origin that may be a
+	// subdomain of the site, which WebAuthn would let name the site as its
+	// relying party. The gateway accepts a passkey only from the site
+	// origin; the browser's passkey API is switched off here as well.
+	h.Set("Permissions-Policy", passkeyPolicyOff)
 }
+
+// passkeyPolicyOff switches the browser's passkey API off for a document
+// and everything it frames (ADR 0041).
+const passkeyPolicyOff = "publickey-credentials-get=(), publickey-credentials-create=()"
 
 // editorServe is the whole editor origin. It never serves the app, its API or
 // its static files, and never reads the app cookie.

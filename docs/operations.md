@@ -161,10 +161,11 @@ An installation has one sign-in source, `gateway.sign_in` in `site.json`:
 - `local`: people sign in with a passkey and no outside provider, so the
   installation needs no GitHub OAuth app and no GitHub account. The three
   `gateway.oauth_` keys must be absent, and `host check` and `host apply`
-  read no OAuth secret file. `gateway.origin` must be a DNS name: a passkey
-  cannot be made for an IP address, and `host check` refuses `local` on such
-  an origin (`$.gateway.origin`). Write an internationalized name in its
-  ASCII (`xn--`) form, which is what browsers send. A passkey belongs to the origin's host, so
+  read no OAuth secret file. `gateway.origin` must be a DNS name of at least
+  two labels, written in lowercase (`habitat.example.org`), or `localhost`: a
+  passkey cannot be made for an IP address or a single-label host, and
+  `host check` refuses `local` on such an origin (`$.gateway.origin`). Write
+  an internationalized name in its ASCII (`xn--`) form, which is what browsers send. A passkey belongs to the origin's host, so
   changing that host later makes every passkey unusable. The gateway of a
   `local` installation has no GitHub sign-in, reconnect or disconnect
   routes, no lookup or admission by GitHub login and no team admission; a
@@ -172,9 +173,10 @@ An installation has one sign-in source, `gateway.sign_in` in `site.json`:
   `admin access lookup` and `admin access add` answer
   `github_sign_in_absent` there, since nobody admitted by GitHub id could
   sign in. Its owner comes from [the sign-in link](#the-sign-in-link). The
-  passkey sign-in itself is not in this release yet: until it is, a `local`
-  installation applies, starts and serves its sign-in page, root can make
-  the link, and the link opens nothing.
+  gateway verifies passkeys and redeems the link, but the pages that open
+  the link and offer the passkey are not in this release yet: until they
+  are, a `local` installation applies and starts, root can make the link,
+  and no page opens it.
 
 Choose the source before the first person signs in. Changing it on an
 installation that has people is not supported: they sign in through the
@@ -231,6 +233,27 @@ A made link is recorded in the system journal under the identifier
 `open-habitat` (`journalctl -t open-habitat`, event `sign_in_link`), and its
 use or refusal in the broker's journal (`broker_exchange` with operation
 `grant_redeem`). Neither carries the link.
+
+The gateway keeps the passkeys in
+`/var/lib/open-habitat-gateway/local-identities.json`, beside its session
+and administration records: each local person's display name and the public
+keys of their passkeys. It holds no secret, so a copy of it signs nobody in;
+whoever can write it can add a passkey, so it stays the gateway's private
+file. A passkey is good only for the origin's host and only from the site
+origin itself. The gateway journal records passkeys registered
+(`passkey_register`), used (`passkey_sign_in`, `passkey_verify`) and revoked
+(`passkey_revoke`), and what became of a link (`sign_in_link`), each with the
+account name and a short fingerprint of the passkey, never the link or a
+person's id.
+
+If that file is lost, the accounts are untouched and nobody's passkey works:
+make a link, which then recovers the owner's account and starts their
+record again. If it is damaged the gateway does not start
+(`invalid_local_identity_state`), because replacing it would silently take
+every local person's way in; restore it, or move it away and recover the
+owner with a link. A setup whose answer from the broker was lost is settled
+by the broker's own record: the owner signs in with the passkey they made,
+or, if the account was never created, opens the same link again.
 
 For `github`, register the GitHub OAuth app with its callback at
 `https://<origin>/auth/github/callback`, and under the app's **Optional

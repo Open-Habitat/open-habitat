@@ -1,0 +1,1 @@
+{"schema_version": 1, "ceremony": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC", "options": {"challenge": "ccccccccccccccccccccccccccccccccccccccccccc", "timeout": 300000, "rpId": "habitat.example.org", "userVerification": "required"}}
