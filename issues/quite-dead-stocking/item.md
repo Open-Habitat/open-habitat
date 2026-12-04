@@ -1,8 +1,8 @@
 ---
 created: 2026-11-21
-updated: 2026-12-02
+updated: 2026-12-04
 type: bug
-status: open
+status: cannot-reproduce
 priority: normal
 provenance: other
 provenance_detail: observed while stabilising browser specs
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: gate-flakes
 lane_seq: 12
 preparation: ready
+closed: 2026-12-04
 ---
 
 # Rail archive restore sometimes does not hold under load (rail-archive spec)
@@ -31,3 +32,9 @@ Reproduce from `web/`:
 ```
 OH_CPU_THROTTLE=4 OH_REPLY_DELAY_MS=250 OH_BROWSER_WORKERS=2 npx playwright test tests/rail-archive.spec.ts --grep "archives from its row on hover or by keyboard" --repeat-each 30 --trace retain-on-failure
 ```
+
+## Decisions
+
+### 2026-12-04T07:50:32Z · @jari
+
+(via conductor) Maintainer 4.12.2026: closed as cannot-reproduce. Earlier investigations did not reproduce it (result.md). Reopen when a release gate fails on it again with a log.

@@ -1,8 +1,8 @@
 ---
 created: 2026-11-22
-updated: 2026-12-02
+updated: 2026-12-04
 type: bug
-status: open
+status: cannot-reproduce
 priority: normal
 provenance: other
 provenance_detail: v0.1.5 release gate
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: gate-flakes
 lane_seq: 13
 preparation: ready
+closed: 2026-12-04
 ---
 
 # Rail row focus outline missing after keyboard focus (rail-archive flake)
@@ -39,3 +40,9 @@ Reproduce from the product root:
 OH_BROWSER_WORKERS=2 ./scripts/test-focused.sh --area browser --spec rail-archive.spec.ts
 ```
 (repeat a few times; seed above.) The same file's "archives from its row … comes back from the notice" case failed in the gate itself; that one is already filed as `quite-dead-stocking`.
+
+## Decisions
+
+### 2026-12-04T07:50:32Z · @jari
+
+(via conductor) Maintainer 4.12.2026: closed as cannot-reproduce. Earlier investigations did not reproduce it (result.md). Reopen when a release gate fails on it again with a log.

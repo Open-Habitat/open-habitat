@@ -1,8 +1,8 @@
 ---
 created: 2026-12-01
-updated: 2026-12-02
+updated: 2026-12-04
 type: bug
-status: open
+status: cannot-reproduce
 priority: normal
 provenance: other
 provenance_detail: v0.1.10 clean gate failure
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: gate-flakes
 lane_seq: 15
 preparation: ready
+closed: 2026-12-04
 ---
 
 # next-waiting-row: a released turn still shows Stop 30 s later under a loaded gate
@@ -68,3 +69,9 @@ the refused steer response before unrouting.
 ### 2026-12-01T21:55:11Z · @agent
 
 v0.1.11 release gate on e1593f85e (run 01m8sq9jf84hsdf3n3xbtht778): a different test in the same spec failed, next-waiting-row.spec.ts:217 '@rail-keyboard composer shortcuts traverse all visible sections and Shift cycles waiting conversations'. Full suite: quiet row agent-item-… never appeared in rail-quiet within 30 s (line 242). On the idle held VM it is flaky in isolation too: 1/3 single runs, 2/6 with --repeat-each=6 --workers=1 (failure: rail-yours had 3 agent-links, expected 2, line 251), and still 1/6 with b7d2d2ff6 (outage notices) reverted, so it is not that change. The spec assumes a fixed section membership while earlier conversations in the same test are still settling between sections; the expectation races the rail's section moves. Needs the same test-side fix family as :344 (wait on the conversation's state before counting rows).
+
+## Decisions
+
+### 2026-12-04T07:50:32Z · @jari
+
+(via conductor) Maintainer 4.12.2026: closed as cannot-reproduce. Earlier investigations did not reproduce it (result.md). Reopen when a release gate fails on it again with a log.
