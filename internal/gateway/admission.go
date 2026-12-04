@@ -85,6 +85,10 @@ var (
 	ErrGitHubUserNotFound = errors.New("github user not found")
 	ErrGitHubNotUser      = errors.New("github account is not a user")
 	ErrGitHubLookup       = errors.New("github lookup unavailable")
+	// ErrGitHubSignInAbsent refuses root's lookup and admission of a GitHub
+	// person on an installation whose sign-in source is local (ADR 0041):
+	// there is no provider to ask, and nobody so admitted could sign in.
+	ErrGitHubSignInAbsent = errors.New("installation has no github sign-in")
 )
 
 func (a *Auth) deniedLocked(subject string) bool {
@@ -536,6 +540,8 @@ func accessReason(err error) (int, string) {
 		return 404, "github_user_not_found"
 	case errors.Is(err, ErrGitHubNotUser):
 		return 409, "github_not_user"
+	case errors.Is(err, ErrGitHubSignInAbsent):
+		return 409, "github_sign_in_absent"
 	case errors.Is(err, ErrGitHubLookup):
 		return 503, "github_lookup_unavailable"
 	case errors.Is(err, ErrGitHubOrgNotFound):
@@ -753,6 +759,12 @@ func (a *Auth) accessControl(ctx context.Context, payload []byte) ([]byte, error
 	}
 	if r.When != "" && r.Operation != "access_remove_person" {
 		return nil, errors.New("invalid control request")
+	}
+	// Root's socket offers no GitHub admission where the browser's routes
+	// for it are absent. What acts on people who are already there (list,
+	// withdrawal, removal and its cancelling) stays.
+	if !a.githubSignIn() && (r.Operation == "access_lookup" || r.Operation == "access_add") {
+		return nil, ErrGitHubSignInAbsent
 	}
 	switch r.Operation {
 	case "access_remove_person":

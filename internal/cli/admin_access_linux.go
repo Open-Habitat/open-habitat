@@ -78,6 +78,7 @@ var accessRejections = map[string]string{
 	"admission_open":             "this installation admits anyone (admission \"any\"); the access list has no effect",
 	"operator_owned":             "this GitHub id is admitted by site.json identities.admission; remove it there and run host apply",
 	"binding_drift":              "the id's committed account failed verification; inspect it with host check before restoring",
+	"github_sign_in_absent":      "this installation signs people in with passkeys (gateway.sign_in is local), so nobody admitted by GitHub id could sign in; nothing was changed; its owner comes from host sign-in-link",
 	"github_user_not_found":      "GitHub has no user with that login or id",
 	"github_not_user":            "that GitHub account is an organisation or bot, not a person",
 	"access_refused":             "the broker refused the access change",

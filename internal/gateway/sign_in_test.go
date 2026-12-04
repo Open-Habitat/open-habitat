@@ -1,7 +1,9 @@
 package gateway
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -207,5 +209,29 @@ func TestSiteSignInSource(t *testing.T) {
 	}
 	if w := request(github, "POST", siteSignInPath); w.Code != 405 {
 		t.Errorf("write accepted: %d", w.Code)
+	}
+}
+
+// Root's control socket offers no GitHub admission on a local installation:
+// looking a login up and admitting a GitHub id are refused by name, before
+// anything is asked of a provider that is not there. What acts on people
+// who are already there still answers.
+func TestRootControlOffersNoGitHubAdmissionOnALocalSite(t *testing.T) {
+	_, a, _, _ := localSite(t)
+	for _, payload := range []string{
+		`{"operation":"access_lookup","login":"octocat"}`,
+		`{"operation":"access_add","subject":"583231"}`,
+	} {
+		_, e := a.AdminControl(context.Background(), []byte(payload))
+		if !errors.Is(e, ErrGitHubSignInAbsent) || AdminControlError(e) != "github_sign_in_absent" {
+			t.Fatalf("%s: %v (%s)", payload, e, AdminControlError(e))
+		}
+	}
+	// The rest is not refused for the source; this fixture's broker simply
+	// has no access list to answer with.
+	for _, payload := range []string{`{"operation":"access_list"}`, `{"operation":"access_remove","subject":"583231"}`, `{"operation":"access_cancel_removal","subject":"583231"}`} {
+		if _, e := a.AdminControl(context.Background(), []byte(payload)); errors.Is(e, ErrGitHubSignInAbsent) {
+			t.Fatalf("%s: %v", payload, e)
+		}
 	}
 }
