@@ -188,8 +188,17 @@ export function HelperArchiveConfirm({
         </p>
         {helpers ? (
           <>
-            <p>{incomplete ? t.unavailable : t.lead}</p>
-            <HelperArchiveRows runs={runs} branchView={branchView} />
+            {runs.length ? (
+              <>
+                <p>{t.lead}</p>
+                <HelperArchiveRows runs={runs} branchView={branchView} />
+              </>
+            ) : null}
+            {incomplete ? (
+              <p role="status" data-testid="helper-archive-incomplete">
+                {runs.length ? t.incomplete : t.unavailable}
+              </p>
+            ) : null}
             <p>{t.rule}</p>
           </>
         ) : null}

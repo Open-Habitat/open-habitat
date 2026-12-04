@@ -40,7 +40,6 @@ test("helpers confirm before archive, stay discoverable, and return without star
       },
     },
   ];
-  let readable = true;
   await page.route("**/api/v1/agents/pi:*/spinoffs**", (route) =>
     route.fulfill({
       json: {
@@ -48,14 +47,12 @@ test("helpers confirm before archive, stay discoverable, and return without star
         parent_id: new URL(route.request().url()).pathname
           .split("/agents/")[1]
           .split("/spinoffs")[0],
-        availability: readable ? "available" : "unavailable",
-        runs: readable
-          ? helpers.map((run) =>
-              new URL(route.request().url()).searchParams.has("run")
-                ? run
-                : { ...run, branch: "", worktree: "" },
-            )
-          : [],
+        availability: "available",
+        runs: helpers.map((run) =>
+          new URL(route.request().url()).searchParams.has("run")
+            ? run
+            : { ...run, branch: "", worktree: "" },
+        ),
         transcripts: [],
       },
     }),
@@ -120,13 +117,7 @@ test("helpers confirm before archive, stay discoverable, and return without star
   await expect(confirm).toHaveCount(0);
   expect(writes).toBe(0);
   await expect(archive).toBeFocused();
-  // An unavailable read is not evidence that there are no helpers.
-  readable = false;
-  await archive.click();
-  await expect(confirm).toBeVisible();
-  await expect(confirm.getByTestId("helper-archive-row")).toHaveCount(0);
-  await page.getByTestId("helper-archive-cancel").click();
-  readable = true;
+  // A failed read: helper-archive-read-failure.spec.ts.
   await archive.click();
   await page.getByTestId("helper-archive-accept").click();
   await expect(rail).toHaveCount(0);

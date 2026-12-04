@@ -1970,7 +1970,11 @@ export function App() {
               .filter(Boolean)
               .join(factSeparator()) || undefined;
         },
-        { wakes },
+        {
+          wakes,
+          runsKnown:
+            (agent.spinoffs_working ?? 0) + (agent.spinoffs_idle ?? 0) > 0,
+        },
       );
       // The card's boolean is error feedback, not the archive state. A
       // cancelled question is not a failed write; native state stays put.

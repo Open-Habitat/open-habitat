@@ -85,7 +85,10 @@ export function ArchivedHelpers({
     return () => controller.abort();
   }, [agent]);
   if (result?.agent !== agent) return <p role="status">{t.loading}</p>;
-  if (!result.runs.length && !result.incomplete) return null;
+  // A read that names no helper has nothing to show, whether or not it was
+  // complete: a lone "could not be read" beside an ordinary conversation is
+  // a question nobody can answer.
+  if (!result.runs.length) return null;
   return (
     <aside
       className={restored ? "ah-helper-restore" : undefined}
@@ -96,7 +99,7 @@ export function ArchivedHelpers({
           <Icon name="restore" /> {t.restored}
         </p>
       ) : null}
-      {result.incomplete ? <p role="status">{t.unavailable}</p> : null}
+      {result.incomplete ? <p role="status">{t.incomplete}</p> : null}
       <HelperArchiveRows
         runs={result.runs}
         restored={restored}
@@ -167,7 +170,13 @@ function returnFocus(trigger: HTMLElement, patience = 10000) {
 }
 
 /** Only one archive question may own focus. A session change cancels both
- * the read and a pending answer; a timeout instead asks with uncertainty. */
+ * the read and a pending answer.
+ *
+ * Archiving touches no Taskfleet run, so the question only tells what goes
+ * with the conversation; nothing merges or is lost whatever the read says.
+ * A read that fails is therefore asked about only when helpers may exist:
+ * it named some, or the conversation's own snapshot counts runs of its own.
+ * Otherwise the conversation archives the ordinary way. */
 export function useHelperArchiveConfirmation(binding: string | undefined) {
   const t = useText(helperArchiveText);
   const active = useRef<
@@ -216,8 +225,12 @@ export function useHelperArchiveConfirmation(binding: string | undefined) {
       agent: string,
       title = "",
       onAccepted?: (runs: Spinoff[]) => void,
-      // What the archive cancels besides the named workers.
-      { wakes = [] }: { wakes?: PendingWakeModel[] } = {},
+      // What the archive cancels besides the named workers, and whether the
+      // snapshot knows of runs of its own (helpers may exist).
+      {
+        wakes = [],
+        runsKnown = false,
+      }: { wakes?: PendingWakeModel[]; runsKnown?: boolean } = {},
     ): Promise<boolean> => {
       if (active.current) return false;
       const focused = document.activeElement;
@@ -243,7 +256,8 @@ export function useHelperArchiveConfirmation(binding: string | undefined) {
         if (operation.controller.signal.aborted) return false;
         setReading(undefined);
         const runs = reply?.runs.filter(liveHelper) ?? [];
-        const incomplete = reply?.availability !== "available";
+        const incomplete =
+          reply?.availability !== "available" && (runs.length > 0 || runsKnown);
         if (!incomplete && !runs.length && !wakes.length) {
           onAccepted?.(runs);
           return true;

@@ -81,21 +81,14 @@ func serveSpinoffWork(w http.ResponseWriter, req *http.Request, cfg transport.Co
 			Version string `json:"version"`
 		} `json:"data"`
 	}
-	var reply struct {
-		Schema   int      `json:"schema_version"`
-		Warnings []string `json:"warnings"`
-		Data     struct {
-			Runs []nativeSpinoff `json:"runs"`
-		} `json:"data"`
-	}
-	if !taskfleetRead(ctx, cfg.Home, []string{"version", "--output", "json"}, &version) || version.Schema != 1 || !taskfleetSpinoffVersion(version.Data.Version) || !taskfleetRead(ctx, cfg.Home, []string{"run", "list", "--output", "json"}, &reply) || reply.Schema != 1 || reply.Data.Runs == nil {
+	if !taskfleetRead(ctx, cfg.Home, []string{"version", "--output", "json"}, &version) || version.Schema != 1 || !taskfleetSpinoffVersion(version.Data.Version) {
+		availability = "unavailable"
+	} else if runs, warnings, listed := listParentRuns(ctx, cfg.Home, *parent); !listed {
 		availability = "unavailable"
 	} else {
-		if len(reply.Warnings) > 0 {
+		if warnings {
 			availability = "partial"
 		}
-		runs := reply.Data.Runs
-		applyRunOwners(cfg.Home, runs)
 		sort.Slice(runs, func(i, j int) bool { return runs[i].CreatedAt > runs[j].CreatedAt })
 		for _, r := range runs {
 			if !belongsSpinoff(r, *parent) {

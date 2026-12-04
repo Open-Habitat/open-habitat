@@ -153,11 +153,18 @@ type spinoffView struct {
 // Fixed argv, fresh native reads as the daemon UID. No inherited TASKFLEET_HOME,
 // creator claim, registry or cached history. Missing/older binaries fail honestly.
 func taskfleetRead(ctx context.Context, home string, args []string, dest any) bool {
+	ran, decoded := taskfleetReply(ctx, home, args, dest)
+	return ran && decoded
+}
+
+// taskfleetReply also decodes the envelope of a failed command, whose error
+// code tells a missing run from an unreadable one.
+func taskfleetReply(ctx context.Context, home string, args []string, dest any) (ran, decoded bool) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	binary := taskfleetBinary(home)
 	if binary == "" {
-		return false
+		return false, false
 	}
 	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Dir = home
@@ -165,7 +172,8 @@ func taskfleetRead(ctx context.Context, home string, args []string, dest any) bo
 	cmd.WaitDelay = 100 * time.Millisecond
 	var out boundedSpinoffBuffer
 	cmd.Stdout = &out
-	return cmd.Run() == nil && json.Unmarshal(out.b, dest) == nil
+	err := cmd.Run()
+	return err == nil, json.Unmarshal(out.b, dest) == nil
 }
 
 type boundedSpinoffBuffer struct{ b []byte }
@@ -305,13 +313,6 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 	}
 	now := time.Now()
 	availability := "available"
-	var reply struct {
-		Schema   int      `json:"schema_version"`
-		Warnings []string `json:"warnings"`
-		Data     struct {
-			Runs []nativeSpinoff `json:"runs"`
-		} `json:"data"`
-	}
 	var version struct {
 		Schema int `json:"schema_version"`
 		Data   struct {
@@ -323,17 +324,18 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 	if absent {
 		// Without Taskfleet there are no current workers or helpers to ask
 		// about. A broken installed tool remains unavailable, not empty.
-	} else if !supported || !taskfleetRead(ctx, cfg.Home, []string{"run", "list", "--output", "json"}, &reply) || reply.Schema != 1 || reply.Data.Runs == nil {
+	} else if !supported {
+		availability = "unavailable"
+	} else if runs, warnings, listed := listParentRuns(ctx, cfg.Home, *parent); !listed {
 		availability = "unavailable"
 	} else {
-		if len(reply.Warnings) > 0 {
+		if warnings {
 			availability = "partial"
 		}
-		applyRunOwners(cfg.Home, reply.Data.Runs)
 		// The creator and transcript fields were released together. Never portray an
 		// older binary's un-attributable inventory as proof that no children exist.
-		sort.Slice(reply.Data.Runs, func(i, j int) bool { return reply.Data.Runs[i].CreatedAt > reply.Data.Runs[j].CreatedAt })
-		for _, r := range reply.Data.Runs {
+		sort.Slice(runs, func(i, j int) bool { return runs[i].CreatedAt > runs[j].CreatedAt })
+		for _, r := range runs {
 			if r.Nodes == nil {
 				availability = "partial"
 			}
@@ -571,6 +573,69 @@ func listTaskfleetRuns(ctx context.Context, home string) ([]nativeSpinoff, bool)
 	}
 	applyRunOwners(home, reply.Data.Runs)
 	return reply.Data.Runs, true
+}
+
+// listParentRuns reads only the runs one conversation may own: those its Pi
+// session created (Taskfleet's --creator-session filter, 0.20 and later) and
+// those Habitat records it took over. The whole-home list grows with every
+// run the account has ever started and outgrows taskfleetRead's bound on a
+// long-used account, which made every conversation's helper read fail while
+// the conversation itself had no runs at all. warnings says the read may
+// miss one of its runs: Taskfleet could not read every record, or a taken-over
+// run or Habitat's own takeover record could not be read.
+func listParentRuns(ctx context.Context, home string, parent nativeSession) (runs []nativeSpinoff, warnings, ok bool) {
+	var reply struct {
+		Schema   int      `json:"schema_version"`
+		Warnings []string `json:"warnings"`
+		Data     struct {
+			Runs []nativeSpinoff `json:"runs"`
+		} `json:"data"`
+	}
+	if !sessionIDPattern.MatchString(parent.id) || !taskfleetRead(ctx, home, []string{"run", "list", "--creator-session", "pi:" + parent.id, "--output", "json"}, &reply) || reply.Schema != 1 || reply.Data.Runs == nil {
+		return nil, false, false
+	}
+	runs, warnings = reply.Data.Runs, len(reply.Warnings) > 0
+	owners, err := readRunOwners(home)
+	if err != nil {
+		warnings = true
+	}
+	listed := map[string]bool{}
+	for _, r := range runs {
+		listed[r.ID] = true
+	}
+	taken := []string{}
+	for id, o := range owners.Runs {
+		if o.Conversation == "pi:"+parent.id && !listed[id] && taskfleetIDPattern.MatchString(id) {
+			taken = append(taken, id)
+		}
+	}
+	sort.Strings(taken)
+	for _, id := range taken {
+		var detail struct {
+			Schema int           `json:"schema_version"`
+			Data   nativeSpinoff `json:"data"`
+			Error  *struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		ran, decoded := taskfleetReply(ctx, home, []string{"run", "show", id, "--output", "json"}, &detail)
+		switch {
+		case ran && decoded && detail.Schema == 1 && detail.Data.ID == id:
+			runs = append(runs, detail.Data)
+		case !ran && decoded && detail.Schema == 1 && detail.Error != nil && detail.Error.Code == "run_not_found":
+			// A taken-over run Taskfleet no longer has is no run to miss.
+		default:
+			warnings = true
+		}
+	}
+	if err == nil {
+		for i := range runs {
+			if o, found := owners.Runs[runs[i].ID]; found {
+				runs[i].adoptedBy = strings.TrimPrefix(o.Conversation, "pi:")
+			}
+		}
+	}
+	return runs, warnings, true
 }
 
 // Workmux's default sibling container is itself an immediate src child. Do

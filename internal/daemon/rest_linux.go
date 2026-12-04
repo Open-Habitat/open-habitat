@@ -365,7 +365,8 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 			if taskfleetBinary(home) == "" {
 				return []nativeSpinoff{}, true
 			}
-			return listTaskfleetRuns(ctx, home)
+			runs, _, ok := listParentRuns(ctx, home, *parent)
+			return runs, ok
 		},
 		func(ctx context.Context, run string) (nativeSpinoff, bool) {
 			return showSpinoff(ctx, home, run, *parent)

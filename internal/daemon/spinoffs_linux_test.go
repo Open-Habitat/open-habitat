@@ -491,3 +491,76 @@ func TestCrossRepositoryRunWithDoubtedSupervisorStaysTheConversations(t *testing
 		t.Fatalf("working = %d, want 1", got)
 	}
 }
+
+// A conversation's helper read asks Taskfleet for that conversation's runs
+// only. The whole-home inventory grows with every run the account ever
+// started; here it is unreadable, as an inventory past taskfleetRead's bound
+// is, and must not decide anything about a conversation without runs.
+func TestListParentRunsScopesToTheConversation(t *testing.T) {
+	home := t.TempDir()
+	binary := filepath.Join(home, ".local", "bin", "taskfleet")
+	if err := os.MkdirAll(filepath.Dir(binary), 0700); err != nil {
+		t.Fatal(err)
+	}
+	const taken = "01m521vczarx5bkx086n64t1t3"
+	const gone = "01m521vczarx5bkx086n64t1t4"
+	const broken = "01m521vczarx5bkx086n64t1t5"
+	other := "11111111-1111-4111-8111-111111111111"
+	created := `{"run_id":"` + spinoffFixtureID + `","kind":"spinoff","status":"running","source_repo":"/invented/repo","created_by_session":{"harness":"pi","session_id":"` + spinoffParent + `"},"node_transcripts":[]}`
+	takenRun := `{"run_id":"` + taken + `","kind":"spinoff","status":"running","source_repo":"/invented/repo","created_by_session":{"harness":"pi","session_id":"` + other + `"},"node_transcripts":[]}`
+	script := `#!/bin/sh
+case "$1 $2 $3 $4" in
+ "run list --creator-session pi:` + spinoffParent + `") printf '%s' '{"schema_version":1,"warnings":[],"data":{"runs":[` + created + `]}}' ;;
+ "run list --creator-session "*) printf '%s' '{"schema_version":1,"warnings":[],"data":{"runs":[]}}' ;;
+ "run show ` + taken + ` "*) printf '%s' '{"schema_version":1,"data":` + takenRun + `}' ;;
+ "run show ` + gone + ` "*) printf '%s' '{"schema_version":1,"error":{"code":"run_not_found"}}'; exit 1 ;;
+ *) exit 1 ;;
+esac
+`
+	if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now().UTC().Format(time.RFC3339Nano)
+	writeOwners := func(runs map[string]runOwnerRecord) {
+		t.Helper()
+		dir := filepath.Join(home, ".config", "open-habitat")
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(runOwners{SchemaVersion: 1, Runs: runs})
+		if err := os.WriteFile(filepath.Join(dir, runOwnersFile), b, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx := context.Background()
+
+	runs, warnings, ok := listParentRuns(ctx, home, nativeSession{id: "33333333-3333-4333-8333-333333333333"})
+	if !ok || warnings || len(runs) != 0 {
+		t.Fatalf("a conversation without runs read %v (warnings %v, ok %v)", runs, warnings, ok)
+	}
+
+	// The parent's own run, one taken over from another conversation, and a
+	// taken-over run Taskfleet no longer has; the created run was taken away.
+	writeOwners(map[string]runOwnerRecord{
+		taken: {Conversation: "pi:" + spinoffParent, At: at},
+		gone:  {Conversation: "pi:" + spinoffParent, At: at},
+	})
+	runs, warnings, ok = listParentRuns(ctx, home, nativeSession{id: spinoffParent})
+	if !ok || warnings || len(runs) != 2 {
+		t.Fatalf("parent runs %v (warnings %v, ok %v)", runs, warnings, ok)
+	}
+	for _, r := range runs {
+		if !belongsSpinoff(r, nativeSession{id: spinoffParent}) {
+			t.Fatalf("run %s not attributed to its parent", r.ID)
+		}
+	}
+	if runs, _, _ := listParentRuns(ctx, home, nativeSession{id: other}); len(runs) != 0 {
+		t.Fatalf("another conversation read the parent's runs: %v", runs)
+	}
+
+	// A taken-over run that cannot be read may be one of the parent's.
+	writeOwners(map[string]runOwnerRecord{broken: {Conversation: "pi:" + spinoffParent, At: at}})
+	if _, warnings, ok := listParentRuns(ctx, home, nativeSession{id: spinoffParent}); !ok || !warnings {
+		t.Fatalf("unreadable taken-over run did not warn (ok %v)", ok)
+	}
+}

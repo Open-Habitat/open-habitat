@@ -116,7 +116,7 @@ it("keeps partial rows and reads branch details only when opened", async () => {
 });
 
 it("session replacement resolves a pending confirmation as cancelled", async () => {
-  vi.mocked(readSpinoffs).mockResolvedValue(reply("partial", []));
+  vi.mocked(readSpinoffs).mockResolvedValue(reply("partial", [helper]));
   const { result, rerender } = renderHook(
     ({ binding }) => useHelperArchiveConfirmation(binding),
     { initialProps: { binding: "one" } },
@@ -263,4 +263,37 @@ it("archives at once when neither helpers nor wakes go with it", async () => {
   });
   expect(await request).toBe(true);
   expect(readSpinoffs).toHaveBeenCalled();
+});
+
+it("a failed read archives at once unless helpers may exist", async () => {
+  const { result } = renderHook(() => useHelperArchiveConfirmation("session"));
+  for (const failure of [
+    () => Promise.resolve(reply("unavailable")),
+    () => Promise.resolve(reply("partial")),
+    () => Promise.reject(new Error("spinoffs_unavailable")),
+  ]) {
+    vi.mocked(readSpinoffs).mockImplementationOnce(failure);
+    let request!: Promise<boolean>;
+    act(() => {
+      request = result.current.confirm("parent");
+    });
+    expect(await request).toBe(true);
+  }
+  // The snapshot counts runs of the conversation's own: helpers may exist,
+  // so the failed read is asked about, without inventing rows.
+  vi.mocked(readSpinoffs).mockResolvedValueOnce(reply("unavailable"));
+  let request!: Promise<boolean>;
+  act(() => {
+    request = result.current.confirm("parent", "", undefined, {
+      runsKnown: true,
+    });
+  });
+  const view = render(result.current.dialog);
+  await waitFor(() => {
+    view.rerender(result.current.dialog);
+    expect(screen.getByTestId("helper-archive-incomplete")).toBeTruthy();
+  });
+  expect(screen.queryAllByTestId("helper-archive-row")).toHaveLength(0);
+  fireEvent.click(screen.getByTestId("helper-archive-accept"));
+  expect(await request).toBe(true);
 });
