@@ -88,6 +88,10 @@ the design's proposals, not acceptance criteria.
 
 (via agent) Maintainer 4.12.2026: ADR 0041 as restated is accepted. Confirmed in the same round: no passkey beside a GitHub sign-in either (one person, one sign-in source applies to GitHub sites too).
 
+### 2026-12-04T17:10:38Z · @maintainer
+
+When root revokes an owner admitted by a setup link, end the owner’s Habitat sessions and remove that admission without deleting the Linux account or its files. The next root-issued setup link can onboard a new owner. This does not change the first-login flow.
+
 ## Comments
 
 ### 2026-12-04T11:38:22Z · @conductor
