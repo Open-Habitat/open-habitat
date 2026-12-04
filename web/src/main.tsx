@@ -6,6 +6,7 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 import "../../design-system/styles.css";
 import "./app.css";
 import { App } from "./app/App";
+import { AppErrorBoundary, AppRouteError } from "./app/AppErrorBoundary";
 import { ChunkLoadBoundary } from "./app/ChunkLoadBoundary";
 import {
   takeConversationLink,
@@ -30,6 +31,7 @@ const router = standalone
   : createBrowserRouter([
       {
         path: "*",
+        errorElement: <AppRouteError />,
         element: (
           <ChunkLoadBoundary>
             <App />
@@ -46,16 +48,18 @@ if (!root) throw new Error("missing #root application mount");
 // offer's own tab at `/offer?id=…`.
 ReactDOM.createRoot(root).render(
   <React.StrictMode>
-    {window.location.pathname === "/link" ? (
-      <LinkPage token={takeLinkToken()} />
-    ) : viewTab ? (
-      <ViewOpenPage />
-    ) : offerTab ? (
-      <OfferOpenPage />
-    ) : (
-      <Provider store={store}>
-        {router && <RouterProvider router={router} />}
-      </Provider>
-    )}
+    <AppErrorBoundary>
+      {window.location.pathname === "/link" ? (
+        <LinkPage token={takeLinkToken()} />
+      ) : viewTab ? (
+        <ViewOpenPage />
+      ) : offerTab ? (
+        <OfferOpenPage />
+      ) : (
+        <Provider store={store}>
+          {router && <RouterProvider router={router} />}
+        </Provider>
+      )}
+    </AppErrorBoundary>
   </React.StrictMode>,
 );

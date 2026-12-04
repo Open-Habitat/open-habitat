@@ -1,0 +1,27 @@
+.ah-app-error {
+  box-sizing: border-box;
+  max-width: 36rem;
+  margin: 10vh auto;
+  padding: var(--ah-s5);
+  color: var(--ah-ink);
+}
+
+.ah-app-error h1 {
+  font-size: var(--ah-size-h1);
+}
+
+.ah-app-error button {
+  min-height: 44px;
+  padding: var(--ah-s2) var(--ah-s4);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-sm);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ah-app-error button:focus-visible {
+  outline: 2px solid var(--ah-accent);
+  outline-offset: 3px;
+}
