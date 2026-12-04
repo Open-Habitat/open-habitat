@@ -27,7 +27,7 @@ const fi = {
   // part under its own heading.
   instruction: {
     frame: (path: string) =>
-      `Tee minulle muistilappu, jonka luet aina ennen kuin vastaat. Kysy alla olevat asiat keskustellen, yksi kerrallaan ja omin sanoin. Älä kysy sitä, minkä olen jo kertonut. Saan ohittaa minkä tahansa kysymyksen. Jos tiedosto ${path} on jo olemassa, lue se ensin, säilytä sen teksti ja lisää vain uutta. Lopuksi näytä lappu kokonaan ja kirjoita se tiedostoon ${path} vasta, kun hyväksyn sen.`,
+      `Tee minulle muistilappu, jonka luet aina ennen kuin vastaat. Kysy alla olevat asiat keskustellen, yksi kerrallaan ja omin sanoin. Älä kysy sitä, minkä olen jo kertonut. Saan ohittaa minkä tahansa kysymyksen. Jos tiedosto ${path} on jo olemassa, lue se ensin. Korjaa siinä se, mihin vastaukseni nyt muuttavat jotain, ja lisää uusi. Jätä muu teksti ennalleen. Lopuksi näytä lappu kokonaan ja kirjoita se tiedostoon ${path} vasta, kun hyväksyn sen.`,
     habitat: "## Kysyttävät asiat",
     language: (name: string) =>
       `Millä kielellä vastaat minulle. Ehdota kieltä ${name}.`,
@@ -60,7 +60,7 @@ export const agentNoteText = catalog(fi, {
     "The administrator's instruction could not be read right now, so only Habitat's questions are included.",
   instruction: {
     frame: (path: string) =>
-      `Make me a note that you always read before you answer. Ask me the things below in conversation, one at a time and in your own words. Don't ask what I have already told you. I may skip any question. If the file ${path} already exists, read it first, keep its text and only add what is new. Finally show me the whole note and write it to ${path} only once I accept it.`,
+      `Make me a note that you always read before you answer. Ask me the things below in conversation, one at a time and in your own words. Don't ask what I have already told you. I may skip any question. If the file ${path} already exists, read it first. Change what my answers now change, add what is new, and leave the rest of its text as it is. Finally show me the whole note and write it to ${path} only once I accept it.`,
     habitat: "## Things to ask",
     language: (name: string) =>
       `Which language you answer me in. Suggest ${name}.`,

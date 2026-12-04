@@ -23,8 +23,9 @@ const PI_FILE = "~/.pi/agent/AGENTS.md";
  * in the shared editor, opening in Esikatselu, with "Muokkaa agentin
  * kanssa" as the secondary action. That action shows the same note
  * conversation as onboarding's last step, with the site's instruction as
- * it is now, and opens it in a workspace; the agent adds to an existing
- * note and never rewrites it. */
+ * it is now, and opens it in a workspace; the agent corrects what the
+ * person's answers change in an existing note, adds what is new and leaves
+ * the rest as it is. */
 export function AgentInstructionsSettings({
   csrf,
   workspaces,
