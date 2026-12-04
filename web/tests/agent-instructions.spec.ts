@@ -225,3 +225,62 @@ test("@agent-instructions Settings saves compare-and-swap, merges a change made 
   requests.stop();
   expect((await file(page)).content).toBe(merged.content);
 });
+
+test("@agent-instructions Settings' instructions card insets its content like the other Settings cards", async ({
+  page,
+}) => {
+  await page.request.get("/fixture/scenario?value=ready");
+  await page.goto("/workspaces");
+  await button(page, "github-sign-in").click();
+  await page.getByRole("link").nth(0).click();
+  await expect(button(page, "account-menu-trigger")).toBeAttached();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/settings/tili");
+    // A phone opens Settings on the section list.
+    if (width < 800)
+      await page
+        .getByRole("link")
+        .and(page.getByTestId("settings-tili"))
+        .click();
+    const block = page.getByTestId("agent-instructions-settings");
+    await expect(block.getByTestId("editor-empty")).toBeVisible();
+    // The reference is the account card's row on the same page: whatever
+    // inset the Settings cards use, this card's content keeps the same.
+    const geometry = await block.evaluate((el) => {
+      const card = el.closest(".s-card");
+      const row = document.querySelector('[data-settings-row="account"]');
+      if (!card || !row) throw new Error("cards missing");
+      const style = getComputedStyle(row);
+      const box = card.getBoundingClientRect();
+      const border = getComputedStyle(card);
+      const inner = {
+        left: box.left + parseFloat(border.borderLeftWidth),
+        right: box.right - parseFloat(border.borderRightWidth),
+        top: box.top + parseFloat(border.borderTopWidth),
+        bottom: box.bottom - parseFloat(border.borderBottomWidth),
+      };
+      const parts = [...el.querySelectorAll("*")]
+        .filter((node) => {
+          const r = node.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        })
+        .map((node) => node.getBoundingClientRect());
+      return {
+        inset: {
+          x: parseFloat(style.paddingLeft),
+          y: parseFloat(style.paddingTop),
+        },
+        left: Math.min(...parts.map((r) => r.left)) - inner.left,
+        right: inner.right - Math.max(...parts.map((r) => r.right)),
+        top: Math.min(...parts.map((r) => r.top)) - inner.top,
+        bottom: inner.bottom - Math.max(...parts.map((r) => r.bottom)),
+      };
+    });
+    expect(geometry.inset.x).toBeGreaterThan(0);
+    expect(geometry.left).toBeGreaterThanOrEqual(geometry.inset.x - 0.5);
+    expect(geometry.right).toBeGreaterThanOrEqual(geometry.inset.x - 0.5);
+    expect(geometry.top).toBeGreaterThanOrEqual(geometry.inset.y - 0.5);
+    expect(geometry.bottom).toBeGreaterThanOrEqual(geometry.inset.y - 0.5);
+  }
+});

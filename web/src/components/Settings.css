@@ -180,6 +180,7 @@
   display: none;
 }
 .s-card > .ah-account-panel,
+.s-card > .ai-settings,
 .s-card > section {
   padding: var(--ah-s4) var(--ah-s5);
   margin: 0;
