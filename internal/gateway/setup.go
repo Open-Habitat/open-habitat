@@ -85,6 +85,14 @@ const rootActor = "root"
 // budget, and the lookup that settles a lost reply.
 const redeemBudget = 100 * time.Second
 
+// setupGrace is how long an owner setup with no account is kept before it
+// is dropped. A redemption the gateway sent may still be waiting in the
+// broker when its ledger is asked, also across a gateway restart, and the
+// broker gives one at most an ensure's budget. Dropping the pending passkey
+// and role before that has passed could leave an owner the broker then
+// creates with neither.
+const setupGrace = 5 * time.Minute
+
 func (a *Auth) grantBroker() (GrantBroker, bool) {
 	b, ok := a.broker.(GrantBroker)
 	return b, ok
@@ -121,6 +129,13 @@ func grantRefusal(err error) (int, string) {
 func grantFailure(w http.ResponseWriter, err error) {
 	status, code := grantRefusal(err)
 	safe(w, status, code)
+}
+
+// definiteRefusal reports that the broker answered a redemption and
+// refused it: the grant was not used and nothing was created.
+func definiteRefusal(err error) bool {
+	var refused GrantFailure
+	return errors.As(err, &refused) || errors.Is(err, BrokerNameCollision) || errors.Is(err, BrokerUIDsExhausted) || errors.Is(err, BrokerDenied)
 }
 
 // grantReason is the journal's word for a failed grant operation.
@@ -436,7 +451,10 @@ func (a *Auth) redeemSetup(ctx context.Context, broker GrantBroker, c ceremony, 
 		bound, settleErr = true, a.confirmSetupLocked(c.subject)
 		a.mu.Unlock()
 	} else {
-		bound, settleErr = a.settleSetup(ctx, c.subject)
+		// A refusal is the broker's answer to this very request, so
+		// nothing of it is still on its way. Any other failure may be a
+		// redemption the broker has yet to get to.
+		bound, settleErr = a.settleSetup(ctx, c.subject, definiteRefusal(err))
 	}
 	switch {
 	case settleErr != nil:
@@ -503,8 +521,12 @@ func (a *Auth) redeemRecovery(ctx context.Context, broker GrantBroker, c ceremon
 	case status != 0:
 	case a.credentialKnownLocked(made.Credential):
 		status, code = 403, "passkey_rejected"
-	case len(person.Passkeys) >= maxPasskeys:
+	// The bound is on what the person is left with: the new passkey and
+	// the old ones not named for removal. The pending one waits beside them.
+	case len(active)-len(remove)+1 > maxPasskeys:
 		status, code = 409, "passkey_limit"
+	case len(person.Passkeys) >= 2*maxPasskeys:
+		status, code = 503, "temporarily_unavailable"
 	case !known && len(a.people) >= maxLocalPeople:
 		status, code = 503, "temporarily_unavailable"
 	default:
@@ -535,15 +557,15 @@ func (a *Auth) redeemRecovery(ctx context.Context, broker GrantBroker, c ceremon
 	if a.redeeming[c.subject]--; a.redeeming[c.subject] <= 0 {
 		delete(a.redeeming, c.subject)
 	}
-	var gone []string
-	stored := a.changedLocal(func(next map[string]localPerson) {
+	var named []string
+	_ = a.changedLocal(func(next map[string]localPerson) {
 		p := next[c.subject]
 		p.Passkeys = slices.DeleteFunc(p.Passkeys, func(k passkeyRecord) bool {
 			switch {
 			case k.Credential == made.Credential:
 				return err != nil
 			case err == nil && slices.Contains(remove, k.ID) && k.Pending == "":
-				gone = append(gone, k.Credential)
+				named = append(named, k.Credential)
 				return true
 			}
 			return false
@@ -559,7 +581,19 @@ func (a *Auth) redeemRecovery(ctx context.Context, broker GrantBroker, c ceremon
 		}
 		next[c.subject] = p
 	})
-	if stored == nil && len(gone) > 0 {
+	// The record in force decides what happened, not the write's error.
+	now, kept := a.passkeyOfLocked(c.subject, made.Credential)
+	var stored error
+	if err == nil && (!kept || now.Pending != "") {
+		stored = ErrLocalIdentityState
+	}
+	var gone []string
+	for _, credential := range named {
+		if _, still := a.passkeyOfLocked(c.subject, credential); !still && !slices.Contains(gone, credential) {
+			gone = append(gone, credential)
+		}
+	}
+	if len(gone) > 0 {
 		a.endPasskeySessionsLocked(c.subject, gone)
 	}
 	a.mu.Unlock()
@@ -631,7 +665,7 @@ func (a *Auth) settleLocal(ctx context.Context) {
 	}
 	a.mu.Unlock()
 	for _, id := range setups {
-		_, _ = a.settleSetup(ctx, id)
+		_, _ = a.settleSetup(ctx, id, false)
 	}
 	reader, ok := a.broker.(BrokerReader)
 	for _, id := range roles {

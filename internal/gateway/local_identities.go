@@ -32,7 +32,10 @@ const (
 	// The record is read whole at startup and rewritten whole on each change.
 	maxLocalStoreBytes = 4 << 20
 	maxLocalPeople     = 1024
-	// maxPasskeys bounds one person's passkeys, pending ones included.
+	// maxPasskeys bounds the passkeys that sign one person in. A record may
+	// hold as many pending ones beside them: a recovery stores its new
+	// passkey before the old ones it replaces are removed, so a person at
+	// the bound can still be recovered.
 	maxPasskeys = 20
 	// A credential id is at most 1023 bytes (WebAuthn) and a COSE public key
 	// of the algorithms asked for is far smaller than this bound.
@@ -151,7 +154,7 @@ func validLocalPeople(people map[string]localPerson) bool {
 	}
 	credentials, ids := map[string]bool{}, map[string]bool{}
 	for id, p := range people {
-		if _, ok := subject.LocalHandle(id); !ok || !validDisplayName(p.Name) || !validStamp(p.Created) || p.Passkeys == nil || len(p.Passkeys) > maxPasskeys {
+		if _, ok := subject.LocalHandle(id); !ok || !validDisplayName(p.Name) || !validStamp(p.Created) || p.Passkeys == nil || len(p.Passkeys) > 2*maxPasskeys || len(activePasskeys(p)) > maxPasskeys {
 			return false
 		}
 		for _, k := range p.Passkeys {

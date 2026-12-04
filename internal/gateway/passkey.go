@@ -489,7 +489,7 @@ func (a *Auth) passkeySignInFinish(w http.ResponseWriter, r *http.Request) {
 	if got.pending == pendingSetup {
 		// The owner's setup stopped before the gateway learned what the
 		// broker did with it. The broker's ledger says.
-		bound, err := a.settleSetup(r.Context(), got.subject)
+		bound, err := a.settleSetup(r.Context(), got.subject, false)
 		if err != nil {
 			a.passkeyEvent("passkey_sign_in", c.attempt, "rejected", "setup_unsettled", "", fingerprint)
 			safe(w, 503, "temporarily_unavailable")
@@ -636,7 +636,11 @@ func (a *Auth) passkeyBrokerEvent(attempt, operation string, err error, valid bo
 // under it means the broker committed: the pending passkey becomes the
 // owner's. No account means it did not, and the pending passkey and the
 // role recorded for it are dropped. An unanswered question changes nothing.
-func (a *Auth) settleSetup(ctx context.Context, id string) (bool, error) {
+//
+// final says the broker itself refused the redemption, so nothing of it
+// is on its way. Without that, a subject with no account is dropped only
+// once its redemption can no longer be waiting in the broker (setupGrace).
+func (a *Auth) settleSetup(ctx context.Context, id string, final bool) (bool, error) {
 	reader, ok := a.broker.(BrokerReader)
 	a.mu.Lock()
 	redeeming := a.redeeming[id] > 0
@@ -653,6 +657,14 @@ func (a *Auth) settleSetup(ctx context.Context, id string) (bool, error) {
 	defer a.mu.Unlock()
 	if bound {
 		return true, a.confirmSetupLocked(id)
+	}
+	if !final {
+		now := a.now()
+		for _, k := range a.people[id].Passkeys {
+			if made, err := time.Parse(time.RFC3339, k.Created); k.Pending == pendingSetup && (err != nil || now.Sub(made) < setupGrace) {
+				return false, errBrokerRead
+			}
+		}
 	}
 	return false, a.dropSetupLocked(id)
 }
@@ -1100,11 +1112,14 @@ func (a *Auth) passkeyRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	// The passkey goes first. From that write on no session it made is
 	// honoured, whatever becomes of the session records below.
-	if a.changedLocal(func(next map[string]localPerson) {
+	_ = a.changedLocal(func(next map[string]localPerson) {
 		p := next[id]
 		p.Passkeys = slices.DeleteFunc(p.Passkeys, func(k passkeyRecord) bool { return k.ID == body.ID })
 		next[id] = p
-	}) != nil {
+	})
+	// The record in force decides, not the write's error: a replaced
+	// record whose directory could not be synced is replaced all the same.
+	if _, still := a.passkeyOfLocked(id, target.Credential); still {
 		a.mu.Unlock()
 		safe(w, 503, "temporarily_unavailable")
 		return

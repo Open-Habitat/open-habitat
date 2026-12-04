@@ -108,6 +108,21 @@ func TestSetupThatNeverCommittedLeavesNothing(t *testing.T) {
 		t.Fatalf("nothing pending: %+v %+v", person, role)
 	}
 	x.broker.lookupDown = false
+	// The redemption may still be waiting in the broker, also for a
+	// gateway that restarted meanwhile: until it cannot be, "no account
+	// yet" drops nothing, and the pending passkey signs nobody in.
+	x.start()
+	x.advance(setupGrace - time.Second)
+	if w := b.signIn(d, tamper{}); w.Code != 503 || b.signedIn() || x.lastReason("passkey_sign_in") != "setup_unsettled" {
+		t.Fatalf("sign-in while the redemption may be waiting: %d %s", w.Code, w.Body.String())
+	}
+	if w := b.post("/auth/setup/describe", map[string]any{"secret": secret}); w.Code != 200 {
+		t.Fatalf("describe: %d", w.Code)
+	}
+	if _, person, role, _ := x.ownerState(); len(person.Passkeys) != 1 || role == nil {
+		t.Fatalf("dropped while the redemption may be waiting: %+v %+v", person, role)
+	}
+	x.advance(time.Second)
 	if w := b.signIn(d, tamper{}); w.Code != 403 || codeOf(w) != "passkey_rejected" || b.signedIn() || x.lastReason("passkey_sign_in") != "setup_not_committed" {
 		t.Fatalf("sign-in with a passkey whose setup never committed: %d %s", w.Code, w.Body.String())
 	}
@@ -590,7 +605,7 @@ func TestSettlingLeavesARedemptionInProgressAlone(t *testing.T) {
 		// The hook runs inside the broker; a lookup from here would wait
 		// for it forever, which is the point: neither call makes one.
 		x.a.settleLocal(context.Background())
-		if bound, err := x.a.settleSetup(context.Background(), id); err == nil || bound {
+		if bound, err := x.a.settleSetup(context.Background(), id, true); err == nil || bound {
 			t.Errorf("a subject in redemption was settled: %v %v", bound, err)
 		}
 	}
@@ -838,5 +853,93 @@ func TestPasskeyEventsCarryOnlyFixedFields(t *testing.T) {
 		if strings.Contains(x.log.String(), secretText) {
 			t.Errorf("the journal carries %s", name)
 		}
+	}
+}
+
+// A redemption can commit after the gateway gave up waiting for it: the
+// broker had not got to it yet when its ledger was asked. The pending
+// passkey and role are still there when it does, and the owner's sign-in
+// finds them.
+func TestSetupCommittedAfterTheLedgerWasAsked(t *testing.T) {
+	x := newLocalHarness(t)
+	b, d := x.browser(), newDevice(t, true)
+	var late func()
+	x.broker.hook = func(op, id string) {
+		if op == "grant_redeem" && late == nil {
+			// The broker takes the request and commits it only later.
+			late = func() {
+				x.broker.routes[id] = BrokerRoute{UID: 2100, Username: "aino", Socket: "/run/open-habitat/users/aino/daemon.sock"}
+				x.broker.grant.used = true
+			}
+		}
+	}
+	x.broker.redeemDown = true
+	if w := b.setup(d, x.broker.mint(), "aino", "Aino Virtanen"); w.Code != 503 || x.lastReason("sign_in_link") != "setup_unsettled" {
+		t.Fatalf("setup: %d %s (%s)", w.Code, w.Body.String(), x.lastReason("sign_in_link"))
+	}
+	x.start()
+	if w := b.signIn(d, tamper{}); w.Code != 503 {
+		t.Fatalf("sign-in before the broker committed: %d", w.Code)
+	}
+	x.broker.mu.Lock()
+	late()
+	x.broker.mu.Unlock()
+	if w := b.signIn(d, tamper{}); w.Code != 204 || !b.signedIn() {
+		t.Fatalf("sign-in after the broker committed: %d %s", w.Code, w.Body.String())
+	}
+	if _, person, role, admin := x.ownerState(); len(person.Passkeys) != 1 || person.Passkeys[0].Pending != "" || !admin || role.State != "granted" {
+		t.Fatalf("owner: %+v %+v admin=%v", person, role, admin)
+	}
+}
+
+// An owner at the bound of passkeys can still be recovered: the bound is
+// on what they are left with, and the new passkey waits beside the old ones
+// until the broker confirms.
+func TestRecoveryAtThePasskeyBound(t *testing.T) {
+	x := newLocalHarness(t)
+	owner, _, id := x.owner(true)
+	x.a.mu.Lock()
+	err := x.a.changedLocal(func(next map[string]localPerson) {
+		p := next[id]
+		for len(p.Passkeys) < maxPasskeys {
+			extra := newDevice(t, true)
+			p.Passkeys = append(p.Passkeys, passkeyRecord{ID: b64(extra.id[:16]), Credential: b64(extra.id), PublicKey: b64(extra.coseKey()), Flags: extra.flags, Name: "Extra", Created: "2026-12-04T09:00:00Z"})
+		}
+		next[id] = p
+	})
+	x.a.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := owner.post("/auth/passkeys/add/begin", nil); w.Code != 409 || codeOf(w) != "passkey_limit" {
+		t.Fatalf("add at the bound: %d %s", w.Code, w.Body.String())
+	}
+	secret := x.broker.mint()
+	b := x.browser()
+	var listed []listedPasskey
+	_ = json.Unmarshal(decode(t, b.post("/auth/setup/describe", map[string]any{"secret": secret}))["passkeys"], &listed)
+	if len(listed) != maxPasskeys {
+		t.Fatalf("listed %d passkeys", len(listed))
+	}
+	// Keeping all of them leaves no room for the new one.
+	ceremony, options := b.begin("/auth/setup/begin", map[string]any{"secret": secret})
+	if w := b.post("/auth/setup/finish", map[string]any{"ceremony": ceremony, "credential": newDevice(t, true).create(t, options, tamper{}), "remove": []string{}}); w.Code != 409 || codeOf(w) != "passkey_limit" {
+		t.Fatalf("recovery keeping every passkey at the bound: %d %s", w.Code, w.Body.String())
+	}
+	// Removing one does, and removing all is what the page ticks by default.
+	var all []string
+	for _, k := range listed {
+		all = append(all, k.ID)
+	}
+	d := newDevice(t, true)
+	ceremony, options = b.begin("/auth/setup/begin", map[string]any{"secret": secret})
+	if w := b.post("/auth/setup/finish", map[string]any{"ceremony": ceremony, "credential": d.create(t, options, tamper{}), "remove": all}); w.Code != 200 || !b.signedIn() {
+		t.Fatalf("recovery at the bound: %d %s", w.Code, w.Body.String())
+	}
+	if list, _ := b.passkeys(); len(list) != 1 || !list[0].Current {
+		t.Fatalf("passkeys after recovery: %+v", list)
+	}
+	if owner.signedIn() {
+		t.Fatal("a removed passkey's session is still honoured")
 	}
 }
