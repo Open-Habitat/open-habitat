@@ -182,49 +182,29 @@ func nativeSessionsWith(cfg transport.Config, readHeader func(string, int) nativ
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return nil, fmt.Errorf("history root unavailable")
 	}
+	paths, omission, err := sessionFilePaths(root, defaultHistoryLimits)
+	if err != nil {
+		return nil, fmt.Errorf("history root unavailable")
+	}
+	// A partial read is still an answer: what the bounds left out is logged,
+	// and the newest conversations stay reachable.
+	noteHistoryOmission(cfg.Home, cfg.Username, omission, defaultHistoryLimits)
 	sessions := []nativeSession{}
 	seenIDs := map[string]int{}
-	dirs, files := 0, 0
-	err = filepath.WalkDir(root, func(path string, d os.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if path == root {
-			return nil
-		}
-		if d.Type()&os.ModeSymlink != 0 {
-			return nil
-		}
-		if d.IsDir() {
-			dirs++
-			if dirs > 512 {
-				return fmt.Errorf("history directory bound")
-			}
-			return nil
-		}
-		if filepath.Ext(path) != ".jsonl" || !d.Type().IsRegular() {
-			return nil
-		}
-		files++
-		if files > 4096 {
-			return fmt.Errorf("history file bound")
-		}
+	for _, path := range paths {
 		s := readHeader(path, cfg.UID)
-		if s.id != "" {
-			if index, found := seenIDs[s.id]; found {
-				// Neither file can be routed by a shared native identity. Leave
-				// unrelated conversations readable, and refuse this ID.
-				sessions[index].cwd = ""
-				sessions[index].state = "unavailable"
-			} else {
-				seenIDs[s.id] = len(sessions)
-				sessions = append(sessions, s)
-			}
+		if s.id == "" {
+			continue
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
+		if index, found := seenIDs[s.id]; found {
+			// Neither file can be routed by a shared native identity. Leave
+			// unrelated conversations readable, and refuse this ID.
+			sessions[index].cwd = ""
+			sessions[index].state = "unavailable"
+		} else {
+			seenIDs[s.id] = len(sessions)
+			sessions = append(sessions, s)
+		}
 	}
 	return sessions, nil
 }

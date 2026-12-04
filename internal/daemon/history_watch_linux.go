@@ -54,21 +54,14 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 			}
 		}
 		if info, e := os.Lstat(root); e == nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0 {
-			e = filepath.WalkDir(root, func(path string, d os.DirEntry, walkErr error) error {
-				if walkErr != nil {
-					return walkErr
-				}
-				if d.IsDir() && d.Type()&os.ModeSymlink == 0 {
-					paths = append(paths, path)
-				}
-				if len(paths) > 515 {
-					return unix.ENOSPC
-				}
-				return nil
-			})
+			// The watch count stays bounded; past it the most recently active
+			// directories are watched and the root still reports new ones.
+			dirs, e := sessionWatchDirs(root, historyWatchBound-1)
 			if e != nil {
 				return false
 			}
+			paths = append(paths, root)
+			paths = append(paths, dirs...)
 		} else if e != nil && !os.IsNotExist(e) || e == nil && (!info.IsDir() || info.Mode()&os.ModeSymlink != 0) {
 			return false
 		}
