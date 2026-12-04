@@ -93,3 +93,7 @@ the design's proposals, not acceptance criteria.
 ### 2026-12-04T11:38:22Z · @conductor
 
 Conductor 4.12.2026: slice 4 left root without a way to end the owner's admission (ADR 0041 says root can revoke the owner). Scheduled into slice 7 (operator path) unless slice 5 or 6 needs it earlier.
+
+### 2026-12-04T12:47:48Z · @conductor
+
+Conductor 4.12.2026, for slice 7 (from slice 5): host upgrade's preservation proof must also digest local-identities.json; recovery does not restore the owner's administrator role if administration.json is lost (decide: restore it, or document root's admin role update). Plus owner revoke (noted earlier).
