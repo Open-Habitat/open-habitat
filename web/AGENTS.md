@@ -143,8 +143,11 @@ static landing in the last load's language, remembered as `nah:language`.
 (`src/test/setupLanguage.ts`, `locale: "fi-FI"`); a test of English sets the
 language or the browser locale itself, and Storybook has a language toolbar.
 
-The browser is a viewer of native state, not an owner. It never chooses a Unix
-user; the gateway does that from the authenticated identity. It never keeps
+The browser is a viewer of native state, not an owner. The gateway chooses a
+session's Unix user from the authenticated identity, never from a browser claim.
+The holder of root's one-time setup link may propose a name for a new account;
+the broker checks it and never adopts an existing account, because that would
+lend browser agents the existing account's authority. The browser never keeps
 native history or credentials. Everything that arrives from the host is treated
 as untrusted text even though it came from the person's own processes, because
 Pi history and tool output can contain anything. `src/app/snapshot.ts` and

@@ -1,0 +1,358 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { CDPSession } from "@playwright/test";
+import { snapshot } from "../lab/session.mjs";
+import { hostOrigin } from "../test-ports.mjs";
+import { createHostTest, expect, type Page } from "./worker-host";
+
+const test = createHostTest(false, {
+  BROWSER_HOST_LOCAL_SIGN_IN: "1",
+  BROWSER_HOST_LAB: process.env.OH_VISUAL_CAPTURE === "1" ? "1" : "0",
+});
+const host = hostOrigin.replace("127.0.0.1", "localhost");
+test.use({
+  baseURL: host,
+  ignoreHTTPSErrors: true,
+  locale: "fi-FI",
+  reducedMotion: "reduce",
+  viewport: { width: 1440, height: 1000 },
+});
+async function authenticator(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId: id } = await cdp.send(
+    "WebAuthn.addVirtualAuthenticator",
+    {
+      options: {
+        protocol: "ctap2",
+        transport: "internal",
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    },
+  );
+  return { cdp, id };
+}
+async function link(page: Page) {
+  const result = await page.request.post(`${host}/fixture/sign-in-link`);
+  return (await result.json()).secret as string;
+}
+async function setup(page: Page) {
+  const secret = await link(page);
+  await page.goto(`/setup#${secret}`);
+  await expect(page).toHaveURL(`${host}/setup`);
+  await expect(page.getByTestId("name-taken")).toBeVisible();
+  // Root's suggestion is enough for the name; only the occupied account
+  // needs changing before the one passkey action enters Habitat.
+  await expect(page.getByTestId("setup-display")).toHaveValue("alice");
+  await page.getByTestId("name-alternative").click();
+  await page.getByTestId("create-passkey").click();
+  await expect(page).not.toHaveURL(/\/setup/);
+  await page.goto("/settings/account");
+  await expect(page.getByTestId("passkey-row")).toHaveCount(1);
+  return secret;
+}
+async function newKey(page: Page, old: { cdp: CDPSession; id: string }) {
+  await old.cdp.send("WebAuthn.removeVirtualAuthenticator", {
+    authenticatorId: old.id,
+  });
+  const next = await authenticator(page);
+  await page.getByTestId("passkey-add").click();
+  await expect(page.getByTestId("passkey-row")).toHaveCount(2);
+  return next;
+}
+test("setup, second browser sign-in, add, rename, current revoke and last guard", async ({
+  page,
+  browser,
+}) => {
+  const original = await authenticator(page);
+  await setup(page);
+  await expect(page.getByTestId("passkey-revoke")).toBeDisabled();
+  const { credentials } = await original.cdp.send("WebAuthn.getCredentials", {
+    authenticatorId: original.id,
+  });
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    locale: "fi-FI",
+  });
+  try {
+    const other = await context.newPage();
+    await other.clock.install();
+    const imported = await authenticator(other);
+    await imported.cdp.send("WebAuthn.addCredential", {
+      authenticatorId: imported.id,
+      credential: credentials[0],
+    });
+    await other.goto(host);
+    await other.evaluate(() => {
+      const get = navigator.credentials.get.bind(navigator.credentials);
+      navigator.credentials.get = async () => {
+        navigator.credentials.get = get;
+        throw new DOMException("Canceled", "NotAllowedError");
+      };
+    });
+    await other.getByTestId("passkey-sign-in").click();
+    await expect(other.getByTestId("passkey-error")).toHaveAttribute(
+      "data-code",
+      "cancelled",
+    );
+    await other.getByTestId("passkey-sign-in").click();
+    await expect(other.getByTestId("passkey-sign-in")).not.toBeVisible();
+    await other.goto(`${host}/settings/account`);
+    await expect(other.getByTestId("passkey-row")).toHaveCount(1);
+    await newKey(other, imported);
+    const added = other
+      .getByTestId("passkey-row")
+      .filter({ has: other.locator('[data-testid="passkey-rename"]') })
+      .last();
+    await added.getByTestId("passkey-rename").click();
+    await other.getByTestId("passkey-name").fill("Spare key");
+    await other.getByTestId("passkey-confirm-go").click();
+    await expect(added).toContainText("Spare key");
+    await other.request.post(`${host}/fixture/passkey-clock?seconds=660`);
+    await other.clock.fastForward(11 * 60 * 1000);
+    await other
+      .locator('[data-testid="passkey-row"][data-current="true"]')
+      .getByTestId("passkey-revoke")
+      .click();
+    await other.getByTestId("passkey-confirm-go").click();
+    await expect(other.getByTestId("passkey-sign-in")).toBeVisible();
+    await expect(other).toHaveURL(/passkey_removed=1/);
+    await other.getByTestId("passkey-sign-in").click();
+    await expect(other.getByTestId("passkey-sign-in")).not.toBeVisible();
+    await other.goto(`${host}/settings/account`);
+    await expect(other.getByTestId("passkey-row")).toHaveCount(1);
+    await expect(other.getByTestId("passkey-revoke")).toBeDisabled();
+    await page.reload();
+    await expect(page.getByTestId("passkey-sign-in")).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+test("stale verification is in-card and device-link sessions cannot add or revoke", async ({
+  page,
+  browser,
+}) => {
+  let auth = await authenticator(page);
+  await page.clock.install();
+  await setup(page);
+  // Control both clocks: the browser's affordance and the gateway's authority.
+  await page.request.post(`${host}/fixture/passkey-clock?seconds=660`);
+  await page.clock.fastForward(11 * 60 * 1000);
+  await page.getByTestId("passkey-add").click();
+  await expect(page.getByTestId("passkey-verify-reason")).toBeVisible();
+  const assertion = page.waitForResponse((r) =>
+    r.url().endsWith("/auth/passkey/verify/finish"),
+  );
+  // Hold add/begin until the verified key has been replaced by a fresh device.
+  await page.route("**/auth/passkeys/add/begin", async (route) => {
+    await auth.cdp.send("WebAuthn.removeVirtualAuthenticator", {
+      authenticatorId: auth.id,
+    });
+    auth = await authenticator(page);
+    await route.continue();
+  });
+  await page.getByTestId("passkey-confirm-go").click();
+  expect((await assertion).status()).toBe(200);
+  await expect(page.getByTestId("passkey-row")).toHaveCount(2);
+  const session = await (await page.request.get(`${host}/auth/session`)).json();
+  const minted = await page.request.post(`${host}/auth/link`, {
+    headers: { Origin: host, "X-Agent-Host-CSRF": session.csrf },
+  });
+  const { token } = await minted.json();
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    locale: "fi-FI",
+  });
+  try {
+    await context.request.post(`${host}/auth/link/redeem`, {
+      headers: { Origin: host },
+      data: { token },
+    });
+    const other = await context.newPage();
+    await other.goto(`${host}/settings/account`);
+    await expect(other.getByTestId("passkey-row")).toHaveCount(2);
+    await expect(other.getByTestId("passkey-add")).toBeDisabled();
+    for (const button of await other.getByTestId("passkey-revoke").all())
+      await expect(button).toBeDisabled();
+    await expect(other.getByTestId("passkey-link-sign-in")).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+test("used and expired links; recovery removes old credentials and ends their sessions", async ({
+  page,
+}) => {
+  const auth = await authenticator(page);
+  const secret = await setup(page);
+  const previousCookie = (await page.context().cookies())
+    .map((c) => `${c.name}=${c.value}`)
+    .join("; ");
+  await page.goto(`/setup#${secret}`);
+  await expect(page.getByTestId("passkey-error")).toHaveAttribute(
+    "data-code",
+    "sign_in_link_used",
+  );
+  const expired = await link(page);
+  await page.request.post(`${host}/fixture/reset-clock`);
+  await page.goto(`/setup#${expired}`);
+  await expect(page.getByTestId("passkey-error")).toHaveAttribute(
+    "data-code",
+    "sign_in_link_expired",
+  );
+  const recovery = await link(page);
+  expect(
+    (
+      await page.request.get(`${host}/auth/session`, {
+        headers: { Cookie: previousCookie },
+      })
+    ).status(),
+  ).toBe(200);
+  await auth.cdp.send("WebAuthn.removeVirtualAuthenticator", {
+    authenticatorId: auth.id,
+  });
+  await authenticator(page);
+  await page.goto(`/setup#${recovery}`);
+  await page.getByTestId("create-passkey").click();
+  await expect(page.getByTestId("recovery-remove")).toBeChecked();
+  // The registration expires before the grant. Retrying must create a new
+  // ceremony, never resubmit the spent finish payload.
+  await page.request.post(`${host}/fixture/passkey-clock?seconds=360`);
+  await page.getByTestId("recovery-finish").click();
+  await expect(page.getByTestId("passkey-error")).toHaveAttribute(
+    "data-code",
+    "passkey_challenge_unavailable",
+  );
+  await page.getByTestId("create-passkey").click();
+  await expect(page.getByTestId("recovery-remove")).toBeChecked();
+  await page.getByTestId("recovery-finish").click();
+  await expect(page).not.toHaveURL(/\/setup/);
+  await page.goto("/settings/account");
+  await expect(page.getByTestId("passkey-row")).toHaveCount(1);
+  expect(
+    (
+      await page.request.get(`${host}/auth/session`, {
+        headers: { Cookie: previousCookie },
+      })
+    ).status(),
+  ).toBe(401);
+});
+test("local sign-in preserves a conversation link's unsent draft", async ({
+  page,
+}) => {
+  await authenticator(page);
+  await setup(page);
+  await page.goto("/settings/risky-features#conversation-links");
+  await page.getByTestId("risky-conversation-links-allow").click();
+  await page.getByTestId("risky-allow-confirm").click();
+  await expect(
+    page.getByTestId("risky-conversation-links-state"),
+  ).toHaveAttribute("data-on", "");
+  await page.context().clearCookies();
+  await page.goto("/new/ordinary-dir#n=5&draft=hello");
+  await page.getByTestId("passkey-sign-in").click();
+  await expect(page.getByTestId("message-input")).toHaveValue("hello");
+});
+test("local onboarding never offers a way back into GitHub repositories", async ({
+  page,
+}) => {
+  await authenticator(page);
+  await setup(page);
+  await page.request.get(`${host}/fixture/scenario?value=pi-onboarding`);
+  await page.request.get(`${host}/fixture/pi-state?value=missing`);
+  await page.goto("/");
+  await expect(page.getByTestId("pi-sign-in-title")).toBeVisible();
+  await expect(page.getByTestId("pi-back-to-repositories")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-step-repositories")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-step-github")).toHaveCount(0);
+});
+for (const locale of ["fi-FI", "en-US"])
+  test.describe(locale, () => {
+    test.use({ locale });
+    for (const theme of ["light", "dark"])
+      for (const width of [1440, 390]) {
+        test(`accessibility ${theme} ${width}`, async ({ page }) => {
+          await page.setViewportSize({ width, height: 1000 });
+          await page.addInitScript(
+            (theme) => localStorage.setItem("nah:theme", theme),
+            theme,
+          );
+          await authenticator(page);
+          const secret = await link(page);
+          await page.goto(`/setup#${secret}`);
+          await expect(page.getByTestId("name-taken")).toBeVisible();
+          expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(
+            [],
+          );
+          if (process.env.OH_VISUAL_CAPTURE === "1")
+            await snapshot(
+              page,
+              `/var/tmp/agent-keep/local-sign-in-6/setup-${locale}-${theme}-${width}`,
+              { labOrigin: host },
+            );
+          await page.getByTestId("setup-display").fill("Example Owner");
+          await page.getByTestId("name-alternative").click();
+          await page.getByTestId("create-passkey").click();
+          await expect(page).not.toHaveURL(/\/setup/);
+          await page.goto("/settings/account");
+          await expect(page.getByTestId("passkey-row")).toHaveCount(1);
+          expect(
+            (
+              await new AxeBuilder({ page })
+                .include('[data-testid="passkey-settings"]')
+                .analyze()
+            ).violations,
+          ).toEqual([]);
+          if (process.env.OH_VISUAL_CAPTURE === "1")
+            await snapshot(
+              page,
+              `/var/tmp/agent-keep/local-sign-in-6/settings-${locale}-${theme}-${width}`,
+              { labOrigin: host },
+            );
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          ).toBe(true);
+          const session = await (
+            await page.request.get(`${host}/auth/session`)
+          ).json();
+          expect(
+            (
+              await page.request.put(`${host}/api/v1/account/preferences`, {
+                headers: { Origin: host, "X-Agent-Host-CSRF": session.csrf },
+                data: { experimental: { "explain-mode": true } },
+              })
+            ).ok(),
+          ).toBe(true);
+          await page.reload();
+          await page.getByTestId("settings-close").click();
+          if (await page.getByTestId("navigation-open").isVisible())
+            await page.getByTestId("navigation-open").click();
+          await page.getByTestId("account-menu-trigger").click();
+          await page.getByTestId("menu-explain").click();
+          await page.getByTestId("account-menu-trigger").click();
+          await page.getByTestId("menu-settings").click();
+          await page.getByTestId("settings-tili").click();
+          await page.getByTestId("passkey-add").hover();
+          await expect(page.getByTestId("explain-card")).toHaveAttribute(
+            "data-card",
+            "PK02",
+          );
+          let starts = 0;
+          page.on("request", (r) => {
+            if (r.url().endsWith("/auth/passkeys/add/begin")) starts++;
+          });
+          await page.getByTestId("passkey-add").click();
+          await expect(page.getByTestId("passkey-row")).toHaveCount(1);
+          expect(starts).toBe(0);
+          if (process.env.OH_VISUAL_CAPTURE === "1")
+            await snapshot(
+              page,
+              `/var/tmp/agent-keep/local-sign-in-6/explain-${locale}-${theme}-${width}`,
+              { labOrigin: host },
+            );
+        });
+      }
+  });

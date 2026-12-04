@@ -53,6 +53,7 @@ export function PiOnboarding({
   onLogin,
   onLogout,
   onBack,
+  backLabel,
   onReturn,
   forceSignIn = false,
   notice,
@@ -65,6 +66,7 @@ export function PiOnboarding({
   onLogin: () => void;
   onLogout: () => Promise<void>;
   onBack?: () => void;
+  backLabel?: string;
   /** A sign-in opened from another view goes back there instead. */
   onReturn?: () => void;
   forceSignIn?: boolean;
@@ -447,7 +449,7 @@ export function PiOnboarding({
             <Button
               data-testid="pi-back-to-repositories"
               size="row"
-              label={t.backToRepos}
+              label={backLabel ?? t.backToRepos}
               variant="quiet"
               onPress={onBack}
             />

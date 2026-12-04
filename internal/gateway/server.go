@@ -254,6 +254,10 @@ func (s *Server) ui(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, candidate)
 		return
 	}
+	if r.URL.Path == "/setup" && s.auth != nil && !s.auth.githubSignIn() {
+		s.index(w, r)
+		return
+	}
 	if !knownUIRoute(r.URL.Path) {
 		http.NotFound(w, r)
 		return

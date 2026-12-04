@@ -21,12 +21,14 @@ import { ViewLinkAdministration } from "./ViewLinkSettings";
 
 // This view never receives another user's daemon route, files or credentials.
 export function ServerAdministration({
+  githubSignIn,
   csrf,
   section = "palvelin",
   version,
   commit,
 }: {
   csrf?: string;
+  githubSignIn?: boolean;
   section?: "palvelin" | "kayttajat" | "levy";
   version?: string;
   commit?: string;
@@ -37,7 +39,7 @@ export function ServerAdministration({
     return (
       <ServerSection>
         <SectionLead>{t.accessLead}</SectionLead>
-        <ServerAccessSettings csrf={csrf}>
+        <ServerAccessSettings csrf={csrf} githubSignIn={githubSignIn}>
           <ViewLinkAdministration csrf={csrf} />
         </ServerAccessSettings>
       </ServerSection>

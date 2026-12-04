@@ -68,10 +68,14 @@ export interface AccountProfile {
   email: string;
   avatar_url: string;
 }
-export async function accountSession(
-  signal?: AbortSignal,
-): Promise<
-  { csrf: string; webIdentityId: string; profile: AccountProfile } | "login"
+export async function accountSession(signal?: AbortSignal): Promise<
+  | {
+      csrf: string;
+      webIdentityId: string;
+      profile: AccountProfile;
+      provider: "github" | "local";
+    }
+  | "login"
 > {
   const session = await fetch("/auth/session", {
     credentials: "same-origin",
@@ -90,7 +94,7 @@ export async function accountSession(
     !("schema_version" in value) ||
     value.schema_version !== 1 ||
     !("provider" in value) ||
-    value.provider !== "github" ||
+    (value.provider !== "github" && value.provider !== "local") ||
     !("csrf" in value) ||
     typeof value.csrf !== "string" ||
     !/^[A-Za-z0-9_-]{43}$/.test(value.csrf) ||
@@ -118,6 +122,7 @@ export async function accountSession(
     throw new Error("invalid session");
   return {
     csrf: value.csrf,
+    provider: value.provider,
     webIdentityId: value.web_identity_id,
     profile: value.profile as AccountProfile,
   };

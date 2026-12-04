@@ -1853,6 +1853,37 @@ const fi = {
       name: "Pääagentti · tehtävä",
       lead: "Tehtävä, jonka pääagentti antoi workerille, sanatarkasti.",
     },
+    PK01: {
+      name: "Kirjautuminen",
+      lead: "Pääsyavaimet, joilla kirjaudut tähän palvelimeen.",
+      know: "Tämä istunto -merkki kertoo, millä avaimella nykyinen kirjautuminen tehtiin.",
+    },
+    PK02: {
+      name: "Lisää pääsyavain",
+      lead: "Avaa selaimen ikkunan, jossa valitset uuden avaimen tallennuspaikan.",
+      know: "Tarvittaessa vahvistat ensin nykyisellä pääsyavaimella.",
+    },
+    PK03: {
+      name: "Nimeä uudelleen",
+      lead: "Anna avaimelle nimi, josta tunnistat sen listassa.",
+      know: "Nimi ei muuta avaimen toimintaa.",
+    },
+    PK04: {
+      name: "Poista pääsyavain",
+      lead: "Avaa poistokysymyksen tämän avaimen alle.",
+      know: "Poisto kirjaa sillä kirjautuneet selaimet ulos, myös tämän, jos se käytti samaa avainta.",
+      grey: "Viimeistä avainta ei voi poistaa. Laitelinkillä kirjautuminen ei riitä poistoon.",
+    },
+    PK05: {
+      name: "Vahvista muutos",
+      lead: "Tallentaa valitsemasi muutoksen pääsyavaimiin.",
+      know: "Poistettu avain ei enää kelpaa kirjautumiseen.",
+    },
+    PK06: {
+      name: "Kirjaudu pääsyavaimella",
+      lead: "Avaa selaimen oman pääsyavainikkunan.",
+      know: "Voit käyttää myös toisessa laitteessa olevaa avainta selaimen tarjoamalla tavalla.",
+    },
     M01: {
       name: "Hae asetuksista",
       lead: "Löytää asetuksen nimellä tai sen kuvauksen sanalla, kaikilta sivuilta kerralla.",
@@ -4210,6 +4241,37 @@ export const explainModeText = catalog(
       W05: {
         name: "Main agent · task",
         lead: "The task the main agent gave the worker, word for word.",
+      },
+      PK01: {
+        name: "Sign-in",
+        lead: "The passkeys you use to sign in to this server.",
+        know: "The this session mark identifies the key used for the current sign-in.",
+      },
+      PK02: {
+        name: "Add a passkey",
+        lead: "Opens the browser window where you choose where to save the key.",
+        know: "You may need to confirm with an existing passkey first.",
+      },
+      PK03: {
+        name: "Rename",
+        lead: "Give the key a name you can identify in the list.",
+        know: "The name does not change how the key works.",
+      },
+      PK04: {
+        name: "Remove a passkey",
+        lead: "Opens a removal question below this key.",
+        know: "Removal signs out browsers that used it, including this one if it used the same key.",
+        grey: "You cannot remove your last key. A device-link session cannot remove keys.",
+      },
+      PK05: {
+        name: "Confirm change",
+        lead: "Saves the change you chose for your passkeys.",
+        know: "A removed key can no longer sign in.",
+      },
+      PK06: {
+        name: "Sign in with a passkey",
+        lead: "Opens the browser’s own passkey window.",
+        know: "You can also use a key on another device through the browser’s choices.",
       },
       M01: {
         name: "Search settings",

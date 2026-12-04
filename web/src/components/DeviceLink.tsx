@@ -204,7 +204,11 @@ export function SessionList({
               )}
             </span>
             <span className="s-desc">
-              {s.method === "github" ? txt.viaGitHub : txt.viaQr}{" "}
+              {s.method === "github"
+                ? txt.viaGitHub
+                : s.method === "passkey"
+                  ? txt.viaPasskey
+                  : txt.viaQr}{" "}
               {signedInAt(s.created_at)}
             </span>
           </span>

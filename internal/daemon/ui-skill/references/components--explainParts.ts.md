@@ -856,6 +856,24 @@ export const parts: Record<CardId, Part> = {
   },
   UA01: { kind: "panel", sel: ".sa-row-head", opens: true },
   UA02: { kind: "once", sel: ".sa-remove", opens: true },
+  PK01: {
+    kind: "info",
+    sel: '[data-testid="passkey-settings"], [data-testid="local-sign-in"]',
+  },
+  PK02: {
+    kind: "once",
+    sel: '[data-testid="passkey-add"], [data-testid="create-passkey"]',
+  },
+  PK03: { kind: "panel", sel: '[data-testid="passkey-rename"]', opens: true },
+  PK04: { kind: "panel", sel: '[data-testid="passkey-revoke"]', opens: true },
+  PK05: {
+    kind: "once",
+    sel: '[data-testid="passkey-confirm-go"], [data-testid="recovery-finish"], [data-testid="recovery-keep"]',
+  },
+  PK06: {
+    kind: "once",
+    sel: '[data-testid="passkey-sign-in"], [data-testid="passkey-link-sign-in"]',
+  },
   MP01: { kind: "panel", sel: '[data-testid="people-band-open"]', opens: true },
   MP02: {
     kind: "panel",
@@ -888,6 +906,9 @@ export const parts: Record<CardId, Part> = {
  * workspace, send a wish to a model). In the mode they wait,
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
+  "PK02",
+  "PK05",
+  "PK06",
   "SR03",
   "SR04",
   "SR12",

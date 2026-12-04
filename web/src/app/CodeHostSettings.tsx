@@ -315,6 +315,7 @@ function GitHubWorkflowRow({
 }
 
 export function CodeHostSettings({
+  githubSignIn = true,
   identity,
   csrf,
   nativeState,
@@ -326,6 +327,7 @@ export function CodeHostSettings({
   workspaces,
   onNewWorkspace,
 }: {
+  githubSignIn?: boolean;
   /** The signed-in person, whose preferences hold the workflow opt-in. */
   identity?: string;
   csrf?: string;
@@ -428,105 +430,109 @@ export function CodeHostSettings({
   return (
     <div className="s-stack">
       <p className="s-intro">{txt.intro}</p>
-      <Surface pad="none" divided className="s-card">
-        <div
-          className="s-row s-marked"
-          data-settings-row="github"
-          tabIndex={-1}
-        >
-          <LetterMark mark="GH" tone={0} />
-          <div className="s-lbl">
-            <strong>GitHub</strong>
-            <span
-              className={`s-desc${nativeState === "expired" ? " s-bad" : ""}`}
-            >
-              {nativeState === "connected"
-                ? nativeLogin && txt.signedInAs(nativeLogin)
-                : state.description}
-            </span>
-          </div>
+      {githubSignIn && (
+        <Surface pad="none" divided className="s-card">
           <div
-            className="s-val"
-            data-testid="github-native-state"
-            data-state={nativeState ?? "unknown"}
-            data-reason={nativeState === "unknown" ? nativeReason : undefined}
+            className="s-row s-marked"
+            data-settings-row="github"
+            tabIndex={-1}
           >
-            <StatusMark
-              label={state.label}
-              kind={
-                nativeState === "connected"
-                  ? "success"
-                  : nativeState === "expired"
-                    ? "error"
-                    : "unknown"
-              }
-              tone={
-                nativeState === "connected"
-                  ? "success"
-                  : nativeState === "expired"
-                    ? "danger"
-                    : "warning"
-              }
-            />
-            {/* Every GitHub sign-in hands its token to the person's gh, so
+            <LetterMark mark="GH" tone={0} />
+            <div className="s-lbl">
+              <strong>GitHub</strong>
+              <span
+                className={`s-desc${nativeState === "expired" ? " s-bad" : ""}`}
+              >
+                {nativeState === "connected"
+                  ? nativeLogin && txt.signedInAs(nativeLogin)
+                  : state.description}
+              </span>
+            </div>
+            <div
+              className="s-val"
+              data-testid="github-native-state"
+              data-state={nativeState ?? "unknown"}
+              data-reason={nativeState === "unknown" ? nativeReason : undefined}
+            >
+              <StatusMark
+                label={state.label}
+                kind={
+                  nativeState === "connected"
+                    ? "success"
+                    : nativeState === "expired"
+                      ? "error"
+                      : "unknown"
+                }
+                tone={
+                  nativeState === "connected"
+                    ? "success"
+                    : nativeState === "expired"
+                      ? "danger"
+                      : "warning"
+                }
+              />
+              {/* Every GitHub sign-in hands its token to the person's gh, so
                 the same sign-in also connects a missing login. A working
                 login is replaced only by this explicit reconnect, for
                 example to swap an expiring token for a lasting one. */}
-            {(nativeState === "expired" || nativeState === "disconnected") &&
-              onReconnect && (
-                <Button
-                  size="row"
-                  variant="primary"
-                  data-testid="github-reconnect"
-                  label={
-                    nativeState === "disconnected" ? txt.connect : txt.reconnect
-                  }
-                  onPress={() => onReconnect()}
-                />
-              )}
-          </div>
-          {disconnectNotice && (
-            <p className="s-editor" role="status">
-              {txt.disconnectedNotice}
-            </p>
-          )}
-        </div>
-        {connected && (
-          <GitHubWorkflowRow
-            identity={identity}
-            csrf={csrf}
-            scopes={nativeScopes ?? null}
-            onReconnect={onReconnect}
-          />
-        )}
-        {nativeState === "connected" && (
-          <div className="s-row" data-testid="github-footer">
-            <ScopeChips scopes={nativeScopes ?? null} />
-            <div className="s-val">
-              {onReconnect && (
-                <Button
-                  size="row"
-                  variant="quiet"
-                  data-testid="github-reconnect"
-                  label={txt.reconnect}
-                  onPress={() => onReconnect()}
-                />
-              )}
-              {csrf && (
-                <NativeDisconnect
-                  key={identity}
-                  identity={identity}
-                  csrf={csrf}
-                  onDisconnected={() => {
-                    setDisconnectNotice(true);
-                    onDisconnect?.();
-                  }}
-                />
-              )}
+              {(nativeState === "expired" || nativeState === "disconnected") &&
+                onReconnect && (
+                  <Button
+                    size="row"
+                    variant="primary"
+                    data-testid="github-reconnect"
+                    label={
+                      nativeState === "disconnected"
+                        ? txt.connect
+                        : txt.reconnect
+                    }
+                    onPress={() => onReconnect()}
+                  />
+                )}
             </div>
+            {disconnectNotice && (
+              <p className="s-editor" role="status">
+                {txt.disconnectedNotice}
+              </p>
+            )}
           </div>
-        )}
-      </Surface>
+          {connected && (
+            <GitHubWorkflowRow
+              identity={identity}
+              csrf={csrf}
+              scopes={nativeScopes ?? null}
+              onReconnect={onReconnect}
+            />
+          )}
+          {nativeState === "connected" && (
+            <div className="s-row" data-testid="github-footer">
+              <ScopeChips scopes={nativeScopes ?? null} />
+              <div className="s-val">
+                {onReconnect && (
+                  <Button
+                    size="row"
+                    variant="quiet"
+                    data-testid="github-reconnect"
+                    label={txt.reconnect}
+                    onPress={() => onReconnect()}
+                  />
+                )}
+                {csrf && (
+                  <NativeDisconnect
+                    key={identity}
+                    identity={identity}
+                    csrf={csrf}
+                    onDisconnected={() => {
+                      setDisconnectNotice(true);
+                      onDisconnect?.();
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+          )}
+        </Surface>
+      )}
       {/* Gitea's and GitLab's own rows carry their row ids. */}
       <div className="s-gitea">
         <IntegrationsSettings

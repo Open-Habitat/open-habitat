@@ -82,6 +82,7 @@ export function GitHubOnboarding({
   preferredName,
   preferredEmail,
   skipChooser = false,
+  localSignIn = false,
   forceSignIn = false,
   onReturn,
   clones,
@@ -99,6 +100,7 @@ export function GitHubOnboarding({
   preferredName?: string;
   preferredEmail?: string;
   skipChooser?: boolean;
+  localSignIn?: boolean;
   forceSignIn?: boolean;
   onLogin: () => void;
   onLogout: () => Promise<void>;
@@ -303,7 +305,9 @@ export function GitHubOnboarding({
         if (bound.current === csrf) {
           setStep((old) =>
             old === "loading"
-              ? skipChooser || sessionStorage.getItem(marker) === key.current
+              ? skipChooser ||
+                localSignIn ||
+                sessionStorage.getItem(marker) === key.current
                 ? afterRepos()
                 : "github"
               : old,
@@ -346,7 +350,11 @@ export function GitHubOnboarding({
               // An unreadable catalog leaves Google to Settings.
               if (current(n)) setIntegrations(null);
             });
-        if (skipChooser || sessionStorage.getItem(marker) === digest) {
+        if (
+          skipChooser ||
+          localSignIn ||
+          sessionStorage.getItem(marker) === digest
+        ) {
           setStep(afterRepos());
           return;
         }
@@ -387,6 +395,7 @@ export function GitHubOnboarding({
     reset,
     current,
     skipChooser,
+    localSignIn,
     clones,
     afterRepos,
   ]);
@@ -444,7 +453,7 @@ export function GitHubOnboarding({
     });
   };
   const backToPicker = () => {
-    if (!bound.current) return;
+    if (!bound.current || localSignIn) return;
     // Pi unmounts and cancels its reads. Do not cancel an active device attempt
     // or repeat any previous checkout. The marker remains session-bound.
     setSelected([]);
@@ -634,8 +643,9 @@ export function GitHubOnboarding({
     };
   });
   const route: OnboardingRouteStep[] = [
-    { id: "github", note: txt.signedIn },
-    ...(site && !hasRepositoryStep(site.repositories.mode, imports.length)
+    { id: localSignIn ? "passkey" : "github", note: txt.signedIn },
+    ...(localSignIn ||
+    (site && !hasRepositoryStep(site.repositories.mode, imports.length))
       ? []
       : [
           {
@@ -745,7 +755,17 @@ export function GitHubOnboarding({
         onUsable={finish}
         onLogin={onLogin}
         onLogout={onLogout}
-        onBack={backToPicker}
+        onBack={
+          localSignIn
+            ? integrationSteps.length
+              ? () => {
+                  pass(integrationSteps.slice(0, -1).map((i) => i.provider));
+                  setStep("integrations");
+                }
+              : undefined
+            : backToPicker
+        }
+        backLabel={localSignIn ? txt.back : undefined}
         onReturn={onReturn}
       />
     ) : step === "identity" ? (
@@ -793,13 +813,21 @@ export function GitHubOnboarding({
                 ? txt.backToRepos
                 : txt.back
             }
-            onBack={() => {
-              // One step back: the previous integration, or the repositories.
-              const at = integrationSteps.indexOf(nextIntegration);
-              if (at === 0) backToPicker();
-              else
-                pass(integrationSteps.slice(0, at - 1).map((i) => i.provider));
-            }}
+            onBack={
+              localSignIn && integrationSteps[0] === nextIntegration
+                ? undefined
+                : () => {
+                    // One step back: the previous integration, or the repositories.
+                    const at = integrationSteps.indexOf(nextIntegration);
+                    if (at === 0) backToPicker();
+                    else
+                      pass(
+                        integrationSteps
+                          .slice(0, at - 1)
+                          .map((i) => i.provider),
+                      );
+                  }
+            }
             onContinue={() => pass([...passed, nextIntegration.provider])}
           />
         ) : (

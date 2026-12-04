@@ -13,6 +13,7 @@ import {
   watchConversationLinks,
 } from "./app/conversationLink";
 import { LinkPage, takeLinkToken } from "./app/LinkPage";
+import { SetupEntry, takeSetupSecret } from "./app/LocalSignIn";
 import { OfferOpenPage } from "./app/OfferOpenPage";
 import { store } from "./app/store";
 import { atViewEntry, ViewOpenPage } from "./app/ViewOpenPage";
@@ -25,7 +26,10 @@ takeConversationLink();
 watchConversationLinks();
 const viewTab = window.location.pathname === "/view" || atViewEntry();
 const offerTab = window.location.pathname === "/offer";
-const standalone = window.location.pathname === "/link" || viewTab || offerTab;
+const setupTab = window.location.pathname === "/setup";
+const setupSecret = setupTab ? takeSetupSecret() : "";
+const standalone =
+  setupTab || window.location.pathname === "/link" || viewTab || offerTab;
 const router = standalone
   ? undefined
   : createBrowserRouter([
@@ -49,7 +53,9 @@ if (!root) throw new Error("missing #root application mount");
 ReactDOM.createRoot(root).render(
   <React.StrictMode>
     <AppErrorBoundary>
-      {window.location.pathname === "/link" ? (
+      {setupTab ? (
+        <SetupEntry secret={setupSecret} />
+      ) : window.location.pathname === "/link" ? (
         <LinkPage token={takeLinkToken()} />
       ) : viewTab ? (
         <ViewOpenPage />

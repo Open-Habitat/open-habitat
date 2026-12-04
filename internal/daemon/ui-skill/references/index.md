@@ -169,6 +169,7 @@ A label alone does not establish that a control is available to this person.
 - [text/landing.ts](text--landing.ts.md)
 - [text/languageSettings.ts](text--languageSettings.ts.md)
 - [text/largeContent.ts](text--largeContent.ts.md)
+- [text/localSignIn.tsx](text--localSignIn.tsx.md)
 - [text/markdownRenderer.ts](text--markdownRenderer.ts.md)
 - [text/microsoftLevels.tsx](text--microsoftLevels.tsx.md)
 - [text/microsoftOrganisations.ts](text--microsoftOrganisations.ts.md)

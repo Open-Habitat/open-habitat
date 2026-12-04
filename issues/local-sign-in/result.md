@@ -2,7 +2,7 @@
 
 ## Yhteenveto ylläpitäjälle
 
-1. Suunnitelma on [ADR 0041](../../docs/decisions/adr-0041-local-sign-in.md). Toteutus etenee seitsemässä viipaleessa. Viipaleet 1–5 on tehty: tunnistemuodot, ensikirjautuminen ilman GitHub-tokenia, kirjautumistavan valinta, brokerin kirjautumislupa ja `host sign-in-link`, sekä gatewayn pääsyavaimet. Palvelin osaa nyt perustaa omistajan rootin linkistä, kirjata sisään pääsyavaimella ja palauttaa tilin, mutta selaimessa ei vielä näy mitään, koska sivut tulevat viipaleessa 6.
+1. Suunnitelma on [ADR 0041](../../docs/decisions/adr-0041-local-sign-in.md). Toteutus etenee seitsemässä viipaleessa. Viipaleet 1–6 on tehty: tunnistemuodot, ensikirjautuminen ilman GitHub-tokenia, kirjautumistavan valinta, brokerin kirjautumislupa ja `host sign-in-link`, gatewayn pääsyavaimet sekä selaimen kirjautuminen ja avainhallinta. Omistaja voi avata rootin linkin, tarkistaa esitäytetyt tiedot ja luoda yhden pääsyavaimen päästäkseen Habitatiin ilman GitHubia. Oikean asennuksen ja autentikaattorin kokonaiskoe kuuluu vielä viipaleeseen 7.
 2. Henkilö voi olla `local:<id>` GitHub-tunnisteen rinnalla. Id on satunnainen eikä kerro henkilöstä mitään. Nimi näkyy muille näyttönimenä.
 3. Pääsyavaimet tarkistaa gateway kirjastolla `go-webauthn/webauthn`. Se on uusi iso riippuvuus, joten päätös on sinun.
 4. Palvelin tallentaa vain julkiset avaimet, joten niiden vuoto ei päästä ketään sisään.
@@ -297,3 +297,38 @@ Left as it is:
 - Recovery does not restore the owner's role. If the administration record is lost, root grants it with `admin role update`.
 
 **Not run:** the web checks, since the worktree has no web dependencies installed and the only change under `web/` is the regenerated contract file, which `scripts/check-generated.sh` covers; the browser suite and the VM scenarios, which belong to slices 6 and 7; a real browser or authenticator, since the tests drive the routes with a synthetic one. The whole Go area ran once after the dependency change; the gateway, CLI, subject, diagnostic and host packages, the contracts area and the generated check ran again on the final code.
+
+## Slice 6: browser setup, sign-in and passkey settings
+
+The production browser now uses the slice-5 routes. First setup stays one page: root creates one link; its holder confirms the suggested account and display name, changes an occupied account name when needed, creates one passkey and enters Habitat. It adds no recovery choices, key-management step or GitHub step. Recovery appears only for a recovery grant; key management lives in Settings › Sign-in. The accepted prototypes are unchanged.
+
+What landed:
+
+- `/setup` serves the application shell only on local sites. The fragment secret is removed from the address immediately and held only in the mounted flow. Setup checks the suggested name with the broker and offers its free alternatives; it never claims an existing account.
+- The signed-out page reads the site's source before offering either passkeys or the existing GitHub sign-in. An unavailable or malformed source never falls back to GitHub. The local session reader accepts the existing local contract, and local onboarding skips GitHub profile and repository selection.
+- WebAuthn uses the browser's native ceremony, bounded schema-validated replies and whitelisted credential fields. Setup finishes directly after creation. Interrupted ceremonies are retryable; expired or used links explain that root must make a new link. A failed recovery finish starts a fresh ceremony rather than reusing its consumed answer.
+- Settings lists, adds, renames and revokes keys. Recent verification is checked by the gateway and shown in-card when required. Device-link sessions cannot add or revoke; the last key cannot be removed. Removing the current key signs out and explains that Habitat cannot erase the password manager's copy. Device-session labels distinguish passkeys from device links.
+- Finnish and English copy, narrow layouts and Explain cards use the existing design system. Local sites do not offer the unavailable GitHub connection or GitHub admission controls; existing GitHub flows remain.
+
+### Decisions for later review (slice 6)
+
+- **First setup has one primary action, not a wizard.** The suggested account also prefills the display name so the person edits it only if desired. With no root-provided suggestion, a name must be entered. A collision still needs a free account choice; it never silently adopts the SSH account. No new setup endpoint or authority is added.
+- **The successful setup redirects into the ordinary app.** Existing AI/integration onboarding may still be necessary when the installation supplies no usable AI configuration; this slice adds no new onboarding steps. Recovery and passkey settings are not inserted into that path.
+- **A local conversation-link login uses the existing draft preservation and restore route.** Reloading its original `/new/` path would lose the draft startup had already taken out of the fragment.
+- **The browser fixture uses the real gateway and WebAuthn with a synthetic broker and daemon.** Its deterministic initial user handle binds only that fixture's synthetic owner. This proves browser/gateway behavior, not root account creation or separate Unix-user isolation.
+
+### Review and evidence (slice 6)
+
+Critical-risk independent review: finder `gpt-6-astra`, verifier `gpt-6.1-sol`, followed by `/assess-findings`. The first Claude invocation failed without output; the independent fallback completed. All three findings were confirmed and fixed: recovery reused a consumed ceremony, local onboarding's Back could enter GitHub repositories, and local sign-in could lose a conversation-link draft. The verifier traced the repaired paths and found none of those defects remaining. Assessment: three FIX, none dropped or deferred; no follow-up issue was needed.
+
+Focused evidence:
+
+- `test-focused.sh --area web`: formatting, types, 285 test files / 2451 tests after source-branch integration.
+- `test-focused.sh --area go --go-package ./internal/gateway`: passed, including the local-only setup shell.
+- Browser selection: `local-sign-in`, `account-settings`, `pi-onboarding-host`, `conversation-links` and `server-access`: 49 cases passed. The local spec also passed three repetitions with two workers and reply jitter (39 cases). Integration preserves main's new error boundary around setup; both `lab-phone-render-loop` cases also passed.
+- Local journeys use Chromium virtual authenticators: occupied name, setup with the suggested display name, second browser, canceled assertion and retry, add/rename/revoke, old-session invalidation, last-key guard, stale verification, device-link restrictions, used/expired links, recovery retry and conversation draft preservation.
+- Setup and settings axe checks cover Finnish/English, light/dark and widths 1440/390: eight variants. Synthetic captures were inspected at both widths; Explain cards fit and clicking the add control in Explain mode starts no ceremony. Captures and raw logs are private worker evidence, not public attachments.
+
+The initial test runs exposed a missing wait for sign-in before navigation and a mobile Explain-test navigation mistake; both test races were fixed before the passing runs. Configured-integration backward navigation was checked from source, not a separate browser journey. No whole browser suite, clean gate, deployment or VM qualification was run.
+
+**Remaining first-login proof:** the synthetic browser journey enters Habitat without GitHub, but this slice does not test a real root-minted link through account creation on an installed local site with a physical or synced authenticator. That is slice 7, together with operator/upgrade evidence. `local-sign-in` remains in progress; slice 7 was not started.

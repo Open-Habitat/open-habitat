@@ -2,6 +2,7 @@ import { catalog } from "../i18n";
 
 const fi = {
   repositories: "Repot",
+  passkey: "Pääsyavain",
   ai: "AI-tili",
   instructions: "Ohjeet agentille",
   steps: "Käyttöönoton vaiheet",
@@ -15,6 +16,7 @@ const fi = {
 
 export const onboardingFrameText = catalog(fi, {
   repositories: "Repositories",
+  passkey: "Passkey",
   ai: "AI account",
   instructions: "Agent instructions",
   steps: "Getting started",

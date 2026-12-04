@@ -20,7 +20,7 @@ const validList = part("sessionList");
 
 export type BrowserSession = {
   id: string;
-  method: "github" | "link";
+  method: "github" | "passkey" | "link";
   device: string;
   device_kind: "phone" | "computer";
   created_at: string;

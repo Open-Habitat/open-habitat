@@ -53,6 +53,7 @@ import { IntegrationsSettings } from "../app/IntegrationsSettings";
 import type { ProviderId } from "../app/integrations";
 import { LanguageSettings } from "../app/LanguageSettings";
 import { OnboardingAdministration } from "../app/OnboardingAdministration";
+import { PasskeySettings } from "../app/PasskeySettings";
 import { PersonalStorage } from "../app/PersonalStorage";
 import {
   modelsLine,
@@ -487,6 +488,7 @@ function typedInto(target: EventTarget | null) {
 }
 
 export function AccountSettings({
+  signInProvider,
   editorIdentity,
   profile,
   name,
@@ -510,6 +512,7 @@ export function AccountSettings({
   onNewWorkspace,
   onAskAgent,
 }: {
+  signInProvider?: "github" | "local";
   editorIdentity?: string;
   profile?: AccountProfile;
   name?: string;
@@ -540,7 +543,7 @@ export function AccountSettings({
   workspaces?: readonly Workspace[];
   onNewWorkspace?: () => void;
   /** Opens a new conversation in the workspace with text in its field,
-   * unsent: Storage's clean-up request. */
+   * unsent: Storage's clean-up request and the note conversation. */
   onAskAgent?: (workspaceId: string, text: string) => boolean;
 }) {
   const theme = useThemeChoice();
@@ -1045,13 +1048,17 @@ export function AccountSettings({
             <GitIdentity csrf={csrf} />
           </Surface>
         )}
+        {section === "tili" && signInProvider === "local" && csrf && (
+          <PasskeySettings key={csrf} csrf={csrf} />
+        )}
         {section === "tili" && (
           <>
             <h3 className="s-h3">{t.agentInstructions}</h3>
             <Surface pad="none" divided className="s-card">
               <AgentInstructionsSettings
                 csrf={csrf}
-                name={person?.name ?? ""}
+                workspaces={workspaces}
+                onAskAgent={onAskAgent}
               />
             </Surface>
           </>
@@ -1177,6 +1184,7 @@ export function AccountSettings({
         )}
         {section === "koodipalvelut" && (
           <CodeHostSettings
+            githubSignIn={signInProvider !== "local"}
             identity={editorIdentity}
             csrf={csrf}
             nativeState={nativeState}
@@ -1261,6 +1269,7 @@ export function AccountSettings({
             <SpeechKeyAdministration csrf={csrf} />
           ) : admin ? (
             <ServerAdministration
+              githubSignIn={signInProvider !== "local"}
               csrf={csrf}
               section={section as "palvelin" | "kayttajat" | "levy"}
               version={release.version}

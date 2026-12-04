@@ -1367,6 +1367,7 @@ function TeamLine({
 }
 
 export function ServerAccess({
+  githubSignIn = true,
   view,
   pending = {},
   problem,
@@ -1386,6 +1387,7 @@ export function ServerAccess({
   teamPending = {},
   children,
 }: {
+  githubSignIn?: boolean;
   view: AccessView;
   pending?: Record<string, PendingChange>;
   /** A definite refusal of the last change, shown on its row. */
@@ -1457,7 +1459,7 @@ export function ServerAccess({
   // Reasons are worth a chip once more than one kind can exist.
   const reasons = view.teams.length > 0 || rows.some((r) => r.team_state);
   const leavers = rows.filter((r) => leaver(r) && !r.pending);
-  const canAllow = !open && canWrite && view.runtime_admission;
+  const canAllow = githubSignIn && !open && canWrite && view.runtime_admission;
   const restore = (x: Row) =>
     void onAdd(
       { id: x.id, login: x.login_hint ?? "", name: x.name ?? "" },
@@ -1512,45 +1514,46 @@ export function ServerAccess({
             ))}
           </div>
         )}
-        {open ? (
-          <p
-            className="s-row sa-open"
-            data-testid="access-open"
-            data-settings-row="access-add"
-            tabIndex={-1}
-          >
-            <Icon name="info" />
-            {txt.open}
-          </p>
-        ) : (
-          <div className="s-row" data-settings-row="access-add" tabIndex={-1}>
-            <AddLogin
-              rows={rows}
-              teams={view.teams}
-              disabled={!canWrite || !view.runtime_admission}
-              reason={addReason}
-              lookup={lookup}
-              onAdd={onAdd}
-              onAddTeam={onAddTeam}
-            />
-            {view.teams.map((t) => (
-              <TeamLine
-                key={`${t.org_id}/${t.slug}`}
-                team={t}
-                members={
-                  rows.filter(
-                    (r) =>
-                      r.team_state === "member" &&
-                      r.teams?.includes(`${t.org}/${t.slug}`),
-                  ).length
-                }
-                busy={teamPending[`${t.org_id}/${t.slug}`]}
-                locked={!canWrite || !onRemoveTeam}
-                onDetach={() => setDetaching(t)}
+        {githubSignIn &&
+          (open ? (
+            <p
+              className="s-row sa-open"
+              data-testid="access-open"
+              data-settings-row="access-add"
+              tabIndex={-1}
+            >
+              <Icon name="info" />
+              {txt.open}
+            </p>
+          ) : (
+            <div className="s-row" data-settings-row="access-add" tabIndex={-1}>
+              <AddLogin
+                rows={rows}
+                teams={view.teams}
+                disabled={!canWrite || !view.runtime_admission}
+                reason={addReason}
+                lookup={lookup}
+                onAdd={onAdd}
+                onAddTeam={onAddTeam}
               />
-            ))}
-          </div>
-        )}
+              {view.teams.map((t) => (
+                <TeamLine
+                  key={`${t.org_id}/${t.slug}`}
+                  team={t}
+                  members={
+                    rows.filter(
+                      (r) =>
+                        r.team_state === "member" &&
+                        r.teams?.includes(`${t.org}/${t.slug}`),
+                    ).length
+                  }
+                  busy={teamPending[`${t.org_id}/${t.slug}`]}
+                  locked={!canWrite || !onRemoveTeam}
+                  onDetach={() => setDetaching(t)}
+                />
+              ))}
+            </div>
+          ))}
         {children}
       </SectionCard>
       <SectionSubhead

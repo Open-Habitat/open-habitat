@@ -86,6 +86,7 @@ export const mutationClasses = {
   "git.identity": "confirmed",
   "account.profile": "confirmed",
   "account.logout": "confirmed",
+  "account.passkeys": "confirmed",
   "server.administration": "confirmed",
   "server.storage": "confirmed",
   "server.live_limits": "confirmed",

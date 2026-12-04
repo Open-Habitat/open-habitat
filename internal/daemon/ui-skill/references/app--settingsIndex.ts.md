@@ -81,6 +81,13 @@ export const settingsSections = [
         desc: "Commitien tekijä. Tallentuu globaaliin ~/.gitconfig-tiedostoon.",
       },
       {
+        id: "sign-in",
+        label: "Kirjautuminen",
+        kw: ["pääsyavain", "passkey", "kirjautuminen", "sign-in"],
+        desc: "Nimeä ja poista pääsyavaimia tai lisää uusi.",
+        when: "local-sign-in",
+      },
+      {
         id: "instructions",
         label: "Ohjeet agentille",
         kw: [

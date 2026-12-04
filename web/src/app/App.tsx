@@ -34,7 +34,7 @@ import {
 import { ExplainMode } from "../components/ExplainMode";
 import { HomeWorkspaces } from "../components/HomeWorkspaces";
 import { Landing } from "../components/Landing";
-import { LoginCard, LoginErrorNotice } from "../components/LoginCard";
+import { LoginErrorNotice } from "../components/LoginCard";
 import { refused } from "../components/ModelPicker";
 import { PageNotice } from "../components/PageNotice";
 import type { ReturnConversation } from "../components/ReturnView";
@@ -155,6 +155,7 @@ import {
   turnMarkKey,
   visibilityKey,
 } from "./hostOverlay";
+import { SiteLoginCard } from "./LocalSignIn";
 import { useLanding } from "./landing";
 import { type LandingFailure, useLandingRetry } from "./landingRetry";
 import {
@@ -533,6 +534,7 @@ export function App() {
     }
   }, [route.pathname]);
   const [profile, setProfile] = useState<AccountProfile>();
+  const [signInProvider, setSignInProvider] = useState<"github" | "local">();
   const [profileSkipped, setProfileSkipped] = useState(false);
   const identity = hostSnapshot?.identity.web_identity_id;
   const helperConfirmation = useHelperArchiveConfirmation(csrf);
@@ -644,6 +646,7 @@ export function App() {
     setDaemonSessions([]);
     setCSRF(undefined);
     setProfile(undefined);
+    setSignInProvider(undefined);
     setProfileSkipped(false);
     piChecked.current = false;
   }, []);
@@ -1110,6 +1113,7 @@ export function App() {
           // before this profile can be presented with any retained snapshot.
           setCSRF(session.csrf);
           setProfile(session.profile);
+          setSignInProvider(session.provider);
           return true;
         };
         if (!syntheticDemo && !piChecked.current) {
@@ -2867,6 +2871,7 @@ export function App() {
   }, [noteRequest, snapshot, identity, csrf, defaultStart, phase, route]);
   const settingsView = (
     <AccountSettings
+      signInProvider={signInProvider}
       editorIdentity={identity}
       routeSection={settingsSection(route.pathname)}
       routeRow={route.hash.slice(1) || undefined}
@@ -2909,6 +2914,7 @@ export function App() {
     !syntheticDemo &&
     !!profile &&
     !profileSkipped &&
+    signInProvider !== "local" &&
     (!profile.name || !profile.email);
   const settingsLayer = !!settingsOver && !profileRequired;
   const placeLayer = !!placeOver && !profileRequired;
@@ -2978,6 +2984,7 @@ export function App() {
     ) : phase === "authenticated" &&
       new URLSearchParams(location.search).has("pi_sign_in") ? (
       <GitHubOnboarding
+        localSignIn={signInProvider === "local"}
         preferredName={profile?.name}
         preferredEmail={profile?.email}
         clones={cloneJobs}
@@ -2997,7 +3004,7 @@ export function App() {
         onLogout={logout}
       />
     ) : phase === "authentication_required" ? (
-      <LoginCard
+      <SiteLoginCard
         onLogin={() => {
           if (syntheticDemo) return;
           keepConversationLinkForSignIn(location.pathname);
@@ -3037,6 +3044,7 @@ export function App() {
     ) : !syntheticDemo &&
       profile &&
       !profileSkipped &&
+      signInProvider !== "local" &&
       (!profile.name || !profile.email) ? (
       <AccountProfileOnboarding
         profile={profile}
@@ -3055,6 +3063,7 @@ export function App() {
       settingsView
     ) : phase === "pi_required" ? (
       <GitHubOnboarding
+        localSignIn={signInProvider === "local"}
         preferredName={profile?.name}
         preferredEmail={profile?.email}
         clones={cloneJobs}
@@ -3088,6 +3097,10 @@ export function App() {
         failure={landingFailure}
         retry={{ ...landingRetry, attempting: landingAttempting }}
         onSignIn={() => {
+          if (signInProvider === "local") {
+            requireLogin();
+            return;
+          }
           keepConversationLinkForSignIn(location.pathname);
           window.location.assign(
             `/auth/github/start?return_to=${encodeURIComponent(safeRoute(location.pathname))}`,

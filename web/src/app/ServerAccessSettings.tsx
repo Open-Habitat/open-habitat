@@ -33,9 +33,11 @@ const txt = liveText(serverAccessText);
 // until the reply settles it. An uncertain reply stays uncertain until the
 // administrator reads the list again; nothing is retried.
 export function ServerAccessSettings({
+  githubSignIn,
   csrf,
   children,
 }: {
+  githubSignIn?: boolean;
   csrf?: string;
   /** Further rows of the section's first card. */
   children?: ReactNode;
@@ -203,6 +205,7 @@ export function ServerAccessSettings({
         </SectionCard>
       )}
       <ServerAccess
+        githubSignIn={githubSignIn}
         view={view}
         pending={pending}
         problem={problem}

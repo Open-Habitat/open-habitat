@@ -48,6 +48,7 @@ import { IntegrationsSettings } from "../app/IntegrationsSettings";
 import type { ProviderId } from "../app/integrations";
 import { LanguageSettings } from "../app/LanguageSettings";
 import { OnboardingAdministration } from "../app/OnboardingAdministration";
+import { PasskeySettings } from "../app/PasskeySettings";
 import { PersonalStorage } from "../app/PersonalStorage";
 import {
   modelsLine,
@@ -482,6 +483,7 @@ function typedInto(target: EventTarget | null) {
 }
 
 export function AccountSettings({
+  signInProvider,
   editorIdentity,
   profile,
   name,
@@ -505,6 +507,7 @@ export function AccountSettings({
   onNewWorkspace,
   onAskAgent,
 }: {
+  signInProvider?: "github" | "local";
   editorIdentity?: string;
   profile?: AccountProfile;
   name?: string;
@@ -1040,6 +1043,9 @@ export function AccountSettings({
             <GitIdentity csrf={csrf} />
           </Surface>
         )}
+        {section === "tili" && signInProvider === "local" && csrf && (
+          <PasskeySettings key={csrf} csrf={csrf} />
+        )}
         {section === "tili" && (
           <>
             <h3 className="s-h3">{t.agentInstructions}</h3>
@@ -1173,6 +1179,7 @@ export function AccountSettings({
         )}
         {section === "koodipalvelut" && (
           <CodeHostSettings
+            githubSignIn={signInProvider !== "local"}
             identity={editorIdentity}
             csrf={csrf}
             nativeState={nativeState}
@@ -1257,6 +1264,7 @@ export function AccountSettings({
             <SpeechKeyAdministration csrf={csrf} />
           ) : admin ? (
             <ServerAdministration
+              githubSignIn={signInProvider !== "local"}
               csrf={csrf}
               section={section as "palvelin" | "kayttajat" | "levy"}
               version={release.version}

@@ -9,6 +9,7 @@ import styles from "./OnboardingFrame.module.css";
 /** The route's steps; an integration step is named by its provider. */
 export type OnboardingStepId =
   | "github"
+  | "passkey"
   | "repositories"
   | ProviderId
   | "ai"
@@ -31,13 +32,15 @@ export type OnboardingRouteStep = {
 const label = (id: OnboardingStepId) =>
   id === "github"
     ? "GitHub"
-    : id === "repositories"
-      ? textNow(onboardingFrameText).repositories
-      : id === "ai"
-        ? textNow(onboardingFrameText).ai
-        : id === "instructions"
-          ? textNow(onboardingFrameText).instructions
-          : providerCopy[id].name;
+    : id === "passkey"
+      ? textNow(onboardingFrameText).passkey
+      : id === "repositories"
+        ? textNow(onboardingFrameText).repositories
+        : id === "ai"
+          ? textNow(onboardingFrameText).ai
+          : id === "instructions"
+            ? textNow(onboardingFrameText).instructions
+            : providerCopy[id].name;
 const plainRoute: OnboardingRouteStep[] = [
   { id: "github" },
   { id: "repositories" },

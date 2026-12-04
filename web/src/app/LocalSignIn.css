@@ -1,0 +1,74 @@
+.local-setup-page {
+  padding: var(--ah-s5);
+}
+.local-setup > p {
+  margin: 0;
+}
+.local-sign-in-map {
+  width: min(100%, 38rem);
+  margin: var(--ah-s6) auto;
+}
+.local-setup {
+  display: grid;
+  gap: var(--ah-s4);
+}
+.local-setup h1 {
+  margin-top: 0;
+}
+.local-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s2);
+}
+.local-passkey {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--ah-s2);
+}
+.local-passkey strong {
+  overflow-wrap: anywhere;
+}
+.local-passkey .s-desc {
+  grid-column: 1;
+}
+.local-passkey .local-actions {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-items: center;
+}
+.local-current {
+  display: block;
+  font-size: var(--ah-size-meta);
+  font-weight: normal;
+  color: var(--ah-ink-2);
+}
+.local-confirm.s-row {
+  display: block;
+  background: var(--ah-surface);
+}
+.local-confirm p,
+.local-confirm ol {
+  margin: 0 0 var(--ah-s3);
+}
+.local-confirm .local-actions {
+  margin-top: var(--ah-s3);
+}
+.local-recovery-keys {
+  list-style: none;
+  padding: 0;
+}
+.local-recovery-keys label {
+  display: flex;
+  gap: var(--ah-s3);
+  padding: var(--ah-s3);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .local-passkey {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .local-passkey .local-actions {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}

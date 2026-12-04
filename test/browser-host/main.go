@@ -286,6 +286,10 @@ esac
 		log.Fatal(e)
 	}
 	identities := []gateway.Identity{{Provider: "github", Subject: "42", UID: 1001, Username: "alice", Socket: "/run/open-habitat/users/alice/daemon.sock"}, {Provider: "github", Subject: "43", UID: 1002, Username: "bob", Socket: "/run/open-habitat/users/bob/daemon.sock"}}
+	localSignIn := os.Getenv("BROWSER_HOST_LOCAL_SIGN_IN") == "1"
+	if localSignIn {
+		identities[0] = gateway.Identity{Provider: "local", Subject: fixtureLocalSubject, UID: 1001, Username: "alice-habitat", Socket: "/run/open-habitat/users/alice-habitat/daemon.sock"}
+	}
 	var scenario atomic.Value
 	scenario.Store("ready")
 	var snapshotHeld snapshotHold
@@ -303,6 +307,7 @@ esac
 		}
 	}
 	var clock atomic.Int64
+	var localSeconds atomic.Int64
 	paths := map[string]string{}
 	histories := map[string]string{}
 	peers := map[string]int{}
@@ -449,7 +454,7 @@ esac
 		defer ln.Close()
 		paths[m.Socket] = path
 		peers[path] = m.UID
-		cfg := transport.Config{GatewayUID: uid, UID: uid, Username: u.Username, Home: u.HomeDir, Socket: "/run/open-habitat/users/" + u.Username + "/daemon.sock", Provider: "github", Subject: m.Subject}
+		cfg := transport.Config{GatewayUID: uid, UID: uid, Username: u.Username, Home: u.HomeDir, Socket: "/run/open-habitat/users/" + u.Username + "/daemon.sock", Provider: m.Provider, Subject: m.Subject}
 		discover := func(transport.Config) daemon.Discovery {
 			switch scenario.Load().(string) {
 			case "empty":
@@ -799,6 +804,9 @@ esac
 		edge = newEdgeRelay(ln, ts.Listener.Addr().String())
 		origin = "https://" + ln.Addr().String()
 	}
+	if localSignIn {
+		origin = "https://localhost:" + strconv.Itoa(port)
+	}
 	editorOrigin, viewOrigin := "", ""
 	if editorMode || viewsMode {
 		// Same-site sibling hosts, as the installation's app and editor
@@ -831,6 +839,16 @@ esac
 		log.Fatal(err)
 	}
 	broker := &fixtureBroker{identities: identities, created: map[string]bool{}, access: newFixtureAccess()}
+	var localBroker *localFixtureBroker
+	gatewayBroker := gateway.Broker(broker)
+	now := func() time.Time {
+		return time.Now().Add(time.Duration(clock.Load())*time.Hour + time.Duration(localSeconds.Load())*time.Second)
+	}
+	if localSignIn {
+		localBroker = &localFixtureBroker{fixtureBroker: broker, now: now}
+		gatewayBroker = localBroker
+	}
+	localRandom := &localFixtureRandom{}
 	var currentAuth atomic.Pointer[gateway.Auth]
 	// /fixture/upgrade replaces the served bundle and the gateway's version, as
 	// a release switch does; the main loop reads both only when it restarts.
@@ -841,7 +859,14 @@ esac
 		if n := release.Load(); n > 0 {
 			version += "." + strconv.Itoa(int(n))
 		}
-		auth, err := gateway.NewAuth(gateway.OAuthConfig{ClientID: "fixture", ClientSecret: "fixture", Origin: origin, EditorOrigin: editorOrigin, ViewOrigin: viewOrigin, ViewLinkMaxDays: viewLinkDays, CallbackURL: origin + "/auth/github/callback"}, gateway.AuthOptions{Version: version, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: fixtureProvider, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: broker, AdminFile: adminPath, SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: func() time.Time { return time.Now().Add(time.Duration(clock.Load()) * time.Hour) }, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
+		cfg := gateway.OAuthConfig{ClientID: "fixture", ClientSecret: "fixture", Origin: origin, EditorOrigin: editorOrigin, ViewOrigin: viewOrigin, ViewLinkMaxDays: viewLinkDays, CallbackURL: origin + "/auth/github/callback"}
+		var provider gateway.Provider = fixtureProvider
+		var random io.Reader
+		if localSignIn {
+			cfg.SignIn, cfg.ClientID, cfg.ClientSecret, cfg.CallbackURL = gateway.SignInLocal, "", "", ""
+			provider, random = nil, localRandom
+		}
+		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{Version: version, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", paths[p])
 		}, SnapshotPeerUID: func(c *net.UnixConn) int { return peers[c.RemoteAddr().String()] }})
 		if err != nil {
@@ -858,6 +883,20 @@ esac
 	var edgeHoldHead atomic.Bool
 	delayReply := replyDelayFromEnv()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/fixture/passkey-clock" && localBroker != nil {
+			seconds, err := strconv.ParseInt(r.URL.Query().Get("seconds"), 10, 64)
+			if err != nil || seconds < 0 || seconds > 7200 {
+				http.Error(w, "invalid clock advance", 400)
+				return
+			}
+			localSeconds.Add(seconds)
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if r.URL.Path == "/fixture/sign-in-link" && localBroker != nil {
+			localBroker.mint(w)
+			return
+		}
 		if r.URL.Path == "/fixture/soniox" || strings.HasPrefix(r.URL.Path, "/fixture/soniox/") {
 			soniox.serve(w, r)
 			return

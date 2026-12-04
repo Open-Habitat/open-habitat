@@ -35,7 +35,7 @@ export function IntegrationOnboarding({
   initial: IntegrationList;
   onList: (list: IntegrationList) => void;
   onContinue: () => void;
-  onBack: () => void;
+  onBack?: () => void;
   backLabel: string;
 }) {
   const t = useText(integrationOnboardingText);
@@ -82,14 +82,16 @@ export function IntegrationOnboarding({
           }}
         />
         <div className="ah-onboarding-actions">
-          <ControlButton
-            data-testid="integration-onboarding-back"
-            size="page"
-            variant="quiet"
-            onPress={onBack}
-          >
-            {backLabel}
-          </ControlButton>
+          {onBack && (
+            <ControlButton
+              data-testid="integration-onboarding-back"
+              size="page"
+              variant="quiet"
+              onPress={onBack}
+            >
+              {backLabel}
+            </ControlButton>
+          )}
           {connected || !required ? (
             <ControlButton
               data-testid="integration-onboarding-continue"
