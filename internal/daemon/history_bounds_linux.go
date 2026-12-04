@@ -6,6 +6,7 @@ import (
 	"container/heap"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -146,9 +147,9 @@ func sessionIDFromName(path string) string {
 }
 
 // sessionFilePaths lists the session files discovery reads, in path order
-// (the order discovery always had), and what the bounds left out. Only a
-// root that cannot be opened is an error; an unreadable subdirectory is
-// skipped and counted. Symlinks are never followed.
+// (the order discovery always had), and what the bounds left out. A
+// subdirectory the person cannot read is skipped and counted; other listing
+// failures are errors. Symlinks are never followed.
 func sessionFilePaths(root string, limits historyLimits) ([]string, historyOmission, error) {
 	files, _, om, err := walkHistoryTree(root, limits)
 	if err != nil {
@@ -176,7 +177,7 @@ func walkHistoryTree(root string, limits historyLimits) ([]historyCandidate, []h
 	files := &oldestFirst{}
 	var listed []historyCandidate
 	examined := 0
-	list := func(dir string, isRoot bool) error {
+	list := func(dir string) error {
 		f, err := os.OpenFile(dir, os.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
 		if err != nil {
 			return err
@@ -221,24 +222,28 @@ func walkHistoryTree(root string, limits historyLimits) ([]historyCandidate, []h
 				return nil
 			}
 			if err != nil {
-				if isRoot {
-					return err
-				}
-				om.Unreadable++
-				return nil
+				return err
 			}
 		}
 		return nil
 	}
-	if err := list(root, true); err != nil {
+	if err := list(root); err != nil {
 		return nil, nil, om, err
 	}
 	for dirs.Len() > 0 && !om.Listing && len(listed) < limits.dirs {
 		c := heap.Pop(dirs).(historyCandidate)
-		listed = append(listed, c)
-		if err := list(c.path, false); err != nil {
+		if err := list(c.path); err != nil {
+			// A directory the person cannot read, or one that vanished or
+			// became a symlink, is skipped; anything else (descriptors, I/O)
+			// fails discovery as before rather than passing off a partial
+			// read as the whole tree.
+			if !errors.Is(err, fs.ErrPermission) && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.ELOOP) && !errors.Is(err, syscall.ENOTDIR) {
+				return nil, nil, om, err
+			}
 			om.Unreadable++
+			continue
 		}
+		listed = append(listed, c)
 	}
 	om.Dirs = dirs.Len()
 	return *files, listed, om, nil
@@ -270,7 +275,7 @@ func sessionWatchDirs(root string, limit int) ([]string, bool, error) {
 		ranked = append(ranked, historyCandidate{path, mod})
 	}
 	sort.Slice(ranked, func(i, j int) bool { return ranked[i].newer(ranked[j]) })
-	partial := om.Dirs > 0 || om.Listing || len(ranked) > limit
+	partial := om.Dirs > 0 || om.Listing || om.Unreadable > 0 || len(ranked) > limit
 	if len(ranked) > limit {
 		ranked = ranked[:limit]
 	}

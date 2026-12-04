@@ -5,6 +5,7 @@ package daemon
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -46,6 +47,7 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 	// desired lists what to watch. IN_DONT_FOLLOW and ownership checks
 	// prevent redirecting the watcher into another user's tree.
 	desired := func() ([]string, bool) {
+		rankedAt = time.Now()
 		paths := []string{cfg.Home, filepath.Join(cfg.Home, ".pi"), filepath.Join(cfg.Home, ".pi/agent")}
 		for _, path := range paths {
 			info, err := os.Lstat(path)
@@ -59,7 +61,7 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 				return nil, false
 			}
 		}
-		partial, rankedAt = false, time.Now()
+		partial = false
 		if info, e := os.Lstat(root); e == nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0 {
 			// The root always reports a new directory.
 			dirs, more, e := sessionWatchDirs(root, historyWatchBound-1)
@@ -79,8 +81,16 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 			if _, exists := watched[path]; exists {
 				continue
 			}
+			below := strings.HasPrefix(path, root+string(filepath.Separator))
 			info, e := os.Lstat(path)
 			if os.IsNotExist(e) {
+				if below {
+					// A session directory removed since the listing; the
+					// rest of the ranked list is still watched, and the
+					// next ranking repairs the set.
+					partial = true
+					continue
+				}
 				break
 			}
 			if e != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
@@ -90,10 +100,14 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 				return false
 			}
 			mask := uint32(unix.IN_CREATE | unix.IN_MOVED_TO | unix.IN_DELETE | unix.IN_MOVED_FROM | unix.IN_DELETE_SELF | unix.IN_MOVE_SELF | unix.IN_ONLYDIR | unix.IN_DONT_FOLLOW)
-			if path == root || strings.HasPrefix(path, root+string(filepath.Separator)) {
+			if path == root || below {
 				mask |= unix.IN_MODIFY | unix.IN_CLOSE_WRITE | unix.IN_ATTRIB
 			}
 			wd, err := unix.InotifyAddWatch(fd, path, mask)
+			if below && errors.Is(err, unix.ENOENT) {
+				partial = true
+				continue
+			}
 			if err != nil {
 				return false
 			}
@@ -137,20 +151,14 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 			return
 		}
 		if partial && time.Since(rankedAt) >= time.Duration(historyWatchRerank.Load()) {
-			paths, ok := desired()
-			if !ok {
-				journal.appendInvalidation("")
-				return
-			}
-			same := len(paths) == len(watched)
-			for _, path := range paths {
-				_, found := watched[path]
-				same = same && found
-			}
-			if !same {
+			// A failed ranking keeps the current watches and tries again at
+			// the next interval: on the accounts that need it, it runs every
+			// minute, and one transient failure must not end live updates.
+			if paths, ok := desired(); !ok {
+				partial = true
+			} else if !sameWatchSet(paths, watched) {
 				if !rebuild(paths) {
-					journal.appendInvalidation("")
-					return
+					partial = true
 				}
 				// A write made before its directory was watched is fetched.
 				journal.invalidateNative()
@@ -225,4 +233,16 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 			}
 		}
 	}
+}
+
+func sameWatchSet(paths []string, watched map[string]int) bool {
+	if len(paths) != len(watched) {
+		return false
+	}
+	for _, path := range paths {
+		if _, found := watched[path]; !found {
+			return false
+		}
+	}
+	return true
 }
