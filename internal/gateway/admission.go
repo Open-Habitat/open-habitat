@@ -573,8 +573,7 @@ func (a *Auth) accessHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	path := r.URL.Path
-	paths := []string{accessPath, accessPath + "/lookup", accessPath + "/add", accessPath + "/remove", accessPath + "/role", accessPath + "/forget", accessPath + "/teams/add", accessPath + "/teams/remove", accessPath + "/remove-person", accessPath + "/cancel-removal"}
-	if !a.exact(r, path) || !slices.Contains(paths, path) {
+	if !a.exact(r, path) || !slices.Contains(a.accessPaths(), path) {
 		safe(w, 400, "invalid_request")
 		return
 	}
@@ -700,6 +699,18 @@ func (a *Auth) accessHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 const accessPath = "/api/v1/server/access"
+
+// accessPaths are the access routes this installation has. Finding a person
+// by GitHub login, admitting them and the team source exist only where
+// people sign in through GitHub; a local installation has no provider to
+// ask and nobody such an admission could let in.
+func (a *Auth) accessPaths() []string {
+	paths := []string{accessPath, accessPath + "/remove", accessPath + "/role", accessPath + "/forget", accessPath + "/remove-person", accessPath + "/cancel-removal"}
+	if a.githubSignIn() {
+		paths = append(paths, accessPath+"/lookup", accessPath+"/add", accessPath+"/teams/add", accessPath+"/teams/remove")
+	}
+	return paths
+}
 
 func (a *Auth) lookupLogin(ctx context.Context, login string) (GitHubUser, error) {
 	directory, ok := a.directory()

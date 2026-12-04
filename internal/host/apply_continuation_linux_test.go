@@ -145,7 +145,8 @@ func TestApplyBindingPreservesBootstrapRepairButNotSecretReplacement(t *testing.
 		t.Fatal(e)
 	}
 	defer os.RemoveAll(base)
-	s.Gateway.OAuthSecretFile = base + "/oauth"
+	oauthSecret := base + "/oauth"
+	s.Gateway.OAuthSecretFile = &oauthSecret
 	s.Gateway.TLSCertFile = base + "/cert"
 	s.Gateway.TLSKeyFile = base + "/key"
 	for _, r := range protectedReferences(s) {

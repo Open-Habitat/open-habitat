@@ -2,7 +2,7 @@
 
 ## Yhteenveto ylläpitäjälle
 
-1. Suunnitelma on [ADR 0041](../../docs/decisions/adr-0041-local-sign-in.md). Toteutus etenee seitsemässä viipaleessa. Viipale 1 (tunnistemuodot) on tehty; käyttäjälle ei näy vielä mitään.
+1. Suunnitelma on [ADR 0041](../../docs/decisions/adr-0041-local-sign-in.md). Toteutus etenee seitsemässä viipaleessa. Viipaleet 1–3 (tunnistemuodot, ensikirjautuminen ilman GitHub-tokenia, kirjautumistavan valinta) on tehty; käyttäjälle ei näy vielä mitään.
 2. Henkilö voi olla `local:<id>` GitHub-tunnisteen rinnalla. Id on satunnainen eikä kerro henkilöstä mitään. Nimi näkyy muille näyttönimenä.
 3. Pääsyavaimet tarkistaa gateway kirjastolla `go-webauthn/webauthn`. Se on uusi iso riippuvuus, joten päätös on sinun.
 4. Palvelin tallentaa vain julkiset avaimet, joten niiden vuoto ei päästä ketään sisään.
@@ -106,3 +106,31 @@ A first login gives an account its keys and the change touches the gateway, daem
 - **Two smaller points were taken:** the adapter refuses a local person's commands where every command passes, not only at each entry point, and the first login's comments state its precondition (the broker's identity for the new binding) and both of its waits.
 - **Left as it is:** a removal of the site AI key that lands during a give's daemon call still leaves that copy behind, on record. Every give has had this window and the GitHub first login's is wider. No issue was filed, because nothing has been observed.
 - Nothing was dropped.
+
+## Slice 3: sign-in source
+
+An installation now names its sign-in source, and one that names `local` is checked, applied and started without a GitHub OAuth app. Nothing is user-visible on an existing installation: with no `gateway.sign_in`, or with `github`, the site file is read as before, `gateway.json` is byte for byte what it was, and every route is there. A `local` installation serves its pages and signs nobody in until slices 4 and 5.
+
+What landed:
+
+- **`site.json`.** `gateway.sign_in` is `github` or `local`; absent means `github`. A GitHub site declares its three `gateway.oauth_` keys as before. A local site must not declare any of them, an empty one included. The schema says the same with `if`/`then`/`else`, and the drift test runs both ways through every combination.
+- **`host check`.** It refuses `local` on an origin a browser reads as an IP address, at `$.gateway.origin`: a literal IPv4 or IPv6 address, and a host whose last label is a number (`127.1`, `0x7f.1`), which browsers turn into one. The schema cannot say this, so it is a declared parser-only rule in the drift test.
+- **`host apply`.** A local site has no OAuth secret file: none is read, observed as a protected reference or bound into a plan. Its `gateway.json` carries `sign_in: "local"`, the origin and no part of an OAuth app.
+- **Gateway start.** With `local` the gateway takes no client id, secret, callback or provider and refuses to start with any of them, so a configuration cannot be half of each. It repeats the address check on its own origin. An unknown source does not start. A test starts the gateway on exactly what host apply writes, for both sources.
+- **Routes.** On a local installation these are not registered and answer as a path the gateway never had: `/auth/github/start` (with it reconnect), `/auth/github/callback`, the access routes `lookup`, `add`, `teams/add` and `teams/remove`, and `/api/v1/account/github/disconnect`. Session, sign-out, the device link and the remaining access routes are there.
+- **`GET /api/v1/site/sign-in`** is public and answers `source: "github"` or `"local"`, with its contract `site-sign-in.schema.json`. Nothing in the browser reads it yet.
+- **Operator guide.** `docs/operations.md` describes the key, what each source requires, the address rule and that the source is chosen before the first sign-in.
+
+### Decisions for later review (slice 3)
+
+- **A local site must not declare the OAuth keys at all,** not merely leave them unused. The alternative was to accept and ignore them, so that a site could be switched by one key. An ignored secret file would still be a protected reference `host check` could fail on, and a site that carries an OAuth app it does not use says two things about who signs people in.
+- **The gateway's configuration object keeps the name `oauth`,** with `sign_in` inside it, and a GitHub site's object does not name its source. Renaming it would have rewritten every installed `gateway.json` and the operator guide's `oauth.` keys for no change in behaviour, and writing `sign_in: "github"` would have made every existing installation's next apply see a changed gateway configuration.
+- **The site sign-in route is built here, not in slice 6.** The ADR proposes it for the login card. It is the one read of the source the browser will have, it is two fields, and with it the route tests cover both modes from outside.
+- **Which routes are GitHub-only.** Those whose work needs the OAuth app or a GitHub sign-in: the ADR's list (team admission, admitting by login, reconnect) and disconnect, which demands a GitHub sign-in made in the last five minutes. Withdrawing, forgetting, removing and the role routes stay, because they act on people who are already there. The daemon-relayed GitHub routes (repository list, clones, publish, checkout observation) stay too: slice 2 settled what they answer for a local person, and the page still reads them until slice 6 decides what it shows.
+- **Root's commands are not narrowed.** `admin access add --login` and the team commands reach the gateway's control socket, not a route, and on a local installation they fail with the existing "GitHub lookup unavailable" answer, because there is no provider. Admitting a GitHub id by number still works and admits someone who cannot sign in. A clearer refusal belongs with slice 4, which gives root's CLI its local commands.
+- **`site.json` lists are not checked against the source.** A local site may still name GitHub subjects in `identities.admission`, `administrators` and `account_names`, and switch on `runtime_admission`. They are inert there. Refusing them would be a second rule about the same key for no protection.
+- **Switching sources is documented as unsupported, not refused.** The alternative was to pin the source in the installed immutable record, as the storage mode is. A site that has signed nobody in may reasonably be re-declared, and the move of a person between sources is `oidc-sign-in`'s decision. After a switch from `github` to `local`, GitHub sessions already in the store keep working until they expire or are ended.
+- **The address rule follows the browser, not Go's parser.** `net.ParseIP` alone would let `https://127.1` through, which a browser opens as `127.0.0.1`. The rule is written twice, in `internal/host` and `internal/gateway`, as the other origin rules are, with the same table of cases on both sides.
+- **`localhost` and single-label hosts are allowed for `local`.** WebAuthn accepts them, and a development host uses them.
+- **The token sink is still required at gateway start in both modes,** although no local sign-in delivers a token. Leaving it unset would have put a nil behind code paths that only the type system keeps apart.
+- **The runtime verification contract is unchanged.** `site.go` is in its pinned source, so the reviewed source digest was refreshed; the change is to the gateway declaration and its validation, not to release verification.

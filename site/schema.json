@@ -48,13 +48,41 @@
         "gid",
         "listen",
         "origin",
-        "oauth_callback",
-        "oauth_client_id",
-        "oauth_secret_file",
         "tls_cert_file",
         "tls_key_file"
       ],
+      "if": {
+        "required": [
+          "sign_in"
+        ],
+        "properties": {
+          "sign_in": {
+            "const": "local"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "oauth_callback": false,
+          "oauth_client_id": false,
+          "oauth_secret_file": false
+        }
+      },
+      "else": {
+        "required": [
+          "oauth_callback",
+          "oauth_client_id",
+          "oauth_secret_file"
+        ]
+      },
       "properties": {
+        "sign_in": {
+          "enum": [
+            "github",
+            "local"
+          ],
+          "description": "The installation's one sign-in source. github, also when omitted: people sign in through the GitHub OAuth app named by the three oauth_ fields, which are then required. local: people sign in with a passkey and no outside provider; the oauth_ fields must be absent, and origin's host must be a DNS name, not an IP address, because a passkey cannot be made for an address (host check enforces that last rule; this schema does not). Switching an installation that has people from one source to the other is not supported."
+        },
         "uid": {
           "type": "integer",
           "minimum": 1000,

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/site-sign-in.schema.json",
+  "title": "How people sign in to this installation, readable before sign-in",
+  "description": "An installation has one sign-in source (ADR 0041): its GitHub OAuth app, or a passkey with no outside provider. The sign-in page knows no person yet and offers that way and no other. It names nothing about any person.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "source"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "source": {"enum": ["github", "local"]}
+  }
+}

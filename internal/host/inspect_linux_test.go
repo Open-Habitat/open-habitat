@@ -26,7 +26,7 @@ func inspectionFixture(t *testing.T) (string, inspectSources, Site) {
 		t.Fatal(e)
 	}
 	secret := filepath.Join(dir, "secret")
-	s.Gateway.OAuthSecretFile = secret
+	s.Gateway.OAuthSecretFile = &secret
 	s.Gateway.TLSCertFile = secret
 	s.Gateway.TLSKeyFile = secret
 	write := func(name string, b []byte) {
@@ -110,16 +110,16 @@ func TestInspectionReadOnlyAndNoSecretOracle(t *testing.T) {
 		t.Fatal(r)
 	}
 	b, _ := json.Marshal(p)
-	if strings.Contains(string(b), "SECRET_SENTINEL") || strings.Contains(string(b), s.Gateway.OAuthSecretFile) || strings.Contains(string(b), strings.Repeat("a", 64)) {
+	if strings.Contains(string(b), "SECRET_SENTINEL") || strings.Contains(string(b), s.Gateway.OAuthApp().SecretFile) || strings.Contains(string(b), strings.Repeat("a", 64)) {
 		t.Fatal("protected input leaked", string(b))
 	}
 	// Same path/length but replaced inode must change the fingerprint. The
 	// contents are never hashed or read by reference inspection.
-	next := s.Gateway.OAuthSecretFile + ".next"
+	next := s.Gateway.OAuthApp().SecretFile + ".next"
 	if e := os.WriteFile(next, []byte("LOW_ENTROPY_SECRET_SENTINEL"), 0600); e != nil {
 		t.Fatal(e)
 	}
-	if e := os.Rename(next, s.Gateway.OAuthSecretFile); e != nil {
+	if e := os.Rename(next, s.Gateway.OAuthApp().SecretFile); e != nil {
 		t.Fatal(e)
 	}
 	changed, e := buildPlan(context.Background(), site, src)
@@ -142,7 +142,7 @@ func TestInspectionReadOnlyAndNoSecretOracle(t *testing.T) {
 }
 func TestInspectionUnsafeAndUnavailable(t *testing.T) {
 	site, src, s := inspectionFixture(t)
-	os.Remove(s.Gateway.OAuthSecretFile)
+	os.Remove(s.Gateway.OAuthApp().SecretFile)
 	src.broker = func(context.Context) (provision.InstallationState, error) {
 		return provision.InstallationState{}, errors.New("SECRET_SENTINEL")
 	}
@@ -155,7 +155,7 @@ func TestInspectionUnsafeAndUnavailable(t *testing.T) {
 			t.Fatal(c)
 		}
 	}
-	if e := os.Symlink(site, s.Gateway.OAuthSecretFile); e != nil {
+	if e := os.Symlink(site, s.Gateway.OAuthApp().SecretFile); e != nil {
 		t.Fatal(e)
 	}
 	r, e = inspect(context.Background(), site, src)

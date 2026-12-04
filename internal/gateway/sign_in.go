@@ -1,0 +1,73 @@
+package gateway
+
+import (
+	"encoding/json"
+	"net"
+	"net/http"
+	"strings"
+)
+
+// The installation's sign-in source (ADR 0041). An installation has exactly
+// one: people sign in through the GitHub OAuth app, or with a passkey and no
+// outside provider. Root chooses it in site.json's gateway.sign_in and host
+// apply writes it into the gateway's configuration; nothing at run time
+// changes it.
+const (
+	SignInGitHub = "github"
+	SignInLocal  = "local"
+)
+
+// signInSource is the configured source; an absent one is GitHub's.
+func (a *Auth) signInSource() string {
+	if a.cfg.SignIn == SignInLocal {
+		return SignInLocal
+	}
+	return SignInGitHub
+}
+
+// githubSignIn reports that people sign in through GitHub. What exists only
+// for such a sign-in is registered as a route only then: the sign-in itself,
+// reconnecting, finding a person by GitHub login, admitting them, and team
+// admission. On a local installation those routes are absent, not refusing,
+// and the gateway holds no provider to ask.
+func (a *Auth) githubSignIn() bool { return a.signInSource() == SignInGitHub }
+
+// addressHost reports whether a browser reads host as an IP address: a
+// literal one, or a name whose last label is a number (WHATWG URL's rule,
+// which makes 127.1 and 0x7f.1 addresses).
+func addressHost(host string) bool {
+	if net.ParseIP(host) != nil {
+		return true
+	}
+	host = strings.TrimSuffix(host, ".")
+	last := host[strings.LastIndexByte(host, '.')+1:]
+	if last == "" {
+		return false
+	}
+	if rest, hex := strings.CutPrefix(strings.ToLower(last), "0x"); hex {
+		return strings.Trim(rest, "0123456789abcdef") == ""
+	}
+	return strings.Trim(last, "0123456789") == ""
+}
+
+const siteSignInPath = "/api/v1/site/sign-in"
+
+// siteSignInHTTP tells the sign-in page, which knows no person yet, how
+// people sign in here, so it offers that way and no other. It is public: the
+// value says nothing about anyone.
+func (a *Auth) siteSignInHTTP(w http.ResponseWriter, r *http.Request) {
+	if !a.exact(r, siteSignInPath) {
+		safe(w, 400, "invalid_request")
+		return
+	}
+	if r.Method != http.MethodGet {
+		safe(w, 405, "method_not_allowed")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(struct {
+		Version int    `json:"schema_version"`
+		Source  string `json:"source"`
+	}{1, a.signInSource()})
+}

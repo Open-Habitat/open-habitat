@@ -179,3 +179,118 @@ func TestSiteListsCarryLocalSubjects(t *testing.T) {
 		}
 	}
 }
+
+// localExample is the example site as a local installation: the source
+// named and no OAuth app.
+func localExample(t *testing.T) string {
+	t.Helper()
+	b := string(example(t))
+	for _, line := range []string{
+		`    "oauth_callback": "https://habitat.example.org/auth/github/callback",` + "\n",
+		`    "oauth_client_id": "example-client",` + "\n",
+		`    "oauth_secret_file": "/etc/open-habitat/secrets/github",` + "\n",
+	} {
+		if !strings.Contains(b, line) {
+			t.Fatal("example site changed shape")
+		}
+		b = strings.Replace(b, line, "", 1)
+	}
+	return strings.Replace(b, `"listen":`, `"sign_in": "local", "listen":`, 1)
+}
+
+// gateway.sign_in (ADR 0041): which fields each source takes and refuses,
+// and where a local site may live.
+func TestSiteSignInSource(t *testing.T) {
+	github, local := string(example(t)), localExample(t)
+	named := strings.Replace(github, `"listen":`, `"sign_in": "github", "listen":`, 1)
+	const origin = `"origin": "https://habitat.example.org"`
+	callback := `"oauth_callback": "https://habitat.example.org/auth/github/callback",`
+	client := `"oauth_client_id": "example-client",`
+	secret := `"oauth_secret_file": "/etc/open-habitat/secrets/github",`
+	tests := []struct{ name, site, old, new, path, rule string }{
+		{"source omitted", github, "", "", "", ""},
+		{"github named", named, "", "", "", ""},
+		{"local", local, "", "", "", ""},
+		{"local on a port", local, origin, `"origin": "https://habitat.example.org:8443"`, "", ""},
+		{"local on one label", local, origin, `"origin": "https://habitat"`, "", ""},
+		{"local on a numeric first label", local, origin, `"origin": "https://1.example.org"`, "", ""},
+		{"github on an address", github, "https://habitat.example.org", "https://192.0.2.1", "", ""},
+
+		{"unknown source", github, `"listen":`, `"sign_in": "oidc", "listen":`, "$.gateway.sign_in", "must equal github or local when set"},
+		{"empty source", github, `"listen":`, `"sign_in": "", "listen":`, "$.gateway.sign_in", "must equal github or local when set"},
+		{"null source", github, `"listen":`, `"sign_in": null, "listen":`, "$.gateway.sign_in", "require string (not null)"},
+		{"source of another type", github, `"listen":`, `"sign_in": true, "listen":`, "$.gateway.sign_in", "require string (not null)"},
+
+		{"source omitted without a callback", github, callback, "", "$.gateway.oauth_callback", "required field is missing"},
+		{"source omitted without a client id", github, client, "", "$.gateway.oauth_client_id", "required field is missing"},
+		{"source omitted without a secret file", github, secret, "", "$.gateway.oauth_secret_file", "required field is missing"},
+		{"github named without a callback", named, callback, "", "$.gateway.oauth_callback", "required field is missing"},
+		{"github named without a client id", named, client, "", "$.gateway.oauth_client_id", "required field is missing"},
+		{"github named without a secret file", named, secret, "", "$.gateway.oauth_secret_file", "required field is missing"},
+		{"github with an empty client id", github, `"example-client"`, `""`, "$.gateway.oauth_client_id", "require 1..256 characters with no surrounding whitespace"},
+		{"github with a null client id", github, `"example-client"`, `null`, "$.gateway.oauth_client_id", "require string (not null)"},
+		{"github with a foreign callback", github, "habitat.example.org/auth", "other.example.org/auth", "$.gateway.oauth_callback", "must equal gateway.origin + /auth/github/callback"},
+
+		{"local with a callback", local, `"listen":`, callback + ` "listen":`, "$.gateway.oauth_callback", "must be absent when gateway.sign_in is local"},
+		{"local with a client id", local, `"listen":`, client + ` "listen":`, "$.gateway.oauth_client_id", "must be absent when gateway.sign_in is local"},
+		{"local with a secret file", local, `"listen":`, secret + ` "listen":`, "$.gateway.oauth_secret_file", "must be absent when gateway.sign_in is local"},
+		{"local with an empty client id", local, `"listen":`, `"oauth_client_id": "", "listen":`, "$.gateway.oauth_client_id", "must be absent when gateway.sign_in is local"},
+		{"local with the whole app", github, `"listen":`, `"sign_in": "local", "listen":`, "$.gateway.oauth_callback", "must be absent when gateway.sign_in is local"},
+
+		{"local on IPv4", local, origin, `"origin": "https://192.0.2.1"`, "$.gateway.origin", ""},
+		{"local on IPv4 and a port", local, origin, `"origin": "https://192.0.2.1:8443"`, "$.gateway.origin", ""},
+		{"local on IPv6", local, origin, `"origin": "https://[2001:db8::1]"`, "$.gateway.origin", ""},
+		{"local on a short address", local, origin, `"origin": "https://127.1"`, "$.gateway.origin", ""},
+		{"local on a hexadecimal address", local, origin, `"origin": "https://0x7f.1"`, "$.gateway.origin", ""},
+		{"local on a numeric last label", local, origin, `"origin": "https://habitat.example.123"`, "$.gateway.origin", ""},
+		{"local on a rooted address", local, origin, `"origin": "https://192.0.2.1."`, "$.gateway.origin", ""},
+		{"local over plain HTTP", local, origin, `"origin": "http://habitat.example.org"`, "$.gateway.origin", "require HTTPS origin with host and no credentials, path, query or fragment"},
+	}
+	for _, tt := range tests {
+		site := tt.site
+		if tt.old != "" {
+			if !strings.Contains(site, tt.old) {
+				t.Fatalf("%s: fixture lacks %q", tt.name, tt.old)
+			}
+			site = strings.Replace(site, tt.old, tt.new, -1)
+		}
+		s, e := ParseSite([]byte(site))
+		if tt.path == "" {
+			if e != nil {
+				t.Errorf("%s: refused: %v", tt.name, e)
+			} else if s.LocalSignIn() != (tt.site == local) {
+				t.Errorf("%s: LocalSignIn() = %v", tt.name, s.LocalSignIn())
+			}
+			continue
+		}
+		se, ok := e.(*SiteError)
+		if !ok || se.Path != tt.path || tt.rule != "" && se.Rule != tt.rule || tt.rule == "" && !strings.Contains(se.Rule, "not an IP address, when gateway.sign_in is local") {
+			t.Errorf("%s: want %s (%s), got %v", tt.name, tt.path, tt.rule, e)
+		}
+	}
+	// A parsed site writes itself back as it was declared: a local one gains
+	// no OAuth field and a github one keeps its three.
+	for _, site := range []string{github, named, local} {
+		s, e := ParseSite([]byte(site))
+		if e != nil {
+			t.Fatal(e)
+		}
+		b, _ := json.Marshal(s)
+		again, e := ParseSite(b)
+		if e != nil || again.LocalSignIn() != s.LocalSignIn() || again.Gateway.OAuthApp() != s.Gateway.OAuthApp() || strings.Contains(string(b), "oauth_") != !s.LocalSignIn() {
+			t.Errorf("site did not survive a round trip: %v %s", e, b)
+		}
+	}
+}
+
+func TestIPHost(t *testing.T) {
+	for host, want := range map[string]bool{
+		"192.0.2.1": true, "2001:db8::1": true, "::1": true, "127.1": true, "1": true, "0x7f.1": true, "0X7F": true, "0x": true,
+		"example.123": true, "192.0.2.1.": true, "habitat.example.org": false, "habitat": false, "localhost": false,
+		"1.example.org": false, "123.example": false, "0xg.example": false, "example.0xg": false, "example.1a": false, "": false, ".": false,
+	} {
+		if got := ipHost(host); got != want {
+			t.Errorf("ipHost(%q) = %v, want %v", host, got, want)
+		}
+	}
+}

@@ -43,17 +43,70 @@ type Release struct {
 	ManifestSHA256 string `json:"manifest_sha256"`
 }
 type Gateway struct {
-	UID             uint32 `json:"uid"`
-	GID             uint32 `json:"gid"`
-	Listen          string `json:"listen"`
-	Origin          string `json:"origin"`
-	OAuthCallback   string `json:"oauth_callback"`
-	OAuthClientID   string `json:"oauth_client_id"`
-	OAuthSecretFile string `json:"oauth_secret_file"`
-	TLSCertFile     string `json:"tls_cert_file"`
-	TLSKeyFile      string `json:"tls_key_file"`
-	OriginCAFile    string `json:"origin_ca_file,omitempty"`
+	UID    uint32 `json:"uid"`
+	GID    uint32 `json:"gid"`
+	Listen string `json:"listen"`
+	Origin string `json:"origin"`
+	// SignIn is the installation's one sign-in source (ADR 0041): "github"
+	// or "local". Omitted means github, so a site written before the field
+	// existed is unchanged.
+	SignIn *string `json:"sign_in,omitempty"`
+	// The GitHub OAuth app. A github site declares all three; a local site
+	// has no OAuth app and declares none.
+	OAuthCallback   *string `json:"oauth_callback,omitempty"`
+	OAuthClientID   *string `json:"oauth_client_id,omitempty"`
+	OAuthSecretFile *string `json:"oauth_secret_file,omitempty"`
+	TLSCertFile     string  `json:"tls_cert_file"`
+	TLSKeyFile      string  `json:"tls_key_file"`
+	OriginCAFile    string  `json:"origin_ca_file,omitempty"`
 }
+
+// OAuthApp is a github site's OAuth app as declared; every part is empty
+// for a local site, which declares none.
+type OAuthApp struct{ Callback, ClientID, SecretFile string }
+
+func (g Gateway) OAuthApp() OAuthApp {
+	v := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
+	}
+	return OAuthApp{v(g.OAuthCallback), v(g.OAuthClientID), v(g.OAuthSecretFile)}
+}
+
+// The sign-in sources of gateway.sign_in.
+const (
+	SignInGitHub = "github"
+	SignInLocal  = "local"
+)
+
+// LocalSignIn reports that people sign in to this installation with a
+// passkey and no outside provider. Everything that exists only for a GitHub
+// sign-in (the OAuth app, its secret file) is then absent.
+func (s Site) LocalSignIn() bool {
+	return s.Gateway.SignIn != nil && *s.Gateway.SignIn == SignInLocal
+}
+
+// ipHost reports whether a browser reads an origin's host as an IP address.
+// Beyond a literal address that is any host whose last label is a number
+// (WHATWG URL's rule, which turns 127.1 and 0x7f.1 into addresses). WebAuthn
+// takes no IP address as a relying party, so no passkey could be made there.
+func ipHost(host string) bool {
+	if net.ParseIP(host) != nil {
+		return true
+	}
+	host = strings.TrimSuffix(host, ".")
+	last := host[strings.LastIndexByte(host, '.')+1:]
+	if last == "" {
+		return false
+	}
+	if rest, hex := strings.CutPrefix(strings.ToLower(last), "0x"); hex {
+		return strings.Trim(rest, "0123456789abcdef") == ""
+	}
+	return strings.Trim(last, "0123456789") == ""
+}
+
 type Identities struct {
 	UIDMin         uint32   `json:"uid_min"`
 	UIDMax         uint32   `json:"uid_max"`
@@ -415,8 +468,17 @@ func httpsOrigin(s string) bool {
 	return e == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.RawQuery == "" && u.Fragment == "" && u.Path == "" && u.RawPath == ""
 }
 
+func originHost(s string) string {
+	u, e := url.Parse(s)
+	if e != nil {
+		return ""
+	}
+	return u.Hostname()
+}
+
 func (s Site) Validate() error {
 	g, p, st := s.Gateway, s.Identities, s.Storage
+	local := s.LocalSignIn()
 	checks := []struct {
 		path, rule string
 		ok         bool
@@ -432,9 +494,17 @@ func (s Site) Validate() error {
 		{"gateway.uid", "must lie outside identities uid_min..uid_max", !(g.UID >= p.UIDMin && g.UID <= p.UIDMax)},
 		{"gateway.gid", "must lie outside identities uid_min..uid_max", !(g.GID >= p.UIDMin && g.GID <= p.UIDMax)},
 		{"gateway.origin", "require HTTPS origin with host and no credentials, path, query or fragment", httpsOrigin(g.Origin)},
-		{"gateway.oauth_callback", "must equal gateway.origin + /auth/github/callback", g.OAuthCallback == g.Origin+"/auth/github/callback"},
-		{"gateway.oauth_client_id", "require 1..256 characters with no surrounding whitespace", g.OAuthClientID != "" && strings.TrimSpace(g.OAuthClientID) == g.OAuthClientID && utf8.RuneCountInString(g.OAuthClientID) <= 256},
-		{"gateway.oauth_secret_file", "require canonical absolute non-root path without NUL or newlines", absolute(g.OAuthSecretFile)},
+		{"gateway.sign_in", "must equal github or local when set", g.SignIn == nil || *g.SignIn == SignInGitHub || *g.SignIn == SignInLocal},
+		{"gateway.origin", "require a DNS name, not an IP address, when gateway.sign_in is local: a passkey cannot be made for an address", !local || !ipHost(originHost(g.Origin))},
+		{"gateway.oauth_callback", "must be absent when gateway.sign_in is local", !local || g.OAuthCallback == nil},
+		{"gateway.oauth_client_id", "must be absent when gateway.sign_in is local", !local || g.OAuthClientID == nil},
+		{"gateway.oauth_secret_file", "must be absent when gateway.sign_in is local", !local || g.OAuthSecretFile == nil},
+		{"gateway.oauth_callback", "required field is missing", local || g.OAuthCallback != nil},
+		{"gateway.oauth_client_id", "required field is missing", local || g.OAuthClientID != nil},
+		{"gateway.oauth_secret_file", "required field is missing", local || g.OAuthSecretFile != nil},
+		{"gateway.oauth_callback", "must equal gateway.origin + /auth/github/callback", local || g.OAuthApp().Callback == g.Origin+"/auth/github/callback"},
+		{"gateway.oauth_client_id", "require 1..256 characters with no surrounding whitespace", local || g.OAuthApp().ClientID != "" && strings.TrimSpace(g.OAuthApp().ClientID) == g.OAuthApp().ClientID && utf8.RuneCountInString(g.OAuthApp().ClientID) <= 256},
+		{"gateway.oauth_secret_file", "require canonical absolute non-root path without NUL or newlines", local || absolute(g.OAuthApp().SecretFile)},
 		{"gateway.tls_cert_file", "require canonical absolute non-root path without NUL or newlines", absolute(g.TLSCertFile)},
 		{"gateway.tls_key_file", "require canonical absolute non-root path without NUL or newlines", absolute(g.TLSKeyFile)},
 		{"gateway.origin_ca_file", "require canonical absolute non-root path without NUL or newlines when set", g.OriginCAFile == "" || absolute(g.OriginCAFile)},

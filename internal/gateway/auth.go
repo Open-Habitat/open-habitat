@@ -34,9 +34,14 @@ type Identity struct {
 	Socket   string `json:"socket"`
 }
 type OAuthConfig struct {
-	ClientID     string `json:"client_id"`
-	ClientSecret string `json:"client_secret"`
-	CallbackURL  string `json:"callback_url"`
+	// SignIn is the installation's one sign-in source (ADR 0041): empty or
+	// "github" for the GitHub OAuth app below, "local" for none. Host apply
+	// writes it from site.json's gateway.sign_in.
+	SignIn string `json:"sign_in,omitempty"`
+	// The GitHub OAuth app; all three are empty when the source is local.
+	ClientID     string `json:"client_id,omitempty"`
+	ClientSecret string `json:"client_secret,omitempty"`
+	CallbackURL  string `json:"callback_url,omitempty"`
 	Origin       string `json:"origin"`
 	// EditorOrigin is a per-person DNS template (https://code-*.example.org)
 	// or a base namespace (https://code.example.org).
@@ -336,11 +341,31 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	if err != nil || origin.Scheme != "https" || origin.Host == "" || origin.User != nil || origin.Path != "" || origin.RawQuery != "" || origin.Fragment != "" {
 		return nil, errors.New("invalid auth origin")
 	}
-	callback, err := url.Parse(cfg.CallbackURL)
-	if err != nil || callback.Scheme != "https" || callback.Host != origin.Host || callback.Path != "/auth/github/callback" || callback.RawQuery != "" || callback.Fragment != "" || callback.User != nil {
-		return nil, errors.New("invalid auth callback")
+	switch cfg.SignIn {
+	case "", SignInGitHub:
+		callback, err := url.Parse(cfg.CallbackURL)
+		if err != nil || callback.Scheme != "https" || callback.Host != origin.Host || callback.Path != "/auth/github/callback" || callback.RawQuery != "" || callback.Fragment != "" || callback.User != nil {
+			return nil, errors.New("invalid auth callback")
+		}
+		if cfg.ClientID == "" || cfg.ClientSecret == "" || opts.Provider == nil {
+			return nil, errors.New("auth dependencies missing")
+		}
+	case SignInLocal:
+		// A local installation has no OAuth app. A configuration or caller
+		// that supplies one anyway disagrees with itself about who signs
+		// people in, so it does not start.
+		if cfg.ClientID != "" || cfg.ClientSecret != "" || cfg.CallbackURL != "" || opts.Provider != nil {
+			return nil, errors.New("local sign-in takes no OAuth app")
+		}
+		// WebAuthn takes no IP address as a relying party. host check
+		// refuses such a site first; this is the gateway's own check.
+		if addressHost(origin.Hostname()) {
+			return nil, errors.New("local sign-in needs a DNS name")
+		}
+	default:
+		return nil, errors.New("invalid sign-in source")
 	}
-	if cfg.ClientID == "" || cfg.ClientSecret == "" || opts.Provider == nil || opts.Sink == nil {
+	if opts.Sink == nil {
 		return nil, errors.New("auth dependencies missing")
 	}
 	if cfg.EditorOrigin != "" && !validEditorOrigin(cfg.Origin, cfg.EditorOrigin) {
@@ -509,8 +534,12 @@ func (a *Auth) callbackShapeReason(r *http.Request) string {
 	return "shape_extra_key"
 }
 func (a *Auth) routes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /auth/github/start", a.start)
-	mux.HandleFunc("GET /auth/github/callback", a.callback)
+	// An installation whose source is local has no GitHub sign-in: its
+	// routes do not exist there, so nothing can start or finish one.
+	if a.githubSignIn() {
+		mux.HandleFunc("GET /auth/github/start", a.start)
+		mux.HandleFunc("GET /auth/github/callback", a.callback)
+	}
 	mux.HandleFunc("GET /auth/session", a.current)
 	mux.HandleFunc("POST /auth/profile", a.updateProfile)
 	mux.HandleFunc("POST /auth/logout", a.logout)

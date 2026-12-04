@@ -157,6 +157,40 @@ func TestSiteSchemaDrift(t *testing.T) {
 		identities["account_names"] = map[string]any{local: "owner"}
 		change("identities", identities)
 	}
+	// The sign-in source (ADR 0041). A github site, named or not, declares
+	// its whole OAuth app; a local site declares none of it.
+	for _, v := range []any{"github", "local", "oidc", "Local", "passkey"} {
+		change("gateway.sign_in", v)
+	}
+	oauth := []string{"oauth_callback", "oauth_client_id", "oauth_secret_file"}
+	sourced := func(source any, keep ...string) map[string]any {
+		b, _ := json.Marshal(base)
+		var c map[string]any
+		json.Unmarshal(b, &c)
+		g := c["gateway"].(map[string]any)
+		if source != nil {
+			g["sign_in"] = source
+		}
+		for _, k := range oauth {
+			if !slices.Contains(keep, k) {
+				delete(g, k)
+			}
+		}
+		return c
+	}
+	for _, source := range []any{nil, "github", "local"} {
+		add(sourced(source))
+		add(sourced(source, oauth...))
+		for i, k := range oauth {
+			add(sourced(source, k))
+			add(sourced(source, slices.Delete(slices.Clone(oauth), i, i+1)...))
+			c := sourced(source)
+			c["gateway"].(map[string]any)[k] = ""
+			add(c)
+		}
+	}
+	localStart := len(cases)
+	add(sourced("local"))
 	// Deliberate runtime-only restrictions documented by the schema. Pin the
 	// direction as well as the rule so they cannot silently become generic drift.
 	runtimeOnlyStart := len(cases)
@@ -177,6 +211,14 @@ func TestSiteSchemaDrift(t *testing.T) {
 	change("views.link_origin", "https://oh-code-x.example.org")
 	change("views.link_origin", "https://127.0.0.1")
 	change("identities.account_names", map[string]any{"654321": "admin"})
+	// A passkey cannot be made for an address, in any way a browser reads
+	// one; only host check knows that.
+	addresses := []string{"https://192.0.2.1", "https://192.0.2.1:8443", "https://[2001:db8::1]", "https://127.1", "https://0x7f.1", "https://habitat.example.123", "https://192.0.2.1."}
+	for _, origin := range addresses {
+		c := sourced("local")
+		c["gateway"].(map[string]any)["origin"] = origin
+		add(c)
+	}
 	payload, _ := json.Marshal(cases)
 	cmd := exec.Command(testpython.Validator(t), "-c", `
 import json,sys
@@ -198,10 +240,16 @@ print(json.dumps([v.is_valid(c) for c in json.load(sys.stdin)]))
 	if len(accepted) != len(cases) {
 		t.Fatal("schema result count")
 	}
+	if _, e := ParseSite(cases[localStart]); e != nil || !accepted[localStart] {
+		t.Fatalf("a local site without an OAuth app: schema=%v parser=%v", accepted[localStart], e)
+	}
 	for i, b := range cases {
 		_, e := ParseSite(b)
 		if i >= runtimeOnlyStart {
 			wantPaths := []string{"$.gateway.uid", "$.gateway.uid", "$.identities.admission[0]", "$.gateway.origin", "$.gateway.origin", "$.gateway.oauth_callback", "$.gateway.oauth_secret_file", "$.identities.uid_max", "$.gateway.uid", "$.identities.login_shell.subjects[0]", "$.views.origin_template", "$.views.link_origin", "$.views.link_origin", "$.views.link_origin", "$.views.link_origin", "$.identities.account_names.654321"}
+			for range addresses {
+				wantPaths = append(wantPaths, "$.gateway.origin")
+			}
 			se, ok := e.(*SiteError)
 			if !accepted[i] || !ok || se.Path != wantPaths[i-runtimeOnlyStart] {
 				t.Errorf("declared runtime-only boundary changed case %d: schema=%v parser=%v", i, accepted[i], e)

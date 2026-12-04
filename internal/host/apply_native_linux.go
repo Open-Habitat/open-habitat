@@ -845,11 +845,32 @@ func gatewayDesired(s Site) (map[string][]byte, error) {
 		}
 		result[name] = b
 	}
-	secret, e := readSecret(s.Gateway.OAuthSecretFile)
-	if e != nil {
-		return nil, e
+	// A local site has no OAuth app, so there is no secret to read.
+	var secret []byte
+	if !s.LocalSignIn() {
+		var e error
+		if secret, e = readSecret(s.Gateway.OAuthApp().SecretFile); e != nil {
+			return nil, e
+		}
 	}
-	oauth := map[string]any{"client_id": s.Gateway.OAuthClientID, "client_secret": strings.TrimSuffix(string(secret), "\n"), "callback_url": s.Gateway.OAuthCallback, "origin": s.Gateway.Origin, "identities": []any{}}
+	result["gateway.json"] = gatewayConfiguration(s, strings.TrimSuffix(string(secret), "\n"))
+	return result, nil
+}
+
+// gatewayConfiguration is gateway.json for the site. secret is the OAuth
+// app's client secret, which a local site does not have.
+func gatewayConfiguration(s Site, secret string) []byte {
+	// The gateway's authentication configuration keeps the name "oauth" in
+	// both modes. A github site's object is byte for byte what it was before
+	// sign_in existed, so an upgrade does not rewrite it; a local site's
+	// names its source and carries no OAuth app.
+	oauth := map[string]any{"origin": s.Gateway.Origin, "identities": []any{}}
+	if s.LocalSignIn() {
+		oauth["sign_in"] = SignInLocal
+	} else {
+		app := s.Gateway.OAuthApp()
+		oauth["client_id"], oauth["client_secret"], oauth["callback_url"] = app.ClientID, secret, app.Callback
+	}
 	if s.Editor != nil {
 		oauth["editor_origin"] = s.Editor.OriginTemplate
 	}
@@ -867,8 +888,7 @@ func gatewayDesired(s Site) (map[string][]byte, error) {
 	}
 	cfg := map[string]any{"component": "gateway", "listen": s.Gateway.Listen, "gateway_uid": s.Gateway.UID, "static_dir": generationPath(s) + "/web", "oauth": oauth, "tls_cert": "/etc/open-habitat/gateway/tls.crt", "tls_key": "/etc/open-habitat/gateway/tls.key", "entry_gate": "/etc/open-habitat/maintenance"}
 	b, _ := json.Marshal(cfg)
-	result["gateway.json"] = b
-	return result, nil
+	return b
 }
 
 func gatewayConfigurationMatches(s Site) bool {

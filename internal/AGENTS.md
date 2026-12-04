@@ -309,6 +309,17 @@ The packages divide the work as follows.
   never be installed, replaced, removed or taken for their connection. What
   the daemon runs with a person's `gh` as any tool of theirs would, such as
   a workspace's pull-request status, is not such a connection.
+  An installation has one sign-in source, root's `gateway.sign_in` in
+  site.json, which host apply writes into the gateway's configuration and
+  nothing at run time changes. On a local installation the gateway holds no
+  OAuth app and no provider, and refuses to start with either, so a
+  configuration cannot be half of each. A gateway route that exists only
+  for a GitHub sign-in (the sign-in and its callback, reconnect and
+  disconnect, lookup and admission by GitHub login, team admission) is
+  registered only where the source is GitHub: a new one joins them, since a
+  route that is registered and merely refuses still reaches code written
+  for a provider that is not there. The daemon-relayed GitHub routes are not
+  among them; they answer for the person's own `gh`, as above.
 - `udssecure/` decides from the file system whether a socket path is the daemon
   it claims to be. `core/` loads component configuration and the Pi runtime
   selector with their trust checks. `contracts/` is generated from

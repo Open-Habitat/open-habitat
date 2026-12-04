@@ -43,6 +43,7 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc("/api/v1/server", s.auth.adminHTTP)
 		mux.HandleFunc("/api/v1/server/administration", s.auth.adminHTTP)
 		mux.HandleFunc("/api/v1/site/language", s.auth.siteLanguageHTTP)
+		mux.HandleFunc(siteSignInPath, s.auth.siteSignInHTTP)
 		mux.HandleFunc("/api/v1/server/onboarding", s.auth.serverOnboardingHTTP)
 		mux.HandleFunc(siteKeyPath+"/set", s.auth.siteKeyHTTP)
 		mux.HandleFunc(siteKeyPath+"/delete", s.auth.siteKeyHTTP)
@@ -55,16 +56,9 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc(siteSearchKeyPath, s.auth.siteSearchKeyHTTP)
 		mux.HandleFunc(siteSearchKeyPath+"/set", s.auth.siteSearchKeyHTTP)
 		mux.HandleFunc(siteSearchKeyPath+"/delete", s.auth.siteSearchKeyHTTP)
-		mux.HandleFunc(accessPath, s.auth.accessHTTP)
-		mux.HandleFunc(accessPath+"/lookup", s.auth.accessHTTP)
-		mux.HandleFunc(accessPath+"/add", s.auth.accessHTTP)
-		mux.HandleFunc(accessPath+"/remove", s.auth.accessHTTP)
-		mux.HandleFunc(accessPath+"/remove-person", s.auth.accessHTTP)
-		mux.HandleFunc(accessPath+"/cancel-removal", s.auth.accessHTTP)
-		mux.HandleFunc(accessPath+"/role", s.auth.accessHTTP)
-		mux.HandleFunc(accessPath+"/forget", s.auth.accessHTTP)
-		mux.HandleFunc(accessPath+"/teams/add", s.auth.accessHTTP)
-		mux.HandleFunc(accessPath+"/teams/remove", s.auth.accessHTTP)
+		for _, path := range s.auth.accessPaths() {
+			mux.HandleFunc(path, s.auth.accessHTTP)
+		}
 		mux.HandleFunc(integrationAppsPath, s.auth.integrationAppsHTTP)
 		mux.HandleFunc(integrationAppsPath+"/set", s.auth.integrationAppsHTTP)
 		mux.HandleFunc(integrationAppsPath+"/clear", s.auth.integrationAppsHTTP)
@@ -102,7 +96,11 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc(browserViewPath, s.auth.browserView)
 		mux.HandleFunc("/api/v1/workspaces", s.auth.workspaces)
 		mux.HandleFunc("/api/v1/workspaces/github/publish", s.auth.githubPublish)
-		mux.HandleFunc("/api/v1/account/github/disconnect", s.auth.githubDisconnect)
+		// Disconnecting asks for a GitHub sign-in made in the last five
+		// minutes, which only a GitHub installation can give.
+		if s.auth.githubSignIn() {
+			mux.HandleFunc("/api/v1/account/github/disconnect", s.auth.githubDisconnect)
+		}
 		mux.HandleFunc(gitIdentityPath, s.auth.gitIdentity)
 		mux.HandleFunc(agentInstructionsPath, s.auth.agentInstructions)
 		mux.HandleFunc(schedulesPath, s.auth.schedules)

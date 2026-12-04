@@ -45,6 +45,7 @@ for path in SCHEMA_FILES:
 checks = {
     "account-preferences.json": "account-preferences.schema.json",
     "site-language.json": "site-language.schema.json",
+    "site-sign-in.json": "site-sign-in.schema.json",
     "account-keys.json": "account-keys.schema.json",
     "account-keys-none.json": "account-keys.schema.json",
     "own-machines.json": "own-machines.schema.json",
@@ -373,6 +374,10 @@ for missing in ("language", "quiet_sort", "quiet_workspace", "yours_workspace", 
 # The pre-sign-in language names only the server's default.
 must_reject("site-language.schema.json", {"schema_version": 1, "default_language": "sv"})
 must_reject("site-language.schema.json", {"schema_version": 1, "default_language": "fi", "name": "Example"})
+# The pre-sign-in source is one of the two built, and names nobody.
+must_reject("site-sign-in.schema.json", {"schema_version": 1, "source": "oidc"})
+must_reject("site-sign-in.schema.json", {"schema_version": 1})
+must_reject("site-sign-in.schema.json", {"schema_version": 1, "source": "local", "owner": "Example"})
 
 # Account keys carry public halves only: no field a private key could fill,
 # no age identity in a recipient's place, and a creation names one kind.

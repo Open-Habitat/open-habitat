@@ -250,7 +250,11 @@ func osField(b, key string) string {
 type reference struct{ code, path string }
 
 func protectedReferences(s Site) []reference {
-	r := []reference{{"reference.oauth", s.Gateway.OAuthSecretFile}, {"reference.tls_cert", s.Gateway.TLSCertFile}, {"reference.tls_key", s.Gateway.TLSKeyFile}}
+	r := []reference{{"reference.tls_cert", s.Gateway.TLSCertFile}, {"reference.tls_key", s.Gateway.TLSKeyFile}}
+	// A local site has no OAuth app, so no secret file to protect.
+	if !s.LocalSignIn() {
+		r = append([]reference{{"reference.oauth", s.Gateway.OAuthApp().SecretFile}}, r...)
+	}
 	if s.Gateway.OriginCAFile != "" {
 		r = append(r, reference{"reference.origin_ca", s.Gateway.OriginCAFile})
 	}

@@ -151,7 +151,34 @@ that hash to it and checks every archive and product file against the manifest.
 Releases are unsigned, and nothing else in the download, such as a checksum
 file, can stand in for that pin.
 
-Register the GitHub OAuth app with its callback at
+An installation has one sign-in source, `gateway.sign_in` in `site.json`:
+
+- `github`, also when the key is omitted: people sign in through the
+  installation's GitHub OAuth app. `gateway.oauth_callback`,
+  `gateway.oauth_client_id` and `gateway.oauth_secret_file` are required.
+  Everything this guide says about GitHub sign-in, admission by GitHub login
+  and team admission applies to this source.
+- `local`: people sign in with a passkey and no outside provider, so the
+  installation needs no GitHub OAuth app and no GitHub account. The three
+  `gateway.oauth_` keys must be absent, and `host check` and `host apply`
+  read no OAuth secret file. `gateway.origin` must be a DNS name: a passkey
+  cannot be made for an IP address, and `host check` refuses `local` on such
+  an origin (`$.gateway.origin`). A passkey belongs to the origin's host, so
+  changing that host later makes every passkey unusable. The gateway of a
+  `local` installation has no GitHub sign-in, reconnect or disconnect
+  routes, no lookup or admission by GitHub login and no team admission; a
+  person can still use `gh` in their own terminal. The one-time link and
+  the passkey sign-in themselves are not in this release yet: until they
+  are, a `local` installation applies, starts and serves its sign-in page,
+  and signs nobody in.
+
+Choose the source before the first person signs in. Changing it on an
+installation that has people is not supported: they sign in through the
+source their accounts were made with, and would have no way in. The public
+`GET /api/v1/site/sign-in` tells the sign-in page which source applies and
+names nothing else.
+
+For `github`, register the GitHub OAuth app with its callback at
 `https://<origin>/auth/github/callback`, and under the app's **Optional
 features** opt out of expiring user tokens. GitHub enables them by default
 for OAuth apps registered since August 2026. Such a token works for eight
@@ -204,7 +231,8 @@ team:
 
 Start from the shipped `site/example.json` and `site/schema.json`. Write a
 private root-owned `/etc/open-habitat/site.json` declaring the home UUID,
-gateway UID/GID, an unoccupied reserved UID/GID pool, numeric GitHub admission
+gateway UID/GID, the sign-in source, an unoccupied reserved UID/GID pool,
+numeric GitHub admission
 and administrator subjects, the storage mode (with a nonzero default limit
 when limits are in use), exact runtime target and selected profiles. Keep
 OAuth/TLS secrets in the protected files referenced by the site, not in argv, environment variables, the release tree or the site
