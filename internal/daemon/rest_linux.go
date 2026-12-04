@@ -358,6 +358,11 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	home := c.home
+	// A run of this conversation's that could not be read is unread work,
+	// not settled-nothing. Taskfleet's own warnings about records it could
+	// not read stay out of it, as they did for the whole-home list: they
+	// name no conversation, and every rest would turn into news.
+	missed := false
 	settled, working, availability := unreportedRuns(ctx, *parent, scan.last, waited, scan.runs,
 		func(ctx context.Context) ([]nativeSpinoff, bool) {
 			// Without Taskfleet no run exists to settle: an empty inventory,
@@ -365,12 +370,16 @@ func (c *ConversationController) restReport(w http.ResponseWriter, r *http.Reque
 			if taskfleetBinary(home) == "" {
 				return []nativeSpinoff{}, true
 			}
-			runs, _, ok := listParentRuns(ctx, home, *parent)
+			runs, _, unread, ok := listParentRuns(ctx, home, *parent)
+			missed = unread
 			return runs, ok
 		},
 		func(ctx context.Context, run string) (nativeSpinoff, bool) {
 			return showSpinoff(ctx, home, run, *parent)
 		})
+	if missed && availability == "available" {
+		availability = "partial"
+	}
 	report["runs"], report["still_running"] = settled, working
 	reply["availability"] = availability
 	historyJSON(w, reply)

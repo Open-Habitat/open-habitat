@@ -326,10 +326,10 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 		// about. A broken installed tool remains unavailable, not empty.
 	} else if !supported {
 		availability = "unavailable"
-	} else if runs, warnings, listed := listParentRuns(ctx, cfg.Home, *parent); !listed {
+	} else if runs, warnings, missed, listed := listParentRuns(ctx, cfg.Home, *parent); !listed {
 		availability = "unavailable"
 	} else {
-		if warnings {
+		if warnings || missed {
 			availability = "partial"
 		}
 		// The creator and transcript fields were released together. Never portray an
@@ -580,10 +580,11 @@ func listTaskfleetRuns(ctx context.Context, home string) ([]nativeSpinoff, bool)
 // those Habitat records it took over. The whole-home list grows with every
 // run the account has ever started and outgrows taskfleetRead's bound on a
 // long-used account, which made every conversation's helper read fail while
-// the conversation itself had no runs at all. warnings says the read may
-// miss one of its runs: Taskfleet could not read every record, or a taken-over
-// run or Habitat's own takeover record could not be read.
-func listParentRuns(ctx context.Context, home string, parent nativeSession) (runs []nativeSpinoff, warnings, ok bool) {
+// the conversation itself had no runs at all. warnings says Taskfleet could
+// not read every record, which may or may not be this conversation's; missed
+// says a run Habitat records as taken over by it, or the takeover record
+// itself, could not be read.
+func listParentRuns(ctx context.Context, home string, parent nativeSession) (runs []nativeSpinoff, warnings, missed, ok bool) {
 	var reply struct {
 		Schema   int      `json:"schema_version"`
 		Warnings []string `json:"warnings"`
@@ -592,13 +593,11 @@ func listParentRuns(ctx context.Context, home string, parent nativeSession) (run
 		} `json:"data"`
 	}
 	if !sessionIDPattern.MatchString(parent.id) || !taskfleetRead(ctx, home, []string{"run", "list", "--creator-session", "pi:" + parent.id, "--output", "json"}, &reply) || reply.Schema != 1 || reply.Data.Runs == nil {
-		return nil, false, false
+		return nil, false, false, false
 	}
 	runs, warnings = reply.Data.Runs, len(reply.Warnings) > 0
 	owners, err := readRunOwners(home)
-	if err != nil {
-		warnings = true
-	}
+	missed = err != nil
 	listed := map[string]bool{}
 	for _, r := range runs {
 		listed[r.ID] = true
@@ -625,7 +624,7 @@ func listParentRuns(ctx context.Context, home string, parent nativeSession) (run
 		case !ran && decoded && detail.Schema == 1 && detail.Error != nil && detail.Error.Code == "run_not_found":
 			// A taken-over run Taskfleet no longer has is no run to miss.
 		default:
-			warnings = true
+			missed = true
 		}
 	}
 	if err == nil {
@@ -635,7 +634,7 @@ func listParentRuns(ctx context.Context, home string, parent nativeSession) (run
 			}
 		}
 	}
-	return runs, warnings, true
+	return runs, warnings, missed, true
 }
 
 // Workmux's default sibling container is itself an immediate src child. Do

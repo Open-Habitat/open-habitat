@@ -534,9 +534,9 @@ esac
 	}
 	ctx := context.Background()
 
-	runs, warnings, ok := listParentRuns(ctx, home, nativeSession{id: "33333333-3333-4333-8333-333333333333"})
-	if !ok || warnings || len(runs) != 0 {
-		t.Fatalf("a conversation without runs read %v (warnings %v, ok %v)", runs, warnings, ok)
+	runs, warnings, missed, ok := listParentRuns(ctx, home, nativeSession{id: "33333333-3333-4333-8333-333333333333"})
+	if !ok || warnings || missed || len(runs) != 0 {
+		t.Fatalf("a conversation without runs read %v (warnings %v, missed %v, ok %v)", runs, warnings, missed, ok)
 	}
 
 	// The parent's own run, one taken over from another conversation, and a
@@ -545,22 +545,22 @@ esac
 		taken: {Conversation: "pi:" + spinoffParent, At: at},
 		gone:  {Conversation: "pi:" + spinoffParent, At: at},
 	})
-	runs, warnings, ok = listParentRuns(ctx, home, nativeSession{id: spinoffParent})
-	if !ok || warnings || len(runs) != 2 {
-		t.Fatalf("parent runs %v (warnings %v, ok %v)", runs, warnings, ok)
+	runs, warnings, missed, ok = listParentRuns(ctx, home, nativeSession{id: spinoffParent})
+	if !ok || warnings || missed || len(runs) != 2 {
+		t.Fatalf("parent runs %v (warnings %v, missed %v, ok %v)", runs, warnings, missed, ok)
 	}
 	for _, r := range runs {
 		if !belongsSpinoff(r, nativeSession{id: spinoffParent}) {
 			t.Fatalf("run %s not attributed to its parent", r.ID)
 		}
 	}
-	if runs, _, _ := listParentRuns(ctx, home, nativeSession{id: other}); len(runs) != 0 {
+	if runs, _, _, _ := listParentRuns(ctx, home, nativeSession{id: other}); len(runs) != 0 {
 		t.Fatalf("another conversation read the parent's runs: %v", runs)
 	}
 
 	// A taken-over run that cannot be read may be one of the parent's.
 	writeOwners(map[string]runOwnerRecord{broken: {Conversation: "pi:" + spinoffParent, At: at}})
-	if _, warnings, ok := listParentRuns(ctx, home, nativeSession{id: spinoffParent}); !ok || !warnings {
-		t.Fatalf("unreadable taken-over run did not warn (ok %v)", ok)
+	if _, _, missed, ok := listParentRuns(ctx, home, nativeSession{id: spinoffParent}); !ok || !missed {
+		t.Fatalf("unreadable taken-over run was not reported missed (ok %v)", ok)
 	}
 }

@@ -83,10 +83,10 @@ func serveSpinoffWork(w http.ResponseWriter, req *http.Request, cfg transport.Co
 	}
 	if !taskfleetRead(ctx, cfg.Home, []string{"version", "--output", "json"}, &version) || version.Schema != 1 || !taskfleetSpinoffVersion(version.Data.Version) {
 		availability = "unavailable"
-	} else if runs, warnings, listed := listParentRuns(ctx, cfg.Home, *parent); !listed {
+	} else if runs, warnings, missed, listed := listParentRuns(ctx, cfg.Home, *parent); !listed {
 		availability = "unavailable"
 	} else {
-		if warnings {
+		if warnings || missed {
 			availability = "partial"
 		}
 		sort.Slice(runs, func(i, j int) bool { return runs[i].CreatedAt > runs[j].CreatedAt })
