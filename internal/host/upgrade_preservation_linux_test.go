@@ -146,8 +146,23 @@ func TestUpgradePreservationReasonsNameTheRecord(t *testing.T) {
 	}{
 		"broker unreadable": {firstStart: "unreadable", want: UpgradeRecovery{"preservation_unreadable", "broker"}},
 		"gateway file changed": {firstStart: "companions", gateway: func(name string) (string, error) {
-			return map[string]string{"administration.json": "absent"}[name], nil
+			if name == "sessions.json" {
+				return "changed", nil
+			}
+			return "absent", nil
 		}, want: UpgradeRecovery{"preservation_mismatch", "gateway.sessions"}},
+		"passkeys changed": {firstStart: "companions", gateway: func(name string) (string, error) {
+			if name == "local-identities.json" {
+				return "changed", nil
+			}
+			return "absent", nil
+		}, want: UpgradeRecovery{"preservation_mismatch", "gateway.local-identities"}},
+		"passkeys unreadable": {firstStart: "companions", gateway: func(name string) (string, error) {
+			if name == "local-identities.json" {
+				return "", ErrTrust
+			}
+			return "absent", nil
+		}, want: UpgradeRecovery{"preservation_unreadable", "gateway.local-identities"}},
 		"gateway file unreadable": {firstStart: "companions", gateway: func(name string) (string, error) {
 			if name == "administration.json" {
 				return "", ErrTrust
@@ -162,6 +177,38 @@ func TestUpgradePreservationReasonsNameTheRecord(t *testing.T) {
 			r, e := executeUpgrade(context.Background(), req, d)
 			if !errors.Is(e, ErrRecovery) || r.Recovery == nil || *r.Recovery != c.want || r.Operation.RecoveryReason != c.want.Reason || r.Operation.RecoveryRecord != c.want.Record {
 				t.Fatalf("%+v %+v %v", r.Recovery, r.Operation, e)
+			}
+			if o, err := showOperation(d.journal, r.Operation.ID, d.owner); err != nil || o != *r.Operation {
+				t.Fatalf("durable recovery %+v %v", o, err)
+			}
+			if r, e = executeUpgrade(context.Background(), req, d); !errors.Is(e, ErrRecovery) || r.Recovery == nil || *r.Recovery != c.want {
+				t.Fatalf("fresh owner retry %+v %v", r, e)
+			}
+		})
+	}
+}
+
+func TestUpgradePreservesExistingPasskeysAndDetectsLoss(t *testing.T) {
+	for _, lost := range []bool{false, true} {
+		t.Run(map[bool]string{false: "preserved", true: "lost"}[lost], func(t *testing.T) {
+			b := &preservationBroker{state: "baseline", gateway: func(name string) (string, error) {
+				if name == "local-identities.json" {
+					return strings.Repeat("a", 64), nil
+				}
+				return "absent", nil
+			}}
+			if lost {
+				b.afterStart = func(string) (string, error) { return "absent", nil }
+			}
+			d, req, _ := preservationDriver(t, b, "companions")
+			r, err := executeUpgrade(context.Background(), req, d)
+			if lost {
+				want := UpgradeRecovery{"preservation_mismatch", "gateway.local-identities"}
+				if !errors.Is(err, ErrRecovery) || r.Recovery == nil || *r.Recovery != want || r.EntryClosure != "verified_closed" {
+					t.Fatalf("lost passkeys %+v %v", r, err)
+				}
+			} else if err != nil || r.Outcome != "upgraded" {
+				t.Fatalf("unchanged passkeys %+v %v", r, err)
 			}
 		})
 	}

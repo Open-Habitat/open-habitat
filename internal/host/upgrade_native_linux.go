@@ -217,7 +217,7 @@ func (n *nativeUpgrade) recordProof(ctx context.Context, l *Lock, o Operation, u
 		return e
 	}
 	proof := upgradeProof{SchemaVersion: upgradeProofVersion, OperationID: o.ID, Broker: broker, GatewayState: map[string]string{}, Users: users}
-	for _, name := range []string{"sessions.json", "administration.json"} {
+	for _, name := range []string{"sessions.json", "administration.json", "local-identities.json"} {
 		sum, e := n.gatewayDigest(name, n.site.Gateway.UID)
 		if e != nil {
 			return e
@@ -584,7 +584,7 @@ func legacyViewLinks(uid uint32) bool {
 }
 
 func gatewayStateDigest(name string, uid uint32) (string, error) {
-	if name != "sessions.json" && name != "administration.json" {
+	if name != "sessions.json" && name != "administration.json" && name != "local-identities.json" {
 		return "", ErrTrust
 	}
 	fd, e := openDir("/var/lib/open-habitat-gateway", uid, true)
