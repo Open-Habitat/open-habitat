@@ -212,7 +212,7 @@ func TestSiteSignInSource(t *testing.T) {
 		{"github named", named, "", "", "", ""},
 		{"local", local, "", "", "", ""},
 		{"local on a port", local, origin, `"origin": "https://habitat.example.org:8443"`, "", ""},
-		{"local on one label", local, origin, `"origin": "https://habitat"`, "", ""},
+		{"local on localhost", local, origin, `"origin": "https://localhost:8443"`, "", ""},
 		{"local on a numeric first label", local, origin, `"origin": "https://1.example.org"`, "", ""},
 		{"local on a name in its ASCII form", local, origin, `"origin": "https://xn--exmple-cua.org"`, "", ""},
 		{"github on a name outside ASCII", github, "https://habitat.example.org", "https://ex\u00e4mple.org", "", ""},
@@ -249,6 +249,10 @@ func TestSiteSignInSource(t *testing.T) {
 		{"local on an address with an ideographic full stop", local, origin, `"origin": "https://192.0.2.1\u3002"`, "$.gateway.origin", ""},
 		{"local on an address in fullwidth digits", local, origin, `"origin": "https://\uff11\uff19\uff12.\uff10.\uff12.\uff11"`, "$.gateway.origin", ""},
 		{"local on a name outside ASCII", local, origin, `"origin": "https://ex\u00e4mple.org"`, "$.gateway.origin", ""},
+		{"local on one label", local, origin, `"origin": "https://habitat"`, "$.gateway.origin", ""},
+		{"local on a rooted name", local, origin, `"origin": "https://habitat.example.org."`, "$.gateway.origin", ""},
+		{"local on a name in capitals", local, origin, `"origin": "https://Habitat.example.org"`, "$.gateway.origin", ""},
+		{"local on a label that starts with a hyphen", local, origin, `"origin": "https://-habitat.example.org"`, "$.gateway.origin", ""},
 		{"local over plain HTTP", local, origin, `"origin": "http://habitat.example.org"`, "$.gateway.origin", "require HTTPS origin with host and no credentials, path, query or fragment"},
 	}
 	for _, tt := range tests {
@@ -284,6 +288,26 @@ func TestSiteSignInSource(t *testing.T) {
 		again, e := ParseSite(b)
 		if e != nil || again.LocalSignIn() != s.LocalSignIn() || again.Gateway.OAuthApp() != s.Gateway.OAuthApp() || strings.Contains(string(b), "oauth_") != !s.LocalSignIn() {
 			t.Errorf("site did not survive a round trip: %v %s", e, b)
+		}
+	}
+}
+
+// The same table as the gateway's own check has, where it is also held
+// against the passkey library.
+func TestPasskeyHost(t *testing.T) {
+	for host, want := range map[string]bool{
+		"habitat.example.org": true, "localhost": true, "xn--exmple-cua.org": true, "1.example.org": true, "a-b.example.org": true, "example.1a": true, "123.example": true,
+		// One label names no relying party, except localhost.
+		"habitat": false, "": false, ".": false, "example.org.": false, "habitat..example.org": false, ".example.org": false,
+		"-habitat.example.org": false, "habitat-.example.org": false, "habitat.example.-org": false,
+		"Habitat.example.org": false, "habitat_1.example.org": false, "habitat.example.org:8443": false, "habitat.example.org/": false, "ha bitat.example.org": false,
+		"192.0.2.1": false, "2001:db8::1": false, "127.1": false, "0x7f.1": false, "habitat.example.123": false, "192.0.2.1.": false,
+		"192.0.2.1\u3002": false, "\uff11\uff19\uff12.\uff10.\uff12.\uff11": false, "ex\u00e4mple.org": false,
+		strings.Repeat("a", 63) + ".example.org": true, strings.Repeat("a", 64) + ".example.org": false,
+		strings.Repeat("a.", 126) + "a": true, strings.Repeat("a.", 127) + "a": false,
+	} {
+		if got := passkeyHost(host); got != want {
+			t.Errorf("passkeyHost(%q) = %v, want %v", host, got, want)
 		}
 	}
 }

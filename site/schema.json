@@ -81,7 +81,7 @@
             "github",
             "local"
           ],
-          "description": "The installation's one sign-in source. github, also when omitted: people sign in through the GitHub OAuth app named by the three oauth_ fields, which are then required. local: people sign in with a passkey and no outside provider; the oauth_ fields must be absent, and origin's host must be a DNS name in its ASCII form, not an IP address, because a passkey cannot be made for an address (host check enforces that last rule; this schema does not). Switching an installation that has people from one source to the other is not supported."
+          "description": "The installation's one sign-in source. github, also when omitted: people sign in through the GitHub OAuth app named by the three oauth_ fields, which are then required. local: people sign in with a passkey and no outside provider; the oauth_ fields must be absent, and origin's host must be localhost or a lowercase DNS name of at least two labels in its ASCII form, not an IP address, because a passkey cannot be made for anything else (host check enforces that last rule; this schema does not). Switching an installation that has people from one source to the other is not supported."
         },
         "uid": {
           "type": "integer",

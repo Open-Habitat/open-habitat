@@ -116,6 +116,36 @@ func ipHost(host string) bool {
 	return strings.Trim(last, "0123456789") == ""
 }
 
+// passkeyHost reports whether a passkey can be made for an origin's host:
+// whether it can be a WebAuthn relying party. That is localhost or a DNS
+// name of at least two labels in the form browsers send, and never what a
+// browser reads as an IP address. The gateway's passkey library refuses
+// anything else, so a site that passed here with another host would have a
+// gateway that does not start.
+func passkeyHost(host string) bool {
+	if ipHost(host) || len(host) > 253 {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	labels := strings.Split(host, ".")
+	if len(labels) < 2 {
+		return false
+	}
+	for _, label := range labels {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for i := 0; i < len(label); i++ {
+			if c := label[i]; !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 type Identities struct {
 	UIDMin         uint32   `json:"uid_min"`
 	UIDMax         uint32   `json:"uid_max"`
@@ -504,7 +534,7 @@ func (s Site) Validate() error {
 		{"gateway.gid", "must lie outside identities uid_min..uid_max", !(g.GID >= p.UIDMin && g.GID <= p.UIDMax)},
 		{"gateway.origin", "require HTTPS origin with host and no credentials, path, query or fragment", httpsOrigin(g.Origin)},
 		{"gateway.sign_in", "must equal github or local when set", g.SignIn == nil || *g.SignIn == SignInGitHub || *g.SignIn == SignInLocal},
-		{"gateway.origin", "require a DNS name in its ASCII form, not an IP address, when gateway.sign_in is local: a passkey cannot be made for an address", !local || !ipHost(originHost(g.Origin))},
+		{"gateway.origin", "require localhost or a lowercase DNS name of at least two labels in its ASCII form, not an IP address, when gateway.sign_in is local: a passkey cannot be made for anything else", !local || passkeyHost(originHost(g.Origin))},
 		{"gateway.oauth_callback", "must be absent when gateway.sign_in is local", !local || g.OAuthCallback == nil},
 		{"gateway.oauth_client_id", "must be absent when gateway.sign_in is local", !local || g.OAuthClientID == nil},
 		{"gateway.oauth_secret_file", "must be absent when gateway.sign_in is local", !local || g.OAuthSecretFile == nil},
