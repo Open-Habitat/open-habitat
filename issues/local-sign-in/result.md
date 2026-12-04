@@ -2,7 +2,7 @@
 
 ## Yhteenveto ylläpitäjälle
 
-1. Suunnitelma on [ADR 0041](../../docs/decisions/adr-0041-local-sign-in.md). Toteutus etenee seitsemässä viipaleessa. Viipaleet 1–3 (tunnistemuodot, ensikirjautuminen ilman GitHub-tokenia, kirjautumistavan valinta) on tehty; käyttäjälle ei näy vielä mitään.
+1. Suunnitelma on [ADR 0041](../../docs/decisions/adr-0041-local-sign-in.md). Toteutus etenee seitsemässä viipaleessa. Viipaleet 1–4 (tunnistemuodot, ensikirjautuminen ilman GitHub-tokenia, kirjautumistavan valinta, brokerin kirjautumislupa ja `host sign-in-link`) on tehty. Root voi jo tehdä linkin, mutta se ei vielä avaa mitään, koska pääsyavaimet tulevat viipaleessa 5.
 2. Henkilö voi olla `local:<id>` GitHub-tunnisteen rinnalla. Id on satunnainen eikä kerro henkilöstä mitään. Nimi näkyy muille näyttönimenä.
 3. Pääsyavaimet tarkistaa gateway kirjastolla `go-webauthn/webauthn`. Se on uusi iso riippuvuus, joten päätös on sinun.
 4. Palvelin tallentaa vain julkiset avaimet, joten niiden vuoto ei päästä ketään sisään.
@@ -147,3 +147,67 @@ The change decides which sign-in the gateway runs and what it starts with, so it
 - **Its two other observations are the decisions above** on sessions after a switch and on root's admission by number.
 - Nothing was filed as a follow-up issue: neither finding has an observed occurrence or needs a design of its own.
 - **Not run:** the web unit checks. The worktree has no web dependencies installed, and the only change under `web/` is the regenerated contract file (a fingerprint and one unused type), which `scripts/check-generated.sh` covers.
+
+## Slice 4: broker grants and `host sign-in-link`
+
+Root can now mint the one-time link, and the broker can turn it into the owner's account or recover that account. Nothing is user-visible in a browser: the gateway has no route that redeems a grant before slice 5, so on a `local` installation the link is made, recorded and opens nothing. A GitHub installation is unchanged; there the command refuses.
+
+What landed:
+
+- **The grant.** One record, `sign-in-grant.json`, in the broker's private directory and under its lock. It holds the SHA-256 of a 32-byte secret, what the grant does (`setup` or `recovery`), the binding a recovery grant is for, the name a setup link suggests, and when it was made, expires (30 minutes) and was used. A new grant replaces whatever is there.
+- **Minting.** `provision.MintSignInGrant` is root-local, like host apply's publication, with no listener. With no owner it makes a setup grant; with one it makes a recovery grant naming the owner's committed binding. `PreviewSignInGrant` says what the next one would be and writes nothing.
+- **Three operations on the gateway socket,** each needing the secret of a live grant before it answers anything: `grant_describe` (kind, expiry, suggested name or the account recovered), `grant_name_check` (free, taken or invalid, with up to two free alternatives) and `grant_redeem`. A wrong secret is `grant_invalid`; the grant's own secret gets `grant_expired` or `grant_used`.
+- **Setup redemption** takes the gateway's new `local:<id>`, the chosen name and the default limit. The broker first decides everything that can refuse the account (a taken name, a full identity pool or missing quota support changes nothing and leaves the link usable), then writes the subject into the new `link` admission source, creates the account with the code a first GitHub sign-in uses (now `createBinding`), and records the use. It starts no unit: the owner's sign-in is an ordinary `ensure`.
+- **Recovery redemption** checks that the grant's binding is still committed under the same name and still admitted, and records the use. It creates and renames nothing.
+- **The `link` source** is a list in the admission file beside the runtime and team sources. Host apply carries it over and never converges it, so the owner stays admitted through any `site.json` change and is not recorded as revoked when root lists and unlists them.
+- **`host plan`** shows `sign_in_link`: the people the source admits with their accounts, and the latest grant without its hash. It is information and not part of the plan id.
+- **`open-habitat host sign-in-link [--site …] [--dry-run] [--json]`** prints `https://<origin>/setup#<secret>`, the kind, the expiry, the account a recovery link recovers, whether an earlier link was ended, and a warning that whoever opens it first gets the account. It writes a record of the mint, without the link, into the system journal.
+- **Root's admin commands on a `local` site:** `admin access lookup` and `admin access add` are refused as `github_sign_in_absent`.
+- **Operator guide, operator skill, `CONFORMANCE.md` and `internal/AGENTS.md`** carry the command, the warning and the rules the code cannot show.
+
+### What slice 5 calls
+
+- `grant_describe` with `{provider: "github", id: "0", secret}` when the setup page opens. The reply's `grant` has `kind`, `expires` and either `suggested` or `id` and `username`.
+- `grant_name_check` with the same and `candidate` (1 to 64 bytes of anything the person typed). Setup grants only.
+- `grant_redeem` with `{provider: "local", id: <subject>, secret}`, and for setup `candidate` (an account name) and `default_limit_bytes`. The reply's `grant` has `redeemed: true`, `id` and `username`. It carries no route; the gateway then calls `ensure` for the subject, as at every sign-in, and for a setup that is the first login (`firstLoginWithoutToken`).
+- A setup redemption has the mutation budget of an `ensure` (90 s); the other two are short exchanges.
+- No gateway code calls these yet. The `gatewayBroker` methods belong with the interface slice 5 defines.
+
+Two things slice 5 has to hold to, which the broker cannot do for it:
+
+- **The passkey and the owner designation are persisted before `grant_redeem`,** as the ADR says. The broker's commit cannot be undone, so a gateway that stored the passkey only after the reply would, on a lost reply, leave an owner account with no passkey and a used link.
+- **Recovery must also work for an owner the gateway has no identity record for.** That is what is left if the gateway's file is lost or the step above went wrong: root's recovery link names the account and the subject, and the gateway has to be able to start that subject's record from it.
+
+### Decisions for later review (slice 4)
+
+- **The grant is a file of its own, not a field of the admission file.** The ADR proposed "one record under the broker's directory lock, written as host apply publishes admission". Inside `allowlist.json` its hash would have entered host apply's publication token, the upgrade's preservation baseline and every admission write. As its own file a mint changes neither the plan token nor the admission epoch, and an interrupted grant write is cleared by the next mint where an interrupted admission write closes the broker.
+- **Admission is written before the account.** The alternative order (account, then admission) would have let a stop between the two leave a bound local subject that nothing admits and no grant recovers. The cost of the chosen order is a link entry without a binding after an interrupted setup. It admits nobody, has no access row, and the next setup replaces it; `host plan` shows it without an account.
+- **A setup grant is spent as soon as an owner exists,** whether or not its use was recorded. This closes the stop between committing the owner and marking the grant.
+- **An interrupted account creation leaves the journal that closes the broker,** exactly as an interrupted first GitHub sign-in does, and needs the operator. Nothing new was built for it.
+- **Redemption returns no route and starts nothing.** The alternative was to activate the socket in the same call, as `ensure` does. A failed activation would then have answered "unavailable" for a redemption that had in fact committed and used the link.
+- **The owner's access row has source `operator`.** The alternative was a fourth source, `link`, on the wire and in the browser contract. The gateway refuses withdrawal and removal of an `operator` row everywhere, which is exactly what the ADR asks for the owner ("a browser administrator cannot revoke it"), and the page already says such a person comes from the server. `host plan` is where root sees the two apart. Slice 6 may want its own label.
+- **Root cannot yet end the owner's admission.** The ADR says root can. No command does it in this slice: `revoke subject` ends sessions, and listing the owner in `site.json` and unlisting them leaves the link source admitting them, on purpose. Until a command exists, an owner who must lose access loses their passkeys through a recovery link (slice 5). Proposed as a follow-up: a root command that drops the link entry and records the revocation, in the order host apply uses for a `site.json` removal.
+- **"A `site.json` declaration of the same subject takes it over" is the role only.** In the broker both sources admit the owner and the link entry stays, since it is also what makes the next link a recovery link.
+- **Alternatives are `<name>-habitat`, `<name>-web` and `<name>2`,** the first two that are free. The ADR fixed only the first.
+- **`grant_expired` and `grant_used` are told apart from `grant_invalid`,** for the pages slice 6 shows for an expired and a used link. They are answered only to the grant's own secret. A used grant's record is kept for this until the next mint.
+- **A recovery grant redeemed for another subject is `denied`,** and one sent with a name or a limit is `invalid_request`; neither uses it up.
+- **The secret is 43 characters of unpadded URL-safe base64,** accepted only in its canonical form.
+- **The suggested name is `SUDO_USER`,** read by the CLI and kept only if it has an account name's form. With no `sudo` there is no suggestion. It is the one thing the command reads from the environment.
+- **`host sign-in-link` reads the origin from `site.json`,** by default `/etc/open-habitat/site.json`, and refuses unless that file says `local`. A site file edited and not yet applied would give a link to the new origin; the guide says to apply first.
+- **The mint is recorded in the system journal by the command itself,** through the journal's native socket under the identifier `open-habitat`. The ADR proposed that the broker record it, but the broker is not involved in a mint. If the journal does not take the record the link is still made and the result says so. The broker's journal records every grant exchange, with the kind and, for a redemption, the account.
+- **`--dry-run` exists** although the ADR does not mention it, because the canon asks for a preview of a write.
+- **Root's narrowed commands.** `admin access lookup` and `admin access add` are refused on a local site, in the gateway's control socket, as `github_sign_in_absent`. `list`, `remove`, `remove-person` and `cancel-removal` stay, because they act on people who are already there. Root's CLI has no team commands; teams are managed in the browser, where slice 3 removed the routes. `site.json` lists are still not checked against the source.
+- **The disposable test installation's open admission can mint and redeem too.** Minting reads the broker's configuration only for the identity pool.
+
+### Review (slice 4)
+
+The change lets a request on the gateway's socket create a Unix account through the root broker and adds a credential root mints, so it got an independent `/llm-review` at critical rigor (finder `gpt-6-astra`, verifier `claude-fable-5-2`, two model calls) and `/assess-findings`. Four findings, all confirmed and fixed in this change; nothing was dropped and no follow-up issue was filed.
+
+- **A refused setup could still change admission.** The link entry was written before the checks for a free UID, quota support and remaining time, which refuse without a journal. Account creation is now split into `reserveBinding`, which decides everything and writes nothing, and `commitBinding`; redemption reserves before it writes admission. A GitHub first sign-in runs the same two halves in the same order, with the same results.
+- **A request without the secret could make the broker record its epoch watermark.** It is now written only for the holder of a live grant, so without one the broker writes nothing at all.
+- **A mint that failed while replacing the grant file said "nothing was written".** The rename can have happened before the failing directory sync. The command now answers `sign_in_link_uncertain`: no link was handed out, an earlier one may or may not work, and running it again settles it.
+- **A fault between the admission write and the account's journal leaves the link entry** (the broker stopping, a full disk). This is the stop the order was chosen for, and the entry admits nobody; a comment claimed more than that and is corrected, with a test of resuming from that state.
+
+The verifier was asked about the boundary on the fixed code and found no way through it: without a live grant's secret no request creates, binds or admits a local person, learns whether a host account name exists, or writes a file; a setup grant gives exactly one new account under a free name and is spent by the owner's existence across any stop; a recovery grant acts only on the binding it named; nothing changes for GitHub subjects; and the secret and its hash reach no log, reply, `host plan` or publication token. It noted that both kinds of grant rely on a local binding never leaving the ledger, which holds today because removal is a GitHub person's only; `internal/AGENTS.md` now says that a way to remove a local person must end the grant with them.
+
+**Not run:** the web checks, since nothing under `web/` or `contracts/` changed (`scripts/check-generated.sh` is clean), and the VM scenarios, which need the gateway's side (slices 5 and 7). The command's own journal write and its root-only paths (`MintSignInGrant` on the real broker directory) are exercised only through their unprivileged inner functions and the CLI's seams.
