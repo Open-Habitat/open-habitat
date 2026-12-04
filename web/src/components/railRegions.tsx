@@ -100,10 +100,12 @@ function revealIn(region: HTMLElement, el: HTMLElement) {
     );
 }
 
-/** A conversation row's height as drawn, a Hiljaiset row first; none
- * while no row shows (Hiljaiset folded and nothing else listed). */
+/** Sample the expanded list, not the selected row kept when it folds.
+ * That row may be a shorter rename field: replacing the expanded sample
+ * with it makes the crowding estimate alternate across the fold threshold. */
 function rowHeight(region: HTMLElement) {
   const quiet = region.querySelector(`[data-testid="${SECTIONS.quiet}"]`);
+  if (quiet?.hasAttribute("data-folded")) return undefined;
   const row =
     quiet?.querySelector<HTMLElement>(ROW) ??
     region.querySelector<HTMLElement>(ROW);
