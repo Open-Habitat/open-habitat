@@ -87,3 +87,9 @@ the design's proposals, not acceptance criteria.
 ### 2026-12-04T07:55:51Z · @jari
 
 (via agent) Maintainer 4.12.2026: ADR 0041 as restated is accepted. Confirmed in the same round: no passkey beside a GitHub sign-in either (one person, one sign-in source applies to GitHub sites too).
+
+## Comments
+
+### 2026-12-04T11:38:22Z · @conductor
+
+Conductor 4.12.2026: slice 4 left root without a way to end the owner's admission (ADR 0041 says root can revoke the owner). Scheduled into slice 7 (operator path) unless slice 5 or 6 needs it earlier.
