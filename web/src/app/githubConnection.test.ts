@@ -123,6 +123,8 @@ it("tells a Google user about a missing GitHub only where GitHub is used", () =>
   ).toBe(true);
   // A rejected token is a gh login that every push still tries.
   expect(concerns(githubFault("expired"), { provider: "google" })).toBe(true);
+  // A person of the site's own sign-in has no GitHub connection to miss.
+  expect(concerns(disconnected, { provider: "local" })).toBe(false);
 });
 
 it("confirms a fault that cleared in this tab, across an unknown moment, then lets it go", () => {

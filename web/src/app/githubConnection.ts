@@ -158,7 +158,10 @@ export function orgWarning(
  * where GitHub is used: a workspace cloned from GitHub, or a repo finder. */
 export function concerns(
   warning: GitHubWarning | undefined,
-  where: { provider?: "github" | "google"; githubWorkspace?: boolean },
+  where: {
+    provider?: "github" | "google" | "local";
+    githubWorkspace?: boolean;
+  },
 ): warning is GitHubWarning {
   if (!warning) return false;
   // Only a person with a gh login can have it rejected or unanswered.

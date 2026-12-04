@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
@@ -330,19 +331,29 @@ type Adapter struct {
 	lastAsked     time.Time
 	home          string
 	subject       string
-	run           Runner
-	evidence      Evidence
+	// noGitHub: the mapped person did not sign in through GitHub, so there
+	// is no GitHub account that is theirs to install or observe here.
+	noGitHub bool
+	run      Runner
+	evidence Evidence
 }
 
-func New(home, subject string, run Runner, evidence Evidence) (*Adapter, error) {
-	n, e := strconv.ParseUint(subject, 10, 64)
-	if e != nil || n == 0 || strconv.FormatUint(n, 10) != subject || !filepath.IsAbs(home) || filepath.Clean(home) != home || home == "/" {
+// New is the adapter of one mapped person, named by their subject
+// (internal/subject). For a GitHub person it installs the sign-in's token in
+// their gh and observes that login. A person from another sign-in source
+// (ADR 0041) has no GitHub account the host could tell is theirs: their
+// adapter runs no command, installs and removes nothing, and always observes
+// "disconnected", which is also what a GitHub person's gh shows while it is
+// logged in to someone else. A gh login such a person makes in their own
+// terminal is never taken for their GitHub connection.
+func New(home, id string, run Runner, evidence Evidence) (*Adapter, error) {
+	if !subject.Valid(id) || !filepath.IsAbs(home) || filepath.Clean(home) != home || home == "/" {
 		return nil, denied
 	}
 	if run == nil {
 		run = Executor{Home: home}
 	}
-	return &Adapter{home: home, subject: subject, run: run, evidence: evidence, verifyAfter: verifyAfter, retryDelays: retryDelays, early: time.Second, budget: statusBudget, pageWait: pageWait}, nil
+	return &Adapter{home: home, subject: id, noGitHub: !subject.GitHub(id), run: run, evidence: evidence, verifyAfter: verifyAfter, retryDelays: retryDelays, early: time.Second, budget: statusBudget, pageWait: pageWait}, nil
 }
 
 // OnChange names what to call, outside the adapter's locks, when a check
@@ -360,6 +371,9 @@ func (a *Adapter) OnChange(f func()) {
 // GitHub just failed. The hint is never itself evidence; only the check that
 // it starts is. Hints closer together than this share one check.
 func (a *Adapter) Recheck() {
+	if a.noGitHub {
+		return
+	}
 	a.flightMu.Lock()
 	if time.Since(a.lastAsked) < recheckHintSpacing {
 		a.flightMu.Unlock()
@@ -404,6 +418,11 @@ func (a *Adapter) Consumer() transport.Consumer {
 	}
 }
 func (a *Adapter) call(ctx context.Context, program string, output bool, in io.Reader, args ...string) ([]byte, error) {
+	// Every command of the adapter passes here, so one that a later method
+	// forgot to refuse for such a person still does not run.
+	if a.noGitHub {
+		return nil, denied
+	}
 	return a.run.Run(ctx, Command{program, args, in, output})
 }
 func (a *Adapter) gh(ctx context.Context, output bool, in io.Reader, args ...string) ([]byte, error) {
@@ -592,6 +611,9 @@ func (a *Adapter) Status(ctx context.Context) string {
 	if ctx.Err() != nil {
 		return "unknown"
 	}
+	if a.noGitHub {
+		return "disconnected"
+	}
 	return a.wait(ctx, a.start()).State
 }
 
@@ -607,6 +629,9 @@ func (a *Adapter) ObservedStatus(ctx context.Context) string {
 func (a *Adapter) ObservedConnection(ctx context.Context) Observation {
 	if ctx.Err() != nil {
 		return Observation{State: "unknown"}
+	}
+	if a.noGitHub {
+		return Observation{State: "disconnected"}
 	}
 	stamp, ok := credentialStamp(a.home)
 	gen := a.mutations.Load()
@@ -1156,7 +1181,8 @@ func (a *Adapter) Install(ctx context.Context, token string, replace bool) (Resu
 	a.mutations.Add(1)
 	defer a.mutations.Add(1)
 	result := Result{Phase: Partial, Storage: Unknown}
-	if token == "" || len(token) > 4096 {
+	// Only a GitHub sign-in's token is installed, into that person's gh.
+	if a.noGitHub || token == "" || len(token) > 4096 {
 		return result, denied
 	}
 	// A pre-existing gh login may belong to someone else or be partial.
@@ -1274,7 +1300,7 @@ func (a *Adapter) Disconnect(ctx context.Context, fresh, confirmed bool) (Result
 	a.mutations.Add(1)
 	defer a.mutations.Add(1)
 	r := Result{Phase: Partial, Storage: Unknown, HelperInert: false, RevokesOAuthToken: false}
-	if !fresh || !confirmed {
+	if a.noGitHub || !fresh || !confirmed {
 		return r, denied
 	}
 	login, _, ok := a.identity(ctx)

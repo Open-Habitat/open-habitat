@@ -245,6 +245,14 @@ func (a *Auth) giveSiteKeyTo(ctx context.Context, caller, subject string, expect
 
 // giveLocked is one write and its record, under the ops lock.
 func (a *Auth) giveLocked(ctx context.Context, caller string, target Identity, k siteKeyRecord, m siteKeyMaterial) string {
+	outcome := a.writeCopyLocked(ctx, target, k, m)
+	a.log.Info("site_ai_key_give", "outcome", outcome, "actor", actorFor(caller), "subject", target.Subject, "user", target.Username)
+	return outcome
+}
+
+// writeCopyLocked asks target's daemon to write the key and records the
+// copy, under the ops lock. Its caller logs the outcome.
+func (a *Auth) writeCopyLocked(ctx context.Context, target Identity, k siteKeyRecord, m siteKeyMaterial) string {
 	outcome, err := a.askDaemon(ctx, target, siteKeyDaemonRequest{SchemaVersion: 1, Action: "seed", Provider: k.Provider, Salt: m.Salt, Key: k.Key, Earlier: m.Earlier})
 	switch {
 	case errors.Is(err, errNotSent):
@@ -264,7 +272,6 @@ func (a *Auth) giveLocked(ctx context.Context, caller string, target Identity, k
 			a.log.Warn("site_ai_key_copies", "outcome", "degraded", "reason", "record_failed", "subject", target.Subject)
 		}
 	}
-	a.log.Info("site_ai_key_give", "outcome", outcome, "actor", actorFor(caller), "subject", target.Subject, "user", target.Username)
 	return outcome
 }
 

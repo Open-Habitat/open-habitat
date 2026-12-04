@@ -18,6 +18,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/nativegh"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"golang.org/x/sys/unix"
 )
@@ -665,6 +666,12 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		}
 		expected := opaque("wid_", cfg.QualifiedSubject())
 		display := "GitHub user " + cfg.Subject
+		if !subject.GitHub(cfg.Subject) {
+			// A local person's id is never shown (ADR 0041), and the name
+			// they chose to be shown by is the gateway's. The account name
+			// is theirs too, and the daemon knows it.
+			display = cfg.Username
+		}
 		gh := <-ghDone
 		ghState := gh.State
 		switch ghState {

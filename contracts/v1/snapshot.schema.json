@@ -132,9 +132,11 @@
       ],
       "properties": {
         "provider": {
+          "description": "The person's sign-in source. provider_account_id is their subject there: a GitHub id's decimal, or local:<id> for a person of the site's own sign-in.",
           "enum": [
             "github",
-            "google"
+            "google",
+            "local"
           ]
         },
         "provider_account_id": {

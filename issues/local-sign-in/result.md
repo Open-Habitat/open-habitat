@@ -71,3 +71,38 @@ The change crosses the broker wire and an authorization boundary, so it got an i
 - **One finding, confirmed and fixed.** Broker initialization still bounded the first admission file by one 4 KiB message, which 97 or more local subjects exceed, so a fresh installation declaring that many could not initialize its broker. It now uses the file's own bound, with a test of the largest list. The verifier reproduced the failure and the fix by running that test both ways.
 - **The verifier's question about the broker boundary found nothing:** no request on the gateway socket creates an account or binding for a local subject, runs a GitHub-only operation on one, or confuses providers, forms or ordering, and no GitHub request parses differently than before.
 - Nothing was dropped and no follow-up issue was filed.
+
+## Slice 2: first login without a GitHub token
+
+A local person's daemon now starts, and the gateway has the first login such a person gets. Nothing is user-visible: no route signs a local person in and the broker cannot bind one before slices 4 and 5, so `firstLoginWithoutToken` has no caller outside its tests yet. A GitHub person's first login is unchanged.
+
+What a first login needed from GitHub, and what a local person gets instead:
+
+- **The token handoff is not made.** It stays a GitHub person's only, as slice 1 left it, with no change to its wire. A local person's daemon serves the same listener and refuses every handoff, including one that names its own subject or carries only a seed.
+- **The site AI key goes by the route that gives it to people who have already joined** (the gateway's own request to the person's daemon, which carries no identity). The daemon decides under Pi's lock as before and never writes over the person's own credential. The copy joins the site's record of copies, so a later key replaces it.
+- **No default repository is imported.** The gateway names a default to a daemon only after checking it with the person's GitHub token, and there is none.
+- **The login's record is kept as for anyone:** the site's mode, no defaults, and what became of the AI key. Because the record has no defaults, the person is never shown the site's defaults as their own.
+- **The speech and search keys are given as at any first login.**
+- **`nativegh` takes a local subject.** Before this the daemon of a local person could not start, because the adapter accepted only a GitHub id. For a local person it runs no `gh` or `git` command, installs and removes nothing, and always observes `disconnected`.
+- **The snapshot is valid for a local person.** `auth.provider` may be `local`, and the display name is the account name, not "GitHub user" followed by the id.
+
+### Decisions for later review (slice 2)
+
+- **The site AI key reaches a local person by the existing give route, not by a token-less variant of the handoff.** The alternatives were to make the handoff's token optional for a local subject, or to add a second handoff route that carries only the seed. Both would have put a second request shape on the one route that carries a credential into a person's `gh`, for something the gateway can already do. The cost is one difference from a GitHub first login: the give also replaces an earlier site copy, where the handoff's seed writes only into an empty slot. A newly created account has neither.
+- **The receipt's AI key keeps its five words.** The give route's `seeded`, `replaced` and `already_current` are recorded as `seeded`, `kept` as `already_present`, a daemon that was not reached as `failed` and a missing answer as `unknown`.
+- **A local person's `gh` login is not their GitHub connection.** The alternative was to treat whatever account their `gh` is logged in to as theirs, which would open the repository list, clones and publishing to them. The host has no way to tell that account is the person's own, and ADR 0041 leaves a GitHub code-host connection to `oidc-sign-in` stage 2. The adapter never runs `gh` for them. The daemon's GitHub routes still ask `gh` who it is and compare that id with the subject, so for a local person they answer as they do for a GitHub person whose `gh` holds someone else's login. Two reads use a person's `gh` with no such comparison, for anyone: a workspace's pull-request status and the check of an organisation's restriction after an agent's failed Git command. They are left as they are, since they act as any tool of the person's would.
+- **The observation is a fixed `disconnected`, with no new state.** The browser already shows nothing about a missing GitHub connection to a person whose provider is not GitHub, outside a workspace cloned from GitHub. Slice 6 decides what the GitHub card and the onboarding step show a local person.
+- **The snapshot's display name is the Unix account name for a local person.** The daemon does not know the display name the gateway holds, and the id must never be shown. The page's account label can take the gateway's name in slice 6.
+- **`firstLoginWithoutToken` does not refuse a GitHub identity.** It is called only by the code that redeems a grant in slice 5.
+- **`account-session.schema.json` still says `provider: "github"`,** as after slice 1: no local person has a session before slice 5.
+
+### Review (slice 2)
+
+A first login gives an account its keys and the change touches the gateway, daemon and `nativegh` boundary, so it got an independent `/llm-review` at critical rigor (finder `gpt-6-astra`, verifier `claude-fable-5-2`, two model calls) and `/assess-findings`.
+
+- **The finder's one finding was a race in a new test,** which read its log while the speech and search gives were still writing to it. The race-enabled gateway suite had failed on it too. The test's log is now locked.
+- **The verifier was asked one question about the boundary and found no way through it:** for a local subject the adapter runs no command and installs, reads or removes no token; the handoff neither sends nor accepts a request; the first login writes only to the daemon it was given; and nothing changes for a GitHub subject.
+- **It found that this section and the new rule in `internal/AGENTS.md` claimed too much:** the daemon still runs a person's `gh` outside the adapter. Both now say what holds (the decision above).
+- **Two smaller points were taken:** the adapter refuses a local person's commands where every command passes, not only at each entry point, and the first login's comments state its precondition (the broker's identity for the new binding) and both of its waits.
+- **Left as it is:** a removal of the site AI key that lands during a give's daemon call still leaves that copy behind, on record. Every give has had this window and the GitHub first login's is wider. No issue was filed, because nothing has been observed.
+- Nothing was dropped.

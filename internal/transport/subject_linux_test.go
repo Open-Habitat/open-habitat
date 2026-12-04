@@ -5,8 +5,14 @@ package transport
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"os/user"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/open-habitat/open-habitat/internal/gateway"
@@ -93,4 +99,64 @@ func TestHandoffIsAGitHubPersonsOnly(t *testing.T) {
 
 func replaceJSON(b []byte, old, new string) []byte {
 	return bytes.Replace(b, []byte(old), []byte(new), 1)
+}
+
+// A local person's daemon serves the same listener as anyone's, and nothing
+// reaches it through the handoff: there is no GitHub sign-in whose token,
+// plan or seed it could carry (ADR 0041). The site's keys reach the person
+// by the gateway's own daemon routes.
+func TestLocalPersonsDaemonRefusesEveryHandoff(t *testing.T) {
+	u, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(shortDir(t), "sock")
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	cfg := Config{GatewayUID: os.Getuid(), UID: os.Geteuid(), Username: u.Username, Home: u.HomeDir, Socket: path, Provider: "local", Subject: localSubject}
+	s, err := newServer(cfg, func(context.Context, string, bool) (bool, error) {
+		t.Error("a handoff was consumed")
+		return false, nil
+	}, true)
+	if err != nil {
+		t.Fatal("no server for a local person", err)
+	}
+	s.SetPlanConsumer(func(context.Context, Plan) []PlanOutcome {
+		t.Error("a plan was consumed")
+		return nil
+	})
+	s.SetSeedConsumer(func(context.Context, Seed) string {
+		t.Error("a seed was consumed")
+		return "failed"
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() { _ = s.Serve(ctx, ln) }()
+	m := gateway.Identity{Provider: "local", Subject: localSubject, UID: cfg.UID, Username: cfg.Username, Socket: path}
+	seed := &Seed{Provider: "openai", Key: "sk-" + strings.Repeat("a", 40)}
+	plan := &Plan{Mode: "auto", Defaults: []string{"example-org/app"}}
+	for i, r := range []request{
+		{1, "", "local", localSubject, m.UID, m.Username, "sentinel-secret", nil, nil, false},
+		{1, "", "local", localSubject, m.UID, m.Username, "sentinel-secret", plan, seed, false},
+		{1, "", "local", localSubject, m.UID, m.Username, "", nil, seed, false},
+		{1, "", "local", localSubject, m.UID, m.Username, "sentinel-secret", nil, nil, true},
+		{1, "", "github", "42", m.UID, m.Username, "sentinel-secret", nil, nil, false},
+		{1, "", "github", localSubject, m.UID, m.Username, "sentinel-secret", nil, seed, false},
+	} {
+		r.Nonce = fmt.Sprintf("%032x", i+1)
+		b, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := send(t, m, b); got != http.StatusBadRequest {
+			t.Errorf("handoff %d answered %d: %s", i, got, b)
+		}
+	}
+	sink := Sink{testPath: true}
+	if _, e := sink.DeliverFirst(context.Background(), m, m.Subject, "sentinel-secret", gateway.FirstLogin{Seed: &gateway.SiteKeySeed{Provider: seed.Provider, Key: seed.Key}}); e == nil {
+		t.Error("a first login was delivered")
+	}
 }

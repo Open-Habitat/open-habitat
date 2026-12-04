@@ -297,6 +297,18 @@ The packages divide the work as follows.
   runtime and team sources, removal, an operator's account name, the token
   handoff) takes the GitHub-only check and refuses a local subject, and the
   broker's `ensure` never creates a binding for a local subject.
+  A local person's first login therefore makes no handoff: the site's AI,
+  speech and search keys reach their daemon by the gateway's own daemon
+  routes, which carry no identity, and no default repository is imported,
+  because a default is named to a daemon only after the gateway has checked
+  it with the person's GitHub token. Their daemon's `nativegh` adapter runs
+  no command and observes no GitHub connection, and the daemon routes that
+  act as the person's GitHub account (repository list, clone, publish, Git
+  identity) refuse them: a `gh` login such a person makes in their own
+  terminal belongs to an account the host cannot tell is theirs, so it must
+  never be installed, replaced, removed or taken for their connection. What
+  the daemon runs with a person's `gh` as any tool of theirs would, such as
+  a workspace's pull-request status, is not such a connection.
 - `udssecure/` decides from the file system whether a socket path is the daemon
   it claims to be. `core/` loads component configuration and the Pi runtime
   selector with their trust checks. `contracts/` is generated from
