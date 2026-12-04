@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -40,12 +41,22 @@ const (
 	historyWatchBound = 512
 )
 
+// historyWatchRerank is how often, in nanoseconds, a partial watch set is
+// ranked again; a ranking costs one discovery listing. Tests shorten it.
+var historyWatchRerank atomic.Int64
+
+func init() { historyWatchRerank.Store(int64(time.Minute)) }
+
 // historyOmission says what one discovery read left out. Dirs and Files are
 // counts of what was seen and not read; Listing means the entry bound stopped
 // the listing itself, so more may exist than was counted.
 type historyOmission struct {
 	Dirs, Files, Unreadable int
 	Listing                 bool
+	// omittedIDs are the session IDs named by omitted files' names (Pi's
+	// "<time>_<id>.jsonl"): a kept file with the same ID cannot prove it
+	// is the only one, so discovery refuses it as it refuses duplicates.
+	omittedIDs map[string]bool
 }
 
 func (o historyOmission) any() bool {
@@ -115,6 +126,25 @@ type historyLimits struct{ dirs, files, entries int }
 
 var defaultHistoryLimits = historyLimits{historyDirBound, historyFileBound, historyEntryBound}
 
+// historyLimitsOverride lets a test lower the bounds; nil uses the defaults.
+var historyLimitsOverride atomic.Pointer[historyLimits]
+
+func currentHistoryLimits() historyLimits {
+	if l := historyLimitsOverride.Load(); l != nil {
+		return *l
+	}
+	return defaultHistoryLimits
+}
+
+// sessionIDFromName is the lowercase ID in Pi's session file name, or "".
+func sessionIDFromName(path string) string {
+	name := strings.TrimSuffix(filepath.Base(path), ".jsonl")
+	if len(name) < 36 || !sessionIDPattern.MatchString(name[len(name)-36:]) {
+		return ""
+	}
+	return strings.ToLower(name[len(name)-36:])
+}
+
 // sessionFilePaths lists the session files discovery reads, in path order
 // (the order discovery always had), and what the bounds left out. Only a
 // root that cannot be opened is an error; an unreadable subdirectory is
@@ -177,8 +207,14 @@ func walkHistoryTree(root string, limits historyLimits) ([]historyCandidate, []h
 				}
 				heap.Push(files, c)
 				if files.Len() > limits.files {
-					heap.Pop(files)
+					dropped := heap.Pop(files).(historyCandidate)
 					om.Files++
+					if id := sessionIDFromName(dropped.path); id != "" {
+						if om.omittedIDs == nil {
+							om.omittedIDs = map[string]bool{}
+						}
+						om.omittedIDs[id] = true
+					}
 				}
 			}
 			if errors.Is(err, io.EOF) {
@@ -212,11 +248,11 @@ func walkHistoryTree(root string, limits historyLimits) ([]historyCandidate, []h
 // at most limit, by their latest activity: the newest of the directory's own
 // mtime and its session files' mtimes, so a long-lived conversation in a
 // directory without new sessions stays live. A tree past the bound is
-// watched in part rather than not at all.
-func sessionWatchDirs(root string, limit int) ([]string, error) {
-	files, listed, _, err := walkHistoryTree(root, defaultHistoryLimits)
+// watched in part rather than not at all, and the second result says so.
+func sessionWatchDirs(root string, limit int) ([]string, bool, error) {
+	files, listed, om, err := walkHistoryTree(root, currentHistoryLimits())
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	activity := map[string]int64{}
 	for _, d := range listed {
@@ -234,6 +270,7 @@ func sessionWatchDirs(root string, limit int) ([]string, error) {
 		ranked = append(ranked, historyCandidate{path, mod})
 	}
 	sort.Slice(ranked, func(i, j int) bool { return ranked[i].newer(ranked[j]) })
+	partial := om.Dirs > 0 || om.Listing || len(ranked) > limit
 	if len(ranked) > limit {
 		ranked = ranked[:limit]
 	}
@@ -241,18 +278,17 @@ func sessionWatchDirs(root string, limit int) ([]string, error) {
 	for _, c := range ranked {
 		out = append(out, c.path)
 	}
-	return out, nil
+	return out, partial, nil
 }
 
-// historyBoundLog receives the bound diagnostics; tests replace it.
-var historyBoundLog io.Writer = os.Stderr
-
 // historyBoundState remembers, per home, what was last logged so a poll
-// every few seconds does not repeat the same line.
+// every few seconds does not repeat the same line; out receives the
+// diagnostics, and tests replace it.
 var historyBoundState = struct {
 	sync.Mutex
 	last map[string]historyBoundLogged
-}{last: map[string]historyBoundLogged{}}
+	out  io.Writer
+}{last: map[string]historyBoundLogged{}, out: os.Stderr}
 
 type historyBoundLogged struct {
 	bounds string
@@ -282,8 +318,9 @@ func noteHistoryOmission(home, user string, om historyOmission, limits historyLi
 	default:
 		historyBoundState.last[home] = historyBoundLogged{bounds, now}
 	}
+	out := historyBoundState.out
 	historyBoundState.Unlock()
-	log := diagnostic.New(historyBoundLog, "daemon")
+	log := diagnostic.New(out, "daemon")
 	if bounds == "" {
 		log.Info("history_discovery", "outcome", "complete", "user", user)
 		return

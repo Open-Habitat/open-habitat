@@ -53,9 +53,17 @@ func (l *lockedLog) records(t *testing.T, user string) []map[string]any {
 func captureHistoryLog(t *testing.T, limits historyLimits) *lockedLog {
 	t.Helper()
 	log := &lockedLog{}
-	prevLog, prevLimits := historyBoundLog, defaultHistoryLimits
-	historyBoundLog, defaultHistoryLimits = log, limits
-	t.Cleanup(func() { historyBoundLog, defaultHistoryLimits = prevLog, prevLimits })
+	historyBoundState.Lock()
+	prev := historyBoundState.out
+	historyBoundState.out = log
+	historyBoundState.Unlock()
+	historyLimitsOverride.Store(&limits)
+	t.Cleanup(func() {
+		historyLimitsOverride.Store(nil)
+		historyBoundState.Lock()
+		historyBoundState.out = prev
+		historyBoundState.Unlock()
+	})
 	return log
 }
 
@@ -177,7 +185,7 @@ func TestHistoryDiscoveryKeepsNewestPastBounds(t *testing.T) {
 	if n := len(log.records(t, "synthetic-bounded")); n != 1 {
 		t.Fatalf("repeated record: %d", n)
 	}
-	defaultHistoryLimits = historyLimits{dirs: 10, files: 20, entries: 1000}
+	historyLimitsOverride.Store(&historyLimits{dirs: 10, files: 20, entries: 1000})
 	if s, err := nativeSessions(cfg); err != nil || len(s) != 12 {
 		t.Fatalf("within bounds: %d %v", len(s), err)
 	}
@@ -249,8 +257,8 @@ func TestHistoryWatcherPastWatchBound(t *testing.T) {
 	file := filepath.Join(stale, "2026-12-01T00-00-00_11111111-1111-4111-8111-999999999999.jsonl")
 	writeBoundSession(t, stale, 999999999999, time.Now())
 	setMtime(t, stale, base.Add(-24*time.Hour))
-	dirs, err := sessionWatchDirs(root, historyWatchBound-1)
-	if err != nil || len(dirs) != historyWatchBound-1 || dirs[0] != stale {
+	dirs, partial, err := sessionWatchDirs(root, historyWatchBound-1)
+	if err != nil || !partial || len(dirs) != historyWatchBound-1 || dirs[0] != stale {
 		t.Fatalf("watch choice: %d dirs, first %v, %v", len(dirs), dirs[:1], err)
 	}
 	for _, d := range dirs {
@@ -286,4 +294,84 @@ func TestHistoryWatcherPastWatchBound(t *testing.T) {
 	}
 	cancel()
 	<-done
+}
+
+// A directory left out of a partial watch set is watched once it becomes
+// active, without any directory event to trigger a rebuild.
+func TestHistoryWatcherRanksPartialSetAgain(t *testing.T) {
+	prev := historyWatchRerank.Swap(int64(10 * time.Millisecond))
+	t.Cleanup(func() { historyWatchRerank.Store(prev) })
+	home := t.TempDir()
+	root := filepath.Join(home, historyRoot)
+	base := time.Now().Add(-48 * time.Hour)
+	for i := 0; i < historyWatchBound+8; i++ {
+		dir := filepath.Join(root, fmt.Sprintf("--synthetic-worktree-%04d--", i))
+		writeBoundSession(t, dir, i+1, base.Add(time.Duration(i+1)*time.Minute))
+		setMtime(t, dir, base.Add(time.Duration(i+1)*time.Minute))
+	}
+	stale := filepath.Join(root, "--synthetic-worktree-0000--")
+	file := filepath.Join(stale, fmt.Sprintf("2026-12-01T00-00-00_11111111-1111-4111-8111-%012d.jsonl", 1))
+	if dirs, _, _ := sessionWatchDirs(root, historyWatchBound-1); len(dirs) != historyWatchBound-1 || dirs[len(dirs)-1] == stale {
+		t.Fatal("oldest directory unexpectedly watched")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	journal := newEventJournal()
+	ready := make(chan bool, 1)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		watchNativeHistory(ctx, transport.Config{Home: home, UID: os.Geteuid()}, journal, ready)
+	}()
+	if !<-ready {
+		t.Fatal("watcher did not start")
+	}
+	// Let any start-up rerank settle, then write in the unwatched directory.
+	time.Sleep(1200 * time.Millisecond)
+	before := journal.nativeGeneration()
+	f, err := os.OpenFile(file, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.WriteString(`{"type":"message","id":"one","message":{"role":"user","content":"live"}}` + "\n")
+	_ = f.Close()
+	deadline := time.Now().Add(5 * time.Second)
+	for journal.nativeGeneration() == before {
+		if time.Now().After(deadline) {
+			t.Fatal("write in a newly active directory never reached the journal")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	cancel()
+	<-done
+}
+
+// A kept file cannot prove its ID unique when an omitted file names the
+// same ID, so discovery refuses it as it refuses any duplicate.
+func TestHistoryDiscoveryRefusesIDDuplicatedPastBound(t *testing.T) {
+	captureHistoryLog(t, historyLimits{dirs: 10, files: 2, entries: 1000})
+	home := t.TempDir()
+	root := filepath.Join(home, historyRoot)
+	now := time.Now()
+	writeBoundSession(t, filepath.Join(root, "old"), 7, now.Add(-time.Hour))
+	dup := writeBoundSession(t, filepath.Join(root, "new"), 7, now)
+	other := writeBoundSession(t, filepath.Join(root, "other"), 8, now.Add(-time.Minute))
+	sessions, err := nativeSessions(transport.Config{Home: home, UID: os.Getuid(), Username: "synthetic-dup"})
+	if err != nil || len(sessions) != 2 {
+		t.Fatalf("%d sessions, %v", len(sessions), err)
+	}
+	for _, s := range sessions {
+		switch s.id {
+		case dup:
+			if s.state != "unavailable" || s.cwd != "" {
+				t.Fatalf("duplicate past the bound routable: %+v", s)
+			}
+		case other:
+			if s.state != "readable" {
+				t.Fatalf("unrelated session refused: %+v", s)
+			}
+		default:
+			t.Fatalf("unexpected session %s", s.id)
+		}
+	}
 }

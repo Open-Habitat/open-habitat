@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unsafe"
 
 	"github.com/open-habitat/open-habitat/internal/transport"
@@ -37,9 +38,14 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 	root := filepath.Join(cfg.Home, historyRoot)
 	watched := map[string]int{}
 	byWD := map[int]string{}
-	// Rebuild watch registrations after directory changes. IN_DONT_FOLLOW and
-	// ownership checks prevent redirecting the watcher into another user's tree.
-	register := func() bool {
+	// Past the watch bound only the most recently active directories are
+	// watched, and a write in an unwatched one sends no event, so the choice
+	// is ranked again every historyWatchRerank while it is partial.
+	partial := false
+	var rankedAt time.Time
+	// desired lists what to watch. IN_DONT_FOLLOW and ownership checks
+	// prevent redirecting the watcher into another user's tree.
+	desired := func() ([]string, bool) {
 		paths := []string{cfg.Home, filepath.Join(cfg.Home, ".pi"), filepath.Join(cfg.Home, ".pi/agent")}
 		for _, path := range paths {
 			info, err := os.Lstat(path)
@@ -47,24 +53,28 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 				break
 			}
 			if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-				return false
+				return nil, false
 			}
 			if owner, ok := fileOwner(info); !ok || owner != cfg.UID {
-				return false
+				return nil, false
 			}
 		}
+		partial, rankedAt = false, time.Now()
 		if info, e := os.Lstat(root); e == nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0 {
-			// The watch count stays bounded; past it the most recently active
-			// directories are watched and the root still reports new ones.
-			dirs, e := sessionWatchDirs(root, historyWatchBound-1)
+			// The root always reports a new directory.
+			dirs, more, e := sessionWatchDirs(root, historyWatchBound-1)
 			if e != nil {
-				return false
+				return nil, false
 			}
+			partial = more
 			paths = append(paths, root)
 			paths = append(paths, dirs...)
 		} else if e != nil && !os.IsNotExist(e) || e == nil && (!info.IsDir() || info.Mode()&os.ModeSymlink != 0) {
-			return false
+			return nil, false
 		}
+		return paths, true
+	}
+	add := func(paths []string) bool {
 		for _, path := range paths {
 			if _, exists := watched[path]; exists {
 				continue
@@ -92,6 +102,20 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 		}
 		return true
 	}
+	// A removed watch descriptor can be reused by inotify; rebuild the set
+	// rather than assuming old path registrations still cover the new tree.
+	rebuild := func(paths []string) bool {
+		for _, wd := range watched {
+			_, _ = unix.InotifyRmWatch(fd, uint32(wd))
+		}
+		clear(watched)
+		clear(byWD)
+		return add(paths)
+	}
+	register := func() bool {
+		paths, ok := desired()
+		return ok && add(paths)
+	}
 	if !register() {
 		started(false)
 		journal.appendInvalidation("")
@@ -111,6 +135,26 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 		if e != nil || n > 0 && poll[0].Revents&(unix.POLLERR|unix.POLLHUP|unix.POLLNVAL) != 0 {
 			journal.appendInvalidation("")
 			return
+		}
+		if partial && time.Since(rankedAt) >= time.Duration(historyWatchRerank.Load()) {
+			paths, ok := desired()
+			if !ok {
+				journal.appendInvalidation("")
+				return
+			}
+			same := len(paths) == len(watched)
+			for _, path := range paths {
+				_, found := watched[path]
+				same = same && found
+			}
+			if !same {
+				if !rebuild(paths) {
+					journal.appendInvalidation("")
+					return
+				}
+				// A write made before its directory was watched is fetched.
+				journal.invalidateNative()
+			}
 		}
 		if n == 0 {
 			continue
@@ -167,14 +211,8 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 			}
 		}
 		if dirs {
-			// A removed watch descriptor can be reused by inotify; rebuild the set
-			// rather than assuming old path registrations still cover the new tree.
-			for _, wd := range watched {
-				_, _ = unix.InotifyRmWatch(fd, uint32(wd))
-			}
-			clear(watched)
-			clear(byWD)
-			if !register() {
+			paths, ok := desired()
+			if !ok || !rebuild(paths) {
 				journal.appendInvalidation("")
 				return
 			}

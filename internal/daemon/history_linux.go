@@ -182,13 +182,14 @@ func nativeSessionsWith(cfg transport.Config, readHeader func(string, int) nativ
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return nil, fmt.Errorf("history root unavailable")
 	}
-	paths, omission, err := sessionFilePaths(root, defaultHistoryLimits)
+	limits := currentHistoryLimits()
+	paths, omission, err := sessionFilePaths(root, limits)
 	if err != nil {
 		return nil, fmt.Errorf("history root unavailable")
 	}
 	// A partial read is still an answer: what the bounds left out is logged,
 	// and the newest conversations stay reachable.
-	noteHistoryOmission(cfg.Home, cfg.Username, omission, defaultHistoryLimits)
+	noteHistoryOmission(cfg.Home, cfg.Username, omission, limits)
 	sessions := []nativeSession{}
 	seenIDs := map[string]int{}
 	for _, path := range paths {
@@ -204,6 +205,12 @@ func nativeSessionsWith(cfg transport.Config, readHeader func(string, int) nativ
 		} else {
 			seenIDs[s.id] = len(sessions)
 			sessions = append(sessions, s)
+		}
+	}
+	for i := range sessions {
+		if omission.omittedIDs[strings.ToLower(sessions[i].id)] {
+			sessions[i].cwd = ""
+			sessions[i].state = "unavailable"
 		}
 	}
 	return sessions, nil
