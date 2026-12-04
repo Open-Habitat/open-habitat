@@ -24,3 +24,9 @@ Scope: the account connect dialogs in Settings › Integrations (IPRally, and th
 ## Quick Test
 
 Opening a connect dialog, a person sees what they are connecting, what the agents get and one button; troubleshooting and administrator detail are reachable only when they are needed.
+
+## Decisions
+
+### 2026-12-04T12:16:57Z · @jari
+
+(via conductor) Maintainer 4.12.2026: once the IPRally dialog is designed, the same philosophy applies to every other dialog in the product that shows walls of text like this, not only the connect dialogs. After the design is chosen: inventory all dialogs with long text and apply it to each.
