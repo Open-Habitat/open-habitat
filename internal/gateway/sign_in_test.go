@@ -70,6 +70,9 @@ func TestSignInSourceConfiguration(t *testing.T) {
 		{"local on a hexadecimal address", OAuthConfig{SignIn: "local", Origin: "https://0x7f.1"}, nil, false},
 		{"local on a numeric last label", OAuthConfig{SignIn: "local", Origin: "https://habitat.example.123"}, nil, false},
 		{"local on a rooted address", OAuthConfig{SignIn: "local", Origin: "https://192.0.2.1."}, nil, false},
+		{"local on an address with an ideographic full stop", OAuthConfig{SignIn: "local", Origin: "https://192.0.2.1\u3002"}, nil, false},
+		{"local on an address in fullwidth digits", OAuthConfig{SignIn: "local", Origin: "https://\uff11\uff19\uff12.\uff10.\uff12.\uff11"}, nil, false},
+		{"local on a name in its ASCII form", OAuthConfig{SignIn: "local", Origin: "https://xn--exmple-cua.org"}, nil, true},
 		{"unknown source", OAuthConfig{SignIn: "oidc", Origin: "https://host.test"}, nil, false},
 		{"unknown source with an app", with(github, func(c *OAuthConfig) { c.SignIn = "Local" }), provider, false},
 	} {
@@ -87,7 +90,7 @@ func TestAddressHost(t *testing.T) {
 	for host, want := range map[string]bool{
 		"192.0.2.1": true, "2001:db8::1": true, "::1": true, "127.1": true, "1": true, "0x7f.1": true, "0X7F": true, "0x": true,
 		"example.123": true, "192.0.2.1.": true, "habitat.example.org": false, "habitat": false, "localhost": false,
-		"1.example.org": false, "123.example": false, "0xg.example": false, "example.0xg": false, "example.1a": false, "": false, ".": false,
+		"1.example.org": false, "192.0.2.1\u3002": true, "\uff11\uff19\uff12.\uff10.\uff12.\uff11": true, "ex\u00e4mple.org": true, "xn--exmple-cua.org": false, "123.example": false, "0xg.example": false, "example.0xg": false, "example.1a": false, "": false, ".": false,
 	} {
 		if got := addressHost(host); got != want {
 			t.Errorf("addressHost(%q) = %v, want %v", host, got, want)

@@ -163,7 +163,8 @@ An installation has one sign-in source, `gateway.sign_in` in `site.json`:
   `gateway.oauth_` keys must be absent, and `host check` and `host apply`
   read no OAuth secret file. `gateway.origin` must be a DNS name: a passkey
   cannot be made for an IP address, and `host check` refuses `local` on such
-  an origin (`$.gateway.origin`). A passkey belongs to the origin's host, so
+  an origin (`$.gateway.origin`). Write an internationalized name in its
+  ASCII (`xn--`) form, which is what browsers send. A passkey belongs to the origin's host, so
   changing that host later makes every passkey unusable. The gateway of a
   `local` installation has no GitHub sign-in, reconnect or disconnect
   routes, no lookup or admission by GitHub login and no team admission; a

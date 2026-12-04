@@ -39,6 +39,15 @@ func addressHost(host string) bool {
 	if net.ParseIP(host) != nil {
 		return true
 	}
+	// A browser maps a host written outside ASCII through IDNA before it
+	// decides, and fullwidth digits or an ideographic full stop arrive at
+	// an address. Such a host is not judged here: it counts as one, and an
+	// internationalized name is declared in the ASCII form browsers send.
+	for i := 0; i < len(host); i++ {
+		if host[i] >= 0x80 {
+			return true
+		}
+	}
 	host = strings.TrimSuffix(host, ".")
 	last := host[strings.LastIndexByte(host, '.')+1:]
 	if last == "" {

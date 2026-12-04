@@ -96,6 +96,15 @@ func ipHost(host string) bool {
 	if net.ParseIP(host) != nil {
 		return true
 	}
+	// A browser maps a host written outside ASCII through IDNA before it
+	// decides, and fullwidth digits or an ideographic full stop arrive at
+	// an address. Such a host is not judged here: it counts as one, and an
+	// internationalized name is declared in the ASCII form browsers send.
+	for i := 0; i < len(host); i++ {
+		if host[i] >= 0x80 {
+			return true
+		}
+	}
 	host = strings.TrimSuffix(host, ".")
 	last := host[strings.LastIndexByte(host, '.')+1:]
 	if last == "" {
@@ -495,7 +504,7 @@ func (s Site) Validate() error {
 		{"gateway.gid", "must lie outside identities uid_min..uid_max", !(g.GID >= p.UIDMin && g.GID <= p.UIDMax)},
 		{"gateway.origin", "require HTTPS origin with host and no credentials, path, query or fragment", httpsOrigin(g.Origin)},
 		{"gateway.sign_in", "must equal github or local when set", g.SignIn == nil || *g.SignIn == SignInGitHub || *g.SignIn == SignInLocal},
-		{"gateway.origin", "require a DNS name, not an IP address, when gateway.sign_in is local: a passkey cannot be made for an address", !local || !ipHost(originHost(g.Origin))},
+		{"gateway.origin", "require a DNS name in its ASCII form, not an IP address, when gateway.sign_in is local: a passkey cannot be made for an address", !local || !ipHost(originHost(g.Origin))},
 		{"gateway.oauth_callback", "must be absent when gateway.sign_in is local", !local || g.OAuthCallback == nil},
 		{"gateway.oauth_client_id", "must be absent when gateway.sign_in is local", !local || g.OAuthClientID == nil},
 		{"gateway.oauth_secret_file", "must be absent when gateway.sign_in is local", !local || g.OAuthSecretFile == nil},

@@ -213,7 +213,7 @@ func TestSiteSchemaDrift(t *testing.T) {
 	change("identities.account_names", map[string]any{"654321": "admin"})
 	// A passkey cannot be made for an address, in any way a browser reads
 	// one; only host check knows that.
-	addresses := []string{"https://192.0.2.1", "https://192.0.2.1:8443", "https://[2001:db8::1]", "https://127.1", "https://0x7f.1", "https://habitat.example.123", "https://192.0.2.1."}
+	addresses := []string{"https://192.0.2.1", "https://192.0.2.1:8443", "https://[2001:db8::1]", "https://127.1", "https://0x7f.1", "https://habitat.example.123", "https://192.0.2.1.", "https://192.0.2.1\u3002", "https://\uff11\uff19\uff12.\uff10.\uff12.\uff11"}
 	for _, origin := range addresses {
 		c := sourced("local")
 		c["gateway"].(map[string]any)["origin"] = origin

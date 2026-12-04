@@ -214,6 +214,8 @@ func TestSiteSignInSource(t *testing.T) {
 		{"local on a port", local, origin, `"origin": "https://habitat.example.org:8443"`, "", ""},
 		{"local on one label", local, origin, `"origin": "https://habitat"`, "", ""},
 		{"local on a numeric first label", local, origin, `"origin": "https://1.example.org"`, "", ""},
+		{"local on a name in its ASCII form", local, origin, `"origin": "https://xn--exmple-cua.org"`, "", ""},
+		{"github on a name outside ASCII", github, "https://habitat.example.org", "https://ex\u00e4mple.org", "", ""},
 		{"github on an address", github, "https://habitat.example.org", "https://192.0.2.1", "", ""},
 
 		{"unknown source", github, `"listen":`, `"sign_in": "oidc", "listen":`, "$.gateway.sign_in", "must equal github or local when set"},
@@ -244,6 +246,9 @@ func TestSiteSignInSource(t *testing.T) {
 		{"local on a hexadecimal address", local, origin, `"origin": "https://0x7f.1"`, "$.gateway.origin", ""},
 		{"local on a numeric last label", local, origin, `"origin": "https://habitat.example.123"`, "$.gateway.origin", ""},
 		{"local on a rooted address", local, origin, `"origin": "https://192.0.2.1."`, "$.gateway.origin", ""},
+		{"local on an address with an ideographic full stop", local, origin, `"origin": "https://192.0.2.1\u3002"`, "$.gateway.origin", ""},
+		{"local on an address in fullwidth digits", local, origin, `"origin": "https://\uff11\uff19\uff12.\uff10.\uff12.\uff11"`, "$.gateway.origin", ""},
+		{"local on a name outside ASCII", local, origin, `"origin": "https://ex\u00e4mple.org"`, "$.gateway.origin", ""},
 		{"local over plain HTTP", local, origin, `"origin": "http://habitat.example.org"`, "$.gateway.origin", "require HTTPS origin with host and no credentials, path, query or fragment"},
 	}
 	for _, tt := range tests {
@@ -264,7 +269,7 @@ func TestSiteSignInSource(t *testing.T) {
 			continue
 		}
 		se, ok := e.(*SiteError)
-		if !ok || se.Path != tt.path || tt.rule != "" && se.Rule != tt.rule || tt.rule == "" && !strings.Contains(se.Rule, "not an IP address, when gateway.sign_in is local") {
+		if !ok || se.Path != tt.path || tt.rule != "" && se.Rule != tt.rule || tt.rule == "" && !strings.Contains(se.Rule, "in its ASCII form, not an IP address, when gateway.sign_in is local") {
 			t.Errorf("%s: want %s (%s), got %v", tt.name, tt.path, tt.rule, e)
 		}
 	}
@@ -287,7 +292,7 @@ func TestIPHost(t *testing.T) {
 	for host, want := range map[string]bool{
 		"192.0.2.1": true, "2001:db8::1": true, "::1": true, "127.1": true, "1": true, "0x7f.1": true, "0X7F": true, "0x": true,
 		"example.123": true, "192.0.2.1.": true, "habitat.example.org": false, "habitat": false, "localhost": false,
-		"1.example.org": false, "123.example": false, "0xg.example": false, "example.0xg": false, "example.1a": false, "": false, ".": false,
+		"1.example.org": false, "192.0.2.1\u3002": true, "\uff11\uff19\uff12.\uff10.\uff12.\uff11": true, "ex\u00e4mple.org": true, "xn--exmple-cua.org": false, "123.example": false, "0xg.example": false, "example.0xg": false, "example.1a": false, "": false, ".": false,
 	} {
 		if got := ipHost(host); got != want {
 			t.Errorf("ipHost(%q) = %v, want %v", host, got, want)
