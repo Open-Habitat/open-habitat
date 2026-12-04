@@ -355,3 +355,24 @@ func TestPagesOfLocalSubjectsFitFrame(t *testing.T) {
 		t.Logf("%s page: %d bytes", name, len(b))
 	}
 }
+
+// A fresh broker takes the largest admission list of local subjects, which
+// is more than one protocol message.
+func TestInitializationTakesFullLocalAdmission(t *testing.T) {
+	p, owner, policy := installFixture(t)
+	ids := []string{}
+	for i := 0; i < 128; i++ {
+		ids = append(ids, "local:"+strings.Repeat("a", 23)+base32Triple(i))
+	}
+	if _, e := initializeBroker(context.Background(), p, "broker", policy, ids, owner, nil); e != nil {
+		t.Fatal(e)
+	}
+	a, l, e := readState(p+"/broker", owner)
+	if e != nil || len(a.IDs) != 128 || len(l.Bindings) != 0 {
+		t.Fatalf("state: %d ids, %v", len(a.IDs), e)
+	}
+	b, e := os.ReadFile(p + "/broker/allowlist.json")
+	if e != nil || len(b) <= MaxMessage {
+		t.Fatalf("admission file of %d bytes does not exercise the bound: %v", len(b), e)
+	}
+}

@@ -261,7 +261,7 @@ func initializeBroker(ctx context.Context, parent, name string, p Initialization
 		value any
 	}{{"broker.json", cfg}, {"allowlist.json", a}, {"bindings.json", ledgerFile{Version: 1, Generation: 1, Bindings: []binding{}}}, {"head.json", head{Version: 1, Epoch: 1, Generation: 1}}}
 	for _, f := range files {
-		if len(marshal(f.value)) > MaxMessage {
+		if int64(len(marshal(f.value))) > fileLimit(f.name) {
 			return false, ErrInvalid
 		}
 	}

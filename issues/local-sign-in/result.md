@@ -63,3 +63,11 @@ Existing GitHub state is not rewritten. Fixtures written in the earlier formats 
 - **A local person without a display name is not offered as someone to invite, and has no avatar.** Their id must never be shown, and GitHub's avatar address does not apply. Slice 5 gives every local person a display name.
 - **`account-session.schema.json` still says `provider: "github"`,** and the daemon snapshot still writes "GitHub user". Both describe a signed-in person, which no local person can be before slice 5.
 - **The runtime verification contract is unchanged.** `site.go` is in its pinned source, so the reviewed source digest was refreshed; the change is to the subject lists of the site declaration, not to release verification.
+
+### Review (slice 1)
+
+The change crosses the broker wire and an authorization boundary, so it got an independent `/llm-review` at critical rigor (finder `gpt-6-astra`, verifier `claude-fable-5-2`, two model calls) and `/assess-findings`.
+
+- **One finding, confirmed and fixed.** Broker initialization still bounded the first admission file by one 4 KiB message, which 97 or more local subjects exceed, so a fresh installation declaring that many could not initialize its broker. It now uses the file's own bound, with a test of the largest list. The verifier reproduced the failure and the fix by running that test both ways.
+- **The verifier's question about the broker boundary found nothing:** no request on the gateway socket creates an account or binding for a local subject, runs a GitHub-only operation on one, or confuses providers, forms or ordering, and no GitHub request parses differently than before.
+- Nothing was dropped and no follow-up issue was filed.
