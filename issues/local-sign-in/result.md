@@ -331,4 +331,79 @@ Focused evidence:
 
 The initial test runs exposed a missing wait for sign-in before navigation and a mobile Explain-test navigation mistake; both test races were fixed before the passing runs. Configured-integration backward navigation was checked from source, not a separate browser journey. No whole browser suite, clean gate, deployment or VM qualification was run.
 
-**Remaining first-login proof:** the synthetic browser journey enters Habitat without GitHub, but this slice does not test a real root-minted link through account creation on an installed local site with a physical or synced authenticator. That is slice 7, together with operator/upgrade evidence. `local-sign-in` remains in progress; slice 7 was not started.
+**Remaining first-login proof:** the synthetic browser journey enters Habitat without GitHub, but this slice does not test a real root-minted link through account creation on an installed local site with a physical or synced authenticator. That is slice 7, together with operator/upgrade evidence. `local-sign-in` remains in progress; slice 7 was not started in that run.
+
+## Slice 7: operator path (partial; not landed)
+
+The operator guide now has a short local-install path, recovery and host-change
+instructions, and durable administrator-role recovery. Upgrade preservation
+now digests `local-identities.json` beside sessions and administration and can
+record its changed/unreadable state in the durable recovery journal. Tests
+cover an existing unchanged passkey record, disappearance, change, unreadability,
+journal readback and retry by a fresh upgrade owner. This is comparison evidence,
+not a backup or automatic restoration of keys.
+
+### Installed first-owner evidence
+
+A development ARM64 package of `b387fda1db318badd7775a84b898a6369d40dbc3`
+was installed on dedicated disposable Ubuntu 24.04 ARM64 guests. The required
+core and integrations archives were built natively on ARM64 and accepted by
+the product manifest verifier. Production `host prepare` and `host apply`
+completed; `host check` reported ready. This was not a release cut.
+
+On a second clean guest, a browser with certificate validation enabled and an
+isolated trusted test CA completed: root-minted one-time setup link → prefilled
+synthetic display name → free account alternative for an occupied name → one
+Chromium virtual passkey → authenticated local session. The real broker created
+the synthetic account; `/auth/passkeys` returned one key. No GitHub application,
+account or token was used. Recovery with old-key removal also passed, followed
+by ordinary passkey sign-in after a gateway restart.
+
+The installation supplies no AI credential. Its signed-in page therefore shows
+the existing AI-account onboarding, not a ready-to-run conversation. The first
+browser script incorrectly expected Settings to bypass that onboarding; its
+post-login assertion failed. The corrected test checks the authenticated local
+session and stored key, and the complete setup passed on the second clean guest.
+A preparation preview on that guest also went stale before execution; a fresh
+preview and its approval completed normally.
+
+These installed checks cover the six-slice sign-in build, not the subsequent
+upgrade-preservation diff or a live upgrade. No physical or synced passkey was
+tested. The isolated test CA was approved for automated acceptance; certificate
+errors were never bypassed. Private evidence and synthetic screenshots are
+retained outside the product repository. Both dedicated guests are stopped;
+the pre-existing guest and its clean checkpoint were left untouched.
+
+### Checks and review
+
+- Final focused `./internal/host` suite: passed.
+- Focused contracts area (generation and schema/fixture validation): passed.
+- Project-view validator and `git diff --check`: passed.
+- Production web build and ARM64 package build: passed for the installed base.
+- Independent critical `/llm-review`: finder `gpt-6-astra`, verifier
+  `gpt-6.1-sol`; `/assess-findings`: one CONFIRMED/FIX, no dropped or filed
+  findings. The first recovery paragraph recommended only `admin role update`,
+  whose role is removed by a later apply unless declared in the site. The guide
+  now requires the durable site declaration and apply, distinguishing it from
+  the lost root designation.
+- No whole browser suite, clean gate, installed upgrade or physical-key test.
+
+### Blocking decision: root owner revocation
+
+No revocation command has been implemented. Ending link admission leaves a
+policy choice: should the next root link create a new owner while preserving
+the old account/home, or should the revoked owner remain recorded and block
+new setup until explicit restoration? The proposed root-local command would
+first durably deny and end sessions through root's gateway control authority,
+then remove link admission and invalidate the grant under the broker lock,
+and use the existing revoked-listener stop. It would refuse while site.json
+still admits the subject. Neither the browser nor the gateway would acquire
+link-admission mutation authority.
+
+The parent escalated that choice to the maintainer; no answer or default policy
+was applied. This partial work is preserved on the worker branch, not merged,
+and the issue remains in progress. Completing revocation requires the decision,
+implementation and its authorization review/tests, then installed qualification
+of the resulting final build. A human passkey trial also needs a deliberately
+arranged trusted HTTPS route from the chosen physical browser; no link secret
+has been retained or handed out for such a trial.

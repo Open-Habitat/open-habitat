@@ -79,7 +79,7 @@ sees their workspaces, not when `host apply` returns.
 
 Use Ubuntu 24.04 LTS on amd64 or arm64 with systemd and `/home` on an ext4 filesystem.
 The customer supplies the machine, current OS security updates, DNS,
-ingress/firewall, certificates, GitHub OAuth registration, protected secrets
+ingress/firewall, certificates, protected secrets
 and any persistent `/home` mount configuration. The product never formats a
 volume or edits fstab.
 
@@ -172,17 +172,36 @@ An installation has one sign-in source, `gateway.sign_in` in `site.json`:
   person can still use `gh` in their own terminal. Root's
   `admin access lookup` and `admin access add` answer
   `github_sign_in_absent` there, since nobody admitted by GitHub id could
-  sign in. Its owner comes from [the sign-in link](#the-sign-in-link). The
-  gateway verifies passkeys and redeems the link, but the pages that open
-  the link and offer the passkey are not in this release yet: until they
-  are, a `local` installation applies and starts, root can make the link,
-  and no page opens it.
+  sign in. Its owner comes from [the sign-in link](#the-sign-in-link):
+  confirm the prefilled details, choose a free account name if necessary,
+  and create one passkey. The browser then signs in without GitHub.
 
 Choose the source before the first person signs in. Changing it on an
 installation that has people is not supported: they sign in through the
 source their accounts were made with, and would have no way in. The public
 `GET /api/v1/site/sign-in` tells the sign-in page which source applies and
 names nothing else.
+
+### Fresh local installation, in brief
+
+1. Obtain and verify the product and runtime for your architecture as above.
+   Supply a DNS name and a certificate trusted by the browser; do not bypass
+   certificate errors. Keep SSH/root access for recovery.
+2. Start from the package's `site/example.json`. Set `gateway.sign_in` to
+   `local`, remove all three `gateway.oauth_` fields, and set
+   `identities.admission` and `identities.administrators` to empty arrays.
+   Fill in the release pin, HTTPS origin, certificate paths, identity pool and
+   storage mode/UUID for this machine. Do not precreate the owner's account.
+3. Follow the preparation and apply commands below, inspecting each dry-run
+   and approving its own returned plan ID. Resolve every failed check.
+4. From your SSH terminal, run `sudo open-habitat host sign-in-link` using
+   the installed binary. Open its link privately, confirm the prefilled
+   display name and choose a free Linux account name, then create one passkey.
+   The SSH account is never adopted by Habitat.
+5. The browser is now signed in. If the site supplies no usable AI
+   configuration, the existing AI-account onboarding still follows; it is
+   not another Habitat sign-in and does not require GitHub. Later visits use
+   the passkey button. Manage keys in Settings › Sign-in.
 
 ### The sign-in link
 
@@ -254,6 +273,31 @@ every local person's way in; restore it, or move it away and recover the
 owner with a link. A setup whose answer from the broker was lost is settled
 by the broker's own record: the owner signs in with the passkey they made,
 or, if the account was never created, opens the same link again.
+
+Recovery adds a new passkey to the same account. The page offers to remove
+old keys, selected by default; their sessions end when they are removed.
+The host cannot erase keys from a password manager. Neither recovery nor
+an upgrade changes the person's home or native credentials.
+
+If `administration.json` was lost too, recovering the passkey does **not**
+restore administrator privileges. With the gateway running, identify the
+existing owner's `local:<id>` using root's `admin users list --json` and
+`host plan --site /etc/open-habitat/site.json --json` (`sign_in_link.people`).
+Check the account, add that exact subject to `identities.administrators` in
+`site.json`, then preview and approve `host apply` as above. This restores a
+site-declared administrator role, not the lost owner designation. Leave the
+broker's link admission alone and do not edit gateway state files.
+
+`admin role update 'local:<id>' --administrator true` can restore immediate
+access, but is not durable recovery on its own: a later apply removes a role
+absent from both the site declaration and the gateway's designations. Record
+it in the site declaration before the next apply or upgrade.
+
+Changing the origin's hostname requires recovery at the **new** host: install
+its DNS and trusted certificate, update the origin and apply the site first,
+then mint a new link. Old-host passkeys cannot authenticate on the new host;
+remove them during recovery. Do not switch `gateway.sign_in` to migrate a
+person. A certificate renewal for the same hostname needs no new passkey.
 
 For `github`, register the GitHub OAuth app with its callback at
 `https://<origin>/auth/github/callback`, and under the app's **Optional
