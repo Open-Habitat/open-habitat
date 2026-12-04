@@ -639,7 +639,7 @@ func (a *Auth) passkeyBrokerEvent(attempt, operation string, err error, valid bo
 //
 // final says the broker itself refused the redemption, so nothing of it
 // is on its way. Without that, a subject with no account is dropped only
-// once its redemption can no longer be waiting in the broker (setupGrace).
+// once its redemption can no longer be waiting in the broker (SetupGrace).
 func (a *Auth) settleSetup(ctx context.Context, id string, final bool) (bool, error) {
 	reader, ok := a.broker.(BrokerReader)
 	a.mu.Lock()
@@ -661,7 +661,7 @@ func (a *Auth) settleSetup(ctx context.Context, id string, final bool) (bool, er
 	if !final {
 		now := a.now()
 		for _, k := range a.people[id].Passkeys {
-			if made, err := time.Parse(time.RFC3339, k.Created); k.Pending == pendingSetup && (err != nil || now.Sub(made) < setupGrace) {
+			if made, err := time.Parse(time.RFC3339, k.Created); k.Pending == pendingSetup && (err != nil || now.Sub(made) < SetupGrace) {
 				return false, errBrokerRead
 			}
 		}
@@ -991,11 +991,13 @@ func (a *Auth) passkeyAddFinish(w http.ResponseWriter, r *http.Request) {
 	case len(a.people[c.subject].Passkeys) >= maxPasskeys:
 		status, code = 409, "passkey_limit"
 	default:
-		if a.changedLocal(func(next map[string]localPerson) {
+		_ = a.changedLocal(func(next map[string]localPerson) {
 			p := next[c.subject]
 			p.Passkeys = append(p.Passkeys, made)
 			next[c.subject] = p
-		}) != nil {
+		})
+		// The record in force decides, not the write's error.
+		if _, stored := a.passkeyOfLocked(c.subject, made.Credential); !stored {
 			status, code = 503, "temporarily_unavailable"
 		}
 	}

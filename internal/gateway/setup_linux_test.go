@@ -112,7 +112,9 @@ func TestSetupThatNeverCommittedLeavesNothing(t *testing.T) {
 	// gateway that restarted meanwhile: until it cannot be, "no account
 	// yet" drops nothing, and the pending passkey signs nobody in.
 	x.start()
-	x.advance(setupGrace - time.Second)
+	x.advance(SetupGrace - time.Second)
+	// The first link has run out by now; root makes another.
+	secret = x.broker.mint()
 	if w := b.signIn(d, tamper{}); w.Code != 503 || b.signedIn() || x.lastReason("passkey_sign_in") != "setup_unsettled" {
 		t.Fatalf("sign-in while the redemption may be waiting: %d %s", w.Code, w.Body.String())
 	}

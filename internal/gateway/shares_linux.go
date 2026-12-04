@@ -389,7 +389,7 @@ func (a *Auth) shareRequest(r *http.Request, authenticated session, id string) (
 	}
 	ctx, release := a.registerRelay(r.Context(), key, id, func() bool {
 		current, exists := a.sessions[key]
-		if !exists || !a.now().Before(current.idle) || !a.now().Before(current.absolute) || !a.sessionStoreHealthy() || a.deniedLocked(current.identity.Subject) {
+		if !exists || !a.now().Before(current.idle) || !a.now().Before(current.absolute) || !a.sessionStoreHealthy() || a.deniedLocked(current.identity.Subject) || !a.sessionHonouredLocked(current) {
 			return false
 		}
 		now, ok := a.shareForLocked(current, id)

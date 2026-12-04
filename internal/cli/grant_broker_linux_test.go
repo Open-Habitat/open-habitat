@@ -5,6 +5,7 @@ package cli
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/provision"
@@ -52,5 +53,15 @@ func TestGrantReplyMapping(t *testing.T) {
 		if !errors.Is(err, tt.want) || errors.As(err, &refused) != tt.definit || err.Error() == "secret wire text" {
 			t.Errorf("%s: %v (%T)", tt.name, err, err)
 		}
+	}
+}
+
+// The gateway keeps an owner setup that has no account for as long as the
+// redemption it sent could still commit. What bounds that is the broker's
+// grant lifetime and one redemption's budget, which the gateway cannot
+// read; this is where the two packages meet.
+func TestSetupGraceCoversAGrantsLife(t *testing.T) {
+	if gateway.SetupGrace < provision.GrantLifetime+2*time.Minute {
+		t.Fatalf("the gateway drops a pending setup after %v; a grant lives %v and a redemption sent in its last moment may take two minutes more", gateway.SetupGrace, provision.GrantLifetime)
 	}
 }

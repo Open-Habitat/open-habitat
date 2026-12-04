@@ -85,13 +85,16 @@ const rootActor = "root"
 // budget, and the lookup that settles a lost reply.
 const redeemBudget = 100 * time.Second
 
-// setupGrace is how long an owner setup with no account is kept before it
-// is dropped. A redemption the gateway sent may still be waiting in the
-// broker when its ledger is asked, also across a gateway restart, and the
-// broker gives one at most an ensure's budget. Dropping the pending passkey
-// and role before that has passed could leave an owner the broker then
-// creates with neither.
-const setupGrace = 5 * time.Minute
+// SetupGrace is how long an owner setup with no account is kept before it
+// is dropped. A redemption the gateway sent can commit for as long as its
+// grant is live: the broker's socket is systemd's, so a request sent while
+// the broker is not accepting waits in the listen queue and is served, with
+// a full budget of its own, whenever the broker next accepts, also after
+// the gateway that sent it has restarted. Dropping the pending passkey and
+// role before the grant has run out could leave an owner the broker then
+// creates with neither. It is the broker's grant lifetime and a
+// redemption's budget; a test where both packages meet holds it to them.
+const SetupGrace = 32 * time.Minute
 
 func (a *Auth) grantBroker() (GrantBroker, bool) {
 	b, ok := a.broker.(GrantBroker)
@@ -433,7 +436,7 @@ func (a *Auth) redeemSetup(ctx context.Context, broker GrantBroker, c ceremony, 
 		return 503, "temporarily_unavailable"
 	}
 	grant, err := broker.GrantRedeem(ctx, c.secret, c.subject, c.account, limit)
-	if err == nil && (grant.Kind != GrantSetup || grant.Subject != c.subject || !grant.Redeemed) {
+	if err == nil && (grant.Kind != GrantSetup || grant.Subject != c.subject || grant.Account != c.account || !grant.Redeemed) {
 		err = BrokerInvalidReply
 	}
 	a.mu.Lock()
@@ -466,8 +469,10 @@ func (a *Auth) redeemSetup(ctx context.Context, broker GrantBroker, c ceremony, 
 		a.passkeyEvent("sign_in_link", c.attempt, "rejected", grantReason(err), "", fingerprint)
 		return grantRefusal(err)
 	}
-	a.passkeyEvent("sign_in_link", c.attempt, "accepted", "setup", c.account, fingerprint)
-	a.passkeyEvent("passkey_register", c.attempt, "accepted", "setup", c.account, fingerprint)
+	// The account is named from the broker's reply. A setup settled from
+	// the ledger has none to name; the sign-in that follows names it.
+	a.passkeyEvent("sign_in_link", c.attempt, "accepted", "setup", grant.Account, fingerprint)
+	a.passkeyEvent("passkey_register", c.attempt, "accepted", "setup", grant.Account, fingerprint)
 	return 0, ""
 }
 
