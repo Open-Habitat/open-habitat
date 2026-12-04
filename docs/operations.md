@@ -293,6 +293,26 @@ access, but is not durable recovery on its own: a later apply removes a role
 absent from both the site declaration and the gateway's designations. Record
 it in the site declaration before the next apply or upgrade.
 
+To replace the owner rather than recover their account, use root's
+`admin access list --json` to identify and check the old owner's exact
+`local:<id>`, then run:
+
+```sh
+sudo ./bin/open-habitat host owner revoke 'local:<id>' --dry-run --json
+sudo ./bin/open-habitat host owner revoke 'local:<id>' --json
+```
+
+This ends that person's Habitat sessions, published addresses and conversation
+shares, ends their outstanding recovery link, removes their link admission,
+and stops their Habitat daemon and sockets. It does **not** delete their Linux
+account, files, native credentials, SSH access or own user-manager processes.
+If another source also admits them, first remove that admission through the
+normal `host apply` procedure. The next `host sign-in-link` sets up a **new**
+owner with a new Linux account; it never hands the old owner's home to someone
+else. The old account name remains taken. A failed revocation may already have
+closed access: repair the reported fault and retry the **same old subject**,
+even if someone else has since joined. Retrying never revokes the new owner.
+
 Changing the origin's hostname requires recovery at the **new** host: install
 its DNS and trusted certificate, update the origin and apply the site first,
 then mint a new link. Old-host passkeys cannot authenticate on the new host;

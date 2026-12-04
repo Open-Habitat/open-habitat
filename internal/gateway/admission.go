@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
 // Runtime admission (ADR 0030). The broker owns both admission sources; the
@@ -818,6 +820,22 @@ func (a *Auth) accessControl(ctx context.Context, payload []byte) ([]byte, error
 			return nil, err
 		}
 		return json.Marshal(entryFor(ctx, row, a))
+	case "access_deny_local_owner":
+		if a.githubSignIn() || !subject.Local(r.Subject) || r.Login != "" {
+			break
+		}
+		// Root's local publication follows this durable deny. No broker call
+		// here: retries must still end sessions after admission is gone. This
+		// operation only refuses access and is never exposed over HTTP.
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if err := a.setDenyLocked(r.Subject, true); err != nil {
+			return nil, err
+		}
+		if _, err := a.revokeSessionsLocked(r.Subject); err != nil {
+			return nil, err
+		}
+		return []byte(`{"ok":true}`), nil
 	case "access_stop_revoked":
 		if r.Subject != "" || r.Login != "" {
 			break

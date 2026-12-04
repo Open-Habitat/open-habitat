@@ -527,7 +527,13 @@ Identity and authority:
   sign-in is an ensure like anyone's. Host apply carries the `link` source
   over and never converges it, the gateway cannot withdraw or remove a
   person it admits (their access row is root's), and ending the owner's
-  admission is root's alone.
+  admission is root's alone. Revocation names the exact old subject so a retry
+  cannot revoke a replacement owner. Root first records a durable gateway deny
+  and removes sessions, then removes the broker's link admission and outstanding
+  grant under its directory lock, and asks the broker to stop revoked listeners.
+  The ledger, Linux account and files remain: the next setup creates a different
+  owner, never adopts the old home. The gateway's control operation only denies;
+  it must never gain a broker operation that removes link admission.
 - On a local installation the gateway is the WebAuthn relying party (ADR
   0041), and that is all it is: it verifies passkeys and keeps their public
   keys, each local person's display name and nothing else of theirs, in one

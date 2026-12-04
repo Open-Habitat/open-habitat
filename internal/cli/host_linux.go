@@ -16,6 +16,9 @@ import (
 )
 
 func hostCommand(args []string) (any, error) {
+	if len(args) >= 1 && args[0] == "owner" {
+		return hostOwnerCommand(args[1:])
+	}
 	if len(args) >= 1 && args[0] == "sign-in-link" {
 		return hostSignInLinkCommand(args[1:])
 	}
