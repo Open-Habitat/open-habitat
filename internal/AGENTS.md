@@ -296,7 +296,8 @@ The packages divide the work as follows.
   rewritten. What exists only for a GitHub person (admission by login, the
   runtime and team sources, removal, an operator's account name, the token
   handoff) takes the GitHub-only check and refuses a local subject, and the
-  broker's `ensure` never creates a binding for a local subject.
+  broker's `ensure` never creates a binding for a local subject: only a
+  redeemed setup grant does.
   A local person's first login therefore makes no handoff: the site's AI,
   speech and search keys reach their daemon by the gateway's own daemon
   routes, which carry no identity, and no default repository is imported,
@@ -318,7 +319,9 @@ The packages divide the work as follows.
   disconnect, lookup and admission by GitHub login, team admission) is
   registered only where the source is GitHub: a new one joins them, since a
   route that is registered and merely refuses still reaches code written
-  for a provider that is not there. The daemon-relayed GitHub routes are not
+  for a provider that is not there. Root's control socket follows the same
+  rule for looking up and admitting a GitHub person, which it refuses by
+  name there. The daemon-relayed GitHub routes are not
   among them; they answer for the person's own `gh`, as above.
 - `udssecure/` decides from the file system whether a socket path is the daemon
   it claims to be. `core/` loads component configuration and the Pi runtime
@@ -498,6 +501,31 @@ Identity and authority:
   withdrawal, continuing the apply and the broker's next start repeat only
   the stop, and restore and the next admitted sign-in bring the sockets
   back.
+- Local people come in only through root's sign-in grant (ADR 0041). Root
+  mints it with `host sign-in-link`, which writes it under the broker's
+  directory lock as host apply publishes admission: no listener is added
+  for it, and it is not part of the admission file, whose published record
+  must never hold a secret's hash. Only that hash is stored, at most one
+  grant exists, and a new one ends the earlier. The gateway only relays the
+  secret a browser read from the link: `grant_describe`, `grant_name_check`
+  and `grant_redeem` answer nothing about the host, and probe no name,
+  without a live grant's secret, and a refusal leaves the grant as it was.
+  A setup grant is the single exception to "the browser gains no say over
+  account names": its holder chooses the new owner account's name and
+  nothing else, the broker checks that name by ensure's rules and never
+  adopts an existing user, group or home, and the account is made by the
+  same code as a first GitHub sign-in. Admission is written before the
+  account, into the broker's `link` source, so a stop between the two
+  leaves an entry that admits nobody, never a local account no source
+  admits. A recovery grant names the binding it was minted for and is good
+  only while that binding is committed under that name and admitted; it
+  creates and renames nothing. Both lean on a local binding never leaving
+  the ledger: a way to remove a local person must end the grant with them.
+  Redeeming starts no unit: the owner's
+  sign-in is an ensure like anyone's. Host apply carries the `link` source
+  over and never converges it, the gateway cannot withdraw or remove a
+  person it admits (their access row is root's), and ending the owner's
+  admission is root's alone.
 - The broker creates exactly one companion account per committed, admitted
   person (ADR 0040), records its UID in that binding, starts and stops only
   that person's companion socket and service, and deletes the companion with

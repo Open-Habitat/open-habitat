@@ -934,3 +934,34 @@ leaves (§§14, 16). `TestCodeHostProtectedToken`, `TestSettingCommands`,
 cover the parser and the shared-handler boundary. `project-canon review
 --profile cli --run` (0.9.4, networkless container, fictional user) reported
 only the inherited advisory rows above.
+
+## Host sign-in link
+
+`host sign-in-link [--site /absolute/site.json] [--dry-run]` is root's
+deliberate local command beside `host check|plan|apply` (§§6–7, 22): the CLI
+parses and renders, `internal/provision` writes the grant under the broker's
+directory lock, and no runtime role gains the authority. Flags are strict, a
+repeated or unknown one is `invalid_arguments`, and nothing is read from the
+environment but the name of the account that ran `sudo`, which only
+prefills a form and which the broker checks like any name (§§1, 8). Refusals
+have fixed codes and exits: `permission_denied` and
+`broker_state_unavailable` are system errors (2), `sign_in_source_not_local`,
+`owner_binding_drift` and site errors are the caller's (1), and each says
+that nothing was written (§§4, 9–10).
+
+Two canon rows are answered by the command's purpose, not by the default:
+
+- §§4, 8 (redaction): the result's `link` carries a secret, because printing
+  it once is what the command is for. It goes to stdout only, in the URL
+  fragment, with a `link_is_a_credential` warning; no error, help text,
+  dry run or journal record carries it, and the broker stores its hash.
+- §11 (idempotency): a repeat is a new link that ends an unused earlier one,
+  by design, and says so in `replaced_earlier_link`. `--dry-run` reads the
+  same state under the same lock and reports the kind, the account and
+  `would_replace_earlier_link` without writing or recording anything.
+
+Help and the operator skill describe the command and that the link is a
+credential (§§14, 16). `TestHostSignInLink*` cover the parser, both kinds,
+the dry run, every refusal and the journal record; the broker's
+`TestSetupGrant*`, `TestGrant*`, `TestRecoveryGrant` and
+`TestRefusedRedemptionKeepsTheGrant` cover what the link opens.

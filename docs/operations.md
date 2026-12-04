@@ -168,16 +168,69 @@ An installation has one sign-in source, `gateway.sign_in` in `site.json`:
   changing that host later makes every passkey unusable. The gateway of a
   `local` installation has no GitHub sign-in, reconnect or disconnect
   routes, no lookup or admission by GitHub login and no team admission; a
-  person can still use `gh` in their own terminal. The one-time link and
-  the passkey sign-in themselves are not in this release yet: until they
-  are, a `local` installation applies, starts and serves its sign-in page,
-  and signs nobody in.
+  person can still use `gh` in their own terminal. Root's
+  `admin access lookup` and `admin access add` answer
+  `github_sign_in_absent` there, since nobody admitted by GitHub id could
+  sign in. Its owner comes from [the sign-in link](#the-sign-in-link). The
+  passkey sign-in itself is not in this release yet: until it is, a `local`
+  installation applies, starts and serves its sign-in page, root can make
+  the link, and the link opens nothing.
 
 Choose the source before the first person signs in. Changing it on an
 installation that has people is not supported: they sign in through the
 source their accounts were made with, and would have no way in. The public
 `GET /api/v1/site/sign-in` tells the sign-in page which source applies and
 names nothing else.
+
+### The sign-in link
+
+On a `local` installation root makes every way in, with one command:
+
+```sh
+sudo open-habitat host sign-in-link --json
+```
+
+It prints `link`, a one-time address of the form
+`https://<origin>/setup#<secret>`, with `kind`, `expires_at` and a warning.
+The link works for 30 minutes and once. Whoever opens it first gets the
+account, so open it yourself and send it to nobody; it is printed this once
+and stored nowhere, and the broker keeps only a hash of its secret. Running
+the command again makes a new link and ends an unused earlier one
+(`replaced_earlier_link`), which is also what to do if a link may have
+leaked. `--dry-run` reports what the next link would be and writes nothing.
+
+What the link does depends on whether the installation has an owner:
+
+- **No owner yet (`kind: "setup"`).** The link's holder chooses the owner's
+  Linux account name and becomes the owner, an administrator who is in no
+  `site.json` list. `suggested_account` is the account that ran `sudo`; that
+  name is always taken, and the broker never gives the owner an existing
+  user, group or home, and proposes free names beside it. This is
+  the one place where a browser chooses an account name: only for the holder
+  of root's link, only for that one new account.
+- **Afterwards (`kind: "recovery"`).** The link recovers the owner's
+  existing account, which `account` names, for someone who has lost every
+  passkey. It creates no account and changes no name.
+
+The broker records the owner as its own admission source beside
+`identities.admission`. `host apply` carries that source over unchanged,
+like runtime admissions, so the owner stays admitted whatever `site.json`
+lists, and `admin access list` shows them as root's. `host plan`'s
+`sign_in_link` shows `people`, each with their account, and `grant`, the
+latest link made: what it does, for which account, and when it was made,
+expires and was used. A person there without an `account` is a setup that
+stopped before its account existed; they are admitted nowhere, and the next
+setup link replaces them.
+
+The command needs the site applied first, because the link is written into
+the broker's state: before that, and while a first sign-in or host operation
+is mid-change, it answers `broker_state_unavailable` and writes nothing. On a
+`github` installation it answers `sign_in_source_not_local`.
+
+A made link is recorded in the system journal under the identifier
+`open-habitat` (`journalctl -t open-habitat`, event `sign_in_link`), and its
+use or refusal in the broker's journal (`broker_exchange` with operation
+`grant_redeem`). Neither carries the link.
 
 For `github`, register the GitHub OAuth app with its callback at
 `https://<origin>/auth/github/callback`, and under the app's **Optional
