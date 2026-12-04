@@ -16,7 +16,10 @@
 // and each caller's decision.
 package subject
 
-import "strconv"
+import (
+	"encoding/base32"
+	"strconv"
+)
 
 // Providers a subject can come from. They are also the broker wire's and the
 // daemon configuration's provider names.
@@ -99,4 +102,36 @@ func Bare(q string) (s string, ok bool) {
 func ValidQualified(q string) bool {
 	_, ok := Bare(q)
 	return ok
+}
+
+// localEncoding writes a local id: lowercase base32 without padding.
+var localEncoding = base32.NewEncoding("abcdefghijklmnopqrstuvwxyz234567").WithPadding(base32.NoPadding)
+
+// LocalHandleLen is the size of the random value a local subject is made
+// from. The same bytes are the person's WebAuthn user handle, so a passkey
+// names its person without anything personal in it.
+const LocalHandleLen = 16
+
+// NewLocal is the local subject of handle, which must be LocalHandleLen
+// random bytes; any other length has no subject.
+func NewLocal(handle []byte) string {
+	if len(handle) != LocalHandleLen {
+		return ""
+	}
+	return localPrefix + localEncoding.EncodeToString(handle)
+}
+
+// LocalHandle is the handle a local subject was made from. A string that
+// has a local subject's form but is no handle's encoding (its last
+// character carries bits a handle does not have) names nobody NewLocal
+// made, and has none.
+func LocalHandle(s string) ([]byte, bool) {
+	if !Local(s) {
+		return nil, false
+	}
+	handle, err := localEncoding.DecodeString(s[len(localPrefix):])
+	if err != nil || len(handle) != LocalHandleLen || NewLocal(handle) != s {
+		return nil, false
+	}
+	return handle, true
 }

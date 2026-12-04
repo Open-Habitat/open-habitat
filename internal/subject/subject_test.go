@@ -1,6 +1,7 @@
 package subject
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 )
@@ -100,5 +101,35 @@ func TestFormsDoNotCollide(t *testing.T) {
 	}
 	if GitHub(localID) || Local("1") || strings.HasPrefix(Qualified("1"), "local:") {
 		t.Fatal("providers overlap")
+	}
+}
+
+// A local subject and its handle are one value in two forms: every handle
+// has exactly one subject, and only that subject gives the handle back.
+func TestLocalHandle(t *testing.T) {
+	handle := []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 255}
+	s := NewLocal(handle)
+	if !Local(s) {
+		t.Fatalf("NewLocal made %q", s)
+	}
+	back, ok := LocalHandle(s)
+	if !ok || !bytes.Equal(back, handle) {
+		t.Fatalf("LocalHandle(%q) = %x, %v", s, back, ok)
+	}
+	for _, short := range [][]byte{nil, handle[:15], append(append([]byte{}, handle...), 0)} {
+		if got := NewLocal(short); got != "" {
+			t.Errorf("NewLocal of %d bytes = %q", len(short), got)
+		}
+	}
+	// 26 characters hold 130 bits; a handle has 128, so the last character
+	// of a real subject ends in two zero bits. "b" does not.
+	odd := s[:len(s)-1] + "b"
+	if !Local(odd) {
+		t.Fatalf("%q lost the local form", odd)
+	}
+	for _, none := range []string{odd, "42", "local:", "github:42", ""} {
+		if _, ok := LocalHandle(none); ok {
+			t.Errorf("LocalHandle(%q) found a handle", none)
+		}
 	}
 }
