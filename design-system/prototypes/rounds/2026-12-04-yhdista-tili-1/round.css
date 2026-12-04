@@ -1,0 +1,133 @@
+/* Review chrome above the page, clear of the floating picker. */
+html, body { margin: 0; background: var(--ah-bg); }
+.yt-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+  padding: 8px 16px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.4 var(--ah-font, system-ui);
+}
+.yt-title { font-weight: 600; }
+.yt-bar select, .yt-bar > button { font: inherit; max-width: 100%; }
+.yt-lines { flex-basis: 100%; margin: 0; padding-left: 0; list-style: none; color: var(--ah-muted); font-size: 12px; }
+.yt-lines li[data-current] { color: var(--ah-ink); font-weight: 600; }
+@media (max-width: 600px) {
+  .yt-bar { padding: 6px 10px; gap: 4px 10px; }
+  .yt-title { display: none; }
+  .yt-bar label, .yt-bar > button { font-size: 11px; }
+  .yt-lines { font-size: 11px; line-height: 1.3; }
+  .yt-lines li:not([data-current]) { display: none; }
+}
+.yt-toast {
+  position: fixed; z-index: 200; left: 50%; top: calc(var(--review-h, 0px) + 8px); transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+
+/* The settings page behind the dialog, dimmed; the dialog stays in flow so
+ * the review page scrolls instead of locking like a real modal. */
+.yt-stage {
+  display: grid; box-sizing: border-box; min-height: 100vh;
+  padding: calc(var(--review-h, 0px) + var(--ah-s5)) var(--ah-s4) 112px;
+  color: var(--ah-ink); font: var(--ah-size-ui) / var(--ah-lh-ui, 1.45) var(--ah-font);
+}
+.yt-stage { position: relative; }
+.yt-page, .yt-dlg { grid-area: 1 / 1; min-width: 0; }
+.yt-page { max-width: 880px; width: 100%; margin: 0 auto; align-self: start; }
+.yt-h1 { margin: 0 0 4px; font-size: var(--ah-size-h1, 22px); }
+.yt-tiles { margin: var(--ah-s4) 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--ah-s3); }
+.yt-tile { display: flex; align-items: center; gap: var(--ah-s2); padding: var(--ah-s3) var(--ah-s4); }
+.yt-tile-add { margin-left: auto; color: var(--ah-muted); font-size: var(--ah-size-meta); }
+.yt-scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--ah-bg) 30%, rgb(0 0 0 / 0.45)); }
+.ah-modal.yt-dlg { position: relative; z-index: 1; align-self: start; justify-self: center; width: min(100%, 560px); max-height: none; overflow: visible; margin: var(--ah-s5) auto 0; }
+.yt-dlg .ah-dialog { border: 1px solid var(--ah-line); }
+@media (max-width: 600px) {
+  .yt-stage { padding-left: var(--ah-s2); padding-right: var(--ah-s2); }
+  .ah-modal.yt-dlg { margin-top: var(--ah-s3); }
+  .yt-dlg .ah-dialog { padding: var(--ah-s4); }
+}
+
+/* What agents get */
+.yt-gets { display: grid; gap: var(--ah-s2); }
+.yt-gets .ig-lead, .yt-gets .ig-p { margin: 0; }
+.yt-pill {
+  display: inline-flex; align-items: center; gap: 6px; justify-self: start; margin: 0;
+  padding: 3px 10px; border-radius: 999px; border: 1px solid var(--ah-ok-line, var(--ah-line));
+  background: var(--ah-ok-soft, var(--ah-sunken)); color: var(--ah-ok-ink, var(--ah-ink));
+  font-size: var(--ah-size-meta); font-weight: 600;
+}
+.yt-pill svg { width: 13px; height: 13px; flex: none; }
+
+/* The risk: one line, quiet for read-only, warning ink where agents act. */
+.yt-risk { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--ah-ink-2); font-size: var(--ah-size-meta); }
+.yt-risk svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--ah-muted); }
+.yt-risk.acts { color: var(--ah-warn-ink, var(--ah-ink)); }
+.yt-risk.acts svg { color: var(--ah-warn, var(--ah-warn-ink)); }
+.yt-needs { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--ah-ink-2); font-size: var(--ah-size-meta); }
+.yt-needs svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--ah-muted); }
+.yt-dead { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--ah-ink-2); font-size: var(--ah-size-meta); }
+.yt-dead svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--ah-accent-ink); }
+
+/* 1 · disclosures */
+.yt-extras { display: grid; border-top: 1px solid var(--ah-line); margin-top: var(--ah-s2); }
+.yt-disclosure { border-bottom: 1px solid var(--ah-line); }
+.yt-disclosure > summary {
+  display: flex; align-items: center; gap: 8px; padding: 10px 2px; cursor: pointer; list-style: none;
+  color: var(--ah-ink-2); font-size: var(--ah-size-meta); font-weight: 600;
+}
+.yt-disclosure > summary::-webkit-details-marker { display: none; }
+.yt-disclosure > summary:focus-visible { outline: 2px solid var(--ah-accent); outline-offset: 2px; border-radius: 2px; }
+.yt-disclosure-body { padding: 0 2px var(--ah-s3) 22px; display: grid; gap: var(--ah-s2); }
+.yt-disclosure-body .ig-p { margin: 0; }
+
+/* Causes and the request */
+.yt-causes-wrap { display: grid; gap: var(--ah-s3); }
+.yt-causes { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ah-s3); }
+.yt-causes li { display: grid; gap: 4px; }
+.yt-causes .ig-p { margin: 0; }
+.yt-causes .ig-row { margin-top: 2px; }
+.yt-saw { font-weight: 600; }
+.yt-request { display: grid; gap: 6px; padding: var(--ah-s3); border-radius: var(--ah-r-md); background: var(--ah-sunken); }
+.yt-request .ig-meta { margin: 0; }
+.yt-request-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ah-s3); }
+.yt-request-text {
+  margin: 0; padding: var(--ah-s3); max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-sm, 6px); background: var(--ah-surface);
+  font: var(--ah-size-code, 12.5px) / 1.5 var(--ah-mono);
+}
+.yt-link {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none;
+  color: var(--ah-accent-ink, var(--ah-accent)); font: inherit; font-size: var(--ah-size-meta);
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.yt-link svg { width: 13px; height: 13px; }
+.yt-link:focus-visible { outline: 2px solid var(--ah-accent); outline-offset: 2px; border-radius: 2px; }
+.yt-notworking { margin: 0; }
+
+/* 2 · the separate trouble state */
+.yt-trouble-state { display: grid; gap: var(--ah-s3); }
+.yt-trouble-state .ig-h, .yt-trouble-state .ig-lead { margin: 0; }
+.yt-cause-choice { display: grid; gap: 6px; }
+.yt-cause-btn {
+  display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 10px 12px;
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-surface);
+  color: var(--ah-ink); font: inherit; cursor: pointer;
+}
+.yt-cause-btn:hover { background: var(--ah-hover); }
+.yt-cause-btn[aria-pressed="true"] { border-color: var(--ah-accent-line); background: var(--ah-accent-soft); }
+.yt-cause-btn[aria-pressed="true"] .ig-level-dot { box-shadow: inset 0 0 0 3px var(--ah-surface); background: var(--ah-accent); }
+.yt-cause-btn:focus-visible { outline: 2px solid var(--ah-accent); outline-offset: 2px; }
+.yt-cause-body { display: grid; gap: var(--ah-s2); }
+.yt-cause-body .ig-p { margin: 0; }
+
+/* 3 · steps */
+.yt-steps li[data-failed] > span:first-child { background: var(--ah-warn-soft, var(--ah-sunken)); color: var(--ah-warn-ink, var(--ah-ink)); }
+.yt-inline-trouble { display: grid; gap: var(--ah-s3); padding-top: var(--ah-s2); border-top: 1px solid var(--ah-line); }
+
+/* Done */
+.yt-done { display: grid; gap: var(--ah-s2); }
+.yt-done .ig-p, .yt-done .ig-meta { margin: 0; }
+.yt-granted { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.yt-granted li { display: flex; align-items: center; gap: 8px; }
+.yt-granted li svg { width: 14px; height: 14px; color: var(--ah-ok, var(--ah-accent)); }
+.yt-granted li > span:first-child { width: 14px; text-align: center; color: var(--ah-muted); }
+.yt-granted .ig-meta { margin-left: auto; }
