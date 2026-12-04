@@ -9,7 +9,7 @@ originating_run: conductor
 originating_run_kind: conductor
 lane: sign-in
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # Local sign-in for a server's owner: one-time link and passkey, no outside provider
