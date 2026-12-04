@@ -2,7 +2,7 @@
 
 ## Yhteenveto ylläpitäjälle
 
-1. Suunnitelma on [ADR 0041](../../docs/decisions/adr-0041-local-sign-in.md). Toteutus etenee seitsemässä viipaleessa. Viipaleet 1–4 (tunnistemuodot, ensikirjautuminen ilman GitHub-tokenia, kirjautumistavan valinta, brokerin kirjautumislupa ja `host sign-in-link`) on tehty. Root voi jo tehdä linkin, mutta se ei vielä avaa mitään, koska pääsyavaimet tulevat viipaleessa 5.
+1. Suunnitelma on [ADR 0041](../../docs/decisions/adr-0041-local-sign-in.md). Toteutus etenee seitsemässä viipaleessa. Viipaleet 1–5 on tehty: tunnistemuodot, ensikirjautuminen ilman GitHub-tokenia, kirjautumistavan valinta, brokerin kirjautumislupa ja `host sign-in-link`, sekä gatewayn pääsyavaimet. Palvelin osaa nyt perustaa omistajan rootin linkistä, kirjata sisään pääsyavaimella ja palauttaa tilin, mutta selaimessa ei vielä näy mitään, koska sivut tulevat viipaleessa 6.
 2. Henkilö voi olla `local:<id>` GitHub-tunnisteen rinnalla. Id on satunnainen eikä kerro henkilöstä mitään. Nimi näkyy muille näyttönimenä.
 3. Pääsyavaimet tarkistaa gateway kirjastolla `go-webauthn/webauthn`. Se on uusi iso riippuvuus, joten päätös on sinun.
 4. Palvelin tallentaa vain julkiset avaimet, joten niiden vuoto ei päästä ketään sisään.
@@ -211,3 +211,66 @@ The change lets a request on the gateway's socket create a Unix account through 
 The verifier was asked about the boundary on the fixed code and found no way through it: without a live grant's secret no request creates, binds or admits a local person, learns whether a host account name exists, or writes a file; a setup grant gives exactly one new account under a free name and is spent by the owner's existence across any stop; a recovery grant acts only on the binding it named; nothing changes for GitHub subjects; and the secret and its hash reach no log, reply, `host plan` or publication token. It noted that both kinds of grant rely on a local binding never leaving the ledger, which holds today because removal is a GitHub person's only; `internal/AGENTS.md` now says that a way to remove a local person must end the grant with them.
 
 **Not run:** the web checks, since nothing under `web/` or `contracts/` changed (`scripts/check-generated.sh` is clean), and the VM scenarios, which need the gateway's side (slices 5 and 7). The command's own journal write and its root-only paths (`MintSignInGrant` on the real broker directory) are exercised only through their unprivileged inner functions and the CLI's seams.
+
+## Slice 5: gateway passkeys
+
+The gateway of a `local` installation now verifies passkeys. Root's link can be turned into the owner's account, the owner signs in with a passkey, saves more, renames and revokes them, and a recovery link gives the account a new one. Nothing is user-visible: these are JSON routes, and no page calls them before slice 6, so the link still opens nothing in a browser. A GitHub installation has none of the routes and is otherwise unchanged, except that a session a local person's passkey made is not honoured there.
+
+What landed:
+
+- **Verification with `github.com/go-webauthn/webauthn` 0.18.2.** The relying party is the site's host. User verification is required, a discoverable passkey is asked for, attestation is not, and the algorithms offered are EdDSA, ES256 and RS256. Before the library compares anything the gateway requires the answer's origin to be the site origin as one exact string, so a subdomain, another port, another scheme or other letter case is refused.
+- **The passkey record,** `/var/lib/open-habitat-gateway/local-identities.json` (0600, replaced atomically): per local subject the display name and the passkeys' credential ids, public keys, flags, counters, labels and times. No secret is in it.
+- **Ceremonies in memory,** beside pending OAuth flows: single use, five minutes, bound to a purpose (sign-in, verification, add, setup, recovery) and to the browser that began one by a flow cookie, under the per-peer rate limit of sign-in starts and a cap of 4096. A ceremony is used up before its answer is looked at.
+- **Owner setup from root's link.** The page describes the link, checks account names with the broker, and begins a ceremony with the chosen account name and display name. The gateway mints the `local:<id>` (16 random bytes, which are also the passkey's user handle). When the passkey comes back verified the gateway writes the owner's role and the passkey, marked pending, and only then redeems the grant. The browser lands signed in.
+- **Recovery** adds a passkey to the account the grant names and removes the old passkeys the page names, ending their sessions. It works for an owner the gateway has no record of: the record starts again from the grant's subject, and only the display name is asked.
+- **Sign-in** goes through the broker's `ensure` and `authorize` exactly as a GitHub sign-in does, so the sockets come up, and withdrawal, a deny and root's revocation refuse a passkey too. A local person's `ensure` carries no name and no limit.
+- **Sessions** have method `passkey`, the credential that made them, and a passkey time. A device-link session inherits the credential and not the time.
+- **Add, rename, revoke.** Adding or revoking needs a passkey assertion made in the same session within 10 minutes; otherwise the route answers `passkey_verification_required`, or `passkey_sign_in_required` for a device-link session. A verification route makes a new assertion with any of the person's passkeys. Renaming needs none. The last passkey cannot be revoked. Revoking the passkey in use clears the cookie and says `signed_out`.
+- **The owner role** is a designation whose actor is `root`. Host apply leaves designations alone, the access list shows this one as the server's, a browser administrator's revocation is refused as root's, and root's role operations end it or take it over.
+- **`Permissions-Policy`** switches the browser's passkey API off on the editor and view origins.
+- **Contracts.** `passkeys.schema.json` with examples; `account-session` takes provider `local`; a session's method may be `passkey`.
+- **Journal.** `passkey_sign_in`, `passkey_verify`, `passkey_register`, `passkey_revoke` and `sign_in_link`, with fixed reasons, the account name and a 12-character fingerprint of the credential.
+- **Operator guide, `internal/AGENTS.md`, `licenses/DEPENDENCIES.md`** carry the record file, what to do when it is lost or damaged, the rules the code cannot show, and the new modules.
+
+### What slice 6 calls
+
+All are `POST` with JSON on the app origin, need the `Origin` header to be the site origin, and are described in `contracts/v1/passkeys.schema.json`. Routes of a signed-in person also need the CSRF header.
+
+- `/auth/setup/describe` `{secret}`: `kind`, `expires_at`, and for a setup `suggested_account`, for a recovery `account`, `display_name` (empty when the gateway has no record) and the `passkeys` to offer for removal.
+- `/auth/setup/name` `{secret, account}`: `state` (`free`, `taken`, `invalid`) and `alternatives`.
+- `/auth/setup/begin` `{secret, account, display_name}` for a setup, `{secret}` for a recovery (with `display_name` exactly when the description's was empty): `ceremony` and `options` for `navigator.credentials.create`.
+- `/auth/setup/finish` `{ceremony, credential, name?, remove?}`: `signed_in`. False means the link was used and the passkey stored but the sign-in did not finish; the page then offers the ordinary sign-in.
+- `/auth/passkey/sign-in/begin`, then `/auth/passkey/sign-in/finish` `{ceremony, credential}`: 204 and the session cookie.
+- `GET /auth/passkeys`: the list, `session_method`, and `change`: `allowed` (with `verified_until`), `verification_required` or `sign_in_required`.
+- `/auth/passkey/verify/begin` and `/finish`: a new assertion in this session; `verified_until`.
+- `/auth/passkeys/add/begin` and `/finish` `{ceremony, credential, name?}`, `/auth/passkeys/rename` `{id, name}`, `/auth/passkeys/revoke` `{id}` (`signed_out`).
+- Error codes: `passkey_rejected` (any answer that did not verify), `passkey_challenge_unavailable` (expired, used, another browser's or another purpose's), `passkey_verification_required`, `passkey_sign_in_required`, `last_passkey`, `passkey_not_found`, `passkey_limit`, `sign_in_link_invalid`, `sign_in_link_expired`, `sign_in_link_used`, `account_name_unavailable`, `account_name_invalid`, `display_name_mismatch`, `account_unavailable`, `temporarily_unavailable`.
+- `credential` is the result's `toJSON()` reduced to the members the schema names. The gateway ignores extension outputs.
+- The link's address, `/setup`, is not a route the gateway serves yet. Slice 6 adds it with the page.
+
+### Decisions for later review (slice 5)
+
+- **Sessions of the other source are not honoured** (the question slice 3 left). Every session lookup checks the installation's source: on a `local` site only a local person's session whose passkey is in the record, on a `github` site only a GitHub person's. The records are not deleted; they are refused where a cookie is read and where a device link checks its parent, and expire on their own. The alternative was to drop them when the store is loaded, which would have made loading the session store depend on the passkey record.
+- **A local person's session is checked against the passkey record on every request,** not only removed when a passkey is revoked. Revocation therefore takes effect with one write. The session records are removed right after, which ends relays, terminals and editor sessions; if that write fails they still leave memory. The cost is one map lookup per request.
+- **A passkey is stored pending before the grant is redeemed,** as the ADR asks, and a pending passkey signs nobody in. What decides an owner setup whose reply was lost is the broker's ledger: the subject was minted for that one redemption, so an account under it means the redemption committed. The gateway asks at once, and if it cannot, the owner's next sign-in with that passkey asks again. A setup that never committed is dropped the same way, with the role recorded for it.
+- **A recovery whose reply is lost adds no passkey.** Nothing later can tell it from another holder's use of the same link, so the pending passkey becomes the person's only on the broker's reply to the request that redeemed. The cost is a used link and one more `host sign-in-link`. Storing first still matters: a record that cannot be written leaves the link usable.
+- **The role is written before the passkey.** A stop between the two leaves a role for a subject without an account, which is dropped when the next link is described. The other order could leave an owner without the role.
+- **The owner's role reads as `operator` in the access list,** with no actor. The alternative was a third role source on the wire. The contract's `actor` is a person's id, and "the server gave this" is what the page already says for root's roles.
+- **The session store keeps its version and the key `github_at`.** The ADR proposed generalizing `githubAt` to `authAt`. The field is renamed in the code; the stored key keeps its name so that an upgrade signs nobody out. `credential` and `passkey_at` are new optional keys.
+- **The setup link's secret is held in the ceremony's memory** for at most five minutes, so that the finish request does not carry it again. It is never stored or logged.
+- **A ceremony has its own flow cookie** (`__Host-agent-host-passkey`, `SameSite=Strict`), not the OAuth one, and an id in the body.
+- **Unsolicited extension outputs are ignored,** not refused as the library does by default. Password managers send them, and nothing is decided from one.
+- **A counter that stands still refuses as one that goes backwards does,** following the library and the specification. The ADR said "goes backwards". Both mean a copied or replayed key; a synced passkey reports 0 and is not held to one. The stored counter only moves forward.
+- **A damaged passkey record stops the gateway** (`invalid_local_identity_state`), as a damaged administration record does. A missing one is an installation nobody has set up. The alternative, starting with an empty record, would silently take every local person's way in and let the next write replace the evidence.
+- **A `local` site needs `localhost` or a name of at least two labels, in lowercase.** Slice 3 allowed single-label hosts. The passkey library refuses them as a relying party, so `host check` and the gateway now do too; otherwise a site would apply and its gateway would not start. The rule is still written twice, and the gateway's copy is tested against the library.
+- **A recovery description names the Linux account and lists the passkeys' labels** to whoever holds root's link. The terminal showed the account to the same reader, and the page needs the list to offer removal. It is the one reply that names an account.
+- **A recovery excludes no existing passkey.** The person may be replacing one on the very authenticator that holds the old one. Adding from Settings does exclude them.
+- **Any of the person's passkeys verifies a session,** and the session stays the one its own passkey made: revoking that passkey still ends it.
+- **The last-passkey refusal comes before the verification requirement,** as the prototype shows it.
+- **A new passkey's label is what the page sends, else the coarse device label** the session list already uses. The list also carries the authenticator's AAGUID and whether the passkey can be and is synced, for the page's kind line.
+- **A person has at most 20 passkeys,** and the record at most 1024 people.
+- **Link routes spend the per-peer bucket of sign-in starts and get the token back once the broker accepts the secret.** Guessing is limited to 8 a minute per peer; the holder of a live link is not slowed by checking names as they type.
+- **The first login is owed until a sign-in gives it.** The setup request gives it when it gets that far; otherwise the first sign-in that reaches the daemon does. A gateway stopped between the two can give the site keys twice, which the give routes take as already current.
+- **The display name is set at setup and nothing changes it yet.** Slice 6 can add a route if the page needs one.
+- **The dependency moved three existing modules forward** through its module graph: `golang.org/x/net` 0.46 to 0.58, `golang.org/x/text` 0.30 to 0.42 and `go.yaml.in/yaml/v3` 3.0.4 to 3.0.5. New in the graph: `fxamacker/cbor`, `x448/float16`, `go-viper/mapstructure`, `golang-jwt/jwt`, `tinylib/msgp`, `philhofer/fwd`, `google/go-tpm`, `go-webauthn/x`, `golang.org/x/crypto`. All are MIT, BSD-3-Clause or Apache-2.0.
+- **The upgrade's preservation proof does not cover the passkey record.** `host upgrade` digests `sessions.json` and `administration.json` across its maintenance window. Adding the third file is a change to the upgrade operator and belongs with slice 7, which exercises a `local` installation on a VM.
