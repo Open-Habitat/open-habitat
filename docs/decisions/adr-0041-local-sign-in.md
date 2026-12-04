@@ -1,6 +1,7 @@
 # ADR 0041: Local sign-in for a server's owner: root's one-time link and passkeys
 
-**Status:** Proposed 2026-12-03. **Decider:** the maintainer. He settled the
+**Status:** Accepted 2026-12-04; not yet implemented. **Decider:** the
+maintainer. He settled the
 product in issue `local-sign-in` after three prototype rounds
 (`proto-local-sign-in`) and approved the three points of this design that
 needed his word: the go-webauthn dependency, the amendment to ADR 0030, and
