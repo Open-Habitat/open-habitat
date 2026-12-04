@@ -198,7 +198,6 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		observation, placesOf, placeByPath := conversationPlaces(cfg, nativeHome, observation, taskRuns, taskRunsOK)
 		placeViews := map[string]map[string]any{}
 		diagnostic.Phase(r.Context(), "worktrees", started)
-		visibility, visibilityErr := loadVisibility(nativeHome)
 		workspaces := make([]any, 0, len(observation.Entries))
 		gitEntries := make([]Workspace, 0, len(observation.Entries))
 		// Bound remote inspection for the entire catalog, not per repository.
@@ -256,12 +255,10 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			if displayName == "" {
 				displayName = entry.Name
 			}
+			// Visibility is read after the journal cursor, below.
 			visible := "visible"
-			if visibilityErr == nil && visibility.Workspaces[id].Hidden {
-				visible = "hidden"
-			}
 			mutation := "allowed"
-			if visibilityErr != nil || observation.State == "partial" && observation.Error != "" || entry.Metadata == "error" || entry.Kind == "unknown" {
+			if observation.State == "partial" && observation.Error != "" || entry.Metadata == "error" || entry.Kind == "unknown" {
 				mutation = "blocked_unknown"
 			}
 			ws := map[string]any{"path": nativeHome + "/src/" + entry.Name, "workspace_id": id, "observation_token": workspaceToken(cfg, entry), "presence": "present", "name": entry.Name, "display_name": displayName, "kind": kind, "visibility": visible, "mutation_state": mutation, "facts": []any{fact("filesystem", fs), fact("annotation", annotation), fact("git", git)}, "capabilities": map[string]any{"agent_start": map[string]string{"state": "unknown", "reason_code": "adapter_not_verified"}, "workspace_delete": map[string]string{"state": "unsupported", "reason_code": "unsafe_cleanup_not_verified"}}}
@@ -349,6 +346,9 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		// immediate workspace. History is independent of process observation.
 		agents := make([]any, 0)
 		usedPlaces := map[string]worktreePlace{}
+		if controller != nil {
+			controller.fixtureSnapshotPause()
+		}
 		<-sessionsDone
 		if historyErr == nil {
 			var ownPIDs map[int]bool
@@ -420,36 +420,6 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				}
 			}
 		}
-		// Unreadable marks are left out: the rows then stand as their
-		// replies place them, and the person can mark again.
-		marks, _ := readTurnMarks(nativeHome)
-		// Unreadable wakes are left out the same way; the agent's own
-		// `wake list` says what the daemon can read.
-		wakes, wakesErr := readWakes(nativeHome)
-		addWakes := func(agent map[string]any, id string) {
-			if wakesErr != nil {
-				return
-			}
-			if pending := snapshotWakes(wakes, id); len(pending) > 0 && agent["archive"] == "active" {
-				agent["wakes"] = pending
-			}
-		}
-		for _, raw := range agents {
-			agent := raw.(map[string]any)
-			agent["archive"] = archiveFact(visibility, visibilityErr, agent["agent_id"].(string))
-			if agent["archive"] == "archived" {
-				if at := archivedAt(visibility, agent["agent_id"].(string)); at != "" {
-					agent["archived_at"] = at
-				}
-			}
-			if mark, ok := marks.Marks[agent["agent_id"].(string)]; ok {
-				agent["turn_mark"] = mark
-			}
-			if choice, ok := marks.Sections[agent["agent_id"].(string)]; ok {
-				agent["agent_section"] = choice
-			}
-			addWakes(agent, agent["agent_id"].(string))
-		}
 		<-waitingDone
 		if controller != nil {
 			controller.mu.Lock()
@@ -485,19 +455,6 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 						usedPlaces[worktree] = placeByPath[active.cwd]
 					}
 					agent["history"] = "missing"
-					agent["archive"] = archiveFact(visibility, visibilityErr, id)
-					if agent["archive"] == "archived" {
-						if at := archivedAt(visibility, id); at != "" {
-							agent["archived_at"] = at
-						}
-					}
-					if mark, ok := marks.Marks[id]; ok {
-						agent["turn_mark"] = mark
-					}
-					if choice, ok := marks.Sections[id]; ok {
-						agent["agent_section"] = choice
-					}
-					addWakes(agent, id)
 					agents = append(agents, agent)
 				}
 			}
@@ -549,6 +506,51 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		}
 		if controller != nil {
 			controller.mu.Unlock()
+		}
+		// The person's own annotations (archive and workspace visibility,
+		// turn marks, agent sections, wakes) are read only after the journal
+		// cursor. Each write of them lands before it publishes its event, so
+		// a cursor that has passed the event also sees the write. Read before
+		// the cursor, a write landing during a slow read was claimed by the
+		// cursor yet missing from the image, and the browser, trusting the
+		// cursor, dropped its own confirmed change: an archived row came back
+		// until the next read. A write after the cursor may show here early;
+		// its own event follows.
+		visibility, visibilityErr := settledRead(nativeHome, loadVisibility)
+		for _, raw := range workspaces {
+			ws := raw.(map[string]any)
+			if visibilityErr != nil {
+				ws["mutation_state"] = "blocked_unknown"
+			} else if visibility.Workspaces[ws["workspace_id"].(string)].Hidden {
+				ws["visibility"] = "hidden"
+			}
+		}
+		// Unreadable marks are left out: the rows then stand as their
+		// replies place them, and the person can mark again.
+		marks, _ := settledRead(nativeHome, readTurnMarks)
+		// Unreadable wakes are left out the same way; the agent's own
+		// `wake list` says what the daemon can read.
+		wakes, wakesErr := settledRead(nativeHome, readWakes)
+		for _, raw := range agents {
+			agent := raw.(map[string]any)
+			id := agent["agent_id"].(string)
+			agent["archive"] = archiveFact(visibility, visibilityErr, id)
+			if agent["archive"] == "archived" {
+				if at := archivedAt(visibility, id); at != "" {
+					agent["archived_at"] = at
+				}
+			}
+			if mark, ok := marks.Marks[id]; ok {
+				agent["turn_mark"] = mark
+			}
+			if choice, ok := marks.Sections[id]; ok {
+				agent["agent_section"] = choice
+			}
+			if wakesErr == nil && agent["archive"] == "active" {
+				if pending := snapshotWakes(wakes, id); len(pending) > 0 {
+					agent["wakes"] = pending
+				}
+			}
 		}
 		// A turn that ended in an error is read from the branch of a Pi that
 		// runs now, where the person can still act on it, and a turn Pi never
@@ -747,4 +749,16 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		w.WriteHeader(200)
 		_, _ = w.Write(b)
 	})
+}
+
+// settledRead reads one of the person's state files, again when a write
+// replaced it during the read: the reader refuses a file whose name moved to
+// a new inode mid-read, and a snapshot taken while rows are archived one
+// after another would otherwise show every conversation's archive unknown.
+func settledRead[T any](home string, read func(string) (T, error)) (T, error) {
+	v, err := read(home)
+	for try := 0; err != nil && try < 2; try++ {
+		v, err = read(home)
+	}
+	return v, err
 }

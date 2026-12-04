@@ -140,6 +140,11 @@ type ConversationController struct {
 	// fixtureLimits stands in for root's live-limits file in the synthetic
 	// browser host only. Protected by mu.
 	fixtureLimits func() ([]byte, error)
+	// fixtureSnapshotGate, in the synthetic browser host only, runs inside
+	// a snapshot read after it has begun observing and before it takes its
+	// journal cursor: a test lands a write inside that window with it.
+	// Protected by mu.
+	fixtureSnapshotGate func()
 	// version is this daemon's own release, told to a woken agent. Protected
 	// by mu.
 	version string
@@ -347,6 +352,38 @@ func (c *ConversationController) FixtureSetLiveLimits(read func() ([]byte, error
 	defer c.mu.Unlock()
 	if c.fixture {
 		c.fixtureLimits = read
+	}
+}
+
+// FixtureSetSnapshotGate runs gate inside every later snapshot read of the
+// synthetic host, between the read's first observations and its journal
+// cursor; nil removes it. FixtureSnapshotNotice then asks every page to read.
+func (c *ConversationController) FixtureSetSnapshotGate(gate func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.fixture {
+		c.fixtureSnapshotGate = gate
+	}
+}
+
+// fixtureSnapshotPause runs the synthetic host's snapshot gate, if any.
+func (c *ConversationController) fixtureSnapshotPause() {
+	if !c.fixture {
+		return
+	}
+	c.mu.Lock()
+	gate := c.fixtureSnapshotGate
+	c.mu.Unlock()
+	if gate != nil {
+		gate()
+	}
+}
+
+// FixtureSnapshotNotice tells every page of the synthetic host to read the
+// snapshot again.
+func (c *ConversationController) FixtureSnapshotNotice() {
+	if c.fixture && c.journal != nil {
+		c.journal.appendSnapshotNotice()
 	}
 }
 

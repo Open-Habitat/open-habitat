@@ -288,6 +288,7 @@ esac
 	identities := []gateway.Identity{{Provider: "github", Subject: "42", UID: 1001, Username: "alice", Socket: "/run/open-habitat/users/alice/daemon.sock"}, {Provider: "github", Subject: "43", UID: 1002, Username: "bob", Socket: "/run/open-habitat/users/bob/daemon.sock"}}
 	var scenario atomic.Value
 	scenario.Store("ready")
+	var snapshotHeld snapshotHold
 	fakePiScenario := filepath.Join(tmp, "fakepi-scenario")
 	// The pi-snapshots scenario runs the recorder's module with this node,
 	// from this checkout (snapshots.go).
@@ -1324,6 +1325,12 @@ esac
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(status)
 				_, _ = w.Write(reply)
+				return
+			case "/fixture/snapshot-hold":
+				// Alice's snapshot read held open between its first
+				// observations and its journal cursor (snapshot_hold.go).
+				controller := conversationHandlers[0].Load().(*daemon.ConversationController)
+				snapshotHeld.serve(w, r, controller.FixtureSetSnapshotGate, controller.FixtureSnapshotNotice)
 				return
 			case "/fixture/notice":
 				if !conversationHandlers[0].Load().(*daemon.ConversationController).FixtureNotice(r.URL.Query().Get("id"), r.URL.Query().Get("text")) {
