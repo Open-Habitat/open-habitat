@@ -3,7 +3,7 @@ created: 2026-12-04
 updated: 2026-12-04
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: maintainer
 lane: helper-archive
