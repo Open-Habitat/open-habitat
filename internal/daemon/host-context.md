@@ -296,7 +296,8 @@ For a task on a website that needs the person signed in, read
 is separate from the Habitat page, and its commands are built in; no Node or
 external browser client is needed; `agent browser upload` attaches the
 person's files to a form, also inside iframes, without workarounds in
-`eval`. There you act as the person on their own
+`eval`, and `agent browser frames` with `--frame` acts in a form that lives in
+a cross-site iframe. There you act as the person on their own
 accounts, so purchases, cancellations, bookings, messages, changes to account
 settings and anything that cannot be undone wait for their yes.
 

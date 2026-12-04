@@ -220,6 +220,7 @@ export function turnBrowserVisits(
           "download",
           "text",
           "links",
+          "frames",
           "screenshot",
           "close",
         ].includes(kind)
@@ -232,6 +233,10 @@ export function turnBrowserVisits(
       const before = page(result.source_url, result.source_title);
       if (after) sites.add(after.origin);
       if (before) sites.add(before.origin);
+      // An action inside an iframe (--frame) also reached the frame's site;
+      // url/title stay the tab's, so the frame's origin comes from `frame`.
+      const inFrame = page(object(result.frame)?.url, "");
+      if (inFrame) sites.add(inFrame.origin);
       if (
         after &&
         (kind === "goto" ||

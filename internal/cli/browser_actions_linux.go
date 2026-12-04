@@ -21,14 +21,23 @@ import (
 
 type browserAction struct {
 	verb, tab, value, selector, name string
-	text, within                     string
+	text, within, frame              string
 	files                            []browserUploadFile
 	timeout                          time.Duration
 }
 
 func isBrowserAction(s string) bool {
 	switch s {
-	case "goto", "text", "links", "click", "type", "upload", "screenshot", "download", "tabs", "close", "eval":
+	case "goto", "text", "links", "click", "type", "upload", "screenshot", "download", "tabs", "close", "eval", "frames":
+		return true
+	}
+	return false
+}
+
+// browserFrameVerb reports the page actions that can work inside one frame.
+func browserFrameVerb(verb string) bool {
+	switch verb {
+	case "text", "links", "click", "type", "upload", "eval":
 		return true
 	}
 	return false
@@ -52,7 +61,7 @@ func parseBrowserAction(args []string) (browserAction, error) {
 			files = append(files, args[i])
 			continue
 		}
-		allowed := flag == "--timeout-seconds" || (flag == "--tab" && a.verb != "tabs") || (flag == "--name" && (a.verb == "download" || a.verb == "screenshot")) || (flag == "--selector" && (a.verb == "click" || a.verb == "type" || a.verb == "upload")) || (flag == "--text-file" && a.verb == "type") || ((flag == "--text" || flag == "--within") && a.verb == "click")
+		allowed := flag == "--timeout-seconds" || (flag == "--tab" && a.verb != "tabs") || (flag == "--name" && (a.verb == "download" || a.verb == "screenshot")) || (flag == "--selector" && (a.verb == "click" || a.verb == "type" || a.verb == "upload")) || (flag == "--text-file" && a.verb == "type") || ((flag == "--text" || flag == "--within") && a.verb == "click") || (flag == "--frame" && browserFrameVerb(a.verb))
 		if !allowed || i+1 == len(args) {
 			return a, usage("invalid browser argument " + flag + "; see agent browser " + a.verb + " --help")
 		}
@@ -63,7 +72,10 @@ func parseBrowserAction(args []string) (browserAction, error) {
 		values[flag] = args[i]
 	}
 	a.tab, a.selector, a.name = values["--tab"], values["--selector"], values["--name"]
-	a.text, a.within = values["--text"], values["--within"]
+	a.text, a.within, a.frame = values["--text"], values["--within"], values["--frame"]
+	if frame, supplied := values["--frame"]; supplied && !validBrowserFrameSelector(frame) {
+		return a, usage("--frame requires a frame index or id from agent browser frames, or a URL substring: nonempty, at most 2048 bytes, no control characters")
+	}
 	if text, supplied := values["--text"]; supplied {
 		if strings.TrimSpace(text) == "" || len(text) > 4096 {
 			return a, usage("--text requires a nonempty exact label of at most 4096 bytes")
@@ -288,7 +300,7 @@ func runBrowserAction(c *browserCDP, a browserAction, downloads string) (any, er
 		}
 		return nil, fmt.Errorf("tab %s: %w", tab, err)
 	}
-	c.session = attached.Session
+	c.session, c.page = attached.Session, attached.Session
 	result := map[string]any{"tab": tab, "browser_action": a.verb}
 	if a.verb == "click" || a.verb == "type" || a.verb == "upload" {
 		if a.text != "" {
@@ -352,6 +364,15 @@ func runBrowserAction(c *browserCDP, a browserAction, downloads string) (any, er
 		for key, value := range upload {
 			result[key] = value
 		}
+	case "frames":
+		if err := c.loaded(); err != nil {
+			return nil, err
+		}
+		frames, err := c.frames()
+		if err != nil {
+			return nil, err
+		}
+		result["frames"] = frames
 	case "download":
 		download, err := c.download(tab, a.value, downloads, a.name)
 		if err != nil {
@@ -429,6 +450,29 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 					return nil, err
 				}
 			}
+			var frames []browserFrame
+			var frame browserFrame
+			if a.frame != "" {
+				var err error
+				if frames, err = c.frames(); err != nil {
+					return nil, err
+				}
+				if frame, err = resolveFrame(frames, a.frame); err != nil {
+					return nil, err
+				}
+				result["frame"] = map[string]any{"index": frame.Index, "id": frame.ID, "url": frame.URL}
+				if a.verb == "click" {
+					if err := c.revealFrame(frames, frame); err != nil {
+						return nil, err
+					}
+				}
+				if err := c.enterFrame(frame); err != nil {
+					return nil, err
+				}
+				if err := c.loaded(); err != nil {
+					return nil, err
+				}
+			}
 			var v json.RawMessage
 			var err error
 			if a.verb == "click" && a.text != "" {
@@ -478,6 +522,13 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 				if err := json.Unmarshal(v, &point); err != nil {
 					return nil, err
 				}
+				if a.frame != "" {
+					// The press goes to the tab, as a person's would: Chrome
+					// routes it to the frame under that point.
+					if point.X, point.Y, err = c.framePoint(frames, frame, point.X, point.Y); err != nil {
+						return nil, err
+					}
+				}
 				if err := c.pointerClick(point.X, point.Y); err != nil {
 					return nil, err
 				}
@@ -485,6 +536,7 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 				v = json.RawMessage(`{"clicked":true}`)
 			}
 			result["value"] = v
+			c.leaveFrame()
 		}
 	}
 	if a.verb == "click" {
@@ -501,7 +553,11 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 // Use the browser's editing path so rich editors receive trusted input events
 // and retain native undo behavior. An empty replacement needs a deletion key:
 // insertText with empty text does not reliably delete the selected content.
+// Input goes to the tab's session; Chrome delivers it to the focused frame.
 func (c *browserCDP) replaceBrowserSelection(text string) error {
+	session := c.session
+	c.session = c.page
+	defer func() { c.session = session }()
 	if text != "" {
 		return c.call("Input.insertText", map[string]any{"text": text}, nil)
 	}
@@ -543,6 +599,9 @@ return {x,y};})()`
 // release at one point in the viewport's CSS pixels, so the page receives
 // pointer, mouse and click events with user activation.
 func (c *browserCDP) pointerClick(x, y float64) error {
+	session := c.session
+	c.session = c.page
+	defer func() { c.session = session }()
 	for _, event := range []map[string]any{
 		{"type": "mouseMoved", "x": x, "y": y, "button": "none", "buttons": 0},
 		{"type": "mousePressed", "x": x, "y": y, "button": "left", "buttons": 1, "clickCount": 1},

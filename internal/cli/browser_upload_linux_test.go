@@ -240,12 +240,12 @@ func testBrowserUpload(t *testing.T, st browserConnectionInfo, tab, origin strin
 		}
 	}
 	docs := run(browserAction{verb: "upload", tab: tab, selector: "#docs", files: files})
-	if !strings.HasSuffix(docs["frame_url"].(string), "/upload-frame?id=docs") || docs["url"] != origin+"/upload" || len(docs["files"].([]any)) != 2 {
+	if !strings.HasSuffix(docs["frame"].(map[string]any)["url"].(string), "/upload-frame?id=docs") || docs["url"] != origin+"/upload" || len(docs["files"].([]any)) != 2 {
 		t.Fatalf("upload result: %v", docs)
 	}
 	expect("docs", files)
 	cross := run(browserAction{verb: "upload", tab: tab, selector: "#cross", files: files[1:]})
-	if !strings.HasPrefix(cross["frame_url"].(string), fixture.cross+"/") {
+	if !strings.HasPrefix(cross["frame"].(map[string]any)["url"].(string), fixture.cross+"/") {
 		t.Fatalf("cross-site upload result: %v", cross)
 	}
 	expect("cross", files[1:])

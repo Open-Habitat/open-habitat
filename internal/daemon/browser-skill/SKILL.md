@@ -42,8 +42,8 @@ agent connection the browser allows.
 ## Working in it
 
 Everything is in the CLI: `open-habitat agent browser --help` lists the
-commands (`goto`, `text`, `links`, `click`, `type`, `upload`, `screenshot`,
-`download`, `tabs`, `close`, `eval`) with an example of each, and each command's `--help`
+commands (`goto`, `text`, `links`, `frames`, `click`, `type`, `upload`,
+`screenshot`, `download`, `tabs`, `close`, `eval`) with an example of each, and each command's `--help`
 gives its flags and limits. Nothing needs installing. Results come in the
 normal CLI envelope under `data.result`. Let that JSON reach your tool output
 as it is: Habitat builds the turn's record of browser visits from it.
@@ -74,8 +74,8 @@ through `--text-file PATH` (or `--text-file -` for stdin), not positionally.
 For a button or link, prefer `click --text 'Save' --tab <id> --json`
 instead of using `eval` to tag an element with generated CSS classes. It matches
 an exact, case-sensitive accessible name or trimmed visible text, among visible,
-enabled buttons, links and button/link roles in the main document (not frames
-or shadow roots). Use `--text` instead of a selector, never together.
+enabled buttons, links and button/link roles in the main document, or in the
+`--frame` frame (not shadow roots). Use `--text` instead of a selector, never together.
 `--within dialog` restricts it to the topmost visible open dialog, with no
 page fallback. Zero or several matches refuse without clicking and list bounded
 candidate text, accessible names, roles and short locators; use the dialog scope
@@ -96,13 +96,35 @@ prepare a one-line value with `printf`. It refuses noneditable elements, passwor
 and file inputs (use `upload`), and input values the field would alter. `text`
 and `links` flag cut text or link counts as `truncated`, not shortened link labels.
 
+## Inside a frame
+
+Payment, booking and sign-in widgets often live in an iframe, frequently from
+another site. Page actions see only the main document unless told otherwise:
+a `click` on the page then refuses as "covered by iframe". `frames --tab <id>`
+lists the tab's documents, the main one as index 0, each with an `index`, an
+`id`, its `parent`, `url` and `out_of_process` for a cross-site frame. `text`,
+`links`, `eval`, `click`, `type` and `upload` take `--frame` with an index, an
+id or a substring of the frame's URL, and then work in that frame as they do
+in the main document: `eval` runs in the frame's own page script context,
+`click` presses the mouse at the element's visible centre, which it maps to
+the tab, and refuses when something covers the element in the frame or covers
+the iframe on the page. A frame that is still loading is waited for. Zero or
+several matching frames refuse and list the candidates. The `id` stays the
+same while the frame moves from step to step of its flow; an index changes
+when the page adds or removes frames, so read `frames` again rather than
+reusing an old index. A navigation the click sets off inside the frame is not
+waited for: read the frame again, or wait for what you expect with a Promise
+in `eval --frame`. The result's `url` and `title` stay the tab's, and `frame`
+names the frame acted in. The same consent applies inside a frame: a payment
+widget's button is the purchase.
+
 ## Attaching a file to a form
 
 `upload --tab <id> --selector <css> --file <path> [--file <path>]...` sets
 files on one `input[type=file]`, as choosing them in a file dialog would, and
 does not submit. The selector is searched in the main document and every
-iframe, cross-site ones included, and has to match exactly one enabled file
-input in all of them together; several files need an input with `multiple`.
+iframe, cross-site ones included (or only in the `--frame` frame), and has
+to match exactly one enabled file input in all of them together; several files need an input with `multiple`.
 A refusal (wrong element, several or no matches, directory, special file,
 unreadable or too large file) leaves the input as it was. The CLI reads the files with the person's rights, so
 the files are theirs to send in the same way as anything else you could send

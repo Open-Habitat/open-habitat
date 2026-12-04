@@ -25,14 +25,21 @@ type browserCDP struct {
 	reader  *bufio.Reader
 	id      int
 	session string
+	// page is the tab's own session; session differs from it while a
+	// command works in an out-of-process frame. context, when nonzero,
+	// names the frame's main-world execution context for Runtime calls.
+	page    string
+	context int
 	loads   map[string]bool
 	loaders map[string]string
 	// Only the attached main frame matters when a click starts navigation.
 	clickFrame   string
 	clickLoading bool
-	// Non-nil while upload discovers out-of-process frames: the iframe
-	// sessions auto-attach reports, each the agent's as a child of its own.
+	// Non-nil while frames are discovered: the iframe sessions auto-attach
+	// reports, each the agent's as a child of its own.
 	frameSessions []string
+	// Non-nil while a frame's default execution context is looked up.
+	contexts map[string]int
 }
 
 var errBrowserCDPBusy = errors.New("another browser client is connected or disconnecting")
@@ -116,7 +123,7 @@ func (c *browserCDP) next() (map[string]json.RawMessage, error) {
 		var method, session string
 		json.Unmarshal(m["method"], &method)
 		json.Unmarshal(m["sessionId"], &session)
-		if method == "Page.lifecycleEvent" && session == c.session {
+		if method == "Page.lifecycleEvent" && session == c.page {
 			var p struct{ Name, LoaderID, FrameID string }
 			json.Unmarshal(m["params"], &p)
 			if p.Name == "load" && len(c.loads) < 256 {
@@ -134,11 +141,26 @@ func (c *browserCDP) next() (map[string]json.RawMessage, error) {
 				} `json:"targetInfo"`
 			}
 			json.Unmarshal(m["params"], &p)
-			if p.TargetInfo.Type == "iframe" && p.SessionID != "" && len(c.frameSessions) <= browserUploadMaxSessions {
+			if p.TargetInfo.Type == "iframe" && p.SessionID != "" && len(c.frameSessions) <= browserFrameMaxSessions {
 				c.frameSessions = append(c.frameSessions, p.SessionID)
 			}
 		}
-		if session == c.session && c.clickFrame != "" {
+		if method == "Runtime.executionContextCreated" && c.contexts != nil && session == c.session {
+			var p struct {
+				Context struct {
+					ID      int `json:"id"`
+					AuxData struct {
+						FrameID   string `json:"frameId"`
+						IsDefault bool   `json:"isDefault"`
+					} `json:"auxData"`
+				} `json:"context"`
+			}
+			json.Unmarshal(m["params"], &p)
+			if p.Context.AuxData.IsDefault && p.Context.AuxData.FrameID != "" && len(c.contexts) < browserFrameMax {
+				c.contexts[p.Context.AuxData.FrameID] = p.Context.ID
+			}
+		}
+		if session == c.page && c.clickFrame != "" {
 			var p struct{ FrameID string }
 			json.Unmarshal(m["params"], &p)
 			if p.FrameID == c.clickFrame {
@@ -192,6 +214,15 @@ func (c *browserCDP) call(method string, params any, out any) error {
 	}
 }
 
+// inContext adds the selected frame's execution context to Runtime
+// parameters; without one, Runtime uses the session's main frame.
+func (c *browserCDP) inContext(params map[string]any) map[string]any {
+	if c.context != 0 {
+		params["contextId"] = c.context
+	}
+	return params
+}
+
 type browserCDPRejected struct{ method string }
 
 func (e *browserCDPRejected) Error() string {
@@ -205,7 +236,7 @@ func (c *browserCDP) evaluate(expression string) (json.RawMessage, error) {
 		} `json:"result"`
 		Exception json.RawMessage `json:"exceptionDetails"`
 	}
-	err := c.call("Runtime.evaluate", map[string]any{"expression": expression, "awaitPromise": true, "returnByValue": true}, &out)
+	err := c.call("Runtime.evaluate", c.inContext(map[string]any{"expression": expression, "awaitPromise": true, "returnByValue": true}), &out)
 	if err != nil {
 		return nil, err
 	}
@@ -266,6 +297,9 @@ func (c *browserCDP) navigate(url string) error {
 // deciding whether there is a main-frame load to wait for. Later timer-driven
 // navigations are not attributed to this command.
 func (c *browserCDP) prepareClick() error {
+	session := c.session
+	c.session = c.page
+	defer func() { c.session = session }()
 	if err := c.call("Page.enable", map[string]any{}, nil); err != nil {
 		return err
 	}
@@ -281,6 +315,9 @@ func (c *browserCDP) prepareClick() error {
 }
 
 func (c *browserCDP) settleClick() error {
+	session := c.session
+	c.session, c.context = c.page, 0
+	defer func() { c.session = session }()
 	if err := c.call("Page.getFrameTree", map[string]any{}, nil); err != nil {
 		return err
 	}
@@ -292,8 +329,13 @@ func (c *browserCDP) settleClick() error {
 	return c.loaded()
 }
 
+// pageMetadata describes the tab's main document, also after an action
+// inside a frame, so the turn record keeps naming the page the person sees.
 func (c *browserCDP) pageMetadata(result map[string]any) error {
+	session, context := c.session, c.context
+	c.session, c.context = c.page, 0
 	v, err := c.evaluate(`({url:location.href,title:document.title})`)
+	c.session, c.context = session, context
 	if err != nil {
 		return err
 	}

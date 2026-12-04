@@ -19,10 +19,10 @@ func (c *browserCDP) textClickPoint(a browserAction) (json.RawMessage, error) {
 		Result    struct{ ObjectID string }
 		Exception json.RawMessage `json:"exceptionDetails"`
 	}
-	if err := c.call("Runtime.evaluate", map[string]any{
+	if err := c.call("Runtime.evaluate", c.inContext(map[string]any{
 		"expression":  `(()=>{` + textClickHelpers + `const root=scope(` + string(within) + `);return root ? Array.from(root.querySelectorAll('button,a[href],input[type=button],input[type=submit],input[type=reset],input[type=image],[role~=button],[role~=link]')).filter(eligible) : [];})()`,
 		"objectGroup": group,
-	}, &collected); err != nil {
+	}), &collected); err != nil {
 		return nil, err
 	}
 	if len(collected.Exception) != 0 || collected.Result.ObjectID == "" {

@@ -189,6 +189,34 @@ describe("turnBrowserVisits", () => {
     expect(JSON.stringify(visits)).not.toContain("secret");
   });
 
+  it("adds the site of a frame an action worked in, and counts frames as a read", () => {
+    const visits = turnBrowserVisits(
+      [
+        step("1", result("frames", { frames: [] })),
+        step(
+          "2",
+          result("click", {
+            selector: "#book",
+            source_url: "https://stays.example/trips/123",
+            source_title: "Trip",
+            frame: {
+              index: 2,
+              id: "F",
+              url: "https://widget.example/step/2?ref=secret",
+            },
+          }),
+        ),
+      ],
+      "owner",
+    );
+    expect(visits?.summary.sites).toEqual([
+      "https://stays.example",
+      "https://widget.example",
+    ]);
+    expect(visits?.summary.actionCount).toBe(1);
+    expect(JSON.stringify(visits)).not.toContain("secret");
+  });
+
   it("returns only summary to participants, including those with full agent rights", () => {
     const steps = [
       step("1", result("goto")),

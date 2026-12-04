@@ -83,16 +83,17 @@ var helpSpecs = []helpSpec{
 	{"agent model update", "Select global defaults for future conversations; omitted thinking is preserved", "agent model update --provider openai-codex --model gpt-5.5 --thinking medium --json", []string{"--provider", "--model", "--thinking", "--dry-run"}},
 	{"agent browser status", "Read browser state, windows, socket_path/ws_path, default download directory and skill_command", "agent browser status --json", nil},
 	{"agent browser goto", "Open an own tab in the signed-in context and wait for navigation load; --tab reuses an explicit tab", "agent browser goto https://example.com --json", []string{"--tab", "--timeout-seconds", "--dry-run"}},
-	{"agent browser text", "Read loaded page text (bounded to 200000 characters)", "agent browser text --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--timeout-seconds"}},
-	{"agent browser links", "Read loaded page links (bounded to 2000)", "agent browser links --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--timeout-seconds"}},
-	{"agent browser click", "Real mouse click on exactly one CSS or exact case-sensitive text match; refuses hidden or covered elements", "agent browser click --tab 0123456789ABCDEF0123456789ABCDEF --text Save --within dialog --json", []string{"--tab", "--selector", "--text", "--within", "--timeout-seconds", "--dry-run"}},
-	{"agent browser type", "Replace input/textarea value or contenteditable editing-host text from a UTF-8 file or stdin; never submits", "agent browser type --tab 0123456789ABCDEF0123456789ABCDEF --selector 'input[name=query]' --text-file query.txt --json", []string{"--tab", "--selector", "--text-file", "--timeout-seconds", "--dry-run"}},
-	{"agent browser upload", "Set local files on exactly one input[type=file] in the tab, iframes included; read as you, at most 32 files, 32 MiB each and 64 MiB in total; never submits", "agent browser upload --tab 0123456789ABCDEF0123456789ABCDEF --selector 'input[name=attachments]' --file receipt.pdf --file notes.txt --json", []string{"--tab", "--selector", "--file", "--timeout-seconds", "--dry-run"}},
+	{"agent browser text", "Read loaded page text (bounded to 200000 characters)", "agent browser text --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--frame", "--timeout-seconds"}},
+	{"agent browser links", "Read loaded page links (bounded to 2000)", "agent browser links --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--frame", "--timeout-seconds"}},
+	{"agent browser frames", "List the tab's frames (main document 0, iframes including cross-site ones) with the index, id and URL that --frame takes", "agent browser frames --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--timeout-seconds"}},
+	{"agent browser click", "Real mouse click on exactly one CSS or exact case-sensitive text match; refuses hidden or covered elements", "agent browser click --tab 0123456789ABCDEF0123456789ABCDEF --text Save --within dialog --json", []string{"--tab", "--selector", "--text", "--within", "--frame", "--timeout-seconds", "--dry-run"}},
+	{"agent browser type", "Replace input/textarea value or contenteditable editing-host text from a UTF-8 file or stdin; never submits", "agent browser type --tab 0123456789ABCDEF0123456789ABCDEF --selector 'input[name=query]' --text-file query.txt --json", []string{"--tab", "--selector", "--text-file", "--frame", "--timeout-seconds", "--dry-run"}},
+	{"agent browser upload", "Set local files on exactly one input[type=file] in the tab, iframes included; read as you, at most 32 files, 32 MiB each and 64 MiB in total; never submits", "agent browser upload --tab 0123456789ABCDEF0123456789ABCDEF --selector 'input[name=attachments]' --file receipt.pdf --file notes.txt --json", []string{"--tab", "--selector", "--file", "--frame", "--timeout-seconds", "--dry-run"}},
 	{"agent browser screenshot", "Save a PNG in the default download directory; refuses existing names", "agent browser screenshot --tab 0123456789ABCDEF0123456789ABCDEF --name page.png --json", []string{"--tab", "--name", "--timeout-seconds", "--dry-run"}},
 	{"agent browser download", "Fetch original HTTP(S) response using Chrome credentials (64 MiB max), never print the PDF viewer", "agent browser download https://example.com/receipt.pdf --tab 0123456789ABCDEF0123456789ABCDEF --name receipt.pdf --json", []string{"--tab", "--name", "--timeout-seconds", "--dry-run"}},
 	{"agent browser tabs", "List page targets in the existing browser", "agent browser tabs --json", []string{"--timeout-seconds"}},
 	{"agent browser close", "Close only the explicitly selected tab, not the browser", "agent browser close --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--timeout-seconds", "--dry-run"}},
-	{"agent browser eval", "Evaluate JavaScript in the signed-in page; ask before consequential actions", "agent browser eval document.title --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--timeout-seconds", "--dry-run"}},
+	{"agent browser eval", "Evaluate JavaScript in the signed-in page; ask before consequential actions", "agent browser eval document.title --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--frame", "--timeout-seconds", "--dry-run"}},
 	{"agent browser start", "Start the person's server browser if it is not running; it stops after a day unused", "agent browser start --json", nil},
 	{"agent browser request", "Ask the person to handle one window (sign-in, MFA code); the window id comes from status; --clear withdraws the request", "agent browser request --text \"Enter the confirmation code\" --window 0123456789ABCDEF0123456789ABCDEF --json", []string{"--text", "--window", "--clear"}},
 	{"version", "Show binary and skill provenance", "version --json", nil},
@@ -331,12 +332,14 @@ func commandHelp(args []string) (any, error) {
 				case "--selector":
 					flag["description"] = "CSS selector matching exactly one element; at most 4096 bytes; use this flag or a positional selector, not both"
 					if key == "agent browser upload" {
-						flag["description"] = "CSS selector matching exactly one enabled input[type=file] across the main document and all its iframes (cross-site included); at most 4096 bytes; positional or --selector, not both"
+						flag["description"] = "CSS selector matching exactly one enabled input[type=file] across the main document and all its iframes (cross-site included), or only in the --frame frame; at most 4096 bytes; positional or --selector, not both"
 					}
 				case "--text":
 					if key == "agent browser click" {
-						flag["description"] = "Exact case-sensitive accessible name or trimmed visible text of one visible enabled button/link (including button/link roles); main document only; at most 4096 bytes; mutually exclusive with positional/--selector; zero or multiple matches refuse with candidate diagnostics (exit 1)"
+						flag["description"] = "Exact case-sensitive accessible name or trimmed visible text of one visible enabled button/link (including button/link roles); in the main document, or in the --frame frame; at most 4096 bytes; mutually exclusive with positional/--selector; zero or multiple matches refuse with candidate diagnostics (exit 1)"
 					}
+				case "--frame":
+					flag["description"] = "Act inside one frame of the tab instead of the main document: an index or 32-character id from agent browser frames, or otherwise a case-sensitive substring of an iframe's URL; the id survives the frame's own navigation, an index shifts when frames are added; zero or several matching frames refuse with candidates (exit 1); click translates its point to the tab and refuses when anything covers the iframe there; url/title in the result stay the tab's, frame names the frame"
 				case "--within":
 					flag["description"] = "Only dialog is accepted, with --text: search the topmost visible open [role=dialog] or dialog[open]; no fallback to the page if absent"
 					flag["accepted_values"] = []string{"dialog"}

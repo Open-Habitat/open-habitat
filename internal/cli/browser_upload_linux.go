@@ -19,12 +19,11 @@ import (
 // live in the renderer until the page submits them, within what the 64 MiB
 // download bound already allows in the other direction.
 const (
-	browserUploadMaxFiles    = 32
-	browserUploadFileLimit   = 32 << 20
-	browserUploadTotalLimit  = 64 << 20
-	browserUploadChunk       = 2 << 20
-	browserUploadMaxSessions = 64
-	browserUploadWorld       = "open-habitat-upload"
+	browserUploadMaxFiles   = 32
+	browserUploadFileLimit  = 32 << 20
+	browserUploadTotalLimit = 64 << 20
+	browserUploadChunk      = 2 << 20
+	browserUploadWorld      = "open-habitat-upload"
 )
 
 type browserUploadFile struct {
@@ -114,8 +113,8 @@ func readBrowserUploadFile(p string, remaining int) (browserUploadFile, error) {
 }
 
 type browserUploadTarget struct {
-	session, frameURL string
-	context           int
+	session, frameURL, frameID string
+	frameIndex, context        int
 }
 
 // upload finds the one element the selector matches across the tab's frames,
@@ -125,12 +124,16 @@ func (c *browserCDP) upload(a browserAction) (map[string]any, error) {
 	page := c.session
 	defer func() { c.session = page }()
 	sel, _ := json.Marshal(a.selector)
-	targets, matches, err := c.uploadCandidates(page, `(()=>{try{return document.querySelectorAll(`+string(sel)+`).length}catch{return -1}})()`)
+	targets, matches, err := c.uploadCandidates(a, `(()=>{try{return document.querySelectorAll(`+string(sel)+`).length}catch{return -1}})()`)
 	if err != nil {
 		return nil, err
 	}
 	if len(targets) != 1 {
-		return nil, browserActionRefused(fmt.Sprintf("selector_must_match_one (selector matches: %d across the tab's frames); nothing was uploaded; adjust --selector", matches))
+		where := "across the tab's frames"
+		if a.frame != "" {
+			where = "in the --frame frame"
+		}
+		return nil, browserActionRefused(fmt.Sprintf("selector_must_match_one (selector matches: %d %s); nothing was uploaded; adjust --selector", matches, where))
 	}
 	t := targets[0]
 	c.session = t.session
@@ -179,7 +182,7 @@ func (c *browserCDP) upload(a browserAction) (map[string]any, error) {
 	for i, f := range a.files {
 		rows[i] = map[string]any{"name": f.Name, "type": f.Type, "bytes": len(f.data)}
 	}
-	return map[string]any{"files": rows, "frame_url": t.frameURL}, nil
+	return map[string]any{"files": rows, "frame": map[string]any{"index": t.frameIndex, "id": t.frameID, "url": t.frameURL}}, nil
 }
 
 func uploadRefusal(v json.RawMessage) error {
@@ -193,85 +196,52 @@ func uploadRefusal(v json.RawMessage) error {
 	return nil
 }
 
-// uploadCandidates counts selector matches in every frame of the tab and
-// returns the frames that match. Cross-site iframes run in their own
-// processes and are reached through auto-attached child sessions; a frame
-// listed in its parent's tree but owned by such a session is counted once,
-// where an isolated world can be created for it.
-func (c *browserCDP) uploadCandidates(page, count string) ([]browserUploadTarget, int, error) {
-	c.frameSessions = []string{page}
-	defer func() { c.frameSessions = nil }()
+// uploadCandidates counts selector matches in every frame of the tab, or
+// only in the --frame one, and returns the frames that match. Each frame is
+// searched once, in an isolated world of the session that owns its document.
+func (c *browserCDP) uploadCandidates(a browserAction, count string) ([]browserUploadTarget, int, error) {
+	frames, err := c.frames()
+	if err != nil {
+		return nil, 0, err
+	}
+	if a.frame != "" {
+		f, err := resolveFrame(frames, a.frame)
+		if err != nil {
+			return nil, 0, err
+		}
+		frames = []browserFrame{f}
+	}
 	var targets []browserUploadTarget
-	seen := map[string]bool{}
 	total := 0
-	for i := 0; i < len(c.frameSessions); i++ {
-		if i >= browserUploadMaxSessions {
-			return nil, 0, fmt.Errorf("too many frames to search")
+	for _, f := range frames {
+		c.session = f.session
+		var world struct {
+			Context int `json:"executionContextId"`
 		}
-		c.session = c.frameSessions[i]
-		// Existing iframe targets are reported before the reply.
-		if err := c.call("Target.setAutoAttach", map[string]any{"autoAttach": true, "waitForDebuggerOnStart": false, "flatten": true, "filter": []map[string]any{{"type": "iframe", "exclude": false}}}, nil); err != nil {
-			return nil, 0, err
-		}
-		var tree struct {
-			Tree browserFrameTree `json:"frameTree"`
-		}
-		if err := c.call("Page.getFrameTree", map[string]any{}, &tree); err != nil {
-			return nil, 0, err
-		}
-		for _, f := range tree.Tree.flatten(nil) {
-			if seen[f.ID] {
+		if err := c.call("Page.createIsolatedWorld", map[string]any{"frameId": f.ID, "worldName": browserUploadWorld}, &world); err != nil {
+			var rejected *browserCDPRejected
+			if errors.As(err, &rejected) {
 				continue
 			}
-			var world struct {
-				Context int `json:"executionContextId"`
-			}
-			if err := c.call("Page.createIsolatedWorld", map[string]any{"frameId": f.ID, "worldName": browserUploadWorld}, &world); err != nil {
-				var rejected *browserCDPRejected
-				if errors.As(err, &rejected) {
-					continue
-				}
-				return nil, 0, err
-			}
-			seen[f.ID] = true
-			v, err := c.uploadEvaluate(world.Context, count)
-			if err != nil {
-				return nil, 0, err
-			}
-			var n int
-			if json.Unmarshal(v, &n) != nil {
-				return nil, 0, fmt.Errorf("frame search failed")
-			}
-			if n < 0 {
-				return nil, 0, browserActionRefused("invalid_selector; nothing was uploaded; adjust --selector")
-			}
-			if n > 0 {
-				total += n
-				for range n {
-					targets = append(targets, browserUploadTarget{session: c.session, frameURL: f.URL, context: world.Context})
-				}
-			}
+			return nil, 0, err
+		}
+		v, err := c.uploadEvaluate(world.Context, count)
+		if err != nil {
+			return nil, 0, err
+		}
+		var n int
+		if json.Unmarshal(v, &n) != nil {
+			return nil, 0, fmt.Errorf("frame search failed")
+		}
+		if n < 0 {
+			return nil, 0, browserActionRefused("invalid_selector; nothing was uploaded; adjust --selector")
+		}
+		total += n
+		for range n {
+			targets = append(targets, browserUploadTarget{session: f.session, frameURL: f.URL, frameIndex: f.Index, frameID: f.ID, context: world.Context})
 		}
 	}
 	return targets, total, nil
-}
-
-type browserFrameTree struct {
-	Frame struct {
-		ID  string `json:"id"`
-		URL string `json:"url"`
-	} `json:"frame"`
-	Children []browserFrameTree `json:"childFrames"`
-}
-
-type browserFrame struct{ ID, URL string }
-
-func (t browserFrameTree) flatten(out []browserFrame) []browserFrame {
-	out = append(out, browserFrame{t.Frame.ID, t.Frame.URL})
-	for _, child := range t.Children {
-		out = child.flatten(out)
-	}
-	return out
 }
 
 func (c *browserCDP) uploadEvaluate(context int, expression string) (json.RawMessage, error) {

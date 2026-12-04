@@ -378,8 +378,11 @@ native CDP command fixture. It runs sandboxed headless Chrome in a disposable
 profile against a synthetic localhost site, through the production browser
 host and CLI action implementation. It covers load/redirect waits, sign-in
 cookies, original multichunk download bytes, forms, real pointer clicks (a
-pointerdown listbox, covered and hidden refusals), screenshots and last-tab
-protection. Without the variable the test skips. Use an outer `timeout` and
+pointerdown listbox, covered and hidden refusals), screenshots, last-tab
+protection, and `--frame` actions in a cross-site iframe (localhost inside
+127.0.0.1, so Chrome runs it out of process) with a nested frame and a
+same-origin one: the frame listing, reads, typing, translated real clicks and
+covered-iframe refusals. Without the variable the test skips. Use an outer `timeout` and
 private scratch as above. A synthetic display stands in for VNC: this is not
 viewer, installed systemd socket, real-account or distinct-UID evidence. If the
 host cannot run Chrome's sandbox, run the compiled test on a qualified Linux
