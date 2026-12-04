@@ -26,7 +26,7 @@ const (
 )
 
 func (e *LinuxHostExecutor) removalIdentity(i ExecutorIdentity) bool {
-	return os.Geteuid() == 0 && e != nil && e.GatewayUID != 0 && e.GatewayGID != 0 && i.provider == "github" && numericID(i.id) && username(i.username) && i.uid >= 1000 && i.uid <= 60000 && i.uid != e.GatewayUID && i.uid != e.GatewayGID
+	return os.Geteuid() == 0 && e != nil && e.GatewayUID != 0 && e.GatewayGID != 0 && i.person() && username(i.username) && i.uid >= 1000 && i.uid <= 60000 && i.uid != e.GatewayUID && i.uid != e.GatewayGID
 }
 
 // accountPresent reports whether the committed account still has its passwd

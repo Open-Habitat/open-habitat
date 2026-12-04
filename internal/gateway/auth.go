@@ -16,7 +16,6 @@ import (
 	"net/url"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -805,8 +804,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		// registration can change that (docs/operations.md).
 		a.log.Warn("github_token_expiring", "outcome", "degraded", "reason", "oauth_app_expiring_tokens", "expires_in_s", int64(expires/time.Second), "attempt_id", attempt)
 	}
-	n, e := strconv.ParseUint(id, 10, 64)
-	if e != nil || n == 0 || strconv.FormatUint(n, 10) != id || login == "" {
+	if !githubSubject(id) || login == "" {
 		a.authEvent(attempt, "rejected", "identity_denied")
 		a.callbackFailure(w, r, 403, "identity_mapping_denied")
 		return

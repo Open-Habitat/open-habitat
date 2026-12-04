@@ -7,11 +7,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"io"
 	"io/fs"
 	"net/http"
 	"os"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -53,8 +53,9 @@ const (
 )
 
 // A participant is named by the provider subject the gateway authenticated,
-// never by a Unix name, UID or home path.
-var memberSubjectPattern = regexp.MustCompile(`^github:[0-9]{1,20}$`)
+// never by a Unix name, UID or home path. validMemberSubject is that subject
+// in the qualified form of the one validator: github:<id> or local:<id>.
+func validMemberSubject(s string) bool { return subject.ValidQualified(s) }
 
 type membershipRecord struct {
 	SchemaVersion int `json:"schema_version"`
@@ -109,7 +110,7 @@ func (l memberLine) valid() bool {
 	default:
 		return false
 	}
-	return sessionIDPattern.MatchString(l.ID) && memberSubjectPattern.MatchString(l.Subject) && validMemberName(l.DisplayName) && validStamp(l.At)
+	return sessionIDPattern.MatchString(l.ID) && validMemberSubject(l.Subject) && validMemberName(l.DisplayName) && validStamp(l.At)
 }
 
 // validLineCommand accepts a command preview (commandPreview) as a line
@@ -207,7 +208,7 @@ func (m membershipRecord) valid() bool {
 		}
 		seen := map[string]bool{}
 		for _, x := range conv.Members {
-			if seen[x.Subject] || !memberSubjectPattern.MatchString(x.Subject) || !validMemberName(x.DisplayName) || (x.Role != roleParticipant && x.Role != roleFullRights) || (x.State != stateInvited && x.State != stateJoined) || x.Generation == 0 || x.Generation > m.Generation || !validStamp(x.InvitedAt) || !validStamp(x.UpdatedAt) || (x.State == stateJoined) != (x.JoinedAt != "") || (x.JoinedAt != "" && !validStamp(x.JoinedAt)) || (x.State == stateInvited && x.Role != roleParticipant) {
+			if seen[x.Subject] || !validMemberSubject(x.Subject) || !validMemberName(x.DisplayName) || (x.Role != roleParticipant && x.Role != roleFullRights) || (x.State != stateInvited && x.State != stateJoined) || x.Generation == 0 || x.Generation > m.Generation || !validStamp(x.InvitedAt) || !validStamp(x.UpdatedAt) || (x.State == stateJoined) != (x.JoinedAt != "") || (x.JoinedAt != "" && !validStamp(x.JoinedAt)) || (x.State == stateInvited && x.Role != roleParticipant) {
 				return false
 			}
 			seen[x.Subject] = true
@@ -375,7 +376,7 @@ func multiplayerEnabled(home string) bool {
 }
 
 func (c *ConversationController) ownerSubject() string {
-	return c.cfg.Provider + ":" + c.cfg.Subject
+	return c.cfg.QualifiedSubject()
 }
 
 // shareableConversation observes the conversation's native history and its
@@ -455,7 +456,7 @@ func (c *ConversationController) members(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	var in memberControl
-	if decodeControl(r, &in, 1024) != nil || !memberSubjectPattern.MatchString(in.Subject) || (in.Action == "invite") != (in.DisplayName != "") || (in.DisplayName != "" && !validMemberName(in.DisplayName)) {
+	if decodeControl(r, &in, 1024) != nil || !validMemberSubject(in.Subject) || (in.Action == "invite") != (in.DisplayName != "") || (in.DisplayName != "" && !validMemberName(in.DisplayName)) {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -676,7 +677,7 @@ func (c *ConversationController) changeMember(id string, in memberControl) (map[
 // person may perform; every refusal looks the same as an unknown
 // conversation, so a guest learns nothing about what else exists.
 func (c *ConversationController) joinMember(id string, p guestParticipant) (map[string]any, bool) {
-	if !multiplayerEnabled(c.home) || !memberSubjectPattern.MatchString(p.Subject) || !validMemberName(p.DisplayName) || p.Subject == c.ownerSubject() {
+	if !multiplayerEnabled(c.home) || !validMemberSubject(p.Subject) || !validMemberName(p.DisplayName) || p.Subject == c.ownerSubject() {
 		return nil, false
 	}
 	reply, joined, ok := c.joinMemberLocked(id, p)
@@ -725,7 +726,7 @@ func (c *ConversationController) joinMemberLocked(id string, p guestParticipant)
 // request is the join itself, and the conversation readable, in place and
 // not archived. The caller holds memberMu.
 func (c *ConversationController) authorizeGuestLocked(id string, p guestParticipant, invitedToo bool) (memberRecord, bool) {
-	if !multiplayerEnabled(c.home) || !memberSubjectPattern.MatchString(p.Subject) || p.Subject == c.ownerSubject() {
+	if !multiplayerEnabled(c.home) || !validMemberSubject(p.Subject) || p.Subject == c.ownerSubject() {
 		return memberRecord{}, false
 	}
 	cwd, archived, err := c.shareableConversation(id)

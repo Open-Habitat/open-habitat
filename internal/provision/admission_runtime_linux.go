@@ -582,7 +582,8 @@ func accessRows(a allowFile, bound map[string]binding) []AccessRow {
 	return rows
 }
 
-// idLess orders canonical decimal ids numerically.
+// idLess orders canonical decimal ids numerically; a local subject is longer
+// than any of them and so follows them, in byte order.
 func idLess(a, b string) bool {
 	if len(a) != len(b) {
 		return len(a) < len(b)

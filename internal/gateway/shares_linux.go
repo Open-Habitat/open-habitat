@@ -83,9 +83,9 @@ type shareState struct {
 
 func validShare(v shareEntry) bool {
 	route, ok := brokerIdentity(v.Owner.Subject, BrokerReply{Route: &BrokerRoute{UID: uint32(v.Owner.UID), Username: v.Owner.Username, Socket: v.Owner.Socket}, Epoch: 1, Generation: 1})
-	return shareIDPattern.MatchString(v.ID) && ok && route == v.Owner && v.Owner.Provider == "github" && v.Owner.UID > 0 && canonicalSubject(v.Owner.Subject) &&
+	return shareIDPattern.MatchString(v.ID) && ok && route == v.Owner && v.Owner.UID > 0 &&
 		conversationUUID.MatchString(v.Conversation) && v.Conversation == strings.ToLower(v.Conversation) &&
-		memberSubject.MatchString(v.Participant) && v.Participant != "github:"+v.Owner.Subject &&
+		validQualifiedSubject(v.Participant) && v.Participant != qualifiedSubject(v.Owner.Subject) &&
 		(v.State == "invited" || v.State == "joined") && memberName(v.OwnerName) == v.OwnerName && v.OwnerName != "" && !v.Created.IsZero()
 }
 
@@ -263,7 +263,7 @@ func (a *Auth) removeSharesLocked(subject string) error {
 	return a.changeShares(func(next map[string]shareEntry) bool {
 		removed := false
 		for id, v := range next {
-			if v.Owner.Subject == subject || v.Participant == "github:"+subject {
+			if v.Owner.Subject == subject || v.Participant == qualifiedSubject(subject) {
 				delete(next, id)
 				removed = true
 			}
@@ -305,7 +305,13 @@ func (a *Auth) reconcileShare(owner session, conversation, participant string, i
 	conversation = strings.ToLower(conversation)
 	name := memberName(owner.profile.Name)
 	if name == "" {
-		name = "GitHub " + owner.identity.Subject
+		name = fallbackName(owner.identity.Subject)
+	}
+	// An entry names its owner to the participant. A local person nothing
+	// names has no entry made: their id is never shown, and a nameless
+	// entry would make the stored index unreadable.
+	if name == "" && state != "" {
+		return errShareStore
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -351,11 +357,11 @@ func (a *Auth) reconcileShare(owner session, conversation, participant string, i
 // shareFor is the entry a participant's session may use, or nothing. The
 // owner must not be denied and must not be the participant. Call under mu.
 func (a *Auth) shareForLocked(s session, id string) (shareEntry, bool) {
-	if !shareIDPattern.MatchString(id) || !a.shareStoreUsable() || s.identity.Provider != "github" {
+	if !shareIDPattern.MatchString(id) || !a.shareStoreUsable() {
 		return shareEntry{}, false
 	}
 	v, ok := a.shares[id]
-	if !ok || v.Participant != "github:"+s.identity.Subject || v.Owner.Subject == s.identity.Subject || a.deniedLocked(v.Owner.Subject) || a.deniedLocked(s.identity.Subject) {
+	if !ok || v.Participant != qualifiedSubject(s.identity.Subject) || v.Owner.Subject == s.identity.Subject || a.deniedLocked(v.Owner.Subject) || a.deniedLocked(s.identity.Subject) {
 		return shareEntry{}, false
 	}
 	return v, true
@@ -625,7 +631,7 @@ func (a *Auth) listShared(w http.ResponseWriter, s session) {
 		if _, ok := a.shareForLocked(s, v.ID); !ok {
 			continue
 		}
-		items = append(items, sharedItem{ShareID: v.ID, Owner: sharedOwner{DisplayName: v.OwnerName, AvatarURL: githubAvatar(v.Owner.Subject)}, State: v.State, InvitedAt: v.Created.UTC().Format(time.RFC3339)})
+		items = append(items, sharedItem{ShareID: v.ID, Owner: sharedOwner{DisplayName: v.OwnerName, AvatarURL: avatarFor(v.Owner.Subject)}, State: v.State, InvitedAt: v.Created.UTC().Format(time.RFC3339)})
 		owners = append(owners, v.Owner.Subject)
 	}
 	a.mu.Unlock()
@@ -654,13 +660,13 @@ func githubAvatar(id string) string {
 func participantHeader(s session) string {
 	name := memberName(s.profile.Name)
 	if name == "" {
-		name = "GitHub " + s.identity.Subject
+		name = fallbackName(s.identity.Subject)
 	}
 	avatar := normalizeProfile(s.profile).AvatarURL
 	if avatar == "" {
-		avatar = githubAvatar(s.identity.Subject)
+		avatar = avatarFor(s.identity.Subject)
 	}
-	b, _ := json.Marshal(map[string]string{"subject": "github:" + s.identity.Subject, "display_name": name, "avatar_url": avatar})
+	b, _ := json.Marshal(map[string]string{"subject": qualifiedSubject(s.identity.Subject), "display_name": name, "avatar_url": avatar})
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 

@@ -4,6 +4,7 @@ package provision
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -29,6 +30,10 @@ const (
 // subject must also be operator-admitted.
 const MaxLoginShellSubjects = 128
 
+// maxLoginShells bounds the declaration file: the most subjects, each as
+// long as a local subject, do not fit one protocol message.
+const maxLoginShells = 8192
+
 type loginShellFile struct {
 	Version  int      `json:"version"`
 	Shell    string   `json:"shell"`
@@ -52,7 +57,7 @@ func (f loginShellFile) shellFor(id string) string {
 
 func parseLoginShells(b []byte) (loginShellFile, error) {
 	var f loginShellFile
-	if decode(b, &f, "version", "shell", "subjects") != nil || !f.valid() {
+	if _, e := objectSized(b, maxLoginShells, "version", "shell", "subjects"); e != nil || json.Unmarshal(b, &f) != nil || !f.valid() {
 		return loginShellFile{}, ErrInvalid
 	}
 	return f, nil

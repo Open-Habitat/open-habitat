@@ -339,7 +339,7 @@ func workspaceHandlerAt(cfg transport.Config, trusted func(*http.Request) bool, 
 			// The name-derived ID still names a directory that has since been
 			// given a durable one: a command queued behind the first rename, or
 			// another tab's older snapshot, addresses the same directory.
-			derived := opaque("ws_", cfg.Provider+":"+cfg.Subject+":"+entry.Name)
+			derived := opaque("ws_", cfg.QualifiedSubject()+":"+entry.Name)
 			if (entry.WorkspaceID == in.WorkspaceID || derived == in.WorkspaceID) && entry.Error == "" {
 				target = entry
 				break
@@ -504,10 +504,10 @@ func validDisplay(s string) bool {
 	return len(s) > 0 && len(s) <= 255 && utf8.ValidString(s) && !strings.ContainsRune(s, 0)
 }
 func workspaceToken(cfg transport.Config, w Workspace) string {
-	return opaque("obs_", cfg.Provider+":"+cfg.Subject+":"+w.Name+":"+stringJSON(w.dev)+":"+stringJSON(w.ino))
+	return opaque("obs_", cfg.QualifiedSubject()+":"+w.Name+":"+stringJSON(w.dev)+":"+stringJSON(w.ino))
 }
 func workspaceUserToken(cfg transport.Config, s unix.Stat_t) string {
-	return opaque("obs_", cfg.Provider+":"+cfg.Subject+":src:"+stringJSON(uint64(s.Dev))+":"+stringJSON(s.Ino))
+	return opaque("obs_", cfg.QualifiedSubject()+":src:"+stringJSON(uint64(s.Dev))+":"+stringJSON(s.Ino))
 }
 func stringJSON(n uint64) string { b, _ := json.Marshal(n); return string(b) }
 func initWorkspaceGit(fd int, home string) error {

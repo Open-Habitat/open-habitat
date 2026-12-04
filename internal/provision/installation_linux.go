@@ -197,7 +197,7 @@ func validAdmission(ids []string) bool {
 	}
 	seen := map[string]bool{}
 	for _, id := range ids {
-		if !numericID(id) || seen[id] {
+		if !subjectID(id) || seen[id] {
 			return false
 		}
 		seen[id] = true
@@ -206,7 +206,8 @@ func validAdmission(ids []string) bool {
 }
 
 // validAccountNames accepts operator alternates only for listed operator
-// subjects: valid, unique account names without the secrets companion
+// GitHub subjects, whose first sign-in creates the account: valid, unique
+// account names without the secrets companion
 // suffix (ADR 0040), so no declared name is another's companion either.
 func validAccountNames(ids []string, names map[string]string) bool {
 	if len(names) > len(ids) {
@@ -214,7 +215,7 @@ func validAccountNames(ids []string, names map[string]string) bool {
 	}
 	taken := map[string]bool{}
 	for id, name := range names {
-		if !slices.Contains(ids, id) || !username(name) || strings.HasSuffix(name, companionSuffix) || taken[name] {
+		if !slices.Contains(ids, id) || !githubSubject(id) || !username(name) || strings.HasSuffix(name, companionSuffix) || taken[name] {
 			return false
 		}
 		taken[name] = true

@@ -192,7 +192,7 @@ func workspaceID(cfg transport.Config, e Workspace) string {
 	if e.WorkspaceID != "" {
 		return e.WorkspaceID
 	}
-	return opaque("ws_", cfg.Provider+":"+cfg.Subject+":"+e.Name)
+	return opaque("ws_", cfg.QualifiedSubject()+":"+e.Name)
 }
 func channelClosed(c <-chan struct{}) bool {
 	select {

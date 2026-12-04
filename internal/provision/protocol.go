@@ -10,16 +10,20 @@ import (
 	"io"
 	"strconv"
 	"strings"
+
+	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
 // MaxMessage bounds a request and every broker file but the admission list.
 const MaxMessage = 4096
 
-// MaxReply bounds a reply. Only the integrations page needs more than a
-// request may carry: eleven application sections beside the allowed list of
-// MaxTenants organisations, each with its label and who set it. A request
-// stays within MaxMessage, so what a compromised gateway can make the root
-// broker parse does not grow.
+// MaxReply bounds a reply. Two pages need more than a request may carry:
+// the integrations page, with eleven application sections beside the
+// allowed list of MaxTenants organisations, each with its label and who set
+// it, and the live-limits page, whose livelimits.MaxPeople exceptions each
+// name a subject as long as a local one. A request stays within MaxMessage,
+// so what a compromised gateway can make the root broker parse does not
+// grow.
 const MaxReply = 32768
 
 var ErrInvalid = errors.New("invalid broker data")
@@ -133,9 +137,40 @@ type Reply struct {
 	Name string `json:"name,omitempty"`
 }
 
+// numericID is a canonical nonzero decimal that is not a person: a GitHub
+// organisation or team id, a UID, a page offset. A person is checked by
+// subjectID or githubSubject, which both read the one validator
+// (internal/subject).
 func numericID(id string) bool {
 	n, err := strconv.ParseUint(id, 10, 64)
 	return err == nil && n > 0 && strconv.FormatUint(n, 10) == id
+}
+
+// subjectID is a person from any sign-in source: a GitHub id's bare decimal
+// or local:<id> (ADR 0041).
+func subjectID(id string) bool { return subject.Valid(id) }
+
+// githubSubject is a person who signs in through GitHub. What exists only
+// for them takes this and refuses a local subject: the runtime and team
+// sources, whose entries carry a GitHub login, removal, which is confirmed
+// by that login, and an account name chosen at ensure.
+func githubSubject(id string) bool { return subject.GitHub(id) }
+
+// personRequest reports whether r names a person and its provider is that
+// subject's own source. The provider repeats what the id's form already
+// says, so a caller that means a GitHub person cannot pass a local one.
+func personRequest(r Request) bool {
+	return r.Provider != "" && subject.Provider(r.ID) == r.Provider
+}
+
+// ProviderOf is the provider a request about id carries: the subject's
+// source, or github for a site-wide request (id 0) and a GitHub
+// organisation.
+func ProviderOf(id string) string {
+	if p := subject.Provider(id); p != "" {
+		return p
+	}
+	return subject.ProviderGitHub
 }
 func numericOffset(s string) bool {
 	if s == "0" {
@@ -292,7 +327,14 @@ func ParseRequest(b []byte) (Request, error) {
 		return Request{}, ErrInvalid
 	}
 	_, candidatePresent := raw["candidate"]
-	if r.Operation == "ensure" && (!candidatePresent || string(raw["candidate"]) == "null") || r.Operation != "ensure" && r.Operation != "list" && r.Operation != "quota_list" && candidatePresent || (r.Operation == "list" || r.Operation == "quota_list") && candidatePresent && !numericOffset(r.Candidate) {
+	// An ensure of a GitHub person carries the login the account name comes
+	// from. A local person's ensure never creates an account (ADR 0041), so
+	// it carries neither a name candidate nor a default limit.
+	local := r.Operation == "ensure" && subject.Local(r.ID)
+	if local && (candidatePresent || len(raw["default_limit_bytes"]) != 0) {
+		return Request{}, ErrInvalid
+	}
+	if r.Operation == "ensure" && !local && (!candidatePresent || string(raw["candidate"]) == "null") || r.Operation != "ensure" && r.Operation != "list" && r.Operation != "quota_list" && candidatePresent || (r.Operation == "list" || r.Operation == "quota_list") && candidatePresent && !numericOffset(r.Candidate) {
 		return Request{}, ErrInvalid
 	}
 	if _, ok := raw["default_limit_bytes"]; ok && (r.Operation != "ensure" || r.DefaultLimitBytes == nil || !validLimit(*r.DefaultLimitBytes)) {
@@ -304,7 +346,16 @@ func ParseRequest(b []byte) (Request, error) {
 	if r.Operation == "quota_set" && r.LimitBytes == nil {
 		return Request{}, ErrInvalid
 	}
-	if r.Version != 1 || r.Provider != "github" || ((r.Operation == "list" || r.Operation == "quota_list") && r.ID != "0") || (!numericID(r.ID) && !((r.Operation == "list" || r.Operation == "quota_list") && r.ID == "0")) || (r.Operation != "ensure" && r.Operation != "authorize" && r.Operation != "lookup" && r.Operation != "list" && r.Operation != "quota_read" && r.Operation != "quota_set" && r.Operation != "quota_list") || (r.Operation == "ensure" && !githubLogin(r.Candidate)) {
+	if r.Version != 1 || (r.Operation != "ensure" && r.Operation != "authorize" && r.Operation != "lookup" && r.Operation != "list" && r.Operation != "quota_read" && r.Operation != "quota_set" && r.Operation != "quota_list") {
+		return Request{}, ErrInvalid
+	}
+	if r.Operation == "list" || r.Operation == "quota_list" {
+		if r.Provider != subject.ProviderGitHub || r.ID != "0" {
+			return Request{}, ErrInvalid
+		}
+		return r, nil
+	}
+	if !personRequest(r) || (r.Operation == "ensure" && !local && !githubLogin(r.Candidate)) {
 		return Request{}, ErrInvalid
 	}
 	return r, nil
@@ -321,8 +372,8 @@ func ParseReply(b []byte) (Reply, error) {
 	if r.Version != 1 {
 		return Reply{}, ErrInvalid
 	}
-	// Every page but the integrations page fits a request's bound.
-	if len(raw["integrations"]) == 0 && len(b) > MaxMessage {
+	// Every page but those two fits a request's bound.
+	if len(raw["integrations"]) == 0 && len(raw["live_limits"]) == 0 && len(b) > MaxMessage {
 		return Reply{}, ErrInvalid
 	}
 	// created exists only as true on a route reply; false is never written.
@@ -386,7 +437,7 @@ func ParseReply(b []byte) (Reply, error) {
 		for _, row := range rows {
 			var q QuotaRow
 			fields, err := object(row, "id", "username", "usage_bytes", "limit_bytes", "unavailable", "removal_due")
-			if err != nil || json.Unmarshal(row, &q) != nil || !numericID(q.ID) || !username(q.Username) || seen[q.ID] {
+			if err != nil || json.Unmarshal(row, &q) != nil || !subjectID(q.ID) || !username(q.Username) || seen[q.ID] {
 				return Reply{}, ErrInvalid
 			}
 			for _, key := range []string{"id", "username", "usage_bytes", "limit_bytes", "unavailable"} {
@@ -429,7 +480,7 @@ func ParseReply(b []byte) (Reply, error) {
 		}
 		for _, entry := range entries {
 			var u BoundUser
-			if decode(entry, &u, "id", "username") != nil || !numericID(u.ID) || !username(u.Username) {
+			if decode(entry, &u, "id", "username") != nil || !subjectID(u.ID) || !username(u.Username) {
 				return Reply{}, ErrInvalid
 			}
 		}

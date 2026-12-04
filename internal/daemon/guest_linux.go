@@ -119,7 +119,7 @@ func parseGuestParticipant(values []string) (guestParticipant, bool) {
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&in) != nil || dec.More() || !memberSubjectPattern.MatchString(in.Subject) || !validMemberName(in.DisplayName) || !validGuestAvatar(in.AvatarURL) {
+	if dec.Decode(&in) != nil || dec.More() || !validMemberSubject(in.Subject) || !validMemberName(in.DisplayName) || !validGuestAvatar(in.AvatarURL) {
 		return guestParticipant{}, false
 	}
 	return guestParticipant{Subject: in.Subject, DisplayName: in.DisplayName, AvatarURL: in.AvatarURL}, true

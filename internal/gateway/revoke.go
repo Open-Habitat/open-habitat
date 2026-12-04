@@ -3,7 +3,6 @@ package gateway
 import (
 	"context"
 	"errors"
-	"strconv"
 )
 
 // LogControlFailure records a fixed diagnostic when the private listener fails.
@@ -20,8 +19,7 @@ func (a *Auth) LogAdminControlFailure(err error) {
 // The binding is checked against the broker before touching memory. A flow has no
 // known subject until Exchange; its start serial is compared at callback issuance.
 func (a *Auth) RevokeSubject(ctx context.Context, subject string) error {
-	n, err := strconv.ParseUint(subject, 10, 64)
-	if err != nil || n == 0 || strconv.FormatUint(n, 10) != subject {
+	if !canonicalSubject(subject) {
 		return errors.New("invalid subject")
 	}
 	reply, err := a.broker.Exchange(ctx, BrokerRequest{Operation: "authorize", ID: subject})

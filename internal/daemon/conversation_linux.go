@@ -489,7 +489,7 @@ func (c *ConversationController) workspaceFD(id string) (*os.File, string, error
 	for _, w := range observation.Entries {
 		wid := w.WorkspaceID
 		if wid == "" {
-			wid = opaque("ws_", c.cfg.Provider+":"+c.cfg.Subject+":"+w.Name)
+			wid = opaque("ws_", c.cfg.QualifiedSubject()+":"+w.Name)
 		}
 		if wid == id && w.Error == "" && w.Kind != "unknown" && w.Metadata != "error" {
 			if name != "" {

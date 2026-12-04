@@ -44,7 +44,7 @@ func workspaceIDOf(cfg transport.Config, entry Workspace) string {
 	if entry.WorkspaceID != "" {
 		return entry.WorkspaceID
 	}
-	return opaque("ws_", cfg.Provider+":"+cfg.Subject+":"+entry.Name)
+	return opaque("ws_", cfg.QualifiedSubject()+":"+entry.Name)
 }
 
 // readWorktreePlaces lists the places of one discovered main checkout. A

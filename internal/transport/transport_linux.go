@@ -29,6 +29,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/gateway"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 	"golang.org/x/sys/unix"
 )
@@ -165,15 +166,31 @@ func socketOK(path string) bool {
 	parts := strings.Split(suffix, "/")
 	return strings.HasPrefix(path, prefix) && len(path) < 108 && len(parts) == 2 && parts[0] != "" && parts[0] != "." && parts[0] != ".." && parts[1] == "daemon.sock" && !strings.ContainsAny(parts[0], "\\\x00\r\n")
 }
-func validSubject(s string) bool {
-	n, e := strconv.ParseUint(s, 10, 64)
-	return e == nil && n > 0 && strconv.FormatUint(n, 10) == s && len(s) <= maxField
+
+// personOf reports whether a configuration's provider and subject name one
+// person: a valid subject (internal/subject) under its own source.
+func personOf(provider, id string) bool {
+	return provider != "" && subject.Provider(id) == provider
+}
+
+// QualifiedSubject is the configured person as conversation membership and
+// the browser contract name them, github:<id> or local:<id>. The daemon's
+// derived identifiers are made from it.
+//
+// A configuration that passed validate always has a valid subject. One
+// that did not (a fixture) keeps the provider-prefixed text those
+// identifiers were always made from.
+func (c Config) QualifiedSubject() string {
+	if q := subject.Qualified(c.Subject); q != "" {
+		return q
+	}
+	return c.Provider + ":" + c.Subject
 }
 func validate(c Config, testPath bool) error {
 	if c.BindingFile != "" && c.BindingFile != "/etc/open-habitat-daemon/daemon/user-mappings/daemon-"+c.Username+".json" {
 		return denied
 	}
-	if c.GatewayUID <= 0 || c.UID <= 0 || c.UID != os.Geteuid() || c.Provider != "github" || !validSubject(c.Subject) || c.Username == "" || len(c.Username) > maxField || c.Home == "" || !filepath.IsAbs(c.Home) || filepath.Clean(c.Home) != c.Home || (socketOK(c.Socket) && c.Socket != "/run/open-habitat/users/"+c.Username+"/daemon.sock") || (!socketOK(c.Socket) && !(testPath && filepath.IsAbs(c.Socket))) {
+	if c.GatewayUID <= 0 || c.UID <= 0 || c.UID != os.Geteuid() || !personOf(c.Provider, c.Subject) || c.Username == "" || len(c.Username) > maxField || c.Home == "" || !filepath.IsAbs(c.Home) || filepath.Clean(c.Home) != c.Home || (socketOK(c.Socket) && c.Socket != "/run/open-habitat/users/"+c.Username+"/daemon.sock") || (!socketOK(c.Socket) && !(testPath && filepath.IsAbs(c.Socket))) {
 		return denied
 	}
 	u, e := user.LookupId(strconv.Itoa(c.UID))
@@ -337,15 +354,17 @@ func validReply(plan *Plan, seed *Seed, v reply) bool {
 	return seed == nil || slices.Contains(seedOutcomes, v.AIKey)
 }
 
-func (s Sink) deliver(ctx context.Context, m gateway.Identity, subject, token string, plan *Plan, seed *Seed, replace bool) (reply, error) {
-	if (!socketOK(m.Socket) && !(s.testPath && filepath.IsAbs(m.Socket))) || m.Provider != "github" || !validSubject(subject) || m.Subject != subject || m.UID <= 0 || m.Username == "" || len(m.Username) > maxField || (socketOK(m.Socket) && m.Socket != "/run/open-habitat/users/"+m.Username+"/daemon.sock") || len(token) == 0 || len(token) > maxToken {
+// deliver carries a GitHub sign-in's token, so it serves a GitHub person
+// only; a local person's daemon has no handoff to receive.
+func (s Sink) deliver(ctx context.Context, m gateway.Identity, id, token string, plan *Plan, seed *Seed, replace bool) (reply, error) {
+	if (!socketOK(m.Socket) && !(s.testPath && filepath.IsAbs(m.Socket))) || m.Provider != subject.ProviderGitHub || !subject.GitHub(id) || m.Subject != id || m.UID <= 0 || m.Username == "" || len(m.Username) > maxField || (socketOK(m.Socket) && m.Socket != "/run/open-habitat/users/"+m.Username+"/daemon.sock") || len(token) == 0 || len(token) > maxToken {
 		return reply{}, denied
 	}
 	var nonce [16]byte
 	if _, e := rand.Read(nonce[:]); e != nil {
 		return reply{}, denied
 	}
-	body, e := json.Marshal(request{1, hex.EncodeToString(nonce[:]), m.Provider, subject, m.UID, m.Username, token, plan, seed, replace})
+	body, e := json.Marshal(request{1, hex.EncodeToString(nonce[:]), m.Provider, id, m.UID, m.Username, token, plan, seed, replace})
 	if e != nil || len(body) > maxBody {
 		return reply{}, denied
 	}
@@ -495,7 +514,7 @@ func decode(body []byte) (request, error) {
 	if d.Decode(&v) != nil || d.Decode(new(any)) != io.EOF {
 		return request{}, denied
 	}
-	if v.Version != 1 || len(v.Nonce) != 32 || v.Provider != "github" || len(v.Username) > maxField || !validSubject(v.Subject) || len(v.Token) == 0 || len(v.Token) > maxToken {
+	if v.Version != 1 || len(v.Nonce) != 32 || v.Provider != subject.ProviderGitHub || len(v.Username) > maxField || !subject.GitHub(v.Subject) || len(v.Token) == 0 || len(v.Token) > maxToken {
 		return request{}, denied
 	}
 	if b, e := hex.DecodeString(v.Nonce); e != nil || len(b) != 16 {

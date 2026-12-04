@@ -11,7 +11,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["id", "username", "administrator", "usage_bytes", "limit_bytes", "unavailable"],
       "properties": {
-        "id": {"type": "string", "pattern": "^[1-9][0-9]*$"},
+        "id": {"type": "string", "pattern": "^([1-9][0-9]{0,19}|local:[a-z2-7]{26})$"},
         "username": {"type": "string"},
         "administrator": {"type": "boolean"},
         "unavailable": {"type": "boolean"},

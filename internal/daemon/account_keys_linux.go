@@ -630,7 +630,7 @@ func accountKeysHandler(cfg transport.Config, trusted func(*http.Request) bool, 
 			snapshotError(w, 503, "keys_unavailable")
 			return
 		}
-		reply := map[string]any{"schema_version": 1, "web_identity_id": opaque("wid_", cfg.Provider+":"+cfg.Subject), "keys": keys.Keys, "missing": keys.Missing}
+		reply := map[string]any{"schema_version": 1, "web_identity_id": opaque("wid_", cfg.QualifiedSubject()), "keys": keys.Keys, "missing": keys.Missing}
 		if post {
 			// The key this request made, as it made it: the list beside it is
 			// read again afterwards and may already hold someone else's key

@@ -92,7 +92,7 @@ func sharedProjection(e nativeEntry, out *historyEntry) {
 				Subject string `json:"subject"`
 				Request string `json:"request"`
 			}
-			if json.Unmarshal(c.Data, &d) != nil || !validTurnMode(d.Mode) || !turnModeBy[d.By] || d.Covers == nil || (*d.Covers != 0 && *d.Covers != 1) || (d.Steer != nil && !*d.Steer) || (d.Subject != "" && !memberSubjectPattern.MatchString(d.Subject)) || (d.Request != "" && !sessionIDPattern.MatchString(d.Request)) {
+			if json.Unmarshal(c.Data, &d) != nil || !validTurnMode(d.Mode) || !turnModeBy[d.By] || d.Covers == nil || (*d.Covers != 0 && *d.Covers != 1) || (d.Steer != nil && !*d.Steer) || (d.Subject != "" && !validMemberSubject(d.Subject)) || (d.Request != "" && !sessionIDPattern.MatchString(d.Request)) {
 				return
 			}
 			out.turnMark = &turnModeMark{Mode: d.Mode, By: d.By, Subject: d.Subject, Request: d.Request, Covers: *d.Covers, Steer: d.Steer != nil}
@@ -138,7 +138,7 @@ func sharedProjection(e nativeEntry, out *historyEntry) {
 				DisplayName string `json:"display_name"`
 				Role        string `json:"role"`
 			}
-			if json.Unmarshal(c.Details, &d) != nil || !sessionIDPattern.MatchString(d.MessageID) || !memberSubjectPattern.MatchString(d.Subject) || !validMemberName(d.DisplayName) || (d.Role != roleParticipant && d.Role != roleFullRights) {
+			if json.Unmarshal(c.Details, &d) != nil || !sessionIDPattern.MatchString(d.MessageID) || !validMemberSubject(d.Subject) || !validMemberName(d.DisplayName) || (d.Role != roleParticipant && d.Role != roleFullRights) {
 				return
 			}
 			text, ok := participantWords(c.Content)
@@ -157,7 +157,7 @@ func sharedProjection(e nativeEntry, out *historyEntry) {
 				Subject     string `json:"subject"`
 				DisplayName string `json:"display_name"`
 			}
-			if json.Unmarshal(c.Details, &d) != nil || !sessionIDPattern.MatchString(d.LineID) || !memberSubjectPattern.MatchString(d.Subject) || !validMemberName(d.DisplayName) {
+			if json.Unmarshal(c.Details, &d) != nil || !sessionIDPattern.MatchString(d.LineID) || !validMemberSubject(d.Subject) || !validMemberName(d.DisplayName) {
 				return
 			}
 			switch {

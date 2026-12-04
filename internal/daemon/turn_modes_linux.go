@@ -212,7 +212,7 @@ func (c *ConversationController) releaseRequest(w http.ResponseWriter, r *http.R
 		return
 	}
 	var in releaseControl
-	if decodeControl(r, &in, 1024) != nil || !sessionIDPattern.MatchString(in.Request) || !memberSubjectPattern.MatchString(in.Subject) {
+	if decodeControl(r, &in, 1024) != nil || !sessionIDPattern.MatchString(in.Request) || !validMemberSubject(in.Subject) {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}

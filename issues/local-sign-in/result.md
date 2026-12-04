@@ -2,7 +2,7 @@
 
 ## Yhteenveto ylläpitäjälle
 
-1. Suunnitelma on [ADR 0041](../../docs/decisions/adr-0041-local-sign-in.md). Mitään ei ole vielä toteutettu.
+1. Suunnitelma on [ADR 0041](../../docs/decisions/adr-0041-local-sign-in.md). Toteutus etenee seitsemässä viipaleessa. Viipale 1 (tunnistemuodot) on tehty; käyttäjälle ei näy vielä mitään.
 2. Henkilö voi olla `local:<id>` GitHub-tunnisteen rinnalla. Id on satunnainen eikä kerro henkilöstä mitään. Nimi näkyy muille näyttönimenä.
 3. Pääsyavaimet tarkistaa gateway kirjastolla `go-webauthn/webauthn`. Se on uusi iso riippuvuus, joten päätös on sinun.
 4. Palvelin tallentaa vain julkiset avaimet, joten niiden vuoto ei päästä ketään sisään.
@@ -34,3 +34,32 @@ An independent `/llm-review` ran at critical rigor (finder `gpt-6-astra`, verifi
 - device-link sessions cannot add passkeys.
 
 Nothing was dropped and no follow-up issues were filed.
+
+## Slice 1: subject forms
+
+`internal/subject` is now the one place that recognizes a person's subject, and a local subject is carried wherever a GitHub one is. Nothing is user-visible: no gateway code produces a local subject yet, and the broker cannot bind one before slice 4.
+
+What landed:
+
+- **The validator.** A subject is a GitHub id's canonical decimal or `local:` and 26 characters of lowercase base32, exactly as the ADR proposes. Membership and the browser contract use the qualified form, `github:<decimal>` or the same `local:<id>`. `oidc:` is refused everywhere until it is built. The Pi companion's JavaScript repeats the grammar, since it cannot import Go.
+- **Broker.** Requests, replies, the operator admission list, bindings, root's revocation record, login-shell subjects and actors carry a local subject. `ensure` of a local subject never creates a binding, whatever admits it, the test installation's open admission included.
+- **Daemon configuration and transport.** A configuration names a person from either source and its provider must be that subject's own. The GitHub token handoff refuses a local person on both sides.
+- **Gateway.** Sessions, administration state (roles, designations, denies, quotas, conversation limits, receipts, key copies), view addresses and the share index accept a local subject. Root's `admin role update`, `admin storage update` and `revoke subject` take one.
+- **Daemon.** Membership records, guest requests and the companion's lines and grants carry a local member.
+- **`site.json`.** `identities.admission`, `identities.administrators` and `login_shell.subjects` take a local subject; the site schema says the same.
+- **Contracts.** Every subject pattern in `contracts/v1/` takes both forms; generated Go and TypeScript are regenerated.
+
+Existing GitHub state is not rewritten. Fixtures written in the earlier formats load unchanged in the broker (every admission source, a revocation, a removal, a recorded companion), the gateway (session store and administration record, with the same browser identity) and the daemon (membership record).
+
+### Decisions for later review (slice 1)
+
+- **The broker's `id` carries the whole subject, and `provider` must agree with it.** The ADR proposed `provider: "local"` with the bare id. Replies, actors, bindings and state files name people by one string and no provider, so a bare local id on the request alone would need a translation at the wire and a second written form. The provider is kept as a check: a caller that means a GitHub person cannot pass a local one, and the reverse.
+- **The same holds for the daemon's configuration and the gateway's identity:** `provider: "local"` with `subject: "local:<id>"`. The daemon's derived identifiers (`wid_`, `ws_`, `obs_`) are now made from the qualified subject, which is byte for byte what they were made from for a GitHub person, so no identifier changes.
+- **What exists only for a GitHub person refuses a local subject for now:** runtime admission and withdrawal, team records, removal, an operator's `account_names` entry and the token handoff. Each carries or is confirmed by a GitHub login. How the owner is withdrawn or removed belongs to slices 4 and 5, with the `link` source; opening those operations here would have decided it by accident. A local administrator may be the actor of all of them.
+- **A local `ensure` carries neither a name candidate nor a default limit,** since it creates nothing; the broker refuses a request that has either.
+- **Membership subjects are now canonical.** `github:0` and a leading zero were accepted by the old pattern and are refused. The gateway only ever wrote canonical ids, so no stored record is affected.
+- **A session record's provider must be its subject's own, and only a GitHub person has a session with method `github`.** The store used to check only that the subject was non-empty. One invalid record makes the gateway discard the whole store, so this matters at upgrade: every subject in a store came through the callback's canonical check, and the earlier-format fixture loads.
+- **Two bounds grew for the longer subject.** The broker's login-shell declaration may be 8 KiB instead of one 4 KiB message, and the per-person conversation-limits reply may use the larger reply frame the integrations page already uses. Full pages of the other lists were measured with the longest local subjects and fit as they are.
+- **A local person without a display name is not offered as someone to invite, and has no avatar.** Their id must never be shown, and GitHub's avatar address does not apply. Slice 5 gives every local person a display name.
+- **`account-session.schema.json` still says `provider: "github"`,** and the daemon snapshot still writes "GitHub user". Both describe a signed-in person, which no local person can be before slice 5.
+- **The runtime verification contract is unchanged.** `site.go` is in its pinned source, so the reviewed source digest was refreshed; the change is to the subject lists of the site declaration, not to release verification.

@@ -112,6 +112,6 @@ func FirstRouteHandler(cfg transport.Config, trusted func(*http.Request) bool) h
 			snapshotError(w, 503, "first_route_unavailable")
 			return
 		}
-		historyJSON(w, map[string]any{"schema_version": 1, "web_identity_id": opaque("wid_", cfg.Provider+":"+cfg.Subject), "finished": finished})
+		historyJSON(w, map[string]any{"schema_version": 1, "web_identity_id": opaque("wid_", cfg.QualifiedSubject()), "finished": finished})
 	})
 }

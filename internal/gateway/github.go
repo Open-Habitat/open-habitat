@@ -118,8 +118,7 @@ func (g GitHubProvider) exchange(ctx context.Context, code, verifier string) (st
 		return "", "", "", AccountProfile{}, 0, errors.New("provider unavailable")
 	}
 	id := string(user.ID)
-	n, e := strconv.ParseUint(id, 10, 64)
-	if e != nil || n == 0 || strconv.FormatUint(n, 10) != id || user.Login == "" {
+	if !githubSubject(id) || user.Login == "" {
 		return "", "", "", AccountProfile{}, 0, errors.New("provider unavailable")
 	}
 	var expires time.Duration
@@ -222,7 +221,7 @@ func (g GitHubProvider) LookupLogin(ctx context.Context, login string) (GitHubUs
 
 // LookupID resolves a numeric account id the same way.
 func (g GitHubProvider) LookupID(ctx context.Context, id string) (GitHubUser, error) {
-	if !canonicalSubject(id) {
+	if !githubSubject(id) {
 		return GitHubUser{}, ErrGitHubUserNotFound
 	}
 	u, err := g.lookup(ctx, "/user/"+id)
@@ -267,7 +266,7 @@ func (g GitHubProvider) lookup(ctx context.Context, path string) (GitHubUser, er
 	if body.Type != "User" {
 		return GitHubUser{}, ErrGitHubNotUser
 	}
-	if !canonicalSubject(body.ID.String()) || !githubLoginName(body.Login) {
+	if !githubSubject(body.ID.String()) || !githubLoginName(body.Login) {
 		return GitHubUser{}, ErrGitHubLookup
 	}
 	name := body.Name

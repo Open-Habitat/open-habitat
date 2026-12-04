@@ -528,7 +528,10 @@ export function wakeInBranch(context, id) {
 // fields. The name is the gateway's display name for the person, quoted as
 // data; it never carries a role.
 export const conversationLineType = 'oh-conversation-line';
-const memberSubject = /^github:[0-9]{1,20}$/;
+// A person as the daemon names them: the qualified form of its one subject
+// validator (internal/subject), a GitHub id or a local subject. The daemon
+// checks every subject before it reaches here; this is the same grammar.
+const memberSubject = /^(?:github:[1-9][0-9]{0,19}|local:[a-z2-7]{26})$/;
 const memberEvents = {
   joined: n => `${n} joined the conversation as a participant.`,
   full_rights_given: n => `The owner gave ${n} full rights: from their next message on, their messages get tools as the owner's do.`,

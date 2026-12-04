@@ -1349,7 +1349,7 @@ func ownMachinesHandler(cfg transport.Config, trusted func(*http.Request) bool, 
 			return
 		}
 		reply["schema_version"] = 1
-		reply["web_identity_id"] = opaque("wid_", cfg.Provider+":"+cfg.Subject)
+		reply["web_identity_id"] = opaque("wid_", cfg.QualifiedSubject())
 		reply["tailscale"] = view.Tailscale
 		reply["peers"] = view.Peers
 		reply["machines"] = view.Machines

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/storagequota"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"golang.org/x/sys/unix"
 )
 
@@ -34,6 +35,12 @@ type ExecutorIdentity struct {
 }
 
 func (i ExecutorIdentity) Provider() string { return i.provider }
+
+// person reports whether the identity names a valid subject under its own
+// provider, which is what the daemon's configuration is written from.
+func (i ExecutorIdentity) person() bool {
+	return i.provider != "" && subject.Provider(i.id) == i.provider
+}
 func (i ExecutorIdentity) ID() string       { return i.id }
 func (i ExecutorIdentity) Username() string { return i.username }
 func (i ExecutorIdentity) UID() uint32      { return i.uid }
@@ -367,7 +374,7 @@ func stateAt(ctx context.Context, fd int, owner uint32) (allowFile, ledgerFile, 
 	alts := map[string]bool{}
 	for _, raw := range aa {
 		var x allowed
-		if decode(raw, &x, "id", "alternate") != nil || !numericID(x.ID) || ids[x.ID] || x.Alternate != "" && (!username(x.Alternate) || alts[x.Alternate]) {
+		if decode(raw, &x, "id", "alternate") != nil || !subjectID(x.ID) || ids[x.ID] || x.Alternate != "" && (!githubSubject(x.ID) || !username(x.Alternate) || alts[x.Alternate]) {
 			return a, l, nil, nil, ErrInvalid
 		}
 		ids[x.ID] = true
@@ -427,7 +434,7 @@ func (w Writer) Handle(ctx context.Context, r Request) Reply {
 	if result.Route == nil {
 		return result
 	}
-	identity := ExecutorIdentity{provider: "github", id: r.ID, username: result.Route.Username, uid: result.Route.UID}
+	identity := ExecutorIdentity{provider: r.Provider, id: r.ID, username: result.Route.Username, uid: result.Route.UID}
 	if w.activate(ctx, identity) != nil {
 		// No token has crossed the boundary. Keep the committed binding and
 		// require another explicit ensure; never retry an OAuth handoff.
@@ -435,7 +442,7 @@ func (w Writer) Handle(ctx context.Context, r Request) Reply {
 	}
 	// Recheck the complete policy and binding under lock after activation.
 	// Never return a route based on a stale pre-start allowlist snapshot.
-	checked := w.handleLocked(ctx, Request{Version: 1, Operation: "authorize", Provider: "github", ID: r.ID})
+	checked := w.handleLocked(ctx, Request{Version: 1, Operation: "authorize", Provider: r.Provider, ID: r.ID})
 	if checked.Route == nil || checked.Route.UID != result.Route.UID || checked.Route.Username != result.Route.Username || checked.Generation < result.Generation || checked.Epoch != result.Epoch {
 		return failure(StateUnavailable)
 	}
@@ -725,7 +732,11 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 			return Reply{Version: 1, Route: &Route{UID: b.UID, Username: b.Username, Socket: socketFor(b.Username)}, Generation: l.Generation, Epoch: a.Epoch}
 		}
 	}
-	if r.Operation != "ensure" {
+	// Only a GitHub person's ensure creates an account. A local person's
+	// binding comes from root's redeemed grant alone (ADR 0041), so without
+	// one this refuses whatever admits the subject, the test installation's
+	// open admission included.
+	if r.Operation != "ensure" || !githubSubject(r.ID) {
 		return failure(Denied)
 	}
 	// Under user quotas no account exists without its limit. Without them a
@@ -856,7 +867,7 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 	if !w.NoUserQuota && w.QuotaEnabled() != nil || ctx.Err() != nil {
 		return failure(StateUnavailable)
 	}
-	identity := ExecutorIdentity{provider: "github", id: entry.ID, username: name, uid: uid}
+	identity := ExecutorIdentity{provider: subject.ProviderGitHub, id: entry.ID, username: name, uid: uid}
 	j := journal{Version: 1, ID: identity.ID(), Username: identity.Username(), UID: identity.UID(), Epoch: a.Epoch, Generation: l.Generation, Phase: "reserved"}
 	if e := writeNew(fd, "pending.json", marshal(j)); e != nil {
 		return failure(StateUnavailable)

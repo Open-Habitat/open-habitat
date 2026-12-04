@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -74,9 +74,44 @@ type serverSettings struct {
 const maxAdministrationBytes = 3 << 20
 
 func emptySettings() serverSettings { return serverSettings{Version: 1, Administrators: []string{}} }
-func canonicalSubject(id string) bool {
-	n, e := strconv.ParseUint(id, 10, 64)
-	return e == nil && n > 0 && strconv.FormatUint(n, 10) == id
+
+// canonicalSubject is a person from any sign-in source, in the bare form
+// the gateway's state and the broker carry (internal/subject).
+func canonicalSubject(id string) bool { return subject.Valid(id) }
+
+// githubSubject is a person who signs in through GitHub. What exists only
+// for them takes this and refuses a local subject: admission by GitHub
+// login, team membership, and removal, which is confirmed by that login.
+func githubSubject(id string) bool { return subject.GitHub(id) }
+
+// The two written forms of a subject and its source, for callers whose own
+// names shadow the package.
+const providerGitHub = subject.ProviderGitHub
+
+func subjectProvider(id string) string    { return subject.Provider(id) }
+func qualifiedSubject(id string) string   { return subject.Qualified(id) }
+func validQualifiedSubject(q string) bool { return subject.ValidQualified(q) }
+
+// githubNumber is a GitHub organisation or team id, never a person.
+func githubNumber(id string) bool { return subject.GitHub(id) }
+
+// avatarFor is the avatar the gateway shows when a session supplied none:
+// GitHub's for a GitHub person, none for anyone else.
+func avatarFor(id string) string {
+	if !githubSubject(id) {
+		return ""
+	}
+	return githubAvatar(id)
+}
+
+// fallbackName names a GitHub person the gateway has no profile name for.
+// A local person's id is never shown to anyone (ADR 0041), so they have no
+// such name.
+func fallbackName(id string) string {
+	if !githubSubject(id) {
+		return ""
+	}
+	return "GitHub " + id
 }
 func validName(name string) bool {
 	if len(name) > 80 || len(strings.TrimSpace(name)) != len(name) {

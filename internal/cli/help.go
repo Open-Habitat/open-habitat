@@ -389,7 +389,7 @@ func commandHelp(args []string) (any, error) {
 	case "skill print", "skill install":
 		arguments = append(arguments, map[string]any{"name": "name", "required": true, "possible_values": []string{"operator", "agent", "browser"}})
 	case "admin role update", "admin storage update", "revoke subject":
-		arguments = append(arguments, map[string]any{"name": "subject", "required": true, "description": "Canonical positive decimal GitHub subject"})
+		arguments = append(arguments, map[string]any{"name": "subject", "required": true, "description": "A person's subject: a canonical positive decimal GitHub id, or local:<id> for a person who signs in locally"})
 	}
 	return envelope(map[string]any{"name": "open-habitat", "command_path": append([]string{"open-habitat"}, path...), "description": description, "subcommands": subs, "flags": flags, "args": arguments, "examples": examples, "exit_codes": map[string]string{"0": "success (including help/version)", "1": "caller or domain error", "2": "system or internal error", "130": "SIGINT", "143": "SIGTERM"}}), nil
 }

@@ -22,6 +22,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/contracts"
 	"github.com/open-habitat/open-habitat/internal/provision"
+	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
 var ErrSite = errors.New("invalid_site")
@@ -66,13 +67,13 @@ type Identities struct {
 	// SSH reaches the same Unix user as the browser. Omitted, every account
 	// keeps nologin. Host apply publishes it to the broker.
 	LoginShell *LoginShell `json:"login_shell,omitempty"`
-	// AccountNames gives operator-admitted subjects the Unix account name
+	// AccountNames gives operator-admitted GitHub subjects the Unix account name
 	// their first sign-in creates, instead of their GitHub login (ADR 0004's
 	// operator alternate). It never renames or adopts an existing account.
 	AccountNames map[string]string `json:"account_names,omitempty"`
 }
 
-// LoginShell names operator-admitted GitHub subjects whose accounts get Shell.
+// LoginShell names operator-admitted subjects whose accounts get Shell.
 type LoginShell struct {
 	Shell    string   `json:"shell"`
 	Subjects []string `json:"subjects"`
@@ -184,8 +185,11 @@ func (s Site) BrowserSetup() bool {
 var siteIDRE = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 var versionRE = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?$`)
 var digestRE = regexp.MustCompile(`^[0-9a-f]{64}$`)
-var subjectRE = regexp.MustCompile(`^[1-9][0-9]{0,19}$`)
 var uuidRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// subjectRule is the fixed rule for a list of people: each a GitHub id's
+// canonical decimal or a local subject (internal/subject), none twice.
+const subjectRule = "require unique subject: canonical nonzero uint64 GitHub id or local:<id>"
 
 // ParseSite never returns raw decoder text or unknown input key names.
 func ParseSite(b []byte) (Site, error) {
@@ -453,9 +457,8 @@ func (s Site) Validate() error {
 		}
 		seen := map[string]bool{}
 		for i, id := range ids.values {
-			n, e := strconv.ParseUint(id, 10, 64)
-			if !subjectRE.MatchString(id) || e != nil || n == 0 || seen[id] {
-				return siteError(fmt.Sprintf("%s[%d]", ids.path, i), "require unique canonical nonzero uint64 subject")
+			if !subject.Valid(id) || seen[id] {
+				return siteError(fmt.Sprintf("%s[%d]", ids.path, i), subjectRule)
 			}
 			seen[id] = true
 		}
@@ -469,9 +472,8 @@ func (s Site) Validate() error {
 		}
 		seen := map[string]bool{}
 		for i, id := range ls.Subjects {
-			n, e := strconv.ParseUint(id, 10, 64)
-			if !subjectRE.MatchString(id) || e != nil || n == 0 || seen[id] {
-				return siteError(fmt.Sprintf("$.identities.login_shell.subjects[%d]", i), "require unique canonical nonzero uint64 subject")
+			if !subject.Valid(id) || seen[id] {
+				return siteError(fmt.Sprintf("$.identities.login_shell.subjects[%d]", i), subjectRule)
 			}
 			// Withdrawing admission must also close SSH, so only an
 			// operator-admitted person can have a login shell.
@@ -488,9 +490,11 @@ func (s Site) Validate() error {
 		taken := map[string]string{}
 		for _, id := range slices.Sorted(maps.Keys(p.AccountNames)) {
 			name, path := p.AccountNames[id], "$.identities.account_names."+id
-			n, e := strconv.ParseUint(id, 10, 64)
-			if !subjectRE.MatchString(id) || e != nil || n == 0 {
-				return siteError("$.identities.account_names", "require canonical nonzero uint64 subjects as keys")
+			// The name is what a GitHub person's first sign-in creates. A
+			// local person's account is named when root's link is redeemed
+			// (ADR 0041), so no declaration here could apply to one.
+			if !subject.GitHub(id) {
+				return siteError("$.identities.account_names", "require canonical nonzero uint64 GitHub subjects as keys")
 			}
 			// The broker's alternate belongs to an operator admission entry,
 			// so only an operator-admitted person can carry one.

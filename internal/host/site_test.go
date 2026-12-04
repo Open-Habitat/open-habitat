@@ -3,6 +3,7 @@ package host
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -137,6 +138,44 @@ func TestSiteAccountNames(t *testing.T) {
 		se, ok := e.(*SiteError)
 		if !ok || se.Path != path {
 			t.Errorf("%s: want %s, got %v", v, path, e)
+		}
+	}
+}
+
+// Root's lists of people take a local subject (ADR 0041) beside a GitHub
+// id; an account name is declared for a GitHub person only.
+func TestSiteListsCarryLocalSubjects(t *testing.T) {
+	const local = "local:abcdefghijklmnopqrstuvwxyz"
+	with := func(admission, rest string) string {
+		return strings.Replace(string(example(t)), `"admission": [`, rest+`"admission": [`+admission, 1)
+	}
+	s, e := ParseSite([]byte(with(`"`+local+`", "777",`, `"login_shell": {"shell": "/bin/bash", "subjects": ["`+local+`"]}, `)))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if !slices.Contains(s.Identities.Admission, local) || !slices.Contains(s.Identities.Admission, "777") {
+		t.Fatal(s.Identities.Admission)
+	}
+	if shell, subjects := s.LoginShellPolicy(); shell != "/bin/bash" || len(subjects) != 1 || subjects[0] != local {
+		t.Fatal(shell, subjects)
+	}
+	administrators := strings.Replace(string(example(t)), `"administrators": [`, `"administrators": ["`+local+`", `, 1)
+	if s, e = ParseSite([]byte(administrators)); e != nil || !slices.Contains(s.Identities.Administrators, local) {
+		t.Fatal(e, s.Identities.Administrators)
+	}
+	for input, path := range map[string]string{
+		with(`"local:abcdefghijklmnopqrstuvwxy", `, ``):                                       "$.identities.admission[0]",
+		with(`"local:ABCDEFGHIJKLMNOPQRSTUVWXYZ", `, ``):                                      "$.identities.admission[0]",
+		with(`"github:777", `, ``):                                                            "$.identities.admission[0]",
+		with(`"oidc:abcdefghijklmnopqrstuvwxyz", `, ``):                                       "$.identities.admission[0]",
+		with(`"`+local+`", "`+local+`", `, ``):                                                "$.identities.admission[1]",
+		with(`"777", `, `"login_shell": {"shell": "/bin/bash", "subjects": ["`+local+`"]}, `): "$.identities.login_shell.subjects[0]",
+		with(`"`+local+`", `, `"account_names": {"`+local+`": "owner"}, `):                    "$.identities.account_names",
+	} {
+		_, e := ParseSite([]byte(input))
+		se, ok := e.(*SiteError)
+		if !ok || se.Path != path {
+			t.Errorf("want %s, got %v", path, e)
 		}
 	}
 }

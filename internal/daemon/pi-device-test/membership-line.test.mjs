@@ -24,6 +24,18 @@ test('malformed lines and grants are refused before anything is written', () => 
     assert.equal(validGrant(bad), false, JSON.stringify(bad));
 });
 
+test('a person is a GitHub id or a local subject, in the daemon\'s qualified form', () => {
+  const local = 'local:abcdefghijklmnopqrstuvwxyz';
+  for (const subject of ['github:1', 'github:18446744073709551615', local, 'local:22222222222222222222222222']) {
+    assert.ok(validMemberLine({ ...line, subject }), subject);
+    assert.ok(validGrant({ subject, role: 'participant', generation: 4, removed: false }), subject);
+  }
+  for (const subject of ['github:0', 'github:01001', 'github:', '1001', 'local:short', 'local:ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'local:abcdefghijklmnopqrstuvwxy1', local + 'a', local + '\n', 'github:' + local, 'oidc:abcdefghijklmnopqrstuvwxyz', 'abcdefghijklmnopqrstuvwxyz']) {
+    assert.equal(validMemberLine({ ...line, subject }), false, subject);
+    assert.equal(validGrant({ subject, role: 'participant', generation: 4, removed: false }), false, subject);
+  }
+});
+
 test('a line already in the branch is recognised, so a retry writes no second one', () => {
   const context = branch => ({ sessionManager: { getBranch: () => branch } });
   const written = { type: 'custom_message', customType: conversationLineType, details: { line_id: line.line_id } };

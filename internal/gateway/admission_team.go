@@ -211,7 +211,7 @@ func (a *Auth) addTeam(ctx context.Context, caller, raw string) ([]TeamSource, e
 // removeTeam ends what a team gives at each member's next sign-in, without
 // calling anyone a leaver. Open sessions are left as leaving leaves them.
 func (a *Auth) removeTeam(ctx context.Context, caller, orgID, slug string) ([]TeamSource, error) {
-	if !canonicalSubject(orgID) || !teamSlugName(slug) {
+	if !githubNumber(orgID) || !teamSlugName(slug) {
 		return nil, errInvalidTeam
 	}
 	broker, isTeam := a.teamBroker()
@@ -234,7 +234,7 @@ func (a *Auth) removeTeam(ctx context.Context, caller, orgID, slug string) ([]Te
 // forgetMember dismisses a leaver's notice: the member record that no
 // longer admits goes. Rejoining the team admits again at a sign-in.
 func (a *Auth) forgetMember(ctx context.Context, caller, subject string) (AccessRow, error) {
-	if !canonicalSubject(subject) {
+	if !githubSubject(subject) {
 		return AccessRow{}, errors.New("invalid subject")
 	}
 	broker, isTeam := a.teamBroker()

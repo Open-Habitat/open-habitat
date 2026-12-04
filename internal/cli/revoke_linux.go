@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"io"
 	"net"
 	"os"
@@ -145,14 +146,13 @@ func serveRevocations(ctx context.Context, ln net.Listener, auth *gateway.Auth) 
 
 func revokeCommand(args []string) (any, error) {
 	if len(args) != 2 || args[0] != "subject" {
-		return nil, usage("expected revoke subject <canonical numeric GitHub ID> (root only)")
+		return nil, usage("expected revoke subject <canonical numeric GitHub id or local:<id>> (root only)")
 	}
 	if os.Geteuid() != 0 {
 		return nil, system("permission_denied", "root required")
 	}
 	id := args[1]
-	n, e := strconv.ParseUint(id, 10, 64)
-	if e != nil || n == 0 || strconv.FormatUint(n, 10) != id {
+	if !subject.Valid(id) {
 		return nil, usage("invalid subject")
 	}
 	c, e := net.DialTimeout("unix", revokeSocket, 3*time.Second)

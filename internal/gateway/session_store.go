@@ -64,7 +64,9 @@ func validSessionRecord(key string, s session) bool {
 	if _, err := hex.DecodeString(key); err != nil {
 		return false
 	}
-	if s.identity.Provider != "github" || s.identity.Subject == "" || s.csrf == "" || s.idle.IsZero() || s.absolute.IsZero() || s.idle.After(s.absolute) {
+	// The identity's provider is its subject's own source, and only a GitHub
+	// person has a session GitHub made.
+	if s.identity.Provider == "" || subjectProvider(s.identity.Subject) != s.identity.Provider || s.method == "github" && s.identity.Provider != providerGitHub || s.csrf == "" || s.idle.IsZero() || s.absolute.IsZero() || s.idle.After(s.absolute) {
 		return false
 	}
 	if !validSessionID(s.id) || s.method != "github" && s.method != "link" || !knownDevice(s.device) || s.created.IsZero() || s.githubAt.IsZero() || s.githubAt.After(s.created) {

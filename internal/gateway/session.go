@@ -62,11 +62,12 @@ func (a *Auth) authenticated(r *http.Request) (session, bool) {
 // identityID is the opaque browser identity the daemon also derives for its
 // snapshot. The browser pairs a session read with a snapshot through it.
 func identityID(m Identity) string {
-	h := sha256.Sum256([]byte(m.Provider + ":" + m.Subject))
+	h := sha256.Sum256([]byte(qualifiedSubject(m.Subject)))
 	return "wid_" + base64.RawURLEncoding.EncodeToString(h[:18])
 }
 func brokerIdentity(id string, reply BrokerReply) (Identity, bool) {
-	if reply.Route == nil || reply.Epoch == 0 || reply.Generation == 0 {
+	provider := subjectProvider(id)
+	if provider == "" || reply.Route == nil || reply.Epoch == 0 || reply.Generation == 0 {
 		return Identity{}, false
 	}
 	route := reply.Route
@@ -78,7 +79,7 @@ func brokerIdentity(id string, reply BrokerReply) (Identity, bool) {
 			return Identity{}, false
 		}
 	}
-	return Identity{Provider: "github", Subject: id, UID: int(route.UID), Username: route.Username, Socket: route.Socket}, true
+	return Identity{Provider: provider, Subject: id, UID: int(route.UID), Username: route.Username, Socket: route.Socket}, true
 }
 func (a *Auth) authorizeWrite(r *http.Request, s session) string {
 	if r.Header.Get("Origin") != a.cfg.Origin || len(r.Header.Values("Origin")) != 1 {

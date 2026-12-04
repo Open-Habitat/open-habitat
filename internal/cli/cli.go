@@ -638,7 +638,7 @@ func (gatewayBroker) ListBound(ctx context.Context) ([]gateway.BoundUser, error)
 	}
 }
 func (gatewayBroker) LookupBound(ctx context.Context, id string) (bool, error) {
-	reply, err := (provision.Client{SocketPath: provision.BrokerSocket, SocketOwnerUID: 0}).Exchange(ctx, provision.Request{Version: 1, Operation: "lookup", Provider: "github", ID: id})
+	reply, err := (provision.Client{SocketPath: provision.BrokerSocket, SocketOwnerUID: 0}).Exchange(ctx, provision.Request{Version: 1, Operation: "lookup", Provider: provision.ProviderOf(id), ID: id})
 	if err != nil {
 		return false, gateway.ErrBrokerUnavailable
 	}
@@ -684,8 +684,9 @@ func mapBrokerReply(reply provision.Reply, err error) (gateway.BrokerReply, erro
 	}
 }
 func (gatewayBroker) Exchange(ctx context.Context, r gateway.BrokerRequest) (gateway.BrokerReply, error) {
-	request := provision.Request{Version: 1, Operation: r.Operation, Provider: "github", ID: r.ID, Candidate: r.Candidate}
-	if r.Operation == "ensure" && r.DefaultLimitBytes != 0 {
+	// A local person's ensure creates nothing, so it carries no default limit.
+	request := provision.Request{Version: 1, Operation: r.Operation, Provider: provision.ProviderOf(r.ID), ID: r.ID, Candidate: r.Candidate}
+	if r.Operation == "ensure" && r.DefaultLimitBytes != 0 && request.Provider == "github" {
 		request.DefaultLimitBytes = &r.DefaultLimitBytes
 	}
 	reply, err := (provision.Client{SocketPath: provision.BrokerSocket, SocketOwnerUID: 0}).Exchange(ctx, request)
@@ -695,7 +696,7 @@ func (gatewayBroker) Exchange(ctx context.Context, r gateway.BrokerRequest) (gat
 // The gateway supplies only an authenticated provider subject. The broker
 // resolves its committed binding and never accepts a client-selected UID.
 func (gatewayBroker) ReadQuota(ctx context.Context, subject string) (gateway.Quota, gateway.QuotaFilesystem, error) {
-	r, err := (provision.Client{SocketPath: provision.BrokerSocket, SocketOwnerUID: 0}).Exchange(ctx, provision.Request{Version: 1, Operation: "quota_read", Provider: "github", ID: subject})
+	r, err := (provision.Client{SocketPath: provision.BrokerSocket, SocketOwnerUID: 0}).Exchange(ctx, provision.Request{Version: 1, Operation: "quota_read", Provider: provision.ProviderOf(subject), ID: subject})
 	if err == nil && r.Failure == provision.Denied {
 		return gateway.Quota{}, gateway.QuotaFilesystem{}, gateway.ErrBoundUserNotFound
 	}
@@ -756,7 +757,7 @@ func collectQuotaPages(ctx context.Context, exchange func(context.Context, provi
 }
 
 func (gatewayBroker) SetQuota(ctx context.Context, subject string, limit uint64) error {
-	r, err := (provision.Client{SocketPath: provision.BrokerSocket, SocketOwnerUID: 0}).Exchange(ctx, provision.Request{Version: 1, Operation: "quota_set", Provider: "github", ID: subject, LimitBytes: &limit})
+	r, err := (provision.Client{SocketPath: provision.BrokerSocket, SocketOwnerUID: 0}).Exchange(ctx, provision.Request{Version: 1, Operation: "quota_set", Provider: provision.ProviderOf(subject), ID: subject, LimitBytes: &limit})
 	if err == nil && r.Failure == provision.Denied {
 		return gateway.ErrBoundUserNotFound
 	}
@@ -779,7 +780,7 @@ func (b gatewayBroker) AccessList(ctx context.Context) (gateway.AccessPage, erro
 	return collectAccessPages(ctx, b.brokerAccess)
 }
 func (b gatewayBroker) AccessRead(ctx context.Context, id string) (gateway.AccessPage, error) {
-	r, err := b.brokerAccess(ctx, provision.Request{Version: 1, Operation: "access_read", Provider: "github", ID: id})
+	r, err := b.brokerAccess(ctx, provision.Request{Version: 1, Operation: "access_read", Provider: provision.ProviderOf(id), ID: id})
 	if err != nil || r.Failure != "" || r.Access == nil || len(r.Access.Rows) > 1 || len(r.Access.Rows) == 1 && r.Access.Rows[0].ID != id {
 		return gateway.AccessPage{}, gateway.ErrBrokerUnavailable
 	}
@@ -905,7 +906,7 @@ func (b gatewayBroker) LiveLimits(ctx context.Context) (gateway.LiveLimits, erro
 	return liveLimits(*r.LiveLimits), nil
 }
 func (b gatewayBroker) SetLiveLimit(ctx context.Context, subject string, limit int) (gateway.LiveLimits, error) {
-	request := provision.Request{Version: 1, Operation: provision.OpLiveLimitClear, Provider: "github", ID: subject}
+	request := provision.Request{Version: 1, Operation: provision.OpLiveLimitClear, Provider: provision.ProviderOf(subject), ID: subject}
 	if subject == "" {
 		request.ID = "0"
 	}

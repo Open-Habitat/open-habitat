@@ -6,7 +6,7 @@
   "type": "object", "additionalProperties": false,
   "required": ["limit"],
   "properties": {
-    "subject": {"type": "string", "pattern": "^[1-9][0-9]*$"},
+    "subject": {"type": "string", "pattern": "^([1-9][0-9]{0,19}|local:[a-z2-7]{26})$"},
     "limit": {"type": ["integer", "null"], "minimum": 1, "maximum": 128}
   }
 }

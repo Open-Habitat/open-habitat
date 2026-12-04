@@ -2,6 +2,7 @@ package provision
 
 import (
 	"encoding/json"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"time"
 )
 
@@ -97,7 +98,7 @@ func validRemovalState(x RemovalState, raw json.RawMessage) bool {
 // the timing; cancel only the subject and actor.
 func parseRemovalRequest(raw map[string]json.RawMessage, r Request) (Request, error) {
 	present := func(k string) bool { _, ok := raw[k]; return ok }
-	if r.Version != 1 || r.Provider != "github" || !numericID(r.ID) || !validActor(r.Actor) || present("candidate") || present("default_limit_bytes") || present("limit_bytes") || present("slug") || present("teams") {
+	if r.Version != 1 || r.Provider != subject.ProviderGitHub || !githubSubject(r.ID) || !validActor(r.Actor) || present("candidate") || present("default_limit_bytes") || present("limit_bytes") || present("slug") || present("teams") {
 		return Request{}, ErrInvalid
 	}
 	switch r.Operation {

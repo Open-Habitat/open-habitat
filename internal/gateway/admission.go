@@ -150,7 +150,7 @@ func (a *Auth) clearDeny(subject string) error {
 // only the stop. caller is the administrator's subject, or empty for root's
 // control socket.
 func (a *Auth) withdrawAccess(ctx context.Context, caller, subject string) (AccessRow, error) {
-	if !canonicalSubject(subject) {
+	if !githubSubject(subject) {
 		return AccessRow{}, errors.New("invalid subject")
 	}
 	broker, ok := a.accessBroker()
@@ -232,7 +232,7 @@ func (a *Auth) withdrawAccess(ctx context.Context, caller, subject string) (Acce
 // admitAccess admits a new GitHub id or restores a withdrawn one to the
 // account its committed binding still names.
 func (a *Auth) admitAccess(ctx context.Context, caller, subject string) (AccessRow, error) {
-	if !canonicalSubject(subject) {
+	if !githubSubject(subject) {
 		return AccessRow{}, errors.New("invalid subject")
 	}
 	broker, ok := a.accessBroker()
@@ -634,9 +634,9 @@ func (a *Auth) accessHTTP(w http.ResponseWriter, r *http.Request) {
 	case accessPath + "/teams/add":
 		shaped = body.Team != "" && body.ID == "" && body.Administrator == nil && body.Login == "" && body.OrgID == "" && body.Slug == ""
 	case accessPath + "/teams/remove":
-		shaped = canonicalSubject(body.OrgID) && teamSlugName(body.Slug) && body.ID == "" && body.Administrator == nil && body.Login == "" && body.Team == "" && body.When == ""
+		shaped = githubNumber(body.OrgID) && teamSlugName(body.Slug) && body.ID == "" && body.Administrator == nil && body.Login == "" && body.Team == "" && body.When == ""
 	case accessPath + "/remove-person":
-		shaped = canonicalSubject(body.ID) && githubLoginName(body.Login) && (body.When == removalNow || body.When == removalGrace) && body.Administrator == nil && body.Team == "" && body.OrgID == "" && body.Slug == ""
+		shaped = githubSubject(body.ID) && githubLoginName(body.Login) && (body.When == removalNow || body.When == removalGrace) && body.Administrator == nil && body.Team == "" && body.OrgID == "" && body.Slug == ""
 	default:
 		shaped = canonicalSubject(body.ID) && body.Administrator == nil && body.Login == "" && body.Team == "" && body.OrgID == "" && body.Slug == "" && body.When == ""
 	}
@@ -745,7 +745,7 @@ func (a *Auth) accessControl(ctx context.Context, payload []byte) ([]byte, error
 	}
 	switch r.Operation {
 	case "access_remove_person":
-		if !canonicalSubject(r.Subject) || !githubLoginName(r.Login) || r.When != removalNow && r.When != removalGrace {
+		if !githubSubject(r.Subject) || !githubLoginName(r.Login) || r.When != removalNow && r.When != removalGrace {
 			break
 		}
 		row, err := a.removePerson(ctx, "", r.Subject, r.Login, r.When)
@@ -754,7 +754,7 @@ func (a *Auth) accessControl(ctx context.Context, payload []byte) ([]byte, error
 		}
 		return json.Marshal(entryFor(ctx, row, a))
 	case "access_cancel_removal":
-		if !canonicalSubject(r.Subject) || r.Login != "" {
+		if !githubSubject(r.Subject) || r.Login != "" {
 			break
 		}
 		row, err := a.cancelPersonRemoval(ctx, "", r.Subject)
@@ -781,7 +781,7 @@ func (a *Auth) accessControl(ctx context.Context, payload []byte) ([]byte, error
 		}
 		return json.Marshal(map[string]any{"id": user.ID, "login": user.Login, "name": user.Name, "type": "user"})
 	case "access_add", "access_remove":
-		if r.Login != "" || !canonicalSubject(r.Subject) {
+		if r.Login != "" || !githubSubject(r.Subject) {
 			break
 		}
 		var row AccessRow

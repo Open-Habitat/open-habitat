@@ -663,7 +663,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		if journal != nil && beforeNative != afterNative {
 			journal.appendSnapshotRaceInvalidation(beforeNative)
 		}
-		expected := opaque("wid_", cfg.Provider+":"+cfg.Subject)
+		expected := opaque("wid_", cfg.QualifiedSubject())
 		display := "GitHub user " + cfg.Subject
 		gh := <-ghDone
 		ghState := gh.State

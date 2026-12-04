@@ -9,6 +9,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"golang.org/x/sys/unix"
 )
 
@@ -86,7 +87,7 @@ func (w Writer) removalEvent(e removalEntry, stage, outcome, reason string) {
 }
 
 func (e removalEntry) identity() ExecutorIdentity {
-	return ExecutorIdentity{provider: "github", id: e.ID, username: e.Username, uid: e.UID}
+	return ExecutorIdentity{provider: subject.Provider(e.ID), id: e.ID, username: e.Username, uid: e.UID}
 }
 
 // ledger is the committed state read under the directory lock.

@@ -137,6 +137,26 @@ func TestSiteSchemaDrift(t *testing.T) {
 	for _, v := range []string{" client", "client ", "client\n", "\u0085client", "client\ufeff", strings.Repeat("é", 200), strings.Repeat("é", 257), strings.Repeat("😀", 256), strings.Repeat("😀", 257)} {
 		change("gateway.oauth_client_id", v)
 	}
+	// A person is a GitHub id's decimal or a local subject (ADR 0041) in
+	// every list of people; an account name is declared for a GitHub
+	// person only.
+	const local = "local:abcdefghijklmnopqrstuvwxyz"
+	for _, p := range []string{"identities.admission", "identities.administrators"} {
+		for _, v := range []string{local, "local:22222222222222222222222222", "local:abcdefghijklmnopqrstuvwxy", "local:abcdefghijklmnopqrstuvwxyza", "local:ABCDEFGHIJKLMNOPQRSTUVWXYZ", "local:abcdefghijklmnopqrstuvwxy1", "local:abcdefghijklmnopqrstuvwxyz\n", "github:123456", "oidc:abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrstuvwxyz"} {
+			change(p, []any{"123456", v})
+		}
+		change(p, []any{"123456", local, local})
+	}
+	{
+		b, _ := json.Marshal(base["identities"])
+		var identities map[string]any
+		json.Unmarshal(b, &identities)
+		identities["admission"] = []any{"123456", local}
+		identities["login_shell"] = map[string]any{"shell": "/bin/bash", "subjects": []any{local}}
+		change("identities", identities)
+		identities["account_names"] = map[string]any{local: "owner"}
+		change("identities", identities)
+	}
 	// Deliberate runtime-only restrictions documented by the schema. Pin the
 	// direction as well as the rule so they cannot silently become generic drift.
 	runtimeOnlyStart := len(cases)

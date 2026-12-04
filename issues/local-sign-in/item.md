@@ -2,7 +2,7 @@
 created: 2026-12-03
 updated: 2026-12-04
 type: feature
-status: open
+status: in-progress
 priority: normal
 provenance: other
 originating_run: conductor

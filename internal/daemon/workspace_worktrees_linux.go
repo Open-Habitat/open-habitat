@@ -256,7 +256,7 @@ func observeWorktrees(ctx context.Context, cfg transport.Config, c *Conversation
 	for _, entry := range discovery.Entries {
 		wid := entry.WorkspaceID
 		if wid == "" {
-			wid = opaque("ws_", cfg.Provider+":"+cfg.Subject+":"+entry.Name)
+			wid = opaque("ws_", cfg.QualifiedSubject()+":"+entry.Name)
 		}
 		if scope != "" && wid != scope {
 			continue
@@ -833,7 +833,7 @@ func resolveWorktree(ctx context.Context, cfg transport.Config, wid, entryID str
 		entry := &discovery.Entries[i]
 		id := entry.WorkspaceID
 		if id == "" {
-			id = opaque("ws_", cfg.Provider+":"+cfg.Subject+":"+entry.Name)
+			id = opaque("ws_", cfg.QualifiedSubject()+":"+entry.Name)
 		}
 		if id == wid && entry.Error == "" {
 			target = entry

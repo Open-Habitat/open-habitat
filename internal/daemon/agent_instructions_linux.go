@@ -306,7 +306,7 @@ func saveInstructions(home string, in instructionsWrite) error {
 }
 
 func instructionsReply(cfg transport.Config, o instructionsObservation) map[string]any {
-	out := map[string]any{"schema_version": 1, "web_identity_id": opaque("wid_", cfg.Provider+":"+cfg.Subject), "exists": o.exists, "version": nil, "content": "", "modified": nil, "claude": claudeState(cfg.Home)}
+	out := map[string]any{"schema_version": 1, "web_identity_id": opaque("wid_", cfg.QualifiedSubject()), "exists": o.exists, "version": nil, "content": "", "modified": nil, "claude": claudeState(cfg.Home)}
 	if o.exists {
 		out["version"] = o.version
 		out["content"] = o.content

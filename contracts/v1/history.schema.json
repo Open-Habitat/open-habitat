@@ -59,7 +59,7 @@
       "required": ["message_id", "subject", "display_name", "role", "text"],
       "properties": {
         "message_id": { "$ref": "common.schema.json#/$defs/uuid" },
-        "subject": { "type": "string", "pattern": "^github:[0-9]{1,20}$" },
+        "subject": { "type": "string", "pattern": "^(github:[1-9][0-9]{0,19}|local:[a-z2-7]{26})$" },
         "display_name": { "type": "string", "minLength": 1, "maxLength": 100 },
         "role": { "enum": ["participant", "full_rights"] },
         "text": { "type": "string", "minLength": 1, "maxLength": 16000 }
@@ -77,7 +77,7 @@
         "mode": { "enum": ["tools", "approve_each"] },
         "request": { "$ref": "common.schema.json#/$defs/uuid" },
         "command": { "type": "string", "minLength": 1, "maxLength": 1000 },
-        "subject": { "type": "string", "pattern": "^github:[0-9]{1,20}$" },
+        "subject": { "type": "string", "pattern": "^(github:[1-9][0-9]{0,19}|local:[a-z2-7]{26})$" },
         "display_name": { "type": "string", "minLength": 1, "maxLength": 100 }
       }
     },

@@ -429,7 +429,7 @@ func (e *LinuxHostExecutor) identity(ctx context.Context, i ExecutorIdentity) er
 // accountRecord checks every NSS field of the committed identity except the
 // login shell, and returns that shell for the caller to judge.
 func (e *LinuxHostExecutor) accountRecord(ctx context.Context, i ExecutorIdentity) (string, error) {
-	if i.provider != "github" || !numericID(i.id) || !username(i.username) || i.uid < 1000 || i.uid > 60000 || e == nil || e.GatewayUID == 0 || e.GatewayGID == 0 || i.uid == e.GatewayUID || i.uid == e.GatewayGID {
+	if !i.person() || !username(i.username) || i.uid < 1000 || i.uid > 60000 || e == nil || e.GatewayUID == 0 || e.GatewayGID == 0 || i.uid == e.GatewayUID || i.uid == e.GatewayGID {
 		return "", ErrInvalid
 	}
 	u, ok, err := e.lookup(ctx, "passwd", i.username)
@@ -471,7 +471,7 @@ func (e *LinuxHostExecutor) config(i ExecutorIdentity) ([]byte, error) {
 	}{"daemon", transport.Config{GatewayUID: int(e.GatewayUID), UID: int(i.uid), Username: i.username, Home: filepath.Join(homeBase, i.username), Socket: socketFor(i.username), Provider: i.provider, Subject: i.id, BindingFile: filepath.Join(configBase, "daemon-"+i.username+".json")}})
 }
 func (e *LinuxHostExecutor) Step(ctx context.Context, phase string, i ExecutorIdentity) error {
-	if ctx == nil || ctx.Err() != nil || e == nil || !username(i.username) || !numericID(i.id) || i.provider != "github" || i.uid < 1000 || i.uid > 60000 || e.GatewayUID == 0 || e.GatewayGID == 0 || i.uid == e.GatewayUID || i.uid == e.GatewayGID || os.Geteuid() != 0 {
+	if ctx == nil || ctx.Err() != nil || e == nil || !username(i.username) || !i.person() || i.uid < 1000 || i.uid > 60000 || e.GatewayUID == 0 || e.GatewayGID == 0 || i.uid == e.GatewayUID || i.uid == e.GatewayGID || os.Geteuid() != 0 {
 		return ErrInvalid
 	}
 	if phase == "account" {

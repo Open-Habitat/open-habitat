@@ -30,8 +30,6 @@ import (
 
 var conversationMembersPath = regexp.MustCompile(`^/api/v1/conversations/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(members|people)$`)
 
-var memberSubject = regexp.MustCompile(`^github:([0-9]{1,20})$`)
-
 const memberControlLimit = 1024
 
 func (a *Auth) conversationMembers(w http.ResponseWriter, r *http.Request, match []string) {
@@ -90,7 +88,7 @@ func (a *Auth) invitablePeople(ctx context.Context, self Identity) ([]memberPers
 	a.mu.Unlock()
 	people := []memberPerson{}
 	for _, row := range page.Rows {
-		if row.State != "joined" || row.ID == self.Subject || slices.Contains(denied, row.ID) || !numericSubject(row.ID) {
+		if row.State != "joined" || row.ID == self.Subject || slices.Contains(denied, row.ID) || !canonicalSubject(row.ID) {
 			continue
 		}
 		name := names[row.ID]
@@ -98,30 +96,38 @@ func (a *Auth) invitablePeople(ctx context.Context, self Identity) ([]memberPers
 			name = row.LoginHint
 		}
 		if name == "" {
-			name = "GitHub " + row.ID
+			name = fallbackName(row.ID)
 		}
-		people = append(people, memberPerson{Subject: "github:" + row.ID, DisplayName: memberName(name), AvatarURL: githubAvatar(row.ID), Membership: "none"})
+		// A person nothing names cannot be picked: a local person is never
+		// shown by their id.
+		if name = memberName(name); name == "" {
+			continue
+		}
+		people = append(people, memberPerson{Subject: qualifiedSubject(row.ID), DisplayName: name, AvatarURL: avatarFor(row.ID), Membership: "none"})
 	}
 	listed := map[string]bool{}
 	for _, p := range people {
 		listed[p.Subject] = true
 	}
 	for _, id := range a.signedInPeople() {
-		if id == self.Subject || listed["github:"+id] || slices.Contains(denied, id) || !numericSubject(id) {
+		if id == self.Subject || listed[qualifiedSubject(id)] || slices.Contains(denied, id) || !canonicalSubject(id) {
 			continue
 		}
-		listed["github:"+id] = true
 		name := names[id]
 		if name == "" {
-			name = "GitHub " + id
+			name = fallbackName(id)
 		}
-		people = append(people, memberPerson{Subject: "github:" + id, DisplayName: memberName(name), AvatarURL: githubAvatar(id), Membership: "none"})
+		if name = memberName(name); name == "" {
+			continue
+		}
+		listed[qualifiedSubject(id)] = true
+		people = append(people, memberPerson{Subject: qualifiedSubject(id), DisplayName: name, AvatarURL: avatarFor(id), Membership: "none"})
 	}
 	sort.Slice(people, func(i, j int) bool { return people[i].Subject < people[j].Subject })
 	return people, nil
 }
 
-// signedInPeople are the GitHub subjects that hold an unexpired session.
+// signedInPeople are the subjects that hold an unexpired session.
 func (a *Auth) signedInPeople() []string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -129,17 +135,13 @@ func (a *Auth) signedInPeople() []string {
 	seen := map[string]bool{}
 	out := []string{}
 	for _, s := range a.sessions {
-		if s.identity.Provider != "github" || !now.Before(s.idle) || !now.Before(s.absolute) || seen[s.identity.Subject] || a.deniedLocked(s.identity.Subject) {
+		if !now.Before(s.idle) || !now.Before(s.absolute) || seen[s.identity.Subject] || a.deniedLocked(s.identity.Subject) {
 			continue
 		}
 		seen[s.identity.Subject] = true
 		out = append(out, s.identity.Subject)
 	}
 	return out
-}
-
-func numericSubject(id string) bool {
-	return memberSubject.MatchString("github:" + id)
 }
 
 // memberName makes a profile name one line the daemon accepts: printable,
@@ -234,7 +236,7 @@ func (a *Auth) changeMember(w http.ResponseWriter, r *http.Request, s session, i
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
-	if err != nil || int64(len(raw)) != r.ContentLength || !jsoncheck.NoDuplicates(raw) || dec.Decode(&in) != nil || dec.More() || !memberSubject.MatchString(in.Subject) {
+	if err != nil || int64(len(raw)) != r.ContentLength || !jsoncheck.NoDuplicates(raw) || dec.Decode(&in) != nil || dec.More() || !validQualifiedSubject(in.Subject) {
 		safe(w, 400, "invalid_request")
 		return
 	}

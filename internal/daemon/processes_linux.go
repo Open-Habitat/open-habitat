@@ -389,7 +389,7 @@ func (c *ConversationController) processRoutes(w http.ResponseWriter, r *http.Re
 			}
 			op = "clear"
 		} else {
-			if q.Token == "" || len(q.Token) > 200 || q.Force == nil || q.ForParticipant != "" && (!memberSubjectPattern.MatchString(q.ForParticipant) || !multiplayerEnabled(c.home)) {
+			if q.Token == "" || len(q.Token) > 200 || q.Force == nil || q.ForParticipant != "" && (!validMemberSubject(q.ForParticipant) || !multiplayerEnabled(c.home)) {
 				snapshotError(w, 400, "invalid_request")
 				return
 			}

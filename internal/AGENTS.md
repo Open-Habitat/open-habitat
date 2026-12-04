@@ -287,6 +287,16 @@ The packages divide the work as follows.
 - `egress/` is the dial-time destination rule shared by the daemon's
   credential-bearing requests (the Gitea and GitLab clients, DAV discovery). It holds no
   authority and is not same-UID egress isolation.
+- `subject/` is the one definition of the strings that name a person (ADR
+  0041): a GitHub id's bare decimal or `local:<id>`, and the qualified form
+  membership and the browser contract use. Every package checks a subject
+  there, and the Pi companion's JavaScript repeats the same grammar; a second
+  recognizer could disagree about who a string names. It holds no authority.
+  A GitHub subject stays the bare decimal in stored state and is never
+  rewritten. What exists only for a GitHub person (admission by login, the
+  runtime and team sources, removal, an operator's account name, the token
+  handoff) takes the GitHub-only check and refuses a local subject, and the
+  broker's `ensure` never creates a binding for a local subject.
 - `udssecure/` decides from the file system whether a socket path is the daemon
   it claims to be. `core/` loads component configuration and the Pi runtime
   selector with their trust checks. `contracts/` is generated from
@@ -432,11 +442,11 @@ Identity and authority:
   switch. Host apply converges only the operator source and the switch,
   never runtime entries or teams. Roles have the same two sources (Jari,
   2026-10-30): root's site.json administrators, and a current
-  administrator's browser designation of an admitted GitHub id. Host apply
+  administrator's browser designation of an admitted subject. Host apply
   converges only root's roles and leaves designations alone, and a root
   declaration of a designated id takes it over; the browser may revoke only
   a designation, never a site.json role. A role not yet held, declared or
-  designated, is recorded by numeric id and granted only to that subject at
+  designated, is recorded by subject and granted only to that subject at
   the sign-in whose broker recheck confirms the binding, never through a
   login name; the gateway never reads site.json itself. Withdrawal first records a durable deny in
   the gateway and removes the subject's sessions, then asks the broker;

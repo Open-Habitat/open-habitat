@@ -763,7 +763,7 @@ func AccountPreferencesHandler(cfg transport.Config, trusted func(*http.Request)
 		if value.QuietWorkspace != "" {
 			workspace = value.QuietWorkspace
 		}
-		reply := map[string]any{"schema_version": 1, "web_identity_id": opaque("wid_", cfg.Provider+":"+cfg.Subject), "engine": value.Engine, "language": language, "quiet_sort": sort, "quiet_workspace": workspace, "github_workflow": value.GitHubWorkflow, "experimental": value.Experimental}
+		reply := map[string]any{"schema_version": 1, "web_identity_id": opaque("wid_", cfg.QualifiedSubject()), "engine": value.Engine, "language": language, "quiet_sort": sort, "quiet_workspace": workspace, "github_workflow": value.GitHubWorkflow, "experimental": value.Experimental}
 		for _, key := range sectionWorkspaceKeys {
 			reply[key] = nil
 			if id := *value.sectionWorkspace(key); id != "" {

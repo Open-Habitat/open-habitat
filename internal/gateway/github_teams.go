@@ -47,7 +47,7 @@ func (g GitHubProvider) LookupOrg(ctx context.Context, org string) (GitHubOrg, e
 	}
 	d := json.NewDecoder(io.LimitReader(resp.Body, 65536))
 	d.UseNumber()
-	if d.Decode(&body) != nil || !canonicalSubject(body.ID.String()) || !strings.EqualFold(body.Login, org) || !githubLoginName(body.Login) {
+	if d.Decode(&body) != nil || !githubNumber(body.ID.String()) || !strings.EqualFold(body.Login, org) || !githubLoginName(body.Login) {
 		return GitHubOrg{}, ErrGitHubLookup
 	}
 	if body.Type != "" && body.Type != "Organization" {
@@ -68,7 +68,7 @@ func (g GitHubProvider) LookupOrg(ctx context.Context, org string) (GitHubOrg, e
 // is unknown, which never records leaving.
 func (g GitHubProvider) CheckTeam(ctx context.Context, token, login string, t TeamSource) TeamObservation {
 	o := TeamObservation{OrgID: t.OrgID, Slug: t.Slug, TeamID: t.TeamID, State: "unknown"}
-	if token == "" || !githubLoginName(login) || !canonicalSubject(t.OrgID) || !githubLoginName(t.Org) || !teamSlugName(t.Slug) || t.TeamID != "" && !canonicalSubject(t.TeamID) {
+	if token == "" || !githubLoginName(login) || !githubNumber(t.OrgID) || !githubLoginName(t.Org) || !teamSlugName(t.Slug) || t.TeamID != "" && !githubNumber(t.TeamID) {
 		return o
 	}
 	get := func(path string, into any) int {
@@ -120,7 +120,7 @@ func (g GitHubProvider) CheckTeam(ctx context.Context, token, login string, t Te
 		}
 		switch get("/orgs/"+url.PathEscape(t.Org)+"/teams/"+url.PathEscape(t.Slug), &team) {
 		case http.StatusOK:
-			if team.Organization.ID.String() != t.OrgID || !canonicalSubject(team.ID.String()) {
+			if team.Organization.ID.String() != t.OrgID || !githubNumber(team.ID.String()) {
 				return o
 			}
 			o.TeamID = team.ID.String()

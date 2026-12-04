@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/open-habitat/open-habitat/internal/livelimits"
+	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
 // Limits on conversations working at once (live-conversation-limit-admin).
@@ -42,7 +43,7 @@ func parseLiveRequest(raw map[string]json.RawMessage, r Request) (Request, error
 			return Request{}, ErrInvalid
 		}
 	}
-	if r.Version != 1 || r.Provider != "github" || r.ID != "0" && !numericID(r.ID) {
+	if r.Version != 1 || r.ID == "0" && r.Provider != subject.ProviderGitHub || r.ID != "0" && !personRequest(r) {
 		return Request{}, ErrInvalid
 	}
 	switch r.Operation {
@@ -62,7 +63,7 @@ func parseLiveReply(raw map[string]json.RawMessage, r Reply) (Reply, error) {
 	if r.LiveLimits == nil || r.Route != nil || r.Users != nil || r.Quota != nil || r.Quotas != nil || r.Access != nil || r.Integrations != nil || r.Generation != 0 || r.Epoch != 0 || r.Next != "" {
 		return Reply{}, ErrInvalid
 	}
-	page, err := object(raw["live_limits"], "default", "people")
+	page, err := objectSized(raw["live_limits"], MaxReply, "default", "people")
 	if err != nil || len(page["default"]) == 0 || r.LiveLimits.Default != 0 && !livelimits.Valid(r.LiveLimits.Default) {
 		return Reply{}, ErrInvalid
 	}
@@ -73,7 +74,7 @@ func parseLiveReply(raw map[string]json.RawMessage, r Reply) (Reply, error) {
 	seen := map[string]bool{}
 	for _, p := range people {
 		var x LiveLimitPerson
-		if decode(p, &x, "id", "limit") != nil || !numericID(x.ID) || !livelimits.Valid(x.Limit) || seen[x.ID] {
+		if decode(p, &x, "id", "limit") != nil || !subjectID(x.ID) || !livelimits.Valid(x.Limit) || seen[x.ID] {
 			return Reply{}, ErrInvalid
 		}
 		seen[x.ID] = true

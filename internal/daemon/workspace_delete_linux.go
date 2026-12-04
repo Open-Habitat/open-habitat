@@ -430,7 +430,7 @@ func catalogID(cfg transport.Config, entry Workspace) string {
 	if entry.WorkspaceID != "" {
 		return entry.WorkspaceID
 	}
-	return opaque("ws_", cfg.Provider+":"+cfg.Subject+":"+entry.Name)
+	return opaque("ws_", cfg.QualifiedSubject()+":"+entry.Name)
 }
 
 // lastWorkspaceBlockers refuses the person's only visible workspace (Jari
@@ -712,7 +712,7 @@ func restoreTrashEntry(w http.ResponseWriter, cfg transport.Config, name string)
 		return
 	}
 	defer unix.Close(fd)
-	id := opaque("ws_", cfg.Provider+":"+cfg.Subject+":"+entry.name)
+	id := opaque("ws_", cfg.QualifiedSubject()+":"+entry.name)
 	if state, metaID, _ := metadata(unix.Openat2, fd); state == "valid" {
 		id = metaID
 	}

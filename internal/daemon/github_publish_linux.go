@@ -142,7 +142,7 @@ func repoPublishHandler(cfg transport.Config, trusted func(*http.Request) bool, 
 			v := &obs.Entries[i]
 			id := v.WorkspaceID
 			if id == "" {
-				id = opaque("ws_", cfg.Provider+":"+cfg.Subject+":"+v.Name)
+				id = opaque("ws_", cfg.QualifiedSubject()+":"+v.Name)
 			}
 			if id == in.WorkspaceID && v.Error == "" {
 				target = v

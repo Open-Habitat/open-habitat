@@ -116,7 +116,7 @@
             "required": ["address_id", "owner_id", "username", "title", "created_at", "public_until"],
             "properties": {
               "address_id": {"$ref": "#/$defs/addressId"},
-              "owner_id": {"type": "string", "pattern": "^[1-9][0-9]{0,19}$"},
+              "owner_id": {"type": "string", "pattern": "^([1-9][0-9]{0,19}|local:[a-z2-7]{26})$"},
               "username": {"description": "The owner's account name, as in the server administration list.", "type": "string", "maxLength": 32},
               "title": {"$ref": "#/$defs/title"},
               "created_at": {"$ref": "common.schema.json#/$defs/timestamp"},

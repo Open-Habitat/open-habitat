@@ -139,7 +139,7 @@ func validViewAddress(v viewAddress) bool {
 		return false
 	}
 	route, ok := brokerIdentity(v.Owner.Subject, BrokerReply{Route: &BrokerRoute{UID: uint32(v.Owner.UID), Username: v.Owner.Username, Socket: v.Owner.Socket}, Epoch: 1, Generation: 1})
-	return ok && v.Owner.Provider == "github" && v.Owner.UID > 0 && route == v.Owner && canonicalSubject(v.Owner.Subject)
+	return ok && v.Owner.UID > 0 && route == v.Owner
 }
 
 // validAddressItem: an address reads exactly one view or one file offer.

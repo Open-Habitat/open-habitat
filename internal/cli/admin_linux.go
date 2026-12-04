@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"io"
 	"net"
 	"os"
@@ -109,7 +110,7 @@ func parseAdminReply(line []byte, reply any) error {
 		case "storage_limits_not_in_use":
 			return &cliError{code: "storage_limits_not_in_use", message: "this installation has no per-user storage limits (site storage.enforce_user_quota is false); nothing was changed", exit: 1}
 		case "not_found":
-			return &cliError{code: "not_found", message: "GitHub subject is not bound; sign in and bind the user before granting a role", exit: 1}
+			return &cliError{code: "not_found", message: "subject is not bound; sign in and bind the user before granting a role", exit: 1}
 		case "broker_unavailable":
 			return system("broker_unavailable", "binding lookup unavailable; ensure the broker is running before granting a role")
 		case "administration_unavailable":
@@ -276,9 +277,8 @@ func adminServerCommand(args []string) (any, error) {
 		}
 		if args[1] == "update" && len(args) >= 5 && args[3] == "--limit-bytes" {
 			id := args[2]
-			n, e := strconv.ParseUint(id, 10, 64)
-			if e != nil || n == 0 || strconv.FormatUint(n, 10) != id {
-				return nil, usage("expected canonical numeric GitHub subject")
+			if !subject.Valid(id) {
+				return nil, usage("expected a subject: a canonical numeric GitHub id or local:<id>")
 			}
 			limit, e := parseQuotaArg(args[4])
 			if e != nil {
@@ -305,12 +305,11 @@ func adminServerCommand(args []string) (any, error) {
 	case "role":
 		if args[1] == "update" {
 			if len(args) < 5 || args[3] != "--administrator" {
-				return nil, usage("expected admin role update <canonical numeric GitHub subject> --administrator true|false [--dry-run]")
+				return nil, usage("expected admin role update <subject: canonical numeric GitHub id or local:<id>> --administrator true|false [--dry-run]")
 			}
 			id := args[2]
-			n, err := strconv.ParseUint(id, 10, 64)
-			if err != nil || n == 0 || strconv.FormatUint(n, 10) != id {
-				return nil, usage(fmt.Sprintf("invalid GitHub subject %q; expected a positive canonical decimal ID", id))
+			if !subject.Valid(id) {
+				return nil, usage(fmt.Sprintf("invalid subject %q; expected a positive canonical decimal GitHub id or local:<id>", id))
 			}
 			if args[4] != "true" && args[4] != "false" {
 				return nil, usage(fmt.Sprintf("invalid administrator value %q; expected true or false", args[4]))
@@ -338,7 +337,7 @@ func adminServerCommand(args []string) (any, error) {
 						}
 					}
 					if !found {
-						return nil, &cliError{code: "not_found", message: fmt.Sprintf("GitHub subject %q is not bound; sign in first", id), exit: 1}
+						return nil, &cliError{code: "not_found", message: fmt.Sprintf("subject %q is not bound; sign in first", id), exit: 1}
 					}
 				}
 				return envelope(map[string]any{"dry_run": true, "would": []any{map[string]any{"action": "update", "resource": "browser-role", "input": map[string]any{"subject": id, "administrator": grant}, "unknown_until_apply": []string{"binding_and_role_at_commit"}}}}), nil

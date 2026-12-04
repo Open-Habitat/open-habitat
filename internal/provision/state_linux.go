@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"golang.org/x/sys/unix"
 )
 
@@ -30,7 +31,7 @@ type binding struct {
 }
 
 func (b binding) identity() ExecutorIdentity {
-	return ExecutorIdentity{provider: "github", id: b.ID, username: b.Username, uid: b.UID, companionUID: b.CompanionUID}
+	return ExecutorIdentity{provider: subject.Provider(b.ID), id: b.ID, username: b.Username, uid: b.UID, companionUID: b.CompanionUID}
 }
 
 type allowFile struct {
@@ -202,6 +203,9 @@ func fileLimit(name string) int64 {
 	if strings.HasPrefix(name, "bindings.json") {
 		return maxBindings
 	}
+	if strings.HasPrefix(name, loginShellState) {
+		return maxLoginShells
+	}
 	return MaxMessage
 }
 
@@ -222,7 +226,7 @@ func validRemovals(raw json.RawMessage) error {
 	seen := map[string]bool{}
 	for _, entry := range entries {
 		var x removalEntry
-		if decode(entry, &x, "id", "uid", "username", "due", "actor", "at", "stage", "reason") != nil || !numericID(x.ID) || seen[x.ID] || x.UID < 1000 || x.UID > 60000 || !username(x.Username) || !validStamp(x.Due) || !validActor(x.Actor) || !validStamp(x.At) || !removalStage(x.Stage) || !removalReason(x.Reason) {
+		if decode(entry, &x, "id", "uid", "username", "due", "actor", "at", "stage", "reason") != nil || !githubSubject(x.ID) || seen[x.ID] || x.UID < 1000 || x.UID > 60000 || !username(x.Username) || !validStamp(x.Due) || !validActor(x.Actor) || !validStamp(x.At) || !removalStage(x.Stage) || !removalReason(x.Reason) {
 			return ErrInvalid
 		}
 		if fields, _ := object(entry, "id", "uid", "username", "due", "actor", "at", "stage", "reason"); fields != nil {
@@ -248,7 +252,7 @@ func validRevoked(raw json.RawMessage) error {
 	seen := map[string]bool{}
 	for _, entry := range entries {
 		var id string
-		if json.Unmarshal(entry, &id) != nil || !numericID(id) || seen[id] {
+		if json.Unmarshal(entry, &id) != nil || !subjectID(id) || seen[id] {
 			return ErrInvalid
 		}
 		seen[id] = true
@@ -268,7 +272,7 @@ func validRuntime(raw json.RawMessage) error {
 	seen := map[string]bool{}
 	for _, entry := range entries {
 		var x runtimeEntry
-		if decode(entry, &x, "id", "state", "login_hint", "actor", "at") != nil || !numericID(x.ID) || seen[x.ID] || x.State != "admitted" && x.State != "withdrawn" || !githubLogin(x.LoginHint) || !validActor(x.Actor) || !validStamp(x.At) {
+		if decode(entry, &x, "id", "state", "login_hint", "actor", "at") != nil || !githubSubject(x.ID) || seen[x.ID] || x.State != "admitted" && x.State != "withdrawn" || !githubLogin(x.LoginHint) || !validActor(x.Actor) || !validStamp(x.At) {
 			return ErrInvalid
 		}
 		seen[x.ID] = true
@@ -309,7 +313,7 @@ func validTeams(teamsRaw, membersRaw json.RawMessage) error {
 		seen := map[string]bool{}
 		for _, entry := range entries {
 			var x teamMember
-			if decode(entry, &x, "id", "login_hint", "teams", "state", "at") != nil || !numericID(x.ID) || seen[x.ID] || !githubLogin(x.LoginHint) || !validStamp(x.At) || x.State != "member" && x.State != "left" && x.State != "unconfirmed" || x.Teams == nil || len(x.Teams) > MaxTeams || x.State == "member" && len(x.Teams) == 0 {
+			if decode(entry, &x, "id", "login_hint", "teams", "state", "at") != nil || !githubSubject(x.ID) || seen[x.ID] || !githubLogin(x.LoginHint) || !validStamp(x.At) || x.State != "member" && x.State != "left" && x.State != "unconfirmed" || x.Teams == nil || len(x.Teams) > MaxTeams || x.State == "member" && len(x.Teams) == 0 {
 				return ErrInvalid
 			}
 			teams := map[string]bool{}
@@ -459,7 +463,7 @@ func readState(dir string, owner uint32) (allowFile, ledgerFile, error) {
 	alternates := map[string]bool{}
 	for _, raw := range aa {
 		var x allowed
-		if decode(raw, &x, "id", "alternate") != nil || !numericID(x.ID) || ids[x.ID] || x.Alternate != "" && (!username(x.Alternate) || alternates[x.Alternate]) {
+		if decode(raw, &x, "id", "alternate") != nil || !subjectID(x.ID) || ids[x.ID] || x.Alternate != "" && (!githubSubject(x.ID) || !username(x.Alternate) || alternates[x.Alternate]) {
 			return a, l, ErrInvalid
 		}
 		ids[x.ID] = true
@@ -488,7 +492,7 @@ func validBindings(bb []json.RawMessage, l ledgerFile) error {
 	for _, raw := range bb {
 		var x binding
 		fields, err := object(raw, "id", "uid", "username", "companion_uid")
-		if err != nil || decode(raw, &x, "id", "uid", "username", "companion_uid") != nil || !numericID(x.ID) || x.UID == 0 || !username(x.Username) || ids[x.ID] || uids[x.UID] || names[x.Username] {
+		if err != nil || decode(raw, &x, "id", "uid", "username", "companion_uid") != nil || !subjectID(x.ID) || x.UID == 0 || !username(x.Username) || ids[x.ID] || uids[x.UID] || names[x.Username] {
 			return ErrInvalid
 		}
 		if _, ok := fields["companion_uid"]; ok && (!companionUIDValid(x.CompanionUID) || companionName(x.Username) == "") {
@@ -536,7 +540,8 @@ func evaluate(dir string, owner uint32, r Request) Reply {
 			return Reply{Version: 1, Route: &Route{UID: b.UID, Username: b.Username, Socket: socketFor(b.Username)}, Generation: l.Generation, Epoch: a.Epoch}
 		}
 	}
-	if r.Operation == "authorize" {
+	// A local person's binding comes only from a redeemed grant (ADR 0041).
+	if r.Operation == "authorize" || !githubSubject(r.ID) {
 		return fail(Denied)
 	}
 	name := r.Candidate
