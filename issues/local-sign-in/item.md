@@ -44,6 +44,36 @@ made here.
 Start now: first a technical design of this stage (ADR, since the gateway
 holds sign-in authority), then the implementation.
 
+## Proposed tests per slice
+
+Moved here from ADR 0041, whose implementation order these follow. They are
+the design's proposals, not acceptance criteria.
+
+1. **Subject forms.** Table tests of the validator; the existing broker,
+   transport, daemon and gateway suites green; `scripts/check-generated.sh`.
+2. **First login without a GitHub token.** Transport and daemon unit tests,
+   the existing first-login tests, `nativegh` with a non-GitHub subject.
+3. **Sign-in source.** Site validation tables (IP-host origin, OAuth
+   fields), gateway route tests in both modes.
+4. **Broker grants.** Broker unit tests: expiry, single use, replacement, a
+   refused redemption keeps the grant, a taken name is never adopted,
+   recovery only for a committed admitted binding, the `link` source
+   survives host apply. CLI tests of `host sign-in-link` with `--json`.
+5. **Gateway passkeys.** A synthetic authenticator in Go (ECDSA keys,
+   hand-built authenticator data) driving every route. A rejection table:
+   wrong origin, wrong RP ID hash, user verification or presence missing,
+   reused or expired challenge, a challenge for another purpose, unknown
+   credential, user handle mismatch, counter regression, revoking the last
+   passkey, a stale or inherited recent-passkey time. A crash between the
+   broker's commit and its reply leaves the owner role pending and the next
+   sign-in grants it. A sign-in activates a binding whose socket was
+   inactive. The logging-policy test covers the new events.
+6. **Browser.** Playwright with Chromium's virtual authenticator: setup,
+   sign-in, add after a second browser, rename, revoke the current passkey,
+   the last-passkey guard, recovery with removal, expired and used links.
+7. **Operator path.** A VM fresh install that ends in a passkey sign-in
+   with a virtual authenticator.
+
 ## Decisions
 
 ### 2026-12-03T18:40:50Z · @jari

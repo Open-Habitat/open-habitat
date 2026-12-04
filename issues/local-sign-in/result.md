@@ -11,7 +11,7 @@
 7. Omistaja kirjataan brokeriin uutena lähteenä `link` ja ylläpitäjäksi root-nimetyksi designaatioksi. Siksi `site.json`iin ei tarvitse kirjoittaa mitään.
 8. Istunnot ja uloskirjautuminen pysyvät ennallaan. Pääsyavaimen poisto katkaisee sillä luodut istunnot. Avaimen lisääminen vaatii, että samassa istunnossa on käytetty avainta enintään 10 minuuttia sitten.
 9. Asennus valitsee yhden kirjautumistavan: `gateway.sign_in: "local"` tai `"github"`. Jos kenttä puuttuu, käytetään GitHubia. Ohjeen uusi asennus käyttää `local`ia.
-10. Kutsut, OIDC, tilien liittäminen ja omistajan pääsyavain GitHubin varalla tulevat myöhemmin. ADR kertoo, mihin kohtaan kukin liittyy.
+10. Kutsut, yrityskirjautuminen ja lähteen vaihto on päätetty erikseen (`oidc-sign-in`, `proto-sign-in-growth`). GitHubilla tai yritystunnuksella kirjautuvalla ei ole pääsyavainta rinnalla.
 
 ## Decisions for later review
 
