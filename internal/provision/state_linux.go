@@ -62,6 +62,42 @@ type allowFile struct {
 	// recorded by the next exchange, while a ledger write outside ensure's
 	// journal could leave the ledger and the watermark disagreeing.
 	Removals []removalEntry `json:"removals,omitempty"`
+	// Link is the source a redeemed sign-in grant writes (ADR 0041): the
+	// local people root's one-time link let in. Like Runtime it is the
+	// broker's own, carried over by host apply and never converged.
+	Link []linkEntry `json:"link,omitempty"`
+}
+
+// linkEntry is one person a setup grant admitted, and when. It is written
+// before that person's account is created, so one without a committed
+// binding is a setup that did not finish; it admits nobody, because only a
+// redeemed grant binds a local subject, and the next setup replaces it.
+type linkEntry struct {
+	ID string `json:"id"`
+	At string `json:"at"`
+}
+
+func (a allowFile) linkAdmits(id string) bool {
+	for _, x := range a.Link {
+		if x.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// owner is the installation's owner: the first link entry with a committed
+// binding. Until `host sign-in-link` can name another person there is at
+// most one.
+func (a allowFile) owner(l ledgerFile) *binding {
+	for _, x := range a.Link {
+		for i := range l.Bindings {
+			if l.Bindings[i].ID == x.ID {
+				return &l.Bindings[i]
+			}
+		}
+	}
+	return nil
 }
 
 // removalEntry is one scheduled removal. Due, Actor and At are when the data
@@ -138,9 +174,12 @@ func (a allowFile) admits(id string) bool {
 	return a.runtimeAdmits(id)
 }
 
-// runtimeAdmits is what the broker's own sources admit: an admitted
-// site_admin entry, or a member record of a still-listed team.
+// runtimeAdmits is what the broker's own sources admit: a link entry, an
+// admitted site_admin entry, or a member record of a still-listed team.
 func (a allowFile) runtimeAdmits(id string) bool {
+	if a.linkAdmits(id) {
+		return true
+	}
 	for _, x := range a.Runtime {
 		if x.ID == id {
 			// A withdrawal overrides team membership too.
@@ -210,7 +249,28 @@ func fileLimit(name string) int64 {
 }
 
 // allowFields are the admission file's keys, checked before any typed decode.
-var allowFields = []string{"version", "epoch", "ids", "runtime_admission", "runtime", "teams", "members", "revoked", "removals"}
+var allowFields = []string{"version", "epoch", "ids", "runtime_admission", "runtime", "teams", "members", "revoked", "removals", "link"}
+
+// validLink checks the link source: local subjects only, each once, bounded
+// like the runtime source.
+func validLink(raw json.RawMessage) error {
+	if len(raw) == 0 {
+		return nil
+	}
+	entries, err := checkArray(raw, "link")
+	if err != nil || len(entries) > MaxRuntimeAdmission {
+		return ErrInvalid
+	}
+	seen := map[string]bool{}
+	for _, entry := range entries {
+		var x linkEntry
+		if decode(entry, &x, "id", "at") != nil || !subject.Local(x.ID) || seen[x.ID] || !validStamp(x.At) {
+			return ErrInvalid
+		}
+		seen[x.ID] = true
+	}
+	return nil
+}
 
 // validRemovals checks the scheduled removals: bounded like the runtime
 // source whose withdrawn entries they keep, one per subject, each naming a
@@ -442,6 +502,9 @@ func readState(dir string, owner uint32) (allowFile, ledgerFile, error) {
 		return a, l, err
 	}
 	if err = validRemovals(ar["removals"]); err != nil {
+		return a, l, err
+	}
+	if err = validLink(ar["link"]); err != nil {
 		return a, l, err
 	}
 	lr, err := objectSized(lb, maxBindings, "version", "generation", "bindings")

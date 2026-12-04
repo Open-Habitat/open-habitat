@@ -52,6 +52,30 @@ type InstallationState struct {
 	// (removing): under way, unlike a removal still waiting for its due
 	// time. A host upgrade does not start while there is one.
 	Removing []string `json:"removing"`
+	// Link is the source redeemed sign-in grants wrote (ADR 0041), with each
+	// person's committed account; like Runtime, never converged by host
+	// apply. SignInGrant is the latest grant `host sign-in-link` wrote,
+	// without its secret's hash, or nil.
+	Link        []LinkEntry       `json:"link"`
+	SignInGrant *SignInGrantState `json:"sign_in_grant,omitempty"`
+}
+
+// LinkEntry is one person a sign-in link admitted. Account is empty for an
+// entry whose setup did not finish, which admits nobody.
+type LinkEntry struct {
+	ID      string `json:"id"`
+	Account string `json:"account,omitempty"`
+	At      string `json:"at"`
+}
+
+// SignInGrantState is what root may read of a grant: what it does, for
+// which account, and when it was made, expires and was used.
+type SignInGrantState struct {
+	Kind     string `json:"kind"`
+	Account  string `json:"account,omitempty"`
+	Created  string `json:"created"`
+	Expires  string `json:"expires"`
+	Redeemed string `json:"redeemed,omitempty"`
 }
 
 // RuntimeEntry is a site_admin admission as host plan reports it.
@@ -72,9 +96,15 @@ func (s InstallationState) Admits(id string) bool {
 	return s.RuntimeAdmits(id)
 }
 
-// RuntimeAdmits reports whether the broker's own sources admit id: the
-// site_admin entries or a listed team's member record.
+// RuntimeAdmits reports whether the broker's own sources admit id: a
+// sign-in link's entry, the site_admin entries or a listed team's member
+// record.
 func (s InstallationState) RuntimeAdmits(id string) bool {
+	for _, x := range s.Link {
+		if x.ID == id {
+			return true
+		}
+	}
 	for _, x := range s.Runtime {
 		if x.ID == id && x.State == "admitted" {
 			return true
@@ -160,6 +190,15 @@ func installationAt(ctx context.Context, fd int, owner uint32) (InstallationStat
 		if x.Stage == RemovalRemoving {
 			s.Removing = append(s.Removing, x.ID)
 		}
+	}
+	s.Link = []LinkEntry{}
+	for _, x := range a.Link {
+		s.Link = append(s.Link, LinkEntry{ID: x.ID, Account: s.BoundAccounts[x.ID], At: x.At})
+	}
+	// The grant is beside the transaction files, not one of them: an
+	// unreadable one is reported as none and never blocks host maintenance.
+	if g, e := readGrant(fd, owner); e == nil && g != nil {
+		s.SignInGrant = &SignInGrantState{Kind: g.Kind, Account: g.Username, Created: g.Created, Expires: g.Expires, Redeemed: g.Redeemed}
 	}
 	s.Epoch = a.Epoch
 	s.ObservedEpoch = h.Epoch
@@ -326,14 +365,14 @@ func PublishAdmission(ctx context.Context, expectedToken string, ids []string, n
 }
 
 // operatorPublication is the admission file host apply stages: the given
-// operator ids and switch, with the current site_admin entries, team source
-// and member records, and epoch+1.
+// operator ids and switch, with the current site_admin entries, team source,
+// member records and sign-in link entries, and epoch+1.
 // Bound ids it drops with nothing else admitting them are recorded as
 // revoked, so the broker stops their listeners (stopRevoked).
 func operatorPublication(current allowFile, ids []string, names map[string]string, runtimeAdmission bool, bound map[string]bool) allowFile {
 	want := append([]string{}, ids...)
 	sort.Strings(want)
-	next := allowFile{Version: 1, Epoch: current.Epoch + 1, IDs: []allowed{}, RuntimeAdmission: runtimeAdmission, Runtime: current.Runtime, Teams: current.Teams, Members: current.Members, Removals: current.Removals}
+	next := allowFile{Version: 1, Epoch: current.Epoch + 1, IDs: []allowed{}, RuntimeAdmission: runtimeAdmission, Runtime: current.Runtime, Teams: current.Teams, Members: current.Members, Removals: current.Removals, Link: current.Link}
 	for _, id := range want {
 		next.IDs = append(next.IDs, allowed{ID: id, Alternate: names[id]})
 	}

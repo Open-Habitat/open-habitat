@@ -235,6 +235,19 @@ func TestPlanAdmissionDifferencesWithoutInventingInitialization(t *testing.T) {
 	if e != nil || p.Actions[1].Status != "no_change" || p.RuntimeAdmission == nil || len(p.RuntimeAdmission.Entries) != 1 || p.RuntimeAdmission.Entries[0].ID != "777" {
 		t.Fatal(p, e)
 	}
+	// The people root's sign-in link let in, and the latest link, are
+	// reported the same way and change nothing a plan would do.
+	if p.SignInLink == nil || len(p.SignInLink.People) != 0 || p.SignInLink.Grant != nil {
+		t.Fatal(p.SignInLink)
+	}
+	planID := p.PlanID
+	state.Link = []provision.LinkEntry{{ID: "local:abcdefghijklmnopqrstuvwxyz", Account: "owner", At: "2026-12-04T09:00:00Z"}}
+	state.SignInGrant = &provision.SignInGrantState{Kind: provision.GrantRecovery, Account: "owner", Created: "2026-12-04T10:00:00Z", Expires: "2026-12-04T10:30:00Z"}
+	p, e = buildPlan(context.Background(), site, src)
+	if e != nil || p.Actions[1].Status != "no_change" || p.SignInLink == nil || len(p.SignInLink.People) != 1 || p.SignInLink.People[0].Account != "owner" || p.SignInLink.Grant == nil || p.SignInLink.Grant.Kind != "recovery" || p.PlanID != planID {
+		t.Fatal(p.SignInLink, e)
+	}
+	state.Link, state.SignInGrant = nil, nil
 	// Who set an app credential is reported, never planned; the site's
 	// switch defaults to on.
 	src.integrations = func(context.Context) (provision.IntegrationState, error) {

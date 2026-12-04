@@ -355,6 +355,9 @@ func stateAt(ctx context.Context, fd int, owner uint32) (allowFile, ledgerFile, 
 	if e = validRemovals(ar["removals"]); e != nil {
 		return a, l, nil, nil, e
 	}
+	if e = validLink(ar["link"]); e != nil {
+		return a, l, nil, nil, e
+	}
 	lr, e := objectSized(lb, maxBindings, "version", "generation", "bindings")
 	if e != nil {
 		return a, l, nil, nil, e
@@ -423,6 +426,11 @@ func (w Writer) Handle(ctx context.Context, r Request) Reply {
 	}
 	if liveOperation(r.Operation) {
 		return w.handleLiveLimits(ctx, r)
+	}
+	// A redeemed setup grant commits a binding and starts nothing: the
+	// owner's sign-in that follows is an ensure like anyone's.
+	if grantOperation(r.Operation) {
+		return w.handleGrant(ctx, r)
 	}
 	if r.Operation != "ensure" {
 		return w.handleLocked(ctx, r)
@@ -756,6 +764,33 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 	if !username(name) {
 		return failure(NameCollision)
 	}
+	return w.createBinding(ctx, fd, a, l, h, ab, lb, entry.ID, name, r.DefaultLimitBytes)
+}
+
+// createBinding creates the account for id under name and commits its
+// binding: the one place an account is made, for a GitHub person's first
+// ensure and for a redeemed setup grant (ADR 0041). The caller holds the
+// directory lock and has decided that id may have an account; a, l, h, ab
+// and lb are the state it read under that lock. limit is the account's
+// quota, required under user quotas.
+func (w Writer) createBinding(ctx context.Context, fd int, a allowFile, l ledgerFile, h head, ab, lb []byte, id, name string, limit *uint64) Reply {
+	uid, refused := w.reserveBinding(ctx, a, l, id, name, limit)
+	if refused != nil {
+		return *refused
+	}
+	return w.commitBinding(ctx, fd, a, l, h, ab, lb, id, name, uid, limit)
+}
+
+// reserveBinding is everything createBinding decides before it writes: the
+// name is free, a UID in the pool is free and charged nothing, quotas are
+// in force and enough of the exchange's budget is left. It changes nothing
+// on the host or in the broker's state, so a refusal here leaves both as
+// they were.
+func (w Writer) reserveBinding(ctx context.Context, a allowFile, l ledgerFile, id, name string, limit *uint64) (uint32, *Reply) {
+	refuse := func(r Reply) (uint32, *Reply) { return 0, &r }
+	if limit == nil && !w.NoUserQuota || !username(name) {
+		return refuse(failure(Invalid))
+	}
 	// Every refusal of the name names it to the gateway, so the operator's
 	// journal says which account is in the way. An existing account is never
 	// adopted or reused: the person's way forward is the operator's.
@@ -769,20 +804,20 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 	// bob's secrets companion (ADR 0040), so such a login needs an
 	// operator-approved alternative.
 	if strings.HasSuffix(name, companionSuffix) {
-		return collision("name_reserved_suffix")
+		return refuse(collision("name_reserved_suffix"))
 	}
 	for _, b := range l.Bindings {
 		if b.Username == name || companionName(b.Username) == name {
-			return collision("name_bound")
+			return refuse(collision("name_bound"))
 		}
 	}
 	for _, x := range a.IDs {
-		if x.ID != r.ID && x.Alternate == name {
-			return collision("name_bound")
+		if x.ID != id && x.Alternate == name {
+			return refuse(collision("name_bound"))
 		}
 	}
 	if ctx.Err() != nil {
-		return failure(StateUnavailable)
+		return refuse(failure(StateUnavailable))
 	}
 	// One name-only probe first: an occupied name is answered at once and
 	// told apart from a full UID pool, instead of probing every free UID
@@ -796,10 +831,10 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 			}
 			w.GuardEvent(stage)
 		}
-		return failure(Drift)
+		return refuse(failure(Drift))
 	}
 	if !vacant {
-		return collision("name_occupied")
+		return refuse(collision("name_occupied"))
 	}
 	var uid uint32
 	for n := w.UIDMin; ; n++ {
@@ -812,7 +847,7 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 		}
 		if !used {
 			if ctx.Err() != nil {
-				return failure(StateUnavailable)
+				return refuse(failure(StateUnavailable))
 			}
 			ok, err := w.Executor.Available(ctx, name, n)
 			if err != nil {
@@ -823,7 +858,7 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 					}
 					w.GuardEvent(stage)
 				}
-				return failure(Drift)
+				return refuse(failure(Drift))
 			}
 			// Under user quotas a UID returned by a removal is reused only
 			// when the kernel charges it nothing on the home filesystem.
@@ -833,7 +868,7 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 					if w.GuardEvent != nil {
 						w.GuardEvent("quota_charged")
 					}
-					return failure(Drift)
+					return refuse(failure(Drift))
 				}
 				ok = bytes == 0 && inodes == 0
 			}
@@ -850,24 +885,31 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 		if w.GuardEvent != nil {
 			w.GuardEvent("no_available_binding")
 		}
-		return failure(UIDsExhausted)
-	}
-	if ctx.Err() != nil || !sameState(ctx, fd, w.owner, ab, lb, a.Epoch) {
-		return failure(StateUnavailable)
+		return refuse(failure(UIDsExhausted))
 	}
 	// A queued ensure must not begin irreversible work with its whole
 	// mutation budget already spent waiting for the global lock. This is
 	// admission only, not a promise that host commands will finish in time.
 	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < 60*time.Second {
-		return failure(StateUnavailable)
+		return refuse(failure(StateUnavailable))
 	}
 	// Do not leave an account and pending journal merely because the home
 	// filesystem never had user-quota accounting enabled. The final Set and
 	// readback remain authoritative if support disappears after this probe.
 	if !w.NoUserQuota && w.QuotaEnabled() != nil || ctx.Err() != nil {
+		return refuse(failure(StateUnavailable))
+	}
+	return uid, nil
+}
+
+// commitBinding makes the account reserveBinding found room for: the
+// journal, each host step, verification and the ledger. An interruption
+// from here on leaves the journal for the operator.
+func (w Writer) commitBinding(ctx context.Context, fd int, a allowFile, l ledgerFile, h head, ab, lb []byte, id, name string, uid uint32, limit *uint64) Reply {
+	if ctx.Err() != nil || !sameState(ctx, fd, w.owner, ab, lb, a.Epoch) {
 		return failure(StateUnavailable)
 	}
-	identity := ExecutorIdentity{provider: subject.ProviderGitHub, id: entry.ID, username: name, uid: uid}
+	identity := ExecutorIdentity{provider: subject.Provider(id), id: id, username: name, uid: uid}
 	j := journal{Version: 1, ID: identity.ID(), Username: identity.Username(), UID: identity.UID(), Epoch: a.Epoch, Generation: l.Generation, Phase: "reserved"}
 	if e := writeNew(fd, "pending.json", marshal(j)); e != nil {
 		return failure(StateUnavailable)
@@ -888,7 +930,7 @@ func (w Writer) handleLocked(ctx context.Context, r Request) Reply {
 			if w.NoUserQuota {
 				continue
 			}
-			if e := w.Quota.Set(uid, *r.DefaultLimitBytes); e != nil {
+			if e := w.Quota.Set(uid, *limit); e != nil {
 				return failure(Drift)
 			}
 		} else if e := w.Executor.Step(ctx, phase, identity); e != nil {

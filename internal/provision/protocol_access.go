@@ -7,8 +7,10 @@ import (
 	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
-// Admission has two sources (ADR 0030). The operator source is root's
-// site.json, published by host apply; the site_admin source is runtime
+// Admission has two sources (ADR 0030). The operator source is root's:
+// site.json, published by host apply, and the people root's one-time
+// sign-in link let in (ADR 0041), whose rows carry the same source because
+// the gateway may change neither; the site_admin source is runtime
 // entries that only admit and withdraw on the gateway socket write. The
 // effective admission is their union. These operations never create an
 // account: that stays with ensure at the person's own login.

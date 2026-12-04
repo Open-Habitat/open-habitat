@@ -236,6 +236,12 @@ func loggedBrokerHandler(handle Handler, log *slog.Logger) Handler {
 			log.Warn("broker_exchange", "outcome", "rejected", "operation", r.Operation, "reason", string(reply.Failure))
 		case reply.Route != nil:
 			log.Info("broker_exchange", "outcome", "accepted", "operation", r.Operation, "user", reply.Route.Username)
+		case reply.Grant != nil && reply.Grant.Redeemed:
+			// A used sign-in link is on record with what it did and for
+			// which account; its secret never is.
+			log.Info("broker_exchange", "outcome", "accepted", "operation", r.Operation, "grant", reply.Grant.Kind, "user", reply.Grant.Username)
+		case reply.Grant != nil:
+			log.Info("broker_exchange", "outcome", "accepted", "operation", r.Operation, "grant", reply.Grant.Kind)
 		case reply.Quota != nil || reply.Quotas != nil || reply.Access != nil || reply.Integrations != nil || reply.LiveLimits != nil:
 			log.Info("broker_exchange", "outcome", "accepted", "operation", r.Operation)
 		case reply.Users != nil:

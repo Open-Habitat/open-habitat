@@ -70,6 +70,9 @@ type Request struct {
 	LiveLimit *int `json:"live_limit,omitempty"`
 	// When is removal_schedule's timing: now or after the grace period.
 	When string `json:"when,omitempty"`
+	// Secret is a sign-in grant's secret, as the link carried it; only the
+	// grant operations have it, and nothing logs or stores it.
+	Secret string `json:"secret,omitempty"`
 }
 type Route struct {
 	UID      uint32 `json:"uid"`
@@ -135,6 +138,8 @@ type Reply struct {
 	// It goes only to the gateway's journal, so the operator learns which
 	// account is in the way; no other reply carries it.
 	Name string `json:"name,omitempty"`
+	// Grant answers the sign-in grant operations (ADR 0041).
+	Grant *GrantReply `json:"grant,omitempty"`
 }
 
 // numericID is a canonical nonzero decimal that is not a person: a GitHub
@@ -275,7 +280,7 @@ func validLimit(n uint64) bool { return n >= 1<<20 && n <= 1<<50 && n%1024 == 0 
 
 func ParseRequest(b []byte) (Request, error) {
 	var r Request
-	raw, err := object(b, "version", "operation", "provider", "id", "candidate", "default_limit_bytes", "limit_bytes", "login_hint", "actor", "fields", "slug", "teams", "live_limit", "when")
+	raw, err := object(b, "version", "operation", "provider", "id", "candidate", "default_limit_bytes", "limit_bytes", "login_hint", "actor", "fields", "slug", "teams", "live_limit", "when", "secret")
 	if err != nil {
 		return Request{}, err
 	}
@@ -285,6 +290,12 @@ func ParseRequest(b []byte) (Request, error) {
 		}
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
+		return Request{}, ErrInvalid
+	}
+	if grantOperation(r.Operation) {
+		return parseGrantRequest(raw, r)
+	}
+	if _, ok := raw["secret"]; ok {
 		return Request{}, ErrInvalid
 	}
 	if removalOperation(r.Operation) {
@@ -362,7 +373,7 @@ func ParseRequest(b []byte) (Request, error) {
 }
 func ParseReply(b []byte) (Reply, error) {
 	var r Reply
-	raw, err := objectSized(b, MaxReply, "version", "failure", "route", "generation", "epoch", "users", "next", "quota", "quotas", "access", "created", "integrations", "live_limits", "name")
+	raw, err := objectSized(b, MaxReply, "version", "failure", "route", "generation", "epoch", "users", "next", "quota", "quotas", "access", "created", "integrations", "live_limits", "name", "grant")
 	if err != nil {
 		return Reply{}, err
 	}
@@ -388,20 +399,23 @@ func ParseReply(b []byte) (Reply, error) {
 	}
 	if r.Failure != "" {
 		switch r.Failure {
-		case Denied, Invalid, StateUnavailable, NameCollision, Drift, UIDsExhausted, RuntimeDisabled, RuntimeFull, AdmissionOpen, OperatorOwned, BrowserSetupOff, HostBusy, IntegrationsFile, TenantsFull, QuotaNotInUse, RemovalPending, RemovalStarted:
+		case Denied, Invalid, StateUnavailable, NameCollision, Drift, UIDsExhausted, RuntimeDisabled, RuntimeFull, AdmissionOpen, OperatorOwned, BrowserSetupOff, HostBusy, IntegrationsFile, TenantsFull, QuotaNotInUse, RemovalPending, RemovalStarted, GrantInvalid, GrantExpired, GrantUsed:
 		default:
 			return Reply{}, ErrInvalid
 		}
 		if _, present := raw["name"]; present && (r.Failure != NameCollision || !username(r.Name)) {
 			return Reply{}, ErrInvalid
 		}
-		if r.Route != nil || r.Generation != 0 || r.Epoch != 0 || r.Users != nil || r.Next != "" || (len(raw["quota"]) != 0 || len(raw["quotas"]) != 0 || len(raw["access"]) != 0 || len(raw["integrations"]) != 0 || len(raw["live_limits"]) != 0) {
+		if r.Route != nil || r.Generation != 0 || r.Epoch != 0 || r.Users != nil || r.Next != "" || (len(raw["quota"]) != 0 || len(raw["quotas"]) != 0 || len(raw["access"]) != 0 || len(raw["integrations"]) != 0 || len(raw["live_limits"]) != 0 || len(raw["grant"]) != 0) {
 			return Reply{}, ErrInvalid
 		}
 		return r, nil
 	}
 	if _, present := raw["name"]; present {
 		return Reply{}, ErrInvalid
+	}
+	if len(raw["grant"]) != 0 {
+		return parseGrantReply(raw, r)
 	}
 	if len(raw["live_limits"]) != 0 {
 		return parseLiveReply(raw, r)

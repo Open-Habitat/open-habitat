@@ -518,6 +518,12 @@ func rowFor(a allowFile, bound map[string]binding, id string) AccessRow {
 			row = AccessRow{ID: id, Source: SourceOperator, State: state, Username: b.Username}
 		}
 	}
+	// A person root's sign-in link let in is root's too: the row says so,
+	// and what the gateway may not do to a site.json person it may not do
+	// to them. An entry without a binding admits nobody and has no row.
+	if row.ID == "" && joined && a.linkAdmits(id) {
+		row = AccessRow{ID: id, Source: SourceOperator, State: state, Username: b.Username}
+	}
 	if row.ID == "" {
 		for _, x := range a.Runtime {
 			if x.ID == id {
@@ -573,6 +579,11 @@ func accessRows(a allowFile, bound map[string]binding) []AccessRow {
 	}
 	for _, x := range a.Members {
 		add(x.ID)
+	}
+	for _, x := range a.Link {
+		if _, joined := bound[x.ID]; joined {
+			add(x.ID)
+		}
 	}
 	sort.Slice(ids, func(i, j int) bool { return idLess(ids[i], ids[j]) })
 	rows := make([]AccessRow, 0, len(ids))

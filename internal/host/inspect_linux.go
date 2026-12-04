@@ -64,6 +64,10 @@ type Plan struct {
 	// Integrations is information too: who set each provider's app
 	// credentials and when. Apply converges only the browser_setup switch.
 	Integrations *IntegrationsReport `json:"integrations,omitempty"`
+	// SignInLink is information as well (ADR 0041): the people root's
+	// one-time sign-in link let in, with their accounts, and the latest link
+	// made. Apply carries both over and converges neither.
+	SignInLink *SignInLinkReport `json:"sign_in_link,omitempty"`
 }
 
 // IntegrationsReport is the broker's browser_setup switch as published and as
@@ -81,6 +85,15 @@ type RuntimeAdmissionReport struct {
 	Site    bool                     `json:"site"`
 	Broker  bool                     `json:"broker"`
 	Entries []provision.RuntimeEntry `json:"entries"`
+}
+
+// SignInLinkReport is the broker's link source and its latest grant as
+// observed. People without an account are setups that did not finish. The
+// grant is what `host sign-in-link` last wrote: what it does, for which
+// account and when it was made, expires and was used, never its secret.
+type SignInLinkReport struct {
+	People []provision.LinkEntry       `json:"people"`
+	Grant  *provision.SignInGrantState `json:"grant,omitempty"`
 }
 
 type inspectSources struct {
@@ -340,6 +353,7 @@ func buildPlan(ctx context.Context, sitePath string, src inspectSources) (Plan, 
 }
 func buildPlanMode(ctx context.Context, sitePath string, src inspectSources, preparation bool) (Plan, error) {
 	var runtime *RuntimeAdmissionReport
+	var link *SignInLinkReport
 	var continuation *Operation
 	capture := func() (Inspection, []Action, []byte, error) {
 		r, e := inspect(ctx, sitePath, src)
@@ -383,10 +397,11 @@ func buildPlanMode(ctx context.Context, sitePath string, src inspectSources, pre
 		}
 		state, e := src.broker(ctx)
 		token := ""
-		runtime = nil
+		runtime, link = nil, nil
 		if e == nil {
 			token = state.Token
 			runtime = &RuntimeAdmissionReport{Site: s.Identities.RuntimeAdmission, Broker: state.RuntimeAdmission, Entries: state.Runtime}
+			link = &SignInLinkReport{People: state.Link, Grant: state.SignInGrant}
 		}
 		actions := []Action{{"installation.apply", "blocked", "apply_qualification_required"}, {"broker.admission", "blocked", "broker_state_unavailable"}, {"settings.reconcile", "blocked", "control_observation_required"}, {"administrators.reconcile", "blocked", "control_observation_required"}}
 		if e == nil {
@@ -450,7 +465,7 @@ func buildPlanMode(ctx context.Context, sitePath string, src inspectSources, pre
 			}
 		}
 	}
-	return Plan{Inspection: r, Protocol: ApplyProtocol, PlanID: hex.EncodeToString(sum[:]), Approvable: r.Ready, Actions: actions, Continuation: continuation, RuntimeAdmission: runtime, Integrations: integrations}, nil
+	return Plan{Inspection: r, Protocol: ApplyProtocol, PlanID: hex.EncodeToString(sum[:]), Approvable: r.Ready, Actions: actions, Continuation: continuation, RuntimeAdmission: runtime, Integrations: integrations, SignInLink: link}, nil
 }
 
 // Bind this observation to the machine and boot without disclosing machine IDs.
