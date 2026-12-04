@@ -176,10 +176,19 @@ func taskfleetReply(ctx context.Context, home string, args []string, dest any) (
 	return err == nil, json.Unmarshal(out.b, dest) == nil
 }
 
+// taskfleetReadLimit bounds one Taskfleet answer. The whole-home `run list`
+// carries every run Taskfleet still keeps, ended ones included, at about
+// 2 KiB each, so a long-used account passes a few MiB. Conversation reads are
+// scoped (listParentRuns), but the rail's facts, wakes and worktree checks
+// need every run, and over the bound they all go unavailable at once. The
+// bound is for a runaway reply, not for the history; the companion's reads
+// use the same one.
+const taskfleetReadLimit = 64 << 20
+
 type boundedSpinoffBuffer struct{ b []byte }
 
 func (b *boundedSpinoffBuffer) Write(p []byte) (int, error) {
-	if len(b.b)+len(p) > 4<<20 {
+	if len(b.b)+len(p) > taskfleetReadLimit {
 		return 0, io.ErrShortBuffer
 	}
 	b.b = append(b.b, p...)

@@ -185,8 +185,10 @@ export function branchFacts(branch) {
   // daemon wakes a conversation for after a graceful restart.
   return { open: order.filter(p => open.get(p.id) === p), reported, runs, turnCut, restartCut: restartCut || (restartStop && turnCut) };
 }
+// `run list` carries every run Taskfleet keeps, so a long history passes a few
+// MiB; the bound is for a runaway reply (the daemon's taskfleetReadLimit).
 function taskfleet(args, cwd, timeout = 2500) {
-  return new Promise(resolve => execFile('taskfleet', args, { cwd, timeout, maxBuffer: 4 << 20, env: process.env }, (error, stdout) => {
+  return new Promise(resolve => execFile('taskfleet', args, { cwd, timeout, maxBuffer: 64 << 20, env: process.env }, (error, stdout) => {
     // Without Taskfleet no run exists (the daemon's rest report agrees): an
     // empty inventory, not an unread one.
     if (error) { resolve(error.code === 'ENOENT' && args[1] === 'list' ? { runs: [] } : null); return; }

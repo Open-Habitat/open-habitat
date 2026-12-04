@@ -14,6 +14,12 @@
    ]
   },
   {
+   "command": "taskfleet run wait 01m51veyk0hsa1br34epkr2rpg --output json --check-in 30m",
+   "run_ids": [
+    "01m51veyk0hsa1br34epkr2rpg"
+   ]
+  },
+  {
    "command": "cd ~/src/open-habitat && taskfleet run wait 01m51veyk0hsa1br34epkr2rpg --check-in 45m --output json",
    "run_ids": [
     "01m51veyk0hsa1br34epkr2rpg"

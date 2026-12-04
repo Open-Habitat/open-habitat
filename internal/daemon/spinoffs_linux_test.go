@@ -564,3 +564,61 @@ esac
 		t.Fatalf("unreadable taken-over run was not reported missed (ok %v)", ok)
 	}
 }
+
+// Taskfleet keeps every run it ever made, so `run list` grows with the
+// account's history. An account with a few thousand ended runs must still
+// read the whole-home list (the rail, wakes) and a conversation's live worker:
+// an unreadable list hides it, and every live wait then reads as a run of
+// unknown state. The fake answers every list read with the whole history.
+func TestSpinoffsReadALongTaskfleetHistory(t *testing.T) {
+	cfg, _ := spinoffFixture(t)
+	parent := nativeSession{id: spinoffParent, cwd: "/invented/source", state: "readable"}
+	run := func(id, session, status string) map[string]any {
+		return map[string]any{"run_id": id, "kind": "spinoff", "title": "An ended worker of another conversation with an ordinary title", "status": status, "lifecycle": "autonomous", "source_repo": "/invented/source", "worktree_path": "/invented/source__worktrees/wt-" + id[16:] + "-an-ordinary-slug", "created_at": "2026-10-16T10:00:00Z", "created_by_session": map[string]string{"harness": "pi", "session_id": session}, "supervisor": map[string]any{"pid": nil, "state": "dead", "alive": false}, "node_transcripts": []any{map[string]any{"node_id": "n-0001", "harness": "pi", "session_id": spinoffSession, "support": "supported", "original": map[string]any{"anchor": "run-root", "path": "evidence/n-0001/pi-session.original.jsonl", "availability": "available"}, "live": map[string]any{"anchor": "state-root", "path": ".creating/pi-sessions/" + id + "/worker.jsonl", "availability": "missing"}}}}
+	}
+	runs := []any{}
+	for i := range 4000 {
+		runs = append(runs, run(fmt.Sprintf("01m521vczarx5bkx%010d", i), spinoffSession, "done"))
+	}
+	live := run(spinoffFixtureID, spinoffParent, "pending")
+	live["created_at"] = "2026-12-01T10:00:00Z"
+	live["supervisor"] = map[string]any{"pid": 1, "state": "alive", "alive": true}
+	runs = append(runs, live)
+	list, err := json.MarshalIndent(map[string]any{"schema_version": 1, "warnings": []string{}, "data": map[string]any{"runs": runs}}, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) <= 4<<20 {
+		t.Fatalf("fixture is only %d bytes", len(list))
+	}
+	listFile := filepath.Join(cfg.Home, "list.json")
+	if err := os.WriteFile(listFile, list, 0600); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(cfg.Home, ".local", "bin", "taskfleet")
+	if err := os.MkdirAll(filepath.Dir(bin), 0700); err != nil {
+		t.Fatal(err)
+	}
+	script := "#!/bin/sh\ncase \"$1 $2\" in \"version --output\") printf '%s' '{\"schema_version\":1,\"data\":{\"version\":\"0.24.0\"}}';; \"run list\") exec cat '" + listFile + "';; *) exit 1;; esac\n"
+	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if listed, ok := listTaskfleetRuns(t.Context(), cfg.Home); !ok || len(listed) != len(runs) {
+		t.Fatalf("list read failed: ok=%v runs=%d", ok, len(listed))
+	}
+	w := httptest.NewRecorder()
+	serveSpinoffs(w, httptest.NewRequest("GET", "/api/v1/agents/pi:"+spinoffParent+"/spinoffs", nil), cfg, []nativeSession{parent})
+	var reply struct {
+		Availability string `json:"availability"`
+		Runs         []struct {
+			ID    string `json:"run_id"`
+			State string `json:"state"`
+		} `json:"runs"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &reply); err != nil {
+		t.Fatal(err, w.Body.String())
+	}
+	if reply.Availability != "available" || len(reply.Runs) != 1 || reply.Runs[0].ID != spinoffFixtureID || reply.Runs[0].State == "unknown" {
+		t.Fatalf("live worker hidden by a long history: %s", w.Body.String())
+	}
+}

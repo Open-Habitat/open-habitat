@@ -128,6 +128,45 @@ test('companion uses native authority, fences reused IDs and bounds logs', async
     await rm(directory, { recursive: true, force: true });
   }
 });
+// A Pi stopped for idleness and started again reads the same branch: the
+// earlier Pi's start results, including a wait the stop cut off under the same
+// process id, sit before the new Pi's. A wait the new Pi starts, with the flags
+// an agent adds, is the agent waiting on its run.
+test('a wait started after a Pi restart wakes the agent and names its run', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'oh-restart-wait-'));
+  const path = join(directory, 'p.sock');
+  const previous = process.env.OH_PROCESS_SOCKET;
+  process.env.OH_PROCESS_SOCKET = path;
+  const hooks = new Map(), bus = new Map();
+  const api = { on: (k, f) => hooks.set(k, f), appendEntry() {}, events: {
+    on(k, f) { bus.set(k, [...(bus.get(k) ?? []), f]); },
+    emit(k, q) { for (const f of bus.get(k) ?? []) f(q); },
+  } };
+  const earlier = Date.now() - 3 * 3600 * 1000;
+  companion(api);
+  const now = Date.now();
+  const run = '01m531x6y92ggdqcmb1exzmn10';
+  const command = `taskfleet run wait ${run} --output json --check-in 30m`;
+  const records = [{ id: 'proc_b2df', name: 'odota', command, startTime: now, status: 'running' }];
+  api.events.on('processes:request:list', q => q.reply(records));
+  const start = (process, notify) => ({ message: { role: 'toolResult', toolName: 'process', details: { action: 'start', process, notify } } });
+  const turn = { onSuccess: 'turn', onFailure: 'turn', onKilled: 'context', logMatches: [] };
+  const branch = [
+    start({ id: 'proc_b2df', command: 'npm run dev', startTime: earlier }, { onSuccess: 'context', onFailure: 'context' }),
+    start({ id: 'proc_fc67', command, startTime: earlier + 1 }, turn),
+    start(records[0], turn),
+  ];
+  try {
+    await hooks.get('session_start')({}, { sessionManager: { _persist() {}, getBranch: () => branch } });
+    const list = await request(path, { op: 'list' });
+    assert.equal(list.data.records[0].wakes_agent, true);
+    assert.deepEqual(list.data.records[0].run_ids, [run]);
+  } finally {
+    hooks.get('session_shutdown')();
+    if (previous === undefined) delete process.env.OH_PROCESS_SOCKET; else process.env.OH_PROCESS_SOCKET = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 // The daemon's own stop marks a running turn, so the reply Pi aborts on its
 // way down reads as cut by the restart; an idle Pi's branch is left alone.
 for (const idle of [false, true]) test(`a restart's shutdown ${idle ? 'leaves an idle branch alone' : 'marks the running turn'}`, async () => {

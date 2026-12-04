@@ -115,6 +115,53 @@ describe("background strip facts", () => {
     // Taskfleet did not list the waited run: it is unknown, still waited.
     expect(facts([], [wait]).spin.marks.map((i) => i.waited)).toEqual([true]);
   });
+  it("keeps the wait's own run state when the run list could not be read", () => {
+    // The list read failed (a long Taskfleet history), but the daemon read
+    // each waited run for its wait: the pill draws the waited working mark,
+    // not a dashed mark of unknown state.
+    const ids = [
+      "01m53wnktnxb4w2xgdd79a66de",
+      "01m53wnje1f3ybcw17qsx2sysd",
+      "01m53wnje1f3ybcw17qsx2syse",
+    ];
+    const waits = ids.map((id, i) =>
+      proc({
+        id: `proc_w${i}`,
+        name: `taskfleet run wait ${id}`,
+        command_preview: `taskfleet run wait ${id} --output json --check-in 30m`,
+        process_token: `pt_w${i}`,
+        run_ids: [id],
+        wakes_agent: true,
+        spinoff: [
+          {
+            run_id: id,
+            title: `Worker ${i}`,
+            status: "pending",
+            state: "working",
+            landed: false,
+            commit: null,
+          },
+        ],
+      }),
+    );
+    const f = backgroundFacts({
+      runs: [],
+      spinoffsStale: true,
+      processes: waits,
+      interrupted: 0,
+      availability: "available",
+      reason: null,
+      failed: false,
+      agentIdle: true,
+    });
+    expect(
+      f.spin.marks.map((i) => [i.run.title, i.run.state, i.waited]),
+    ).toEqual([
+      ["Worker 0", "working", true],
+      ["Worker 1", "working", true],
+      ["Worker 2", "working", true],
+    ]);
+  });
   it("marks a live run whose supervisor Taskfleet doubts, after the restart cut its wait", () => {
     // A conversation's cross-repository run, pending with
     // a live worker, read as supervisor dead; the restart cut the wait.

@@ -695,3 +695,102 @@ test("@spinoffs a live run in another state keeps its mark on the closed pill", 
       .filter({ has: page.getByTestId("spinoff-release pilot.12") }),
   ).toHaveAttribute("data-state", "unknown");
 });
+
+test("@spinoffs waits on runs the unread list misses keep the wait mark, and the pill opens", async ({
+  page,
+}) => {
+  // Taskfleet's list could not be read (a long run history), while the agent
+  // waits on each of its three workers with the flags it adds.
+  const ids = [
+    "01m5w60pxynq08hyrxde3s1dyn",
+    "01m5w60pxynq08hyrxde3s1dyp",
+    "01m5w60pxynq08hyrxde3s1dyq",
+  ];
+  await page.route("**/api/v1/agents/pi:*/spinoffs**", (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        parent_id: new URL(route.request().url()).pathname
+          .split("/agents/")[1]
+          .split("/spinoffs")[0],
+        availability: "unavailable",
+        runs: [],
+        transcripts: [],
+      },
+    }),
+  );
+  await page.route("**/api/v1/conversations/*/processes**", (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        owner_generation: "og_example",
+        availability: "available",
+        unavailable_reason: null,
+        interrupted: [],
+        processes: ids.map((id, i) => ({
+          id: `proc_w${i}`,
+          name: `odota ${i}`,
+          command_preview: `taskfleet run wait ${id} --output json --check-in 30m`,
+          process_token: `pt_w${i}`,
+          status: "running",
+          started_at: Date.now() - (3 - i) * 60000,
+          ended_at: null,
+          exit_code: null,
+          signal: null,
+          end_reason: null,
+          wakes_agent: true,
+          run_ids: [id],
+          spinoff: [
+            {
+              run_id: id,
+              title: `worker ${i}`,
+              status: "pending",
+              state: "working",
+              landed: false,
+              commit: null,
+            },
+          ],
+        })),
+      },
+    }),
+  );
+  await page.request.get("/fixture/scenario?value=ready");
+  await page.goto("/workspaces");
+  await page
+    .getByRole("button")
+    .and(page.getByTestId("github-sign-in"))
+    .click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  await page
+    .getByRole("navigation")
+    .getByRole("link")
+    .and(page.getByTestId("workspace-ordinary-dir"))
+    .click();
+  await page
+    .getByRole("button")
+    .and(page.getByTestId("conversation-start"))
+    .click();
+  const pill = page
+    .getByRole("region")
+    .and(page.getByTestId("background-work"))
+    .getByRole("button")
+    .and(page.getByTestId("background-spinoffs"));
+  await expect(pill).toHaveAttribute("data-waited", "3");
+  await expect(
+    pill.locator(
+      '.ah-bg-marks .ah-worker-mark[data-kind="working"][data-waited]',
+    ),
+  ).toHaveCount(3);
+  await expect(
+    pill.locator('.ah-bg-marks .ah-worker-mark[data-kind="unknown"]'),
+  ).toHaveCount(0);
+  await pill.click();
+  await expect(pill).toHaveAttribute("aria-expanded", "true");
+  for (const i of [0, 1, 2])
+    await expect(
+      page
+        .getByRole("tabpanel")
+        .locator('[data-kind="spin"]')
+        .filter({ has: page.getByTestId(`spinoff-worker ${i}`) }),
+    ).toHaveAttribute("data-waited", "true");
+});

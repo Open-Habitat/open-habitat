@@ -42,12 +42,13 @@ import { isImeKey } from "./ime";
 // A `taskfleet run wait` belongs to its spinoff, never a process row.
 //
 // Pisteet (Jari 26.10.2026, proto-background-waits direction 3): the spinoff
-// pill shows one mark per working spinoff instead of a count. The agent's
-// background-wait mark means its ended turn waits on that spinoff; a dashed
-// ring means nobody does, so a wait the agent forgot is visible on the closed
-// pill. Not waiting is a fact, never an error. A live run in another state
-// (Taskfleet doubts its supervisor, or it waits on its parent) keeps a muted
-// mark: the closed pill must never read as "no workers" while one is live.
+// pill shows one mark per working spinoff instead of a count, drawn by
+// WorkerMark: a waited one breathes (awaited), an unwaited one only turns, so
+// a wait the agent forgot is visible on the closed pill. Not waiting is a
+// fact, never an error. A live run in another state (Taskfleet doubts its
+// supervisor, or it waits on its parent) keeps a muted mark; the dashed ring
+// is a run of unknown state, not a missing wait. The closed pill must never
+// read as "no workers" while one is live.
 //
 // Kerro agentille (Jari 28.–29.10.2026, proto-ended-worker-lifecycle round 3,
 // Vanhempi): an ended row is listed while its branch or worktree exists (the
@@ -135,13 +136,16 @@ export function backgroundFacts({
   // The daemon joins a running wait to its run ids; Taskfleet may not answer.
   const waits = processes.filter((p) => p.run_ids.length && processLive(p));
   const known = new Set(runs.map((r) => r.run_id));
+  // A run the list did not name (it could not be read) keeps the state the
+  // daemon read for the wait itself, so a live waited run is not drawn as
+  // one of unknown state.
   const waitOnly: Spinoff[] = waits.flatMap((p) =>
     p.run_ids
       .filter((id) => !known.has(id))
       .map((id) => ({
         run_id: id,
         title: p.spinoff?.find((r) => r.run_id === id)?.title || id,
-        state: "unknown" as const,
+        state: p.spinoff?.find((r) => r.run_id === id)?.state ?? "unknown",
         created_at: new Date(p.started_at).toISOString(),
         preserved: false,
         branch: "",
