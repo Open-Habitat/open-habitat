@@ -74,6 +74,10 @@ the turn record adds the frame's site to the visited sites.
   and a selector absent from the chosen frame; a click into a frame inside a
   closed shadow root and the refusal for one slotted under a rotated element;
   `upload --frame` into the cross-site frame and its refusal in another frame.
+- The whole `./internal/cli` package with `-race` and the native Chrome
+  fixture passed (the same command `test-focused.sh --area go` runs; its
+  host-wide queue timed out twice behind other workers' daemon runs, so it
+  was run directly in a private short scratch directory).
 - Without the rAF wait the two-deep click landed on the iframe element in its
   parent (pointerdown on `#leaf` in the booking frame), which is what the wait
   fixes.
