@@ -24,3 +24,9 @@ All installations must have them off, existing ones included, so it belongs to w
 ## Quick Test
 
 On a host after `host apply`, have the agent fill an address form and a login form in the server browser: no Chrome save/translate bubble appears, and `chrome://policy` shows the policies as managed. `host check` reports a missing or changed policy file.
+
+## Comments
+
+### 2026-12-04T08:19:44Z · @jari
+
+(via conductor) Second anonymized report from a production deployment, 4.12.2026: after the agent filled a registration form with `browser type`, Chrome offered to save the address in the person's view and confused the hand-off. Expected: autofill and password save prompts off by default (already the scope of this issue).
