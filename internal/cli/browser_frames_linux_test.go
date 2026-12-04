@@ -3,16 +3,21 @@
 package cli
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"html"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/browserhost"
+	"github.com/open-habitat/open-habitat/internal/wsframe"
 )
 
 func TestBrowserFrameArguments(t *testing.T) {
@@ -64,6 +69,9 @@ func TestResolveFrame(t *testing.T) {
 		{Index: 2, ID: strings.Repeat("2", 32), Parent: &one, URL: "https://pay.example/card"},
 		{Index: 3, ID: strings.Repeat("3", 32), Parent: &zero, URL: "https://widget.example/ads"},
 	}
+	for i := range frames {
+		frames[i].fullURL = frames[i].URL
+	}
 	for selector, want := range map[string]int{
 		"0": 0, "2": 2, strings.Repeat("3", 32): 3, "pay.example": 2, "step1": 1,
 		// The main document is reached by index or id, not by URL.
@@ -82,9 +90,74 @@ func TestResolveFrame(t *testing.T) {
 			t.Fatalf("%q: got %v %v, want %d", selector, f.Index, err, want)
 		}
 	}
+	// Matching sees the whole URL, also past what a listing shows.
+	long := append([]browserFrame(nil), frames...)
+	long[3].fullURL = "https://widget.example/ads?" + strings.Repeat("x", 3000) + "&step1"
+	long[3].URL = truncateBrowserURL(long[3].fullURL)
+	if _, err := resolveFrame(long, "step1"); err == nil || !strings.Contains(err.Error(), "matched 2 frames") {
+		t.Fatalf("ambiguity past the listed URL: %v", err)
+	}
 	_, err := resolveFrame(frames, "widget.example")
 	if !strings.Contains(err.Error(), "step1") || !strings.Contains(err.Error(), "ads") || strings.Contains(err.Error(), "pay.example") {
 		t.Fatalf("ambiguity lists the matching frames only: %v", err)
+	}
+}
+
+// A release answered with PersonTookControl stops the command before the
+// press it was preparing.
+func TestBrowserReleaseStopsWhenPersonTookControl(t *testing.T) {
+	server, client := net.Pipe()
+	defer server.Close()
+	defer client.Close()
+	go func() {
+		r := bufio.NewReader(server)
+		for _, message := range []string{browserhost.PersonTookControl, "No object group"} {
+			f, err := wsframe.ReadFrame(r, 1<<20, true)
+			if err != nil {
+				return
+			}
+			var m struct {
+				ID int `json:"id"`
+			}
+			_ = json.Unmarshal(f.Payload, &m)
+			b, _ := json.Marshal(map[string]any{"id": m.ID, "error": map[string]any{"code": -32000, "message": message}})
+			_, _ = server.Write(wsframe.AppendFrame(nil, wsframe.OpText, b, false))
+		}
+	}()
+	c := &browserCDP{conn: client, reader: bufio.NewReader(client), loads: map[string]bool{}}
+	var ce *cliError
+	if err := c.release("g"); !errors.As(err, &ce) || ce.code != "browser_person_took_control" {
+		t.Fatalf("release after the person's turn: %v", err)
+	}
+	if err := c.release("g"); err != nil {
+		t.Fatalf("an ordinary release failure is not the command's: %v", err)
+	}
+}
+
+// After the command has acted, a call held through the person's turn is an
+// uncertain outcome, never "not carried out".
+func TestBrowserHeldAfterActingIsUncertain(t *testing.T) {
+	server, client := net.Pipe()
+	defer server.Close()
+	defer client.Close()
+	go func() {
+		r := bufio.NewReader(server)
+		f, err := wsframe.ReadFrame(r, 1<<20, true)
+		if err != nil {
+			return
+		}
+		var m struct {
+			ID int `json:"id"`
+		}
+		_ = json.Unmarshal(f.Payload, &m)
+		b, _ := json.Marshal(map[string]any{"id": m.ID, "error": map[string]any{"code": -32000, "message": browserhost.PersonTookControl}})
+		_, _ = server.Write(wsframe.AppendFrame(nil, wsframe.OpText, b, false))
+	}()
+	c := &browserCDP{conn: client, reader: bufio.NewReader(client), loads: map[string]bool{}, acted: true}
+	err := c.call("Page.getFrameTree", map[string]any{}, nil)
+	var ce *cliError
+	if err == nil || errors.As(err, &ce) {
+		t.Fatalf("held call after acting: %v", err)
 	}
 }
 
@@ -108,6 +181,12 @@ func (f *browserFrameFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 <button id="masked" onclick="window.maskedClicked=true">Masked</button><div id="mask"></div>
 <iframe id="leaf" src="`+html.EscapeString(f.origin)+`/frames-leaf"></iframe>
 <div id="spacer"></div><button id="far" onclick="window.farClicked=true">Far</button>`+recorder)
+	case "/frames-shadow":
+		cross, _ := json.Marshal(f.cross)
+		io.WriteString(w, `<!doctype html><title>Shadow</title><style>body{margin:0}</style><div id="plain-host"></div><div id="rot-host"><iframe id="slotted" src="`+html.EscapeString(f.cross)+`/frames-leaf?slotted"></iframe></div>
+<script>const cross=`+string(cross)+`;
+document.querySelector('#plain-host').attachShadow({mode:'closed'}).innerHTML='<iframe src="'+cross+'/frames-leaf?shadow" style="width:300px;height:120px"></iframe>';
+document.querySelector('#rot-host').attachShadow({mode:'closed'}).innerHTML='<div style="transform:rotate(180deg);width:320px"><slot></slot></div>';</script>`)
 	case "/frames-leaf":
 		io.WriteString(w, `<!doctype html><title>Leaf</title><style>body{margin:0}</style><button id="leaf-button" style="margin:30px 0 0 40px" onclick="window.leafClicked=true">Confirm</button>`+recorder)
 	case "/frames-local":
@@ -221,12 +300,36 @@ func testBrowserFrames(t *testing.T, st browserConnectionInfo, tab string, fixtu
 	if got := run(browserAction{verb: "eval", tab: tab, frame: "frames-booking", value: "!!(window.underVeil||window.maskedClicked)"}); got["value"] != false {
 		t.Fatalf("refused click reached the frame: %v", got)
 	}
+	// A scaled iframe maps; a rotated one refuses rather than press elsewhere.
+	run(browserAction{verb: "eval", tab: tab, frame: "frames-booking", value: "document.querySelector('#out').textContent=''"})
+	run(browserAction{verb: "eval", tab: tab, value: "document.querySelector('#booking').style.cssText='transform:scale(0.8);transform-origin:0 0'"})
+	run(browserAction{verb: "click", tab: tab, frame: "frames-booking", selector: "#book"})
+	if got := run(browserAction{verb: "eval", tab: tab, frame: "frames-booking", value: "document.querySelector('#out').textContent"}); got["value"] != "Synthetic Guest" {
+		t.Fatalf("click in a scaled iframe: %v", got)
+	}
+	for _, style := range []string{"transform:rotate(180deg)", "rotate:90deg", "scale:-1 1", "transform:perspective(500px) rotateY(10deg)"} {
+		run(browserAction{verb: "eval", tab: tab, value: "document.querySelector('#booking').style.cssText='';document.querySelector('#wrap').style.cssText='position:relative;margin-left:37px;" + style + "'"})
+		refused(browserAction{verb: "click", tab: tab, frame: "frames-booking", selector: "#book"}, "rotated, mirrored")
+	}
+	run(browserAction{verb: "eval", tab: tab, value: "document.querySelector('#wrap').style.cssText=''"})
 	// Zero or several frames, or no element in the chosen frame.
 	refused(browserAction{verb: "eval", tab: tab, frame: "frames-", value: "1"}, "matched 3 frames")
 	refused(browserAction{verb: "click", tab: tab, frame: "nothing-here", selector: "#book"}, "matched 0 frames")
 	refused(browserAction{verb: "click", tab: tab, frame: "9", selector: "#book"}, "candidates")
 	refused(browserAction{verb: "click", tab: tab, frame: "frames-local", selector: "#book"}, "selector matches: 0")
 	refused(browserAction{verb: "click", tab: tab, frame: "frames-local", text: "Book"}, "matched 0 visible")
+	// A frame in a closed shadow root is clicked into; one slotted under a
+	// rotated element of a closed shadow tree refuses.
+	run(browserAction{verb: "goto", tab: tab, value: fixture.origin + "/frames-shadow"})
+	run(browserAction{verb: "click", tab: tab, frame: "leaf?shadow", selector: "#leaf-button"})
+	if got := run(browserAction{verb: "eval", tab: tab, frame: "leaf?shadow", value: "window.leafClicked===true"}); got["value"] != true {
+		t.Fatalf("click into a shadow-root frame: %v", got)
+	}
+	refused(browserAction{verb: "click", tab: tab, frame: "leaf?slotted", selector: "#leaf-button"}, "rotated, mirrored")
+	if got := run(browserAction{verb: "eval", tab: tab, frame: "leaf?slotted", value: "!!window.leafClicked"}); got["value"] != false {
+		t.Fatalf("refused click reached the slotted frame: %v", got)
+	}
+	run(browserAction{verb: "goto", tab: tab, value: fixture.origin + "/frames"})
 	// upload --frame narrows the search to that frame.
 	file := filepath.Join(t.TempDir(), "ticket.txt")
 	if err := os.WriteFile(file, []byte("synthetic ticket"), 0600); err != nil {

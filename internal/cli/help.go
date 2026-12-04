@@ -339,7 +339,7 @@ func commandHelp(args []string) (any, error) {
 						flag["description"] = "Exact case-sensitive accessible name or trimmed visible text of one visible enabled button/link (including button/link roles); in the main document, or in the --frame frame; at most 4096 bytes; mutually exclusive with positional/--selector; zero or multiple matches refuse with candidate diagnostics (exit 1)"
 					}
 				case "--frame":
-					flag["description"] = "Act inside one frame of the tab instead of the main document: an index or 32-character id from agent browser frames, or otherwise a case-sensitive substring of an iframe's URL; the id survives the frame's own navigation, an index shifts when frames are added; zero or several matching frames refuse with candidates (exit 1); click translates its point to the tab and refuses when anything covers the iframe there; url/title in the result stay the tab's, frame names the frame"
+					flag["description"] = "Act inside one frame of the tab instead of the main document: an index or 32-character id from agent browser frames, or otherwise a case-sensitive substring of an iframe's URL; prefer the id, which survives the frame's own navigation; an index can change whenever the page's frames change; zero or several matching frames refuse with candidates (exit 1); click translates its point to the tab and refuses when anything covers the iframe there; url/title in the result stay the tab's, frame names the frame"
 				case "--within":
 					flag["description"] = "Only dialog is accepted, with --text: search the topmost visible open [role=dialog] or dialog[open]; no fallback to the page if absent"
 					flag["accepted_values"] = []string{"dialog"}

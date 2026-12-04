@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/browserhost"
@@ -26,10 +27,12 @@ type browserCDP struct {
 	id      int
 	session string
 	// page is the tab's own session; session differs from it while a
-	// command works in an out-of-process frame. context, when nonzero,
-	// names the frame's main-world execution context for Runtime calls.
+	// command works in an out-of-process frame. context, when set, is the
+	// frame's main-world execution context's unique id for Runtime calls:
+	// numeric context ids are reused across renderer processes, so after a
+	// navigation one could name another frame's context.
 	page    string
-	context int
+	context string
 	loads   map[string]bool
 	loaders map[string]string
 	// Only the attached main frame matters when a click starts navigation.
@@ -38,8 +41,14 @@ type browserCDP struct {
 	// Non-nil while frames are discovered: the iframe sessions auto-attach
 	// reports, each the agent's as a child of its own.
 	frameSessions []string
-	// Non-nil while a frame's default execution context is looked up.
-	contexts map[string]int
+	// Non-nil while execution contexts are looked up: unique ids by
+	// "frame:<frame id>" for a frame's default context and by "id:<numeric
+	// id>" for every context reported.
+	contexts map[string]string
+	// acted is set once the command has done something to the page; a
+	// later call held through the person's turn no longer means that
+	// nothing was carried out.
+	acted bool
 }
 
 var errBrowserCDPBusy = errors.New("another browser client is connected or disconnecting")
@@ -148,16 +157,20 @@ func (c *browserCDP) next() (map[string]json.RawMessage, error) {
 		if method == "Runtime.executionContextCreated" && c.contexts != nil && session == c.session {
 			var p struct {
 				Context struct {
-					ID      int `json:"id"`
-					AuxData struct {
+					ID       int    `json:"id"`
+					UniqueID string `json:"uniqueId"`
+					AuxData  struct {
 						FrameID   string `json:"frameId"`
 						IsDefault bool   `json:"isDefault"`
 					} `json:"auxData"`
 				} `json:"context"`
 			}
 			json.Unmarshal(m["params"], &p)
-			if p.Context.AuxData.IsDefault && p.Context.AuxData.FrameID != "" && len(c.contexts) < browserFrameMax {
-				c.contexts[p.Context.AuxData.FrameID] = p.Context.ID
+			if p.Context.UniqueID != "" && len(c.contexts) < 4*browserFrameMax {
+				c.contexts["id:"+strconv.Itoa(p.Context.ID)] = p.Context.UniqueID
+				if p.Context.AuxData.IsDefault && p.Context.AuxData.FrameID != "" {
+					c.contexts["frame:"+p.Context.AuxData.FrameID] = p.Context.UniqueID
+				}
 			}
 		}
 		if session == c.page && c.clickFrame != "" {
@@ -201,6 +214,9 @@ func (c *browserCDP) call(method string, params any, out any) error {
 			}
 			_ = json.Unmarshal(m["error"], &e)
 			if e.Message == browserhost.PersonTookControl {
+				if c.acted {
+					return fmt.Errorf("the person took control after this command had acted; inspect the page")
+				}
 				// The command waited while the person drove and was never
 				// sent: the page may now be different.
 				return &cliError{code: "browser_person_took_control", message: "the person took control during this command and it was not carried out; inspect the page before continuing", exit: 1}
@@ -217,10 +233,21 @@ func (c *browserCDP) call(method string, params any, out any) error {
 // inContext adds the selected frame's execution context to Runtime
 // parameters; without one, Runtime uses the session's main frame.
 func (c *browserCDP) inContext(params map[string]any) map[string]any {
-	if c.context != 0 {
-		params["contextId"] = c.context
+	if c.context != "" {
+		params["uniqueContextId"] = c.context
 	}
 	return params
+}
+
+// release frees a remote object group. Its error matters only when the
+// person took control meanwhile: the command must stop before any input.
+func (c *browserCDP) release(group string) error {
+	err := c.call("Runtime.releaseObjectGroup", map[string]any{"objectGroup": group}, nil)
+	var took *cliError
+	if errors.As(err, &took) {
+		return err
+	}
+	return nil
 }
 
 type browserCDPRejected struct{ method string }
@@ -316,7 +343,7 @@ func (c *browserCDP) prepareClick() error {
 
 func (c *browserCDP) settleClick() error {
 	session := c.session
-	c.session, c.context = c.page, 0
+	c.session, c.context = c.page, ""
 	defer func() { c.session = session }()
 	if err := c.call("Page.getFrameTree", map[string]any{}, nil); err != nil {
 		return err
@@ -333,7 +360,7 @@ func (c *browserCDP) settleClick() error {
 // inside a frame, so the turn record keeps naming the page the person sees.
 func (c *browserCDP) pageMetadata(result map[string]any) error {
 	session, context := c.session, c.context
-	c.session, c.context = c.page, 0
+	c.session, c.context = c.page, ""
 	v, err := c.evaluate(`({url:location.href,title:document.title})`)
 	c.session, c.context = session, context
 	if err != nil {

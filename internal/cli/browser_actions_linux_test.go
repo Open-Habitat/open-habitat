@@ -216,7 +216,7 @@ func TestBrowserActionsNative(t *testing.T) {
 			io.WriteString(w, textClickFixture)
 		case "/upload", "/upload-frame", "/upload-churn", "/got":
 			uploadFixture.ServeHTTP(w, r)
-		case "/frames", "/frames-booking", "/frames-leaf", "/frames-local":
+		case "/frames", "/frames-booking", "/frames-leaf", "/frames-local", "/frames-shadow":
 			frameFixture.ServeHTTP(w, r)
 		case "/held":
 			requested <- struct{}{}

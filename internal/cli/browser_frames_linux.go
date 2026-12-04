@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -25,9 +27,12 @@ var browserFrameIDPattern = regexp.MustCompile(`^[0-9A-F]{32}$`)
 
 // browserFrame is one document of a tab. Index is its depth-first position
 // from the main document (0); under each parent come first the frames in its
-// own process in document order, then the out-of-process ones in the order
-// Chrome reports them (it lists them only in their own sessions). An index
-// shifts when the page adds or removes frames. ID is Chrome's frame id, which stays the same
+// own process in the order the page created them, then the out-of-process
+// ones ordered by id. Chrome lists those only in their own sessions and
+// reports the sessions in no stable order, and sorting keeps two listings of
+// an unchanged page the same. An index changes whenever the page's frames
+// change (one added, removed, or moved to another process by navigating
+// across sites); the id does not. ID is Chrome's frame id, which stays the same
 // for the life of the iframe element, also when the frame navigates to the
 // next step of its flow or to another site.
 type browserFrame struct {
@@ -42,7 +47,7 @@ type browserFrame struct {
 	// where the iframe element is. root marks a session's own main frame,
 	// which Runtime reaches without naming an execution context.
 	session, parentSession string
-	parentID               string
+	parentID, fullURL      string
 	root                   bool
 	children               []string
 }
@@ -128,6 +133,19 @@ func (c *browserCDP) frames() ([]browserFrame, error) {
 	if len(order) == 0 {
 		return nil, fmt.Errorf("the tab reported no frames")
 	}
+	for _, f := range byID {
+		if len(f.children) < 2 {
+			continue
+		}
+		sort.SliceStable(f.children, func(i, j int) bool {
+			a, b := byID[f.children[i]], byID[f.children[j]]
+			if a.OutOfProcess != b.OutOfProcess {
+				return !a.OutOfProcess
+			}
+			return a.OutOfProcess && a.ID < b.ID
+		})
+	}
+	sort.SliceStable(order[1:], func(i, j int) bool { return order[1+i] < order[1+j] })
 	// Depth-first from the main document; frames whose parent never showed
 	// up (a child session that outlived its parent) follow at the end.
 	var out []browserFrame
@@ -141,7 +159,7 @@ func (c *browserCDP) frames() ([]browserFrame, error) {
 		placed[id] = true
 		row := *f
 		row.Index, row.Parent = len(out), parent
-		row.URL = truncateBrowserURL(f.URL)
+		row.URL, row.fullURL = truncateBrowserURL(f.URL), f.URL
 		row.Origin = browserOrigin(f.URL)
 		out = append(out, row)
 		index := row.Index
@@ -213,7 +231,7 @@ func resolveFrame(frames []browserFrame, selector string) (browserFrame, error) 
 		}
 	default:
 		for _, f := range frames[1:] {
-			if strings.Contains(f.URL, selector) {
+			if strings.Contains(f.fullURL, selector) {
 				matches = append(matches, f)
 			}
 		}
@@ -261,20 +279,20 @@ func isDecimal(s string) bool {
 // enabled Runtime domain for the rest of the command, as it does without
 // --frame.
 func (c *browserCDP) enterFrame(f browserFrame) error {
-	c.session, c.context = f.session, 0
+	c.session, c.context = f.session, ""
 	if f.root {
 		return nil
 	}
-	c.contexts = map[string]int{}
+	c.contexts = map[string]string{}
 	defer func() { c.contexts = nil }()
 	if err := c.call("Runtime.enable", map[string]any{}, nil); err != nil {
 		return err
 	}
-	id := c.contexts[f.ID]
+	id := c.contexts["frame:"+f.ID]
 	if err := c.call("Runtime.disable", map[string]any{}, nil); err != nil {
 		return err
 	}
-	if id == 0 {
+	if id == "" {
 		return browserActionRefused("frame " + strconv.Itoa(f.Index) + " has no script context yet (still loading or sandboxed); nothing was done; read frames again")
 	}
 	c.context = id
@@ -283,15 +301,17 @@ func (c *browserCDP) enterFrame(f browserFrame) error {
 
 // leaveFrame returns Runtime and Input calls to the tab's own session.
 func (c *browserCDP) leaveFrame() {
-	c.session, c.context = c.page, 0
+	c.session, c.context = c.page, ""
 }
 
 // framePoint turns a point in a frame's viewport into the tab's viewport,
 // one iframe at a time up to the main document. At each level the point has
 // to lie inside the iframe's visible content box and the iframe itself has to
 // be what a press there would hit, so an overlay over the iframe refuses the
-// click as an overlay over an element does. Only scaling transforms of an
-// iframe are accounted for.
+// click as an overlay over an element does. The mapping holds for
+// translation and positive scaling only; an iframe whose box on the page is
+// rotated, mirrored, skewed or in 3D refuses, since the press could land on
+// another element of the frame.
 func (c *browserCDP) framePoint(frames []browserFrame, f browserFrame, x, y float64) (float64, float64, error) {
 	defer c.leaveFrame()
 	byID := map[string]browserFrame{}
@@ -303,14 +323,32 @@ func (c *browserCDP) framePoint(frames []browserFrame, f browserFrame, x, y floa
 		if !ok {
 			return 0, 0, fmt.Errorf("frame parent disappeared")
 		}
-		owner, err := c.frameOwner(f.ID, f.parentSession)
+		owner, backend, err := c.frameOwner(f.ID, f.parentSession)
 		if err != nil {
 			return 0, 0, err
 		}
 		v, err := c.objectValue(owner, framePointFunction, x, y)
-		c.call("Runtime.releaseObjectGroup", map[string]any{"objectGroup": browserFrameGroup}, nil)
+		if released := c.release(browserFrameGroup); err == nil {
+			err = released
+		}
 		if err != nil {
 			return 0, 0, err
+		}
+		// The rendered box, not the styles, says whether the frame is
+		// upright: it also covers transforms through slots and closed
+		// shadow roots.
+		var quads struct {
+			Quads [][]float64 `json:"quads"`
+		}
+		if err := c.call("DOM.getContentQuads", map[string]any{"backendNodeId": backend}, &quads); err != nil {
+			var rejected *browserCDPRejected
+			if !errors.As(err, &rejected) {
+				return 0, 0, err
+			}
+			return 0, 0, browserActionRefused(fmt.Sprintf("not_visible: the iframe of frame %d has no box on the page; nothing was clicked", f.Index))
+		}
+		if len(quads.Quads) != 1 || !uprightQuad(quads.Quads[0]) {
+			return 0, 0, browserActionRefused(fmt.Sprintf("the iframe of frame %d is rotated, mirrored, skewed, in 3D or split on the page, so the element's position on screen cannot be mapped; nothing was clicked", f.Index))
 		}
 		var p struct {
 			X, Y    float64
@@ -351,12 +389,14 @@ func (c *browserCDP) revealFrame(frames []browserFrame, f browserFrame) error {
 		f = parent
 	}
 	for i := len(chain) - 1; i >= 0; i-- {
-		owner, err := c.frameOwner(chain[i].ID, chain[i].parentSession)
+		owner, _, err := c.frameOwner(chain[i].ID, chain[i].parentSession)
 		if err != nil {
 			return err
 		}
 		_, err = c.objectValue(owner, `function(){this.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});return true}`)
-		c.call("Runtime.releaseObjectGroup", map[string]any{"objectGroup": browserFrameGroup}, nil)
+		if released := c.release(browserFrameGroup); err == nil {
+			err = released
+		}
 		if err != nil {
 			return err
 		}
@@ -366,13 +406,13 @@ func (c *browserCDP) revealFrame(frames []browserFrame, f browserFrame) error {
 
 // frameOwner resolves the iframe element of a frame in its parent's main
 // world, by the parent session's own record of which element owns it.
-func (c *browserCDP) frameOwner(frameID, parentSession string) (string, error) {
-	c.session, c.context = parentSession, 0
+func (c *browserCDP) frameOwner(frameID, parentSession string) (string, int, error) {
+	c.session, c.context = parentSession, ""
 	var owner struct {
 		BackendNodeID int `json:"backendNodeId"`
 	}
 	if err := c.call("DOM.getFrameOwner", map[string]any{"frameId": frameID}, &owner); err != nil {
-		return "", err
+		return "", 0, err
 	}
 	var node struct {
 		Object struct {
@@ -380,15 +420,28 @@ func (c *browserCDP) frameOwner(frameID, parentSession string) (string, error) {
 		} `json:"object"`
 	}
 	if err := c.call("DOM.resolveNode", map[string]any{"backendNodeId": owner.BackendNodeID, "objectGroup": browserFrameGroup}, &node); err != nil {
-		return "", err
+		return "", 0, err
 	}
 	if node.Object.ObjectID == "" {
-		return "", fmt.Errorf("iframe element could not be resolved")
+		return "", 0, fmt.Errorf("iframe element could not be resolved")
 	}
-	return node.Object.ObjectID, nil
+	return node.Object.ObjectID, owner.BackendNodeID, nil
 }
 
 const browserFrameGroup = "habitat-frame"
+
+// framePresented waits until the document has presented a frame: two
+// animation frames, bounded because a background tab paints none.
+const framePresented = `await Promise.race([new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),new Promise(r=>setTimeout(r,250))]);`
+
+// uprightQuad reports whether a content quad (top-left, top-right,
+// bottom-right, bottom-left) is an axis-aligned rectangle the right way up.
+func uprightQuad(q []float64) bool {
+	const e = 0.01
+	return len(q) == 8 && q[0] < q[2] && q[1] < q[7] &&
+		math.Abs(q[1]-q[3]) < e && math.Abs(q[2]-q[4]) < e &&
+		math.Abs(q[5]-q[7]) < e && math.Abs(q[0]-q[6]) < e
+}
 
 func (c *browserCDP) objectValue(objectID, function string, args ...any) (json.RawMessage, error) {
 	values := make([]map[string]any, len(args))
@@ -413,7 +466,7 @@ func (c *browserCDP) objectValue(objectID, function string, args ...any) (json.R
 // scroll it would still hit where the iframe was. A background tab paints no
 // frames, hence the bound.
 const framePointFunction = `async function(x,y){
-await Promise.race([new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),new Promise(r=>setTimeout(r,250))]);
+` + framePresented + `
 const e=this;
 if(!e.isConnected)return {refused:'frame_changed'};
 if(e.checkVisibility && !e.checkVisibility({visibilityProperty:true}))return {refused:'not_visible'};
@@ -425,7 +478,7 @@ const right=left+(e.clientWidth-pl-pr)*sx, bottom=top+(e.clientHeight-pt-pb)*sy;
 const px=left+x*sx, py=top+y*sy;
 const vw=document.documentElement.clientWidth||innerWidth, vh=document.documentElement.clientHeight||innerHeight;
 if(!(px>=left && px<right && py>=top && py<bottom) || px<0 || py<0 || px>=vw || py>=vh)return {refused:'not_visible'};
-const hit=document.elementFromPoint(px,py);
+const root=e.getRootNode(), hit=(root.elementFromPoint?root:document).elementFromPoint(px,py);
 if(hit!==e){
   let d='nothing';
   if(hit){d=hit.localName+(hit.id?'#'+hit.id:'');for(const c of Array.from(hit.classList).slice(0,3))d+='.'+c;}

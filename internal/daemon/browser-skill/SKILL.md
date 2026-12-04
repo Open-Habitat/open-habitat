@@ -110,9 +110,10 @@ in the main document: `eval` runs in the frame's own page script context,
 the tab, and refuses when something covers the element in the frame or covers
 the iframe on the page. A frame that is still loading is waited for. Zero or
 several matching frames refuse and list the candidates. The `id` stays the
-same while the frame moves from step to step of its flow; an index changes
-when the page adds or removes frames, so read `frames` again rather than
-reusing an old index. A navigation the click sets off inside the frame is not
+same while the frame moves from step to step of its flow, so use it for a
+sequence of actions; an index can change whenever the page's frames change
+(one added, removed or navigated to another site), so read `frames` again
+rather than reusing an old index. A navigation the click sets off inside the frame is not
 waited for: read the frame again, or wait for what you expect with a Promise
 in `eval --frame`. The result's `url` and `title` stay the tab's, and `frame`
 names the frame acted in. The same consent applies inside a frame: a payment

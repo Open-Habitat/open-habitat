@@ -412,6 +412,12 @@ func runBrowserAction(c *browserCDP, a browserAction, downloads string) (any, er
 			case "click", "type":
 				sel, _ := json.Marshal(a.selector)
 				expr = `(()=>{let es;try{es=document.querySelectorAll(` + string(sel) + `)}catch{return {refused:'invalid_selector'}};if(es.length!==1)return {refused:'selector_must_match_one',count:es.length};const e=es[0];if(e.disabled)return {refused:'disabled'};`
+				if a.verb == "click" && a.frame != "" {
+					// Inside a frame the guard runs after the scroll has
+					// been presented, so what the scroll set off (a sticky
+					// bar, a lazy block) is in place when it hit-tests.
+					expr = "(async" + strings.TrimPrefix(expr, "(") + frameScrolled
+				}
 				if a.verb == "click" {
 					expr += clickPointExpression
 				} else {
@@ -482,6 +488,9 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 			}
 			if err != nil {
 				return nil, err
+			}
+			if a.verb == "type" || a.verb == "eval" {
+				c.acted = true
 			}
 			if a.verb == "click" || a.verb == "type" {
 				var guard struct {
@@ -610,6 +619,13 @@ func (c *browserCDP) pointerClick(x, y float64) error {
 		if err := c.call("Input.dispatchMouseEvent", event, nil); err != nil {
 			return err
 		}
+		if event["type"] == "mousePressed" {
+			c.acted = true
+		}
 	}
 	return nil
 }
+
+// frameScrolled scrolls the element into view and waits for the frame to be
+// presented before the click guard measures it.
+const frameScrolled = `e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});` + framePresented

@@ -11,9 +11,13 @@ import (
 // Keep remote element handles for this command only: no page attributes, global
 // variables or selector re-resolution between matching and the pointer check.
 // Chromium computes accessible names, including labelledby and native labels.
-func (c *browserCDP) textClickPoint(a browserAction) (json.RawMessage, error) {
+func (c *browserCDP) textClickPoint(a browserAction) (point json.RawMessage, err error) {
 	const group = "habitat-text-click"
-	defer c.call("Runtime.releaseObjectGroup", map[string]any{"objectGroup": group}, nil)
+	defer func() {
+		if released := c.release(group); err == nil && released != nil {
+			point, err = nil, released
+		}
+	}()
 	within, _ := json.Marshal(a.within)
 	var collected struct {
 		Result    struct{ ObjectID string }
@@ -99,7 +103,11 @@ func (c *browserCDP) textClickPoint(a browserAction) (json.RawMessage, error) {
 		b, _ := json.Marshal(rows)
 		return nil, browserActionRefused(fmt.Sprintf("--text %q matched %d visible enabled controls; nothing was clicked; candidates (text, accessible name, role, locator; first 20 of %d): %s; use --within dialog or --selector to disambiguate", a.text, len(matches), total, b))
 	}
-	return c.elementValue(matches[0].objectID, `function(){return (()=>{`+textClickHelpers+`const e=this, root=scope(`+string(within)+`);if(!e.isConnected || !root || !root.contains(e) || !eligible(e))return {refused:'text_target_changed'};`+clickPointExpression+`;}`)
+	settle := ""
+	if a.frame != "" {
+		settle = `const e=this;` + frameScrolled
+	}
+	return c.elementValue(matches[0].objectID, `async function(){`+settle+`return (()=>{`+textClickHelpers+`const e=this, root=scope(`+string(within)+`);if(!e.isConnected || !root || !root.contains(e) || !eligible(e))return {refused:'text_target_changed'};`+clickPointExpression+`;}`)
 }
 
 func truncateBrowserLabel(s string) string {
@@ -115,7 +123,7 @@ func (c *browserCDP) elementValue(objectID, function string) (json.RawMessage, e
 		Result    struct{ Value json.RawMessage }
 		Exception json.RawMessage `json:"exceptionDetails"`
 	}
-	if err := c.call("Runtime.callFunctionOn", map[string]any{"objectId": objectID, "functionDeclaration": function, "returnByValue": true}, &out); err != nil {
+	if err := c.call("Runtime.callFunctionOn", map[string]any{"objectId": objectID, "functionDeclaration": function, "returnByValue": true, "awaitPromise": true}, &out); err != nil {
 		return nil, err
 	}
 	if len(out.Exception) != 0 || len(out.Result.Value) == 0 {

@@ -11,6 +11,7 @@ import (
 	"mime"
 	"os"
 	"path/filepath"
+	"strconv"
 	"syscall"
 )
 
@@ -113,8 +114,8 @@ func readBrowserUploadFile(p string, remaining int) (browserUploadFile, error) {
 }
 
 type browserUploadTarget struct {
-	session, frameURL, frameID string
-	frameIndex, context        int
+	session, frameURL, frameID, document string
+	frameIndex                           int
 }
 
 // upload finds the one element the selector matches across the tab's frames,
@@ -123,8 +124,7 @@ type browserUploadTarget struct {
 func (c *browserCDP) upload(a browserAction) (map[string]any, error) {
 	page := c.session
 	defer func() { c.session = page }()
-	sel, _ := json.Marshal(a.selector)
-	targets, matches, err := c.uploadCandidates(a, `(()=>{try{return document.querySelectorAll(`+string(sel)+`).length}catch{return -1}})()`)
+	targets, matches, err := c.uploadCandidates(a)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +138,7 @@ func (c *browserCDP) upload(a browserAction) (map[string]any, error) {
 	t := targets[0]
 	c.session = t.session
 	defer c.call("Runtime.releaseObjectGroup", map[string]any{"objectGroup": browserUploadWorld}, nil)
-	element, err := c.uploadObject(t.context, `document.querySelectorAll(`+string(sel)+`)[0]`)
+	element, err := c.uploadObject(t.document, `function(sel){return this.querySelectorAll(sel)[0]}`, map[string]any{"value": a.selector})
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +158,7 @@ func (c *browserCDP) upload(a browserAction) (map[string]any, error) {
 	if err := uploadRefusal(check); err != nil {
 		return nil, err
 	}
-	holder, err := c.uploadObject(t.context, `[]`)
+	holder, err := c.uploadObject(t.document, `function(){return []}`)
 	if err != nil {
 		return nil, err
 	}
@@ -178,6 +178,7 @@ func (c *browserCDP) upload(a browserAction) (map[string]any, error) {
 	if err := uploadRefusal(set); err != nil {
 		return nil, err
 	}
+	c.acted = true
 	rows := make([]map[string]any, len(a.files))
 	for i, f := range a.files {
 		rows[i] = map[string]any{"name": f.Name, "type": f.Type, "bytes": len(f.data)}
@@ -199,7 +200,12 @@ func uploadRefusal(v json.RawMessage) error {
 // uploadCandidates counts selector matches in every frame of the tab, or
 // only in the --frame one, and returns the frames that match. Each frame is
 // searched once, in an isolated world of the session that owns its document.
-func (c *browserCDP) uploadCandidates(a browserAction, count string) ([]browserUploadTarget, int, error) {
+// The world is named by its unique context id, looked up with Runtime
+// briefly enabled: numeric context ids are reused across renderer processes,
+// so a frame that navigated to another site meanwhile could lend its id to
+// another frame's world. Everything after works on the world's document
+// object.
+func (c *browserCDP) uploadCandidates(a browserAction) ([]browserUploadTarget, int, error) {
 	frames, err := c.frames()
 	if err != nil {
 		return nil, 0, err
@@ -211,21 +217,40 @@ func (c *browserCDP) uploadCandidates(a browserAction, count string) ([]browserU
 		}
 		frames = []browserFrame{f}
 	}
+	// Disabling Runtime discards the session's remote objects, so every
+	// world of a session is made before any object is taken in it.
+	worlds := map[string]string{}
+	for _, f := range frames {
+		if _, done := worlds[f.session]; done {
+			continue
+		}
+		worlds[f.session] = ""
+		c.session = f.session
+		if err := c.uploadWorlds(frames, worlds); err != nil {
+			return nil, 0, err
+		}
+	}
 	var targets []browserUploadTarget
 	total := 0
 	for _, f := range frames {
 		c.session = f.session
-		var world struct {
-			Context int `json:"executionContextId"`
+		world := worlds[f.ID]
+		if world == "" {
+			continue
 		}
-		if err := c.call("Page.createIsolatedWorld", map[string]any{"frameId": f.ID, "worldName": browserUploadWorld}, &world); err != nil {
-			var rejected *browserCDPRejected
-			if errors.As(err, &rejected) {
-				continue
-			}
+		var doc struct {
+			Result struct {
+				ObjectID string `json:"objectId"`
+			} `json:"result"`
+			Exception json.RawMessage `json:"exceptionDetails"`
+		}
+		if err := c.call("Runtime.evaluate", map[string]any{"expression": "document", "uniqueContextId": world, "objectGroup": browserUploadWorld}, &doc); err != nil {
 			return nil, 0, err
 		}
-		v, err := c.uploadEvaluate(world.Context, count)
+		if len(doc.Exception) != 0 || doc.Result.ObjectID == "" {
+			return nil, 0, fmt.Errorf("frame search failed")
+		}
+		v, err := c.uploadCall(doc.Result.ObjectID, `function(sel){try{return this.querySelectorAll(sel).length}catch{return -1}}`, map[string]any{"value": a.selector})
 		if err != nil {
 			return nil, 0, err
 		}
@@ -238,38 +263,63 @@ func (c *browserCDP) uploadCandidates(a browserAction, count string) ([]browserU
 		}
 		total += n
 		for range n {
-			targets = append(targets, browserUploadTarget{session: f.session, frameURL: f.URL, frameIndex: f.Index, frameID: f.ID, context: world.Context})
+			targets = append(targets, browserUploadTarget{session: f.session, frameURL: f.URL, frameIndex: f.Index, frameID: f.ID, document: doc.Result.ObjectID})
 		}
 	}
 	return targets, total, nil
 }
 
-func (c *browserCDP) uploadEvaluate(context int, expression string) (json.RawMessage, error) {
-	var out struct {
-		Result struct {
-			Value json.RawMessage `json:"value"`
-		} `json:"result"`
-		Exception json.RawMessage `json:"exceptionDetails"`
+// uploadWorlds creates an isolated world in each frame of the current
+// session and records its unique context id under the frame id. A frame
+// that cannot have one (not loaded yet) gets none.
+func (c *browserCDP) uploadWorlds(frames []browserFrame, worlds map[string]string) error {
+	c.contexts = map[string]string{}
+	defer func() { c.contexts = nil }()
+	if err := c.call("Runtime.enable", map[string]any{}, nil); err != nil {
+		return err
 	}
-	if err := c.call("Runtime.evaluate", map[string]any{"expression": expression, "contextId": context, "returnByValue": true}, &out); err != nil {
-		return nil, err
+	var failed error
+	for _, f := range frames {
+		if f.session != c.session {
+			continue
+		}
+		var world struct {
+			Context int `json:"executionContextId"`
+		}
+		if err := c.call("Page.createIsolatedWorld", map[string]any{"frameId": f.ID, "worldName": browserUploadWorld}, &world); err != nil {
+			var rejected *browserCDPRejected
+			if !errors.As(err, &rejected) {
+				failed = err
+				break
+			}
+			continue
+		}
+		unique := c.contexts["id:"+strconv.Itoa(world.Context)]
+		if unique == "" {
+			failed = fmt.Errorf("frame search failed")
+			break
+		}
+		worlds[f.ID] = unique
 	}
-	if len(out.Exception) != 0 {
-		return nil, fmt.Errorf("frame script failed")
+	if err := c.call("Runtime.disable", map[string]any{}, nil); failed == nil {
+		failed = err
 	}
-	return out.Result.Value, nil
+	return failed
 }
 
-// uploadObject returns a remote object id, or "" when the expression is
-// not an object.
-func (c *browserCDP) uploadObject(context int, expression string) (string, error) {
+// uploadObject calls a function on a remote object and returns the remote
+// object id of its result, or "" when the result is not an object.
+func (c *browserCDP) uploadObject(object, function string, args ...map[string]any) (string, error) {
+	if args == nil {
+		args = []map[string]any{}
+	}
 	var out struct {
 		Result struct {
 			ObjectID string `json:"objectId"`
 		} `json:"result"`
 		Exception json.RawMessage `json:"exceptionDetails"`
 	}
-	if err := c.call("Runtime.evaluate", map[string]any{"expression": expression, "contextId": context, "objectGroup": browserUploadWorld}, &out); err != nil {
+	if err := c.call("Runtime.callFunctionOn", map[string]any{"objectId": object, "functionDeclaration": function, "arguments": args, "objectGroup": browserUploadWorld}, &out); err != nil {
 		return "", err
 	}
 	if len(out.Exception) != 0 {
