@@ -381,6 +381,59 @@ test("@first-login local workspace creation has no GitHub reconnect", async ({
   expect(githubRequests).toEqual([]);
 });
 
+for (const journey of [
+  { entry: "/", refuse: false },
+  { entry: "/workspaces", refuse: false },
+  { entry: "/", refuse: true },
+])
+  test(`@first-login preferences after passkey and model onboarding: ${journey.entry}, refusal=${journey.refuse}`, async ({
+    page,
+  }) => {
+    await page.request.get("/fixture/scenario?value=pi-onboarding");
+    await page.request.get("/fixture/pi-state?value=missing");
+    await page.request.get("/fixture/keep-workspaces?names=none");
+    await authenticator(page);
+    const secret = await link(page);
+    await page.goto(`/setup#${secret}`);
+    await page.getByTestId("name-alternative").click();
+    await page.getByTestId("create-passkey").click();
+    await expect(page).toHaveURL(`${host}/`);
+    if (journey.entry !== "/") await page.goto(journey.entry);
+    await expect(page.getByTestId("pi-sign-in-title")).toBeVisible();
+    await page.getByTestId("pi-attempt-start").click();
+    await expect(page.getByTestId("pi-device-code")).toBeVisible();
+    await page.request.get("/fixture/pi-state?value=usable");
+    await expect(page.getByTestId("instructions-step")).toBeVisible({
+      timeout: 12000,
+    });
+    let creates = 0;
+    page.on("request", (r) => {
+      if (r.method() === "POST" && r.url().endsWith("/api/v1/conversations"))
+        creates++;
+    });
+    if (journey.refuse)
+      await page.route("**/api/v1/workspaces", (route) =>
+        route.request().method() === "POST"
+          ? route.fulfill({ status: 503, json: { error: "unavailable" } })
+          : route.continue(),
+      );
+    await page.getByTestId("note-start").click();
+    if (journey.refuse) {
+      await expect(page.getByTestId("rail-creation-problem")).toBeVisible();
+      expect(creates).toBe(0);
+      await page.unroute("**/api/v1/workspaces");
+      // The failure leaves the ordinary Settings retry usable, not a lost request.
+      await page.goto("/settings/tili");
+      await page.getByTestId("instructions-with-agent").click();
+      await page.getByTestId("note-start").click();
+    }
+    await expect(page).toHaveURL(/\/workspaces\/ws_[^?]+\?conversation=pi/);
+    await expect(page.getByTestId("message-input")).toHaveValue("");
+    expect(creates).toBe(1);
+    const after = await (await page.request.get("/api/v1/snapshot")).json();
+    expect(after.workspaces).toHaveLength(1);
+  });
+
 test("@first-login preferences create one local workspace after a failed attempt and double click", async ({
   page,
 }) => {

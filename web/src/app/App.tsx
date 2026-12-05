@@ -2930,6 +2930,10 @@ export function App() {
       );
       return () => window.clearTimeout(timer);
     }
+    // The first authenticated snapshot canonicalizes / to /workspaces.
+    // Wait for that navigation before capturing the starter's route guard:
+    // otherwise our own redirect cancels its workspace read silently.
+    if (route.pathname === "/") return;
     setNoteRequest(undefined);
     void startNoteConversation(noteRequest.instruction);
   }, [noteRequest, snapshot, identity, csrf, defaultStart, phase, route]);

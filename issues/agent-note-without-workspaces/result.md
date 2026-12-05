@@ -14,6 +14,33 @@ An uncertain native creation is never replaced automatically, including after an
 - The existing-workspace settings and onboarding journeys also pass.
 - The existing synthetic `keep-workspaces` seam now follows the fixture's first identity instead of assuming its GitHub-mode username; no production host behavior changed.
 
+## First-run root-route follow-up
+
+A new host-backed case reproduced a remaining defect in the browser code from
+`015cdb4ab920`: local passkey setup returns to `/`, Pi starts missing, the
+synthetic device sign-in finishes, and the person presses Start on the final
+onboarding step without visiting Settings. The first authenticated snapshot
+both starts the deferred request and replaces `/` with `/workspaces`. That
+replacement invalidates the starter's route guard while it reads workspaces,
+so it returns without creating or opening a conversation. The earlier cases
+entered onboarding at `/workspaces`, or visited Settings after preconfiguring
+Pi, and did not exercise this redirect.
+
+The handoff now waits for the canonical `/workspaces` route before consuming
+the request. Identity generation checks, actual navigation cancellation and
+creation recovery remain unchanged. The new cases exercise both home URLs
+through passkey creation and missing-to-usable Pi onboarding. A refused
+workspace creation shows the existing actionable notice; retry through
+Settings then creates exactly one workspace and conversation.
+
+Verification: focused web checks passed (286 files / 2,465 tests); the focused
+`local-sign-in.spec.ts` and `agent-instructions.spec.ts` selection
+(`@first-login|@agent-instructions`) passed all 10 cases in three consecutive
+runs with two workers and reply jitter. The root journey failed before the
+four-line production fix and passed afterward. This establishes a synthetic
+first-run cause, not proof of what happened on any particular installation;
+no real accounts, credentials or installation data were inspected.
+
 ## Defensive review and limits
 
 Independent `gpt-6-astra` review confirmed three defects in the initial patch: lost-send retry duplication, Back not cancelling an outstanding start, and swallowed authentication loss. All were fixed. Its follow-up found that ordinary catalog reconciliation could still permit a replacement after a lost creation reply; the note-specific unresolved marker now survives that reconciliation, with a regression reproducing it. The preferred other-provider review backend failed to start, so it supplied no review evidence.
