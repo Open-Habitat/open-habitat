@@ -7,6 +7,7 @@ priority: normal
 provenance: other
 provenance_detail: Maintainer manual acceptance test
 source_ref: maintainer:local-sign-in/workspace-github-404
+preparation: ready
 ---
 
 # Workspace creation offers a GitHub reconnect action on local sign-in sites

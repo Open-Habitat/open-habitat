@@ -7,6 +7,7 @@ priority: normal
 provenance: other
 provenance_detail: Maintainer manual acceptance test
 source_ref: maintainer:local-sign-in/agent-note-prompt-preview
+preparation: ready
 ---
 
 # Remove the raw agent instruction from the default preferences flow

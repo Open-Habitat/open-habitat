@@ -7,6 +7,7 @@ priority: normal
 provenance: other
 provenance_detail: Maintainer manual acceptance test
 source_ref: maintainer:local-sign-in/agent-note-no-workspace
+preparation: ready
 ---
 
 # Agent preferences conversation does not start on an empty workspace list
