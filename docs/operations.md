@@ -28,16 +28,9 @@ Only the person can supply these, so ask for them instead of guessing:
 
 - the DNS name people will use, and how HTTPS reaches the server
   (certificate, ingress or tunnel);
-- a GitHub OAuth app, which they register in GitHub's settings in their
-  browser; give them the exact callback address and the option to turn off;
-- who may sign in and who administers: GitHub accounts or a team;
-- for each admitted GitHub account, whether a local account on the server
-  already has its name in lower case. The person's SSH account is often
-  named like their GitHub login, and the first sign-in creates a Linux
-  account under that name, so it would be refused. When `getent passwd`
-  or `getent group` finds the name, propose another one and declare it in
-  `identities.account_names` before the first sign-in (see
-  [Account names](#account-names));
+- how people should sign in: passkey or GitHub. Only for GitHub, ask who
+  may sign in and administer, give the exact callback address for the OAuth
+  app they register, and check for [account name collisions](#account-names);
 - the storage mode, explained below. It cannot be changed after the first
   preparation, so explain the two choices and let them choose.
 
