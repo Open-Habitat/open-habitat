@@ -1,6 +1,6 @@
 ---
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-12-05
 type: bug
 reporter: jari
 status: testing
@@ -45,3 +45,7 @@ Jari asked for activation as fast as possible; round 2 measures the start and re
 ### 2026-11-26T05:49:08Z · @jari
 
 Jari 26.11.2026: activation must be as fast as possible; this is very important for usability. Next action (approved): measure press-to-capturing on real browsers and remove every avoidable step; report the remaining floor and what only a product decision could remove (e.g. keeping the microphone open).
+
+### 2026-12-05T18:07:00Z · @maintainer
+
+Do not leave the microphone open between dictations. Investigate and measure startup latency without keeping the microphone active.
