@@ -5,25 +5,22 @@ import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import "./NoteConversationStep.css";
 
-/** The note for the agent as an ordinary conversation (issue
- * admin-onboarding-note-questions, Jari 29.11.2026): the person sees the
- * whole instruction their agent will get, Habitat's and the site
- * administrator's, and "Aloita keskustelu" opens a new conversation with it
- * in the field, unsent. The agent asks in its own words and writes the note
- * with its own tools after the person accepts it; this page writes nothing.
- * Onboarding's last step and Settings' "Kirjoita agentin kanssa" both show
- * it. */
+/** Start explicitly sends an ordinary preferences request; approval of the
+ * resulting note remains a separate conversation with the person's agent.
+ * The administrator's preview retains the complete authored instruction. */
 export function NoteConversationStep({
   instruction,
   fromSite,
   settings = false,
   autoFocus = true,
+  preview = false,
+  busy = false,
   startReason,
   notice,
   onStart,
   onLater,
 }: {
-  /** The whole text the conversation's field will hold. */
+  /** The ordinary user message sent on Start. */
   instruction: string;
   /** The site administrator added a part of their own. */
   fromSite: boolean;
@@ -32,6 +29,8 @@ export function NoteConversationStep({
   /** Moves focus to the heading when shown; the administrator's preview,
    * restarted as they type, leaves focus where it is. */
   autoFocus?: boolean;
+  preview?: boolean;
+  busy?: boolean;
   /** Why the conversation cannot start now; undefined when it can. */
   startReason?: string;
   notice?: ReactNode;
@@ -64,24 +63,27 @@ export function NoteConversationStep({
         <p>{t.lead}</p>
       </header>
       {notice}
-      <div className="nc-sees">
-        <p className="nc-sees-label" id="nc-sees-label">
-          <Icon name="paperclip" aria-hidden="true" />
-          {t.sees}
-          <span className="nc-sees-who">
-            {fromSite ? t.seesSite : t.seesHabitat}
-          </span>
-        </p>
-        <section
-          className="nc-instruction"
-          aria-labelledby="nc-sees-label"
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: the region scrolls.
-          tabIndex={0}
-        >
-          <pre data-testid="note-instruction">{instruction}</pre>
-        </section>
-        <p className="nc-how">{t.how}</p>
-      </div>
+      {preview ? (
+        <div className="nc-sees">
+          <p className="nc-sees-label" id="nc-sees-label">
+            <Icon name="paperclip" aria-hidden="true" />
+            {t.sees}
+            <span className="nc-sees-who">
+              {fromSite ? t.seesSite : t.seesHabitat}
+            </span>
+          </p>
+          <section
+            className="nc-instruction"
+            aria-labelledby="nc-sees-label"
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: the region scrolls.
+            tabIndex={0}
+          >
+            <pre data-testid="note-instruction">{instruction}</pre>
+          </section>
+        </div>
+      ) : null}
+      <p className="nc-how">{t.how}</p>
+      {fromSite ? <p>{t.siteConsent}</p> : null}
       {startReason ? (
         <p className="nc-reason" data-testid="note-start-reason">
           <Icon name="info" width={14} height={14} aria-hidden="true" />
@@ -94,6 +96,7 @@ export function NoteConversationStep({
           size="row"
           variant="quiet"
           onPress={onLater}
+          isDisabled={busy}
         >
           {settings ? t.back : t.later}
         </ControlButton>

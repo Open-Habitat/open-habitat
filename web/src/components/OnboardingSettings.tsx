@@ -1139,6 +1139,7 @@ function PreviewStepCard({
     return (
       <div className="ob-pv-card" data-testid="onboarding-preview-card">
         <NoteConversationStep
+          preview
           instruction={compiled}
           fromSite={!!doc.instructions.text.trim()}
           autoFocus={false}

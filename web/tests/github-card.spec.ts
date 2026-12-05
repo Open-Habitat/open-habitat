@@ -155,3 +155,28 @@ test("stale GitHub sign-in is confirmed in the dialog; OAuth returns without dis
   await page.reload();
   await expect(page.getByTestId("github-disconnect-dialog")).toHaveCount(0);
 });
+
+test("@first-login GitHub workspace creation keeps its reconnect action", async ({
+  page,
+}) => {
+  await login(page);
+  await cardState(page, "disconnected");
+  await page.route("**/api/v1/onboarding/github/repos", (route) =>
+    route.fulfill({
+      status: 409,
+      json: { error: { code: "github_auth_unavailable" } },
+    }),
+  );
+  await page.goto("/workspaces/new");
+  await expect(page.getByTestId("github-place-fix")).toBeVisible();
+  const reconnect = page.waitForRequest(
+    (r) =>
+      r.url().includes("/auth/github/start?") &&
+      r.url().includes("reconnect=1"),
+  );
+  await page.route("**/auth/github/start?**", (route) =>
+    route.fulfill({ status: 204 }),
+  );
+  await page.getByTestId("github-place-fix").click();
+  await reconnect;
+});

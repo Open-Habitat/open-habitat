@@ -1,9 +1,6 @@
-// The note conversation's instruction (issue admin-onboarding-note-questions,
-// Jari 29.11.2026): Habitat's frame, Habitat's own questions the site does not
-// hide, and the site administrator's instruction under its own heading. The
-// person sees this whole text, it waits unsent in a new conversation's field,
-// and their own agent writes ~/.pi/agent/AGENTS.md with its own tools after
-// they send it and accept the note. Nothing here writes anything.
+// Habitat's questions and the administrator's guidance remain one ordinary
+// user message. Starting explicitly sends it; the agent must separately ask
+// approval before writing the proposed note with its own tools.
 
 export const notePath = "~/.pi/agent/AGENTS.md";
 

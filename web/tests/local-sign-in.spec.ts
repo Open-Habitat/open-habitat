@@ -356,3 +356,150 @@ for (const locale of ["fi-FI", "en-US"])
         });
       }
   });
+
+test("@first-login local workspace creation has no GitHub reconnect", async ({
+  page,
+}) => {
+  await authenticator(page);
+  await setup(page);
+  await page.route("**/api/v1/snapshot", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.auth.native_github = { state: "disconnected" };
+    await route.fulfill({ response, json: body });
+  });
+  const githubRequests: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/auth/github/")) githubRequests.push(r.url());
+  });
+  await page.goto("/workspaces/new");
+  await expect(page.getByTestId("github-place-warning")).toBeVisible();
+  await expect(page.getByTestId("github-place-fix")).toHaveCount(0);
+  await page.goto("/workspaces/new?source=directory");
+  await expect(page.getByTestId("directory-name")).toBeVisible();
+  await expect(page.getByTestId("create-directory")).toBeVisible();
+  expect(githubRequests).toEqual([]);
+});
+
+test("@first-login preferences create one local workspace after a failed attempt and double click", async ({
+  page,
+}) => {
+  await page.request.get("/fixture/scenario?value=pi-onboarding");
+  await page.request.get("/fixture/pi-state?value=usable");
+  await page.request.get("/fixture/keep-workspaces?names=none");
+  await authenticator(page);
+  await setup(page);
+  await page.goto("/settings/tili");
+  const initial = await (await page.request.get("/api/v1/snapshot")).json();
+  expect(initial.workspaces).toEqual([]);
+  expect(initial.auth.native_github.state).not.toBe("connected");
+  await page.getByTestId("instructions-with-agent").click();
+  await expect(page.getByTestId("note-instruction")).toHaveCount(0);
+  let creates = 0;
+  const writes: unknown[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith("/api/v1/workspaces"))
+      writes.push(r.postDataJSON());
+    if (r.method() === "POST" && r.url().endsWith("/api/v1/conversations"))
+      creates++;
+  });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/workspaces", async (route) => {
+    await held;
+    await route.fulfill({ status: 503, json: { error: "unavailable" } });
+  });
+  await page.getByTestId("note-start").click();
+  await expect(page.getByTestId("step-later")).toBeDisabled();
+  await expect(page.getByTestId("note-start")).toBeDisabled();
+  release();
+  await expect(page.getByTestId("note-start-error")).toBeVisible();
+  expect(creates).toBe(0);
+  await page.unroute("**/api/v1/workspaces");
+  await page.getByTestId("note-start").dblclick();
+  await expect(page).toHaveURL(/\/workspaces\/ws_[^?]+\?conversation=pi/);
+  await expect(page.getByTestId("message-input")).toHaveValue("");
+  const after = await (await page.request.get("/api/v1/snapshot")).json();
+  expect(after.workspaces).toHaveLength(1);
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).toMatchObject({
+    action: "create",
+    name: "personal",
+    git: false,
+  });
+  expect(creates).toBe(1);
+  expect(
+    (
+      await (
+        await page.request.get("/api/v1/account/agent-instructions")
+      ).json()
+    ).exists,
+  ).toBe(false);
+});
+
+test("@first-login preferences explain card blocks Start and fits both languages and widths", async ({
+  page,
+}) => {
+  await authenticator(page);
+  await setup(page);
+  const session = await (await page.request.get("/auth/session")).json();
+  expect(
+    (
+      await page.request.put("/api/v1/account/preferences", {
+        headers: { Origin: host, "X-Agent-Host-CSRF": session.csrf },
+        data: { experimental: { "explain-mode": true } },
+      })
+    ).ok(),
+  ).toBe(true);
+  for (const language of ["fi", "en-US"]) {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    expect(
+      (
+        await page.request.put("/api/v1/account/preferences", {
+          headers: { Origin: host, "X-Agent-Host-CSRF": session.csrf },
+          data: { language },
+        })
+      ).ok(),
+    ).toBe(true);
+    await page.goto("/workspaces");
+    await page.getByTestId("account-menu-trigger").click();
+    await page.getByTestId("menu-explain").click();
+    await page.getByTestId("account-menu-trigger").click();
+    await page.getByTestId("menu-settings").click();
+    await page.getByTestId("settings-tili").click();
+    await page.getByTestId("instructions-with-agent").click();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.getByTestId("note-start").scrollIntoViewIfNeeded();
+      await expect(page.getByTestId("note-start")).toBeInViewport();
+      await page.getByTestId("note-start").hover();
+      await expect(page.getByTestId("explain-card")).toHaveAttribute(
+        "data-card",
+        "NP02",
+      );
+      let sends = 0;
+      const watch = (r: { method(): string; url(): string }) => {
+        if (r.method() === "POST" && r.url().endsWith("/api/v1/conversations"))
+          sends++;
+      };
+      page.on("request", watch);
+      await page.getByTestId("note-start").click();
+      await expect(page.getByTestId("instructions-step")).toBeVisible();
+      expect(sends).toBe(0);
+      page.off("request", watch);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      if (process.env.OH_VISUAL_CAPTURE === "1")
+        await snapshot(
+          page,
+          `${process.cwd()}/../.cache/lab/note-first-login/${language}-${width}`,
+          { labOrigin: host },
+        );
+    }
+  }
+});

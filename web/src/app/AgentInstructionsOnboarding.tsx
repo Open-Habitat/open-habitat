@@ -27,11 +27,8 @@ export function useNoteInstruction(
   return noteInstruction(t.instruction, site, t.langName[answer]);
 }
 
-/** Onboarding's last step (issue admin-onboarding-note-questions): the note
- * conversation's instruction, shown whole. "Aloita keskustelu" finishes the
- * route and hands the instruction to the app, which opens a new conversation
- * with it unsent in the field; "Tee myöhemmin" ends with one plain sentence.
- * Neither writes anything. */
+/** The explicit Start hands an ordinary user request to the app after the
+ * route ends. The later action never starts a workspace or conversation. */
 export function AgentInstructionsOnboarding({
   site,
   languageChosen,

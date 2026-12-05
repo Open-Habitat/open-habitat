@@ -511,6 +511,9 @@ export function AccountSettings({
   workspaces,
   onNewWorkspace,
   onAskAgent,
+  onStartNote,
+  noteBusy,
+  noteProblem,
 }: {
   signInProvider?: "github" | "local";
   editorIdentity?: string;
@@ -543,8 +546,11 @@ export function AccountSettings({
   workspaces?: readonly Workspace[];
   onNewWorkspace?: () => void;
   /** Opens a new conversation in the workspace with text in its field,
-   * unsent: Storage's clean-up request and the note conversation. */
+   * unsent: Storage's clean-up request. */
   onAskAgent?: (workspaceId: string, text: string) => boolean;
+  onStartNote?: (instruction: string) => Promise<boolean>;
+  noteBusy?: boolean;
+  noteProblem?: string;
 }) {
   const theme = useThemeChoice();
   const language = useLanguage();
@@ -1057,8 +1063,9 @@ export function AccountSettings({
             <Surface pad="none" divided className="s-card">
               <AgentInstructionsSettings
                 csrf={csrf}
-                workspaces={workspaces}
-                onAskAgent={onAskAgent}
+                onStartNote={onStartNote}
+                noteBusy={noteBusy}
+                noteProblem={noteProblem}
               />
             </Surface>
           </>

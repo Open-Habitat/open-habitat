@@ -1728,7 +1728,7 @@ esac
 					}
 					keep = append(keep, n)
 				}
-				src := filepath.Join(tmp, "alice", "src")
+				src := filepath.Join(tmp, identities[0].Username, "src")
 				entries, e := os.ReadDir(src)
 				if e != nil {
 					http.Error(w, "fixture failed", 500)

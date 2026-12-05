@@ -46,6 +46,7 @@ import {
 } from "../components/UpgradeNotice";
 import { setPersonalLanguage, textNow, useLanguage } from "../i18n";
 import { factSeparator } from "../i18n/facts";
+import { agentNoteText } from "../text/agentNote";
 import { agentResourcesText } from "../text/agentResources";
 import { appText } from "../text/app";
 import { conversationLinkText } from "../text/conversationLink";
@@ -175,7 +176,6 @@ import {
 import { NewConversationModelDialog } from "./NewConversationModelDialog";
 import { NewWorkspacePage } from "./NewWorkspacePage";
 import { NameNotSaved, nameRefusal } from "./namingRefusal";
-import { noteWorkspace } from "./noteInstruction";
 import type { Creation } from "./PendingConversation";
 import { type Choice, loadPiModels, PiModelSelector } from "./PiModelSelector";
 import { PiModelsProvider } from "./PiModels";
@@ -222,6 +222,7 @@ import {
   sourceState,
   worktreeMerged,
 } from "./snapshot";
+import { NoteStartError, noteStarter } from "./startNoteConversation";
 import { StatusSource } from "./statusItems";
 import {
   authenticated,
@@ -2836,12 +2837,68 @@ export function App() {
           return startFromHome(workspaceId);
         }
       : undefined;
-  // Onboarding's last step asked for the note conversation (issue
-  // admin-onboarding-note-questions). It opens in the first workspace the
-  // snapshot shows, once one is there: clones the route started may still
-  // be running. A person who went somewhere else meanwhile is not pulled
-  // away, and the request lapses with the tab or after ten minutes; Settings
-  // › Ohjeet agentille offers the same conversation at any time.
+  const startNote = useRef(noteStarter());
+  const noteStarting = useRef(false);
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteProblem, setNoteProblem] = useState("");
+  const startNoteConversation = async (instruction: string) => {
+    if (noteStarting.current) return false;
+    if (!identity || !csrf || phase !== "authenticated") {
+      setNoteProblem(agentNoteText[language].conversationError);
+      return false;
+    }
+    noteStarting.current = true;
+    const person = identity;
+    const generation = identityGeneration.current;
+    const origin = currentRoute.current;
+    const samePerson = () =>
+      currentIdentity.current === person &&
+      identityGeneration.current === generation;
+    const current = () => samePerson() && currentRoute.current === origin;
+    setNoteBusy(true);
+    setNoteProblem("");
+    setRailStartError("");
+    try {
+      return await startNote.current({
+        identity,
+        csrf,
+        instruction,
+        current,
+        open: (workspace, agent) => {
+          // Workspace creation returns only its id, not a snapshot resource.
+          // Discover it as the ordinary new-workspace surface does.
+          refresh();
+          navigate(
+            `/workspaces/${workspace}?conversation=${encodeURIComponent(agent)}`,
+          );
+        },
+      });
+    } catch (error) {
+      if (samePerson()) {
+        if ((error as Error).message === "identity_lost") {
+          requireLogin();
+          return false;
+        }
+        const note = agentNoteText[language];
+        const message =
+          error instanceof NoteStartError && error.stage === "workspace"
+            ? note.workspaceError
+            : error instanceof NoteStartError && error.stage === "send"
+              ? note.sendError
+              : note.conversationError;
+        setNoteProblem(message);
+        setRailStartError(message);
+      }
+      return false;
+    } finally {
+      noteStarting.current = false;
+      setNoteBusy(false);
+    }
+  };
+  // Onboarding finishes before starting the explicitly requested conversation.
+  // A changed identity or route cancels that handoff, rather than pulling the
+  // person away from their next task. Workspace discovery/creation belongs to
+  // the starter and fails visibly instead of waiting for a future snapshot.
   // The identity is the one the tab had when the route ended; onboarding
   // may finish before the first snapshot names it.
   const [noteRequest, setNoteRequest] = useState<{
@@ -2854,20 +2911,27 @@ export function App() {
   }>();
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new snapshot, route or default-agent observation can make the start possible.
   useEffect(() => {
-    if (!noteRequest || !identity) return;
+    if (!noteRequest) return;
     if (
       noteRequest.generation !== identityGeneration.current ||
       (noteRequest.identity && noteRequest.identity !== identity) ||
-      Date.now() > noteRequest.until ||
       (route.pathname !== "/" && route.pathname !== "/workspaces")
     ) {
       setNoteRequest(undefined);
       return;
     }
-    const workspace = noteWorkspace(snapshot?.workspaces ?? []);
-    if (!workspace || !askAgent || createReason(workspace.workspace_id)) return;
+    if (!identity || !csrf || phase !== "authenticated") {
+      const timer = window.setTimeout(
+        () => {
+          setNoteRequest(undefined);
+          setRailStartError(agentNoteText[language].conversationError);
+        },
+        Math.max(0, noteRequest.until - Date.now()),
+      );
+      return () => window.clearTimeout(timer);
+    }
     setNoteRequest(undefined);
-    askAgent(workspace.workspace_id, noteRequest.instruction);
+    void startNoteConversation(noteRequest.instruction);
   }, [noteRequest, snapshot, identity, csrf, defaultStart, phase, route]);
   const settingsView = (
     <AccountSettings
@@ -2905,6 +2969,9 @@ export function App() {
       onDisconnect={refresh}
       onWorkspacesChanged={refresh}
       onAskAgent={askAgent}
+      onStartNote={identity && csrf ? startNoteConversation : undefined}
+      noteBusy={noteBusy}
+      noteProblem={noteProblem}
       onClose={closeSettings}
     />
   );
@@ -3081,7 +3148,7 @@ export function App() {
             instruction,
             identity,
             generation: identityGeneration.current,
-            until: Date.now() + 10 * 60_000,
+            until: Date.now() + 15000,
           })
         }
         onLogin={requireLogin}
@@ -3219,7 +3286,11 @@ export function App() {
     ) : location.pathname === "/workspaces/new" ? (
       <NewWorkspacePage
         github={githubWarning}
-        onReconnect={syntheticDemo ? undefined : reconnectGitHub}
+        onReconnect={
+          !syntheticDemo && signInProvider === "github"
+            ? reconnectGitHub
+            : undefined
+        }
         csrf={csrf}
         token={snapshot?.user_observation_token}
         writeReason={

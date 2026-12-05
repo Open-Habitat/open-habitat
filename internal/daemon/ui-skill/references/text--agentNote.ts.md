@@ -17,7 +17,16 @@ const fi = {
   title: "Muistilappu agentille",
   titleSettings: "Kirjoita muistilappu agentin kanssa",
   lead: "Agentti ei muista aiempia keskusteluja. Se kysyy sinulta muutaman asian ja kirjoittaa muistilapun, jonka se lukee aina ensin. Voit vastata omin sanoin tai ohittaa minkä tahansa.",
-  how: "Aloita keskustelu avaa uuden keskustelun, jonka kentässä on alla oleva ohje. Ohje lähtee agentille vasta, kun lähetät sen. Agentti näyttää lapun kokonaan ja kirjoittaa sen vasta, kun hyväksyt.",
+  how: "Aloita keskustelu lähettää agentille pyynnön keskustella toiveistasi. Tarvittaessa luodaan oma paikallinen työtila. Agentti näyttää lapun kokonaan ja kirjoittaa sen vasta, kun hyväksyt.",
+  siteConsent:
+    "Pyyntö sisältää myös palvelimen ylläpitäjän ohjeen keskustelua varten.",
+  starting: "Avataan keskustelua…",
+  workspaceError:
+    "Työtilaa ei voitu avata. Yritä uudelleen tai luo paikallinen työtila Työtilat-näkymässä.",
+  conversationError:
+    "Keskustelua ei voitu vahvistaa. Tarkista työtilan keskustelut ja agentin kirjautuminen ennen uutta yritystä.",
+  sendError:
+    "Keskustelu avattiin, mutta pyynnön perillemenoa ei voitu vahvistaa. Tarkista keskustelu ennen uuden viestin lähettämistä.",
   sees: "Mitä agentti on ohjeistettu kysymään",
   seesSite: "Habitatin ja ylläpitäjän ohje",
   seesHabitat: "Habitatin ohje",
@@ -52,7 +61,16 @@ export const agentNoteText = catalog(fi, {
   title: "A note for your agent",
   titleSettings: "Write the note with the agent",
   lead: "The agent doesn't remember earlier conversations. It asks you a few things and writes a note it always reads first. Answer in your own words or skip anything.",
-  how: "Start the conversation opens a new conversation with the instruction below in its field. Nothing reaches the agent until you send it. The agent shows you the whole note and writes it only once you accept it.",
+  how: "Start the conversation sends the agent a request to discuss your preferences. A personal local workspace is created if needed. The agent shows you the whole note and writes it only once you approve it.",
+  siteConsent:
+    "The request also includes the server administrator's guidance for the conversation.",
+  starting: "Opening the conversation…",
+  workspaceError:
+    "The workspace could not be opened. Try again or create a local workspace in Workspaces.",
+  conversationError:
+    "The conversation could not be confirmed. Check the workspace's conversations and agent sign-in before trying again.",
+  sendError:
+    "The conversation opened, but delivery of the request could not be confirmed. Check the conversation before sending another message.",
   sees: "What the agent is asked to find out",
   seesSite: "Habitat's and the administrator's instruction",
   seesHabitat: "Habitat's instruction",

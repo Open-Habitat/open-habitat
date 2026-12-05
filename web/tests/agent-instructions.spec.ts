@@ -7,9 +7,8 @@ import { expect, type Page, test } from "./worker-host";
 // writes ~/.pi/agent/AGENTS.md through the person's daemon,
 // compare-and-swap, with the real daemon handler in the synthetic host's
 // disposable home. The note conversation (issue
-// admin-onboarding-note-questions) writes nothing itself: it shows the
-// instruction, Habitat's and the site's, and leaves it unsent in a new
-// conversation's field, where the person's own agent takes over.
+// admin-onboarding-note-questions) writes no preferences itself. Explicit
+// Start sends the disclosed request; the person's own agent takes over.
 test.use({
   baseURL: hostOrigin,
   ignoreHTTPSErrors: true,
@@ -74,7 +73,7 @@ function watchRequests(page: Page) {
   };
 }
 
-test("@agent-instructions onboarding's last step shows the site's instruction and opens it unsent in a new conversation", async ({
+test("@agent-instructions onboarding sends the disclosed request only on explicit Start", async ({
   page,
 }) => {
   await page.request.get("/fixture/scenario?value=pi-onboarding");
@@ -98,20 +97,16 @@ test("@agent-instructions onboarding's last step shows the site's instruction an
       .and(page.getByTestId("instructions-step"));
     await expect(step).toBeVisible();
     await expect(step).toHaveAttribute("data-from-site", "true");
-    const shown = page.getByTestId("note-instruction");
-    await expect(shown).toContainText(SITE);
-    const instruction = (await shown.textContent()) ?? "";
+    await expect(page.getByTestId("note-instruction")).toHaveCount(0);
     const a11y = await new AxeBuilder({ page })
       .include('[data-testid="instructions-step"]')
       .analyze();
     expect(a11y.violations).toEqual([]);
     const requests = watchRequests(page);
     await button(page, "note-start").click();
-    // The conversation opens with the whole instruction in its field; it
-    // reaches no agent and no file until the person sends it.
     await expect(page).toHaveURL(/\/workspaces\/ws_[^?]+\?conversation=/);
-    await expect(field(page)).toHaveValue(instruction);
-    expect(requests.carries(SITE)).toBe(false);
+    await expect(field(page)).toHaveValue("");
+    expect(requests.carries(SITE)).toBe(true);
     requests.stop();
     expect((await file(page)).exists).toBe(false);
   } finally {
@@ -208,20 +203,18 @@ test("@agent-instructions Settings saves compare-and-swap, merges a change made 
     .analyze();
   expect(a11y.violations).toEqual([]);
 
-  // With the agent: the site's instruction as it is now, opened unsent in
-  // a new conversation; the file stays as it was until the agent writes it.
+  // Explicit Start sends the site's current instruction as an ordinary
+  // message; the preferences file stays unchanged until the agent writes it.
   expect((await siteFixture(page)).status()).toBe(204);
   await button(page, "instructions-with-agent").click();
   await expect(block.getByTestId("instructions-step")).toBeVisible();
-  const shown = block.getByTestId("note-instruction");
-  await expect(shown).toContainText(SITE);
+  await expect(block.getByTestId("note-instruction")).toHaveCount(0);
   await expect(button(page, "note-start")).toBeEnabled();
-  const instruction = (await shown.textContent()) ?? "";
   const requests = watchRequests(page);
   await button(page, "note-start").click();
   await expect(page).toHaveURL(/\/workspaces\/ws_[^?]+\?conversation=/);
-  await expect(field(page)).toHaveValue(instruction);
-  expect(requests.carries(SITE)).toBe(false);
+  await expect(field(page)).toHaveValue("");
+  expect(requests.carries(SITE)).toBe(true);
   requests.stop();
   expect((await file(page)).content).toBe(merged.content);
 });

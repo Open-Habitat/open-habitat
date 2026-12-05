@@ -9,9 +9,8 @@ import { agentNoteText } from "../text/agentNote";
 import { useNoteInstruction } from "./AgentInstructionsOnboarding";
 import { useLanguageChosen } from "./accountPreferences";
 import type { ClaudeReads } from "./agentInstructions";
-import { type NoteSiteInstructions, noteWorkspace } from "./noteInstruction";
+import type { NoteSiteInstructions } from "./noteInstruction";
 import { readSiteOnboarding } from "./onboardingConfig";
-import type { Workspace } from "./snapshot";
 import { useAgentInstructions } from "./useAgentInstructions";
 import "./AgentInstructions.css";
 import { factSeparator } from "../i18n/facts";
@@ -28,14 +27,14 @@ const PI_FILE = "~/.pi/agent/AGENTS.md";
  * the rest as it is. */
 export function AgentInstructionsSettings({
   csrf,
-  workspaces,
-  onAskAgent,
+  onStartNote,
+  noteBusy,
+  noteProblem,
 }: {
   csrf?: string;
-  /** The snapshot's workspaces, one of which the conversation opens in. */
-  workspaces?: readonly Workspace[];
-  /** Opens a new conversation with the text in its field, unsent. */
-  onAskAgent?: (workspaceId: string, text: string) => boolean;
+  onStartNote?: (instruction: string) => Promise<boolean>;
+  noteBusy?: boolean;
+  noteProblem?: string;
 }) {
   const t = useText(agentInstructionsText);
   const note = useText(agentNoteText);
@@ -57,7 +56,6 @@ export function AgentInstructionsSettings({
     return () => controller.abort();
   }, [withAgent]);
   const instruction = useNoteInstruction(site ?? undefined, languageChosen);
-  const workspace = noteWorkspace(workspaces ?? []);
   let body: ReactNode;
   if (state.phase === "loading")
     body = (
@@ -87,18 +85,27 @@ export function AgentInstructionsSettings({
   else if (withAgent) {
     body = (
       <NoteConversationStep
+        busy={noteBusy}
         settings
         instruction={instruction}
         fromSite={!!site?.text.trim()}
         startReason={
           site === undefined
             ? t.loading
-            : !workspace || !onAskAgent
-              ? note.noWorkspace
-              : undefined
+            : noteBusy
+              ? note.starting
+              : !onStartNote
+                ? note.conversationError
+                : undefined
         }
         notice={
-          site === null ? (
+          noteProblem ? (
+            <InlineNotice
+              data-testid="note-start-error"
+              title={noteProblem}
+              tone="warning"
+            />
+          ) : site === null ? (
             <InlineNotice
               data-testid="note-site-unread"
               title={note.siteUnread}
@@ -112,8 +119,7 @@ export function AgentInstructionsSettings({
           retry();
         }}
         onStart={() => {
-          if (workspace && onAskAgent?.(workspace.workspace_id, instruction))
-            setWithAgent(false);
+          void onStartNote?.(instruction);
         }}
       />
     );

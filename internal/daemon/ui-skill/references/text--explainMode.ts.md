@@ -2361,6 +2361,16 @@ const fi = {
       lead: "Aloittaa kloonauksen uudelleen, kun se epäonnistui tai ei alkanut.",
       know: "Keskeytyneessä kloonauksessa sama painike on Aloita alusta.",
     },
+    NP01: {
+      name: "Muistilappu agentille",
+      lead: "Keskustele siitä, miten haluat agentin työskentelevän. Voit myös palata myöhemmin.",
+      know: "Agentti näyttää ehdotuksensa ja odottaa hyväksyntääsi ennen lapun kirjoittamista.",
+    },
+    NP02: {
+      name: "Aloita keskustelu",
+      lead: "Lähettää agentille pyynnön keskustella toiveistasi sekä mahdollisen ylläpitäjän ohjeen.",
+      know: "Käyttää omaa työtilaasi tai luo paikallisen työtilan. Ei tarvitse GitHubia.",
+    },
     N13: {
       name: "Luo työtila",
       lead: "Luo tyhjän kansion, alustaa sen Git-repoksi ja lisää sen työtiloihin.",
@@ -4749,6 +4759,16 @@ export const explainModeText = catalog(
         name: "Try again",
         lead: "Starts the clone again when it failed or did not start.",
         know: "For an interrupted clone the same button is Start over.",
+      },
+      NP01: {
+        name: "A note for your agent",
+        lead: "Discuss how you want the agent to work. You can also come back later.",
+        know: "The agent shows its proposal and waits for your approval before writing the note.",
+      },
+      NP02: {
+        name: "Start the conversation",
+        lead: "Sends the agent a request to discuss your preferences, including any administrator guidance.",
+        know: "Uses your workspace or creates a local one. GitHub is not needed.",
       },
       N13: {
         name: "Create workspace",

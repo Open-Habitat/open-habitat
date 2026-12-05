@@ -564,13 +564,21 @@ export async function createTracked(
   choice?: Parameters<typeof create>[2],
   newWorktree?: string,
   name?: string,
+  signal?: AbortSignal,
 ): Promise<Session | undefined> {
   if (!stillCurrent()) return;
   const attempt = crypto.randomUUID();
   sessionStorage.setItem(uncertainKey, `create:${attempt}`);
   pendingCreations.add(uncertainKey);
   try {
-    const result = await create(workspace, csrf, choice, newWorktree, name);
+    const result = await create(
+      workspace,
+      csrf,
+      choice,
+      newWorktree,
+      name,
+      signal,
+    );
     if (!stillCurrent()) return;
     sessionStorage.removeItem(uncertainKey);
     return result;
@@ -595,6 +603,7 @@ export async function create(
   newWorktree?: string,
   /** The conversation's name from the start, such as a goal's. */
   name?: string,
+  signal?: AbortSignal,
 ): Promise<Session> {
   if (!ws.test(workspace)) throw new Error("invalid workspace");
   if (name !== undefined && (!name || conversationName(name) !== name))
@@ -615,6 +624,7 @@ export async function create(
         ...(name !== undefined ? { name } : {}),
       },
       csrf,
+      { signal },
     );
   } catch {
     response = undefined;
@@ -887,6 +897,7 @@ export type Receipt =
 export async function sendReceipt(
   id: string,
   commandId: string,
+  signal?: AbortSignal,
 ): Promise<Receipt | undefined> {
   if (!uuid.test(commandId)) throw new Error("invalid command");
   const response = await fetch(
@@ -894,6 +905,7 @@ export async function sendReceipt(
     {
       credentials: "same-origin",
       cache: "no-store",
+      signal,
     },
   );
   if (response.status === 401) throw new Error("identity_lost");
@@ -916,6 +928,7 @@ export async function send(
   choice?: { provider?: string; model: string; thinking?: string },
   /** The agent message or offer this one answers (reply-to-message). */
   replyTo?: ReplyTo,
+  signal?: AbortSignal,
 ): Promise<"pending" | "held"> {
   if (
     !message ||
@@ -925,7 +938,7 @@ export async function send(
     throw new Error("invalid message");
   const v = await request(
     `${path(id)}/send`,
-    undefined,
+    signal,
     {
       message,
       command_id: commandId,
