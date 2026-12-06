@@ -296,6 +296,13 @@ test("a device code relays to the browser and Microsoft connects with no folder 
     .and(tile(page, "microsoft").getByTestId("integration-connect-open"))
     .click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("radiogroup")).toBeVisible();
+  await expect(
+    dialog.getByTestId("integration-requested-access"),
+  ).toBeVisible();
+  await expect(
+    dialog.getByTestId("integration-work-account-approval"),
+  ).toHaveCount(0);
   await dialog
     .getByRole("button")
     .and(dialog.getByTestId("integration-continue"))
@@ -303,6 +310,9 @@ test("a device code relays to the browser and Microsoft connects with no folder 
   await expect(dialog.getByTestId("integration-device-code")).toHaveText(
     "K7QM2PXDW",
   );
+  await expect(
+    dialog.getByTestId("integration-work-account-approval"),
+  ).toBeVisible();
   await expect(dialog.getByTestId("integration-device-code")).toBeVisible();
   const open = dialog
     .getByRole("link")

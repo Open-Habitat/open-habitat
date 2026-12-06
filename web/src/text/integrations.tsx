@@ -586,8 +586,12 @@ const fi = {
     "Agentit eivät voi lähettää tai muuttaa mitään, mutta ne voivat lukea kaiken, minkä tämä taso avaa, ja kertoa sen eteenpäin.",
   levelWarningRest: (site: string) =>
     `Liitetty viesti tai tiedosto voi sisältää ohjeita, joita agentti yrittää noudattaa. Agentit näkevät myös kirjautumistiedon, mutta sillä voi tehdä vain sen, minkä ${site} myönsi.`,
+  requestedAccess: (site: string) =>
+    `Valitsemasi taso määrää, mitä pyydetään. Agentit näkevät kirjautumistiedot, mutta voivat käyttää vain ${site} myöntämiä oikeuksia. Viesteissä ja tiedostoissa voi olla ohjeita, joita agentit yrittävät noudattaa.`,
+  workAccountApproval:
+    "Työpaikan tilillä organisaation ylläpitäjä voi joutua hyväksymään sovelluksen ensin.",
   howDevice: (gen: string) =>
-    `Kirjaudut ${gen} sivulla lyhyellä koodilla. Työpaikan tilillä organisaation ylläpitäjän voi joutua hyväksymään sovelluksen ensin.`,
+    `Kirjaudut ${gen} sivulla lyhyellä koodilla. Työpaikan tilillä organisaation ylläpitäjä voi joutua hyväksymään sovelluksen ensin.`,
   howPaste: (site: string) =>
     `${site} avautuu uuteen välilehteen. Hyväksymisen jälkeen kopioit sen osoitteen, johon päädyit, takaisin tänne.`,
   howPassword:
@@ -1253,6 +1257,10 @@ export const integrationsText = catalog(
       "Agents cannot send or change anything, but they can read everything this level opens and pass it on.",
     levelWarningRest: (site) =>
       `A connected message or file can contain instructions the agent tries to follow. Agents also see the sign-in details, but those let them do only what ${site} granted.`,
+    requestedAccess: (site) =>
+      `The selected level is what Habitat requests. Agents can see the sign-in details, but can use only the access ${site} grants. Agents may follow instructions they find in messages or files.`,
+    workAccountApproval:
+      "With a work account, your organization's administrator may need to approve the app first.",
     howDevice: (gen) =>
       `You sign in on the ${gen} page with a short code. With a work account, the organization's administrator may have to approve the app first.`,
     howPaste: (site) =>
@@ -1394,6 +1402,8 @@ export const integrationsText = catalog(
     allowDevice:
       "Your organisation's administrator can allow device code sign-in for this app.",
     cancelled: "The sign-in was cancelled. Nothing was connected.",
+    workAccountApproval:
+      "With a work account, your organisation's administrator may need to approve the app first.",
     howDevice: (gen) =>
       `You sign in on the ${gen} page with a short code. With a work account, the organisation's administrator may have to approve the app first.`,
   },

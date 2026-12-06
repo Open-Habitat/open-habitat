@@ -210,10 +210,29 @@ for (const locale of ["fi-FI", "en-US"]) {
         .and(tile.getByTestId("integration-connect-open"))
         .click();
       const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("radiogroup")).toBeVisible();
+      await expect(
+        dialog.getByTestId("integration-requested-access"),
+      ).toBeVisible();
+      await expect(
+        dialog.getByTestId("integration-redirect-expected"),
+      ).toHaveCount(0);
+      await expect(dialog.getByTestId("gc-note")).toHaveCount(0);
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: width > 600 ? 900 : 844 });
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        expect(await sideways(dialog)).toBeLessThanOrEqual(0);
+      }
       await dialog
         .getByRole("button")
         .and(dialog.getByTestId("integration-continue"))
         .click();
+      await expect(
+        dialog.getByTestId("integration-redirect-expected"),
+      ).toBeVisible();
+      await expect(
+        dialog.getByTestId("integration-redirect-input"),
+      ).toHaveCount(0);
       await expect(dialog.getByTestId("gc-note")).toBeVisible();
       // Google's refusal and who fixes it, readable without opening the help.
       await expect(dialog.getByTestId("gc-blocked")).toContainText(

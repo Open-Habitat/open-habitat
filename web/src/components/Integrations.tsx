@@ -1667,6 +1667,11 @@ function DeviceCodeStep({
       <p className="ig-fine">
         {txt.onlyHere(providerCopy[view.provider ?? "microsoft"].gen)}
       </p>
+      {view.provider === "microsoft" && (
+        <p className="ig-fine" data-testid="integration-work-account-approval">
+          {txt.workAccountApproval}
+        </p>
+      )}
       <div className="ig-row">
         <ControlButton
           data-testid="cancel"
@@ -3071,10 +3076,20 @@ function LevelWarning({
       <Icon name="shield" />
       <div>
         <strong>{first}</strong>{" "}
-        {txt.levelWarningRest(providerCopy[provider.id].site)}
+        {isMicrosoftOrGoogle(provider) ? (
+          <span data-testid="integration-requested-access">
+            {txt.requestedAccess(providerCopy[provider.id].site)}
+          </span>
+        ) : (
+          txt.levelWarningRest(providerCopy[provider.id].site)
+        )}
       </div>
     </div>
   );
+}
+
+function isMicrosoftOrGoogle(provider: Provider) {
+  return provider.id === "microsoft" || provider.id === "google";
 }
 
 function Intro({
@@ -3148,8 +3163,7 @@ function Intro({
     return (
       <>
         {account ||
-        provider.id === "google" ||
-        provider.id === "microsoft" ||
+        isMicrosoftOrGoogle(provider) ||
         isMCP(provider.id) ? null : (
           <CloudFolderHint />
         )}
@@ -3157,7 +3171,8 @@ function Intro({
         <LevelChoice provider={provider} level={level} onChange={setLevel} />
         {account && level ? (
           <LevelChange provider={provider} account={account} level={level} />
-        ) : hasApprovalHelp(provider.id) ? null : (
+        ) : isMicrosoftOrGoogle(provider) ||
+          hasApprovalHelp(provider.id) ? null : (
           <p className="ig-p">
             {how} {txt.levelAsked(copy.gen, copy.site)}
           </p>
