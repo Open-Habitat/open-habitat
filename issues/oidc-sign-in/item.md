@@ -1,6 +1,6 @@
 ---
 created: 2026-11-24
-updated: 2026-12-03
+updated: 2026-12-06
 type: feature
 reporter: Jari
 status: open
@@ -79,3 +79,15 @@ Jari 29.11.2026 (2): do not start with an ADR or a formal split into many issues
 ### 2026-12-03T14:58:22Z · @jari
 
 (via conductor) Maintainer 3.12.2026: local sign-in for a lone administrator (one-time link printed at install, passkey, SSH recovery, new Linux account with a chosen name) sounds good in principle. First a simulated, clickable demo of that flow (proto-local-sign-in); once it is settled, the same kind of demo for how it grows (invites, GitHub/OIDC as sign-in sources, linking a second method, the admin passkey as a fallback).
+
+### 2026-12-06T15:57:40Z · @jari
+
+(via conductor) If a Habitat account was deliberately set up for a company role address (e.g. `myynti@example.org`), the sales data belongs to that role, not to the employee who first set up the account. The next person the company authorizes to sign in for that same role address should get the existing role account and its data, not a second account or an automatic refusal merely because the person changed. This rejects the blanket refusal for the role-address example in `first-decision-proposal.md`. It does not settle the treatment of personal accounts or how Habitat recognizes an intentional role account and verifies role access. No implementation approval.
+
+### 2026-12-06T16:05:18Z · @jari
+
+(via conductor) One kind of Habitat account. An account such as `myynti@example.org` is an ordinary account: a valid, accepted sign-in to that account opens it. Habitat does not track the people behind it or require a separate delegation or role check. Login methods are not separate Habitat accounts. This supersedes the earlier suggestion to recognize role accounts separately. The binding rule for a new login method and which methods are enabled concurrently are separate design questions; a matching OIDC email claim alone is not a decision to link two credentials.
+
+### 2026-12-06T16:09:17Z · @jari
+
+(via conductor) Prevent duplicate Habitat accounts for the same verified email address within an installation. An email collision on an as-yet-unlinked login must not create another account. The same already-linked company account continues to open the existing Habitat account; there are no special role accounts. How to link a new login to the existing account is still a separate decision; no automatic linking rule or implementation approved here.

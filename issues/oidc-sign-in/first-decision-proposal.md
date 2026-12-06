@@ -1,6 +1,6 @@
 # Ensimmäinen tekninen päätös: sama sähköposti, sama tili — mutta kenen tili?
 
-**Tila: ehdotus keskusteluun, ei hyväksytty päätös eikä toteutuslupa.**
+**Tila: aiempi ehdotus, ei toteutuslupa.** Ajantasainen päätös on issuen `item.md`:ssä: yksi tilimalli, ei erillisiä roolitilejä, eikä uutta Habitat-tiliä samalle vahvistetulle osoitteelle. Uuden kirjautumistavan liittämistä ei ole vielä päätetty. Alla oleva hypoteesi ei ole havaittu tuotevika eikä avoin päätös erillisistä tilityypeistä.
 Pohjana `503698550`, ADR 0041 ja kasvudemon viimeiset päätökset.
 
 ## Suositus Jarille
