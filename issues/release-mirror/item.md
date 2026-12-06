@@ -1,13 +1,13 @@
 ---
 created: 2026-11-24
-updated: 2026-11-25
+updated: 2026-12-06
 type: improvement
 reporter: Jari
-status: untriaged
+status: deferred
 priority: normal
 provenance: chat
 source_ref: chat:2026-11-24/release-mirror
-lane: ai-providers
+disposition_note: No project-maintained mirror now. Revisit only when GitHub downloads demonstrably block an installation; evaluate managed distribution and verify reachability from the affected network before committing to it.
 lane_seq: 2
 blocked_by: ['@ai-provider-registry']
 ---
@@ -53,3 +53,9 @@ points at, is the host most often reported blocked. Public accelerators
   `raw.githubusercontent.com` (for example on open-habitat.ai, which is served
   from GitHub Pages and shares its reachability, so this too needs a check
   from inside China).
+
+## Comments
+
+### 2026-12-06T18:26:06Z · @intake
+
+Deferred: No project-maintained mirror now. Revisit only when GitHub downloads demonstrably block an installation; evaluate managed distribution and verify reachability from the affected network before committing to it.
