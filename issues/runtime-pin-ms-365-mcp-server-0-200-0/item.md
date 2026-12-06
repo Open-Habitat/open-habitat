@@ -3,12 +3,15 @@ created: 2026-12-07
 updated: 2026-12-07
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels: [runtime-pin]
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:@softeria/ms-365-mcp-server@0.200.0
+lane: runtime-pins
+lane_seq: 54
+preparation: ready
 ---
 
 # Runtime pin: @softeria/ms-365-mcp-server 0.200.0 is available (pinned 0.191.0)
