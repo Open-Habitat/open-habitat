@@ -44,43 +44,67 @@ it.each([
   ["atlassian", provider],
   ["trello", { ...provider, id: "trello", services: ["trello"] } as Provider],
 ] as const)(
-  "keeps %s's own complete administrator request visible on both sides of opening consent",
+  "offers %s's static administrator request on demand during sign-in and after refusal",
   async (id, p) => {
     const user = userEvent.setup();
-    const view = render(
+    const login = {
+      schema_version: 1,
+      provider: id,
+      attempt_id: "20261109T100000.000000001",
+    } as const;
+    const dialog = (
+      stage: React.ComponentProps<typeof ConnectDialog>["stage"],
+    ) => (
       <ConnectDialog
         provider={p}
-        stage={{
-          stage: "login",
-          view: {
-            schema_version: 1,
-            state: "open_url",
-            provider: id,
-            attempt_id: "20261109T100000.000000001",
-            authorization_url:
-              "https://auth.atlassian.com/authorize?state=fixture",
-            redirect_prefix: "http://127.0.0.1:45678/callback",
-            expires_at: "2099-01-01T00:00:00Z",
-          },
-        }}
+        stage={stage}
         onContinue={noop}
         onPassword={noop}
         onPaste={noop}
         onFolders={noop}
         onRestart={noop}
         onClose={noop}
-      />,
+      />
     );
-    const other = id === "atlassian" ? "trello" : "atlassian";
-    expect(view.queryByTestId(`${other}-approval-request`)).toBeNull();
-    const request = view.getByTestId(`${id}-approval-text`).textContent;
-    await user.click(
-      within(view.getByTestId(`${id}-approval-request`)).getByRole("button"),
+    const view = render(dialog({ stage: "intro" }));
+    expect(view.queryByTestId(`${id}-approval-help`)).toBeNull();
+    view.rerender(
+      dialog({
+        stage: "login",
+        view: {
+          ...login,
+          state: "open_url",
+          authorization_url:
+            "https://auth.atlassian.com/authorize?state=fixture",
+          redirect_prefix: "http://127.0.0.1:45678/callback",
+          expires_at: "2099-01-01T00:00:00Z",
+        },
+      }),
     );
-    expect(await navigator.clipboard.readText()).toBe(request);
+    const show = async () => {
+      expect(view.queryByTestId(`${id}-approval-text`)).toBeNull();
+      await user.click(view.getByTestId(`${id}-approval-help`));
+      return (await view.findByTestId(`${id}-approval-text`)).textContent;
+    };
+    const request = await show();
+    expect(request).toContain(
+      id === "atlassian" ? "Confluence" : "mcp.trello.com",
+    );
     await user.click(view.getByTestId("integration-provider-link"));
-    expect(view.getByTestId(`${id}-approval-text`).textContent).toBe(request);
     expect(view.getByTestId("integration-redirect-input")).toBeTruthy();
+    expect(await show()).toBe(request);
+    view.rerender(
+      dialog({
+        stage: "login",
+        view: { ...login, state: "failed", failure: "permission_refused" },
+      }),
+    );
+    expect(view.getByRole("alert").textContent).toContain(
+      p.id === "atlassian" ? "Atlassian" : "Trello",
+    );
+    expect(await show()).toBe(request);
+    await user.click(view.getByTestId(`${id}-copy-request`));
+    expect(await navigator.clipboard.readText()).toBe(request);
   },
 );
 it("says the sign-in page could not be prepared when the host found no authorization step", () => {

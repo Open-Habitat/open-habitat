@@ -51,14 +51,18 @@ test("Trello adds separate native connections, each with its own grant", async (
       await expect(
         dialog.getByTestId("integration-level-read").getByRole("radio"),
       ).toBeChecked();
-    await expect(dialog.getByTestId("trello-approval-request")).toBeVisible();
+    const help = dialog.getByTestId("trello-approval-help");
+    await expect(dialog.getByTestId("trello-workspaces")).toBeVisible();
+    await expect(help).toHaveCount(0);
     await dialog.getByTestId("integration-continue").click();
+    await expect(help).toBeVisible();
     const link = dialog.getByTestId("integration-provider-link");
     const authorization = new URL((await link.getAttribute("href")) ?? "");
     const scope = authorization.searchParams.get("scope") ?? "";
     expect(scope.includes("write:")).toBe(level === "full");
     await link.click();
-    await expect(dialog.getByTestId("trello-approval-request")).toBeVisible();
+    await expect(help).toBeVisible();
+    await expect(dialog.getByTestId("trello-approval-request")).toHaveCount(0);
     await dialog
       .getByTestId("integration-redirect-input")
       .fill(

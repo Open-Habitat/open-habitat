@@ -756,7 +756,10 @@ export const parts: Record<CardId, Part> = {
     kind: "panel",
     sel: '[data-testid="integration-tile-atlassian"], [data-testid="integration-account-atlassian"]',
   },
-  M71: { kind: "panel", sel: '[data-testid="atlassian-approval-request"]' },
+  M71: {
+    kind: "panel",
+    sel: '[data-testid="atlassian-approval-help"], [data-testid="atlassian-approval-request"]',
+  },
   M73: {
     kind: "once",
     sel: '[data-provider="atlassian"] [data-testid="integration-continue"], [data-provider="atlassian"] [data-testid="integration-connect"]',
@@ -775,7 +778,10 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="integration-add-trello"]',
     opens: true,
   },
-  M78: { kind: "panel", sel: '[data-testid="trello-approval-request"]' },
+  M78: {
+    kind: "panel",
+    sel: '[data-testid="trello-approval-help"], [data-testid="trello-approval-request"]',
+  },
   M80: {
     kind: "once",
     sel: '[data-provider="trello"] [data-testid="integration-continue"], [data-provider="trello"] [data-testid="integration-connect"]',

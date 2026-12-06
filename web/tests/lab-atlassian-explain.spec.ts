@@ -10,7 +10,7 @@ for (const width of [1440, 390]) {
         viewport: { width, height: 900 },
         reducedMotion: "reduce",
       });
-      test("maps the connection and administrator request to their own cards", async ({
+      test("maps the connection and access choice to their own cards", async ({
         page,
       }) => {
         await page.goto("/workspaces");
@@ -61,17 +61,19 @@ for (const width of [1440, 390]) {
           );
         await tile.getByTestId("integration-connect-open").click();
         const dialog = page.getByRole("dialog");
-        const request = dialog.getByTestId("atlassian-approval-request");
-        await request.hover();
+        await expect(dialog.getByTestId("atlassian-approval-help")).toHaveCount(
+          0,
+        );
+        await dialog.getByRole("radiogroup").hover();
         await expect(page.getByTestId("explain-card")).toHaveAttribute(
           "data-card",
-          "M71",
+          "M74",
         );
         if (process.env.OH_VISUAL_CAPTURE === "1")
           await snapshot(
             page,
             resolve(
-              `../issues/atlassian-trello-connect/atlassian-approval-${width}-${language}`,
+              `../issues/atlassian-trello-connect/atlassian-levels-${width}-${language}`,
             ),
             { labOrigin: new URL(page.url()).origin },
           );

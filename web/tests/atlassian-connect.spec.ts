@@ -38,13 +38,21 @@ test("experimental Atlassian uses the native RPC relay and shows the grant, not 
   await expect(
     dialog.getByTestId("integration-level-read").getByRole("radio"),
   ).toBeChecked();
+  const request = dialog.getByTestId("atlassian-approval-request");
+  const help = dialog.getByTestId("atlassian-approval-help");
+  await expect(help).toHaveCount(0);
+  await expect(dialog.getByTestId("integration-redirect-expected")).toHaveCount(
+    0,
+  );
   await dialog.getByTestId("integration-continue").click();
-  await expect(dialog.getByTestId("atlassian-approval-request")).toBeVisible();
+  await expect(help).toBeVisible();
+  await expect(request).toHaveCount(0);
   const link = dialog.getByTestId("integration-provider-link");
   const authorization = new URL((await link.getAttribute("href")) ?? "");
   expect(authorization.searchParams.get("scope")).not.toContain("write:");
   await link.click();
-  await expect(dialog.getByTestId("atlassian-approval-request")).toBeVisible();
+  await expect(help).toBeVisible();
+  await expect(request).toHaveCount(0);
   await dialog
     .getByTestId("integration-redirect-input")
     .fill(

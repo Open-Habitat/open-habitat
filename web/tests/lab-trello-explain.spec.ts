@@ -13,7 +13,7 @@ for (const width of [1440, 390]) {
         reducedMotion: "reduce",
         colorScheme,
       });
-      test("maps the Trello connection and its administrator request to their own cards", async ({
+      test("maps the Trello connection and access choice to their own cards", async ({
         page,
       }) => {
         await page.goto("/workspaces");
@@ -67,17 +67,13 @@ for (const width of [1440, 390]) {
         await capture("card");
         await tile.getByTestId("integration-connect-open").click();
         const dialog = page.getByRole("dialog");
-        await dialog.getByTestId("trello-approval-request").hover();
-        await expect(page.getByTestId("explain-card")).toHaveAttribute(
-          "data-card",
-          "M78",
-        );
-        await capture("approval");
+        await expect(dialog.getByTestId("trello-approval-help")).toHaveCount(0);
         await dialog.getByRole("radiogroup").hover();
         await expect(page.getByTestId("explain-card")).toHaveAttribute(
           "data-card",
           "M81",
         );
+        await capture("levels");
         // Signing in is a lasting action: it waits while explaining.
         await dialog.getByTestId("integration-continue").click();
         await expect(dialog).toHaveAttribute("data-stage", "intro");

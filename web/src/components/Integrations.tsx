@@ -1692,25 +1692,33 @@ type MCPProvider = keyof typeof mcpText;
 const isMCP = (p?: ProviderId): p is MCPProvider =>
   p === "atlassian" || p === "trello" || p === "iprally";
 
-function ApprovalRequest({
-  provider,
-}: {
-  provider: Exclude<MCPProvider, "iprally">;
-}) {
+type ApprovalProvider = Exclude<MCPProvider, "iprally">;
+const hasApprovalHelp = (p?: ProviderId): p is ApprovalProvider =>
+  p === "atlassian" || p === "trello";
+
+function ApprovalHelp({ provider }: { provider: ApprovalProvider }) {
   const text = liveText(mcpText[provider]);
   return (
-    <section data-testid={`${provider}-approval-request`}>
-      <p className="ig-h">{text.waiting}</p>
-      <p className="ig-p">{text.help}</p>
-      <p className="ig-p" data-testid={`${provider}-approval-text`}>
-        {text.request}
-      </p>
-      <CopyButton value={text.request} label={text.copy} />
-    </section>
+    <SignInDisclosure
+      label={text.approval}
+      testId={`${provider}-approval-help`}
+    >
+      <section data-testid={`${provider}-approval-request`}>
+        <p className="ig-p" data-testid={`${provider}-approval-text`}>
+          {text.request}
+        </p>
+        <p className="ig-p">{text.help}</p>
+        <CopyButton
+          value={text.request}
+          label={text.copy}
+          feedback={{ testId: `${provider}-copy-request`, copied: txt.copied }}
+        />
+      </section>
+    </SignInDisclosure>
   );
 }
 
-function IPRallyDisclosure({
+function SignInDisclosure({
   label,
   testId,
   children,
@@ -1736,11 +1744,11 @@ function IPRallyRequest({ guidance }: { guidance: string }) {
     <section className="ig-iprally-help" data-testid="iprally-approval-request">
       <p className="ig-p">{guidance}</p>
       <p className="ig-p">{text.help}</p>
-      <IPRallyDisclosure label={text.show} testId="iprally-show-request">
+      <SignInDisclosure label={text.show} testId="iprally-show-request">
         <p className="ig-p" data-testid="iprally-approval-text">
           {text.request}
         </p>
-      </IPRallyDisclosure>
+      </SignInDisclosure>
       <div>
         <CopyButton
           value={text.request}
@@ -1755,22 +1763,22 @@ function IPRallyRequest({ guidance }: { guidance: string }) {
 function IPRallyHelp({ refused = false }: { refused?: boolean }) {
   const text = liveText(iprallyText);
   return (
-    <IPRallyDisclosure label={text.trouble} testId="iprally-trouble">
+    <SignInDisclosure label={text.trouble} testId="iprally-trouble">
       <div className="ig-iprally-help">
-        <IPRallyDisclosure
+        <SignInDisclosure
           label={text.cancelled}
           testId="iprally-cancelled-help"
         >
           <p className="ig-p">{refused ? text.retryHelp : text.reopen}</p>
-        </IPRallyDisclosure>
-        <IPRallyDisclosure label={text.access} testId="iprally-access-help">
+        </SignInDisclosure>
+        <SignInDisclosure label={text.access} testId="iprally-access-help">
           <IPRallyRequest guidance={text.accessHelp} />
-        </IPRallyDisclosure>
-        <IPRallyDisclosure label={text.company} testId="iprally-company-help">
+        </SignInDisclosure>
+        <SignInDisclosure label={text.company} testId="iprally-company-help">
           <IPRallyRequest guidance={text.companyHelp} />
-        </IPRallyDisclosure>
+        </SignInDisclosure>
       </div>
-    </IPRallyDisclosure>
+    </SignInDisclosure>
   );
 }
 
@@ -1857,18 +1865,16 @@ function PasteStep({
             <span>{iprally.expected}</span>
           </div>
         ) : (
-          <>
-            {isMCP(view.provider) && view.provider !== "iprally" && (
-              <ApprovalRequest provider={view.provider} />
-            )}
-            <RedirectExpected site={copy.site} prefix={prefix} />
-          </>
+          <RedirectExpected site={copy.site} prefix={prefix} />
         )}
         <div className="ig-row start">
           <ExternalButton href={href} onOpen={() => setOpened(true)}>
             {txt.open(copy.site)}
           </ExternalButton>
         </div>
+        {hasApprovalHelp(view.provider) && (
+          <ApprovalHelp provider={view.provider} />
+        )}
         {iprally && <IPRallyHelp />}
         <div className="ig-row">
           <ControlButton
@@ -1919,9 +1925,6 @@ function PasteStep({
       {!iprally && (
         <>
           <p className="ig-h">{txt.pasteWhere(copy.site)}</p>
-          {isMCP(view.provider) && view.provider !== "iprally" && (
-            <ApprovalRequest provider={view.provider} />
-          )}
           <RedirectExpected site={copy.site} prefix={prefix} />
           <ol className="ig-how">
             <li>{txt.approveTab}</li>
@@ -1968,6 +1971,9 @@ function PasteStep({
           <span>{shown}</span>
         </p>
       ) : null}
+      {hasApprovalHelp(view.provider) && (
+        <ApprovalHelp provider={view.provider} />
+      )}
       {iprally && <IPRallyHelp />}
       <p className="ig-wait quiet">
         <Icon name="clock" />
@@ -2485,6 +2491,17 @@ function FailedStep({
         </>
       );
     case "permission_refused":
+      if (hasApprovalHelp(view.provider))
+        return (
+          <>
+            <p className="ig-err" role="alert">
+              <Icon name="warning" />
+              <span>{liveText(mcpText[view.provider]).refused}</span>
+            </p>
+            <ApprovalHelp provider={view.provider} />
+            {restart}
+          </>
+        );
       return (
         <p className="ig-err" role="alert">
           {
@@ -3140,22 +3157,20 @@ function Intro({
         <LevelChoice provider={provider} level={level} onChange={setLevel} />
         {account && level ? (
           <LevelChange provider={provider} account={account} level={level} />
-        ) : (
+        ) : hasApprovalHelp(provider.id) ? null : (
           <p className="ig-p">
-            {how}
-            {/* Pi asks for the level but cannot hold the provider to it. */}
-            {isMCP(provider.id) ? null : (
-              <> {txt.levelAsked(copy.gen, copy.site)}</>
-            )}
+            {how} {txt.levelAsked(copy.gen, copy.site)}
           </p>
         )}
-        {level ? <LevelWarning provider={provider} level={level} /> : null}
+        {/* The MCP level picker already shows the same summary. */}
+        {level && !hasApprovalHelp(provider.id) ? (
+          <LevelWarning provider={provider} level={level} />
+        ) : null}
         {provider.id === "trello" && (
           <p className="ig-p" data-testid="trello-workspaces">
             {liveText(trelloText).workspaces}
           </p>
         )}
-        {isMCP(provider.id) && <ApprovalRequest provider={provider.id} />}
         {buttons}
       </>
     );
@@ -3185,7 +3200,6 @@ function Intro({
         ))}
       </ul>
       <p className="ig-p">{how}</p>
-      {isMCP(provider.id) && <ApprovalRequest provider={provider.id} />}
       <AgentWarning />
       {buttons}
     </>
