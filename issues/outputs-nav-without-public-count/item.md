@@ -2,7 +2,7 @@
 created: 2026-12-06
 updated: 2026-12-06
 type: improvement
-status: untriaged
+status: open
 priority: normal
 provenance: github
 source_ref: https://github.com/Open-Habitat/open-habitat/issues/3
