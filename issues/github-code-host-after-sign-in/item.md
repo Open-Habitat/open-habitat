@@ -13,17 +13,89 @@ source_ref: maintainer:local-sign-in/github-code-host-after-setup
 
 ## Description
 
-A person who skipped GitHub during server setup must be able to connect it later from Settings → Code hosts, without changing how they sign in to Habitat or reinstalling the service. Keep initial setup optional and guide the person from Connect GitHub through any prerequisites to choosing a repository for a workspace. Disconnecting the code-host connection must not affect Habitat sign-in. Existing GitHub sign-in sites keep working as before. This is separate from OIDC sign-in and from hiding the broken legacy reconnect button. Next action: prepare a short design for authorization, any operator prerequisites, and the guided path before implementing. No prototype is required for this preparation.
+A person who skipped GitHub during server setup must be able to connect it later from Settings → Code hosts, without changing how they sign in to Habitat or reinstalling the service. Keep initial setup optional and guide the person from Connect GitHub through any prerequisites to choosing a repository for a workspace. Disconnecting the code-host connection must not affect Habitat sign-in. Existing GitHub sign-in sites keep working as before. This is separate from OIDC sign-in and from hiding the broken legacy reconnect button. Use the checklist below when implementation is authorized; live acceptance is a separate gate before enablement.
 
 ## Proposed design
 
 [Production proposal](proposal.md) recommends daemon-owned GitHub CLI authorization
 for local users, leaving Habitat login and existing GitHub-sign-in sites unchanged.
-Approval is needed for adopting a local user's native GitHub account and accepting
-gh's broad baseline permissions; implementation remains pending.
+The decision below approves the native direction for preparation; implementation
+and live acceptance remain pending.
 
 ## Decisions
 
 ### 2026-12-06T16:17:52Z · @jari
 
 (via conductor) Use the user's native GitHub sign-in from their own Unix account, independently of Habitat sign-in. GitHub and its organization/repository policies decide what that authorization permits. Habitat must not impose a separate repository allowlist, duplicate GitHub's authorization model, or require a GitHub App solely to restrict access to selected repositories. The repository picker selects what to work on, not what the GitHub authorization permits. Proceed with the native `gh` direction for preparation. Next: verify the supported runtime's connect, list, clone and disconnect path and that the credential stays within the owning Unix account. This is a direction decision, not a decision on all implementation details.
+
+## Implementation checklist
+
+Preparation only. First slice: one `github.com` account, from Settings → Code hosts
+through repository selection and HTTPS clone to an open workspace, then local
+Disconnect. GitHub and its organization/repository policies decide access; the
+picker selects work, not permissions. No Habitat allowlist, GitHub App, OAuth
+callback, credential store or refresh service. Publishing, workflow elevation,
+Git identity changes and default imports stay out of the local slice.
+
+- [ ] **Route to the existing Unix owner.** Reuse the browser-session, CSRF and
+  mapped-daemon checks in `internal/gateway/integrations_linux.go`, then the session-owned
+  `attempt`/`LoginView` lifecycle in `internal/daemon/integrations/relay_linux.go`.
+  The daemon runs pinned `gh` under `User=%i`/`UMask=0077`; the browser cannot
+  select a UID, home or daemon. Relay only the recognized verification URL and
+  one-time code to the owning session, never credentials or raw CLI output.
+  Leave `internal/gateway/auth.go`'s GitHub sign-in routes, broker admission,
+  `gateway.sign_in`, local passkeys and legacy GitHub handoff unchanged.
+- [ ] **Observe native state.** In `internal/nativegh/native.go`, keep the
+  legacy broker-subject match and add a separate local code-host path. Confirm
+  a sole existing login explicitly using `/user`; refuse ambiguous or unknown
+  state without overwriting it. Otherwise use the headless HTTPS device flow
+  from [runtime verification](runtime-verification.md). Explain the broad
+  `repo`, `read:org`, `gist` baseline and same-UID use before consent. Check
+  canonical private home/config paths, UID, modes and ACLs; exclude ambient
+  token/config overrides, URL rewrites and competing helpers. Surface missing
+  `gh`/Git, private writable storage or GitHub HTTPS access without sending the
+  user back to server setup. Observe account, storage, API and helper readiness
+  separately; offer Repair for partial setup.
+- [ ] **Wire the picker and clone together.** Start in `contracts/v1/` (snapshot,
+  integration attempt and repository/clone shapes) and regenerate both clients.
+  Replace the local suppression in `internal/daemon/snapshot_linux.go` and the
+  `githubSignIn` presentation gate in `web/src/app/CodeHostSettings.tsx` with
+  separate local code-host readiness and actions. Hand off to `NewWorkspacePage.tsx`.
+  Use the existing catalog/lookup and `CloneJobs.resolveGitHub` paths in
+  `internal/daemon/github_repos_linux.go` and `github_jobs_linux.go`; bind the
+  selection and job to the observed numeric GitHub ID and native state generation,
+  then recheck before cloning a credential-free HTTPS URL with the native helper.
+  Reject stale selections after account changes; leave `github_publish_linux.go`
+  GitHub-subject-only. Update Finnish/English copy, Explain cards and the narrow
+  local code-host rule in `internal/AGENTS.md` with the implementation.
+- [ ] **Disconnect locally.** Require confirmation and a fresh, session-bound
+  assertion for this action (reuse `internal/gateway/passkey.go`). Serialize
+  against Connect and clone holds, as in the Gitea/GitLab adapters. On the pinned
+  package use targeted plain logout, not the unsupported `--no-revoke` flag.
+  Preserve unrelated Git settings; remove or restore only connector-owned helper
+  values, including any reset/Gist entries. Recheck native auth and helper state;
+  uncertain cleanup is Partial. Keep checkouts and Habitat sessions. GitHub-side
+  revocation is separate.
+
+### Provider-free checks
+
+Extend the existing nativegh, gateway forge-route, daemon repo/clone and
+`NewWorkspacePage` fixtures. Cover two sessions/UIDs, wrong-owner and guest/agent
+refusals, cancellation/expiry/restart, existing and ambiguous logins, account
+changes between list and clone, clone holds, partial helper/cleanup, and
+unchanged local sessions and legacy GitHub sign-in. Assert no token or raw CLI
+output in UI, events or logs. Use the pinned binaries with a loopback-only device,
+API and private Git fixture to check list/lookup, helper-only clone, storage
+isolation and local logout without deleting the checkout. The recorded loopback
+pass qualified native commands only, not the Habitat connector.
+
+### Live acceptance gate — pending
+
+Provider-free work can proceed; do not enable the connector until the
+[live acceptance check](runtime-verification.md#remaining-live-acceptance-check)
+passes on a disposable supported-runtime installation with an explicitly
+provisioned GitHub fixture account and private repo. Verify real browser consent,
+GitHub permission decisions, storage under the mapped UID and denial from a
+second UID, list/clone, and local logout without remote revocation or loss of the
+Habitat session. Qualify supported keyring and credential lifecycle behavior;
+requalify logout semantics when the pinned package changes.
