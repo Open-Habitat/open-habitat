@@ -1,6 +1,6 @@
 # GitHub after local sign-in: production proposal
 
-Status: recommendation for maintainer approval, not an implementation decision.
+Status: native GitHub sign-in direction accepted; see the decision in `item.md`. GitHub sets repository permissions, with no separate Habitat allowlist. Runtime verification and implementation details remain open.
 Prepared 2026-12-05 against repository commit `503698550` and the official sources
 below. No credentials were inspected, created or changed; no prototype was built.
 
@@ -13,9 +13,7 @@ Habitat relays the consent URL and one-time code, then observes the result.
 Do not add a Habitat OAuth application, gateway callback, credential store or
 refresh service. The person continues signing in to Habitat exactly as before.
 
-This is the smallest native end-to-end route, but **not repository-scoped least
-privilege**: GitHub CLI's baseline authorization is broader than cloning a
-selected repository. Approve that trade-off explicitly before implementation.
+This is the smallest native end-to-end route. GitHub CLI's baseline authorization is broader than cloning a selected repository; that is expected. The picker chooses what to work on, not what the GitHub authorization permits.
 A selected-repository GitHub App would offer finer permissions [O4], but adds
 app installation and credential lifecycle work absent from this slice. A PAT
 form like Gitea/GitLab avoids a site OAuth app too, but adds manual secret
