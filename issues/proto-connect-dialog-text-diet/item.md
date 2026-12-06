@@ -34,3 +34,9 @@ Opening a connect dialog, a person sees what they are connecting, what the agent
 ### 2026-12-06T16:31:32Z · @jari
 
 (via conductor) Make the IPRally connect dialog look as much like the other already-designed dialogs as possible. Reuse their layout, visual style and controls rather than inventing an IPRally-specific pattern. Keep the opening short and clear: what is being connected, what agents can do (read-only), and one primary action to sign in. Show instructions at the step where they are needed; keep troubleshooting and administrator details out of the opening and available on demand or after a failure. Next: use the existing dialogs as the visual reference when preparing the IPRally change.
+
+## Comments
+
+### 2026-12-06T18:32:56Z · @taskfleet-agent
+
+IPRally implementation verified in run 01m969ca6101zvgaqvwprv55r5. Focused web checks passed (Biome, TypeScript, 2,466 Vitest tests). The locked, isolated Chromium run passed all 9 cases across IPRally, Google personal accounts, Atlassian and Trello. IPRally checks covered the opening against the Trello shell at 390 and 1440 px in Finnish and English, light and dark; dismissal and focus return; the intercepted provider tab, paste validation, a simulated missing attempt and restart, provider refusal, and copying the static administrator request without a write. No live IPRally, push, or deployment. Other providers’ dialog redesigns remain out of scope.

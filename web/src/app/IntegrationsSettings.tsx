@@ -693,7 +693,14 @@ export function IntegrationsSettings({
       else if (next.state === "completing" && next.address) void load();
     } catch (e) {
       const text = refusalText(e);
-      if (text) setStage({ stage: "login", view: current, error: text });
+      if (
+        flow.provider.id === "iprally" &&
+        control.action === "redirect" &&
+        e instanceof Refused &&
+        (e.code === "attempt_not_found" || e.code === "redirect_invalid")
+      )
+        setStage({ stage: "login", view: current, iprallyPasteError: e.code });
+      else if (text) setStage({ stage: "login", view: current, error: text });
       else setStage({ stage: "uncertain" });
     }
   };

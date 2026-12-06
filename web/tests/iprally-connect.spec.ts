@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
 
@@ -14,13 +15,15 @@ type Native = {
   }[];
 };
 
-test("IPRally stays hidden until turned on, then connects one search-only account with a visible sign-in expiry", async ({
-  page,
-  context,
-}) => {
-  await context.route("https://login.iprally.com/**", (route) =>
-    route.fulfill({ body: "Synthetic consent" }),
-  );
+const loginPath = "/api/v1/integrations/login";
+const callback = "http://127.0.0.1:45678/callback";
+
+async function enableIPRally(page: Page) {
+  await page
+    .context()
+    .route("https://login.iprally.com/**", (route) =>
+      route.fulfill({ body: "Synthetic consent" }),
+    );
   await page.goto("/settings");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
@@ -30,27 +33,47 @@ test("IPRally stays hidden until turned on, then connects one search-only accoun
   // Experimental: nothing of IPRally shows until the person turns it on.
   await expect(page.getByTestId("integration-tile-iprally")).toHaveCount(0);
   const session = await (await page.request.get("/auth/session")).json();
+  const headers = {
+    Origin: new URL(page.url()).origin,
+    "X-Agent-Host-CSRF": session.csrf,
+  };
   expect(
     (
       await page.request.put("/api/v1/account/preferences", {
-        headers: {
-          Origin: new URL(page.url()).origin,
-          "X-Agent-Host-CSRF": session.csrf,
-        },
+        headers,
         data: { experimental: { "iprally-connect": true } },
       })
     ).ok(),
   ).toBe(true);
   await page.reload();
-  await page
-    .getByTestId("integration-tile-iprally")
-    .getByTestId("integration-connect-open")
-    .click();
+  return headers;
+}
+
+const opener = (page: Page, provider = "iprally") =>
+  page
+    .getByTestId(`integration-tile-${provider}`)
+    .getByTestId("integration-connect-open");
+
+async function openProvider(page: Page) {
+  const popupPromise = page.waitForEvent("popup");
+  await page.getByTestId("integration-provider-link").click();
+  const popup = await popupPromise;
+  await expect(popup.getByText("Synthetic consent")).toBeVisible();
+  await popup.close();
+}
+
+test("IPRally stays hidden until turned on, then connects one search-only account with a visible sign-in expiry", async ({
+  page,
+}) => {
+  await enableIPRally(page);
+  await opener(page).click();
   const dialog = page.getByRole("dialog");
   // No level to choose: IPRally only searches.
   await expect(dialog.getByRole("radiogroup")).toHaveCount(0);
   await expect(dialog.getByTestId("iprally-scope")).toBeVisible();
-  await expect(dialog.getByTestId("iprally-approval-request")).toBeVisible();
+  await expect(dialog.getByTestId("iprally-approval-request")).toHaveCount(0);
+  await expect(dialog.getByTestId("iprally-trouble")).toHaveCount(0);
+  await expect(dialog.getByRole("note")).toHaveCount(0);
   const intro = await new AxeBuilder({ page })
     .include('[role="dialog"]')
     .analyze();
@@ -60,12 +83,22 @@ test("IPRally stays hidden until turned on, then connects one search-only accoun
   const authorization = new URL((await link.getAttribute("href")) ?? "");
   expect(authorization.host).toBe("login.iprally.com");
   expect(authorization.searchParams.get("scope")).toBe("offline_access");
-  await link.click();
-  await dialog
-    .getByTestId("integration-redirect-input")
-    .fill(
-      "http://127.0.0.1:45678/callback?code=fixture-code&state=fixture-state",
-    );
+  const expected = dialog.getByTestId("integration-redirect-expected");
+  await expect(expected).toBeVisible();
+  await expect(expected).not.toContainText(callback);
+  await openProvider(page);
+  await expect(expected).toHaveCount(0);
+  const input = dialog.getByTestId("integration-redirect-input");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveAccessibleDescription(/osoite kokonaan/);
+  await dialog.getByTestId("integration-connect").click();
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await input.fill("https://login.iprally.com/authorize");
+  await input.press("Enter");
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(dialog.getByRole("alert")).not.toContainText(callback);
+  await expect(dialog.getByTestId("iprally-approval-request")).toHaveCount(0);
+  await input.fill(`${callback}?code=fixture-code&state=fixture-state`);
   await dialog.getByTestId("integration-connect").click();
   await expect(dialog.getByTestId("integration-connected")).toBeVisible();
   await dialog.getByTestId("dialog-close").click();
@@ -101,4 +134,140 @@ test("IPRally stays hidden until turned on, then connects one search-only accoun
   await page.getByTestId("integration-remove-confirm").click();
   await expect(page.getByTestId("integration-account-iprally")).toHaveCount(0);
   await expect(page.getByTestId("integration-tile-iprally")).toBeVisible();
+});
+
+test("IPRally recovers from a missing attempt and offers help after a provider decline", async ({
+  page,
+  context,
+}) => {
+  await enableIPRally(page);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const dialog = page.getByRole("dialog");
+  const link = dialog.getByTestId("integration-provider-link");
+  const submit = async (query: string) => {
+    await dialog
+      .getByTestId("integration-redirect-input")
+      .fill(`${callback}?${query}`);
+    await dialog.getByTestId("integration-connect").click();
+  };
+  const start = () =>
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith(loginPath) &&
+        response.request().method() === "POST",
+    );
+  await opener(page).click();
+  const first = start();
+  await dialog.getByTestId("integration-continue").click();
+  const { attempt_id: oldId } = await (await first).json();
+  expect(oldId).toBeTruthy();
+  await openProvider(page);
+  // Simulate the host having discarded an expired attempt before paste-back.
+  await page.route(`**${loginPath}`, async (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    await route.fulfill({
+      status: 404,
+      json: { error: { code: "attempt_not_found" } },
+    });
+  });
+  await submit("code=fixture-code&state=fixture-state");
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "IPRally-kirjautuminen ei ole enää voimassa.",
+  );
+  await page.unroute(`**${loginPath}`);
+  const second = start();
+  await dialog.getByTestId("iprally-restart").press("Enter");
+  expect((await (await second).json()).attempt_id).not.toBe(oldId);
+  await expect(link).toBeVisible();
+  await openProvider(page);
+  await submit("error=access_denied&state=fixture-state");
+  const failure = dialog.getByRole("alert");
+  await expect(failure).toHaveText(
+    "IPRally-kirjautumista ei voitu viimeistellä.",
+  );
+  await expect(dialog.getByTestId("iprally-approval-request")).toHaveCount(0);
+  await expect(dialog.getByTestId("iprally-restart")).toBeEnabled();
+  await dialog.getByTestId("iprally-trouble").press("Enter");
+  await dialog.getByTestId("iprally-cancelled-help").press("Space");
+  await expect(dialog.getByTestId("iprally-approval-request")).toHaveCount(0);
+  await dialog.getByTestId("iprally-access-help").press("Enter");
+  await expect(dialog.getByTestId("iprally-approval-text")).toHaveCount(0);
+  await dialog.getByTestId("iprally-show-request").press("Enter");
+  const request = dialog.getByTestId("iprally-approval-text");
+  await expect(request).toContainText("https://mcp.iprally.com/mcp");
+  const writes: string[] = [];
+  page.on("request", (req) => {
+    if (!["GET", "HEAD"].includes(req.method())) writes.push(req.url());
+  });
+  await dialog.getByTestId("iprally-copy-request").press("Enter");
+  await expect(dialog.getByRole("status")).toHaveText("Pyyntö kopioitu.");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe(await request.innerText());
+  expect(copied).not.toMatch(/access_denied|fixture-state|fixture-code|45678/);
+  expect(writes).toEqual([]);
+  await dialog.getByTestId("iprally-restart").click();
+  await expect(link).toBeVisible();
+});
+
+test("IPRally opening fits the Trello shell in both languages and themes", async ({
+  page,
+}) => {
+  const headers = await enableIPRally(page);
+  const dialog = page.getByRole("dialog");
+  for (const language of ["fi", "en-US"]) {
+    expect(
+      (
+        await page.request.put("/api/v1/account/preferences", {
+          headers,
+          data: { language },
+        })
+      ).ok(),
+    ).toBe(true);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const theme of ["light", "dark"]) {
+        await page
+          .locator("html")
+          .evaluate((root, t) => root.setAttribute("data-theme", t), theme);
+        const shell = () =>
+          dialog.evaluate((el) => {
+            const modal = el.closest<HTMLElement>(".ah-modal.ig-dlg");
+            const action = el.querySelector<HTMLElement>(
+              '[data-testid="integration-continue"]',
+            );
+            const title = el.querySelector<HTMLElement>("h2");
+            if (!modal || !action || !title)
+              throw new Error("Missing shared dialog shell");
+            return {
+              width: modal.offsetWidth,
+              padding: getComputedStyle(modal).padding,
+              titleFont: getComputedStyle(title).font,
+              actionClass: action.className,
+            };
+          });
+        await opener(page, "trello").click();
+        const reference = await shell();
+        await page.keyboard.press("Escape");
+        await opener(page).click();
+        expect(await shell()).toEqual(reference);
+        await expect(dialog.getByTestId("integration-continue")).toHaveText(
+          language === "fi" ? "Kirjaudu IPRallyyn" : "Sign in to IPRally",
+        );
+        await expect(dialog.getByTestId("iprally-scope")).toBeVisible();
+        expect(
+          await dialog.evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              el.getBoundingClientRect().right <= innerWidth,
+          ),
+        ).toBe(true);
+        if (width === 390) await dialog.getByTestId("cancel").click();
+        else await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await expect(opener(page)).toBeFocused();
+      }
+    }
+  }
 });

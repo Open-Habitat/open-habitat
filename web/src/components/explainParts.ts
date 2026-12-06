@@ -784,7 +784,10 @@ export const parts: Record<CardId, Part> = {
     kind: "panel",
     sel: '[data-testid="integration-tile-iprally"], [data-testid="integration-account-iprally"]',
   },
-  IP02: { kind: "panel", sel: '[data-testid="iprally-approval-request"]' },
+  IP02: {
+    kind: "panel",
+    sel: '[data-testid="iprally-approval-request"], [data-testid="iprally-show-request"], [data-testid="iprally-copy-request"]',
+  },
   IP03: {
     kind: "once",
     sel: '[data-provider="iprally"] [data-testid="integration-continue"], [data-provider="iprally"] [data-testid="integration-connect"]',
@@ -794,6 +797,11 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-provider="iprally"] [data-testid="integration-remove-confirm"]',
   },
   IP05: { kind: "panel", sel: '[data-testid="integration-sign-in"]' },
+  IP06: {
+    kind: "panel",
+    sel: '[data-testid="iprally-trouble"], [data-testid="iprally-cancelled-help"], [data-testid="iprally-access-help"], [data-testid="iprally-company-help"]',
+  },
+  IP07: { kind: "once", sel: '[data-testid="iprally-restart"]' },
   MS01: {
     kind: "panel",
     sel: '[data-testid="si-orgs-microsoft"]',

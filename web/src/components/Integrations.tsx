@@ -1499,7 +1499,13 @@ export type ConnectStage =
   /** account is set when the person changes an existing account's level. */
   | { stage: "intro"; account?: Account }
   | { stage: "password"; relogin?: string; error?: string; busy?: boolean }
-  | { stage: "login"; view: LoginView; error?: string; busy?: boolean }
+  | {
+      stage: "login";
+      view: LoginView;
+      error?: string;
+      iprallyPasteError?: "attempt_not_found" | "redirect_invalid";
+      busy?: boolean;
+    }
   | { stage: "connected"; address: string; relogin?: boolean }
   | { stage: "uncertain" };
 
@@ -1542,23 +1548,35 @@ function Steps({ provider, view }: { provider: Provider; view: LoginView }) {
   );
 }
 
-function CopyButton({ value, label }: { value: string; label: string }) {
+function CopyButton({
+  value,
+  label,
+  feedback,
+}: {
+  value: string;
+  label: string;
+  feedback?: { copied: string; testId: string };
+}) {
   const [copied, setCopied] = useState(false);
   return (
-    <ControlButton
-      size="row"
-      variant="secondary"
-      aria-label={txt.copyNamed(label)}
-      onPress={() => {
-        void navigator.clipboard?.writeText(value).then(
-          () => setCopied(true),
-          () => {},
-        );
-      }}
-    >
-      <Icon name={copied ? "check" : "copy"} />
-      {copied ? txt.copied : txt.copy}
-    </ControlButton>
+    <>
+      <ControlButton
+        data-testid={feedback?.testId}
+        size="row"
+        variant="secondary"
+        aria-label={feedback ? undefined : txt.copyNamed(label)}
+        onPress={() => {
+          void navigator.clipboard?.writeText(value).then(
+            () => setCopied(true),
+            () => {},
+          );
+        }}
+      >
+        <Icon name={copied ? "check" : "copy"} />
+        {feedback ? label : copied ? txt.copied : txt.copy}
+      </ControlButton>
+      {feedback && <span role="status">{copied ? feedback.copied : ""}</span>}
+    </>
   );
 }
 
@@ -1674,7 +1692,11 @@ type MCPProvider = keyof typeof mcpText;
 const isMCP = (p?: ProviderId): p is MCPProvider =>
   p === "atlassian" || p === "trello" || p === "iprally";
 
-function ApprovalRequest({ provider }: { provider: MCPProvider }) {
+function ApprovalRequest({
+  provider,
+}: {
+  provider: Exclude<MCPProvider, "iprally">;
+}) {
   const text = liveText(mcpText[provider]);
   return (
     <section data-testid={`${provider}-approval-request`}>
@@ -1688,18 +1710,86 @@ function ApprovalRequest({ provider }: { provider: MCPProvider }) {
   );
 }
 
+function IPRallyDisclosure({
+  label,
+  testId,
+  children,
+}: {
+  label: string;
+  testId: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="ig-link" data-testid={testId}>
+        {label}
+      </summary>
+      {open && children}
+    </details>
+  );
+}
+
+function IPRallyRequest({ guidance }: { guidance: string }) {
+  const text = liveText(iprallyText);
+  return (
+    <section className="ig-iprally-help" data-testid="iprally-approval-request">
+      <p className="ig-p">{guidance}</p>
+      <p className="ig-p">{text.help}</p>
+      <IPRallyDisclosure label={text.show} testId="iprally-show-request">
+        <p className="ig-p" data-testid="iprally-approval-text">
+          {text.request}
+        </p>
+      </IPRallyDisclosure>
+      <div>
+        <CopyButton
+          value={text.request}
+          label={text.copy}
+          feedback={{ testId: "iprally-copy-request", copied: text.copied }}
+        />
+      </div>
+    </section>
+  );
+}
+
+function IPRallyHelp({ refused = false }: { refused?: boolean }) {
+  const text = liveText(iprallyText);
+  return (
+    <IPRallyDisclosure label={text.trouble} testId="iprally-trouble">
+      <div className="ig-iprally-help">
+        <IPRallyDisclosure
+          label={text.cancelled}
+          testId="iprally-cancelled-help"
+        >
+          <p className="ig-p">{refused ? text.retryHelp : text.reopen}</p>
+        </IPRallyDisclosure>
+        <IPRallyDisclosure label={text.access} testId="iprally-access-help">
+          <IPRallyRequest guidance={text.accessHelp} />
+        </IPRallyDisclosure>
+        <IPRallyDisclosure label={text.company} testId="iprally-company-help">
+          <IPRallyRequest guidance={text.companyHelp} />
+        </IPRallyDisclosure>
+      </div>
+    </IPRallyDisclosure>
+  );
+}
+
 function PasteStep({
   view,
   error,
+  iprallyPasteError,
   busy,
   onPaste,
   onCancel,
+  onRestart,
 }: {
   view: LoginView;
   error?: string;
+  iprallyPasteError?: "attempt_not_found" | "redirect_invalid";
   busy?: boolean;
   onPaste: (url: string) => void;
   onCancel: () => void;
+  onRestart: () => void;
 }) {
   const [opened, setOpened] = useState(false);
   const [value, setValue] = useState("");
@@ -1709,22 +1799,77 @@ function PasteStep({
   const copy = providerCopy[view.provider ?? "google"];
   const href = safeHttps(view.authorization_url);
   const prefix = view.redirect_prefix ?? "";
+  const iprally = view.provider === "iprally" ? liveText(iprallyText) : null;
   if (!href) return <p role="alert">{txt.badLoginAddress}</p>;
+  if (
+    iprally &&
+    !busy &&
+    (iprallyPasteError === "attempt_not_found" ||
+      (view.expires_at && left === 0))
+  )
+    return (
+      <>
+        <p className="ig-err" role="alert">
+          <Icon name="warning" />
+          <span>{iprally.expired}</span>
+        </p>
+        <div className="ig-row">
+          <ControlButton
+            data-testid="cancel"
+            size="page"
+            variant="secondary"
+            onPress={onCancel}
+          >
+            {txt.cancel}
+          </ControlButton>
+          <ControlButton
+            data-testid="iprally-restart"
+            size="page"
+            variant="primary"
+            onPress={onRestart}
+          >
+            {txt.restart}
+          </ControlButton>
+        </div>
+      </>
+    );
   if (!opened)
     return (
       <>
-        <p className="ig-h">{txt.signInAt(copy.site)}</p>
-        <p className="ig-p">{txt.siteAsks(copy.site)}</p>
+        {iprally ? (
+          <p className="ig-p">{iprally.approve}</p>
+        ) : (
+          <>
+            <p className="ig-h">{txt.signInAt(copy.site)}</p>
+            <p className="ig-p">{txt.siteAsks(copy.site)}</p>
+          </>
+        )}
         {view.provider === "google" && (
           <GoogleNote authorizationUrl={href} host={window.location.host} />
         )}
-        {isMCP(view.provider) && <ApprovalRequest provider={view.provider} />}
-        <RedirectExpected site={copy.site} prefix={prefix} />
+        {iprally ? (
+          <div
+            className="ig-expect"
+            role="note"
+            data-testid="integration-redirect-expected"
+          >
+            <Icon name="info" />
+            <span>{iprally.expected}</span>
+          </div>
+        ) : (
+          <>
+            {isMCP(view.provider) && view.provider !== "iprally" && (
+              <ApprovalRequest provider={view.provider} />
+            )}
+            <RedirectExpected site={copy.site} prefix={prefix} />
+          </>
+        )}
         <div className="ig-row start">
           <ExternalButton href={href} onOpen={() => setOpened(true)}>
             {txt.open(copy.site)}
           </ExternalButton>
         </div>
+        {iprally && <IPRallyHelp />}
         <div className="ig-row">
           <ControlButton
             data-testid="cancel"
@@ -1739,9 +1884,9 @@ function PasteStep({
     );
   const submit = () => {
     const v = value.trim();
-    if (!v) return setLocal(txt.pasteFirst);
+    if (!v) return setLocal(iprally?.correctAddress ?? txt.pasteFirst);
     if (!redirectMatches(prefix, v))
-      return setLocal(txt.notThatAddress(prefix));
+      return setLocal(iprally?.correctAddress ?? txt.notThatAddress(prefix));
     // Google's own error on this sign-in's address: the person stopped at
     // Google. The sign-in stays open, so Google can be opened again; the
     // daemon would end it as cancelled.
@@ -1756,7 +1901,13 @@ function PasteStep({
     setValue("");
     onPaste(v);
   };
-  const shown = local || error;
+  const fieldError =
+    iprally &&
+    (local ||
+      (!value &&
+        iprallyPasteError === "redirect_invalid" &&
+        iprally.correctAddress));
+  const shown = iprally ? !fieldError && error : local || error;
   return (
     <form
       className="ig-flow-form"
@@ -1765,17 +1916,35 @@ function PasteStep({
         submit();
       }}
     >
-      <p className="ig-h">{txt.pasteWhere(copy.site)}</p>
-      {isMCP(view.provider) && <ApprovalRequest provider={view.provider} />}
-      <RedirectExpected site={copy.site} prefix={prefix} />
-      <ol className="ig-how">
-        <li>{txt.approveTab}</li>
-        <li>{txt.copyAddress}</li>
-      </ol>
-      {view.provider === "google" && <GoogleWaitHelp authorizationUrl={href} />}
+      {!iprally && (
+        <>
+          <p className="ig-h">{txt.pasteWhere(copy.site)}</p>
+          {isMCP(view.provider) && view.provider !== "iprally" && (
+            <ApprovalRequest provider={view.provider} />
+          )}
+          <RedirectExpected site={copy.site} prefix={prefix} />
+          <ol className="ig-how">
+            <li>{txt.approveTab}</li>
+            <li>{txt.copyAddress}</li>
+          </ol>
+          {view.provider === "google" && (
+            <GoogleWaitHelp authorizationUrl={href} />
+          )}
+        </>
+      )}
       <TextField
         data-testid="integration-redirect-input"
         label={txt.returnAddress}
+        hint={iprally?.paste}
+        autoFocus={Boolean(iprally)}
+        error={
+          fieldError ? (
+            <span className="ig-err" role="alert">
+              <Icon name="warning" />
+              {fieldError}
+            </span>
+          ) : undefined
+        }
         value={value}
         onChange={(v) => {
           setValue(v);
@@ -1799,6 +1968,7 @@ function PasteStep({
           <span>{shown}</span>
         </p>
       ) : null}
+      {iprally && <IPRallyHelp />}
       <p className="ig-wait quiet">
         <Icon name="clock" />
         <span>
@@ -2146,6 +2316,31 @@ function FailedStep({
       </ControlButton>
     </div>
   );
+  if (view.provider === "iprally" && view.failure === "permission_refused") {
+    const text = liveText(iprallyText);
+    return (
+      <>
+        <p className="ig-err" role="alert">
+          <Icon name="warning" />
+          <span>{text.refused}</span>
+        </p>
+        <IPRallyHelp refused />
+        <div className="ig-row">
+          <ControlButton size="page" variant="secondary" onPress={onClose}>
+            {txt.close}
+          </ControlButton>
+          <ControlButton
+            data-testid="iprally-restart"
+            size="page"
+            variant="primary"
+            onPress={onRestart}
+          >
+            {text.retry}
+          </ControlButton>
+        </div>
+      </>
+    );
+  }
   if (organisation) {
     const o = organisation.label;
     const named = level ? levelName("microsoft", level) : undefined;
@@ -2293,7 +2488,7 @@ function FailedStep({
       return (
         <p className="ig-err" role="alert">
           {
-            liveText(
+            liveText<{ refused: string }>(
               mcpText[isMCP(view.provider) ? view.provider : "atlassian"],
             ).refused
           }
@@ -2759,7 +2954,7 @@ function LevelChange({
     [
       "lock",
       isMCP(provider.id)
-        ? liveText(mcpText[provider.id]).reauthorize
+        ? liveText<{ reauthorize: string }>(mcpText[provider.id]).reauthorize
         : provider.id === "dropbox"
           ? txt.dropboxRevokes
           : provider.id === "google"
@@ -2900,10 +3095,14 @@ function Intro({
       }
       onPress={() => onContinue(level)}
     >
-      {provider.login === "app_password" ? null : <Icon name="external" />}
-      {txt.continueTo(
-        provider.login === "app_password" ? undefined : copy.site,
+      {provider.login === "app_password" || provider.id === "iprally" ? null : (
+        <Icon name="external" />
       )}
+      {provider.id === "iprally"
+        ? liveText(iprallyText).signIn
+        : txt.continueTo(
+            provider.login === "app_password" ? undefined : copy.site,
+          )}
     </ControlButton>
   );
   const buttons = (
@@ -2919,6 +3118,15 @@ function Intro({
       {continueButton}
     </div>
   );
+  if (provider.id === "iprally")
+    return (
+      <>
+        <p className="ig-p" data-testid="iprally-scope">
+          {liveText(iprallyText).scope}
+        </p>
+        {buttons}
+      </>
+    );
   if (provider.levels)
     return (
       <>
@@ -2977,11 +3185,6 @@ function Intro({
         ))}
       </ul>
       <p className="ig-p">{how}</p>
-      {provider.id === "iprally" && (
-        <p className="ig-p" data-testid="iprally-scope">
-          {liveText(iprallyText).scope}
-        </p>
-      )}
       {isMCP(provider.id) && <ApprovalRequest provider={provider.id} />}
       <AgentWarning />
       {buttons}
@@ -3286,11 +3489,14 @@ export function ConnectDialog({
           <>
             {steps}
             <PasteStep
+              key={v.provider === "iprally" ? v.attempt_id : undefined}
               view={v}
               error={stage.error}
+              iprallyPasteError={stage.iprallyPasteError}
               busy={stage.busy}
               onPaste={onPaste}
               onCancel={onClose}
+              onRestart={onRestart}
             />
           </>
         );

@@ -532,6 +532,21 @@
 .ig-link {
   color: var(--ah-accent-ink);
 }
+[data-provider="iprally"] summary.ig-link {
+  cursor: pointer;
+  padding-block: 4px;
+}
+.ig-iprally-help {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 4px;
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--ah-line);
+  overflow-wrap: anywhere;
+}
+.ig-iprally-help [role="status"] {
+  margin-inline-start: 8px;
+}
 .ig-err {
   display: flex;
   gap: 6px;

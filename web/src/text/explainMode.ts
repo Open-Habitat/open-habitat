@@ -2225,7 +2225,7 @@ const fi = {
     },
     IP02: {
       name: "Pyyntö IPRally-ylläpitäjälle",
-      lead: "Kopioi pyyntö ja toimita se yrityksesi IPRally-ylläpitäjälle.",
+      lead: "Katso tai kopioi pyyntö ja toimita se yrityksesi IPRally-ylläpitäjälle.",
       know: "MCP-käyttö vaatii lisenssin ja ylläpitäjän myöntämän oikeuden. Habitat ei lähetä mitään.",
     },
     IP03: {
@@ -2237,6 +2237,14 @@ const fi = {
       name: "Poista IPRally-yhteys",
       lead: "Poistaa IPRally-kirjautumisen agenttien käytöstä.",
       know: "IPRallyyn tallennettuja töitäsi ei poisteta. Voit yhdistää tilin uudelleen.",
+    },
+    IP06: {
+      name: "Ongelmia kirjautumisessa?",
+      lead: "Valitse tilannettasi vastaava ohje. Ohjeen avaaminen ei aloita uutta kirjautumista.",
+    },
+    IP07: {
+      name: "Aloita alusta tai yritä uudelleen",
+      lead: "Aloittaa uuden IPRally-kirjautumisen. Aiemman sivun osoite ei käy uuteen kirjautumiseen.",
     },
     IP05: {
       name: "Kirjautumisen voimassaolo",
@@ -4624,7 +4632,7 @@ export const explainModeText = catalog(
       },
       IP02: {
         name: "Request to the IPRally administrator",
-        lead: "Copy the request and give it to your company's IPRally administrator.",
+        lead: "Preview or copy the request and give it to your company's IPRally administrator.",
         know: "MCP use needs a licence and access granted by the administrator. Habitat sends nothing.",
       },
       IP03: {
@@ -4636,6 +4644,14 @@ export const explainModeText = catalog(
         name: "Remove IPRally connection",
         lead: "Removes the IPRally sign-in from agents' use.",
         know: "Work you saved in IPRally is not deleted. You can connect the account again.",
+      },
+      IP06: {
+        name: "Having trouble?",
+        lead: "Choose the help that fits what happened. Opening help doesn't start a new sign-in.",
+      },
+      IP07: {
+        name: "Start over or try again",
+        lead: "Starts a new IPRally sign-in. The address from the previous sign-in won't work for the new one.",
       },
       IP05: {
         name: "Sign-in validity",

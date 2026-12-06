@@ -30,7 +30,7 @@ const card = (a: Account, onSignInAgain = noop) =>
     />,
   );
 
-it("connects without a level choice, says it only searches, and shows IPRally's administrator request", async () => {
+it("starts sign-in without a level choice or administrator request", async () => {
   const onContinue = vi.fn();
   const view = render(
     <ConnectDialog
@@ -46,11 +46,51 @@ it("connects without a level choice, says it only searches, and shows IPRally's 
   );
   expect(view.queryByRole("radiogroup")).toBeNull();
   expect(view.getByTestId("iprally-scope").textContent).toMatch(/IPRally/);
-  expect(view.getByTestId("iprally-approval-text").textContent).toContain(
-    "https://mcp.iprally.com/mcp",
-  );
+  expect(view.queryByTestId("iprally-trouble")).toBeNull();
+  expect(view.queryByTestId("iprally-approval-text")).toBeNull();
   await userEvent.click(view.getByTestId("integration-continue"));
   expect(onContinue).toHaveBeenCalledWith(undefined);
+});
+
+it("reveals the administrator request only through access or company sign-in help", async () => {
+  const onRestart = vi.fn();
+  const view = render(
+    <ConnectDialog
+      provider={provider}
+      stage={{
+        stage: "login",
+        view: {
+          schema_version: 1,
+          state: "failed",
+          provider: "iprally",
+          failure: "permission_refused",
+        },
+      }}
+      onContinue={noop}
+      onPassword={noop}
+      onPaste={noop}
+      onFolders={noop}
+      onRestart={onRestart}
+      onClose={noop}
+    />,
+  );
+  expect(view.getByRole("alert")).toBeTruthy();
+  const user = userEvent.setup();
+  await user.click(view.getByTestId("iprally-trouble"));
+  await user.click(await view.findByTestId("iprally-cancelled-help"));
+  expect(view.queryByTestId("iprally-approval-request")).toBeNull();
+  for (const topic of ["iprally-access-help", "iprally-company-help"]) {
+    await user.click(view.getByTestId(topic));
+    const preview = await view.findByTestId("iprally-show-request");
+    expect(view.queryByTestId("iprally-approval-text")).toBeNull();
+    await user.click(preview);
+    expect(
+      (await view.findByTestId("iprally-approval-text")).textContent,
+    ).toContain("https://mcp.iprally.com/mcp");
+    await user.click(view.getByTestId(topic));
+  }
+  await user.click(view.getByTestId("iprally-restart"));
+  expect(onRestart).toHaveBeenCalledOnce();
 });
 
 it("shows until when a renewable access lasts, without asking to sign in", () => {
