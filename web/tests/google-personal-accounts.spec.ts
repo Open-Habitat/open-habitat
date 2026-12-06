@@ -90,12 +90,37 @@ for (const locale of ["fi-FI", "en-US"]) {
       await page.setViewportSize({ width: 1440, height: 900 });
       expect(await beside()).toBe(true);
       await expect(dialog.getByTestId("si-next")).toBeDisabled();
+      await expect(cards.nth(0)).toContainText(/Google Workspace/);
+      await expect(cards.nth(0)).toContainText(
+        /Ei Googlen varoitusta eikä käyttäjärajaa|No Google warning or user cap/,
+      );
+      await expect(cards.nth(1)).toContainText(/Gmail/);
+      await expect(cards.nth(1)).toContainText(
+        /julkisen tietosuojaselosteen ja oman verkkotunnuksen|public privacy policy and your own domain/,
+      );
+      await expect(cards.nth(1)).toContainText(
+        /vahvistamattomasta sovelluksesta|unverified-app warning/,
+      );
+      await expect(cards.nth(1)).toContainText(
+        /100 uutta käyttäjää projektin elinaikana|100 new users per project over its lifetime/,
+      );
+      await expect(cards.nth(1)).toContainText(
+        /ylläpitäjä voi estää yhdistämisen|Work admins can block access/,
+      );
+      await expect(dialog.getByTestId("gg-not-stored")).toContainText(
+        /ei tallenna sitä eikä muuta Googlen asetuksia|does not save it or change Google's settings/,
+      );
+      await expect(dialog.getByTestId("gg-choice")).not.toContainText(
+        /Internal|External|In production/,
+      );
       expect(await axe(page, "[data-testid=si-setup-dialog]")).toEqual([]);
 
       // The keyboard chooses: the radios are one group.
       await dialog.getByTestId("gg-choose-org").focus();
       await page.keyboard.press("ArrowDown");
       await expect(dialog.getByTestId("gg-choose-personal")).toBeChecked();
+      const smallGroup = /kuten perheelle|such as a family/;
+      await expect(dialog).not.toContainText(smallGroup);
       for (const step of ["apis", "brand", "scopes", "publish"]) {
         await dialog
           .getByRole("button")
@@ -114,6 +139,16 @@ for (const locale of ["fi-FI", "en-US"]) {
           expect(await sideways(dialog)).toBeLessThanOrEqual(0);
           if (step === "brand" || step === "publish")
             await shot(page, `admin-${lang}-${width}-${step}`);
+        }
+        if (step === "brand") {
+          await expect(dialog.getByTestId("si-step-brand")).toContainText(
+            "External",
+          );
+        }
+        if (step === "publish") {
+          const publishing = dialog.getByTestId("si-step-publish");
+          await expect(publishing).toContainText("In production");
+          await expect(publishing).toContainText(smallGroup);
         }
         if (step === "brand" || step === "publish") {
           // Google's screen as a lit band, said to be an illustration.
@@ -175,8 +210,15 @@ for (const locale of ["fi-FI", "en-US"]) {
       await page.getByTestId("si-menu-google").getByRole("button").click();
       await page.getByTestId("menu-audience").click();
       const whose = page.getByTestId("gg-audience-dialog");
-      await expect(whose.getByTestId("gg-existing")).toBeVisible();
+      await expect(
+        whose.getByTestId("gg-existing").getByRole("link"),
+      ).toHaveAttribute("href", /\/audience$/);
       await expect(whose.locator("input[type=password]")).toHaveCount(0);
+      await whose.getByTestId("gg-choose-org").check();
+      await expect(whose.getByTestId("gg-org-already")).toContainText(
+        "Internal",
+      );
+      await expect(whose.getByTestId("gg-done")).toBeEnabled();
       await whose.getByTestId("gg-choose-personal").check();
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: width > 600 ? 900 : 844 });

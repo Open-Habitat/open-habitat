@@ -106,10 +106,7 @@ export function AudienceChoice({
       {existing && (
         <div className="gg-existing" data-testid="gg-existing">
           <p>{txt.existingNote}</p>
-          <Path
-            p="Google Auth platform › Audience"
-            href={`${googleAuth}/audience`}
-          />
+          <Path p={txt.checkInGoogle} href={`${googleAuth}/audience`} />
           <p className="si-quiet">{txt.keepConnections}</p>
         </div>
       )}
@@ -133,21 +130,9 @@ export function AudienceChoice({
               <strong>{txt[a].name}</strong>
             </span>
             <span className="gg-option-body">{txt[a].body}</span>
-            <ul className="gg-facts">
-              {txt[a].facts.map((f) => (
-                <li key={f}>{f}</li>
-              ))}
-            </ul>
-            <span className="gg-google">
-              Google:{" "}
-              <code>
-                {a === "org" ? "Internal" : "External · In production"}
-              </code>
-            </span>
           </label>
         ))}
       </fieldset>
-      {value === "personal" && <p className="si-quiet">{txt.smallGroup}</p>}
       {existing && value === "org" && (
         <p className="si-effect" data-testid="gg-org-already">
           {txt.orgAlready}
