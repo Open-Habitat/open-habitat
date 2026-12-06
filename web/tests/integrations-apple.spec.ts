@@ -44,6 +44,25 @@ test("Apple: chosen services connect with one password, another is added with th
   await button(tile, "integration-connect-open").click();
   const guide = page.getByRole("dialog");
   await expect(guide.getByTestId("apple-step-choose")).toBeVisible();
+  await expect(
+    guide.getByRole("checkbox", {
+      name: /lukea ja poistaa viestejä, tallentaa luonnoksia ja lähettää postia/i,
+    }),
+  ).toBeChecked();
+  await expect(
+    guide.getByRole("checkbox", {
+      name: /lukea, luoda, muokata ja poistaa tapahtumia/i,
+    }),
+  ).toBeChecked();
+  await expect(
+    guide.getByRole("checkbox", {
+      name: /lukea, lisätä, muokata ja poistaa yhteystietoja/i,
+    }),
+  ).toBeChecked();
+  await expect(guide.getByRole("note")).toHaveCount(0);
+  await expect(guide.getByTestId("apple-how")).toHaveCount(0);
+  await expect(guide.getByTestId("apple-twofa")).toHaveCount(0);
+  await expect(guide.getByTestId("apple-saved-where")).toHaveCount(0);
   expect(
     (await new AxeBuilder({ page }).include('[role="dialog"]').analyze())
       .violations,
@@ -53,7 +72,14 @@ test("Apple: chosen services connect with one password, another is added with th
   await guide.getByTestId("apple-want-calendar").click();
   await button(guide, "apple-next").click();
   await expect(guide.getByTestId("apple-how")).toBeVisible();
+  await expect(guide.getByTestId("apple-twofa")).toBeVisible();
   await button(guide, "apple-skip").click();
+  await expect(guide.getByTestId("apple-saved-where")).toContainText(
+    "contacts.icloud.com",
+  );
+  await expect(guide.getByTestId("apple-saved-where")).not.toContainText(
+    /imap\.mail\.me\.com|caldav\.icloud\.com/,
+  );
   await guide.getByTestId("apple-id").fill("Person@iCloud.com");
   // Apple refuses the password: nothing is saved.
   await guide.getByTestId("apple-password").fill("wrong-password");

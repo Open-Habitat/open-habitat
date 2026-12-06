@@ -15,7 +15,7 @@ import { liveText } from "../i18n";
 import { appleText } from "../text/apple";
 import { ControlButton, ExternalLink } from "./ControlElements";
 import { Icon, type IconName } from "./Icon";
-import { AgentWarning, ProviderMark, serviceName } from "./Integrations";
+import { ProviderMark, serviceName } from "./Integrations";
 import { Checkbox, TextField } from "./Primitives";
 
 const txt = liveText(appleText);
@@ -232,7 +232,13 @@ export function AppleGuide({
               key={s}
               data-testid={`apple-want-${s}`}
               label={serviceName("apple", s)}
-              hint={s === "mail" ? txt.mailHint : txt.otherHint}
+              hint={
+                add
+                  ? s === "mail"
+                    ? txt.mailHint
+                    : txt.otherHint
+                  : txt.newServiceHint[s]
+              }
               checked={wanted.includes(s)}
               onChange={(on) =>
                 setWanted((w) =>
@@ -242,7 +248,6 @@ export function AppleGuide({
             />
           ))}
         </div>
-        {add ? null : <AgentWarning />}
       </>
     ),
     password: () => <HowTo renew={renew ? mode.services : undefined} />,
