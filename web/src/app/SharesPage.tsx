@@ -68,16 +68,6 @@ const fullDate = (value: string) =>
 const conversationHref = (s: Share) =>
   `/workspaces/${s.conversation?.worktree_id ?? s.conversation?.workspace_id}?conversation=${encodeURIComponent(s.conversation?.agent_id ?? "")}`;
 
-/** How many public view addresses Tuotokset counts beside its name; none
- * while that is not known. */
-export function useSharesCount() {
-  const links = useViewLinks();
-  const unknown = useViewLinksUnknown();
-  return links && typeof links === "object" && links.maxDays > 0 && !unknown
-    ? links.addresses.filter(isPublic).length
-    : 0;
-}
-
 export function SharesRail({
   current,
   collapsed,
@@ -88,7 +78,6 @@ export function SharesRail({
   collapsed: boolean;
 }) {
   const t = useText(sharesText);
-  const count = useSharesCount();
   return (
     <div className="ah-rail-home-row">
       <LinkRow
@@ -102,9 +91,6 @@ export function SharesRail({
       >
         <Icon name="outputs" />
         <span className="ah-rail-home-label">{t.title}</span>
-        {count ? (
-          <span className="ah-rail-place-count">{formatNumber(count)}</span>
-        ) : null}
       </LinkRow>
     </div>
   );

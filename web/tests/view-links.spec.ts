@@ -210,7 +210,9 @@ test("anyone with the link opens the view without a session while it is public",
   await expect(body).toHaveAttribute("data-script", "yes");
 
   // Outputs includes the second, private view without reserving an address.
-  await page.goto("/shares");
+  const outputs = page.getByTestId("rail-shares");
+  await outputs.click();
+  await expect(page).toHaveURL(/\/shares$/);
   await expect(page.getByTestId("shares-row")).toHaveCount(2);
   await expect(
     page.locator('[data-testid="shares-row"][data-address-id]'),
@@ -220,6 +222,16 @@ test("anyone with the link opens the view without a session while it is public",
       .locator('[data-testid="shares-row"][data-address-id]')
       .getByTestId("shares-state"),
   ).toHaveAttribute("data-state", "public");
+
+  // With the public address loaded, neither the desktop place nor the
+  // phone drawer row adds a count to the Outputs label.
+  await expect(outputs).toHaveText("Tuotokset");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("#main").getByTestId("navigation-open").click();
+  await expect(outputs).toBeVisible();
+  await expect(outputs).toHaveText("Tuotokset");
+  await expect(outputs).toHaveAttribute("href", "/shares");
+  await page.setViewportSize({ width: 1366, height: 800 });
 
   // The administrator sees who shares what, never the address, and deletes
   // it for good.

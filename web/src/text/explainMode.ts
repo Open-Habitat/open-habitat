@@ -294,7 +294,7 @@ const fi = {
     J01: {
       name: "Tuotokset",
       lead: "Avaa agentin antamat näkymät ja tiedostot keskusteluittain.",
-      know: "Mukana ovat yksityiset ja linkillä jaetut tuotokset. Sivupalkin luku kertoo julkisten osoitteiden määrän.",
+      know: "Mukana ovat yksityiset ja linkillä jaetut tuotokset.",
       try: "Avaa Tuotokset",
     },
     J02: {
@@ -2696,7 +2696,7 @@ export const explainModeText = catalog(
       J01: {
         name: "Outputs",
         lead: "Opens views and files the agent gave you, grouped by conversation.",
-        know: "Includes private outputs and those shared by link. The sidebar count shows how many addresses are public.",
+        know: "Includes private outputs and those shared by link.",
         try: "Open Outputs",
       },
       J02: {
