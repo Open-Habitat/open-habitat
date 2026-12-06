@@ -50,12 +50,9 @@ function AllowDialog({
             data-testid="risky-allow-warning"
             title={t.whenOn}
           >
-            <p>{f.desc}</p>
-            <p>{f.allows}</p>
+            <p>{f.warning}</p>
           </Callout>
-          <p className="rk-note">
-            <b>{t.neverLabel}</b> {f.never}
-          </p>
+          <p className="rk-note">{f.sendNote}</p>
           <p className="rk-note">{t.scope}</p>
           <div className="ah-dialog-actions">
             <ControlButton
