@@ -2,13 +2,14 @@
 created: 2026-12-07
 updated: 2026-12-07
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Reproduced in isolated browser acceptance
 source_ref: taskfleet:01m981kmpdbnhqtfj8mc5a5661/browser-acceptance:phone-details-blocks-terminal-back
 originating_run: 01m981kmpdbnhqtfj8mc5a5661
 originating_run_kind: spinoff
+closed: 2026-12-07
 ---
 
 # Phone: conversation Details blocks the terminal Back button
@@ -29,3 +30,7 @@ In a 360 × 640 CSS-pixel touch-enabled viewport, the conversation Details popov
 **Expected:** Opening the terminal leaves its Back button tappable without needing to dismiss conversation Details separately.
 
 Observed on `d1628eeaf64c29be43a77c075d05aaf646608f03`, headless Chromium 153.0.8010.12 via Playwright 1.63.0 under the repository browser lock. Synthetic fixture only; not verified on real devices. Found while verifying `phone-header-too-tall`.
+
+## Acceptance Criteria
+
+- [x] On a phone, opening the terminal with Details already open leaves Back tappable. Back returns to the same conversation, where Details can be opened again.

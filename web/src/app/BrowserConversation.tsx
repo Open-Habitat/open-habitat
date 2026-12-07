@@ -791,6 +791,10 @@ function BrowserConversationContent({
   }, [finishedInBackground]);
   const controlled =
     opened && !!current && current.workspace_id === workspace.workspace_id;
+  const dismissDetailsForTerminal = useCallback(() => {
+    // The phone dock replaces the conversation; Details would cover its Back button.
+    if (window.matchMedia("(max-width: 760px)").matches) setDetails(false);
+  }, [setDetails]);
   // The workspace's shells: the top bar's toggle and the dock under the
   // composer. Vie keskusteluun adds a selection to this draft, unsent.
   const shell = useBrowserShell({
@@ -798,6 +802,7 @@ function BrowserConversationContent({
     workspaceLabel: workspace.display_name ?? workspace.name,
     csrf,
     onLogin,
+    onPanelOpen: dismissDetailsForTerminal,
     onSendToConversation: controlled
       ? (text) => {
           const fence = text.includes("```") ? "````" : "```";

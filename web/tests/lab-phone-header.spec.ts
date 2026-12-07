@@ -166,3 +166,51 @@ for (const width of [390, 360]) {
     );
   });
 }
+
+test("@phone-terminal-back terminal Back is tappable with conversation Details previously open", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").tap();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).tap();
+  await expect
+    .poll(async () => (await page.request.get("/api/v1/snapshot")).status())
+    .toBe(200);
+  const state = await (await page.request.get("/api/v1/snapshot")).json();
+  const workspace = state.workspaces.find(
+    (w: { name: string }) => w.name === "aurinkokello",
+  );
+  await page.goto(`/workspaces/${workspace.workspace_id}`);
+  await page
+    .getByTestId(/^(new-conversation|conversation-start)$/)
+    .first()
+    .tap();
+  const input = page.getByTestId("message-input");
+  await input.fill("Synthetic terminal navigation");
+  await page.getByTestId("send").and(page.locator('[data-mode="send"]')).tap();
+  await expect(page.getByTestId("stage-reply")).toBeInViewport();
+  const conversationUrl = page.url();
+
+  const actions = page.getByTestId("conversation-menu");
+  const details = page
+    .getByRole("region")
+    .and(page.getByTestId("conversation-details"));
+  await actions.tap();
+  await page.getByTestId("menu-details").tap();
+  await expect(details).toBeInViewport();
+
+  await actions.tap();
+  await page.getByTestId("menu-toggle-terminal").tap();
+  const back = page.getByRole("button").and(page.getByTestId("terminal-back"));
+  await expect(back).toBeInViewport({ ratio: 1 });
+  await back.tap();
+  await expect(page.getByTestId("terminal-panel")).toBeHidden();
+  await expect(input).toBeInViewport();
+  await expect(page).toHaveURL(conversationUrl);
+  await expect(details).toBeHidden();
+
+  await actions.tap();
+  await page.getByTestId("menu-details").tap();
+  await expect(details).toBeInViewport();
+});

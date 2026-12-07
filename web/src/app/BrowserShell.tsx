@@ -129,12 +129,14 @@ export function useBrowserShell({
   workspaceLabel,
   csrf,
   onLogin,
+  onPanelOpen,
   onSendToConversation,
 }: {
   workspaceId: string;
   workspaceLabel: string;
   csrf?: string;
   onLogin?: () => void;
+  onPanelOpen?: () => void;
   /** Absent when the conversation takes no input. */
   onSendToConversation?: (text: string) => void;
 }): { toggle: ReactNode; panel: ReactNode } {
@@ -537,6 +539,7 @@ export function useBrowserShell({
         setPending({ key: "new", name: "bash" });
         setActive("new");
       }
+      onPanelOpen?.();
       setOpen(true);
       focusTerminal();
     } catch (error) {
@@ -544,7 +547,7 @@ export function useBrowserShell({
       if (error instanceof TerminalLogin) onLogin?.();
       else setShellNotice({ text: txt.listFailed, tone: "neutral" });
     }
-  }, [workspaceId, attached, setOpen, focusTerminal, onLogin]);
+  }, [workspaceId, attached, setOpen, focusTerminal, onLogin, onPanelOpen]);
 
   // Capture before the composer's Enter handler or xterm can consume it.
   useEffect(() => {
