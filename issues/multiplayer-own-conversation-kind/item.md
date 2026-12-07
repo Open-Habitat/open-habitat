@@ -1,6 +1,6 @@
 ---
 created: 2026-11-24
-updated: 2026-12-01
+updated: 2026-12-07
 type: feature
 reporter: Jari
 status: open
@@ -102,3 +102,7 @@ Jari 29.11.2026: round 1 is confusing. Redo as separate prototype rounds per are
 ### 2026-12-01T07:00:32Z · @jari
 
 (via conductor) Jari 1.12.2026 (author round 1): direction 1 Kasvot (coloured avatar/initial with the name) replaces the author-colour stripe.
+
+### 2026-12-07T12:54:38Z · @jari
+
+Use a separate Multiplayer start action. First version uses only an operator-configured server-side API key for multiplayer and server-side model availability/defaults, not the owner’s usual credential. The maintainer observed a multiplayer turn using their usual credential. This supersedes allowing a personal key in the first version. Whether to reference an existing server key or store a distinct key, and the migration handling, remain technical design questions. Do not silently fall back to personal credentials.
