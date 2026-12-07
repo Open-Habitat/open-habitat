@@ -15,7 +15,7 @@ import { ConversationFloatingAction } from "./ConversationFrame";
 import { MessageTime } from "./ConversationTimes";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
-import { SharedViewer } from "./Multiplayer";
+import { PersonAvatar, SharedViewer } from "./Multiplayer";
 import { Disclosure } from "./Overlays";
 import { Button, RadioGroup, TextField } from "./Primitives";
 import type { StatusKind } from "./Status";
@@ -125,6 +125,7 @@ export const ConversationVoice = createContext<"person" | "worker" | "brief">(
 );
 function Message({
   speaker,
+  senderAvatar,
   person = false,
   children,
   time,
@@ -142,6 +143,7 @@ function Message({
   actions,
 }: {
   speaker: string;
+  senderAvatar?: ReactNode;
   /** A message's own actions in its top-right corner, such as Palaa tähän's menu. */
   actions?: ReactNode;
   /** A message this page sent that Pi's history does not show yet. */
@@ -184,9 +186,10 @@ function Message({
       data-interim={interim || undefined}
       data-delivery={delivery}
       data-voice={voice === "person" ? undefined : voice}
-      className={`ah-message${waiting ? ` ah-waiting-message ah-waiting-${waiting}` : ""}${replyComplete ? " ah-message-reply" : ""}${replying ? " ah-message-replying" : ""}${interim ? " ah-message-reply ah-message-interim" : ""}${!waiting && (stateTone === "danger" || stateTone === "warning") ? " ah-message-alert" : ""}`}
+      className={`ah-message${senderAvatar ? " ah-message-other-human" : ""}${waiting ? ` ah-waiting-message ah-waiting-${waiting}` : ""}${replyComplete ? " ah-message-reply" : ""}${replying ? " ah-message-replying" : ""}${interim ? " ah-message-reply ah-message-interim" : ""}${!waiting && (stateTone === "danger" || stateTone === "warning") ? " ah-message-alert" : ""}`}
     >
       <header>
+        {senderAvatar}
         <strong>
           {replyComplete ? <Icon name="check" /> : null}
           {interim ? <Icon name="message" /> : null}
@@ -271,6 +274,11 @@ export function UserMessage({
   return (
     <Message
       speaker={speaker ?? (shared ? shared.owner : txt.you)}
+      senderAvatar={
+        shared && speaker === undefined ? (
+          <PersonAvatar subject={shared.owner} name={shared.owner} />
+        ) : undefined
+      }
       person
       time={time}
       at={at}

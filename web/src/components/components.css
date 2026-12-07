@@ -2222,7 +2222,8 @@ details[open] > summary:not([class])::before {
 .ah-reading-view
   .ah-feed
   > li[data-kind="user"]
-  .ah-message:not(.ah-message-alert) {
+  .ah-message:not(.ah-message-alert),
+.ah-reading-view .ah-feed > li .ah-mp-message {
   width: fit-content;
   border: 1px solid var(--ah-line);
   border-radius: 10px;
@@ -2464,7 +2465,8 @@ details[open] > summary:not([class])::before {
 .ah-user-content.ah-user-collapsed.ah-user-clipped {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6em), transparent);
 }
-.ah-feed > li[data-kind="user"] .ah-message {
+.ah-feed > li[data-kind="user"] .ah-message,
+.ah-feed > li :is(.ah-mp-message, .ah-message-other-human) {
   max-width: min(560px, 100%);
   border: 1px solid var(--ah-line);
   border-radius: 10px;
@@ -3149,7 +3151,10 @@ details[open] > summary:not([class])::before {
   background: var(--ah-surface);
 }
 /* biome-ignore lint/style/noDescendingSpecificity: Turn styles override generic component rules. */
-.ah-feed > li[data-kind="user"] .ah-message:not(.ah-message-alert) {
+.ah-feed > li[data-kind="user"] .ah-message:not(.ah-message-alert),
+.ah-feed
+  > li
+  :is(.ah-mp-message, .ah-message-other-human):not(.ah-message-alert) {
   background: var(--ah-surface-2);
 }
 /* biome-ignore lint/style/noDescendingSpecificity: Reply header intentionally overrides the generic message header. */

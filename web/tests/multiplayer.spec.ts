@@ -1,4 +1,4 @@
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
 
@@ -109,6 +109,94 @@ async function inviteAndJoin(alice: Page, bob: Page) {
     alice.locator('[data-testid="habitat-line"][data-event="joined"]'),
   ).toContainText("Bob Example liittyi", { timeout: 20000 });
 }
+
+async function expectBubble(
+  bubble: Locator,
+  name: string,
+  side: "left" | "right",
+  initials?: string,
+) {
+  await expect(bubble.locator("header strong")).toHaveText(name, {
+    timeout: 20000,
+  });
+  if (initials) {
+    const avatar = bubble.locator("header .ah-mp-avatar");
+    await expect(avatar).toBeVisible();
+    await expect(avatar).toHaveText(initials);
+  }
+  await expect(bubble).toHaveCSS("border-top-width", "1px");
+  const edges = await bubble.evaluate((el) => {
+    const row = el.closest("li")?.getBoundingClientRect();
+    if (!row) throw new Error("Message bubble is outside the feed");
+    const box = el.getBoundingClientRect();
+    return { left: box.left - row.left, right: row.right - box.right };
+  });
+  expect(Math.abs(edges[side])).toBeLessThan(2);
+  expect(edges[side === "left" ? "right" : "left"]).toBeGreaterThan(2);
+}
+
+test("@multiplayer other humans have left-aligned bubbles in live and reopened history", async ({
+  page: alice,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  const bob = await bobPage(browser);
+  await aliceConversation(alice);
+  await inviteAndJoin(alice, bob);
+
+  // Both pages are open when each new message arrives.
+  const ownerText = "Hei Bob!";
+  const guestText = "Hei Alice!";
+  await alice.getByTestId("message-input").fill(ownerText);
+  await alice.getByTestId("send").click();
+  const ownerMessage = (page: Page) =>
+    page.getByTestId("message").filter({
+      has: page
+        .getByTestId("user-content")
+        .getByText(ownerText, { exact: true }),
+    });
+  const ownerOnBob = ownerMessage(bob);
+  await expect(ownerOnBob).toBeVisible({ timeout: 20000 });
+  await expect(
+    alice.locator('.ah-turn-reply [data-reply-complete="true"]'),
+  ).toHaveCount(2, { timeout: 20000 });
+  await bob.getByTestId("message-input").fill(guestText);
+  await bob.getByTestId("send").click();
+
+  async function checkBubbles() {
+    await expectBubble(ownerMessage(alice), "Sinä", "right");
+    await expectBubble(ownerOnBob, "Alice Example", "left", "AE");
+    await expectBubble(
+      alice.getByTestId("participant-message").filter({ hasText: guestText }),
+      "Bob Example",
+      "left",
+      "BE",
+    );
+    await expectBubble(
+      bob.getByTestId("participant-message").filter({ hasText: guestText }),
+      "Bob Example (Sinä)",
+      "right",
+    );
+    for (const page of [alice, bob]) {
+      const reply = page.locator(".ah-turn-reply .ah-message").last();
+      await expect(reply).toBeVisible();
+      await expect(reply.locator(".ah-mp-avatar")).toHaveCount(0);
+    }
+  }
+
+  await checkBubbles();
+  for (const width of [390, 1280]) {
+    await Promise.all(
+      [alice, bob].map((page) => page.setViewportSize({ width, height: 900 })),
+    );
+    await checkBubbles();
+    await Promise.all([alice.reload(), bob.goto("/workspaces")]);
+    if (width === 390) await bob.getByTestId("navigation-open").click();
+    await bob.getByTestId("shared-with-you-item").click({ timeout: 20000 });
+    await checkBubbles();
+  }
+  await bob.context().close();
+});
 
 test("@multiplayer a participant's request waits for the owner, who approves each call with its full arguments", async ({
   page: alice,

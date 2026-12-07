@@ -93,11 +93,10 @@ export function ParticipantMessage({
   const own = viewer?.subject === fact.subject;
   return (
     <article
-      className="ah-mp-message"
+      className={`ah-message ah-mp-message${own ? "" : " ah-message-other-human"}`}
       data-testid="participant-message"
       data-subject={fact.subject}
       data-message-id={fact.message_id}
-      style={{ "--ah-mp-hue": personHue(fact.subject) } as React.CSSProperties}
     >
       <header>
         <PersonAvatar subject={fact.subject} name={fact.display_name} />
@@ -109,7 +108,9 @@ export function ParticipantMessage({
         </span>
         {at ? <time>{at}</time> : null}
       </header>
-      <p className="ah-mp-text">{fact.text}</p>
+      <div className="ah-prose">
+        <p className="ah-mp-text">{fact.text}</p>
+      </div>
     </article>
   );
 }

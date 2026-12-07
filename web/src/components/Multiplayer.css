@@ -1,6 +1,5 @@
-/* Other people in a conversation (ADR 0038). A person's colour is a ring
-   and an edge from the --ah-glyph-1…7 family, never a fill, so text keeps
-   its contrast in every theme. */
+/* Other people in a conversation (ADR 0038). A person's colour is an
+   avatar ring from the --ah-glyph-1…7 family, never a text background. */
 
 .ah-mp-avatar {
   --ah-mp-hue: var(--ah-glyph-1);
@@ -39,27 +38,21 @@
   border: 1.5px solid var(--ah-bg);
 }
 
-.ah-mp-message {
-  --ah-mp-hue: var(--ah-glyph-1);
-  border-left: 3px solid var(--ah-mp-hue);
-  padding: 6px 0 6px 12px;
-  margin: 8px 0;
+:is(.ah-mp-message, .ah-message-other-human) {
+  width: fit-content;
 }
-.ah-mp-message header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.ah-mp-message:not(.ah-message-other-human) {
+  margin-inline-start: auto;
+}
+.ah-message-other-human {
+  margin-inline-end: auto;
+}
+:is(.ah-mp-message, .ah-message-other-human) > header {
   flex-wrap: wrap;
-  font-size: 13px;
-}
-.ah-mp-message time {
-  color: var(--ah-muted);
-  font-size: var(--ah-size-meta);
+  overflow-wrap: anywhere;
 }
 .ah-mp-text {
-  margin: 6px 0 0;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 .ah-mp-role {
   font-size: var(--ah-size-meta);
