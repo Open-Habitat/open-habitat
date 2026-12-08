@@ -3,12 +3,16 @@ created: 2026-12-08
 updated: 2026-12-08
 type: feature
 reporter: conductor
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/google-api-key-provider
 lane: unlaned
 preparation: ready
+closed: 2026-12-08
+commits:
+- hash: '894728354'
+  summary: 'feat: support personal Gemini API keys'
 ---
 
 # Gemini through a Google API key
