@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -22,9 +23,12 @@ import (
 type browserAction struct {
 	verb, tab, value, selector, name string
 	text, within, frame              string
+	point                            *browserClickPoint
 	files                            []browserUploadFile
 	timeout                          time.Duration
 }
+
+type browserClickPoint struct{ X, Y float64 }
 
 func isBrowserAction(s string) bool {
 	switch s {
@@ -61,7 +65,7 @@ func parseBrowserAction(args []string) (browserAction, error) {
 			files = append(files, args[i])
 			continue
 		}
-		allowed := flag == "--timeout-seconds" || (flag == "--tab" && a.verb != "tabs") || (flag == "--name" && (a.verb == "download" || a.verb == "screenshot")) || (flag == "--selector" && (a.verb == "click" || a.verb == "type" || a.verb == "upload")) || (flag == "--text-file" && a.verb == "type") || ((flag == "--text" || flag == "--within") && a.verb == "click") || (flag == "--frame" && browserFrameVerb(a.verb))
+		allowed := flag == "--timeout-seconds" || (flag == "--tab" && a.verb != "tabs") || (flag == "--name" && (a.verb == "download" || a.verb == "screenshot")) || (flag == "--selector" && (a.verb == "click" || a.verb == "type" || a.verb == "upload")) || (flag == "--text-file" && a.verb == "type") || ((flag == "--text" || flag == "--within" || flag == "--x" || flag == "--y") && a.verb == "click") || (flag == "--frame" && browserFrameVerb(a.verb))
 		if !allowed || i+1 == len(args) {
 			return a, usage("invalid browser argument " + flag + "; see agent browser " + a.verb + " --help")
 		}
@@ -76,8 +80,30 @@ func parseBrowserAction(args []string) (browserAction, error) {
 	if frame, supplied := values["--frame"]; supplied && !validBrowserFrameSelector(frame) {
 		return a, usage("--frame requires a frame index or id from agent browser frames, or a URL substring: nonempty, at most 2048 bytes, no control characters")
 	}
+	x, hasX := values["--x"]
+	y, hasY := values["--y"]
+	if hasX || hasY {
+		if !hasX || !hasY {
+			return a, usage("coordinate click requires both --x and --y")
+		}
+		_, hasSelector := values["--selector"]
+		_, hasText := values["--text"]
+		_, hasWithin := values["--within"]
+		if hasSelector || hasText || hasWithin || len(positional) != 0 {
+			return a, usage("use --x and --y, a CSS selector, or --text (optionally with --within dialog), not a combination")
+		}
+		px, err := parseBrowserCoordinate("--x", x)
+		if err != nil {
+			return a, err
+		}
+		py, err := parseBrowserCoordinate("--y", y)
+		if err != nil {
+			return a, err
+		}
+		a.point = &browserClickPoint{X: px, Y: py}
+	}
 	if text, supplied := values["--text"]; supplied {
-		if strings.TrimSpace(text) == "" || len(text) > 4096 {
+		if len(text) > 4096 || normalizeBrowserLabel(text) == "" {
 			return a, usage("--text requires a nonempty exact label of at most 4096 bytes")
 		}
 		if _, selector := values["--selector"]; selector || len(positional) != 0 {
@@ -133,7 +159,7 @@ func parseBrowserAction(args []string) (browserAction, error) {
 	if a.verb != "tabs" && a.verb != "goto" && a.tab == "" {
 		return a, usage("--tab is required; use the id returned by goto")
 	}
-	if (a.verb == "click" || a.verb == "type" || a.verb == "upload") && a.text == "" && (strings.TrimSpace(a.selector) == "" || len(a.selector) > 4096) {
+	if (a.verb == "click" || a.verb == "type" || a.verb == "upload") && a.point == nil && a.text == "" && (strings.TrimSpace(a.selector) == "" || len(a.selector) > 4096) {
 		return a, usage("expected a nonempty CSS selector of at most 4096 bytes, positional or --selector")
 	}
 	if a.verb == "download" || a.verb == "screenshot" {
@@ -159,6 +185,14 @@ func parseBrowserAction(args []string) (browserAction, error) {
 		a.value = string(b)
 	}
 	return a, nil
+}
+
+func parseBrowserCoordinate(flag, raw string) (float64, error) {
+	n, err := strconv.ParseFloat(raw, 64)
+	if err != nil || math.IsNaN(n) || math.IsInf(n, 0) || n < 0 || strings.ContainsAny(raw, "_xX") {
+		return 0, usage(fmt.Sprintf("invalid %s %q; expected a nonnegative finite decimal in viewport CSS pixels", flag, raw))
+	}
+	return n, nil
 }
 
 func readBrowserInput(p string) ([]byte, error) {
@@ -308,7 +342,7 @@ func runBrowserAction(c *browserCDP, a browserAction, downloads string) (any, er
 			if a.within != "" {
 				result["within"] = a.within
 			}
-		} else {
+		} else if a.point == nil {
 			result["selector"] = a.selector
 		}
 	}
@@ -410,6 +444,10 @@ func runBrowserAction(c *browserCDP, a browserAction, downloads string) (any, er
 			case "eval":
 				expr = a.value
 			case "click", "type":
+				if a.point != nil {
+					expr = `(()=>{` + browserViewportDimensions + `return {width:vw,height:vh}})()`
+					break
+				}
 				sel, _ := json.Marshal(a.selector)
 				expr = `(()=>{let es;try{es=document.querySelectorAll(` + string(sel) + `)}catch{return {refused:'invalid_selector'}};if(es.length!==1)return {refused:'selector_must_match_one',count:es.length};const e=es[0];if(e.disabled)return {refused:'disabled'};`
 				if a.verb == "click" && a.frame != "" {
@@ -467,7 +505,7 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 					return nil, err
 				}
 				result["frame"] = map[string]any{"index": frame.Index, "id": frame.ID, "url": frame.URL}
-				if a.verb == "click" {
+				if a.verb == "click" && a.point == nil {
 					if err := c.revealFrame(frames, frame); err != nil {
 						return nil, err
 					}
@@ -527,9 +565,20 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 				}
 			}
 			if a.verb == "click" {
-				var point struct{ X, Y float64 }
-				if err := json.Unmarshal(v, &point); err != nil {
-					return nil, err
+				var point browserClickPoint
+				if a.point == nil {
+					if err := json.Unmarshal(v, &point); err != nil {
+						return nil, err
+					}
+				} else {
+					point = *a.point
+					var viewport struct{ Width, Height float64 }
+					if err := json.Unmarshal(v, &viewport); err != nil {
+						return nil, err
+					}
+					if point.X >= viewport.Width || point.Y >= viewport.Height {
+						return nil, browserActionRefused(fmt.Sprintf("point (%g, %g) is outside the viewport (%g × %g CSS pixels); nothing was clicked; require 0 <= x < %g and 0 <= y < %g", point.X, point.Y, viewport.Width, viewport.Height, viewport.Width, viewport.Height))
+					}
 				}
 				if a.frame != "" {
 					// The press goes to the tab, as a person's would: Chrome
@@ -580,6 +629,10 @@ func (c *browserCDP) replaceBrowserSelection(text string) error {
 	return nil
 }
 
+// In quirks mode the body, not the root, reports viewport dimensions.
+const browserViewportDimensions = `const viewportElement=(document.compatMode==='BackCompat'&&document.body)||document.documentElement;
+const vw=viewportElement.clientWidth||innerWidth, vh=viewportElement.clientHeight||innerHeight;`
+
 // clickPointExpression finishes the selector guard for click: it scrolls the
 // element into view and returns the visible centre that a real pointer click
 // will hit. Widgets that select on pointerdown or mousedown (ARIA listbox
@@ -589,7 +642,7 @@ func (c *browserCDP) replaceBrowserSelection(text string) error {
 const clickPointExpression = `
 e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
 if(e.checkVisibility && !e.checkVisibility({visibilityProperty:true}))return {refused:'not_visible',count:1};
-const vw=document.documentElement.clientWidth||innerWidth, vh=document.documentElement.clientHeight||innerHeight;
+` + browserViewportDimensions + `
 let x, y;
 for(const r of e.getClientRects()){
   const l=Math.max(r.left,0), t=Math.max(r.top,0), rr=Math.min(r.right,vw), b=Math.min(r.bottom,vh);

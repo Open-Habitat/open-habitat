@@ -88,7 +88,7 @@ var helpSpecs = []helpSpec{
 	{"agent browser text", "Read loaded page text (bounded to 200000 characters)", "agent browser text --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--frame", "--timeout-seconds"}},
 	{"agent browser links", "Read loaded page links (bounded to 2000)", "agent browser links --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--frame", "--timeout-seconds"}},
 	{"agent browser frames", "List the tab's frames (main document 0, iframes including cross-site ones) with the index, id and URL that --frame takes", "agent browser frames --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--timeout-seconds"}},
-	{"agent browser click", "Real mouse click on exactly one CSS or exact case-sensitive text match; refuses hidden or covered elements", "agent browser click --tab 0123456789ABCDEF0123456789ABCDEF --text Save --within dialog --json", []string{"--tab", "--selector", "--text", "--within", "--frame", "--timeout-seconds", "--dry-run"}},
+	{"agent browser click", "Real mouse click on one CSS or whitespace-normalized text match, or at explicit viewport coordinates", "agent browser click --tab 0123456789ABCDEF0123456789ABCDEF --text Save --within dialog --json", []string{"--tab", "--selector", "--text", "--within", "--x", "--y", "--frame", "--timeout-seconds", "--dry-run"}},
 	{"agent browser type", "Replace input/textarea value or contenteditable editing-host text from a UTF-8 file or stdin; never submits", "agent browser type --tab 0123456789ABCDEF0123456789ABCDEF --selector 'input[name=query]' --text-file query.txt --json", []string{"--tab", "--selector", "--text-file", "--frame", "--timeout-seconds", "--dry-run"}},
 	{"agent browser upload", "Set local files on exactly one input[type=file] in the tab, iframes included; read as you, at most 32 files, 32 MiB each and 64 MiB in total; never submits", "agent browser upload --tab 0123456789ABCDEF0123456789ABCDEF --selector 'input[name=attachments]' --file receipt.pdf --file notes.txt --json", []string{"--tab", "--selector", "--file", "--frame", "--timeout-seconds", "--dry-run"}},
 	{"agent browser screenshot", "Save a PNG in the default download directory; refuses existing names", "agent browser screenshot --tab 0123456789ABCDEF0123456789ABCDEF --name page.png --json", []string{"--tab", "--name", "--timeout-seconds", "--dry-run"}},
@@ -338,8 +338,10 @@ func commandHelp(args []string) (any, error) {
 					}
 				case "--text":
 					if key == "agent browser click" {
-						flag["description"] = "Exact case-sensitive accessible name or trimmed visible text of one visible enabled button/link (including button/link roles); in the main document, or in the --frame frame; at most 4096 bytes; mutually exclusive with positional/--selector; zero or multiple matches refuse with candidate diagnostics (exit 1)"
+						flag["description"] = "Exact case-sensitive accessible name or visible text of one visible enabled button/link (including button/link roles); Unicode whitespace (including NBSP) is collapsed and trimmed on both sides; at most 4096 bytes; exclusive with CSS or coordinates; zero or multiple matches refuse with counts and candidates (exit 1)"
 					}
+				case "--x", "--y":
+					flag["description"] = "Nonnegative CSS-pixel offset from the viewport's top left (frame-local with --frame). Requires both --x and --y; no selector, --text or --within. No auto-scroll. For tab coordinates, use screenshot and divide image offsets by the screenshot scale (image pixels per CSS pixel, normally devicePixelRatio)."
 				case "--frame":
 					flag["description"] = "Act inside one frame of the tab instead of the main document: an index or 32-character id from agent browser frames, or otherwise a case-sensitive substring of an iframe's URL; prefer the id, which survives the frame's own navigation; an index can change whenever the page's frames change; zero or several matching frames refuse with candidates (exit 1); click translates its point to the tab and refuses when anything covers the iframe there; url/title in the result stay the tab's, frame names the frame"
 				case "--within":
@@ -368,6 +370,9 @@ func commandHelp(args []string) (any, error) {
 			examples = append(examples, map[string]any{"description": description, "argv": strings.Fields("open-habitat agent workspace update --workspace ws_example123 --hidden " + hidden + " --observation-token obs_example --json")})
 		}
 	}
+	if key == "agent browser click" {
+		examples = append(examples, map[string]any{"description": "Click a point on a canvas", "argv": strings.Fields("open-habitat agent browser click --tab 0123456789ABCDEF0123456789ABCDEF --x 160 --y 90 --json")})
+	}
 	arguments := []any{}
 	switch key {
 	case "agent browser goto", "agent browser download":
@@ -375,7 +380,7 @@ func commandHelp(args []string) (any, error) {
 	case "agent browser click", "agent browser type", "agent browser upload":
 		description := "Exactly one CSS selector, positional or --selector, not both; before or after flags"
 		if key == "agent browser click" {
-			description += "; mutually exclusive with --text"
+			description += "; mutually exclusive with --text or --x/--y; click refuses hidden or covered elements"
 		}
 		arguments = append(arguments, map[string]any{"name": "selector", "required": false, "description": description})
 	case "agent browser eval":

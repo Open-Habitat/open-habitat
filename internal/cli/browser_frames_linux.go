@@ -348,7 +348,7 @@ func (c *browserCDP) framePoint(frames []browserFrame, f browserFrame, x, y floa
 			return 0, 0, browserActionRefused(fmt.Sprintf("not_visible: the iframe of frame %d has no box on the page; nothing was clicked", f.Index))
 		}
 		if len(quads.Quads) != 1 || !uprightQuad(quads.Quads[0]) {
-			return 0, 0, browserActionRefused(fmt.Sprintf("the iframe of frame %d is rotated, mirrored, skewed, in 3D or split on the page, so the element's position on screen cannot be mapped; nothing was clicked", f.Index))
+			return 0, 0, browserActionRefused(fmt.Sprintf("the iframe of frame %d is rotated, mirrored, skewed, in 3D or split on the page, so the click point cannot be mapped; nothing was clicked", f.Index))
 		}
 		var p struct {
 			X, Y    float64
@@ -361,9 +361,9 @@ func (c *browserCDP) framePoint(frames []browserFrame, f browserFrame, x, y floa
 		switch p.Refused {
 		case "":
 		case "covered":
-			return 0, 0, browserActionRefused(fmt.Sprintf("the iframe of frame %d is covered by %s at the element's visible centre; nothing was clicked; close or scroll past what covers it", f.Index, p.Covered))
+			return 0, 0, browserActionRefused(fmt.Sprintf("the iframe of frame %d is covered by %s at the click point; nothing was clicked; close or scroll past what covers it", f.Index, p.Covered))
 		default:
-			return 0, 0, browserActionRefused(fmt.Sprintf("%s: the element's visible centre is outside the visible part of the iframe of frame %d; nothing was clicked; scroll the page or adjust --selector", p.Refused, f.Index))
+			return 0, 0, browserActionRefused(fmt.Sprintf("%s: the click point is outside the visible part of the iframe of frame %d; nothing was clicked; scroll the page or choose another target", p.Refused, f.Index))
 		}
 		x, y, f = p.X, p.Y, parent
 	}
@@ -476,7 +476,7 @@ const pl=parseFloat(cs.paddingLeft)||0, pt=parseFloat(cs.paddingTop)||0, pr=pars
 const left=r.left+(e.clientLeft+pl)*sx, top=r.top+(e.clientTop+pt)*sy;
 const right=left+(e.clientWidth-pl-pr)*sx, bottom=top+(e.clientHeight-pt-pb)*sy;
 const px=left+x*sx, py=top+y*sy;
-const vw=document.documentElement.clientWidth||innerWidth, vh=document.documentElement.clientHeight||innerHeight;
+` + browserViewportDimensions + `
 if(!(px>=left && px<right && py>=top && py<bottom) || px<0 || py<0 || px>=vw || py>=vh)return {refused:'not_visible'};
 const root=e.getRootNode(), hit=(root.elementFromPoint?root:document).elementFromPoint(px,py);
 if(hit!==e){

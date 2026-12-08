@@ -73,13 +73,25 @@ through `--text-file PATH` (or `--text-file -` for stdin), not positionally.
 
 For a button or link, prefer `click --text 'Save' --tab <id> --json`
 instead of using `eval` to tag an element with generated CSS classes. It matches
-an exact, case-sensitive accessible name or trimmed visible text, among visible,
-enabled buttons, links and button/link roles in the main document, or in the
-`--frame` frame (not shadow roots). Use `--text` instead of a selector, never together.
+an exact, case-sensitive accessible name or visible text after collapsing runs
+of Unicode whitespace (including non-breaking spaces) to one space and trimming
+both sides. It searches visible enabled buttons, links and button/link roles in
+the main document, or in the `--frame` frame (not shadow roots). Use `--text`
+instead of a selector, never together.
 `--within dialog` restricts it to the topmost visible open dialog, with no
 page fallback. Zero or several matches refuse without clicking and list bounded
 candidate text, accessible names, roles and short locators; use the dialog scope
 or a specific selector to resolve ambiguity. Matching never picks the first hit.
+
+For canvas controls or other targets with no element to select, use
+`click --tab <id> --x 160 --y 90 --json`. Use both coordinates, without a
+selector, `--text` or `--within`. Take a fresh `screenshot` of the tab and
+measure from the image's top left. Divide the image-pixel offsets by the
+image's scale (image pixels per CSS pixel, normally `devicePixelRatio`);
+for example, at 2×, image pixel (320, 180) is CSS point (160, 90). These are
+viewport offsets, not document or browser-window offsets. The click does not
+scroll. It refuses out-of-viewport points; otherwise it clicks whatever is
+at that point, so check the current page and follow the same ask-first rules.
 
 A selector has to match exactly one element. `click` scrolls it into view and
 presses the mouse at its visible centre, as a person would, so menus and
@@ -106,9 +118,11 @@ lists the tab's documents, the main one as index 0, each with an `index`, an
 `links`, `eval`, `click`, `type` and `upload` take `--frame` with an index, an
 id or a substring of the frame's URL, and then work in that frame as they do
 in the main document: `eval` runs in the frame's own page script context,
-`click` presses the mouse at the element's visible centre, which it maps to
-the tab, and refuses when something covers the element in the frame or covers
-the iframe on the page. A frame that is still loading is waited for. Zero or
+`click` maps the element's visible centre to the tab and refuses if either
+the element or its iframe is covered there. With `--x`/`--y`, measure from
+the frame's own viewport origin, not from the tab screenshot's origin. The
+iframe must already be visible at that point; the command won't scroll it
+into view. In both cases the result's `point` is in tab CSS pixels. A frame that is still loading is waited for. Zero or
 several matching frames refuse and list the candidates. The `id` stays the
 same while the frame moves from step to step of its flow, so use it for a
 sequence of actions; an index can change whenever the page's frames change

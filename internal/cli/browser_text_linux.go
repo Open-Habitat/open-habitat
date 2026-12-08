@@ -6,7 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 )
+
+func normalizeBrowserLabel(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
 
 // Keep remote element handles for this command only: no page attributes, global
 // variables or selector re-resolution between matching and the pointer check.
@@ -50,6 +55,7 @@ func (c *browserCDP) textClickPoint(a browserAction) (point json.RawMessage, err
 	}
 	candidates := []candidate{}
 	var matches []candidate
+	label := normalizeBrowserLabel(a.text)
 	for _, property := range properties.Result {
 		if _, err := strconv.Atoi(property.Name); err != nil || property.Value.ObjectID == "" {
 			continue
@@ -82,7 +88,7 @@ func (c *browserCDP) textClickPoint(a browserAction) (point json.RawMessage, err
 			}
 		}
 		candidates = append(candidates, row)
-		if row.Name == a.text || row.Text == a.text {
+		if normalizeBrowserLabel(row.Name) == label || normalizeBrowserLabel(row.Text) == label {
 			matches = append(matches, row)
 		}
 	}

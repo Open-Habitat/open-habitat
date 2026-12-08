@@ -212,6 +212,13 @@ func TestBrowserActionsNative(t *testing.T) {
 			w.WriteHeader(204)
 		case "/listbox":
 			io.WriteString(w, listboxFixture)
+		case "/canvas-click", "/canvas-frame":
+			if r.URL.Path == "/canvas-click" {
+				// No doctype: verify bounds on a tall quirks-mode page.
+				io.WriteString(w, canvasClickFixture+`<div style="height:4000px"></div><iframe style="position:fixed;left:300px;top:200px;border:5px solid;width:200px;height:120px" src="/canvas-frame"></iframe>`)
+			} else {
+				io.WriteString(w, `<!doctype html>`+canvasClickFixture)
+			}
 		case "/text-click":
 			io.WriteString(w, textClickFixture)
 		case "/upload", "/upload-frame", "/upload-churn", "/got":
@@ -524,6 +531,8 @@ func TestBrowserActionsNative(t *testing.T) {
 	}
 	run(browserAction{verb: "goto", tab: tab, value: server.URL + "/text-click"})
 	testBrowserTextClicks(t, st, tab, run)
+	run(browserAction{verb: "goto", tab: tab, value: server.URL + "/canvas-click"})
+	testBrowserCoordinateClicks(t, st, tab, run)
 	testBrowserUpload(t, st, tab, server.URL, uploadFixture, run)
 	testBrowserFrames(t, st, tab, frameFixture, run)
 	// Closing must remain a recovery path when the renderer cannot evaluate
