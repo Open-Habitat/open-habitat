@@ -59,3 +59,18 @@ Prototype round 1 (`design-system/prototypes/rounds/2026-12-08-sahkoposti-1/`) s
 - Mail has its own Posti row in the rail under Etusivu, with a count of unhandled messages from people; the mail agent is an ordinary conversation ("Postin läpikäynti").
 - Direction 3's queue spans both accounts (account shown on the card), drafts first; when it empties it offers to go through Vastaa myöhemmin the same way. The inbox list stays behind a Saapuneet segment.
 - Brief asked for the old `app = true` frame; the round is a TSX round (the library's current form for `build-round.mjs`/`check-round.mjs`) and draws Habitat with the production shell components instead.
+
+### 2026-12-08T13:57:08Z · @worker
+
+##### Decisions for later review
+
+Prototype round 2 (`design-system/prototypes/rounds/2026-12-08-sahkoposti-2/`) settled these product points that the brief left open. Each can be changed.
+
+- The list is a second mode of the panel in every direction (Lista in Jono, Kaikki viestit in Luonnospöytä), because finding an old message, the Tallessa pile and the agent-sorted newsletters and receipts need a list. The real choice is the panel's default mode; a message opened from the list opens in that direction's own form.
+- In Lista the chosen message and its draft open under its row instead of replacing the list, so the reader keeps their place.
+- On a phone the panel must not hide steering. Each direction solves it differently: Lista keeps the covering panel but docks the agent's latest reply and "Ohjaa keskustelussa" at its foot, and pins the steered message with its draft in the conversation; Jono drops the panel and shows the card as a resizable sheet between the thread and the field; Luonnospöytä keeps the conversation's field under the draft and quotes the changed paragraph in the agent's note.
+- The agent's latest rewrite is shown in the draft: changed paragraphs highlighted in the preview, removed ones counted, and the agent's explanation above the draft. A hand edit clears the highlight, since it describes only the agent's latest change. This needs the previous draft text and the agent's reply, both already part of the conversation, not a new store.
+- Luonnospöytä has no per-draft thread; instructions come from the conversation so the agent stays one (as the brief asked).
+- The rail's Posti row is assumed to open the Postin läpikäynti conversation with the panel open, not a separate mail page.
+
+Evidence (outside git): check-round captures for all directions, both themes, 1440 and 390 px were written to a scratch directory and are reproducible with the round's check command; a selection plus phone-only interaction captures are in `/var/tmp/agent-keep/integrated-mail-workflow-round-2/` on the worker host (PNG; the AVIF script only accepts paths inside the repository).
