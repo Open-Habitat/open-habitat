@@ -1,6 +1,6 @@
 ---
 created: 2026-12-01
-updated: 2026-12-02
+updated: 2026-12-08
 type: task
 reporter: jari
 status: testing
@@ -59,3 +59,9 @@ decisions.
 ### 2026-12-01T20:44:23Z · @jari
 
 (via conductor) Jari 1.12.2026: yes to all four experiment decisions (front runs as the person; carry the pinned iron patch and propose it upstream; site holder reached directly; crash between rotation and persistence ends in re-sign-in) and yes to reporting the four iron-proxy findings upstream. Requirement for the product slice: Settings sign-in and key entry keep working (they write into the companion; write-only, the agent never reads a secret back), and everything in Settings and server settings can also be done with the open-habitat CLI.
+
+## Comments
+
+### 2026-12-08T13:42:12Z · @jari
+
+(via conductor, for discussion, not agreed) Operation-level allowlist: the agent gets a sentinel key; the proxy swaps in the real key and allows only listed API operations per user or shared (for example read Teams channels, never send), so the provider app can hold broad rights. See multiplayer-live-test-findings.

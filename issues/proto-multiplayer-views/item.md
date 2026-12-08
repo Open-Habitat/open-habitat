@@ -9,6 +9,7 @@ provenance: chat
 source_ref: chat:conductor-0812/proto-multiplayer-views
 lane: unlaned
 preparation: pending
+related: ['@multiplayer-live-test-findings']
 ---
 
 # Prototype: the multiplayer views as a whole
