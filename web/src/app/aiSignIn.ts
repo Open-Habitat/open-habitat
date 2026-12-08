@@ -19,21 +19,23 @@ export type AIProvider =
   | "openai-codex"
   | "openai"
   | "anthropic"
-  | "deepseek";
+  | "deepseek"
+  | "google";
 const providers: AIProvider[] = [
   "claude-bridge",
   "openai-codex",
   "openai",
   "anthropic",
   "deepseek",
+  "google",
 ];
 export const aiProvider = (value: unknown): AIProvider | undefined =>
   providers.includes(value as AIProvider) ? (value as AIProvider) : undefined;
 /** A refused key is replaced; a subscription is signed in again. */
 export const keyProvider = (
   p: AIProvider,
-): p is "openai" | "anthropic" | "deepseek" =>
-  p === "openai" || p === "anthropic" || p === "deepseek";
+): p is "openai" | "anthropic" | "deepseek" | "google" =>
+  p === "openai" || p === "anthropic" || p === "deepseek" || p === "google";
 
 /** The provider a `provider/model` choice names, when Habitat repairs it. */
 export const providerOfModel = (model?: string) =>

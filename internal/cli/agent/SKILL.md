@@ -439,7 +439,7 @@ place, the matching Settings page takes the secret in the browser. A file
 given by path has to be a regular 0600 file of the person's own, and the CLI
 does not delete it afterwards.
 
-- `credential update|delete --provider openai|anthropic|deepseek` stores a
+- `credential update|delete --provider openai|anthropic|deepseek|google` stores a
   literal API key in Pi's own `auth.json`. Subscriptions are separate and are
   left alone; a Claude Pro/Max sign-in under `anthropic` is not replaced. A
   provider's first key makes it the default model for new conversations, and

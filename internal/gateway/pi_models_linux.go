@@ -46,7 +46,7 @@ func (a *Auth) recapSettings(w http.ResponseWriter, r *http.Request) {
 
 // Removal routes of the provider keys the mapped daemon manages. An unknown
 // provider is refused here rather than forwarded.
-var piCredentialRemovals = []string{"/api/v1/pi/credentials/openai", "/api/v1/pi/credentials/anthropic", "/api/v1/pi/credentials/deepseek"}
+var piCredentialRemovals = []string{"/api/v1/pi/credentials/openai", "/api/v1/pi/credentials/anthropic", "/api/v1/pi/credentials/deepseek", "/api/v1/pi/credentials/google"}
 
 // The gateway only authenticates and routes; credential parsing belongs to the mapped daemon.
 func (a *Auth) piCredentials(w http.ResponseWriter, r *http.Request) {

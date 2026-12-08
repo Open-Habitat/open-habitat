@@ -9,12 +9,13 @@ import { catalog, plural } from "../i18n";
 // Provider names stay as they are.
 const fi = {
   startsWith: (prefix: string) => `alkaa ${prefix}`,
+  geminiKeyHint: "alkaa AQ. tai AIza",
   readFailed: "Tunnuksia ei voitu tarkistaa.",
   uncertain:
     "Muutoksen tulosta ei voitu vahvistaa. Tarkista tunnukset ennen uutta yritystä.",
-  stored: (name: string, suffix?: string) =>
-    suffix
-      ? `${name}-avain tallennettu · sk-…${suffix}`
+  stored: (name: string, masked?: string) =>
+    masked
+      ? `${name}-avain tallennettu · ${masked}`
       : `${name}-avain tallennettu`,
   apiKey: (name: string, replacing: boolean) =>
     `${replacing ? "Uusi " : ""}${name} API-avain`,
@@ -71,11 +72,12 @@ const fi = {
 
 export const piCredentialsText = catalog(fi, {
   startsWith: (prefix) => `starts ${prefix}`,
+  geminiKeyHint: "starts with AQ. or AIza",
   readFailed: "The credentials could not be checked.",
   uncertain:
     "The result of the change could not be confirmed. Check the credentials before trying again.",
-  stored: (name, suffix) =>
-    suffix ? `${name} key saved · sk-…${suffix}` : `${name} key saved`,
+  stored: (name, masked) =>
+    masked ? `${name} key saved · ${masked}` : `${name} key saved`,
   apiKey: (name, replacing) => `${replacing ? "New " : ""}${name} API key`,
   save: "Save",
   notThisKey: (name, hint) =>

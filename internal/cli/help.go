@@ -52,7 +52,7 @@ var helpSpecs = []helpSpec{
 	{"agent integration-account update", "Change a password using protected JSON: provider, address, password", "agent integration-account update --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent integration-account delete", "Remove native account using protected JSON: provider, address, for Microsoft tenant_id when the address is connected in several organisations, delete_directories (Trash when true)", "agent integration-account delete --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent credential list", "Read Pi credential presence, never keys or references", "agent credential list --json", nil},
-	{"agent credential update", "Save a literal OpenAI, Anthropic or DeepSeek API key from protected raw input; not argv or environment", "agent credential update --provider anthropic --secret-file - --json", []string{"--provider", "--secret-file", "--dry-run"}},
+	{"agent credential update", "Save a literal OpenAI, Anthropic, DeepSeek or Google Gemini API key from protected raw input; not argv or environment", "agent credential update --provider anthropic --secret-file - --json", []string{"--provider", "--secret-file", "--dry-run"}},
 	{"agent credential delete", "Remove one provider's API key from native Pi auth; subscriptions unchanged", "agent credential delete --provider openai --json", []string{"--provider", "--dry-run"}},
 	{"agent code-host create", "Connect a Gitea or GitLab account with the person's personal access token from protected raw input, exactly as Settings → code hosts does; the token goes only into tea's or glab's own file", "agent code-host create --provider gitea --base-url https://gitea.example.test --secret-file - --json", []string{"--provider", "--base-url", "--secret-file", "--dry-run"}},
 	{"agent code-host update", "Replace the token of one connection from integration list with a new token of the same account", "agent code-host update --connection gitea_0123456789abcdef01234567 --secret-file - --json", []string{"--connection", "--secret-file", "--dry-run"}},
@@ -248,7 +248,7 @@ func commandHelp(args []string) (any, error) {
 			}
 			if f == "--provider" && strings.HasPrefix(key, "agent credential ") {
 				flag["description"] = "Required provider whose API key Pi stores; subscriptions are separate"
-				flag["possible_values"] = []string{"openai", "anthropic", "deepseek"}
+				flag["possible_values"] = []string{"openai", "anthropic", "deepseek", "google"}
 			}
 			if strings.HasPrefix(key, "agent wake ") {
 				switch f {
@@ -515,7 +515,7 @@ func helpFlag(name string) map[string]any {
 		v["default"] = false
 	case "--provider":
 		v["description"] = "Required model provider from model list"
-		v["possible_values"] = []string{"openai-codex", "openai", "anthropic", "deepseek", "claude-bridge"}
+		v["possible_values"] = []string{"openai-codex", "openai", "anthropic", "deepseek", "google", "claude-bridge"}
 	case "--model":
 		v["description"] = "Required native model ID from model list; repeat the current provider/model to change only thinking"
 	case "--thinking":

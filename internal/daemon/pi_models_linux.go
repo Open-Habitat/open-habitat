@@ -30,6 +30,9 @@ var piModelsHelper string
 var errModelUnavailable = errors.New("model_unavailable")
 var errThinkingUnsupported = errors.New("thinking_unsupported")
 
+// Keep the row limit in sync with the helper and v1 model contract.
+const maxPiModels = 200
+
 type piModel struct {
 	Provider       string   `json:"provider,omitempty"`
 	ID             string   `json:"id"`
@@ -131,7 +134,7 @@ func (p *PiDevice) modelSettings(ctx context.Context, action, selected string, t
 			}
 		}
 	}
-	if err != nil || len(out) > 65536 || json.Unmarshal(out, &result) != nil || result.SchemaVersion != 1 || len(result.Models) > 100 {
+	if err != nil || len(out) > 65536 || json.Unmarshal(out, &result) != nil || result.SchemaVersion != 1 || len(result.Models) > maxPiModels {
 		return piModelsResponse{}, errors.New("native Pi models unavailable")
 	}
 	for provider, id := range result.BackgroundModels {
@@ -171,7 +174,7 @@ func (p *PiDevice) models(ctx context.Context, selected string, thinking ...stri
 	observations := modelObservations(ctx, p.Home)
 	if result.CatalogStatus == "unavailable" {
 		for id, o := range observations {
-			if len(result.Models) >= 100 {
+			if len(result.Models) >= maxPiModels {
 				break
 			}
 			provider := "openai-codex"

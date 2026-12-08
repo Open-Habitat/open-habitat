@@ -320,6 +320,45 @@ func TestPiCredentialsAnthropicAndDeepSeekNative(t *testing.T) {
 	}
 }
 
+// A Google-only home is usable and offers the native Gemini catalog offline.
+func TestPiCredentialsGoogleNative(t *testing.T) {
+	p, home := piFixture(t)
+	ctx := context.Background()
+	path := filepath.Join(home, ".pi/agent/auth.json")
+	for _, key := range []string{"!printf synthetic", "$GEMINI_API_KEY", "sk-" + strings.Repeat("x", 32), "AQ." + strings.Repeat("a", 32) + "\n"} {
+		if _, err := p.credentials(ctx, "save", "google", key); err == nil {
+			t.Fatal("accepted non-Gemini credential")
+		}
+	}
+	for _, key := range []string{"AIza" + strings.Repeat("z", 31) + "gem1", "AQ." + strings.Repeat("a", 36) + "gem1"} {
+		view, err := p.credentials(ctx, "save", "google", key)
+		reply, _ := json.Marshal(view)
+		if err != nil || !view.Google.Present || view.Google.Suffix == nil || *view.Google.Suffix != "gem1" || strings.Contains(string(reply), key) {
+			t.Fatal("Google save did not return only presence and suffix")
+		}
+		raw, err := os.ReadFile(path)
+		var stored map[string]struct{ Type, Key string }
+		if err != nil || json.Unmarshal(raw, &stored) != nil || stored["google"].Type != "api_key" || stored["google"].Key != key {
+			t.Fatal("credential not stored under Pi's Google provider")
+		}
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0600 {
+		t.Fatal("Google key file is not private")
+	}
+	if p.Status() != "usable" {
+		t.Fatal("Google-only account blocked by onboarding")
+	}
+	listed, err := p.models(ctx, "")
+	if err != nil || listed.DefaultProvider == nil || *listed.DefaultProvider != "google" || !slices.ContainsFunc(listed.Models, func(m piModel) bool {
+		return m.Provider == "google" && strings.HasPrefix(m.ID, "gemini-")
+	}) {
+		t.Fatal("saved key did not select and expose the offline Gemini catalog")
+	}
+	if view, err := p.credentials(ctx, "remove", "google", ""); err != nil || view.Google.Present || p.Status() != "missing" {
+		t.Fatal("Google key removal did not clear readiness")
+	}
+}
+
 // Listing models must not resolve a stored key: Pi would run a `!command`.
 func TestPiModelsDoNotResolveStoredKeys(t *testing.T) {
 	p, home := piFixture(t)

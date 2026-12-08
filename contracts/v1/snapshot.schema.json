@@ -162,7 +162,8 @@
                   "openai-codex",
                   "openai",
                   "anthropic",
-                  "deepseek"
+                  "deepseek",
+                  "google"
                 ]
               },
               "since": {

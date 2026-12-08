@@ -5,9 +5,11 @@ import { createHmac } from 'node:crypto';
 import { join } from 'node:path';
 const [entry, manifest, action, provider] = process.argv.slice(-4);
 // Pi stores each of these as {type:'api_key', key} under its own provider id.
-const providers = ['openai', 'anthropic', 'deepseek'];
+const providers = ['openai', 'anthropic', 'deepseek', 'google'];
 // A literal key only: Pi runs `!…` values and expands `$NAME` when it resolves one.
 const literal = /^sk-[A-Za-z0-9_-]{20,200}$/;
+const googleKey = /^(?:AIza[A-Za-z0-9_-]{35}|AQ\.[A-Za-z0-9_-]{20,200})$/;
+const literalKey = (id, value) => typeof value === 'string' && (id === 'google' ? googleKey : literal).test(value);
 const storageCode = error => {
   for (let i = 0; error && i < 5; i++, error = error.cause) {
     if (error.code === 'EDQUOT' || error.code === 'ENOSPC') return error.code;
@@ -43,6 +45,7 @@ const reportStorage = error => {
 try {
   if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.5.2') throw Error('version');
   if (action !== 'read' && !providers.includes(provider)) throw Error('provider');
+  if (provider === 'google' && !['save', 'remove'].includes(action)) throw Error('provider');
   const { SettingsManager, ModelRuntime } = await import(pathToFileURL(entry).href);
   const { AuthStorage, ReadOnlyAuthStorage, readStoredCredential } = await import(new URL('./core/auth-storage.js', pathToFileURL(entry)).href);
   const { defaultModelPerProvider } = await import(new URL('./core/model-resolver.js', pathToFileURL(entry)).href);
@@ -73,7 +76,7 @@ try {
     });
   } else if (action === 'save') {
     const key = readFileSync(0, 'utf8');
-    if (!literal.test(key)) throw Error('literal');
+    if (!literalKey(provider, key)) throw Error('literal');
     await AuthStorage.create(path).modify(provider, async current => {
       if (current && current.type !== 'api_key') throw Error('kind');
       return { type: 'api_key', key };
@@ -101,7 +104,7 @@ try {
   const keys = {};
   for (const id of providers) {
     const key = readStoredCredential(id, path); // raw entry; never resolve !commands or environment references
-    keys[id] = {present: key?.type === 'api_key', suffix: key?.type === 'api_key' && literal.test(key.key) ? key.key.slice(-4) : null};
+    keys[id] = {present: key?.type === 'api_key', suffix: key?.type === 'api_key' && literalKey(id, key.key) ? key.key.slice(-4) : null};
   }
   if ((action === 'save' && old?.type !== 'api_key') || action === 'remove' || seeded) {
     const settings = SettingsManager.create(process.env.HOME, join(process.env.HOME, '.pi/agent'), {projectTrusted:false});

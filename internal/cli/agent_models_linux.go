@@ -52,7 +52,7 @@ func agentModelRequest(args []string) (string, []byte, error) {
 	}
 	provider := values["--provider"]
 	if !conversationProvider(provider) {
-		return "", nil, usage(fmt.Sprintf("invalid --provider %q; expected openai-codex, openai, anthropic, deepseek or claude-bridge", provider))
+		return "", nil, usage(fmt.Sprintf("invalid --provider %q; expected openai-codex, openai, anthropic, deepseek, google or claude-bridge", provider))
 	}
 	model := values["--model"]
 	if !utf8.ValidString(model) || model == "" || strings.TrimSpace(model) != model || len(model) > 160 || strings.ContainsAny(model, "\x00\r\n") {

@@ -30,7 +30,7 @@ try {
     const credentials = await runtime.listCredentials();
     // An API key's presence is enough: Pi's availability check resolves the
     // stored value, which would run a `!command` key or expand `$NAME`.
-    for (const provider of ['openai', 'anthropic', 'deepseek']) {
+    for (const provider of ['openai', 'anthropic', 'deepseek', 'google']) {
       if (credentials.some(c => c.providerId === provider && c.type === 'api_key'))
         models.push(...runtime.getModels(provider).filter(m => m.input?.includes('text')));
     }
@@ -56,7 +56,7 @@ try {
       }
       models.push(...bridgeRuntime.getModels('claude-bridge').filter(m => m.input?.includes('text')));
     }
-    models = models.slice(0, 100);
+    models = models.slice(0, 200);
     if (!models.length) throw Error('auth');
   } catch (error) { reportStorage(error); catalogStatus = 'unavailable'; }
   const levels = m => getSupportedThinkingLevels(m).filter(level => ['off','minimal','low','medium','high','xhigh','max'].includes(level));

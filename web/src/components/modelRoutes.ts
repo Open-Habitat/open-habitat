@@ -55,6 +55,13 @@ export const modelRoutes: readonly ModelRoute[] = [
     tone: 3,
     settingsRow: "api-keys",
   },
+  {
+    provider: "google",
+    group: "key",
+    mark: "G",
+    tone: 1,
+    settingsRow: "api-keys",
+  },
 ];
 
 export const routeGroups: readonly RouteGroup[] = ["subscription", "key"];

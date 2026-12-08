@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { PiCredentials } from "./PiCredentials";
 
@@ -13,6 +19,7 @@ const credentials = (suffix: string) => ({
   openai: { present: false, suffix: null },
   anthropic: { present: true, suffix },
   deepseek: { present: false, suffix: null },
+  google: { present: false, suffix: null },
   subscription: { present: false },
 });
 const site = (copy?: object) => ({
@@ -54,6 +61,21 @@ it("says an earlier site copy may stop working", async () => {
   expect(within(row).getByTestId("api-key-desc").textContent).toContain(
     "voi lakata toimimasta",
   );
+});
+
+it("enables saving a literal Gemini key, not another provider's key or a native reference", async () => {
+  host("7Q2x");
+  render(<PiCredentials csrf="csrf" embedded providers={["google"]} />);
+  const input = screen.getByTestId("api-key-input");
+  const save = screen.getByTestId<HTMLButtonElement>("api-key-save");
+  for (const value of [`sk-${"x".repeat(32)}`, "$GEMINI_API_KEY", "AQ.short"]) {
+    fireEvent.change(input, { target: { value } });
+    expect(save.disabled).toBe(true);
+  }
+  for (const value of [`AQ.${"a".repeat(40)}`, `AIza${"z".repeat(35)}`]) {
+    fireEvent.change(input, { target: { value } });
+    expect(save.disabled).toBe(false);
+  }
 });
 
 it("a key the person changed to their own is theirs", async () => {

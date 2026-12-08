@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import updateSchema from "../../../contracts/v1/pi-credential-update.schema.json";
 import schema from "../../../contracts/v1/pi-credentials.schema.json";
 import { ControlButton } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
@@ -20,19 +21,23 @@ const txt = liveText(piCredentialsText);
 
 const valid = new LazyAjv({ strict: false }).compile(schema);
 /** Pi's providers whose API key a person manages here. */
-export type KeyProvider = "openai" | "anthropic" | "deepseek";
-const keyProviders: KeyProvider[] = ["openai", "anthropic", "deepseek"];
+export type KeyProvider = "openai" | "anthropic" | "deepseek" | "google";
+const keyProviders: KeyProvider[] = [
+  "openai",
+  "anthropic",
+  "deepseek",
+  "google",
+];
 const names: Record<KeyProvider, string> = {
   openai: "OpenAI",
   anthropic: "Anthropic",
   deepseek: "DeepSeek",
+  google: "Google Gemini",
 };
-// The daemon accepts one literal shape for every provider; an Anthropic key
-// is told apart by its prefix, so a key pasted into the wrong row is caught
-// here before it is stored where the other provider would be billed.
-const literalKey = /^sk-[A-Za-z0-9_-]{20,200}$/;
+const validUpdate = new LazyAjv({ strict: false }).compile(updateSchema);
+// Also catch an Anthropic key pasted in the wrong row.
 const keyFits = (provider: KeyProvider, key: string) =>
-  literalKey.test(key) &&
+  validUpdate({ provider, key }) &&
   (provider === "anthropic"
     ? key.startsWith("sk-ant-")
     : !key.startsWith("sk-ant-"));
@@ -48,9 +53,16 @@ const marks: Record<KeyProvider, [string, 1 | 2 | 3]> = {
   openai: ["OA", 1],
   anthropic: ["An", 2],
   deepseek: ["DS", 3],
+  google: ["G", 1],
 };
+const keyPrefix = (provider: KeyProvider) =>
+  provider === "google" ? "AQ." : provider === "anthropic" ? "sk-ant-" : "sk-";
 const keyHint = (provider: KeyProvider) =>
-  txt.startsWith(provider === "anthropic" ? "sk-ant-" : "sk-");
+  provider === "google"
+    ? txt.geminiKeyHint
+    : txt.startsWith(keyPrefix(provider));
+const maskedKey = (provider: KeyProvider, suffix: string) =>
+  `${provider === "google" ? "" : keyPrefix(provider)}…${suffix}`;
 /** OpenAI's own credential in Pi, never another provider's (subscription is
  * Pi's openai-codex sign-in). */
 export type OpenAIState =
@@ -223,7 +235,9 @@ export function PiCredentials({
                     tone="success"
                     label={txt.stored(
                       names[provider],
-                      stored.suffix ?? undefined,
+                      stored.suffix
+                        ? maskedKey(provider, stored.suffix)
+                        : undefined,
                     )}
                   />
                 ) : null}
@@ -239,7 +253,7 @@ export function PiCredentials({
                     autoComplete="off"
                     value={key}
                     maxLength={203}
-                    placeholder={provider === "anthropic" ? "sk-ant-…" : "sk-…"}
+                    placeholder={`${keyPrefix(provider)}…`}
                     aria-invalid={wrong || undefined}
                     onChange={(e) => setKey(e.target.value)}
                   />
@@ -298,9 +312,7 @@ export function PiCredentials({
   };
   const keyText = (provider: KeyProvider) => {
     const stored = data?.[provider];
-    return stored?.suffix
-      ? `${provider === "anthropic" ? "sk-ant-" : "sk-"}…${stored.suffix}`
-      : txt.notLiteral;
+    return stored?.suffix ? maskedKey(provider, stored.suffix) : txt.notLiteral;
   };
   const close = () => {
     setKey("");
@@ -535,7 +547,7 @@ export function PiCredentials({
                     spellCheck={false}
                     value={key}
                     maxLength={203}
-                    placeholder={chosen === "anthropic" ? "sk-ant-…" : "sk-…"}
+                    placeholder={`${keyPrefix(chosen)}…`}
                     aria-invalid={wrong || undefined}
                     onChange={(e) => setKey(e.target.value)}
                   />

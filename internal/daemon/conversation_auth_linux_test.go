@@ -22,7 +22,12 @@ func TestModelAuthFailureIsFixedAndNativeReadsDoNotProbeStatus(t *testing.T) {
 		auth bool
 	}{
 		{"401 Unauthorized token=private", true}, {"403 Forbidden", true},
-		{"invalid_api_key credential private", true}, {"rate limit 429", false}, {"network timeout", false},
+		{"invalid_api_key credential private", true}, {"rate limit 429", false},
+		{`{"error":{"code":400,"status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}`, true},
+		{`{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"retry in 38.403s"}}`, false},
+		{`got status: RESOURCE_EXHAUSTED. {"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"retry in 38.403s"}}`, false},
+		{`got status: UNAUTHENTICATED. {"error":{"code":401,"status":"UNAUTHENTICATED"}}`, true},
+		{"network timeout", false},
 		{"Failed to authenticate: OAuth session expired and could not be refreshed", true}, {"Invalid API key · Fix external API key", true},
 		{`529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`, false},
 	} {

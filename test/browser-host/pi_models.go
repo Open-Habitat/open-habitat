@@ -14,10 +14,11 @@ import (
 // piModelsFixture is deliberately synthetic: the browser host runs fake Pi,
 // while the daemon's disposable native-home test exercises the real SDK.
 // Pi's own ids for these providers, including Pi 1.5.2's native default after
-// a first key (claude-opus-5-5, deepseek-v4-pro).
+// a first key (claude-opus-5-5, deepseek-v4-pro, gemini-4-argon).
 var fixtureKeyModels = map[string][][3]string{
 	"anthropic": {{"claude-opus-5-5", "Claude Opus 5.5", ""}, {"claude-sonnet-5-5", "Claude Sonnet 5.5", ""}, {"claude-opus-4-8", "Claude Opus 4.8", "older"}},
 	"deepseek":  {{"deepseek-v4-pro", "DeepSeek V4 Pro", ""}, {"deepseek-flash", "DeepSeek V4.1 Flash", ""}},
+	"google":    {{"gemini-4-argon", "Gemini 4 Argon", ""}},
 }
 
 func keyModel(provider, id string) bool {
@@ -69,7 +70,7 @@ func piModelsFixture(home string, trusted func(*http.Request) bool) http.Handler
 			subscription := func() bool {
 				return input.Model == "gpt-5.5" || input.Model == "gpt-5.4" || input.Model == "gpt-6-luna" || input.Model == "gpt-5.6-terra" || input.Model == "gpt-6-astra" || input.Model == "gpt-6.1-sol" || input.Model == "gpt-6-sol" || input.Model == "gpt-6-nova"
 			}
-			if d.Decode(&input) != nil || d.Decode(new(any)) != io.EOF || !keyModel(input.Provider, input.Model) && (input.Provider == "anthropic" || input.Provider == "deepseek" || !subscription()) {
+			if d.Decode(&input) != nil || d.Decode(new(any)) != io.EOF || !keyModel(input.Provider, input.Model) && (fixtureKeyModels[input.Provider] != nil || !subscription()) {
 				http.Error(w, "invalid model", 400)
 				return
 			}
@@ -122,7 +123,7 @@ func piModelsFixture(home string, trusted func(*http.Request) bool) http.Handler
 				models = append(models, map[string]any{"provider": "openai", "id": m["id"], "name": m["name"], "thinking_levels": m["thinking_levels"], "older": m["older"] == true, "context_window": 400000, "compaction_reserve_tokens": 16384})
 			}
 		}
-		for _, provider := range []string{"anthropic", "deepseek"} {
+		for _, provider := range []string{"anthropic", "deepseek", "google"} {
 			if credentials[provider] != nil {
 				for _, m := range fixtureKeyModels[provider] {
 					models = append(models, map[string]any{"provider": provider, "id": m[0], "name": m[1], "thinking_levels": []string{"off", "high"}, "older": m[2] == "older", "context_window": 1000000, "compaction_reserve_tokens": 16384})

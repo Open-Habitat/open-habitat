@@ -702,7 +702,7 @@ async function addKey(page: Page, provider: string, key: string) {
     .click();
   const row = page.getByTestId(`api-key-row-${provider}`);
   await expect(row.getByTestId("api-key-suffix")).toHaveText(
-    `${provider === "anthropic" ? "sk-ant-" : "sk-"}…${key.slice(-4)}`,
+    `${provider === "google" ? "" : provider === "anthropic" ? "sk-ant-" : "sk-"}…${key.slice(-4)}`,
   );
   return row;
 }
@@ -778,6 +778,28 @@ test.describe("credential settings", () => {
       .click();
     await expect(openai).toHaveCount(0);
     await expect(page.getByTestId("api-key-missing")).toBeVisible();
+  });
+
+  test("@account-settings saving a Google key enables Gemini models", async ({
+    page,
+  }) => {
+    await login(page);
+    await settings(page);
+    const key = `AQ.${"synthetic".repeat(4)}gem1`;
+    await addKey(page, "google", key);
+    const credentials = await (
+      await page.request.get("/api/v1/pi/credentials")
+    ).json();
+    expect(credentials.google).toEqual({ present: true, suffix: "gem1" });
+    expect(JSON.stringify(credentials).includes(key)).toBe(false);
+    await openDefaultModel(page);
+    await expect(page.getByTestId("segment-google")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(
+      page.getByRole("radio").and(page.getByTestId("model-gemini-4-argon")),
+    ).toBeVisible();
   });
 
   test("@account-settings Anthropic and DeepSeek keys are separate native credentials with their own models", async ({

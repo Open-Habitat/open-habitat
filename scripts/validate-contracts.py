@@ -949,6 +949,18 @@ must_reject("github-clone.schema.json", {"action": "start", "full_name": "exampl
 def must_accept(schema: str, instance: object) -> None:
     Draft202012Validator(schemas[schema], registry=registry, format_checker=format_checker).validate(instance)
 
+# A personal Gemini key is not an sk- key, a command, or an env reference.
+credential_update = "pi-credential-update.schema.json"
+sk = "sk-" + "x" * 32
+for key in ("AIza" + "z" * 35, "AQ." + "a" * 40):
+    must_accept(credential_update, {"provider": "google", "key": key})
+    must_reject(credential_update, {"provider": "google", "key": key + "\n"})
+    must_reject(credential_update, {"provider": "openai", "key": key})
+for key in (sk, "AQ.x", "$GEMINI_API_KEY", "!printf test"):
+    must_reject(credential_update, {"provider": "google", "key": key})
+for provider in ("openai", "anthropic", "deepseek"):
+    must_accept(credential_update, {"provider": provider, "key": sk})
+
 # Every provider of the integrations catalog can be a step at once, as the
 # gateway stores it; a narrower schema would make every reply unreadable.
 must_accept("site-onboarding.schema.json", {**site_onboarding, "integrations": [{"provider": p, "required": False} for p in ("google", "microsoft", "apple", "imap", "caldav", "carddav", "dropbox")]})

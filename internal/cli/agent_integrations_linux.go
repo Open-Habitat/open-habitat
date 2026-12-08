@@ -28,7 +28,7 @@ func protectedAgentArgs(args []string) bool {
 
 // Providers whose API keys the daemon stores in Pi's auth.json.
 func keyProvider(p string) bool {
-	return p == "openai" || p == "anthropic" || p == "deepseek"
+	return p == "openai" || p == "anthropic" || p == "deepseek" || p == "google"
 }
 
 // Providers a conversation or default model may name.
@@ -140,9 +140,7 @@ func parseIntegrationRequest(args []string, stdin io.Reader) (conversationReques
 	}
 	if key == "credential update" {
 		secret := strings.TrimSuffix(strings.TrimSuffix(string(data), "\n"), "\r")
-		if !utf8.ValidString(secret) || len(secret) < 23 || len(secret) > 203 || !strings.HasPrefix(secret, "sk-") || strings.IndexFunc(secret[3:], func(r rune) bool {
-			return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-')
-		}) >= 0 {
+		if !daemon.ValidPiCredentialKey(provider, secret) {
 			return invalid()
 		}
 		req.body, _ = json.Marshal(map[string]string{"provider": provider, "key": secret})

@@ -190,6 +190,7 @@ describe("account presentation", () => {
       // Claude-only: Anthropic's key and Claude subscription, nothing of OpenAI's.
       anthropic: { present: true, suffix: null },
       deepseek: { present: false, suffix: null },
+      google: { present: false, suffix: null },
       subscription: { present: subscription },
     });
     let credentials: object | undefined = native(false, false);

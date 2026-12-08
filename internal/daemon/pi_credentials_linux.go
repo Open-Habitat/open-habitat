@@ -26,10 +26,21 @@ var piCredentialsHelper string
 // `$NAME` references when it resolves one; only a literal key may be written.
 // OpenAI, Anthropic (sk-ant-…) and DeepSeek keys all share this shape.
 var literalProviderKey = regexp.MustCompile(`^sk-[A-Za-z0-9_-]{20,200}$`)
+var literalGeminiKey = regexp.MustCompile(`^(AIza[A-Za-z0-9_-]{35}|AQ\.[A-Za-z0-9_-]{20,200})$`)
+
+// ValidPiCredentialKey checks the literal format of a personal API key, not
+// whether the provider will accept it. Keep in sync with the update schema.
+func ValidPiCredentialKey(provider, key string) bool {
+	if provider == "google" {
+		return literalGeminiKey.MatchString(key)
+	}
+	return piKeyProvider(provider) && literalProviderKey.MatchString(key)
+}
+
 var keySuffix = regexp.MustCompile(`^[A-Za-z0-9_-]{4}$`)
 
 // Pi's own provider ids whose API keys a person manages here.
-var piKeyProviders = []string{"openai", "anthropic", "deepseek"}
+var piKeyProviders = []string{"openai", "anthropic", "deepseek", "google"}
 
 func piKeyProvider(provider string) bool {
 	return slices.Contains(piKeyProviders, provider)
@@ -50,6 +61,7 @@ type piCredentials struct {
 	OpenAI        piKeyState `json:"openai"`
 	Anthropic     piKeyState `json:"anthropic"`
 	DeepSeek      piKeyState `json:"deepseek"`
+	Google        piKeyState `json:"google"`
 	Subscription  struct {
 		Present bool `json:"present"`
 	} `json:"subscription"`
@@ -150,7 +162,10 @@ func (p *PiDevice) credentialsHelper(parent context.Context, action, provider, s
 	if (action == "read") != (provider == "") || (action != "read" && !piKeyProvider(provider)) {
 		return helperResult{}, fail
 	}
-	if (action == "save" || action == "seed") && !literalProviderKey.MatchString(stdin) {
+	if provider == "google" && action != "save" && action != "remove" {
+		return helperResult{}, fail // personal keys only, never site grants
+	}
+	if (action == "save" || action == "seed") && !ValidPiCredentialKey(provider, stdin) {
 		return helperResult{}, fail
 	}
 	if p.validateConfiguration() != nil || p.validateCredentials() != nil || p.validateSettings() != nil {
@@ -178,7 +193,7 @@ func (p *PiDevice) credentialsHelper(parent context.Context, action, provider, s
 	if err != nil || len(out) > 1024 || json.Unmarshal(out, &result) != nil || json.Unmarshal(out, &words) != nil || result.SchemaVersion != 1 {
 		return helperResult{}, fail
 	}
-	for _, state := range []piKeyState{result.OpenAI, result.Anthropic, result.DeepSeek} {
+	for _, state := range []piKeyState{result.OpenAI, result.Anthropic, result.DeepSeek, result.Google} {
 		if state.Suffix != nil && !keySuffix.MatchString(*state.Suffix) {
 			return helperResult{}, fail
 		}
@@ -230,7 +245,7 @@ func piCredentialsHandlerAt(cfg transport.Config, trusted func(*http.Request) bo
 			}
 			decoder := json.NewDecoder(io.LimitReader(r.Body, 513))
 			decoder.DisallowUnknownFields()
-			if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF || !piKeyProvider(input.Provider) || !literalProviderKey.MatchString(input.Key) {
+			if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF || !ValidPiCredentialKey(input.Provider, input.Key) {
 				snapshotError(w, 400, "invalid_request")
 				return
 			}

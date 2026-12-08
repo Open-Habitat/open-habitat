@@ -203,19 +203,20 @@ export function PiModelSelector({
           <div className="s-row">
             <Segmented
               label={txt.provider}
-              // Anthropic and DeepSeek appear once their key has models.
+              // Anthropic, DeepSeek and Gemini appear once their key has models.
               options={(
                 [
                   "openai-codex",
                   "openai",
                   "anthropic",
                   "deepseek",
+                  "google",
                   "claude-bridge",
                 ] as const
               )
                 .filter(
                   (p) =>
-                    (p !== "anthropic" && p !== "deepseek") ||
+                    (p !== "anthropic" && p !== "deepseek" && p !== "google") ||
                     p === provider ||
                     data.models.some((m) => m.provider === p),
                 )

@@ -93,7 +93,9 @@ func TestAgentCredentialsAndIntegrationRoutes(t *testing.T) {
 	call("GET", AgentCredentialsPath, `{}`, 400)
 	call("GET", AgentCredentialsPath, "", 503)
 	call("POST", AgentCredentialsPath, `{"provider":"deepseek","key":"`+secret+`"}`, 503)
-	call("DELETE", AgentCredentialsPath+"/google", "", 404)
+	call("POST", AgentCredentialsPath, `{"provider":"google","key":"`+secret+`"}`, 400)
+	call("POST", AgentCredentialsPath, `{"provider":"google","key":"AQ.`+strings.Repeat("a", 40)+`"}`, 503)
+	call("DELETE", AgentCredentialsPath+"/google-vertex", "", 404)
 	for _, provider := range piKeyProviders {
 		call("DELETE", AgentCredentialsPath+"/"+provider, "", 503)
 	}

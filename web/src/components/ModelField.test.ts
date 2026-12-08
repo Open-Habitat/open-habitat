@@ -10,10 +10,13 @@ describe("providerRoute", () => {
 
   // The dev server's React Refresh reads `constructor` from every export of a
   // component module; an inherited name that resolved threw on every load.
-  it.each(["constructor", "toString", "__proto__", "hasOwnProperty", "google"])(
-    "treats %s as an unknown provider",
-    (name) => {
-      expect(providerRoute(name)).toBeUndefined();
-    },
-  );
+  it.each([
+    "constructor",
+    "toString",
+    "__proto__",
+    "hasOwnProperty",
+    "google-vertex",
+  ])("treats %s as an unknown provider", (name) => {
+    expect(providerRoute(name)).toBeUndefined();
+  });
 });

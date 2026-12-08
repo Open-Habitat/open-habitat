@@ -20,6 +20,7 @@ const marks: Record<PiProvider, [string, 1 | 2 | 3]> = {
   openai: ["OA", 1],
   anthropic: ["An", 2],
   deepseek: ["DS", 3],
+  google: ["G", 1],
 };
 /** A provider's route as [name, letter mark, tone], named in the current
  * language, or undefined for a provider this client does not know. Only own

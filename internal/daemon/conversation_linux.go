@@ -1980,6 +1980,33 @@ func modelUnsupported(text string) bool {
 // bridge words an expired subscription "Failed to authenticate: OAuth session
 // expired and could not be refreshed" (recorded with Pi 1.3.0, bridge 0.9.3).
 func modelAuthFailure(text string) bool {
+	// The Gemini SDK can pass the raw Google error envelope. Classify its
+	// status and reason, not digits in a retry delay or other details.
+	body := strings.TrimSpace(text)
+	if strings.HasPrefix(body, "got status: ") {
+		if _, rest, ok := strings.Cut(body, ". "); ok {
+			body = strings.TrimSpace(rest)
+		}
+	}
+	if strings.HasPrefix(body, "{") {
+		var reply struct {
+			Error struct {
+				Code    int    `json:"code"`
+				Status  string `json:"status"`
+				Details []struct {
+					Reason string `json:"reason"`
+				} `json:"details"`
+			} `json:"error"`
+		}
+		if json.Unmarshal([]byte(body), &reply) == nil && reply.Error.Code >= 400 && reply.Error.Status != "" {
+			for _, detail := range reply.Error.Details {
+				if detail.Reason == "API_KEY_INVALID" {
+					return true
+				}
+			}
+			return reply.Error.Code == 401 || reply.Error.Code == 403
+		}
+	}
 	lower := strings.ToLower(text)
 	return strings.Contains(lower, "401") || strings.Contains(lower, "403") || strings.Contains(lower, "unauthorized") || strings.Contains(lower, "authentication failed") || strings.Contains(lower, "failed to authenticate") || strings.Contains(lower, "invalid api key") || strings.Contains(lower, "invalid_api_key")
 }

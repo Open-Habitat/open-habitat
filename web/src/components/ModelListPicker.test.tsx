@@ -116,6 +116,7 @@ describe("one-list model picker", () => {
       "model-connect-openai",
       "model-connect-anthropic",
       "model-connect-deepseek",
+      "model-connect-google",
     ]);
   });
 });

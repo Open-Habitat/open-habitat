@@ -50,7 +50,7 @@ func TestPiCredentialsRoutesFenceWritesAndDoNotLogBodies(t *testing.T) {
 	var logs bytes.Buffer
 	a.log = CallbackLogger(&logs)
 	key := "sk-" + strings.Repeat("p", 24) + "abcd"
-	for _, tc := range []struct{ method, path string }{{"POST", "/api/v1/pi/credentials"}, {"DELETE", "/api/v1/pi/credentials/openai"}, {"DELETE", "/api/v1/pi/credentials/deepseek"}} {
+	for _, tc := range []struct{ method, path string }{{"POST", "/api/v1/pi/credentials"}, {"DELETE", "/api/v1/pi/credentials/openai"}, {"DELETE", "/api/v1/pi/credentials/deepseek"}, {"DELETE", "/api/v1/pi/credentials/google"}} {
 		r := httptest.NewRequest(tc.method, "https://host.test"+tc.path, strings.NewReader(`{"provider":"openai","key":"`+key+`"}`))
 		r.AddCookie(&http.Cookie{Name: cookieName, Value: "browser"})
 		r.Header.Set("Content-Type", "application/json")
@@ -69,17 +69,17 @@ func TestPiCredentialsRoutesFenceWritesAndDoNotLogBodies(t *testing.T) {
 			t.Fatalf("valid write not proxied: %d", w.Code)
 		}
 	}
-	if calls != 3 || strings.Contains(logs.String(), key) {
+	if calls != 4 || strings.Contains(logs.String(), key) {
 		t.Fatal("bad route count or secret in logs")
 	}
 	// A provider the daemon does not manage is not forwarded.
-	unknown := httptest.NewRequest("DELETE", "https://host.test/api/v1/pi/credentials/google", nil)
+	unknown := httptest.NewRequest("DELETE", "https://host.test/api/v1/pi/credentials/google-vertex", nil)
 	unknown.AddCookie(&http.Cookie{Name: cookieName, Value: "browser"})
 	unknown.Header.Set("Origin", "https://host.test")
 	unknown.Header.Set("X-Agent-Host-CSRF", "token")
 	w := httptest.NewRecorder()
 	host.ServeHTTP(w, unknown)
-	if w.Code == 200 || calls != 3 {
+	if w.Code == 200 || calls != 4 {
 		t.Fatal("unknown provider route proxied")
 	}
 	r := httptest.NewRequest("GET", "https://host.test/api/v1/pi/credentials", nil)

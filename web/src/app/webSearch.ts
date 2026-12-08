@@ -169,6 +169,7 @@ const providerModels: Record<string, string> = {
   openai: "OpenAI",
   anthropic: "Anthropic",
   deepseek: "DeepSeek",
+  google: "Google Gemini",
 };
 
 /** Which of the person's providers search on their own and which need the

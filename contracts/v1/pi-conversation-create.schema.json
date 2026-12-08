@@ -32,6 +32,7 @@
         "openai",
         "anthropic",
         "deepseek",
+        "google",
         "claude-bridge"
       ]
     },
