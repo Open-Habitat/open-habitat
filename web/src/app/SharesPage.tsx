@@ -88,6 +88,7 @@ export function SharesRail({
         current={current}
         className="ah-rail-home"
         aria-label={collapsed ? t.title : undefined}
+        tooltip={collapsed ? t.title : undefined}
       >
         <Icon name="outputs" />
         <span className="ah-rail-home-label">{t.title}</span>

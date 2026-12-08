@@ -35,7 +35,6 @@ import {
   archiveAction,
 } from "./ArchiveControls";
 import type { AgentPresentation } from "./agentPresentation";
-import { altKey } from "./altKey";
 import { ControlButton, ExternalLink, LinkRow } from "./ControlElements";
 import { ExplainToggle, useExplainEntry } from "./ExplainMode";
 import { HabitatMark, type MarkState } from "./HabitatMark";
@@ -307,6 +306,7 @@ function Shell({
                       ? t.openNavigationWaiting(navigationBadge)
                       : t.openNavigation
                   }
+                  tooltip={t.openNavigation}
                   aria-expanded={drawerActive}
                   className="ah-navigation-open"
                   onPress={() => {
@@ -338,6 +338,7 @@ function Shell({
                   data-testid="home-link"
                   href="/workspaces"
                   aria-label={t.home}
+                  tooltip={t.home}
                 >
                   <Icon name="home" />
                 </LinkRow>
@@ -1654,7 +1655,6 @@ export function WorkspaceRail({
       data-testid="workspace-navigation"
       data-rail-motion={motion?.enabled ? "" : undefined}
       aria-label={t.railLabel}
-      title={t.keyboardHint(altKey("↑/↓"), altKey("↑/↓", true))}
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowUp Alt+Shift+ArrowDown"
       tabIndex={-1}
       ref={nav}
@@ -1680,11 +1680,13 @@ export function WorkspaceRail({
         <header className="ah-rail-head">
           <div className="ah-rail-title">
             {/* The server name is the way home, like Etusivu below it. */}
-            <strong title={`${serverLabel} · ${t.home}`}>
+            <strong>
               <LinkRow
                 href="/workspaces"
                 kind="header"
                 data-testid="server-home"
+                aria-label={`${serverLabel} · ${t.home}`}
+                tooltip={`${serverLabel} · ${t.home}`}
                 className="ah-rail-server"
               >
                 {collapsed ? "NAH" : serverLabel}
@@ -1731,6 +1733,7 @@ export function WorkspaceRail({
                 current={homeCurrent}
                 className="ah-rail-home"
                 aria-label={collapsed ? t.home : undefined}
+                tooltip={collapsed ? t.home : undefined}
               >
                 <Icon name="home" />
                 <span className="ah-rail-home-label">{t.home}</span>
@@ -1803,8 +1806,7 @@ export function WorkspaceRail({
               size="row"
               variant="quiet"
               className="ah-now-expand"
-              aria-label={t.allWorkspaces}
-              title={t.allWorkspaces}
+              aria-label={t.showAllWorkspaces}
               onPress={onToggle}
             >
               <Icon name="folder" />

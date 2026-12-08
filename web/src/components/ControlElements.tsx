@@ -219,6 +219,7 @@ export function LinkRow({
   current,
   kind = "nav",
   className,
+  tooltip,
   ...props
 }: {
   href: string;
@@ -235,23 +236,27 @@ export function LinkRow({
     | "inline"
     | "header";
   className?: string;
+  tooltip?: string;
   title?: string;
   "aria-label"?: string;
   "data-testid"?: string;
   "aria-describedby"?: string;
 }) {
   const navigate = useNavigate();
+  const link = (
+    <AriaLink
+      {...props}
+      href={href}
+      aria-current={current ? "page" : undefined}
+      data-ah-primitive="link"
+      className={`${styles.link} ${styles[kind]} ${className ?? ""}`}
+    >
+      {children}
+    </AriaLink>
+  );
   return (
     <RouterProvider navigate={onNavigate ?? navigate}>
-      <AriaLink
-        {...props}
-        href={href}
-        aria-current={current ? "page" : undefined}
-        data-ah-primitive="link"
-        className={`${styles.link} ${styles[kind]} ${className ?? ""}`}
-      >
-        {children}
-      </AriaLink>
+      {tooltip ? <QuickTooltip label={tooltip}>{link}</QuickTooltip> : link}
     </RouterProvider>
   );
 }

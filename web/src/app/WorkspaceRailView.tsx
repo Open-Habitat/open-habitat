@@ -351,6 +351,7 @@ export function WorkspaceRailView({
                 current={pathname === "/resources"}
                 className="ah-rail-home ar-rail-link"
                 aria-label={collapsed ? resourcesText.railLabel : undefined}
+                tooltip={collapsed ? resourcesText.railLabel : undefined}
               >
                 <Icon name="access" />
                 <span className="ah-rail-home-label">

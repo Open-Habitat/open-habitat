@@ -170,7 +170,7 @@ export function RailPlaces({
         current={p.current}
         className={className}
         aria-label={label}
-        title={step < 2 ? name(p) : undefined}
+        tooltip={!measure && step === 0 ? name(p) : undefined}
       >
         {body(p)}
       </LinkRow>
@@ -181,7 +181,7 @@ export function RailPlaces({
         data-testid={tid(p.testId)}
         data-state={p.state}
         aria-label={label}
-        title={step < 2 ? name(p) : undefined}
+        title={!measure && step < 2 ? name(p) : undefined}
         onClick={measure ? undefined : p.onOpen}
       >
         {body(p)}
@@ -216,7 +216,9 @@ export function RailPlaces({
               className={`${controls.link} ${controls.home} ah-rail-home ah-place ah-place-icon`}
               data-testid={tid("search-door")}
               aria-label={`${search.label} (${search.keyHint})`}
-              title={`${search.label} (${search.keyHint})`}
+              title={
+                measure ? undefined : `${search.label} (${search.keyHint})`
+              }
               aria-keyshortcuts="Meta+K Control+K /"
               onClick={measure ? undefined : search.onOpen}
             >

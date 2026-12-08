@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./lab-host";
 import { rewrite, type World } from "./rail-worlds";
 
@@ -16,6 +16,23 @@ const CROWDED: World = { yours: 6, running: 4, quiet: 30, workspaces: 40 };
 
 const rail = (page: Page) =>
   page.getByRole("navigation").and(page.getByTestId("workspace-navigation"));
+
+async function expectOwnTooltip(page: Page, control: Locator) {
+  // Re-enter after a layout change even when the new control ends up
+  // underneath the pointer's old position.
+  await page.mouse.move(0, 0);
+  await control.hover();
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toHaveCount(1);
+  await expect(tip).toBeVisible();
+  const label = await control.getAttribute("aria-label");
+  expect(label).toBeTruthy();
+  await expect(tip).toHaveText(label ?? "");
+  await expect(control).toHaveAccessibleDescription(label ?? "");
+  // Native titles inherit. An ancestor title can show even while the
+  // correctly associated React Aria tooltip is already open.
+  expect(await control.evaluate((el) => !!el.closest("[title]"))).toBe(false);
+}
 
 const selected = (page: Page) =>
   rail(page).locator(
@@ -273,6 +290,81 @@ test.describe("phone drawer", () => {
     hasTouch: true,
     isMobile: true,
   });
+  test("@adaptive-rail hover help follows the top controls through layout changes", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 680 });
+    await open(page, ORDINARY);
+    await expect(rail(page)).toHaveAttribute("data-step", "0");
+    const link = (id: string) =>
+      rail(page).getByRole("link").and(rail(page).getByTestId(id));
+    const button = (id: string) =>
+      rail(page).getByRole("button").and(rail(page).getByTestId(id));
+    await expect(link("rail-schedules")).toHaveCount(0);
+    await expectOwnTooltip(page, link("server-home"));
+    await expectOwnTooltip(page, link("home-link"));
+    await expectOwnTooltip(page, link("rail-shares"));
+    await expectOwnTooltip(page, link("rail-resources"));
+    const search = button("search-door");
+    await search.hover();
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    const searchName = await search.getAttribute("aria-label");
+    expect(searchName).toBeTruthy();
+    await expect(search).toHaveAttribute("title", searchName ?? "");
+
+    const close = button("close-navigation");
+    await expectOwnTooltip(page, close);
+    const closingLabel = await close.getAttribute("aria-label");
+    await close.click();
+    const expand = button("navigation-open");
+    await expect(expand).toBeVisible();
+    await expect(expand).not.toHaveAttribute("aria-label", closingLabel ?? "");
+    await expectOwnTooltip(page, link("rail-shares"));
+    await expectOwnTooltip(page, expand);
+    await expand.click();
+
+    const session = await (await page.request.get("/auth/session")).json();
+    for (const experimental of [
+      { "scheduled-runs": true },
+      { "workspace-header-c2a": false },
+    ]) {
+      const reply = await page.request.put("/api/v1/account/preferences", {
+        headers: {
+          Origin: new URL(page.url()).origin,
+          "X-Agent-Host-CSRF": session.csrf,
+        },
+        data: { experimental },
+      });
+      expect(reply.ok(), `${reply.status()}: ${await reply.text()}`).toBe(true);
+    }
+    await page.reload();
+    await expect(rail(page)).toHaveAttribute("data-ready", "");
+    await expect(rail(page)).toHaveAttribute("data-step", "0");
+    await expectOwnTooltip(page, link("rail-schedules"));
+    await expectOwnTooltip(page, link("rail-resources"));
+
+    await page.setViewportSize({ width: 390, height: 850 });
+    const openDrawer = page
+      .getByRole("button")
+      .and(page.getByTestId("navigation-open"));
+    await openDrawer.click();
+    await expect(rail(page)).toBeVisible();
+    const drawerClose = page
+      .getByRole("button")
+      .and(page.getByTestId("close-navigation"));
+    await expectOwnTooltip(page, drawerClose);
+    // The full phone row already names itself, and must not inherit help
+    // from the drawer or bring along the desktop icons' tooltip.
+    const schedules = link("rail-schedules");
+    await schedules.hover();
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    expect(await schedules.evaluate((el) => !!el.closest("[title]"))).toBe(
+      false,
+    );
+    await drawerClose.click();
+    await expect(rail(page)).not.toBeVisible();
+  });
+
   test("@adaptive-rail the phone keeps its drawer", async ({ page }) => {
     await page.goto("/workspaces");
     await page.getByTestId("github-sign-in").click();

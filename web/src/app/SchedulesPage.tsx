@@ -61,6 +61,7 @@ export function SchedulesRail({
 }) {
   const t = useText(schedulesText);
   const count = useSchedulesCount(true);
+  const name = count ? t.placeSaid(count) : t.place;
   return (
     <div className="ah-rail-home-row">
       <LinkRow
@@ -70,9 +71,8 @@ export function SchedulesRail({
         kind="home"
         current={current}
         className="ah-rail-home"
-        aria-label={
-          collapsed ? (count ? t.placeSaid(count) : t.place) : undefined
-        }
+        aria-label={name}
+        tooltip={collapsed ? name : undefined}
       >
         <Icon name="clock" />
         <span className="ah-rail-home-label">{t.place}</span>
