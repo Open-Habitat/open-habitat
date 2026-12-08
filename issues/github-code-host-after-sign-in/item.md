@@ -23,8 +23,8 @@ A person who skipped GitHub during server setup must be able to connect it later
 for local users, leaving Habitat login and existing GitHub-sign-in sites unchanged.
 The decision below approves the native direction for preparation; implementation
 awaits the maintainer’s go. The next implementation action is the first slice
-below. The [live acceptance attempt](live-acceptance.md) did not pass; retry
-with a tester ready to complete device consent before enabling the connector.
+below. The [live acceptance attempts](live-acceptance.md) did not pass. Complete
+browser consent before the device code expires on the next retry.
 
 ## Decisions
 
@@ -96,7 +96,7 @@ pass qualified native commands only, not the Habitat connector.
 ### Live acceptance gate — pending
 
 Provider-free work can proceed; do not enable the connector until the
-[live acceptance check](runtime-verification.md#remaining-live-acceptance-check)
+live acceptance check in [runtime verification](runtime-verification.md)
 passes on a disposable supported-runtime installation with an explicitly
 provisioned GitHub fixture account and private repo. Verify real browser consent,
 GitHub permission decisions, storage under the mapped UID and denial from a

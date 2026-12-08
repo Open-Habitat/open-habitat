@@ -14,4 +14,10 @@
 | Clean up | Removed the disposable container and tmpfs home. No remote revocation was attempted. The conductor chose local-only cleanup because the approved account already uses the same GitHub CLI app for its host login. With this package, local logout after a successful login would not revoke the server-side authorization; this attempt observed no newly issued credential. |
 | Remaining qualification | Provider-side credential expiration and renewal, Secret Service behavior, and Habitat browser-session continuity and isolation were not tested. Device-code expiry does not establish credential expiry behavior. |
 
-Retry with the tester ready before issuing a fresh code. Reuse the private fixture; do not enable the connector until live acceptance passes.
+## December 8 retry
+
+The installed Ubuntu amd64 package matched the `gh` lock (`2.45.0-1ubuntu0.3`). In a disposable home with no inherited token or keyring session, the native CLI issued a new device code. This retry used a terminal and the worker's Unix UID, not the daemon or a second UID. The code was handed off privately as soon as it appeared. The login ended without writing a local credential. The handoff remained open after the code expired, so no replacement code could be sent while that question was pending.
+
+Account and scope readback, storage and second-UID checks, live private-repository lookup, list and clone, browser grant comparison, and post-logout checks were not run. No denied fixture was provisioned. The disposable home was deleted; there was no stored login to log out. No remote revocation was attempted. GitHub-side grant and token state were not observed; if a later retry issues a token, local logout and home deletion are the agreed cleanup, and the residual server-side token is accepted.
+
+Reuse the private fixture on the next attempt. Coordinate the browser handoff so the tester can answer before the code expires or promptly release the stale question for a fresh code. The first implementation slice still awaits maintainer approval; do not enable the connector before live acceptance passes.
