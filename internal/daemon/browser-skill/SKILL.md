@@ -143,7 +143,9 @@ first download from the selected frame; use `--frame` for an iframe. Omit
 `--name` to use Chrome's suggested filename. The JSON result has `path`,
 `bytes` and `mime_type` (detected from the file's contents). Chrome must
 save to the browser's default download directory; existing names are never
-overwritten. Keep other downloads from the same frame out of the wait.
+overwritten. If the requested name differs from the name Chrome used, the
+command saves a copy and keeps Chrome's original. Keep other downloads from
+the same frame out of the wait.
 
 `--timeout 15` (or `--timeout-seconds 15`) limits the whole command, including
 the wait. A timeout does not undo the click or stop the page from starting a

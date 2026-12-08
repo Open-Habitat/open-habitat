@@ -299,7 +299,8 @@ func TestDownloadEventsDoNotCrossPersonControl(t *testing.T) {
 		t.Fatalf("capture did not get download event: %v", got)
 	}
 	c.mux.setControl(true)
-	reset := c.expect("Browser.setDownloadBehavior")["params"].(map[string]any)
+	resetCommand := c.expect("Browser.setDownloadBehavior")
+	reset := resetCommand["params"].(map[string]any)
 	if reset["behavior"] != "default" || reset["eventsEnabled"] != false {
 		t.Fatalf("handoff did not reset download subscription: %v", reset)
 	}
@@ -308,6 +309,20 @@ func TestDownloadEventsDoNotCrossPersonControl(t *testing.T) {
 	c.mux.setControl(false)
 	c.send(event)
 	ag.silent()
+	ag.send(map[string]any{"id": 2, "method": "Browser.setDownloadBehavior", "params": map[string]any{"behavior": "default", "eventsEnabled": true}})
+	subscribe = c.expect("Browser.setDownloadBehavior")
+	// The next turn can send commands before Chrome has drained the previous
+	// turn. The first message the agent gets is the new subscription reply.
+	c.send(event)
+	c.send(map[string]any{"id": resetCommand["id"], "result": map[string]any{}})
+	c.send(map[string]any{"id": subscribe["id"], "result": map[string]any{}})
+	if got := ag.recv(); got["id"] != float64(2) || got["error"] != nil {
+		t.Fatalf("expected successful subscription reply before a download event: %v", got)
+	}
+	c.send(event)
+	if got := ag.recv(); got["method"] != event["method"] {
+		t.Fatalf("new turn did not receive its event: %v", got)
+	}
 }
 
 func TestTheAgentCannotGrantItselfTheClipboard(t *testing.T) {

@@ -129,12 +129,15 @@ type cdpMux struct {
 	person   bool
 	// Download notifications are browser-wide. A subscription belongs to
 	// the agent's current turn, not to the next person's clicks.
-	downloadEvents bool
-	held           [][]byte
-	heldSize       int
-	pointer        pointer
-	lastWindow     string
-	request        *windowRequest
+	downloadEvents  bool
+	downloadPending int64 // latest requested enable, invalidated by handoff
+	downloadReset   int64 // 0: clean; -1: failed; positive: awaiting Chrome
+	downloadDirty   bool  // Chrome may have enabled events in this turn
+	held            [][]byte
+	heldSize        int
+	pointer         pointer
+	lastWindow      string
+	request         *windowRequest
 	// activity is when an agent last left or the person last looked; an
 	// attached agent is activity by itself.
 	activity time.Time
@@ -235,7 +238,7 @@ func (m *cdpMux) call(ctx context.Context, method string, params any, session st
 
 // send writes a host command whose answer nobody reads, in the caller's
 // order.
-func (m *cdpMux) send(method string, params any) {
+func (m *cdpMux) send(method string, params any, downloadReset bool) {
 	p, _ := json.Marshal(params)
 	m.mu.Lock()
 	if m.closed {
@@ -245,6 +248,9 @@ func (m *cdpMux) send(method string, params any) {
 	m.nextID++
 	id := m.nextID
 	m.pending[id] = &route{owner: hostOwner, method: method}
+	if downloadReset {
+		m.downloadReset = id
+	}
 	m.mu.Unlock()
 	b, _ := json.Marshal(map[string]any{"id": id, "method": method, "params": json.RawMessage(p)})
 	_ = m.writeChrome(b)
@@ -280,6 +286,26 @@ func (m *cdpMux) fromChrome(msg []byte) {
 		if r == nil {
 			m.mu.Unlock()
 			return
+		}
+		if *head.ID == m.downloadReset {
+			m.downloadReset = 0
+			if len(head.Error) != 0 {
+				m.downloadReset = -1
+			}
+		}
+		if *head.ID == m.downloadPending {
+			m.downloadPending = 0
+			if len(head.Error) == 0 {
+				// The reply fences older notifications already in Chrome's
+				// ordered pipe. Never route on a failed or unacknowledged reset.
+				m.downloadEvents = m.downloadReset == 0 && !m.person && m.agent == r.owner
+				if !m.downloadEvents {
+					fields := map[string]json.RawMessage{"id": r.id}
+					m.mu.Unlock()
+					r.owner.deliver(errorReply(fields, "browser download subscription could not be isolated from the previous control turn"))
+					return
+				}
+			}
 		}
 		if r.method == "Target.attachToTarget" {
 			var res struct {
@@ -574,8 +600,10 @@ func (m *cdpMux) forwardLocked(a *agentConn, fields map[string]json.RawMessage) 
 	_ = json.Unmarshal(fields["sessionId"], &session)
 	if method == "Browser.setDownloadBehavior" && session == "" {
 		var p struct{ EventsEnabled bool }
-		if json.Unmarshal(fields["params"], &p) == nil {
-			m.downloadEvents = p.EventsEnabled
+		m.downloadEvents, m.downloadPending = false, 0
+		if json.Unmarshal(fields["params"], &p) == nil && p.EventsEnabled {
+			m.downloadPending = id
+			m.downloadDirty = true
 		}
 	}
 	r := &route{owner: a, id: fields["id"], method: method}
@@ -633,7 +661,7 @@ func (m *cdpMux) leave(a *agentConn) {
 		return
 	}
 	m.agent = nil
-	m.downloadEvents = false
+	m.downloadEvents, m.downloadPending, m.downloadDirty = false, 0, false
 	m.held, m.heldSize = nil, 0
 	m.activity = m.now()
 	m.agentLeft = m.activity
@@ -666,10 +694,10 @@ func (m *cdpMux) leave(a *agentConn) {
 	// Written in order before the next agent may send anything; their
 	// answers are not needed.
 	for _, s := range sessions {
-		m.send("Target.detachFromTarget", map[string]string{"sessionId": s})
+		m.send("Target.detachFromTarget", map[string]string{"sessionId": s}, false)
 	}
-	m.send("Target.setAutoAttach", map[string]any{"autoAttach": false, "waitForDebuggerOnStart": false, "flatten": true})
-	m.send("Target.setDiscoverTargets", map[string]any{"discover": false})
+	m.send("Target.setAutoAttach", map[string]any{"autoAttach": false, "waitForDebuggerOnStart": false, "flatten": true}, false)
+	m.send("Target.setDiscoverTargets", map[string]any{"discover": false}, false)
 	m.resetDownloadBehavior()
 	m.mu.Lock()
 	m.cleaning = nil
@@ -679,7 +707,7 @@ func (m *cdpMux) leave(a *agentConn) {
 }
 
 func (m *cdpMux) resetDownloadBehavior() {
-	m.send("Browser.setDownloadBehavior", map[string]any{"behavior": "default", "eventsEnabled": false})
+	m.send("Browser.setDownloadBehavior", map[string]any{"behavior": "default", "eventsEnabled": false}, true)
 }
 
 // setControl gives the browser to the person or back to the agent. Giving
@@ -694,9 +722,9 @@ func (m *cdpMux) setControl(person bool) {
 		return
 	}
 	m.person = person
-	resetDownloads := person && m.downloadEvents
-	if resetDownloads {
-		m.downloadEvents = false
+	resetDownloads := person && m.downloadDirty
+	if person {
+		m.downloadEvents, m.downloadPending, m.downloadDirty = false, 0, false
 	}
 	m.activity = m.now()
 	m.looked = m.activity

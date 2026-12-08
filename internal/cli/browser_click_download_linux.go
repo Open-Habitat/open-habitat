@@ -3,6 +3,8 @@
 package cli
 
 import (
+	"bytes"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,8 +16,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	"golang.org/x/sys/unix"
 )
 
 const browserDownloadLimit = 64 << 20
@@ -142,26 +142,46 @@ func (d *browserClickDownload) publish(dir, name string, result map[string]any) 
 	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
 		return err
 	}
-	if err := file.Chmod(0600); err != nil {
-		return err
-	}
+	size := info.Size()
 	if name != src {
-		// Keep the completed browser file recoverable if the name was taken
-		// while the click was in flight. Never overwrite another writer's file.
-		folder, err := root.Open(".")
+		// Read from the inspected descriptor. Moving or removing Chrome's
+		// pathname could affect a different file if it was replaced meanwhile.
+		size, err = publishBrowserDownloadCopy(root, dir, name, io.MultiReader(bytes.NewReader(prefix[:n]), file))
 		if err != nil {
-			return err
-		}
-		defer folder.Close()
-		fd := int(folder.Fd())
-		if err := unix.Renameat2(fd, src, fd, name, unix.RENAME_NOREPLACE); err != nil {
-			if errors.Is(err, os.ErrExist) {
-				return browserOutputExists(dir, name)
-			}
 			return err
 		}
 	}
 	result["path"], result["file_name"], result["target_folder"] = filepath.Join(dir, name), name, dir
-	result["bytes"], result["mime_type"] = info.Size(), http.DetectContentType(prefix[:n])
+	result["bytes"], result["mime_type"] = size, http.DetectContentType(prefix[:n])
 	return nil
+}
+
+func publishBrowserDownloadCopy(root *os.Root, dir, name string, source io.Reader) (int64, error) {
+	stage := ".browser-download-" + rand.Text()
+	if err := root.Mkdir(stage, 0700); err != nil {
+		return 0, err
+	}
+	defer root.Remove(stage)
+	staged := filepath.Join(stage, "download")
+	out, err := root.OpenFile(staged, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return 0, err
+	}
+	defer root.Remove(staged)
+	size, copyErr := io.Copy(out, io.LimitReader(source, browserDownloadLimit+1))
+	if err := errors.Join(copyErr, out.Close()); err != nil {
+		return 0, err
+	}
+	if size > browserDownloadLimit {
+		return 0, browserActionRefused("download exceeds 64 MiB limit; Chrome already completed it under its native name")
+	}
+	// Link publishes the complete copy atomically and refuses any existing
+	// directory entry, even one that appeared while the download was running.
+	if err := root.Link(staged, name); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return 0, browserOutputExists(dir, name)
+		}
+		return 0, err
+	}
+	return size, nil
 }

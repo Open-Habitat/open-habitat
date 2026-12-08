@@ -457,7 +457,7 @@ func TestBrowserActionsNative(t *testing.T) {
 		if got := run(browserAction{verb: "eval", tab: tab, value: "window.shadowClicks"})["value"]; got != float64(1) {
 			t.Fatal(got)
 		}
-		for _, tc := range []struct{ name, want string }{{"captured.pdf", "captured.pdf"}, {"", "generated.pdf"}} {
+		for _, tc := range []struct{ name, want string }{{"", "generated.pdf"}, {"captured.pdf", "captured.pdf"}} {
 			got := run(browserAction{verb: "click", tab: tab, text: "Generate receipt", expectDownload: true, name: tc.name})
 			path := filepath.Join(st.Downloads, tc.want)
 			if got["path"] != path || got["bytes"] != float64(len(pdf)) || got["mime_type"] != "application/pdf" {
@@ -491,7 +491,7 @@ func TestBrowserActionsNative(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, entry := range entries {
-			if entry.Name() != "receipt.pdf" && entry.Name() != "captured.pdf" && entry.Name() != "generated.pdf" && !strings.HasSuffix(entry.Name(), ".png") {
+			if entry.Name() != "receipt.pdf" && entry.Name() != "captured.pdf" && entry.Name() != "generated.pdf" && entry.Name() != "generated (1).pdf" && !strings.HasSuffix(entry.Name(), ".png") {
 				t.Fatalf("unexpected artifact: %s", entry.Name())
 			}
 		}
