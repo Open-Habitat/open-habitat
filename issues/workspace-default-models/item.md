@@ -8,7 +8,7 @@ priority: high
 provenance: chat
 source_ref: chat:conductor-0812/workspace-default-models
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Default model per workspace, carried into workers

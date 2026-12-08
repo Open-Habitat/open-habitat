@@ -1,0 +1,119 @@
+/* Workspace default model, round 1. Review chrome (rq-) as in the recent
+   rounds; the round's own surfaces (wd-): the Malli tile, the composer box,
+   the worker list and the storage card. Everything else is production
+   classes and tokens. */
+
+html:has(.wd-review), body:has(.wd-review) {
+  height: auto !important; overflow: visible !important; overscroll-behavior: auto !important;
+}
+html, body { margin: 0; background: var(--ah-bg); }
+.rq-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 60;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
+  padding: 8px 16px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.4 var(--ah-font, system-ui);
+}
+.rq-bar strong { font-weight: 600; }
+.rq-bar select { font: inherit; max-width: 100%; }
+.rq-state { color: var(--ah-ink-2); }
+.rq-lines { flex-basis: 100%; margin: 0; padding-left: 0; list-style: none; color: var(--ah-ink-2); font-size: 12px; }
+.rq-lines li[aria-current] { color: var(--ah-ink); font-weight: 600; }
+.rq-recommend { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--ah-accent-ink); }
+@media (max-width: 700px) {
+  .rq-bar { padding: 6px 10px; gap: 2px 10px; }
+  .rq-bar > strong, .rq-recommend, .rq-state { display: none; }
+  .rq-lines { font-size: 11px; line-height: 1.3; }
+  .rq-lines li:not([aria-current]) { display: none; }
+}
+.rq-toast {
+  position: fixed; z-index: 90; left: 50%; bottom: 72px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+
+/* ---------- Layout ---------- */
+.wd-review { color: var(--ah-ink); font-family: var(--ah-font, system-ui); }
+.wd-stage {
+  max-width: 1080px; margin: 0 auto;
+  padding: calc(var(--review-h, 0px) + var(--ah-s4)) var(--ah-s5) 96px;
+  display: grid; gap: var(--ah-s6); min-width: 0;
+}
+@media (max-width: 700px) { .wd-stage { padding-inline: var(--ah-s3); gap: var(--ah-s5); } }
+.wd-wsbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ah-s2) var(--ah-s3); }
+/* Production Settings rows stack through this container (Settings.css). */
+.wd-sec { display: grid; gap: var(--ah-s3); min-width: 0; container: settings-main / inline-size; }
+.wd-sec h2 { margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: var(--ah-s2); flex-wrap: wrap; }
+.wd-num {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--ah-accent-soft); color: var(--ah-accent-ink); font-size: 12px;
+}
+.wd-lead, .wd-sub { margin: 0; color: var(--ah-ink-2); font-size: 13.5px; line-height: 1.5; max-width: 72ch; }
+.wd-sub { margin-top: var(--ah-s2); }
+.wd-muted { color: var(--ah-ink-2); font-size: 12.5px; }
+.wd-kicker { margin: 0; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--ah-ink-2); }
+.wd-review code { font-family: var(--ah-mono); font-size: .92em; overflow-wrap: anywhere; }
+.wd-row-note { margin: 0; padding: var(--ah-s2) var(--ah-s4); color: var(--ah-ink-2); font-size: 12.5px; }
+
+/* ---------- Malli tile (beside Ääni) ---------- */
+.wd-tile-box {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  font-size: 14px; font-weight: 600; line-height: 1.2; padding-inline: 2px;
+}
+.wd-tile .ws-value-suffix[data-pending] { color: var(--ah-err); }
+.wd-popover { max-width: min(440px, calc(100vw - 16px)); }
+.wd-dialog { display: grid; gap: var(--ah-s2); padding: var(--ah-s3); max-height: min(78vh, 680px); overflow: auto; }
+.wd-pop-head, .wd-pop-line { margin: 0; font-size: 13px; line-height: 1.45; }
+.wd-pop-line { color: var(--ah-ink-2); }
+.wd-pop-actions { display: flex; flex-wrap: wrap; gap: var(--ah-s2); align-items: center; }
+
+/* ---------- Settings › Tekoäly per-workspace rows ---------- */
+.wd-wsrow { position: relative; }
+.wd-wsrow .s-lbl strong { font-family: var(--ah-mono); font-weight: 500; }
+.wd-reset { margin: 0 var(--ah-s4) var(--ah-s2); }
+
+/* ---------- Repository change waiting for a commit ---------- */
+.wd-pending { display: grid; gap: var(--ah-s2); border-color: var(--ah-err-line); }
+.wd-pending p { margin: 0; font-size: 13px; line-height: 1.5; }
+.wd-diff { margin: 0; padding: var(--ah-s2) var(--ah-s3); background: var(--ah-surface-2); border-radius: var(--ah-r-sm); font: 12px/1.5 var(--ah-mono); overflow-x: auto; white-space: pre; }
+.wd-del { color: var(--ah-syntax-deletion); }
+.wd-add { color: var(--ah-ok); }
+
+/* ---------- New conversation ---------- */
+.wd-composer { display: grid; gap: var(--ah-s3); max-width: 640px; }
+.wd-input { padding: var(--ah-s3); border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); color: var(--ah-ink-2); font-size: 14px; }
+.wd-crow { display: flex; justify-content: flex-end; align-items: center; gap: var(--ah-s2); flex-wrap: wrap; }
+.wd-picker { border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); padding: var(--ah-s3); display: grid; gap: var(--ah-s2); min-width: 0; }
+.wd-why {
+  margin: 0; display: flex; gap: var(--ah-s2); align-items: flex-start; padding: var(--ah-s2) var(--ah-s3);
+  border-radius: var(--ah-r-sm); background: var(--ah-surface-2); font-size: 13px; line-height: 1.45;
+}
+.wd-why svg { flex: none; margin-top: 2px; }
+.wd-chooser { min-width: 0; }
+.wd-also { display: flex; gap: var(--ah-s2); align-items: flex-start; font-size: 13px; line-height: 1.4; margin-top: var(--ah-s2); }
+.wd-also input { margin-top: 2px; flex: none; }
+
+/* ---------- Workers ---------- */
+.wd-wgrid { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: var(--ah-s4); align-items: start; }
+@media (max-width: 820px) { .wd-wgrid { grid-template-columns: minmax(0, 1fr); } }
+.wd-rules { display: grid; gap: var(--ah-s2); }
+.wd-rules ol { margin: 0; padding-left: 1.3em; font-size: 13px; line-height: 1.5; color: var(--ah-ink-2); }
+.wd-rules li[aria-current] { color: var(--ah-ink); font-weight: 600; }
+.wd-rules li[aria-current]::marker { color: var(--ah-accent-ink); }
+.wd-profline { margin: 0; }
+.wd-preview { margin: 0; font-size: 13px; line-height: 1.45; }
+.wd-workers { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ah-s2); min-width: 0; }
+.wd-worker { border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-surface); padding: var(--ah-s2) var(--ah-s3); display: grid; gap: 4px; min-width: 0; }
+.wd-wmain { display: flex; align-items: center; gap: var(--ah-s2); flex-wrap: wrap; min-width: 0; }
+.wd-wkind { font-size: 11px; padding: 1px 6px; border-radius: 99px; background: var(--ah-surface-2); color: var(--ah-ink-2); }
+.wd-wname { font-weight: 600; font-size: 14px; flex: 1 1 12em; min-width: 0; }
+.wd-wfacts { font-size: 12px; color: var(--ah-ink-2); }
+.wd-wwhy { margin: 0; font-size: 12.5px; color: var(--ah-ink); }
+.wd-worker[data-source="parent"] .wd-wwhy { color: var(--ah-accent-ink); }
+
+/* ---------- Storage ---------- */
+.wd-stored .s-row { align-items: start; grid-template-columns: minmax(120px, 180px) minmax(0, 1fr); }
+.wd-stored-v { font-size: 13px; line-height: 1.5; min-width: 0; }
+.wd-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--ah-s3); }
+.wd-files figure { margin: 0; min-width: 0; }
+.wd-files figcaption { font-size: 12px; color: var(--ah-ink-2); margin-bottom: 4px; }
+.wd-files pre { margin: 0; padding: var(--ah-s2) var(--ah-s3); background: var(--ah-surface-2); border-radius: var(--ah-r-sm); font: 12px/1.5 var(--ah-mono); overflow-x: auto; }
