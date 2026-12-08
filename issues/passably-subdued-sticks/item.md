@@ -1,6 +1,6 @@
 ---
 created: 2026-11-27
-updated: 2026-11-27
+updated: 2026-12-08
 type: feature
 status: open
 priority: normal
@@ -61,3 +61,8 @@ proof with real accounts (operator applications, two client administrators,
 guest invitations) and `docs/operations.md`; it needs real people and stays
 `pending` until Jari arranges them.
 
+## Comments
+
+### 2026-12-08T14:46:57Z · @jari
+
+(via conductor) A team member reports having run exactly direction B in practice: the operator's own organisation's multi-tenant application, approved in other organisations. Use that setup as the candidate for the real-account member/guest acceptance (m365-tenants-guest-mailbox-probe, m365-tenants-connection-identity); details of the installation and accounts to be obtained from them.
