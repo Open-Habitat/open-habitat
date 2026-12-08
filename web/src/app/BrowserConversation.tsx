@@ -2765,6 +2765,15 @@ function BrowserConversationContent({
             : waitingForPi && current?.state === "starting" && !statusStale
               ? () => void held.cancel()
               : undefined,
+          // Refreshing status suspends host actions, not the controls' place
+          // in the composer. Pending sends can invalidate status in bursts.
+          recheckingStop: statusStale
+            ? (current?.run_active ?? current?.state === "accepted")
+              ? "agent"
+              : waitingForPi && current?.state === "starting"
+                ? "unsent"
+                : undefined
+            : undefined,
         };
   // Creation, loading and the opened conversation are one view: the frame,
   // the top bar and the composer stay the same elements through them, so
@@ -2987,6 +2996,7 @@ function BrowserConversationContent({
               rename={
                 id && csrf
                   ? {
+                      keepVisible: controlled && statusStale,
                       availability:
                         !controlled || statusStale || serverUnavailable
                           ? {

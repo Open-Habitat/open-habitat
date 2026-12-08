@@ -564,6 +564,7 @@ export function Composer({
   onModeChange,
   onInterrupt,
   onStopWaiting,
+  recheckingStop,
   stopState,
   onRestoreQueue,
   restoreAvailability = enabled,
@@ -614,6 +615,8 @@ export function Composer({
   stopState?: "pending" | "uncertain" | "rejected";
   /** Messages wait for Pi to start: Stop takes them back before Pi runs. */
   onStopWaiting?: () => void;
+  /** Keep the host Stop control in place while its status is rechecked. */
+  recheckingStop?: "agent" | "unsent";
   /** Takes Pi's queued messages back into the field. */
   onRestoreQueue?: () => void;
   restoreAvailability?: Availability;
@@ -1300,21 +1303,30 @@ export function Composer({
   };
 
   // ---- what Stop stops, what Send does ----
-  const stopTarget: { label: string; tip: string; run: () => void } | null =
-    working && onInterrupt
+  const stopTarget: {
+    kind: "agent" | "command" | "unsent";
+    label: string;
+    tip: string;
+    run?: () => void;
+  } | null =
+    working &&
+    (onInterrupt || (recheckingStop === "agent" && !(running && shell)))
       ? {
+          kind: "agent",
           label: t.stopAgent,
           tip: t.stopAgentTip,
           run: onInterrupt,
         }
       : running && shell
         ? {
+            kind: "command",
             label: t.stopCommand(running.command),
             tip: t.stopCommandTip(running.command),
             run: shell.onStop,
           }
-        : onStopWaiting && !working
+        : !working && (onStopWaiting || recheckingStop === "unsent")
           ? {
+              kind: "unsent",
               label: t.stopUnsent,
               tip: t.stopUnsent,
               run: onStopWaiting,
@@ -1493,7 +1505,7 @@ export function Composer({
       }
     }
     // Esc with nothing open stops what Stop stops, as Esc does in Pi's TUI.
-    if (e.key === "Escape" && !e.defaultPrevented && stopTarget) {
+    if (e.key === "Escape" && !e.defaultPrevented && stopTarget?.run) {
       e.preventDefault();
       if (stopping !== "pending" && stopping !== "uncertain") stopTarget.run();
       return;
@@ -1911,18 +1923,15 @@ export function Composer({
   const rowStop = stopTarget ? (
     <TooltipButton
       data-testid="composer-stop"
-      data-stop-target={
-        working && onInterrupt
-          ? "agent"
-          : running && shell
-            ? "command"
-            : "unsent"
-      }
+      data-stop-target={stopTarget.kind}
       type="button"
       className="ah-crow-stop"
       aria-label={stopTarget.label}
       aria-busy={agentStopping || undefined}
       title={stopTarget.tip}
+      // TooltipButton replaces its trigger for native disabled buttons.
+      // A recheck keeps this trigger mounted and has no click or key action.
+      aria-disabled={!stopTarget.run || undefined}
       disabled={stopping === "pending" || stopping === "uncertain"}
       onClick={stopTarget.run}
     >

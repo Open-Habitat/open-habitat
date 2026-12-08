@@ -626,6 +626,8 @@ export interface AgentNavModel {
  * name and rejects when that is not known. */
 export interface ConversationRename {
   availability?: Availability;
+  /** Keep the title button mounted while its availability is rechecked. */
+  keepVisible?: boolean;
   onSave: (name: string) => Promise<void>;
 }
 /** The rail rows' rename: why a row cannot be renamed now ("" when it can)
@@ -2254,13 +2256,14 @@ export function AgentHeader({
             />
           ) : (
             <h1 data-testid="workspace-title" title={shownTitle}>
-              {canRename ? (
+              {canRename || (rename?.keepVisible && !naming) ? (
                 <button
                   type="button"
                   className="ah-title-rename"
                   data-testid="conversation-rename"
-                  title={t.rename}
-                  onClick={() => setEditing(true)}
+                  title={renameReason || t.rename}
+                  aria-disabled={!canRename || undefined}
+                  onClick={canRename ? () => setEditing(true) : undefined}
                 >
                   {shownTitle}
                 </button>
