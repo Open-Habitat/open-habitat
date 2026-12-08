@@ -8,7 +8,7 @@ provenance: other
 provenance_detail: Maintainer product decision
 source_ref: maintainer:local-sign-in/github-code-host-after-setup
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Connect GitHub as a code host after local sign-in
@@ -22,7 +22,9 @@ A person who skipped GitHub during server setup must be able to connect it later
 [Production proposal](proposal.md) recommends daemon-owned GitHub CLI authorization
 for local users, leaving Habitat login and existing GitHub-sign-in sites unchanged.
 The decision below approves the native direction for preparation; implementation
-and live acceptance remain pending.
+awaits the maintainer’s go. The next implementation action is the first slice
+below. The [live acceptance attempt](live-acceptance.md) did not pass; retry
+with a tester ready to complete device consent before enabling the connector.
 
 ## Decisions
 
