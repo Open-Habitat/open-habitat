@@ -16,7 +16,7 @@
 
 ## December 8 retry
 
-The installed Ubuntu amd64 package matched the `gh` lock (`2.45.0-1ubuntu0.3`). In a disposable home with no inherited token or keyring session, the native CLI issued a new device code. This retry used a terminal and the worker's Unix UID, not the daemon or a second UID. The code was handed off privately as soon as it appeared. The login ended without writing a local credential. The handoff remained open after the code expired, so no replacement code could be sent while that question was pending.
+The installed Ubuntu amd64 package matched the `gh` lock (`2.45.0-1ubuntu0.3`). In a disposable home with no inherited token or keyring session, the native CLI issued a new device code. This retry used a terminal and the worker's Unix UID, not the daemon or a second UID. The code was handed off privately as soon as it appeared. The login ended without writing a local credential. The handoff remained open after the code expired, so no replacement code could be sent while that question was pending. No answer arrived before the handoff deadline, so the retry took its abort default.
 
 Account and scope readback, storage and second-UID checks, live private-repository lookup, list and clone, browser grant comparison, and post-logout checks were not run. No denied fixture was provisioned. The disposable home was deleted; there was no stored login to log out. No remote revocation was attempted. GitHub-side grant and token state were not observed; if a later retry issues a token, local logout and home deletion are the agreed cleanup, and the residual server-side token is accepted.
 
