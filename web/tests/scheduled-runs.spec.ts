@@ -23,6 +23,7 @@ const schedule = {
   on: ["mon"],
   time: "06:00",
   zone: "Europe/Helsinki",
+  model: "openai-codex/schedule-fixture",
 };
 
 async function signIn(page: Page, on = true) {
@@ -105,6 +106,9 @@ test("@scheduled-runs the place counts a new schedule, and the person pauses, re
   await expect(page).toHaveURL(/\/schedules/);
   const detail = page.getByTestId("schedule-detail");
   await expect(detail).toHaveAttribute("data-schedule", id);
+  await expect(
+    page.getByTestId(`schedule-open-${id}`).getByTestId("schedule-model"),
+  ).toHaveText(schedule.model);
   // The cadence in words and the prompt as the Ajastin's message.
   await expect(page.getByTestId("schedule-when")).toContainText(
     "Joka maanantai klo 6.00",
@@ -155,6 +159,7 @@ test("@scheduled-runs the place counts a new schedule, and the person pauses, re
   await page.getByTestId("schedule-pane-runs").locator("summary").click();
   const run = page.getByTestId("schedule-run-1");
   await expect(run).toBeVisible();
+  await expect(run.getByTestId("schedule-run-model")).toHaveCount(0);
   await expect(page.getByTestId("schedule-pane-runs")).toContainText("1 ajo");
   await run.click();
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)|\/agents\/pi:/);

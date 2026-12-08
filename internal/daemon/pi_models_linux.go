@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -51,6 +52,28 @@ type piModelsResponse struct {
 	Models          []piModel `json:"models"`
 	// The recap's automatic model per provider (background-model.mjs).
 	BackgroundModels map[string]string `json:"background_models,omitempty"`
+}
+
+// conversationModelAvailable checks the same native catalog for one-off and
+// scheduled conversations, without changing the account's default.
+func (c *ConversationController) conversationModelAvailable(ctx context.Context, provider, id, thinking string) (bool, error) {
+	if c.fixture {
+		return true, nil
+	}
+	if c.runtime == nil {
+		return false, errors.New("native Pi runtime unavailable")
+	}
+	device := &PiDevice{Home: c.home, Node: c.runtime.Node, Entry: c.runtime.Entry, Manifest: c.runtime.Manifest, TrustedRuntime: true}
+	catalog, err := device.catalog(ctx, "")
+	if err != nil || catalog.CatalogStatus == "unavailable" {
+		return false, err
+	}
+	for _, model := range catalog.Models {
+		if model.Provider == provider && model.ID == id && (thinking == "" || slices.Contains(model.ThinkingLevels, thinking)) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // Models are Pi's catalog and default, never a host-owned preference.

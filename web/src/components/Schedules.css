@@ -308,6 +308,9 @@ button.sc-run:focus-visible {
   color: var(--ah-ink-2);
   overflow-wrap: anywhere;
 }
+.sc-run-model {
+  display: block;
+}
 .sc-runs li[data-state="asks"] :is(.sc-run-icon, .sc-run-state) {
   color: var(--ah-accent-ink);
 }

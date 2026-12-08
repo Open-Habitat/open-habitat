@@ -279,6 +279,11 @@ function ListRow({
           <code>{workspace}</code>
         </span>
         <span className="sc-row-meta">
+          <code data-testid="schedule-model" title={s.model}>
+            {s.model ?? t.defaultModel}
+          </code>
+        </span>
+        <span className="sc-row-meta">
           {s.state === "active" && s.next_run_at && enabled
             ? `${t.nextRun} ${fullTime(s.next_run_at)}`
             : noRunsText(s, enabled)}
@@ -603,6 +608,9 @@ function RunsPane({
       ) : null}
       <ol className="sc-runs" data-testid="schedule-run-list">
         {runs.map((r, i) => {
+          const showModel =
+            r.model !== undefined && r.model !== (s.model ?? "");
+          const modelId = `sc-run-model-${s.id}-${r.n}`;
           const what: ReactNode =
             r.state === "skipped"
               ? `${r.reason ? t.reason[r.reason] : t.state.skipped}; ${r.catch_up_run ? t.catchUp(r.catch_up_run) : t.noConversation}`
@@ -623,7 +631,18 @@ function RunsPane({
                 {clockOf(r.started_at ?? r.due_at)}
               </span>
               <span className="sc-run-state">{runStateLabel(r)}</span>
-              <span className="sc-run-what">{what}</span>
+              <span className="sc-run-what">
+                {what}
+                {showModel ? (
+                  <code
+                    className="sc-run-model"
+                    id={modelId}
+                    data-testid="schedule-run-model"
+                  >
+                    {r.model || t.defaultModel}
+                  </code>
+                ) : null}
+              </span>
             </>
           );
           return (
@@ -634,6 +653,7 @@ function RunsPane({
                   type="button"
                   className="sc-run"
                   data-testid={`schedule-run-${r.n}`}
+                  aria-describedby={showModel ? modelId : undefined}
                   aria-label={t.openRun(
                     r.n ? t.runName(r.n) : t.state.skipped,
                     fullTime(r.started_at ?? r.due_at),

@@ -98,6 +98,9 @@ type scheduleRun struct {
 	State   string `json:"state"`
 	Reason  string `json:"reason,omitempty"`
 	AgentID string `json:"agent_id,omitempty"`
+	// Model snapshots the launch setting: empty means native default, nil
+	// means unrecorded (older or skipped runs).
+	Model *string `json:"model,omitempty"`
 	// Trigger: schedule (its time came), person (Aja nyt) or agent.
 	Trigger string `json:"trigger,omitempty"`
 	// CatchUp names the late run that was made instead of a skipped one.
@@ -284,6 +287,9 @@ func parseStamp(s string) time.Time {
 
 func (r scheduleRun) valid() bool {
 	if !validStamp(r.DueAt) || r.N < 0 || r.CatchUp < 0 {
+		return false
+	}
+	if r.Model != nil && (*r.Model != "" && !scheduleModel.MatchString(*r.Model) || r.State == "skipped") {
 		return false
 	}
 	for _, s := range []string{r.StartedAt, r.EndedAt} {
@@ -538,6 +544,9 @@ func runView(r scheduleRun) map[string]any {
 	}
 	if r.CatchUp > 0 {
 		v["catch_up_run"] = r.CatchUp
+	}
+	if r.Model != nil {
+		v["model"] = *r.Model
 	}
 	if r.StartedAt != "" {
 		if late := parseStamp(r.StartedAt).Sub(parseStamp(r.DueAt)); late > scheduleLate {

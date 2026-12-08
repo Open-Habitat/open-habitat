@@ -416,7 +416,8 @@ func TestScheduleRunStartsConversation(t *testing.T) {
 	id := h.create(c)
 	h.converse(c, id, "Tee viikkokooste", heldA)
 	cur := h.current(c, id)
-	code, out := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Viikkokooste", map[string]any{"notify": "attention"}))
+	const model = "openai-codex/schedule-fixture"
+	code, out := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Viikkokooste", map[string]any{"notify": "attention", "model": model}))
 	if code != 200 {
 		t.Fatalf("create: %d %v", code, out)
 	}
@@ -427,7 +428,7 @@ func TestScheduleRunStartsConversation(t *testing.T) {
 	}
 	run := reply["run"].(map[string]any)
 	agentID, _ := run["agent_id"].(string)
-	if run["state"] != "running" || !strings.HasPrefix(agentID, "pi:") {
+	if run["state"] != "running" || run["model"] != model || !strings.HasPrefix(agentID, "pi:") {
 		t.Fatalf("run %v", run)
 	}
 	var prompt string
@@ -462,6 +463,15 @@ func TestScheduleRunStartsConversation(t *testing.T) {
 		s := c.sessions[strings.TrimPrefix(agentID, "pi:")]
 		return s != nil && s.rpc != nil && s.rpc.processGeneration != "" && s.state != "starting"
 	})
+	c.mu.Lock()
+	choice := c.sessions[strings.TrimPrefix(agentID, "pi:")].startupChoice
+	c.mu.Unlock()
+	if choice == nil || choice.Provider+"/"+choice.Model != model {
+		t.Fatalf("Pi started with %+v, want %s", choice, model)
+	}
+	if code, out := h.agentSchedule(c, "PATCH", "/"+schID, "", `{"model":""}`); code != 200 || out["schedule"].(map[string]any)["model"] != nil {
+		t.Fatalf("reset model: %d %v", code, out)
+	}
 	r := httptest.NewRequest("GET", "http://unix"+AgentScheduleRunsPath+"?"+h.current(c, strings.TrimPrefix(agentID, "pi:")), nil)
 	w := httptest.NewRecorder()
 	c.agentScheduleRuns(w, r)
@@ -469,6 +479,9 @@ func TestScheduleRunStartsConversation(t *testing.T) {
 	_ = json.Unmarshal(w.Body.Bytes(), &runs)
 	if w.Code != 200 || runs["schedule_id"] != schID || len(runs["runs"].([]any)) != 1 {
 		t.Fatalf("runs --current: %d %s", w.Code, w.Body.String())
+	}
+	if historical := runs["runs"].([]any)[0].(map[string]any)["model"]; historical != model {
+		t.Fatalf("reset rewrote historical model to %v", historical)
 	}
 	// Printed envelopes are tool output, never evidence of a change.
 	result, _ := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{"result": out}})

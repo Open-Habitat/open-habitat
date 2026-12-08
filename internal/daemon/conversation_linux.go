@@ -727,23 +727,13 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 	// Stay below the gateway's sixty-second finite-request ceiling.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
 	// Validate against this person's native catalog without changing their default.
-	if body.Model != "" && !c.fixture {
-		device := &PiDevice{Home: c.home, Node: c.runtime.Node, Entry: c.runtime.Entry, Manifest: c.runtime.Manifest, TrustedRuntime: true}
-		catalog, err := device.catalog(r.Context(), "")
-		chosen := false
-		if err == nil && catalog.CatalogStatus != "unavailable" {
-			for _, model := range catalog.Models {
-				if model.ID == body.Model && model.Provider == body.Provider {
-					chosen = body.Thinking == ""
-					for _, level := range model.ThinkingLevels {
-						if level == body.Thinking {
-							chosen = true
-						}
-					}
-				}
-			}
+	if body.Model != "" {
+		available, err := c.conversationModelAvailable(r.Context(), body.Provider, body.Model, body.Thinking)
+		if err != nil {
+			snapshotError(w, 503, "native_source_unavailable")
+			return
 		}
-		if !chosen {
+		if !available {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}

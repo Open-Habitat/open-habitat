@@ -128,7 +128,9 @@ for line in sys.stdin:
     if r["type"]=="get_state":
         p=os.path.join(home,"start-delay")
         if os.path.exists(p): time.sleep(float(open(p).read()))
-        out(dict(type="response",id=r["id"],command="get_state",success=True,data=dict(model=dict(provider="openai-codex",id="fake"),thinkingLevel="off")))
+        provider=args[args.index("--provider")+1] if "--provider" in args else "openai-codex"
+        model=args[args.index("--model")+1] if "--model" in args else "fake"
+        out(dict(type="response",id=r["id"],command="get_state",success=True,data=dict(model=dict(provider=provider,id=model),thinkingLevel="off")))
     elif r["type"]=="prompt":
         if os.path.exists(os.path.join(home,"prompt-reject")):
             out(dict(type="response",id=r["id"],command="prompt",success=False)); continue

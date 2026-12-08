@@ -14,6 +14,8 @@ import { readJSON } from "./readJSON";
 
 export type RunState = "running" | "done" | "asks" | "failed" | "skipped";
 export type ScheduleRun = {
+  /** Launch choice: empty for native default, absent for unrecorded runs. */
+  model?: string;
   n?: number;
   due_at: string;
   started_at?: string;

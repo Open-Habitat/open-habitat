@@ -68,7 +68,7 @@ func (c *ConversationController) workspaceUsable(id string) bool {
 // verified current launch q. A repeat with the same idempotency key returns
 // the stored schedule (replayed) when it is the same and is refused when
 // it is not.
-func (c *ConversationController) createSchedule(q agentConversationQuery, in scheduleInput) (map[string]any, int, string) {
+func (c *ConversationController) createSchedule(ctx context.Context, q agentConversationQuery, in scheduleInput) (map[string]any, int, string) {
 	ok, reason, limit := c.scheduleGate()
 	if !ok {
 		return nil, 409, reason
@@ -97,12 +97,10 @@ func (c *ConversationController) createSchedule(q agentConversationQuery, in sch
 	if !s.valid() {
 		return nil, 400, "invalid_arguments"
 	}
-	if s.Model != "" && !piConversationProvider(strings.SplitN(s.Model, "/", 2)[0]) {
-		return nil, 400, "model_unavailable"
-	}
 	if !c.workspaceUsable(s.WorkspaceID) {
 		return nil, 404, "workspace_not_found"
 	}
+	modelStatus, modelCode := c.scheduleModelProblem(ctx, s.Model)
 	var made schedule
 	replayed := false
 	status, code := 0, ""
@@ -118,6 +116,10 @@ func (c *ConversationController) createSchedule(q agentConversationQuery, in sch
 					return false, nil
 				}
 			}
+		}
+		if modelStatus != 0 {
+			status, code = modelStatus, modelCode
+			return false, nil
 		}
 		if activeSchedules(*value) >= limit || len(value.Schedules) >= maxStoredSchedules {
 			status, code = 409, "schedule_limit_reached"
@@ -149,7 +151,7 @@ func (c *ConversationController) createSchedule(q agentConversationQuery, in sch
 // updateSchedule changes a schedule for an agent: any of the person's
 // agents may change any of the person's schedules, and the change records
 // which conversation made it (agentID, empty outside a conversation).
-func (c *ConversationController) updateSchedule(agentID, id string, in scheduleInput) (map[string]any, int, string) {
+func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id string, in scheduleInput) (map[string]any, int, string) {
 	if in.IdempotencyKey != "" {
 		return nil, 400, "invalid_arguments"
 	}
@@ -158,8 +160,10 @@ func (c *ConversationController) updateSchedule(agentID, id string, in scheduleI
 	if in.WorkspaceID != nil && !c.workspaceUsable(*in.WorkspaceID) {
 		return nil, 404, "workspace_not_found"
 	}
-	if in.Model != nil && *in.Model != "" && (!scheduleModel.MatchString(*in.Model) || !piConversationProvider(strings.SplitN(*in.Model, "/", 2)[0])) {
-		return nil, 400, "model_unavailable"
+	if in.Model != nil {
+		if status, code := c.scheduleModelProblem(ctx, *in.Model); status != 0 {
+			return nil, status, code
+		}
 	}
 	var out schedule
 	action := "updated"
@@ -255,6 +259,24 @@ func (c *ConversationController) updateSchedule(agentID, id string, in scheduleI
 	diagnostic.New(os.Stderr, "daemon").Info("schedule", "outcome", action, "agent_id", agentID, "schedule_id", id)
 	c.scheduleChanged()
 	return map[string]any{"schema_version": 1, "kind": "schedule_changed", "action": action, "schedule": scheduleView(out)}, 0, ""
+}
+
+func (c *ConversationController) scheduleModelProblem(ctx context.Context, model string) (int, string) {
+	if model == "" {
+		return 0, ""
+	}
+	provider, id, _ := strings.Cut(model, "/")
+	if !scheduleModel.MatchString(model) || !piConversationProvider(provider) {
+		return 400, "model_unavailable"
+	}
+	available, err := c.conversationModelAvailable(ctx, provider, id, "")
+	if err != nil {
+		return 503, "native_source_unavailable"
+	}
+	if !available {
+		return 400, "model_unavailable"
+	}
+	return 0, ""
 }
 
 // deleteSchedule removes a schedule; its runs stay as ordinary
@@ -513,7 +535,7 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 				previous = &p
 			}
 			s.RunCount++
-			run := scheduleRun{N: s.RunCount, DueAt: stamp(last), StartedAt: stamp(now), State: "running", Trigger: "schedule"}
+			run := scheduleRun{N: s.RunCount, DueAt: stamp(last), StartedAt: stamp(now), State: "running", Trigger: "schedule", Model: new(s.Model)}
 			s.Runs = append(s.Runs, run)
 			plans = append(plans, plannedRun{schedule: *s, run: run, previous: previous})
 			c.starting(true, runKey(s.ID, run.N))
@@ -574,7 +596,7 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 			}
 			s.RunCount++
 			s.New = s.New && trigger != "person"
-			run := scheduleRun{N: s.RunCount, DueAt: stamp(now), StartedAt: stamp(now), State: "running", Trigger: trigger}
+			run := scheduleRun{N: s.RunCount, DueAt: stamp(now), StartedAt: stamp(now), State: "running", Trigger: trigger, Model: new(s.Model)}
 			s.Runs = append(s.Runs, run)
 			plan = &plannedRun{schedule: *s, run: run, previous: previous}
 			c.starting(true, runKey(s.ID, run.N))
@@ -663,14 +685,14 @@ func (c *ConversationController) startRun(ctx context.Context, s schedule, run s
 		return "", "workspace_missing"
 	}
 	body := map[string]any{"workspace_id": s.WorkspaceID, "name": c.runTitle(s, parseStamp(run.DueAt))}
-	if s.Model != "" {
-		parts := strings.SplitN(s.Model, "/", 2)
-		body["provider"], body["model"] = parts[0], parts[1]
+	if run.Model != nil && *run.Model != "" {
+		provider, id, _ := strings.Cut(*run.Model, "/")
+		body["provider"], body["model"] = provider, id
 	}
 	status, reply := c.internalCall(ctx, c.create, body)
 	if status != 200 {
 		switch {
-		case status == 400 && s.Model != "":
+		case status == 400 && run.Model != nil && *run.Model != "":
 			return "", "model_unavailable"
 		case status == 404:
 			return "", "workspace_missing"
@@ -942,7 +964,7 @@ func (c *ConversationController) agentSchedules(w http.ResponseWriter, r *http.R
 			return
 		}
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
-		reply, status, code = c.createSchedule(q, in)
+		reply, status, code = c.createSchedule(r.Context(), q, in)
 	case r.Method == http.MethodPatch && id != "":
 		var in scheduleInput
 		if !decodeAgentBody(w, r, 16<<10, &in) {
@@ -952,7 +974,8 @@ func (c *ConversationController) agentSchedules(w http.ResponseWriter, r *http.R
 			snapshotError(w, 400, "invalid_arguments")
 			return
 		}
-		reply, status, code = c.updateSchedule(q.id, id, in)
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
+		reply, status, code = c.updateSchedule(r.Context(), q.id, id, in)
 	case r.Method == http.MethodDelete && id != "":
 		if r.ContentLength > 0 || len(r.TransferEncoding) != 0 {
 			snapshotError(w, 400, "invalid_arguments")
@@ -1199,7 +1222,7 @@ func (c *ConversationController) FixtureSchedule(id string, body []byte) (int, [
 	if dec.Decode(&in) != nil {
 		return 400, nil
 	}
-	reply, status, code := c.createSchedule(q, in)
+	reply, status, code := c.createSchedule(context.Background(), q, in)
 	if status != 0 {
 		b, _ := json.Marshal(map[string]string{"code": code})
 		return status, b

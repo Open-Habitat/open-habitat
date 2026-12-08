@@ -77,6 +77,10 @@
         "what": { "enum": ["created", "updated", "paused", "resumed"] }
       }
     },
+    "modelId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,39}/[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$"
+    },
     "run": {
       "description": "One run. n is the run's number; a skipped run has none, no conversation, a reason (missed: Habitat could not start it on time, previous_running: the previous run still went) and catch_up_run naming the late run made instead. state running while its conversation's turn goes on, asks while it waits on the person's answer, failed (reason start_failed, turn_error, interrupted, workspace_missing, model_unavailable, capacity, start_unavailable) or done when the model's answer ends the turn. late_seconds when it started more than two minutes after due_at. trigger person for the person's Aja nyt, agent for schedule-run create.",
       "type": "object",
@@ -91,6 +95,10 @@
         "reason": { "enum": ["missed", "previous_running", "start_failed", "turn_error", "interrupted", "workspace_missing", "model_unavailable", "capacity", "start_unavailable"] },
         "agent_id": { "$ref": "common.schema.json#/$defs/agentId" },
         "trigger": { "enum": ["schedule", "person", "agent"] },
+        "model": {
+          "description": "The choice at launch, not the current schedule setting. Empty means the run inherited the native default. Omitted on skipped runs and records predating model tracking.",
+          "oneOf": [{ "$ref": "#/$defs/modelId" }, { "const": "" }]
+        },
         "catch_up_run": { "type": "integer", "minimum": 1 },
         "late_seconds": { "type": "integer", "minimum": 1 }
       }
@@ -111,7 +119,7 @@
         "time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
         "zone": { "type": "string", "minLength": 1, "maxLength": 64 },
         "cadence_text": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "model": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,39}/[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$" },
+        "model": { "$ref": "#/$defs/modelId", "description": "Explicit model for future runs; absent means the native default at launch." },
         "notify": { "enum": ["always", "attention"] },
         "state": { "enum": ["active", "paused", "paused_after_failures"] },
         "paused_by": { "enum": ["person", "agent", "failures", "workspace"] },

@@ -161,7 +161,13 @@ language. Resolve "Monday morning" into `--every weekly --days mon --time
 06:00 --zone <their IANA zone>` and ask when it is unclear; the vocabulary is
 `daily`, `weekdays`, `weekly --days mon,thu` and `monthly --day 1..28`,
 nothing more frequent. `--notify attention` keeps finished runs in Hiljaiset
-unless they ask or fail; the default `always` raises each one.
+unless they ask or fail; the default `always` raises each one. To choose a
+model, pass `--model PROVIDER/MODEL` on `schedule create` or `schedule update`
+using a provider and ID from `open-habitat agent model list --json`. A model
+this account cannot use is refused (`model_unavailable`). Without a choice,
+each run inherits the default at launch. On update, omit `--model` to keep
+the choice or pass `--model ''` to return to the default. Changing the
+schedule never changes past runs or the account's default.
 
     open-habitat agent schedule create --name README-tarkistus --prompt-file prompt.md --every weekly --days mon --time 06:00 --zone Europe/Helsinki --idempotency-key "$KEY" --json
 

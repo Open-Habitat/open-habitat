@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
@@ -69,6 +70,20 @@ func TestPiModelsNativeDefault(t *testing.T) {
 	}
 	if m := cached(previous); m.CompactionReserve == nil || *m.CompactionReserve != 30000 || previous.AutoCompaction == nil || *previous.AutoCompaction {
 		t.Fatalf("Pi's own compaction settings not read: %+v auto=%v", m, previous.AutoCompaction)
+	}
+	c := &ConversationController{home: home, runtime: &core.PiRuntimeConfig{Node: p.Node, Entry: p.Entry, Manifest: p.Manifest}}
+	ctx := context.Background()
+	if status, code := c.scheduleModelProblem(ctx, "openai-codex/"+model); status != 0 {
+		t.Fatalf("cached schedule model refused: %d %s", status, code)
+	}
+	for _, bad := range []string{"openai-codex/not-a-model", "anthropic/" + model} {
+		if _, status, code := c.updateSchedule(ctx, "", "sch_0000000000000000", scheduleInput{Model: &bad}); status != 400 || code != "model_unavailable" {
+			t.Fatalf("update with %s: %d %s", bad, status, code)
+		}
+	}
+	c.runtime.Node = "/bin/false"
+	if status, code := c.scheduleModelProblem(ctx, "openai-codex/"+model); status != 503 || code != "native_source_unavailable" {
+		t.Fatalf("catalog read failure: %d %s", status, code)
 	}
 	chosen, err := p.models(context.Background(), model)
 	if err != nil {

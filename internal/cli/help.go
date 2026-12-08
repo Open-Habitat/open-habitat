@@ -272,7 +272,7 @@ func commandHelp(args []string) (any, error) {
 					"--time":            "Wall-clock HH:MM on a 24-hour clock in --zone",
 					"--zone":            "IANA zone, such as Europe/Helsinki; the time stays the same across daylight saving",
 					"--workspace":       "ws_ ID of the workspace each run starts in; create defaults to this conversation's",
-					"--model":           "PROVIDER/MODEL from model list for each run; omit, or empty on update, for the person's default",
+					"--model":           "Available PROVIDER/MODEL from agent model list; omit on create to use the native default at run time, omit on update to keep the choice, or pass an empty value to reset it",
 					"--notify":          "always: every finished run rises to Sinun vuorosi (default); attention: Hiljaiset unless the run asks or fails",
 					"--state":           "paused stops runs until active again",
 					"--idempotency-key": "UUID naming this schedule; repeating create with it after a lost reply returns the stored schedule, a different schedule is refused",
