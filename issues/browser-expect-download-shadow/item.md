@@ -3,13 +3,15 @@ created: 2026-12-08
 updated: 2026-12-08
 type: feature
 reporter: conductor
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/browser-expect-download-shadow
 lane: unlaned
 blocked_by: ['@browser-click-coordinates-nbsp']
 preparation: ready
+closed: 2026-12-08
+closed_by: agent
 ---
 
 # Browser download cannot capture blob/JS-generated downloads; click misses open shadow roots
@@ -23,3 +25,9 @@ Anonymized report from a production deployment, relayed by the maintainer. On a 
 ### 2026-12-08T19:40:06Z · @agent
 
 Implementation and focused Go checks are complete; the required independent review timed out twice without findings to assess, so the change is preserved for review rather than merged.
+
+## Resolution
+
+### 2026-12-08T19:48:50Z · @agent
+
+Critical review addressed control-handoff ordering and no-overwrite publication; focused Go and synthetic Chrome checks passed.
