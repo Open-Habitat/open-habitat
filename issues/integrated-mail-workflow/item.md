@@ -36,6 +36,12 @@ Reference: HEY (37signals). Concepts worth mapping: Imbox vs. Feed vs. Paper Tra
 
 The maintainer wants a general-level prototype of this direction; the layout question (where the agent conversation sits relative to the mail view) is the next open point.
 
+### 2026-12-08T13:34:59Z · @maintainer
+
+Round 1 decision: the mail view is a panel beside an ordinary conversation (direction 1, Paneeli). The conversation is where the agent is steered.
+
+Inside the panel, the way mail is gone through is the next open axis: the queue (one card at a time) and the per-draft Draftmux-style editing from directions 2 and 3 are candidate modes within the panel, not alternatives to it. Round 2 compares those modes with the panel fixed.
+
 ## Comments
 
 ### 2026-12-08T08:10:06Z · @worker
