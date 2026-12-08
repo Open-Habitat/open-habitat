@@ -416,6 +416,10 @@ func TestScheduleRunStartsConversation(t *testing.T) {
 	id := h.create(c)
 	h.converse(c, id, "Tee viikkokooste", heldA)
 	cur := h.current(c, id)
+	workspaceChoice := piStartupChoice{Provider: "openai-codex", Model: "workspace-fixture", Thinking: "high"}
+	if _, err := applyPreferences(h.root, preferencesWrite{WorkspaceModel: &workspaceModelChange{id: h.workspace, choice: &workspaceChoice}}); err != nil {
+		t.Fatal(err)
+	}
 	const model = "openai-codex/schedule-fixture"
 	code, out := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("Viikkokooste", map[string]any{"notify": "attention", "model": model}))
 	if code != 200 {
@@ -491,6 +495,42 @@ func TestScheduleRunStartsConversation(t *testing.T) {
 	}
 	b, _ = json.Marshal(runs)
 	validateAgainstSchema(t, "agent-schedule.schema.json", "", b)
+}
+
+// An unpinned schedule reads the workspace's preference at launch, not when
+// the schedule was created and not from the originating conversation.
+func TestScheduleInheritsWorkspaceModelAtLaunch(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	h.scheduledRunsOn(true)
+	origin := h.create(c)
+	h.converse(c, origin, "Check the workspace", heldA)
+	code, out := h.agentSchedule(c, "POST", "", h.current(c, origin), scheduleBodyJSON("Check", nil))
+	if code != 200 {
+		t.Fatalf("create: %d %v", code, out)
+	}
+	id := out["schedule"].(map[string]any)["id"].(string)
+	choice := piStartupChoice{Provider: "openai-codex", Model: "workspace-fixture", Thinking: "high"}
+	if _, err := applyPreferences(h.root, preferencesWrite{WorkspaceModel: &workspaceModelChange{id: h.workspace, choice: &choice}}); err != nil {
+		t.Fatal(err)
+	}
+	reply, status, problem := c.runNow(id, "person")
+	if status != 0 {
+		t.Fatalf("run: %d %s", status, problem)
+	}
+	run := reply["run"].(map[string]any)
+	if run["model"] != "openai-codex/workspace-fixture" {
+		t.Fatalf("run did not record its selected model: %v", run)
+	}
+	agentID, _ := run["agent_id"].(string)
+	c.mu.Lock()
+	launched := c.sessions[strings.TrimPrefix(agentID, "pi:")]
+	c.mu.Unlock()
+	choice.Source = "workspace"
+	if launched == nil || launched.launchChoice == nil || *launched.launchChoice != choice {
+		t.Fatalf("run did not launch with workspace model and thinking: %v", run)
+	}
 }
 
 // A run starts only once its reservation is saved; a run still being

@@ -151,6 +151,8 @@ func TestAccountPreferencesHTTPBoundary(t *testing.T) {
 		{"PUT", "", `{"workspace_sound":{"ws_example123":"pisara","ws_example456":"lasit"}}`, 400},
 		{"PUT", "", `{"workspace_sound":{}}`, 400}, {"PUT", "", `{"workspace_sound":null}`, 400},
 		{"PUT", "", `{"workspace_sound":{"ws_example123":5}}`, 400},
+		{"PUT", "", `{"workspace_model":{"ws_0123456789abcdef0123456789abcdef":{"provider":"claude-bridge","model":"claude-opus-5-5","thinking":"medium"}}}`, 200},
+		{"PUT", "", `{"workspace_model":{"ws_0123456789abcdef0123456789abcdef":null}}`, 200},
 	} {
 		r := httptest.NewRequest(tc.method, "http://unix"+AccountPreferencesPath+tc.suffix, strings.NewReader(tc.body))
 		if tc.body != "" {

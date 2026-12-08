@@ -1019,6 +1019,13 @@ for ok in ({"quiet_sort": "newest"}, {"quiet_sort": "workspace"}, {"quiet_sort":
 for bad in ({"recent_count": 5}, {"quiet_sort": "oldest"}, {"quiet_sort": None}, {"quiet_workspace": "../x"}, {"quiet_workspace": "ws_short"}, {"quiet_workspace": 5}, {"yours_workspace": "ws_short"}, {"running_workspace": 5}, {"yours_workspace": None, "running_workspace": None}, {"quiet_sort": "name", "quiet_workspace": None}, {"quiet_sort": "name", "engine": "vscode"}, {}, {"engine": "vscode", "experimental": {"worker-row-sentence": True}}, {"language": "sv"}, {"language": "en", "engine": "vscode"}, {"experimental": {}}, {"experimental": {"a": True, "b": True}}, {"experimental": {"Terminal": True}}, {"github_workflow": None}, {"github_workflow": True, "engine": "vscode"}, {"sound": {}}, {"sound": None}, {"sound": {"enabled": True, "night": True}}, {"sound": {"volume": 50}}, {"sound": {"default": "harppu"}}, {"sound": {"enabled": None}}, {"workspace_sound": {}}, {"workspace_sound": {"ws_short": "pisara"}}, {"workspace_sound": {"ws_example123": "harppu"}}, {"workspace_sound": {"ws_example123": "pisara", "ws_example456": "lasit"}}, {"sound": {"enabled": True}, "engine": "vscode"}, {"risky": {}}, {"risky": {"unknown-feature": True}}, {"risky": {"conversation-links": None}}, {"risky": {"conversation-links": True}, "engine": "vscode"}):
     assert not preferences_write.is_valid(bad), f"preferences write accepted {bad!r}"
 
+workspace_choice = {"provider": "openai-codex", "model": "fixture", "thinking": "high"}
+preferences_write.validate({"workspace_model": {"ws_example123": workspace_choice}})
+preferences_write.validate({"workspace_model": {"ws_example123": None}})
+for invalid_choice in ({**workspace_choice, "thinking": "unknown"}, {**workspace_choice, "model": "--flag"}, {**workspace_choice, "source": "workspace"}):
+    assert not preferences_write.is_valid({"workspace_model": {"ws_example123": invalid_choice}})
+must_accept("account-preferences.schema.json", {**preferences_reply, "workspace_models": {"ws_example123": workspace_choice}})
+
 # GitLab: the token travels only in connect and replace and never in a
 # reply; a token description is GitLab's answer of an ok read only; project
 # paths are nested group paths shown whole, never one that could mean

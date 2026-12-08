@@ -29,7 +29,8 @@ func TestAccountPreferencesRelayRequiresSessionAndCSRF(t *testing.T) {
 		{"PUT", "", "", "https://host.test", "browser", `{"engine":"vscode"}`, 403},
 		{"PUT", "", "token", "https://other.test", "browser", `{"engine":"vscode"}`, 403},
 		{"GET", "?uid=2", "", "", "browser", "", 400},
-		{"PUT", "", "token", "https://host.test", "browser", strings.Repeat("x", 129), 400},
+		{"PUT", "", "token", "https://host.test", "browser", strings.Repeat("x", 513), 400},
+		{"PUT", "", "token", "https://host.test", "browser", `{"workspace_model":{"ws_0123456789abcdef0123456789abcdef":{"provider":"claude-bridge","model":"claude-opus-5-5","thinking":"medium"}}}`, 200},
 		{"PUT", "", "token", "https://host.test", "browser", `{"experimental":{"worker-row-sentence":false}}`, 200},
 	} {
 		r := httptest.NewRequest(tc.method, "https://host.test"+accountPreferencesPath+tc.suffix, strings.NewReader(tc.body))
@@ -46,7 +47,7 @@ func TestAccountPreferencesRelayRequiresSessionAndCSRF(t *testing.T) {
 			t.Fatalf("%+v: %d %s", tc, w.Code, w.Body.String())
 		}
 	}
-	if calls != 3 {
+	if calls != 4 {
 		t.Fatalf("refused request reached daemon: %d", calls)
 	}
 }

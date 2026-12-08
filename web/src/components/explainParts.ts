@@ -739,6 +739,12 @@ export const parts: Record<CardId, Part> = {
   AS10: { kind: "once", sel: '[data-testid="sound-fix-off"]' },
   AS11: { kind: "once", sel: '[data-testid="sound-fix-muted"]' },
   AS12: { kind: "nav", sel: '[data-testid="sound-menu-details"]' },
+  WM01: {
+    kind: "panel",
+    sel: '[data-testid="strip-model"], [data-testid="workspace-model-dialog"]',
+    opens: true,
+  },
+  WM02: { kind: "once", sel: '[data-testid="workspace-model-clear"]' },
   AS03: { kind: "panel", sel: '[data-testid="workspace-strip"]' },
   AS04: { kind: "panel", sel: '[data-testid="strip-icon"]', opens: true },
   AS05: { kind: "input", sel: '[data-testid="strip-name"]' },
@@ -917,6 +923,7 @@ export const parts: Record<CardId, Part> = {
  * workspace, send a wish to a model). In the mode they wait,
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
+  "WM02",
   "PK02",
   "PK05",
   "PK06",

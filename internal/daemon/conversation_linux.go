@@ -166,6 +166,7 @@ type piStartupChoice struct {
 	Provider string `json:"provider,omitempty"`
 	Model    string `json:"model"`
 	Thinking string `json:"thinking,omitempty"`
+	Source   string `json:"source,omitempty"`
 }
 
 type conversation struct {
@@ -727,6 +728,18 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 	// losing an already-created session to that shorter transport deadline.
 	// Stay below the gateway's sixty-second finite-request ceiling.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
+	source := ""
+	if body.Model == "" {
+		choice, err := c.workspaceModel(body.WorkspaceID)
+		if err != nil {
+			snapshotError(w, 503, "native_source_unavailable")
+			return
+		}
+		if choice != nil {
+			body.Provider, body.Model, body.Thinking = choice.Provider, choice.Model, choice.Thinking
+			source = "workspace"
+		}
+	}
 	// Validate against this person's native catalog without changing their default.
 	if body.Model != "" {
 		available, err := c.conversationModelAvailable(r.Context(), body.Provider, body.Model, body.Thinking)
@@ -735,7 +748,11 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		if !available {
-			snapshotError(w, 400, "invalid_request")
+			code := "invalid_request"
+			if source == "workspace" {
+				code = "workspace_model_unavailable"
+			}
+			snapshotError(w, 400, code)
 			return
 		}
 	}
@@ -811,7 +828,7 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 	}
 	s := &conversation{id: id, workspace: body.WorkspaceID, cwd: cwd, rpc: p, owner: owner, state: "starting", created: true, lastUsed: time.Now(), events: make([]json.RawMessage, 0, 64), commands: make(map[string]bool), pendingName: body.Name}
 	if body.Model != "" {
-		s.startupChoice = &piStartupChoice{Provider: body.Provider, Model: body.Model, Thinking: body.Thinking}
+		s.startupChoice = &piStartupChoice{Provider: body.Provider, Model: body.Model, Thinking: body.Thinking, Source: source}
 		s.launchChoice = s.startupChoice
 	}
 	c.sessions[id] = s

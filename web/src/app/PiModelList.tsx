@@ -22,6 +22,7 @@ export function PiModelList({
   csrf,
   current,
   currentThinking,
+  sourceLabel,
   onChoice,
   onBlocked,
 }: {
@@ -29,6 +30,7 @@ export function PiModelList({
   /** The intended model as `provider/model`, if one was chosen. */
   current?: string;
   currentThinking?: string;
+  sourceLabel?: string;
   onChoice: (choice: Choice) => void;
   onBlocked?: (blocked: boolean) => void;
 }) {
@@ -92,6 +94,7 @@ export function PiModelList({
     )?.thinking_levels;
   return (
     <div className="ah-pi-model-selector" data-testid="model-list-picker">
+      {sourceLabel && <p className="md-note">{sourceLabel}</p>}
       {unavailable ? (
         <p role="alert" data-testid="model-catalog-unavailable">
           {txt.catalogUnavailable(

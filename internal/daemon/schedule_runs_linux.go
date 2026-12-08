@@ -553,12 +553,12 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 	}
 	for _, p := range plans {
 		if ctx.Err() != nil {
-			c.recordRunStart(p.schedule.ID, p.run.N, "", "start_unavailable")
+			c.recordRunStart(p.schedule.ID, p.run.N, "", "start_unavailable", p.run.Model)
 			c.starting(false, runKey(p.schedule.ID, p.run.N))
 			continue
 		}
-		agentID, problem := c.startRun(ctx, p.schedule, p.run, p.previous)
-		c.recordRunStart(p.schedule.ID, p.run.N, agentID, problem)
+		agentID, problem := c.startRun(ctx, p.schedule, &p.run, p.previous)
+		c.recordRunStart(p.schedule.ID, p.run.N, agentID, problem, p.run.Model)
 		c.starting(false, runKey(p.schedule.ID, p.run.N))
 	}
 	if len(plans) > 0 {
@@ -614,8 +614,8 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 	if status != 0 {
 		return nil, status, code
 	}
-	agentID, problem := c.startRun(context.Background(), plan.schedule, plan.run, plan.previous)
-	c.recordRunStart(id, plan.run.N, agentID, problem)
+	agentID, problem := c.startRun(context.Background(), plan.schedule, &plan.run, plan.previous)
+	c.recordRunStart(id, plan.run.N, agentID, problem, plan.run.Model)
 	c.starting(false, runKey(id, plan.run.N))
 	c.scheduleChanged()
 	run := plan.run
@@ -629,7 +629,7 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 // recordRunStart stores the conversation a reserved run started, or why it
 // could not start. A workspace that is gone pauses the schedule: every
 // later run would fail the same way.
-func (c *ConversationController) recordRunStart(id string, n int, agentID, problem string) {
+func (c *ConversationController) recordRunStart(id string, n int, agentID, problem string, model *string) {
 	now := c.wakeNow()
 	_ = changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
 		for i := range value.Schedules {
@@ -642,6 +642,7 @@ func (c *ConversationController) recordRunStart(id string, n int, agentID, probl
 				if r.N != n || r.State != "running" {
 					continue
 				}
+				r.Model = model
 				if problem == "" {
 					r.AgentID = agentID
 				} else {
@@ -677,9 +678,9 @@ func (c *ConversationController) pauseAfterFailures(s *schedule, now time.Time) 
 // schedule's workspace, named after the schedule and the day, whose first
 // message is the prompt behind Habitat's block. It returns the
 // conversation, or why it did not start.
-func (c *ConversationController) startRun(ctx context.Context, s schedule, run scheduleRun, previous *scheduleRun) (string, string) {
+func (c *ConversationController) startRun(ctx context.Context, s schedule, run *scheduleRun, previous *scheduleRun) (string, string) {
 	if c.scheduleStart != nil {
-		return c.scheduleStart(s, run)
+		return c.scheduleStart(s, *run)
 	}
 	if !c.workspaceUsable(s.WorkspaceID) {
 		return "", "workspace_missing"
@@ -691,8 +692,14 @@ func (c *ConversationController) startRun(ctx context.Context, s schedule, run s
 	}
 	status, reply := c.internalCall(ctx, c.create, body)
 	if status != 200 {
+		var failure struct {
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(reply, &failure)
 		switch {
-		case status == 400 && run.Model != nil && *run.Model != "":
+		case status == 400 && (failure.Error.Code == "workspace_model_unavailable" || run.Model != nil && *run.Model != ""):
 			return "", "model_unavailable"
 		case status == 404:
 			return "", "workspace_missing"
@@ -702,10 +709,14 @@ func (c *ConversationController) startRun(ctx context.Context, s schedule, run s
 		return "", "start_unavailable"
 	}
 	var created struct {
-		AgentID string `json:"agent_id"`
+		AgentID string           `json:"agent_id"`
+		Choice  *piStartupChoice `json:"startup_choice"`
 	}
 	if json.Unmarshal(reply, &created) != nil || !strings.HasPrefix(created.AgentID, "pi:") {
 		return "", "start_unavailable"
+	}
+	if choice := created.Choice; choice != nil && choice.Source == "workspace" {
+		run.Model = new(choice.Provider + "/" + choice.Model)
 	}
 	block := scheduleblock.Run{ScheduleID: s.ID, Name: s.Name, N: run.N, DueAt: parseStamp(run.DueAt), StartedAt: parseStamp(run.StartedAt), Trigger: run.Trigger, Quiet: s.Notify == "attention"}
 	if previous != nil && previous.AgentID != "" {

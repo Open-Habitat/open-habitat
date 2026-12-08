@@ -2089,6 +2089,15 @@ const fi = {
       lead: "Muuttaa työtilan näyttönimeä suoraan ruudussa.",
       know: "Enter tai muualle klikkaus tallentaa, Esc peruu. Kansio ei muutu, ja tyhjä nimi palauttaa kansion nimen.",
     },
+    WM01: {
+      name: "Työtilan malli",
+      lead: "Valitse malli ja ajattelutaso työtilan uusiin keskusteluihin.",
+      know: "Valinta on omasi. Jos työtilalla ei ole valintaa, käytössä on oma oletuksesi.",
+    },
+    WM02: {
+      name: "Palaa omaan oletukseen",
+      lead: "Poistaa työtilan mallivalinnan. Käynnissä olevat keskustelut eivät vaihda mallia.",
+    },
     AS06: {
       name: "Työtilan ääni",
       lead: "Valitsee äänen, joka soi, kun tämän työtilan keskustelu valmistuu.",
@@ -4495,6 +4504,15 @@ export const explainModeText = catalog(
         name: "Name",
         lead: "Changes the workspace's display name right in its box.",
         know: "Enter or a click elsewhere saves, Esc cancels. The folder stays the same, and an empty name brings back the folder's name.",
+      },
+      WM01: {
+        name: "Workspace model",
+        lead: "Choose the model and thinking level for new conversations in this workspace.",
+        know: "The choice is yours alone. When the workspace has no choice, your personal default applies.",
+      },
+      WM02: {
+        name: "Use my personal default",
+        lead: "Clears the workspace model choice. Existing conversations keep their models.",
       },
       AS06: {
         name: "Workspace sound",

@@ -71,6 +71,7 @@ export type Session = {
     provider?: PiProvider;
     model: string;
     thinking?: string;
+    source?: "workspace";
   } | null;
 };
 export type Status = Session & {

@@ -10,6 +10,7 @@
     "model"
   ],
   "properties": {
+    "source": {"const": "workspace", "description": "The model came from the person's workspace default."},
     "model": {
       "type": "string",
       "minLength": 1,

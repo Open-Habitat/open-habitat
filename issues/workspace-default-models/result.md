@@ -155,3 +155,9 @@ vaihdetaan työtilan `aurinkokello` (oma oletus Opus 5.5) ja työtilan
    oletukseesi (suunnat 1 ja 2), vai pitääkö työtilan oletuksen näkyä myös
    siellä? Jos pitää, se puoltaa suuntaa 3 tai ignoroitua paikallista
    `.pi/settings.json`:ää, jota worktreen työntekijä ei kuitenkaan näe.
+
+## Implementation: Decisions for later review
+
+- **Launch-only model flags.** Habitat uses the source workspace ID before creating a worktree and passes the workspace model and thinking as explicit startup flags when no per-conversation or schedule model was supplied. With no override Pi keeps its native project and personal settings order. This avoids mutating either store or changing terminal launches. The Model tile shows the personal model as a personal setting, not a readback of any repository setting.
+- **Taskfleet integration belongs at candidate selection.** The pinned v0.21.0 `run create` selects a profile, whose ordered harness candidates include their executable and arguments. Habitat agents start runs and resident helpers via the native CLI, not a central Habitat spawn handler. A CLI shim, invented profile or global Pi setting would alter profile selection, miss launch routes or affect terminal Pi. The upstream fallback input was filed unlaned as Taskfleet `unreasonably-kind-jump`; no Taskfleet model propagation is claimed here. Habitat schedules launch a daemon conversation directly and need no upstream change.
+- **Resolve schedules at launch.** An explicit schedule model wins; otherwise the current workspace value is read. The run record captures the selected model from the create response. An unavailable saved model fails visibly rather than silently switching providers.

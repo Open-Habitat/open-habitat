@@ -2160,7 +2160,12 @@ export function App() {
       createReason(workspaceId)
     )
       return false;
-    if (!choice && newWorktree === undefined && defaultStart?.blocked) {
+    if (
+      !choice &&
+      newWorktree === undefined &&
+      defaultStart?.blocked &&
+      !confirmedPreferences.workspaceModels[workspaceId]
+    ) {
       setNewChoiceWorkspace(workspaceId);
       return false;
     }
@@ -2741,7 +2746,9 @@ export function App() {
         }
         onRefreshDefault={() => setDefaultRefresh((value) => value + 1)}
         defaultRefused={
-          defaultStart?.identity === identity && !!defaultStart?.blocked
+          defaultStart?.identity === identity &&
+          !!defaultStart?.blocked &&
+          !confirmedPreferences.workspaceModels[ws.workspace_id]
         }
         onNewChoice={
           !createReason(ws.workspace_id)

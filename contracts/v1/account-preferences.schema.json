@@ -74,6 +74,16 @@
       "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
       "maxLength": 48
     },
+    "workspace_model_choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "model", "thinking"],
+      "properties": {
+        "provider": {"enum": ["openai-codex", "openai", "anthropic", "deepseek", "google", "claude-bridge"]},
+        "model": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$"},
+        "thinking": {"enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"]}
+      }
+    },
     "write": {
       "description": "One change: the editor, the language, the Hiljaiset order or workspace, the Sinun vuorosi or Käynnissä workspace, the GitHub workflow opt-in, one attention-sound choice, one workspace's sound (null for the default), one experimental feature's switch, or one risky feature allowed (true) or off (false). The daemon merges it into the stored document.",
       "oneOf": [
@@ -95,6 +105,23 @@
                 "night": {"type": "boolean"},
                 "night_start": {"$ref": "#/$defs/night_start"},
                 "night_end": {"$ref": "#/$defs/night_end"}
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["workspace_model"],
+          "properties": {
+            "workspace_model": {
+              "description": "Set one personal workspace model and thinking level, or clear it with null.",
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 1,
+              "propertyNames": {"$ref": "common.schema.json#/$defs/workspaceId"},
+              "additionalProperties": {
+                "oneOf": [{"$ref": "#/$defs/workspace_model_choice"}, {"type": "null"}]
               }
             }
           }
@@ -225,6 +252,13 @@
       "properties": {
         "github_workflow": {"$ref": "#/$defs/github_workflow"},
         "sound": {"$ref": "#/$defs/sound"},
+        "workspace_models": {
+          "description": "Personal workspace overrides; absent keys use the native default.",
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": {"$ref": "common.schema.json#/$defs/workspaceId"},
+          "additionalProperties": {"$ref": "#/$defs/workspace_model_choice"}
+        },
         "risky": {
           "description": "The risky features the person allowed, each with when it was allowed (the daemon's clock, UTC). A feature that is off is absent.",
           "type": "object",

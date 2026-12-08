@@ -371,6 +371,8 @@ export const writerHolder = (code: string | undefined) =>
 /** Why the host said no, in words the person can act on. */
 export function refusalReason(code: string, status = 409): string {
   switch (code) {
+    case "workspace_model_unavailable":
+      return txt.workspaceModelUnavailable;
     case "attachments_too_many":
       return largeText.hostTooMany;
     case "attachments_too_large":

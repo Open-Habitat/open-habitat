@@ -71,6 +71,8 @@ export type RiskyFeatureId = (typeof riskyFeatureIds)[number];
 /** An allowed risky feature: when the person allowed it (ISO time, UTC). */
 export type RiskyAllowance = { readonly allowed_at: string };
 
+export type WorkspaceModel = Required<import("./PiModelSelector").Choice>;
+
 type Reply = {
   schema_version: 1;
   web_identity_id: string;
@@ -82,6 +84,7 @@ type Reply = {
   running_workspace: string | null;
   github_workflow: boolean;
   sound: SoundPreferences;
+  workspace_models?: Record<string, WorkspaceModel>;
   experimental: Record<string, true>;
   risky: Partial<Record<RiskyFeatureId, RiskyAllowance>>;
 };
@@ -112,6 +115,7 @@ export type Preferences = {
    * opt-in behind the sign-in's workflow scope, not what the token holds. */
   github_workflow: boolean;
   sound: SoundPreferences;
+  workspaceModels: Readonly<Partial<Record<string, WorkspaceModel>>>;
   experimental: Readonly<Record<string, true>>;
   /** The risky features the person allowed; one that is off is absent. */
   risky: Readonly<Partial<Record<RiskyFeatureId, RiskyAllowance>>>;
@@ -128,6 +132,7 @@ const initial: Preferences = {
   running_workspace: null,
   github_workflow: false,
   sound: defaultSoundPreferences,
+  workspaceModels: {},
   experimental: {},
   risky: {},
   loaded: false,
@@ -164,8 +169,8 @@ async function readReply(response: Response, identity: string) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      // The daemon's own bound on the stored document (8 KiB).
-      if (size > 8192) {
+      // Allow the daemon's bounded document plus the reply envelope.
+      if (size > 32768) {
         await reader.cancel();
         throw new Error("preferences unavailable");
       }
@@ -194,6 +199,7 @@ async function readReply(response: Response, identity: string) {
     running_workspace: result.running_workspace,
     github_workflow: result.github_workflow,
     sound: { ...defaultSoundPreferences, ...result.sound },
+    workspaceModels: result.workspace_models ?? {},
     experimental: result.experimental,
     risky: result.risky,
   };
@@ -280,6 +286,17 @@ async function write(
     // Lost replies are not retried. A fresh read on focus/reopen can reconcile.
     publish(k, { ...previous, busy: undefined, error: what });
   }
+}
+
+export function chooseWorkspaceModel(
+  identity: string,
+  workspace: string,
+  choice: WorkspaceModel | null,
+  csrf: string,
+) {
+  return write(identity, csrf, `workspace_model:${workspace}`, {
+    workspace_model: { [workspace]: choice },
+  });
 }
 
 export function chooseEditor(

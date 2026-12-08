@@ -32,7 +32,8 @@
             "properties": {
               "provider": {"type": "string"},
               "model": {"type": "string"},
-              "thinking": {"type": "string"}
+              "thinking": {"type": "string"},
+              "source": {"const": "workspace", "description": "The startup model was selected by the person's workspace default."}
             }
           }
         }

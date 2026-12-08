@@ -22,3 +22,9 @@ Maintainer request (urgent): each workspace (repository) can have its own defaul
 ### 2026-12-08T18:51:17Z · @jari
 
 Round 1 choice: direction 1 · Ruutu (the Model tile on the workspace header). The workspace default is the person's own setting, not a committed repository file. Worker rule: run profile, then the workspace default, then the person's own default; a worker does not inherit the spawning conversation's model. A pi started by hand in the terminal keeps using the person's own default; Habitat takes no position on it. Next action: implement.
+
+## Agent Runs
+
+### 2026-12-08T19:03:40Z · @agent
+
+Implemented the Habitat workspace preference and shared conversation/scheduled launch path in the worker branch. The Taskfleet launch fallback is separate intake unreasonably-kind-jump (Taskfleet v0.21.0 has no per-run fallback input).

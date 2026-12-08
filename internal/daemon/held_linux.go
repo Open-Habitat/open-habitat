@@ -347,6 +347,9 @@ func (c *ConversationController) awaitReady(s *conversation) {
 		return
 	}
 	if initial.Choice != nil {
+		if chosen := s.launchChoice; chosen != nil && chosen.Provider == initial.Choice.Provider && chosen.Model == initial.Choice.Model {
+			initial.Choice.Source = chosen.Source
+		}
 		s.startupChoice = initial.Choice
 	}
 	s.state = "idle"

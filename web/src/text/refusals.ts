@@ -56,6 +56,8 @@ const fi = {
     "Agentti kirjoittaa keskustelua toisaalla, esimerkiksi päätteessä.",
   changed: "Tila muuttui toisaalla. Päivitä tiedot ennen uutta yritystä.",
   workspaceMissing: "Työtilaa ei enää löytynyt.",
+  workspaceModelUnavailable:
+    "Työtilan oletusmalli ei ole käytettävissä. Vaihda tai poista valinta työtilan Malli-ruudussa.",
   workspaceExists: "Samanniminen työtila on jo olemassa.",
   workspaceUncertain: "Työtilojen tilaa ei voitu lukea varmasti.",
   readOnly: "Historia on vain luettavissa.",
@@ -127,6 +129,8 @@ export const refusalsText = catalog(fi, {
     "An agent is writing the conversation elsewhere, for example in a terminal.",
   changed: "The state changed elsewhere. Refresh before trying again.",
   workspaceMissing: "The workspace was no longer found.",
+  workspaceModelUnavailable:
+    "The workspace default model is unavailable. Change or clear it in the workspace Model tile.",
   workspaceExists: "A workspace with the same name already exists.",
   workspaceUncertain: "The workspaces' state could not be read reliably.",
   readOnly: "The history is read only.",

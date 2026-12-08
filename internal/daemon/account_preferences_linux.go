@@ -23,6 +23,7 @@ import (
 )
 
 const AccountPreferencesPath = "/api/v1/account/preferences"
+const maxPreferencesWrite = 512
 
 // accountPreferences is the person's small account-wide settings in one
 // document, ~/.config/open-habitat/preferences.json: the desktop editor, the
@@ -58,7 +59,8 @@ type accountPreferences struct {
 	RecentCount json.RawMessage `json:"recent_count,omitempty"`
 	// Sound is the attention sound's personal choices; absent while none is
 	// made. Mute and volume are each device's own and stay in its browser.
-	Sound *soundPreferences `json:"sound,omitempty"`
+	Sound           *soundPreferences          `json:"sound,omitempty"`
+	WorkspaceModels map[string]piStartupChoice `json:"workspace_models,omitempty"`
 	// SSHConfigMachines is what the person chose for the hosts of their own
 	// ~/.ssh/config on Omat koneet, by alias only (ssh_config_linux.go).
 	SSHConfigMachines *sshConfigMachines `json:"ssh_config_machines,omitempty"`
@@ -119,7 +121,7 @@ func (s *soundPreferences) empty() bool {
 	return s == nil || !s.On && !s.Off && s.Default == "" && s.Length == "" && s.InView == "" && !s.NightOff && s.NightStart == nil && s.NightEnd == nil && len(s.Workspaces) == 0
 }
 
-// preferencesWrite names one change. The gateway caps a write at 128 bytes,
+// preferencesWrite names one change. The gateway caps a write at 512 bytes,
 // so a write never carries the whole document; the daemon merges it.
 type preferencesWrite struct {
 	QuietSort      *string
@@ -134,6 +136,7 @@ type preferencesWrite struct {
 	Risky map[string]bool
 	// Sound names one attention-sound choice; WorkspaceSound one workspace's
 	// sound, "" for the default.
+	WorkspaceModel *workspaceModelChange
 	Sound          *soundChange
 	WorkspaceSound *workspaceSound
 }
@@ -255,6 +258,14 @@ func (p accountPreferences) valid() bool {
 			return false
 		}
 	}
+	if len(p.WorkspaceModels) > 32 {
+		return false
+	}
+	for id, choice := range p.WorkspaceModels {
+		if !validWorkspaceID(id) || !validWorkspaceModel(choice) {
+			return false
+		}
+	}
 	return p.Sound.valid() && p.SSHConfigMachines.valid()
 }
 
@@ -336,6 +347,10 @@ func decodePreferencesWrite(body io.Reader) (preferencesWrite, bool) {
 		sound, ok := decodeSoundChange(raw)
 		change.Sound = sound
 		return change, ok
+	}
+	if raw, ok := outer["workspace_model"]; ok {
+		change.WorkspaceModel = decodeWorkspaceModelChange(raw)
+		return change, change.WorkspaceModel != nil
 	}
 	if raw, ok := outer["workspace_sound"]; ok {
 		// One workspace and its sound, or null for the default.
@@ -553,7 +568,12 @@ func savePreferences(home string, value accountPreferences) error {
 	defer unix.Unlinkat(int(dir.Fd()), name, 0)
 	f := os.NewFile(uintptr(fd), "preferences")
 	defer f.Close()
-	if err = json.NewEncoder(f).Encode(value); err != nil {
+	data, err := json.Marshal(value)
+	if err != nil || len(data) > maxPreferencesSize {
+		_ = f.Close()
+		return errors.New("invalid preferences size")
+	}
+	if _, err = f.Write(data); err != nil {
 		return err
 	}
 	if err = f.Sync(); err != nil {
@@ -620,6 +640,16 @@ func applyPreferences(home string, change preferencesWrite) (accountPreferences,
 	}
 	if len(value.Risky) == 0 {
 		value.Risky = nil
+	}
+	if c := change.WorkspaceModel; c != nil {
+		if c.choice == nil {
+			delete(value.WorkspaceModels, c.id)
+		} else {
+			if value.WorkspaceModels == nil {
+				value.WorkspaceModels = make(map[string]piStartupChoice)
+			}
+			value.WorkspaceModels[c.id] = *c.choice
+		}
 	}
 	if change.Sound != nil || change.WorkspaceSound != nil {
 		sound := soundPreferences{}
@@ -734,11 +764,11 @@ func AccountPreferencesHandler(cfg transport.Config, trusted func(*http.Request)
 		var value accountPreferences
 		var err error
 		if put {
-			if r.ContentLength < 2 || r.ContentLength > 128 || r.Header.Get("Content-Type") != "application/json" || len(r.Header.Values("Content-Type")) != 1 {
+			if r.ContentLength < 2 || r.ContentLength > maxPreferencesWrite || r.Header.Get("Content-Type") != "application/json" || len(r.Header.Values("Content-Type")) != 1 {
 				snapshotError(w, 400, "invalid_request")
 				return
 			}
-			change, ok := decodePreferencesWrite(io.LimitReader(r.Body, 129))
+			change, ok := decodePreferencesWrite(io.LimitReader(r.Body, maxPreferencesWrite+1))
 			if !ok {
 				snapshotError(w, 400, "invalid_request")
 				return
@@ -771,6 +801,9 @@ func AccountPreferencesHandler(cfg transport.Config, trusted func(*http.Request)
 			}
 		}
 		reply["sound"] = soundReply(value.Sound)
+		if len(value.WorkspaceModels) != 0 {
+			reply["workspace_models"] = value.WorkspaceModels
+		}
 		risky := map[string]any{}
 		for id, at := range value.Risky {
 			risky[id] = map[string]string{"allowed_at": at}

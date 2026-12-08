@@ -46,6 +46,7 @@ import type { HostChange } from "./store";
 import { type DeletionOutcome, WorkspaceDeletion } from "./WorkspaceDeletion";
 import { WorkspaceGitHub } from "./WorkspaceGitHub";
 import { WorkspaceLanding } from "./WorkspaceLanding";
+import { WorkspaceModelTile } from "./WorkspaceModelTile";
 import { WorktreeCleanup } from "./WorktreeCleanup";
 import { type IconSeen, useIconSuggestions } from "./workspaceIconSuggestions";
 import {
@@ -367,6 +368,13 @@ export function WorkspacePage({
   return (
     <div className="ah-workspace-page">
       <WorkspaceStrip
+        modelTile={
+          <WorkspaceModelTile
+            workspace={workspace.workspace_id}
+            identity={identity}
+            csrf={csrf}
+          />
+        }
         headingPath={
           <div className="ws-heading-path" data-testid="workspace-path">
             <code title={workspace.path}>{displayPath}</code>

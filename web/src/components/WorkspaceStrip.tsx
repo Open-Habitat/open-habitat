@@ -413,8 +413,10 @@ export function WorkspaceStrip({
   onChooseSound,
   onPreview,
   headingPath,
+  modelTile,
   actions,
 }: {
+  modelTile?: ReactNode;
   headingPath: ReactNode;
   actions: ReactNode;
   workspaceId: string;
@@ -512,6 +514,7 @@ export function WorkspaceStrip({
           </Dialog>
         </Popover>
       </DialogTrigger>
+      {modelTile}
       {actions}
     </section>
   );

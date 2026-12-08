@@ -83,6 +83,42 @@ async function newConversation(page: Page, width: number, on: boolean) {
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
 }
 
+test("a workspace model starts a conversation without writing Pi's default", async ({
+  page,
+}) => {
+  const writes = await catalog(page, connected, "completed");
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  await page
+    .getByTestId("workspace-navigation")
+    .getByTestId("workspace-ordinary-dir")
+    .click();
+  const tile = page.getByTestId("strip-model");
+  await tile.click();
+  const dialog = page.getByTestId("workspace-model-dialog");
+  await dialog.getByTestId("model-openai-codex-gpt-6-astra").click();
+  await dialog.getByTestId("model-commit").click();
+  await expect(tile).toHaveAttribute("data-own", "");
+  await page.reload();
+  await expect(tile).toHaveAttribute("data-own", "");
+  const created = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/v1/conversations" &&
+      response.request().method() === "POST",
+  );
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  expect(await (await created).json()).toMatchObject({
+    startup_choice: {
+      provider: "openai-codex",
+      model: "gpt-6-astra",
+      thinking: "medium",
+      source: "workspace",
+    },
+  });
+  expect(writes()).toBe(0);
+});
+
 const ids = (page: Page, selector: string) =>
   page
     .getByTestId("composer-model-menu")

@@ -14,14 +14,18 @@ const (
 // own state (the account preferences, the first-route mark, which of their
 // tabs they are using) to their daemon, which alone reads, merges and writes
 // it. A write names one change, so it
-// stays under the 128-byte cap.
+// stays under the route's small body cap.
 func (a *Auth) personalSetting(path string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) { a.personalSettingHTTP(path, w, r) }
 }
 
 func (a *Auth) personalSettingHTTP(path string, w http.ResponseWriter, r *http.Request) {
 	put := r.Method == http.MethodPut
-	if r.URL.Path != path || r.URL.EscapedPath() != path || r.URL.RawQuery != "" || !browserHTTP(r) || len(r.TransferEncoding) != 0 || (!put && r.Method != http.MethodGet) || (!put && r.ContentLength > 0) || (put && (r.ContentLength < 2 || r.ContentLength > 128 || r.Header.Get("Content-Type") != "application/json" || len(r.Header.Values("Content-Type")) != 1)) {
+	var maxBody int64 = 128
+	if path == accountPreferencesPath {
+		maxBody = 512
+	}
+	if r.URL.Path != path || r.URL.EscapedPath() != path || r.URL.RawQuery != "" || !browserHTTP(r) || len(r.TransferEncoding) != 0 || (!put && r.Method != http.MethodGet) || (!put && r.ContentLength > 0) || (put && (r.ContentLength < 2 || r.ContentLength > maxBody || r.Header.Get("Content-Type") != "application/json" || len(r.Header.Values("Content-Type")) != 1)) {
 		safe(w, 400, "invalid_request")
 		return
 	}
