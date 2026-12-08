@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:conductor-0812/new-conversation-start-state
 lane: unlaned
 related: ['@new-conversation-title-lingers']
-preparation: ready
+preparation: pending
 ---
 
 # Root cause: freshly started conversations show a grey ring and 'Uusi keskustelu' while the agent already works
