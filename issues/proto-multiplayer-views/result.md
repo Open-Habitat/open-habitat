@@ -122,3 +122,169 @@ Tuotanto tarvitsisi:
    aloitus, koska omistajan tunnuksen käyttö on ehtojen vastaista), 6
    (sivupalkki), 3 (kenelle vastattiin), 8 (kuvakaappaus), 9 (syy), 4
    (muistettu hyväksyntä tarvitsee ensin valtuutuskatselmoinnin).
+
+---
+
+# Kierros 2: ryhmäkeskustelu ensimmäisen kokeilun jälkeen
+
+## Lyhyesti Jarille
+
+Kierros 2 käy läpi ensimmäisen kahden ihmisen kokeilun löydökset
+(`multiplayer-live-test-findings`), jotka muuttavat käyttöliittymää.
+Ruutuja on yksitoista, yksi kutakin löydöstä kohden. Jokaisessa ruudussa on
+ensin tuotanto tänään (**Nyt**, main), sitten kierroksen 1 kaksi suuntaa.
+Ne erosivat yhä jokaisessa ruudussa paitsi nimessä. Ruuduissa 2, 5, 7, 8 ja
+10 on myös puhelinrivi.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-08-ryhmakeskustelu-2/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-08-ryhmakeskustelu-2/offline.html`
+- Kuvat: `/var/tmp/agent-keep/proto-multiplayer-views/round-2-check/`
+  (jaetun tarkistuksen 228 kuvaa: molemmat suunnat, molemmat teemat,
+  1440 ja 390 px) ja `round-2-mentions/` (@-lista ja lähetys kummassakin
+  suunnassa)
+
+**Nimi:** ehdotan nimeä **Ryhmäkeskustelu / Group conversation**, jonka
+lyhyt muoto sivupalkissa on ”Ryhmä”. Sana on tuttu muista viestimistä,
+eikä se sekoitu Jaa-linkkeihin eikä Jaettu kanssasi -osioon.
+Englanninkielinen nimi on yhtä selvä. Muut ehdokkaat ovat Yhteiskeskustelu
+(harvinaisempi, ja ”yhteinen” on lähellä ”jaettua”) ja Keskustelu yhdessä
+(lämmin, mutta ei substantiivi, joten asetuksissa siitä tulee kömpelö).
+
+**Suositus: 1 · Paikat.** Se korjaa jokaisen löydöksen siinä kohdassa,
+jossa ongelma huomattiin, eikä vie keskustelulta leveyttä. Suunnasta 2
+kannattaa ottaa yksi osa: avoimen keskustelun kiinnitys sivupalkin
+yläreunaan (ruutu 3), koska väärään keskusteluun kirjoittaminen oli
+kokeilun toistuvin virhe. Ehdotettu järjestys: nimi (1), kutsut ja
+sivupalkki (2, 3), osoittaminen ja osallistujan tila (6, 8), sitten loput.
+
+## Suunnat
+
+Akseli on sama kuin kierroksessa 1. Kysymys on, korjataanko kukin
+löydös paikallaan vai kootaanko ihmisiin liittyvä tieto yhteen paneeliin.
+
+- **1 · Paikat**: kutsut omana osionaan sivupalkissa, tila yhtenä rivinä
+  kentän yllä, osoite (@ ja Ihmisille/Agentille) kentässä ja oikeudet
+  hyväksyntäkortissa.
+- **2 · Ihmiset yhdessä**: keskustelun oikeassa reunassa on Ihmiset-paneeli,
+  jossa ovat läsnäolo, kirjoittaminen, agentin työ, oikeudet ja kutsu.
+  Agentti päättää itse, onko viesti sille, ja kertoo yhdellä rivillä, jos
+  jättää viestin ihmisille.
+
+| Ruutu | Nyt (main) | 1 · Paikat | 2 · Ihmiset yhdessä |
+|---|---|---|---|
+| 1 Nimi | Ei yhtä nimeä: kokeilu on ”Muut ihmiset keskustelussa”, ikkuna ”Kutsu keskusteluun” ja osio ”Jaettu kanssasi”. Puheessa nimi on moninpeli. | (1 ja 2) Ryhmäkeskustelu näkyy painikkeessa ”Uusi ryhmäkeskustelu”, kutsussa ja sivupalkin Kutsut-osiossa, otsakkeen merkissä ”Ryhmä” ja asetuksissa. Kolme ehdokasta voi vaihtaa ruudun yläreunasta. | |
+| 2 Kutsut | Kahdella Ainon kutsulla on sama rivi (kasvot, nimi ja Kutsu). Vanhentunut kutsu avautuu ilmoitukseen ”ei saatavilla”. | Kutsut on oma osio ylimpänä. Rivillä on kirjekuori, ”Aino: keskustelun nimi” ja ”kutsui sinut · aika” sekä Liity ja Ei nyt. Vanhentunut kutsu näyttää syyn hetken ja poistuu. | Kutsu on Sinun vuorosi -osiossa korttina (nimi, kutsuja, mukana olevat, Liity). Vanhentunut kutsu ei näy, ja sen tilalla on yksi rivi syystä. |
+| 3 Sivupalkki | Osiot vierivät erikseen ohuina siivuina. Avoin keskustelu erottuu vain taustavärillä. | Koko sivupalkki vierii yhtenä, ja osioiden otsikot jäävät yläreunaan. Avoimella rivillä on vahva reuna. Kentässä lukee ”Kirjoita keskusteluun …”, ja sen alla näkyy, ketkä viestin näkevät. | Koko sivupalkki vierii yhtenä. Yläreunaan on kiinnitetty osiolista määrineen (siirtää osioon) ja Avoinna-rivi. |
+| 4 Kutsu | Kutsu on ihmisrivillä. Ikkuna merkitsee kutsutut, mutta ei kerro, kuka on paikalla, eikä sitä, että kutsuttu näkee vanhat viestit. | Kutsu on otsakkeen rivillä. Ikkunassa ovat ensin Mukana tiloineen, sitten haku ja Kutsu lisää. Kutsusta tulee keskusteluun rivi. | Paneelissa ovat mukana olevat tiloineen ja haku, josta kutsu lähtee suoraan. |
+| 5 Viestit | Omat viestit oikealla ja muiden vasemmalla. Agentin vastaukset näkyvät kokonaan, eikä niistä näe, kenelle ne ovat. Myöhemmin liittyvä saa koko historian. | ”Vastaus: Ville” tai ”Vastaus sinulle”, ja pitkä vastaus on taitettu ensimmäiseen virkkeeseen. Liittyvä näkee ensin koosteen. | Pyyntö ja vastaus ovat parina, ja vastaus on yhden rivin tiivistelmä, jonka voi avata. Mitä on tapahtunut? tekee koosteen pyynnöstä. |
+| 6 Osoittaminen | Agentti ottaa Maijan Villelle osoittaman kysymyksen tehtäväksi. | Kenttä näyttää ennen lähetystä, kenelle viesti menee (Ihmisille, Agentille tai @-nimen mukaan). Ryhmässä oletus on Ihmisille, ja viestin alla lukee esimerkiksi ”Villelle · Agentti ei vastaa”. | @ auttaa, mutta agentti päättää itse. Kun se jättää viestin ihmisille, siitä tulee yksi rivi. Kysymykseen ”onko tämä tehty?” se tarkistaa eikä rakenna. |
+| 7 Tila | Omistaja näkee paikalla olevien määrän. Kirjoittaminen näkyy vain suljetussa paneelissa, ja nauhassa lukee ”Agentti työskentelee” kertomatta, kenen pyynnöstä. | Kentän yllä on yksi tilarivi: agentin työ (kenen pyynnöstä ja mitä) ja kuka kirjoittaa. | Paneelissa on jokaisella oma elävä rivi, ja puhelimessa samat tiedot ovat siruina. |
+| 8 Osallistujan tila | Yksi laatikko sekoittaa oikeudet, työn ja Pysäytä vuoro -painikkeen. Pysäytys näkyy myös Ainon työn aikana. | Oikeudet ovat otsakkeen alla yhtenä lauseena (avattava lista). Kentän yllä on vuoro: Pysäytä vastaus vain omaan viestiin, ja Ainon työstä lukee ”Vain Aino voi pysäyttää tämän”. | Mitä voit tehdä on paneelissa, ja vuoro on agentin rivillä. |
+| 9 Oikeudet | Hyväksyntä koskee yhtä pyyntöä, ja Salli kaikki päättyy osallistujan seuraavaan viestiin. | Kortissa on Salli kerran, Salli tässä keskustelussa (vahvistetaan) ja Älä salli. Lupa näkyy otsakkeessa merkkinä, josta sen voi perua, ja käytöstä tulee rivi. | Paneelissa on keskustelun taso (Vain teksti, Valitut toimet, Täydet oikeudet). Kortin painike lisää komennon valittuihin toimiin. |
+| 10 Otsake | Omistajalla 72 px (yläpalkki ja ihmisrivi). Osallistujalla kolme riviä ja nauha. | Yksi rivi, omistajalla 45 px: merkki, otsikko, työtila tai omistaja, kasvot ja Kutsu. | Yksi rivi, 36 px: otsikko ja Ihmiset 3. |
+| 11 Ilmoitus | Rivi siirtyy Käynnissä-osioon, koska agentti vastaa. Ääntä ei kuulu, eikä rivi kerro kirjoittajaa (ei tarkistettu livenä). | Rivi nousee Sinun vuorosi -osioon (”Ville kirjoitti · 1 uusi”), kuuluu lyhyt ääni enintään kerran kahdessa minuutissa, ja keskustelussa on Uudet viestit -viiva. | Ilmoitus tulee kelloon viestin alun kanssa, ja rivi jää Hiljaiset-osioon merkinnällä. Keskustelukohtaisesti voi valita, ilmoitetaanko kaikista viesteistä vai vain maininnoista. |
+
+Otsakkeiden korkeudet on mitattu sivulla 1440 px leveydellä, ja jokaisen
+kehyksen alla näkyy oma lukemansa.
+
+## Host-tiedot: mitä on nyt ja mitä tuotanto tarvitsisi
+
+On nyt: muiden viestien kuplat ja oma viesti oikealla (main), osallistujan
+läsnäolo ja kirjoittaminen (`presenceGuest`, `presence.changed`;
+kirjoittaminen näkyy vain omistajan ihmispaneelissa), osallistujan nauha
+ja Pysäytä vuoro (`SharedConversation.tsx`, `abortGuest`), kutsukohtainen
+hyväksyntä ja Jaettu kanssasi omistajan nimellä. Kokeilun käyttöliittymänimi
+on katalogissa ”Muut ihmiset keskustelussa”.
+
+Tuotanto tarvitsisi:
+
+- **Nimi (1)**: tekstimuutos `web/src/text/multiplayer.ts`:ssä ja
+  katalogissa. Ei hostin tietoa.
+- **Kutsut (2)**: gatewayn `listShared` palauttaa keskustelun nimen ja
+  kutsun ajan, ja indeksi suodattaa kutsut, joiden keskustelu on arkistoitu
+  tai poistettu (nyt vain omistajan daemon kieltäytyy avattaessa).
+  Suunnassa 1 tarvitaan lisäksi poistumisen syy lyhyeksi ajaksi
+  (arkistoitu tai peruttu), suunnassa 2 vain tieto siitä, että kutsu
+  poistui. Sopimusmuutos alkaa `contracts/v1/`:stä.
+- **Sivupalkki (3)**: pelkkä selain (`WorkspaceRail`, `NowSections`):
+  yksi vieritysalue ja sticky-otsikot tai kiinnitetty Avoinna-rivi.
+  Safarin kosketuslevyvierityksen virhe tarkistetaan samalla. Kentän
+  ”Näkyy: …” käyttää jo olemassa olevaa jäsenlistaa.
+- **Kutsu (4)**: tila ”paikalla” on jo läsnäolotiedossa. Ei uutta hostin
+  tietoa.
+- **Viestit (5)**: tieto siitä, kenen vuoroon vastaus kuuluu (daemon tuntee
+  sen, `turnModeBy`; kierroksen 1 kohta). Taittaminen on pelkkää selainta.
+  Kooste on mallin vuoro, joka maksetaan palvelimen avaimella, joten
+  tarvitaan erillinen ”kooste”-kutsu, joka ei kirjoitu keskustelun
+  historiaan agentin viestinä, ja raja sille, kuinka usein sen saa ajaa.
+- **Osoittaminen (6)**: viestin vastaanottaja tallennetaan viestin mukana
+  (`to`: ihmiset, agentti tai henkilö). Suunnassa 1 daemon ei käynnistä
+  agentin vuoroa, kun viesti on ihmisille. Suunnassa 2 agentti saa viestin
+  aina, ja sen ohjeisiin (system prompt) tulee sääntö muille osoitetuista
+  viesteistä sekä tapa kertoa ”jätin tämän ihmisille” ilman näkyvää
+  vastausta. Suunta 2 maksaa jokaisesta ihmisten välisestä viestistä yhden
+  mallikutsun.
+- **Tila (7)**: agentin työn tekijä (kenen pyynnöstä) ja nykyinen toimi
+  osallistujan näkymään. Omistajan kirjoittaminen osallistujalle
+  (nyt kirjoittamista lähettää vain osallistuja).
+- **Osallistujan tila (8)**: `abortGuest` sallitaan vain, kun käynnissä
+  oleva vuoro alkoi osallistujan omasta viestistä. Tämä on valtuutusraja
+  daemonissa, ei pelkkä painikkeen piilotus.
+- **Oikeudet (9)**: sama kuin kierroksen 1 muistettu hyväksyntä, mutta
+  keskustelukohtainen eikä henkilökohtainen: keskustelun tietueeseen
+  tarkistettu ja rajattu toimilista, revisio ja tarkistus jokaisen
+  dispatchin kohdalla. Valtuutusraja, joka tarvitsee oman katselmointinsa
+  ennen koodia.
+- **Otsake (10)**: pelkkä selain.
+- **Ilmoitus (11)**: omistajan rail-näkymään merkintä ”osallistuja
+  kirjoitti” (kuka ja montako lukematonta). Suunnassa 2 lisäksi
+  StatusBell-kohde ja keskustelukohtainen ilmoitusasetus.
+
+## Myöhemmin tarkistettavat päätökset
+
+- **Johtava nimi on Ryhmäkeskustelu.** Vaihtoehtoina olivat
+  Yhteiskeskustelu ja Keskustelu yhdessä. Valitsin sen tuttuuden ja
+  törmäämättömyyden vuoksi, ja ruudussa 1 voi verrata kaikkia kolmea.
+- **Kutsut on oma osio Jaettu kanssasi -osion tilalla** (suunta 1), ja
+  liitytty keskustelu siirtyy tavallisiin osioihin kuten kierroksessa 1.
+  Vaihtoehto olisi ollut pitää Jaettu kanssasi -otsikko. Se ei kuitenkaan
+  kerro kutsusta, ja juuri se oli kokeilun sekaannus.
+- **Vanhentunut kutsu näyttää syyn kahdeksan sekuntia** (suunta 1) ja
+  poistuu sitten itsestään. Vaihtoehto oli poistaa se heti. Syy jätettiin,
+  koska muuten kutsu katoaisi selittämättä.
+- **Ryhmäkeskustelun oletusosoite on Ihmisille** (ruutu 6, suunta 1).
+  Vaihtoehtona oli Agentille, kuten yksin keskusteltaessa. Valitsin
+  Ihmisille, koska kokeilussa agentti tarttui ihmisten välisiin viesteihin.
+  Valinta näkyy aina kentässä ennen lähetystä.
+- **Osallistuja voi pysäyttää vain vastauksen omaan viestiinsä** (ruutu 8).
+  Tuotanto sallii pysäytyksen mihin tahansa käynnissä olevaan vuoroon.
+  Tämä on valtuutusmuutos daemonissa ja kuuluu samaan katselmointiin kuin
+  muistettu hyväksyntä.
+- **Keskustelukohtainen lupa koskee kaikkia keskustelun ihmisiä** (ruutu 9),
+  ei yksittäistä henkilöä kuten kierroksen 1 suunnassa 1. Se on
+  yksinkertaisempi selittää (”tässä keskustelussa”), mutta antaa luvan myös
+  myöhemmin kutsutulle. Siksi vahvistusteksti sanoo sen.
+- **Kooste on mallin tekemä ja merkitty sellaiseksi** (ruutu 5). Se voi
+  erehtyä, joten alkuperäiset viestit pysyvät sen alla.
+- **Ilmoitusääni soi enintään kerran kahdessa minuutissa** (ruutu 11,
+  suunta 1). Arvo on keksitty. Safarin äänivirhe on erillinen asia, eikä
+  sitä käsitellä tässä.
+- **Puhelimen sivupalkki jäi pois ruudusta 3**, koska
+  `phone-rail-nav-crowds-lists` käsittelee sen.
+- **Arkkitehtuuri-idea (avaimet välityspalvelimen takana) ja käyttöehdot**
+  eivät ole käyttöliittymää, joten niillä ei ole ruutua.
+
+## Kysymyksiä Jarille (kierros 2)
+
+1. **Nimi**: sopiiko Ryhmäkeskustelu / Group conversation, vai
+   Yhteiskeskustelu tai jokin oma?
+2. **Suunta**: 1 · Paikat ja siihen suunnan 2 kiinnitetty Avoinna-rivi
+   sivupalkkiin? Vai Ihmiset-paneeli (2)?
+3. **Osoittaminen (ruutu 6)**: kumpi tapa? Kentän valinta, jossa oletus on
+   Ihmisille ja agentti vastaa vain pyydettäessä (1). Vai agentin oma
+   harkinta, joka maksaa mallikutsun jokaisesta ihmisten välisestä
+   viestistä (2)?
+4. **Järjestys**: ensin 1, 2, 3, sitten 6 ja 8? Ruudut 8 (pysäytysraja) ja
+   9 (keskustelun lupa) muuttavat valtuutusta, joten ne tarvitsevat ensin
+   katselmoinnin.
