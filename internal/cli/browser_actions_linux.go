@@ -24,6 +24,7 @@ type browserAction struct {
 	verb, tab, value, selector, name string
 	text, within, frame              string
 	point                            *browserClickPoint
+	expectDownload                   bool
 	files                            []browserUploadFile
 	timeout                          time.Duration
 }
@@ -65,7 +66,14 @@ func parseBrowserAction(args []string) (browserAction, error) {
 			files = append(files, args[i])
 			continue
 		}
-		allowed := flag == "--timeout-seconds" || (flag == "--tab" && a.verb != "tabs") || (flag == "--name" && (a.verb == "download" || a.verb == "screenshot")) || (flag == "--selector" && (a.verb == "click" || a.verb == "type" || a.verb == "upload")) || (flag == "--text-file" && a.verb == "type") || ((flag == "--text" || flag == "--within" || flag == "--x" || flag == "--y") && a.verb == "click") || (flag == "--frame" && browserFrameVerb(a.verb))
+		if flag == "--expect-download" && a.verb == "click" {
+			if a.expectDownload {
+				return a, usage("duplicate --expect-download")
+			}
+			a.expectDownload = true
+			continue
+		}
+		allowed := flag == "--timeout-seconds" || (flag == "--timeout" && a.verb == "click") || (flag == "--tab" && a.verb != "tabs") || (flag == "--name" && (a.verb == "download" || a.verb == "screenshot" || a.verb == "click")) || (flag == "--selector" && (a.verb == "click" || a.verb == "type" || a.verb == "upload")) || (flag == "--text-file" && a.verb == "type") || ((flag == "--text" || flag == "--within" || flag == "--x" || flag == "--y") && a.verb == "click") || (flag == "--frame" && browserFrameVerb(a.verb))
 		if !allowed || i+1 == len(args) {
 			return a, usage("invalid browser argument " + flag + "; see agent browser " + a.verb + " --help")
 		}
@@ -146,6 +154,12 @@ func parseBrowserAction(args []string) (browserAction, error) {
 			return a, usage(a.verb + " expects no positional arguments; see agent browser " + a.verb + " --help")
 		}
 	}
+	if alias, supplied := values["--timeout"]; supplied {
+		if _, supplied := values["--timeout-seconds"]; supplied {
+			return a, usage("use --timeout or --timeout-seconds, not both")
+		}
+		values["--timeout-seconds"] = alias
+	}
 	if s, ok := values["--timeout-seconds"]; ok {
 		n, err := strconv.Atoi(s)
 		if err != nil || n < 1 || n > 120 {
@@ -162,10 +176,12 @@ func parseBrowserAction(args []string) (browserAction, error) {
 	if (a.verb == "click" || a.verb == "type" || a.verb == "upload") && a.point == nil && a.text == "" && (strings.TrimSpace(a.selector) == "" || len(a.selector) > 4096) {
 		return a, usage("expected a nonempty CSS selector of at most 4096 bytes, positional or --selector")
 	}
-	if a.verb == "download" || a.verb == "screenshot" {
-		if a.name == "" || a.name == "." || a.name == ".." || filepath.Base(a.name) != a.name || strings.ContainsAny(a.name, "\x00\r\n") || len(a.name) > 200 {
-			return a, usage("--name is required: a filename, not a path (at most 200 bytes)")
-		}
+	_, hasName := values["--name"]
+	if hasName && a.verb == "click" && !a.expectDownload {
+		return a, usage("click --name requires --expect-download")
+	}
+	if (hasName || a.verb == "download" || a.verb == "screenshot") && !validBrowserOutputName(a.name) {
+		return a, usage("--name must be a nonempty filename, not a path (at most 200 bytes)")
 	}
 	if a.verb == "upload" {
 		var err error
@@ -229,10 +245,13 @@ func executeBrowserAction(a browserAction, st browserConnectionInfo) (any, error
 	if !filepath.IsAbs(st.Socket) || st.Path != "/devtools/browser" {
 		return nil, system("browser_protocol", "browser status has no usable socket_path/ws_path; check the installed versions")
 	}
-	if a.verb == "screenshot" || a.verb == "download" {
+	if a.verb == "screenshot" || a.verb == "download" || (a.expectDownload && a.name != "") {
 		if err := checkBrowserOutput(st.Downloads, a.name); err != nil {
 			return nil, err
 		}
+	}
+	if a.expectDownload && !filepath.IsAbs(st.Downloads) {
+		return nil, system("browser_output_unavailable", "default download directory unavailable")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), a.timeout)
 	defer cancel()
@@ -587,6 +606,16 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 						return nil, err
 					}
 				}
+				if a.expectDownload {
+					frameID := c.clickFrame
+					if a.frame != "" {
+						frameID = frame.ID
+					}
+					if err := c.armDownload(frameID); err != nil {
+						return nil, err
+					}
+					defer c.cancelClickDownload()
+				}
 				if err := c.pointerClick(point.X, point.Y); err != nil {
 					return nil, err
 				}
@@ -596,6 +625,14 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 			result["value"] = v
 			c.leaveFrame()
 		}
+	}
+	if a.expectDownload {
+		// An attachment navigation need not finish a page load. Wait on
+		// the browser download, not the page lifecycle.
+		if err := c.finishClickDownload(downloads, a.name, result); err != nil {
+			return nil, err
+		}
+		return result, nil
 	}
 	if a.verb == "click" {
 		if err := c.settleClick(); err != nil {
@@ -649,8 +686,15 @@ for(const r of e.getClientRects()){
   if(rr-l>=1 && b-t>=1){x=(l+rr)/2;y=(t+b)/2;break;}
 }
 if(x===undefined)return {refused:'not_visible',count:1};
-const hit=document.elementFromPoint(x,y);
-if(!hit || (hit!==e && !e.contains(hit))){
+let hit=document.elementFromPoint(x,y);
+for(;hit?.shadowRoot;){
+  const deeper=hit.shadowRoot.elementFromPoint(x,y);
+  if(!deeper || deeper===hit)break;
+  hit=deeper;
+}
+let target=hit;
+for(;target && target!==e;target=target.assignedSlot || target.parentElement || target.getRootNode().host){}
+if(target!==e){
   let d='nothing';
   if(hit){d=hit.localName+(hit.id?'#'+hit.id:'');for(const c of Array.from(hit.classList).slice(0,3))d+='.'+c;}
   return {refused:'covered',count:1,covered:d.slice(0,200)};
@@ -669,6 +713,9 @@ func (c *browserCDP) pointerClick(x, y float64) error {
 		{"type": "mousePressed", "x": x, "y": y, "button": "left", "buttons": 1, "clickCount": 1},
 		{"type": "mouseReleased", "x": x, "y": y, "button": "left", "buttons": 0, "clickCount": 1},
 	} {
+		if c.clickDownload != nil && event["type"] == "mousePressed" {
+			c.clickDownload.listening = true
+		}
 		if err := c.call("Input.dispatchMouseEvent", event, nil); err != nil {
 			return err
 		}

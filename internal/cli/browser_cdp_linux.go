@@ -20,7 +20,7 @@ import (
 
 // browserCDP is one bounded CLI operation, not a second browser owner. The
 // existing host arbitrates control and marks targets when this client attaches.
-// Calls are serial; only navigation lifecycle events need retaining between replies.
+// Calls are serial; navigation and download events can arrive between replies.
 type browserCDP struct {
 	conn    net.Conn
 	reader  *bufio.Reader
@@ -36,8 +36,9 @@ type browserCDP struct {
 	loads   map[string]bool
 	loaders map[string]string
 	// Only the attached main frame matters when a click starts navigation.
-	clickFrame   string
-	clickLoading bool
+	clickFrame    string
+	clickLoading  bool
+	clickDownload *browserClickDownload
 	// Non-nil while frames are discovered: the iframe sessions auto-attach
 	// reports, each the agent's as a child of its own.
 	frameSessions []string
@@ -172,6 +173,9 @@ func (c *browserCDP) next() (map[string]json.RawMessage, error) {
 					c.contexts["frame:"+p.Context.AuxData.FrameID] = p.Context.UniqueID
 				}
 			}
+		}
+		if c.clickDownload != nil && session == "" {
+			c.clickDownload.observe(method, m["params"])
 		}
 		if session == c.page && c.clickFrame != "" {
 			var p struct{ FrameID string }

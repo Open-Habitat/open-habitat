@@ -286,6 +286,30 @@ func TestPersonsControlHoldsTheAgentUntilGivenBack(t *testing.T) {
 	}
 }
 
+func TestDownloadEventsDoNotCrossPersonControl(t *testing.T) {
+	c := newFakeChrome(t)
+	ag := connectAgent(t, c)
+	ag.send(map[string]any{"id": 1, "method": "Browser.setDownloadBehavior", "params": map[string]any{"behavior": "default", "eventsEnabled": true}})
+	subscribe := c.expect("Browser.setDownloadBehavior")
+	c.send(map[string]any{"id": subscribe["id"], "result": map[string]any{}})
+	ag.recv()
+	event := map[string]any{"method": "Browser.downloadWillBegin", "params": map[string]any{"guid": "synthetic"}}
+	c.send(event)
+	if got := ag.recv(); got["method"] != event["method"] {
+		t.Fatalf("capture did not get download event: %v", got)
+	}
+	c.mux.setControl(true)
+	reset := c.expect("Browser.setDownloadBehavior")["params"].(map[string]any)
+	if reset["behavior"] != "default" || reset["eventsEnabled"] != false {
+		t.Fatalf("handoff did not reset download subscription: %v", reset)
+	}
+	c.send(event)
+	ag.silent()
+	c.mux.setControl(false)
+	c.send(event)
+	ag.silent()
+}
+
 func TestTheAgentCannotGrantItselfTheClipboard(t *testing.T) {
 	c := newFakeChrome(t)
 	ag := connectAgent(t, c)

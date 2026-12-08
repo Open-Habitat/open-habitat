@@ -76,8 +76,9 @@ instead of using `eval` to tag an element with generated CSS classes. It matches
 an exact, case-sensitive accessible name or visible text after collapsing runs
 of Unicode whitespace (including non-breaking spaces) to one space and trimming
 both sides. It searches visible enabled buttons, links and button/link roles in
-the main document, or in the `--frame` frame (not shadow roots). Use `--text`
-instead of a selector, never together.
+the main document or the `--frame` frame, including nested open shadow roots.
+Closed shadow roots are not searched. Use `--text` instead of a CSS selector,
+never together; CSS selectors do not cross shadow boundaries.
 `--within dialog` restricts it to the topmost visible open dialog, with no
 page fallback. Zero or several matches refuse without clicking and list bounded
 candidate text, accessible names, roles and short locators; use the dialog scope
@@ -132,6 +133,23 @@ waited for: read the frame again, or wait for what you expect with a Promise
 in `eval --frame`. The result's `url` and `title` stay the tab's, and `frame`
 names the frame acted in. The same consent applies inside a frame: a payment
 widget's button is the purchase.
+
+## Capturing a download from a click
+
+Use `click --tab <id> --text 'Download receipt' --expect-download --name receipt.pdf --json`
+when a click starts a download instead of opening a document URL. This also
+works for links that generate a `blob:` URL in JavaScript. It waits for the
+first download from the selected frame; use `--frame` for an iframe. Omit
+`--name` to use Chrome's suggested filename. The JSON result has `path`,
+`bytes` and `mime_type` (detected from the file's contents). Chrome must
+save to the browser's default download directory; existing names are never
+overwritten. Keep other downloads from the same frame out of the wait.
+
+`--timeout 15` (or `--timeout-seconds 15`) limits the whole command, including
+the wait. A timeout does not undo the click or stop the page from starting a
+later download: inspect the page or Chrome's Downloads before trying again.
+Use `browser download` for a known HTTP(S) URL rather than clicking a link
+that just opens a document preview.
 
 ## Attaching a file to a form
 

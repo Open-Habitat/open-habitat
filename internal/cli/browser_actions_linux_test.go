@@ -190,6 +190,7 @@ func TestBrowserActionsNative(t *testing.T) {
 	requested := make(chan struct{}, 1)
 	clickRelease := make(chan struct{})
 	clickRequested := make(chan struct{}, 2)
+	stalledDownloadCanceled := make(chan struct{}, 1)
 	pdf := append([]byte("%PDF-1.4\n"), bytes.Repeat([]byte{0, 1, 127, 128, 255, '\n'}, 40000)...)
 	pdf = append(pdf, []byte("\n%%EOF\n")...)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -219,6 +220,16 @@ func TestBrowserActionsNative(t *testing.T) {
 			} else {
 				io.WriteString(w, `<!doctype html>`+canvasClickFixture)
 			}
+		case "/shadow-download":
+			io.WriteString(w, `<!doctype html><button>Duplicate</button><button id="noop">No download</button><a href="/stall-download" download="stalled.pdf">Stalled download</a><div id="outer"></div><div id="closed"></div><script>
+			async function receipt() {
+			  const url=URL.createObjectURL(await (await fetch('/receipt.pdf')).blob());
+			  const a=document.createElement('a'); a.href=url; a.download='generated.pdf'; document.body.append(a); a.click(); a.remove();
+			}
+			const shadow=outer.attachShadow({mode:'open'}); shadow.innerHTML='<div id="inner"></div>';
+			shadow.querySelector('#inner').attachShadow({mode:'open'}).innerHTML='<a href="javascript:void receipt()">Generate receipt</a> <span role="button" aria-label="Duplicate">Other control</span><button aria-label="Shadow only" onclick="window.shadowClicks=(window.shadowClicks||0)+1">Open</button>';
+			closed.attachShadow({mode:'closed'}).innerHTML='<button>Closed only</button>';
+			</script><style>button,span{display:inline-block;min-width:40px;min-height:20px}</style>`)
 		case "/text-click":
 			io.WriteString(w, textClickFixture)
 		case "/upload", "/upload-frame", "/upload-churn", "/got":
@@ -232,6 +243,12 @@ func TestBrowserActionsNative(t *testing.T) {
 			case <-r.Context().Done():
 			}
 			w.WriteHeader(204)
+		case "/stall-download":
+			w.Header().Set("Content-Type", "application/pdf")
+			w.Write(pdf)
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+			stalledDownloadCanceled <- struct{}{}
 		case "/receipt.pdf":
 			cookie, err := r.Cookie("signed")
 			if err != nil || cookie.Value != "yes" {
@@ -428,6 +445,58 @@ func TestBrowserActionsNative(t *testing.T) {
 	if after, _ := os.ReadFile(download["path"].(string)); !bytes.Equal(after, pdf) {
 		t.Fatal("existing download changed")
 	}
+	{
+		run(browserAction{verb: "goto", tab: tab, value: server.URL + "/shadow-download"})
+		for label, count := range map[string]string{"Duplicate": "2", "Closed only": "0"} {
+			_, err := executeBrowserAction(browserAction{verb: "click", tab: tab, text: label, timeout: 5 * time.Second}, st)
+			if err == nil || !strings.Contains(err.Error(), "matched "+count+" visible") {
+				t.Fatalf("%q: %v", label, err)
+			}
+		}
+		run(browserAction{verb: "click", tab: tab, text: "Shadow only"})
+		if got := run(browserAction{verb: "eval", tab: tab, value: "window.shadowClicks"})["value"]; got != float64(1) {
+			t.Fatal(got)
+		}
+		for _, tc := range []struct{ name, want string }{{"captured.pdf", "captured.pdf"}, {"", "generated.pdf"}} {
+			got := run(browserAction{verb: "click", tab: tab, text: "Generate receipt", expectDownload: true, name: tc.name})
+			path := filepath.Join(st.Downloads, tc.want)
+			if got["path"] != path || got["bytes"] != float64(len(pdf)) || got["mime_type"] != "application/pdf" {
+				t.Fatalf("capture metadata: %v", got)
+			}
+			if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, pdf) {
+				t.Fatalf("download content: %d bytes, %v", len(data), err)
+			}
+		}
+		for _, tc := range []struct {
+			a    browserAction
+			want string
+		}{
+			{browserAction{text: "Generate receipt", name: "captured.pdf"}, "already exists; choose an unused --name"},
+			{browserAction{text: "No download", name: "absent.pdf"}, "no download from the selected frame before timeout"},
+			{browserAction{text: "Stalled download", name: "absent.pdf"}, "download did not complete before timeout"},
+		} {
+			x := tc.a
+			x.verb, x.tab, x.expectDownload, x.timeout = "click", tab, true, time.Second
+			if _, err := executeBrowserAction(x, st); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("wanted %q, got %v", tc.want, err)
+			}
+		}
+		select {
+		case <-stalledDownloadCanceled:
+		case <-time.After(3 * time.Second):
+			t.Fatal("Chrome did not cancel the stalled transfer")
+		}
+		entries, err := os.ReadDir(st.Downloads)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range entries {
+			if entry.Name() != "receipt.pdf" && entry.Name() != "captured.pdf" && entry.Name() != "generated.pdf" && !strings.HasSuffix(entry.Name(), ".png") {
+				t.Fatalf("unexpected artifact: %s", entry.Name())
+			}
+		}
+	}
+	run(browserAction{verb: "goto", tab: tab, value: server.URL})
 	tabs := run(browserAction{verb: "tabs"})
 	b, _ = json.Marshal(tabs)
 	if bytes.Contains(b, []byte(`"url"`)) {

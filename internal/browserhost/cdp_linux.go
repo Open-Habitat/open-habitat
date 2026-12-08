@@ -124,14 +124,17 @@ type cdpMux struct {
 	ambiguous map[string][][]byte
 	// cleaning is closed when a departed agent's cleanup is in Chrome's
 	// pipe; the next agent waits for it so its commands come after.
-	cleaning   chan struct{}
-	agent      *agentConn
-	person     bool
-	held       [][]byte
-	heldSize   int
-	pointer    pointer
-	lastWindow string
-	request    *windowRequest
+	cleaning chan struct{}
+	agent    *agentConn
+	person   bool
+	// Download notifications are browser-wide. A subscription belongs to
+	// the agent's current turn, not to the next person's clicks.
+	downloadEvents bool
+	held           [][]byte
+	heldSize       int
+	pointer        pointer
+	lastWindow     string
+	request        *windowRequest
 	// activity is when an agent last left or the person last looked; an
 	// attached agent is activity by itself.
 	activity time.Time
@@ -365,6 +368,10 @@ func (m *cdpMux) fromChrome(msg []byte) {
 			own = m.owner[head.SessionID]
 		}
 		to = own
+	case "Browser.downloadWillBegin", "Browser.downloadProgress":
+		if m.downloadEvents && !m.person && head.SessionID == "" {
+			to = m.agent
+		}
 	case "Target.targetDestroyed":
 		var p struct {
 			TargetID string `json:"targetId"`
@@ -565,6 +572,12 @@ func (m *cdpMux) forwardLocked(a *agentConn, fields map[string]json.RawMessage) 
 	var method, session string
 	_ = json.Unmarshal(fields["method"], &method)
 	_ = json.Unmarshal(fields["sessionId"], &session)
+	if method == "Browser.setDownloadBehavior" && session == "" {
+		var p struct{ EventsEnabled bool }
+		if json.Unmarshal(fields["params"], &p) == nil {
+			m.downloadEvents = p.EventsEnabled
+		}
+	}
 	r := &route{owner: a, id: fields["id"], method: method}
 	if method == "Target.attachToTarget" {
 		var t struct {
@@ -620,6 +633,7 @@ func (m *cdpMux) leave(a *agentConn) {
 		return
 	}
 	m.agent = nil
+	m.downloadEvents = false
 	m.held, m.heldSize = nil, 0
 	m.activity = m.now()
 	m.agentLeft = m.activity
@@ -656,12 +670,16 @@ func (m *cdpMux) leave(a *agentConn) {
 	}
 	m.send("Target.setAutoAttach", map[string]any{"autoAttach": false, "waitForDebuggerOnStart": false, "flatten": true})
 	m.send("Target.setDiscoverTargets", map[string]any{"discover": false})
-	m.send("Browser.setDownloadBehavior", map[string]any{"behavior": "default"})
+	m.resetDownloadBehavior()
 	m.mu.Lock()
 	m.cleaning = nil
 	close(cleaning)
 	m.mu.Unlock()
 	m.log.Info("browser_agent", "outcome", "closed", "reason", "agent_left", "sessions", len(sessions))
+}
+
+func (m *cdpMux) resetDownloadBehavior() {
+	m.send("Browser.setDownloadBehavior", map[string]any{"behavior": "default", "eventsEnabled": false})
 }
 
 // setControl gives the browser to the person or back to the agent. Giving
@@ -676,6 +694,10 @@ func (m *cdpMux) setControl(person bool) {
 		return
 	}
 	m.person = person
+	resetDownloads := person && m.downloadEvents
+	if resetDownloads {
+		m.downloadEvents = false
+	}
 	m.activity = m.now()
 	m.looked = m.activity
 	var out [][]byte
@@ -693,6 +715,9 @@ func (m *cdpMux) setControl(person bool) {
 		m.held, m.heldSize = nil, 0
 	}
 	m.mu.Unlock()
+	if resetDownloads {
+		m.resetDownloadBehavior()
+	}
 	for _, msg := range out {
 		a.deliver(msg)
 	}

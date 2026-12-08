@@ -88,7 +88,7 @@ var helpSpecs = []helpSpec{
 	{"agent browser text", "Read loaded page text (bounded to 200000 characters)", "agent browser text --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--frame", "--timeout-seconds"}},
 	{"agent browser links", "Read loaded page links (bounded to 2000)", "agent browser links --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--frame", "--timeout-seconds"}},
 	{"agent browser frames", "List the tab's frames (main document 0, iframes including cross-site ones) with the index, id and URL that --frame takes", "agent browser frames --tab 0123456789ABCDEF0123456789ABCDEF --json", []string{"--tab", "--timeout-seconds"}},
-	{"agent browser click", "Real mouse click on one CSS or whitespace-normalized text match, or at explicit viewport coordinates", "agent browser click --tab 0123456789ABCDEF0123456789ABCDEF --text Save --within dialog --json", []string{"--tab", "--selector", "--text", "--within", "--x", "--y", "--frame", "--timeout-seconds", "--dry-run"}},
+	{"agent browser click", "Real mouse click on one CSS or whitespace-normalized text match, or at explicit viewport coordinates", "agent browser click --tab 0123456789ABCDEF0123456789ABCDEF --text Save --within dialog --json", []string{"--tab", "--selector", "--text", "--within", "--x", "--y", "--frame", "--expect-download", "--name", "--timeout", "--timeout-seconds", "--dry-run"}},
 	{"agent browser type", "Replace input/textarea value or contenteditable editing-host text from a UTF-8 file or stdin; never submits", "agent browser type --tab 0123456789ABCDEF0123456789ABCDEF --selector 'input[name=query]' --text-file query.txt --json", []string{"--tab", "--selector", "--text-file", "--frame", "--timeout-seconds", "--dry-run"}},
 	{"agent browser upload", "Set local files on exactly one input[type=file] in the tab, iframes included; read as you, at most 32 files, 32 MiB each and 64 MiB in total; never submits", "agent browser upload --tab 0123456789ABCDEF0123456789ABCDEF --selector 'input[name=attachments]' --file receipt.pdf --file notes.txt --json", []string{"--tab", "--selector", "--file", "--frame", "--timeout-seconds", "--dry-run"}},
 	{"agent browser screenshot", "Save a PNG in the default download directory; refuses existing names", "agent browser screenshot --tab 0123456789ABCDEF0123456789ABCDEF --name page.png --json", []string{"--tab", "--name", "--timeout-seconds", "--dry-run"}},
@@ -331,6 +331,11 @@ func commandHelp(args []string) (any, error) {
 					flag["description"] = "Explicit page target id from goto/status; required except for goto, which opens an own tab by default"
 				case "--name":
 					flag["description"] = "Unused filename (not a path), up to 200 bytes, in status.default_download_directory; never overwrites"
+					if key == "agent browser click" {
+						flag["description"] = "With --expect-download only: unused filename in the default download directory; omit to use Chrome's suggested filename"
+					}
+				case "--expect-download":
+					flag["description"] = "Wait for the first Chrome download from the selected frame after the click, including blob URLs; returns path, bytes and detected mime_type. Use only when the click should start one download."
 				case "--selector":
 					flag["description"] = "CSS selector matching exactly one element; at most 4096 bytes; use this flag or a positional selector, not both"
 					if key == "agent browser upload" {
@@ -338,7 +343,7 @@ func commandHelp(args []string) (any, error) {
 					}
 				case "--text":
 					if key == "agent browser click" {
-						flag["description"] = "Exact case-sensitive accessible name or visible text of one visible enabled button/link (including button/link roles); Unicode whitespace (including NBSP) is collapsed and trimmed on both sides; at most 4096 bytes; exclusive with CSS or coordinates; zero or multiple matches refuse with counts and candidates (exit 1)"
+						flag["description"] = "Exact case-sensitive accessible name or visible text of one visible enabled button/link (including button/link roles), searching nested open shadow roots but not closed roots; Unicode whitespace (including NBSP) is collapsed and trimmed on both sides; at most 4096 bytes; exclusive with CSS or coordinates; zero or multiple matches refuse with counts and candidates (exit 1)"
 					}
 				case "--x", "--y":
 					flag["description"] = "Nonnegative CSS-pixel offset from the viewport's top left (frame-local with --frame). Requires both --x and --y; no selector, --text or --within. No auto-scroll. For tab coordinates, use screenshot and divide image offsets by the screenshot scale (image pixels per CSS pixel, normally devicePixelRatio)."
@@ -351,6 +356,8 @@ func commandHelp(args []string) (any, error) {
 					flag["description"] = "Repeatable path of one regular file you can read (relative to the current directory as in any shell command); symlinks are followed with your rights; directories, devices and FIFOs refuse; the file's name, type and bytes reach the page, never its path; at most 32 files, 32 MiB each and 64 MiB in total"
 				case "--text-file":
 					flag["description"] = "UTF-8 text file or - for stdin, at most 64 KiB; used verbatim including trailing newlines; never submits"
+				case "--timeout":
+					flag["description"] = "Alias for --timeout-seconds; use one or the other"
 				case "--timeout-seconds":
 					flag["description"] = "Whole CDP operation deadline, 1–120 seconds; an expired action may have acted, never replay automatically"
 					flag["default"] = 30
@@ -404,7 +411,7 @@ func helpFlag(name string) map[string]any {
 	v := map[string]any{"long": name, "description": name, "default": nil, "env": nil, "possible_values": []string{}, "deprecated": false, "takes_value": true}
 	// Value-taking options are the default; these are the parser's switches.
 	switch name {
-	case "--json", "--verbose", "--help", "--version", "--dry-run", "--force", "--finished-only", "--current", "--all", "--on", "--off", "--clear", "--now", "--approve-maintenance", "--approve-interruption", "--approve-disruption", "--immediate", "--deletion", "--checkout", "--merged-only", "--interrupted-only", "--empty-only", "--held":
+	case "--json", "--verbose", "--help", "--version", "--dry-run", "--expect-download", "--force", "--finished-only", "--current", "--all", "--on", "--off", "--clear", "--now", "--approve-maintenance", "--approve-interruption", "--approve-disruption", "--immediate", "--deletion", "--checkout", "--merged-only", "--interrupted-only", "--empty-only", "--held":
 		v["takes_value"] = false
 	}
 	switch name {

@@ -29,7 +29,7 @@ func (c *browserCDP) textClickPoint(a browserAction) (point json.RawMessage, err
 		Exception json.RawMessage `json:"exceptionDetails"`
 	}
 	if err := c.call("Runtime.evaluate", c.inContext(map[string]any{
-		"expression":  `(()=>{` + textClickHelpers + `const root=scope(` + string(within) + `);return root ? Array.from(root.querySelectorAll('button,a[href],input[type=button],input[type=submit],input[type=reset],input[type=image],[role~=button],[role~=link]')).filter(eligible) : [];})()`,
+		"expression":  `(()=>{` + textClickHelpers + `const root=scope(` + string(within) + `);return root ? openMatches(root,'button,a[href],input[type=button],input[type=submit],input[type=reset],input[type=image],[role~=button],[role~=link]').filter(eligible) : [];})()`,
 		"objectGroup": group,
 	}), &collected); err != nil {
 		return nil, err
@@ -113,7 +113,7 @@ func (c *browserCDP) textClickPoint(a browserAction) (point json.RawMessage, err
 	if a.frame != "" {
 		settle = `const e=this;` + frameScrolled
 	}
-	return c.elementValue(matches[0].objectID, `async function(){`+settle+`return (()=>{`+textClickHelpers+`const e=this, root=scope(`+string(within)+`);if(!e.isConnected || !root || !root.contains(e) || !eligible(e))return {refused:'text_target_changed'};`+clickPointExpression+`;}`)
+	return c.elementValue(matches[0].objectID, `async function(){`+settle+`return (()=>{`+textClickHelpers+`const e=this, root=scope(`+string(within)+`);if(!e.isConnected || !root || !inScope(root,e) || !eligible(e))return {refused:'text_target_changed'};`+clickPointExpression+`;}`)
 }
 
 func truncateBrowserLabel(s string) string {
@@ -140,19 +140,41 @@ func (c *browserCDP) elementValue(objectID, function string) (json.RawMessage, e
 
 const textClickHelpers = `
 const visible=e=>e.checkVisibility({visibilityProperty:true,opacityProperty:true}) && Array.from(e.getClientRects()).some(r=>r.width>=1 && r.height>=1);
-const eligible=e=>visible(e) && !e.matches(':disabled') && !e.closest('[inert],[aria-disabled="true"]');
+const openMatches=(root, selector)=>{
+  const roots=[root], matches=[];
+  if(root.shadowRoot)roots.push(root.shadowRoot);
+  for(const scope of roots){
+    for(const e of scope.querySelectorAll(selector))matches.push(e);
+    for(const e of scope.querySelectorAll('*'))if(e.shadowRoot)roots.push(e.shadowRoot);
+  }
+  return matches;
+};
+const openParent=e=>e.parentNode instanceof ShadowRoot ? (e.parentNode.mode==='open' ? e.parentNode.host : null) : e.parentNode;
+const inScope=(root,e)=>{for(;e;e=openParent(e))if(e===root)return true;return false;};
+const blocked=e=>{
+  for(;e instanceof Element;e=e.assignedSlot || openParent(e))if(e.matches('[inert],[aria-disabled="true"]'))return true;
+  return false;
+};
+const eligible=e=>visible(e) && !e.matches(':disabled') && !blocked(e);
 const scope=within=>{
   if(!within)return document;
-  const dialogs=Array.from(document.querySelectorAll('[role=dialog],dialog[open]')).filter(e=>visible(e) && !e.closest('[inert]') && (!e.matches('dialog') || e.open));
+  const dialogs=openMatches(document,'[role=dialog],dialog[open]').filter(e=>visible(e) && !blocked(e) && (!e.matches('dialog') || e.open));
   // Paint-order hit testing handles top-layer modals and overlapping stacking
   // contexts. For disjoint dialogs use z-index, then document order.
   return dialogs.reduce((top,e)=>{
     if(!top)return e;
-    if(top.contains(e))return e;
-    if(e.contains(top))return top;
+    if(inScope(top,e))return e;
+    if(inScope(e,top))return top;
     const a=top.getBoundingClientRect(),b=e.getBoundingClientRect();
     const l=Math.max(a.left,b.left,0),r=Math.min(a.right,b.right,innerWidth),t=Math.max(a.top,b.top,0),d=Math.min(a.bottom,b.bottom,innerHeight);
-    if(l<r && t<d){for(const hit of document.elementsFromPoint((l+r)/2,(t+d)/2)){if(e===hit || e.contains(hit))return e;if(top===hit || top.contains(hit))return top;}}
+    if(l<r && t<d){
+      const x=(l+r)/2,y=(t+d)/2;
+      for(let hit of document.elementsFromPoint(x,y)){
+        while(hit?.shadowRoot){const deeper=hit.shadowRoot.elementFromPoint(x,y);if(!deeper || deeper===hit)break;hit=deeper;}
+        if(inScope(e,hit))return e;
+        if(inScope(top,hit))return top;
+      }
+    }
     if(top.matches(':modal')!==e.matches(':modal'))return e.matches(':modal')?e:top;
     return (parseInt(getComputedStyle(top).zIndex)||0)>(parseInt(getComputedStyle(e).zIndex)||0)?top:e;
   },null);
