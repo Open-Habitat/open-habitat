@@ -93,7 +93,19 @@ func TestAgentConversationControls(t *testing.T) {
 	}
 	request("POST", path+"question", `{}`, 400)
 	request("POST", path+"send", `{"message":"x","command_id":"00000000-0000-4000-8000-000000000001","uid":0}`, 400)
+	h.setFile("prompt-hold", "1")
 	request("POST", path+"send", `{"message":"first","command_id":"00000000-0000-4000-8000-000000000001"}`, 200)
+	h.eventually("first prompt titles the agent-created conversation before history exists", func() bool {
+		rows := request("GET", base, "", 200)["sessions"].([]any)
+		for _, row := range rows {
+			session := row.(map[string]any)
+			if session["agent_id"] == "pi:"+id {
+				return session["title"] == "first"
+			}
+		}
+		return false
+	})
+	h.setFile("prompt-hold", "")
 	h.eventually("settled", func() bool { _, s := h.status(c, id); return s.State == "idle" && len(h.prompts()) == 1 })
 	// A repeated command never repeats native work: the controller answers a
 	// spent ID as the same message, without sending it again.

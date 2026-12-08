@@ -3,12 +3,13 @@ created: 2026-12-08
 updated: 2026-12-08
 type: bug
 reporter: conductor
-status: open
+status: fixed
 priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/new-conversation-title-lingers
 lane: unlaned
 preparation: ready
+closed: 2026-12-08
 ---
 
 # A conversation started from the workspace front page stays 'Uusi keskustelu' too long

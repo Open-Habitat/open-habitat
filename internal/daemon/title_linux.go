@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 )
 
 //go:embed title-helper.mjs
@@ -156,6 +157,39 @@ func fallbackTitle(text string) string {
 		runes = runes[:80]
 	}
 	return prefixBytes(string(runes), 160)
+}
+
+// Before Pi saves a new session, the controller already has the first
+// accepted prompt. This is a display fallback, not a native name or a write.
+// Caller holds c.mu.
+func (s *conversation) inMemoryTitleInputs() (prompt, name string) {
+	if s.givenName != "" {
+		return "", s.givenName
+	}
+	return s.acceptedPromptTitle(), ""
+}
+
+// Only a fresh handle's prompt is a fallback. Continued sessions get their
+// titles from history, not from whatever the controller last read there.
+func (s *conversation) acceptedPromptTitle() string {
+	if !s.created || s.firstText == "" {
+		return ""
+	}
+	return fallbackTitle(scheduleblock.Strip(s.firstText))
+}
+
+// The first native read can catch a header without its prompt, or the prompt
+// can lie past the bounded scan. In either case keep the visible fallback from
+// the matching live handle. Never override a native name or prompt.
+func (c *ConversationController) titleWithLiveFallback(native nativeSession, prompt, name string) (string, string) {
+	if prompt == "" && name == "" && native.state == "readable" {
+		c.mu.Lock()
+		if s := c.sessions[native.id]; s != nil && s.cwd == native.cwd {
+			prompt = s.acceptedPromptTitle()
+		}
+		c.mu.Unlock()
+	}
+	return prompt, name
 }
 
 // Keep the original topic for context, but let the latest user message set

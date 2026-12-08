@@ -385,6 +385,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 					var agent map[string]any
 					if facts != nil {
 						prompt, name := facts.sessions.title(session, cfg.UID)
+						prompt, name = controller.titleWithLiveFallback(session, prompt, name)
 						agent = sessionFactTitled(session, id, prompt, name)
 					} else {
 						agent = sessionFact(session, id, cfg.UID)
@@ -448,9 +449,8 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 					workspace, worktree = p.WorkspaceID, p.ID
 				}
 				if !found && seen[workspace] {
-					// Pi holds a name given before its first message in memory
-					// and writes it with that message.
-					agent := sessionFactTitled(nativeSession{id: active.id, state: "missing"}, workspace, "", active.givenName)
+					prompt, name := active.inMemoryTitleInputs()
+					agent := sessionFactTitled(nativeSession{id: active.id, state: "missing"}, workspace, prompt, name)
 					if worktree != "" {
 						agent["worktree_id"] = worktree
 						usedPlaces[worktree] = placeByPath[active.cwd]

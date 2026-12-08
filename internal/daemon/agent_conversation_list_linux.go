@@ -66,7 +66,8 @@ func (c *ConversationController) listNativeConversations(w http.ResponseWriter, 
 		if ws == "" {
 			continue
 		}
-		name, _ := sessionTitle(title(s))
+		prompt, nativeName := title(s)
+		name, _ := sessionTitle(c.titleWithLiveFallback(s, prompt, nativeName))
 		lifecycle := "resting"
 		if processes[s.path] == "writer_present" {
 			lifecycle = "live"
@@ -84,7 +85,7 @@ func (c *ConversationController) listNativeConversations(w http.ResponseWriter, 
 			if ws == "" {
 				continue
 			}
-			name, _ := sessionTitle("", s.givenName)
+			name, _ := sessionTitle(s.inMemoryTitleInputs())
 			row = map[string]any{"agent_id": "pi:" + s.id, "workspace_id": ws, "title": name, "lifecycle": "resting"}
 			rows[s.id] = row
 		}

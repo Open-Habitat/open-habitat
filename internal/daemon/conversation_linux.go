@@ -662,7 +662,7 @@ func (c *ConversationController) list(w http.ResponseWriter) {
 	c.mu.Lock()
 	items := make([]map[string]any, 0, len(c.sessions))
 	for _, s := range c.sessions {
-		title, _ := sessionTitle("", s.givenName)
+		title, _ := sessionTitle(s.inMemoryTitleInputs())
 		items = append(items, map[string]any{"agent_id": "pi:" + s.id, "workspace_id": s.workspace, "state": s.state, "startup_choice": s.startupChoice, "title": title})
 	}
 	c.mu.Unlock()
@@ -686,7 +686,8 @@ func (c *ConversationController) list(w http.ResponseWriter) {
 			}
 			for _, item := range items {
 				if s, ok := byID[item["agent_id"].(string)]; ok {
-					item["title"], _ = sessionTitle(title(s))
+					prompt, name := title(s)
+					item["title"], _ = sessionTitle(c.titleWithLiveFallback(s, prompt, name))
 				}
 			}
 		}
@@ -1453,6 +1454,9 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 			written := agentblock.Strip(replyblock.Strip(message))
 			if s.acceptedMessages == 1 {
 				s.firstText = prefixBytes(written, 2048)
+				if s.acceptedPromptTitle() != "" && c.journal != nil {
+					c.journal.appendInvalidation("pi:" + s.id)
+				}
 			}
 			if s.acceptedMessages == 3 {
 				s.thirdText = prefixBytes(written, 2048)

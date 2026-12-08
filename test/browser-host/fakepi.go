@@ -614,11 +614,14 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	if strings.Contains(prompt, "hidas") {
 		step = 2 * time.Second
 	}
-	emit(map[string]any{"type": "agent_start"})
 	// The controller passes a deliberately minimal environment to Pi. The lab
 	// host writes this switch in its disposable root, not the real user's home.
 	mode, _ := os.ReadFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-scenario"))
 	visualHold := strings.TrimSpace(string(mode)) == "pi-visual-hold"
+	firstWriteHold := !s.started && visualHold && prompt == "Tarkista retkireitin opasteet"
+	if !firstWriteHold {
+		emit(map[string]any{"type": "agent_start"})
+	}
 	typed := strings.TrimSpace(string(mode)) == "pi-typed"
 	stream := strings.TrimSpace(string(mode)) == "pi-deltas" || typed || visualHold
 	command := "ls"
@@ -684,12 +687,33 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 			break
 		}
 	}
+	// Native Pi does not persist a fresh session until an assistant message
+	// exists. Hold the title journey on that side of the first write.
+	if firstWriteHold {
+		for {
+			if s.pause(run, 30*time.Millisecond) {
+				emit(map[string]any{"type": "agent_end"})
+				return
+			}
+			current, _ := os.ReadFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-scenario"))
+			if strings.TrimSpace(string(current)) != "pi-visual-hold" {
+				visualHold = false
+				break
+			}
+		}
+		emit(map[string]any{"type": "agent_start"})
+	}
 	if s.system == nil {
 		// Pi 1.3 records its prompt sections and tool declarations as a
 		// system message before the first prompt.
 		s.system = map[string]any{"role": "system", "content": "", "timestamp": time.Now().UnixMilli(),
 			"sections":   map[string]any{"preamble": "You are a synthetic coding assistant.", "project_context": "<project_context>\n" + strings.Repeat("Synteettinen projektin ohje. ", 120) + "\n</project_context>", "skills": "<skills>\n" + strings.Repeat("Synteettinen skill. ", 200) + "\n</skills>", "cwd": "<cwd>\n" + s.cwd + "\n</cwd>"},
 			"toolsAdded": []map[string]any{{"name": "bash", "description": "Run a command.", "parameters": map[string]any{"type": "object"}}, {"name": "read", "description": "Read a file.", "parameters": map[string]any{"type": "object"}}}}
+		if firstWriteHold {
+			// An extensive system prompt can put the first user message past
+			// the daemon's bounded native title scan.
+			s.system["content"] = strings.Repeat("Project context. ", 9000)
+		}
 		s.append(map[string]any{"type": "message", "message": s.system})
 	}
 	// As Pi's, the user message starts in the conversation with its text:
