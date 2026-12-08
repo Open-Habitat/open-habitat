@@ -1,12 +1,14 @@
 ---
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-08
 type: feature
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Maintainer product decision
 source_ref: maintainer:local-sign-in/github-code-host-after-setup
+lane: unlaned
+preparation: ready
 ---
 
 # Connect GitHub as a code host after local sign-in
