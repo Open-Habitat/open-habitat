@@ -34,7 +34,7 @@ export async function render() {
     assets.get(id).add(name);
   };
   for (const id of SHOWN) for (const name of USED_ASSETS.get(id) || []) if (html.includes(`assets/${id}/${name}`)) add(`assets/${id}/${name}`);
-  for (const ref of ['assets/hero/hero.webp', ...demoAssets()]) add(ref);
+  for (const ref of ['assets/hero/hero.webp', 'assets/hero/hero-dark.webp', ...demoAssets()]) add(ref);
   // Every assets/ path in the HTML must be one the caller is told about.
   const named = new Set(html.match(/(?<=["'(])assets\/[\w-]+\/[\w.-]+/g) || []);
   const unknown = [...named].filter((r) => !assets.get(r.split('/')[1])?.has(r.split('/')[2]));

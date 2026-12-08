@@ -80,12 +80,10 @@ light flash; without JavaScript the page is Päivä.
 
 The page's frame (hero, rows, hub, program cloud, install prompt, footer) is
 drawn in both themes, and product screens drawn with the product's CSS follow
-the theme, since the product has Yö too. Raster pictures of the product stay
-light, because they were recorded light: the hero capture stands framed on
-the dark page instead of on its light band, and the demos (posters, scenes
-and their glass buttons) are Päivä in both themes (`data-theme="light"` on
-the frame). A program logo that would not stand out on Yö's page is lightened
-at build time to 4.5:1 (`screens.mjs`).
+the theme, since the product has Yö too. The hero capture and demo posters
+have separate Day and Night images, selected from the resolved page theme;
+without JavaScript they show Day. A program logo that would not stand out on
+Yö's page is lightened at build time to 4.5:1 (`screens.mjs`).
 
 ### Live demos
 
@@ -112,10 +110,11 @@ reader who came to read:
 - Full screen is the frame element's own `requestFullscreen()`, and its
   button is left out where the page may not go full screen.
 
-The page's buttons talk to a scene by `postMessage`:
-`{scenecast:'pause'|'play'}`, answered by `{scenecast:'state', playing, t,
-duration}`, accepted only from that iframe's window. A scene made for the
-page has to answer this.
+A scene starts with `?theme=light` or `?theme=dark`. The page uses
+`postMessage` to play or pause (`{scenecast:'pause'|'play'}`), and to switch
+an open scene in place (`{scenecast:'theme', theme}`). The scene answers
+with `{scenecast:'state', playing, t, duration, theme}`; the page accepts
+state only from that iframe's window.
 
 ### Binary assets
 

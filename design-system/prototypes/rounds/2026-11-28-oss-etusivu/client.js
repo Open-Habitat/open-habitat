@@ -93,12 +93,15 @@ document.addEventListener('click', (e) => {
 // (Esc is the browser's way out), offered only where the page may go full
 // screen. While focus is in a frame, Space or K plays and pauses and F toggles
 // full screen.
+const pageRoot = document.documentElement;
+const currentTheme = () => pageRoot.dataset.theme === 'dark' ? 'dark' : 'light';
 const canFs = () => !!(document.fullscreenEnabled ?? document.webkitFullscreenEnabled) && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
 const demos = [...document.querySelectorAll('[data-demo]')].map((fig) => {
   const box = fig.querySelector('.demo-box'), big = box.querySelector('.demo-big'), toggle = box.querySelector('.demo-toggle'), fsBtn = box.querySelector('.demo-fs');
   const d = { fig, box, frame: null, playing: false, want: false };
-  const send = (m) => d.frame?.contentWindow?.postMessage({ scenecast: m }, '*');
+  const send = (m, fields) => d.frame?.contentWindow?.postMessage({ scenecast: m, ...fields }, '*');
+  d.syncTheme = () => send('theme', { theme: currentTheme() });
   d.show = () => {
     box.dataset.state = d.playing ? 'playing' : d.frame ? 'paused' : 'idle';
     toggle.setAttribute('aria-label', d.playing ? 'Pause the demo' : 'Play the demo');
@@ -108,8 +111,10 @@ const demos = [...document.querySelectorAll('[data-demo]')].map((fig) => {
     d.want = true;
     if (d.frame) return send('play');
     const f = (d.frame = document.createElement('iframe'));
-    f.className = 'demo-frame'; f.src = fig.dataset.demo; f.title = box.querySelector('.demo-poster').alt; f.setAttribute('sandbox', 'allow-scripts'); f.tabIndex = -1;
+    f.className = 'demo-frame'; f.src = `${fig.dataset.demo}?theme=${currentTheme()}`; f.title = box.querySelector('.demo-poster').alt; f.setAttribute('sandbox', 'allow-scripts'); f.tabIndex = -1;
     f.addEventListener('load', () => {
+      // A theme change during navigation may have reached the previous document.
+      d.syncTheme();
       send(d.want ? 'play' : 'pause');
       setTimeout(d.reveal, 4000); // a scene that never answers still shows
     }, { once: true });
@@ -130,7 +135,7 @@ const demos = [...document.querySelectorAll('[data-demo]')].map((fig) => {
     const r = fsElement() === box ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (box.requestFullscreen || box.webkitRequestFullscreen).call(box);
     r?.catch?.(() => {}); // refused: the frame stays in the page
   };
-  d.answer = (data) => { d.playing = !!data.playing; box.dataset.t = String(+data.t || 0); if (data.duration) box.dataset.duration = String(+data.duration); d.show(); d.reveal(); };
+  d.answer = (data) => { d.playing = !!data.playing; box.dataset.t = String(+data.t || 0); if (data.duration) box.dataset.duration = String(+data.duration); d.show(); if (data.theme === currentTheme()) d.reveal(); };
   if (!canFs()) fsBtn.hidden = true;
   big.hidden = false;
   big.addEventListener('click', () => {
@@ -150,6 +155,19 @@ const demos = [...document.querySelectorAll('[data-demo]')].map((fig) => {
   d.show();
   return d;
 });
+// Use the root's resolved theme, whatever changed it (the switch, OS or another tab).
+const themeImages = [...document.querySelectorAll('img[data-dark-src]')].map((img) => [img, img.getAttribute('src')]);
+function syncTheme() {
+  const dark = currentTheme() === 'dark';
+  for (const [img, day] of themeImages) {
+    const src = dark ? img.dataset.darkSrc : day;
+    if (img.getAttribute('src') !== src) img.src = src;
+  }
+  for (const d of demos) d.syncTheme();
+}
+new MutationObserver(syncTheme).observe(pageRoot, { attributeFilter: ['data-theme'] });
+syncTheme();
+
 if (demos.length) {
   addEventListener('message', (e) => {
     const d = demos.find((x) => x.frame && e.source === x.frame.contentWindow);

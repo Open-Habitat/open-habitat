@@ -58,11 +58,12 @@
 }
 
 /* ===================== Hero and core facts ===================== */
-/* The hero capture is a light picture of the product on its own background,
+/* The hero captures show the product on its own background,
    which the band continues edge to edge. In Yö a light band across the page
    would glare, so the capture stands framed on the dark page instead. */
 [data-theme="dark"] .pg .hero-band { background: none; }
-[data-theme="dark"] .pg .hero-img { border: 1px solid var(--ah-line); border-radius: 16px; }
+.pg .hero-img { outline: 1px solid transparent; outline-offset: -1px; }
+[data-theme="dark"] .pg .hero-img { outline-color: var(--ah-line); border-radius: 16px; }
 .j-hero h1 { max-width: 900px; margin-left: auto; margin-right: auto; }
 .pg .j-hero .j-sub { margin: 10px auto 22px; font-size: clamp(24px, 3vw, 36px); line-height: 1.15; letter-spacing: -0.02em; font-weight: 500; color: var(--ah-ink-2); }
 .pg .j-hero .lede { max-width: 760px; }
@@ -160,14 +161,14 @@
    scales with the frame (a container unit), and its SVG covers the circle, so
    the triangle keeps its 40 %. */
 .demo { margin: 0; }
-/* The box is Päivä in every theme (screens.mjs); the iframe's page is light too, so no dark canvas is laid under it. */
-.demo-box { color-scheme: light; }
 .demo-box { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--ah-line); border-radius: 14px; overflow: hidden; background: #0d1210; box-shadow: var(--ah-shadow-app); color: var(--ah-ink); isolation: isolate; container-type: inline-size; }
 .demo-poster, .demo-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 /* The iframe goes under the poster; the poster leaves once the scene has
    drawn its first frame (client.js removes data-loading), and the play
    button as soon as it is pressed. */
-.demo-poster { object-fit: cover; transition: opacity 180ms ease-out; }
+/* A light third-party screen can be the poster for a dark scene. A linear
+   fade keeps that large brightness change from landing in the first frame. */
+.demo-poster { object-fit: cover; transition: opacity 440ms linear; }
 .demo-box:not([data-state="idle"]):not([data-loading]) .demo-poster { opacity: 0; }
 .demo-frame { pointer-events: none; background: transparent; }
 .demo-hit { position: absolute; inset: 0; z-index: 1; cursor: pointer; }

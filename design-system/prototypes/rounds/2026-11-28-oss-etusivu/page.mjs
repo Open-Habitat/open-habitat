@@ -47,7 +47,7 @@ export function page() {
   <p class="j-release">${esc(rn0)} <a href="${C.RELEASES}">${esc(rnLink)}</a>${esc(rn1)}</p>
 </section>
 <section class="j-sec j-coresec"><ul class="j-core">${C.core.map(([b, s]) => `<li><b>${esc(b)}</b><span>${esc(s)}</span></li>`).join('')}</ul></section>
-<figure class="hero-band"><img class="hero-img" src="assets/hero/hero.webp" width="2000" height="1321" alt="A conversation with an agent in Open Habitat on a desktop browser, with running and waiting conversations in the sidebar, and the same conversation on a phone"></figure>
+<figure class="hero-band"><img class="hero-img" src="assets/hero/hero.webp" data-dark-src="assets/hero/hero-dark.webp" width="2000" height="1321" alt="A conversation with an agent in Open Habitat on a desktop browser, with running and waiting conversations in the sidebar, and the same conversation on a phone"></figure>
 <section class="j-sec" id="features"><div class="b-rows">${rows}</div></section>
 <section class="j-sec j-lib" id="programs">${head(C.library.h2, esc(C.library.p))}${programCloud()}</section>
 <section class="j-sec j-install" id="install"><header class="j-head"><h2>${esc(C.installHead)}</h2></header>

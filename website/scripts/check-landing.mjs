@@ -152,7 +152,7 @@ function flashes(frames, { jumps = true } = {}) {
 // large text (24 px, or 18.66 px bold). The background is what the text sits
 // on: its own and its ancestors' background colours, composed down to the
 // first opaque one. Text over an image or a gradient, the product screens
-// (.blk, drawn by the product's own CSS) and the demos (pictures of Päivä)
+// (.blk, drawn by the product's own CSS) and the demos (scenes and posters)
 // are left out.
 const lowContrast = (page) =>
   page.evaluate(() => {
@@ -189,6 +189,8 @@ const lowContrast = (page) =>
 const themeOf = (page) => page.evaluate(() => document.documentElement.dataset.theme);
 const pressed = (page) => page.$$eval('[data-theme-choice]', (bs) => bs.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.themeChoice));
 const stored = (page) => page.evaluate(() => localStorage.getItem('starlight-theme'));
+const imageIs = (img, suffix) => img.evaluate((el, end) => el.complete && el.naturalWidth > 0 && el.currentSrc.endsWith(end), suffix);
+const sceneRoot = (fig) => fig.frameLocator('.demo-frame').locator('html');
 
 const browser = await chromium.launch();
 
@@ -249,11 +251,17 @@ for (const p of paths.length ? paths : ['/']) {
     await page.goto(origin + p, { waitUntil: 'load' });
     await page.waitForTimeout(500);
     if ((await themeOf(page)) !== theme) fail(`${tag}: the page shows ${await themeOf(page)}, the system asks for ${theme}`);
+    const other = theme === 'light' ? 'dark' : 'light';
+    const switchTo = (t) => page.locator(`[data-theme-choice="${t}"]`).evaluate((b) => b.click()); // keep the demo in view
+    const hero = page.locator('.hero-img');
+    const heroIs = (t) => imageIs(hero, t === 'dark' ? '/hero-dark.webp' : '/hero.webp');
+    const posterIs = (fig, t) => imageIs(fig.locator('.demo-poster'), t === 'dark' ? '-poster-dark.webp' : '-poster.webp');
+    if (!(await heroIs(theme))) fail(`${tag}: wrong hero for ${theme}`);
     for (const m of await lowContrast(page)) fail(`${tag}: low contrast: ${m}`);
 
     // Every demo starts on its poster with a play button and its length, and no scene.
     const demos = await page.locator('.demo').count();
-    if (demos < 2) fail(`${tag}: ${demos} demos on the page`);
+    if (demos !== 5) fail(`${tag}: expected five demos, found ${demos}`);
     const unlabelled = await page.$$eval('.demo button', (bs) => bs.filter((b) => !b.getAttribute('aria-label')).length);
     if (unlabelled) fail(`${tag}: ${unlabelled} demo button(s) without aria-label`);
     for (let k = 0; k < demos; k++) {
@@ -261,7 +269,7 @@ for (const p of paths.length ? paths : ['/']) {
       await toDemo(page, k);
       await page.waitForTimeout(300);
       if (!(await fig.locator('.demo-big').isVisible()) || !/^\d+:\d\d$/.test((await fig.locator('.demo-len').textContent()) || '')) fail(`${tag} demo ${k + 1}: no play button with its length on the poster`);
-      if (!(await fig.locator('.demo-poster').isVisible())) fail(`${tag} demo ${k + 1}: no poster`);
+      if (!(await fig.locator('.demo-poster').isVisible()) || !(await posterIs(fig, theme))) fail(`${tag} demo ${k + 1}: missing ${theme} poster`);
     }
     if ((await page.locator('.demo-frame').count()) !== 0) fail(`${tag}: a demo scene loaded before play`);
     await page.screenshot({ path: path.join(shots, `${tag}-demo-poster.png`) });
@@ -282,6 +290,7 @@ for (const p of paths.length ? paths : ['/']) {
       if ((await fr.getAttribute('sandbox')) !== 'allow-scripts') fail(`${dt}: the sandbox is "${await fr.getAttribute('sandbox')}"`);
       if ((await fr.evaluate((e) => getComputedStyle(e).pointerEvents)) !== 'none') fail(`${dt}: the iframe takes pointer events`);
       if (!st[k].playing) fail(`${dt}: not playing after play`);
+      if (new URL(await fr.getAttribute('src'), origin).searchParams.get('theme') !== theme || (await sceneRoot(fig).getAttribute('data-theme')) !== theme) fail(`${dt}: scene did not start in ${theme}`);
       const said = Number(await box.getAttribute('data-duration')), shown = Number(await fig.getAttribute('data-dur'));
       if (Math.abs(said - shown) > 0.05) fail(`${dt}: the poster says ${shown} s, the scene ${said} s (DEMOS in screens.mjs)`);
       if (await fig.locator('.demo-big').isVisible()) fail(`${dt}: the play button stays over a playing demo`);
@@ -307,6 +316,26 @@ for (const p of paths.length ? paths : ['/']) {
       if ((await box.getAttribute('data-state')) !== 'playing' || (await toggle.getAttribute('aria-label')) !== 'Pause the demo') fail(`${dt}: did not play again`);
       if (!(tp > 0 && tq >= tp && tq - tp < 0.6)) fail(`${dt}: play did not continue from the paused frame (${tp} → ${tq} s)`);
       if (!(await handle.evaluate((e) => e.isConnected)) || (await fr.count()) !== 1) fail(`${dt}: the iframe was replaced`);
+      if (k === 1) {
+        // Switch mid-page while this demo plays, with demo 1 already paused and
+        // demo 3 still idle. Changing theme must not navigate either iframe.
+        const idle = page.locator('.demo').nth(2);
+        const paused = page.locator('.demo').nth(0);
+        const scroll = await page.evaluate(() => scrollY);
+        const session = await sceneRoot(fig).evaluateHandle((el) => el);
+        const pausedAt = (await demoState(page))[0].t;
+        await switchTo(other);
+        for (const demo of [paused, fig]) await demo.frameLocator('.demo-frame').locator(`html[data-theme="${other}"]`).waitFor({ state: 'attached', timeout: 5000 });
+        const switched = await demoState(page);
+        if (switched[0].t !== pausedAt || switched[0].playing) fail(`${dt}: paused demo did not keep its place when switching`);
+        if (!switched[k].playing || !(await session.evaluate((el) => el.isConnected))) fail(`${dt}: playing demo did not switch theme in place`);
+        const scrollAfter = await page.evaluate(() => scrollY);
+        if (Math.abs(scrollAfter - scroll) > 1) fail(`${dt}: theme switch moved the page (${scroll} → ${scrollAfter})`);
+        const currentImages = await page.$$eval('img[data-dark-src]', (imgs) => imgs.map((img) => img.getAttribute('src')));
+        if (currentImages.length !== 6 || currentImages.some((src) => src.endsWith('-dark.webp') !== (other === 'dark')) || (await idle.locator('.demo-frame').count())) fail(`${dt}: hero and posters did not switch to ${other}, or an idle demo loaded`);
+        await switchTo(theme);
+        await session.dispose();
+      }
       if (!(await wheelScrolls(page, box))) fail(`${dt}: the wheel over it did not scroll the page`);
     }
 

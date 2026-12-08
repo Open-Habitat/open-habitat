@@ -129,9 +129,8 @@ const clock = (s) => { const n = Math.max(0, Math.round(s)); return `${Math.floo
 // iframe takes no pointer events, so the wheel over it scrolls the page; the
 // buttons send the scene {scenecast:'pause'|'play'} and show the state it
 // answers with, so play continues from the paused frame. The buttons stay
-// hidden without JavaScript, which leaves the poster. The scenes are drawn
-// in Päivä, so the frame and its glass buttons stay Päivä in Yö as well
-// (data-theme="light" on the box).
+// hidden without JavaScript, which leaves the Day poster. With JavaScript,
+// the poster and scene follow the page theme.
 // [scene file, poster, the poster's description, caption, the scene's length in seconds]
 export const DEMOS = {
   workers: ['01-parallel-agents-live.html', '01-parallel-agents-poster.webp',
@@ -150,11 +149,12 @@ export const DEMOS = {
     'Demo: the agent undoes one page of an earlier change, and the undo appears in the page’s Git history',
     'The agent undoes one page of an earlier change. Every command shows, and the undo is its own entry in the history.', 26.0],
 };
-export const demoAssets = () => Object.values(DEMOS).flatMap(([src, poster]) => [`assets/demo/${src}`, `assets/demo/${poster}`]);
+const darkPoster = (poster) => poster.replace('-poster.webp', '-poster-dark.webp');
+export const demoAssets = () => Object.values(DEMOS).flatMap(([src, poster]) => [src, poster, darkPoster(poster)].map((name) => `assets/demo/${name}`));
 export function demo(key) {
   const [src, poster, alt, caption, dur] = DEMOS[key];
   return `<figure class="demo" data-demo="assets/demo/${src}" data-dur="${dur}">
-  <div class="demo-box" data-theme="light" data-state="idle"><img class="demo-poster" src="assets/demo/${poster}" width="1920" height="1080" loading="lazy" decoding="async" alt="${esc(alt)}"><div class="demo-hit" aria-hidden="true"></div><button type="button" class="demo-big" hidden aria-label="Play the demo, ${clock(dur)}"><span class="demo-big-i">${ICON.big}</span><span class="demo-len" aria-hidden="true">${clock(dur)}</span></button><div class="demo-corner"><button type="button" class="demo-btn demo-toggle" aria-label="Play the demo">${ICON.play}${ICON.pause}</button><button type="button" class="demo-btn demo-fs" aria-label="Full screen">${ICON.fs}${ICON.fsExit}</button></div></div>
+  <div class="demo-box" data-state="idle"><img class="demo-poster" src="assets/demo/${poster}" data-dark-src="assets/demo/${darkPoster(poster)}" width="1920" height="1080" loading="lazy" decoding="async" alt="${esc(alt)}"><div class="demo-hit" aria-hidden="true"></div><button type="button" class="demo-big" hidden aria-label="Play the demo, ${clock(dur)}"><span class="demo-big-i">${ICON.big}</span><span class="demo-len" aria-hidden="true">${clock(dur)}</span></button><div class="demo-corner"><button type="button" class="demo-btn demo-toggle" aria-label="Play the demo">${ICON.play}${ICON.pause}</button><button type="button" class="demo-btn demo-fs" aria-label="Full screen">${ICON.fs}${ICON.fsExit}</button></div></div>
   <figcaption>${esc(caption)}</figcaption>
 </figure>`;
 }
