@@ -224,7 +224,17 @@ test("@model-picker-one-list one list with nothing connected offers the ways to 
   await expect(menu.getByTestId("model-list-empty")).toBeVisible();
   await expect(menu.getByTestId("model-list")).toHaveCount(0);
   await expect(menu.getByTestId("model-commit")).toHaveCount(0);
-  expect(await ids(page, "[data-testid^='model-connect-']")).toHaveLength(5);
+  // Each route the product offers, by identity: the subscriptions, then keys.
+  expect(await ids(page, "[data-testid^='model-connect-']")).toEqual(
+    [
+      "openai-codex",
+      "claude-bridge",
+      "openai",
+      "anthropic",
+      "deepseek",
+      "google",
+    ].map((provider) => `model-connect-${provider}`),
+  );
   expect(
     (await new AxeBuilder({ page }).include(".md-empty-picker").analyze())
       .violations,
