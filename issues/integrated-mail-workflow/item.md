@@ -35,3 +35,21 @@ Baseline capabilities:
 Reference: HEY (37signals). Concepts worth mapping: Imbox vs. Feed vs. Paper Trail (separating mail from people from newsletters and receipts), the Screener (here the agent's own classification can play that role), Reply Later and Set Aside piles, and Focus & Reply (answer the Reply Later pile one message after another), which fits a queue of agent-prepared drafts.
 
 The maintainer wants a general-level prototype of this direction; the layout question (where the agent conversation sits relative to the mail view) is the next open point.
+
+## Comments
+
+### 2026-12-08T08:10:06Z · @worker
+
+##### Decisions for later review
+
+Prototype round 1 (`design-system/prototypes/rounds/2026-12-08-sahkoposti-1/`) settled these product points that the brief left open. Each is visible in all three directions and can be changed.
+
+- View events do not start an agent turn. Each act in the mail view (select, account switch, archive, move to a pile, hand edit, send) is appended to the conversation as a quiet "Näkymästä agentille" line and reaches the agent with the person's next message. A "Agentti näkee" line above the field states the current selection. The line is the information the agent receives, not a summary of it.
+- A hand edit is reported once, when editing ends (Valmis, or leaving the field in direction 2), not on each keystroke.
+- A rewrite instruction is applied to the current draft text, so hand edits survive a rewrite.
+- Sending is a two-step act inside the view: Lähetä… opens an inline confirmation naming recipient address and sending account; Lähetä nyt sends. A sent message is archived and leaves the list. Archive and pile moves are undoable from a toast; sending is not.
+- Vastaa myöhemmin and Tallessa are assumed to be the mail provider's own folders/labels, so no Habitat-side store is needed and the state matches any other mail client.
+- The agent's sorting (Ihmisiltä / Uutiskirjeet / Kuitit) is shown as the agent's: newsletters and receipts are collapsed groups marked "agentin lajittelema" with an Arkistoi kaikki action; the agent does not archive them on its own.
+- Mail has its own Posti row in the rail under Etusivu, with a count of unhandled messages from people; the mail agent is an ordinary conversation ("Postin läpikäynti").
+- Direction 3's queue spans both accounts (account shown on the card), drafts first; when it empties it offers to go through Vastaa myöhemmin the same way. The inbox list stays behind a Saapuneet segment.
+- Brief asked for the old `app = true` frame; the round is a TSX round (the library's current form for `build-round.mjs`/`check-round.mjs`) and draws Habitat with the production shell components instead.
