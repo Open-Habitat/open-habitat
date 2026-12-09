@@ -3,7 +3,12 @@ import { expect, type Page } from "@playwright/test";
 /** Advance through the native Git confirmation before repository selection. */
 export async function confirmGitIdentity(page: Page) {
   const panel = page.getByTestId("git-identity");
-  await expect(panel.getByRole("heading")).toBeVisible();
+  await expect(
+    page
+      .getByRole("heading", { level: 1 })
+      .and(page.getByTestId("git-identity-title")),
+  ).toBeVisible();
+  await expect(panel).toBeVisible();
   const confirm = panel
     .getByRole("button")
     .and(page.getByTestId("git-identity-confirm"));
