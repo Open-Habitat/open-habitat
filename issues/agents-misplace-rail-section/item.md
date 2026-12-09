@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/agents-misplace-rail-section
 lane: unlaned
-preparation: reviewing
+preparation: pending
 ---
 
 # Agents leave conversations in Sinun vuorosi while their own work is still running
