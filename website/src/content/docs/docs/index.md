@@ -1,15 +1,15 @@
 ---
 title: Documentation
-description: Open Habitat gives everyone on a team a real coding agent with its own Linux account, in a browser. Start reading here.
+description: Open Habitat runs coding agents for the whole team on one Linux server. Each person uses a browser, and their agents work under that person's Linux account.
 sidebar:
   label: Overview
 ---
 
-Open Habitat gives everyone on a team a real coding agent with its own Linux
-account, used from a browser. One person sets up one Linux server; everyone
-else signs in and works, with nothing to install. Each person is their own
-Unix user, and native tools keep their files, credentials and conversation
-histories.
+Open Habitat runs on a Linux server. Each person signs in from a browser,
+and their agents work as that person's Linux user with a shell, files, Git
+and the programs installed on the server. One person sets up the server.
+Everyone else signs in without installing anything on their devices. Native
+tools keep the files and conversation history in each person's account.
 
 - [Try it](/docs/try/): what you need and how an installation goes today.
 - [Security model](/docs/security/): what separates people, and what does not.

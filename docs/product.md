@@ -1,8 +1,8 @@
 # Open Habitat: goal and user journeys
 
-Open Habitat is a browser interface to projects and AI agents on a Linux
-server. A person opens their own workspace, talks with an agent and follows
-its work. Files, Git repositories and conversation history stay in the native
+Open Habitat runs coding agents for the whole team on one Linux server.
+From a browser, each person can open their workspace and follow the work
+as they talk with an agent. Files, Git repositories and conversation history stay in the native
 tools' own formats, so the same work remains reachable over SSH and tmux.
 Closing the browser leaves the agent working.
 

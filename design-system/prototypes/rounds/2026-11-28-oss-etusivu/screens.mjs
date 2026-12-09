@@ -25,7 +25,7 @@ const HUB = [
   ['atlassian', 'Atlassian', 'Jira, Confluence'],
   ['trello', 'Trello', 'Boards'],
   ['modelcontextprotocol', 'MCP', 'Any MCP server'],
-  ['tailscale', 'Tailscale', 'Your own computers'],
+  ['tailscale', 'Tailscale', 'Devices you already use'],
   ['github', 'GitHub', 'Repositories'],
   ['gitea', 'Gitea', 'Repositories'],
   ['gitlab', 'GitLab', 'Repositories'],
