@@ -11,8 +11,9 @@
 </p>
 
 <p align="center">
-  <strong>Coding agents on a real computer, for everyone on your team</strong><br/>
-  Open Habitat runs on a Linux server. Each person signs in from a browser, and their agents work as that person's Linux user with a shell, files, Git and the programs installed on the server.
+  <strong>Coding agents on a server for everyone on your team. No terminal required.</strong><br/>
+  Open Habitat gives everyone on your team a real coding agent with its own Linux account, in a browser tab.<br/>
+  One person sets up one server. Everyone else signs in and gets to work, with nothing to install.
 </p>
 
 <h3 align="center"><a href="#install"><ins>Install on your server</ins></a></h3>
@@ -22,22 +23,29 @@
 </p>
 
 <p align="center">
-  <strong>Open Habitat demos</strong><br/>
+  <strong>See Open Habitat in motion</strong><br/>
   <a href="https://open-habitat.ai/#f-workers"><img src="website/public/landing/demo/01-parallel-agents-poster.webp" alt="Watch: parallel agents in Git worktrees" width="260" /></a>
   <a href="https://open-habitat.ai/#f-server"><img src="website/public/landing/demo/03-while-away-poster.webp" alt="Watch: agents keep working after you close the tab" width="260" /></a>
 </p>
 
 ## Why
 
-With a shell and access to files, a coding agent can read a folder of
-spreadsheets and build a report from them. It can also edit a website in a
-Git repository. People on the team can use their agents from a browser
-without learning to use a terminal.
+The agents that programmers use are the most capable AI tools there are,
+because they run on a real operating system. They have a shell, a
+filesystem, Git and every command-line tool there is, and they add the ones
+they are missing. That is what lets them finish work instead of describing
+it: read a folder of spreadsheets, build the report, fix the website.
 
-One person sets up the server. Everyone else signs in without installing
-anything on their devices. Agents can write scripts and schedule jobs on
-the server, or build an internal service that other agents on the server
-can use.
+Almost nobody outside engineering gets to use one, because it starts with a
+terminal. Open Habitat removes that step. The agent keeps its full Linux
+account, and the person gets a browser interface that is simple and pleasant
+to use.
+
+**It is a starting point, and you are in control.** This is your Linux
+server, not somebody's platform. The agents can write code, so whatever your
+team needs next, they can build it right there: a script, a scheduled job,
+an internal tool, a service of your own that every agent on the server can
+use. Go wild with it. Your team still just opens a browser.
 
 ## Features
 
@@ -45,10 +53,11 @@ can use.
 <tr>
 <td width="50%" valign="middle">
 
-### Agents can use Linux tools
+### A real agent, not a chatbot
 
-An agent can use installed programs to work with the files in your Linux
-account. It can install other programs under that account as needed.
+Each person's agent works in their own Linux account on your server, with a
+shell, files, Git and the command line. It does the work and shows you the
+result.
 
 </td>
 <td width="50%">
@@ -58,10 +67,11 @@ account. It can install other programs under that account as needed.
 <tr>
 <td width="50%" valign="middle">
 
-### Desktop and mobile browsers
+### Nothing to install
 
-You sign in and talk to your agent in the same interface on a laptop or
-phone. You do not need a terminal or an SSH key.
+Open the address, sign in, and talk to your agent. It works the same on a
+laptop and on a phone. No terminal, no SSH key, no setup on your own
+computer.
 
 </td>
 <td width="50%">
@@ -71,10 +81,11 @@ phone. You do not need a terminal or an SSH key.
 <tr>
 <td width="50%" valign="middle">
 
-### Agents keep working after you close the tab
+### Close the tab, the work goes on
 
-Agents run on the server, so you can return later from another device. The
-sidebar shows what is still running and what is waiting for your answer.
+Agents run on the server, not in your browser. Come back later from any
+device: the sidebar shows what is still running and what is waiting for your
+answer.
 
 </td>
 <td width="50%">
@@ -84,10 +95,11 @@ sidebar shows what is still running and what is waiting for your answer.
 <tr>
 <td width="50%" valign="middle">
 
-### Messages during a run
+### Steer it while it works
 
-You can send an instruction or answer the agent's questions while it works.
-You can also queue a message for when it finishes or stop the run.
+Add an instruction in the middle of the work, queue the next message, answer
+the agent's questions or stop it. You do not have to wait for it to finish
+to change its direction.
 
 </td>
 <td width="50%">
@@ -97,10 +109,11 @@ You can also queue a message for when it finishes or stop the run.
 <tr>
 <td width="50%" valign="middle">
 
-### Parallel workers in Git worktrees
+### Workers, out of the box
 
-An agent can split a task between workers and bring their results back.
-Each worker has its own Git worktree and appears in the sidebar.
+The worker infrastructure is built in. Hand over a big task and the agent
+splits it between workers, each in its own Git worktree, and brings their
+results back. You follow every worker from the same sidebar.
 
 </td>
 <td width="50%">
@@ -110,11 +123,10 @@ Each worker has its own Git worktree and appears in the sidebar.
 <tr>
 <td width="50%" valign="middle">
 
-### Connectors for work accounts
+### Your mail, calendar and files
 
-The agent can use your Google, Microsoft 365, Dropbox or ordinary mail
-account after you connect it. Depending on the account, it can work with
-your mail, calendars, contacts and documents.
+Connect Google, Microsoft 365, Dropbox or an ordinary mail account, and the
+agent works with your own mail, calendars, contacts and documents.
 
 </td>
 <td width="50%">
@@ -126,8 +138,8 @@ your mail, calendars, contacts and documents.
 
 ### Results you can open
 
-You can open reports and charts beside the conversation. Agents can also
-show you small web pages and give you files to download.
+Agents hand back reports, charts and small web pages as views you open
+beside the conversation, and files you download with one click.
 
 </td>
 <td width="50%">
@@ -137,10 +149,11 @@ show you small web pages and give you files to download.
 <tr>
 <td width="50%" valign="middle">
 
-### Tools and services on the server
+### Build your own on top
 
-You can install tools and run services on the Linux server you administer.
-Agents can also build tools and services there.
+It is an ordinary Linux server that you run. Add your own tools and
+services for the agents, or have the agents build them. Nothing about the
+server is closed to you.
 
 </td>
 <td width="50%">
@@ -150,10 +163,10 @@ Agents can also build tools and services there.
 <tr>
 <td width="50%" valign="middle">
 
-### One Linux account per person
+### Everyone has their own
 
-Linux accounts separate people on the shared server. Agents run with their
-owner's permissions, and the server administrator can read every home directory.
+Every person is a separate Linux user with their own files, credentials and
+agents. The operating system keeps people apart, not rules inside a web app.
 
 </td>
 <td width="50%">
@@ -163,7 +176,7 @@ owner's permissions, and the server administrator can read every home directory.
 <tr>
 <td width="50%" valign="middle">
 
-### Model accounts and API keys
+### Bring your own AI subscription
 
 Each person connects their own ChatGPT or Claude subscription or an API key,
 or the server provides a key for everyone. Nobody shares a personal login.
@@ -176,12 +189,11 @@ or the server provides a key for everyone. Nobody shares a personal login.
 <tr>
 <td width="50%" valign="middle">
 
-### Terminal and editor access
+### Nothing hidden from the technical
 
-You can reach the same tmux sessions from SSH or the browser terminal. The
-VS Code editor runs under your Linux account. The agent keeps each
-conversation in a session file in your home directory, so the browser and
-the terminal show the same work.
+A browser terminal on the same tmux sessions, a VS Code editor running as
+you, and plain SSH. A conversation is the agent's own session file in your
+home directory, so the browser and the terminal show the same work.
 
 </td>
 <td width="50%">
@@ -190,15 +202,15 @@ the terminal show the same work.
 </tr>
 </table>
 
-Other features:
+**Also in the box:**
 
-- **Dictation**: You can speak your message instead of typing it.
+- **Dictation**: talk instead of typing.
 - **Recaps**: a short summary of where a conversation stands, made when you
   ask or after the work has been quiet for a while.
-- **Git hosting**: You can clone repositories from GitHub, Gitea or GitLab
-  into workspaces where your agent can work on them.
-- **Tailscale**: You can connect devices you already use so your agent can
-  reach them.
+- **GitHub, Gitea and GitLab**: clone repositories into workspaces and let
+  the agent work with them as you.
+- **Your own machines**: connect your own computers for the agent over
+  Tailscale.
 - **English and Finnish**, in light, dark and high-contrast themes.
 - **Self-hosted**: there is no Open Habitat account, cloud or relay. The
   browser talks to your server.
@@ -257,8 +269,8 @@ later, upgrades and recovery.
 > servers, but formats and interfaces still change between releases. Install
 > a named release, and read its release notes before you upgrade.
 
-- **Ubuntu and Pi.** The server runs Ubuntu 24.04, and browser conversations
-  use Pi. Other agents run in the terminal.
+- **One server, one agent.** Ubuntu 24.04 only, and browser conversations
+  drive Pi. Other agents run in the terminal.
 - **An agent acts as its owner.** Linux accounts separate people from each
   other. They do not sandbox an agent from the person it works for: it has
   that person's files and credentials.
@@ -292,7 +304,7 @@ write much of the code. Open Habitat is MIT-licensed and will stay that way.
 
 ## Community &amp; Support
 
-GitHub can notify you of new versions under **Watch → Custom → Releases**. New versions also appear in the [releases feed](https://github.com/Open-Habitat/open-habitat/releases.atom).
+If it’s useful to you, give it a star on GitHub. For new versions, choose **Watch → Custom → Releases** or subscribe to the [releases feed](https://github.com/Open-Habitat/open-habitat/releases.atom).
 
 - **Questions and ideas:** [Discussions](https://github.com/Open-Habitat/open-habitat/discussions).
 - **Bugs:** [Issues](https://github.com/Open-Habitat/open-habitat/issues).

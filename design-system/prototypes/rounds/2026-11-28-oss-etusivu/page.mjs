@@ -42,6 +42,7 @@ export function page() {
 <section class="hero j-hero" id="top">
   <p class="eyebrow">${esc(C.eyebrow)}</p>
   <h1>${esc(C.hero.h1)}</h1>
+  <p class="j-sub">${esc(C.hero.sub)}</p>
   <p class="lede">${esc(C.hero.lede)}</p>
   <p class="cta"><a class="btn" href="#install">Install on your server</a><a class="btn ghost" href="${C.REPO}">${mark(16)} GitHub</a></p>
   <p class="j-release">${esc(rn0)} <a href="${C.RELEASES}">${esc(rnLink)}</a>${esc(rn1)}</p>

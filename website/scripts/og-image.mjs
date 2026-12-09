@@ -36,10 +36,11 @@ if (github && !githubOut) throw new Error('--github requires an output directory
 const outDir = path.resolve((github ? githubOut : target) || path.join(site, 'public'));
 const file = (p) => pathToFileURL(path.join(site, p)).href;
 
-// The hero's headline and eyebrow, as the front page says them.
+// The hero's headline, the line under it and the eyebrow, as the front page says them.
 const { hero, eyebrow } = await import(pathToFileURL(path.join(landingRound, 'content.mjs')).href);
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const headline = esc(hero.h1);
+const sub = esc(hero.sub);
 
 const width = github ? 1280 : 1200;
 const height = github ? 640 : 630;
@@ -63,14 +64,15 @@ const og = `<!doctype html>
   }
   .brand .oh-mark { color: var(--ah-accent); }
   h1 {
-    margin: 22px auto 0; max-width: 600px; font-size: 58px; line-height: 1.04;
+    margin: 22px auto 0; max-width: 1060px; font-size: 62px; line-height: 1.04;
     letter-spacing: -0.03em; font-weight: 600; text-wrap: balance;
   }
+  .sub { margin: 8px 0 0; font-size: 34px; line-height: 1.15; font-weight: 500; letter-spacing: -0.02em; color: var(--ah-ink-2); }
   .eyebrow { margin: 16px 0 0; font-size: 22px; color: var(--ah-muted); letter-spacing: 0.01em; }
   /* The capture spans the full width: its background is a soft vignette, so
      a band colour beside it would show a seam. */
-  .band { position: absolute; inset: ${github ? 322 : 346}px 0 0; overflow: hidden; }
-  .band img { position: absolute; left: 0; top: ${github ? -28 : -24}px; width: ${width}px; }
+  .band { position: absolute; inset: ${github ? 290 : 346}px 0 0; overflow: hidden; }
+  .band img { position: absolute; left: 0; top: ${github ? -48 : -24}px; width: ${width}px; }
 </style>
 </head>
 <body>
@@ -78,6 +80,7 @@ const og = `<!doctype html>
   <div class="head">
     <div class="brand">${mark('idle', 40)}<span>Open Habitat</span></div>
     <h1>${headline}</h1>
+    <p class="sub">${sub}</p>
     ${github ? '' : `<p class="eyebrow">${esc(eyebrow)}</p>`}
   </div>
 </body>
@@ -101,7 +104,7 @@ const icon = `<!doctype html>
 </html>`;
 
 const shots = [
-  { name: github ? 'social-preview.png' : 'og.png', html: og, width, height, fonts: ['600 58px "Instrument Sans"'] },
+  { name: github ? 'social-preview.png' : 'og.png', html: og, width, height, fonts: ['600 62px "Instrument Sans"'] },
 ];
 if (!github) shots.push({ name: 'apple-touch-icon.png', html: icon, width: 180, height: 180, fonts: [] });
 
