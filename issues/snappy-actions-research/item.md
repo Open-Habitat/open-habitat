@@ -1,0 +1,27 @@
+---
+created: 2026-12-09
+updated: 2026-12-09
+type: improvement
+reporter: jari
+status: open
+priority: normal
+provenance: maintainer
+source_ref: chat:2026-12-09/archive-slow
+lane: unlaned
+---
+
+# Archiving and other rail actions are not snappy; research a consistent fast-response approach
+
+## Description
+
+## Description
+
+Maintainer report (9.12.2026, a pilot installation): archiving the previous conversation was slow, "not snappy at all; it should be." The person clicked archive and waited before the interface reacted.
+
+The maintainer asks for a research step: how could actions like this be made snappy across the whole interface, not only archiving? Survey where Habitat waits for the host (or for Pi) before showing the result of a person's action: archive, restore, rename, hide workspace, section moves (Nosta / Ei nyt), stopping a turn, opening a conversation, and similar. For each, say what the person sees and when, what the request actually waits on (daemon, native Pi session files, Taskfleet, Git), and measure where possible.
+
+Then recommend a consistent approach: which actions can be applied optimistically with a rollback on refusal, which need a host-side speed fix, and what the shared mechanism should be (one client-side pending-action model, an acknowledgement contract in the API, or similar). Take earlier work into account: `archived-row-flashes-back` (an optimistic removal racing a stale read) and `quite-dead-stocking` (restore not holding under load) show the risks of optimism without a versioned truth.
+
+## Quick Test
+
+Archive a conversation from its row on a pilot installation with several conversations and a busy host: the row leaves immediately (under ~100 ms) and never comes back unless the host refuses, in which case it returns with a plain explanation.
