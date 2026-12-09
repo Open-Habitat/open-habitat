@@ -31,7 +31,7 @@
 ## Why
 
 The agents that programmers use are the most capable AI tools there are,
-because they run on a real operating system. They have a shell, a
+because they run on a real computer. They have a shell, a
 filesystem, Git and every command-line tool there is, and they add the ones
 they are missing. That is what lets them finish work instead of describing
 it: read a folder of spreadsheets, build the report, fix the website.
