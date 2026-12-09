@@ -16,3 +16,9 @@ preparation: ready
 ## Description
 
 Maintainer report 9.12. on a production installation hosted on a cloud VM: a public library site (lumme.finna.fi) shows Cloudflare's 'Performing security verification / Verify you are human' check in the person's server browser, and it does not pass ("tämäkään ei mene läpi"; it has happened on other sites too). Investigate why the check fails even when the person answers it themselves in the Selain panel, and what legitimate options exist so that a person browsing their own accounts can get through.
+
+## Comments
+
+### 2026-12-09T19:53:39Z · @research-worker
+
+The [research report](research.md) distinguishes the verification prompt from a failed solve. Before changing launch or cookie settings, compare ordinary Chrome on the same VM egress and ask the site operator to check the Ray ID from a failed manual attempt.
