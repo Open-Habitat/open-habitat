@@ -193,11 +193,13 @@ func readNativeConfig(home string) (nativeConfig, bool) {
 	if !unsetSetting(version) && (version.Kind != yaml.ScalarNode || version.Value != "1" || version.Tag != "!!int" && version.Tag != "!!str") {
 		return result, false
 	}
-	result.migrate = len(config) > 0 && unsetSetting(version)
 	hosts, ok := nativeYAML(child, "hosts.yml", &stamp)
 	if !ok {
 		return result, false
 	}
+	// gh merges both files before choosing versioned defaults. A restored
+	// hosts.yml alone can trigger the mutating multi-account migration.
+	result.migrate = unsetSetting(version) && (len(config) > 0 || len(hosts) > 0)
 	result.stamp = stamp.String()
 	for name := range hosts {
 		result.otherHosts = result.otherHosts || name != "github.com"

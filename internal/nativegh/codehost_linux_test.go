@@ -47,6 +47,29 @@ func TestCodeHostObserveRefusesAmbiguousOrUnverifiedState(t *testing.T) {
 	}
 }
 
+func TestCodeHostDoesNotMigrateRestoredAccounts(t *testing.T) {
+	for _, tc := range []struct{ name, hosts string }{
+		{"github", aliceConfig},
+		{"enterprise", "git.example.test:\n    user: person\n    oauth_token: fixture-only\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := fakeCodeHost(t, `touch "$HOME/cli-invoked"; exit 1`)
+			writeHosts(t, c, tc.hosts) // no config.yml version, a native CLI would migrate
+			if tc.name == "github" {
+				if _, err := c.Observe(context.Background()); err == nil {
+					t.Error("observed an account that would need migration")
+				}
+			}
+			if _, err := c.ConnectDevice(context.Background(), func(string) {}); err == nil {
+				t.Error("started consent over an account that would need migration")
+			}
+			if _, err := os.Stat(filepath.Join(c.home, "cli-invoked")); !os.IsNotExist(err) {
+				t.Fatalf("migration-prone subprocess was callable: stat error %v", err)
+			}
+		})
+	}
+}
+
 func TestCodeHostRejectsPrivateConfigLookalikes(t *testing.T) {
 	for _, name := range []string{"symlink", "hardlink", "wide file", "wide parent", "socket override"} {
 		t.Run(name, func(t *testing.T) {
@@ -89,13 +112,18 @@ fi
 [ "$*" = 'auth login --hostname github.com --web --git-protocol https' ]
 printf '%s\n' '! First copy your one-time code: ABCD-1234' 'Open this URL to continue in your web browser: https://github.com/login/device' >&2
 while [ ! -e "$HOME/continue" ]; do sleep 0.01; done
-printf '%s\n' '✓ Authentication complete.' >&2
 # When this fixture represents interference, the process must be stopped
 # by the reader. Never overwrite the terminal's file from the fixture.
-if [ -e "$HOME/terminal-change" ]; then exec sleep 10; fi
+if [ -e "$HOME/terminal-change" ]; then
+    printf '%s\n' '✓ Authentication complete.' >&2
+    exec sleep 10
+fi
 mkdir -p "$HOME/.config/gh"
+printf 'version: 1\nhttp_unix_socket:\n' >"$HOME/.config/gh/config.yml"
 printf '%s' '`+aliceConfig+`' >"$HOME/.config/gh/hosts.yml"
-printf '%s\n' '✓ Logged in as alice' >&2
+# Model a reader that sees completed persistence before reading the prompt
+# stream. The real CLI emits the message first but never waits for the reader.
+printf '%s\n' '✓ Authentication complete.' '✓ Logged in as alice' >&2
 `)
 			var gotCode string
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
