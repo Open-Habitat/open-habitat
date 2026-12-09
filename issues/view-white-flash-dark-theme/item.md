@@ -3,12 +3,13 @@ created: 2026-12-09
 updated: 2026-12-09
 type: bug
 reporter: conductor
-status: open
+status: fixed
 priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/view-white-flash-dark-theme
 lane: unlaned
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Opening a view in the dark theme flashes a white screen until it loads
