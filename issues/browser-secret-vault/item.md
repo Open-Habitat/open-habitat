@@ -3,12 +3,10 @@ created: 2026-12-09
 updated: 2026-12-09
 type: feature
 reporter: conductor
-status: open
+status: deferred
 priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/browser-secret-vault
-lane: unlaned
-preparation: ready
 ---
 
 # Research: a secrets vault the server browser can fill without the agent seeing it
@@ -22,3 +20,9 @@ Maintainer idea 9.12. (early sketch): a secrets library in Habitat where (a) the
 ### 2026-12-09T19:48:27Z · @research-worker
 
 The [research](research.md) separates vault release from account delegation: the recommended pilot keeps the resulting browser session isolated and only exposes a reviewed post-login operation. The feature remains open for the architecture decision.
+
+## Decisions
+
+### 2026-12-09T19:50:11Z · @jari
+
+(via conductor) Jari 9.12.: not taken forward now; the research stays as the basis if the idea returns.
