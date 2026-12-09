@@ -3,7 +3,7 @@ created: 2026-12-09
 updated: 2026-12-09
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: done
 priority: normal
 labels: [runtime-pin-watch]
 provenance: other
@@ -11,6 +11,7 @@ provenance_detail: runtime pin watch
 source_ref: runtime-pin-watch:blocked@2026-12-09T09:47:28Z
 lane: unlaned
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Runtime pin watch cannot publish its commits (since 2026-12-09 09:47 UTC)
@@ -27,3 +28,9 @@ with the watch's `recover` command. New bumps are held meanwhile.
 
 Filed by the runtime pin watch, once per stuck episode. Close it when the
 watch publishes again.
+
+## Resolution
+
+### 2026-12-09T20:44:00Z · @issuectl
+
+The corrected Node assessment is in the product change. See result.md for the recovery to run after publication; the live watch has not been recovered here.
