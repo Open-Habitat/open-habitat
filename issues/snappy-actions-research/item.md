@@ -8,6 +8,7 @@ priority: normal
 provenance: maintainer
 source_ref: chat:2026-12-09/archive-slow
 lane: unlaned
+preparation: reviewing
 ---
 
 # Archiving and other rail actions are not snappy; research a consistent fast-response approach
@@ -25,3 +26,7 @@ Then recommend a consistent approach: which actions can be applied optimisticall
 ## Quick Test
 
 Archive a conversation from its row on a pilot installation with several conversations and a busy host: the row leaves immediately (under ~100 ms) and never comes back unless the host refuses, in which case it returns with a plain explanation.
+
+## Resolution
+
+Research is in [research.md](research.md). Shorten the archive helper check and prototype immediate feedback using the existing mutation layer before changing visible behavior. Follow-up scheduling is still open.
