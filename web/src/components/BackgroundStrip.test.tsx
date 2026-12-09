@@ -220,7 +220,8 @@ describe("background strip facts", () => {
     expect(tone(run({}))).toBe("muted");
     expect(tone(run({ state: "waiting_parent" }), [wait])).toBe("wait");
     expect(tone(run({ state: "merged" }))).toBe("ok");
-    expect(tone(run({ state: "failed" }))).toBe("err");
+    expect(tone(run({ state: "failed", preserved: true }))).toBe("err");
+    expect(tone(run({ state: "failed", preserved: false }))).toBe("muted");
     expect(tone(run({ state: "unmerged", preserved: true }))).toBe("err");
     // Ended without a merge and nothing kept: nothing for the person to do.
     expect(tone(run({ state: "unmerged" }))).toBe("muted");

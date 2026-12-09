@@ -42,6 +42,7 @@ type spinoffPreserved struct {
 	Worktree        *string `json:"worktree_path"`
 	BranchPresent   bool    `json:"branch_present"`
 	WorktreePresent bool    `json:"worktree_present"`
+	Verification    string  `json:"verification"`
 }
 type nativeSpinoff struct {
 	AgentOwner   string             `json:"agent_owner"`
@@ -264,20 +265,44 @@ func worktreeOnDisk(path string) bool {
 // worktree is still there, and their names as Taskfleet records them.
 func preservedWork(detail nativeSpinoff) (kept bool, branch, worktree string) {
 	worktree = detail.WorktreePath
-	for _, p := range detail.Preserved {
+	for i, p := range detail.Preserved {
 		kept = p.BranchPresent || p.WorktreePresent
-		if p.Branch != nil {
-			branch = *p.Branch
+		if i == 0 || kept {
+			branch, worktree = "", detail.WorktreePath
+			if p.Branch != nil {
+				branch = *p.Branch
+			}
+			if p.Worktree != nil {
+				worktree = *p.Worktree
+			}
 		}
-		if p.Worktree != nil {
-			worktree = *p.Worktree
+		if kept {
+			break
 		}
-		break
+	}
+	// For a failed run, use Taskfleet's observation when supplied. A
+	// historical path alone does not establish that the run still owns it.
+	if detail.Status == "failed" && !detail.Landed && detail.Preserved != nil {
+		return kept, branch, worktree
 	}
 	// A merged run whose worktree removal did not finish keeps no preserved
 	// work in Taskfleet's words, but its checkout is still on disk for
 	// someone to clean up.
 	return kept || worktreeOnDisk(detail.WorktreePath), branch, worktree
+}
+
+// failedWorkGone requires a native observation, not historical path names.
+// A failed branch probe can report false without proving the branch is gone.
+func failedWorkGone(detail nativeSpinoff) bool {
+	if detail.Status != "failed" || detail.Landed || detail.Preserved == nil {
+		return false
+	}
+	for _, p := range detail.Preserved {
+		if p.BranchPresent || p.WorktreePresent || p.Verification == "unverifiable" {
+			return false
+		}
+	}
+	return true
 }
 
 // showSpinoff reads one run's detail, still attributed to the same parent.
@@ -313,6 +338,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 	ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
 	defer cancel()
 	rows := []spinoffRow{}
+	var handledFailures []spinoffRow
 	views := []spinoffView{}
 	var live []int // live rows, by index in rows, to enrich with a profile
 	// A live worker's own session says whether it is at work.
@@ -384,11 +410,25 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 				row.Preserved = kept
 				row.Branch = prefixBytes(branch, 300)
 				row.Worktree = prefixBytes(worktree, 1024)
-				// Jari 28.10.2026: the list is the real state. An ended
-				// worker is listed while its branch or worktree exists and
-				// leaves once both are gone; nothing acknowledges it away.
-				// The worker's own view (?run=) still opens any run.
+				// A failed run without retained work is history, not an
+				// active problem. Return it explicitly so even a partial
+				// read can replace a previously actionable row.
+				handledFailure := failedWorkGone(detail)
+				if handledFailure {
+					row.State, row.AwaitingInput = "failed", false
+					row.ParentAsk = nil
+					row.Branch, row.Worktree, worktree = "", "", ""
+				} else if detail.Status == "failed" && !detail.Landed && !kept {
+					availability = "partial"
+					row.State, row.AwaitingInput = "unknown", false
+					row.ParentAsk = nil
+				}
 				if runID == "" && !row.Preserved {
+					// Bound history separately so it does not fill the
+					// working and retained rows' budget.
+					if handledFailure && len(handledFailures) < 20 {
+						handledFailures = append(handledFailures, row)
+					}
 					continue
 				}
 				if runID == r.ID {
@@ -437,6 +477,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 			rows[i].Profile = prefixBytes(d.Manifest.Selection.Profile, 64)
 		}
 	}
+	rows = append(rows, handledFailures...)
 	sort.Slice(rows, func(i, j int) bool {
 		if rows[i].CreatedAt == rows[j].CreatedAt {
 			return rows[i].ID < rows[j].ID
@@ -709,14 +750,9 @@ func workingSpinoffs(home *os.File, uid int, runs []nativeSpinoff, parent native
 	return working, idle
 }
 
-// workerFailedUnseen says whether one of the conversation's own Taskfleet
-// runs failed after the conversation last changed. Neither the agent nor the
-// person has written to it since, so nobody has acted on the failure yet;
-// a parent that waits for the run is woken by its end and so moves on at once.
-// The time a run ended is its manifest's updated_at, which `run list` does
-// not carry; the manifest is read directly rather than through `run show` for
-// every failed run on every snapshot.
-func workerFailedUnseen(home string, uid int, runs []nativeSpinoff, parent nativeSession) bool {
+// workerFailedUnseen checks the manifest timestamp first, then asks Taskfleet
+// about retained work only for a failure newer than the conversation.
+func workerFailedUnseen(ctx context.Context, home string, uid int, runs []nativeSpinoff, parent nativeSession) bool {
 	changed, err := time.Parse(time.RFC3339Nano, parent.changedAt)
 	if err != nil {
 		return false
@@ -741,6 +777,9 @@ func workerFailedUnseen(home string, uid int, runs []nativeSpinoff, parent nativ
 			continue
 		}
 		if ended, err := time.Parse(time.RFC3339Nano, manifest.UpdatedAt); err == nil && ended.After(changed) {
+			if detail, shown := showSpinoff(ctx, home, r.ID, parent); shown && failedWorkGone(detail) {
+				continue
+			}
 			return true
 		}
 	}

@@ -401,7 +401,7 @@ func TestSnapshotFailureFollowsAFailedWorker(t *testing.T) {
 		}
 	}
 	touch(time.Date(2026, 10, 16, 10, 0, 1, 0, time.UTC))
-	f.write(filepath.Join(f.home, ".local", "bin", "taskfleet"), "#!/bin/sh\ncat \"$HOME/taskfleet-list.json\"\n")
+	f.write(filepath.Join(f.home, ".local", "bin", "taskfleet"), "#!/bin/sh\ncase \"$2\" in show) cat \"$HOME/taskfleet-show.json\";; *) cat \"$HOME/taskfleet-list.json\";; esac\n")
 	if err := os.Chmod(filepath.Join(f.home, ".local", "bin", "taskfleet"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -417,9 +417,19 @@ func TestSnapshotFailureFollowsAFailedWorker(t *testing.T) {
 		t.Fatalf("working run: failure %q", got)
 	}
 	runs("failed", "2026-10-16T10:05:00Z")
+	show := func(preserved string) {
+		t.Helper()
+		f.write(filepath.Join(f.home, "taskfleet-show.json"), `{"schema_version":1,"data":{"run_id":"`+run+`","kind":"spinoff","status":"failed","source_repo":"`+work+`","created_by_session":{"harness":"pi","session_id":"`+id+`"},"preserved_work":`+preserved+`}}`)
+	}
+	show(`[{"branch_present":true}]`)
 	if got := agentFailure(f.snapshot(), id); got != "worker_failed" {
 		t.Fatalf("failed run: failure %q", got)
 	}
+	show(`[]`)
+	if got := agentFailure(f.snapshot(), id); got != "" {
+		t.Fatalf("discarded failed run: failure %q", got)
+	}
+	show(`[{"branch_present":true}]`)
 	// The agent or the person wrote to the conversation after the failure.
 	touch(time.Date(2026, 10, 16, 10, 6, 0, 0, time.UTC))
 	if got := agentFailure(f.snapshot(), id); got != "" {

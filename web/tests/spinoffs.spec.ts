@@ -478,6 +478,7 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
 }) => {
   const waited = "01m53wnktnxb4w2xgdd79a66de";
   const failed = "01m53wnje1f3ybcw17qsx2sysd";
+  const discarded = "01m53wnje1f3ybcw17qsx2syse";
   let preserved = true;
   const stops: unknown[] = [];
   await page.route("**/api/v1/agents/pi:*/spinoffs**", (route) => {
@@ -499,10 +500,21 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
         run_id: failed,
         title: "ui-test-fail",
         created_at: new Date(Date.now() - 9 * 60000).toISOString(),
-        state: "unmerged",
-        summary: "Testit eivät menneet läpi.",
+        state: "failed",
+        summary: "Synthetic checks failed.",
         preserved,
         branch: preserved ? "wt/ui-test-fail" : "",
+        worktree: "",
+        source_branch: "main",
+      },
+      {
+        run_id: discarded,
+        title: "ui-test-discarded",
+        created_at: new Date(Date.now() - 10 * 60000).toISOString(),
+        state: "failed",
+        summary: "Synthetic checks failed.",
+        preserved: false,
+        branch: "",
         worktree: "",
         source_branch: "main",
       },
@@ -511,7 +523,7 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
       json: {
         schema_version: 1,
         parent_id: url.pathname.split("/agents/")[1].split("/spinoffs")[0],
-        availability: "available",
+        availability: preserved || run ? "available" : "partial",
         runs: run ? runs.filter((r) => r.run_id === run) : runs,
         transcripts: [],
       },
@@ -582,9 +594,22 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
   await pill.click();
   const panel = strip.getByRole("tabpanel");
   // The finished part opens by itself where the red dot points.
+  const failedRow = panel.locator('[data-kind="spin"]').filter({
+    has: page.getByTestId("spinoff-ui-test-fail"),
+  });
+  const discardedRow = panel.locator('[data-kind="spin"]').filter({
+    has: page.getByTestId("spinoff-ui-test-discarded"),
+  });
+  await expect(failedRow).toBeVisible();
+  await expect(failedRow).toHaveAttribute("data-attention", "true");
+  await expect(failedRow.getByTestId("ask-agent")).toBeVisible();
+  await expect(discardedRow).toBeVisible();
+  await expect(discardedRow).toHaveAttribute("data-state", "failed");
+  await expect(discardedRow).not.toHaveAttribute("data-attention");
+  await expect(discardedRow.getByTestId("ask-agent")).toHaveCount(0);
   await expect(
-    panel.getByRole("button").and(page.getByTestId("spinoff-ui-test-fail")),
-  ).toBeVisible();
+    discardedRow.getByTestId("spinoff-facts").locator("[data-tone]"),
+  ).toHaveAttribute("data-tone", "muted");
   await expect(panel).not.toContainText("odota-ui-test");
   await expect(panel.locator('.ah-bg-row[data-waited="true"]')).toHaveCount(1);
   expect(
@@ -607,14 +632,23 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
   await expect(
     page.getByTestId("notice-stack").getByTestId("background-notice"),
   ).toBeVisible();
-  await panel
+  // A partial refresh that does see the discarded run clears its old
+  // attention state while leaving the failed row available to open.
+  preserved = false;
+  await expect(pill).toHaveAttribute("data-unfinished", "0");
+  await expect(failedRow).toHaveAttribute("data-state", "failed");
+  await expect(failedRow.getByTestId("ask-agent")).toHaveCount(0);
+  await failedRow
     .getByRole("button")
     .and(page.getByTestId("spinoff-ui-test-fail"))
     .click();
   await expect(page).toHaveURL(new RegExp(`spinoff=${failed}`));
+  await expect(page.getByTestId("spinoff-result")).toHaveAttribute(
+    "data-tone",
+    "muted",
+  );
+  await expect(page.getByTestId("worker-tell")).toHaveCount(0);
   await page.getByRole("button").and(page.getByTestId("parent-top")).click();
-  preserved = false;
-  await expect(pill).toHaveAttribute("data-unfinished", "0");
 });
 
 // Pilot.12 (Jari 26.10.2026): a run the conversation created in another

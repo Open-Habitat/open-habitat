@@ -215,7 +215,7 @@
   color: var(--ah-ok);
 }
 [data-state="unmerged"] .ah-bg-mark,
-[data-state="failed"] .ah-bg-mark {
+[data-state="failed"][data-attention="true"] .ah-bg-mark {
   color: var(--ah-err);
 }
 .ah-bg-name {

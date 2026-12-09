@@ -26,6 +26,10 @@ export function askable(run: Spinoff) {
   );
 }
 
+export function handledFailure(run: Spinoff) {
+  return run.state === "failed" && !run.preserved;
+}
+
 /** Work that has not reached the source branch: the row's red ball. */
 export function unfinished(run: Spinoff) {
   return askable(run) && run.state !== "merged";

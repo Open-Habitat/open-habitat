@@ -152,7 +152,11 @@ func showProcessSpinoff(ctx context.Context, binary, home string, env []string, 
 	for _, p := range d.Preserved {
 		preserved = preserved || p.BranchPresent || p.WorktreePresent
 	}
-	return processSpinoff{spinoffState(d), preserved, id, prefixBytes(d.Title, 200), d.Status, d.Landed, commit}, settledSpinoff(d), true
+	state := spinoffState(d)
+	if state == "failed" && !preserved && !failedWorkGone(d) {
+		state = "unknown"
+	}
+	return processSpinoff{state, preserved, id, prefixBytes(d.Title, 200), d.Status, d.Landed, commit}, settledSpinoff(d), true
 }
 func processRunHome(p *piRPC) (string, []string) {
 	if p.cmd == nil {

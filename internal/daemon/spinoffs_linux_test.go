@@ -246,16 +246,31 @@ func TestSpinoffEndedRowFacts(t *testing.T) {
 	if r["state"] != "failed" || r["ended_at"] != "2026-10-16T10:42:00Z" || r["profile"] != "tarkka" || r["harness"] != "claude" || r["other_repository"] != nil || r["preserved"] != true || r["branch"] != branch {
 		t.Fatalf("ended row facts: %v", r)
 	}
-	// Jari 28.10.2026: once its branch and worktree are gone the run leaves
-	// the list, though Taskfleet still records it; its own view still opens.
 	gone := run
 	gone.Preserved = []spinoffPreserved{{Branch: &branch}}
 	gone.WorktreePath = filepath.Join(cfg.Home, "src", "source__worktrees", "wt-child")
-	if rows := read(t, gone, ""); len(rows) != 0 {
-		t.Fatalf("run without work on disk listed: %v", rows)
-	}
-	if rows := read(t, gone, "?run="+spinoffFixtureID); len(rows) != 1 || rows[0]["preserved"] != false {
-		t.Fatalf("selected run hidden: %v", rows)
+	for _, tc := range []struct {
+		name string
+		work []spinoffPreserved
+		kept bool
+	}{
+		{"paths are not presence", gone.Preserved, false},
+		{"empty observation", []spinoffPreserved{}, false},
+		{"worktree on a later node", []spinoffPreserved{{}, {WorktreePresent: true, Worktree: &gone.WorktreePath}}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			detail := gone
+			detail.Preserved = tc.work
+			for _, query := range []string{"", "?run=" + spinoffFixtureID} {
+				rows := read(t, detail, query)
+				if len(rows) != 1 || rows[0]["state"] != "failed" || rows[0]["preserved"] != tc.kept {
+					t.Fatalf("failed row (%q): %v", query, rows)
+				}
+				if !tc.kept && (rows[0]["branch"] != "" || rows[0]["worktree"] != "") {
+					t.Fatalf("handled row exposes gone work as recoverable: %v", rows)
+				}
+			}
+		})
 	}
 	// A merged run whose worktree is still on disk stays for its cleanup; a
 	// symlink in the worktree's place is not a worktree.

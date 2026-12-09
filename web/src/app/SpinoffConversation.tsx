@@ -32,7 +32,7 @@ import {
 import { readSpinoffWork, type SpinoffWork } from "./spinoffWork";
 import { useWorkerGit } from "./WorkerGitStatus";
 import { WorkerTerminal } from "./WorkerTerminal";
-import { askable } from "./workerRequests";
+import { askable, handledFailure } from "./workerRequests";
 // An incomplete read is not proof that a run vanished: Taskfleet keeps
 // settled runs. Keep the runs it did not mention until a complete read.
 export function keepKnownRuns(previous: Spinoffs | undefined, next: Spinoffs) {
@@ -197,7 +197,7 @@ function useWorkerWork(parent: string | undefined, data?: Spinoffs) {
   // A new run or a state change asks again at once.
   const runs =
     data?.runs
-      .filter((r) => r.state !== "merged")
+      .filter((r) => r.state !== "merged" && !handledFailure(r))
       .map((r) => `${r.run_id}:${r.state}`)
       .join(",") ?? "";
   useEffect(() => {

@@ -22,3 +22,7 @@ Maintainer 9.12.: a red (failed) worker kept showing among the conversation's wo
 ### 2026-12-09T04:16:47Z · @jari
 
 (via conductor) Confirmed by the maintainer 9.12.: the handled failed run still shows red in the workers panel, with its Käsittele (handle) button, after its worktree and branch were discarded.
+
+### 2026-12-09T04:36:18Z · @worker
+
+Patch and regression coverage prepared. The standard fast web check hit an unrelated Biome formatting failure also present on main, filed as deeply-screeching-verse. Leaving this issue open pending landing.

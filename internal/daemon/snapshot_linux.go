@@ -363,6 +363,9 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				defer homeDir.Close()
 			}
 			now := time.Now()
+			// Share a small budget across the rail's optional failure checks.
+			failureCtx, cancelFailure := context.WithTimeout(r.Context(), 350*time.Millisecond)
+			defer cancelFailure()
 			for _, session := range sessions {
 				id, worktree := "", ""
 				for _, entry := range observation.Entries {
@@ -401,7 +404,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 						if idle > 0 {
 							agent["spinoffs_idle"] = idle
 						}
-						if workerFailedUnseen(nativeHome, cfg.UID, taskRuns, session) {
+						if workerFailedUnseen(failureCtx, nativeHome, cfg.UID, taskRuns, session) {
 							agent["failure"] = "worker_failed"
 						}
 						switch processes[session.path] {

@@ -14,6 +14,7 @@ import {
   type WorkerTranscript,
 } from "../app/spinoffs";
 import type { WorkerWork } from "../app/spinoffWork";
+import { handledFailure } from "../app/workerRequests";
 import { useText } from "../i18n";
 import { spinoffsText } from "../text/spinoffs";
 import { type ContextUsage, contextSentence } from "./ContextRing";
@@ -82,6 +83,7 @@ export function workerEnded(run: Spinoff) {
 function stateKind(run: Spinoff): StatusKind {
   if (run.state === "working") return "working";
   if (run.state === "merged") return "success";
+  if (handledFailure(run)) return "neutral";
   if (run.state === "unmerged" || run.state === "failed") return "error";
   if (run.state === "unknown") return "unknown";
   return "neutral";
@@ -118,22 +120,23 @@ function WorkerResult({ run, onTell }: { run: Spinoff; onTell?: () => void }) {
   const txt = useText(spinoffsText);
   if (!workerEnded(run)) return null;
   const merged = run.state === "merged";
+  const handled = handledFailure(run);
   return (
     <aside
       className="ah-worker-result"
-      data-tone={merged ? "ok" : "err"}
+      data-tone={merged ? "ok" : handled ? "muted" : "err"}
       data-testid="spinoff-result"
       aria-label={txt.result}
     >
       <header>
-        <Icon name={merged ? "merge" : "warning"} />
+        <Icon name={merged ? "merge" : handled ? "check" : "warning"} />
         <strong>
           {merged ? txt.landed(run.source_branch) : spinoffStateLabel(run)}
         </strong>
         {!merged && run.branch ? <code>{run.branch}</code> : null}
       </header>
       {run.summary ? <Markdown text={run.summary} /> : null}
-      {!merged ? (
+      {!merged && !handled ? (
         <p className="ah-worker-recover">
           {txt.recover} <code>taskfleet run show {run.run_id}</code> ·{" "}
           <code>taskfleet run salvage {run.run_id}</code>
@@ -439,7 +442,11 @@ export function WorkerView({
         title={run?.title || txt.worker}
         activityLabel={run ? spinoffStateLabel(run) : ""}
         activityKind={run ? stateKind(run) : "neutral"}
-        activityMark={run ? workerMark(run.state) : "loading"}
+        activityMark={
+          run
+            ? workerMark(handledFailure(run) ? "unmerged" : run.state)
+            : "loading"
+        }
         controlLabel={txt.readOnlyControl}
         workspaceLabel={workspaceLabel}
         workspaceHref={workspaceHref}
