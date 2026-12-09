@@ -387,12 +387,13 @@ export function WorkspacePage({
         actions={
           <>
             {actions}
-            {multiplayer && csrf && identity && !hidden && !startReason ? (
+            {multiplayer && csrf && identity && !hidden ? (
               <StartMultiplayer
-                key={`${identity}:${workspace.workspace_id}`}
+                key={`${identity}:${csrf}:${workspace.workspace_id}`}
                 workspace={workspace.workspace_id}
                 csrf={csrf}
                 identity={identity}
+                blocked={!!startReason}
               />
             ) : null}
           </>

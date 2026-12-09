@@ -11,10 +11,12 @@ export function StartMultiplayer({
   workspace,
   csrf,
   identity,
+  blocked,
 }: {
   workspace: string;
   csrf: string;
   identity: string;
+  blocked: boolean;
 }) {
   const t = useText(multiplayerText);
   const navigate = useNavigate();
@@ -25,7 +27,7 @@ export function StartMultiplayer({
   const owner = useSharedOwner(id, csrf, !!id, null);
   useEffect(() => () => pending.current?.abort(), []);
   const start = async () => {
-    if (pending.current) return;
+    if (blocked || pending.current || id) return;
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
@@ -57,15 +59,17 @@ export function StartMultiplayer({
   };
   return (
     <>
-      <ControlButton
-        variant="secondary"
-        size="row"
-        data-testid="start-multiplayer"
-        isDisabled={busy || !!id}
-        onPress={() => void start()}
-      >
-        {t.start}
-      </ControlButton>
+      {(!blocked || busy || id) && (
+        <ControlButton
+          variant="secondary"
+          size="row"
+          data-testid="start-multiplayer"
+          isDisabled={blocked || busy || !!id}
+          onPress={() => void start()}
+        >
+          {t.start}
+        </ControlButton>
+      )}
       {problem && (
         <p role="alert">
           {problem === "unavailable" ? t.startWithoutKey : t.startFailed}
