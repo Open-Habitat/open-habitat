@@ -8,6 +8,6 @@ The unmodified setup passed three runs with gate seed `aa0746f9ab5f8351` and zer
 
 Evidence: `/var/tmp/agent-keep/immediate-goal-setup-race/`.
 
-## Verification and blocker
+## Verification
 
-The revised case passed five gate-seed runs. All three 4× CPU-throttled runs with 250 ms reply jitter reached and clicked the goal, but then hit the 110-second test limit while the header still showed the unnamed conversation placeholder. This later failure is not explained by the initial landing race; its cause remains unverified. The first-turn assertions and fixture were left unchanged. The issue remains open and the branch was not merged.
+The revised case passed five gate-seed runs on the original worker branch. All three 4× CPU-throttled runs with 250 ms reply jitter reached and clicked the goal, but then hit the 110-second test limit while the header still showed the unnamed conversation placeholder. That later failure is tracked separately in @immediate-goal-title-under-load; the landing fix does not address it. The first-turn assertions and fixture were left unchanged.
