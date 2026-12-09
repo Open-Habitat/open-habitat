@@ -1,8 +1,8 @@
 ---
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Observed in focused Go checks
@@ -11,6 +11,7 @@ originating_run: 01m9cj11s4y3b8r9afeg089x3y
 originating_run_kind: spinoff
 lane: unlaned
 preparation: ready
+closed: 2026-12-10
 ---
 
 # Integration tests race a remote MCP registry change against a previous login goroutine

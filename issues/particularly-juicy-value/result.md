@@ -6,6 +6,7 @@ The reported invocation used `BROWSER_HOST_REAL_BROWSER=1` as a boolean. The syn
 
 - Focused web checks: lint and type check passed; 2,471 tests passed.
 - Focused native frame spec, one worker and real TigerVNC/Chrome: 10 repeats of each Ctrl and Cmd case passed; three more of each passed with `OH_CPU_THROTTLE=4 OH_REPLY_DELAY_MS=250`. This is evidence from disposable browser profiles, not an installed-host or physical Mac test.
+- On the harvest branch, focused web checks passed (2,475 tests), and the native frame spec passed three more repeats of each case with one worker.
 - Logs: `/var/tmp/agent-keep/particularly-juicy-value/`.
 
 ## Decisions for later review
