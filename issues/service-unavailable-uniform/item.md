@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/service-unavailable-uniform
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # One way to show that an external service is not answering
