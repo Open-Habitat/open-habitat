@@ -167,8 +167,12 @@ test("@first-login GitHub workspace creation keeps its reconnect action", async 
       json: { error: { code: "github_auth_unavailable" } },
     }),
   );
-  await page.goto("/workspaces/new");
-  await expect(page.getByTestId("github-place-fix")).toBeVisible();
+  for (const region of ["main", "navigation"] as const) {
+    await page.goto("/workspaces");
+    await page.getByRole(region).getByTestId("workspace-create").click();
+    await expect(page).toHaveURL(/\/workspaces\/new$/);
+    await expect(page.getByTestId("github-place-fix")).toBeVisible();
+  }
   const reconnect = page.waitForRequest(
     (r) =>
       r.url().includes("/auth/github/start?") &&

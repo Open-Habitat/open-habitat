@@ -489,9 +489,13 @@ test("@first-login local workspace creation has no GitHub reconnect", async ({
   page.on("request", (r) => {
     if (r.url().includes("/auth/github/")) githubRequests.push(r.url());
   });
-  await page.goto("/workspaces/new");
-  await expect(page.getByTestId("github-place-warning")).toBeVisible();
-  await expect(page.getByTestId("github-place-fix")).toHaveCount(0);
+  for (const region of ["main", "navigation"] as const) {
+    await page.goto("/workspaces");
+    await page.getByRole(region).getByTestId("workspace-create").click();
+    await expect(page).toHaveURL(/\/workspaces\/new$/);
+    await expect(page.getByTestId("github-place-warning")).toBeVisible();
+    await expect(page.getByTestId("github-place-fix")).toHaveCount(0);
+  }
   await page.goto("/workspaces/new?source=directory");
   await expect(page.getByTestId("directory-name")).toBeVisible();
   await expect(page.getByTestId("create-directory")).toBeVisible();
