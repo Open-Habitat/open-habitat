@@ -1,3 +1,152 @@
+# Kierros: ihmisten käsittely (9.12.)
+
+## Lyhyesti Jarille
+
+Keskustelun päällä ei ole enää *Vain sinä / Kutsu* -palkkia eikä
+osallistujan laatikkoa kentän yllä. Ihmiset ovat yhdessä painikkeessa
+(kasvopino ja "2 paikalla"), josta aukeaa valikko: ketkä ovat mukana ja
+paikalla, kutsu lisää, täydet oikeudet, muistetut luvat, poisto ja
+moninpelin malli. Valikon sisältö on sama molemmissa suunnissa; vain paikka
+vaihtelee. Valikot ovat auki valmiiksi, Villen rivin toiminnot myös.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-09-moninpeli-ihmiset-1/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-09-moninpeli-ihmiset-1/offline.html`
+- Kuvat: `/var/tmp/agent-keep/proto-multiplayer-views/ihmiset-1/`
+  (`check/` on kierroksen tarkistuksen kaikki suunnat ja teemat 1440 ja
+  390 px leveinä)
+
+Sivulla on kolme osaa: omistaja (Aino) työpöydällä, osallistuja (Ville)
+työpöydällä ja molemmat puhelimessa. Jokainen ruutu on oikea tuotannon
+näkymä sivupalkkeineen oikeassa leveydessä. Yläpalkista vaihdetaan Villen
+oikeudet (Osallistuja / Täydet oikeudet) ja agentin tila (Vapaa /
+Työskentelee). Ruutujen sisällä kaikki toimii: rivin `…`, Muista luvat,
+Anna täydet oikeudet (tuotannon vahvistusikkuna), Ota oikeudet pois,
+Poista, Peru kutsu, Kutsu lisää ja Unohda; jokainen muutos jättää
+keskusteluun rivin.
+
+Suositus: **1 · Otsakkeessa**. Ihmiset ovat siellä, missä keskustelun
+nimi ja omistaja ovat, valikolla on tilaa aueta alas, ja kirjoituskentän
+rivi pysyy ennallaan. Siruna kentän rivi täyttyy: kun agentti työskentelee,
+puhelimessa siru, mallisiru, Ohjaa/Jälkeen ja Pysäytä eivät mahdu, ja
+mallisiru kutistuu tyhjäksi. Otsakkeen hinta on puhelimessa: kun agentti
+työskentelee, otsikosta näkyy vain alku. Se on pienempi haitta, koska
+otsikko näkyy myös sivupalkissa.
+
+## Suunnat
+
+Akseli: **missä keskustelun ihmiset ovat**.
+
+- **1 · Otsakkeessa**: kasvopino ja "N paikalla" otsakkeen oikeassa reunassa
+  erottimen jälkeen, valikko aukeaa alas. Otsake ei kasva rivillä.
+  Puhelimessa kaksi kasvoa ilman sanaa.
+- **2 · Siruna**: sama siruna kirjoituskentän työkalurivillä mallisirun
+  vieressä, valikko aukeaa ylös. Otsakkeessa on vain kierroksen 5 pieni
+  Moninpeli-merkki, jotta keskustelun laji näkyy.
+- **Rinnakkain**: 1 ja 2 vierekkäin samassa tilassa, omistaja ja
+  osallistuja, työpöytä ja puhelin.
+
+Valikko on molemmissa sama:
+
+- **Omistaja**: ihmiset paikalla-tiloineen (Paikalla, Kirjoittaa…, Mukana,
+  ei nyt paikalla, Kutsuttu, ei vielä liittynyt), rivin `…`-toiminnot
+  (Muista luvat…, Anna täydet oikeudet / Ota oikeudet pois, Poista
+  keskustelusta, kutsutulle Peru kutsu), Kutsu lisää ja osio *Tämä
+  moninpeli*: malli palvelimen mallina ("Ylläpitäjä on valinnut mallin
+  moninpeliä varten. Omia AI-tunnuksiasi tai kiintiötäsi ei käytetä.") ja
+  muistetut luvat henkilöittäin nimettyinä toimina (`make test`,
+  `make site`) Unohda-painikkeella. Täydet oikeudet näkyvät samassa
+  luettelossa, koska ne ovat laajempi lupa.
+- **Osallistuja**: *Sinun oikeutesi* selkokielellä ("Agentti vastaa
+  viesteihisi tekstillä. Jos pyyntösi tarvitsee työkaluja, kuten
+  tiedostojen muuttamista tai komentojen ajamista, omistaja päättää…"),
+  omistajan antamat muistetut luvat, *Pysäyttäminen* ("voit pysäyttää sen
+  vastauksen, kenen tahansa viestistä se alkoi. Ohjelmia, jotka agentti on
+  jo käynnistänyt, et voi pysäyttää; ne ovat omistajan."), ihmiset ja
+  malli. Ei muutostoimintoja.
+- **Vuoron tila on erillään oikeuksista**: otsakkeen tila (Työskentelee),
+  kirjoituskentän Pysäytä ja keskustelun rivi ("Pyyntösi tarvitsee
+  työkaluja. Agentti vastasi tekstillä ja odottaa omistajan päätöstä.").
+  Osallistujan puhelimessa valikko on alussa kiinni, jotta tämä näkyy.
+
+## Host-tiedot: mitä on nyt ja mitä tuotanto tarvitsisi
+
+On nyt:
+
+- Jäsenyys ja roolit (`participant`, `full_rights`), kutsu, poisto (myös
+  kutsutun, eli Peru kutsu), täydet oikeudet ja niiden pois ottaminen
+  omistajan jäsenyysohjauksen kautta (`MultiplayerOwner.tsx`).
+- Osallistujien läsnäolo ja kirjoittaminen omistajan jaetuissa tiedoissa
+  (luetaan 4 s välein) ja osallistujan näkymässä `presence.changed`.
+- Osallistujan Pysäytä: kuka tahansa keskustelussa voi pysäyttää käynnissä
+  olevan vuoron, kenen tahansa aloittamana; prosessien pysäyttäminen on
+  omistajan (`guestAbort`). Odottavat pyynnöt ovat osallistujan tilassa
+  (`waiting_requests`).
+- Composerin Pysäytä (`onInterrupt`) ja AgentHeaderin tila.
+
+Tuotanto tarvitsisi:
+
+- `OwnerPeopleBand` ja osallistujan `ah-mp-strip` poistuvat. Nauhan ja
+  laatikon osat siirtyvät: oikeudet valikkoon, Työskentelee ja Pysäytä
+  otsakkeeseen ja kirjoituskenttään, odottava pyyntö riviksi keskusteluun.
+  Odottavat viestit (`ah-mp-held`, Peru) jäävät kentän ylle, koska ne
+  koskevat juuri kirjoitettua viestiä.
+- AgentHeader saa ihmisille oman paikan (suunta 1; kierros käytti
+  `guideControl`-paikkaa) tai Composer oman paikan sirulle (suunta 2;
+  kierros käytti `modelPicker`-paikkaa).
+- Osallistujan näkymä käyttää samaa AgentHeaderia kuin omistaja. Työtilan
+  linkin tilalla on "Omistaja: Aino", joka ei vie omistajan työtilaan.
+- **Uusi host-tieto**: omistajan läsnäolo osallistujalle (valikon "Aino ·
+  Paikalla"). Nyt omistajan selain ei julkaise läsnäoloa.
+- **Muistetut luvat** ovat erillinen käyttöoikeustyö
+  (`multiplayer-remember-tool-approval`): rajattu, peruttava lupa
+  jäsenyystietueessa, tarkistetaan suoritushetkellä. Kierros näyttää vain
+  käyttöliittymän. Kun omistaja antaa täydet oikeudet, kierros tyhjentää
+  muistetut luvat, kuten tutkimus ehdottaa.
+- **Palvelimen malli** (7.12. päätös) ei ole vielä toteutettu.
+- Habitatin rivit kutsusta, perutusta kutsusta, muistetuista luvista ja
+  odottavasta pyynnöstä ovat uusia; liittyminen, täydet oikeudet, pois
+  ottaminen ja poisto ovat tuotannon `ConversationLine`-rivejä.
+
+## Myöhemmin tarkistettavat päätökset
+
+- **Sama valikko molemmissa suunnissa.** Vaihtoehto: otsakkeessa kaksi
+  painiketta (ihmiset ja asetukset), sirussa yksi. Valittiin sama sisältö,
+  jotta suunnat eroavat vain paikaltaan.
+- **Ihmiset ja asetukset yhdessä valikossa.** Vaihtoehto: asetuksille oma
+  painike tai Moninpeli-merkki valikkona. Asetuksia on vain kaksi (malli ja
+  muistetut luvat), ja muistetut luvat koskevat ihmisiä, joten ne ovat
+  samassa paikassa.
+- **Rivin toiminnot avautuvat rivin alle `…`-painikkeesta**, eivät
+  alivalikkoon. Alivalikko valikon sisällä on puhelimessa hankala.
+- **Täydet oikeudet vahvistetaan tuotannon ikkunassa**, joka luettelee,
+  mitä lainataan. Valikko sulkeutuu ikkunan ajaksi ja aukeaa sen jälkeen.
+- **Osallistujan laatikko poistuu kokonaan.** Vaihtoehto: ohut rivi kentän
+  yllä vain silloin, kun pyyntö odottaa. Valittiin rivi keskusteluun, koska
+  se kertoo, mitä viestille tapahtui, siinä missä viestikin on.
+- **Osallistuja näkee muiden roolit mutta ei heidän muistettuja lupiaan.**
+  Muiden luvat ovat omistajan ja kyseisen henkilön välinen asia.
+- **"N paikalla" laskee myös omistajan.** Osallistujalle sama luku kertoo,
+  onko omistaja paikalla; se vaatii uuden host-tiedon.
+- **Nimiä ei taivuteta** ("Pyytäjä: Ville", "Omistaja: Aino"), kuten
+  tuotannon sanastossa, koska selain ei osaa taivuttaa mielivaltaista nimeä.
+- **Kirjoituskentän mallisiru jää lukemaksi**, ei valitsimeksi; mallin
+  vaihto ei kuulu moninpeliin, koska palvelin valitsee mallin.
+- **Osallistujan puhelimessa valikko on alussa kiinni**, jotta vuoron tila ja
+  Pysäytä näkyvät; muualla valikot ovat auki, kuten brief pyysi.
+
+## Kysymyksiä Jarille
+
+1. Otsakkeessa vai siruna? Suositus on otsake.
+2. Riittääkö yksi valikko ihmisille ja asetuksille, vai haluatko mallin ja
+   muistetut luvat omaan valikkoonsa?
+3. Saako osallistuja nähdä, kenellä muulla on täydet oikeudet? Nyt hän näkee
+   roolin ihmisluettelossa.
+4. Puhelimessa otsikosta näkyy vain alku, kun agentti työskentelee ja ihmiset
+   ovat otsakkeessa. Käykö se, vai siirtyvätkö ihmiset puhelimessa siruksi?
+
+---
+
 # Moninpeli kokonaisuutena, kierros 1
 
 ## Lyhyesti Jarille
