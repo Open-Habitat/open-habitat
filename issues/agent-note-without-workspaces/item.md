@@ -1,13 +1,14 @@
 ---
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-09
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Maintainer manual acceptance test
 source_ref: maintainer:local-sign-in/agent-note-no-workspace
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Agent preferences conversation does not start on an empty workspace list

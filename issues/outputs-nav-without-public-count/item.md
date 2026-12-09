@@ -1,11 +1,12 @@
 ---
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-09
 type: improvement
-status: testing
+status: done
 priority: normal
 provenance: github
 source_ref: https://github.com/Open-Habitat/open-habitat/issues/3
+closed: 2026-12-09
 ---
 
 # Remove the public-link count from Outputs navigation
