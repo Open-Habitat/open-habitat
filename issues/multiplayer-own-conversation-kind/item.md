@@ -122,3 +122,9 @@ Use a separate Multiplayer start action. First version uses only an operator-con
 ### 2026-12-09T20:19:32Z · @jari
 
 (via conductor) Jari 9.12., final on legacy shares: no existing shared conversation needs to be kept; they can simply be archived. No cutover or migration of legacy shares: on upgrade the sharing of ordinary conversations ends (participants and pending invitations removed, old guest queues discarded), the conversation stays the owner's ordinary conversation, and nothing is sent to the server key's provider. This supersedes the earlier cutover note.
+
+## Agent Runs
+
+### 2026-12-09T20:53:23Z · @agent
+
+The server-held inference draft was restored onto the worker branch, preserving the final December 9 legacy-share decision. The provider-side permissions for the multiplayer credential need an explicit decision before implementation and verification can continue. No deployment or landing.
