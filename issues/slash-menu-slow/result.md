@@ -16,6 +16,8 @@ Raw logs: `/var/tmp/agent-keep/slash-menu-slow/`.
 
 Focused web checks passed (2,473 tests), and the contract drift and validation checks passed. Both changed Playwright specs passed three runs with two workers (15 cases); 11 additional cases passed in the built-ins and skill invocation specs, including accessibility checks. Independent routine review plus a focused verifier checked the concurrent daemon reply path; candidate assessment found no landing blocker. The harvest logs and assessment are in `/var/tmp/agent-keep/slash-menu-slow/harvest/`.
 
+The queued focused daemon race run passed after rebasing onto the updated source branch: 17 tests covering catalog timeout and late replies, native and synthetic Pi RPCs, and native skill discovery. The full daemon package was not rerun: the unfiltered invocation was stopped while waiting for the host Go lock so the focused checks could proceed.
+
 Native skill inventory freshness remains out of scope and is tracked separately in `pi-running-skill-catalog-stale`.
 
 ## Decisions for later review
