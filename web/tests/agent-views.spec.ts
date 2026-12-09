@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { type AddressInfo, connect, createServer } from "node:net";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
+import type { Route } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { workerHostPort } from "../test-ports.mjs";
 import { createHostTest, expect, type Page } from "./worker-host";
@@ -13,7 +14,10 @@ import { createHostTest, expect, type Page } from "./worker-host";
 // nothing about separate Unix users.
 const test = createHostTest(false, {
   BROWSER_HOST_VIEWS: "1",
-  BROWSER_HOST_LAB: process.env.OH_VIEW_CAPTURE ? "1" : "0",
+  BROWSER_HOST_LAB:
+    process.env.OH_VIEW_CAPTURE || process.env.OH_VIEW_PAINT_CAPTURE
+      ? "1"
+      : "0",
 });
 const port = workerHostPort(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
 const app = `https://app.oh.localhost:${port}`;
@@ -32,7 +36,7 @@ async function conversation(page: Page): Promise<string> {
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  if (process.env.OH_VIEW_CAPTURE) {
+  if (process.env.OH_VIEW_CAPTURE || process.env.OH_VIEW_PAINT_CAPTURE) {
     const state = await (await page.request.get("/api/v1/snapshot")).json();
     const workspace = state.workspaces.find(
       (w: { name: string }) => w.name === "aurinkokello",
@@ -425,6 +429,119 @@ test.describe("view theme", () => {
         "data-theme-hint",
         `#ah-theme=${theme}`,
       );
+      await tab.close();
+    });
+  }
+});
+
+test.describe("view opening paint", () => {
+  // Keep the OS light; the dark case must follow the app preference instead.
+  test.use({ colorScheme: null });
+  for (const theme of ["dark", "light"] as const) {
+    test(`a delayed large view paints ${theme} in the panel and new tab`, async ({
+      page,
+      context,
+    }) => {
+      await context.addInitScript((theme) => {
+        if (location.hostname.startsWith("app."))
+          localStorage.setItem("nah:theme", theme);
+      }, theme);
+      const id = await conversation(page);
+      test.setTimeout(60_000);
+      await offer(page, id, "large");
+      const card = page.getByTestId("view-offer");
+      const handoff = /https:\/\/oh-view-.*\/_open-habitat\/handoff/;
+      const checkFrame = async (
+        surface: "panel" | "tab",
+        open: () => Promise<Page>,
+      ) => {
+        let release = () => {};
+        let pending = false;
+        const gate = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        // Leave interception registered while Chromium hands the navigation
+        // to the cross-origin frame; removing it on the first hit can stall it.
+        const hold = async (route: Route) => {
+          pending = true;
+          await gate;
+          await route.continue();
+        };
+        await context.route(handoff, hold);
+        const target = await open();
+        const frame = target.getByTestId("view-frame");
+        try {
+          await expect(frame).toBeVisible();
+          await expect
+            .poll(() => pending, { message: `${surface} handoff held` })
+            .toBe(true);
+          await expect(target.locator("html")).toHaveAttribute(
+            "data-theme",
+            theme,
+          );
+          // Sample the composited pixels, not just the iframe element's CSS:
+          // the browser can paint the empty child canvas over that element.
+          const box = await frame.boundingBox();
+          if (!box) throw new Error("view frame has no bounds");
+          const png = await target.screenshot({
+            clip: {
+              x: Math.floor(box.x + box.width / 2),
+              y: Math.floor(box.y + box.height / 2),
+              width: 1,
+              height: 1,
+            },
+          });
+          const pixel = await target.evaluate(async (png) => {
+            const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+            const image = await createImageBitmap(
+              new Blob([bytes], { type: "image/png" }),
+            );
+            const canvas = new OffscreenCanvas(1, 1);
+            const ctx = canvas.getContext("2d");
+            if (!ctx) throw new Error("no canvas context");
+            ctx.drawImage(image, 0, 0);
+            return [...ctx.getImageData(0, 0, 1, 1).data];
+          }, png.toString("base64"));
+          // The underlying surface should be the app canvas, not browser white.
+          const background = await target
+            .locator("body")
+            .evaluate((body) =>
+              getComputedStyle(body).backgroundColor.match(/\d+/g)?.map(Number),
+            );
+          expect(pixel).toEqual([...(background ?? []), 255]);
+          const capture = process.env.OH_VIEW_PAINT_CAPTURE;
+          if (capture) {
+            await snapshot(target, join(capture, `${theme}-${surface}`), {
+              labOrigin: app,
+            });
+          }
+        } finally {
+          release();
+        }
+        await target.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === "/offline.html" &&
+            response.ok(),
+        );
+        const child = frame.contentFrame();
+        await expect(child.locator("#large-heading")).toBeVisible();
+        await expect(child.locator("html")).toHaveCSS(
+          "color-scheme",
+          /^(light dark|dark|light)$/,
+        );
+        await context.unroute(handoff, hold);
+        return target;
+      };
+      await checkFrame("panel", async () => {
+        await card.getByTestId("offer-open").click();
+        return page;
+      });
+      const tab = await checkFrame("tab", async () => {
+        const opened = context.waitForEvent("page");
+        await card.hover();
+        await card.getByTestId("offer-open-tab").click();
+        return opened;
+      });
       await tab.close();
     });
   }

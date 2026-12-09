@@ -23,7 +23,16 @@ import (
 // frame is not fetched, and one sandboxed without scripts cannot announce.
 func viewBootstrap(origin string) string {
 	parent, _ := json.Marshal(origin)
+	// Match the frame's scheme before the view paints: a mismatched child
+	// otherwise gets an opaque browser canvas. Leave background propagation
+	// alone so a view's own html/body backgrounds still paint as authored.
 	return `<script>(function () {
+ var hint = location.hash;
+ var scheme = hint === "#ah-theme=dark" ? "dark" : hint === "#ah-theme=light" ? "light" : "";
+ var preferred = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+ var style = document.createElement("style");
+ style.textContent = '@layer oh-view-defaults { :where(:root:not(:has(meta[name="color-scheme" i]))) { color-scheme: ' + (scheme && scheme !== preferred ? scheme : "light dark") + '; } }';
+ document.head.appendChild(style);
  var origin = ` + string(parent) + `, challenge, blocked = false, seen = [];
  function report() {
   if (challenge) parent.postMessage({type: "oh-view-status", challenge: challenge, blocked: blocked}, origin);
