@@ -25,12 +25,12 @@ printf '%s\n' '! First copy your one-time code: ABCD-1234' 'Open this URL to con
 	t.Setenv("GH_TOKEN", "fixture-only")
 	t.Setenv("GH_CONFIG_DIR", "/not-the-daemon-home")
 	var code string
-	if login, err := runDeviceLogin(context.Background(), home, program, func() bool { return true }, func(value string) { code = value }); err != nil || code != "ABCD-1234" || login != "alice" {
+	if login, err := runDeviceLogin(context.Background(), home, program, func(bool) bool { return true }, func(value string) { code = value }); err != nil || code != "ABCD-1234" || login != "alice" {
 		t.Fatalf("device login: code = %q, err = %v", code, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if _, err := runDeviceLogin(ctx, home, program, func() bool { return true }, func(string) { cancel() }); !errors.Is(err, context.Canceled) {
+	if _, err := runDeviceLogin(ctx, home, program, func(bool) bool { return true }, func(string) { cancel() }); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled login = %v", err)
 	}
 }

@@ -485,7 +485,7 @@ func (c *Catalog) loginRequest(w http.ResponseWriter, r *http.Request) {
 	if r.URL.RawQuery != "" {
 		q := r.URL.Query()
 		p := Provider(q.Get("provider"))
-		if len(q) != 1 || len(q["provider"]) != 1 || c.entry(p) == nil || r.Method != http.MethodGet {
+		if len(q) != 1 || len(q["provider"]) != 1 || (c.entry(p) == nil && (p != GitHub || c.github == nil)) || r.Method != http.MethodGet {
 			fail(w, 400, "invalid_request")
 			return
 		}
@@ -523,6 +523,14 @@ func (c *Catalog) loginRequestOwned(w http.ResponseWriter, r *http.Request, owne
 	}
 	switch {
 	case r.Method == http.MethodPost && in.Action == "start" && in.AttemptID == "" && in.RedirectURL == "" && in.Folders == nil:
+		if in.Provider == GitHub {
+			if c.github == nil || !sessionOwner.MatchString(owner) || in.Address != "" || in.TenantID != "" || in.Level != "" {
+				fail(w, 400, "invalid_request")
+				return
+			}
+			err = c.startGitHub(owner)
+			break
+		}
 		e, ok := c.entry(in.Provider).(LoginEntry)
 		tenant, tenantOK := "", true
 		if ok {

@@ -29,7 +29,7 @@ type deviceTranscript struct {
 	relay   func(string)
 	cancel  context.CancelFunc
 	// Control-only observations, never relayed to the attempt owner.
-	check    func() bool
+	check    func(completing bool) bool
 	approved bool
 	login    string
 }
@@ -57,7 +57,7 @@ func (t *deviceTranscript) Write(p []byte) (int, error) {
 
 func (t *deviceTranscript) consume(line []byte) {
 	if bytes.Equal(line, []byte("✓ Authentication complete.")) && t.shown && t.check != nil {
-		if t.approved || !t.check() {
+		if t.approved || !t.check(true) {
 			t.aborted = true
 			t.cancel()
 		} else {
@@ -82,7 +82,7 @@ func (t *deviceTranscript) consume(line []byte) {
 	} else if !bytes.HasPrefix(line, []byte(deviceURLLine)) {
 		return
 	} else if !t.shown && t.code != "" && bytes.Equal(line, []byte(deviceURLLine+DeviceVerificationURI)) {
-		if t.check != nil && !t.check() {
+		if t.check != nil && !t.check(false) {
 			t.aborted = true
 			t.cancel()
 			return
@@ -101,7 +101,7 @@ func (t *deviceTranscript) consume(line []byte) {
 // account. The caller must serialize its native mutations, check for existing
 // accounts and private storage before launching, and reobserve state after
 // gh exits. Exit success is not itself proof of a usable connection.
-func runDeviceLogin(parent context.Context, home, program string, check func() bool, relay func(code string)) (string, error) {
+func runDeviceLogin(parent context.Context, home, program string, check func(completing bool) bool, relay func(code string)) (string, error) {
 	ctx, cancel := context.WithTimeout(parent, deviceLoginTime)
 	defer cancel()
 	transcript := &deviceTranscript{relay: relay, cancel: cancel, check: check}

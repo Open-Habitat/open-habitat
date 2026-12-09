@@ -42,6 +42,8 @@ type CodeHostAccount struct {
 type nativeConfig struct {
 	login, stamp string
 	protected    bool
+	migrate      bool
+	otherHosts   bool
 }
 
 // Observe returns a zero account only for an unambiguous absence. Even one
@@ -68,9 +70,23 @@ func (c *CodeHost) ConnectDevice(ctx context.Context, relay func(string)) (CodeH
 	if ctx.Err() != nil || !ok || before.login != "" {
 		return CodeHostAccount{}, denied
 	}
-	login, err := runDeviceLogin(ctx, c.home, c.program, func() bool {
+	if before.migrate {
+		// The pinned CLI upgrades old config when any command starts. Do
+		// that before the prompt baseline, without rewriting other logins.
+		if before.otherHosts || !c.initializeConfig(ctx) {
+			return CodeHostAccount{}, denied
+		}
+		if before, ok = readNativeConfig(c.home); !ok || before.login != "" || before.otherHosts || before.migrate {
+			return CodeHostAccount{}, denied
+		}
+	}
+	login, err := runDeviceLogin(ctx, c.home, c.program, func(completing bool) bool {
 		after, ok := readNativeConfig(c.home)
-		return ctx.Err() == nil && ok && after == before
+		// Stderr delivery is asynchronous. Once gh reports that consent
+		// finished, its own writes may already be visible. Refuse detected
+		// ambiguity, but do not require the pre-login files at that point.
+		// The successful transcript and /user must still agree after exit.
+		return ctx.Err() == nil && ok && (completing || after == before)
 	}, relay)
 	if err != nil {
 		return CodeHostAccount{}, err
@@ -80,6 +96,14 @@ func (c *CodeHost) ConnectDevice(ctx context.Context, relay func(string)) (CodeH
 		return CodeHostAccount{}, denied
 	}
 	return account, nil
+}
+
+func (c *CodeHost) initializeConfig(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, c.program, "config", "get", "git_protocol")
+	cmd.Dir, cmd.Env, cmd.WaitDelay = c.home, codeHostEnv(c.home), time.Second
+	return cmd.Run() == nil && ctx.Err() == nil
 }
 
 func (c *CodeHost) observe(ctx context.Context) (CodeHostAccount, error) {
@@ -92,7 +116,7 @@ func (c *CodeHost) observe(ctx context.Context) (CodeHostAccount, error) {
 	}
 	// Only the protected file path is qualified here. A keyring-only account
 	// is present, not available, and must never be treated as an empty slot.
-	if !before.protected {
+	if !before.protected || before.migrate {
 		return CodeHostAccount{}, denied
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -162,15 +186,21 @@ func readNativeConfig(home string) (nativeConfig, bool) {
 		child = fd
 	}
 	config, ok := nativeYAML(child, "config.yml", &stamp)
-	if !ok || config["http_unix_socket"] != nil || config["hosts"] != nil || config["oauth_token"] != nil {
+	if !ok || !unsetSetting(config["http_unix_socket"]) || config["hosts"] != nil || config["oauth_token"] != nil {
 		return result, false
 	}
+	version := config["version"]
+	if !unsetSetting(version) && (version.Kind != yaml.ScalarNode || version.Value != "1" || version.Tag != "!!int" && version.Tag != "!!str") {
+		return result, false
+	}
+	result.migrate = len(config) > 0 && unsetSetting(version)
 	hosts, ok := nativeYAML(child, "hosts.yml", &stamp)
 	if !ok {
 		return result, false
 	}
 	result.stamp = stamp.String()
 	for name := range hosts {
+		result.otherHosts = result.otherHosts || name != "github.com"
 		if strings.EqualFold(name, "github.com") && name != "github.com" {
 			return nativeConfig{}, false
 		}
@@ -179,7 +209,7 @@ func readNativeConfig(home string) (nativeConfig, bool) {
 		return result, true
 	}
 	host, ok := yamlObject(hosts["github.com"])
-	if !ok || host["http_unix_socket"] != nil {
+	if !ok || !unsetSetting(host["http_unix_socket"]) {
 		return nativeConfig{}, false
 	}
 	user := yamlString(host["user"])
@@ -267,6 +297,10 @@ func yamlObject(n *yaml.Node) (map[string]*yaml.Node, bool) {
 		m[key] = n.Content[i+1]
 	}
 	return m, true
+}
+
+func unsetSetting(n *yaml.Node) bool {
+	return n == nil || n.Kind == yaml.ScalarNode && (n.Tag == "!!null" && n.Value == "" || n.Tag == "!!str" && n.Value == "")
 }
 
 func yamlString(n *yaml.Node) string {

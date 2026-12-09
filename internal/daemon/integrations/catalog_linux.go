@@ -637,6 +637,7 @@ type Catalog struct {
 	muxDone     <-chan struct{} // endpoint ownership lasts through native cleanup
 	sync        *Supervisor
 	relay       relay
+	github      GitHubCodeHost // browser relay only; not a personal-data entry
 
 	// resumePoll is how often a resume looks again at a pass that another
 	// process or login holds; resumeFirst..resumeMax back off a provider

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 const aliceConfig = `github.com:
@@ -33,7 +34,10 @@ func TestCodeHostObserveRefusesAmbiguousOrUnverifiedState(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := fakeCodeHost(t, `printf '%s\n' '`+tc.api+`'`)
 			if tc.config != "" {
-				writeHosts(t, c, tc.config)
+				path := writeHosts(t, c, tc.config)
+				if err := os.WriteFile(filepath.Join(filepath.Dir(path), "config.yml"), []byte("version: \"1\"\nhttp_unix_socket:\n"), 0600); err != nil {
+					t.Fatal(err)
+				}
 			}
 			account, err := c.Observe(context.Background())
 			if (err != nil) != tc.wantError || account.ID != tc.wantID {
@@ -86,18 +90,23 @@ fi
 printf '%s\n' '! First copy your one-time code: ABCD-1234' 'Open this URL to continue in your web browser: https://github.com/login/device' >&2
 while [ ! -e "$HOME/continue" ]; do sleep 0.01; done
 printf '%s\n' '✓ Authentication complete.' >&2
-# Let the transcript reader run the pre-write check before this fixture
-# mimics native persistence. The CLI has no handshake with the daemon.
-sleep 0.2
+# When this fixture represents interference, the process must be stopped
+# by the reader. Never overwrite the terminal's file from the fixture.
+if [ -e "$HOME/terminal-change" ]; then exec sleep 10; fi
 mkdir -p "$HOME/.config/gh"
 printf '%s' '`+aliceConfig+`' >"$HOME/.config/gh/hosts.yml"
 printf '%s\n' '✓ Logged in as alice' >&2
 `)
 			var gotCode string
-			account, err := c.ConnectDevice(context.Background(), func(code string) {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			account, err := c.ConnectDevice(ctx, func(code string) {
 				gotCode = code
 				if changed {
 					writeHosts(t, c, aliceConfig+"        bob: {}\n")
+					if err := os.WriteFile(filepath.Join(c.home, "terminal-change"), nil, 0600); err != nil {
+						t.Error(err)
+					}
 				}
 				if err := os.WriteFile(filepath.Join(c.home, "continue"), nil, 0600); err != nil {
 					t.Error(err)
@@ -107,6 +116,9 @@ printf '%s\n' '✓ Logged in as alice' >&2
 				t.Fatalf("code %q, err %v; change %t", gotCode, err, changed)
 			}
 			if changed {
+				if err != denied {
+					t.Fatalf("expected interference refusal before deadline, got %v", err)
+				}
 				actual, err := os.ReadFile(filepath.Join(c.home, ".config/gh/hosts.yml"))
 				if err != nil || string(actual) != aliceConfig+"        bob: {}\n" {
 					t.Fatal("cancellation changed the terminal's config")
