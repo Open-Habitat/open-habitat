@@ -6,7 +6,7 @@ status: open
 priority: normal
 related: ['@multiplayer-own-conversation-kind']
 provenance: maintainer
-preparation: ready
+preparation: pending
 ---
 
 # Show joined multiplayer conversations in the normal rail

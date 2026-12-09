@@ -1,0 +1,135 @@
+/* Review chrome above the production shell, fixed so the shell keeps its
+   full-height layout below it. */
+html, body { margin: 0; background: var(--ah-bg); }
+.ra-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  display: grid; gap: 6px;
+  padding: 8px 16px 10px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.45 var(--ah-font, system-ui);
+}
+.ra-title { font-weight: 600; font-size: 15px; }
+.ra-intro { margin: 0; max-width: 1080px; }
+.ra-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.ra-bar label { white-space: nowrap; }
+.ra-bar select { font: inherit; max-width: 100%; }
+.ra-views { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-bg); }
+.ra-views button {
+  padding: 4px 12px; border: 0; border-radius: calc(var(--ah-r-md) - 2px);
+  background: none; color: var(--ah-ink-2); font: inherit; font-weight: 600; cursor: pointer;
+}
+.ra-views button[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: var(--ah-shadow-menu); }
+.ra-event {
+  font: inherit; padding: 2px 10px; cursor: pointer;
+  color: var(--ah-ink); background: var(--ah-surface);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md);
+}
+.ra-event:disabled { opacity: .5; cursor: default; }
+.ra-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-muted); font-size: 12.5px; }
+.ra-lines li[data-current] { color: var(--ah-ink); }
+.ra-lines strong { font-weight: 600; margin-right: 4px; }
+.ra-toast {
+  position: fixed; z-index: 200; left: 50%; bottom: 72px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+.proto-picker-item { white-space: nowrap; }
+.ra-stage .ah-app-shell { top: var(--review-h, 0px); height: calc(100dvh - var(--review-h, 0px) - 60px); }
+.ra-stage .ah-rail { top: var(--review-h, 0px); }
+@media (max-width: 800px) {
+  .ra-stage .ah-shell-body.ah-mobile-open > .ah-rail-slot { top: var(--review-h, 0px); bottom: 60px; }
+}
+@media (max-width: 600px) {
+  .ra-bar { padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; }
+  .ra-title { font-size: 13px; }
+  .ra-controls { gap: 4px 10px; }
+  .ra-views { flex-basis: 100%; }
+  .ra-views button { flex: 1; }
+  .ra-lines { font-size: 11px; line-height: 1.35; }
+}
+.mpr-scene { display: contents; }
+.mpr-rail-wrap { display: contents; }
+html[data-embedded] .ra-stage, html[data-embedded] .ah-app-shell { top: 0; }
+html[data-embedded] .ah-app-shell { height: 100dvh; }
+
+/* ---------- Round marks on production rows (directions 1–3) ---------- */
+.mpr-pre, .mpr-end { display: contents; }
+.mpr-glyph { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; margin-right: 6px; color: var(--ah-accent-ink); }
+.mpr-glyph svg { width: 15px; height: 15px; }
+.mpr-faces { display: inline-flex; flex: none; margin-left: 6px; }
+.mpr-face + .mpr-face { margin-left: -6px; }
+.mpr-faces .ah-mp-avatar { width: 20px; height: 20px; font-size: 8.5px; border-width: 1.5px; }
+.mpr-faces .ah-mp-avatar[data-presence="here"]::after { width: 7px; height: 7px; }
+.mpr-face[data-typing] .ah-mp-avatar { box-shadow: 0 0 0 2px var(--ah-ok-soft); animation: mpr-typing 1.2s ease-out infinite; }
+@keyframes mpr-typing { 50% { box-shadow: 0 0 0 3px var(--ah-ok-line); } }
+@media (prefers-reduced-motion: reduce) { .mpr-face[data-typing] .ah-mp-avatar { animation: none; } }
+.mpr-unread {
+  flex: none; display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; box-sizing: border-box;
+  border-radius: 999px; background: var(--ah-accent); color: var(--ah-on-accent); font: 600 11px/1 var(--ah-font);
+}
+.mpr-pill {
+  flex: none; margin-left: 6px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--ah-turn-line);
+  background: var(--ah-turn-soft); color: var(--ah-ink); font: 600 11px/18px var(--ah-font); white-space: nowrap;
+}
+.mpr-inv-end { display: inline-flex; align-items: center; flex: none; margin-left: 6px; }
+.mpr-inv-who { color: var(--ah-muted); font-size: 12px; white-space: nowrap; }
+/* The time stays last; the people and count sit just before it. */
+.ah-nav-link:has(.mpr-faces, .mpr-unread, .mpr-inv-end) > .ah-nav-time { margin-left: 8px; }
+
+/* ---------- Two-line rows: direction 1's inbox, direction 2's section ---------- */
+.mpr-inbox ul, .mpr-mpsection ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.mpr-mpsection .ah-rail-section-head svg { width: 14px; height: 14px; vertical-align: -2px; color: var(--ah-accent-ink); }
+a.mpr-two {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 5px 8px 5px 10px; box-sizing: border-box; width: 100%;
+  border-radius: var(--ah-r-md); border: 1.5px solid transparent; color: var(--ah-ink); text-decoration: none;
+}
+a.mpr-two:hover { background: var(--ah-hover); }
+/* The open conversation: the same ring production's rows carry. */
+a.mpr-two[aria-current="page"] { border-color: var(--ah-current-line); background: var(--ah-current); }
+.mpr-two-mark { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 6px; color: var(--ah-accent-ink); background: var(--ah-accent-soft); }
+.mpr-two-mark svg { width: 14px; height: 14px; }
+.mpr-two-invite, .mpr-tone-you { background: var(--ah-turn-soft); color: var(--ah-ink); box-shadow: inset 0 0 0 1px var(--ah-turn-line); }
+.mpr-tone-quiet { background: transparent; color: var(--ah-muted); box-shadow: inset 0 0 0 1px var(--ah-line); }
+.mpr-two-text { display: grid; min-width: 0; flex: 1; }
+.mpr-two-title, .mpr-two-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mpr-two-title { font-size: 13px; font-weight: 600; line-height: 18px; }
+.mpr-two-sub { font-size: 12px; line-height: 16px; color: var(--ah-muted); }
+[data-tone="you"] .mpr-two-sub { color: var(--ah-ink-2); }
+.mpr-two-end { display: inline-flex; align-items: center; flex: none; }
+.mpr-two-end .mpr-faces { margin-left: 0; }
+@media (max-width: 800px) { .mpr-two-title { font-size: 14px; } a.mpr-two { min-height: 48px; } }
+
+/* ---------- Today's Jaettu kanssasi link (LinkRow in place of Link) ---------- */
+.ah-mp-rail a.mpr-today-link { display: flex; }
+
+/* ---------- One scroll area (directions 1–3) ----------
+   The maintainer asks the whole rail to scroll as one: the header with its
+   places stays, and everything under it, conversations and workspaces,
+   moves together; no section scrolls on its own. */
+.mpr-rail-wrap[data-one-scroll] .ah-rail .ah-rail-content { overflow-y: auto; overscroll-behavior: contain; min-height: 0; flex: 1 1 auto; display: block; }
+.mpr-rail-wrap[data-one-scroll] .ah-rail .ah-rail-convs,
+.mpr-rail-wrap[data-one-scroll] .ah-rail .ah-rail-ws-scroll,
+.mpr-rail-wrap[data-one-scroll] .ah-rail .ah-rail-workspaces { overflow: visible; height: auto; max-height: none; flex: none; }
+.mpr-rail-wrap[data-one-scroll] .ah-rail [data-testid^="rail-beyond"],
+.mpr-rail-wrap[data-one-scroll] .ah-rail .ah-ws-edge-chip { display: none; }
+
+/* ---------- Phone frame ---------- */
+.ra-stage[data-phone-view] { position: fixed; inset: var(--review-h, 0px) 0 60px 0; display: grid; place-items: center; background: var(--ah-sunken); }
+.mpr-phone { width: 390px; height: min(780px, 100%); border-radius: 28px; border: 8px solid var(--ah-ink); overflow: hidden; background: var(--ah-bg); box-shadow: var(--ah-shadow-dialog); box-sizing: content-box; }
+.mpr-phone iframe { display: block; width: 390px; height: 100%; border: 0; }
+.mpr-invite-page { max-width: 560px; margin: 40px auto; padding: 0 16px; }
+.mpr-mark {
+  display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 0 8px; border-radius: 999px;
+  font: 600 var(--ah-size-meta)/20px var(--ah-font); color: var(--ah-accent-ink); background: var(--ah-accent-soft);
+  border: 1px solid var(--ah-accent-line); white-space: nowrap;
+}
+.mpr-mark svg { width: 14px; height: 14px; }
+/* Every direction at the shell's own rail width, so they compare alike. */
+@media (min-width: 801px) {
+  .ra-stage .ah-rail:not(.ah-rail-collapsed) { width: var(--ah-rail-width); box-sizing: border-box; }
+}
+.mpr-phone { height: calc(100% - 32px); max-height: 780px; }
+@media (max-width: 600px) {
+  .ra-intro, .ra-lines li:not([data-current]) { display: none; }
+  .ra-phone-toggle { display: none; }
+}
+.mpr-waits { flex: none; margin-left: 6px; }
