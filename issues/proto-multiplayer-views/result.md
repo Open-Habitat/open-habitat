@@ -1,3 +1,155 @@
+# Kierros: osallistujan näkymä (9.12., järjestyksen vaihe 4)
+
+## Lyhyesti Jarille
+
+Kierros näyttää, mitä osallistuja (Ville) näkee ja voi tehdä keskustelussa
+siinä järjestyksessä kuin se hänelle tapahtuu. Vasemmalla on osallistujan ja
+oikealla omistajan (Aino) näkymä samalla hetkellä, työpöydällä ja 390 px
+puhelimessa. Oikeudet ovat vain ihmisten valikossa (Merkki-siru kentän yllä,
+sellaisenaan), ja vuoron tila on keskustelussa ja kentän luona. Tuotannon
+osallistujan laatikkoa, joka live-testissä sekoitti nämä kaksi, ei ole
+kummassakaan suunnassa.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-09-moninpeli-osallistuja-1/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-09-moninpeli-osallistuja-1/offline.html`
+  (kopio: `/var/tmp/agent-keep/proto-multiplayer-views/osallistuja-1/offline.html`)
+- Kuvat: `/var/tmp/agent-keep/proto-multiplayer-views/osallistuja-1/`
+  (`check/` kierroksen tarkistus molemmista suunnista ja Rinnakkain-sivusta
+  vaaleana ja tummana 1440 ja 390 px leveinä jokaisen vaiheen jälkeen,
+  `frames/` jokainen kehys täysikokoisena vaiheittain, `interact-v1/2.png`
+  kehysten sisäisen kokeilun lopputila)
+
+Yläpalkin *Vaihe* valitsee tarinan kohdan: 1 Ville kirjoittaa, 2 agentti
+vastasi tekstillä, 3 agentti työskentelee Eeron pyynnöstä, 4 Aino salli tai
+ei sallinut, 5 täydet oikeudet. Oletus on 3, jossa molempien suuntien erot
+näkyvät heti. Kehysten painikkeet toimivat ja liikuttavat molempia näkymiä:
+Villen Lähetä vaiheessa 1, Ainon kortin Salli kaikki / Hyväksy yksitellen /
+Älä salli ja kummankin Pysäytä.
+
+Suositus: **1 · Keskustelussa**. Odotus- ja ratkaisurivi ovat siinä kohdassa
+keskustelua, jossa agentti pysähtyi. Sama kohta, johon omistaja saa korttinsa,
+ja molemmat näkevät saman tapahtumajärjestyksen. Rivi "Agentti vastaa ·
+Pyytäjä: Eero" on vastauksessa itsessään, joten se ei jää kentän yllä
+vanhaksi tiedoksi. Suunnan 2 merkintä omassa viestissä on tiivein ja
+puhelimessa selkein, mutta se ei kerro, *milloin* omistaja päätti. Tila
+kentän yllä toimii myös silloin, kun lukija on vierittänyt ylös, joten sen
+voi ottaa suuntaan 1 lisäksi (kysymys 2).
+
+## Suunnat
+
+Akseli: **missä vuoron kaksi tietoa ovat**: odottaako oma pyyntö omistajaa,
+ja kenen pyynnöstä agentti juuri nyt työskentelee.
+
+- **1 Keskustelussa.** Agentin tekstivastauksen alla on Habitatin rivi:
+  "Pyyntösi tarvitsee työkaluja, joten agentti vastasi vain tekstillä.
+  Pyyntö odottaa omistajan päätöstä. Omistaja: Aino." Kun Aino päättää, rivi
+  kirjoitetaan samassa kohdassa uudelleen ("Aino salli pyyntösi. Agentti
+  tekee sen nyt omistajan työkaluilla." / "Aino ei sallinut pyyntöäsi.
+  Agentti ei tee sitä."). Agentin elävän vastauksen yläpuolella on rivi
+  "Agentti vastaa · Pyytäjä: Eero", omasta pyynnöstä lihavoituna "Pyytäjä:
+  sinä". Rivi näkyy myös omistajalle.
+- **2 Kentän luona.** Villen oman viestin alla on merkintä "Odottaa omistajan
+  päätöstä" ja lyhyt selitys; merkintä muuttuu muotoon "Aino salli" tai "Aino
+  ei sallinut", täysillä oikeuksilla "Täydet oikeudet: ei odota". Kun agentti
+  työskentelee, kentän yllä sirurivin alussa lukee "Agentti työskentelee ·
+  Pyytäjä: Eero", ja ihmisten siru on rivin viimeisenä kuten sovittiin.
+- **Rinnakkain.** Molemmat suunnat osallistujan näkyminä vierekkäin samassa
+  vaiheessa.
+
+Yhteistä molemmille:
+
+- **Pysäytä** on kirjoituskentän oma Stop, sama kuin omistajalla. Se
+  pysäyttää agentin vastauksen kenen tahansa pyynnöstä, ei agentin
+  käynnistämiä ohjelmia (valikon "Pysäyttäminen", kierros 1). Pysäytys
+  näkyy kaikille rivinä "Ville pysäytti agentin vastauksen. Pyytäjä: Eero.",
+  ja jos pyyntö oli Villen oma, Villelle "… vastauksen pyyntöösi".
+- **Omistaja** näkee tuotannon odotuskortin (Agentti pysähtyi: pyyntö
+  tarvitsee työkaluja · Salli kaikki / Hyväksy yksitellen / Älä salli) ja
+  päätöksen jälkeen tuotannon rivin.
+- **Täydet oikeudet (vaihe 5).** Ero näkyy keskustelussa vain siten, että
+  odotusriviä tai -merkintää ei tule ja agentti alkaa heti työskennellä
+  ("Pyytäjä: sinä"). Rooli on viestin roolimerkissä ja valikossa ("Sinun
+  oikeutesi · Täydet oikeudet"), joka on vaiheessa 5 auki työpöydällä.
+
+## Host-tiedot: mitä on nyt ja mitä tuotanto tarvitsisi
+
+On nyt:
+
+- Osallistujan `SharedConversation` näyttää kentän yllä laatikon
+  `ah-mp-strip`: rooliteksti, "N pyyntöäsi odottaa omistajan päätöstä",
+  "Agentti työskentelee" ja Pysäytä vuoro. Pysäytys on `abortGuest`, joka
+  pysäyttää ajon kenen tahansa pyynnöstä.
+- Osallistujan tila sisältää `waiting_requests` (subject, entry_key) ja ajon
+  tilan (`run`), muttei tietoa siitä, kenen pyynnöstä käynnissä oleva ajo on.
+- Omistajan `WaitingCard` sijoitetaan `withWaitingCards`illa agentin
+  tekstivastauksen perään. Päätöksen jälkeen omistajan historiaan tulee rivi
+  (`lines.continueTools`, `continueEach`, `declined`).
+- Pysäytyksestä ei synny historiaan riviä kenellekään.
+
+Tuotanto tarvitsisi:
+
+- **Ajon pyytäjä** osallistujan ja omistajan tilaan (subject ja nimi), koska
+  "Pyytäjä: Eero" tarvitsee sen molemmissa suunnissa. Daemon tietää sen jo
+  vuoron moodia valitessaan (`turn_modes`).
+- **Odotus osallistujalle omana faktana** viestiä kohti: suunta 1 piirtää sen
+  rivinä agentin vastauksen jälkeen (kuten `withWaitingCards`), suunta 2
+  merkintänä viestissä. Kumpikin tarvitsee myös ratkaisun (sallittu / ei
+  sallittu) osallistujalle näkyvänä tietona; nyt se näkyy vain omistajan
+  riveinä.
+- **Pysäytysrivi** historiaan: kuka pysäytti ja kenen pyynnön vastauksen.
+- `ah-mp-strip` poistuu. Odottavat viestit (`ah-mp-held`, Peru) jäävät
+  kentän ylle, mutta niiden paikka sirurivin alla ei ole tämän kierroksen
+  alue.
+
+## Myöhemmin tarkistettavat päätökset
+
+- **Osallistujan Pysäytä pysäyttää kenen tahansa pyynnön vastauksen**, kuten
+  tuotanto ja kierroksen 1 valikko. Vaihtoehto: vain oma pyyntö, jolloin
+  Pysäytä on pois käytöstä syyn kanssa, kun agentti vastaa muille.
+  Valittiin näin, koska jaettu agentti, joka karkaa toisen pyynnöstä, on
+  kaikkien ongelma. Pysäytysrivi kertoo kaikille, kuka pysäytti.
+- **Osallistujalle omat ratkaisurivit** ("Aino salli pyyntösi …") eikä
+  omistajan rivi ("Agentti jatkaa pyyntöä kaikilla työkaluilla. Pyytäjä:
+  Ville."). Vaihtoehto: kaikille sama rivi. Osoittaminen "sinulle" on
+  osallistujalle selvempi, ja nimet pysyvät nominatiivissa.
+- **Salli kaikki ja Hyväksy yksitellen näkyvät osallistujalle samana**
+  ("Aino salli"). Yksittäisten kutsujen hyväksyntä on omistajan työtä;
+  osallistujalle riittää, että pyyntö etenee.
+- **Suunnassa 1 odotusrivi kirjoitetaan uudelleen samassa kohdassa** eikä
+  uutta riviä lisätä päätöksen hetkelle. Vaihtoehto: alkuperäinen rivi jää
+  ja uusi rivi tulee loppuun. Valittiin näin, jotta vanha "odottaa" ei jää
+  keskusteluun harhaanjohtavana.
+- **Pysäytetty vastaus näyttää tuotannon "Vastaus valmis"** -otsikon ja sen
+  perässä pysäytysrivin. Tuotannolla voi olla oma pysäytetyn vastauksen
+  merkintä; kierros ei muuttanut sitä.
+- **Kun osallistuja kirjoittaa agentin työskennellessä**, viesti lisätään
+  keskusteluun heti. Tuotannossa se odottaa (`ah-mp-held`), ja sen esitys
+  kuuluu viestien kierrokseen.
+- **Omistajan valikko on lyhennetty** ihmisiin ja malliin, koska se ei ole
+  kierroksen alue. Sovittu valikko on ihmisten kierroksessa 1.
+
+## Kysymyksiä Jarille
+
+1. Kumpi suunta: odotus rivinä keskustelussa ja pyytäjä vastauksen yllä
+   (suositus), vai merkintä omassa viestissä ja tila kentän yllä?
+2. Otetaanko suunnan 2 tilarivi kentän yllä ("Agentti työskentelee ·
+   Pyytäjä: Eero") suuntaan 1 lisäksi, jotta se näkyy myös ylös
+   vierittäneelle?
+3. Saako osallistuja pysäyttää toisen osallistujan tai omistajan pyynnön
+   vastauksen, vai vain omansa?
+
+## Mitä seuraavaksi
+
+Ehdotus: sovitun järjestyksen **5, viestit usean ihmisen kesken**: kenelle
+agentti vastaa, kun kaksi kirjoittaa peräkkäin, agentin tulosteen
+tiivistäminen ihmisten viestien rinnalla, liittyjän kiinnikuronta ja
+odottavat viestit (`ah-mp-held`) kentän luona. Tämän kierroksen
+"Pyytäjä"-rivi ja odotusmerkintä ovat sen lähtökohta. Yksi kierros, kaksi
+osallistujaa ja omistaja samassa keskustelussa.
+
+---
+
 # Kierros: ihmiset sirurivillä (9.12., ihmisten käsittely 2)
 
 ## Lyhyesti Jarille
