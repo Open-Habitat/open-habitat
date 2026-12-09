@@ -128,3 +128,7 @@ Same-UID terminal mutations are handled best effort: refuse ambiguity at preflig
 ### 2026-12-09T05:45:44Z · @worker
 
 Part 3 uses the existing New Workspace picker and a transfer-only Git helper. Native account changes invalidate the selection; no persistent Git helper is installed.
+
+### 2026-12-09T06:06:57Z · @verification-worker
+
+Part 3 verification: the whole daemon package passed with the race detector in 865.544 seconds, resolving the earlier 650-second cutoff without a verdict. The focused web checks also passed (2,470 tests). The reviewed implementation and browser fixtures are unchanged; the prior focused browser, nativegh, gateway and contract results still apply.
