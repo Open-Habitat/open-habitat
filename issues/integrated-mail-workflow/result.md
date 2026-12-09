@@ -124,3 +124,100 @@ vastaus ja sen muokkaama teksti), eivät uusi varasto.
    kiinnitettyine kortteineen?
 4. Avaako railin Posti-rivi aina saman postikeskustelun, vai saako postia
    käsitellä minkä tahansa keskustelun paneelissa?
+
+---
+
+# Kierros 3 · agentin työ kaksinäkymäisessä paneelissa
+
+Kierros: `design-system/prototypes/rounds/2026-12-09-sahkoposti-3/`.
+Rakennus: `node design-system/prototypes/build-round.mjs rounds/2026-12-09-sahkoposti-3`
+→ `design-system/prototypes/dist/2026-12-09-sahkoposti-3/offline.html`.
+
+Kierroksen 2 päätös on kehys kaikissa suunnissa. Paneelissa on kaksi näkymää.
+**Viestilista** on mukautuva joukko, ja sen otsikko kertoo joukon ja kuka sen
+rajasi ("Käsittelemättä · viimeiset 12 h", "Agentti rajasi pyynnöstäsi: …";
+haku "Liisa Esimerkki, syksy 2026"). Listassa viestin voi avata luettavaksi
+rivin alle, mutta ei muokata. **Luonnosnäkymä** on yhden viestin vastaus
+ilman muiden viestien selausta. Siinä on aina muokattava teksti, ja agentin
+viimeisin muutos on korostettu tekstin alla ja selitetty sen yllä. Lähetys on
+kaksivaiheinen. Agentti avaa paneelin ja ohjaa sitä. Jarin teot näkyvät
+agentille "Näkymästä agentille" -riveinä, ja kentän yllä on "Agentti näkee".
+
+Tarina on sama kaikissa: "Käydään yön postit läpi" → agentti avaa listan (11
+viestiä), arkistoi kuusi kohinaviestiä, luonnostelee kaksi vastausta ja jättää
+kolme Jarille syineen → avaa Tuomaksen luonnoksen → "Ehdota torstaita" →
+käsin muokkaus → lähetys → paneeli palaa listaan, jossa viestiä ei enää ole →
+"Näytä kaikki viestit Liisa Esimerkiltä tänä syksynä" → hakutulos tiloineen
+(Saapuneet / Vastattu / Arkistoitu) → yksi painallus takaisin joukkoon
+"Käsittelemättä 12 h (n)".
+
+## Akseli: miten agentin työ näkyy paneelissa
+
+| # | Suunta | Työpöydällä | Puhelimella | Milloin oikea | Hinta |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Suora | Teot tapahtuvat listassa sellaisinaan. Rivi liukuu pois, "Luonnos valmis" tai "Sinulle: syy" ilmestyy, ja paneeli vaihtaa luonnosnäkymään heti, kun agentti haluaa. Keskustelussa on tavallinen kuvaus tehdystä. | **Kenttä mukana.** Auki oleva paneeli vie ketjun paikan. Kenttä, "Agentti näkee" ja agentin viimeisin vastaus kahdella rivillä jäävät alle, ja Keskustelu-painike näyttää ketjun. | Agenttiin luotetaan, ja Jari katsoo vain lopputulosta. | Tekoon ei voi tarttua ennen kuin se on tehty. Peruminen tapahtuu jälkikäteen keskustelussa. Paneeli voi vaihtua kesken Jarin oman lukemisen. |
+| 2 | Kohdistus | Agentin rivi on korostettu ("Agentti käsittelee"). Arkistointi odottaa rivillä sekunnin Peru-painikkeen ja kutistuvan palkin kanssa, ja luonnostelu näkyy "Luonnostellaan…"-tekstinä. Agentti vaihtaa näkymää vain, kun Jari on listassa. Jos Jari on itse avannut toisen luonnoksen tai haun, agentti tarjoaa ("Agentti haluaa näyttää luonnoksen… Avaa luonnos / Myöhemmin"). Luonnosnäkymässä listan työ näkyy yhtenä rivinä Perun kera. | **Arkki.** Paneeli on arkki ketjun ja kentän välissä (pienennetty / auki / koko ruutu). Pienennetty arkki näyttää agentin teon ("Arkistoidaan: Pilvipalvelu") ja Perun, joten työtä voi seurata ketjua lukiessa. | Agenttia halutaan seurata ja korjata lennossa, ja Jari tekee paneelissa omaa työtään samaan aikaan. | Läpikäynti on hitaampi (noin sekunti arkistoitavaa kohden), ja suuri erä vaatii katsomista tai luottamusta. Korostus ja palkki ovat liikettä, jota pitää hillitä. |
+| 3 | Kooste | Lista pysyy erän ajan ennallaan, himmennettynä ja etenemislaskurin kera, ja päivittyy sitten kerralla: "Agentti arkistoi 6 · luonnosteli 2 · jätti 3 sinulle". Ryhmät avautuvat. Arkistoidut voi palauttaa yksitellen tai kaikki, ja luonnokset voi hylätä. Luonnosnäkymän yläreunassa on erän yhteenveto. | **Kortti.** Keskustelu pysyy. Erä on kortti kentän yllä (eteneminen, sitten yhteenveto ja Näytä lista). Paneeli vie ketjun paikan vasta luonnosnäkymässä tai pyydettäessä. | Isot erät: yksi tarkistus lopussa on helpompi kuin 30 rivin seuraaminen. | Erän aikana ei näe, mitä agentti tekee, eikä mitään voi estää etukäteen. Ryhmät vievät listan yläosan. |
+
+Suositus: **2 · Kohdistus, ja Koosteen ryhmät erän lopputulokseksi listan
+yläreunaan.** Kohdistus on ainoa suunta, jossa agentin tekoon voi tarttua
+ennen kuin se tapahtuu, ja ainoa, joka ei vie paneelia kesken Jarin oman
+työn. Molemmat ovat juuri sitä seurattavuutta, jota kierroksen 2 päätös
+pyysi. Sekunnin odotus on pieni hinta yön postille (kymmenkunta viestiä).
+Kun erä kasvaa, Koosteen "arkistoi 6 · luonnosteli 2" -rivi ryhmineen
+kertoo lopputuloksen yhdellä silmäyksellä, ja ryhmän voi palauttaa kerralla.
+Puhelimella arkki on myös ainoa ratkaisu, jossa agentin teko ja sen Peru
+näkyvät, vaikka Jari lukee ketjua.
+
+## Mitä kierros 3 lisää aiempiin ratkaisuihin
+
+Pysyvät: "Näkymästä agentille" -rivit ja "Agentti näkee", käsin muokkaus
+ilmoitettuna kerran, uudelleenkirjoitus nykyiseen tekstiin, kaksivaiheinen
+lähetys ja muutosmerkinnät (kierroksen 2 Luonnospöydästä).
+
+Uutta:
+
+- Muutosmerkintä on nyt itse muokattavassa tekstissä: korostus piirretään
+  tekstikentän alle samaan kohtaan. Erillistä esikatselua ei tarvita, ja oma
+  muokkaus poistaa korostuksen.
+- Listan otsikko on joukon nimi, rajaajan selitys ja laskuri ("4 / 11"), ja
+  hausta pääsee takaisin yhdellä painalluksella.
+- Lähetyksen jälkeen paneeli palaa siihen listaan, josta luonnos avattiin.
+- Tilin vaihto sekä Vastaa myöhemmin- ja Tallessa-välilehdet poistuivat
+  paneelista, koska lista on nyt keskustelussa pyydetty joukko. Pino on yksi
+  joukko muiden joukossa ("näytä vastaa myöhemmin").
+
+## Host-tiedot, joita näkymä olettaa
+
+Samat kuin aiemmin (postipalvelu omilla tunnuksilla, ei Habitatin
+postivarastoa). Lisäksi:
+
+- Joukko "käsittelemättä 12 h" on postilaatikon kysely (saapuneet aikaleiman
+  jälkeen molemmilta tileiltä). Haku on palvelun haku lähettäjällä ja
+  aikavälillä kaikista kansioista, ja se palauttaa viestin kansion
+  (tilatunnistetta varten).
+- Agentin merkinnät ("Luonnos valmis", "Sinulle: syy") ja sen nykyinen teko
+  ovat agentin työkalukutsuja keskustelussa. Paneeli näyttää ne, eikä niille
+  tarvita omaa varastoa. Kohdistuksen Peru vaatii, että arkistointi on
+  työkalukutsu, jonka näkymä voi perua ennen kuin se suoritetaan.
+- Luonnos voidaan tallentaa palvelun Luonnokset-kansioon, jolloin se näkyy myös
+  muissa postiohjelmissa.
+
+## Kysymykset Jarille
+
+1. Mikä suunta? Jos Kohdistus, otetaanko Koosteen ryhmät erän lopputulokseksi?
+2. Saako agentti arkistoida kohinan (uutiskirjeet, mainokset, kuitit) itse,
+   kun pyydät läpikäyntiä? Kierroksella 1 se ei saanut. Tässä kierroksessa saa
+   pyynnöstä, ja teon voi perua.
+3. Kohdistuksen sääntö: riittääkö "agentti vaihtaa näkymää vain, kun olet
+   listassa", vai pitäisikö agentin aina vain tarjota eikä koskaan vaihtaa?
+4. Onko sekunnin peruutusaika rivillä sopiva, vai pitäisikö agentin toimia
+   nopeasti ja peruminen tapahtua jälkikäteen (kuten Koosteessa)?
+5. Puhelimella: arkki (Kohdistus), kenttä mukana (Suora) vai kortti
+   (Kooste)?
+
+Kuvat (gitin ulkopuolella, PNG): check-round-kaappaukset kaikista suunnista,
+molemmista teemoista ja kummastakin leveydestä sekä erilliset kaappaukset
+Kohdistuksen tarjouksesta, pienennetyn arkin Perusta, käsin muokkauksesta ja
+hausta. Ne ovat worker-hostin hakemistossa
+`/var/tmp/agent-keep/integrated-mail-workflow-round-3/`.

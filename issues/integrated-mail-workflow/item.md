@@ -85,3 +85,19 @@ Prototype round 2 (`design-system/prototypes/rounds/2026-12-08-sahkoposti-2/`) s
 - The rail's Posti row is assumed to open the Postin läpikäynti conversation with the panel open, not a separate mail page.
 
 Evidence (outside git): check-round captures for all directions, both themes, 1440 and 390 px were written to a scratch directory and are reproducible with the round's check command; a selection plus phone-only interaction captures are in `/var/tmp/agent-keep/integrated-mail-workflow-round-2/` on the worker host (PNG; the AVIF script only accepts paths inside the repository).
+
+### 2026-12-09T03:58:22Z · @worker
+
+##### Decisions for later review
+
+Prototype round 3 (`design-system/prototypes/rounds/2026-12-09-sahkoposti-3/`) settled these product points that the brief left open. Each can be changed.
+
+- When the person asks the agent to go through the mail, the agent archives noise (newsletters, ads, receipts) itself; each direction makes that undoable in its own way (row Peru, group restore, or a later request). This reverses round 1's "the agent never archives on its own" for an explicit pass only.
+- The "unhandled, last 12 h" set is the inbox messages of both accounts that arrived in the 12 hours before the request and are still unhandled. Its heading shows a counter of what remains of the set (`4 / 11`), so the agent's progress and the person's own acts are visible in one place.
+- A search result shows archived and answered messages too, with their folder state. It replaces the list set, and one press returns to the unhandled set with its remaining count.
+- After sending, the panel returns to the list the draft was opened from.
+- The agent's change marks are drawn under the always-editable text (a mirrored layer), so the draft view needs no separate preview. A hand edit clears them.
+- The account switch and the Vastaa myöhemmin / Tallessa tabs were dropped from the panel, because the list is now a set chosen in the conversation; a pile is one more set the agent can show.
+- Reading a message in the list opens it under its row with Reply / Archive; there is no separate reading view. The draft view also offers "Arkistoi vastaamatta".
+- In Kohdistus "elsewhere" means the person opened a draft view or a list set other than the one the agent is working on. The agent then offers the draft instead of switching, and its closing message says so.
+- The agent's closing summary in the conversation is the same ordinary text in every direction; the directions differ only in the panel.
