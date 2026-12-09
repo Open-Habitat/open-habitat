@@ -163,6 +163,12 @@ func launchPiRPCSession(binary string, prefix []string, home, cwd string, env []
 			return nil, errors.New("auxiliary multiplayer launch is not supported")
 		}
 	}
+	if sessionFile != "" {
+		rel, err := filepath.Rel(home, sessionFile)
+		if err != nil || (model != "") != strings.HasPrefix(rel, multiplayerHistoryRoot+string(filepath.Separator)) {
+			return nil, errors.New("conversation history does not match its inference binding")
+		}
+	}
 	if model != "" {
 		// The personal Claude bridge and background-model helper are not
 		// part of this runtime. Keep only the shipped turn/tool hooks.

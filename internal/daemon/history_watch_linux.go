@@ -36,7 +36,7 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 		return
 	}
 	defer unix.Close(fd)
-	root := filepath.Join(cfg.Home, historyRoot)
+	roots := []string{filepath.Join(cfg.Home, historyRoot), filepath.Join(cfg.Home, multiplayerHistoryRoot)}
 	watched := map[string]int{}
 	byWD := map[int]string{}
 	// Past the watch bound only the most recently active directories are
@@ -62,17 +62,18 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 			}
 		}
 		partial = false
-		if info, e := os.Lstat(root); e == nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0 {
-			// The root always reports a new directory.
-			dirs, more, e := sessionWatchDirs(root, historyWatchBound-1)
-			if e != nil {
+		for _, root := range roots {
+			if info, e := os.Lstat(root); e == nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0 {
+				dirs, more, e := sessionWatchDirs(root, historyWatchBound-1)
+				if e != nil {
+					return nil, false
+				}
+				partial = partial || more
+				paths = append(paths, root)
+				paths = append(paths, dirs...)
+			} else if !os.IsNotExist(e) {
 				return nil, false
 			}
-			partial = more
-			paths = append(paths, root)
-			paths = append(paths, dirs...)
-		} else if e != nil && !os.IsNotExist(e) || e == nil && (!info.IsDir() || info.Mode()&os.ModeSymlink != 0) {
-			return nil, false
 		}
 		return paths, true
 	}
@@ -81,7 +82,11 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 			if _, exists := watched[path]; exists {
 				continue
 			}
-			below := strings.HasPrefix(path, root+string(filepath.Separator))
+			var below, isRoot bool
+			for _, root := range roots {
+				below = below || strings.HasPrefix(path, root+string(filepath.Separator))
+				isRoot = isRoot || path == root
+			}
 			info, e := os.Lstat(path)
 			if os.IsNotExist(e) {
 				if below {
@@ -100,7 +105,7 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 				return false
 			}
 			mask := uint32(unix.IN_CREATE | unix.IN_MOVED_TO | unix.IN_DELETE | unix.IN_MOVED_FROM | unix.IN_DELETE_SELF | unix.IN_MOVE_SELF | unix.IN_ONLYDIR | unix.IN_DONT_FOLLOW)
-			if path == root || below {
+			if isRoot || below {
 				mask |= unix.IN_MODIFY | unix.IN_CLOSE_WRITE | unix.IN_ATTRIB
 			}
 			wd, err := unix.InotifyAddWatch(fd, path, mask)
@@ -198,7 +203,7 @@ func watchNativeHistoryWithInit(ctx context.Context, cfg transport.Config, journ
 			name := string(bytes.TrimRight(buf[offset-int(event.Len):offset], "\x00"))
 			// Ancestor watches only track creation of the native session tree,
 			// never unrelated writes in the user's home or Pi configuration.
-			if parent == cfg.Home && name != ".pi" || parent == filepath.Join(cfg.Home, ".pi") && name != "agent" || parent == filepath.Join(cfg.Home, ".pi/agent") && name != "sessions" {
+			if parent == cfg.Home && name != ".pi" || parent == filepath.Join(cfg.Home, ".pi") && name != "agent" || parent == filepath.Join(cfg.Home, ".pi/agent") && name != filepath.Base(historyRoot) && name != filepath.Base(multiplayerHistoryRoot) {
 				continue
 			}
 			if event.Mask&unix.IN_ISDIR != 0 {

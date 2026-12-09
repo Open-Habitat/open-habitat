@@ -30,6 +30,10 @@ import (
 
 const historyRoot = ".pi/agent/sessions"
 
+// A sibling of the native Pi catalog, not a subtree that `pi --resume`
+// discovers. The bytes are still Pi JSONL; only Habitat resumes them.
+const multiplayerHistoryRoot = ".pi/agent/habitat-multiplayer-sessions"
+
 var sessionIDPattern = regexp.MustCompile(`^[0-9a-fA-F-]{36}$`)
 var entryIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 var blockReadPath = regexp.MustCompile(`^/api/v1/agents/(pi:[0-9a-fA-F-]{36})/entries/([A-Za-z0-9_-]{1,128})/blocks/([0-9]{1,3})$`)
@@ -164,7 +168,6 @@ func nativeSessions(cfg transport.Config) ([]nativeSession, error) {
 // nativeSessionsWith lets the snapshot answer an unchanged file's header from
 // its stamp (sessionFileFacts); every other reader reads each header.
 func nativeSessionsWith(cfg transport.Config, readHeader func(string, int) nativeSession) ([]nativeSession, error) {
-	root := filepath.Join(cfg.Home, historyRoot)
 	// An intermediate symlink would cross the mapped user's native source root.
 	for _, parent := range []string{filepath.Join(cfg.Home, ".pi"), filepath.Join(cfg.Home, ".pi/agent")} {
 		info, err := os.Lstat(parent)
@@ -175,21 +178,28 @@ func nativeSessionsWith(cfg transport.Config, readHeader func(string, int) nativ
 			return nil, fmt.Errorf("history parent unavailable")
 		}
 	}
-	info, err := os.Lstat(root)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return nil, fmt.Errorf("history root unavailable")
-	}
 	limits := currentHistoryLimits()
-	paths, omission, err := sessionFilePaths(root, limits)
-	if err != nil {
-		return nil, fmt.Errorf("history root unavailable")
+	var paths []string
+	omittedIDs := map[string]bool{}
+	for _, tree := range []string{historyRoot, multiplayerHistoryRoot} {
+		root := filepath.Join(cfg.Home, tree)
+		info, err := os.Lstat(root)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return nil, fmt.Errorf("history root unavailable")
+		}
+		files, omission, err := sessionFilePaths(root, limits)
+		if err != nil {
+			return nil, fmt.Errorf("history root unavailable")
+		}
+		noteHistoryOmission(cfg.Home, cfg.Username, omission, limits)
+		paths = append(paths, files...)
+		for id := range omission.omittedIDs {
+			omittedIDs[id] = true
+		}
 	}
-	// A partial read is still an answer: what the bounds left out is logged,
-	// and the newest conversations stay reachable.
-	noteHistoryOmission(cfg.Home, cfg.Username, omission, limits)
 	sessions := []nativeSession{}
 	seenIDs := map[string]int{}
 	for _, path := range paths {
@@ -208,7 +218,7 @@ func nativeSessionsWith(cfg transport.Config, readHeader func(string, int) nativ
 		}
 	}
 	for i := range sessions {
-		if omission.omittedIDs[strings.ToLower(sessions[i].id)] {
+		if omittedIDs[strings.ToLower(sessions[i].id)] {
 			sessions[i].cwd = ""
 			sessions[i].state = "unavailable"
 		}

@@ -146,5 +146,19 @@ func prepareMultiplayerPi(processDir, home, cwd, model string) ([]string, []stri
 		return nil, nil, err
 	}
 	encoded := strings.NewReplacer("/", "-", "\\", "-", ":", "-").Replace(strings.TrimPrefix(cwd, "/"))
-	return []string{"--extension", boot}, []string{"--provider", "openai", "--model", model, "--session-dir", filepath.Join(home, historyRoot, "--"+encoded+"--"), "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-themes"}, nil
+	dir := home
+	for _, part := range strings.Split(multiplayerHistoryRoot+"/--"+encoded+"--", "/") {
+		dir = filepath.Join(dir, part)
+		if err := os.Mkdir(dir, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+			return nil, nil, err
+		}
+		st, err := os.Lstat(dir)
+		if err != nil || !st.IsDir() {
+			return nil, nil, errors.New("multiplayer history directory unavailable")
+		}
+		if uid, ok := fileOwner(st); !ok || uid != os.Geteuid() || st.Mode().Perm()&0022 != 0 {
+			return nil, nil, errors.New("multiplayer history directory is not private to the owner")
+		}
+	}
+	return []string{"--extension", boot}, []string{"--provider", "openai", "--model", model, "--session-dir", dir, "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-themes"}, nil
 }

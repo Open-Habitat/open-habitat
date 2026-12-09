@@ -127,6 +127,10 @@ Use a separate Multiplayer start action. First version uses only an operator-con
 
 Pending maintainer review: the administrator key is authorized for stateless Responses API inference only. The gateway must validate an explicit allowlist: configured model, inline input and instructions, Pi local function tools, the sampling/reasoning/output-size fields Pi needs, and forced store=false and stream=true. Refuse unknown fields, provider-hosted tools and references to provider-stored resources, including previous responses, conversations, files, vector stores, stored prompts and background mode. Recommend a dedicated provider project as defence in depth, without requiring one in code.
 
+### 2026-12-09T21:03:06Z · @conductor
+
+Keep new multiplayer histories out of normal native Pi resume. Preserve native Pi JSONL outside the ordinary Pi catalog; writable continuation of this kind goes through the Habitat daemon and the administrator inference policy.
+
 ## Agent Runs
 
 ### 2026-12-09T20:53:23Z · @agent
