@@ -23,14 +23,15 @@ test("worker balls keep state and wait independent, with an explain legend", asy
     "unknown",
     "merged",
     "unmerged",
-    "failed",
+    "failed", // No retained work: handled, not successful.
+    "failed", // Retained work: still needs attention.
   ] as const;
   const runs: Spinoff[] = states.map((state, n) => ({
     run_id: `01m6wb${n}`.padEnd(26, "0"),
     title: `worker-${n}`,
     state,
     created_at: new Date().toISOString(),
-    preserved: state === "unmerged",
+    preserved: state === "unmerged" || n === 8,
     branch: "",
     worktree: "",
     source_branch: "main",
@@ -210,7 +211,13 @@ test("worker balls keep state and wait independent, with an explain legend", asy
   await expect(row(4)).toHaveAttribute("data-kind", "unknown");
   await expect(row(5)).toHaveAttribute("data-kind", "merged");
   await expect(row(6)).toHaveAttribute("data-kind", "unfinished");
-  await expect(row(7)).toHaveAttribute("data-kind", "failed");
+  await expect(row(7)).toHaveAttribute("data-kind", "unmerged");
+  await expect(row(8)).toHaveAttribute("data-kind", "unfinished");
+  const stateWord = (n: number) =>
+    page.getByTestId(`spinoff-worker-${n}`).locator(".ah-bg-word");
+  await expect(stateWord(7)).toHaveAttribute("data-tone", "muted");
+  await expect(stateWord(8)).toHaveAttribute("data-tone", "err");
+  await expect(chip).toHaveAttribute("data-unfinished", "2");
   // A working worker's door travels round the ring; one waiting for the
   // person knocks instead, and reduced motion stills both.
   const ring = (n: number) => row(n).locator(".oh-ring");
