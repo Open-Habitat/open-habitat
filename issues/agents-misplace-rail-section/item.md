@@ -23,3 +23,9 @@ Conductor's own account from one such conversation (the conductor is an agent wi
 - The guidance itself (host-context.md, "The rail") is correct but relies on per-turn discipline.
 
 Investigate and propose a fix with the least reliance on agent discipline: for example, when the conversation has live process-tool waits or Taskfleet runs it started and the turn ends without a new question, Habitat defaults to Käynnissä unless the agent marks Sinun vuorosi; and guidance that a reminder of an older open question is not a new ask. Decide with evidence from the daemon's section logic and the host context.
+
+## Decisions
+
+### 2026-12-09T04:55:19Z · @jari
+
+(via conductor) Jari 9.12.: no fix where Habitat infers the section from the reply or from run state on the agent's behalf. The agent decides. What to design is a more sensible default for the agent: for example that the agent can change the default, or that Käynnissä is the default in situations like live waits, with the agent raising Sinun vuorosi when it really asks. Discuss options with the maintainer before implementation.
