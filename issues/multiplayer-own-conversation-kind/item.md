@@ -118,3 +118,7 @@ Use a separate Multiplayer start action. First version uses only an operator-con
 ### 2026-12-09T20:19:12Z · @jari
 
 (via conductor) Jari 9.12., refinement: existing shared conversations are not paused; they move to the administrator's server key now (authorized: their existing history goes to the server key's provider; old queued guest messages are discarded and the personal Pi stopped before the cutover). Invite stays removed from ordinary conversations; new multiplayer conversations start from the front-page Multiplayer button.
+
+### 2026-12-09T20:19:32Z · @jari
+
+(via conductor) Jari 9.12., final on legacy shares: no existing shared conversation needs to be kept; they can simply be archived. No cutover or migration of legacy shares: on upgrade the sharing of ordinary conversations ends (participants and pending invitations removed, old guest queues discarded), the conversation stays the owner's ordinary conversation, and nothing is sent to the server key's provider. This supersedes the earlier cutover note.
