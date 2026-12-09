@@ -266,7 +266,12 @@ test('a named worker\'s round report is told by its round and name, and a told r
 test('a run another conversation took over is its news, not its creator\'s', async () => {
   const since = Date.parse('2026-10-16T12:00:00Z');
   const runs = [run(ids.own, { landed: true, manifest: { updated_at: '2026-10-16T12:30:00Z' } }), run(ids.old, { landed: true, manifest: { updated_at: '2026-10-16T12:30:00Z' } })];
-  const read = async args => (args[1] === 'list' ? { runs } : runs.find(r => r.run_id === args[2]) ?? null);
+  const read = async args => {
+    if (args[1] !== 'list') return runs.find(r => r.run_id === args[2]);
+    const selector = args.indexOf('--creator-session');
+    if (selector === -1) return null; // the whole-home reply exceeded the budget
+    return { runs: runs.filter(r => `pi:${r.created_by_session.session_id}` === args[selector+1]) };
+  };
   const taken = () => new Map([[ids.own, 's2']]);
   const creator = await readSpinoffs({ sessionId: 's1', cwd: '/w', since, waited: new Set(), reported: new Set(), read, owners: taken });
   assert.deepEqual(creator.settled.map(r => r.run_id), [ids.old]);

@@ -708,17 +708,12 @@ func worktreeRuns(ctx context.Context, home, wsPath string, obs []worktreeObs) (
 			// this case; named paths above need no repository metadata.
 			if r.SourceRepo != "" {
 				if repositoryRuns == nil {
-					var scoped struct {
-						Schema int `json:"schema_version"`
-						Data   struct {
-							Runs []nativeSpinoff `json:"runs"`
-						} `json:"data"`
-					}
-					if !taskfleetRead(ctx, home, []string{"run", "list", "--repo", wsPath, "--output", "json"}, &scoped) || scoped.Schema != 1 || scoped.Data.Runs == nil {
+					scoped, _, ok := readTaskfleetRunList(ctx, home, "--repo", wsPath)
+					if !ok {
 						return nil, nil, false
 					}
 					repositoryRuns = map[string]bool{}
-					for _, candidate := range scoped.Data.Runs {
+					for _, candidate := range scoped {
 						repositoryRuns[candidate.ID] = true
 					}
 				}

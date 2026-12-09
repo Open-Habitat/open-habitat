@@ -663,13 +663,16 @@ esac
 // an unreadable list hides it, and every live wait then reads as a run of
 // unknown state. The fake answers every list read with the whole history.
 func TestSpinoffsReadALongTaskfleetHistory(t *testing.T) {
+	// Exercise the byte boundary, not the speed of the race-instrumented decoder.
+	taskfleetListTimeout = 20 * time.Second
+	t.Cleanup(func() { taskfleetListTimeout = 2 * time.Second })
 	cfg, _ := spinoffFixture(t)
 	parent := nativeSession{id: spinoffParent, cwd: "/invented/source", state: "readable"}
 	run := func(id, session, status string) map[string]any {
 		return map[string]any{"run_id": id, "kind": "spinoff", "title": "An ended worker of another conversation with an ordinary title", "status": status, "lifecycle": "autonomous", "source_repo": "/invented/source", "worktree_path": "/invented/source__worktrees/wt-" + id[16:] + "-an-ordinary-slug", "created_at": "2026-10-16T10:00:00Z", "created_by_session": map[string]string{"harness": "pi", "session_id": session}, "supervisor": map[string]any{"pid": nil, "state": "dead", "alive": false}, "node_transcripts": []any{map[string]any{"node_id": "n-0001", "harness": "pi", "session_id": spinoffSession, "support": "supported", "original": map[string]any{"anchor": "run-root", "path": "evidence/n-0001/pi-session.original.jsonl", "availability": "available"}, "live": map[string]any{"anchor": "state-root", "path": ".creating/pi-sessions/" + id + "/worker.jsonl", "availability": "missing"}}}}
 	}
 	runs := []any{}
-	for i := range 4000 {
+	for i := range 7000 {
 		runs = append(runs, run(fmt.Sprintf("01m521vczarx5bkx%010d", i), spinoffSession, "done"))
 	}
 	live := run(spinoffFixtureID, spinoffParent, "pending")
@@ -680,7 +683,7 @@ func TestSpinoffsReadALongTaskfleetHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) <= 4<<20 {
+	if len(list) <= 2*taskfleetReadLimit {
 		t.Fatalf("fixture is only %d bytes", len(list))
 	}
 	listFile := filepath.Join(cfg.Home, "list.json")
@@ -695,7 +698,7 @@ func TestSpinoffsReadALongTaskfleetHistory(t *testing.T) {
 	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if listed, ok := listTaskfleetRuns(t.Context(), cfg.Home); !ok || len(listed) != len(runs) {
+	if listed, ok := listTaskfleetRuns(t.Context(), cfg.Home); !ok || len(listed) != len(runs) || listed[len(listed)-1].ID != spinoffFixtureID {
 		t.Fatalf("list read failed: ok=%v runs=%d", ok, len(listed))
 	}
 	w := httptest.NewRecorder()

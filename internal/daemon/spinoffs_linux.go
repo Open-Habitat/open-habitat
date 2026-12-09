@@ -164,28 +164,31 @@ func taskfleetRead(ctx context.Context, home string, args []string, dest any) bo
 func taskfleetReply(ctx context.Context, home string, args []string, dest any) (ran, decoded bool) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	binary := taskfleetBinary(home)
-	if binary == "" {
+	cmd := taskfleetCommand(ctx, home, args)
+	if cmd == nil {
 		return false, false
 	}
-	cmd := exec.CommandContext(ctx, binary, args...)
-	cmd.Dir = home
-	cmd.Env = []string{"HOME=" + home, agentPath(home), "TASKFLEET_HOME=" + filepath.Join(home, ".taskfleet")}
-	cmd.WaitDelay = 100 * time.Millisecond
 	var out boundedSpinoffBuffer
 	cmd.Stdout = &out
 	err := cmd.Run()
 	return err == nil, json.Unmarshal(out.b, dest) == nil
 }
 
-// taskfleetReadLimit bounds one Taskfleet answer. The whole-home `run list`
-// carries every run Taskfleet still keeps, ended ones included, at about
-// 2 KiB each, so a long-used account passes a few MiB. Conversation reads are
-// scoped (listParentRuns), but the rail's facts, wakes and worktree checks
-// need every run, and over the bound they all go unavailable at once. The
-// bound is for a runaway reply, not for the history; the companion's reads
-// use the same one.
-const taskfleetReadLimit = 64 << 20
+func taskfleetCommand(ctx context.Context, home string, args []string) *exec.Cmd {
+	binary := taskfleetBinary(home)
+	if binary == "" {
+		return nil
+	}
+	cmd := exec.CommandContext(ctx, binary, args...)
+	cmd.Dir = home
+	cmd.Env = []string{"HOME=" + home, agentPath(home), "TASKFLEET_HOME=" + filepath.Join(home, ".taskfleet")}
+	cmd.WaitDelay = 100 * time.Millisecond
+	return cmd
+}
+
+// Bound individual Taskfleet answers. Inventories are decoded one row at a
+// time (see readTaskfleetRunList), not buffered as one answer.
+const taskfleetReadLimit = 4 << 20
 
 type boundedSpinoffBuffer struct{ b []byte }
 
@@ -665,40 +668,27 @@ func taskfleetBinary(home string) string {
 }
 
 func listTaskfleetRuns(ctx context.Context, home string) ([]nativeSpinoff, bool) {
-	var reply struct {
-		Schema int `json:"schema_version"`
-		Data   struct {
-			Runs []nativeSpinoff `json:"runs"`
-		} `json:"data"`
+	runs, _, ok := readTaskfleetRunList(ctx, home)
+	if ok {
+		applyRunOwners(home, runs)
 	}
-	if !taskfleetRead(ctx, home, []string{"run", "list", "--output", "json"}, &reply) || reply.Schema != 1 {
-		return nil, false
-	}
-	applyRunOwners(home, reply.Data.Runs)
-	return reply.Data.Runs, true
+	return runs, ok
 }
 
 // listParentRuns reads only the runs one conversation may own: those its Pi
 // session created (Taskfleet's --creator-session filter, 0.20 and later) and
-// those Habitat records it took over. The whole-home list grows with every
-// run the account has ever started and outgrows taskfleetRead's bound on a
-// long-used account, which made every conversation's helper read fail while
-// the conversation itself had no runs at all. warnings says Taskfleet could
+// those Habitat records it took over. warnings says Taskfleet could
 // not read every record, which may or may not be this conversation's; missed
 // says a run Habitat records as taken over by it, or the takeover record
 // itself, could not be read.
 func listParentRuns(ctx context.Context, home string, parent nativeSession) (runs []nativeSpinoff, warnings, missed, ok bool) {
-	var reply struct {
-		Schema   int      `json:"schema_version"`
-		Warnings []string `json:"warnings"`
-		Data     struct {
-			Runs []nativeSpinoff `json:"runs"`
-		} `json:"data"`
-	}
-	if !sessionIDPattern.MatchString(parent.id) || !taskfleetRead(ctx, home, []string{"run", "list", "--creator-session", "pi:" + parent.id, "--output", "json"}, &reply) || reply.Schema != 1 || reply.Data.Runs == nil {
+	if !sessionIDPattern.MatchString(parent.id) {
 		return nil, false, false, false
 	}
-	runs, warnings = reply.Data.Runs, len(reply.Warnings) > 0
+	runs, warnings, ok = readTaskfleetRunList(ctx, home, "--creator-session", "pi:"+parent.id)
+	if !ok {
+		return nil, false, false, false
+	}
 	owners, err := readRunOwners(home)
 	missed = err != nil
 	listed := map[string]bool{}

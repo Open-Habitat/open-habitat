@@ -369,17 +369,12 @@ func taskfleetBlockers(ctx context.Context, home, wsPath string) ([]deletionBloc
 	if taskfleetBinary(home) == "" {
 		return nil, true
 	}
-	var reply struct {
-		Schema int `json:"schema_version"`
-		Data   struct {
-			Runs []nativeSpinoff `json:"runs"`
-		} `json:"data"`
-	}
-	if !taskfleetRead(ctx, home, []string{"run", "list", "--repo", wsPath, "--output", "json"}, &reply) || reply.Schema != 1 || reply.Data.Runs == nil {
+	runs, _, ok := readTaskfleetRunList(ctx, home, "--repo", wsPath)
+	if !ok {
 		return nil, false
 	}
 	var blockers []deletionBlocker
-	for _, r := range reply.Data.Runs {
+	for _, r := range runs {
 		if !taskfleetIDPattern.MatchString(r.ID) {
 			return nil, false
 		}

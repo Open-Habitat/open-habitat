@@ -187,13 +187,22 @@ export function branchFacts(branch) {
   // daemon wakes a conversation for after a graceful restart.
   return { open: order.filter(p => open.get(p.id) === p), reported, runs, turnCut, restartCut: restartCut || (restartStop && turnCut) };
 }
-// `run list` carries every run Taskfleet keeps, so a long history passes a few
-// MiB; the bound is for a runaway reply (the daemon's taskfleetReadLimit).
+// The list reads here are scoped by creator; the buffer is a runaway-reply
+// guard, not a budget for the account's entire history.
 function taskfleet(args, cwd, timeout = 2500) {
   return new Promise(resolve => execFile('taskfleet', args, { cwd, timeout, maxBuffer: 64 << 20, env: process.env }, (error, stdout) => {
     // Without Taskfleet no run exists (the daemon's rest report agrees): an
     // empty inventory, not an unread one.
-    if (error) { resolve(error.code === 'ENOENT' && args[1] === 'list' ? { runs: [] } : null); return; }
+    if (error) {
+      if (error.code === 'ENOENT') { resolve(args[1] === 'list' ? { runs: [] } : undefined); return; }
+      if (args[1] === 'show' && typeof error.code === 'number') {
+        try {
+          const v = JSON.parse(stdout);
+          if (v?.schema_version === 1 && v.error?.code === 'run_not_found') { resolve(undefined); return; }
+        } catch { /* unreadable */ }
+      }
+      resolve(null); return;
+    }
     try { const v = JSON.parse(stdout); resolve(v?.schema_version === 1 ? v.data : null); } catch { resolve(null); }
   }));
 }
@@ -234,6 +243,30 @@ export function readRunOwners(home = homedir()) {
 const ownRun = (sessionId, owners = new Map()) => r => typeof r?.source_repo === 'string' && r.source_repo.startsWith('/') &&
   runPattern.test(r?.run_id ?? '') && ['spinoff', 'research', 'technical-decision', 'fan-out'].includes(r.kind) && r.agent_owner !== 'caller' && r.created_by_run_id == null &&
   (owners.get(r.run_id) ?? (r.created_by_session?.harness === 'pi' ? r.created_by_session.session_id : undefined)) === sessionId;
+// Ask for native creator attribution and fill in the runs taken over from
+// elsewhere by id. Do not query all history to recover those exceptions.
+async function conversationRunInventory(sessionId, cwd, read, owners, budget) {
+  const deadline = Date.now() + budget;
+  const list = await read(['run', 'list', '--creator-session', `pi:${sessionId}`, '--output', 'json'], cwd, budget);
+  if (!Array.isArray(list?.runs)) return null;
+  const belongs = ownRun(sessionId, owners);
+  const mine = list.runs.filter(belongs);
+  const listed = new Set(mine.map(r => r.run_id));
+  const taken = [...owners].filter(([id, owner]) => owner === sessionId && runPattern.test(id) && !listed.has(id));
+  const details = new Map();
+  let missed = false;
+  for (let i = 0; i < taken.length; i += 8) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) { missed = true; break; }
+    const batch = await Promise.all(taken.slice(i, i + 8).map(async ([id]) => [id, await read(['run', 'show', id, '--output', 'json'], cwd, remaining)]));
+    for (const [id, row] of batch) {
+      if (row === undefined) continue; // Taskfleet no longer has this run.
+      if (row?.run_id !== id) { missed = true; continue; }
+      if (belongs(row)) { mine.push(row); details.set(id, row); }
+    }
+  }
+  return { mine, belongs, details, missed };
+}
 // Still working on its own: a default `run wait` would not have returned yet.
 const liveRun = r => ['pending', 'running'].includes(r.status) && !r.attention_required && !r.awaiting_input && !r.stalled && !betweenRounds(r);
 // Only the user's own Taskfleet records: runs this conversation created that
@@ -242,10 +275,10 @@ const unread = Object.freeze({ settled: [], rearm: [], available: false });
 // An unread inventory is not an empty one: available says whether it was read.
 export async function readSpinoffs({ sessionId, cwd, since, waited, reported, read = taskfleet, owners = readRunOwners }) {
   const result = { settled: [], rearm: [], available: true };
-  const list = await read(['run', 'list', '--output', 'json'], cwd);
-  if (!Array.isArray(list?.runs)) return unread;
-  const belongs = ownRun(sessionId, owners()), live = liveRun;
-  const mine = list.runs.filter(belongs);
+  const inventory = await conversationRunInventory(sessionId, cwd, read, owners(), 2500);
+  if (!inventory) return unread;
+  const { mine, belongs, details, missed } = inventory, live = liveRun;
+  result.available = !missed;
   // A named worker's wait names it; the wait is for its run (the daemon's
   // resolveWaitOperands): the one live own resident of that name.
   waited = new Set([...waited].flatMap(w => {
@@ -258,8 +291,8 @@ export async function readSpinoffs({ sessionId, cwd, since, waited, reported, re
   await Promise.all([...mine.filter(r => waited.has(r.run_id)), ...others].map(async r => {
     const title = String(r.title ?? '').slice(0, 200);
     // List is inventory; show carries the verified landed flag, stall and update time.
-    const d = await read(['run', 'show', r.run_id, '--output', 'json'], cwd);
-    if (d === null) result.available = false;
+    const d = details.get(r.run_id) ?? await read(['run', 'show', r.run_id, '--output', 'json'], cwd);
+    if (d == null) result.available = false;
     if (d?.run_id !== r.run_id || !belongs(d)) return;
     const state = spinoffState(d);
     if (!state) {
@@ -598,8 +631,8 @@ export function remindedRuns(branch) {
 // agent-waking process waits for. Taskfleet is read with a short bound; an
 // error, timeout or missing inventory says nothing, never "remind".
 export async function uncoveredRuns({ sessionId, cwd, waits, read = taskfleet, owners = readRunOwners }) {
-  const list = await read(['run', 'list', '--output', 'json'], cwd, 1500);
-  if (!Array.isArray(list?.runs)) return null;
+  const inventory = await conversationRunInventory(sessionId, cwd, read, owners(), 1500);
+  if (!inventory || inventory.missed) return null;
   const covered = new Set();
   // Unknown coverage cannot justify telling the agent that nothing waits.
   // A string is useful to static callers; live inventory also supplies the PID.
@@ -608,7 +641,7 @@ export async function uncoveredRuns({ sessionId, cwd, waits, read = taskfleet, o
     if (ids === null) return null;
     for (const id of ids) covered.add(id);
   }
-  return list.runs.filter(ownRun(sessionId, owners())).filter(liveRun).filter(r => !covered.has(r.run_id))
+  return inventory.mine.filter(liveRun).filter(r => !covered.has(r.run_id))
     .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
     .map(r => ({ run_id: r.run_id, title: String(r.title ?? '').slice(0, 200) }));
 }
