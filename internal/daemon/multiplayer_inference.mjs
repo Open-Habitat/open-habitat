@@ -13,10 +13,16 @@ Object.defineProperty(globalThis, 'fetch', { configurable: false, writable: fals
     if (req.url !== endpoint || req.method !== 'POST') {
       throw new Error('The multiplayer model is unavailable.');
     }
-    const body = await req.text();
-    if (JSON.parse(body).model !== process.env.OH_MULTIPLAYER_MODEL) {
+    const payload = JSON.parse(await req.text());
+    if (payload.model !== process.env.OH_MULTIPLAYER_MODEL) {
       throw new Error('The multiplayer model is unavailable.');
     }
+    // Pi normally derives its provider cache key from the local session ID.
+    // Do not export it or request explicit provider cache retention.
+    delete payload.prompt_cache_key;
+    delete payload.prompt_cache_retention;
+    delete payload.prompt_cache_options;
+    const body = JSON.stringify(payload);
     return new Promise((resolve, reject) => {
       const outgoing = request({socketPath, method: 'POST', path: '/v1/responses', signal: req.signal,
         headers: {'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body)}}, (reply) => {

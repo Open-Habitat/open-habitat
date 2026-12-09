@@ -28,7 +28,39 @@ func membershipFixture(t *testing.T) (*ConversationController, func(id string, a
 	if err := savePreferences(c.cfg.Home, accountPreferences{Engine: "codemirror6", Experimental: map[string]bool{MultiplayerFeature: true}}); err != nil {
 		t.Fatal(err)
 	}
+	if err := saveMultiplayerModel(c.home, memberConv, "gpt-example"); err != nil {
+		t.Fatal(err)
+	}
 	return c, archive
+}
+
+func TestLegacyOrdinaryShareIsNotAValidMultiplayerConversation(t *testing.T) {
+	c, _ := membershipFixture(t)
+	if code, _, raw := memberCall(t, c, "POST", control("invite", ville.Subject, ville.DisplayName)); code != 200 {
+		t.Fatalf("fixture invite: %d %s", code, raw)
+	}
+	if _, ok := c.joinMember(memberConv, ville); !ok {
+		t.Fatal("fixture did not join")
+	}
+	state := filepath.Join(c.home, ".local", "state", "open-habitat")
+	if err := os.Rename(filepath.Join(state, membershipFile), filepath.Join(state, "conversation-members.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(state, "multiplayer-"+memberConv)); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := c.authorizeGuest(memberConv, ville, true); ok {
+		t.Fatal("legacy guest was authorized in an ordinary conversation")
+	}
+	if code, _, raw := memberCall(t, c, "POST", control("invite", ville.Subject, ville.DisplayName)); code != 404 {
+		t.Fatalf("ordinary conversation accepted an invitation: %d %s", code, raw)
+	}
+	if _, ok := c.joinMember(memberConv, ville); ok {
+		t.Fatal("legacy guest could join an ordinary conversation")
+	}
+	if model, problem := c.multiplayerReady(context.Background(), memberConv); model != "" || problem != "" {
+		t.Fatalf("ordinary owner session was changed: model=%q problem=%q", model, problem)
+	}
 }
 
 type membersBody struct {

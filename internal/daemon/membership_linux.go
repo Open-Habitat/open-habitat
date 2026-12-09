@@ -697,6 +697,9 @@ func (c *ConversationController) joinMember(id string, p guestParticipant) (map[
 func (c *ConversationController) joinMemberLocked(id string, p guestParticipant) (map[string]any, bool, bool) {
 	c.memberMu.Lock()
 	defer c.memberMu.Unlock()
+	if model, err := readMultiplayerModel(c.home, id); err != nil || model == "" {
+		return nil, false, false
+	}
 	cwd, archived, err := c.shareableConversation(id)
 	if err != nil || archived {
 		return nil, false, false

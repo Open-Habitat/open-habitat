@@ -123,6 +123,10 @@ Use a separate Multiplayer start action. First version uses only an operator-con
 
 (via conductor) Jari 9.12., final on legacy shares: no existing shared conversation needs to be kept; they can simply be archived. No cutover or migration of legacy shares: on upgrade the sharing of ordinary conversations ends (participants and pending invitations removed, old guest queues discarded), the conversation stays the owner's ordinary conversation, and nothing is sent to the server key's provider. This supersedes the earlier cutover note.
 
+### 2026-12-09T20:54:51Z · @conductor
+
+Pending maintainer review: the administrator key is authorized for stateless Responses API inference only. The gateway must validate an explicit allowlist: configured model, inline input and instructions, Pi local function tools, the sampling/reasoning/output-size fields Pi needs, and forced store=false and stream=true. Refuse unknown fields, provider-hosted tools and references to provider-stored resources, including previous responses, conversations, files, vector stores, stored prompts and background mode. Recommend a dedicated provider project as defence in depth, without requiring one in code.
+
 ## Agent Runs
 
 ### 2026-12-09T20:53:23Z · @agent

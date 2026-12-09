@@ -287,6 +287,16 @@ approvals and provider authorization can add time.
    a simple prompt such as `Reply with READY.` A real model reply is the
    final check.
 
+## Experimental multiplayer key
+
+To enable multiplayer on a site, put the OpenAI API key in a root-readable
+secret file and configure `multiplayer.api_key_file`, `multiplayer.models`, and
+`multiplayer.default_model` in the site file. The default must be on the model
+list. Keep this key separate from onboarding and personal keys. Use a dedicated
+provider project for it as defence in depth, with its own spend controls.
+Admitted server users can use the site's inference quota without receiving the
+key. Remove the `multiplayer` configuration and apply it to disable access.
+
 ## Server sizing
 
 Ask the administrator how many people will use the server **at once**, how

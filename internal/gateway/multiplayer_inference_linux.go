@@ -62,9 +62,8 @@ func (p MultiplayerInference) inferenceHandler(admitted func(*http.Request) bool
 		}
 		var body map[string]json.RawMessage
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<20))
-		var model string
-		if dec.Decode(&body) != nil || dec.Decode(new(any)) != io.EOF || json.Unmarshal(body["model"], &model) != nil || !models[model] {
-			http.Error(w, "The multiplayer model is not allowed.", http.StatusBadRequest)
+		if dec.Decode(&body) != nil || dec.Decode(new(any)) != io.EOF || !multiplayerRequest(body, models) {
+			http.Error(w, "Invalid multiplayer model request.", http.StatusBadRequest)
 			return
 		}
 		// Re-encode the validated model exactly once; do not let upstream and

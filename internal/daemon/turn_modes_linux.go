@@ -217,6 +217,15 @@ func (c *ConversationController) releaseRequest(w http.ResponseWriter, r *http.R
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
+	model, err := readMultiplayerModel(c.home, id)
+	if err != nil || model == "" {
+		snapshotError(w, 404, "resource_not_found")
+		return
+	}
+	if _, problem := c.multiplayerReady(r.Context(), id); problem != "" {
+		snapshotError(w, 503, problem)
+		return
+	}
 	var in releaseControl
 	if decodeControl(r, &in, 1024) != nil || !sessionIDPattern.MatchString(in.Request) || !validMemberSubject(in.Subject) {
 		snapshotError(w, 400, "invalid_request")

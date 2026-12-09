@@ -718,6 +718,10 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
+	if multiplayer && !multiplayerEnabled(c.home) {
+		snapshotError(w, 404, "resource_not_found")
+		return
+	}
 	if body.Provider == "" {
 		body.Provider = "openai-codex"
 	}
