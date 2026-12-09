@@ -479,6 +479,7 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
   const waited = "01m53wnktnxb4w2xgdd79a66de";
   const failed = "01m53wnje1f3ybcw17qsx2sysd";
   const discarded = "01m53wnje1f3ybcw17qsx2syse";
+  const unmerged = "01m53wnje1f3ybcw17qsx2sysf";
   let preserved = true;
   const stops: unknown[] = [];
   await page.route("**/api/v1/agents/pi:*/spinoffs**", (route) => {
@@ -519,11 +520,25 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
         source_branch: "main",
       },
     ];
+    if (preserved) {
+      runs.push({
+        run_id: unmerged,
+        title: "ui-test-unmerged",
+        created_at: new Date(Date.now() - 8 * 60000).toISOString(),
+        state: "unmerged",
+        summary: "",
+        preserved: true,
+        branch: "wt/ui-test-unmerged",
+        worktree: "",
+        source_branch: "main",
+      });
+    }
     return route.fulfill({
       json: {
         schema_version: 1,
         parent_id: url.pathname.split("/agents/")[1].split("/spinoffs")[0],
         availability: preserved || run ? "available" : "partial",
+        ...(!preserved && !run ? { discarded_run_ids: [unmerged] } : {}),
         runs: run ? runs.filter((r) => r.run_id === run) : runs,
         transcripts: [],
       },
@@ -586,7 +601,7 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
   // The closed pill marks the working spinoff as waited on.
   await expect(pill).toHaveAttribute("data-waited", "1");
   await expect(pill).toHaveAttribute("data-unwaited", "0");
-  await expect(pill).toHaveAttribute("data-unfinished", "1");
+  await expect(pill).toHaveAttribute("data-unfinished", "2");
   // The wait belongs to its spinoff: no process pill for it.
   await expect(
     strip.getByRole("button").and(page.getByTestId("background-processes")),
@@ -600,6 +615,11 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
   const discardedRow = panel.locator('[data-kind="spin"]').filter({
     has: page.getByTestId("spinoff-ui-test-discarded"),
   });
+  const unmergedRow = panel.locator('[data-kind="spin"]').filter({
+    has: page.getByTestId("spinoff-ui-test-unmerged"),
+  });
+  await expect(unmergedRow).toHaveAttribute("data-attention", "true");
+  await expect(unmergedRow.getByTestId("ask-agent")).toBeVisible();
   await expect(failedRow).toBeVisible();
   await expect(failedRow).toHaveAttribute("data-attention", "true");
   await expect(failedRow.getByTestId("ask-agent")).toBeVisible();
@@ -619,8 +639,8 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
   await expect(pill).toBeFocused();
-  // Looking does not clear it: the branch still exists.
-  await expect(pill).toHaveAttribute("data-unfinished", "1");
+  // Looking does not clear attention: the branches still exist.
+  await expect(pill).toHaveAttribute("data-unfinished", "2");
   await pill.click();
   await panel.getByRole("button").and(page.getByTestId("stop-wait")).click();
   await expect.poll(() => stops.length).toBe(1);
@@ -632,10 +652,13 @@ test("@spinoffs @a11y spinoff tab: a mark for the wait, a standing red dot until
   await expect(
     page.getByTestId("notice-stack").getByTestId("background-notice"),
   ).toBeVisible();
-  // A partial refresh that does see the discarded run clears its old
-  // attention state while leaving the failed row available to open.
+  // A partial refresh removes the discarded unmerged row and mutes the
+  // discarded failed row, which stays available to open.
   preserved = false;
   await expect(pill).toHaveAttribute("data-unfinished", "0");
+  await expect(unmergedRow).toHaveAttribute("data-leaving", "true");
+  await expect(unmergedRow.getByTestId("ask-agent")).toHaveCount(0);
+  await expect(unmergedRow).toHaveCount(0);
   await expect(failedRow).toHaveAttribute("data-state", "failed");
   await expect(failedRow.getByTestId("ask-agent")).toHaveCount(0);
   await failedRow

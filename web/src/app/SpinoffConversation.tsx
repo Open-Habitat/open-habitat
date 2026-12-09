@@ -37,7 +37,8 @@ import { askable, handledFailure } from "./workerRequests";
 // settled runs. Keep the runs it did not mention until a complete read.
 export function keepKnownRuns(previous: Spinoffs | undefined, next: Spinoffs) {
   if (next.availability === "available" || !previous) return next;
-  const seen = new Set(next.runs.map((r) => r.run_id));
+  const seen = new Set(next.discarded_run_ids);
+  for (const run of next.runs) seen.add(run.run_id);
   return {
     ...next,
     runs: [

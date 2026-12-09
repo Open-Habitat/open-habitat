@@ -81,6 +81,7 @@ export interface Spinoffs {
   parent_id: string;
   availability: "available" | "unavailable" | "partial";
   runs: Spinoff[];
+  discarded_run_ids?: string[];
   transcripts: WorkerTranscript[];
 }
 export interface WorkerTranscript {

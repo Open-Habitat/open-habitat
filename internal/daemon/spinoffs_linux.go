@@ -294,10 +294,17 @@ func preservedWork(detail nativeSpinoff) (kept bool, branch, worktree string) {
 // failedWorkGone requires a native observation, not historical path names.
 // A failed branch probe can report false without proving the branch is gone.
 func failedWorkGone(detail nativeSpinoff) bool {
-	if detail.Status != "failed" || detail.Landed || detail.Preserved == nil {
+	if detail.Status != "failed" || detail.Landed {
 		return false
 	}
-	for _, p := range detail.Preserved {
+	return observedWorkGone(detail.Preserved)
+}
+
+func observedWorkGone(work []spinoffPreserved) bool {
+	if work == nil {
+		return false
+	}
+	for _, p := range work {
 		if p.BranchPresent || p.WorktreePresent || p.Verification == "unverifiable" {
 			return false
 		}
@@ -339,6 +346,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 	defer cancel()
 	rows := []spinoffRow{}
 	var handledFailures []spinoffRow
+	var discardedRunIDs []string
 	views := []spinoffView{}
 	var live []int // live rows, by index in rows, to enrich with a profile
 	// A live worker's own session says whether it is at work.
@@ -410,10 +418,18 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 				row.Preserved = kept
 				row.Branch = prefixBytes(branch, 300)
 				row.Worktree = prefixBytes(worktree, 1024)
-				// A failed run without retained work is history, not an
-				// active problem. Return it explicitly so even a partial
-				// read can replace a previously actionable row.
+				unmerged := !detail.Landed && (detail.Status == "done" || detail.Status == "cancelled")
 				handledFailure := failedWorkGone(detail)
+				if runID == "" && unmerged && !kept {
+					// Like handled failures, report verified absence explicitly.
+					// These runs leave the list rather than becoming history rows.
+					if observedWorkGone(detail.Preserved) {
+						discardedRunIDs = append(discardedRunIDs, row.ID)
+					} else {
+						availability = "partial"
+					}
+					continue
+				}
 				if handledFailure {
 					row.State, row.AwaitingInput = "failed", false
 					row.ParentAsk = nil
@@ -424,8 +440,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 					row.ParentAsk = nil
 				}
 				if runID == "" && !row.Preserved {
-					// Bound history separately so it does not fill the
-					// working and retained rows' budget.
+					// Bound history separately from working and retained rows.
 					if handledFailure && len(handledFailures) < 20 {
 						handledFailures = append(handledFailures, row)
 					}
@@ -494,7 +509,11 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 			return true
 		}
 	}
-	historyJSON(w, map[string]any{"schema_version": 1, "parent_id": id, "availability": availability, "runs": rows, "transcripts": views})
+	reply := map[string]any{"schema_version": 1, "parent_id": id, "availability": availability, "runs": rows, "transcripts": views}
+	if len(discardedRunIDs) > 0 {
+		reply["discarded_run_ids"] = discardedRunIDs
+	}
+	historyJSON(w, reply)
 	return true
 }
 

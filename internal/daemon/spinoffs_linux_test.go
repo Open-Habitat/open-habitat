@@ -217,21 +217,31 @@ func TestSpinoffEndedRowFacts(t *testing.T) {
 	}
 	t.Setenv("PATH", filepath.Dir(bin))
 	h := historyHandlerWithReader(cfg, func(*http.Request) bool { return true }, func(transport.Config) ([]nativeSession, error) { return []nativeSession{parent}, nil })
-	read := func(t *testing.T, detail nativeSpinoff, query string) []map[string]any {
+	type inventory struct {
+		Availability string           `json:"availability"`
+		Runs         []map[string]any `json:"runs"`
+		Discarded    []string         `json:"discarded_run_ids"`
+	}
+	readInventory := func(t *testing.T, detail nativeSpinoff, query string, list []byte) inventory {
 		t.Helper()
 		d, _ := json.Marshal(map[string]any{"schema_version": 1, "data": detail})
-		script := "#!/bin/sh\ncase \"$1\" in version) printf '%s' '{\"schema_version\":1,\"data\":{\"version\":\"0.15.0\"}}';; *) if [ \"$2\" = show ]; then printf '%s' '" + string(d) + "'; else printf '%s' '" + string(b) + "'; fi;; esac\n"
+		script := "#!/bin/sh\ncase \"$1\" in version) printf '%s' '{\"schema_version\":1,\"data\":{\"version\":\"0.15.0\"}}';; *) if [ \"$2\" = show ]; then printf '%s' '" + string(d) + "'; else printf '%s' '" + string(list) + "'; fi;; esac\n"
 		if e := os.WriteFile(bin, []byte(script), 0700); e != nil {
 			t.Fatal(e)
 		}
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs"+query, nil))
-		var got struct {
-			Availability string           `json:"availability"`
-			Runs         []map[string]any `json:"runs"`
-		}
-		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Availability != "available" {
+		var got inventory
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil {
 			t.Fatalf("%d %s", w.Code, w.Body.String())
+		}
+		return got
+	}
+	read := func(t *testing.T, detail nativeSpinoff, query string) []map[string]any {
+		t.Helper()
+		got := readInventory(t, detail, query, b)
+		if got.Availability != "available" || len(got.Discarded) != 0 {
+			t.Fatalf("unexpected inventory: %+v", got)
 		}
 		return got.Runs
 	}
@@ -268,6 +278,29 @@ func TestSpinoffEndedRowFacts(t *testing.T) {
 				}
 				if !tc.kept && (rows[0]["branch"] != "" || rows[0]["worktree"] != "") {
 					t.Fatalf("handled row exposes gone work as recoverable: %v", rows)
+				}
+			}
+		})
+	}
+	for _, status := range []string{"done", "cancelled"} {
+		t.Run(status, func(t *testing.T) {
+			ended := kept
+			ended.Status = status
+			partialList, _ := json.Marshal(map[string]any{"schema_version": 1, "warnings": []string{"transcript discovery incomplete"}, "data": map[string]any{"runs": []nativeSpinoff{ended}}})
+			got := readInventory(t, ended, "", partialList)
+			if got.Availability != "partial" || len(got.Discarded) != 0 || len(got.Runs) != 1 || got.Runs[0]["preserved"] != true {
+				t.Fatalf("retained work during partial read: %+v", got)
+			}
+			ended.Preserved = []spinoffPreserved{}
+			got = readInventory(t, ended, "", partialList)
+			if got.Availability != "partial" || len(got.Runs) != 0 || len(got.Discarded) != 1 || got.Discarded[0] != ended.ID {
+				t.Fatalf("verified absence during partial read: %+v", got)
+			}
+			for _, work := range [][]spinoffPreserved{nil, {{Verification: "unverifiable"}}} {
+				ended.Preserved = work
+				got = readInventory(t, ended, "", b)
+				if got.Availability != "partial" || len(got.Discarded) != 0 {
+					t.Fatalf("unverified absence must not signal removal: %+v", got)
 				}
 			}
 		})

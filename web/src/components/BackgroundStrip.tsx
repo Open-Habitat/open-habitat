@@ -329,14 +329,16 @@ export function BackgroundStrip({
   panelOpen.current = panel === "spin";
   const data = spinoffs?.data;
   useEffect(() => {
-    // Only a complete read proves that a row left: its branch and worktree
-    // are gone. A partial read keeps the rows it did not mention.
+    // A partial read proves a row left only when it reports the discard.
     if (!data) return;
     const before = listed.current;
     listed.current = data.runs;
-    if (!before || data.availability !== "available") return;
+    if (!before) return;
+    const discarded = new Set(data.discarded_run_ids);
     const gone = before.filter(
-      (r) => !data.runs.some((n) => n.run_id === r.run_id),
+      (r) =>
+        (data.availability === "available" || discarded.has(r.run_id)) &&
+        !data.runs.some((n) => n.run_id === r.run_id),
     );
     const at = Date.now();
     if (gone.length)

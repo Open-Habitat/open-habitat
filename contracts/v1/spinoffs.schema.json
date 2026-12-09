@@ -26,6 +26,14 @@
         "partial"
       ]
     },
+    "discarded_run_ids": {
+      "description": "List only: completed or cancelled unlanded runs whose retained branch and worktree were observed absent. Unlike omission from runs, this is positive evidence even when availability is partial. Failed runs without retained work are returned as history rows instead.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-hjkmnp-tv-z]{26}$"
+      }
+    },
     "runs": {
       "type": "array",
       "maxItems": 200,
@@ -73,7 +81,7 @@
             "maxLength": 16000
           },
           "preserved": {
-            "description": "The ended run's branch or worktree is still on disk. In the list (no run query) an ended run appears only while this holds.",
+            "description": "The ended run's branch or worktree is still on disk. The list also includes some failed runs without retained work as history.",
             "type": "boolean"
           },
           "branch": {
