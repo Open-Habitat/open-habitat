@@ -43,3 +43,7 @@ Maintainer request 8.12.: the multiplayer work so far (owner card, participant s
 ### 2026-12-09T04:53:12Z · @jari
 
 (via conductor) Jari 9.12., people round 2: direction 2 Merkki (people icon and count as the last chip of the row above the text box, green dot when someone else is present; looks the same full or empty). The people-handling design is settled. Conductor default, revisit if needed: a participant's chip row shows only the people chip, not the owner's background work. Next: step 4, the participant's view.
+
+### 2026-12-09T19:33:39Z · @jari
+
+(via conductor) Jari 9.12., participant view round 1: when a participant's request needs tools, the agent should stop there and wait for the owner, not carry on. Today the round shows the waiting request as a block in the middle of the thread while the conversation moves past it. Riff: the pending request is the conversation's current blocking state at the end of the thread (for owner and participant) until the owner decides.
