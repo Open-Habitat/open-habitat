@@ -22,13 +22,19 @@ test("@lab a named immediate skill goal converges across tabs during its first t
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
   const ws = page.getByRole("navigation").getByTestId("workspace-aurinkokello");
+  const href = await ws.getAttribute("href");
+  if (!href) throw new Error("missing seeded workspace route");
+  const landingURL = new URL(href, page.url()).href;
+  const goal = (tab: Page) =>
+    tab.getByTestId("landing").getByTestId("starting-goal").first();
   await ws.click();
-  await expect(page.getByTestId("starting-goal").first()).toBeVisible();
+  await expect(page).toHaveURL(landingURL);
+  // The URL changes before the large rail has rerendered and the workspace
+  // has loaded its start page. Neither tab is testing cold-render latency.
+  await expect(goal(page)).toBeVisible({ timeout: 25_000 });
   const second = await context.newPage();
-  await second.goto(page.url());
-  await expect(second.getByTestId("starting-goal").first()).toBeVisible({
-    timeout: 15_000,
-  });
+  await second.goto(landingURL);
+  await expect(goal(second)).toBeVisible({ timeout: 25_000 });
   const snap = await (await page.request.get("/api/v1/snapshot")).json();
   expect(snap.agents.length).toBeGreaterThanOrEqual(320);
   const workspace = snap.workspaces.find(
@@ -66,7 +72,7 @@ test("@lab a named immediate skill goal converges across tabs during its first t
     (r) => r.url().endsWith(create) && r.request().method() === "POST",
   );
   const zero = performance.now();
-  await page.getByTestId("starting-goal").first().click();
+  await goal(page).click();
   const reply = await (await created).json();
   const id = reply.agent_id as string;
   const row = (tab: Page) => tab.getByTestId(`agent-item-${id}`).first();
