@@ -1,0 +1,18 @@
+---
+created: 2026-12-09
+updated: 2026-12-09
+type: feature
+reporter: conductor
+status: open
+priority: normal
+provenance: chat
+source_ref: chat:conductor-0812/browser-secret-vault
+lane: unlaned
+preparation: ready
+---
+
+# Research: a secrets vault the server browser can fill without the agent seeing it
+
+## Description
+
+Maintainer idea 9.12. (early sketch): a secrets library in Habitat where (a) the person can store passwords, (b) they can be used in limited contexts with the server browser (for example only on named sites), (c) a secret is filled in automatically there so that the agent never sees it, and (d) releasing it requires a passcode or similar (for example the person's passkey). Research first; no implementation.
