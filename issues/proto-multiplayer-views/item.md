@@ -31,3 +31,7 @@ Maintainer request 8.12.: the multiplayer work so far (owner card, participant s
 ### 2026-12-09T03:41:01Z · @jari
 
 (via conductor) Jari 9.12., step 1 name: the feature stays Moninpeli (English: Multiplayer). No rename.
+
+### 2026-12-09T04:23:25Z · @jari
+
+(via conductor) Jari 9.12., people round 1: Siruna is better than the header, but try the chip in the chip row above the text box (where the workers/agents and terminal chips are) instead of the composer's tool row. Riff that.
