@@ -1,8 +1,8 @@
 ---
 created: 2026-12-04
-updated: 2026-12-09
+updated: 2026-12-10
 type: bug
-status: open
+status: testing
 priority: normal
 provenance: other
 provenance_detail: found while fixing a helper archive report

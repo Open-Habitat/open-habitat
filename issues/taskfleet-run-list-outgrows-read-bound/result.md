@@ -10,7 +10,7 @@ The account cited in the decision was already over the original limit. A repeat 
 
 ## Verification
 
-Focused daemon tests with the race detector passed, including a synthetic 7,001-run reply of about 8.9 MB with a live worker at the end. Separate cases reject malformed, oversized, truncated and nonzero-exit replies. The companion's catch-up, wait-reminder and process-extension tests passed (28 tests), including takeover catch-up when unfiltered inventory is unavailable. An independent review and targeted verifier checked stream lifetime, the deletion guard and takeover reads; the review's test-deadline finding was fixed without raising the production timeout.
+Focused daemon tests with the race detector passed, including a synthetic 7,001-run reply of about 8.9 MB with a live worker at the end. Separate cases reject malformed, oversized, truncated and nonzero-exit replies. The companion's catch-up, wait-reminder and process-extension tests passed (28 tests), including takeover catch-up when unfiltered inventory is unavailable. Focused Chromium specs passed for run takeover, worker badges and worktree cleanup. An independent review and targeted verifier checked stream lifetime, the deletion guard and takeover reads; the review's test-deadline finding was fixed without raising the production timeout.
 
 ## Lasting options
 
