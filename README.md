@@ -29,15 +29,18 @@
 
 ## Why
 
-With a shell and access to files, a coding agent can read a folder of
-spreadsheets and build a report from them. It can also edit a website in a
-Git repository. People on the team can use their agents from a browser
-without learning to use a terminal.
+The agents that programmers use can do more than a chat assistant because
+they run on a real computer. They have a shell, files, Git and the
+command-line tools installed there, and they can install what is missing. So
+they can read a folder of spreadsheets and build the report from it, or fix
+the website in its repository.
 
-One person sets up the server. Everyone else signs in without installing
-anything on their devices. Agents can write scripts and schedule jobs on
-the server, or build an internal service that other agents on the server
-can use.
+Most people outside engineering never use one, because it starts in a
+terminal. Open Habitat puts these agents on a Linux server and gives each
+person a browser interface to them. One person sets up the server, and
+everyone else signs in without installing anything. Agents can also write
+scripts, schedule jobs or build an internal service on the server that the
+other agents can use.
 
 ## Features
 
