@@ -1,0 +1,176 @@
+/* GitHub as a code host after local sign-in, round 1. Review chrome (rq-),
+   the guide and the simulated browser window (gh-). The Habitat pages
+   inside use production tokens and classes; the round's own GitHub card,
+   inline rows and dialog body only arrange production pieces. */
+
+/* Production locks html/body to the viewport while an app shell with a
+   rail is on the page; here the shell lives inside a simulated window. */
+html:has(.gh-review), body:has(.gh-review) {
+  height: auto !important; overflow: visible !important; overscroll-behavior: auto !important;
+}
+html, body { margin: 0; background: var(--ah-bg); }
+.rq-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 60;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
+  padding: 8px 16px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.4 var(--ah-font, system-ui);
+}
+.rq-bar strong { font-weight: 600; }
+.rq-bar select { font: inherit; max-width: 100%; }
+.rq-state { color: var(--ah-ink-2); }
+.rq-lines { flex-basis: 100%; margin: 0; padding-left: 0; list-style: none; color: var(--ah-ink-2); font-size: 12px; }
+.rq-lines li[aria-current] { color: var(--ah-ink); font-weight: 600; }
+.rq-recommend { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--ah-accent-ink); }
+@media (max-width: 700px) {
+  .rq-bar { padding: 6px 10px; gap: 2px 10px; }
+  .rq-bar > strong, .rq-recommend, .rq-state { display: none; }
+  .rq-lines { font-size: 11px; line-height: 1.3; }
+  .rq-lines li:not([aria-current]) { display: none; }
+}
+.rq-toast {
+  position: fixed; z-index: 90; left: 50%; bottom: 72px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+
+/* ---------- Layout ---------- */
+.gh-review { color: var(--ah-ink); font-family: var(--ah-font, system-ui); }
+.gh-body {
+  display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--ah-s5);
+  padding: calc(var(--review-h, 0px) + var(--ah-s4)) var(--ah-s5) 84px;
+  align-items: start;
+}
+.gh-stage { min-width: 0; }
+@media (max-width: 1000px) {
+  .gh-body { grid-template-columns: minmax(0, 1fr); padding-inline: var(--ah-s3); gap: var(--ah-s3); }
+}
+
+/* ---------- Guide ---------- */
+.gh-guide {
+  position: sticky; top: calc(var(--review-h, 0px) + var(--ah-s4));
+  display: grid; gap: var(--ah-s3); padding: var(--ah-s4);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-lg); background: var(--ah-surface);
+  font-size: var(--ah-size-ui);
+}
+.gh-kicker {
+  margin: 0; font-size: var(--ah-size-meta); font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--ah-muted);
+}
+.gh-guide ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.gh-guide li > button {
+  display: flex; align-items: center; gap: var(--ah-s3); width: 100%; padding: 4px 6px;
+  border: 0; border-radius: var(--ah-r-md); background: none; color: var(--ah-ink-2);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.gh-guide li > button:disabled { cursor: default; opacity: 0.55; }
+.gh-guide li > button:not(:disabled):hover { background: var(--ah-surface-hover); }
+.gh-guide button:focus-visible { outline: var(--ah-focus-width) solid var(--ah-focus); outline-offset: var(--ah-focus-offset); }
+.gh-gdot {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  border: 1px solid var(--ah-line-strong); font-size: 11px; background: var(--ah-bg);
+}
+.gh-guide li[aria-current] > button { color: var(--ah-ink); font-weight: 600; background: var(--ah-accent-soft); }
+.gh-guide li[aria-current] .gh-gdot { border-color: var(--ah-accent-line); color: var(--ah-accent-ink); }
+.gh-next { display: grid; gap: var(--ah-s2); padding: var(--ah-s3); border-radius: var(--ah-r-md); background: var(--ah-bg); border: 1px solid var(--ah-line); }
+.gh-next p { margin: 0; line-height: 1.45; }
+.gh-sims { display: flex; flex-wrap: wrap; gap: 6px; }
+.gh-sims button {
+  padding: 4px 10px; border: 1px dashed var(--ah-accent-line); border-radius: 999px;
+  background: var(--ah-accent-soft); color: var(--ah-accent-ink); font: inherit; font-size: var(--ah-size-meta); cursor: pointer;
+}
+.gh-restart {
+  justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+  border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-md); background: var(--ah-surface);
+  color: var(--ah-ink); font: inherit; cursor: pointer;
+}
+.gh-restart svg { width: 14px; height: 14px; }
+@media (max-width: 1000px) {
+  .gh-guide { position: static; padding: var(--ah-s3); }
+  .gh-guide ol { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .gh-guide li > button { font-size: var(--ah-size-meta); padding: 3px 4px; }
+}
+
+/* ---------- Browser window ---------- */
+.gh-browser {
+  border: 1px solid var(--ah-line-strong); border-radius: 10px; overflow: hidden;
+  background: var(--ah-bg); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+}
+.gh-browser > header {
+  display: flex; align-items: center; gap: 10px; padding: 7px 10px;
+  background: var(--ah-surface-2, var(--ah-surface)); border-bottom: 1px solid var(--ah-line);
+}
+.gh-dots { display: inline-flex; gap: 5px; }
+.gh-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--ah-line-strong); }
+.gh-url {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 4px 10px;
+  border-radius: 999px; background: var(--ah-bg); color: var(--ah-ink-2); font: 12px/1.3 var(--ah-mono);
+}
+.gh-url span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-url svg { width: 12px; height: 12px; flex: none; }
+/* The transform makes the window the containing block of the shell's
+   fixed layers, so production's app shell fills the window, not the page. */
+.gh-viewport {
+  position: relative; transform: translateZ(0); overflow: hidden;
+  height: max(600px, calc(100dvh - var(--review-h, 0px) - 120px));
+}
+@media (max-width: 1000px) { .gh-viewport { height: 760px; } }
+.gh-shell { height: 100%; }
+.gh-viewport .ah-app-shell:has(.ah-rail) { position: absolute; inset: 0; height: 100%; }
+.gh-page-scroll { height: 100%; overflow: auto; }
+
+/* ---------- The GitHub card ---------- */
+.gh-card code { font-family: var(--ah-mono); font-size: 0.92em; }
+.gh-slot { display: contents; }
+.gh-inline {
+  display: grid !important; grid-template-columns: minmax(0, 1fr) !important; gap: var(--ah-s3);
+  background: var(--ah-surface-2, var(--ah-bg));
+  border-left: 3px solid var(--ah-accent-line);
+}
+.gh-inline[data-tone="danger"] { border-left-color: var(--ah-danger, var(--ah-warn-ink)); }
+.gh-inline-h { margin: 0; }
+.gh-inline-top { display: flex; align-items: center; justify-content: space-between; gap: var(--ah-s3); flex-wrap: wrap; }
+.gh-inline .gh-flow { max-width: 620px; }
+
+/* ---------- Flow body (dialog and inline) ---------- */
+.gh-flow { display: flex; flex-direction: column; gap: 10px; }
+.gh-flow p { margin: 0; line-height: 1.5; }
+.gh-risk {
+  display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px;
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-bg);
+  color: var(--ah-ink); font-size: var(--ah-size-ui);
+}
+.gh-risk svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--ah-warn, var(--ah-warn-ink)); }
+.gh-fine { display: flex; gap: 6px; align-items: flex-start; color: var(--ah-ink-2); font-size: var(--ah-size-meta); }
+.gh-fine svg { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--ah-muted); }
+.gh-bad { color: var(--ah-warn-ink, var(--ah-ink)); }
+.gh-effects { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gh-effects li { display: flex; gap: 8px; align-items: flex-start; line-height: 1.5; font-size: var(--ah-size-ui); color: var(--ah-ink-2); }
+.gh-effects li svg { flex: none; width: 15px; height: 15px; margin-top: 3px; color: var(--ah-muted); }
+.gh-effects li[data-kind="loses"] { color: var(--ah-ink); }
+.gh-effects li[data-kind="keeps"] svg { color: var(--ah-ok, var(--ah-accent-ink)); }
+
+/* ---------- Dialog inside the window ---------- */
+.gh-layer { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: var(--ah-s4); overflow: auto; }
+.gh-scrim { position: absolute; inset: 0; background: var(--ah-scrim, rgba(0, 0, 0, 0.35)); }
+.gh-dlg { position: relative; max-height: calc(100% - 2 * var(--ah-s4)); }
+@media (max-width: 700px) {
+  .gh-layer { padding: var(--ah-s2); align-items: end; }
+  .gh-dlg .ah-dialog { padding: var(--ah-s5); }
+}
+
+/* ---------- Picker ---------- */
+.gh-picker { display: grid; gap: var(--ah-s3); min-width: 0; }
+.gh-account { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--ah-ink-2); font-size: var(--ah-size-meta); line-height: 1.5; }
+.gh-jobs { display: grid; gap: var(--ah-s2); }
+.gh-saml { display: flex; justify-content: flex-start; }
+.gh-picker-inline .ah-clone-pick { min-width: 0; }
+.gh-newpage { padding-bottom: var(--ah-s7); }
+/* Direction 2: the card is narrower than Uusi työtila, so the picker uses
+   production's phone arrangement there (list and details one at a time)
+   and the list reset that .ah-clone-page gives on its own page. */
+.gh-picker-inline ul { list-style: none; margin: 0; padding: 0; }
+.gh-picker-inline .ah-clone-pick { grid-template-columns: minmax(0, 1fr); }
+.gh-picker-inline .ah-clone-pick > .ah-clone-detail { position: static; max-height: none; overflow: visible; }
+.gh-picker-inline .ah-clone-pick > .ah-clone-none,
+.gh-picker-inline .ah-clone-pick[data-selected] > .ah-clone-finder { display: none; }
+.gh-picker-inline a.ah-clone-back { display: inline-flex; }

@@ -8,7 +8,7 @@ provenance: other
 provenance_detail: Maintainer product decision
 source_ref: maintainer:local-sign-in/github-code-host-after-setup
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Connect GitHub as a code host after local sign-in
@@ -26,6 +26,12 @@ awaits the maintainer’s go. The next action is to implement the first slice
 below; preparation remains pending. The [live native CLI check](live-acceptance.md)
 verified login, private repository access and local disconnect against GitHub.
 It did not qualify the Habitat connector for enablement.
+
+The first slice began with a [prototype round](result.md) of the user-facing
+flow: three directions (today's production, a Habitat dialog that leads to
+Uusi työtila, and everything inside the Code hosts card), host facts, and
+questions awaiting the maintainer's evaluation before implementation follows
+the chosen direction.
 
 ## Decisions
 
