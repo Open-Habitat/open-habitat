@@ -23,3 +23,7 @@ Maintainer request 8.12.: the multiplayer work so far (owner card, participant s
 ### 2026-12-09T03:20:27Z · @jari
 
 (via conductor) Jari 9.12.: the 8.12. rounds stepped back from the agreed design. What was agreed stands: configuration round 2 direction 3 Oma osio; starting round 3 direction 2 Ketä kutsut; the multiplayer button as a word (round 5 Sanana) on the renewed workspace header (C2a) on the workspace front page, where a multiplayer conversation starts. Continue the per-area rounds from there, one area each: (a) how multiplayer conversations look in the left rail; (b) the people-handling views: no extra 'Vain sinä / Kutsu' bar on top of the conversation, but people either in the header or as a chip, with menus from there for people and other configuration. Live-test findings feed those rounds.
+
+### 2026-12-09T03:27:38Z · @jari
+
+(via conductor) Jari 9.12.: order of the remaining multiplayer areas, one at a time with a discussion after each: 1 name (discussion, no prototype), 2 left rail, 3 people handling (header or chip, menus), 4 participant's view (rights vs turn, stop), 5 messages among several people (whom the agent answers, collapsing agent output, catch-up on joining), 6 addressing (@-mentions), 7 approvals per conversation, 8 presence and notifications, 9 screenshots, 10 removal and corner cases. The order may change as the work goes on; each round's report ends by asking what to prototype next.
