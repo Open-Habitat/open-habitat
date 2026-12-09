@@ -27,12 +27,16 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
+- Start experimental multiplayer from the workspace's Multiplayer button and invite people before sending the first message. Ordinary conversations can no longer be shared this way. Existing conversation shares and pending invitations end on upgrade; the owner's original conversation stays in place. Start a new multiplayer conversation to invite people again.
+- Experimental multiplayer uses the server's OpenAI model and quota. To enable it, configure a dedicated API key with `multiplayer.api_key_file`, an allowed model list with `multiplayer.models`, and a default with `multiplayer.default_model`. The gateway keeps the key and sends only stateless requests, without relying on conversation state at the provider. If the key or conversation's model is unavailable, multiplayer does not fall back to a personal key or subscription.
+- Multiplayer conversations stay out of the regular Pi resume list and do not support generated titles or recaps.
+- Before archiving a conversation with many completed workers, the check for retained work can finish sooner without skipping those workers.
 - A finished reply defaults to Running while the agent is waiting on verified background work that will wake it when it finishes. Without that wait, the normal default is Your turn; explicit choices and questions still take precedence.
 - In experimental multiplayer conversations, other participants' messages appear in left-aligned bubbles, distinct from your own messages.
 - In shared conversations, the agent is asked to keep replies to a few sentences unless someone asks for more detail, and to stay out of messages meant for someone else. Solo conversations are unchanged.
 - Connection dialogs for Apple, Atlassian, Google, IPRally, Microsoft and Trello get to the setup steps sooner. The warning for conversation links is shorter, and Outputs no longer shows a public-link count in navigation.
 - The project website's demos and preview images match its Day and Night themes. The project also has a preview image for links shared from GitHub.
-- The slash command list opens faster and keeps showing available commands while it refreshes. If the list takes too long to load, the running agent is no longer interrupted.
+- The slash command list opens faster and keeps showing available commands while it refreshes. When you return to a conversation that's still loaded, it reuses the list instead of fetching it again. If the list takes too long to load, the running agent is no longer interrupted.
 
 ### Fixed
 
@@ -42,6 +46,7 @@ it carries. To upgrade, deliver the successor release and change only
 - The first-login agent preferences conversation waits for the home page to open, so the sign-in redirect no longer interrupts it.
 - A failed worker no longer keeps asking for attention after its retained work is discarded. Its run remains in history.
 - A discarded unmerged worker disappears from the Workers panel and stops asking for attention even if the panel can only refresh part of the list.
+- Very large Taskfleet histories no longer make the Workers list or failed-worker alerts disappear or prevent workspace and worktree checks from reading the run history. The agent can still catch up on workers it took over from another conversation.
 - Offered views use the current theme while loading, so they no longer flash white in Night mode.
 - `agent browser click --text` matches labels with non-breaking spaces and can find controls inside open shadow roots.
 - The server browser card can appear even if new messages arrive while it loads, so the visit record and takeover controls no longer go missing in that case.
