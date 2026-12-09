@@ -10,4 +10,8 @@ The same fixture and probe, applied without product changes to `eda20f5b2` from 
 - Keep one synthetic streaming delta, and hold the first write until explicit release or cancellation instead of producing a delta every 100 ms and releasing after 30 seconds. The browser test still checks the exact configured title, working marks in both tabs, and `run_active: true` with missing native history after reload. There is no product change or test-server try-list item.
 - Self-review the regression assertions, fixture cancellation and final diff. The changes are confined to the synthetic lab; product sessions, contracts, daemon state and authorization are unchanged.
 
+## Verification
+
+After the companion setup patch landed, the revised case passed three Playwright repeats with one worker, 4× Chromium CPU throttle and up to 250 ms reply jitter. The focused web check passed all 2,476 tests. The browser check built and exercised the modified Go fixture; the focused Go runner does not accept `./test/browser-host` as a standalone package selection. No live installation was tested.
+
 Evidence: `/var/tmp/agent-keep/immediate-goal-title-under-load/`.
