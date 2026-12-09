@@ -27,3 +27,7 @@ Maintainer request 8.12.: the multiplayer work so far (owner card, participant s
 ### 2026-12-09T03:27:38Z · @jari
 
 (via conductor) Jari 9.12.: order of the remaining multiplayer areas, one at a time with a discussion after each: 1 name (discussion, no prototype), 2 left rail, 3 people handling (header or chip, menus), 4 participant's view (rights vs turn, stop), 5 messages among several people (whom the agent answers, collapsing agent output, catch-up on joining), 6 addressing (@-mentions), 7 approvals per conversation, 8 presence and notifications, 9 screenshots, 10 removal and corner cases. The order may change as the work goes on; each round's report ends by asking what to prototype next.
+
+### 2026-12-09T03:41:01Z · @jari
+
+(via conductor) Jari 9.12., step 1 name: the feature stays Moninpeli (English: Multiplayer). No rename.

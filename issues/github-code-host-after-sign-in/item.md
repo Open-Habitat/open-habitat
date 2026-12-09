@@ -8,7 +8,7 @@ provenance: other
 provenance_detail: Maintainer product decision
 source_ref: maintainer:local-sign-in/github-code-host-after-setup
 lane: unlaned
-preparation: pending
+preparation: ready
 ---
 
 # Connect GitHub as a code host after local sign-in
@@ -32,6 +32,10 @@ It did not qualify the Habitat connector for enablement.
 ### 2026-12-06T16:17:52Z · @jari
 
 (via conductor) Use the user's native GitHub sign-in from their own Unix account, independently of Habitat sign-in. GitHub and its organization/repository policies decide what that authorization permits. Habitat must not impose a separate repository allowlist, duplicate GitHub's authorization model, or require a GitHub App solely to restrict access to selected repositories. The repository picker selects what to work on, not what the GitHub authorization permits. Proceed with the native `gh` direction for preparation. Next: verify the supported runtime's connect, list, clone and disconnect path and that the credential stays within the owning Unix account. This is a direction decision, not a decision on all implementation details.
+
+### 2026-12-09T03:41:01Z · @jari
+
+(via conductor) Jari 9.12.: live acceptance is sufficient; basic behaviour of a standard tool such as gh (for example GitHub refusing a repository the account cannot see) is taken as given and not tested. Next action approved: the first slice, starting with a prototype round of the user-facing flow (Settings › Code hosts, connecting with the device code, choosing a repository, cloning into a workspace, disconnecting); implementation follows the chosen direction.
 
 ## Implementation checklist
 
