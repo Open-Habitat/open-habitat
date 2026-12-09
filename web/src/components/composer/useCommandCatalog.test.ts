@@ -1,7 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { CommandList } from "../../app/composerReads";
-import { COMMAND_CATALOG_TTL, useCommandCatalog } from "./useCommandCatalog";
+import {
+  COMMAND_CATALOG_TTL,
+  type RetainedCommandCatalog,
+  useCommandCatalog,
+} from "./useCommandCatalog";
 
 const inventory = (name: string): CommandList => ({
   answered_by: "helper",
@@ -53,6 +57,49 @@ it("warms before opening, keeps the old list during refresh, and replaces it on 
     await act(async () => reply.resolve(fresh));
     expect(result.current.catalog.list).toBe(fresh);
     unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("reuses a retained catalog on remount and refreshes it only when needed", async () => {
+  vi.useFakeTimers();
+  try {
+    const old = inventory("skill:old");
+    const fresh = inventory("skill:new");
+    const reply = deferred();
+    let cached: ReturnType<RetainedCommandCatalog["load"]>;
+    const retained: RetainedCommandCatalog = {
+      load: () => cached,
+      save: (list, freshUntil) => {
+        cached = { list, freshUntil };
+      },
+    };
+    const source = vi
+      .fn<Source>()
+      .mockResolvedValueOnce(old)
+      .mockReturnValueOnce(reply.promise);
+    const first = renderHook(() => useCommandCatalog(source, false, retained));
+    await act(async () => {});
+    first.unmount();
+    const warm = renderHook(() => useCommandCatalog(source, true, retained));
+    expect(warm.result.current.catalog.list).toBe(old);
+    expect(source).toHaveBeenCalledTimes(1);
+    warm.unmount();
+
+    await act(async () => vi.advanceTimersByTime(COMMAND_CATALOG_TTL));
+    const returned = renderHook(
+      (open) => useCommandCatalog(source, open, retained),
+      { initialProps: false },
+    );
+    expect(returned.result.current.catalog.list).toBe(old);
+    expect(source).toHaveBeenCalledTimes(1);
+    returned.rerender(true);
+    expect(returned.result.current.catalog.list).toBe(old);
+    expect(source).toHaveBeenCalledTimes(2);
+    await act(async () => reply.resolve(fresh));
+    expect(returned.result.current.catalog.list).toBe(fresh);
+    returned.unmount();
   } finally {
     vi.useRealTimers();
   }

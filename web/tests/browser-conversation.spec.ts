@@ -1683,11 +1683,29 @@ test("@browser-conversation warm controlled return reads neither status nor hist
   // Creation invalidates the native catalog asynchronously. Start a new page
   // from its current snapshot cursor before warming both retained controllers,
   // so those creation events cannot be mistaken for route-caused reads.
+  const catalogReady = (id: string) =>
+    page
+      .waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+            `/api/v1/conversations/${id.slice(3)}/commands` && response.ok(),
+      )
+      .then((response) => response.finished());
+  const firstId = new URL(firstURL).searchParams.get("conversation");
+  if (!firstId) throw new Error("missing first conversation");
   allStreams.length = 0;
+  const firstCatalog = catalogReady(firstId);
   await page.goto(firstURL);
   // The loading view's field is enabled before the conversation has made
   // its first reads; leaving then cuts them short and the return reads again.
   await readyConversation(page);
+  await firstCatalog;
+  // Joining the prefetch through the menu proves the catalog has been applied,
+  // not merely that the response arrived before we leave the first route.
+  const input = page.getByTestId("message-input");
+  await input.press("/");
+  await expect(page.getByTestId("composer-command-review")).toBeVisible();
+  await input.fill("");
   await page.getByTestId("workspace-ordinary-dir").last().click();
   // The second window's own first reads (its offers and start page; the
   // workspace list reads neither) can land after its field is enabled. They
@@ -1702,6 +1720,7 @@ test("@browser-conversation warm controlled return reads neither status nor hist
   const secondReads = Promise.all([
     mounted("/api/v1/file-offers", secondId.slice(3)),
     mounted("/api/v1/workspaces/start_page"),
+    catalogReady(secondId),
   ]);
   await page
     .getByRole("navigation")

@@ -1987,7 +1987,7 @@ function BrowserConversationContent({
       : undefined;
   const commandAgent = current?.agent_id ?? id;
   const sourcesKey = `${identity}|${commandAgent ?? ""}|${runWorkspace}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: one source per identity, conversation and workspace.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sourcesKey captures the identity, conversation and workspace.
   const composerReads = useMemo(
     () => ({
       commands: (signal: AbortSignal) =>
@@ -1997,6 +1997,21 @@ function BrowserConversationContent({
             : { workspaceId: runWorkspace },
           signal,
         ),
+      retainedCommands: commandAgent
+        ? {
+            load: () => store.retainedCommands(commandAgent, runWorkspace),
+            save: (
+              list: Awaited<ReturnType<typeof readCommands>>,
+              freshUntil: number,
+            ) =>
+              store.retainCommands(
+                commandAgent,
+                runWorkspace,
+                list,
+                freshUntil,
+              ),
+          }
+        : undefined,
       files: (query: string, signal: AbortSignal, rank?: "name") =>
         readFiles(runWorkspace, query, signal, rank),
       preview: (path: string, signal: AbortSignal) =>
@@ -2005,7 +2020,7 @@ function BrowserConversationContent({
         readFileTree(runWorkspace, folder, signal),
       workspaceName: workspace.display_name ?? workspace.name,
     }),
-    [sourcesKey],
+    [sourcesKey, store],
   );
   // A conversation that opens without another focus target gives the field
   // the focus, so the person can type at once: as it starts loading, or, if

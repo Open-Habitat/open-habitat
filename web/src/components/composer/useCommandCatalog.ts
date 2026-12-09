@@ -3,15 +3,23 @@ import type { CommandList } from "../../app/composerReads";
 
 export const COMMAND_CATALOG_TTL = 30_000;
 type Source = (signal: AbortSignal) => Promise<CommandList>;
+export type RetainedCommandCatalog = {
+  load: () => { list: CommandList; freshUntil: number } | undefined;
+  save: (list: CommandList, freshUntil: number) => void;
+};
 type Catalog = {
   state: "idle" | "loading" | "ready" | "failed";
   list?: CommandList;
 };
 const empty: Catalog = { state: "idle" };
 
-/** Warm just the mounted composer's catalog. Opening/closing the menu is
- * not a request lifetime boundary; changing the native source is. */
-export function useCommandCatalog(source: Source | undefined, open: boolean) {
+/** Prefetch a cold composer. A retained window can paint its last catalog
+ * on return without a read; a stale list is revalidated when needed. */
+export function useCommandCatalog(
+  source: Source | undefined,
+  open: boolean,
+  retained?: RetainedCommandCatalog,
+) {
   const [entry, setEntry] = useState<{ source: Source; catalog: Catalog }>();
   const reader = useRef<{ source: Source; read: () => Promise<CommandList> }>(
     undefined,
@@ -25,7 +33,8 @@ export function useCommandCatalog(source: Source | undefined, open: boolean) {
     if (!source) return;
     const controller = new AbortController();
     let pending: Promise<CommandList> | undefined;
-    let freshUntil = 0;
+    const cached = retained?.load();
+    let freshUntil = cached?.freshUntil ?? 0;
     let triedColdRetry = false;
     let retry: number | undefined;
     let catalog = empty;
@@ -42,6 +51,7 @@ export function useCommandCatalog(source: Source | undefined, open: boolean) {
         .then((list) => {
           if (!controller.signal.aborted) {
             freshUntil = Date.now() + COMMAND_CATALOG_TTL;
+            retained?.save(list, freshUntil);
             publish({ state: "ready", list });
           }
           return list;
@@ -63,7 +73,8 @@ export function useCommandCatalog(source: Source | undefined, open: boolean) {
       return pending;
     };
     reader.current = { source, read };
-    refresh();
+    if (cached) publish({ state: "ready", list: cached.list });
+    else refresh();
     document.addEventListener("visibilitychange", refresh);
     return () => {
       reader.current = undefined;
@@ -71,7 +82,7 @@ export function useCommandCatalog(source: Source | undefined, open: boolean) {
       window.clearTimeout(retry);
       controller.abort();
     };
-  }, [source, refresh]);
+  }, [source, refresh, retained]);
 
   useEffect(() => {
     if (!open || !source) return;

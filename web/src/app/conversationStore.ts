@@ -1,6 +1,10 @@
 import { useSyncExternalStore } from "react";
 import type { AgentNotice } from "../components/AgentNotice";
-import { readStartPage, type StartPage } from "./composerReads";
+import {
+  type CommandList,
+  readStartPage,
+  type StartPage,
+} from "./composerReads";
 import {
   applyTurnEvent,
   type ConversationEvent,
@@ -73,6 +77,11 @@ export type WindowView = Readonly<{
 type WindowRecord = {
   value: WindowView;
   startPage?: { read: Promise<StartPage | null>; abort: AbortController };
+  commandCatalog?: {
+    workspaceId: string;
+    list: CommandList;
+    freshUntil: number;
+  };
   used: number;
   loading: number | false;
   deferred: boolean; // cold controlled open waits for the status proof
@@ -423,6 +432,20 @@ export class ConversationStore {
     });
     record.startPage = { read, abort };
     return read;
+  }
+  retainedCommands(id: string, workspaceId: string) {
+    const cached = this.windows.get(id)?.commandCatalog;
+    return cached?.workspaceId === workspaceId ? cached : undefined;
+  }
+  retainCommands(
+    id: string,
+    workspaceId: string,
+    list: CommandList,
+    freshUntil: number,
+  ) {
+    const record = this.windows.get(id);
+    if (record && !this.disposed)
+      record.commandCatalog = { workspaceId, list, freshUntil };
   }
   readMetadata = (): Metadata => this.metadata;
   status = (id: string): Status | undefined => this.metadata.statuses.get(id);

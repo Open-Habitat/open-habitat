@@ -93,7 +93,10 @@ import {
   unwrapGoal,
 } from "./GoalChip";
 import { useRowFit } from "./rowFit";
-import { useCommandCatalog } from "./useCommandCatalog";
+import {
+  type RetainedCommandCatalog,
+  useCommandCatalog,
+} from "./useCommandCatalog";
 import "./composer.css";
 import { isImeKey } from "../ime";
 
@@ -136,6 +139,7 @@ export type BrowserAction = {
 /** What the field's lists read. The composer asks when a list opens. */
 export type ComposerSources = {
   commands: (signal: AbortSignal) => Promise<CommandList>;
+  retainedCommands?: RetainedCommandCatalog;
   /** rank "name": the in-field search's order, the file's own name first. */
   files: (
     query: string,
@@ -273,6 +277,7 @@ function useSources(sources: ComposerSources | undefined, open: Open | null) {
   const { catalog: commands, read: readCommandCatalog } = useCommandCatalog(
     sources?.commands,
     kind === "cmd",
+    sources?.retainedCommands,
   );
   const fileSource = sources?.files;
   useEffect(() => {
