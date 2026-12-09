@@ -8,6 +8,7 @@ priority: normal
 provenance: maintainer
 source_ref: research:snappy-actions-research/unit-b
 lane: unlaned
+preparation: pending
 ---
 
 # Prototype: archive and Undo feel immediate even while the helper check is pending
