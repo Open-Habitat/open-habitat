@@ -1,3 +1,185 @@
+# Kierros: viestit usean ihmisen kesken (9.12., vaihe 5, kierros 1)
+
+## Lyhyesti Jarille
+
+Aino (omistaja) pyysi agentilta ilmoittautumislomaketta, ja agentti teki
+pitkän työn. Sitten Ville ja Eero kirjoittivat 20 sekunnin välein. Kierros
+näyttää samassa langassa kolme asiaa: kenelle agentti vastaa ja miten
+vastaus kertoo sen, miten agentin pitkä työ pysyy ihmisten viestien
+rinnalla luettavana, ja mitä Maija näkee liittyessään pitkään
+keskusteluun. Vasemmalla osallistuja (Ville) ja oikealla omistaja (Aino)
+samalla hetkellä, työpöydällä ja 390 px puhelimessa, ja alla Maijan näkymä
+liittymisen hetkellä.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-09-moninpeli-viestit-1/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-09-moninpeli-viestit-1/offline.html`
+  (kopio: `/var/tmp/agent-keep/proto-multiplayer-views/viestit-1/offline.html`)
+- Kuvat: `/var/tmp/agent-keep/proto-multiplayer-views/viestit-1/`
+  (`check/` kierroksen tarkistus kaikista suunnista vaaleana ja tummana 1440
+  ja 390 px leveinä jokaisen vaiheen jälkeen, `frames/` jokainen kehys
+  täysikokoisena vaiheittain ja kehysten sisäinen kokeilu: koko vastaus auki,
+  lainauksen hyppy, historia auki, yhteenveto pienennettynä, Siirry alkuun,
+  Lähetä)
+
+Yläpalkin *Vaihe*: 1 Ville ja Eero kirjoittavat (agentti vastaa), 2 agentti
+vastasi (oletus), 3 Maija liittyi. Kehyksissä toimivat Näytä koko vastaus,
+lainauksen hyppy viestiin, yhteenvedon painikkeet ja Lähetä.
+
+Suositus: **1 Vuorotellen** kahdessa ensimmäisessä asiassa ja **2:n
+yhteenveto yläreunassa** liittyjälle.
+
+- *Kenelle*: vastaus viestiä kohti on aina oikein, ja oikeudet pysyvät
+  selvinä: jokainen vastaus ajetaan sen pyytäjän oikeuksilla. Yhteinen
+  vastaus on lukijalle mukavampi, mutta se toimii vain viesteille, joilla on
+  samat oikeudet (katso host-tiedot), joten agentti vastaisi välillä yhdessä
+  ja välillä erikseen. Sitä on vaikeampi ymmärtää kuin yhtä sääntöä.
+- *Tiivistäminen*: kakkosen tiivis lohko jättää eniten tilaa ihmisille, ja
+  sen voi yhdistää ykköseen: tiivis lohko pitkälle työlle ja viesti kohti
+  vastaukselle.
+- *Liittyjä*: yläreunan yhteenveto ei piilota mitään, ja tuotannossa on jo
+  sille paikka (tilannekatsaus on sticky virran yläreunassa).
+
+## Suunnat
+
+Akseli: **pitääkö agentti jokaisen viestin omana asianaan vai lukeeko se
+monen ihmisen keskustelun yhtenä**. Sama valinta näkyy kolmessa kohdassa.
+
+- **1 · Vuorotellen.**
+  - *Kenelle*: agentti vastaa viesti kerrallaan tulojärjestyksessä. Toinen
+    viesti odottaa merkinnällä "Jonossa · seuraavana" (vaiheen 4 merkintä),
+    joka poistuu, kun agentti alkaa vastata siihen.
+  - *Mistä näkee*: vastauksen yllä on hiljainen rivi "Pyytäjä: Ville" ja
+    yhden rivin lainaus viestistä ("Mitä muuta lomakkeessa…"). Lainaus vie
+    viestiin ja korostaa sen hetkeksi, koska vastaus ei usein ole viestin
+    vieressä. Omasta viestistä rivi on lihavoitu "Pyytäjä: sinä". Elävänä
+    "Agentti vastaa · Pyytäjä: Ville" (vaiheen 4 kierroksen 1 rivi).
+  - *Pitkä työ*: tuotannon vuoro sellaisenaan (työvaiheet suljettuina
+    riveinä, välivastaus näkyvissä), mutta pitkästä vastauksesta näkyy viisi
+    riviä häivytettynä ja **Näytä koko vastaus**.
+  - *Liittyjä*: yhteenveto on langan ensimmäinen kortti, ja aiempi historia
+    on sen alla kiinni: **Näytä aiempi historia (9 viestiä)**. Sen alla
+    näkyvät viimeisin keskustelu ja liittymisrivi.
+- **2 · Yhdessä.**
+  - *Kenelle*: agentti lukee samaan aikaan tulleet viestit yhdessä ja
+    vastaa kerran nimi kerrallaan ("**Ville:** … **Eero:** …").
+  - *Mistä näkee*: "Pyytäjät: Ville, Eero" vastauksen yllä, ei lainausta;
+    nimet ovat vastauksessa itsessään.
+  - *Pitkä työ*: koko agentin vuoro on yksi tiivis lohko: vastauksen
+    ensimmäinen kappale (agentti kirjoittaa tuloksen ensin), **Näytä koko
+    vastaus ja työ** ja yhteenvetorivi "1 välivastaus · 5 työkalua · 2 min
+    40 s". Avattuna se on tuotannon vuoro kokonaan.
+  - *Liittyjä*: yhteenveto pysyy näkymän yläreunassa tuotannon
+    tilannekatsauksen paikalla, ja koko historia on paikallaan sen alla.
+    Kortin voi pienentää yhdeksi riviksi, ja ↑ vie keskustelun alkuun.
+- **Rinnakkain.** Molemmat suunnat puhelimessa, osallistuja ja liittyjä.
+
+Yhteistä molemmille:
+
+- **Yhteenveto liittyjälle** on tuotannon tilannekatsauksen kortti (sama
+  `Surface`, samat luokat): otsikko "Mitä tähän mennessä", merkki **Mallin
+  kirjoittama**, "13 viestistä, kun liityit 14.20 · Vain sinä näet tämän",
+  kaksi lausetta tilanteesta ja **Auki**-rivi (tilannekatsauksen
+  Seuraavaksi-rivin paikalla). Muut näkevät vain tuotannon liittymisrivin.
+- Vastaukset ovat samat sanat kummassakin suunnassa; vain jako eroaa.
+  Villen kysymykseen agentti vastaa tekstillä ja sanoo, että lomakkeen
+  muuttaminen tarvitsee työkaluja ja Aino päättää (vaiheen 4 sääntö).
+- Ennallaan: rail, ihmisten siru Merkki rivin viimeisenä ja sen valikko,
+  omat viestit oikealla ja muiden vasemmalla nimen ja nimikirjainten kanssa.
+
+## Host-tiedot: mitä on nyt ja mitä tuotanto tarvitsisi
+
+On nyt:
+
+- Agentti saa osallistujien viestit yksi kerrallaan omina vuoroinaan.
+  Agentin ollessa varattu osallistujan viesti odottaa kirjoittajallaan
+  (`ah-mp-held`) eikä näy muille. Vuoron moodi valitaan viestin lähettäjän
+  oikeuksista (`turn_modes`).
+- Vastauksessa ei ole tietoa siitä, kenen viestiin se vastaa; historia on
+  järjestys, ei pari.
+- `AgentTurn` sulkee työvaiheet riveiksi ("1 ajatus · 2 työkalua · 40 s"),
+  mutta välivastaukset ja loppuvastaus näkyvät kokonaan.
+- Tilannekatsaus (`RecapCard`) on mallin kirjoittama yhteenveto omistajan
+  keskustelusta: sticky virran yläreunassa, daemon kirjoittaa sen
+  hiljaisuuden jälkeen omistajan mallilla. Osallistujalla sitä ei ole.
+
+Tuotanto tarvitsisi:
+
+- **Vastauksen pyytäjä** historiaan: vuoron aloittaneet viestit (subject ja
+  entry) vastausta kohti, molempien tilaan. Suunta 1 tarvitsee yhden, suunta
+  2 useita. Daemon tietää sen jo vuoroa aloittaessaan.
+- **Jono, joka näkyy kaikille** (vaiheen 4 kierroksen 2 tarve): viesti
+  menee keskusteluun heti ja agentin jonoon, ja "Jonossa · seuraavana"
+  luetaan jonon tilasta.
+- **Suunta 2: viestien yhdistäminen vuoroksi** daemonissa: lyhyt
+  odotusikkuna ja sääntö siitä, mitkä viestit saa yhdistää. **Vain samat
+  oikeudet**: omistajan työkaluvuoroon ei voi ottaa osallistujan viestiä,
+  koska silloin osallistujan sanat ohjaisivat omistajan työkaluja ohi
+  vaiheen 4 pysähdyksen. Tämä ei muuta oikeuksia, mutta suunta 2 on
+  daemonissa ykköstä vaativampi.
+- **Leikkaus** (suunta 1) on pelkkää näkymää. **Tiivis lohko** (suunta 2)
+  tarvitsee agentilta tuloksen ensimmäiseksi kappaleeksi: moninpelin
+  järjestelmäohjeeseen lause "aloita vastaus tuloksella yhdellä
+  lauseella". Ilman sitä ensimmäinen kappale voi olla "Selvä, katson…".
+- **Liittyjän yhteenveto**: daemon kirjoittaa sen liittyessä
+  palvelimen moninpelimallilla (ei omistajan mallilla eikä kiintiöllä,
+  7.12. päätös) ja antaa sen vain liittyjälle. Tilannekatsauksen nykyinen
+  koneisto (malli, kirjoitus, epäonnistumisen syyt) käy pohjaksi, mutta
+  kohde on eri henkilö. Yhteenveto ei saa sisältää mitään, mitä liittyjä ei
+  näkisi historiasta itse: se tehdään vain jaetusta historiasta, ei
+  omistajan muista keskusteluista tai tiedostoista.
+- **Suunta 1: historian taitto** liittyjälle on näkymän tila (kuinka monta
+  viestiä taitetaan). **Suunta 2:n sticky-kortti** käyttää tuotannon
+  paikkaa sellaisenaan.
+
+## Myöhemmin tarkistettavat päätökset
+
+- **Pyytäjä-rivi on jokaisessa agentin vastauksessa moninpelissä**, myös
+  kun vastaus on heti viestin perässä. Vaihtoehto: vain kun välissä on muita
+  viestejä. Valittiin aina, koska sääntö on ennustettava ja lukija ei joudu
+  päättelemään, kenelle vastaus on.
+- **Lainaus vain suunnassa 1.** Suunnan 2 vastaus nimeää ihmiset itse, ja
+  kahden lainauksen rivi olisi raskas puhelimessa.
+- **Viisi riviä** leikatun vastauksen korkeudeksi. Vaihtoehto: kolme riviä
+  tai ensimmäinen kappale. Viidellä rivillä näkyy yleensä tulos ja
+  ensimmäinen kohta.
+- **Leikkaus ja tiivistys koskevat vain pitkiä vastauksia ja vuoroja.**
+  Lyhyt tekstivastaus näkyy kokonaan kummassakin suunnassa.
+- **Tiivis lohko ilman mallin kirjoittamaa tiivistelmää**: näkyvä teksti on
+  agentin omaa vastausta. Vaihtoehto: erillinen mallin tiivistelmä
+  vastauksesta, joka maksaisi mallikutsun joka vastauksesta ja voisi sanoa
+  eri asiaa kuin agentti.
+- **Yhteenveto vain liittyjälle, kerran liittyessä.** Vaihtoehto:
+  kenelle tahansa, joka palaa pitkän tauon jälkeen (tilannekatsauksen
+  tapaan). Se kuuluu kierrokseen 8 (läsnäolo ja ilmoitukset).
+- **Yhteenvedon Auki-rivi** tilannekatsauksen Seuraavaksi-rivin paikalla:
+  liittyjälle avoimet asiat ovat hyödyllisempiä kuin agentin seuraava
+  askel.
+- **Suunnassa 2 yhdistetään vain viestit, jotka tulivat ennen kuin agentti
+  aloitti.** Vastauksen aikana tullut kolmas viesti menee jonoon kuten
+  suunnassa 1. Tätä ei piirretty.
+
+## Kysymyksiä Jarille
+
+1. Kenelle agentti vastaa: viesti kerrallaan (1, suositus) vai yhdessä
+   nimi kerrallaan (2)? Yhteinen vastaus toimisi vain samoilla oikeuksilla.
+2. Pitkä agentin työ: leikattu vastaus ja tuotannon työvaiheet (1), vai yksi
+   tiivis lohko (2)? Tiiviin lohkon voi ottaa myös suuntaan 1.
+3. Liittyjän yhteenveto: historia kiinni yhteenvedon alla (1) vai yhteenveto
+   yläreunassa ja historia paikallaan (2, suositus)?
+4. Saako agentti kirjoittaa liittyjälle yhteenvedon palvelimen
+   moninpelimallilla automaattisesti, vai pyytääkö liittyjä sen itse?
+
+## Mitä seuraavaksi
+
+Ehdotus: sovitun järjestyksen **6, osoittaminen (@-maininnat)**: viesti
+ihmiselle, jota agentti ei ota tehtäväkseen, ja maininta agentille. Tämän
+kierroksen Pyytäjä-rivi on sen lähtökohta: maininta kertoo etukäteen sen,
+minkä Pyytäjä-rivi kertoo jälkikäteen. Jos valitset kysymyksessä 1 suunnan 2,
+osoittaminen ratkaisee myös, mitkä viestit agentti yhdistää.
+
+---
+
 # Kierros: agentti pysähtyy osallistujan pyyntöön (9.12., vaihe 4, kierros 2)
 
 ## Lyhyesti Jarille
