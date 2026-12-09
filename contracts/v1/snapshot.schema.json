@@ -173,6 +173,13 @@
             }
           }
         },
+        "github_code_host": {
+          "description": "GitHub as a code host for a local sign-in, independent of Habitat identity. Absent where this connector is not offered.",
+          "oneOf": [
+            {"type": "object", "additionalProperties": false, "required": ["state"], "properties": {"state": {"enum": ["disconnected", "unavailable"]}}},
+            {"type": "object", "additionalProperties": false, "required": ["state", "login"], "properties": {"state": {"enum": ["existing", "connected"]}, "login": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"}}}
+          ]
+        },
         "native_github": {
           "type": "object",
           "additionalProperties": false,

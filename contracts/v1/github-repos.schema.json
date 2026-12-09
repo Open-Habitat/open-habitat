@@ -13,10 +13,12 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "github_connection": {"description": "Opaque generation of the local sign-in's selected GitHub account and native state. Echo it when starting or restarting a clone; it does not grant access. Absent for GitHub sign-in.", "type": "string", "pattern": "^[0-9a-f]{64}$"},
     "repository": {
       "type": "object", "required": ["full_name", "private", "description", "html_url", "pushed_at", "size_kib", "default_branch", "owner_type"],
       "properties": {
         "full_name": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$"},
+        "github_connection": {"$ref": "#/$defs/github_connection"},
         "private": {"type": "boolean"},
         "description": {"type": "string", "maxLength": 500},
         "html_url": {"type": "string", "pattern": "^https://github\\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$"},

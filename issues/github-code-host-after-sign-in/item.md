@@ -118,3 +118,9 @@ GitHub permission decisions, storage under the mapped UID and denial from a
 second UID, list/clone, and local logout without remote revocation or loss of the
 Habitat session. Qualify supported keyring and credential lifecycle behavior;
 requalify logout semantics when the pinned package changes.
+
+## Comments
+
+### 2026-12-09T04:09:37Z · @implementation-worker
+
+Same-UID terminal mutations are handled best effort: refuse ambiguity at preflight, abort detectable changes, and do not roll back an unowned login. The packaged CLI does not offer an atomic preflight-state comparison. The unfinished implementation checkpoint and remaining checks are recorded in result.md.

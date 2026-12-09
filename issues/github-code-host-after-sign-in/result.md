@@ -1,5 +1,27 @@
 # GitHub after local sign-in: prototype result
 
+## Implementation checkpoint (not enabled)
+
+The contract draft and generated clients cover local code-host state, GitHub
+login attempt views and repository-selection generations. The unwired native
+runner recognizes the pinned CLI's device prompt and forwards only the code
+for the fixed GitHub verification address. Focused contract and nativegh checks
+passed, including a fake CLI check. The session-owned relay, state and storage
+checks, repository/clone wiring, fresh disconnect, Settings dialog, browser
+specs, critical review and live connector verification remain open.
+
+### Decisions for later review
+
+- **Same-UID terminal changes are best effort.** The conductor approved refusing
+  ambiguous state at preflight, aborting detectable changes and not rolling
+  back credentials whose ownership is uncertain. An atomic alternative would
+  require a different write contract: the pinned CLI writes shared native
+  state after the device poll, without comparing it to the preflight state.
+- **The verification URI is fixed.** Rather than forwarding a URL parsed from
+  CLI output, accept a recognized device prompt only if the CLI prints the
+  exact GitHub URL. A different destination is a generic failure; no callback
+  URL is relayed.
+
 ## Kierros 1: yhdistäminen, repon valinta ja katkaisu
 
 **Lyhyesti:** demo näyttää polun Asetukset › Koodipalvelut -sivulta, kun

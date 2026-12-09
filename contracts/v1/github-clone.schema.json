@@ -22,7 +22,7 @@
     "request": {
       "oneOf": [
         {"type": "object", "additionalProperties": false, "required": ["action", "full_name", "mode"],
-         "properties": {"action": {"enum": ["start", "restart"], "description": "start requires an absent destination. restart first removes the interrupted clone of full_name, then starts again."}, "full_name": {"$ref": "#/$defs/fullName"}, "mode": {"$ref": "#/$defs/mode"}}},
+         "properties": {"action": {"enum": ["start", "restart"], "description": "start requires an absent destination. restart first removes the interrupted clone of full_name, then starts again."}, "full_name": {"$ref": "#/$defs/fullName"}, "mode": {"$ref": "#/$defs/mode"}, "github_connection": {"$ref": "github-repos.schema.json#/$defs/github_connection"}}},
         {"type": "object", "additionalProperties": false, "required": ["action", "source", "connection_id", "repository_id", "mode"],
          "properties": {"action": {"enum": ["start", "restart"], "description": "Starts a clone of one repository of a Gitea connection, which the daemon looks up again by its id with that connection's own token. Only a full clone. restart first removes the interrupted clone of exactly that repository's address."}, "source": {"const": "gitea"}, "connection_id": {"$ref": "integrations.schema.json#/$defs/gitea_connection_id"}, "repository_id": {"$ref": "#/$defs/giteaRepositoryId"}, "mode": {"const": "full"}}},
         {"type": "object", "additionalProperties": false, "required": ["action", "source", "full_name"],

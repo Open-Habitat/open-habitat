@@ -3,6 +3,9 @@
   "$id": "https://open-habitat.invalid/contracts/v1/integration-login-control.schema.json",
   "title": "Start (POST), answer (PUT) or cancel (DELETE) a relayed integration login",
   "oneOf": [
+    {"type": "object", "additionalProperties": false, "required": ["action", "provider"], "description": "Explicit consent to use the mapped Unix user's native GitHub CLI login. Starts a device attempt or adopts a sole existing login after checking it.", "properties": {
+      "action": {"const": "start"}, "provider": {"const": "github"}
+    }},
     {"type": "object", "additionalProperties": false, "required": ["action", "provider"], "properties": {
       "action": {"const": "start"},
       "provider": {"$ref": "integrations.schema.json#/$defs/provider_id"},
