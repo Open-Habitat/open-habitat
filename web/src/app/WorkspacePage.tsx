@@ -41,9 +41,9 @@ import {
 } from "./conversationStore";
 import type { PendingPhase } from "./mutations";
 import { type Choice, PiModelSelector } from "./PiModelSelector";
+import { StartMultiplayer } from "./StartMultiplayer";
 import { settingsHref } from "./settingsRoute";
 import type { Workspace } from "./snapshot";
-import { StartMultiplayer } from "./StartMultiplayer";
 import type { HostChange } from "./store";
 import { type DeletionOutcome, WorkspaceDeletion } from "./WorkspaceDeletion";
 import { WorkspaceGitHub } from "./WorkspaceGitHub";
