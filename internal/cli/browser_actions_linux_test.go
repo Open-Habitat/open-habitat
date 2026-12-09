@@ -232,6 +232,14 @@ func TestBrowserActionsNative(t *testing.T) {
 			</script><style>button,span{display:inline-block;min-width:40px;min-height:20px}</style>`)
 		case "/text-click":
 			io.WriteString(w, textClickFixture)
+		case "/scroll-layout":
+			io.WriteString(w, `<!doctype html><style>html { overflow-anchor:none }</style>
+			<div id="spacer" style="height:1800px"></div>
+			<button id="target" onclick="window.clickedAt=event.clientY">Continue</button>
+			<div style="height:1800px"></div>
+			<script>addEventListener('scroll', () => {
+			  document.querySelector('#spacer').style.height='1920px';
+			}, {once:true});</script>`)
 		case "/upload", "/upload-frame", "/upload-churn", "/got":
 			uploadFixture.ServeHTTP(w, r)
 		case "/frames", "/frames-booking", "/frames-leaf", "/frames-local", "/frames-shadow":
@@ -597,6 +605,21 @@ func TestBrowserActionsNative(t *testing.T) {
 	}
 	if got := run(browserAction{verb: "eval", tab: tab, value: "window.coveredClicks"}); got["value"] != float64(0) {
 		t.Fatalf("refused click reached the page: %v", got)
+	}
+	for i, click := range []browserAction{
+		{verb: "click", tab: tab, selector: "#target"},
+		{verb: "click", tab: tab, text: "Continue"},
+	} {
+		run(browserAction{verb: "goto", tab: tab, value: fmt.Sprintf("%s/scroll-layout?case=%d", server.URL, i)})
+		run(click)
+		got := run(browserAction{verb: "eval", tab: tab, value: `(() => {
+			const r = document.querySelector('#target').getBoundingClientRect();
+			return document.querySelector('#spacer').offsetHeight === 1920 &&
+			  Math.abs(window.clickedAt - (r.top + r.height / 2)) <= 1;
+		})()`})
+		if got["value"] != true {
+			t.Fatalf("click did not reach the centre after the layout update (selector %q, text %q)", click.selector, click.text)
+		}
 	}
 	run(browserAction{verb: "goto", tab: tab, value: server.URL + "/text-click"})
 	testBrowserTextClicks(t, st, tab, run)

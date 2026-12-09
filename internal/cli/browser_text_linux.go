@@ -109,11 +109,7 @@ func (c *browserCDP) textClickPoint(a browserAction) (point json.RawMessage, err
 		b, _ := json.Marshal(rows)
 		return nil, browserActionRefused(fmt.Sprintf("--text %q matched %d visible enabled controls; nothing was clicked; candidates (text, accessible name, role, locator; first 20 of %d): %s; use --within dialog or --selector to disambiguate", a.text, len(matches), total, b))
 	}
-	settle := ""
-	if a.frame != "" {
-		settle = `const e=this;` + frameScrolled
-	}
-	return c.elementValue(matches[0].objectID, `async function(){`+settle+`return (()=>{`+textClickHelpers+`const e=this, root=scope(`+string(within)+`);if(!e.isConnected || !root || !inScope(root,e) || !eligible(e))return {refused:'text_target_changed'};`+clickPointExpression+`;}`)
+	return c.elementValue(matches[0].objectID, `async function(){const e=this;`+clickScrolled+`return (()=>{`+textClickHelpers+`const root=scope(`+string(within)+`);if(!e.isConnected || !root || !inScope(root,e) || !eligible(e))return {refused:'text_target_changed'};`+clickPointExpression+`;}`)
 }
 
 func truncateBrowserLabel(s string) string {

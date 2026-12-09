@@ -2,7 +2,7 @@
 created: 2026-12-04
 updated: 2026-12-09
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m9029qqm6y563n7wpxekzbsa/review-finding:click-validates-before-scroll-effects
@@ -18,6 +18,7 @@ review_severity: should-fix
 review_target: browser-cli-frame-target change (internal/cli browser frames/--frame)
 lane: unlaned
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Browser click: the guard measures before scroll-triggered layout changes, so the press can hit another element

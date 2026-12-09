@@ -469,14 +469,10 @@ func runBrowserAction(c *browserCDP, a browserAction, downloads string) (any, er
 				}
 				sel, _ := json.Marshal(a.selector)
 				expr = `(()=>{let es;try{es=document.querySelectorAll(` + string(sel) + `)}catch{return {refused:'invalid_selector'}};if(es.length!==1)return {refused:'selector_must_match_one',count:es.length};const e=es[0];if(e.disabled)return {refused:'disabled'};`
-				if a.verb == "click" && a.frame != "" {
-					// Inside a frame the guard runs after the scroll has
-					// been presented, so what the scroll set off (a sticky
-					// bar, a lazy block) is in place when it hit-tests.
-					expr = "(async" + strings.TrimPrefix(expr, "(") + frameScrolled
-				}
 				if a.verb == "click" {
-					expr += clickPointExpression
+					expr = "(async" + strings.TrimPrefix(expr, "(") + clickScrolled +
+						`es=document.querySelectorAll(` + string(sel) + `);if(es.length!==1 || es[0]!==e)return {refused:'selector_target_changed',count:es.length};if(e.disabled)return {refused:'disabled',count:1};` +
+						clickPointExpression
 				} else {
 					val, _ := json.Marshal(a.value)
 					expr += `
@@ -670,14 +666,13 @@ func (c *browserCDP) replaceBrowserSelection(text string) error {
 const browserViewportDimensions = `const viewportElement=(document.compatMode==='BackCompat'&&document.body)||document.documentElement;
 const vw=viewportElement.clientWidth||innerWidth, vh=viewportElement.clientHeight||innerHeight;`
 
-// clickPointExpression finishes the selector guard for click: it scrolls the
-// element into view and returns the visible centre that a real pointer click
-// will hit. Widgets that select on pointerdown or mousedown (ARIA listbox
-// options in React selects, for example) ignore a synthetic element.click(),
+// clickPointExpression measures the visible centre after clickScrolled, and
+// checks that a real pointer press at that point would reach the target.
+// Widgets that select on pointerdown or mousedown (ARIA listbox options in
+// React selects, for example) ignore a synthetic element.click(),
 // so the click itself goes through Input.dispatchMouseEvent. Hit-testing here
 // refuses before anything is sent when another element would receive the press.
 const clickPointExpression = `
-e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
 if(e.checkVisibility && !e.checkVisibility({visibilityProperty:true}))return {refused:'not_visible',count:1};
 ` + browserViewportDimensions + `
 let x, y;
@@ -726,6 +721,6 @@ func (c *browserCDP) pointerClick(x, y float64) error {
 	return nil
 }
 
-// frameScrolled scrolls the element into view and waits for the frame to be
-// presented before the click guard measures it.
-const frameScrolled = `e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});` + framePresented
+// clickScrolled allows scroll-triggered layout effects to run before hit
+// testing. Do not scroll again after this wait and before measuring.
+const clickScrolled = `e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});` + framePresented
