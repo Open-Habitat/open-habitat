@@ -1,6 +1,6 @@
 ---
 created: 2026-12-07
-updated: 2026-12-08
+updated: 2026-12-09
 type: feature
 status: open
 priority: normal
@@ -41,6 +41,17 @@ The maintainer wants a general-level prototype of this direction; the layout que
 Round 1 decision: the mail view is a panel beside an ordinary conversation (direction 1, Paneeli). The conversation is where the agent is steered.
 
 Inside the panel, the way mail is gone through is the next open axis: the queue (one card at a time) and the per-draft Draftmux-style editing from directions 2 and 3 are candidate modes within the panel, not alternatives to it. Round 2 compares those modes with the panel fixed.
+
+### 2026-12-09T03:37:03Z · @maintainer
+
+Round 2 decision: the panel has two views, not one mode chosen from list / queue / draft desk.
+
+1. A message list. It is adaptive: its content is whatever set of messages the person and the agent are currently looking at. Examples: the results of a search the person asked the agent to run on their mail, or the unhandled messages that arrived in the inbox in roughly the last 12 hours. Messages can be looked at here, but it is not the editing view.
+2. A draft view for one message. It is only for working on the reply to that message; there is no browsing of other messages in it.
+
+The panel is driven by the agent as well as the person, so the agent's work is visible and can be followed: when the agent starts going through messages it opens the panel with the relevant list, and its acts show up live (for example, a message it archives disappears from the list).
+
+Round 3 prototypes this two-view panel with the agent driving it.
 
 ## Comments
 
