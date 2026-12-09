@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
 )
 
@@ -123,27 +124,73 @@ func multiplayerHTTPClient() *http.Client {
 	}}
 }
 
+// Bound connections before net/http allocates per-connection state, and
+// release the slot when the server closes the connection.
+type multiplayerListener struct {
+	*net.UnixListener
+	slots chan struct{}
+}
+
+type multiplayerConn struct {
+	*net.UnixConn
+	slots chan struct{}
+	once  sync.Once
+}
+
+func (l *multiplayerListener) Accept() (net.Conn, error) {
+	for {
+		conn, err := l.AcceptUnix()
+		if err != nil {
+			return nil, err
+		}
+		select {
+		case l.slots <- struct{}{}:
+			return &multiplayerConn{UnixConn: conn, slots: l.slots}, nil
+		default:
+			_ = conn.Close()
+		}
+	}
+}
+
+func (c *multiplayerConn) Close() error {
+	err := c.UnixConn.Close()
+	c.once.Do(func() { <-c.slots })
+	return err
+}
+
 // ServeMultiplayerInference serves only a caller-authenticated Unix listener.
 // The listener's connection context supplies the admitted kernel peer, not an
 // HTTP header, host name or any part of the upstream payload.
 func (p MultiplayerInference) ServeMultiplayerInference(ctx context.Context, ln *net.UnixListener, admit func(context.Context, *net.UnixConn) bool) error {
 	type peerKey struct{}
+	checks := make(chan struct{}, 4)
 	srv := &http.Server{
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 6 * time.Minute, IdleTimeout: 10 * time.Second, MaxHeaderBytes: 8 << 10,
 		ConnContext: func(ctx context.Context, conn net.Conn) context.Context {
-			if unix, ok := conn.(*net.UnixConn); ok {
-				return context.WithValue(ctx, peerKey{}, unix)
+			if peer, ok := conn.(*multiplayerConn); ok {
+				return context.WithValue(ctx, peerKey{}, peer.UnixConn)
 			}
 			return ctx
 		},
 		Handler: p.inferenceHandler(func(r *http.Request) bool {
 			peer, _ := r.Context().Value(peerKey{}).(*net.UnixConn)
-			return peer != nil && admit(r.Context(), peer)
+			if peer == nil {
+				return false
+			}
+			// Admission itself calls the broker: do not let contention on
+			// the inference socket consume unbounded broker concurrency.
+			select {
+			case checks <- struct{}{}:
+				defer func() { <-checks }()
+				return admit(r.Context(), peer)
+			default:
+				return false
+			}
 		}, multiplayerHTTPClient(), multiplayerUpstream),
 	}
 	stop := context.AfterFunc(ctx, func() { _ = srv.Close() })
 	defer stop()
-	err := srv.Serve(ln)
+	err := srv.Serve(&multiplayerListener{UnixListener: ln, slots: make(chan struct{}, 64)})
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}

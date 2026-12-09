@@ -155,6 +155,13 @@ func prepareMultiplayerPi(processDir, home, cwd, model string) ([]string, []stri
 	}
 	models, err := json.Marshal(map[string]any{"providers": map[string]any{"openai": map[string]any{
 		"baseUrl": "https://multiplayer.invalid/v1", "apiKey": "multiplayer-proxy", "api": "openai-responses",
+		// Use Pi's top-level function declarations and reasoning settings even
+		// for models that support adding tools or updating effort mid-transcript.
+		// The holder deliberately does not admit those transcript item types.
+		"modelOverrides": map[string]any{model: map[string]any{"compat": map[string]bool{
+			"supportsAdditionalTools": false, "supportsMidConvoEffort": false,
+			"supportsToolSearch": false, "supportsOpenAIGrammarTools": false,
+		}}},
 	}}})
 	if err != nil {
 		return nil, nil, err

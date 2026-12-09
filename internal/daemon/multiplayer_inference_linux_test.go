@@ -3,12 +3,16 @@
 package daemon
 
 import (
+	"context"
+	"encoding/json"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/transport"
@@ -33,6 +37,70 @@ func TestExplicitMultiplayerStartRefusesWithoutServerPolicy(t *testing.T) {
 		c.create(w, r)
 		if w.Code != tc.code || !strings.Contains(w.Body.String(), `"code":"`+tc.want+`"`) || len(c.sessions) != 0 {
 			t.Fatalf("unexpected start result: %d %s", w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestMultiplayerPiUsesTopLevelToolsAndReasoning(t *testing.T) {
+	home := t.TempDir()
+	boot := t.TempDir()
+	const model = "gpt-6-astra"
+	ext, args, err := prepareMultiplayerPi(boot, home, home, model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Observe the actual locked Pi request before it reaches the transport.
+	// The replacement never performs network I/O or runs a tool.
+	const capture = `import {writeFileSync} from 'node:fs';
+export default function () {
+  globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    writeFileSync(process.env.CAPTURE, await request.text());
+    return new Response('synthetic stop', {status: 400});
+  };
+}`
+	if err := os.Chmod(ext[1], 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ext[1], []byte(capture), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cli, err := filepath.Abs("pi-device-test/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	path := filepath.Join(boot, "request.json")
+	argv := append(append(append([]string{cli}, ext...), args...), "--no-session", "--thinking", "low", "--print", "synthetic prompt")
+	cmd := exec.CommandContext(ctx, nativeNodePath(t), argv...)
+	cmd.Dir = home
+	cmd.Env = []string{"HOME=" + home, "PI_CODING_AGENT_DIR=" + boot, "PI_OFFLINE=1", "CAPTURE=" + path, "PATH=/usr/bin:/bin"}
+	out, runErr := cmd.CombinedOutput()
+	wire, err := os.ReadFile(path)
+	if err != nil || ctx.Err() != nil {
+		t.Fatalf("Pi emitted no request: %v %v %s", err, runErr, out)
+	}
+	var request struct {
+		Model     string
+		Tools     []struct{ Type string }
+		Input     []struct{ Type string }
+		Reasoning struct{ Effort string }
+	}
+	if err := json.Unmarshal(wire, &request); err != nil {
+		t.Fatal(err)
+	}
+	if request.Model != model || len(request.Tools) == 0 || request.Reasoning.Effort != "low" {
+		t.Fatalf("Pi did not emit top-level tools and effort: %s", wire)
+	}
+	for _, tool := range request.Tools {
+		if tool.Type != "function" {
+			t.Fatalf("Pi emitted a non-function tool: %s", tool.Type)
+		}
+	}
+	for _, item := range request.Input {
+		if item.Type == "additional_tools" || item.Type == "configuration_update" {
+			t.Fatalf("Pi used an unsupported item: %s", item.Type)
 		}
 	}
 }

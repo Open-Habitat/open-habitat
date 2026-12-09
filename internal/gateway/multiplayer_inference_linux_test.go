@@ -4,11 +4,45 @@ package gateway
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestMultiplayerListenerReleasesConnectionSlotOnce(t *testing.T) {
+	addr := &net.UnixAddr{Name: filepath.Join(t.TempDir(), "inference.sock"), Net: "unix"}
+	ln, err := net.ListenUnix("unix", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	listener := &multiplayerListener{UnixListener: ln, slots: make(chan struct{}, 1)}
+	for range 2 {
+		client, err := net.DialUnix("unix", nil, addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		server, err := listener.Accept()
+		if err != nil {
+			client.Close()
+			t.Fatal(err)
+		}
+		if len(listener.slots) != 1 {
+			t.Fatal("accepted connection did not take a slot")
+		}
+		if err := server.Close(); err != nil {
+			t.Fatal(err)
+		}
+		_ = server.Close()
+		_ = client.Close()
+		if len(listener.slots) != 0 {
+			t.Fatal("closing a connection did not release its slot")
+		}
+	}
+}
 
 func TestMultiplayerInferenceUsesOnlyHolderCredential(t *testing.T) {
 	const key = "synthetic-site-key"
