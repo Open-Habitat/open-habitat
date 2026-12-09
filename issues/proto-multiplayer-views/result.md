@@ -1,3 +1,171 @@
+# Kierros: agentti pysähtyy osallistujan pyyntöön (9.12., vaihe 4, kierros 2)
+
+## Lyhyesti Jarille
+
+Kun osallistujan (Ville) pyyntö tarvitsee työkaluja, agentti sanoo yhdellä
+tai kahdella lauseella, mitä se tekisi, ja pysähtyy siihen. Odottava pyyntö on
+keskustelun nykyinen tila keskustelun lopussa kentän yllä, kunnes omistaja
+(Aino) päättää. Omistajalla on siinä Salli kaikki / Hyväksy yksitellen / Älä
+salli. Osallistujalla on siinä tieto, että pyyntö odottaa omistajaa, ja mitä
+hän voi tehdä sillä välin: kirjoittaa lisää tai perua pyynnön. Vasemmalla on
+osallistujan ja oikealla omistajan näkymä samalla hetkellä, työpöydällä ja
+390 px puhelimessa. Puhelinriville on lisätty kolmanneksi osallistuja, joka on
+vierittänyt ylös, koska siinä suunnat eroavat eniten.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-09-moninpeli-osallistuja-2/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-09-moninpeli-osallistuja-2/offline.html`
+  (kopio: `/var/tmp/agent-keep/proto-multiplayer-views/osallistuja-2/offline.html`)
+- Kuvat: `/var/tmp/agent-keep/proto-multiplayer-views/osallistuja-2/`
+  (`check/` kierroksen tarkistus kaikista suunnista vaaleana ja tummana 1440
+  ja 390 px leveinä jokaisen vaiheen jälkeen, `interact-v1/2-*.png`
+  kehysten sisäinen kokeilu: viesti jonoon, Salli kaikki, Peru pyyntö)
+
+Yläpalkin *Vaihe*: 1 Ville kirjoittaa, 2 agentti pysähtyi, 3 muut kirjoittavat
+odottaessa (oletus, jossa erot näkyvät), 4 Aino salli / Aino ei sallinut /
+Ville perui, 5 myöhemmin. Kehysten painikkeet toimivat ja liikuttavat
+molempia näkymiä: Ainon päätöspainikkeet, Villen Peru pyyntö ja kummankin
+Lähetä. Odotuksen aikana lähetetty viesti menee molemmissa näkymissä jonoon.
+
+Suositus: **2 · Kentässä**. Pysähdys on keskustelun tila eikä viesti, ja
+kentän luona se on aina näkyvissä: myös osallistujalle, joka lukee ylempää,
+ja omistajalle, joka avaa keskustelun kesken. Työpöydällä se vie yhden rivin,
+joten lanka säilyttää tilansa. Suunta 1 on lähempänä nykyistä tuotantoa,
+jossa odotuskortti on langassa, ja näyttää lopussa samalta, mutta ylös
+vierittänyt ei näe sitä lainkaan, ja jokainen uusi viesti siirtää korttia.
+Päätöksen jälkeen suunnat ovat samat: odotuksesta jää langan loppuun yksi
+rivi, ja agentti jatkaa sen alta.
+
+## Suunnat
+
+Akseli: **missä odottava pyyntö on odottaessaan**.
+
+- **1 · Lopussa.** Odottava pyyntö on langan viimeinen kortti (omistajalle
+  tuotannon `WaitingCard`in sanat, osallistujalle oma kortti). Sillä välin
+  kirjoitetut viestit lisätään kortin yläpuolelle, joten kortti pysyy
+  viimeisenä ja vierii langan mukana.
+- **2 · Kentässä.** Odottava pyyntö on telakoitu kirjoituskentän ylle
+  ihmisten sirurivin päälle. Työpöydällä se on yksi rivi (otsikko, pyytäjä
+  tai omistaja, lyhyt selitys, painikkeet oikealla), puhelimessa kaksi ja
+  painikkeet alla. Lanka päättyy agentin sanoihin ja jonon viesteihin.
+  Omistajan telakan reunaviiva on yhtenäinen (huomio), osallistujan
+  katkoviiva (odottaa toista), kuten tuotannon Surface-tiloissa.
+- **Rinnakkain.** Molemmat suunnat puhelimessa, osallistuja ja omistaja.
+
+Yhteistä molemmille:
+
+- **Agentin sanat pysähtyessä**: lyhyt agentin viesti, esimerkiksi "Tähän
+  tarvitsen työkaluja: lisäisin talkoot tiedostoon `sivut/tapahtumat.md` ja
+  ajaisin `make test`. Pysähdyn tähän, kunnes omistaja päättää." Agentti ei
+  vastaa tekstillä pyynnön ohi, kuten kierroksessa 1.
+- **Osallistujalle**: "Pyyntösi odottaa omistajan päätöstä · Omistaja: Aino
+  · Agentti ei jatka ennen päätöstä. Voit kirjoittaa lisää." ja **Peru
+  pyyntö**. Kentän paikkateksti: "Kirjoita viesti · agentti lukee sen, kun
+  jatkaa".
+- **Omistajalle**: tuotannon otsikko "Agentti pysähtyi: pyyntö tarvitsee
+  työkaluja", "Pyytäjä: Ville", "Agentti odottaa päätöstäsi" ja jonon määrä
+  ("Jonossa 3 viestiä") sekä tuotannon kolme painiketta.
+- **Muiden viestit odotuksen aikana: jonoon.** Viesti näkyy kaikille heti,
+  ja sen alla on merkintä "Jonossa · agentti lukee tämän, kun jatkaa".
+  Päätöksen jälkeen ensimmäinen jäljellä oleva on "Jonossa · seuraavana", ja
+  merkintä katoaa, kun agentti on vastannut. Pyytäjän omat lisäykset
+  agentti lukee sallitun pyynnön kanssa.
+- **Päätöksen jälkeen**: pysähtymistila poistuu ja langan loppuun tulee yksi
+  Habitatin rivi. Omistajalle tuotannon rivit (`continueTools`, `declined`)
+  ja perumiselle "Ville perui pyyntönsä, joten agentti ei toimi sen
+  pohjalta." Osallistujalle "Aino salli pyyntösi. Agentti jatkaa siitä
+  omistajan työkaluilla." / "Aino ei sallinut pyyntöäsi. Agentti ei tee
+  sitä ja jatkaa jonosta." / "Peruit pyyntösi. Agentti jatkaa jonosta."
+  Sallitun pyynnön jälkeen agentti tekee pyynnön ja vastaa sitten jonoon
+  järjestyksessä. Muuten se siirtyy suoraan jonoon.
+- Ennallaan: rail, ihmisten siru Merkki rivin viimeisenä ja sen valikko,
+  oikeudet valikossa ("Sinun oikeutesi" kertoo nyt, että agentti
+  pysähtyy) erillään vuoron tilasta.
+
+## Host-tiedot: mitä on nyt ja mitä tuotanto tarvitsisi
+
+On nyt:
+
+- Osallistujan työkaluja tarvitseva pyyntö ajetaan tekstivuorona, ja
+  agentti vastaa tekstillä. Omistajan `WaitingCard` sijoitetaan
+  `withWaitingCards`illa agentin tekstivastauksen perään langan keskelle, ja
+  keskustelu jatkuu sen ohi.
+- Agentin ollessa varattu osallistujan viesti odottaa kentän yllä
+  (`ah-mp-held`, Peru), ja muille se ei näy ennen kuin agentti saa sen.
+- Osallistujan tilassa on `waiting_requests` (subject, entry_key). Päätös
+  näkyy vain omistajan riveinä. Osallistuja ei voi perua odottavaa pyyntöä.
+
+Tuotanto tarvitsisi:
+
+- **Pysähtymisen vuorona**: kun osallistujan pyyntö tarvitsee työkaluja,
+  agentti kirjoittaa lyhyen selityksen ja vuoro päättyy odotukseen. Tämä on
+  daemonin vuoron moodin muutos (`turn_modes`): tekstivastauksen sijaan
+  pysähdys.
+- **Keskustelun odotustila** molempien tilaan: kenen pyyntö odottaa ja
+  milloin alkoi. Suunta 2 piirtää sen kentän luo, suunta 1 langan loppuun.
+  Kumpikaan ei sijoita sitä viestin perään.
+- **Jono, joka näkyy ihmisille heti**: odotuksen aikana kirjoitettu viesti
+  menee kaikille keskusteluun ja agentin jonoon (merkintä "Jonossa"). Nyt
+  `ah-mp-held` pitää viestin kirjoittajalla. Päätöksen jälkeen jono
+  annetaan agentille järjestyksessä, sallittu pyyntö ensin.
+- **Osallistujan peruminen** omana komentona, joka on sallittu vain
+  pyytäjälle itselleen ja vain odotuksen aikana, sekä perumisrivi historiaan.
+  Tämä on uusi osallistujan oikeus. Se koskee vain hänen omaa odottavaa
+  pyyntöään, ja omistajan päätös kumoaa sen kilpatilanteessa (kumpi ehtii
+  ensin).
+- **Päätösrivi osallistujalle** omana faktana (sallittu / ei sallittu /
+  peruttu). Nyt se näkyy vain omistajan riveinä.
+
+## Myöhemmin tarkistettavat päätökset
+
+- **Muiden viestit menevät jonoon ja näkyvät ihmisille heti.**
+  Vaihtoehdot: agentti vastaa niihin tekstillä odottaessaan, tai viestit
+  pidetään kirjoittajalla päätökseen asti. Tekstivastaukset veisivät
+  keskustelun pysähdyksen ohi, mitä Jari ei halunnut. Pidättäminen taas
+  pysäyttäisi myös ihmisten keskinäisen keskustelun.
+- **Omistajan omat viestit menevät odotuksen aikana jonoon samoin.**
+  Vaihtoehto: omistajan viesti ohittaa odotuksen ja käynnistää vuoron.
+  Valittiin jono, jotta agentti ei jatka kahteen suuntaan ennen päätöstä;
+  päätös on omistajalle yksi painallus.
+- **Pyytäjän omat lisäykset luetaan sallitun pyynnön kanssa.** Ne
+  täydentävät todennäköisesti pyyntöä ("lisää myös sadevaihtoehto").
+  Vaihtoehto: ne odottavat jonossa kuten muidenkin.
+- **Päätösrivi tulee langan loppuun** (päätöksen hetkeen), ei pysähdyksen
+  kohtaan. Agentti jatkaa siitä, joten rivi ja jatko ovat vierekkäin, ja
+  jonon viestit jäävät rivin yläpuolelle tapahtumajärjestyksessä.
+- **Peru pyyntö on osallistujan oma painike pysähtymistilassa.** Briefin
+  mukaan. Vaihtoehto: peruminen viestin `…`-valikossa. Kortissa se on siellä,
+  missä odotus on.
+- **Muu osallistuja (Eero) näkee saman tilan ilman Peru pyyntö -painiketta**
+  ("Agentti odottaa omistajan päätöstä · Pyytäjä: Ville"). Tätä ei
+  piirretty kehykseksi, jotta kierros pysyy pienenä.
+- **Hyväksy yksitellen näkyy osallistujalle samana kuin Salli kaikki**
+  (kierroksen 1 päätös ennallaan). Yksittäisten kutsujen kysymykset
+  omistajalle kuuluvat kierrokseen 7 (hyväksynnät).
+
+## Kysymyksiä Jarille
+
+1. Kumpi: odottava pyyntö langan viimeisenä korttina (1) vai telakoituna
+   kentän ylle (2, suositus)?
+2. Menevätkö muiden viestit odotuksen aikana jonoon ja näkyvät kaikille heti,
+   kuten kierroksessa? Vai pitäisikö agentin vastata niihin tekstillä
+   odottaessaan?
+3. Saako osallistuja perua oman odottavan pyyntönsä? Se on uusi
+   osallistujan oikeus, vaikka koskee vain hänen omaa pyyntöään.
+4. Ohittaako omistajan oma viesti odotuksen, vai meneekö sekin jonoon?
+
+## Mitä seuraavaksi
+
+Ehdotus: sovitun järjestyksen **5, viestit usean ihmisen kesken**: kenelle
+agentti vastaa, kun kaksi kirjoittaa peräkkäin, agentin tulosteen
+tiivistäminen ihmisten viestien rinnalla, liittyjän kiinnikuronta ja jono.
+Tämän kierroksen jonomerkintä ("Jonossa · seuraavana") on sen lähtökohta, ja
+se korvaisi myös `ah-mp-held`in. Kierroksen 1 kysymykset 1–3 (pyytäjä-rivi,
+tilarivi kentän yllä, kenen vastauksen osallistuja saa pysäyttää) ovat yhä
+auki, ja ne voi ratkaista samalla.
+
+---
+
 # Kierros: osallistujan näkymä (9.12., järjestyksen vaihe 4)
 
 ## Lyhyesti Jarille
