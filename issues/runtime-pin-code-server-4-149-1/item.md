@@ -3,12 +3,15 @@ created: 2026-12-09
 updated: 2026-12-09
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels: [runtime-pin]
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:code-server@4.149.1
+lane: runtime-pins
+lane_seq: 58
+preparation: ready
 ---
 
 # Runtime pin: code-server 4.149.1 is available (pinned 4.146.0)
