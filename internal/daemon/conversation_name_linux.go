@@ -24,7 +24,7 @@ import (
 //
 // A running Pi is told directly; one still starting writes it the moment it
 // is ready; a settled history uses Pi's SessionManager without starting an agent.
-func (c *ConversationController) nameByHand(w http.ResponseWriter, r *http.Request, id string) {
+func (c *ConversationController) nameByHand(w http.ResponseWriter, r *http.Request, id string, matchWorkspace bool) {
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
 	var in struct {
 		WorkspaceID string `json:"workspace_id"`
@@ -50,7 +50,7 @@ func (c *ConversationController) nameByHand(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	switch {
-	case c.closed || s.dead || s.state == "stopping" || s.startupCancelled:
+	case c.closed || s.dead || s.state == "stopping" || s.startupCancelled || matchWorkspace && s.workspace != in.WorkspaceID:
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")
 		return

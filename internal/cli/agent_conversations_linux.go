@@ -59,7 +59,8 @@ func runConversationRequest(req conversationRequest, exchange func(string, strin
 // The browser protocol encodes model-generation failures in a 200 reply.
 // A CLI must not turn that explicit failure into a successful exit status.
 func conversationOperationError(path string, data json.RawMessage) error {
-	if !strings.HasSuffix(path, "/recap") && !strings.HasSuffix(path, "/regenerate_title") && !strings.HasSuffix(path, "/history_title") {
+	rename := strings.HasSuffix(path, "/name")
+	if !rename && !strings.HasSuffix(path, "/recap") && !strings.HasSuffix(path, "/regenerate_title") && !strings.HasSuffix(path, "/history_title") {
 		return nil
 	}
 	var result struct {
@@ -74,6 +75,9 @@ func conversationOperationError(path string, data json.RawMessage) error {
 		// The daemon's fixed reason codes, never free text from the reply.
 		if len(result.Reason) <= 40 && strings.Trim(result.Reason, "abcdefghijklmnopqrstuvwxyz_") == "" && result.Reason != "" {
 			reason = " (reason: " + result.Reason + ")"
+		}
+		if rename {
+			return system("native_operation_failed", "native title write failed"+reason+"; inspect the conversation before retrying")
 		}
 		return system("native_operation_failed", "native title/recap generation failed"+reason+"; inspect native state before requesting another model call")
 	}
@@ -95,7 +99,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		req.method = "GET"
 		allowed = "--output"
 	case "conversation create":
-		allowed = "--workspace --provider --model --thinking --worktree --dry-run"
+		allowed = "--workspace --title --provider --model --thinking --worktree --dry-run"
 	case "conversation show":
 		req.method = "GET"
 		action = "status"
@@ -111,7 +115,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		allowed = "--conversation --empty-only --dry-run"
 	case "conversation update":
 		action = "archive"
-		allowed = "--conversation --workspace --archived --observation-token --previous-archive --dry-run"
+		allowed = "--conversation --workspace --title --archived --observation-token --previous-archive --dry-run"
 	case "archive show":
 		req.method = "GET"
 		action = "archive"
@@ -161,7 +165,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 			continue
 		}
 		i++
-		if i == len(args) || flag == "--archived" && strings.HasPrefix(args[i], "--") {
+		if i == len(args) || (flag == "--archived" || flag == "--title") && strings.HasPrefix(args[i], "--") {
 			return req, usage("missing value for " + flag)
 		}
 		if args[i] == "" || strings.TrimSpace(args[i]) != args[i] {
@@ -170,6 +174,18 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 		values[flag] = args[i]
 	}
 	body := map[string]any{}
+	if title, ok := values["--title"]; ok {
+		if !daemon.ValidConversationTitle(title) {
+			return req, usage("invalid --title; expected 1–160 UTF-8 bytes without control characters or surrounding whitespace")
+		}
+		body["name"] = title
+		if key == "conversation update" {
+			if values["--archived"] != "" || values["--previous-archive"] != "" || values["--observation-token"] != "" {
+				return req, usage("--title cannot be combined with archive options; run separate updates")
+			}
+			action = "name"
+		}
+	}
 	req.path = daemon.AgentConversationsPath
 	if action != "" {
 		id := values["--conversation"]
@@ -270,7 +286,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 	if key == "conversation delete" && values["--empty-only"] == "" {
 		return req, usage("conversation delete requires --empty-only; native history is never deleted")
 	}
-	if key == "conversation update" {
+	if action == "archive" && key == "conversation update" {
 		archived := values["--archived"]
 		if archived != "true" && archived != "false" {
 			return req, usage(fmt.Sprintf("invalid --archived %q; expected true or false", archived))

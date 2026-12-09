@@ -117,6 +117,9 @@ func boundGeneratedTitle(title string) (string, error) {
 	return name, nil
 }
 
+// ValidConversationTitle applies the native title limits to agent CLI input.
+func ValidConversationTitle(title string) bool { return validTitle(title) }
+
 func validTitle(title string) bool {
 	if title == "" || len(title) > 160 || strings.TrimSpace(title) != title || !utf8.ValidString(title) {
 		return false

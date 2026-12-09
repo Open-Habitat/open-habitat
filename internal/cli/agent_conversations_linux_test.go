@@ -138,8 +138,43 @@ func TestAgentConversationRequest(t *testing.T) {
 	}
 }
 
-func TestAgentConversationGenerationFailure(t *testing.T) {
-	for _, action := range []string{"recap", "regenerate_title", "history_title"} {
+func TestAgentConversationTitleRequest(t *testing.T) {
+	const id = "00000000-0000-4000-8000-000000000001"
+	const workspace = "ws_example123"
+	for _, tc := range []struct {
+		args []string
+		path string
+	}{
+		{[]string{"conversation", "create", "--workspace", workspace}, "/agent/v1/conversations"},
+		{[]string{"conversation", "update", "--workspace", workspace, "--conversation", "pi:" + id}, "/agent/v1/conversations/" + id + "/name"},
+	} {
+		title := strings.Repeat("ä", 78) + " <&>"
+		req, err := parseConversationRequest(append(tc.args, "--title", title))
+		var body map[string]string
+		if err != nil || req.method != "POST" || req.path != tc.path || json.Unmarshal(req.body, &body) != nil || len(body) != 2 || body["name"] != title || body["workspace_id"] != workspace {
+			t.Fatalf("title request: %s %s %s, %v", req.method, req.path, req.body, err)
+		}
+		for _, bad := range []string{"", " leading", "trailing ", "two\tparts", "line\nbreak", "\xff", title + "a"} {
+			if _, err := parseConversationRequest(append(tc.args, "--title", bad)); err == nil {
+				t.Fatalf("%s accepted title %q", tc.args[1], bad)
+			}
+		}
+	}
+	base := []string{"conversation", "update", "--workspace", workspace, "--conversation", "pi:" + id}
+	archive := []string{"--archived", "true", "--previous-archive", "active", "--observation-token", "obs_example"}
+	if req, err := parseConversationRequest(append(base, archive...)); err != nil || !strings.HasSuffix(req.path, "/archive") || !strings.Contains(string(req.body), `"archived":true`) {
+		t.Fatalf("archive update: %s %s, %v", req.path, req.body, err)
+	}
+	for i := 0; i < len(archive); i += 2 {
+		args := append(append([]string{}, base...), "--title", "Planning")
+		if _, err := parseConversationRequest(append(args, archive[i:i+2]...)); err == nil {
+			t.Fatalf("accepted title with %s", archive[i])
+		}
+	}
+}
+
+func TestAgentConversationNativeOperationFailure(t *testing.T) {
+	for _, action := range []string{"recap", "regenerate_title", "history_title", "name"} {
 		path := "/agent/v1/conversations/00000000-0000-4000-8000-000000000001/" + action
 		err := conversationOperationError(path, json.RawMessage(`{"schema_version":1,"state":"failed","reason":"model_unavailable"}`))
 		ce, ok := err.(*cliError)

@@ -264,6 +264,13 @@ and pending question. Sessions started in a terminal can be read through
 
 - `conversation create --workspace ws_ID` starts a Pi; `--worktree NAME` makes
   it a browser worktree conversation, which is not a Taskfleet spinoff.
+  Add `--title 'Weekly report'` to name it before the first turn. To rename an
+  existing conversation, use `conversation update --conversation pi:UUID
+  --workspace ws_ID --title 'New title'`. Both accept 1–160 UTF-8 bytes with
+  no control characters or surrounding whitespace. Automatic naming leaves an
+  explicit title alone. A rename can reply `state: held` while Pi starts;
+  inspect the conversation to confirm it was applied. Run archive changes
+  separately.
 - `message create --delivery send|steer|follow-up`: `steer` interrupts the
   current direction, `follow-up` queues behind it and starts a turn when none
   runs. The key is the message's ID; make and print it first as above:

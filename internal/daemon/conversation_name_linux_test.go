@@ -45,7 +45,7 @@ func namingFakePi(t *testing.T, h *heldHarness) {
 
 func (h *heldHarness) rename(c *ConversationController, id, workspace, name string) (int, string) {
 	b, _ := json.Marshal(map[string]string{"workspace_id": workspace, "name": name})
-	w := h.post(func(w http.ResponseWriter, r *http.Request) { c.nameByHand(w, r, id) }, string(b))
+	w := h.post(func(w http.ResponseWriter, r *http.Request) { c.nameByHand(w, r, id, false) }, string(b))
 	var reply struct{ State string }
 	_ = json.Unmarshal(w.Body.Bytes(), &reply)
 	return w.Code, reply.State
@@ -126,7 +126,14 @@ func TestGivenNameIsNativeAndWinsOverAutomaticTitles(t *testing.T) {
 	c, stop := h.daemon()
 	var generated atomic.Int32
 	c.titleGenerator = func(string) (string, error) { generated.Add(1); return "Automatic title", nil }
-	w := h.post(c.create, fmt.Sprintf(`{"workspace_id":%q,"name":"Viikkoraportti"}`, h.workspace))
+	post := func(path, body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest("POST", AgentConversationsPath+path, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		c.agentConversations(w, r)
+		return w
+	}
+	w := post("", fmt.Sprintf(`{"workspace_id":%q,"name":"Viikkoraportti"}`, h.workspace))
 	if w.Code != 200 {
 		t.Fatalf("create: %d %s", w.Code, w.Body.String())
 	}
@@ -162,8 +169,14 @@ func TestGivenNameIsNativeAndWinsOverAutomaticTitles(t *testing.T) {
 	}
 
 	// Renaming a running conversation goes to its Pi.
-	if code, state := h.rename(c, id, h.workspace, "Oma nimi"); code != 200 || state != "done" {
-		t.Fatalf("live rename: %d %s", code, state)
+	if w := post("/"+id+"/name", `{"workspace_id":"ws_wrongplace","name":"Wrong place"}`); w.Code != 409 {
+		t.Fatalf("wrong workspace rename: %d %s", w.Code, w.Body.String())
+	}
+	if name := h.nativeName(id); name != "Viikkoraportti" {
+		t.Fatalf("wrong workspace changed name: %q", name)
+	}
+	if w := post("/"+id+"/name", fmt.Sprintf(`{"workspace_id":%q,"name":"Oma nimi"}`, h.workspace)); w.Code != 200 || !strings.Contains(w.Body.String(), `"state":"done"`) {
+		t.Fatalf("live rename: %d %s", w.Code, w.Body.String())
 	}
 	if name := h.nativeName(id); name != "Oma nimi" {
 		t.Fatalf("native name after live rename: %q", name)

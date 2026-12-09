@@ -105,6 +105,8 @@ func (c *ConversationController) agentConversations(w http.ResponseWriter, r *ht
 		c.closeEmpty(w, r, id)
 	case "archive":
 		c.archive(w, r, id)
+	case "name":
+		c.nameByHand(w, r, id, true)
 	case "regenerate_title":
 		c.regenerateTitle(w, r, id)
 	case "history_title":

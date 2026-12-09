@@ -603,7 +603,7 @@ func (c *ConversationController) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	case r.Method == http.MethodPost && parts[1] == "history_title":
 		c.historyTitle(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "name":
-		c.nameByHand(w, r, parts[0])
+		c.nameByHand(w, r, parts[0], false)
 	case r.Method == http.MethodGet && parts[1] == "rewind":
 		c.rewindRead(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "rewind":
