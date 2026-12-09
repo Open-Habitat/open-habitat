@@ -2362,6 +2362,9 @@ test("@browser-conversation a turn stopped in a restored conversation ends calml
   const editor = page.getByTestId("message-input");
   await expect(editor).toBeEnabled();
   await page.request.get("/fixture/scenario?value=pi-visual-hold");
+  const snapshot = await page.request.get("/api/v1/snapshot");
+  expect(snapshot.ok()).toBe(true);
+  const { event_cursor: cursor } = await snapshot.json();
   await editor.fill("hidas jatko");
   await page
     .getByTestId("send")
@@ -2399,6 +2402,34 @@ test("@browser-conversation a turn stopped in a restored conversation ends calml
       (s) => s.banner || s.recheck || s.uncertain || s.liveNotice,
     ),
   ).toEqual([]);
+  // If fake Pi drops the abort text from message_end, the daemon reads it as
+  // a failure. Replay the lifecycle so we catch that even if message_end and
+  // agent_end reach the browser in the same animation frame.
+  const signals = await page.evaluate(
+    ({ cursor, id }) =>
+      new Promise<string[]>((resolve, reject) => {
+        const source = new EventSource(
+          `/api/v1/events?after=${encodeURIComponent(cursor)}`,
+        );
+        const signals: string[] = [];
+        source.addEventListener("pi.lifecycle", (event: MessageEvent) => {
+          const { resource, payload } = JSON.parse(event.data);
+          if (resource.agent_id !== id) return;
+          signals.push(payload.signal);
+          if (payload.signal === "agent_end") {
+            source.close();
+            resolve(signals);
+          }
+        });
+        source.onerror = () => {
+          source.close();
+          reject(new Error("Could not replay the stopped turn's lifecycle"));
+        };
+      }),
+    { cursor, id },
+  );
+  expect(signals).toContain("message_aborted");
+  expect(signals).not.toContain("message_error");
   const turn = page.getByTestId("agent-turn").last();
   await expect(turn.getByTestId("turn-stopped")).toBeVisible();
   // The person stopped the command; it did not fail.
