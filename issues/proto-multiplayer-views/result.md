@@ -12,6 +12,7 @@ vaihtelee. Valikot ovat auki valmiiksi, Villen rivin toiminnot myös.
 - Lähde: `design-system/prototypes/rounds/2026-12-09-moninpeli-ihmiset-1/`
 - Rakennettu näkymä (ei versionhallinnassa):
   `design-system/prototypes/dist/2026-12-09-moninpeli-ihmiset-1/offline.html`
+  (kopio: `/var/tmp/agent-keep/proto-multiplayer-views/ihmiset-1/offline.html`)
 - Kuvat: `/var/tmp/agent-keep/proto-multiplayer-views/ihmiset-1/`
   (`check/` on kierroksen tarkistuksen kaikki suunnat ja teemat 1440 ja
   390 px leveinä)
