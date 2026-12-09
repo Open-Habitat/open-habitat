@@ -1,4 +1,5 @@
 // node scripts/og-image.mjs [<out-dir>]
+// node scripts/og-image.mjs --github <out-dir>  (writes only social-preview.png)
 // Renders the site's share image (og:image, 1200 × 630) and its 180 px
 // apple-touch-icon from HTML with Playwright into public/og.png and
 // public/apple-touch-icon.png, or into <out-dir>. The share image is the product's own
@@ -29,7 +30,10 @@ const repo = path.join(site, '..');
 const require = createRequire(path.join(process.env.PROTO_WEB || path.join(repo, 'web'), 'package.json'));
 const { chromium } = require('playwright');
 
-const outDir = path.resolve(process.argv[2] || path.join(site, 'public'));
+const [target, githubOut] = process.argv.slice(2);
+const github = target === '--github';
+if (github && !githubOut) throw new Error('--github requires an output directory outside the repository');
+const outDir = path.resolve((github ? githubOut : target) || path.join(site, 'public'));
 const file = (p) => pathToFileURL(path.join(site, p)).href;
 
 // The hero's headline, the line under it and the eyebrow, as the front page says them.
@@ -38,6 +42,8 @@ const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const headline = esc(hero.h1);
 const sub = esc(hero.sub);
 
+const width = github ? 1280 : 1200;
+const height = github ? 640 : 630;
 const og = `<!doctype html>
 <html lang="en" data-theme="light">
 <head>
@@ -47,7 +53,7 @@ const og = `<!doctype html>
 <style>
   html, body { margin: 0; }
   body {
-    width: 1200px; height: 630px; overflow: hidden; position: relative;
+    width: ${width}px; height: ${height}px; overflow: hidden; position: relative;
     background: var(--ah-bg); color: var(--ah-ink);
     font-family: var(--ah-font); -webkit-font-smoothing: antialiased;
   }
@@ -65,8 +71,8 @@ const og = `<!doctype html>
   .eyebrow { margin: 16px 0 0; font-size: 22px; color: var(--ah-muted); letter-spacing: 0.01em; }
   /* The capture spans the full width: its background is a soft vignette, so
      a band colour beside it would show a seam. */
-  .band { position: absolute; inset: 346px 0 0; overflow: hidden; }
-  .band img { position: absolute; left: 0; top: -24px; width: 1200px; }
+  .band { position: absolute; inset: ${github ? 290 : 346}px 0 0; overflow: hidden; }
+  .band img { position: absolute; left: 0; top: ${github ? -48 : -24}px; width: ${width}px; }
 </style>
 </head>
 <body>
@@ -75,7 +81,7 @@ const og = `<!doctype html>
     <div class="brand">${mark('idle', 40)}<span>Open Habitat</span></div>
     <h1>${headline}</h1>
     <p class="sub">${sub}</p>
-    <p class="eyebrow">${esc(eyebrow)}</p>
+    ${github ? '' : `<p class="eyebrow">${esc(eyebrow)}</p>`}
   </div>
 </body>
 </html>`;
@@ -98,9 +104,9 @@ const icon = `<!doctype html>
 </html>`;
 
 const shots = [
-  { name: 'og.png', html: og, width: 1200, height: 630, fonts: ['600 62px "Instrument Sans"'] },
-  { name: 'apple-touch-icon.png', html: icon, width: 180, height: 180, fonts: [] },
+  { name: github ? 'social-preview.png' : 'og.png', html: og, width, height, fonts: ['600 62px "Instrument Sans"'] },
 ];
+if (!github) shots.push({ name: 'apple-touch-icon.png', html: icon, width: 180, height: 180, fonts: [] });
 
 const tmp = mkdtempSync(path.join(os.tmpdir(), 'og-image-'));
 const browser = await chromium.launch();
