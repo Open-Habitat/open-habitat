@@ -47,7 +47,8 @@ export const savedAt = (entry?: HistoryEntry) => {
 // at, and a turn far up the view is read only once the person scrolls to it,
 // often after later turns have been saved: that revision is gone by then, so
 // the read falls back to the conversation's newest one.
-const cache = new Map<string, Promise<string>>();
+type BlockRead = { text: Promise<string>; revisions: string[]; ready: boolean };
+const cache = new Map<string, BlockRead>();
 async function readAt(
   agentId: string,
   revisions: string[],
@@ -77,13 +78,29 @@ export function blockText(
   index: number,
 ): Promise<string> {
   const key = `${agentId}\n${entryKey}\n${index}`;
-  let text = cache.get(key);
-  if (!text) {
-    text = readAt(agentId, revisions, entryKey, index);
-    text.catch(() => cache.delete(key));
-    cache.set(key, text);
-    if (cache.size > 400) cache.delete(cache.keys().next().value as string);
-  }
+  const cached = cache.get(key);
+  const extra = revisions.filter((rev) => !cached?.revisions.includes(rev));
+  if (cached && (cached.ready || !extra.length)) return cached.text;
+  // Share an earlier successful read, but don't let a pending read at an
+  // older revision hide a newly available fallback if the old read fails.
+  const text = cached
+    ? cached.text.catch(() => readAt(agentId, extra, entryKey, index))
+    : readAt(agentId, revisions, entryKey, index);
+  const read = {
+    text,
+    revisions: [...(cached?.revisions ?? []), ...extra],
+    ready: false,
+  };
+  cache.set(key, read);
+  void text.then(
+    () => {
+      read.ready = true;
+    },
+    () => {
+      if (cache.get(key) === read) cache.delete(key);
+    },
+  );
+  if (cache.size > 400) cache.delete(cache.keys().next().value as string);
   return text;
 }
 

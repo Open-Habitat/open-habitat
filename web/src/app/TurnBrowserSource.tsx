@@ -137,10 +137,17 @@ export function TurnBrowserSource({
   );
   const key = calls
     .filter((c) => envelope(resultText(c.result)))
-    .map((c) => `${c.callId}:${c.result?.entry_key ?? ""}`)
+    .map((c) =>
+      JSON.stringify([
+        c.callId,
+        c.result?.entry_key,
+        c.result?.native_revision,
+        c.revisions,
+      ]),
+    )
     .join(",");
   const [near, ref] = useNear();
-  const [read, setRead] = useState<{ key: string; visits?: BrowserVisits }>();
+  const [read, setRead] = useState<{ visits?: BrowserVisits }>();
   const latest = useRef(calls);
   latest.current = calls;
   useEffect(() => {
@@ -150,15 +157,13 @@ export function TurnBrowserSource({
       .then((steps) => {
         if (current)
           setRead({
-            key,
             visits: turnBrowserVisits(steps, owner ? "owner" : "participant"),
           });
       })
-      // A turn whose calls cannot be read shows no card rather than a
-      // wrong one; an earlier result stays.
-      .catch(() => {
-        if (current) setRead((was) => was ?? { key });
-      });
+      // Pi can append its reply before a block read reaches the host and
+      // retire the revision it named. Leave this key unread so a new
+      // conversation revision can retry it; keep any earlier card in place.
+      .catch(() => {});
     return () => {
       current = false;
     };
