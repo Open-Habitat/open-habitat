@@ -1,0 +1,142 @@
+package nativegh
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+const aliceConfig = `github.com:
+    user: alice
+    git_protocol: https
+    oauth_token: fixture-only
+    users:
+        alice:
+            oauth_token: fixture-only
+`
+
+func TestCodeHostObserveRefusesAmbiguousOrUnverifiedState(t *testing.T) {
+	for _, tc := range []struct {
+		name, config, api string
+		wantID            uint64
+		wantError         bool
+	}{
+		{"absent", "", "unexpected", 0, false},
+		{"sole account", aliceConfig, `{"id":42,"login":"alice"}`, 42, false},
+		{"changed remote login", aliceConfig, `{"id":42,"login":"bob"}`, 0, true},
+		{"missing numeric ID", aliceConfig, `{"id":0,"login":"alice"}`, 0, true},
+		{"ambiguous", aliceConfig + "        bob: {}\n", `{"id":42,"login":"alice"}`, 0, true},
+		{"legacy unqualified", "github.com:\n    user: alice\n    oauth_token: fixture-only\n", `{"id":42,"login":"alice"}`, 0, true},
+		{"duplicate", aliceConfig + aliceConfig, `{"id":42,"login":"alice"}`, 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := fakeCodeHost(t, `printf '%s\n' '`+tc.api+`'`)
+			if tc.config != "" {
+				writeHosts(t, c, tc.config)
+			}
+			account, err := c.Observe(context.Background())
+			if (err != nil) != tc.wantError || account.ID != tc.wantID {
+				t.Fatalf("id %d, err %v; want %d, error %t", account.ID, err, tc.wantID, tc.wantError)
+			}
+		})
+	}
+}
+
+func TestCodeHostRejectsPrivateConfigLookalikes(t *testing.T) {
+	for _, name := range []string{"symlink", "hardlink", "wide file", "wide parent", "socket override"} {
+		t.Run(name, func(t *testing.T) {
+			c := fakeCodeHost(t, `exit 1`)
+			path := writeHosts(t, c, aliceConfig)
+			var err error
+			switch name {
+			case "symlink":
+				if err := os.Rename(path, path+".old"); err != nil {
+					t.Fatal(err)
+				}
+				err = os.Symlink(path+".old", path)
+			case "hardlink":
+				err = os.Link(path, path+".alias")
+			case "wide file":
+				err = os.Chmod(path, 0644)
+			case "wide parent":
+				err = os.Chmod(filepath.Dir(path), 0755)
+			case "socket override":
+				err = os.WriteFile(filepath.Join(filepath.Dir(path), "config.yml"), []byte("http_unix_socket: /tmp/synthetic.sock\n"), 0600)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, ok := readNativeConfig(c.home); ok {
+				t.Fatal("accepted unsafe native config")
+			}
+		})
+	}
+}
+
+func TestCodeHostDetectsChangeDuringDevicePromptAndDoesNotRollback(t *testing.T) {
+	for _, changed := range []bool{false, true} {
+		t.Run(map[bool]string{true: "terminal change", false: "successful login"}[changed], func(t *testing.T) {
+			c := fakeCodeHost(t, `
+if [ "$1" = api ]; then
+    printf '%s\n' '{"id":42,"login":"alice"}'
+    exit 0
+fi
+[ "$*" = 'auth login --hostname github.com --web --git-protocol https' ]
+printf '%s\n' '! First copy your one-time code: ABCD-1234' 'Open this URL to continue in your web browser: https://github.com/login/device' >&2
+while [ ! -e "$HOME/continue" ]; do sleep 0.01; done
+printf '%s\n' '✓ Authentication complete.' >&2
+# Let the transcript reader run the pre-write check before this fixture
+# mimics native persistence. The CLI has no handshake with the daemon.
+sleep 0.2
+mkdir -p "$HOME/.config/gh"
+printf '%s' '`+aliceConfig+`' >"$HOME/.config/gh/hosts.yml"
+printf '%s\n' '✓ Logged in as alice' >&2
+`)
+			var gotCode string
+			account, err := c.ConnectDevice(context.Background(), func(code string) {
+				gotCode = code
+				if changed {
+					writeHosts(t, c, aliceConfig+"        bob: {}\n")
+				}
+				if err := os.WriteFile(filepath.Join(c.home, "continue"), nil, 0600); err != nil {
+					t.Error(err)
+				}
+			})
+			if gotCode != "ABCD-1234" || (err != nil) != changed {
+				t.Fatalf("code %q, err %v; change %t", gotCode, err, changed)
+			}
+			if changed {
+				actual, err := os.ReadFile(filepath.Join(c.home, ".config/gh/hosts.yml"))
+				if err != nil || string(actual) != aliceConfig+"        bob: {}\n" {
+					t.Fatal("cancellation changed the terminal's config")
+				}
+			} else if account.ID != 42 || account.Generation == [32]byte{} {
+				t.Fatal("success lacked a verified account and generation")
+			}
+		})
+	}
+}
+
+func fakeCodeHost(t *testing.T, script string) *CodeHost {
+	t.Helper()
+	c := NewCodeHost(t.TempDir())
+	c.program = filepath.Join(c.home, "fake-gh")
+	if err := os.WriteFile(c.program, []byte("#!/bin/sh\nset -eu\numask 077\n"+script+"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func writeHosts(t *testing.T, c *CodeHost, data string) string {
+	t.Helper()
+	dir := filepath.Join(c.home, ".config/gh")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(dir, "hosts.yml")
+	if err := os.WriteFile(name, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return name
+}

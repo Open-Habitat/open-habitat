@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"time"
 )
@@ -29,6 +28,10 @@ type deviceTranscript struct {
 	aborted bool
 	relay   func(string)
 	cancel  context.CancelFunc
+	// Control-only observations, never relayed to the attempt owner.
+	check    func() bool
+	approved bool
+	login    string
 }
 
 func (t *deviceTranscript) Write(p []byte) (int, error) {
@@ -53,6 +56,24 @@ func (t *deviceTranscript) Write(p []byte) (int, error) {
 }
 
 func (t *deviceTranscript) consume(line []byte) {
+	if bytes.Equal(line, []byte("✓ Authentication complete.")) && t.shown && t.check != nil {
+		if t.approved || !t.check() {
+			t.aborted = true
+			t.cancel()
+		} else {
+			t.approved = true
+		}
+		return
+	}
+	if name, ok := bytes.CutPrefix(line, []byte("✓ Logged in as ")); ok && t.shown && t.check != nil {
+		if !t.approved || t.login != "" || !loginPattern.Match(name) {
+			t.aborted = true
+			t.cancel()
+		} else {
+			t.login = string(name)
+		}
+		return
+	}
 	if match := deviceCodeLine.FindSubmatch(line); match != nil {
 		if !t.shown && t.code == "" {
 			t.code = string(match[1])
@@ -61,6 +82,11 @@ func (t *deviceTranscript) consume(line []byte) {
 	} else if !bytes.HasPrefix(line, []byte(deviceURLLine)) {
 		return
 	} else if !t.shown && t.code != "" && bytes.Equal(line, []byte(deviceURLLine+DeviceVerificationURI)) {
+		if t.check != nil && !t.check() {
+			t.aborted = true
+			t.cancel()
+			return
+		}
 		t.shown = true
 		t.relay(t.code)
 		t.code = ""
@@ -75,31 +101,24 @@ func (t *deviceTranscript) consume(line []byte) {
 // account. The caller must serialize its native mutations, check for existing
 // accounts and private storage before launching, and reobserve state after
 // gh exits. Exit success is not itself proof of a usable connection.
-func runDeviceLogin(parent context.Context, home string, relay func(code string)) error {
-	return runDeviceLoginProgram(parent, home, "/usr/bin/gh", relay)
-}
-
-func runDeviceLoginProgram(parent context.Context, home, program string, relay func(code string)) error {
+func runDeviceLogin(parent context.Context, home, program string, check func() bool, relay func(code string)) (string, error) {
 	ctx, cancel := context.WithTimeout(parent, deviceLoginTime)
 	defer cancel()
-	transcript := &deviceTranscript{relay: relay, cancel: cancel}
+	transcript := &deviceTranscript{relay: relay, cancel: cancel, check: check}
 	cmd := exec.CommandContext(ctx, program, "auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https")
 	cmd.Dir = home
-	cmd.Env = []string{
-		"HOME=" + home, "XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
-		"PATH=/usr/bin:/bin", "GH_PROMPT_DISABLED=1", "NO_COLOR=1", "GIT_TERMINAL_PROMPT=0",
-	}
+	cmd.Env = codeHostEnv(home)
 	cmd.Stdout = io.Discard
 	cmd.Stderr = transcript
 	cmd.WaitDelay = time.Second
-	if err := cmd.Run(); ctx.Err() != nil || err != nil || !transcript.shown {
+	if err := cmd.Run(); ctx.Err() != nil || err != nil || !transcript.shown || transcript.login == "" {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return context.DeadlineExceeded
+			return "", context.DeadlineExceeded
 		}
 		if parent.Err() != nil {
-			return parent.Err()
+			return "", parent.Err()
 		}
-		return denied
+		return "", denied
 	}
-	return nil
+	return transcript.login, nil
 }

@@ -18,19 +18,19 @@ set -eu
 [ -z "${GH_TOKEN+x}${GH_CONFIG_DIR+x}" ]
 [ "$XDG_CONFIG_HOME" = "$HOME/.config" ]
 printf '%s\n' 'ignored stdout'
-printf '%s\n' '! First copy your one-time code: ABCD-1234' 'Open this URL to continue in your web browser: https://github.com/login/device' >&2
+printf '%s\n' '! First copy your one-time code: ABCD-1234' 'Open this URL to continue in your web browser: https://github.com/login/device' '✓ Authentication complete.' '✓ Logged in as alice' >&2
 `), 0700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("GH_TOKEN", "fixture-only")
 	t.Setenv("GH_CONFIG_DIR", "/not-the-daemon-home")
 	var code string
-	if err := runDeviceLoginProgram(context.Background(), home, program, func(value string) { code = value }); err != nil || code != "ABCD-1234" {
+	if login, err := runDeviceLogin(context.Background(), home, program, func() bool { return true }, func(value string) { code = value }); err != nil || code != "ABCD-1234" || login != "alice" {
 		t.Fatalf("device login: code = %q, err = %v", code, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if err := runDeviceLoginProgram(ctx, home, program, func(string) { cancel() }); !errors.Is(err, context.Canceled) {
+	if _, err := runDeviceLogin(ctx, home, program, func() bool { return true }, func(string) { cancel() }); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled login = %v", err)
 	}
 }
