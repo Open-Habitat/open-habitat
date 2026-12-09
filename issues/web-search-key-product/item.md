@@ -1,14 +1,15 @@
 ---
 created: 2026-11-23
-updated: 2026-11-23
+updated: 2026-12-09
 type: feature
 reporter: jari
-status: testing
+status: done
 priority: normal
 lane: web-search-key
 lane_seq: 2
 preparation: ready
 blocked_by: ['@web-search-key-extension-backend']
+closed: 2026-12-09
 ---
 
 # Web search key: site key and own key in the product
@@ -43,3 +44,9 @@ key on Asetukset › Tiedot agenteille, both working like the Soniox speech key.
 ### 2026-11-23T19:44:56Z · @agent
 
 Built as round 3 direction A (Brave only). A live check with a real Brave key on the test server remains; result.md says what to try.
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.

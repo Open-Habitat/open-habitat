@@ -1,8 +1,8 @@
 ---
 created: 2026-11-28
-updated: 2026-12-02
+updated: 2026-12-09
 type: bug
-status: testing
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: observed in a cross-engine Playwright run
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: webkit-views
 lane_seq: 1
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Private views do not open in WebKit's frame: the view session cookie is not sent after the hand-off
@@ -50,3 +51,9 @@ meant to be a sibling of the app on the same site, so the outcome may depend
 on how the installation's names fall on the public suffix list and on how
 WebKit's Linux cookie store differs from Safari's. If Safari does the same,
 no private view opens in Safari at all.
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.

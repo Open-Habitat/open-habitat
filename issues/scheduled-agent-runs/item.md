@@ -1,15 +1,16 @@
 ---
 created: 2026-11-19
-updated: 2026-12-01
+updated: 2026-12-09
 type: feature
 reporter: jari
-status: testing
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:2026-11-19/scheduled-agent-runs
 lane: scheduled-runs
 lane_seq: 1
 preparation: pending
+closed: 2026-12-09
 ---
 
 # Scheduled agent runs: work an agent does on a recurring schedule
@@ -63,3 +64,9 @@ Jari 29.11.2026: A, an Ajastukset place in the rail. The agent must be able to c
 ### 2026-12-01T08:04:57Z · @claude-agent
 
 Implemented as the experimental Ajastetut ajot (host, CLI, contract, browser place, skill text); review fixes applied; live check in result.md. Change-line follow-up filed as massively-melodic-toys.
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.

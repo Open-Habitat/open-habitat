@@ -1,14 +1,15 @@
 ---
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-09
 type: bug
 reporter: jari
-status: testing
+status: fixed
 priority: high
 provenance: maintainer
 lane: history-bound
 lane_seq: 1
 preparation: ready
+closed: 2026-12-09
 ---
 
 # History discovery fails for the whole account once ~/.pi/agent/sessions exceeds 512 directories
@@ -24,3 +25,9 @@ Cause: `nativeSessionsWith` in `internal/daemon/history_linux.go` returns "histo
 ## Quick Test
 
 With more sessions directories (and files) than the bounds, the rail, history and `agent conversation list` still work for recent conversations, the omission is visible as such rather than as an outage, and the log names the bound.
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.

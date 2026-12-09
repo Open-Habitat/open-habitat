@@ -1,14 +1,15 @@
 ---
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-09
 type: bug
 reporter: jari
-status: testing
+status: fixed
 priority: normal
 provenance: maintainer
 lane: agent-note-settings
 preparation: ready
 lane_seq: 1
+closed: 2026-12-09
 ---
 
 # Settings: the agent instructions card's content touches its edges
@@ -22,3 +23,9 @@ Maintainer report (4.12.2026, test installation, pilot.998): Settings › Ohjeet
 ## Quick Test
 
 Settings › Ohjeet agentille at 1440 and 390 px, light and dark: the card's content has the same inner spacing as the other Settings cards.
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.

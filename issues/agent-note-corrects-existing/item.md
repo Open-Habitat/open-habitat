@@ -1,14 +1,15 @@
 ---
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-09
 type: feature
 reporter: jari
-status: testing
+status: done
 priority: normal
 provenance: maintainer
 lane: agent-note-settings
 preparation: ready
 lane_seq: 2
+closed: 2026-12-09
 ---
 
 # Note conversation: the agent may correct the existing note, not only append
@@ -25,3 +26,9 @@ Maintainer-approved wording (`web/src/text/agentNote.ts`, `instruction.frame`):
 - en: "If the file ${path} already exists, read it first. Change what my answers now change, add what is new, and leave the rest of its text as it is."
 
 The rest of the frame (show the whole note, write only after acceptance) stays. Swedish follows the English meaning if a Swedish catalog exists.
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.

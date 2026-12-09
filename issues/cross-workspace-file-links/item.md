@@ -1,14 +1,15 @@
 ---
 created: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-09
 type: feature
 reporter: jari
-status: testing
+status: done
 priority: normal
 preparation: ready
 provenance: chat
 lane: cross-workspace-links
 lane_seq: 1
+closed: 2026-12-09
 ---
 
 # File links into another workspace open in the file browser
@@ -30,3 +31,9 @@ Jari (2.12.2026): file links that point into another workspace (another reposito
 ### 2026-12-02T09:26:18Z · @jari
 
 (via conductor) Jari 2.12.2026: links open any file the person's Unix user may read, for viewing; the kernel's permission is the boundary, not the home directory or the workspaces.
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.

@@ -1,15 +1,16 @@
 ---
 created: 2026-11-27
-updated: 2026-11-28
+updated: 2026-12-09
 type: improvement
 reporter: jari
-status: testing
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:conductor-2711/server-browser-frame
 lane: server-browser-frame
 lane_seq: 1
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Server browser frame: fewer control steps, no clipboard dialog, close tab, larger picture
@@ -27,3 +28,9 @@ and its component): the frame around the remote picture is too heavy.
   is a fixed size).
 
 Agreed next action: a prototype round of the server browser's frame.
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.

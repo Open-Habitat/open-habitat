@@ -1,15 +1,16 @@
 ---
 created: 2026-11-28
-updated: 2026-11-29
+updated: 2026-12-09
 type: improvement
 reporter: jari
-status: testing
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:conductor-2711/sounds-quality
 lane: sounds-quality
 lane_seq: 1
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Attention sounds are not yet as good as a reference system sound (e.g. Apple Glass)
@@ -31,3 +32,9 @@ Jari 29.11.2026: round 1 did not improve. Analyse the real macOS system sounds o
 ### 2026-11-29T19:14:03Z · @jari
 
 (via conductor) Jari 29.11.2026 (round 2): the sounds are better now. Take direction A, Matala ja soiva, for all sounds and make it the default. Next: implementation.
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.

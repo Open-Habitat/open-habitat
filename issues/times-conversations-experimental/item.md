@@ -1,13 +1,14 @@
 ---
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-12-09
 type: feature
 reporter: jari
-status: testing
+status: done
 priority: normal
 lane: conversation-history
 lane_seq: 1
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Times in conversations (experimental)
@@ -30,3 +31,9 @@ rounds 1–3, decisions 24.–26.11.2026), behind an experimental switch:
 
 Round 3's `result.md` "Decisions for later review" list the remaining details; host facts
 say no new host data is needed (native entry timestamps already reach the browser).
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.

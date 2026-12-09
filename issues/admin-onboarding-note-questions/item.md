@@ -1,8 +1,8 @@
 ---
 created: 2026-11-21
-updated: 2026-12-02
+updated: 2026-12-09
 type: feature
-status: testing
+status: done
 priority: normal
 provenance: other
 provenance_detail: worker proposal answering the maintainer's question in new-user-agent-instructions-template
@@ -12,6 +12,7 @@ originating_run_kind: spinoff
 lane: onboarding-note
 lane_seq: 1
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Administrator-defined questions for the person's agent note in onboarding
@@ -72,3 +73,9 @@ Jari 29.11.2026: direction 1 (additional questions) is better, but give Habitat'
 ### 2026-11-29T19:40:07Z · @jari
 
 (via conductor) Jari 29.11.2026: the agent saves the note itself with its own file tools, like every other file; no page Save button. Direction: free-form instructions (decided earlier).
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.

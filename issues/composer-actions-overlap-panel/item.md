@@ -1,8 +1,8 @@
 ---
 created: 2026-11-12
-updated: 2026-11-27
+updated: 2026-12-09
 type: bug
-status: testing
+status: fixed
 priority: high
 provenance: other
 provenance_detail: conductor, screenshot review
@@ -10,6 +10,7 @@ source_ref: screenshot:frontmatter-1440-light/composer
 lane: composer
 lane_seq: 0
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Composer action row overlaps (Tiedosto / Sanele) when the file panel is open
@@ -29,3 +30,9 @@ So the row must stay legible in a narrow conversation column: labels collapse
 to icons (with accessible names and tooltips) or the row wraps, instead of
 overlapping. Check the narrow column both with the file panel open at common
 laptop widths and on a phone.
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.

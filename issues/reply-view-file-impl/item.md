@@ -1,12 +1,13 @@
 ---
 created: 2026-11-27
-updated: 2026-11-27
+updated: 2026-12-09
 type: feature
 reporter: jari
-status: testing
+status: done
 priority: normal
 lane: unlaned
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Reply to a view or file card (experimental)
@@ -27,3 +28,9 @@ Implement replying to a view or file card as Jari decided on 27.11.2026 (issue
   or the file name for a file row); a cut title ends with "…".
 - The `<reply-to>` block the server adds tells the agent which offer (and which file) was
   replied to, in English, as round 1's host facts describe.
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.

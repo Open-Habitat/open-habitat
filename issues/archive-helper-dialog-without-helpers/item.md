@@ -1,14 +1,15 @@
 ---
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-09
 type: bug
 reporter: jari
-status: testing
+status: fixed
 priority: normal
 provenance: maintainer
 lane: helper-archive
 lane_seq: 1
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Archiving a conversation without helpers shows a confusing helper dialog when helper status cannot be read
@@ -32,3 +33,9 @@ Two defects:
 ## Quick Test
 
 Archive a conversation that has never had a helper, also while the helper-status read fails: it archives like any conversation, without the helper dialog.
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.

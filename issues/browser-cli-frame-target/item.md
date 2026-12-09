@@ -1,14 +1,15 @@
 ---
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-09
 type: feature
 reporter: jari
-status: testing
+status: done
 priority: normal
 provenance: maintainer
 lane: browser-cli-friction
 lane_seq: 2
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Browser CLI: page actions cannot act inside cross-origin iframes (--frame)
@@ -26,3 +27,9 @@ Related: `server-browser-reveal-guard-frames`; `browser upload` already reaches 
 ## Quick Test
 
 On a page whose form lives in a cross-origin iframe, the agent lists the frames, then fills and submits the form with frame-targeted `type` and `click`.
+
+## Resolution
+
+### 2026-12-09T20:07:13Z · @issuectl
+
+Verified on a test installation 2026-12-04.
