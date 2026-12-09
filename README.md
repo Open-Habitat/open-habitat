@@ -224,15 +224,18 @@ brings:
 
 - a server: Ubuntu 24.04 LTS, amd64 or arm64. Start with **4 vCPU, 8 GB RAM and about 160 GB SSD**, for example a Hetzner CPX32 or a similar machine at any provider. See [server sizing](docs/operations.md#server-sizing);
 - a DNS name and a TLS certificate for it;
-- a way to sign in: passkeys need nothing outside the server, and GitHub sign-in needs a GitHub OAuth app;
-- for each person an AI subscription or key of their own, or one key for the
-  server.
+- a way to sign in: use local passkeys for a first trial (no external identity
+  provider), or set up a GitHub OAuth app for GitHub sign-in;
+- model access, separate from Habitat sign-in: each person can connect their
+  own subscription or API key, or the administrator can supply a site key.
 
 Follow the [fresh-server quickstart](docs/operations.md#quickstart-fresh-ubuntu-2404-to-first-sign-in)
 for the verified downloads, site file, and exact prepare and apply commands.
 Each dry run only previews its plan. The quickstart shows the separate live
-commands that install the host after approval. Sign in and get one agent
-reply yourself before sharing the address with your team.
+commands that install the host after approval. For passkeys, the administrator
+opens a private, one-time setup link to create the owner. Sign in, connect a
+model provider, and get one agent reply before sharing the address with your
+team.
 
 > [!TIP]
 > **Let your agent do it.** The [operator guide](docs/operations.md) is
