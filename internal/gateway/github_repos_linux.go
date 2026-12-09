@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -21,6 +22,8 @@ const githubReposPath = "/api/v1/onboarding/github/repos"
 
 // A thousand projected repositories with full descriptions.
 const catalogReplyLimit = 2 << 20
+
+var githubCatalogBinding = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 func (a *Auth) githubRepos(w http.ResponseWriter, r *http.Request) {
 	// Fixed reasons only: never log native bytes, credentials or repository data.
@@ -120,6 +123,7 @@ func (a *Auth) githubRepos(w http.ResponseWriter, r *http.Request) {
 	var reply struct {
 		SchemaVersion int    `json:"schema_version"`
 		Login         string `json:"login,omitempty"`
+		Connection    string `json:"github_connection,omitempty"`
 		Complete      bool   `json:"complete"`
 		Repositories  []struct {
 			FullName      string  `json:"full_name"`
@@ -136,7 +140,7 @@ func (a *Auth) githubRepos(w http.ResponseWriter, r *http.Request) {
 	d := json.NewDecoder(strings.NewReader(string(b)))
 	d.DisallowUnknownFields()
 	var extra any
-	if !jsoncheck.NoDuplicates(b) || d.Decode(&reply) != nil || d.Decode(&extra) != io.EOF || reply.SchemaVersion != 1 || (reply.Login != "" && !catalogOwner(reply.Login)) || reply.Repositories == nil || len(reply.Repositories) > 1000+maxOnboardingDefaults {
+	if !jsoncheck.NoDuplicates(b) || d.Decode(&reply) != nil || d.Decode(&extra) != io.EOF || reply.SchemaVersion != 1 || (target.Provider == "local" && !githubCatalogBinding.MatchString(reply.Connection)) || (target.Provider != "local" && reply.Connection != "") || (reply.Login != "" && !catalogOwner(reply.Login)) || reply.Repositories == nil || len(reply.Repositories) > 1000+maxOnboardingDefaults {
 		fail(503, "daemon_unavailable", "catalog_invalid")
 		return
 	}

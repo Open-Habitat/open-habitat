@@ -113,6 +113,38 @@ test("@local-github local passkey settings can connect and disconnect without si
   await expect(page).toHaveURL(/\/settings\/code-hosts$/);
 });
 
+test("@local-github picks, searches and clones a private repository from a local account", async ({
+  page,
+}) => {
+  await localGitHub(page);
+  await getGitHubDeviceCode(page);
+  expect((await page.request.post("/fixture/github-approve")).status()).toBe(
+    204,
+  );
+  await expect(page.getByTestId("local-github-dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/settings\/code-hosts$/);
+  await page.goto("/workspaces/new");
+  const personal = page.getByTestId("repository-option-fixture-octo/personal");
+  const team = page.getByTestId("repository-option-fixture-org/team-tools");
+  await expect(personal).toBeVisible();
+  await expect(team).toBeVisible();
+  await page.getByTestId("repository-search").fill("team-tools");
+  await expect(personal).toHaveCount(0);
+  await team.click();
+  expect((await page.request.post("/fixture/clone?mode=hold")).ok()).toBe(true);
+  await page.getByTestId("repository-clone").click();
+  await expect(page.getByTestId("clone-job")).toBeVisible();
+  expect((await page.request.post("/fixture/clone?mode=release")).ok()).toBe(
+    true,
+  );
+  await expect(page.getByTestId("cloned-workspace-open")).toBeVisible();
+  await team.click();
+  await expect(page.getByTestId("repo-details")).toHaveAttribute(
+    "data-state",
+    "workspace",
+  );
+});
+
 test("@local-github cancelling the device dialog cancels the owned native attempt", async ({
   page,
 }) => {

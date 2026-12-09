@@ -70,6 +70,7 @@ const fi = {
     "Repoa ei voi hakea eikä kloonata ennen kuin GitHub-yhteys toimii.",
   asWorkspace: "työtilana",
   cannotStart: "Kloonausta ei voi aloittaa juuri nyt.",
+  localGitHubFailure: "GitHub-toiminto ei onnistunut.",
   oneAtATime: (name: string) =>
     `Kloonaus ${name} on käynnissä. Yksi kloonaus kerrallaan.`,
   gitlabExpired:
@@ -188,6 +189,7 @@ export const newWorkspacePageText = catalog(
       "The repository cannot be looked up or cloned until the GitHub connection works.",
     asWorkspace: "workspace",
     cannotStart: "A clone cannot be started just now.",
+    localGitHubFailure: "The GitHub action didn’t complete.",
     oneAtATime: (name) =>
       `The clone of ${name} is running. One clone at a time.`,
     gitlabExpired:

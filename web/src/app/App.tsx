@@ -3296,6 +3296,7 @@ export function App() {
       )
     ) : location.pathname === "/workspaces/new" ? (
       <NewWorkspacePage
+        localSignIn={signInProvider === "local"}
         github={githubWarning}
         onReconnect={
           !syntheticDemo && signInProvider === "github"

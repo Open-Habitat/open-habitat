@@ -8,6 +8,7 @@
   "properties": {
     "schema_version": {"const": 1},
     "login": {"description": "The bound GitHub account's own login, from the same /user check that binds the catalog to this user; absent when GitHub gave none that is a valid owner name.", "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"},
+    "github_connection": {"$ref": "#/$defs/github_connection"},
     "complete": {"type": "boolean"},
     "repositories": {"description": "At most 1000 from the catalog and the up to 20 site defaults looked up by name.", "type": "array", "maxItems": 1020, "items": {"$ref": "#/$defs/repository"}}
   },
@@ -18,7 +19,6 @@
       "type": "object", "required": ["full_name", "private", "description", "html_url", "pushed_at", "size_kib", "default_branch", "owner_type"],
       "properties": {
         "full_name": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$"},
-        "github_connection": {"$ref": "#/$defs/github_connection"},
         "private": {"type": "boolean"},
         "description": {"type": "string", "maxLength": 500},
         "html_url": {"type": "string", "pattern": "^https://github\\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$"},

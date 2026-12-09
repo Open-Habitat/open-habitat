@@ -2372,7 +2372,7 @@ const fi = {
     N09: {
       name: "Kloonaa työtilaksi",
       lead: "Aloittaa kloonauksen. Valmis repo näkyy työtilana.",
-      know: "Kloonaus jatkuu palvelimella, vaikka poistut sivulta.",
+      know: "GitHub-repo kloonataan yhdistetyllä GitHub-tilillä. Kloonaus jatkuu, vaikka poistut sivulta.",
     },
     N10: {
       name: "Kloonaukset",
@@ -4812,7 +4812,7 @@ export const explainModeText = catalog(
       N09: {
         name: "Clone as a workspace",
         lead: "Starts cloning. The finished repository shows up as a workspace.",
-        know: "Cloning goes on on the server even if you leave the page.",
+        know: "GitHub repositories use the connected GitHub account. Cloning continues if you leave the page.",
       },
       N10: {
         name: "Clones",

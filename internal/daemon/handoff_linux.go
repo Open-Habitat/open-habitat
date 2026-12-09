@@ -79,13 +79,20 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle(RecapSettingsPath, RecapSettingsHandler(cfg, server.TrustedPeer, pi))
 	claude := &claudeLogin{device: pi, onSignedIn: func() { signedIn() }}
 	mux.Handle("/api/v1/pi/claude-login", claude.handler(cfg, server.TrustedPeer))
-	mux.Handle(RepoCatalogPath, RepoCatalogHandler(cfg, server.TrustedPeer))
 	githubOrgs := newGitHubOrgs(func(ctx context.Context, args ...string) ([]byte, error) { return runRepoGH(ctx, cfg.Home, args...) })
-	mux.Handle(RepoLookupPath, repoLookupHandlerNoting(cfg, server.TrustedPeer, githubOrgs))
+	var githubHost *nativegh.CodeHost
+	if cfg.Provider == subject.ProviderLocal {
+		githubHost = nativegh.NewCodeHost(cfg.Home)
+		mux.Handle(RepoCatalogPath, LocalGitHubCatalog(cfg, server.TrustedPeer, githubHost))
+		mux.Handle(RepoLookupPath, LocalGitHubLookup(cfg, server.TrustedPeer, githubHost))
+	} else {
+		mux.Handle(RepoCatalogPath, RepoCatalogHandler(cfg, server.TrustedPeer))
+		mux.Handle(RepoLookupPath, repoLookupHandlerNoting(cfg, server.TrustedPeer, githubOrgs))
+	}
 	mux.Handle(GitIdentityPath, GitIdentityHandler(cfg, server.TrustedPeer))
 	integrationEnv := newIntegrationEnv(cfg)
 	forges := Forges{Gitea: newGitea(cfg, integrationEnv), GitLab: newGitLab(cfg, integrationEnv)}
-	clones := NewCloneJobs(ctx, cfg, server.TrustedPeer).WithForges(forges)
+	clones := NewCloneJobs(ctx, cfg, server.TrustedPeer).WithForges(forges).WithLocalGitHub(githubHost)
 	server.SetPlanConsumer(clones.Plan)
 	server.SetSeedConsumer(func(ctx context.Context, s transport.Seed) string { return pi.SeedSiteKey(ctx, s.Provider, s.Key) })
 	mux.Handle(RepoClonesPath, clones.Handler())
@@ -162,7 +169,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle("/api/v1/agents/", HistoryHandler(cfg, server.TrustedPeer))
 	mux.Handle(SearchPath, SearchHandler(cfg, server.TrustedPeer))
 	mux.Handle(ContextDetailPattern, ContextDetailHandler(cfg, server.TrustedPeer, pi))
-	catalog := newIntegrations(ctx, cfg, integrationEnv, forges, controller.asksMicrosoft)
+	catalog := newIntegrations(ctx, cfg, integrationEnv, forges, controller.asksMicrosoft, githubHost)
 	// A recovery, migration or login cancelled at shutdown finishes its step
 	// before the daemon exits.
 	defer catalog.Stop()
@@ -245,7 +252,7 @@ func listenerRefusal(refused, ended string, err error) error {
 // operator's pinned tools, run as this user, with sync clients supervised for
 // the daemon's lifetime. An untrusted or malformed operator configuration
 // leaves every entry unavailable rather than stopping the daemon.
-func newIntegrations(ctx context.Context, cfg transport.Config, env integrations.Env, forges Forges, asks func(pid int) bool) *integrations.Catalog {
+func newIntegrations(ctx context.Context, cfg transport.Config, env integrations.Env, forges Forges, asks func(pid int) bool, githubHost *nativegh.CodeHost) *integrations.Catalog {
 	log := diagnostic.New(os.Stderr, "daemon").With("user", cfg.Username, "component", "integrations")
 	opts := []integrations.Option{integrations.WithTrash(func(rel string) error { return TrashCloudDirectory(cfg.Home, rel) }), integrations.WithMicrosoftAsks(asks)}
 	if forges.Gitea != nil {
@@ -254,8 +261,8 @@ func newIntegrations(ctx context.Context, cfg transport.Config, env integrations
 	if forges.GitLab != nil {
 		opts = append(opts, integrations.WithGitLab(forges.GitLab))
 	}
-	if cfg.Provider == subject.ProviderLocal {
-		opts = append(opts, integrations.WithGitHubCodeHost(nativegh.NewCodeHost(cfg.Home)))
+	if githubHost != nil {
+		opts = append(opts, integrations.WithGitHubCodeHost(githubHost))
 	}
 	catalog := integrations.New(env, integrations.Production(), log, opts...)
 	catalog.Start(ctx)

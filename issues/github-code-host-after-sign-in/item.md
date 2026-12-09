@@ -124,3 +124,7 @@ provider-free tests before landing the complete connector.
 ### 2026-12-09T04:09:37Z · @implementation-worker
 
 Same-UID terminal mutations are handled best effort: refuse ambiguity at preflight, abort detectable changes, and do not roll back an unowned login. The packaged CLI does not offer an atomic preflight-state comparison. The unfinished implementation checkpoint and remaining checks are recorded in result.md.
+
+### 2026-12-09T05:45:44Z · @worker
+
+Part 3 uses the existing New Workspace picker and a transfer-only Git helper. Native account changes invalidate the selection; no persistent Git helper is installed.

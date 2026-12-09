@@ -27,16 +27,27 @@ helper configuration; this slice installs no helper.
   approved, and show the name only after the native readback. The alternative
   was to advance directly to a picker that is not part of this slice.
 
-### Part 3 — not started here
+### Part 3 — New Workspace
 
-Expose the verified local account in the normal New Workspace flow. List
-and look up repositories with that account, bind selections and jobs to its
-numeric GitHub ID and native generation, and reject stale selections before
-starting an HTTPS clone. Keep the remote URL free of credentials. Define
-owned native Git-helper setup and cleanup, serialize logout with clone holds,
-and keep the older GitHub sign-in path intact. Add picker/clone tests for
-private access, an account swap, and logout during a clone. GitHub and its
-organizations still decide access; do not introduce a separate allowlist.
+The normal picker reads the connected account's private, personal and
+organization repositories, including collaborations. Settings stays in place
+on connection success. The picker marks existing workspaces by origin and
+uses the existing job progress and open-workspace controls.
+
+#### Decisions for later review
+
+- **Use a transfer-only Git helper.** Rather than install and later remove
+  shared or per-checkout Git settings, constrain the helper to this HTTPS
+  clone and the observed native account. This leaves terminal Git behavior and
+  the checkout's clean remote alone; it does not set up credentials for later
+  native fetches or pushes. Local clones are full, not blobless, so ordinary
+  reads do not depend on later authenticated object fetches.
+- **Retain the normal picker and its exact-name fallback.** The bounded
+  catalog is searchable by name; for a repository beyond the list, an exact
+  `owner/repo` lookup asks GitHub again. There is no separate allowlist.
+- **Keep the local account out of legacy sign-in state.** The picker reads
+  present readiness directly; the legacy snapshot field still describes
+  the sign-in-bound adapter, not this connection.
 
 ## Historical backend checkpoint (before enabling Settings)
 

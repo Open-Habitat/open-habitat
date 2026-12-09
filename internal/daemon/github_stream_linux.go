@@ -164,14 +164,23 @@ func (p *gitProgressWriter) Write(b []byte) (int, error) {
 
 // pre are Git options before "clone"; config are values the new repository
 // is created with (git clone --config), which also apply to its first fetch.
-func cloneProgressCommand(ctx context.Context, program, home string, child int, url, mode string, emit cloneProgressSink, pre, config []string) error {
+func cloneProgressCommand(ctx context.Context, program, home string, child int, url, mode string, emit cloneProgressSink, pre, config []string, localGH ...string) error {
 	copyFD, err := unix.Dup(child)
 	if err != nil {
 		return err
 	}
 	file := os.NewFile(uintptr(copyFD), "checkout")
 	defer file.Close()
+	if len(localGH) != 0 {
+		// These settings belong to this process, not the checkout or the
+		// user's global Git config. Git itself has no home credentials;
+		// only the pinned helper receives the native gh home.
+		pre = []string{"-c", "credential.helper=", "-c", `credential.https://github.com.helper=!HOME="$HABITAT_GH_HOME" "$HABITAT_GH_PROGRAM" auth git-credential`, "-c", "http.followRedirects=false", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always"}
+	}
 	args := append(append([]string{}, pre...), "clone", "--progress")
+	if len(localGH) != 0 {
+		args = append(args, "--template=")
+	}
 	for _, v := range config {
 		args = append(args, "--config", v)
 	}
@@ -182,6 +191,10 @@ func cloneProgressCommand(ctx context.Context, program, home string, child int, 
 	cmd.ExtraFiles = []*os.File{file}
 	cmd.Dir = "/proc/" + strconv.Itoa(os.Getpid()) + "/fd/" + strconv.Itoa(int(file.Fd()))
 	cmd.Env = []string{"HOME=" + home, "XDG_CONFIG_HOME=" + filepath.Join(home, ".config"), "PATH=/usr/bin:/bin", "GH_PROMPT_DISABLED=1", "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never", "GIT_CONFIG_NOSYSTEM=1", "GIT_OPTIONAL_LOCKS=0"}
+	if len(localGH) != 0 {
+		cmd.Env[0] = "HOME=/dev/null"
+		cmd.Env = append(cmd.Env, "GIT_CONFIG_GLOBAL=/dev/null", "HABITAT_GH_HOME="+home, "HABITAT_GH_PROGRAM="+localGH[0])
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = time.Second
 	cmd.Stdout = io.Discard

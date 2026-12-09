@@ -55,13 +55,20 @@ export type Catalog = {
   schema_version: 1;
   /** The bound GitHub account's own login, when GitHub gave a valid one. */
   login?: string;
+  github_connection?: string;
   /** False when the daemon's page bound was reached; exact names still resolve through lookup. */
   complete: boolean;
   /** Newest push first. */
   repositories: Repo[];
 };
 export type Lookup =
-  | { schema_version: 1; full_name: string; state: "found"; repository: Repo }
+  | {
+      schema_version: 1;
+      full_name: string;
+      state: "found";
+      repository: Repo;
+      github_connection?: string;
+    }
   | { schema_version: 1; full_name: string; state: "not_found" }
   /** GitHub refused it because its organisation keeps the app out. */
   | {
@@ -246,6 +253,7 @@ export async function startClone(
   csrf: string,
   restart = false,
   signal?: AbortSignal,
+  binding?: string,
 ): Promise<CloneJob> {
   let r: Response;
   try {
@@ -265,6 +273,7 @@ export async function startClone(
           action: restart ? "restart" : "start",
           full_name: name,
           mode,
+          github_connection: binding,
         }),
       },
     );

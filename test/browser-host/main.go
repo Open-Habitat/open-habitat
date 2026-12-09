@@ -356,6 +356,14 @@ esac
 	}()
 	gitProgram := filepath.Join(tmp, "synthetic-git")
 	gitScript := `#!/bin/sh
+if [ -n "${HABITAT_GH_PROGRAM:-}" ]; then
+  [ "$HOME" = /dev/null ] && [ "$GIT_CONFIG_GLOBAL" = /dev/null ] || exit 1
+  [ "$2" = credential.helper= ] && [ "$9" = -c ] || exit 1
+  helper=${4#*=!}
+  result=$(printf 'protocol=https\nhost=github.com\n\n' | /bin/sh -c "$helper get") || exit 1
+  case "$result" in *password=fixture*) ;; *) exit 1 ;; esac
+  shift 10
+fi
 if [ "$1" = clone ]; then
   # clone --progress [--filter=blob:none] -- <url> .
   n=0
@@ -536,10 +544,16 @@ esac
 			}
 			return "usable"
 		}
-		mux.Handle(daemon.RepoCatalogPath, daemon.RepoCatalogHandlerWithFixtureGH(cfg, trusted, ghProgram, home))
-		mux.Handle(daemon.GitIdentityPath, daemon.GitIdentityHandlerWithFixturePrograms(cfg, trusted, home, ghProgram, "/usr/bin/git"))
-		mux.Handle(daemon.RepoLookupPath, daemon.RepoLookupHandlerWithFixtureGH(cfg, trusted, ghProgram, home))
 		repoRoot, _ := filepath.Abs(filepath.Join(os.Args[1], "../.."))
+		githubHost := fixtureGitHubCodeHost(home, repoRoot, cfg.Provider)
+		if githubHost != nil {
+			mux.Handle(daemon.RepoCatalogPath, daemon.LocalGitHubCatalog(cfg, trusted, githubHost))
+			mux.Handle(daemon.RepoLookupPath, daemon.LocalGitHubLookup(cfg, trusted, githubHost))
+		} else {
+			mux.Handle(daemon.RepoCatalogPath, daemon.RepoCatalogHandlerWithFixtureGH(cfg, trusted, ghProgram, home))
+			mux.Handle(daemon.RepoLookupPath, daemon.RepoLookupHandlerWithFixtureGH(cfg, trusted, ghProgram, home))
+		}
+		mux.Handle(daemon.GitIdentityPath, daemon.GitIdentityHandlerWithFixturePrograms(cfg, trusted, home, ghProgram, "/usr/bin/git"))
 		if giteaServer != nil {
 			if e := giteaFixtureHome(home, giteaServer); e != nil {
 				log.Fatal(e)
@@ -550,9 +564,9 @@ esac
 				log.Fatal(e)
 			}
 		}
-		catalog, forges := fixtureIntegrations(home, repoRoot, self, giteaServer, gitlabServer, fixtureGitHubCodeHost(home, repoRoot, cfg.Provider))
+		catalog, forges := fixtureIntegrations(home, repoRoot, self, giteaServer, gitlabServer, integrations.WithGitHubCodeHost(githubHost))
 		handler := daemon.SnapshotHandlerWithNativeRootAndForges(cfg, func(r *http.Request) bool { return r.Context().Value("peer") == uid }, discover, home, forges)
-		cloneJobs := daemon.NewCloneJobsWithFixturePrograms(context.Background(), cfg, trusted, home, ghProgram, gitProgram).WithForges(forges)
+		cloneJobs := daemon.NewCloneJobsWithFixturePrograms(context.Background(), cfg, trusted, home, ghProgram, gitProgram).WithForges(forges).WithLocalGitHub(githubHost)
 		planTargets[m.Subject] = cloneJobs
 		clones := cloneJobs.Handler()
 		mux.Handle(daemon.RepoClonesPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

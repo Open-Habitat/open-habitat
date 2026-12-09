@@ -308,7 +308,12 @@ The packages divide the work as follows.
   remains inactive for the local subject, as do the sign-in-bound list,
   clone, publish and Git identity routes. The separate Settings code-host
   adapter uses the mapped local user's own protected `gh` state without
-  changing Habitat identity. It starts device login only with consent from a
+  changing Habitat identity. Its browser repository selections bind to the
+  observed account and native state, not the Habitat subject. Only the clone
+  process gets the GitHub helper, for its fixed HTTPS origin; never install a
+  persistent helper or add the connection to the agent repository routes.
+  A shared native hold excludes Habitat logout during the transfer.
+  It starts device login only with consent from a
   local passkey session, refuses to replace an existing login, and relays the
   code only to the session that started it. Local logout requires a fresh,
   disconnect-specific passkey assertion bound to the displayed native state;

@@ -21,6 +21,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
+	"github.com/open-habitat/open-habitat/internal/nativegh"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
@@ -56,6 +57,7 @@ type repoReply struct {
 	// Login is the bound GitHub account's own login, read by the same /user
 	// check, so the browser can tell the person's own repositories apart.
 	Login        string     `json:"login,omitempty"`
+	Connection   string     `json:"github_connection,omitempty"`
 	Complete     bool       `json:"complete"`
 	Repositories []repoItem `json:"repositories"`
 }
@@ -122,6 +124,39 @@ func RepoCatalogHandler(cfg transport.Config, trusted func(*http.Request) bool) 
 func RepoCatalogHandlerWithFixtureGH(cfg transport.Config, trusted func(*http.Request) bool, program, home string) http.Handler {
 	return repoCatalogHandler(cfg, trusted, func(ctx context.Context, args ...string) ([]byte, error) {
 		return runRepoGHProgram(ctx, home, program, args...)
+	})
+}
+
+// LocalGitHubCatalog is mounted only on the browser listener of a local daemon.
+func LocalGitHubCatalog(cfg transport.Config, trusted func(*http.Request) bool, host *nativegh.CodeHost) http.Handler {
+	return repoCatalogHandlerAt(cfg, trusted, nil, RepoCatalogPath, host)
+}
+
+func LocalGitHubLookup(cfg transport.Config, trusted func(*http.Request) bool, host *nativegh.CodeHost) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name, ok := lookupNameAt(r, RepoLookupPath)
+		if !ok || !historyAuthorized(cfg, trusted, r) {
+			snapshotError(w, 400, "invalid_request")
+			return
+		}
+		extendReply(w, 25*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+		u, err := host.Use(ctx)
+		if err != nil {
+			snapshotError(w, 409, "github_auth_unavailable")
+			return
+		}
+		defer u.Release()
+		raw, err := u.RepositoryAPI(ctx, "/repos/"+name)
+		var repo nativeRepo
+		if err == nil && strictRepoJSON(raw, &repo) == nil && strings.EqualFold(name, repo.FullName) {
+			if item, ok, _ := repo.project(); ok {
+				historyJSON(w, map[string]any{"schema_version": 1, "full_name": name, "state": "found", "repository": item, "github_connection": u.Binding()})
+				return
+			}
+		}
+		snapshotError(w, 503, "native_source_unavailable")
 	})
 }
 
@@ -195,7 +230,7 @@ func catalogDefaults(r *http.Request, path string) (mark string, names []string,
 	return mark, q["default"], true
 }
 
-func repoCatalogHandlerAt(cfg transport.Config, trusted func(*http.Request) bool, run func(context.Context, ...string) ([]byte, error), path string) http.Handler {
+func repoCatalogHandlerAt(cfg transport.Config, trusted func(*http.Request) bool, run func(context.Context, ...string) ([]byte, error), path string, local ...*nativegh.CodeHost) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mark, defaults, valid := catalogDefaults(r, path)
 		if !valid || r.Method != "GET" || r.URL.Path != path || r.URL.EscapedPath() != path || r.ContentLength > 0 || len(r.TransferEncoding) != 0 || r.ProtoMajor != 1 || r.ProtoMinor != 1 {
@@ -210,16 +245,32 @@ func repoCatalogHandlerAt(cfg transport.Config, trusted func(*http.Request) bool
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 		defer cancel()
 		// Check /user first, even when the catalog is empty.
-		login, bound := boundGitHubUser(ctx, cfg, run)
-		if !bound {
-			snapshotError(w, 409, "github_auth_unavailable")
-			return
+		result := repoReply{SchemaVersion: 1, Repositories: []repoItem{}}
+		read := run
+		if len(local) != 0 && local[0] != nil {
+			u, err := local[0].Use(ctx)
+			if err != nil {
+				snapshotError(w, 409, "github_auth_unavailable")
+				return
+			}
+			defer u.Release()
+			result.Login, result.Connection = u.Account.Login, u.Binding()
+			defaults = nil // local code-host connections never import site defaults
+			read = func(ctx context.Context, args ...string) ([]byte, error) {
+				return u.RepositoryAPI(ctx, args[len(args)-1])
+			}
+		} else {
+			login, bound := boundGitHubUser(ctx, cfg, run)
+			if !bound {
+				snapshotError(w, 409, "github_auth_unavailable")
+				return
+			}
+			result.Login = login
 		}
-		result := repoReply{SchemaVersion: 1, Login: login, Repositories: []repoItem{}}
 		seen := map[string]bool{}
 		for page := 1; page <= repoCatalogPages; page++ {
 			endpoint := fmt.Sprintf("/user/repos?affiliation=owner%%2Ccollaborator%%2Corganization_member&per_page=100&page=%d&sort=pushed&direction=desc", page)
-			raw, err := run(ctx, "api", "--method", "GET", endpoint)
+			raw, err := read(ctx, "api", "--method", "GET", endpoint)
 			var rows []nativeRepo
 			if err != nil || strictRepoJSON(raw, &rows) != nil || rows == nil || len(rows) > 100 {
 				snapshotError(w, 503, "native_source_unavailable")

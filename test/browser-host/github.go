@@ -5,16 +5,15 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/open-habitat/open-habitat/internal/daemon/integrations"
 	"github.com/open-habitat/open-habitat/internal/nativegh"
 	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
-func fixtureGitHubCodeHost(home, repoRoot, provider string) integrations.Option {
+func fixtureGitHubCodeHost(home, repoRoot, provider string) *nativegh.CodeHost {
 	if provider != subject.ProviderLocal {
-		return integrations.WithGitHubCodeHost(nil)
+		return nil
 	}
-	return integrations.WithGitHubCodeHost(nativegh.NewFixtureCodeHost(home, filepath.Join(repoRoot, "test/browser-host/gh-fixture.sh")))
+	return nativegh.NewFixtureCodeHost(home, filepath.Join(repoRoot, "test/browser-host/gh-fixture.sh"))
 }
 
 func approveFixtureGitHub(w http.ResponseWriter, tmp string, broker *fixtureBroker) {

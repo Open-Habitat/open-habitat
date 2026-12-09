@@ -25,6 +25,7 @@ const txt = liveText(clonePageText);
 // clone jobs and every write; these components say what they are given.
 
 export type RepoChoice = CatalogRepo & {
+  github_connection?: string;
   /** The route that selects this repository. */
   href: string;
   selected?: boolean;
@@ -462,7 +463,9 @@ export function RepoDetails({
   cloneReason,
   problem,
   push,
+  fullOnly,
 }: {
+  fullOnly?: boolean;
   repo?: CatalogRepo;
   now: number;
   /** On a phone the list and the details are shown one at a time. */
@@ -493,7 +496,7 @@ export function RepoDetails({
   const gitea = repo.source;
   const gitlab = gitea?.provider === "gitlab";
   // A Gitea or GitLab clone is always full: no partial-clone assumptions.
-  const big = !gitea && (repo.size_kib ?? 0) >= largeKiB;
+  const big = !fullOnly && !gitea && (repo.size_kib ?? 0) >= largeKiB;
   const sizeKiB = repo.size_kib ?? 0;
   const reasonId = `clone-reason-${name}`;
   return (
@@ -791,6 +794,7 @@ export function CloneCard({
   busy,
   problem,
   writeReason,
+  transferFailure,
   onOpen,
   onCancel,
   onRetry,
@@ -806,6 +810,7 @@ export function CloneCard({
   problem?: string;
   /** Why no write can be sent now (connection, read-only host). */
   writeReason?: string;
+  transferFailure?: string;
   /** Opens a confirmed clone's workspace, once the workspace list shows it. */
   onOpen?: () => void;
   onCancel?: () => void;
@@ -923,14 +928,18 @@ export function CloneCard({
     body = (
       <>
         <p data-testid="clone-failed" className="ah-clone-title">
-          {view.state === "cancelled" ? txt.cancelled : txt.failed}
-        </p>
-        <p>
           {view.state === "cancelled"
-            ? ""
-            : `${reasonText(view.reason) ?? ""} `}
-          {kept ? txt.kept(dest) : txt.removed}
+            ? txt.cancelled
+            : (transferFailure ?? txt.failed)}
         </p>
+        {(!transferFailure || view.state === "cancelled") && (
+          <p>
+            {view.state === "cancelled"
+              ? ""
+              : `${reasonText(view.reason) ?? ""} `}
+            {kept ? txt.kept(dest) : txt.removed}
+          </p>
+        )}
       </>
     );
     actions = (

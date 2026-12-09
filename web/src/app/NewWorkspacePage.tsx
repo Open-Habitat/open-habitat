@@ -71,7 +71,11 @@ const reason = (table: Record<string, string>, code?: string) =>
 /** A repository from a Gitea or GitLab connection, as the common list
  * holds it. */
 type ForgeRepo = CatalogRepo & { gitea: ForgeCloneSource; base_url: string };
-type ListedRepo = CatalogRepo & { gitea?: ForgeCloneSource; base_url?: string };
+type ListedRepo = CatalogRepo & {
+  gitea?: ForgeCloneSource;
+  base_url?: string;
+  github_connection?: string;
+};
 const giteaKey = (g: ForgeCloneSource) =>
   `${g.connection_id}/${g.repository_id}`;
 const sameGitea = (a?: ForgeCloneSource, b?: ForgeCloneSource) =>
@@ -107,11 +111,13 @@ export function NewWorkspacePage({
   onOpen,
   refresh,
   github,
+  localSignIn,
   onReconnect,
 }: {
   /** A settled fault in the person's GitHub connection, said where the
    * list would be. */
   github?: GitHubWarning;
+  localSignIn?: boolean;
   onReconnect?: () => void;
   csrf?: string;
   token?: string;
@@ -137,7 +143,7 @@ export function NewWorkspacePage({
   const [now] = useState(() => Date.now());
   const [repos, setRepos] = useState<{
     state: "loading" | "failed" | "ready";
-    list: Repo[];
+    list: (Repo & { github_connection?: string })[];
     complete: boolean;
     /** The person's own GitHub login, for the "Omat" section. */
     login?: string;
@@ -174,7 +180,10 @@ export function NewWorkspacePage({
       .then((c) =>
         setRepos({
           state: "ready",
-          list: c.repositories,
+          list: c.repositories.map((repo) => ({
+            ...repo,
+            github_connection: c.github_connection,
+          })),
           complete: c.complete,
           login: c.login,
         }),
@@ -251,7 +260,14 @@ export function NewWorkspacePage({
               ...old,
               [name]:
                 r.state === "found"
-                  ? { state: "found", name, repo: choice(r.repository) }
+                  ? {
+                      state: "found",
+                      name,
+                      repo: choice({
+                        ...r.repository,
+                        github_connection: r.github_connection,
+                      }),
+                    }
                   : lookupView(name, r),
             })),
           )
@@ -265,8 +281,9 @@ export function NewWorkspacePage({
                   [name]: {
                     state: "failed",
                     name,
-                    reason:
-                      e instanceof GitHubError && e.code === "auth"
+                    reason: localSignIn
+                      ? txt.localGitHubFailure
+                      : e instanceof GitHubError && e.code === "auth"
                         ? txt.lookupAuth
                         : undefined,
                   },
@@ -281,7 +298,7 @@ export function NewWorkspacePage({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [wantedKey]);
+  }, [wantedKey, localSignIn]);
 
   const jobFor = (name: string) =>
     clones.jobs.find(
@@ -446,7 +463,15 @@ export function NewWorkspacePage({
       await write();
       return true;
     } catch (e) {
-      setProblems((old) => ({ ...old, [key]: refusal(e, what) }));
+      setProblems((old) => ({
+        ...old,
+        [key]:
+          localSignIn &&
+          (what === "start" || what === "retry") &&
+          !key.startsWith("gitea:")
+            ? txt.localGitHubFailure
+            : refusal(e, what),
+      }));
       return false;
     } finally {
       setBusy(undefined);
@@ -462,7 +487,23 @@ export function NewWorkspacePage({
     act(key, restart ? "retry" : "start", async () => {
       if (!csrf || !store) return;
       if (source) await store.startForge(source, csrf, restart);
-      else await store.start(name, mode, csrf, restart);
+      else {
+        const binding =
+          inCatalog(name)?.github_connection ??
+          Object.values(looked).find(
+            (entry): entry is Extract<LookupView, { state: "found" }> =>
+              entry.state === "found" &&
+              entry.repo.full_name.toLowerCase() === name.toLowerCase(),
+          )?.repo.github_connection;
+        if (localSignIn && !binding) throw new GitHubError("auth");
+        await store.start(
+          name,
+          localSignIn ? "full" : mode,
+          csrf,
+          restart,
+          binding,
+        );
+      }
       // The job's card at the top is now where this clone is followed.
       navigate(route(), { replace: false });
       document
@@ -732,10 +773,14 @@ export function NewWorkspacePage({
               <CloneCard
                 key={card.key}
                 view={card}
+                transferFailure={
+                  localSignIn && !gitea ? txt.localGitHubFailure : undefined
+                }
                 large={
-                  (repo?.size_kib ?? 0) >= largeKiB ||
-                  (card.kind === "interrupted" &&
-                    card.size_bytes >= largeKiB * 1024)
+                  !localSignIn &&
+                  ((repo?.size_kib ?? 0) >= largeKiB ||
+                    (card.kind === "interrupted" &&
+                      card.size_bytes >= largeKiB * 1024))
                 }
                 busy={busy === cardKey}
                 problem={problems[cardKey]}
@@ -767,7 +812,8 @@ export function NewWorkspacePage({
                 }
                 onRetry={(mode) => {
                   if (card.kind === "queued") {
-                    if (csrf) store?.retryClone(card.full_name, csrf);
+                    if (localSignIn) void startClone(card.full_name, "full");
+                    else if (csrf) store?.retryClone(card.full_name, csrf);
                     return;
                   }
                   const id = card.jobId;
@@ -877,7 +923,9 @@ export function NewWorkspacePage({
               incomplete={!repos.complete}
               state={repos.state}
               failure={
-                github || repos.auth ? (
+                localSignIn && repos.state === "failed" && !repos.auth ? (
+                  <p role="status">{txt.localGitHubFailure}</p>
+                ) : github || repos.auth ? (
                   <GitHubPlaceNotice
                     warning={github}
                     onReconnect={onReconnect}
@@ -910,9 +958,11 @@ export function NewWorkspacePage({
                       ? txt.notFound(selectedName)
                       : looked[selectedName].state === "restricted"
                         ? looked[selectedName].reason
-                        : github?.fix
-                          ? txt.needsGitHub(github.fix)
-                          : txt.unreachable}
+                        : localSignIn
+                          ? txt.localGitHubFailure
+                          : github?.fix
+                            ? txt.needsGitHub(github.fix)
+                            : txt.unreachable}
                 </p>
               </aside>
             ) : (
@@ -923,6 +973,7 @@ export function NewWorkspacePage({
                 back={route()}
                 free={quota}
                 state={details}
+                fullOnly={localSignIn}
                 mode={(selected && modes[selected.full_name]) ?? "full"}
                 onMode={(mode) =>
                   selected &&

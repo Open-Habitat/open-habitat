@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -26,7 +28,7 @@ const ghProgram = "/usr/bin/gh"
 // not Git-helper readiness.
 type CodeHost struct {
 	home, program string
-	mu            sync.Mutex
+	mu            sync.RWMutex
 }
 
 func NewCodeHost(home string) *CodeHost { return &CodeHost{home: home, program: ghProgram} }
@@ -56,10 +58,10 @@ type nativeConfig struct {
 // this probe from future API/clone consumers by giving them a different HOME
 // or ambient credentials.
 func (c *CodeHost) Observe(ctx context.Context) (CodeHostAccount, error) {
-	if !c.mu.TryLock() {
+	if !c.mu.TryRLock() {
 		return CodeHostAccount{}, denied
 	}
-	defer c.mu.Unlock()
+	defer c.mu.RUnlock()
 	return c.observe(ctx)
 }
 
@@ -132,6 +134,72 @@ func (c *CodeHost) Disconnect(ctx context.Context, generation [32]byte) error {
 	}
 	return nil
 }
+
+// Use holds the native account against Habitat Connect and Disconnect. A
+// terminal of the same UID can still change it; consumers check before and
+// after native commands. Release must be called once after the last check.
+func (c *CodeHost) Use(ctx context.Context) (*CodeHostUse, error) {
+	if !c.mu.TryRLock() {
+		return nil, denied
+	}
+	account, err := c.observe(ctx)
+	if err != nil || account.ID == 0 {
+		c.mu.RUnlock()
+		return nil, denied
+	}
+	return &CodeHostUse{Account: account, host: c}, nil
+}
+
+type CodeHostUse struct {
+	Account CodeHostAccount
+	host    *CodeHost
+}
+
+func (u *CodeHostUse) Release() { u.host.mu.RUnlock() }
+
+// Binding includes both the API identity and the native generation. The
+// browser can echo it, but only the owning daemon can establish either fact.
+func (u *CodeHostUse) Binding() string {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%d:%x", u.Account.ID, u.Account.Generation)))
+	return hex.EncodeToString(sum[:])
+}
+
+func (u *CodeHostUse) Unchanged(ctx context.Context) bool {
+	state, ok := readNativeConfig(u.host.home)
+	return ok && ctx.Err() == nil && sha256.Sum256([]byte(state.stamp)) == u.Account.Generation
+}
+
+// RepositoryAPI runs only the caller's fixed github.com API reads. Stderr
+// is never returned, and stdout is readable only across an unchanged hold.
+func (u *CodeHostUse) RepositoryAPI(ctx context.Context, endpoint string) ([]byte, error) {
+	if !u.Unchanged(ctx) {
+		return nil, denied
+	}
+	cmd := exec.CommandContext(ctx, u.host.program, "api", "--hostname", "github.com", "--method", "GET", endpoint)
+	cmd.Dir, cmd.Env, cmd.WaitDelay = u.host.home, codeHostEnv(u.host.home), time.Second
+	out := &repositoryOutput{}
+	cmd.Stdout = out
+	err := cmd.Run()
+	if out.overflow || !u.Unchanged(ctx) {
+		return nil, denied
+	}
+	return out.buffer.Bytes(), err
+}
+
+type repositoryOutput struct {
+	buffer   bytes.Buffer
+	overflow bool
+}
+
+func (o *repositoryOutput) Write(p []byte) (int, error) {
+	if o.buffer.Len()+len(p) > 2<<20 {
+		o.overflow = true
+		return 0, denied
+	}
+	return o.buffer.Write(p)
+}
+
+func (u *CodeHostUse) Program() string { return u.host.program }
 
 func (c *CodeHost) initializeConfig(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -221,7 +289,7 @@ func readNativeConfig(home string) (nativeConfig, bool) {
 		child = fd
 	}
 	config, ok := nativeYAML(child, "config.yml", &stamp)
-	if !ok || !unsetSetting(config["http_unix_socket"]) || config["hosts"] != nil || config["oauth_token"] != nil {
+	if !ok || !unsetSetting(config["http_unix_socket"]) || !unsetSetting(config["api_host"]) || config["hosts"] != nil || config["oauth_token"] != nil {
 		return result, false
 	}
 	version := config["version"]
@@ -246,7 +314,7 @@ func readNativeConfig(home string) (nativeConfig, bool) {
 		return result, true
 	}
 	host, ok := yamlObject(hosts["github.com"])
-	if !ok || !unsetSetting(host["http_unix_socket"]) {
+	if !ok || !unsetSetting(host["http_unix_socket"]) || !unsetSetting(host["api_host"]) {
 		return nativeConfig{}, false
 	}
 	user := yamlString(host["user"])

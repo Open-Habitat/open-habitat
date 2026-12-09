@@ -11,7 +11,8 @@
         "schema_version": {"const": 1},
         "full_name": {"$ref": "#/$defs/fullName"},
         "state": {"const": "found"},
-        "repository": {"$ref": "github-repos.schema.json#/$defs/repository"}
+        "repository": {"$ref": "github-repos.schema.json#/$defs/repository"},
+        "github_connection": {"$ref": "github-repos.schema.json#/$defs/github_connection"}
       }
     },
     {

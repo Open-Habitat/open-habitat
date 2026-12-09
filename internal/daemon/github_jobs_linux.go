@@ -21,6 +21,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/daemon/integrations"
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
+	"github.com/open-habitat/open-habitat/internal/nativegh"
 	"github.com/open-habitat/open-habitat/internal/storagequota"
 	"github.com/open-habitat/open-habitat/internal/transport"
 	"golang.org/x/sys/unix"
@@ -60,6 +61,7 @@ func extendReply(w http.ResponseWriter, d time.Duration) {
 // daemon's lifetime, so a job stops only on cancel, failure, its ceiling, or
 // daemon shutdown.
 type CloneJobs struct {
+	localGitHub     *nativegh.CodeHost
 	ctx             context.Context
 	cfg             transport.Config
 	trusted         func(*http.Request) bool
@@ -99,6 +101,11 @@ func (c *CloneJobs) WithGitea(g *integrations.GiteaAdapter) *CloneJobs {
 // WithForges offers both shared code-host adapters' connections.
 func (c *CloneJobs) WithForges(f Forges) *CloneJobs {
 	c.gitea, c.gitlab = f.Gitea, f.GitLab
+	return c
+}
+
+func (c *CloneJobs) WithLocalGitHub(host *nativegh.CodeHost) *CloneJobs {
+	c.localGitHub = host
 	return c
 }
 
@@ -258,17 +265,18 @@ func (c *CloneJobs) handlerAt(path string, trusted func(*http.Request) bool) htt
 			// server's short default write deadline.
 			extendReply(w, 3*time.Minute+30*time.Second)
 			var in struct {
-				Action       string `json:"action"`
-				FullName     string `json:"full_name"`
-				Mode         string `json:"mode"`
-				JobID        string `json:"job_id"`
-				Source       string `json:"source"`
-				ConnectionID string `json:"connection_id"`
-				RepositoryID int64  `json:"repository_id"`
+				Action           string `json:"action"`
+				FullName         string `json:"full_name"`
+				Mode             string `json:"mode"`
+				JobID            string `json:"job_id"`
+				Source           string `json:"source"`
+				ConnectionID     string `json:"connection_id"`
+				RepositoryID     int64  `json:"repository_id"`
+				GitHubConnection string `json:"github_connection"`
 			}
 			if err == nil && int64(len(body)) == r.ContentLength && jsoncheck.NoDuplicates(body) && strictCloneJSON(body, &in) == nil && in.Source != "" {
 				g := forgeCloneRequest{Provider: in.Source, Action: in.Action, ConnectionID: in.ConnectionID, FullName: in.FullName, Mode: in.Mode, RepositoryID: in.RepositoryID}
-				if in.JobID != "" || !validForgeRequest(body, g) {
+				if in.JobID != "" || in.GitHubConnection != "" || !validForgeRequest(body, g) {
 					snapshotError(w, 400, "invalid_request")
 					return
 				}
@@ -286,13 +294,17 @@ func (c *CloneJobs) handlerAt(path string, trusted func(*http.Request) bool) htt
 				}
 				return
 			}
-			if err != nil || int64(len(body)) != r.ContentLength || !jsoncheck.NoDuplicates(body) || strictCloneJSON(body, &in) != nil || in.ConnectionID != "" || in.RepositoryID != 0 || !validCloneAction(body, in.Action, in.FullName, in.Mode, in.JobID) {
+			if err != nil || int64(len(body)) != r.ContentLength || !jsoncheck.NoDuplicates(body) || strictCloneJSON(body, &in) != nil || in.ConnectionID != "" || in.RepositoryID != 0 || !validCloneAction(body, in.Action, in.FullName, in.Mode, in.JobID, in.GitHubConnection) {
 				snapshotError(w, 400, "invalid_request")
 				return
 			}
 			switch in.Action {
 			case "start", "restart":
-				c.start(w, r, in.FullName, in.Mode, in.Action == "restart")
+				if c.localGitHub != nil && path != RepoClonesPath {
+					snapshotError(w, 409, "github_auth_unavailable")
+					return
+				}
+				c.start(w, r, in.FullName, in.Mode, in.Action == "restart", in.GitHubConnection)
 			case "remove":
 				c.remove(w, r, in.FullName, false)
 			case "cancel":
@@ -307,14 +319,20 @@ func (c *CloneJobs) handlerAt(path string, trusted func(*http.Request) bool) htt
 }
 
 // validCloneAction admits exactly the request shapes of github-clone.schema.json.
-func validCloneAction(body []byte, action, name, mode, id string) bool {
+var githubSelection = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+func validCloneAction(body []byte, action, name, mode, id string, binding ...string) bool {
 	var keys map[string]json.RawMessage
 	if json.Unmarshal(body, &keys) != nil {
 		return false
 	}
 	switch action {
 	case "start", "restart":
-		return len(keys) == 3 && validCloneName(name) && (mode == "full" || mode == "blobless") && id == ""
+		valid := validCloneName(name) && id == ""
+		if len(binding) != 0 && binding[0] != "" {
+			return valid && len(keys) == 4 && mode == "full" && githubSelection.MatchString(binding[0])
+		}
+		return valid && len(keys) == 3 && (mode == "full" || mode == "blobless")
 	case "remove":
 		return len(keys) == 2 && validCloneName(name) && mode == "" && id == ""
 	case "cancel", "dismiss":
@@ -353,11 +371,11 @@ func (c *CloneJobs) busy(w http.ResponseWriter) {
 // start admits one job. Admission runs within the request, so its refusals
 // are ordinary errors; after the destination is reserved, the job owns the
 // writer lock, the descriptors and the process until it settles.
-func (c *CloneJobs) start(w http.ResponseWriter, r *http.Request, fullName, mode string, restart bool) {
+func (c *CloneJobs) start(w http.ResponseWriter, r *http.Request, fullName, mode string, restart bool, binding string) {
 	if !c.takeWriter(w, r) {
 		return
 	}
-	job, status, code := c.admit(r.Context(), fullName, mode, restart)
+	job, status, code := c.admit(r.Context(), fullName, mode, restart, binding)
 	if job == nil {
 		snapshotError(w, status, code)
 		return
@@ -375,6 +393,7 @@ type cloneTarget struct {
 	// pre are Git options before the clone command, config the values the
 	// new repository is created with (git clone --config).
 	pre, config []string
+	local       *nativegh.CodeHostUse
 	source      *forgeCloneSource
 	// release ends the job's hold on native state when it settles.
 	release func()
@@ -385,10 +404,20 @@ type cloneTarget struct {
 
 // admit runs with cloneWriter held. A refusal releases it; an admitted job
 // owns it from then on.
-func (c *CloneJobs) admit(parent context.Context, fullName, mode string, restart bool) (*cloneJob, int, string) {
+func (c *CloneJobs) admit(parent context.Context, fullName, mode string, restart bool, binding ...string) (*cloneJob, int, string) {
 	ctx, cancel := context.WithTimeout(parent, 60*time.Second)
 	defer cancel()
-	t, status, code := c.resolveGitHub(ctx, fullName, mode, restart)
+	var t cloneTarget
+	var status int
+	var code string
+	switch {
+	case c.localGitHub != nil && len(binding) == 1 && binding[0] != "" && mode == "full":
+		t, status, code = c.resolveLocalGitHub(ctx, fullName, restart, binding[0])
+	case c.localGitHub == nil && (len(binding) == 0 || binding[0] == ""):
+		t, status, code = c.resolveGitHub(ctx, fullName, mode, restart)
+	default:
+		status, code = 409, "github_auth_unavailable"
+	}
 	if status != 0 {
 		cloneWriter.Unlock()
 		return nil, status, code
@@ -408,6 +437,29 @@ func (c *CloneJobs) resolveGitHub(ctx context.Context, fullName, mode string, re
 		return cloneTarget{}, 409, "github_auth_unavailable"
 	}
 	raw, err := c.run(ctx, c.gh, c.home, "", "api", "--method", "GET", "/repos/"+fullName)
+	return c.githubTarget(parts, fullName, mode, restart, raw, err)
+}
+
+func (c *CloneJobs) resolveLocalGitHub(ctx context.Context, fullName string, restart bool, binding string) (cloneTarget, int, string) {
+	u, err := c.localGitHub.Use(ctx)
+	if err != nil {
+		return cloneTarget{}, 409, "github_auth_unavailable"
+	}
+	if u.Binding() != binding {
+		u.Release()
+		return cloneTarget{}, 409, "github_auth_unavailable"
+	}
+	raw, err := u.RepositoryAPI(ctx, "/repos/"+fullName)
+	t, status, code := c.githubTarget(strings.Split(fullName, "/"), fullName, "full", restart, raw, err)
+	if status != 0 {
+		u.Release()
+		return t, status, code
+	}
+	t.local, t.release = u, u.Release
+	return t, 0, ""
+}
+
+func (c *CloneJobs) githubTarget(parts []string, fullName, mode string, restart bool, raw []byte, err error) (cloneTarget, int, string) {
 	var repo struct {
 		Name     string `json:"name"`
 		FullName string `json:"full_name"`
@@ -563,7 +615,17 @@ func (c *CloneJobs) runJob(ctx context.Context, job *cloneJob, src, child int, s
 func (c *CloneJobs) clone(ctx context.Context, job *cloneJob, src, child int, srcInitial unix.Stat_t, name string, t cloneTarget) (string, string, string) {
 	job.stage("connecting")
 	// An open cwd, not a pathname, pins Git inside the reserved destination.
-	err := cloneProgressCommand(ctx, t.git, c.home, child, t.cloneURL, job.mode, job, t.pre, t.config)
+	var err error
+	if t.local == nil {
+		err = cloneProgressCommand(ctx, t.git, c.home, child, t.cloneURL, job.mode, job, t.pre, t.config)
+	} else if !t.local.Unchanged(ctx) {
+		err = errCloneAuth
+	} else {
+		err = cloneProgressCommand(ctx, t.git, c.home, child, t.cloneURL, job.mode, job, nil, nil, t.local.Program())
+		if err == nil && !t.local.Unchanged(ctx) {
+			err = errCloneAuth
+		}
+	}
 	reason := cloneReason(err)
 	if err == nil {
 		job.stage("verifying")

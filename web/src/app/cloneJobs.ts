@@ -244,9 +244,22 @@ export class CloneJobs {
 
   /** Starts (or, for an interrupted clone, restarts) a clone; the job's own
    * refusal is thrown for the caller to explain. */
-  async start(name: string, mode: CloneMode, csrf: string, restart = false) {
+  async start(
+    name: string,
+    mode: CloneMode,
+    csrf: string,
+    restart = false,
+    binding?: string,
+  ) {
     try {
-      const job = await startClone(name, mode, csrf, restart);
+      const job = await startClone(
+        name,
+        mode,
+        csrf,
+        restart,
+        undefined,
+        binding,
+      );
       this.writes++;
       this.set({
         jobs: [job, ...this.view.jobs.filter((j) => j.job_id !== job.job_id)],
