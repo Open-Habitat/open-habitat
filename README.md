@@ -233,7 +233,7 @@ brings:
 
 - a server: Ubuntu 24.04 LTS, amd64 or arm64. Start with **4 vCPU, 8 GB RAM and about 160 GB SSD**, for example a Hetzner CPX32 or a similar machine at any provider. See [server sizing](docs/operations.md#server-sizing);
 - a DNS name and a TLS certificate for it;
-- a GitHub OAuth app if people will sign in with GitHub, or a release that supports local passkeys;
+- a way to sign in: passkeys need nothing outside the server, and GitHub sign-in needs a GitHub OAuth app;
 - for each person an AI subscription or key of their own, or one key for the
   server.
 
