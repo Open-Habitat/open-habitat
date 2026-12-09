@@ -35,3 +35,7 @@ Maintainer request 8.12.: the multiplayer work so far (owner card, participant s
 ### 2026-12-09T04:23:25Z · @jari
 
 (via conductor) Jari 9.12., people round 1: Siruna is better than the header, but try the chip in the chip row above the text box (where the workers/agents and terminal chips are) instead of the composer's tool row. Riff that.
+
+### 2026-12-09T04:24:08Z · @jari
+
+(via conductor) Jari 9.12., people round 1 answers: one menu for people and the multiplayer settings (model, remembered approvals) is right. A participant may see who else has full rights. The phone-title question concerned the header placement and is moot with the chip.
