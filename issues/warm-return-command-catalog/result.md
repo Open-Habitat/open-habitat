@@ -11,6 +11,10 @@ The completed catalog and expiry now follow the bounded, identity-owned conversa
 
 Evidence: `/var/tmp/agent-keep/warm-return-command-catalog/`.
 
+Harvest logs: `/var/tmp/agent-keep/warm-return-command-catalog/01m9egk4q4sr6kq8fw4qehsych/`.
+
 ## Verification
 
-The warm-return case passed five gate-seed runs and three 4× CPU-throttled runs (250 ms reply jitter), with the worker limit set to two. The ten focused slash/composer cases and focused web (2,476 tests) passed. Local review checked the cache scope, eviction, and late/aborted responses; no session, contract, daemon, or authorization behavior changed.
+On the harvest branch based on `d3d8b8a82`, the warm-return case passed 3/3 and the ten slash/composer cases passed all three runs with `OH_BROWSER_WORKERS=2`. Focused web passed all 2,476 tests. After rebasing onto `2ecae4ea8`, focused web, the warm-return case, and the ten slash/composer cases passed again. Focused self-review checked the final diff's workspace and identity scoping, eviction, stale catalog revalidation, and abort handling. The change only retains completed reads in browser memory; it does not change sessions, the wire contract, daemon state, or authorization.
+
+On the original worker branch, the warm-return case passed five gate-seed runs and three 4× CPU-throttled runs (250 ms reply jitter), with the worker limit set to two. The ten focused slash/composer cases and focused web (2,476 tests) passed. Local review checked the cache scope, eviction, and late/aborted responses; no session, contract, daemon, or authorization behavior changed.

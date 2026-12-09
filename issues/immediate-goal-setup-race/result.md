@@ -8,6 +8,8 @@ The unmodified setup passed three runs with gate seed `aa0746f9ab5f8351` and zer
 
 Evidence: `/var/tmp/agent-keep/immediate-goal-setup-race/`.
 
+Harvest logs: `/var/tmp/agent-keep/immediate-goal-setup-race/01m9egk4q4sr6kq8fw4qehsych/`.
+
 ## Verification
 
-The revised case passed five gate-seed runs on the original worker branch. All three 4× CPU-throttled runs with 250 ms reply jitter reached and clicked the goal, but then hit the 110-second test limit while the header still showed the unnamed conversation placeholder. That later failure is tracked separately in @immediate-goal-title-under-load; the landing fix does not address it. The first-turn assertions and fixture were left unchanged.
+On the harvest branch based on `d3d8b8a82`, the lab spec passed 5/5 with the gate seed, no CPU throttling or reply jitter, and `OH_BROWSER_WORKERS=2`. The same check passed again after rebasing onto `2ecae4ea8`. The revised case also passed five gate-seed runs on the original worker branch. All three 4× CPU-throttled runs with 250 ms reply jitter reached and clicked the goal, but then hit the 110-second test limit while the header still showed the unnamed conversation placeholder. That later failure is tracked separately in @immediate-goal-title-under-load; the landing fix does not address it. The first-turn assertions and fixture were left unchanged.
