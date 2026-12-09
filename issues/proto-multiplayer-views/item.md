@@ -39,3 +39,7 @@ Maintainer request 8.12.: the multiplayer work so far (owner card, participant s
 ### 2026-12-09T04:24:08Z · @jari
 
 (via conductor) Jari 9.12., people round 1 answers: one menu for people and the multiplayer settings (model, remembered approvals) is right. A participant may see who else has full rights. The phone-title question concerned the header placement and is moot with the chip.
+
+### 2026-12-09T04:53:12Z · @jari
+
+(via conductor) Jari 9.12., people round 2: direction 2 Merkki (people icon and count as the last chip of the row above the text box, green dot when someone else is present; looks the same full or empty). The people-handling design is settled. Conductor default, revisit if needed: a participant's chip row shows only the people chip, not the owner's background work. Next: step 4, the participant's view.
