@@ -1,5 +1,6 @@
 import cloneSchema from "../../../contracts/v1/github-clone.schema.json";
 import cloneProgressSchema from "../../../contracts/v1/github-clone-progress.schema.json";
+import githubReposSchema from "../../../contracts/v1/github-repos.schema.json";
 import integrationsSchema from "../../../contracts/v1/integrations.schema.json";
 import accessSchema from "../../../contracts/v1/server-access.schema.json";
 import serverSchema from "../../../contracts/v1/server-onboarding.schema.json";
@@ -21,6 +22,7 @@ const txt = liveText(onboardingSettingsText);
 
 const ajv = new LazyAjv({ strict: false, addFormats: true });
 ajv.addSchema(integrationsSchema);
+ajv.addSchema(githubReposSchema);
 ajv.addSchema(cloneSchema);
 ajv.addSchema(cloneProgressSchema);
 ajv.addSchema(accessSchema);

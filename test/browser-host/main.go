@@ -550,7 +550,7 @@ esac
 				log.Fatal(e)
 			}
 		}
-		catalog, forges := fixtureIntegrations(home, repoRoot, self, giteaServer, gitlabServer, fixtureGitHub(home, repoRoot, cfg.Provider))
+		catalog, forges := fixtureIntegrations(home, repoRoot, self, giteaServer, gitlabServer, fixtureGitHubCodeHost(home, repoRoot, cfg.Provider))
 		handler := daemon.SnapshotHandlerWithNativeRootAndForges(cfg, func(r *http.Request) bool { return r.Context().Value("peer") == uid }, discover, home, forges)
 		cloneJobs := daemon.NewCloneJobsWithFixturePrograms(context.Background(), cfg, trusted, home, ghProgram, gitProgram).WithForges(forges)
 		planTargets[m.Subject] = cloneJobs

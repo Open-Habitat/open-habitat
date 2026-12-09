@@ -10,7 +10,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
-func fixtureGitHub(home, repoRoot, provider string) integrations.Option {
+func fixtureGitHubCodeHost(home, repoRoot, provider string) integrations.Option {
 	if provider != subject.ProviderLocal {
 		return integrations.WithGitHubCodeHost(nil)
 	}
