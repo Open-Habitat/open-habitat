@@ -1,6 +1,6 @@
 ---
 created: 2026-12-05
-updated: 2026-12-08
+updated: 2026-12-09
 type: feature
 status: open
 priority: normal
@@ -22,9 +22,10 @@ A person who skipped GitHub during server setup must be able to connect it later
 [Production proposal](proposal.md) recommends daemon-owned GitHub CLI authorization
 for local users, leaving Habitat login and existing GitHub-sign-in sites unchanged.
 The decision below approves the native direction for preparation; implementation
-awaits the maintainer’s go. The next implementation action is the first slice
-below. The [live acceptance attempts](live-acceptance.md) did not pass. Complete
-browser consent before the device code expires on the next retry.
+awaits the maintainer’s go. The next action is to implement the first slice
+below; preparation remains pending. The [live native CLI check](live-acceptance.md)
+verified login, private repository access and local disconnect against GitHub.
+It did not qualify the Habitat connector for enablement.
 
 ## Decisions
 

@@ -1,4 +1,22 @@
-# Native GitHub CLI live acceptance attempt
+# Native GitHub CLI live acceptance
+
+## December 9, 2026 — live native path
+
+The pinned Ubuntu 24.04 amd64 `gh` (`2.45.0-1ubuntu0.3`, package verification clean) completed real device login, authenticated repository lookup/listing, HTTPS clone through the native helper, and local disconnect. Git was `1:2.43.0-1ubuntu7.5`, one Ubuntu revision ahead of the runtime lock. This was a native CLI exercise from a disposable home under the worker's existing unprivileged UID, not a fresh mapped fixture account, a fresh Habitat installation, or a connector test.
+
+| Step | Observation |
+| --- | --- |
+| Device login | The packaged CLI emitted a device code with no TTY. The authorized tester completed browser consent; the CLI reported login success. The private handoff code was not retained in repository evidence. The test process started with a clean environment, no inherited credentials or keyring session, disabled Git system config and terminal prompting, and `umask 077`. The host CLI configuration was not read or copied. |
+| Account and scopes | Authenticated `/user` matched the agreed fixture account and returned a numeric ID. `gh auth status` confirmed `gist`, `read:org`, and `repo`; `repo` is broad, not read-only or restricted to the selected repo. |
+| Credential storage | The test exercised plaintext fallback. The canonical home and config directories were owned by the test UID at `0700`. `hosts.yml`, `config.yml`, and the later `.gitconfig` were same-UID regular files at `0600`; no additional named or default ACLs were present. An independent non-root UID with no supplementary groups received `EACCES` opening the credential file by its absolute path through the private directory hierarchy. Same-UID access was not prevented. |
+| GitHub repository access | Authenticated `/user/repos` listed the agreed private fixture; direct lookup confirmed it was private and the account had pull permission. A separate denied-repository fixture was **not provisioned**. |
+| Git HTTPS clone | A fresh clone with helpers disabled failed because Git needed credentials. Targeted `gh auth setup-git` installed the empty reset and native helper entries for `github.com` and `gist.github.com`. Helper fill succeeded with output discarded. The same credential-free HTTPS URL then cloned successfully with the helper; the checkout contained the expected `README.md` and the origin still contained no credentials. |
+| Local disconnect | Targeted `gh auth logout` succeeded. Auth status reported no login, authenticated `/user` and helper fill failed, and the token field was absent. The Git helper entries remained, but a private fetch failed for lack of credentials and the existing checkout still contained `README.md`. |
+| Remote state and cleanup | GitHub's Applications page was **not observed**, either before or after logout, by maintainer decision: the same account already used the GitHub CLI app, and the app listing would not distinguish the test authorization. The app grant was not revoked; any residual GitHub-side test token was accepted, and its validity was not probed. The disposable home, config, clone and command output were deleted. The private fixture repository was left in place. |
+
+This completes the scoped live native CLI check, not the connector enablement gate. The fresh mapped-account/daemon environment, Habitat session continuity and isolation, Secret Service behavior, and server-side credential expiry and renewal remain unverified. The next action is implementation of the first slice once approved; preparation remains pending.
+
+## December 8, 2026 — earlier attempts
 
 2026-12-08 · checkout `542bc492a` · **Incomplete: the device code expired before browser consent.** This does not pass the live enablement gate. The [loopback results](runtime-verification.md) are unchanged.
 
@@ -20,4 +38,4 @@ The installed Ubuntu amd64 package matched the `gh` lock (`2.45.0-1ubuntu0.3`). 
 
 Account and scope readback, storage and second-UID checks, live private-repository lookup, list and clone, browser grant comparison, and post-logout checks were not run. No denied fixture was provisioned. The disposable home was deleted; there was no stored login to log out. No remote revocation was attempted. GitHub-side grant and token state were not observed; if a later retry issues a token, local logout and home deletion are the agreed cleanup, and the residual server-side token is accepted.
 
-Reuse the private fixture on the next attempt. Coordinate the browser handoff so the tester can answer before the code expires or promptly release the stale question for a fresh code. The first implementation slice still awaits maintainer approval; do not enable the connector before live acceptance passes.
+The December 9 run reused the private fixture and completed the handoff within the device-code lifetime.
