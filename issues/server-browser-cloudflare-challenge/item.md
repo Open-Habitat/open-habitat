@@ -1,0 +1,18 @@
+---
+created: 2026-12-09
+updated: 2026-12-09
+type: bug
+reporter: conductor
+status: open
+priority: normal
+provenance: chat
+source_ref: chat:conductor-0812/server-browser-cloudflare-challenge
+lane: unlaned
+preparation: ready
+---
+
+# Cloudflare's human check does not pass in the server browser
+
+## Description
+
+Maintainer report 9.12. on a production installation hosted on a cloud VM: a public library site (lumme.finna.fi) shows Cloudflare's 'Performing security verification / Verify you are human' check in the person's server browser, and it does not pass ("tämäkään ei mene läpi"; it has happened on other sites too). Investigate why the check fails even when the person answers it themselves in the Selain panel, and what legitimate options exist so that a person browsing their own accounts can get through.
