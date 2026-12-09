@@ -2,7 +2,7 @@
 created: 2026-11-21
 updated: 2026-12-09
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: observed while fixing the deterministic browser-conversation archive failures
@@ -11,6 +11,7 @@ originating_run: 01m7zjeh33a9dp65mqhybnvpef
 originating_run_kind: spinoff
 lane: unlaned
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Restored conversation's starting turn can flash a raw Pi notice before a stop
@@ -49,3 +50,9 @@ Either the notice that briefly appears in a restored conversation's starting
 turn is identified and kept out of the live work (if it is a raw lifecycle
 signal the person should not see), or the case is shown to be racing the
 fixture and fixed without weakening the assertion.
+
+## Resolution
+
+### 2026-12-09T21:14:27Z · @issuectl
+
+The fixture correction was already on main in 44bc7119c. The restored-turn browser case now checks the lifecycle replay as well as rendered frames.
