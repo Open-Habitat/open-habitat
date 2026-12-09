@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/agents-misplace-rail-section
 lane: unlaned
-preparation: pending
+preparation: ready
 ---
 
 # Agents leave conversations in Sinun vuorosi while their own work is still running
@@ -29,3 +29,7 @@ Investigate and propose a fix with the least reliance on agent discipline: for e
 ### 2026-12-09T04:55:19Z · @jari
 
 (via conductor) Jari 9.12.: no fix where Habitat infers the section from the reply or from run state on the agent's behalf. The agent decides. What to design is a more sensible default for the agent: for example that the agent can change the default, or that Käynnissä is the default in situations like live waits, with the agent raising Sinun vuorosi when it really asks. Discuss options with the maintainer before implementation.
+
+### 2026-12-09T19:28:26Z · @jari
+
+(via conductor) Jari 9.12.: option 1. When the agent has its own waits running that will wake it (process-tool waits, Taskfleet run waits it started), the default after its reply is Käynnissä; the agent raises the conversation to Sinun vuorosi explicitly when it asks something or has a result to read. The agent still decides; only the default changes. When the waits end or cannot be verified, today's default applies. The guidance also says that reminding about an older open question is not a new ask. Next action: implement.
