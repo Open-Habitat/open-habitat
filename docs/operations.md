@@ -78,9 +78,10 @@ route and use the listener appropriate to it instead of the direct listener
 below. Keep a second SSH connection available for recovery.
 
 In a December 9, 2026 run on 4 vCPU and 8 GB RAM, the base runtime archives
-downloaded and verified in about 24 seconds on that network, and host
-preparation took 24 seconds. These are phase timings, not a time-to-sign-in
-promise; downloads, package installation and human approvals vary.
+downloaded and verified in about 24 seconds, preparation took 24 seconds, and
+apply took 1 minute 50 seconds, including OS packages and Chrome. The public
+HTTPS checks passed. These are measured phase timings, not a time to first
+sign-in; DNS, approvals and account setup add time.
 
 1. **Agree on the site.** Ask the administrator the [sizing questions](#server-sizing),
    who should sign in, and how the first user will connect an AI account. For
@@ -260,6 +261,14 @@ These are starting points, not minimum requirements or capacity guarantees:
 | One light user, builds elsewhere | 2 vCPU / 4 GB RAM | 80 GB |
 | Trial or a couple of developers | 4 vCPU / 8 GB RAM | 160 GB |
 | Team with concurrent on-server builds | 8 vCPU / 16 GB RAM | 320 GB or more |
+
+On the 4 vCPU / 8 GB test server, the base install used about 6 GB of disk
+including the OS and retained downloads. With no users signed in, the host
+used about 0.6 GB of RAM. A small TypeScript `npm run build` added about
+250 MiB peak process RSS; npm was supplied separately for the test. That is
+not a proxy for a large build or several active editors and agents. Install
+the project toolchains your developers need; the base server does not need
+npm or Cargo to install Open Habitat.
 
 Leave space for repositories, build caches, images, journals and overlapping
 runtime generations during upgrades. A memory-backed or undersized filesystem
