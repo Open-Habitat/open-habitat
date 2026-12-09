@@ -15,7 +15,7 @@ preparation: ready
 
 ## Description
 
-A person who skipped GitHub during server setup must be able to connect it later from Settings → Code hosts, without changing how they sign in to Habitat or reinstalling the service. Keep initial setup optional and guide the person from Connect GitHub through any prerequisites to choosing a repository for a workspace. Disconnecting the code-host connection must not affect Habitat sign-in. Existing GitHub sign-in sites keep working as before. This is separate from OIDC sign-in and from hiding the broken legacy reconnect button. Use the checklist below when implementation is authorized; live acceptance is a separate gate before enablement.
+A person who skipped GitHub during server setup must be able to connect it later from Settings → Code hosts, without changing how they sign in to Habitat or reinstalling the service. Keep initial setup optional and guide the person from Connect GitHub through any prerequisites to choosing a repository for a workspace. Disconnecting the code-host connection must not affect Habitat sign-in. Existing GitHub sign-in sites keep working as before. This is separate from OIDC sign-in and from hiding the broken legacy reconnect button. The maintainer accepted the December 9 native live check as sufficient for this slice. The implementation and provider-free connector tests are still required.
 
 ## Proposed design
 
@@ -25,7 +25,7 @@ The decision below approves the native direction for preparation; implementation
 awaits the maintainer’s go. The next action is to implement the first slice
 below; preparation remains pending. The [live native CLI check](live-acceptance.md)
 verified login, private repository access and local disconnect against GitHub.
-It did not qualify the Habitat connector for enablement.
+The maintainer accepted this check as sufficient live evidence; Habitat connector tests are separate.
 
 The first slice began with a [prototype round](result.md) of the user-facing
 flow: three directions (today's production, a Habitat dialog that leads to
@@ -108,16 +108,12 @@ API and private Git fixture to check list/lookup, helper-only clone, storage
 isolation and local logout without deleting the checkout. The recorded loopback
 pass qualified native commands only, not the Habitat connector.
 
-### Live acceptance gate — pending
+### Live native acceptance — accepted
 
-Provider-free work can proceed; do not enable the connector until the
-live acceptance check in [runtime verification](runtime-verification.md)
-passes on a disposable supported-runtime installation with an explicitly
-provisioned GitHub fixture account and private repo. Verify real browser consent,
-GitHub permission decisions, storage under the mapped UID and denial from a
-second UID, list/clone, and local logout without remote revocation or loss of the
-Habitat session. Qualify supported keyring and credential lifecycle behavior;
-requalify logout semantics when the pinned package changes.
+The maintainer accepted the [December 9 native CLI check](live-acceptance.md)
+as sufficient for the first slice without repeating it on the live service.
+It is not a Habitat connector test. Verify the browser and daemon flow with
+provider-free tests before landing the complete connector.
 
 ## Comments
 

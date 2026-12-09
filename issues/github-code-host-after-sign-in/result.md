@@ -3,12 +3,16 @@
 ## Implementation checkpoint (not enabled)
 
 The contract draft and generated clients cover local code-host state, GitHub
-login attempt views and repository-selection generations. The unwired native
-runner recognizes the pinned CLI's device prompt and forwards only the code
-for the fixed GitHub verification address. Focused contract and nativegh checks
-passed, including a fake CLI check. The session-owned relay, state and storage
-checks, repository/clone wiring, fresh disconnect, Settings dialog, browser
-specs, critical review and live connector verification remain open.
+login attempt views and repository-selection generations. A native adapter checks
+private gh storage, refuses ambiguous accounts, and compares a sole account
+against `/user`. The browser-session relay forwards only the recognized device
+code and the fixed GitHub verification address. Its fake-gh and handler tests
+exercise cancellation, configuration changes, and session separation. Neither
+the adapter nor the relay is installed in the daemon's production wiring yet:
+there is no user-visible change. Settings, fresh local disconnect, helper
+ownership, repository listing and clone binding, and connector browser specs
+remain open. The maintainer accepted the separate December 9 native live check
+in [live-acceptance.md](live-acceptance.md); it is not browser connector evidence.
 
 ### Decisions for later review
 
@@ -21,6 +25,13 @@ specs, critical review and live connector verification remain open.
   CLI output, accept a recognized device prompt only if the CLI prints the
   exact GitHub URL. A different destination is a generic failure; no callback
   URL is relayed.
+- **No Git configuration changes in the device relay.** The relay reports an
+  API-verified account, not clone readiness. Configuring the global helper
+  during login would require an ownership and removal policy it cannot provide;
+  defer helper readiness to the transfer and disconnect wiring.
+- **Observe only the qualified protected-file layout.** Treat a keyring-only
+  login as present but unknown, rather than a free slot or proof of readiness.
+  The recorded native acceptance exercised protected file storage only.
 
 ## Kierros 1: yhdistäminen, repon valinta ja katkaisu
 
