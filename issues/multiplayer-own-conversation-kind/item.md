@@ -114,3 +114,7 @@ Use a separate Multiplayer start action. First version uses only an operator-con
 ### 2026-12-09T20:18:49Z · @jari
 
 (via conductor) Jari 9.12.: Invite is not available in ordinary conversations; remove it. Multiplayer conversations are created only through the Multiplayer button on the workspace front page (round 5 Sanana on the C2a header, starting per round 3 Ketä kutsut). Existing shared ordinary conversations are paused: history kept, no further participant turns.
+
+### 2026-12-09T20:19:12Z · @jari
+
+(via conductor) Jari 9.12., refinement: existing shared conversations are not paused; they move to the administrator's server key now (authorized: their existing history goes to the server key's provider; old queued guest messages are discarded and the personal Pi stopped before the cutover). Invite stays removed from ordinary conversations; new multiplayer conversations start from the front-page Multiplayer button.
