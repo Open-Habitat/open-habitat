@@ -15,6 +15,8 @@ PrivateDevices=yes
 UMask=0077
 StateDirectory=open-habitat-gateway
 StateDirectoryMode=0700
+RuntimeDirectory=open-habitat-multiplayer
+RuntimeDirectoryMode=0755
 Restart=on-failure
 
 [Install]

@@ -152,8 +152,42 @@ func launchPiRPCCommand(binary string, prefix []string, home, cwd string, env []
 // Only the reconciled continuation path supplies a native session file.
 func launchPiRPCSession(binary string, prefix []string, home, cwd string, env []string, owner *piOwnership, workspace *os.File, sessionFile, launchWorkspace string) (*piRPC, error) {
 	args := append(append([]string{}, prefix...), "--mode", "rpc")
+	model := ""
+	if owner != nil {
+		var err error
+		model, err = readMultiplayerModel(home, owner.id)
+		if err != nil {
+			return nil, err
+		}
+		if model != "" && launchWorkspace == "" {
+			return nil, errors.New("auxiliary multiplayer launch is not supported")
+		}
+	}
+	if model != "" {
+		// The personal Claude bridge and background-model helper are not
+		// part of this runtime. Keep only the shipped turn/tool hooks.
+		args = nil
+		if len(prefix) > 0 {
+			args = append(args, prefix[0])
+		}
+		for i := 1; i+1 < len(prefix); i++ {
+			if prefix[i] != "--extension" {
+				continue
+			}
+			ext := prefix[i+1]
+			switch filepath.Base(ext) {
+			case "process-extension.mjs", "microsoft-permission.mjs", "tool-order-extension.mjs":
+				args = append(args, "--extension", ext)
+			}
+			if strings.HasSuffix(ext, "/@aliou/pi-processes/extensions/processes/index.ts") {
+				args = append(args, "--extension", ext)
+			}
+			i++
+		}
+		args = append(args, "--mode", "rpc")
+	}
 	// A conversation's own launch, not an auxiliary title worker.
-	if launchWorkspace != "" {
+	if launchWorkspace != "" && model == "" {
 		args = append(args, projectTrustArgs(home, cwd, workspace)...)
 	}
 	if owner != nil {
@@ -212,6 +246,14 @@ func launchPiRPCSession(binary string, prefix []string, home, cwd string, env []
 			_ = os.RemoveAll(processDir)
 		}
 	}()
+	if model != "" {
+		extension, pi, err := prepareMultiplayerPi(processDir, home, cwd, model)
+		if err != nil {
+			return nil, err
+		}
+		cmd.Args = append(append(cmd.Args, extension...), pi...)
+		cmd.Env = append(cmd.Env, "PI_CODING_AGENT_DIR="+processDir, "OH_MULTIPLAYER_MODEL="+model)
+	}
 	// Use Pi's native prompt-section hook. --append-system-prompt would
 	// suppress the person's discovered APPEND_SYSTEM.md. This child-lifetime
 	// artifact always comes from the release, never from a home/settings copy.

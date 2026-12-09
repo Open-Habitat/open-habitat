@@ -82,6 +82,12 @@ func (c *ConversationController) holdParticipantMessage(id string, p guestPartic
 	if _, ok := c.authorizeGuest(id, p, false); !ok {
 		return nil, 404, "resource_not_found"
 	}
+	if model, problem := c.multiplayerReady(context.Background(), id); problem != "" || model == "" {
+		if problem == "" {
+			problem = multiplayerUnavailable
+		}
+		return nil, 503, problem
+	}
 	messageID, ok := uuid()
 	if !ok {
 		return nil, 503, "control_uncertain"

@@ -1,0 +1,150 @@
+//go:build linux
+
+package daemon
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+const multiplayerUnavailable = "multiplayer_unavailable"
+const multiplayerSocket = "/run/open-habitat-multiplayer/inference.sock"
+
+var multiplayerModelID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,159}$`)
+
+//go:embed multiplayer_inference.mjs
+var multiplayerBootstrap []byte
+
+func serverMultiplayerModel(ctx context.Context, requested string, gatewayUID int) (string, string) {
+	// Verify the listener's authority before accepting its policy. The
+	// systemd RuntimeDirectory beneath /run is not writable by users.
+	client := &http.Client{Timeout: 4 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, Transport: &http.Transport{
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			conn, err := (&net.Dialer{}).DialContext(ctx, "unix", multiplayerSocket)
+			if err != nil {
+				return nil, err
+			}
+			sc, err := conn.(*net.UnixConn).SyscallConn()
+			if err == nil {
+				var cred *unix.Ucred
+				err = sc.Control(func(fd uintptr) { cred, _ = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED) })
+				if err == nil && gatewayUID > 0 && cred != nil && cred.Uid == uint32(gatewayUID) {
+					return conn, nil
+				}
+			}
+			_ = conn.Close()
+			return nil, errors.New("unverified multiplayer listener")
+		},
+	}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://multiplayer.invalid/models", nil)
+	if err != nil {
+		return "", multiplayerUnavailable
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return "", multiplayerUnavailable
+	}
+	defer res.Body.Close()
+	var policy struct {
+		Models  []string `json:"models"`
+		Default string   `json:"default_model"`
+	}
+	if res.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(res.Body, 8192)).Decode(&policy) != nil || !slices.Contains(policy.Models, policy.Default) {
+		return "", multiplayerUnavailable
+	}
+	if requested == "" {
+		requested = policy.Default
+	}
+	if !multiplayerModelID.MatchString(requested) || !slices.Contains(policy.Models, requested) {
+		return "", "multiplayer_model_unavailable"
+	}
+	return requested, ""
+}
+
+// multiplayerReady never guesses another model or an ordinary credential.
+// A real inference request is still checked by the holder, including after
+// policy changes between this preflight and delivery.
+func (c *ConversationController) multiplayerReady(ctx context.Context, id string) (string, string) {
+	model, err := readMultiplayerModel(c.home, id)
+	if err != nil {
+		return "", multiplayerUnavailable
+	}
+	if model == "" {
+		return "", ""
+	}
+	return serverMultiplayerModel(ctx, model, c.cfg.GatewayUID)
+}
+
+// The model binding lives separately from invitations: removing the last
+// participant, archiving, or evicting an in-memory handle cannot make the
+// conversation ordinary again.
+func saveMultiplayerModel(home, id, model string) error {
+	if !sessionIDPattern.MatchString(id) || !multiplayerModelID.MatchString(model) {
+		return errors.New("invalid multiplayer binding")
+	}
+	return writeStateFile(home, "multiplayer-"+id, []byte(model))
+}
+
+func readMultiplayerModel(home, id string) (string, error) {
+	if !sessionIDPattern.MatchString(id) {
+		return "", errors.New("invalid conversation ID")
+	}
+	d, err := stateDir(home, false)
+	if errors.Is(err, unix.ENOENT) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	defer unix.Close(d)
+	b, st, status := readSmallStat(unix.Openat2, d, "multiplayer-"+id, 160)
+	if status == "missing" {
+		return "", nil
+	}
+	if status != "valid" || st.Uid != uint32(os.Geteuid()) || st.Mode&0077 != 0 || !multiplayerModelID.Match(b) {
+		return "", errors.New("multiplayer model binding unavailable")
+	}
+	return string(b), nil
+}
+
+// prepareMultiplayerPi gives Pi an ephemeral agent directory, no personal
+// auth/settings or automatic extension discovery, and the same native
+// history path as other Habitat-owned sessions. The API key field is only
+// an inert value needed by Pi's SDK; neither it nor its headers are relayed.
+func prepareMultiplayerPi(processDir, home, cwd, model string) ([]string, []string, error) {
+	if !multiplayerModelID.MatchString(model) {
+		return nil, nil, errors.New("invalid multiplayer model")
+	}
+	boot := filepath.Join(processDir, "multiplayer.mjs")
+	if err := os.WriteFile(boot, multiplayerBootstrap, 0400); err != nil {
+		return nil, nil, err
+	}
+	models, err := json.Marshal(map[string]any{"providers": map[string]any{"openai": map[string]any{
+		"baseUrl": "https://multiplayer.invalid/v1", "apiKey": "multiplayer-proxy", "api": "openai-responses",
+	}}})
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := os.WriteFile(filepath.Join(processDir, "models.json"), models, 0400); err != nil {
+		return nil, nil, err
+	}
+	if err := os.WriteFile(filepath.Join(processDir, "settings.json"), []byte(`{"defaultProjectTrust":false}`), 0400); err != nil {
+		return nil, nil, err
+	}
+	encoded := strings.NewReplacer("/", "-", "\\", "-", ":", "-").Replace(strings.TrimPrefix(cwd, "/"))
+	return []string{"--extension", boot}, []string{"--provider", "openai", "--model", model, "--session-dir", filepath.Join(home, historyRoot, "--"+encoded+"--"), "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-themes"}, nil
+}

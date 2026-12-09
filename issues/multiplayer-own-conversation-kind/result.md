@@ -593,3 +593,18 @@ ovat versionhallinnan ulkopuolella:
 - **Osallistuja-merkki** näkyy vain omistajalla ja täysillä oikeuksilla,
   ei tavallisella osallistujalla, jotta nimirivit pysyvät lyhyinä.
   Tuotanto näyttää merkin kaikille.
+
+## Credential implementation draft (not landed)
+
+The draft adds an explicit `multiplayer: true` start to the conversation API, an operator key file and model allowlist/default, and a Unix-socket holder that attaches the key to OpenAI Responses requests. The Pi child uses isolated model settings and does not receive that key. The front-page button is not part of this draft.
+
+### Decisions for later review
+
+- Use a distinct protected key file rather than the onboarding key. The onboarding path distributes copies to personal auth; the multiplayer key must not pass through it. A distinct key also lets an operator rotate or remove multiplayer access separately.
+- The parent approved using the gateway as holder, on a distinct Unix socket checked against existing broker identities, rather than adding a second service that needs broker access. The holder is not a public HTTP route; it checks the model on each inference call. This version targets OpenAI Responses only rather than adding provider adapters before the first path is qualified.
+- Save the explicit start's chosen model independently of invitations so last-member removal does not change it. Refuse a removed model rather than silently switching; the default is for new starts. Leave auxiliary title and recap inference unavailable until it can honor the same policy.
+- Follow the final December 9 decision, rather than the earlier pause or cutover: ordinary shares and pending invitations are no longer used and no legacy history is sent to the server provider. The draft separates the persisted share namespaces without importing legacy records. Validate the upgrade, old queues and ordinary Invite removal before integration.
+
+### Remaining verification
+
+A synthetic installed-Pi smoke check received the expected Unix-socket POST, after correcting the extension loading order. It does not qualify streamed completion, real provider responses, the bound-user socket on an installed service, or both owner and guest turn paths. Update the old multiplayer fixtures to start explicitly, test credential selection including no-key starts and sends, and rerun the affected browser, host, CLI, gateway, daemon and contract checks. Complete the critical independent review and finding assessment against the final diff before landing.

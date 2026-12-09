@@ -254,6 +254,36 @@ func (s Site) DefaultLanguage() string {
 	return *s.UI.DefaultLanguage
 }
 
+// Multiplayer is an explicit site-level opt-in. The secret file is for the
+// site holder, not an onboarding key or a per-person credential.
+type Multiplayer struct {
+	APIKeyFile   string   `json:"api_key_file"`
+	Models       []string `json:"models"`
+	DefaultModel string   `json:"default_model"`
+}
+
+var multiplayerModelRE = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,159}$`)
+
+func (m Multiplayer) validate() error {
+	if !absolute(m.APIKeyFile) {
+		return siteError("$.multiplayer.api_key_file", "require a canonical absolute non-root path without NUL or newlines")
+	}
+	if len(m.Models) < 1 || len(m.Models) > 32 {
+		return siteError("$.multiplayer.models", "require between 1 and 32 model IDs")
+	}
+	seen := map[string]bool{}
+	for _, model := range m.Models {
+		if !multiplayerModelRE.MatchString(model) || seen[model] {
+			return siteError("$.multiplayer.models", "require unique valid model IDs")
+		}
+		seen[model] = true
+	}
+	if !seen[m.DefaultModel] {
+		return siteError("$.multiplayer.default_model", "must be one of the allowed models")
+	}
+	return nil
+}
+
 type Site struct {
 	SchemaVersion int                  `json:"schema_version"`
 	SiteID        string               `json:"site_id"`
@@ -267,6 +297,7 @@ type Site struct {
 	Integrations  *IntegrationSettings `json:"integrations,omitempty"`
 	ScheduledRuns *ScheduledRuns       `json:"scheduled_runs,omitempty"`
 	UI            *UI                  `json:"ui,omitempty"`
+	Multiplayer   *Multiplayer         `json:"multiplayer,omitempty"`
 }
 
 // BrowserSetup is the site's integrations.browser_setup, on by default.
@@ -658,6 +689,11 @@ func (s Site) Validate() error {
 	}
 	if s.ScheduledRuns != nil && s.ScheduledRuns.MaxActive != nil && (*s.ScheduledRuns.MaxActive < 1 || *s.ScheduledRuns.MaxActive > 100) {
 		return siteError("$.scheduled_runs.max_active", "require 1 to 100 active schedules per person")
+	}
+	if s.Multiplayer != nil {
+		if err := s.Multiplayer.validate(); err != nil {
+			return err
+		}
 	}
 	if s.UI != nil && s.UI.DefaultLanguage != nil && !slices.Contains(contracts.V1LanguageChoices, *s.UI.DefaultLanguage) {
 		return siteError("$.ui.default_language", "require one of "+strings.Join(contracts.V1LanguageChoices, ", "))

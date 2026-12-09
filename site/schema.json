@@ -369,6 +369,20 @@
         }
       }
     },
+    "multiplayer": {
+      "description": "Operator-owned OpenAI API configuration for multiplayer. Omit to disable multiplayer inference.",
+      "type": "object",
+      "required": ["api_key_file", "models", "default_model"],
+      "additionalProperties": false,
+      "properties": {
+        "api_key_file": { "type": "string", "pattern": "^/[^\\u0000\\r\\n]+$" },
+        "models": {
+          "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,159}$" }
+        },
+        "default_model": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,159}$" }
+      }
+    },
     "ui": {
       "type": "object",
       "additionalProperties": false,

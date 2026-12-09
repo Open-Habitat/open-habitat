@@ -271,6 +271,9 @@ func protectedReferences(s Site) []reference {
 	if s.Gateway.OriginCAFile != "" {
 		r = append(r, reference{"reference.origin_ca", s.Gateway.OriginCAFile})
 	}
+	if s.Multiplayer != nil {
+		r = append(r, reference{"reference.multiplayer_api_key", s.Multiplayer.APIKeyFile})
+	}
 	return r
 }
 

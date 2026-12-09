@@ -854,6 +854,22 @@ func gatewayDesired(s Site) (map[string][]byte, error) {
 		}
 	}
 	result["gateway.json"] = gatewayConfiguration(s, strings.TrimSuffix(string(secret), "\n"))
+	if s.Multiplayer != nil {
+		b, err := readSecret(s.Multiplayer.APIKeyFile)
+		key := strings.TrimSuffix(string(b), "\n")
+		if err != nil || len(key) < 8 || len(key) > 512 || !strings.HasPrefix(key, "sk-") || strings.ContainsFunc(key, func(r rune) bool { return r < '!' || r > '~' }) {
+			return nil, errors.New("invalid multiplayer API key file")
+		}
+		// gateway.json lives in the same root-owned, gateway-readable
+		// directory as the TLS private key and OAuth client secret. Keeping
+		// the configuration together makes omission remove the key on apply.
+		var cfg map[string]json.RawMessage
+		if err := json.Unmarshal(result["gateway.json"], &cfg); err != nil {
+			return nil, errors.New("invalid generated gateway configuration")
+		}
+		cfg["multiplayer"], _ = json.Marshal(map[string]any{"api_key": key, "models": s.Multiplayer.Models, "default_model": s.Multiplayer.DefaultModel})
+		result["gateway.json"], _ = json.Marshal(cfg)
+	}
 	return result, nil
 }
 

@@ -25,16 +25,17 @@ const (
 
 // Config is intentionally small until a product slice proves another setting.
 type Config struct {
-	EntryGate  string               `json:"entry_gate,omitempty"`
-	Component  Component            `json:"component"`
-	Listen     string               `json:"listen"`
-	StaticDir  string               `json:"static_dir,omitempty"`
-	OAuth      *gateway.OAuthConfig `json:"oauth,omitempty"`
-	GatewayUID *int                 `json:"gateway_uid,omitempty"`
-	TLSCert    string               `json:"tls_cert,omitempty"`
-	TLSKey     string               `json:"tls_key,omitempty"`
-	Handoff    *transport.Config    `json:"handoff,omitempty"`
-	PiRuntime  *PiRuntimeConfig     `json:"pi_runtime,omitempty"`
+	EntryGate   string                        `json:"entry_gate,omitempty"`
+	Component   Component                     `json:"component"`
+	Listen      string                        `json:"listen"`
+	StaticDir   string                        `json:"static_dir,omitempty"`
+	OAuth       *gateway.OAuthConfig          `json:"oauth,omitempty"`
+	GatewayUID  *int                          `json:"gateway_uid,omitempty"`
+	TLSCert     string                        `json:"tls_cert,omitempty"`
+	TLSKey      string                        `json:"tls_key,omitempty"`
+	Handoff     *transport.Config             `json:"handoff,omitempty"`
+	PiRuntime   *PiRuntimeConfig              `json:"pi_runtime,omitempty"`
+	Multiplayer *gateway.MultiplayerInference `json:"multiplayer,omitempty"`
 }
 
 // PiRuntimeConfig identifies an immutable root-owned installation. Mapped
@@ -101,6 +102,9 @@ func LoadConfig(path string, expected Component) (Config, error) {
 	}
 	if cfg.OAuth != nil && (expected != Gateway || cfg.TLSCert == "" || cfg.TLSKey == "" || cfg.Handoff != nil || cfg.GatewayUID == nil || *cfg.GatewayUID <= 0 || *cfg.GatewayUID != os.Geteuid()) {
 		return Config{}, errors.New("invalid gateway auth config")
+	}
+	if cfg.Multiplayer != nil && (expected != Gateway || cfg.OAuth == nil) {
+		return Config{}, errors.New("invalid multiplayer configuration")
 	}
 	if cfg.Handoff != nil && (expected != Daemon || cfg.OAuth != nil || cfg.Listen != "" || cfg.GatewayUID != nil) {
 		return Config{}, errors.New("invalid daemon handoff config")

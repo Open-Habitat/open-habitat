@@ -340,6 +340,9 @@ func (c *ConversationController) nameConversation(s *conversation, text string, 
 		c.startAutomaticTitle(s)
 		c.mu.Unlock()
 	}()
+	if model, err := readMultiplayerModel(c.home, s.id); err != nil || model != "" {
+		return titleNativeUnavailable
+	}
 	before, ok := c.sessionName(s)
 	if !ok {
 		return titleNativeUnavailable

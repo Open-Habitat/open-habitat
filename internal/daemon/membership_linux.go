@@ -36,7 +36,9 @@ import (
 const MultiplayerFeature = "multiplayer"
 
 const (
-	membershipFile = "conversation-members.json"
+	// Use a fresh namespace: invitations from ordinary conversations are
+	// not migrated into the explicit Multiplayer kind.
+	membershipFile = "multiplayer-members.json"
 	// A conversation is a conversation, not a room: a handful of people.
 	maxMembersPerConversation = 16
 	maxSharedConversations    = 256
@@ -435,6 +437,11 @@ func (c *ConversationController) members(w http.ResponseWriter, r *http.Request,
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
+	model, err := readMultiplayerModel(c.home, id)
+	if err != nil || model == "" {
+		snapshotError(w, 404, "resource_not_found")
+		return
+	}
 	if r.Method == http.MethodGet {
 		if r.ContentLength > 0 || len(r.TransferEncoding) != 0 {
 			snapshotError(w, 400, "invalid_request")
@@ -726,6 +733,9 @@ func (c *ConversationController) joinMemberLocked(id string, p guestParticipant)
 // request is the join itself, and the conversation readable, in place and
 // not archived. The caller holds memberMu.
 func (c *ConversationController) authorizeGuestLocked(id string, p guestParticipant, invitedToo bool) (memberRecord, bool) {
+	if model, err := readMultiplayerModel(c.home, id); err != nil || model == "" {
+		return memberRecord{}, false
+	}
 	if !multiplayerEnabled(c.home) || !validMemberSubject(p.Subject) || p.Subject == c.ownerSubject() {
 		return memberRecord{}, false
 	}

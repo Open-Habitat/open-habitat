@@ -202,6 +202,8 @@ func (c *ConversationController) continueEnded(w http.ResponseWriter, r *http.Re
 			snapshotError(w, 409, "writer_conflict")
 		case "read_only_history":
 			snapshotError(w, 409, "read_only_history")
+		case multiplayerUnavailable, "multiplayer_model_unavailable":
+			snapshotError(w, 503, problem)
 		case "source_unavailable":
 			snapshotError(w, 503, "native_source_unavailable")
 		case "capacity_exceeded", "session_records_exhausted":
@@ -262,6 +264,13 @@ const (
 // before the start is lost or can be sent twice. It is ready once Pi answers.
 // A wake keeps the child running without anything to deliver.
 func (c *ConversationController) resume(id string, old *conversation, kind startKind) (*conversation, string) {
+	model, problem := c.multiplayerReady(context.Background(), id)
+	if problem != "" {
+		return nil, problem
+	}
+	if kind == startRecap && model != "" {
+		return nil, "source_unavailable"
+	}
 	owner, origin, ws, cwd, path, proved, eligibility := c.continuationProof(id)
 	if eligibility != "eligible" {
 		return nil, eligibility

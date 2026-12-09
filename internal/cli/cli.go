@@ -368,6 +368,18 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 			controlCtx, controlStop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 			defer controlStop()
 			go serveRevocations(controlCtx, control, a)
+			if cfg.Multiplayer != nil {
+				ln, err := listenMultiplayer()
+				if err != nil {
+					return nil, system("listen_failed", "multiplayer inference socket unavailable")
+				}
+				defer ln.Close()
+				go func() {
+					if cfg.Multiplayer.ServeMultiplayerInference(controlCtx, ln, multiplayerPeer) != nil {
+						diagnostic.New(stderr, role).Info("multiplayer_inference", "outcome", "unavailable")
+					}
+				}()
+			}
 			h = gateway.NewWithAuth(cfg.StaticDir, a)
 		} else {
 			h = gateway.New(cfg.StaticDir)

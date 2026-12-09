@@ -699,6 +699,7 @@ func (c *ConversationController) list(w http.ResponseWriter) {
 func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		WorkspaceID string `json:"workspace_id"`
+		Multiplayer *bool  `json:"multiplayer"`
 		Provider    string `json:"provider"`
 		Model       string `json:"model"`
 		Thinking    string `json:"thinking"`
@@ -709,6 +710,11 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 		Name string `json:"name"`
 	}
 	if decodeControl(r, &body, 1024) != nil || !idPattern.MatchString(body.WorkspaceID) || len(body.Model) > 160 || (body.Thinking != "" && (!validThinking(body.Thinking) || body.Model == "")) || body.NewWorktree != nil && !worktreeNameHint.MatchString(body.NewWorktree.Name) || body.Name != "" && !validTitle(body.Name) {
+		snapshotError(w, 400, "invalid_request")
+		return
+	}
+	multiplayer := body.Multiplayer != nil
+	if multiplayer && (!*body.Multiplayer || body.Provider != "" || body.Thinking != "") {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -729,7 +735,16 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 	// Stay below the gateway's sixty-second finite-request ceiling.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
 	source := ""
-	if body.Model == "" {
+	multiplayerModel := ""
+	if multiplayer {
+		var problem string
+		multiplayerModel, problem = serverMultiplayerModel(r.Context(), body.Model, c.cfg.GatewayUID)
+		if problem != "" {
+			snapshotError(w, 503, problem)
+			return
+		}
+	}
+	if !multiplayer && body.Model == "" {
 		choice, err := c.workspaceModel(body.WorkspaceID)
 		if err != nil {
 			snapshotError(w, 503, "native_source_unavailable")
@@ -741,7 +756,7 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	// Validate against this person's native catalog without changing their default.
-	if body.Model != "" {
+	if !multiplayer && body.Model != "" {
 		available, err := c.conversationModelAvailable(r.Context(), body.Provider, body.Model, body.Thinking)
 		if err != nil {
 			snapshotError(w, 503, "native_source_unavailable")
@@ -791,6 +806,10 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 			_ = owner.release()
 		}
 	}()
+	if multiplayer && saveMultiplayerModel(c.home, id, multiplayerModel) != nil {
+		snapshotError(w, 503, "native_source_unavailable")
+		return
+	}
 	// Inherit only a bounded, explicit environment. Pi reads credentials itself.
 	if err := owner.markBrowser(body.WorkspaceID, cwd); err != nil {
 		snapshotError(w, 503, "native_source_unavailable")
@@ -814,7 +833,7 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 		snapshotError(w, 503, "native_source_unavailable")
 		return
 	}
-	if body.Model != "" {
+	if !multiplayer && body.Model != "" {
 		prefix = append(prefix, "--provider", body.Provider, "--model", body.Model)
 		if body.Thinking != "" {
 			prefix = append(prefix, "--thinking", body.Thinking)
@@ -827,7 +846,7 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	s := &conversation{id: id, workspace: body.WorkspaceID, cwd: cwd, rpc: p, owner: owner, state: "starting", created: true, lastUsed: time.Now(), events: make([]json.RawMessage, 0, 64), commands: make(map[string]bool), pendingName: body.Name}
-	if body.Model != "" {
+	if !multiplayer && body.Model != "" {
 		s.startupChoice = &piStartupChoice{Provider: body.Provider, Model: body.Model, Thinking: body.Thinking, Source: source}
 		s.launchChoice = s.startupChoice
 	}
@@ -1013,6 +1032,15 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	}
 	var agentStatus int
 	var agentCode string
+	model, problem := c.multiplayerReady(r.Context(), id)
+	if problem != "" {
+		snapshotError(w, 503, problem)
+		return
+	}
+	if model != "" && body.FirstChoice != nil {
+		snapshotError(w, 400, "invalid_request")
+		return
+	}
 	if agent == nil && (body.From != nil || body.Quote != "") || agent != nil && (body.ReplyTo != nil || body.FirstChoice != nil) {
 		snapshotError(w, 400, "invalid_request")
 		return

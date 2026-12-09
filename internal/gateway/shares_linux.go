@@ -47,7 +47,7 @@ import (
 const (
 	sharedPath        = "/api/v1/shared"
 	sharedPrefix      = "/api/v1/shared/"
-	shareStoreName    = "participation.json"
+	shareStoreName    = "multiplayer-participation.json"
 	shareStoreVersion = 1
 	// 16 people in 256 conversations per owner (the daemon's own limits),
 	// and a site bound well above any real server; about 400 bytes each.

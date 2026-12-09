@@ -20,7 +20,7 @@
       },
       "multiplayer": {
         "name": "Muut ihmiset keskustelussa",
-        "desc": "Kutsu toinen tämän palvelimen käyttäjä mukaan keskusteluusi agentin kanssa. Agentti on sinun: sinun mallisi, kiintiösi ja yhteytesi.",
+        "desc": "Keskustele agentin kanssa yhdessä muiden palvelimen käyttäjien kanssa. Agentti toimii omistajan työtilassa, mutta vastaukset käyttävät palvelimen mallia ja kiintiötä.",
         "where": "Keskustelun ihmisrivillä Kutsu, ja kutsutulla Jaettu kanssasi -osiossa.",
         "shows": "Osallistujan viestit tulevat keskusteluun hänen nimellään. Hänen viesteihinsä agentti vastaa ilman työkaluja, kunnes päästät sen jatkamaan tai annat hänelle Täydet oikeudet.",
         "needs": "Kutsuttavan pitää olla kirjautunut tälle palvelimelle.",
@@ -102,7 +102,7 @@
       },
       "multiplayer": {
         "name": "Other people in a conversation",
-        "desc": "Invite another person on this server into your conversation with the agent. The agent stays yours: your model, quota and connections.",
+        "desc": "Talk with the agent together with other users of this server. The agent works in the owner's workspace, but its replies use the server's model and quota.",
         "where": "Invite on the conversation's people row, and Shared with you for the invited person.",
         "shows": "A participant's messages appear under their name. The agent answers them without tools until you let it continue or give them full rights.",
         "needs": "The invited person must have signed in to this server.",
