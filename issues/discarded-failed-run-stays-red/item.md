@@ -3,12 +3,16 @@ created: 2026-12-09
 updated: 2026-12-09
 type: bug
 reporter: conductor
-status: open
+status: fixed
 priority: high
 provenance: chat
 source_ref: chat:conductor-0812/discarded-failed-run-stays-red
 lane: unlaned
 preparation: ready
+closed: 2026-12-09
+commits:
+- hash: 9417239ca
+  summary: 'fix: stop asking about failed workers without retained work'
 ---
 
 # A failed worker whose retained work was discarded can keep demanding attention
