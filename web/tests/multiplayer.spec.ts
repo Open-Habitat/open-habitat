@@ -419,8 +419,9 @@ test("@multiplayer full rights require confirmation, are taken back at once, and
     .filter({ hasText: "Bob Example" })
     .getByTestId("people-remove")
     .click();
-  await expect(alice.getByTestId("take-back-card")).toContainText(
-    "Poistit henkilön Bob Example keskustelusta",
+  await expect(alice.getByTestId("take-back-card")).toHaveAttribute(
+    "data-subject",
+    "github:43",
   );
   await expect(bob.getByTestId("shared-unavailable")).toBeVisible({
     timeout: 30000,
