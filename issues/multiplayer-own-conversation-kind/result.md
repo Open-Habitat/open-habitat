@@ -605,6 +605,15 @@ The draft adds an explicit `multiplayer: true` start to the conversation API, an
 - Save the explicit start's chosen model independently of invitations so last-member removal does not change it. Refuse a removed model rather than silently switching; the default is for new starts. Leave auxiliary title and recap inference unavailable until it can honor the same policy.
 - Follow the final December 9 decision, rather than the earlier pause or cutover: ordinary shares and pending invitations are no longer used and no legacy history is sent to the server provider. The draft separates the persisted share namespaces without importing legacy records. Validate the upgrade, old queues and ordinary Invite removal before integration.
 
+### Round 2 checkpoint (not landed)
+
+The follow-up adds the stateless request allowlist and refusal tests, the workspace-header Multiplayer action and its invitation dialog, and regression fixtures for legacy ordinary shares, no-key starts, and missing credential bindings. The parent decided to keep new multiplayer histories out of normal native Pi resume; the daemon now reads their native JSONL from a separate session directory and refuses to launch a history whose directory disagrees with its inference binding. No question was decided by timeout.
+
+### Decisions for later review (round 2)
+
+- Open the invitation dialog after explicit creation and let the owner enter the conversation on dismissal. Unlike requiring a first prompt, this offers invitations immediately; unlike changing an ordinary conversation, it creates the credential binding before offering any share controls.
+- Keep the existing native JSONL format in a sibling of Pi's ordinary catalog rather than introducing a transcript format or patching Pi's terminal resume. This is a discovery guard, not an access boundary against the owner deliberately copying their files.
+
 ### Remaining verification
 
-A synthetic installed-Pi smoke check received the expected Unix-socket POST, after correcting the extension loading order. It does not qualify streamed completion, real provider responses, the bound-user socket on an installed service, or both owner and guest turn paths. Update the old multiplayer fixtures to start explicitly, test credential selection including no-key starts and sends, and rerun the affected browser, host, CLI, gateway, daemon and contract checks. Complete the critical independent review and finding assessment against the final diff before landing.
+TypeScript type checking passed. The focused gateway invocation timed out waiting for the shared Go lock. The daemon, host, CLI, contract and Finnish/English browser checks did not report passing results. The critical independent review was attempted because the diff changes authorization, credential custody, session state and the wire contract; the first reviewer timed out without returning findings, so the review and finding assessment were not completed. No deployment or live provider verification was attempted. Rerun the required checks and finish the critical review before landing.
