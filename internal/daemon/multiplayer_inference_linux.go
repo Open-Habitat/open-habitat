@@ -75,6 +75,26 @@ func serverMultiplayerModel(ctx context.Context, requested string, gatewayUID in
 	return requested, ""
 }
 
+// FixtureSetMultiplayerModel supplies a model policy to a synthetic daemon,
+// never a key or a production configuration option.
+func (c *ConversationController) FixtureSetMultiplayerModel(model string) {
+	if c.fixture && multiplayerModelID.MatchString(model) {
+		c.fixtureMultiplayer = func(requested string) (string, string) {
+			if requested != "" && requested != model {
+				return "", "multiplayer_model_unavailable"
+			}
+			return model, ""
+		}
+	}
+}
+
+func (c *ConversationController) multiplayerModel(ctx context.Context, requested string) (string, string) {
+	if c.fixtureMultiplayer != nil {
+		return c.fixtureMultiplayer(requested)
+	}
+	return serverMultiplayerModel(ctx, requested, c.cfg.GatewayUID)
+}
+
 // multiplayerReady never guesses another model or an ordinary credential.
 // A real inference request is still checked by the holder, including after
 // policy changes between this preflight and delivery.
@@ -86,7 +106,7 @@ func (c *ConversationController) multiplayerReady(ctx context.Context, id string
 	if model == "" {
 		return "", ""
 	}
-	return serverMultiplayerModel(ctx, model, c.cfg.GatewayUID)
+	return c.multiplayerModel(ctx, model)
 }
 
 // The model binding lives separately from invitations: removing the last

@@ -62,14 +62,15 @@ type ConversationController struct {
 	facts *snapshotFacts
 	// home is the native root; discover resolves workspaces beneath it.
 	// Only the synthetic browser host sets them apart from cfg.Home.
-	home           string
-	discover       func(transport.Config) Discovery
-	writerProc     string                       // unit fixture only; empty scans the real /proc
-	fixture        bool                         // untrusted synthetic runtime: never set in production
-	titleGenerator func(string) (string, error) // unit fixture only
-	iconSuggester  iconSuggester                // unit fixture only
-	site           func() (siteFacts, error)    // unit fixture only; nil reads the published site file
-	journal        *eventJournal
+	home               string
+	discover           func(transport.Config) Discovery
+	writerProc         string // unit fixture only; empty scans the real /proc
+	fixture            bool   // untrusted synthetic runtime: never set in production
+	fixtureMultiplayer func(string) (string, string)
+	titleGenerator     func(string) (string, error) // unit fixture only
+	iconSuggester      iconSuggester                // unit fixture only
+	site               func() (siteFacts, error)    // unit fixture only; nil reads the published site file
+	journal            *eventJournal
 	// github follows the person's GitHub connection after a failed agent
 	// command (github_restrictions_linux.go); nil in fixtures without one.
 	github *githubWatch
@@ -742,7 +743,7 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 	multiplayerModel := ""
 	if multiplayer {
 		var problem string
-		multiplayerModel, problem = serverMultiplayerModel(r.Context(), body.Model, c.cfg.GatewayUID)
+		multiplayerModel, problem = c.multiplayerModel(r.Context(), body.Model)
 		if problem != "" {
 			snapshotError(w, 503, problem)
 			return

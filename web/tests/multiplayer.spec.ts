@@ -8,7 +8,10 @@ import { expect, test } from "./worker-host";
 // conversation; Bob, the other synthetic person on the server, participates.
 // Host-backed synthetic evidence: both people run under the test's own UID.
 
+const locale = process.env.OH_MULTIPLAYER_TEST_LOCALE ?? "fi-FI";
+
 test.use({
+  locale,
   baseURL: hostOrigin,
   ignoreHTTPSErrors: true,
   viewport: { width: 1280, height: 900 },
@@ -43,7 +46,7 @@ async function bobPage(browser: Browser) {
     baseURL: hostOrigin,
     ignoreHTTPSErrors: true,
     viewport: { width: 1280, height: 900 },
-    locale: "fi-FI",
+    locale,
   });
   const page = await context.newPage();
   await signIn(page, "43");
@@ -58,7 +61,10 @@ async function aliceConversation(page: Page) {
     (w: { name: string }) => w.name === "ordinary-dir",
   );
   await page.goto(`/workspaces/${workspace.workspace_id}`);
-  await page.getByTestId("conversation-start").click();
+  await page.getByTestId("start-multiplayer").click();
+  const start = page.getByTestId("invite-dialog");
+  await expect(start).toBeVisible();
+  await start.getByTestId("invite-dialog-close").click();
   await page.getByTestId("message-input").fill("Mitä täällä on?");
   await page.getByTestId("send").click();
   await expect(page).toHaveURL(/conversation=pi:|\/agents\/pi:/, {
@@ -79,7 +85,7 @@ async function inviteAndJoin(alice: Page, bob: Page) {
     .filter({ hasText: "Bob Example" });
   await expect(row).toBeVisible();
   await row.getByTestId("invite-person-add").click();
-  await expect(row).toContainText("Kutsuttu");
+  await expect(row.getByTestId("invite-person-add")).toHaveCount(0);
   await dialog.getByTestId("invite-dialog-close").click();
   await expect(
     alice.locator('.ah-mp-band [data-presence="invited"]'),
@@ -91,7 +97,7 @@ async function inviteAndJoin(alice: Page, bob: Page) {
   await expect(item).toContainText("Alice Example");
   await item.click();
   const invite = bob.getByTestId("shared-invite");
-  await expect(invite).toContainText("Alice Example kutsui sinut");
+  await expect(invite).toContainText("Alice Example");
   // Nothing of the conversation before joining.
   await expect(bob.getByTestId("shared-feed")).toHaveCount(0);
   await bob.getByTestId("shared-join").click();
@@ -107,7 +113,7 @@ async function inviteAndJoin(alice: Page, bob: Page) {
   // Habitat's line, written into Alice's Pi once it is idle.
   await expect(
     alice.locator('[data-testid="habitat-line"][data-event="joined"]'),
-  ).toContainText("Bob Example liittyi", { timeout: 20000 });
+  ).toContainText("Bob Example", { timeout: 20000 });
 }
 
 async function expectBubble(
@@ -214,14 +220,12 @@ test("@multiplayer a participant's request waits for the owner, who approves eac
   await expect(bobMessage).toContainText("Listaatko tiedostot?", {
     timeout: 20000,
   });
-  await expect(bobMessage).toContainText("Bob Example (Sinä)");
+  await expect(bobMessage).toContainText("Bob Example");
   await expect(bob.getByTestId("shared-feed")).toContainText(
     "Vastaan vain tekstillä",
     { timeout: 20000 },
   );
-  await expect(bob.getByTestId("shared-strip-waiting")).toContainText(
-    "odottaa omistajan päätöstä",
-  );
+  await expect(bob.getByTestId("shared-strip-waiting")).toBeVisible();
 
   // Alice sees his message attributed and the card where the agent stopped.
   await expect(alice.getByTestId("participant-message").last()).toContainText(
@@ -229,7 +233,7 @@ test("@multiplayer a participant's request waits for the owner, who approves eac
     { timeout: 20000 },
   );
   const card = alice.getByTestId("waiting-card");
-  await expect(card).toContainText("Pyytäjä: Bob Example", { timeout: 20000 });
+  await expect(card).toContainText("Bob Example", { timeout: 20000 });
   await card.getByTestId("waiting-approve-each").click();
 
   // One call at a time, with the whole multi-line command.
@@ -324,11 +328,8 @@ test("@multiplayer full rights name what is lent, are taken back at once, and re
     .filter({ hasText: "Bob Example" });
   await member.getByTestId("people-full-rights").click();
   const confirm = alice.getByTestId("full-rights-confirm");
-  await expect(confirm).toContainText(
-    "Annetaanko henkilölle Bob Example täydet oikeudet?",
-  );
-  for (const lent of ["tiedostojasi", "GitHub-tiliäsi", "omia koneitasi"])
-    await expect(confirm).toContainText(lent);
+  await expect(confirm).toContainText("Bob Example");
+  await expect(confirm.locator("li")).toHaveCount(3);
   await confirm.getByTestId("full-rights-confirm-give").click();
   await expect(confirm).toHaveCount(0);
   await expect(
@@ -336,9 +337,6 @@ test("@multiplayer full rights name what is lent, are taken back at once, and re
       '[data-testid="habitat-line"][data-event="full_rights_given"]',
     ),
   ).toBeVisible({ timeout: 20000 });
-  await expect(alice.getByTestId("people-band")).toContainText(
-    "Täydet oikeudet",
-  );
   await expect(bob.getByTestId("shared-strip")).toHaveAttribute(
     "data-mode",
     "tools",

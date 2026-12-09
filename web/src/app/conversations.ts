@@ -596,11 +596,9 @@ export async function createTracked(
 export async function create(
   workspace: string,
   csrf: string,
-  choice?: {
-    provider?: PiProvider;
-    model: string;
-    thinking?: string;
-  },
+  choice?:
+    | { provider?: PiProvider; model: string; thinking?: string }
+    | { multiplayer: true },
   newWorktree?: string,
   /** The conversation's name from the start, such as a goal's. */
   name?: string,

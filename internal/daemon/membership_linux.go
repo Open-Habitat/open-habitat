@@ -390,9 +390,18 @@ func (c *ConversationController) shareableConversation(id string) (cwd string, a
 		return "", false, err
 	}
 	if source == nil {
-		return "", false, errConversationMissing
+		// The owner may invite immediately after explicit start, before
+		// Pi has a first message to persist. The origin proves its place.
+		model, modelErr := readMultiplayerModel(c.home, id)
+		origin, originErr := c.resumableOrigin(id)
+		if modelErr != nil || model == "" || originErr != nil {
+			return "", false, errConversationMissing
+		}
+		cwd = origin.Cwd
+	} else {
+		cwd = source.cwd
 	}
-	if info, statErr := os.Stat(source.cwd); statErr != nil || !info.IsDir() {
+	if info, statErr := os.Stat(cwd); statErr != nil || !info.IsDir() {
 		return "", false, errConversationMissing
 	}
 	state, err := loadVisibility(c.home)
@@ -403,7 +412,7 @@ func (c *ConversationController) shareableConversation(id string) (cwd string, a
 	if fact == "unknown" {
 		return "", false, errMembershipUnreadable
 	}
-	return source.cwd, fact == "archived", nil
+	return cwd, fact == "archived", nil
 }
 
 var errConversationMissing = errors.New("conversation missing")

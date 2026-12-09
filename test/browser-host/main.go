@@ -626,6 +626,7 @@ esac
 		newConversations := func() (http.Handler, context.CancelFunc) {
 			ctx, cancel := context.WithCancel(context.Background())
 			c := daemon.ConversationHandlerWithFixtureRuntime(ctx, cfg, trusted, status, home, &core.PiRuntimeConfig{Node: self, Entry: "/synthetic/pi/dist/index.js", Manifest: "/synthetic/pi/package.json"})
+			c.FixtureSetMultiplayerModel("gpt-example")
 			subject := cfg.Subject
 			c.FixtureSetLiveLimits(func() ([]byte, error) { return liveFixture.file(subject) })
 			c.FixtureWatchUpgradeNotice(ctx, upgradeFixture.read)

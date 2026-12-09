@@ -28,6 +28,7 @@ func membershipFixture(t *testing.T) (*ConversationController, func(id string, a
 	if err := savePreferences(c.cfg.Home, accountPreferences{Engine: "codemirror6", Experimental: map[string]bool{MultiplayerFeature: true}}); err != nil {
 		t.Fatal(err)
 	}
+	c.fixtureMultiplayer = func(model string) (string, string) { return model, "" }
 	if err := saveMultiplayerModel(c.home, memberConv, "gpt-example"); err != nil {
 		t.Fatal(err)
 	}

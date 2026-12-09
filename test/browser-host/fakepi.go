@@ -96,6 +96,11 @@ func runFakePi(args []string) {
 		os.Exit(3)
 	}
 	dir := filepath.Join(home, ".pi", "agent", "sessions", "--"+strings.ReplaceAll(strings.Trim(cwd, "/"), "/", "-")+"--")
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == "--session-dir" {
+			dir = args[i+1]
+		}
+	}
 	path := filepath.Join(dir, time.Now().UTC().Format("2006-01-02T15-04-05-000Z")+"_"+id+".jsonl")
 	if existing != "" {
 		path = existing

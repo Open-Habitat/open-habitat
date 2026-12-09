@@ -3,14 +3,39 @@
 package daemon
 
 import (
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
+
+func TestExplicitMultiplayerStartRefusesWithoutServerPolicy(t *testing.T) {
+	c, _ := archiveQueueFixture(t, nil)
+	c.runtime = &core.PiRuntimeConfig{Node: "/bin/false"}
+	if err := savePreferences(c.home, accountPreferences{Engine: "codemirror6", Experimental: map[string]bool{MultiplayerFeature: true}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		fields, want string
+		code         int
+	}{
+		{`"multiplayer":true`, multiplayerUnavailable, 503},
+		{`"multiplayer":true,"provider":"openai-codex"`, "invalid_request", 400},
+	} {
+		r := httptest.NewRequest("POST", "http://unix/api/v1/conversations", strings.NewReader(`{"workspace_id":"ws_12345678",`+tc.fields+`}`))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		c.create(w, r)
+		if w.Code != tc.code || !strings.Contains(w.Body.String(), `"code":"`+tc.want+`"`) || len(c.sessions) != 0 {
+			t.Fatalf("unexpected start result: %d %s", w.Code, w.Body.String())
+		}
+	}
+}
 
 func TestMultiplayerHistoryIsOutsideNativePiResumeAndCannotFallBack(t *testing.T) {
 	home := t.TempDir()

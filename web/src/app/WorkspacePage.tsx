@@ -30,6 +30,7 @@ import { liveText } from "../i18n";
 import { workspacePageText } from "../text/workspacePage";
 import {
   chooseWorkspaceSound,
+  useExperimentalFeature,
   useSessionPreferences,
 } from "./accountPreferences";
 import { playSound } from "./attentionSound";
@@ -42,6 +43,7 @@ import type { PendingPhase } from "./mutations";
 import { type Choice, PiModelSelector } from "./PiModelSelector";
 import { settingsHref } from "./settingsRoute";
 import type { Workspace } from "./snapshot";
+import { StartMultiplayer } from "./StartMultiplayer";
 import type { HostChange } from "./store";
 import { type DeletionOutcome, WorkspaceDeletion } from "./WorkspaceDeletion";
 import { WorkspaceGitHub } from "./WorkspaceGitHub";
@@ -196,6 +198,7 @@ export function WorkspacePage({
   onRestoreConversation?: (id: string) => Promise<boolean>;
 }) {
   const navigate = useNavigate();
+  const multiplayer = useExperimentalFeature("multiplayer");
   const archiveAction = useCardArchiveAction(onArchive);
   const metadata = useConversationMetadata(store);
   const decorated = conversations.map((c) => ({
@@ -381,7 +384,19 @@ export function WorkspacePage({
             <WorkspacePathCopy path={workspace.path} inline />
           </div>
         }
-        actions={actions}
+        actions={
+          <>
+            {actions}
+            {multiplayer && csrf && identity && !hidden && !startReason ? (
+              <StartMultiplayer
+                key={`${identity}:${workspace.workspace_id}`}
+                workspace={workspace.workspace_id}
+                csrf={csrf}
+                identity={identity}
+              />
+            ) : null}
+          </>
+        }
         workspaceId={workspace.workspace_id}
         icon={iconPickerElement}
         iconFrom={

@@ -443,7 +443,7 @@ export function OwnerPeopleBand({
   );
 }
 
-function InviteDialog({
+export function InviteDialog({
   agentId,
   owner,
   onClose,
