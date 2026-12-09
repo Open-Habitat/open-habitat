@@ -1,11 +1,12 @@
 ---
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-09
 type: feature
 status: open
 priority: normal
 related: ['@multiplayer-own-conversation-kind']
 provenance: maintainer
+preparation: ready
 ---
 
 # Show joined multiplayer conversations in the normal rail
