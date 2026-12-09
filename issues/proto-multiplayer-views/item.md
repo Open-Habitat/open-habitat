@@ -47,3 +47,7 @@ Maintainer request 8.12.: the multiplayer work so far (owner card, participant s
 ### 2026-12-09T19:33:39Z · @jari
 
 (via conductor) Jari 9.12., participant view round 1: when a participant's request needs tools, the agent should stop there and wait for the owner, not carry on. Today the round shows the waiting request as a block in the middle of the thread while the conversation moves past it. Riff: the pending request is the conversation's current blocking state at the end of the thread (for owner and participant) until the owner decides.
+
+### 2026-12-09T20:06:01Z · @jari
+
+(via conductor) Jari 9.12., participant view round 2: direction 2 Kentässä (the pending request docked above the composer; owner decides there, participant sees it waits and may withdraw it; other messages queue and are visible to all at once; after the decision one line remains and the agent continues). Conductor defaults for the round's open questions, revisit if needed: messages during the wait queue; a participant may withdraw their own pending request; the owner's own message also queues. Next: step 5, messages among several people.
