@@ -79,13 +79,12 @@ for (const width of [1280, 390]) {
         const { snapshot } = await import("../lab/session.mjs");
         await snapshot(page, `${capture}/${width}-${state}-settled`);
       }
-      expect(
-        (
-          await new AxeBuilder({ page })
-            .include(".ah-onboarding-exit")
-            .analyze()
-        ).violations,
-      ).toEqual([]);
+      for (const theme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        expect(violations, `${theme} Git onboarding`).toEqual([]);
+      }
       // A click aimed while reading must still open logout, not Continue.
       await page.mouse.click(point.x, point.y);
       await expect(page.getByTestId("logout-confirm")).toBeVisible();

@@ -229,12 +229,7 @@ export function GitIdentity({
       </section>
     );
   return (
-    <section
-      data-testid="git-identity"
-      className="ah-account-panel"
-      aria-label={txt.label}
-    >
-      <h3>{txt.label}</h3>
+    <div data-testid="git-identity" className="ah-account-panel">
       {(error || notice) && (
         <p role="alert" data-testid="git-identity-error">
           {error || notice}
@@ -315,6 +310,6 @@ export function GitIdentity({
           />
         </>
       )}
-    </section>
+    </div>
   );
 }

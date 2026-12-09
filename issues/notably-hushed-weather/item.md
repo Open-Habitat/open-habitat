@@ -2,7 +2,7 @@
 created: 2026-12-02
 updated: 2026-12-09
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Observed by axe in synthetic browser tests
@@ -11,6 +11,7 @@ originating_run: 01m8w4d18r02sfkntqrcpff71x
 originating_run_kind: spinoff
 lane: unlaned
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Git onboarding repeats a landmark name and skips a heading level
