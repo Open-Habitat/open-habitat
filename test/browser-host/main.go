@@ -1531,6 +1531,25 @@ esac
 						http.Error(w, "fixture failed", 500)
 						return
 					}
+				} else if mode == "switch-benchmark" && lab {
+					cwd := filepath.Join(tmp, "alice", "src", "aurinkokello")
+					dir := filepath.Join(filepath.Dir(path), "--"+strings.ReplaceAll(strings.Trim(cwd, "/"), "/", "-")+"--")
+					if e := os.MkdirAll(dir, 0700); e != nil {
+						http.Error(w, "fixture failed", 500)
+						return
+					}
+					for i := 1; i <= 48; i++ {
+						id := fmt.Sprintf("33333333-3333-4333-8333-%012d", i)
+						turns := 4
+						if i <= 2 {
+							turns = 1200
+						}
+						prompt := fmt.Sprintf("Switch benchmark #%02d", i)
+						if e := seedToolHeavySession(filepath.Join(dir, "2026-10-21T10-00-00-000Z_"+id+".jsonl"), cwd, id, prompt, turns); e != nil {
+							http.Error(w, "fixture failed", 500)
+							return
+						}
+					}
 				} else if mode == "tool-heavy" {
 					if e := seedToolHeavyHistory(path, filepath.Join(tmp, "alice", "src", "ordinary-dir"), 150); e != nil {
 						http.Error(w, "fixture failed", 500)
