@@ -110,3 +110,7 @@ Use a separate Multiplayer start action. First version uses only an operator-con
 ### 2026-12-09T20:11:57Z · @jari
 
 (via conductor) Jari 9.12.: multiplayer is available to every user of the server and uses the API key the server administrator sets. No separate eligibility list and no separate turn-scoped trust boundary: it is accepted that a server user could technically spend the server key's quota outside multiplayer (they never receive the key). Habitat uses the server key only for multiplayer turns and never the owner's personal credential.
+
+### 2026-12-09T20:18:49Z · @jari
+
+(via conductor) Jari 9.12.: Invite is not available in ordinary conversations; remove it. Multiplayer conversations are created only through the Multiplayer button on the workspace front page (round 5 Sanana on the C2a header, starting per round 3 Ketä kutsut). Existing shared ordinary conversations are paused: history kept, no further participant turns.
