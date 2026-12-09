@@ -227,7 +227,7 @@ export type LoginFailure =
   | "already_connected"
   | "authorization_unavailable"
   | "not_in_organisation";
-export type LoginView = {
+export type LoginView<P extends ProviderId | "github" = ProviderId> = {
   schema_version: 1;
   state:
     | "none"
@@ -239,7 +239,7 @@ export type LoginView = {
     | "completed"
     | "failed";
   attempt_id?: string;
-  provider?: ProviderId;
+  provider?: P;
   address?: string;
   /** Microsoft: the organisation the attempt signs in at. */
   tenant_id?: string;
@@ -312,17 +312,30 @@ export async function readIntegrations(
 
 /** The session's sign-in for provider, or its latest one without. Each
  * provider has its own attempt, so a dialog reads only its own. */
-export async function readLogin(
+export async function readLogin<P extends ProviderId | "github" = ProviderId>(
   signal?: AbortSignal,
-  provider?: ProviderId,
-): Promise<LoginView> {
+  provider?: P,
+): Promise<LoginView<P>> {
   const query = provider ? `?provider=${encodeURIComponent(provider)}` : "";
   const response = await fetch(`/api/v1/integrations/login${query}`, {
     credentials: "same-origin",
     cache: "no-store",
     signal,
   });
-  return readReply(response, validLogin, 64 * 1024);
+  return readLoginReply(response, provider);
+}
+
+async function readLoginReply<P extends ProviderId | "github">(
+  response: Response,
+  provider?: P,
+) {
+  const view = await readReply<LoginView<P>>(response, validLogin, 64 * 1024);
+  if (
+    (provider && view.provider && view.provider !== provider) ||
+    (!provider && (view.provider as string) === "github")
+  )
+    throw Error("invalid");
+  return view;
 }
 
 function write(
@@ -518,6 +531,28 @@ export async function controlLogin(
   csrf: string,
   control: LoginControl,
 ): Promise<LoginView> {
+  return sendLogin(
+    csrf,
+    control,
+    control.action === "start" ? control.provider : undefined,
+  );
+}
+
+export function controlGitHubLogin(csrf: string, attempt?: string) {
+  return sendLogin(
+    csrf,
+    attempt
+      ? { action: "cancel", attempt_id: attempt }
+      : { action: "start", provider: "github" },
+    "github",
+  );
+}
+
+async function sendLogin<P extends ProviderId | "github">(
+  csrf: string,
+  control: LoginControl | { action: "start"; provider: "github" },
+  provider?: P,
+): Promise<LoginView<P>> {
   const method =
     control.action === "start"
       ? "POST"
@@ -531,7 +566,7 @@ export async function controlLogin(
     csrf,
     control,
   );
-  return readReply(response, validLogin, 64 * 1024);
+  return readLoginReply(response, provider);
 }
 
 /** The person pasted the provider's own page, or something else, instead of

@@ -5,6 +5,7 @@ import {
   providerStop,
   Refused,
   readIntegrations,
+  readLogin,
   redirectMatches,
 } from "./integrations";
 
@@ -15,6 +16,30 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: { "Content-Type": "application/json" },
   });
+
+it("validates the device URL and isolates the GitHub attempt from the integration list", async () => {
+  const prompt = {
+    schema_version: 1,
+    state: "device_code",
+    provider: "github",
+    attempt_id: "20261209T050000.000000000",
+    verification_uri: "https://github.com/login/device",
+    user_code: "B4K7-QX2M",
+    expires_at: "2026-12-09T05:15:00Z",
+  };
+  const fetch = vi.spyOn(globalThis, "fetch");
+  fetch.mockResolvedValueOnce(json(prompt));
+  await expect(readLogin(undefined, "github")).resolves.toEqual(prompt);
+  expect(fetch.mock.calls[0]?.[0]).toBe(
+    "/api/v1/integrations/login?provider=github",
+  );
+  fetch.mockResolvedValueOnce(json(prompt));
+  await expect(readLogin()).rejects.toThrow();
+  fetch.mockResolvedValueOnce(
+    json({ ...prompt, verification_uri: "https://example.test/" }),
+  );
+  await expect(readLogin(undefined, "github")).rejects.toThrow();
+});
 
 describe("pasted redirect", () => {
   it.each([

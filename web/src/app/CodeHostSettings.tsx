@@ -13,6 +13,7 @@ import { type GiteaConnection, host, usable } from "./gitea";
 import { type GitLabConnection, usableGitLab } from "./gitlab";
 import { IntegrationsSettings } from "./IntegrationsSettings";
 import type { IntegrationList, ProviderId } from "./integrations";
+import { LocalGitHubSettings } from "./LocalGitHubSettings";
 import type { Workspace } from "./snapshot";
 
 const txt = liveText(codeHostsText);
@@ -430,6 +431,9 @@ export function CodeHostSettings({
   return (
     <div className="s-stack">
       <p className="s-intro">{txt.intro}</p>
+      {!githubSignIn && csrf && (
+        <LocalGitHubSettings key={`${identity}:${csrf}`} csrf={csrf} />
+      )}
       {githubSignIn && (
         <Surface pad="none" divided className="s-card">
           <div

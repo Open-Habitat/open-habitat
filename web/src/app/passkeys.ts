@@ -1,3 +1,4 @@
+import githubCodeHostSchema from "../../../contracts/v1/github-code-host.schema.json";
 import schema from "../../../contracts/v1/passkeys.schema.json";
 import siteSchema from "../../../contracts/v1/site-sign-in.schema.json";
 import { LazyAjv } from "./lazyAjv";
@@ -7,6 +8,28 @@ import { readJSON } from "./readJSON";
 const ajv = new LazyAjv({ strict: false, addFormats: true });
 ajv.addSchema(schema);
 const validSite = ajv.compile(siteSchema);
+const validGitHubCodeHost = ajv.compile(githubCodeHostSchema);
+
+export type GitHubCodeHost =
+  | { schema_version: 1; state: "disconnected" }
+  | {
+      schema_version: 1;
+      state: "connected";
+      login: string;
+      generation: string;
+    };
+
+export async function readGitHubCodeHost(
+  signal?: AbortSignal,
+): Promise<GitHubCodeHost | null> {
+  const response = await fetch("/api/v1/integrations/github", {
+    credentials: "same-origin",
+    cache: "no-store",
+    signal,
+  });
+  if (response.status === 403) return null;
+  return reply(response, "githubCodeHost");
+}
 export type Passkey = {
   id: string;
   name: string;
@@ -63,7 +86,9 @@ async function reply<T>(response: Response, definition?: string): Promise<T> {
     definition === "description"
       ? ajv.getSchema(`${schema.$id}#/$defs/describeSetup`)(value) ||
         ajv.getSchema(`${schema.$id}#/$defs/describeRecovery`)(value)
-      : ajv.getSchema(`${schema.$id}#/$defs/${definition}`)(value);
+      : definition === "githubCodeHost"
+        ? validGitHubCodeHost(value)
+        : ajv.getSchema(`${schema.$id}#/$defs/${definition}`)(value);
   if (!valid) throw new PasskeyError("unavailable");
   return value as T;
 }
@@ -75,17 +100,23 @@ export async function passkeyPost<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   return reply<T>(
-    await mutationFetch("account.passkeys", path, {
-      method: "POST",
-      credentials: "same-origin",
-      cache: "no-store",
-      signal,
-      headers: {
-        "Content-Type": "application/json",
-        ...(csrf ? { "X-Agent-Host-CSRF": csrf } : {}),
+    await mutationFetch(
+      path === "/auth/passkey/github-disconnect/finish"
+        ? "integrations.github_disconnect"
+        : "account.passkeys",
+      path,
+      {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        signal,
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrf ? { "X-Agent-Host-CSRF": csrf } : {}),
+        },
+        body: JSON.stringify(body),
       },
-      body: JSON.stringify(body),
-    }),
+    ),
     definition,
   );
 }
@@ -158,10 +189,32 @@ export async function assertPasskey(
   csrf?: string,
   signal?: AbortSignal,
 ): Promise<void> {
+  await performAssertion(purpose, undefined, csrf, signal);
+}
+
+export function disconnectGitHub(
+  generation: string,
+  csrf: string,
+  signal?: AbortSignal,
+) {
+  return performAssertion<GitHubCodeHost>(
+    "github-disconnect",
+    { generation },
+    csrf,
+    signal,
+  );
+}
+
+async function performAssertion<T>(
+  purpose: "sign-in" | "verify" | "github-disconnect",
+  target?: { generation: string },
+  csrf?: string,
+  signal?: AbortSignal,
+): Promise<T> {
   const base = `/auth/passkey/${purpose}`;
   const begin = await passkeyPost<Assertion>(
     `${base}/begin`,
-    undefined,
+    target,
     "ceremonyReply",
     csrf,
     signal,
@@ -172,7 +225,7 @@ export async function assertPasskey(
   })) as PublicKeyCredential | null;
   if (!key) throw new PasskeyError("cancelled");
   const json = key.toJSON() as AuthenticationResponseJSON;
-  await passkeyPost(
+  return passkeyPost<T>(
     `${base}/finish`,
     {
       ceremony: begin.ceremony,
@@ -193,7 +246,11 @@ export async function assertPasskey(
         },
       },
     },
-    purpose === "verify" ? "verifyReply" : undefined,
+    purpose === "verify"
+      ? "verifyReply"
+      : purpose === "github-disconnect"
+        ? "githubCodeHost"
+        : undefined,
     csrf,
     signal,
   );

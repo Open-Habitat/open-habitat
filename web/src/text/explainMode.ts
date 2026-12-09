@@ -285,6 +285,30 @@ const fi = {
       lead: "Tarkistaa, voiko yhteyden nyt katkaista.",
       know: "Ei katkaise yhteyttä. Katkaisu vaatii erillisen painalluksen.",
     },
+    GH14: {
+      name: "GitHub-yhteys",
+      lead: "Avaa yhdistämis- tai katkaisuikkunan. Painallus ei vielä muuta yhteyttä.",
+    },
+    GH15: {
+      name: "Jatka",
+      lead: "Hakee GitHubista koodin, jolla annat luvan palvelimen gh:lle.",
+    },
+    GH16: {
+      name: "Kopioi koodi",
+      lead: "Kopioi GitHubissa syötettävän kertakoodin.",
+    },
+    GH17: {
+      name: "Avaa GitHub",
+      lead: "Avaa koodin syöttösivun uuteen välilehteen.",
+    },
+    GH18: {
+      name: "Peruuta tai sulje",
+      lead: "Sulkee ikkunan ja keskeyttää odottavan yhdistämisen.",
+    },
+    GH19: {
+      name: "Vahvista ja katkaise",
+      lead: "Pyytää pääsyavaimen ja kirjaa GitHubin ulos tältä palvelimelta. Et kirjaudu ulos Habitatista.",
+    },
     J10: {
       name: "Sulje",
       lead: "× sulkee näkymän ja palaa siihen, missä olit.",
@@ -2703,6 +2727,30 @@ export const explainModeText = catalog(
         name: "Check again",
         lead: "Checks whether the connection can now be removed.",
         know: "Does not disconnect. Disconnecting needs a separate press.",
+      },
+      GH14: {
+        name: "GitHub connection",
+        lead: "Opens the connect or disconnect dialog. Pressing it doesn't change your connection yet.",
+      },
+      GH15: {
+        name: "Continue",
+        lead: "Gets a code from GitHub so you can authorize gh on this server.",
+      },
+      GH16: {
+        name: "Copy code",
+        lead: "Copies the one-time code to enter on GitHub.",
+      },
+      GH17: {
+        name: "Open GitHub",
+        lead: "Opens the page for entering the code in a new tab.",
+      },
+      GH18: {
+        name: "Cancel or close",
+        lead: "Closes the dialog and cancels a pending connection.",
+      },
+      GH19: {
+        name: "Confirm and disconnect",
+        lead: "Asks for your passkey and signs GitHub out on this server. You stay signed in to Habitat.",
       },
       J10: {
         name: "Close",

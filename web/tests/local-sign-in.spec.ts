@@ -53,6 +53,91 @@ async function setup(page: Page) {
   await expect(page.getByTestId("passkey-row")).toHaveCount(1);
   return secret;
 }
+async function localGitHub(page: Page) {
+  await authenticator(page);
+  await setup(page);
+  await page.goto("/settings/code-hosts");
+  return page.getByTestId("local-github-action");
+}
+
+async function getGitHubDeviceCode(page: Page) {
+  await page.getByTestId("local-github-action").click();
+  await expect(page.getByTestId("local-github-code")).toHaveCount(0);
+  await page.getByTestId("local-github-continue").click();
+  await expect(page.getByTestId("local-github-code")).toHaveText("B4K7-QX2M");
+  await expect(page.getByTestId("local-github-device")).toHaveAttribute(
+    "href",
+    "https://github.com/login/device",
+  );
+}
+
+test("@local-github local passkey settings can connect and disconnect without signing out of Habitat", async ({
+  page,
+}) => {
+  const action = await localGitHub(page);
+  const before = await (await page.request.get("/auth/session")).json();
+  await getGitHubDeviceCode(page);
+  const axe = await new AxeBuilder({ page })
+    .include('[data-testid="local-github-dialog"]')
+    .analyze();
+  expect(axe.violations).toEqual([]);
+  expect((await page.request.post("/fixture/github-approve")).status()).toBe(
+    204,
+  );
+  await expect(page.getByTestId("local-github-dialog")).toHaveCount(0);
+  await expect(page.getByTestId("local-github-status")).toContainText(
+    "fixture-octo",
+  );
+  expect(
+    (
+      await page.request.delete("/api/v1/integrations/github", {
+        headers: { Origin: host, "X-Agent-Host-CSRF": before.csrf },
+        data: { generation: "a".repeat(64) },
+      })
+    ).ok(),
+  ).toBe(false);
+  await action.click();
+  const finish = page.waitForResponse((response) =>
+    response.url().endsWith("/auth/passkey/github-disconnect/finish"),
+  );
+  await page.getByTestId("local-github-confirm").click();
+  expect((await finish).ok()).toBe(true);
+  await expect(page.getByTestId("local-github-dialog")).toHaveCount(0);
+  const status = await page.request.get("/api/v1/integrations/github");
+  expect(await status.json()).toEqual({
+    schema_version: 1,
+    state: "disconnected",
+  });
+  const after = await (await page.request.get("/auth/session")).json();
+  expect(after.csrf).toBe(before.csrf);
+  await expect(page).toHaveURL(/\/settings\/code-hosts$/);
+});
+
+test("@local-github cancelling the device dialog cancels the owned native attempt", async ({
+  page,
+}) => {
+  await localGitHub(page);
+  await getGitHubDeviceCode(page);
+  await page.reload();
+  await expect(page.getByTestId("local-github-code")).toHaveText("B4K7-QX2M");
+  const cancelled = page.waitForResponse(
+    (response) =>
+      response.request().method() === "DELETE" &&
+      response.url().endsWith("/api/v1/integrations/login"),
+  );
+  await page.getByTestId("local-github-cancel").click();
+  expect(await (await cancelled).json()).toMatchObject({
+    state: "failed",
+    failure: "cancelled",
+  });
+  await expect(page.getByTestId("local-github-dialog")).toHaveCount(0);
+  const status = await page.request.get("/api/v1/integrations/github");
+  expect(await status.json()).toEqual({
+    schema_version: 1,
+    state: "disconnected",
+  });
+});
+
 async function newKey(page: Page, old: { cdp: CDPSession; id: string }) {
   await old.cdp.send("WebAuthn.removeVirtualAuthenticator", {
     authenticatorId: old.id,

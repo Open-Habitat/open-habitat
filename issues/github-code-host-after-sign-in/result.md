@@ -1,6 +1,44 @@
 # GitHub after local sign-in: prototype result
 
-## Implementation checkpoint (not enabled)
+## Part 2 — Settings › Code hosts
+
+The Settings slice uses the existing device relay and the native account. It
+leaves Habitat sign-in unchanged. A connected card means a checked native
+GitHub login, not HTTPS clone readiness. Disconnect confirms with a fresh
+passkey assertion for the displayed native generation and runs targeted local
+logout. It does not revoke the GitHub grant, remove workspaces, or change Git
+helper configuration; this slice installs no helper.
+
+### Decisions for later review
+
+- **Local passkey sessions only (parent decision).** The alternative was to
+  include other sign-in methods with their own authority policy. The connector
+  uses local passkey reauthentication now; linked devices and other sign-in
+  methods are not offered the connector.
+- **Show an already verified native login as connected.** The alternative was
+  an adoption step with an extra record of consent. The card reports actual
+  native state and does not issue or install a credential; an unverified or
+  ambiguous login gives the same generic error and is not overwritten.
+- **Read native state on demand in Settings.** The alternative was a network
+  request from each application snapshot. This keeps the check off unrelated
+  views and uses a fresh generation for disconnect. Local changes outside
+  Habitat are best effort; reopen the page to recheck.
+- **No success interstitial and no clone claim.** Return to the card, as
+  approved, and show the name only after the native readback. The alternative
+  was to advance directly to a picker that is not part of this slice.
+
+### Part 3 — not started here
+
+Expose the verified local account in the normal New Workspace flow. List
+and look up repositories with that account, bind selections and jobs to its
+numeric GitHub ID and native generation, and reject stale selections before
+starting an HTTPS clone. Keep the remote URL free of credentials. Define
+owned native Git-helper setup and cleanup, serialize logout with clone holds,
+and keep the older GitHub sign-in path intact. Add picker/clone tests for
+private access, an account swap, and logout during a clone. GitHub and its
+organizations still decide access; do not introduce a separate allowlist.
+
+## Historical backend checkpoint (before enabling Settings)
 
 The contract draft and generated clients cover local code-host state, GitHub
 login attempt views and repository-selection generations. A native adapter checks

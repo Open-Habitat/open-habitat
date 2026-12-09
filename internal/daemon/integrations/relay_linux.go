@@ -186,7 +186,7 @@ func (r *relay) view(owner string, provider Provider) LoginView {
 	} else {
 		for _, x := range r.attempts {
 			// Ids are start times in a fixed-width form, so they sort.
-			if x.owner == owner && (a == nil || x.id > a.id) {
+			if x.provider != GitHub && x.owner == owner && (a == nil || x.id > a.id) {
 				a = x
 			}
 		}
@@ -1202,5 +1202,14 @@ func (c *Catalog) cancelLogin(owner, id string) error {
 	}
 	r.mu.Unlock()
 	a.stop()
+	if a.provider == GitHub {
+		// By the time Settings rereads the account, gh has normally exited
+		// and released its native lock. Bound the wait below the HTTP deadline.
+		select {
+		case <-a.done:
+		case <-time.After(3 * time.Second):
+			return errAttemptActive
+		}
+	}
 	return nil
 }

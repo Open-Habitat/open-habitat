@@ -304,14 +304,16 @@ The packages divide the work as follows.
   speech and search keys reach their daemon by the gateway's own daemon
   routes, which carry no identity, and no default repository is imported,
   because a default is named to a daemon only after the gateway has checked
-  it with the person's GitHub token. Their daemon's `nativegh` adapter runs
-  no command and observes no GitHub connection, and the daemon routes that
-  act as the person's GitHub account (repository list, clone, publish, Git
-  identity) refuse them: a `gh` login such a person makes in their own
-  terminal belongs to an account the host cannot tell is theirs, so it must
-  never be installed, replaced, removed or taken for their connection. What
-  the daemon runs with a person's `gh` as any tool of theirs would, such as
-  a workspace's pull-request status, is not such a connection.
+  it with the person's GitHub token. The sign-in-bound `nativegh` adapter
+  remains inactive for the local subject, as do the sign-in-bound list,
+  clone, publish and Git identity routes. The separate Settings code-host
+  adapter uses the mapped local user's own protected `gh` state without
+  changing Habitat identity. It starts device login only with consent from a
+  local passkey session, refuses to replace an existing login, and relays the
+  code only to the session that started it. Local logout requires a fresh,
+  disconnect-specific passkey assertion bound to the displayed native state;
+  the daemon rechecks the state before removing the targeted login. Neither
+  the gateway nor Habitat stores the GitHub credential.
   An installation has one sign-in source, root's `gateway.sign_in` in
   site.json, which host apply writes into the gateway's configuration and
   nothing at run time changes. On a local installation the gateway holds no

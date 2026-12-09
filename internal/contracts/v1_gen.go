@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "93e16545af4af833096a66fd0d01e52a57b841c0d902cd6132560597bb07ec70"
+const V1SchemaFingerprint = "307b3d8974ccf641c4a887e51a7a061291186d3226b4b6ddcfe9844a493011d3"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -57,6 +57,7 @@ var V1SchemaFiles = []string{
 	"github-checkout.schema.json",
 	"github-clone-progress.schema.json",
 	"github-clone.schema.json",
+	"github-code-host.schema.json",
 	"github-repos.schema.json",
 	"github-repository.schema.json",
 	"gitlab-connection-change.schema.json",
@@ -187,6 +188,7 @@ type GiteaRepos = json.RawMessage
 type GithubCheckout = json.RawMessage
 type GithubCloneProgress = json.RawMessage
 type GithubClone = json.RawMessage
+type GithubCodeHost = json.RawMessage
 type GithubRepos = json.RawMessage
 type GithubRepository = json.RawMessage
 type GitlabConnectionChange = json.RawMessage

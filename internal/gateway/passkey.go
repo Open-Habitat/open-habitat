@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -47,11 +48,14 @@ const (
 	maxCeremonyBody   = 64 << 10
 	passkeyFlowCookie = "__Host-agent-host-passkey"
 
-	purposeSignIn   = "sign_in"
-	purposeVerify   = "verify"
-	purposeAdd      = "add"
-	purposeSetup    = "setup"
-	purposeRecovery = "recovery"
+	purposeSignIn              = "sign_in"
+	purposeVerify              = "verify"
+	purposeGitHubDisconnect    = "github_disconnect"
+	githubDisconnectBeginPath  = "/auth/passkey/github-disconnect/begin"
+	githubDisconnectFinishPath = "/auth/passkey/github-disconnect/finish"
+	purposeAdd                 = "add"
+	purposeSetup               = "setup"
+	purposeRecovery            = "recovery"
 )
 
 // ceremony is one pending WebAuthn exchange, kept in gateway memory beside
@@ -70,6 +74,7 @@ type ceremony struct {
 	// sessionKey and sessionID bind a verification or an added passkey to
 	// the session that began it.
 	sessionKey, sessionID string
+	githubGeneration      string
 	// secret, account and name are a setup or recovery ceremony's: the
 	// grant's secret as the link carried it, never logged or stored, the
 	// account name its holder chose and the display name.
@@ -98,6 +103,8 @@ func (a *Auth) passkeyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /auth/passkey/sign-in/finish", a.passkeySignInFinish)
 	mux.HandleFunc("POST /auth/passkey/verify/begin", a.passkeyVerifyBegin)
 	mux.HandleFunc("POST /auth/passkey/verify/finish", a.passkeyVerifyFinish)
+	mux.HandleFunc("POST "+githubDisconnectBeginPath, a.githubDisconnectBegin)
+	mux.HandleFunc("POST "+githubDisconnectFinishPath, a.githubDisconnectFinish)
 	mux.HandleFunc("GET /auth/passkeys", a.passkeyList)
 	mux.HandleFunc("POST /auth/passkeys/add/begin", a.passkeyAddBegin)
 	mux.HandleFunc("POST /auth/passkeys/add/finish", a.passkeyAddFinish)
@@ -757,6 +764,27 @@ func (a *Auth) passkeyVerifyBegin(w http.ResponseWriter, r *http.Request) {
 	if !a.passkeyBody(w, r, "/auth/passkey/verify/begin", nil) {
 		return
 	}
+	a.passkeyBeginAction(w, r, purposeVerify, "")
+}
+
+type githubDisconnectTarget struct {
+	Generation string `json:"generation"`
+}
+
+func (a *Auth) githubDisconnectBegin(w http.ResponseWriter, r *http.Request) {
+	var target githubDisconnectTarget
+	if !a.passkeyBody(w, r, githubDisconnectBeginPath, &target) {
+		return
+	}
+	decoded, err := hex.DecodeString(target.Generation)
+	if err != nil || len(decoded) != 32 || hex.EncodeToString(decoded) != target.Generation {
+		safe(w, 400, "invalid_request")
+		return
+	}
+	a.passkeyBeginAction(w, r, purposeGitHubDisconnect, target.Generation)
+}
+
+func (a *Auth) passkeyBeginAction(w http.ResponseWriter, r *http.Request, purpose, generation string) {
 	s, key, ok := a.localSessionOf(w, r, true)
 	if !ok {
 		return
@@ -777,7 +805,7 @@ func (a *Auth) passkeyVerifyBegin(w http.ResponseWriter, r *http.Request) {
 		safe(w, 503, "temporarily_unavailable")
 		return
 	}
-	id, status := a.beginCeremony(w, r, ceremony{purpose: purposeVerify, data: *data, subject: s.identity.Subject, sessionKey: key, sessionID: s.id})
+	id, status := a.beginCeremony(w, r, ceremony{purpose: purpose, data: *data, subject: s.identity.Subject, sessionKey: key, sessionID: s.id, githubGeneration: generation})
 	if status != 0 {
 		safe(w, status, "authentication_required")
 		return
@@ -789,8 +817,16 @@ func (a *Auth) passkeyVerifyBegin(w http.ResponseWriter, r *http.Request) {
 // asked for it. The assertion may come from any of the person's passkeys;
 // the session stays the one its own passkey made.
 func (a *Auth) passkeyVerifyFinish(w http.ResponseWriter, r *http.Request) {
+	a.passkeyFinishAction(w, r, "/auth/passkey/verify/finish", purposeVerify)
+}
+
+func (a *Auth) githubDisconnectFinish(w http.ResponseWriter, r *http.Request) {
+	a.passkeyFinishAction(w, r, githubDisconnectFinishPath, purposeGitHubDisconnect)
+}
+
+func (a *Auth) passkeyFinishAction(w http.ResponseWriter, r *http.Request, path, purpose string) {
 	var body ceremonyAnswer
-	if !a.passkeyBody(w, r, "/auth/passkey/verify/finish", &body) {
+	if !a.passkeyBody(w, r, path, &body) {
 		return
 	}
 	s, key, ok := a.localSessionOf(w, r, true)
@@ -801,7 +837,7 @@ func (a *Auth) passkeyVerifyFinish(w http.ResponseWriter, r *http.Request) {
 		safe(w, 400, "invalid_request")
 		return
 	}
-	c, reason := a.takeCeremony(w, r, body.Ceremony, purposeVerify)
+	c, reason := a.takeCeremony(w, r, body.Ceremony, purpose)
 	if reason == "" && (c.sessionKey != key || c.sessionID != s.id || c.subject != s.identity.Subject || s.method != "passkey") {
 		reason = "browser_mismatch"
 	}
@@ -832,7 +868,10 @@ func (a *Auth) passkeyVerifyFinish(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	updated := false
-	if err == nil {
+	if err == nil && purpose == purposeGitHubDisconnect {
+		fresh, ok := a.sessions[key]
+		updated = ok && fresh.id == s.id && fresh.identity == s.identity && fresh.method == "passkey"
+	} else if err == nil {
 		err = a.changedSessions(func(next map[string]session) {
 			fresh, ok := next[key]
 			if !ok || fresh.id != s.id || fresh.identity != s.identity || fresh.method != "passkey" {
@@ -850,6 +889,19 @@ func (a *Auth) passkeyVerifyFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.passkeyEvent("passkey_verify", c.attempt, "accepted", "none", s.identity.Username, fingerprint)
+	if purpose == purposeGitHubDisconnect {
+		data, _ := json.Marshal(githubDisconnectTarget{Generation: c.githubGeneration})
+		// Construct the internal route and body ourselves; the browser can
+		// neither proxy this DELETE nor change the target after beginning.
+		upstream, err := http.NewRequestWithContext(r.Context(), http.MethodDelete, integrationGitHubPath, bytes.NewReader(data))
+		if err != nil {
+			safe(w, 503, "temporarily_unavailable")
+			return
+		}
+		upstream.Header.Set("Content-Type", "application/json")
+		a.proxy(w, upstream, s, false)
+		return
+	}
 	writeJSON(w, map[string]any{"schema_version": 1, "verified_until": now.Add(passkeyRecent).UTC().Format(time.RFC3339)})
 }
 

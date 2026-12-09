@@ -2,12 +2,17 @@
 
 package gateway
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/open-habitat/open-habitat/internal/subject"
+)
 
 const (
 	integrationsPath        = "/api/v1/integrations"
 	integrationAccountsPath = "/api/v1/integrations/accounts"
 	integrationLoginPath    = "/api/v1/integrations/login"
+	integrationGitHubPath   = "/api/v1/integrations/github"
 	integrationGiteaPath    = "/api/v1/integrations/gitea"
 	integrationGiteaRepos   = "/api/v1/integrations/gitea/repos"
 	integrationGitLabPath   = "/api/v1/integrations/gitlab"
@@ -32,6 +37,7 @@ func (a *Auth) integrations(w http.ResponseWriter, r *http.Request) {
 		integrationsPath:        {http.MethodGet: true},
 		integrationAccountsPath: {http.MethodPost: true, http.MethodDelete: true},
 		integrationLoginPath:    {http.MethodGet: true, http.MethodPost: true, http.MethodPut: true, http.MethodDelete: true},
+		integrationGitHubPath:   {http.MethodGet: true},
 		integrationGiteaPath:    {http.MethodPost: true, http.MethodDelete: true},
 		integrationGiteaRepos:   {http.MethodGet: true},
 		integrationGitLabPath:   {http.MethodPost: true, http.MethodDelete: true},
@@ -63,7 +69,7 @@ func (a *Auth) integrations(w http.ResponseWriter, r *http.Request) {
 			safe(w, 400, "invalid_request")
 			return
 		}
-	case integrationGiteaRepos, integrationGitLabRepos, integrationGitLabTokens, integrationFiles:
+	case integrationGitHubPath, integrationGiteaRepos, integrationGitLabRepos, integrationGitLabTokens, integrationFiles:
 		if r.ContentLength > 0 || len(r.TransferEncoding) != 0 {
 			safe(w, 400, "invalid_request")
 			return
@@ -74,6 +80,10 @@ func (a *Auth) integrations(w http.ResponseWriter, r *http.Request) {
 		safe(w, 401, "authentication_required")
 		return
 	}
+	if r.URL.Path == integrationGitHubPath && !localPasskeySession(s) {
+		safe(w, 403, "passkey_sign_in_required")
+		return
+	}
 	if r.Method != http.MethodGet {
 		if denied := a.authorizeWrite(r, s); denied != "" {
 			safe(w, 403, denied)
@@ -81,4 +91,8 @@ func (a *Auth) integrations(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	a.proxy(w, r, s, false)
+}
+
+func localPasskeySession(s session) bool {
+	return s.identity.Provider == subject.ProviderLocal && s.method == "passkey"
 }

@@ -206,6 +206,9 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 			req.Header.Set("Content-Type", typ)
 		}
 	}
+	if localPasskeySession(s) && (r.URL.Path == integrationGitHubPath || r.URL.Path == integrationLoginPath) {
+		req.Header.Set("X-Agent-Host-Local-Passkey", "1")
+	}
 	if id := diagnostic.RequestID(r.Context()); id != "" {
 		req.Header.Set(diagnostic.RequestIDHeader, id)
 	}

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/github-code-host.schema.json",
+  "title": "Local GitHub CLI connection for Settings",
+  "description": "GET /api/v1/integrations/github and a successful POST /auth/passkey/github-disconnect/finish. Only a local passkey session can use these routes. The generation binds the disconnect-specific passkey ceremony to the account that Settings showed; it is not authorization. Connected means gh API access, not Git helper readiness.",
+  "oneOf": [
+    {"type": "object", "additionalProperties": false, "required": ["schema_version", "state"], "properties": {
+      "schema_version": {"const": 1}, "state": {"const": "disconnected"}
+    }},
+    {"type": "object", "additionalProperties": false, "required": ["schema_version", "state", "login", "generation"], "properties": {
+      "schema_version": {"const": 1}, "state": {"const": "connected"},
+      "login": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"},
+      "generation": {"$ref": "#/$defs/generation"}
+    }}
+  ],
+  "$defs": {
+    "generation": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "beginDisconnect": {"description": "POST /auth/passkey/github-disconnect/begin. Its response is the standard passkey ceremonyReply; finish accepts the standard assertionFinish.", "type": "object", "additionalProperties": false, "required": ["generation"], "properties": {
+      "generation": {"$ref": "#/$defs/generation"}
+    }}
+  }
+}

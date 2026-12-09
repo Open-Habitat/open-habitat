@@ -89,7 +89,7 @@ func (c *integrationControl) set(q url.Values) bool {
 	return true
 }
 
-func fixtureIntegrations(home, repoRoot, self string, gitea *giteafake.Server, gitlab *gitlabfake.Server) (*integrations.Catalog, daemon.Forges) {
+func fixtureIntegrations(home, repoRoot, self string, gitea *giteafake.Server, gitlab *gitlabfake.Server, extra ...integrations.Option) (*integrations.Catalog, daemon.Forges) {
 	tools := map[string]string{"himalaya": filepath.Join(repoRoot, "test/fixtures/integrations/himalaya"), "curl": filepath.Join(repoRoot, "test/fixtures/integrations/curl"), "pi": filepath.Join(repoRoot, "test/fixtures/integrations/pi-mcp")}
 	rclone := filepath.Join(repoRoot, "test/fixtures/integrations/rclone")
 	env := integrations.Env{Home: home, FixtureTools: true,
@@ -142,7 +142,7 @@ func fixtureIntegrations(home, repoRoot, self string, gitea *giteafake.Server, g
 	if gl != nil {
 		opts = append(opts, integrations.WithGitLab(gl))
 	}
-	return integrations.New(env, entries, nil, opts...), daemon.Forges{Gitea: adapter, GitLab: gl}
+	return integrations.New(env, entries, nil, append(opts, extra...)...), daemon.Forges{Gitea: adapter, GitLab: gl}
 }
 
 type fixtureEntry struct {

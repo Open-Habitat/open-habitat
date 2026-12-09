@@ -47,6 +47,37 @@ func TestCodeHostObserveRefusesAmbiguousOrUnverifiedState(t *testing.T) {
 	}
 }
 
+func TestCodeHostDisconnectRequiresTheObservedGeneration(t *testing.T) {
+	c := fakeCodeHost(t, `case "$*" in
+'api --hostname github.com /user --jq {id: .id, login: .login}') printf '%s\n' '{"id":42,"login":"alice"}' ;;
+'auth logout --hostname github.com --user alice') rm "$HOME/.config/gh/hosts.yml" ;;
+*) exit 1 ;;
+esac`)
+	path := writeHosts(t, c, aliceConfig)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "config.yml"), []byte("version: 1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	before, err := c.Observe(ctx)
+	if err != nil || before.ID != 42 {
+		t.Fatalf("initial observation = %+v, %v", before, err)
+	}
+	writeHosts(t, c, aliceConfig+"# replaced outside Habitat\n")
+	if err := c.Disconnect(ctx, before.Generation); err == nil {
+		t.Fatal("disconnected after the native files changed")
+	}
+	current, err := c.Observe(ctx)
+	if err != nil || current.ID != 42 {
+		t.Fatalf("replacement observation = %+v, %v", current, err)
+	}
+	if err := c.Disconnect(ctx, current.Generation); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := c.Observe(ctx); err != nil || after.ID != 0 {
+		t.Fatalf("post-logout observation = %+v, %v", after, err)
+	}
+}
+
 func TestCodeHostDoesNotMigrateRestoredAccounts(t *testing.T) {
 	for _, tc := range []struct{ name, hosts string }{
 		{"github", aliceConfig},

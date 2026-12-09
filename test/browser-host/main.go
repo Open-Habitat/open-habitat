@@ -550,7 +550,7 @@ esac
 				log.Fatal(e)
 			}
 		}
-		catalog, forges := fixtureIntegrations(home, repoRoot, self, giteaServer, gitlabServer)
+		catalog, forges := fixtureIntegrations(home, repoRoot, self, giteaServer, gitlabServer, fixtureGitHub(home, repoRoot, cfg.Provider))
 		handler := daemon.SnapshotHandlerWithNativeRootAndForges(cfg, func(r *http.Request) bool { return r.Context().Value("peer") == uid }, discover, home, forges)
 		cloneJobs := daemon.NewCloneJobsWithFixturePrograms(context.Background(), cfg, trusted, home, ghProgram, gitProgram).WithForges(forges)
 		planTargets[m.Subject] = cloneJobs
@@ -727,7 +727,7 @@ esac
 		integrationRoutes := catalog.Handler(func(r *http.Request) bool {
 			return trusted(r) && r.Host == "unix" && r.ProtoMajor == 1 && r.ProtoMinor == 1
 		})
-		for _, path := range []string{integrations.ListPath, integrations.AccountsPath, integrations.LoginPath, integrations.GiteaPath, integrations.GiteaReposPath, integrations.GitLabPath, integrations.GitLabReposPath, integrations.GitLabTokensPath, integrations.FilesPath} {
+		for _, path := range []string{integrations.ListPath, integrations.AccountsPath, integrations.LoginPath, integrations.GiteaPath, integrations.GiteaReposPath, integrations.GitLabPath, integrations.GitLabReposPath, integrations.GitLabTokensPath, integrations.FilesPath, integrations.GitHubPath} {
 			mux.Handle(path, integrationRoutes)
 		}
 		mux.Handle(daemon.SnapshotPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -883,6 +883,10 @@ esac
 	var edgeHoldHead atomic.Bool
 	delayReply := replyDelayFromEnv()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/fixture/github-approve" && localBroker != nil && r.Method == http.MethodPost {
+			approveFixtureGitHub(w, tmp, broker)
+			return
+		}
 		if r.URL.Path == "/fixture/passkey-clock" && localBroker != nil {
 			seconds, err := strconv.ParseInt(r.URL.Query().Get("seconds"), 10, 64)
 			if err != nil || seconds < 0 || seconds > 7200 {

@@ -31,6 +31,11 @@ type CodeHost struct {
 
 func NewCodeHost(home string) *CodeHost { return &CodeHost{home: home, program: ghProgram} }
 
+// NewFixtureCodeHost runs a synthetic executable in the isolated browser test host.
+func NewFixtureCodeHost(home, program string) *CodeHost {
+	return &CodeHost{home: home, program: program}
+}
+
 type CodeHostAccount struct {
 	ID    uint64
 	Login string
@@ -96,6 +101,36 @@ func (c *CodeHost) ConnectDevice(ctx context.Context, relay func(string)) (CodeH
 		return CodeHostAccount{}, denied
 	}
 	return account, nil
+}
+
+// Disconnect removes only the account the person confirmed. The pinned gh
+// performs local-only logout; there is no helper setup to undo in this slice.
+func (c *CodeHost) Disconnect(ctx context.Context, generation [32]byte) error {
+	if !c.mu.TryLock() {
+		return denied
+	}
+	defer c.mu.Unlock()
+	account, err := c.observe(ctx)
+	if err != nil || account.ID == 0 || account.Generation != generation {
+		return denied
+	}
+	before, ok := readNativeConfig(c.home)
+	if !ok || sha256.Sum256([]byte(before.stamp)) != generation || ctx.Err() != nil {
+		return denied
+	}
+	// Once started, let the bounded native mutation and its readback finish
+	// even if the browser leaves the page during the write.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, c.program, "auth", "logout", "--hostname", "github.com", "--user", account.Login)
+	cmd.Dir, cmd.Env, cmd.WaitDelay = c.home, codeHostEnv(c.home), time.Second
+	if cmd.Run() != nil {
+		return denied
+	}
+	if after, err := c.observe(ctx); err != nil || after.ID != 0 {
+		return denied
+	}
+	return nil
 }
 
 func (c *CodeHost) initializeConfig(ctx context.Context) bool {

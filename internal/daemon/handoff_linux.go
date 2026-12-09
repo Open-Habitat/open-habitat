@@ -18,6 +18,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/nativegh"
 	"github.com/open-habitat/open-habitat/internal/nativegitea"
 	"github.com/open-habitat/open-habitat/internal/nativegitlab"
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
@@ -166,7 +167,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	// before the daemon exits.
 	defer catalog.Stop()
 	integrationRoutes := catalog.Handler(func(r *http.Request) bool { return historyAuthorized(cfg, server.TrustedPeer, r) })
-	for _, path := range []string{integrations.ListPath, integrations.AccountsPath, integrations.LoginPath, integrations.GiteaPath, integrations.GiteaReposPath, integrations.GitLabPath, integrations.GitLabReposPath, integrations.GitLabTokensPath, integrations.FilesPath} {
+	for _, path := range []string{integrations.ListPath, integrations.AccountsPath, integrations.LoginPath, integrations.GiteaPath, integrations.GiteaReposPath, integrations.GitLabPath, integrations.GitLabReposPath, integrations.GitLabTokensPath, integrations.FilesPath, integrations.GitHubPath} {
 		mux.Handle(path, integrationRoutes)
 	}
 	mux.Handle(DisconnectAllPath, DisconnectAllHandler(cfg, server.TrustedPeer, catalog, ownMachines))
@@ -252,6 +253,9 @@ func newIntegrations(ctx context.Context, cfg transport.Config, env integrations
 	}
 	if forges.GitLab != nil {
 		opts = append(opts, integrations.WithGitLab(forges.GitLab))
+	}
+	if cfg.Provider == subject.ProviderLocal {
+		opts = append(opts, integrations.WithGitHubCodeHost(nativegh.NewCodeHost(cfg.Home)))
 	}
 	catalog := integrations.New(env, integrations.Production(), log, opts...)
 	catalog.Start(ctx)

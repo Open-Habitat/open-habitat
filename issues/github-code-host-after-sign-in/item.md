@@ -47,6 +47,10 @@ the chosen direction.
 
 (via conductor) Jari 9.12., prototype round 1: direction 1 Ikkuna (Habitat dialog). Success does not jump to the new-workspace page; the person returns to the connected card, and repositories are chosen through the normal new-workspace flow. Consent text as short as possible; the round's text is good. No more prototype rounds: gh is always installed with Habitat (a missing gh is not a designed state); a service not answering is a generic error; unlikely internal states (a missing Git credential helper, the gh account changed in a terminal mid-flow, a partial disconnect) get a plain generic error and are otherwise left to the person and their agent. Next action: implement the first slice.
 
+### 2026-12-09T05:11:45Z · @worker
+
+Part 2 is scoped to local passkey sessions; the parent confirmed that Disconnect must use a fresh, session-bound passkey assertion for that action. The repository picker and HTTPS clone remain Part 3; see the requirements in result.md.
+
 ## Implementation checklist
 
 Preparation only. First slice: one `github.com` account, from Settings → Code hosts

@@ -59,6 +59,8 @@ func (c *Catalog) Handler(authorized func(*http.Request) bool) http.Handler {
 			c.accountsRequest(w, r)
 		case LoginPath:
 			c.loginRequest(w, r)
+		case GitHubPath:
+			c.githubRequest(w, r)
 		case GiteaPath:
 			c.giteaRequest(w, r)
 		case GiteaReposPath:
@@ -491,6 +493,10 @@ func (c *Catalog) loginRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		provider = p
 	}
+	if provider == GitHub && r.Header.Get("X-Agent-Host-Local-Passkey") != "1" {
+		fail(w, 403, "cross_user_denied")
+		return
+	}
 	c.loginRequestOwned(w, r, owners[0], provider)
 }
 
@@ -520,6 +526,10 @@ func (c *Catalog) loginRequestOwned(w http.ResponseWriter, r *http.Request, owne
 			target = a.provider
 		}
 		c.relay.mu.Unlock()
+	}
+	if target == GitHub && sessionOwner.MatchString(owner) && r.Header.Get("X-Agent-Host-Local-Passkey") != "1" {
+		fail(w, 403, "cross_user_denied")
+		return
 	}
 	switch {
 	case r.Method == http.MethodPost && in.Action == "start" && in.AttemptID == "" && in.RedirectURL == "" && in.Folders == nil:
