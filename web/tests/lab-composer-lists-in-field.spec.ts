@@ -205,7 +205,6 @@ test("@lab command preview starts at the top for each selection", async ({
   page,
 }) => {
   test.setTimeout(120000);
-  await newConversation(page, 1440);
   // Long synthetic skill descriptions expose retained scrolling without
   // depending on how much text the lab's ordinary commands happen to have.
   await page.route("**/api/v1/**/commands*", async (route) => {
@@ -223,6 +222,7 @@ test("@lab command preview starts at the top for each selection", async ({
       },
     });
   });
+  await newConversation(page, 1440);
   await page.getByTestId("command-palette").click();
   const search = page.getByTestId("command-search");
   const preview = list(page).locator(".ah-pal-prev");

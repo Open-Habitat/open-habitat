@@ -93,6 +93,7 @@ import {
   unwrapGoal,
 } from "./GoalChip";
 import { useRowFit } from "./rowFit";
+import { useCommandCatalog } from "./useCommandCatalog";
 import "./composer.css";
 import { isImeKey } from "../ime";
 
@@ -258,16 +259,9 @@ function caretTop(field: HTMLTextAreaElement, pos: number) {
   };
 }
 
-/** Commands and files, read when a list opens. A command list is reused for
- * half a minute, then read again in the background while the old one shows.
- * The list reads its search ranked by name and browses
- * the folder tree, read when it opens and a folder at a time after that. */
+/** Commands warm on mount. Files are read on demand: ranked search or a
+ * folder tree loaded one folder at a time. */
 function useSources(sources: ComposerSources | undefined, open: Open | null) {
-  const [commands, setCommands] = useState<{
-    state: "idle" | "loading" | "ready" | "failed";
-    list?: CommandList;
-    at?: number;
-  }>({ state: "idle" });
   const [files, setFiles] = useState<{
     state: "idle" | "loading" | "ready" | "failed";
     query: string;
@@ -276,24 +270,11 @@ function useSources(sources: ComposerSources | undefined, open: Open | null) {
   const kind = open ? kindOf(open) : null;
   // The in-field list browses the tree without a search.
   const fileQuery = open && kind === "file" && open.query ? open.query : null;
-  const wantCommands = kind === "cmd";
-  const commandSource = sources?.commands;
+  const { catalog: commands, read: readCommandCatalog } = useCommandCatalog(
+    sources?.commands,
+    kind === "cmd",
+  );
   const fileSource = sources?.files;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reread only when a command list opens.
-  useEffect(() => {
-    if (!commandSource || !wantCommands) return;
-    if (commands.at && Date.now() - commands.at < 30000) return;
-    const abort = new AbortController();
-    setCommands((c) => ({ ...c, state: c.list ? c.state : "loading" }));
-    commandSource(abort.signal).then(
-      (list) => setCommands({ state: "ready", list, at: Date.now() }),
-      () => {
-        if (!abort.signal.aborted)
-          setCommands((c) => (c.list ? c : { state: "failed" }));
-      },
-    );
-    return () => abort.abort();
-  }, [commandSource, wantCommands]);
   useEffect(() => {
     if (!fileSource || fileQuery === null) return;
     const abort = new AbortController();
@@ -388,7 +369,7 @@ function useSources(sources: ComposerSources | undefined, open: Open | null) {
     },
     [treeSource, merge],
   );
-  return { commands, files, tree, readFolders };
+  return { commands, readCommandCatalog, files, tree, readFolders };
 }
 
 type TreeState = {
@@ -940,7 +921,10 @@ export function Composer({
     );
   }, [refusalSubject]);
   const lastCaret = useRef<[number, number] | null>(null);
-  const { commands, files, tree, readFolders } = useSources(sources, open);
+  const { commands, readCommandCatalog, files, tree, readFolders } = useSources(
+    sources,
+    open,
+  );
   const working = activity === "working";
   // A goal chip makes the draft a skill call; its text is never a command.
   const shellOn = !!shell && !goal && isShell(value);
@@ -1410,7 +1394,7 @@ export function Composer({
       setResolving(true);
       setNotice("");
       try {
-        const list = await sources.commands(controller.signal);
+        const list = await readCommandCatalog();
         if (controller.signal.aborted) return;
         text = resolveSkillAlias(text, list.commands);
       } catch {

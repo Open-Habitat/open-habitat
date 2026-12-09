@@ -5,6 +5,7 @@ package daemon
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -17,6 +18,44 @@ import (
 	"testing"
 	"time"
 )
+
+func TestCatalogTimeoutDoesNotEndPiOrMisrouteItsLateReply(t *testing.T) {
+	home := t.TempDir()
+	script := filepath.Join(home, "pi")
+	if err := os.WriteFile(script, []byte(`#!/usr/bin/python3
+import json, sys
+catalog = None
+for line in sys.stdin:
+    request = json.loads(line)
+    reply = dict(type="response", id=request["id"], command=request["type"], success=True)
+    if request["type"] == "get_commands":
+        catalog = dict(reply, data={"commands": []})
+    else:
+        print(json.dumps(catalog), flush=True)
+        print(json.dumps(reply), flush=True)
+`), 0700); err != nil {
+		t.Fatal(err)
+	}
+	p, err := launchPiRPC(script, home, home, "", []string{"PATH=/usr/bin:/bin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.close()
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Millisecond)
+	defer cancel()
+	if _, err := p.readCatalog(ctx); err == nil {
+		t.Fatal("unexpected catalog reply before next RPC")
+	}
+	if _, err := p.startCatalogRead(); err == nil {
+		t.Fatal("sent a second catalog request while late reply was outstanding")
+	}
+	if accepted, err := p.request("get_state", "", time.Second); err != nil || !accepted {
+		t.Fatalf("late catalog reply disrupted state request: %v, %v", accepted, err)
+	}
+	if _, err := p.startCatalogRead(); err != nil {
+		t.Fatalf("could not start a new catalog read after late reply: %v", err)
+	}
+}
 
 func TestPiRPCSynthetic(t *testing.T) {
 	home := t.TempDir()

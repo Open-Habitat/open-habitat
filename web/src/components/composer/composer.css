@@ -696,6 +696,10 @@
   box-shadow: none;
   animation: ah-choice-grow 140ms ease-out;
 }
+/* A warm slash list should paint at full visibility on its first frame. */
+.ah-cbox .ah-choice-pop.ah-choice-in[data-kind="cmd"] {
+  animation: none;
+}
 @keyframes ah-choice-grow {
   from {
     opacity: 0;

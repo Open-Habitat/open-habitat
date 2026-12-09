@@ -1985,14 +1985,15 @@ function BrowserConversationContent({
                 } as const),
         }
       : undefined;
-  const sourcesKey = `${current?.agent_id ?? ""}|${runWorkspace}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: one source per conversation and workspace.
+  const commandAgent = current?.agent_id ?? id;
+  const sourcesKey = `${identity}|${commandAgent ?? ""}|${runWorkspace}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one source per identity, conversation and workspace.
   const composerReads = useMemo(
     () => ({
       commands: (signal: AbortSignal) =>
         readCommands(
-          current?.agent_id
-            ? { agentId: current.agent_id }
+          commandAgent
+            ? { agentId: commandAgent }
             : { workspaceId: runWorkspace },
           signal,
         ),

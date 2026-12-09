@@ -457,7 +457,7 @@ describe("composer built-ins and unmatched commands", () => {
     },
   );
 
-  it("Send routes an exact built-in with instructions without reading or sending a prompt", async () => {
+  it("Send routes an exact built-in without a second catalog read or a prompt", async () => {
     const run = vi.fn();
     const send = vi.fn();
     const change = vi.fn();
@@ -485,7 +485,8 @@ describe("composer built-ins and unmatched commands", () => {
     expect(run).toHaveBeenCalledWith("keep tests");
     expect(change).toHaveBeenCalledWith("");
     expect(send).not.toHaveBeenCalled();
-    expect(src.commands).not.toHaveBeenCalled();
+    expect(src.commands).toHaveBeenCalledTimes(1); // only the warm-up read
+    await act(async () => {});
   });
 
   it("keeps invalid action arguments in the draft without sending or running", () => {

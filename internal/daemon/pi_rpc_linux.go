@@ -84,6 +84,8 @@ type piRPC struct {
 	// A `compact` reply arrives when Pi's summary is written; it goes
 	// straight to its waiter (compaction_linux.go), also guarded by bashMu.
 	compactReplies map[string]chan json.RawMessage
+	catalogID      string // at most one read in flight, also guarded by bashMu
+	catalogReply   chan json.RawMessage
 	eventsDrained  chan struct{} // controller consumed all queued native events
 	// The recap extension's last reported outcome (recap-extension.mjs). Pi
 	// writes it before the prompt's response, and read is sequential, so the
@@ -389,6 +391,10 @@ func (p *piRPC) read() {
 		}
 		queue := p.events
 		if envelope.Type == "response" {
+			if reply := p.takeCatalogReply(frame); reply != nil {
+				reply <- frame
+				continue
+			}
 			if reply := p.takeCompactReply(frame); reply != nil {
 				reply <- frame // buffered for its one reply
 				continue

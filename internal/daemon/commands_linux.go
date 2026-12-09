@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -66,13 +67,13 @@ func (c *ConversationController) conversationCommands(w http.ResponseWriter, r *
 	}
 	c.mu.Unlock()
 	if running {
-		reply, err := s.rpc.requestQueue("get_commands", "", 4*time.Second)
-		if err != nil || !reply.Accepted {
+		commands, err := s.rpc.readCatalog(r.Context())
+		if err != nil {
 			snapshotError(w, 503, "native_source_unavailable")
 			return
 		}
-		view := commandListView("running", reply.Commands)
-		view["start_page"] = c.readStartPage(workspace, reply.Commands)
+		view := commandListView("running", commands)
+		view["start_page"] = c.readStartPage(workspace, commands)
 		historyJSON(w, view)
 		return
 	}
@@ -85,6 +86,91 @@ func (c *ConversationController) conversationCommands(w http.ResponseWriter, r *
 		workspace = origin.Workspace
 	}
 	c.helperCommands(w, r, workspace)
+}
+
+// readCatalog is a best-effort observation, not a command whose acceptance
+// must be settled. Never queue behind a prompt write or end the session on a
+// missing reply. The slot stays registered until Pi answers (even if HTTP
+// gave up), so a late reply cannot be mistaken for another RPC's response.
+func (p *piRPC) readCatalog(ctx context.Context) ([]piCommand, error) {
+	reply, err := p.startCatalogRead()
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	select {
+	case frame := <-reply:
+		var result struct {
+			Success bool            `json:"success"`
+			Data    json.RawMessage `json:"data"`
+		}
+		if json.Unmarshal(frame, &result) == nil && result.Success && !p.closing.Load() && !p.overflow.Load() {
+			if commands, ok := parsePiCommands(result.Data); ok {
+				return commands, nil
+			}
+		}
+	case <-ctx.Done():
+	case <-p.done:
+	}
+	return nil, errors.New("Pi command list unavailable")
+}
+
+func (p *piRPC) startCatalogRead() (<-chan json.RawMessage, error) {
+	unavailable := errors.New("Pi command list unavailable")
+	if !p.mu.TryLock() {
+		return nil, unavailable
+	}
+	defer p.mu.Unlock()
+	if p.poisoned || p.closing.Load() || p.overflow.Load() {
+		return nil, unavailable
+	}
+	id, ok := uuid()
+	if !ok {
+		return nil, unavailable
+	}
+	p.bashMu.Lock()
+	if p.catalogID != "" {
+		p.bashMu.Unlock()
+		return nil, unavailable
+	}
+	reply := make(chan json.RawMessage, 1)
+	p.catalogID, p.catalogReply = id, reply
+	p.bashMu.Unlock()
+	if p.in.SetWriteDeadline(time.Now().Add(50*time.Millisecond)) == nil {
+		frame := []byte(fmt.Sprintf("{\"id\":%q,\"type\":\"get_commands\"}\n", id))
+		n, err := p.in.Write(frame)
+		if err == nil && n == len(frame) {
+			return reply, nil
+		}
+		if n != 0 {
+			// An incomplete frame must not be joined to the next request.
+			p.poisoned = true
+			p.endInput("a partial command catalog request to Pi")
+		}
+	}
+	p.bashMu.Lock()
+	p.catalogID, p.catalogReply = "", nil
+	p.bashMu.Unlock()
+	return nil, unavailable
+}
+
+func (p *piRPC) takeCatalogReply(frame json.RawMessage) chan json.RawMessage {
+	p.bashMu.Lock()
+	defer p.bashMu.Unlock()
+	if p.catalogID == "" {
+		return nil
+	}
+	var head struct {
+		ID      string `json:"id"`
+		Command string `json:"command"`
+	}
+	if json.Unmarshal(frame, &head) != nil || head.ID != p.catalogID || head.Command != "get_commands" {
+		return nil
+	}
+	reply := p.catalogReply
+	p.catalogID, p.catalogReply = "", nil
+	return reply
 }
 
 // WorkspaceCommands answers a new conversation's `/` list, before it has a Pi.
