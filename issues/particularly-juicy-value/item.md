@@ -2,7 +2,7 @@
 created: 2026-12-08
 updated: 2026-12-09
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Observed during synthetic browser regression testing
@@ -11,6 +11,7 @@ originating_run: 01m9bhsaazbhb4p4tryact3pm8
 originating_run_kind: spinoff
 lane: unlaned
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Native browser frame spec cannot open the viewer after starting Chrome

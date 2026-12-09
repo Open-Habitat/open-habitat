@@ -13,10 +13,14 @@ for (const mac of [false, true]) {
   test(`the whole Chrome window: its own shortcuts reach it, and closing its last tab closes the view (${mac ? "Cmd" : "Ctrl"})`, async ({
     page,
   }) => {
-    test.skip(
-      !process.env.BROWSER_HOST_REAL_BROWSER,
-      "requires Xvnc and Chrome",
-    );
+    const nativeBrowser = process.env.BROWSER_HOST_REAL_BROWSER;
+    test.skip(!nativeBrowser, "requires Xvnc and Chrome");
+    const [xvnc, chrome, ...extra] = (nativeBrowser ?? "").split(":");
+    if (!xvnc || !chrome || extra.length) {
+      throw new Error(
+        "Set BROWSER_HOST_REAL_BROWSER=<Xvnc>:<Chrome> (two executable paths, not 1)",
+      );
+    }
     test.setTimeout(150000);
     await page.addInitScript(
       (mac) =>
@@ -50,7 +54,20 @@ for (const mac of [false, true]) {
         .and(page.locator('a[href*="code=42"]'))
         .click();
       await page.reload();
-      await page.getByTestId("browser-rail-row").click();
+      const rail = page.getByTestId("browser-rail-row");
+      await expect(rail).toHaveAttribute("data-state", "stopped");
+      const [started] = await Promise.all([
+        page.waitForResponse(
+          (res) =>
+            new URL(res.url()).pathname === "/api/v1/browser/start" &&
+            res.request().method() === "POST",
+        ),
+        rail.click(),
+      ]);
+      expect(
+        started.ok(),
+        `browser start returned HTTP ${started.status()}`,
+      ).toBe(true);
       const viewer = page.getByTestId("browser-viewer");
       await expect(viewer).toHaveAttribute("data-phase", "connected", {
         timeout: 60000,
@@ -72,9 +89,12 @@ for (const mac of [false, true]) {
       const page0 = heights.at(-1) ?? 0;
       expect(page0).toBeLessThan(760);
       expect(page0).toBeGreaterThan(640);
-      type Win = { id: string; title: string };
-      const windows = async (): Promise<Win[]> =>
-        (await (await page.request.get("/api/v1/browser")).json()).windows;
+      type Win = { title: string };
+      const windows = async (): Promise<Win[]> => {
+        const res = await page.request.get("/api/v1/browser");
+        await expect(res).toBeOK();
+        return (await res.json()).windows;
+      };
       const opened = async (re: RegExp) =>
         (await windows()).some((w) => re.test(w.title));
 
@@ -103,13 +123,11 @@ for (const mac of [false, true]) {
           await expect.poll(async () => (await windows()).length).toBe(n - 1);
       }
       await expect(view).toHaveCount(0, { timeout: 30000 });
-      await expect(page.getByTestId("browser-app-toast")).toContainText(
-        "viimeinen välilehti suljettiin",
+      await expect(page.getByTestId("browser-app-toast")).toHaveAttribute(
+        "data-notice",
+        "lastTab",
       );
-      await expect(page.getByTestId("browser-rail-row")).toHaveAttribute(
-        "data-state",
-        "stopped",
-      );
+      await expect(rail).toHaveAttribute("data-state", "stopped");
     } finally {
       await new Promise<void>((resolve, reject) =>
         site.close((e) => (e ? reject(e) : resolve())),

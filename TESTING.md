@@ -422,9 +422,17 @@ disposable-profile tests, not provider OAuth or sandbox qualification.
 
 ### Native server-browser frame
 
-With the same setting, `--spec server-browser-frame-native.spec.ts` shows
-that the picture is the whole Chrome window and that Chrome's own shortcuts
-reach it through the viewer: the bookmarks bar, bookmarks and history, with
+Run the frame spec with two executable paths, not a boolean `1`:
+
+```sh
+umask 077
+BROWSER_HOST_REAL_BROWSER=/usr/bin/Xtigervnc:/usr/bin/google-chrome \
+OH_BROWSER_WORKERS=1 ./scripts/test-focused.sh --area browser \
+  --spec server-browser-frame-native.spec.ts
+```
+
+This shows that the picture is the whole Chrome window and that Chrome's own
+shortcuts reach it through the viewer: the bookmarks bar, bookmarks and history, with
 the Mac mapping exercised by the viewer's platform switch. Closing every tab
 closes Chrome, and the view closes and says why. On a Linux lab this proves
 which keys reach the remote Chrome, not which keys a physical Mac or Windows
