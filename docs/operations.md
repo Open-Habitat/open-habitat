@@ -77,21 +77,22 @@ instead. If HTTPS comes through an existing proxy or tunnel, configure that
 route and use the listener appropriate to it instead of the direct listener
 below. Keep a second SSH connection available for recovery.
 
-In a December 9, 2026 run on 4 vCPU and 8 GB RAM, the base runtime archives
-downloaded and verified in about 24 seconds, preparation took 24 seconds, and
-apply took 1 minute 50 seconds, including OS packages and Chrome. The public
-HTTPS checks passed. These are measured phase timings, not a time to first
-sign-in; DNS, approvals and account setup add time.
+In a December 9, 2026 trial of v0.1.13 on 4 vCPU and 8 GB RAM, it took
+about 7 minutes from requesting the VM to signing in with a passkey and
+reaching AI account setup. Live prepare took 23 seconds; apply took just under
+2 minutes, including OS packages and Chrome. No model reply was tested. DNS,
+approvals and provider authorization can add time.
 
-1. **Agree on the site.** Ask the administrator the [sizing questions](#server-sizing),
-   who should sign in, and how the first user will connect an AI account. For
-   GitHub sign-in, have the administrator register an OAuth app with callback
+1. **Agree on the site.** For a first trial, choose **local passkeys**: the
+   owner signs in without an OAuth app or external identity provider. Ask the
+   administrator the [sizing questions](#server-sizing) and how the first user
+   will connect a model provider. A passkey signs into Habitat, not into the
+   model provider. If the site needs GitHub sign-in instead, have the
+   administrator register an OAuth app with callback
    `https://YOUR_HOST/auth/github/callback`, follow the token guidance below,
-   and supply the client ID and first administrator's GitHub login. For local
-   passkeys, use [the local configuration](#fresh-local-installation-in-brief)
-   instead; no OAuth app is needed. Point the hostname at the server and allow
-   inbound TCP 443 and restricted SSH. For a standalone HTTP-01 certificate,
-   also allow TCP 80, including for renewal.
+   and supply the client ID and first administrator's GitHub login. Point the
+   hostname at the server and allow inbound TCP 443 and restricted SSH. For a
+   standalone HTTP-01 certificate, also allow TCP 80, including for renewal.
 2. **Prepare the inputs.** As root on the server (`sudo -i` if needed), confirm
    Ubuntu 24.04 and the filesystem, then install the download tools:
 
@@ -107,7 +108,9 @@ sign-in; DNS, approvals and account setup add time.
    Supply a browser-trusted full certificate chain and its private key as
    regular files, not symlinks. For example, with DNS already resolving to
    this server, obtain a certificate and copy it into the protected input
-   directory. Use your actual hostname and contact email:
+   directory. For direct HTTPS, check that DNS returns the server's address,
+   not a proxy or a cached old address. Use your actual hostname and contact
+   email:
 
    ```bash
    FQDN=habitat.example.org
@@ -195,12 +198,35 @@ sign-in; DNS, approvals and account setup add time.
    Read the shipped skill before proceeding: it takes precedence for that
    release. Keep this Bash shell so the next block can use `version`,
    `manifest_sha`, and the extracted working directory.
-4. **Write the declaration.** For GitHub, resolve the login to its numeric
-   subject using GitHub's public API. The example uses the same subject for
-   admission and administration. Replace the hostname, login and client ID.
-   Confirm the example's gateway UID/GID and user pool are unused and reserve
-   them before continuing. If the chosen GitHub login collides with an existing
-   local account or group, follow [Account names](#account-names) first.
+4. **Write the declaration.** Use only the block for your sign-in choice.
+   In either case, confirm the example's gateway UID/GID and user pool are
+   unused and reserve them before continuing.
+
+   **Local passkeys (first trial).** Set your hostname. Leave admission and
+   administrators empty: the private setup link creates the owner after apply.
+   Do not precreate their Linux account.
+
+   ```bash
+   FQDN=habitat.example.org
+   home_uuid=$(findmnt -no UUID -T /home)
+   test "$(findmnt -no FSTYPE -T /home)" = ext4 && test -n "$home_uuid" || exit 1
+   jq --arg version "$version" --arg sha "$manifest_sha" --arg host "$FQDN" \
+     --arg uuid "$home_uuid" \
+     '.release = {version: $version, manifest_sha256: $sha} |
+      .gateway.listen = "0.0.0.0:443" |
+      .gateway.origin = ("https://" + $host) |
+      .gateway.sign_in = "local" |
+      del(.gateway.oauth_callback, .gateway.oauth_client_id, .gateway.oauth_secret_file) |
+      .identities.admission = [] | .identities.administrators = [] |
+      .storage.home_uuid = $uuid | .storage.enforce_user_quota = false |
+      del(.storage.default_limit_bytes)' site/example.json > site.json
+   install -m 0600 site.json /etc/open-habitat/site.json
+   ```
+
+   **GitHub (alternative).** Replace the hostname, login and client ID. The
+   block resolves the login to a numeric subject and uses it for both admission
+   and administration. If the login collides with an existing local account or
+   group, follow [Account names](#account-names) first.
 
    ```bash
    FQDN=habitat.example.org
@@ -223,9 +249,12 @@ sign-in; DNS, approvals and account setup add time.
    ```
 5. **Preview, approve, run.** Show each plan to the administrator and get
    their separate approval before running its live command. Replace the
-   placeholder with the reported `plan_id`. The prepare IDs and apply IDs
-   are not interchangeable. `host check` is useful for diagnosing a failure;
-   a missing Chrome on the fresh host can be expected before apply.
+   placeholder with `data.plan.plan_id` from that preview. The prepare and
+   apply IDs are not interchangeable. On a stock host, the prepare preview
+   can say `ready: false` with `storage.boot_policy: preparation_required`:
+   that is what prepare is about to fix. Check `approvable` and read the full
+   plan before proceeding. Require a ready, approvable apply preview. `host
+   check` helps diagnose failures; Chrome can be missing before apply.
 
    ```bash
    ./bin/open-habitat host prepare --site /etc/open-habitat/site.json --dry-run --json
@@ -239,14 +268,24 @@ sign-in; DNS, approvals and account setup add time.
    ./bin/open-habitat host check --site /etc/open-habitat/site.json --json
    curl -fsS "https://$FQDN/api/v1/site/sign-in"
    ```
-6. **Sign in and get a reply.** Have the administrator open the HTTPS site
-   in their own browser and sign in. For local passkeys, root first makes the
-   private [sign-in link](#the-sign-in-link). Connect the chosen AI provider
-   through onboarding if prompted. Open or create a workspace, start a
-   conversation and send a simple prompt, such as `Reply with READY.` The
-   setup is done when a real model reply appears in the browser, not when
-   the HTTPS probe returns. Budget extra time if DNS, OAuth registration or
-   AI-provider authorization still needs a person.
+6. **Sign in and get a reply.** For local passkeys, the administrator runs
+   `./bin/open-habitat host sign-in-link --json` as root from the extracted
+   product directory in a private SSH terminal. They open the `link` in
+   their own browser within 30 minutes. Do not copy it into chat or logs.
+   Choose an unused Linux
+   account name, then create a passkey. This creates the owner and signs them
+   in; on later visits to the site, use **Sign in with a passkey**. See
+   [The sign-in link](#the-sign-in-link) if a link expires. For GitHub, open
+   the HTTPS site and sign in with the GitHub account admitted above.
+
+   If the app shows **Sign in to an AI service**, have the user authorize
+   their subscription or enter their API key directly in the browser, never
+   in the coding agent's chat. On v0.1.13 this screen cannot be skipped to
+   open a workspace or conversation. Without a provider credential, stop
+   here and record that passkey sign-in worked but the model check was not
+   run. Otherwise, open or create a workspace, start a conversation and send
+   a simple prompt such as `Reply with READY.` A real model reply is the
+   final check.
 
 ## Server sizing
 
@@ -417,9 +456,10 @@ names nothing else.
    storage mode/UUID for this machine. Do not precreate the owner's account.
 3. Follow the preparation and apply commands below, inspecting each dry-run
    and approving its own returned plan ID. Resolve every failed check.
-4. From your SSH terminal, run `sudo open-habitat host sign-in-link` using
-   the installed binary. Open its link privately, confirm the prefilled
-   display name and choose a free Linux account name, then create one passkey.
+4. In a private root SSH terminal, run `./bin/open-habitat host sign-in-link`
+   from the extracted product directory. Open its link privately, confirm
+   the prefilled display name and choose a free Linux account name, then
+   create one passkey.
    The SSH account is never adopted by Habitat.
 5. The browser is now signed in. If the site supplies no usable AI
    configuration, the existing AI-account onboarding still follows; it is
@@ -428,10 +468,11 @@ names nothing else.
 
 ### The sign-in link
 
-On a `local` installation root makes every way in, with one command:
+On a `local` installation root makes every way in. As root in the extracted
+product directory, run:
 
 ```sh
-sudo open-habitat host sign-in-link --json
+./bin/open-habitat host sign-in-link --json
 ```
 
 It prints `link`, a one-time address of the form
