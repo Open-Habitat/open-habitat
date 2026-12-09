@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 type: bug
 reporter: conductor
 status: open
@@ -17,3 +17,9 @@ preparation: pending
 ## Description
 
 Maintainer report 8.12., recurring across many versions: a conversation started from a workspace's front-page button (here a workspace's own start button that launches a secretary agent) sits in the rail with a grey status ring and the placeholder title 'Uusi keskustelu', although the agent is already running its turn (observed: run_active true, events streaming, continuation 'unproven', event_loss true). The maintainer wants a clear explanation of what the grey ring means in this state and why it persists, and a root-cause or architectural fix rather than another symptom patch. Related: new-conversation-title-lingers (title part, fix in progress), rail-settled-stays-running, rail-state-change-visual.
+
+## Comments
+
+### 2026-12-09T03:16:11Z · @jari
+
+(via conductor) Correction from the maintainer 9.12.: the observed conversation was started from a workspace start-page goal button whose configuration gives the conversation its name (goal with name: <Name>, skill: <skill>, start: immediate, guide: none). The name therefore should be there from the first moment; it is not a matter of model title generation, and the new-conversation-title-lingers fix (excerpt of the first message) does not cover it. On the live install (v0.1.13) the daemon's conversation list already reported the configured name while the rail still showed 'Uusi keskustelu' with the grey ring. Second point: the grey ring stays far too long, not just briefly. The analysis did not reproduce a sustained grey ring; reproduce on this exact path and at realistic scale (hundreds of native sessions, several live conversations, real event volume).
