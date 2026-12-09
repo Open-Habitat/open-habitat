@@ -42,43 +42,52 @@ const SLACK = 24;
 const NONE: RailBeyond = { above: {}, below: {} };
 const ROW = 'li[data-testid^="agent-item-"]';
 
-/** Marks a region with what lies past its edges, so the CSS shades only an
- * edge that hides something. */
-function markEdges(el: HTMLElement) {
-  const scrolls = el.scrollHeight > el.clientHeight + 1;
-  el.toggleAttribute("data-scrolls", scrolls);
-  el.toggleAttribute("data-above", scrolls && el.scrollTop > 1);
-  el.toggleAttribute(
-    "data-below",
-    scrolls && el.scrollTop + el.clientHeight < el.scrollHeight - 1,
-  );
+function readEdges(el: HTMLElement) {
+  const { scrollHeight, scrollTop, clientHeight } = el;
+  const scrolls = scrollHeight > clientHeight + 1;
+  return {
+    scrolls,
+    above: scrolls && scrollTop > 1,
+    below: scrolls && scrollTop + clientHeight < scrollHeight - 1,
+  };
 }
 
-/** The sections with rows wholly past one edge of the region, and how many.
- * A folded Hiljaiset whose heading is out of sight says all its rows. */
-function rowsBeyond(region: HTMLElement, edge: RailEdge) {
-  const out: Partial<Record<RailSectionKey, number>> = {};
-  if (!region.hasAttribute("data-scrolls")) return out;
+/** Edge attributes only shade the region; write them after geometry reads. */
+function markEdges(el: HTMLElement, edges: ReturnType<typeof readEdges>) {
+  el.toggleAttribute("data-scrolls", edges.scrolls);
+  el.toggleAttribute("data-above", edges.above);
+  el.toggleAttribute("data-below", edges.below);
+}
+
+/** Count rows past both edges from the same layout sample. A folded quiet
+ * section whose heading is out of sight counts all its rows. */
+function rowsBeyond(region: HTMLElement, scrolls: boolean): RailBeyond {
+  if (!scrolls) return NONE;
+  const out: RailBeyond = { above: {}, below: {} };
   const box = region.getBoundingClientRect();
-  const line = edge === "below" ? box.bottom - CUE : box.top + CUE;
-  const past = (r: DOMRect) =>
-    edge === "below" ? r.top + 8 >= line : r.bottom - 8 <= line;
+  const above = (r: DOMRect) => r.bottom - 8 <= box.top + CUE;
+  const below = (r: DOMRect) => r.top + 8 >= box.bottom - CUE;
   for (const key of Object.keys(SECTIONS) as RailSectionKey[]) {
     const section = region.querySelector<HTMLElement>(
       `[data-testid="${SECTIONS[key]}"]`,
     );
     if (!section) continue;
-    const head = section.querySelector("h2");
-    let n = [...section.querySelectorAll<HTMLElement>(ROW)].filter((li) =>
-      past(li.getBoundingClientRect()),
-    ).length;
-    if (
-      section.hasAttribute("data-folded") &&
-      head &&
-      past(head.getBoundingClientRect())
-    )
-      n = Number(section.dataset.rows ?? n);
-    if (n) out[key] = n;
+    let up = 0;
+    let down = 0;
+    for (const row of section.querySelectorAll<HTMLElement>(ROW)) {
+      const rect = row.getBoundingClientRect();
+      if (above(rect)) up++;
+      if (below(rect)) down++;
+    }
+    const head =
+      section.hasAttribute("data-folded") && section.querySelector("h2");
+    if (head) {
+      const rect = head.getBoundingClientRect();
+      if (above(rect)) up = Number(section.dataset.rows ?? up);
+      if (below(rect)) down = Number(section.dataset.rows ?? down);
+    }
+    if (up) out.above[key] = up;
+    if (down) out.below[key] = down;
   }
   return out;
 }
@@ -212,12 +221,11 @@ export function useRailRegions({
     const c = content.current;
     const r = region.current;
     const l = list.current;
-    if (l) markEdges(l);
     if (!c || !r) {
+      if (l) markEdges(l, readEdges(l));
       if (!same(live.current.beyond, NONE)) setBeyond(NONE);
       return;
     }
-    markEdges(r);
     // The open rows, revealed when they change and when the room does; the
     // person's own scrolling is otherwise left alone.
     const row = r
@@ -233,25 +241,23 @@ export function useRailRegions({
     // count as new until it opens.
     const drawn = c.clientHeight > 0;
     const rowNew = drawn && row !== shown.current.row;
-    if (row && scrolls(r) && (resized || rowNew)) revealIn(r, row);
-    else if (row && rowNew) revealIn(c, row);
+    if (row && (resized || rowNew)) {
+      if (scrolls(r)) revealIn(r, row);
+      else if (rowNew) revealIn(c, row);
+    }
     if (drawn) shown.current.row = row;
     const ws = l?.querySelector<HTMLElement>(
       ".ah-workspace-row[data-selected]",
     );
     const wsNew = drawn && ws !== shown.current.ws;
-    if (l && ws && scrolls(l) && (resized || wsNew)) revealIn(l, ws);
-    else if (ws && wsNew && !row) revealIn(c, ws);
-    if (drawn) shown.current.ws = ws;
-    if (row || ws) {
-      markEdges(r);
-      if (l) markEdges(l);
+    if (ws && (resized || wsNew)) {
+      if (l && scrolls(l)) revealIn(l, ws);
+      else if (wsNew && !row) revealIn(c, ws);
     }
-    const next = {
-      above: rowsBeyond(r, "above"),
-      below: rowsBeyond(r, "below"),
-    };
-    if (!same(next, live.current.beyond)) setBeyond(next);
+    if (drawn) shown.current.ws = ws;
+    const edges = readEdges(r);
+    const listEdges = l && readEdges(l);
+    const next = rowsBeyond(r, edges.scrolls);
     live.current.row = rowHeight(r) ?? live.current.row;
     const report = live.current.onCrowded;
     if (report) {
@@ -267,6 +273,9 @@ export function useRailRegions({
         report(crowded);
       }
     }
+    markEdges(r, edges);
+    if (l && listEdges) markEdges(l, listEdges);
+    if (!same(next, live.current.beyond)) setBeyond(next);
   }).current;
 
   // Every render: rows come and go with the host's news and the route.

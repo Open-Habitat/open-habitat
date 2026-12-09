@@ -552,3 +552,106 @@ log should show its history read as a short 304 rather than a read near
   entry.** An in-band marker that a real record could also contain would
   misreport a size; the flag makes the number mean a size only in records
   the scan produced, where every image's data was replaced.
+
+
+## Unit D: current in-app switch, cold and retained
+
+Measured on the production web build in the synthetic lab before changing
+product code. The seeded workspace adds 48 native Pi histories to the lab's
+four, including two with 1,200 tool-heavy turns each (14,400 records per
+history, roughly 15 MB each). Every target is a real native JSONL read, not a
+mock API response. Cold means the target has never opened in this tab, not
+that the OS filesystem cache was dropped. Warm means switching back to a
+retained read-only window in the same tab. No agents were running. Browser
+throttling and seeded reply jitter do not simulate daemon CPU contention.
+
+The opt-in `lab-switch-benchmark.spec.ts` records the time from the switcher
+click to the first animation frame with the target header and to the first
+frame with the target's last reply in the feed. Distinct content identifies
+both targets; seeing the previous feed is not a successful switch. One cold
+switch and three warm returns per capture. The throttled capture uses
+`OH_CPU_THROTTLE=4 OH_REPLY_DELAY_MS=250 OH_REPLY_SEED=switch`.
+
+| Capture | Cold shell / history (ms) | Warm shell / history, in order (ms) |
+|---|---:|---|
+| Before, ordinary | 132 / 459 | 351 / 351, 254 / 254, 276 / 276 |
+| After, ordinary | 171 / 468 | 338 / 338, 300 / 300, 271 / 271 |
+| Before, throttled | 1451 / 2293 | 1998 / 1999, 1187 / 1188, 1345 / 1345 |
+| After, throttled | 744 / 1753 | 1580 / 1580, 2682 / 2683, 1497 / 1497 |
+
+These are individual observations, not a latency guarantee. The throttled
+cold sample was faster after batching layout reads, but the samples overlap
+in ordinary runs and the warm tail still goes past two seconds under stress.
+Three more throttled runs after the change measured 630–726 ms to the
+cold shell, 1483–1629 ms to the first reply, and 1274–2926 ms for warm
+returns (`check-bench-1.log` through `check-bench-3.log`).
+The cold history GET itself took 152 ms in the throttled baseline; it did
+not start until 1421 ms after the click and the target reply landed at
+2293 ms. Under ordinary conditions it started at 125 ms and finished at
+279 ms, with history at 459 ms. Retained history painted from memory: the
+read-only view still makes its existing conditional tail check (304), not a
+full history read. This is separate from the controlled conversation's
+warm-return invariant.
+
+Browser Resource Timing, completed requests in the capture window; durations
+in ms. Warm ranges aggregate the three returns. Raw rows preserve each path,
+start, duration, HTTP status and decoded bytes. Requests crossing the sample
+boundary can be absent or attributed to a previous transition; slow recap or
+periodic requests aren't evidence that history waited for them.
+
+| API GET (IDs and queries omitted) | Before ordinary cold / warm | Before throttled cold / warm | After ordinary cold / warm | After throttled cold / warm |
+|---|---:|---:|---:|---:|
+| Server facts (two per switch) | 5–20 / 3–19 | 5–397 / 6–408 | 4–19 / 2–18 | 6–397 / 6–397 |
+| Workspace terminals | 6 / 5–7 | 159 / 5–241 | 6 / 5–6 | 161 / 5–240 |
+| File offers | 6 / — | 203 / — | 5 / — | 204 / — |
+| Eligibility | 46 / 34–55 | 219 / 135–297 | 58 / 47–53 | 218 / 135–137 |
+| History tail (200 cold, 304 warm) | 154 / 23–38 | 152 / 113–241 | 107 / 14–37 | 171 / 114–240 |
+| Processes | 7 / 4–7 | 111–291 / 50–251 | 5 / 4–5 | 292 / 49–251 |
+| Spinoffs | 18 / 10–18 | 332 / 79–378 | 18 / 12–16 | 352 / 78–317 |
+| Recap | — / — | 1636 / — | — / — | 1636 / — |
+| Native block reads (command arguments) | 25 at 21–147 / — | 24 at 139–836 / — | 25 at 33–174 / — | 20 at 125–659 / — |
+| Account preferences | — / 4 | — / 37 | — / 3 | — / 31–163 |
+| Active device | — / — | 65 / — | — / — | — / 245 |
+| Account storage | — / — | 236 / — | — / — | 33 / 257 |
+| Browser status | — / — | — / 232 | — / — | — / 75 |
+
+Raw `SWITCH` rows and Chromium CPU profiles are in
+`/var/tmp/agent-keep/conversation-switch-slow/` (`before-*-final.log`,
+`after-*.log`, `*-profile.json`). To rerun, set `OH_SWITCH_PROFILE` to a
+private evidence directory and run the opt-in spec through `test-focused.sh`
+with one worker and a timeout. The profile covers the whole sequence; it
+helped locate geometry reads but is not a causal breakdown of the timings.
+
+### Change and review
+
+The Chromium profile sampled rail-edge geometry reads as a hot path on these
+switches. Read rail geometry before writing the decorative edge attributes,
+drop the pre-reveal edge pass, and measure each row once for both edge counts.
+Reading the post-reveal position keeps chips and shading in step with keyboard
+and pointer navigation. This removes layout work, not an API call. Native
+session handling, wire data, identity, authorization, daemon state, timeline
+contents, scroll restoration, and loading presentation are unchanged.
+Focused diff review checked layout ordering and the CSS consumers (shading
+only); no independent session/contract/daemon review was triggered. Focused
+web checks passed (2,476 tests), as did 33 focused browser cases covering
+native history, reading position, rail behavior, and the controlled warm
+return. The opt-in throttled benchmark passed three additional runs.
+No live pilot verification was performed.
+
+### Decisions for later review
+
+- **Batch geometry rather than defer the rail.** Moving it to a later frame
+  would allow stale edge chips or a selected row briefly hidden. The same-frame
+  calculation leaves reveal and rendering behavior intact. Do not treat this
+  narrow optimization as resolution of the original pilot report; verify a
+  busy pilot separately.
+- **Do not suppress the command-argument fan-out in a speed patch.** The cold
+  history mounts command cards that start bounded reads after useful history.
+  Moving those reads to disclosure would change when previews are complete.
+  First profile server contention and consider sharing native scan work while
+  preserving the same results, freshness, and bounds.
+- **Prototype, don't ship, a different cold-open presentation.** Compare the
+  current loading state with an immediate target header plus a quiet history
+  placeholder, and an alternative that explicitly labels retained content
+  during the switch. In both, a late reply must not appear under the wrong
+  conversation and keyboard focus and reading position must remain clear.
