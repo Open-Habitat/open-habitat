@@ -32,6 +32,7 @@ it carries. To upgrade, deliver the successor release and change only
 - In shared conversations, the agent is asked to keep replies to a few sentences unless someone asks for more detail, and to stay out of messages meant for someone else. Solo conversations are unchanged.
 - Connection dialogs for Apple, Atlassian, Google, IPRally, Microsoft and Trello get to the setup steps sooner. The warning for conversation links is shorter, and Outputs no longer shows a public-link count in navigation.
 - The project website's demos and preview images match its Day and Night themes. The project also has a preview image for links shared from GitHub.
+- The slash command list opens faster and keeps showing available commands while it refreshes. If the list takes too long to load, the running agent is no longer interrupted.
 
 ### Fixed
 
@@ -40,6 +41,7 @@ it carries. To upgrade, deliver the successor release and change only
 - On phones, opening the terminal dismisses conversation Details so it cannot cover the terminal's Back button.
 - The first-login agent preferences conversation waits for the home page to open, so the sign-in redirect no longer interrupts it.
 - A failed worker no longer keeps asking for attention after its retained work is discarded. Its run remains in history.
+- A discarded unmerged worker disappears from the Workers panel and stops asking for attention even if the panel can only refresh part of the list.
 - Offered views use the current theme while loading, so they no longer flash white in Night mode.
 - `agent browser click --text` matches labels with non-breaking spaces and can find controls inside open shadow roots.
 - The server browser card can appear even if new messages arrive while it loads, so the visit record and takeover controls no longer go missing in that case.
