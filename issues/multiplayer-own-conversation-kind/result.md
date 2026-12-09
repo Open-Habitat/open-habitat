@@ -617,3 +617,34 @@ The follow-up adds the stateless request allowlist and refusal tests, the worksp
 ### Remaining verification
 
 TypeScript type checking passed. The focused gateway invocation timed out waiting for the shared Go lock. The daemon, host, CLI, contract and Finnish/English browser checks did not report passing results. The critical independent review was attempted because the diff changes authorization, credential custody, session state and the wire contract; the first reviewer timed out without returning findings, so the review and finding assessment were not completed. No deployment or live provider verification was attempted. Rerun the required checks and finish the critical review before landing.
+
+### Round 3 verification
+
+Focused race checks passed for gateway, daemon, host and CLI. The generated
+contract and fixture checks and the fast web checks passed. The four touched
+multiplayer browser cases passed three times each in Finnish and US English
+with two workers, then once more in each locale after rebasing and regenerating
+the contract outputs. This is host-backed synthetic evidence, not live inference
+or distinct-UID deployment verification. Logs and review are retained outside
+git under `/var/tmp/agent-keep/multiplayer-own-conversation-kind/harvest-3/`.
+
+Critical independent review and finding assessment confirmed two findings:
+the pinned Pi could generate a request shape rejected by the stateless holder,
+and connection/admission work needed bounds before the inference cap. Both were
+fixed and retested. Browser verification also caught a pending creation that
+could unmount its own invitation flow; the start stays mounted while it settles.
+
+#### Decisions for later review
+
+- Configure Pi to send top-level local function tools and reasoning instead of
+  broadening the gateway allowlist to admit extra transcript item types.
+- Bound connections and admission work rather than changing which server users
+  qualify. Keep the existing total upstream deadline: no evidence showed it
+  cutting off ordinary requests. Keep refusing group-writable Pi ancestors
+  rather than trusting a private leaf beneath an externally writable directory.
+- Keep the start action mounted while its own pending state temporarily blocks
+  starts; disable another press instead of aborting the first creation. Reset it
+  when the session binding or workspace changes.
+
+No new parent decision or timeout default was needed. The earlier parent
+choices (stateless allowlist and separate native resume catalog) stand.

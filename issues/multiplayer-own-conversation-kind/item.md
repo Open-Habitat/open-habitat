@@ -1,6 +1,6 @@
 ---
 created: 2026-11-24
-updated: 2026-12-09
+updated: 2026-12-10
 type: feature
 reporter: Jari
 status: open
@@ -136,3 +136,7 @@ Keep new multiplayer histories out of normal native Pi resume. Preserve native P
 ### 2026-12-09T20:53:23Z · @agent
 
 The server-held inference draft was restored onto the worker branch, preserving the final December 9 legacy-share decision. The provider-side permissions for the multiplayer credential need an explicit decision before implementation and verification can continue. No deployment or landing.
+
+### 2026-12-09T23:04:34Z · @agent
+
+Round 3 completed the critical review and resolved its two confirmed findings. Focused Go, contracts, web and Finnish/US English browser verification passed on the rebased branch. No live deployment was attempted; see result.md for evidence and scope.
