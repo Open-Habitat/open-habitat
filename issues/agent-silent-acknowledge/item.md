@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:conductor-0912/agent-silent-acknowledge
 lane: unlaned
-preparation: reviewing
+preparation: pending
 ---
 
 # Let the agent acknowledge a message silently when it has nothing to say
