@@ -22,3 +22,7 @@ Maintainer report 9.12. on a production installation hosted on a cloud VM: a pub
 ### 2026-12-09T19:53:39Z · @research-worker
 
 The [research report](research.md) distinguishes the verification prompt from a failed solve. Before changing launch or cookie settings, compare ordinary Chrome on the same VM egress and ask the site operator to check the Ray ID from a failed manual attempt.
+
+### 2026-12-09T20:15:57Z · @research-worker
+
+The [same-egress trial table](research.md) shows that Lumme issued the check even without a debugging pipe. That rules out Habitat’s launch as a prerequisite for issuance, not as a possible factor in the reported manual failure.

@@ -34,11 +34,40 @@ A whole-page interstitial on navigation suggests a Cloudflare Challenge Page, po
 
 ## Evidence and review
 
-No live challenge was exercised: there was no person available in the worker to perform a matched manual comparison, and the public catalogue cannot provide a stable issuance rule or operator-side logs. No accounts, real profiles or production policy were touched. The focused `./scripts/test-focused.sh --area go --go-package ./internal/browserhost` run passed with `OH_BROWSER_NATIVE` pointing at TigerVNC and Google Chrome (an initial attempt timed out waiting for the shared lock). That exercises the existing local browser-host fixtures, not Cloudflare. Source review confirms Chrome's expected launch behavior and Habitat's session lifecycle; it does not identify which signals a site used. Cloudflare test keys would test widget integration, not the live risk decision. No runtime, contract or authority changes were made. Proportionate review: self-review of code references, scope, source attribution and the documentation diff; independent implementation review is not applicable.
+The original investigation did not exercise a live challenge. The follow-up below compares issuance only; it does not attempt a manual solve or provide operator-side logs. No accounts, real profiles or production policy were touched. The focused `./scripts/test-focused.sh --area go --go-package ./internal/browserhost` run passed with `OH_BROWSER_NATIVE` pointing at TigerVNC and Google Chrome (an initial attempt timed out waiting for the shared lock). That exercises the existing local browser-host fixtures, not Cloudflare. Source review confirms Chrome's expected launch behavior and Habitat's session lifecycle; it does not identify which signals a site used. Cloudflare test keys would test widget integration, not the live risk decision. No runtime, contract or authority changes were made. Proportionate review: self-review of code references, scope, source attribution and the documentation diff; independent implementation review is not applicable.
 
 ## Suositus lyhyesti
 
 Cloudflaren tarkistus voi hylätä selaimen, vaikka ihminen itse painaisi valintaruutua. Palvelimen IP-osoitteen maine ja sivuston omat turvasäännöt voivat vaikuttaa siihen, miksi tarkistus näytetään, mutta tämän tapauksen syytä ei ole varmistettu. Habitatin käyttämä Chromen virheenjäljitysputki saa Chromiumin ilmoittamaan automaatio-ohjauksesta myös silloin, kun käyttäjä ohjaa selainta itse. Ei ole näyttöä siitä, että Cloudflare olisi hylännyt juuri tämän signaalin vuoksi. Habitatin oma Chrome-käytäntö ei estä evästeitä tai JavaScriptiä, joten evästeasetuksia ei kannata höllentää ilman havaittua estoa. Suosittelen, että agentti pysähtyy tarkistukseen, luovuttaa ohjauksen käyttäjälle ja tarjoaa tarvittaessa paikallista selainta varavaihtoehdoksi. Ylläpitäjän kannattaa verrata tavallista Chromea ja Habitatia samalla palvelimella ja samalla verkkoyhteydellä sekä antaa epäonnistuneen yrityksen Ray ID ja aika sivuston ylläpitäjälle. Selainisännän toimintaa kannattaa muuttaa vasta, jos vertailu osoittaa siihen liittyvän ongelman.
+
+## Same-egress comparison: challenge issuance only
+
+December 9, 2026 UTC · Google Chrome Stable `158.0.8127.107` · same VM egress as the reported installation, with no route changes. Every trial used a fresh disposable profile and a private, headed 1280×800 Xvfb display. The comparison page was `https://www.cloudflare.com/`; a preliminary header check from the VM confirmed `server: cloudflare` and `cf-ray` there. It is a Cloudflare-fronted comparison, not a site with a known challenge rule. A separate preliminary HEAD request to `https://lumme.finna.fi/` returned `403` with [`cf-mitigated: challenge`][cf-header]; neither HEAD request is counted as a browser trial.
+
+- **A:** Chrome with the URL on the command line, no debugging flags or CDP. A bare preflight hit Chrome's first-run dialog, so A shared Habitat's three first-run/default-browser/search-choice UI suppression flags. After recording the public page, a separate local HTML tab in the same Chrome process wrote `navigator.webdriver` into its title; the script never ran on the public page.
+- **B:** The headed Chrome launch arguments from [`chromeArgs`][repo-host] at `4c3b5cef6`, with disposable profile and cache paths. Opened a blank tab through the pipe, read `navigator.webdriver` there, navigated through CDP, and detached the target session as soon as the navigation command returned. The browser-level pipe stayed open.
+- **C:** As B, except `Runtime.enable` and `Page.enable` ran before navigation and the target session stayed attached. No script was evaluated on either public site.
+
+A vs. B tests the Habitat launch setup as a bundle (argv and navigation path), not the pipe flag in isolation. B vs. C tests an attached session with both domains enabled versus a detached session, not each domain separately. Window titles came from X11, with the ` - Google Chrome` suffix omitted below. Root screenshots were taken around 4 and 20 seconds after launch (A) or navigation (B/C). No challenge was clicked, answered, or scripted. No UA override, stealth flags, or real profiles were used. This does not reproduce the production profile, TigerVNC session, or manual solve.
+
+| Site | Variant / repeat | Page title | “Verify you are human” shown (~4 s / ~20 s) | `navigator.webdriver` | ~20 s screenshot |
+| --- | --- | --- | --- | --- | --- |
+| lumme.finna.fi | A1 | Just a moment... | Yes / Yes | `false` | `lumme-A1.png` |
+| lumme.finna.fi | A2 | Just a moment... | Yes / Yes | `false` | `lumme-A2.png` |
+| lumme.finna.fi | B1 | Just a moment... | Yes / Yes | `true` | `lumme-B1.png` |
+| lumme.finna.fi | B2 | Just a moment... | Yes / Yes | `true` | `lumme-B2.png` |
+| lumme.finna.fi | C1 | Just a moment... | Yes / Yes | `true` | `lumme-C1.png` |
+| lumme.finna.fi | C2 | Just a moment... | Yes / Yes | `true` | `lumme-C2.png` |
+| www.cloudflare.com | A1 | Cloudflare: Build for the agent era | No / No | `false` | `cloudflare-A1.png` |
+| www.cloudflare.com | A2 | Cloudflare: Build for the agent era | No / No | `false` | `cloudflare-A2.png` |
+| www.cloudflare.com | B1 | Cloudflare: Build for the agent era | No / No | `true` | `cloudflare-B1.png` |
+| www.cloudflare.com | B2 | Cloudflare: Build for the agent era | No / No | `true` | `cloudflare-B2.png` |
+| www.cloudflare.com | C1 | Cloudflare: Build for the agent era | No / No | `true` | `cloudflare-C1.png` |
+| www.cloudflare.com | C2 | Cloudflare: Build for the agent era | No / No | `true` | `cloudflare-C2.png` |
+
+Screenshot names are relative to `/var/tmp/agent-keep/server-browser-cloudflare-challenge/compare/`. The same directory contains the `-early.png` captures, A's `-webdriver.png` captures, and `observations.jsonl` with timings and window titles. The comparison site showed its normal page and a cookie banner at both observation times; no verification interstitial was visible at either capture.
+
+**Tulkinta:** Lumme näytti tarkistuksen kaikissa kuudessa ajossa, myös tavallisessa Chromessa ilman CDP:tä. Vertailusivulla tarkistusta ei näkynyt yhdessäkään ajossa. Habitatin käynnistystapa ei siis ollut edellytys tarkistuksen näyttämiselle. Havainto sopii paremmin siihen, että palvelimen IP-osoite tai sivuston oma turvasääntö vaikuttaa tarkistuksen näyttämiseen. Koe ei erota näitä syitä eikä kerro, miksi ihmisen tekemä tarkistus ei mennyt läpi. Seuraava askel on pyytää sivuston ylläpitäjää tarkistamaan epäonnistuneen yrityksen Ray ID ja aika ennen selainmuutoksia.
 
 [cf-how]: https://developers.cloudflare.com/cloudflare-challenges/concepts/how-challenges-work/
 [cf-header]: https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/
