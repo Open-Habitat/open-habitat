@@ -28,7 +28,9 @@ Synthetic immediate goal.
 		return err
 	}
 	dir := filepath.Join(home, ".pi/agent/sessions", "--"+strings.ReplaceAll(strings.Trim(cwd, "/"), "/", "-")+"--")
-	for i := 0; i < 320; i++ {
+	// Keep existing conversations in the rail, but do not turn the
+	// first-turn ordering journey into a rail throughput benchmark.
+	for i := 0; i < 32; i++ {
 		id := fmt.Sprintf("aaaa0000-0000-4000-8000-%012d", i)
 		at := time.Now().UTC().Add(-time.Duration(i+30) * time.Hour)
 		header, _ := json.Marshal(map[string]any{"type": "session", "version": 3, "id": id, "cwd": cwd, "timestamp": at.Format(time.RFC3339Nano)})

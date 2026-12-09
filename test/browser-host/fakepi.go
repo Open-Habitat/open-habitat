@@ -654,11 +654,13 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		// Pi may stream its first answer before persisting its first assistant entry.
 		emit(map[string]any{"type": "turn_start"})
 		hold := filepath.Join(filepath.Dir(os.Getenv("HOME")), "immediate-goal-hold")
-		for i := 0; i < 300; i++ {
+		// Hold the first write until the test releases it. One delta is
+		// enough to exercise live delivery without flooding both tabs.
+		delta("Preparing the overview. ")
+		for {
 			if _, err := os.Stat(hold); err != nil {
 				break
 			}
-			delta("Preparing the overview. ")
 			if s.pause(run, 100*time.Millisecond) {
 				emit(map[string]any{"type": "agent_end"})
 				return
