@@ -37,6 +37,7 @@ export function page() {
     })
     .join('');
   const [rn0, rnLink, rn1] = C.releaseNote;
+  const [followText, feedLabel, feedUrl] = C.follow;
   return `<div class="pg j-page j-v1">${topbar()}
 <section class="hero j-hero" id="top">
   <p class="eyebrow">${esc(C.eyebrow)}</p>
@@ -53,5 +54,12 @@ export function page() {
 <section class="j-sec j-install" id="install"><header class="j-head"><h2>${esc(C.installHead)}</h2></header>
   ${agWin()}
 </section>
-<footer class="foot j-foot"><span class="brandword">${mark(18)} Open Habitat</span><span>Free and open source under the MIT License.</span>${C.footer.map(([l, h]) => `<a href="${h}">${esc(l)}</a>`).join('')}<span class="quiet">${esc(C.footNote)}</span><span class="quiet j-credit">${esc(C.logoCredit[0])} ${C.logoCredit[1].map(link).join(', ')}.</span><span class="quiet j-credit">${esc(C.fontCredit[0])} ${link([C.fontCredit[1], '', C.fontCredit[2]])}.</span></footer></div>`;
+<footer class="foot j-foot">
+  <span class="brandword">${mark(18)} Open Habitat</span>${C.footer.map(([l, h]) => `<a href="${h}">${esc(l)}</a>`).join('')}
+  <span class="quiet">${esc(C.about)}</span>
+  <span class="quiet">${esc(followText)} <a href="${feedUrl}">${esc(feedLabel)}</a>.</span>
+  <span class="quiet">${esc(C.footNote)}</span>
+  <span class="quiet j-credit">${esc(C.logoCredit[0])} ${C.logoCredit[1].map(link).join(', ')}.</span>
+  <span class="quiet j-credit">${esc(C.fontCredit[0])} ${link([C.fontCredit[1], '', C.fontCredit[2]])}.</span>
+</footer></div>`;
 }

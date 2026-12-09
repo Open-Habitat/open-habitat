@@ -57,6 +57,8 @@ export const installHead = 'Let your agent install it';
 // The prompt for the operator's own coding agent; the guide is written for that agent (docs/operations.md opens by naming this URL).
 export const installPrompt = `Please install Open Habitat for me on my server. Follow this guide: ${GUIDE}`;
 
+export const about = 'Made by Jari Mustonen in Finland so teams can use coding agents in a browser without giving up native tools. Open Habitat runs daily on real servers with multiple users. Coding agents write much of the code; Jari directs and reviews their work. Open Habitat is MIT-licensed and will stay that way.';
+export const follow = ['If it’s useful to you, give it a star on GitHub. For new versions, choose Watch → Custom → Releases or subscribe to the', 'releases feed', `${RELEASES}.atom`];
 export const footer = [['GitHub', REPO], ['Releases', RELEASES], ['Docs', DOCS], ['Security model', '/docs/security/'], ['Discussions', `${REPO}/discussions`]];
 export const logoCredit = ['The logos come from Simple Icons (CC0) and are trademarks of their owners. Six of them use their projects’ own licences:', [['GIMP', 'CC BY-SA 4.0', 'https://gitlab.gnome.org/GNOME/gimp-data/-/blob/e62f1905dcef7ec831ea6c052bb035eb37eaa69e/images/logo/gimp-logo-unicolor.svg'], ['Inkscape', 'CC BY-SA 3.0', 'https://inkscape.org/gallery/=inkscape-branding/inkscape-brand-assets/'], ['Pandoc', 'CC BY-SA 4.0', 'https://github.com/tarleb/pandoc-logo'], ['R', 'CC BY-SA 4.0', 'https://www.r-project.org/logo/'], ['Rust', 'CC BY-SA 4.0', 'https://www.rust-lang.org'], ['Git', 'CC BY 3.0, Jason Long', 'https://git-scm.com/community/logos']]];
 export const fontCredit = ['Fonts: Instrument Sans and JetBrains Mono,', 'SIL Open Font License', `${REPO}/tree/main/design-system/fonts`];

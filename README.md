@@ -22,6 +22,12 @@
   <img src="docs/assets/readme/hero.png" alt="A conversation with an agent in Open Habitat on a desktop browser, with running and waiting conversations in the sidebar, and the same conversation on a phone" width="960" />
 </p>
 
+<p align="center">
+  <strong>See Open Habitat in motion</strong><br/>
+  <a href="https://open-habitat.ai/#f-workers"><img src="website/public/landing/demo/01-parallel-agents-poster.webp" alt="Watch: parallel agents in Git worktrees" width="260" /></a>
+  <a href="https://open-habitat.ai/#f-server"><img src="website/public/landing/demo/03-while-away-poster.webp" alt="Watch: agents keep working after you close the tab" width="260" /></a>
+</p>
+
 ## Why
 
 The agents that programmers use are the most capable AI tools there are,
@@ -293,7 +299,17 @@ credentials or agents is a product defect.
 
 ---
 
+## Who is behind Open Habitat?
+
+Jari Mustonen makes Open Habitat in Finland. He built it so a team can use
+coding agents in a browser while keeping files, repositories and conversations
+in the native tools' own formats. Open Habitat runs daily on real servers
+with multiple users. Jari directs and reviews the work, and coding agents
+write much of the code. Open Habitat is MIT-licensed and will stay that way.
+
 ## Community &amp; Support
+
+If it’s useful to you, give it a star on GitHub. For new versions, choose **Watch → Custom → Releases** or subscribe to the [releases feed](https://github.com/Open-Habitat/open-habitat/releases.atom).
 
 - **Questions and ideas:** [Discussions](https://github.com/Open-Habitat/open-habitat/discussions).
 - **Bugs:** [Issues](https://github.com/Open-Habitat/open-habitat/issues).
