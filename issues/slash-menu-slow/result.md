@@ -12,8 +12,15 @@ Host-backed synthetic Chromium, production build, about 31 KB of catalog data wi
 
 Raw logs: `/var/tmp/agent-keep/slash-menu-slow/`.
 
+## Harvest verification
+
+Focused web checks passed (2,473 tests), and the contract drift and validation checks passed. Both changed Playwright specs passed three runs with two workers (15 cases); 11 additional cases passed in the built-ins and skill invocation specs, including accessibility checks. Independent routine review plus a focused verifier checked the concurrent daemon reply path; candidate assessment found no landing blocker. The harvest logs and assessment are in `/var/tmp/agent-keep/slash-menu-slow/harvest/`.
+
+Native skill inventory freshness remains out of scope and is tracked separately in `pi-running-skill-catalog-stale`.
+
 ## Decisions for later review
 
 - Retain the mounted view's inventory for 30 seconds; revalidate on stale opening, return to the tab, or while the menu stays open. Do not poll a closed menu or introduce a filesystem watcher or persistent cache. A cold read has one prompt retry so a temporary refusal does not leave a blank list.
 - Keep Pi's runnable inventory authoritative rather than merging filesystem guesses. A fresh list-only Pi sees new files. A pinned Pi process already holding an inventory did not see a newly added file on a second `get_commands` call; a new Pi process did. Browser refresh reflects the next inventory that Pi actually advertises; hot-reloading skill files in an already running Pi was not implemented.
 - Retain full keyboard navigation, scroll and selection rather than virtualizing on this pass. The warm delayed-response numbers isolate the main user-visible gain; early first openings remain worth measuring separately.
+- Keep eager warm reads on entry and tab return rather than moving the wait back to first open. Closed views can start a list-only helper, which competes for the daemon’s two helper slots; the review did not establish a slowdown or sustained starvation. Keep the existing fail-fast native interaction: a bounded wait would not let a prompt reach Pi during a native abort, and an unanswered catalog must not let a late response contaminate another RPC. If Pi never replies, subsequent catalog reads on that Pi fail until it changes; the native reproduction did not establish a real occurrence of a permanently missing reply.
