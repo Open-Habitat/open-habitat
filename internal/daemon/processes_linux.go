@@ -131,9 +131,11 @@ type nativeProcess struct {
 	Signal   *struct {
 		Name string `json:"name"`
 	} `json:"signal"`
-	EndReason *string  `json:"endReason"`
-	Wakes     *bool    `json:"wakes_agent"`
-	RunIDs    []string `json:"run_ids"`
+	EndReason   *string  `json:"endReason"`
+	Wakes       *bool    `json:"wakes_agent"`
+	WakesOnExit bool     `json:"wakes_on_exit"`
+	RunIDsKnown *bool    `json:"run_ids_known"`
+	RunIDs      []string `json:"run_ids"`
 	// LastOutput is when the companion last saw the process write output.
 	LastOutput *int64 `json:"last_output_at"`
 }
@@ -152,7 +154,8 @@ type processRecord struct {
 	Wakes     *bool            `json:"wakes_agent"`
 	RunIDs    []string         `json:"run_ids"`
 	// LastOutput says whether the process still prints (null: not seen).
-	LastOutput *int64 `json:"last_output_at"`
+	LastOutput   *int64 `json:"last_output_at"`
+	verifiedWake bool
 }
 type processInventory struct {
 	ForegroundRunIDs []string        `json:"foreground_run_ids,omitempty"`
@@ -172,8 +175,9 @@ type waitingProcess struct {
 	RunIDs  []string         `json:"run_ids"`
 	// BeforeTurn says the process started before the person began the
 	// conversation's latest turn (see markWaitsBeforeTurn).
-	BeforeTurn bool `json:"before_turn,omitempty"`
-	start      int64
+	BeforeTurn   bool `json:"before_turn,omitempty"`
+	start        int64
+	verifiedWake bool
 }
 
 // markWaitsBeforeTurn marks the waits that started before the person began
@@ -268,7 +272,10 @@ func (p *piRPC) inventory(ctx context.Context) processInventory {
 		if last != nil && (*last < r.Start || *last > 8640000000000000) {
 			last = nil
 		}
-		records = append(records, processRecord{nil, r.ID, prefixBytes(r.Name, 200), commandPreview(r.Command), "pt_" + strconv.FormatInt(r.Start, 10), r.Status, r.Start, r.End, r.ExitCode, signal, reason, r.Wakes, ids, last})
+		// Neither an uncertain Taskfleet lookup nor a one-sided wake rule
+		// proves that the process will wake the agent when it exits.
+		verified := r.WakesOnExit && r.RunIDsKnown != nil && *r.RunIDsKnown
+		records = append(records, processRecord{nil, r.ID, prefixBytes(r.Name, 200), commandPreview(r.Command), "pt_" + strconv.FormatInt(r.Start, 10), r.Status, r.Start, r.End, r.ExitCode, signal, reason, r.Wakes, ids, last, verified})
 	}
 	home, env := processRunHome(p)
 	for i := range records {
@@ -291,9 +298,39 @@ func inventoryWaiting(inv processInventory) []waitingProcess {
 		if taskfleetPending(p.Spinoff) {
 			kind = "taskfleet_wait"
 		}
-		waiting = append(waiting, waitingProcess{Spinoff: p.Spinoff, ID: p.ID, Name: p.Name, Kind: kind, RunIDs: p.RunIDs, start: p.Start})
+		waiting = append(waiting, waitingProcess{Spinoff: p.Spinoff, ID: p.ID, Name: p.Name, Kind: kind, RunIDs: p.RunIDs, start: p.Start, verifiedWake: p.verifiedWake})
 	}
 	return waiting
+}
+
+// ownsLiveWakeWait is narrower than waiting_on (the display inventory).
+// A Taskfleet wait needs complete, attributed coverage, and a known blocker
+// or failed run must not be hidden by another wait that is still healthy.
+func ownsLiveWakeWait(waiting []waitingProcess, turnAt, replyAt int64) bool {
+	live := false
+	for _, wait := range waiting {
+		if !wait.verifiedWake || wait.start <= 0 || wait.start > replyAt {
+			continue
+		}
+		if len(wait.RunIDs) == 0 {
+			live = live || turnAt > 0 && wait.start >= turnAt
+			continue
+		}
+		if len(wait.Spinoff) != len(wait.RunIDs) {
+			return false
+		}
+		for _, run := range wait.Spinoff {
+			switch run.State {
+			case "working":
+				live = true
+			case "merged", "unmerged":
+				// These already ended; other operands can still be live.
+			default:
+				return false
+			}
+		}
+	}
+	return live
 }
 
 // nonWakingProcess is a running process whose end does not wake the agent
@@ -325,6 +362,9 @@ func inventoryNonWaking(inv processInventory) []nonWakingProcess {
 type processViews struct {
 	waiting   []waitingProcess
 	nonWaking []nonWakingProcess
+	owner     *piRPC
+	turn      uint64
+	available bool
 }
 
 // processRoutes is called only after the controller's mapped-user check. Its
@@ -534,10 +574,10 @@ func (c *ConversationController) interruptedFor(id, path, cwd string, before int
 // across socket I/O. One short deadline bounds absent or starting companions.
 func (c *ConversationController) processWaitingViews(parent context.Context) map[string]processViews {
 	c.mu.Lock()
-	owners := map[string]*piRPC{}
+	owners := map[string]processViews{}
 	for id, s := range c.sessions {
 		if !s.dead && !s.runActive && s.questionID == "" {
-			owners[id] = s.rpc
+			owners[id] = processViews{owner: s.rpc, turn: s.turnGeneration}
 		}
 	}
 	c.mu.Unlock()
@@ -546,17 +586,19 @@ func (c *ConversationController) processWaitingViews(parent context.Context) map
 	result := map[string]processViews{}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
-	for id, p := range owners {
+	for id, view := range owners {
 		wg.Add(1)
-		go func(id string, p *piRPC) {
+		go func(id string, view processViews) {
 			defer wg.Done()
-			inv := p.inventory(ctx)
-			if inv.Availability == "available" {
-				mu.Lock()
-				result[id] = processViews{inventoryWaiting(inv), inventoryNonWaking(inv)}
-				mu.Unlock()
+			inv := view.owner.inventory(ctx)
+			view.available = inv.Availability == "available"
+			if view.available {
+				view.waiting, view.nonWaking = inventoryWaiting(inv), inventoryNonWaking(inv)
 			}
-		}(id, p)
+			mu.Lock()
+			result[id] = view
+			mu.Unlock()
+		}(id, view)
 	}
 	wg.Wait()
 	return result

@@ -380,7 +380,11 @@ func runFakePi(args []string) {
 				continue
 			}
 			go func(message string) {
-				s.turn(message, run, emit)
+				if message == "fixture rail wake wait" {
+					bridge.startRailWait(message)
+				} else {
+					s.turn(message, run, emit)
+				}
 				// Deliver steering at a turn boundary, then follow-ups after completion.
 				// Keep the synthetic work slow enough to exercise queue clear races.
 				for {

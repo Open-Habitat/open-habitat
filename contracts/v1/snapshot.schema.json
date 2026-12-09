@@ -866,6 +866,10 @@
             }
           }
         },
+        "reply_wait": {
+          "description": "For a managed conversation, whether a wait that will wake it after last_reply is verified (live), not verified (none), or not yet sampled for that reply (pending). A presentation default, not an agent section choice.",
+          "enum": ["live", "none", "pending"]
+        },
         "waiting_on": {
           "type": "array",
           "maxItems": 200,

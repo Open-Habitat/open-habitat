@@ -143,17 +143,18 @@ func TestHostContextCrossWorkspaceFileLinks(t *testing.T) {
 	}
 }
 
-// An agent that ends its turn with work in flight has to learn the command
-// that keeps the conversation out of the person's turn, in the guide and at
-// both places that start a turn-notified wait.
+// Teach the exception, not an extra command on every progress turn.
 func TestHostContextRunningSection(t *testing.T) {
-	for _, want := range []string{"open-habitat agent section update --current --section running --json", "last tool call before", "conversation `running` and end your turn"} {
-		if !strings.Contains(hostContext, want) {
+	guide := strings.Join(strings.Fields(hostContext), " ")
+	for _, want := range []string{"defaults to *Käynnissä*", "own live waits that will wake you", "open-habitat agent section update --current --section yours --json", "older open question is not a new ask"} {
+		if !strings.Contains(guide, want) {
 			t.Errorf("missing rail guidance: %s", want)
 		}
 	}
-	if !strings.Contains(helpersContext, "set the conversation `running`") {
-		t.Error("helper recipe does not set the conversation running before the wait's turn ends")
+	for _, context := range []string{hostContext, helpersContext} {
+		if strings.Contains(context, "set the conversation `running`") {
+			t.Error("wait recipe still requires an explicit running choice")
+		}
 	}
 }
 

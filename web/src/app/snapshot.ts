@@ -186,6 +186,8 @@ export interface Agent {
   /** The agent's own choice of section for its latest turn, kept by the
    * person's daemon until the next turn or the person's message. */
   agent_section?: { section: "yours" | "running" | "quiet"; at: string };
+  /** Wake-on-exit observation for this managed conversation's last_reply. */
+  reply_wait?: "live" | "none" | "pending";
   /** Pending scheduled wakes in time order (scheduled-wake). */
   wakes?: PendingWake[];
   /** The work ended in a failure nobody has acted on: the last reply ended

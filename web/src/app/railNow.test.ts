@@ -168,7 +168,7 @@ describe("rail Nyt groups", () => {
     },
   );
   for (const replyFirst of [false, true]) {
-    it(`keeps Ei nyt on a settled background reply (status first: ${replyFirst})`, async () => {
+    it(`waits for the settlement snapshot, then keeps Ei nyt on a settled background reply (status first: ${replyFirst})`, async () => {
       const id = "pi:11111111-1111-4111-8111-111111111111";
       const life = "22222222-2222-4222-8222-222222222222";
       let finish!: (value: Status) => void;
@@ -191,6 +191,7 @@ describe("rail Nyt groups", () => {
       const row = agent(id, {
         run_active: true,
         process: "daemon_managed_live",
+        reply_wait: "none",
       });
       const snapshot = {
         agents: [row],
@@ -220,14 +221,21 @@ describe("rail Nyt groups", () => {
         sequence: 8,
         event_id: "settled",
       } as never);
+      expect(render().yours).toHaveLength(0);
+      expect(render().running).toHaveLength(1);
       snapshot.agents = [
         {
           ...row,
           run_active: false,
           last_reply: { id: "reply", at: "2026-11-10T00:00:00Z" },
+          reply_wait: "pending",
         },
       ];
       snapshot.event_cursor = `ev1:${life}:8`;
+      store.applySnapshot(snapshot);
+      expect(render().yours).toHaveLength(0);
+      expect(render().running).toHaveLength(1);
+      snapshot.agents = [{ ...snapshot.agents[0], reply_wait: "none" }];
       store.applySnapshot(snapshot);
       // Hold the replacement read: a known-stale active status must not
       // suppress the action already justified by the settled snapshot.
@@ -1073,6 +1081,46 @@ describe("the agent's own section choice", () => {
       }
     },
   );
+
+  it("defaults a reply with a verified wake wait to running until it ends", () => {
+    const waiting = agent("c", {
+      last_reply: reply,
+      ...waits,
+      reply_wait: "live",
+    });
+    const view = (row: Agent) => run([row], { attention: [["c", "new"]] });
+    expect(section(view(waiting), "c")).toBe("running");
+    expect(view(waiting).running[0].attentionLabel).toBeUndefined();
+    expect(section(view({ ...waiting, ...choose("yours") }), "c")).toBe(
+      "yours",
+    );
+    expect(section(view({ ...waiting, reply_wait: "none" }), "c")).toBe(
+      "yours",
+    );
+    expect(
+      section(view({ ...waiting, reply_wait: "none", waiting_on: [] }), "c"),
+    ).toBe("yours");
+    expect(
+      section(
+        view({
+          ...waiting,
+          last_reply: { id: "r2", at: at(7) },
+          turn_mark: { state: "raised", at: at(6) },
+        }),
+        "c",
+      ),
+    ).toBe("yours");
+    expect(
+      section(
+        view({
+          ...waiting,
+          ...choose("yours"),
+          turn_mark: { state: "not_now", at: at(6), reply_id: "r1" },
+        }),
+        "c",
+      ),
+    ).toBe("running");
+  });
 
   it("keeps a running choice in Käynnissä while the agent waits on background work", () => {
     const sessions = [

@@ -73,29 +73,20 @@ length does not match `n` because a chat app cut the link, is left out whole.
 
 ### The rail
 
-The person's rail sorts conversations into *Sinun vuorosi* (their turn),
-*Käynnissä* (work going on) and *Hiljaiset* (quiet). After every reply the
-conversation waits in Sinun vuorosi, which is right whenever you ask, offer or
-report something.
-
-It is wrong when your turn ends while work you will report on yourself is
-still running (workers, a `taskfleet run wait`, a job) and your reply asks
-nothing of the person: the conversation would claim their attention with
-nothing for them to do. Then mark it running as the last tool call before
-your final message. The final message ends the turn, so nothing can run after
-it:
+After your reply the rail defaults to *Käynnissä* while Habitat can verify
+your own live waits that will wake you, otherwise to *Sinun vuorosi*.
+When you ask, offer or report something for the person to read, raise it
+before your final reply:
 
 ```sh
-open-habitat agent section update --current --section running --json
+open-habitat agent section update --current --section yours --json
 ```
 
-`running` holds while Habitat sees that work running; when it ends, the
-conversation moves to Sinun vuorosi. `quiet` is for when the person asks for
-it ("laita tämä hiljaisiin") or the turn only waits for a wake you set and asks
-nothing: a finished answer is something for them to read, so it stays in Sinun
-vuorosi even when nothing else is pending. The choice lasts for this turn
-only, the person's own Nosta or Ei nyt wins over it, and outside your running
-turn the command is refused.
+Reminding about an older open question is not a new ask. Don't repeat open
+questions in every update. You can also choose `running` while Habitat sees
+your work going on, or `quiet` (*Hiljaiset*) when the person asks or you only
+wait for a scheduled wake and ask nothing. The choice lasts for this turn;
+the person's own Nosta or Ei nyt wins.
 
 ### Reminders and notices
 
@@ -205,8 +196,7 @@ leave that as it is.
 
 To hear when a run finishes, start
 `taskfleet run wait <run-id> --output json` with the process tool and turn
-notifications. Its completion wakes you in a new turn, also when the run works
-in another repository: set the conversation `running` and end your turn.
+notifications. This wakes you in a new turn, also for runs in other repositories.
 On waking, inspect the outcome: attention or timeout is not completion, and
 a still-running run needs a fresh wait, not polling.
 

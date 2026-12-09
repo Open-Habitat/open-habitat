@@ -112,22 +112,14 @@ A successful command does not mean the person saw it. It is not an alarm and
 nothing is delivered later; for that, set a wake.
 
 **The rail section** (`section update --current --section yours|running|quiet`).
-The person's rail sorts conversations into *Sinun vuorosi* (their turn),
-*Käynnissä* (work going on) and *Hiljaiset* (quiet), and that is how they see
-where they are needed. After every reply the conversation waits in Sinun
-vuorosi, which is right whenever you ask, offer or deliver something. The case
-that needs the command is a turn that ends while work you will report on
-yourself is still running (workers, a `taskfleet run wait`, a background job)
-and the reply asks nothing: set `running`, as the last tool call before the
-final message, because the final message ends the turn and nothing runs after
-it. It holds while Habitat sees that work running and falls back to Sinun
-vuorosi when the work ends without a new turn. `quiet` is for when the person
-asked for it ("laita tämä hiljaisiin") or the turn only waits for a wake you
-set and asks nothing; a finished answer is something for them to read, so
-"nothing is pending" is not a reason. The choice lasts for the turn it was
-made in: the next turn or the person's next message clears it,
-and their own *Nosta* or *Ei nyt* always wins. Outside a running turn the
-daemon refuses with `conversation_not_running`.
+After your reply the default is *Käynnissä* while Habitat can verify your
+own live waits that will wake you, otherwise *Sinun vuorosi*. Choose `yours`
+before your final reply when you ask, offer or report something for the
+person to read. An older open question is not a new ask; don't repeat open
+questions in every update. Choose `running` to keep the row with your work
+while Habitat sees it running, or `quiet` when the person asks or you only
+wait for a scheduled wake and ask nothing. The choice lasts for this turn;
+the person's own *Nosta* or *Ei nyt* wins.
 
 **A wake** (`wake create --current --at … --note …`, *Ajastettu herätys*) is
 how you come back later: when the person asks for a reminder or a follow-up

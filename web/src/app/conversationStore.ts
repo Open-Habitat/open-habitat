@@ -138,6 +138,11 @@ type Metadata = Readonly<{
   lostStatuses: ReadonlySet<string>;
   historyReadFailures: ReadonlySet<string>;
   attention: ReadonlyMap<string, "new" | "seen">;
+  /** Reply attention learned ahead of the snapshot's wait observation. */
+  replyAttention?: ReadonlyMap<
+    string,
+    { id: string; instance: string; sequence: number }
+  >;
   /** The journal position of the snapshot behind agents. */
   snapshotCursor?: string;
 }>;
@@ -161,6 +166,22 @@ const journalPosition = (cursor: string | undefined) => {
  * (rail-section-flicker-background). An invalidated status yields to a
  * snapshot read after it, so a cached turn cannot hide a settled one.
  */
+export function replyAheadOfSnapshot(
+  metadata: Metadata,
+  agent: Agent,
+  cursor: string,
+) {
+  const reply = metadata.replyAttention?.get(agent.agent_id);
+  const at = journalPosition(cursor);
+  return (
+    !!reply &&
+    !!at &&
+    reply.instance === at.instance &&
+    reply.sequence > at.sequence &&
+    reply.id !== agent.last_reply?.id
+  );
+}
+
 export function heldStatus(metadata: Metadata, id: string): Status | undefined {
   const status = metadata.statuses.get(id);
   if (!status || !metadata.staleStatuses.has(id)) return status;
@@ -250,8 +271,22 @@ export class ConversationStore {
       shown ||
       (key.startsWith("reply:") &&
         this.repliesSeen()?.seen.get(id) === key.slice("reply:".length));
+    const reply = this.latestReplies.get(id);
+    const replyAttention = new Map(this.metadata.replyAttention);
+    if (
+      reply?.instance &&
+      reply.sequence !== undefined &&
+      key === `reply:${reply.id}`
+    )
+      replyAttention.set(id, {
+        id: reply.id,
+        instance: reply.instance,
+        sequence: reply.sequence,
+      });
+    else replyAttention.delete(id);
     this.metadata = {
       ...this.metadata,
+      replyAttention,
       attention: new Map(this.metadata.attention).set(
         id,
         seen ? "seen" : "new",

@@ -226,6 +226,45 @@ func TestProcessWaitingIgnoresContextUnknownAndFinished(t *testing.T) {
 	}
 }
 
+func TestOwnsLiveWakeWait(t *testing.T) {
+	yes, no := true, false
+	ordinary := processRecord{Status: "running", Wakes: &yes, Start: 20, verifiedWake: true}
+	worker := processRecord{Status: "running", Wakes: &yes, Start: 5, verifiedWake: true, RunIDs: []string{"run"}, Spinoff: []processSpinoff{{RunID: "run", State: "working"}}}
+	unknown := worker
+	unknown.Spinoff = nil
+	blocked := worker
+	blocked.Spinoff = []processSpinoff{{RunID: "run", State: "waiting_parent"}}
+	nonWaking := ordinary
+	nonWaking.Wakes = &no
+	ended := ordinary
+	ended.Status = "exited"
+	old := ordinary
+	old.Start = 5
+	unresolved := ordinary
+	unresolved.verifiedWake = false
+	for _, tc := range []struct {
+		name      string
+		processes []processRecord
+		want      bool
+	}{
+		{"current exit wait", []processRecord{ordinary}, true},
+		{"old Taskfleet wait", []processRecord{worker}, true},
+		{"old ordinary process", []processRecord{old}, false},
+		{"no wake", []processRecord{nonWaking}, false},
+		{"exit", []processRecord{ended}, false},
+		{"unresolved command", []processRecord{unresolved}, false},
+		{"unverified run", []processRecord{unknown}, false},
+		{"blocked sibling", []processRecord{ordinary, blocked}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			waiting := inventoryWaiting(processInventory{Availability: "available", Processes: tc.processes})
+			if got := ownsLiveWakeWait(waiting, 10, 30); got != tc.want {
+				t.Fatalf("ownsLiveWakeWait = %t; want %t", got, tc.want)
+			}
+		})
+	}
+}
+
 // A process that says it does not wake the agent is listed apart from the
 // waits; one whose wake is unknown or that has ended is in neither list.
 func TestProcessNonWakingListsOnlyRunningNotifyIgnore(t *testing.T) {

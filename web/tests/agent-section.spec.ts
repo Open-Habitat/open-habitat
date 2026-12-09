@@ -30,10 +30,7 @@ async function choose(page: Page, id: string, section: string) {
     .toBe(204);
 }
 
-test("@agent-section the agent's quiet choice holds its reply in Hiljaiset until the next turn", async ({
-  page,
-}) => {
-  test.setTimeout(120000);
+async function openConversation(page: Page) {
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto(`${hostOrigin}/workspaces`);
   await page.getByTestId("github-sign-in").click();
@@ -44,8 +41,54 @@ test("@agent-section the agent's quiet choice holds its reply in Hiljaiset until
     .click();
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
-  const id = new URL(page.url()).searchParams.get("conversation") ?? "";
+  return new URL(page.url()).searchParams.get("conversation") ?? "";
+}
 
+test("@agent-section a progress reply defaults to running until its wait wakes the agent", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const id = await openConversation(page);
+  await page.getByTestId("message-input").fill("fixture rail wake wait");
+  await page.getByTestId("send").click();
+  await expect(
+    page.getByText("Fixture progress reply", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByTestId("composer-stop")).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      const response = await page.request.get("/api/v1/snapshot");
+      const snapshot = await response.json();
+      return snapshot.agents?.find(
+        (a: { agent_id: string }) => a.agent_id === id,
+      )?.reply_wait;
+    })
+    .toBe("live");
+  const process = page.getByTestId("background-processes");
+  await expect(process).toBeVisible();
+  await expect(row(page, "rail-running", id)).toBeVisible();
+  await expect(row(page, "rail-yours", id)).toHaveCount(0);
+  await process.click();
+  await page
+    .getByTestId("process-open")
+    .and(page.locator('[data-process-id="proc_a11a"]'))
+    .click();
+  const dialog = page.getByTestId("process-dialog");
+  await dialog
+    .getByTestId(/^(stop-process|process-stop)$/)
+    .filter({ visible: true })
+    .click();
+  await expect(
+    page.getByText("Fixture wake reply", { exact: true }),
+  ).toBeVisible();
+  await expect(row(page, "rail-yours", id)).toBeVisible();
+});
+
+test("@agent-section the agent's quiet choice holds its reply in Hiljaiset until the next turn", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const id = await openConversation(page);
   await page.getByTestId("message-input").fill("hidas laita hiljaisiin");
   await page.getByTestId("send").click();
   await expect(page.getByTestId("composer-stop")).toBeVisible();

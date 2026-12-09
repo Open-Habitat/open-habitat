@@ -426,6 +426,8 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			}
 		}
 		<-waitingDone
+		waitReplies := map[string]string{}
+		var waitResample []string
 		if controller != nil {
 			controller.mu.Lock()
 			for _, active := range controller.sessions {
@@ -488,11 +490,29 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 					}
 					agent["run_active"] = active.runActive
 					agent["pending_question"] = active.question
-					if !active.runActive && active.questionID == "" {
-						if views, ok := waitingViews[id]; ok {
-							agent["waiting_on"] = views.waiting
-							if len(views.nonWaking) > 0 {
-								agent["non_waking_processes"] = views.nonWaking
+					if !active.dead && agent["process"] == "daemon_managed_live" {
+						agent["reply_wait"] = "none"
+						if active.runActive {
+							// The branch scan may already see this turn's reply, but
+							// only a post-settlement image can classify its waits.
+							agent["reply_wait"] = "pending"
+						} else if active.questionID == "" {
+							views, sampled := waitingViews[id]
+							sampled = sampled && views.owner == active.rpc && views.turn == active.turnGeneration
+							switch {
+							case active.settled && active.settlement == nil:
+								// Publication of the settled turn will request another snapshot.
+								agent["reply_wait"] = "pending"
+							case !sampled && active.settlement["native_key"] != "":
+								agent["reply_wait"] = "pending"
+								waitResample = append(waitResample, "pi:"+id)
+							}
+							if sampled && views.available {
+								waitReplies[id] = active.settlement["native_key"]
+								agent["waiting_on"] = views.waiting
+								if len(views.nonWaking) > 0 {
+									agent["non_waking_processes"] = views.nonWaking
+								}
 							}
 						}
 					}
@@ -613,6 +633,9 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			// the person may not have seen, however it missed the turn's event.
 			if ok && scan.reply != "" && scan.replyAt > 0 && agent["archive"] == "active" {
 				agent["last_reply"] = map[string]any{"id": scan.reply, "at": time.UnixMilli(scan.replyAt).UTC().Format(time.RFC3339Nano)}
+				if waiting, ok := agent["waiting_on"].([]waitingProcess); ok && waitReplies[session.id] == scan.reply && ownsLiveWakeWait(waiting, scan.turnAt, scan.replyAt) && agent["failure"] == nil && !scan.turnCut {
+					agent["reply_wait"] = "live"
+				}
 			}
 		}
 		// A place with conversations gets its Git summary, for the top bar's
@@ -667,8 +690,13 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		// Native observations are not journal-atomic. If an observable native
 		// change arrived during discovery, leave an explicit resnapshot signal
 		// *after* the controller cursor instead of silently consuming it.
-		if journal != nil && beforeNative != afterNative {
-			journal.appendSnapshotRaceInvalidation(beforeNative)
+		if journal != nil {
+			if beforeNative != afterNative {
+				journal.appendSnapshotRaceInvalidation(beforeNative)
+			}
+			for _, id := range waitResample {
+				journal.appendEvent("snapshot.invalidated", id, map[string]string{"reason": "source_changed"})
+			}
 		}
 		expected := opaque("wid_", cfg.QualifiedSubject())
 		display := "GitHub user " + cfg.Subject

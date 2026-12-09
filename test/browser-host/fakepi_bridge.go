@@ -41,6 +41,7 @@ type fakeProc struct {
 	end               *int64
 	status            string
 	lastOutput        int64
+	wakes             bool
 }
 
 func (b *fakeBridge) serve(path string) {
@@ -185,8 +186,8 @@ func (b *fakeBridge) list() map[string]any {
 		}
 		records = append(records, map[string]any{
 			"id": p.id, "name": p.name, "command": p.command, "startTime": p.start, "endTime": p.end,
-			"status": p.status, "exitCode": nil, "signal": nil, "endReason": nil, "wakes_agent": false,
-			"run_ids": []string{}, "last_output_at": last,
+			"status": p.status, "exitCode": nil, "signal": nil, "endReason": nil, "wakes_agent": p.wakes,
+			"run_ids": []string{}, "run_ids_known": true, "wakes_on_exit": p.wakes, "last_output_at": last,
 		})
 	}
 	return map[string]any{"records": records, "protocol": 1, "foreground_run_ids": []string{}}
@@ -207,9 +208,26 @@ func (b *fakeBridge) control(op, id, token string) (map[string]any, bool) {
 		}
 		end := time.Now().UnixMilli()
 		p.status, p.end = "killed", &end
+		if p.wakes {
+			b.start(func(chan struct{}) {
+				b.emit(map[string]any{"type": "agent_start"})
+				b.s.reply(b.emit, "Fixture wake reply")
+			})
+		}
 		return map[string]any{"result": "killed"}, true
 	}
 	return nil, false
+}
+
+// startRailWait holds the exit-notifying process until the test stops it.
+func (b *fakeBridge) startRailWait(prompt string) {
+	b.s.append(message("user", prompt, nil))
+	b.emit(map[string]any{"type": "agent_start"})
+	start := time.Now().UnixMilli()
+	b.mu.Lock()
+	b.procs = append(b.procs, &fakeProc{id: "proc_a11a", name: "rail wait", command: "sleep 90", start: start, status: "running", lastOutput: start, wakes: true})
+	b.mu.Unlock()
+	b.s.reply(b.emit, "Fixture progress reply")
 }
 
 // startProcesses makes the agent start two background processes with the

@@ -14,6 +14,7 @@ import { agentTitle } from "./agentTitle";
 import {
   type ConversationMetadata,
   heldStatus,
+  replyAheadOfSnapshot,
   unreadableHistory,
 } from "./conversationStore";
 import type { Session } from "./conversations";
@@ -159,15 +160,40 @@ export function railNow({
       replyCanClaimTurn && !a.failure
         ? (current ?? a).agent_section?.section
         : undefined;
+    const reply = (current ?? a).last_reply;
+    const defaultHeld =
+      replyCanClaimTurn &&
+      !choice &&
+      !a.failure &&
+      !a.interrupted_turn &&
+      !facts.pendingQuestion &&
+      facts.process === "daemon_managed_live" &&
+      !!reply &&
+      current?.reply_wait === "live" &&
+      (!turnStatus?.turn_settled?.native_key ||
+        turnStatus.turn_settled.native_key === reply.id);
     const agentHeld =
+      defaultHeld ||
       choice === "quiet" ||
       (choice === "running" &&
         ((observed.running &&
           observed.activity !== "closed" &&
           observed.activity !== "waiting") ||
           workerBusy));
+    // Settlement can reach the tab before the snapshot that checks its
+    // waits. Don't briefly move the row or announce that reply in between.
+    const checkingWaits =
+      !facts.pendingQuestion &&
+      !a.failure &&
+      !a.interrupted_turn &&
+      current?.reply_wait !== undefined &&
+      (current.reply_wait === "pending" ||
+        replyAheadOfSnapshot(metadata, current, snapshot.event_cursor));
     const attention =
-      replyCanClaimTurn && facts.attention === "new" && !agentHeld;
+      replyCanClaimTurn &&
+      facts.attention === "new" &&
+      !agentHeld &&
+      !checkingWaits;
     // Raise and Ei nyt: the person's own mark, kept by their
     // daemon, decides with the replies. Opening a reply no longer answers
     // it; it waits, read, until the person replies or says Ei nyt, which
@@ -175,12 +201,12 @@ export function railNow({
     // replies or lowers it; a reply after it takes its place, and work on
     // the conversation shows it in Käynnissä meanwhile.
     const mark = (current ?? a).turn_mark;
-    const reply = (current ?? a).last_reply;
     const dismissed = mark?.state === "not_now" && mark.reply_id === reply?.id;
     const raised =
       mark?.state === "raised" &&
-      !live &&
-      !(reply && Date.parse(reply.at) > Date.parse(mark.at));
+      !checkingWaits &&
+      (!live || defaultHeld) &&
+      !(reply && !defaultHeld && Date.parse(reply.at) > Date.parse(mark.at));
     // Read means a reply the snapshot still names: a stale entry of a reply
     // that is gone (its turn was cut, say) does not wait.
     const read =
@@ -188,7 +214,8 @@ export function railNow({
       !!reply &&
       facts.attention === "seen" &&
       !dismissed &&
-      !agentHeld;
+      !agentHeld &&
+      !checkingWaits;
     // A conversation opened with + waits for the person until its first
     // message is written, as a reply does (Jari 7.11.2026): Pi has written
     // no history yet. Ei nyt, which has no reply to name, moves it to
@@ -244,7 +271,7 @@ export function railNow({
     const failed = crashed || cut || failure !== undefined;
     // Hiljaiset lists every other conversation, finished worktree
     // conversations included (Jari 1.11.2026).
-    const isQuiet = !turn && !live && !crashed && !cut;
+    const isQuiet = !turn && !live && !checkingWaits && !crashed && !cut;
     const name = w.display_name ?? w.name;
     const state =
       failure === "turn_error"
@@ -354,10 +381,10 @@ export function railNow({
       attentionLabel:
         attention && !dismissed ? presentation.attentionLabel : undefined,
       turnMark: raised ? "raised" : read ? "read" : undefined,
-      turnAction: isQuiet
-        ? "raise"
-        : raised
-          ? "lower"
+      turnAction: raised
+        ? "lower"
+        : isQuiet || (defaultHeld && !turn && !checkingWaits)
+          ? "raise"
           : turn && !facts.pendingQuestion
             ? "not_now"
             : undefined,

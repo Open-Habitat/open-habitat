@@ -3,12 +3,13 @@ created: 2026-12-09
 updated: 2026-12-09
 type: bug
 reporter: conductor
-status: open
+status: fixed
 priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/agents-misplace-rail-section
 lane: unlaned
 preparation: ready
+closed: 2026-12-09
 ---
 
 # Agents leave conversations in Sinun vuorosi while their own work is still running
@@ -33,3 +34,9 @@ Investigate and propose a fix with the least reliance on agent discipline: for e
 ### 2026-12-09T19:28:26Z · @jari
 
 (via conductor) Jari 9.12.: option 1. When the agent has its own waits running that will wake it (process-tool waits, Taskfleet run waits it started), the default after its reply is Käynnissä; the agent raises the conversation to Sinun vuorosi explicitly when it asks something or has a result to read. The agent still decides; only the default changes. When the waits end or cannot be verified, today's default applies. The guidance also says that reminding about an older open question is not a new ask. Next action: implement.
+
+## Resolution
+
+### 2026-12-09T19:55:23Z · @issuectl
+
+Verified own waking waits now keep settled progress replies in Käynnissä by default. Explicit choices and personal marks take precedence.

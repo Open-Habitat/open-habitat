@@ -115,15 +115,17 @@ export async function processWaitRuns(wait) {
   const ids = typeof wait === 'string' ? [] : await liveWaitRuns(wait?.pid);
   return ids?.length === 0 && /\btaskfleet\b/.test(command ?? '') ? null : ids;
 }
-export async function inventoryWaitRuns(records) {
+export async function inventoryWaitRuns(records, known = []) {
   // Bound the whole inventory too, not 100 ms times up to 200 processes.
   const deadline = Date.now() + 200;
   const result = [];
   for (const p of records) {
     const literal = waitRuns(p.command);
     const ids = literal.length ? literal : live(p) && Date.now() < deadline
-      ? (await processWaitRuns(p) ?? []) : [];
-    result.push(ids.length <= 200 ? ids : []);
+      ? await processWaitRuns(p) : null;
+    const verified = ids !== null && ids.length <= 200;
+    known.push(verified);
+    result.push(verified ? ids : []);
   }
   return result;
 }
@@ -1465,7 +1467,8 @@ export default function (pi) {
       const records = inventories;
       if (!Array.isArray(records) || records.length > 200) throw new Error('inventory_unavailable');
       const branch = context.sessionManager.getBranch();
-      const runIDs = await inventoryWaitRuns(records);
+      const runIDsKnown = [];
+      const runIDs = await inventoryWaitRuns(records, runIDsKnown);
       // Bash tools do not belong to pi-processes. While one is executing,
       // observe this Pi's descendants, excluding all managed background trees:
       // those have their own wake policy and must not gain a foreground mark.
@@ -1474,7 +1477,8 @@ export default function (pi) {
         id: p.id, name: p.name, command: String(p.command ?? '').slice(0, 8192),
         startTime: p.startTime, endTime: p.endTime, status: p.status,
         exitCode: p.exitCode, signal: p.signal, endReason: p.endReason,
-        wakes_agent: wakes(p, branch), run_ids: runIDs[i],
+        wakes_agent: wakes(p, branch), wakes_on_exit: wakes(p, branch, wakesOnBoth),
+        run_ids: runIDs[i], run_ids_known: runIDsKnown[i],
         last_output_at: lastOutput.get(p.id) >= p.startTime ? lastOutput.get(p.id) : null,
       })), protocol: 1, extension_version: extensionVersion };
     }
