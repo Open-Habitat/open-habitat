@@ -106,3 +106,7 @@ Jari 29.11.2026: round 1 is confusing. Redo as separate prototype rounds per are
 ### 2026-12-07T12:54:38Z · @jari
 
 Use a separate Multiplayer start action. First version uses only an operator-configured server-side API key for multiplayer and server-side model availability/defaults, not the owner’s usual credential. The maintainer observed a multiplayer turn using their usual credential. This supersedes allowing a personal key in the first version. Whether to reference an existing server key or store a distinct key, and the migration handling, remain technical design questions. Do not silently fall back to personal credentials.
+
+### 2026-12-09T20:11:57Z · @jari
+
+(via conductor) Jari 9.12.: multiplayer is available to every user of the server and uses the API key the server administrator sets. No separate eligibility list and no separate turn-scoped trust boundary: it is accepted that a server user could technically spend the server key's quota outside multiplayer (they never receive the key). Habitat uses the server key only for multiplayer turns and never the owner's personal credential.
