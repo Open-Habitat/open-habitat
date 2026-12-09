@@ -51,3 +51,7 @@ Maintainer request 8.12.: the multiplayer work so far (owner card, participant s
 ### 2026-12-09T20:06:01Z · @jari
 
 (via conductor) Jari 9.12., participant view round 2: direction 2 Kentässä (the pending request docked above the composer; owner decides there, participant sees it waits and may withdraw it; other messages queue and are visible to all at once; after the decision one line remains and the agent continues). Conductor defaults for the round's open questions, revisit if needed: messages during the wait queue; a participant may withdraw their own pending request; the owner's own message also queues. Next: step 5, messages among several people.
+
+### 2026-12-09T20:33:52Z · @jari
+
+(via conductor) Jari 9.12., step 5 round 1: no special design for messages among several people. Every message is an ordinary user message (with the sender's name); several messages while the agent works are simply steering messages to the agent. Drop the step 5 directions. New need from this: the agent does not always have to answer; it needs a 'null' operation to acknowledge silently that it has nothing to say (filed as agent-silent-acknowledge).
