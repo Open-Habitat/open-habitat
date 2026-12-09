@@ -434,6 +434,7 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 						break
 					}
 				}
+				discovered := agent != nil
 				workspace, worktree := active.workspace, ""
 				if current, ok := idByPath[active.cwd]; ok {
 					workspace = current
@@ -450,9 +451,9 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 					agent["history"] = "missing"
 					agents = append(agents, agent)
 				}
-				if agent != nil {
-					// The controller already owns the child, even if discovery has
-					// not found its native file. This is not a continuation proof.
+				if agent != nil && (discovered || active.runActive) {
+					// Publish a pre-history turn's live writer so observers can show work.
+					// An empty draft has no turn state to confirm and must remain closable.
 					select {
 					case <-active.rpc.exited:
 						// Keep the native census for a reaped child.

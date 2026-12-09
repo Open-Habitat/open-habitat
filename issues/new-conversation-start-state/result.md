@@ -4,8 +4,15 @@ The synthetic lab used the actual workspace `.agents/start-page.md`, `guide: non
 
 The immediate path passes the name at creation. Status does not carry a name or overwrite it: the rail reads snapshot-derived conversation metadata, and the header reads the snapshot. The controller used to omit the pending name until Pi acknowledged it, and native discovery could replace the live fallback with an unnamed or first-message label if it found a history before reading the native name. The patch publishes the pending name and keeps it through the RPC handoff, uses the matching fresh handle as a fallback when a readable history lacks a native name, and publishes held renames on the existing journal. A separate concrete hole exists before native discovery: the snapshot only marked existing native rows as daemon-managed, even when its fallback row reported a live turn. An observing tab without local managed membership could not show work from `run_active` alone. The patch uses the same unreaped-child observation for both rows. It changes no continuation proof and does not establish that missing native history was the trigger on the reported installation.
 
+## Harvest verification
+
+The adopted change initially failed two existing rail cases: an unsent conversation could not be closed. The snapshot marked its child as live before there was any turn state, so the browser could not confirm that the process was idle. The follow-up leaves those empty rows as before and publishes the managed process fact for a pre-history row once its turn is active. The browser's close guard and the daemon's close and continuation checks are unchanged.
+
+The new lab spec passed three focused runs. All 12 cases in the five related rail and title specs passed after the follow-up, including the two previously failing draft cases. The focused daemon package passed with the race detector; contract generation and validation passed. Synthetic logs and the initial failure traces are under `/var/tmp/agent-keep/new-conversation-start-state/harvest/`. No live installation was used.
+
 ## Decisions for later review
 
+- Narrow the pre-history process observation rather than relaxing the browser's close guard or introducing an inferred idle state. The fix is only needed while a turn is active. The independent routine review of the narrowing found no actionable issue.
 - Fix the demonstrated publication gaps rather than treating event loss or unproven continuation as activity. The wider ordered projection remains useful: it would prevent lag and ordering discrepancies between independently refreshed catalog, status and journal observations; these changes do not replace it.
 - Keep the tab title policy unchanged. No general conversation tab naming path exists; the measurements distinguish it from the in-app heading.
 - Run a routine independent review because snapshots cross the daemon/browser seam, without changing who may take control. The OpenAI finder caught held renames missing invalidation and a cursor; local inspection confirmed it and the patch includes the correction.

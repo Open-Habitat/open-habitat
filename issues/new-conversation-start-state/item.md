@@ -27,3 +27,7 @@ Maintainer report 8.12., recurring across many versions: a conversation started 
 ### 2026-12-09T03:35:47Z · @agent
 
 Scaled lab reproduced delayed rail activity but not sustained unknown or an unnamed rail on the ordinary path. The correction targets name publication and pre-history activity facts; see result.md for timing, scope and remaining uncertainty.
+
+### 2026-12-09T04:05:09Z · @agent
+
+Focused verification passed after narrowing the pre-history process observation to active turns; unsent drafts remain closable. The wider projection remains open for maintainer review; see result.md.
