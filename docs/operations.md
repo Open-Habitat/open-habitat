@@ -68,6 +68,227 @@ right for that release.
 You are done when the person has signed in through their own browser and
 sees their workspaces, not when `host apply` returns.
 
+## Quickstart: fresh Ubuntu 24.04 to first sign-in
+
+This path uses a fresh Ubuntu 24.04 LTS server with a single ext4 disk, a public
+DNS name, and HTTPS served directly by Open Habitat. For a shared server with
+untrusted users, plan [per-user storage limits](#supported-fresh-installation)
+instead. If HTTPS comes through an existing proxy or tunnel, configure that
+route and use the listener appropriate to it instead of the direct listener
+below. Keep a second SSH connection available for recovery.
+
+In a December 9, 2026 run on 4 vCPU and 8 GB RAM, the base runtime archives
+downloaded and verified in about 24 seconds on that network, and host
+preparation took 24 seconds. These are phase timings, not a time-to-sign-in
+promise; downloads, package installation and human approvals vary.
+
+1. **Agree on the site.** Ask the administrator the [sizing questions](#server-sizing),
+   who should sign in, and how the first user will connect an AI account. For
+   GitHub sign-in, have the administrator register an OAuth app with callback
+   `https://YOUR_HOST/auth/github/callback`, follow the token guidance below,
+   and supply the client ID and first administrator's GitHub login. For local
+   passkeys, use [the local configuration](#fresh-local-installation-in-brief)
+   instead; no OAuth app is needed. Point the hostname at the server and allow
+   inbound TCP 443 and restricted SSH. For a standalone HTTP-01 certificate,
+   also allow TCP 80, including for renewal.
+2. **Prepare the inputs.** As root on the server (`sudo -i` if needed), confirm
+   Ubuntu 24.04 and the filesystem, then install the download tools:
+
+   ```bash
+   . /etc/os-release; printf '%s %s\n' "$ID" "$VERSION_ID"
+   dpkg --print-architecture
+   findmnt -no FSTYPE,UUID -T /home
+   apt-get update && apt-get install -y ca-certificates curl jq
+   install -d -o root -g root -m 0711 /etc/open-habitat
+   install -d -o root -g root -m 0700 /etc/open-habitat/secrets
+   ```
+
+   Supply a browser-trusted full certificate chain and its private key as
+   regular files, not symlinks. For example, with DNS already resolving to
+   this server, obtain a certificate and copy it into the protected input
+   directory. Use your actual hostname and contact email:
+
+   ```bash
+   FQDN=habitat.example.org
+   ACME_EMAIL=admin@example.org
+   apt-get install -y certbot
+   certbot certonly --standalone --non-interactive --agree-tos \
+     --email "$ACME_EMAIL" -d "$FQDN"
+   install -m 0600 "/etc/letsencrypt/live/$FQDN/fullchain.pem" /etc/open-habitat/secrets/tls.crt
+   install -m 0600 "/etc/letsencrypt/live/$FQDN/privkey.pem" /etc/open-habitat/secrets/tls.key
+   ```
+
+   Plan [certificate rotation](#rotating-the-tls-certificate-and-key) now:
+   renewal of Certbot's files alone does not update the served certificate.
+   For GitHub, have the administrator put the app secret directly into a
+   root-owned `0600` file at `/etc/open-habitat/secrets/github`. Do not send
+   it through the agent, command arguments, or the site declaration.
+3. **Download a named release.** Choose a published tag explicitly on
+   [GitHub Releases](https://github.com/Open-Habitat/open-habitat/releases)
+   and confirm with the administrator if it is marked prerelease. Do not use
+   GitHub's `latest` endpoint to select a prerelease. The following Bash
+   block downloads the base profiles (`core`, `integrations`). To stage the
+   optional editor, see [Editor and agent view origins](#editor-and-agent-view-origins)
+   before choosing the profile and route. You do not need to download
+   unselected profiles just to run `host apply`.
+
+   ```bash
+   set -euo pipefail
+   umask 077
+   tag=v0.1.13  # replace with the tag you chose
+   arch=$(dpkg --print-architecture)
+   profiles=(core integrations)
+   repo=Open-Habitat/open-habitat
+   install -d -m 0700 /var/lib/open-habitat-install
+   cd "$(mktemp -d /var/lib/open-habitat-install/download.XXXXXXXX)"
+   install -d -m 0755 /var/lib/open-habitat /var/lib/open-habitat/release
+
+   release_metadata() {
+     curl -fsSL "https://api.github.com/repos/$repo/releases/tags/$1" |
+       jq -e --arg tag "$1" 'select(.tag_name == $tag and .draft == false and .immutable == true and .published_at != null)'
+   }
+   asset() {
+     jq -er --arg name "$2" '[.assets[] | select(.name == $name)] |
+       select(length == 1) | .[0] | select(.digest | test("^sha256:[0-9a-f]{64}$")) |
+       [.digest[7:], .size] | @tsv' "$1"
+   }
+   fetch_verified() {
+     local tag=$1 name=$2 path=$3 sha=$4 bytes=$5
+     curl -fsSL --retry 3 "https://github.com/$repo/releases/download/$tag/$name" -o "$path"
+     test "$(stat -c %s "$path")" = "$bytes"
+     printf '%s  %s\n' "$sha" "$path" | sha256sum --check
+   }
+   release_metadata "$tag" > selected.json
+   manifest="release-linux-$arch.json"
+   package="open-habitat-${tag#v}-linux-$arch.tar.gz"
+   manifest_asset=$(asset selected.json "$manifest")
+   package_asset=$(asset selected.json "$package")
+   read -r manifest_sha manifest_size <<< "$manifest_asset"
+   read -r package_sha package_size <<< "$package_asset"
+   fetch_verified "$tag" "$manifest" release.json "$manifest_sha" "$manifest_size"
+   fetch_verified "$tag" "$package" "$package" "$package_sha" "$package_size"
+   version=$(jq -er --arg platform "ubuntu-24.04-$arch" \
+     'select(.platform == $platform) | .version' release.json)
+   test "$version" = "${tag#v}"
+   for profile in "${profiles[@]}"; do
+     entry=$(jq -er --arg p "$profile" --arg tag "$tag" \
+       '[.artifacts[] | select(.profile == $p)] | select(length == 1) | .[0] |
+        [(.archive_release // $tag), .archive, .sha256, .size] | @tsv' release.json)
+     read -r source archive sha bytes <<< "$entry"
+     [[ $source =~ ^v[0-9][A-Za-z0-9._-]*$ && $archive == "$profile-linux-$arch.tar.gz" ]]
+     if [[ ! -f "metadata-$source.json" ]]; then
+       release_metadata "$source" > "metadata-$source.json"
+     fi
+     published=$(asset "metadata-$source.json" "$archive")
+     read -r published_sha published_size <<< "$published"
+     test "$sha" = "$published_sha" && test "$bytes" = "$published_size" || exit 1
+     fetch_verified "$source" "$archive" "$archive" "$sha" "$bytes"
+     install -m 0444 "$archive" /var/lib/open-habitat/release/
+   done
+   install -m 0444 release.json /var/lib/open-habitat/release/release.json
+   tar -xzf "$package" --no-same-owner
+   cd "${package%.tar.gz}"
+   ./bin/open-habitat skill print operator
+   ```
+
+   Read the shipped skill before proceeding: it takes precedence for that
+   release. Keep this Bash shell so the next block can use `version`,
+   `manifest_sha`, and the extracted working directory.
+4. **Write the declaration.** For GitHub, resolve the login to its numeric
+   subject using GitHub's public API. The example uses the same subject for
+   admission and administration. Replace the hostname, login and client ID.
+   Confirm the example's gateway UID/GID and user pool are unused and reserve
+   them before continuing. If the chosen GitHub login collides with an existing
+   local account or group, follow [Account names](#account-names) first.
+
+   ```bash
+   FQDN=habitat.example.org
+   GITHUB_LOGIN=replace-with-github-login
+   CLIENT_ID=replace-with-oauth-client-id
+   subject=$(curl -fsSL "https://api.github.com/users/$GITHUB_LOGIN" | jq -er '.id | numbers | tostring')
+   home_uuid=$(findmnt -no UUID -T /home)
+   test "$(findmnt -no FSTYPE -T /home)" = ext4 && test -n "$home_uuid" || exit 1
+   jq --arg version "$version" --arg sha "$manifest_sha" --arg host "$FQDN" \
+     --arg client "$CLIENT_ID" --arg subject "$subject" --arg uuid "$home_uuid" \
+     '.release = {version: $version, manifest_sha256: $sha} |
+      .gateway.listen = "0.0.0.0:443" |
+      .gateway.origin = ("https://" + $host) |
+      .gateway.oauth_callback = (.gateway.origin + "/auth/github/callback") |
+      .gateway.oauth_client_id = $client |
+      .identities.admission = [$subject] | .identities.administrators = [$subject] |
+      .storage.home_uuid = $uuid | .storage.enforce_user_quota = false |
+      del(.storage.default_limit_bytes)' site/example.json > site.json
+   install -m 0600 site.json /etc/open-habitat/site.json
+   ```
+5. **Preview, approve, run.** Show each plan to the administrator and get
+   their separate approval before running its live command. Replace the
+   placeholder with the reported `plan_id`. The prepare IDs and apply IDs
+   are not interchangeable. `host check` is useful for diagnosing a failure;
+   a missing Chrome on the fresh host can be expected before apply.
+
+   ```bash
+   ./bin/open-habitat host prepare --site /etc/open-habitat/site.json --dry-run --json
+   # Stop for approval, including the session restart, before this command:
+   ./bin/open-habitat host prepare --site /etc/open-habitat/site.json \
+     --approved-plan PREPARE_PLAN_ID --approve-disruption --output=jsonl
+   ./bin/open-habitat host apply --site /etc/open-habitat/site.json --dry-run --json
+   # Stop again for approval before this command:
+   ./bin/open-habitat host apply --site /etc/open-habitat/site.json \
+     --approved-plan APPLY_PLAN_ID --output=jsonl
+   ./bin/open-habitat host check --site /etc/open-habitat/site.json --json
+   curl -fsS "https://$FQDN/api/v1/site/sign-in"
+   ```
+6. **Sign in and get a reply.** Have the administrator open the HTTPS site
+   in their own browser and sign in. For local passkeys, root first makes the
+   private [sign-in link](#the-sign-in-link). Connect the chosen AI provider
+   through onboarding if prompted. Open or create a workspace, start a
+   conversation and send a simple prompt, such as `Reply with READY.` The
+   setup is done when a real model reply appears in the browser, not when
+   the HTTPS probe returns. Budget extra time if DNS, OAuth registration or
+   AI-provider authorization still needs a person.
+
+## Server sizing
+
+Ask the administrator how many people will use the server **at once**, how
+many agents they expect to run in parallel, and whether those agents will run
+heavy builds on this server or elsewhere. Propose a starting size, then check
+available RAM, swap, CPU saturation and disk space during their real workload.
+These are starting points, not minimum requirements or capacity guarantees:
+
+| Workload | Start with | Example SSD budget |
+| --- | --- | --- |
+| One light user, builds elsewhere | 2 vCPU / 4 GB RAM | 80 GB |
+| Trial or a couple of developers | 4 vCPU / 8 GB RAM | 160 GB |
+| Team with concurrent on-server builds | 8 vCPU / 16 GB RAM | 320 GB or more |
+
+Leave space for repositories, build caches, images, journals and overlapping
+runtime generations during upgrades. A memory-backed or undersized filesystem
+is not a substitute for SSD space. The storage **mode** cannot be changed in
+place after preparation. If you need enforced user limits, size and mount
+`/home` separately now; if you choose a shared filesystem, monitor space so
+one build cannot exhaust the disk for the entire server. Changing mode needs
+another installation even if your provider can grow the volume.
+
+### Provider examples
+
+List prices checked **December 9, 2026**, before tax. Compare the actual region,
+CPU allocation, disk and transfer budget rather than just the plan names.
+
+| Size | [Hetzner Germany](https://docs.hetzner.com/general/infrastructure-and-availability/price-adjustment/), no public IPv4 | [AWS Lightsail](https://aws.amazon.com/lightsail/pricing/), Linux with IPv4 | AWS EC2 Linux on demand, US West (Oregon) |
+| --- | --- | --- | --- |
+| Light | CPX22, $22.99/mo (80 GB) | 2 vCPU / 4 GB, $24/mo (80 GB) | [t3a.medium](https://aws.amazon.com/ec2/instance-types/t3/), $0.0376/h (about $27/mo) |
+| Trial | CPX32, $41.99/mo (160 GB) | 2 vCPU / 8 GB, $44/mo (160 GB); for 4 vCPU, $84/mo (16 GB, 320 GB) | [c6a.xlarge](https://aws.amazon.com/ec2/instance-types/c6a/), $0.153/h (about $112/mo) |
+| Builds | CPX42, $81.99/mo (320 GB) | 8 vCPU / 32 GB, $164/mo (640 GB) | [c6a.2xlarge](https://aws.amazon.com/ec2/instance-types/c6a/), $0.306/h (about $223/mo) |
+
+Lightsail's bundles do not match every CPU/RAM pair; the 8 GB bundle has only
+2 vCPU. AWS costs roughly twice as much for the CPU-matched trial and build
+bundles shown here, and the EC2 compute alone can cost more than twice as much.
+That is not true of every light-use plan. EC2 monthly estimates use 730 hours
+and exclude EBS and public IPv4. AWS bills internet egress beyond the applicable
+[EC2 free allowance](https://aws.amazon.com/ec2/pricing/on-demand/) or
+[Lightsail bundle allowance](https://aws.amazon.com/lightsail/pricing/).
+Check burst credits for sustained builds, not just vCPU count.
+
 ## Supported fresh installation
 
 Use Ubuntu 24.04 LTS on amd64 or arm64 with systemd and `/home` on an ext4 filesystem.
@@ -1380,6 +1601,8 @@ not count against per-user limits. The tmpfiles policy removes anything in
 it that has not been used for 30 days. If you remove an account by hand,
 remove its directory there too: a later account with the same name would
 inherit it.
+
+### Editor and agent view origins
 
 The workspace editor is optional and needs three things. First, a same-site per-person hostname namespace: for `app.example.org`, set `oauth.editor_origin` to `https://oh-code-*.example.org`. The single `*` is substituted with a deterministic 52-character lowercase identity hash. It must occur inside the leftmost DNS label; that expanded label must fit 63 characters. HTTPS DNS names only, without ports, paths, credentials, queries or fragments. The browser frames the editor beside the conversation, and its session cookie reaches the frame only when app and editor share the registrable domain.
 

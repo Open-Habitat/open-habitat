@@ -231,25 +231,17 @@ a product package and a runtime release for Linux x86_64 and Linux arm64.
 Your team needs one person who administers a Linux server. That person
 brings:
 
-- a server: Ubuntu 24.04 LTS, amd64 or arm64;
+- a server: Ubuntu 24.04 LTS, amd64 or arm64. Start with **4 vCPU, 8 GB RAM and about 160 GB SSD**, for example a Hetzner CPX32 or a similar machine at any provider. See [server sizing](docs/operations.md#server-sizing);
 - a DNS name and a TLS certificate for it;
-- a GitHub OAuth app, because people sign in with GitHub;
+- a GitHub OAuth app if people will sign in with GitHub, or a release that supports local passkeys;
 - for each person an AI subscription or key of their own, or one key for the
   server.
 
-Then, on the server:
-
-1. Download a release and check it against the SHA-256 digests GitHub states.
-2. Write one site file that says who may sign in and who administers.
-3. Check, plan and apply:
-
-   ```sh
-   ./bin/open-habitat host check --site /etc/open-habitat/site.json
-   ./bin/open-habitat host plan --site /etc/open-habitat/site.json --json
-   ./bin/open-habitat host apply --site /etc/open-habitat/site.json --dry-run --json
-   ```
-
-4. Send your team the address.
+Follow the [fresh-server quickstart](docs/operations.md#quickstart-fresh-ubuntu-2404-to-first-sign-in)
+for the verified downloads, site file, and exact prepare and apply commands.
+Each dry run only previews its plan. The quickstart shows the separate live
+commands that install the host after approval. Sign in and get one agent
+reply yourself before sharing the address with your team.
 
 > [!TIP]
 > **Let your agent do it.** The [operator guide](docs/operations.md) is
