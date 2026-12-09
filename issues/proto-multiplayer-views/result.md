@@ -1,3 +1,140 @@
+# Kierros: ihmiset sirurivillä (9.12., ihmisten käsittely 2)
+
+## Lyhyesti Jarille
+
+Ihmisten siru on nyt kirjoituskentän yllä olevalla sirurivillä, samalla
+rivillä kuin workerit, prosessit sekä näkymät ja tiedostot. Valikko on
+kierroksen 1 valikko sellaisenaan, ja se aukeaa sirusta ylös. Suunnat eroavat
+sirun paikasta rivillä ja siitä, mitä siru sanoo, kun rivi täyttyy.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-09-moninpeli-ihmiset-2/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-09-moninpeli-ihmiset-2/offline.html`
+  (kopio: `/var/tmp/agent-keep/proto-multiplayer-views/ihmiset-2/offline.html`)
+- Kuvat: `/var/tmp/agent-keep/proto-multiplayer-views/ihmiset-2/`
+  (`check/` kierroksen tarkistus kaikista suunnista ja teemoista 1440 ja
+  390 px leveinä, `frames/` jokainen kehys täysikokoisena,
+  `interact-v1..3.png` kehyksen sisäisen kokeilun lopputila)
+
+Jokaisella suunnalla on yksi sivu: omistaja (Aino) työpöydällä valikko auki,
+osallistuja (Ville) työpöydällä valikko auki ja molemmat puhelimessa agentin
+työskennellessä. Omistajan rivillä on tuotannon merkit: kaksi workeria, kaksi
+prosessia sekä näkymät ja tiedostot. Yläpalkin *Omistajan rivillä: Ei muuta*
+näyttää rivin, joka ilman sirua olisi tyhjä. Osallistujalla ei ole
+tuotannossa tätä riviä lainkaan, joten hänellä siru on aina rivillä yksin.
+*Rinnakkain* näyttää kolme suuntaa puhelimessa: täysi rivi valikko kiinni,
+sama valikko auki, ja osallistuja valikko auki.
+
+Suositus: **1 · Kasvot**. Ensimmäisenä siru pysyy paikallaan, kun workerit
+ja prosessit tulevat ja menevät. Viimeisenä (suunta 2) se siirtyy sivulle
+aina, kun taustatyö alkaa tai loppuu. Kasvot erottavat sen taustatyön
+merkeistä: ihmiset eivät ole työtä. Suunnan 3 nimet ovat tyhjällä rivillä
+paras, mutta ne vievät eniten tilaa ja lyhenevät kahdessa vaiheessa, joten
+rivin muut merkit hyppivät useammin. Suunnassa 1 putoavat vain sanat
+"2 paikalla", ja puhelimessa täysi rivi mahtui kokonaan.
+
+## Suunnat
+
+Akseli: **sirun paikka ja ulkoasu kentän yllä olevalla rivillä**.
+
+- **1 · Kasvot**: rivin ensimmäinen. Kolme kasvoa paikalla-pisteineen
+  (kutsuttu katkoviivalla) ja "2 paikalla". Kun rivi ei mahdu, sanat jäävät
+  pois ja kasvot jäävät.
+- **2 · Merkki**: rivin viimeinen, näkymien ja tiedostojen jälkeen,
+  tuotannon stripin omassa `assets`-paikassa. Ihmiskuvake ja luku (kaikki
+  mukana olevat, sinä mukaan lukien), luvun edessä vihreä piste, kun joku
+  muu on paikalla. Näyttää aina samalta, rivi täynnä tai tyhjä.
+- **3 · Nimet**: rivin ensimmäinen. Kasvot ja muiden etunimet ("Ville,
+  Eero, Maija"). Tilan vähetessä "Ville paikalla", sitten kaksi kasvoa ja
+  "+1". Puhelimessa täydellä rivillä jäivät kasvot.
+- **Rinnakkain**: suunnat 1–3 puhelimessa.
+
+Yhteistä kaikille:
+
+- Valikko on kierroksen 1 valikko: omistajalle ihmiset paikalla-tiloineen,
+  rivin `…`-toiminnot, Kutsu lisää, malli palvelimen mallina ja muistetut
+  luvat; osallistujalle *Sinun oikeutesi*, *Pysäyttäminen*, ihmiset ja malli.
+- Valikko aukeaa sirusta ylös, työpöydällä sirun vasemmasta reunasta,
+  puhelimessa koko leveydeltä.
+- Yksi kelluva paneeli kerrallaan: kun stripin paneeli (workerit,
+  prosessit) aukeaa, ihmisten valikko sulkeutuu, ja siru sulkee stripin
+  paneelin. Kokeiltu kehyksen sisällä kaikissa kolmessa suunnassa.
+- Otsakkeessa on kierroksen 1 suunnan 2 tapaan vain Moninpeli-merkki.
+
+## Host-tiedot: mitä on nyt ja mitä tuotanto tarvitsisi
+
+On nyt:
+
+- Kentän yllä oleva rivi on `BackgroundStrip` Composerin `beforeField`
+  -paikassa: workerit, avustajat ja prosessit merkkeinä, sen jälkeen
+  `assets`-paikka (näkymät ja tiedostot, herätykset). Strip piirretään vain
+  omistajan avaamassa keskustelussa, eikä sitä piirretä lainkaan, kun
+  taustatyötä ja `assets`-sisältöä ei ole.
+- Osallistujan näkymässä (`SharedConversation`) `beforeField` on
+  osallistujan laatikko `ah-mp-strip`, eikä taustatyön riviä ole.
+- Rivillä ei ole erillistä pääte-sirua: prosessien merkin kuvake on pääte,
+  ja päätepaneeli avataan otsakkeesta. Kierros tulkitsi briefin pääte-sirun
+  prosessien merkiksi.
+
+Tuotanto tarvitsisi:
+
+- **Suunta 2** mahtuu nykyiseen `assets`-paikkaan sellaisenaan. **Suunnat 1
+  ja 3** tarvitsevat stripiin paikan rivin alkuun (esim. `lead`-propsi) tai
+  rivin kokoamisen keskustelussa; kierros kokosi rivin itse.
+- Strip piirretään moninpelissä myös silloin, kun rivillä on vain ihmisten
+  siru.
+- Osallistujan `beforeField` saa saman rivin sirulla. `ah-mp-strip` poistuu
+  kierroksen 1 mukaisesti; odottavat viestit (`ah-mp-held`, Peru) jäävät
+  kentän ylle sirurivin alle.
+- Stripin paneelin ja ihmisten valikon vuorottelu: joko `ProcessView.panel`
+  saa ihmisille oman lajin, tai valikko seuraa sitä kuten kierroksessa.
+- Suuntien 1 ja 3 sanojen karsinta rivin leveyden mukaan on uusi
+  (kierroksen `useFit`).
+- Kierroksen 1 host-tarpeet pysyvät: omistajan läsnäolo osallistujalle,
+  muistetut luvat ja palvelimen malli.
+
+## Myöhemmin tarkistettavat päätökset
+
+- **Osallistujan rivillä on vain ihmisten siru**, ei omistajan workereita
+  tai prosesseja. Vaihtoehto: niiden lukumerkit myös osallistujalle.
+  Valittiin näin, koska prosessit ja workerit ovat omistajan ja tuotannossa
+  osallistuja ei niitä lue; niiden näyttäminen olisi uusi lukuoikeus.
+- **Pääte-siru tulkittiin prosessien merkiksi** (pääte-kuvake ja luku),
+  koska rivillä ei ole muuta pääte-sirua.
+- **Suunnan 2 luku on kaikki mukana olevat sinä mukaan lukien** (4: Aino,
+  Ville, Eero ja kutsuttu Maija), kuten muiden merkkien luku kertoo
+  lukumäärän. Paikalla olo on pisteenä ja nimessä ("Keskustelun ihmiset: 4,
+  paikalla 2"). Vaihtoehto: paikalla olevien luku, joka vaihtelisi koko ajan.
+- **Suunnissa 1 ja 3 kasvot ovat muiden kasvot**, ei omia: oma läsnäolo ei
+  kerro mitään. "2 paikalla" laskee itsen, kuten kierroksessa 1.
+- **Karsintajärjestys**: suunnassa 1 sanat ensin, kasvot jäävät; suunnassa 3
+  nimet → "X paikalla" → kaksi kasvoa ja "+N". Siru ei koskaan karsi muita
+  merkkejä.
+- **Yksi kelluva paneeli kerrallaan** stripin paneelin ja valikon välillä.
+  Näkymien ja tiedostojen sirun oma lista on tuotannossa erillinen, eikä
+  kierros kytkenyt sitä.
+- **Puhelimissa agentti työskentelee aina ja valikot ovat kiinni**, jotta
+  täysi rivi ja Pysäytä näkyvät. Avoin valikko puhelimessa on *Rinnakkain*
+  -sivulla.
+
+## Kysymyksiä Jarille
+
+1. Mikä suunnista: kasvot ensin (suositus), merkki viimeisenä vai nimet?
+2. Näkeekö osallistuja rivillään omistajan taustatyön (workerit,
+   prosessit) lukumerkkeinä, vai pelkän ihmisten sirun kuten nyt?
+3. Suunnassa 1 täysi rivi pudottaa sanat "2 paikalla". Käykö se, vai
+   pitäisikö sanojen jäädä ja jonkin muun merkin lyhentyä?
+
+## Mitä seuraavaksi
+
+Ehdotus: **osallistujan näkymä** (järjestyksen kohta 4), koska ihmisten
+käsittelyn paikka on nyt tiedossa ja kierros 1 jätti sen auki: oikeudet ja
+vuoron tila erillään, Pysäytä ja mitä se pysäyttää, odottavan pyynnön rivi
+keskustelussa sekä odottavat viestit (`ah-mp-held`) sirurivin alla. Yksi
+kierros, omistaja ja osallistuja rinnakkain samassa vuorossa.
+
+---
+
 # Kierros: ihmisten käsittely (9.12.)
 
 ## Lyhyesti Jarille
