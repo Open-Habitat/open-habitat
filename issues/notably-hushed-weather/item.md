@@ -1,14 +1,16 @@
 ---
 created: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-09
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed by axe in synthetic browser tests
 source_ref: taskfleet:01m8w4d18r02sfkntqrcpff71x/observation:git-onboarding-semantics
 originating_run: 01m8w4d18r02sfkntqrcpff71x
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Git onboarding repeats a landmark name and skips a heading level

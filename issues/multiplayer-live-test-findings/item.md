@@ -1,12 +1,13 @@
 ---
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 type: task
 reporter: conductor
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/multiplayer-live-test
+lane: multiplayer
 ---
 
 # Findings from the first live two-person multiplayer test

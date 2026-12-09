@@ -1,14 +1,16 @@
 ---
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed during synthetic browser regression testing
 source_ref: taskfleet:01m9bhsaazbhb4p4tryact3pm8/native-frame-viewer-missing
 originating_run: 01m9bhsaazbhb4p4tryact3pm8
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Native browser frame spec cannot open the viewer after starting Chrome

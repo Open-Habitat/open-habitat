@@ -1,12 +1,13 @@
 ---
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-09
 type: bug
-status: untriaged
+status: cannot-reproduce
 priority: normal
 provenance: other
 provenance_detail: Maintainer live-use report
 source_ref: maintainer:rail-settled-stays-running
+closed: 2026-12-09
 ---
 
 # Settled conversation remains in Running without active work

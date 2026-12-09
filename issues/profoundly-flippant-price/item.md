@@ -1,6 +1,6 @@
 ---
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-09
 type: bug
 reporter: Jari Mustonen
 status: testing
@@ -10,6 +10,7 @@ provenance_detail: Conductor relay of reporter feedback on December 1, 2026
 source_ref: taskfleet:01m8r214rxrncseefdsmy7695p/report:rename-ring
 originating_run: 01m8r214rxrncseefdsmy7695p
 originating_run_kind: spinoff
+lane: unlaned
 ---
 
 # Conversation stays in an untitled placeholder row after native naming

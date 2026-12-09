@@ -1,8 +1,8 @@
 ---
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-12-09
 type: improvement
-status: untriaged
+status: open
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m8g5rh85gs4y8dcp93negyyw/review-finding:sha1:ca27e7d31ac5fd38693e5c606ceb1710988849ca
@@ -17,6 +17,8 @@ review_confidence: high
 labels:
 - ai-review-model:claude-fable-5-2
 - ai-review-model:gpt-6.1-sol
+lane: unlaned
+preparation: ready
 ---
 
 # Server browser: the revealed-password screenshot check misses cross-origin frames, closed shadow roots and replaced fields

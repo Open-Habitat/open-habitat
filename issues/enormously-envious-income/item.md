@@ -2,13 +2,15 @@
 created: 2026-12-09
 updated: 2026-12-09
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed in focused Go checks
 source_ref: taskfleet:01m9cj11s4y3b8r9afeg089x3y/check:remote-mcp-registry-race
 originating_run: 01m9cj11s4y3b8r9afeg089x3y
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Integration tests race a remote MCP registry change against a previous login goroutine

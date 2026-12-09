@@ -3,12 +3,14 @@ created: 2026-12-09
 updated: 2026-12-09
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels: [runtime-pin]
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:node@22.24.0
+lane: unlaned
+preparation: ready
 ---
 
 # Runtime pin: node 22.24.0 is available (pinned 22.23.5)

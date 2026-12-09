@@ -1,14 +1,16 @@
 ---
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-09
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: found while fixing a helper archive report
 source_ref: taskfleet:01m900cr7vtbrbryncxdv7bba1/finding:whole-home-run-list-bound
 originating_run: 01m900cr7vtbrbryncxdv7bba1
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Whole-home Taskfleet run list outgrows the daemon's read bound on a long-used account
@@ -42,3 +44,9 @@ unavailable, and the rail loses its worker counts.
 Scope each reader to what it needs (`--status`, `--repo`, `--creator-session`)
 or read the list as a stream with a per-run bound, rather than raising the
 byte bound, which only moves the threshold.
+
+## Decisions
+
+### 2026-12-09T20:39:34Z · @jari
+
+(via conductor) Jari 9.12.: start with research on fix options, plus a quick fix if the account is near the limit; it must not jam. Measured 9.12. on a long-used account: whole-home run list 4.66 MB for 2,213 runs, already over the 4 MiB bound, so the quick fix is needed now.

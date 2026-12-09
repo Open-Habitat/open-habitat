@@ -1,14 +1,16 @@
 ---
 created: 2026-11-21
-updated: 2026-11-21
+updated: 2026-12-09
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: observed while fixing the deterministic browser-conversation archive failures
 source_ref: taskfleet:01m7zjeh33a9dp65mqhybnvpef/observed:restored-stop-live-notice
 originating_run: 01m7zjeh33a9dp65mqhybnvpef
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Restored conversation's starting turn can flash a raw Pi notice before a stop

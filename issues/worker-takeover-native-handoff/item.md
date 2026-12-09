@@ -1,14 +1,15 @@
 ---
 created: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-09
 type: bug
-status: untriaged
+status: wontfix
 priority: normal
 provenance: other
 provenance_detail: Remaining acceptance gap confirmed while checking conversation-worker-takeover
 source_ref: taskfleet:01m8w4d1syzzm8426dyesb40fg/acceptance-gap:native-handoff
 originating_run: 01m8w4d1syzzm8426dyesb40fg
 originating_run_kind: spinoff
+closed: 2026-12-09
 ---
 
 # Worker takeover leaves the old conductor's waits and answers active
@@ -47,3 +48,9 @@ Use synthetic A/B conversations, one ordinary worker and one resident helper. Tr
 - [ ] Agree and implement responsibility/delivery handoff across the native Taskfleet and Habitat boundary.
 - [ ] Verify open asks, completion waits and resident round reports in a synthetic two-conductor test.
 - [ ] Replace the guide's manual old-conductor warning only when the behavior actually changes.
+
+## Decisions
+
+### 2026-12-09T20:39:34Z · @jari
+
+(via conductor) Jari 9.12.: agreed design. Handing a worker between two still-running conversations is not an intended use, and nothing complicated is built to prevent it.

@@ -2,7 +2,7 @@
 created: 2026-12-09
 updated: 2026-12-09
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m9cg9ahqv659bdayxxq5m74y/review-finding:sha1:6b40ec5d9cef1e7691adcef9fd71c4814e8aa0ff
@@ -17,6 +17,8 @@ assessment_outcome: SPIN_OFF
 review_confidence: high
 review_severity: medium
 review_target: discarded-failed-run fix diff
+lane: unlaned
+preparation: ready
 ---
 
 # Discarded unmerged workers can stay actionable after a partial refresh
