@@ -23,3 +23,7 @@ Maintainer report 8.12., recurring across many versions: a conversation started 
 ### 2026-12-09T03:16:11Z · @jari
 
 (via conductor) Correction from the maintainer 9.12.: the observed conversation was started from a workspace start-page goal button whose configuration gives the conversation its name (goal with name: <Name>, skill: <skill>, start: immediate, guide: none). The name therefore should be there from the first moment; it is not a matter of model title generation, and the new-conversation-title-lingers fix (excerpt of the first message) does not cover it. On the live install (v0.1.13) the daemon's conversation list already reported the configured name while the rail still showed 'Uusi keskustelu' with the grey ring. Second point: the grey ring stays far too long, not just briefly. The analysis did not reproduce a sustained grey ring; reproduce on this exact path and at realistic scale (hundreds of native sessions, several live conversations, real event volume).
+
+### 2026-12-09T03:35:47Z · @agent
+
+Scaled lab reproduced delayed rail activity but not sustained unknown or an unnamed rail on the ordinary path. The correction targets name publication and pre-history activity facts; see result.md for timing, scope and remaining uncertainty.

@@ -135,6 +135,9 @@ func TestGivenNameIsNativeAndWinsOverAutomaticTitles(t *testing.T) {
 	}
 	_ = json.Unmarshal(w.Body.Bytes(), &created)
 	id := strings.TrimPrefix(created.AgentID, "pi:")
+	if title, source := h.snapshotTitle(c, id); title != "Viikkoraportti" || source != "native_session" {
+		t.Fatalf("title at create, before Pi accepts it: %q %q", title, source)
+	}
 	h.eventually("goal name accepted", func() bool {
 		c.mu.Lock()
 		defer c.mu.Unlock()

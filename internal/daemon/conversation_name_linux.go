@@ -58,8 +58,12 @@ func (c *ConversationController) nameByHand(w http.ResponseWriter, r *http.Reque
 		// awaitReady takes it in the critical section that makes Pi ready.
 		s.pendingName = in.Name
 		s.automaticName = ""
+		var cursor string
+		if c.journal != nil {
+			cursor = c.journal.appendInvalidation("pi:" + id)
+		}
 		c.mu.Unlock()
-		historyJSON(w, map[string]any{"schema_version": 1, "state": "held"})
+		historyJSON(w, map[string]any{"schema_version": 1, "state": "held", "event_cursor": cursor})
 		return
 	}
 	c.mu.Unlock()
@@ -80,12 +84,19 @@ func (c *ConversationController) writePendingName(s *conversation) {
 	defer c.nameMu.Unlock()
 	c.mu.Lock()
 	name := s.pendingName
-	s.pendingName = ""
 	c.mu.Unlock()
 	if name == "" {
 		return
 	}
 	if failure, _ := c.writeGivenName(s, name); failure != "" {
+		c.mu.Lock()
+		if c.sessions[s.id] == s && s.pendingName == name {
+			s.pendingName = ""
+			if c.journal != nil {
+				c.journal.appendInvalidation("pi:" + s.id)
+			}
+		}
+		c.mu.Unlock()
 		diagnostic.New(os.Stderr, "daemon").Warn("conversation_title", "outcome", "failed", "operation", "given", "reason", string(failure))
 	}
 }

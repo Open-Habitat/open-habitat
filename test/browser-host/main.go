@@ -1078,6 +1078,23 @@ esac
 				}
 				w.WriteHeader(204)
 				return
+			case "/fixture/immediate-goal":
+				if !lab {
+					http.NotFound(w, r)
+					return
+				}
+				var err error
+				if r.URL.Query().Get("release") == "1" {
+					err = os.Remove(filepath.Join(tmp, "immediate-goal-hold"))
+				} else {
+					err = seedImmediateGoal(filepath.Join(tmp, "alice"))
+				}
+				if err != nil {
+					http.Error(w, "fixture failed", 500)
+					return
+				}
+				w.WriteHeader(204)
+				return
 			case "/fixture/workspace-file":
 				// A lab workspace file's content, for specs that check what a
 				// restore wrote to disk.

@@ -1,8 +1,20 @@
-# Investigation handoff
+# Immediate named goal: follow-up investigation
+
+The synthetic lab used the actual workspace `.agents/start-page.md`, `guide: none`, `start: immediate`, and a synthetic `sihteeri` skill. It seeded 320 native histories and started three other live turns. In the baseline minute-long run (`scaled-skill.json` under `/var/tmp/agent-keep/new-conversation-start-state/`), the first sample at 6.59 s showed the configured name in both rails with `done` and no active turn. At 9.94 s the daemon reported `run_active: true`, unproven continuation and a readable native session, and the sender's header was named, but both rails still said `done`. Both rails showed `working` at the first sample after reload (14.03 s); the headers briefly showed the placeholder and had the name at 15.39 s. The tab title never changed from the app name. Activity stayed `working` through the final active sample at 68.86 s, even after the diagnostic event tail reported loss. The final sample at 71.03 s showed daemon settlement ahead of the rail. The sampling intervals bound observations, not exact render times. No sustained grey `unknown` mark was observed in that baseline, and it did not reproduce a sustained unnamed rail.
+
+The immediate path passes the name at creation. Status does not carry a name or overwrite it: the rail reads snapshot-derived conversation metadata, and the header reads the snapshot. The controller used to omit the pending name until Pi acknowledged it, and native discovery could replace the live fallback with an unnamed or first-message label if it found a history before reading the native name. The patch publishes the pending name and keeps it through the RPC handoff, uses the matching fresh handle as a fallback when a readable history lacks a native name, and publishes held renames on the existing journal. A separate concrete hole exists before native discovery: the snapshot only marked existing native rows as daemon-managed, even when its fallback row reported a live turn. An observing tab without local managed membership could not show work from `run_active` alone. The patch uses the same unreaped-child observation for both rows. It changes no continuation proof and does not establish that missing native history was the trigger on the reported installation.
+
+## Decisions for later review
+
+- Fix the demonstrated publication gaps rather than treating event loss or unproven continuation as activity. The wider ordered projection remains useful: it would prevent lag and ordering discrepancies between independently refreshed catalog, status and journal observations; these changes do not replace it.
+- Keep the tab title policy unchanged. No general conversation tab naming path exists; the measurements distinguish it from the in-app heading.
+- Run a routine independent review because snapshots cross the daemon/browser seam, without changing who may take control. The OpenAI finder caught held renames missing invalidation and a cursor; local inspection confirmed it and the patch includes the correction.
+
+## Earlier investigation handoff
 
 The diagnosis, five lab timelines and proposed fix are in [analysis.md](analysis.md). Synthetic evidence (per-path JSON samples, focused-run logs and disposable probe sources) is under `/var/tmp/agent-keep/new-conversation-start-state/`. The first run timed out waiting for the shared browser lock; the next completed the four browser starts but the CLI probe inherited the invoking agent's launch context and was refused. Running the isolated CLI probe with an explicit fixture-only environment resolved that harness error. The final focused run passed all five cases, with one worker. This did not verify an installed host or its socket activation. No live installation was used.
 
-## Decisions for later review
+## Earlier decisions
 
 - Recommend one versioned daemon projection over more rail polling or colour overrides: the lab saw mismatches in both directions, and a long run kept the correct working ring despite tail loss. Leave truly unobserved activity unknown rather than presenting it as idle or working.
 - Keep draft-only launches unnamed rather than deriving a title from text the person has not sent. Use the existing goal name when provided and build on the first-message title work for other starts, rather than adding a second naming algorithm. The maintainer still needs to approve the wider projection and its rollout.

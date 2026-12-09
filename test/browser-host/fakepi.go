@@ -641,6 +641,22 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	delta := func(text string) {
 		emit(map[string]any{"type": "message_update", "message": map[string]any{"role": "assistant"}, "assistantMessageEvent": map[string]any{"type": "text_delta", "contentIndex": 0, "delta": text}})
 	}
+	if !s.started && strings.HasPrefix(prompt, "/skill:sihteeri ") {
+		// Pi may stream its first answer before persisting its first assistant entry.
+		emit(map[string]any{"type": "turn_start"})
+		hold := filepath.Join(filepath.Dir(os.Getenv("HOME")), "immediate-goal-hold")
+		for i := 0; i < 300; i++ {
+			if _, err := os.Stat(hold); err != nil {
+				break
+			}
+			delta("Preparing the overview. ")
+			if s.pause(run, 100*time.Millisecond) {
+				emit(map[string]any{"type": "agent_end"})
+				return
+			}
+		}
+		emit(map[string]any{"type": "turn_end"})
+	}
 	if !s.started && s.thinking != "" {
 		s.append(map[string]any{"type": "thinking_level_change", "thinkingLevel": s.thinking})
 	}
@@ -732,8 +748,12 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	if storyActive(os.Getenv("HOME")) && s.storyTurn(prompt, run, emit) {
 		return
 	}
+	if strings.HasPrefix(prompt, "/skill:sihteeri ") {
+		s.longRun(run, emit, 480*time.Millisecond)
+		return
+	}
 	if strings.Contains(prompt, "pitkä ajo") {
-		s.longRun(run, emit)
+		s.longRun(run, emit, 60*time.Millisecond)
 		return
 	}
 	if strings.Contains(prompt, "pyydä lupaa") {
@@ -1059,9 +1079,9 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 // as a long task with git and issue calls is: Pi starts the agent once, saves
 // each message as it ends, and settles only after the last answer. Its 130
 // turns, eight live frames each, outgrow the daemon's 1000-frame live tail once.
-func (s *fakeSession) longRun(run chan struct{}, emit func(any)) {
+func (s *fakeSession) longRun(run chan struct{}, emit func(any), interval time.Duration) {
 	for n := 0; n < 130; n++ {
-		if s.pause(run, 60*time.Millisecond) {
+		if s.pause(run, interval) {
 			emit(map[string]any{"type": "agent_end"})
 			return
 		}
@@ -1151,7 +1171,7 @@ func fakeCommands() []any {
 		}
 		return map[string]any{"name": name, "description": description, "source": source, "sourceInfo": map[string]any{"path": path, "source": origin, "scope": scope, "origin": "top-level"}}
 	}
-	return []any{
+	commands := []any{
 		command("skill:git-commit", "Stage and commit working-tree changes as one or more well-formed commits.", "skill", "auto", "user"),
 		command("skill:pytest-debug", "Find why a pytest test fails and fix the smallest cause first.", "skill", "auto", "project"),
 		command("skill:korjaa-ongelma", "Korjaa havaittu ongelma", "skill", "auto", "project"),
@@ -1160,6 +1180,10 @@ func fakeCommands() []any {
 		command("mcp", "Manage MCP servers", "extension", "builtin", "user"),
 		command("llama", "Manage llama.cpp router models", "extension", "builtin", "user"),
 	}
+	if _, err := os.Stat(".agents/skills/sihteeri/SKILL.md"); err == nil {
+		commands = append(commands, command("skill:sihteeri", "Synthetic overview", "skill", "auto", "project"))
+	}
+	return commands
 }
 
 // runFakeCommandList is `pi --mode rpc --no-session`: it answers

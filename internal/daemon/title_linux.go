@@ -163,6 +163,9 @@ func fallbackTitle(text string) string {
 // accepted prompt. This is a display fallback, not a native name or a write.
 // Caller holds c.mu.
 func (s *conversation) inMemoryTitleInputs() (prompt, name string) {
+	if s.pendingName != "" {
+		return "", s.pendingName
+	}
 	if s.givenName != "" {
 		return "", s.givenName
 	}
@@ -179,13 +182,18 @@ func (s *conversation) acceptedPromptTitle() string {
 }
 
 // The first native read can catch a header without its prompt, or the prompt
-// can lie past the bounded scan. In either case keep the visible fallback from
-// the matching live handle. Never override a native name or prompt.
+// can lie past the bounded scan. Use the explicit name from a fresh matching
+// handle while Pi's history has not supplied one. Never replace a native
+// name, or replace a native prompt with an in-memory prompt.
 func (c *ConversationController) titleWithLiveFallback(native nativeSession, prompt, name string) (string, string) {
-	if prompt == "" && name == "" && native.state == "readable" {
+	if name == "" && native.state == "readable" {
 		c.mu.Lock()
-		if s := c.sessions[native.id]; s != nil && s.cwd == native.cwd {
-			prompt = s.acceptedPromptTitle()
+		if s := c.sessions[native.id]; s != nil && s.created && s.cwd == native.cwd {
+			fallbackPrompt, fallbackName := s.inMemoryTitleInputs()
+			name = fallbackName
+			if prompt == "" {
+				prompt = fallbackPrompt
+			}
 		}
 		c.mu.Unlock()
 	}

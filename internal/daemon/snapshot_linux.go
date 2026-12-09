@@ -427,18 +427,10 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			controller.mu.Lock()
 			for _, active := range controller.sessions {
 				id := "pi:" + active.id
-				found := false
+				var agent map[string]any
 				for _, raw := range agents {
 					if raw.(map[string]any)["agent_id"] == id {
-						found = true
-						select {
-						case <-active.rpc.exited:
-							// A reaped child leaves the conversation as it is after a
-							// daemon restart: resumable on send, not finished. Keep the
-							// native process census.
-						default:
-							raw.(map[string]any)["process"] = "daemon_managed_live"
-						}
+						agent = raw.(map[string]any)
 						break
 					}
 				}
@@ -448,15 +440,25 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				} else if p, ok := placeByPath[active.cwd]; ok {
 					workspace, worktree = p.WorkspaceID, p.ID
 				}
-				if !found && seen[workspace] {
+				if agent == nil && seen[workspace] {
 					prompt, name := active.inMemoryTitleInputs()
-					agent := sessionFactTitled(nativeSession{id: active.id, state: "missing"}, workspace, prompt, name)
+					agent = sessionFactTitled(nativeSession{id: active.id, state: "missing"}, workspace, prompt, name)
 					if worktree != "" {
 						agent["worktree_id"] = worktree
 						usedPlaces[worktree] = placeByPath[active.cwd]
 					}
 					agent["history"] = "missing"
 					agents = append(agents, agent)
+				}
+				if agent != nil {
+					// The controller already owns the child, even if discovery has
+					// not found its native file. This is not a continuation proof.
+					select {
+					case <-active.rpc.exited:
+						// Keep the native census for a reaped child.
+					default:
+						agent["process"] = "daemon_managed_live"
+					}
 				}
 			}
 		}
