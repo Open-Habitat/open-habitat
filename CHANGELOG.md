@@ -17,27 +17,180 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
-- `host upgrade` announces the stop before it begins (two minutes by default, `--lead-time` up to 60 minutes, `--immediate` for emergencies) and begins it at that time instead of waiting for agents to go quiet. Each person's browser shows a banner with the time; agents in running conversations are told what the stop does to them, and a turn the stop cut is started again afterwards to finish its work. The first upgrade into this release cannot announce yet; the next one can.
-- After any graceful restart of a person's Habitat service, a conversation whose running turn it cut is started again with a message saying what was cut off.
 
 ### Changed
 
-- The agent guide says to start the next `taskfleet run wait` only after `run answer` has returned. A wait started in the same batch of tool calls read the question before the answer landed and returned it again as open.
-- `agent file offer --json` reports the card's persistence at `data.result.offer.persistence`, where `agent view offer` has it, so an agent reads one path for every offer. The agent guide, the agent skill and the offer and notice `--help` now make the idempotency key first and print it, reuse that key to retry the same card, and check `view list`, `file list` or `notice list` after an uncertain result, so a lost reply no longer invites a second card.
-
-### Deprecated
-
-- `data.result.notice` in `agent file offer --json` is an alias of `data.result.offer.agent_id` and `data.result.offer.persistence`. It stays through the 0.2 releases and is removed after them.
 
 ### Fixed
 
-- The server browser no longer stops an agent with Chrome's own offers: `host apply` and `host upgrade` install a managed Chrome policy that turns off saving addresses, cards and passwords, translation, sign-in, survey and promotional prompts, and blocks site requests for notifications, location, camera, microphone, clipboard reading and devices. `host check` reports the file as `server_browser.chrome_policy`.
 <!-- oss-changelog:unreleased-end -->
+
+## [0.1.13] - 2026-12-05
+
+- A fresh installation configured for local sign-in lets the first owner set up a passkey from a one-time operator link without GitHub. Existing GitHub sign-in sites keep their sign-in method.
+- The agent preferences conversation starts directly and creates a personal workspace if needed, without a long prompt preview.
+- The phone sidebar gives workspace and conversation lists more room.
+
+### Added
+
+- Operators can revoke and replace a local owner without reinstalling. Browser commands can target frames within a tab.
+
+### Fixed
+
+- Unexpected rendering failures offer a reload button. Larger histories no longer make conversation history or helper status unusable, and archived conversations no longer briefly reappear.
+- The managed server browser suppresses Chrome's save, translation and other built-in prompts. `host check` reports the policy as `server_browser.chrome_policy`.
+
+## [0.1.12] - 2026-12-03
+
+- Onboarding and Settings prepare an editable message for a new conversation about the person's agent instructions instead of running a scripted form. Nothing is sent until the person sends it.
+- File links open readable files outside workspaces in a read-only viewer. Links inside a workspace open in the editor, and filenames with spaces or non-ASCII letters work too.
+- Upgrades from releases without secrets companion accounts no longer stop at the preservation check merely because the new release creates them.
+
+### Changed
+
+- Administrators can add a site instruction and hide individual note questions in the onboarding configuration.
+- Upgrades and account removals no longer run at the same time. An upgrade that stops for recovery now reports why.
+
+### Fixed
+
+- Schedules reflect changes immediately. Closing the file browser or a maximized terminal no longer jumps the conversation to the end.
+- An agent messaging a stopped conversation gets a start failure in its first reply instead of leaving the message waiting without explanation. A conversation that repeatedly fails to start still cannot receive it.
+- Rewind restores deleted files or reports how many paths it could not restore.
+
+## [0.1.11] - 2026-12-02
+
+- Experimental: agents can schedule recurring runs. Schedules shows upcoming and past runs and lets you run, pause or delete a schedule.
+- Raster images open in the editor and file browser, with fitted and full-size views.
+- The server browser, unified model picker and replies to individual agent messages no longer need experimental switches.
+
+### Added
+
+- Experimental: connect an IPRally account for read-only patent search. Sign-in-based MCP connections show when access expires and whether it renews.
+- Operators can serve public views from one fixed host using `views.link_origin`; existing public links redirect while they remain public.
+
+### Changed
+
+- Conversation dates and times, wake chips, reading machines from SSH configuration, and attention sounds limited to the active device are now standard features.
+
+### Fixed
+
+- A network outage shows one steady notice; reconnects retry sooner after the network returns.
+
+## [0.1.10] - 2026-12-01
+
+- Microsoft connections can read Teams chats and channels. Sending requires Full access and confirmation each time. The Microsoft administrator must grant the new permissions before Teams appears.
+- Microsoft connections support multiple Entra organizations. People choose an organization at sign-in; guest accounts without mailboxes can connect their files.
+- Switching conversations is faster, especially when they contain many images.
+
+### Added
+
+- Settings › Risky features can allow links that open a new conversation with a prepared message.
+- Experimental: the server browser opens in the side panel with the full Chrome window and popup controls.
+
+### Changed
+
+- Offered views follow the current theme and can frame their own pages. The website and its documentation share Day and Night themes.
+- Workspace actions now share one header. A waiting worker shows whom it is waiting for and what it asked.
+- `agent file offer --json` reports persistence at `data.result.offer.persistence`, matching `agent view offer`. The agent guide explains how to retry with the same idempotency key and how to order a Taskfleet answer and subsequent wait.
+
+### Deprecated
+
+- `data.result.notice` in `agent file offer --json` remains an alias for the offer's agent ID and persistence through the 0.2 releases and is removed after them.
+
+### Fixed
+
+- Unavailable conversation history can recover, and checking an uncertain message waits for history before reporting delivery.
+- Input-method composition keys no longer send, save, close or stop work. Dictation reports when the Soniox account runs out of credit.
+
+## [0.1.9] - 2026-11-26
+
+- Dictation starts faster and waits for the microphone to capture before saying it is listening, so it no longer drops the first word.
+- HTML files offered by an agent open as rendered pages in the view sandbox, not as source text.
+- `pbcopy` and `pbpaste` use the browser clipboard in the browser terminal.
+
+### Added
+
+- Experimental: conversation timestamps and messages between a person's agent conversations.
+
+### Changed
+
+- A wake disappears from the sidebar after it fires, and the conversation says that Habitat woke the agent.
+- A blocked Google connection names the administrator to ask. The account menu's Sounds row takes less space.
+
+## [0.1.8] - 2026-11-24
+
+- Large offered views open again, both beside the conversation and in their own tabs.
+- Sidebar rows with a workspace icon leave more room for the conversation title.
+
+### Changed
+
+- Sidebar rows no longer repeat the workspace name next to its icon. The icon, row description and tooltip still identify it.
+
+### Fixed
+
+- Single-file views of several megabytes no longer arrive truncated, which could leave them blank.
+
+## [0.1.7] - 2026-11-24
+
+- Upgrades announce the restart with a two-minute countdown by default. People see a banner, running agents get a warning, and turns cut by the restart resume afterwards.
+- Attention sounds are off until enabled in Settings or the account menu, including for existing accounts that never chose.
+- Administrators can schedule account removal from Users and access and see storage use by person.
+
+### Added
+
+- Operators can adjust or skip an upgrade countdown with `--lead-time` or `--immediate`. The first upgrade into 0.1.7 cannot announce itself; later upgrades can. Interrupted turns also resume after other graceful service restarts.
+- Administrators can share a Brave search key for agent web search, and a person's own key takes precedence.
+- Experimental: reply to a particular agent message, play attention sounds only on the active device, and list machines from SSH configuration.
+
+### Changed
+
+- Each person's daemon runs in their own systemd user slice, so its work counts against their limits.
+- Dictation runs for up to two hours. The phone account menu opens as a bottom sheet.
+
+### Fixed
+
+- Background tabs honor attention sound changes made on another device. A clone waits for a concurrent project listing instead of failing.
+- A view that cannot open its document offers a way to reopen it, including in nested frames.
+
+## [0.1.6] - 2026-11-22
+
+- Microsoft 365 tools keep working in a long conversation after a reconnect or token refresh.
+- Attention sounds and agent instructions no longer need experimental switches.
+- The adaptive sidebar keeps the selected workspace and focused conversation in sight by default.
+
+### Changed
+
+- Sounds can be chosen by workspace, with quiet hours based on the local clock and a status line that explains why sound is muted.
+- Outputs and Agent access have a close button that takes you back, including on phones.
+
+### Fixed
+
+- Deleted Dropbox conflict winners no longer reappear after sync, and stopped or failed workers no longer keep a conversation under Running.
+- Tailscale setup no longer overlaps the QR code and recognizes devices that are already connected.
+
+## [0.1.5] - 2026-11-22
+
+- At Full access, agents can upload, create folders, move, rename and copy files in OneDrive and SharePoint without library sync. Deleting and sharing still require confirmation.
+- The experimental server browser has one bar for control and clipboard, supports paste as keystrokes, and lets you select and close popups.
+- Outputs and Agent access can take you back to where you were.
+
+### Added
+
+- Agents can use the experimental signed-in server browser through native commands. Conversations show a Browser card and browser state in the sidebar.
+
+### Changed
+
+- The server browser runtime is required and installed with the product. A missing runtime reports an error instead of leaving a browser that never starts.
+- Empty sidebar sections take one row. Earlier view and file offers show their date and time.
+
+### Fixed
+
+- Terminal selection buttons no longer cover the selected text. Upgrade previews no longer count conversation history as active work.
 
 ## [0.1.4] - 2026-11-21
 
-- After its reply the agent can place its conversation in the sidebar's Sinun vuorosi, Käynnissä or Hiljaiset section; the person's own choice, questions, failures and running turns still take precedence.
-- Twelve experimental features are now on for everyone: links in the terminal as URL cards, the storage breakdown, the background-work mark, the agent's scheduled wake, explain mode, per-turn changes, the context view with compaction, the agent resources view, Jira and Confluence, Trello, helpers, and the shared-items page, now called Outputs (Tuotokset) and listing private items too.
+- After its reply the agent can place its conversation in the sidebar's Your turn, Running or Quiet section; the person's own choice, questions, failures and running turns still take precedence.
+- Twelve experimental features are now on for everyone: links in the terminal as URL cards, the storage breakdown, the background-work mark, the agent's scheduled wake, explain mode, per-turn changes, the context view with compaction, the agent resources view, Jira and Confluence, Trello, helpers, and the shared-items page, now called Outputs and listing private items too.
 - Terminal: copy on select was removed; select and copy explicitly.
 - Microsoft: each person has one shared Microsoft process with five topic areas instead of one per open conversation. Before deleting, sending or sharing a calendar, the agent asks for permission with a question that takes the composer's place.
 - Microsoft relays use much less memory: each open conversation runs a small relay instead of a copy of the host binary.
@@ -47,16 +200,16 @@ it carries. To upgrade, deliver the successor release and change only
 - Upgrades reuse an unchanged runtime payload set from the previous release, which makes them much faster.
 - A conversation reopens where you left it, and a Changes card appears under every turn that changed files.
 - The editor opens previewable files in preview first and keeps workspace files out of browser caches.
-- Sinun vuorosi and Käynnissä can be filtered by workspace; only the workspace list scrolls in the sidebar.
+- Your turn and Running can be filtered by workspace; only the workspace list scrolls in the sidebar.
 - At a full disk quota, space can be freed without the agent, and a move that cannot be restored says so.
 - A reply ends once and stays put; conversations a restart left untitled get their title; silent event streams reopen.
 - Google personal accounts are documented in the admin guide and offered in the connect flow.
 - On a window or phone too short for the sidebar's regions, the whole sidebar scrolls so every conversation and workspace stays reachable.
-- Turning on explain mode on a workspace page no longer crashes the page when the Hiljaiset section folds.
+- Turning on explain mode on a workspace page no longer crashes the page when the Quiet section folds.
 - Workspace icon suggestions offer your other workspaces' logos, image files in the workspace and images attached to the request.
 - Experimental: multiplayer conversations: invite another person into a conversation, with participant messages, text-only turns, and a card that lets the owner see which participant turn started a process and stop it or leave it running.
 - Experimental: an editor for the agent's instructions, in onboarding and Settings.
-- Experimental: attention sounds. Choose a sound for when the agent needs you in Settings › Sounds (Äänet), or per workspace, and mute them from the account menu.
+- Experimental: attention sounds. Choose a sound for when the agent needs you in Settings › Sounds, or per workspace, and mute them from the account menu.
 - Operators: releases now include `bin/open-habitat-mcp-relay`; custom installers must keep it beside the real `open-habitat` executable, root-owned and mode 0755, and include it in package verification. `host apply` and `host upgrade` handle this automatically.
 
 
@@ -111,6 +264,16 @@ pre-releases. Its runtime archives are those of the last pilot pre-release.
 Published without GitHub's release immutability and replaced by 0.1.1 with
 the same content. Do not install it.
 
+[0.1.13]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.13
+[0.1.12]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.12
+[0.1.11]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.11
+[0.1.10]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.10
+[0.1.9]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.9
+[0.1.8]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.8
+[0.1.7]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.7
+[0.1.6]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.6
+[0.1.5]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.5
+[0.1.4]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.4
 [0.1.3]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.3
 [0.1.2]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.2
 [0.1.1]: https://github.com/Open-Habitat/open-habitat/releases/tag/v0.1.1
