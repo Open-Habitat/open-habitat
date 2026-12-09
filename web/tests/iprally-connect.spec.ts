@@ -148,19 +148,21 @@ test("IPRally recovers from a missing attempt and offers help after a provider d
     await dialog
       .getByTestId("integration-redirect-input")
       .fill(`${callback}?${query}`);
-    await dialog.getByTestId("integration-connect").click();
-  };
-  const start = () =>
-    page.waitForResponse(
-      (response) =>
-        response.url().endsWith(loginPath) &&
-        response.request().method() === "POST",
+    // Compare the attempts the UI actually submits. A browser response body
+    // is not durable test data: Chromium can discard it across navigation.
+    const request = page.waitForRequest(
+      (request) =>
+        request.url().endsWith(loginPath) &&
+        request.method() === "PUT" &&
+        request.postDataJSON()?.action === "redirect",
     );
+    await dialog.getByTestId("integration-connect").click();
+    const { attempt_id: id } = (await request).postDataJSON();
+    expect(id).toBeTruthy();
+    return id;
+  };
   await opener(page).click();
-  const first = start();
   await dialog.getByTestId("integration-continue").click();
-  const { attempt_id: oldId } = await (await first).json();
-  expect(oldId).toBeTruthy();
   await openProvider(page);
   // Simulate the host having discarded an expired attempt before paste-back.
   await page.route(`**${loginPath}`, async (route) => {
@@ -170,17 +172,17 @@ test("IPRally recovers from a missing attempt and offers help after a provider d
       json: { error: { code: "attempt_not_found" } },
     });
   });
-  await submit("code=fixture-code&state=fixture-state");
+  const oldId = await submit("code=fixture-code&state=fixture-state");
   await expect(dialog.getByRole("alert")).toHaveText(
     "IPRally-kirjautuminen ei ole enää voimassa.",
   );
   await page.unroute(`**${loginPath}`);
-  const second = start();
   await dialog.getByTestId("iprally-restart").press("Enter");
-  expect((await (await second).json()).attempt_id).not.toBe(oldId);
   await expect(link).toBeVisible();
   await openProvider(page);
-  await submit("error=access_denied&state=fixture-state");
+  expect(await submit("error=access_denied&state=fixture-state")).not.toBe(
+    oldId,
+  );
   const failure = dialog.getByRole("alert");
   await expect(failure).toHaveText(
     "IPRally-kirjautumista ei voitu viimeistellä.",
