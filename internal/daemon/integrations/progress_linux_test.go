@@ -516,12 +516,33 @@ func TestRemovalAfterCancelWaitsForThePass(t *testing.T) {
 	c := testCatalog(t, newHome(t), []Entry{e})
 	c.quota = func() Room { return Room{OK: true, Free: 1 << 40} }
 	h := c.Handler(allow)
-	call(t, h, "POST", LoginPath, ownerA, map[string]any{"action": "start", "provider": "dropbox"})
+	if code, out, _ := call(t, h, "POST", LoginPath, ownerA, map[string]any{"action": "start", "provider": "dropbox"}); code != 200 {
+		t.Fatal("start", code, out)
+	}
+	c.relay.mu.Lock()
+	a := c.relay.attempts[Dropbox]
+	c.relay.mu.Unlock()
+	release := sync.OnceFunc(func() { close(e.release) })
+	// Removal joins the native pass, not the login worker's reconciliation
+	// after the pass. Join that worker before teardown and later tests.
+	t.Cleanup(func() {
+		a.cancel()
+		release()
+		select {
+		case <-a.done:
+		case <-time.After(5 * time.Second):
+			t.Error("login worker did not finish")
+		}
+	})
 	id := waitState(t, h, ownerA, "open_url")["attempt_id"]
 	call(t, h, "PUT", LoginPath, ownerA, map[string]any{"action": "redirect", "attempt_id": id, "redirect_url": "http://127.0.0.1:1/?state=s1&code=x"})
 	waitState(t, h, ownerA, "choose_folders")
 	call(t, h, "PUT", LoginPath, ownerA, map[string]any{"action": "folders", "attempt_id": id, "folders": []string{"all"}})
-	<-e.started
+	select {
+	case <-e.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("pass did not start")
+	}
 	if code, _, _ := call(t, h, "DELETE", LoginPath, ownerA, map[string]any{"action": "cancel", "attempt_id": id}); code != 200 {
 		t.Fatal("cancel", code)
 	}
@@ -538,7 +559,7 @@ func TestRemovalAfterCancelWaitsForThePass(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(s.dir(c.env), "new@example.test")); err != nil {
 		t.Fatal("login removed under the running pass", err)
 	}
-	close(e.release)
+	release()
 	select {
 	case code := <-removed:
 		if code != 200 {
