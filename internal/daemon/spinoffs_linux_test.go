@@ -329,6 +329,50 @@ func TestSpinoffEndedRowFacts(t *testing.T) {
 		t.Fatalf("merged run with its worktree left: %v", rows)
 	}
 }
+func TestSpinoffListVerifiesAdjacentEndedRunsIndependently(t *testing.T) {
+	cfg, _ := spinoffFixture(t)
+	parent := nativeSession{id: spinoffParent, cwd: "/invented/source", state: "readable"}
+	const otherID = "01m521vczarx5bkx086n64t1t3"
+	recent := nativeSpinoff{ID: spinoffFixtureID, Kind: "spinoff", Status: "done", SourceRepo: parent.cwd, Nodes: []spinoffNode{}, CreatedAt: "2026-10-16T10:01:00Z"}
+	if err := json.Unmarshal([]byte(`{"created_by_session":{"harness":"pi","session_id":"`+spinoffParent+`"}}`), &recent); err != nil {
+		t.Fatal(err)
+	}
+	older := recent
+	older.ID, older.Status, older.CreatedAt = otherID, "failed", "2026-10-16T10:00:00Z"
+	list, err := json.Marshal(map[string]any{"schema_version": 1, "data": map[string]any{"runs": []nativeSpinoff{older, recent}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	branch := "wt/retained"
+	older.Preserved = []spinoffPreserved{{Branch: &branch, BranchPresent: true}}
+	detail, err := json.Marshal(map[string]any{"schema_version": 1, "data": older})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(cfg.Home, ".local", "bin", "taskfleet")
+	if err := os.MkdirAll(filepath.Dir(bin), 0700); err != nil {
+		t.Fatal(err)
+	}
+	// The newest run cannot be verified. The older retained run must still
+	// be named, not lost or paired with the newer run's unverified row.
+	script := fmt.Sprintf("#!/bin/sh\ncase \"$1 $2\" in\nversion*) printf '%%s' '{\"schema_version\":1,\"data\":{\"version\":\"0.15.0\"}}';;\n'run list') printf '%%s' '%s';;\n'run show') [ \"$3\" = %s ] && printf '%%s' '%s';;\nesac\n", list, older.ID, detail)
+	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	serveSpinoffs(w, httptest.NewRequest("GET", "http://unix/api/v1/agents/pi:"+spinoffParent+"/spinoffs", nil), cfg, []nativeSession{parent})
+	var got struct {
+		Availability string       `json:"availability"`
+		Runs         []spinoffRow `json:"runs"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Availability != "partial" || len(got.Runs) != 2 {
+		t.Fatalf("expected partial reply with both observations, got %d %s", w.Code, w.Body)
+	}
+	if kept, unknown := got.Runs[0], got.Runs[1]; kept.ID != older.ID || !kept.Preserved || kept.Branch != branch || kept.State != "failed" || unknown.ID != recent.ID || unknown.Preserved || unknown.State != "unknown" {
+		t.Fatalf("details crossed run boundaries: %s", w.Body)
+	}
+}
+
 func TestSpinoffUnavailableTaskfleet(t *testing.T) {
 	home := t.TempDir()
 	binary := filepath.Join(home, ".local", "bin", "taskfleet")

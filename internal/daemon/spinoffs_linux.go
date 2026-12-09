@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/transport"
@@ -326,6 +327,16 @@ func showSpinoff(ctx context.Context, home, runID string, parent nativeSession) 
 	}
 	return detail.Data, ok && belongsSpinoff(detail.Data, parent)
 }
+
+type spinoffDetail struct {
+	run nativeSpinoff
+	ok  bool
+}
+
+func spinoffFromList(r nativeSpinoff) bool {
+	return r.Status == "pending" || r.Status == "running"
+}
+
 func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Config, sessions []nativeSession) bool {
 	path := req.URL.EscapedPath()
 	if !strings.HasPrefix(path, "/api/v1/agents/") || !strings.HasSuffix(path, "/spinoffs") {
@@ -378,19 +389,21 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 		// The creator and transcript fields were released together. Never portray an
 		// older binary's un-attributable inventory as proof that no children exist.
 		sort.Slice(runs, func(i, j int) bool { return runs[i].CreatedAt > runs[j].CreatedAt })
-		for _, r := range runs {
+		const rowLimit = 20
+		var nextDetail *spinoffDetail
+		for i, r := range runs {
 			if r.Nodes == nil {
 				availability = "partial"
 			}
 			if !belongsSpinoff(r, *parent) || runID != "" && r.ID != runID {
 				continue
 			}
-			if len(rows) >= 20 {
+			if len(rows) >= rowLimit {
 				availability = "partial"
 				break
 			}
 			row := spinoffRow{ID: r.ID, Title: prefixBytes(r.Title, 200), CreatedAt: nativeTimestamp(r.CreatedAt), State: "unknown", Harness: workerHarness(r.Harness), AwaitingInput: r.AwaitingInput, OtherRepo: otherRepository(r.SourceRepo, parent.cwd), Resident: residentRow(r)}
-			if runID == "" && (r.Status == "pending" || r.Status == "running") {
+			if runID == "" && spinoffFromList(r) {
 				row.State, row.AwaitingInput = liveWorkerState(home, cfg.UID, r, now)
 				row.ParentAsk = parentAskRow(r, row.State)
 				row.SourceBranch = prefixBytes(r.SourceBranch, 200)
@@ -400,7 +413,40 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 			}
 			// List is inventory, not landing proof: only show carries the
 			// verified landed flag and retained report/preserved work.
-			if detail, shown := showSpinoff(ctx, cfg.Home, r.ID, *parent); shown {
+			var observed spinoffDetail
+			if nextDetail != nil {
+				observed, nextDetail = *nextDetail, nil
+			} else {
+				// The next scoped detail is independent. Overlap one read,
+				// but only when both rows fit even if both are retained.
+				// Commit results in inventory order under the same deadline.
+				var next sync.WaitGroup
+				if runID == "" && len(rows)+1 < rowLimit && i+1 < len(runs) && ctx.Err() == nil {
+					r := runs[i+1]
+					if belongsSpinoff(r, *parent) && !spinoffFromList(r) {
+						nextDetail = &spinoffDetail{}
+						next.Go(func() { nextDetail.run, nextDetail.ok = showSpinoff(ctx, cfg.Home, r.ID, *parent) })
+					}
+				}
+				observed.run, observed.ok = showSpinoff(ctx, cfg.Home, r.ID, *parent)
+				next.Wait()
+			}
+			if detail, shown := observed.run, observed.ok; shown {
+				kept, branch, worktree := preservedWork(detail)
+				handledFailure := failedWorkGone(detail)
+				if runID == "" && !kept && !handledFailure {
+					if !detail.Landed && (detail.Status == "done" || detail.Status == "cancelled") {
+						// Report verified absence without building a history row.
+						if observedWorkGone(detail.Preserved) {
+							discardedRunIDs = append(discardedRunIDs, row.ID)
+						} else {
+							availability = "partial"
+						}
+					} else if detail.Status == "failed" && !detail.Landed {
+						availability = "partial"
+					}
+					continue
+				}
 				row.State, row.AwaitingInput = liveWorkerState(home, cfg.UID, detail, now)
 				row.ParentAsk = parentAskRow(detail, row.State)
 				row.Resident = residentRow(detail)
@@ -414,22 +460,10 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 				if s := detail.Status; s == "done" || s == "failed" || s == "cancelled" {
 					row.EndedAt = nativeTimestamp(detail.Manifest.UpdatedAt)
 				}
-				kept, branch, worktree := preservedWork(detail)
 				row.Preserved = kept
 				row.Branch = prefixBytes(branch, 300)
 				row.Worktree = prefixBytes(worktree, 1024)
-				unmerged := !detail.Landed && (detail.Status == "done" || detail.Status == "cancelled")
-				handledFailure := failedWorkGone(detail)
-				if runID == "" && unmerged && !kept {
-					// Like handled failures, report verified absence explicitly.
-					// These runs leave the list rather than becoming history rows.
-					if observedWorkGone(detail.Preserved) {
-						discardedRunIDs = append(discardedRunIDs, row.ID)
-					} else {
-						availability = "partial"
-					}
-					continue
-				}
+				// Keep handled failures explicit even in a partial read.
 				if handledFailure {
 					row.State, row.AwaitingInput = "failed", false
 					row.ParentAsk = nil
@@ -441,7 +475,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 				}
 				if runID == "" && !row.Preserved {
 					// Bound history separately from working and retained rows.
-					if handledFailure && len(handledFailures) < 20 {
+					if handledFailure && len(handledFailures) < rowLimit {
 						handledFailures = append(handledFailures, row)
 					}
 					continue
