@@ -1574,6 +1574,27 @@ export default function (pi) {
     else if (shared) setTurn({ ...turn, by: keptBy() }, { steer: true });
   });
   pi.on('agent_settled', () => { queuedInputs.length = 0; startPending = false; });
+  // Keep the guidance separate from turn mode: the owner's turns are also
+  // shared while a participant is joined, and a past guest is not enough.
+  pi.on('before_agent_start', event => {
+    if (!membersRecord) return;
+    const id = conversationKey();
+    let withParticipants = event.message?.customType === participantMessageType;
+    if (!withParticipants && id) {
+      try {
+        const raw = readFileSync(membersRecord, 'utf8');
+        if (raw.length <= (1 << 20)) {
+          const record = JSON.parse(raw);
+          const members = record?.conversations?.[id]?.members;
+          withParticipants = record?.schema_version === 1 && Array.isArray(members) && members.some(m => m?.state === 'joined');
+        }
+      } catch {} // No current membership to go by.
+    }
+    if (withParticipants && event.systemPromptOptions?.sections) {
+      event.systemPromptOptions.sections.open_habitat_shared_reply =
+        'Keep replies to a few sentences. Do not recap what people already said. Give details, lists or long output only when asked. Do not reply to messages meant for someone else.';
+    }
+  });
   // The run's mode, from the message that starts it (ADR 0038 section 4).
   pi.on('before_agent_start', event => {
     if (event?.messageType === 'user') {

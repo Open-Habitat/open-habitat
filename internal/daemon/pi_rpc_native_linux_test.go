@@ -114,10 +114,13 @@ func TestPiRPCNativeSyntheticProvider(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	assertContext := func() {
+	assertContext := func(wantShared bool) {
 		t.Helper()
 		select {
 		case system := <-providerContexts:
+			if got := strings.Contains(system, "<open_habitat_shared_reply>"); got != wantShared {
+				t.Fatalf("shared reply guidance present: %t, want %t", got, wantShared)
+			}
 			// CLI entry points are an agent-facing discovery contract, not UI
 			// wording. Check them independently of hostContext so removing the
 			// notice cue still fails even when the rest of the guide arrives.
@@ -160,7 +163,11 @@ func TestPiRPCNativeSyntheticProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ws.Close()
-	prefix := []string{cli, "--provider", "openai", "--model", "initial", "--thinking", "off"}
+	companion, err := filepath.Abs("process-extension.mjs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefix := []string{cli, "--provider", "openai", "--model", "initial", "--thinking", "off", "--extension", companion}
 	p, err := launchPiRPCCommand(nativeNodePath(t), prefix, home, cwd, []string{"PATH=/usr/bin:/bin"}, owner, ws, "ws_example123")
 	if err != nil {
 		t.Fatal(err)
@@ -187,22 +194,25 @@ func TestPiRPCNativeSyntheticProvider(t *testing.T) {
 	if err != nil || !accepted {
 		t.Fatalf("Pi prompt: %v %v", accepted, err)
 	}
-	settled := false
-	until := time.After(15 * time.Second)
-	for !settled {
-		select {
-		case event, ok := <-p.events:
-			if !ok {
-				t.Fatal("Pi exited before agent_settled")
+	waitSettled := func(p *piRPC) {
+		t.Helper()
+		until := time.After(15 * time.Second)
+		for {
+			select {
+			case event, ok := <-p.events:
+				if !ok {
+					t.Fatal("Pi exited before agent_settled")
+				}
+				if strings.Contains(string(event), `"type":"agent_settled"`) {
+					return
+				}
+			case <-until:
+				t.Fatal("Pi did not settle")
 			}
-			if strings.Contains(string(event), `"type":"agent_settled"`) {
-				settled = true
-			}
-		case <-until:
-			t.Fatal("Pi did not settle")
 		}
 	}
-	assertContext()
+	waitSettled(p)
+	assertContext(false)
 	if p.overflow.Load() {
 		t.Fatal("Pi events overflowed")
 	}
@@ -258,15 +268,33 @@ func TestPiRPCNativeSyntheticProvider(t *testing.T) {
 	// Continuation after daemon restart goes through the same additive native
 	// context path; an old history must not lose the current release's guide.
 	p.close()
-	resumed, err := launchPiRPCSession(nativeNodePath(t), []string{cli, "--provider", "openai", "--model", "fake", "--thinking", "off"}, home, cwd, []string{"PATH=/usr/bin:/bin"}, owner, ws, sessions[0].path, "ws_example123")
+	resumed, err := launchPiRPCSession(nativeNodePath(t), []string{cli, "--provider", "openai", "--model", "fake", "--thinking", "off", "--extension", companion}, home, cwd, []string{"PATH=/usr/bin:/bin"}, owner, ws, sessions[0].path, "ws_example123")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer resumed.close()
-	if ok, err := resumed.request("prompt", "Continue", 15*time.Second); err != nil || !ok {
-		t.Fatalf("native continuation: %v %v", ok, err)
+	// Membership changes on a running Pi, including on owner-authored turns.
+	// An invitation alone is not participation; removing the last guest must
+	// remove the section even though Pi has already sent it to the provider.
+	path := filepath.Join(home, ".local", "state", "open-habitat", membershipFile)
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
 	}
-	assertContext()
+	for i, state := range []string{stateInvited, stateJoined, ""} {
+		members := "[]"
+		if state != "" {
+			members = fmt.Sprintf(`[{"subject":"github:1001","role":"participant","state":%q}]`, state)
+		}
+		data := fmt.Sprintf(`{"schema_version":1,"conversations":{"pi:%s":{"members":%s}}}`, id, members)
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if ok, err := resumed.request("prompt", fmt.Sprintf("Continue %d", i), 15*time.Second); err != nil || !ok {
+			t.Fatalf("native continuation: %v %v", ok, err)
+		}
+		waitSettled(resumed)
+		assertContext(state == stateJoined)
+	}
 }
 
 func TestPiRPCNativeState(t *testing.T) {
