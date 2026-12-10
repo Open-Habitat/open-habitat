@@ -306,3 +306,40 @@ test("three archives in a row all leave at once; the notice follows the newest a
   await expect(rows[1]).toBeHidden();
   await expect(notice(page)).toHaveCount(0);
 });
+
+test("a Palauta whose reply is lost leaves the notice saying it checks, and the notice goes once the host's state is read", async ({
+  page,
+}) => {
+  const rows = await openRail(page);
+  await press(page, rows[0]);
+  await expect(rows[0]).toBeHidden();
+  await expect(notice(page).getByTestId("restore-notice")).toBeEnabled();
+  // The host restores; the reply never reaches the page.
+  await page.route("**/api/v1/workspaces", async (route) => {
+    if (route.request().postDataJSON()?.action !== "conversation_archive")
+      return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  // The snapshot reads that would settle it wait until released.
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let reads = 0;
+  await page.route("**/api/v1/snapshot", async (route) => {
+    reads++;
+    await gate;
+    await route.fallback();
+  });
+  await notice(page).getByTestId("restore-notice").click();
+  await expect.poll(() => reads).toBeGreaterThan(0);
+  // Not confirmed, so the notice stays, and does not claim another tab did it.
+  await expect(notice(page)).toBeVisible();
+  await expect(detail(page)).toHaveCount(1);
+  release();
+  await expect(notice(page)).toHaveCount(0);
+  // The row waits for the host's own word about the restore.
+  await expect(rows[0]).toBeVisible();
+  await expect(page.getByTestId("archive-error")).toHaveCount(0);
+});

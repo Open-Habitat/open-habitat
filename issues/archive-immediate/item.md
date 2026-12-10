@@ -3,7 +3,7 @@ created: 2026-12-10
 updated: 2026-12-10
 type: improvement
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: maintainer
 source_ref: chat:2026-12-10/archive-heti

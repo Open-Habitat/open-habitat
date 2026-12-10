@@ -457,6 +457,9 @@ export function App() {
   const editorSaveId = useRef(0);
   const [archiveNotice, setArchiveNotice] = useState<{
     id: string;
+    /** Which archive this notice is for: a conversation archived again has
+     * a newer one, and an undo of the older must leave it alone. */
+    seq: number;
     title: string;
     route: string;
     scopeRoute: string;
@@ -468,10 +471,10 @@ export function App() {
     reading?: boolean;
     /** Palauta was pressed and the host has not yet said it is done. */
     restoring?: boolean;
+    /** Palauta was pressed at least once. */
+    undone?: boolean;
   }>();
-  // The conversation archived last: its notice is the one an undo returns
-  // the person from, whatever has happened to the notice since.
-  const lastArchived = useRef<string>(undefined);
+  const noticeSeq = useRef(0);
   const archiveText = useText(archiveNoticeText);
   // An undo offer travels with the person into the next view's top bar until
   // it expires; a refusal belongs to the view it was raised in, and leaving
@@ -1970,6 +1973,8 @@ export function App() {
       return false;
     const writeCSRF = csrf;
     const generation = identityGeneration.current;
+    // A restore ends the notices of archives before it, not one made after.
+    const noticeAsOf = noticeSeq.current;
     // Archiving cancels the conversation's pending wakes without asking: the
     // snapshot already names them, so the notice says so at once, and its
     // Palauta brings them back.
@@ -1985,10 +1990,10 @@ export function App() {
       // the conversation's helpers are is read in parallel and reported in
       // the notice, which then waits for × instead of its clock.
       onLeave?.();
-      lastArchived.current = agent.agent_id;
       const wakeDetail = wakesArchiveDetail(wakes);
       setArchiveNotice({
         id: agent.agent_id,
+        seq: ++noticeSeq.current,
         title: agentTitle(agent.title),
         route: fromRoute,
         scopeRoute,
@@ -1999,6 +2004,7 @@ export function App() {
         archiveFocusPending.current = agent.workspace_id;
         navigate(`/workspaces/${agent.workspace_id}`);
       }
+      const seq = noticeSeq.current;
       void readArchiveHelpers(
         agent.agent_id,
         (agent.spinoffs_working ?? 0) + (agent.spinoffs_idle ?? 0) > 0,
@@ -2014,7 +2020,7 @@ export function App() {
             .filter(Boolean)
             .join(factSeparator()) || undefined;
         setArchiveNotice((notice) =>
-          notice?.id === agent.agent_id && !notice.problem
+          notice?.id === agent.agent_id && notice.seq === seq && !notice.problem
             ? { ...notice, reading: false, detail }
             : notice,
         );
@@ -2043,7 +2049,9 @@ export function App() {
         onConfirmed?.();
         if (!archived)
           setArchiveNotice((notice) =>
-            notice?.id === agent.agent_id ? undefined : notice,
+            notice?.id === agent.agent_id && notice.seq <= noticeAsOf
+              ? undefined
+              : notice,
           );
         dispatch(
           hostChanged({
@@ -2085,6 +2093,10 @@ export function App() {
         (notice?.id === agent.agent_id && !notice.problem)
           ? {
               id: agent.agent_id,
+              seq:
+                notice?.id === agent.agent_id
+                  ? notice.seq
+                  : ++noticeSeq.current,
               title: agentTitle(agent.title),
               route: fromRoute,
               scopeRoute: view,
@@ -3040,6 +3052,15 @@ export function App() {
     !archiveNotice.restoring &&
     !archiveWrite &&
     archivedAgent?.archive === "active";
+  // The person's own restore settled by a later read (its reply was lost):
+  // nothing is left to say.
+  const undoneSeq = archiveNotice?.undone ? archiveNotice.seq : undefined;
+  useEffect(() => {
+    if (undoneSeq !== undefined && restoredElsewhere)
+      setArchiveNotice((notice) =>
+        notice?.seq === undoneSeq ? undefined : notice,
+      );
+  }, [undoneSeq, restoredElsewhere]);
   const archiveFeedback =
     archiveNotice &&
     (!archiveNotice.problem ||
@@ -3087,35 +3108,42 @@ export function App() {
             ? undefined
             : () => {
                 const id = archiveNotice.id;
+                const seq = archiveNotice.seq;
                 const route = archiveNotice.route;
                 const agent = snapshot?.agents.find((a) => a.agent_id === id);
                 if (!agent) return;
+                const from = currentView();
                 setArchiveNotice((notice) =>
-                  notice?.id === id ? { ...notice, restoring: true } : notice,
+                  notice?.id === id && notice.seq === seq
+                    ? { ...notice, restoring: true, undone: true }
+                    : notice,
                 );
-                // The notice's undo brings the scheduled wakes back too.
+                // The notice's undo brings the scheduled wakes back too. Only
+                // the host's confirmation ends the notice and takes the
+                // person back; a refusal has replaced the notice with its
+                // reason, and a lost reply leaves it saying it checks.
+                let confirmed = false;
                 void changeArchive(
                   agent,
                   false,
                   "conversation",
-                  undefined,
+                  () => {
+                    confirmed = true;
+                  },
                   true,
-                ).then((restored) => {
-                  if (!restored) {
-                    // A refusal has replaced the notice with its reason.
+                ).then(() => {
+                  if (!confirmed) {
                     setArchiveNotice((notice) =>
-                      notice?.id === id && !notice.problem
+                      notice?.id === id && notice.seq === seq && !notice.problem
                         ? { ...notice, restoring: false }
                         : notice,
                     );
                     return;
                   }
-                  // Only the notice that was undone: a newer archive's own
-                  // notice has taken its place by now.
-                  setArchiveNotice((notice) =>
-                    notice?.id === id ? undefined : notice,
-                  );
-                  if (lastArchived.current === id) navigate(route);
+                  // Not back to where an archive began once the person has
+                  // moved on, nor after a newer archive of anything.
+                  if (noticeSeq.current === seq && currentView() === from)
+                    navigate(route);
                 });
               }
         }
