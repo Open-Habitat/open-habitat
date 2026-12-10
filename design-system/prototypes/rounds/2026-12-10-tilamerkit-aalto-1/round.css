@@ -1,0 +1,159 @@
+/* Review chrome: the page scrolls normally; no production app shell is
+   mounted, so production's html/body lock does not apply. */
+html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); height: auto; overflow: visible; }
+.ra-review { padding-bottom: 96px; font: 13px/1.45 var(--ah-font, system-ui); }
+.ra-bar {
+  position: sticky; top: 0; z-index: 50; display: grid; gap: 6px;
+  padding: 8px 16px 10px; background: var(--ah-surface); border-bottom: 1px solid var(--ah-line);
+}
+.ra-title { font-weight: 600; font-size: 15px; }
+.ra-intro { margin: 0; max-width: 1080px; }
+.ra-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.ra-bar label { white-space: nowrap; }
+.ra-bar select { font: inherit; }
+.ra-events { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ra-event {
+  font: inherit; padding: 2px 10px; cursor: pointer; color: var(--ah-ink); background: var(--ah-surface);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md);
+}
+.ra-event[aria-pressed="true"] { background: var(--ah-ink); color: var(--ah-bg); border-color: var(--ah-ink); }
+.ra-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-muted); font-size: 12.5px; max-width: 1180px; }
+.ra-lines li[data-current] { color: var(--ah-ink); }
+.ra-lines strong { font-weight: 600; margin-right: 4px; }
+.ra-toast {
+  position: fixed; z-index: 200; left: 50%; bottom: 72px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+.proto-picker-item { white-space: nowrap; }
+@media (max-width: 600px) {
+  .ra-bar { position: static; padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; }
+  .ra-intro, .ra-lines { display: none; }
+}
+
+/* ---------- Try it and the scales ---------- */
+.sm-try, .sm-scale { margin: 16px 16px 0; padding: 12px 14px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-surface); }
+.sm-try h2, .sm-scale h2 { margin: 0 0 8px; font: 400 13px/1.45 var(--ah-font); color: var(--ah-ink-2); max-width: 1100px; }
+.sm-try h2, .sm-scale h2 strong { font-weight: 600; color: var(--ah-ink); }
+.sm-scale[data-current] { border-color: var(--ah-ink-2); }
+.sm-try-controls { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+.sm-try-controls > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sm-try-controls output { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.sm-step { min-width: 28px; padding: 0 6px; }
+.sm-try-marks { display: flex; flex-wrap: wrap; gap: 12px 36px; margin-top: 10px; }
+.sm-try-marks figure { margin: 0; display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 16px; }
+.sm-try-marks figcaption { grid-column: 1 / -1; font-weight: 600; }
+.sm-grids { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: flex-start; }
+.sm-grids figure { margin: 0; max-width: 100%; overflow-x: auto; }
+.sm-grids figcaption { font-size: 11.5px; color: var(--ah-muted); margin-bottom: 2px; }
+.sm-grid { border-collapse: collapse; }
+.sm-grid th { font: 600 11px/1.2 var(--ah-font); color: var(--ah-muted); text-align: center; padding: 2px 3px; font-variant-numeric: tabular-nums; }
+.sm-grid .sm-rowhead { text-align: left; font-weight: 400; white-space: nowrap; padding-right: 8px; }
+.sm-grid td { padding: 4px 5px; text-align: center; line-height: 0; }
+.sm-grid[data-size="60"] td { padding: 8px 10px; }
+.sm-grid[data-v="3"][data-size="20"] td { padding: 5px 6px; }
+.sm-grid tbody[data-first], .sm-grid tbody + tbody tr:first-child > * { border-top: 1px solid var(--ah-line); }
+.sm-grid .sm-turnhead { vertical-align: middle; font-weight: 500; color: var(--ah-ink-2); }
+.sm-grid .sm-prochead { font-weight: 400; color: var(--ah-muted); padding-right: 6px; text-align: right; }
+.sm-none { color: var(--ah-muted); font-size: 11px; line-height: 1; }
+.sm-rec { font-style: normal; font-weight: 600; font-size: 11px; margin: 0 6px 0 2px; padding: 0 6px; border-radius: var(--ah-r-pill); background: var(--ah-accent); color: var(--ah-on-accent); }
+.sm-current { margin: 20px 16px 0; color: var(--ah-ink-2); }
+@media (max-width: 600px) {
+  .sm-try, .sm-scale { margin: 10px 10px 0; padding: 10px; }
+  .sm-grid td { padding: 4px 3px; }
+  .sm-grid th { padding: 2px 1px; }
+}
+
+/* ---------- Columns ---------- */
+.sm-cols { display: flex; flex-wrap: wrap; gap: 20px 24px; padding: 8px 16px 16px; align-items: flex-start; }
+.sm-fig { margin: 0; display: grid; gap: 6px; flex: none; }
+.sm-fig figcaption { font: 600 13px/1.3 var(--ah-font); color: var(--ah-ink-2); }
+.sm-fig-wide { width: var(--ah-rail-width); }
+.sm-fig-narrow { width: 64px; }
+.sm-fig-narrow figcaption { font-size: 11px; }
+.sm-fig-phone { width: 390px; }
+.sm-rail { position: relative; height: auto; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); overflow: hidden; }
+.sm-rail .ah-rail-content { display: block; overflow: visible; height: auto; padding-bottom: 8px; }
+.sm-narrow .ah-rail-content { display: flex; flex-direction: column; align-items: center; padding: 8px 0; }
+.sm-wslist ul { list-style: none; margin: 0; padding: 0; }
+@media (max-width: 600px) {
+  .sm-cols { padding: 10px; }
+  .sm-fig-phone, .sm-fig-wide { width: 100%; }
+  /* A phone has no wide or narrow rail: the drawer is the rail. */
+  .sm-fig-narrow { display: none; }
+  .sm-fig-phone { order: -1; }
+}
+.sm-phone { border: 1px solid var(--ah-line); border-radius: 18px; overflow: hidden; background: var(--ah-bg); }
+.sm-toolbar { display: flex; align-items: center; gap: var(--ah-s2); height: var(--ah-touch); padding-inline: var(--ah-s3); border-bottom: 1px solid var(--ah-line); }
+.sm-toolbar-title { font-weight: 600; }
+.sm-toolbar .ah-navigation-open { min-width: 40px; min-height: 40px; justify-content: center; }
+.sm-toolbar .ah-navigation-open > svg { width: 20px; height: 20px; }
+.sm-phone .sm-rail { border: 0; border-radius: 0; }
+.sm-phone-rail .ah-nav-link { min-height: 40px; }
+
+/* ---------- The layer over production's mark ---------- */
+.sm-slot { display: contents; }
+.sm-host { position: relative; display: inline-block; vertical-align: middle; line-height: 0; --sm-rim: var(--ah-surface); }
+.sm-host > .oh-mark { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ah-rail { --sm-rim: var(--ah-rail); }
+.ah-row-mark-hit:has(.sm-layer, .sm-disc) { position: relative; }
+.ah-row-mark-hit .sm-layer { position: absolute; left: 6px; top: 50%; width: 20px; height: 20px; translate: 0 -50%; pointer-events: none; }
+a.ah-now-dot .sm-layer { position: absolute; inset: 0; width: 40px; height: 40px; pointer-events: none; }
+/* With workers the resident steps back as production's does with dots. */
+.sm-host[data-sm-subs] .oh-mark:not(.sm-layer) .oh-dot,
+li[data-sm-subs] .ah-row-mark .oh-dot { r: 2px; }
+/* Bold title: something unread for you. */
+li[data-sm-unseen] .ah-nav-label { font-weight: 600; }
+
+/* Kiertolaiset: a worker keeps its own colour whatever the mark's. Working
+   is the accent; waiting for you is the turn yellow rimmed in the
+   background, so it parts from a yellow ring. */
+.sm-layer .sm-sub[data-state="working"] { fill: var(--ah-accent); }
+.sm-layer .sm-sub[data-state="waiting"] { fill: var(--ah-turn); stroke: var(--sm-rim); stroke-width: 0.7; paint-order: stroke; }
+
+.sm-spin { animation: sm-spin var(--sm-dur, 16s) linear infinite; transform-origin: 0 0; }
+.sm-spin[data-rev] { animation-direction: reverse; }
+@keyframes sm-spin { to { transform: rotate(360deg); } }
+/* The merged workers: a wave in the working accent, as the dots were. */
+.sm-wave { fill: none; stroke: var(--ah-accent); stroke-width: 1.1; stroke-linejoin: round; stroke-linecap: round; }
+.sm-layer[data-variant="ring"] .sm-wave { stroke-width: 0.8; }
+
+/* Processes: the house's foundation; each bar ticks in turn, as work
+   runs. Running work is the accent, as the workers are. */
+.sm-bar { fill: var(--ah-accent); animation: sm-tick 1.8s ease-in-out infinite; }
+@keyframes sm-tick { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+/* Worker odottaa sinua: the worker is at the door, not the agent, so the
+   resident neither knocks nor comes to the door (round A). */
+[data-sm-turn="worker"] .oh-mark:not(.sm-layer) .oh-dot {
+  animation: none !important;
+  transform: none !important;
+}
+
+/* The Merkki disc on the lower right corner. */
+.sm-disc {
+  display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--ah-turn); color: var(--ah-bg); box-shadow: 0 0 0 1.5px var(--sm-rim, var(--ah-rail));
+}
+.sm-disc svg { width: 9px; height: 9px; stroke-width: 2.4; }
+.sm-host .sm-disc {
+  position: absolute; z-index: 2; left: calc(var(--sm-s) * 0.55); bottom: calc(var(--sm-s) * -0.2);
+  width: calc(var(--sm-s) * 0.7); height: calc(var(--sm-s) * 0.7);
+}
+.sm-host .sm-disc svg { width: calc(var(--sm-s) * 0.45); height: calc(var(--sm-s) * 0.45); }
+.ah-row-mark-hit .sm-disc { position: absolute; z-index: 2; left: 17px; bottom: -4px; }
+.ah-now-dot .sm-disc { position: absolute; z-index: 2; right: -1px; bottom: -1px; width: 16px; height: 16px; }
+.ah-now-dot .sm-disc svg { width: 10px; height: 10px; }
+
+/* 3 Ulospäin reaches past the ring; give the row's mark room on the left. */
+.sm-rail[data-v="3"] .ah-row-mark { margin-inline-start: 9px; }
+.sm-rail[data-v="3"] .ah-row-mark-hit .sm-layer { left: 9px; }
+.sm-rail[data-v="3"] .ah-row-mark-hit .sm-disc { left: 20px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-layer *, .sm-bar {
+    /* production's reduced-motion rule is matched by the layer too; this
+       keeps the round's own groups still as well. */
+    animation: none !important;
+  }
+}

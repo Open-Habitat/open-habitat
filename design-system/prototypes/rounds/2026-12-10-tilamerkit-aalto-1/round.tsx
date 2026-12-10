@@ -1,0 +1,702 @@
+import React, { Fragment, type ReactNode, useId, useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+
+export const title = "Tilamerkit: Kiertolaiset kasvavat kiertäväksi aalloksi";
+export const check = {
+  ready: '[data-testid="scale-1"]',
+  clicks: [
+    ['[data-testid="st-new"]', '[data-testid="sub-plus"]', '[data-testid="proc-plus"]', '[data-testid="rail-wide"] li[data-testid="agent-item-kaannos"] a'],
+    ['[data-testid="st-worker"]', '[data-testid="idle-plus"]', '[data-testid="st-key"]', '[data-testid="rail-phone"] li[data-testid="agent-item-arkisto"] a'],
+    ['[data-testid="st-read"]', '[data-testid="proc-plus"]', '[data-testid="st-key"]', '[data-testid="rail-wide"] li[data-testid="agent-item-lupa"] a'],
+  ],
+};
+import { MemoryRouter } from "react-router";
+import pickerSource from "../../lib/picker.js?raw";
+import "../../lib/picker.css";
+import { initialTheme } from "../../lib/view-theme.js";
+import "../../../../design-system/styles.css";
+import "../../../../web/src/app.css";
+import { ControlButton } from "../../../../web/src/components/ControlElements";
+import { HabitatMark, type MarkState, type SubMarkState } from "../../../../web/src/components/HabitatMark";
+import { Icon } from "../../../../web/src/components/Icon";
+import { agentMark, subMarks } from "../../../../web/src/components/markState";
+import { type AgentNavModel, NowSections, WorkspaceNavRow } from "../../../../web/src/components/Navigation";
+import { QuietSection } from "../../../../web/src/components/QuietSection";
+import { StatusBellProvider } from "../../../../web/src/components/StatusBell";
+import { setPersonalLanguage } from "../../../../web/src/i18n";
+import "../../../../web/src/components/components.css";
+import { T } from "./text";
+import "./round.css";
+
+// Status marks (proto-status-marks), the orbiting wave round. Base: round A
+// direction 1 Kiertolaiset, production's orbiting dots in their own colours
+// (working = accent, waiting for you = turn yellow rimmed). Past seven the
+// dots merge into one wave orbiting the mark, and more is only ever added:
+// the wavelength grows (12), a second wave appears (16), its wavelength
+// grows (24), a third appears (32). The directions differ in where a new
+// wave goes:
+// 1 Punos: on the same orbit, braided with the others.
+// 2 Sisäkkäin: its own orbit inside the ring, counter-rotating.
+// 3 Ulospäin: outside the ring, an arc over the top that never reaches the
+//   key's corner or the process bars.
+// Processes are round D's recommendation: bars under the mark, one each
+// (at most six). The Merkki key disc sits on the lower right. Production's
+// mark (state colour, resident, door) stays as it is; the round draws its
+// layer over it and portals it into production rows. No iframes, no
+// network. Everything is synthetic.
+setPersonalLanguage("fi");
+
+const params = new URLSearchParams(location.search);
+const REAL_NOW = Date.now();
+const theme = initialTheme(["light", "dark"]) as "light" | "dark";
+let toastSink: (m: string) => void = () => {};
+
+type V = 1 | 2 | 3;
+type Load = { working: number; idle: number; procs: number };
+/** The row's turn: the agent works, or one of the three yellow states, or
+ * it asks permission (the key disc). */
+type Turn = "working" | "new" | "worker" | "read" | "key";
+const TURNS: Turn[] = ["working", "new", "worker", "read", "key"];
+
+// ---------- Geometry (production viewBox -12..12) ----------
+
+function wavePath(R: number, amp: number, crests: number, phase = 0): string {
+  const n = Math.max(120, crests * 16);
+  let d = "";
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * 2 * Math.PI;
+    const r = R + amp * Math.sin(crests * a + phase);
+    d += `${i ? "L" : "M"}${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+  }
+  return `${d}Z`;
+}
+
+/** The additive grammar, the same in every direction: one wave per
+ * doubling from eight (8, 16, 32), and the newest wave's wavelength grows
+ * at the upper half of its step (12, 24, 48). Older waves are always long. */
+function waveSteps(n: number): { long: boolean }[] {
+  if (n < 8) return [];
+  const count = n >= 32 ? 3 : n >= 16 ? 2 : 1;
+  const newestLong = n >= 12 * 2 ** (count - 1);
+  return Array.from({ length: count }, (_, i) => ({ long: i < count - 1 || newestLong }));
+}
+
+type WaveGeo = { R: number; amp: [number, number]; dur: number; rev?: boolean; outside?: boolean };
+
+/** Where each wave runs, per direction; amp is [short, long]. */
+function geometry(v: V, narrow: boolean): WaveGeo[] {
+  if (v === 1) {
+    const R = narrow ? 7.1 : 5.6;
+    const a: [number, number] = narrow ? [0.45, 0.75] : [0.7, 1.2];
+    return [
+      { R, amp: a, dur: 16 },
+      { R, amp: a, dur: 11 },
+      { R, amp: a, dur: 7.5 },
+    ];
+  }
+  if (v === 2) {
+    return narrow
+      ? [
+          { R: 7.0, amp: [0.4, 0.6], dur: 16 },
+          { R: 8.0, amp: [0.25, 0.35], dur: 20, rev: true },
+          { R: 5.9, amp: [0.25, 0.35], dur: 24 },
+        ]
+      : [
+          { R: 5.4, amp: [0.6, 1.0], dur: 16 },
+          { R: 7.3, amp: [0.35, 0.55], dur: 20, rev: true },
+          { R: 3.6, amp: [0.35, 0.55], dur: 24 },
+        ];
+  }
+  return narrow
+    ? [
+        { R: 7.1, amp: [0.45, 0.75], dur: 16 },
+        { R: 12.3, amp: [0.35, 0.6], dur: 24, outside: true },
+        { R: 13.9, amp: [0.35, 0.6], dur: 30, rev: true, outside: true },
+      ]
+    : [
+        { R: 5.6, amp: [0.7, 1.2], dur: 16 },
+        { R: 12.6, amp: [0.45, 0.75], dur: 24, outside: true },
+        { R: 14.6, amp: [0.45, 0.75], dur: 30, rev: true, outside: true },
+      ];
+}
+
+/** Crests on a wave: eight short ones at the dots' orbit (the eight dots
+ * that merged), four long ones. Scaled by the square root of the radius:
+ * a constant wavelength would put eighteen crests on the outer orbit,
+ * which reads as fuzz at 20 px. */
+const crestsOf = (R: number, long: boolean, ref: number) => Math.max(3, Math.round((long ? 4 : 8) * Math.sqrt(R / ref)));
+
+/** An arc over the top, from lower left round to the right; the lower
+ * right (key disc) and the bottom (process bars) stay free. */
+function sectorPath(r = 20, from = 125, to = 370): string {
+  const p = (deg: number) => `${(r * Math.cos((deg * Math.PI) / 180)).toFixed(2)} ${(r * Math.sin((deg * Math.PI) / 180)).toFixed(2)}`;
+  return `M0 0L${p(from)}A${r} ${r} 0 1 1 ${p(to)}Z`;
+}
+
+function Dots({ subs, R, k }: { subs: SubMarkState[]; R: number; k: number }) {
+  const n = subs.length;
+  const r = (n <= 3 ? 1.3 : n <= 5 ? 1.15 : 1.0) * k;
+  return (
+    <g className="sm-spin" style={{ "--sm-dur": "16s" } as React.CSSProperties}>
+      {subs.map((s, i) => {
+        // Evenly spaced, half a step past the door: in the yellow states the
+        // resident stands at the door, and production's first dot (towards
+        // the door) hides under it in a still frame.
+        const a = -Math.PI / 4 + Math.PI / n + (i * 2 * Math.PI) / n;
+        return <circle key={i} className="oh-sub sm-sub" data-state={s} r={s === "waiting" ? Math.max(r, 1.25 * k) : r} cx={(R * Math.cos(a)).toFixed(2)} cy={(R * Math.sin(a)).toFixed(2)} />;
+      })}
+    </g>
+  );
+}
+
+/** Workers that wait for the person ride the first wave as yellow dots (at
+ * most three), so "a worker waits for you" survives any count. */
+function Riders({ idle, R, k }: { idle: number; R: number; k: number }) {
+  const n = Math.min(3, idle);
+  if (!n) return null;
+  return (
+    <g className="sm-spin" style={{ "--sm-dur": "16s" } as React.CSSProperties}>
+      {Array.from({ length: n }, (_, i) => {
+        const a = Math.PI / 12 + (i * 2 * Math.PI) / 3;
+        return <circle key={i} className="oh-sub sm-sub" data-state="waiting" r={1.3 * k} cx={(R * Math.cos(a)).toFixed(2)} cy={(R * Math.sin(a)).toFixed(2)} />;
+      })}
+    </g>
+  );
+}
+
+/** Processes: bars under the ring like a house's foundation, one each, at
+ * most six (round D's recommendation). With the key disc they move left so
+ * the disc covers none. */
+function Bars({ procs, narrow, disc }: { procs: number; narrow: boolean; disc: boolean }) {
+  const m = Math.min(6, procs);
+  if (!m) return null;
+  const w = narrow ? 2 : 2.4;
+  const gap = narrow ? 0.9 : 1;
+  const total = m * w + (m - 1) * gap;
+  const x0 = disc ? Math.min(-total / 2, 2.6 - total) : -total / 2;
+  const y = narrow ? 10.4 : 10.9;
+  return (
+    <g className="sm-base">
+      {Array.from({ length: m }, (_, i) => (
+        <rect key={i} className="sm-bar" style={{ animationDelay: `${(-i * 0.45).toFixed(2)}s` }} x={(x0 + i * (w + gap)).toFixed(2)} y={y} width={w} height={narrow ? 0.9 : 1.1} rx={0.45} />
+      ))}
+    </g>
+  );
+}
+
+/** The round's layer over production's mark: the workers and processes. */
+function Layer({ v, load, state, narrow = false, disc = false }: { v: V; load: Load; state: MarkState; narrow?: boolean; disc?: boolean }) {
+  const clip = `smc${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const subs = subMarks({ working: load.working, idle: load.idle });
+  const n = subs.length;
+  const k = narrow ? 0.8 : 1;
+  const geo = geometry(v, narrow);
+  const R1 = geo[0].R;
+  const parts: ReactNode[] = [];
+  let clipped = false;
+  if (n > 0 && n <= 7) parts.push(<Dots key="dots" subs={subs} R={narrow ? 7.1 : 5.6} k={k} />);
+  const steps = waveSteps(n);
+  steps.forEach((s, i) => {
+    const g = geo[i];
+    const crests = crestsOf(g.R, s.long, narrow ? 7.1 : 5.6);
+    // A braid: each new wave on the same orbit starts half a crest on.
+    const phase = v === 1 ? (i * Math.PI) / 2 : 0;
+    const wave = (
+      <g className="sm-spin" data-rev={g.rev ? "" : undefined} style={{ "--sm-dur": `${g.dur}s` } as React.CSSProperties}>
+        <path className="sm-wave" data-long={s.long ? "" : undefined} d={wavePath(g.R, g.amp[s.long ? 1 : 0], crests, phase)} />
+      </g>
+    );
+    if (g.outside) {
+      clipped = true;
+      parts.push(
+        <g key={`w${i}`} clipPath={`url(#${clip})`}>
+          {wave}
+        </g>,
+      );
+    } else parts.push(<Fragment key={`w${i}`}>{wave}</Fragment>);
+  });
+  if (steps.length) parts.push(<Riders key="riders" idle={load.idle} R={R1} k={k} />);
+  parts.push(<Bars key="bars" procs={load.procs} narrow={narrow} disc={disc} />);
+  if (!n && !load.procs) return null;
+  return (
+    <svg className="oh-mark sm-layer" data-state={state} data-variant={narrow ? "ring" : undefined} viewBox="-12 -12 24 24" aria-hidden="true" focusable="false">
+      {clipped ? (
+        <defs>
+          <clipPath id={clip}>
+            <path d={sectorPath()} />
+          </clipPath>
+        </defs>
+      ) : null}
+      {parts}
+    </svg>
+  );
+}
+
+// ---------- Turn states ----------
+
+/** The production mark state of a row: round A's rule that a worker
+ * waiting for you wins over running workers. */
+function turnState(turn: Turn, load: Load): MarkState {
+  return agentMark({
+    activity: turn === "working" || turn === "key" ? "working" : "waiting",
+    attentionLabel: turn === "new" ? "Uusi vastaus" : undefined,
+    question: turn === "key",
+    turnMark: turn === "read" ? "read" : undefined,
+    spinoffWorking: turn !== "worker" && load.working > 0,
+    spinoffIdle: turn === "worker",
+  });
+}
+
+/** The Merkki disc on the mark's lower right corner. */
+function KeyDisc() {
+  return (
+    <span className="sm-disc" aria-hidden="true">
+      <Icon name="key" />
+    </span>
+  );
+}
+
+/** One mark as the strip draws it: production's mark plus the layer. */
+function Cell({ v, load, turn, size = 20 }: { v: V; load: Load; turn: Turn; size?: number }) {
+  const state = turnState(turn, load);
+  return (
+    <span className="sm-host" style={{ width: size, height: size, "--sm-s": `${size}px` } as React.CSSProperties} data-sm-subs={load.working + load.idle > 0 ? "" : undefined} data-sm-turn={turn}>
+      <HabitatMark state={state} size={size} />
+      <Layer v={v} load={load} state={state} disc={turn === "key"} />
+      {turn === "key" ? <KeyDisc /> : null}
+    </span>
+  );
+}
+
+/** A strip cell's load: all workers work, except on "Worker odottaa
+ * sinua", where one of them waits for you (none to show at zero). */
+function stripLoad(turn: Turn, c: number, procs: number): Load | null {
+  if (turn === "worker") return c ? { working: c - 1, idle: 1, procs } : null;
+  return { working: c, idle: 0, procs };
+}
+
+// ---------- The strip ----------
+
+const COUNTS = [0, 1, 2, 3, 5, 7, 8, 12, 16, 24, 32];
+const PROCS = [0, 2];
+
+function Scale({ v, focus, current, recommended }: { v: V; focus: Turn; current: boolean; recommended: boolean }) {
+  const head = (size: number) => (
+    <thead>
+      <tr>
+        <th scope="col" className="sm-rowhead" colSpan={2}>
+          {size === 20 ? T.countHead : ""}
+        </th>
+        {COUNTS.map((c) => (
+          <th key={c} scope="col">
+            {c}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+  const row = (turn: Turn, p: number, size: number, first: boolean) => (
+    <tr key={`${turn}-${p}`} data-first={first || undefined}>
+      {first ? (
+        <th scope="rowgroup" rowSpan={2} className="sm-rowhead sm-turnhead">
+          {T.states[turn]}
+        </th>
+      ) : null}
+      <th scope="row" className="sm-prochead" title={p ? `${p} prosessia` : "ei prosesseja"}>
+        {p}
+      </th>
+      {COUNTS.map((c) => {
+        const load = stripLoad(turn, c, p);
+        return <td key={c}>{load ? <Cell v={v} load={load} turn={turn} size={size} /> : <span className="sm-none">{T.noCell}</span>}</td>;
+      })}
+    </tr>
+  );
+  return (
+    <section className="sm-scale" data-testid={`scale-${v}`} data-current={current || undefined}>
+      <h2>
+        <strong>{T.names[v - 1]}</strong>
+        {recommended ? <em className="sm-rec">{T.recommended}</em> : null} {T.lines[v - 1]}
+      </h2>
+      <div className="sm-grids">
+        <figure>
+          <figcaption>{T.scaleHead}</figcaption>
+          <table className="sm-grid" data-size={20} data-v={v}>
+            {head(20)}
+            {TURNS.map((t) => (
+              <tbody key={t}>{PROCS.map((p, i) => row(t, p, 20, i === 0))}</tbody>
+            ))}
+          </table>
+        </figure>
+        <figure className="sm-zoom">
+          <figcaption>{T.zoomHead(T.states[focus])}</figcaption>
+          <table className="sm-grid" data-size={60} data-v={v}>
+            {head(60)}
+            <tbody>{PROCS.map((p, i) => row(focus, p, 60, i === 0))}</tbody>
+          </table>
+        </figure>
+      </div>
+    </section>
+  );
+}
+
+function Try({ load, setLoad, turn }: { load: Load; setLoad: (f: (l: Load) => Load) => void; turn: Turn }) {
+  const step = (id: string, label: string, f: (l: Load) => Load) => (
+    <button type="button" className="ra-event sm-step" data-testid={id} aria-label={label} onClick={() => setLoad(f)}>
+      {id.endsWith("plus") ? "+" : "−"}
+    </button>
+  );
+  const clamp = (x: number, hi: number) => Math.max(0, Math.min(hi, x));
+  return (
+    <section className="sm-try" data-testid="try">
+      <h2>
+        <strong>{T.tryHead}</strong> · {T.states[turn]}
+      </h2>
+      <div className="sm-try-controls">
+        <span>
+          {T.workers} {step("sub-minus", T.minus, (l) => ({ ...l, working: clamp(l.working - (l.working > 16 ? 4 : 1), 60) }))}
+          <output data-testid="sub-count">{load.working + load.idle}</output>
+          {step("sub-plus", T.plus, (l) => ({ ...l, working: clamp(l.working + (l.working >= 16 ? 4 : 1), 60) }))}
+        </span>
+        <span>
+          {T.waitingWorkers} {step("idle-minus", T.minus, (l) => ({ ...l, idle: clamp(l.idle - 1, 4) }))}
+          <output>{load.idle}</output>
+          {step("idle-plus", T.plus, (l) => ({ ...l, idle: clamp(l.idle + 1, 4) }))}
+        </span>
+        <span>
+          {T.processes} {step("proc-minus", T.minus, (l) => ({ ...l, procs: clamp(l.procs - 1, 8) }))}
+          <output data-testid="proc-count">{load.procs}</output>
+          {step("proc-plus", T.plus, (l) => ({ ...l, procs: clamp(l.procs + 1, 8) }))}
+        </span>
+      </div>
+      <div className="sm-try-marks">
+        {([1, 2, 3] as V[]).map((v) => (
+          <figure key={v}>
+            <Cell v={v} load={load} turn={turn} size={20} />
+            <Cell v={v} load={load} turn={turn} size={60} />
+            <figcaption>{T.names[v - 1]}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ---------- Rails: a heavy evening ----------
+
+type Section = "yours" | "running" | "quiet";
+type Row = { id: string; title: string; ws: string; section: Section; ago: number; said: string; turn: Turn; act?: "working" | "waiting" | "waiting_background"; load: Load; unseen?: boolean };
+const WS = { sivu: "kotisivu", arkisto: "arkisto", palvelin: "kotipalvelin" };
+const wsOf = (id: string) => ({ [WS.sivu]: "Kotisivu", [WS.arkisto]: "Arkisto", [WS.palvelin]: "Kotipalvelin" })[id] ?? id;
+const L = (working: number, idle = 0, procs = 0): Load => ({ working, idle, procs });
+
+const BASE_ROWS: Row[] = [
+  { id: "lupa", title: "Varmuuskopioiden siivous", ws: WS.palvelin, section: "yours", ago: 1, said: "Kysyy lupaa työkalulle", turn: "key", load: L(16, 0, 1), unseen: true },
+  { id: "tarkistus", title: "Käännösten tarkistus", ws: WS.sivu, section: "yours", ago: 2, said: "Worker pysähtyi · odottaa sinua", turn: "worker", load: L(3, 1), unseen: true },
+  { id: "pakkaus", title: "Kuvien pakkaus", ws: WS.arkisto, section: "yours", ago: 4, said: "Uusi vastaus", turn: "new", load: L(12, 0, 2), unseen: true },
+  { id: "haku", title: "Sivuston haku", ws: WS.sivu, section: "yours", ago: 30, said: "Luettu · odottaa vastaustasi", turn: "read", load: L(5) },
+  { id: "kaannos", title: "Sivuston käännökset 24 kielelle", ws: WS.sivu, section: "running", ago: 1, said: "Työskentelee", turn: "working", act: "working", load: L(24) },
+  { id: "galleria", title: "Kuvagallerian koko", ws: WS.sivu, section: "running", ago: 2, said: "Työskentelee", turn: "working", act: "working", load: L(0, 0, 2) },
+  { id: "testit", title: "Testikattavuus", ws: WS.palvelin, section: "running", ago: 3, said: "Odottaa taustatyötä", turn: "working", act: "waiting_background", load: L(8, 0, 3) },
+  { id: "arkisto", title: "Arkiston indeksointi", ws: WS.arkisto, section: "running", ago: 5, said: "Worker työskentelee", turn: "working", act: "waiting", load: L(32, 0, 1) },
+  { id: "ohjeet", title: "Käyttöohjeiden päivitys", ws: WS.sivu, section: "running", ago: 6, said: "Worker työskentelee", turn: "working", act: "waiting", load: L(7) },
+  { id: "ajurit", title: "Tulostimen ajurit", ws: WS.palvelin, section: "running", ago: 8, said: "Odottaa taustatyötä", turn: "working", act: "waiting_background", load: L(0, 0, 1) },
+  { id: "kehitys", title: "Kehityspalvelin", ws: WS.sivu, section: "quiet", ago: 40, said: "Odottaa", turn: "working", act: "waiting", load: L(0, 0, 1) },
+  { id: "levy", title: "Levytilan seuranta", ws: WS.palvelin, section: "quiet", ago: 90, said: "Odottaa", turn: "working", act: "waiting", load: L(0) },
+];
+
+function rowState(r: Row): MarkState {
+  if (r.turn !== "working") return turnState(r.turn, r.load);
+  return agentMark({ activity: r.act, spinoffWorking: r.load.working > 0, spinoffIdle: !r.load.working && r.load.idle > 0 });
+}
+
+function model(r: Row, sel: string): AgentNavModel {
+  const extra = T.said(r.load.working + r.load.idle, r.load.idle, r.load.procs);
+  const yellow = r.turn !== "working";
+  return {
+    agentId: r.id,
+    href: `/c/${r.id}`,
+    title: r.title,
+    workspaceId: r.ws,
+    workspaceName: wsOf(r.ws),
+    changedAt: REAL_NOW - r.ago * 60_000,
+    activity: yellow ? (r.turn === "key" ? "working" : "waiting") : (r.act ?? "waiting"),
+    attentionLabel: r.turn === "new" ? r.said : undefined,
+    question: r.turn === "key",
+    turnMark: r.turn === "read" ? "read" : undefined,
+    // A worker waiting for you keeps the row the person's turn (round A).
+    spinoffWorking: r.turn === "worker" ? false : r.load.working > 0,
+    spinoffIdle: r.turn === "worker" || (!r.load.working && r.load.idle > 0),
+    // The round draws the workers and processes itself: production's dots,
+    // drifting door and service dot stay off.
+    spinoffCounts: undefined,
+    backgroundRunning: false,
+    activityLabel: r.said,
+    controlLabel: "",
+    detail: [wsOf(r.ws), r.said, extra].filter(Boolean).join(" · "),
+    selected: sel === r.id,
+  };
+}
+
+type Part = { cls: string; parent: string; node: ReactNode };
+type DecorItem = { key: string; li: string; attrs: Record<string, string>; parts: Part[] };
+
+/** Portals the round's layer into production rows and sets their data
+ * attributes. A row that changes section remounts, so the slots are found
+ * again after every change under the root. */
+function Decor({ root, items }: { root: React.RefObject<HTMLElement | null>; items: DecorItem[] }) {
+  const [slots, setSlots] = useState<Record<string, HTMLElement>>({});
+  const sig = JSON.stringify(items.map((i) => [i.key, i.li, i.attrs, i.parts.map((p) => [p.cls, p.parent])]));
+  React.useEffect(() => {
+    const wanted = JSON.parse(sig) as [string, string, Record<string, string>, [string, string][]][];
+    const sync = () => {
+      const next: Record<string, HTMLElement> = {};
+      for (const el of root.current?.querySelectorAll<HTMLElement>("[data-sm]") ?? []) {
+        for (const k of Object.keys(el.dataset)) if (k.startsWith("sm")) delete el.dataset[k];
+      }
+      for (const el of root.current?.querySelectorAll<HTMLElement>(".sm-slot") ?? []) {
+        if (!wanted.some(([key, , , parts]) => parts.some(([cls]) => el.dataset.slot === `${key}:${cls}`))) el.remove();
+      }
+      for (const [key, li, attrs, parts] of wanted) {
+        const host = root.current?.querySelector<HTMLElement>(li);
+        if (!host) continue;
+        host.dataset.sm = "";
+        for (const [k, val] of Object.entries(attrs)) host.dataset[k] = val;
+        for (const [cls, parent] of parts) {
+          const p = parent ? host.querySelector<HTMLElement>(parent) : host;
+          if (!p) continue;
+          let el = p.querySelector<HTMLElement>(`:scope > .sm-slot[data-slot="${key}:${cls}"]`);
+          if (!el) {
+            el = document.createElement("span");
+            el.className = `sm-slot ${cls}`;
+            el.dataset.slot = `${key}:${cls}`;
+            p.append(el);
+          }
+          next[`${key}:${cls}`] = el;
+        }
+      }
+      setSlots((old) => (Object.keys(old).length === Object.keys(next).length && Object.entries(next).every(([k, val]) => old[k] === val) ? old : next));
+    };
+    sync();
+    let frame = 0;
+    const o = new MutationObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(sync);
+    });
+    if (root.current) o.observe(root.current, { childList: true, subtree: true });
+    return () => {
+      o.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [root, sig]);
+  return (
+    <>
+      {items.map((it) => (
+        <Fragment key={it.key}>{it.parts.map((p) => (slots[`${it.key}:${p.cls}`] ? <Fragment key={p.cls}>{createPortal(p.node, slots[`${it.key}:${p.cls}`])}</Fragment> : null))}</Fragment>
+      ))}
+    </>
+  );
+}
+
+function Rail({ v, rows, sel, setSel, narrow = false, phone = false, workspaces = false, testId }: { v: V; rows: Row[]; sel: string; setSel: (id: string) => void; narrow?: boolean; phone?: boolean; workspaces?: boolean; testId: string }) {
+  const root = useRef<HTMLDivElement>(null);
+  const by = (sec: Section) =>
+    rows
+      .filter((r) => r.section === sec)
+      .sort((a, b) => a.ago - b.ago)
+      .map((r) => model(r, sel));
+  const ws = [...new Set(rows.map((r) => r.ws))].sort();
+  const decor: DecorItem[] = rows.map((r) => {
+    const state = rowState(r);
+    const parent = narrow ? "a.ah-now-dot" : ".ah-row-mark-hit";
+    const attrs: Record<string, string> = { smV: String(v) };
+    if (r.load.working + r.load.idle > 0) attrs.smSubs = "";
+    if (r.turn === "worker") attrs.smTurn = "worker";
+    if (r.unseen) attrs.smUnseen = "";
+    const parts: Part[] = [{ cls: "sm-over", parent, node: <Layer v={v} load={r.load} state={state} narrow={narrow} disc={r.turn === "key"} /> }];
+    if (r.turn === "key") parts.push({ cls: "sm-corner", parent, node: <KeyDisc /> });
+    return { key: r.id, li: `li[data-testid="agent-item-${r.id}"]`, attrs, parts };
+  });
+  return (
+    <div
+      ref={root}
+      className={`ah-rail sm-rail${narrow ? " ah-rail-collapsed sm-narrow" : ""}${phone ? " sm-phone-rail" : ""}`}
+      data-testid={testId}
+      data-v={v}
+      onClickCapture={(e) => {
+        const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[href]");
+        if (!a) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const href = a.getAttribute("href") ?? "";
+        if (href.startsWith("/c/")) {
+          const id = href.slice(3);
+          setSel(id);
+          const r = rows.find((x) => x.id === id);
+          if (r) toastSink(T.selected([r.title, r.said, T.said(r.load.working + r.load.idle, r.load.idle, r.load.procs)].filter(Boolean).join(" · ")));
+        } else toastSink(T.notHere);
+      }}
+    >
+      <div className="ah-rail-content sm-scroll">
+        <NowSections yours={by("yours")} running={by("running")} collapsed={narrow} quiet={narrow ? undefined : <QuietSection rows={by("quiet")} choice={{ workspace: null, sort: "newest" }} />} />
+        {workspaces && !narrow ? (
+          <section className="ah-rail-workspaces sm-wslist" aria-label="Työtilat">
+            <h2 className="ah-rail-section-head">Työtilat</h2>
+            <ul>
+              {ws.map((w) => {
+                const yoursN = rows.filter((r) => r.ws === w && r.section === "yours").length;
+                const runningN = rows.filter((r) => r.ws === w && r.section === "running").length;
+                return (
+                  <WorkspaceNavRow
+                    key={w}
+                    name={wsOf(w)}
+                    href={`/w/${w}`}
+                    hint={yoursN ? { kind: "attention", count: yoursN, text: `${yoursN} odottaa sinua` } : runningN ? { kind: "working", text: `${runningN} työskentelee` } : undefined}
+                    summary={[yoursN ? `${yoursN} odottaa sinua` : "", runningN ? `${runningN} työskentelee` : ""].filter(Boolean).join(" · ")}
+                  />
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+      </div>
+      <Decor root={root} items={decor} />
+    </div>
+  );
+}
+
+function Phone({ v, sel, setSel }: { v: V; sel: string; setSel: (id: string) => void }) {
+  const total = BASE_ROWS.filter((r) => r.section === "yours").length;
+  return (
+    <div className="sm-phone" data-testid="phone">
+      <div className="sm-toolbar">
+        <ControlButton size="row" variant="quiet" className="ah-navigation-open" aria-label={T.badgeSaid(total)} data-testid="phone-menu">
+          <Icon name="menu" />
+          <span className="ah-navigation-badge" aria-hidden="true">
+            {total}
+          </span>
+        </ControlButton>
+        <span className="sm-toolbar-title">{T.phoneTitle}</span>
+      </div>
+      <Rail v={v} rows={BASE_ROWS} sel={sel} setSel={setSel} phone testId="rail-phone" />
+    </div>
+  );
+}
+
+// ---------- The review page ----------
+
+/** The recommended direction; result.md gives the reasons. */
+const RECOMMENDED: V = 3;
+
+function Stage({ v }: { v: V }) {
+  const [focus, setFocus] = useState<Turn>("working");
+  const [load, setLoad] = useState<Load>({ working: 7, idle: 0, procs: 2 });
+  const [sel, setSel] = useState("");
+  const [message, setMessage] = useState("");
+  toastSink = setMessage;
+  React.useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(""), 3000);
+    return () => clearTimeout(t);
+  }, [message]);
+  const relaunch = (value: string) => {
+    const p = new URLSearchParams(location.search);
+    p.set("theme", value);
+    p.set("v", String(v));
+    location.search = p.toString();
+  };
+  return (
+    <MemoryRouter>
+      <StatusBellProvider items={[]}>
+        <div className="ra-review" data-v={v}>
+          <header className="ra-bar">
+            <strong className="ra-title">{T.title}</strong>
+            <p className="ra-intro">{T.intro}</p>
+            <ol className="ra-lines" data-testid="direction-lines">
+              {T.lines.map((l, i) => (
+                <li key={l} data-current={i + 1 === v || undefined}>
+                  <strong>{T.names[i]}</strong>
+                  {i + 1 === RECOMMENDED ? <em className="sm-rec">{T.recommended}</em> : null} {l}
+                </li>
+              ))}
+            </ol>
+            <div className="ra-controls">
+              <label>
+                {T.theme}{" "}
+                <select data-testid="rq-theme" value={theme} onChange={(e) => relaunch(e.target.value)}>
+                  <option value="light">{T.themes.light}</option>
+                  <option value="dark">{T.themes.dark}</option>
+                </select>
+              </label>
+              <span className="ra-events" role="group" aria-label={T.focusHead}>
+                <span>{T.focusHead}</span>
+                {TURNS.map((s) => (
+                  <button key={s} type="button" className="ra-event" data-testid={`st-${s}`} aria-pressed={focus === s} onClick={() => setFocus(s)}>
+                    {T.states[s]}
+                  </button>
+                ))}
+              </span>
+            </div>
+          </header>
+          {([1, 2, 3] as V[]).map((x) => (
+            <Scale key={x} v={x} focus={focus} current={x === v} recommended={x === RECOMMENDED} />
+          ))}
+          <Try load={load} setLoad={setLoad} turn={focus} />
+          <p className="sm-current">
+            {T.current} <strong>{T.names[v - 1]}</strong>
+          </p>
+          <div className="sm-cols">
+            <figure className="sm-fig sm-fig-wide">
+              <figcaption>{T.colWide}</figcaption>
+              <Rail v={v} rows={BASE_ROWS} sel={sel} setSel={setSel} workspaces testId="rail-wide" />
+            </figure>
+            <figure className="sm-fig sm-fig-narrow">
+              <figcaption>{T.colNarrow}</figcaption>
+              <Rail v={v} rows={BASE_ROWS} sel={sel} setSel={setSel} narrow testId="rail-narrow" />
+            </figure>
+            <figure className="sm-fig sm-fig-phone">
+              <figcaption>{T.colPhone}</figcaption>
+              <Phone v={v} sel={sel} setSel={setSel} />
+            </figure>
+          </div>
+          {message ? (
+            <p className="ra-toast" role="status">
+              {message}
+            </p>
+          ) : null}
+        </div>
+      </StatusBellProvider>
+    </MemoryRouter>
+  );
+}
+
+// ---------- No host: the page makes no requests ----------
+
+window.fetch = async () => new Response("", { status: 404 });
+
+document.documentElement.dataset.theme = theme;
+document.documentElement.lang = "fi";
+const root = createRoot(document.getElementById("root")!);
+const stageSink = {
+  set innerHTML(view: ReactNode) {
+    flushSync(() => root.render(view === "" ? null : view));
+  },
+};
+const variants = T.names.map((_, i) => () => <Stage key={i} v={(i + 1) as V} />);
+const picker = document.createElement("nav");
+picker.className = "proto-picker";
+picker.setAttribute("aria-label", "Prototype variants");
+picker.innerHTML = '<span class="proto-picker-highlight" aria-hidden="true"></span>';
+const startAt = Math.max(0, Math.min(T.names.length - 1, Number(params.get("v") ?? 1) - 1 || 0));
+T.names.forEach((n, i) => {
+  const button = document.createElement("button");
+  button.className = "proto-picker-item";
+  button.textContent = n;
+  if (i === startAt) {
+    button.setAttribute("data-active", "");
+    button.setAttribute("aria-current", "true");
+  }
+  picker.append(button);
+});
+document.body.append(picker);
+new Function("stage", "variants", pickerSource)(stageSink, variants);

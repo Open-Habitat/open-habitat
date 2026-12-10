@@ -1,3 +1,131 @@
+# Kierros Aalto: Kiertolaiset kasvavat kiertäväksi aalloksi (10.12.)
+
+## Lyhyesti Jarille
+
+Pohja on valitsemasi Kiertolaiset (kierros A, suunta 1): 1–7 workeria
+kiertää merkissä tuotannon pisteinä omissa väreissään, työskentelevä
+korostusvärinen ja sinua odottava keltainen. 8:sta alkaen pisteet
+sulautuvat yhdeksi merkkiä kiertäväksi aalloksi, ja määrän kasvaessa
+mitään ei poisteta, vaan lisää tulee aina päälle. Kielioppi on kaikissa
+kolmessa suunnassa sama:
+
+| Workereita | Mitä merkissä on |
+| --- | --- |
+| 1–7 | pisteet (kahdeksan pistettä = kahdeksan harjaa) |
+| 8–11 | yksi aalto, lyhyt aallonpituus (8 harjaa) |
+| 12–15 | sama aalto, aallonpituus kasvaa (4 korkeampaa harjaa) |
+| 16–23 | toinen aalto ilmestyy, lyhyt |
+| 24–31 | toisen aallonpituus kasvaa |
+| 32– | kolmas aalto ilmestyy (48:sta sen aallonpituus kasvaa) |
+
+Sinua odottavat workerit ratsastavat ensimmäisellä aallolla keltaisina
+pisteinä (enintään kolme). Prosessit ovat kierros D:n suosituksen mukaan
+viivoja merkin alla, yksi kutakin. Suunnat eroavat yhdessä asiassa:
+**mihin uusi aalto tulee.**
+
+- Lähde: `design-system/prototypes/rounds/2026-12-10-tilamerkit-aalto-1/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-10-tilamerkit-aalto-1/offline.html`
+  (`node design-system/prototypes/build-round.mjs rounds/2026-12-10-tilamerkit-aalto-1`;
+  kopio `/var/tmp/agent-keep/proto-status-marks-aalto/offline.html`).
+  Yksi tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä.
+  Tarkistettu `check-round.mjs`:llä (60 kuvaa, ei konsolivirheitä).
+- Kuvat: `/var/tmp/agent-keep/proto-status-marks-aalto/check/` (suunnat
+  vaaleana ja tummana, 1440 ja 390 px, liikkeettömänä, jokaisen
+  klikkauksen jälkeen) ja `/var/tmp/agent-keep/proto-status-marks-aalto/zoom/`
+  (nauhat ja palkit 2× tarkkuudella).
+
+Sivulla, oletusnäkymässä: yläreunassa kunkin suunnan yksi rivi
+(suositus merkittynä), sitten kaikkien kolmen **nauha** 0, 1, 2, 3, 5, 7,
+8, 12, 16, 24 ja 32 workeria. Jokaisessa nauhassa viisi tilaa
+(Työskentelee, Uusi vastaus, Worker odottaa sinua, Luettu ei vastattu,
+Kysyy lupaa avainkiekolla), kukin ilman prosesseja ja kahden prosessin
+kanssa, rivin oikeassa koossa 20 px. Yläpalkin tilapainike valitsee,
+mikä tila näkyy myös kolminkertaisena ja Kokeile-paneelissa (workerit,
+sinua odottavat ja prosessit yksi kerrallaan, kaikki kolme rinnakkain).
+Liike on tuotannon (kierto 16 s, työskentelevät pisteet hengittävät,
+odottava vilkkuu); vähennetty liike pysäyttää kaiken. Valitsin vaihtaa
+suunnan, jolla piirretään leveä palkki, kapea palkki ja puhelin (raskas
+ilta: lupa ja 16 workeria, worker odottaa 3:n työskennellessä, uusi
+vastaus 12 workerilla ja 2 prosessilla, 24 ja 32 workeria).
+
+| # | Suunta | Mihin uusi aalto tulee | Milloin se on oikea | Hinta |
+| --- | --- | --- | --- | --- |
+| 1 | Punos | Samalle radalle kuin ensimmäinen, eri tahtiin, puoli harjaa edellä; aallot punoutuvat. | Kun merkin koko ja sisäosa eivät saa muuttua lainkaan. | 20 px koossa 16, 24 ja 32 näyttävät kaikki samalta paksulta, sumealta renkaalta; portaat erottuvat vain suurennettuna ja liikkeessä. |
+| 2 | Sisäkkäin | Oma rata renkaan sisällä: 16 renkaan viereen, 32 asukkaan ympärille, vastakkain kiertäen (kuin D:n Kehät). | Kun merkki ei saa kasvaa, mutta kerrokset pitää voida laskea. | Renkaan viereinen aalto sulautuu 20 px koossa renkaaseen, ja kolme rataa täyttää sisäosan niin, että asukas ja vuoron tila jäävät pieneen tilaan. |
+| 3 | Ulospäin | Ensimmäinen aalto pysyy renkaan sisällä; 16:sta uusi aalto kiertää renkaan ulkopuolella kaarena yläkautta, 32:sta toinen sen ulkopuolella. Kaari ei ulotu avaimen kulmaan eikä prosessiviivoihin. | Kun portaiden pitää erottua oikeassa koossa ja vuoron tila halutaan pitää koskemattomana. | Merkki vie 16:sta ylöspäin enemmän tilaa (rivissä 3 px lisää vasemmalle), ja kaaren päät ovat suoria katkoja. |
+
+Suositus: **3 Ulospäin.**
+
+- Se on ainoa, jossa jokainen porras näkyy 20 px rivissä: 8 ja 12 eroavat
+  harjojen koosta renkaan sisällä, 16 ja 32 näkyvät yhtenä tai kahtena
+  ulkokaarena, ja 24 eroaa 16:sta ulkokaaren pidemmistä harjoista.
+  Punoksessa (1) ja Sisäkkäin (2) yli 16 sulautuu tiheäksi kuvioksi.
+- Merkin sisäosa pysyy sellaisena kuin Kiertolaisissa: yksi rata, ja
+  vuoron tila (väri, asukas ovella, ontto luettu) jää näkyviin myös
+  32:lla. Tämä on se, mikä kierros A:ssa oli tärkeintä kolmelle
+  keltaiselle tilalle.
+- Lisäys on näkyvästi additiivinen: uusi aalto ilmestyy, vanhat eivät
+  muutu. Ja koska ulkokaari jättää alareunan ja oikean alakulman tyhjiksi,
+  prosessiviivat ja avainkiekko eivät kilpaile sen kanssa.
+
+## Mitä näkymä olettaa hostilta
+
+- Workerit: ei mitään uutta (`spinoffs_working`, `spinoffs_idle`).
+- Prosessien määrä riville, kuten kierros D: saadaan laskemalla samoista
+  listoista, joista rivimalli jo tietää palvelut; snapshotiin ei tarvita
+  uutta kenttää.
+
+## Kysymykset Jarille
+
+1. Ulospäin (3), vai pitääkö merkin pysyä nykyisen kokoisena (1 tai 2)?
+   Suositus on 3.
+2. Tulkitsin "aallonpituus kasvaa" kirjaimellisesti: harjat pitenevät ja
+   korkenevat (8 lyhyttä → 4 pitkää). Toinen tulkinta olisi, että aalto
+   on aluksi lyhyt pätkä radalla ja pitenee, kunnes se kiertää koko
+   radan (8 = puoli rataa, 16 = koko rata). Kumpaa tarkoitit?
+3. Riittääkö kolmas aalto 32:lle, vai pitääkö 64:n näyttää vielä
+   neljäs? Kielioppi jatkuu, mutta suunnassa 3 neljäs kaari veisi
+   rivissä jo selvästi tilaa.
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Portaat ovat tuplauksia: 8, 16, 32 tuovat uuden aallon, 12, 24, 48
+  pidentävät uusimman aallonpituuden.** Vaihtoehto: D:n portaat sellaisinaan
+  tai jatkuva muutos. Syy: pyysit lisäävää kielioppia, jossa uusi tulee
+  päälle; tuplaus antaa kertaluokan ja puoliväli sen tarkennuksen.
+- **Aalto on korostusvärinen**, kuten työskentelevät pisteet, myös
+  keltaisessa merkissä. Syy: Kiertolaisten sääntö (worker omassa
+  värissään), ja keltainen aalto keltaisessa merkissä näyttäisi sinua
+  odottavalta.
+- **Prosessiviivat ovat korostusvärisiä** (D:ssä merkin värisiä).
+  Vaihtoehto: merkin väri. Syy: keltaisessa tilassa keltaiset viivat
+  näyttivät osalta vuoron merkkiä; käynnissä oleva työ on korostusväriä.
+- **Avainkiekon kanssa prosessiviivat siirtyvät vasemmalle**, jotta
+  kiekko ei peitä niitä (kuusi viivaa ulottuisi kiekon alle).
+- **Ensimmäinen piste on puoli askelta oven ohi**, ei ovea kohti kuten
+  tuotannossa. Syy: keltaisissa tiloissa asukas on ovella, ja tuotannon
+  ensimmäinen piste jäi liikkeettömänä sen alle.
+- **Ulkokaaren harjat harvenevat säteen neliöjuuren mukaan**, ei säteen.
+  Syy: vakio aallonpituus antoi ulkokaarelle 18 harjaa, mikä näytti
+  20 px koossa nukalta.
+- **Worker odottaa sinua: asukas pysyy kotona ja rivi on sinun vuorosi,
+  vaikka muut workerit työskentelevät** (kierros A:n päätökset
+  sellaisinaan). Nauhassa yksi workereista odottaa, muut työskentelevät;
+  nollan sarakkeessa ei ole mitään näytettävää.
+- **Työtilarivi ei näytä workereita eikä prosesseja** (kierros A:n
+  päätös), joten kierros D:n kysymys 3 jää sen mukaiseksi.
+- **Erillinen prosessipiste rivin lopussa ja oven ajelehtiminen
+  prosessien takia ovat poissa** (kierros D:n suunnan 2 päätökset).
+
+## Seuraava kierros
+
+Ehdotus: **vedos.** Kun suunta ja kysymys 2 on päätetty, merkki on valmis
+jäädytettäväksi `drafts/`-vedokseksi yhdessä kierros C:n toisen oven
+kanssa: yksi sivu, jossa kaikki tilat, 0–32 workeria, prosessit ja
+moninpeli samassa merkissä. Sen jälkeen toteutus (`HabitatMark`-kerros,
+`markState`-portaat ja rivimallin prosessiluku).
+
 # Kierros D (ja B): paljon workereita ja prosesseja merkissä (10.12.)
 
 ## Lyhyesti Jarille
