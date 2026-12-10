@@ -63,7 +63,6 @@ try {
       models.push(...bridgeRuntime.getModels('claude-bridge').filter(m => m.input?.includes('text')));
     }
     models = models.slice(0, 200);
-    if (!models.length) throw Error('auth');
   } catch (error) { reportStorage(error); catalogStatus = 'unavailable'; }
   const levels = m => getSupportedThinkingLevels(m).filter(level => ['off','minimal','low','medium','high','xhigh','max'].includes(level));
   const settings = SettingsManager.create(process.env.HOME, join(process.env.HOME, '.pi', 'agent'), { projectTrusted: false });

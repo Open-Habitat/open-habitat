@@ -613,7 +613,7 @@ function BrowserConversationContent({
   const workspaceModel = !id
     ? preferences.workspaceModels[workspace.workspace_id]
     : undefined;
-  const workspaceModelLabel = useText(workspaceModelText).source;
+  const modelText = useText(workspaceModelText);
   const selectedModel =
     (emptyConversation && modelChoice
       ? `${modelChoice.provider ?? "openai-codex"}/${modelChoice.model}`
@@ -2665,12 +2665,18 @@ function BrowserConversationContent({
                     current={selectedModel}
                     currentThinking={selectedThinking}
                     sourceLabel={
-                      (!id
-                        ? !!workspaceModel
-                        : current?.startup_choice?.source === "workspace") &&
-                      !modelChoice
-                        ? workspaceModelLabel
-                        : undefined
+                      modelChoice
+                        ? undefined
+                        : current?.startup_choice?.source === "goal"
+                          ? modelText.goalSource
+                          : (
+                                !id
+                                  ? !!workspaceModel
+                                  : current?.startup_choice?.source ===
+                                    "workspace"
+                              )
+                            ? modelText.source
+                            : undefined
                     }
                     onChoice={(choice) => {
                       setModelChoice(choice);
@@ -3390,6 +3396,15 @@ function BrowserConversationContent({
                   }}
                 />
               </div>
+            ) : null}
+            {current?.goal_model_unavailable ? (
+              <p
+                className="ah-history-pager"
+                data-testid="goal-model-unavailable"
+                role="status"
+              >
+                {modelText.goalUnavailable}
+              </p>
             ) : null}
             {transientNotices.map((notice) => (
               <NoticeEntry key={notice.notice_id} notice={notice} />

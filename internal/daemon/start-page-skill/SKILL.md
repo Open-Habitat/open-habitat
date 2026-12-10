@@ -135,6 +135,12 @@ Markdown. Quote YAML strings or use block scalars so punctuation stays text.
 | `name` | one line, at most 160 bytes; no outer whitespace or ASCII controls | optional: the name of the conversation the goal starts, when the title is not a good one (`Viikkoraportti` for *Kirjoita viikon raportti*) |
 | `guide` | only `none` | optional; guide fields may then be left out and are ignored if present |
 | `start` | only `immediate` | optional |
+| `model` | Pi `provider/model` ID | optional; preferred model when this goal creates a conversation from the workspace page |
+| `thinking` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, or `max` | optional; requires `model` |
+
+Use a model ID as Pi lists it. If the person cannot use that model with the
+requested thinking level, Open Habitat uses their workspace default if
+available, otherwise their personal default, and shows one notice.
 
 ```markdown
 ---
@@ -156,6 +162,8 @@ goals:
     guide: none
     start: immediate
     name: Projektin kartta
+    model: openai-codex/gpt-6-astra
+    thinking: low
     prompt: Näytä projektin tärkeimmät osat ja ehdota yhtä pientä aloitustehtävää.
     skill: tutustu-projektiin
 ---

@@ -57,9 +57,51 @@ type piModelsResponse struct {
 	BackgroundModels map[string]string `json:"background_models,omitempty"`
 }
 
+// A goal is a suggestion, unlike an explicit picker choice. Skip an
+// unavailable workspace default only when already falling back from a goal.
+func resolveConversationModel(ctx context.Context, requested *piStartupChoice, workspace func() (*piStartupChoice, error), available func(context.Context, string, string, string) (bool, error)) (*piStartupChoice, bool, string) {
+	missedGoal := false
+	if requested != nil {
+		ok, err := available(ctx, requested.Provider, requested.Model, requested.Thinking)
+		if err != nil {
+			return nil, false, "native_source_unavailable"
+		}
+		if ok {
+			return requested, false, ""
+		}
+		if requested.Source != "goal" {
+			return nil, false, "invalid_request"
+		}
+		missedGoal = true
+	}
+	choice, err := workspace()
+	if err != nil {
+		return nil, missedGoal, "native_source_unavailable"
+	}
+	if choice == nil {
+		return nil, missedGoal, ""
+	}
+	ok, err := available(ctx, choice.Provider, choice.Model, choice.Thinking)
+	if err != nil {
+		return nil, missedGoal, "native_source_unavailable"
+	}
+	if !ok {
+		if missedGoal {
+			return nil, true, ""
+		}
+		return nil, false, "workspace_model_unavailable"
+	}
+	selected := *choice
+	selected.Source = "workspace"
+	return &selected, missedGoal, ""
+}
+
 // conversationModelAvailable checks the same native catalog for one-off and
 // scheduled conversations, without changing the account's default.
 func (c *ConversationController) conversationModelAvailable(ctx context.Context, provider, id, thinking string) (bool, error) {
+	if !piConversationProvider(provider) {
+		return false, nil
+	}
 	if c.fixture {
 		return true, nil
 	}
@@ -68,11 +110,19 @@ func (c *ConversationController) conversationModelAvailable(ctx context.Context,
 	}
 	device := &PiDevice{Home: c.home, Node: c.runtime.Node, Entry: c.runtime.Entry, Manifest: c.runtime.Manifest, TrustedRuntime: true}
 	catalog, err := device.catalog(ctx, "")
-	if err != nil || catalog.CatalogStatus == "unavailable" {
+	if err != nil {
 		return false, err
+	}
+	if catalog.CatalogStatus == "unavailable" {
+		return false, errors.New("native Pi catalog unavailable")
 	}
 	for _, model := range catalog.Models {
 		if model.Provider == provider && model.ID == id && (thinking == "" || slices.Contains(model.ThinkingLevels, thinking)) {
+			// The bridge registers its models even before the separate Claude
+			// subscription is connected. Catalog presence alone is not enough.
+			if provider == "claude-bridge" {
+				return (&claudeLogin{device: device}).status(ctx) == "completed", nil
+			}
 			return true, nil
 		}
 	}

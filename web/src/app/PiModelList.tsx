@@ -94,7 +94,11 @@ export function PiModelList({
     )?.thinking_levels;
   return (
     <div className="ah-pi-model-selector" data-testid="model-list-picker">
-      {sourceLabel && <p className="md-note">{sourceLabel}</p>}
+      {sourceLabel && (
+        <p data-testid="startup-model-source" className="md-note">
+          {sourceLabel}
+        </p>
+      )}
       {unavailable ? (
         <p role="alert" data-testid="model-catalog-unavailable">
           {txt.catalogUnavailable(

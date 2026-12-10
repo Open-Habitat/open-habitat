@@ -20,6 +20,11 @@
       "minLength": 1,
       "maxLength": 160
     },
+    "goal_model": {
+      "description": "Model suggested by a start-page goal. If unavailable, use the workspace default if available, otherwise Pi's personal default.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,39}/[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$"
+    },
     "thinking": {
       "enum": [
         "off",
@@ -64,12 +69,10 @@
       "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]*[^\\s\\u0000-\\u001f\\u007f])?$"
     }
   },
-  "dependentRequired": {
-    "thinking": [
-      "model"
-    ]
-  },
-  "if": { "required": ["multiplayer"] },
-  "then": { "not": { "anyOf": [{ "required": ["provider"] }, { "required": ["thinking"] }] } },
+  "allOf": [
+    { "if": { "required": ["thinking"] }, "then": { "anyOf": [{ "required": ["model"] }, { "required": ["goal_model"] }] } },
+    { "if": { "required": ["multiplayer"] }, "then": { "not": { "anyOf": [{ "required": ["provider"] }, { "required": ["thinking"] }] } } },
+    { "if": { "required": ["goal_model"] }, "then": { "not": { "anyOf": [{ "required": ["model"] }, { "required": ["provider"] }, { "required": ["multiplayer"] }, { "required": ["new_worktree"] }] } } }
+  ],
   "additionalProperties": false
 }

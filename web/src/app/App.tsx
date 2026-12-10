@@ -84,6 +84,7 @@ import {
 } from "./bundleRelease";
 import { WorkspaceArchive } from "./ConversationArchiveFlow";
 import { CloneJobs } from "./cloneJobs";
+import type { StartGoal } from "./composerReads";
 import { useConnectionNotice } from "./connectionNotice";
 import { ConversationJournal } from "./conversationJournal";
 import {
@@ -2169,6 +2170,7 @@ export function App() {
     workspaceId: string,
     choice?: Choice,
     newWorktree?: string,
+    startedGoal?: StartGoal,
   ) => {
     if (
       !csrf ||
@@ -2178,6 +2180,7 @@ export function App() {
       return false;
     if (
       !choice &&
+      !startedGoal?.model &&
       newWorktree === undefined &&
       defaultStart?.blocked &&
       !confirmedPreferences.workspaceModels[workspaceId]
@@ -2217,7 +2220,10 @@ export function App() {
       csrf,
       uncertainKey,
       current,
-      choice,
+      choice ??
+        (startedGoal?.model
+          ? { goal_model: startedGoal.model, thinking: startedGoal.thinking }
+          : undefined),
       newWorktree,
       name,
     )
@@ -2781,7 +2787,7 @@ export function App() {
           ws.facts.some(
             (f) => f.source === "filesystem" && f.state === "confirmed",
           )
-            ? startFromHome
+            ? (id, goal) => startFromHome(id, undefined, undefined, goal)
             : undefined
         }
         onNewWorktree={newWorktree(ws)}

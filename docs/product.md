@@ -230,6 +230,14 @@ workspace opens, and creating it can include starting the first agent and
 moving to the message field. A workspace's display name and its own settings
 are stored in the workspace.
 
+A repository can introduce its work on the workspace page with
+`.agents/start-page.md`. A goal that starts a conversation can suggest a Pi
+model (`model: provider/model`) and, with it, a `thinking` level. The model
+picker identifies a choice that came from the goal. If the choice is
+unavailable, the conversation uses the workspace default if available,
+otherwise the person's default, and shows one notice. Choosing a goal in an
+already-created conversation prepares its message without changing its model.
+
 Using a Git workspace requires checking that the repository and the agent's
 native Git use are ready. A missing permission or a failed preparation is
 shown with its cause so that the person can fix it. Being signed in does not

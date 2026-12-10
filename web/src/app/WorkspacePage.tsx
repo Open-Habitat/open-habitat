@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { type ComponentProps, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { ArchiveNotice } from "../components/ArchiveNotice";
 import { agentPresentation } from "../components/agentPresentation";
@@ -160,7 +160,7 @@ export function WorkspacePage({
   csrf?: string;
   /** The person whose new-conversation draft a chosen goal prepares. */
   identity?: string;
-  onNew?: (id: string) => boolean;
+  onNew?: ComponentProps<typeof WorkspaceLanding>["onNew"];
   onNewWorktree?: (id: string) => void;
   onArchive?: (id: string) => Promise<boolean>;
   archiveReason?: (conversation: HomeConversation) => string;

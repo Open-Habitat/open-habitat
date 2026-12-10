@@ -3,11 +3,12 @@ created: 2026-12-10
 updated: 2026-12-10
 type: feature
 reporter: jari
-status: open
+status: done
 priority: normal
 provenance: maintainer
 source_ref: chat:2026-12-10/start-page-model
 lane: unlaned
+closed: 2026-12-10
 ---
 
 # Start page goals can name their own default model

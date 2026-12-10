@@ -28,6 +28,8 @@ export type StartGoal = {
   /** The name of a conversation the goal starts; its title when absent. */
   name?: string;
   start?: "immediate";
+  model?: string;
+  thinking?: string;
 };
 export type StartPage =
   | { title: string; body: string; goals: StartGoal[] }

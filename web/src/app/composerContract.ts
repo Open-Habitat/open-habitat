@@ -1,11 +1,13 @@
 import common from "../../../contracts/v1/common.schema.json";
 import composerSchema from "../../../contracts/v1/composer.schema.json";
+import conversationCreateSchema from "../../../contracts/v1/pi-conversation-create.schema.json";
 import { LazyAjv } from "./lazyAjv";
 
 // The composer's host messages are checked against the published contract at
 // the boundary; nothing from the host is trusted before that.
 const ajv = new LazyAjv({ strict: false, addFormats: true });
 ajv.addSchema(common);
+ajv.addSchema(conversationCreateSchema);
 ajv.addSchema(composerSchema);
 const def = (name: string) =>
   ajv.compile({ $ref: `${composerSchema.$id}#/$defs/${name}` });

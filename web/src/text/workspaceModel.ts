@@ -6,6 +6,9 @@ export const workspaceModelText = catalog(
     personal: " · oma oletus",
     title: "Työtilan oletusmalli",
     source: "Työtilan oletus",
+    goalSource: "Aloitussivun tavoite",
+    goalUnavailable:
+      "Tavoitteen mallivalinta ei ole käytettävissä. Keskustelu aloitettiin oletusmallilla.",
     clear: "Poista työtilan valinta",
     saveFailed: "Työtilan oletusta ei voitu tallentaa.",
   },
@@ -14,6 +17,9 @@ export const workspaceModelText = catalog(
     personal: " · personal default",
     title: "Workspace default model",
     source: "Workspace default",
+    goalSource: "Start page goal",
+    goalUnavailable:
+      "The goal’s model choice is unavailable. This conversation started with a default model instead.",
     clear: "Clear workspace choice",
     saveFailed: "Could not save the workspace default.",
   },

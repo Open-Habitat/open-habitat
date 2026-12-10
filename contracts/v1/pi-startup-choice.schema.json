@@ -10,7 +10,7 @@
     "model"
   ],
   "properties": {
-    "source": {"const": "workspace", "description": "The model came from the person's workspace default."},
+    "source": {"enum": ["workspace", "goal"], "description": "The model came from the person's workspace default or the start-page goal."},
     "model": {
       "type": "string",
       "minLength": 1,

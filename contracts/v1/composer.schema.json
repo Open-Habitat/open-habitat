@@ -94,6 +94,7 @@
       "if": {"required": ["guide"]},
       "then": {"not": {"anyOf": [{"required": ["when"]}, {"required": ["what"]}, {"required": ["steps"]}]}},
       "else": {"required": ["when", "what", "steps"]},
+      "dependentRequired": {"thinking": ["model"]},
       "properties": {
         "guide": {"const": "none", "description": "No guide panel. Guide copy is omitted from the reply."},
         "title": {
@@ -114,6 +115,8 @@
           "maxLength": 2048
         },
         "start": {"enum": ["immediate"]},
+        "model": {"$ref": "pi-conversation-create.schema.json#/properties/goal_model"},
+        "thinking": {"$ref": "pi-conversation-create.schema.json#/properties/thinking"},
         "skill": {
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,121}$"

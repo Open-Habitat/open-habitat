@@ -33,7 +33,7 @@
               "provider": {"type": "string"},
               "model": {"type": "string"},
               "thinking": {"type": "string"},
-              "source": {"const": "workspace", "description": "The startup model was selected by the person's workspace default."}
+              "source": {"enum": ["workspace", "goal"], "description": "The startup model came from the workspace default or the start-page goal."}
             }
           }
         }

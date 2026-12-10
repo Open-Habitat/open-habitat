@@ -45,8 +45,12 @@ type startGoal struct {
 	Prompt string   `json:"prompt" yaml:"prompt"`
 	Skill  string   `json:"skill,omitempty" yaml:"skill,omitempty"`
 	// The name of a conversation the goal starts; the title when absent.
-	Name  string `json:"name,omitempty" yaml:"name,omitempty"`
-	Start string `json:"start,omitempty" yaml:"start,omitempty"`
+	Name         string    `json:"name,omitempty" yaml:"name,omitempty"`
+	Start        string    `json:"start,omitempty" yaml:"start,omitempty"`
+	Model        string    `json:"model,omitempty" yaml:"-"`
+	Thinking     string    `json:"thinking,omitempty" yaml:"-"`
+	ModelYAML    yaml.Node `json:"-" yaml:"model"`
+	ThinkingYAML yaml.Node `json:"-" yaml:"thinking"`
 }
 
 const WorkspaceStartPagePath = "/api/v1/workspaces/start_page"
@@ -239,6 +243,18 @@ func parseStartPageDocument(data []byte) (*startPage, *startPageProblem) {
 		}
 		if goal.Start != "" && goal.Start != "immediate" {
 			return fail("invalid_goal_fields", path+"start")
+		}
+		if node := goal.ModelYAML; node.Kind != 0 {
+			if node.Kind != yaml.ScalarNode || node.ShortTag() != "!!str" || !scheduleModel.MatchString(node.Value) {
+				return fail("invalid_goal_fields", path+"model")
+			}
+			goal.Model, goal.ModelYAML = node.Value, yaml.Node{}
+		}
+		if node := goal.ThinkingYAML; node.Kind != 0 {
+			if goal.Model == "" || node.Kind != yaml.ScalarNode || node.ShortTag() != "!!str" || node.Value == "" || !validThinking(node.Value) {
+				return fail("invalid_goal_fields", path+"thinking")
+			}
+			goal.Thinking, goal.ThinkingYAML = node.Value, yaml.Node{}
 		}
 		if goal.Name != "" && !validTitle(goal.Name) {
 			return fail("invalid_goal_fields", path+"name")

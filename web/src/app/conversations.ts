@@ -67,11 +67,12 @@ export type Session = {
   /** A new worktree agent: workspace_id is its place, this its workspace. */
   worktree_of?: string;
   state: string;
+  goal_model_unavailable?: boolean;
   startup_choice?: {
     provider?: PiProvider;
     model: string;
     thinking?: string;
-    source?: "workspace";
+    source?: "workspace" | "goal";
   } | null;
 };
 export type Status = Session & {
@@ -217,6 +218,8 @@ function session(v: unknown): v is Session & Record<string, unknown> {
     ws.test(v.workspace_id) &&
     typeof v.state === "string" &&
     states.includes(v.state) &&
+    (v.goal_model_unavailable === undefined ||
+      typeof v.goal_model_unavailable === "boolean") &&
     (v.startup_choice === undefined || validStartupChoice(v.startup_choice))
   );
 }
@@ -598,6 +601,7 @@ export async function create(
   csrf: string,
   choice?:
     | { provider?: PiProvider; model: string; thinking?: string }
+    | { goal_model: string; thinking?: string }
     | { multiplayer: true },
   newWorktree?: string,
   /** The conversation's name from the start, such as a goal's. */

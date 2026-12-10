@@ -12,6 +12,8 @@
           "Reproduce it."
         ],
         "prompt": "Investigate the failure.",
+        "model": "openai-codex/example-model",
+        "thinking": "low",
         "skill": "demo-skill"
       }
     ]

@@ -174,6 +174,7 @@ type conversation struct {
 	// Native startup/first-message settings until Pi persists its history. This is
 	// per-child, in-memory control state, never a second default or history store.
 	startupChoice                                           *piStartupChoice
+	goalModelUnavailable                                    bool // one startup notice, independent of the selected fallback
 	id, workspace, cwd                                      string
 	rpc                                                     *piRPC
 	owner                                                   *piOwnership
@@ -665,7 +666,7 @@ func (c *ConversationController) list(w http.ResponseWriter) {
 	items := make([]map[string]any, 0, len(c.sessions))
 	for _, s := range c.sessions {
 		title, _ := sessionTitle(s.inMemoryTitleInputs())
-		items = append(items, map[string]any{"agent_id": "pi:" + s.id, "workspace_id": s.workspace, "state": s.state, "startup_choice": s.startupChoice, "title": title})
+		items = append(items, map[string]any{"agent_id": "pi:" + s.id, "workspace_id": s.workspace, "state": s.state, "startup_choice": s.startupChoice, "goal_model_unavailable": s.goalModelUnavailable, "title": title})
 	}
 	c.mu.Unlock()
 	if len(items) > 0 {
@@ -699,18 +700,24 @@ func (c *ConversationController) list(w http.ResponseWriter) {
 
 func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		WorkspaceID string `json:"workspace_id"`
-		Multiplayer *bool  `json:"multiplayer"`
-		Provider    string `json:"provider"`
-		Model       string `json:"model"`
-		Thinking    string `json:"thinking"`
+		WorkspaceID string          `json:"workspace_id"`
+		Multiplayer *bool           `json:"multiplayer"`
+		Provider    string          `json:"provider"`
+		Model       string          `json:"model"`
+		GoalModel   json.RawMessage `json:"goal_model"`
+		Thinking    string          `json:"thinking"`
 		NewWorktree *struct {
 			Name string `json:"name"`
 		} `json:"new_worktree"`
 		// The conversation's name from the start, such as a start-page goal's.
 		Name string `json:"name"`
 	}
-	if decodeControl(r, &body, 1024) != nil || !idPattern.MatchString(body.WorkspaceID) || len(body.Model) > 160 || (body.Thinking != "" && (!validThinking(body.Thinking) || body.Model == "")) || body.NewWorktree != nil && !worktreeNameHint.MatchString(body.NewWorktree.Name) || body.Name != "" && !validTitle(body.Name) {
+	if decodeControl(r, &body, 1024) != nil || !idPattern.MatchString(body.WorkspaceID) || len(body.Model) > 160 || (body.Thinking != "" && (!validThinking(body.Thinking) || body.Model == "" && body.GoalModel == nil)) || body.NewWorktree != nil && !worktreeNameHint.MatchString(body.NewWorktree.Name) || body.Name != "" && !validTitle(body.Name) {
+		snapshotError(w, 400, "invalid_request")
+		return
+	}
+	var goalModel string
+	if body.GoalModel != nil && (json.Unmarshal(body.GoalModel, &goalModel) != nil || !scheduleModel.MatchString(goalModel) || body.Model != "" || body.Provider != "" || body.Multiplayer != nil || body.NewWorktree != nil) {
 		snapshotError(w, 400, "invalid_request")
 		return
 	}
@@ -749,31 +756,30 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
-	if !multiplayer && body.Model == "" {
-		choice, err := c.workspaceModel(body.WorkspaceID)
-		if err != nil {
-			snapshotError(w, 503, "native_source_unavailable")
-			return
+	goalModelUnavailable := false
+	if !multiplayer {
+		var requested *piStartupChoice
+		if goalModel != "" {
+			provider, model, _ := strings.Cut(goalModel, "/")
+			requested = &piStartupChoice{Provider: provider, Model: model, Thinking: body.Thinking, Source: "goal"}
+		} else if body.Model != "" {
+			requested = &piStartupChoice{Provider: body.Provider, Model: body.Model, Thinking: body.Thinking}
 		}
-		if choice != nil {
-			body.Provider, body.Model, body.Thinking = choice.Provider, choice.Model, choice.Thinking
-			source = "workspace"
-		}
-	}
-	// Validate against this person's native catalog without changing their default.
-	if !multiplayer && body.Model != "" {
-		available, err := c.conversationModelAvailable(r.Context(), body.Provider, body.Model, body.Thinking)
-		if err != nil {
-			snapshotError(w, 503, "native_source_unavailable")
-			return
-		}
-		if !available {
-			code := "invalid_request"
-			if source == "workspace" {
-				code = "workspace_model_unavailable"
+		choice, missedGoal, code := resolveConversationModel(r.Context(), requested, func() (*piStartupChoice, error) {
+			return c.workspaceModel(body.WorkspaceID)
+		}, c.conversationModelAvailable)
+		if code != "" {
+			status := 400
+			if code == "native_source_unavailable" {
+				status = 503
 			}
-			snapshotError(w, 400, code)
+			snapshotError(w, status, code)
 			return
+		}
+		goalModelUnavailable = missedGoal
+		body.Model = ""
+		if choice != nil {
+			body.Provider, body.Model, body.Thinking, source = choice.Provider, choice.Model, choice.Thinking, choice.Source
 		}
 	}
 	// A worktree agent's first message creates its branch and worktree from
@@ -850,7 +856,7 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 		snapshotError(w, 503, "native_source_unavailable")
 		return
 	}
-	s := &conversation{id: id, workspace: body.WorkspaceID, cwd: cwd, rpc: p, owner: owner, state: "starting", created: true, lastUsed: time.Now(), events: make([]json.RawMessage, 0, 64), commands: make(map[string]bool), pendingName: body.Name}
+	s := &conversation{id: id, workspace: body.WorkspaceID, cwd: cwd, rpc: p, owner: owner, state: "starting", created: true, lastUsed: time.Now(), events: make([]json.RawMessage, 0, 64), commands: make(map[string]bool), pendingName: body.Name, goalModelUnavailable: goalModelUnavailable}
 	if !multiplayer && body.Model != "" {
 		s.startupChoice = &piStartupChoice{Provider: body.Provider, Model: body.Model, Thinking: body.Thinking, Source: source}
 		s.launchChoice = s.startupChoice
@@ -870,7 +876,7 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 	// Reply as soon as the child exists. Pi's own start can take many seconds;
 	// messages sent meanwhile are held and delivered once it is ready.
 	go c.awaitReady(s)
-	reply := map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "workspace_id": body.WorkspaceID, "state": "starting", "startup_choice": choice}
+	reply := map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "workspace_id": body.WorkspaceID, "state": "starting", "startup_choice": choice, "goal_model_unavailable": goalModelUnavailable}
 	if worktreeOf != "" {
 		reply["worktree_of"] = worktreeOf
 	}
@@ -1744,7 +1750,7 @@ func (c *ConversationController) observe(w http.ResponseWriter, r *http.Request,
 		continuation = "unproven"
 	}
 	c.mu.Unlock()
-	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "workspace_id": s.workspace, "state": state, "run_active": runActive, "startup_choice": startupChoice, "continuation": continuation, "command_id": command, "ack": ack, "send_receipt": receipt, "turn_settled": settlement, "auth_error": authError, "pending_question": question, "event_cursor": cursor, "journal_cursor": position, "events": events, "event_loss": lost, "native_history": history, "native_revision": revision, "history_query": "/api/v1/agents/pi:" + id + "/history", "queue": map[string]any{"revision": queueRevision, "steering": queueSteering, "follow_up": queueFollowUp}, "held": held, "held_others": heldOthers, "start_problem": startProblem, "interrupted": interrupted, "interrupted_turn": interruptedTurn, "bash": bash, "recap_failure": recapFailed})
+	historyJSON(w, map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "workspace_id": s.workspace, "state": state, "run_active": runActive, "startup_choice": startupChoice, "goal_model_unavailable": s.goalModelUnavailable, "continuation": continuation, "command_id": command, "ack": ack, "send_receipt": receipt, "turn_settled": settlement, "auth_error": authError, "pending_question": question, "event_cursor": cursor, "journal_cursor": position, "events": events, "event_loss": lost, "native_history": history, "native_revision": revision, "history_query": "/api/v1/agents/pi:" + id + "/history", "queue": map[string]any{"revision": queueRevision, "steering": queueSteering, "follow_up": queueFollowUp}, "held": held, "held_others": heldOthers, "start_problem": startProblem, "interrupted": interrupted, "interrupted_turn": interruptedTurn, "bash": bash, "recap_failure": recapFailed})
 }
 
 // answerQuestion spends the native request ID before touching Pi. This uncorrelated

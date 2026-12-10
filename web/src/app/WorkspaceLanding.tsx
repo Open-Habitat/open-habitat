@@ -25,7 +25,7 @@ export function WorkspaceLanding({
 }: {
   workspaceId: string;
   identity?: string;
-  onNew?: (id: string) => boolean;
+  onNew?: (id: string, goal?: StartGoal) => boolean;
   startReason?: string;
 }) {
   const t = useText(workspaceLandingText);
@@ -56,7 +56,7 @@ export function WorkspaceLanding({
   }, [workspaceId, attempt]);
   const disabled =
     !identity || !onNew ? startReason || t.cannotStart : undefined;
-  const start = () => latest.current?.(workspaceId);
+  const start = (goal?: StartGoal) => latest.current?.(workspaceId, goal);
   return (
     <>
       <WorkspaceIntro
@@ -96,7 +96,7 @@ export function WorkspaceLanding({
               page: page.title,
               signal: controller.signal,
               allowImmediate: !explain.on,
-              onStart: () => start() === true,
+              onStart: () => start(goal) === true,
             });
           } catch {
             if (!controller.signal.aborted) setProblem(true);
