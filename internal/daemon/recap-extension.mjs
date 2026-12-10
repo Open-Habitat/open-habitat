@@ -143,9 +143,10 @@ export default function (pi) {
         if (automatic && !settings.automatic) return report(ctx, 'fenced');
         const branch = ctx.sessionManager.getBranch();
         const before = recapBranch(branch, !automatic);
-        const anchor = e => e.type === 'message' ? recapMessage(e) : !automatic && recapMessage(e) &&
-          branch.some((mark, i) => branch[i - 3] === e && verifiedSilentTurn(e, branch[i - 2], branch[i - 1], mark));
-        const lastMessage = [...before].reverse().find(anchor);
+        const latestAnchor = (projected, native) => [...projected].reverse().find(e => e.type === 'message' ? recapMessage(e) : !automatic && recapMessage(e) &&
+          native.some((mark, i) => native[i - 3] === e && verifiedSilentTurn(e, native[i - 2], native[i - 1], mark)));
+        const lastMessage = latestAnchor(before, branch);
+        const observation = native => recapBranch(native, true).findLast(recapMessage)?.id;
         if (!lastMessage) return report(ctx, 'no_message');
         const previous = [...before].reverse().find(e => e.type === 'custom' && e.customType === TYPE);
         // A lost HTTP response or a second tab must not spend twice for the same turn.
@@ -168,9 +169,9 @@ export default function (pi) {
         const currentBranch = ctx.sessionManager.getBranch();
         // A new input which itself ended silently must still invalidate a
         // generation in flight: the model saw the earlier branch only.
-        if (currentBranch.at(-1)?.id !== branch.at(-1)?.id) return report(ctx, 'superseded', name(model));
+        if (observation(currentBranch) !== observation(branch)) return report(ctx, 'superseded', name(model));
         const current = recapBranch(currentBranch);
-        const latest = [...recapBranch(currentBranch, !automatic)].reverse().find(anchor);
+        const latest = latestAnchor(automatic ? current : recapBranch(currentBranch, true), currentBranch);
         if (current.some(e => e.type === 'custom' && e.customType === TYPE && e.data?.through === lastMessage.id)) return report(ctx, 'done', name(model));
         if (latest?.id !== lastMessage.id) return report(ctx, 'superseded', name(model));
         pi.appendEntry(TYPE, { recap: result.recap, next: result.next, through: lastMessage.id, completedTurnCount: completedTurns(current), generatedAt: Date.now(), trigger: automatic ? 'automatic' : 'manual' });
