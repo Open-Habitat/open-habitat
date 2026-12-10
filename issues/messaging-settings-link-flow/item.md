@@ -30,3 +30,9 @@ Add only the Settings surfaces specified by ADR 0043 and prototype round 1. With
 ## Focused checks
 
 Run `--area contracts`, `--area web`, and `--area browser --spec <messaging-settings-spec>` through `scripts/test-focused.sh`, with a small `OH_BROWSER_WORKERS` and three repeats for the changed spec. Cover desktop and narrow dialog/focus and axe, QR expiry/refresh, stale tab and late callback, empty/revised selection, logout and disconnect. Include focused gateway tests for ownership and no-store behavior.
+
+## Decisions
+
+### 2026-12-10T21:04:05Z · @conductor
+
+Conductor 10.12.2026 (maintainer: keep it simple): logout cancels a pending pairing best-effort (the gateway tells the companion; the companion drops the attempt). No cross-service fencing of native installation: if a link commits in the race window it is still the person's own account and own device, visible in Settings, and they can disconnect it. Amend ADR 0043's wording accordingly.
