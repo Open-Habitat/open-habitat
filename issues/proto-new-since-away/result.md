@@ -1,3 +1,123 @@
+# Kierros: ”Uutta, kun olit poissa”, kun olit vierittänyt ylös (10.12., kierros 2)
+
+## Lyhyesti Jarille
+
+Kierroksen 1 Lukukohta sellaisenaan, ja nyt sen avoin tapaus: Aino oli
+vierittänyt keskustelussa ylös katsomaan sarakkeiden taulukkoa (klo 12.56),
+kun lähti klo 13.27, ja sillä välin tuli uutta. Kierros näyttää, mihin
+keskustelu avautuu, mistä hän tietää uudesta alempana ja mitä erottimelle
+tapahtuu, sekä hetken vilkaisun (palaa 13.33, 2 viestiä) että pitkän
+poissaolon (palaa 14.25, 7 viestiä) jälkeen. Vasemmalla tuotannon kuori
+työpöydällä, oikealla 390 px:n keskustelusarake; puhelimella avattuna sivu
+näyttää puhelinasettelun.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-10-uutta-kun-olit-poissa-2/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-10-uutta-kun-olit-poissa-2/offline.html`
+  (kopio: `/var/tmp/agent-keep/proto-new-since-away/round-2/offline.html`).
+  Yksi itsenäinen tiedosto, ei iframeja eikä verkkoa.
+- Kuvat: `/var/tmp/agent-keep/proto-new-since-away/round-2/check/`
+  (`check-round.mjs`: kaikki suunnat vaaleana ja tummana, 1440 ja 390 px,
+  jokaisen klikkauksen jälkeen; 72 kuvaa, konsoli puhdas).
+
+Sivun kytkimet: **Pitkä poissaolo / Hetken muualla**, **Poistu tästä
+kohdasta** (vieritä mihin tahansa, paina: paluu muistaa kohdan ja uusi
+raportti tulee) ja **Alusta paluu**.
+
+Suositus: **3 · Tauon mukaan**, raja 15 minuuttia.
+
+- Hetken vilkaisu muualle ei siirrä lukijaa: hän oli kesken jonkin, ja
+  ”Uutta alempana · 2 viestiä” kertoo, että alla on uutta.
+- Tunnin päästä tärkein on se, mitä tuli (raportit, päätöksiä odottavat
+  kysymykset), joten keskustelu avautuu erottimeen. Vanha kohta ei katoa:
+  se on merkitty lankaan, ja erottimen ”Luit ylempänä ↑” vie sinne.
+- Hinta: sama ele (paluu) avautuu eri kohtaan ajan mukaan, ja raja on
+  näkymätön. Kumpikin tila kertoo kuitenkin itse, missä ollaan: alhaalla
+  ”Uutta alempana” tai ylhäällä erotin ja lukukohdan linkki.
+
+## Suunnat
+
+Akseli: **mihin keskustelu avautuu, kun olit vierittänyt ylös, ja miten
+uudesta tai vanhasta kohdasta kerrotaan**. Muu on kierroksen 1 Lukukohta.
+
+- **1 · Paikallaan.** Avautuu täsmälleen siihen kohtaan, jota luit.
+  Alhaalla kentän yllä ”Uutta alempana · 7 viestiä” vie erottimeen; kun
+  erotin on näkynyt, painike vaihtuu Lukukohdan ”Seuraava lukematon”
+  -painikkeeksi. Hetken ja pitkän poissaolon jälkeen sama. Ei koskaan siirrä
+  lukijaa, mutta tunnin päästä uusi jää painikkeen taakse, ja vanha kohta
+  ei välttämättä enää muistu mieleen.
+- **2 · Uuteen.** Lukukohdan avautuminen sellaisenaan: erottimeen, tai
+  loppuun, jos uusi mahtuu. Yläreunan ”Takaisin kohtaan, jota luit · klo
+  12.56 ↑” vie vanhaan kohtaan täsmälleen; sen jälkeen alhaalla on ”Uutta
+  alempana”. Painike näkyy, kunnes sitä käytetään tai kirjoitat. Uusi on aina
+  edessä, mutta kesken jäänyt lukeminen keskeytyy myös minuutin
+  vilkaisusta.
+- **3 · Tauon mukaan.** Alle 15 minuutin tauko kuten 1, pidempi kuten 2,
+  mutta vanha kohta on lankaan merkitty rivi ”Tässä luit, kun lähdit” ja
+  erottimessa on linkki ”Luit ylempänä ↑” kelluvan painikkeen sijaan.
+
+Sama kaikissa suunnissa:
+
+- **Erotin** on ensimmäisen näkemättömän viestin yläpuolella. Vanhan
+  lukeminen ei siirrä sitä, koska ylempänä luettu oli jo nähty. Se laskee
+  lukemattomat (”7/7 lukematta” … ”7 viestiä, luettu”), pysyy käynnin ajan,
+  ja lukemattomilla on reunaviiva. Kirjoittaminen kuittaa kaiken, vie
+  loppuun ja poistaa myös lukukohdan merkin ja painikkeen.
+- **Jos olit lopussa**, kun lähdit, mikään ei muutu kierroksesta 1.
+- **Jos mitään uutta ei tullut**, keskustelu avautuu siihen kohtaan, jota
+  luit.
+- Toinen paluu (Poistu tästä kohdasta) muistaa sen kohdan, jossa olit
+  silloin; erotin on ensimmäisen sen jälkeen näkemättömän yläpuolella.
+- Puhelimella sama: alapainike kentän yllä, yläpainike yläpalkin alla.
+
+## Host-tiedot
+
+- Lukukohta on selaimen muistia keskustelua kohden: ylimmän näkyvän viestin
+  `entry_key` ja siirtymä sen alusta, kuten kierroksen 1 nähdyt viestit.
+  Hostiin ei tarvita uutta tilaa. Jos muistettua viestiä ei enää ole
+  (tiivistetty pois), avautuminen menee kuten ”olit lopussa”.
+- Suunta 3 tarvitsee lähtöhetken: selain kirjaa ajan, jolloin keskustelu
+  viimeksi oli näkyvissä (välilehti piiloon, toinen keskustelu, sulkeminen).
+  Sekin on selaimen omaa tietoa.
+- Laitteiden välinen lukukohta on sama avoin arkkitehtuurikysymys kuin
+  kierroksessa 1 (kysymys 2 alla).
+
+## Myöhemmin tarkistettavat päätökset
+
+- **Raja 15 minuuttia** suunnassa 3. Vaihtoehdot: 5 min (vain todellinen
+  vilkaisu) tai 30 min. 15 min kattaa kahvin ja lyhyen palaverin, joiden
+  jälkeen lukija vielä muistaa, mitä luki.
+- **Raja on aika eikä uuden määrä.** Vaihtoehto: paikallaan, jos uutta on
+  vähän. Määrä ei kerro, muistaako lukija vielä, mitä oli lukemassa; aika
+  kertoo.
+- **Paikallaan avautuminen, kun uutta ei tullut** (kaikissa suunnissa).
+  Vaihtoehto: loppuun kuten nyt tuotannossa. Kun mitään ei tapahtunut, ei
+  ole syytä siirtää lukijaa.
+- **Lukukohdan merkki häviää vasta kirjoittaessa tai lähtiessä**, ei kun
+  sen kohdalla käy. Muuten paluu uuteen ja takaisin vanhaan ei onnistuisi.
+- **Suunnan 2 painike on yläreunassa**, koska vanha kohta on ylempänä;
+  alhaalla on Uutta alempana. Kaksi kelluvaa painiketta ei ole näkyvissä
+  yhtä aikaa.
+- **Lukukohta tallentuu jatkuvasti** (ylin näkyvä viesti ja siirtymä), ei
+  vain lähtiessä, koska välilehden sulkemista ei voi luotettavasti kuulla.
+
+## Kysymyksiä Jarille
+
+1. Mikä suunta, tai suositus 3 · Tauon mukaan? Jos 3, kelpaako 15 minuutin
+   raja?
+2. Kierroksen 1 kysymykset 2 (luettu laitteelta toiselle) ja 3 (erotin
+   workerin omassa keskustelussa) ovat yhä auki ja koskevat lukukohtaa
+   samalla tavalla.
+
+## Mitä seuraavaksi
+
+Jos suunta valitaan, seuraava askel on toteutus-issue: Lukukohta
+(kierros 1) ja valittu avautumissääntö `ConversationTimeline`en selaimen
+muistilla. Kierroksen 1 ehdottamat kaksi avointa asiaa (uutta kesken
+lukemisen, palkin rivin laskuri) voi tehdä kierroksena 3 ennen sitä tai
+ratkaista toteutuksessa Lukukohdan logiikalla; ehdotan jälkimmäistä, koska
+laskuri ja reunaviiva jo kertovat saman.
+
 # Kierros: ”Uutta, kun olit poissa” kaikissa keskusteluissa (10.12., kierros 1)
 
 ## Lyhyesti Jarille
