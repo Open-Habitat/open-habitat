@@ -264,11 +264,11 @@ const (
 // before the start is lost or can be sent twice. It is ready once Pi answers.
 // A wake keeps the child running without anything to deliver.
 func (c *ConversationController) resume(id string, old *conversation, kind startKind) (*conversation, string) {
-	model, problem := c.multiplayerReady(context.Background(), id)
+	policy, problem := c.multiplayerContinuation(context.Background(), id)
 	if problem != "" {
 		return nil, problem
 	}
-	if kind == startRecap && model != "" {
+	if kind == startRecap && policy.model != "" {
 		return nil, "source_unavailable"
 	}
 	owner, origin, ws, cwd, path, proved, eligibility := c.continuationProof(id)
@@ -352,7 +352,7 @@ func (c *ConversationController) resume(id string, old *conversation, kind start
 		return nil, "source_unavailable"
 	}
 	env := append([]string{agentPath(c.home), "USER=" + c.cfg.Username}, restEnv(woke)...)
-	p, err := launchPiRPCSession(c.runtime.Node, prefix, c.home, cwd, env, owner, ws, path, origin.Workspace)
+	p, err := launchPiRPCSessionWithHolder(c.runtime.Node, prefix, c.home, cwd, env, owner, ws, path, origin.Workspace, policy)
 	if err != nil {
 		c.mu.Unlock()
 		return nil, "source_unavailable"

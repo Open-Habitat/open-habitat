@@ -5,12 +5,15 @@ import { request } from 'node:http';
 import { Readable } from 'node:stream';
 
 const socketPath = '/run/open-habitat-multiplayer/inference.sock';
-const endpoint = 'https://multiplayer.invalid/v1/responses';
 export default function installMultiplayerInference() {
+const anthropic = process.env.OH_MULTIPLAYER_PROVIDER === 'anthropic';
+const path = anthropic ? '/v1/messages' : '/v1/responses';
+const endpoint = 'https://multiplayer.invalid' + path;
+const sdkEndpoint = anthropic ? endpoint + '?beta=true' : endpoint;
 Object.defineProperty(globalThis, 'fetch', { configurable: false, writable: false,
   async value(input, init) {
     const req = new Request(input, init);
-    if (req.url !== endpoint || req.method !== 'POST') {
+    if ((req.url !== endpoint && req.url !== sdkEndpoint) || req.method !== 'POST') {
       throw new Error('The multiplayer model is unavailable.');
     }
     const payload = JSON.parse(await req.text());
@@ -22,9 +25,21 @@ Object.defineProperty(globalThis, 'fetch', { configurable: false, writable: fals
     delete payload.prompt_cache_key;
     delete payload.prompt_cache_retention;
     delete payload.prompt_cache_options;
+    if (anthropic) {
+      delete payload.cache_control;
+      for (const block of [...(Array.isArray(payload.system) ? payload.system : []),
+        ...(payload.tools ?? []), ...payload.messages.flatMap(msg => Array.isArray(msg.content) ? msg.content : [])]) {
+        delete block.cache_control;
+      }
+    }
+    // These are server tools, not Pi functions. Only the provider executes
+    // them, and it decides whether the current request needs a search.
+    (payload.tools ??= []).push(anthropic
+      ? {type: 'web_search_20250305', name: 'web_search', max_uses: 3}
+      : {type: 'web_search'});
     const body = JSON.stringify(payload);
     return new Promise((resolve, reject) => {
-      const outgoing = request({socketPath, method: 'POST', path: '/v1/responses', signal: req.signal,
+      const outgoing = request({socketPath, method: 'POST', path, signal: req.signal,
         headers: {'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body)}}, (reply) => {
         resolve(new Response(Readable.toWeb(reply), {status: reply.statusCode,
           headers: {'Content-Type': reply.headers['content-type'] || 'text/plain'}}));

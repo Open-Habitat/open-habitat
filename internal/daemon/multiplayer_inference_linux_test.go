@@ -5,6 +5,9 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -45,7 +48,7 @@ func TestMultiplayerPiUsesTopLevelToolsAndReasoning(t *testing.T) {
 	home := t.TempDir()
 	boot := t.TempDir()
 	const model = "gpt-6-astra"
-	ext, args, err := prepareMultiplayerPi(boot, home, home, model)
+	ext, args, err := prepareMultiplayerPi(boot, home, home, "openai", model)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,11 +108,88 @@ export default function () {
 	}
 }
 
-func TestMultiplayerHistoryIsOutsideNativePiResumeAndCannotFallBack(t *testing.T) {
+func TestMultiplayerPiAnthropicSearchOverUnixSocket(t *testing.T) {
+	home, boot := t.TempDir(), t.TempDir()
+	const model = "claude-sonnet-4-6"
+	socket := filepath.Join(boot, "mp.sock")
+	ln, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/models" {
+			fmt.Fprintf(w, `{"provider":"anthropic","models":[%q],"default_model":%q}`, model, model)
+			return
+		}
+		var request struct {
+			Model  string
+			Stream bool
+			Tools  []struct{ Type, Name string }
+		}
+		if r.Method != "POST" || r.URL.String() != "/v1/messages" || r.Header.Get("x-api-key") != "" || r.Header.Get("Authorization") != "" || json.NewDecoder(r.Body).Decode(&request) != nil || request.Model != model || !request.Stream || !slices.ContainsFunc(request.Tools, func(t struct{ Type, Name string }) bool {
+			return t.Type == "web_search_20250305" && t.Name == "web_search"
+		}) {
+			t.Error("Pi did not relay the Anthropic streaming search request without credentials")
+			http.Error(w, "unexpected request", 400)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		for _, data := range []string{
+			`{"type":"message_start","message":{"id":"msg_test","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":8,"output_tokens":0}}}`,
+			`{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_test","name":"web_search","input":{}}}`,
+			`{"type":"content_block_stop","index":0}`,
+			`{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}`,
+			`{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"synthetic search answer"}}`,
+			`{"type":"content_block_stop","index":1}`,
+			`{"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":4}}`,
+			`{"type":"message_stop"}`,
+		} {
+			var event struct{ Type string }
+			_ = json.Unmarshal([]byte(data), &event)
+			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event.Type, data)
+		}
+	})}
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close(); _ = ln.Close() })
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if uid := os.Geteuid(); uid > 0 {
+		if m, p, problem := resolveMultiplayerModel(ctx, "", uid, socket); m != model || p != "anthropic" || problem != "" {
+			t.Fatalf("holder model policy = %q, %q, %q", m, p, problem)
+		}
+	}
+	ext, args, err := prepareMultiplayerPi(boot, home, home, "anthropic", model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Use the production bootstrap, with only its socket redirected to this
+	// test's private listener. The SDK still constructs the real wire request.
+	if err := os.Chmod(ext[1], 0600); err != nil {
+		t.Fatal(err)
+	}
+	source := strings.Replace(string(multiplayerBootstrap), "'"+multiplayerSocket+"'", fmt.Sprintf("%q", socket), 1)
+	if err := os.WriteFile(ext[1], []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cli, err := filepath.Abs("pi-device-test/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	argv := append(append(append([]string{cli}, ext...), args...), "--no-session", "--thinking", "low", "--print", "synthetic prompt")
+	cmd := exec.CommandContext(ctx, nativeNodePath(t), argv...)
+	cmd.Dir = home
+	cmd.Env = []string{"HOME=" + home, "PI_CODING_AGENT_DIR=" + boot, "PI_OFFLINE=1", "OH_MULTIPLAYER_MODEL=" + model, "OH_MULTIPLAYER_PROVIDER=anthropic", "PATH=/usr/bin:/bin"}
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "synthetic search answer") {
+		t.Fatalf("Pi did not consume the Anthropic SSE stream: %v %s", err, out)
+	}
+}
+
+func TestMultiplayerHistoryIsInNativePiCatalog(t *testing.T) {
 	home := t.TempDir()
 	boot := t.TempDir()
 	cwd := filepath.Join(home, "work")
-	_, args, err := prepareMultiplayerPi(boot, home, cwd, "gpt-example")
+	_, args, err := prepareMultiplayerPi(boot, home, cwd, "anthropic", "claude-sonnet-4-6")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,23 +198,14 @@ func TestMultiplayerHistoryIsOutsideNativePiResumeAndCannotFallBack(t *testing.T
 		t.Fatalf("no explicit session directory: %v", args)
 	}
 	path := filepath.Join(args[sessionDirIndex+1], "native.jsonl")
-	if strings.HasPrefix(path, filepath.Join(home, historyRoot)+string(filepath.Separator)) {
-		t.Fatal("Pi would discover multiplayer history during an ordinary resume")
+	if !strings.HasPrefix(path, filepath.Join(home, historyRoot)+string(filepath.Separator)) {
+		t.Fatal("Pi would not discover multiplayer history during an ordinary resume")
 	}
 	if err := os.WriteFile(path, []byte(`{"type":"session","version":3,"id":"`+memberConv+`","cwd":"`+cwd+`"}`+"\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	sessions, err := nativeSessions(transport.Config{Home: home, UID: os.Geteuid()})
 	if err != nil || len(sessions) != 1 || sessions[0].id != memberConv {
-		t.Fatalf("Habitat could not find the isolated Pi session: %v, %v", sessions, err)
-	}
-	owner, err := acquirePiOwnership(home, memberConv)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer owner.release()
-	_, err = launchPiRPCSession("/bin/false", nil, home, cwd, nil, owner, nil, path, "ws_example123")
-	if err == nil || !strings.Contains(err.Error(), "does not match its inference binding") {
-		t.Fatalf("lost binding did not refuse before launching a child: %v", err)
+		t.Fatalf("Habitat could not find the multiplayer Pi session: %v, %v", sessions, err)
 	}
 }

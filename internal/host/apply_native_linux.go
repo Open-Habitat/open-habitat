@@ -867,7 +867,7 @@ func gatewayDesired(s Site) (map[string][]byte, error) {
 		if err := json.Unmarshal(result["gateway.json"], &cfg); err != nil {
 			return nil, errors.New("invalid generated gateway configuration")
 		}
-		cfg["multiplayer"], _ = json.Marshal(map[string]any{"api_key": key, "models": s.Multiplayer.Models, "default_model": s.Multiplayer.DefaultModel})
+		cfg["multiplayer"], _ = json.Marshal(map[string]any{"provider": s.Multiplayer.Provider, "api_key": key, "models": s.Multiplayer.Models, "default_model": s.Multiplayer.DefaultModel})
 		result["gateway.json"], _ = json.Marshal(cfg)
 	}
 	return result, nil

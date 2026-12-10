@@ -29,6 +29,10 @@ func TestSiteSchemaDrift(t *testing.T) {
 	base["editor"] = map[string]any{"origin_template": "https://oh-code-*.example.org"}
 	base["views"] = map[string]any{"origin_template": "https://oh-view-*.example.org", "link_max_days": 90, "link_origin": "https://share.example.net"}
 	base["ui"] = map[string]any{"default_language": "en"}
+	base["multiplayer"] = map[string]any{
+		"provider": "anthropic", "api_key_file": "/etc/open-habitat/multiplayer.key",
+		"models": []any{"claude-sonnet-4-6"}, "default_model": "claude-sonnet-4-6",
+	}
 	var cases []json.RawMessage
 	add := func(v any) {
 		b, e := json.Marshal(v)
@@ -83,6 +87,8 @@ func TestSiteSchemaDrift(t *testing.T) {
 		parent[parts[len(parts)-1]] = v
 		add(c)
 	}
+	change("multiplayer.provider", "openai")
+	change("multiplayer.provider", "openai-codex")
 	for _, p := range []string{"gateway.uid", "gateway.gid", "identities.uid_min", "identities.uid_max"} {
 		for _, v := range []int{999, 60001} {
 			change(p, v)

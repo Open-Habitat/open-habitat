@@ -289,13 +289,30 @@ approvals and provider authorization can add time.
 
 ## Experimental multiplayer key
 
-To enable multiplayer on a site, put the OpenAI API key in a root-readable
-secret file and configure `multiplayer.api_key_file`, `multiplayer.models`, and
-`multiplayer.default_model` in the site file. The default must be on the model
-list. Keep this key separate from onboarding and personal keys. Use a dedicated
-provider project for it as defence in depth, with its own spend controls.
-Admitted server users can use the site's inference quota without receiving the
-key. Remove the `multiplayer` configuration and apply it to disable access.
+To enable multiplayer, put the provider API key in a root-readable secret file
+and configure the `multiplayer` block in the site file. For example:
+
+```json
+{
+  "multiplayer": {
+    "provider": "anthropic",
+    "api_key_file": "/etc/open-habitat/multiplayer.key",
+    "models": ["claude-sonnet-4-6"],
+    "default_model": "claude-sonnet-4-6"
+  }
+}
+```
+
+Set `provider` to `anthropic` or `openai`, matching the key. If upgrading an
+existing configuration, add `"provider": "openai"` to keep using its existing
+key. List models supported by the installed Pi runtime and by the provider's
+hosted web search, and include the default on that list. Enable web search in
+the provider's project settings if required.
+
+Keep this key separate from onboarding and personal keys. Use a dedicated
+provider project with its own spend controls. Admitted server users can use
+the site's inference and web-search quota without receiving the key. Remove
+the `multiplayer` configuration and apply it to disable access.
 
 ## Server sizing
 

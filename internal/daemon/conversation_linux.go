@@ -747,10 +747,10 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 	// Stay below the gateway's sixty-second finite-request ceiling.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(45 * time.Second))
 	source := ""
-	multiplayerModel := ""
+	var multiplayerSelected multiplayerLaunch
 	if multiplayer {
 		var problem string
-		multiplayerModel, problem = c.multiplayerModel(r.Context(), body.Model)
+		multiplayerSelected, problem = c.multiplayerPolicy(r.Context(), body.Model)
 		if problem != "" {
 			snapshotError(w, 503, problem)
 			return
@@ -817,7 +817,7 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 			_ = owner.release()
 		}
 	}()
-	if multiplayer && saveMultiplayerModel(c.home, id, multiplayerModel) != nil {
+	if multiplayer && saveMultiplayerModel(c.home, id, multiplayerSelected.model) != nil {
 		snapshotError(w, 503, "native_source_unavailable")
 		return
 	}
@@ -850,7 +850,7 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 			prefix = append(prefix, "--thinking", body.Thinking)
 		}
 	}
-	p, err := launchPiRPCCommand(c.runtime.Node, prefix, c.home, cwd, []string{agentPath(c.home), "USER=" + c.cfg.Username}, owner, ws, body.WorkspaceID)
+	p, err := launchPiRPCSessionWithHolder(c.runtime.Node, prefix, c.home, cwd, []string{agentPath(c.home), "USER=" + c.cfg.Username}, owner, ws, "", body.WorkspaceID, multiplayerSelected)
 	if err != nil {
 		c.mu.Unlock()
 		snapshotError(w, 503, "native_source_unavailable")

@@ -28,13 +28,17 @@ var multiplayerModelID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,159}$
 //go:embed multiplayer_inference.mjs
 var multiplayerBootstrap []byte
 
-func serverMultiplayerModel(ctx context.Context, requested string, gatewayUID int) (string, string) {
+type multiplayerLaunch struct {
+	model, provider string
+}
+
+func resolveMultiplayerModel(ctx context.Context, requested string, gatewayUID int, socket string) (string, string, string) {
 	// Verify the listener's authority before accepting its policy. The
 	// systemd RuntimeDirectory beneath /run is not writable by users.
 	client := &http.Client{Timeout: 4 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, Transport: &http.Transport{
 		DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			conn, err := (&net.Dialer{}).DialContext(ctx, "unix", multiplayerSocket)
+			conn, err := (&net.Dialer{}).DialContext(ctx, "unix", socket)
 			if err != nil {
 				return nil, err
 			}
@@ -52,27 +56,28 @@ func serverMultiplayerModel(ctx context.Context, requested string, gatewayUID in
 	}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://multiplayer.invalid/models", nil)
 	if err != nil {
-		return "", multiplayerUnavailable
+		return "", "", multiplayerUnavailable
 	}
 	res, err := client.Do(req)
 	if err != nil {
-		return "", multiplayerUnavailable
+		return "", "", multiplayerUnavailable
 	}
 	defer res.Body.Close()
 	var policy struct {
-		Models  []string `json:"models"`
-		Default string   `json:"default_model"`
+		Provider string   `json:"provider"`
+		Models   []string `json:"models"`
+		Default  string   `json:"default_model"`
 	}
-	if res.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(res.Body, 8192)).Decode(&policy) != nil || !slices.Contains(policy.Models, policy.Default) {
-		return "", multiplayerUnavailable
+	if res.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(res.Body, 8192)).Decode(&policy) != nil || !slices.Contains(policy.Models, policy.Default) || (policy.Provider != "openai" && policy.Provider != "anthropic") {
+		return "", "", multiplayerUnavailable
 	}
 	if requested == "" {
 		requested = policy.Default
 	}
 	if !multiplayerModelID.MatchString(requested) || !slices.Contains(policy.Models, requested) {
-		return "", "multiplayer_model_unavailable"
+		return "", "", "multiplayer_model_unavailable"
 	}
-	return requested, ""
+	return requested, policy.Provider, ""
 }
 
 // FixtureSetMultiplayerModel supplies a model policy to a synthetic daemon,
@@ -88,25 +93,32 @@ func (c *ConversationController) FixtureSetMultiplayerModel(model string) {
 	}
 }
 
-func (c *ConversationController) multiplayerModel(ctx context.Context, requested string) (string, string) {
+func (c *ConversationController) multiplayerPolicy(ctx context.Context, requested string) (multiplayerLaunch, string) {
 	if c.fixtureMultiplayer != nil {
-		return c.fixtureMultiplayer(requested)
+		model, problem := c.fixtureMultiplayer(requested)
+		return multiplayerLaunch{model: model, provider: "openai"}, problem
 	}
-	return serverMultiplayerModel(ctx, requested, c.cfg.GatewayUID)
+	model, provider, problem := resolveMultiplayerModel(ctx, requested, c.cfg.GatewayUID, multiplayerSocket)
+	return multiplayerLaunch{model: model, provider: provider}, problem
 }
 
 // multiplayerReady never guesses another model or an ordinary credential.
 // A real inference request is still checked by the holder, including after
 // policy changes between this preflight and delivery.
 func (c *ConversationController) multiplayerReady(ctx context.Context, id string) (string, string) {
+	policy, problem := c.multiplayerContinuation(ctx, id)
+	return policy.model, problem
+}
+
+func (c *ConversationController) multiplayerContinuation(ctx context.Context, id string) (multiplayerLaunch, string) {
 	model, err := readMultiplayerModel(c.home, id)
 	if err != nil {
-		return "", multiplayerUnavailable
+		return multiplayerLaunch{}, multiplayerUnavailable
 	}
 	if model == "" {
-		return "", ""
+		return multiplayerLaunch{}, ""
 	}
-	return c.multiplayerModel(ctx, model)
+	return c.multiplayerPolicy(ctx, model)
 }
 
 // The model binding lives separately from invitations: removing the last
@@ -145,7 +157,7 @@ func readMultiplayerModel(home, id string) (string, error) {
 // auth/settings or automatic extension discovery, and the same native
 // history path as other Habitat-owned sessions. The API key field is only
 // an inert value needed by Pi's SDK; neither it nor its headers are relayed.
-func prepareMultiplayerPi(processDir, home, cwd, model string) ([]string, []string, error) {
+func prepareMultiplayerPi(processDir, home, cwd, provider, model string) ([]string, []string, error) {
 	if !multiplayerModelID.MatchString(model) {
 		return nil, nil, errors.New("invalid multiplayer model")
 	}
@@ -153,15 +165,27 @@ func prepareMultiplayerPi(processDir, home, cwd, model string) ([]string, []stri
 	if err := os.WriteFile(boot, multiplayerBootstrap, 0400); err != nil {
 		return nil, nil, err
 	}
-	models, err := json.Marshal(map[string]any{"providers": map[string]any{"openai": map[string]any{
-		"baseUrl": "https://multiplayer.invalid/v1", "apiKey": "multiplayer-proxy", "api": "openai-responses",
+	base, api := "https://multiplayer.invalid", ""
+	compat := map[string]bool{"supportsAdditionalTools": false, "supportsMidConvoEffort": false}
+	switch provider {
+	case "openai":
+		base += "/v1"
+		api = "openai-responses"
+		compat["supportsToolSearch"] = false
+		compat["supportsOpenAIGrammarTools"] = false
+	case "anthropic":
+		api = "anthropic-messages"
+		compat["supportsMessageThreads"] = false
+		compat["supportsEagerToolInputStreaming"] = false
+	default:
+		return nil, nil, errors.New("invalid multiplayer provider")
+	}
+	models, err := json.Marshal(map[string]any{"providers": map[string]any{provider: map[string]any{
+		"baseUrl": base, "apiKey": "multiplayer-proxy", "api": api,
 		// Use Pi's top-level function declarations and reasoning settings even
 		// for models that support adding tools or updating effort mid-transcript.
 		// The holder deliberately does not admit those transcript item types.
-		"modelOverrides": map[string]any{model: map[string]any{"compat": map[string]bool{
-			"supportsAdditionalTools": false, "supportsMidConvoEffort": false,
-			"supportsToolSearch": false, "supportsOpenAIGrammarTools": false,
-		}}},
+		"modelOverrides": map[string]any{model: map[string]any{"compat": compat}},
 	}}})
 	if err != nil {
 		return nil, nil, err
@@ -174,7 +198,7 @@ func prepareMultiplayerPi(processDir, home, cwd, model string) ([]string, []stri
 	}
 	encoded := strings.NewReplacer("/", "-", "\\", "-", ":", "-").Replace(strings.TrimPrefix(cwd, "/"))
 	dir := home
-	for _, part := range strings.Split(multiplayerHistoryRoot+"/--"+encoded+"--", "/") {
+	for _, part := range strings.Split(historyRoot+"/--"+encoded+"--", "/") {
 		dir = filepath.Join(dir, part)
 		if err := os.Mkdir(dir, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 			return nil, nil, err
@@ -187,5 +211,5 @@ func prepareMultiplayerPi(processDir, home, cwd, model string) ([]string, []stri
 			return nil, nil, errors.New("multiplayer history directory is not private to the owner")
 		}
 	}
-	return []string{"--extension", boot}, []string{"--provider", "openai", "--model", model, "--session-dir", dir, "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-themes"}, nil
+	return []string{"--extension", boot}, []string{"--provider", provider, "--model", model, "--session-dir", dir, "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-themes"}, nil
 }

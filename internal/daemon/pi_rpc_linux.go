@@ -151,6 +151,10 @@ func launchPiRPCCommand(binary string, prefix []string, home, cwd string, env []
 
 // Only the reconciled continuation path supplies a native session file.
 func launchPiRPCSession(binary string, prefix []string, home, cwd string, env []string, owner *piOwnership, workspace *os.File, sessionFile, launchWorkspace string) (*piRPC, error) {
+	return launchPiRPCSessionWithHolder(binary, prefix, home, cwd, env, owner, workspace, sessionFile, launchWorkspace, multiplayerLaunch{})
+}
+
+func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd string, env []string, owner *piOwnership, workspace *os.File, sessionFile, launchWorkspace string, policy multiplayerLaunch) (*piRPC, error) {
 	args := append(append([]string{}, prefix...), "--mode", "rpc")
 	model := ""
 	if owner != nil {
@@ -163,9 +167,12 @@ func launchPiRPCSession(binary string, prefix []string, home, cwd string, env []
 			return nil, errors.New("auxiliary multiplayer launch is not supported")
 		}
 	}
+	if model != policy.model {
+		return nil, errors.New("conversation history does not match its inference policy")
+	}
 	if sessionFile != "" {
 		rel, err := filepath.Rel(home, sessionFile)
-		if err != nil || (model != "") != strings.HasPrefix(rel, multiplayerHistoryRoot+string(filepath.Separator)) {
+		if err != nil || (model == "" && strings.HasPrefix(rel, multiplayerHistoryRoot+string(filepath.Separator))) {
 			return nil, errors.New("conversation history does not match its inference binding")
 		}
 	}
@@ -253,12 +260,12 @@ func launchPiRPCSession(binary string, prefix []string, home, cwd string, env []
 		}
 	}()
 	if model != "" {
-		extension, pi, err := prepareMultiplayerPi(processDir, home, cwd, model)
+		extension, pi, err := prepareMultiplayerPi(processDir, home, cwd, policy.provider, model)
 		if err != nil {
 			return nil, err
 		}
 		cmd.Args = append(append(cmd.Args, extension...), pi...)
-		cmd.Env = append(cmd.Env, "PI_CODING_AGENT_DIR="+processDir, "OH_MULTIPLAYER_MODEL="+model)
+		cmd.Env = append(cmd.Env, "PI_CODING_AGENT_DIR="+processDir, "OH_MULTIPLAYER_MODEL="+model, "OH_MULTIPLAYER_PROVIDER="+policy.provider)
 	}
 	// Use Pi's native prompt-section hook. --append-system-prompt would
 	// suppress the person's discovered APPEND_SYSTEM.md. This child-lifetime

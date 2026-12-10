@@ -19,14 +19,25 @@ import (
 // gateway already holds site credentials; this credential has no seed path.
 // A peer is a server user, not necessarily a Habitat-managed turn.
 type MultiplayerInference struct {
+	Provider     string   `json:"provider"`
 	APIKey       string   `json:"api_key"`
 	Models       []string `json:"models"`
 	DefaultModel string   `json:"default_model"`
 }
 
-const multiplayerUpstream = "https://api.openai.com/v1/responses"
+func (p MultiplayerInference) endpoint() (path, upstream string) {
+	switch p.Provider {
+	case "openai":
+		return "/v1/responses", "https://api.openai.com/v1/responses"
+	case "anthropic":
+		return "/v1/messages", "https://api.anthropic.com/v1/messages"
+	default:
+		return "", ""
+	}
+}
 
 func (p MultiplayerInference) inferenceHandler(admitted func(*http.Request) bool, client *http.Client, upstream string) http.Handler {
+	path, _ := p.endpoint()
 	models := make(map[string]bool, len(p.Models))
 	for _, model := range p.Models {
 		models[model] = true
@@ -38,19 +49,20 @@ func (p MultiplayerInference) inferenceHandler(admitted func(*http.Request) bool
 			http.NotFound(w, r)
 			return
 		}
-		if p.APIKey == "" || !models[p.DefaultModel] {
+		if path == "" || p.APIKey == "" || !models[p.DefaultModel] {
 			http.Error(w, "The server has no multiplayer API key.", http.StatusServiceUnavailable)
 			return
 		}
 		if r.Method == http.MethodGet && r.URL.Path == "/models" {
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(struct {
-				Models  []string `json:"models"`
-				Default string   `json:"default_model"`
-			}{p.Models, p.DefaultModel})
+				Provider string   `json:"provider"`
+				Models   []string `json:"models"`
+				Default  string   `json:"default_model"`
+			}{p.Provider, p.Models, p.DefaultModel})
 			return
 		}
-		if r.Method != http.MethodPost || r.URL.Path != "/v1/responses" {
+		if r.Method != http.MethodPost || r.URL.Path != path {
 			http.NotFound(w, r)
 			return
 		}
@@ -63,14 +75,16 @@ func (p MultiplayerInference) inferenceHandler(admitted func(*http.Request) bool
 		}
 		var body map[string]json.RawMessage
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<20))
-		if dec.Decode(&body) != nil || dec.Decode(new(any)) != io.EOF || !multiplayerRequest(body, models) {
+		if dec.Decode(&body) != nil || dec.Decode(new(any)) != io.EOF || !multiplayerRequest(p.Provider, body, models) {
 			http.Error(w, "Invalid multiplayer model request.", http.StatusBadRequest)
 			return
 		}
 		// Re-encode the validated model exactly once; do not let upstream and
 		// the holder make different decisions about duplicate JSON members.
 		// Do not permit a caller to change the billing project via headers.
-		body["store"] = json.RawMessage(`false`)
+		if p.Provider == "openai" {
+			body["store"] = json.RawMessage(`false`)
+		}
 		body["stream"] = json.RawMessage(`true`)
 		wire, err := json.Marshal(body)
 		if err != nil {
@@ -83,7 +97,12 @@ func (p MultiplayerInference) inferenceHandler(admitted func(*http.Request) bool
 			return
 		}
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Authorization", "Bearer "+p.APIKey)
+		if p.Provider == "anthropic" {
+			req.Header.Set("X-API-Key", p.APIKey)
+			req.Header.Set("Anthropic-Version", "2023-06-01")
+		} else {
+			req.Header.Set("Authorization", "Bearer "+p.APIKey)
+		}
 		resp, err := client.Do(req)
 		if err != nil {
 			http.Error(w, "The multiplayer model is unavailable.", http.StatusBadGateway)
@@ -162,6 +181,7 @@ func (c *multiplayerConn) Close() error {
 // The listener's connection context supplies the admitted kernel peer, not an
 // HTTP header, host name or any part of the upstream payload.
 func (p MultiplayerInference) ServeMultiplayerInference(ctx context.Context, ln *net.UnixListener, admit func(context.Context, *net.UnixConn) bool) error {
+	_, upstream := p.endpoint()
 	type peerKey struct{}
 	checks := make(chan struct{}, 4)
 	srv := &http.Server{
@@ -186,7 +206,7 @@ func (p MultiplayerInference) ServeMultiplayerInference(ctx context.Context, ln 
 			default:
 				return false
 			}
-		}, multiplayerHTTPClient(), multiplayerUpstream),
+		}, multiplayerHTTPClient(), upstream),
 	}
 	stop := context.AfterFunc(ctx, func() { _ = srv.Close() })
 	defer stop()

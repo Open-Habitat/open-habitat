@@ -64,7 +64,7 @@ func TestMultiplayerInferenceUsesOnlyHolderCredential(t *testing.T) {
 		_, _ = w.Write([]byte("data: synthetic\n\n"))
 	}))
 	defer upstream.Close()
-	policy := MultiplayerInference{APIKey: key, Models: []string{"gpt-example"}, DefaultModel: "gpt-example"}
+	policy := MultiplayerInference{Provider: "openai", APIKey: key, Models: []string{"gpt-example"}, DefaultModel: "gpt-example"}
 	for _, tc := range []struct {
 		name, method, path, body string
 		allow, configured        bool
@@ -103,7 +103,17 @@ func TestMultiplayerInferenceUsesOnlyHolderCredential(t *testing.T) {
 			}
 		})
 	}
-	for _, tool := range []string{"web_search", "file_search", "code_interpreter", "computer_use", "mcp", "image_generation"} {
+	for _, tool := range []string{"web_search", "web_search_preview"} {
+		t.Run(tool, func(t *testing.T) {
+			r := httptest.NewRequest("POST", "/v1/responses", strings.NewReader(`{"model":"gpt-example","input":"hello","tools":[{"type":"`+tool+`"}]}`))
+			w := httptest.NewRecorder()
+			policy.inferenceHandler(func(*http.Request) bool { return true }, upstream.Client(), upstream.URL+"/v1/responses").ServeHTTP(w, r)
+			if w.Code != http.StatusOK || w.Body.String() != "data: synthetic\n\n" {
+				t.Fatalf("search stream: %d %q", w.Code, w.Body.String())
+			}
+		})
+	}
+	for _, tool := range []string{"file_search", "code_interpreter", "computer_use", "mcp", "image_generation"} {
 		t.Run(tool, func(t *testing.T) {
 			before := calls
 			r := httptest.NewRequest("POST", "/v1/responses", strings.NewReader(`{"model":"gpt-example","input":"hello","tools":[{"type":"`+tool+`"}]}`))

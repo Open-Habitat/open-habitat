@@ -257,6 +257,7 @@ func (s Site) DefaultLanguage() string {
 // Multiplayer is an explicit site-level opt-in. The secret file is for the
 // site holder, not an onboarding key or a per-person credential.
 type Multiplayer struct {
+	Provider     string   `json:"provider"`
 	APIKeyFile   string   `json:"api_key_file"`
 	Models       []string `json:"models"`
 	DefaultModel string   `json:"default_model"`
@@ -265,6 +266,9 @@ type Multiplayer struct {
 var multiplayerModelRE = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,159}$`)
 
 func (m Multiplayer) validate() error {
+	if m.Provider != "openai" && m.Provider != "anthropic" {
+		return siteError("$.multiplayer.provider", "require openai or anthropic")
+	}
 	if !absolute(m.APIKeyFile) {
 		return siteError("$.multiplayer.api_key_file", "require a canonical absolute non-root path without NUL or newlines")
 	}

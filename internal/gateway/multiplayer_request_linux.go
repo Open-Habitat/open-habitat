@@ -10,59 +10,28 @@ import (
 
 // Validate entire objects, not just the top-level names: tools, input items,
 // and their content can each carry provider capabilities or references.
-func multiplayerRequest(body map[string]json.RawMessage, models map[string]bool) bool {
+func multiplayerRequest(provider string, body map[string]json.RawMessage, models map[string]bool) bool {
 	var model string
-	if json.Unmarshal(body["model"], &model) != nil || !models[model] || body["input"] == nil {
+	if json.Unmarshal(body["model"], &model) != nil || !models[model] {
+		return false
+	}
+	validate := mpOpenAIField
+	switch provider {
+	case "openai":
+		if body["input"] == nil {
+			return false
+		}
+	case "anthropic":
+		if body["messages"] == nil || body["max_tokens"] == nil {
+			return false
+		}
+		validate = mpAnthropicField
+	default:
 		return false
 	}
 	for key, raw := range body {
 		var value any
-		if json.Unmarshal(raw, &value) != nil {
-			return false
-		}
-		switch key {
-		case "model":
-		case "store", "stream":
-			if _, ok := value.(bool); !ok {
-				return false
-			}
-		case "input":
-			if !mpText(value) && !mpList(value, mpItem) {
-				return false
-			}
-		case "instructions":
-			if !mpText(value) {
-				return false
-			}
-		case "tools":
-			if !mpList(value, mpTool) {
-				return false
-			}
-		case "tool_choice":
-			if !mpOne(value, "auto", "none", "required") && !(mpKeys(value, "type name", "") && mpAt(value, "type") == "function" && mpName(mpAt(value, "name"))) {
-				return false
-			}
-		case "temperature":
-			if !mpNumber(value, 0, 2, false) {
-				return false
-			}
-		case "top_p":
-			if !mpNumber(value, 0, 1, false) {
-				return false
-			}
-		case "max_output_tokens":
-			if !mpNumber(value, 16, 1<<20, true) {
-				return false
-			}
-		case "reasoning":
-			if !mpKeys(value, "effort", "summary") || !mpOne(mpAt(value, "effort"), "none", "minimal", "low", "medium", "high", "xhigh", "max") || !mpOptional(value, "summary", func(v any) bool { return mpOne(v, "auto", "concise", "detailed") }) {
-				return false
-			}
-		case "include":
-			if !mpList(value, func(v any) bool { return mpOne(v, "reasoning.encrypted_content") }) {
-				return false
-			}
-		default:
+		if json.Unmarshal(raw, &value) != nil || !validate(key, value) {
 			return false
 		}
 		// Forward the same decoded objects we validated, collapsing duplicate
@@ -72,6 +41,57 @@ func multiplayerRequest(body map[string]json.RawMessage, models map[string]bool)
 			return false
 		}
 		body[key] = encoded
+	}
+	return true
+}
+
+func mpOpenAIField(key string, value any) bool {
+	switch key {
+	case "model":
+	case "store", "stream":
+		if _, ok := value.(bool); !ok {
+			return false
+		}
+	case "input":
+		if !mpText(value) && !mpList(value, mpItem) {
+			return false
+		}
+	case "instructions":
+		if !mpText(value) {
+			return false
+		}
+	case "tools":
+		if !mpList(value, func(v any) bool {
+			return mpTool(v) || (mpKeys(v, "type", "") && mpOne(mpAt(v, "type"), "web_search", "web_search_preview"))
+		}) {
+			return false
+		}
+	case "tool_choice":
+		if !mpOne(value, "auto", "none", "required") && !(mpKeys(value, "type name", "") && mpAt(value, "type") == "function" && mpName(mpAt(value, "name"))) {
+			return false
+		}
+	case "temperature":
+		if !mpNumber(value, 0, 2, false) {
+			return false
+		}
+	case "top_p":
+		if !mpNumber(value, 0, 1, false) {
+			return false
+		}
+	case "max_output_tokens":
+		if !mpNumber(value, 16, 1<<20, true) {
+			return false
+		}
+	case "reasoning":
+		if !mpKeys(value, "effort", "summary") || !mpOne(mpAt(value, "effort"), "none", "minimal", "low", "medium", "high", "xhigh", "max") || !mpOptional(value, "summary", func(v any) bool { return mpOne(v, "auto", "concise", "detailed") }) {
+			return false
+		}
+	case "include":
+		if !mpList(value, func(v any) bool { return mpOne(v, "reasoning.encrypted_content") }) {
+			return false
+		}
+	default:
+		return false
 	}
 	return true
 }

@@ -253,6 +253,10 @@ func (c *ConversationController) relaunchFresh(old *conversation) string {
 			_ = owner.release()
 		}
 	}()
+	policy, problem := c.multiplayerContinuation(context.Background(), old.id)
+	if problem != "" {
+		return problem
+	}
 	if err := owner.markBrowser(old.workspace, cwd); err != nil {
 		return "source_unavailable"
 	}
@@ -278,7 +282,7 @@ func (c *ConversationController) relaunchFresh(old *conversation) string {
 			prefix = append(prefix, "--thinking", old.launchChoice.Thinking)
 		}
 	}
-	p, err := launchPiRPCCommand(c.runtime.Node, prefix, c.home, cwd, []string{agentPath(c.home), "USER=" + c.cfg.Username}, owner, ws, old.workspace)
+	p, err := launchPiRPCSessionWithHolder(c.runtime.Node, prefix, c.home, cwd, []string{agentPath(c.home), "USER=" + c.cfg.Username}, owner, ws, "", old.workspace, policy)
 	if err != nil {
 		return "source_unavailable"
 	}
