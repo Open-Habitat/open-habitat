@@ -234,6 +234,16 @@ test("@multiplayer a silent turn keeps the message without a reply, rail raise o
   // The opening turn's reply rows, interim ones included: the silent turn
   // must add none.
   const replies = await alice.locator(".ah-turn-reply").count();
+  // The rail section the conversation rests in before the guest writes: the
+  // silent turn neither raises it nor clears the opening reply's place.
+  const row = `agent-item-${agent}`;
+  const section = async () => {
+    for (const name of ["rail-running", "rail-yours", "rail-quiet"])
+      if (await alice.getByTestId(name).getByTestId(row).count()) return name;
+    return "";
+  };
+  await expect.poll(section).not.toBe("rail-running");
+  const resting = await section();
   await alice.getByTestId("account-menu-trigger").click();
   await alice.keyboard.press("Escape");
   const plays = () =>
@@ -261,11 +271,7 @@ test("@multiplayer a silent turn keeps the message without a reply, rail raise o
       { timeout: 20000 },
     )
     .toBe("no_reply");
-  const row = `agent-item-${agent}`;
-  await expect(alice.getByTestId("rail-running").getByTestId(row)).toHaveCount(
-    0,
-  );
-  await expect(alice.getByTestId("rail-yours").getByTestId(row)).toHaveCount(0);
+  await expect.poll(section).toBe(resting);
   await expect(alice.locator(".ah-turn-reply")).toHaveCount(replies);
   // Nothing waits for the owner, and the guest is not told it does. The
   // facts are read directly too: an absent card proves nothing until the

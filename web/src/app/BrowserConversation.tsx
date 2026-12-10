@@ -3566,10 +3566,7 @@ function BrowserConversationContent({
                         ...(sharedOwner.facts && id
                           ? withWaitingCards(
                               timeline,
-                              settledWaiting(
-                                sharedOwner.facts,
-                                current?.run_active,
-                              ),
+                              settledWaiting(sharedOwner.facts, current),
                               (request) => (
                                 <WaitingCard
                                   key={request.request}

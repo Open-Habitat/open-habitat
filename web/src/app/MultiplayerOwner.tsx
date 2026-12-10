@@ -1031,19 +1031,29 @@ export function WaitingCard({
 
 /** The requests the owner can act on now. The one the agent is still
  * answering waits for the answer: until the run settles, the owner has
- * nothing to continue from, and the agent may let the message pass without
- * a reply, which settles it with no card at all. */
+ * nothing to continue from. One the agent let pass without a reply asks
+ * nothing; the settlement names it at once, before the facts are read
+ * again. */
 export function settledWaiting(
   facts: Pick<OwnerShared, "turn" | "waiting_requests">,
-  runActive: boolean | undefined,
+  status:
+    | {
+        run_active?: boolean;
+        turn_settled?: { state: string; native_key: string } | null;
+      }
+    | undefined,
 ): WaitingRequest[] {
   const answering =
-    runActive && facts.turn?.by === "participant"
+    status?.run_active && facts.turn?.by === "participant"
       ? facts.turn.request
       : undefined;
-  return answering
-    ? facts.waiting_requests.filter((w) => w.request !== answering)
-    : facts.waiting_requests;
+  const silent =
+    status?.turn_settled?.state === "no_reply"
+      ? status.turn_settled.native_key
+      : undefined;
+  return facts.waiting_requests.filter(
+    (w) => w.request !== answering && w.entry_key !== silent,
+  );
 }
 
 /** Puts each waiting request's card right after the agent's text-only

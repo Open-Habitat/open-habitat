@@ -153,7 +153,7 @@ func taskfleetSkillsExtension(release, selectedRuntime string) []string {
 
 // nativeRecap reads the current branch of the user's own native history.
 // It does not infer ownership from browser input or store a browser copy.
-func (c *ConversationController) nativeRecap(s *conversation, manual ...bool) (recapData, latestMessage, bool) {
+func (c *ConversationController) nativeRecap(s *conversation) (recapData, latestMessage, bool) {
 	sessions, err := nativeSessions(c.nativeCfg())
 	if err != nil {
 		return recapData{}, latestMessage{}, false
@@ -171,8 +171,7 @@ func (c *ConversationController) nativeRecap(s *conversation, manual ...bool) (r
 	if selected == nil {
 		return recapData{}, latestMessage{}, false
 	}
-	scan, ok := scanNativeRecap(selected.path, c.cfg.UID, s.id, s.cwd, false, manual...)
-	return scan.recap, scan.latest, ok
+	return latestNativeRecap(selected.path, c.cfg.UID, s.id, s.cwd)
 }
 
 // latestMessage is the newest person or agent message on the active branch.
@@ -200,7 +199,7 @@ type recapScan struct {
 
 // scanNativeRecap stops at the newest recap and message unless full asks
 // for the whole branch, which counting turns needs.
-func scanNativeRecap(path string, uid int, id, cwd string, full bool, manual ...bool) (recapScan, bool) {
+func scanNativeRecap(path string, uid int, id, cwd string, full bool) (recapScan, bool) {
 	header := readNativeHeader(path, uid)
 	if header.id != id || header.cwd != cwd || header.state != "readable" {
 		return recapScan{}, false
@@ -290,11 +289,10 @@ func scanNativeRecap(path string, uid int, id, cwd string, full bool, manual ...
 				return true
 			}
 			if len(hold) == 3 && verifySilent(holdFacts[2], holdFacts[1], holdFacts[0], mark) {
+				// A silent turn is no exchange and no recap anchor, for a
+				// manual recap as for an automatic one, so the recap read
+				// and generation agree on what is current.
 				answered = false
-				if len(manual) > 0 && manual[0] && scan.latest.ID == "" {
-					scan.latest = latestMessage{ID: entry.ID, At: nativeTimestamp(entry.Timestamp)}
-					scan.latestKind = "user"
-				}
 			} else {
 				for _, e := range hold {
 					project(e)
@@ -515,7 +513,7 @@ func (c *ConversationController) recordRecapOutcome(s *conversation, trigger str
 // The native branch and latest message are authoritative. The RPC child and
 // extension both decline duplicates; this gate prevents parallel model calls.
 func (c *ConversationController) generateRecap(s *conversation, trigger string, epoch uint64) recapOutcome {
-	before, latest, ok := c.nativeRecap(s, trigger != "automatic")
+	before, latest, ok := c.nativeRecap(s)
 	if !ok {
 		return recapOutcome{Reason: "history_unavailable"}
 	}

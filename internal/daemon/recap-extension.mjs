@@ -141,12 +141,11 @@ export default function (pi) {
         const automatic = args?.trim() === 'automatic';
         if (automatic && !settings.automatic) return report(ctx, 'fenced');
         const branch = ctx.sessionManager.getBranch();
+        // A manual recap reads what people said in silence too; neither
+        // kind anchors to it (the daemon's scanNativeRecap agrees).
         const before = recapBranch(branch, !automatic);
-        const latestAnchor = (projected, native) => {
-          const silentInputs = new Set(silentTurns(native).map(t => t.input));
-          return [...projected].reverse().find(e => e.type === 'message' ? recapMessage(e) : !automatic && recapMessage(e) && silentInputs.has(e.id));
-        };
-        const lastMessage = latestAnchor(before, branch);
+        const latestAnchor = native => recapBranch(native).findLast(e => e.type === 'message' && recapMessage(e));
+        const lastMessage = latestAnchor(branch);
         const observation = native => recapBranch(native, true).findLast(recapMessage)?.id;
         if (!lastMessage) return report(ctx, 'no_message');
         const previous = [...before].reverse().find(e => e.type === 'custom' && e.customType === TYPE);
@@ -172,7 +171,7 @@ export default function (pi) {
         // generation in flight: the model saw the earlier branch only.
         if (observation(currentBranch) !== observation(branch)) return report(ctx, 'superseded', name(model));
         const current = recapBranch(currentBranch);
-        const latest = latestAnchor(automatic ? current : recapBranch(currentBranch, true), currentBranch);
+        const latest = latestAnchor(currentBranch);
         if (current.some(e => e.type === 'custom' && e.customType === TYPE && e.data?.through === lastMessage.id)) return report(ctx, 'done', name(model));
         if (latest?.id !== lastMessage.id) return report(ctx, 'superseded', name(model));
         pi.appendEntry(TYPE, { recap: result.recap, next: result.next, through: lastMessage.id, completedTurnCount: completedTurns(current), generatedAt: Date.now(), trigger: automatic ? 'automatic' : 'manual' });

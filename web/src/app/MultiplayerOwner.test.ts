@@ -17,16 +17,24 @@ describe("the owner's waiting cards", () => {
     },
     waiting_requests: [request("old"), request("new")],
   };
+  const shown = (status: Parameters<typeof settledWaiting>[1]) =>
+    settledWaiting(facts, status).map((w) => w.request);
 
   it("wait for the answer to the request the agent is still answering", () => {
-    expect(settledWaiting(facts, true).map((w) => w.request)).toEqual(["old"]);
+    expect(shown({ run_active: true })).toEqual(["old"]);
   });
 
-  it("show every request once the run has settled", () => {
-    expect(settledWaiting(facts, false).map((w) => w.request)).toEqual([
+  it("show every request once the run has settled with a reply", () => {
+    const settled = { state: "settled", native_key: "reply" };
+    expect(shown({ run_active: false, turn_settled: settled })).toEqual([
       "old",
       "new",
     ]);
+  });
+
+  it("never show the request a silent turn settled, even from facts read before it", () => {
+    const silent = { state: "no_reply", native_key: "entry-new" };
+    expect(shown({ run_active: false, turn_settled: silent })).toEqual(["old"]);
   });
 
   it("keep requests while someone else's run is active", () => {
@@ -34,6 +42,6 @@ describe("the owner's waiting cards", () => {
       ...facts,
       turn: { mode: "tools" as const, by: "owner" as const },
     };
-    expect(settledWaiting(owner, true)).toHaveLength(2);
+    expect(settledWaiting(owner, { run_active: true })).toHaveLength(2);
   });
 });
