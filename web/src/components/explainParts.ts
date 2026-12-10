@@ -439,6 +439,8 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="quote-jump"], [data-testid="sent-quote"]',
   },
   K35: { kind: "once", sel: '[data-testid="quote-remove"]' },
+  K36: { kind: "nav", sel: '[data-testid="jump-new-since-away"]' },
+  K37: { kind: "info", sel: '[data-testid="new-since-away-divider"]' },
   CL01: { kind: "info", sel: '[data-testid="link-mark"]' },
   CL02: { kind: "once", sel: '[data-testid="link-remove"]' },
   CL03: { kind: "once", sel: '[data-testid="link-append"]' },

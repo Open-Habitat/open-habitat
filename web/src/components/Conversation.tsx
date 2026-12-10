@@ -36,9 +36,17 @@ export function ConversationTimeline({
   suppressProblem = false,
   problem,
   onJumpToLatest,
+  sinceAway,
 }: {
   state: "loading" | "ready" | "empty" | "error" | "stale" | "unavailable";
-  items: (TimelineItem & { kind?: string })[];
+  items: (TimelineItem & { kind?: string; awayEntry?: string })[];
+  sinceAway?: {
+    first?: string;
+    total: number;
+    remaining: string[];
+    dividerSeen: boolean;
+    jump: () => void;
+  };
   newContentCount?: number;
   showJumpToLatest?: boolean;
   latestWorking?: boolean;
@@ -76,12 +84,44 @@ export function ConversationTimeline({
       ) : null}
       <ol className="ah-feed">
         {items.map((item) => (
-          <li key={item.id} data-kind={item.kind}>
+          <li
+            key={item.id}
+            data-kind={item.kind}
+            data-away-entry={sinceAway ? item.awayEntry : undefined}
+            data-away-unread={
+              item.awayEntry && sinceAway?.remaining.includes(item.awayEntry)
+                ? ""
+                : undefined
+            }
+          >
+            {item.awayEntry && sinceAway?.first === item.awayEntry ? (
+              <div
+                className="ah-since-away-divider"
+                data-testid="new-since-away-divider"
+              >
+                {txt.sinceAway(sinceAway.total, sinceAway.remaining.length)}
+              </div>
+            ) : null}
             {item.content}
           </li>
         ))}
       </ol>
-      {showJumpToLatest ? (
+      {sinceAway?.remaining.length ? (
+        <ConversationFloatingAction>
+          <Button
+            data-testid="jump-new-since-away"
+            size="row"
+            label={txt.jumpSinceAway(
+              sinceAway.dividerSeen,
+              sinceAway.remaining.length,
+            )}
+            variant="secondary"
+            trailingIcon="down"
+            presentation="floating"
+            onPress={sinceAway.jump}
+          />
+        </ConversationFloatingAction>
+      ) : showJumpToLatest ? (
         <ConversationFloatingAction>
           <Button
             data-unread-count={newContentCount}

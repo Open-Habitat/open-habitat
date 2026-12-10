@@ -1216,6 +1216,15 @@ const fi = {
       lead: "Poistaa lainauksen kentästä. Kirjoittamasi teksti jää.",
       try: "Poista",
     },
+    K36: {
+      name: "Seuraava lukematon",
+      lead: "Vie uuteen kohtaan keskustelussa. Luku kertoo, montako viestiä on vielä lukematta.",
+      try: "Siirry uuteen",
+    },
+    K37: {
+      name: "Uutta, kun olit poissa",
+      lead: "Tästä alkavat viestit, jotka olivat lukematta, kun palasit keskusteluun.",
+    },
     CL01: {
       name: "Viesti linkistä",
       lead: "Kertoo, että kentän teksti tuli painamastasi keskustelulinkistä eikä sitä ole lähetetty.",
@@ -3655,6 +3664,15 @@ export const explainModeText = catalog(
         name: "Remove quote",
         lead: "Removes the quote from the field. Your text stays.",
         try: "Remove",
+      },
+      K36: {
+        name: "Next unread",
+        lead: "Go to the new part of the conversation. The count shows how many messages are still unread.",
+        try: "Go to new messages",
+      },
+      K37: {
+        name: "New while you were away",
+        lead: "The messages that were unread when you returned start here.",
       },
       CL01: {
         name: "Message from a link",

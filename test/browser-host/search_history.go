@@ -6,13 +6,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 )
 
 // seedSearchHistory writes the default conversation for the ⌘K switcher's
 // search: 160 turns, so its words about map tiles (turns 3 and 4) lie two
 // pages back, and one compound hit in the newest turns (turn 150).
-func seedSearchHistory(path, cwd string) error {
+func seedSearchHistory(path, cwd string, withNew bool) error {
 	f, e := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
 	if e != nil {
 		return e
@@ -52,6 +53,15 @@ func seedSearchHistory(path, cwd string) error {
 			map[string]any{"type": "text", "text": reply},
 		}}); e != nil {
 			return e
+		}
+	}
+	if withNew {
+		for i := 0; i < 6; i++ {
+			if e := write(fmt.Sprintf("return%03d", i), map[string]any{"role": "assistant", "stopReason": "stop", "content": []any{
+				map[string]any{"type": "text", "text": fmt.Sprintf("New synthetic reply %d.\n\n", i) + strings.Repeat("A synthetic paragraph to fill the viewport.\n\n", 22)},
+			}}); e != nil {
+				return e
+			}
 		}
 	}
 	return f.Sync()

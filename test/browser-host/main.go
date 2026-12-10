@@ -1500,9 +1500,9 @@ esac
 						http.Error(w, "fixture failed", 500)
 						return
 					}
-				} else if mode == "search" {
+				} else if mode == "search" || mode == "search-return" {
 					cwd := filepath.Join(tmp, "alice", "src", "ordinary-dir")
-					if e := seedSearchHistory(path, cwd); e != nil {
+					if e := seedSearchHistory(path, cwd, mode == "search-return"); e != nil {
 						http.Error(w, "fixture failed", 500)
 						return
 					}

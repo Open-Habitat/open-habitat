@@ -130,6 +130,59 @@ for (const viewport of [
   });
 }
 
+for (const phone of [false, true]) {
+  test(`@since-away returns ${phone ? "on a phone to the old place" : "to the start of a long batch"}`, async ({
+    page,
+  }) => {
+    if (phone) await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    await page.goto("/settings/experimental");
+    const on = page
+      .getByTestId("experimental-new-since-away-choice")
+      .getByTestId("segment-on");
+    await on.click();
+    await expect(on).toHaveAttribute("aria-pressed", "true");
+    await page.goto(`/agents/${long}`);
+    await expect(page.locator(".ah-feed")).toContainText(
+      "Synteettinen vastaus 159.",
+    );
+    await expect.poll(() => gap(page)).toBeLessThan(2);
+    const left = phone ? await readBack(page, 1000) : undefined;
+    await page.goto(`/agents/${other}`);
+    expect(
+      (await page.request.get("/fixture/history?mode=search-return")).status(),
+    ).toBe(204);
+    await page.goto(`/agents/${long}`);
+    const divider = page.getByTestId("new-since-away-divider");
+    const jump = page
+      .getByRole("button")
+      .and(page.getByTestId("jump-new-since-away"));
+    await expect(divider).toBeAttached();
+    if (phone) {
+      await expectPlace(page, left);
+      await expect(divider).not.toBeInViewport();
+      await jump.click();
+    }
+    await expect(divider).toBeInViewport();
+    await expect.poll(() => gap(page)).toBeGreaterThan(500);
+    await expect(page.locator("[data-away-unread]")).toHaveCount(6);
+    await page.clock.install();
+    for (let count = 6; count > 0; count--) {
+      const row = page.locator("[data-away-unread]").first();
+      await row.evaluate((el) => el.scrollIntoView({ block: "end" }));
+      await page.clock.runFor(1100);
+      await expect(page.locator("[data-away-unread]")).toHaveCount(count - 1);
+    }
+    await expect(divider).toBeAttached();
+    await expect(jump).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator(".ah-feed")).toContainText(
+      "New synthetic reply 5.",
+    );
+    await expect(divider).toHaveCount(0);
+  });
+}
+
 test("@conversation-return a place in an older page is read back after a reload", async ({
   page,
 }) => {

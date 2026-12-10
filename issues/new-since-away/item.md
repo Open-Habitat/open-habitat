@@ -9,6 +9,7 @@ provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/new-since-away-impl
 lane: unlaned
 preparation: ready
+related: ['@proto-new-since-away']
 ---
 
 # Uutta, kun olit poissa: divider and opening position in every conversation
