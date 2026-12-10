@@ -1,3 +1,145 @@
+# Kierros D (ja B): paljon workereita ja prosesseja merkissä (10.12.)
+
+## Lyhyesti Jarille
+
+Tänään tuotannon merkki näyttää 20 px rivissä enintään kolme kiertävää
+workeripistettä; neljästä ylöspäin pisteet vaihtuvat luvuksi merkin
+viereen, ja kapean palkin renkaassa workereita ei näy lainkaan. Käynnissä
+oleva prosessi näkyy kahdesti: oven hidas ajelehtiminen merkissä ja
+erillinen pieni piste rivin lopussa (`.ah-nav-service`). Kierros vie
+prosessit merkkiin ja antaa workereille asteikon nollasta vähintään
+32:een. Erillinen prosessipiste on poissa kaikissa suunnissa.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-10-tilamerkit-paljon-1/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-10-tilamerkit-paljon-1/offline.html`
+  (`node design-system/prototypes/build-round.mjs rounds/2026-12-10-tilamerkit-paljon-1`;
+  kopio `/var/tmp/agent-keep/proto-status-marks-d/offline.html`).
+  Yksi tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä.
+  Tarkistettu `check-round.mjs`:llä (60 kuvaa, ei konsolivirheitä).
+- Kuvat: `/var/tmp/agent-keep/proto-status-marks-d/check/` (suunnat
+  vaaleana ja tummana, 1440 ja 390 px, liikkeettömänä, jokaisen
+  klikkauksen jälkeen).
+
+Sivulla, oletusnäkymässä: kaikkien kolmen suunnan **asteikko** päällekkäin,
+kukin yhden rivin kuvauksella: 0, 1, 2, 3, 5, 7, 8, 12, 16, 24 ja 32
+workeria ilman prosesseja ja kahden prosessin kanssa, rivin oikeassa
+koossa 20 px ja kolminkertaisena, liikkeessä kuten tuotannossa (ja
+liikkeettömänä, kun laite pyytää vähennettyä liikettä). **Kokeile**:
+workerit, sinua odottavat workerit ja prosessit yksi kerrallaan, kaikki
+kolme suuntaa rinnakkain. **Pääagentti**: työskentelee, valmis, sinun
+vuorosi tai luettu, jotta näkyy, että kerros toimii jokaisen tilan päällä.
+Valitsin vaihtaa suunnan, jolla piirretään leveä palkki työtilariveineen,
+kapea palkki ja puhelin (raskas ilta: 22 + 2 workeria, 32 workeria ja
+prosessi, 12 workeria ja 3 prosessia, kehityspalvelin hiljaisissa).
+
+Akseli: **mikä ominaisuus kantaa määrän, kun yksittäisiä pisteitä on
+liikaa, ja missä prosessit ovat.** Kaikissa sama: 1–7 workeria ovat
+erillisiä kiertäviä pisteitä (tuotannon kierto, sinua odottava
+keltaisena), merkin väri, asukas ja ovi kertovat edelleen agentin tilan,
+ja sinua odottavat workerit näkyvät keltaisina pisteinä (enintään kolme)
+määrästä riippumatta.
+
+| # | Suunta | Mitä se päättää | Milloin se on oikea | Hinta |
+| --- | --- | --- | --- | --- |
+| 1 | Aalto | 8:sta alkaen pisteet sulautuvat yhdeksi aalloksi; jokainen porras (8, 12, 16, 24, 32) nostaa aaltoa, tihentää harjoja ja nopeuttaa kiertoa. Prosessit: jokainen avaa renkaaseen oman ajelehtivan oven (yksi = tuotannon nykyinen ovi, 2–6 = niin monta ovea). | Kun halutaan yksi kanava workereille ja prosessit mahdollisimman lähellä tuotantoa. | 24 ja 32 eroavat 20 px koossa vain vähän (tiheämpi siksak). Ovet muuttavat renkaan, jonka muoto kertoo jo tilan (valmis = kiinni, työskentelee = kiertävä ovi): kaksi prosessia valmiissa merkissä näyttää rikkinäiseltä renkaalta. |
+| 2 | Kehät | 8:sta alkaen aalto, ja jokainen tuplaus lisää samankeskisen kehän: 8–15 yksi, 16–31 kaksi vastakkain kiertävää, 32+ kolme; korkea aalto on portaan yläpää (12, 24). Prosessit: viivoja merkin alareunassa kuin talon perustus, yksi kutakin (enintään kuusi), vuorotellen sykkien. | Kun portaiden pitää erottua yhdellä silmäyksellä rivikoossa ja ovi halutaan pitää vain tilalle. | Perustusviivat ovat 20 px koossa noin 1 px korkeita ja 2 px leveitä: ne näkyvät, mutta niiden määrää ei laske yli kolmen. Kolme kehää on merkin sisäosan raja; 64 tarvitsisi uuden keinon. |
+| 3 | Parvi | Jokainen worker ja prosessi on oma hiukkasensa: pallo = worker, neliö = prosessi. Yli seitsemän hiukkasta jakautuu kolmelle radalle, jotka kiertävät eri suuntiin, ja hiukkaset kulkevat aaltona. Määrä on tiheys; uusi työn laji saisi oman muotonsa. | Kun halutaan yksi sääntö kaikelle työlle ja tarkka määrä säilyy (jokainen on oikeasti piirretty). | Yli 12 hiukkasta ovat 20 px koossa alle 1,5 px; 16, 24 ja 32 näyttävät kaikki tiheältä pölyltä, ja neliö erottuu pallosta vain suurennettuna. |
+
+Suositus: **2 Kehät.**
+
+- Se antaa eniten erottuvia portaita oikeassa koossa: 1–7 pistettä
+  lasketaan, ja sen jälkeen kehien määrä (yksi, kaksi, kolme) ja aallon
+  korkeus näkyvät 20 px rivissä ja kapeassa renkaassa. Aallossa (1) ja
+  parvessa (3) suuret määrät sulautuvat toisiinsa.
+- Se on lisäävä niin kuin pyysit: workerit lisäävät kehiä sisään,
+  prosessit viivoja alle, ja tulevalle lajille jää oma paikkansa (esim.
+  merkin yläpuoli) ilman että vanhat muuttuvat. Ovi ja rengas jäävät
+  kertomaan vain agentin tilaa, joten valmis merkki pysyy kiinni-renkaana
+  myös prosessien kanssa.
+- Prosessien kanava on suunnan heikoin kohta. Jos perustusviivat ovat
+  liian pienet, suunnan 1 ovet voi yhdistää kehiin (workerit kehinä,
+  prosessit ovina); kysymys 2.
+
+## Suhde kierrokseen A
+
+Kierros A (rinnakkain) suosittaa workerit merkin *ulkopuolelle* kaarelle
+(Ulkokehä) ja työskentelevät workerit korostusvärisinä, jotta ne eivät
+sulaudu keltaiseen merkkiin. Tämä kierros piirtää workerit tuotannon
+tapaan merkin sisään ja `currentColor`-värisinä, jotta asteikko on
+verrattavissa tuotantoon. Portaat eivät riipu paikasta: jos Ulkokehä
+valitaan, samat portaat (pisteet → aalto → kehä tuplausta kohti) siirtyvät
+kaarelle, ja sisäosa jää vuorolle. Sinun vuorosi -tilassa (Pääagentti)
+näkyy sama ongelma, jonka A nimeää: keltaiset aallot keltaisessa
+merkissä.
+
+## Suhde kierrokseen C
+
+Kierros C (rinnakkain) suosittaa ihmisille toista ovea renkaan
+vasempaan alakulmaan. Se on vielä yksi syy olla käyttämättä ovia
+prosesseille (suunta 1): renkaassa olisi silloin agentin ovi, ihmisten
+ovi ja prosessien ovet, ja niiden merkitys pitäisi erottaa sijainnista.
+Suunnan 2 perustusviivat ovat alareunan keskellä; kolme viivaa jää
+selvästi ihmisten oven oikealle puolelle, kuusi ulottuu sen kohdalle.
+
+## Mitä näkymä olettaa hostilta
+
+- Workerit: ei mitään uutta (`spinoffs_working`, `spinoffs_idle`).
+- Prosessien **määrä** riville. Tänään rivimalli tietää vain, että jokin
+  käy (`backgroundRunning` ja palveluiden nimet `waiting_on`- ja
+  `non_waking_processes`-listoista); määrä saadaan samoista listoista
+  laskemalla, joten snapshotiin ei tarvita uutta kenttää, vain
+  `railNow`in rivimalliin luku.
+- Työtilarivin summat lasketaan selaimessa sen keskustelujen riveistä.
+
+## Kysymykset Jarille
+
+1. Kumpi asteikko: Kehät (2) vai Aalto (1)? Suositus on 2. Riittääkö
+   portaiksi 8, 16 ja 32 (kehien määrä), vai pitääkö myös 12 ja 24 erottua
+   varmasti (nyt korkeampi aalto)?
+2. Prosessit: perustusviivat (2), ovet renkaassa (1) vai neliöt
+   hiukkasina (3)? Ovet ovat lähimpänä tuotantoa (yksi prosessi näyttää
+   täsmälleen samalta kuin tänään), mutta ne avaavat valmiin merkin
+   renkaan.
+3. Näytetäänkö työtilarivillä sen keskustelujen workerit ja prosessit
+   yhteensä (kierros piirtää ne), vai kertooko työtilarivi edelleen vain
+   odottaako vai työskenteleekö jokin, kuten kierros A esittää?
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Erillinen prosessipiste rivin lopussa poistuu kaikissa suunnissa.**
+  Palvelun nimi jää rivin kuvaukseen ja työkaluvihjeeseen. Syy: pyysit
+  prosessit merkkiin; kaksi merkkiä samasta asiasta oli juuri se, mikä
+  tuntui väärältä.
+- **Suunnissa 2 ja 3 ovi ei ajelehdi prosessien takia.** Vaihtoehto: pitää
+  tuotannon ajelehtiminen oman prosessimerkin rinnalla. Syy: sama asia
+  kahdesti; ovi kertoo agentin tilan.
+- **Sinua odottavat workerit pysyvät keltaisina pisteinä aallon päällä,
+  enintään kolme.** Vaihtoehto: ne sulautuvat aaltoon. Syy: odottava
+  worker vaatii toimia, joten sitä ei saa hukata määrään.
+- **Portaat ovat 8–11, 12–15, 16–23, 24–31 ja 32+.** Vaihtoehto: jatkuva
+  muutos jokaisella lisäworkerilla. Syy: jatkuva muutos ei erotu 20 px
+  koossa; portaat erottuvat ja kertovat kertaluokan.
+- **Prosessien näkyvä määrä on enintään kuusi** (ovia tai viivoja);
+  enemmän näyttää kuudelta. Syy: tila loppuu, ja kuusi käynnissä olevaa
+  prosessia on jo poikkeus.
+- **Kapeassa renkaassa kerros on kirjainten ja renkaan välissä**
+  matalampana aaltona. Vaihtoehto: renkaan ulkopuolella (kierros A:n
+  tapaan). Syy: 40 px solussa ei ole ulkopuolella tilaa kolmelle kehälle.
+- **Työtilarivin oma merkki korvaa tuotannon työskentelee-vihjeen**
+  (`◌`); Sinun vuorosi -luku jää. Syy: kaksi työmerkkiä samalla rivillä.
+
+## Seuraava kierros
+
+Ehdotus: **yhdistä A:n ja D:n valinnat yhdeksi merkiksi.** Kun asteikko
+(kysymys 1) ja prosessien paikka (kysymys 2) on valittu ja kierros A:n
+suunta on päätetty, seuraava kierros piirtää yhden merkin, jossa A:n
+matriisi (kolme keltaista tilaa ja avain) ja tämän kierroksen asteikko
+ovat samalla sivulla, kahdella värivaihtoehdolla workereille
+(`currentColor` vai korostusväri). Sen jälkeen merkki on valmis
+vedokseksi ja toteutukseen (`HabitatMark`-kerros ja rivimallin
+prosessiluku).
+
 # Kierros C: moninpeli samassa merkissä (10.12.)
 
 ## Lyhyesti Jarille
