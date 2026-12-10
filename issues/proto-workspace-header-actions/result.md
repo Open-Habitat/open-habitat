@@ -1,3 +1,144 @@
+# Työtilan toiminnot, kierros 3 · 10.12.2026
+
+Kierros: `design-system/prototypes/rounds/2026-12-10-tyotilan-toiminnot-3/`.
+Rakennus repojuuresta:
+
+```sh
+node design-system/prototypes/build-round.mjs rounds/2026-12-10-tyotilan-toiminnot-3
+```
+
+Tulos on `design-system/prototypes/dist/2026-12-10-tyotilan-toiminnot-3/offline.html`:
+yksi itsenäinen tiedosto ilman kehyksiä, navigointia ja verkkoa, joten se
+avautuu Habitatin näkymänä. `check-round.mjs` meni läpi (kaikki suunnat
+vaaleana ja tummana, 1440 ja 390 px, 80 kuvaa, ei konsolivirheitä eikä
+vaakavieritystä).
+
+Valitsimessa ovat **1 Kehys**, **2 Tausta** ja **3 Merkki**. Jokaisen sivun
+yläreunassa on yksi rivi suunnasta ja suositus. Sivu on kaikissa sama:
+
+1. **Kerrokset erikseen**: palveluntarjoajien kuvat yksin, tason muodot
+   yksin, ajattelutasot off → max yksin, sekä koot 48 / 30 / 22 / 16 px ja
+   yksivärinen vihreän painikkeen päällä.
+2. **Koko matriisi**: jokainen malli (Anthropic Fable, Opus, Sonnet, Haiku;
+   OpenAI Astra, Sol, Terra, Luna; Gemini; DeepSeek; tuntematon) × jokainen
+   ajattelutaso off … max, kukin solu 40 px:nä ja 16 px:n siruna. Taso, jota
+   malli ei tarjoa (esim. Haiku xhigh), on haalea.
+3. **Malli-ruutu kymmenellä mallilla**, keskustelun mallisiru (16 px) ja
+   mallivalitsimen rivit (22 px) ajattelutason segmentteineen (16 px).
+4. **Sarake-otsake neljässä ikkunassa** (1600, 1280, kapea 1000, puhelin
+   390). Malli-ruutu avaa valitsimen, ja valinta päivittyy kaikkiin
+   ikkunoihin. Teema vaihtuu yläpalkista (Päivä / Yö).
+
+## Kerrokset (sinun päätöksesi, sama kaikissa suunnissa)
+
+1. **Palveluntarjoaja = kierroksen 2 Kuvan kuva**: Anthropic avoin kirja,
+   OpenAI viisisakarainen tähti, Google kaksi lomittuvaa ympyrää (kaksoset),
+   DeepSeek kaksi aaltoa, tuntematon katkoviivaympyrä. Väri reittilaatan
+   sävystä kuten kierroksella 2. Yksikään ei ole palveluntarjoajan logo.
+2. **Taso = monikulmio**: kevyin kolmio (Haiku, Luna), sitten neliö (Sonnet,
+   Terra), viisikulmio (Opus, Sol) ja kyvykkäin kuusikulmio (Fable, Astra),
+   järjestys `modelPresentation.ts`:n `familyTier`istä. Perhe, jolle tuote ei
+   tunne tasoja (Gemini, DeepSeek, tuntematon), saa ympyrän.
+3. **Ajattelu = viivagrafiikka** neutraalilla musteella, off … max eli
+   0 … 6 askelta.
+
+## Suunnat: miten kerrokset yhdistyvät
+
+- **1 Kehys** (suositus): monikulmio on kehys kuvan ympärillä ja ajattelu on
+  kehyksen viivan paksuus (seitsemän paksuutta). Kehyksen sisäreuna pysyy
+  paikallaan ja paksuus kasvaa ulospäin, joten kuva ei pienene ajattelun
+  kasvaessa. Off on ohut harmaa viiva, ei katoava, koska kehys kantaa myös
+  tason.
+- **2 Tausta**: monikulmio on sävytetty tausta kuvan alla ja ajattelu ohuita
+  samankeskisiä renkaita, yksi lisää tasoa kohti (max = kuusi rengasta).
+  Renkaat ovat ympyröitä eivätkä monikulmioita, koska kolmion ulkopuolinen
+  kopio kasvaa kaksi kertaa nopeammin kuin kuusikulmion eikä kuusi kolmiota
+  mahdu ruutuun. Alle 21 px:n koossa kuusi rengasta sulautuu, joten pieni
+  muoto on yksi rengas, jonka paksuus kasvaa (kuten Kehyksessä).
+- **3 Merkki**: kuva on yksin ja iso, taso on pieni täytetty monikulmiomerkki
+  oikeassa alakulmassa, ja ajattelu on lyhyiden vaakaviivojen määrä merkin
+  yllä (max = kuusi viivaa). Alle 21 px:n koossa viivoja on kolme, ja kukin
+  on ensin lyhyt ja sitten pitkä (kuusi askelta), kuten kierroksen 2
+  ajatuspisteet olivat puolikas ja kokonainen.
+
+Sarake ja Malli-ruudun pinta ovat kierroksen 2 mukaiset; Uusi keskustelu
+-painikkeen lopussa on edelleen työtilan mallin kuvake yksivärisenä.
+
+## Suositus
+
+**1 Kehys.** Se on ainoa suunta, jossa kolme kerrosta pysyvät kolmena
+erillisenä asiana kaikissa koissa: kuva ja sen väri kertovat
+palveluntarjoajan, kehyksen kulmat tason ja viivan paksuus ajattelun.
+Malli-ruudussa (48 px) ja valitsimen riveillä kuusikulmio, viisikulmio,
+neliö ja kolmio erottuvat heti, ja 16 px:n sirussa kehys on yhä selvä
+muoto. Heikkous: sirussa kuva jää pieneksi (kirja on 16 px:ssä noin 7 px:n
+kokoinen ja kolmion sisällä vielä pienempi), ja vierekkäiset ajattelutasot
+(esim. medium ja high) erottuvat paksuudesta vain rinnakkain; yksittäisestä
+kuvakkeesta luetaan "ohut, keskipaksu, paksu".
+
+Tausta (2) on pehmein ja näyttää renkaillaan eniten "ajattelulta", mutta
+48 px:ssäkin kuusi rengasta on lähes harmaa pinta, jonka määrää ei laske, ja
+pienenä se on Kehys sävytettynä. Merkki (3) pitää kuvan suurimpana ja sen
+viivat lasketaan helpoimmin, mutta 16 px:ssä merkin viisikulmio ja
+kuusikulmio ovat lähes samat, ja kuvake on kolme irrallista palaa eikä yksi
+muoto.
+
+## Mitä näkymä olettaa hostilta
+
+Ei mitään uutta, kuten kierroksella 2: perhe ja taso mallin tunnisteesta
+(`modelFamily()`, `familyTier`), palveluntarjoaja reitistä (`modelRoutes`) ja
+ajattelutaso työtilan valinnasta ja keskustelun `ModelChip`istä. Toteutus
+olisi yksi `ModelGlyph`-komponentti, jonka `WorkspaceModelTile`, `ModelChip`
+ja `ModelListPicker` ottavat käyttöön.
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Tasoton perhe saa ympyrän.** Vaihtoehdot: ei tasomuotoa lainkaan tai
+  katkoviivainen muoto. Kehys tarvitsee jonkin muodon, jonka paksuus kertoo
+  ajattelun; ympyrällä ei ole laskettavia kulmia, joten se ei väitä tasoa.
+  Tasoja verrataan vain saman palveluntarjoajan sisällä, joten Geminin
+  ympyrä ei kilpaile Fablen kuusikulmion kanssa.
+- **Kehyksen väri on ajattelun muste, ei palveluntarjoajan väri.** Kehys
+  kantaa tason ja ajattelun; jos se olisi perheen värinen, koko kuvake olisi
+  yhtä väriä eikä kuva erottuisi. Tausta ja Merkki käyttävät perheen väriä
+  tasomuodossa, koska niissä ajattelu on erillinen viiva.
+- **Off Kehyksessä on ohut harmaa viiva** (`--ah-muted`). Ensimmäinen
+  versio piirsi sen uran värillä, jolloin valitsimen muut rivit (jotka
+  näyttävät ajattelun off-tilassa) menettivät tasonsa näkyvistä.
+- **Monikulmioiden koot on sovitettu näköä varten**, ei samaan
+  sisäsäteeseen: kolmion sisäympyrä on pienin, joten kolmion sisällä kuva on
+  pienempi kuin kuusikulmion sisällä.
+- **Tason järjestys** on tuotteen oma (`familyTier`); OpenAI:n järjestys
+  tulee hinnoista kuten nyt.
+- **Gemini 3 Pro ja DeepSeek Chat** ovat edelleen esimerkkinimiä, joita
+  tuotteen `modelFamily()` ei tunnista.
+
+## Kysymykset
+
+1. Kehys, Tausta vai Merkki?
+2. Riittääkö ajattelulle viivan paksuus (Kehys), vaikka seitsemää tasoa ei
+   lue yksittäisestä kuvakkeesta tarkasti, vai pitääkö tason olla
+   laskettavissa (Merkin viivat)? Yhdistelmä on mahdollinen: Kehyksen kehys
+   ja Merkin viivat sen oikealla puolella.
+3. Tasottomalle perheelle ympyrä, vai ei tasomuotoa lainkaan?
+
+## Evidenssi
+
+Gitin ulkopuolella `/var/tmp/agent-keep/proto-workspace-header-actions/`:
+`round-3-checks/` (check-roundin kuvat), `round-3-frames/` (kerrokset,
+matriisi, ruudut, valitsin ja ikkunat 1280 / 390, vaalea ja tumma, kaikki
+kolme suuntaa) ja `round-3-offline.html` (rakennettu sivu).
+
+## Seuraava kierros
+
+Kun suunta on valittu, ehdotan toteutusta ilman uutta kierrosta: Sarakkeen
+asettelu (kierros 1) ja `ModelGlyph` valitulla kerrosjärjestelmällä samaan
+toteutukseen, labin vertailu tämän kierroksen ikkunoihin todisteeksi. Jos
+haluat yhdistelmän (kysymys 2), neljäs kierros vertaisi vain sitä ja
+Kehystä rinnakkain, mukaan lukien Korkea kontrasti -teema.
+
+---
+
 # Työtilan toiminnot, kierros 2 · 10.12.2026
 
 Kierros: `design-system/prototypes/rounds/2026-12-10-tyotilan-toiminnot-2/`.
