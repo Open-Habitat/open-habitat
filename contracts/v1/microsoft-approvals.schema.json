@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/microsoft-approvals.schema.json",
+  "title": "Microsoft calls held in the person's secrets companion for approval",
+  "description": "POST /api/v1/account/microsoft/approvals with no query or body lists the guarded Microsoft calls (send, delete, share) that the session's own secrets companion holds, and POST /api/v1/account/microsoft/approvals/decide with a decideRequest answers one of them. Both require an admitted session, app Origin and X-Agent-Host-CSRF; the companion is the session's own, never chosen by the request. params is the exact JSON the call would send, as a string so that the bytes shown are the bytes approved, duplicate keys included. A decision names the call by id and repeats the digest, generation and conversation it was shown with; anything else ends the call unmade. outcome decided means the decision was taken (an approved call then runs once); refused means no such pending call or a mismatched approval, expired that the call had expired. In both of those the call was not made.",
+  "anyOf": [
+    {"$ref": "#/$defs/list"},
+    {"$ref": "#/$defs/decideRequest"},
+    {"$ref": "#/$defs/decideReply"}
+  ],
+  "$defs": {
+    "list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "approvals"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "approvals": {"type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/approval"}}
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "conversation", "account", "area", "tool", "params", "digest", "generation", "expires"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 64},
+        "conversation": {"type": "string", "minLength": 1, "maxLength": 128},
+        "account": {"type": "string", "minLength": 1, "maxLength": 320},
+        "area": {"type": "string", "maxLength": 80},
+        "tool": {"type": "string", "minLength": 1, "maxLength": 120},
+        "params": {"type": "string", "minLength": 1, "maxLength": 4194304},
+        "digest": {"type": "string", "minLength": 1, "maxLength": 128},
+        "generation": {"type": "string", "minLength": 1, "maxLength": 128},
+        "expires": {"type": "string", "format": "date-time"}
+      }
+    },
+    "decideRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "digest", "generation", "conversation", "decision"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 64},
+        "digest": {"type": "string", "minLength": 1, "maxLength": 128},
+        "generation": {"type": "string", "minLength": 1, "maxLength": 128},
+        "conversation": {"type": "string", "minLength": 1, "maxLength": 128},
+        "decision": {"enum": ["allow", "deny"]}
+      }
+    },
+    "decideReply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "outcome"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "outcome": {"enum": ["decided", "refused", "expired"]}
+      }
+    }
+  }
+}

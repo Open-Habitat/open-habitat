@@ -10,6 +10,8 @@ import (
 
 func registerSecretsStatus(mux *http.ServeMux, a *Auth) {
 	mux.HandleFunc(secrets.StatusPath, a.secretsStatus(secrets.ReadControlStatus))
+	mux.HandleFunc(microsoftApprovalsPath, a.microsoftApprovals(secrets.ReadMicrosoftPending))
+	mux.HandleFunc(microsoftDecidePath, a.microsoftDecide(secrets.DecideMicrosoft))
 }
 
 func (a *Auth) secretsStatus(read func(context.Context, string, int) (secrets.ControlStatus, error)) http.HandlerFunc {
@@ -48,25 +50,7 @@ func (a *Auth) secretsStatus(read func(context.Context, string, int) (secrets.Co
 
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 		defer cancel()
-		authorize := func() (BrokerReply, bool) {
-			if a.broker == nil {
-				safe(w, http.StatusServiceUnavailable, "temporarily_unavailable")
-				return BrokerReply{}, false
-			}
-			reply, err := a.broker.Exchange(ctx, BrokerRequest{Operation: "authorize", ID: s.identity.Subject})
-			m, valid := brokerIdentity(s.identity.Subject, reply)
-			if err != nil || !valid || m != s.identity {
-				status, code := brokerCallbackCode(brokerReason(err, valid))
-				safe(w, status, code)
-				return BrokerReply{}, false
-			}
-			current, alive := a.authenticated(r)
-			if !alive || current.id != s.id || current.identity != s.identity {
-				safe(w, http.StatusUnauthorized, "authentication_required")
-				return BrokerReply{}, false
-			}
-			return reply, true
-		}
+		authorize := func() (BrokerReply, bool) { return a.companionAuthorize(ctx, w, r, s) }
 		before, ok := authorize()
 		if !ok {
 			return
@@ -91,4 +75,28 @@ func (a *Auth) secretsStatus(read func(context.Context, string, int) (secrets.Co
 		}
 		writeJSON(w, status)
 	}
+}
+
+// companionAuthorize asks the broker whether the session's person is still
+// admitted with the binding the session was issued for, and that the session
+// itself is still the same. The companion is derived from that binding only,
+// never from the request. A refusal has already been written.
+func (a *Auth) companionAuthorize(ctx context.Context, w http.ResponseWriter, r *http.Request, s session) (BrokerReply, bool) {
+	if a.broker == nil {
+		safe(w, http.StatusServiceUnavailable, "temporarily_unavailable")
+		return BrokerReply{}, false
+	}
+	reply, err := a.broker.Exchange(ctx, BrokerRequest{Operation: "authorize", ID: s.identity.Subject})
+	m, valid := brokerIdentity(s.identity.Subject, reply)
+	if err != nil || !valid || m != s.identity {
+		status, code := brokerCallbackCode(brokerReason(err, valid))
+		safe(w, status, code)
+		return BrokerReply{}, false
+	}
+	current, alive := a.authenticated(r)
+	if !alive || current.id != s.id || current.identity != s.identity {
+		safe(w, http.StatusUnauthorized, "authentication_required")
+		return BrokerReply{}, false
+	}
+	return reply, true
 }

@@ -45,6 +45,9 @@ for path in SCHEMA_FILES:
 checks = {
     "account-preferences.json": "account-preferences.schema.json",
     "secrets-status.json": "secrets-status.schema.json",
+    "microsoft-approvals.json": "microsoft-approvals.schema.json",
+    "microsoft-approval-decide.json": "microsoft-approvals.schema.json",
+    "microsoft-approval-outcome.json": "microsoft-approvals.schema.json",
     "site-language.json": "site-language.schema.json",
     "site-sign-in.json": "site-sign-in.schema.json",
     "passkey-list.json": "passkeys.schema.json",
