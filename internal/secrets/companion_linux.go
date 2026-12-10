@@ -305,7 +305,8 @@ type Status struct {
 }
 
 // Handler is the control route table. It is default-deny: the status read,
-// the Microsoft holder's pending list and decision, and the messaging
+// the Microsoft holder's pending list and decision, its connections'
+// sign-in, status and disconnect, and the messaging
 // Settings operations, and no route returns stored material. Every request
 // has already passed the gateway peer check, so a decision can only come
 // from the gateway.
@@ -331,6 +332,10 @@ func Handler(c Config, ms *Microsoft, messaging *MessagingHost) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.RawPath != "" || strings.Contains(r.URL.Path, "%") {
 			http.NotFound(w, r)
+			return
+		}
+		if ms != nil && strings.HasPrefix(r.URL.Path, microsoftControlPrefix) {
+			ms.connections(w, r)
 			return
 		}
 		if messaging != nil && strings.HasPrefix(r.URL.Path, messagingControlPrefix) {
@@ -408,9 +413,13 @@ func Run(ctx context.Context, person string) error {
 		return err
 	}
 	defer ln.Close()
-	ms := newMicrosoft(c)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	ms := newMicrosoft(ctx, c)
+	defer func() {
+		cancel()
+		ms.wg.Wait()
+	}()
 	runtimes, unusable := discoverMessaging()
 	messaging, err := NewMessagingHost(ctx, c.State, c.UID, runtimes)
 	usable := err == nil

@@ -237,7 +237,7 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 		// One synthetic Microsoft connection whose native server is this
 		// binary, run by the slot under the companion's UID.
 		self, _ := os.Executable()
-		microsoftResolver = func(c Config) msmcp.Resolver {
+		microsoftResolver = func(c Config, _ *microsoftStore) msmcp.Resolver {
 			return func(account string) (msmcp.Binding, error) {
 				if account != "a@example.test" {
 					return msmcp.Binding{}, ErrRefused

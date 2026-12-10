@@ -256,3 +256,117 @@ func hexID(s string) bool {
 	}
 	return true
 }
+
+// ErrMicrosoftRefused is the companion's answer that a connection change was
+// not made: another session's sign-in runs, a cache is being written, or the
+// request named nothing it holds. The caller re-reads status.
+var ErrMicrosoftRefused = errors.New("microsoft change refused")
+
+// MicrosoftCall is one Settings operation on the person's held Microsoft
+// connections. Session is the gateway's opaque binding of the Settings
+// session.
+type MicrosoftCall struct {
+	Operation  string // status | signin | cancel | disconnect | session-end
+	Session    string
+	Connection string
+	Level      string
+}
+
+// CallMicrosoftControl performs c and returns the companion's bounded,
+// validated view. session-end returns a zero reply.
+func CallMicrosoftControl(ctx context.Context, person string, personUID int, c MicrosoftCall) (MicrosoftControlReply, error) {
+	switch c.Operation {
+	case "status", "cancel", "session-end":
+		if c.Connection != "" || c.Level != "" {
+			return MicrosoftControlReply{}, ErrRefused
+		}
+	case "signin":
+		if _, _, ok := splitMicrosoftName(c.Connection); !ok || !validMicrosoftLevel(c.Level) {
+			return MicrosoftControlReply{}, ErrRefused
+		}
+	case "disconnect":
+		if _, _, ok := splitMicrosoftName(c.Connection); !ok || c.Level != "" {
+			return MicrosoftControlReply{}, ErrRefused
+		}
+	default:
+		return MicrosoftControlReply{}, ErrRefused
+	}
+	if !validSession(c.Session) {
+		return MicrosoftControlReply{}, ErrRefused
+	}
+	body, err := json.Marshal(microsoftControlRequest{Session: c.Session, Connection: c.Connection, Level: c.Level})
+	if err != nil {
+		return MicrosoftControlReply{}, ErrRefused
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://companion"+microsoftControlPrefix+c.Operation, bytes.NewReader(body))
+	if err != nil {
+		return MicrosoftControlReply{}, ErrRefused
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := controlRoundTrip(ctx, person, personUID, req)
+	if err != nil {
+		return MicrosoftControlReply{}, ErrRefused
+	}
+	defer resp.Body.Close()
+	switch {
+	case c.Operation == "session-end" && resp.StatusCode == http.StatusNoContent:
+		return MicrosoftControlReply{}, nil
+	case resp.StatusCode == http.StatusConflict:
+		return MicrosoftControlReply{}, ErrMicrosoftRefused
+	case resp.StatusCode != http.StatusOK || c.Operation == "session-end":
+		return MicrosoftControlReply{}, ErrRefused
+	}
+	return DecodeMicrosoftReply(resp.Body)
+}
+
+// maxMicrosoftConnections bounds the connections a reply may list.
+const maxMicrosoftConnections = 64
+
+// DecodeMicrosoftReply bounds and validates a companion reply so only the
+// closed vocabulary, names and the sign-in code reach the browser.
+func DecodeMicrosoftReply(r io.Reader) (MicrosoftControlReply, error) {
+	const limit = 64 << 10
+	b, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil || len(b) > limit {
+		return MicrosoftControlReply{}, ErrRefused
+	}
+	var reply MicrosoftControlReply
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if d.Decode(&reply) != nil || d.More() || reply.Version != 1 || reply.Connections == nil || len(reply.Connections) > maxMicrosoftConnections {
+		return MicrosoftControlReply{}, ErrRefused
+	}
+	for _, c := range reply.Connections {
+		if _, _, ok := splitMicrosoftName(c.Name); !ok || !validMicrosoftLevel(c.Level) || c.State != "ready" && c.State != "unavailable" {
+			return MicrosoftControlReply{}, ErrRefused
+		}
+	}
+	if s := reply.SignIn; s != nil {
+		switch s.State {
+		case SignInBusy:
+			if *s != (MicrosoftSignInView{State: SignInBusy}) {
+				return MicrosoftControlReply{}, ErrRefused
+			}
+			return reply, nil
+		case SignInWaiting, SignInCompleting, SignInDone, SignInFailed:
+		default:
+			return MicrosoftControlReply{}, ErrRefused
+		}
+		if _, _, ok := splitMicrosoftName(s.Connection); !ok || !validMicrosoftLevel(s.Level) {
+			return MicrosoftControlReply{}, ErrRefused
+		}
+		waiting := s.State == SignInWaiting
+		if waiting != (s.UserCode != "") || waiting != (s.URI != "") || waiting != (s.ExpiresAt != nil) || (s.Reason != "") != (s.State == SignInFailed) {
+			return MicrosoftControlReply{}, ErrRefused
+		}
+		if waiting && (!microsoftUserCode.MatchString(s.UserCode) || !microsoftVerification[s.URI] || s.ExpiresAt.After(time.Now().Add(16*time.Minute))) {
+			return MicrosoftControlReply{}, ErrRefused
+		}
+		switch s.Reason {
+		case "", ReasonDeclined, ReasonExpired, ReasonConsentRequired, ReasonAccountMismatch, ReasonNothingGranted, ReasonApplication, ReasonFailed:
+		default:
+			return MicrosoftControlReply{}, ErrRefused
+		}
+	}
+	return reply, nil
+}

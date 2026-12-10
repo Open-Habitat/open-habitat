@@ -26,10 +26,11 @@ import (
 // person's decision arrives over the gateway-only control socket, which is
 // the only way to Decide: nothing under the person's UID can reach it.
 //
-// No Microsoft connection is held here yet. Sign-in into the companion and
-// the per-connection cutover come later, so the resolver refuses every
-// account, the use socket is optional (no shipped unit passes it), and every
-// existing connection keeps running in the person's daemon, not isolated.
+// Connections are held here only after a fresh sign-in into the companion
+// (microsoft_signin_linux.go); the per-connection cutover that points a
+// connection's relays here comes later, so the use socket is optional (the
+// broker does not start it yet) and every existing connection keeps running
+// in the person's daemon, not isolated.
 
 const (
 	// UseBase is the broker's root-owned parent of the per-person use
@@ -44,12 +45,13 @@ func MicrosoftSocketPath(person string) string {
 	return filepath.Join(UseBase, person, "microsoft.sock")
 }
 
-// microsoftResolver builds the holder's bindings from companion state. No
-// connection is signed in to the companion in this release, so it refuses
-// every account. The distinct-UID qualification replaces it with a
-// synthetic connection.
-var microsoftResolver = func(Config) msmcp.Resolver {
-	return func(string) (msmcp.Binding, error) { return msmcp.Binding{}, ErrRefused }
+// microsoftResolver builds the holder's bindings from companion state; the
+// distinct-UID qualification may replace it with a synthetic connection.
+var microsoftResolver = func(c Config, store *microsoftStore) msmcp.Resolver {
+	if store == nil {
+		return func(string) (msmcp.Binding, error) { return msmcp.Binding{}, ErrRefused }
+	}
+	return store.resolver()
 }
 
 // Pending calls wait at most this long, and at most this many at once.
@@ -63,11 +65,22 @@ const (
 type Microsoft struct {
 	ledger *msmcp.Ledger
 	slot   *msmcp.Server
+	// store is nil when the companion's Microsoft state is unusable: then
+	// nothing is held, signed in or resolved.
+	store *microsoftStore
+	microsoftSignInState
 }
 
-func newMicrosoft(c Config) *Microsoft {
+func newMicrosoft(ctx context.Context, c Config) *Microsoft {
 	l := msmcp.NewLedger(approvalTTL, maxPending)
-	return &Microsoft{ledger: l, slot: msmcp.NewServer(microsoftResolver(c), msmcp.Options{Approve: l.Approve})}
+	store, err := newMicrosoftStore(c.State)
+	if err != nil {
+		store = nil
+	}
+	m := &Microsoft{ledger: l, store: store}
+	m.ctx = ctx
+	m.slot = msmcp.NewServer(microsoftResolver(c, store), msmcp.Options{Approve: l.Approve})
+	return m
 }
 
 // serve runs the slot on the validated use listener for the pinned person.

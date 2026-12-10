@@ -135,3 +135,21 @@ func AreaNames() []string {
 	}
 	return out
 }
+
+// HolderTools are the native tools a holder enables, sorted: every area's
+// tools less the sign-in and host-path ones. The daemon's tests pin them to
+// the list the person's own daemon enables.
+func HolderTools() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, a := range Areas {
+		for _, t := range a.Tools {
+			if !seen[t] && !slices.Contains(SignIn, t) && !slices.Contains(HostPathTools, t) {
+				seen[t] = true
+				out = append(out, t)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
