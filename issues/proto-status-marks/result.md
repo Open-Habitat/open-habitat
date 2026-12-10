@@ -1,3 +1,121 @@
+# Kierros A: vuoro ja workerien luku samassa merkissä (10.12.)
+
+## Lyhyesti Jarille
+
+*Uusi vastaus*, *Worker odottaa sinua* ja *Luettu, ei vastattu* ovat kaikki
+keltaisia, ja tuotannon merkissä niille ja workerien luvulle tulee kolme
+ongelmaa. Keltaisen merkin kiertävät pisteet ovat nekin keltaisia
+(`currentColor`), joten työskentelevät workerit sulautuvat vuoron väriin ja
+sinua odottava keltainen alipiste katoaa keltaiseen renkaaseen. Yli kolmen
+workerin luku piirtyy merkin viereen samaan kohtaan, jossa Merkin
+avainkiekko on. Lisäksi kapean palkin renkaassa workereita ei näy lainkaan.
+Kierros näyttää kolme tapaa jakaa merkki vuoron tilan ja luvun kesken.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-10-tilamerkit-a-1/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-10-tilamerkit-a-1/offline.html`
+  (`node design-system/prototypes/build-round.mjs rounds/2026-12-10-tilamerkit-a-1`).
+  Yksi tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä.
+  Tarkistettu `check-round.mjs`:llä (52 kuvaa, ei konsolivirheitä).
+- Kuvat: `/var/tmp/agent-keep/proto-status-marks-a/check/` (suunnat
+  vaaleana ja tummana, 1440 ja 390 px, jokaisen klikkauksen jälkeen) ja
+  `/var/tmp/agent-keep/proto-status-marks-a/zoom/` (matriisi, ilta ja kapea
+  palkki 2× tarkkuudella).
+
+Sivulla: **matriisi**, jossa jokainen kolmesta tilasta on 0, 1, 3 ja 6
+käynnissä olevan workerin kanssa, ilman avainta ja avaimen kanssa, sekä
+vertailurivi *Työskentelee*. Jokaisessa solussa on rivikoko 20 px, sama
+kaksinkertaisena ja kapean palkin rengas 40 px. Lisäksi Ainon ilta leveänä
+työtilariveineen ja kapeana, puhelin valikko auki ja kaikki yhdistelmät
+oikeina palkkeina. Tapahtumat: *Käännösten worker pysähtyy* (kolmesta
+yksi jää odottamaan sinua, kaksi jatkaa, ja rivi siirtyy Sinun vuorosi
+-osioon), *Galleria vastaa* (agentti vastaa kuuden workerin yhä
+työskennellessä), *Luet reittikartan vastauksen*, *Alusta*. Kaikki kolme
+suuntaa näkyvät oletusnäkymän yläreunassa yhden rivin kuvauksina.
+
+Akseli: **miten vuoron tila ja workerien luku jakavat merkin.** Kaikissa
+suunnissa sama: merkin väri ja asukas kertovat vuoron tilan (koputtava =
+uusi vastaus, ontto ovella = luettu), avain on oikeassa alakulmassa
+(Merkki), ja Worker odottaa sinua -rivillä agentin oma asukas pysyy
+kotona, koska ovella on worker eikä agentti.
+
+| # | Suunta | Mitä se päättää | Milloin se on oikea | Hinta |
+| --- | --- | --- | --- | --- |
+| 1 | Kiertolaiset | Tuotannon kiertävät pisteet, mutta omassa värissään: työskentelevä korostusvärinen, sinua odottava keltainen reunuksella oven puolella. Yli kolme → luku oikeaan yläkulmaan (pois avaimen paikalta). Kapeassa renkaassa samat pisteet helminä renkaan vasemmalla reunalla. | Kun halutaan pienin muutos tuotantoon. | 20 px merkissä pisteet ovat noin 2 px; vihreä piste keltaisen sisällä erottuu heikosti, erityisesti tummassa. Neljästä ylöspäin pisteet vaihtuvat luvuksi, joten sama asia näyttää kahdelta eri merkiltä. |
+| 2 | Luku kulmassa | Ei kiertoa. Merkki kertoo vain vuoron tilan; workerit ovat aina luku vasemmassa yläkulmassa, keltainen osa = odottaa sinua, korostusvärinen osa = työskentelee (esim. `1│3`). Ovi (oikea yläkulma) jää näkyviin, avain oikeaan alakulmaan. | Kun luku on tärkeämpi kuin liike, ja kun workereita voi olla paljon. | Merkkiin tulee teksti, joka on 20 px koossa 9 px numero. Kaksi kulmaa täynnä, ja luku muistuttaa osion lukua (*Sinun vuorosi 5*), vaikka tarkoittaa eri asiaa. |
+| 3 | Ulkokehä | Workerit pisteinä merkin ulkopuolella kaarella, joka alkaa ylhäältä ja kiertää vasemmalle eikä koskaan ulotu avaimen kulmaan; kahdeksaan asti jokainen erikseen. Sinua odottava on isompi keltainen piste erillään oven kohdalla. Kapeassa palkissa sama kaari renkaan ympärillä. | Kun merkin sisäosa varataan vuorolle ja määrän pitää näkyä yhdellä silmäyksellä ilman numeroa. | Merkki vie rivissä pari pikseliä enemmän tilaa vasemmalle. Yli kahdeksan tarvitsee oman muotonsa (kierros D). |
+
+Suositus: **3 Ulkokehä.**
+
+- Vuoro ja luku eivät jaa samaa pintaa: sisäosa (väri, asukas, ovi) on
+  vuoron, ulkokehä workerien. Siksi Uusi vastaus ja Luettu näyttävät
+  samalta 0, 1, 3 ja 6 workerin kanssa, ja sinua odottava worker erottuu
+  keltaisena muusta kehästä, kun suunnassa 1 se katoaa keltaiseen
+  renkaaseen.
+- Sama merkki pysyy samana yhdestä kuuteen: ei vaihtoa pisteistä luvuksi
+  kesken (1), eikä numeroa, joka sekoittuu osion lukuun (2). Kaari kasvaa
+  vain pituuttaan, joten lisäys on additiivinen, ja kierros D voi jatkaa
+  siitä aallolla yli 6–7 workerin.
+- Kaari kiertää yläkautta vasemmalle, joten oikea alakulma jää aina
+  avaimelle, ja kapea rengas saa workerit ensimmäistä kertaa näkyviin
+  samalla säännöllä.
+
+## Mitä näkymä olettaa hostilta
+
+Ei mitään uutta. Snapshotissa ovat jo `spinoffs_working` ja `spinoffs_idle`
+(`spinoffCounts`), joista kaikki kolme suuntaa piirtyvät. Ero tuotantoon on
+vain `agentMark`-järjestyksessä (alla päätöksissä).
+
+## Kysymykset Jarille
+
+1. Kumpi: ulkokehä (3) vai luku kulmassa (2)? Suositus on 3. Suunta 1 on
+   mukana tuotannon vertailukohtana.
+2. Kuuluuko Worker odottaa sinua -rivi Sinun vuorosi -osioon silloinkin,
+   kun saman agentin muut workerit vielä työskentelevät? Kierros sanoo
+   kyllä; tuotanto antaa työskentelyn voittaa, ja rivi jää Käynnissä
+   -osioon, vaikka worker odottaa sinua.
+3. Riittääkö, että Worker odottaa sinua eroaa Uudesta vastauksesta
+   asukkaalla, joka ei koputa (worker on ovella, agentti ei), vai pitääkö
+   eron näkyä myös sanoin rivin kuvauksen ulkopuolella?
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Worker odottaa sinua voittaa työskentelevät workerit.** Rivi on sinun
+  vuorosi, ja sen merkki on keltainen, vaikka muita workereita on
+  käynnissä (luku näkyy silti). Vaihtoehto: tuotannon järjestys
+  (`agentMark`: `spinoffWorking` ennen `spinoffIdle`), jossa rivi näyttää
+  työskentelevältä. Syy: worker odottaa ihmistä eikä etene ennen sitä, ja
+  juuri silloin ihmisen pitää huomata se.
+- **Worker odottaa sinua: agentin asukas pysyy kotona.** Rengas on
+  keltainen, mutta asukas ei koputa eikä tule ovelle (ei myöskään
+  liikkeettömänä). Vaihtoehto: tuotannon koputtava asukas, jolloin rivi
+  näyttää samalta kuin Uusi vastaus. Syy: ovella on worker, ei agentti, ja
+  kolmesta keltaisesta tilasta jokainen saa oman muotonsa.
+- **Työskentelevän workerin väri on korostusväri, ei merkin väri.**
+  Vaihtoehto: `currentColor` kuten tuotannossa. Syy: keltaisessa merkissä
+  keltaiset workerit näyttäisivät sinua odottavilta.
+- **Työtilarivi ei näytä workerien lukua.** Se kertoo edelleen vain,
+  odottaako jokin (luku sisältää sinua odottavan workerin) vai
+  työskenteleekö jokin. Syy: työtilarivi vastaa kysymykseen "missä
+  tapahtuu", ja luku kuuluu keskusteluriville.
+- **Puhelimen valikkomerkki ennallaan** (Sinun vuorosi -luku ja avain);
+  sinua odottava worker sisältyy lukuun.
+- **Avain uuden tai luetun vastauksen rivillä tarkoittaa osallistujan
+  pyyntöä.** Työkalun lupa ja agentin kysymys ovat itse kysymistiloja,
+  jolloin merkki on kysyvä eikä vastaustila (tuotannon `agentMark`).
+  Matriisin avainrivit näyttävät siksi moninpelin pyynnön, joka voi tulla
+  mille tahansa riville.
+
+## Seuraava kierros
+
+Ehdotus: **yhdistä valittu suunta kierroksiin B ja D.** Jos ulkokehä
+valitaan, B (prosessit merkissä) ja D (paljon workereita, aalto yli 6–7)
+rakentuvat suoraan sen päälle: kehä on se paikka, johon prosessit ja
+lisää workereita lisätään, ja sisäosa jää vuorolle. Kierros A:n matriisi
+kannattaa pitää mukana sellaisenaan, jotta näkyy, ettei B tai D riko
+kolmea keltaista tilaa. Jos valitaan luku kulmassa, B ja D tarvitsevat
+oman paikkansa luvun rinnalla, ja se kannattaa ratkaista ennen niitä.
+
 # Kierros 1: keskustelujen ja agenttien tilamerkit yhtenä joukkona (10.12.)
 
 ## Lyhyesti Jarille
