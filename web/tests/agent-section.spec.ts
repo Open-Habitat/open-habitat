@@ -124,3 +124,66 @@ test("@agent-section the agent's quiet choice holds its reply in Hiljaiset until
   });
   await expect(row(page, "rail-yours", id)).toBeVisible({ timeout: 15000 });
 });
+
+async function setWake(page: Page, id: string) {
+  const at = new Date(Date.now() + 2 * 864e5)
+    .toISOString()
+    .replace(/\.\d+Z$/, "Z");
+  await expect
+    .poll(
+      async () =>
+        (
+          await page.request.get(
+            `/fixture/wake?id=${encodeURIComponent(id)}&at=${encodeURIComponent(at)}&note=${encodeURIComponent("Synthetic wake")}`,
+          )
+        ).status(),
+      { timeout: 15000 },
+    )
+    .toBe(204);
+}
+
+test("@agent-section a pending wake holds the reply in Käynnissä, by default and by an explicit running choice, but not against yours", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  // Default: a wake set in the turn, no section choice.
+  const id = await openConversation(page);
+  await page.getByTestId("message-input").fill("hidas wake default");
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("composer-stop")).toBeVisible();
+  await setWake(page, id);
+  await expect(page.getByTestId("composer-stop")).toHaveCount(0, {
+    timeout: 60000,
+  });
+  await expect(row(page, "rail-running", id)).toBeVisible({ timeout: 30000 });
+  await expect(row(page, "rail-yours", id)).toHaveCount(0);
+
+  // Explicit running holds as the default does.
+  await page.getByTestId("message-input").fill("hidas wake running");
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("composer-stop")).toBeVisible();
+  await choose(page, id, "running");
+  await expect(page.getByTestId("composer-stop")).toHaveCount(0, {
+    timeout: 60000,
+  });
+  await expect(row(page, "rail-running", id)).toBeVisible({ timeout: 30000 });
+  await expect(row(page, "rail-yours", id)).toHaveCount(0);
+
+  // The agent's explicit yours wins over the wake: it asks or reports.
+  await page.getByTestId("message-input").fill("hidas wake yours");
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("composer-stop")).toBeVisible();
+  await choose(page, id, "yours");
+  await expect(page.getByTestId("composer-stop")).toHaveCount(0, {
+    timeout: 60000,
+  });
+  await expect(row(page, "rail-yours", id)).toBeVisible({ timeout: 30000 });
+  await expect(row(page, "rail-running", id)).toHaveCount(0);
+
+  // So does the person's Ei nyt, which moves the row to Hiljaiset.
+  await row(page, "rail-yours", id).hover();
+  await row(page, "rail-yours", id)
+    .getByTestId("rail-not-now-conversation")
+    .click();
+  await expect(row(page, "rail-quiet", id)).toBeVisible();
+});

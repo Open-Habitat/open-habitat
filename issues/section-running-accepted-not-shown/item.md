@@ -3,11 +3,13 @@ created: 2026-12-10
 updated: 2026-12-10
 type: bug
 reporter: jari
-status: open
+status: fixed
 priority: normal
 provenance: maintainer
 source_ref: chat:2026-12-10/running-not-shown
 lane: unlaned
+closed: 2026-12-10
+closed_by: agent
 ---
 
 # section update --section running is accepted but the conversation stays in Sinun vuorosi

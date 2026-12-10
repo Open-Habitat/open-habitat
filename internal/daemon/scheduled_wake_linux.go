@@ -25,7 +25,7 @@ import (
 )
 
 // Scheduled wake: the agent asks to be woken at a time, the
-// conversation waits in Hiljaiset meanwhile, and at that time Habitat starts
+// conversation waits meanwhile (Käynnissä by default), and at that time Habitat starts
 // its Pi if it has stopped and gives the agent a turn with the wake's note.
 // The reply then rises to Sinun vuorosi like any reply. The person never sets
 // a wake directly; they ask the agent, which runs
@@ -321,6 +321,17 @@ func wakeView(w scheduledWake) map[string]any {
 	return v
 }
 
+// hasPendingWake says whether the conversation has a wake still to fire. A
+// wake that fired or was cancelled no longer brings the agent back.
+func hasPendingWake(value wakesFile, agentID string) bool {
+	for _, w := range pendingWakes(value) {
+		if w.AgentID == agentID {
+			return true
+		}
+	}
+	return false
+}
+
 // snapshotWakes is what the snapshot shows of one conversation's wakes: the
 // pending ones in time order. A wake that has fired is told in the
 // conversation by Habitat's line, not on the rail row.
@@ -509,8 +520,7 @@ func parseWakeTime(at string) (time.Time, bool) {
 	return t, true
 }
 
-// createWake stores a new wake for the verified current launch q and places
-// the conversation in Hiljaiset while the turn runs. A repeat with the same
+// createWake stores a new wake for the verified current launch q. A repeat with the same
 // idempotency key returns the stored wake (replayed) when its time and note
 // agree and is refused when they do not.
 func (c *ConversationController) createWake(q agentConversationQuery, at, note, key string) (map[string]any, int, string) {
@@ -564,8 +574,9 @@ func (c *ConversationController) createWake(q agentConversationQuery, at, note, 
 	if !replayed {
 		diagnostic.New(os.Stderr, "daemon").Info("scheduled_wake", "outcome", "created", "agent_id", q.id, "wake_id", made.ID)
 		// Setting a wake does not choose the rail section: the same turn may
-		// ask the person something, and Hiljaiset would hide it. An agent
-		// whose turn only waits for the wake sets quiet itself.
+		// ask the person something. The pending wake makes the snapshot's
+		// reply_wait live, so the default is Käynnissä; an agent that asks
+		// sets yours itself.
 		c.wakesChanged(q.id)
 	}
 	return reply, 0, ""

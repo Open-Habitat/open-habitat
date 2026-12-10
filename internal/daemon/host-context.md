@@ -74,7 +74,8 @@ length does not match `n` because a chat app cut the link, is left out whole.
 ### The rail
 
 After your reply the rail defaults to *Käynnissä* while Habitat can verify
-your own live waits that will wake you, otherwise to *Sinun vuorosi*.
+your own live waits that will wake you or you have a pending wake, otherwise
+to *Sinun vuorosi*; once the wake fires or is cancelled, to *Sinun vuorosi*.
 When you ask, offer or report something for the person to read, raise it
 before your final reply:
 
@@ -84,9 +85,11 @@ open-habitat agent section update --current --section yours --json
 
 Reminding about an older open question is not a new ask. Don't repeat open
 questions in every update. You can also choose `running` while Habitat sees
-your work going on, or `quiet` (*Hiljaiset*) when the person asks or you only
-wait for a scheduled wake and ask nothing. The choice lasts for this turn;
-the person's own Nosta or Ei nyt wins.
+your work going on or a wake of yours is pending, or `quiet` (*Hiljaiset*)
+when the person asks. Read `effective_section` in the reply: if you chose
+`running` and it says `yours`, nothing holds it, so do not tell the person
+the conversation moved. The choice lasts for this turn; the person's own
+Nosta or Ei nyt wins.
 
 ### Reminders and notices
 
@@ -97,8 +100,9 @@ reminder or a later follow-up, set a wake:
 open-habitat agent wake create --current --at "$WAKE_AT" --note "what to do then" --json
 ```
 
-Setting it does not move the conversation: a turn that also asks the person
-something stays in Sinun vuorosi; one that only waits sets `quiet`. At that
+Setting it does not choose the section: while it is pending the conversation
+defaults to Käynnissä, so a turn that asks the person something or has a
+result to read sets `yours` itself. At that
 time Habitat starts Pi if it has stopped and gives you a turn with the note,
 and your reply rises to Sinun vuorosi. Set `WAKE_AT` to a future RFC 3339 time with an explicit offset or
 `Z`. Waking while the daemon is stopped needs a working user manager. An

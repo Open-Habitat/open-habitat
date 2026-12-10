@@ -11,6 +11,19 @@
     "agent_id": { "$ref": "common.schema.json#/$defs/agentId" },
     "agent_section": { "$ref": "#/$defs/choice" },
     "changed": { "type": "boolean" },
+    "effective_section": {
+      "description": "Where the rail puts the conversation when the turn ends if nothing changes before then. It differs from agent_section only for running with nothing to hold it: then it is yours, and warning says so.",
+      "enum": ["yours", "running", "quiet"]
+    },
+    "held_by": {
+      "description": "What keeps a running choice in Käynnissä: a pending wake of the conversation, or a live wait that will wake the agent.",
+      "enum": ["wake", "wait"]
+    },
+    "warning": {
+      "description": "Present when the choice will not be honoured as it stands. The agent must not tell the person the conversation moved.",
+      "type": "string",
+      "maxLength": 400
+    },
     "event_cursor": { "$ref": "common.schema.json#/$defs/cursor" }
   },
   "$defs": {

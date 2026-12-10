@@ -161,24 +161,32 @@ export function railNow({
         ? (current ?? a).agent_section?.section
         : undefined;
     const reply = (current ?? a).last_reply;
-    const defaultHeld =
+    // A verified wait or a pending wake of the agent's own brings it back,
+    // so the conversation is held in Käynnissä by default and by an explicit
+    // running choice alike.
+    const waitLive =
       replyCanClaimTurn &&
-      !choice &&
       !a.failure &&
       !a.interrupted_turn &&
       !facts.pendingQuestion &&
-      facts.process === "daemon_managed_live" &&
       !!reply &&
-      current?.reply_wait === "live" &&
+      // A pending wake needs no live Pi: Habitat starts it again, so the
+      // hold survives an idle stop or a daemon restart. A process wait
+      // needs the Pi that owns it.
+      ((facts.process === "daemon_managed_live" &&
+        current?.reply_wait === "live") ||
+        (!!(current ?? a).wakes?.length && !facts.runActive)) &&
       (!turnStatus?.turn_settled?.native_key ||
         turnStatus.turn_settled.native_key === reply.id);
+    const defaultHeld = waitLive && !choice;
     const agentHeld =
       defaultHeld ||
       choice === "quiet" ||
       (choice === "running" &&
-        ((observed.running &&
-          observed.activity !== "closed" &&
-          observed.activity !== "waiting") ||
+        (waitLive ||
+          (observed.running &&
+            observed.activity !== "closed" &&
+            observed.activity !== "waiting") ||
           workerBusy));
     // Settlement can reach the tab before the snapshot that checks its
     // waits. Don't briefly move the row or announce that reply in between.
@@ -271,7 +279,11 @@ export function railNow({
     const failed = crashed || cut || failure !== undefined;
     // Hiljaiset lists every other conversation, finished worktree
     // conversations included (Jari 1.11.2026).
-    const isQuiet = !turn && !live && !checkingWaits && !crashed && !cut;
+    // A wake-only wait runs no process, so `live` is false: a reply held by
+    // its wake (default or running choice) still sits in Käynnissä.
+    const wakeHeld = waitLive && (!choice || choice === "running");
+    const isQuiet =
+      !turn && !live && !wakeHeld && !checkingWaits && !crashed && !cut;
     const name = w.display_name ?? w.name;
     const state =
       failure === "turn_error"
@@ -383,7 +395,7 @@ export function railNow({
       turnMark: raised ? "raised" : read ? "read" : undefined,
       turnAction: raised
         ? "lower"
-        : isQuiet || (defaultHeld && !turn && !checkingWaits)
+        : isQuiet || ((defaultHeld || wakeHeld) && !turn && !checkingWaits)
           ? "raise"
           : turn && !facts.pendingQuestion
             ? "not_now"

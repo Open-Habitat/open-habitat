@@ -1122,6 +1122,35 @@ describe("the agent's own section choice", () => {
     ).toBe("running");
   });
 
+  it("holds an explicit running choice while a pending wake brings the agent back", () => {
+    // A wake alone: no process waits, the daemon reports reply_wait live.
+    // The Pi may be stopped (idle stop, restart): the wake restarts it.
+    const woken = agent("c", {
+      last_reply: reply,
+      process: "confirmed_exited",
+      run_active: false,
+      wakes: [
+        {
+          id: "wk_0123456789abcdef",
+          at: at(9),
+          note: "n",
+          set_by: "agent",
+          set_at: at(1),
+        },
+      ],
+    });
+    const view = (row: Agent) => run([row], { attention: [["c", "new"]] });
+    expect(section(view(woken), "c")).toBe("running");
+    expect(section(view({ ...woken, ...choose("running") }), "c")).toBe(
+      "running",
+    );
+    expect(section(view({ ...woken, ...choose("yours") }), "c")).toBe("yours");
+    // The wake fired or was cancelled (no longer listed): nothing holds it.
+    expect(
+      section(view({ ...woken, ...choose("running"), wakes: undefined }), "c"),
+    ).toBe("yours");
+  });
+
   it("keeps a running choice in Käynnissä while the agent waits on background work", () => {
     const sessions = [
       { agent_id: "c", workspace_id: "ws_example00" } as Session,

@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -159,6 +160,10 @@ func (c *ConversationController) chooseSection(q agentConversationQuery, section
 	c.mu.Lock()
 	s := c.sessions[id]
 	running := s != nil && s.runActive
+	var rpc *piRPC
+	if s != nil {
+		rpc = s.rpc
+	}
 	c.mu.Unlock()
 	if !running {
 		return nil, 409, "conversation_not_running"
@@ -168,6 +173,22 @@ func (c *ConversationController) chooseSection(q agentConversationQuery, section
 		return nil, 503, "native_source_unavailable"
 	}
 	reply := map[string]any{"schema_version": 1, "agent_id": q.id, "agent_section": choice, "changed": changed}
+	// The rail honours running only while something brings the agent back.
+	// Say now whether that holds, so the agent does not tell the person the
+	// conversation moved when it will not.
+	if section == "running" {
+		if why, known := c.runningHeldBy(q.id, rpc); why != "" {
+			reply["effective_section"], reply["held_by"] = "running", why
+		} else if !known {
+			reply["effective_section"] = "yours"
+			reply["warning"] = "running_unverified: Habitat could not check your live waits just now and no wake of yours is pending; do not tell the person the conversation moved unless a wake is set"
+		} else {
+			reply["effective_section"] = "yours"
+			reply["warning"] = "running_not_held: no pending wake and no live wait that will wake you, so the conversation shows in Sinun vuorosi when your turn ends; set a wake or start the wait first, or do not tell the person it moved"
+		}
+	} else {
+		reply["effective_section"] = section
+	}
 	if changed && c.journal != nil {
 		if cursor := c.journal.appendInvalidation(q.id); cursor != "" {
 			reply["event_cursor"] = cursor
@@ -196,4 +217,29 @@ func (c *ConversationController) FixtureAgentSection(id, section string) int {
 		return 204
 	}
 	return status
+}
+
+// runningHeldBy names what keeps a running choice in Käynnissä after the
+// turn: a pending wake of the conversation, or a live wait Pi reports. It is
+// empty when nothing does at this moment; known is false when the live waits
+// could not be read, so "nothing holds it" is not established.
+func (c *ConversationController) runningHeldBy(id string, rpc *piRPC) (why string, known bool) {
+	if wakes, err := readWakes(c.home); err == nil && hasPendingWake(wakes, id) {
+		return "wake", true
+	}
+	if rpc == nil {
+		return "", true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	inv := rpc.inventory(ctx)
+	if inv.Availability != "available" {
+		return "", false
+	}
+	for _, w := range inventoryWaiting(inv) {
+		if w.verifiedWake {
+			return "wait", true
+		}
+	}
+	return "", true
 }

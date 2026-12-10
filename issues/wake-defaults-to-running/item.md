@@ -3,11 +3,13 @@ created: 2026-12-10
 updated: 2026-12-10
 type: improvement
 reporter: jari
-status: open
+status: done
 priority: normal
 provenance: maintainer
 source_ref: chat:2026-12-10/wake-running
 lane: unlaned
+closed: 2026-12-10
+closed_by: agent
 ---
 
 # A pending wake keeps the conversation in Käynnissä by default

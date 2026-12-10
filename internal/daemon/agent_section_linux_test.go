@@ -325,3 +325,55 @@ for line in sys.stdin:
 		}
 	}
 }
+
+// A wake counts as holding the conversation only while it is pending: one
+// that fired or was cancelled brings nobody back.
+func TestPendingWakeAloneHoldsRunning(t *testing.T) {
+	now := time.Now()
+	id := "pi:" + turnTestID
+	wake := func(status string) wakesFile {
+		w := scheduledWake{ID: "wk_0123456789abcdef", AgentID: id, At: stamp(now.Add(time.Hour)), Note: "x", SetBy: "agent", SetAt: stamp(now), Status: status}
+		return wakesFile{Wakes: []scheduledWake{w}}
+	}
+	for status, want := range map[string]bool{"pending": true, "fired": false, "cancelled": false} {
+		if got := hasPendingWake(wake(status), id); got != want {
+			t.Errorf("%s wake: hasPendingWake = %t; want %t", status, got, want)
+		}
+	}
+	if hasPendingWake(wake("pending"), "pi:other") {
+		t.Error("another conversation's wake held this one")
+	}
+
+	// The command reports what the rail will do, so the agent cannot claim
+	// a move that will not happen.
+	c, _, home := sectionFixture(t, true)
+	reply := func(section string) map[string]any {
+		w := postSection(c, "", `{"section":"`+section+`"}`)
+		if w.Code != 200 {
+			t.Fatalf("%s: %d %s", section, w.Code, w.Body.String())
+		}
+		var out map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if out := reply("running"); out["effective_section"] != "yours" || out["warning"] == nil || out["held_by"] != nil {
+		t.Fatalf("running with nothing to hold it: %v", out)
+	}
+	if out := reply("quiet"); out["effective_section"] != "quiet" || out["warning"] != nil {
+		t.Fatalf("quiet: %v", out)
+	}
+	if err := saveWakes(home, wake("pending"), now); err != nil {
+		t.Fatal(err)
+	}
+	if out := reply("running"); out["effective_section"] != "running" || out["held_by"] != "wake" || out["warning"] != nil {
+		t.Fatalf("running with a pending wake: %v", out)
+	}
+	if err := saveWakes(home, wake("fired"), now); err != nil {
+		t.Fatal(err)
+	}
+	if out := reply("running"); out["effective_section"] != "yours" {
+		t.Fatalf("running after the wake fired: %v", out)
+	}
+}

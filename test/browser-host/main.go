@@ -1374,8 +1374,8 @@ esac
 				return
 			case "/fixture/wake":
 				// As the conversation's Pi running open-habitat agent wake
-				// create --current: the wake is stored and, during a turn,
-				// the conversation is placed in Hiljaiset.
+				// create --current: the wake is stored; the rail section is
+				// left to the ordinary rule.
 				q := r.URL.Query()
 				if status := conversationHandlers[0].Load().(*daemon.ConversationController).FixtureWake(q.Get("id"), q.Get("at"), q.Get("note")); status != 204 {
 					http.Error(w, "fixture failed", status)
