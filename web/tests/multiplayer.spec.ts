@@ -250,7 +250,7 @@ test("@multiplayer a silent turn keeps the message without a reply, rail raise o
     .poll(
       async () => {
         const response = await alice.request.get(
-          `/api/v1/agents/${agent}/status`,
+          `/api/v1/conversations/${agent.replace(/^pi:/, "")}/status`,
         );
         if (!response.ok()) return undefined;
         return (await response.json()).turn_settled?.state;
