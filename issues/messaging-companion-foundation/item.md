@@ -2,7 +2,7 @@
 created: 2026-12-10
 updated: 2026-12-10
 type: task
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: taskfleet:01m9gj3pkdc3bv0y04v4za4ccm/implementation-part:messaging-companion-foundation
@@ -13,6 +13,8 @@ blocked_by: ['@secret-egress-provision-use', '@secret-egress-gateway-control']
 lane: messaging-apps
 lane_seq: 1
 preparation: ready
+closed: 2026-12-10
+closed_by: worker
 ---
 
 # Build the linked messaging companion boundary with a fake adapter
@@ -36,3 +38,9 @@ Use `scripts/test-focused.sh --area contracts` and focused `--area go` for compa
 ### 2026-12-10T19:22:25Z · @worker
 
 Adopted the offline policy and use fixture and added same-account recovery with read/send fencing and offline withdrawal. The issue stays open for Settings/session invalidation, installed socket lifecycle, daemon and relay wiring, supervised fixture children, and the integrated qualification. See result.md.
+
+## Resolution
+
+### 2026-12-10T20:16:13Z · @worker
+
+Foundation integrated against a fake adapter: supervised children under the companion UID with private state, gateway Settings control with session invalidation, the installed use listener, the agent's MCP tools and a distinct-UID qualification. Pi entry registration moved to messaging-pi-entry; see result.md.
