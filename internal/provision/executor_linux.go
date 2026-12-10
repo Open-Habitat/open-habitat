@@ -85,7 +85,7 @@ func commandBudget(ctx context.Context, path string, args ...string) time.Durati
 	budget := 3 * time.Second
 	// Starting a socket waits for the broker-owned root binding gate, which
 	// may itself wait briefly for a concurrent broker authorize lock holder.
-	if path == systemctl && len(args) == 2 && args[0] == "start" && (strings.HasPrefix(args[1], "open-habitat-daemon@") || strings.HasPrefix(args[1], "open-habitat-agent@") || strings.HasPrefix(args[1], "open-habitat-guest@")) && strings.HasSuffix(args[1], ".socket") {
+	if path == systemctl && len(args) == 2 && args[0] == "start" && (strings.HasPrefix(args[1], "open-habitat-daemon@") || strings.HasPrefix(args[1], "open-habitat-agent@") || strings.HasPrefix(args[1], "open-habitat-guest@") || strings.HasPrefix(args[1], "open-habitat-secrets@") || strings.HasPrefix(args[1], "open-habitat-secrets-use@")) && strings.HasSuffix(args[1], ".socket") {
 		// The binding gate may wait up to 30s for the committed-ledger lock.
 		// Leave time for its checks and for systemd to finish binding.
 		budget = 45 * time.Second
@@ -103,7 +103,7 @@ func commandBudget(ctx context.Context, path string, args ...string) time.Durati
 	}
 	// The secrets companion holds no children; its stop is short but may
 	// wait for an in-flight control request to finish.
-	if path == systemctl && (len(args) == 3 && args[0] == "stop" && strings.HasPrefix(args[1], "open-habitat-secrets@") || len(args) == 2 && args[0] == "stop" && strings.HasPrefix(args[1], "open-habitat-secrets-use@")) {
+	if path == systemctl && (len(args) == 3 && args[0] == "stop" && strings.HasPrefix(args[1], "open-habitat-secrets@") || len(args) == 2 && args[0] == "stop" && (strings.HasPrefix(args[1], "open-habitat-secrets-use@") || strings.HasPrefix(args[1], "open-habitat-secrets@") && strings.HasSuffix(args[1], ".service"))) {
 		budget = 15 * time.Second
 	}
 	// A removal's close-out waits for the person's user manager, with

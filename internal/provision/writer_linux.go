@@ -404,6 +404,9 @@ func (w Writer) Handle(ctx context.Context, r Request) Reply {
 	if r.Operation == OpStopRevoked {
 		return w.handleStopRevoked(ctx)
 	}
+	if r.Operation == OpCompanionUse {
+		return w.handleCompanionUse(ctx, r)
+	}
 	if removalOperation(r.Operation) {
 		return w.handleRemoval(ctx, r)
 	}

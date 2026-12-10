@@ -96,6 +96,10 @@ type companionFake struct {
 	createErr bool
 	created   []string
 	started   []ExecutorIdentity
+	// holds is what CompanionHolds answers; useErr fails StartCompanionUse.
+	holds      bool
+	useErr     bool
+	useStarted []ExecutorIdentity
 }
 
 func (h *companionFake) CreateCompanion(_ context.Context, i ExecutorIdentity) (uint32, error) {
@@ -115,6 +119,16 @@ func (h *companionFake) StartCompanion(_ context.Context, i ExecutorIdentity) er
 	h.started = append(h.started, i)
 	return nil
 }
+func (h *companionFake) StartCompanionUse(_ context.Context, i ExecutorIdentity) error {
+	h.cmu.Lock()
+	defer h.cmu.Unlock()
+	if h.useErr {
+		return errors.New("refused")
+	}
+	h.useStarted = append(h.useStarted, i)
+	return nil
+}
+func (h *companionFake) CompanionHolds(ExecutorIdentity) bool { return h.holds }
 
 func ledgerOf(t *testing.T, w Writer) ledgerFile {
 	t.Helper()

@@ -79,6 +79,10 @@ type companionHost interface {
 	CreateCompanion(context.Context, ExecutorIdentity) (uint32, error)
 	VerifyCompanion(context.Context, ExecutorIdentity) error
 	StartCompanion(context.Context, ExecutorIdentity) error
+	// StartCompanionUse starts the Microsoft use socket of a companion that
+	// holds a connection; CompanionHolds says whether it holds one.
+	StartCompanionUse(context.Context, ExecutorIdentity) error
+	CompanionHolds(ExecutorIdentity) bool
 }
 
 var errCompanion = errors.New("companion refused")
@@ -574,6 +578,14 @@ func (w Writer) startCompanions(ctx context.Context, only string) {
 		start, cancel := context.WithTimeout(ctx, 60*time.Second)
 		err := host.StartCompanion(start, i)
 		cancel()
+		// A companion holding Microsoft connections gets its use socket
+		// back after a reboot or broker restart, so the person's held
+		// connections do not wait for a visit to Settings.
+		if err == nil && host.CompanionHolds(i) {
+			use, cancel := context.WithTimeout(ctx, companionUseBudget)
+			err = host.StartCompanionUse(use, i)
+			cancel()
+		}
 		if w.CompanionEvent != nil {
 			w.CompanionEvent(i.username, err == nil)
 		}
