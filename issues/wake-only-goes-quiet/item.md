@@ -3,12 +3,16 @@ created: 2026-12-10
 updated: 2026-12-10
 type: improvement
 reporter: jari
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/wake-quiet
 lane: unlaned
 preparation: ready
+closed: 2026-12-10
+commits:
+- hash: 56ff47362
+  summary: Put wake-only replies in Quiet
 ---
 
 # A conversation that only waits for a wake goes to Hiljaiset
