@@ -71,6 +71,9 @@ func NewMessagingHost(ctx context.Context, state string, uid int, runtimes map[M
 	if err := privateDir(base, uid); err != nil {
 		return nil, err
 	}
+	// Validate every app before starting any child, so a refusal leaves
+	// nothing running behind a host that was never returned.
+	var restore []*appHost
 	for app, rt := range runtimes {
 		if h.m.slot(app) == nil {
 			return nil, ErrRefused
@@ -84,7 +87,10 @@ func NewMessagingHost(ctx context.Context, state string, uid int, runtimes map[M
 			return nil, ErrRefused
 		}
 		for _, e := range entries {
-			if name := e.Name(); strings.HasPrefix(name, "stage-") || strings.HasPrefix(name, "retired-") {
+			// A stage, an install the companion stopped before committing it,
+			// and a retired device are all discarded: only a committed live
+			// directory is a device.
+			if name := e.Name(); strings.HasPrefix(name, "stage-") || strings.HasPrefix(name, "retired-") || name == "pending" {
 				if os.RemoveAll(filepath.Join(a.dir, name)) != nil {
 					return nil, ErrRefused
 				}
@@ -95,10 +101,15 @@ func NewMessagingHost(ctx context.Context, state string, uid int, runtimes map[M
 		switch err := unix.Lstat(filepath.Join(a.dir, "live"), &st); {
 		case err == unix.ENOENT:
 		case err == nil && st.Mode&unix.S_IFMT == unix.S_IFDIR && int(st.Uid) == uid && st.Mode&07777 == 0700:
-			a.restore()
+			restore = append(restore, a)
 		default:
 			return nil, ErrRefused
 		}
+	}
+	for _, a := range restore {
+		a.mu.Lock()
+		a.restore()
+		a.mu.Unlock()
 	}
 	context.AfterFunc(ctx, h.halt)
 	return h, nil
@@ -119,15 +130,15 @@ func privateDir(path string, uid int) error {
 
 func (h *MessagingHost) app(app MessagingApp) *appHost { return h.apps[app] }
 
-// halt stops every child at companion shutdown without discarding state.
+// halt stops every child at companion shutdown. A committed device keeps
+// its state; an attempt or uncommitted install is discarded.
 func (h *MessagingHost) halt() {
 	for _, a := range h.apps {
 		a.mu.Lock()
 		a.dropAttempt()
-		for _, d := range []*liveDevice{a.installing, a.live} {
-			if d != nil {
-				d.halt()
-			}
+		a.dropInstalling()
+		if a.live != nil {
+			a.live.halt()
 		}
 		a.mu.Unlock()
 	}
@@ -164,6 +175,10 @@ func (h *MessagingHost) Begin(app MessagingApp, session string) error {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.live != nil && !a.live.isClosed() && a.live.pending() {
+		// A device being restored holds no link yet but owns live.
+		return ErrRefused
+	}
 	stage, err := h.m.Begin(app, session)
 	if err != nil {
 		return err
@@ -214,7 +229,7 @@ func (a *appHost) dropAttempt() {
 func (a *appHost) dropInstalling() {
 	if d := a.installing; d != nil {
 		a.installing = nil
-		d.Close()
+		d.refuse()
 	}
 }
 
@@ -257,13 +272,13 @@ func (a *appHost) attemptEvent(at *linkAttempt, f adapterFrame) {
 func (a *appHost) install(at *linkAttempt, account string) {
 	a.attempt = nil
 	at.child.Close()
-	live := filepath.Join(a.dir, "live")
-	if unix.Renameat2(unix.AT_FDCWD, at.dir, unix.AT_FDCWD, live, unix.RENAME_NOREPLACE) != nil {
+	pending := filepath.Join(a.dir, "pending")
+	if unix.Renameat2(unix.AT_FDCWD, at.dir, unix.AT_FDCWD, pending, unix.RENAME_NOREPLACE) != nil {
 		a.h.m.CancelStage(a.app, at.session, at.stage)
 		_ = os.RemoveAll(at.dir)
 		return
 	}
-	d := &liveDevice{a: a, dir: live, stageSession: at.session}
+	d := &liveDevice{a: a, dir: pending, stageSession: at.session}
 	d.install = func(verified string, chats []DirectChat) (*MessagingLink, error) {
 		if verified != account {
 			d.refuse()
@@ -282,12 +297,15 @@ func (a *appHost) install(at *linkAttempt, account string) {
 		return
 	}
 	time.AfterFunc(installTimeout, func() {
-		if d.pending() {
-			d.refuse()
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if a.installing == d {
+			a.dropInstalling()
 		}
 	})
 }
 
+// restore runs under a.mu for a committed live directory.
 func (a *appHost) restore() {
 	d := &liveDevice{a: a, dir: filepath.Join(a.dir, "live")}
 	d.install = func(verified string, chats []DirectChat) (*MessagingLink, error) {
@@ -299,14 +317,65 @@ func (a *appHost) restore() {
 	}
 }
 
-// installed moves d to the live position after Messaging accepted it.
-func (a *appHost) installed(d *liveDevice) {
+// commit runs d's install from its first ready under a.mu, so it is ordered
+// against cancel, logout, disconnect, timeout and shutdown: either they win
+// and nothing installs, or the install wins and they see an installed device.
+// A new link's state moves from pending to live only once Messaging accepted
+// it, so a companion stopped earlier restores nothing.
+func (a *appHost) commit(d *liveDevice, account string, chats []DirectChat) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.installing == d {
-		a.installing = nil
+	d.mu.Lock()
+	install, fresh := d.install, d.stageSession != ""
+	d.mu.Unlock()
+	if install == nil || d.isClosed() || fresh && a.installing != d || !fresh && a.live != d {
+		return
 	}
+	next, err := install(account, chats)
+	if err != nil {
+		if a.installing == d {
+			a.installing = nil
+		}
+		if a.live == d {
+			a.live = nil
+		}
+		return
+	}
+	if fresh {
+		live := filepath.Join(a.dir, "live")
+		d.mu.Lock()
+		pending := d.dir
+		d.mu.Unlock()
+		if unix.Renameat2(unix.AT_FDCWD, pending, unix.AT_FDCWD, live, unix.RENAME_NOREPLACE) != nil {
+			a.installing = nil
+			a.h.m.Disconnect(a.app)
+			return
+		}
+		d.mu.Lock()
+		d.dir = live
+		d.mu.Unlock()
+	}
+	d.mu.Lock()
+	d.install, d.link, d.backoff = nil, next, 0
+	d.mu.Unlock()
+	a.installing = nil
 	a.live = d
+}
+
+// terminal handles provider evidence that a device cannot be used before it
+// was installed: an install is refused, a restore is discarded and the app
+// asks for relink. It runs under a.mu like commit.
+func (a *appHost) terminal(d *liveDevice, state MessagingState) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	switch {
+	case a.installing == d:
+		a.dropInstalling()
+	case a.live == d && d.pending():
+		a.live = nil
+		d.Close()
+		a.h.m.markLost(a.app, state)
+	}
 }
 
 // Cancel ends session's attempt; another session's attempt is untouched.
@@ -444,7 +513,7 @@ func (d *liveDevice) Close() {
 		return
 	}
 	d.closed = true
-	c := d.child
+	c, dir := d.child, d.dir
 	d.child = nil
 	d.mu.Unlock()
 	if c != nil {
@@ -453,9 +522,15 @@ func (d *liveDevice) Close() {
 	var name [8]byte
 	_, _ = rand.Read(name[:])
 	retired := filepath.Join(d.a.dir, "retired-"+hex.EncodeToString(name[:]))
-	if unix.Renameat2(unix.AT_FDCWD, d.dir, unix.AT_FDCWD, retired, unix.RENAME_NOREPLACE) == nil {
+	if unix.Renameat2(unix.AT_FDCWD, dir, unix.AT_FDCWD, retired, unix.RENAME_NOREPLACE) == nil {
 		_ = os.RemoveAll(retired)
 	}
+}
+
+func (d *liveDevice) isClosed() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.closed
 }
 
 func (d *liveDevice) halt() {
@@ -498,14 +573,7 @@ func (d *liveDevice) event(c *adapterChild, f adapterFrame) {
 	switch f.Event {
 	case "ready":
 		if install != nil {
-			next, err := install(f.Account, rows(f.Chats))
-			if err != nil {
-				return
-			}
-			d.mu.Lock()
-			d.install, d.link, d.backoff = nil, next, 0
-			d.mu.Unlock()
-			d.a.installed(d)
+			d.a.commit(d, f.Account, rows(f.Chats))
 			return
 		}
 		// A reconnect without a preceding outage still renews the epoch, so
@@ -538,14 +606,20 @@ func (d *liveDevice) event(c *adapterChild, f adapterFrame) {
 	case "unavailable":
 		d.setLink(c, m.Pause(link))
 	case "lost":
+		state := MessagingRelink
 		switch f.Reason {
 		case "relink":
-			m.Lost(link, MessagingRelink)
 		case "conflict":
-			m.Lost(link, MessagingConflict)
+			state = MessagingConflict
 		default:
 			c.Close()
+			return
 		}
+		if install != nil {
+			d.a.terminal(d, state)
+			return
+		}
+		m.Lost(link, state)
 	default:
 		c.Close()
 	}
@@ -564,7 +638,13 @@ func (d *liveDevice) exited(c *adapterChild) {
 	d.mu.Unlock()
 	if install != nil && fresh {
 		// A new link that cannot open its own state is not installed.
-		d.refuse()
+		d.a.mu.Lock()
+		if d.a.installing == d {
+			d.a.dropInstalling()
+		} else {
+			d.refuse()
+		}
+		d.a.mu.Unlock()
 		return
 	}
 	if link != nil {

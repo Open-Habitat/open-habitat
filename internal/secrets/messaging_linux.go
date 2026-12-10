@@ -396,6 +396,20 @@ func (m *Messaging) Lost(link *MessagingLink, state MessagingState) {
 	}
 }
 
+// markLost records terminal evidence about a restored device that never
+// installed a link; there is nothing to revoke but the state to show.
+func (m *Messaging) markLost(app MessagingApp, state MessagingState) {
+	s := m.slot(app)
+	if s == nil || state != MessagingRelink && state != MessagingConflict {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.link == nil && s.stage == nil {
+		s.state = state
+	}
+}
+
 // UpdateChats replaces provider Settings metadata. Missing peer bindings
 // drop the corresponding choice and all retained text. Invalid account or
 // ambiguous metadata fails the entire connection closed.

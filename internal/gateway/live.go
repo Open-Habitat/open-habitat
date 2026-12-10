@@ -105,6 +105,19 @@ type liveRelay struct{ cancel context.CancelFunc }
 // publishSessions also ends relays synchronously with authority changes. All
 // callers hold mu, including the post-rename/directory-sync-failure path.
 func (a *Auth) publishSessions(next map[string]session) {
+	if a.endMessaging != nil {
+		// However a session ends (logout, ending it from another session,
+		// revocation, expiry or store loss), its link attempt ends with it.
+		live := make(map[string]bool, len(next))
+		for _, s := range next {
+			live[s.id] = true
+		}
+		for _, old := range a.sessions {
+			if !live[old.id] && old.id != "" {
+				go a.endMessaging(old)
+			}
+		}
+	}
 	a.sessions = next
 	a.pruneEditorSessions()
 	for key, relays := range a.live {

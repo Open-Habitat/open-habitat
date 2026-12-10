@@ -231,12 +231,21 @@ func linkDevice(t *testing.T, h *MessagingHost, ctl *fakeController, app Messagi
 	stage.emit(fmt.Sprintf(`{"event":"linked","account":%q}`, account))
 	stage.gone()
 	live := ctl.next()
-	if live.state != account || filepath.Base(live.dir) != "live" || filepath.Base(stage.dir) == "live" {
+	if live.state != account || filepath.Base(live.dir) != "pending" {
 		t.Fatalf("live session did not open the staged state: %+v", live)
 	}
 	live.expect(`{"op":"run"}`)
 	live.emit(chatsFrame("ready", account))
 	eventually(t, "installed link", func() bool { return h.m.Status(app) == MessagingEmpty })
+	// Only an accepted link is committed to live, where restart finds it.
+	pending := live.dir
+	live.dir = filepath.Join(filepath.Dir(pending), "live")
+	if _, err := os.Stat(pending); !os.IsNotExist(err) {
+		t.Fatal("pending state survived commit", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(live.dir, "device")); err != nil || string(b) != account {
+		t.Fatal("committed state", err)
+	}
 	if _, err := os.Stat(stage.dir); !os.IsNotExist(err) {
 		t.Fatal("stage directory survived installation", err)
 	}
@@ -580,4 +589,151 @@ func TestDecodeMessagingReplyIsClosed(t *testing.T) {
 			t.Fatal("accepted", bad)
 		}
 	}
+}
+
+func preparedState(t *testing.T, apps ...string) string {
+	t.Helper()
+	state := t.TempDir()
+	if err := os.Chmod(state, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(state, "messaging"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, app := range apps {
+		if err := os.Mkdir(filepath.Join(state, "messaging", app), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return state
+}
+
+func TestMessagingHostStopDuringInstallRestoresNothing(t *testing.T) {
+	state := preparedState(t)
+	ctl := newFakeController(t, Signal)
+	ctx, cancel := context.WithCancel(context.Background())
+	h, err := NewMessagingHost(ctx, state, os.Geteuid(), map[MessagingApp]MessagingRuntime{Signal: ctl.rt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Begin(Signal, sessionA); err != nil {
+		t.Fatal(err)
+	}
+	stage := ctl.next()
+	stage.expect(`{"op":"link","device_name":"Open Habitat"}`)
+	stage.command("state account-1")
+	stage.emit(`{"event":"linked","account":"account-1"}`)
+	live := ctl.next()
+	live.expect(`{"op":"run"}`)
+	// The companion stops before the session's first ready.
+	cancel()
+	live.gone()
+	eventually(t, "uncommitted install discarded", func() bool {
+		entries, err := os.ReadDir(filepath.Join(state, "messaging", "signal"))
+		return err == nil && len(entries) == 0
+	})
+	// A crash leaves pending behind instead; startup discards it.
+	if err := os.Mkdir(filepath.Join(state, "messaging", "signal", "pending"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	ctx2, cancel2 := context.WithCancel(context.Background())
+	defer cancel2()
+	h2, err := NewMessagingHost(ctx2, state, os.Geteuid(), map[MessagingApp]MessagingRuntime{Signal: ctl.rt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctl.none(500 * time.Millisecond)
+	if h2.m.Status(Signal) != MessagingUnlinked {
+		t.Fatal("an uncommitted link was restored")
+	}
+	if _, err := os.Stat(filepath.Join(state, "messaging", "signal", "pending")); !os.IsNotExist(err) {
+		t.Fatal("pending state survived restart", err)
+	}
+}
+
+// Cancel racing the first ready has one outcome: no link and no state, or
+// an installed link with its state. Never a published link without state.
+func TestMessagingHostCancelRacesCommit(t *testing.T) {
+	h, state, ctls := newTestHost(t, Signal)
+	ctl := ctls[Signal]
+	for i := range 20 {
+		if err := h.Begin(Signal, sessionA); err != nil {
+			t.Fatal(i, err)
+		}
+		stage := ctl.next()
+		stage.expect(`{"op":"link","device_name":"Open Habitat"}`)
+		stage.command("state account-1")
+		stage.emit(`{"event":"linked","account":"account-1"}`)
+		live := ctl.next()
+		live.expect(`{"op":"run"}`)
+		live.emit(chatsFrame("ready", "account-1"))
+		if i%2 == 0 {
+			time.Sleep(time.Duration(i) * 100 * time.Microsecond)
+		}
+		h.Cancel(Signal, sessionA)
+		time.Sleep(20 * time.Millisecond)
+		dev := filepath.Join(state, "messaging", "signal", "live", "device")
+		_, err := os.Stat(dev)
+		switch h.m.Status(Signal) {
+		case MessagingEmpty:
+			if err != nil {
+				t.Fatal(i, "installed link without native state", err)
+			}
+		case MessagingUnlinked:
+			if !os.IsNotExist(err) {
+				t.Fatal(i, "canceled link kept native state", err)
+			}
+		default:
+			t.Fatal(i, "state", h.m.Status(Signal))
+		}
+		if err := h.Disconnect(Signal); err != nil {
+			t.Fatal(err)
+		}
+		live.c.Close()
+	}
+}
+
+func TestMessagingHostLostBeforeRestore(t *testing.T) {
+	state := preparedState(t, "signal")
+	if err := os.Mkdir(filepath.Join(state, "messaging/signal/live"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	ctl := newFakeController(t, Signal)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	h, err := NewMessagingHost(ctx, state, os.Geteuid(), map[MessagingApp]MessagingRuntime{Signal: ctl.rt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	live := ctl.next()
+	live.expect(`{"op":"run"}`)
+	live.emit(`{"event":"lost","reason":"relink"}`)
+	live.gone()
+	eventually(t, "relink", func() bool { return h.m.Status(Signal) == MessagingRelink })
+	if _, err := os.Stat(filepath.Join(state, "messaging/signal/live")); !os.IsNotExist(err) {
+		t.Fatal("revoked device kept state", err)
+	}
+	ctl.none(1500 * time.Millisecond)
+}
+
+func TestMessagingHostRefusalStartsNothing(t *testing.T) {
+	state := preparedState(t, "signal")
+	if err := os.Mkdir(filepath.Join(state, "messaging/signal/live"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	// The other app's directory is not private.
+	if err := os.Mkdir(filepath.Join(state, "messaging/whatsapp"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(state, "messaging/whatsapp"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	signal := newFakeController(t, Signal)
+	whatsapp := newFakeController(t, WhatsApp)
+	for range 5 {
+		if _, err := NewMessagingHost(context.Background(), state, os.Geteuid(), map[MessagingApp]MessagingRuntime{Signal: signal.rt, WhatsApp: whatsapp.rt}); err == nil {
+			t.Fatal("accepted a non-private app directory")
+		}
+	}
+	signal.none(500 * time.Millisecond)
 }

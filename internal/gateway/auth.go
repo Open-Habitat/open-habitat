@@ -283,8 +283,8 @@ type session struct {
 	passkeyAt time.Time
 }
 type Auth struct {
-	// endMessaging tells the person's companion that a Settings session
-	// ended, so its link attempt and staged keys go now, not at expiry.
+	// endMessaging tells the person's companion that a session ended, so its
+	// link attempt and staged keys go now, not at expiry (publishSessions).
 	endMessaging     func(session)
 	githubExpiryFile string
 	githubExpiryMu   sync.Mutex

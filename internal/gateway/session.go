@@ -126,9 +126,6 @@ func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
 		safe(w, 503, "authentication_required")
 		return
 	}
-	if a.endMessaging != nil {
-		go a.endMessaging(s)
-	}
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusNoContent)

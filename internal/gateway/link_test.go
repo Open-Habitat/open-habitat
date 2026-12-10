@@ -279,8 +279,27 @@ func TestSessionListAndPerSessionSignOut(t *testing.T) {
 	if w := d.call("POST", "/auth/sessions/end", `{"id":"`+phoneID+`"}`, d.cookie, ""); w.Code != 403 {
 		t.Fatalf("end without CSRF: %d", w.Code)
 	}
+	// Ending a session ends its messaging link attempt in the companion,
+	// however the session ended; the caller's session is untouched.
+	ended := make(chan string, 4)
+	d.a.mu.Lock()
+	d.a.endMessaging = func(s session) { ended <- s.id }
+	d.a.mu.Unlock()
 	if w := d.call("POST", "/auth/sessions/end", `{"id":"`+phoneID+`"}`, d.cookie, d.csrf); w.Code != 204 {
 		t.Fatalf("end %d", w.Code)
+	}
+	select {
+	case id := <-ended:
+		if id != phoneID {
+			t.Fatal("ended messaging for the wrong session", id)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("ending a session did not reach messaging")
+	}
+	select {
+	case id := <-ended:
+		t.Fatal("ended messaging for a session that continues", id)
+	case <-time.After(50 * time.Millisecond):
 	}
 	if request(d.h, "GET", "/auth/session", phone).Code != 401 || request(d.h, "GET", "/auth/session", d.cookie).Code != 200 || request(d.h, "GET", "/auth/session", bob).Code != 200 {
 		t.Fatal("per-session sign-out ended the wrong sessions")
