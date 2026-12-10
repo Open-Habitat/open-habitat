@@ -1,3 +1,178 @@
+# Kierros: läsnäolo ja ilmoitukset (10.12., vaihe 8, kierros 1)
+
+## Lyhyesti Jarille
+
+Aino (omistaja) kutsuu Villen ja Eeron moninpeliin. Ville pyytää jotain,
+mikä tarvitsee työkaluja, kun Aino on toisessa keskustelussa. Aino päättää,
+kun Ville on jo omassa keskustelussaan, ja Eero kirjoittaa sillä välin.
+Kierros näyttää kaksi asiaa: kuka on keskustelussa nyt (vihreän pisteen
+lisäksi) ja miten ihminen saa tietää kutsusta, toisen ihmisen viestistä,
+omistajan päätöksestä ja agentin kysymyksestä omistajalle. Vasemmalla
+osallistuja (Ville) ja oikealla omistaja (Aino) samalla hetkellä,
+työpöydällä ja 390 px puhelimessa.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-10-moninpeli-lasnaolo-1/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-10-moninpeli-lasnaolo-1/offline.html`
+  (kopio: `/var/tmp/agent-keep/proto-multiplayer-views/lasnaolo-1/offline.html`)
+- Kuvat: `/var/tmp/agent-keep/proto-multiplayer-views/lasnaolo-1/`
+  (`check/`: kierroksen tarkistus kaikista suunnista vaaleana ja tummana,
+  1440 ja 390 px leveinä jokaisen vaiheen jälkeen; `frames/`: jokainen
+  kehys täysikokoisena joka vaiheessa ja teemassa, suunnan 3 järjestelmän
+  ilmoitus sekä kehysten sisäinen kokeilu: kutsurivin avaus, sirun avaus ja
+  paluu, ilmoituksen avaus ja Salli kaikki, ilmoituksen sulkeminen, Lähetä;
+  kokeilun skripti on `frames-check.mjs` samassa hakemistossa)
+
+Yläpalkin *Vaihe*: 1 Aino kutsuu, 2 paikalla ja Eero kirjoittaa, 3 agentti
+kysyy Ainolta, 4 Aino päätti ja Eero kirjoitti (oletus), 5 Ville palaa.
+Kehyksissä voi avata keskustelun palkin riviltä, sirusta tai ilmoituksesta
+ja päättää omistajana; Villen kutsun tai paluun avaaminen vie tarinan
+vaiheeseen 2 tai 5. Kehyksen otsikkorivi kertoo, soiko ääni ja mitä
+välilehti näyttää.
+
+Suositus: **1 Palkissa** ja suunnasta 2 vain **”Uutta, kun olit poissa”**.
+
+- Palkki, Sinun vuorosi -osio, ääni ja puhelimen valikon luku kertovat jo
+  kaikki neljä tapahtumaa. Mikä tulee Sinun vuorosi -osioon (kutsu,
+  päätös sinun pyynnöstäsi, agentti kysyy sinulta), soi kerran; muiden
+  viestit näkyvät lukuna eivätkä keskeytä. Sama sääntö kuin yksin
+  käytettäessä, joten moninpeli ei tuo uutta tapaa saada tietoa.
+- Läsnäolo kuuluu valikkoon, jossa ihmiset jo ovat, ja kirjoittajan nimi
+  sirurivillä on ainoa jatkuvasti näkyvä lisä. Se vie vähiten tilaa.
+- Paluun erotin on halpa ja hyödyllinen: selain tietää itse, mihin asti
+  ihminen luki, eikä host tarvitse uutta tilaa.
+- Suunnan 2 lukukohdan kasvot vaatisivat hostiin jokaisen jäsenen
+  tallennetun lukukohdan ja lisäävät lankaan merkkejä joka viestin alle.
+  Suunnan 3 ilmoitus toistaa sen, minkä palkki ja ääni jo kertovat, ja peittää
+  kentän. Järjestelmän ilmoitus on hyödyllinen vain silloin, kun Habitat
+  on kiinni, ja se on oma arkkitehtuuripäätöksensä (katso host-tiedot).
+
+## Suunnat
+
+Akseli: **mihin uutiset ja läsnäolo tulevat**. Kaikissa suunnissa on
+sovittu pohja (alla), ja suunta lisää siihen oman paikkansa.
+
+- **1 · Palkissa.**
+  - *Läsnäolo*: ihmisten valikko (siru Merkki) kertoo jokaisesta
+    Paikalla, Kirjoittaa…, Kävi viimeksi klo 14.06 tai Kutsuttu, ei ole
+    vielä avannut. Kun joku kirjoittaa, sirurivillä on ihmisten sirun
+    vieressä ”Eero kirjoittaa…”. Oletusnäkymässä omistajan valikko on auki.
+  - *Uutiset*: vain sovittu pohja. Avoin keskustelu ei muutu.
+- **2 · Keskustelussa.**
+  - *Läsnäolo*: lanka näyttää pieninä kasvoina, mihin viestiin asti kukin
+    on lukenut (Ville jäi agentin pysähdykseen, kun lähti), ja kirjoittaja
+    on kuplana langan lopussa (”Eero kirjoittaa…”).
+  - *Uutiset*: muun keskustelun tapahtuma on siru sen keskustelun
+    sirurivillä, jota katsot (”Kevään tapahtumasivu · Aino salli pyyntösi
+    · 1 uusi viesti”). Siru avaa keskustelun. Palatessa lanka avautuu
+    erottimeen ”Uutta, kun olit poissa · 3 tapahtumaa” eikä uusimpaan.
+- **3 · Ilmoituksena.**
+  - *Läsnäolo*: keskustelun yläpalkissa mallin vieressä ”Paikalla: Eero ·
+    Ville kävi klo 14.06” tai ”Eero kirjoittaa…”.
+  - *Uutiset*: Habitatin ilmoitus tuotannon ilmoituspaikalla (työpöydällä
+    oikeassa alakulmassa, puhelimessa yläpalkin alla) missä tahansa
+    näkymässä: otsikko, keskustelu, Avaa ja sulje. Se pysyy, kunnes sen
+    avaa tai sulkee. Kun Habitat on taustalla, samasta tulee järjestelmän
+    ilmoitus (kuva kehysten alla), mutta vain Sinun vuorosi -tapahtumista.
+
+Yhteistä kaikille (sovittu tai tuotannon nykyinen sääntö):
+
+- **Palkki**: palkin kierroksen 2 merkit (kuvake ja luku). Kutsu on
+  lihavoitu Sinun vuorosi -rivi; omistajan päätös tuo osallistujan rivin
+  Sinun vuorosi -osioon (”Aino salli pyyntösi”, luku 1 Eeron viestistä);
+  agentin kysymys tuo omistajan rivin sinne (”Agentti kysyy lupaa”). Toisen
+  ihmisen tavallinen viesti näkyy vain lukuna.
+- **Ääni** soi kerran, kun keskustelu siirtyy Sinun vuorosi -osioon, kuten
+  nyt. Puhelimen valikkopainikkeen luku ja välilehden otsikko ”(1) Habitat”
+  seuraavat samaa.
+- **Ihmisten valikko** kertoo läsnäolon kaikissa suunnissa; suunnat eroavat
+  siinä, mitä valikon ulkopuolella näkyy.
+- **Odottava pyyntö** on telakassa (Kentässä). Osallistujan telakka kertoo,
+  jos omistaja ei ole paikalla (”Aino ei ole paikalla, kävi klo 14.02”),
+  jotta hän tietää, ettei päätöstä ehkä tule heti.
+
+## Host-tiedot: mitä on nyt ja mitä tuotanto tarvitsisi
+
+- **Paikalla ja kirjoittaa on jo olemassa.** Selain ilmoittaa läsnäolon
+  (`POST /api/v1/shared/<share_id>/presence`: paikalla 60 s ja kirjoittaa
+  8 s, ellei uusita), ja omistajan daemon pitää listan muistissa ja lähettää
+  sen `presence.changed`-tapahtumana (`contracts/v1/conversation-guest.schema.json`).
+  Suunnat 1 ja 3 tarvitsevat vain sen, että omistajan oma näkymä saa saman
+  listan.
+- **Kävi viimeksi klo …** puuttuu. Halvin tapa on, että daemon muistaa
+  muistissaan, milloin kukin lähti listalta. Daemonin uudelleenkäynnistys
+  hävittää ajan, ja valikko sanoo silloin vain ”Mukana”. Ei uutta
+  tallennetta.
+- **Osallistujan palkki** tarvitsee jaetun keskustelun tilan (kutsu,
+  lukemattomat, päätös hänen pyynnöstään) omaan palkkiinsa. Tämä kuuluu
+  palkin toteutukseen (`multiplayer-conversations-in-rail`), ei tälle
+  kierrokselle.
+- **”Uutta, kun olit poissa”** (suositus): selain muistaa keskustelukohtaisesti
+  viimeisen näkemänsä kohdan. Hostiin ei tarvita mitään. Toisella laitteella
+  avattuna erotin puuttuu, ja lanka avautuu uusimpaan kuten nyt.
+- **Lukukohdan kasvot** (suunta 2) vaativat jokaisen jäsenen lukukohdan
+  omistajan daemonissa ja jakamisen muille jäsenille. Se olisi uusi
+  tallennettu tieto, ja se kertoo muille, mitä kukin on lukenut.
+- **Habitatin ilmoitus** (suunta 3) voi käyttää samaa tietoa kuin ääni
+  (rivin `readyKey` vaihtuu); uutta host-tilaa ei tarvita.
+- **Järjestelmän ilmoitus** (suunta 3): avoimen välilehden ilmoitus
+  onnistuu selaimen Notification-rajapinnalla luvan jälkeen ilman hostin
+  muutoksia. Kun selain on kiinni tai puhelin lukittuna, tarvitaan Web Push:
+  service worker, palvelimen avainpari ja tilaustallenne. Se on uusi
+  palvelu ja uusi tallenne, siis arkkitehtuuripäätös, joka tehdään omassa
+  issuessaan ennen koodia. Habitat ei nyt lähetä järjestelmän ilmoituksia,
+  ja ääniasetukset sanovat niin.
+- Epätodennäköiset viat (läsnäolo ei päivity, ilmoitusta ei voi avata)
+  näyttävät tuotteen yleisen virheen; niistä ei tehty prototyyppiä.
+
+## Myöhemmin tarkistettavat päätökset
+
+- **Toisen ihmisen viesti ei vie keskustelua Sinun vuorosi -osioon eikä
+  soita.** Vaihtoehto: jokainen ihmisen viesti on sinun vuorosi. Valitsin
+  luvun, koska vaiheessa 5 sovittiin, että viestit ovat tavallisia
+  viestejä agentille. Ne eivät pyydä sinulta mitään, ja kolmen ihmisen
+  keskustelu soittaisi jatkuvasti.
+- **Omistajan päätös vie osallistujan rivin Sinun vuorosi -osioon ja
+  soittaa.** Vaihtoehto: pelkkä luku. Päätös on vastaus osallistujan omaan
+  pyyntöön, kuten agentin vastaus yksin käytettäessä.
+- **Kävi viimeksi -aika näkyy kaikille keskustelun jäsenille.**
+  Vaihtoehdot: vain omistajalle, tai ei aikaa lainkaan (vain paikalla /
+  ei paikalla). Näytin sen kaikille, koska vastaavat sovellukset tekevät
+  niin ja osallistuja tarvitsee sitä tietääkseen, milloin omistaja
+  ehtii päättää. Kysymys alla.
+- **Kirjoittaa näkyy kaikille jäsenille**, kuten host jo lähettää.
+- **Osallistujan telakka kertoo, ettei omistaja ole paikalla.**
+  Vaihtoehto: vain valikossa. Telakka on se paikka, jossa osallistuja
+  odottaa päätöstä.
+- **Suunnan 3 ilmoitus pysyy, kunnes sen avaa tai sulkee**, eikä katoa
+  8 sekunnin jälkeen. Muuten taustalla ollut ihminen ei näe sitä palatessaan.
+- **Suunnan 3 järjestelmän ilmoitus vain Sinun vuorosi -tapahtumista**,
+  samalla rajalla kuin ääni.
+- **Suunnan 2 siru on vain toisen keskustelun näkymässä**, ei saman
+  moninpelin näkymässä, jossa tapahtuma jo näkyy langassa.
+- **Suunnan 3 läsnäolo yläpalkissa vie puhelimessa tilaa otsikolta**
+  (”Kevä…”). Jätin sen näkyviin, koska se on suunnan todellinen hinta.
+
+## Kysymyksiä Jarille
+
+1. Mikä suunta, tai suositus: 1 ja suunnasta 2 vain paluun erotin?
+2. Saako ”Kävi viimeksi klo …” näkyä kaikille jäsenille, vain omistajalle
+   vai ei kenellekään (vain paikalla / ei paikalla)?
+3. Tarvitaanko järjestelmän ilmoituksia (Habitat kiinni, puhelin
+   lukittuna)? Jos tarvitaan, teen Web Pushista oman arkkitehtuuri-issuen
+   ennen koodia. Jos ei, kutsu odottaa palkissa, kunnes ihminen avaa Habitatin.
+4. Pitääkö toisen ihmisen viestin koskaan soittaa, esimerkiksi kun
+   keskustelussa ei ole muita ja viesti on ensimmäinen pitkään aikaan?
+
+## Mitä seuraavaksi
+
+Seuraava sovitussa järjestyksessä on vaihe 9, kuvakaappaukset
+(osallistujan kuvat): miten osallistuja liittää kuvan, kuka sen näkee ja
+miten agentti käyttää sitä, kun osallistujalla ei ole työkaluja. Jos vaihe 7
+(hyväksynnät keskustelukohtaisesti) on vielä tekemättä, ehdotan sitä ensin,
+koska se muuttaa sitä, kuinka usein omistajan päätös-ilmoitus tulee
+lainkaan.
+
 # Kierros: viestit usean ihmisen kesken (9.12., vaihe 5, kierros 1)
 
 ## Lyhyesti Jarille
