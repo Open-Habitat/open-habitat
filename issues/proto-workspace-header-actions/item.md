@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/ws-header-actions
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Prototype: workspace header actions, Moninpeli as a low wide button and icon buttons in a column
