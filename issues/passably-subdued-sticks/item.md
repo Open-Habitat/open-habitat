@@ -1,6 +1,6 @@
 ---
 created: 2026-11-27
-updated: 2026-12-08
+updated: 2026-12-10
 type: feature
 status: open
 priority: normal
@@ -66,3 +66,7 @@ guest invitations) and `docs/operations.md`; it needs real people and stays
 ### 2026-12-08T14:46:57Z · @jari
 
 (via conductor) A team member reports having run exactly direction B in practice: the operator's own organisation's multi-tenant application, approved in other organisations. Use that setup as the candidate for the real-account member/guest acceptance (m365-tenants-guest-mailbox-probe, m365-tenants-connection-identity); details of the installation and accounts to be obtained from them.
+
+### 2026-12-10T17:29:13Z · @conductor
+
+10.12.2026: at Jari's request the conductor emailed the team member asking for the multi-tenant setup details and whether a one-time live acceptance can use it (two non-production tenants, member with mailbox, same identity as B2B guest without mailbox, a readable test file, who consents and cleans up). Awaiting reply.

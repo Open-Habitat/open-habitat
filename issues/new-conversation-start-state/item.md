@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-10
 type: bug
 reporter: conductor
 status: open
@@ -31,3 +31,9 @@ Scaled lab reproduced delayed rail activity but not sustained unknown or an unna
 ### 2026-12-09T04:05:09Z · @agent
 
 Focused verification passed after narrowing the pre-history process observation to active turns; unsent drafts remain closable. The wider projection remains open for maintainer review; see result.md.
+
+## Decisions
+
+### 2026-12-10T17:29:13Z · @jari
+
+(via conductor) Jari 10.12.2026: rare; keep watching. No foundational fix now; revisit if the grey spinner recurs.

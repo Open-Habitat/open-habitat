@@ -1,8 +1,8 @@
 ---
 created: 2026-11-28
-updated: 2026-12-09
+updated: 2026-12-10
 type: improvement
-status: open
+status: wontfix
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m8g5rh85gs4y8dcp93negyyw/review-finding:sha1:ca27e7d31ac5fd38693e5c606ceb1710988849ca
@@ -19,6 +19,7 @@ labels:
 - ai-review-model:gpt-6.1-sol
 lane: unlaned
 preparation: ready
+closed: 2026-12-10
 ---
 
 # Server browser: the revealed-password screenshot check misses cross-origin frames, closed shadow roots and replaced fields
@@ -64,3 +65,9 @@ against how often captchas and widgets sit in cross-origin frames.
 
 Found in the review of the change that removed agent JavaScript from the
 server browser.
+
+## Decisions
+
+### 2026-12-10T17:29:13Z · @jari
+
+(via conductor) Jari 10.12.2026: not pursued. Passwords are not shown in the server browser; the only case is a person pressing 'show password' inside a cross-origin frame while the agent takes a screenshot, which is not a real concern. Closed as wontfix.
