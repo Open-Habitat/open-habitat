@@ -1,3 +1,149 @@
+# Kierros F: odottaminen rauhallisesti (10.12.)
+
+## Lyhyesti Jarille
+
+Kaksi merkkiä, jotka nimesit, ovat koodissa **sinun vuorosi** -tiloja eivätkä
+"agentti odottaa jotain muuta" -tiloja. Pallo, joka pomppii numeroon, on
+`waiting`-tilan koputus: asukas kulkee ovelle oikeaan yläkulmaan ja pomppii
+siellä kolme kertaa 2,6 sekunnin välein. Kun workereita on yli kolme, luku
+on merkin vieressä juuri oven puolella, joten pallo pomppii luvun päälle.
+Tyhjä rengas nurkassa on `read`-tila: ontto asukas seisoo ovella. Kapeassa
+palkissa sama koputus ja sama ontto ovipiste piirretään renkaan kulmaan.
+Varsinaiset "odottaa muuta" -tilat näkyvät tänään sekalaisesti: workereita
+odottava agentti näyttää työskentelevältä, taustatyötä odottava ajelehtii
+ja ajastettua herätystä odottava näyttää valmiilta.
+
+Kierros korvaa koko odottamisen perheen yhdellä säännöllä, joka on sama
+kaikissa suunnissa: asukas pysyy kotona, odottaminen on paikallaan, vain työ
+liikkuu, keltainen tarkoittaa aina sinun vuoroasi ja Merkin keltainen kiekko
+kertoo kysymisestä. Workerit ovat Kiertolaisia (1–7 pistettä omissa
+väreissään) ja Kehiä (8 tai enemmän). Sinua odottava worker on tasainen
+keltainen piste, joka ei vilku.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-10-tilamerkit-odotus-1/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-10-tilamerkit-odotus-1/offline.html`
+  (`node design-system/prototypes/build-round.mjs rounds/2026-12-10-tilamerkit-odotus-1`;
+  kopio `/var/tmp/agent-keep/proto-status-marks-f/offline.html`).
+  Yksi tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä.
+  Tarkistettu `check-round.mjs`:llä (52 kuvaa, ei konsolivirheitä).
+- Kuvat: `/var/tmp/agent-keep/proto-status-marks-f/check/` (suunnat
+  vaaleana ja tummana, 1440 ja 390 px, jokaisen klikkauksen jälkeen) ja
+  `/var/tmp/agent-keep/proto-status-marks-f/zoom/` (tilarivit ja palkit
+  2× tarkkuudella).
+
+Sivulla, oletusnäkymässä: ensin **tuotannon nykytila** vertailukohtana,
+sitten kunkin kolmen suunnan **tilarivi** yhden rivin kuvauksella. Tilarivillä
+on 12 tilaa: työskentelee, työskentelee ja 3 workeria, odottaa workereitaan
+(3 ja 12), odottaa taustatyötä, herätys ajastettu, uusi vastaus, worker
+odottaa sinua, kysyy lupaa (kiekko), luettu, luettu ja 5 workeria sekä
+valmis. Jokainen tila on rivikoossa 20 px, kolminkertaisena ja kapean palkin
+renkaana 40 px, liikkeessä kuten tuotannossa. Valinta Liike: vähennetty
+näyttää liikkeettömän version ilman laitteen asetusta, ja laitteen
+vähennetty liike toimii sellaisenaan. Valitsimen suunnalla piirretään leveä
+palkki työtilariveineen, kapea palkki ja puhelin. Tapahtumat: *Haku vastaa*
+(työstä sinun vuoroosi), *Luet haun vastauksen*, *Ohjeiden worker pysähtyy*
+(odottaa workereita → worker odottaa sinua), *Toista vuoron saapuminen*
+(kerran soiva saapumisliike), *Alusta*.
+
+## Odottamisen tilat tuotannossa (koodista)
+
+| Tila | Mistä se tulee | Mitä se tarkoittaa | Miltä se näyttää tänään |
+| --- | --- | --- | --- |
+| Uusi vastaus | `attentionLabel` → `agentMark` = `waiting` | Agentti vastasi, sinä et ole lukenut | Keltainen merkki, asukas koputtaa ovella (`oh-knock`: keskeltä oikeaan yläkulmaan, kolme pomppua, 2,6 s). Luku merkin vieressä yli kolmella workerilla → pallo pomppii luvun päälle. Kapea: keltainen rengas, ovipiste koputtaa kulmassa. |
+| Kysyy (kysymys, työkalulupa) | `question` / `attentionLabel` → `waiting` | Agentti odottaa vastaustasi tai lupaa | Sama koputus. |
+| Worker odottaa sinua | `spinoffIdle` → `waiting`, alipiste `waiting` | Agentin oma worker odottaa omassa kehotteessaan | Sama koputus ja lisäksi keltainen alipiste, joka vilkkuu kovasti (`oh-blink`, 1,2 s portaittain). Jos saman agentin muita workereita vielä työskentelee, `spinoffWorking` voittaa ja merkki näyttää työskentelevältä. |
+| Luettu, ei vastattu | `turnMark: "read"` → `read` | Olet lukenut vastauksen etkä ole vastannut | Keltainen merkki, ontto asukas paikallaan oven kulmassa = tyhjä rengas nurkassa. Kapea: katkoviivarengas ja ontto ovipiste kulmassa. |
+| Odottaa taustatyötä | `activity: waiting_background` → `background` | Vuoro päättyi, agentti odottaa prosessia, joka herättää sen | Himmeä asukas, ovi ajelehtii hitaasti (6 s). |
+| Odottaa workereitaan | `activity: waiting` + `spinoffWorking` → `working` | Agentti ei itse tee mitään, sen workerit tekevät | Täsmälleen kuin agentti itse työskentelisi: ovi kiertää 1,7 s välein. |
+| Herätys ajastettu | `wakeAt` | Agentti herää itse sovittuna aikana | Merkki on valmis (vihreä, ovi kiinni); rivin lopussa kello ja aika iän paikalla. |
+| Worker odottaa pääagenttia | `workerMark("waiting_parent")` → `idle` (`awaited`, jos pääagentti odottaa sitä) | Worker odottaa pääagenttiaan | Workerin omassa näkymässä logo paikallaan; odotettu worker kiertää ja hengittää. |
+| Prosessi käynnissä | `backgroundRunning` → `markDrifts` | Prosessi käy valmiin tai luetun rivin takana | Ovi ajelehtii, valmiin rivin ovi on raollaan. (Kierros E.) |
+
+## Suunnat
+
+Akseli: **mikä kantaa odottamisen merkissä.** Kaikissa suunnissa sama:
+työskentely on tuotannon kiertävä ovi, valmis on vihreä ja kiinni, ja
+keltainen tarkoittaa sinun vuoroasi. Agentti, joka odottaa jotain muuta kuin
+sinua (workereita, taustatyötä tai herätystä), saa yhden yhteisen
+*odottaa*-merkin: korostusväri, paikallaan oleva ovi ja himmeä asukas.
+Sen, mitä se odottaa, kertovat workerien kerros, rivin kello ja rivin sanat.
+
+| # | Suunta | Mitä se päättää | Milloin se on oikea | Hinta |
+| --- | --- | --- | --- | --- |
+| 1 | Hiljaa kotona | Ei liikettä. Sinun vuorosi = logo keltaisena, asukas täytenä keskellä; vuoron tullessa asukas paisahtaa kerran. Luettu = keltainen rengas ja pieni asukas. Odottaa muuta = korostusväri ja himmeä asukas. Kapea: luettu ja odottaa ovat himmeämpiä renkaita. | Kun palkin pitää olla mahdollisimman hiljainen, ja kun osio, lihavoitu otsikko ja kiekko kantavat huomion. | Uusi ja luettu eroavat vain asukkaan koosta, 20 px:ssä noin 2 px. Kapeassa palkissa ero on pelkkä himmeys. |
+| 2 | Ovi auki | Oven leveys on mittari: valmis = kiinni, odottaa muuta = raollaan, luettu = tavallinen ovi, sinun vuorosi = ovi selällään keltaisena (aukeaa kerran 0,9 s). Asukas ei koskaan liiku. Kapea: samat ovet renkaassa. | Kun merkin oma kieli (rengas, ovi, asukas) halutaan pitää ainoana keinona ja yhdellä akselilla. | Raollaan oleva ovi (10 %) on 20 px:ssä noin 1 px rako pyöristettyjen päiden takia. Sinun vuorosi ja luettu eroavat vain oven leveydellä. Liikkumaton leveä ovi muistuttaa työskentelyn pysäytyskuvaa. |
+| 3 | Valo ikkunassa | Sinun vuorosi = keltainen valo täyttää talon: syttyy 1,6 s ja hehkuu sitten hyvin hitaasti (7 s, vain värin voimakkuus). Luettu = valo sammuu ja keltainen rengas jää. Odottaa muuta = himmeä yövalo korostusvärissä ja himmeä asukas. Kapea: sama valo renkaan sisällä kuvakkeen takana. | Kun sinun vuorosi pitää erottua luetusta ja työstä yhdellä silmäyksellä myös 20 px:ssä, kapeassa palkissa ja liikkeettä. | Täytetty keltainen neliö on suunnista näkyvin, ja usea sinun vuorosi -rivi tekee palkista keltaisen. Kapeassa palkissa valo värjää kuvakkeen pohjan. Yövalo ja ei valoa eroavat vähän, mutta työ liikkuu, joten ero ei jää sen varaan. |
+
+Suositus: **3 Valo ikkunassa.**
+
+- Se on ainoa suunta, jossa jokainen kolmesta erosta näkyy muodosta myös
+  liikkeettä ja 20 px:ssä. Sinun vuorosi on täytetty ja luettu ontto.
+  Odottaminen on paikallaan, työ liikkuu. Ykkösessä ero on 2 px asukas,
+  kakkosessa oven leveys.
+- Liike on rauhallista: valo syttyy kerran ja hehkuu sitten niin hitaasti,
+  että sen huomaa vasta katsoessaan. Mikään ei kulje paikasta toiseen, joten
+  mikään ei pompi luvun eikä kiekon päälle.
+- Se sopii yhteen Kiertolaisten ja Kehien kanssa: pisteet ja aallot
+  kiertävät valon päällä omissa väreissään, ja sinua odottava keltainen
+  worker erottuu reunuksellaan. Merkin keltainen kiekko pysyy oikeassa
+  alakulmassa valon reunalla.
+
+## Mitä näkymä olettaa hostilta
+
+Ei mitään uutta. Kaikki tilat tulevat nykyisistä kentistä (`activity`,
+`attentionLabel`, `question`, `turnMark`, `spinoffs_working`,
+`spinoffs_idle`, `wakeAt`, prosessit). Muutos on selaimessa: `agentMark`
+saa uuden tilan, joka tarkoittaa "odottaa muuta kuin sinua" (`hold`).
+Siihen kuuluvat `waiting_background`, `waiting` + työskentelevät workerit ja
+odottava herätys.
+
+## Kysymykset Jarille
+
+1. Kumpi: Valo ikkunassa (3) vai Ovi auki (2)? Suositus on 3. Riittääkö
+   valon hidas hehku, vai pitääkö sinun vuorosi olla täysin paikallaan
+   syttymisen jälkeen?
+2. Saako workereitaan odottava agentti oman *odottaa*-merkkinsä (paikallaan,
+   workerit kiertävät), vai pitääkö sen näyttää edelleen työskentelevältä
+   kuten tänään?
+3. Kuuluuko ajastettua herätystä odottava keskustelu *odottaa*-merkkiin
+   (kierros), vai pysyykö se valmiina ja kello rivin lopussa kertoo
+   herätyksestä (tänään)?
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Asukas ei liiku missään odottamisen tilassa.** Koputus ja ovella
+  seisominen poistuvat. Vaihtoehto: hitaampi koputus. Syy: juuri liike
+  paikasta toiseen törmäsi lukuun ja kiekkoon ja tuntui levottomalta.
+- **Saapuminen soi kerran** (asukkaan paisahdus, oven aukeaminen tai valon
+  syttyminen), jatkuva liike ei. Vaihtoehto: ei mitään liikettä. Syy:
+  äänen ohella näkyvä kerran soiva muutos kertoo, mikä rivi juuri muuttui.
+- **Odottava worker on tasainen keltainen piste** eikä vilku. Syy: vilkkuva
+  piste oli palkin levottomin asia, ja keltainen väri riittää.
+- **Worker odottaa sinua voittaa workereiden työskentelyn.** Rivi on
+  keltainen, ja muut workerit kiertävät sen päällä (sama kuin kierroksen A
+  ehdotus). Tänään työskentely voittaa.
+- **Odottaa muuta on yksi merkki** workereille, taustatyölle ja herätykselle.
+  Vaihtoehto: oma muoto kullekin. Syy: merkki kertoo, odottaako agentti
+  sinua, tekeekö se itse vai odottaako se muuta. Sen, mitä se odottaa,
+  kertovat workerien kerros, kello, rivin sanat ja kierroksen E
+  prosessikanava. Kierros ei piirrä prosesseja merkkiin, koska kierros E
+  päättää niistä.
+- **Kapean palkin ovipiste poistuu** kaikissa suunnissa. Rengas kantaa tilan
+  värillä (ja suunnasta riippuen himmeydellä, ovella tai valolla).
+- **Luku merkin vieressä poistuu**, koska workerit ovat Kiertolaisia ja Kehiä
+  (kierrokset A ja D).
+
+## Seuraava kierros
+
+Ehdotus: **yhdistä A, D, E ja F yhdeksi merkiksi vedokseksi.** Kun odottamisen
+suunta (kysymys 1) ja kierroksen E prosessikanava on valittu, seuraava
+kierros piirtää koko tilajoukon yhdellä sivulla yhdellä merkillä:
+Kiertolaiset ja aalto (A ja D), prosessit (E), valo tai ovi (F), Merkin
+kiekko ja moninpelin ovi (C). Siitä merkki siirtyy `lib/`-vedokseksi ja
+toteutukseen (`agentMark`-tila `hold`, `HabitatMark`-tilojen CSS ja
+alipisteiden värit).
+
 # Kierros Aalto: Kiertolaiset kasvavat kiertäväksi aalloksi (10.12.)
 
 ## Lyhyesti Jarille

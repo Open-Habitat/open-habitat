@@ -1,0 +1,57 @@
+// The round's words, Finnish only: the round is reviewed in Finnish.
+// Production words come through the production components. Every workspace,
+// conversation and process is synthetic.
+
+export const T = {
+  title: "Tilamerkit, kierros F: odottaminen rauhallisesti",
+  intro:
+    "Tänään odottaminen näkyy liikkeenä: Sinun vuorosi -tilassa asukas pomppii ovelle (ja luvun päälle, kun workereita on yli kolme), luettu vastaus jättää tyhjän renkaan nurkkaan, ja odottava worker vilkkuu. Kaikissa kolmessa suunnassa sama perusta: asukas pysyy kotona, odottaminen on paikallaan, vain työ liikkuu, keltainen on aina sinun vuorosi ja Merkin keltainen kiekko kertoo kysymisestä. Suunnat eroavat siinä, mikä kantaa odottamisen.",
+  names: ["1 Hiljaa kotona", "2 Ovi auki", "3 Valo ikkunassa"],
+  lines: [
+    "Pelkkä väri ja asukas, ei liikettä: sinun vuorosi = keltainen merkki täytenä asukkaineen (yksi hidas paisahdus, kun vuoro tulee), luettu = keltainen rengas ja pieni asukas, odottaa muuta = korostusväri ja himmeä asukas.",
+    "Oven leveys on mittari: valmis = kiinni, odottaa muuta = raollaan, sinun vuorosi = selällään keltaisena (ovi aukeaa kerran, kun vuoro tulee), luettu = ovi palaa tavalliseksi. Asukas on aina kotona eikä liiku.",
+    "Talossa palaa valo: sinun vuorosi = keltainen valo täyttää talon ja hehkuu hyvin hitaasti, luettu = valo sammuu ja keltainen rengas jää, odottaa muuta = talossa himmeä yövalo korostusvärissä.",
+  ],
+  theme: "Teema",
+  themes: { light: "Päivä", dark: "Yö" },
+  motion: "Liike",
+  motions: { live: "kuten tuotannossa", still: "vähennetty" },
+  events: "Tapahtumat:",
+  ev: {
+    reply: "Haku vastaa",
+    read: "Luet haun vastauksen",
+    worker: "Ohjeiden worker pysähtyy",
+    replay: "Toista vuoron saapuminen",
+    reset: "Alusta",
+  },
+  todayHead: "Tänään tuotannossa (vertailukohta)",
+  todayLine:
+    "Sama tilojen rivi tuotannon merkillä: koputtava asukas (Uusi vastaus, Kysyy, Worker odottaa sinua), ontto asukas ovella (Luettu), vilkkuva keltainen alipiste, luku merkin vieressä yli kolmella workerilla ja kapean palkin koputtava ovipiste.",
+  ladderHead: "Kaikki odottamisen tilat",
+  rowSize: "rivi 20 px",
+  zoomSize: "kolminkertainen",
+  narrowSize: "kapea palkki 40 px",
+  cols: {
+    work: "Työskentelee",
+    work3: "Työskentelee, 3 workeria",
+    hold3: "Odottaa workereitaan (3)",
+    hold12: "Odottaa workereitaan (12)",
+    proc: "Odottaa taustatyötä",
+    wake: "Herätys ajastettu",
+    turn: "Uusi vastaus",
+    worker: "Worker odottaa sinua",
+    key: "Kysyy lupaa",
+    read: "Luettu, ei vastattu",
+    read5: "Luettu, 5 workeria",
+    done: "Valmis",
+  },
+  colWide: "Leveä palkki",
+  colNarrow: "Kapea",
+  colPhone: "Puhelin, valikko auki",
+  workspaces: "Työtilat",
+  phoneTitle: "Kotisivu",
+  current: "Palkeissa nyt:",
+  notHere: "Ei tällä kierroksella.",
+  selected: (t: string) => `Valittu: ${t}`,
+  badgeSaid: (n: number) => `${n} odottaa sinua`,
+};
