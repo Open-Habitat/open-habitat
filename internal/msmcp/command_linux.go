@@ -27,11 +27,22 @@ func Command(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err != nil || home == "" || os.Geteuid() <= 0 {
 		return fail("identity_unavailable", "the person's home is unavailable", 2)
 	}
-	if err := Relay(home, Hello{Provider: "microsoft", Account: args[2], Area: args[4]}, wakeDaemon, stdin, stdout); err != nil {
+	if err := Relay(home, relayHello(args[2], args[4]), wakeDaemon, stdin, stdout); err != nil {
 		// Never pass paths, account data or native errors to Pi's log.
 		return fail("daemon_unavailable", "Habitat's Microsoft connection is not reachable; the person's daemon is not running", 2)
 	}
 	return 0
+}
+
+// relayHello is the entry's hello. Pi passes its environment to the entry,
+// and a conversation Pi's names the conversation; anything else, a missing
+// or malformed value included, is sent as no conversation at all.
+func relayHello(account, area string) Hello {
+	h := Hello{Provider: "microsoft", Account: account, Area: area}
+	if id := os.Getenv("OPEN_HABITAT_CONVERSATION_ID"); conversationID(id) {
+		h.Conversation = id
+	}
+	return h
 }
 
 // A Pi started over SSH can wake its own daemon through the socket-activated

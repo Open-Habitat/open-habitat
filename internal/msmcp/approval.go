@@ -27,6 +27,9 @@ type Approval struct {
 	Area   string
 	Tool   string
 	Params json.RawMessage
+	// Conversation is the asking relay's routing claim (Hello), empty when
+	// it named none. It says where to ask, not that anyone agreed.
+	Conversation string
 }
 
 // Errors of a guarded call's approval. Only Ledger.Await's nil lets a call
@@ -177,6 +180,12 @@ func (l *Ledger) Await(ctx context.Context, conversation string, a Approval) err
 	// A decision may have won the race; whichever ended it first is the
 	// outcome, and only that one.
 	return <-p.done
+}
+
+// Approve is Options.Approve for a holder: it asks in the conversation the
+// relay named, and refuses a call whose relay named none.
+func (l *Ledger) Approve(ctx context.Context, a Approval) error {
+	return l.Await(ctx, a.Conversation, a)
 }
 
 // end settles p once with err, if nothing settled it before.

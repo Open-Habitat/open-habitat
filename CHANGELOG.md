@@ -31,7 +31,7 @@ it carries. To upgrade, deliver the successor release and change only
 - The agent runtime is Pi 1.9.0 (was 1.5.2), and the Microsoft integration uses MSAL Node 7.2.4. Runtime archives are rebuilt for both architectures.
 - When all that remains is a scheduled wake, the conversation goes to Quiet by default. A verified live wait still holds it in Running; questions and explicit section choices still take precedence.
 - Focused Go checks in separate worktrees can run concurrently; checks in the same worktree still serialize.
-- Lay groundwork for isolating integration credentials: pin the iron-proxy runtime, provision the companion's protected use directory, and expose its readiness to authenticated callers. Existing connections are unchanged; no provider uses the new path yet.
+- Lay groundwork for isolating integration credentials: pin the iron-proxy runtime, provision the companion's protected use directory, expose its readiness to authenticated callers, and let it hold a Microsoft send, delete or share call until the person's decision arrives through the gateway. Existing connections are unchanged; no provider uses the new path yet, and operators add nothing.
 
 ### Fixed
 

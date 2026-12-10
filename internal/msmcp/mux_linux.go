@@ -150,10 +150,35 @@ func (s *Server) Serve(ctx context.Context, home string) error {
 		}
 	}
 	defer ep.close()
-	return s.serveListener(ctx, ep.ln)
+	if os.Geteuid() <= 0 {
+		return errPeer
+	}
+	return s.serveListener(ctx, ep.ln, os.Geteuid())
 }
 
-func (s *Server) serveListener(ctx context.Context, ln *net.UnixListener) error {
+// ErrHolder refuses a holder configuration that would let the slot run a
+// guarded call without the person's decision, or admit the wrong peer.
+var ErrHolder = errors.New("msmcp: holder refused")
+
+// ServeHolder serves the slot on ln for a holder that runs it outside the
+// person's UID (ADR 0042): the companion, under its own account. Every
+// accepted connection's kernel peer must be exactly person, who is never
+// the holder itself; root, the gateway and other accounts are closed
+// before their hello is read. A relay's parent proves nothing to a holder,
+// so Approve must be set and Asks must not: only a decision arriving over
+// the holder's gateway control lets a guarded call run. The listener's
+// pathname, mode and directory are the caller's to have checked; ServeHolder
+// closes ln when ctx ends and stops the child before it returns.
+func (s *Server) ServeHolder(ctx context.Context, ln *net.UnixListener, person int) error {
+	own := os.Geteuid()
+	if ln == nil || s.opt.Approve == nil || s.opt.Asks != nil || person <= 0 || own <= 0 || person == own {
+		return ErrHolder
+	}
+	return s.serveListener(ctx, ln, person)
+}
+
+// serveListener accepts only connections whose kernel peer is admit.
+func (s *Server) serveListener(ctx context.Context, ln *net.UnixListener, admit int) error {
 	s.mu.Lock()
 	if !s.serving {
 		close(s.served)
@@ -176,7 +201,7 @@ func (s *Server) serveListener(ctx context.Context, ln *net.UnixListener) error 
 			}
 			return err
 		}
-		if acceptedUID(c) != os.Geteuid() || os.Geteuid() <= 0 {
+		if admit <= 0 || acceptedUID(c) != admit {
 			c.Close()
 			continue
 		}

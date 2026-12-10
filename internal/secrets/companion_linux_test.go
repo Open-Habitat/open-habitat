@@ -20,6 +20,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/msmcp"
 )
 
 // asUser re-runs this test binary in a role, as uid:gid with no
@@ -118,7 +120,7 @@ func TestPinnedPersonUIDMustMatchTheBoundAccount(t *testing.T) {
 }
 
 func TestControlRouteIsDefaultDenyAndHoldsNoSecret(t *testing.T) {
-	h := Handler(Config{Person: "alice", State: "/nonexistent-state"})
+	h := Handler(Config{Person: "alice", State: "/nonexistent-state"}, nil)
 	for _, tc := range []struct {
 		method, target string
 		code           int
@@ -209,7 +211,7 @@ func TestServeClosesEveryPeerButTheGateway(t *testing.T) {
 	if err := <-served; err != nil {
 		t.Fatal(err)
 	}
-	if Serve(context.Background(), ln, Config{Person: "alice", UID: os.Geteuid(), GatewayUID: os.Geteuid(), Socket: path}, Handler(c)) == nil {
+	if Serve(context.Background(), ln, Config{Person: "alice", UID: os.Geteuid(), GatewayUID: os.Geteuid(), Socket: path}, Handler(c, nil)) == nil {
 		t.Fatal("served with the gateway equal to the companion")
 	}
 }
@@ -232,6 +234,17 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
+		// One synthetic Microsoft connection whose native server is this
+		// binary, run by the slot under the companion's UID.
+		self, _ := os.Executable()
+		microsoftResolver = func(c Config) msmcp.Resolver {
+			return func(account string) (msmcp.Binding, error) {
+				if account != "a@example.test" {
+					return msmcp.Binding{}, ErrRefused
+				}
+				return msmcp.Binding{Account: account, Key: "synthetic-1", Path: self, Env: []string{"PATH=/usr/bin:/bin", "SECRETS_FAKE_NATIVE=" + c.State}, Dir: c.State}, nil
+			}
+		}
 		if err := Run(ctx, "alice"); err != nil {
 			t.Fatal("companion refused", err)
 		}
@@ -290,6 +303,20 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 		} else if err != nil || status != (ControlStatus{Version: 1, State: "ready"}) {
 			t.Fatal("gateway control client did not receive bounded status", err)
 		}
+		if os.Getenv("SECRETS_EXPECT") == "denied" {
+			if l, err := ReadMicrosoftPending(ctx, "alice", 21001); err != ErrRefused || l != nil {
+				t.Fatal("unauthorized control client listed pending calls")
+			}
+			if DecideMicrosoft(ctx, "alice", 21001, MicrosoftDecision{ID: "x", Approve: true}) != ErrRefused {
+				t.Fatal("unauthorized control client reached a decision")
+			}
+		}
+		return
+	case "relay":
+		relayRole(t)
+		return
+	case "decider":
+		deciderRole(t)
 		return
 	case "probe":
 		probe(t)
@@ -336,9 +363,28 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The Microsoft use socket as its unit would bind it, in the broker's
+	// use directory: the companion's, in the person's group.
+	useDir := filepath.Dir(MicrosoftSocketPath("alice"))
+	if err := os.MkdirAll(useDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	os.Chown(useDir, companion, alice)
+	syscall.Chmod(useDir, 02750)
+	useLn, err := net.ListenUnix("unix", &net.UnixAddr{Name: MicrosoftSocketPath("alice"), Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	useLn.SetUnlinkOnClose(false)
+	os.Chown(MicrosoftSocketPath("alice"), companion, alice)
+	os.Chmod(MicrosoftSocketPath("alice"), 0660)
+	useF, err := useLn.File()
+	if err != nil {
+		t.Fatal(err)
+	}
 	srv := asUser(companion, companion, "companion")
-	srv.ExtraFiles = []*os.File{f}
-	srv.Env = append(srv.Env, "LISTEN_PID=self", "LISTEN_FDS=1", "LISTEN_FDNAMES=secrets", "OH_SECRETS_PERSON_UID=21001")
+	srv.ExtraFiles = []*os.File{f, useF}
+	srv.Env = append(srv.Env, "LISTEN_PID=self", "LISTEN_FDS=2", "LISTEN_FDNAMES=secrets:microsoft", "OH_SECRETS_PERSON_UID=21001")
 	out := &strings.Builder{}
 	srv.Stdout, srv.Stderr = out, out
 	if err := srv.Start(); err != nil {
@@ -346,6 +392,8 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 	}
 	f.Close()
 	ln.Close()
+	useF.Close()
+	useLn.Close()
 	defer func() {
 		srv.Process.Kill()
 		srv.Wait()
@@ -396,6 +444,31 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 		}
 	}
 	os.Chmod(path, 0660)
+
+	// Microsoft through the companion: only the person reaches the use
+	// socket; another person cannot connect and root is closed unread.
+	expect("other person connects to use", bob, bob, "SECRETS_EXPECT=use-eacces")
+	expect("root connects to use", 0, 0, "SECRETS_EXPECT=use-closed")
+	// The person's relay asks; only the gateway's decisions over control
+	// decide, exactly once, in the conversation the relay named.
+	relay := asUser(alice, alice, "relay")
+	relayOut := &strings.Builder{}
+	relay.Stdout, relay.Stderr = relayOut, relayOut
+	if err := relay.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := asUser(gateway, gateway, "decider").CombinedOutput(); err != nil {
+		relay.Process.Kill()
+		relay.Wait()
+		t.Fatalf("decider: %v\n%s\nrelay: %s\ncompanion: %s", err, b, relayOut, out.String())
+	}
+	if err := relay.Wait(); err != nil {
+		t.Fatalf("relay: %v\n%s\ncompanion: %s", err, relayOut, out.String())
+	}
+	calls, err := os.ReadFile(filepath.Join(state, "native-calls"))
+	if want := "21101 send-mail approve\n21101 list-mail-folders read\n"; err != nil || string(calls) != want {
+		t.Fatalf("native calls %q, want %q (%v)", calls, want, err)
+	}
 	if srv.ProcessState != nil {
 		t.Fatalf("companion ended: %s", out.String())
 	}
@@ -437,6 +510,109 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 	})
 }
 
+// relayRole is the person's relay: it speaks to the companion's use socket
+// as `open-habitat mcp-relay` would and checks what each call came to.
+func relayRole(t *testing.T) {
+	dial := func(conversation string) (*net.UnixConn, *bufio.Reader) {
+		conn, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: MicrosoftSocketPath("alice"), Net: "unix"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		hello, _ := json.Marshal(msmcp.Hello{Version: 1, Provider: "microsoft", Account: "a@example.test", Area: "mail", Conversation: conversation})
+		conn.Write(append(hello, '\n'))
+		return conn, bufio.NewReader(conn)
+	}
+	call := func(conn *net.UnixConn, r *bufio.Reader, id int, tool, tag string) (string, bool) {
+		req, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": map[string]any{"name": tool, "arguments": map[string]any{"tag": tag}}})
+		conn.Write(append(req, '\n'))
+		conn.SetReadDeadline(time.Now().Add(30 * time.Second))
+		line, err := r.ReadBytes('\n')
+		if err != nil {
+			t.Fatalf("%s %s: %v", tool, tag, err)
+		}
+		var reply struct {
+			Result *struct {
+				Content []struct {
+					Text string `json:"text"`
+				} `json:"content"`
+			} `json:"result"`
+		}
+		if json.Unmarshal(line, &reply) != nil || reply.Result == nil || len(reply.Result.Content) == 0 {
+			return string(line), false
+		}
+		return reply.Result.Content[0].Text, true
+	}
+	conn, r := dial("pi:qualification")
+	defer conn.Close()
+	for _, tag := range []string{"deny", "elsewhere"} {
+		if got, ok := call(conn, r, 1, "send-mail", tag); ok {
+			t.Fatalf("%s call was made: %s", tag, got)
+		}
+	}
+	if got, ok := call(conn, r, 2, "send-mail", "approve"); !ok || got != "send-mail:approve" {
+		t.Fatalf("approved call: %s", got)
+	}
+	// A relay that names no conversation (a worker's) cannot be asked for.
+	other, or := dial("")
+	defer other.Close()
+	if got, ok := call(other, or, 1, "send-mail", "unasked"); ok {
+		t.Fatalf("call from a relay with no conversation was made: %s", got)
+	}
+	if got, ok := call(other, or, 2, "list-mail-folders", "read"); !ok || got != "list-mail-folders:read" {
+		t.Fatalf("read: %s", got)
+	}
+}
+
+// deciderRole is the gateway: it lists what the companion holds over the
+// control socket and decides each call.
+func deciderRole(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	next := func(tag string) MicrosoftPending {
+		for {
+			l, err := ReadMicrosoftPending(ctx, "alice", 21001)
+			if err != nil {
+				t.Fatal("list:", err)
+			}
+			if len(l) == 1 && strings.Contains(string(l[0].Params), `"`+tag+`"`) {
+				p := l[0]
+				if p.Conversation != "pi:qualification" || p.Tool != "send-mail" || p.Account != "a@example.test" || p.Area != "mail" {
+					t.Fatalf("pending: %+v", p)
+				}
+				return p
+			}
+			if ctx.Err() != nil {
+				t.Fatalf("no pending %s call", tag)
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	decision := func(p MicrosoftPending) MicrosoftDecision {
+		return MicrosoftDecision{ID: p.ID, Digest: p.Digest, Generation: p.Generation, Conversation: p.Conversation, Approve: true}
+	}
+	p := next("deny")
+	if err := DecideMicrosoft(ctx, "alice", 21001, MicrosoftDecision{ID: p.ID}); err != nil {
+		t.Fatal("deny:", err)
+	}
+	p = next("elsewhere")
+	d := decision(p)
+	d.Conversation = "pi:another"
+	if err := DecideMicrosoft(ctx, "alice", 21001, d); err != ErrDecisionRefused {
+		t.Fatal("approval for another conversation:", err)
+	}
+	p = next("approve")
+	if err := DecideMicrosoft(ctx, "alice", 21001, decision(p)); err != nil {
+		t.Fatal("approve:", err)
+	}
+	if err := DecideMicrosoft(ctx, "alice", 21001, decision(p)); err != ErrDecisionRefused {
+		t.Fatal("replayed approval:", err)
+	}
+	time.Sleep(500 * time.Millisecond)
+	if l, err := ReadMicrosoftPending(ctx, "alice", 21001); err != nil || len(l) != 0 {
+		t.Fatalf("left pending: %+v %v", l, err)
+	}
+}
+
 func probe(t *testing.T) {
 	path := SocketPath("alice")
 	switch os.Getenv("SECRETS_EXPECT") {
@@ -467,6 +643,28 @@ func probe(t *testing.T) {
 			if err := p.Signal(os.Interrupt); err == nil {
 				t.Fatal("signalled the companion")
 			}
+		}
+		return
+	case "use-eacces", "use-closed":
+		conn, err := net.DialTimeout("unix", MicrosoftSocketPath("alice"), time.Second)
+		if os.Getenv("SECRETS_EXPECT") == "use-eacces" {
+			if err == nil {
+				conn.Close()
+				t.Fatal("connected to the use socket")
+			}
+			if !errors.Is(err, os.ErrPermission) {
+				t.Fatal("refused for another reason:", err)
+			}
+			return
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		conn.SetDeadline(time.Now().Add(3 * time.Second))
+		fmt.Fprint(conn, `{"habitat_mcp":1,"provider":"microsoft","account":"a@example.test","area":"mail"}`+"\n"+`{"jsonrpc":"2.0","id":1,"method":"ping"}`+"\n")
+		if n, err := conn.Read(make([]byte, 64)); n != 0 || err == nil {
+			t.Fatal("a peer who is not the person was answered on the use socket")
 		}
 		return
 	case "eacces":

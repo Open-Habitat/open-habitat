@@ -307,7 +307,7 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 			return
 		}
 		if guarded && c.s.opt.Approve != nil {
-			if e := c.approve(id, Approval{Account: c.hello.Account, Key: b.Key, Area: c.hello.Area, Tool: name, Params: checked}); e != nil {
+			if e := c.approve(id, Approval{Account: c.hello.Account, Key: b.Key, Area: c.hello.Area, Tool: name, Params: checked, Conversation: c.hello.Conversation}); e != nil {
 				c.errorReply(id, e)
 				return
 			}

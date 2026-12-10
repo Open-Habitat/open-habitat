@@ -112,9 +112,14 @@ The packages divide the work as follows.
 - `secrets/`: a person's secrets companion (ADR 0040), run by systemd as
   that person's own system account `<person>-secrets`, never as the person,
   the gateway or root, so the person's agents cannot read what it holds. Its
-  one listener is the control socket in the person's root-owned runtime
+  control listener is the socket in the person's root-owned runtime
   directory, and every accepted peer must be the gateway's kernel UID; the
-  browser never sees a token and the daemon never relays one. No route may
+  browser never sees a token and the daemon never relays one. Its only other
+  listener is a use socket in its `/run/oh-egress/<person>` directory, where
+  the Microsoft slot admits exactly the person's kernel UID and decides
+  guarded calls only by the ledger; the pending list and decisions travel on
+  control alone, so no process of the person can approve its own call. A
+  relay's conversation is where to ask, never evidence of approval. No route may
   ever return a stored credential, token or key (connect and disconnect only
   write into it), it never reads a home, never listens on TCP and never holds
   a second person's credentials: a shared credential belongs to a separate
