@@ -734,6 +734,23 @@ export const settingsSections = [
         kw: ["iprally", "patentti", "patent", "prior art"],
         desc: "Patenttihaku omalla IPRally-tililläsi Integraatiot-sivulla.",
       },
+      {
+        id: "new-since-away",
+        label: "Uutta, kun olit poissa",
+        kw: [
+          "lukematon",
+          "unread",
+          "uudet viestit",
+          "new messages",
+          "erotin",
+          "divider",
+          "lukukohta",
+          "reading position",
+          "palaa",
+          "return",
+        ],
+        desc: "Näet palatessasi, mistä uudet viestit alkavat. Jos olit vierittänyt ylemmäs, palaat samaan kohtaan.",
+      },
     ],
   },
   {
