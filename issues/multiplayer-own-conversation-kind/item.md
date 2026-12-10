@@ -131,6 +131,10 @@ Pending maintainer review: the administrator key is authorized for stateless Res
 
 Keep new multiplayer histories out of normal native Pi resume. Preserve native Pi JSONL outside the ordinary Pi catalog; writable continuation of this kind goes through the Habitat daemon and the administrator inference policy.
 
+### 2026-12-10T17:37:12Z · @jari
+
+(via conductor) Jari 10.12.2026, review of the night's decisions: (1) provider-hosted web search must work in multiplayer; blocking it is wrong. (2) Hiding multiplayer histories from Pi's ordinary resume list is too pedantic: the owner continuing a history alone is not other people using the agent; show them normally. (3) Anthropic models must work, not only OpenAI Responses. Implemented in multiplayer-anthropic-web-search.
+
 ## Agent Runs
 
 ### 2026-12-09T20:53:23Z · @agent

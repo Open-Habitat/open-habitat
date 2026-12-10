@@ -1,0 +1,24 @@
+---
+created: 2026-12-10
+updated: 2026-12-10
+type: improvement
+reporter: jari
+status: open
+priority: normal
+provenance: chat
+source_ref: chat:pi-conductor/2026-12-10/multiplayer-review
+lane: unlaned
+preparation: ready
+---
+
+# Multiplayer server key: Anthropic models, provider web search, histories in resume list
+
+## Description
+
+Maintainer review of the multiplayer server-key implementation (10.12.2026):
+
+1. Provider-hosted web search must work in multiplayer conversations (OpenAI's hosted web search tool, Anthropic's web search server tool). The gateway's allowlist currently refuses provider-hosted tools.
+2. Multiplayer histories must not be hidden from Pi's ordinary resume list. The owner continuing a history alone is not other people using the agent.
+3. The server key must work with Anthropic models (Messages API), not only OpenAI Responses. The operator configures the key's provider; the model list and default follow it. Target configuration on one site: an Anthropic key with Sonnet as default.
+
+Context: `multiplayer-own-conversation-kind` (Decisions, result.md), `internal/gateway/multiplayer_inference_linux.go`, `internal/daemon/multiplayer_inference_linux.go`, `internal/host/site.go` (`multiplayer`), `docs/operations.md` "Experimental multiplayer key".
