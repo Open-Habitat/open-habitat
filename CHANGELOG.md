@@ -17,6 +17,8 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+- Provision a separate protected use directory and pin the person's Unix UID for each secrets companion. No credential-using adapter or new listener is enabled.
+
 - If you sign in with a passkey on a local sign-in server, you can connect or disconnect GitHub in Settings without changing how you sign in to Open Habitat. New Workspace can list and clone repositories from the connected account.
 - Sign in with a Google AI Ultra plan in Settings › AI, or with `agent google-login`, to use the Gemini models Hydrogen, Neon, Carbon and 3.5 Flash-Lite on the plan's allowance in the model picker. Google redirects the sign-in to an address your browser cannot open; copy it from the address bar and paste it back. Google ends the sign-in after 7 days, and Google may log and review requests on the plan.
 - Add a personal Google API key in Settings › AI models or with `agent credential update --provider google` to use Gemini in the model picker. This is separate from connecting Google for files and mail.

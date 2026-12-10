@@ -181,7 +181,10 @@ func (e *LinuxHostExecutor) StopListeners(ctx context.Context, i ExecutorIdentit
 			return ErrInvalid
 		}
 	}
-	return ctx.Err()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return retireCompanionUse(i)
 }
 
 func (w Writer) stopReport(user string, err error) {

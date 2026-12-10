@@ -422,6 +422,15 @@ take the finding to the administrator before anything reopens. A difference
 that the successor's own first start produced and its owner does not accept
 is the release defect described under "When an operation stops".
 
+For the separate secrets use plane, declarative installations must stop both
+old companion instances before switching; install the current broker and
+companion unit templates and apply the release tmpfiles definition before
+restarting the broker. `/run/oh-egress` must be root:root 0711 with no named
+or default ACL. Let the broker reconcile per-person directories and UID pins;
+do not grant groups, widen the existing control socket ACL, or install a use
+socket. Verify boot reconciliation and gateway-only status access after the
+upgrade. No provider credentials are moved in this release.
+
 After an apply that a corrected binary finished (below), the next upgrade
 names the installed generation's release and executable digest as its
 predecessor, not the repairing binary's version.

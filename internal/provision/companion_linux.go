@@ -89,6 +89,9 @@ func (e *LinuxHostExecutor) CreateCompanion(ctx context.Context, i ExecutorIdent
 	if name == "" {
 		return 0, errCompanion
 	}
+	if checkCompanionUseVacant(i) != nil {
+		return 0, errCompanion
+	}
 	for _, pair := range [][2]string{{"passwd", name}, {"group", name}} {
 		ok, err := e.vacant(ctx, pair[0], pair[1])
 		if err != nil || !ok {
@@ -206,11 +209,11 @@ func (e *LinuxHostExecutor) companionUnitPolicy(ctx context.Context, i ExecutorI
 	if !exactExec(b, "ExecStartPre", companionBinary+" secrets-activation-check "+i.username) {
 		return errCompanion
 	}
-	b, err = e.command(ctx, systemctl, "show", service, "--property=LoadState,User,Group,SupplementaryGroups,NoNewPrivileges,ProtectHome,DynamicUser,DropInPaths,ExecStart", "--no-pager")
+	b, err = e.command(ctx, systemctl, "show", service, "--property=LoadState,User,Group,SupplementaryGroups,NoNewPrivileges,ProtectHome,DynamicUser,DropInPaths,ExecStart,EnvironmentFiles,KillMode", "--no-pager")
 	// No drop-in may change either unit: the shipped templates, which host
 	// maintenance verifies byte for byte, are the whole policy, so a
 	// capability, group or path a drop-in would add cannot pass.
-	if err != nil || !properties(b, map[string]string{"LoadState": "loaded", "User": name, "Group": name, "SupplementaryGroups": "", "NoNewPrivileges": "yes", "ProtectHome": "yes", "DynamicUser": "no", "DropInPaths": ""}) {
+	if err != nil || !properties(b, map[string]string{"LoadState": "loaded", "User": name, "Group": name, "SupplementaryGroups": "", "NoNewPrivileges": "yes", "ProtectHome": "yes", "DynamicUser": "no", "DropInPaths": "", "KillMode": "control-group", "EnvironmentFiles": filepath.Join(companionUseBase, usePinName(i)) + " (ignore_errors=no)"}) {
 		return errCompanion
 	}
 	if !exactExec(b, "ExecStart", companionBinary+" secrets exec --person "+i.username) {
@@ -263,7 +266,12 @@ func (e *LinuxHostExecutor) StartCompanion(ctx context.Context, i ExecutorIdenti
 	}
 	switch string(b) {
 	case "ActiveState=active\n":
-		return nil
+		base, err := openCompanionUseBase()
+		if err != nil {
+			return errCompanion
+		}
+		defer unix.Close(base)
+		return reconcileCompanionUse(base, i, false)
 	case "ActiveState=inactive\n", "ActiveState=failed\n":
 	default:
 		return errCompanion
@@ -459,6 +467,9 @@ func (w Writer) provideNextCompanion(ctx context.Context, host companionHost, on
 		uid, err := host.CreateCompanion(ctx, b.identity())
 		if err != nil || !companionUIDValid(uid) || l.uidTaken(uid) {
 			w.guard("companion_unavailable")
+			if w.CompanionEvent != nil {
+				w.CompanionEvent(b.Username, false)
+			}
 			return b.ID, true
 		}
 		next := l

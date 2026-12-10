@@ -2,7 +2,7 @@
 created: 2026-12-10
 updated: 2026-12-10
 type: task
-status: open
+status: done
 priority: normal
 provenance: conductor
 source_ref: taskfleet:01m9gg3wr1k97hy8cwe1dm87zc/first-slice:secret-egress-provision-use
@@ -11,6 +11,7 @@ originating_run_kind: spinoff
 blocked_by: ['@secret-egress-pin-iron']
 lane: secret-egress
 lane_seq: 2
+closed: 2026-12-10
 ---
 
 # Provision a separate companion use plane

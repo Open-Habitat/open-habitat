@@ -77,9 +77,11 @@ func accountName(s string) bool {
 	return true
 }
 
-// Config is the companion's identity, resolved from the kernel and NSS only.
+// Config is the companion's identity. Run pins PersonUID from the broker's
+// systemd environment file; NSS is only a consistency check.
 type Config struct {
 	Person     string
+	PersonUID  int
 	UID        int
 	GatewayUID int
 	GatewayGID int
@@ -335,10 +337,25 @@ func Serve(ctx context.Context, ln *net.UnixListener, c Config, h http.Handler) 
 	return ErrRefused
 }
 
-// Run is `open-habitat secrets exec --person <name>`: resolve, take the
-// activated socket, check the state directory and serve.
+func pinnedPersonUID(person, pin string) (int, error) {
+	uid, err := strconv.Atoi(pin)
+	if err != nil || uid < 1000 || uid > 60000 || strconv.Itoa(uid) != pin {
+		return 0, ErrRefused
+	}
+	p, err := lookup(person)
+	if err != nil || p.Uid != pin || p.Gid != pin {
+		return 0, ErrRefused
+	}
+	return uid, nil
+}
+
+// Run serves the gateway control protocol on the single inherited listener.
 func Run(ctx context.Context, person string) error {
 	c, err := Resolve(person)
+	if err != nil {
+		return err
+	}
+	c.PersonUID, err = pinnedPersonUID(person, os.Getenv("OH_SECRETS_PERSON_UID"))
 	if err != nil {
 		return err
 	}

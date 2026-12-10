@@ -81,7 +81,7 @@ func activationAt(ctx context.Context, fd int, owner uint32, name string) (broke
 			continue
 		}
 		admitted := cfg.Admission == "any" || a.admits(b.ID)
-		if !admitted {
+		if !admitted || a.removal(b.ID) != nil {
 			return cfg, i, ErrInvalid
 		}
 		i = b.identity()
@@ -125,7 +125,8 @@ func (e *LinuxHostExecutor) startupIdentity(ctx context.Context, i ExecutorIdent
 // root-only systemd precondition (ADR 0040): the committed binding of an
 // admitted person with a recorded companion, whose account and units verify
 // exactly, and whose per-user runtime directory the binding gate has made.
-// It never creates, repairs or starts anything.
+// It reconciles the empty use plane from that same binding before the control
+// socket binds. It never creates an account or starts a service.
 func CheckCompanionActivation(ctx context.Context, name string) error {
 	if os.Geteuid() != 0 || ctx == nil || !username(name) {
 		return ErrInvalid
@@ -144,5 +145,13 @@ func CheckCompanionActivation(ctx context.Context, name string) error {
 	if e.persistentIdentity(ctx, i) != nil || e.socket(ctx, i) != nil {
 		return ErrInvalid
 	}
-	return e.VerifyCompanion(ctx, i)
+	if e.VerifyCompanion(ctx, i) != nil {
+		return ErrInvalid
+	}
+	base, err := openCompanionUseBase()
+	if err != nil {
+		return ErrInvalid
+	}
+	defer unix.Close(base)
+	return reconcileCompanionUse(base, i, true)
 }

@@ -17,6 +17,7 @@ func TestActivationRequiresCommittedAdmission(t *testing.T) {
 		{"pending", "pending.json", "{}"},
 		{"staging", "allowlist.json.next", "{}"},
 		{"revoked", "allowlist.json", `{"version":1,"epoch":2,"ids":[]}`},
+		{"removing", "allowlist.json", `{"version":1,"epoch":2,"ids":[{"id":"123"}],"removals":[{"id":"123","uid":32000,"username":"person","due":"2026-11-24T09:30:00Z","actor":"42","at":"2026-10-24T09:30:00Z","stage":"closing"}]}`},
 		{"rollback", "head.json", `{"version":1,"epoch":2,"generation":3}`},
 		{"out_of_pool", "bindings.json", `{"version":1,"generation":2,"bindings":[{"id":"123","uid":40000,"username":"person"}]}`},
 		{"foreign_name", "bindings.json", `{"version":1,"generation":2,"bindings":[{"id":"123","uid":32000,"username":"stranger"}]}`},

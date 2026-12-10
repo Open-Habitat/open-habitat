@@ -214,6 +214,7 @@ if unit('open-habitat-secrets@.service') != {
     '[Unit]': {'Description': 'Open Habitat secrets companion for %i',
         'Requires': 'open-habitat-secrets@%i.socket', 'After': 'open-habitat-secrets@%i.socket'},
     '[Service]': {'User': '%i-secrets', 'Group': '%i-secrets',
+        'EnvironmentFile': '/run/oh-egress/%i.uid', 'KillMode': 'control-group',
         'ExecStart': '/opt/open-habitat/current/open-habitat secrets exec --person %i',
         'NoNewPrivileges': 'yes', 'ProtectSystem': 'strict', 'ProtectHome': 'yes',
         'PrivateTmp': 'yes', 'PrivateDevices': 'yes', 'ProtectKernelTunables': 'yes',
@@ -244,6 +245,8 @@ if {k: daemon.get(k) for k in ('PrivateTmp', 'StateDirectory', 'StateDirectoryMo
     sys.exit('error: daemon unit must keep /tmp private and bind its own persistent /var/tmp')
 if 'e /var/lib/open-habitat-tmp/* - - - 30d' not in (root / 'tmpfiles.d/open-habitat.conf').read_text().splitlines():
     sys.exit('error: tmpfiles policy must age the daemon units\' persistent /var/tmp')
+if 'd /run/oh-egress 0711 root root -' not in (root / 'tmpfiles.d/open-habitat.conf').read_text().splitlines():
+    sys.exit('error: tmpfiles policy must create the protected egress parent')
 for name in ('gateway', 'daemon@'):
     deps = unit('open-habitat-' + name + '.service')['[Unit]']
     if 'open-habitat-proc.service' not in deps.get('Requires', '').split() or 'open-habitat-proc.service' not in deps.get('After', '').split():
@@ -366,7 +369,7 @@ for values, expected in [(socket, {'Service':'open-habitat-broker.service'}), (s
 # Pin the ordered list: resets, duplicates and extra writable paths must fail.
 if service.get('ReadWritePaths') != [
     '/etc /var/lib/open-habitat /home /run/open-habitat /opt/open-habitat',
-    '/tmp /var/tmp -/var/spool/cron -/var/mail -/var/log/journal -/run/log/journal -/var/lib/oh-secrets',
+    '/tmp /var/tmp -/var/spool/cron -/var/mail -/var/log/journal -/run/log/journal -/var/lib/oh-secrets -/run/oh-egress',
 ]:
     sys.exit('error: packaged broker ReadWritePaths differs or duplicates')
 PY

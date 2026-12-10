@@ -34,7 +34,7 @@ ReadWritePaths=/etc /var/lib/open-habitat /home /run/open-habitat /opt/open-habi
 # descriptor and never follows a link. Absent spool directories are skipped.
 # /var/lib/oh-secrets holds each person's secrets companion state (ADR 0040),
 # deleted with the person; tmpfiles creates it, so it exists at broker start.
-ReadWritePaths=/tmp /var/tmp -/var/spool/cron -/var/mail -/var/log/journal -/run/log/journal -/var/lib/oh-secrets
+ReadWritePaths=/tmp /var/tmp -/var/spool/cron -/var/mail -/var/log/journal -/run/log/journal -/var/lib/oh-secrets -/run/oh-egress
 PrivateTmp=no
 PrivateDevices=yes
 UMask=0077

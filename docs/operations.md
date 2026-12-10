@@ -2383,7 +2383,30 @@ deployment that installs its units itself must install both companion
 templates and the updated broker unit and tmpfiles policy, allow
 `<name>-secrets` system accounts and the `/var/lib/oh-secrets` state tree, and expect the extra socket in each
 per-user runtime directory. Person names ending in `-secrets` need an
-operator-approved alternative.
+operator-approved alternative. Names longer than 24 bytes have no companion;
+ordinary login remains available.
+
+For the ADR 0042 provisioning upgrade, use `host plan`, `host upgrade` and
+`host check`. A declarative installation must stop the old companion service
+and socket instances before switching, install the current companion templates
+and broker unit, install and apply `tmpfiles.d/open-habitat.conf` before broker
+startup (`systemd-tmpfiles --create /etc/tmpfiles.d/open-habitat.conf`), and
+reload systemd. The broker write allowlist now includes `/run/oh-egress`.
+The parent is `root:root` 0711, with no named or default ACL. Do not pre-create
+per-person entries: the root activation gate makes `/run/oh-egress/<name>`
+`<name>-secrets:<name>` 2750, and a root:root 0600 `<name>.uid` file containing
+only the UID from the committed binding for the service's `EnvironmentFile=`.
+No extra groups, ACL grants, control socket changes, use socket, ingress,
+certificate trust or credential cutover are part of this upgrade. The use
+directory stays empty until an adapter ships. Verify that the gateway can
+read status after boot without a Settings visit and that the mapped user
+cannot write in the use directory or read the pin or companion state.
+Withdrawal/removal stops the companion units before retiring the use paths;
+nonempty or foreign paths block retirement, not ordinary login. Inspect
+rejected companion starts and unexpected paths with the units stopped; do not
+chmod/chown them into apparent compliance or delete live socket paths. Do not
+back up `/run/oh-egress`.
+
 Verify a cold request on each listener, including the first queued request,
 after boot and after an upgrade. Run `open-habitat agent environment show --json`
 as the mapped user to prove native quota reads under the installed confinement;

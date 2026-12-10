@@ -1,0 +1,157 @@
+//go:build linux
+
+package provision
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+func TestUsePlaneRefusesUnmarkedOrMismatchedPaths(t *testing.T) {
+	scratch := t.TempDir()
+	fd, err := unix.Open(scratch, unix.O_DIRECTORY|unix.O_RDONLY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(fd)
+	i := ExecutorIdentity{username: "person", uid: 24001, companionUID: 401}
+	if err := reconcileCompanionUse(fd, i, false); err == nil {
+		t.Fatal("an absent plane reported ready")
+	}
+	for _, name := range []string{i.username, usePinName(i)} {
+		path := filepath.Join(scratch, name)
+		if err := os.Symlink("missing", path); err != nil {
+			t.Fatal(err)
+		}
+		if reconcileCompanionUse(fd, i, true) == nil || retireUseAt(fd, i) == nil {
+			t.Fatal("accepted foreign path", name)
+		}
+		if link, err := os.Readlink(path); err != nil || link != "missing" {
+			t.Fatal("changed foreign path", link, err)
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Runs as root only in a fixture with real accounts and the shipped tmpfiles
+// policy. A rootless ordinary Go run never touches the host's runtime paths.
+func TestUsePlaneLifecycleAsRoot(t *testing.T) {
+	if os.Getenv("PROVISION_UID_CONTAINER") != "1" || os.Geteuid() != 0 {
+		t.Skip("requires disposable root container")
+	}
+	i := ExecutorIdentity{username: "egressfixture", uid: 24001, companionUID: 401}
+	base, err := openCompanionUseBase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(base)
+	if err = writeNew(base, usePinName(i)+".next", []byte("partial")); err != nil {
+		t.Fatal(err)
+	}
+	if err = reconcileCompanionUse(base, i, true); err != nil {
+		t.Fatal("first reconciliation after interrupted pin write", err)
+	}
+	if err := unix.Unlinkat(base, i.username, unix.AT_REMOVEDIR); err != nil {
+		t.Fatal(err)
+	}
+	if err := unix.Mkdirat(base, i.username, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = reconcileCompanionUse(base, i, true); err != nil {
+		t.Fatal("retry after interrupted directory setup", err)
+	}
+	if err = reconcileCompanionUse(base, i, false); err != nil {
+		t.Fatal("existing reconciliation", err)
+	}
+	foreign := i
+	foreign.uid++
+	if reconcileCompanionUse(base, foreign, true) == nil || retireUseAt(base, foreign) == nil {
+		t.Fatal("accepted different committed UID")
+	}
+	dir := filepath.Join(companionUseBase, i.username)
+	stale := filepath.Join(dir, "unexpected")
+	if err = os.WriteFile(stale, []byte("unknown data"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if retireUseAt(base, i) == nil || reconcileCompanionUse(base, i, true) == nil {
+		t.Fatal("accepted or removed non-empty use plane")
+	}
+	if err = os.Remove(stale); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err = retireUseAt(base, i); err != nil {
+			t.Fatal("retirement not repeatable", err)
+		}
+	}
+	if err = checkCompanionUseVacant(i); err != nil {
+		t.Fatal("retirement left runtime artifacts", err)
+	}
+	for _, mode := range []uint32{0, 0700, 02750} {
+		if err := writeNew(base, usePinName(i), []byte(usePinContents(i))); err != nil {
+			t.Fatal(err)
+		}
+		if mode != 0 {
+			if err := unix.Mkdirat(base, i.username, 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := unix.Fchmodat(base, i.username, mode, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := retireUseAt(base, i); err != nil || checkCompanionUseVacant(i) != nil {
+			t.Fatalf("interrupted plane (mode %o) blocked retirement: %v", mode, err)
+		}
+	}
+	if err = writeNew(base, usePinName(i)+".next", []byte("partial")); err != nil {
+		t.Fatal(err)
+	}
+	if err := retireUseAt(base, i); err != nil || checkCompanionUseVacant(i) != nil {
+		t.Fatal("interrupted pin write blocked retirement", err)
+	}
+	// StopListeners, the native removal and revocation path, must not accept
+	// even a matching unmarked directory.
+	if err := unix.Mkdirat(base, i.username, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if retireCompanionUse(i) == nil {
+		t.Fatal("retired a foreign directory")
+	}
+	if err := os.Remove(dir); err != nil {
+		t.Fatal(err)
+	}
+	e := NewLinuxHostExecutor(21900, 21900)
+	if _, err := e.CreateCompanion(context.Background(), i); err == nil {
+		t.Fatal("recorded UID passed first-creation gate")
+	}
+}
+
+// The systemd fixture seeds an existing binding and prepares the native
+// directory ACLs. This executes the actual broker writer/executor, not a
+// simulated stop or a manual deletion of the egress paths.
+func TestUsePlaneRealSystemdRevocation(t *testing.T) {
+	if os.Getenv("PROVISION_SYSTEMD_CONTAINER") != "1" || os.Geteuid() != 0 {
+		t.Skip("requires disposable systemd fixture")
+	}
+	if _, err := os.Stat("/run/.containerenv"); err != nil {
+		t.Fatal("not a container", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	w := NewWriter(brokerState, 24001, 24010, NewLinuxHostExecutor(21900, 21900))
+	if _, err := w.stopRevoked(ctx, "123", nil); err != nil {
+		t.Fatal("revoke with systemd", err)
+	}
+	for _, path := range []string{companionSocketFor("egressfixture"), filepath.Join(companionUseBase, "egressfixture"), filepath.Join(companionUseBase, "egressfixture.uid")} {
+		if _, err := os.Lstat(path); !os.IsNotExist(err) {
+			t.Fatal("revoked path remains", path, err)
+		}
+	}
+}

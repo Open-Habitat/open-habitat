@@ -292,7 +292,7 @@ func companionUnitOutputs(person string) map[string]string {
 	exec := "ExecStart={ path=/opt/open-habitat/current/open-habitat ; argv[]=/opt/open-habitat/current/open-habitat secrets exec --person " + person + " ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }"
 	return map[string]string{
 		"socket":  "LoadState=loaded\nFragmentPath=/etc/systemd/system/open-habitat-secrets@.socket\nSocketMode=0660\nDirectoryMode=0710\nSocketUser=" + person + "-secrets\nSocketGroup=open-habitat-gateway\nRemoveOnStop=yes\nFileDescriptorName=secrets\nTriggers=open-habitat-secrets@" + person + ".service\nListen=/run/open-habitat/users/" + person + "/secrets.sock (Stream)\nAccept=no\nDropInPaths=\n" + pre + "\n",
-		"service": "LoadState=loaded\nUser=" + person + "-secrets\nGroup=" + person + "-secrets\nSupplementaryGroups=\nNoNewPrivileges=yes\nProtectHome=yes\nDynamicUser=no\nDropInPaths=\n" + exec + "\n",
+		"service": "LoadState=loaded\nUser=" + person + "-secrets\nGroup=" + person + "-secrets\nSupplementaryGroups=\nNoNewPrivileges=yes\nProtectHome=yes\nDynamicUser=no\nDropInPaths=\nKillMode=control-group\nEnvironmentFiles=/run/oh-egress/" + person + ".uid (ignore_errors=no)\n" + exec + "\n",
 	}
 }
 
@@ -323,6 +323,8 @@ func TestCompanionUnitPolicyRefusesWidening(t *testing.T) {
 		"run as the person":        {"service", "User=carol-secrets", "User=carol"},
 		"run as root":              {"service", "User=carol-secrets", "User=root"},
 		"a supplementary group":    {"service", "SupplementaryGroups=", "SupplementaryGroups=carol"},
+		"leaves children running":  {"service", "KillMode=control-group", "KillMode=process"},
+		"another person's pin":     {"service", "/oh-egress/carol.uid", "/oh-egress/alice.uid"},
 		"home access":              {"service", "ProtectHome=yes", "ProtectHome=no"},
 		"privilege gain":           {"service", "NoNewPrivileges=yes", "NoNewPrivileges=no"},
 		"another person's command": {"service", "--person carol", "--person alice"},

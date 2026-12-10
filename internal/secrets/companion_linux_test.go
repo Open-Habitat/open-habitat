@@ -102,6 +102,21 @@ func TestResolveRunsOnlyAsTheCompanion(t *testing.T) {
 	}
 }
 
+func TestPinnedPersonUIDMustMatchTheBoundAccount(t *testing.T) {
+	stubLookup(t, map[string][2]int{"alice": {21001, 21001}, "drifted": {21001, 21002}})
+	if got, err := pinnedPersonUID("alice", "21001"); err != nil || got != 21001 {
+		t.Fatalf("valid pin: %d %v", got, err)
+	}
+	for _, pin := range []string{"", "0", "21002", "021001", "21001\n"} {
+		if _, err := pinnedPersonUID("alice", pin); err == nil {
+			t.Errorf("accepted pin %q", pin)
+		}
+	}
+	if _, err := pinnedPersonUID("drifted", "21001"); err == nil {
+		t.Error("accepted drifted primary group")
+	}
+}
+
 func TestControlRouteIsDefaultDenyAndHoldsNoSecret(t *testing.T) {
 	h := Handler(Config{Person: "alice", State: "/nonexistent-state"})
 	for _, tc := range []struct {
@@ -268,7 +283,7 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 	}
 	srv := asUser(companion, companion, "companion")
 	srv.ExtraFiles = []*os.File{f}
-	srv.Env = append(srv.Env, "LISTEN_PID=self", "LISTEN_FDS=1", "LISTEN_FDNAMES=secrets")
+	srv.Env = append(srv.Env, "LISTEN_PID=self", "LISTEN_FDS=1", "LISTEN_FDNAMES=secrets", "OH_SECRETS_PERSON_UID=21001")
 	out := &strings.Builder{}
 	srv.Stdout, srv.Stderr = out, out
 	if err := srv.Start(); err != nil {
