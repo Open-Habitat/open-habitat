@@ -2437,9 +2437,9 @@ a deployment that installs its units itself installs it beside the two
 companion templates, unchanged and without a drop-in (the broker refuses a
 companion whose installed use socket differs), and reloads systemd. Do not
 enable or start it: the broker starts it for a connection moved into the
-companion, and until then the use directory stays empty. The only entry the
-broker accepts there is that socket as systemd binds it; anything else
-blocks retirement. To try the unit by hand on a test installation, stop the
+companion. The only entries the broker accepts in the use directory are that
+socket as systemd binds it and the companion's own `messaging.sock`
+(below); anything else blocks retirement. To try the unit by hand on a test installation, stop the
 person's companion service first (a running service does not receive a
 socket started after it), then `systemctl start
 open-habitat-secrets-use@<name>.socket`; the companion then serves it but
@@ -2447,7 +2447,20 @@ holds no connection, so no call is made through it. Verify that the gateway can
 read status after boot without a Settings visit and that the mapped user
 cannot write in the use directory or read the pin or companion state.
 Withdrawal/removal stops the companion units before retiring the use paths;
-nonempty or foreign paths block retirement, not ordinary login. Inspect
+the companion's own `messaging.sock` is removed with the directory, while any
+other entry or a foreign path blocks retirement, not ordinary login.
+
+While it runs, the companion creates the person's messaging use socket
+`/run/oh-egress/<name>/messaging.sock` (`<name>-secrets:<name>` 0660, ADR
+0043) and admits only the person's kernel UID on it. Its service template
+therefore carries `ReadWritePaths=-/run/oh-egress/%i`; a deployment that
+installs its units itself must install the updated
+`open-habitat-secrets@.service` and restart running companions. A missing
+use directory leaves the agent's messaging tools unavailable and the
+companion otherwise running. This release enables no messaging app: the
+Settings routes under `/api/v1/account/messaging/` answer
+`runtime_unavailable` until a qualified adapter is installed, and no
+operator action, package or network access is needed for them. Inspect
 rejected companion starts and unexpected paths with the units stopped; do not
 chmod/chown them into apparent compliance or delete live socket paths. Do not
 back up `/run/oh-egress`.

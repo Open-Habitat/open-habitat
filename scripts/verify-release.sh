@@ -223,7 +223,7 @@ if unit('open-habitat-secrets@.service') != {
         'LockPersonality': 'yes', 'CapabilityBoundingSet': '',
         'RestrictAddressFamilies': 'AF_UNIX AF_INET AF_INET6',
         'StateDirectory': 'oh-secrets/%i', 'StateDirectoryMode': '0700', 'UMask': '0077',
-        'Restart': 'on-failure'}}:
+        'ReadWritePaths': '-/run/oh-egress/%i', 'Restart': 'on-failure'}}:
     sys.exit('error: secrets companion service policy differs')
 # The companion's Microsoft use socket (ADR 0042): bound by root in the use
 # directory the same root check reconciles, which is the companion's, so no

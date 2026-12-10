@@ -74,7 +74,11 @@ type fakeController struct {
 
 func newFakeController(t *testing.T, app MessagingApp) *fakeController {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "ctl")
+	return fakeControllerAt(t, filepath.Join(t.TempDir(), "ctl"), app)
+}
+
+func fakeControllerAt(t *testing.T, path string, app MessagingApp) *fakeController {
+	t.Helper()
 	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
 	if err != nil {
 		t.Fatal(err)
