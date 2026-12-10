@@ -75,7 +75,7 @@ export type ScheduleList = {
   limits: { active: number; max_active: number };
 };
 type Reply = ScheduleList & { schema_version: 1 };
-const validate = new LazyAjv({ strict: false })
+const validate = new LazyAjv({ strict: false, addFormats: true })
   .addSchema(common)
   .compile<Reply>(schema);
 const url = "/api/v1/schedules";
