@@ -77,6 +77,15 @@
     box-shadow: inset 0 0 0 1.5px transparent;
   }
 }
+/* The highlight tint darkens the row enough that muted text, such as the
+   row's age, falls below 4.5:1 (4.2:1 in the light theme at 18 %, lower at
+   the glow's 24 %). While the row is lit its secondary text takes ink-2,
+   which keeps over 6.5:1 in every theme at either strength. */
+[data-rail-still],
+[data-rail-glow] {
+  --ah-muted: var(--ah-ink-2);
+  --ah-faint: var(--ah-ink-2);
+}
 [data-rail-still] {
   background: color-mix(in srgb, var(--rail-colour) 18%, transparent);
   box-shadow: inset 0 0 0 1.5px var(--rail-line);

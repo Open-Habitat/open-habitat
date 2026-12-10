@@ -13,6 +13,7 @@ const WORLD: World = { yours: 2, running: 1, quiet: 3, workspaces: 6 };
 const PLACES = [
   "home-link",
   "rail-shares",
+  "rail-schedules",
   "browser-rail-row",
   "rail-resources",
 ];
@@ -110,11 +111,11 @@ test("@phone-rail the drawer gives its lists the room under compact places", asy
 
   // The lists fill the drawer under its places: the rows in sight reach
   // its foot, the workspaces' first row among them, and no list is cut
-  // to a strip of its own.
+  // to a strip of its own. Five places leave a 390x844 drawer five rows.
   const rows = nav.locator('.ah-workspace-row, li[data-testid^="agent-item-"]');
   let seen = 0;
   for (const row of await rows.all()) if (await within(row, content)) seen++;
-  expect(seen).toBeGreaterThanOrEqual(6);
+  expect(seen).toBeGreaterThanOrEqual(5);
   expect(await within(workspaces.first(), content)).toBe(true);
   const box = await content.boundingBox();
   if (!box) throw new Error("Missing rail content");

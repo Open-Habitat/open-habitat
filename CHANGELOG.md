@@ -41,6 +41,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Switching conversations does less sidebar layout work when the current history is large.
 - `agent section update` reports the effective section and warns when there is no verified wait or pending wake to keep a conversation in Running.
 - An outstanding question escalated to a person no longer prompts an agent reminder to check the wait.
+- While a sidebar conversation is briefly highlighted after it changes state, its time and other secondary text stay readable against the highlight.
 
 <!-- oss-changelog:unreleased-end -->
 
