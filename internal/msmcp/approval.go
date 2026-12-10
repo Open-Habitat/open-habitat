@@ -32,6 +32,10 @@ type Approval struct {
 	Conversation string
 }
 
+// MaxApprovalParams bounds the parameters of one call put to the person, as
+// re-encoded: a holder lists every pending call with them.
+const MaxApprovalParams = 4 << 20
+
 // Errors of a guarded call's approval. Only Ledger.Await's nil lets a call
 // run; every error leaves it unmade.
 var (
@@ -141,7 +145,7 @@ func conversationID(s string) bool {
 // It returns nil only for an approval of exactly this call; the caller then
 // sends a's Params once and never again.
 func (l *Ledger) Await(ctx context.Context, conversation string, a Approval) error {
-	if !conversationID(conversation) || a.Account == "" || a.Key == "" || a.Tool == "" || !json.Valid(a.Params) {
+	if !conversationID(conversation) || a.Account == "" || a.Key == "" || a.Tool == "" || len(a.Params) > MaxApprovalParams || !json.Valid(a.Params) {
 		return ErrApprovalRefused
 	}
 	var raw [16]byte

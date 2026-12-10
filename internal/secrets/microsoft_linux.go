@@ -167,8 +167,9 @@ var (
 const (
 	maxDecision = 4 << 10
 	// maxPendingReply bounds the listing: every pending call with its
-	// parameters at the relay's request bound.
-	maxPendingReply = maxPending*(4<<20+16<<10) + 4<<10
+	// parameters at the ledger's bound (already HTML-escaped JSON, embedded
+	// unchanged) plus its other fields.
+	maxPendingReply = maxPending*(msmcp.MaxApprovalParams+16<<10) + 4<<10
 )
 
 func (m *Microsoft) pending(w http.ResponseWriter, r *http.Request) {

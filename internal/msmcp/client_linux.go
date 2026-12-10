@@ -307,6 +307,13 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 			return
 		}
 		if guarded && c.s.opt.Approve != nil {
+			// Re-encoding escapes HTML characters, so the checked bytes can
+			// be several times the request; what is shown for approval is
+			// bounded, and a larger call is refused rather than unlistable.
+			if len(checked) > MaxApprovalParams {
+				c.errorReply(id, errTooLarge)
+				return
+			}
 			if e := c.approve(id, Approval{Account: c.hello.Account, Key: b.Key, Area: c.hello.Area, Tool: name, Params: checked, Conversation: c.hello.Conversation}); e != nil {
 				c.errorReply(id, e)
 				return

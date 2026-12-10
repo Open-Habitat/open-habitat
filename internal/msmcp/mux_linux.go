@@ -335,6 +335,7 @@ var (
 	errChanged     = &rpcError{-32000, "The Microsoft account's connection changed or was removed while this call waited; the call was not made."}
 	errNotAsked    = &rpcError{-32000, "This Microsoft call sends, deletes or shares on the person's behalf, so the person must approve it in their Habitat conversation, where they are asked before each such call. It was not made, because this Pi is not that conversation (a Taskfleet worker, for example). Report back what you would do, with the details, and let the conversation make the call."}
 	errNotApproved = &rpcError{-32000, "This Microsoft call sends, deletes or shares on the person's behalf and was not made: the person did not approve it in their Habitat conversation, or the approval expired or was withdrawn. Do not repeat it unasked; tell the person what you meant to do."}
+	errTooLarge    = &rpcError{-32000, "This Microsoft call sends, deletes or shares on the person's behalf and is too large to show the person for approval; it was not made. Make it smaller, for example by attaching a file from OneDrive instead of its content."}
 	errUnknownTool = &rpcError{-32602, "That tool is not in this area. describeNamespace on the area lists its tools; another area of the same account may have it."}
 )
 

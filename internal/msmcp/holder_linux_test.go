@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -198,5 +199,21 @@ func TestHelloConversationIsBounded(t *testing.T) {
 	line, _ := json.Marshal(Hello{Version: helloVersion, Provider: "microsoft", Account: "a@example.test", Area: "files", Conversation: "pi:abc"})
 	if h, err := readHello(bufio.NewReader(bytes.NewReader(append(line, '\n')))); err != nil || h.Conversation != "pi:abc" {
 		t.Fatalf("%+v %v", h, err)
+	}
+}
+
+// Re-encoding escapes HTML characters; a guarded call whose checked bytes
+// outgrow what the holder can list is refused, never asked or made.
+func TestHolderRefusesGuardedCallTooLargeToShow(t *testing.T) {
+	h := startHolder(t)
+	mail := h.dialHello(Hello{Provider: "microsoft", Account: "a@example.test", Area: "mail", Conversation: "pi:conv-7"})
+	big := strings.Repeat("<", MaxApprovalParams/6+1)
+	// Written by hand: json.Marshal would escape the request itself.
+	mail.conn.Write([]byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"send-mail","arguments":{"tag":"big","body":"` + big + `"}}}` + "\n"))
+	if m := mail.next(10 * time.Second); errMessage(m) != errTooLarge.Message {
+		t.Fatalf("oversized: %s", errMessage(m))
+	}
+	if len(h.ledger.Pending()) != 0 || sends(h.harness, "big") != 0 {
+		t.Fatal("an oversized guarded call was asked or made")
 	}
 }
