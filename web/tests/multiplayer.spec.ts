@@ -242,7 +242,7 @@ test("@multiplayer a silent turn keeps the message without a reply, rail raise o
       if (await alice.getByTestId(name).getByTestId(row).count()) return name;
     return "";
   };
-  await expect.poll(section).not.toBe("rail-running");
+  await expect.poll(section).toMatch(/^rail-(yours|quiet)$/);
   const resting = await section();
   await alice.getByTestId("account-menu-trigger").click();
   await alice.keyboard.press("Escape");

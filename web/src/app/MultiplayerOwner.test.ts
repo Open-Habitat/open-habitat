@@ -37,6 +37,20 @@ describe("the owner's waiting cards", () => {
     expect(shown({ run_active: false, turn_settled: silent })).toEqual(["old"]);
   });
 
+  it("wait for facts read after the run before showing the request it answered", () => {
+    // The daemon may report the run over before it reports how it settled.
+    expect(
+      settledWaiting(
+        facts,
+        { run_active: false, turn_settled: null },
+        true,
+      ).map((w) => w.request),
+    ).toEqual(["old"]);
+    expect(
+      settledWaiting(facts, { run_active: false, turn_settled: null }, false),
+    ).toHaveLength(2);
+  });
+
   it("keep requests while someone else's run is active", () => {
     const owner = {
       ...facts,

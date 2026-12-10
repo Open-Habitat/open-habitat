@@ -2452,6 +2452,7 @@ function BrowserConversationContent({
     csrf,
     multiplayerOn && !!id,
     `${entries.at(-1)?.entry_key ?? ""}:${current?.run_active ?? ""}:${current?.pending_question?.request_id ?? ""}`,
+    current?.run_active,
   );
   const takeBackOffers = useTakeBackOffers(sharedOwner, id, entries);
   const rewind = useRewind({
@@ -3566,7 +3567,11 @@ function BrowserConversationContent({
                         ...(sharedOwner.facts && id
                           ? withWaitingCards(
                               timeline,
-                              settledWaiting(sharedOwner.facts, current),
+                              settledWaiting(
+                                sharedOwner.facts,
+                                current,
+                                sharedOwner.factsDuringRun,
+                              ),
                               (request) => (
                                 <WaitingCard
                                   key={request.request}

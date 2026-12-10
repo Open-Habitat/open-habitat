@@ -58,9 +58,15 @@ export function useSharedOwner(
   enabled: boolean,
   /** Changes when history moves, so facts are read again at once. */
   poke: unknown,
+  /** Whether the agent is taking a turn: facts read meanwhile may still
+   * list the request it is answering (settledWaiting). */
+  runActive?: boolean,
 ) {
   const [members, setMembers] = useState<Members>();
   const [facts, setFacts] = useState<OwnerShared>();
+  const [factsDuringRun, setFactsDuringRun] = useState(false);
+  const running = useRef(runActive);
+  running.current = runActive;
   // Take-backs made in this tab, newest per person, until dismissed.
   const [takeBacks, setTakeBacks] = useState<TakeBack[]>([]);
   const [notice, setNotice] = useState("");
@@ -91,9 +97,11 @@ export function useSharedOwner(
       });
       if (record.members.length) factsWanted.current = true;
       if (factsWanted.current) {
+        const during = running.current === true;
         const read = await readOwnerShared(target);
         if (current.current.epoch !== epoch) return;
         setFacts(read);
+        setFactsDuringRun(during);
         if (!record.members.length && !read.waiting_requests.length)
           factsWanted.current = false;
       }
@@ -173,6 +181,7 @@ export function useSharedOwner(
   return {
     members,
     facts,
+    factsDuringRun,
     takeBacks,
     dismissTakeBack: (subject: string) =>
       setTakeBacks((all) => all.filter((x) => x.subject !== subject)),
@@ -1031,9 +1040,10 @@ export function WaitingCard({
 
 /** The requests the owner can act on now. The one the agent is still
  * answering waits for the answer: until the run settles, the owner has
- * nothing to continue from. One the agent let pass without a reply asks
- * nothing; the settlement names it at once, before the facts are read
- * again. */
+ * nothing to continue from, and the agent may let the message pass without
+ * a reply, which settles it with no card at all. Facts read while the run
+ * was active cannot tell, so that request stays hidden until facts read
+ * after it say it still waits; a no_reply settlement also names it at once. */
 export function settledWaiting(
   facts: Pick<OwnerShared, "turn" | "waiting_requests">,
   status:
@@ -1042,9 +1052,10 @@ export function settledWaiting(
         turn_settled?: { state: string; native_key: string } | null;
       }
     | undefined,
+  factsDuringRun = false,
 ): WaitingRequest[] {
   const answering =
-    status?.run_active && facts.turn?.by === "participant"
+    (status?.run_active || factsDuringRun) && facts.turn?.by === "participant"
       ? facts.turn.request
       : undefined;
   const silent =
