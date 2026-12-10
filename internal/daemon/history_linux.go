@@ -78,7 +78,9 @@ type nativeSession struct {
 	refusal string
 	// active is the active branch of a whole-file read of a branched file;
 	// nil when every entry is on it.
-	active map[string]bool
+	active       map[string]bool
+	silentHidden map[string]bool
+	silentTail   silentNative
 }
 type recapData struct {
 	Recap       string `json:"recap"`
@@ -295,7 +297,7 @@ func readNativeActive(path string, uid int, retain retainEntry) nativeSession {
 		return tree
 	}
 	s := readNativeKept(path, uid, func(id string, project func() historyEntry) (historyEntry, bool) {
-		if tree.active != nil && !tree.active[id] {
+		if tree.silentHidden[id] || tree.active != nil && !tree.active[id] {
 			return historyEntry{}, false
 		}
 		return retain(id, project)
@@ -384,6 +386,8 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 	seen := map[string]bool{}
 	parents := map[string]*string{}
 	var leaf string
+	silentFacts := map[string]silentNative{}
+	var silentMarks []silentNative
 	tail, err := eachNativeLine(r, func(line []byte) bool {
 		if !utf8.Valid(line) {
 			invalid = true
@@ -422,6 +426,19 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 		seen[tree.ID] = true
 		parents[tree.ID] = tree.ParentID
 		leaf = tree.ID
+		if tree.Type == "message" || tree.Type == "custom_message" || tree.Type == "custom" {
+			var e nativeEntry
+			if json.Unmarshal(record, &e) == nil {
+				e.Raw = record
+				f := silentFact(e)
+				if f.kind != "" {
+					silentFacts[f.id] = f
+				}
+				if f.kind == "mark" {
+					silentMarks = append(silentMarks, f)
+				}
+			}
+		}
 		if keep != nil {
 			broken := false
 			project := func() historyEntry {
@@ -506,6 +523,28 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 			}
 		}
 		result.entries = filtered
+	}
+	if result.state == "readable" {
+		for _, mark := range silentMarks {
+			if (result.active == nil || result.active[mark.id]) && isSilentMark(mark, silentFacts) {
+				if result.silentHidden == nil {
+					result.silentHidden = map[string]bool{}
+				}
+				result.silentHidden[mark.assistant], result.silentHidden[mark.result] = true, true
+				if mark.id == leaf && !result.cutOff {
+					result.silentTail = mark
+				}
+			}
+		}
+		if len(result.silentHidden) != 0 {
+			filtered := result.entries[:0]
+			for _, e := range result.entries {
+				if !result.silentHidden[e.Key] {
+					filtered = append(filtered, e)
+				}
+			}
+			result.entries = filtered
+		}
 	}
 	return result
 }

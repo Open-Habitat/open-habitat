@@ -272,7 +272,10 @@ func (c *ConversationController) drain(s *conversation) {
 				c.journal.invalidateNativeAgent("pi:" + s.id)
 			}
 		}
-		if c.journal != nil && !hideArguments {
+		hideSilentTool := (strings.HasPrefix(frame.Type, "tool_execution_") && processFrame.ToolName == silentTool) ||
+			(frame.Type == "message_update" && strings.HasPrefix(callFrame.Assistant.Type, "toolcall_") &&
+				(callFrame.Assistant.Name == silentTool || toolNames[callFrame.Assistant.Index] == silentTool))
+		if c.journal != nil && !hideArguments && !hideSilentTool {
 			c.publishDelta("pi:"+s.id, raw)
 		}
 		if frame.Type == "tool_execution_end" && c.github != nil {
@@ -496,7 +499,6 @@ func (c *ConversationController) drain(s *conversation) {
 			s.questionID = ""
 			s.queuedQuestions = nil
 			s.settled = true
-			c.startAutomaticTitle(s)
 			if c.journal != nil {
 				c.journal.activity("pi:"+s.id, "settling")
 			}
@@ -516,11 +518,13 @@ func (c *ConversationController) drain(s *conversation) {
 			go c.deliverMemberLines(s)
 		}
 		if settled {
-			key := c.publishNativeHistoryForTurn(s, turn)
+			key, silent := c.publishNativeTurn(s, turn, "")
 			c.mu.Lock()
 			if c.sessions[s.id] == s && !c.closed && s.turnGeneration == turn {
 				state := "unknown"
-				if key != "" {
+				if silent {
+					state = "no_reply"
+				} else if key != "" {
 					state = "settled"
 				}
 				s.settlement = map[string]string{"state": state, "observed_at": time.Now().UTC().Format(time.RFC3339Nano), "native_key": key}
@@ -529,6 +533,7 @@ func (c *ConversationController) drain(s *conversation) {
 				}
 			}
 			if c.sessions[s.id] == s && !c.closed && s.turnGeneration == turn {
+				c.startAutomaticTitle(s)
 				if c.journal != nil {
 					c.journal.activity("pi:"+s.id, "idle")
 				}

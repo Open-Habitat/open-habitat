@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"io"
@@ -152,7 +153,7 @@ func taskfleetSkillsExtension(release, selectedRuntime string) []string {
 
 // nativeRecap reads the current branch of the user's own native history.
 // It does not infer ownership from browser input or store a browser copy.
-func (c *ConversationController) nativeRecap(s *conversation) (recapData, latestMessage, bool) {
+func (c *ConversationController) nativeRecap(s *conversation, manual ...bool) (recapData, latestMessage, bool) {
 	sessions, err := nativeSessions(c.nativeCfg())
 	if err != nil {
 		return recapData{}, latestMessage{}, false
@@ -170,7 +171,8 @@ func (c *ConversationController) nativeRecap(s *conversation) (recapData, latest
 	if selected == nil {
 		return recapData{}, latestMessage{}, false
 	}
-	return latestNativeRecap(selected.path, c.cfg.UID, s.id, s.cwd)
+	scan, ok := scanNativeRecap(selected.path, c.cfg.UID, s.id, s.cwd, false, manual...)
+	return scan.recap, scan.latest, ok
 }
 
 // latestMessage is the newest person or agent message on the active branch.
@@ -198,7 +200,7 @@ type recapScan struct {
 
 // scanNativeRecap stops at the newest recap and message unless full asks
 // for the whole branch, which counting turns needs.
-func scanNativeRecap(path string, uid int, id, cwd string, full bool) (recapScan, bool) {
+func scanNativeRecap(path string, uid int, id, cwd string, full bool, manual ...bool) (recapScan, bool) {
 	header := readNativeHeader(path, uid)
 	if header.id != id || header.cwd != cwd || header.state != "readable" {
 		return recapScan{}, false
@@ -225,6 +227,25 @@ func scanNativeRecap(path string, uid int, id, cwd string, full bool) (recapScan
 	var scan recapScan
 	var target string
 	var leaf, broken, answered bool
+	var mark silentNative
+	var hold []nativeEntry
+	project := func(entry nativeEntry) {
+		projected := nativeBlocks(entry)
+		if scan.latest.ID == "" && (projected.Kind == "user" || projected.Kind == "assistant") {
+			scan.latest = latestMessage{ID: entry.ID, At: nativeTimestamp(entry.Timestamp)}
+			scan.latestKind = projected.Kind
+		}
+		switch {
+		case projected.Kind == "assistant":
+			answered = true
+		case projected.Kind == "user" && answered:
+			scan.turns++
+			answered = false
+		}
+		if scan.recap.Through == "" && projected.Recap != nil {
+			scan.recap = *projected.Recap
+		}
+	}
 	err = reverseLines(file, before.Size(), func(line []byte) bool {
 		var entry nativeEntry
 		if json.Unmarshal(line, &entry) != nil {
@@ -250,25 +271,36 @@ func scanNativeRecap(path string, uid int, id, cwd string, full bool) (recapScan
 			target = *entry.ParentID
 		}
 		entry.Raw = line
-		projected := nativeBlocks(entry)
-		if scan.latest.ID == "" && (projected.Kind == "user" || projected.Kind == "assistant") {
-			scan.latest = latestMessage{ID: entry.ID, At: nativeTimestamp(entry.Timestamp)}
-			scan.latestKind = projected.Kind
+		fact := silentFact(entry)
+		if mark.id != "" {
+			// Delay at most three active entries, not the whole transcript.
+			entry.Raw = bytes.Clone(line)
+			hold = append(hold, entry)
+			if len(hold) < 3 && !root {
+				return true
+			}
+			if len(hold) == 3 && verifySilent(fact, silentFact(hold[1]), silentFact(hold[0]), mark) {
+				answered = false
+				if len(manual) > 0 && manual[0] && scan.latest.ID == "" {
+					scan.latest = latestMessage{ID: entry.ID, At: nativeTimestamp(entry.Timestamp)}
+					scan.latestKind = "user"
+				}
+			} else {
+				for _, e := range hold {
+					project(e)
+				}
+			}
+			hold, mark = nil, silentNative{}
+		} else if fact.kind == "mark" {
+			mark = fact
+		} else {
+			project(entry)
 		}
-		// Backwards, a turn completes where a person's message meets an
-		// answer read after it; the extension's forward count agrees.
-		switch {
-		case projected.Kind == "assistant":
-			answered = true
-		case projected.Kind == "user" && answered:
-			scan.turns++
-			answered = false
-		}
-		if scan.recap.Through == "" && projected.Recap != nil {
-			scan.recap = *projected.Recap
-		}
-		return !root && (full || scan.recap.Through == "" || scan.latest.ID == "")
+		return !root && (mark.id != "" || full || scan.recap.Through == "" || scan.latest.ID == "")
 	})
+	for _, e := range hold {
+		project(e)
+	}
 	after, statErr := os.Lstat(path)
 	if err != nil || statErr != nil || broken || !os.SameFile(before, after) || before.Size() != after.Size() || !before.ModTime().Equal(after.ModTime()) {
 		return recapScan{}, false
@@ -473,7 +505,7 @@ func (c *ConversationController) recordRecapOutcome(s *conversation, trigger str
 // The native branch and latest message are authoritative. The RPC child and
 // extension both decline duplicates; this gate prevents parallel model calls.
 func (c *ConversationController) generateRecap(s *conversation, trigger string, epoch uint64) recapOutcome {
-	before, latest, ok := c.nativeRecap(s)
+	before, latest, ok := c.nativeRecap(s, trigger != "automatic")
 	if !ok {
 		return recapOutcome{Reason: "history_unavailable"}
 	}

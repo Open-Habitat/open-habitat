@@ -163,6 +163,11 @@ export function applyTurnEvent(
     };
   }
   if (event.resource.agent_id !== agentId) return { turn: next };
+  if (event.kind === "turn.settled" && event.payload.state === "no_reply")
+    return {
+      turn: { ...next, fragments: [], truncated: false },
+      recover: "history",
+    };
   if (event.kind === "process.notification")
     return { turn: next, recover: "history" };
   if (event.kind === "history.entry") {

@@ -545,7 +545,8 @@
                   "failed",
                   "interrupted",
                   "unknown",
-                  "settled"
+                  "settled",
+                  "no_reply"
                 ]
               },
               "error_code": {

@@ -178,6 +178,34 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		size = end
 		result.cutOff = true
 	}
+	var silentMark silentNative
+	type pendingEntry struct {
+		fact  silentNative
+		entry historyEntry
+	}
+	var pending []pendingEntry
+	keep := func(entry historyEntry) bool {
+		if entry.Kind == "" {
+			return true
+		}
+		if contentKey != "" {
+			if entry.Key != contentKey {
+				return true
+			}
+			result.entries = append(result.entries, entry)
+			stopped = true
+			return false
+		}
+		if len(result.entries) >= limit+boolInt(beforeKey != "") || messages > 0 && counted >= messages {
+			stopped = true
+			return false
+		}
+		result.entries = append(result.entries, entry)
+		if entry.Key != beforeKey && conversational(entry) {
+			counted++
+		}
+		return true
+	}
 	err = reverseLines(f, size, func(line []byte) bool {
 		// Every decode below reads the slim record; the original line is
 		// kept only for a content read, which serves the image itself.
@@ -224,14 +252,8 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 				target = *parent
 			}
 		}
-		if !result.boundaryFound {
-			if e.ID != beforeKey {
-				return true
-			}
+		if e.ID == beforeKey {
 			result.boundaryFound = true
-		}
-		if contentKey != "" && e.ID != contentKey {
-			return true
 		}
 		var full nativeEntry
 		if json.Unmarshal(record, &full) != nil {
@@ -239,29 +261,41 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 			return false
 		}
 		full.Raw, full.slim = record, slim
-		entry := nativeBlocks(full)
-		if contentKey != "" {
-			entry.raw = append([]byte(nil), line...)
-			if entry.Kind != "" {
-				result.entries = append(result.entries, entry)
-			}
-			stopped = true
-			return false
-		}
-		if entry.Kind == "" {
+		fact := silentFact(full)
+		if silentMark.id == "" && fact.kind == "mark" {
+			silentMark = fact
 			return true
 		}
-		// A further visible entry proves older history exists; it is not kept.
-		if len(result.entries) >= limit+boolInt(beforeKey != "") || messages > 0 && counted >= messages {
-			stopped = true
-			return false
+		var entry historyEntry
+		if result.boundaryFound && (contentKey == "" || e.ID == contentKey) {
+			entry = nativeBlocks(full)
+			if contentKey != "" {
+				entry.raw = append([]byte(nil), line...)
+			}
 		}
-		result.entries = append(result.entries, entry)
-		if e.ID != beforeKey && conversational(entry) {
-			counted++
+		if silentMark.id == "" {
+			return keep(entry)
 		}
+		pending = append(pending, pendingEntry{fact, entry})
+		if len(pending) < 3 && target != "" {
+			return true
+		}
+		if len(pending) == 3 && verifySilent(pending[2].fact, pending[1].fact, pending[0].fact, silentMark) {
+			pending = pending[2:]
+		}
+		for _, p := range pending {
+			if !keep(p.entry) {
+				return false
+			}
+		}
+		pending, silentMark = nil, silentNative{}
 		return true
 	})
+	for _, p := range pending {
+		if !keep(p.entry) {
+			break
+		}
+	}
 	switch {
 	case errors.Is(err, errNativeLine):
 		return refuse("record_over_bound")

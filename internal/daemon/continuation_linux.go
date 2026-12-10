@@ -428,10 +428,15 @@ func (c *ConversationController) publishNativeCommands(s *conversation) {
 }
 
 func (c *ConversationController) publishNativeHistoryForTurn(s *conversation, turn uint64) string {
-	return c.publishNativeHistoryForTurnKind(s, turn, "")
+	key, _ := c.publishNativeTurn(s, turn, "")
+	return key
 }
 
-func (c *ConversationController) publishNativeHistoryForTurnKind(s *conversation, turn uint64, kind string) string {
+func (c *ConversationController) publishNativeHistoryForTurnKind(s *conversation, turn uint64, kind string) {
+	c.publishNativeTurn(s, turn, kind)
+}
+
+func (c *ConversationController) publishNativeTurn(s *conversation, turn uint64, kind string) (string, bool) {
 	projectionCtx, cancelProjection := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancelProjection()
 	sessions, err := nativeSessions(c.nativeCfg())
@@ -439,7 +444,7 @@ func (c *ConversationController) publishNativeHistoryForTurnKind(s *conversation
 		if c.journal != nil {
 			c.journal.appendInvalidation("pi:" + s.id)
 		}
-		return ""
+		return "", false
 	}
 	for _, header := range sessions {
 		if header.id != s.id || header.cwd != s.cwd || header.state != "readable" {
@@ -463,7 +468,7 @@ func (c *ConversationController) publishNativeHistoryForTurnKind(s *conversation
 		c.mu.Lock()
 		if c.sessions[s.id] != s || c.closed || s.turnGeneration != turn {
 			c.mu.Unlock()
-			return ""
+			return "", false
 		}
 		if s.publishedHistory == nil {
 			s.publishedHistory = make(map[string]bool)
@@ -494,7 +499,7 @@ func (c *ConversationController) publishNativeHistoryForTurnKind(s *conversation
 			c.mu.Lock()
 			if c.sessions[s.id] != s || c.closed || s.turnGeneration != turn {
 				c.mu.Unlock()
-				return ""
+				return "", false
 			}
 			s.publishedHistory[entry.Key] = true
 			if c.journal != nil {
@@ -502,10 +507,19 @@ func (c *ConversationController) publishNativeHistoryForTurnKind(s *conversation
 			}
 			c.mu.Unlock()
 		}
-		return lastKey
+		if mark := native.silentTail; kind == "" && mark.id != "" && mark.generation == s.rpc.processGeneration {
+			c.mu.Lock()
+			if c.sessions[s.id] == s && !c.closed && s.turnGeneration == turn && !s.publishedHistory[mark.id] {
+				s.publishedHistory[mark.id] = true
+				c.mu.Unlock()
+				return mark.input, true
+			}
+			c.mu.Unlock()
+		}
+		return lastKey, false
 	}
 	if c.journal != nil {
 		c.journal.appendInvalidation("pi:" + s.id)
 	}
-	return ""
+	return "", false
 }

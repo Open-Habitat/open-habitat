@@ -127,6 +127,7 @@ func scanBranchStream(r io.Reader) branchScan {
 		provider     string
 		refused      bool // the provider refused the sign-in
 		works        bool // the provider answered (an answer or a tool call)
+		silent       silentNative
 	}
 	facts := []fact{}
 	parents := map[string]string{}
@@ -153,6 +154,14 @@ func scanBranchStream(r io.Reader) branchScan {
 			return true
 		}
 		f := fact{id: e.ID}
+		var entry nativeEntry
+		if json.Unmarshal(line, &entry) == nil {
+			entry.Raw = line
+			f.silent = silentFact(entry)
+		}
+		if e.Type == "custom_message" && e.CustomType == participantMessageType {
+			f.message, f.open, f.person = true, true, true
+		}
 		if t, err := time.Parse(time.RFC3339Nano, e.Timestamp); err == nil {
 			f.at = t.UnixMilli()
 		}
@@ -270,10 +279,16 @@ func scanBranchStream(r io.Reader) branchScan {
 	// The daemon's restart mark is ahead of the reply Pi aborted on its way
 	// down, within the run it cut; the first such reply uses it up.
 	restarted := false
+	var prior [3]silentNative
 	for _, f := range facts {
 		if !active[f.id] {
 			continue
 		}
+		if verifySilent(prior[0], prior[1], prior[2], f.silent) {
+			scan.turnCut, scan.turnError, scan.restartCut, restarted = false, false, false, false
+			scan.reply, scan.replyAt = "", 0
+		}
+		prior = [3]silentNative{prior[1], prior[2], f.silent}
 		if f.restartStop {
 			restarted = true
 		}

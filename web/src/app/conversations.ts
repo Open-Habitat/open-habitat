@@ -120,7 +120,7 @@ export type Status = Session & {
     | "uncertain"
     | "undelivered";
   turn_settled?: {
-    state: "settled" | "unknown";
+    state: "settled" | "no_reply" | "unknown";
     observed_at: string;
     native_key: string;
   } | null;
@@ -797,12 +797,14 @@ export function parseStatus(v: unknown, id: string): Status {
       ].includes(String(v.send_receipt))) ||
     (v.turn_settled != null &&
       (!object(v.turn_settled) ||
-        !["settled", "unknown"].includes(String(v.turn_settled.state)) ||
+        !["settled", "no_reply", "unknown"].includes(
+          String(v.turn_settled.state),
+        ) ||
         typeof v.turn_settled.observed_at !== "string" ||
         !Number.isFinite(Date.parse(v.turn_settled.observed_at)) ||
         typeof v.turn_settled.native_key !== "string" ||
         v.turn_settled.native_key.length > 128 ||
-        (v.turn_settled.state === "settled" && !v.turn_settled.native_key))) ||
+        (v.turn_settled.state !== "unknown" && !v.turn_settled.native_key))) ||
     (v.pending_question != null &&
       (!object(v.pending_question) ||
         typeof v.pending_question.request_id !== "string" ||

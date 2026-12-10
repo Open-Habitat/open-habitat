@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { backgroundModels } from './background-model.mjs';
+import { verifiedSilentTurn } from './process-extension.mjs';
 
 const TYPE = 'conversation-recap';
 // The person's settings, openHabitat.recap in Pi's settings.json, written by
@@ -33,9 +34,22 @@ export const withinBytes = (value, limit) => {
   while (Buffer.byteLength(chars.join('')) > limit) chars.pop();
   return chars.join('');
 };
+function recapBranch(branch, keepSilentInput = false) {
+  const hidden = new Set();
+  for (let i = 3; i < branch.length; i++) {
+    if (verifiedSilentTurn(branch[i - 3], branch[i - 2], branch[i - 1], branch[i])) {
+      for (let j = i - (keepSilentInput ? 2 : 3); j <= i; j++) hidden.add(branch[j].id);
+    }
+  }
+  return branch.filter(e => !hidden.has(e.id));
+}
+const recapMessage = e => (e.type === 'message' && ['user', 'assistant'].includes(e.message?.role)) ||
+  (e.type === 'custom_message' && e.customType === 'oh-participant-message');
 function messages(branch) {
-  return branch.filter(e => e.type === 'message' && ['user', 'assistant'].includes(e.message?.role))
-    .map(e => ({ role: e.message.role, content: text(e.message.content).trim() }))
+  return branch.filter(recapMessage)
+    .map(e => e.type === 'custom_message'
+      ? { role: 'user', content: text(e.content).split('\n\n').slice(1).join('\n\n').trim() }
+      : { role: e.message.role, content: text(e.message.content).trim() })
     .filter(e => e.content);
 }
 // Match the native TUI extension's turn counter so a browser-written recap
@@ -127,8 +141,11 @@ export default function (pi) {
         const settings = recapSettings();
         const automatic = args?.trim() === 'automatic';
         if (automatic && !settings.automatic) return report(ctx, 'fenced');
-        const before = ctx.sessionManager.getBranch();
-        const lastMessage = [...before].reverse().find(e => e.type === 'message' && ['user', 'assistant'].includes(e.message?.role));
+        const branch = ctx.sessionManager.getBranch();
+        const before = recapBranch(branch, !automatic);
+        const anchor = e => e.type === 'message' ? recapMessage(e) : !automatic && recapMessage(e) &&
+          branch.some((mark, i) => branch[i - 3] === e && verifiedSilentTurn(e, branch[i - 2], branch[i - 1], mark));
+        const lastMessage = [...before].reverse().find(anchor);
         if (!lastMessage) return report(ctx, 'no_message');
         const previous = [...before].reverse().find(e => e.type === 'custom' && e.customType === TYPE);
         // A lost HTTP response or a second tab must not spend twice for the same turn.
@@ -148,8 +165,12 @@ export default function (pi) {
           if (result.outcome === 'done') break;
         }
         if (result?.outcome !== 'done') return report(ctx, result?.outcome ?? 'model_timeout', model ? name(model) : '', result?.detail);
-        const current = ctx.sessionManager.getBranch();
-        const latest = [...current].reverse().find(e => e.type === 'message' && ['user', 'assistant'].includes(e.message?.role));
+        const currentBranch = ctx.sessionManager.getBranch();
+        // A new input which itself ended silently must still invalidate a
+        // generation in flight: the model saw the earlier branch only.
+        if (currentBranch.at(-1)?.id !== branch.at(-1)?.id) return report(ctx, 'superseded', name(model));
+        const current = recapBranch(currentBranch);
+        const latest = [...recapBranch(currentBranch, !automatic)].reverse().find(anchor);
         if (current.some(e => e.type === 'custom' && e.customType === TYPE && e.data?.through === lastMessage.id)) return report(ctx, 'done', name(model));
         if (latest?.id !== lastMessage.id) return report(ctx, 'superseded', name(model));
         pi.appendEntry(TYPE, { recap: result.recap, next: result.next, through: lastMessage.id, completedTurnCount: completedTurns(current), generatedAt: Date.now(), trigger: automatic ? 'automatic' : 'manual' });

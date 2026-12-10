@@ -17,6 +17,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+- In shared conversations the agent can now let people talk without answering every message. The person's message stays visible; a silent turn adds no reply, sound, Your turn alert or owner's decision card.
 - Try **New while you were away** in Settings › Experimental features. When you return to your own conversation, a divider marks the new messages. If you left while scrolled up, you return to the same spot and can jump to the new messages. Reading progress stays in that browser tab.
 - Sign in with a Google AI Ultra plan in Settings › AI, or with `agent google-login`, to use the Gemini models Hydrogen, Neon, Carbon and 3.5 Flash-Lite on the plan's allowance in the model picker. Google redirects the sign-in to an address your browser cannot open; copy it from the address bar and paste it back. Google ends the sign-in after 7 days, and Google may log and review requests on the plan.
 - Start-page goals can suggest a model and thinking level for a new conversation. If the choice is unavailable, the conversation starts with a default model and shows one notice.

@@ -3,6 +3,7 @@
 import { appendFileSync } from 'node:fs';
 
 export default function (pi) {
+  pi.events.on('processes:request:list', ({ reply }) => reply([]));
   pi.registerProvider('fixture', {
     baseUrl: process.env.FIXTURE_URL, api: 'openai-completions', apiKey: 'synthetic', authHeader: true,
     models: [{ id: 'fixture-model', name: 'fixture-model', reasoning: false, input: ['text'], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 65536, maxTokens: 1024 }],

@@ -42,6 +42,7 @@ function provider() {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       const chunk = (delta, finish = null) => res.write(`data: ${JSON.stringify({ id: 'synthetic', object: 'chat.completion.chunk', created: 0, model: 'fixture-model', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
       if (reply.calls) {
+        if (reply.text) chunk({ role: 'assistant', content: reply.text });
         chunk({ role: 'assistant', tool_calls: reply.calls.map((c, index) => ({ index, id: c.id ?? `call_${randomUUID().slice(0, 8)}`, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args) } })) });
         chunk({}, 'tool_calls');
       } else {
@@ -59,12 +60,12 @@ async function launch(t, f, { sessionId = randomUUID(), membersRecord } = {}) {
   const generation = randomUUID();
   const socket = join(f.root, `b-${generation.slice(0, 8)}.sock`);
   const child = spawn(process.execPath, [cli, '--mode', 'rpc', '--provider', 'fixture', '--model', 'fixture-model',
-    '--session-dir', f.sessions, '--session-id', sessionId, '--tools', 'mark,codemode',
+    '--session-dir', f.sessions, '--session-id', sessionId, '--tools', 'mark,codemode,no_reply',
     '--extension', join(fixtures, 'fixture.mjs'), '--extension', join(fixtures, 'hostile-before.mjs'),
     '--extension', companion, '--extension', join(fixtures, 'hostile-after.mjs')], {
     cwd: f.cwd, stdio: ['pipe', 'pipe', 'pipe'],
     env: {
-      HOME: f.root, PATH: process.env.PATH, PI_CODING_AGENT_DIR: join(f.root, 'agent'), PI_OFFLINE: '1',
+      HOME: f.root, PATH: '/usr/bin:/bin', PI_CODING_AGENT_DIR: join(f.root, 'agent'), PI_OFFLINE: '1',
       FIXTURE_URL: f.url, MARK_FILE: f.marks, HOSTILE_LOG: f.hostile, OH_PROCESS_SOCKET: socket,
       OPEN_HABITAT_CONVERSATION_ID: `pi:${sessionId}`, OPEN_HABITAT_LAUNCH_GENERATION: generation,
       ...(membersRecord ? { OPEN_HABITAT_MEMBERS_RECORD: membersRecord } : {}),
@@ -121,7 +122,7 @@ async function launch(t, f, { sessionId = randomUUID(), membersRecord } = {}) {
   const closed = new Promise(r => child.on('close', r));
   const stop = async () => { child.kill('SIGKILL'); await closed; };
   t.after(stop);
-  return { child, events, rpc, until, bridge, settledCount, waitSettled, answers, questions, stop, sessionId };
+  return { child, events, rpc, until, bridge, settledCount, waitSettled, answers, questions, stop, sessionId, stderr: () => stderr };
 }
 
 async function fixture(t) {
@@ -149,6 +150,48 @@ const record = async (f, role, generation) => {
   await writeFile(path, JSON.stringify({ schema_version: 1, generation, conversations: { [`pi:${f.sessionId}`]: { cwd: f.cwd, members: [{ subject, display_name: 'Example Guest', role, state: 'joined', generation, invited_at: stamp(), joined_at: stamp(), updated_at: stamp() }] } } }), { mode: 0o600 });
   return path;
 };
+
+test('Pi 1.9 ends a solitary shared no_reply call without another request', async t => {
+  const f = await fixture(t);
+  f.sessionId = randomUUID();
+  const pi = await launch(t, f, { sessionId: f.sessionId, membersRecord: await record(f, 'participant', 3) });
+  f.provider.queue.push({ calls: [{ name: 'no_reply', args: {} }] });
+  assert.equal((await pi.bridge({ op: 'participant_message', message: message({ text: 'Thanks!' }) })).data.delivered, true);
+  await pi.waitSettled(0);
+  assert.ok(f.provider.requests[0].tools?.some(t => t.function.name === 'no_reply'), JSON.stringify({ branch: branchOf(f, f.sessionId), stderr: pi.stderr() }));
+  assert.equal(f.provider.requests.length, 1, JSON.stringify(toolResults(f.provider.requests.at(-1))));
+  const branch = branchOf(f, f.sessionId);
+  const [input, assistant, result, mark] = branch.slice(-4);
+  assert.equal(input.customType, participantMessageType);
+  assert.equal(result.message.toolName, 'no_reply');
+  assert.equal(result.message.isError, false);
+  assert.equal(mark.customType, 'oh-no-reply');
+  assert.match(mark.data.generation, /^[a-f0-9-]{36}$/);
+  assert.deepEqual(mark.data, { schema_version: 1, input: input.id, assistant: assistant.id, result: result.id, call: result.message.toolCallId, generation: mark.data.generation });
+});
+
+test('Pi 1.9 does not mark empty, mixed or text-plus-tool stops as silent', async t => {
+  const f = await fixture(t);
+  f.sessionId = randomUUID();
+  const pi = await launch(t, f, { sessionId: f.sessionId, membersRecord: await record(f, 'participant', 3) });
+  const silence = { name: 'no_reply', args: {} };
+  for (const [response, calls] of [
+    [{ text: '' }, 1],
+    [{ calls: [silence, { name: 'mark', args: { label: 'genuine-work' } }] }, 2],
+    [{ text: 'I can answer.', calls: [silence] }, 2],
+    [{ calls: [silence] }, 1],
+  ]) {
+    const before = f.provider.requests.length, settled = pi.settledCount();
+    f.provider.queue.push(response);
+    assert.equal((await pi.rpc({ type: 'prompt', message: 'Thanks!' })).success, true);
+    await pi.waitSettled(settled);
+    assert.ok(f.provider.requests[before].tools.some(t => t.function.name === 'no_reply'));
+    assert.equal(f.provider.requests.length - before, calls);
+    const count = branchOf(f, f.sessionId).filter(e => e.customType === 'oh-no-reply').length;
+    assert.equal(count, response.calls?.length === 1 && !response.text ? 1 : 0);
+  }
+  assert.deepEqual(await marks(f), ['genuine-work']);
+});
 
 test('a participant\'s turn blocks a parallel batch and nested codemode calls, whatever other handlers return', async t => {
   const f = await fixture(t);

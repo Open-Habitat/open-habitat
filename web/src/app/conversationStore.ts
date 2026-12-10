@@ -1351,23 +1351,41 @@ export class ConversationStore {
         event.sequence,
       )
     ) {
-      // Keyed by the reply the snapshot will name, so a later snapshot does
-      // not raise a turn already seen here again. A lagging stream's older
-      // turn does not replace a newer one a status already named.
-      const reply =
-        event.payload.state === "settled" &&
-        typeof event.payload.native_key === "string" &&
-        event.payload.native_key;
-      if (reply)
-        this.latestReplies.set(event.resource.agent_id, {
-          id: reply,
+      if (event.payload.state === "no_reply") {
+        const id = event.resource.agent_id;
+        this.latestReplies.set(id, {
+          id: "",
           instance: event.server_instance_id,
           sequence: event.sequence,
         });
-      this.markAttention(
-        event.resource.agent_id,
-        reply ? `reply:${reply}` : event.event_id,
-      );
+        if (this.attentionKeys.get(id)?.startsWith("reply:")) {
+          this.attentionKeys.delete(id);
+          const attention = new Map(this.metadata.attention);
+          const replyAttention = new Map(this.metadata.replyAttention);
+          attention.delete(id);
+          replyAttention.delete(id);
+          this.metadata = { ...this.metadata, attention, replyAttention };
+          this.metaListeners.forEach((listener) => listener());
+        }
+      } else {
+        // Keyed by the reply the snapshot will name, so a later snapshot does
+        // not raise a turn already seen here again. A lagging stream's older
+        // turn does not replace a newer one a status already named.
+        const reply =
+          event.payload.state === "settled" &&
+          typeof event.payload.native_key === "string" &&
+          event.payload.native_key;
+        if (reply)
+          this.latestReplies.set(event.resource.agent_id, {
+            id: reply,
+            instance: event.server_instance_id,
+            sequence: event.sequence,
+          });
+        this.markAttention(
+          event.resource.agent_id,
+          reply ? `reply:${reply}` : event.event_id,
+        );
+      }
     }
     if (event.kind === "snapshot.invalidated" && !event.resource.agent_id)
       for (const id of this.metadata.statuses.keys())
