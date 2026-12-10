@@ -187,6 +187,7 @@ import { piNotRunning, restoreToDraft, useHeldMessages } from "./heldMessages";
 import {
   ApprovalCard,
   OwnerPeopleBand,
+  settledWaiting,
   TakeBackCard,
   useSharedOwner,
   useTakeBackOffers,
@@ -3565,7 +3566,10 @@ function BrowserConversationContent({
                         ...(sharedOwner.facts && id
                           ? withWaitingCards(
                               timeline,
-                              sharedOwner.facts.waiting_requests,
+                              settledWaiting(
+                                sharedOwner.facts,
+                                current?.run_active,
+                              ),
                               (request) => (
                                 <WaitingCard
                                   key={request.request}

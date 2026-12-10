@@ -1029,6 +1029,23 @@ export function WaitingCard({
   );
 }
 
+/** The requests the owner can act on now. The one the agent is still
+ * answering waits for the answer: until the run settles, the owner has
+ * nothing to continue from, and the agent may let the message pass without
+ * a reply, which settles it with no card at all. */
+export function settledWaiting(
+  facts: Pick<OwnerShared, "turn" | "waiting_requests">,
+  runActive: boolean | undefined,
+): WaitingRequest[] {
+  const answering =
+    runActive && facts.turn?.by === "participant"
+      ? facts.turn.request
+      : undefined;
+  return answering
+    ? facts.waiting_requests.filter((w) => w.request !== answering)
+    : facts.waiting_requests;
+}
+
 /** Puts each waiting request's card right after the agent's text-only
  * answer to it, where the agent stopped. */
 export function withWaitingCards<

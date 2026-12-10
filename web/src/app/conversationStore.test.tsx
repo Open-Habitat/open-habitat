@@ -1911,39 +1911,52 @@ describe("finished turns the person has not seen", () => {
   });
 
   it.each(["stream", "status"])(
-    "does not announce a silent settlement via %s or restore older reply attention",
+    "neither announces a silent settlement via %s nor drops earlier reply attention",
     (via) => {
       localStorage.clear();
       const store = tab();
       store.applySnapshot(observation());
+      const silence = (sequence: number) => {
+        const cursor = `ev1:11111111-1111-4111-8111-111111111111:${sequence}`;
+        if (via === "stream")
+          store.routeEvent({
+            resource: { agent_id: agent },
+            kind: "turn.settled",
+            payload: { state: "no_reply", native_key: "human" },
+            cursor,
+            server_instance_id: "11111111-1111-4111-8111-111111111111",
+            sequence,
+            event_id: `evt-${sequence}`,
+          } as never);
+        else
+          store.applyStatus(agent, {
+            agent_id: agent,
+            state: "idle",
+            journal_cursor: cursor,
+            turn_settled: {
+              state: "no_reply",
+              observed_at: at(12),
+              native_key: "human",
+            },
+          } as never);
+      };
+      // Nothing asked before: silence does not ask.
+      silence(99);
+      expect(attention(store)).toBeUndefined();
+      // An unseen reply keeps asking through a silent turn after it.
       store.applySnapshot(observation({ id: "old", minute: 11 }, 100));
       expect(attention(store)).toBe("new");
-      const cursor = "ev1:11111111-1111-4111-8111-111111111111:102";
-      if (via === "stream")
-        store.routeEvent({
-          resource: { agent_id: agent },
-          kind: "turn.settled",
-          payload: { state: "no_reply", native_key: "human" },
-          cursor,
-          server_instance_id: "11111111-1111-4111-8111-111111111111",
-          sequence: 102,
-          event_id: "evt-102",
-        } as never);
-      else
-        store.applyStatus(agent, {
-          agent_id: agent,
-          state: "idle",
-          journal_cursor: cursor,
-          turn_settled: {
-            state: "no_reply",
-            observed_at: at(12),
-            native_key: "human",
-          },
-        } as never);
-      expect(attention(store)).not.toBe("new");
-      store.applySnapshot(observation({ id: "old", minute: 11 }, 101));
-      expect(attention(store)).not.toBe("new");
-      store.applySnapshot(observation({ id: "next", minute: 12 }, 103));
+      silence(102);
+      expect(attention(store)).toBe("new");
+      store.applySnapshot(observation({ id: "old", minute: 11 }, 103));
+      expect(attention(store)).toBe("new");
+      // A seen one stays seen.
+      store.setVisible(agent);
+      store.setVisible(undefined);
+      silence(104);
+      store.applySnapshot(observation({ id: "old", minute: 11 }, 105));
+      expect(attention(store)).toBe("seen");
+      store.applySnapshot(observation({ id: "next", minute: 12 }, 106));
       expect(attention(store)).toBe("new");
       store.dispose();
     },

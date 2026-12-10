@@ -728,8 +728,6 @@ export class ConversationStore {
     this.statusVersions.set(id, (this.statusVersions.get(id) ?? 0) + 1);
     if (status.pending_question)
       this.markAttention(id, `question:${status.pending_question.request_id}`);
-    if (at && status.turn_settled?.state === "no_reply")
-      this.noticeSilence(id, at);
     this.metadata = {
       ...this.metadata,
       statuses: new Map(this.metadata.statuses).set(id, status),
@@ -757,21 +755,6 @@ export class ConversationStore {
       latest.instance === instance &&
       latest.sequence > sequence
     );
-  }
-  /** Apply before publishing idle status, including when status beats SSE. */
-  private noticeSilence(
-    id: string,
-    at: { instance: string; sequence: number },
-  ) {
-    if (this.newerReply(id, at.instance, at.sequence)) return;
-    this.latestReplies.set(id, { id: "", ...at });
-    if (!this.attentionKeys.get(id)?.startsWith("reply:")) return;
-    this.attentionKeys.delete(id);
-    const attention = new Map(this.metadata.attention);
-    const replyAttention = new Map(this.metadata.replyAttention);
-    attention.delete(id);
-    replyAttention.delete(id);
-    this.metadata = { ...this.metadata, attention, replyAttention };
   }
   /** A turn seen ending in a status read is seen like one seen through its
    * event: the stream may bring turn.settled only after the person has seen
@@ -1368,18 +1351,10 @@ export class ConversationStore {
         event.sequence,
       )
     ) {
-      if (event.payload.state === "no_reply") {
-        const before = this.metadata;
-        this.noticeSilence(event.resource.agent_id, {
-          instance: event.server_instance_id,
-          sequence: event.sequence,
-        });
-        if (this.metadata !== before) {
-          this.metaListeners.forEach((listener) => {
-            listener();
-          });
-        }
-      } else {
+      // The agent let the message pass without a reply: nothing new asks
+      // for the person, and what asked before (a reply not yet seen, which
+      // the next snapshot names again) still does.
+      if (event.payload.state !== "no_reply") {
         // Keyed by the reply the snapshot will name, so a later snapshot does
         // not raise a turn already seen here again. A lagging stream's older
         // turn does not replace a newer one a status already named.

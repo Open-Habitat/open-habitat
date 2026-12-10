@@ -231,6 +231,9 @@ test("@multiplayer a silent turn keeps the message without a reply, rail raise o
   await expect(
     alice.locator('.ah-turn-reply [data-reply-complete="true"]'),
   ).toHaveCount(1);
+  // The opening turn's reply rows, interim ones included: the silent turn
+  // must add none.
+  const replies = await alice.locator(".ah-turn-reply").count();
   await alice.getByTestId("account-menu-trigger").click();
   await alice.keyboard.press("Escape");
   const plays = () =>
@@ -263,11 +266,22 @@ test("@multiplayer a silent turn keeps the message without a reply, rail raise o
     0,
   );
   await expect(alice.getByTestId("rail-yours").getByTestId(row)).toHaveCount(0);
-  await expect(alice.locator(".ah-turn-reply")).toHaveCount(1);
+  await expect(alice.locator(".ah-turn-reply")).toHaveCount(replies);
+  // Nothing waits for the owner, and the guest is not told it does. The
+  // facts are read directly too: an absent card proves nothing until the
+  // view has read them.
+  const shared = await alice.request.get(
+    `/api/v1/conversations/${agent.replace(/^pi:/, "")}/shared`,
+  );
+  expect(shared.ok()).toBe(true);
+  expect((await shared.json()).waiting_requests).toEqual([]);
+  await expect(alice.getByTestId("waiting-card")).toHaveCount(0);
+  await expect(bob.getByTestId("shared-strip-waiting")).toHaveCount(0);
   expect(await plays()).toBe(before);
   await alice.reload();
   await expect(guestMessage).toBeVisible();
-  await expect(alice.locator(".ah-turn-reply")).toHaveCount(1);
+  await expect(alice.locator(".ah-turn-reply")).toHaveCount(replies);
+  await expect(alice.getByTestId("waiting-card")).toHaveCount(0);
   await bob.context().close();
 });
 
