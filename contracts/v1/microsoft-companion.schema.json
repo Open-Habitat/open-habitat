@@ -36,7 +36,7 @@
           "additionalProperties": false,
           "required": ["state"],
           "properties": {
-            "state": {"enum": ["waiting", "completing", "done", "failed", "busy"]},
+            "state": {"enum": ["starting", "waiting", "completing", "done", "failed", "busy"]},
             "connection": {"$ref": "#/$defs/name"},
             "level": {"$ref": "#/$defs/level"},
             "reason": {"enum": ["declined", "expired", "consent_required", "account_mismatch", "nothing_granted", "application_missing", "failed"]},

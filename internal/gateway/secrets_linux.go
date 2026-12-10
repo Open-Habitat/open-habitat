@@ -19,11 +19,14 @@ func registerSecretsStatus(mux *http.ServeMux, a *Auth) {
 	mux.HandleFunc(messagingPrefix, a.messagingSettings(call))
 	mux.HandleFunc(microsoftCompanionPrefix, a.microsoftCompanion(secrets.CallMicrosoftControl))
 	a.endMessaging = func(s session) {
+		// A Microsoft sign-in the session began ends with it too, first and
+		// on its own deadline, so a slow messaging reply cannot hold it off.
+		mctx, mcancel := context.WithTimeout(context.Background(), 5*time.Second)
+		_, _ = secrets.CallMicrosoftControl(mctx, s.identity.Username, s.identity.UID, secrets.MicrosoftCall{Operation: "session-end", Session: microsoftCompanionSession(s)})
+		mcancel()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_, _ = call(ctx, s.identity.Username, s.identity.UID, secrets.MessagingCall{Operation: "session-end", Session: messagingSession(s)})
-		// A Microsoft sign-in the session began ends with it too.
-		_, _ = secrets.CallMicrosoftControl(ctx, s.identity.Username, s.identity.UID, secrets.MicrosoftCall{Operation: "session-end", Session: microsoftCompanionSession(s)})
 	}
 }
 

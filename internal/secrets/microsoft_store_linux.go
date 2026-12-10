@@ -114,8 +114,28 @@ func operatorTool(op integrationapps.MicrosoftOperator, name string) (string, bo
 	if unix.Stat(path, &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFREG || st.Mode&0111 == 0 {
 		return "", false
 	}
+	// The tool runs as the companion with a grant on its stdin, so it must
+	// be root's alone, as the daemon requires of an operator's tool.
+	if fixtureTools {
+		return path, true
+	}
+	if st.Uid != 0 || st.Mode&0022 != 0 {
+		return "", false
+	}
+	for dir := filepath.Dir(path); ; dir = filepath.Dir(dir) {
+		var d unix.Stat_t
+		if unix.Stat(dir, &d) != nil || d.Uid != 0 || d.Mode&0022 != 0 {
+			return "", false
+		}
+		if dir == "/" {
+			break
+		}
+	}
 	return path, true
 }
+
+// fixtureTools trusts tools as found; only tests set it.
+var fixtureTools bool
 
 // microsoftStore is the companion's Microsoft state directory.
 type microsoftStore struct{ root string }
@@ -205,21 +225,65 @@ func (s *microsoftStore) stage() (string, error) {
 
 // publish puts a complete staged directory in the connection's place in one
 // step, and removes what it replaced. The caller holds the slot paused.
+// The stage must already be synced (syncTree); the store directory is
+// synced before the replaced connection is deleted, and a failed sync after
+// the rename is errPublishUncertain, not "nothing changed".
 func (s *microsoftStore) publish(stage, name string) error {
 	dir := s.dir(name)
 	switch err := unix.Renameat2(unix.AT_FDCWD, stage, unix.AT_FDCWD, dir, unix.RENAME_EXCHANGE); {
 	case err == nil:
 		// stage now holds the replaced connection.
+		if syncDir(s.root) != nil {
+			return errPublishUncertain
+		}
 		_ = os.RemoveAll(stage)
 		return nil
 	case errors.Is(err, unix.ENOENT):
+		if len(s.names()) >= maxHeldConnections {
+			return ErrRefused
+		}
 		if unix.Renameat2(unix.AT_FDCWD, stage, unix.AT_FDCWD, dir, unix.RENAME_NOREPLACE) != nil {
 			return ErrRefused
+		}
+		if syncDir(s.root) != nil {
+			return errPublishUncertain
 		}
 		return nil
 	}
 	return ErrRefused
 }
+
+// errPublishUncertain is a rename whose durability could not be confirmed.
+var errPublishUncertain = errors.New("publication not confirmed durable")
+
+// maxHeldConnections is what one status reply may list (the gateway's
+// decoder refuses more); a replacement does not count again.
+const maxHeldConnections = 64
+
+// syncTree syncs every regular file directly in dir, then dir itself: the
+// native tools write their cache and key without syncing them.
+func syncTree(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if !e.Type().IsRegular() {
+			continue
+		}
+		f, err := os.OpenFile(filepath.Join(dir, e.Name()), os.O_RDONLY|unix.O_NOFOLLOW, 0)
+		if err != nil {
+			return err
+		}
+		err = f.Sync()
+		f.Close()
+		if err != nil {
+			return err
+		}
+	}
+	return syncDir(dir)
+}
+
 
 // remove takes a connection out of use in one rename, then deletes it. The
 // caller holds the slot paused.
@@ -232,6 +296,10 @@ func (s *microsoftStore) remove(name string) error {
 	case errors.Is(err, unix.ENOENT):
 		return nil
 	case err != nil:
+		return ErrRefused
+	}
+	// The rename out of use must be durable before the reply says so.
+	if syncDir(s.root) != nil {
 		return ErrRefused
 	}
 	_ = os.RemoveAll(gone)

@@ -244,7 +244,8 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 		entraSrv := httptest.NewServer(&entra{upn: "a@example.test", scope: "User.Read Mail.ReadWrite Mail.Send"})
 		defer entraSrv.Close()
 		microsoftLoginBase, microsoftGraphMe, microsoftPollFloor = entraSrv.URL+"/", entraSrv.URL+"/me", 10*time.Millisecond
-		tools := fakeToolsIn(t.TempDir(), self)
+		tools := fakeToolsIn(t.TempDir(), self, "")
+		fixtureTools = true
 		loadOperator = func() (integrationapps.MicrosoftOperator, bool) {
 			return integrationapps.MicrosoftOperator{Sections: map[string]integrationapps.MicrosoftRegistration{"microsoft": {ClientID: synthClient, TenantID: synthTenant}}, Tools: tools}, true
 		}

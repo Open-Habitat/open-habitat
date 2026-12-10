@@ -419,6 +419,7 @@ func Run(ctx context.Context, person string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ms := newMicrosoft(ctx, c)
+	ms.holding = use != nil
 	defer func() {
 		cancel()
 		ms.wg.Wait()

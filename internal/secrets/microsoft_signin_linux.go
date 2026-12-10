@@ -36,6 +36,7 @@ import (
 
 // Sign-in states and reasons on the control wire.
 const (
+	SignInStarting   = "starting"   // Microsoft is asked for a code
 	SignInWaiting    = "waiting"    // the person enters the code at Microsoft
 	SignInCompleting = "completing" // Microsoft answered; the cache is being written
 	SignInDone       = "done"
@@ -73,11 +74,16 @@ var (
 
 // msSignIn is the one sign-in in progress or last finished.
 type msSignIn struct {
+	ctx                  context.Context // the attempt's lifetime
 	session, name, level string
 	state, reason        string
 	code, uri            string
 	expires              time.Time
 	cancel               context.CancelFunc
+}
+
+func (s *msSignIn) active() bool {
+	return s.state == SignInStarting || s.state == SignInWaiting || s.state == SignInCompleting
 }
 
 // MicrosoftSignInView is a sign-in as one session is shown it.
@@ -143,32 +149,37 @@ func (m *Microsoft) call(ctx context.Context, endpoint string, form url.Values, 
 }
 
 // BeginSignIn starts a sign-in of the named connection at level for
-// session. A session's own earlier sign-in is replaced; another session's
-// running one refuses.
+// session. The attempt is reserved before Microsoft is asked, so another
+// session's start is refused and a cancel, session end or disconnect that
+// arrives while Microsoft answers ends it. A session's own earlier attempt
+// is replaced unless its cache is being written.
 func (m *Microsoft) BeginSignIn(ctx context.Context, session, name, level string) error {
 	_, tenant, ok := splitMicrosoftName(name)
 	if !ok || !validMicrosoftLevel(level) || !validSession(session) || m.store == nil {
 		return ErrRefused
 	}
 	m.mu.Lock()
-	if cur := m.signin; cur != nil && cur.session != session && (cur.state == SignInWaiting || cur.state == SignInCompleting) {
-		m.mu.Unlock()
-		return ErrRefused
-	}
-	if cur := m.signin; cur != nil && cur.state == SignInCompleting {
-		// The cache is being written; a restart now would race it.
+	if cur := m.signin; cur != nil && cur.active() && (cur.session != session || cur.state == SignInCompleting) {
 		m.mu.Unlock()
 		return ErrRefused
 	}
 	if cur := m.signin; cur != nil && cur.cancel != nil {
 		cur.cancel()
 	}
-	m.signin = nil
+	// The attempt's lifetime ends with its cancel, the session's end or the
+	// companion's; the code's own deadline bounds only the polling.
+	actx, acancel := context.WithCancel(m.ctx)
+	s := &msSignIn{session: session, name: name, level: level, state: SignInStarting, ctx: actx, cancel: acancel}
+	m.signin = s
 	m.mu.Unlock()
 
+	// fail records why the attempt ended, if it is still the current one.
 	fail := func(reason string) error {
+		acancel()
 		m.mu.Lock()
-		m.signin = &msSignIn{session: session, name: name, level: level, state: SignInFailed, reason: reason}
+		if m.signin == s {
+			s.state, s.reason, s.cancel = SignInFailed, reason, nil
+		}
 		m.mu.Unlock()
 		return nil
 	}
@@ -194,8 +205,10 @@ func (m *Microsoft) BeginSignIn(ctx context.Context, session, name, level string
 		Interval   int    `json:"interval"`
 		Error      string `json:"error"`
 	}
-	rctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	rctx, cancel := context.WithTimeout(actx, 20*time.Second)
+	stop := context.AfterFunc(ctx, cancel)
 	err := m.call(rctx, microsoftAuthority(app)+"devicecode", url.Values{"client_id": {app.ClientID}, "scope": {microsoftRequest}}, "", &d)
+	stop()
 	cancel()
 	if err != nil || d.Error != "" {
 		return fail(tokenReason(d.Error))
@@ -211,16 +224,20 @@ func (m *Microsoft) BeginSignIn(ctx context.Context, session, name, level string
 		interval = microsoftPollFloor
 	}
 	expires := time.Now().Add(time.Duration(d.Expires) * time.Second)
-	pctx, pcancel := context.WithDeadline(m.ctx, expires)
-	s := &msSignIn{session: session, name: name, level: level, state: SignInWaiting, code: d.UserCode, uri: d.URI, expires: expires, cancel: pcancel}
 	m.mu.Lock()
-	m.signin = s
+	if m.signin != s || actx.Err() != nil {
+		// Cancelled, ended or replaced while Microsoft answered.
+		m.mu.Unlock()
+		acancel()
+		return nil
+	}
+	s.state, s.code, s.uri, s.expires = SignInWaiting, d.UserCode, d.URI, expires
 	m.mu.Unlock()
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
-		defer pcancel()
-		reason := m.complete(pctx, s, app, d.DeviceCode, interval)
+		defer acancel()
+		reason := m.complete(s, app, d.DeviceCode, interval)
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		if m.signin != s {
@@ -258,7 +275,9 @@ func tokenReason(code string) string {
 
 // complete polls until Microsoft answers, then writes the connection. It
 // returns "" on success or the reason it failed.
-func (m *Microsoft) complete(ctx context.Context, s *msSignIn, app integrationapps.MicrosoftRegistration, device string, interval time.Duration) string {
+func (m *Microsoft) complete(s *msSignIn, app integrationapps.MicrosoftRegistration, device string, interval time.Duration) string {
+	ctx, cancel := context.WithDeadline(s.ctx, s.expires)
+	defer cancel()
 	var token struct {
 		Access  string `json:"access_token"`
 		Refresh string `json:"refresh_token"`
@@ -269,7 +288,7 @@ func (m *Microsoft) complete(ctx context.Context, s *msSignIn, app integrationap
 	for {
 		select {
 		case <-ctx.Done():
-			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			if s.ctx.Err() == nil {
 				return ReasonExpired
 			}
 			return ReasonDeclined
@@ -298,7 +317,7 @@ func (m *Microsoft) complete(ctx context.Context, s *msSignIn, app integrationap
 		return ReasonFailed
 	}
 	m.mu.Lock()
-	if m.signin != s || ctx.Err() != nil {
+	if m.signin != s || s.ctx.Err() != nil {
 		m.mu.Unlock()
 		return ReasonDeclined
 	}
@@ -312,10 +331,10 @@ func (m *Microsoft) complete(ctx context.Context, s *msSignIn, app integrationap
 	if allowed == "User.Read" {
 		return ReasonNothingGranted
 	}
-	// Writing the cache is bounded on its own, so a sign-in whose code
-	// expires while Microsoft answered still finishes or fails cleanly.
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
-	defer cancel()
+	// Writing the cache outlives the code's deadline but not the attempt:
+	// a cancel, the session's end or the companion stopping ends it.
+	wctx, wcancel := context.WithTimeout(s.ctx, 2*time.Minute)
+	defer wcancel()
 	var me struct {
 		ID   string `json:"id"`
 		Mail string `json:"mail"`
@@ -396,13 +415,29 @@ func (m *Microsoft) seed(ctx context.Context, s *msSignIn, app integrationapps.M
 	if writePrivate(filepath.Join(stage, microsoftConnFile), b) != nil {
 		return ReasonFailed
 	}
-	m.mu.Lock()
-	current := m.signin == s
-	m.mu.Unlock()
-	if !current {
-		return ReasonDeclined
+	if err := syncTree(stage); err != nil {
+		return ReasonFailed
 	}
-	if err := m.replace(ctx, s.name, func() error { return m.store.publish(stage, s.name) }); err != nil {
+	cancelled := false
+	err = m.replace(ctx, s.name, func() error {
+		// Ownership and publication are one step against CancelSignIn, so a
+		// cancel that wins this lock publishes nothing.
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if m.signin != s || s.ctx.Err() != nil {
+			cancelled = true
+			return ErrRefused
+		}
+		return m.store.publish(stage, s.name)
+	})
+	switch {
+	case cancelled:
+		return ReasonDeclined
+	case errors.Is(err, errPublishUncertain):
+		// The rename happened; whether it survives a crash is unknown.
+		published = true
+		return ReasonFailed
+	case err != nil:
 		return ReasonFailed
 	}
 	published = true
@@ -415,17 +450,23 @@ func (m *Microsoft) seed(ctx context.Context, s *msSignIn, app integrationapps.M
 func (m *Microsoft) replace(ctx context.Context, name string, change func() error) error {
 	m.change.Lock()
 	defer m.change.Unlock()
-	select {
-	case <-m.slot.Serving():
+	if m.holding {
+		// The slot serves the use socket: wait until its scheduler runs,
+		// then drain. Calls of this connection are failed, not drained, so
+		// a long call cannot hold a disconnect or replacement off.
+		select {
+		case <-m.slot.Serving():
+		case <-ctx.Done():
+			return ErrRefused
+		}
+		m.slot.Release(name)
 		resume, err := m.slot.Pause(ctx)
 		if err != nil {
 			return ErrRefused
 		}
 		defer resume()
-	default:
-		// No use socket was passed, so the slot never serves and no child
-		// can run; there is nothing to drain.
 	}
+	// Without a use socket the slot never serves and no child can run.
 	m.ledger.Fence(name)
 	return change()
 }
@@ -456,18 +497,17 @@ func runNative(ctx context.Context, path string, args, env []string, dir string,
 	return out.Bytes(), err
 }
 
-// CancelSignIn ends session's sign-in, if it runs. Another session's is
-// left alone.
+// CancelSignIn ends session's sign-in in whatever state; one that has
+// already published its connection leaves it held. Another session's
+// attempt is left alone.
 func (m *Microsoft) CancelSignIn(session string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if s := m.signin; s != nil && s.session == session {
-		if s.cancel != nil && s.state == SignInWaiting {
+		if s.cancel != nil {
 			s.cancel()
 		}
-		if s.state != SignInCompleting {
-			m.signin = nil
-		}
+		m.signin = nil
 	}
 }
 
@@ -481,10 +521,8 @@ func (m *Microsoft) Disconnect(ctx context.Context, name string) error {
 	}
 	m.mu.Lock()
 	if s := m.signin; s != nil && s.name == name {
-		if s.state == SignInCompleting {
-			m.mu.Unlock()
-			return ErrRefused
-		}
+		// An attempt of this connection, wherever it is, publishes nothing
+		// now (seed checks under the same lock).
 		if s.cancel != nil {
 			s.cancel()
 		}
@@ -519,7 +557,7 @@ func (m *Microsoft) View(session string) ([]MicrosoftConnectionView, *MicrosoftS
 		return conns, nil
 	}
 	if s.session != session {
-		if s.state == SignInWaiting || s.state == SignInCompleting {
+		if s.active() {
 			return conns, &MicrosoftSignInView{State: SignInBusy}
 		}
 		return conns, nil
@@ -541,6 +579,8 @@ func (m *Microsoft) EndSession(session string) { m.CancelSignIn(session) }
 type microsoftSignInState struct {
 	mu     sync.Mutex
 	change sync.Mutex // one connection change at a time
+	// holding is set before serving when the use socket was passed.
+	holding bool
 	signin *msSignIn
 	wg     sync.WaitGroup
 	ctx    context.Context

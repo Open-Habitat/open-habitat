@@ -5,6 +5,7 @@ package secrets
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -41,10 +42,17 @@ type entra struct {
 	error   string // a terminal token error instead of the grant
 	polls   int
 	devices int
-	pending bool // every poll answers pending
+	pending bool          // every poll answers pending
+	hold    chan struct{} // when set, the device code waits for it
 }
 
 func (e *entra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	e.mu.Lock()
+	hold := e.hold
+	e.mu.Unlock()
+	if hold != nil && strings.HasSuffix(r.URL.Path, "/devicecode") {
+		<-hold
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
@@ -85,11 +93,16 @@ func (e *entra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // fakeTools writes the two native programs as shell scripts: the adapter
 // writes a cache that holds no part of the grant and names the account;
 // the server answers --list-accounts with the pinned home.
-func fakeTools(t *testing.T) map[string]string { return fakeToolsIn(t.TempDir(), "") }
+func fakeTools(t *testing.T) map[string]string { return fakeToolsIn(t.TempDir(), "", "") }
 
 // fakeToolsIn writes them into dir; with serve set, the server runs that
 // program as a fake native MCP server recording into the connection's HOME.
-func fakeToolsIn(dir, serve string) map[string]string {
+// With gate set, the adapter waits while that file exists.
+func fakeToolsIn(dir, serve, gate string) map[string]string {
+	wait := ""
+	if gate != "" {
+		wait = `while [ -e "` + gate + `" ]; do sleep 0.02; done`
+	}
 	run := "exit 3"
 	if serve != "" {
 		run = `SECRETS_FAKE_NATIVE="$HOME" exec ` + serve
@@ -98,6 +111,7 @@ func fakeToolsIn(dir, serve string) map[string]string {
 	server := filepath.Join(dir, "ms-365-mcp-server")
 	os.WriteFile(adapter, []byte(`#!/bin/sh
 cat >/dev/null
+`+wait+`
 printf 'encrypted-cache' > "$MS365_MCP_TOKEN_CACHE_PATH"
 printf '{}' > "$MS365_MCP_SELECTED_ACCOUNT_PATH"
 printf 'key' > "$HOME/.cache-key"
@@ -129,6 +143,8 @@ func newSigninHarness(t *testing.T) *signinHarness {
 	op := &integrationapps.MicrosoftOperator{Sections: map[string]integrationapps.MicrosoftRegistration{"microsoft": {ClientID: synthClient, TenantID: synthTenant}}, Tools: fakeTools(t)}
 	var mu sync.Mutex
 	oldLoad, oldLogin, oldMe, oldFloor := loadOperator, microsoftLoginBase, microsoftGraphMe, microsoftPollFloor
+	fixtureTools = true
+	t.Cleanup(func() { fixtureTools = false })
 	loadOperator = func() (integrationapps.MicrosoftOperator, bool) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -385,5 +401,119 @@ func TestMicrosoftConnectionsControl(t *testing.T) {
 		if _, err := DecodeMicrosoftReply(strings.NewReader(bad)); err == nil {
 			t.Errorf("accepted %s", bad)
 		}
+	}
+}
+
+// A cancel or another session arriving while Microsoft is asked for the code
+// is not overwritten when the answer comes.
+func TestMicrosoftSignInReservedDuringDeviceCode(t *testing.T) {
+	h := newSigninHarness(t)
+	hold := make(chan struct{})
+	h.entra.mu.Lock()
+	h.entra.hold = hold
+	h.entra.mu.Unlock()
+	done := make(chan error, 1)
+	go func() { done <- h.m.BeginSignIn(context.Background(), msSessionA, synthName, "full") }()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, v := h.m.View(msSessionB); v != nil && v.State == SignInBusy {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("attempt not reserved before Microsoft answered")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if h.m.BeginSignIn(context.Background(), msSessionB, synthName, "full") == nil {
+		t.Fatal("another session started while the code was asked for")
+	}
+	h.m.CancelSignIn(msSessionA)
+	close(hold)
+	<-done
+	time.Sleep(100 * time.Millisecond)
+	if _, v := h.m.View(msSessionA); v != nil {
+		t.Fatalf("cancelled attempt came back: %+v", v)
+	}
+	h.entra.mu.Lock()
+	polls := h.entra.polls
+	h.entra.mu.Unlock()
+	if polls != 0 || len(h.m.store.names()) != 0 {
+		t.Fatalf("cancelled attempt polled %d times or held a connection", polls)
+	}
+}
+
+// Ending the session, cancelling or disconnecting while the cache is being
+// written publishes nothing.
+func TestMicrosoftSignInCancelledWhileCompleting(t *testing.T) {
+	for _, how := range []string{"cancel", "session-end", "disconnect"} {
+		t.Run(how, func(t *testing.T) {
+			h := newSigninHarness(t)
+			gate := filepath.Join(t.TempDir(), "gate")
+			os.WriteFile(gate, nil, 0600)
+			h.opMu.Lock()
+			h.op.Tools = fakeToolsIn(t.TempDir(), "", gate)
+			h.opMu.Unlock()
+			if err := h.m.BeginSignIn(context.Background(), msSessionA, synthName, "full"); err != nil {
+				t.Fatal(err)
+			}
+			deadline := time.Now().Add(5 * time.Second)
+			for {
+				if _, v := h.m.View(msSessionA); v != nil && v.State == SignInCompleting {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("never completing")
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+			switch how {
+			case "cancel":
+				h.m.CancelSignIn(msSessionA)
+			case "session-end":
+				h.m.EndSession(msSessionA)
+			case "disconnect":
+				if err := h.m.Disconnect(context.Background(), synthName); err != nil {
+					t.Fatal(err)
+				}
+			}
+			os.Remove(gate)
+			time.Sleep(300 * time.Millisecond)
+			if names := h.m.store.names(); len(names) != 0 {
+				t.Fatalf("published after %s: %v", how, names)
+			}
+		})
+	}
+}
+
+// A sign-in that would hold more connections than a reply can list fails;
+// replacing a held one still works.
+func TestMicrosoftHeldConnectionsAreBounded(t *testing.T) {
+	h := newSigninHarness(t)
+	for i := 0; i < maxHeldConnections; i++ {
+		os.Mkdir(filepath.Join(h.state, "microsoft", fmt.Sprintf("p%d@example.test~%s", i, synthTenant)), 0700)
+	}
+	h.m.BeginSignIn(context.Background(), msSessionA, synthName, "full")
+	if v := h.wait(t, msSessionA); v.State != SignInFailed {
+		t.Fatalf("over the bound: %+v", v)
+	}
+	os.Remove(filepath.Join(h.state, "microsoft", fmt.Sprintf("p0@example.test~%s", synthTenant)))
+	h.entra.mu.Lock()
+	h.entra.polls = 0
+	h.entra.mu.Unlock()
+	h.m.BeginSignIn(context.Background(), msSessionA, synthName, "full")
+	if v := h.wait(t, msSessionA); v.State != SignInDone {
+		t.Fatalf("within the bound: %+v", v)
+	}
+}
+
+// An operator's tool must be root's alone, down a root-owned chain.
+func TestOperatorToolMustBeRoots(t *testing.T) {
+	tools := fakeTools(t)
+	op := integrationapps.MicrosoftOperator{Tools: tools}
+	if _, ok := operatorTool(op, "ms-365-mcp-server"); ok && os.Geteuid() != 0 {
+		t.Fatal("trusted a tool the test user owns")
+	}
+	if _, ok := operatorTool(integrationapps.MicrosoftOperator{Tools: map[string]string{"x": "/bin/sh"}}, "x"); !ok {
+		t.Fatal("refused a root-owned tool")
 	}
 }

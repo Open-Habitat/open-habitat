@@ -320,7 +320,7 @@ func CallMicrosoftControl(ctx context.Context, person string, personUID int, c M
 }
 
 // maxMicrosoftConnections bounds the connections a reply may list.
-const maxMicrosoftConnections = 64
+const maxMicrosoftConnections = maxHeldConnections
 
 // DecodeMicrosoftReply bounds and validates a companion reply so only the
 // closed vocabulary, names and the sign-in code reach the browser.
@@ -348,7 +348,7 @@ func DecodeMicrosoftReply(r io.Reader) (MicrosoftControlReply, error) {
 				return MicrosoftControlReply{}, ErrRefused
 			}
 			return reply, nil
-		case SignInWaiting, SignInCompleting, SignInDone, SignInFailed:
+		case SignInStarting, SignInWaiting, SignInCompleting, SignInDone, SignInFailed:
 		default:
 			return MicrosoftControlReply{}, ErrRefused
 		}
