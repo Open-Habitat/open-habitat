@@ -184,6 +184,12 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		entry historyEntry
 	}
 	var pending []pendingEntry
+	pendingFacts := func(p []pendingEntry) *silentNative {
+		if len(p) == 0 {
+			return nil
+		}
+		return &p[len(p)-1].fact
+	}
 	keep := func(entry historyEntry) bool {
 		if entry.Kind == "" {
 			return true
@@ -264,6 +270,11 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		fact := silentFact(full)
 		if silentMark.id == "" && fact.kind == "mark" {
 			silentMark = fact
+			return true
+		}
+		if silentMark.id != "" && fact.kind == "bookkeeping" && target != "" {
+			// Bookkeeping inside the turn shows nothing; read past it.
+			skipSilentBookkeeping(&silentMark, pendingFacts(pending), fact)
 			return true
 		}
 		var entry historyEntry

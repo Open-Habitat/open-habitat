@@ -279,16 +279,27 @@ func scanBranchStream(r io.Reader) branchScan {
 	// The daemon's restart mark is ahead of the reply Pi aborted on its way
 	// down, within the run it cut; the first such reply uses it up.
 	restarted := false
-	var prior [3]silentNative
+	// A verified silent turn closes its turn and is otherwise as if it had
+	// not happened: the reply, failure and turn start from before its input
+	// stand, so silence neither raises nor clears attention.
+	var silent silentChain
+	type beforeInput struct {
+		reply           string
+		replyAt, turnAt int64
+		turnError       bool
+	}
+	var before beforeInput
 	for _, f := range facts {
 		if !active[f.id] {
 			continue
 		}
-		if verifySilent(prior[0], prior[1], prior[2], f.silent) {
-			scan.turnCut, scan.turnError, scan.restartCut, restarted = false, false, false, false
-			scan.reply, scan.replyAt = "", 0
+		if silent.next(f.silent) {
+			scan.turnCut, scan.restartCut, restarted = false, false, false
+			scan.reply, scan.replyAt, scan.turnAt, scan.turnError = before.reply, before.replyAt, before.turnAt, before.turnError
 		}
-		prior = [3]silentNative{prior[1], prior[2], f.silent}
+		if f.message && f.person {
+			before = beforeInput{scan.reply, scan.replyAt, scan.turnAt, scan.turnError}
+		}
 		if f.restartStop {
 			restarted = true
 		}

@@ -15,12 +15,15 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { approvalPrefix, grantHolds, participantMessage, participantMessageType, releaseLineMessage, turnModeFromBranch, turnModeType, turnReasons, validParticipantMessage, validReleaseLine, waitingRequests } from '../process-extension.mjs';
+import { approvalPrefix, branchFacts, grantHolds, participantMessage, participantMessageType, releaseLineMessage, turnModeFromBranch, turnModeType, turnReasons, validParticipantMessage, validReleaseLine, waitingRequests } from '../process-extension.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const cli = resolve(here, 'node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js');
 const companion = resolve(here, '../process-extension.mjs');
 const fixtures = resolve(here, 'fixtures/turn-modes');
+// The production extensions that write checkpoints into every owner turn.
+const rewindExtension = resolve(here, '../rewind-extension.mjs');
+const turnSnapshots = resolve(here, '../turn-snapshots/extensions/snapshots.ts');
 
 const subject = 'github:4242';
 const stamp = () => new Date().toISOString();
@@ -62,13 +65,14 @@ function provider() {
 }
 
 // One Pi in RPC mode, as the daemon runs it, with the companion's bridge.
-async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentContinuation = false } = {}) {
+async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentContinuation = false, checkpoints = false } = {}) {
   const generation = randomUUID();
   const socket = join(f.root, `b-${generation.slice(0, 8)}.sock`);
   const child = spawn(process.execPath, [cli, '--mode', 'rpc', '--provider', 'fixture', '--model', 'fixture-model',
     '--session-dir', f.sessions, '--session-id', sessionId, '--tools', 'mark,codemode,no_reply',
     '--extension', join(fixtures, 'fixture.mjs'), '--extension', join(fixtures, 'hostile-before.mjs'),
-    '--extension', companion, '--extension', join(fixtures, 'hostile-after.mjs')], {
+    '--extension', companion, ...(checkpoints ? ['--extension', rewindExtension, '--extension', turnSnapshots] : []),
+    '--extension', join(fixtures, 'hostile-after.mjs')], {
     cwd: f.cwd, stdio: ['pipe', 'pipe', 'pipe'],
     env: {
       HOME: f.root, PATH: '/usr/bin:/bin', PI_CODING_AGENT_DIR: join(f.root, 'agent'), PI_OFFLINE: '1',
@@ -175,6 +179,60 @@ test('Pi 1.9 ends a solitary shared no_reply call without another request', asyn
   assert.equal(mark.customType, 'oh-no-reply');
   assert.match(mark.data.generation, /^[a-f0-9-]{36}$/);
   assert.deepEqual(mark.data, { schema_version: 1, input: input.id, assistant: assistant.id, result: result.id, call: result.message.toolCallId, generation: mark.data.generation });
+});
+
+test('an owner turn with the production rewind checkpoint and turn snapshots still ends silently', async t => {
+  const f = await fixture(t);
+  f.sessionId = randomUUID();
+  const pi = await launch(t, f, { sessionId: f.sessionId, membersRecord: await record(f, 'participant', 3), checkpoints: true });
+  // The second turn starts from the first one's settle snapshot.
+  for (const turn of [1, 2]) {
+    const settled = pi.settledCount(), before = f.provider.requests.length;
+    f.provider.queue.push({ calls: [{ name: 'no_reply', args: {} }] });
+    assert.equal((await pi.rpc({ type: 'prompt', message: `Thanks ${turn}!` })).success, true);
+    await pi.waitSettled(settled);
+    assert.equal(f.provider.requests.length - before, 1, JSON.stringify(toolResults(f.provider.requests.at(-1))));
+    const branch = branchOf(f, f.sessionId);
+    const input = branch.findLast(e => e.message?.role === 'user');
+    const after = branch.slice(branch.indexOf(input) + 1);
+    const kinds = after.map(e => e.customType ?? e.message?.role);
+    assert.ok(kinds.includes('oh-rewind-checkpoint') && kinds.includes('turn-snapshot'), JSON.stringify(kinds));
+    assert.ok(kinds.indexOf('oh-rewind-checkpoint') < kinds.indexOf('assistant'), JSON.stringify(kinds));
+    const mark = after.find(e => e.customType === 'oh-no-reply');
+    assert.ok(mark, `turn ${turn} ended silently: ${JSON.stringify({ kinds, stderr: pi.stderr() })}`);
+    assert.equal(mark.data.input, input.id);
+  }
+  assert.ok(!f.provider.requests.some(r => toolResults(r).some(text => text.includes('Cannot finish silently'))));
+});
+
+test('a participant\'s message the agent let pass in silence waits for no one', async t => {
+  const f = await fixture(t);
+  f.sessionId = randomUUID();
+  const pi = await launch(t, f, { sessionId: f.sessionId, membersRecord: await record(f, 'participant', 3) });
+  const silent = message({ text: 'Thanks, Alice!' }), answered = message({ text: 'Can you check this?' });
+  f.provider.queue.push({ calls: [{ name: 'no_reply', args: {} }] }, { text: 'I would read the file.' });
+  for (const m of [silent, answered]) {
+    const settled = pi.settledCount();
+    assert.equal((await pi.bridge({ op: 'participant_message', message: m })).data.delivered, true);
+    await pi.waitSettled(settled);
+    if (m === silent) {
+      const branch = branchOf(f, f.sessionId);
+      assert.deepEqual(waitingRequests(branch), []);
+      assert.equal(branchFacts(branch).turnCut, false);
+    }
+  }
+  assert.deepEqual(waitingRequests(branchOf(f, f.sessionId)).map(w => w.message_id), [answered.message_id]);
+});
+
+test('an agent letter in a shared conversation is not offered silence', async t => {
+  const f = await fixture(t);
+  f.sessionId = randomUUID();
+  const pi = await launch(t, f, { sessionId: f.sessionId, membersRecord: await record(f, 'participant', 3) });
+  f.provider.queue.push({ text: 'Read it.' });
+  const letter = `<agent-message from="pi:${randomUUID()}" message="${randomUUID()}">\nHabitat: another agent writes.\n</agent-message>\nPlease check the build.`;
+  assert.equal((await pi.rpc({ type: 'prompt', message: letter })).success, true);
+  await pi.waitSettled(0);
+  assert.ok(!f.provider.requests[0].tools.some(t => t.function.name === 'no_reply'));
 });
 
 test('Pi 1.9 does not mark empty, mixed or text-plus-tool stops as silent', async t => {

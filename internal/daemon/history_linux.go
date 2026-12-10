@@ -78,9 +78,13 @@ type nativeSession struct {
 	refusal string
 	// active is the active branch of a whole-file read of a branched file;
 	// nil when every entry is on it.
-	active       map[string]bool
+	active map[string]bool
+	// A verified silent turn's call and result, hidden from the browser,
+	// and the inputs the agent let pass without a reply.
 	silentHidden map[string]bool
-	silentTail   silentNative
+	silentInputs map[string]bool
+	// The verified silent turn that ends the active branch, if one does.
+	silentTail silentNative
 }
 type recapData struct {
 	Recap       string `json:"recap"`
@@ -525,12 +529,18 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 		result.entries = filtered
 	}
 	if result.state == "readable" {
+		// The settle snapshot may follow the mark; the mark still ends the
+		// branch.
+		for i := 0; i < 8 && silentFacts[leaf].kind == "bookkeeping"; i++ {
+			leaf = silentFacts[leaf].parent
+		}
 		for _, mark := range silentMarks {
 			if (result.active == nil || result.active[mark.id]) && isSilentMark(mark, silentFacts) {
 				if result.silentHidden == nil {
-					result.silentHidden = map[string]bool{}
+					result.silentHidden, result.silentInputs = map[string]bool{}, map[string]bool{}
 				}
 				result.silentHidden[mark.assistant], result.silentHidden[mark.result] = true, true
+				result.silentInputs[mark.input] = true
 				if mark.id == leaf && !result.cutOff {
 					result.silentTail = mark
 				}

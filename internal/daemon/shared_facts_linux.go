@@ -264,7 +264,9 @@ func keepSharedEntry(_ string, project func() historyEntry) (historyEntry, bool)
 
 // sharedFactsOf reads the active branch in order, as the companion's
 // ownerInputs, turnModeFromBranch and waitingRequests read Pi's branch.
-func sharedFactsOf(entries []historyEntry) sharedFacts {
+// silent names the inputs the agent verifiably let pass without a reply: such
+// a message asks nothing of the owner, so it raises no waiting request.
+func sharedFactsOf(entries []historyEntry, silent map[string]bool) sharedFacts {
 	facts := sharedFacts{Waiting: []waitingRequest{}}
 	owner := map[int]bool{}
 	var slot string
@@ -308,7 +310,7 @@ func sharedFactsOf(entries []historyEntry) sharedFacts {
 			if facts.Turn == nil || facts.Turn.By != "participant" || facts.Turn.Request != p.MessageID {
 				facts.Turn = &sharedTurn{Mode: mode, By: "participant", Subject: p.Subject, Request: p.MessageID}
 			}
-			if p.Role == roleParticipant {
+			if p.Role == roleParticipant && !silent[e.Key] {
 				facts.Waiting = append(facts.Waiting, waitingRequest{Request: p.MessageID, Subject: p.Subject, DisplayName: p.DisplayName, EntryKey: e.Key})
 			}
 		case e.ConversationLine != nil:
@@ -357,5 +359,5 @@ func readSharedFacts(path string, uid int) (sharedFacts, bool) {
 	if s.id == "" || s.state != "readable" {
 		return sharedFacts{}, false
 	}
-	return sharedFactsOf(s.entries), true
+	return sharedFactsOf(s.entries, s.silentInputs), true
 }

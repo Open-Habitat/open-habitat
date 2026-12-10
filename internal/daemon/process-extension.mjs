@@ -140,11 +140,6 @@ export async function foregroundWaitRuns(tools, records, scan = liveWaitRuns) {
   }
   return [];
 }
-// What the branch says about process lifetimes and earlier catch-ups. Same
-// rule as the daemon's tray (process_interrupted_linux.go): a start without an
-// end notification or stop result. Graceful shutdown stops leave no record.
-// turnCut is the daemon's branchScan.turnCut: the last message leaves a turn
-// unfinished (a prompt, tool call or tool result nobody answered).
 export const silentTurnType = 'oh-no-reply';
 const silentTool = 'no_reply';
 const emptyArgs = args => args && typeof args === 'object' && !Array.isArray(args) && Object.keys(args).length === 0;
@@ -157,8 +152,9 @@ function silentCall(e) {
   const call = calls[0];
   return calls.length === 1 && call?.type === 'toolCall' && call.name === silentTool && typeof call.id === 'string' && call.id.length > 0 && call.id.length <= 200 && emptyArgs(call.arguments) ? call.id : null;
 }
-// All four entries must be consecutive on the active native branch. A tool
-// result alone proves no outcome, either live or after reloading.
+// All four entries must be consecutive on the active native branch, apart
+// from bookkeeping (silentView). A tool result alone proves no outcome, either
+// live or after reloading.
 export function verifiedSilentTurn(input, assistant, result, mark) {
   const d = mark?.data, call = silentCall(assistant), m = result?.message;
   return mark?.type === 'custom' && mark.customType === silentTurnType && d?.schema_version === 1 &&
@@ -166,15 +162,51 @@ export function verifiedSilentTurn(input, assistant, result, mark) {
     d.input === input.id && d.assistant === assistant.id && d.result === result.id && d.call === call &&
     result.type === 'message' && m?.role === 'toolResult' && m.toolName === silentTool && m.toolCallId === call && m.isError === false;
 }
+// Habitat's own records of file state that land inside a turn as it runs:
+// the rewind checkpoint and the turn snapshot taken as the agent starts
+// answering, and the snapshot taken as the run settles. They are neither
+// input nor work, so a silent turn may contain them. Anything else between
+// the turn's entries, an edit's checkpoint update included, breaks the proof.
+// The daemon's silentFact keeps the same list.
+export function silentBookkeeping(e) {
+  return e?.type === 'custom' && ((e.customType === 'oh-rewind-checkpoint' && e.data?.kind === 'snapshot') ||
+    (e.customType === 'turn-snapshot' && (e.data?.phase === 'start' || e.data?.phase === 'end')));
+}
+// The branch without bookkeeping; an entry whose parent was dropped names
+// the nearest kept ancestor instead, so the four entries read as consecutive.
+export function silentView(branch) {
+  const moved = new Map(), view = [];
+  for (const e of branch) {
+    const parentId = moved.has(e?.parentId) ? moved.get(e.parentId) : e?.parentId;
+    if (silentBookkeeping(e)) { moved.set(e.id, parentId); continue; }
+    view.push(e && parentId !== e.parentId ? { ...e, parentId } : e);
+  }
+  return view;
+}
+// The verified silent turns of a branch, by entry ID.
+export function silentTurns(branch) {
+  const view = silentView(branch), turns = [];
+  for (let i = 3; i < view.length; i++) {
+    if (verifiedSilentTurn(view[i - 3], view[i - 2], view[i - 1], view[i])) turns.push({ input: view[i - 3].id, assistant: view[i - 2].id, result: view[i - 1].id, mark: view[i].id });
+  }
+  return turns;
+}
+
+// What the branch says about process lifetimes and earlier catch-ups. Same
+// rule as the daemon's tray (process_interrupted_linux.go): a start without an
+// end notification or stop result. Graceful shutdown stops leave no record.
+// turnCut is the daemon's branchScan.turnCut: the last message leaves a turn
+// unfinished (a prompt, tool call or tool result nobody answered). A verified
+// silent turn closes its turn.
 
 export function branchFacts(branch) {
   const open = new Map(), order = [], reported = new Set(), runs = new Set();
   let turnCut = false, restartStop = false, restartCut = false;
-  for (let i = 0; i < branch.length; i++) {
-    const entry = branch[i];
+  const silentMarks = new Set(silentTurns(branch).map(t => t.mark));
+  for (const entry of branch) {
     const m = entry?.message;
     const custom = entry?.type === 'custom_message' ? entry : m?.role === 'custom' ? m : null;
-    if (verifiedSilentTurn(branch[i - 3], branch[i - 2], branch[i - 1], entry)) turnCut = restartCut = restartStop = false;
+    if (silentMarks.has(entry?.id)) turnCut = restartCut = restartStop = false;
     if (custom?.customType === participantMessageType) { turnCut = true; restartCut = restartStop = false; }
     if (entry?.type === 'custom' && entry.customType === restartStopType) restartStop = true;
     // An automatic wake opens its run with the catch-up, not a person's message.
@@ -1066,11 +1098,14 @@ export function turnModeFromBranch(branch) {
 export function waitingRequests(branch) {
   const waiting = [];
   const owner = ownerInputs(branch);
+  // A message the agent verifiably let pass in silence asks nothing of the
+  // owner: there is no answer to continue from (the daemon's sharedFactsOf).
+  const silent = new Set(silentTurns(branch).map(t => t.input));
   for (const entry of branch) {
     const custom = customOf(entry);
     if (custom?.customType === participantMessageType) {
       const d = custom.details;
-      if (d?.role === 'participant' && messageIdPattern.test(d.message_id ?? '')) waiting.push({ message_id: d.message_id, subject: d.subject, display_name: d.display_name });
+      if (d?.role === 'participant' && !silent.has(entry.id) && messageIdPattern.test(d.message_id ?? '')) waiting.push({ message_id: d.message_id, subject: d.subject, display_name: d.display_name });
       continue;
     }
     if (custom?.customType === conversationLineType && (custom.details?.kind === 'continue' || custom.details?.kind === 'declined')) {
@@ -1267,7 +1302,7 @@ export default function (pi) {
     const branch = ctx.sessionManager.getBranch();
     const at = silent.base ? branch.findIndex(e => e.id === silent.base) : -1;
     if (silent.base && at < 0) return null;
-    const tail = branch.slice(at + 1);
+    const tail = silentView(branch.slice(at + 1));
     // Pi 1.9 can persist a request-local system patch before the trigger.
     if (tail[0]?.type === 'message' && tail[0].message?.role === 'system') tail.shift();
     const first = tail[0];
@@ -1873,7 +1908,10 @@ export default function (pi) {
       const message = catchUpMessage(pending.processes, spinoffs, pending.stopped, pending.turnCut);
       if (message) return { message };
     }
-    if (!heldNotice && !ctx?.hasPendingMessages?.() && !queuedInputs.length && (participant || ownerStart) && joinedMember(participant)) {
+    // Another agent's letter or a scheduled run reaches Pi as an RPC prompt
+    // like the owner's own, but it is work handed over, not talk among people.
+    const handedOver = event?.messageType === 'user' && /^<(agent-message|scheduled-run) /.test(event.prompt ?? '');
+    if (!heldNotice && !handedOver && !ctx?.hasPendingMessages?.() && !queuedInputs.length && (participant || ownerStart) && joinedMember(participant)) {
       const branch = ctx.sessionManager.getBranch();
       const base = branch.at(-1)?.id, epoch = inputEpoch;
       if (!branchFacts(branch).turnCut && !waitingRequests(branch).length) {

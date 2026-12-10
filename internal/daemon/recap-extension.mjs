@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { backgroundModels } from './background-model.mjs';
-import { verifiedSilentTurn } from './process-extension.mjs';
+import { silentTurns } from './process-extension.mjs';
 
 const TYPE = 'conversation-recap';
 // The person's settings, openHabitat.recap in Pi's settings.json, written by
@@ -36,10 +36,9 @@ export const withinBytes = (value, limit) => {
 };
 function recapBranch(branch, keepSilentInput = false) {
   const hidden = new Set();
-  for (let i = 3; i < branch.length; i++) {
-    if (verifiedSilentTurn(branch[i - 3], branch[i - 2], branch[i - 1], branch[i])) {
-      for (let j = i - (keepSilentInput ? 2 : 3); j <= i; j++) hidden.add(branch[j].id);
-    }
+  for (const t of silentTurns(branch)) {
+    if (!keepSilentInput) hidden.add(t.input);
+    hidden.add(t.assistant).add(t.result).add(t.mark);
   }
   return branch.filter(e => !hidden.has(e.id));
 }
@@ -143,8 +142,10 @@ export default function (pi) {
         if (automatic && !settings.automatic) return report(ctx, 'fenced');
         const branch = ctx.sessionManager.getBranch();
         const before = recapBranch(branch, !automatic);
-        const latestAnchor = (projected, native) => [...projected].reverse().find(e => e.type === 'message' ? recapMessage(e) : !automatic && recapMessage(e) &&
-          native.some((mark, i) => native[i - 3] === e && verifiedSilentTurn(e, native[i - 2], native[i - 1], mark)));
+        const latestAnchor = (projected, native) => {
+          const silentInputs = new Set(silentTurns(native).map(t => t.input));
+          return [...projected].reverse().find(e => e.type === 'message' ? recapMessage(e) : !automatic && recapMessage(e) && silentInputs.has(e.id));
+        };
         const lastMessage = latestAnchor(before, branch);
         const observation = native => recapBranch(native, true).findLast(recapMessage)?.id;
         if (!lastMessage) return report(ctx, 'no_message');

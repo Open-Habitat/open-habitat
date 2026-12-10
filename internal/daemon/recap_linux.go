@@ -229,6 +229,7 @@ func scanNativeRecap(path string, uid int, id, cwd string, full bool, manual ...
 	var leaf, broken, answered bool
 	var mark silentNative
 	var hold []nativeEntry
+	var holdFacts []silentNative
 	project := func(entry nativeEntry) {
 		projected := nativeBlocks(entry)
 		if scan.latest.ID == "" && (projected.Kind == "user" || projected.Kind == "assistant") {
@@ -273,13 +274,22 @@ func scanNativeRecap(path string, uid int, id, cwd string, full bool, manual ...
 		entry.Raw = line
 		fact := silentFact(entry)
 		if mark.id != "" {
+			if fact.kind == "bookkeeping" && !root {
+				// Bookkeeping inside the turn is no message; read past it.
+				var last *silentNative
+				if len(holdFacts) > 0 {
+					last = &holdFacts[len(holdFacts)-1]
+				}
+				skipSilentBookkeeping(&mark, last, fact)
+				return true
+			}
 			// Delay at most three active entries, not the whole transcript.
 			entry.Raw = bytes.Clone(line)
-			hold = append(hold, entry)
+			hold, holdFacts = append(hold, entry), append(holdFacts, fact)
 			if len(hold) < 3 && !root {
 				return true
 			}
-			if len(hold) == 3 && verifySilent(fact, silentFact(hold[1]), silentFact(hold[0]), mark) {
+			if len(hold) == 3 && verifySilent(holdFacts[2], holdFacts[1], holdFacts[0], mark) {
 				answered = false
 				if len(manual) > 0 && manual[0] && scan.latest.ID == "" {
 					scan.latest = latestMessage{ID: entry.ID, At: nativeTimestamp(entry.Timestamp)}
@@ -290,7 +300,7 @@ func scanNativeRecap(path string, uid int, id, cwd string, full bool, manual ...
 					project(e)
 				}
 			}
-			hold, mark = nil, silentNative{}
+			hold, holdFacts, mark = nil, nil, silentNative{}
 		} else if fact.kind == "mark" {
 			mark = fact
 		} else {

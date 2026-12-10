@@ -233,7 +233,7 @@ func TestSharedFactsAndGuestState(t *testing.T) {
 		e.Raw = json.RawMessage(raw)
 		entries = append(entries, nativeBlocks(e))
 	}
-	facts := sharedFactsOf(entries)
+	facts := sharedFactsOf(entries, nil)
 	if len(facts.Waiting) != 2 || facts.Waiting[0].Request != guestMsgA || facts.Turn.Mode != "tools" || facts.Turn.By != "participant" || facts.Turn.DisplayName != "Example Participant" {
 		t.Fatalf("facts: %+v %+v", facts.Waiting, facts.Turn)
 	}
