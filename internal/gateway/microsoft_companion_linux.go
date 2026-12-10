@@ -71,7 +71,7 @@ func (a *Auth) microsoftCompanion(call microsoftCompanionCaller) http.HandlerFun
 			return
 		}
 		switch op {
-		case "status", "cancel":
+		case "status", "cancel", "activate":
 			if r.ContentLength != 0 {
 				safe(w, http.StatusBadRequest, "invalid_request")
 				return
@@ -121,11 +121,30 @@ func (a *Auth) microsoftCompanion(call microsoftCompanionCaller) http.HandlerFun
 			safe(w, http.StatusServiceUnavailable, "temporarily_unavailable")
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		budget := 30 * time.Second
+		if op == "activate" {
+			// The broker may start the control socket, stop the companion
+			// and start the use socket, each behind the ledger lock.
+			budget = 100 * time.Second
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), budget)
 		defer cancel()
 		before, ok := a.companionAuthorize(ctx, w, r, s)
 		if !ok {
 			return
+		}
+		if op == "activate" {
+			// The cutover's root step: the broker starts the person's use
+			// socket for a companion that holds a connection. The request
+			// names only the session's own subject; the reply that follows
+			// is the companion's status, read with both sockets.
+			started, err := a.broker.Exchange(ctx, BrokerRequest{Operation: "companion_use", ID: s.identity.Subject})
+			if m, valid := brokerIdentity(s.identity.Subject, started); err != nil || !valid || m != s.identity {
+				a.log.Warn("microsoft_companion", "outcome", "failed", "reason", "use_unavailable", "operation", op, "user", s.identity.Username)
+				safe(w, http.StatusServiceUnavailable, "companion_unavailable")
+				return
+			}
+			c.Operation = "status"
 		}
 		reply, err := call(ctx, s.identity.Username, s.identity.UID, c)
 		if errors.Is(err, secrets.ErrMicrosoftRefused) {

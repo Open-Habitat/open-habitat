@@ -157,3 +157,69 @@ func TestMicrosoftCompanionSessionBinding(t *testing.T) {
 		t.Fatal("binding does not name exactly one session for this route")
 	}
 }
+
+// activate asks the broker to start the session's own person's use socket,
+// naming nothing from the request, and answers with the companion's status;
+// a broker refusal reaches no companion and says nothing more.
+func TestMicrosoftCompanionActivateStartsOnlyTheSessionsUseSocket(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		body        string
+		refuse      bool
+		code, calls int
+	}{
+		{"started", "", false, 200, 1},
+		{"refused", "", true, 503, 0},
+		{"with a body", `{"connection":"` + companionConn + `"}`, false, 400, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, a, _, _, _ := fixture(t)
+			flow, c := start(t, h)
+			cookie := callback(h, flow, c).Result().Cookies()[1]
+			csrf := extractCSRF(t, request(h, "GET", "/auth/session", cookie).Body.String())
+			orig := a.broker
+			var ops []string
+			a.broker = statusBrokerFunc(func(ctx context.Context, r BrokerRequest) (BrokerReply, error) {
+				ops = append(ops, r.Operation+" "+r.ID)
+				if r.Operation == "companion_use" && tc.refuse {
+					return BrokerReply{}, errors.New("synthetic broker refusal")
+				}
+				return orig.Exchange(ctx, r)
+			})
+			calls := 0
+			handler := a.microsoftCompanion(func(_ context.Context, person string, uid int, c secrets.MicrosoftCall) (secrets.MicrosoftControlReply, error) {
+				calls++
+				if person != "alice" || c.Operation != "status" {
+					t.Fatalf("call %q %+v", person, c)
+				}
+				return secrets.MicrosoftControlReply{Version: 1, Connections: []secrets.MicrosoftConnectionView{{Name: companionConn, Level: "full", State: "ready"}}}, nil
+			})
+			r := httptest.NewRequest("POST", "https://host.test"+microsoftCompanionPrefix+"activate", strings.NewReader(tc.body))
+			if tc.body == "" {
+				r.ContentLength = 0
+			} else {
+				r.Header.Set("Content-Type", "application/json")
+			}
+			r.AddCookie(cookie)
+			r.Header.Set("Origin", "https://host.test")
+			r.Header.Set("X-Agent-Host-CSRF", csrf)
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r)
+			if w.Code != tc.code || calls != tc.calls {
+				t.Fatalf("status=%d calls=%d: %s", w.Code, calls, w.Body.String())
+			}
+			if strings.Contains(w.Body.String(), "synthetic") {
+				t.Fatal("broker text in reply")
+			}
+			if tc.code == 200 {
+				want := "authorize 42|companion_use 42|authorize 42"
+				if strings.Join(ops, "|") != want {
+					t.Fatalf("broker saw %q", ops)
+				}
+			}
+			if tc.body != "" && len(ops) != 0 {
+				t.Fatal("a refused request reached the broker", ops)
+			}
+		})
+	}
+}
