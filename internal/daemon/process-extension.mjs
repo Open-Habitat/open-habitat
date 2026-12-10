@@ -641,7 +641,8 @@ export async function uncoveredRuns({ sessionId, cwd, waits, read = taskfleet, o
     if (ids === null) return null;
     for (const id of ids) covered.add(id);
   }
-  return inventory.mine.filter(liveRun).filter(r => !covered.has(r.run_id))
+  // An escalated ask waits for the person, even when awaiting_input is false.
+  return inventory.mine.filter(r => liveRun(r) && r.open_ask?.state !== 'escalated' && !covered.has(r.run_id))
     .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
     .map(r => ({ run_id: r.run_id, title: String(r.title ?? '').slice(0, 200) }));
 }

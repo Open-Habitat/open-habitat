@@ -26,6 +26,24 @@ test('only own live runs no waking wait covers, and a failed read says nothing',
   assert.equal(await uncoveredRuns({ sessionId: 's1', cwd: '/w', waits: ['taskfleet run wait $(cat active.txt)'], read }), null);
 });
 
+test('only an escalated open ask suppresses an otherwise eligible reminder', async () => {
+  const options = { sessionId: 's1', cwd: '/w', waits: [], owners: () => new Map() };
+  const working = run(ids.a);
+  const escalated = run(ids.b, { awaiting_input: false, open_ask: { state: 'escalated', question: 'Keep compatibility?' } });
+  const open = run(ids.c, { awaiting_input: false, open_ask: { state: 'open', question: 'Use the default?' } });
+  const uncovered = await uncoveredRuns({ ...options, read: async () => ({ runs: [working, escalated, open] }) });
+  assert.deepEqual(waitReminder(uncovered, new Set())?.details.runs, [ids.a, ids.c]);
+
+  // A run taken over from another conversation comes from `run show`, not `run list`.
+  const taken = await uncoveredRuns({
+    ...options,
+    owners: () => new Map([[ids.b, 's1']]),
+    read: async ([, verb]) => verb === 'list' ? { runs: [] } : escalated,
+  });
+  assert.deepEqual(taken, []);
+  assert.equal(waitReminder(taken, new Set()), null);
+});
+
 test('expanded waits use live argv, with bounded unknown rather than false coverage', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'oh-expanded-wait-'));
   let child;
