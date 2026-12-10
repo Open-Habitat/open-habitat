@@ -12,6 +12,7 @@ related: ['@messaging-apps-implementation']
 blocked_by: ['@messaging-settings-link-flow']
 lane: messaging-apps
 lane_seq: 3
+preparation: ready
 ---
 
 # Qualify Signal linked-device setup, selected reads and sends end to end
