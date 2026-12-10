@@ -1,0 +1,21 @@
+# Carried iron-proxy input
+
+The qualification build is not a release payload. Never download, compile or
+patch iron at service startup. When re-pinning, verify the upstream tag, commit,
+source digest, pristine module locks, licence and ordered patches, then repeat
+the builder and native UID proof in `TESTING.md`. When the first route ships,
+include the licence, notice and linked-module licences in its verified payload.
+
+The protected use socket is the Unix **tunnel** listener, not the HTTP,
+HTTPS or metrics listener. Keep every other socket in holder-private state;
+disable unneeded services. Use an explicit UID allowlist and an owner-controlled,
+client-nonwritable parent directory. Iron does not remove a pre-existing inode
+at bind time; recovery belongs to the supervisor after it has fenced and reaped
+its prior generation. Do not repair a bind failure by deleting an unknown path.
+
+For a static key, configure a fixed DNS name and explicit nonzero `port` in both
+CONNECT and inner-request allow rules, and in the TLS-only, required substitution
+rule. Use a single configured header, normal upstream trust and a reviewed
+method/path without reflection or credential minting. Do not configure origin
+rewrites or alternate outbound proxies. Do not use built-in OAuth for a person's
+credentials: the token-source correction does not persist rotated grants.

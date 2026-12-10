@@ -1,0 +1,5 @@
+This product includes iron-proxy from https://github.com/ironsh/iron-proxy,
+licensed under the Apache License, Version 2.0 (see LICENSE).
+Open Habitat modified listener handling, HTTPS origin matching, OAuth token
+exchanges and the exit status for fatal service errors. See the ordered
+patches and pin in the corresponding Open Habitat source tree.
