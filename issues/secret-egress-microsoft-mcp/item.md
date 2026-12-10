@@ -11,6 +11,7 @@ originating_run_kind: spinoff
 blocked_by: ['@secret-egress-gateway-control']
 lane: secret-egress
 lane_seq: 4
+preparation: ready
 ---
 
 # Move Microsoft native MCP and MSAL state into the companion
