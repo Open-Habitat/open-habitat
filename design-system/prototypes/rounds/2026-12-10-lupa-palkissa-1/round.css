@@ -1,0 +1,128 @@
+/* Review chrome: the page scrolls normally; no production app shell is
+   mounted, so production's html/body lock does not apply. */
+html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); height: auto; overflow: visible; }
+.ra-review { padding-bottom: 96px; font: 13px/1.45 var(--ah-font, system-ui); }
+.ra-bar {
+  position: sticky; top: 0; z-index: 50; display: grid; gap: 6px;
+  padding: 8px 16px 10px; background: var(--ah-surface); border-bottom: 1px solid var(--ah-line);
+}
+.ra-title { font-weight: 600; font-size: 15px; }
+.ra-intro { margin: 0; max-width: 1080px; }
+.ra-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.ra-bar label { white-space: nowrap; }
+.ra-bar select { font: inherit; }
+.ra-events { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ra-event {
+  font: inherit; padding: 2px 10px; cursor: pointer; color: var(--ah-ink); background: var(--ah-surface);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md);
+}
+.ra-event:disabled { opacity: .5; cursor: default; }
+.ra-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-muted); font-size: 12.5px; max-width: 1180px; }
+.ra-lines li[data-current] { color: var(--ah-ink); }
+.ra-lines strong { font-weight: 600; margin-right: 4px; }
+.ra-toast {
+  position: fixed; z-index: 200; left: 50%; bottom: 72px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+.proto-picker-item { white-space: nowrap; }
+@media (max-width: 600px) {
+  .ra-bar { position: static; padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; }
+  .ra-intro { display: none; }
+}
+
+/* ---------- Columns ---------- */
+.rps-cols { display: flex; flex-wrap: wrap; gap: 20px 24px; padding: 16px; align-items: flex-start; }
+.rps-fig { margin: 0; display: grid; gap: 6px; flex: none; }
+.rps-fig figcaption { font: 600 13px/1.3 var(--ah-font); color: var(--ah-ink-2); }
+.rps-fig-wide { width: var(--ah-rail-width); }
+.rps-fig-narrow { width: 64px; }
+.rps-fig-narrow figcaption { font-size: 11px; }
+.rps-fig-conv { width: 340px; }
+.rps-fig-phone { width: 390px; }
+.rps-rail { position: relative; height: auto; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); overflow: hidden; }
+.rps-rail .ah-rail-content { display: block; overflow: visible; height: auto; padding-bottom: 8px; }
+.rps-narrow .ah-rail-content { display: flex; flex-direction: column; align-items: center; padding: 8px 0; }
+@media (max-width: 600px) {
+  .rps-cols { padding: 10px; }
+  .rps-fig-conv, .rps-fig-phone { width: 100%; }
+  /* A phone has no wide or narrow rail: the drawer is the rail. */
+  .rps-fig-wide, .rps-fig-narrow { display: none; }
+  .rps-fig-phone { order: -1; }
+  .rps-fig-phone figcaption { display: none; }
+}
+
+/* ---------- The phone: toolbar and drawer ---------- */
+.rps-phone { border: 1px solid var(--ah-line); border-radius: 18px; overflow: hidden; background: var(--ah-bg); }
+.rps-toolbar { display: flex; align-items: center; gap: var(--ah-s2); height: var(--ah-touch); padding-inline: var(--ah-s3); border-bottom: 1px solid var(--ah-line); }
+.rps-toolbar-title { font-weight: 600; }
+.rps-toolbar .ah-navigation-open { min-width: 40px; min-height: 40px; justify-content: center; }
+.rps-toolbar .ah-navigation-open > svg { width: 20px; height: 20px; }
+.rps-ws ul { list-style: none; margin: 0; padding: 0; }
+.rps-phone .rps-rail { border: 0; border-radius: 0; }
+/* A touch screen gets touch-sized rows in production's phone drawer. */
+.rps-phone-rail .ah-nav-link { min-height: 40px; }
+.rps-badge { display: inline-flex; align-items: center; gap: 2px; }
+.rps-badge svg { width: 10px; height: 10px; }
+.rps-badge[data-v="3"][data-asks] { background: var(--ah-turn); color: var(--ah-bg); }
+
+/* ---------- Shared marks ---------- */
+.rps-slot { display: contents; }
+.rps-mp { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; margin-right: 5px; color: var(--ah-accent-ink); }
+.rps-mp svg { width: 14px; height: 14px; }
+.rps-pill {
+  flex: none; margin-left: 6px; padding: 0 7px; border-radius: var(--ah-r-pill); border: 1px solid var(--ah-turn-line);
+  background: var(--ah-turn-soft); color: var(--ah-ink); font: 600 11px/17px var(--ah-font); white-space: nowrap;
+}
+.rps-pill[data-tone="ok"] { border-color: var(--ah-ok-line); background: var(--ah-ok-soft); }
+.ah-nav-link:has(.rps-pill) > .ah-nav-time { margin-left: 6px; }
+
+/* ---------- 1 Merkki: a glyph on the mark's corner ---------- */
+.ah-row-mark-hit:has(.rps-glyph), a.ah-now-dot:has(.rps-glyph) { position: relative; }
+.rps-glyph {
+  position: absolute; z-index: 1; right: -5px; bottom: -4px; display: grid; place-items: center;
+  width: 14px; height: 14px; border-radius: 50%; background: var(--ah-turn); color: var(--ah-bg);
+  box-shadow: 0 0 0 1.5px var(--ah-rail);
+}
+.rps-glyph svg { width: 9px; height: 9px; stroke-width: 2.4; }
+a.ah-now-dot .rps-glyph { right: 0; bottom: 0; width: 16px; height: 16px; }
+a.ah-now-dot .rps-glyph svg { width: 10px; height: 10px; }
+li[data-rps-ask][data-rps-v="1"] .ah-nav-label { font-weight: 600; }
+/* Työtilat: the glyph after the count. */
+li[data-rps-ws-ask] .rps-glyph { position: static; margin-left: 4px; box-shadow: none; }
+
+/* ---------- 2 Sana: the word in the age's place ---------- */
+li[data-rps-ask][data-rps-v="2"] .ah-nav-time { display: none; }
+li[data-rps-ask][data-rps-v="2"] .ah-nav-label { font-weight: 600; }
+.rps-narrow li[data-rps-ask][data-rps-v="2"] { display: grid; justify-items: center; }
+.rps-narrow li[data-rps-ask][data-rps-v="2"] .rps-pill { margin: -2px 0 2px; padding: 0 4px; font-size: 9.5px; line-height: 14px; }
+li[data-rps-ws-ask="2"] .rps-pill { margin-left: 4px; }
+
+/* ---------- 3 Kärjessä: own group first, on the turn tint ---------- */
+.rps-rail:not(.rps-narrow) li[data-rps-head]::before {
+  content: attr(data-rps-head); display: block; padding: 6px 12px 2px;
+  color: var(--ah-muted); font: 600 11px/1.3 var(--ah-font); letter-spacing: .02em;
+}
+li[data-rps-ask][data-rps-v="3"] > .ah-list-row { background: var(--ah-turn-soft); box-shadow: inset 0 0 0 1px var(--ah-turn-line); border-radius: var(--ah-r-md); }
+li[data-rps-ask][data-rps-v="3"] .ah-nav-label { font-weight: 600; }
+.rps-narrow li[data-rps-ask][data-rps-v="3"] a.ah-now-dot { background: var(--ah-turn-soft); box-shadow: inset 0 0 0 1px var(--ah-turn-line); }
+li[data-rps-ws-ask="3"] .ah-rail-count-attention { background: var(--ah-turn); color: var(--ah-bg); }
+
+/* ---------- The moment it resolves ---------- */
+li[data-rps-just] > .ah-list-row { animation: rps-settle 1.6s ease-out; }
+@keyframes rps-settle { from { background: var(--ah-ok-soft); } }
+@media (prefers-reduced-motion: reduce) { li[data-rps-just] > .ah-list-row { animation: none; } }
+
+/* ---------- The opened conversation ---------- */
+.rps-conv, .rps-conv-empty { border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); padding: 12px; background: var(--ah-surface); margin: 0; }
+.rps-conv-empty { color: var(--ah-muted); }
+.rps-conv { display: grid; gap: 8px; }
+.rps-conv h3 { margin: 0; font: 600 14px/1.3 var(--ah-font); }
+.rps-conv-ws { margin: -6px 0 0; color: var(--ah-muted); font-size: 12px; }
+.rps-bubble { padding: 8px 10px; border-radius: var(--ah-r-md); background: var(--ah-sunken, var(--ah-bg)); color: var(--ah-ink); }
+.rps-dock { display: grid; gap: 6px; padding: 10px; border-radius: var(--ah-r-md); border: 1px solid var(--ah-turn-line); background: var(--ah-turn-soft); }
+.rps-dock-detail { color: var(--ah-ink-2); font-size: 12.5px; }
+.rps-dock-detail code { font-family: var(--ah-mono, monospace); font-size: 12px; }
+.rps-dock-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.rps-line { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--ah-ink-2); font-size: 12.5px; }
+.rps-line svg { width: 14px; height: 14px; color: var(--ah-ok); }

@@ -1,3 +1,114 @@
+# Kierros: palkin tila, kun keskustelu kysyy sinulta lupaa (10.12., vaihe 8, kierros 2)
+
+## Lyhyesti Jarille
+
+Tänään palkki näyttää työkalun luvan, osallistujan odottavan pyynnön ja
+agentin kysymyksen täsmälleen samoin kuin uuden vastauksen: koputtava
+merkki Sinun vuorosi -osiossa. Kierros vertaa kolmea tapaa erottaa
+kysyminen uudesta vastauksesta ja työstä. Kaikki keskustelut, ei vain
+moninpeli. Ainon palkissa kolme kysyy (lupa, Villen pyyntö, kysymys),
+kaksi on uusia vastauksia ja kolme työskentelee.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-10-lupa-palkissa-1/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-10-lupa-palkissa-1/offline.html`
+  (kopio: `/var/tmp/agent-keep/proto-multiplayer-views/lupa-palkissa-1/offline.html`).
+  Yksi tiedosto, ei kehyksiä, ei verkkopyyntöjä.
+- Kuvat: `/var/tmp/agent-keep/proto-multiplayer-views/lupa-palkissa-1/check/`
+  (kaikki suunnat vaaleana ja tummana, 1440 ja 390 px, jokaisen klikkauksen
+  jälkeen).
+
+Joka suunnassa rinnakkain leveä palkki, kapea palkki, avattu keskustelu ja
+puhelin valikko auki. Avaa kysyvä rivi ja päätä: rivi siirtyy heti
+Käynnissä-osioon ja näyttää hetken ”Sallittu”, ”Ei sallittu” tai
+”Vastattu”. *Uusi lupapyyntö saapuu* tuo uuden kysyvän rivin.
+
+Suositus: **1 Merkki**, kapeassa palkissa ja puhelimessa samoin.
+
+- Se on ainoa, joka erottaa kysymisen kaikissa paikoissa samalla tavalla:
+  leveä rivi, kapea rengas, työtilarivi ja puhelimen valikkomerkki.
+  Sana ei mahdu kapeaan palkkiin eikä valikkomerkkiin, ja suunnan 3
+  järjestys katoaa kapeasta palkista ja valikosta kokonaan.
+- Rivit pysyvät aikajärjestyksessä, joten rivi ei hyppää, kun sama
+  keskustelu vuorottelee kysymisen ja vastaamisen välillä. Suunnassa 3 rivi
+  vaihtaa ryhmää joka kerta.
+- Aika säilyy näkyvissä; suunta 2 vie sen, ja ”kauanko lupa on odottanut”
+  on juuri se, mitä kysyvästä rivistä haluaa tietää.
+- Kuvake on pieni (14 px), joten se nojaa myös lihavointiin. Jos se on
+  liian hento, suunnan 3 sävypohja on helppo lisätä samaan riviin ilman
+  omaa ryhmää.
+
+## Suunnat
+
+Akseli: **miten kysyminen erottuu uudesta vastauksesta ja työstä**.
+Kaikissa suunnissa kysyvä keskustelu on Sinun vuorosi -osiossa (kuten
+tänään), merkki koputtaa vuoron värissä, ja päätöksen jälkeen rivi siirtyy
+Käynnissä-osioon, koska agentti jatkaa.
+
+- **1 · Merkki.** Avain (lupa tai osallistujan pyyntö) tai kysymysmerkki
+  (agentin kysymys) vuoron värisenä pyöränä rivin merkin kulmassa ja
+  otsikko lihavoituna. Kapeassa palkissa sama pyörä renkaan kulmassa.
+  Työtilarivillä avain luvun vieressä. Puhelimen valikkomerkissä luku ja
+  avain.
+- **2 · Sana.** Ajan paikalla vuoron värinen pilli Lupa, Pyyntö tai
+  Kysyy, otsikko lihavoituna. Kapeassa palkissa pilli kuvakkeen alla.
+  Työtilarivillä ”1 lupa”. Puhelimen yläpalkissa valikon vieressä
+  ”3 lupaa”.
+- **3 · Kärjessä.** Kysyvät rivit Sinun vuorosi -osion kärkeen omaan
+  ryhmäänsä ”Kysyy sinulta” vuoron sävypohjalla ja -reunalla, uudet
+  vastaukset alle ryhmään ”Uudet vastaukset”. Kapeassa palkissa kysyvät
+  ensin sävypohjalla. Valikkomerkki ja työtilarivin luku vuoron värisiä,
+  kun jokin kysyy.
+
+## Host-tiedot: mitä on nyt ja mitä tuotanto tarvitsisi
+
+- Rivin malli tuntee jo `question`-lipun (agentti kysyy ja odottaa), ja
+  `agentMark` antaa sille saman `waiting`-tilan kuin uudelle vastaukselle.
+  Suunnat 1 ja 2 tarvitsevat rivimalliin kysymisen lajin (lupa, pyyntö,
+  kysymys); suunta 3 pelkän lipun.
+- Työkalun lupa ja osallistujan odottava pyyntö täytyy näkyä
+  snapshotissa keskustelun tilana, jotta palkki voi näyttää ne avaamatta
+  keskustelua. Odottava pyyntö on jo päätetty telakkaan (vaiheen 4
+  kierros 2); onko työkalun lupa snapshotissa nyt kaikille keskusteluille,
+  on tarkistettava ennen toteutusta. Uutta tallennetta ei tarvita: tila on
+  Pin ja hostin nykyinen odotustila.
+- Työtilarivin vihje (`WorkspaceHint`) tarvitsee kysyvien määrän
+  odottavien rinnalle.
+
+## Myöhemmin tarkistettavat päätökset
+
+- **Kysyvä keskustelu on Sinun vuorosi -osiossa.** Vaihtoehto oli oma
+  osio palkin ylimpänä. Valittu, koska kysyminen on vuorosi siinä missä
+  vastauskin, ja oma osio olisi neljäs osio palkkiin.
+- **Lupa ja osallistujan pyyntö näyttävät samalta (avain).** Vaihtoehto
+  oli kasvot tai ihmisten kuvake pyynnölle. Valittu, koska omistajalle
+  molemmat ovat samaa: agentti ei jatka ennen kuin sallit. Moninpelirivillä
+  on lisäksi sovittu ihmisten kuvake, ja kuka pyysi, kerrotaan rivin
+  kuvauksessa.
+- **Osallistujan rivi, joka odottaa omistajaa, ei ole kysyvä.** Se on
+  Käynnissä-osiossa odottavana (Kirjaston aukioloajat), koska häneltä ei
+  kysytä mitään.
+- **Päätöksen jälkeen rivi siirtyy heti Käynnissä-osioon** ja näyttää
+  hetken vihreän ”Sallittu”-pillin. Vaihtoehto oli jäädä paikalleen kunnes
+  agentti on vastannut. Valittu, koska agentti oikeasti jatkaa työtä heti.
+- **Ääni.** Kysyminen soi kerran kuten uusi vastaus nyt; eri ääntä luvalle
+  ei ehdoteta tällä kierroksella.
+
+## Kysymyksiä Jarille
+
+1. Riittääkö pieni kuvake, vai tarvitaanko suunnan 3 sävypohja lisäksi?
+2. Pitäisikö kysymisen soida eri äänellä kuin uusi vastaus?
+3. Kertooko avain myös osallistujan pyynnön, vai tarvitseeko se oman
+   kuvakkeen?
+
+## Mitä seuraavaksi
+
+Ehdotus: kun palkin tila on valittu, vaihe 7 (luvat keskustelukohtaisesti:
+muistetut luvat ja Salli aina tässä keskustelussa), koska avattu
+keskustelu tällä kierroksella jo näyttää sen napin ilman sovittua
+merkitystä. Vaihtoehtona `proto-new-since-away` (paluun erotin) omana
+kierroksenaan.
+
 # Kierros: läsnäolo ja ilmoitukset (10.12., vaihe 8, kierros 1)
 
 ## Lyhyesti Jarille

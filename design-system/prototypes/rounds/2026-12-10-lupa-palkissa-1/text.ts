@@ -1,0 +1,51 @@
+// The round's words, Finnish only: the round is reviewed in Finnish.
+// Production words come through the production components. Every person,
+// workspace, command and message is synthetic.
+
+export const T = {
+  title: "Palkin tila, kun keskustelu kysyy sinulta lupaa · kierros 1",
+  intro:
+    "Ainon palkki: kolme keskustelua kysyy häneltä (työkalun lupa, Villen pyyntö moninpelissä, agentin kysymys), kaksi on tavallisia uusia vastauksia ja kolme työskentelee. Kysyminen erottuu uudesta vastauksesta ja työstä kolmella tavalla. Avaa kysyvä rivi ja päätä oikealla, niin näet hetken, jolloin tila ratkeaa.",
+  names: ["1 Merkki", "2 Sana", "3 Kärjessä"],
+  lines: [
+    "Kuvake rivin merkin kulmassa (avain = lupa, kysymysmerkki = kysymys), samat kapeassa palkissa, työtilarivillä ja puhelimen valikon luvussa; rivi pysyy aikajärjestyksessä.",
+    "Sana ajan paikalla vuoron värisenä pillinä (Lupa, Pyyntö, Kysyy); kapeassa palkissa sana kuvakkeen alla, työtilarivillä ”1 lupa”, puhelimen valikossa ”2 lupaa”.",
+    "Paikka ja väri: kysyvät rivit Sinun vuorosi -osion kärkeen omaan ryhmäänsä ”Kysyy sinulta” vuoron sävypohjalla; kapeassa palkissa ensimmäisinä sävypohjalla, puhelimen valikkomerkki vuoron värinen.",
+  ],
+  theme: "Teema",
+  themes: { light: "Päivä", dark: "Yö" },
+  events: "Tapahtumat:",
+  arrive: "Uusi lupapyyntö saapuu",
+  reset: "Alusta",
+  colWide: "Leveä palkki",
+  colNarrow: "Kapea palkki",
+  colConv: "Avattu keskustelu",
+  colPhone: "Puhelin, valikko auki",
+  phoneTitle: "Kotisivu",
+  pickRow: "Avaa kysyvä rivi palkista: lupa, pyyntö tai kysymys ratkeaa täällä.",
+  notHere: "Ei tällä kierroksella.",
+  // Kinds of asking
+  kind: {
+    approval: { short: "Lupa", said: "Agentti kysyy lupaa työkalulle", head: "Agentti pyytää lupaa" },
+    request: { short: "Pyyntö", said: "Villen pyyntö odottaa päätöstäsi", head: "Villen pyyntö tarvitsee työkaluja" },
+    question: { short: "Kysyy", said: "Agentti kysyy sinulta", head: "Agentti kysyy" },
+  },
+  newReply: "Uusi vastaus",
+  working: "Työskentelee",
+  waits: "Odottaa",
+  waitsOwner: "Odottaa Ainon päätöstä (Villen keskustelu: ei kysy sinulta)",
+  allow: "Salli",
+  allowAll: "Salli aina tässä keskustelussa",
+  deny: "Älä salli",
+  answerA: "Kansioon 2025",
+  answerB: "Kansioon Matkat",
+  resolvedAllow: "Sallittu. Agentti jatkaa.",
+  resolvedDeny: "Ei sallittu. Agentti jatkaa ilman.",
+  resolvedAnswer: (a: string) => `Vastasit: ${a}. Agentti jatkaa.`,
+  wsAsks: (n: number) => `${n} kysyy sinulta`,
+  wsLupa: (n: number) => (n === 1 ? "1 lupa" : `${n} lupaa`),
+  badgeSaid: (asks: number, total: number) => `${total} odottaa sinua, ${asks} niistä kysyy lupaa`,
+  workspaces: "Työtilat",
+  askGroup: "Kysyy sinulta",
+  replyGroup: "Uudet vastaukset",
+};
