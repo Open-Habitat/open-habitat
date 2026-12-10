@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 type: chore
 reporter: runtime-pin-watch
 status: open
@@ -9,8 +9,9 @@ labels: [runtime-pin]
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:node@22.24.0
-lane: unlaned
+lane: runtime-pins
 preparation: ready
+lane_seq: 59
 ---
 
 # Runtime pin: node 22.24.0 is available (pinned 22.23.5)

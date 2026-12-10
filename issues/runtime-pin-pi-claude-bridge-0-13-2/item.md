@@ -1,9 +1,9 @@
 ---
 created: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-10
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,8 @@ source_ref: runtime-pin:pi-claude-bridge@0.13.2
 lane: runtime-pins
 lane_seq: 31
 preparation: pending
+closed: 2026-12-10
+closed_by: runtime-pin-watch
 ---
 
 # Runtime pin: pi-claude-bridge 0.13.2 is available (pinned 0.12.0)
@@ -38,3 +40,9 @@ else stays here for the conductor.
 ### 2026-12-02T20:31:32Z · @runtime-pin-watch
 
 Research verdict: needs-work; this release stays for the conductor.
+
+## Resolution
+
+### 2026-12-10T17:15:55Z · @runtime-pin-watch
+
+Runtime pin watch: superseded.
