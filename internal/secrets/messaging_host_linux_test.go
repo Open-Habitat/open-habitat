@@ -676,7 +676,13 @@ func TestMessagingHostCancelRacesCommit(t *testing.T) {
 		if i%2 == 0 {
 			time.Sleep(time.Duration(i) * 100 * time.Microsecond)
 		}
-		h.Cancel(Signal, sessionA)
+		// Explicit cancel and logout's session-end notice take the same
+		// path: either they win, or the link is installed and visible.
+		if i%3 == 0 {
+			h.EndSession(sessionA)
+		} else {
+			h.Cancel(Signal, sessionA)
+		}
 		time.Sleep(20 * time.Millisecond)
 		dev := filepath.Join(state, "messaging", "signal", "live", "device")
 		_, err := os.Stat(dev)
@@ -696,6 +702,28 @@ func TestMessagingHostCancelRacesCommit(t *testing.T) {
 			t.Fatal(err)
 		}
 		live.c.Close()
+	}
+}
+
+// Logout cancels a pending pairing only best-effort. A link that committed
+// before the notice arrived stays: it is the person's own device on their
+// own account, shown in Settings and removable with Disconnect.
+func TestMessagingHostLogoutAfterCommitLeavesVisibleLink(t *testing.T) {
+	h, _, ctls := newTestHost(t, Signal)
+	live := linkDevice(t, h, ctls[Signal], Signal, "account-1")
+	h.EndSession(sessionA)
+	if v := h.Control(Signal, sessionB); v.State != MessagingEmpty || v.Generation == "" || len(v.Chats) == 0 || v.Pairing != "" {
+		t.Fatalf("committed link is not visible to another session after logout: %+v", v)
+	}
+	if err := h.Disconnect(Signal); err != nil {
+		t.Fatal(err)
+	}
+	live.gone()
+	if _, err := os.Stat(live.dir); !os.IsNotExist(err) {
+		t.Fatal("disconnect kept native state", err)
+	}
+	if h.m.Status(Signal) != MessagingUnlinked {
+		t.Fatal("state after disconnect", h.m.Status(Signal))
 	}
 }
 

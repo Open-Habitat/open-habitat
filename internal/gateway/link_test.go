@@ -304,6 +304,30 @@ func TestSessionListAndPerSessionSignOut(t *testing.T) {
 	if request(d.h, "GET", "/auth/session", phone).Code != 401 || request(d.h, "GET", "/auth/session", d.cookie).Code != 200 || request(d.h, "GET", "/auth/session", bob).Code != 200 {
 		t.Fatal("per-session sign-out ended the wrong sessions")
 	}
+	// Logout sends the same best-effort notice for the signed-out session
+	// only; the companion drops that session's pending pairing.
+	var currentID string
+	for _, s := range v.Sessions {
+		if s.Current {
+			currentID = s.ID
+		}
+	}
+	if w := d.call("POST", "/auth/logout", "", d.cookie, d.csrf); w.Code != 204 {
+		t.Fatalf("logout %d", w.Code)
+	}
+	select {
+	case id := <-ended:
+		if id != currentID {
+			t.Fatal("logout ended messaging for the wrong session", id)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("logout did not reach messaging")
+	}
+	select {
+	case id := <-ended:
+		t.Fatal("logout ended messaging for another session", id)
+	case <-time.After(50 * time.Millisecond):
+	}
 }
 
 // The persisted record keeps the list fields; an older format is discarded.
