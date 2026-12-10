@@ -1,6 +1,6 @@
 ---
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 type: feature
 reporter: conductor
 status: open
@@ -8,7 +8,7 @@ priority: normal
 provenance: maintainer
 source_ref: research:snappy-actions-research/unit-b
 lane: unlaned
-preparation: pending
+preparation: ready
 ---
 
 # Prototype: archive and Undo feel immediate even while the helper check is pending
