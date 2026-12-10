@@ -3,12 +3,14 @@ created: 2026-12-09
 updated: 2026-12-10
 type: feature
 reporter: conductor
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:conductor-0912/agent-silent-acknowledge
 lane: unlaned
 preparation: ready
+closed: 2026-12-10
+closed_by: worker
 ---
 
 # Let the agent acknowledge a message silently when it has nothing to say
@@ -28,3 +30,9 @@ Maintainer 9.12., from multiplayer design: in a conversation with several people
 ### 2026-12-10T18:05:08Z · @worker
 
 Harvested the draft and preserved scripted Pi RPC and browser tests. Native owner checkpoint compatibility and the participant no-reply browser acceptance case block landing; see result.md.
+
+## Resolution
+
+### 2026-12-10T18:57:36Z · @worker
+
+Landed: no_reply for shared conversations, with checkpoint-tolerant proof, no owner card, attention unchanged by silence. See result.md.
