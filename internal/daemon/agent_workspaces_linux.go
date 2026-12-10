@@ -52,6 +52,10 @@ func agentWorkspaceList(w http.ResponseWriter, cfg transport.Config) {
 	if annotationErr != nil {
 		annotationState = "unreadable"
 	}
+	// Read the current preference for the target repository, not the model of
+	// the conversation asking for this list. Unreadable preferences must not
+	// prevent the agent from discovering workspaces.
+	prefs, prefsErr := readPreferences(cfg.Home)
 	entries := make([]any, 0, len(d.Entries))
 	for _, e := range d.Entries {
 		id := workspaceID(cfg, e)
@@ -63,7 +67,11 @@ func agentWorkspaceList(w http.ResponseWriter, cfg transport.Config) {
 		if annotationErr == nil {
 			hidden = state.Workspaces[id].Hidden
 		}
-		entries = append(entries, map[string]any{"workspace_id": id, "name": e.Name, "path": cfg.Home + "/src/" + e.Name, "kind": e.Kind, "observation_token": workspaceToken(cfg, e), "display_name": display, "hidden": hidden})
+		row := map[string]any{"workspace_id": id, "name": e.Name, "path": cfg.Home + "/src/" + e.Name, "kind": e.Kind, "observation_token": workspaceToken(cfg, e), "display_name": display, "hidden": hidden}
+		if choice, ok := prefs.WorkspaceModels[id]; prefsErr == nil && ok {
+			row["model_fallback"] = choice.Provider + "/" + choice.Model
+		}
+		entries = append(entries, row)
 	}
 	reply := map[string]any{"schema_version": 1, "state": d.State, "workspaces": entries, "annotation_state": annotationState}
 	// Missing src is an observation, not authority to create it. The existing

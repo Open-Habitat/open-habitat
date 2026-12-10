@@ -27,10 +27,10 @@ import (
 // nearest ancestor is honoured by leaving the flag out: Pi then applies that
 // saved decision itself. So is a store this read cannot judge.
 //
-// The core runtime's `pi` launcher (runtime/core/agent-bin/pi), which runs
-// Taskfleet's Pi workers and terminal `pi`, applies the same rule to its own
-// working directory, also when Taskfleet opens its worker's own session file
-// there; TestLauncherAppliesDaemonTrustRule keeps the two alike.
+// The core runtime's `pi` launcher (runtime/core/agent-bin/pi) applies the
+// same rule to its own working directory unless given an explicit trust flag.
+// Taskfleet supplies that flag for unattended workers based on the source
+// checkout, not the new worktree. Habitat opts in at managed launch sites.
 
 // maxTrustStore bounds the read of Pi's trust store.
 const maxTrustStore = 1 << 20
@@ -40,27 +40,41 @@ const maxTrustStore = 1 << 20
 // is what Pi's process gets as its working directory; cwd is the directory Pi
 // is told about (a continued session's own cwd), so both must be inside.
 func projectTrustArgs(home, cwd string, held *os.File) []string {
-	if held == nil || !filepath.IsAbs(home) {
+	dir := heldManagedWorkspace(home, cwd, held)
+	if dir == "" || leaveToPi(home, dir) {
 		return nil
 	}
-	src, err := filepath.EvalSymlinks(filepath.Join(home, "src"))
-	if err != nil {
-		return nil
+	return []string{"--approve"}
+}
+
+// This is an inherited default, not an explicit Pi approval. Taskfleet
+// rechecks the run's source against the person's saved decisions every launch.
+const taskfleetManagedTrustEnv = "TASKFLEET_PI_TRUST_DEFAULT=approve"
+
+func heldManagedWorkspace(home, cwd string, held *os.File) string {
+	if held == nil {
+		return ""
 	}
 	dir, err := os.Readlink(fmt.Sprintf("/proc/self/fd/%d", held.Fd()))
-	if err != nil || !belowDir(dir, src) {
-		return nil
+	if err != nil || !managedWorkspaceDir(home, dir) {
+		return ""
 	}
 	if cwd != "" {
 		resolved, err := filepath.EvalSymlinks(cwd)
 		if err != nil || resolved != dir {
-			return nil
+			return ""
 		}
 	}
-	if leaveToPi(home, dir) {
-		return nil
+	return dir
+}
+
+// dir must be the canonical launch directory, not a caller-supplied path.
+func managedWorkspaceDir(home, dir string) bool {
+	if !filepath.IsAbs(home) {
+		return false
 	}
-	return []string{"--approve"}
+	src, err := filepath.EvalSymlinks(filepath.Join(home, "src"))
+	return err == nil && belowDir(dir, src)
 }
 
 func belowDir(p, root string) bool {

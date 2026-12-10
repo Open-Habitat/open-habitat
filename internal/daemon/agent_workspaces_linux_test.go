@@ -144,6 +144,43 @@ func TestAgentWorkspaceSafety(t *testing.T) {
 	}
 }
 
+func TestAgentWorkspaceListReportsCurrentModelFallback(t *testing.T) {
+	f := newTrashFixture(t)
+	if err := os.Mkdir(f.src("example"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	id, _ := f.target("example")
+	request := agentWorkspaceClient(t, f)
+	check := func(want string) {
+		t.Helper()
+		rows := request("GET", AgentWorkspacesPath, nil, 200)["workspaces"].([]any)
+		if len(rows) != 2 {
+			t.Fatal(rows)
+		}
+		for _, row := range rows {
+			m := row.(map[string]any)
+			got, present := m["model_fallback"]
+			if m["workspace_id"] == id && want != "" {
+				if got != want {
+					t.Fatalf("fallback = %v, want %q", got, want)
+				}
+			} else if present {
+				t.Fatalf("unexpected fallback in %v", m)
+			}
+		}
+	}
+	check("")
+	choice := piStartupChoice{Provider: "anthropic", Model: "claude-sonnet-5", Thinking: "high"}
+	if _, err := applyPreferences(f.cfg.Home, preferencesWrite{WorkspaceModel: &workspaceModelChange{id: id, choice: &choice}}); err != nil {
+		t.Fatal(err)
+	}
+	check("anthropic/claude-sonnet-5")
+	if _, err := applyPreferences(f.cfg.Home, preferencesWrite{WorkspaceModel: &workspaceModelChange{id: id}}); err != nil {
+		t.Fatal(err)
+	}
+	check("")
+}
+
 func TestAgentWorktreeFreshnessAndTypedForce(t *testing.T) {
 	f := newWorktreeFixture(t)
 	f.add("dirty", false)

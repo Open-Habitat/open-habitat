@@ -14,7 +14,8 @@ person this host cannot make helpers yet.
 
 Create a helper from the repository it works in. Write a brief with the
 round's task and where its result goes (Taskfleet adds the round protocol) and
-name the helper after its job:
+name the helper after its job. Look up the target workspace and add
+`--model-fallback PROVIDER/MODEL` if set, as described under Worktree agents:
 
 ```sh
 taskfleet run create --kind spinoff --resident --name reviewer --headless --title 'Catalog review' --prompt-file brief.md --output json

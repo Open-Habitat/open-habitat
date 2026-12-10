@@ -231,20 +231,24 @@ func TestAgentLaunchEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer owner.release()
-	if err := owner.markBrowser("ws_example123", home); err != nil {
+	cwd := filepath.Join(home, "src", "repo")
+	if err := os.MkdirAll(cwd, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.markBrowser("ws_example123", cwd); err != nil {
 		t.Fatal(err)
 	}
 	script := filepath.Join(home, "fake-pi")
 	// The actual child reports inherited values, not an inspection of cmd.Env.
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s\\n' \"$OPEN_HABITAT_CONVERSATION_ID\" \"$OPEN_HABITAT_WORKSPACE_ID\" \"$OPEN_HABITAT_LAUNCH_GENERATION\" > \"$HOME/context\"\n"), 0700); err != nil {
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s\\n' \"$OPEN_HABITAT_CONVERSATION_ID\" \"$OPEN_HABITAT_WORKSPACE_ID\" \"$OPEN_HABITAT_LAUNCH_GENERATION\" \"$TASKFLEET_PI_TRUST_DEFAULT\" > \"$HOME/context\"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	ws, err := os.Open(home)
+	ws, err := os.Open(cwd)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer ws.Close()
-	p, err := launchPiRPCCommand(script, nil, home, home, []string{"OPEN_HABITAT_LAUNCH_GENERATION=forged", "OPEN_HABITAT_WORKSPACE_ID=ws_wrong123", "OPEN_HABITAT_CONVERSATION_ID=pi:forged"}, owner, ws, "ws_example123")
+	p, err := launchPiRPCCommand(script, nil, home, cwd, []string{"OPEN_HABITAT_LAUNCH_GENERATION=forged", "OPEN_HABITAT_WORKSPACE_ID=ws_wrong123", "OPEN_HABITAT_CONVERSATION_ID=pi:forged"}, owner, ws, "ws_example123")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +262,7 @@ func TestAgentLaunchEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "pi:" + owner.id + "\nws_example123\n" + p.processGeneration + "\n"
+	want := "pi:" + owner.id + "\nws_example123\n" + p.processGeneration + "\napprove\n"
 	if string(b) != want {
 		t.Fatalf("launch context %q expected %q", b, want)
 	}
@@ -275,7 +279,7 @@ func TestAgentAuxiliaryTitleLaunchHasNoCurrentContext(t *testing.T) {
 	// Terminal history has no browser-origin record. A temporary native title
 	// worker must still launch, without claiming to be a controller conversation.
 	script := filepath.Join(home, "fake-pi")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s\\n' \"$OPEN_HABITAT_CONVERSATION_ID\" \"$OPEN_HABITAT_WORKSPACE_ID\" \"$OPEN_HABITAT_LAUNCH_GENERATION\" > \"$HOME/context\"\n"), 0700); err != nil {
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s\\n' \"$OPEN_HABITAT_CONVERSATION_ID\" \"$OPEN_HABITAT_WORKSPACE_ID\" \"$OPEN_HABITAT_LAUNCH_GENERATION\" \"${TASKFLEET_PI_TRUST_DEFAULT-unset}\" > \"$HOME/context\"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	ws, err := os.Open(home)
@@ -283,7 +287,7 @@ func TestAgentAuxiliaryTitleLaunchHasNoCurrentContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ws.Close()
-	p, err := launchPiRPCSession(script, nil, home, home, []string{"OPEN_HABITAT_CONVERSATION_ID=pi:forged", "OPEN_HABITAT_WORKSPACE_ID=ws_wrong123", "OPEN_HABITAT_LAUNCH_GENERATION=forged"}, owner, ws, "", "")
+	p, err := launchPiRPCSession(script, nil, home, home, []string{"OPEN_HABITAT_CONVERSATION_ID=pi:forged", "OPEN_HABITAT_WORKSPACE_ID=ws_wrong123", "OPEN_HABITAT_LAUNCH_GENERATION=forged", "TASKFLEET_PI_TRUST_DEFAULT=approve"}, owner, ws, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +298,7 @@ func TestAgentAuxiliaryTitleLaunchHasNoCurrentContext(t *testing.T) {
 		t.Fatal("title child did not exit")
 	}
 	b, err := os.ReadFile(filepath.Join(home, "context"))
-	if err != nil || string(b) != "\n\n\n" {
+	if err != nil || string(b) != "\n\n\nunset\n" {
 		t.Fatalf("auxiliary context %q %v", b, err)
 	}
 }

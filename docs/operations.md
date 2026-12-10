@@ -1480,7 +1480,7 @@ each person's native stores. No install or login step downloads Pi or shares a
 provider key. An unmet Ubuntu minimum or non-Ubuntu archive mismatch is a typed qualification failure, not
 permission to downgrade a customer security update or install apt holds.
 
-Every installation's core runtime also carries **Taskfleet 0.21.0**, the
+Every installation's core runtime also carries **Taskfleet 0.26.0**, the
 **workmux 0.1.278** it creates worktrees with, Taskfleet's bundled Pi skills
 and a `pi` launcher, in `/opt/open-habitat/core/agent-bin` and
 `/opt/open-habitat/core/taskfleet/skills`. Install and upgrade bring them like
@@ -1523,14 +1523,24 @@ honoured by leaving the flag out, as is a store the daemon cannot read, so
 that Pi decides from its own read. The release's `pi` launcher
 (`/opt/open-habitat/core/agent-bin/pi`), which runs Taskfleet's Pi workers and
 `pi` in a Habitat terminal, applies the same rule to its working directory and
-the store Pi reads (`$PI_CODING_AGENT_DIR/trust.json` when that is set), so an
-unattended worker in a repository with its own skills does not stop at Pi's
-trust prompt. It leaves the flag out when the caller already chose
-(`--approve`, `--no-approve` and their short forms) and for `--session` and
-`--resume`, which can open a session whose directory is elsewhere. Once
-started, Pi applies a run's `--approve` to every directory it switches to, so
-a session resumed from inside interactive Pi is trusted as well. A person's
-own `pi` earlier on `PATH` is not affected.
+the store Pi reads (`$PI_CODING_AGENT_DIR/trust.json` when that is set). It
+honors an explicit trust choice (`--approve`, `--no-approve` and their short
+forms). Once started, Pi applies a run's `--approve` to every directory it
+switches to. A person's own `pi` earlier on `PATH` is not affected by the launcher.
+
+New personal conversations and terminal shells in managed workspaces pass
+`TASKFLEET_PI_TRUST_DEFAULT=approve` to commands they start. Taskfleet records
+it for an unattended Pi worker, and only uses it when the run's source has no
+saved decision. Saved denials and invalid or unreadable stores still prevent
+approval; a worker profile's explicit Pi trust flag still takes precedence.
+Taskfleet rechecks on fresh launches and resident rounds without editing the
+store. The environment is inherited, not a path restriction: when starting an
+unattended Pi worker for an external or unknown checkout from one of these
+sessions, use `--pi-trust-default no-approve` to override the inherited
+default. Taskfleet does not pass the environment default on to its workers.
+Existing shell processes, editor terminals and SSH shells do not get this
+setting from Habitat. An existing resident keeps the default recorded at
+creation, if any; updating the runtime does not add one.
 
 Agents search the web through the AI provider the person already uses, with
 no search key or service to set up. A shipped extension

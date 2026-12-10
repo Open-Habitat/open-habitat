@@ -609,7 +609,7 @@ func (w testLogWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func TestTerminalNewShellFindsInstalledToolWithOldServerPath(t *testing.T) {
+func TestTerminalNewShellGetsWorkspaceEnvironmentWithOldServer(t *testing.T) {
 	f := newTerminalFixture(t, true)
 	w, _ := f.dial(t, "workspace_id="+f.id+"&shell=new")
 	w.resize(t, 90, 30)
@@ -622,15 +622,18 @@ func TestTerminalNewShellFindsInstalledToolWithOldServerPath(t *testing.T) {
 	if err := os.MkdirAll(bin, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bin, "installed-shell-probe"), []byte("#!/bin/sh\nprintf 'local-tool-%s\\n' works\n"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "installed-shell-probe"), []byte("#!/bin/sh\nprintf 'local-tool-%s:%s\\n' works \"${TASKFLEET_PI_TRUST_DEFAULT-unset}\"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	next, _ := f.dial(t, "workspace_id="+f.id+"&shell=new")
 	next.resize(t, 90, 30)
 	next.waitReady(t)
 	next.send(t, wsframe.OpBinary, "installed-shell-probe\r")
-	if !next.until(t, "local-tool-works", 5*time.Second) {
-		t.Fatalf("new shell did not find tool: %q", next.screen.String())
+	if !next.until(t, "local-tool-works:approve", 5*time.Second) {
+		t.Fatalf("new shell did not get workspace environment: %q", next.screen.String())
+	}
+	if out, err := f.host.run(context.Background(), f.host.socket(false), "show-environment", "-g"); err != nil || strings.Contains(string(out), "TASKFLEET_PI_TRUST_DEFAULT") {
+		t.Fatalf("workspace default leaked into the tmux server environment (err=%v)", err)
 	}
 }
 

@@ -42,11 +42,9 @@ other repositories and reach them directly, for example `../api/…` from
 `~/src/website`. Each is a project of its own, so read its instructions before
 changing it.
 
-Browser conversations, Taskfleet's Pi workers and `pi` in the Habitat terminal
-trust workspaces under `~/src`, so a repository's own skills, prompts, MCP
-servers and extensions (`.agents/skills`, `.pi/…`) load without a prompt, and
-ones added later load in a new conversation. A `false` the person saved for a
-directory in `~/.pi/agent/trust.json` keeps them off there.
+Personal browser conversations and `pi` in the Habitat terminal trust workspaces
+under `~/src` by default, so project skills, prompts, MCP servers and extensions
+can load without a prompt. A saved `false` in Pi's trust store keeps them off.
 
 Personal command-line tools go in `~/.local/bin`, which is on your PATH; you
 have no administrative rights.
@@ -199,6 +197,30 @@ to that repository's worktrees and also appears among this conversation's
 spinoffs, through the Pi creator-session attribution Habitat set for you;
 leave that as it is.
 
+Before creating a worker, run `open-habitat agent workspace list --json`.
+Match the target repository's checkout to its workspace row. From a linked
+worktree, use the registered workspace for that repository, not the nested
+worktree path. If the row has `model_fallback`, pass its exact `PROVIDER/MODEL`
+value as `--model-fallback PROVIDER/MODEL` to `taskfleet run create`. Otherwise
+omit the flag. This also applies to resident helpers. Use the target workspace's
+default, not the current conversation's model. Taskfleet keeps the profile's
+explicit model settings; the fallback applies to Pi and, for `anthropic` or
+`claude-bridge` providers, to Claude. If `taskfleet run create --help` lacks the
+flag, tell the person this Taskfleet cannot use the workspace default. Do not
+edit global model settings.
+
+Personal conversations and new terminals launched in managed workspaces set
+`TASKFLEET_PI_TRUST_DEFAULT=approve`. An unattended Pi worker uses it only
+when its source has no saved trust decision. Saved decisions still win and
+an unreadable or invalid store fails closed. Taskfleet checks again on each
+launch, including resident rounds; `taskfleet run show` tells you what decided.
+The environment follows child commands, even after changing directories. For
+an unattended Pi worker with an external or unknown source, use
+`--pi-trust-default no-approve` on creation, including for helpers. Taskfleet
+clears the environment default inside the worker. If briefing a worker to
+start further runs in a managed repository, include the appropriate explicit
+trust default and that target workspace's model fallback in the brief.
+
 To hear when a run finishes, start
 `taskfleet run wait <run-id> --output json` with the process tool and turn
 notifications. This wakes you in a new turn, also for runs in other repositories.
@@ -208,7 +230,9 @@ a still-running run needs a fresh wait, not polling.
 A wait that settles with `asked: true` is the worker asking you a blocking
 question (`open_ask`, with its default and deadline). Answer it with
 `taskfleet run answer <run-id> --ask <id>` when the brief or this conversation
-settles it. Otherwise ask the person, run
+settles it. If an offered option also needs a value, answer with both
+`--choice OPTION --text VALUE` in the same command. Otherwise, when you cannot
+settle the question yourself, ask the person and run
 `taskfleet run escalate <run-id> --ask <id> --extend 4h` so the worker keeps
 waiting, and answer with `--decided-by person` once they decide. Then start a
 fresh wait, once `run answer` has returned and not in the same batch of tool

@@ -19,31 +19,31 @@
   "tools": [
     {
       "name": "taskfleet",
-      "version": "0.21.0",
+      "version": "0.26.0",
       "repository": "Open-Habitat/taskfleet",
-      "commit": "7d1f83a9ae8e57b3f5751677da46b049e55f251c",
+      "commit": "fa8bd000e4f3533e984d7e0c44e3b3e68aa17434",
       "targets": {
         "linux-amd64": {
-          "url": "https://github.com/Open-Habitat/taskfleet/releases/download/v0.21.0/taskfleet-x86_64-unknown-linux-gnu.tar.xz",
-          "sha256": "a8262afe1abc35bb541fc5ca1226f04195bef9cbc9e58f256144bce3beb4d949",
+          "url": "https://github.com/Open-Habitat/taskfleet/releases/download/v0.26.0/taskfleet-x86_64-unknown-linux-gnu.tar.xz",
+          "sha256": "510f7624eedb601759c376d941070f5f99f3f1d7f5f102f1b48e15dcb6801f46",
           "member": "taskfleet-x86_64-unknown-linux-gnu/taskfleet"
         },
         "linux-arm64": {
-          "url": "https://github.com/Open-Habitat/taskfleet/releases/download/v0.21.0/taskfleet-aarch64-unknown-linux-gnu.tar.xz",
-          "sha256": "12acdaa0416d40b84dc667eff5b62f217f0535d7656ca6dbe92bab9dedac956c",
+          "url": "https://github.com/Open-Habitat/taskfleet/releases/download/v0.26.0/taskfleet-aarch64-unknown-linux-gnu.tar.xz",
+          "sha256": "45e94dcfb398602e7f888c3f4b964ec1defed8decdd31a05b3f0982ea29aa8ee",
           "member": "taskfleet-aarch64-unknown-linux-gnu/taskfleet"
         }
       },
       "files": [
         {
           "filename": "LICENSE",
-          "url": "https://raw.githubusercontent.com/Open-Habitat/taskfleet/7d1f83a9ae8e57b3f5751677da46b049e55f251c/LICENSE",
+          "url": "https://raw.githubusercontent.com/Open-Habitat/taskfleet/fa8bd000e4f3533e984d7e0c44e3b3e68aa17434/LICENSE",
           "sha256": "4b3e68f175af4696e2617c7273e508abc9e97aa0a34c9c4fb427868536734032"
         },
         {
           "filename": "Cargo.lock",
-          "url": "https://raw.githubusercontent.com/Open-Habitat/taskfleet/7d1f83a9ae8e57b3f5751677da46b049e55f251c/Cargo.lock",
-          "sha256": "9ebc1510d846aabe27db8c0239869b9b8ee48a9893f2ae7b025c5af2ed5e26b2"
+          "url": "https://raw.githubusercontent.com/Open-Habitat/taskfleet/fa8bd000e4f3533e984d7e0c44e3b3e68aa17434/Cargo.lock",
+          "sha256": "13ff6ce70390eb98acf2e9f9073be6847c0756c2622cf90fb69c91a609434591"
         }
       ],
       "crates": [
@@ -560,10 +560,10 @@
         },
         {
           "name": "pin-project-lite",
-          "version": "0.2.17",
+          "version": "0.2.19",
           "license": "Apache-2.0 OR MIT",
-          "sha256": "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd",
-          "url": "https://static.crates.io/crates/pin-project-lite/pin-project-lite-0.2.17.crate"
+          "sha256": "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe",
+          "url": "https://static.crates.io/crates/pin-project-lite/pin-project-lite-0.2.19.crate"
         },
         {
           "name": "portable-atomic",
@@ -728,31 +728,31 @@
         },
         {
           "name": "serde",
-          "version": "1.0.229",
+          "version": "1.0.230",
           "license": "MIT OR Apache-2.0",
-          "sha256": "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba",
-          "url": "https://static.crates.io/crates/serde/serde-1.0.229.crate"
+          "sha256": "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9",
+          "url": "https://static.crates.io/crates/serde/serde-1.0.230.crate"
         },
         {
           "name": "serde_core",
-          "version": "1.0.229",
+          "version": "1.0.230",
           "license": "MIT OR Apache-2.0",
-          "sha256": "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48",
-          "url": "https://static.crates.io/crates/serde_core/serde_core-1.0.229.crate"
+          "sha256": "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28",
+          "url": "https://static.crates.io/crates/serde_core/serde_core-1.0.230.crate"
         },
         {
           "name": "serde_derive",
-          "version": "1.0.229",
+          "version": "1.0.230",
           "license": "MIT OR Apache-2.0",
-          "sha256": "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348",
-          "url": "https://static.crates.io/crates/serde_derive/serde_derive-1.0.229.crate"
+          "sha256": "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e",
+          "url": "https://static.crates.io/crates/serde_derive/serde_derive-1.0.230.crate"
         },
         {
           "name": "serde_json",
-          "version": "1.0.151",
+          "version": "1.0.157",
           "license": "MIT OR Apache-2.0",
-          "sha256": "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14",
-          "url": "https://static.crates.io/crates/serde_json/serde_json-1.0.151.crate"
+          "sha256": "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc",
+          "url": "https://static.crates.io/crates/serde_json/serde_json-1.0.157.crate"
         },
         {
           "name": "serde_norway",

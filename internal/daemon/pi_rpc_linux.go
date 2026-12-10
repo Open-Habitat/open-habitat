@@ -199,9 +199,14 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 		}
 		args = append(args, "--mode", "rpc")
 	}
-	// A conversation's own launch, not an auxiliary title worker.
+	// Only the person's own managed conversation opts in, not an auxiliary
+	// title worker or the separate multiplayer runtime.
+	managed := ""
 	if launchWorkspace != "" && model == "" {
-		args = append(args, projectTrustArgs(home, cwd, workspace)...)
+		managed = heldManagedWorkspace(home, cwd, workspace)
+		if managed != "" && !leaveToPi(home, managed) {
+			args = append(args, "--approve")
+		}
 	}
 	if owner != nil {
 		if owner.file == nil || !sessionIDPattern.MatchString(owner.id) {
@@ -235,12 +240,16 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 	cmd.Env = make([]string, 0, len(env)+4)
 	for _, entry := range env {
 		key, _, _ := strings.Cut(entry, "=")
-		if key == "OPEN_HABITAT_CONVERSATION_ID" || key == "OPEN_HABITAT_WORKSPACE_ID" || key == "OPEN_HABITAT_LAUNCH_GENERATION" {
+		switch key {
+		case "OPEN_HABITAT_CONVERSATION_ID", "OPEN_HABITAT_WORKSPACE_ID", "OPEN_HABITAT_LAUNCH_GENERATION", "TASKFLEET_PI_TRUST_DEFAULT":
 			continue
 		}
 		cmd.Env = append(cmd.Env, entry)
 	}
 	cmd.Env = append(cmd.Env, "HOME="+home)
+	if managed != "" {
+		cmd.Env = append(cmd.Env, taskfleetManagedTrustEnv)
+	}
 	// Broker-created accounts have no login shell, and Pi's children inherit
 	// this environment: tmux, as Taskfleet starts it for its workers, takes
 	// its pane shell from SHELL before the account's nologin. The browser

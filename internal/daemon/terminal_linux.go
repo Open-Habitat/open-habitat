@@ -844,9 +844,12 @@ func (h *terminalHost) serve(ws *terminalConn, target terminalTarget) {
 		}
 		shell = strconv.Itoa(n)
 		sess := target.base + "-" + shell
-		// Set PATH per session too: a surviving tmux server may predate
-		// this daemon and retain its old environment.
+		// Set workspace defaults per session, not on the shared tmux server:
+		// it can outlive this daemon and also serves non-workspace places.
 		args := []string{"new-session", "-d", "-e", agentPath(h.cfg.Home)}
+		if dir, err := filepath.EvalSymlinks(target.dir); err == nil && managedWorkspaceDir(h.cfg.Home, dir) {
+			args = append(args, "-e", taskfleetManagedTrustEnv)
+		}
 		if helper != "" {
 			args = append(args, "-e", "BROWSER="+helper)
 		}

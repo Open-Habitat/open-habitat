@@ -67,6 +67,11 @@
             "minLength": 1,
             "maxLength": 255
           },
+          "model_fallback": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,39}/[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$",
+            "description": "The person's workspace default as PROVIDER/MODEL, for Taskfleet run create --model-fallback. Omitted when unset or unreadable."
+          },
           "hidden": {
             "type": [
               "boolean",
