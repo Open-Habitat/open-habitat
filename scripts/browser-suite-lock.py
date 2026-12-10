@@ -2,15 +2,16 @@
 """Run a command under kernel flock locks, defaulting to the host browser lock.
 
 Browser runs share ports and a Chromium CPU budget, including named specs.
-Focused tests also use this wrapper for checkout and host-wide Go locks.
+Focused tests also use this wrapper for checkout locks.
 Descriptors are passed to the command so killing only this wrapper cannot
 unlock a still-running test. No pid file or stale-record recovery is needed;
 the kernel releases the lock when its last live descriptor closes.
 """
 import argparse
+from datetime import datetime
 import fcntl
-import os
 import math
+import os
 import signal
 import subprocess
 import sys
@@ -18,6 +19,7 @@ import time
 
 DEFAULT_LOCK = '/var/tmp/open-habitat-browser-suite.lock'
 POLL_SECONDS = 2
+STATUS_SECONDS = 30
 
 
 def open_lock(path):
@@ -46,6 +48,7 @@ def holder(fd):
 def acquire(fd, status, deadline):
     seen = None
     started = time.monotonic()
+    next_status = started
     while True:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -56,11 +59,13 @@ def acquire(fd, status, deadline):
         except BlockingIOError:
             pass
         current = holder(fd)
-        if current != seen:
+        now = time.monotonic()
+        remaining = deadline - now
+        if current != seen or now >= next_status:
             print(f'waiting for {current} (lock wait bounded to '
-                  f'{max(0, deadline - time.monotonic()):.1f}s remaining)', file=status, flush=True)
+                  f'{max(0, remaining):.1f}s remaining)', file=status, flush=True)
             seen = current
-        remaining = deadline - time.monotonic()
+            next_status = now + STATUS_SECONDS
         if remaining <= 0:
             raise TimeoutError(f'timed out waiting for {current}')
         time.sleep(min(POLL_SECONDS, remaining))
@@ -95,7 +100,8 @@ def main():
             descriptors.append(fd)
             acquire(fd, status, deadline)
             if writable:
-                description = f'{args.label} (pid {os.getpid()}, since {time.strftime("%H:%M:%S")})'
+                started = datetime.now().astimezone().isoformat(timespec='seconds')
+                description = f'{args.label} (pid {os.getpid()}, since {started})'
                 os.ftruncate(fd, 0)
                 os.pwrite(fd, description.encode() + b'\n', 0)
         status.close()

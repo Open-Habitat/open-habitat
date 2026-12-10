@@ -22,6 +22,14 @@ such a dependency is a decision to raise, not a check to relax.
 Tests use ordinary commands (`npm`, `go`, `npx playwright test`) and run
 natively by default. No script here places a suite on another machine.
 
+Run affected Go packages through `test-focused.sh` from your own worktree. It
+queues work that shares checkout-local outputs; ordinary Go fixtures must not
+need a host-wide queue. Give fixtures private homes and socket paths, use
+ephemeral ports, and keep fixed-path host proofs in disposable namespaces.
+Opt-in Go fixtures that launch real Chrome share the browser-suite lock. If
+queued, read the holder and wait budget rather than polling processes or
+bypassing the lock.
+
 Every checkout and worker shares one repository config, so no test may reach
 it. `git bisect run`, hooks and `git rebase --exec` export `GIT_DIR`, and a
 scratch `git init <dir>` that inherits it reinitialises the caller's

@@ -83,18 +83,27 @@ While editing, choose checks from the behavior and boundaries touched, not from 
 ./scripts/test-focused.sh --area contracts
 ```
 
-Focused invocations queue themselves: one run at a time per checkout, with
-Go runs additionally serialized across checkouts on the host. All browser
-runs, including named specs and tags, share the host-wide browser lock below.
-Do not poll processes or write caller-side wait loops. A waiter prints the
-blocking run's checkout/area and remaining wait budget. Each lock acquisition
-phase waits at most 1200 seconds (checkout and Go locks share one budget);
-`OH_TEST_LOCK_TIMEOUT` sets a finite positive seconds budget. Expiry exits 124
-without launching that phase. An outer `timeout` can also bound execution.
-Locks are kernel `flock`, not pid files: persistent lock files need no cleanup.
-Go still receives its private short TMPDIR only after acquiring its locks.
-`OH_FOCUSED_LOCK` and `OH_GO_TEST_LOCK` override the checkout and Go lock paths
-for isolated tooling tests, not for bypassing a busy development run.
+Focused invocations queue themselves: one run at a time per checkout, where
+runners can write the same dependencies or test outputs. Ordinary Go runs in
+separate worktrees can overlap: they use private short TMPDIRs, private fixture
+homes and ephemeral TCP ports. Select the affected package instead of running
+all of `./internal/...` by default for a narrow change. Opt-in Go cases that
+launch real Chrome share the host-wide browser lock with Playwright, including
+named specs and tags. Fixed-path container proofs belong in their disposable
+namespaces, not in ordinary host runs.
+
+Do not poll processes or write caller-side wait loops. A waiter names the
+holder's checkout, area, Go package (or package set), PID and lock start time,
+plus the remaining wait budget. It reports again when the holder changes or
+about every 30 seconds. This is a deadline, not an estimated time to start.
+Each acquisition phase waits at most 1200 seconds (the checkout and any
+native Go browser lock share one budget); `OH_TEST_LOCK_TIMEOUT` sets a finite
+positive seconds budget. Expiry exits 124 without launching that phase. Give
+an outer `timeout` room for both queueing and execution. Locks are kernel
+`flock`, not pid files: persistent lock files need no cleanup. Go receives its
+private short TMPDIR after acquiring its locks. `OH_FOCUSED_LOCK` overrides
+the checkout lock path for isolated tooling tests, not for bypassing a busy
+checkout.
 
 Repeat `--spec` to select several files; every name is validated before any run.
 Ordinary and lab specs use separate configurations when combined; a failure in
@@ -444,7 +453,8 @@ types into it.
 runs the host's own native cases: a popup is marked, fitted to the display
 and closed by the window request. Adding `OH_BROWSER_NATIVE_COPY`, a writable
 copy of `/opt/google/chrome` without its `chrome-sandbox`, also replaces that
-copy's program as a package upgrade does and checks that the host relaunches
+copy's program as a package upgrade does; use a copy private to this run.
+The case checks that the host relaunches
 Chrome when a viewer opens after the agent has been away, keeping the tabs, a
 session cookie and the open display connection (about two minutes). A copy
 outside `/opt/google/chrome` gets no sandbox from Ubuntu's AppArmor profile,

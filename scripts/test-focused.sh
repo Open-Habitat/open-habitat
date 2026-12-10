@@ -26,10 +26,17 @@ if [[ -n $tag && $tag == -* ]]; then usage; fi
 if [[ -n $package && ! $package =~ ^\./(internal|cmd)/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*$ ]]; then usage; fi
 umask 077
 locks=(--lock-file "${OH_FOCUSED_LOCK:-$(git rev-parse --absolute-git-dir)/focused-test.lock}")
+selection=${browser_args[*]}
 if [[ $area == go ]]; then
-  locks+=(--lock-file "${OH_GO_TEST_LOCK:-/var/tmp/open-habitat-go-test.lock}")
+  selection=${package:-./internal/...}
+  # Ordinary Go fixtures are isolated across checkouts. Only the opt-in
+  # native Chrome cases share the browser CPU budget with Playwright.
+  if [[ ( -n ${OH_BROWSER_NATIVE-} && ( -z $package || $package == ./internal/browserhost ) ) ||
+        ( -n ${OH_BROWSER_ACTION_CHROME-} && ( -z $package || $package == ./internal/cli ) ) ]]; then
+    locks+=(--lock-file "${OH_BROWSER_SUITE_LOCK:-/var/tmp/open-habitat-browser-suite.lock}")
+  fi
 fi
-# Browser runs acquire the existing host-wide suite lock in browser-focused.py.
+# Playwright runs acquire the same host-wide suite lock in browser-focused.py.
 exec python3 "$repo/scripts/browser-suite-lock.py" "${locks[@]}" \
-  --label "$repo: $area ${package:-${browser_args[*]}}" -- \
+  --label "$repo: $area${selection:+ $selection}" -- \
   bash "$repo/scripts/test-focused-run.sh" "$area" "$package" "${browser_args[@]}"

@@ -65,7 +65,6 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
                     'FOCUSED_CALLS': str(self.log),
                     'FOCUSED_ENV': str(self.root / 'env.json'),
                     'OH_BROWSER_SUITE_LOCK': str(self.root / 'suite.lock'),
-                    'OH_GO_TEST_LOCK': str(self.root / 'go.lock'),
                     'OH_FOCUSED_LOCK': str(self.root / 'focused.lock'),
                     'OH_TEST_LOCK_TIMEOUT': '5',
                     'OH_SCRATCH_ROOT': str(self.scratch),
@@ -73,6 +72,8 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
                     'PYTHON': '/oh-test/bin/python'}
         self.env.pop('OH_REPLY_DELAY_MS', None)
         self.env.pop('OH_REPLY_SEED', None)
+        self.env.pop('OH_BROWSER_NATIVE', None)
+        self.env.pop('OH_BROWSER_ACTION_CHROME', None)
 
     def run_focused(self, *args, status=0):
         result = subprocess.run([str(REPO / 'scripts/test-focused.sh'), '--area', 'browser', *args],
@@ -227,11 +228,11 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
             time.sleep(0.02)
         self.assertTrue(predicate())
 
-    def start_run(self, area, env, name):
+    def start_run(self, area, env, name, *args):
         output = self.root / (name + '.stderr')
         stream = output.open('w')
         self.addCleanup(stream.close)
-        proc = subprocess.Popen([str(REPO / 'scripts/test-focused.sh'), '--area', area],
+        proc = subprocess.Popen([str(REPO / 'scripts/test-focused.sh'), '--area', area, *args],
                                 env=env, stdout=subprocess.DEVNULL, stderr=stream)
         def stop():
             if proc.poll() is None:
@@ -242,11 +243,14 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
 
     def test_concurrent_areas_queue_and_identify_holder(self):
         release = self.root / 'release'
-        first, _ = self.start_run('go', {**self.env, 'FOCUSED_RELEASE': str(release)}, 'first')
+        first, _ = self.start_run('go', {**self.env, 'FOCUSED_RELEASE': str(release)},
+                                  'first', '--go-package', './internal/gateway')
+        self.addCleanup(release.touch)
         self.wait_for(self.log.exists)
         second, output = self.start_run('browser', self.env, 'second')
         self.wait_for(lambda: 'waiting for ' in output.read_text())
-        self.assertIn(': go ', output.read_text())
+        self.assertIn(f': go ./internal/gateway (pid {first.pid}, since ', output.read_text())
+        self.assertRegex(output.read_text(), r'since \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}\)')
         self.assertIn('bounded', output.read_text())
         self.assertEqual(len(self.log.read_text().splitlines()), 1)
         self.assertIsNone(second.poll())
@@ -255,22 +259,49 @@ sys.exit(int(os.environ.get('FOCUSED_EXIT', '0')))
         self.assertEqual(second.wait(timeout=10), 0)
         self.assertEqual(len(self.log.read_text().splitlines()), 2)
 
-    def test_host_locks_bound_wait_and_do_not_launch_tests(self):
-        for area, key in [('go', 'OH_GO_TEST_LOCK'), ('browser', 'OH_BROWSER_SUITE_LOCK')]:
-            with self.subTest(area=area), open(self.env[key], 'w+') as lock:
+    def test_go_packages_overlap_with_separate_checkout_locks(self):
+        release = self.root / 'release'
+        # Distinct checkout locks model two worktrees; a shared legacy override
+        # makes reintroducing the global Go lock fail without using host state.
+        env = {**self.env, 'OH_GO_TEST_LOCK': str(self.root / 'legacy-go.lock'),
+               'OH_BROWSER_NATIVE': '/synthetic/Xvnc:/synthetic/chrome'}
+        first, _ = self.start_run('go', {**env, 'FOCUSED_RELEASE': str(release)},
+                                  'holder', '--go-package', './internal/gateway')
+        self.addCleanup(release.touch)
+        self.wait_for(self.log.exists)
+        second, output = self.start_run('go', {**env, 'OH_FOCUSED_LOCK': str(self.root / 'other.lock'),
+                                              'FOCUSED_ENV': str(self.root / 'other-env.json'),
+                                              'OH_TEST_LOCK_TIMEOUT': '0.1'},
+                                        'different', '--go-package', './internal/transport')
+        self.assertEqual(second.wait(timeout=5), 0, output.read_text())
+        self.assertIsNone(first.poll())
+        self.assertEqual([json.loads(line)[-1] for line in self.log.read_text().splitlines()],
+                         ['./internal/gateway', './internal/transport'])
+        release.touch()
+        self.assertEqual(first.wait(timeout=10), 0)
+
+    def test_browser_consumers_bound_host_lock_wait_and_do_not_launch(self):
+        cases = [('browser', {}, ()),
+                 ('go', {'OH_BROWSER_NATIVE': '/synthetic/Xvnc:/synthetic/chrome'},
+                  ('--go-package', './internal/browserhost')),
+                 ('go', {'OH_BROWSER_ACTION_CHROME': '/synthetic/chrome'},
+                  ('--go-package', './internal/cli')),
+                 ('go', {'OH_BROWSER_NATIVE': '/synthetic/Xvnc:/synthetic/chrome'}, ())]
+        for area, opt_in, args in cases:
+            with self.subTest(area=area, opt_in=opt_in, args=args), open(self.env['OH_BROWSER_SUITE_LOCK'], 'w+') as lock:
                 lock.write('synthetic competing checkout')
                 lock.flush()
                 fcntl.flock(lock, fcntl.LOCK_EX)
-                proc, output = self.start_run(area, {**self.env, 'OH_TEST_LOCK_TIMEOUT': '0.1'}, area)
+                proc, output = self.start_run(area, {**self.env, **opt_in, 'OH_TEST_LOCK_TIMEOUT': '0.1'},
+                                              'blocked', *args)
                 self.assertEqual(proc.wait(timeout=10), 124)
                 self.assertIn('waiting for synthetic competing checkout', output.read_text())
                 self.assertIn('timed out', output.read_text())
                 self.assertFalse(self.log.exists())
-            # Persistent holder text is not a pid lock: releasing the kernel
-            # lock suffices; no removal or stale-record recovery is needed.
-            result = self.run_area(area)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.log.unlink()
+        # Persistent holder text is not a pid lock: releasing the kernel
+        # lock suffices; no removal or stale-record recovery is needed.
+        result = self.run_area('browser')
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_hup_waits_for_child_cleanup(self):
         release = self.root / 'release'
