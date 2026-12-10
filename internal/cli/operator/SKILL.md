@@ -427,8 +427,10 @@ old companion instances before switching; install the current broker and
 companion unit templates and apply the release tmpfiles definition before
 restarting the broker. `/run/oh-egress` must be root:root 0711 with no named
 or default ACL. Let the broker reconcile per-person directories and UID pins;
-do not grant groups, widen the existing control socket ACL, or install a use
-socket. Verify boot reconciliation and gateway-only status access after the
+do not grant groups or widen the existing control socket ACL. Install the
+Microsoft use socket template (`open-habitat-secrets-use@.socket`) unchanged
+with the companion templates, but do not enable or start it: the broker
+starts it only for a connection moved into the companion. Verify boot reconciliation and gateway-only status access after the
 upgrade. No provider credentials are moved in this release.
 
 After an apply that a corrected binary finished (below), the next upgrade

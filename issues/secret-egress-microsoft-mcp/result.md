@@ -107,37 +107,94 @@ run without a matching gateway decision, run other bytes, or run twice? It
 found no path. Its notes for the gateway part are listed under remaining
 item 3 below.
 
+# Third part: use socket unit and the browser approval
+
+Run 01m9gq77d4jrfnbd7cjcgmahgn landed remaining items 1 (unit and broker)
+and 3 (gateway and browser) as far as they go without a connection in the
+companion. Existing connections are unchanged and still not isolated.
+
+- `systemd/open-habitat-secrets-use@.socket` has the shape planned below,
+  plus the same root `ExecStartPre` as the control socket, so nothing binds
+  the use path without the activation check. `host apply`/`upgrade`
+  install it (predecessor-optional policy), upgrade stops it with the
+  companion, and `scripts/verify-release.sh` pins it exactly, with six
+  negative package cases.
+- The broker verifies the installed use socket's effective properties in
+  `companionUnitPolicy` (an absent template reads as a predecessor and
+  passes), stops it first and in its own call on withdrawal and revocation,
+  and requires it inactive. The use directory now admits exactly one entry,
+  `microsoft.sock` as systemd binds it (socket 0660 companion:person, one
+  link); retirement unlinks such a socket that RemoveOnStop missed, and any
+  other entry still blocks it. **The broker does not start the use socket**
+  (the conductor's decision): it starts at the cutover, before the service,
+  because a running companion does not receive a socket started after it.
+- Gateway: `POST /api/v1/account/microsoft/approvals` and
+  `.../approvals/decide` (`contracts/v1/microsoft-approvals.schema.json`).
+  Admitted session, app Origin, CSRF, broker binding checked (before and
+  after the listing), companion derived from the session alone. Parameters
+  travel as the companion's exact bytes in a string.
+- Browser: while a Microsoft tool runs in the open conversation, the page
+  reads the listing and shows the call naming this conversation in the
+  existing permission question, technical call open. The decision repeats
+  id, digest, generation and conversation; each id is answered once from
+  the page; expired, refused and uncertain answers say so. The first read
+  waits one interval and a refused listing ends the looking, so nothing
+  polls in production, where nothing is held.
+
+## What an operator installation must add
+
+For a release with this part, an installation that runs `host apply` or
+`host upgrade` adds nothing by hand: the new template is installed and
+verified. An installation that installs units itself adds exactly:
+
+1. `systemd/open-habitat-secrets-use@.socket` from the release, unchanged,
+   to `/etc/systemd/system/`, with no drop-in, then `systemctl
+   daemon-reload`.
+2. Nothing else: no enable, no start, no tmpfiles, group or ACL change.
+
+To exercise the unit on a test installation by hand (qualification only):
+`systemctl stop open-habitat-secrets@<name>.service`, then `systemctl start
+open-habitat-secrets-use@<name>.socket`; check `ls -l
+/run/oh-egress/<name>/` shows `microsoft.sock` `<name>-secrets:<name>`
+`srw-rw----`, that the companion starts when the gateway next reads status,
+and that `host check` stays clean. Stopping the control socket stops it.
+
+## Checks
+
+Focused Go `./internal/provision`, `./internal/gateway`, `./internal/host`;
+`./scripts/test-secrets-companion-uids.sh` (networkless container, distinct
+UIDs) including a root case where a bound use socket is accepted by
+activation and reconciliation and removed by retirement; focused contracts;
+focused web (all Vitest, Biome, types) with a hook test; a packaged
+`linux-amd64` release verified and `scripts/test-package-socket.sh` passing
+with the new negative cases. `TestUseDirectoryAdmitsOnlyTheMicrosoftSocket`
+(the non-root rejection cases) skips on this host, whose sandbox cannot set
+setgid; it runs where setgid is allowed. Not exercised: real systemd binding
+of the use socket, the browser question in Playwright (the synthetic host
+has no fake companion behind the gateway), native MCP, provider sign-in.
+
 ## Remaining
 
-1. **Use socket unit and broker.** Add `open-habitat-secrets-use@.socket`
-   (ListenStream `/run/oh-egress/%i/microsoft.sock`, SocketUser
-   `%i-secrets`, SocketGroup `%i`, SocketMode 0660, FileDescriptorName
-   `microsoft`, Service `open-habitat-secrets@%i.service`,
-   Requires/After/PartOf the control socket, RemoveOnStop). Systemd binds
-   it, so the use path also starts the companion after boot. This touches
-   `scripts/verify-release.sh`, the host's unit lists (prepare, apply,
-   upgrade stop lists), the broker's `companionUnitPolicy`,
-   start/stop/withdrawal, and the broker's use-directory checks, which
-   today require the directory to be empty (`observeUseDir`), including
-   `StartCompanion` on an already active socket. Operators would add the
-   new unit file with the release; enable it only with the cutover.
-   The relay then dials the companion for a migrated connection, checking
-   that the listener's peer is root (systemd-bound) and the path and
-   directory are the companion's.
+1. ~~Use socket unit and broker~~ (third part), except: the broker starting
+   the use socket for a cut-over connection (stop the service if it runs,
+   start the use socket, then let the control socket start it), and the
+   relay dialing the companion for a migrated connection, checking that the
+   listener's peer is root and the path and directory are the companion's.
+   Both come with the cutover.
 2. **Resolver from companion state**: pins, per-connection caches, scope
    ceilings and the operator's app/tenant config, read from protected
    configuration rather than Pi's home. Fence and stop on switch or
    disconnect, inside `Pause`.
-3. **Gateway and browser.** Add gateway endpoints for list and decide
-   (origin, session, CSRF, companion derived from the session's binding,
-   conversation access checked by the gateway). Show the call in the
-   conversation's existing permission question. Notes from review: decide
-   by ID only (the digest excludes the ID, so identical calls share one);
-   show the raw parameter bytes, since nested duplicate keys are carried
-   verbatim; by-reference tools (send-draft, forward, share, delete) can be
-   changed between listing and decision by unguarded draft edits, which
-   predates this work; a person-UID relay may name any of the person's
-   conversations. File-bearing calls get bounded byte transfer.
+3. ~~Gateway and browser~~ (third part), except: for a migrated connection
+   the Pi permission hook must not ask as well (one approval, through the
+   gateway); a Playwright spec once the synthetic host can stand a fake
+   companion behind the gateway; file-bearing calls get bounded byte
+   transfer. Review notes still standing: by-reference tools (send-draft,
+   forward, share, delete) can be changed between listing and decision by
+   unguarded draft edits, which predates this work; a person-UID relay may
+   name any of the person's conversations; the held question names the
+   action by its tool, since describing it would need reads the companion
+   does not make.
 4. Device-code sign-in, status and disconnect in the companion (Settings,
    trusted CLI); durable rotation, with re-sign-in when rotation is
    uncertain.
@@ -179,3 +236,23 @@ item 3 below.
 - **The pending list carries the full parameters**, bounded at 4 MiB per
   call as re-encoded, because the person must see the exact call. Larger
   calls are refused with a message suggesting a OneDrive reference instead.
+- **The use socket is not started by the broker yet** (decided by the
+  conductor). Alternative: start it with the control socket now. Rejected
+  because nothing is held, and a use listener refused on a real host would
+  take the companion's control and status down with it.
+- **The use socket has its own root `ExecStartPre`**, the same activation
+  check as the control socket. It costs one check per start and keeps the
+  rule that nothing binds a companion path without it.
+- **The held question shows the tool name and the raw parameters**, with
+  the technical call open, instead of the hook's descriptive Finnish action.
+  The hook's wording comes from reads through the person's own relay, which
+  a person-UID process could make say anything; the approval must rest on
+  what the companion holds.
+- **Gateway listing returns all of the person's held calls; the browser
+  shows the open conversation's.** Every conversation of the person is
+  theirs, so the session's own companion is the access check.
+- **Decisions answer 200 with an outcome** (decided, refused, expired); only
+  an unknown delivery is 503, so the page can tell "not made" from "unknown".
+- **The browser looks only while a Microsoft tool runs, after one interval,
+  and stops on a refused listing**, so the route adds no load or log noise
+  before the cutover.

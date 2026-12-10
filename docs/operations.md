@@ -2423,9 +2423,25 @@ The parent is `root:root` 0711, with no named or default ACL. Do not pre-create
 per-person entries: the root activation gate makes `/run/oh-egress/<name>`
 `<name>-secrets:<name>` 2750, and a root:root 0600 `<name>.uid` file containing
 only the UID from the committed binding for the service's `EnvironmentFile=`.
-No extra groups, ACL grants, control socket changes, use socket, ingress,
-certificate trust or credential cutover are part of this upgrade. The use
-directory stays empty until an adapter ships. Verify that the gateway can
+No extra groups, ACL grants, control socket changes, ingress, certificate
+trust or credential cutover are part of this upgrade.
+
+The release also ships the companion's Microsoft use socket template,
+`open-habitat-secrets-use@.socket`: `/run/oh-egress/<name>/microsoft.sock`,
+`<name>-secrets:<name>` 0660, behind the same root `ExecStartPre`, passed
+only to `open-habitat-secrets@<name>.service` and stopped with the control
+socket (`PartOf`, `RemoveOnStop`). `host apply` and `host upgrade` install it;
+a deployment that installs its units itself installs it beside the two
+companion templates, unchanged and without a drop-in (the broker refuses a
+companion whose installed use socket differs), and reloads systemd. Do not
+enable or start it: the broker starts it for a connection moved into the
+companion, and until then the use directory stays empty. The only entry the
+broker accepts there is that socket as systemd binds it; anything else
+blocks retirement. To try the unit by hand on a test installation, stop the
+person's companion service first (a running service does not receive a
+socket started after it), then `systemctl start
+open-habitat-secrets-use@<name>.socket`; the companion then serves it but
+holds no connection, so no call is made through it. Verify that the gateway can
 read status after boot without a Settings visit and that the mapped user
 cannot write in the use directory or read the pin or companion state.
 Withdrawal/removal stops the companion units before retiring the use paths;
@@ -2440,6 +2456,13 @@ trusted Settings client can POST `/api/v1/account/secrets/status` with the
 ordinary Settings session, app Origin and CSRF header, and no query or body.
 `ready` means the companion is up, not that any provider connection is isolated.
 There is no site status route or credential operation in this release.
+The approval of a Microsoft call held in the companion uses the same origin
+and socket, with no installation step: POST
+`/api/v1/account/microsoft/approvals` (no body) and
+`/api/v1/account/microsoft/approvals/decide` take the person's ordinary
+session, app Origin and CSRF header, and the conversation's permission
+question uses them. Nothing is held until a connection is moved into the
+companion.
 
 A trusted client that already holds its own Settings session can feed the JSON
 object `{"session":"<session cookie value>","csrf":"<session CSRF value>"}` directly
