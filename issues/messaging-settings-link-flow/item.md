@@ -12,6 +12,7 @@ related: ['@messaging-apps-implementation']
 blocked_by: ['@messaging-companion-foundation']
 lane: messaging-apps
 lane_seq: 2
+preparation: ready
 ---
 
 # Implement shared messaging setup and chat selection against fixtures
