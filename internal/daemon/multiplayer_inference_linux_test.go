@@ -108,9 +108,14 @@ export default function () {
 	}
 }
 
-func TestMultiplayerPiAnthropicSearchOverUnixSocket(t *testing.T) {
+func TestMultiplayerPiAnthropicSearch(t *testing.T) {
+	for _, model := range []string{"claude-sonnet-4-6", "claude-fable-5-2"} {
+		t.Run(model, func(t *testing.T) { testMultiplayerPiAnthropicSearch(t, model) })
+	}
+}
+
+func testMultiplayerPiAnthropicSearch(t *testing.T, model string) {
 	home, boot := t.TempDir(), t.TempDir()
-	const model = "claude-sonnet-4-6"
 	socket := filepath.Join(boot, "mp.sock")
 	ln, err := net.Listen("unix", socket)
 	if err != nil {
@@ -122,20 +127,32 @@ func TestMultiplayerPiAnthropicSearchOverUnixSocket(t *testing.T) {
 			return
 		}
 		var request struct {
-			Model  string
-			Stream bool
-			Tools  []struct{ Type, Name string }
+			Model     string
+			Stream    bool
+			Fallbacks json.RawMessage
+			Tools     []struct {
+				Type, Name string
+				Defer      json.RawMessage `json:"defer_loading"`
+			}
 		}
-		if r.Method != "POST" || r.URL.String() != "/v1/messages" || r.Header.Get("x-api-key") != "" || r.Header.Get("Authorization") != "" || json.NewDecoder(r.Body).Decode(&request) != nil || request.Model != model || !request.Stream || !slices.ContainsFunc(request.Tools, func(t struct{ Type, Name string }) bool {
-			return t.Type == "web_search_20250305" && t.Name == "web_search"
-		}) {
+		if r.Method != "POST" || r.URL.String() != "/v1/messages" || r.Header.Get("x-api-key") != "" || r.Header.Get("Authorization") != "" || json.NewDecoder(r.Body).Decode(&request) != nil || request.Model != model || !request.Stream || len(request.Fallbacks) != 0 {
 			t.Error("Pi did not relay the Anthropic streaming search request without credentials")
 			http.Error(w, "unexpected request", 400)
 			return
 		}
+		search := false
+		for _, tool := range request.Tools {
+			if len(tool.Defer) != 0 {
+				t.Error("Pi emitted deferred tools the holder cannot accept")
+			}
+			search = search || tool.Type == "web_search_20250305" && tool.Name == "web_search"
+		}
+		if !search {
+			t.Error("Pi did not request Anthropic hosted search")
+		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		for _, data := range []string{
-			`{"type":"message_start","message":{"id":"msg_test","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":8,"output_tokens":0}}}`,
+			fmt.Sprintf(`{"type":"message_start","message":{"id":"msg_test","type":"message","role":"assistant","model":%q,"content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":8,"output_tokens":0}}}`, model),
 			`{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_test","name":"web_search","input":{}}}`,
 			`{"type":"content_block_stop","index":0}`,
 			`{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}`,

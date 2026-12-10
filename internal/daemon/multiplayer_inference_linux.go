@@ -166,7 +166,7 @@ func prepareMultiplayerPi(processDir, home, cwd, provider, model string) ([]stri
 		return nil, nil, err
 	}
 	base, api := "https://multiplayer.invalid", ""
-	compat := map[string]bool{"supportsAdditionalTools": false, "supportsMidConvoEffort": false}
+	compat := map[string]any{"supportsAdditionalTools": false, "supportsMidConvoEffort": false}
 	switch provider {
 	case "openai":
 		base += "/v1"
@@ -177,6 +177,9 @@ func prepareMultiplayerPi(processDir, home, cwd, provider, model string) ([]stri
 		api = "anthropic-messages"
 		compat["supportsMessageThreads"] = false
 		compat["supportsEagerToolInputStreaming"] = false
+		compat["supportsMidConvoSystemMessages"] = false
+		compat["supportsMidConvoToolChanges"] = false
+		compat["allowedFallbackModels"] = []any{}
 	default:
 		return nil, nil, errors.New("invalid multiplayer provider")
 	}
