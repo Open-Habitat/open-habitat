@@ -3,7 +3,7 @@ created: 2026-12-10
 updated: 2026-12-10
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels:
 - runtime-pin
@@ -11,6 +11,9 @@ labels:
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:gog@0.49.0
+lane: runtime-pins
+lane_seq: 66
+preparation: pending
 ---
 
 # Runtime pin: gog 0.49.0 is available (pinned 0.48.0)
