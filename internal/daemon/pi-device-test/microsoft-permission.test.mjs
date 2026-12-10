@@ -69,6 +69,31 @@ test('the entry is read only when it is a Habitat relay entry', (t) => {
   assert.equal(readEntry('ms2-files', dir), null);
 });
 
+test('a held connection is not asked here: its companion asks in the browser', async (t) => {
+  const dir = home(t, { value: [] });
+  const mcp = join(dir, '.pi', 'agent', 'mcp.json');
+  const doc = JSON.parse(readFileSync(mcp, 'utf8'));
+  doc.mcpServers['ms2-mail'] = { command: join(dir, 'relay'), args: ['mcp-relay', 'microsoft', '--account', address, '--area', 'mail', '--held'], description: 'x' };
+  doc.mcpServers['ms3-mail'] = { command: join(dir, 'relay'), args: ['mcp-relay', 'microsoft', '--account', address, '--area', 'mail', '--other'], description: 'x' };
+  writeFileSync(mcp, JSON.stringify(doc));
+  assert.deepEqual(readEntry('ms2-mail', dir), { command: join(dir, 'relay'), account: address, held: true });
+  assert.equal(readEntry('ms3-mail', dir), null);
+  const saved = process.env.HOME;
+  process.env.HOME = dir;
+  t.after(() => { process.env.HOME = saved; });
+  const { hook } = loaded();
+  for (const ctx of [ui(false).ctx, { hasUI: false }]) {
+    assert.equal(await hook({ toolName: 'mcp__ms2_mail__send_mail', input: { body: { Message: { subject: 'x' } } } }, ctx), undefined);
+  }
+  // The daemon-held entry beside it still asks; an unknown form is blocked.
+  const no = ui(false);
+  assert.deepEqual(await hook({ toolName: 'mcp__ms_mail__send_mail', input: {} }, no.ctx), { block: true, reason: permissionReasons.denied });
+  assert.equal(no.asked.length, 1);
+  assert.equal(existsSync(join(dir, 'relay-runs')), false);
+  const other = ui(false);
+  assert.deepEqual(await hook({ toolName: 'mcp__ms3_mail__send_mail', input: {} }, other.ctx), { block: true, reason: permissionReasons.denied });
+});
+
 test('a deletion asks with the looked-up name and count, and no is a block', async (t) => {
   const dir = home(t, { value: [{ id: 'AAMkOther', displayName: 'Muut' }, { id: 'AAMkExample', displayName: 'Laskut 2024', totalItemCount: 37, childFolderCount: 0 }] });
   const saved = process.env.HOME;

@@ -20,8 +20,20 @@ func Command(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "{\"schema_version\":1,\"error\":{\"code\":%q,\"message\":%q}}\n", code, message)
 		return exit
 	}
-	if len(args) != 5 || args[0] != "microsoft" || args[1] != "--account" || args[3] != "--area" || strings.TrimSpace(args[2]) == "" || AreaTools(args[4]) == nil {
-		return fail("usage", "expected mcp-relay microsoft --account ADDRESS --area mail|calendar|contacts|files|admin|teams", 1)
+	held := len(args) == 6 && args[5] == "--held"
+	if len(args) != 5 && !held || args[0] != "microsoft" || args[1] != "--account" || args[3] != "--area" || strings.TrimSpace(args[2]) == "" || AreaTools(args[4]) == nil {
+		return fail("usage", "expected mcp-relay microsoft --account ADDRESS --area mail|calendar|contacts|files|admin|teams [--held]", 1)
+	}
+	if held {
+		// A held connection's credentials are the companion's; it is
+		// reached only there, never through the daemon as a fallback.
+		if os.Geteuid() <= 0 {
+			return fail("identity_unavailable", "the person's identity is unavailable", 2)
+		}
+		if err := RelayHeld(relayHello(args[2], args[4]), stdin, stdout); err != nil {
+			return fail("companion_unavailable", "Habitat's protected Microsoft connection is not reachable", 2)
+		}
+		return 0
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" || os.Geteuid() <= 0 {
