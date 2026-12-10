@@ -304,11 +304,12 @@ type Status struct {
 	Connections []string `json:"connections"`
 }
 
-// Handler is the control route table. It is default-deny: the status read
-// and the Microsoft holder's pending list and decision, and no route
-// returns stored material. Every request has already passed the gateway
-// peer check, so a decision can only come from the gateway.
-func Handler(c Config, ms *Microsoft) http.Handler {
+// Handler is the control route table. It is default-deny: the status read,
+// the Microsoft holder's pending list and decision, and the messaging
+// Settings operations, and no route returns stored material. Every request
+// has already passed the gateway peer check, so a decision can only come
+// from the gateway.
+func Handler(c Config, ms *Microsoft, messaging *MessagingHost) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/status", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.RawQuery != "" || r.ContentLength > 0 {
@@ -328,13 +329,17 @@ func Handler(c Config, ms *Microsoft) http.Handler {
 		mux.HandleFunc("/v1/microsoft/decide", ms.decide)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/v1/status", "/v1/microsoft/pending", "/v1/microsoft/decide":
-		default:
+		if r.URL.RawPath != "" || strings.Contains(r.URL.Path, "%") {
 			http.NotFound(w, r)
 			return
 		}
-		if r.URL.RawPath != "" || strings.Contains(r.URL.Path, "%") {
+		if messaging != nil && strings.HasPrefix(r.URL.Path, messagingControlPrefix) {
+			messaging.controlHandler().ServeHTTP(w, r)
+			return
+		}
+		switch r.URL.Path {
+		case "/v1/status", "/v1/microsoft/pending", "/v1/microsoft/decide":
+		default:
 			http.NotFound(w, r)
 			return
 		}
@@ -404,20 +409,37 @@ func Run(ctx context.Context, person string) error {
 	}
 	defer ln.Close()
 	ms := newMicrosoft(c)
-	if use == nil {
-		return Serve(ctx, ln, c, Handler(c, ms))
-	}
-	// Either listener failing ends both: a companion serving use without
-	// control could hold a guarded call nobody can decide.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	messaging, err := NewMessagingHost(ctx, c.State, c.UID, messagingRuntimes)
+	if err != nil {
+		// Unusable messaging state fails messaging closed, not the
+		// companion's other connections.
+		messaging = nil
+	}
+	if messaging != nil {
+		// The companion creates the messaging use socket itself and it
+		// exists only while it runs; a missing or foreign use directory
+		// leaves the agent's messaging tools absent.
+		if msgUse, err := listenMessagingUse(c); err == nil {
+			defer msgUse.Close()
+			go func() {
+				_ = ServeMessagingUse(ctx, msgUse, c, messaging.m)
+			}()
+		}
+	}
+	if use == nil {
+		return Serve(ctx, ln, c, Handler(c, ms, messaging))
+	}
+	// Either Microsoft listener failing ends both: a companion serving use
+	// without control could hold a guarded call nobody can decide.
 	slot := make(chan error, 1)
 	go func() {
 		err := ms.serve(ctx, use, c)
 		cancel()
 		slot <- err
 	}()
-	err = Serve(ctx, ln, c, Handler(c, ms))
+	err = Serve(ctx, ln, c, Handler(c, ms, messaging))
 	cancel()
 	if serr := <-slot; serr != nil && err == nil {
 		err = ErrRefused

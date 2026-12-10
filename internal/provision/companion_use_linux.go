@@ -99,18 +99,39 @@ func observeUseDir(base int, i ExecutorIdentity, unfinished bool) (bool, error) 
 	if !valid {
 		return false, errCompanion
 	}
-	// The only entry that may exist is the Microsoft use socket exactly as
-	// systemd binds it: anything else, even a socket of another name with
-	// correct mode and ownership, is an unknown route, never inherited or
-	// cleaned up here. An unfinished directory holds nothing at all.
-	names, err := f.Readdirnames(2)
-	if err != nil && err != io.EOF || len(names) > 1 {
+	// The only entries that may exist are the Microsoft use socket exactly
+	// as systemd binds it and the messaging use socket the companion creates
+	// itself (it may outlive a stopped companion). Anything else, even a
+	// socket of another name with correct mode and ownership, is an unknown
+	// route, never inherited or cleaned up here. An unfinished directory
+	// holds nothing at all.
+	names, err := f.Readdirnames(3)
+	if err != nil && err != io.EOF || len(names) > 2 {
 		return false, errCompanion
 	}
-	if len(names) == 1 && (unfinished || names[0] != microsoftUseName || !useSocket(fd, i)) {
-		return false, errCompanion
+	for _, name := range names {
+		switch {
+		case unfinished:
+			return false, errCompanion
+		case name == microsoftUseName && useSocket(fd, i):
+		case name == messagingUseName && messagingSocket(fd, i):
+		default:
+			return false, errCompanion
+		}
 	}
 	return true, nil
+}
+
+// messagingUseName is the companion's own messaging use listener (secrets
+// package, ADR 0043).
+const messagingUseName = "messaging.sock"
+
+// messagingSocket reports whether the entry is the messaging socket the
+// companion bound: the companion's, in the person's group from the setgid
+// directory, no permission beyond 0770, one link, without following a link.
+func messagingSocket(dir int, i ExecutorIdentity) bool {
+	var st unix.Stat_t
+	return unix.Fstatat(dir, messagingUseName, &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode&unix.S_IFMT == unix.S_IFSOCK && st.Mode&^unix.S_IFMT&^0770 == 0 && st.Uid == i.companionUID && st.Gid == i.uid && st.Nlink == 1
 }
 
 // useSocket reports whether the use directory's entry is the Microsoft
@@ -249,6 +270,11 @@ func retireUseSocket(base int, i ExecutorIdentity) error {
 		return err
 	}
 	defer unix.Close(fd)
+	if messagingSocket(fd, i) {
+		if err := unix.Unlinkat(fd, messagingUseName, 0); err != nil {
+			return err
+		}
+	}
 	if !useSocket(fd, i) {
 		return nil
 	}

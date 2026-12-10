@@ -124,7 +124,7 @@ func decisionOf(p MicrosoftPending, approve bool) string {
 // mismatched approval are refused, a denial and an expiry leave it unmade.
 func TestControlDecidesHeldMicrosoftCalls(t *testing.T) {
 	ms := &Microsoft{ledger: msmcp.NewLedger(time.Minute, maxPending)}
-	h := Handler(Config{Person: "alice", State: "/nonexistent-state"}, ms)
+	h := Handler(Config{Person: "alice", State: "/nonexistent-state"}, ms, nil)
 	if l := listPending(t, h); len(l) != 0 {
 		t.Fatalf("pending with nothing held: %+v", l)
 	}
@@ -170,7 +170,7 @@ func TestControlDecidesHeldMicrosoftCalls(t *testing.T) {
 	}
 
 	ms.ledger = msmcp.NewLedger(50*time.Millisecond, maxPending)
-	h = Handler(Config{Person: "alice", State: "/nonexistent-state"}, ms)
+	h = Handler(Config{Person: "alice", State: "/nonexistent-state"}, ms, nil)
 	done = await("late")
 	p = waitListed(t, h)
 	if err := <-done; !errors.Is(err, msmcp.ErrApprovalExpired) {
@@ -183,7 +183,7 @@ func TestControlDecidesHeldMicrosoftCalls(t *testing.T) {
 
 func TestDecideRouteRefusesMalformedRequests(t *testing.T) {
 	ms := &Microsoft{ledger: msmcp.NewLedger(time.Minute, maxPending)}
-	h := Handler(Config{Person: "alice", State: "/nonexistent-state"}, ms)
+	h := Handler(Config{Person: "alice", State: "/nonexistent-state"}, ms, nil)
 	for _, tc := range []struct {
 		method, target, ctype, body string
 		code                        int
@@ -214,7 +214,7 @@ func TestDecideRouteRefusesMalformedRequests(t *testing.T) {
 	}
 	// Without a holder the Microsoft routes do not exist.
 	rec := httptest.NewRecorder()
-	Handler(Config{Person: "alice"}, nil).ServeHTTP(rec, httptest.NewRequest("GET", "/v1/microsoft/pending", nil))
+	Handler(Config{Person: "alice"}, nil, nil).ServeHTTP(rec, httptest.NewRequest("GET", "/v1/microsoft/pending", nil))
 	if rec.Code != 404 {
 		t.Fatalf("pending without a holder: %d", rec.Code)
 	}

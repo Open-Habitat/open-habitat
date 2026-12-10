@@ -120,7 +120,7 @@ func TestPinnedPersonUIDMustMatchTheBoundAccount(t *testing.T) {
 }
 
 func TestControlRouteIsDefaultDenyAndHoldsNoSecret(t *testing.T) {
-	h := Handler(Config{Person: "alice", State: "/nonexistent-state"}, nil)
+	h := Handler(Config{Person: "alice", State: "/nonexistent-state"}, nil, nil)
 	for _, tc := range []struct {
 		method, target string
 		code           int
@@ -211,7 +211,7 @@ func TestServeClosesEveryPeerButTheGateway(t *testing.T) {
 	if err := <-served; err != nil {
 		t.Fatal(err)
 	}
-	if Serve(context.Background(), ln, Config{Person: "alice", UID: os.Geteuid(), GatewayUID: os.Geteuid(), Socket: path}, Handler(c, nil)) == nil {
+	if Serve(context.Background(), ln, Config{Person: "alice", UID: os.Geteuid(), GatewayUID: os.Geteuid(), Socket: path}, Handler(c, nil, nil)) == nil {
 		t.Fatal("served with the gateway equal to the companion")
 	}
 }

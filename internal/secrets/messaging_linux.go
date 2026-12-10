@@ -3,6 +3,7 @@ package secrets
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"slices"
 	"strings"
@@ -103,6 +104,33 @@ type MessagingLink struct {
 	origin *MessagingLink
 	// Only events observed after this transport became active are eligible.
 	activeSince time.Time
+	// generation names the linked device to Settings; secret derives its
+	// opaque chat ids. Both are set on the origin only.
+	generation string
+	secret     [32]byte
+}
+
+func newOrigin(app MessagingApp, account string, device MessagingDevice) (*MessagingLink, error) {
+	link := &MessagingLink{app: app, account: account, device: device, activeSince: time.Now()}
+	var g [16]byte
+	if _, err := rand.Read(g[:]); err != nil {
+		return nil, ErrRefused
+	}
+	if _, err := rand.Read(link.secret[:]); err != nil {
+		return nil, ErrRefused
+	}
+	link.generation = hex.EncodeToString(g[:])
+	link.origin = link
+	return link, nil
+}
+
+// chatID is a Settings-only name for a peer, stable within one linked device
+// and unrelated across devices, so Settings never carries a provider identity.
+func (l *MessagingLink) chatID(peer string) string {
+	h := sha256.New()
+	h.Write(l.origin.secret[:])
+	h.Write([]byte(peer))
+	return hex.EncodeToString(h.Sum(nil)[:16])
 }
 
 type messagingSlot struct {
@@ -239,9 +267,46 @@ func (m *Messaging) Complete(stage *MessagingStage, session, verifiedAccount str
 	if s.stage != stage || s.link != nil {
 		return nil, ErrRefused
 	}
-	link := &MessagingLink{app: stage.app, account: verifiedAccount, device: device, activeSince: time.Now()}
-	link.origin = link
+	link, err := newOrigin(stage.app, verifiedAccount, device)
+	if err != nil {
+		return nil, err
+	}
 	s.stage = nil
+	s.link = link
+	s.known = known
+	s.chosen = make(map[string]*choice)
+	accepted = true
+	return link, nil
+}
+
+// Restore installs a device found in native state at companion start. It
+// grants nothing: earlier picks were never persisted, so the person selects
+// again. It refuses while an attempt or link exists.
+func (m *Messaging) Restore(app MessagingApp, verifiedAccount string, chats []DirectChat, device MessagingDevice) (*MessagingLink, error) {
+	if device == nil {
+		return nil, ErrRefused
+	}
+	accepted := false
+	defer func() {
+		if !accepted {
+			device.Close()
+		}
+	}()
+	known, ok := chatMap(chats)
+	s := m.slot(app)
+	if s == nil || !s.supported || !ok || !validText(verifiedAccount, 256) {
+		return nil, ErrRefused
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.expire()
+	if s.stage != nil || s.link != nil {
+		return nil, ErrRefused
+	}
+	link, err := newOrigin(app, verifiedAccount, device)
+	if err != nil {
+		return nil, err
+	}
 	s.link = link
 	s.known = known
 	s.chosen = make(map[string]*choice)
@@ -470,6 +535,80 @@ func (m *Messaging) Ingest(link *MessagingLink, account, peer, text string, obse
 		c.expiry = nil
 	}
 	s.armExpiry(c)
+}
+
+// SettingsChat is control-plane metadata: an opaque id, the adapter's label
+// and whether the person picked it. It never carries a provider identity.
+type SettingsChat struct {
+	ID       string `json:"id"`
+	Label    string `json:"label"`
+	Selected bool   `json:"selected"`
+}
+
+// MessagingSettings is what Settings may see of one app's link.
+type MessagingSettings struct {
+	State      MessagingState
+	Generation string
+	Chats      []SettingsChat
+}
+
+func (m *Messaging) Settings(app MessagingApp) MessagingSettings {
+	state := m.Status(app)
+	s := m.slot(app)
+	if s == nil || !s.supported {
+		return MessagingSettings{State: state}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	view := MessagingSettings{State: state, Chats: []SettingsChat{}}
+	if s.link == nil {
+		return view
+	}
+	view.Generation = s.link.origin.generation
+	for peer, label := range s.known {
+		_, selected := s.chosen[peer]
+		view.Chats = append(view.Chats, SettingsChat{ID: s.link.chatID(peer), Label: label, Selected: selected})
+	}
+	slices.SortFunc(view.Chats, func(a, b SettingsChat) int {
+		if c := strings.Compare(a.Label, b.Label); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	return view
+}
+
+// SelectSettings replaces the picks from Settings ids under the generation
+// the view was rendered with. A stale view is refused, never applied to a
+// replacement device and never reported as a withdrawal.
+func (m *Messaging) SelectSettings(app MessagingApp, generation string, ids []string) error {
+	s := m.slot(app)
+	if s == nil || len(ids) > maxChats {
+		return ErrRefused
+	}
+	s.mu.Lock()
+	link := s.link
+	var peers []string
+	if link == nil || generation == "" || link.origin.generation != generation {
+		s.mu.Unlock()
+		return ErrRefused
+	}
+	byID := make(map[string]string, len(s.known))
+	for peer := range s.known {
+		byID[link.chatID(peer)] = peer
+	}
+	for _, id := range ids {
+		peer, ok := byID[id]
+		if !ok {
+			s.mu.Unlock()
+			return ErrRefused
+		}
+		peers = append(peers, peer)
+	}
+	s.mu.Unlock()
+	// Select rechecks the exact token under the lock, so a pause, recovery or
+	// replacement between these two steps refuses rather than misapplies.
+	return m.Select(link, peers)
 }
 
 func (m *Messaging) List(app MessagingApp) []SelectedChat {
