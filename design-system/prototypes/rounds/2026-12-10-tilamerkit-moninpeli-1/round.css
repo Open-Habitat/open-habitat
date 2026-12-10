@@ -1,0 +1,162 @@
+/* Review chrome: the page scrolls normally; no production app shell is
+   mounted, so production's html/body lock does not apply. */
+html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); height: auto; overflow: visible; }
+.ra-review { padding-bottom: 96px; font: 13px/1.45 var(--ah-font, system-ui); }
+.ra-bar {
+  position: sticky; top: 0; z-index: 50; display: grid; gap: 6px;
+  padding: 8px 16px 10px; background: var(--ah-surface); border-bottom: 1px solid var(--ah-line);
+}
+.ra-title { font-weight: 600; font-size: 15px; }
+.ra-intro { margin: 0; max-width: 1080px; }
+.ra-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.ra-bar label { white-space: nowrap; }
+.ra-bar select { font: inherit; }
+.ra-events { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ra-event {
+  font: inherit; padding: 2px 10px; cursor: pointer; color: var(--ah-ink); background: var(--ah-surface);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md);
+}
+.ra-event:disabled { opacity: .5; cursor: default; }
+.ra-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-muted); font-size: 12.5px; max-width: 1180px; }
+.ra-lines li[data-current] { color: var(--ah-ink); }
+.ra-lines strong { font-weight: 600; margin-right: 4px; }
+.ra-toast {
+  position: fixed; z-index: 200; left: 50%; bottom: 72px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+.proto-picker-item { white-space: nowrap; }
+@media (max-width: 600px) {
+  .ra-bar { position: static; padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; }
+  .ra-intro { display: none; }
+}
+
+/* ---------- Columns ---------- */
+.rcm-cols { display: flex; flex-wrap: wrap; gap: 20px 24px; padding: 16px; align-items: flex-start; }
+.rcm-fig { margin: 0; display: grid; gap: 6px; flex: none; }
+.rcm-fig figcaption { font: 600 13px/1.3 var(--ah-font); color: var(--ah-ink-2); }
+.rcm-fig-wide { width: var(--ah-rail-width); }
+.rcm-fig-narrow { width: 64px; }
+.rcm-fig-narrow figcaption { font-size: 11px; }
+.rcm-fig-phone { width: 390px; }
+.rcm-rail { position: relative; height: auto; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); overflow: hidden; }
+.rcm-rail .ah-rail-content { display: block; overflow: visible; height: auto; padding-bottom: 8px; }
+.rcm-narrow .ah-rail-content { display: flex; flex-direction: column; align-items: center; padding: 8px 0; }
+@media (max-width: 600px) {
+  .rcm-cols { padding: 10px; }
+  .rcm-fig-phone, .rcm-fig-wide { width: 100%; }
+  /* A phone has no wide or narrow rail: the drawer is the rail. */
+  .rcm-fig-narrow { display: none; }
+  .rcm-fig-phone { order: -1; }
+}
+
+/* ---------- The phone ---------- */
+.rcm-phone { border: 1px solid var(--ah-line); border-radius: 18px; overflow: hidden; background: var(--ah-bg); }
+.rcm-toolbar { display: flex; align-items: center; gap: var(--ah-s2); height: var(--ah-touch); padding-inline: var(--ah-s3); border-bottom: 1px solid var(--ah-line); }
+.rcm-toolbar-title { font-weight: 600; }
+.rcm-toolbar .ah-navigation-open { min-width: 40px; min-height: 40px; justify-content: center; }
+.rcm-toolbar .ah-navigation-open > svg { width: 20px; height: 20px; }
+.rcm-wslist ul { list-style: none; margin: 0; padding: 0; }
+.rcm-phone .rcm-rail { border: 0; border-radius: 0; }
+.rcm-phone-rail .ah-nav-link { min-height: 40px; }
+.rcm-badge { display: inline-flex; align-items: center; gap: 2px; }
+.rcm-badge svg { width: 10px; height: 10px; }
+
+/* ---------- Shared rule: bold = something unread for you ---------- */
+.rcm-slot { pointer-events: none; }
+li[data-rcm-unseen] .ah-nav-label { font-weight: 600; }
+
+/* The people's colour. No production token says "people" yet; the
+   workspace glyph's blue is a hue of the palette that no state uses, so it
+   cannot read as done (--ah-ok), the accent or your move (--ah-turn). */
+.rcm-rail, .rcm-legend { --rcm-people: var(--ah-glyph-1); }
+
+/* ---------- The box the marks are placed in: the mark's own square ---------- */
+.ah-row-mark-hit:has(> .rcm-slot) { position: relative; }
+.rcm-rail { --rcm-x: 6px; }
+.rcm-sample { --rcm-x: 0px; position: relative; display: inline-flex; flex: none; width: 20px; height: 20px; margin: 0 8px 0 6px; }
+.ah-row-mark-hit > .rcm-slot, .rcm-sample > .rcm-slot {
+  position: absolute; left: var(--rcm-x); top: 50%; width: 20px; height: 20px; margin-top: -10px;
+}
+a.ah-now-dot > .rcm-slot { position: absolute; inset: 0; z-index: 1; }
+
+/* ---------- Discs: the chosen Merkki and, in 1 and 3, the people's ---------- */
+.rcm-disc {
+  position: absolute; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%;
+  color: var(--ah-bg); box-shadow: 0 0 0 1.5px var(--ah-rail); font: 700 9px/1 var(--ah-font); box-sizing: border-box;
+}
+.rcm-legend .rcm-disc { box-shadow: 0 0 0 1.5px var(--ah-bg); }
+.rcm-disc svg { width: 9px; height: 9px; stroke-width: 2.4; }
+.rcm-disc[data-fam="turn"] { background: var(--ah-turn); }
+.rcm-corner > .rcm-disc { right: -6px; bottom: -6px; }
+a.ah-now-dot > .rcm-corner > .rcm-disc { right: 0; bottom: 0; width: 16px; height: 16px; }
+a.ah-now-dot .rcm-disc svg { width: 10px; height: 10px; }
+
+/* 1 Toinen kiekko: the people's disc on the upper left. */
+.rcm-pdisc { left: -6px; top: -6px; width: 12px; height: 12px; }
+a.ah-now-dot .rcm-pdisc { left: 0; top: 0; width: 16px; height: 16px; font-size: 10px; }
+.rcm-pdisc[data-k="present"], .rcm-pdisc[data-k="writing"] { background: var(--rcm-people); }
+.rcm-pdisc[data-k="shared"] { background: var(--ah-rail); border: 1.5px solid var(--rcm-people); }
+.rcm-pdisc[data-k="invited"] { background: var(--ah-rail); border: 1.5px dashed var(--rcm-people); }
+.rcm-legend .rcm-pdisc:is([data-k="shared"], [data-k="invited"]) { background: var(--ah-bg); }
+/* Neutral ink: the messages are news for you, not a person at hand. */
+.rcm-pdisc[data-k="unread"], .rcm-hcount { background: var(--ah-ink-2); color: var(--ah-bg); }
+.rcm-pdisc[data-with-present] { box-shadow: 0 0 0 1.5px var(--ah-rail), 0 0 0 3px var(--rcm-people); }
+
+.rcm-dots { display: inline-flex; gap: 1px; align-items: center; }
+.rcm-dots i { width: 2px; height: 2px; border-radius: 50%; background: currentColor; animation: rcm-dot 1.2s ease-in-out infinite; }
+a.ah-now-dot .rcm-dots i { width: 2.5px; height: 2.5px; }
+.rcm-dots i:nth-child(2) { animation-delay: .2s; }
+.rcm-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes rcm-dot { 0%, 60%, 100% { opacity: .35; } 30% { opacity: 1; } }
+
+/* ---------- 2 Toinen ovi: a second door in the ring's lower left ---------- */
+[data-rcm-v="2"][data-rcm-shared] .oh-mark {
+  -webkit-mask: radial-gradient(ellipse 19% 19% at 18.6% 81.4%, transparent 96%, #000 100%);
+  mask: radial-gradient(ellipse 19% 19% at 18.6% 81.4%, transparent 96%, #000 100%);
+}
+.rcm-door { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rcm-guest { fill: var(--rcm-people); transform-box: fill-box; transform-origin: center; }
+.rcm-guest-2 { opacity: .75; }
+.rcm-letter { fill: var(--ah-ink); }
+.rcm-invited { fill: none; stroke: var(--rcm-people); stroke-width: 1.2; }
+/* Writing: the guest knocks at the door, as the resident does on your turn. */
+.rcm-guest[data-writing] { animation: rcm-knock 1.3s ease-in-out infinite; }
+@keyframes rcm-knock {
+  0%, 100% { transform: translate(0, 0); }
+  30%, 50% { transform: translate(2.2px, -2.2px); }
+  40% { transform: translate(1.4px, -1.4px); }
+}
+
+/* ---------- 3 Kehä: a halo outside the ring ---------- */
+.rcm-halo { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rcm-halo-line { fill: none; stroke: var(--rcm-people); stroke-width: 1.4; stroke-linecap: round; }
+a.ah-now-dot .rcm-halo-line { stroke-width: 1.1; }
+.rcm-halo-line[data-k="shared"] { opacity: .45; stroke-width: 1; }
+.rcm-halo-line[data-k="invited"] { stroke-dasharray: 3 3.5; stroke-width: 1; }
+.rcm-halo-line[data-writing] { animation: rcm-pulse 1.2s ease-in-out infinite; }
+@keyframes rcm-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+.rcm-hcount { left: -6px; top: -6px; width: 12px; height: 12px; }
+a.ah-now-dot .rcm-hcount { left: 0; top: 0; width: 16px; height: 16px; font-size: 10px; }
+
+/* Still frames keep every state apart without motion. */
+@media (prefers-reduced-motion: reduce) {
+  .rcm-dots i { animation: none; opacity: 1; }
+  .rcm-guest[data-writing] { animation: none; transform: translate(2.2px, -2.2px); }
+  .rcm-halo-line[data-writing] { animation: none; stroke-width: 2.2; }
+}
+
+/* ---------- Workspace rows ---------- */
+li[data-rcm-ws] a { position: relative; }
+li[data-rcm-ws] .rcm-slot { display: inline-flex; align-items: center; margin-left: 4px; }
+li[data-rcm-ws] .rcm-disc { position: static; box-shadow: none; }
+.rcm-ws-disc { width: 9px; height: 9px; background: var(--rcm-people, var(--ah-glyph-1)); }
+.rcm-ws-door, .rcm-ws-halo { width: 13px; height: 13px; overflow: visible; }
+.rcm-ws-door circle { fill: var(--rcm-people); }
+.rcm-ws-halo rect { fill: none; stroke: var(--rcm-people); stroke-width: 1.4; }
+
+/* ---------- Legend ---------- */
+.rcm-legend { list-style: none; margin: 8px 0 0; padding: 10px 12px; display: grid; gap: 9px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); font-size: 12px; color: var(--ah-ink-2); }
+.rcm-legend li { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.rcm-legend-head { font-weight: 600; color: var(--ah-ink); }
+

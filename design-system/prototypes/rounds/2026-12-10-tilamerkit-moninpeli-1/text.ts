@@ -1,0 +1,42 @@
+// The round's words, Finnish only: the round is reviewed in Finnish.
+// Production words come through the production components. Every person,
+// workspace, command and message is synthetic.
+
+export const T = {
+  title: "Tilamerkit, kierros C: moninpeli samassa merkissä",
+  intro:
+    "Ihmiskuvake otsikon edestä pois: jaettu, joku paikalla, joku kirjoittaa, uusia viestejä ihmisiltä ja kutsuttu mutta ei liittynyt näkyvät rivin omassa merkissä. Merkin keltainen kulmakiekko (avain, kysymysmerkki) ja workerien pisteet ovat mukana sellaisinaan. Vasemmalla jokainen yhdistelmä omana rivinään (rivin nimi on tila), oikealla Ainon ilta.",
+  names: ["1 Toinen kiekko", "2 Toinen ovi", "3 Kehä"],
+  lines: [
+    "Ihmisillä on oma kiekko merkin vasemmassa yläkulmassa, vastapäätä keltaista: ontto = jaettu, katkoviiva = kutsu odottaa, sininen = paikalla (luku, jos useampi), sininen … = kirjoittaa, tumma luku = uusia viestejä.",
+    "Ihmiset tulevat merkkiin omasta ovestaan renkaan vasemmassa alakulmassa: aukko = jaettu, ontto piste oven ulkopuolella = kutsu odottaa, sininen piste ovella = paikalla, se koputtaa = kirjoittaa, tumma piste oven edessä = uusia viestejä.",
+    "Ihmiset kiertävät merkkiä kehänä renkaan ulkopuolella: himmeä kehä = jaettu, katkoviiva = kutsu odottaa, yksi sininen kaari kutakin paikalla olevaa kohti, kaaret sykkivät = kirjoittaa, tumma luku kehällä = uusia viestejä.",
+  ],
+  theme: "Teema",
+  themes: { light: "Päivä", dark: "Yö" },
+  events: "Tapahtumat:",
+  evWrite: "Eero alkaa kirjoittaa",
+  evAsk: "Galleria kysyy lupaa",
+  evMsg: "Ville kirjoittaa retkelle",
+  evJoin: "Kaisa liittyy nuotteihin",
+  reset: "Alusta",
+  colCatalog: "Kaikki yhdistelmät, leveä palkki",
+  colCatalogNarrow: "Kapea",
+  colEvening: "Ainon ilta, leveä palkki",
+  colEveningNarrow: "Kapea",
+  colPhone: "Puhelin, valikko auki",
+  phoneTitle: "Kotisivu",
+  workspaces: "Työtilat",
+  notHere: "Ei tällä kierroksella.",
+  selected: (t: string) => `Valittu: ${t}`,
+  badgeSaid: (asks: number, total: number) => (asks ? `${total} odottaa sinua, ${asks} niistä kysyy` : `${total} odottaa sinua`),
+  wsAsks: (n: number) => `${n} kysyy sinulta`,
+  present: (who: string[]) => `${who.join(" ja ")} paikalla`,
+  writing: (who: string) => `${who} kirjoittaa…`,
+  invited: (n: number) => (n === 1 ? "1 kutsu odottaa" : `${n} kutsua odottaa`),
+  unread: (n: number) => (n === 1 ? "1 uusi viesti ihmiseltä" : `${n} uutta viestiä ihmisiltä`),
+  shared: "Moninpeli",
+  legendHead: "Merkit tässä suunnassa",
+  legendBold: "Lihava otsikko",
+  legendBoldSaid: "jotain lukematonta sinulle",
+};

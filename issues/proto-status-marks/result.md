@@ -1,3 +1,115 @@
+# Kierros C: moninpeli samassa merkissä (10.12.)
+
+## Lyhyesti Jarille
+
+Ihmiskuvake otsikon edestä on poistettu. Jaettu, joku paikalla, joku
+kirjoittaa, uusia viestejä ihmisiltä ja kutsuttu mutta ei liittynyt
+näkyvät nyt rivin omassa merkissä. Mukana ovat sellaisinaan Merkin
+keltainen kulmakiekko (avain, kysymysmerkki) ja workerien pisteet tai
+luku. Vasemmalla jokainen yhdistelmä on omana rivinään (rivin nimi on tila),
+oikealla on Ainon ilta.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-10-tilamerkit-moninpeli-1/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-10-tilamerkit-moninpeli-1/offline.html`
+  (kopio: `/var/tmp/agent-keep/proto-status-marks-c/offline.html`).
+  Yksi tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä.
+- Kuvat: `/var/tmp/agent-keep/proto-status-marks-c/check/` (kaikki suunnat
+  vaaleana ja tummana, 1440 ja 390 px, jokaisen klikkauksen jälkeen) ja
+  `/var/tmp/agent-keep/proto-status-marks-c/zoom/` (palkit ja selite
+  kolminkertaisena).
+
+Sivulla rinnakkain: kaikki yhdistelmät leveänä ja kapeana palkkina, ilta
+leveänä (työtilarivit mukana) ja kapeana, selite tuotannon merkillä
+(myös lupa + paikalla ja 2 workeria + kirjoittaa) sekä puhelin valikko
+auki. Yläpalkin tapahtumat: *Eero alkaa kirjoittaa*, *Galleria kysyy lupaa*,
+*Ville kirjoittaa retkelle*, *Kaisa liittyy nuotteihin* (kutsu muuttuu
+läsnäoloksi), *Alusta*. Kunkin suunnan yksi rivi näkyy sivun yläreunassa.
+
+Akseli: **kuinka tiiviisti ihmiset piirretään merkkiin.**
+
+| # | Suunta | Mitä se päättää | Milloin se on oikea | Hinta |
+| --- | --- | --- | --- | --- |
+| 1 | Toinen kiekko | Ihmisillä on oma kiekko merkin vasemmassa yläkulmassa, vastapäätä keltaista. Ontto = jaettu, katkoviiva = kutsu odottaa, sininen = paikalla (luku, jos useampi), sininen … = kirjoittaa, tumma luku = uusia viestejä (sininen reunus, jos joku on myös paikalla). | Kun ihmisten tila pitää lukea yhdellä silmäyksellä ja luvut (paikalla, viestit) halutaan näkyviin. | Raskain: jokaisella jaetulla rivillä on kiekko, myös silloin kun ketään ei ole paikalla. Kahden kiekon merkki on vilkas, ja yksi kiekko näyttää vain yhden ihmisten tilan (kirjoittaa › viestit › paikalla › kutsu › jaettu). |
+| 2 | Toinen ovi | Ihmiset tulevat merkkiin omasta ovestaan renkaan vasemmassa alakulmassa. Aukko = jaettu, ontto piste oven ulkopuolella = kutsu odottaa, sininen piste ovella = paikalla, toinen piste ulkoseinällä = useampi, piste koputtaa = kirjoittaa, tumma piste oven edessä = uusia viestejä. | Kun palkin pitää pysyä rauhallisena ja merkin kieli (rengas = koti, piste = asukas, ovi, koputus) halutaan yhtenäisenä. | Hienovaraisin: tumma "kirje" oven edessä on 20 px:ssä pieni, ja luku puuttuu (montako viestiä, montako paikalla). Kirjoittaminen näkyy vain liikkeenä tai liikkeettä pisteen paikkana. |
+| 3 | Kehä | Ihmiset kiertävät merkkiä kehänä renkaan ulkopuolella. Himmeä kehä = jaettu, katkoviiva = kutsu odottaa, yksi sininen kaari kutakin paikalla olevaa kohti, kaaret sykkivät = kirjoittaa, tumma luku kehällä = uusia viestejä. | Kun läsnäolo on tärkein tieto ja ihmisten määrä halutaan nähdä muodosta. | Kehä sulautuu renkaaseen: 20 px:ssä kaksi sisäkkäistä ääriviivaa lukee paksuna renkaana, ja kaarten välit (1, 2, 3 ihmistä) erottuvat heikosti. Viesteille tarvitaan silti kiekko. |
+
+Suositus: **2 Toinen ovi.**
+
+- Se ei tuo merkkiin uutta muotoa vaan uuden oven: ihmiset käyttävät samaa
+  kieltä kuin agentti. Asukas koputtaa ovelle, kun on sinun vuorosi;
+  ihminen koputtaa omalle ovelleen, kun hän kirjoittaa. Agentin ovi on
+  oikealla ylhäällä, ihmisten vasemmalla alhaalla, ja Merkin keltainen
+  kiekko pysyy oikeassa alakulmassa, joten mikään ei peitä mitään.
+- Palkki pysyy rauhallisena. Useimmilla jaetuilla riveillä ei ole ketään
+  paikalla, ja niissä näkyy vain pieni aukko renkaassa. Sininen piste
+  ilmestyy vain, kun joku on oikeasti paikalla.
+- Workerit (pisteet renkaan sisällä tai luku merkin oikealla) ja lupa
+  (oikea alakulma) eivät kilpaile oven kanssa paikasta. Tämä näkyy rivillä
+  *Lupa, 2 workeria, kaksi paikalla*.
+- Heikkous on uusien viestien merkki. Siksi kysymys 1.
+
+Etusijasääntö suunnassa 2:
+
+1. **Merkki itse** (HabitatMark) kertoo agentin tilan sen omalla
+   järjestyksellä (`agentMark`), eikä ovi muuta sitä.
+2. **Oikea alakulma** näyttää kysymisen (avain › kysymysmerkki) kuten Merkissä.
+3. **Ihmisten ovi** näyttää rinnakkain kaksi asiaa: ovella paikalla oleva
+   (koputtaa, jos kirjoittaa) ja oven edessä kirjeen, jos on lukemattomia
+   viestejä. Kutsu näkyy vain, kun ketään ei ole paikalla eikä kirjettä ole.
+4. **Lihava otsikko** = jotain lukematonta sinulle (kierroksen 1 sääntö).
+5. **Työtilarivi**: sininen piste, jos joku on paikalla jossakin työtilan
+   aktiivisessa keskustelussa.
+6. **Puhelimen valikkomerkki**: ei ihmisiä (kierroksen 1 päätös).
+
+## Mitä näkymä olettaa hostilta
+
+- Moninpelin läsnäolo (ketkä paikalla), kirjoittaminen, lukemattomien
+  ihmisviestien määrä ja omistajan lähettämät, vastaamattomat kutsut ovat
+  palkin rivimallissa. Ne ovat moninpelin suunnitelmaa, eivät vielä
+  snapshotia, kuten kierroksessa 1.
+- Työkalun lupa ja agentin kysymys on erotettu toisistaan (kuten kierroksessa 1).
+
+## Kysymykset Jarille
+
+1. Riittääkö suunnassa 2 viestien merkiksi tumma piste oven edessä, vai
+   näytetäänkö viestien määrä luvulla (lihavan otsikon lisäksi)? Luku
+   tarkoittaisi suunnan 1 kiekkoa tai luvun omaa paikkaa rivillä.
+2. Pitääkö useampi paikalla oleva ihminen näkyä merkissä määränä
+   (1 tai useampi riittää nyt), vai riittääkö ihmisten valikko?
+3. Saako ihmisillä olla oma väri (nyt sininen, työtilan kirjainmerkkien
+   sävy)? Tuotannossa tarvitaan silloin oma token, esimerkiksi
+   `--ah-people`.
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Ihmisten väri sininen (`--ah-glyph-1`).** Vaihtoehdot: kierroksen 1
+  vihreä (`--ah-ok`) tai korostusväri. Syy: vihreä on valmiin merkin väri
+  ja korostusväri työskentelevän, joten ihmisen piste katosi niiden
+  päälle. Sininen on paletin sävy, jota mikään tila ei käytä.
+- **Viestit neutraalin tummina.** Syy: kuten kierroksessa 1. Viesti on
+  uutinen sinulle, ei paikalla oleva ihminen.
+- **Kirjoittaminen voittaa paikalla olon** (kirjoittava on paikalla), ja
+  liikkeettömänä kirjoittava piste seisoo kynnyksen sisäpuolella.
+- **Kutsu näkyy vain omistajalle ja vain, kun ketään ei ole paikalla.**
+  Syy: kutsun saanut osallistuja näkee lihavan rivin (päätetty aiemmin), ja
+  paikalla oleva ihminen on tärkeämpi kuin odottava kutsu.
+- **Suunnan 2 ovi on CSS-maski tuotannon merkin päällä**, ei uusi
+  merkki. Toteutuksessa ovi kuuluu `HabitatMark`iin omana vaihtoehtonaan.
+
+## Seuraava kierros
+
+Ehdotus: **yhdistä C kierrosten A ja B/D kanssa yhdeksi merkiksi.**
+Kierros A suosittaa Ulkokehää: workerit pisteinä merkin ulkopuolella
+kaarella, joka alkaa ylhäältä ja kiertää vasemmalle. Se on samassa
+tilassa kuin tämän kierroksen ihmiset: suunnan 3 kehä on sama
+ulkopuoli, ja suunnan 2 ovi on vasemmassa alakulmassa, johon pitkä
+workerkaari ulottuu. Seuraava kierros piirtää valitut yhdessä 20 px ja
+40 px koossa, ja siinä ratkaistaan kaksi asiaa: pysähtyykö workerien
+kaari ennen ihmisten ovea (vai siirtyykö ovi), ja missä viestien luku
+asuu (kysymys 1). Workerien aalto (D) ja prosessit merkissä (B) tulevat
+samaan piirrokseen.
+
 # Kierros A: vuoro ja workerien luku samassa merkissä (10.12.)
 
 ## Lyhyesti Jarille
@@ -115,6 +227,7 @@ lisää workereita lisätään, ja sisäosa jää vuorolle. Kierros A:n matriisi
 kannattaa pitää mukana sellaisenaan, jotta näkyy, ettei B tai D riko
 kolmea keltaista tilaa. Jos valitaan luku kulmassa, B ja D tarvitsevat
 oman paikkansa luvun rinnalla, ja se kannattaa ratkaista ennen niitä.
+
 
 # Kierros 1: keskustelujen ja agenttien tilamerkit yhtenä joukkona (10.12.)
 
