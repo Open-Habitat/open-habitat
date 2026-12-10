@@ -114,18 +114,31 @@ The packages divide the work as follows.
   the gateway or root, so the person's agents cannot read what it holds. Its
   control listener is the socket in the person's root-owned runtime
   directory, and every accepted peer must be the gateway's kernel UID; the
-  browser never sees a token and the daemon never relays one. Its only other
-  listener is a use socket in its `/run/oh-egress/<person>` directory, where
-  the Microsoft slot admits exactly the person's kernel UID and decides
-  guarded calls only by the ledger; the pending list and decisions travel on
-  control alone, so no process of the person can approve its own call. A
-  relay's conversation is where to ask, never evidence of approval. No route may
-  ever return a stored credential, token or key (connect and disconnect only
-  write into it), it never reads a home, never listens on TCP and never holds
-  a second person's credentials: a shared credential belongs to a separate
-  site holder for exactly the people who may use it. Giving it a group, a
-  capability, home access or a peer other than the gateway is a security
-  decision for Jari.
+  browser never sees a token and the daemon never relays one. Its other
+  listeners are use sockets in its `/run/oh-egress/<person>` directory, each
+  admitting exactly the person's kernel UID and never mounting a control
+  route. On the Microsoft slot it decides guarded calls only by the ledger;
+  the pending list and decisions travel on control alone, so no process of
+  the person can approve its own call. A relay's conversation is where to
+  ask, never evidence of approval. The messaging use socket (ADR 0043), which
+  the companion creates itself, serves only typed list, read and send on
+  chats the person selected. No route may ever return a stored credential,
+  token, key or provider identity (connect and disconnect only write into
+  it), it never reads a home, never listens on TCP and never holds a second
+  person's credentials: a shared credential belongs to a separate site
+  holder for exactly the people who may use it. Messaging adapters are fixed
+  operator-installed executables run as supervised children under the
+  companion's own UID with a scrubbed environment and a private 0700 state
+  directory; nothing on any listener names a binary, argument, path or RPC
+  method, and a send is dispatched once and never retried. Giving it a
+  group, a capability, home access or a peer other than the gateway and the
+  person on its use sockets is a security decision for Jari.
+- `msgmcp/`: the agent's messaging tools, an MCP stdio server run as the
+  person through `open-habitat mcp-relay messaging`. Each tool call is one
+  typed request on the companion's messaging use socket, after checking
+  that the socket and its kernel peer are the companion's UID. It holds no
+  state and must never reach the control listener or carry a provider
+  identity.
 - `entryfence/`: the read-only deny-marker observation shared by HTTP and
   native mutation entry. It holds no identity or write authority; each caller
   retains its own peer and parent trust checks. Stage-first observation is part
