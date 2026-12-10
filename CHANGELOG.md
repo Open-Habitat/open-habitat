@@ -18,6 +18,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Added
 
 - If you sign in with a passkey on a local sign-in server, you can connect or disconnect GitHub in Settings without changing how you sign in to Open Habitat. New Workspace can list and clone repositories from the connected account.
+- Sign in with a Google AI Ultra plan in Settings › AI, or with `agent google-login`, to use the Gemini models Hydrogen, Neon, Carbon and 3.5 Flash-Lite on the plan's allowance in the model picker. Google redirects the sign-in to an address your browser cannot open; copy it from the address bar and paste it back. Google ends the sign-in after 7 days, and Google may log and review requests on the plan.
 - Add a personal Google API key in Settings › AI models or with `agent credential update --provider google` to use Gemini in the model picker. This is separate from connecting Google for files and mail.
 - Set your own default model and thinking level for a workspace from its Model tile. The default applies to new Open Habitat conversations and scheduled runs in that workspace unless they specify a model; it does not change Pi launched from the terminal.
 - Agents can set or clear a schedule's model with `agent schedule create` and `agent schedule update` using `--model`. Schedules keeps the model choice for each run even if you edit the schedule later.
@@ -33,6 +34,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Start experimental multiplayer from the workspace's Multiplayer button and invite people before sending the first message. Ordinary conversations can no longer be shared this way. Existing conversation shares and pending invitations end on upgrade; the owner's original conversation stays in place. Start a new multiplayer conversation to invite people again.
 - Experimental multiplayer uses the server's OpenAI model and quota. To enable it, configure a dedicated API key with `multiplayer.api_key_file`, an allowed model list with `multiplayer.models`, and a default with `multiplayer.default_model`. The gateway keeps the key and sends only stateless requests, without relying on conversation state at the provider. If the key or conversation's model is unavailable, multiplayer does not fall back to a personal key or subscription.
 - Multiplayer conversations stay out of the regular Pi resume list and do not support generated titles or recaps.
+- The agent runtime is Pi 1.9.0 (was 1.5.2). Runtime archives are rebuilt for the release.
 - Before archiving a conversation with many completed workers, the check for retained work can finish sooner without skipping those workers.
 - A finished reply defaults to Running while the agent is waiting on verified background work that will wake it when it finishes. Without that wait, the normal default is Your turn; explicit choices and questions still take precedence.
 - In experimental multiplayer conversations, other participants' messages appear in left-aligned bubbles, distinct from your own messages.

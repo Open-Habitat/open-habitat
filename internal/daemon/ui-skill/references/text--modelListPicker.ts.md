@@ -19,6 +19,7 @@ const fi = {
   short: {
     "openai-codex": "ChatGPT",
     "claude-bridge": "Claude",
+    "google-ai-ultra": "Google AI Ultra",
     openai: "OpenAI",
     anthropic: "Anthropic",
     deepseek: "DeepSeek",
@@ -42,6 +43,7 @@ export const modelListPickerText = catalog(fi, {
   short: {
     "openai-codex": "ChatGPT",
     "claude-bridge": "Claude",
+    "google-ai-ultra": "Google AI Ultra",
     openai: "OpenAI",
     anthropic: "Anthropic",
     deepseek: "DeepSeek",

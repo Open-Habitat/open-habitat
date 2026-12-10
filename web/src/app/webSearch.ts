@@ -166,6 +166,7 @@ export async function deleteSiteSearchKey(csrf: string) {
 const providerModels: Record<string, string> = {
   "openai-codex": "ChatGPT",
   "claude-bridge": "Claude",
+  "google-ai-ultra": "Google AI Ultra",
   openai: "OpenAI",
   anthropic: "Anthropic",
   deepseek: "DeepSeek",

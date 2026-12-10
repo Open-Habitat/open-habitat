@@ -20,7 +20,8 @@ export type AIProvider =
   | "openai"
   | "anthropic"
   | "deepseek"
-  | "google";
+  | "google"
+  | "google-ai-ultra";
 const providers: AIProvider[] = [
   "claude-bridge",
   "openai-codex",
@@ -28,6 +29,7 @@ const providers: AIProvider[] = [
   "anthropic",
   "deepseek",
   "google",
+  "google-ai-ultra",
 ];
 export const aiProvider = (value: unknown): AIProvider | undefined =>
   providers.includes(value as AIProvider) ? (value as AIProvider) : undefined;

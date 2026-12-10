@@ -802,6 +802,68 @@ test.describe("credential settings", () => {
     ).toBeVisible();
   });
 
+  test("@account-settings Google AI Ultra plan sign-in through Pi brings the Gemini models", async ({
+    page,
+  }) => {
+    await login(page);
+    await settings(page);
+    const row = page.getByTestId("google-sign-in");
+    await expect(row).toBeVisible();
+    await expect(page.getByTestId("google-login-state")).toHaveAttribute(
+      "data-state",
+      "missing",
+    );
+    await page
+      .getByRole("button")
+      .and(page.getByTestId("google-sign-in-start"))
+      .click();
+    const link = page
+      .getByRole("link")
+      .and(page.getByTestId("google-sign-in-link"));
+    await expect(link).toHaveAttribute(
+      "href",
+      /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/,
+    );
+    // Google's synthetic stand-in accepts `synthetic.<nonce>`: the browser
+    // would have been sent to the loopback address Pi listens on.
+    const auth = new URL((await link.getAttribute("href")) ?? "");
+    const redirect = auth.searchParams.get("redirect_uri") ?? "";
+    const nonce = auth.searchParams.get("nonce") ?? "";
+    const state = auth.searchParams.get("state") ?? "";
+    const input = page.getByTestId("google-address-input");
+    // An address that is not Google's redirect to this server cannot be sent.
+    await input.fill("https://evil.invalid/oauth2callback?code=synthetic.x");
+    await expect(page.getByTestId("google-address-confirm")).toBeDisabled();
+    await input.fill(
+      `${redirect}?code=synthetic.${nonce}&state=${state}&scope=openid`,
+    );
+    await page
+      .getByRole("button")
+      .and(page.getByTestId("google-address-confirm"))
+      .click();
+    await expect(page.getByTestId("google-login-state")).toHaveAttribute(
+      "data-state",
+      "completed",
+    );
+    await expect(input).toHaveCount(0);
+    // Pi's own store holds the sign-in; the host never returns it.
+    const read = await (
+      await page.request.get("/api/v1/pi/google-login")
+    ).text();
+    expect(read).not.toContain("synthetic-access");
+    expect(read).not.toContain("synthetic-refresh");
+    await openDefaultModel(page);
+    await expect(page.getByTestId("segment-google-ai-ultra")).toBeVisible();
+    await page.getByTestId("segment-google-ai-ultra").click();
+    for (const id of [
+      "gemini-4-hydrogen",
+      "gemini-4-neon",
+      "gemini-4-carbon",
+      "gemini-3.5-flash-lite",
+    ])
+      await expect(page.getByTestId(`model-${id}`)).toBeVisible();
+  });
+
   test("@account-settings Anthropic and DeepSeek keys are separate native credentials with their own models", async ({
     page,
   }) => {

@@ -49,6 +49,7 @@ import {
 } from "../app/CodeHostSettings";
 import { Devices } from "../app/Devices";
 import { GitIdentity } from "../app/GitIdentity";
+import { GoogleSignIn } from "../app/GoogleSignIn";
 import { IntegrationsSettings } from "../app/IntegrationsSettings";
 import type { ProviderId } from "../app/integrations";
 import { LanguageSettings } from "../app/LanguageSettings";
@@ -1178,6 +1179,14 @@ export function AccountSettings({
                   announceSignedIn("claude-bridge");
                 }}
                 refused={aiRefused.includes("claude-bridge")}
+              />
+              <GoogleSignIn
+                csrf={csrf}
+                onSignedIn={() => {
+                  refreshModels();
+                  announceSignedIn("google-ai-ultra");
+                }}
+                refused={aiRefused.includes("google-ai-ultra")}
               />
             </Surface>
             {/* A provider's first key makes its model Pi's default: the

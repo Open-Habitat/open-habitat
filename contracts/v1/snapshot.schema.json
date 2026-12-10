@@ -163,7 +163,8 @@
                   "openai",
                   "anthropic",
                   "deepseek",
-                  "google"
+                  "google",
+                  "google-ai-ultra"
                 ]
               },
               "since": {

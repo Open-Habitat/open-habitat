@@ -92,6 +92,14 @@ func parseAgentLoginRequest(args []string, stdin io.Reader) (conversationRequest
 		req.method, req.path, needsInput, allowedFields = "PUT", daemon.AgentClaudeLoginPath, true, " attempt_id code "
 	case "claude-login delete":
 		req.method, req.path, needsInput, allowedFields = "DELETE", daemon.AgentClaudeLoginPath, true, " attempt_id "
+	case "google-login create":
+		req.method, req.path = "POST", daemon.AgentGoogleLoginPath
+	case "google-login show":
+		req.method, req.path = "GET", daemon.AgentGoogleLoginPath
+	case "google-login update":
+		req.method, req.path, needsInput, allowedFields = "PUT", daemon.AgentGoogleLoginPath, true, " attempt_id callback_url "
+	case "google-login delete":
+		req.method, req.path, needsInput, allowedFields = "DELETE", daemon.AgentGoogleLoginPath, true, " attempt_id "
 	case "question answer":
 		req.method, needsInput, allowedFields, action = "POST", true, " request_id value ", "answer"
 	case "question cancel":
@@ -199,6 +207,9 @@ func parseAgentLoginRequest(args []string, stdin io.Reader) (conversationRequest
 		}
 	}
 	if key == "claude-login update" && fields["code"] == nil {
+		return invalid()
+	}
+	if key == "google-login update" && fields["callback_url"] == nil {
 		return invalid()
 	}
 	if action != "" {

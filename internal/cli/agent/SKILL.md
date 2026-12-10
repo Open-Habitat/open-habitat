@@ -490,6 +490,13 @@ sensitive too and goes in through `--input-file`.
 - `claude-login` is the Claude subscription: give the person the URL and
   submit the one-time code they return, once, with `update` and JSON
   `attempt_id`, `code`. Claude's own store keeps the credential.
+- `google-login` is the Google AI Ultra plan sign-in through Pi: give the
+  person the URL. Google then sends their browser to an address starting
+  `http://127.0.0.1:` that fails to load; they copy that address from the
+  address bar, and you submit it once with `update` and JSON `attempt_id`,
+  `callback_url`. It carries a one-time code, so it goes in through
+  `--input-file`. Pi's own store keeps the credential; Google ends the
+  sign-in after 7 days.
 
 Each has `delete` to cancel an attempt, which is neither a logout nor a
 revocation at the provider. `failed` and `unavailable` exit nonzero with a

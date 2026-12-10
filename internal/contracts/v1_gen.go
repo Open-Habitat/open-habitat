@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "689ed498185cdfc6f84a438df5a5ca737cf8c9a4d675484aef8aa54d75e0eb6d"
+const V1SchemaFingerprint = "e6b64a468ccf2e02c5c23cd2795a3cc601f1244e6944c6a2ea6b463dccceac4b"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -64,6 +64,8 @@ var V1SchemaFiles = []string{
 	"gitlab-connection.schema.json",
 	"gitlab-repos.schema.json",
 	"gitlab-tokens.schema.json",
+	"google-login-code.schema.json",
+	"google-login.schema.json",
 	"history.schema.json",
 	"integration-account.schema.json",
 	"integration-change.schema.json",
@@ -195,6 +197,8 @@ type GitlabConnectionChange = json.RawMessage
 type GitlabConnection = json.RawMessage
 type GitlabRepos = json.RawMessage
 type GitlabTokens = json.RawMessage
+type GoogleLoginCode = json.RawMessage
+type GoogleLogin = json.RawMessage
 type History = json.RawMessage
 type IntegrationAccount = json.RawMessage
 type IntegrationChange = json.RawMessage

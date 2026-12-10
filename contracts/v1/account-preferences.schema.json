@@ -79,7 +79,7 @@
       "additionalProperties": false,
       "required": ["provider", "model", "thinking"],
       "properties": {
-        "provider": {"enum": ["openai-codex", "openai", "anthropic", "deepseek", "google", "claude-bridge"]},
+        "provider": {"enum": ["openai-codex", "openai", "anthropic", "deepseek", "google", "google-ai-ultra", "claude-bridge"]},
         "model": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$"},
         "thinking": {"enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"]}
       }

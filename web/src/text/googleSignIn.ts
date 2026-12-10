@@ -1,0 +1,88 @@
+import { catalog } from "../i18n";
+
+// The Google AI Ultra plan sign-in: its Settings › Tekoäly row
+// (app/GoogleSignIn.tsx). Google sends the person's browser to an address on
+// the server's own loopback, which cannot load there; the person copies that
+// address from the browser's address bar and pastes it here.
+const fi = {
+  label: "Google AI Ultra -kirjautuminen",
+  subscription: "Google AI Ultra -tilaus",
+  signedOut:
+    "Kirjaudu Google AI Ultra -tilauksella, niin Gemini-mallit tulevat mallivalitsimeen. Kirjautuminen tallentuu vain omalle käyttäjällesi tällä palvelimella.",
+  signedInModels: (models: string) =>
+    `Kirjautunut. ${models ? `${models} ` : ""}Google päättää kirjautumisen 7 päivän kuluttua; silloin kirjaudutaan uudelleen.`,
+  terms:
+    "Tilauksen pyynnöissä Google voi kirjata ja tarkastaa kehotteet ja vastaukset (Googlen Unpaid Services -ehdot).",
+  pending: "Google-kirjautuminen kesken.",
+  unavailableLong:
+    "Google-kirjautuminen ei ole käytettävissä. Tarkista palvelimen runtime ja oman ~/.pi-hakemiston oikeudet.",
+  refusedRow:
+    "Google hylkäsi tallennetun kirjautumisen, eikä palvelin voi uusia sitä itse. Kirjaudu uudelleen.",
+  refused: "Hylätty",
+  signedIn: "Kirjautunut",
+  notAvailable: "Ei käytettävissä",
+  signIn: "Kirjaudu Googlella",
+  signInAgain: "Kirjaudu uudelleen",
+  interrupt: "Keskeytä Google-kirjautuminen",
+  check: "Tarkista Google-kirjautuminen",
+  step1:
+    "1. Avaa Googlen sivu ja kirjaudu tilillä, jolla on AI Ultra -tilaus. Salasanaa ei syötetä tänne.",
+  open: "Avaa Google-kirjautuminen (uusi välilehti)",
+  step2:
+    "2. Kirjautumisen jälkeen selain yrittää avata osoitteen, joka alkaa http://127.0.0.1, ja näyttää virhesivun. Se on odotettu. Kopioi koko osoite selaimen osoiteriviltä ja liitä se tähän.",
+  confirm: "Vahvista osoite",
+  waitingLong:
+    "Odotetaan Googlen vahvistusta. Osoitetta ei lähetetä uudelleen.",
+  // The sign-in window over a conversation.
+  preparing: "Valmistellaan kirjautumista",
+  windowStep1: "Kirjaudu Googlen sivulla",
+  windowStep2: "Liitä selaimen osoiterivin osoite",
+  addressHelp:
+    "Kirjautumisen jälkeen selain yrittää avata osoitteen, joka alkaa http://127.0.0.1, ja näyttää virhesivun. Se on odotettu: kopioi koko osoite osoiteriviltä.",
+  windowWait: "Odota vahvistusta",
+  waiting: "Odotetaan Googlen vahvistusta",
+  cancel: "Peruuta",
+  checkFailed:
+    "Google-yhteyden tarkistus epäonnistui. Tarkistetaan tila uudelleen; osoitetta ei toisteta.",
+};
+
+export const googleSignInText = catalog(fi, {
+  label: "Google AI Ultra sign-in",
+  subscription: "Google AI Ultra plan",
+  signedOut:
+    "Sign in with a Google AI Ultra plan to bring the Gemini models into the model picker. The sign-in is saved only for your own user on this server.",
+  signedInModels: (models) =>
+    `Signed in. ${models ? `${models} ` : ""}Google ends the sign-in after 7 days; sign in again then.`,
+  terms:
+    "Requests on the plan follow Google's Unpaid Services terms: Google may log and review prompts and responses.",
+  pending: "Google sign-in under way.",
+  unavailableLong:
+    "Google sign-in is not available. Check the server's runtime and the permissions of your own ~/.pi directory.",
+  refusedRow:
+    "Google refused the stored sign-in, and the server cannot renew it by itself. Sign in again.",
+  refused: "Refused",
+  signedIn: "Signed in",
+  notAvailable: "Not available",
+  signIn: "Sign in with Google",
+  signInAgain: "Sign in again",
+  interrupt: "Stop the Google sign-in",
+  check: "Check the Google sign-in",
+  step1:
+    "1. Open Google's page and sign in with the account that has the AI Ultra plan. No password is entered here.",
+  open: "Open the Google sign-in (new tab)",
+  step2:
+    "2. After signing in, the browser tries to open an address starting with http://127.0.0.1 and shows an error page. That is expected. Copy the whole address from the browser's address bar and paste it here.",
+  confirm: "Confirm the address",
+  waitingLong:
+    "Waiting for Google's confirmation. The address is not sent again.",
+  preparing: "Preparing the sign-in",
+  windowStep1: "Sign in on Google's page",
+  windowStep2: "Paste the address from the browser's address bar",
+  addressHelp:
+    "After signing in, the browser tries to open an address starting with http://127.0.0.1 and shows an error page. That is expected: copy the whole address from the address bar.",
+  windowWait: "Wait for confirmation",
+  waiting: "Waiting for Google's confirmation",
+  cancel: "Cancel",
+  checkFailed:
+    "Checking the Google connection failed. The state is checked again; the address is not repeated.",
+});

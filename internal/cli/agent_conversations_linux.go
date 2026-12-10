@@ -211,7 +211,7 @@ func parseConversationRequest(args []string) (conversationRequest, error) {
 			}
 		}
 		if p, ok := values["--provider"]; ok && !conversationProvider(p) {
-			return req, usage(fmt.Sprintf("invalid --provider %q; expected openai-codex, openai, anthropic, deepseek, google or claude-bridge", p))
+			return req, usage(fmt.Sprintf("invalid --provider %q; expected openai-codex, openai, anthropic, deepseek, google, google-ai-ultra or claude-bridge", p))
 		}
 		if model, ok := values["--model"]; ok && (!utf8.ValidString(model) || len(model) > 160 || strings.ContainsAny(model, "\x00\r\n")) {
 			return req, usage(fmt.Sprintf("invalid --model %q; expected native catalog ID up to 160 UTF-8 bytes", model))

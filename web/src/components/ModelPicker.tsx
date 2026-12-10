@@ -17,10 +17,11 @@ export type PiProvider =
   | "anthropic"
   | "deepseek"
   | "google"
+  | "google-ai-ultra"
   | "claude-bridge";
 /** Strips a `provider/` prefix from a qualified model id. */
 export const providerPrefix =
-  /^(openai-codex|openai|anthropic|deepseek|google|claude-bridge)\//;
+  /^(openai-codex|openai|anthropic|deepseek|google|google-ai-ultra|claude-bridge)\//;
 export type ModelChoice = {
   provider?: PiProvider;
   id: string;

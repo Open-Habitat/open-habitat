@@ -17,6 +17,7 @@ const txt = liveText(modelsText);
 const marks: Record<PiProvider, [string, 1 | 2 | 3]> = {
   "openai-codex": ["Ch", 1],
   "claude-bridge": ["Cl", 2],
+  "google-ai-ultra": ["Gu", 3],
   openai: ["OA", 1],
   anthropic: ["An", 2],
   deepseek: ["DS", 3],

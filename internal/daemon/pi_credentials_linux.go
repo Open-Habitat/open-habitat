@@ -48,7 +48,7 @@ func piKeyProvider(provider string) bool {
 
 // Providers a conversation or the default model may name.
 func piConversationProvider(provider string) bool {
-	return provider == "openai-codex" || provider == "claude-bridge" || piKeyProvider(provider)
+	return provider == "openai-codex" || provider == "google-ai-ultra" || provider == "claude-bridge" || piKeyProvider(provider)
 }
 
 type piKeyState struct {

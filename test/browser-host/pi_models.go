@@ -13,12 +13,14 @@ import (
 
 // piModelsFixture is deliberately synthetic: the browser host runs fake Pi,
 // while the daemon's disposable native-home test exercises the real SDK.
-// Pi's own ids for these providers, including Pi 1.5.2's native default after
+// Pi's own ids for these providers, including Pi's native default after
 // a first key (claude-opus-5-5, deepseek-v4-pro, gemini-4-argon).
 var fixtureKeyModels = map[string][][3]string{
 	"anthropic": {{"claude-opus-5-5", "Claude Opus 5.5", ""}, {"claude-sonnet-5-5", "Claude Sonnet 5.5", ""}, {"claude-opus-4-8", "Claude Opus 4.8", "older"}},
 	"deepseek":  {{"deepseek-v4-pro", "DeepSeek V4 Pro", ""}, {"deepseek-flash", "DeepSeek V4.1 Flash", ""}},
 	"google":    {{"gemini-4-argon", "Gemini 4 Argon", ""}},
+	// The Google AI Ultra plan sign-in (Pi 1.9.0), present when Pi stored it.
+	"google-ai-ultra": {{"gemini-4-hydrogen", "Gemini 4 Hydrogen", ""}, {"gemini-4-neon", "Gemini 4 Neon", ""}, {"gemini-4-carbon", "Gemini 4 Carbon", ""}, {"gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite", ""}},
 }
 
 func keyModel(provider, id string) bool {
@@ -123,7 +125,7 @@ func piModelsFixture(home string, trusted func(*http.Request) bool) http.Handler
 				models = append(models, map[string]any{"provider": "openai", "id": m["id"], "name": m["name"], "thinking_levels": m["thinking_levels"], "older": m["older"] == true, "context_window": 400000, "compaction_reserve_tokens": 16384})
 			}
 		}
-		for _, provider := range []string{"anthropic", "deepseek", "google"} {
+		for _, provider := range []string{"anthropic", "deepseek", "google", "google-ai-ultra"} {
 			if credentials[provider] != nil {
 				for _, m := range fixtureKeyModels[provider] {
 					models = append(models, map[string]any{"provider": provider, "id": m[0], "name": m[1], "thinking_levels": []string{"off", "high"}, "older": m[2] == "older", "context_window": 1000000, "compaction_reserve_tokens": 16384})

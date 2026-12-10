@@ -408,7 +408,7 @@ func TestAgentSpeechKeyIsTheBrowsers(t *testing.T) {
 	home := t.TempDir()
 	soniox := newRegionalSoniox(t, map[string]string{ownSpeechKey: "eu"})
 	s := soniox.speech(home)
-	routes := agentIntegrationRoutes(transport.Config{Home: home}, &PiDevice{Home: home}, nil, nil, s, nil)
+	routes := agentIntegrationRoutes(transport.Config{Home: home}, &PiDevice{Home: home}, nil, nil, nil, s, nil)
 	agent, ok := routes[AgentSpeechKeyPath]
 	if !ok || routes[AgentRecapSettingsPath] == nil {
 		t.Fatal("settings routes missing")

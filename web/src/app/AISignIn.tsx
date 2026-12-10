@@ -32,6 +32,7 @@ import {
 } from "./aiSignIn";
 import { ClaudeSignIn } from "./ClaudeSignIn";
 import { NotAdmitted, send } from "./conversations";
+import { GoogleSignIn } from "./GoogleSignIn";
 import { PiCredentials } from "./PiCredentials";
 import { usePiModels } from "./PiModels";
 import { type Attempt, piAttempt } from "./pi";
@@ -336,6 +337,12 @@ function SignInWindow({
               </div>
               {provider === "claude-bridge" ? (
                 <ClaudeSignIn
+                  csrf={csrf}
+                  window={{ onCancel: onClose }}
+                  onSignedIn={finish}
+                />
+              ) : provider === "google-ai-ultra" ? (
+                <GoogleSignIn
                   csrf={csrf}
                   window={{ onCancel: onClose }}
                   onSignedIn={finish}

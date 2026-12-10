@@ -48,6 +48,10 @@ var helpSpecs = []helpSpec{
 	{"agent claude-login show", "Read own-UID Claude attempt or native subscription presence", "agent claude-login show --json", nil},
 	{"agent claude-login update", "Submit one-time Claude code through protected JSON: attempt_id, code", "agent claude-login update --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent claude-login delete", "Cancel own-UID Claude attempt through protected JSON: attempt_id; not logout", "agent claude-login delete --input-file - --json", []string{"--input-file", "--dry-run"}},
+	{"agent google-login create", "Start native Google AI Ultra plan sign-in; give the browser URL to the person", "agent google-login create --json", []string{"--dry-run"}},
+	{"agent google-login show", "Read own-UID Google attempt or native plan sign-in presence", "agent google-login show --json", nil},
+	{"agent google-login update", "Submit the address Google redirected the person's browser to through protected JSON: attempt_id, callback_url", "agent google-login update --input-file - --json", []string{"--input-file", "--dry-run"}},
+	{"agent google-login delete", "Cancel own-UID Google attempt through protected JSON: attempt_id; not sign-out", "agent google-login delete --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent integration-account create", "Connect a password account using protected integration-account JSON, excluding action", "agent integration-account create --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent integration-account update", "Change a password using protected JSON: provider, address, password", "agent integration-account update --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent integration-account delete", "Remove native account using protected JSON: provider, address, for Microsoft tenant_id when the address is connected in several organisations, delete_directories (Trash when true)", "agent integration-account delete --input-file - --json", []string{"--input-file", "--dry-run"}},
@@ -530,7 +534,7 @@ func helpFlag(name string) map[string]any {
 		v["default"] = false
 	case "--provider":
 		v["description"] = "Required model provider from model list"
-		v["possible_values"] = []string{"openai-codex", "openai", "anthropic", "deepseek", "google", "claude-bridge"}
+		v["possible_values"] = []string{"openai-codex", "openai", "anthropic", "deepseek", "google", "google-ai-ultra", "claude-bridge"}
 	case "--model":
 		v["description"] = "Required native model ID from model list; repeat the current provider/model to change only thinking"
 	case "--thinking":

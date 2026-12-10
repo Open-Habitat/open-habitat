@@ -101,7 +101,18 @@ func (a *Auth) speechRoute(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Auth) claudeLogin(w http.ResponseWriter, r *http.Request) {
-	if (r.Method != "GET" && r.Method != "POST" && r.Method != "PUT" && r.Method != "DELETE") || !a.exact(r, "/api/v1/pi/claude-login") {
+	a.piLogin(w, r, "/api/v1/pi/claude-login")
+}
+
+// googleLoginPath is the Google AI Ultra plan sign-in, relayed like Claude's.
+const googleLoginPath = "/api/v1/pi/google-login"
+
+func (a *Auth) googleLogin(w http.ResponseWriter, r *http.Request) {
+	a.piLogin(w, r, googleLoginPath)
+}
+
+func (a *Auth) piLogin(w http.ResponseWriter, r *http.Request, path string) {
+	if (r.Method != "GET" && r.Method != "POST" && r.Method != "PUT" && r.Method != "DELETE") || !a.exact(r, path) {
 		safe(w, 400, "invalid_request")
 		return
 	}

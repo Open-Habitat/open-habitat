@@ -79,6 +79,8 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	mux.Handle(RecapSettingsPath, RecapSettingsHandler(cfg, server.TrustedPeer, pi))
 	claude := &claudeLogin{device: pi, onSignedIn: func() { signedIn() }}
 	mux.Handle("/api/v1/pi/claude-login", claude.handler(cfg, server.TrustedPeer))
+	google := &googleLogin{device: pi, onSignedIn: func() { signedIn() }}
+	mux.Handle(googleLoginPath, google.handler(cfg, server.TrustedPeer))
 	githubOrgs := newGitHubOrgs(func(ctx context.Context, args ...string) ([]byte, error) { return runRepoGH(ctx, cfg.Home, args...) })
 	var githubHost *nativegh.CodeHost
 	if cfg.Provider == subject.ProviderLocal {
@@ -213,7 +215,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 		served := 2
 		results := make(chan error, 3)
 		go func() {
-			results <- listenerRefusal(RefusalAgentListener, RefusalAgentServeEnded, transport.ServeAgent(child, agent.Listener, cfg, refuseParticipantHeader(agentHandlerWithLogins(cfg, controller, agent.Version, agent.Commit, pi, catalog, claude, speech, clones))))
+			results <- listenerRefusal(RefusalAgentListener, RefusalAgentServeEnded, transport.ServeAgent(child, agent.Listener, cfg, refuseParticipantHeader(agentHandlerWithLogins(cfg, controller, agent.Version, agent.Commit, pi, catalog, claude, google, speech, clones))))
 		}()
 		go func() {
 			results <- listenerRefusal(RefusalDaemonListener, RefusalDaemonServeEnded, server.ServeMux(child, listener, outer))

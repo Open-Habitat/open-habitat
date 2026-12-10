@@ -35,6 +35,17 @@ const fi = {
       done: "ChatGPT-tilaus kirjautunut.",
       bell: "ChatGPT poikki",
     },
+    "google-ai-ultra": {
+      title: "Google-kirjautuminen on vanhentunut",
+      cause:
+        "Google ei enää hyväksy AI Ultra -tilauksesi kirjautumista (Google päättää sen 7 päivän kuluttua), eikä palvelin voi uusia sitä itse.",
+      short:
+        "Gemini-tilauksen keskustelut eivät vastaa ennen uutta kirjautumista.",
+      fix: "Kirjaudu uudelleen",
+      heading: "Kirjaudu Googlella",
+      done: "Google AI Ultra -tilaus kirjautunut.",
+      bell: "Google poikki",
+    },
     openai: {
       title: "OpenAI hylkäsi API-avaimesi",
       cause:
@@ -115,6 +126,16 @@ export const aiSignInText = catalog(fi, {
       heading: "Sign in to ChatGPT",
       done: "ChatGPT subscription signed in.",
       bell: "ChatGPT down",
+    },
+    "google-ai-ultra": {
+      title: "The Google sign-in has expired",
+      cause:
+        "Google no longer accepts your AI Ultra plan's sign-in (Google ends it after 7 days), and the server cannot renew it by itself.",
+      short: "Gemini plan conversations do not answer until you sign in again.",
+      fix: "Sign in again",
+      heading: "Sign in with Google",
+      done: "Google AI Ultra plan signed in.",
+      bell: "Google down",
     },
     openai: {
       title: "OpenAI refused your API key",

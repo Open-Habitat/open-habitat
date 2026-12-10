@@ -167,6 +167,7 @@ checks = {
     "compaction-result.json": "compaction.schema.json",
     "title-failure.json": "command.schema.json",
     "claude-login.json": "claude-login.schema.json",
+    "google-login.json": "google-login.schema.json",
     "pi-status.json": "pi-status.schema.json",
     "pi-attempt.json": "pi-attempt.schema.json",
     "agent-pi-attempt.json": "pi-attempt.schema.json",
@@ -847,6 +848,10 @@ must_reject("pi-startup-choice.schema.json", {"model":"example","thinking":"unli
 
 must_reject("claude-login.schema.json", {"schema_version":1,"state":"code","attempt_id":"20261016T120000.000000001","verification_uri":"https://evil.invalid/"})
 must_reject("claude-login-code.schema.json", {"attempt_id":"20261016T120000.000000001","code":"line1\nline2"})
+must_reject("google-login.schema.json", {"schema_version":1,"state":"code","attempt_id":"20261210T120000.000000001","verification_uri":"https://accounts.google.com.evil.invalid/o/oauth2/v2/auth?x=1"})
+must_reject("google-login.schema.json", {"schema_version":1,"state":"pending","verification_uri":"https://accounts.google.com/o/oauth2/v2/auth?x=1"})
+must_reject("google-login-code.schema.json", {"attempt_id":"20261210T120000.000000001","callback_url":"http://127.0.0.1:41000/oauth2callback?code=abc&state=def\nx"})
+must_reject("google-login-code.schema.json", {"attempt_id":"20261210T120000.000000001","callback_url":"http://evil.invalid:41000/oauth2callback?code=abcdefgh&state=def"})
 
 # Integrations: a synced directory is home-relative under ~/cloud, a pasted
 # redirect is only a loopback address, and a password cannot carry a newline
@@ -960,6 +965,9 @@ for key in (sk, "AQ.x", "$GEMINI_API_KEY", "!printf test"):
     must_reject(credential_update, {"provider": "google", "key": key})
 for provider in ("openai", "anthropic", "deepseek"):
     must_accept(credential_update, {"provider": provider, "key": sk})
+
+# The address Google redirects the browser to carries the one-time authorization code.
+must_accept("google-login-code.schema.json", {"attempt_id": "20261210T120000.000000001", "callback_url": "http://127.0.0.1:41000/oauth2callback?state=abcdefgh&code=4%2F0AbC-d_e&scope=openid+email"})
 
 # Every provider of the integrations catalog can be a step at once, as the
 # gateway stores it; a narrower schema would make every reply unreadable.

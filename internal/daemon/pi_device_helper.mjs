@@ -54,12 +54,17 @@ try {
     const credentials = await runtime.listCredentials({ signal: abort.signal });
     if (credentials.some(c => ['openai', 'anthropic', 'deepseek', 'google'].includes(c.providerId) && c.type === 'api_key')) {
       send({type:'status', state:'usable'});
-    } else if (!credentials.some(c => c.providerId === 'openai-codex' && c.type === 'oauth')) {
-      send({type: 'status', state: 'missing'});
     } else {
-      // checkAuth only checks the stored type; getAuth resolves/refreshes expiry.
-      const resolved = await runtime.getAuth('openai-codex', {signal: abort.signal});
-      send({type: 'status', state: typeof resolved?.auth?.apiKey === 'string' && resolved.auth.apiKey.length > 0 ? 'usable' : 'unknown'});
+      // A subscription sign-in counts when Pi can still use it. checkAuth only
+      // checks the stored type; getAuth resolves/refreshes expiry.
+      const stored = ['openai-codex', 'google-ai-ultra'].filter(id => credentials.some(c => c.providerId === id && c.type === 'oauth'));
+      let usable = false;
+      for (const id of stored) {
+        // One failing refresh leaves the other sign-in decisive; with only one it stays unknown.
+        const resolved = await runtime.getAuth(id, {signal: abort.signal}).catch(error => { if (stored.length === 1) throw error; reportStorage(error); });
+        if ((typeof resolved?.auth?.apiKey === 'string' && resolved.auth.apiKey.length > 0) || typeof resolved?.auth?.headers?.Authorization === 'string') usable = true;
+      }
+      send({type: 'status', state: !stored.length ? 'missing' : usable ? 'usable' : 'unknown'});
     }
   } else {
     await runtime.login('openai-codex', 'oauth', {

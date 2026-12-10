@@ -624,14 +624,16 @@
     ],
     "fixtures": [
       "examples/pi-status.json",
-      "examples/claude-login.json"
+      "examples/claude-login.json",
+      "examples/google-login.json"
     ],
     "given": [
       "browser session is broker-mapped to synthetic UID A and Pi OAuth is absent or unavailable"
     ],
     "when": [
       "browser checks onboarding once on initial load and direct snapshot/history/block URLs are requested after native status changes",
-      "the browser starts native Claude subscription login, opens its authorization URL and submits the returned code once"
+      "the browser starts native Claude subscription login, opens its authorization URL and submits the returned code once",
+      "the browser starts native Pi Google AI Ultra plan login, opens its authorization URL and submits the address Google redirects to once"
     ],
     "then": [
       "daemon verifies peer and mapped identity on every native read without querying Pi",

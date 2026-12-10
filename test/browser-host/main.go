@@ -607,6 +607,10 @@ esac
 		// Exercise native Claude availability through the same handler as the daemon.
 		// This synthetic host intentionally has no installed Claude runtime.
 		mux.Handle("/api/v1/pi/claude-login", daemon.ClaudeLoginHandler(cfg, trusted, credentialDevice))
+		// The real Google plan sign-in through the pinned Pi, against a synthetic
+		// Google token endpoint: no real sign-in happens.
+		googleStub, _ := filepath.Abs(filepath.Join(os.Args[1], "../..", "internal/daemon/pi-device-test/google-fetch-stub.mjs"))
+		mux.Handle("/api/v1/pi/google-login", daemon.GoogleLoginHandlerWithFixture(cfg, trusted, credentialDevice, googleStub))
 
 		attempt := &atomic.Value{}
 		current := &atomic.Value{}

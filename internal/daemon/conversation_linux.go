@@ -2029,6 +2029,8 @@ func modelUnsupported(text string) bool {
 // Match authentication failures, not arbitrary provider errors. Claude's
 // bridge words an expired subscription "Failed to authenticate: OAuth session
 // expired and could not be refreshed" (recorded with Pi 1.3.0, bridge 0.9.3).
+// Pi words a Google AI Ultra plan sign-in that Google ended "Your Google AI
+// Ultra plan sign-in is no longer valid. Run /login to sign in again."
 func modelAuthFailure(text string) bool {
 	// The Gemini SDK can pass the raw Google error envelope. Classify its
 	// status and reason, not digits in a retry delay or other details.
@@ -2058,5 +2060,5 @@ func modelAuthFailure(text string) bool {
 		}
 	}
 	lower := strings.ToLower(text)
-	return strings.Contains(lower, "401") || strings.Contains(lower, "403") || strings.Contains(lower, "unauthorized") || strings.Contains(lower, "authentication failed") || strings.Contains(lower, "failed to authenticate") || strings.Contains(lower, "invalid api key") || strings.Contains(lower, "invalid_api_key")
+	return strings.Contains(lower, "401") || strings.Contains(lower, "403") || strings.Contains(lower, "unauthorized") || strings.Contains(lower, "authentication failed") || strings.Contains(lower, "failed to authenticate") || strings.Contains(lower, "sign-in is no longer valid") || strings.Contains(lower, "invalid api key") || strings.Contains(lower, "invalid_api_key")
 }

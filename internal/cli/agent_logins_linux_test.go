@@ -19,6 +19,8 @@ func TestAgentLoginProtectedInputs(t *testing.T) {
 		{"integration-login update --input-file -", `{"attempt_id":"` + id + `","folders":["drive"]}`, "PUT", "folders"},
 		{"integration-login delete --input-file -", `{"attempt_id":"` + id + `"}`, "DELETE", "cancel"},
 		{"claude-login update --input-file -", `{"attempt_id":"` + id + `","code":"secret-code"}`, "PUT", ""},
+		{"google-login update --input-file -", `{"attempt_id":"` + id + `","callback_url":"http://127.0.0.1:41000/oauth2callback?code=secret-code"}`, "PUT", ""},
+		{"google-login delete --input-file -", `{"attempt_id":"` + id + `"}`, "DELETE", ""},
 		{"question answer --conversation pi:00000000-0000-4000-8000-000000000001 --input-file -", `{"request_id":"q1","value":false}`, "POST", "answer"},
 		{"question cancel --conversation pi:00000000-0000-4000-8000-000000000001 --input-file -", `{"request_id":"q1"}`, "POST", "cancel"},
 	} {
@@ -34,6 +36,8 @@ func TestAgentLoginProtectedInputs(t *testing.T) {
 	}
 	for _, tc := range []struct{ args, body string }{
 		{"claude-login update --code SENTINEL", ``},
+		{"google-login update --callback-url SENTINEL", ``},
+		{"google-login update --input-file -", `{"attempt_id":"` + id + `","code":"SENTINEL"}`},
 		{"claude-login update --input-file -", `{"attempt_id":"` + id + `","code":"SENTINEL","uid":0}`},
 		{"integration-login update --input-file -", `{"attempt_id":"` + id + `","redirect_url":"SENTINEL","folders":["a"]}`},
 		{"integration-login create --input-file -", `{"provider":"google","provider":"SENTINEL"}`},
@@ -48,12 +52,12 @@ func TestAgentLoginProtectedInputs(t *testing.T) {
 			t.Fatalf("%s: %v", tc.args, err)
 		}
 	}
-	for _, noun := range []string{"question", "integration-login", "pi-login", "claude-login"} {
+	for _, noun := range []string{"question", "integration-login", "pi-login", "claude-login", "google-login"} {
 		if !protectedAgentArgs([]string{"--json", "agent", noun, "update", "--json=SENTINEL"}) {
 			t.Fatal("unprotected argv", noun)
 		}
 	}
-	for _, args := range []string{"claude-login create --dry-run", "integration-login create --input-file - --dry-run", "pi-login delete --attempt 00000000000000000000000000000001 --dry-run"} {
+	for _, args := range []string{"claude-login create --dry-run", "google-login create --dry-run", "integration-login create --input-file - --dry-run", "pi-login delete --attempt 00000000000000000000000000000001 --dry-run"} {
 		_, err := parseAgentLoginRequest(strings.Fields(args), panicReader{})
 		if e, ok := err.(*cliError); !ok || e.code != "dry_run_unsupported" {
 			t.Fatal(args, err)

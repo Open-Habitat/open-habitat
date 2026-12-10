@@ -73,7 +73,7 @@ var recapFields = []recapField{
 	{"firstAfterTurns", 1, 10, func(s *recapSettings) *int { return &s.FirstAfterTurns }},
 }
 
-var recapModelPattern = regexp.MustCompile(`^(openai-codex|openai|anthropic|deepseek|google|claude-bridge)/[^\s/]+$`)
+var recapModelPattern = regexp.MustCompile(`^(openai-codex|openai|anthropic|deepseek|google|google-ai-ultra|claude-bridge)/[^\s/]+$`)
 var modelWord = regexp.MustCompile(`[^a-z0-9]+`)
 
 // backgroundExcluded mirrors EXCLUDED_FAMILIES in background-model.mjs: a

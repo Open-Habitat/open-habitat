@@ -9,6 +9,7 @@ const fi = {
   routes: {
     "openai-codex": "ChatGPT-tilaus",
     "claude-bridge": "Claude-tilaus",
+    "google-ai-ultra": "Google AI Ultra -tilaus",
     openai: "OpenAI API",
     anthropic: "Anthropic API",
     deepseek: "DeepSeek API",
@@ -105,6 +106,7 @@ export const modelsText = catalog(fi, {
   routes: {
     "openai-codex": "ChatGPT subscription",
     "claude-bridge": "Claude subscription",
+    "google-ai-ultra": "Google AI Ultra plan",
     openai: "OpenAI API",
     anthropic: "Anthropic API",
     deepseek: "DeepSeek API",

@@ -39,6 +39,12 @@ try {
       if (!refreshed.errors?.has('openai-codex'))
         models.push(...(await runtime.getAvailable('openai-codex')).filter(m => m.provider === 'openai-codex' && m.input?.includes('text')));
     }
+    // The Google AI Ultra plan sign-in is an OAuth credential like ChatGPT's.
+    if (credentials.some(c => c.providerId === 'google-ai-ultra' && c.type === 'oauth')) {
+      const refreshed = await runtime.refresh({ allowNetwork: false, providers: ['google-ai-ultra'] });
+      if (!refreshed.errors?.has('google-ai-ultra'))
+        models.push(...(await runtime.getAvailable('google-ai-ultra')).filter(m => m.provider === 'google-ai-ultra' && m.input?.includes('text')));
+    }
     // Load only the declared bridge extension, not arbitrary user extensions or
     // unrelated credential resolvers. Pinned Pi's loader queues provider registrations.
     const bridge = new URL('../../../pi-claude-bridge/src/index.ts', pathToFileURL(entry));

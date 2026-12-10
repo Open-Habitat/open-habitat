@@ -244,6 +244,13 @@ export const settingsSections = [
         desc: "Kirjaudu Claude-tilauksella, niin sen mallit tulevat mallivalitsimeen.",
       },
       {
+        id: "google-ai",
+        group: "Tilaukset",
+        label: "Google AI Ultra -tilaus",
+        kw: ["gemini", "google", "ai ultra", "tilaus", "subscription"],
+        desc: "Kirjaudu Google AI Ultra -tilauksella, niin Gemini-mallit tulevat mallivalitsimeen.",
+      },
+      {
         id: "api-keys",
         group: "API-avaimet",
         label: "API-avaimet",

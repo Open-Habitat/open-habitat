@@ -35,6 +35,13 @@ export const modelRoutes: readonly ModelRoute[] = [
     settingsRow: "claude",
   },
   {
+    provider: "google-ai-ultra",
+    group: "subscription",
+    mark: "Gu",
+    tone: 3,
+    settingsRow: "google-ai",
+  },
+  {
     provider: "openai",
     group: "key",
     mark: "OA",

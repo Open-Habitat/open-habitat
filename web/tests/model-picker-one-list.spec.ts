@@ -229,6 +229,7 @@ test("@model-picker-one-list one list with nothing connected offers the ways to 
     [
       "openai-codex",
       "claude-bridge",
+      "google-ai-ultra",
       "openai",
       "anthropic",
       "deepseek",

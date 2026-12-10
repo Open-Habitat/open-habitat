@@ -78,6 +78,7 @@ export const mutationClasses = {
   "process.control": "confirmed",
   "pi.credentials": "confirmed",
   "pi.claude_login": "confirmed",
+  "pi.google_login": "confirmed",
   "integrations.account": "confirmed",
   "integrations.login": "confirmed",
   "integrations.github_disconnect": "confirmed",

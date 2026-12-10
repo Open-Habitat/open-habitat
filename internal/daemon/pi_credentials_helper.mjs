@@ -101,6 +101,7 @@ try {
   } else if (action !== 'read') throw Error('action');
   const list = await new ReadOnlyAuthStorage(path).list();
   const subscription = list.some(c => c.providerId === 'openai-codex' && c.type === 'oauth');
+  const googleUltra = list.some(c => c.providerId === 'google-ai-ultra' && c.type === 'oauth');
   const keys = {};
   for (const id of providers) {
     const key = readStoredCredential(id, path); // raw entry; never resolve !commands or environment references
@@ -110,13 +111,13 @@ try {
     const settings = SettingsManager.create(process.env.HOME, join(process.env.HOME, '.pi/agent'), {projectTrusted:false});
     for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('settings'); }
     // A provider's first key becomes the default for new conversations. Removing
-    // the default's key falls back to the subscription, then to another key.
+    // the default's key falls back to a subscription, then to another key.
     // A seed becomes the default only for a person who has none yet, so it
     // never moves anyone's conversations onto the site's bill.
     const target = action === 'save' ? provider
       : action === 'seed' || action === 'site_seed' ? (settings.getDefaultProvider() ? null : provider)
       : settings.getDefaultProvider() !== provider ? null
-      : subscription ? 'openai-codex' : providers.find(id => keys[id].present) ?? null;
+      : subscription ? 'openai-codex' : googleUltra ? 'google-ai-ultra' : providers.find(id => keys[id].present) ?? null;
     if (target) {
       const runtime = await ModelRuntime.create({allowModelNetwork:false, refreshOnCreate:false, modelsPath:null});
       const models = runtime.getModels(target).filter(m => m.input?.includes('text'));

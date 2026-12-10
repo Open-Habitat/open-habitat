@@ -40,7 +40,7 @@ func personalSocket() (string, error) {
 	return "/run/open-habitat/users/" + u.Username + "/agent.sock", nil
 }
 func agentCommand(args []string) (any, error) {
-	if len(args) > 0 && strings.Contains(" question integration-login pi-login claude-login ", " "+args[0]+" ") {
+	if len(args) > 0 && strings.Contains(" question integration-login pi-login claude-login google-login ", " "+args[0]+" ") {
 		return agentLoginCommand(args)
 	}
 	if len(args) > 0 && strings.Contains(" history history-block receipt process attachment ", " "+args[0]+" ") {
@@ -296,7 +296,7 @@ func agentResponseError(method, path string, status int, code string) error {
 			return e
 		}
 	}
-	if (strings.HasPrefix(path, daemon.AgentHistoryPath) || path == daemon.AgentViewsPath || path == daemon.AgentViewRemovePath || path == daemon.AgentFileOffersPath || path == daemon.AgentFileOfferRemovePath || strings.HasPrefix(path, daemon.AgentAttachmentsPath) || path == daemon.AgentCredentialsPath || strings.HasPrefix(path, daemon.AgentCredentialsPath+"/") || path == daemon.AgentIntegrationsPath || path == daemon.AgentIntegrationAccountsPath || path == daemon.AgentIntegrationLoginPath || path == daemon.AgentGiteaPath || path == daemon.AgentGitLabPath || path == daemon.AgentSpeechKeyPath || path == daemon.AgentRecapSettingsPath || path == daemon.AgentExperimentalPath || path == daemon.AgentPiLoginPath || path == daemon.AgentClaudeLoginPath || strings.HasPrefix(path, daemon.AgentConversationsPath) || path == daemon.AgentWorkspaceOperationsPath || path == daemon.AgentClonesPath || strings.HasPrefix(path, daemon.AgentRepositoryPath) || strings.HasPrefix(path, daemon.AgentRepositoriesPath) || strings.HasPrefix(path, daemon.AgentCheckoutPath)) && status >= 400 && status < 500 && code != "" {
+	if (strings.HasPrefix(path, daemon.AgentHistoryPath) || path == daemon.AgentViewsPath || path == daemon.AgentViewRemovePath || path == daemon.AgentFileOffersPath || path == daemon.AgentFileOfferRemovePath || strings.HasPrefix(path, daemon.AgentAttachmentsPath) || path == daemon.AgentCredentialsPath || strings.HasPrefix(path, daemon.AgentCredentialsPath+"/") || path == daemon.AgentIntegrationsPath || path == daemon.AgentIntegrationAccountsPath || path == daemon.AgentIntegrationLoginPath || path == daemon.AgentGiteaPath || path == daemon.AgentGitLabPath || path == daemon.AgentSpeechKeyPath || path == daemon.AgentRecapSettingsPath || path == daemon.AgentExperimentalPath || path == daemon.AgentPiLoginPath || path == daemon.AgentClaudeLoginPath || path == daemon.AgentGoogleLoginPath || strings.HasPrefix(path, daemon.AgentConversationsPath) || path == daemon.AgentWorkspaceOperationsPath || path == daemon.AgentClonesPath || strings.HasPrefix(path, daemon.AgentRepositoryPath) || strings.HasPrefix(path, daemon.AgentRepositoriesPath) || strings.HasPrefix(path, daemon.AgentCheckoutPath)) && status >= 400 && status < 500 && code != "" {
 		return &cliError{code: code, message: "daemon refused personal operation; inspect input and native state; do not replay uncertain work", exit: 1}
 	}
 	if path == daemon.AgentBrowserStartPath && code == "browser_unavailable" {

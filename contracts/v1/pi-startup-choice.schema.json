@@ -34,6 +34,7 @@
         "anthropic",
         "deepseek",
         "google",
+        "google-ai-ultra",
         "claude-bridge"
       ]
     }

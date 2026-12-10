@@ -113,6 +113,7 @@ describe("one-list model picker", () => {
     expect(links).toEqual([
       "model-connect-openai-codex",
       "model-connect-claude-bridge",
+      "model-connect-google-ai-ultra",
       "model-connect-openai",
       "model-connect-anthropic",
       "model-connect-deepseek",

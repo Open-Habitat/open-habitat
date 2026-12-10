@@ -94,6 +94,7 @@
               "anthropic",
               "deepseek",
               "google",
+              "google-ai-ultra",
               "claude-bridge"
             ]
           }
@@ -148,6 +149,11 @@
           "maxLength": 160
         },
         "google": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "google-ai-ultra": {
           "type": "string",
           "minLength": 1,
           "maxLength": 160
