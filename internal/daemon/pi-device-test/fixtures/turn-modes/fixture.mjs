@@ -16,5 +16,12 @@ export default function (pi) {
       return { content: [{ type: 'text', text: `marked ${params.label}` }], details: {} };
     },
   });
+  pi.on('agent_before_settle', (event, ctx) => {
+    if (process.env.FIXTURE_SILENT_CONTINUATION !== '1' || event.outcome !== 'completed') return;
+    const last = ctx.sessionManager.getBranch().at(-1)?.message;
+    if (last?.role !== 'toolResult' || last.toolName !== 'no_reply' || last.isError) return;
+    pi.sendUserMessage('A continuation still needs a reply.', { deliverAs: 'followUp' });
+    return { continue: true };
+  });
   pi.registerCommand('ext-send', { description: 'send a user message as an extension', handler: async () => { pi.sendUserMessage('message from an extension'); } });
 }

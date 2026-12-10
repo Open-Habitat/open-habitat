@@ -1910,28 +1910,44 @@ describe("finished turns the person has not seen", () => {
     store.dispose();
   });
 
-  it("does not announce a silent settlement or let an older snapshot restore its reply attention", () => {
-    localStorage.clear();
-    const store = tab();
-    store.applySnapshot(observation());
-    store.applySnapshot(observation({ id: "old", minute: 11 }, 100));
-    expect(attention(store)).toBe("new");
-    store.routeEvent({
-      resource: { agent_id: agent },
-      kind: "turn.settled",
-      payload: { state: "no_reply", native_key: "human" },
-      cursor: "ev1:11111111-1111-4111-8111-111111111111:102",
-      server_instance_id: "11111111-1111-4111-8111-111111111111",
-      sequence: 102,
-      event_id: "evt-102",
-    } as never);
-    expect(attention(store)).not.toBe("new");
-    store.applySnapshot(observation({ id: "old", minute: 11 }, 101));
-    expect(attention(store)).not.toBe("new");
-    store.applySnapshot(observation({ id: "next", minute: 12 }, 103));
-    expect(attention(store)).toBe("new");
-    store.dispose();
-  });
+  it.each(["stream", "status"])(
+    "does not announce a silent settlement via %s or restore older reply attention",
+    (via) => {
+      localStorage.clear();
+      const store = tab();
+      store.applySnapshot(observation());
+      store.applySnapshot(observation({ id: "old", minute: 11 }, 100));
+      expect(attention(store)).toBe("new");
+      const cursor = "ev1:11111111-1111-4111-8111-111111111111:102";
+      if (via === "stream")
+        store.routeEvent({
+          resource: { agent_id: agent },
+          kind: "turn.settled",
+          payload: { state: "no_reply", native_key: "human" },
+          cursor,
+          server_instance_id: "11111111-1111-4111-8111-111111111111",
+          sequence: 102,
+          event_id: "evt-102",
+        } as never);
+      else
+        store.applyStatus(agent, {
+          agent_id: agent,
+          state: "idle",
+          journal_cursor: cursor,
+          turn_settled: {
+            state: "no_reply",
+            observed_at: at(12),
+            native_key: "human",
+          },
+        } as never);
+      expect(attention(store)).not.toBe("new");
+      store.applySnapshot(observation({ id: "old", minute: 11 }, 101));
+      expect(attention(store)).not.toBe("new");
+      store.applySnapshot(observation({ id: "next", minute: 12 }, 103));
+      expect(attention(store)).toBe("new");
+      store.dispose();
+    },
+  );
 
   it("remembers a turn seen ending through a status read, when its event comes too late", () => {
     localStorage.clear();

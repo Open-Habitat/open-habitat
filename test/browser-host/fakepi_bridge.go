@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -137,9 +138,11 @@ func bridgeText(v map[string]any, key string) string {
 	return s
 }
 
-func (b *fakeBridge) custom(content string, details map[string]any) {
+func (b *fakeBridge) custom(content string, details map[string]any) string {
 	details["schema_version"] = 1
-	b.s.append(map[string]any{"type": "custom_message", "customType": details["customType"], "display": true, "content": content, "details": stripType(details)})
+	entry := map[string]any{"type": "custom_message", "customType": details["customType"], "display": true, "content": content, "details": stripType(details)}
+	b.s.append(entry)
+	return bridgeText(entry, "id")
 }
 
 func stripType(d map[string]any) map[string]any {
@@ -269,10 +272,15 @@ func (b *fakeBridge) participant(m map[string]any) map[string]any {
 			rule = "The owner gave this person full rights."
 		}
 		b.emit(map[string]any{"type": "agent_start"})
-		b.custom(fmt.Sprintf("[Open Habitat] %q, a participant in the owner's conversation, writes (message %s).\n%s\n\n%s", bridgeText(m, "display_name"), id, rule, words), map[string]any{
+		input := b.custom(fmt.Sprintf("[Open Habitat] %q, a participant in the owner's conversation, writes (message %s).\n%s\n\n%s", bridgeText(m, "display_name"), id, rule, words), map[string]any{
 			"customType": "oh-participant-message", "message_id": id, "subject": m["subject"], "display_name": m["display_name"],
 			"role": role, "generation": m["generation"], "at": m["at"],
 		})
+		mode, _ := os.ReadFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-scenario"))
+		if strings.TrimSpace(string(mode)) == "pi-no-reply" {
+			b.s.silentReply(b.emit, input)
+			return
+		}
 		if role == "full_rights" && strings.Contains(words, "esikatselu") {
 			b.startProcesses(run)
 			return
@@ -330,6 +338,23 @@ func (s *fakeSession) reply(emit func(any), text string) {
 	emit(map[string]any{"type": "message_update", "message": map[string]any{"role": "assistant"}, "assistantMessageEvent": map[string]any{"type": "text_delta", "contentIndex": 0, "delta": text}})
 	s.append(message("assistant", []map[string]any{{"type": "text", "text": text}}, map[string]any{"provider": "synthetic", "model": "fake-pi", "stopReason": "stop"}))
 	emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "stopReason": "stop"}})
+	emit(map[string]any{"type": "agent_end"})
+}
+
+// Pi's durable outcome and live bookkeeping frames. The test uses the real
+// daemon's branch proof and journal projection, not an injected UI event.
+func (s *fakeSession) silentReply(emit func(any), input string) {
+	call := "fixture_silent_" + input
+	assistant := message("assistant", []map[string]any{{"type": "toolCall", "id": call, "name": "no_reply", "arguments": map[string]any{}}}, map[string]any{"stopReason": "toolUse"})
+	result := message("toolResult", []map[string]any{}, map[string]any{"toolCallId": call, "toolName": "no_reply", "isError": false})
+	s.append(assistant)
+	emit(map[string]any{"type": "tool_execution_start", "toolName": "no_reply", "toolCallId": call})
+	s.append(result)
+	emit(map[string]any{"type": "tool_execution_end", "toolName": "no_reply", "toolCallId": call})
+	s.append(map[string]any{"type": "custom", "customType": "oh-no-reply", "data": map[string]any{
+		"schema_version": 1, "input": input, "assistant": assistant["id"], "result": result["id"], "call": call,
+		"generation": os.Getenv("OPEN_HABITAT_LAUNCH_GENERATION"),
+	}})
 	emit(map[string]any{"type": "agent_end"})
 }
 

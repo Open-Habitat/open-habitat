@@ -728,6 +728,8 @@ export class ConversationStore {
     this.statusVersions.set(id, (this.statusVersions.get(id) ?? 0) + 1);
     if (status.pending_question)
       this.markAttention(id, `question:${status.pending_question.request_id}`);
+    if (at && status.turn_settled?.state === "no_reply")
+      this.noticeSilence(id, at);
     this.metadata = {
       ...this.metadata,
       statuses: new Map(this.metadata.statuses).set(id, status),
@@ -755,6 +757,21 @@ export class ConversationStore {
       latest.instance === instance &&
       latest.sequence > sequence
     );
+  }
+  /** Apply before publishing idle status, including when status beats SSE. */
+  private noticeSilence(
+    id: string,
+    at: { instance: string; sequence: number },
+  ) {
+    if (this.newerReply(id, at.instance, at.sequence)) return;
+    this.latestReplies.set(id, { id: "", ...at });
+    if (!this.attentionKeys.get(id)?.startsWith("reply:")) return;
+    this.attentionKeys.delete(id);
+    const attention = new Map(this.metadata.attention);
+    const replyAttention = new Map(this.metadata.replyAttention);
+    attention.delete(id);
+    replyAttention.delete(id);
+    this.metadata = { ...this.metadata, attention, replyAttention };
   }
   /** A turn seen ending in a status read is seen like one seen through its
    * event: the stream may bring turn.settled only after the person has seen
@@ -1352,20 +1369,15 @@ export class ConversationStore {
       )
     ) {
       if (event.payload.state === "no_reply") {
-        const id = event.resource.agent_id;
-        this.latestReplies.set(id, {
-          id: "",
+        const before = this.metadata;
+        this.noticeSilence(event.resource.agent_id, {
           instance: event.server_instance_id,
           sequence: event.sequence,
         });
-        if (this.attentionKeys.get(id)?.startsWith("reply:")) {
-          this.attentionKeys.delete(id);
-          const attention = new Map(this.metadata.attention);
-          const replyAttention = new Map(this.metadata.replyAttention);
-          attention.delete(id);
-          replyAttention.delete(id);
-          this.metadata = { ...this.metadata, attention, replyAttention };
-          this.metaListeners.forEach((listener) => listener());
+        if (this.metadata !== before) {
+          this.metaListeners.forEach((listener) => {
+            listener();
+          });
         }
       } else {
         // Keyed by the reply the snapshot will name, so a later snapshot does

@@ -38,7 +38,13 @@ function provider() {
       const body = JSON.parse(data);
       requests.push(body);
       const reply = queue.shift() ?? { text: 'Done.' };
+      reply.received?.();
       if (reply.wait) await reply.wait;
+      if (reply.error) {
+        res.writeHead(reply.error, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'synthetic provider failure' } }));
+        return;
+      }
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       const chunk = (delta, finish = null) => res.write(`data: ${JSON.stringify({ id: 'synthetic', object: 'chat.completion.chunk', created: 0, model: 'fixture-model', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
       if (reply.calls) {
@@ -56,7 +62,7 @@ function provider() {
 }
 
 // One Pi in RPC mode, as the daemon runs it, with the companion's bridge.
-async function launch(t, f, { sessionId = randomUUID(), membersRecord } = {}) {
+async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentContinuation = false } = {}) {
   const generation = randomUUID();
   const socket = join(f.root, `b-${generation.slice(0, 8)}.sock`);
   const child = spawn(process.execPath, [cli, '--mode', 'rpc', '--provider', 'fixture', '--model', 'fixture-model',
@@ -69,6 +75,7 @@ async function launch(t, f, { sessionId = randomUUID(), membersRecord } = {}) {
       FIXTURE_URL: f.url, MARK_FILE: f.marks, HOSTILE_LOG: f.hostile, OH_PROCESS_SOCKET: socket,
       OPEN_HABITAT_CONVERSATION_ID: `pi:${sessionId}`, OPEN_HABITAT_LAUNCH_GENERATION: generation,
       ...(membersRecord ? { OPEN_HABITAT_MEMBERS_RECORD: membersRecord } : {}),
+      ...(silentContinuation ? { FIXTURE_SILENT_CONTINUATION: '1' } : {}),
     },
   });
   const events = [], waiters = new Set();
@@ -191,6 +198,60 @@ test('Pi 1.9 does not mark empty, mixed or text-plus-tool stops as silent', asyn
     assert.equal(count, response.calls?.length === 1 && !response.text ? 1 : 0);
   }
   assert.deepEqual(await marks(f), ['genuine-work']);
+});
+
+test('abort and later input cannot settle the earlier prompt silently', async t => {
+  const f = await fixture(t);
+  f.sessionId = randomUUID();
+  const pi = await launch(t, f, { sessionId: f.sessionId, membersRecord: await record(f, 'participant', 3) });
+  const silence = { name: 'no_reply', args: {} };
+  for (const command of [{ type: 'abort' }, { type: 'follow_up', message: 'Please answer the next message.' }]) {
+    const before = pi.settledCount();
+    const gate = Promise.withResolvers(), received = Promise.withResolvers();
+    t.after(gate.resolve);
+    f.provider.queue.push({ calls: [silence], wait: gate.promise, received: received.resolve });
+    assert.equal((await pi.rpc({ type: 'prompt', message: 'Thanks!' })).success, true);
+    await received.promise;
+    try {
+      assert.equal((await pi.rpc(command)).success, true);
+    } finally {
+      gate.resolve();
+    }
+    await pi.waitSettled(before);
+    assert.ok(!branchOf(f, f.sessionId).some(e => e.customType === 'oh-no-reply'));
+    if (command.type === 'follow_up') {
+      const messages = f.provider.requests.at(-1).messages;
+      assert.ok(messages.some(m => m.role === 'user' && JSON.stringify(m.content).includes(command.message)));
+    }
+  }
+});
+
+test('a provider retry cannot settle silently', async t => {
+  const f = await fixture(t);
+  f.sessionId = randomUUID();
+  const pi = await launch(t, f, { sessionId: f.sessionId, membersRecord: await record(f, 'participant', 3) });
+  f.provider.queue.push({ error: 500 }, { calls: [{ name: 'no_reply', args: {} }] });
+  assert.equal((await pi.rpc({ type: 'prompt', message: 'Thanks!' })).success, true);
+  await pi.waitSettled(0);
+  assert.ok(pi.events.some(e => e.type === 'auto_retry_start'));
+  assert.ok(!branchOf(f, f.sessionId).some(e => e.customType === 'oh-no-reply'));
+  assert.ok(f.provider.requests.length >= 2);
+});
+
+test('a requested continuation defeats a successful silent tool result', async t => {
+  const f = await fixture(t);
+  f.sessionId = randomUUID();
+  const pi = await launch(t, f, { sessionId: f.sessionId, membersRecord: await record(f, 'participant', 3), silentContinuation: true });
+  f.provider.queue.push({ calls: [{ name: 'no_reply', args: {} }] });
+  assert.equal((await pi.rpc({ type: 'prompt', message: 'Thanks!' })).success, true);
+  await pi.waitSettled(0);
+  const branch = branchOf(f, f.sessionId);
+  assert.ok(branch.some(e => e.message?.role === 'toolResult' && e.message.toolName === 'no_reply' && !e.message.isError));
+  assert.ok(!branch.some(e => e.customType === 'oh-no-reply'));
+  const continuation = branch.find(e => e.message?.role === 'user' && JSON.stringify(e.message.content).includes('A continuation still needs a reply.'));
+  assert.ok(continuation, 'the continuation was delivered');
+  assert.equal(branch.at(-1).parentId, continuation.id);
+  assert.equal(branch.at(-1).message.role, 'assistant');
 });
 
 test('a participant\'s turn blocks a parallel batch and nested codemode calls, whatever other handlers return', async t => {

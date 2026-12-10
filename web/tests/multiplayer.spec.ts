@@ -204,6 +204,74 @@ test("@multiplayer other humans have left-aligned bubbles in live and reopened h
   await bob.context().close();
 });
 
+test("@multiplayer a silent turn keeps the message without a reply, rail raise or sound", async ({
+  page: alice,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  const bob = await bobPage(browser);
+  await aliceConversation(alice);
+  await inviteAndJoin(alice, bob);
+  const session = await (await alice.request.get("/auth/session")).json();
+  expect(
+    (
+      await alice.request.put("/api/v1/account/preferences", {
+        headers: {
+          Origin: new URL(alice.url()).origin,
+          "X-Agent-Host-CSRF": session.csrf,
+        },
+        data: { sound: { enabled: true, night: false } },
+      })
+    ).ok(),
+  ).toBe(true);
+  const agent = decodeURIComponent(
+    new URL(alice.url()).searchParams.get("conversation") ??
+      new URL(alice.url()).pathname.split("/").at(-1) ??
+      "",
+  );
+  await expect(
+    alice.locator('.ah-turn-reply [data-reply-complete="true"]'),
+  ).toHaveCount(1);
+  await alice.getByTestId("account-menu-trigger").click();
+  await alice.keyboard.press("Escape");
+  const plays = () =>
+    alice.evaluate(() => (window.__ohSoundPlays ?? []).length);
+  const before = await plays();
+  expect(
+    (await alice.request.get("/fixture/scenario?value=pi-no-reply")).status(),
+  ).toBe(204);
+  const words = "Kiitos, Alice!";
+  await bob.getByTestId("message-input").fill(words);
+  await bob.getByTestId("send").click();
+  const guestMessage = alice
+    .getByTestId("participant-message")
+    .filter({ hasText: words });
+  await expect(guestMessage).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        const response = await alice.request.get(
+          `/api/v1/agents/${agent}/status`,
+        );
+        if (!response.ok()) return undefined;
+        return (await response.json()).turn_settled?.state;
+      },
+      { timeout: 20000 },
+    )
+    .toBe("no_reply");
+  const row = `agent-item-${agent}`;
+  await expect(alice.getByTestId("rail-running").getByTestId(row)).toHaveCount(
+    0,
+  );
+  await expect(alice.getByTestId("rail-yours").getByTestId(row)).toHaveCount(0);
+  await expect(alice.locator(".ah-turn-reply")).toHaveCount(1);
+  expect(await plays()).toBe(before);
+  await alice.reload();
+  await expect(guestMessage).toBeVisible();
+  await expect(alice.locator(".ah-turn-reply")).toHaveCount(1);
+  await bob.context().close();
+});
+
 test("@multiplayer a participant's request waits for the owner, who approves each call with its full arguments", async ({
   page: alice,
   browser,
