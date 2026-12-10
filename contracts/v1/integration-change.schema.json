@@ -12,6 +12,7 @@
       "address": {"$ref": "integrations.schema.json#/$defs/address"},
       "tenant_id": {"description": "Microsoft only: the removed connection's organisation.", "$ref": "integrations.schema.json#/$defs/tenant_id"}
     }},
+    "held": {"description": "A hold: the removed legacy connection's entries now reach the person's secrets companion. Its kept directories no longer update.", "const": true},
     "kept_directories": {"type": "array", "maxItems": 16, "items": {"$ref": "integrations.schema.json#/$defs/home_directory"}},
     "trashed_directories": {"type": "array", "maxItems": 16, "items": {"$ref": "integrations.schema.json#/$defs/home_directory"}},
     "accounts": {"description": "An Apple write: the accounts it connected or renewed.", "type": "array", "minItems": 1, "maxItems": 3, "items": {"$ref": "integrations.schema.json#/$defs/account"}},

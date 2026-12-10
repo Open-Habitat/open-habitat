@@ -659,6 +659,15 @@ type Catalog struct {
 	// microsoftAsks is msmcp.Options.Asks: which Pi processes put every
 	// guarded Microsoft call to the person. Nil refuses every guarded call.
 	microsoftAsks func(pid int) bool
+	// heldProbe asks the person's secrets companion whether it holds a
+	// connection before the daemon cuts it over (probeHeld).
+	heldProbe func(ctx context.Context, name, area string) error
+}
+
+// WithHeldProbe replaces the companion probe of a cutover; tests and the
+// synthetic host, which has no companion.
+func WithHeldProbe(probe func(ctx context.Context, name, area string) error) Option {
+	return func(c *Catalog) { c.heldProbe = probe }
 }
 
 type Option func(*Catalog)
@@ -708,6 +717,7 @@ func New(env Env, entries []Entry, log *slog.Logger, opts ...Option) *Catalog {
 	c := &Catalog{env: env, entries: entries, log: log, now: time.Now, signInWait: 60 * time.Second, quota: kernelQuota, resumePoll: 30 * time.Second, resumeFirst: time.Minute, resumeMax: 30 * time.Minute, apple: appleHosts}
 	c.trash = func(string) error { return errors.New("trash unavailable") }
 	c.sync = newSupervisor(env, log)
+	c.heldProbe = probeHeld
 	for _, o := range opts {
 		o(c)
 	}
