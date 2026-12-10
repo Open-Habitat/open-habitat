@@ -304,3 +304,35 @@ test("an offered app whose runtime is unusable asks for the operator", async ({
   await expect(id(page, "connect-signal")).toHaveCount(0);
   await expect(id(page, "tile-whatsapp")).toHaveCount(0);
 });
+
+test("a device still restoring keeps Disconnect and a refused disconnect is not shown as done", async ({
+  page,
+}) => {
+  const restoring = {
+    schema_version: 1,
+    app: "signal",
+    state: "unavailable",
+    chats: [],
+  };
+  await page.route(`**${api}status`, (route) =>
+    route.fulfill({ json: restoring }),
+  );
+  await page.route(`**${api}disconnect`, (route) =>
+    route.fulfill({
+      status: 503,
+      json: {
+        schema_version: 1,
+        error: { code: "companion_unavailable", message: "", retryable: true },
+      },
+    }),
+  );
+  await page.goto("/settings");
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  await page.goto("/settings/agent-data");
+  await expect(id(page, "edit-signal")).toHaveCount(0);
+  await id(page, "disconnect-signal").click();
+  await id(page, "confirm-disconnect").click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(id(page, "confirm-disconnect")).toBeVisible();
+});

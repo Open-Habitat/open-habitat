@@ -133,20 +133,23 @@ export function MessagingSettings({ csrf }: { csrf: string }) {
                   </ControlButton>
                   {disconnect}
                 </div>
-              ) : linked(v) ? (
+              ) : linked(v) || v.state === "unavailable" ? (
+                // An unavailable device may still be restoring with no
+                // chats to show; it can always be disconnected.
                 <div className="messaging-actions">
-                  <ControlButton
-                    size="row"
-                    data-testid={`messaging-edit-${app}`}
-                    onPress={() => setOpen({ app, page: "chats" })}
-                  >
-                    {t.choose}
-                  </ControlButton>
+                  {linked(v) && (
+                    <ControlButton
+                      size="row"
+                      data-testid={`messaging-edit-${app}`}
+                      onPress={() => setOpen({ app, page: "chats" })}
+                    >
+                      {t.choose}
+                    </ControlButton>
+                  )}
                   {disconnect}
                 </div>
               ) : (
-                v.state !== "runtime_unavailable" &&
-                v.state !== "unavailable" && (
+                v.state !== "runtime_unavailable" && (
                   <ControlButton
                     size="row"
                     data-testid={`messaging-connect-${app}`}
@@ -347,7 +350,12 @@ function MessagingDialog({
           if (signal.aborted) return;
           accept(next);
           if (linked(next) && page !== "disconnect") choices(next);
-          else if (!linked(next) && (page === "chats" || page === "disconnect"))
+          else if (
+            next.state === "unlinked" &&
+            (page === "chats" || page === "disconnect")
+          )
+            // Only a read-back that positively shows no device ends here;
+            // a device still restoring or a stand-in companion does not.
             setPage("done");
         } catch {
           /* Leave the failure visible. */

@@ -165,13 +165,23 @@ type MessagingControl struct {
 }
 
 func (h *MessagingHost) Control(app MessagingApp, session string) MessagingControl {
-	view := MessagingControl{MessagingSettings: h.m.Settings(app)}
 	a := h.app(app)
-	if a == nil || view.State != MessagingLinking {
-		return view
+	if a == nil {
+		return MessagingControl{MessagingSettings: h.m.Settings(app)}
 	}
+	// a.mu before the slot, as commit takes them.
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	view := MessagingControl{MessagingSettings: h.m.Settings(app)}
+	if view.State == MessagingUnlinked && a.live != nil && a.live.pending() {
+		// A committed device is on disk but not yet verified after a
+		// restart. It is not unlinked: Settings must keep Disconnect.
+		view.State = MessagingUnavailable
+		return view
+	}
+	if view.State != MessagingLinking {
+		return view
+	}
 	if at := a.attempt; at != nil && at.session == session && session != "" && at.pairing != "" && time.Now().Before(at.until) {
 		view.Pairing, view.Expires = at.pairing, at.until
 	}

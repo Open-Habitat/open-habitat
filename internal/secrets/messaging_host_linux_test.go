@@ -494,6 +494,11 @@ func TestMessagingHostRestoresWithoutGrants(t *testing.T) {
 		t.Fatal("restore did not open native state", live.state)
 	}
 	live.expect(`{"op":"run"}`)
+	// Before the adapter verifies the device, Settings must not call it
+	// unlinked: the device is on disk and Disconnect has to stay offered.
+	if v := h.Control(Signal, sessionA); v.State != MessagingUnavailable || v.Generation != "" {
+		t.Fatal("pending restore", v)
+	}
 	live.emit(chatsFrame("ready", "account-1"))
 	eventually(t, "restored link", func() bool { return h.m.Status(Signal) == MessagingEmpty })
 	if len(h.m.List(Signal)) != 0 {
