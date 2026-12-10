@@ -44,11 +44,12 @@ import {
   UpgradeBanner,
   type UpgradeSchedule,
 } from "../components/UpgradeNotice";
-import { setPersonalLanguage, textNow, useLanguage } from "../i18n";
+import { setPersonalLanguage, textNow, useLanguage, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { agentNoteText } from "../text/agentNote";
 import { agentResourcesText } from "../text/agentResources";
 import { appText } from "../text/app";
+import { archiveNoticeText } from "../text/archiveNotice";
 import { conversationLinkText } from "../text/conversationLink";
 import { multiplayerText } from "../text/multiplayer";
 import { navigationText } from "../text/navigation";
@@ -141,7 +142,7 @@ import {
 } from "./goalGuide";
 import {
   HelperRestoreContext,
-  useHelperArchiveConfirmation,
+  useArchiveHelperRead,
 } from "./HelperArchiveFlow";
 import { HistoryView } from "./HistoryView";
 import { adoptCreation, creationKeys } from "./heldMessages";
@@ -461,9 +462,17 @@ export function App() {
     scopeRoute: string;
     placement?: "foot";
     problem?: string;
-    /** What went with it: its named workers (Avustajat). */
+    /** What went with it: its scheduled wakes and named helpers. */
     detail?: string;
+    /** The helper read behind the archive has not answered yet. */
+    reading?: boolean;
+    /** Palauta was pressed and the host has not yet said it is done. */
+    restoring?: boolean;
   }>();
+  // The conversation archived last: its notice is the one an undo returns
+  // the person from, whatever has happened to the notice since.
+  const lastArchived = useRef<string>(undefined);
+  const archiveText = useText(archiveNoticeText);
   // An undo offer travels with the person into the next view's top bar until
   // it expires; a refusal belongs to the view it was raised in, and leaving
   // that view clears it.
@@ -538,7 +547,7 @@ export function App() {
   const [signInProvider, setSignInProvider] = useState<"github" | "local">();
   const [profileSkipped, setProfileSkipped] = useState(false);
   const identity = hostSnapshot?.identity.web_identity_id;
-  const helperConfirmation = useHelperArchiveConfirmation(csrf);
+  const readArchiveHelpers = useArchiveHelperRead(csrf);
   const archiveInFlight = useRef(new Set<string>());
   const [helperRestores, setHelperRestores] = useState<{
     binding?: string;
@@ -1961,53 +1970,55 @@ export function App() {
       return false;
     const writeCSRF = csrf;
     const generation = identityGeneration.current;
-    let helperDetail: string | undefined;
-    // Archiving cancels the conversation's pending wakes: the same window
-    // asks first and names each of them (scheduled-wake round 2, Ikkuna).
+    // Archiving cancels the conversation's pending wakes without asking: the
+    // snapshot already names them, so the notice says so at once, and its
+    // Palauta brings them back.
     const wakes = archived ? pendingWakeModels(agent, snapshot) : [];
-    if (archived) {
-      const accepted = await helperConfirmation.confirm(
-        agent.agent_id,
-        agentTitle(agent.title),
-        (runs) => {
-          helperDetail =
-            [helpersArchiveDetail(runs), wakesArchiveDetail(wakes)]
-              .filter(Boolean)
-              .join(factSeparator()) || undefined;
-        },
-        {
-          wakes,
-          runsKnown:
-            (agent.spinoffs_working ?? 0) + (agent.spinoffs_idle ?? 0) > 0,
-        },
-      );
-      // The card's boolean is error feedback, not the archive state. A
-      // cancelled question is not a failed write; native state stays put.
-      if (!accepted) return origin === "home";
-      if (
-        generation !== identityGeneration.current ||
-        sessionBinding.current !== writeCSRF
-      )
-        return false;
-    }
-    if (archived) onLeave?.();
     const fromRoute = currentView();
     const scopeRoute =
       archived && origin === "conversation"
         ? `/workspaces/${agent.workspace_id}`
         : currentView();
     if (archived) {
+      // The row leaves now: the write below starts in this same turn, and
+      // MutationLayer presents the archive over the snapshot at once. What
+      // the conversation's helpers are is read in parallel and reported in
+      // the notice, which then waits for × instead of its clock.
+      onLeave?.();
+      lastArchived.current = agent.agent_id;
+      const wakeDetail = wakesArchiveDetail(wakes);
       setArchiveNotice({
         id: agent.agent_id,
         title: agentTitle(agent.title),
         route: fromRoute,
         scopeRoute,
-        detail: helperDetail,
+        detail: wakeDetail,
+        reading: true,
       });
       if (origin === "conversation") {
         archiveFocusPending.current = agent.workspace_id;
         navigate(`/workspaces/${agent.workspace_id}`);
       }
+      void readArchiveHelpers(
+        agent.agent_id,
+        (agent.spinoffs_working ?? 0) + (agent.spinoffs_idle ?? 0) > 0,
+      ).then((read) => {
+        if (
+          !read ||
+          generation !== identityGeneration.current ||
+          sessionBinding.current !== writeCSRF
+        )
+          return;
+        const detail =
+          [wakeDetail, helpersArchiveDetail(read.runs, read.incomplete)]
+            .filter(Boolean)
+            .join(factSeparator()) || undefined;
+        setArchiveNotice((notice) =>
+          notice?.id === agent.agent_id && !notice.problem
+            ? { ...notice, reading: false, detail }
+            : notice,
+        );
+      });
     }
     const result = await mutations.run({
       command: "conversation.archive",
@@ -3008,6 +3019,27 @@ export function App() {
       view.scrollTop = top;
     };
   }, [settingsLayer]);
+  const archivedAgent = archiveNotice
+    ? snapshot?.agents.find((a) => a.agent_id === archiveNotice.id)
+    : undefined;
+  const archiveWrite = archiveNotice
+    ? mutations?.get(archiveKey(archiveNotice.id))
+    : undefined;
+  // Another tab (or the person elsewhere) put the conversation back: the
+  // notice says so and has nothing left to undo.
+  // A lost reply the next read showed did not happen is the layer's problem,
+  // not another tab's doing.
+  const archiveProblem =
+    archiveNotice?.problem ??
+    (archiveNotice
+      ? mutations?.problem(archiveKey(archiveNotice.id))
+      : undefined);
+  const restoredElsewhere =
+    !!archiveNotice &&
+    !archiveProblem &&
+    !archiveNotice.restoring &&
+    !archiveWrite &&
+    archivedAgent?.archive === "active";
   const archiveFeedback =
     archiveNotice &&
     (!archiveNotice.problem ||
@@ -3017,23 +3049,50 @@ export function App() {
         inline={archiveNotice.placement === "foot"}
         key={archiveNotice.id}
         title={archiveNotice.title}
-        message={archiveNotice.problem ? t.app.archiveChangeFailed : undefined}
-        detail={archiveNotice.problem ? undefined : archiveNotice.detail}
-        busy={
-          !archiveNotice.problem &&
-          snapshot?.agents.find((a) => a.agent_id === archiveNotice.id)
-            ?.archive !== "archived"
+        message={archiveProblem ? t.app.archiveChangeFailed : undefined}
+        detail={
+          archiveProblem
+            ? undefined
+            : restoredElsewhere
+              ? archiveText.restoredElsewhere
+              : [
+                  archiveNotice.detail,
+                  archiveNotice.reading
+                    ? archiveText.readingHelpers
+                    : undefined,
+                  // A lost reply: the row stays away and the page says it
+                  // checks, until a snapshot settles what the host did.
+                  archiveWrite?.phase === "uncertain" &&
+                  !archiveNotice.restoring
+                    ? archiveText.checking
+                    : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(factSeparator()) || undefined
         }
-        problem={archiveNotice.problem}
+        // Palauta waits only while a restore is on its way. Before the host
+        // has acknowledged the archive it already works: the row returns at
+        // once and the restore queues behind the archive.
+        busy={!archiveProblem && !!archiveNotice.restoring}
+        hold={
+          !restoredElsewhere &&
+          (!!archiveNotice.detail ||
+            !!archiveNotice.reading ||
+            archiveWrite?.phase === "uncertain")
+        }
+        problem={archiveProblem}
         onClose={() => setArchiveNotice(undefined)}
         onRestore={
-          archiveNotice.problem
+          archiveProblem || restoredElsewhere
             ? undefined
             : () => {
-                const agent = snapshot?.agents.find(
-                  (a) => a.agent_id === archiveNotice.id,
-                );
+                const id = archiveNotice.id;
+                const route = archiveNotice.route;
+                const agent = snapshot?.agents.find((a) => a.agent_id === id);
                 if (!agent) return;
+                setArchiveNotice((notice) =>
+                  notice?.id === id ? { ...notice, restoring: true } : notice,
+                );
                 // The notice's undo brings the scheduled wakes back too.
                 void changeArchive(
                   agent,
@@ -3042,9 +3101,21 @@ export function App() {
                   undefined,
                   true,
                 ).then((restored) => {
-                  if (!restored) return;
-                  navigate(archiveNotice.route);
-                  setArchiveNotice(undefined);
+                  if (!restored) {
+                    // A refusal has replaced the notice with its reason.
+                    setArchiveNotice((notice) =>
+                      notice?.id === id && !notice.problem
+                        ? { ...notice, restoring: false }
+                        : notice,
+                    );
+                    return;
+                  }
+                  // Only the notice that was undone: a newer archive's own
+                  // notice has taken its place by now.
+                  setArchiveNotice((notice) =>
+                    notice?.id === id ? undefined : notice,
+                  );
+                  if (lastArchived.current === id) navigate(route);
                 });
               }
         }
@@ -3810,7 +3881,6 @@ export function App() {
   };
   return (
     <AccountPreferencesProvider identity={identity} csrf={csrf}>
-      {helperConfirmation.dialog}
       <WorkspaceNames.Provider value={workspaceNameOf}>
         <PiModelsProvider key={identity} enabled={!!identity}>
           <AISignInProvider

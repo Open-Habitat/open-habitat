@@ -169,7 +169,7 @@ export const parts: Record<CardId, Part> = {
   },
   Y11: {
     kind: "once",
-    sel: '[data-testid="archive-conversation"], [data-testid="menu-archive"], [data-testid="helper-archive-accept"]',
+    sel: '[data-testid="archive-conversation"], [data-testid="menu-archive"]',
   },
   Y12: {
     kind: "once",

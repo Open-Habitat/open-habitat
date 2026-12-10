@@ -22,32 +22,17 @@ afterEach(() => resetLanguageForTests());
 describe.each(["fi", "en-US", "en-GB"] as const)(
   "the archive notice's helpers (%s)",
   (language) => {
-    it("is silent for idle helpers regardless of landing history", () => {
+    it("names live helpers whatever their round state, and not finished ones", () => {
       resetLanguageForTests(language);
+      const t = textNow(archiveNoticeText);
       expect(
         helpersArchiveDetail([
-          run({}),
           run({
             resident: {
               name: "landed",
               round_state: "waiting",
               rounds: 2,
               landed_round: 2,
-            },
-          }),
-          run({
-            resident: {
-              name: "unconfirmed",
-              round_state: "waiting",
-              rounds: 2,
-            },
-          }),
-          run({
-            resident: {
-              name: "kept",
-              round_state: "waiting",
-              rounds: 3,
-              unlanded: true,
             },
           }),
           run({
@@ -58,9 +43,21 @@ describe.each(["fi", "en-US", "en-GB"] as const)(
             resident: { name: "finished", round_state: "working", rounds: 2 },
           }),
         ]),
-      ).toBeUndefined();
+      ).toBe(t.helpersWent("landed, asleep"));
+      expect(helpersArchiveDetail([])).toBeUndefined();
     });
-    it("selects only the busy-round message and only live busy helpers", () => {
+    it("says when the read could not name every helper", () => {
+      resetLanguageForTests(language);
+      const t = textNow(archiveNoticeText);
+      expect(helpersArchiveDetail([], true)).toBe(t.helpersUnread);
+      expect(
+        helpersArchiveDetail(
+          [run({ resident: { name: "a", round_state: "waiting", rounds: 1 } })],
+          true,
+        ),
+      ).toContain(t.helpersPartial);
+    });
+    it("adds the busy-round message for live busy helpers only", () => {
       resetLanguageForTests(language);
       expect(
         helpersArchiveDetail([
@@ -81,7 +78,7 @@ describe.each(["fi", "en-US", "en-GB"] as const)(
             resident: { name: "fix-b", round_state: "working", rounds: 1 },
           }),
         ]),
-      ).toBe(textNow(archiveNoticeText).helpersWorking("fix-a, fix-b"));
+      ).toContain(textNow(archiveNoticeText).helpersWorking("fix-a, fix-b"));
     });
   },
 );

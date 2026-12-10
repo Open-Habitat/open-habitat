@@ -30,6 +30,7 @@ export function ArchiveNotice({
   inline = false,
   title,
   busy,
+  hold = false,
   problem,
   onRestore,
   onClose,
@@ -48,6 +49,10 @@ export function ArchiveNotice({
   restoreLabel?: string;
   /** The action is on its way: the notice stays and its undo waits. */
   busy: boolean;
+  /** The notice waits for ×, not its clock, and its undo stays usable: it
+   * still has something to tell the person (what went with the
+   * conversation). */
+  hold?: boolean;
   /** Something did not go as asked: the notice stays until closed. */
   problem?: string;
   /** Absent when there is nothing to undo. */
@@ -63,7 +68,7 @@ export function ArchiveNotice({
   useEffect(() => {
     if (problem) remaining.current = NOTICE_LIFETIME_MS;
   }, [problem]);
-  const held = notice.paused || notice.folded || busy || !!problem;
+  const held = notice.paused || notice.folded || busy || hold || !!problem;
   useEffect(() => {
     void problem;
     if (held) return;

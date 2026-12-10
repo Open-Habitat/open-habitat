@@ -216,27 +216,3 @@ export function PendingWakeBar({
     </aside>
   );
 }
-
-/** The wakes the archive window says it cancels: every pending wake with its
- * full time and the agent's note (round 2, direction 2 Ikkuna). */
-export function WakeArchiveRows({ wakes }: { wakes: PendingWakeModel[] }) {
-  const t = useText(scheduledWakeText);
-  return (
-    <>
-      <p>{t.archiveLead(wakes.length)}</p>
-      <ul className="ah-wake-archive-rows">
-        {wakes.map((w) => (
-          <li key={w.id} data-testid="wake-archive-row">
-            <Icon name="clock" className="ah-wake-icon" aria-hidden="true" />
-            <div>
-              <strong>{wakeFull(w.at)}</strong>{" "}
-              <span className="ah-wake-by">· {t.setByAgent}</span>
-              <p className="ah-wake-note">{w.note}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <p>{t.archiveRule}</p>
-    </>
-  );
-}

@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import type { Spinoff } from "../src/app/spinoffs";
 import { hostOrigin } from "../test-ports.mjs";
@@ -99,29 +98,23 @@ test("helpers confirm before archive, stay discoverable, and return without star
     )
       writes++;
   });
+  // The fake Pi's history is still being written for a moment after the turn
+  // ends, and the archive is sent with the click now (no helper question
+  // before it), so a click inside that moment is refused as changed.
+  await page.waitForTimeout(500);
+  // No question stands in the way: the row leaves with the click, and the
+  // helper read behind it names the helpers in the notice.
   await archive.click();
-  const confirm = page.getByTestId("helper-archive-confirm");
-  await expect(confirm.getByTestId("helper-archive-row")).toHaveCount(1);
-  expect(writes).toBe(0);
+  await expect(rail).toHaveCount(0);
+  await expect(page.getByTestId("helper-archive-confirm")).toHaveCount(0);
+  await expect.poll(() => writes).toBe(1);
   if (process.env.OH_VISUAL_CAPTURE)
     await snapshot(
       page,
       "../issues/helper-archive-flow/evidence/confirmation",
       { labOrigin: new URL(page.url()).origin },
     );
-  expect(
-    (await new AxeBuilder({ page }).include('[role="dialog"]').analyze())
-      .violations,
-  ).toEqual([]);
-  await page.keyboard.press("Escape");
-  await expect(confirm).toHaveCount(0);
-  expect(writes).toBe(0);
-  await expect(archive).toBeFocused();
   // A failed read: helper-archive-read-failure.spec.ts.
-  await archive.click();
-  await page.getByTestId("helper-archive-accept").click();
-  await expect(rail).toHaveCount(0);
-  expect(writes).toBe(1);
   await expect(page.getByTestId("archive-notice-detail")).toHaveCount(1);
   await expect(page.getByTestId("archive-notice-detail")).toContainText(
     "reviewer",
@@ -203,12 +196,10 @@ test("helpers confirm before archive, stay discoverable, and return without star
   await page.keyboard.press("Escape");
   // A later archive must remove this tab's restore marker even with helpers present.
   await archive.click();
-  await page.getByTestId("helper-archive-accept").click();
   await expect(rail).toHaveCount(0);
   await expect(page.getByTestId("archive-notice")).toBeVisible();
-  await expect(page.getByTestId("archive-notice-detail")).toHaveCount(0);
   await page.getByRole("navigation").getByTestId(workspaceTestId).click();
   await archived.locator(`a[href*="${id}"]`).click();
   await expect(page.getByTestId("helper-restore-note")).toHaveCount(0);
-  expect(writes).toBe(3);
+  await expect.poll(() => writes).toBe(3);
 });

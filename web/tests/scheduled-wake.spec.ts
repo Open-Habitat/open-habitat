@@ -7,7 +7,7 @@ import { expect, type Page, test } from "./worker-host";
 // fixture as the conversation's Pi would run agent wake create --current
 // during its turn, followed by section update --section quiet for a turn that
 // only waits) shows the wake time at the row's end in Hiljaiset, the bar lets the person move or cancel it, and archiving
-// asks first in the archive window, whose notice's undo brings the wake back.
+// cancels it with no question, and the notice's undo brings the wake back.
 test.use({
   baseURL: hostOrigin,
   ignoreHTTPSErrors: true,
@@ -269,7 +269,7 @@ test("@scheduled-wake the waiting row shows its wake time and the chip moves and
   await expect(row(page, "rail-quiet", id)).toBeVisible();
 });
 
-test("@scheduled-wake archiving asks in the window with focus on archive, and the notice's undo restores the wake", async ({
+test("@scheduled-wake archiving cancels the wake without asking, and the notice's undo restores it", async ({
   page,
 }) => {
   test.setTimeout(120000);
@@ -298,33 +298,13 @@ test("@scheduled-wake archiving asks in the window with focus on archive, and th
   const archive = quiet.getByTestId("rail-archive-conversation");
   await quiet.hover();
   await expect(archive).toBeEnabled({ timeout: 25000 });
+  // No question: the wake is cancelled with the archive, the row leaves at
+  // once, and the notice says so.
   await archive.click();
-  const confirm = page.getByTestId("helper-archive-confirm");
-  await expect(confirm.getByTestId("wake-archive-row")).toHaveCount(1);
-  await expect(confirm.getByTestId("helper-archive-accept")).toBeFocused();
-  expect(writes).toBe(0);
-  expect(
-    (await new AxeBuilder({ page }).include('[role="dialog"]').analyze())
-      .violations,
-  ).toEqual([]);
-  // Esc keeps the conversation and its wake.
-  await page.keyboard.press("Escape");
-  await expect(confirm).toHaveCount(0);
-  expect(writes).toBe(0);
-  // Focus is back on the row's archive button, which stands in the time's
-  // place while the row holds focus; the wake itself stays.
-  await expect(archive).toBeFocused();
-  await expect(quiet.getByTestId("rail-wake-time")).toHaveCount(1);
-
-  // Enter archives: the window starts on the archive action.
-  await quiet.hover();
-  await archive.click();
-  await expect(confirm.getByTestId("helper-archive-accept")).toBeFocused();
-  await page.keyboard.press("Enter");
   await expect(
     page.getByRole("navigation").getByTestId(`agent-item-${id}`),
   ).toHaveCount(0);
-  expect(writes).toBe(1);
+  await expect.poll(() => writes).toBe(1);
   await expect(page.getByTestId("archive-notice-detail")).toHaveCount(1);
 
   // The notice's Palauta brings back the conversation and its wake; the
@@ -337,7 +317,7 @@ test("@scheduled-wake archiving asks in the window with focus on archive, and th
       .getByTestId(`agent-item-${id}`)
       .getByTestId("rail-wake-time"),
   ).toHaveAttribute("datetime", at.toISOString(), { timeout: 15000 });
-  expect(writes).toBe(2);
+  await expect.poll(() => writes).toBe(2);
 });
 
 test("@scheduled-wake a fired wake is Habitat's line in the conversation, not a clock on the row", async ({

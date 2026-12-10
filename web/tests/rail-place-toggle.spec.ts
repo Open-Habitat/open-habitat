@@ -142,9 +142,6 @@ test("places toggle and switch over the same conversation, including Back and Fo
   const row = page.getByRole("navigation").getByTestId(`agent-item-${id}`);
   await row.hover();
   await row.getByTestId("rail-archive-conversation").click();
-  const accept = page.getByTestId("helper-archive-accept");
-  await expect(page.getByTestId("archive-notice").or(accept)).toBeVisible();
-  if (await accept.isVisible()) await accept.click();
   await expect(page.getByTestId("archive-notice")).toBeVisible();
   await page.getByTestId("restore-notice").click();
   await expect(page).toHaveURL(returnURL);

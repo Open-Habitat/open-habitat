@@ -23,9 +23,10 @@ const helper: Spinoff = {
   resident: { name: "reviewer", round_state: "working", rounds: 1 },
 };
 
-// Archiving touches no Taskfleet run, so a helper read that fails is no
-// question for a conversation it names no helper of; one it named a helper
-// of says the list may be incomplete beside the rows it could read.
+// Archiving touches no Taskfleet run and no longer waits for the helper read,
+// so a read that fails never stands in the row's way: the conversation
+// archives at once, and the notice says the list may be incomplete only
+// beside helpers the read did name, or a snapshot that counts runs.
 test("a failed helper read asks only when helpers may exist", async ({
   page,
 }) => {
@@ -78,33 +79,41 @@ test("a failed helper read asks only when helpers may exist", async ({
       writes++;
   });
 
-  // Helpers, and a read that could not reach every record.
-  await archive.click();
-  const confirm = page.getByTestId("helper-archive-confirm");
-  await expect(confirm.getByTestId("helper-archive-row")).toHaveCount(1);
-  await expect(confirm.getByTestId("helper-archive-incomplete")).toHaveCount(1);
-  await confirm.getByTestId("helper-archive-cancel").click();
-  await expect(confirm).toHaveCount(0);
-  expect(writes).toBe(0);
+  // The fake Pi's history is still being written for a moment after the turn
+  // ends, and the archive is sent with the click now (no helper question
+  // before it), so a click inside that moment is refused as changed.
+  await page.waitForTimeout(500);
+  const notice = page.getByTestId("archive-notice");
+  const detail = notice.getByTestId("archive-notice-detail");
+  const archiveOnce = async (expectedWrites: number) => {
+    const read = page.waitForResponse((r) => r.url().includes("/spinoffs"));
+    await archive.click();
+    await expect(rail).toHaveCount(0);
+    await expect(notice).toBeVisible();
+    await read;
+    await expect.poll(() => writes).toBe(expectedWrites);
+  };
+
+  // Helpers, and a read that could not reach every record: they are named,
+  // and the notice waits for × rather than closing.
+  await archiveOnce(1);
+  await expect(detail).toHaveCount(1);
+  await expect(detail).toContainText("reviewer");
+  await page.getByTestId("restore-notice").click();
+  await expect(archive).toBeEnabled({ timeout: 25000 });
 
   // No helpers, and the read fails outright or reads only part: the
-  // conversation archives the ordinary way.
+  // conversation archives the ordinary way and the notice has nothing to add.
   for (const failed of [
     "error",
     { availability: "partial", runs: [] },
   ] as Reply[]) {
     reply = failed;
-    const read = page.waitForResponse((r) => r.url().includes("/spinoffs"));
-    await archive.click();
-    await read;
-    await expect(rail).toHaveCount(0);
-    await expect(confirm).toHaveCount(0);
-    await expect(page.getByTestId("archive-notice")).toBeVisible();
-    if (failed !== "error") break;
-    expect(writes).toBe(1);
-    // Restore it from the notice to try the second failure.
+    await archiveOnce(writes + 1);
+    await expect(detail).toHaveCount(0);
     await page.getByTestId("restore-notice").click();
     await expect(archive).toBeEnabled({ timeout: 25000 });
   }
-  expect(writes).toBe(3);
+  // Three archives and three restores.
+  expect(writes).toBe(6);
 });
