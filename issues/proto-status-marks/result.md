@@ -1,3 +1,145 @@
+# Kierros Aalto 2: Sisäkkäin, energia kasvaa määrän mukana (10.12.)
+
+## Lyhyesti Jarille
+
+Pohja on valitsemasi Sisäkkäin, ja korjaus on tehty: **mitä enemmän
+workereita, sitä lyhyempi aallonpituus**, eli harjoja tulee lisää jokaisella
+askeleella. Kierros 1 teki päinvastoin 12:lla ja 24:llä (8 harjaa → 4).
+Kaikissa suunnissa sama runko:
+
+| Workereita | Mitä merkissä on |
+| --- | --- |
+| 1–7 | pisteet omissa väreissään, kuten tuotannossa |
+| 8 | pisteet saavat langan: aalto syntyy pisteiden radalle ohuena, harja kutakin workeria kohti, ja pisteet ratsastavat harjoilla täysikokoisina helminä samassa tahdissa |
+| 10, 12 | 10 ja 12 harjaa, lanka paksunee ja helmet pienenevät |
+| 16 | helmet ovat sulaneet aaltoon (14 harjaa); toinen aalto renkaan vieressä vastakkaiseen suuntaan (10 harjaa) |
+| 20, 24 | molemmat aallot tihenevät (16+13, 18+16) |
+| 32 | 20+20 harjaa, ja kolmas aalto asukkaan ympärillä (7 harjaa) |
+
+Jokainen sarja (harjat, korkeus, nopeus) nousee tai pysyy askeleelta
+toiselle, eikä mikään askel ole näkymätön: sivu tarkistaa tämän
+latautuessaan ja kirjoittaa virheen konsoliin, jos taulukko rikkoo sen,
+jolloin `check-round` hylkää sivun. 7 → 8 lukee jatkuvana, koska aalto
+syntyy pisteistä eikä niiden tilalle: sama säde, sama tahti (16 s), sama
+väri, ja kahdeksan harjaa on siinä, missä kahdeksan pistettä olisi.
+Kiertoryhmän vaihe seuraa sivun kelloa, joten pisteet eivät hyppää alkuun,
+kun ne vaihtuvat aalloksi.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-10-tilamerkit-aalto-2/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-10-tilamerkit-aalto-2/offline.html`
+  (`node build-round.mjs rounds/2026-12-10-tilamerkit-aalto-2` hakemistossa
+  `design-system/prototypes`; kopio
+  `/var/tmp/agent-keep/proto-status-marks-aalto-2/offline.html`).
+  Yksi tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä.
+  Tarkistettu `check-round.mjs`:llä (60 kuvaa, ei konsolivirheitä).
+- Kuvat: `/var/tmp/agent-keep/proto-status-marks-aalto-2/check/` (suunnat
+  vaaleana ja tummana, 1440 ja 390 px, liikkeettömänä, jokaisen klikkauksen
+  jälkeen) ja `/var/tmp/agent-keep/proto-status-marks-aalto-2/zoom/`
+  (nauhat, Kokeile ja palkit 2× tarkkuudella, vaalea liikkeettömänä ja
+  tumma liikkeessä).
+
+Sivulla, oletusnäkymässä: yläreunassa kunkin suunnan yksi rivi
+(suositus merkittynä), sitten kunkin suunnan **nauha** 0, 1, 3, 5, 7, 8,
+10, 12, 16, 20, 24 ja 32 workeria tiloissa Työskentelee, Uusi vastaus,
+Worker odottaa sinua, Luettu ei vastattu ja Kysyy lupaa (avainkiekko),
+kukin ilman prosesseja ja kahden kanssa, rivin oikeassa koossa 20 px ja
+liikkeessä. Saman suunnan vieressä on valitun tilan nauha
+kolminkertaisena, **energiataulukko** (harjat yhteensä, korkein harja,
+nopein kierros, ratojen määrä joka askeleella) ja **itsestään askeltava
+merkki** 20 px ja 80 px koossa (3 → 32, 1,8 s askel), josta 7 → 8 ja
+jokainen myöhempi askel näkyy paikallaan. Yläpalkin **Liike pois**
+näyttää vähennetyn liikkeen kuvan vaihtamatta laitteen asetusta (laitteen
+asetus pysäyttää myös). Teema vaihtaa Päivän ja Yön. Alempana Kokeile
+(kaikki kolme rinnakkain) ja valitun suunnan leveä palkki, kapea palkki ja
+puhelin.
+
+Akseli: **mikä muu kuin harjojen määrä kantaa energiaa.**
+
+| # | Suunta | Mitä se päättää | Milloin se on oikea | Hinta |
+| --- | --- | --- | --- | --- |
+| 1 | Harjat | Vain harjat lisääntyvät; korkeus (0,6) ja tahti (16 s) pysyvät pisteiden. | Kun merkin halutaan pysyvän rauhallisena myös 32 workerilla ja määrä saa lukea tiheydestä. | 20 px koossa 16:sta ylöspäin tiheät harjat sulavat nauhaksi: 16 → 20 → 24 erottuu lähinnä suurennettuna. |
+| 2 | Harjat ja korkeus | Harjat lisääntyvät ja kasvavat korkeammiksi (ensimmäinen aalto 0,42 → 1,18, toinen 0,24 → 0,48); tahti pysyy. | Kun jokaisen askeleen pitää näkyä rivikoossa ja vähennetyssä liikkeessä. | 32:lla aallot ovat lähellä toisiaan ja hipaisevat vastakkain kiertäessään; merkki on täysi ja "kuohuva". |
+| 3 | Harjat, vauhti ja sisärata | Harjat lisääntyvät, kaikki radat kiertävät nopeammin (16 s → 4,6 s), ja kolmas rata asukkaan ympärillä tulee jo 24:llä. | Kun energia halutaan tuntea liikkeenä, ja 24 ja 32 pitää erottaa ratojen määrästä. | Nopeus katoaa vähennetyssä liikkeessä ja pysäytyskuvassa. Nopeasti kiertävä merkki rivissä on levoton, ja pitkässä listassa monta nopeaa merkkiä kilpailee keltaisten tilojen kanssa. |
+
+Suositus: **2 Harjat ja korkeus.**
+
+- Se on ainoa, jossa jokainen askel 8:sta 32:een näkyy 20 px rivissä
+  ilman liikettä: korkeus kasvaa joka askeleella, ja se erottuu silloinkin,
+  kun harjat ovat liian tiheitä erottuakseen yksitellen. Harjoissa (1)
+  16, 20 ja 24 näyttävät rivikoossa melkein samalta.
+- Se säilyy vähennetyssä liikkeessä kokonaan, koska kaikki sen kanavat
+  ovat muotoa. Suunnan 3 nopeus on poissa juuri silloin, kun liikettä ei
+  ole.
+- Merkin tahti pysyy tuotannon pisteiden 16 sekunnissa, joten palkki ei
+  muutu levottomaksi, kun moni keskustelu ajaa monta workeria. Kolmas
+  rata 24:llä (suunta 3) on hyvä ajatus, ja sen voi ottaa mukaan myös
+  suuntaan 2, jos 24 ja 32 halutaan erottaa ratojen määrästä
+  (kysymys 2).
+
+## Mitä näkymä olettaa hostilta
+
+- Workerit: ei mitään uutta (`spinoffs_working`, `spinoffs_idle`).
+- Prosessien määrä riville kuten aiemmissa kierroksissa: lasketaan
+  listoista, joista rivimalli jo tietää palvelut; snapshotiin ei tarvita
+  uutta kenttää.
+
+## Kysymykset Jarille
+
+1. Harjat (1), Harjat ja korkeus (2) vai Harjat, vauhti ja sisärata (3)?
+   Suositus on 2.
+2. Tuleeko kolmas rata 32:lla (1 ja 2) vai jo 24:llä (3)? Jälkimmäinen
+   erottaa 24:n ja 32:n toisistaan ratojen määrästä, mutta täyttää
+   asukkaan ympäryksen aiemmin.
+3. Riittääkö, että helmet sulavat 8 → 16, vai pitäisikö niiden kadota jo
+   12:ssa, jolloin aalto on "puhdas" aiemmin?
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Harjoja on 8:sta 12:een yksi kutakin workeria kohti**, ja sen jälkeen
+  ensimmäinen aalto saa kaksi harjaa askeleelta ja uusi rata kantaa loput.
+  Vaihtoehto: harjat = workerit loppuun asti. Syy: 32 harjaa yhdellä
+  radalla on 20 px koossa alle pikselin aallonpituus, eli pelkkä paksu
+  rengas.
+- **7 → 8 helmillä ja langalla.** Aalto syntyy ohuena (0,5) ja paksunee
+  12:een mennessä (0,92 → 1,1), ja harjoilla on helmet, jotka ovat 8:lla
+  7:n pisteiden kokoisia ja sulavat 16:een mennessä. Vaihtoehto: aalto
+  heti täysi. Syy: täysi aalto 8:lla näytti hammasrattaalta, eikä
+  pisteiden muuttumista siksi lukenut; helmet tekevät siirtymästä
+  jatkuvan.
+- **Energiasarjat ovat taulukko askelille 8, 10, 12, 16, 20, 24 ja 32**,
+  välit interpoloidaan ja yli 32 pysyy 32:ssa. Vaihtoehto: kaava. Syy:
+  taulukosta näkee ja tarkistaa jokaisen askeleen suunnan, mikä oli tämän
+  kierroksen korjaus; sivu tarkistaa sen latautuessaan.
+- **Askeleen havaittavuuden raja** on vähintään kaksi harjaa lisää, harja
+  vähintään 0,08 yksikköä korkeampi tai kierros vähintään 15 % nopeampi.
+  Syy: pienempi muutos ei näkynyt suurennoksessakaan.
+- **Kiertoryhmien vaihe seuraa sivun kelloa** (negatiivinen viive
+  syntyhetkellä), jotta pisteiden vaihtuminen aalloksi samassa tahdissa
+  jatkuu samasta kulmasta. Toteutus tarvitsee saman, kun merkki
+  vaihtaa ryhmää kesken kierron.
+- **Toinen aalto on renkaan vieressä (säde 7,35) ja ohuempi (0,85)**,
+  kolmas asukkaan ympärillä (3,35); sijainnit kierroksen 1 Sisäkkäin
+  -suunnasta.
+- **Aalto, helmet ja prosessiviivat ovat korostusvärisiä myös
+  keltaisessa merkissä**, ja sinua odottavat workerit ratsastavat
+  ensimmäisellä aallolla keltaisina pisteinä (enintään kolme); kaikki
+  kierroksen 1 päätöksinä sellaisinaan. Prosessit ovat yhä viivoja merkin
+  alla, koska kierroksen E paikkaa (ikkunat) ei ole vielä valittu.
+- **Itsestään askeltava merkki pysähtyy 8:aan liikkeettömänä**, koska
+  sulautuminen on kohta, jonka pysäytyskuvan pitää näyttää.
+- **Puhelinleveydessä suuntien rivit ovat vain nauhojen otsikoissa**, ei
+  yläpalkissa (kuten kierroksessa 1), jotta yläpalkki mahtuu.
+
+## Seuraava kierros
+
+Ehdotus: **vedos.** Kun suunta on valittu, Sisäkkäin-aalto valitulla
+energialla on valmis `drafts/`-vedokseksi yhdessä valitun prosessikanavan
+(kierros E), odotustilan (F) ja moninpelin (C2) kanssa: yksi sivu, jossa
+kaikki tilat, 0–32 workeria ja prosessit samassa merkissä. Sen jälkeen
+toteutus (`HabitatMark`-kerros, aaltotaulukko ja rivimallin
+prosessiluku).
+
 # Kierros C2: moninpeli rivissä, uudet keinot (10.12.)
 
 ## Lyhyesti Jarille
