@@ -27,6 +27,9 @@ func Agent(path string, uid int) error { return mapped(path, uid, "agent.sock", 
 // mapped UID, in the gateway's group, behind root-controlled directories.
 func Guest(path string, uid int) error { return mapped(path, uid, "guest.sock", 0660, true) }
 
+// Companion validates the gateway-only control socket owned by the companion.
+func Companion(path string, uid int) error { return mapped(path, uid, "secrets.sock", 0660, true) }
+
 // GuestListener validates the same endpoint from the daemon's side, which
 // cannot name the gateway's group and checks the connecting peer instead.
 func GuestListener(path string, uid int) error {

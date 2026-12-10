@@ -45,9 +45,6 @@ const (
 	FDName = "secrets"
 )
 
-// ErrRefused is the one error this package returns; the cause stays local.
-var ErrRefused = errors.New("secrets companion refused")
-
 // SocketPath is the control socket of person's companion.
 func SocketPath(person string) string { return filepath.Join(socketBase, person, "secrets.sock") }
 

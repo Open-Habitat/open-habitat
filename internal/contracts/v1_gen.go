@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "8df82d82064278488c99f5be46ba7ffdcc2656c0d8dc99514ab23ddd3f1726c0"
+const V1SchemaFingerprint = "1b303a962bc090e23faa20c6560c8456c791822bfbddb4e5002174ae940569b3"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -96,6 +96,7 @@ var V1SchemaFiles = []string{
 	"rewind.schema.json",
 	"scenario.schema.json",
 	"search.schema.json",
+	"secrets-status.schema.json",
 	"server-access.schema.json",
 	"server-administration-change.schema.json",
 	"server-administration.schema.json",
@@ -229,6 +230,7 @@ type Rest = json.RawMessage
 type Rewind = json.RawMessage
 type Scenario = json.RawMessage
 type Search = json.RawMessage
+type SecretsStatus = json.RawMessage
 type ServerAccess = json.RawMessage
 type ServerAdministrationChange = json.RawMessage
 type ServerAdministration = json.RawMessage

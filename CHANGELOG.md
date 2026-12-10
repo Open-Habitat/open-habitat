@@ -17,6 +17,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+- Add an authenticated gateway endpoint and a trusted-client CLI command for personal secrets companion readiness. Status contains no credentials and does not enable any provider or site credential operation.
 - Provision a separate protected use directory and pin the person's Unix UID for each secrets companion. No credential-using adapter or new listener is enabled.
 
 - If you sign in with a passkey on a local sign-in server, you can connect or disconnect GitHub in Settings without changing how you sign in to Open Habitat. New Workspace can list and clone repositories from the connected account.

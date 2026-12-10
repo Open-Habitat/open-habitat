@@ -2407,6 +2407,23 @@ rejected companion starts and unexpected paths with the units stopped; do not
 chmod/chown them into apparent compliance or delete live socket paths. Do not
 back up `/run/oh-egress`.
 
+Personal companion status uses the existing app origin and gateway-only socket;
+this status change adds no installation steps beyond deploying the release. A
+trusted Settings client can POST `/api/v1/account/secrets/status` with the
+ordinary Settings session, app Origin and CSRF header, and no query or body.
+`ready` means the companion is up, not that any provider connection is isolated.
+There is no site status route or credential operation in this release.
+
+A trusted client that already holds its own Settings session can feed the JSON
+object `{"session":"<session cookie value>","csrf":"<session CSRF value>"}` directly
+to `open-habitat secrets status --origin https://app.example.org --json` on
+stdin. Verify the origin before sending a session. Neither the browser profile
+nor this CLI/client may run under the managed agent account. Do not copy a
+session into a shell command, clipboards shared with agents, logs, or files.
+This command does not log in, bypass an ingress access policy, or issue or save
+credentials. Use the trusted browser client when ingress requires browser-only
+credentials in addition to the Habitat session.
+
 Verify a cold request on each listener, including the first queued request,
 after boot and after an upgrade. Run `open-habitat agent environment show --json`
 as the mapped user to prove native quota reads under the installed confinement;

@@ -2,7 +2,7 @@
 created: 2026-12-10
 updated: 2026-12-10
 type: task
-status: open
+status: done
 priority: normal
 provenance: conductor
 source_ref: taskfleet:01m9gg3wr1k97hy8cwe1dm87zc/first-slice:secret-egress-gateway-control
@@ -11,6 +11,7 @@ originating_run_kind: spinoff
 blocked_by: ['@secret-egress-provision-use']
 lane: secret-egress
 lane_seq: 3
+closed: 2026-12-10
 ---
 
 # Route Settings and trusted CLI control directly to the companion
@@ -26,3 +27,9 @@ Settings management for isolated connections cannot write to the person's daemon
 
 ## Focused checks
 Run focused `./internal/gateway`, `./internal/secrets`, `./internal/cli` and contracts checks. Use synthetic sessions and distinct UIDs to verify foreign, withdrawn, wrong-origin and own-UID callers are refused; assert diagnostic and status outputs carry no secret.
+
+## Resolution
+
+### 2026-12-10T18:47:43Z · @issuectl
+
+Personal read-only status landed through the direct gateway control route; see result.md for checks and installation carry-over.

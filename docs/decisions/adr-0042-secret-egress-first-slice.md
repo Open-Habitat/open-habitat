@@ -57,7 +57,10 @@ holder in a bounded write-only request; there is no read-back or value in a
 status response. Do not retain request bodies, OAuth responses or secret values
 in gateway logs, traces, errors or persistent state. The CLI has the same
 operations through the authenticated gateway, including server Settings with
-admin authorization. Use a client outside the agent's UID boundary. The human
+admin authorization. Use a client outside the agent's UID boundary. For the
+non-secret personal status read only, an existing Settings session with app
+Origin and session CSRF is sufficient; there is no separate approval. This
+exception does not authorize any future mutation. For a CLI mutation the human
 confirms a CLI-displayed code and the target operation in authenticated
 Settings; the gateway issues only short-lived, single-use authorization for
 that operation and connection, tied to the initiating CLI transaction. This is

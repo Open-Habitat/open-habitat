@@ -44,6 +44,7 @@ for path in SCHEMA_FILES:
 
 checks = {
     "account-preferences.json": "account-preferences.schema.json",
+    "secrets-status.json": "secrets-status.schema.json",
     "site-language.json": "site-language.schema.json",
     "site-sign-in.json": "site-sign-in.schema.json",
     "passkey-list.json": "passkeys.schema.json",

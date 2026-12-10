@@ -965,3 +965,15 @@ credential (§§14, 16). `TestHostSignInLink*` cover the parser, both kinds,
 the dry run, every refusal and the journal record; the broker's
 `TestSetupGrant*`, `TestGrant*`, `TestRecoveryGrant` and
 `TestRefusedRedemptionKeepsTheGrant` cover what the link opens.
+
+## Trusted companion status
+
+`secrets status` is a read, not a local agent or administrator operation. It
+requires the exact HTTPS app origin and a trusted client's existing Settings
+session on stdin; it reads no credential flags, environment, files or local
+sockets (§§1, 3, 5, 8). It does not follow redirects or use ambient proxy
+settings. The standard help and JSON envelope describe the command; success
+is a closed status value, and argument, denial and transport errors use
+fixed text without the session or raw remote response (§§2, 4, 9–10, 14).
+`TestSecretsStatusUsesTrustedGatewayOnly` covers request binding, validation,
+redirect refusal and output projection.

@@ -236,6 +236,18 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 			t.Fatal("companion refused", err)
 		}
 		return
+	case "control-client":
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		status, err := ReadControlStatus(ctx, "alice", 21001)
+		if os.Getenv("SECRETS_EXPECT") == "denied" {
+			if err != ErrRefused || status != (ControlStatus{}) {
+				t.Fatal("unauthorized control client received a reply")
+			}
+		} else if err != nil || status != (ControlStatus{Version: 1, State: "ready"}) {
+			t.Fatal("gateway control client did not receive bounded status", err)
+		}
+		return
 	case "probe":
 		probe(t)
 		return
@@ -330,6 +342,16 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 	expect("person through a widened socket", alice, alice, "SECRETS_EXPECT=closed")
 	expect("other person through a widened socket", bob, bob, "SECRETS_EXPECT=closed")
 	expect("gateway through a widened socket", gateway, gateway, "SECRETS_EXPECT=status")
+	os.Chmod(path, 0660)
+	for _, uid := range []int{gateway, alice, bob} {
+		cmd := asUser(uid, uid, "control-client")
+		if uid != gateway {
+			cmd.Env = append(cmd.Env, "SECRETS_EXPECT=denied")
+		}
+		if b, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("control client uid %d: %v: %s", uid, err, b)
+		}
+	}
 	os.Chmod(path, 0660)
 	if srv.ProcessState != nil {
 		t.Fatalf("companion ended: %s", out.String())

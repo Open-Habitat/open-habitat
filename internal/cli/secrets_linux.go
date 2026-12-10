@@ -4,6 +4,7 @@ package cli
 
 import (
 	"context"
+	"os"
 	"os/signal"
 	"syscall"
 
@@ -15,6 +16,9 @@ import (
 // companion's own account, which secrets.Resolve checks against the kernel
 // and NSS, so the argument grants nothing.
 func secretsCommand(args []string) (any, error) {
+	if len(args) > 0 && args[0] == "status" {
+		return secretsStatus(args[1:], os.Stdin, statusTransport())
+	}
 	if len(args) != 3 || args[0] != "exec" || args[1] != "--person" || secrets.Account(args[2]) == "" {
 		return nil, usage("expected secrets exec --person <name> (run by open-habitat-secrets@.service as <name>-secrets)")
 	}
