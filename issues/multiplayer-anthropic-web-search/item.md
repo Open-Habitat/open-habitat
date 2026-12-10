@@ -22,3 +22,9 @@ Maintainer review of the multiplayer server-key implementation (10.12.2026):
 3. The server key must work with Anthropic models (Messages API), not only OpenAI Responses. The operator configures the key's provider; the model list and default follow it. Target configuration on one site: an Anthropic key with Sonnet as default.
 
 Context: `multiplayer-own-conversation-kind` (Decisions, result.md), `internal/gateway/multiplayer_inference_linux.go`, `internal/daemon/multiplayer_inference_linux.go`, `internal/host/site.go` (`multiplayer`), `docs/operations.md` "Experimental multiplayer key".
+
+## Comments
+
+### 2026-12-10T18:05:14Z · @jari
+
+(via conductor) Jari 10.12.2026: the site already has an Anthropic API key configured, intended exactly as the multiplayer key. After this lands and is released, the operator config points multiplayer at it with Sonnet as default.
