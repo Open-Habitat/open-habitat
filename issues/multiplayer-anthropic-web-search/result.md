@@ -41,4 +41,20 @@ as `nearly-careful-jelly`. A synthetic paused search also ended as a normal
 stop; the occurrence rate with basic search and the three-use cap is unverified,
 so the holder was not widened to accept replay of server tool blocks.
 
-Logs: `/var/tmp/agent-keep/multiplayer-anthropic-web-search/`.
+The harvest completed the focused gateway, host and daemon Go suites with
+race detection, the generated contracts and fixtures check, and all four
+cases in `multiplayer.spec.ts` with two workers and `OH_PORT_BASE=14900`.
+All five focused invocations passed again after rebasing onto `50bdc10c8`.
+The host suite initially caught the release verifier's whole-file source pin.
+A scoped review confirmed that only multiplayer site parsing changed in
+`site.go`, not the shared JSON decoder or release verification behavior. The
+pin was refreshed without changing `runtime-release-v1`; the host suite then
+passed. The reviewed implementation was adopted unchanged, so the prior
+critical independent review and assessment still cover it.
+
+The browser suite uses synthetic hosts and does not exercise a live provider.
+No live site, credentials, or distinct-UID deployment were verified in the
+harvest.
+
+Logs: `/var/tmp/agent-keep/multiplayer-anthropic-web-search/harvest/`.
+Prior review and handoff logs are in its parent directory.
