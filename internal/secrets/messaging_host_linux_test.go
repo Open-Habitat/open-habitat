@@ -357,7 +357,10 @@ func TestMessagingHostSupervisesFakeAdapter(t *testing.T) {
 	eventually(t, "recovery", func() bool { return h.m.Status(Signal) == MessagingReady })
 	live.emit(messageFrame("account-1", "peer-a", "backlog", outage))
 	live.emit(messageFrame("account-1", "peer-a", "fresh", time.Now()))
-	eventually(t, "fresh text", func() bool { got, _ := h.m.Read(Signal, handle); return len(got) > 0 && got[len(got)-1].Text == "fresh" })
+	eventually(t, "fresh text", func() bool {
+		got, _ := h.m.Read(Signal, handle)
+		return len(got) > 0 && got[len(got)-1].Text == "fresh"
+	})
 	if got, _ := h.m.Read(Signal, handle); len(got) != 3 || got[0].Text != "hello" || got[1].Text != "concurrent" {
 		t.Fatal("recovery kept backlog or lost retained text", got)
 	}

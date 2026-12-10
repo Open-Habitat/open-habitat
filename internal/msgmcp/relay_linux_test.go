@@ -167,7 +167,9 @@ func TestSendOutcomeIsNeverGuessed(t *testing.T) {
 	if bad, v := toolText(t, rpc(t, "whatsapp", send)[0]); !bad || v["outcome"] != "delivery_unknown" || len(f.seen()) != 1 {
 		t.Fatal("hangup after dispatch", v, f.seen())
 	}
-	Resolve = func() (Endpoint, error) { return Endpoint{Socket: filepath.Join(t.TempDir(), "absent"), CompanionUID: os.Geteuid()}, nil }
+	Resolve = func() (Endpoint, error) {
+		return Endpoint{Socket: filepath.Join(t.TempDir(), "absent"), CompanionUID: os.Geteuid()}, nil
+	}
 	if bad, v := toolText(t, rpc(t, "whatsapp", send)[0]); !bad || v["outcome"] != "not_sent" {
 		t.Fatal("unreachable companion", v)
 	}
