@@ -118,7 +118,7 @@ func TestPiCredentialsNative(t *testing.T) {
 		t.Fatal("removal damaged native credentials")
 	}
 	models, err = p.catalog(ctx, "")
-	if err != nil || models.DefaultProvider == nil || *models.DefaultProvider != "openai-codex" || models.DefaultModel == nil || *models.DefaultModel != "gpt-6.1-sol" {
+	if err != nil || models.DefaultProvider == nil || *models.DefaultProvider != "openai-codex" || models.DefaultModel == nil || *models.DefaultModel != "gpt-6.2-sol" {
 		t.Fatal("removal did not restore subscription default")
 	}
 }
@@ -203,7 +203,7 @@ func TestPiCredentialsAPIOnlyReadinessAndReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	models, err := p.catalog(ctx, "")
-	if err != nil || models.DefaultModel == nil || *models.DefaultModel != "gpt-6.1-sol" {
+	if err != nil || models.DefaultModel == nil || *models.DefaultModel != "gpt-6.2-sol" {
 		t.Fatal("first API key did not select Pi's native default model")
 	}
 	if p.Status() != "usable" {
