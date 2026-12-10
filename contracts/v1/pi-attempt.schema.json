@@ -14,7 +14,8 @@
         "state": {"enum": ["pending", "device_code", "completed", "unknown"]},
         "pi_state": {"enum": ["usable", "missing", "unknown"]},
         "verification_uri": {"const": "https://auth.openai.com/codex/device"},
-        "user_code": {"type": "string", "pattern": "^[A-Z0-9-]{4,24}$"}
+        "user_code": {"type": "string", "pattern": "^[A-Z0-9-]{4,24}$"},
+        "reason": {"description": "Why an unknown attempt ended, when the provider refused it for a known, fixable cause.", "enum": ["device_code_disabled"]}
       },
       "allOf": [
         {"if": {"properties": {"state": {"const": "device_code"}}}, "then": {"required": ["verification_uri", "user_code"]}, "else": {"not": {"anyOf": [{"required": ["verification_uri"]}, {"required": ["user_code"]}]}}}

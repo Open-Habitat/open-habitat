@@ -18,11 +18,11 @@ import (
 // Attempt state is ephemeral and scoped to this daemon process. Pi remains the
 // only authority for whether credentials actually work.
 type piAttempt struct {
-	mu                        sync.Mutex
-	device                    *PiDevice
-	owner, id, progress, code string
-	until                     time.Time
-	done                      bool
+	mu                                sync.Mutex
+	device                            *PiDevice
+	owner, id, progress, code, reason string
+	until                             time.Time
+	done                              bool
 }
 
 var piAgentAttemptID = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -65,7 +65,7 @@ func (a *piAttempt) handlerAt(cfg transport.Config, trusted func(*http.Request) 
 		a.mu.Lock()
 		if a.owner != "" && time.Now().After(a.until) {
 			a.device.Cancel(a.id)
-			a.owner, a.id, a.progress, a.code = "", "", "", ""
+			a.owner, a.id, a.progress, a.code, a.reason = "", "", "", "", ""
 			a.done = false
 		}
 		if agent && r.Method != "POST" && (a.owner != owner || a.id != target) {
@@ -91,7 +91,7 @@ func (a *piAttempt) handlerAt(cfg transport.Config, trusted func(*http.Request) 
 				snapshotError(w, 503, "native_source_unavailable")
 				return
 			}
-			a.owner, a.id, a.progress, a.code = owner, id, "pending", ""
+			a.owner, a.id, a.progress, a.code, a.reason = owner, id, "pending", "", ""
 			a.done = false
 			a.until = time.Now().Add(5 * time.Minute)
 			go a.collect(id, events)
@@ -103,7 +103,7 @@ func (a *piAttempt) handlerAt(cfg transport.Config, trusted func(*http.Request) 
 			}
 			// Even an accepted cancel is not evidence of failed or successful native login.
 			a.device.Cancel(a.id)
-			a.progress, a.code = "unknown", ""
+			a.progress, a.code, a.reason = "unknown", "", ""
 		default:
 			if a.owner != owner {
 				a.mu.Unlock()
@@ -138,6 +138,7 @@ func (a *piAttempt) handlerAt(cfg transport.Config, trusted func(*http.Request) 
 				PiState         string `json:"pi_state"`
 				VerificationURI string `json:"verification_uri,omitempty"`
 				UserCode        string `json:"user_code,omitempty"`
+				Reason          string `json:"reason,omitempty"`
 			} `json:"attempt"`
 		}{SchemaVersion: 1}
 		if agent {
@@ -157,6 +158,9 @@ func (a *piAttempt) handlerAt(cfg transport.Config, trusted func(*http.Request) 
 			result.Attempt.VerificationURI = "https://auth.openai.com/codex/device"
 			result.Attempt.UserCode = a.code
 		}
+		if a.progress == "unknown" {
+			result.Attempt.Reason = a.reason
+		}
 		a.mu.Unlock()
 		if result.Attempt.State == "completed" && state == "usable" && onAuthenticated != nil {
 			onAuthenticated()
@@ -174,7 +178,7 @@ func (a *piAttempt) collect(id string, events <-chan PiDeviceEvent) {
 			case "status":
 				a.progress, a.code = "completed", ""
 			case "unknown":
-				a.progress, a.code = "unknown", ""
+				a.progress, a.code, a.reason = "unknown", "", event.Reason
 			}
 		}
 		a.mu.Unlock()

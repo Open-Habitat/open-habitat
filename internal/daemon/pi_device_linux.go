@@ -50,7 +50,12 @@ type PiDeviceEvent struct {
 	State           string `json:"state,omitempty"`
 	VerificationURI string `json:"verificationUri,omitempty"`
 	UserCode        string `json:"userCode,omitempty"`
+	// Reason is one fixed value from the helper's own classification of a
+	// refusal; native error text never crosses this boundary.
+	Reason string `json:"reason,omitempty"`
 }
+
+const piReasonDeviceCodeDisabled = "device_code_disabled"
 
 // validate runs before handlers are published. The root-owned release cannot be
 // changed by this UID; walking all dependencies again on a read adds seconds.
@@ -163,7 +168,7 @@ func (p *PiDevice) Start() (string, <-chan PiDeviceEvent, error) {
 		}
 		frames, err := p.run(ctx, "login", emit)
 		if err != nil || frames.Type != "completed" {
-			emit(PiDeviceEvent{Type: "unknown"})
+			emit(PiDeviceEvent{Type: "unknown", Reason: frames.Reason})
 			return
 		}
 		state, err := p.status(ctx)
@@ -292,7 +297,7 @@ func (p *PiDevice) run(ctx context.Context, action string, emit func(PiDeviceEve
 				terminal = e
 			}
 		case "unknown":
-			if terminal.Type != "" {
+			if terminal.Type != "" || (e.Reason != "" && e.Reason != piReasonDeviceCodeDisabled) {
 				valid = false
 			} else {
 				terminal = e
@@ -310,7 +315,12 @@ func (p *PiDevice) run(ctx context.Context, action string, emit func(PiDeviceEve
 	scanErr := scanner.Err()
 	waitErr := cmd.Wait()
 	if !valid || scanErr != nil || waitErr != nil || ctx.Err() != nil || terminal.Type == "" || (action == "login" && terminal.Type == "completed" && !deviceSeen) {
-		return PiDeviceEvent{}, fmt.Errorf("native operation unknown (%s)", strconv.FormatBool(valid))
+		// A refusal exits non-zero by design; keep only its fixed reason.
+		failed := PiDeviceEvent{}
+		if valid && terminal.Type == "unknown" && ctx.Err() == nil {
+			failed.Reason = terminal.Reason
+		}
+		return failed, fmt.Errorf("native operation unknown (%s)", strconv.FormatBool(valid))
 	}
 	return terminal, nil
 }

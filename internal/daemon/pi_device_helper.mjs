@@ -18,6 +18,27 @@ const storageCode = error => {
     if (error.code === 'EDQUOT' || error.code === 'ENOSPC') return error.code;
   }
 };
+// OpenAI refuses a device code when the person's ChatGPT security setting for
+// device-code sign-in is off. Its refusal is plain text (English or Finnish,
+// possibly wrapped in a JSON body), so it is recognised by wording and only
+// this fixed reason leaves the helper; the text itself never does.
+const refusalText = error => {
+  const parts = [];
+  for (let i = 0; error && i < 5; i++, error = error.cause) {
+    parts.push(String(error.message ?? error).slice(0, 2000));
+    if (error.code) parts.push(String(error.code));
+  }
+  return parts.join(' ').replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))).toLowerCase();
+};
+const deviceCodeDisabled = error => {
+  const text = refusalText(error);
+  return /device[ _-]?(code|auth)[a-z _-]{0,40}(disabled|not enabled|turned off)/.test(text) ||
+    /(disabled|not enabled)[a-z _-]{0,40}device[ _-]?(code|auth)/.test(text) ||
+    /device[ _-]?code[^.]{0,120}security settings/.test(text) ||
+    /enable[^.]{0,80}device[ _-]?code[^.]{0,120}security/.test(text) ||
+    /laitekoodi[a-zäö]*[^.]{0,120}(suojaus|käyttöön)/.test(text) ||
+    /suojausasetuks[^.]{0,160}laitekoodi/.test(text);
+};
 const reportStorage = error => {
   const code = storageCode(error);
   if (code) process.stderr.write(code + '\n');
@@ -59,7 +80,7 @@ try {
 } catch (error) {
   reportStorage(error);
   // Pi errors may contain tokens, paths or HTTP bodies. Never print them.
-  send({type:'unknown'});
+  send(deviceCodeDisabled(error) ? {type:'unknown', reason:'device_code_disabled'} : {type:'unknown'});
   process.exitCode = 1;
 } finally {
   process.stdin.destroy();

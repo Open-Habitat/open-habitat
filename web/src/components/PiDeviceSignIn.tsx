@@ -1,11 +1,15 @@
 import { type ReactNode, useState } from "react";
-import { liveText } from "../i18n";
+import { chatgptCrops } from "../assets/chatgpt/crops";
+import securityEn from "../assets/chatgpt/security-en.avif";
+import securityFi from "../assets/chatgpt/security-fi.avif";
+import { liveText, useLanguage } from "../i18n";
 import { piDeviceSignInText } from "../text/piDeviceSignIn";
 import { ExternalLink, IconButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import { OnboardingFrame } from "./OnboardingFrame";
 import styles from "./PiDeviceSignIn.module.css";
 import { Button } from "./Primitives";
+import { ShotBand, useNarrow } from "./ShotBand";
 import { InlineNotice, StatusMark } from "./Status";
 
 const txt = liveText(piDeviceSignInText);
@@ -16,6 +20,8 @@ export type PiDeviceSignInView =
   | { phase: "waiting" | "cancelling" | "start" }
   | {
       phase: "connected" | "expired" | "interrupted" | "failed" | "unavailable";
+      /** Why the provider refused, when the person can fix it themselves. */
+      reason?: "device_code_disabled";
     };
 
 export interface PiDeviceSignInProps {
@@ -35,6 +41,9 @@ export interface PiDeviceSignInProps {
 function safeVerificationUri(value: string): string | undefined {
   return value === "https://auth.openai.com/codex/device" ? value : undefined;
 }
+
+// The setting's own page, so nobody has to find it in ChatGPT's menus.
+const chatgptSecurityPage = "https://chatgpt.com/settings/security";
 
 const tones = {
   waiting: "info",
@@ -63,6 +72,8 @@ export function PiDeviceSignIn({
   onBack,
 }: PiDeviceSignInProps) {
   // The feedback is associated with the code, so a replaced attempt never shows stale copy success.
+  const language = useLanguage();
+  const narrow = useNarrow();
   const [copy, setCopy] = useState<{ code: string; message: string }>();
   const active = view.phase === "ready" || view.phase === "pending";
   const cancellable = active || view.phase === "waiting";
@@ -84,7 +95,15 @@ export function PiDeviceSignIn({
     }
   }
 
-  const hint = <p className={styles.hint}>{txt.hint}</p>;
+  const disabled =
+    "reason" in view && view.reason === "device_code_disabled"
+      ? txt.disabled
+      : undefined;
+  const hint = (
+    <p className={styles.hint}>
+      {txt.hint} {txt.deviceSetting}
+    </p>
+  );
   const content = (
     <section
       className={`${styles.card}${embedded ? ` ${styles.embedded}` : ""}`}
@@ -184,7 +203,39 @@ export function PiDeviceSignIn({
             }
           />
         </>
-      ) : embedded && view.phase === "start" ? null : (
+      ) : embedded && view.phase === "start" ? null : disabled ? (
+        <div data-testid="pi-device-disabled">
+          <p>
+            <strong>{disabled.title}</strong>
+          </p>
+          <p>{disabled.intro}</p>
+          <ol>
+            <li>
+              <ExternalLink
+                href={chatgptSecurityPage}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {disabled.open}
+              </ExternalLink>
+            </li>
+            {disabled.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <p>{disabled.workspace}</p>
+          <ShotBand
+            testId="pi-device-disabled-shot"
+            name="security"
+            src={language === "fi" ? securityFi : securityEn}
+            alt={disabled.shotAlt}
+            crop={chatgptCrops.security[language === "fi" ? "fi" : "en"]}
+            t="deviceCode"
+            aspect={narrow ? 1.6 : 2.3}
+            narrow={narrow}
+          />
+        </div>
+      ) : (
         <p>{outcome?.detail}</p>
       )}
       {embedded ? null : hint}
@@ -203,7 +254,13 @@ export function PiDeviceSignIn({
           <Button
             size="page"
             data-testid="pi-attempt-start"
-            label={view.phase === "start" ? txt.start : txt.retry}
+            label={
+              view.phase === "start"
+                ? txt.start
+                : disabled
+                  ? disabled.retry
+                  : txt.retry
+            }
             variant="primary"
             onPress={onRetry}
           />

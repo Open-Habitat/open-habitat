@@ -48,6 +48,17 @@ test('native device-code exchange, native file and redacted frames under disposa
     assert.deepEqual((await run(home,'status')).frames,[{type:'status',state:'unknown'}]);
   } finally { await rm(home,{recursive:true,force:true}); }
 });
+test('a refused device code reports only a fixed reason, never the provider text',async()=>{
+  const home=await mkdtemp(join(tmpdir(),'pi-refuse-'));
+  try {
+    for (const [kind,frame] of [['en',{type:'unknown',reason:'device_code_disabled'}],['fi',{type:'unknown',reason:'device_code_disabled'}],['other',{type:'unknown'}]]) {
+      const refused=await run(home,'login',{env:{MOCK_REFUSE:kind}});
+      assert.equal(refused.code,1);
+      assert.deepEqual(refused.frames,[frame]);
+      assert.ok(!refused.stdout.includes('codex login'));
+    }
+  } finally { await rm(home,{recursive:true,force:true}); }
+});
 test('loss of parent lifetime pipe aborts a pending poll without writing auth',async()=>{
   const home=await mkdtemp(join(tmpdir(),'pi-abort-'));
   try {

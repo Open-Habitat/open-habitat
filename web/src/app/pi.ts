@@ -13,6 +13,7 @@ export type Attempt = {
   pi_state: PiState;
   verification_uri?: string;
   user_code?: string;
+  reason?: "device_code_disabled";
 };
 
 async function boundedJSON(response: Response): Promise<unknown> {

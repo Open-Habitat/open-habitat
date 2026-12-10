@@ -38,6 +38,8 @@ function viewOf(attempt: Attempt): PiDeviceSignInView {
       userCode: attempt.user_code,
     };
   if (attempt.state === "pending") return { phase: "waiting" };
+  if (attempt.reason === "device_code_disabled")
+    return { phase: "failed", reason: attempt.reason };
   return { phase: "interrupted" }; // Child completion is not native credential status.
 }
 

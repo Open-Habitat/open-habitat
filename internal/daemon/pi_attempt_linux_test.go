@@ -116,3 +116,68 @@ esac
 		t.Fatalf("owner retry after reaping: %d %s", w.Code, w.Body.String())
 	}
 }
+
+// A refused device code ends the helper with a non-zero exit; the attempt must
+// still carry the helper's fixed reason, and nothing else the helper says.
+func TestPiAttemptCarriesOnlyFixedRefusalReason(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("requires unprivileged UID")
+	}
+	u, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ frame, want string }{
+		{`{"type":"unknown","reason":"device_code_disabled"}`, "device_code_disabled"},
+		{`{"type":"unknown"}`, ""},
+	} {
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		node := filepath.Join(home, "fake-node")
+		script := "#!/bin/sh\ncase \"$6\" in\n status) printf '%s\\n' '{\"type\":\"status\",\"state\":\"missing\"}' ;;\n login) printf '%s\\n' '" + tc.frame + "'; exit 1 ;;\nesac\n"
+		if err := os.WriteFile(node, []byte(script), 0700); err != nil {
+			t.Fatal(err)
+		}
+		p := &PiDevice{Home: home, Node: node, Entry: "/synthetic/entry", Manifest: "/synthetic/manifest"}
+		cfg := transport.Config{GatewayUID: os.Geteuid(), UID: os.Geteuid(), Username: u.Username, Home: u.HomeDir, Provider: "github", Subject: "123", Socket: "/run/open-habitat/users/" + u.Username + "/daemon.sock"}
+		a := &piAttempt{device: p}
+		h := a.handler(cfg, func(*http.Request) bool { return true }, nil)
+		token := strings.Repeat("A", 43)
+		request := func(method string) *httptest.ResponseRecorder {
+			r := httptest.NewRequest(method, "http://unix/api/v1/onboarding/pi/attempt", nil)
+			r.RequestURI = "/api/v1/onboarding/pi/attempt"
+			r.Header.Set("X-Agent-Host-Identity", opaque("wid_", "github:123"))
+			r.Header.Set("X-Agent-Host-Display-Name", "GitHub user 123")
+			r.Header.Set("X-Agent-Host-Session", token)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			return w
+		}
+		if w := request("POST"); w.Code != 200 {
+			t.Fatalf("start: %d %s", w.Code, w.Body.String())
+		}
+		deadline := time.Now().Add(3 * time.Second)
+		for {
+			a.mu.Lock()
+			done := a.done
+			a.mu.Unlock()
+			if done {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("attempt did not end")
+			}
+			time.Sleep(time.Millisecond)
+		}
+		w := request("GET")
+		var reply struct {
+			Attempt struct {
+				State  string `json:"state"`
+				Reason string `json:"reason"`
+			} `json:"attempt"`
+		}
+		if json.Unmarshal(w.Body.Bytes(), &reply) != nil || reply.Attempt.State != "unknown" || reply.Attempt.Reason != tc.want {
+			t.Fatalf("frame %s: %s", tc.frame, w.Body.String())
+		}
+	}
+}

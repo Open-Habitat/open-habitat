@@ -164,4 +164,24 @@ describe("Pi device sign-in presentation", () => {
     );
     expect(view.queryByRole("button")).toBeNull();
   });
+
+  it("explains the refused device-code setting only for that reason and offers a retry", async () => {
+    const user = userEvent.setup();
+    const retry = vi.fn();
+    const view = render(
+      <PiDeviceSignIn
+        view={{ phase: "failed", reason: "device_code_disabled" }}
+        onRetry={retry}
+      />,
+    );
+    expect(view.getByTestId("pi-device-disabled")).toBeTruthy();
+    expect(view.getByTestId("pi-device-disabled-shot")).toBeTruthy();
+    expect(view.container.textContent).not.toContain("codex login");
+    await user.click(view.getByTestId("pi-attempt-start"));
+    expect(retry).toHaveBeenCalledOnce();
+    view.rerender(
+      <PiDeviceSignIn view={{ phase: "failed" }} onRetry={retry} />,
+    );
+    expect(view.queryByTestId("pi-device-disabled")).toBeNull();
+  });
 });
