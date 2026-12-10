@@ -1,0 +1,155 @@
+/* Review chrome: the page scrolls normally; no production app shell is
+   mounted, so production's html/body lock does not apply. */
+html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); height: auto; overflow: visible; }
+.ra-review { padding-bottom: 96px; font: 13px/1.45 var(--ah-font, system-ui); }
+.ra-bar {
+  position: sticky; top: 0; z-index: 50; display: grid; gap: 6px;
+  padding: 8px 16px 10px; background: var(--ah-surface); border-bottom: 1px solid var(--ah-line);
+}
+.ra-title { font-weight: 600; font-size: 15px; }
+.ra-intro { margin: 0; max-width: 1080px; }
+.ra-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.ra-bar label { white-space: nowrap; }
+.ra-bar select { font: inherit; }
+.ra-events { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ra-event {
+  font: inherit; padding: 2px 10px; cursor: pointer; color: var(--ah-ink); background: var(--ah-surface);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md);
+}
+.ra-event:disabled { opacity: .5; cursor: default; }
+.ra-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-muted); font-size: 12.5px; max-width: 1180px; }
+.ra-lines li[data-current] { color: var(--ah-ink); }
+.ra-lines strong { font-weight: 600; margin-right: 4px; }
+.ra-toast {
+  position: fixed; z-index: 200; left: 50%; bottom: 72px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+.proto-picker-item { white-space: nowrap; }
+@media (max-width: 600px) {
+  .ra-bar { position: static; padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; }
+  .ra-intro { display: none; }
+}
+
+/* ---------- Columns ---------- */
+.rsm-cols { display: flex; flex-wrap: wrap; gap: 20px 24px; padding: 16px; align-items: flex-start; }
+.rsm-fig { margin: 0; display: grid; gap: 6px; flex: none; }
+.rsm-fig figcaption { font: 600 13px/1.3 var(--ah-font); color: var(--ah-ink-2); }
+.rsm-fig-wide { width: var(--ah-rail-width); }
+.rsm-fig-narrow { width: 64px; }
+.rsm-fig-narrow figcaption { font-size: 11px; }
+.rsm-fig-phone { width: 390px; }
+.rsm-rail { position: relative; height: auto; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); overflow: hidden; }
+.rsm-rail .ah-rail-content { display: block; overflow: visible; height: auto; padding-bottom: 8px; }
+.rsm-narrow .ah-rail-content { display: flex; flex-direction: column; align-items: center; padding: 8px 0; }
+@media (max-width: 600px) {
+  .rsm-cols { padding: 10px; }
+  .rsm-fig-phone, .rsm-fig-wide { width: 100%; }
+  /* A phone has no wide or narrow rail: the drawer is the rail. The
+     catalogue stays, drawn drawer-wide, so every state is still visible. */
+  .rsm-fig-narrow { display: none; }
+  .rsm-fig-phone { order: -1; }
+}
+
+/* ---------- The phone: toolbar and drawer ---------- */
+.rsm-phone { border: 1px solid var(--ah-line); border-radius: 18px; overflow: hidden; background: var(--ah-bg); }
+.rsm-toolbar { display: flex; align-items: center; gap: var(--ah-s2); height: var(--ah-touch); padding-inline: var(--ah-s3); border-bottom: 1px solid var(--ah-line); }
+.rsm-toolbar-title { font-weight: 600; }
+.rsm-toolbar .ah-navigation-open { min-width: 40px; min-height: 40px; justify-content: center; }
+
+/* ---------- Shared rule: bold = something unread for you ---------- */
+.rsm-slot { display: contents; }
+li[data-rsm-unseen] .ah-nav-label { font-weight: 600; }
+
+/* ---------- Matrix ---------- */
+.rsm-fig-matrix { width: auto; max-width: 100%; }
+.rsm-note { margin: 0; color: var(--ah-muted); font-size: 12px; }
+.rsm-matrix-scroll { overflow-x: auto; }
+.rsm-matrix { border-collapse: collapse; background: var(--ah-rail); border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); }
+.rsm-matrix th, .rsm-matrix td { padding: 4px 8px; border-bottom: 1px solid var(--ah-line); text-align: left; font-size: 12.5px; }
+.rsm-matrix thead th { font-weight: 600; color: var(--ah-ink-2); }
+.rsm-matrix tbody th { font-weight: 500; white-space: nowrap; }
+.rsm-mini { display: flex; flex-direction: row; align-items: center; gap: 14px; border: 0; background: transparent; }
+.rsm-mini-row { display: inline-flex; align-items: center; padding: 6px 6px 6px 8px; }
+.rsm-zoom { zoom: 2; }
+.rsm-mini-dot { position: relative; display: grid; place-items: center; width: 40px; height: 40px; }
+.rsm-legend-cell { border-collapse: collapse; }
+.rsm-legend-cell td { padding: 0; }
+.rsm-legend-cell .rsm-mini { gap: 8px; }
+.rsm-legend-cell .rsm-zoom { display: none; }
+
+/* ---------- Worker odottaa sinua: the agent stays home ---------- */
+/* The worker is at the door, not the agent: the resident neither knocks nor
+   comes to the door (still frame too). The ring stays turn-yellow. */
+[data-rsm-turn="worker"] .ah-row-mark .oh-dot,
+[data-rsm-turn="worker"] .oh-mark.ah-row-mark .oh-dot {
+  animation: none !important;
+  transform: none !important;
+}
+
+/* ---------- The Merkki disc on the lower right corner ---------- */
+.ah-rail .ah-row-mark-hit:has(.rsm-disc, .rsm-pill, .rsm-arc), .ah-rail .ah-now-dot { position: relative; }
+.rsm-disc {
+  display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--ah-turn); color: var(--ah-bg); box-shadow: 0 0 0 1.5px var(--ah-rail);
+}
+.rsm-disc svg { width: 9px; height: 9px; stroke-width: 2.4; }
+.ah-row-mark-hit .rsm-disc { position: absolute; z-index: 2; left: 17px; bottom: -4px; }
+.ah-now-dot .rsm-disc { position: absolute; z-index: 2; right: -1px; bottom: -1px; width: 16px; height: 16px; }
+.ah-now-dot .rsm-disc svg { width: 10px; height: 10px; }
+li[data-rsm-ws] .rsm-disc { position: static; display: inline-grid; margin-left: 4px; box-shadow: none; }
+
+/* ---------- 1 Kiertolaiset: production's orbit in its own colours ---------- */
+/* A sub-agent's dot keeps its own colour whatever the mark's: working is the
+   accent (the working mark's colour), waiting is the turn colour rimmed in
+   the rail colour so it parts from a yellow ring. */
+[data-v="1"] .oh-sub[data-state="working"] { fill: var(--ah-accent); }
+[data-v="1"] .oh-sub[data-state="waiting"] { fill: var(--ah-turn); stroke: var(--ah-rail); stroke-width: 0.7; paint-order: stroke; r: 1.7px; }
+/* Above three, production's figure moves to the upper right corner, so it
+   does not sit beside the mark where the key disc is. */
+[data-v="1"] .ah-row-mark-hit:has(.oh-mark-with-count) { position: relative; }
+[data-v="1"] .oh-mark-with-count .oh-mark-count {
+  position: absolute; left: 22px; top: -5px; min-width: 0; padding: 0 3px; border-radius: var(--ah-r-pill);
+  background: var(--ah-rail); color: var(--ah-accent-ink, var(--ah-ink-2)); font-size: 10px; line-height: 12px;
+}
+[data-v="1"] [data-rsm-turn="worker"] .oh-mark-with-count .oh-mark-count,
+[data-v="1"][data-rsm-turn="worker"] .oh-mark-with-count .oh-mark-count { color: var(--ah-turn); }
+.rsm-beads { position: absolute; inset: 0; width: 40px; height: 40px; overflow: visible; pointer-events: none; }
+.rsm-beads circle { stroke: var(--ah-rail); stroke-width: 0.8; paint-order: stroke; }
+.rsm-beads circle[data-k="run"] { fill: var(--ah-accent); }
+.rsm-beads circle[data-k="wait"] { fill: var(--ah-turn); }
+.rsm-fig-count {
+  position: absolute; left: -3px; top: -3px; z-index: 2; padding: 0 3px; border-radius: var(--ah-r-pill);
+  background: var(--ah-rail); color: var(--ah-accent-ink, var(--ah-ink-2)); font: 600 10px/12px var(--ah-font);
+}
+
+/* ---------- 2 Luku kulmassa: the count on the upper corner ---------- */
+.rsm-pill {
+  display: inline-flex; overflow: hidden; border-radius: var(--ah-r-pill); box-shadow: 0 0 0 1.5px var(--ah-rail);
+  font: 700 9px/12px var(--ah-font); font-variant-numeric: tabular-nums;
+}
+.rsm-pill b { min-width: 12px; padding: 0 2.5px; text-align: center; font-weight: 700; }
+.rsm-pill b[data-k="run"] { background: var(--ah-accent); color: var(--ah-on-accent); }
+.rsm-pill b[data-k="wait"] { background: var(--ah-turn); color: var(--ah-bg); }
+/* Upper left: the door (upper right) stays visible and the key keeps the
+   lower right. */
+.ah-row-mark-hit .rsm-pill { position: absolute; z-index: 2; right: calc(100% - 13px); top: -6px; }
+.ah-now-dot .rsm-pill { position: absolute; z-index: 2; left: -2px; top: -2px; font-size: 9.5px; line-height: 13px; }
+
+/* ---------- 3 Ulkokehä: one dot each on an outer arc ---------- */
+.rsm-arc { position: absolute; z-index: 1; overflow: visible; pointer-events: none; }
+.ah-row-mark-hit .rsm-arc { left: 6px; top: 50%; width: 20px; height: 20px; transform: translateY(-50%); }
+.ah-now-dot .rsm-arc { inset: 0; width: 40px; height: 40px; }
+.rsm-arc circle[data-k="run"] { fill: var(--ah-accent); animation: oh-breathe 0.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.rsm-arc circle[data-k="wait"] { fill: var(--ah-turn); stroke: var(--ah-rail); stroke-width: 0.6; paint-order: stroke; animation: oh-blink 1.2s steps(2, jump-none) infinite; }
+.rsm-arc text { fill: var(--ah-ink-2); font: 700 7px var(--ah-font); }
+/* The arc reaches over the row's left edge; give the mark room. */
+.rsm-rail[data-v="3"] .ah-row-mark { margin-inline-start: 8px; }
+.rsm-rail[data-v="3"] .ah-row-mark-hit .rsm-arc { left: 8px; }
+@media (prefers-reduced-motion: reduce) { .rsm-arc circle { animation: none !important; } }
+
+/* ---------- Legend ---------- */
+.rsm-legend { list-style: none; margin: 8px 0 0; padding: 8px 10px; display: grid; gap: 6px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); font-size: 12px; color: var(--ah-ink-2); }
+.rsm-legend li { display: flex; align-items: center; gap: 8px; }
+.rsm-legend-head { font-weight: 600; color: var(--ah-ink); }
+.rsm-badge { top: -4px; right: -10px; }

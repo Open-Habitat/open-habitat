@@ -1,0 +1,41 @@
+// The round's words, Finnish only: the round is reviewed in Finnish.
+// Production words come through the production components. Every person,
+// workspace and conversation is synthetic.
+
+export const T = {
+  title: "Tilamerkit A: vuoro ja workerien luku samassa merkissä · kierros 1",
+  intro:
+    "Uusi vastaus, Worker odottaa sinua ja Luettu, ei vastattu ovat kaikki keltaisia, ja samaan merkkiin pitää mahtua myös käynnissä olevien workerien luku sekä Merkin avainkiekko. Matriisissa jokainen tila 0, 1, 3 ja 6 workerin kanssa, ilman kiekkoa ja kiekon kanssa, rivikoossa, kaksinkertaisena ja kapean palkin renkaana. Alla samat oikeina palkkeina.",
+  names: ["1 Kiertolaiset", "2 Luku kulmassa", "3 Ulkokehä"],
+  lines: [
+    "Tuotannon kiertävät pisteet, mutta omassa värissään: työskentelevä worker korostusvärinen, sinua odottava keltainen reunuksella oven puolella. Yli kolme → luku merkin oikeaan yläkulmaan.",
+    "Merkissä vain vuoron tila; workerit ovat aina luku merkin vasemmassa yläkulmassa (keltainen osa = odottaa sinua, korostusvärinen = työskentelee). Ovi (oikea yläkulma) jää näkyviin, avain oikeassa alakulmassa.",
+    "Workerit pisteinä merkin ulkopuolella kaarella, joka kiertää yläkautta vasemmalle eikä koskaan osu avaimen kulmaan; työskentelevät alkavat ylhäältä, kahdeksaan asti jokainen erikseen; sinua odottava isompana keltaisena erillään oven kohdalla. Suositus.",
+  ],
+  theme: "Teema",
+  themes: { light: "Päivä", dark: "Yö" },
+  events: "Tapahtumat:",
+  evStop: "Käännösten worker pysähtyy",
+  evReply: "Galleria vastaa",
+  evRead: "Luet reittikartan vastauksen",
+  reset: "Alusta",
+  colMatrix: "Matriisi: tila × käynnissä olevat workerit",
+  matrixNote: "Solussa: rivikoko 20 px, sama kaksinkertaisena, kapean palkin rengas 40 px.",
+  colCatalog: "Leveä palkki",
+  colCatalogNarrow: "Kapea",
+  colEvening: "Ainon ilta, työtilarivit mukana",
+  colEveningNarrow: "Kapea",
+  colPhone: "Puhelin, valikko auki",
+  phoneTitle: "Kotisivu",
+  workspaces: "Työtilat",
+  notHere: "Ei tällä kierroksella.",
+  selected: (t: string) => `Valittu: ${t}`,
+  badgeSaid: (asks: number, total: number) => (asks ? `${total} odottaa sinua, ${asks} niistä kysyy` : `${total} odottaa sinua`),
+  runningN: (n: number) => (n === 0 ? "" : n === 1 ? "1 worker työskentelee" : `${n} workeria työskentelee`),
+  stateHead: "Tila",
+  withKey: "+ avain",
+  compare: "Vertailu: Työskentelee",
+  legendHead: "Merkit tässä suunnassa",
+  wsWaiting: (n: number) => `${n} odottaa sinua`,
+  wsWorking: (n: number) => `${n} työskentelee`,
+};
