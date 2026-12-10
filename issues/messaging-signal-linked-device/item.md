@@ -14,7 +14,7 @@ lane: messaging-apps
 lane_seq: 3
 ---
 
-# Qualify Signal linked-device setup, selected reads and explicit sends end to end
+# Qualify Signal linked-device setup, selected reads and sends end to end
 
 ## Description
 
@@ -23,7 +23,7 @@ Provide the first device adapter specified by ADR 0043. Start with Signal on the
 ## Done criteria
 
 - Verify an operator-installed signal-cli pin and prerequisites in `runtime/`; link by QR into private staging, no registration; run one pinned-account manual-receive stdio child with attachment downloads disabled and explicit ACI matching.
-- Wire link, disconnect, relink and chat selection to the Signal adapter through the shared Habitat-session-protected Settings flow. Use the same session protection for explicit send requests in the conversation. Expose bounded reads of selected chats and permit-bound single text sends through the companion. Show second-screen guidance and phone-side unlink instructions. Distinguish provider acceptance, sure rejection and unknown; never resend.
+- Wire link, disconnect, relink and chat selection to the Signal adapter through the shared Habitat-session-protected Settings flow. Expose bounded reads and single text sends to selected chats as ordinary tools through the recorded person UID, without a gateway permit or confirmation. Run the transport as a supervised child under the existing companion UID, with private device state held by the companion. Show second-screen guidance and phone-side unlink instructions. Distinguish provider acceptance, sure rejection and unknown; never resend.
 - Document operator upgrade, expiry/compatibility and license posture. Clear terms/account-risk and privacy gates before any networked smoke with two disposable accounts; record offline vs live qualification without claiming the former proves delivery.
 
 ## Focused checks

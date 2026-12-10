@@ -14,7 +14,7 @@ lane: messaging-apps
 lane_seq: 4
 ---
 
-# Qualify WhatsApp linked-device setup, selected reads and explicit sends end to end
+# Qualify WhatsApp linked-device setup, selected reads and sends end to end
 
 ## Description
 
@@ -24,7 +24,7 @@ Provide the second linked-device adapter in ADR 0043. A consumer account is not 
 
 - Build a thin stdio Baileys bridge with locked graph and Node, verified runtime artifacts and audited transitive licensing/notices. Persist native state with one writer and do not expose raw sockets or credentials.
 - Use the shared Habitat-session-protected Settings flow for QR and verified same-phone number pairing, chat selection and unlink. Bind selection and tool calls to proven canonical peer IDs; fail closed on missing/conflicting aliases and unsupported chats. Drop body history even when native protocol metadata is needed.
-- Qualify selected reads, permit-bound text sends from explicit requests in the shared Habitat conversation flow, conflict stop, provider logout and bounded disconnect with phone fallback. Report uncertain sends without replay. Document upgrade/relink and complete applicable terms, privacy and account-risk review before any approved disposable-account smoke.
+- Qualify selected reads, ordinary text sends to selected chats through the recorded person UID, without a gateway permit or confirmation, conflict stop, provider logout and bounded disconnect with phone fallback. Run the transport as a supervised child under the existing companion UID, with private device state held by the companion. Report uncertain sends without replay. Document upgrade/relink and complete applicable terms, privacy and account-risk review before any approved disposable-account smoke.
 
 ## Focused checks
 

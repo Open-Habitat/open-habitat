@@ -23,10 +23,10 @@ ADR 0043 specifies an isolated linked device for each person. Existing integrati
 
 ## Done criteria
 
-- The gateway uses the same Habitat session protections as existing integration connect flows for link management, Settings and send admission. Typed control stays gateway-only; typed use is bound to the recorded person UID through the existing daemon/stdio MCP relay pattern. Distinct fake adapters per app, staged state, supervision, typed failure states and protected policy. Prove child isolation from companion internals and sibling connectors; no raw RPC.
+- The gateway uses the same Habitat session protections as existing integration connect flows for link management and Settings. Typed control stays gateway-only; typed use is bound to the recorded person UID through the existing daemon/stdio MCP relay pattern. Distinct fake adapters per app, staged state, supervision, typed failure states and protected policy. The supervised app children run as the existing companion UID and share its trust boundary; prove isolation from both person UIDs. No raw RPC.
 - Selected-chat filtering at ingest and use, bounded ephemeral text, and fail-closed account binding, policy changes and disconnect.
-- A fresh authenticated owner turn authorizes one exact app/chat/text tuple; the validated relay call consumes it at most once. No model or CLI minting, automatic send or uncertain-send retry.
+- Sending is an ordinary tool under the recorded person UID, including native processes and tool-enabled turns. Dispatch one plain text message per valid call to a selected handle; no turn permit, approval UI or uncertain-send retry.
 
 ## Focused checks
 
-Use `scripts/test-focused.sh --area contracts` and focused `--area go` for companion, gateway, daemon and relay callers. Run the boundary with two distinct fixture Unix UIDs and synthetic secrets: filesystem/peer isolation, normal session and ownership checks, stale permit/replay, altered payload, guest and held/queued submission rejection, duplicate admission, cancel/withdrawal races, late provider results and off-policy content. Independently review and assess before landing.
+Use `scripts/test-focused.sh --area contracts` and focused `--area go` for companion, gateway, daemon and relay callers. Run the boundary with two distinct fixture Unix UIDs and synthetic secrets: filesystem/peer isolation, normal session and ownership checks, wrong-UID sends, deselected/stale handles, canceled or replaced link attempts, late adapter results, off-policy content, and no retry after uncertain dispatch. Independently review and assess before landing.

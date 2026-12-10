@@ -236,6 +236,49 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 			t.Fatal("companion refused", err)
 		}
 		return
+	case "messaging-use":
+		c, err := Resolve("alice")
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.PersonUID = 21001
+		f := os.NewFile(3, "fixture-use")
+		ln, err := net.FileListener(f)
+		f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer ln.Close()
+		m := NewMessaging(true, true)
+		setupMessageLink(t, m, Signal, &fakeMessageDevice{})
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := ServeMessagingUse(ctx, ln.(*net.UnixListener), c, m); err != nil {
+			t.Fatal(err)
+		}
+		return
+	case "messaging-client":
+		conn, err := net.DialTimeout("unix", messagingUseSocket("alice"), time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		_ = conn.SetDeadline(time.Now().Add(3 * time.Second))
+		body := `{"app":"signal","operation":"list_chats"}`
+		fmt.Fprintf(conn, "POST %s HTTP/1.1\r\nHost: unix\r\nConnection: close\r\nContent-Length: %d\r\n\r\n%s", messagingUsePath, len(body), body)
+		res, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		if err == nil {
+			defer res.Body.Close()
+		}
+		if os.Geteuid() == 21001 {
+			var reply messagingUseReply
+			if err != nil || res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&reply) != nil || reply.Chats == nil || len(*reply.Chats) != 0 {
+				t.Fatal("owner did not receive empty chat list", err)
+			}
+		} else if err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Fatal("foreign peer was not closed before reading the use request", err)
+		}
+		return
 	case "control-client":
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
@@ -356,6 +399,42 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 	if srv.ProcessState != nil {
 		t.Fatalf("companion ended: %s", out.String())
 	}
+	t.Run("messaging use kernel peer", func(t *testing.T) {
+		path := messagingUseSocket("alice")
+		if err := os.Mkdir(filepath.Dir(path), 0711); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(filepath.Dir(path), 0711); err != nil {
+			t.Fatal(err)
+		}
+		ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer ln.Close()
+		// Widen for this probe so foreign UIDs are refused by the peer
+		// check, not by file mode. Do not copy this mode into installation.
+		if err := os.Chmod(path, 0666); err != nil {
+			t.Fatal(err)
+		}
+		f, err := ln.File()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		cmd := asUser(companion, companion, "messaging-use")
+		cmd.ExtraFiles = []*os.File{f}
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
+		for _, uid := range []int{alice, bob, gateway} {
+			if b, err := asUser(uid, uid, "messaging-client").CombinedOutput(); err != nil {
+				t.Fatalf("messaging client uid %d: %v: %s", uid, err, b)
+			}
+		}
+	})
 }
 
 func probe(t *testing.T) {

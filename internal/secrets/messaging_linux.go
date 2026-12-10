@@ -1,0 +1,484 @@
+package secrets
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+)
+
+// MessagingApp identifies the two separately staged transports. A wire caller
+// cannot choose a binary, RPC method, account, or native state path.
+type MessagingApp string
+
+const (
+	Signal    MessagingApp = "signal"
+	WhatsApp  MessagingApp = "whatsapp"
+	maxChats               = 128
+	maxText                = 4096
+	maxRecent              = 16
+	recentTTL              = 15 * time.Minute
+	linkTTL                = 2 * time.Minute
+)
+
+type MessagingState string
+
+const (
+	MessagingUnsupported MessagingState = "runtime_unavailable"
+	MessagingUnlinked    MessagingState = "unlinked"
+	MessagingLinking     MessagingState = "linking"
+	MessagingEmpty       MessagingState = "linked_no_chats"
+	MessagingReady       MessagingState = "available"
+	MessagingUnavailable MessagingState = "unavailable"
+	MessagingRelink      MessagingState = "relink_required"
+	MessagingConflict    MessagingState = "conflicting_session"
+)
+
+type MessageOutcome string
+
+const (
+	MessageRejected MessageOutcome = "not_sent"
+	MessageAccepted MessageOutcome = "accepted"
+	MessageUnknown  MessageOutcome = "delivery_unknown"
+)
+
+// MessagingDevice is the private, trusted adapter interface. Close must stop
+// and reap the child before returning. Send must honor the deadline and must
+// not queue or retry; after dispatch an ambiguous outcome is MessageUnknown.
+// Send and Close must not call into Messaging or wait for an event
+// consumer that can be inside Messaging. The companion may close a device
+// while processing an event from it.
+type MessagingDevice interface {
+	Send(context.Context, string, string, string) MessageOutcome // verified account, canonical peer, text
+	Close()
+}
+
+// MessagingStage holds a session-scoped link attempt. The caller that owns
+// the adapter hands over the device only when the verified binding is known.
+// A stage has no access to the use plane.
+type MessagingStage struct {
+	app     MessagingApp
+	session string
+	until   time.Time
+}
+
+// DirectChat is verified metadata from a trusted adapter, not user input.
+// Unverified, ambiguous, and unsupported identities must not be supplied.
+type DirectChat struct {
+	Peer  string
+	Label string
+}
+
+type SelectedChat struct {
+	Handle string `json:"handle"`
+	Label  string `json:"label"`
+}
+
+type ExternalMessage struct {
+	Source     string    `json:"source"`
+	Text       string    `json:"text"`
+	ReceivedAt time.Time `json:"received_at"`
+}
+
+type choice struct {
+	peer   string
+	chat   SelectedChat
+	since  time.Time
+	recent []ExternalMessage
+	expiry *time.Timer
+}
+
+// MessagingLink is an in-process generation token. It is not serialized on
+// either listener. Late events for the same account on a stopped generation
+// cannot be mistaken for events from a replacement device.
+type MessagingLink struct {
+	app     MessagingApp
+	account string
+	device  MessagingDevice
+}
+
+type messagingSlot struct {
+	mu        sync.Mutex
+	supported bool
+	state     MessagingState
+	stage     *MessagingStage
+	link      *MessagingLink
+	known     map[string]string
+	chosen    map[string]*choice
+}
+
+// Messaging owns only ephemeral policy and message text. Losing it restores
+// no grants. It is owned by one person's companion and never a daemon.
+type Messaging struct{ signal, whatsapp messagingSlot }
+
+func NewMessaging(signal, whatsapp bool) *Messaging {
+	return &Messaging{signal: messagingSlot{supported: signal, state: MessagingUnlinked}, whatsapp: messagingSlot{supported: whatsapp, state: MessagingUnlinked}}
+}
+
+func (m *Messaging) slot(app MessagingApp) *messagingSlot {
+	switch app {
+	case Signal:
+		return &m.signal
+	case WhatsApp:
+		return &m.whatsapp
+	}
+	return nil
+}
+
+func (s *messagingSlot) expire() {
+	if s.stage != nil && !time.Now().Before(s.stage.until) {
+		s.stage = nil
+	}
+}
+
+func (m *Messaging) Status(app MessagingApp) MessagingState {
+	s := m.slot(app)
+	if s == nil || !s.supported {
+		return MessagingUnsupported
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.expire()
+	switch {
+	case s.stage != nil:
+		return MessagingLinking
+	case s.link == nil:
+		return s.state
+	case len(s.chosen) == 0:
+		return MessagingEmpty
+	default:
+		return MessagingReady
+	}
+}
+
+// Begin and CancelStage are called only by trusted management code. A new
+// attempt cannot silently replace an active link. Logout cancels by session.
+func (m *Messaging) Begin(app MessagingApp, session string) (*MessagingStage, error) {
+	s := m.slot(app)
+	if s == nil || !s.supported || session == "" {
+		return nil, ErrRefused
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.link != nil {
+		return nil, ErrRefused
+	}
+	stage := &MessagingStage{app: app, session: session, until: time.Now().Add(linkTTL)}
+	s.stage = stage
+	return stage, nil
+}
+
+func (m *Messaging) CancelStage(app MessagingApp, session string, stage *MessagingStage) {
+	s := m.slot(app)
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stage != nil && s.stage.session == session && (stage == nil || stage == s.stage) {
+		s.stage = nil
+	}
+}
+
+func validText(value string, limit int) bool {
+	return len(value) <= limit && strings.TrimSpace(value) != "" && utf8.ValidString(value) && !strings.ContainsRune(value, 0)
+}
+
+func chatMap(chats []DirectChat) (map[string]string, bool) {
+	if len(chats) > maxChats {
+		return nil, false
+	}
+	result := make(map[string]string, len(chats))
+	for _, c := range chats {
+		if !validText(c.Peer, 256) || !validText(c.Label, 256) {
+			return nil, false
+		}
+		if _, ok := result[c.Peer]; ok {
+			return nil, false
+		}
+		result[c.Peer] = c.Label
+	}
+	return result, true
+}
+
+// Complete takes ownership of a device and closes it if installation is
+// refused. The staged adapter must not reuse live native state. The
+// companion never accepts a caller's asserted account over the wire.
+func (m *Messaging) Complete(stage *MessagingStage, session, verifiedAccount string, chats []DirectChat, device MessagingDevice) (*MessagingLink, error) {
+	if device == nil {
+		return nil, ErrRefused
+	}
+	accepted := false
+	defer func() {
+		if !accepted {
+			device.Close()
+		}
+	}()
+	if stage == nil || session != stage.session || !validText(verifiedAccount, 256) {
+		return nil, ErrRefused
+	}
+	known, ok := chatMap(chats)
+	if !ok {
+		return nil, ErrRefused
+	}
+	s := m.slot(stage.app)
+	if s == nil {
+		return nil, ErrRefused
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.expire()
+	if s.stage != stage || s.link != nil {
+		return nil, ErrRefused
+	}
+	link := &MessagingLink{app: stage.app, account: verifiedAccount, device: device}
+	s.stage = nil
+	s.link = link
+	s.known = known
+	s.chosen = make(map[string]*choice)
+	accepted = true
+	return link, nil
+}
+
+func (s *messagingSlot) stop(state MessagingState) {
+	s.stage = nil
+	s.known = nil
+	for _, c := range s.chosen {
+		c.purge()
+	}
+	s.chosen = nil
+	if s.link != nil {
+		s.link.device.Close()
+		s.link = nil
+	}
+	s.state = state
+}
+
+func (m *Messaging) Disconnect(app MessagingApp) {
+	s := m.slot(app)
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stop(MessagingUnlinked)
+}
+
+// Lost never affects a later generation. No retained picks are restored
+// automatically on reconnect or relink.
+func (m *Messaging) Lost(link *MessagingLink, state MessagingState) {
+	if link == nil || state != MessagingRelink && state != MessagingConflict && state != MessagingUnavailable {
+		return
+	}
+	s := m.slot(link.app)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.link == link {
+		s.stop(state)
+	}
+}
+
+// UpdateChats replaces provider Settings metadata. Missing peer bindings
+// drop the corresponding choice and all retained text. Invalid account or
+// ambiguous metadata fails the entire connection closed.
+func (m *Messaging) UpdateChats(link *MessagingLink, account string, chats []DirectChat) {
+	if link == nil {
+		return
+	}
+	known, ok := chatMap(chats)
+	s := m.slot(link.app)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.link != link {
+		return
+	}
+	if account != link.account || !ok {
+		s.stop(MessagingRelink)
+		return
+	}
+	s.known = known
+	for peer, c := range s.chosen {
+		if _, present := known[peer]; !present {
+			c.purge()
+			delete(s.chosen, peer)
+		}
+	}
+}
+
+// Select is a control-plane full replacement, against the current verified
+// account and generation. An old Settings view cannot select on a new link.
+func (m *Messaging) Select(link *MessagingLink, peers []string) error {
+	if link == nil || len(peers) > maxChats {
+		return ErrRefused
+	}
+	s := m.slot(link.app)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.link != link {
+		return ErrRefused
+	}
+	next := make(map[string]*choice, len(peers))
+	for _, peer := range peers {
+		label, known := s.known[peer]
+		if !known || next[peer] != nil {
+			return ErrRefused
+		}
+		if old := s.chosen[peer]; old != nil {
+			next[peer] = old
+			continue
+		}
+		var key [16]byte
+		if _, err := rand.Read(key[:]); err != nil {
+			return ErrRefused
+		}
+		next[peer] = &choice{peer: peer, chat: SelectedChat{Handle: hex.EncodeToString(key[:]), Label: label}, since: time.Now()}
+	}
+	for peer, c := range s.chosen {
+		if next[peer] == nil {
+			c.purge()
+		}
+	}
+	s.chosen = next
+	return nil
+}
+
+func (c *choice) purge() {
+	if c.expiry != nil {
+		c.expiry.Stop()
+		c.expiry = nil
+	}
+	clear(c.recent)
+	c.recent = nil
+}
+
+// armExpiry runs under the slot lock. One timer per selected chat suffices;
+// it wakes independently of reads and never resurrects a deselected choice.
+func (s *messagingSlot) armExpiry(c *choice) {
+	if c.expiry != nil || len(c.recent) == 0 {
+		return
+	}
+	c.expiry = time.AfterFunc(time.Until(c.recent[0].ReceivedAt.Add(recentTTL)), func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.chosen[c.peer] == c {
+			c.expiry = nil
+			trimRecent(c, time.Now())
+			s.armExpiry(c)
+		}
+	})
+}
+
+func trimRecent(c *choice, now time.Time) {
+	i := 0
+	for i < len(c.recent) && now.Sub(c.recent[i].ReceivedAt) >= recentTTL {
+		i++
+	}
+	c.recent = slices.Delete(c.recent, 0, i)
+}
+
+// Ingest takes only eligible new plain text already classified by the
+// adapter (not history, disappearing/view-once or a group). Observed is the
+// time of eligibility at adapter ingress, not when a queued callback ran.
+func (m *Messaging) Ingest(link *MessagingLink, account, peer, text string, observed time.Time) {
+	if link == nil {
+		return
+	}
+	s := m.slot(link.app)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.link != link {
+		return
+	}
+	if account != link.account {
+		s.stop(MessagingRelink)
+		return
+	}
+	c := s.chosen[peer]
+	now := time.Now()
+	if c == nil || !validText(text, maxText) || observed.Before(c.since) || observed.After(now) || now.Sub(observed) >= recentTTL {
+		return
+	}
+	trimRecent(c, now)
+	if len(c.recent) == maxRecent {
+		c.recent = slices.Delete(c.recent, 0, 1)
+	}
+	c.recent = append(c.recent, ExternalMessage{Source: "external_message", Text: text, ReceivedAt: observed})
+	slices.SortStableFunc(c.recent, func(a, b ExternalMessage) int { return a.ReceivedAt.Compare(b.ReceivedAt) })
+	if c.expiry != nil && c.expiry.Stop() {
+		c.expiry = nil
+	}
+	s.armExpiry(c)
+}
+
+func (m *Messaging) List(app MessagingApp) []SelectedChat {
+	out := []SelectedChat{}
+	s := m.slot(app)
+	if s == nil {
+		return out
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, c := range s.chosen {
+		out = append(out, c.chat)
+	}
+	slices.SortFunc(out, func(a, b SelectedChat) int { return strings.Compare(a.Handle, b.Handle) })
+	return out
+}
+
+func (s *messagingSlot) byHandle(handle string) *choice {
+	if s.link != nil && len(handle) == 32 {
+		for _, c := range s.chosen {
+			if c.chat.Handle == handle {
+				return c
+			}
+		}
+	}
+	return nil
+}
+
+func (m *Messaging) Read(app MessagingApp, handle string) ([]ExternalMessage, error) {
+	s := m.slot(app)
+	if s == nil {
+		return nil, ErrRefused
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c := s.byHandle(handle)
+	if c == nil {
+		return nil, ErrRefused
+	}
+	trimRecent(c, time.Now())
+	return append([]ExternalMessage{}, c.recent...), nil
+}
+
+// Send performs one bounded dispatch, sequenced with control changes. Once
+// dispatched, a cancellation or refusal to receive the result is not proof
+// that the provider did not accept the message.
+func (m *Messaging) Send(ctx context.Context, app MessagingApp, handle, text string) MessageOutcome {
+	s := m.slot(app)
+	if s == nil || !validText(text, maxText) {
+		return MessageRejected
+	}
+	// Refuse contention rather than dispatch later after the caller's
+	// response window or delay a policy mutation behind queued sends.
+	if !s.mu.TryLock() {
+		return MessageRejected
+	}
+	defer s.mu.Unlock()
+	c := s.byHandle(handle)
+	if c == nil || ctx.Err() != nil {
+		return MessageRejected
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	switch result := s.link.device.Send(ctx, s.link.account, c.peer, text); result {
+	case MessageAccepted, MessageRejected:
+		return result
+	default:
+		return MessageUnknown
+	}
+}

@@ -22,8 +22,8 @@ Add only the Settings surfaces specified by ADR 0043 and prototype round 1. With
 
 ## Done criteria
 
-- Settings › Tiedot agenteille › Viestisovellukset uses existing integration tiles and short IPRally-style dialog. Show device name, linked-device path, an unofficial-client warning and sender/visibility disclosure. Support QR expiry/new code/cancel and the provider-dependent same-phone fallback.
-- After link, show only Settings metadata, start with no chats selected, disable group choices with a reason, and support editing the list and confirmed disconnect. Distinguish relink, unavailable and operator-action states. No panel or send approval UI.
+- Settings › Tiedot agenteille › Viestisovellukset uses existing integration tiles and short IPRally-style dialog. Show device name, linked-device path, an unofficial-client warning and disclosure that selected chats can be read and sent to by processes under the person’s UID, including the agent and tool-enabled turns. Support QR expiry/new code/cancel and the provider-dependent same-phone fallback.
+- After link, show only Settings metadata, start with no chats selected, disable group choices with a reason, and support editing the list and confirmed disconnect. Distinguish relink, unavailable and operator-action states. No panel, send permit or approval UI. Transports run under the existing companion UID; Settings never handles native device state.
 - Link management and chat settings use the same Habitat session protections as existing integration connect flows. Only the initiating owner session sees transient pairing material, in a no-store response and never via ordinary status or logs. Stale attempts cannot commit a link.
 
 ## Focused checks

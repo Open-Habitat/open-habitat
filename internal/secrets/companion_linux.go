@@ -219,16 +219,16 @@ func peerUID(c *net.UnixConn) int {
 	return int(cred.Uid)
 }
 
-// gatewayOnly closes every accepted connection whose kernel peer is not the
-// gateway, before the HTTP server reads from it, and bounds concurrency.
-type gatewayOnly struct {
+// uidOnly closes every connection whose kernel peer differs from the
+// listener's fixed UID, before HTTP reads from it, and bounds concurrency.
+type uidOnly struct {
 	*net.UnixListener
-	gateway int
-	ctx     context.Context
-	slots   chan struct{}
+	uid   int
+	ctx   context.Context
+	slots chan struct{}
 }
 
-func (l *gatewayOnly) Accept() (net.Conn, error) {
+func (l *uidOnly) Accept() (net.Conn, error) {
 	for {
 		if l.ctx.Err() != nil {
 			return nil, net.ErrClosed
@@ -241,7 +241,7 @@ func (l *gatewayOnly) Accept() (net.Conn, error) {
 			}
 			return nil, err
 		}
-		if peerUID(c) != l.gateway {
+		if peerUID(c) != l.uid {
 			_ = c.Close()
 			continue
 		}
@@ -312,7 +312,11 @@ func Serve(ctx context.Context, ln *net.UnixListener, c Config, h http.Handler) 
 	if ln == nil || h == nil || c.UID <= 0 || c.UID != os.Geteuid() || c.GatewayUID <= 0 || c.GatewayUID == c.UID || ln.Addr().String() != c.Socket {
 		return ErrRefused
 	}
-	guard := &gatewayOnly{UnixListener: ln, gateway: c.GatewayUID, ctx: ctx, slots: make(chan struct{}, 16)}
+	return servePeer(ctx, ln, c.GatewayUID, h)
+}
+
+func servePeer(ctx context.Context, ln *net.UnixListener, uid int, h http.Handler) error {
+	guard := &uidOnly{UnixListener: ln, uid: uid, ctx: ctx, slots: make(chan struct{}, 16)}
 	srv := &http.Server{Handler: h, ReadHeaderTimeout: deadline, ReadTimeout: deadline, WriteTimeout: deadline, IdleTimeout: deadline, MaxHeaderBytes: maxHeaders}
 	srv.SetKeepAlivesEnabled(false)
 	done := make(chan struct{})
