@@ -173,18 +173,17 @@ func (c *ConversationController) chooseSection(q agentConversationQuery, section
 		return nil, 503, "native_source_unavailable"
 	}
 	reply := map[string]any{"schema_version": 1, "agent_id": q.id, "agent_section": choice, "changed": changed}
-	// The rail honours running only while something brings the agent back.
-	// Say now whether that holds, so the agent does not tell the person the
-	// conversation moved when it will not.
+	// A pending wake only holds Running when the agent explicitly chooses
+	// it. Report that hold separately from the rail's wake-only default.
 	if section == "running" {
 		if why, known := c.runningHeldBy(q.id, rpc); why != "" {
 			reply["effective_section"], reply["held_by"] = "running", why
 		} else if !known {
 			reply["effective_section"] = "yours"
-			reply["warning"] = "running_unverified: Habitat could not check your live waits just now and no wake of yours is pending; do not tell the person the conversation moved unless a wake is set"
+			reply["warning"] = "running_unverified: Habitat could not check your live waits just now and no wake of yours is pending; do not tell the person the conversation moved"
 		} else {
 			reply["effective_section"] = "yours"
-			reply["warning"] = "running_not_held: no pending wake and no live wait that will wake you, so the conversation shows in Sinun vuorosi when your turn ends; set a wake or start the wait first, or do not tell the person it moved"
+			reply["warning"] = "running_not_held: no pending wake and no live wait that will wake you, so the conversation shows in Sinun vuorosi when your turn ends; do not tell the person it moved"
 		}
 	} else {
 		reply["effective_section"] = section

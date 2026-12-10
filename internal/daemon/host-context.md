@@ -73,9 +73,10 @@ length does not match `n` because a chat app cut the link, is left out whole.
 
 ### The rail
 
-After your reply the rail defaults to *Käynnissä* while Habitat can verify
-your own live waits that will wake you or you have a pending wake, otherwise
-to *Sinun vuorosi*; once the wake fires or is cancelled, to *Sinun vuorosi*.
+After your reply, verified live waits keep the conversation in *Käynnissä*.
+If all that remains is a scheduled wake, the conversation defaults to
+*Hiljaiset*; you don't need to choose `quiet`. Otherwise a reply defaults to
+*Sinun vuorosi*.
 When you ask, offer or report something for the person to read, raise it
 before your final reply:
 
@@ -100,11 +101,11 @@ reminder or a later follow-up, set a wake:
 open-habitat agent wake create --current --at "$WAKE_AT" --note "what to do then" --json
 ```
 
-Setting it does not choose the section: while it is pending the conversation
-defaults to Käynnissä, so a turn that asks the person something or has a
-result to read sets `yours` itself. At that
-time Habitat starts Pi if it has stopped and gives you a turn with the note,
-and your reply rises to Sinun vuorosi. Set `WAKE_AT` to a future RFC 3339 time with an explicit offset or
+Setting it does not choose the section. A wake-only turn defaults to
+*Hiljaiset*. Choose `yours` if the person has something to answer or read,
+also when reporting back from a wake with another wake still pending. At the
+scheduled time Habitat starts Pi if it has stopped and gives you a turn with
+the note. Set `WAKE_AT` to a future RFC 3339 time with an explicit offset or
 `Z`. Waking while the daemon is stopped needs a working user manager. An
 unconfirmed wake may still exist: inspect `wake list --current` before
 promising a reminder. The agent skill has `wake list`, `update` and `delete`.

@@ -5,8 +5,8 @@ import { expect, type Page, test } from "./worker-host";
 
 // Scheduled wake: the agent's wake (here created by the
 // fixture as the conversation's Pi would run agent wake create --current
-// during its turn, followed by section update --section quiet for a turn that
-// only waits) shows the wake time at the row's end in Hiljaiset, the bar lets the person move or cancel it, and archiving
+// during its turn) shows the wake time at the row's end in Hiljaiset for a
+// wake-only reply. The bar lets the person move or cancel it, and archiving
 // cancels it with no question, and the notice's undo brings the wake back.
 test.use({
   baseURL: hostOrigin,
@@ -46,9 +46,7 @@ async function start(page: Page, language = "fi"): Promise<string> {
   return new URL(page.url()).searchParams.get("conversation") ?? "";
 }
 
-/** The agent sets a wake during its running turn and, since the turn only
- * waits for it, places the conversation in Hiljaiset: the wake alone does
- * not move it. */
+/** The agent sets a wake during its running turn without choosing a section. */
 async function wake(page: Page, id: string, at: Date, note: string) {
   await expect
     .poll(
@@ -61,13 +59,6 @@ async function wake(page: Page, id: string, at: Date, note: string) {
       { timeout: 15000 },
     )
     .toBe(204);
-  expect(
-    (
-      await page.request.get(
-        `/fixture/agent-section?id=${encodeURIComponent(id)}&section=quiet`,
-      )
-    ).status(),
-  ).toBe(204);
 }
 
 const inDays = (days: number, hour = 9) => {
@@ -259,14 +250,13 @@ test("@scheduled-wake the waiting row shows its wake time and the chip moves and
     row(page, "rail-quiet", id).getByTestId("rail-wake-time"),
   ).toHaveAttribute("datetime", moved.toISOString(), { timeout: 15000 });
 
-  // Peru herätys: the chip and the time go; the row stays in Hiljaiset.
+  // Cancelling the last wake restores the ordinary reply with no clock.
   await page.getByTestId("wake-chip").click();
   await page.getByTestId("wake-bar").getByTestId("wake-cancel").click();
   await expect(page.getByTestId("wake-bar")).toHaveCount(0);
-  await expect(
-    row(page, "rail-quiet", id).getByTestId("rail-wake-time"),
-  ).toHaveCount(0);
-  await expect(row(page, "rail-quiet", id)).toBeVisible();
+  const yours = row(page, "rail-yours", id);
+  await expect(yours).toBeVisible();
+  await expect(yours.getByTestId("rail-wake-time")).toHaveCount(0);
 });
 
 test("@scheduled-wake archiving cancels the wake without asking, and the notice's undo restores it", async ({

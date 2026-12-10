@@ -1122,9 +1122,8 @@ describe("the agent's own section choice", () => {
     ).toBe("running");
   });
 
-  it("holds an explicit running choice while a pending wake brings the agent back", () => {
-    // A wake alone: no process waits, the daemon reports reply_wait live.
-    // The Pi may be stopped (idle stop, restart): the wake restarts it.
+  it("puts a wake-only reply in Quiet, without overriding live work or choices", () => {
+    // A wake alone works even after an idle stop or daemon restart.
     const woken = agent("c", {
       last_reply: reply,
       process: "confirmed_exited",
@@ -1140,12 +1139,45 @@ describe("the agent's own section choice", () => {
       ],
     });
     const view = (row: Agent) => run([row], { attention: [["c", "new"]] });
-    expect(section(view(woken), "c")).toBe("running");
+    expect(section(view(woken), "c")).toBe("quiet");
+    expect(view(woken).quiet[0].readyKey).toBeUndefined();
+    expect(section(view({ ...woken, ...worker }), "c")).toBe("running");
+    expect(section(view({ ...woken, ...waits, reply_wait: "live" }), "c")).toBe(
+      "running",
+    );
     expect(section(view({ ...woken, ...choose("running") }), "c")).toBe(
       "running",
     );
     expect(section(view({ ...woken, ...choose("yours") }), "c")).toBe("yours");
-    // The wake fired or was cancelled (no longer listed): nothing holds it.
+    expect(
+      section(
+        view({ ...woken, turn_mark: { state: "raised", at: at(6) } }),
+        "c",
+      ),
+    ).toBe("yours");
+    expect(
+      section(
+        view({
+          ...woken,
+          ...choose("running"),
+          turn_mark: { state: "not_now", at: at(6), reply_id: "r1" },
+        }),
+        "c",
+      ),
+    ).toBe("quiet");
+    // A reply after the final wake fires is new even after Ei nyt.
+    expect(
+      section(
+        view({
+          ...woken,
+          wakes: undefined,
+          last_reply: { id: "r2", at: at(10) },
+          turn_mark: { state: "not_now", at: at(6), reply_id: "r1" },
+        }),
+        "c",
+      ),
+    ).toBe("yours");
+    // A cancelled wake no longer holds an explicit Running choice.
     expect(
       section(view({ ...woken, ...choose("running"), wakes: undefined }), "c"),
     ).toBe("yours");

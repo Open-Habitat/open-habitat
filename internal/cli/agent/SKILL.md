@@ -112,18 +112,18 @@ A successful command does not mean the person saw it. It is not an alarm and
 nothing is delivered later; for that, set a wake.
 
 **The rail section** (`section update --current --section yours|running|quiet`).
-After your reply the default is *Käynnissä* while Habitat can verify your
-own live waits that will wake you or you have a pending wake, otherwise
-*Sinun vuorosi*. Once the wake fires, is cancelled or the wait ends, the
-default is *Sinun vuorosi* again. Choose `yours`
+After your reply, verified live waits keep the conversation in *Käynnissä*.
+If all that remains is a scheduled wake, the default is *Hiljaiset*; you
+don't need to choose `quiet`. Otherwise a reply defaults to *Sinun vuorosi*.
+Choose `yours`
 before your final reply when you ask, offer or report something for the
 person to read. An older open question is not a new ask; don't repeat open
 questions in every update. Choose `running` to keep the row with your work
 while Habitat sees it running or a wake of yours is pending, or `quiet` when
 the person asks. The reply of `section update` carries `effective_section`:
 when you chose `running` and nothing holds it (no pending wake, no live wait)
-it says `yours` and a `warning`, so set the wake or start the wait first and
-never tell the person the conversation moved when it did not. The choice
+it says `yours` and a `warning`. Don't tell the person the conversation moved
+when it did not. The choice
 lasts for this turn; the person's own *Nosta* or *Ei nyt* wins.
 
 **A wake** (`wake create --current --at … --note …`, *Ajastettu herätys*) is
@@ -135,10 +135,9 @@ the note, saying also if the wake is late or the person moved it. So write the
 note for your later self, what to do and why; the person sees it in the
 conversation. Resolve "Thursday morning" in the person's time zone and ask
 when it is unclear, since `--at` wants an explicit offset. Setting it does not
-choose the section: while the wake is pending the conversation defaults to
-*Käynnissä*, so a turn that asks something or has a result to read sets `yours`
-itself, and `quiet` is for when the person asks. Your reply at the
-wake rises to Sinun vuorosi. There is no recurrence: set the next wake when
+choose the section. A wake-only turn defaults to *Hiljaiset*. Choose `yours`
+if the person has something to answer or read, also when reporting back from
+a wake with another wake still pending. There is no recurrence: set the next wake when
 you wake. Tell the person what you set and for when, and only promise a reminder the command
 confirmed (waking while the daemon is stopped needs a working user manager;
 `wake_limit_reached` at 100 pending means none was set). `wake list|update|delete`

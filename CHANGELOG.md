@@ -37,7 +37,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Multiplayer conversations stay out of the regular Pi resume list and do not support generated titles or recaps.
 - The agent runtime is Pi 1.9.0 (was 1.5.2). Runtime archives are rebuilt for the release.
 - Before archiving a conversation with many completed workers, the check for retained work can finish sooner without skipping those workers.
-- A finished reply defaults to Running while the agent is waiting on verified background work that will wake it when it finishes. Without that wait, the normal default is Your turn; explicit choices and questions still take precedence.
+- When all that remains is a scheduled wake, the conversation goes to Quiet, not Running or Your turn. Ongoing work still shows in Running, and questions, explicit section choices, and your own Raise or Not now still take precedence.
 - In experimental multiplayer conversations, other participants' messages appear in left-aligned bubbles, distinct from your own messages.
 - In shared conversations, the agent is asked to keep replies to a few sentences unless someone asks for more detail, and to stay out of messages meant for someone else. Solo conversations are unchanged.
 - Connection dialogs for Apple, Atlassian, Google, IPRally, Microsoft and Trello get to the setup steps sooner. The warning for conversation links is shorter, and Outputs no longer shows a public-link count in navigation.

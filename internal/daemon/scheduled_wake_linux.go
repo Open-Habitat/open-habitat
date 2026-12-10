@@ -25,8 +25,8 @@ import (
 )
 
 // Scheduled wake: the agent asks to be woken at a time, the
-// conversation waits meanwhile (Käynnissä by default), and at that time Habitat starts
-// its Pi if it has stopped and gives the agent a turn with the wake's note.
+// conversation waits in Hiljaiset if that's all that remains. At that time
+// Habitat starts its Pi if it has stopped and gives it a turn with the note.
 // The reply then rises to Sinun vuorosi like any reply. The person never sets
 // a wake directly; they ask the agent, which runs
 // `open-habitat agent wake create --current`. The person can move or cancel a
@@ -574,9 +574,8 @@ func (c *ConversationController) createWake(q agentConversationQuery, at, note, 
 	if !replayed {
 		diagnostic.New(os.Stderr, "daemon").Info("scheduled_wake", "outcome", "created", "agent_id", q.id, "wake_id", made.ID)
 		// Setting a wake does not choose the rail section: the same turn may
-		// ask the person something. The pending wake makes the snapshot's
-		// reply_wait live, so the default is Käynnissä; an agent that asks
-		// sets yours itself.
+		// ask the person something. The rail uses the pending wake to put a
+		// wake-only reply in Hiljaiset; reply_wait is for verified live work.
 		c.wakesChanged(q.id)
 	}
 	return reply, 0, ""
@@ -779,8 +778,8 @@ func (c *ConversationController) restoreWakes(agentID, archivedAt string, restor
 	if err != nil || len(touched) == 0 {
 		return undo, err
 	}
-	// The rail section is not restored: archiving cleared the agent's choice
-	// and keeps no copy, and a pending wake is no reason for Hiljaiset.
+	// Restore only the wakes, not the agent's old section choice. The rail
+	// projects the restored wakes under its ordinary rules.
 	c.scheduleWakes()
 	undo = func() {
 		if restoreArchived {

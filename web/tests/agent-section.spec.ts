@@ -142,7 +142,7 @@ async function setWake(page: Page, id: string) {
     .toBe(204);
 }
 
-test("@agent-section a pending wake holds the reply in Käynnissä, by default and by an explicit running choice, but not against yours", async ({
+test("@agent-section a wake-only reply defaults to Quiet, but explicit section choices and personal marks win", async ({
   page,
 }) => {
   test.setTimeout(120000);
@@ -155,10 +155,19 @@ test("@agent-section a pending wake holds the reply in Käynnissä, by default a
   await expect(page.getByTestId("composer-stop")).toHaveCount(0, {
     timeout: 60000,
   });
-  await expect(row(page, "rail-running", id)).toBeVisible({ timeout: 30000 });
-  await expect(row(page, "rail-yours", id)).toHaveCount(0);
+  const quiet = row(page, "rail-quiet", id);
+  await expect(quiet).toBeVisible({ timeout: 30000 });
+  await expect(quiet.getByTestId("rail-wake-time")).toBeVisible();
+  await quiet.hover();
+  await quiet.getByTestId("rail-raise-conversation").click();
+  await expect(row(page, "rail-yours", id)).toBeVisible();
+  await row(page, "rail-yours", id).hover();
+  await row(page, "rail-yours", id)
+    .getByTestId("rail-lower-conversation")
+    .click();
+  await expect(quiet).toBeVisible();
 
-  // Explicit running holds as the default does.
+  // Explicit running still holds.
   await page.getByTestId("message-input").fill("hidas wake running");
   await page.getByTestId("send").click();
   await expect(page.getByTestId("composer-stop")).toBeVisible();
