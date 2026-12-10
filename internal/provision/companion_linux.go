@@ -67,6 +67,12 @@ func companionUnits(person string) []string {
 	return []string{"open-habitat-secrets@" + person + ".service", "open-habitat-secrets@" + person + ".socket"}
 }
 
+// companionUseUnit is the companion's Microsoft use socket (ADR 0042). Its
+// template may be absent on an installation that predates it; when present,
+// it is verified as exactly as the control socket, stopped with the
+// companion, and started only for a connection that has been cut over.
+func companionUseUnit(person string) string { return "open-habitat-secrets-use@" + person + ".socket" }
+
 // companionHost is the companion part of the native executor. Test
 // executors that do not implement it simply have no companions.
 type companionHost interface {
@@ -209,6 +215,9 @@ func (e *LinuxHostExecutor) companionUnitPolicy(ctx context.Context, i ExecutorI
 	if !exactExec(b, "ExecStartPre", companionBinary+" secrets-activation-check "+i.username) {
 		return errCompanion
 	}
+	if err := e.companionUsePolicy(ctx, i, name, service); err != nil {
+		return err
+	}
 	b, err = e.command(ctx, systemctl, "show", service, "--property=LoadState,User,Group,SupplementaryGroups,NoNewPrivileges,ProtectHome,DynamicUser,DropInPaths,ExecStart,EnvironmentFiles,KillMode", "--no-pager")
 	// No drop-in may change either unit: the shipped templates, which host
 	// maintenance verifies byte for byte, are the whole policy, so a
@@ -220,6 +229,29 @@ func (e *LinuxHostExecutor) companionUnitPolicy(ctx context.Context, i ExecutorI
 		return errCompanion
 	}
 	return ctx.Err()
+}
+
+// companionUsePolicy checks the Microsoft use socket when its template is
+// installed: the companion's socket in the person's group at exactly the use
+// path, behind the same root activation check, passing its descriptor only
+// to the companion's service. An absent template is an installation that
+// predates it, where nothing can bind the use path but the companion itself,
+// whose directory the activation check keeps empty of anything else.
+func (e *LinuxHostExecutor) companionUsePolicy(ctx context.Context, i ExecutorIdentity, name, service string) error {
+	b, err := e.command(ctx, systemctl, "show", companionUseUnit(i.username), "--property=LoadState,FragmentPath,SocketMode,SocketUser,SocketGroup,RemoveOnStop,FileDescriptorName,Triggers,Listen,Accept,ExecStartPre,DropInPaths", "--no-pager")
+	if err != nil {
+		return errCompanion
+	}
+	if properties(b, map[string]string{"LoadState": "not-found", "FragmentPath": "", "DropInPaths": "", "Triggers": ""}) {
+		return nil
+	}
+	if !properties(b, map[string]string{"LoadState": "loaded", "SocketMode": "0660", "SocketUser": name, "SocketGroup": i.username, "RemoveOnStop": "yes", "FileDescriptorName": "microsoft", "Triggers": service, "Listen": companionMicrosoftSocketFor(i.username) + " (Stream)", "Accept": "no", "DropInPaths": ""}) || !strings.Contains(string(b), "FragmentPath=/") {
+		return errCompanion
+	}
+	if !exactExec(b, "ExecStartPre", companionBinary+" secrets-activation-check "+i.username) {
+		return errCompanion
+	}
+	return nil
 }
 
 // exactExec accepts exactly one structured key line running argv (a

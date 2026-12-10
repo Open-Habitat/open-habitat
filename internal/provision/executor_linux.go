@@ -103,7 +103,7 @@ func commandBudget(ctx context.Context, path string, args ...string) time.Durati
 	}
 	// The secrets companion holds no children; its stop is short but may
 	// wait for an in-flight control request to finish.
-	if path == systemctl && len(args) == 3 && args[0] == "stop" && strings.HasPrefix(args[1], "open-habitat-secrets@") {
+	if path == systemctl && (len(args) == 3 && args[0] == "stop" && strings.HasPrefix(args[1], "open-habitat-secrets@") || len(args) == 2 && args[0] == "stop" && strings.HasPrefix(args[1], "open-habitat-secrets-use@")) {
 		budget = 15 * time.Second
 	}
 	// A removal's close-out waits for the person's user manager, with

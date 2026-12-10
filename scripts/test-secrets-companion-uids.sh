@@ -26,5 +26,5 @@ timeout 600 podman run --rm --network none \
     chmod 755 /var/tmp/secrets.test /var/tmp/provision.test
     cd /var/tmp
     SECRETS_UID_CONTAINER=1 ./secrets.test -test.run "^TestCompanionDistinctUIDs$" -test.v -test.count=1
-    PROVISION_UID_CONTAINER=1 ./provision.test -test.run "^(TestCompanionAccountAsRoot|TestWithdrawalStopListenersAsRoot|TestUsePlaneLifecycleAsRoot)$" -test.v -test.count=1
+    PROVISION_UID_CONTAINER=1 ./provision.test -test.run "^(TestCompanionAccountAsRoot|TestWithdrawalStopListenersAsRoot|TestUsePlaneLifecycleAsRoot|TestUseDirectoryAdmitsOnlyTheMicrosoftSocket)$" -test.v -test.count=1
   '

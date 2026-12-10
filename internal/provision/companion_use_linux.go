@@ -6,11 +6,21 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 
 	"golang.org/x/sys/unix"
 )
 
-const companionUseBase = "/run/oh-egress"
+const (
+	companionUseBase = "/run/oh-egress"
+	// microsoftUseName is the one entry a use directory may hold: the
+	// Microsoft use socket that systemd binds for the companion (ADR 0042).
+	microsoftUseName = "microsoft.sock"
+)
+
+func companionMicrosoftSocketFor(person string) string {
+	return filepath.Join(companionUseBase, person, microsoftUseName)
+}
 
 // The pin is a root-only systemd EnvironmentFile, not a provider credential.
 // A dot cannot occur in a person name, so pins and use directories cannot alias.
@@ -82,8 +92,6 @@ func observeUseDir(base int, i ExecutorIdentity, unfinished bool) (bool, error) 
 	}
 	f := os.NewFile(uintptr(fd), i.username)
 	defer f.Close()
-	// No adapter exists yet. Even a socket with correct mode and ownership
-	// would be an unknown route, not something to inherit or clean up here.
 	valid := useMetadata(fd, i.companionUID, i.uid, unix.S_IFDIR|02750)
 	if unfinished {
 		valid = useMetadata(fd, 0, 0, unix.S_IFDIR|0700) || useMetadata(fd, 0, 0, unix.S_IFDIR|02750)
@@ -91,10 +99,26 @@ func observeUseDir(base int, i ExecutorIdentity, unfinished bool) (bool, error) 
 	if !valid {
 		return false, errCompanion
 	}
-	if _, err := f.Readdirnames(1); err != io.EOF {
+	// The only entry that may exist is the Microsoft use socket exactly as
+	// systemd binds it: anything else, even a socket of another name with
+	// correct mode and ownership, is an unknown route, never inherited or
+	// cleaned up here. An unfinished directory holds nothing at all.
+	names, err := f.Readdirnames(2)
+	if err != nil && err != io.EOF || len(names) > 1 {
+		return false, errCompanion
+	}
+	if len(names) == 1 && (unfinished || names[0] != microsoftUseName || !useSocket(fd, i)) {
 		return false, errCompanion
 	}
 	return true, nil
+}
+
+// useSocket reports whether the use directory's entry is the Microsoft
+// socket systemd binds: the companion's, in the person's group, 0660, one
+// link, without following a link.
+func useSocket(dir int, i ExecutorIdentity) bool {
+	var st unix.Stat_t
+	return unix.Fstatat(dir, microsoftUseName, &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode == unix.S_IFSOCK|0660 && st.Uid == i.companionUID && st.Gid == i.uid && st.Nlink == 1
 }
 
 // reconcileCompanionUse runs in the socket's root activation gate under the
@@ -204,6 +228,11 @@ func retireUseAt(base int, i ExecutorIdentity) error {
 		return errCompanion
 	}
 	if dir {
+		// Both companion units are stopped here, so a socket still present
+		// is one RemoveOnStop missed: nothing listens on it any more.
+		if err := retireUseSocket(base, i); err != nil {
+			return err
+		}
 		if err := unix.Unlinkat(base, i.username, unix.AT_REMOVEDIR); err != nil {
 			return err
 		}
@@ -212,4 +241,16 @@ func retireUseAt(base int, i ExecutorIdentity) error {
 		return unix.Unlinkat(base, usePinName(i), 0)
 	}
 	return nil
+}
+
+func retireUseSocket(base int, i ExecutorIdentity) error {
+	fd, err := openDir(base, i.username)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(fd)
+	if !useSocket(fd, i) {
+		return nil
+	}
+	return unix.Unlinkat(fd, microsoftUseName, 0)
 }

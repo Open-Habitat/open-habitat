@@ -36,7 +36,7 @@ with tarfile.open(archive, 'r:gz') as tar:
     tar.extractall(dest, filter='data')
 PY
 root=$(find "$tmp" -mindepth 1 -maxdepth 1 -type d);[[ -n $root ]]
-for p in bin/open-habitat bin/runtime-release bin/open-habitat-mcp-relay web/index.html systemd/open-habitat-gateway.service systemd/open-habitat-broker.service systemd/open-habitat-broker.socket systemd/open-habitat-revoke.socket systemd/open-habitat-daemon@.service systemd/open-habitat-daemon@.socket systemd/open-habitat-agent@.socket systemd/open-habitat-guest@.socket systemd/open-habitat-secrets@.socket systemd/open-habitat-secrets@.service systemd/open-habitat-proc.service systemd/open-habitat-storage.service systemd/open-habitat-binding@.service systemd/polkit.service.d/open-habitat-proc.conf systemd/systemd-logind.service.d/open-habitat-proc.conf sysusers.d/open-habitat.conf tmpfiles.d/open-habitat.conf MANIFEST.sha256 licenses/DEPENDENCIES.md site/schema.json site/example.json operator/SKILL.md;do [[ -f "$root/$p" ]]||{ echo "error: package missing $p" >&2;exit 1;};done
+for p in bin/open-habitat bin/runtime-release bin/open-habitat-mcp-relay web/index.html systemd/open-habitat-gateway.service systemd/open-habitat-broker.service systemd/open-habitat-broker.socket systemd/open-habitat-revoke.socket systemd/open-habitat-daemon@.service systemd/open-habitat-daemon@.socket systemd/open-habitat-agent@.socket systemd/open-habitat-guest@.socket systemd/open-habitat-secrets@.socket systemd/open-habitat-secrets@.service systemd/open-habitat-secrets-use@.socket systemd/open-habitat-proc.service systemd/open-habitat-storage.service systemd/open-habitat-binding@.service systemd/polkit.service.d/open-habitat-proc.conf systemd/systemd-logind.service.d/open-habitat-proc.conf sysusers.d/open-habitat.conf tmpfiles.d/open-habitat.conf MANIFEST.sha256 licenses/DEPENDENCIES.md site/schema.json site/example.json operator/SKILL.md;do [[ -f "$root/$p" ]]||{ echo "error: package missing $p" >&2;exit 1;};done
 python3 - "$root" <<'PY'
 import hashlib, pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
@@ -60,6 +60,7 @@ allowed = {'bin/open-habitat', 'bin/runtime-release', 'bin/open-habitat-mcp-rela
            'systemd/open-habitat-daemon@.service', 'systemd/open-habitat-daemon@.socket',
            'systemd/open-habitat-agent@.socket', 'systemd/open-habitat-guest@.socket',
            'systemd/open-habitat-secrets@.socket', 'systemd/open-habitat-secrets@.service',
+           'systemd/open-habitat-secrets-use@.socket',
            'systemd/open-habitat-broker.service', 'systemd/open-habitat-broker.socket',
            'systemd/open-habitat-proc.service', 'systemd/open-habitat-storage.service', 'systemd/open-habitat-binding@.service',
            'systemd/polkit.service.d/open-habitat-proc.conf',
@@ -224,6 +225,19 @@ if unit('open-habitat-secrets@.service') != {
         'StateDirectory': 'oh-secrets/%i', 'StateDirectoryMode': '0700', 'UMask': '0077',
         'Restart': 'on-failure'}}:
     sys.exit('error: secrets companion service policy differs')
+# The companion's Microsoft use socket (ADR 0042): the companion's, in the
+# person's group, in the use directory the same root check reconciles, passed
+# only to the companion's service and stopped with its control socket.
+if unit('open-habitat-secrets-use@.socket') != {
+    '[Unit]': {'Description': 'Open Habitat secrets companion Microsoft use socket for %i',
+        'Requires': 'open-habitat-secrets@%i.socket', 'After': 'open-habitat-secrets@%i.socket',
+        'PartOf': 'open-habitat-secrets@%i.socket'},
+    '[Socket]': {'ExecStartPre': '/opt/open-habitat/current/open-habitat secrets-activation-check %i',
+        'ListenStream': '/run/oh-egress/%i/microsoft.sock',
+        'SocketMode': '0660', 'SocketUser': '%i-secrets', 'SocketGroup': '%i',
+        'FileDescriptorName': 'microsoft',
+        'Service': 'open-habitat-secrets@%i.service', 'RemoveOnStop': 'yes'}}:
+    sys.exit('error: secrets companion use socket policy differs')
 daemon_deps = unit('open-habitat-daemon@.service')['[Unit]']
 for socket in ('open-habitat-daemon@%i.socket', 'open-habitat-agent@%i.socket', 'open-habitat-guest@%i.socket'):
     if socket not in daemon_deps.get('Requires', '').split() or socket not in daemon_deps.get('After', '').split():

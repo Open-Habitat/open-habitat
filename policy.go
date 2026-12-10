@@ -44,6 +44,9 @@ var SecretsSocket string
 //go:embed systemd/open-habitat-secrets@.service
 var SecretsService string
 
+//go:embed systemd/open-habitat-secrets-use@.socket
+var SecretsUseSocket string
+
 //go:embed systemd/open-habitat-daemon@.service
 var DaemonService string
 

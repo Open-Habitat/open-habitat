@@ -474,7 +474,8 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 	}
 	t.Run("messaging use kernel peer", func(t *testing.T) {
 		path := messagingUseSocket("alice")
-		if err := os.Mkdir(filepath.Dir(path), 0711); err != nil {
+		// The Microsoft case above already made alice's use directory.
+		if err := os.Mkdir(filepath.Dir(path), 0711); err != nil && !os.IsExist(err) {
 			t.Fatal(err)
 		}
 		if err := os.Chmod(filepath.Dir(path), 0711); err != nil {

@@ -292,6 +292,7 @@ func companionUnitOutputs(person string) map[string]string {
 	exec := "ExecStart={ path=/opt/open-habitat/current/open-habitat ; argv[]=/opt/open-habitat/current/open-habitat secrets exec --person " + person + " ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }"
 	return map[string]string{
 		"socket":  "LoadState=loaded\nFragmentPath=/etc/systemd/system/open-habitat-secrets@.socket\nSocketMode=0660\nDirectoryMode=0710\nSocketUser=" + person + "-secrets\nSocketGroup=open-habitat-gateway\nRemoveOnStop=yes\nFileDescriptorName=secrets\nTriggers=open-habitat-secrets@" + person + ".service\nListen=/run/open-habitat/users/" + person + "/secrets.sock (Stream)\nAccept=no\nDropInPaths=\n" + pre + "\n",
+		"use":     "LoadState=loaded\nFragmentPath=/etc/systemd/system/open-habitat-secrets-use@.socket\nSocketMode=0660\nSocketUser=" + person + "-secrets\nSocketGroup=" + person + "\nRemoveOnStop=yes\nFileDescriptorName=microsoft\nTriggers=open-habitat-secrets@" + person + ".service\nListen=/run/oh-egress/" + person + "/microsoft.sock (Stream)\nAccept=no\nDropInPaths=\n" + pre + "\n",
 		"service": "LoadState=loaded\nUser=" + person + "-secrets\nGroup=" + person + "-secrets\nSupplementaryGroups=\nNoNewPrivileges=yes\nProtectHome=yes\nDynamicUser=no\nDropInPaths=\nKillMode=control-group\nEnvironmentFiles=/run/oh-egress/" + person + ".uid (ignore_errors=no)\n" + exec + "\n",
 	}
 }
@@ -303,6 +304,9 @@ func TestCompanionUnitPolicyRefusesWidening(t *testing.T) {
 			if path != systemctl || args[0] != "show" {
 				t.Fatalf("ran %s %v", path, args)
 			}
+			if strings.HasPrefix(args[1], "open-habitat-secrets-use@") {
+				return []byte(out["use"]), nil
+			}
 			if strings.HasSuffix(args[1], ".socket") {
 				return []byte(out["socket"]), nil
 			}
@@ -313,6 +317,14 @@ func TestCompanionUnitPolicyRefusesWidening(t *testing.T) {
 	e.run = run(companionUnitOutputs("carol"))
 	if err := e.companionUnitPolicy(context.Background(), i); err != nil {
 		t.Fatal("installed policy refused", err)
+	}
+	// A predecessor installation has no use socket template; systemd shows
+	// such an instance as not found, with the defaults of an unset unit.
+	predecessor := companionUnitOutputs("carol")
+	predecessor["use"] = "SocketUser=\nSocketGroup=\nSocketMode=0666\nAccept=no\nRemoveOnStop=no\nFileDescriptorName=open-habitat-secrets-use@carol.socket\nTriggers=\nLoadState=not-found\nFragmentPath=\nDropInPaths=\n"
+	e.run = run(predecessor)
+	if err := e.companionUnitPolicy(context.Background(), i); err != nil {
+		t.Fatal("installation without the use template refused", err)
 	}
 	for name, change := range map[string][3]string{
 		"a TCP listener":           {"socket", "Listen=/run/open-habitat/users/carol/secrets.sock (Stream)", "Listen=0.0.0.0:7000 (Stream)"},
@@ -331,6 +343,17 @@ func TestCompanionUnitPolicyRefusesWidening(t *testing.T) {
 		"an extra argument":        {"service", "--person carol ;", "--person carol --root / ;"},
 		"a service drop-in":        {"service", "DropInPaths=", "DropInPaths=/etc/systemd/system/open-habitat-secrets@carol.service.d/caps.conf"},
 		"a socket drop-in":         {"socket", "DropInPaths=", "DropInPaths=/etc/systemd/system/open-habitat-secrets@.socket.d/x.conf"},
+		"use socket for anyone":    {"use", "SocketMode=0660", "SocketMode=0666"},
+		"use socket for gateway":   {"use", "SocketGroup=carol\n", "SocketGroup=open-habitat-gateway\n"},
+		"use socket of the person": {"use", "SocketUser=carol-secrets", "SocketUser=carol"},
+		"use socket over TCP":      {"use", "Listen=/run/oh-egress/carol/microsoft.sock (Stream)", "Listen=0.0.0.0:7001 (Stream)"},
+		"a second use listener":    {"use", "Accept=no\n", "Listen=/run/oh-egress/carol/other.sock (Stream)\nAccept=no\n"},
+		"use socket in the home":   {"use", "/run/oh-egress/carol/microsoft.sock", "/home/carol/microsoft.sock"},
+		"use socket to the daemon": {"use", "Triggers=open-habitat-secrets@carol.service", "Triggers=open-habitat-daemon@carol.service"},
+		"use socket unchecked":     {"use", "ExecStartPre={", "ExecStartPost={"},
+		"use socket drop-in":       {"use", "DropInPaths=", "DropInPaths=/etc/systemd/system/open-habitat-secrets-use@.socket.d/x.conf"},
+		"use socket accepts":       {"use", "Accept=no", "Accept=yes"},
+		"use socket drop-in only":  {"use", "LoadState=loaded\nFragmentPath=/etc/systemd/system/open-habitat-secrets-use@.socket", "LoadState=loaded\nFragmentPath="},
 	} {
 		out := companionUnitOutputs("carol")
 		if !strings.Contains(out[change[0]], change[1]) {

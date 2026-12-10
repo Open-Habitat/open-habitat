@@ -206,6 +206,7 @@ func TestWithdrawalStopListenersAsRoot(t *testing.T) {
 		{"service still running", map[string]string{units[0]: "deactivating"}, false},
 		{"socket failed after reset", map[string]string{units[2]: "failed"}, false},
 		{"companion still running", map[string]string{"open-habitat-secrets@erin.service": "deactivating"}, false},
+		{"use socket still listening", map[string]string{"open-habitat-secrets-use@erin.socket": "active"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var ran []string
@@ -229,14 +230,15 @@ func TestWithdrawalStopListenersAsRoot(t *testing.T) {
 				t.Fatal(err)
 			}
 			companion := companionUnits("erin")
-			want := []string{"stop " + strings.Join(units, " "), "reset-failed " + strings.Join(units, " "), "stop " + strings.Join(companion, " "), "reset-failed " + strings.Join(companion, " ")}
-			if !reflect.DeepEqual(ran[:4], want) {
+			use := companionUseUnit("erin")
+			want := []string{"stop " + strings.Join(units, " "), "reset-failed " + strings.Join(units, " "), "stop " + use, "reset-failed " + use, "stop " + strings.Join(companion, " "), "reset-failed " + strings.Join(companion, " ")}
+			if !reflect.DeepEqual(ran[:6], want) {
 				t.Fatalf("commands: %q", ran)
 			}
-			if len(ran) != 4+len(units)+len(companion) && tc.ok {
+			if len(ran) != 6+len(units)+len(companion)+1 && tc.ok {
 				t.Fatalf("not every unit was checked: %q", ran)
 			}
-			for _, c := range ran[4:] {
+			for _, c := range ran[6:] {
 				if !strings.HasPrefix(c, "show open-habitat-") || !strings.Contains(c, "@erin.") {
 					t.Fatalf("unexpected command %q", c)
 				}
