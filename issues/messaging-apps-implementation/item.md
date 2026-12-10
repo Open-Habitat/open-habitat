@@ -9,6 +9,7 @@ provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/messaging-impl
 lane: unlaned
 preparation: ready
+related: ['@messaging-companion-foundation', '@messaging-settings-link-flow', '@messaging-signal-linked-device', '@messaging-whatsapp-linked-device']
 ---
 
 # WhatsApp and Signal: agent reads and sends; setup and settings only

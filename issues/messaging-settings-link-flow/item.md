@@ -1,0 +1,29 @@
+---
+created: 2026-12-10
+updated: 2026-12-10
+type: task
+status: untriaged
+priority: normal
+provenance: chat
+source_ref: taskfleet:01m9gj3pkdc3bv0y04v4za4ccm/implementation-part:messaging-settings-link-flow
+originating_run: 01m9gj3pkdc3bv0y04v4za4ccm
+originating_run_kind: spinoff
+related: ['@messaging-apps-implementation']
+blocked_by: ['@messaging-companion-foundation']
+---
+
+# Implement shared messaging setup and chat selection against fixtures
+
+## Description
+
+Add only the Settings surfaces specified by ADR 0043 and prototype round 1. Without setup and selection controls a user cannot safely limit what a linked-device agent reads or revoke it. Exercise the new surfaces with the fake companion adapter; keep them hidden from production until a supported provider is enabled.
+
+## Done criteria
+
+- Settings › Tiedot agenteille › Viestisovellukset uses existing integration tiles and short IPRally-style dialog. Show device name, linked-device path, an unofficial-client warning and sender/visibility disclosure. Support QR expiry/new code/cancel and the provider-dependent same-phone fallback.
+- After link, show only Settings metadata, start with no chats selected, disable group choices with a reason, and support editing the list and confirmed disconnect. Distinguish relink, unavailable and operator-action states. No panel or send approval UI.
+- Only the initiating authenticated owner sees transient pairing material, never via ordinary status, logs or caches. Stale attempts cannot commit a link.
+
+## Focused checks
+
+Run `--area contracts`, `--area web`, and `--area browser --spec <messaging-settings-spec>` through `scripts/test-focused.sh`, with a small `OH_BROWSER_WORKERS` and three repeats for the changed spec. Cover desktop and narrow dialog/focus and axe, QR expiry/refresh, stale tab and late callback, empty/revised selection, logout and disconnect. Include focused gateway tests for ownership and no-store behavior.

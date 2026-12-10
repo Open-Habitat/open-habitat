@@ -1,0 +1,29 @@
+---
+created: 2026-12-10
+updated: 2026-12-10
+type: feature
+status: untriaged
+priority: normal
+provenance: chat
+source_ref: taskfleet:01m9gj3pkdc3bv0y04v4za4ccm/implementation-part:messaging-signal-linked-device
+originating_run: 01m9gj3pkdc3bv0y04v4za4ccm
+originating_run_kind: spinoff
+related: ['@messaging-apps-implementation']
+blocked_by: ['@messaging-settings-link-flow']
+---
+
+# Qualify Signal linked-device setup, selected reads and explicit sends end to end
+
+## Description
+
+Provide the first actual device adapter proposed by ADR 0043. Start with Signal on the person's own number in the design, not by using personal accounts in development. Keep the provider disabled by default; an unavailable or outdated tool must not break sign-in or Settings.
+
+## Done criteria
+
+- Verify an operator-installed signal-cli pin and prerequisites in `runtime/`; link by QR into private staging, no registration; run one pinned-account manual-receive stdio child with attachment downloads disabled and explicit ACI matching.
+- Connect the Settings tile, selection and disconnect/relink to the live adapter interface and enable the bounded list/read and permitted single text send paths. Show second-screen guidance and phone-side unlink instructions. Distinguish provider acceptance, sure rejection and unknown; never resend.
+- Document operator upgrade, expiry/compatibility and license posture. Clear terms/account-risk and privacy gates before any networked smoke with two disposable accounts; record offline vs live qualification without claiming the former proves delivery.
+
+## Focused checks
+
+Run focused Go adapter/companion and gateway tests, contract drift and the named connect/settings browser spec via `scripts/test-focused.sh`. Use offline pinned-protocol fixtures for interleaved JSON-RPC, mismatched ACI, unsupported envelopes, restart, logout, pin drift and uncertain send. Verify provider-specific behavior only on explicitly authorized disposable accounts.
