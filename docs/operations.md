@@ -2428,7 +2428,9 @@ trust or credential cutover are part of this upgrade.
 
 The release also ships the companion's Microsoft use socket template,
 `open-habitat-secrets-use@.socket`: `/run/oh-egress/<name>/microsoft.sock`,
-`<name>-secrets:<name>` 0660, behind the same root `ExecStartPre`, passed
+`root:<name>` 0660 (no `SocketUser`/`SocketGroup`: the directory belongs to
+the companion, so systemd's chown there could follow a link it planted;
+the setgid directory supplies the group), behind the same root `ExecStartPre`, passed
 only to `open-habitat-secrets@<name>.service` and stopped with the control
 socket (`PartOf`, `RemoveOnStop`). `host apply` and `host upgrade` install it;
 a deployment that installs its units itself installs it beside the two

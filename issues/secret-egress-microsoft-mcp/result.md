@@ -115,7 +115,9 @@ companion. Existing connections are unchanged and still not isolated.
 
 - `systemd/open-habitat-secrets-use@.socket` has the shape planned below,
   plus the same root `ExecStartPre` as the control socket, so nothing binds
-  the use path without the activation check. `host apply`/`upgrade`
+  the use path without the activation check, and **without `SocketUser` and
+  `SocketGroup`**: the socket is root's, in the person's group from the
+  setgid directory (see Review). `host apply`/`upgrade`
   install it (predecessor-optional policy), upgrade stops it with the
   companion, and `scripts/verify-release.sh` pins it exactly, with six
   negative package cases.
@@ -123,8 +125,8 @@ companion. Existing connections are unchanged and still not isolated.
   `companionUnitPolicy` (an absent template reads as a predecessor and
   passes), stops it first and in its own call on withdrawal and revocation,
   and requires it inactive. The use directory now admits exactly one entry,
-  `microsoft.sock` as systemd binds it (socket 0660 companion:person, one
-  link); retirement unlinks such a socket that RemoveOnStop missed, and any
+  `microsoft.sock` as systemd binds it (socket 0660 root:person, one
+  link; the companion's `ValidateUseListener` expects the same); retirement unlinks such a socket that RemoveOnStop missed, and any
   other entry still blocks it. **The broker does not start the use socket**
   (the conductor's decision): it starts at the cutover, before the service,
   because a running companion does not receive a socket started after it.
@@ -155,7 +157,7 @@ verified. An installation that installs units itself adds exactly:
 To exercise the unit on a test installation by hand (qualification only):
 `systemctl stop open-habitat-secrets@<name>.service`, then `systemctl start
 open-habitat-secrets-use@<name>.socket`; check `ls -l
-/run/oh-egress/<name>/` shows `microsoft.sock` `<name>-secrets:<name>`
+/run/oh-egress/<name>/` shows `microsoft.sock` `root:<name>`
 `srw-rw----`, that the companion starts when the gateway next reads status,
 and that `host check` stays clean. Stopping the control socket stops it.
 
@@ -164,14 +166,33 @@ and that `host check` stays clean. Stopping the control socket stops it.
 Focused Go `./internal/provision`, `./internal/gateway`, `./internal/host`;
 `./scripts/test-secrets-companion-uids.sh` (networkless container, distinct
 UIDs) including a root case where a bound use socket is accepted by
-activation and reconciliation and removed by retirement; focused contracts;
+activation and reconciliation and removed by retirement, and a
+world-writable, companion-owned or wrong-group socket, a second entry, a
+regular file or a symlink named like it are refused and left in place; focused contracts;
 focused web (all Vitest, Biome, types) with a hook test; a packaged
 `linux-amd64` release verified and `scripts/test-package-socket.sh` passing
-with the new negative cases. `TestUseDirectoryAdmitsOnlyTheMicrosoftSocket`
-(the non-root rejection cases) skips on this host, whose sandbox cannot set
-setgid; it runs where setgid is allowed. Not exercised: real systemd binding
+with the new negative cases. Not exercised: real systemd binding
 of the use socket, the browser question in Playwright (the synthetic host
 has no fake companion behind the gateway), native MCP, provider sign-in.
+
+## Review
+
+Critical rigor (root broker, gateway decision route). Finder gpt-6-astra
+found two liveness defects in the browser hook, both confirmed and fixed
+with tests: a refused listing stopped discovery for good (now it retries
+and gives up only after five refusals in a row), and an uncertain decision
+hid a call that was still pending (now a fresh listing that still holds the
+id reopens the question for another explicit answer, never resent). The
+verifier, claude-fable-5-2, was asked one false-negative question about the
+boundary. It found no path to a decision except the person's own session,
+and no foreign-entry deletion in the broker code, but showed that systemd's
+`SocketUser`/`SocketGroup` chown, run by PID 1 on the path after binding,
+follows a link the use directory's owner (the companion) could rename into
+place. `ProtectSystem=strict` keeps the companion's `/run` read-only, so it
+was not reachable as shipped, but a companion-created socket would open
+it. The unit now sets no owner; nothing chowns the path. Left as is, both
+root-only: a hand-edited fragment changing only unread settings, or a
+started-then-deleted unit reading as not found. No intake was needed.
 
 ## Remaining
 
@@ -256,3 +277,8 @@ has no fake companion behind the gateway), native MCP, provider sign-in.
 - **The browser looks only while a Microsoft tool runs, after one interval,
   and stops on a refused listing**, so the route adds no load or log noise
   before the cutover.
+- **The use socket is root's, not the companion's** (a change from the
+  planned shape, after review). The companion receives the descriptor and
+  needs no ownership of the path; root ownership removes systemd's chown in
+  a companion-owned directory. Alternative: a root-owned use directory.
+  Rejected because it changes ADR 0042's directory ownership.

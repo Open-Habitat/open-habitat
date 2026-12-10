@@ -232,8 +232,9 @@ func (e *LinuxHostExecutor) companionUnitPolicy(ctx context.Context, i ExecutorI
 }
 
 // companionUsePolicy checks the Microsoft use socket when its template is
-// installed: the companion's socket in the person's group at exactly the use
-// path, behind the same root activation check, passing its descriptor only
+// installed: bound by root at exactly the use path, with no SocketUser or
+// SocketGroup (systemd's chown of a path in the companion's directory would
+// follow a link the companion put there), behind the same root activation check, passing its descriptor only
 // to the companion's service. An absent template is an installation that
 // predates it, where nothing can bind the use path but the companion itself,
 // whose directory the activation check keeps empty of anything else.
@@ -245,7 +246,7 @@ func (e *LinuxHostExecutor) companionUsePolicy(ctx context.Context, i ExecutorId
 	if properties(b, map[string]string{"LoadState": "not-found", "FragmentPath": "", "DropInPaths": "", "Triggers": ""}) {
 		return nil
 	}
-	if !properties(b, map[string]string{"LoadState": "loaded", "SocketMode": "0660", "SocketUser": name, "SocketGroup": i.username, "RemoveOnStop": "yes", "FileDescriptorName": "microsoft", "Triggers": service, "Listen": companionMicrosoftSocketFor(i.username) + " (Stream)", "Accept": "no", "DropInPaths": ""}) || !strings.Contains(string(b), "FragmentPath=/") {
+	if !properties(b, map[string]string{"LoadState": "loaded", "SocketMode": "0660", "SocketUser": "", "SocketGroup": "", "RemoveOnStop": "yes", "FileDescriptorName": "microsoft", "Triggers": service, "Listen": companionMicrosoftSocketFor(i.username) + " (Stream)", "Accept": "no", "DropInPaths": ""}) || !strings.Contains(string(b), "FragmentPath=/") {
 		return errCompanion
 	}
 	if !exactExec(b, "ExecStartPre", companionBinary+" secrets-activation-check "+i.username) {

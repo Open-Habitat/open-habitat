@@ -25,16 +25,18 @@ const held = (id: string, conversation = agent): MicrosoftApproval => ({
 
 let listed: MicrosoftApproval[] = [];
 let outcome: Response | (() => Response) = new Response();
-const fetchMock = vi.fn(async (url: string, _init: RequestInit) => {
+const host = async (url: string, _init: RequestInit) => {
   if (url === approvalsPath)
     return Response.json({ schema_version: 1, approvals: listed });
   return typeof outcome === "function" ? outcome() : outcome;
-});
+};
+const fetchMock = vi.fn(host);
 
 beforeEach(() => {
   listed = [];
   outcome = Response.json({ schema_version: 1, outcome: "decided" });
-  fetchMock.mockClear();
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(host);
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -115,21 +117,56 @@ it("says when a decision did not make the call", async () => {
   }
 }, 20000);
 
-it("stops looking when the companion refuses the listing", async () => {
+it("keeps looking through a busy gateway, but not past a companion that keeps refusing", async () => {
   vi.useFakeTimers();
   try {
+    let refusals = 1;
+    fetchMock.mockImplementation(async () =>
+      refusals-- > 0
+        ? Response.json({ schema_version: 1 }, { status: 503 })
+        : Response.json({ schema_version: 1, approvals: [held("late")] }),
+    );
+    const { result, unmount } = renderHook((p) => useMicrosoftApproval(p), {
+      initialProps: props(true),
+    });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(fetchMock).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(4100));
+    expect(result.current.open?.id).toBe("late");
+    unmount();
+
+    fetchMock.mockClear();
     fetchMock.mockImplementation(async () =>
       Response.json({ schema_version: 1 }, { status: 503 }),
     );
     renderHook((p) => useMicrosoftApproval(p), { initialProps: props(true) });
-    await act(() => vi.advanceTimersByTimeAsync(1000));
-    expect(fetchMock).not.toHaveBeenCalled();
-    await act(() => vi.advanceTimersByTimeAsync(10000));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(60000));
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(5);
   } finally {
     vi.useRealTimers();
   }
 });
+
+it("reopens a call whose answer may not have arrived once a fresh listing still holds it", async () => {
+  listed = [held("u1")];
+  outcome = () =>
+    Response.json({ schema_version: 1, error: {} }, { status: 503 });
+  const { result } = renderHook((p) => useMicrosoftApproval(p), {
+    initialProps: props(true),
+  });
+  await waitFor(() => expect(result.current.open?.id).toBe("u1"), {
+    timeout: 5000,
+  });
+  await act(() => result.current.answer("allow"));
+  expect(result.current.notice).toBe("uncertain");
+  // Reopened by the fresh listing, not resent: one decision so far.
+  await waitFor(() => expect(result.current.open?.id).toBe("u1"), {
+    timeout: 5000,
+  });
+  expect(
+    fetchMock.mock.calls.filter(([url]) => url !== approvalsPath),
+  ).toHaveLength(1);
+}, 20000);
 
 it("ignores a listing that does not match the contract", async () => {
   listed = [{ ...held("bad"), params: undefined as unknown as string }];

@@ -114,11 +114,11 @@ func observeUseDir(base int, i ExecutorIdentity, unfinished bool) (bool, error) 
 }
 
 // useSocket reports whether the use directory's entry is the Microsoft
-// socket systemd binds: the companion's, in the person's group, 0660, one
-// link, without following a link.
+// socket systemd binds: root's, in the person's group from the setgid
+// directory, 0660, one link, without following a link.
 func useSocket(dir int, i ExecutorIdentity) bool {
 	var st unix.Stat_t
-	return unix.Fstatat(dir, microsoftUseName, &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode == unix.S_IFSOCK|0660 && st.Uid == i.companionUID && st.Gid == i.uid && st.Nlink == 1
+	return unix.Fstatat(dir, microsoftUseName, &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode == unix.S_IFSOCK|0660 && st.Uid == 0 && st.Gid == i.uid && st.Nlink == 1
 }
 
 // reconcileCompanionUse runs in the socket's root activation gate under the

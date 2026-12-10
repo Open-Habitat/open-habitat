@@ -35,6 +35,7 @@ const validateOutcome = ajv.getSchema<Outcome>(
 
 export const approvalsPath = "/api/v1/account/microsoft/approvals";
 const pollMs = 2000;
+const maxRefused = 5;
 
 // Pi names an MCP tool mcp__<server>__<tool>; Habitat's Microsoft servers
 // are ms<n>-<area>. Any running Microsoft call may be one the companion
@@ -93,8 +94,8 @@ export function useMicrosoftApproval({
   const answered = useRef(new Set<string>());
   const [, setAnsweredCount] = useState(0);
   const polling = !!(active && agentId && csrf);
-  /** Reads the listing; false when the companion is not there to ask (or
-   * is busy), so a running call stops looking until the next one. */
+  /** Reads the listing; false when it was refused (no companion, or a busy
+   * gateway), which the poll counts toward giving up on this call. */
   const read = useCallback(async (): Promise<boolean> => {
     if (!agentId || !csrf) return false;
     const response = await mutationFetch("microsoft.approvals", approvalsPath, {
@@ -121,17 +122,18 @@ export function useMicrosoftApproval({
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // The first read waits one interval: an ordinary call has finished by
-    // then, and only a held one is still running. Until a connection is
-    // cut over to the companion nothing is held, so a refused read (no
-    // companion, or one that is busy) ends the looking for this call.
+    // then, and only a held one is still running. A refused read may be a
+    // busy gateway, so the poll goes on, but a companion that keeps refusing
+    // is not asked again for this call (it would only log the refusals).
+    let refused = 0;
     const tick = async () => {
-      let more = true;
       try {
-        more = await read();
+        refused = (await read()) ? 0 : refused + 1;
       } catch {
         // A transport failure shows nothing new; the next read tries again.
       }
-      if (!stopped && more) timer = setTimeout(() => void tick(), pollMs);
+      if (!stopped && refused < maxRefused)
+        timer = setTimeout(() => void tick(), pollMs);
     };
     timer = setTimeout(() => void tick(), pollMs);
     return () => {
@@ -142,9 +144,20 @@ export function useMicrosoftApproval({
   const current = approvals.find((a) => !answered.current.has(a.id));
   const answer = async (decision: PermissionDecision) => {
     if (!current || !csrf) return;
-    answered.current.add(current.id);
+    const id = current.id;
+    answered.current.add(id);
     setAnsweredCount((n) => n + 1);
     setNotice(undefined);
+    // Whether an uncertain answer arrived is unknown here. The companion
+    // removes a call at its first decision, so a later listing that still
+    // shows this id says it did not arrive: the question opens again for
+    // another explicit answer, never resent by itself. The listing on hand
+    // is cleared so that only a fresh one can reopen it.
+    const uncertain = () => {
+      answered.current.delete(id);
+      setApprovals([]);
+      setNotice({ agent: agentId, notice: "uncertain" });
+    };
     try {
       const response = await jsonWrite(
         "microsoft.decide",
@@ -160,16 +173,15 @@ export function useMicrosoftApproval({
       );
       if (response.status === 401) {
         onLogin();
-        setNotice({ agent: agentId, notice: "uncertain" });
+        uncertain();
         return;
       }
       const body: unknown = response.ok ? await response.json() : undefined;
-      if (!validateOutcome(body))
-        setNotice({ agent: agentId, notice: "uncertain" });
+      if (!validateOutcome(body)) uncertain();
       else if (body.outcome !== "decided")
         setNotice({ agent: agentId, notice: body.outcome });
     } catch {
-      setNotice({ agent: agentId, notice: "uncertain" });
+      uncertain();
     } finally {
       void read().catch(() => undefined);
     }

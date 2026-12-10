@@ -82,8 +82,9 @@ func (m *Microsoft) serve(ctx context.Context, ln *net.UnixListener, c Config) e
 // bound at exactly the person's Microsoft use socket, in the broker's use
 // directory as it should be: the directory the companion's in the person's
 // group (2750, so the person can traverse but not replace a socket), the
-// socket the companion's in the person's group (0660). Only the person's
-// kernel UID is then admitted on it, by the slot.
+// socket bound by root and in the person's group from that directory (0660;
+// the unit sets no owner, since systemd's chown there could follow a link).
+// Only the person's kernel UID is then admitted on it, by the slot.
 func ValidateUseListener(c Config, ln *net.UnixListener) error {
 	path := MicrosoftSocketPath(c.Person)
 	if ln == nil || c.PersonUID <= 0 || c.UID <= 0 || ln.Addr().String() != path {
@@ -111,7 +112,7 @@ func ValidateUseListener(c Config, ln *net.UnixListener) error {
 	if unix.Lstat(filepath.Dir(path), &st) != nil || st.Mode != unix.S_IFDIR|unix.S_ISGID|0750 || int(st.Uid) != c.UID || int(st.Gid) != c.PersonUID {
 		return ErrRefused
 	}
-	if unix.Lstat(path, &st) != nil || st.Mode != unix.S_IFSOCK|0660 || int(st.Uid) != c.UID || int(st.Gid) != c.PersonUID {
+	if unix.Lstat(path, &st) != nil || st.Mode != unix.S_IFSOCK|0660 || st.Uid != 0 || int(st.Gid) != c.PersonUID {
 		return ErrRefused
 	}
 	return nil

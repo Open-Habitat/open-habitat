@@ -376,7 +376,7 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	useLn.SetUnlinkOnClose(false)
-	os.Chown(MicrosoftSocketPath("alice"), companion, alice)
+	os.Chown(MicrosoftSocketPath("alice"), 0, alice)
 	os.Chmod(MicrosoftSocketPath("alice"), 0660)
 	useF, err := useLn.File()
 	if err != nil {

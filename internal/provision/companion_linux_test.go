@@ -292,7 +292,7 @@ func companionUnitOutputs(person string) map[string]string {
 	exec := "ExecStart={ path=/opt/open-habitat/current/open-habitat ; argv[]=/opt/open-habitat/current/open-habitat secrets exec --person " + person + " ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }"
 	return map[string]string{
 		"socket":  "LoadState=loaded\nFragmentPath=/etc/systemd/system/open-habitat-secrets@.socket\nSocketMode=0660\nDirectoryMode=0710\nSocketUser=" + person + "-secrets\nSocketGroup=open-habitat-gateway\nRemoveOnStop=yes\nFileDescriptorName=secrets\nTriggers=open-habitat-secrets@" + person + ".service\nListen=/run/open-habitat/users/" + person + "/secrets.sock (Stream)\nAccept=no\nDropInPaths=\n" + pre + "\n",
-		"use":     "LoadState=loaded\nFragmentPath=/etc/systemd/system/open-habitat-secrets-use@.socket\nSocketMode=0660\nSocketUser=" + person + "-secrets\nSocketGroup=" + person + "\nRemoveOnStop=yes\nFileDescriptorName=microsoft\nTriggers=open-habitat-secrets@" + person + ".service\nListen=/run/oh-egress/" + person + "/microsoft.sock (Stream)\nAccept=no\nDropInPaths=\n" + pre + "\n",
+		"use":     "LoadState=loaded\nFragmentPath=/etc/systemd/system/open-habitat-secrets-use@.socket\nSocketMode=0660\nSocketUser=\nSocketGroup=\nRemoveOnStop=yes\nFileDescriptorName=microsoft\nTriggers=open-habitat-secrets@" + person + ".service\nListen=/run/oh-egress/" + person + "/microsoft.sock (Stream)\nAccept=no\nDropInPaths=\n" + pre + "\n",
 		"service": "LoadState=loaded\nUser=" + person + "-secrets\nGroup=" + person + "-secrets\nSupplementaryGroups=\nNoNewPrivileges=yes\nProtectHome=yes\nDynamicUser=no\nDropInPaths=\nKillMode=control-group\nEnvironmentFiles=/run/oh-egress/" + person + ".uid (ignore_errors=no)\n" + exec + "\n",
 	}
 }
@@ -344,8 +344,8 @@ func TestCompanionUnitPolicyRefusesWidening(t *testing.T) {
 		"a service drop-in":        {"service", "DropInPaths=", "DropInPaths=/etc/systemd/system/open-habitat-secrets@carol.service.d/caps.conf"},
 		"a socket drop-in":         {"socket", "DropInPaths=", "DropInPaths=/etc/systemd/system/open-habitat-secrets@.socket.d/x.conf"},
 		"use socket for anyone":    {"use", "SocketMode=0660", "SocketMode=0666"},
-		"use socket for gateway":   {"use", "SocketGroup=carol\n", "SocketGroup=open-habitat-gateway\n"},
-		"use socket of the person": {"use", "SocketUser=carol-secrets", "SocketUser=carol"},
+		"use socket chowned":       {"use", "SocketUser=\n", "SocketUser=carol-secrets\n"},
+		"use socket group chowned": {"use", "SocketGroup=\n", "SocketGroup=carol\n"},
 		"use socket over TCP":      {"use", "Listen=/run/oh-egress/carol/microsoft.sock (Stream)", "Listen=0.0.0.0:7001 (Stream)"},
 		"a second use listener":    {"use", "Accept=no\n", "Listen=/run/oh-egress/carol/other.sock (Stream)\nAccept=no\n"},
 		"use socket in the home":   {"use", "/run/oh-egress/carol/microsoft.sock", "/home/carol/microsoft.sock"},

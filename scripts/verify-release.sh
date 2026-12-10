@@ -225,17 +225,17 @@ if unit('open-habitat-secrets@.service') != {
         'StateDirectory': 'oh-secrets/%i', 'StateDirectoryMode': '0700', 'UMask': '0077',
         'Restart': 'on-failure'}}:
     sys.exit('error: secrets companion service policy differs')
-# The companion's Microsoft use socket (ADR 0042): the companion's, in the
-# person's group, in the use directory the same root check reconciles, passed
-# only to the companion's service and stopped with its control socket.
+# The companion's Microsoft use socket (ADR 0042): bound by root in the use
+# directory the same root check reconciles, which is the companion's, so no
+# SocketUser/SocketGroup chown may follow a link there; passed only to the
+# companion's service and stopped with its control socket.
 if unit('open-habitat-secrets-use@.socket') != {
     '[Unit]': {'Description': 'Open Habitat secrets companion Microsoft use socket for %i',
         'Requires': 'open-habitat-secrets@%i.socket', 'After': 'open-habitat-secrets@%i.socket',
         'PartOf': 'open-habitat-secrets@%i.socket'},
     '[Socket]': {'ExecStartPre': '/opt/open-habitat/current/open-habitat secrets-activation-check %i',
         'ListenStream': '/run/oh-egress/%i/microsoft.sock',
-        'SocketMode': '0660', 'SocketUser': '%i-secrets', 'SocketGroup': '%i',
-        'FileDescriptorName': 'microsoft',
+        'SocketMode': '0660', 'FileDescriptorName': 'microsoft',
         'Service': 'open-habitat-secrets@%i.service', 'RemoveOnStop': 'yes'}}:
     sys.exit('error: secrets companion use socket policy differs')
 daemon_deps = unit('open-habitat-daemon@.service')['[Unit]']
