@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/new-since-away
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Prototype: 'Uutta, kun olit poissa' divider in every conversation

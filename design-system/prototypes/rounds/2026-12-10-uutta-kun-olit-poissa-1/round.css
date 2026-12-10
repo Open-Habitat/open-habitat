@@ -1,0 +1,86 @@
+/* "Uutta, kun olit poissa" round 1. Review chrome (nsa-bar, controls,
+   notes), the boxes that hold production layouts, and the round's own
+   pieces: the divider, the unread edge (Lukukohta) and the top control
+   (Uusimpaan). Tokens only. */
+
+/* The production shell locks html/body to the window; this page scrolls. */
+html, body { margin: 0; background: var(--ah-bg); height: auto !important; overflow: visible !important; }
+.nsa-review { color: var(--ah-ink); font: var(--ah-size-ui) / var(--ah-lh-ui) var(--ah-font); padding-bottom: 96px; }
+
+.nsa-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
+  padding: 10px clamp(12px, 3vw, 32px); background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line); font-size: 13px;
+}
+.nsa-bar select { font: inherit; }
+.nsa-state { color: var(--ah-ink-2); }
+.nsa-axis { flex-basis: 100%; margin: 4px 0 0; color: var(--ah-ink); font-size: 12.5px; }
+.nsa-lines { flex-basis: 100%; margin: 2px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-ink-2); font-size: 12.5px; }
+.nsa-lines li[aria-current] { color: var(--ah-ink); font-weight: 600; }
+.nsa-recommend { flex-basis: 100%; margin: 2px 0 0; font-size: 12.5px; color: var(--ah-accent-ink); }
+
+.nsa-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px clamp(8px, 3vw, 32px) 4px; }
+.nsa-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-sunken); }
+.nsa-seg button { padding: 4px 10px; border: 0; border-radius: var(--ah-r-sm); background: transparent; color: var(--ah-ink-2); font: inherit; font-size: var(--ah-size-meta); cursor: pointer; }
+.nsa-seg button[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: 0 0 0 1px var(--ah-line); }
+.nsa-sim {
+  padding: 4px 10px; border: 1px dashed var(--ah-line-strong); border-radius: var(--ah-r-sm);
+  background: var(--ah-surface); color: var(--ah-ink-2); font: inherit; font-size: var(--ah-size-meta); cursor: pointer;
+}
+.nsa-sim:disabled { cursor: default; opacity: .7; }
+.nsa-hint { color: var(--ah-muted); font-size: var(--ah-size-meta); }
+
+.nsa-stage { display: flex; gap: 20px; align-items: flex-start; padding: 8px clamp(8px, 3vw, 32px) 0; }
+.nsa-col { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.nsa-col figcaption { color: var(--ah-ink-2); font-size: var(--ah-size-meta); font-weight: 600; }
+.nsa-desk { flex: 1; }
+.nsa-phone { flex: none; width: 392px; }
+
+/* A production shell in a box; its fixed shell is made absolute to fill it. */
+.nsa-frame {
+  position: relative; height: clamp(620px, calc(100dvh - 140px), 860px);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-lg); overflow: hidden; background: var(--ah-bg);
+}
+.nsa-frame .ah-app-shell:has(.ah-rail) { position: absolute; inset: 0; height: 100%; min-height: 0; }
+.nsa-frame .ah-app-shell { min-height: 0; }
+.nsa-main { height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.nsa-main > * { flex: 1; min-height: 0; }
+.nsa-phonebox {
+  position: relative; width: 390px; height: clamp(620px, calc(100dvh - 140px), 844px);
+  border: 1px solid var(--ah-line); border-radius: 22px; overflow: hidden; background: var(--ah-bg);
+}
+@media (max-width: 800px) {
+  .nsa-stage { padding-inline: 0; }
+  /* The phone shell has fixed parts (drawer, top bar); keep them in the box.
+     Not on desktop: containment under the picker's backdrop blur repaints. */
+  .nsa-frame { contain: layout paint; height: 760px; border-radius: 0; border-inline: 0; }
+  .nsa-col figcaption { padding-inline: 8px; }
+}
+
+/* ---------- The divider (same in every direction) ---------- */
+.nsa-since {
+  display: flex; align-items: center; gap: 10px; margin: 6px 0;
+  color: var(--ah-accent-ink); font: 600 var(--ah-size-meta)/1.3 var(--ah-font);
+}
+.nsa-since::before, .nsa-since::after { content: ""; flex: 1; height: 1px; background: var(--ah-accent-line); }
+.nsa-since span { text-align: center; }
+
+/* ---------- 3 Lukukohta: unread edge, fades when seen ---------- */
+.nsa-item { position: relative; }
+.nsa-item::before {
+  content: ""; position: absolute; left: calc(-1 * var(--ah-s3)); top: 2px; bottom: 2px; width: 3px;
+  border-radius: 2px; background: var(--ah-accent); opacity: 0; transition: opacity 600ms ease-out;
+}
+.nsa-item.nsa-unread::before { opacity: 1; transition: none; }
+@media (prefers-reduced-motion: reduce) { .nsa-item::before { transition: none; } }
+
+/* ---------- 2 Uusimpaan: the control at the top of the thread ---------- */
+.nsa-top {
+  position: absolute; z-index: 3; left: 0; right: 0; top: calc(var(--ah-header-height, 0px) + var(--ah-s2));
+  display: flex; justify-content: center; pointer-events: none;
+}
+.nsa-top [data-ah-primitive="button"] { pointer-events: auto; border-radius: var(--ah-r-pill); }
+
+.nsa-notes { padding: 20px clamp(12px, 3vw, 32px) 0; max-width: 90ch; }
+.nsa-notes h2 { margin: 0 0 6px; font-size: var(--ah-size-title); }
+.nsa-notes ul { margin: 0; padding-left: 20px; color: var(--ah-ink-2); display: grid; gap: 4px; }
