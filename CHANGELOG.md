@@ -42,6 +42,7 @@ it carries. To upgrade, deliver the successor release and change only
 - `agent section update` reports the effective section and warns when there is no verified wait or pending wake to keep a conversation in Running.
 - An outstanding question escalated to a person no longer prompts an agent reminder to check the wait.
 - While a sidebar conversation is briefly highlighted after it changes state, its time and other secondary text stay readable against the highlight.
+- After you switch conversations with Alt+Arrow keys, what you type and send right away goes to the conversation you switched to. On a busy computer it could land in the previous conversation's draft, or be sent to that conversation.
 
 <!-- oss-changelog:unreleased-end -->
 

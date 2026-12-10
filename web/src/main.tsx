@@ -2,7 +2,10 @@ import "./theme";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { Provider } from "react-redux";
-import { createBrowserRouter, RouterProvider } from "react-router";
+import { createBrowserRouter } from "react-router";
+// The DOM provider can commit a navigation synchronously (flushSync) where a
+// transition would leave the previous conversation interactive.
+import { RouterProvider } from "react-router/dom";
 import "../../design-system/styles.css";
 import "./app.css";
 import { App } from "./app/App";
