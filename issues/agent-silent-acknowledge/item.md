@@ -22,3 +22,9 @@ Maintainer 9.12., from multiplayer design: in a conversation with several people
 ### 2026-12-10T17:29:13Z · @jari
 
 (via conductor) Jari 10.12.2026: implement directly, no prototype.
+
+## Agent Runs
+
+### 2026-12-10T18:05:08Z · @worker
+
+Harvested the draft and preserved scripted Pi RPC and browser tests. Native owner checkpoint compatibility and the participant no-reply browser acceptance case block landing; see result.md.

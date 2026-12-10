@@ -12,4 +12,16 @@ See [analysis.md](analysis.md) for the acceptance checks. The draft is preserved
 
 ## Evidence and remaining gates
 
-Scripted owner and participant requests through Pi 1.9 RPC verify one model request for a successful solitary call, a matching persisted result and marker, and no marker on empty output, mixed calls, or prose plus a call. Focused extension and contract checks passed. This is not a live-provider qualification. The full daemon package run reached its outer time bound; the independent final-diff review, assessment, and full ordering and recovery acceptance matrix are not established.
+**Preserved, not landed.** The harvest rebased the draft and added pinned Pi RPC coverage for abort, provider retry, a later follow-up, and a requested continuation. All five focused RPC cases passed. This fixture does not load the complete production extension stack. Live-provider qualification was not attempted and was not a landing requirement.
+
+The contract validator and generated-contract checks passed. The first web unit run passed (2,487 tests); the later focused run reported one Finnish scan failure. The focused daemon run exposed a recap regression: a metadata append could supersede a manual recap even when no new message arrived. The branch now compares the latest message observation rather than the raw leaf, but the filtered daemon rerun was not completed at handoff. The touched multiplayer spec did not pass: the participant message remained visible and status reached `no_reply`, but its no-reply assertion failed before the sound and reopen assertions. The trace also shows a false owner-action card for the silent participant turn: the shared waiting-request projection still treats that participant message as awaiting permission. The test should compare the pre-turn reply rows, including any existing interim reply, rather than assume exactly one `.ah-turn-reply` wrapper.
+
+## Review assessment and next steps
+
+Routine independent review was required because this changes native session state and journal ordering. The finder reviewed the harvested draft; the final-diff review and full assessment were not completed. Evidence and the finder report are in `/var/tmp/agent-keep/agent-silent-acknowledge/`.
+
+- **Confirmed, fix with care:** The production rewind and turn-snapshot extensions append metadata between the owner's input and the assistant call. The review reproduced a refused solitary owner call with a checkpoint present. Make the native proof tolerate only known bookkeeping without letting it cross input, activity, errors or a branch change; test with the production extension stack.
+- **Confirmed, fix with care:** `sharedFactsOf` marks each participant input as waiting, with no case for verified silence. The browser trace shows the resulting owner-action card. Settle only the request covered by the verified marker, and keep the companion's waiting-request scan consistent.
+- **Still to verify:** the finder identified possible stale live-tail frames, a metadata append racing the settlement read, and scheduled or agent-letter prompts entering the owner path. Prove these boundaries before landing. The cache impact was not measured; keeping or dropping older silent human messages from automatic recap excerpts and retaining earlier independent reply attention need explicit behavior tests.
+
+No new issues were filed: these are blockers or unverified concerns in the unlanded slice.
