@@ -61,6 +61,13 @@ raise:
   its results in the reply or in the error's `data.response`.
 - Read receipts are sent only with `--send-read-receipts`, which the adapter
   never passes.
+- When the server answers that an ACI is unregistered, `send` re-resolves the
+  recipient's stored phone number and sends again to whoever holds that
+  number now. The adapter cannot switch this off. Before dispatching it
+  therefore refreshes the peer's contact row and, if the row has a number,
+  checks with `getUserStatus` that the number still belongs to that ACI. A
+  release that drops the fallback for ACI-addressed sends lets that check
+  go.
 
 signal-cli migrates its store forward only. The adapter records in each
 state directory the version that last opened it. A state opened by a newer

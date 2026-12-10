@@ -16,6 +16,10 @@ import (
 )
 
 const (
+	// pendingMark beside live marks a new link Messaging has not accepted
+	// yet. The device's directory is never renamed while its adapter runs:
+	// a native client may hold absolute paths into it.
+	pendingMark    = "live.pending"
 	deviceName     = "Open Habitat"
 	installTimeout = 30 * time.Second
 	maxBackoff     = time.Minute
@@ -82,10 +86,22 @@ func NewMessagingHost(ctx context.Context, state string, uid int, runtimes map[M
 		if err != nil {
 			return nil, ErrRefused
 		}
+		// An install the companion stopped before committing it leaves
+		// its mark beside live; that device is discarded with the mark.
+		uncommitted := false
 		for _, e := range entries {
-			// A stage, an install the companion stopped before committing it,
-			// and a retired device are all discarded: only a committed live
-			// directory is a device.
+			if e.Name() == pendingMark {
+				uncommitted = true
+			}
+		}
+		if uncommitted {
+			if os.RemoveAll(filepath.Join(a.dir, "live")) != nil || os.Remove(filepath.Join(a.dir, pendingMark)) != nil {
+				return nil, ErrRefused
+			}
+		}
+		for _, e := range entries {
+			// A stage and a retired device are discarded too: only a
+			// committed live directory is a device.
 			if name := e.Name(); strings.HasPrefix(name, "stage-") || strings.HasPrefix(name, "retired-") || name == "pending" {
 				if os.RemoveAll(filepath.Join(a.dir, name)) != nil {
 					return nil, ErrRefused
@@ -298,19 +314,34 @@ func (a *appHost) attemptEvent(at *linkAttempt, f adapterFrame) {
 }
 
 // install runs under a.mu once the stage adapter reports a verified link.
-// The stage child is stopped and reaped before the same state is opened by
-// the long-lived session; Complete then checks the attempt is still current
-// and the session reports the same account. Any refusal discards the state.
+// The stage child is stopped and reaped before its directory becomes live,
+// marked uncommitted, and the long-lived session opens it there; Complete
+// then checks the attempt is still current and the session reports the
+// same account. Any refusal discards the state.
 func (a *appHost) install(at *linkAttempt, account string) {
 	a.attempt = nil
 	at.child.Close()
-	pending := filepath.Join(a.dir, "pending")
-	if unix.Renameat2(unix.AT_FDCWD, at.dir, unix.AT_FDCWD, pending, unix.RENAME_NOREPLACE) != nil {
+	live, mark := filepath.Join(a.dir, "live"), filepath.Join(a.dir, pendingMark)
+	var st unix.Stat_t
+	if unix.Lstat(live, &st) != unix.ENOENT {
 		a.h.m.CancelStage(a.app, at.session, at.stage)
 		_ = os.RemoveAll(at.dir)
 		return
 	}
-	d := &liveDevice{a: a, dir: pending, stageSession: at.session, stage: at.stage}
+	// live is absent, so a mark left by an earlier failure guards nothing.
+	_ = os.Remove(mark)
+	if markPending(mark) != nil {
+		a.h.m.CancelStage(a.app, at.session, at.stage)
+		_ = os.RemoveAll(at.dir)
+		return
+	}
+	if unix.Renameat2(unix.AT_FDCWD, at.dir, unix.AT_FDCWD, live, unix.RENAME_NOREPLACE) != nil {
+		_ = os.Remove(mark)
+		a.h.m.CancelStage(a.app, at.session, at.stage)
+		_ = os.RemoveAll(at.dir)
+		return
+	}
+	d := &liveDevice{a: a, dir: live, stageSession: at.session, stage: at.stage, marked: true}
 	d.install = func(verified string, chats []DirectChat) (*MessagingLink, error) {
 		if verified != account {
 			d.refuse()
@@ -352,8 +383,8 @@ func (a *appHost) restore() {
 // commit runs d's install from its first ready under a.mu, so it is ordered
 // against cancel, logout, disconnect, timeout and shutdown: either they win
 // and nothing installs, or the install wins and they see an installed device.
-// A new link's state moves from pending to live only once Messaging accepted
-// it, so a companion stopped earlier restores nothing.
+// A new link's uncommitted mark is removed only once Messaging accepted it,
+// so a companion stopped earlier restores nothing.
 func (a *appHost) commit(d *liveDevice, account string, chats []DirectChat) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -374,17 +405,13 @@ func (a *appHost) commit(d *liveDevice, account string, chats []DirectChat) {
 		return
 	}
 	if fresh {
-		live := filepath.Join(a.dir, "live")
-		d.mu.Lock()
-		pending := d.dir
-		d.mu.Unlock()
-		if unix.Renameat2(unix.AT_FDCWD, pending, unix.AT_FDCWD, live, unix.RENAME_NOREPLACE) != nil {
+		if commitPending(a.dir) != nil {
 			a.installing = nil
 			a.h.m.Disconnect(a.app)
 			return
 		}
 		d.mu.Lock()
-		d.dir = live
+		d.marked = false
 		d.mu.Unlock()
 	}
 	d.mu.Lock()
@@ -475,7 +502,9 @@ type liveDevice struct {
 	// stageSession is set only for a new link, never for a restore.
 	stageSession string
 	stage        *MessagingStage
-	closed       bool
+	// marked is set while this new link's uncommitted mark exists.
+	marked bool
+	closed bool
 	backoff      time.Duration
 }
 
@@ -546,7 +575,7 @@ func (d *liveDevice) Close() {
 		return
 	}
 	d.closed = true
-	c, dir := d.child, d.dir
+	c, dir, marked := d.child, d.dir, d.marked
 	d.child = nil
 	d.mu.Unlock()
 	if c != nil {
@@ -555,9 +584,50 @@ func (d *liveDevice) Close() {
 	var name [8]byte
 	_, _ = rand.Read(name[:])
 	retired := filepath.Join(d.a.dir, "retired-"+hex.EncodeToString(name[:]))
-	if unix.Renameat2(unix.AT_FDCWD, dir, unix.AT_FDCWD, retired, unix.RENAME_NOREPLACE) == nil {
+	gone := unix.Renameat2(unix.AT_FDCWD, dir, unix.AT_FDCWD, retired, unix.RENAME_NOREPLACE) == nil
+	if gone {
 		_ = os.RemoveAll(retired)
 	}
+	if marked && gone {
+		// Only after the state is gone: a mark without live is harmless.
+		_ = os.Remove(filepath.Join(d.a.dir, pendingMark))
+	}
+}
+
+// markPending creates the uncommitted mark durably before the state it
+// guards appears at live.
+func markPending(mark string) error {
+	f, err := os.OpenFile(mark, os.O_WRONLY|os.O_CREATE|os.O_EXCL|unix.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return err
+	}
+	serr := f.Sync()
+	if cerr := f.Close(); serr != nil || cerr != nil {
+		_ = os.Remove(mark)
+		return ErrRefused
+	}
+	if err := syncDir(filepath.Dir(mark)); err != nil {
+		_ = os.Remove(mark)
+		return err
+	}
+	return nil
+}
+
+// commitPending removes the mark durably, which makes live the device.
+func commitPending(dir string) error {
+	if err := os.Remove(filepath.Join(dir, pendingMark)); err != nil {
+		return err
+	}
+	return syncDir(dir)
+}
+
+func syncDir(dir string) error {
+	f, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return f.Sync()
 }
 
 func (d *liveDevice) isClosed() bool {

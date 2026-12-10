@@ -231,18 +231,22 @@ func linkDevice(t *testing.T, h *MessagingHost, ctl *fakeController, app Messagi
 	stage.emit(fmt.Sprintf(`{"event":"linked","account":%q}`, account))
 	stage.gone()
 	live := ctl.next()
-	if live.state != account || filepath.Base(live.dir) != "pending" {
+	if live.state != account || filepath.Base(live.dir) != "live" {
 		t.Fatalf("live session did not open the staged state: %+v", live)
+	}
+	mark := filepath.Join(filepath.Dir(live.dir), pendingMark)
+	if _, err := os.Stat(mark); err != nil {
+		t.Fatal("uncommitted install is not marked", err)
 	}
 	live.expect(`{"op":"run"}`)
 	live.emit(chatsFrame("ready", account))
 	eventually(t, "installed link", func() bool { return h.m.Status(app) == MessagingEmpty })
-	// Only an accepted link is committed to live, where restart finds it.
-	pending := live.dir
-	live.dir = filepath.Join(filepath.Dir(pending), "live")
-	if _, err := os.Stat(pending); !os.IsNotExist(err) {
-		t.Fatal("pending state survived commit", err)
-	}
+	// Only an accepted link loses its mark, so restart finds a device. The
+	// directory itself never moves under the running adapter.
+	eventually(t, "commit", func() bool {
+		_, err := os.Stat(mark)
+		return os.IsNotExist(err)
+	})
 	if b, err := os.ReadFile(filepath.Join(live.dir, "device")); err != nil || string(b) != account {
 		t.Fatal("committed state", err)
 	}
@@ -643,8 +647,14 @@ func TestMessagingHostStopDuringInstallRestoresNothing(t *testing.T) {
 		entries, err := os.ReadDir(filepath.Join(state, "messaging", "signal"))
 		return err == nil && len(entries) == 0
 	})
-	// A crash leaves pending behind instead; startup discards it.
-	if err := os.Mkdir(filepath.Join(state, "messaging", "signal", "pending"), 0700); err != nil {
+	// A crash leaves the marked install behind instead; startup discards
+	// it, and a legacy pending directory too.
+	for _, d := range []string{"pending", "live"} {
+		if err := os.Mkdir(filepath.Join(state, "messaging", "signal", d), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(state, "messaging", "signal", pendingMark), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
 	ctx2, cancel2 := context.WithCancel(context.Background())
@@ -657,8 +667,8 @@ func TestMessagingHostStopDuringInstallRestoresNothing(t *testing.T) {
 	if h2.m.Status(Signal) != MessagingUnlinked {
 		t.Fatal("an uncommitted link was restored")
 	}
-	if _, err := os.Stat(filepath.Join(state, "messaging", "signal", "pending")); !os.IsNotExist(err) {
-		t.Fatal("pending state survived restart", err)
+	if entries, err := os.ReadDir(filepath.Join(state, "messaging", "signal")); err != nil || len(entries) != 0 {
+		t.Fatal("uncommitted state survived restart", entries, err)
 	}
 }
 
@@ -847,4 +857,14 @@ func TestMessagingHostAutomaticRevocationFencesOlderViews(t *testing.T) {
 	if h.Select(Signal, stale.Generation, []string{alice}) == nil || len(h.m.List(Signal)) != 0 {
 		t.Fatal("an older view granted an automatically revoked chat again")
 	}
+}
+
+// A mark left by an earlier failure, with no live state, guards nothing and
+// must not block the next link.
+func TestMessagingHostStaleMarkDoesNotBlockLink(t *testing.T) {
+	h, state, ctls := newTestHost(t, Signal)
+	if err := os.WriteFile(filepath.Join(state, "messaging", "signal", pendingMark), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	linkDevice(t, h, ctls[Signal], Signal, "account-1")
 }

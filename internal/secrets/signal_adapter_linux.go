@@ -37,9 +37,15 @@ const (
 	signalCallTimeout = 30 * time.Second
 	signalProbeLimit  = 64 << 10
 	signalStopGrace   = 20 * time.Second
-	// signalSendTimeout bounds one send inside the companion's own window;
-	// a reply that never comes is delivery unknown, never a retry.
-	signalSendTimeout = 15 * time.Second
+	// signalSendBudget is how long after a send frame the adapter may still
+	// dispatch, inside the companion's own 8-second window. Checks that run
+	// past it end as not sent; a dispatched send's reply that never comes
+	// is delivery unknown, never a retry.
+	signalSendBudget = 7 * time.Second
+	signalMinSend    = 2 * time.Second
+	// signalPeerCheck is how long a verified number-to-ACI binding is
+	// trusted before the next send checks it again.
+	signalPeerCheck = 10 * time.Minute
 	// signalPinMark records the signal-cli version that last opened this
 	// state. signal-cli migrates its store forward only, so a state opened
 	// by a newer release than the pin is relinked, never downgraded.
@@ -58,6 +64,9 @@ type signalAdapter struct {
 	refresh time.Duration
 
 	outMu sync.Mutex
+
+	checkMu sync.Mutex
+	checked map[string]time.Time
 }
 
 // RunSignalAdapter is the production entry point, run by the companion as
@@ -463,6 +472,7 @@ func cleanLabel(s string) string {
 // send dispatches one text to one ACI and reports what signal-cli observed.
 // It is called once per companion frame and never retried.
 func (a *signalAdapter) send(c *signalRPC, account string, f adapterFrame) {
+	deadline := time.Now().Add(signalSendBudget)
 	outcome := MessageUnknown
 	defer func() {
 		_ = a.emit(adapterFrame{Event: "sent", ID: f.ID, Outcome: string(outcome)})
@@ -472,7 +482,11 @@ func (a *signalAdapter) send(c *signalRPC, account string, f adapterFrame) {
 		outcome = MessageRejected
 		return
 	}
-	reply, err := c.call(signalSendTimeout, "send", map[string]any{"recipient": []string{peer}, "message": f.Text})
+	if !a.peerStillOwnsNumber(c, peer, deadline) || time.Until(deadline) < signalMinSend {
+		outcome = MessageRejected
+		return
+	}
+	reply, err := c.call(time.Until(deadline), "send", map[string]any{"recipient": []string{peer}, "message": f.Text})
 	switch {
 	case errors.Is(err, errSignalNotWritten):
 		outcome = MessageRejected
@@ -481,6 +495,72 @@ func (a *signalAdapter) send(c *signalRPC, account string, f adapterFrame) {
 	default:
 		outcome = signalSendOutcome(reply, peer)
 	}
+}
+
+// peerStillOwnsNumber guards against signal-cli's own fallback: when the
+// server calls an ACI unregistered, the pinned send re-resolves the
+// recipient's stored phone number and sends again to whoever holds it now.
+// Before dispatch the adapter therefore refreshes the peer's row, and if it
+// carries a number, checks through contact discovery that the number still
+// belongs to this ACI. Anything unclear refuses the send; nothing has been
+// dispatched yet. A small window between check and send remains, as does
+// the cached result's lifetime.
+func (a *signalAdapter) peerStillOwnsNumber(c *signalRPC, peer string, deadline time.Time) bool {
+	a.checkMu.Lock()
+	at, ok := a.checked[peer]
+	a.checkMu.Unlock()
+	if ok && time.Since(at) < signalPeerCheck {
+		return true
+	}
+	remaining := func() time.Duration { return time.Until(deadline) - signalMinSend }
+	if remaining() <= 0 {
+		return false
+	}
+	var rows []signalContact
+	if c.callInto(remaining(), "listContacts", map[string]any{"recipient": []string{peer}}, &rows) != nil {
+		return false
+	}
+	var number string
+	found := 0
+	for _, r := range rows {
+		if got, ok := canonicalACI(r.UUID); ok && got == peer {
+			found++
+			number = r.Number
+			if r.Unregistered {
+				return false
+			}
+		}
+	}
+	if found != 1 {
+		return false
+	}
+	if number != "" {
+		if !validNumber(number) || remaining() <= 0 {
+			return false
+		}
+		var status []struct {
+			Recipient    string  `json:"recipient"`
+			UUID         *string `json:"uuid"`
+			IsRegistered bool    `json:"isRegistered"`
+		}
+		if c.callInto(remaining(), "getUserStatus", map[string]any{"recipient": []string{number}}, &status) != nil || len(status) != 1 {
+			return false
+		}
+		st := status[0]
+		if st.Recipient != number || !st.IsRegistered || st.UUID == nil {
+			return false
+		}
+		if got, ok := canonicalACI(*st.UUID); !ok || got != peer {
+			return false
+		}
+	}
+	a.checkMu.Lock()
+	if a.checked == nil {
+		a.checked = map[string]time.Time{}
+	}
+	a.checked[peer] = time.Now()
+	a.checkMu.Unlock()
+	return true
 }
 
 // signalSendOutcome classifies a send reply from the pinned signal-cli.

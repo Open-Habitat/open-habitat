@@ -190,6 +190,40 @@ func (p *fakeProc) exit(code int) {
 	fmt.Fprintf(p.c, "exit %d\n", code)
 }
 
+// nextSend answers the adapter's pre-dispatch check of peer (whose stored
+// number is number, or none) and returns the send request that follows.
+func (p *fakeProc) nextSend(peer, number string) rpcRequest {
+	p.t.Helper()
+	for {
+		line := p.line()
+		rest, ok := strings.CutPrefix(line, "in ")
+		var req rpcRequest
+		if !ok || json.Unmarshal([]byte(rest), &req) != nil {
+			p.t.Fatalf("want a request, got %q", line)
+		}
+		switch req.Method {
+		case "send":
+			return req
+		case "listContacts":
+			if r, _ := req.Params["recipient"].([]any); len(r) != 1 || r[0] != peer {
+				p.t.Fatal("contact check params", req.Params)
+			}
+			row := map[string]any{"uuid": peer, "name": "Peer", "unregistered": false}
+			if number != "" {
+				row["number"] = number
+			}
+			p.reply(req.ID, []any{row})
+		case "getUserStatus":
+			if r, _ := req.Params["recipient"].([]any); len(r) != 1 || r[0] != number {
+				p.t.Fatal("status check params", req.Params)
+			}
+			p.reply(req.ID, []any{map[string]any{"recipient": number, "number": number, "uuid": peer, "isRegistered": true}})
+		default:
+			p.t.Fatalf("unexpected %s request", req.Method)
+		}
+	}
+}
+
 func (p *fakeProc) has(args ...string) bool {
 	for _, a := range args {
 		if !slices.Contains(p.args, a) {
@@ -677,7 +711,7 @@ func TestSignalAdapterSendsOnceAndClassifies(t *testing.T) {
 	expectSend := func(id uint64, text string) rpcRequest {
 		t.Helper()
 		h.send(adapterFrame{Op: "send", ID: id, Account: selfACI, Peer: aliceACI, Text: text})
-		req := p.request("send")
+		req := p.nextSend(aliceACI, "+15550101")
 		sends++
 		if r, _ := req.Params["recipient"].([]any); len(r) != 1 || r[0] != aliceACI || req.Params["message"] != text || len(req.Params) != 2 {
 			t.Fatal("send params", req.Params)
@@ -979,7 +1013,7 @@ func TestSignalThroughCompanion(t *testing.T) {
 	stage.exit(99)
 
 	probe := fs.next()
-	if !probe.has("listAccounts") || filepath.Base(dataDir(t, probe)) != "pending" {
+	if !probe.has("listAccounts") || filepath.Base(dataDir(t, probe)) != "live" {
 		t.Fatal("probe", probe.args)
 	}
 	probe.out([]any{map[string]any{"number": selfNum, "aci": selfACI}})
@@ -1025,7 +1059,7 @@ func TestSignalThroughCompanion(t *testing.T) {
 
 	sent := make(chan MessageOutcome, 1)
 	go func() { sent <- h.m.Send(context.Background(), Signal, handle, "reply") }()
-	req := session.request("send")
+	req := session.nextSend(aliceACI, "+15550101")
 	if r, _ := req.Params["recipient"].([]any); len(r) != 1 || r[0] != aliceACI || req.Params["message"] != "reply" {
 		t.Fatal("send", req.Params)
 	}
@@ -1193,4 +1227,67 @@ func startRealAdapter(t *testing.T, bin string, prefix []string, dir string) *ad
 		}
 	})
 	return h
+}
+
+// signal-cli re-resolves an ACI the server calls unregistered through its
+// stored number and sends again to whoever holds that number now. The
+// adapter checks before dispatch that the number still belongs to the ACI.
+func TestSignalAdapterRefusesReassignedNumber(t *testing.T) {
+	fs := newFakeSignal(t)
+	dir := privateTestDir(t)
+	h, p, _ := openSession(t, fs, dir, time.Hour)
+	outcome := func(id uint64, want MessageOutcome) {
+		t.Helper()
+		f := h.next()
+		if f.Event != "sent" || f.ID != id || f.Outcome != string(want) {
+			t.Fatalf("sent %+v, want %d %s", f, id, want)
+		}
+	}
+	peer := func(n int) string { return fmt.Sprintf("0d6e1a4e-5c1f-4f1a-9a59-1b0e8b9c0b%02d", n) }
+
+	// The number now belongs to another account: refused, nothing sent.
+	h.send(adapterFrame{Op: "send", ID: 1, Account: selfACI, Peer: peer(1), Text: "x"})
+	r := p.request("listContacts")
+	p.reply(r.ID, []any{map[string]any{"uuid": peer(1), "number": "+15550111"}})
+	r = p.request("getUserStatus")
+	p.reply(r.ID, []any{map[string]any{"recipient": "+15550111", "number": "+15550111", "uuid": bobACI, "isRegistered": true}})
+	outcome(1, MessageRejected)
+
+	// The contact is known to be unregistered.
+	h.send(adapterFrame{Op: "send", ID: 2, Account: selfACI, Peer: peer(2), Text: "x"})
+	r = p.request("listContacts")
+	p.reply(r.ID, []any{map[string]any{"uuid": peer(2), "number": "+15550112", "unregistered": true}})
+	outcome(2, MessageRejected)
+
+	// The number is no longer registered at all.
+	h.send(adapterFrame{Op: "send", ID: 3, Account: selfACI, Peer: peer(3), Text: "x"})
+	r = p.request("listContacts")
+	p.reply(r.ID, []any{map[string]any{"uuid": peer(3), "number": "+15550113"}})
+	r = p.request("getUserStatus")
+	p.reply(r.ID, []any{map[string]any{"recipient": "+15550113", "number": "+15550113", "uuid": nil, "isRegistered": false}})
+	outcome(3, MessageRejected)
+
+	// The check itself fails: no network for contact discovery.
+	h.send(adapterFrame{Op: "send", ID: 4, Account: selfACI, Peer: peer(4), Text: "x"})
+	r = p.request("listContacts")
+	p.reply(r.ID, []any{map[string]any{"uuid": peer(4), "number": "+15550114"}})
+	r = p.request("getUserStatus")
+	p.fail(r.ID, -3, nil)
+	outcome(4, MessageRejected)
+
+	// No stored row for the ACI.
+	h.send(adapterFrame{Op: "send", ID: 5, Account: selfACI, Peer: peer(5), Text: "x"})
+	p.reply(p.request("listContacts").ID, []any{})
+	outcome(5, MessageRejected)
+
+	// A row without a number cannot be re-routed: no discovery needed.
+	h.send(adapterFrame{Op: "send", ID: 6, Account: selfACI, Peer: peer(6), Text: "x"})
+	send := p.nextSend(peer(6), "")
+	p.reply(send.ID, map[string]any{"timestamp": 5, "results": []any{map[string]any{"recipientAddress": map[string]any{"uuid": peer(6)}, "type": "SUCCESS"}}})
+	outcome(6, MessageAccepted)
+	// A verified binding is reused for a while; the next send goes direct.
+	h.send(adapterFrame{Op: "send", ID: 7, Account: selfACI, Peer: peer(6), Text: "y"})
+	send = p.request("send")
+	p.reply(send.ID, map[string]any{"timestamp": 6, "results": []any{map[string]any{"recipientAddress": map[string]any{"uuid": peer(6)}, "type": "SUCCESS"}}})
+	outcome(7, MessageAccepted)
 }
