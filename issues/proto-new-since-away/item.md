@@ -22,3 +22,7 @@ Maintainer 10.12.2026, from multiplayer step 8 round 1 (`design-system/prototype
 ### 2026-12-10T18:54:31Z · @jari
 
 (via conductor) Jari 10.12.2026, round 1: direction 3 Lukukohta is probably right. Open case: when the person had scrolled somewhere earlier in the conversation before leaving, how it should open needs thinking -> round 2 on that case.
+
+### 2026-12-10T19:07:08Z · @jari
+
+(via conductor) Jari 10.12.2026, round 2: direction 1 Paikallaan. Together with round 1's Lukukohta this is the specification; next: implementation.
