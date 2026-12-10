@@ -1,0 +1,202 @@
+/* Workspace header actions, round 2. Review chrome (rq-) as in round 1; the
+   round's own pieces: the model glyphs (mg-), the frames, the legend, the
+   Malli tile's face, the picker's glyph column and the Sarake column (hx-).
+   Everything else is production classes and tokens. */
+
+html:has(.hx-review), body:has(.hx-review) {
+  height: auto !important; overflow: visible !important; overscroll-behavior: auto !important;
+}
+html, body { margin: 0; background: var(--ah-bg); }
+.rq-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 60;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
+  padding: 8px 16px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.4 var(--ah-font, system-ui);
+}
+.rq-bar strong { font-weight: 600; }
+.rq-bar select { font: inherit; }
+.rq-state { color: var(--ah-ink-2); }
+.rq-line { flex-basis: 100%; margin: 0; font-weight: 600; }
+.rq-recommend { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--ah-accent-ink); }
+@media (max-width: 700px) {
+  .rq-bar { padding: 6px 10px; gap: 2px 10px; }
+  .rq-bar > strong, .rq-recommend, .rq-state { display: none; }
+  .rq-line { font-size: 12px; line-height: 1.35; }
+}
+.rq-toast {
+  position: fixed; z-index: 90; left: 50%; bottom: 72px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+
+/* ---------- Model glyphs ----------
+   Family colour from the route tiles' tones (--ah-source-*), so a family
+   reads the same as its subscription's letter tile in Settings; thinking in
+   neutral ink, which competes with neither the family nor the green accent.
+   Monochrome (on a coloured button) draws everything in currentColor. */
+.mg {
+  --mg-c: var(--ah-muted);
+  --mg-t: var(--ah-ink-2);
+  --mg-track: var(--ah-line);
+  --mg-ink: var(--ah-bg);
+  flex: none; display: inline-block; vertical-align: middle; overflow: visible;
+}
+.mg[data-fam="openai"] { --mg-c: var(--ah-source-1); }
+.mg[data-fam="anthropic"] { --mg-c: var(--ah-source-2); }
+.mg[data-fam="google"] { --mg-c: var(--ah-source-3); }
+.mg[data-fam="deepseek"] { --mg-c: var(--ah-glyph-6); }
+.mg[data-mono] { --mg-c: currentColor; --mg-t: currentColor; --mg-track: transparent; --mg-ink: var(--ah-accent); }
+.mg .mg-line { stroke: var(--mg-c); }
+.mg .mg-fill { fill: var(--mg-c); stroke: var(--mg-c); }
+.mg .mg-soft { fill: color-mix(in srgb, var(--mg-c) 18%, transparent); }
+.mg[data-mono] .mg-soft { fill: none; }
+.mg .mg-dot { fill: var(--mg-c); }
+.mg .mg-tile { fill: var(--mg-c); stroke: var(--mg-c); }
+.mg .mg-letter { fill: var(--mg-ink); font-family: var(--ah-font, system-ui); }
+.mg .mg-letter-line { fill: var(--mg-c); font-family: var(--ah-font, system-ui); }
+.mg .mg-think { stroke: var(--mg-t); fill: var(--mg-t); }
+.mg circle.mg-think[fill="none"], .mg g[fill="none"] .mg-think { fill: none; }
+.mg .mg-think-line { stroke: var(--mg-t); }
+.mg .mg-track { stroke: var(--mg-track); }
+.mg .mg-track-fill { fill: var(--mg-track); }
+
+/* ---------- Frames ---------- */
+.hx-review { color: var(--ah-ink); font-family: var(--ah-font, system-ui); }
+.hx-stage {
+  display: grid; gap: var(--ah-s6); min-width: 0;
+  padding: calc(var(--review-h, 0px) + var(--ah-s4)) var(--ah-s4) 96px;
+}
+.hx-frame { display: grid; gap: var(--ah-s2); min-width: 0; }
+.hx-frame-title { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--ah-ink-2); }
+.hx-scroll { overflow-x: auto; min-width: 0; }
+.hx-window {
+  display: flex; box-sizing: border-box; min-height: 360px;
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md);
+  background: var(--ah-bg); overflow: hidden;
+}
+.hx-phone { min-height: 520px; }
+.hx-rail {
+  flex: none; width: var(--ah-rail-width); box-sizing: border-box;
+  padding: var(--ah-s4) var(--ah-s3); border-right: 1px solid var(--ah-line);
+  background: var(--ah-surface); font-size: 13px;
+}
+.hx-rail-head { margin: 0 0 var(--ah-s2); color: var(--ah-muted); font-size: var(--ah-size-meta); }
+.hx-rail-row { margin: 0; padding: 6px 8px; border-radius: var(--ah-r-md); font-family: var(--ah-mono); }
+.hx-rail-row[data-current] { background: var(--ah-accent-soft); color: var(--ah-accent-ink); }
+.hx-main { flex: 1; min-width: 0; padding: var(--ah-column-pad-block) var(--ah-column-pad-inline); }
+/* The phone's row controls, as tokens/spacing.css sets them under 800 px. */
+.hx-phone {
+  --ah-control-row: 40px;
+  --ah-control-row-font: 14px;
+  --ah-control-inline: 32px;
+  --ah-column-pad-block: 12px;
+  --ah-column-pad-inline: 14px;
+}
+.hx-open h2 { margin-bottom: var(--ah-s2); }
+.hx-open ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ah-s2); }
+.hx-open-row {
+  display: flex; align-items: center; gap: var(--ah-s3); width: 100%; box-sizing: border-box;
+  padding: 8px 10px 8px 12px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md);
+  background: var(--ah-surface); color: var(--ah-ink); font: 13.5px/1.35 var(--ah-font, system-ui);
+  text-align: left; cursor: pointer;
+}
+.hx-open-row:hover { background: var(--ah-surface-hover); }
+.hx-open-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hx-chip { gap: 5px; }
+.hx-open-row .hx-chip, .hx-topline .hx-chip {
+  --i-bg: transparent; --i-fg: var(--ah-ink); border-color: transparent; font-weight: 500;
+}
+
+/* ---------- Review sections: legend, samples, elsewhere ---------- */
+.hx-sec {
+  display: grid; gap: var(--ah-s3); min-width: 0;
+  padding: var(--ah-s4); border: 1px solid var(--ah-line); border-radius: var(--ah-r-md);
+  background: var(--ah-surface);
+}
+.hx-sec > h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.hx-sec > h2 span { margin-left: 8px; color: var(--ah-ink-2); font-weight: 400; }
+.hx-legend { display: grid; gap: var(--ah-s3); }
+.hx-legend-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--ah-s4); }
+.hx-legend-fam { width: 84px; align-self: center; color: var(--ah-ink-2); font-size: var(--ah-size-meta); }
+.hx-spec { display: grid; justify-items: center; gap: 4px; margin: 0; min-width: 56px; }
+.hx-spec figcaption { font-size: 12px; color: var(--ah-ink); text-align: center; }
+.hx-spec small { display: block; color: var(--ah-muted); font-size: 11px; }
+.hx-on-accent {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--ah-r-md);
+  background: var(--ah-accent); color: var(--ah-on-accent);
+}
+.ws-strip.hx-tiles { flex-wrap: wrap; gap: var(--ah-workspace-tile-gap); }
+.hx-tiles .ws-square { flex: none; }
+.hx-elsewhere { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: var(--ah-s5); align-items: start; }
+.hx-cap { margin: 0 0 var(--ah-s2); font-size: var(--ah-size-meta); color: var(--ah-ink-2); }
+.hx-cap:not(:first-child) { margin-top: var(--ah-s4); }
+.hx-topline {
+  display: flex; align-items: center; gap: var(--ah-s2); min-width: 0;
+  padding: 6px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--ah-line-soft);
+  background: var(--ah-bg); border-radius: var(--ah-r-md); font-size: 14px;
+}
+.hx-topline strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.hx-topline-ws { font-family: var(--ah-mono); font-size: 13px; color: var(--ah-ink-2); }
+.hx-topline-sep { flex: none; width: 1px; height: 16px; background: var(--ah-line); }
+.hx-picker-box { padding: var(--ah-s3); border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-bg); }
+@media (max-width: 900px) { .hx-elsewhere { grid-template-columns: minmax(0, 1fr); } }
+
+/* The picker: the glyph between the radio and the name. */
+.hx-picker .md-row { grid-template-columns: 18px 22px minmax(0, 1fr) auto; }
+.hx-picker .md-seg { flex-wrap: wrap; }
+.hx-seg .mg-level { margin-right: 2px; }
+
+/* ---------- Malli tile ---------- */
+.hx-model { font: inherit; color: var(--ah-ink); text-align: left; cursor: pointer; }
+.hx-model .ws-box .mg { width: 48px; height: 48px; }
+
+/* ---------- The tile's popover (a dialog in the review page) ---------- */
+.hx-scrim {
+  position: fixed; inset: 0; z-index: 80; display: grid; place-items: center;
+  padding: var(--ah-s4) var(--ah-s4) 72px; background: var(--ah-scrim);
+}
+.hx-pop {
+  width: min(460px, 100%); max-height: calc(100dvh - var(--ah-s4) - 72px); overflow: auto; box-sizing: border-box;
+  padding: var(--ah-s3) var(--ah-s4) var(--ah-s4);
+}
+.hx-pop-head { display: flex; align-items: center; gap: var(--ah-s2); margin-bottom: var(--ah-s2); }
+.hx-pop-head strong { flex: 1; }
+
+/* ---------- Sarake (round 1's direction 1) ---------- */
+.hx-actions { display: flex; flex: none; gap: var(--ah-control-gap); height: var(--ah-workspace-tile-height); }
+.hx-stack, .hx-icons { display: flex; flex-direction: column; justify-content: space-between; }
+.hx-stack { width: var(--ah-workspace-actions-width); }
+.hx-stack > .ah-button { width: 100%; justify-content: flex-start; }
+.hx-icons .ah-c2a-delete-gap { display: none; }
+/* The riff: the workspace model's glyph at the end of Uusi keskustelu. */
+.hx-start-glyph { margin-left: auto; opacity: 0.92; }
+
+@container (max-width: 760px) {
+  .hx-actions { flex-basis: 100%; height: auto; flex-wrap: wrap; align-items: center; margin-top: var(--ah-s2); }
+  .hx-stack, .hx-icons { display: contents; }
+  .hx-stack > .ah-button { width: auto; }
+  .hx-stack > .ah-c2a-worktree.ah-button { flex: none; width: var(--ah-control-row); }
+  .hx-stack > .ah-c2a-primary { order: 1; }
+  .hx-stack > .hx-mp { order: 2; }
+  .hx-stack > .ah-c2a-worktree { order: 3; }
+  .hx-icons > * { order: 4; }
+  .hx-icons .ah-c2a-delete-gap { display: block; flex: 0 0 calc(var(--ah-s4) - 2 * var(--ah-control-gap)); }
+  .hx-start-glyph { margin-left: 4px; }
+  .hx-model .ws-box .mg { width: 30px; height: 30px; }
+}
+/* Phone: the two starts share the first row, the rest the second. */
+@container (max-width: 480px) {
+  .hx-stack > .ah-c2a-primary, .hx-stack > .hx-mp { flex: 1 1 40%; justify-content: center; }
+  .hx-stack > .ah-c2a-worktree { margin-left: 0; }
+  .hx-icons .ah-c2a-delete-gap { flex-grow: 1; }
+  .hx-git { flex-wrap: nowrap; }
+  .hx-git .ah-workspace-summary { display: none; }
+  .hx-start-glyph { display: none; }
+}
+
+/* Review page on a phone: the family's name over its glyphs. */
+@media (max-width: 700px) {
+  .hx-legend-fam { flex-basis: 100%; width: auto; }
+  .hx-legend-row { gap: var(--ah-s3); }
+  .hx-spec { min-width: 48px; }
+}

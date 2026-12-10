@@ -1,3 +1,155 @@
+# Työtilan toiminnot, kierros 2 · 10.12.2026
+
+Kierros: `design-system/prototypes/rounds/2026-12-10-tyotilan-toiminnot-2/`.
+Rakennus repojuuresta:
+
+```sh
+node design-system/prototypes/build-round.mjs rounds/2026-12-10-tyotilan-toiminnot-2
+```
+
+Tulos on `design-system/prototypes/dist/2026-12-10-tyotilan-toiminnot-2/offline.html`:
+yksi itsenäinen tiedosto ilman kehyksiä, navigointia ja verkkoa, joten se
+avautuu Habitatin näkymänä. `check-round.mjs` meni läpi (kaikki suunnat
+vaaleana ja tummana, 1440 ja 390 px, 80 kuvaa, ei konsolivirheitä eikä
+vaakavieritystä).
+
+Valitsimessa ovat **1 Muoto**, **2 Kuva** ja **3 Kirjain**. Jokaisen sivun
+yläreunassa on yksi rivi suunnasta ja suositus. Sivu on kaikissa sama:
+
+1. **Tunnistus**: kaikki perheet ja tasot (Anthropic Fable/Opus/Sonnet/Haiku,
+   OpenAI Astra/Sol/Terra/Luna, Gemini, DeepSeek ja tuntematon malli),
+   ajattelutasot off → max samalla mallilla, sekä koot 48 (ruutu), 30
+   (matala ruutu), 22 (valitsimen rivi), 16 (siru) ja 16 yksivärisenä
+   vihreän painikkeen päällä.
+2. **Malli-ruutu kymmenellä mallilla** eri ajattelutasoilla.
+3. **Sama kuvake muualla**: keskustelun yläpalkin mallisiru (16 px) ja
+   mallivalitsimen rivit (22 px), jonka ajattelutason segmentit piirtävät
+   saman ajattelumerkin (16 px). Valitsin toimii.
+4. **Otsake neljässä ikkunassa** (1600, 1280, kapea 1000 jossa ruutu on
+   matala ja kuvake 30 px, puhelin 390), Avoimet-listan riveillä mallisiru.
+   Malli-ruutu avaa valitsimen; valinta päivittää ruudun, painikkeen kuvakkeen
+   ja "oma oletus" -merkinnän kaikissa ikkunoissa, ja "Käytä omaa oletusta"
+   palauttaa sen.
+
+## Akseli
+
+**Miten mallin kuvake kertoo kolme asiaa**: perheen (palveluntarjoaja),
+tason perheen sisällä (kyvykkyysjärjestys `modelPresentation.ts`:n
+`familyTier`istä) ja ajattelutason (off, minimal, low, medium, high, xhigh,
+max). Yksikään kuvake ei ole palveluntarjoajan logo tai sen muunnelma.
+Perheen väri tulee reittien kirjainlaattojen tokeneista (`--ah-source-1`
+OpenAI, `-2` Anthropic, `-3` Google), joten perhe näyttää samalta kuin sen
+tilaus Asetukset › Tekoäly -sivulla. Ajattelu piirretään neutraalilla
+musteella (`--ah-ink-2`), koska Anthropicin vihreä on lähellä
+korostusväriä.
+
+## Suunnat
+
+- **1 Muoto** (suositus): perhe on muoto (Anthropic ympyrä, OpenAI
+  kuusikulmio, Google pyöristetty neliö, DeepSeek kolmio, tuntematon
+  katkoviiva), taso on täyttö alhaalta (kyvykkäin täysi, sitten 2/3, 1/3,
+  kevyin pelkkä ääriviiva; tasoton perhe keskipiste) ja ajattelu kuusi
+  kaarisegmenttiä muodon ympärillä, alkaen ylhäältä myötäpäivään. Alle
+  21 px:n koossa segmentit sulautuvat yhdeksi kaareksi ja ura jää pois.
+- **2 Kuva**: taso on kuva, joka esittää nimeään. OpenAI:n nimet ovat
+  taivaankappaleita (Astra tähti, Sol aurinko, Terra maapallo, Luna kuu),
+  Anthropicin runomuotoja, joten niiden kuva on tekstin määrä (Fable kirja,
+  Opus täysi sivu, Sonnet kaksi säkeistöä, Haiku kolme riviä lyhyt–pitkä–
+  lyhyt). Gemini on kaksi lomittuvaa ympyrää (kaksoset), DeepSeek aallot.
+  Ajattelu on kolme nousevaa ajatuspistettä, joista kukin on ensin puolikas
+  (rengas) ja sitten kokonainen: kuusi askelta kolmella pisteellä.
+- **3 Kirjain**: perhe on laatan muoto ja väri (Anthropic ympyrä, OpenAI
+  pyöristetty neliö, Google vinoneliö, DeepSeek kuusikulmio), taso on
+  kirjain (F O S H, A S T L) ja sen paino (kyvykkäin lihavin), ajattelu
+  kuuden palan mittari laatan oikealla puolella; pienenä yksi täyttyvä
+  palkki. Kieli on sama kuin Asetusten kirjainlaatoissa.
+
+Sarake on kaikissa suunnissa kierroksen 1 suunta 1 rakenteeltaan ennallaan.
+Kevyt riffi Malli-ruudun kanssa: vihreän **Uusi keskustelu** -painikkeen
+loppuun tulee työtilan mallin kuvake yksivärisenä (16 px), koska painike
+aloittaa keskustelun juuri sillä mallilla; painikkeen vihje ja nimi kertovat
+mallin ja ajattelutason sanoin. Puhelimessa kuvake jää pois, jotta painike
+mahtuu yhdelle riville.
+
+## Suositus
+
+**1 Muoto.** Se on ainoa järjestelmä, jossa sekä taso että ajattelu luetaan
+ilman opettelua: täysi on enemmän kuin puolillaan, pitkä kaari enemmän kuin
+lyhyt, ja sama järjestys pätee kaikkiin perheisiin, myös tuleviin. Se pysyy
+luettavana 16 px:n sirussa ja yksivärisenä vihreän painikkeen päällä, koska
+siinä ei ole pieniä yksityiskohtia. Kuva (2) on kaunein ja muistettavin
+isona, mutta OpenAI:n kuvien järjestys (tähti > aurinko > maa > kuu) pitää
+opetella, ajatuspisteet ovat 16 px:ssä alle pikselin kokoisia, ja jokainen
+uusi malliperhe vaatii uuden kuvasarjan. Kirjain (3) skaalautuu hyvin ja
+sopii Asetusten laattoihin, mutta taso on kirjain eikä määrä, joten "S"
+(Sonnet ja Sol) ei kerro, kumpi on kevyempi, ja mittari tuo laatan viereen
+toisen elementin, joka 16 px:ssä on kapea palkki.
+
+## Mitä näkymä olettaa hostilta
+
+Ei mitään uutta. Perhe ja taso päätellään mallin tunnisteesta kuten
+`modelFamily()` jo tekee, perhe reitistä (`modelRoutes`), ja ajattelutaso
+on jo työtilan valinnassa (`workspaceModels[ws].thinking`) ja keskustelun
+`ModelChip`issä. Toteutus olisi yksi `ModelGlyph`-komponentti
+(`web/src/components/`), jonka `WorkspaceModelTile`, `ModelChip` ja
+`ModelListPicker` ottavat käyttöön, ja `modelPresentation.ts`:ään perheen ja
+tason palauttava funktio.
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Perheen väri reittilaattojen tokeneista** (`--ah-source-*`).
+  Vaihtoehdot: yksivärinen kaikkialla tai omat perhetokenit. Reittitokenit
+  pitävät perheen samana kuin Asetusten tilauslaatassa eikä uusia tokeneita
+  tarvita. Google API -avaimen laatta on tuotannossa sävyä 1 (sininen), mutta
+  kierros antaa Googlelle sävyn 3 (violetti), jotta se erottuu OpenAI:sta;
+  DeepSeek saa `--ah-glyph-6`:n, koska sen laattasävy 3 on Googlen.
+- **Ajattelu neutraalilla musteella**, ei korostusvärillä. Anthropicin vihreä
+  (`--ah-syntax-string`) on liian lähellä korostusta, ja korostus on varattu
+  päätoiminnolle.
+- **Tasoton perhe** (Gemini, DeepSeek: tuote ei tunne niille tasoja) saa
+  keskipisteen (1), oman kuvan (2) tai perheen alkukirjaimen (3).
+  Vaihtoehto: puolitäyttö. Puolitäyttö väittäisi tason, jota tuote ei tiedä.
+- **Gemini 3 Pro ja DeepSeek Chat** ovat esimerkkinimiä luettelon muodossa;
+  tuotteen `modelFamily()` ei tunnista niitä, joten niille ei näytetä
+  kuvausta kuten nytkään.
+- **Mallin taso ja ajattelu vain kuvakkeessa ja vihjeessä** Malli-ruudussa;
+  arvorivi pysyy tuotannon "Sonnet 5.5 · oma oletus". Vaihtoehto: taso sanana
+  arvoriville. 112 px:n ruutuun ei mahdu kolmea asiaa yhdelle riville, ja
+  ruudun nimi (ruudunlukijalle) ja vihje kertovat tason sanoin.
+- **Valitsimen muut rivit näyttävät ajattelun off-tilassa**; vain valittu
+  rivi näyttää valitun tason. Muuten jokainen rivi väittäisi tason, jota ei
+  ole valittu.
+- **Valitsin aukeaa kierroksessa ikkunana sivun keskelle**, ei ruudun alle
+  kuten tuotannon popover, koska arviointisivun kehykset leikkaavat
+  ylivuodon. Sisältö on tuotannon `ModelListPicker`in merkintä.
+
+## Kysymykset
+
+1. Mikä järjestelmä: Muoto, Kuva vai Kirjain? Vai yhdistelmä, esimerkiksi
+   Muodon täyttö ja kaari mutta Kuvan symboli isossa ruudussa?
+2. Saako perhe värin (reittilaattojen sävyt), vai pitäisikö kuvakkeen olla
+   yksivärinen kuten muut tuotteen kuvakkeet?
+3. Kuuluuko mallin kuvake vihreään Uusi keskustelu -painikkeeseen, vai
+   riittääkö se Malli-ruudussa?
+
+## Evidenssi
+
+Gitin ulkopuolella `/var/tmp/agent-keep/proto-workspace-header-actions/`:
+`round-2-checks/` (check-roundin kuvat, myös valitsimen avaus ja valinta),
+`round-2-frames/` (osioittain ja ikkunoittain, vaalea ja tumma) ja
+`round-2-offline.html` (rakennettu sivu).
+
+## Seuraava kierros
+
+Kun järjestelmä on valittu, ehdotan toteutusta ilman uutta
+prototyyppikierrosta: Sarakkeen asettelu (kierros 1) ja `ModelGlyph` samaan
+toteutukseen, labin vertailu kierroksen ikkunoihin todisteeksi. Jos haluat
+yhdistelmän (kysymys 1) tai värittömän version (kysymys 2), kolmas kierros
+vertaisi vain valitun järjestelmän kahta tai kolmea muunnelmaa samalla
+sivulla, mukaan lukien Korkea kontrasti -teema.
+
+---
+
 # Työtilan toiminnot, kierros 1 · 10.12.2026
 
 Kierros: `design-system/prototypes/rounds/2026-12-10-tyotilan-toiminnot-1/`.
