@@ -30,3 +30,9 @@ ADR 0043 specifies an isolated linked device for each person. Existing integrati
 ## Focused checks
 
 Use `scripts/test-focused.sh --area contracts` and focused `--area go` for companion, gateway, daemon and relay callers. Run the boundary with two distinct fixture Unix UIDs and synthetic secrets: filesystem/peer isolation, normal session and ownership checks, wrong-UID sends, deselected/stale handles, canceled or replaced link attempts, late adapter results, off-policy content, and no retry after uncertain dispatch. Independently review and assess before landing.
+
+## Agent Runs
+
+### 2026-12-10T19:22:25Z · @worker
+
+Adopted the offline policy and use fixture and added same-account recovery with read/send fencing and offline withdrawal. The issue stays open for Settings/session invalidation, installed socket lifecycle, daemon and relay wiring, supervised fixture children, and the integrated qualification. See result.md.

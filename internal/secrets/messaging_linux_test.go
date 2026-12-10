@@ -86,6 +86,104 @@ func TestMessagingSelectedUse(t *testing.T) {
 	}
 }
 
+func TestMessagingTransientRecovery(t *testing.T) {
+	m := NewMessaging(true, false)
+	d := &fakeMessageDevice{outcome: MessageUnknown}
+	link := setupMessageLink(t, m, Signal, d)
+	if err := m.Select(link, []string{"selected-peer", "unselected-peer"}); err != nil {
+		t.Fatal(err)
+	}
+	handles := map[string]string{}
+	for _, chat := range m.List(Signal) {
+		handles[chat.Label] = chat.Handle
+	}
+	handle := handles["Selected"]
+	m.Ingest(link, link.account, "selected-peer", "before loss", time.Now())
+	if got := m.Send(context.Background(), Signal, handle, "one attempt"); got != MessageUnknown {
+		t.Fatal(got)
+	}
+	paused := m.Pause(link)
+	if paused == nil || d.closed || m.Status(Signal) != MessagingUnavailable || len(m.List(Signal)) != 0 {
+		t.Fatal("pause did not fence the link without closing it")
+	}
+	if _, err := m.Read(Signal, handle); err == nil || m.Send(context.Background(), Signal, handle, "offline") != MessageRejected {
+		t.Fatal("use survived transport loss")
+	}
+	chats := []DirectChat{{Peer: "selected-peer", Label: "Latest label"}}
+	duringLoss := time.Now()
+	if m.Recover(link, link.account, chats) != nil || m.Select(link, nil) == nil {
+		t.Fatal("stale recovery or mutation during pause")
+	}
+	current := m.Recover(paused, link.account, chats)
+	if current == nil || m.Status(Signal) != MessagingReady || d.closed || len(d.sends) != 1 {
+		t.Fatal("same-account recovery failed or retried a send")
+	}
+	if chats := m.List(Signal); len(chats) != 1 || chats[0].Handle != handle || chats[0].Label != "Selected" {
+		t.Fatal("recovery lost the surviving pick or kept a removed peer")
+	}
+	if _, err := m.Read(Signal, handles["Unselected"]); err == nil {
+		t.Fatal("removed peer remains readable")
+	}
+	m.Ingest(link, link.account, "selected-peer", "late callback", time.Now())
+	m.Ingest(current, link.account, "selected-peer", "outage backlog", duringLoss)
+	m.Ingest(current, link.account, "selected-peer", "new content", time.Now())
+	recent, err := m.Read(Signal, handle)
+	if err != nil || len(recent) != 2 || recent[0].Text != "before loss" || recent[1].Text != "new content" {
+		t.Fatalf("wrong recovery content: %v %v", recent, err)
+	}
+	if m.Send(context.Background(), Signal, handle, "new explicit send") != MessageUnknown || len(d.sends) != 2 {
+		t.Fatal("recovered selection did not resume explicit sends")
+	}
+}
+
+func TestMessagingWithdrawalDuringOutage(t *testing.T) {
+	m := NewMessaging(true, false)
+	d := &fakeMessageDevice{}
+	link := setupMessageLink(t, m, Signal, d)
+	if err := m.Select(link, []string{"selected-peer"}); err != nil {
+		t.Fatal(err)
+	}
+	handle := m.List(Signal)[0].Handle
+	m.Ingest(link, link.account, "selected-peer", "withdrawn content", time.Now())
+	paused := m.Pause(link)
+	if m.Select(paused, []string{"unselected-peer"}) == nil || m.Select(paused, nil) != nil {
+		t.Fatal("paused link must allow revocation but not new grants")
+	}
+	chats := []DirectChat{{Peer: "selected-peer", Label: "Selected"}}
+	current := m.Recover(paused, link.account, chats)
+	if current == nil || d.closed || m.Status(Signal) != MessagingEmpty {
+		t.Fatal("recovery restored a withdrawn pick or destroyed the link")
+	}
+	if err := m.Select(current, []string{"selected-peer"}); err != nil {
+		t.Fatal(err)
+	}
+	picked := m.List(Signal)[0].Handle
+	if messages, err := m.Read(Signal, picked); picked == handle || err != nil || len(messages) != 0 {
+		t.Fatal("reselection restored a withdrawn handle or content")
+	}
+	m.Lost(link, MessagingConflict)
+	if !d.closed || m.Status(Signal) != MessagingConflict || len(m.List(Signal)) != 0 {
+		t.Fatal("late terminal evidence for this device did not revoke recovered access")
+	}
+}
+
+func TestMessagingRecoveryCannotOverrideAccountOrDisconnect(t *testing.T) {
+	for _, disconnect := range []bool{false, true} {
+		m := NewMessaging(true, false)
+		d := &fakeMessageDevice{}
+		link := setupMessageLink(t, m, Signal, d)
+		paused := m.Pause(link)
+		account, want := "different-account", MessagingRelink
+		if disconnect {
+			m.Disconnect(Signal)
+			account, want = link.account, MessagingUnlinked
+		}
+		if got := m.Recover(paused, account, nil); got != nil || !d.closed || m.Status(Signal) != want {
+			t.Fatalf("recovery crossed withdrawal/account fence (disconnect=%v)", disconnect)
+		}
+	}
+}
+
 func TestMessagingStagedAndLateResults(t *testing.T) {
 	m := NewMessaging(true, false)
 	if m.Status(WhatsApp) != MessagingUnsupported {

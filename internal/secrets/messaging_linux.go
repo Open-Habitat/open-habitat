@@ -99,6 +99,10 @@ type MessagingLink struct {
 	app     MessagingApp
 	account string
 	device  MessagingDevice
+	// origin survives an outage so terminal evidence can still revoke this device.
+	origin *MessagingLink
+	// Only events observed after this transport became active are eligible.
+	activeSince time.Time
 }
 
 type messagingSlot struct {
@@ -146,7 +150,7 @@ func (m *Messaging) Status(app MessagingApp) MessagingState {
 	switch {
 	case s.stage != nil:
 		return MessagingLinking
-	case s.link == nil:
+	case s.link == nil || !s.active():
 		return s.state
 	case len(s.chosen) == 0:
 		return MessagingEmpty
@@ -235,7 +239,8 @@ func (m *Messaging) Complete(stage *MessagingStage, session, verifiedAccount str
 	if s.stage != stage || s.link != nil {
 		return nil, ErrRefused
 	}
-	link := &MessagingLink{app: stage.app, account: verifiedAccount, device: device}
+	link := &MessagingLink{app: stage.app, account: verifiedAccount, device: device, activeSince: time.Now()}
+	link.origin = link
 	s.stage = nil
 	s.link = link
 	s.known = known
@@ -268,16 +273,60 @@ func (m *Messaging) Disconnect(app MessagingApp) {
 	s.stop(MessagingUnlinked)
 }
 
-// Lost never affects a later generation. No retained picks are restored
-// automatically on reconnect or relink.
+func (s *messagingSlot) active() bool {
+	return s.link != nil && !s.link.activeSince.IsZero()
+}
+
+// Pause fences tool access during transient loss without discarding picks or
+// closing the supervisor. Only the returned token can finish this recovery.
+func (m *Messaging) Pause(link *MessagingLink) *MessagingLink {
+	if link == nil {
+		return nil
+	}
+	s := m.slot(link.app)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.link != link || !s.active() {
+		return nil
+	}
+	s.link = &MessagingLink{app: link.app, account: link.account, device: link.device, origin: link.origin}
+	s.state = MessagingUnavailable
+	return s.link
+}
+
+// Recover requires a fresh adapter-verified account and current peer bindings.
+// It preserves the selection-time labels. The supervisor must drop provider
+// backlog and sends queued during the outage.
+func (m *Messaging) Recover(paused *MessagingLink, account string, chats []DirectChat) *MessagingLink {
+	if paused == nil {
+		return nil
+	}
+	s := m.slot(paused.app)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.link != paused || s.active() {
+		return nil
+	}
+	known, ok := chatMap(chats)
+	if account != paused.account || !ok {
+		s.stop(MessagingRelink)
+		return nil
+	}
+	s.replaceChats(known)
+	s.link = &MessagingLink{app: paused.app, account: account, device: paused.device, origin: paused.origin, activeSince: time.Now()}
+	return s.link
+}
+
+// Lost accepts terminal evidence about the linked device even from an older
+// transport epoch. Transient errors must use Pause with the active token.
 func (m *Messaging) Lost(link *MessagingLink, state MessagingState) {
-	if link == nil || state != MessagingRelink && state != MessagingConflict && state != MessagingUnavailable {
+	if link == nil || state != MessagingRelink && state != MessagingConflict {
 		return
 	}
 	s := m.slot(link.app)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.link == link {
+	if s.link != nil && s.link.origin == link.origin {
 		s.stop(state)
 	}
 }
@@ -293,13 +342,17 @@ func (m *Messaging) UpdateChats(link *MessagingLink, account string, chats []Dir
 	s := m.slot(link.app)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.link != link {
+	if s.link != link || !s.active() {
 		return
 	}
 	if account != link.account || !ok {
 		s.stop(MessagingRelink)
 		return
 	}
+	s.replaceChats(known)
+}
+
+func (s *messagingSlot) replaceChats(known map[string]string) {
 	s.known = known
 	for peer, c := range s.chosen {
 		if _, present := known[peer]; !present {
@@ -330,6 +383,11 @@ func (m *Messaging) Select(link *MessagingLink, peers []string) error {
 		if old := s.chosen[peer]; old != nil {
 			next[peer] = old
 			continue
+		}
+		// Offline selections can narrow access, but only a verified live
+		// transport can authorize a new peer.
+		if !s.active() {
+			return ErrRefused
 		}
 		var key [16]byte
 		if _, err := rand.Read(key[:]); err != nil {
@@ -390,7 +448,7 @@ func (m *Messaging) Ingest(link *MessagingLink, account, peer, text string, obse
 	s := m.slot(link.app)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.link != link {
+	if s.link != link || !s.active() {
 		return
 	}
 	if account != link.account {
@@ -399,7 +457,7 @@ func (m *Messaging) Ingest(link *MessagingLink, account, peer, text string, obse
 	}
 	c := s.chosen[peer]
 	now := time.Now()
-	if c == nil || !validText(text, maxText) || observed.Before(c.since) || observed.After(now) || now.Sub(observed) >= recentTTL {
+	if c == nil || !validText(text, maxText) || observed.Before(c.since) || observed.Before(link.activeSince) || observed.After(now) || now.Sub(observed) >= recentTTL {
 		return
 	}
 	trimRecent(c, now)
@@ -422,6 +480,9 @@ func (m *Messaging) List(app MessagingApp) []SelectedChat {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !s.active() {
+		return out
+	}
 	for _, c := range s.chosen {
 		out = append(out, c.chat)
 	}
@@ -430,7 +491,7 @@ func (m *Messaging) List(app MessagingApp) []SelectedChat {
 }
 
 func (s *messagingSlot) byHandle(handle string) *choice {
-	if s.link != nil && len(handle) == 32 {
+	if s.active() && len(handle) == 32 {
 		for _, c := range s.chosen {
 			if c.chat.Handle == handle {
 				return c
