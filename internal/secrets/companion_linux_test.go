@@ -249,27 +249,6 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 			t.Fatal("companion refused", err)
 		}
 		return
-	case "messaging-use":
-		c, err := Resolve("alice")
-		if err != nil {
-			t.Fatal(err)
-		}
-		c.PersonUID = 21001
-		f := os.NewFile(3, "fixture-use")
-		ln, err := net.FileListener(f)
-		f.Close()
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer ln.Close()
-		m := NewMessaging(true, true)
-		setupMessageLink(t, m, Signal, &fakeMessageDevice{})
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		if err := ServeMessagingUse(ctx, ln.(*net.UnixListener), c, m); err != nil {
-			t.Fatal(err)
-		}
-		return
 	case "messaging-client":
 		conn, err := net.DialTimeout("unix", messagingUseSocket("alice"), time.Second)
 		if err != nil {
@@ -473,36 +452,25 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 		t.Fatalf("companion ended: %s", out.String())
 	}
 	t.Run("messaging use kernel peer", func(t *testing.T) {
+		// The running companion created its own messaging use socket in the
+		// use directory, owned by it in the person's group.
 		path := messagingUseSocket("alice")
-		// The Microsoft case above already made alice's use directory.
-		if err := os.Mkdir(filepath.Dir(path), 0711); err != nil && !os.IsExist(err) {
-			t.Fatal(err)
+		var st syscall.Stat_t
+		if err := syscall.Lstat(path, &st); err != nil || st.Uid != companion || st.Gid != alice || st.Mode&07777 != 0660 {
+			t.Fatalf("companion use socket %+v %v", st, err)
 		}
+		// Widen for this probe so foreign UIDs are refused by the peer
+		// check, not by file mode. Do not copy these modes into installation.
 		if err := os.Chmod(filepath.Dir(path), 0711); err != nil {
 			t.Fatal(err)
 		}
-		ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer ln.Close()
-		// Widen for this probe so foreign UIDs are refused by the peer
-		// check, not by file mode. Do not copy this mode into installation.
 		if err := os.Chmod(path, 0666); err != nil {
 			t.Fatal(err)
 		}
-		f, err := ln.File()
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close()
-		cmd := asUser(companion, companion, "messaging-use")
-		cmd.ExtraFiles = []*os.File{f}
-		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-		if err := cmd.Start(); err != nil {
-			t.Fatal(err)
-		}
-		defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
+		defer func() {
+			os.Chmod(path, 0660)
+			syscall.Chmod(filepath.Dir(path), 02750)
+		}()
 		for _, uid := range []int{alice, bob, gateway} {
 			if b, err := asUser(uid, uid, "messaging-client").CombinedOutput(); err != nil {
 				t.Fatalf("messaging client uid %d: %v: %s", uid, err, b)
