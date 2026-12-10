@@ -12,7 +12,12 @@ import {
   recordExit,
 } from "../app/processes";
 import { liveHelper, type Spinoff } from "../app/spinoffs";
-import { askable, type RequestPhase, unfinished } from "../app/workerRequests";
+import {
+  askable,
+  handledFailure,
+  type RequestPhase,
+  unfinished,
+} from "../app/workerRequests";
 import { checksWord, prName, workClause } from "../app/workSentence";
 import { formatDate, textNow, useText } from "../i18n";
 import { backgroundStripText } from "../text/backgroundStrip";
@@ -142,17 +147,20 @@ export function backgroundFacts({
   const waitOnly: Spinoff[] = waits.flatMap((p) =>
     p.run_ids
       .filter((id) => !known.has(id))
-      .map((id) => ({
-        run_id: id,
-        title: p.spinoff?.find((r) => r.run_id === id)?.title || id,
-        state: p.spinoff?.find((r) => r.run_id === id)?.state ?? "unknown",
-        created_at: new Date(p.started_at).toISOString(),
-        preserved: false,
-        branch: "",
-        worktree: "",
-        source_branch: "",
-        summary: "",
-      })),
+      .map((id) => {
+        const detail = p.spinoff?.find((r) => r.run_id === id);
+        return {
+          run_id: id,
+          title: detail?.title || id,
+          state: detail?.state ?? "unknown",
+          created_at: new Date(p.started_at).toISOString(),
+          preserved: detail?.preserved ?? false,
+          branch: "",
+          worktree: "",
+          source_branch: "",
+          summary: "",
+        };
+      }),
   );
   // Only a wait whose end starts a turn is the agent waiting (the daemon's
   // waiting_on rule); any running wait can still be stopped from its row.
@@ -170,10 +178,7 @@ export function backgroundFacts({
       live,
       wait,
       waited: live && (waking(wait) || foregroundRunIDs.includes(run.run_id)),
-      // Jari 16.10.2026: a failed spinoff needs the person until its branch
-      // is gone (merged or discarded), not until it has been looked at.
-      attention:
-        (run.state === "unmerged" || run.state === "failed") && run.preserved,
+      attention: unfinished(run),
     };
   });
   // Avustajat (proto-named-workers): a named worker that still works in
@@ -329,14 +334,16 @@ export function BackgroundStrip({
   panelOpen.current = panel === "spin";
   const data = spinoffs?.data;
   useEffect(() => {
-    // Only a complete read proves that a row left: its branch and worktree
-    // are gone. A partial read keeps the rows it did not mention.
+    // A partial read proves a row left only when it reports the discard.
     if (!data) return;
     const before = listed.current;
     listed.current = data.runs;
-    if (!before || data.availability !== "available") return;
+    if (!before) return;
+    const discarded = new Set(data.discarded_run_ids);
     const gone = before.filter(
-      (r) => !data.runs.some((n) => n.run_id === r.run_id),
+      (r) =>
+        (data.availability === "available" || discarded.has(r.run_id)) &&
+        !data.runs.some((n) => n.run_id === r.run_id),
     );
     const at = Date.now();
     if (gone.length)
@@ -398,7 +405,8 @@ export function BackgroundStrip({
   // once this conversation can take it.
   const pending = spinoffs?.request;
   const pendingRun = data?.runs.find((r) => r.run_id === pending);
-  const pendingReady = !!pendingRun && !!ask && !ask.blocked;
+  const pendingReady =
+    !!pendingRun && askable(pendingRun) && !!ask && !ask.blocked;
   const setPanelRef = useRef(view?.setPanel);
   setPanelRef.current = view?.setPanel;
   useEffect(() => {
@@ -694,9 +702,7 @@ export function BackgroundStrip({
                     ? "unfinished"
                     : r.state === "merged"
                       ? "merged"
-                      : r.state === "failed"
-                        ? "failed"
-                        : "unmerged"
+                      : "unmerged"
                 }
               />
             )}
@@ -1254,7 +1260,10 @@ export function stateWord(i: SpinoffItem): {
     return r.preserved
       ? { text: txt.mergedKept, tone: "ok" }
       : { text: txt.landed, tone: "ok" };
-  if (r.state === "failed") return { text: txt.failed(kept), tone: "err" };
+  if (r.state === "failed")
+    return handledFailure(r)
+      ? { text: txt.failedHandled, tone: "muted" }
+      : { text: txt.failed(kept), tone: "err" };
   if (r.state === "unmerged")
     return {
       text: txt.unmerged(kept),

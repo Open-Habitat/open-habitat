@@ -36,6 +36,11 @@ const fi = {
   whatGet: "Mitä agentit saavat käyttöönsä?",
   mailHint: " Lukeminen ja luonnokset.",
   otherHint: " Lukeminen ja muokkaus.",
+  newServiceHint: {
+    mail: "Lukea ja poistaa viestejä, tallentaa luonnoksia ja lähettää postia.",
+    calendar: "Lukea, luoda, muokata ja poistaa tapahtumia.",
+    contacts: "Lukea, lisätä, muokata ja poistaa yhteystietoja.",
+  },
   appleIdHint: "Sähköpostiosoite, jolla kirjaudut Appleen.",
   mailAddress: "iCloud Mail -osoite",
   mailAddressHint: "…@icloud.com, @me.com tai @mac.com. Posti tarvitsee sen.",
@@ -101,6 +106,11 @@ export const appleText = catalog(fi, {
   whatGet: "What do agents get to use?",
   mailHint: " Reading and drafts.",
   otherHint: " Reading and editing.",
+  newServiceHint: {
+    mail: "Read and delete messages, save drafts, and send mail.",
+    calendar: "Read, create, edit, and delete events.",
+    contacts: "Read, add, edit, and delete contacts.",
+  },
   appleIdHint: "The email address you sign in to Apple with.",
   mailAddress: "iCloud Mail address",
   mailAddressHint: "…@icloud.com, @me.com or @mac.com. Mail needs it.",

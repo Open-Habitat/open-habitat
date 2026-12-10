@@ -88,10 +88,11 @@ import { SpinoffContext } from "../components/Spinoffs";
 import { goalRequest } from "../components/StartHere";
 import { WarningBanner } from "../components/WarningBanner";
 import { UnpresentedEvents } from "../components/WorkingProgress";
-import { formatDate, liveText } from "../i18n";
+import { formatDate, liveText, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { browserConversationText } from "../text/browserConversation";
 import { permissionQuestionText } from "../text/permissionQuestion";
+import { workspaceModelText } from "../text/workspaceModel";
 import {
   AISignedInNotice,
   AISignInWarning,
@@ -99,7 +100,10 @@ import {
   useOpenConversation,
   wentAfterSignIn,
 } from "./AISignIn";
-import { useExperimentalFeature } from "./accountPreferences";
+import {
+  useExperimentalFeature,
+  useSessionPreferences,
+} from "./accountPreferences";
 import { useAgentMessageControls, useMessageLink } from "./agentMessages";
 import {
   type AIProvider,
@@ -610,6 +614,11 @@ function BrowserConversationContent({
   const emptyConversation = !entries.some((e) => e.kind === "user");
   const canChooseFirstModel =
     emptyConversation && !current?.command_id && !busy && !ambiguous;
+  const preferences = useSessionPreferences();
+  const workspaceModel = !id
+    ? preferences.workspaceModels[workspace.workspace_id]
+    : undefined;
+  const workspaceModelLabel = useText(workspaceModelText).source;
   const selectedModel =
     (emptyConversation && modelChoice
       ? `${modelChoice.provider ?? "openai-codex"}/${modelChoice.model}`
@@ -617,6 +626,9 @@ function BrowserConversationContent({
     nativeSettings.model ??
     (current?.startup_choice
       ? `${current.startup_choice.provider ?? "openai-codex"}/${current.startup_choice.model}`
+      : undefined) ??
+    (workspaceModel
+      ? `${workspaceModel.provider}/${workspaceModel.model}`
       : undefined);
   const displayModel =
     shortModel(
@@ -680,6 +692,7 @@ function BrowserConversationContent({
     (emptyConversation ? modelChoice?.thinking : undefined) ??
     nativeSettings.thinking ??
     current?.startup_choice?.thinking ??
+    workspaceModel?.thinking ??
     (!id ? models?.default_thinking : undefined);
   // Choices are transient intents, never preferences shared across workspaces.
   // biome-ignore lint/correctness/useExhaustiveDependencies: route change resets local picker state.
@@ -796,6 +809,10 @@ function BrowserConversationContent({
   }, [finishedInBackground]);
   const controlled =
     opened && !!current && current.workspace_id === workspace.workspace_id;
+  const dismissDetailsForTerminal = useCallback(() => {
+    // The phone dock replaces the conversation; Details would cover its Back button.
+    if (window.matchMedia("(max-width: 760px)").matches) setDetails(false);
+  }, [setDetails]);
   // The workspace's shells: the top bar's toggle and the dock under the
   // composer. Vie keskusteluun adds a selection to this draft, unsent.
   const shell = useBrowserShell({
@@ -803,6 +820,7 @@ function BrowserConversationContent({
     workspaceLabel: workspace.display_name ?? workspace.name,
     csrf,
     onLogin,
+    onPanelOpen: dismissDetailsForTerminal,
     onSendToConversation: controlled
       ? (text) => {
           const fence = text.includes("```") ? "````" : "```";
@@ -1972,17 +1990,33 @@ function BrowserConversationContent({
                 } as const),
         }
       : undefined;
-  const sourcesKey = `${current?.agent_id ?? ""}|${runWorkspace}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: one source per conversation and workspace.
+  const commandAgent = current?.agent_id ?? id;
+  const sourcesKey = `${identity}|${commandAgent ?? ""}|${runWorkspace}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sourcesKey captures the identity, conversation and workspace.
   const composerReads = useMemo(
     () => ({
       commands: (signal: AbortSignal) =>
         readCommands(
-          current?.agent_id
-            ? { agentId: current.agent_id }
+          commandAgent
+            ? { agentId: commandAgent }
             : { workspaceId: runWorkspace },
           signal,
         ),
+      retainedCommands: commandAgent
+        ? {
+            load: () => store.retainedCommands(commandAgent, runWorkspace),
+            save: (
+              list: Awaited<ReturnType<typeof readCommands>>,
+              freshUntil: number,
+            ) =>
+              store.retainCommands(
+                commandAgent,
+                runWorkspace,
+                list,
+                freshUntil,
+              ),
+          }
+        : undefined,
       files: (query: string, signal: AbortSignal, rank?: "name") =>
         readFiles(runWorkspace, query, signal, rank),
       preview: (path: string, signal: AbortSignal) =>
@@ -1991,7 +2025,7 @@ function BrowserConversationContent({
         readFileTree(runWorkspace, folder, signal),
       workspaceName: workspace.display_name ?? workspace.name,
     }),
-    [sourcesKey],
+    [sourcesKey, store],
   );
   // A conversation that opens without another focus target gives the field
   // the focus, so the person can type at once: as it starts loading, or, if
@@ -2638,6 +2672,14 @@ function BrowserConversationContent({
                     onBlocked={setModelBlocked}
                     current={selectedModel}
                     currentThinking={selectedThinking}
+                    sourceLabel={
+                      (!id
+                        ? !!workspaceModel
+                        : current?.startup_choice?.source === "workspace") &&
+                      !modelChoice
+                        ? workspaceModelLabel
+                        : undefined
+                    }
                     onChoice={(choice) => {
                       setModelChoice(choice);
                       close();
@@ -2765,6 +2807,15 @@ function BrowserConversationContent({
             : waitingForPi && current?.state === "starting" && !statusStale
               ? () => void held.cancel()
               : undefined,
+          // Refreshing status suspends host actions, not the controls' place
+          // in the composer. Pending sends can invalidate status in bursts.
+          recheckingStop: statusStale
+            ? (current?.run_active ?? current?.state === "accepted")
+              ? "agent"
+              : waitingForPi && current?.state === "starting"
+                ? "unsent"
+                : undefined
+            : undefined,
         };
   // Creation, loading and the opened conversation are one view: the frame,
   // the top bar and the composer stay the same elements through them, so
@@ -2987,6 +3038,7 @@ function BrowserConversationContent({
               rename={
                 id && csrf
                   ? {
+                      keepVisible: controlled && statusStale,
                       availability:
                         !controlled || statusStale || serverUnavailable
                           ? {

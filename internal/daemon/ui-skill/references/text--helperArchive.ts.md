@@ -6,14 +6,9 @@ Generated from web/src/text/helperArchive.ts; do not edit.
 import { catalog } from "../i18n";
 
 const fi = {
-  title: "Arkistoi keskustelu",
-  lead: "Avustajat arkistoidaan keskustelun mukana:",
-  rule: "Arkistointi ei yhdistä mitään. Kun palautat keskustelun, avustajat palaavat sen mukana käynnistämättä.",
-  unavailable:
-    "Avustajien tilaa ei voitu lukea. Arkistointi ei yhdistä niiden työtä.",
+  incomplete:
+    "Kaikkien avustajien tilaa ei saatu luettua, joten listasta voi puuttua joku.",
   loading: "Luetaan avustajien tilaa…",
-  archive: "Arkistoi",
-  cancel: "Peruuta",
   close: "Sulje",
   branch: "Avaa haara",
   branchTitle: "Avustajan haara",
@@ -28,14 +23,9 @@ const fi = {
   worktree: "Työpuu",
 };
 export const helperArchiveText = catalog(fi, {
-  title: "Archive conversation",
-  lead: "Helpers are archived with the conversation:",
-  rule: "Archiving merges nothing. Restoring the conversation brings its helpers back without starting them.",
-  unavailable:
-    "Helper status could not be read. Archiving does not merge their work.",
+  incomplete:
+    "Not every helper's status could be read, so some may be missing from this list.",
   loading: "Reading helper status…",
-  archive: "Archive",
-  cancel: "Cancel",
   close: "Close",
   branch: "Open branch",
   branchTitle: "Helper branch",

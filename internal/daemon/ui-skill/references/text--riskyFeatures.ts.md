@@ -21,7 +21,6 @@ const fi = {
   since: (date: string, time: string) =>
     `Sallit tämän ${date} klo ${time}. Koskee tiliäsi kaikilla laitteilla.`,
   whenOn: "Kun tämä on päällä:",
-  neverLabel: "Ei koskaan:",
   scope:
     "Asetus koskee tiliäsi kaikilla laitteilla. Voit poistaa sen käytöstä täältä milloin tahansa.",
   cancel: "Peru",
@@ -34,8 +33,10 @@ const fi = {
       desc: "Linkki avaa uuden keskustelun työtilaasi ja kirjoittaa kenttään valmiin viestin.",
       allows:
         "Kuka tahansa, joka saa sinut painamaan linkkiä, voi kirjoittaa viestin, jonka annat agentille. Viesti voi pyytää mitä tahansa, mihin agentillasi on oikeus.",
-      never:
-        "Linkki ei lähetä mitään: viesti lähtee vasta, kun luet sen ja painat Lähetä. Linkki toimii vain omassa Habitatissasi kirjautuneena.",
+      warning:
+        "Toisen tekemä linkki voi täyttää viestin valmiiksi uuteen keskusteluun. Viesti voi pyytää mitä tahansa, mihin agentillasi on oikeus.",
+      sendNote:
+        "Mitään ei lähetetä, ellet paina Lähetä. Linkki toimii vain omassa Habitatissasi kirjautuneena.",
       ask: "Sallitaanko keskustelulinkit?",
       confirm: "Salli keskustelulinkit",
     },
@@ -53,7 +54,6 @@ export const riskyFeaturesText = catalog(fi, {
   since: (date: string, time: string) =>
     `You allowed this on ${date} at ${time}. Applies to your account on all devices.`,
   whenOn: "While this is on:",
-  neverLabel: "Never:",
   scope:
     "The setting applies to your account on all devices. You can turn it off here at any time.",
   cancel: "Cancel",
@@ -66,8 +66,10 @@ export const riskyFeaturesText = catalog(fi, {
       desc: "A link opens a new conversation in your workspace and writes a prepared message in the field.",
       allows:
         "Anyone who gets you to press a link can write the message you give your agent. The message can ask for anything your agent is allowed to do.",
-      never:
-        "A link sends nothing: the message goes only when you have read it and pressed Send. A link works only in your own Habitat while you are signed in.",
+      warning:
+        "Someone else’s link can prefill a prompt in a new conversation. The prompt can ask your agent to do anything it has permission to do.",
+      sendNote:
+        "Nothing is sent unless you press Send. Links only work when you’re signed in to your own Habitat.",
       ask: "Allow conversation links?",
       confirm: "Allow conversation links",
     },

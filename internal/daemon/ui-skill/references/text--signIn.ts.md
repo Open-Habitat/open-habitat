@@ -16,6 +16,15 @@ const fi = {
   deniedTitle: "Kirjautuminen ei onnistunut",
   deniedDetail:
     "Tunnuksellasi ei ehkä ole pääsyä tälle palvelimelle. Pyydä palvelimen ylläpitäjää sallimaan se. Jos pääsysi tulee GitHub-organisaation kautta, tarkista, että kirjauduit oikealla GitHub-tilillä.",
+  nameTakenTitle: "Käyttäjätiliäsi ei voitu luoda",
+  nameTakenDetail:
+    "Sinulla on pääsy tälle palvelimelle, mutta palvelin ei voinut luoda sinulle käyttäjätiliä, koska sen nimi on jo käytössä. Ylläpitäjä voi valita sinulle toisen käyttäjätilin nimen, ja palvelimen loki kertoo miten. Kerro ylläpitäjälle, että yritit kirjautua.",
+  accountTitle: "Käyttäjätiliäsi ei voitu luoda",
+  accountDetail:
+    "Palvelin ei voinut luoda sinulle käyttäjätiliä. Palvelimen loki kertoo ylläpitäjälle, mitä tehdä. Kerro ylläpitäjälle, että yritit kirjautua.",
+  unavailableTitle: "Palvelin ei vastannut",
+  unavailableDetail:
+    "Kirjautuminen ei juuri nyt onnistunut, koska palvelin ei ollut valmis. Yritä hetken päästä uudelleen. Jos tämä toistuu, kerro siitä palvelimen ylläpitäjälle.",
   membershipTitle: "Jäsenyyttäsi ei voitu tarkistaa",
   membershipDetail:
     "GitHub ei vastannut, kun palvelin tarkisti pääsysi. Yritä hetken päästä uudelleen. Jos tämä toistuu, organisaatio ei ehkä ole hyväksynyt Open Habitatia; kerro siitä palvelimen ylläpitäjälle.",
@@ -38,6 +47,15 @@ export const signInText = catalog(
     deniedTitle: "Signing in did not succeed",
     deniedDetail:
       "Your account may not have access to this server. Ask the server's administrator to allow it. If your access comes through a GitHub organization, check that you signed in with the right GitHub account.",
+    nameTakenTitle: "Your account could not be created",
+    nameTakenDetail:
+      "You have access to this server, but it could not create an account for you because the account name is already taken. The administrator can choose another account name for you, and the server's log says how. Let the administrator know you tried to sign in.",
+    accountTitle: "Your account could not be created",
+    accountDetail:
+      "The server could not create an account for you. The server's log tells the administrator what to do. Let the administrator know you tried to sign in.",
+    unavailableTitle: "The server did not respond",
+    unavailableDetail:
+      "Signing in did not work just now because the server was not ready. Try again in a moment. If this repeats, tell the server's administrator.",
     membershipTitle: "Your membership could not be checked",
     membershipDetail:
       "GitHub did not answer when the server checked your access. Try again in a moment. If this repeats, the organization may not have approved Open Habitat; tell the server's administrator.",

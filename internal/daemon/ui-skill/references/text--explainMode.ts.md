@@ -290,6 +290,30 @@ const fi = {
       lead: "Tarkistaa, voiko yhteyden nyt katkaista.",
       know: "Ei katkaise yhteyttä. Katkaisu vaatii erillisen painalluksen.",
     },
+    GH14: {
+      name: "GitHub-yhteys",
+      lead: "Avaa yhdistämis- tai katkaisuikkunan. Painallus ei vielä muuta yhteyttä.",
+    },
+    GH15: {
+      name: "Jatka",
+      lead: "Hakee GitHubista koodin, jolla annat luvan palvelimen gh:lle.",
+    },
+    GH16: {
+      name: "Kopioi koodi",
+      lead: "Kopioi GitHubissa syötettävän kertakoodin.",
+    },
+    GH17: {
+      name: "Avaa GitHub",
+      lead: "Avaa koodin syöttösivun uuteen välilehteen.",
+    },
+    GH18: {
+      name: "Peruuta tai sulje",
+      lead: "Sulkee ikkunan ja keskeyttää odottavan yhdistämisen.",
+    },
+    GH19: {
+      name: "Vahvista ja katkaise",
+      lead: "Pyytää pääsyavaimen ja kirjaa GitHubin ulos tältä palvelimelta. Et kirjaudu ulos Habitatista.",
+    },
     J10: {
       name: "Sulje",
       lead: "× sulkee näkymän ja palaa siihen, missä olit.",
@@ -2094,6 +2118,15 @@ const fi = {
       lead: "Muuttaa työtilan näyttönimeä suoraan ruudussa.",
       know: "Enter tai muualle klikkaus tallentaa, Esc peruu. Kansio ei muutu, ja tyhjä nimi palauttaa kansion nimen.",
     },
+    WM01: {
+      name: "Työtilan malli",
+      lead: "Valitse malli ja ajattelutaso työtilan uusiin keskusteluihin.",
+      know: "Valinta on omasi. Jos työtilalla ei ole valintaa, käytössä on oma oletuksesi.",
+    },
+    WM02: {
+      name: "Palaa omaan oletukseen",
+      lead: "Poistaa työtilan mallivalinnan. Käynnissä olevat keskustelut eivät vaihda mallia.",
+    },
     AS06: {
       name: "Työtilan ääni",
       lead: "Valitsee äänen, joka soi, kun tämän työtilan keskustelu valmistuu.",
@@ -2230,7 +2263,7 @@ const fi = {
     },
     IP02: {
       name: "Pyyntö IPRally-ylläpitäjälle",
-      lead: "Kopioi pyyntö ja toimita se yrityksesi IPRally-ylläpitäjälle.",
+      lead: "Katso tai kopioi pyyntö ja toimita se yrityksesi IPRally-ylläpitäjälle.",
       know: "MCP-käyttö vaatii lisenssin ja ylläpitäjän myöntämän oikeuden. Habitat ei lähetä mitään.",
     },
     IP03: {
@@ -2242,6 +2275,14 @@ const fi = {
       name: "Poista IPRally-yhteys",
       lead: "Poistaa IPRally-kirjautumisen agenttien käytöstä.",
       know: "IPRallyyn tallennettuja töitäsi ei poisteta. Voit yhdistää tilin uudelleen.",
+    },
+    IP06: {
+      name: "Ongelmia kirjautumisessa?",
+      lead: "Valitse tilannettasi vastaava ohje. Ohjeen avaaminen ei aloita uutta kirjautumista.",
+    },
+    IP07: {
+      name: "Aloita alusta tai yritä uudelleen",
+      lead: "Aloittaa uuden IPRally-kirjautumisen. Aiemman sivun osoite ei käy uuteen kirjautumiseen.",
     },
     IP05: {
       name: "Kirjautumisen voimassaolo",
@@ -2336,7 +2377,7 @@ const fi = {
     N09: {
       name: "Kloonaa työtilaksi",
       lead: "Aloittaa kloonauksen. Valmis repo näkyy työtilana.",
-      know: "Kloonaus jatkuu palvelimella, vaikka poistut sivulta.",
+      know: "GitHub-repo kloonataan yhdistetyllä GitHub-tilillä. Kloonaus jatkuu, vaikka poistut sivulta.",
     },
     N10: {
       name: "Kloonaukset",
@@ -2691,6 +2732,30 @@ export const explainModeText = catalog(
         name: "Check again",
         lead: "Checks whether the connection can now be removed.",
         know: "Does not disconnect. Disconnecting needs a separate press.",
+      },
+      GH14: {
+        name: "GitHub connection",
+        lead: "Opens the connect or disconnect dialog. Pressing it doesn't change your connection yet.",
+      },
+      GH15: {
+        name: "Continue",
+        lead: "Gets a code from GitHub so you can authorize gh on this server.",
+      },
+      GH16: {
+        name: "Copy code",
+        lead: "Copies the one-time code to enter on GitHub.",
+      },
+      GH17: {
+        name: "Open GitHub",
+        lead: "Opens the page for entering the code in a new tab.",
+      },
+      GH18: {
+        name: "Cancel or close",
+        lead: "Closes the dialog and cancels a pending connection.",
+      },
+      GH19: {
+        name: "Confirm and disconnect",
+        lead: "Asks for your passkey and signs GitHub out on this server. You stay signed in to Habitat.",
       },
       J10: {
         name: "Close",
@@ -4493,6 +4558,15 @@ export const explainModeText = catalog(
         lead: "Changes the workspace's display name right in its box.",
         know: "Enter or a click elsewhere saves, Esc cancels. The folder stays the same, and an empty name brings back the folder's name.",
       },
+      WM01: {
+        name: "Workspace model",
+        lead: "Choose the model and thinking level for new conversations in this workspace.",
+        know: "The choice is yours alone. When the workspace has no choice, your personal default applies.",
+      },
+      WM02: {
+        name: "Use my personal default",
+        lead: "Clears the workspace model choice. Existing conversations keep their models.",
+      },
       AS06: {
         name: "Workspace sound",
         lead: "Chooses the sound that plays when a conversation in this workspace finishes.",
@@ -4629,7 +4703,7 @@ export const explainModeText = catalog(
       },
       IP02: {
         name: "Request to the IPRally administrator",
-        lead: "Copy the request and give it to your company's IPRally administrator.",
+        lead: "Preview or copy the request and give it to your company's IPRally administrator.",
         know: "MCP use needs a licence and access granted by the administrator. Habitat sends nothing.",
       },
       IP03: {
@@ -4641,6 +4715,14 @@ export const explainModeText = catalog(
         name: "Remove IPRally connection",
         lead: "Removes the IPRally sign-in from agents' use.",
         know: "Work you saved in IPRally is not deleted. You can connect the account again.",
+      },
+      IP06: {
+        name: "Having trouble?",
+        lead: "Choose the help that fits what happened. Opening help doesn't start a new sign-in.",
+      },
+      IP07: {
+        name: "Start over or try again",
+        lead: "Starts a new IPRally sign-in. The address from the previous sign-in won't work for the new one.",
       },
       IP05: {
         name: "Sign-in validity",
@@ -4735,7 +4817,7 @@ export const explainModeText = catalog(
       N09: {
         name: "Clone as a workspace",
         lead: "Starts cloning. The finished repository shows up as a workspace.",
-        know: "Cloning goes on on the server even if you leave the page.",
+        know: "GitHub repositories use the connected GitHub account. Cloning continues if you leave the page.",
       },
       N10: {
         name: "Clones",

@@ -98,6 +98,10 @@ import {
   unwrapGoal,
 } from "./GoalChip";
 import { useRowFit } from "./rowFit";
+import {
+  type RetainedCommandCatalog,
+  useCommandCatalog,
+} from "./useCommandCatalog";
 import "./composer.css";
 import { isImeKey } from "../ime";
 
@@ -140,6 +144,7 @@ export type BrowserAction = {
 /** What the field's lists read. The composer asks when a list opens. */
 export type ComposerSources = {
   commands: (signal: AbortSignal) => Promise<CommandList>;
+  retainedCommands?: RetainedCommandCatalog;
   /** rank "name": the in-field search's order, the file's own name first. */
   files: (
     query: string,
@@ -263,16 +268,9 @@ function caretTop(field: HTMLTextAreaElement, pos: number) {
   };
 }
 
-/** Commands and files, read when a list opens. A command list is reused for
- * half a minute, then read again in the background while the old one shows.
- * The list reads its search ranked by name and browses
- * the folder tree, read when it opens and a folder at a time after that. */
+/** Commands warm on mount. Files are read on demand: ranked search or a
+ * folder tree loaded one folder at a time. */
 function useSources(sources: ComposerSources | undefined, open: Open | null) {
-  const [commands, setCommands] = useState<{
-    state: "idle" | "loading" | "ready" | "failed";
-    list?: CommandList;
-    at?: number;
-  }>({ state: "idle" });
   const [files, setFiles] = useState<{
     state: "idle" | "loading" | "ready" | "failed";
     query: string;
@@ -281,24 +279,12 @@ function useSources(sources: ComposerSources | undefined, open: Open | null) {
   const kind = open ? kindOf(open) : null;
   // The in-field list browses the tree without a search.
   const fileQuery = open && kind === "file" && open.query ? open.query : null;
-  const wantCommands = kind === "cmd";
-  const commandSource = sources?.commands;
+  const { catalog: commands, read: readCommandCatalog } = useCommandCatalog(
+    sources?.commands,
+    kind === "cmd",
+    sources?.retainedCommands,
+  );
   const fileSource = sources?.files;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reread only when a command list opens.
-  useEffect(() => {
-    if (!commandSource || !wantCommands) return;
-    if (commands.at && Date.now() - commands.at < 30000) return;
-    const abort = new AbortController();
-    setCommands((c) => ({ ...c, state: c.list ? c.state : "loading" }));
-    commandSource(abort.signal).then(
-      (list) => setCommands({ state: "ready", list, at: Date.now() }),
-      () => {
-        if (!abort.signal.aborted)
-          setCommands((c) => (c.list ? c : { state: "failed" }));
-      },
-    );
-    return () => abort.abort();
-  }, [commandSource, wantCommands]);
   useEffect(() => {
     if (!fileSource || fileQuery === null) return;
     const abort = new AbortController();
@@ -393,7 +379,7 @@ function useSources(sources: ComposerSources | undefined, open: Open | null) {
     },
     [treeSource, merge],
   );
-  return { commands, files, tree, readFolders };
+  return { commands, readCommandCatalog, files, tree, readFolders };
 }
 
 type TreeState = {
@@ -569,6 +555,7 @@ export function Composer({
   onModeChange,
   onInterrupt,
   onStopWaiting,
+  recheckingStop,
   stopState,
   onRestoreQueue,
   restoreAvailability = enabled,
@@ -619,6 +606,8 @@ export function Composer({
   stopState?: "pending" | "uncertain" | "rejected";
   /** Messages wait for Pi to start: Stop takes them back before Pi runs. */
   onStopWaiting?: () => void;
+  /** Keep the host Stop control in place while its status is rechecked. */
+  recheckingStop?: "agent" | "unsent";
   /** Takes Pi's queued messages back into the field. */
   onRestoreQueue?: () => void;
   restoreAvailability?: Availability;
@@ -942,7 +931,10 @@ export function Composer({
     );
   }, [refusalSubject]);
   const lastCaret = useRef<[number, number] | null>(null);
-  const { commands, files, tree, readFolders } = useSources(sources, open);
+  const { commands, readCommandCatalog, files, tree, readFolders } = useSources(
+    sources,
+    open,
+  );
   const working = activity === "working";
   // A goal chip makes the draft a skill call; its text is never a command.
   const shellOn = !!shell && !goal && isShell(value);
@@ -1305,21 +1297,30 @@ export function Composer({
   };
 
   // ---- what Stop stops, what Send does ----
-  const stopTarget: { label: string; tip: string; run: () => void } | null =
-    working && onInterrupt
+  const stopTarget: {
+    kind: "agent" | "command" | "unsent";
+    label: string;
+    tip: string;
+    run?: () => void;
+  } | null =
+    working &&
+    (onInterrupt || (recheckingStop === "agent" && !(running && shell)))
       ? {
+          kind: "agent",
           label: t.stopAgent,
           tip: t.stopAgentTip,
           run: onInterrupt,
         }
       : running && shell
         ? {
+            kind: "command",
             label: t.stopCommand(running.command),
             tip: t.stopCommandTip(running.command),
             run: shell.onStop,
           }
-        : onStopWaiting && !working
+        : !working && (onStopWaiting || recheckingStop === "unsent")
           ? {
+              kind: "unsent",
               label: t.stopUnsent,
               tip: t.stopUnsent,
               run: onStopWaiting,
@@ -1403,7 +1404,7 @@ export function Composer({
       setResolving(true);
       setNotice("");
       try {
-        const list = await sources.commands(controller.signal);
+        const list = await readCommandCatalog();
         if (controller.signal.aborted) return;
         text = resolveSkillAlias(text, list.commands);
       } catch {
@@ -1498,7 +1499,7 @@ export function Composer({
       }
     }
     // Esc with nothing open stops what Stop stops, as Esc does in Pi's TUI.
-    if (e.key === "Escape" && !e.defaultPrevented && stopTarget) {
+    if (e.key === "Escape" && !e.defaultPrevented && stopTarget?.run) {
       e.preventDefault();
       if (stopping !== "pending" && stopping !== "uncertain") stopTarget.run();
       return;
@@ -1916,18 +1917,15 @@ export function Composer({
   const rowStop = stopTarget ? (
     <TooltipButton
       data-testid="composer-stop"
-      data-stop-target={
-        working && onInterrupt
-          ? "agent"
-          : running && shell
-            ? "command"
-            : "unsent"
-      }
+      data-stop-target={stopTarget.kind}
       type="button"
       className="ah-crow-stop"
       aria-label={stopTarget.label}
       aria-busy={agentStopping || undefined}
       title={stopTarget.tip}
+      // TooltipButton replaces its trigger for native disabled buttons.
+      // A recheck keeps this trigger mounted and has no click or key action.
+      aria-disabled={!stopTarget.run || undefined}
       disabled={stopping === "pending" || stopping === "uncertain"}
       onClick={stopTarget.run}
     >

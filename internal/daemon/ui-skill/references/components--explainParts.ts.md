@@ -96,6 +96,16 @@ export const parts: Record<CardId, Part> = {
     opens: true,
   },
   GH13: { kind: "once", sel: '[data-testid="github-disconnect-retry"]' },
+  GH14: {
+    kind: "once",
+    sel: '[data-testid="local-github-action"]',
+    opens: true,
+  },
+  GH15: { kind: "once", sel: '[data-testid="local-github-continue"]' },
+  GH16: { kind: "once", sel: '[data-testid="local-github-copy"]' },
+  GH17: { kind: "once", sel: '[data-testid="local-github-device"]' },
+  GH18: { kind: "once", sel: '[data-testid="local-github-cancel"]' },
+  GH19: { kind: "once", sel: '[data-testid="local-github-confirm"]' },
   J01: {
     kind: "nav",
     sel: '[data-testid="rail-shares"], [data-testid="shares-back"]',
@@ -164,7 +174,7 @@ export const parts: Record<CardId, Part> = {
   },
   Y11: {
     kind: "once",
-    sel: '[data-testid="archive-conversation"], [data-testid="menu-archive"], [data-testid="helper-archive-accept"]',
+    sel: '[data-testid="archive-conversation"], [data-testid="menu-archive"]',
   },
   Y12: {
     kind: "once",
@@ -744,6 +754,12 @@ export const parts: Record<CardId, Part> = {
   AS10: { kind: "once", sel: '[data-testid="sound-fix-off"]' },
   AS11: { kind: "once", sel: '[data-testid="sound-fix-muted"]' },
   AS12: { kind: "nav", sel: '[data-testid="sound-menu-details"]' },
+  WM01: {
+    kind: "panel",
+    sel: '[data-testid="strip-model"], [data-testid="workspace-model-dialog"]',
+    opens: true,
+  },
+  WM02: { kind: "once", sel: '[data-testid="workspace-model-clear"]' },
   AS03: { kind: "panel", sel: '[data-testid="workspace-strip"]' },
   AS04: { kind: "panel", sel: '[data-testid="strip-icon"]', opens: true },
   AS05: { kind: "input", sel: '[data-testid="strip-name"]' },
@@ -795,7 +811,10 @@ export const parts: Record<CardId, Part> = {
     kind: "panel",
     sel: '[data-testid="integration-tile-iprally"], [data-testid="integration-account-iprally"]',
   },
-  IP02: { kind: "panel", sel: '[data-testid="iprally-approval-request"]' },
+  IP02: {
+    kind: "panel",
+    sel: '[data-testid="iprally-approval-request"], [data-testid="iprally-show-request"], [data-testid="iprally-copy-request"]',
+  },
   IP03: {
     kind: "once",
     sel: '[data-provider="iprally"] [data-testid="integration-continue"], [data-provider="iprally"] [data-testid="integration-connect"]',
@@ -805,6 +824,11 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-provider="iprally"] [data-testid="integration-remove-confirm"]',
   },
   IP05: { kind: "panel", sel: '[data-testid="integration-sign-in"]' },
+  IP06: {
+    kind: "panel",
+    sel: '[data-testid="iprally-trouble"], [data-testid="iprally-cancelled-help"], [data-testid="iprally-access-help"], [data-testid="iprally-company-help"]',
+  },
+  IP07: { kind: "once", sel: '[data-testid="iprally-restart"]' },
   MS01: {
     kind: "panel",
     sel: '[data-testid="si-orgs-microsoft"]',
@@ -914,6 +938,7 @@ export const parts: Record<CardId, Part> = {
  * workspace, send a wish to a model). In the mode they wait,
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
+  "WM02",
   "PK02",
   "PK05",
   "PK06",
@@ -935,6 +960,8 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "GH08",
   "GH09",
   "GH10",
+  "GH15",
+  "GH19",
   "J08",
   "J09",
   "L13",

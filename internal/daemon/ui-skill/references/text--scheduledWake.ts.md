@@ -50,15 +50,6 @@ const fi = {
     person: (at: string) => `${at}, peruit sen`,
     archived: (at: string) => `${at}, peruttiin arkistoitaessa`,
   },
-  // The archive window.
-  archiveLead: (n: number) =>
-    n === 1
-      ? "Arkistointi perii odottavan herätyksen:"
-      : `Arkistointi perii ${n} odottavaa herätystä:`,
-  archiveRule:
-    "Agentti ei herää arkistoituun keskusteluun. Jos palautat keskustelun myöhemmin, herätykset eivät palaa; pyydä agenttia asettamaan uusi.",
-  archiveAccept: (n: number): string =>
-    n === 1 ? "Arkistoi ja peru herätys" : "Arkistoi ja peru herätykset",
   // The archive notice.
   noticeDetail: (at: string, n: number) =>
     n === 1 ? `herätys ${at} peruttu` : `${n} herätystä peruttu`,
@@ -101,14 +92,6 @@ export const scheduledWakeText = catalog(
       person: (at) => `${at}, you canceled it`,
       archived: (at) => `${at}, canceled when archived`,
     },
-    archiveLead: (n) =>
-      n === 1
-        ? "Archiving cancels the pending wake:"
-        : `Archiving cancels ${n} pending wakes:`,
-    archiveRule:
-      "The agent does not wake in an archived conversation. If you restore the conversation later, the wakes do not come back; ask the agent to set a new one.",
-    archiveAccept: (n) =>
-      n === 1 ? "Archive and cancel wake" : "Archive and cancel wakes",
     noticeDetail: (at, n) =>
       n === 1 ? `wake ${at} canceled` : `${n} wakes canceled`,
   },

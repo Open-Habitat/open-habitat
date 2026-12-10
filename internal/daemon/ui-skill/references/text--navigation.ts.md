@@ -67,8 +67,6 @@ const fi = {
   beyond: { above: "Ylempänä", below: "Alempana" },
   beyondJump: (section: string, n: number, edge: "above" | "below") =>
     `Vieritä osioon ${section}: ${n} ${plural("fi", n, { one: "keskustelu", other: "keskustelua" })} ${edge === "below" ? "alempana" : "ylempänä"}`,
-  keyboardHint: (step: string, waiting: string) =>
-    `${step}: edellinen/seuraava näkyvä keskustelu. ${waiting}: sinua odottavat.`,
   // The adaptive rail: its places at the top
   // and Työtilat's edge chips, which say how many workspaces lie past an
   // edge of the list and page it.
@@ -77,7 +75,7 @@ const fi = {
     `${n} ${plural("fi", n, { one: "työtila", other: "työtilaa" })}`,
   wsBeyondPage: (n: number, edge: "above" | "below") =>
     `${n} ${plural("fi", n, { one: "työtila", other: "työtilaa" })} ${edge === "below" ? "alempana, vieritä alas" : "ylempänä, vieritä ylös"}`,
-  allWorkspaces: "Kaikki työtilat",
+  showAllWorkspaces: "Näytä kaikki työtilat",
   workspaces: "Työtilat",
   newWorkspace: "Uusi työtila",
   yourWorkspace: "Työtilasi",
@@ -180,14 +178,12 @@ export const navigationText = catalog(fi, {
   beyond: { above: "Further up", below: "Further down" },
   beyondJump: (section, n, edge) =>
     `Scroll to ${section}: ${n} ${plural("en", n, { one: "conversation", other: "conversations" })} further ${edge === "below" ? "down" : "up"}`,
-  keyboardHint: (step: string, waiting: string) =>
-    `${step}: previous/next visible conversation. ${waiting}: conversations waiting for you.`,
   places: "Places",
   wsBeyond: (n) =>
     `${n} ${plural("en", n, { one: "workspace", other: "workspaces" })}`,
   wsBeyondPage: (n, edge) =>
     `${n} ${plural("en", n, { one: "workspace", other: "workspaces" })} further ${edge === "below" ? "down, scroll down" : "up, scroll up"}`,
-  allWorkspaces: "All workspaces",
+  showAllWorkspaces: "Show all workspaces",
   workspaces: "Workspaces",
   newWorkspace: "New workspace",
   yourWorkspace: "Your workspace",

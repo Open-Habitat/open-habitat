@@ -54,6 +54,9 @@ const fi = {
     "Voit ottaa oikeudet pois heti. Se ei peru sitä, mitä agentti on jo tehnyt.",
   confirm: "Anna täydet oikeudet",
   // Kutsu: every signed-in person on this server.
+  start: "Moninpeli",
+  startFailed: "Moninpeliä ei voitu aloittaa.",
+  startWithoutKey: "Moninpeli ei ole käytettävissä tällä palvelimella.",
   inviteTitle: "Kutsu keskusteluun",
   inviteLead:
     "Kutsuttu näkee keskustelun vasta liityttyään. Agentti vastaa hänelle ilman työkaluja, kunnes päästät sen jatkamaan. Kiintiö ja yhteydet ovat sinun.",
@@ -236,6 +239,9 @@ export const multiplayerText = catalog(
     confirmAfter:
       "You can take the rights back at once. That does not undo what the agent has already done.",
     confirm: "Give full rights",
+    start: "Multiplayer",
+    startFailed: "Couldn't start multiplayer.",
+    startWithoutKey: "Multiplayer isn't available on this server.",
     inviteTitle: "Invite to the conversation",
     inviteLead:
       "The person sees the conversation only after joining. The agent answers them without tools until you let it continue. The quota and connections are yours.",

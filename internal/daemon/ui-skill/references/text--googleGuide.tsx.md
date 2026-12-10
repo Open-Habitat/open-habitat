@@ -24,31 +24,20 @@ const fi = {
   question: "Kenen Google-tilit voivat yhdistää tähän palvelimeen?",
   org: {
     name: "Vain organisaation tilit",
-    body: "Vain organisaatiosi Google Workspacen tilit. Henkilökohtaiset @gmail.com-tilit ja muiden organisaatioiden tilit eivät pääse.",
-    facts: [
-      "Edellyttää Google Workspacea.",
-      "Ei Googlen varoitusta eikä käyttäjärajaa.",
-    ],
+    body: "Vain oman organisaatiosi Google Workspacen tilit. Ei Googlen varoitusta eikä käyttäjärajaa.",
   },
   personal: {
     name: "Myös henkilökohtaiset tilit",
-    body: "Mikä tahansa Google-tili, myös @gmail.com. Projekti ei tarvitse organisaatiota.",
-    facts: [
-      "Google varoittaa henkilöä ennen lupia, koska sovellusta ei ole vahvistettu.",
-      "Enintään 100 uutta käyttäjää projektin koko elinaikana.",
-      "Tarvitset julkisen tietosuojaselosteen ja oman verkkotunnuksen.",
-      "Toisen organisaation työtili voi olla estetty sen ylläpitäjän päätöksellä.",
-    ],
+    body: "Mikä tahansa Google-tili, myös henkilökohtainen Gmail-tili. Workspacea ei tarvita, mutta tarvitset julkisen tietosuojaselosteen ja oman verkkotunnuksen. Google varoittaa vahvistamattomasta sovelluksesta. Raja on 100 uutta käyttäjää projektin elinaikana. Työtilin ylläpitäjä voi estää yhdistämisen.",
   },
   smallGroup:
     "Sopii pienelle, tunnetulle joukolle, kuten perheelle tai pienelle yritykselle, ei julkiselle palvelulle.",
   notStored:
-    "Habitat ei tallenna valintaa eikä näe, mitä Googlessa on valittu. Valinta ohjaa vain tätä ohjetta.",
+    "Valinta ohjaa vain tätä ohjetta. Habitat ei tallenna sitä eikä muuta Googlen asetuksia.",
   chooseFirst: "Valitse ensin, kenen tilit voivat yhdistää.",
-  existingNote:
-    "Tunnukset on jo asetettu. Habitat ei näe, kumpi kohdeyleisö Googlessa on valittu, joten tarkista se:",
-  keepConnections:
-    "Ohje ei vaihda asiakasta eikä salaisuutta eikä katkaise yhteyksiä. Täysi ja Vain luku -taso säilyvät.",
+  existingNote: "Tunnukset on jo asetettu. Habitat ei näe Googlen valintaa.",
+  checkInGoogle: "Tarkista valinta Googlessa",
+  keepConnections: "Ohje ei muuta tunnuksia, yhteyksiä tai käyttöoikeustasoja.",
   orgAlready:
     "Jos Audience-sivulla lukee Internal, mitään ei tarvitse muuttaa.",
   apisPersonal:
@@ -158,31 +147,21 @@ export const googleGuideText = catalog(
     question: "Whose Google accounts can connect to this server?",
     org: {
       name: "Organization accounts only",
-      body: "Only your organization's Google Workspace accounts. Personal @gmail.com accounts and other organizations' accounts cannot connect.",
-      facts: [
-        "Requires Google Workspace.",
-        "No Google warning and no user cap.",
-      ],
+      body: "Only Google Workspace accounts in your organization. No Google warning or user cap.",
     },
     personal: {
       name: "Personal accounts too",
-      body: "Any Google account, including @gmail.com. The project needs no organization.",
-      facts: [
-        "Google warns the person before the permissions, because the app is not verified.",
-        "At most 100 new users over the project's whole lifetime.",
-        "You need a public privacy policy and a domain of your own.",
-        "Another organization's work account may be blocked by its administrator.",
-      ],
+      body: "Any Google account, including Gmail. No Workspace required, but you need a public privacy policy and your own domain. Google shows an unverified-app warning. The cap is 100 new users per project over its lifetime. Work admins can block access.",
     },
     smallGroup:
       "Suits a small, known group such as a family or a small company, not a public service.",
     notStored:
-      "Habitat does not store the choice and cannot see what is chosen in Google. The choice only steers this guide.",
+      "Your choice only guides these steps. Habitat does not save it or change Google's settings.",
     chooseFirst: "First choose whose accounts can connect.",
-    existingNote:
-      "Credentials are already set. Habitat cannot see which audience is chosen in Google, so check it:",
+    existingNote: "Credentials are set. Habitat cannot see Google's choice.",
+    checkInGoogle: "Check the audience in Google",
     keepConnections:
-      "The guide does not change the client or the secret and breaks no connections. The Full and Read only levels stay.",
+      "The guide leaves credentials, connections and access levels as they are.",
     orgAlready: "If the Audience page says Internal, nothing needs to change.",
     apisPersonal:
       "Choose a Google Cloud project you use only for this server and enable:",
@@ -271,21 +250,7 @@ export const googleGuideText = catalog(
   {
     org: {
       name: "Organisation accounts only",
-      body: "Only your organisation's Google Workspace accounts. Personal @gmail.com accounts and other organisations' accounts cannot connect.",
-      facts: [
-        "Requires Google Workspace.",
-        "No Google warning and no user cap.",
-      ],
-    },
-    personal: {
-      name: "Personal accounts too",
-      body: "Any Google account, including @gmail.com. The project needs no organisation.",
-      facts: [
-        "Google warns the person before the permissions, because the app is not verified.",
-        "At most 100 new users over the project's whole lifetime.",
-        "You need a public privacy policy and a domain of your own.",
-        "Another organisation's work account may be blocked by its administrator.",
-      ],
+      body: "Only Google Workspace accounts in your organisation. No Google warning or user cap.",
     },
     workspaceLead:
       "If a person's work organisation blocks the app, passing the warning does not help. The organisation's administrator can trust the app. Send them:",

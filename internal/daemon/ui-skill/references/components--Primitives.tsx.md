@@ -172,12 +172,13 @@ export function TextField({
   onChange,
   hint,
   error,
+  autoFocus,
   required,
   mono,
   availability = enabled,
   name,
   autoComplete = "off",
-}: FieldProps) {
+}: Omit<FieldProps, "error"> & { error?: ReactNode; autoFocus?: boolean }) {
   const reason = unavailableReason(availability);
   const readOnly = availability.state === "read_only";
   return (
@@ -195,6 +196,7 @@ export function TextField({
       <Label>{label}</Label>
       <Input
         data-testid={testId}
+        autoFocus={autoFocus}
         className={`${controlStyles.fieldInput} ${mono ? "ah-mono" : ""}`}
       />
       {hint || reason ? (
