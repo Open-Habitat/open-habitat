@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/status-marks
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Prototype: one coherent set of conversation and agent status marks, multiplayer included
