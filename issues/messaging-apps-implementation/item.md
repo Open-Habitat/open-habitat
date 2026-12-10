@@ -23,3 +23,7 @@ Maintainer 10.12.2026 (proto-messaging-apps): the agent reads and sends WhatsApp
 ### 2026-12-10T18:21:48Z · @jari
 
 (via conductor) Jari 10.12.2026 on ADR 0043: no operator-enrolled client certificate; do not make this needlessly complex. Link management, settings and send use the same Habitat session protection as the other integrations' connect flows. Signal first.
+
+### 2026-12-10T18:52:34Z · @conductor
+
+Conductor 10.12.2026, applying the maintainer's 'no needless complexity' and 'the agent reads and sends': sending is an ordinary agent tool of the person's own agent, with the same authority as the existing Microsoft mail send tool. No gateway-authoritative turn-admission permit and no turn-placement proof. Recipient limited to chats the person chose in settings. ADR 0043 is amended accordingly in messaging-companion-foundation.
