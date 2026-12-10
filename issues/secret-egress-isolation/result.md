@@ -331,3 +331,55 @@ separate throwaway harness with the lab's fixtures.
 - **The stale file-source value is treated as a feature request, not a
   vulnerability,** because upstream's source documents it as intended.
   Recommendation only; the disclosure route is the maintainer's decision.
+
+
+## Product slice plan (2026-12-10)
+
+[Proposed ADR 0042](../../docs/decisions/adr-0042-secret-egress-first-slice.md)
+plans the first release paths. This run changed documentation and issue
+records only. Human triage can accept the following intake items into the
+proposed `secret-egress` lane in this order; the dependency edges are already
+recorded. Only the first item is marked prepared. All six are untriaged and
+have no lane.
+
+1. [Pin patched iron](../secret-egress-pin-iron/item.md).
+2. [Provision the use plane](../secret-egress-provision-use/item.md).
+3. [Gateway control and trusted CLI](../secret-egress-gateway-control/item.md).
+4. [Microsoft native MCP migration](../secret-egress-microsoft-mcp/item.md).
+5. [One static-key route](../secret-egress-static-key/item.md).
+6. [Site holder when a shared key is needed](../secret-egress-site-holder/item.md).
+
+### Decisions for later review
+
+- Qualify the pinned source and patch set in the runtime builder first;
+  ship only alongside a usable static route rather than installing an idle
+  proxy. Extend existing companion units, not a second account per adapter.
+- Use one browser-confirmed CLI transaction per operation, rather than a
+  saved management session or the agent's CLI socket. Keep parsable progress
+  and status separate from submitted keys.
+- Preserve guarded Microsoft actions at cutover. The parent chose one-shot
+  gateway approval of the exact pending call over turning off guarded actions
+  for migrated connections. Existing connections stay explicitly not
+  isolated until that workflow is ready. No parent decision used a timeout default.
+- Cut over per ready connection instead of globally: keep unmigrated exceptions
+  explicit, distinguish previous grant revocation from new credential custody,
+  and fix forward after migration rather than restoring home copies.
+- Let systemd reserve loopback ports for the front rather than trusting a
+  launch-time ownership check. Reject ambiguous overlapping site and personal
+  origins instead of selecting an authority using sentinel contents.
+- Use binding-based site admission with the broker coordinating fencing before
+  UID reuse, rather than managing a long-lived list of bare UIDs. Keep the
+  operator in charge of the holder's units and membership policy.
+- Defer static provider selection and generalized operation policy; the first
+  provider needs one reviewed route, not a new policy language. Treat adapters
+  sharing a companion UID as mutually trusted, not as separately sandboxed.
+
+### Planning review and checks
+
+Critical independent review (Claude Fable and GPT Astra) and evidence-based
+assessment covered credential custody, authorization, provisioning and
+migration. Confirmed design gaps were addressed in the ADR and its delivery
+criteria; no review residual needed an issue. Raw review output is under
+`/var/tmp/agent-keep/secret-egress-slice-plan/`. Project View, issue DAG and
+whitespace checks cover the planning change. Product, browser and live provider
+checks belong to the implementation items; this run makes no runtime claim.

@@ -1,6 +1,6 @@
 ---
 created: 2026-12-01
-updated: 2026-12-08
+updated: 2026-12-10
 type: task
 reporter: jari
 status: testing
@@ -8,6 +8,7 @@ priority: normal
 provenance: conductor
 provenance_detail: Jari 1.12.2026, conductor conversation
 lane: unlaned
+related: ['@secret-egress-pin-iron', '@secret-egress-provision-use', '@secret-egress-gateway-control', '@secret-egress-microsoft-mcp', '@secret-egress-static-key', '@secret-egress-site-holder']
 ---
 
 # Keep API keys and OAuth tokens out of the agent's reach (secret egress)
