@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 type: feature
 status: open
 priority: normal
@@ -30,3 +30,9 @@ Provide the first device adapter specified by ADR 0043. Start with Signal on the
 ## Focused checks
 
 Run focused Go adapter/companion and gateway tests, contract drift and the named connect/settings browser spec via `scripts/test-focused.sh`. Use offline pinned-protocol fixtures for interleaved JSON-RPC, mismatched ACI, unsupported envelopes, restart, logout, pin drift and uncertain send. Verify provider-specific behavior only on explicitly authorized disposable accounts.
+
+## Comments
+
+### 2026-12-10T22:40:19Z · @conductor
+
+Conductor 11.12.2026: offline adapter landed (run 01m9gyye2hnrfws0yzphp6srz0). Live smoke with two disposable Signal accounts waits for the maintainer's approval and accounts; checklist in result.md. Issue stays open for that.
