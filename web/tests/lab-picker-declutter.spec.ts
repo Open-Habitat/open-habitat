@@ -9,7 +9,7 @@ test.use({
   reducedMotion: "reduce",
 });
 
-test("@a11y new conversation picker fits, dismisses without saving, and commits only the explicit choice", async ({
+test("@a11y new conversation picker fits and applies on dismissal without changing the Pi default", async ({
   page,
 }, info) => {
   test.setTimeout(90000);
@@ -54,7 +54,7 @@ test("@a11y new conversation picker fits, dismisses without saving, and commits 
   // so the comparison exercises formatted model and thinking names too.
   await trigger.click();
   await menu.getByTestId("model-claude-bridge-claude-opus-5-5").click();
-  await menu.getByTestId("segment-medium").click();
+  await menu.getByTestId("segment-low").click();
   await menu.getByTestId("model-commit").click();
   await expect(trigger).toHaveAttribute(
     "data-model",
@@ -165,6 +165,11 @@ test("@a11y new conversation picker fits, dismisses without saving, and commits 
       await page.keyboard.press("Escape");
       await expect(menu).not.toBeVisible();
       await expect(trigger).toBeFocused();
+      await expect(trigger).toHaveAttribute(
+        "data-model",
+        "claude-bridge/claude-fable-5-1",
+      );
+      await expect(trigger).toHaveAttribute("data-thinking", "high");
     }
   }
   expect(writes).toBe(0);
@@ -173,13 +178,13 @@ test("@a11y new conversation picker fits, dismisses without saving, and commits 
   await expect(
     menu.getByTestId("model-claude-bridge-claude-opus-4-1"),
   ).toBeVisible();
-  await menu.getByTestId("model-claude-bridge-claude-fable-5-1").click();
+  await menu.getByTestId("model-claude-bridge-claude-opus-4-1").click();
   await menu.getByTestId("model-commit").click();
   await expect(menu).not.toBeVisible();
   await expect(trigger).toBeFocused();
   await expect(trigger).toHaveAttribute(
     "data-model",
-    "claude-bridge/claude-fable-5-1",
+    "claude-bridge/claude-opus-4-1",
   );
   expect(writes).toBe(0);
   await trigger.click();

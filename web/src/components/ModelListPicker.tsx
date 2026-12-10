@@ -27,6 +27,19 @@ const levels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 
 export type ListPick = { provider: PiProvider; model: string };
 
+export function findListModel(models: readonly ModelChoice[], pick?: ListPick) {
+  return models.find(
+    (m) => routeOf(m.provider) === pick?.provider && m.id === pick.model,
+  );
+}
+
+export function canApplyListPick(
+  chosen: ModelChoice | undefined,
+  ready: (provider: PiProvider) => boolean,
+) {
+  return !!chosen && !refused(chosen) && ready(routeOf(chosen.provider));
+}
+
 /** The route a model is listed under, and whether its section shows. */
 type Section = { route: ModelRoute; models: ModelChoice[]; ready: boolean };
 
@@ -217,10 +230,7 @@ export function ModelListPicker({
       sections: sections.filter((s) => s.route.group === g),
     }))
     .filter((g) => g.sections.length);
-  const chosen = sections
-    .find((s) => s.route.provider === selected?.provider)
-    ?.models.find((m) => m.id === selected?.model);
-  const chosenReady = !!selected && ready(selected.provider);
+  const chosen = findListModel(models, selected);
   useLayoutEffect(() => {
     // Open at the chosen model's route; a long list starts where you are.
     box.current
@@ -296,9 +306,7 @@ export function ModelListPicker({
           size="page"
           className="md-commit"
           data-testid="model-commit"
-          isDisabled={
-            busy || !canCommit || !chosen || !chosenReady || refused(chosen)
-          }
+          isDisabled={busy || !canCommit || !canApplyListPick(chosen, ready)}
           onPress={onCommit}
         >
           {words.choose}

@@ -46,6 +46,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
+- Closing the conversation or workspace model picker now applies the selected model and thinking level without an extra confirmation.
 - A new conversation shows its first message as a temporary title until a title is ready. Conversations started with a named goal show that name and their running state sooner, and unsent drafts can still be closed.
 - Conversation controls no longer flicker after sending a message. The sidebar's top buttons show their own tooltips.
 - On phones, opening the terminal dismisses conversation Details so it cannot cover the terminal's Back button.

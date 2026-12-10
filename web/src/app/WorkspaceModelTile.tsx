@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { ControlButton } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
@@ -34,8 +34,19 @@ export function WorkspaceModelTile({
       ? (value: Parameters<typeof chooseWorkspaceModel>[2]) =>
           void chooseWorkspaceModel(identity, workspace, value, csrf)
       : undefined;
+  const [open, setOpen] = useState(false);
+  const commitOnClose = useRef<(() => void) | null>(null);
+  const changeOpen = (next: boolean) => {
+    if (!next && open) commitOnClose.current?.();
+    setOpen(next);
+  };
+  const saveError = prefs.error === key && (
+    <p role="alert" data-testid="workspace-model-save-error">
+      {t.saveFailed}
+    </p>
+  );
   return (
-    <DialogTrigger>
+    <DialogTrigger isOpen={open} onOpenChange={changeOpen}>
       <Button
         className="ws-item ws-square ws-model-square"
         data-testid="strip-model"
@@ -61,11 +72,13 @@ export function WorkspaceModelTile({
           aria-label={t.title}
           data-testid="workspace-model-dialog"
         >
-          {prefs.error === key && <p role="alert">{t.saveFailed}</p>}
+          {open && saveError}
           <PiModelList
             csrf={save ? csrf : undefined}
             current={choice && `${choice.provider}/${choice.model}`}
             currentThinking={choice?.thinking}
+            commitOnClose={commitOnClose}
+            onClose={() => changeOpen(false)}
             onChoice={(value) =>
               save?.({
                 provider: value.provider ?? "openai-codex",
@@ -87,6 +100,7 @@ export function WorkspaceModelTile({
           )}
         </Dialog>
       </Popover>
+      {!open && saveError}
     </DialogTrigger>
   );
 }

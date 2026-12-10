@@ -1,5 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type ListPick, ModelListPicker } from "../components/ModelListPicker";
+import { type RefObject, useEffect, useLayoutEffect, useState } from "react";
+import {
+  canApplyListPick,
+  findListModel,
+  type ListPick,
+  ModelListPicker,
+} from "../components/ModelListPicker";
 import {
   type PiProvider,
   providerPrefix,
@@ -15,9 +20,7 @@ import { useClaudeReady } from "./useClaudeReady";
 
 const txt = liveText(modelsText);
 
-/** The composer's first-model choice only records the intent for the new
- * conversation; Pi's default is untouched,
- * and Valitse hands the choice to the composer. */
+/** Keep edits local until the host dismisses the picker. */
 export function PiModelList({
   csrf,
   current,
@@ -25,6 +28,8 @@ export function PiModelList({
   sourceLabel,
   onChoice,
   onBlocked,
+  onClose,
+  commitOnClose,
 }: {
   csrf?: string;
   /** The intended model as `provider/model`, if one was chosen. */
@@ -33,33 +38,52 @@ export function PiModelList({
   sourceLabel?: string;
   onChoice: (choice: Choice) => void;
   onBlocked?: (blocked: boolean) => void;
+  onClose: () => void;
+  commitOnClose: RefObject<(() => void) | null>;
 }) {
   const { data, error, refresh } = usePiModels();
-  const [selected, setSelected] = useState<ListPick>();
-  const [thinking, setThinking] = useState<string>();
-  const edited = useRef(false);
+  const [draft, setDraft] = useState<ListPick & { thinking?: string }>();
   useEffect(() => {
     refresh();
   }, [refresh]);
   const claudeReady = useClaudeReady(data);
-  // Initialize before the preloaded rows become interactive; a catalog
-  // refresh must not discard a choice not yet confirmed with Valitse.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only defaults initialize selection, not observations.
+  const provider =
+    (providerPrefix.exec(current ?? "")?.[1] as PiProvider | undefined) ??
+    routeOf(data?.default_provider ?? undefined);
+  const model = current?.replace(providerPrefix, "") ?? data?.default_model;
+  const baselineThinking = currentThinking ?? data?.default_thinking ?? "off";
+  const selected = draft ?? (model ? { provider, model } : undefined);
+  const thinking = draft ? draft.thinking : baselineThinking;
+  const unavailable = data?.catalog_status === "unavailable";
+  const ready = (provider: PiProvider) =>
+    provider !== "claude-bridge" || claudeReady === true;
+  const chosen = data && findListModel(data.models, selected);
+  const canApply = !!csrf && !unavailable && canApplyListPick(chosen, ready);
+  // The host calls this at dismissal, not on unmount (which may be navigation
+  // or a session change). A refused or otherwise blocked draft is discarded.
   useLayoutEffect(() => {
-    if (!data || edited.current) return;
-    const provider =
-      (providerPrefix.exec(current ?? "")?.[1] as PiProvider | undefined) ??
-      data.default_provider ??
-      "openai-codex";
-    const model = current?.replace(providerPrefix, "") ?? data.default_model;
-    setSelected(model ? { provider, model } : undefined);
-    setThinking(currentThinking ?? data.default_thinking ?? "off");
+    commitOnClose.current = () => {
+      setDraft(undefined);
+      if (
+        canApply &&
+        draft &&
+        (draft.provider !== provider ||
+          draft.model !== model ||
+          (draft.thinking ?? "off") !== baselineThinking)
+      )
+        onChoice(draft);
+    };
+    return () => {
+      commitOnClose.current = null;
+    };
   }, [
-    current,
-    currentThinking,
-    data?.default_provider,
-    data?.default_model,
-    data?.default_thinking,
+    commitOnClose,
+    canApply,
+    draft,
+    provider,
+    model,
+    baselineThinking,
+    onChoice,
   ]);
   useEffect(() => {
     if (!data) return;
@@ -85,13 +109,6 @@ export function PiModelList({
     return (
       <p className="md-note">{error ? txt.noModels : txt.loadingModels}</p>
     );
-  const unavailable = data.catalog_status === "unavailable";
-  const ready = (provider: PiProvider) =>
-    provider !== "claude-bridge" || claudeReady === true;
-  const levelsOf = (pick: ListPick) =>
-    data.models.find(
-      (m) => routeOf(m.provider) === pick.provider && m.id === pick.model,
-    )?.thinking_levels;
   return (
     <div className="ah-pi-model-selector" data-testid="model-list-picker">
       {sourceLabel && (
@@ -124,25 +141,18 @@ export function PiModelList({
         busy={!csrf || unavailable}
         canCommit={!!csrf && !unavailable}
         onSelect={(pick) => {
-          edited.current = true;
-          const supported = levelsOf(pick);
-          setSelected(pick);
-          setThinking((level) =>
-            supported?.includes(level ?? "") ? level : supported?.[0],
-          );
+          const supported = findListModel(data.models, pick)?.thinking_levels;
+          setDraft({
+            ...pick,
+            thinking: supported?.includes(thinking ?? "")
+              ? thinking
+              : supported?.[0],
+          });
         }}
         onThinking={(level) => {
-          edited.current = true;
-          setThinking(level);
+          if (selected) setDraft({ ...selected, thinking: level });
         }}
-        onCommit={() => {
-          if (selected)
-            onChoice({
-              provider: selected.provider,
-              model: selected.model,
-              thinking,
-            });
-        }}
+        onCommit={onClose}
       />
     </div>
   );

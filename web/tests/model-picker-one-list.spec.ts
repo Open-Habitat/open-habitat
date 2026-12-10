@@ -98,7 +98,9 @@ test("a workspace model starts a conversation without writing Pi's default", asy
   await tile.click();
   const dialog = page.getByTestId("workspace-model-dialog");
   await dialog.getByTestId("model-openai-codex-gpt-6-astra").click();
-  await dialog.getByTestId("model-commit").click();
+  await dialog.getByTestId("segment-high").click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
   await expect(tile).toHaveAttribute("data-own", "");
   await page.reload();
   await expect(tile).toHaveAttribute("data-own", "");
@@ -112,11 +114,72 @@ test("a workspace model starts a conversation without writing Pi's default", asy
     startup_choice: {
       provider: "openai-codex",
       model: "gpt-6-astra",
-      thinking: "medium",
+      thinking: "high",
       source: "workspace",
     },
   });
   expect(writes()).toBe(0);
+});
+
+test("a failed workspace model save is visible after outside dismissal", async ({
+  page,
+}) => {
+  await catalog(page, connected, "completed");
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  await page
+    .getByTestId("workspace-navigation")
+    .getByTestId("workspace-ordinary-dir")
+    .click();
+  let attempts = 0;
+  await page.route("**/api/v1/account/preferences", (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    attempts++;
+    return route.fulfill({ status: 500 });
+  });
+  const tile = page.getByTestId("strip-model");
+  const dialog = page.getByTestId("workspace-model-dialog");
+  await tile.click();
+  await dialog.getByTestId("model-openai-codex-gpt-6-astra").click();
+  await page.mouse.click(10, 10);
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByTestId("workspace-model-save-error")).toBeVisible();
+  await expect(tile).not.toHaveAttribute("data-own", "");
+  expect(attempts).toBe(1);
+});
+
+test("the model chip applies a pick on Escape, outside click, or trigger close", async ({
+  page,
+}) => {
+  await catalog(page, connected, "completed");
+  await newConversation(page, 1280, true);
+  const trigger = page.getByTestId("composer-model-picker");
+  const menu = page.getByTestId("composer-model-menu");
+  await trigger.click();
+  await menu.getByTestId("model-openai-codex-gpt-6-astra").click();
+  await menu.getByTestId("segment-high").click();
+  await page.keyboard.press("Escape");
+  await expect(menu).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute(
+    "data-model",
+    "openai-codex/gpt-6-astra",
+  );
+  await expect(trigger).toHaveAttribute("data-thinking", "high");
+
+  await trigger.click();
+  await menu.getByTestId("model-openai-gpt-6-luna").click();
+  await page.mouse.click(10, 10);
+  await expect(menu).not.toBeVisible();
+  await expect(trigger).toHaveAttribute("data-model", "openai/gpt-6-luna");
+  await expect(trigger).toHaveAttribute("data-thinking", "high");
+
+  await trigger.click();
+  await menu.getByTestId("segment-xhigh").click();
+  await trigger.click();
+  await expect(menu).not.toBeVisible();
+  await expect(trigger).toHaveAttribute("data-thinking", "xhigh");
 });
 
 const ids = (page: Page, selector: string) =>

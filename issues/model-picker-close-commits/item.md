@@ -3,12 +3,13 @@ created: 2026-12-10
 updated: 2026-12-10
 type: improvement
 reporter: jari
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/model-picker-close
 lane: unlaned
 preparation: ready
+closed: 2026-12-10
 ---
 
 # Model picker: closing the picker applies the chosen model without pressing Valitse

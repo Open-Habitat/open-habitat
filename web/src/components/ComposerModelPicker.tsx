@@ -1,4 +1,10 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+} from "react";
 import { ModelChip } from "./ModelChip";
 import type { ModelChoice } from "./ModelPicker";
 import "./ModelPicker.css";
@@ -12,36 +18,54 @@ export function ComposerModelPicker({
   models,
   model,
   children,
+  commitOnClose,
 }: {
   thinking?: string;
   models?: ModelChoice[];
   model?: string;
   children: (close: () => void) => ReactNode;
+  commitOnClose?: RefObject<(() => void) | null>;
 }) {
   const picker = useRef<HTMLDetailsElement>(null);
-  const close = () => {
-    if (!picker.current) return;
-    picker.current.open = false;
-    picker.current.querySelector("summary")?.focus();
-  };
+  const dismiss = useCallback(
+    (restoreFocus: boolean) => {
+      const element = picker.current;
+      if (!element?.open) return;
+      element.open = false;
+      commitOnClose?.current?.();
+      if (restoreFocus) element.querySelector("summary")?.focus();
+    },
+    [commitOnClose],
+  );
   useEffect(() => {
-    const dismiss = (event: PointerEvent) => {
+    const outside = (event: PointerEvent) => {
       const element = picker.current;
       if (element?.open && !event.composedPath().includes(element))
-        element.open = false;
+        dismiss(false);
     };
-    document.addEventListener("pointerdown", dismiss, true);
-    return () => document.removeEventListener("pointerdown", dismiss, true);
-  }, []);
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [dismiss]);
   return (
     // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Escape dismisses the native disclosure and restores its trigger focus.
     <details
       className="md-empty-picker"
       ref={picker}
+      onClick={(event) => {
+        const summary = event.currentTarget.querySelector("summary");
+        if (
+          event.currentTarget.open &&
+          summary &&
+          event.nativeEvent.composedPath().includes(summary)
+        ) {
+          event.preventDefault();
+          dismiss(true);
+        }
+      }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && !isImeKey(event)) {
           event.stopPropagation();
-          close();
+          dismiss(true);
         }
       }}
     >
@@ -55,7 +79,7 @@ export function ComposerModelPicker({
         aria-label={textNow(conversationFrameText).newConversationModel}
       />
       <div className="md-pop md-pop-up" data-testid="composer-model-menu">
-        {children(close)}
+        {children(() => dismiss(true))}
       </div>
     </details>
   );

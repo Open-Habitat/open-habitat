@@ -101,6 +101,35 @@ describe("one-list model picker", () => {
     ).toBe(false);
   });
 
+  it.each(["missing", "refused", "busy", "blocked"])(
+    "does not allow explicit apply for a %s choice",
+    (reason) => {
+      const onCommit = vi.fn();
+      picker({
+        models: models.map((model) =>
+          reason === "refused" && !model.provider
+            ? {
+                ...model,
+                outcome: "refused",
+                observed_at: new Date().toISOString(),
+              }
+            : model,
+        ),
+        selected: {
+          provider: "openai-codex",
+          model: reason === "missing" ? "not-in-catalog" : "gpt-6-luna",
+        },
+        busy: reason === "busy",
+        canCommit: reason !== "blocked",
+        onCommit,
+      });
+      const button = screen.getByTestId("model-commit") as HTMLButtonElement;
+      expect(button.disabled).toBe(true);
+      fireEvent.click(button);
+      expect(onCommit).not.toHaveBeenCalled();
+    },
+  );
+
   it("offers every product route as a way to connect when nothing is connected", () => {
     picker({
       models: models.filter((m) => m.provider === "claude-bridge"),

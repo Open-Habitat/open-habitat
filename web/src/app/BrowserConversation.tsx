@@ -2605,6 +2605,7 @@ function BrowserConversationContent({
       pending={pending}
     />
   );
+  const commitModelOnClose = useRef<(() => void) | null>(null);
   const composer: ComponentProps<typeof Composer> =
     creating && creation
       ? {
@@ -2657,6 +2658,7 @@ function BrowserConversationContent({
                 model={selectedModel}
                 thinking={selectedThinking}
                 models={models?.models}
+                commitOnClose={commitModelOnClose}
               >
                 {(close) => (
                   <PiModelList
@@ -2678,10 +2680,9 @@ function BrowserConversationContent({
                             ? modelText.source
                             : undefined
                     }
-                    onChoice={(choice) => {
-                      setModelChoice(choice);
-                      close();
-                    }}
+                    commitOnClose={commitModelOnClose}
+                    onClose={close}
+                    onChoice={setModelChoice}
                   />
                 )}
               </ComposerModelPicker>
