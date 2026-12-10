@@ -1,6 +1,6 @@
 ---
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-10
 type: chore
 reporter: runtime-pin-watch
 status: open
@@ -38,3 +38,7 @@ else stays here for the conductor.
 ### 2026-12-03T19:16:23Z · @runtime-pin-watch
 
 Research verdict: needs-work; this release stays for the conductor.
+
+### 2026-12-10T19:00:12Z · @agent
+
+Qualified Taskfleet 0.26.0 with the managed-workspace launch default and the workspace model fallback. See result.md for the launch scope, synthetic trust evidence and check limitations.

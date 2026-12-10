@@ -207,7 +207,8 @@ default, not the current conversation's model. Taskfleet keeps the profile's
 explicit model settings; the fallback applies to Pi and, for `anthropic` or
 `claude-bridge` providers, to Claude. If `taskfleet run create --help` lacks the
 flag, tell the person this Taskfleet cannot use the workspace default. Do not
-edit global model settings.
+edit global model settings. If the harness cannot use the saved model, report
+that to the person instead of silently substituting another model.
 
 Personal conversations and new terminals launched in managed workspaces set
 `TASKFLEET_PI_TRUST_DEFAULT=approve`. An unattended Pi worker uses it only
