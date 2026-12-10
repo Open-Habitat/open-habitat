@@ -49,7 +49,7 @@ func appendLine(path, line string) {
 	}
 }
 
-var fakeTools = []string{"list-folder-files", "search-query", "delete-mail-folder", "send-mail", "list-mail-folders", "send-chat-message", "login", "list-accounts"}
+var fakeTools = []string{"list-folder-files", "download-bytes-to-file", "search-query", "delete-mail-folder", "send-mail", "list-mail-folders", "send-chat-message", "login", "list-accounts"}
 
 func fakeServer(dir string) {
 	account := os.Getenv("FAKE_ACCOUNT")
@@ -383,7 +383,7 @@ func TestOneChildFilteredAreas(t *testing.T) {
 		}
 	}
 	wg.Wait()
-	want := map[string][]string{"files": {"list-folder-files", "search-query"}, "mail": {"send-mail", "list-mail-folders"}, "admin": {"delete-mail-folder", "list-mail-folders"}, "teams": {"search-query", "send-chat-message"}, "calendar": nil, "contacts": nil}
+	want := map[string][]string{"files": {"list-folder-files", "search-query", "download-bytes-to-file"}, "mail": {"send-mail", "list-mail-folders", "download-bytes-to-file"}, "admin": {"delete-mail-folder", "list-mail-folders"}, "teams": {"search-query", "send-chat-message", "download-bytes-to-file"}, "calendar": nil, "contacts": nil}
 	for area, names := range want {
 		slices.Sort(names)
 		if !slices.Equal(listings[area], names) {

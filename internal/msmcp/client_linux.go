@@ -62,7 +62,15 @@ func (s *Server) serveConn(conn *net.UnixConn) {
 	_ = conn.SetReadDeadline(time.Time{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cl := &client{s: s, conn: conn, hello: h, area: AreaTools(h.Area), ctx: ctx, asked: asked, out: make(chan []byte, 256), outstanding: map[string]bool{}, withdrawn: map[string]bool{}, approving: map[string]context.CancelFunc{}}
+	area := AreaTools(h.Area)
+	if s.opt.Approve != nil {
+		// A holder's child runs under the holder's account, where a host
+		// path names the holder's own files, its token cache included.
+		for _, t := range HostPathTools {
+			delete(area, t)
+		}
+	}
+	cl := &client{s: s, conn: conn, hello: h, area: area, ctx: ctx, asked: asked, out: make(chan []byte, 256), outstanding: map[string]bool{}, withdrawn: map[string]bool{}, approving: map[string]context.CancelFunc{}}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()

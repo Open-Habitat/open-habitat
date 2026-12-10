@@ -105,6 +105,12 @@ var Guarded = []string{
 	"send-chat-message", "send-channel-message", "reply-to-channel-message",
 }
 
+// HostPathTools read or write a path on the host the native server runs
+// on. A holder outside the person's UID (ADR 0042) neither offers nor runs
+// them: there such a path is the holder's own state, and a file the person
+// means travels as bounded bytes instead.
+var HostPathTools = []string{"download-bytes-to-file", "upload-attachment-from-file"}
+
 // AreaTools is the set of an area's tool names, nil for an unknown area.
 func AreaTools(name string) map[string]bool {
 	for _, a := range Areas {

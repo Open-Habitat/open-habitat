@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -215,5 +216,32 @@ func TestHolderRefusesGuardedCallTooLargeToShow(t *testing.T) {
 	}
 	if len(h.ledger.Pending()) != 0 || sends(h.harness, "big") != 0 {
 		t.Fatal("an oversized guarded call was asked or made")
+	}
+}
+
+// A holder's child runs under the holder's own account, so a tool that
+// reads or writes a host path is neither listed nor run there, while the
+// person's own daemon still offers it.
+func TestHolderRefusesHostPathTools(t *testing.T) {
+	h := startHolder(t)
+	files := h.dialHello(Hello{Provider: "microsoft", Account: "a@example.test", Area: "files"})
+	files.request(1, "tools/list", map[string]any{})
+	names := toolNames(t, files.next(10*time.Second))
+	if slices.Contains(names, "download-bytes-to-file") || !slices.Contains(names, "list-folder-files") {
+		t.Fatalf("holder listing: %v", names)
+	}
+	if m := files.call(2, "download-bytes-to-file", map[string]any{"tag": "path"}); m["error"] == nil {
+		t.Fatalf("host path tool ran: %s", m["result"])
+	}
+	if strings.Contains(strings.Join(h.lines("calls"), "\n"), "download-bytes-to-file") {
+		t.Fatal("host path tool reached the native server")
+	}
+}
+
+func TestDaemonOffersHostPathTools(t *testing.T) {
+	own := startHarness(t, Options{}).dial("a@example.test", "files")
+	own.request(1, "tools/list", map[string]any{})
+	if names := toolNames(t, own.next(10*time.Second)); !slices.Contains(names, "download-bytes-to-file") {
+		t.Fatalf("daemon listing: %v", names)
 	}
 }
