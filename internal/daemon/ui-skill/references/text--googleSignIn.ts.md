@@ -49,6 +49,8 @@ const fi = {
   cancel: "Peruuta",
   checkFailed:
     "Google-yhteyden tarkistus epäonnistui. Tarkistetaan tila uudelleen; osoitetta ei toisteta.",
+  rejected:
+    "Osoite ei kuulu tähän kirjautumisyritykseen, joten sitä ei käytetty. Kopioi osoite sen Google-kirjautumisen jälkeen, jonka avasit viimeksi.",
 };
 
 export const googleSignInText = catalog(fi, {
@@ -90,6 +92,8 @@ export const googleSignInText = catalog(fi, {
   cancel: "Cancel",
   checkFailed:
     "Checking the Google connection failed. The state is checked again; the address is not repeated.",
+  rejected:
+    "That address does not belong to this sign-in attempt, so it was not used. Copy the address after the Google sign-in you opened last.",
 });
 
 ```

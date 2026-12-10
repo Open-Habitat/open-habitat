@@ -14,7 +14,6 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/transport"
@@ -103,8 +102,10 @@ func (a *googleLogin) command(ctx context.Context, action string) (*exec.Cmd, er
 	cmd.Env = append(env, "HOME="+a.device.Home, "PI_OFFLINE=1")
 	cmd.Dir = a.device.Home
 	cmd.Stderr = &storageDiagnostics{operation: "pi_google_login"} // Native errors may contain secrets.
+	// No Pdeathsig: it fires when the forking OS thread exits, which Go does
+	// to a thread another goroutine locked and left. The helper ends when its
+	// stdin closes, which also covers a killed daemon.
 	cmd.WaitDelay = time.Second
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
 	return cmd, nil
 }
 
@@ -323,7 +324,9 @@ func (a *googleLogin) handlerAt(cfg transport.Config, trusted func(*http.Request
 				snapshotError(w, 409, "attempt_active")
 				return
 			}
-			if a.owner != "" && (a.owner != owner || a.state == "pending" || a.state == "code") {
+			// A finished or cancelled attempt does not hold the lease: the live
+			// child, if any, was fenced by done above.
+			if a.owner != "" && (a.state == "pending" || a.state == "code") {
 				snapshotError(w, 409, "attempt_active")
 				return
 			}
@@ -373,6 +376,18 @@ func (a *googleLogin) handlerAt(cfg transport.Config, trusted func(*http.Request
 				// Cancellation won while native status was running.
 				if a.state != "completed" {
 					result.State = a.state
+				}
+			}
+			// An attempt that ended without completing says nothing about the
+			// stored sign-in, which may still be usable: read Pi again.
+			if a.state == "unknown" && r.Method == "GET" && (a.done == nil || channelClosed(a.done)) {
+				id := a.id
+				a.mu.Unlock()
+				state := a.status(r.Context())
+				a.mu.Lock()
+				if a.owner == owner && a.id == id && a.state == "unknown" && state != "unavailable" {
+					// Not this attempt's outcome, so not its completion either.
+					result.State, result.AttemptID = state, ""
 				}
 			}
 		} else {

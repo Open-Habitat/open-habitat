@@ -109,3 +109,26 @@ it("does not call a refused stored sign-in signed in", async () => {
   expect(await screen.findByTestId("google-refused")).toBeTruthy();
   expect(screen.queryByText("Kirjautunut")).toBeNull();
 });
+
+it("brings the field back when the host says the address is not this attempt's", async () => {
+  let state = "missing";
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    if (init?.method === "POST") state = "code";
+    if (init?.method === "PUT")
+      return new Response(JSON.stringify({ error: "invalid_request" }), {
+        status: 400,
+      });
+    return reply(state);
+  });
+  render(<GoogleSignIn csrf="csrf" />);
+  const start = await screen.findByTestId("google-sign-in-start");
+  await waitFor(() => expect(start).not.toHaveProperty("disabled", true));
+  fireEvent.click(start);
+  fireEvent.change(await screen.findByTestId("google-address-input"), {
+    target: { value: address },
+  });
+  fireEvent.click(screen.getByTestId("google-address-confirm"));
+  expect(await screen.findAllByRole("alert")).toHaveLength(1);
+  // The address was not consumed: the person can paste the right one.
+  expect(screen.getByTestId("google-address-input")).toBeTruthy();
+});

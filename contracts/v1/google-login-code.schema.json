@@ -6,7 +6,7 @@
   "required": ["attempt_id"],
   "properties": {
     "attempt_id": {"type": "string", "pattern": "^[0-9]{8}T[0-9]{6}\\.[0-9]{9}$"},
-    "callback_url": {"type": "string", "maxLength": 2048, "pattern": "^http://127\\.0\\.0\\.1:[0-9]{1,5}/oauth2callback\\?[A-Za-z0-9_.~%&=+\\-]{8,2000}$"}
+    "callback_url": {"type": "string", "maxLength": 2048, "pattern": "^http://127\\.0\\.0\\.1:[0-9]{1,5}/oauth2callback\\?[^\\s#]{8,2000}$"}
   },
   "additionalProperties": false
 }

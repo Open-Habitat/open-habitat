@@ -192,6 +192,28 @@ func TestGoogleLoginRelaysRedirectAndPiStoresCredential(t *testing.T) {
 	if w = request(h, "DELETE", token, `{"attempt_id":"`+second.AttemptID+`"}`); w.Code != 200 || !strings.Contains(w.Body.String(), `"state":"unknown"`) {
 		t.Fatal("cancel", w.Code, w.Body)
 	}
+	// Once the cancelled child is reaped, a read says what Pi holds, not the
+	// attempt's outcome, and another person's browser may start its own.
+	for deadline = time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		w = request(h, "GET", token, "")
+		if strings.Contains(w.Body.String(), `"state":"missing"`) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("cancelled attempt still holds the lease", w.Body)
+		}
+	}
+	if strings.Contains(w.Body.String(), "attempt_id") {
+		t.Fatal("a stored sign-in read as the cancelled attempt's completion", w.Body)
+	}
+	if w = request(h, "POST", other, ""); w.Code != 200 {
+		t.Fatal("another browser blocked by a cancelled attempt", w.Code, w.Body)
+	}
+	var third googleLoginResponse
+	_ = json.Unmarshal(w.Body.Bytes(), &third)
+	if w = request(h, "DELETE", other, `{"attempt_id":"`+third.AttemptID+`"}`); w.Code != 200 {
+		t.Fatal("cancel", w.Code, w.Body)
+	}
 	// An unsafe store is never touched.
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)

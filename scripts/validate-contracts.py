@@ -852,6 +852,7 @@ must_reject("google-login.schema.json", {"schema_version":1,"state":"code","atte
 must_reject("google-login.schema.json", {"schema_version":1,"state":"pending","verification_uri":"https://accounts.google.com/o/oauth2/v2/auth?x=1"})
 must_reject("google-login-code.schema.json", {"attempt_id":"20261210T120000.000000001","callback_url":"http://127.0.0.1:41000/oauth2callback?code=abc&state=def\nx"})
 must_reject("google-login-code.schema.json", {"attempt_id":"20261210T120000.000000001","callback_url":"http://evil.invalid:41000/oauth2callback?code=abcdefgh&state=def"})
+must_reject("google-login-code.schema.json", {"attempt_id":"20261210T120000.000000001","callback_url":"http://127.0.0.1:41000/oauth2callback?code=abcdefgh#fragment"})
 
 # Integrations: a synced directory is home-relative under ~/cloud, a pasted
 # redirect is only a loopback address, and a password cannot carry a newline
@@ -968,6 +969,8 @@ for provider in ("openai", "anthropic", "deepseek"):
 
 # The address Google redirects the browser to carries the one-time authorization code.
 must_accept("google-login-code.schema.json", {"attempt_id": "20261210T120000.000000001", "callback_url": "http://127.0.0.1:41000/oauth2callback?state=abcdefgh&code=4%2F0AbC-d_e&scope=openid+email"})
+# Google leaves "/" and ":" unencoded in the code and the scope it redirects with.
+must_accept("google-login-code.schema.json", {"attempt_id": "20261210T120000.000000001", "callback_url": "http://127.0.0.1:41000/oauth2callback?state=abcdefgh&code=4/0AbC-d_e&scope=email%20openid%20https://www.googleapis.com/auth/generative-language.peruserquota&authuser=0&prompt=consent"})
 
 # Every provider of the integrations catalog can be a step at once, as the
 # gateway stores it; a narrower schema would make every reply unreadable.

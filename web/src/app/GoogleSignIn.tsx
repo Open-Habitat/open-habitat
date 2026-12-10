@@ -64,6 +64,8 @@ export function GoogleSignIn({
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The host refused the address as not this attempt's own; it was not used.
+  const [rejected, setRejected] = useState(false);
   const alive = useRef(false);
   const writing = useRef(false);
   const generation = useRef(0);
@@ -124,6 +126,7 @@ export function GoogleSignIn({
     ++generation.current;
     setBusy(true);
     setFailed(false);
+    setRejected(false);
     const body =
       method === "POST" || method === "GET"
         ? undefined
@@ -137,17 +140,26 @@ export function GoogleSignIn({
     if (method === "PUT") setSubmitted(true);
     if (method === "POST") setSubmitted(false);
     try {
-      const next = await read(
-        await hostRequest("pi.google_login", path, {
-          method,
-          credentials: "same-origin",
-          headers: {
-            "X-Agent-Host-CSRF": csrf ?? "",
-            ...(body ? { "Content-Type": "application/json" } : {}),
-          },
-          body,
-        }),
-      );
+      const response = await hostRequest("pi.google_login", path, {
+        method,
+        credentials: "same-origin",
+        headers: {
+          "X-Agent-Host-CSRF": csrf ?? "",
+          ...(body ? { "Content-Type": "application/json" } : {}),
+        },
+        body,
+      });
+      // A definite refusal means the attempt did not consume the address:
+      // the field comes back instead of waiting for a confirmation that
+      // cannot come.
+      if (method === "PUT" && response.status === 400) {
+        if (alive.current) {
+          setSubmitted(false);
+          setRejected(true);
+        }
+        return;
+      }
+      const next = await read(response);
       // Peruuta pressed while this write was on its way: end the attempt
       // it answers with, even though the window has closed.
       if (
@@ -273,6 +285,7 @@ export function GoogleSignIn({
             {txt.signInAgain}
           </ControlButton>
         )}
+        {rejected ? <p role="alert">{txt.rejected}</p> : null}
         {failed ? (
           <p role="alert">
             {txt.checkFailed}{" "}
@@ -425,6 +438,11 @@ export function GoogleSignIn({
             <p>{txt.waitingLong}</p>
           )}
         </div>
+      ) : null}
+      {rejected ? (
+        <p className="s-editor" role="alert">
+          {txt.rejected}
+        </p>
       ) : null}
       {failed ? (
         <p className="s-editor" role="alert">

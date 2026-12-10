@@ -60,6 +60,7 @@ try {
       const stored = ['openai-codex', 'google-ai-ultra'].filter(id => credentials.some(c => c.providerId === id && c.type === 'oauth'));
       let usable = false;
       for (const id of stored) {
+        if (usable) break;
         // One failing refresh leaves the other sign-in decisive; with only one it stays unknown.
         const resolved = await runtime.getAuth(id, {signal: abort.signal}).catch(error => { if (stored.length === 1) throw error; reportStorage(error); });
         if ((typeof resolved?.auth?.apiKey === 'string' && resolved.auth.apiKey.length > 0) || typeof resolved?.auth?.headers?.Authorization === 'string') usable = true;
