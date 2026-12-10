@@ -1,3 +1,163 @@
+# Kierros C2: moninpeli rivissä, uudet keinot (10.12.)
+
+## Lyhyesti Jarille
+
+Kierros C toi ihmiset merkkiin toisena kiekkona, toisena ovena tai kehänä,
+ja hylkäsit kaikki kolme. Tämä kierros ei lisää merkkiin pistettä eikä
+rengasta. Kaksi suuntaa jättää merkin kokonaan agentille, workereille ja
+keltaiselle kulmakiekolle ja tuo ihmiset riviin: nimikirjaimina rivin
+loppuun (1) tai omaksi rivikseen otsikon alle (2). Kolmas muuttaa jaetun
+keskustelun merkin *muodon* puhekuplaksi (3). Joku paikalla on kaikissa
+ihmisten sirun vihreä piste (`--ah-ok`), sama kuin kentän yllä olevassa
+Merkki-sirussa.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-10-tilamerkit-moninpeli-2/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-10-tilamerkit-moninpeli-2/offline.html`
+  (`node design-system/prototypes/build-round.mjs rounds/2026-12-10-tilamerkit-moninpeli-2`;
+  kopio `/var/tmp/agent-keep/proto-status-marks-c2/offline.html`).
+  Yksi tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä.
+  Tarkistettu `check-round.mjs`:llä (64 kuvaa, ei konsolivirheitä, ei
+  vaakavieritystä 390 px:ssä).
+- Kuvat: `/var/tmp/agent-keep/proto-status-marks-c2/check/` (suunnat
+  vaaleana ja tummana, 1440 ja 390 px, jokaisen klikkauksen jälkeen) ja
+  `/var/tmp/agent-keep/proto-status-marks-c2/look2/` (palkit, kapea palkki
+  ja selite 2–3-kertaisena).
+
+Sivulla, oletusnäkymässä, kunkin suunnan yksi rivi ylhäällä. Rinnakkain:
+kaikki yhdistelmät leveänä ja kapeana palkkina (rivin nimi on tila), Ainon
+ilta leveänä työtiloineen ja kapeana, puhelin valikko auki ja selite:
+tuotannon merkki rivin koossa (20 px) ja sama kolminkertaisena.
+Tapahtumat: *Eero alkaa kirjoittaa*, *Galleria kysyy lupaa*, *Ville
+kirjoittaa retkelle*, *Kaisa liittyy nuotteihin* (kutsu muuttuu
+läsnäoloksi), *Alusta*.
+
+## Luonnokset (laajasti ensin)
+
+1. **Kasvot.** Paikalla olevat ihmiset nimikirjaimina rivin lopussa ajan
+   edessä, kuten dokumenttityökaluissa; merkkiin ei kosketa. *Rakennettu (1).*
+2. **Toinen rivi.** Jaetulla rivillä on toinen rivi, joka sanoo ihmisten
+   tilan sanoin ja näyttää ihmisen viimeisen viestin. *Rakennettu (2).*
+3. **Puhekupla.** Jaetun keskustelun merkki saa puhekuplan hännän; hännän
+   täyttö kertoo, onko joku paikalla tai onko uutta. *Rakennettu (3).*
+4. **Rivitalo.** Jaetun keskustelun merkki kahdentuu: agentin talon taakse
+   piirtyy toinen, pienempi talo, jonka asukas on ihminen. Hylätty: 20 px:ssä
+   se on kierroksen C toinen kiekko eri muodossa ja vie workerien tilan.
+5. **Kaksoisviiva (materiaali).** Jaetun merkin rengas piirretään
+   kaksoisviivana, ja viivojen väli täyttyy vihreällä, kun joku on paikalla.
+   Hylätty: kierros C:n kehä osoitti, että kaksi sisäkkäistä ääriviivaa
+   lukee 20 px:ssä yhtenä paksuna renkaana.
+6. **Talon väri.** Koko merkki vaihtaa väriä ihmisten mukaan. Hylätty:
+   väri kertoo jo agentin tilan (keltainen = sinun vuorosi, vihreä =
+   valmis), ja kaksi merkitystä samassa värissä rikkoisi Merkin.
+7. **Lanka rivin reunassa.** Jaetulla rivillä on ohut pystyviiva rivin
+   vasemmassa reunassa: himmeä = jaettu, vihreä = paikalla, sykkii =
+   kirjoittaa. Hylätty rakennettavista: valitun rivin korostus ja
+   työtilaryhmät käyttävät jo reunaa, eikä viiva kanna lukua eikä nimeä.
+8. **Otsikon alleviivaus.** Jaetun keskustelun otsikko alleviivataan
+   katkoviivalla, ja viiva muuttuu vihreäksi, kun joku on paikalla. Hylätty:
+   alleviivaus lukee linkkinä, ja lihava otsikko on jo varattu
+   lukemattomalle.
+9. **Työtilakuvake ihmisiksi.** Jaetun rivin työtilakuvake vaihtuu
+   paikalla olevan ihmisen nimikirjaimeksi. Hylätty: rivi menettää tiedon
+   siitä, missä työtilassa keskustelu on, ja kuvake on monella rivillä
+   piilossa (työtilaotsikon alla).
+
+## Suunnat
+
+Akseli: **missä ihmiset asuvat: rivin lopussa, omalla rivillään vai
+merkin muodossa.** Kaikissa sama: merkki kertoo agentin tilan ja workerit
+kuten tuotannossa, keltainen kulmakiekko (avain, kysymysmerkki) pysyy
+oikeassa alakulmassa, lihava otsikko = jotain lukematonta sinulle, ja
+työtilarivillä on vihreä piste, kun joku on paikalla jossakin sen
+aktiivisessa keskustelussa.
+
+| # | Suunta | Mitä se päättää | Milloin se on oikea | Hinta |
+| --- | --- | --- | --- | --- |
+| 1 | Kasvot | Ihmiset nimikirjaimina rivin lopussa ajan edessä, enintään kolme (sitten +n). Täysi kasvo ja vihreä piste = paikalla, kasvossa … = kirjoittaa, ontto kasvo = jaettu, kukaan ei paikalla, katkoviivakasvo = kutsu odottaa, tumma luku kasvojen edessä = uusia viestejä ihmisiltä. Kapeassa palkissa yksi kasvo (tai luku) solun vasemmassa yläkulmassa. | Kun halutaan nähdä *ketkä* ovat paikalla ja merkki pidetään kokonaan agentille. | Rivin loppu täyttyy: Hiljaisissa työtilan nimi, luku, kasvot ja aika vievät otsikolta tilaa. Kapeassa palkissa kasvo on samassa kulmassa kuin kierros C:n kiekko. |
+| 2 | Toinen rivi | Jaetulla rivillä on toinen rivi otsikon alla: vihreä piste ja ”Eero kirjoittaa…” tai ”Eero paikalla”, ihmisen viimeinen viesti (”**Ville:** Varataanko bussi?”) ja luku, jos viestejä on useampi, ”Kaisa kutsuttu, ei vielä liittynyt”, muuten osallistujat himmeinä. Kapeassa palkissa rivi tiivistyy lyhyeksi palkiksi merkin alle. | Kun ihmisten sanoma on tärkein tieto: viesti näkyy avaamatta keskustelua. | Jaettu rivi on kaksi kertaa korkeampi, joten palkkiin mahtuu vähemmän keskusteluja ja korkeus vaihtelee riveittäin. Kapean palkin viiva on pieni eikä kerro nimeä. |
+| 3 | Puhekupla | Jaetun keskustelun merkillä on puhekuplan häntä vasemmassa alakulmassa, merkin omassa värissä. Ontto häntä = jaettu, katkoviiva = kutsu odottaa, vihreä häntä = joku paikalla, vihreä häntä ja kolme pistettä sen vieressä = kirjoittaa, tumma häntä = uusia viestejä. | Kun jaettu keskustelu pitää tunnistaa siluetista yhdellä silmäyksellä ja palkki halutaan pitää yksirivisenä ja tyhjänä lopusta. | Viestien määrä ja nimet puuttuvat. Yöteemassa vihreä häntä on lähellä työskentelevän merkin väriä, ja valmiin (vihreän) merkin päällä vihreä erottuu vain täyttönä. Se on edelleen merkissä, jota kierros C kokeili. |
+
+Suositus: **1 Kasvot.**
+
+- Se näyttää ihmiset ihmisinä: nimikirjain kertoo *kuka*, ja vihreä piste
+  on sama kuin kentän yllä olevassa ihmisten sirussa, joten palkki ja
+  keskustelu puhuvat samaa kieltä.
+- Merkki jää kokonaan agentille: workerien kiertolaiset ja kehät
+  (kierrokset A ja D) ja keltainen kulmakiekko eivät jaa tilaa kenenkään
+  kanssa, joten C2 ei rajoita niiden jatkoa.
+- Se kantaa kaikki viisi tilaa ja luvut (paikalla, viestit, kutsut)
+  rivin korkeutta muuttamatta, ja se on muodoltaan tuttu.
+- Heikkous on rivin lopun tungos Hiljaisissa (työtilan nimi + kasvot).
+  Siksi kysymys 2.
+
+Etusijasääntö suunnassa 1:
+
+1. **Merkki** kertoo agentin tilan ja workerit (`agentMark`), kuten tänään.
+2. **Oikea alakulma** näyttää kysymisen (avain › kysymysmerkki).
+3. **Kasvot** järjestyksessä: kirjoittaja, paikalla olevat, kutsutut;
+   jos kukaan ei ole paikalla eikä kutsuttu, osallistujat onttoina.
+4. **Luku** kasvojen edessä = uudet viestit ihmisiltä; lihava otsikko
+   kertoo, että sinulle on jotain lukematonta.
+5. **Työtilarivi**: vihreä piste, jos joku on paikalla jossakin työtilan
+   aktiivisessa keskustelussa (sama kaikissa suunnissa).
+6. **Puhelimen valikkomerkki**: ei ihmisiä (kierroksen 1 päätös).
+
+## Mitä näkymä olettaa hostilta
+
+- Osallistujat (nimet), läsnäolo, kirjoittaminen, lukemattomien
+  ihmisviestien määrä ja omistajan lähettämät, vastaamattomat kutsut
+  palkin rivimallissa, kuten kierroksissa 1 ja C. Ne ovat moninpelin
+  suunnitelmaa, eivät vielä snapshotia.
+- Suunta 2 olettaa lisäksi uusimman lukemattoman ihmisviestin lähettäjän ja
+  alun rivimalliin.
+- Nimikirjaimen väri lasketaan selaimessa nimestä, ei hostin tieto.
+
+## Kysymykset Jarille
+
+1. Kasvot (1), toinen rivi (2) vai puhekupla (3)? Suositus on 1.
+2. Jos Kasvot: saako ihmisen viimeinen viesti silti näkyä toisena rivinä
+   vain silloin, kun on uusia viestejä (suunnan 2 paras osa), vai riittääkö
+   luku?
+3. Näytetäänkö ontot kasvot (jaettu, kukaan ei paikalla), vai riittääkö,
+   että jaettu keskustelu näkyy vasta, kun joku on paikalla, kutsu odottaa
+   tai viestejä on tullut? Ilman niitä palkki on rauhallisempi, mutta
+   jaettua keskustelua ei erota yksityisestä.
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Paikalla = vihreä piste (`--ah-ok`)** kaikissa suunnissa. Vaihtoehto:
+  kierros C:n sininen (`--ah-glyph-1`). Syy: sama piste on jo ihmisten
+  sirussa kentän yllä, ja kasvoissa ja toisella rivillä piste on merkin
+  ulkopuolella, joten se ei sekoitu valmiin merkin vihreään. Puhekuplassa
+  se sekoittuu (hinta-sarake).
+- **Kasvojen värit ovat paletin sininen, violetti, luumu ja liuskekivi**
+  (`--ah-glyph-1`, `-2`, `-5`, `-6`) nimen mukaan. Syy: korostusväri on
+  agentin, vihreä on läsnäolo ja oranssi on liian lähellä sinun vuorosi
+  keltaista. Kaksi ihmistä voi saada saman värin; nimikirjain erottaa.
+- **Uusien viestien luku on neutraalin tumma**, kuten kierroksissa 1 ja C:
+  viesti on uutinen sinulle, ei paikalla oleva ihminen.
+- **Kirjoittava korvaa paikalla olevan saman ihmisen kohdalla** (kasvossa
+  … ja vihreä piste).
+- **Kutsu näkyy vain omistajalle** (kuten kierros C), ja suunnassa 1 se
+  näkyy myös silloin, kun joku muu on paikalla: kasvoille on tilaa.
+- **Suunnan 1 kapeassa palkissa ei näytetä ”jaettu, kukaan ei paikalla”
+  -tilaa** (suunta 2 näyttää siitä himmeän viivan, suunta 3 ontto hännän).
+  Syy: 40 px solun kulmaan mahtuu yksi kasvo, ja tieto on rivin kuvauksessa.
+- **Työtilarivin ihmismerkki on sama kaikissa suunnissa** (vihreä piste).
+  Syy: kierroksen akseli on keskustelurivi.
+
+## Seuraava kierros
+
+Ehdotus: **kun suunta on valittu, yhdistä se A:n kiertolaisiin ja D:n
+kehiin yhdeksi riviksi**, ja tee palkista ilta, jossa on yhtä aikaa
+paljon workereita, prosesseja, sinun vuorosi ja ihmisiä. Jos valitset
+Kasvot, seuraava kierros ratkaisee rivin lopun järjestyksen ja tilan
+(työtilan nimi, kasvot, luku, aika, herätys) Hiljaisissa ja kapean
+palkin kasvon paikan suhteessa workerien kehiin. Rinnakkaiset kierrokset
+E (prosessit) ja F (odottamisen tila) eivät riipu tästä, koska C2 ei
+käytä merkkiä (suunnat 1 ja 2).
+
 # Kierros E: prosessit merkissä, uudelleen (10.12.)
 
 ## Lyhyesti Jarille

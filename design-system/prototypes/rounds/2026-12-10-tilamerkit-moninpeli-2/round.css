@@ -1,0 +1,221 @@
+/* Review chrome: the page scrolls normally; no production app shell is
+   mounted, so production's html/body lock does not apply. */
+html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); height: auto; overflow: visible; }
+.ra-review { padding-bottom: 96px; font: 13px/1.45 var(--ah-font, system-ui); }
+.ra-bar {
+  position: sticky; top: 0; z-index: 50; display: grid; gap: 6px;
+  padding: 8px 16px 10px; background: var(--ah-surface); border-bottom: 1px solid var(--ah-line);
+}
+.ra-title { font-weight: 600; font-size: 15px; }
+.ra-intro { margin: 0; max-width: 1080px; }
+.ra-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.ra-bar label { white-space: nowrap; }
+.ra-bar select { font: inherit; }
+.ra-events { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ra-event {
+  font: inherit; padding: 2px 10px; cursor: pointer; color: var(--ah-ink); background: var(--ah-surface);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md);
+}
+.ra-event:disabled { opacity: .5; cursor: default; }
+.ra-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-muted); font-size: 12.5px; max-width: 1180px; }
+.ra-lines li[data-current] { color: var(--ah-ink); }
+.ra-lines strong { font-weight: 600; margin-right: 4px; }
+.ra-toast {
+  position: fixed; z-index: 200; left: 50%; bottom: 72px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+.proto-picker-item { white-space: nowrap; }
+@media (max-width: 600px) {
+  .ra-bar { position: static; padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; }
+  .ra-intro { display: none; }
+}
+
+/* ---------- Columns ---------- */
+.rcm-cols { display: flex; flex-wrap: wrap; gap: 20px 24px; padding: 16px; align-items: flex-start; }
+.rcm-fig { margin: 0; display: grid; gap: 6px; flex: none; }
+.rcm-fig figcaption { font: 600 13px/1.3 var(--ah-font); color: var(--ah-ink-2); }
+.rcm-fig-wide { width: var(--ah-rail-width); }
+.rcm-fig-narrow { width: 64px; }
+.rcm-fig-narrow figcaption { font-size: 11px; }
+.rcm-fig-phone { width: 390px; }
+.rc2-fig-legend { width: 420px; }
+.rc2-fig-legend .rc2-legend { margin: 0; }
+.rcm-fig > .rcm-rail, .rcm-phone .rcm-rail { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.rcm-rail .ah-rail-content { min-width: 0; max-width: 100%; }
+.rcm-rail { position: relative; height: auto; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); overflow: hidden; }
+.rcm-rail .ah-rail-content { display: block; overflow: visible; height: auto; padding-bottom: 8px; }
+.rcm-narrow .ah-rail-content { display: flex; flex-direction: column; align-items: center; padding: 8px 0; }
+@media (max-width: 600px) {
+  .rcm-cols { padding: 10px; }
+  .rcm-fig-phone, .rcm-fig-wide, .rc2-fig-legend { width: 100%; }
+  /* A phone has no wide or narrow rail: the drawer is the rail. */
+  .rcm-fig-narrow { display: none; }
+  .rcm-fig-phone { order: -1; }
+}
+
+/* ---------- The phone ---------- */
+.rcm-phone { border: 1px solid var(--ah-line); border-radius: 18px; overflow: hidden; background: var(--ah-bg); }
+.rcm-toolbar { display: flex; align-items: center; gap: var(--ah-s2); height: var(--ah-touch); padding-inline: var(--ah-s3); border-bottom: 1px solid var(--ah-line); }
+.rcm-toolbar-title { font-weight: 600; }
+.rcm-toolbar .ah-navigation-open { min-width: 40px; min-height: 40px; justify-content: center; }
+.rcm-toolbar .ah-navigation-open > svg { width: 20px; height: 20px; }
+.rcm-wslist ul { list-style: none; margin: 0; padding: 0; }
+.rcm-phone .rcm-rail { border: 0; border-radius: 0; }
+.rcm-phone-rail .ah-nav-link { min-height: 40px; }
+.rcm-badge { display: inline-flex; align-items: center; gap: 2px; }
+.rcm-badge svg { width: 10px; height: 10px; }
+
+/* ---------- Shared rule: bold = something unread for you ---------- */
+.rcm-slot { pointer-events: none; }
+li[data-rcm-unseen] .ah-nav-label { font-weight: 600; }
+
+/* Present is the people chip's green dot (multiplayer step "Merkki"). */
+.rcm-rail, .rc2-legend { --rc2-here: var(--ah-ok); }
+
+/* ---------- The box the marks are placed in: the mark's own square ---------- */
+.ah-row-mark-hit:has(> .rcm-slot) { position: relative; }
+.rcm-rail { --rcm-x: 6px; }
+.ah-row-mark-hit > .rcm-slot, .rc2-sample-mark > .rcm-slot {
+  position: absolute; left: var(--rcm-x); top: 50%; width: 20px; height: 20px; margin-top: -10px;
+}
+a.ah-now-dot > .rcm-slot { position: absolute; inset: 0; z-index: 1; }
+
+/* ---------- Discs: the chosen Merkki and, in 1 and 3, the people's ---------- */
+.rcm-disc {
+  position: absolute; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%;
+  color: var(--ah-bg); box-shadow: 0 0 0 1.5px var(--ah-rail); font: 700 9px/1 var(--ah-font); box-sizing: border-box;
+}
+.rc2-legend .rcm-disc { box-shadow: 0 0 0 1.5px var(--ah-bg); }
+.rcm-disc svg { width: 9px; height: 9px; stroke-width: 2.4; }
+.rcm-disc[data-fam="turn"] { background: var(--ah-turn); }
+.rcm-corner > .rcm-disc { right: -6px; bottom: -6px; }
+a.ah-now-dot > .rcm-corner > .rcm-disc { right: 0; bottom: 0; width: 16px; height: 16px; }
+a.ah-now-dot .rcm-disc svg { width: 10px; height: 10px; }
+
+
+/* ---------- Shared small parts ---------- */
+.rc2-dots { display: inline-flex; gap: 1.5px; align-items: center; margin-left: 2px; }
+.rc2-dots i { width: 2.5px; height: 2.5px; border-radius: 50%; background: currentColor; animation: rc2-dot 1.2s ease-in-out infinite; }
+.rc2-dots i:nth-child(2) { animation-delay: .2s; }
+.rc2-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes rc2-dot { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
+/* New messages from people: a neutral count, news for you, not a person. */
+.rc2-count {
+  display: inline-grid; place-items: center; min-width: 15px; height: 15px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 8px; background: var(--ah-ink-2); color: var(--ah-bg); font: 700 10px/1 var(--ah-font);
+}
+
+/* ---------- 1 Kasvot: initials at the row's end ---------- */
+.ah-nav-link > .rc2-f { order: 5; flex: none; display: inline-flex; margin-left: auto; }
+li[data-rcm-v="1"][data-rcm-shared] .ah-nav-link > :is(time, .ah-nav-end, .ah-nav-time) { order: 6; }
+.rc2-faces { display: inline-flex; align-items: center; gap: 4px; }
+.rc2-stack { display: inline-flex; align-items: center; }
+.rc2-face {
+  position: relative; display: inline-grid; place-items: center; width: 16px; height: 16px; box-sizing: border-box;
+  border-radius: 50%; background: var(--rc2-hue); color: var(--ah-bg); font: 700 9px/1 var(--ah-font);
+  box-shadow: 0 0 0 1.5px var(--ah-rail);
+}
+.rc2-legend .rc2-face { box-shadow: 0 0 0 1.5px var(--ah-bg); }
+.rc2-stack > .rc2-face + .rc2-face { margin-left: -4px; }
+/* Away: a participant who is not here, hollow and quiet. */
+.rc2-face[data-k="away"] { background: transparent; color: var(--ah-muted); border: 1px solid var(--ah-line-strong, var(--ah-muted)); font-weight: 600; }
+/* Invited, not joined: a dashed outline in their own hue. */
+.rc2-face[data-k="invited"] { background: transparent; color: var(--rc2-hue); border: 1.2px dashed var(--rc2-hue); }
+.rc2-more { background: var(--ah-sunken, var(--ah-line)); color: var(--ah-ink-2); font-size: 8px; }
+/* Present and writing carry the people chip's green dot. */
+.rc2-face:is([data-k="present"], [data-k="writing"])::after {
+  content: ""; position: absolute; right: -2px; bottom: -2px; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--rc2-here); box-shadow: 0 0 0 1.5px var(--ah-rail);
+}
+.rc2-legend .rc2-face::after { box-shadow: 0 0 0 1.5px var(--ah-bg); }
+.rc2-face[data-k="writing"] .rc2-dots { margin: 0; gap: 1px; }
+.rc2-face[data-k="writing"] .rc2-dots i { width: 2px; height: 2px; }
+/* Narrow: one face on the cell's upper left. */
+a.ah-now-dot > .rc2-nf { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.rc2-nfaces > * { position: absolute; left: -4px; top: -4px; }
+.rc2-nfaces .rc2-face { width: 15px; height: 15px; font-size: 9px; }
+
+/* ---------- 2 Toinen rivi: the people's line under the title ---------- */
+li[data-rcm-v="2"][data-rcm-shared] .ah-nav-link {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: 0; row-gap: 1px;
+  align-content: center; padding-block: 5px;
+}
+li[data-rcm-v="2"][data-rcm-shared] .ah-nav-link > .ah-nav-label { grid-row: 1; grid-column: 1; }
+li[data-rcm-v="2"][data-rcm-shared] .ah-nav-link > :not(.ah-nav-label, .rc2-l, .ah-visually-hidden) { grid-row: 1; margin-left: var(--ah-s2); }
+.ah-nav-link > .rc2-l { grid-row: 2; grid-column: 1 / -1; min-width: 0; display: block; }
+.rc2-line { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--ah-muted); font-size: var(--ah-size-meta, 12px); line-height: 1.3; font-weight: 400; }
+.rc2-words { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
+.rc2-line[data-k="writing"], .rc2-line[data-k="present"] { color: var(--ah-ink-2); }
+.rc2-line[data-k="unread"] { color: var(--ah-ink-2); }
+.rc2-line[data-k="unread"] b { font-weight: 600; }
+.rc2-line .rc2-count { margin-left: auto; flex: none; }
+.rc2-glyph { flex: none; width: 6px; height: 6px; border-radius: 50%; box-sizing: border-box; }
+.rc2-glyph[data-k="present"] { background: var(--rc2-here); }
+.rc2-glyph[data-k="unread"] { background: var(--ah-ink-2); }
+.rc2-glyph[data-k="shared"] { border: 1px solid var(--ah-muted); }
+.rc2-glyph[data-k="invited"] { border: 1px dashed var(--ah-muted); width: 7px; height: 7px; }
+/* Narrow: the line becomes a short bar under the mark. */
+a.ah-now-dot > .rc2-nl { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.rc2-nline { position: absolute; left: 12px; right: 12px; bottom: -3px; height: 3px; border-radius: 2px; box-sizing: border-box; }
+.rc2-nline[data-k="shared"] { border: 1px solid var(--ah-muted); height: 3px; }
+.rc2-nline[data-k="invited"] { border: 1px dashed var(--ah-muted); }
+.rc2-nline[data-k="present"] { background: var(--rc2-here); }
+.rc2-nline[data-k="writing"] { background: var(--rc2-here); animation: rc2-pulse 1.2s ease-in-out infinite; }
+.rc2-nline[data-k="unread"] { background: var(--ah-ink-2); }
+@keyframes rc2-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* ---------- 3 Puhekupla: the mark grows a tail ---------- */
+.rc2-tail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* The tail is part of the mark: it takes the mark's state colour. */
+:is(.ah-row-mark-hit, a.ah-now-dot, .rc2-sample-mark) { --rc2-mark: var(--ah-accent); }
+:is(.ah-row-mark-hit, a.ah-now-dot, .rc2-sample-mark):has(.oh-mark:is([data-state="waiting"], [data-state="read"])) { --rc2-mark: var(--ah-turn); }
+:is(.ah-row-mark-hit, a.ah-now-dot, .rc2-sample-mark):has(.oh-mark[data-state="done"]) { --rc2-mark: var(--ah-ok); }
+:is(.ah-row-mark-hit, a.ah-now-dot, .rc2-sample-mark):has(.oh-mark[data-state="error"]) { --rc2-mark: var(--ah-err); }
+:is(.ah-row-mark-hit, a.ah-now-dot, .rc2-sample-mark):has(.oh-mark[data-state="unknown"]) { --rc2-mark: var(--ah-muted); }
+.rc2-tail-fill { fill: var(--ah-rail); }
+.rc2-legend .rc2-tail-fill { fill: var(--ah-bg); }
+.rc2-tail-edge { fill: none; stroke: var(--rc2-mark); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rc2-tail[data-k="invited"] .rc2-tail-edge { stroke-dasharray: 2.2 2.4; stroke-width: 1.6; }
+.rc2-tail[data-k="present"] .rc2-tail-fill { fill: var(--rc2-here); }
+.rc2-tail[data-k="present"] .rc2-tail-edge { stroke: var(--rc2-here); }
+.rc2-tail[data-k="unread"] .rc2-tail-fill { fill: var(--ah-ink-2); }
+.rc2-tail[data-k="unread"] .rc2-tail-edge { stroke: var(--ah-ink-2); }
+.rc2-tail-talk circle { fill: var(--rc2-here); animation: rc2-dot 1.2s ease-in-out infinite; }
+.rc2-tail-talk circle:nth-child(1) { animation-delay: 0s; }
+.rc2-tail-talk circle:nth-child(2) { animation-delay: .2s; }
+.rc2-tail-talk circle:nth-child(3) { animation-delay: .4s; }
+/* In the 40 px cell the tail keeps the row's size, not twice it. */
+a.ah-now-dot .rc2-tail > * { transform: translate(-9px, 9px) scale(.6) translate(9px, -9px); }
+/* The ring's own corner stays under the tail's fill. */
+a.ah-now-dot > .rcm-over { pointer-events: none; }
+
+/* Still frames keep every state apart without motion. */
+@media (prefers-reduced-motion: reduce) {
+  .rc2-dots i, .rc2-tail-talk circle { animation: none; opacity: 1; }
+  .rc2-nline[data-k="writing"] { animation: none; height: 5px; }
+}
+
+/* ---------- Workspace rows ---------- */
+li[data-rcm-ws] a { position: relative; }
+li[data-rcm-ws] .rcm-slot { display: inline-flex; align-items: center; margin-left: 4px; }
+li[data-rcm-ws] .rcm-disc { position: static; box-shadow: none; }
+.rc2-ws-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ah-ok); }
+
+/* ---------- Legend ---------- */
+.rc2-legend { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); font-size: 12px; color: var(--ah-ink-2); }
+.rc2-legend ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.rc2-legend li { display: flex; align-items: center; gap: 10px; min-height: 24px; }
+.rc2-legend-head { font-weight: 600; color: var(--ah-ink); margin: 12px 0 6px; }
+.rc2-legend ul .rc2-legend-head { margin: 0; }
+.rc2-sample { display: inline-flex; align-items: center; gap: 8px; width: 168px; flex: none; color: var(--ah-ink); font-size: 13px; }
+.rc2-sample-mark { position: relative; display: inline-flex; flex: none; width: 20px; height: 20px; margin-left: 4px; }
+.rc2-sample-mark > .rcm-slot { left: 0; }
+.rc2-sample-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.rc2-sample-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc2-sample-title[data-bold] { font-weight: 600; }
+.rc2-sample > .rc2-faces { margin-left: auto; }
+.rc2-sample .rc2-line { max-width: 120px; }
+@media (max-width: 600px) { .rc2-zoom { zoom: 2.3 !important; } }
+.rc2-zoom { zoom: 3; display: grid; gap: 6px; width: 128px; }
+.rc2-zoom .rc2-sample { width: 124px; }
