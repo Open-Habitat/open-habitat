@@ -29,7 +29,6 @@ import { agentResourcesText } from "../text/agentResources";
 import { navigationText } from "../text/navigation";
 import { statusText } from "../text/status";
 import { switcherText } from "../text/switcher";
-import { useExperimentalFeature } from "./accountPreferences";
 import { type CloneJobs, cloneLabel, useCloneView } from "./cloneJobs";
 import {
   type ConversationStore,
@@ -235,7 +234,6 @@ export function WorkspaceRailView({
   const searchText = useText(switcherText);
   const navText = useText(navigationText);
   const adaptive = !phoneLayout && !collapsed;
-  const motionEnabled = useExperimentalFeature("rail-state-motion");
   const cloneView = useCloneView(clones);
   const queued = cloneView.queue.filter((q) => q.state !== "present");
   const server = useServer(pathname);
@@ -277,7 +275,7 @@ export function WorkspaceRailView({
   return (
     <WorkspaceRail
       motion={{
-        enabled: motionEnabled,
+        enabled: true,
         rows: now,
         baseline:
           phase === "authenticated" && source === "confirmed"

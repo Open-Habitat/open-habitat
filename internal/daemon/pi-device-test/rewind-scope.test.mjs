@@ -21,8 +21,6 @@ async function harness({ repository = true, linked = false } = {}) {
   process.env.HOME = root;
   const ws = join(root, 'workspace'), agent = join(root, '.pi', 'agent'), outside = join(root, 'notes');
   await mkdir(ws); await mkdir(agent, { recursive: true }); await mkdir(outside);
-  await mkdir(join(root, '.config', 'open-habitat'), { recursive: true });
-  await writeFile(join(root, '.config', 'open-habitat', 'preferences.json'), JSON.stringify({ experimental: { 'rewind-conversation': true } }));
   const session = join(agent, 'session.jsonl');
   await writeFile(session, '');
   const git = (...args) => execFileSync('git', ['-C', ws, ...args], { env: { PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: '1' } });

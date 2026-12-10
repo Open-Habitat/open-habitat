@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
 
-// Palaa tähän (experimental) through the real gateway and daemon with the
+// Palaa tähän through the real gateway and daemon with the
 // synthetic Pi standing in for the daemon's rewind extension (scenario
 // pi-rewind, test/browser-host/rewind.go). The extension's own file copies
 // and restores run against the pinned Pi in the daemon's native test.
@@ -32,19 +32,6 @@ for (const width of [1440, 390]) {
         .getByRole("link")
         .and(page.locator('a[href*="code=42"]'))
         .click();
-      const session = await (await page.request.get("/auth/session")).json();
-      expect(
-        (
-          await page.request.put("/api/v1/account/preferences", {
-            headers: {
-              Origin: new URL(page.url()).origin,
-              "X-Agent-Host-CSRF": session.csrf,
-            },
-            data: { experimental: { "rewind-conversation": true } },
-          })
-        ).ok(),
-      ).toBe(true);
-      await page.reload();
       if (width === 390) await page.getByTestId("navigation-open").click();
       await page
         .getByRole("navigation")

@@ -391,7 +391,7 @@ func (c *ConversationController) listSchedules(workspace string, runs int) (map[
 
 // nextScheduleWake is when the timers must next look at schedules: the
 // earliest due run (with its spread), or soon while a run's outcome is
-// still open. Zero when nothing is scheduled or the feature is off.
+// still open. Zero when nothing is scheduled or the site has turned scheduled runs off.
 func (c *ConversationController) nextScheduleWake(now time.Time) time.Time {
 	due, settle := c.nextScheduleTimes(now)
 	if due.IsZero() || !settle.IsZero() && settle.Before(due) {

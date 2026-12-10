@@ -152,7 +152,7 @@ function Feature() {
   return createElement(
     "output",
     { "data-testid": "feature" },
-    String(useExperimentalFeature("rewind-conversation")),
+    String(useExperimentalFeature("multiplayer")),
   );
 }
 const feature = (identity: string, csrf: string) =>
@@ -166,24 +166,24 @@ it("switches an experimental feature only on the daemon's confirmation, one chan
     .fn()
     .mockResolvedValueOnce(reply("wid_feature", "codemirror6"))
     .mockResolvedValueOnce(
-      reply("wid_feature", "codemirror6", { "rewind-conversation": true }),
+      reply("wid_feature", "codemirror6", { multiplayer: true }),
     );
   vi.stubGlobal("fetch", fetch);
   render(feature("wid_feature", "f"));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
   expect(screen.getByTestId("feature").textContent).toBe("false");
   await act(() =>
-    setExperimentalFeature("wid_feature", "rewind-conversation", true, "f"),
+    setExperimentalFeature("wid_feature", "multiplayer", true, "f"),
   );
   expect(screen.getByTestId("feature").textContent).toBe("true");
   expect(fetch.mock.calls[1][1]).toMatchObject({
     method: "PUT",
     headers: { "X-Agent-Host-CSRF": "f" },
-    body: JSON.stringify({ experimental: { "rewind-conversation": true } }),
+    body: JSON.stringify({ experimental: { multiplayer: true } }),
   });
   fetch.mockRejectedValueOnce(new Error("lost reply"));
   await act(() =>
-    setExperimentalFeature("wid_feature", "rewind-conversation", false, "f"),
+    setExperimentalFeature("wid_feature", "multiplayer", false, "f"),
   );
   expect(screen.getByTestId("feature").textContent).toBe("true");
 });
@@ -211,11 +211,7 @@ it("observes native changes while visible, pauses hidden reads, and disposes the
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   const fetch = vi.fn(() =>
     Promise.resolve(
-      reply(
-        "wid_poll",
-        "codemirror6",
-        enabled ? { "rewind-conversation": true } : {},
-      ),
+      reply("wid_poll", "codemirror6", enabled ? { multiplayer: true } : {}),
     ),
   );
   vi.stubGlobal("fetch", fetch);

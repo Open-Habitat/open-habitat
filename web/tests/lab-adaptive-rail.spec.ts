@@ -300,7 +300,6 @@ test.describe("phone drawer", () => {
       rail(page).getByRole("link").and(rail(page).getByTestId(id));
     const button = (id: string) =>
       rail(page).getByRole("button").and(rail(page).getByTestId(id));
-    await expect(link("rail-schedules")).toHaveCount(0);
     await expectOwnTooltip(page, link("server-home"));
     await expectOwnTooltip(page, link("home-link"));
     await expectOwnTooltip(page, link("rail-shares"));
@@ -323,23 +322,6 @@ test.describe("phone drawer", () => {
     await expectOwnTooltip(page, expand);
     await expand.click();
 
-    const session = await (await page.request.get("/auth/session")).json();
-    for (const experimental of [
-      { "scheduled-runs": true },
-      { "workspace-header-c2a": false },
-    ]) {
-      const reply = await page.request.put("/api/v1/account/preferences", {
-        headers: {
-          Origin: new URL(page.url()).origin,
-          "X-Agent-Host-CSRF": session.csrf,
-        },
-        data: { experimental },
-      });
-      expect(reply.ok(), `${reply.status()}: ${await reply.text()}`).toBe(true);
-    }
-    await page.reload();
-    await expect(rail(page)).toHaveAttribute("data-ready", "");
-    await expect(rail(page)).toHaveAttribute("data-step", "0");
     await expectOwnTooltip(page, link("rail-schedules"));
     await expectOwnTooltip(page, link("rail-resources"));
 

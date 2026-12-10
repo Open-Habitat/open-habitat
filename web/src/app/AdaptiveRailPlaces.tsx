@@ -5,7 +5,6 @@ import { formatNumber, useText } from "../i18n";
 import { schedulesText } from "../text/schedules";
 import { serverBrowserText } from "../text/serverBrowser";
 import { sharesText } from "../text/shares";
-import { useExperimentalFeature } from "./accountPreferences";
 import { useServerBrowserRail } from "./ServerBrowser";
 import { useSchedulesCount } from "./schedules";
 
@@ -30,7 +29,7 @@ export function AdaptiveRailPlaces({
   csrf?: string;
   titleOf?: (agentId: string) => string | undefined;
   sharesCurrent: boolean;
-  /** Ajastukset is the open place (scheduled-agent-runs, experimental). */
+  /** Ajastukset is the open place. */
   schedulesCurrent?: boolean;
   onNavigate?: (href: string) => void;
   children: (places: readonly RailPlace[] | undefined) => ReactNode;
@@ -38,8 +37,7 @@ export function AdaptiveRailPlaces({
   const shares = useText(sharesText);
   const browserTxt = useText(serverBrowserText);
   const scheduleWords = useText(schedulesText);
-  const schedulesOn = useExperimentalFeature("scheduled-runs");
-  const schedules = useSchedulesCount(on && schedulesOn);
+  const schedules = useSchedulesCount(on);
   const browser = useServerBrowserRail({ identity, csrf, titleOf });
   // Keep the same child tree through layout changes: an extra wrapper on
   // desktop would remount the rail and lose focus on its collapse button.
@@ -54,17 +52,16 @@ export function AdaptiveRailPlaces({
       current: sharesCurrent,
     },
   ];
-  if (schedulesOn)
-    places.push({
-      id: "schedules",
-      testId: "rail-schedules",
-      label: scheduleWords.place,
-      href: "/schedules",
-      onNavigate,
-      current: schedulesCurrent,
-      count: schedules ? formatNumber(schedules) : undefined,
-      said: schedules ? scheduleWords.placeSaid(schedules) : undefined,
-    });
+  places.push({
+    id: "schedules",
+    testId: "rail-schedules",
+    label: scheduleWords.place,
+    href: "/schedules",
+    onNavigate,
+    current: schedulesCurrent,
+    count: schedules ? formatNumber(schedules) : undefined,
+    said: schedules ? scheduleWords.placeSaid(schedules) : undefined,
+  });
   if (browser && browser.summary.kind !== "off") {
     const words = browserRailWords(
       browserTxt,

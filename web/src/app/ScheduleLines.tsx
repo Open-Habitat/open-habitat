@@ -10,7 +10,7 @@ import { ControlButton } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
 import { useText } from "../i18n";
 import { schedulesText } from "../text/schedules";
-import { useExperimentalFeature, useSession } from "./accountPreferences";
+import { useSession } from "./accountPreferences";
 import { usePlaceNavigation } from "./placeNavigation";
 import { type ScheduleAction, scheduleAction, useSchedules } from "./schedules";
 import { cadenceInline, fullTime, ms, shortDay } from "./scheduleWords";
@@ -65,8 +65,7 @@ export function ScheduledRunLine({ fact }: { fact: ScheduledRunFact }) {
   const t = useText(schedulesText);
   const navigate = useNavigate();
   const openPlace = usePlaceNavigation();
-  const on = useExperimentalFeature("scheduled-runs");
-  const state = useSchedules(on);
+  const state = useSchedules(true);
   const exists =
     state.kind !== "ready" ||
     state.list.schedules.some((s) => s.id === fact.schedule_id);
@@ -137,8 +136,7 @@ export function ScheduleChangeLine({ fact }: { fact: ScheduleChangeFact }) {
   const t = useText(schedulesText);
   const openPlace = usePlaceNavigation();
   const { csrf } = useSession();
-  const on = useExperimentalFeature("scheduled-runs");
-  const state = useSchedules(on);
+  const state = useSchedules(true);
   const nameOf = useContext(WorkspaceNames);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);

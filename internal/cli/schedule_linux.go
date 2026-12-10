@@ -368,7 +368,6 @@ func scheduleError(code string) error {
 	messages := map[string]string{
 		"schedule_limit_reached":   "the person already has as many active schedules as the administrator allows (20 unless set otherwise); nothing was changed; pause or delete one they no longer need, or tell the person",
 		"site_disabled":            "the administrator has turned scheduled runs off on this Open Habitat; nothing was scheduled; tell the person",
-		"feature_disabled":         "scheduled runs are an experimental feature the person has not turned on (Settings › Kokeelliset ominaisuudet › Ajastetut ajot); nothing was scheduled; ask them to turn it on",
 		"idempotency_conflict":     "this --idempotency-key already names a different schedule; use a new key for a new schedule",
 		"schedule_not_found":       "no schedule with this id; inspect schedule list",
 		"workspace_not_found":      "no usable workspace with this id; inspect workspace list",

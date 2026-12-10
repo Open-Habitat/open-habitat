@@ -30,8 +30,6 @@ const fi = {
   disabled: {
     site_disabled:
       "Ylläpitäjä on poistanut ajastetut ajot käytöstä tällä palvelimella. Ajastukset ovat tallessa, mutta ajoja ei tehdä.",
-    feature_disabled:
-      "Ajastetut ajot ovat pois päältä Kokeellisissa ominaisuuksissa. Ajastukset ovat tallessa, mutta ajoja ei tehdä.",
   },
   loading: "Luetaan ajastuksia…",
   loadFailed: "Ajastuksia ei voitu lukea.",
@@ -184,7 +182,6 @@ const fi = {
     schedule_limit_reached:
       "Käytössä on jo enimmäismäärä ajastuksia. Keskeytä tai poista jokin ensin.",
     run_in_progress: "Edellinen ajo on vielä käynnissä.",
-    feature_disabled: "Ajastetut ajot ovat pois päältä.",
     site_disabled: "Ylläpitäjä on poistanut ajastetut ajot käytöstä.",
     other: "Toiminto ei onnistunut. Lue tilanne uudelleen.",
   },
@@ -231,8 +228,6 @@ export const schedulesText = catalog(
     disabled: {
       site_disabled:
         "The administrator has turned scheduled runs off on this server. Your schedules are kept, but no run starts.",
-      feature_disabled:
-        "Scheduled runs are off in Experimental features. Your schedules are kept, but no run starts.",
     },
     loading: "Reading schedules…",
     loadFailed: "Schedules could not be read.",
@@ -372,7 +367,6 @@ export const schedulesText = catalog(
       schedule_limit_reached:
         "The maximum number of schedules is already active. Pause or delete one first.",
       run_in_progress: "The previous run is still going.",
-      feature_disabled: "Scheduled runs are off.",
       site_disabled: "The administrator has turned scheduled runs off.",
       other: "That did not work. Read the situation again.",
     },

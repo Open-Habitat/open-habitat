@@ -39,7 +39,6 @@ func TestScheduleChangesUseNativeHistoryWithoutToolOutput(t *testing.T) {
 	}
 	c, stop := h.daemon()
 	defer stop()
-	h.scheduledRunsOn(true)
 	id := h.create(c)
 	h.converse(c, id, "Set up recurring work", heldA)
 	cur := h.current(c, id)

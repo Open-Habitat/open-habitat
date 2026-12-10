@@ -94,7 +94,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 		t.Fatal("rejection wrote", err)
 	}
 	for _, on := range []bool{true, true, false} {
-		body, _ := json.Marshal(map[string]any{"id": "rewind-conversation", "enabled": on})
+		body, _ := json.Marshal(map[string]any{"id": "multiplayer", "enabled": on})
 		data = call("PUT", AgentExperimentalPath, string(body), 200)
 		if json.Unmarshal(data, &reply) != nil {
 			t.Fatal(string(data))
@@ -104,7 +104,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 			if f.ID == "retired-feature" || f.ID == "shares-page" || f.ID == "explain-mode" {
 				t.Fatal("stale choice offered")
 			}
-			if f.ID == "rewind-conversation" {
+			if f.ID == "multiplayer" {
 				found = true
 				if f.Enabled != on {
 					t.Fatal("wrong confirmation")
@@ -115,7 +115,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 			t.Fatal("missing feature")
 		}
 		stored, err = readPreferences(home)
-		if err != nil || stored.Experimental["rewind-conversation"] != on || !stored.Experimental["shares-page"] || !stored.Experimental["retired-feature"] || stored.Engine != "vscode" || stored.Language != "en-GB" {
+		if err != nil || stored.Experimental["multiplayer"] != on || !stored.Experimental["shares-page"] || !stored.Experimental["retired-feature"] || stored.Engine != "vscode" || stored.Language != "en-GB" {
 			t.Fatalf("lost preference: %+v %v", stored, err)
 		}
 		// The browser reads the very same preference, not an agent-only store.
@@ -129,7 +129,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 		var browser struct {
 			Experimental map[string]bool `json:"experimental"`
 		}
-		if json.Unmarshal(w.Body.Bytes(), &browser) != nil || browser.Experimental["rewind-conversation"] != on {
+		if json.Unmarshal(w.Body.Bytes(), &browser) != nil || browser.Experimental["multiplayer"] != on {
 			t.Fatal(w.Body.String())
 		}
 	}
@@ -147,7 +147,7 @@ func TestAgentExperimentalPreferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	call("GET", AgentExperimentalPath, "", 503)
-	call("PUT", AgentExperimentalPath, `{"id":"rewind-conversation","enabled":true}`, 503)
+	call("PUT", AgentExperimentalPath, `{"id":"multiplayer","enabled":true}`, 503)
 }
 
 // Settings › Vaaralliset toiminnot is the person's to allow in the browser:

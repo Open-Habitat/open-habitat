@@ -141,27 +141,9 @@ func TestRewindQueryGrammar(t *testing.T) {
 	}
 }
 
-func TestTurnSnapshotRecorderFollowsTheRewindSwitch(t *testing.T) {
-	home := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(home, ".config", "open-habitat"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if args := turnSnapshotArgs(home, "/x"); args != nil {
-		t.Fatalf("recorder without preferences: %v", args)
-	}
-	write := func(on bool) {
-		b, _ := json.Marshal(map[string]any{"engine": "codemirror6", "experimental": map[string]bool{RewindFeature: on}})
-		if err := os.WriteFile(filepath.Join(home, ".config", "open-habitat", "preferences.json"), b, 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write(false)
-	if args := turnSnapshotArgs(home, "/x"); args != nil {
-		t.Fatalf("recorder with the switch off: %v", args)
-	}
-	write(true)
-	if args := turnSnapshotArgs(home, "/x"); len(args) != 2 || args[1] != "/x/turn-snapshots/extensions/snapshots.ts" {
-		t.Fatalf("recorder with the switch on: %v", args)
+func TestTurnSnapshotRecorderIsAlwaysLoaded(t *testing.T) {
+	if args := turnSnapshotArgs("/x"); len(args) != 2 || args[1] != "/x/turn-snapshots/extensions/snapshots.ts" {
+		t.Fatalf("recorder: %v", args)
 	}
 }
 

@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { FileLinkContext } from "../components/fileRefs";
 import { TurnChanges, TurnChangesUnread } from "../components/TurnChanges";
-import { useExperimentalFeature } from "./accountPreferences";
 import { fullTextBlock, type HistoryEntry } from "./history";
 import {
   readTurnChanges,
@@ -220,7 +219,7 @@ async function readSnapshot(
 /**
  * Muutokset for one finished turn. Its source is the turn's own tool calls in native
  * history, read through the history block reads the conversation already
- * uses; nothing is stored. With Palaa tähän on, the run's turn snapshots
+ * uses; nothing is stored. The run's turn snapshots
  * (read by the daemon from the recorder's store) decide which files changed,
  * so a script's or a formatter's changes are listed too.
  */
@@ -242,7 +241,6 @@ export function TurnChangesSource({
 }) {
   const root = useContext(TurnChangesRoot);
   const links = useContext(FileLinkContext);
-  const snapshots = useExperimentalFeature("rewind-conversation");
   const calls: Call[] = entries.flatMap((entry) =>
     (entry.blocks ?? []).flatMap((block, index) => {
       if (
@@ -278,7 +276,6 @@ export function TurnChangesSource({
   // The reads depend only on which calls and results there are, and on
   // whether snapshots are asked for, until the turn's last entry.
   const asked =
-    snapshots &&
     !!userKey &&
     entries.some((e) => e.blocks?.some((b) => b.type === "toolCall"));
   const key = calls

@@ -71,7 +71,7 @@ export type Schedule = Cadence & {
 export type ScheduleList = {
   schedules: Schedule[];
   enabled: boolean;
-  disabled_reason?: "site_disabled" | "feature_disabled";
+  disabled_reason?: "site_disabled";
   limits: { active: number; max_active: number };
 };
 type Reply = ScheduleList & { schema_version: 1 };

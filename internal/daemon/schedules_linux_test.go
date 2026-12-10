@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -74,18 +75,6 @@ func TestScheduleCadenceNext(t *testing.T) {
 	}
 }
 
-func (h *heldHarness) scheduledRunsOn(on bool) {
-	h.t.Helper()
-	dir := filepath.Join(h.root, ".config", "open-habitat")
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		h.t.Fatal(err)
-	}
-	b, _ := json.Marshal(map[string]any{"engine": "codemirror6", "experimental": map[string]bool{ScheduledRunsFeature: on}})
-	if err := os.WriteFile(filepath.Join(dir, "preferences.json"), b, 0600); err != nil {
-		h.t.Fatal(err)
-	}
-}
-
 func (h *heldHarness) agentSchedule(c *ConversationController, method, path, query, body string) (int, map[string]any) {
 	h.t.Helper()
 	target := "http://unix" + AgentSchedulesPath + path
@@ -126,8 +115,8 @@ func scheduleBodyJSON(name string, extra map[string]any) string {
 }
 
 // An agent creates a schedule from its own conversation; a repeat with the
-// same key is the same schedule; the person's switch, the site's switch and
-// the maximum refuse; any of the person's agents and the person's terminal
+// same key is the same schedule; the site's switch and the
+// maximum refuse; any of the person's agents and the person's terminal
 // may change and delete it, and each change records its conversation.
 func TestScheduleAgentCommandsGateAndLimits(t *testing.T) {
 	h := newHeldHarness(t)
@@ -138,10 +127,6 @@ func TestScheduleAgentCommandsGateAndLimits(t *testing.T) {
 	h.converse(c, id, "Tarkista README joka maanantai", heldA)
 	cur := h.current(c, id)
 
-	if code, out := h.agentSchedule(c, "POST", "", cur, scheduleBodyJSON("README-tarkistus", nil)); code != 409 || errCode(out) != "feature_disabled" {
-		t.Fatalf("switch off: %d %v", code, out)
-	}
-	h.scheduledRunsOn(true)
 	for _, bad := range []string{
 		scheduleBodyJSON(`quo"te`, nil),
 		scheduleBodyJSON("x", map[string]any{"every": "hourly"}),
@@ -278,7 +263,6 @@ func TestScheduleFiringMissedRunsAndFailures(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()
 	defer stop()
-	h.scheduledRunsOn(true)
 	id := h.create(c)
 	h.converse(c, id, "Joka päivä", heldA)
 	cur := h.current(c, id)
@@ -412,7 +396,6 @@ func TestScheduleRunStartsConversation(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()
 	defer stop()
-	h.scheduledRunsOn(true)
 	id := h.create(c)
 	h.converse(c, id, "Tee viikkokooste", heldA)
 	cur := h.current(c, id)
@@ -503,7 +486,6 @@ func TestScheduleInheritsWorkspaceModelAtLaunch(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()
 	defer stop()
-	h.scheduledRunsOn(true)
 	origin := h.create(c)
 	h.converse(c, origin, "Check the workspace", heldA)
 	code, out := h.agentSchedule(c, "POST", "", h.current(c, origin), scheduleBodyJSON("Check", nil))
@@ -541,7 +523,8 @@ func TestScheduleReservationsAndTheSwitch(t *testing.T) {
 	h := newHeldHarness(t)
 	c, stop := h.daemon()
 	defer stop()
-	h.scheduledRunsOn(true)
+	var siteOff atomic.Bool
+	c.site = func() (siteFacts, error) { return siteFacts{ScheduledRunsOff: siteOff.Load()}, nil }
 	id := h.create(c)
 	h.converse(c, id, "Joka päivä", heldA)
 	hel := mustLoc(t, "Europe/Helsinki")
@@ -592,9 +575,9 @@ func TestScheduleReservationsAndTheSwitch(t *testing.T) {
 	if r := h.storedSchedules()[0].Runs; r[len(r)-1].AgentID == "" || r[len(r)-1].State != "running" {
 		t.Fatalf("start not recorded: %+v", r[len(r)-1])
 	}
-	// Off: no run is due, but the daemon keeps looking each minute.
-	h.scheduledRunsOn(false)
+	// Off for the site: no run is due, but the daemon keeps looking each minute.
+	siteOff.Store(true)
 	if next, timer := c.nextWakes(); next.IsZero() || !timer.IsZero() {
-		t.Fatalf("switch off: next %v, user timer %v", next, timer)
+		t.Fatalf("site switch off: next %v, user timer %v", next, timer)
 	}
 }

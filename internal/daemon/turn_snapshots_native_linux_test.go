@@ -123,19 +123,15 @@ func TestTurnSnapshotsThroughPinnedPi(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, ".pi", "agent", "models.json"), data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, ".config", "open-habitat", "preferences.json"), []byte(`{"engine":"codemirror6","experimental":{"rewind-conversation":true}}`), 0600); err != nil {
-		t.Fatal(err)
-	}
-	// The extensions as the daemon installs them, recorder included while the
-	// switch is on.
+	// The extensions as the daemon installs them, recorder included.
 	install := t.TempDir()
 	ext, err := installRewindExtension(install)
 	if err != nil {
 		t.Fatal(err)
 	}
-	recorder := turnSnapshotArgs(home, install)
+	recorder := turnSnapshotArgs(install)
 	if len(recorder) != 2 {
-		t.Fatalf("recorder not loaded with the switch on: %v", recorder)
+		t.Fatalf("recorder not loaded: %v", recorder)
 	}
 	id, _ := uuid()
 	owner, err := acquirePiOwnership(home, id)

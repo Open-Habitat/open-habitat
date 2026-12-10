@@ -28,8 +28,8 @@ export interface SearchJump {
   /** A reply's quote leads to its original (reply-to-message): no band
    * unless the original cannot be found, and the outline is brief. */
   kind?: "reply";
-  /** An agent message between the person's conversations, by its id
-   * (agent-agent-messages): the view finds its entry once it is loaded. */
+  /** An agent message between the person's conversations, by its id:
+   * the view finds its entry once it is loaded. */
   messageId?: string;
 }
 
@@ -57,7 +57,7 @@ export function jumpToReply(agentId: string, entryKey: string) {
   });
 }
 /** Shows an agent message by its id: a quote's original, or the message a
- * link from the other conversation opened (agent-agent-messages). */
+ * link from the other conversation opened. */
 export function jumpToMessage(agentId: string, messageId: string) {
   setSearchJump({
     agentId,

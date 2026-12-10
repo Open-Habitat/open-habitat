@@ -117,10 +117,6 @@ func TestRewindThroughPinnedPi(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, ".pi", "agent", "models.json"), data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	// Without the person's switch nothing is copied (the first turn).
-	if err := os.WriteFile(filepath.Join(home, ".config", "open-habitat", "preferences.json"), []byte(`{"engine":"codemirror6","experimental":{}}`), 0600); err != nil {
-		t.Fatal(err)
-	}
 	id, _ := uuid()
 	owner, err := acquirePiOwnership(home, id)
 	if err != nil {
@@ -170,9 +166,6 @@ func TestRewindThroughPinnedPi(t *testing.T) {
 		return string(b)
 	}
 	turn("Tee nolla: ei tiedostoja")
-	if err := os.WriteFile(filepath.Join(home, ".config", "open-habitat", "preferences.json"), []byte(`{"engine":"codemirror6","experimental":{"rewind-conversation":true}}`), 0600); err != nil {
-		t.Fatal(err)
-	}
 	turn("Tee ensimmäinen versio")
 	turn("Tee toinen versio")
 	if read("notes.txt") != "two\nlines\n" || read("extra.txt") != "new\n" {
@@ -225,10 +218,9 @@ func TestRewindThroughPinnedPi(t *testing.T) {
 		return w
 	}
 
-	// A message before the switch was turned on has no checkpoint: the
-	// conversation can go back, the files cannot.
-	if w := get("entry=" + keys[0]); w.Code != 200 || !strings.Contains(w.Body.String(), `"checkpoint":false`) {
-		t.Fatalf("preview without checkpoint: %d %s", w.Code, w.Body.String())
+	// Every message has a checkpoint, the first turn too.
+	if w := get("entry=" + keys[0]); w.Code != 200 || !strings.Contains(w.Body.String(), `"checkpoint":true`) {
+		t.Fatalf("preview of the first message: %d %s", w.Code, w.Body.String())
 	}
 	w := get("entry=" + second)
 	var preview rewindPreview

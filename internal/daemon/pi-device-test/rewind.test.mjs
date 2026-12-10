@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, readdir, rm, symlink, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { History, captureAll, captureFile, isCheckpoint, restoreVersions, rewindEnabled, toolInputPaths, toolPath, trackingPath, CHECKPOINT } from '../rewind-extension.mjs';
+import { History, captureAll, captureFile, isCheckpoint, restoreVersions, toolInputPaths, toolPath, trackingPath, CHECKPOINT } from '../rewind-extension.mjs';
 
 test('the files an edit or write names, as better-pi-rewind reads them', () => {
   assert.deepEqual(toolInputPaths('write', { path: 'a.txt', content: 'x' }), ['a.txt']);
@@ -68,18 +68,6 @@ test('copies are named by content, a restore replaces, removes and recreates fil
     await assert.rejects(captureFile(join(cwd, 'a.txt'), dir, 'store'), /regular file/);
     await assert.rejects(captureFile(join(cwd, 'x'), dir, '../escape'), /invalid store/);
   } finally { await rm(root, { recursive: true, force: true }); }
-});
-
-test('nothing is copied unless the person turned the feature on', async () => {
-  const home = await mkdtemp(join(tmpdir(), 'oh-rewind-home-'));
-  try {
-    assert.equal(rewindEnabled(home), false);
-    await mkdir(join(home, '.config', 'open-habitat'), { recursive: true });
-    await writeFile(join(home, '.config', 'open-habitat', 'preferences.json'), '{"experimental":{"rewind-conversation":true}}');
-    assert.equal(rewindEnabled(home), true);
-    await writeFile(join(home, '.config', 'open-habitat', 'preferences.json'), '{broken');
-    assert.equal(rewindEnabled(home), false);
-  } finally { await rm(home, { recursive: true, force: true }); }
 });
 
 test('a tool path resolves as Pi resolves it: ~, a leading @ and file:// are what the tool wrote', () => {

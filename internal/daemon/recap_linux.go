@@ -80,7 +80,7 @@ func (c *ConversationController) piArgs() ([]string, error) {
 				return nil, err
 			}
 			args = append(args, "--extension", c.recapPath, "--extension", companion, "--extension", rewind, "--extension", permission, "--extension", order, "--skill", skill, "--skill", ui)
-			args = append(args, turnSnapshotArgs(c.home, filepath.Dir(c.recapPath))...)
+			args = append(args, turnSnapshotArgs(filepath.Dir(c.recapPath))...)
 			if browser, ok := c.browser.installSkill(filepath.Dir(c.recapPath)); ok {
 				args = append(args, "--skill", browser)
 			}
@@ -126,7 +126,7 @@ func (c *ConversationController) piArgs() ([]string, error) {
 		return nil, err
 	}
 	args = append(args, "--extension", path, "--extension", companion, "--extension", rewind, "--extension", permission, "--extension", order, "--skill", skill, "--skill", ui)
-	args = append(args, turnSnapshotArgs(c.home, dir)...)
+	args = append(args, turnSnapshotArgs(dir)...)
 	if browser, ok := c.browser.installSkill(dir); ok {
 		args = append(args, "--skill", browser)
 	}

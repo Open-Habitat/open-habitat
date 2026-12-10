@@ -26,16 +26,13 @@ const schedule = {
   model: "openai-codex/schedule-fixture",
 };
 
-async function signIn(page: Page, on = true) {
+async function signIn(page: Page) {
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto(`${hostOrigin}/workspaces`);
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   const session = await (await page.request.get("/auth/session")).json();
-  for (const data of [
-    { language: "fi" },
-    { experimental: { "scheduled-runs": on } },
-  ]) {
+  for (const data of [{ language: "fi" }]) {
     expect(
       (
         await page.request.put("/api/v1/account/preferences", {
@@ -237,31 +234,4 @@ test("@scheduled-runs the conversation that made a schedule shows Habitat's line
     "data-schedule",
     id,
   );
-});
-
-test("@scheduled-runs with the switch off there is no place and the agent is refused", async ({
-  page,
-}) => {
-  await signIn(page, false);
-  await expect(page.getByTestId("rail-schedules")).toHaveCount(0);
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-ordinary-dir")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
-  const id = new URL(page.url()).searchParams.get("conversation") ?? "";
-  // Once the conversation's Pi runs, the daemon refuses the agent.
-  await expect
-    .poll(
-      async () =>
-        (
-          await page.request.post(
-            `/fixture/schedule?id=${encodeURIComponent(id)}`,
-            { data: schedule },
-          )
-        ).text(),
-      { timeout: 15000 },
-    )
-    .toContain("feature_disabled");
 });

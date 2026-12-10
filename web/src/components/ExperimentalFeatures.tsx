@@ -45,12 +45,8 @@ export function experimentalFeatureCards(): readonly ExperimentalFeature[] {
 function Picture({ id, on }: { id: string; on: boolean }) {
   let body: ReactNode;
   if (
-    id === "rewind-conversation" ||
     id === "multiplayer" ||
-    id === "rail-state-motion" ||
     id === "workspace-header-c2a" ||
-    id === "agent-agent-messages" ||
-    id === "scheduled-runs" ||
     id === "iprally-connect"
   )
     body = (

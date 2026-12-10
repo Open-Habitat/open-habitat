@@ -2,8 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 
-// Agent messages between the person's conversations (agent-agent-messages,
-// experimental) through the real gateway and daemon. The synthetic history
+// Agent messages between the person's conversations through the real gateway and daemon. The synthetic history
 // is two conversations of the same person that exchanged six messages
 // (test/browser-host/agent_messages_history.go): each side holds what it
 // received as the daemon's <agent-message> block and what it sent as the
@@ -20,18 +19,6 @@ test.use({
 const report = "pi:11111111-1111-4111-8111-111111111111";
 const charts = "pi:44444444-4444-4444-8444-444444444444";
 const m = (n: number) => `5c1e8f20-7b3a-4d9e-a6f2-00000000000${n}`;
-
-async function prefer(page: Page, on: boolean) {
-  const s = await (await page.request.get("/auth/session")).json();
-  const put = await page.request.put("/api/v1/account/preferences", {
-    headers: {
-      Origin: new URL(page.url()).origin,
-      "X-Agent-Host-CSRF": s.csrf,
-    },
-    data: { experimental: { "agent-agent-messages": on } },
-  });
-  expect(put.status()).toBe(200);
-}
 
 async function signIn(page: Page, history = true) {
   await page.request.get("/fixture/scenario?value=ready");
@@ -56,7 +43,6 @@ for (const width of [1440, 390]) {
     test.setTimeout(90000);
     await page.setViewportSize({ width, height: 900 });
     await signIn(page);
-    await prefer(page, true);
     await page.goto(`/agents/${report}`);
     await expect(feed(page)).toContainText("Synthetic report done.", {
       timeout: 15000,
@@ -185,44 +171,6 @@ for (const width of [1440, 390]) {
   });
 }
 
-test("@agent-messages switch off still names the sender, without links, quotes or the sent block", async ({
-  page,
-}) => {
-  test.setTimeout(60000);
-  await signIn(page);
-  await prefer(page, false);
-  await page.goto(`/agents/${report}`);
-  await expect(feed(page)).toContainText("Synthetic report done.", {
-    timeout: 15000,
-  });
-  // Another agent's words are never the person's: the letter stays.
-  await expect(feed(page).getByTestId("agent-letter")).toHaveCount(3);
-  await expect(message(page, 2)).toHaveAttribute(
-    "aria-label",
-    "Viesti keskustelusta Synthetic charts",
-  );
-  // The switch takes away the link to the other conversation; the body is
-  // ordinary Markdown, whose file paths link once the workspace is known.
-  const peers = feed(page).getByTestId("agent-letter-peer");
-  await expect(peers).toHaveCount(3);
-  await expect(message(page, 2).getByTestId("agent-letter-peer")).toHaveText(
-    "Synthetic charts",
-  );
-  expect(await peers.evaluateAll((els) => els.map((el) => el.tagName))).toEqual(
-    ["SPAN", "SPAN", "SPAN"],
-  );
-  await expect(
-    feed(page).getByTestId("agent-letter").locator('a[href^="/workspaces/"]'),
-  ).toHaveCount(0);
-  await expect(feed(page).getByTestId("agent-letter-quote")).toHaveCount(0);
-  // The sent messages stay the tool rows they were.
-  await expect(feed(page).getByTestId("agent-letter-out")).toHaveCount(0);
-  await expect(
-    feed(page).locator('li[data-kind="user"] [data-testid="message"]'),
-  ).toHaveCount(2);
-  await expect(feed(page)).not.toContainText("<agent-message");
-});
-
 for (const width of [1440, 390]) {
   test(`@agent-messages a message to a busy conversation waits in its queue named by the sender ${width}`, async ({
     page,
@@ -230,7 +178,6 @@ for (const width of [1440, 390]) {
     test.setTimeout(90000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, false);
-    await prefer(page, true);
     const start = async (text: string) => {
       await page.goto("/workspaces");
       await page

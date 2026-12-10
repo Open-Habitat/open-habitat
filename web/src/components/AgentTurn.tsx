@@ -140,7 +140,7 @@ export type TurnStep = (
   | { kind: "tool"; key: string; node: ReactNode; failed?: boolean }
   | { kind: "other"; key: string; node: ReactNode }
   /** A message the agent sent to another conversation of the person
-   * (agent-agent-messages): drawn where it was sent, in place of its tool
+   * drawn where it was sent, in place of its tool
    * row, and closing the stage as a reply does. */
   | { kind: "message"; key: string; node: ReactNode }
   | {

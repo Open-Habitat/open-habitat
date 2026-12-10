@@ -1,7 +1,7 @@
 import { catalog } from "../i18n";
 
 // Agent messages between the person's conversations
-// (components/AgentMessage.tsx, agent-agent-messages, experimental; round
+// (components/AgentMessage.tsx; round
 // 2026-11-25-agent-agent-message-4, B Hiljainen). A block says only who it
 // is from or to and the message; these are its accessible names and the
 // senders that have no conversation name to show.

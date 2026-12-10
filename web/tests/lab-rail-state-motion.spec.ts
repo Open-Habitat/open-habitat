@@ -25,18 +25,6 @@ test("simultaneous arrivals stay calm and signal the hidden destination", async 
     .getByRole("navigation")
     .and(page.getByTestId("workspace-navigation"));
   await expect(rail).toHaveAttribute("data-ready", "");
-  const session = await (await page.request.get("/auth/session")).json();
-  expect(
-    (
-      await page.request.put("/api/v1/account/preferences", {
-        headers: {
-          Origin: new URL(page.url()).origin,
-          "X-Agent-Host-CSRF": session.csrf,
-        },
-        data: { experimental: { "rail-state-motion": true } },
-      })
-    ).ok(),
-  ).toBe(true);
   await page.clock.install();
   await page.reload();
   await expect(
@@ -78,14 +66,6 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       Origin: new URL(page.url()).origin,
       "X-Agent-Host-CSRF": session.csrf,
     };
-    expect(
-      (
-        await page.request.put("/api/v1/account/preferences", {
-          headers,
-          data: { experimental: { "rail-state-motion": true } },
-        })
-      ).ok(),
-    ).toBe(true);
     await page.clock.install();
     await page.reload();
     await expect(page.getByTestId("workspace-navigation")).toHaveAttribute(
@@ -129,7 +109,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
   });
 }
 
-for (const mode of ["on", "reduced", "off"] as const) {
+for (const mode of ["on", "reduced"] as const) {
   test(`rail state motion: ${mode}`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.emulateMedia({
@@ -159,22 +139,9 @@ for (const mode of ["on", "reduced", "off"] as const) {
       .getByRole("navigation")
       .and(page.getByTestId("workspace-navigation"));
     await expect(rail).toBeVisible();
-    const session = await (await page.request.get("/auth/session")).json();
-    expect(
-      (
-        await page.request.put("/api/v1/account/preferences", {
-          headers: {
-            Origin: new URL(page.url()).origin,
-            "X-Agent-Host-CSRF": session.csrf,
-          },
-          data: { experimental: { "rail-state-motion": mode !== "off" } },
-        })
-      ).ok(),
-    ).toBe(true);
     await page.reload();
     await expect(rail).toHaveAttribute("data-ready", "");
-    if (mode !== "off")
-      await expect(rail).toHaveAttribute("data-rail-motion", "");
+    await expect(rail).toHaveAttribute("data-rail-motion", "");
     const quiet = rail
       .getByTestId("rail-quiet")
       .locator('li[data-testid^="agent-item-"]')

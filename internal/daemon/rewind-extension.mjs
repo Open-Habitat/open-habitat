@@ -52,7 +52,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { scopeFiles, restoreWithUndo } from './turn-snapshots/src/turn-snapshots/restore-policy.ts';
 export { checkIgnore, ignoredFiles, notARepository } from './turn-snapshots/src/turn-snapshots/restore-policy.ts';
-import { createReadStream, readFileSync } from 'node:fs';
+import { createReadStream } from 'node:fs';
 import { chmod, copyFile, lstat, mkdir, realpath, rename, stat, unlink } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -65,9 +65,6 @@ export const NOTE = 'oh-rewind-note';
 // Gives a leaf Pi's navigation cannot land on something to land on.
 const ANCHOR = 'oh-rewind-anchor';
 const VERSION = 1;
-// The person's switch, kept by their daemon (account_preferences_linux.go).
-// Read at every turn: without it nothing is copied.
-const FEATURE = 'rewind-conversation';
 // The daemon reads the outcome from the RPC stream before the prompt's own
 // response (rewind_linux.go), as it does for the recap.
 const OUTCOME = 'oh-rewind:';
@@ -75,11 +72,6 @@ const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const SAFE = /^[A-Za-z0-9._@-]+$/;
 const safe = (v) => typeof v === 'string' && v !== '.' && v !== '..' && SAFE.test(v);
 
-export function rewindEnabled(home = homedir()) {
-  try {
-    return JSON.parse(readFileSync(join(home, '.config', 'open-habitat', 'preferences.json'), 'utf8'))?.experimental?.[FEATURE] === true;
-  } catch { return false; }
-}
 export const agentDir = (home = homedir()) => join(home, '.pi', 'agent');
 const store = (dir, id) => {
   if (!safe(id)) throw new Error('invalid store');
@@ -421,7 +413,6 @@ export default function (pi) {
     const entry = [...ctx.sessionManager.getBranch()].reverse().find(isUser);
     if (!entry) return;
     if (s.history.get(entry.id)) { s.current = entry.id; return; }
-    if (!rewindEnabled()) { s.current = undefined; return; }
     const captured = await captureAll(s.history.paths(), ctx.cwd, dir, s.storeId);
     const unavailable = captured.errors.map((e) => e.path);
     append({ version: VERSION, kind: 'snapshot', userEntryId: entry.id, cwd: ctx.cwd, timestamp: new Date().toISOString(), files: captured.files, edited: [], ...(unavailable.length ? { unavailable } : {}) });

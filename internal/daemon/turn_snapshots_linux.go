@@ -28,7 +28,7 @@ import (
 // appends a turn-snapshot entry per boundary. The daemon reads those entries
 // and asks Git to compare the recorded trees, as the person and only in the
 // store; it never writes the store, the session or workspace files. A turn
-// without entries (recorded before the recorder, or with the switch off) is
+// without entries (recorded before the recorder) is
 // answered "no snapshot" and the browser keeps its tool-call reading.
 
 const (

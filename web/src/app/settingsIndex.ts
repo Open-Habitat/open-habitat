@@ -707,20 +707,6 @@ export const settingsSections = [
       "Keskeneräisiä ominaisuuksia, joita voit kokeilla jo nyt. Valinnat koskevat kaikkia laitteitasi.",
     rows: [
       {
-        id: "rewind-conversation",
-        label: "Palaa tähän",
-        kw: [
-          "palaa",
-          "rewind",
-          "go back",
-          "peru",
-          "undo",
-          "palauta tiedostot",
-          "restore files",
-        ],
-        desc: "Palaa aiempaan viestiisi samassa keskustelussa ja palauta halutessasi agentin muuttamat tiedostot.",
-      },
-      {
         id: "multiplayer",
         label: "Muut ihmiset keskustelussa",
         kw: [
@@ -734,52 +720,6 @@ export const settingsSections = [
           "full rights",
         ],
         desc: "Kutsu toinen tämän palvelimen käyttäjä mukaan keskusteluusi agentin kanssa.",
-      },
-      {
-        id: "rail-state-motion",
-        label: "Keskustelurivin siirtyminen",
-        kw: [
-          "liike",
-          "motion",
-          "animaatio",
-          "animation",
-          "sivupalkki",
-          "sidebar",
-          "rivi",
-        ],
-        desc: "Keskustelun rivi liukuu uuteen osioonsa, kun sen tila muuttuu.",
-      },
-      {
-        id: "agent-agent-messages",
-        label: "Agenttien viestit keskustelujen välillä",
-        kw: [
-          "agentti",
-          "agent",
-          "viesti",
-          "message",
-          "keskustelu",
-          "conversation",
-          "lähetä",
-          "send",
-          "lainaus",
-          "quote",
-        ],
-        desc: "Toiselle keskustelulle lähetetty viesti näkyy molemmissa keskusteluissa omana lohkonaan.",
-      },
-      {
-        id: "scheduled-runs",
-        label: "Ajastetut ajot",
-        kw: [
-          "ajastus",
-          "schedule",
-          "toistuva",
-          "recurring",
-          "joka viikko",
-          "weekly",
-          "ajastukset",
-          "cron",
-        ],
-        desc: "Agentti tekee pyytämääsi työtä toistuvasti, ja jokainen ajo on uusi keskustelu.",
       },
       {
         id: "iprally-connect",

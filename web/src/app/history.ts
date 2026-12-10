@@ -58,7 +58,7 @@ export interface HistoryEntry {
     offer?: { kind: "view" | "file" | "files"; title: string; path?: string };
   };
   /** A message another agent of the person sent here, and one this
-   * conversation's agent sent (agent-agent-messages). */
+   * conversation's agent sent. */
   agent_message?: import("../components/AgentMessage").AgentMessageFact;
   sent_agent_message?: import("../components/AgentMessage").SentAgentMessageFact;
   notice?: AgentNotice;

@@ -42,19 +42,6 @@ test("@lab a script's changes are listed from the turn's snapshots and Palaa tä
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    const session = await (await page.request.get("/auth/session")).json();
-    expect(
-      (
-        await page.request.put("/api/v1/account/preferences", {
-          headers: {
-            Origin: new URL(page.url()).origin,
-            "X-Agent-Host-CSRF": session.csrf,
-          },
-          data: { experimental: { "rewind-conversation": true } },
-        })
-      ).ok(),
-    ).toBe(true);
-    await page.reload();
     await page
       .getByRole("navigation")
       .getByTestId(`workspace-${workspace}`)

@@ -9,7 +9,7 @@ import {
 import { jumpToMessage } from "./searchJump";
 
 /**
- * Agent messages between the person's conversations (agent-agent-messages):
+ * Agent messages between the person's conversations:
  * the other conversation's current name and place from the rail, and a
  * quote's original by its message id, for a conversation view.
  */

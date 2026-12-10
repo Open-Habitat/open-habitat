@@ -21,13 +21,6 @@ import (
 	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 )
 
-// AgentMessagesFeature is the experimental switch for agent messages between
-// the person's conversations (agent-agent-messages). It governs only how the
-// browser draws them. The daemon marks every message admitted through the
-// agent route with its sender whether the switch is on or not, so a message
-// from another agent never reads as the person's own words.
-const AgentMessagesFeature = "agent-agent-messages"
-
 // agentFrom is the sending conversation's launch context, as the CLI read it
 // from its environment. It names the sender only if it matches the live
 // launch, the same proof `--current` uses.

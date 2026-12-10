@@ -275,7 +275,6 @@ function SharedConversationView({
   onLogin: () => void;
 }) {
   const t = useText(multiplayerText);
-  const agentMessagesOn = useExperimentalFeature("agent-agent-messages");
   const [state, setState] = useState<GuestState>();
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const [revision, setRevision] = useState("");
@@ -531,7 +530,6 @@ function SharedConversationView({
     undefined,
     undefined,
     undefined,
-    agentMessagesOn,
   );
   const mine = state.waiting_requests.filter(
     (w) => w.subject === state.you.subject,

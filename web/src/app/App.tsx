@@ -70,7 +70,6 @@ import {
   type QuietSort,
   type RailSection,
   useConfirmedPreferences,
-  useExperimentalFeature,
 } from "./accountPreferences";
 import { useActiveDeviceReports } from "./activeDevice";
 import { agentTitle } from "./agentTitle";
@@ -1671,12 +1670,6 @@ export function App() {
   });
   // A conversation is linked to a browser window by its own commands,
   // read here from every conversation's live stream.
-  // Ajastetut ajot (scheduled-agent-runs, experimental): the place in the
-  // rail and Habitat's lines about schedules in conversations.
-  const schedulesOn = useExperimentalFeature("scheduled-runs", {
-    identity,
-    csrf,
-  });
   useEffect(() => journal?.subscribeTools(observeBrowserTool), [journal]);
   const runningIds = (snapshot?.agents ?? [])
     .filter((a) => a.activity === "running" || a.activity === "settling")
@@ -4074,7 +4067,7 @@ export function App() {
                                     collapsed={railCompact && !mobileLayout}
                                   />
                                 )}
-                                {places || !schedulesOn ? null : (
+                                {places ? null : (
                                   <SchedulesRail
                                     onNavigate={navigatePlace}
                                     current={

@@ -48,7 +48,6 @@ import (
 // wake due`) fires both. A run's outcome is read from its conversation;
 // Habitat stores no summary of its own.
 const (
-	ScheduledRunsFeature = "scheduled-runs"
 	// The default per-person maximum of active schedules, and the most an
 	// administrator may allow (site facts).
 	defaultMaxSchedules = 20
@@ -503,9 +502,8 @@ func (s schedule) failuresInARow() int {
 // ---- The site's and the person's switches ----
 
 // scheduleGate says whether scheduled runs are available to this person
-// now and their maximum: the site's switch and limit (site facts) and the
-// person's own experimental switch. reason is site_disabled or
-// feature_disabled when not.
+// now and their maximum: the site's switch and limit (site facts). reason
+// is site_disabled when not.
 func (c *ConversationController) scheduleGate() (bool, string, int) {
 	limit := defaultMaxSchedules
 	read := c.site
@@ -519,13 +517,6 @@ func (c *ConversationController) scheduleGate() (bool, string, int) {
 		if site.MaxSchedules > 0 {
 			limit = site.MaxSchedules
 		}
-	}
-	if c.home == "" {
-		return false, "feature_disabled", limit
-	}
-	prefs, err := readPreferences(c.home)
-	if err != nil || !prefs.Experimental[ScheduledRunsFeature] {
-		return false, "feature_disabled", limit
 	}
 	return true, "", limit
 }

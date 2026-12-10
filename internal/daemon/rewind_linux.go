@@ -26,7 +26,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 )
 
-// Palaa tähän (experimental). The daemon's own Pi extension does the work in
+// Palaa tähän. The daemon's own Pi extension does the work in
 // the person's Pi (rewind-extension.mjs): it copies the files the agent's
 // edit and write tools touch before they are changed, moves the conversation
 // in place with Pi's tree navigation, restores files and records what it did
@@ -59,10 +59,6 @@ func installRewindExtension(dir string) (string, error) {
 //go:embed turn-snapshots/LICENSE turn-snapshots/extensions turn-snapshots/src
 var turnSnapshotsTree embed.FS
 
-// RewindFeature is the person's experimental switch for Palaa tähän. Turn
-// snapshots belong to it (Jari 21.11.2026: no switch of their own).
-const RewindFeature = "rewind-conversation"
-
 // installTurnSnapshots writes the recorder's sources under dir and returns
 // its extension entry.
 func installTurnSnapshots(dir string) (string, error) {
@@ -83,15 +79,10 @@ func installTurnSnapshots(dir string) (string, error) {
 	return filepath.Join(dir, "turn-snapshots", "extensions", "snapshots.ts"), err
 }
 
-// turnSnapshotArgs loads the recorder into the daemon's Pi child while the
-// person's switch is on. Pi's arguments are fixed when the child starts, so
-// the switch takes effect when a conversation's Pi next starts. A second
+// turnSnapshotArgs loads the recorder into the daemon's Pi child. A second
 // copy (the person installed the package themselves) stays passive: the
 // recorder claims a process-wide slot.
-func turnSnapshotArgs(home, dir string) []string {
-	if p, err := readPreferences(home); err != nil || !p.Experimental[RewindFeature] {
-		return nil
-	}
+func turnSnapshotArgs(dir string) []string {
 	return []string{"--extension", filepath.Join(dir, "turn-snapshots", "extensions", "snapshots.ts")}
 }
 

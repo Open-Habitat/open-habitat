@@ -63,7 +63,6 @@ import { formatDate, liveText } from "../i18n";
 import { historyViewText } from "../text/historyView";
 import { largeContentText } from "../text/largeContent";
 import { schedulesText } from "../text/schedules";
-import { useExperimentalFeature } from "./accountPreferences";
 import { useAgentMessageControls, useMessageLink } from "./agentMessages";
 import { agentTitle } from "./agentTitle";
 import { refusedTurnLine } from "./aiSignIn";
@@ -1317,11 +1316,6 @@ export function savedTimeline(
   restartCut?: boolean,
   /** Whether the last commit drew this turn as the running turn. */
   wasRunning?: (id: string) => boolean,
-  /** Agent messages between the person's conversations
-   * (agent-agent-messages, experimental): a received message and a sent
-   * one are drawn as their own blocks instead of the person's message and
-   * the tool row. */
-  agentMessages = false,
 ) {
   const cutByRestart = restartCutReplies(entries, restartCut);
   const results = new Map<string, HistoryEntry>();
@@ -1338,24 +1332,23 @@ export function savedTimeline(
       calls.has(entry.tool_call_id)
     )
       results.set(entry.tool_call_id, entry);
-  // agent-agent-messages: every message this conversation holds, by id,
-  // for a quote's accessible name; and the message drawn last, so a quote
-  // of the message directly above it is not repeated.
+  // Every agent message this conversation holds, by id, for a quote's
+  // accessible name; and the message drawn last, so a quote of the message
+  // directly above it is not repeated.
   const messages = new Map<string, QuotedMessage>();
-  if (agentMessages)
-    for (const entry of entries) {
-      if (entry.agent_message)
-        messages.set(entry.agent_message.message_id, {
-          peerId: entry.agent_message.from_agent_id,
-          title: entry.agent_message.title,
-          at: savedAt(entry),
-        });
-      if (entry.sent_agent_message)
-        messages.set(entry.sent_agent_message.message_id, {
-          self: true,
-          at: savedAt(entry),
-        });
-    }
+  for (const entry of entries) {
+    if (entry.agent_message)
+      messages.set(entry.agent_message.message_id, {
+        peerId: entry.agent_message.from_agent_id,
+        title: entry.agent_message.title,
+        at: savedAt(entry),
+      });
+    if (entry.sent_agent_message)
+      messages.set(entry.sent_agent_message.message_id, {
+        self: true,
+        at: savedAt(entry),
+      });
+  }
   // The message last drawn and the timeline item it is in: a quote hides
   // when its original is that message and nothing was drawn after it.
   let lastMessage: { id: string; item: number } | undefined;
@@ -1420,7 +1413,7 @@ export function savedTimeline(
     return blocks.map((block, index): TurnStep => {
       const key = `${entry.entry_key}:${index}`;
       const sent =
-        agentMessages && block.type === "toolCall" && block.tool_call_id
+        block.type === "toolCall" && block.tool_call_id
           ? results.get(block.tool_call_id)?.sent_agent_message
           : undefined;
       if (sent) {
@@ -1619,9 +1612,7 @@ export function savedTimeline(
     }
     // A message from another conversation starts a turn as the person's
     // message does, in the person's message geometry with its sender named.
-    // It is never drawn as the person's own words, so it is a letter even
-    // with agent-agent-messages off; the switch adds the link to the other
-    // conversation, the quote and the sent message's block.
+    // It is never drawn as the person's own words.
     if (entry.kind === "user" && entry.agent_message) {
       flush();
       daySeparator(entry);
@@ -1643,8 +1634,7 @@ export function savedTimeline(
             at={savedAt(entry)}
             text={entry.content.text}
             truncated={!entry.content.complete}
-            plain={!agentMessages}
-            quote={agentMessages ? fact.quote : undefined}
+            quote={fact.quote}
             quoted={
               fact.quote ? messages.get(fact.quote.message_id) : undefined
             }
@@ -1852,7 +1842,6 @@ function HistoryViewContent({
   archiveBusy?: boolean;
 }) {
   const openMachines = useOpenMachines();
-  const agentMessagesOn = useExperimentalFeature("agent-agent-messages");
   const agentMessageControls = useAgentMessageControls(store, agent.agent_id);
   useMessageLink(agent.agent_id);
   const window = useWindow(store, agent.agent_id);
@@ -2326,8 +2315,6 @@ function HistoryViewContent({
                 undefined,
                 undefined,
                 agent.rest?.cause === "restart" && !!agent.interrupted_turn,
-                undefined,
-                agentMessagesOn,
               )}
               emptyLabel={txt.empty}
               onJumpToLatest={() => {}}

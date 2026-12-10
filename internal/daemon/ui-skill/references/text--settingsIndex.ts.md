@@ -340,25 +340,9 @@ export const settingsIndexEnglish: SettingsIndexNames = {
     intro:
       "Unfinished features you can already try. The choices apply to all your devices.",
     rows: {
-      "rewind-conversation": {
-        label: "Go back here",
-        desc: "Go back to an earlier message of yours in the same conversation and, if you want, restore the files the agent changed.",
-      },
       multiplayer: {
         label: "Other people in a conversation",
         desc: "Invite another person on this server into your conversation with the agent.",
-      },
-      "rail-state-motion": {
-        label: "Conversation row movement",
-        desc: "A conversation's row slides into its new section when its state changes.",
-      },
-      "agent-agent-messages": {
-        label: "Agent messages between conversations",
-        desc: "A message sent to another conversation shows in both conversations as its own block.",
-      },
-      "scheduled-runs": {
-        label: "Scheduled runs",
-        desc: "The agent does work you asked for on a schedule, and every run is a new conversation.",
       },
       "iprally-connect": {
         label: "IPRally",

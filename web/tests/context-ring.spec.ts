@@ -210,19 +210,6 @@ for (const held of [false, true]) {
       .getByRole("link")
       .and(page.locator('a[href*="code=42"]'))
       .click();
-    const session = await (await page.request.get("/auth/session")).json();
-    expect(
-      (
-        await page.request.put("/api/v1/account/preferences", {
-          headers: {
-            Origin: new URL(page.url()).origin,
-            "X-Agent-Host-CSRF": session.csrf,
-          },
-          data: { experimental: { "rewind-conversation": true } },
-        })
-      ).ok(),
-    ).toBe(true);
-    await page.reload();
     await page
       .getByRole("navigation")
       .getByTestId(

@@ -10,8 +10,7 @@ import { SharedViewer } from "./Multiplayer";
 import { quotePlain } from "./ReplyQuote";
 import "./AgentMessage.css";
 
-// Agent messages between the person's conversations (agent-agent-messages,
-// experimental; round 2026-11-25-agent-agent-message-4: incoming A Kirjeet,
+// Agent messages between the person's conversations (round 2026-11-25-agent-agent-message-4: incoming A Kirjeet,
 // outgoing A Peili, copy B Hiljainen). A block says only who it is from or
 // to, with a link to the same message in the other conversation, the time
 // and the message; a quote is one line, only when the agent quoted. What
@@ -82,10 +81,7 @@ export function AgentLetter({
   quote,
   quoted,
   hideQuote = false,
-  plain = false,
 }: {
-  /** The name without its link (agent-agent-messages off). */
-  plain?: boolean;
   /** in: another conversation sent it here; out: this agent sent it. */
   direction: "in" | "out";
   messageId: string;
@@ -115,7 +111,7 @@ export function AgentLetter({
       : (row?.title ?? peerTitle ?? t.ownersOther);
   const workspace = row?.workspaceId ?? peerWorkspace;
   const href =
-    !plain && !shared && peerId && workspace
+    !shared && peerId && workspace
       ? `/workspaces/${workspace}?conversation=${peerId}&message=${messageId}`
       : undefined;
   const open = (event: MouseEvent<HTMLAnchorElement>) => {

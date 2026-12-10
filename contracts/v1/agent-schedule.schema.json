@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/agent-schedule.schema.json",
   "title": "A person's scheduled agent runs",
-  "description": "Root: the reply of the agent socket's /agent/v1/schedules and /agent/v1/schedule-runs routes (open-habitat agent schedule create|list|show|update|delete|due, schedule-run list|create) and of the browser's GET /api/v1/schedules and POST /api/v1/schedules/<id> (personRequest). An agent makes a schedule from the conversation where the person asked for recurring work; at each due time the person's daemon starts a new conversation in the schedule's workspace whose first message is the prompt (history scheduled_run). Schedules belong to the person and live in their own state directory; any of their agents may change them, and every change records its conversation. Refusals: feature_disabled while the person's experimental switch is off, site_disabled when the administrator turned scheduled runs off, schedule_limit_reached at limits.max_active active schedules, idempotency_conflict for a reused key with another schedule, run_in_progress for a run now while the previous run still goes.",
+  "description": "Root: the reply of the agent socket's /agent/v1/schedules and /agent/v1/schedule-runs routes (open-habitat agent schedule create|list|show|update|delete|due, schedule-run list|create) and of the browser's GET /api/v1/schedules and POST /api/v1/schedules/<id> (personRequest). An agent makes a schedule from the conversation where the person asked for recurring work; at each due time the person's daemon starts a new conversation in the schedule's workspace whose first message is the prompt (history scheduled_run). Schedules belong to the person and live in their own state directory; any of their agents may change them, and every change records its conversation. Refusals: site_disabled when the administrator turned scheduled runs off, schedule_limit_reached at limits.max_active active schedules, idempotency_conflict for a reused key with another schedule, run_in_progress for a run now while the previous run still goes.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version"],
@@ -38,7 +38,7 @@
       "description": "Whether scheduled runs are available to the person now: the site's switch and the person's experimental switch. Existing schedules stay listed while off and no run starts.",
       "type": "boolean"
     },
-    "disabled_reason": { "enum": ["site_disabled", "feature_disabled"] },
+    "disabled_reason": { "enum": ["site_disabled"] },
     "limits": {
       "type": "object",
       "additionalProperties": false,

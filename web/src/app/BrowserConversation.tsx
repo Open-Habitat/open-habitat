@@ -2349,7 +2349,6 @@ function BrowserConversationContent({
   };
   // The conversation says when the agent compacts and why it did not.
   const compactionState = compactionNotice(compaction, live?.fragments);
-  const rewindOn = useExperimentalFeature("rewind-conversation");
   const replyControls = useMemo<ReplyControl>(
     () => ({
       active: replyNow?.offer ? undefined : replyNow?.key,
@@ -2455,7 +2454,7 @@ function BrowserConversationContent({
   const rewind = useRewind({
     id,
     csrf,
-    enabled: rewindOn && opened && controlled && !!csrf,
+    enabled: opened && controlled && !!csrf,
     busy: controlled && turnUnderway(current?.state, current?.run_active),
     stopped: notStarted,
     workspaceId: runWorkspace,
@@ -2495,7 +2494,6 @@ function BrowserConversationContent({
   const runningTurn = useRef<
     { id?: string; liveRow: boolean; known: Set<string> } | undefined
   >(undefined);
-  const agentMessagesOn = useExperimentalFeature("agent-agent-messages");
   const { items: savedTimeline, lastDay } = savedTimelineOf(
     entries,
     onLogin,
@@ -2529,7 +2527,6 @@ function BrowserConversationContent({
           );
         }
       : undefined,
-    agentMessagesOn,
   );
   const liveMerged = savedTimeline.some((item) => item.live);
   const liveRow = !!liveTurn && !liveMerged && provisional.length > 0;

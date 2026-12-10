@@ -63,7 +63,7 @@ var helpSpecs = []helpSpec{
 	{"agent speech-key update", "Save the person's own Soniox key from protected raw input, as Settings → dictation does; stored only after Soniox takes it, under the region it answered in", "agent speech-key update --secret-file - --json", []string{"--secret-file", "--dry-run"}},
 	{"agent speech-key delete", "Remove the dictation key file; dictation stops until a key is saved again", "agent speech-key delete --json", []string{"--dry-run"}},
 	{"agent experimental list", "List this release's experimental features and your saved switches", "agent experimental list --json", nil},
-	{"agent experimental update", "Change your own experimental switch; use an id from list and exactly one of --on or --off", "agent experimental update rewind-conversation --on --json", []string{"--on", "--off", "--dry-run"}},
+	{"agent experimental update", "Change your own experimental switch; use an id from list and exactly one of --on or --off", "agent experimental update multiplayer --on --json", []string{"--on", "--off", "--dry-run"}},
 	{"agent recap-settings show", "Read the conversation recap settings Pi keeps in its settings.json", "agent recap-settings show --json", nil},
 	{"agent recap-settings update", "Replace the recap settings with a complete document (every field of show's settings)", "agent recap-settings update --input-file - --json", []string{"--input-file", "--dry-run"}},
 	{"agent conversation list", "List the rail's native-history conversations, including archived and not-yet-written ones, with title and lifecycle (live/resting/archived); never starts Pi", "agent conversation list --output conversations.jsonl --json", []string{"--output"}},
