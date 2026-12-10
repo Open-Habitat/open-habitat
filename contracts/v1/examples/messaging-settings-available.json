@@ -1,0 +1,1 @@
+{"schema_version": 1, "app": "signal", "state": "available", "generation": "0123456789abcdef0123456789abcdef", "chats": [{"id": "00000000000000000000000000000001", "label": "Example Contact A", "selected": true}, {"id": "00000000000000000000000000000002", "label": "Example Contact B", "selected": false}]}

@@ -48,6 +48,9 @@ checks = {
     "microsoft-approvals.json": "microsoft-approvals.schema.json",
     "microsoft-approval-decide.json": "microsoft-approvals.schema.json",
     "microsoft-approval-outcome.json": "microsoft-approvals.schema.json",
+    "messaging-settings-linking.json": "messaging-settings.schema.json",
+    "messaging-settings-available.json": "messaging-settings.schema.json",
+    "messaging-settings-selection.json": "messaging-settings.schema.json",
     "site-language.json": "site-language.schema.json",
     "site-sign-in.json": "site-sign-in.schema.json",
     "passkey-list.json": "passkeys.schema.json",
@@ -312,6 +315,20 @@ def must_reject(schema: str, instance: object) -> None:
     except ValidationError:
         return
     raise AssertionError(f"{schema} unexpectedly accepted negative fixture: {instance!r}")
+
+# Messaging Settings never carries pairing outside linking, a provider
+# identity in place of an opaque id, or chats without their generation.
+messaging_view = json.loads((ROOT / "contracts/v1/examples/messaging-settings-available.json").read_text())
+for change in (
+    {"state": "available", "pairing": {"uri": "sgnl://x", "expires_at": "2026-01-01T12:02:00Z"}},
+    {"chats": [{"id": "+15550100", "label": "Example", "selected": True}]},
+    {"generation": None},
+    {"peer": "example"},
+):
+    bad = {**messaging_view, **change}
+    bad = {k: v for k, v in bad.items() if v is not None}
+    must_reject("messaging-settings.schema.json", bad)
+must_reject("messaging-settings.schema.json", {"generation": "0123456789abcdef0123456789abcdef", "chats": ["x"]})
 
 # A permission question has its typed parts, and only a permission question does.
 permission_event = next(e for e in events if e["kind"] == "question.requested" and e["payload"]["question_kind"] == "permission")

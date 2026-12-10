@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/messaging-settings.schema.json",
+  "title": "Linked messaging device Settings (ADR 0043)",
+  "description": "POST /api/v1/account/messaging/<signal|whatsapp>/<status|link|cancel|select|disconnect> with no query. Requires an admitted Settings session, app Origin and X-Agent-Host-CSRF. Only select has a body (selection). Every operation answers with the app's settings view, no-store. pairing appears only to the Settings session that began the attempt, only while it is linking; a new link replaces and discards any earlier attempt. Chat ids are opaque, valid only with the generation they were listed with, and never a provider identity; a stale generation or replaced device answers 409 messaging_refused and changes nothing. Message text never appears here.",
+  "anyOf": [
+    {"$ref": "#/$defs/view"},
+    {"$ref": "#/$defs/selection"}
+  ],
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "view": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "app", "state", "chats"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "app": {"enum": ["signal", "whatsapp"]},
+        "state": {"enum": ["runtime_unavailable", "unlinked", "linking", "linked_no_chats", "available", "unavailable", "relink_required", "conflicting_session"]},
+        "generation": {"$ref": "#/$defs/id"},
+        "chats": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "selected"],
+            "properties": {
+              "id": {"$ref": "#/$defs/id"},
+              "label": {"type": "string", "minLength": 1, "maxLength": 256},
+              "selected": {"type": "boolean"}
+            }
+          }
+        },
+        "pairing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["uri", "expires_at"],
+          "properties": {
+            "uri": {"type": "string", "minLength": 1, "maxLength": 2048},
+            "expires_at": {"type": "string", "format": "date-time"}
+          }
+        }
+      },
+      "allOf": [
+        {"if": {"required": ["pairing"]}, "then": {"properties": {"state": {"const": "linking"}}}},
+        {"if": {"properties": {"chats": {"minItems": 1}}}, "then": {"required": ["generation"]}}
+      ]
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generation", "chats"],
+      "properties": {
+        "generation": {"$ref": "#/$defs/id"},
+        "chats": {"type": "array", "maxItems": 128, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}}
+      }
+    }
+  }
+}

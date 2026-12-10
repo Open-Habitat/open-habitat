@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/udssecure"
 )
@@ -144,4 +146,112 @@ func DecideMicrosoft(ctx context.Context, person string, personUID int, d Micros
 		return ErrDecisionRefused
 	}
 	return ErrRefused
+}
+
+// ErrMessagingRefused is the companion's answer that a link or selection
+// change was not applied: a replaced device, a stale Settings view or an
+// app without a qualified adapter. The caller re-reads status.
+var ErrMessagingRefused = errors.New("messaging change refused")
+
+// MessagingCall is one typed Settings operation on person's companion.
+// Session is the gateway's opaque binding of the Settings session.
+type MessagingCall struct {
+	App        MessagingApp
+	Operation  string // status | link | cancel | select | disconnect | session-end
+	Session    string
+	Generation string
+	Chats      []string
+}
+
+// CallMessagingControl performs c and returns the companion's bounded,
+// validated view. session-end returns a zero reply.
+func CallMessagingControl(ctx context.Context, person string, personUID int, c MessagingCall) (MessagingControlReply, error) {
+	path := messagingControlPrefix + string(c.App) + "/" + c.Operation
+	switch c.Operation {
+	case "status", "link", "cancel", "disconnect":
+		if c.Generation != "" || c.Chats != nil {
+			return MessagingControlReply{}, ErrRefused
+		}
+	case "select":
+		if c.Chats == nil {
+			c.Chats = []string{}
+		}
+	case "session-end":
+		path = messagingControlPrefix + "session-end"
+	default:
+		return MessagingControlReply{}, ErrRefused
+	}
+	if c.Operation != "session-end" && c.App != Signal && c.App != WhatsApp || !validSession(c.Session) {
+		return MessagingControlReply{}, ErrRefused
+	}
+	body, err := json.Marshal(messagingControlRequest{Session: c.Session, Generation: c.Generation, Chats: c.Chats})
+	if err != nil {
+		return MessagingControlReply{}, ErrRefused
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://companion"+path, bytes.NewReader(body))
+	if err != nil {
+		return MessagingControlReply{}, ErrRefused
+	}
+	resp, err := controlRoundTrip(ctx, person, personUID, req)
+	if err != nil {
+		return MessagingControlReply{}, ErrRefused
+	}
+	defer resp.Body.Close()
+	switch {
+	case c.Operation == "session-end" && resp.StatusCode == http.StatusNoContent:
+		return MessagingControlReply{}, nil
+	case resp.StatusCode == http.StatusConflict:
+		return MessagingControlReply{}, ErrMessagingRefused
+	case resp.StatusCode != http.StatusOK || c.Operation == "session-end":
+		return MessagingControlReply{}, ErrRefused
+	}
+	return DecodeMessagingReply(resp.Body, c.App)
+}
+
+// DecodeMessagingReply bounds and validates a companion reply so only the
+// closed vocabulary reaches the browser.
+func DecodeMessagingReply(r io.Reader, app MessagingApp) (MessagingControlReply, error) {
+	const limit = 64 << 10
+	b, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil || len(b) > limit {
+		return MessagingControlReply{}, ErrRefused
+	}
+	var reply MessagingControlReply
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if d.Decode(&reply) != nil || reply.Version != 1 || reply.App != app || len(reply.Chats) > maxChats {
+		return MessagingControlReply{}, ErrRefused
+	}
+	switch reply.State {
+	case MessagingUnsupported, MessagingUnlinked, MessagingLinking, MessagingEmpty, MessagingReady, MessagingUnavailable, MessagingRelink, MessagingConflict:
+	default:
+		return MessagingControlReply{}, ErrRefused
+	}
+	if reply.Generation != "" && !hexID(reply.Generation) || (reply.Pairing == "") != (reply.ExpiresAt == nil) || reply.Pairing != "" && (!validText(reply.Pairing, 2048) || reply.State != MessagingLinking) {
+		return MessagingControlReply{}, ErrRefused
+	}
+	if reply.ExpiresAt != nil && reply.ExpiresAt.After(time.Now().Add(linkTTL+time.Minute)) {
+		return MessagingControlReply{}, ErrRefused
+	}
+	for _, c := range reply.Chats {
+		if !hexID(c.ID) || !validText(c.Label, 256) || reply.Generation == "" {
+			return MessagingControlReply{}, ErrRefused
+		}
+	}
+	if reply.Chats == nil {
+		reply.Chats = []SettingsChat{}
+	}
+	return reply, nil
+}
+
+func hexID(s string) bool {
+	if len(s) != 32 {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
 }

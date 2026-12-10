@@ -555,3 +555,25 @@ func TestMessagingControlRoutes(t *testing.T) {
 	}
 	live.gone()
 }
+
+func TestDecodeMessagingReplyIsClosed(t *testing.T) {
+	soon := time.Now().Add(time.Minute).UTC().Format(time.RFC3339Nano)
+	good := `{"version":1,"app":"signal","state":"available","generation":"0123456789abcdef0123456789abcdef","chats":[{"id":"00000000000000000000000000000001","label":"A","selected":true}]}`
+	if r, err := DecodeMessagingReply(strings.NewReader(good), Signal); err != nil || len(r.Chats) != 1 {
+		t.Fatal(r, err)
+	}
+	for _, bad := range []string{
+		strings.Replace(good, `"app":"signal"`, `"app":"whatsapp"`, 1),
+		strings.Replace(good, `"state":"available"`, `"state":"raw"`, 1),
+		strings.Replace(good, `"00000000000000000000000000000001"`, `"+15550100"`, 1),
+		strings.Replace(good, `"generation":"0123456789abcdef0123456789abcdef",`, ``, 1),
+		strings.Replace(good, `"version":1`, `"version":1,"peer":"x"`, 1),
+		`{"version":1,"app":"signal","state":"available","pairing":"sgnl://x","expires_at":"` + soon + `"}`,
+		`{"version":1,"app":"signal","state":"linking","pairing":"sgnl://x"}`,
+		`{"version":1,"app":"signal","state":"linking","pairing":"sgnl://x","expires_at":"2999-01-01T00:00:00Z"}`,
+	} {
+		if _, err := DecodeMessagingReply(strings.NewReader(bad), Signal); err == nil {
+			t.Fatal("accepted", bad)
+		}
+	}
+}

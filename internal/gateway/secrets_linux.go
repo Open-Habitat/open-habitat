@@ -12,6 +12,12 @@ func registerSecretsStatus(mux *http.ServeMux, a *Auth) {
 	mux.HandleFunc(secrets.StatusPath, a.secretsStatus(secrets.ReadControlStatus))
 	mux.HandleFunc(microsoftApprovalsPath, a.microsoftApprovals(secrets.ReadMicrosoftPending))
 	mux.HandleFunc(microsoftDecidePath, a.microsoftDecide(secrets.DecideMicrosoft))
+	mux.HandleFunc(messagingPrefix, a.messagingSettings(secrets.CallMessagingControl))
+	a.endMessaging = func(s session) {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_, _ = secrets.CallMessagingControl(ctx, s.identity.Username, s.identity.UID, secrets.MessagingCall{Operation: "session-end", Session: messagingSession(s)})
+	}
 }
 
 func (a *Auth) secretsStatus(read func(context.Context, string, int) (secrets.ControlStatus, error)) http.HandlerFunc {
