@@ -21,8 +21,8 @@ Provide the second linked-device adapter in ADR 0043. A consumer account is not 
 ## Done criteria
 
 - Build a thin stdio Baileys bridge with locked graph and Node, verified runtime artifacts and audited transitive licensing/notices. Persist native state with one writer and do not expose raw sockets or credentials.
-- Wire the Settings tile and dialog through QR and verified same-phone number pairing. Bind selection and tool calls to proven canonical peer IDs; fail closed on missing/conflicting aliases and unsupported chats. Drop body history even when native protocol metadata is needed.
-- Qualify selected reads, permit-bound text sends, conflict stop, provider logout and bounded disconnect with phone fallback. Report uncertain sends without replay. Document upgrade/relink and complete applicable terms, privacy and account-risk review before any approved disposable-account smoke.
+- Use the shared Habitat-session-protected Settings flow for QR and verified same-phone number pairing, chat selection and unlink. Bind selection and tool calls to proven canonical peer IDs; fail closed on missing/conflicting aliases and unsupported chats. Drop body history even when native protocol metadata is needed.
+- Qualify selected reads, permit-bound text sends from explicit requests in the shared Habitat conversation flow, conflict stop, provider logout and bounded disconnect with phone fallback. Report uncertain sends without replay. Document upgrade/relink and complete applicable terms, privacy and account-risk review before any approved disposable-account smoke.
 
 ## Focused checks
 
