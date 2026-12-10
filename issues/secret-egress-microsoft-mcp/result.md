@@ -194,36 +194,124 @@ it. The unit now sets no owner; nothing chowns the path. Left as is, both
 root-only: a hand-edited fragment changing only unread settings, or a
 started-then-deleted unit reading as not found. No intake was needed.
 
+# Fourth part: sign-in, status and disconnect in the companion
+
+Run 01m9h1tcar4dwwn92b8w8hf8ds landed remaining item 4 and the resolver of
+item 2 as far as they go without the cutover. Existing connections are
+unchanged: they still run in the person's daemon, not isolated, and nothing
+yet points a relay at the companion.
+
+- **Sign-in in the companion.** `secrets` runs Microsoft's device-code flow
+  under the companion's UID, for a connection named as the daemon names it
+  (`<address>~<tenant GUID>`) at a level. The application comes from root's
+  `/opt/open-habitat/integrations.json` (`integrationapps.MicrosoftOperator.Cell`,
+  pinned by a daemon test to the daemon's own table), never from the
+  person's home. Graph's `/me` must name the connection's address; the
+  installed `microsoft-native` adapter gets the refresh token on stdin and
+  writes a fresh MSAL cache into a staging directory of the companion's
+  state, and `--list-accounts` must show exactly the pinned home account.
+  No legacy cache, key or token is ever read.
+- **Store.** `/var/lib/oh-secrets/<person>/microsoft/<name>/` (0700, files
+  0600, the companion sets its own 0077 umask) holds the native files and
+  `connection.json` (level, application, granted `--allowed-scopes`, home
+  pin, a random generation per sign-in). A connection appears by one
+  rename or exchange of a synced staging directory, with the slot's
+  connection calls failed, the child reaped (`Pause`) and the ledger fenced,
+  and the store is synced before the predecessor is deleted. Leftover
+  staging is swept at start. At most 64 connections.
+- **Resolver from companion state.** Bindings are built from that state and
+  root's file at every call: a withdrawn application or tool stops the
+  connection. The generation is in the binding key, so an approval shown
+  before a re-sign-in names nothing after it. The child's HOME is the
+  connection directory.
+- **Host-path tools refused by a holder.** `download-bytes-to-file` and
+  `upload-attachment-from-file` are neither enabled nor offered nor run by a
+  holder (`msmcp.HostPathTools`), because under the companion a path names
+  its own cache. The daemon keeps them. The holder enables the daemon's
+  area-reachable tools less these (pinned by a daemon test).
+- **Control and gateway.** Companion control gains
+  `/v1/microsoft/connections/{status,signin,cancel,disconnect,session-end}`;
+  the gateway exposes `POST /api/v1/account/microsoft/companion/<status|signin|cancel|disconnect>`
+  (`contracts/v1/microsoft-companion.schema.json`) with the same admission,
+  Origin, CSRF and broker-binding checks as the other companion routes. The
+  attempt is reserved before Microsoft is asked; the code goes only to the
+  session that began it, with its remaining lifetime; another session sees
+  `busy`. Cancel, the session's end (the gateway sends it first, on its own
+  deadline) and disconnect end an attempt in any state, and publication
+  checks ownership under the same lock, so nothing publishes after they
+  return. Replies carry names, levels and closed states only.
+
+## What an operator installation must add
+
+Nothing. No unit, socket, tmpfiles, group, ACL or package change;
+`scripts/verify-release.sh` and the operator template are unchanged. The
+companion's existing unit already allows outbound HTTPS and reads
+`/opt/open-habitat/integrations.json` (0644) and the pinned tools (0755,
+root's), which `host apply` installs.
+
+## Checks
+
+Focused Go `./internal/secrets`, `./internal/gateway`, `./internal/msmcp`,
+`./internal/integrationapps`, `./internal/daemon/integrations`; focused
+contracts; focused web (Vitest, Biome, types). Sign-in unit tests use a
+synthetic Entra and fake native tools: a held connection with the grant in
+no file, other-session refusal, account mismatch, declined and missing
+level, disconnect and sweep, reservation during the device-code request,
+cancel/session-end/disconnect while the cache is written (a mutation
+removing the ownership check fails it), the connection bound and the
+root-owned tool rule. `./scripts/test-secrets-companion-uids.sh`
+(networkless container, distinct UIDs) adds a held-connection case: the
+person and another person are refused on control; the gateway signs in over
+control against a loopback synthetic Entra; the companion's files are its
+own, private and hold no part of the grant; the person cannot read the
+cache; the person's relay calls the signed-in connection and the native
+server runs as the companion UID; the gateway disconnects it and the relay
+is then refused. Evidence:
+`/var/tmp/agent-keep/secret-egress-microsoft-mcp/part4-companion-uids.log`.
+Not exercised: the real native MCP and adapter under the companion (node
+under `ProtectHome`, HOME in the state directory), systemd, Playwright,
+provider sign-in.
+
+## Review
+
+Critical rigor (authorization boundary, secret custody). Finder gpt-6-astra
+found four real defects, all confirmed locally and fixed with tests: the
+attempt was not reserved during the device-code request; a completing
+attempt survived cancel and logout; renames were not synced; the store could
+exceed the reply's bound. The verifier, claude-fable-5-2, asked whether a
+person-UID process can publish, replace or remove a connection, obtain a
+code, token, cache or key, or run a call under another generation, found no
+path, and raised three secondary issues, all fixed: the tool pin lacked the
+daemon's root-owned chain, the change path chose "nothing to drain" by
+timing, and a long call could hold a disconnect past its timeout (now the
+connection's calls are failed with `Release` before `Pause`). No intake was
+needed.
+
 ## Remaining
 
-1. ~~Use socket unit and broker~~ (third part), except: the broker starting
-   the use socket for a cut-over connection (stop the service if it runs,
-   start the use socket, then let the control socket start it), and the
-   relay dialing the companion for a migrated connection, checking that the
-   listener's peer is root and the path and directory are the companion's.
-   Both come with the cutover.
-2. **Resolver from companion state**: pins, per-connection caches, scope
-   ceilings and the operator's app/tenant config, read from protected
-   configuration rather than Pi's home. Fence and stop on switch or
-   disconnect, inside `Pause`.
-3. ~~Gateway and browser~~ (third part), except: for a migrated connection
-   the Pi permission hook must not ask as well (one approval, through the
-   gateway); a Playwright spec once the synthetic host can stand a fake
-   companion behind the gateway; file-bearing calls get bounded byte
-   transfer. Review notes still standing: by-reference tools (send-draft,
-   forward, share, delete) can be changed between listing and decision by
-   unguarded draft edits, which predates this work; a person-UID relay may
-   name any of the person's conversations; the held question names the
-   action by its tool, since describing it would need reads the companion
-   does not make.
-4. Device-code sign-in, status and disconnect in the companion (Settings,
-   trusted CLI); durable rotation, with re-sign-in when rotation is
-   uncertain.
-5. Per-connection cutover with fresh sign-in, stopping old writers and
-   rclone sync, removing obsolete copies, and **not isolated** labels for
-   retained copies and unmigrated connections.
-6. Qualification with native MCP, systemd units and one fresh provider
-   sign-in on an approved disposable account.
+1. **Cutover, per connection, opt-in** (was items 1 and 5): Settings offers
+   "move to protected storage" for a daemon connection; it signs in to the
+   companion (this part), then the broker starts the use socket (stop the
+   service if it runs, start the socket, let control start it), the daemon
+   rewrites the connection's Pi entries to a relay that dials the companion
+   (checking a root peer and the companion's path and directory), stops
+   its rclone sync and writers for it, and removes its cache, key and
+   pending/previous copies; retained copies and unmigrated connections are
+   labelled **not isolated**. The Pi permission hook must not ask as well
+   for a migrated connection. Never an automatic fallback after cutover.
+2. **Settings UI and trusted CLI** for the companion routes (the CLI needs
+   the confirm-code flow of ADR 0042), and a Playwright spec once the
+   synthetic host can stand a fake companion behind the gateway.
+3. **Uncertain rotation**: the native child rotates the refresh token in the
+   companion's cache; detecting a cache MSAL can no longer use (status
+   showing "sign in again") is not built.
+4. **File-bearing calls** through bounded byte transfer on the person side,
+   replacing the host-path tools a holder refuses. Review notes from part 3
+   still stand (by-reference tools, a relay naming any of the person's
+   conversations, the question naming the tool).
+5. Qualification with the real native MCP and adapter under the companion
+   unit, systemd, and one fresh provider sign-in on an approved disposable
+   account.
 
 ## Decisions for later review
 
@@ -282,3 +370,25 @@ started-then-deleted unit reading as not found. No intake was needed.
   needs no ownership of the path; root ownership removes systemd's chown in
   a companion-owned directory. Alternative: a root-owned use directory.
   Rejected because it changes ADR 0042's directory ownership.
+- **Part 4 stops before the cutover.** Sign-in, store, resolver and control
+  are qualified on their own; the cutover touches the daemon's Pi entries,
+  rclone, the broker and the browser and needs its own run. Until then a
+  companion connection is reachable only by a relay naming it, which no Pi
+  entry does. No Settings UI and no CHANGELOG entry, since nothing changes
+  for a person yet.
+- **The companion connection keeps the daemon's name**
+  (`<address>~<tenant>`), so the cutover maps one to the other, and the
+  signed-in address must equal the name's. Alternative: pin the daemon
+  connection's homeAccountId; rejected for now because that pin is in the
+  person's own files, which the companion must not trust.
+- **The companion reads root's integrations file itself** rather than
+  receiving the application over control: ADR 0042 names protected operator
+  configuration, and the gateway would add nothing but a second copy.
+- **A holder refuses host-path tools outright** rather than mapping paths:
+  files will travel as bytes (remaining item 4).
+- **A sign-in in progress shows "starting"** to its session while Microsoft
+  is asked for the code (added to the contract), so the reservation is
+  visible and another session sees busy.
+- **Disconnect fails the connection's in-flight calls** (unknown outcome,
+  never retried) instead of draining them, so an agent cannot hold a
+  disconnect off with a long call.
