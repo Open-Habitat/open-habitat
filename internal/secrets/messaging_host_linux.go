@@ -278,7 +278,7 @@ func (a *appHost) install(at *linkAttempt, account string) {
 		_ = os.RemoveAll(at.dir)
 		return
 	}
-	d := &liveDevice{a: a, dir: pending, stageSession: at.session}
+	d := &liveDevice{a: a, dir: pending, stageSession: at.session, stage: at.stage}
 	d.install = func(verified string, chats []DirectChat) (*MessagingLink, error) {
 		if verified != account {
 			d.refuse()
@@ -442,6 +442,7 @@ type liveDevice struct {
 	install func(string, []DirectChat) (*MessagingLink, error)
 	// stageSession is set only for a new link, never for a restore.
 	stageSession string
+	stage        *MessagingStage
 	closed       bool
 	backoff      time.Duration
 }
@@ -466,7 +467,7 @@ func (d *liveDevice) session() string {
 // refuse discards an install that cannot complete and frees its stage.
 func (d *liveDevice) refuse() {
 	if s := d.session(); s != "" {
-		d.a.h.m.CancelStage(d.a.app, s, nil)
+		d.a.h.m.CancelStage(d.a.app, s, d.stage)
 	}
 	d.Close()
 }

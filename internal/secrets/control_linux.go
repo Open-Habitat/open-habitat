@@ -157,7 +157,7 @@ var ErrMessagingRefused = errors.New("messaging change refused")
 // Session is the gateway's opaque binding of the Settings session.
 type MessagingCall struct {
 	App        MessagingApp
-	Operation  string // status | link | cancel | select | disconnect | session-end
+	Operation  string // status | link | pairing | cancel | select | disconnect | session-end
 	Session    string
 	Generation string
 	Chats      []string
@@ -168,7 +168,7 @@ type MessagingCall struct {
 func CallMessagingControl(ctx context.Context, person string, personUID int, c MessagingCall) (MessagingControlReply, error) {
 	path := messagingControlPrefix + string(c.App) + "/" + c.Operation
 	switch c.Operation {
-	case "status", "link", "cancel", "disconnect":
+	case "status", "link", "pairing", "cancel", "disconnect":
 		if c.Generation != "" || c.Chats != nil {
 			return MessagingControlReply{}, ErrRefused
 		}
@@ -211,7 +211,8 @@ func CallMessagingControl(ctx context.Context, person string, personUID int, c M
 // DecodeMessagingReply bounds and validates a companion reply so only the
 // closed vocabulary reaches the browser.
 func DecodeMessagingReply(r io.Reader, app MessagingApp) (MessagingControlReply, error) {
-	const limit = 64 << 10
+	// 128 bounded labels can triple (or more) when JSON escapes them.
+	const limit = 256 << 10
 	b, err := io.ReadAll(io.LimitReader(r, limit+1))
 	if err != nil || len(b) > limit {
 		return MessagingControlReply{}, ErrRefused

@@ -159,6 +159,9 @@ func main() {
 	// Native Pi creates settings using the inherited umask. Keep invented
 	// credentials/settings private, independently of the developer or runner.
 	syscall.Umask(0077)
+	if len(os.Args) == 3 && os.Args[1] == "fake-messaging" {
+		os.Exit(runFakeMessaging(os.Args[2]))
+	}
 	// Git runs this binary as the registered Gitea credential helper, as it
 	// runs the installed open-habitat binary in production.
 	if len(os.Args) >= 2 && (os.Args[1] == "gitea" || os.Args[1] == "gitlab") {
@@ -197,6 +200,19 @@ func main() {
 		log.Fatal(e)
 	}
 	defer os.RemoveAll(tmp)
+	messagingCtx, stopMessaging := context.WithCancel(context.Background())
+	defer stopMessaging()
+	var messaging fixtureMessagingCaller
+	if os.Getenv("BROWSER_HOST_MESSAGING") == "1" {
+		self, err := os.Executable()
+		if err != nil {
+			log.Fatal(err)
+		}
+		messaging, err = fixtureMessaging(messagingCtx, tmp, self)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
 	giteaServer := startGiteaFixture(tmp)
 	if giteaServer != nil {
 		defer giteaServer.Close()
@@ -885,7 +901,7 @@ esac
 			cfg.SignIn, cfg.ClientID, cfg.ClientSecret, cfg.CallbackURL = gateway.SignInLocal, "", "", ""
 			provider, random = nil, localRandom
 		}
-		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{Version: version, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
+		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{MessagingFixture: messaging, Version: version, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", paths[p])
 		}, SnapshotPeerUID: func(c *net.UnixConn) int { return peers[c.RemoteAddr().String()] }})
 		if err != nil {
@@ -963,6 +979,12 @@ esac
 				w.Header().Set("Content-Type", "application/json")
 				fmt.Fprintf(w, `{"view_id":%q}`, id)
 				return
+			case "/fixture/messaging-scan":
+				if messaging == nil {
+					http.NotFound(w, r)
+					return
+				}
+				fixtureMessagingScan(tmp, w, r)
 			case "/fixture/lab-marker":
 				if !lab {
 					http.NotFound(w, r)

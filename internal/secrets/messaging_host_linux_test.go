@@ -543,10 +543,13 @@ func TestMessagingControlRoutes(t *testing.T) {
 	stage.expect(`{"op":"link","device_name":"Open Habitat"}`)
 	stage.emit(`{"event":"pairing","pairing":"sgnl://linkdevice?fixture=2"}`)
 	eventually(t, "pairing", func() bool { return h.Control(Signal, sessionA).Pairing != "" })
-	if r := decode(call("/v1/messaging/signal/status", `{"session":"`+sessionA+`"}`)); r.Pairing != "sgnl://linkdevice?fixture=2" || r.ExpiresAt == nil {
+	if r := decode(call("/v1/messaging/signal/status", `{"session":"`+sessionA+`"}`)); r.Pairing != "" || r.ExpiresAt != nil {
+		t.Fatal("ordinary status returned pairing material")
+	}
+	if r := decode(call("/v1/messaging/signal/pairing", `{"session":"`+sessionA+`"}`)); r.Pairing != "sgnl://linkdevice?fixture=2" || r.ExpiresAt == nil {
 		t.Fatal("owner session lost pairing", r)
 	}
-	if r := decode(call("/v1/messaging/signal/status", `{"session":"`+sessionB+`"}`)); r.Pairing != "" || r.ExpiresAt != nil {
+	if r := decode(call("/v1/messaging/signal/pairing", `{"session":"`+sessionB+`"}`)); r.Pairing != "" || r.ExpiresAt != nil {
 		t.Fatal("pairing reached another session", r)
 	}
 	if w := call("/v1/messaging/session-end", `{"session":"`+sessionA+`"}`); w.Code != 204 {

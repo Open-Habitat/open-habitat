@@ -242,8 +242,8 @@ func TestMessagingDistinctUIDs(t *testing.T) {
 	}
 	stage.expect(`{"op":"link","device_name":"Open Habitat"}`)
 	stage.emit(`{"event":"pairing","pairing":"sgnl://linkdevice?lab=1"}`)
-	eventually(t, "pairing", func() bool { return control("status", sessionA).Pairing != "" })
-	if r := control("status", sessionB); r.Pairing != "" {
+	eventually(t, "pairing", func() bool { return control("pairing", sessionA).Pairing != "" })
+	if r := control("pairing", sessionB); r.Pairing != "" {
 		t.Fatal("pairing reached another session")
 	}
 	stage.command("state lab-account")

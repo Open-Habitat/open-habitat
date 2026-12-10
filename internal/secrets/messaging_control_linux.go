@@ -87,7 +87,7 @@ func (h *MessagingHost) controlHandler() http.Handler {
 		}
 		var err error
 		switch op {
-		case "status":
+		case "status", "pairing":
 		case "link":
 			err = h.Begin(a, req.Session)
 		case "cancel":
@@ -106,7 +106,12 @@ func (h *MessagingHost) controlHandler() http.Handler {
 			http.Error(w, "refused", http.StatusConflict)
 			return
 		}
-		view := h.Control(a, req.Session)
+		var session string
+		if op == "link" || op == "pairing" {
+			session = req.Session
+		}
+		view := h.Control(a, session)
+		w.Header().Set("Cache-Control", "no-store")
 		reply := MessagingControlReply{Version: 1, App: a, State: view.State, Generation: view.Generation, Chats: view.Chats, Pairing: view.Pairing}
 		if view.Pairing != "" {
 			reply.ExpiresAt = &view.Expires

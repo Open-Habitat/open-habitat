@@ -244,9 +244,10 @@ type AuthOptions struct {
 	Random    io.Reader
 	// Log receives only fixed event fields and server-generated attempt IDs.
 	// Production defaults to JSONL on stderr.
-	Log             *slog.Logger
-	SnapshotDial    func(context.Context, string) (net.Conn, error) // test seam; production uses one Unix dial
-	SnapshotPeerUID func(*net.UnixConn) int                         // test seam; production reads SO_PEERCRED
+	Log              *slog.Logger
+	SnapshotDial     func(context.Context, string) (net.Conn, error) // test seam; production uses one Unix dial
+	SnapshotPeerUID  func(*net.UnixConn) int                         // test seam; production reads SO_PEERCRED
+	MessagingFixture messagingCaller                                 // synthetic host only; production uses the control socket
 }
 type pending struct {
 	verifier, browser, returnTo, attempt, accessEmail string
@@ -286,6 +287,7 @@ type Auth struct {
 	// endMessaging tells the person's companion that a session ended, so its
 	// link attempt and staged keys go now, not at expiry (publishSessions).
 	endMessaging     func(session)
+	messagingFixture messagingCaller
 	githubExpiryFile string
 	githubExpiryMu   sync.Mutex
 	version          string
@@ -431,7 +433,7 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Auth{githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[string]admission{}, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access}
+	a := &Auth{messagingFixture: opts.MessagingFixture, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[string]admission{}, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access}
 	if err := a.loadAdministration(opts.AdminFile); err != nil {
 		return nil, err
 	}

@@ -1,0 +1,45 @@
+.messaging-dialog {
+  max-block-size: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+.messaging-dialog .dl-qr {
+  display: block;
+  inline-size: min(100%, 16rem);
+  block-size: auto;
+  margin-inline: auto;
+}
+
+.messaging-chat-list {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  max-block-size: 15rem;
+  overflow: auto;
+}
+
+.messaging-chat {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  padding: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.messaging-chat[data-focus-visible] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.messaging-chat-check {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 1px solid currentColor;
+  border-radius: 0.15rem;
+}
+
+.messaging-chat small {
+  display: block;
+}

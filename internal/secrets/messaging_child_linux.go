@@ -50,12 +50,13 @@ type adapterFrame struct {
 type adapterRow struct {
 	Peer  string `json:"peer"`
 	Label string `json:"label"`
+	Group bool   `json:"group,omitempty"`
 }
 
 func rows(r []adapterRow) []DirectChat {
 	out := make([]DirectChat, 0, len(r))
 	for _, c := range r {
-		out = append(out, DirectChat{Peer: c.Peer, Label: c.Label})
+		out = append(out, DirectChat{Peer: c.Peer, Label: c.Label, Group: c.Group})
 	}
 	return out
 }

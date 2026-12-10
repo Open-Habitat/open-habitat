@@ -21,6 +21,8 @@ func TestMessagingSettingsAuthorizationAndBinding(t *testing.T) {
 		code, calls int
 	}{
 		{"status", "signal/status", "", 200, 1},
+		{"pairing", "signal/pairing", "", 200, 1},
+		{"pairing without csrf", "signal/pairing", "", 403, 0},
 		{"link", "whatsapp/link", "", 200, 1},
 		{"select", "signal/select", `{"generation":"0123456789abcdef0123456789abcdef","chats":["00000000000000000000000000000001"]}`, 200, 1},
 		{"stale select", "signal/select", `{"generation":"0123456789abcdef0123456789abcdef","chats":[]}`, 409, 1},
@@ -79,7 +81,7 @@ func TestMessagingSettingsAuthorizationAndBinding(t *testing.T) {
 			switch tc.name {
 			case "wrong origin":
 				origin = "https://other.test"
-			case "no csrf":
+			case "no csrf", "pairing without csrf":
 				csrf = ""
 			case "wrong method":
 				method = "GET"
@@ -117,8 +119,12 @@ func TestMessagingSettingsAuthorizationAndBinding(t *testing.T) {
 					t.Fatal("reply", w.Body.String())
 				}
 				pairing, _ := reply["pairing"].(map[string]any)
-				if pairing["uri"] != "sgnl://linkdevice?fixture" || pairing["expires_at"] != "2026-01-01T12:02:00Z" || len(reply) != 5 {
-					t.Fatal("reply shape", w.Body.String())
+				if tc.name == "link" || tc.name == "pairing" {
+					if pairing["uri"] != "sgnl://linkdevice?fixture" || pairing["expires_at"] != "2026-01-01T12:02:00Z" {
+						t.Fatal("missing pairing material")
+					}
+				} else if _, present := reply["pairing"]; present {
+					t.Fatal("ordinary response contained pairing material")
 				}
 			}
 		})

@@ -63,7 +63,7 @@ func (a *Auth) messagingSettings(call messagingCaller) http.HandlerFunc {
 			return
 		}
 		switch op {
-		case "status", "link", "cancel", "disconnect":
+		case "status", "link", "pairing", "cancel", "disconnect":
 			if r.ContentLength != 0 {
 				safe(w, http.StatusBadRequest, "invalid_request")
 				return
@@ -137,7 +137,7 @@ func (a *Auth) messagingSettings(call messagingCaller) http.HandlerFunc {
 			return
 		}
 		out := messagingSettingsReply{SchemaVersion: 1, App: reply.App, State: reply.State, Generation: reply.Generation, Chats: reply.Chats}
-		if reply.Pairing != "" && reply.ExpiresAt != nil {
+		if (op == "link" || op == "pairing") && reply.Pairing != "" && reply.ExpiresAt != nil {
 			out.Pairing = &messagingPairing{URI: reply.Pairing, ExpiresAt: reply.ExpiresAt.UTC()}
 		}
 		w.Header().Set("Cache-Control", "no-store")

@@ -2,7 +2,7 @@
 created: 2026-12-10
 updated: 2026-12-10
 type: task
-status: open
+status: in-progress
 priority: normal
 provenance: chat
 source_ref: taskfleet:01m9gj3pkdc3bv0y04v4za4ccm/implementation-part:messaging-settings-link-flow

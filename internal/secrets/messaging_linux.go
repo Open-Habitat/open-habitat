@@ -68,10 +68,12 @@ type MessagingStage struct {
 }
 
 // DirectChat is verified metadata from a trusted adapter, not user input.
-// Unverified, ambiguous, and unsupported identities must not be supplied.
+// Unverified and ambiguous identities must not be supplied. Groups are
+// Settings-only rows and do not belong to the selectable direct-chat set.
 type DirectChat struct {
 	Peer  string
 	Label string
+	Group bool
 }
 
 type SelectedChat struct {
@@ -139,7 +141,7 @@ type messagingSlot struct {
 	state     MessagingState
 	stage     *MessagingStage
 	link      *MessagingLink
-	known     map[string]string
+	known     map[string]DirectChat
 	chosen    map[string]*choice
 }
 
@@ -174,6 +176,10 @@ func (m *Messaging) Status(app MessagingApp) MessagingState {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.status()
+}
+
+func (s *messagingSlot) status() MessagingState {
 	s.expire()
 	switch {
 	case s.stage != nil:
@@ -220,11 +226,11 @@ func validText(value string, limit int) bool {
 	return len(value) <= limit && strings.TrimSpace(value) != "" && utf8.ValidString(value) && !strings.ContainsRune(value, 0)
 }
 
-func chatMap(chats []DirectChat) (map[string]string, bool) {
+func chatMap(chats []DirectChat) (map[string]DirectChat, bool) {
 	if len(chats) > maxChats {
 		return nil, false
 	}
-	result := make(map[string]string, len(chats))
+	result := make(map[string]DirectChat, len(chats))
 	for _, c := range chats {
 		if !validText(c.Peer, 256) || !validText(c.Label, 256) {
 			return nil, false
@@ -232,7 +238,7 @@ func chatMap(chats []DirectChat) (map[string]string, bool) {
 		if _, ok := result[c.Peer]; ok {
 			return nil, false
 		}
-		result[c.Peer] = c.Label
+		result[c.Peer] = c
 	}
 	return result, true
 }
@@ -431,10 +437,10 @@ func (m *Messaging) UpdateChats(link *MessagingLink, account string, chats []Dir
 	s.replaceChats(known)
 }
 
-func (s *messagingSlot) replaceChats(known map[string]string) {
+func (s *messagingSlot) replaceChats(known map[string]DirectChat) {
 	s.known = known
 	for peer, c := range s.chosen {
-		if _, present := known[peer]; !present {
+		if row, present := known[peer]; !present || row.Group {
 			c.purge()
 			delete(s.chosen, peer)
 		}
@@ -453,10 +459,15 @@ func (m *Messaging) Select(link *MessagingLink, peers []string) error {
 	if s.link != link {
 		return ErrRefused
 	}
+	return s.selectPeers(peers)
+}
+
+// selectPeers runs under s.mu and invalidates every older Settings view.
+func (s *messagingSlot) selectPeers(peers []string) error {
 	next := make(map[string]*choice, len(peers))
 	for _, peer := range peers {
-		label, known := s.known[peer]
-		if !known || next[peer] != nil {
+		row, known := s.known[peer]
+		if !known || row.Group || next[peer] != nil {
 			return ErrRefused
 		}
 		if old := s.chosen[peer]; old != nil {
@@ -472,8 +483,13 @@ func (m *Messaging) Select(link *MessagingLink, peers []string) error {
 		if _, err := rand.Read(key[:]); err != nil {
 			return ErrRefused
 		}
-		next[peer] = &choice{peer: peer, chat: SelectedChat{Handle: hex.EncodeToString(key[:]), Label: label}, since: time.Now()}
+		next[peer] = &choice{peer: peer, chat: SelectedChat{Handle: hex.EncodeToString(key[:]), Label: row.Label}, since: time.Now()}
 	}
+	var revision [16]byte
+	if _, err := rand.Read(revision[:]); err != nil {
+		return ErrRefused
+	}
+	s.link.origin.generation = hex.EncodeToString(revision[:])
 	for peer, c := range s.chosen {
 		if next[peer] == nil {
 			c.purge()
@@ -557,6 +573,7 @@ type SettingsChat struct {
 	ID       string `json:"id"`
 	Label    string `json:"label"`
 	Selected bool   `json:"selected"`
+	Group    bool   `json:"group,omitempty"`
 }
 
 // MessagingSettings is what Settings may see of one app's link.
@@ -567,21 +584,20 @@ type MessagingSettings struct {
 }
 
 func (m *Messaging) Settings(app MessagingApp) MessagingSettings {
-	state := m.Status(app)
 	s := m.slot(app)
 	if s == nil || !s.supported {
-		return MessagingSettings{State: state}
+		return MessagingSettings{State: MessagingUnsupported, Chats: []SettingsChat{}}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	view := MessagingSettings{State: state, Chats: []SettingsChat{}}
+	view := MessagingSettings{State: s.status(), Chats: []SettingsChat{}}
 	if s.link == nil {
 		return view
 	}
 	view.Generation = s.link.origin.generation
-	for peer, label := range s.known {
+	for peer, row := range s.known {
 		_, selected := s.chosen[peer]
-		view.Chats = append(view.Chats, SettingsChat{ID: s.link.chatID(peer), Label: label, Selected: selected})
+		view.Chats = append(view.Chats, SettingsChat{ID: s.link.chatID(peer), Label: row.Label, Selected: selected, Group: row.Group})
 	}
 	slices.SortFunc(view.Chats, func(a, b SettingsChat) int {
 		if c := strings.Compare(a.Label, b.Label); c != 0 {
@@ -601,10 +617,10 @@ func (m *Messaging) SelectSettings(app MessagingApp, generation string, ids []st
 		return ErrRefused
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	link := s.link
 	var peers []string
 	if link == nil || generation == "" || link.origin.generation != generation {
-		s.mu.Unlock()
 		return ErrRefused
 	}
 	byID := make(map[string]string, len(s.known))
@@ -614,15 +630,11 @@ func (m *Messaging) SelectSettings(app MessagingApp, generation string, ids []st
 	for _, id := range ids {
 		peer, ok := byID[id]
 		if !ok {
-			s.mu.Unlock()
 			return ErrRefused
 		}
 		peers = append(peers, peer)
 	}
-	s.mu.Unlock()
-	// Select rechecks the exact token under the lock, so a pause, recovery or
-	// replacement between these two steps refuses rather than misapplies.
-	return m.Select(link, peers)
+	return s.selectPeers(peers)
 }
 
 func (m *Messaging) List(app MessagingApp) []SelectedChat {
