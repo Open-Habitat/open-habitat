@@ -2,13 +2,15 @@
 created: 2026-12-10
 updated: 2026-12-10
 type: task
-status: untriaged
+status: open
 priority: normal
 provenance: conductor
 source_ref: taskfleet:01m9gg3wr1k97hy8cwe1dm87zc/first-slice:secret-egress-gateway-control
 originating_run: 01m9gg3wr1k97hy8cwe1dm87zc
 originating_run_kind: spinoff
 blocked_by: ['@secret-egress-provision-use']
+lane: secret-egress
+lane_seq: 3
 ---
 
 # Route Settings and trusted CLI control directly to the companion
