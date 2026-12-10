@@ -64,6 +64,12 @@ type Options struct {
 	// hook. A Guarded call is made only through a relay whose parent it
 	// accepts; nil accepts none, so every Guarded call is refused.
 	Asks func(pid int) bool
+	// Approve, when set, decides every Guarded call instead of Asks: it
+	// gets the exact call the slot would send and blocks until the person
+	// has decided it, and only its nil lets the call run, under the binding
+	// key it was approved for. A holder outside the person's UID sets it,
+	// where a relay's parent process proves nothing (Ledger, ADR 0042).
+	Approve func(ctx context.Context, a Approval) error
 	// started, when set, observes every child start (tests).
 	started func(Binding)
 }
@@ -300,6 +306,7 @@ var (
 	errAccount     = &rpcError{-32000, "This Microsoft account is not connected in Habitat; the person can connect it in Settings → Integrations."}
 	errChanged     = &rpcError{-32000, "The Microsoft account's connection changed or was removed while this call waited; the call was not made."}
 	errNotAsked    = &rpcError{-32000, "This Microsoft call sends, deletes or shares on the person's behalf, so the person must approve it in their Habitat conversation, where they are asked before each such call. It was not made, because this Pi is not that conversation (a Taskfleet worker, for example). Report back what you would do, with the details, and let the conversation make the call."}
+	errNotApproved = &rpcError{-32000, "This Microsoft call sends, deletes or shares on the person's behalf and was not made: the person did not approve it in their Habitat conversation, or the approval expired or was withdrawn. Do not repeat it unasked; tell the person what you meant to do."}
 	errUnknownTool = &rpcError{-32602, "That tool is not in this area. describeNamespace on the area lists its tools; another area of the same account may have it."}
 )
 

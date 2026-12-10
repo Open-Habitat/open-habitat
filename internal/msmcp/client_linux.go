@@ -31,6 +31,9 @@ type client struct {
 	// those the client withdrew, whose late answers are dropped.
 	outstanding map[string]bool
 	withdrawn   map[string]bool
+	// approving ends the approval wait of a Guarded call the client
+	// withdraws before it was decided.
+	approving map[string]context.CancelFunc
 }
 
 // maxClientLine bounds one request from Pi; tool arguments are small.
@@ -59,7 +62,7 @@ func (s *Server) serveConn(conn *net.UnixConn) {
 	_ = conn.SetReadDeadline(time.Time{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cl := &client{s: s, conn: conn, hello: h, area: AreaTools(h.Area), ctx: ctx, asked: asked, out: make(chan []byte, 256), outstanding: map[string]bool{}, withdrawn: map[string]bool{}}
+	cl := &client{s: s, conn: conn, hello: h, area: AreaTools(h.Area), ctx: ctx, asked: asked, out: make(chan []byte, 256), outstanding: map[string]bool{}, withdrawn: map[string]bool{}, approving: map[string]context.CancelFunc{}}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -207,7 +210,11 @@ func (c *client) handle(line []byte) {
 				if known {
 					c.withdrawn[string(id)] = true
 				}
+				stop := c.approving[string(id)]
 				c.mu.Unlock()
+				if stop != nil {
+					stop()
+				}
 				if known {
 					c.s.cancel(c, id, "cancelled by the client")
 				}
@@ -283,7 +290,8 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 			c.errorReply(id, errUnknownTool)
 			return
 		}
-		if !c.asked && slices.Contains(Guarded, name) {
+		guarded := slices.Contains(Guarded, name)
+		if guarded && c.s.opt.Approve == nil && !c.asked {
 			c.errorReply(id, errNotAsked)
 			return
 		}
@@ -292,6 +300,12 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 		if err != nil {
 			c.errorReply(id, errUnknownTool)
 			return
+		}
+		if guarded && c.s.opt.Approve != nil {
+			if e := c.approve(id, Approval{Account: c.hello.Account, Key: b.Key, Area: c.hello.Area, Tool: name, Params: checked}); e != nil {
+				c.errorReply(id, e)
+				return
+			}
 		}
 		call := &call{c: c, id: id, method: method, params: checked, binding: b}
 		var meta struct {
@@ -306,6 +320,32 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 		}
 		c.s.submit(call)
 	}
+}
+
+// approve waits for the person's decision on one Guarded call. The call
+// runs only if it was approved and the account still has the binding it
+// was approved under; the approved bytes are the ones submitted.
+func (c *client) approve(id json.RawMessage, a Approval) *rpcError {
+	ctx, cancel := context.WithCancel(c.ctx)
+	defer cancel()
+	c.mu.Lock()
+	if c.closed || c.withdrawn[string(id)] {
+		c.mu.Unlock()
+		return errNotApproved
+	}
+	c.approving[string(id)] = cancel
+	c.mu.Unlock()
+	err := c.s.opt.Approve(ctx, a)
+	c.mu.Lock()
+	delete(c.approving, string(id))
+	c.mu.Unlock()
+	if err != nil {
+		return errNotApproved
+	}
+	if fresh, err := c.s.resolve(a.Account); err != nil || fresh.Key != a.Key {
+		return errChanged
+	}
+	return nil
 }
 
 // filter is the area's part of the listing: the server already left out

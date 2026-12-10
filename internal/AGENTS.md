@@ -102,7 +102,13 @@ The packages divide the work as follows.
   all load the hook; from any other relay, a Taskfleet worker's included, it
   fails closed, because that Pi may load no hook and no one can be asked
   there. Human confirmation remains a mistake guard, not protection against
-  the person's own shell commands.
+  the person's own shell commands. A holder that runs the slot outside the
+  person's UID cannot rely on a relay's parent; it decides guarded calls
+  with `Options.Approve` and a `Ledger` instead, where only a decision
+  arriving over the holder's gateway control may approve, and only the exact
+  pending call under the generation it was shown with, once. Anything under
+  the person's UID being able to reach `Ledger.Decide` would turn approval
+  back into the mistake guard above.
 - `secrets/`: a person's secrets companion (ADR 0040), run by systemd as
   that person's own system account `<person>-secrets`, never as the person,
   the gateway or root, so the person's agents cannot read what it holds. Its
