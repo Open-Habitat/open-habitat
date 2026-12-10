@@ -43,7 +43,7 @@ const reportStorage = error => {
   if (code) process.stderr.write(code + '\n');
 };
 try {
-  if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.5.2') throw Error('version');
+  if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.9.0') throw Error('version');
   if (action !== 'read' && !providers.includes(provider)) throw Error('provider');
   if (provider === 'google' && !['save', 'remove'].includes(action)) throw Error('provider');
   const { SettingsManager, ModelRuntime } = await import(pathToFileURL(entry).href);

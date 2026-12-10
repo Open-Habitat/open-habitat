@@ -1,9 +1,9 @@
 ---
 created: 2026-11-23
-updated: 2026-11-24
+updated: 2026-12-10
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,7 @@ source_ref: runtime-pin:@earendil-works/pi-coding-agent@1.6.0
 lane: runtime-pins
 lane_seq: 16
 preparation: ready
+closed: 2026-12-10
 ---
 
 # Runtime pin: @earendil-works/pi-coding-agent 1.6.0 is available (pinned 1.5.2)
@@ -37,3 +38,9 @@ else stays here for the conductor.
 ### 2026-11-24T19:14:21Z · @runtime-pin-watch
 
 The automatic bump stopped before landing (run 01m87er69vv3vet8krfrcyt2s5, status failed); its prepared work and result are left for the conductor.
+
+## Resolution
+
+### 2026-12-10T09:45:39Z · @issuectl
+
+Superseded by runtime-pin-pi-coding-agent-1-9-0, which takes Pi 1.9.0 into use.
