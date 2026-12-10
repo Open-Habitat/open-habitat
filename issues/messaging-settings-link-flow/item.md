@@ -2,7 +2,7 @@
 created: 2026-12-10
 updated: 2026-12-10
 type: task
-status: in-progress
+status: done
 priority: normal
 provenance: chat
 source_ref: taskfleet:01m9gj3pkdc3bv0y04v4za4ccm/implementation-part:messaging-settings-link-flow
@@ -13,6 +13,8 @@ blocked_by: ['@messaging-companion-foundation']
 lane: messaging-apps
 lane_seq: 2
 preparation: ready
+closed: 2026-12-10
+closed_by: worker
 ---
 
 # Implement shared messaging setup and chat selection against fixtures
@@ -36,3 +38,9 @@ Run `--area contracts`, `--area web`, and `--area browser --spec <messaging-sett
 ### 2026-12-10T21:04:05Z · @conductor
 
 Conductor 10.12.2026 (maintainer: keep it simple): logout cancels a pending pairing best-effort (the gateway tells the companion; the companion drops the attempt). No cross-service fencing of native installation: if a link commits in the race window it is still the person's own account and own device, visible in Settings, and they can disconnect it. Amend ADR 0043's wording accordingly.
+
+## Resolution
+
+### 2026-12-10T21:49:11Z · @worker
+
+Fixture-only Settings landed with logout best-effort cancel, revocation on status failure, disabled/operator states, fresh chats, server-relative QR lifetime, Explain cards and ordering coverage; see result.md.
