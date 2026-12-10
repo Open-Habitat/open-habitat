@@ -1,3 +1,118 @@
+# Kierros E: prosessit merkissä, uudelleen (10.12.)
+
+## Lyhyesti Jarille
+
+Kierros D:n Kehät jää workereiden asteikoksi sellaisenaan, ja ne näkyvät
+Kiertolaisten väreissä: työskentelevä worker on korostusvärinen, sinua
+odottava keltainen. Tällä kierroksella vaihtuu vain se, missä prosessit
+ovat. Prosessit ovat agentin omia taustakomentoja (palvelin, vahti, pitkä
+käännös), joten ne piirretään merkin tilan värillä: keltaisena sinun
+vuorollasi ja vihreänä, kun agentti on valmis. Workerit ovat muita
+agentteja ja pitävät oman värinsä. D:n perustusviivat ovat poissa. Poissa
+ovat myös tuotannon ajelehtiva ovi ja erillinen palvelupiste rivin
+lopussa, joten ovi kertoo vain agentin tilan.
+
+- Lähde: `design-system/prototypes/rounds/2026-12-10-tilamerkit-prosessit-1/`
+- Rakennettu näkymä (ei versionhallinnassa):
+  `design-system/prototypes/dist/2026-12-10-tilamerkit-prosessit-1/offline.html`
+  (`node design-system/prototypes/build-round.mjs rounds/2026-12-10-tilamerkit-prosessit-1`;
+  kopio `/var/tmp/agent-keep/proto-status-marks-e/offline.html`).
+  Yksi tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä.
+  Tarkistettu `check-round.mjs`:llä (60 kuvaa, ei konsolivirheitä).
+- Kuvat: `/var/tmp/agent-keep/proto-status-marks-e/check/` (kaikki suunnat
+  vaaleana ja tummana, 1440 ja 390 px, liikkeettömänä) ja
+  `/var/tmp/agent-keep/proto-status-marks-e/sections/` (kunkin suunnan
+  asteikko ja palkit, 2× tarkkuudella, tumma liikkeessä).
+
+Sivun yläpalkissa kunkin suunnan kuvaus on yhdellä rivillä. Pääagentin
+tilan (työskentelee, odottaa taustatyötä, valmis, uusi vastaus, luettu) ja
+liikkeen (päällä, tai pois kuten vähennetyssä liikkeessä) voi vaihtaa.
+Oletusnäkymässä ovat kaikkien kolmen suunnan **matriisit** päällekkäin:
+0, 1, 2, 4 ja 6 prosessia, kukin ilman workereita sekä 1, 8 ja 24 workerin
+kanssa, rivin oikeassa koossa 20 px ja kolminkertaisena. Niiden vieressä
+ovat **vuoron tilat** kolmella kuormalla. Alempana on **Kokeile**, jossa
+workereiden, sinua odottavien workereiden ja prosessien määrää voi muuttaa
+yksi kerrallaan, kaikki kolme suuntaa rinnakkain. Valitsin vaihtaa
+suunnan, jolla piirretään leveä palkki työtilariveineen, kapea palkki ja
+puhelin.
+
+Akseli: **missä prosessit asuvat suhteessa taloon**: seinässä, asukkaan
+luona vai talon ulkopuolella.
+
+| # | Suunta | Mitä se päättää | Milloin se on oikea | Hinta |
+| --- | --- | --- | --- | --- |
+| 1 | Ikkunat | Jokainen prosessi on valaistu ikkuna talon seinässä: taustan värinen kehys katkaisee seinän, ja ikkunan valo sykkii vuorotellen. Ikkunat lisätään vasemman seinän keskeltä molempiin suuntiin (enintään kuusi), joten ovi ja avaimen kulma (oikea alakulma) jäävät vapaiksi. | Kun prosessit halutaan talon osaksi ja rauhallisiksi. Valmis talo, jonka ikkunoissa palaa valo, on suora kuva siitä, että agentti on valmis mutta sen palvelin pyörii. | Ikkuna on 20 px koossa noin 2,7 px rengas. 1–3 ikkunaa lasketaan helposti, 4 ja 6 näkyvät lähinnä "paljon". Työskentelevän merkin ovi kiertää ikkunoiden ohi, ja liikkeettömänä se pysähtyy vasempaan alakulmaan ikkunoiden viereen. |
+| 2 | Kehrä | Prosessit ovat agentin omia käsiä: ohut kehrä asukkaan ympärillä, yksi kaari kutakin prosessia kohti (yksi = pitkä kaari yhdellä raolla), pyörii hitaasti. Asukas pienenee hieman, ja workerit kiertävät ulompana. | Kun ero "agentin omat komennot" ja "muut agentit" halutaan näkyviin paikkana: omat lähellä, muut kauempana. Merkin ulkoreuna ja seinä pysyvät tuotannon kaltaisina. | Kehän säde on 20 px rivissä vain noin 2,7 px. 2, 4 ja 6 kaarta erottuvat suurennettuna mutta rivikoossa lukevat "renkaana asukkaan ympärillä". 24 workerin kanssa sisäosa on täynnä. Kapeassa palkissa kehrä kiertää kirjaimia ja koskettaa niitä. |
+| 3 | Vartijat | Jokainen prosessi on lyhyt viiva radalla kaksi yksikköä renkaan ulkopuolella, ja viivat kiertävät taloa hitaasti (22 s kierros). Liikkeettömänä ensimmäinen seisoo vasemmalla seinällä. | Kun talon sisäosa ja seinä varataan kokonaan tilalle ja workereille ja prosessien halutaan näkyvän muodosta. | Merkki näyttää rivissä hieman isommalta ja levottomammalta. 4 ja 6 viivaa lukevat 20 px koossa kaksinkertaisena katkoviivarenkaana, joka muistuttaa kapean palkin luettu-tilan katkoviivaa. Ulkokehä oli myös hylätyn kierros C:n ihmisten paikka. |
+
+Suositus: **1 Ikkunat.**
+
+- Se on ainoa, jossa prosessin määrä luetaan 20 px rivissä ilman
+  suurennusta ainakin kolmeen asti. Kehrän kaaret sulautuvat yhdeksi
+  renkaaksi, ja vartijoiden viivat näyttävät katkoviivalta.
+- Se pitää kerrokset erillään ja lisäävinä niin kuin pyysit: sisäosa on
+  workereiden (Kehät), seinä on agentin omien prosessien, ja ovi ja väri
+  kertovat tilan. Kehrä tunkee sisäosaan, jonka 24 workeria jo täyttää.
+  Vartijat vievät ulkopuolen, jonka tuleva moninpeli (C2) tai kierros A:n
+  Ulkokehä saattaa tarvita.
+- Valo on ikkunassa ilman liikettäkin: liikkeettömänä ikkuna on täysi
+  piste renkaan sisällä, joten vähennetty liike ei hukkaa mitään.
+  Vartijoiden viesti on liike.
+- Heikkous on työskentelevän merkin ovi, joka kulkee ikkunoiden ohi.
+  Liikkeessä se on lyhyt hetki kierrossa, mutta liikkeettömänä ovi on
+  aina vasemmassa alakulmassa (tuotannon pysäytyskohta). Jos se häiritsee,
+  ikkunat voi aloittaa yläseinältä (kysymys 2).
+
+## Mitä näkymä olettaa hostilta
+
+- Workerit: ei mitään uutta (`spinoffs_working`, `spinoffs_idle`).
+- Prosessien **määrä** riville, kuten kierroksessa D: määrä lasketaan
+  `waiting_on`- ja `non_waking_processes`-listoista, joten snapshotiin ei
+  tarvita uutta kenttää, vain `railNow`in rivimalliin luku. Tieto siitä,
+  että prosessi käy, jää kuvaukseen ja työkaluvihjeeseen sanoin.
+- Työtilarivin summat lasketaan selaimessa sen keskustelujen riveistä.
+
+## Kysymykset Jarille
+
+1. Mikä paikka: seinässä (1 Ikkunat), asukkaan ympärillä (2 Kehrä) vai
+   talon ulkopuolella (3 Vartijat)? Suositus on 1.
+2. Jos Ikkunat: aloitetaanko vasemman seinän keskeltä (nyt) vai
+   yläseinältä vasemmalle? Yläseinä on kauempana tuotannon pysäytetystä
+   ovesta, mutta lähempänä ovea, johon asukas koputtaa.
+3. Riittääkö "1, 2, 3, useita" prosesseille, vai pitääkö 4 ja 6 erottaa
+   rivikoossa? Tarkkaan lukuun tarvittaisiin sana kuvaukseen, ei merkkiin.
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Prosessit ovat tilan värisiä, workerit omissa väreissään
+  (Kiertolaiset).** Vaihtoehto: prosessit neutraalin värisiä. Syy:
+  prosessit ovat agentin omia ja kuuluvat sen tilaan; neutraali väri olisi
+  kolmas väri jo valmiiksi kirjavassa merkissä.
+- **Ovi ei ajelehdi prosessien takia, eikä rivin lopussa ole
+  palvelupistettä.** Syy: prosessit ovat omassa kanavassaan, ja ovi kertoo
+  vain tilan (sama kuin kierroksen D suunnissa 2 ja 3).
+- **Enintään kuusi prosessia näkyy.** Enemmän näyttää kuudelta. Syy: tila
+  loppuu, ja kuusi käynnissä olevaa prosessia on jo poikkeus.
+- **Kapea palkki:** ikkunat ja vartijat ovat samoissa paikoissa
+  ohuempina. Kehrä kiertää kirjaimia säteellä 5,3, koska keskellä on
+  työtilan kirjaimet eikä asukasta. Vaihtoehto: kehrä pois kapeasta
+  palkista. Syy: sama merkki molemmissa palkeissa.
+- **Liike pois -painike** toistaa tuotannon vähennetyn liikkeen
+  pysäytyskuvan sivulla (asukas ovella sinun vuorollasi ja luettuna), jotta
+  pysäytyskuvan voi arvioida vaihtamatta laitteen asetusta.
+- **Vuoron tiloissa on mukana "odottaa taustatyötä"** (tuotannon
+  `background`: himmeä asukas, hitaasti kiertävä ovi), koska se on tila,
+  jossa agentti odottaa juuri omia prosessejaan.
+
+## Seuraava kierros
+
+Ehdotus: kun paikka on valittu, **koko merkki yhdellä sivulla**: Kehät ja
+Kiertolaiset (tai rinnakkaisen kierroksen aaltoversio), valittu
+prosessikanava, kierroksen F odotustila ja C2:n moninpeli samassa
+matriisissa kaikkine tiloineen. Siitä nähdään, mahtuvatko kanavat toisiinsa
+20 px koossa, ennen kuin merkistä tehdään vedos ja toteutus
+(`HabitatMark`-kerros ja rivimallin prosessiluku).
+
 # Kierros F: odottaminen rauhallisesti (10.12.)
 
 ## Lyhyesti Jarille
