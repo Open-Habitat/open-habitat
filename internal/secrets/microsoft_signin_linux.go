@@ -379,7 +379,7 @@ func (m *Microsoft) seed(ctx context.Context, s *msSignIn, app integrationapps.M
 	if err != nil || !result.Success {
 		return ReasonFailed
 	}
-	if !strings.EqualFold(result.Account.TenantID, tenant) || !strings.EqualFold(result.Account.LocalAccountID, object) || home == "" || len(home) > 160 || strings.ContainsAny(home, "\x00\r\n=") {
+	if !strings.EqualFold(result.Account.TenantID, tenant) || !strings.EqualFold(result.Account.LocalAccountID, object) || !microsoftHome.MatchString(home) {
 		return ReasonAccountMismatch
 	}
 	out, err = runNative(ctx, server, append(microsoftNativeArgs(allowed), "--list-accounts"), append(env, "MS365_MCP_EXPECTED_HOME_ACCOUNT_ID="+home), stage, nil)

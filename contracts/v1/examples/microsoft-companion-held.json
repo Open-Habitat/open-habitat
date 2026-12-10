@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "connections": [
+    {"name": "person@example.test~00000000-0000-4000-8000-0000000000a1", "level": "full", "state": "ready"}
+  ],
+  "sign_in": {"state": "done", "connection": "person@example.test~00000000-0000-4000-8000-0000000000a1", "level": "full"}
+}

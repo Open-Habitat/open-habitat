@@ -48,6 +48,9 @@ checks = {
     "microsoft-approvals.json": "microsoft-approvals.schema.json",
     "microsoft-approval-decide.json": "microsoft-approvals.schema.json",
     "microsoft-approval-outcome.json": "microsoft-approvals.schema.json",
+    "microsoft-companion-waiting.json": "microsoft-companion.schema.json",
+    "microsoft-companion-held.json": "microsoft-companion.schema.json",
+    "microsoft-companion-signin.json": "microsoft-companion.schema.json",
     "messaging-settings-linking.json": "messaging-settings.schema.json",
     "messaging-settings-available.json": "messaging-settings.schema.json",
     "messaging-settings-selection.json": "messaging-settings.schema.json",
@@ -329,6 +332,14 @@ for change in (
     bad = {k: v for k, v in bad.items() if v is not None}
     must_reject("messaging-settings.schema.json", bad)
 must_reject("messaging-settings.schema.json", {"generation": "0123456789abcdef0123456789abcdef", "chats": ["x"]})
+companion_view = json.loads((ROOT / "contracts/v1/examples/microsoft-companion-held.json").read_text())
+for bad in (
+    {**companion_view, "token": "x"},
+    {**companion_view, "connections": [{"name": "../x", "level": "full", "state": "ready"}]},
+    {**companion_view, "sign_in": {"state": "failed", "reason": "AADSTS50076"}},
+    {**companion_view, "sign_in": {"state": "waiting", "verification_uri": "https://evil.example/"}},
+):
+    must_reject("microsoft-companion.schema.json", bad)
 
 # A permission question has its typed parts, and only a permission question does.
 permission_event = next(e for e in events if e["kind"] == "question.requested" and e["payload"]["question_kind"] == "permission")

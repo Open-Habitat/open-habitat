@@ -2478,6 +2478,17 @@ and socket, with no installation step: POST
 session, app Origin and CSRF header, and the conversation's permission
 question uses them. Nothing is held until a connection is moved into the
 companion.
+POST `/api/v1/account/microsoft/companion/<status|signin|cancel|disconnect>`
+takes the same session checks and signs a Microsoft connection in to the
+companion with Microsoft's device code, shows what it holds, or removes it.
+The companion reads the applications and pinned tools from
+`/opt/open-habitat/integrations.json` (root's, 0644, as `host apply` writes
+it) and runs the installed native tools under its own account, so it needs
+outbound HTTPS to `login.microsoftonline.com` and `graph.microsoft.com`,
+which its unit already allows. No installation step is added. A connection
+signed in there is not yet used by the person's agents: their existing
+connection keeps running in their own account, not isolated, until the
+cutover reaches them.
 
 A trusted client that already holds its own Settings session can feed the JSON
 object `{"session":"<session cookie value>","csrf":"<session CSRF value>"}` directly

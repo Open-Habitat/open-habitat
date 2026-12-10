@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "connections": [],
+  "sign_in": {
+    "state": "waiting",
+    "connection": "person@example.test~00000000-0000-4000-8000-0000000000a1",
+    "level": "full",
+    "user_code": "ABCD-EFGH",
+    "verification_uri": "https://microsoft.com/devicelogin",
+    "expires_in": 897
+  }
+}

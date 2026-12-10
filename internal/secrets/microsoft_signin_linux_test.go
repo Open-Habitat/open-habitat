@@ -85,8 +85,15 @@ func (e *entra) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // fakeTools writes the two native programs as shell scripts: the adapter
 // writes a cache that holds no part of the grant and names the account;
 // the server answers --list-accounts with the pinned home.
-func fakeTools(t *testing.T) map[string]string {
-	dir := t.TempDir()
+func fakeTools(t *testing.T) map[string]string { return fakeToolsIn(t.TempDir(), "") }
+
+// fakeToolsIn writes them into dir; with serve set, the server runs that
+// program as a fake native MCP server recording into the connection's HOME.
+func fakeToolsIn(dir, serve string) map[string]string {
+	run := "exit 3"
+	if serve != "" {
+		run = `SECRETS_FAKE_NATIVE="$HOME" exec ` + serve
+	}
 	adapter := filepath.Join(dir, "microsoft-native")
 	server := filepath.Join(dir, "ms-365-mcp-server")
 	os.WriteFile(adapter, []byte(`#!/bin/sh
@@ -96,13 +103,13 @@ printf '{}' > "$MS365_MCP_SELECTED_ACCOUNT_PATH"
 printf 'key' > "$HOME/.cache-key"
 printf '%s\n' "$HOME" > "$HOME/.adapter-home"
 printf '{"success":true,"account":{"tenant_id":"`+synthTenant+`","local_account_id":"`+synthObject+`","home_account_id":"`+synthHome+`"}}'
-`), 0700)
+`), 0755)
 	os.WriteFile(server, []byte(`#!/bin/sh
 for a in "$@"; do last=$a; done
-[ "$last" = --list-accounts ] || exit 3
+[ "$last" = --list-accounts ] || { `+run+`; }
 [ "$MS365_MCP_EXPECTED_HOME_ACCOUNT_ID" = "`+synthHome+`" ] || exit 4
 printf '{"accounts":[{"id":"%s"}]}' "$MS365_MCP_EXPECTED_HOME_ACCOUNT_ID"
-`), 0700)
+`), 0755)
 	return map[string]string{"microsoft-native": adapter, "ms-365-mcp-server": server}
 }
 

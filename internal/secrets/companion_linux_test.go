@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/integrationapps"
 	"github.com/open-habitat/open-habitat/internal/msmcp"
 )
 
@@ -237,10 +238,20 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 		// One synthetic Microsoft connection whose native server is this
 		// binary, run by the slot under the companion's UID.
 		self, _ := os.Executable()
-		microsoftResolver = func(c Config, _ *microsoftStore) msmcp.Resolver {
+		// A synthetic Entra on loopback inside this networkless container,
+		// and native tools whose server is this binary again: a connection
+		// signed in over control is then served by the real resolver.
+		entraSrv := httptest.NewServer(&entra{upn: "a@example.test", scope: "User.Read Mail.ReadWrite Mail.Send"})
+		defer entraSrv.Close()
+		microsoftLoginBase, microsoftGraphMe, microsoftPollFloor = entraSrv.URL+"/", entraSrv.URL+"/me", 10*time.Millisecond
+		tools := fakeToolsIn(t.TempDir(), self)
+		loadOperator = func() (integrationapps.MicrosoftOperator, bool) {
+			return integrationapps.MicrosoftOperator{Sections: map[string]integrationapps.MicrosoftRegistration{"microsoft": {ClientID: synthClient, TenantID: synthTenant}}, Tools: tools}, true
+		}
+		microsoftResolver = func(c Config, store *microsoftStore) msmcp.Resolver {
 			return func(account string) (msmcp.Binding, error) {
 				if account != "a@example.test" {
-					return msmcp.Binding{}, ErrRefused
+					return store.resolver()(account)
 				}
 				return msmcp.Binding{Account: account, Key: "synthetic-1", Path: self, Env: []string{"PATH=/usr/bin:/bin", "SECRETS_FAKE_NATIVE=" + c.State}, Dir: c.State}, nil
 			}
@@ -296,6 +307,12 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 		return
 	case "decider":
 		deciderRole(t)
+		return
+	case "signer":
+		signerRole(t)
+		return
+	case "held-relay":
+		heldRelayRole(t)
 		return
 	case "probe":
 		probe(t)
@@ -451,6 +468,49 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 	if srv.ProcessState != nil {
 		t.Fatalf("companion ended: %s", out.String())
 	}
+
+	// A Microsoft connection signed in to the companion: only the gateway
+	// can sign in, read or disconnect over control; the cache is the
+	// companion's alone and holds no part of the grant; the person's relay
+	// uses it and the native server runs as the companion.
+	t.Run("held connection", func(t *testing.T) {
+		run := func(name string, uid int, env ...string) {
+			t.Helper()
+			cmd := asUser(uid, uid, name)
+			cmd.Env = append(cmd.Env, env...)
+			if b, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%s: %v\n%s\ncompanion: %s", name, err, b, out.String())
+			}
+		}
+		run("signer", alice, "SECRETS_EXPECT=denied")
+		run("signer", bob, "SECRETS_EXPECT=denied")
+		run("signer", gateway, "SECRETS_EXPECT=signin")
+		dir := filepath.Join(state, "microsoft", synthName)
+		filepath.Walk(filepath.Join(state, "microsoft"), func(p string, info os.FileInfo, err error) error {
+			if err != nil {
+				t.Fatal(err)
+			}
+			st := info.Sys().(*syscall.Stat_t)
+			if st.Uid != companion || info.Mode().Perm()&0077 != 0 {
+				t.Errorf("%s is %v uid %d", p, info.Mode(), st.Uid)
+			}
+			if b, _ := os.ReadFile(p); info.Mode().IsRegular() && strings.Contains(string(b), synthRefresh) {
+				t.Errorf("%s holds the grant", p)
+			}
+			return nil
+		})
+		expect("person reads the held cache", alice, alice, "SECRETS_EXPECT=private", "SECRETS_FILE="+filepath.Join(dir, ".token-cache.json"))
+		run("held-relay", alice, "SECRETS_EXPECT=served")
+		calls, err := os.ReadFile(filepath.Join(dir, "native-calls"))
+		if want := "21101 list-mail-folders held\n"; err != nil || string(calls) != want {
+			t.Fatalf("native calls %q, want %q (%v)", calls, want, err)
+		}
+		run("signer", gateway, "SECRETS_EXPECT=disconnect")
+		if _, err := os.Stat(dir); !os.IsNotExist(err) {
+			t.Fatalf("disconnect left the connection: %v", err)
+		}
+		run("held-relay", alice, "SECRETS_EXPECT=refused")
+	})
 	t.Run("messaging use kernel peer", func(t *testing.T) {
 		// The running companion created its own messaging use socket in the
 		// use directory, owned by it in the person's group.
@@ -529,6 +589,80 @@ func relayRole(t *testing.T) {
 	}
 	if got, ok := call(other, or, 2, "list-mail-folders", "read"); !ok || got != "list-mail-folders:read" {
 		t.Fatalf("read: %s", got)
+	}
+}
+
+// signerRole signs a connection in over control as the gateway, and checks
+// that nobody else can.
+func signerRole(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	call := func(op, conn, level string) (MicrosoftControlReply, error) {
+		return CallMicrosoftControl(ctx, "alice", 21001, MicrosoftCall{Operation: op, Session: msSessionA, Connection: conn, Level: level})
+	}
+	switch os.Getenv("SECRETS_EXPECT") {
+	case "denied":
+		for _, op := range []string{"status", "signin", "disconnect"} {
+			conn, level := "", ""
+			if op != "status" {
+				conn = synthName
+			}
+			if op == "signin" {
+				level = "full"
+			}
+			if r, err := call(op, conn, level); err != ErrRefused || r.Connections != nil {
+				t.Fatalf("%s by a non-gateway peer: %+v %v", op, r, err)
+			}
+		}
+	case "signin":
+		r, err := call("signin", synthName, "full")
+		if err != nil || r.SignIn == nil {
+			t.Fatalf("signin: %+v %v", r, err)
+		}
+		for r.SignIn != nil && r.SignIn.State != SignInDone {
+			if r.SignIn.State == SignInFailed || ctx.Err() != nil {
+				t.Fatalf("sign-in: %+v", r.SignIn)
+			}
+			time.Sleep(20 * time.Millisecond)
+			if r, err = call("status", "", ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(r.Connections) != 1 || r.Connections[0] != (MicrosoftConnectionView{Name: synthName, Level: "full", State: "ready"}) {
+			t.Fatalf("connections %+v", r.Connections)
+		}
+		// Another session sees the connection, never a sign-in of this one.
+		other, err := CallMicrosoftControl(ctx, "alice", 21001, MicrosoftCall{Operation: "status", Session: msSessionB})
+		if err != nil || other.SignIn != nil || len(other.Connections) != 1 {
+			t.Fatalf("other session: %+v %v", other, err)
+		}
+	case "disconnect":
+		r, err := call("disconnect", synthName, "")
+		if err != nil || len(r.Connections) != 0 {
+			t.Fatalf("disconnect: %+v %v", r, err)
+		}
+	}
+}
+
+// heldRelayRole is the person's relay for the signed-in connection.
+func heldRelayRole(t *testing.T) {
+	conn, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: MicrosoftSocketPath("alice"), Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	hello, _ := json.Marshal(msmcp.Hello{Version: 1, Provider: "microsoft", Account: synthName, Area: "mail", Conversation: "pi:qualification"})
+	conn.Write(append(hello, '\n'))
+	req, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "list-mail-folders", "arguments": map[string]any{"tag": "held"}}})
+	conn.Write(append(req, '\n'))
+	conn.SetReadDeadline(time.Now().Add(30 * time.Second))
+	line, err := bufio.NewReader(conn).ReadBytes('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	served := strings.Contains(string(line), `"list-mail-folders:held"`)
+	if want := os.Getenv("SECRETS_EXPECT") == "served"; served != want {
+		t.Fatalf("held connection call (want served=%v): %s", want, line)
 	}
 }
 

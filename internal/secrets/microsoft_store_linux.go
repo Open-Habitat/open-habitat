@@ -51,6 +51,8 @@ var (
 	microsoftAddress     = regexp.MustCompile(`^[a-z0-9._%+-]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$`)
 	microsoftAddressDots = regexp.MustCompile(`\.\.|^\.|\.@|@\.|\.$`)
 	microsoftTenant      = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	// microsoftHome is MSAL's homeAccountId as the native adapter admits it.
+	microsoftHome = regexp.MustCompile(`^[A-Za-z0-9._-]{1,160}$`)
 )
 
 func validMicrosoftAddress(s string) bool {
@@ -87,7 +89,7 @@ func (c microsoftConnection) valid(name string) bool {
 	_, tenant, ok := splitMicrosoftName(name)
 	return ok && c.Version == 1 && c.Name == name && validMicrosoftLevel(c.Level) && microsoftTenant.MatchString(strings.ToLower(c.ClientID)) &&
 		strings.ToLower(c.TenantID) == tenant && c.Allowed != "" && len(c.Allowed) <= 1024 && !strings.ContainsAny(c.Allowed, "\x00\r\n") &&
-		c.Home != "" && len(c.Home) <= 160 && !strings.ContainsAny(c.Home, "\x00\r\n=") && hexID(c.Generation) && !c.SignedIn.IsZero()
+		microsoftHome.MatchString(c.Home) && hexID(c.Generation) && !c.SignedIn.IsZero()
 }
 
 // loadOperator reads the operator's Microsoft applications and pinned tools

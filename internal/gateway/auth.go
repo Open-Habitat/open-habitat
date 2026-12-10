@@ -285,7 +285,8 @@ type session struct {
 }
 type Auth struct {
 	// endMessaging tells the person's companion that a session ended, so its
-	// link attempt and staged keys go now, not at expiry (publishSessions).
+	// link attempt, staged keys and Microsoft sign-in go now, not at expiry
+	// (publishSessions).
 	endMessaging     func(session)
 	messagingFixture messagingCaller
 	githubExpiryFile string

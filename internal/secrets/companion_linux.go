@@ -397,6 +397,9 @@ func pinnedPersonUID(person, pin string) (int, error) {
 
 // Run serves the gateway control protocol on the single inherited listener.
 func Run(ctx context.Context, person string) error {
+	// Native programs write the caches; nothing the companion or they
+	// create is for anyone else, whatever umask the unit gave.
+	unix.Umask(0o077)
 	c, err := Resolve(person)
 	if err != nil {
 		return err
