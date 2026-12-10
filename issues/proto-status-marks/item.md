@@ -34,3 +34,7 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 ### 2026-12-10T19:06:08Z · @jari
 
 (via conductor) Jari 10.12.2026, round C (multiplayer in the mark): not satisfied with any of Toinen kiekko, Toinen ovi, Kehä. Try something new -> round C2.
+
+### 2026-12-10T19:17:20Z · @jari
+
+(via conductor) Jari 10.12.2026, wave round (tilamerkit-aalto-1): direction 2 Sisäkkäin is the best. Correction: as workers increase the wavelength must get *shorter* (more crests), not longer: energy grows. Check the 8-12 step goes the right way. Next: fix this in a riff of Sisäkkäin.
