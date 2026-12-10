@@ -51,8 +51,10 @@ func TestMessagingDistinctUIDs(t *testing.T) {
 			os.Setenv("LISTEN_PID", strconv.Itoa(os.Getpid()))
 		}
 		self, _ := os.Executable()
-		// Only the lab installs an adapter: a release has none qualified.
-		messagingRuntimes = map[MessagingApp]MessagingRuntime{Signal: {Path: self, Args: []string{"-test.run=^TestFakeMessagingAdapter$", "--", "fake-messaging-adapter", labCtl, "signal"}}}
+		// The lab replaces discovery with a fake adapter child.
+		discoverMessaging = func() (map[MessagingApp]MessagingRuntime, []MessagingApp) {
+			return map[MessagingApp]MessagingRuntime{Signal: {Path: self, Args: []string{"-test.run=^TestFakeMessagingAdapter$", "--", "fake-messaging-adapter", labCtl, "signal"}}}, nil
+		}
 		ctx, stop := context.WithTimeout(context.Background(), 120*time.Second)
 		defer stop()
 		if err := Run(ctx, "alice"); err != nil {

@@ -19,6 +19,11 @@ func secretsCommand(args []string) (any, error) {
 	if len(args) > 0 && args[0] == "status" {
 		return secretsStatus(args[1:], os.Stdin, statusTransport())
 	}
+	if len(args) == 1 && args[0] == "signal-adapter" {
+		// The companion's own Signal child (ADR 0043): pipe protocol on
+		// stdio, in the private directory the companion chose.
+		os.Exit(secrets.RunSignalAdapter())
+	}
 	if len(args) != 3 || args[0] != "exec" || args[1] != "--person" || secrets.Account(args[2]) == "" {
 		return nil, usage("expected secrets exec --person <name> (run by open-habitat-secrets@.service as <name>-secrets)")
 	}

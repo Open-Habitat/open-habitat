@@ -21,10 +21,6 @@ const (
 	maxBackoff     = time.Minute
 )
 
-// messagingRuntimes are the installed adapters. None is qualified for a
-// provider yet, so a release enables no app; tests supply fake adapters.
-var messagingRuntimes = map[MessagingApp]MessagingRuntime{}
-
 // MessagingHost supervises each enabled app's adapter children under the
 // companion's own UID. Native device state lives only below the companion's
 // state directory, one 0700 directory per app: a short-lived stage-* during
@@ -125,6 +121,20 @@ func unusableMessagingHost(runtimes map[MessagingApp]MessagingRuntime) *Messagin
 	h := &MessagingHost{m: NewMessaging(signal, whatsapp), apps: map[MessagingApp]*appHost{}}
 	h.m.signal.state, h.m.whatsapp.state = MessagingUnsupported, MessagingUnsupported
 	return h
+}
+
+// markUnusable offers apps whose runtime is installed but does not verify:
+// Settings shows them as needing an operator, and nothing can link or run.
+func (h *MessagingHost) markUnusable(apps []MessagingApp) {
+	for _, app := range apps {
+		s := h.m.slot(app)
+		if s == nil || h.apps[app] != nil {
+			continue
+		}
+		s.mu.Lock()
+		s.supported, s.state = true, MessagingUnsupported
+		s.mu.Unlock()
+	}
 }
 
 // privateDir creates or verifies a real 0700 directory owned by uid; it

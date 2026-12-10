@@ -130,7 +130,11 @@ The packages divide the work as follows.
   operator-installed executables run as supervised children under the
   companion's own UID with a scrubbed environment and a private 0700 state
   directory; nothing on any listener names a binary, argument, path or RPC
-  method, and a send is dispatched once and never retried. Giving it a
+  method, and a send is dispatched once and never retried. Signal's adapter
+  is the companion's own binary (`secrets signal-adapter`) driving the
+  operator-installed signal-cli that matches the pin in `runtime/signal-cli`.
+  It links only by QR and never registers a number. Sends go only to a
+  canonical ACI, and a reply it cannot classify is delivery unknown. Giving it a
   group, a capability, home access or a peer other than the gateway and the
   person on its use sockets is a security decision for Jari.
 - `msgmcp/`: the agent's messaging tools, an MCP stdio server run as the

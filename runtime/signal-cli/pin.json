@@ -1,0 +1,24 @@
+{
+  "component": "signal-cli",
+  "version": "0.14.11",
+  "released": "2026-12-07",
+  "license": "GPL-3.0-only",
+  "source": "https://github.com/AsamK/signal-cli/tree/v0.14.11",
+  "signing_key": "FA10826A74907F9EC6BBB7FC2BA2CD21B5B09570",
+  "targets": {
+    "linux-x86_64": {
+      "artifact": "https://github.com/AsamK/signal-cli/releases/download/v0.14.11/signal-cli-0.14.11-Linux-native.tar.gz",
+      "artifact_sha256": "ec27e647a24fc308fa538bdedc5e47bb3029d4736993f3a067e5ffa3b834310a",
+      "signature": "https://github.com/AsamK/signal-cli/releases/download/v0.14.11/signal-cli-0.14.11-Linux-native.tar.gz.asc",
+      "member": "signal-cli",
+      "install_path": "/usr/local/lib/open-habitat/signal-cli/signal-cli-0.14.11",
+      "binary_sha256": "0094acf1621948c083079c88bc58c418483c345f3dec6b29cb956c7cb76d8759",
+      "binary_size": 426837944,
+      "requires": {"glibc_symbols": "GLIBC_2.34", "shared_libraries": ["libc.so.6", "libz.so.1"], "qualified_on": "Ubuntu 24.04 amd64"}
+    }
+  },
+  "json_schemas": {
+    "artifact": "https://github.com/AsamK/signal-cli/releases/download/v0.14.11/signal-cli-0.14.11-json-schemas.tar.gz",
+    "artifact_sha256": "5d89dc47374f955a72de6d8ca869c96778a6976473864f8fbb1d611f7bc4160d"
+  }
+}

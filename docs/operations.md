@@ -2457,10 +2457,10 @@ therefore carries `ReadWritePaths=-/run/oh-egress/%i`; a deployment that
 installs its units itself must install the updated
 `open-habitat-secrets@.service` and restart running companions. A missing
 use directory leaves the agent's messaging tools unavailable and the
-companion otherwise running. This release enables no messaging app: the
-Settings routes under `/api/v1/account/messaging/` answer
-`runtime_unavailable` until a qualified adapter is installed, and no
-operator action, package or network access is needed for them. Inspect
+companion otherwise running. No messaging app is offered unless the operator
+installs one, as described for Signal below; until then Settings shows no
+messaging tile, and no operator action, package or network access is
+needed. Inspect
 rejected companion starts and unexpected paths with the units stopped; do not
 chmod/chown them into apparent compliance or delete live socket paths. Do not
 back up `/run/oh-egress`.
@@ -2597,6 +2597,88 @@ write the cron, mail and journal spools (`ReadWritePaths` in
 `open-habitat-broker.service`); a deployment that installs its own units
 must keep those paths. Shared memory under `/dev/shm` is removed by logind
 when the person's last session ends.
+
+### Signal linked devices (experimental, off by default)
+
+People can link their own Signal account to their secrets companion as a
+linked device (ADR 0043). After that, their agent can read new plain text in
+the chats they pick in Settings and send a text to those chats as them.
+Signal is offered only once the operator installs the pinned signal-cli, and
+only on amd64: upstream ships no Linux arm64 build of it.
+
+Before offering it, review Signal's terms of service, the privacy
+consequences and the account risk with the people who will use it, and
+decide explicitly to allow it. signal-cli is an unofficial client. Signal's
+terms restrict unauthorized and automated use, and a linked device can read
+and send beyond the chats a person picks if it is misused. The opt-in and the
+risk text in Settings do not replace that review. Open Habitat has qualified
+the adapter offline only. It has not been tested against Signal's service.
+
+Open Habitat does not ship signal-cli. It is GPL-3.0 software and its native
+build bundles libsignal (AGPL-3.0). Running the unmodified upstream binary
+as a separate program does not oblige the operator to anything, but anyone
+who redistributes it, for example inside an image, takes on the
+corresponding-source and notice obligations for the whole binary. The pin is
+recorded in `runtime/signal-cli/pin.json`. To install it, as root on the
+host:
+
+```sh
+v=0.14.11
+base=https://github.com/AsamK/signal-cli/releases/download/v$v
+work=$(mktemp -d) && cd "$work"
+curl -fLO "$base/signal-cli-$v-Linux-native.tar.gz"
+curl -fLO "$base/signal-cli-$v-Linux-native.tar.gz.asc"
+gpg --recv-keys FA10826A74907F9EC6BBB7FC2BA2CD21B5B09570
+gpg --verify "signal-cli-$v-Linux-native.tar.gz.asc" "signal-cli-$v-Linux-native.tar.gz"
+echo "ec27e647a24fc308fa538bdedc5e47bb3029d4736993f3a067e5ffa3b834310a  signal-cli-$v-Linux-native.tar.gz" | sha256sum -c
+tar -xzf "signal-cli-$v-Linux-native.tar.gz" signal-cli
+echo "0094acf1621948c083079c88bc58c418483c345f3dec6b29cb956c7cb76d8759  signal-cli" | sha256sum -c
+install -d -o root -g root -m 0755 /usr/local/lib/open-habitat /usr/local/lib/open-habitat/signal-cli
+install -o root -g root -m 0755 signal-cli "/usr/local/lib/open-habitat/signal-cli/signal-cli-$v"
+systemctl try-restart 'open-habitat-secrets@*.service'
+```
+
+Creating `/usr/local/lib/open-habitat/signal-cli` is what offers Signal. A
+companion checks at start that every directory from `/` down and the binary
+belong to root and are writable by no one else, and that the binary has the
+pinned size and SHA-256; the adapter checks again before each start. If
+anything fails, Signal shows "operator action required" in Settings and
+nothing runs. Sign-in and the companion's other connections are unaffected.
+Companions read the install only when they start, hence the restart.
+
+What the installation must also provide:
+
+- Outbound HTTPS from the host to Signal's service for the companion
+  accounts (the companion unit already allows IP sockets). No inbound port,
+  unit, socket, account, group or package is added.
+- Memory and CPU for one signal-cli process per person with a linked device
+  while their companion runs, and briefly one more during a link attempt.
+- Backups must leave out `/var/lib/oh-secrets/*/messaging/`. It holds the
+  device's keys, and a person recovers by linking again, not by restoring.
+
+Each companion runs signal-cli as its own account, in
+`/var/lib/oh-secrets/<name>/messaging/signal/`. Linking uses the QR code in
+Settings and never registers a number or takes over the phone. The session
+downloads no attachments, stories, avatars or stickers and sends no read
+receipts. When a person disconnects, the local state is deleted at once, and
+Settings tells them to also remove "Open Habitat" from the phone's Linked
+devices list; the adapter cannot unlink the device on the provider's side.
+If the phone removes the device first, the person sees "relink required".
+
+Upgrades: an Open Habitat release accepts exactly one signal-cli version. A
+release that raises the pin names the new version in its notes and in
+`runtime/signal-cli/pin.json`. Install the new binary beside the old one
+before upgrading; the upgraded companions then use it, and the old file can
+be removed. Until the new file is installed, Signal shows operator action
+required, and linked devices and picks are kept. signal-cli releases older
+than about three months may stop working when Signal's servers change, so an
+installation that does not upgrade Open Habitat for longer than that may
+find Signal unavailable. Never install an older signal-cli in place of a
+newer one: signal-cli migrates its state forward only, and a device last
+opened by a newer version asks to be linked again. For an emergency stop,
+remove the directory and restart the companions. Signal then disappears
+from Settings and the agents' tools, and the devices stay on disk until the
+directory is reinstalled or the people disconnect.
 
 ## Start and prove first use
 

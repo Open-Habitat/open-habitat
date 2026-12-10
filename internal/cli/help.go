@@ -111,6 +111,7 @@ var helpSpecs = []helpSpec{
 	{"daemon browser-host", "Run the person's server browser; their daemon starts it as them with every path chosen", "daemon browser-host --dir /run/user/1000/open-habitat/browser --xvnc /usr/bin/Xtigervnc --chrome /opt/google/chrome/google-chrome --profile /home/a/.local/share/open-habitat/browser/profile --cache /home/a/.cache/open-habitat/browser", []string{"--dir", "--xvnc", "--chrome", "--profile", "--cache", "--idle-seconds"}},
 	{"broker exec", "Run the root provisioning broker", "broker exec --verbose", nil},
 	{"secrets status", "Read personal companion status through the HTTPS gateway; trusted Settings session and CSRF JSON on stdin only, outside the agent account", "secrets status --origin https://app.example.org --json", []string{"--origin"}},
+	{"secrets signal-adapter", "The secrets companion's Signal child: speaks the companion's pipe protocol on stdio and drives the verified operator-installed signal-cli in the current directory; run only by the companion", "secrets signal-adapter", nil},
 	{"secrets exec", "Run a person's secrets companion as its own account <person>-secrets, on its activated gateway-only control socket (systemd unit open-habitat-secrets@.service)", "secrets exec --person alice", []string{"--person"}},
 	{"admin readiness show", "Inspect privileged readiness", "admin readiness show --json", nil},
 	{"admin settings show", "Inspect host settings", "admin settings show --json", nil},

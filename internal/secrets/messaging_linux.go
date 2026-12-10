@@ -717,7 +717,9 @@ func (m *Messaging) Send(ctx context.Context, app MessagingApp, handle, text str
 	if c == nil || ctx.Err() != nil {
 		return MessageRejected
 	}
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	// Room for a real provider round trip inside the agent relay's and the
+	// use listener's 10-second deadline; a slower result is delivery unknown.
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	switch result := s.link.device.Send(ctx, s.link.account, c.peer, text); result {
 	case MessageAccepted, MessageRejected:
