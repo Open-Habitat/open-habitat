@@ -2,7 +2,7 @@
 created: 2026-12-05
 updated: 2026-12-10
 type: feature
-status: open
+status: testing
 priority: normal
 provenance: other
 provenance_detail: Maintainer request
@@ -25,3 +25,9 @@ Support using personal Google AI subscriptions in Habitat, with Ultra as the fir
 ### 2026-12-10T09:42:00Z · @jari
 
 (via conductor) Jari 10.12.: Pi 1.9.0 adds a supported Google AI Ultra plan sign-in (/login google-ai-ultra). Take Pi 1.9.0 into use and offer that sign-in in Habitat. This replaces the ACP/Antigravity route recommended in research.md for now. The maintainer tries it with his own Ultra subscription; he signs in himself.
+
+## Comments
+
+### 2026-12-10T10:42:53Z · @agent
+
+Implemented in the series ending with the Google plan sign-in review fixes; result.md has the verification, what was not verified and the decisions. Waiting for the maintainer's own real Ultra sign-in.
