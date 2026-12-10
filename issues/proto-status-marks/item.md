@@ -16,3 +16,9 @@ preparation: pending
 ## Description
 
 Maintainer 10.12.2026: design how every state a conversation and its agent can be in is shown, all at once, as one coherent set of status marks, including the new multiplayer states. Builds on step 8 round 2 (`design-system/prototypes/rounds/2026-12-10-lupa-palkissa-1`): direction 1 Merkki (a turn-coloured disc in the corner of the row's mark, key for permission/participant request, question mark for an agent question, bold title) is chosen, and its yellow is good.
+
+## Decisions
+
+### 2026-12-10T18:37:05Z · @jari
+
+(via conductor) Jari 10.12.2026 on round 1 (tilamerkit-1): split into separate prototype rounds, run in order or in parallel as works: (A) 'Uusi vastaus', 'Worker odottaa sinua' and 'Luettu, ei vastattu' must coexist with the sub-agent count shown in the mark; (B) running processes must be shown in the mark itself, not as a separate dot elsewhere; (C) riff on bringing multiplayer-ness into the same mark; (D) scale for many sub-agents: beyond 6-7 the rotating dots turn into something like a wave, with distinct states up to at least 32, processes shown too, an elegant additive way to modulate the visual so more can be added. B is prototyped together with D (same visual system).
