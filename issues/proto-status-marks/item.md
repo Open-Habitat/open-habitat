@@ -22,3 +22,7 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 ### 2026-12-10T18:37:05Z · @jari
 
 (via conductor) Jari 10.12.2026 on round 1 (tilamerkit-1): split into separate prototype rounds, run in order or in parallel as works: (A) 'Uusi vastaus', 'Worker odottaa sinua' and 'Luettu, ei vastattu' must coexist with the sub-agent count shown in the mark; (B) running processes must be shown in the mark itself, not as a separate dot elsewhere; (C) riff on bringing multiplayer-ness into the same mark; (D) scale for many sub-agents: beyond 6-7 the rotating dots turn into something like a wave, with distinct states up to at least 32, processes shown too, an elegant additive way to modulate the visual so more can be added. B is prototyped together with D (same visual system).
+
+### 2026-12-10T18:59:54Z · @jari
+
+(via conductor) Jari 10.12.2026, round A: direction 1 Kiertolaiset (the production rotating dots in their own colours) for sure. At larger counts it must also work: turn into a unified 'wave' that orbits the mark, and then more can be added: the wavelength grows, a second wave appears, etc. Next: combine Kiertolaiset with the round D scale as one wave system.
