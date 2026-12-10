@@ -5,8 +5,8 @@ package msmcp
 import (
 	"bufio"
 	"bytes"
-	"io"
 	"encoding/json"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
