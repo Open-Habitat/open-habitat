@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-10
 type: task
 reporter: conductor
 status: open
@@ -16,3 +16,9 @@ preparation: pending
 ## Description
 
 Maintainer request 8.12.: take WhatsApp and Signal forward with a prototype round, based on the research in whatsapp-integration and signal-integration. One round shows both apps with a shared pattern: connecting the account (linked device), what conversations the agent sees, how messages flow in and out of a Habitat conversation, what the agent may do without asking, and disconnecting.
+
+## Decisions
+
+### 2026-12-10T17:48:53Z · @maintainer
+
+WhatsApp and Signal work on the same principle as email (integrated-mail-workflow): messages are handled in an ordinary conversation with the same two-view panel, the agent drafts and nothing leaves without approval. This goes ahead now, not after multiplayer. Round 1's part-3 directions are replaced by this model; round 1's connect flow stays. (Relayed by the conductor in the round 2 brief.)
