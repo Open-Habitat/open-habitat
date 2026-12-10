@@ -26,3 +26,7 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 ### 2026-12-10T18:59:54Z · @jari
 
 (via conductor) Jari 10.12.2026, round A: direction 1 Kiertolaiset (the production rotating dots in their own colours) for sure. At larger counts it must also work: turn into a unified 'wave' that orbits the mark, and then more can be added: the wavelength grows, a second wave appears, etc. Next: combine Kiertolaiset with the round D scale as one wave system.
+
+### 2026-12-10T19:03:55Z · @jari
+
+(via conductor) Jari 10.12.2026, round D: direction 2 Kehät is the best; the processes need rethinking. He is very unhappy with how 'the agent waits for something' is shown today: the ball that bounces into the number, and the empty ring in the corner; both are annoying. New rounds: E processes in the mark, F the waiting state.
