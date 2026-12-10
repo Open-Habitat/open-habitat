@@ -1,0 +1,18 @@
+---
+created: 2026-12-10
+updated: 2026-12-10
+type: feature
+reporter: jari
+status: open
+priority: normal
+provenance: chat
+source_ref: chat:pi-conductor/2026-12-10/new-since-away
+lane: unlaned
+preparation: ready
+---
+
+# Prototype: 'Uutta, kun olit poissa' divider in every conversation
+
+## Description
+
+Maintainer 10.12.2026, from multiplayer step 8 round 1 (`design-system/prototypes/rounds/2026-12-10-moninpeli-lasnaolo-1`, direction 2): the "Uutta, kun olit poissa" divider is good and belongs in every conversation, not only multiplayer ones. Prototype it as its own feature: where the divider sits, how a conversation that is very long and received a lot while the person was away opens (scrolled to the divider? jump control?), and how it goes away.

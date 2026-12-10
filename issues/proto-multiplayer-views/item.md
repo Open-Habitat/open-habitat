@@ -1,6 +1,6 @@
 ---
 created: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-10
 type: task
 reporter: conductor
 status: open
@@ -55,3 +55,7 @@ Maintainer request 8.12.: the multiplayer work so far (owner card, participant s
 ### 2026-12-09T20:33:52Z · @jari
 
 (via conductor) Jari 9.12., step 5 round 1: no special design for messages among several people. Every message is an ordinary user message (with the sender's name); several messages while the agent works are simply steering messages to the agent. Drop the step 5 directions. New need from this: the agent does not always have to answer; it needs a 'null' operation to acknowledge silently that it has nothing to say (filed as agent-silent-acknowledge).
+
+### 2026-12-10T18:04:11Z · @jari
+
+(via conductor) Jari 10.12.2026, step 8 round 1: direction 1 Palkissa is the clearest as a whole. The 'Uutta, kun olit poissa' divider from direction 2 is good but belongs in every conversation, not only multiplayer: split it into its own feature and prototype it (opening a long conversation with many new messages should be able to scroll to it) -> proto-new-since-away. Next round here: riff on the status in the left rail, i.e. how it looks there when some conversation asks you for permission (approval waiting).
