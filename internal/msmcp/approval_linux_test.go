@@ -39,7 +39,7 @@ func sends(h *harness, tag string) int {
 func TestApprovedGuardedCallRunsOnce(t *testing.T) {
 	h, l := approvalHarness(t, time.Minute)
 	mail := h.dial("a@example.test", "mail")
-	mail.request(1, "tools/call", map[string]any{"name": "send-mail", "arguments": map[string]any{"tag": "approved"}})
+	mail.request(1, "tools/call", map[string]any{"name": "send-mail", "arguments": map[string]any{"tag": "approved"}, "_meta": map[string]any{"progressToken": 7}})
 	p := waitPending(t, l)
 	if p.Account != "a@example.test" || p.Area != "mail" || p.Tool != "send-mail" || p.Conversation != "conv-1" {
 		t.Fatalf("pending: %+v", p)
@@ -51,6 +51,9 @@ func TestApprovedGuardedCallRunsOnce(t *testing.T) {
 	if json.Unmarshal(p.Params, &shown) != nil || shown.Name != "send-mail" || shown.Arguments["tag"] != "approved" {
 		t.Fatalf("shown params: %s", p.Params)
 	}
+	if _, ok := shown2(p.Params)["_meta"]; ok {
+		t.Fatalf("approved params keep a progress token the slot would rewrite: %s", p.Params)
+	}
 	if sends(h, "approved") != 0 {
 		t.Fatal("call ran before approval")
 	}
@@ -59,6 +62,9 @@ func TestApprovedGuardedCallRunsOnce(t *testing.T) {
 	}
 	if got := text(t, mail.next(10*time.Second)); got != "a@example.test:send-mail:approved" {
 		t.Fatalf("approved call: %q", got)
+	}
+	if got := h.lines("params"); len(got) != 1 || got[0] != string(p.Params) {
+		t.Fatalf("native server got %q, approved %s", got, p.Params)
 	}
 	if err := l.Decide(approveOf(p)); err == nil {
 		t.Fatal("replayed approval accepted")
@@ -178,4 +184,10 @@ func TestWithdrawnGuardedCallLeavesTheLedger(t *testing.T) {
 	if slices.ContainsFunc(h.lines("calls"), func(s string) bool { return strings.HasSuffix(s, "withdrawn") || strings.HasSuffix(s, "closed") }) {
 		t.Fatalf("native server saw a withdrawn call: %v", h.lines("calls"))
 	}
+}
+
+func shown2(params json.RawMessage) map[string]json.RawMessage {
+	var m map[string]json.RawMessage
+	json.Unmarshal(params, &m)
+	return m
 }

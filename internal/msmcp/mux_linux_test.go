@@ -116,6 +116,7 @@ func fakeServer(dir string) {
 				} `json:"_meta"`
 			}
 			json.Unmarshal(msg.Params, &p)
+			appendLine(filepath.Join(dir, "params"), string(msg.Params))
 			appendLine(filepath.Join(dir, "calls"), account+" "+p.Name+" "+p.Arguments.Tag)
 			if p.Arguments.Crash {
 				os.Exit(3)

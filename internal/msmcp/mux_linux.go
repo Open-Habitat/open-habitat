@@ -69,6 +69,9 @@ type Options struct {
 	// has decided it, and only its nil lets the call run, under the binding
 	// key it was approved for. A holder outside the person's UID sets it,
 	// where a relay's parent process proves nothing (Ledger, ADR 0042).
+	// Such a holder changes an account's binding only inside Pause:
+	// publish the new binding and Fence the ledger before resuming, so an
+	// approved call checked against the old key cannot reach the old child.
 	Approve func(ctx context.Context, a Approval) error
 	// started, when set, observes every child start (tests).
 	started func(Binding)

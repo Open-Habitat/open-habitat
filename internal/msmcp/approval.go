@@ -241,7 +241,9 @@ func (l *Ledger) Decide(d Decision) error {
 
 // Fence ends every pending call of account unmade: its connection is being
 // switched, replaced or disconnected, and an approval given for the old one
-// must not run under the new.
+// must not run under the new. It reaches only calls still waiting; a call
+// already approved is held back by the slot's Pause around the change
+// (Options.Approve).
 func (l *Ledger) Fence(account string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

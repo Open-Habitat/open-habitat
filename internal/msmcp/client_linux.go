@@ -296,6 +296,11 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 			return
 		}
 		p["name"], _ = json.Marshal(name)
+		if guarded && c.s.opt.Approve != nil {
+			// The slot rewrites a progress token at dispatch; an approved
+			// call carries none, so the approved bytes are the sent bytes.
+			delete(p, "_meta")
+		}
 		checked, err := json.Marshal(p)
 		if err != nil {
 			c.errorReply(id, errUnknownTool)
