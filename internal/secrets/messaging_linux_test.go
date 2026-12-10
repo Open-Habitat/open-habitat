@@ -186,7 +186,7 @@ func TestMessagingRecoveryCannotOverrideAccountOrDisconnect(t *testing.T) {
 
 func TestMessagingStagedAndLateResults(t *testing.T) {
 	m := NewMessaging(true, false)
-	if m.Status(WhatsApp) != MessagingUnsupported {
+	if m.Status(WhatsApp) != MessagingDisabled {
 		t.Fatal("unsupported app appeared ready")
 	}
 	old, err := m.Begin(Signal, "old-session")

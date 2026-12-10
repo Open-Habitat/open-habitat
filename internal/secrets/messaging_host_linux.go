@@ -115,6 +115,18 @@ func NewMessagingHost(ctx context.Context, state string, uid int, runtimes map[M
 	return h, nil
 }
 
+// unusableMessagingHost stands in when offered apps' native state cannot be
+// opened. Settings sees runtime_unavailable (operator action) rather than a
+// failed read it could not tell from a disabled app; every change is refused
+// and nothing runs.
+func unusableMessagingHost(runtimes map[MessagingApp]MessagingRuntime) *MessagingHost {
+	_, signal := runtimes[Signal]
+	_, whatsapp := runtimes[WhatsApp]
+	h := &MessagingHost{m: NewMessaging(signal, whatsapp), apps: map[MessagingApp]*appHost{}}
+	h.m.signal.state, h.m.whatsapp.state = MessagingUnsupported, MessagingUnsupported
+	return h
+}
+
 // privateDir creates or verifies a real 0700 directory owned by uid; it
 // never follows a symlink.
 func privateDir(path string, uid int) error {

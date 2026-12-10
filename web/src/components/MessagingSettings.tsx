@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Button,
   Checkbox,
   Dialog,
   Heading,
@@ -12,9 +11,12 @@ import {
   type MessagingView,
   messagingApps,
   messagingSettings,
+  offeredApps,
+  rememberOffered,
 } from "../app/messagingSettings";
 import { formatNumber, useText } from "../i18n";
 import { messagingSettingsText } from "../text/messagingSettings";
+import { ControlButton } from "./ControlElements";
 import { QrCode } from "./DeviceLink";
 import { LetterMark } from "./Integrations";
 import "./Integrations.css";
@@ -29,29 +31,59 @@ export function MessagingSettings({ csrf }: { csrf: string }) {
   const [views, setViews] = useState<
     Partial<Record<MessagingApp, MessagingView>>
   >({});
+  // Apps seen offered before whose status cannot be read now.
+  const [failed, setFailed] = useState<MessagingApp[]>([]);
   const [open, setOpen] = useState<{ app: MessagingApp; page: Page }>();
-  useEffect(() => {
-    const request = new AbortController();
-    void Promise.allSettled(
-      messagingApps.map((app) =>
-        messagingSettings(app, csrf, { op: "status" }, request.signal),
-      ),
-    ).then((results) => {
-      if (request.signal.aborted) return;
-      setViews(
-        Object.fromEntries(
-          results.flatMap((r) =>
-            r.status === "fulfilled" && r.value.state !== "runtime_unavailable"
-              ? [[r.value.app, r.value]]
-              : [],
-          ),
+  const scope = useRef<AbortController | null>(null);
+  const read = useCallback(
+    (apps: readonly MessagingApp[]) => {
+      const signal = scope.current?.signal;
+      if (!signal || signal.aborted) return;
+      void Promise.allSettled(
+        apps.map((app) =>
+          messagingSettings(app, csrf, { op: "status" }, signal),
         ),
-      );
-    });
-    return () => request.abort();
-  }, [csrf]);
-  const view = open && views[open.app];
-  if (!Object.keys(views).length) return null;
+      ).then((results) => {
+        if (signal.aborted) return;
+        const seen = offeredApps();
+        const next: Partial<Record<MessagingApp, MessagingView>> = {};
+        const hidden: MessagingApp[] = [];
+        const lost: MessagingApp[] = [];
+        results.forEach((r, i) => {
+          const app = apps[i];
+          if (r.status === "fulfilled") {
+            const offered = r.value.state !== "disabled";
+            rememberOffered(app, offered);
+            if (offered) next[app] = r.value;
+            else hidden.push(app);
+          } else if (seen.has(app)) lost.push(app);
+        });
+        setViews((previous) => {
+          const out = { ...previous, ...next };
+          for (const app of hidden) delete out[app];
+          return out;
+        });
+        setFailed((previous) => [
+          ...previous.filter((app) => !apps.includes(app)),
+          ...lost,
+        ]);
+      });
+    },
+    [csrf],
+  );
+  useEffect(() => {
+    const controller = new AbortController();
+    scope.current = controller;
+    read(messagingApps);
+    return () => controller.abort();
+  }, [read]);
+  const dialogView =
+    open &&
+    (views[open.app] ??
+      (failed.includes(open.app)
+        ? ({ app: open.app, state: "unavailable", chats: [] } as MessagingView)
+        : undefined));
+  if (!Object.keys(views).length && !failed.length) return null;
   return (
     <section
       className="ig"
@@ -62,39 +94,61 @@ export function MessagingSettings({ csrf }: { csrf: string }) {
       <div className="ig-tiles">
         {messagingApps.map((app) => {
           const v = views[app];
-          if (!v) return null;
+          const unreadable = failed.includes(app);
+          if (!v && !unreadable) return null;
+          const disconnect = (
+            <ControlButton
+              size="row"
+              data-testid={`messaging-disconnect-${app}`}
+              onPress={() => setOpen({ app, page: "disconnect" })}
+            >
+              {t.disconnect}
+            </ControlButton>
+          );
           return (
-            <div className="ig-tile" key={app}>
+            <div
+              className="ig-tile"
+              key={app}
+              data-testid={`messaging-tile-${app}`}
+            >
               <LetterMark
                 mark={app === "signal" ? "S" : "W"}
                 tone={app === "signal" ? 0 : 1}
               />
               <div>
                 <strong>{names[app]}</strong>
-                <p className="ig-meta">{t.state[v.state]}</p>
+                <p className="ig-meta" data-testid={`messaging-state-${app}`}>
+                  {unreadable || !v ? t.statusFailed : t.state[v.state]}
+                </p>
               </div>
-              {linked(v) ? (
-                <div className="ig-actions">
-                  <Button
-                    className="ah-btn"
+              {unreadable || !v ? (
+                // Revocation must not depend on reading the status first.
+                <div className="messaging-actions">
+                  <ControlButton
+                    size="row"
+                    data-testid={`messaging-retry-${app}`}
+                    onPress={() => read([app])}
+                  >
+                    {t.retry}
+                  </ControlButton>
+                  {disconnect}
+                </div>
+              ) : linked(v) ? (
+                <div className="messaging-actions">
+                  <ControlButton
+                    size="row"
                     data-testid={`messaging-edit-${app}`}
                     onPress={() => setOpen({ app, page: "chats" })}
                   >
                     {t.choose}
-                  </Button>
-                  <Button
-                    className="ah-btn"
-                    data-testid={`messaging-disconnect-${app}`}
-                    onPress={() => setOpen({ app, page: "disconnect" })}
-                  >
-                    {t.disconnect}
-                  </Button>
+                  </ControlButton>
+                  {disconnect}
                 </div>
               ) : (
                 v.state !== "runtime_unavailable" &&
                 v.state !== "unavailable" && (
-                  <Button
-                    className="ah-btn"
+                  <ControlButton
+                    size="row"
                     data-testid={`messaging-connect-${app}`}
                     onPress={() => setOpen({ app, page: "intro" })}
                   >
@@ -102,23 +156,25 @@ export function MessagingSettings({ csrf }: { csrf: string }) {
                     v.state === "conflicting_session"
                       ? t.relink
                       : t.connect}
-                  </Button>
+                  </ControlButton>
                 )
               )}
             </div>
           );
         })}
       </div>
-      {open && view && (
+      {open && dialogView && (
         <MessagingDialog
           key={open.app}
-          initial={view}
+          initial={dialogView}
           initialPage={open.page}
           csrf={csrf}
           close={() => setOpen(undefined)}
-          update={({ pairing: _pairing, ...next }) =>
-            setViews((previous) => ({ ...previous, [next.app]: next }))
-          }
+          update={({ pairing: _pairing, ...next }) => {
+            rememberOffered(next.app, next.state !== "disabled");
+            setFailed((previous) => previous.filter((a) => a !== next.app));
+            setViews((previous) => ({ ...previous, [next.app]: next }));
+          }}
         />
       )}
     </section>
@@ -144,7 +200,10 @@ function MessagingDialog({
   const [picks, setPicks] = useState(() => selected(initial));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [now, setNow] = useState(Date.now);
+  // The countdown runs on the monotonic clock from the server's remaining
+  // lifetime, so a skewed or changed wall clock cannot shorten or extend it.
+  const [now, setNow] = useState(() => performance.now());
+  const deadline = useRef(0);
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!busy) closeButton.current?.focus();
@@ -163,21 +222,49 @@ function MessagingDialog({
   }, []);
 
   const accept = useCallback((next: MessagingView) => {
+    const at = performance.now();
+    if (next.pairing) deadline.current = at + next.pairing.expires_in * 1000;
     setView(next);
     publish.current(next);
-    setNow(Date.now());
+    setNow(at);
   }, []);
   const choices = useCallback((next: MessagingView) => {
     owned.current = false;
     setPicks(selected(next));
     setPage("chats");
   }, []);
+  const leave = useRef(close);
+  leave.current = close;
+  useEffect(() => {
+    // Chats and picks may have changed since the tile was read (another tab,
+    // a new message): choose from the companion's current list.
+    if (initialPage !== "chats") return;
+    const controller = new AbortController();
+    work.current = true;
+    setBusy(true);
+    messagingSettings(app, csrf, { op: "status" }, controller.signal)
+      .then((next) => {
+        if (controller.signal.aborted) return;
+        accept(next);
+        if (linked(next)) choices(next);
+        else leave.current();
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      })
+      .finally(() => {
+        if (controller.signal.aborted) return;
+        work.current = false;
+        setBusy(false);
+      });
+    return () => controller.abort();
+  }, [initialPage, app, csrf, accept, choices]);
   useEffect(() => {
     if (page !== "pairing") return;
     const controller = new AbortController();
     let polling = false;
     const timer = window.setInterval(async () => {
-      setNow(Date.now());
+      setNow(performance.now());
       if (polling || work.current) return;
       polling = true;
       const sent = revision.current;
@@ -276,7 +363,7 @@ function MessagingDialog({
     else close();
   };
   const remaining = pairing
-    ? Math.max(0, Math.ceil((Date.parse(pairing.expires_at) - now) / 1000))
+    ? Math.max(0, Math.ceil((deadline.current - now) / 1000))
     : undefined;
   const expired = page === "expired" || remaining === 0;
   return (
@@ -302,7 +389,7 @@ function MessagingDialog({
               <p>{t.device}</p>
               <p>{t.secondScreen}</p>
               {pairing && !expired && !busy && <QrCode value={pairing.uri} />}
-              <p>
+              <p data-testid="messaging-expiry">
                 {expired
                   ? t.expired
                   : remaining === undefined
@@ -353,9 +440,9 @@ function MessagingDialog({
             <p>{t.removeOnPhone}</p>
           )}
           {error && <p role="alert">{t.failed}</p>}
-          <div className="ig-actions">
-            <Button
-              className="ah-btn"
+          <div className="messaging-actions">
+            <ControlButton
+              size="page"
               autoFocus
               ref={closeButton}
               data-testid="messaging-close"
@@ -363,30 +450,32 @@ function MessagingDialog({
               onPress={dismiss}
             >
               {page === "done" ? t.close : t.cancel}
-            </Button>
+            </ControlButton>
             {page === "intro" && (
-              <Button
-                className="ah-btn primary"
+              <ControlButton
+                size="page"
+                variant="primary"
                 data-testid="messaging-start"
                 isDisabled={busy}
                 onPress={start}
               >
                 {t.qr}
-              </Button>
+              </ControlButton>
             )}
             {(page === "pairing" || page === "expired") && (
-              <Button
-                className="ah-btn"
+              <ControlButton
+                size="page"
                 data-testid="messaging-refresh"
                 isDisabled={busy}
                 onPress={start}
               >
                 {t.refresh}
-              </Button>
+              </ControlButton>
             )}
             {page === "chats" && (
-              <Button
-                className="ah-btn primary"
+              <ControlButton
+                size="page"
+                variant="primary"
                 data-testid="messaging-save"
                 isDisabled={busy || !view.generation}
                 onPress={() => {
@@ -404,17 +493,18 @@ function MessagingDialog({
                 }}
               >
                 {t.save}
-              </Button>
+              </ControlButton>
             )}
             {page === "disconnect" && (
-              <Button
-                className="ah-btn danger"
+              <ControlButton
+                size="page"
+                variant="danger"
                 data-testid="messaging-confirm-disconnect"
                 isDisabled={busy}
                 onPress={() => run({ op: "disconnect" }, () => setPage("done"))}
               >
                 {t.disconnect}
-              </Button>
+              </ControlButton>
             )}
           </div>
         </Dialog>

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -27,9 +28,11 @@ func messagingSession(s session) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// messagingPairing carries the code's remaining lifetime rather than an
+// instant, so the browser's countdown does not depend on its own clock.
 type messagingPairing struct {
-	URI       string    `json:"uri"`
-	ExpiresAt time.Time `json:"expires_at"`
+	URI       string `json:"uri"`
+	ExpiresIn int    `json:"expires_in"`
 }
 
 type messagingSettingsReply struct {
@@ -138,7 +141,10 @@ func (a *Auth) messagingSettings(call messagingCaller) http.HandlerFunc {
 		}
 		out := messagingSettingsReply{SchemaVersion: 1, App: reply.App, State: reply.State, Generation: reply.Generation, Chats: reply.Chats}
 		if (op == "link" || op == "pairing") && reply.Pairing != "" && reply.ExpiresAt != nil {
-			out.Pairing = &messagingPairing{URI: reply.Pairing, ExpiresAt: reply.ExpiresAt.UTC()}
+			// The companion stamped the deadline with this host's real clock.
+			if left := int(math.Ceil(time.Until(*reply.ExpiresAt).Seconds())); left > 0 {
+				out.Pairing = &messagingPairing{URI: reply.Pairing, ExpiresIn: left}
+			}
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, out)

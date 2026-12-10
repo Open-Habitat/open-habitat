@@ -826,6 +826,29 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="iprally-trouble"], [data-testid="iprally-cancelled-help"], [data-testid="iprally-access-help"], [data-testid="iprally-company-help"]',
   },
   IP07: { kind: "once", sel: '[data-testid="iprally-restart"]' },
+  MG01: { kind: "panel", sel: '[data-testid^="messaging-tile-"]' },
+  MG02: {
+    kind: "once",
+    sel: '[data-testid^="messaging-connect-"], [data-testid="messaging-start"], [data-testid="messaging-refresh"]',
+  },
+  MG03: {
+    kind: "info",
+    sel: '[data-testid="messaging-dialog"] [data-testid="device-qr"], [data-testid="messaging-expiry"]',
+  },
+  MG04: {
+    kind: "list",
+    sel: '[data-testid^="messaging-edit-"], [data-testid^="messaging-chat-"]',
+    opens: true,
+  },
+  MG05: { kind: "once", sel: '[data-testid="messaging-save"]' },
+  MG06: {
+    kind: "panel",
+    sel: '[data-testid^="messaging-disconnect-"]',
+    opens: true,
+  },
+  MG07: { kind: "once", sel: '[data-testid="messaging-confirm-disconnect"]' },
+  MG08: { kind: "once", sel: '[data-testid^="messaging-retry-"]' },
+  MG09: { kind: "panel", sel: '[data-testid="messaging-dialog"]' },
   MS01: {
     kind: "panel",
     sel: '[data-testid="si-orgs-microsoft"]',
@@ -966,6 +989,8 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "M75",
   "M80",
   "M82",
+  "MG05",
+  "MG07",
   "MS05",
   "MS07",
   "Y11",

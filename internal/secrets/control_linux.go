@@ -224,7 +224,7 @@ func DecodeMessagingReply(r io.Reader, app MessagingApp) (MessagingControlReply,
 		return MessagingControlReply{}, ErrRefused
 	}
 	switch reply.State {
-	case MessagingUnsupported, MessagingUnlinked, MessagingLinking, MessagingEmpty, MessagingReady, MessagingUnavailable, MessagingRelink, MessagingConflict:
+	case MessagingDisabled, MessagingUnsupported, MessagingUnlinked, MessagingLinking, MessagingEmpty, MessagingReady, MessagingUnavailable, MessagingRelink, MessagingConflict:
 	default:
 		return MessagingControlReply{}, ErrRefused
 	}

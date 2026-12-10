@@ -412,12 +412,14 @@ func Run(ctx context.Context, person string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	messaging, err := NewMessagingHost(ctx, c.State, c.UID, messagingRuntimes)
-	if err != nil {
+	usable := err == nil
+	if !usable {
 		// Unusable messaging state fails messaging closed, not the
-		// companion's other connections.
-		messaging = nil
+		// companion's other connections, and Settings reports it as
+		// needing an operator.
+		messaging = unusableMessagingHost(messagingRuntimes)
 	}
-	if messaging != nil {
+	if usable {
 		// The companion creates the messaging use socket itself and it
 		// exists only while it runs; a missing or foreign use directory
 		// leaves the agent's messaging tools absent.

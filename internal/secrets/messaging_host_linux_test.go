@@ -272,7 +272,7 @@ func messageFrame(account, peer, text string, sent time.Time) string {
 
 func TestMessagingHostSupervisesFakeAdapter(t *testing.T) {
 	h, state, ctls := newTestHost(t, Signal)
-	if h.m.Status(WhatsApp) != MessagingUnsupported || h.Begin(WhatsApp, sessionA) == nil {
+	if h.m.Status(WhatsApp) != MessagingDisabled || h.Begin(WhatsApp, sessionA) == nil {
 		t.Fatal("an app without an installed adapter is enabled")
 	}
 	ctl := ctls[Signal]
@@ -770,4 +770,54 @@ func TestMessagingHostRefusalStartsNothing(t *testing.T) {
 		}
 	}
 	signal.none(500 * time.Millisecond)
+}
+
+// An offered app whose native state cannot be opened reads as needing an
+// operator, distinct from an app the installation does not offer, and
+// refuses every change.
+func TestUnusableMessagingHostNeedsOperator(t *testing.T) {
+	h := unusableMessagingHost(map[MessagingApp]MessagingRuntime{Signal: {}})
+	if v := h.Control(Signal, sessionA); v.State != MessagingUnsupported || v.Generation != "" || v.Pairing != "" {
+		t.Fatal("offered app", v)
+	}
+	if h.Control(WhatsApp, sessionA).State != MessagingDisabled {
+		t.Fatal("app not offered")
+	}
+	if h.Begin(Signal, sessionA) == nil || h.Disconnect(Signal) == nil || h.Select(Signal, "", nil) == nil {
+		t.Fatal("unusable host accepted a change")
+	}
+	h.EndSession(sessionA)
+}
+
+// Settings views race: a tab still showing an older selection cannot undo a
+// revocation another tab saved, whatever order the saves arrive in.
+func TestMessagingHostStaleSelectionCannotUndoRevocation(t *testing.T) {
+	h, _, ctls := newTestHost(t, Signal)
+	linkDevice(t, h, ctls[Signal], Signal, "account-1")
+	selectLabel(t, h, Signal, "Alice")
+	stale := h.Control(Signal, "")
+	fresh := h.Control(Signal, "")
+	var alice string
+	for _, c := range stale.Chats {
+		if c.Label == "Alice" && c.Selected {
+			alice = c.ID
+		}
+	}
+	if alice == "" {
+		t.Fatal("selection not shown", stale)
+	}
+	if err := h.Select(Signal, fresh.Generation, []string{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Select(Signal, stale.Generation, []string{alice}); err == nil {
+		t.Fatal("an older view restored a revoked chat")
+	}
+	if got := h.m.List(Signal); len(got) != 0 {
+		t.Fatal("revocation undone", got)
+	}
+	// Ids stay stable on the same device, so a re-read view can choose again.
+	again := h.Control(Signal, "")
+	if again.Generation == stale.Generation || h.Select(Signal, again.Generation, []string{alice}) != nil || len(h.m.List(Signal)) != 1 {
+		t.Fatal("a fresh view could not reselect", again)
+	}
 }

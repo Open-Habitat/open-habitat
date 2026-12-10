@@ -34,7 +34,10 @@ const fi = {
     "Katkaiseminen poistaa valinnat ja estää uudet luku- ja lähetyspyynnöt.",
   failed:
     "Toimintoa ei voitu vahvistaa. Tarkista yhteyden tila ja yritä uudelleen.",
+  statusFailed: "Tilaa ei saatu luettua",
+  retry: "Yritä uudelleen",
   state: {
+    disabled: "Ei käytössä tällä palvelimella",
     runtime_unavailable: "Yhteys vaatii ylläpitäjän toimia",
     unlinked: "Ei yhdistetty",
     linking: "Yhdistäminen kesken",
@@ -83,7 +86,10 @@ export const messagingSettingsText = catalog(
       "Disconnecting clears your choices and stops new read and send requests.",
     failed:
       "Couldn't confirm the action. Check the connection status and try again.",
+    statusFailed: "Couldn't read the status",
+    retry: "Try again",
     state: {
+      disabled: "Not offered on this server",
       runtime_unavailable: "Operator action required",
       unlinked: "Not connected",
       linking: "Connecting",

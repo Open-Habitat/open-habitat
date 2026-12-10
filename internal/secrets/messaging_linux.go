@@ -29,6 +29,10 @@ const (
 type MessagingState string
 
 const (
+	// MessagingDisabled is an app this installation does not offer; Settings
+	// hides it. MessagingUnsupported is an offered app whose runtime or
+	// native state cannot be used, which needs an operator.
+	MessagingDisabled    MessagingState = "disabled"
 	MessagingUnsupported MessagingState = "runtime_unavailable"
 	MessagingUnlinked    MessagingState = "unlinked"
 	MessagingLinking     MessagingState = "linking"
@@ -172,7 +176,7 @@ func (s *messagingSlot) expire() {
 func (m *Messaging) Status(app MessagingApp) MessagingState {
 	s := m.slot(app)
 	if s == nil || !s.supported {
-		return MessagingUnsupported
+		return MessagingDisabled
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -586,7 +590,7 @@ type MessagingSettings struct {
 func (m *Messaging) Settings(app MessagingApp) MessagingSettings {
 	s := m.slot(app)
 	if s == nil || !s.supported {
-		return MessagingSettings{State: MessagingUnsupported, Chats: []SettingsChat{}}
+		return MessagingSettings{State: MessagingDisabled, Chats: []SettingsChat{}}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

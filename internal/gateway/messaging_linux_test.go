@@ -74,7 +74,7 @@ func TestMessagingSettingsAuthorizationAndBinding(t *testing.T) {
 				case "stale select":
 					return secrets.MessagingControlReply{}, secrets.ErrMessagingRefused
 				}
-				expires := time.Date(2026, 1, 1, 12, 2, 0, 0, time.UTC)
+				expires := time.Now().Add(90*time.Second + 500*time.Millisecond)
 				return secrets.MessagingControlReply{Version: 1, App: c.App, State: secrets.MessagingLinking, Pairing: "sgnl://linkdevice?fixture", ExpiresAt: &expires, Chats: []secrets.SettingsChat{}}, nil
 			})
 			method, origin := "POST", "https://host.test"
@@ -120,7 +120,7 @@ func TestMessagingSettingsAuthorizationAndBinding(t *testing.T) {
 				}
 				pairing, _ := reply["pairing"].(map[string]any)
 				if tc.name == "link" || tc.name == "pairing" {
-					if pairing["uri"] != "sgnl://linkdevice?fixture" || pairing["expires_at"] != "2026-01-01T12:02:00Z" {
+					if pairing["uri"] != "sgnl://linkdevice?fixture" || pairing["expires_in"] != float64(91) {
 						t.Fatal("missing pairing material")
 					}
 				} else if _, present := reply["pairing"]; present {

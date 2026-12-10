@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { createHostTest, expect } from "./worker-host";
 
@@ -66,11 +66,15 @@ test("refresh replaces the code; linking starts with no chat permissions", async
     (await (await page.request.post(`${api}status`, { headers })).json())
       .pairing,
   ).toBeUndefined();
-  await page.clock.install();
-  await page.clock.fastForward(121_000);
+  // The companion answering that the attempt ended shows the expired code.
+  await page.route(`**${api}pairing`, async (route) => {
+    const response = await route.fetch();
+    const { pairing: _pairing, ...view } = await response.json();
+    await route.fulfill({ response, json: { ...view, state: "unlinked" } });
+  });
   await expect(page.getByTestId("device-qr")).toHaveCount(0);
-  // Re-align the browser clock with the fixture before requesting a fresh code.
-  await page.clock.setSystemTime(new Date());
+  await expect(id(page, "refresh")).toBeVisible();
+  await page.unroute(`**${api}pairing`);
   const current = await code(page, "refresh");
   expect(current).not.toBe(old);
   await scan(page, old);
@@ -87,12 +91,14 @@ test("refresh replaces the code; linking starts with no chat permissions", async
   await expect(group).toBeDisabled();
   await id(page, "save").click();
   await id(page, "edit-signal").click();
+  await expect(direct).toBeEnabled();
   await direct.focus();
   await page.keyboard.press("Space");
   await expect(direct).toBeChecked();
   await id(page, "save").click();
   await id(page, "edit-signal").click();
   await expect(direct).toBeChecked();
+  await expect(direct).toBeEnabled();
   await direct.focus();
   await page.keyboard.press("Space");
   await expect(direct).not.toBeChecked();
@@ -185,4 +191,116 @@ test("ending the initiating session discards its pending link", async ({
   } finally {
     await context.close();
   }
+});
+
+test("the QR countdown follows the server's lifetime, not the browser clock", async ({
+  page,
+}) => {
+  await login(page);
+  // A browser clock an hour ahead would expire an absolute deadline at once.
+  await page.clock.install({ time: Date.now() + 3_600_000 });
+  await id(page, "connect-signal").click();
+  await code(page, "start");
+  await expect(id(page, "expiry")).toHaveText(/1[01]\d s/);
+  await page.clock.fastForward(5_000);
+  await expect(page.getByTestId("device-qr")).toBeVisible();
+  await id(page, "close").click();
+});
+
+test("chat choices are read fresh and a stale tab cannot undo a revocation", async ({
+  page,
+  context,
+}) => {
+  await login(page);
+  await id(page, "connect-signal").click();
+  await scan(page, await code(page, "start"));
+  const direct = page.getByRole("dialog").getByRole("checkbox").nth(0);
+  await expect(direct).toBeEnabled();
+  await direct.focus();
+  await page.keyboard.press("Space");
+  await id(page, "save").click();
+  await expect(id(page, "edit-signal")).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto("/settings/agent-data");
+  await id(other, "edit-signal").click();
+  const otherDirect = other.getByRole("dialog").getByRole("checkbox").nth(0);
+  await expect(otherDirect).toBeChecked();
+  // Revoke in the first tab while the second still shows the old choice.
+  await id(page, "edit-signal").click();
+  await expect(direct).toBeChecked();
+  await expect(direct).toBeEnabled();
+  await direct.focus();
+  await page.keyboard.press("Space");
+  await id(page, "save").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const refused = other.waitForResponse((r) =>
+    r.url().endsWith(`${api}select`),
+  );
+  await id(other, "save").click();
+  expect((await refused).status()).toBe(409);
+  await expect(other.getByRole("alert")).toBeVisible();
+  await expect(otherDirect).not.toBeChecked();
+  await id(other, "close").click();
+  // Opening the dialog again reads the saved, revoked choice.
+  await id(page, "edit-signal").click();
+  await expect(direct).not.toBeChecked();
+  await id(page, "close").click();
+  await id(page, "disconnect-signal").click();
+  await id(page, "confirm-disconnect").click();
+  await expect(id(page, "connect-signal")).toBeVisible();
+});
+
+test("disconnect stays reachable when status cannot be read; unseen and disabled apps stay hidden", async ({
+  page,
+}) => {
+  await login(page);
+  await id(page, "connect-signal").click();
+  await scan(page, await code(page, "start"));
+  await id(page, "save").click();
+  await expect(id(page, "edit-signal")).toBeVisible();
+  // The fixture does not offer WhatsApp; a failed read must not reveal it.
+  const fail = (route: Route) =>
+    route.fulfill({
+      status: 503,
+      json: {
+        schema_version: 1,
+        error: { code: "companion_unavailable", message: "", retryable: true },
+      },
+    });
+  await page.route("**/api/v1/account/messaging/*/status", fail);
+  await page.reload();
+  await expect(id(page, "state-signal")).toHaveText(/luettua|read the status/);
+  await expect(id(page, "edit-signal")).toHaveCount(0);
+  await expect(id(page, "tile-whatsapp")).toHaveCount(0);
+  await id(page, "disconnect-signal").click();
+  await id(page, "confirm-disconnect").click();
+  await expect(id(page, "close")).toBeVisible();
+  await id(page, "close").click();
+  // The disconnect answer is a status, so the tile is readable again.
+  await expect(id(page, "connect-signal")).toBeVisible();
+  await expect(id(page, "retry-signal")).toHaveCount(0);
+  await page.unroute("**/api/v1/account/messaging/*/status", fail);
+});
+
+test("an offered app whose runtime is unusable asks for the operator", async ({
+  page,
+}) => {
+  await page.route(`**${api}status`, (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        app: "signal",
+        state: "runtime_unavailable",
+        chats: [],
+      },
+    }),
+  );
+  await page.goto("/settings");
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  await page.goto("/settings/agent-data");
+  await expect(id(page, "state-signal")).toHaveText(/ylläpitäjän|Operator/);
+  await expect(id(page, "connect-signal")).toHaveCount(0);
+  await expect(id(page, "tile-whatsapp")).toHaveCount(0);
 });

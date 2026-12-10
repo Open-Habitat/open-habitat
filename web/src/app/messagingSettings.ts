@@ -6,6 +6,7 @@ import { boundedJSON } from "./speech";
 export const messagingApps = ["signal", "whatsapp"] as const;
 export type MessagingApp = (typeof messagingApps)[number];
 export type MessagingState =
+  | "disabled"
   | "runtime_unavailable"
   | "unlinked"
   | "linking"
@@ -19,7 +20,7 @@ export type MessagingView = {
   state: MessagingState;
   generation?: string;
   chats: { id: string; label: string; selected: boolean; group?: boolean }[];
-  pairing?: { uri: string; expires_at: string };
+  pairing?: { uri: string; expires_in: number };
 };
 
 type Selection = { generation: string; chats: string[] };
@@ -64,5 +65,38 @@ export async function messagingSettings(
 export class MessagingError extends Error {
   constructor(readonly status: number) {
     super("messaging settings unavailable");
+  }
+}
+
+/* Which apps this browser has seen offered. A failed status read cannot say
+ * whether an app is offered, so only an app seen before keeps its tile, with
+ * Disconnect, while its status is unreadable; an app never seen offered
+ * stays hidden. Holds app names only. */
+const offeredKey = "nah:messaging-offered";
+
+export function offeredApps(): Set<MessagingApp> {
+  try {
+    const value: unknown = JSON.parse(
+      window.localStorage.getItem(offeredKey) ?? "[]",
+    );
+    return new Set(
+      messagingApps.filter(
+        (app) => Array.isArray(value) && value.includes(app),
+      ),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+export function rememberOffered(app: MessagingApp, offered: boolean) {
+  const apps = offeredApps();
+  if (apps.has(app) === offered) return;
+  if (offered) apps.add(app);
+  else apps.delete(app);
+  try {
+    window.localStorage.setItem(offeredKey, JSON.stringify([...apps]));
+  } catch {
+    // Without storage a later unreadable status hides the tile, as before.
   }
 }

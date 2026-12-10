@@ -1,10 +1,14 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { messagingSettings } from "./messagingSettings";
+import {
+  messagingSettings,
+  offeredApps,
+  rememberOffered,
+} from "./messagingSettings";
 
 const signal = new AbortController().signal;
 const pairing = {
   uri: "sgnl://linkdevice?fixture",
-  expires_at: "2026-12-10T12:00:00Z",
+  expires_in: 120,
 };
 const view = { schema_version: 1, app: "signal", state: "linking", chats: [] };
 const answer = (value: unknown) =>
@@ -48,4 +52,18 @@ it("does not accept replies for a different provider or metadata outside the Set
       messagingSettings("signal", "session", { op: "status" }, signal),
     ).rejects.toThrow();
   }
+});
+
+it("remembers only offered app names, ignoring anything else stored", () => {
+  window.localStorage.setItem(
+    "nah:messaging-offered",
+    JSON.stringify(["signal", "telegram"]),
+  );
+  expect([...offeredApps()]).toEqual(["signal"]);
+  rememberOffered("whatsapp", true);
+  rememberOffered("signal", false);
+  expect([...offeredApps()]).toEqual(["whatsapp"]);
+  window.localStorage.setItem("nah:messaging-offered", "not json");
+  expect(offeredApps().size).toBe(0);
+  window.localStorage.removeItem("nah:messaging-offered");
 });

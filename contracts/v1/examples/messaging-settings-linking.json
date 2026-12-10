@@ -1,1 +1,1 @@
-{"schema_version": 1, "app": "signal", "state": "linking", "chats": [], "pairing": {"uri": "sgnl://linkdevice?uuid=example&pub_key=example", "expires_at": "2026-01-01T12:02:00Z"}}
+{"schema_version": 1, "app": "signal", "state": "linking", "chats": [], "pairing": {"uri": "sgnl://linkdevice?uuid=example&pub_key=example", "expires_in": 120}}
