@@ -213,17 +213,16 @@ test("@multiplayer a silent turn keeps the message without a reply, rail raise o
   await aliceConversation(alice);
   await inviteAndJoin(alice, bob);
   const session = await (await alice.request.get("/auth/session")).json();
-  expect(
-    (
-      await alice.request.put("/api/v1/account/preferences", {
-        headers: {
-          Origin: new URL(alice.url()).origin,
-          "X-Agent-Host-CSRF": session.csrf,
-        },
-        data: { sound: { enabled: true, night: false } },
-      })
-    ).ok(),
-  ).toBe(true);
+  for (const sound of [{ enabled: true }, { night: false }]) {
+    const response = await alice.request.put("/api/v1/account/preferences", {
+      headers: {
+        Origin: new URL(alice.url()).origin,
+        "X-Agent-Host-CSRF": session.csrf,
+      },
+      data: { sound },
+    });
+    expect(response.ok()).toBe(true);
+  }
   const agent = decodeURIComponent(
     new URL(alice.url()).searchParams.get("conversation") ??
       new URL(alice.url()).pathname.split("/").at(-1) ??
