@@ -17,10 +17,20 @@ export type PermissionDecision = "allow" | "deny";
 
 const armDelayMs = 400;
 
-function Technical({ call }: { call: Permission["call"] }) {
+function Technical({
+  call,
+  open,
+}: {
+  call: Permission["call"];
+  open?: boolean;
+}) {
   const t = useText(permissionQuestionText);
   return (
-    <details className="ah-permission-tech" data-testid="permission-technical">
+    <details
+      className="ah-permission-tech"
+      data-testid="permission-technical"
+      open={open}
+    >
       <summary>{t.technical}</summary>
       <code className="ah-permission-call">
         {call.area}
@@ -45,6 +55,7 @@ export function PermissionQuestion({
   requestId,
   permission,
   available,
+  technicalOpen,
   onAnswer,
   onStop,
   stopDisabled,
@@ -55,6 +66,9 @@ export function PermissionQuestion({
   permission: Permission;
   /** Without control the question shows, and the buttons say why not. */
   available: boolean;
+  /** The technical call starts open: for a call held in the secrets
+   * companion, its exact parameters are what the person approves. */
+  technicalOpen?: boolean;
   onAnswer: (decision: PermissionDecision) => void;
   onStop?: () => void;
   stopDisabled?: boolean;
@@ -96,7 +110,7 @@ export function PermissionQuestion({
         </h2>
         <p className="ah-permission-stake">{permission.consequence}</p>
         <div className="ah-permission-foot">
-          <Technical call={permission.call} />
+          <Technical call={permission.call} open={technicalOpen} />
           <div className="ah-permission-answer">
             {onStop ? (
               <ControlButton

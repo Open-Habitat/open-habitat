@@ -32,6 +32,9 @@ export const mutationClasses = {
   "conversation.cancel_held": "pending",
   "conversation.clear_queue": "pending",
   "conversation.question": "pending",
+  // A Microsoft call the secrets companion holds (ADR 0042): the decision
+  // shows as taken only once the gateway says the companion took it.
+  "microsoft.decide": "pending",
   "conversation.create": "pending",
   "conversation.continue": "pending",
   "conversation.close_empty": "pending",
@@ -48,6 +51,8 @@ export const mutationClasses = {
   "workspace.icon": "pending",
   // Confirmed: only that the command is on its way.
   "conversation.stop": "confirmed",
+  // A read sent as POST so the browser includes Origin; it writes nothing.
+  "microsoft.approvals": "confirmed",
   "conversation.wake": "confirmed",
   // The person's Aja nyt, Keskeytä, Jatka, Poista and having seen a
   // schedule: the Ajastukset page reads the daemon's list again after it.
