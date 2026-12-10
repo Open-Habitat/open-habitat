@@ -2,7 +2,7 @@
 created: 2026-12-10
 updated: 2026-12-10
 type: feature
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: taskfleet:01m9gj3pkdc3bv0y04v4za4ccm/implementation-part:messaging-whatsapp-linked-device
@@ -10,6 +10,8 @@ originating_run: 01m9gj3pkdc3bv0y04v4za4ccm
 originating_run_kind: spinoff
 related: ['@messaging-apps-implementation']
 blocked_by: ['@messaging-signal-linked-device']
+lane: messaging-apps
+lane_seq: 4
 ---
 
 # Qualify WhatsApp linked-device setup, selected reads and explicit sends end to end

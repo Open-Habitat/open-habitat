@@ -2,7 +2,7 @@
 created: 2026-12-10
 updated: 2026-12-10
 type: task
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: taskfleet:01m9gj3pkdc3bv0y04v4za4ccm/implementation-part:messaging-companion-foundation
@@ -10,6 +10,9 @@ originating_run: 01m9gj3pkdc3bv0y04v4za4ccm
 originating_run_kind: spinoff
 related: ['@messaging-apps-implementation']
 blocked_by: ['@secret-egress-provision-use', '@secret-egress-gateway-control']
+lane: messaging-apps
+lane_seq: 1
+preparation: ready
 ---
 
 # Build the linked messaging companion boundary with a fake adapter
