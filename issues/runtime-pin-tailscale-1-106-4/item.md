@@ -1,11 +1,13 @@
 ---
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-10
 type: chore
 reporter: runtime-pin-watch
 status: open
 priority: normal
-labels: [runtime-pin]
+labels:
+- runtime-pin
+- runtime-pin:bump-prepared
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:tailscale@1.106.4
@@ -30,3 +32,9 @@ A research run assesses this release before it is scheduled and writes its
 findings and a verdict (safe-to-bump, needs-work or hold) to research.md in
 this issue directory. A safe-to-bump release is raised automatically; anything
 else stays here for the conductor.
+
+## Comments
+
+### 2026-12-10T19:30:40Z · @runtime-pin-watch
+
+The automatic bump stopped before landing (run 01m9gkh6v0j4qnp61926scg4ga, status failed); its prepared work and result are left for the conductor.
