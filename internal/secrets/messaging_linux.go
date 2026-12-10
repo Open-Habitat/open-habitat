@@ -441,13 +441,27 @@ func (m *Messaging) UpdateChats(link *MessagingLink, account string, chats []Dir
 	s.replaceChats(known)
 }
 
+// replaceChats runs under s.mu. Dropping a choice is a revocation, so it
+// invalidates older Settings views as selectPeers does: a view that still
+// shows the chat selected must not grant it again if the chat reappears.
 func (s *messagingSlot) replaceChats(known map[string]DirectChat) {
 	s.known = known
+	revoked := false
 	for peer, c := range s.chosen {
 		if row, present := known[peer]; !present || row.Group {
 			c.purge()
 			delete(s.chosen, peer)
+			revoked = true
 		}
+	}
+	if revoked && s.link != nil {
+		var revision [16]byte
+		if _, err := rand.Read(revision[:]); err != nil {
+			// No generation refuses every Settings selection.
+			s.link.origin.generation = ""
+			return
+		}
+		s.link.origin.generation = hex.EncodeToString(revision[:])
 	}
 }
 

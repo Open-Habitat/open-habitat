@@ -821,3 +821,25 @@ func TestMessagingHostStaleSelectionCannotUndoRevocation(t *testing.T) {
 		t.Fatal("a fresh view could not reselect", again)
 	}
 }
+
+// A chat the provider stops listing loses its grant. If it reappears, a view
+// read while it was still selected cannot grant it again.
+func TestMessagingHostAutomaticRevocationFencesOlderViews(t *testing.T) {
+	h, _, ctls := newTestHost(t, Signal)
+	live := linkDevice(t, h, ctls[Signal], Signal, "account-1")
+	selectLabel(t, h, Signal, "Alice")
+	stale := h.Control(Signal, "")
+	var alice string
+	for _, c := range stale.Chats {
+		if c.Label == "Alice" {
+			alice = c.ID
+		}
+	}
+	live.emit(`{"event":"chats","account":"account-1","chats":[{"peer":"peer-b","label":"Bob"}]}`)
+	eventually(t, "revoked", func() bool { return len(h.m.List(Signal)) == 0 })
+	live.emit(chatsFrame("chats", "account-1"))
+	eventually(t, "reappeared", func() bool { return len(h.Control(Signal, "").Chats) == 2 })
+	if h.Select(Signal, stale.Generation, []string{alice}) == nil || len(h.m.List(Signal)) != 0 {
+		t.Fatal("an older view granted an automatically revoked chat again")
+	}
+}

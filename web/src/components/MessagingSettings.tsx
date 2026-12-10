@@ -221,9 +221,20 @@ function MessagingDialog({
     return () => controller.abort();
   }, []);
 
-  const accept = useCallback((next: MessagingView) => {
+  const code = useRef("");
+  // sent is when the request left: the lifetime was counted on the host
+  // after that, so anchoring there never extends it, and a repeat of the
+  // same code can only shorten what was shown.
+  const accept = useCallback((next: MessagingView, sent?: number) => {
     const at = performance.now();
-    if (next.pairing) deadline.current = at + next.pairing.expires_in * 1000;
+    if (next.pairing) {
+      const until = (sent ?? at) + next.pairing.expires_in * 1000;
+      deadline.current =
+        next.pairing.uri === code.current
+          ? Math.min(deadline.current, until)
+          : until;
+      code.current = next.pairing.uri;
+    }
     setView(next);
     publish.current(next);
     setNow(at);
@@ -268,6 +279,7 @@ function MessagingDialog({
       if (polling || work.current) return;
       polling = true;
       const sent = revision.current;
+      const started = performance.now();
       try {
         const next = await messagingSettings(
           app,
@@ -276,7 +288,7 @@ function MessagingDialog({
           controller.signal,
         );
         if (controller.signal.aborted || sent !== revision.current) return;
-        accept(next);
+        accept(next, started);
         setError(false);
         if (linked(next)) choices(next);
         else if (next.state !== "linking") {
@@ -311,9 +323,10 @@ function MessagingDialog({
     setView((v) => ({ ...v, pairing: undefined }));
     void (async () => {
       try {
+        const started = performance.now();
         const next = await messagingSettings(app, csrf, action, signal);
         if (signal.aborted) return;
-        accept(next);
+        accept(next, started);
         done(next);
       } catch {
         if (signal.aborted) return;
