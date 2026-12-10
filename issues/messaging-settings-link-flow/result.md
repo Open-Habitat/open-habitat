@@ -1,5 +1,9 @@
 # Messaging Settings — preserved, not merged
 
+## Finish-run handoff
+
+The Settings commit was applied to current main in the worker branch; the other ten commits were already present as patch-equivalent commits. The worker stopped at the outstanding logout invalidation decision: the gateway and companion do not currently share an ordering guarantee for session invalidation and link installation. A reply-authorization check is not a commit fence. Keep providers disabled and resolve that guarantee before landing. The revocation, fresh metadata, QR lifetime and Explain-mode work remains open. Focused checks, visual verification and independent re-review were not rerun in this worker.
+
 Added the fixture-only Settings tiles and dialog with local QR rendering, expiry and replacement, direct-chat selection, disabled group rows and confirmed disconnect. Ordinary status does not return pairing material. The fake Signal adapter runs as a child of the synthetic companion host; browser traffic still crosses the real gateway's session and CSRF checks. There is no live provider, panel or approval UI. No production or test-server rollout was attempted.
 
 ## Review and remaining work
