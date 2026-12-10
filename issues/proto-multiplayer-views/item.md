@@ -59,3 +59,7 @@ Maintainer request 8.12.: the multiplayer work so far (owner card, participant s
 ### 2026-12-10T18:04:11Z · @jari
 
 (via conductor) Jari 10.12.2026, step 8 round 1: direction 1 Palkissa is the clearest as a whole. The 'Uutta, kun olit poissa' divider from direction 2 is good but belongs in every conversation, not only multiplayer: split it into its own feature and prototype it (opening a long conversation with many new messages should be able to scroll to it) -> proto-new-since-away. Next round here: riff on the status in the left rail, i.e. how it looks there when some conversation asks you for permission (approval waiting).
+
+### 2026-12-10T18:18:42Z · @jari
+
+(via conductor) Jari 10.12.2026, step 8 round 2 (lupa-palkissa-1): direction 1 Merkki is clearly the best, and the mark's yellow colour is good. Next: one inventory round of every agent status mark and how each is shown, including the new multiplayer states -> proto-status-marks.
