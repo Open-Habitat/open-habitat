@@ -55,6 +55,7 @@ it carries. To upgrade, deliver the successor release and change only
 - A discarded unmerged worker disappears from the Workers panel and stops asking for attention even if the panel can only refresh part of the list.
 - Very large Taskfleet histories no longer make the Workers list or failed-worker alerts disappear or prevent workspace and worktree checks from reading the run history. The agent can still catch up on workers it took over from another conversation.
 - Offered views use the current theme while loading, so they no longer flash white in Night mode.
+- PDF previews render scanned pages that use JPEG 2000 or JBIG2 instead of leaving their images blank.
 - `agent browser click --text` matches labels with non-breaking spaces and can find controls inside open shadow roots.
 - The server browser card can appear even if new messages arrive while it loads, so the visit record and takeover controls no longer go missing in that case.
 - The Git setup step in onboarding has one heading instead of two, including for screen readers.

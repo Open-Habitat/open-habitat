@@ -59,6 +59,51 @@ async function offer(page: Page, target: string, set: string) {
 const card = (page: Page, id: string) =>
   page.locator(`[data-testid="file-offer"][data-offer-id="${id}"]`);
 
+for (const theme of ["light", "dark"] as const) {
+  test(`offered PDF pages render in ${theme} @offered-pdf`, async ({
+    page,
+  }) => {
+    await page.addInitScript((choice) => {
+      localStorage.setItem("nah:theme", choice);
+    }, theme);
+    const target = await conversation(page);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const ids = await offer(page, target, "pdf");
+    for (const id of ids) {
+      const offered = card(page, id);
+      await offered.getByTestId("offer-open").click();
+      await expect(page.getByTestId("offer-file")).toHaveAttribute(
+        "data-kind",
+        "pdf",
+      );
+      async function expectPage(surface: Page) {
+        const canvas = surface.getByTestId("attachment-pdf-page");
+        await expect(canvas).toBeVisible();
+        await expect
+          .poll(() =>
+            canvas.evaluate((el: HTMLCanvasElement) => {
+              const ctx = el.getContext("2d");
+              if (!ctx || !el.width || !el.height) return [];
+              return Array.from(
+                ctx.getImageData(el.width >> 1, el.height >> 1, 1, 1).data,
+              );
+            }),
+          )
+          .toEqual([224, 64, 48, 255]);
+      }
+      await expectPage(page);
+      const [tab] = await Promise.all([
+        page.context().waitForEvent("page"),
+        page.getByTestId("offer-panel").getByTestId("offer-open-tab").click(),
+      ]);
+      await expect(tab.getByTestId("offer-open-page")).toBeVisible();
+      await expect(tab.locator("html")).toHaveAttribute("data-theme", theme);
+      await expectPage(tab);
+      await tab.close();
+    }
+  });
+}
+
 test("each kind's card opens beside, closes on a second press and downloads under its own name", async ({
   page,
 }) => {

@@ -105,6 +105,14 @@ function PdfPages({ bytes }: { bytes: Uint8Array }) {
       // The worker takes ownership of the buffer it is given.
       const task = pdfjs.getDocument({
         data: bytes.slice(),
+        // Image-only pages can lose all their content if the worker has no
+        // JPEG 2000 / JBIG2 decoders. Use the pinned local PDF.js assets.
+        wasmUrl: new URL(
+          import.meta.env.DEV
+            ? "/node_modules/pdfjs-dist/wasm/"
+            : `${import.meta.env.BASE_URL}pdf-decoders/`,
+          document.baseURI,
+        ).href,
         enableXfa: false,
         stopAtErrors: false,
       });

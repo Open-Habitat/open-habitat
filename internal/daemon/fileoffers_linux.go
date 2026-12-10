@@ -1060,11 +1060,10 @@ type fileOfferReplyOffer struct {
 // FixtureFiles freezes synthetic files from the controller's home through
 // the real plan and export and offers them to a conversation as a transient
 // notice. `set` is "single" (one PNG), "types" (one file of each kind in
-// separate offers), "folder" (a directory), "removed" (one PNG whose copy
-// is removed before the notice) or "page" (one HTML file of several
-// megabytes shaped like a prototype build's offline.html, which renders only
-// once all of it has arrived and records what its sandbox let it do). It is not mounted by the
-// product and is unavailable outside the browser-host controller.
+// separate offers), "pdf" (vector and JPEG 2000 pages), "folder" (a
+// directory), "removed" (one PNG whose copy is removed before the notice),
+// or "page" (one large HTML file that records what its sandbox let it do).
+// It is not mounted by the product and is unavailable outside the browser-host controller.
 func (c *ConversationController) FixtureFiles(target, set string) ([]string, bool) {
 	return c.fixtureFiles(target, set, false)
 }
@@ -1103,6 +1102,9 @@ func (c *ConversationController) fixtureFiles(target, set string, native bool) (
 		"paketti/logot/logo.svg":  []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18" fill="teal"/></svg>`),
 		"paketti/LUE MINUT ä.txt": []byte("synteettinen\n"),
 		"paketti/.salainen":       []byte("hidden"),
+	}
+	if set == "pdf" {
+		contents = map[string][]byte{"vector.pdf": fixtureOfferPDF(false), "scan.pdf": fixtureOfferPDF(true)}
 	}
 	if set == "large-zip" {
 		large := append(append([]byte(nil), png...), make([]byte, 17_000_000-len(png))...)
@@ -1150,6 +1152,8 @@ document.body.dataset.rendered = String(payload.length);
 		groups = [][]string{{"kaavio.png"}}
 	case "page":
 		groups = [][]string{{"prototyyppi.html"}}
+	case "pdf":
+		groups = [][]string{{"vector.pdf"}, {"scan.pdf"}}
 	case "large-images", "large-zip":
 		groups = [][]string{{"large"}}
 	case "folder":

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
@@ -8,6 +9,37 @@ export default defineConfig(({ command }) => {
   return {
     plugins: [
       react(),
+      {
+        name: "pdf-preview-decoders",
+        // PDF.js requests these image decoders by filename relative to
+        // wasmUrl. Keep their names and ship the upstream license notices.
+        generateBundle() {
+          for (const name of [
+            "openjpeg.wasm",
+            "openjpeg_nowasm_fallback.js",
+            "jbig2.wasm",
+            "jbig2_nowasm_fallback.js",
+            "qcms_bg.wasm",
+            "LICENSE_QCMS",
+            "LICENSE_PDFJS_QCMS",
+            "LICENSE_OPENJPEG",
+            "LICENSE_PDFJS_OPENJPEG",
+            "LICENSE_JBIG2",
+            "LICENSE_PDFJS_JBIG2",
+          ]) {
+            this.emitFile({
+              type: "asset",
+              fileName: `pdf-decoders/${name}`,
+              source: readFileSync(
+                new URL(
+                  `./node_modules/pdfjs-dist/wasm/${name}`,
+                  import.meta.url,
+                ),
+              ),
+            });
+          }
+        },
+      },
       // A further interface language is complete or the build fails.
       catalogLocales({
         textDir: fileURLToPath(new URL("./src/text", import.meta.url)),
