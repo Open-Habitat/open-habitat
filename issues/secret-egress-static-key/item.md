@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 type: task
 status: open
 priority: normal
@@ -11,6 +11,7 @@ originating_run_kind: spinoff
 blocked_by: ['@secret-egress-microsoft-mcp']
 lane: secret-egress
 lane_seq: 5
+preparation: ready
 ---
 
 # Ship one static-key credential route through patched iron
