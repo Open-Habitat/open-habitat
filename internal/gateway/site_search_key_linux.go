@@ -344,7 +344,13 @@ func (a *Auth) giveSearchKeyAtFirstLogin(target Identity) {
 	if k == nil {
 		return
 	}
-	go a.giveSearchKey(context.Background(), target, *k, a.ironReady())
+	behindIron, ironDown := a.ironMode()
+	if ironDown {
+		// The next set reaches this person.
+		a.log.Warn("site_search_key_give", "outcome", "degraded", "reason", "iron_down", "subject", target.Subject)
+		return
+	}
+	go a.giveSearchKey(context.Background(), target, *k, behindIron)
 }
 
 // giveSearchKeyToJoined offers the stored key to every joined person, four
@@ -467,7 +473,11 @@ func (a *Auth) siteSearchKeyHTTP(w http.ResponseWriter, r *http.Request) {
 	defer unlock()
 	// Whether this set goes behind iron is decided here, once: an iron that
 	// stops while it runs never turns a later gift into the key itself.
-	behindIron := a.ironReady()
+	behindIron, ironDown := a.ironMode()
+	if ironDown {
+		safe(w, 503, "search_unavailable")
+		return
+	}
 	if err := a.checkSiteSearchKey(ctx, s.identity.Subject, *body.Backend, *body.Key); err != nil {
 		status, code := siteSearchKeyStatus(err)
 		safe(w, status, code)

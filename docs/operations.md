@@ -1595,17 +1595,25 @@ searching with it for everyone who relied on it, since each of them holds a
 token and no copy. Nothing reads a key back. A restart of the gateway or of
 iron needs no step; iron starts from what is on disk.
 
-**An installation without a running iron** keeps working as before: a key
+**An installation where no iron has ever run** keeps working as before: a key
 saved in Settings is tried and written into the person's own
 `~/.config/web-search/key.json` by their daemon, and the shared key is given
-to each person as a copy. That is also the state of an upgraded host until
-`open-habitat-iron.service` is running (`systemctl status
+to each person as a copy. That is the state of an upgraded host until
+`open-habitat-iron.service` has started once (`systemctl status
 open-habitat-iron.service`). A key already in a person's file keeps working
 after the iron service starts: it is not a token, so iron passes it on
 unchanged. It moves behind iron when the person saves it again; the shared
 key moves when an administrator saves it again, which gives everyone who had a
 copy a token. Settings describes the behaviour with iron; until iron runs,
 agents on the installation can still read the key in their home.
+
+Once iron has run on the installation, a key is never saved without it: while
+the service is stopped, failed or restarting, saving a key (a person's or the
+administrator's) answers that search is unavailable, and a person who signs in
+for the first time in that moment gets the shared key at the next save. Saving
+the key as before would put it in the person's home, which is what iron is
+for. The directory `/var/lib/open-habitat-gateway/iron/` is what says iron has
+run here; removing it (below) returns the installation to the first case.
 
 If searching fails with the provider's refusal after an upgrade or restart,
 check the service and its log (`journalctl -u open-habitat-iron`); the

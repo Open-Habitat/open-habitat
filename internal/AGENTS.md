@@ -837,8 +837,9 @@ Identity and authority:
   given a key where iron runs, only the token. Replies carry presence,
   service, source, at most the four-character suffix, the mark only when it
   names this key's SHA-256 and service, and the extension's own list of
-  providers that search natively, never a table of the product's. Without a
-  running iron the daemon saves the key itself as before. The site web search
+  providers that search natively, never a table of the product's. Where no iron has ever
+  run (its state directory is absent) the daemon saves the key itself as
+  before; where one has run but does not answer, no key is saved. The site web search
   key (Jari, 2026-11-23) follows the site Soniox key's rules line by line,
   with the service in place of the region: one trial search on the person's
   or the setting administrator's own daemon before anything is stored, a

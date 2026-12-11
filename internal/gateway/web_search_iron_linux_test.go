@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/ironproxy"
 )
@@ -433,5 +434,44 @@ func TestSiteSearchKeySetDecidesIronOnce(t *testing.T) {
 		if d.saw(siteBrave) && id != "42" || d.held() != nil && strings.Contains(fmt.Sprint(d.held()), siteBrave) {
 			t.Fatalf("daemon %s was given the key while iron was gone: %v", id, d.held())
 		}
+	}
+}
+
+// Where iron has run but does not answer (it is restarting, or it failed), no
+// key is saved, by a person or an administrator, and none is given at a first
+// sign-in: the real key never goes into a home because iron is not there at
+// the moment. Where no iron has ever run, saving is as it always was.
+func TestWebSearchKeysAreNotSavedWhileIronIsDown(t *testing.T) {
+	x := newAccessHarness(t)
+	ironDir := filepath.Join(x.dir, "iron")
+	iron := newFakeIron(t, ironDir)
+	iron.srv.Close()
+	dir, err := os.MkdirTemp("", "ws")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	alice := &tokenDaemon{works: map[string]bool{siteBrave: true}}
+	alice.serve(t, filepath.Join(dir, "alice"))
+	socket := "/run/open-habitat/users/alice/daemon.sock"
+	x.broker.routes["42"] = BrokerRoute{UID: uint32(os.Getuid()), Username: "alice", Socket: socket}
+	x.auth.snapshotDial = func(ctx context.Context, path string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", filepath.Join(dir, "alice"))
+	}
+	c := x.login("42", "alice")
+
+	if w := ownKeyRequest(x.h, c, x.csrf(c), "POST", `{"backend":"brave","key":"`+siteBrave+`"}`); w.Code != 503 {
+		t.Fatal("a person's save while iron is down", w.Code, w.Body.String())
+	}
+	if w := searchKeyPost(x.h, c, x.csrf(c), "set", `{"backend":"brave","key":"`+siteBrave+`"}`); w.Code != 503 {
+		t.Fatal("the administrator's set while iron is down", w.Code, w.Body.String())
+	}
+	if _, err := x.auth.setSiteSearchKey("42", "brave", siteBrave); err != nil {
+		t.Fatal(err)
+	}
+	x.auth.giveSearchKeyAtFirstLogin(Identity{Subject: "42", Username: "alice", UID: os.Getuid(), Socket: socket})
+	time.Sleep(200 * time.Millisecond)
+	if alice.saw(siteBrave) || alice.held() != nil {
+		t.Fatalf("the key reached a daemon while iron was down: %v %v", alice.held(), alice.methods)
 	}
 }

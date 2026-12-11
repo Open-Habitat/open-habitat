@@ -16,11 +16,27 @@ import (
 // home never holds the key and nothing reads it back; Settings shows its last
 // four characters, which the daemon keeps with the token.
 //
-// An installation without a running iron saves the key the way it always did:
-// the person's daemon tries it and writes it into the person's own file.
+// An installation where no iron has ever run saves the key the way it always
+// did: the person's daemon tries it and writes it into the person's own file.
+// Where iron has run but does not answer, a key is not saved at all.
 
 // ironReady reports whether an iron-proxy is running for this installation.
 func (a *Auth) ironReady() bool { return a.webSearch.iron != nil && a.webSearch.iron.Ready() }
+
+// ironMode says how a key is to be saved now. behind: an iron answers, so keys
+// go behind it. down: iron has run on this installation (its state directory
+// exists) but does not answer, so nothing is saved: giving the key itself to a
+// person because iron happens to be restarting would undo what iron is for.
+// Neither: there is no iron here, and keys are saved as they always were.
+func (a *Auth) ironMode() (behind, down bool) {
+	if a.webSearch.iron == nil || !a.webSearch.iron.Present() {
+		return false, false
+	}
+	if a.webSearch.iron.Ready() {
+		return true, false
+	}
+	return false, true
+}
 
 // applyIron makes iron read the stored site key again, if one runs. A failure
 // is logged: the state on disk is what a restarted iron starts from.
@@ -62,8 +78,11 @@ func (a *Auth) webSearchRoute(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	behind, down := a.ironMode()
 	switch {
-	case r.Method == http.MethodPost && a.ironReady():
+	case r.Method == http.MethodPost && down:
+		safe(w, 503, "search_unavailable")
+	case r.Method == http.MethodPost && behind:
 		a.webSearchSave(w, r, s)
 	case r.Method == http.MethodDelete && a.webSearch.iron != nil && a.webSearch.iron.Present():
 		rec := &statusWriter{ResponseWriter: w}
