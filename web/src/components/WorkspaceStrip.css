@@ -238,6 +238,12 @@
   box-shadow: inset 0 0 0 2px var(--ah-accent);
 }
 
+/* The model list is taller than most windows; React Aria caps the pop-up to
+   the space available, so the pop-up itself has to scroll. */
+.ah-popover.ws-model-popover {
+  overflow-y: auto;
+}
+
 /* The sound picker pop-up. */
 .ah-popover.ws-popover {
   width: 500px;
