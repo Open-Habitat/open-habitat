@@ -34,11 +34,13 @@ model is not ours, and the code built for it is removed.
    over TLS (`require_tls`). The token is useless anywhere else: not at the
    provider directly and not on another server. A person's tokens are in
    their own home, so another person's agent does not know them.
-3. **Launchers set the client up.** The managed Pi launcher and the Taskfleet
-   worker launcher put the token where the tool normally reads its key, and
-   set `HTTPS_PROXY` and the iron CA (`NODE_EXTRA_CA_CERTS` for Node). Other
-   traffic passes through as an ordinary tunnel, or does not use the proxy at
-   all. No real key goes into an environment, run record or worktree.
+3. **Only the requests that carry a protected key go through iron.** The
+   tool that uses the key (for the web search key, the search extension's
+   loader) gets the person's token in its normal key place and sends just its
+   provider requests through iron, trusting iron's CA for those requests only.
+   Other agent traffic never touches iron: unpatched iron intercepts TLS for
+   every host it tunnels, so a process-wide `HTTPS_PROXY` would break ordinary
+   tools. No real key goes into an environment, run record or worktree.
 4. **Settings and the CLI write keys to iron.** Saving a key sends it through
    the gateway into iron's key file and asks iron to reload; there is no
    read-back. Removing it deletes the file and the token's route. A site-wide
