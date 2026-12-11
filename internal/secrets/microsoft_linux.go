@@ -27,10 +27,11 @@ import (
 // the only way to Decide: nothing under the person's UID can reach it.
 //
 // Connections are held here only after a fresh sign-in into the companion
-// (microsoft_signin_linux.go); the per-connection cutover that points a
-// connection's relays here comes later, so the use socket is optional (the
-// broker does not start it yet) and every existing connection keeps running
-// in the person's daemon, not isolated.
+// (microsoft_signin_linux.go). The broker starts the use socket for a
+// companion that holds one, and the person's daemon then points that
+// connection's entries at it (`mcp-relay microsoft ... --held`). The use
+// socket stays optional: a connection not moved keeps running in the
+// person's daemon, not isolated.
 
 const (
 	// UseBase is the broker's root-owned parent of the per-person use

@@ -2436,8 +2436,24 @@ socket (`PartOf`, `RemoveOnStop`). `host apply` and `host upgrade` install it;
 a deployment that installs its units itself installs it beside the two
 companion templates, unchanged and without a drop-in (the broker refuses a
 companion whose installed use socket differs), and reloads systemd. Do not
-enable or start it: the broker starts it for a connection moved into the
-companion. The only entries the broker accepts in the use directory are that
+enable or start it: the broker starts it when a person moves a Microsoft
+connection into the companion (Settings, behind the experimental switch
+"Microsoft connection in protected storage"), after a fresh sign-in there:
+the broker stops that person's companion service if it runs and starts the
+use socket behind its activation check, and at every broker start it starts
+again the use socket of each companion that holds a Microsoft connection
+(a connection directory of the companion's under
+`/var/lib/oh-secrets/<name>/microsoft/`). The broker logs the start as
+`broker_companion_start`; a refused one as `broker_guard` with reason
+`companion_use_unavailable`. Without the template the move is refused and
+the connection stays where it was. A moved connection's Pi entries run
+`open-habitat mcp-relay microsoft ... --held`, which reaches only that
+socket; its legacy grant, caches, rclone configuration and pending copies
+are deleted from the person's home, and its synced folders stay there as
+ordinary files that no longer update and are not isolated. Connections not
+moved keep working in the person's own account and Settings labels them
+not isolated. The earlier grant may stay valid at Microsoft until the person
+revokes it. The only entries the broker accepts in the use directory are that
 socket as systemd binds it and the companion's own `messaging.sock`
 (below); anything else blocks retirement. To try the unit by hand on a test installation, stop the
 person's companion service first (a running service does not receive a
