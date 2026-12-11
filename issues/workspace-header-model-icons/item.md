@@ -3,7 +3,7 @@ created: 2026-12-11
 updated: 2026-12-11
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 lane: workspace-header
 lane_seq: 1
