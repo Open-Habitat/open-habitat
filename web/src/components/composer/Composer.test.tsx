@@ -357,6 +357,34 @@ describe("composer keys and controls", () => {
   });
 });
 
+describe("composer refusal notice", () => {
+  it("ends once the view can take messages again", () => {
+    const send = vi.fn();
+    const view = render(
+      <Composer
+        {...base}
+        value="Säilyy"
+        availability={{ state: "disabled", reason: "Yhteys katkesi." }}
+        onSendNow={send}
+      />,
+    );
+    fireEvent.click(view.getByTestId("send"));
+    view.getByTestId("composer-notice");
+    // The connection is back: a warning about the earlier refusal would only
+    // be read as a fault of the enabled composer.
+    view.rerender(
+      <Composer
+        {...base}
+        value="Säilyy"
+        availability={{ state: "enabled" }}
+        onSendNow={send}
+      />,
+    );
+    expect(view.queryByTestId("composer-notice")).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
 const commands: CommandList = {
   answered_by: "helper",
   commands: [

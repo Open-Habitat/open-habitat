@@ -915,10 +915,20 @@ export function Composer({
   const [noticeEvent, setNoticeEvent] = useState<{
     text: string;
     subject?: string;
+    /** Says the view could not take the message: true only while it can't. */
+    blocked?: boolean;
   }>({ text: "" });
   const notice = noticeEvent.text;
-  const setNotice = (text: string, subject?: string) =>
-    setNoticeEvent({ text, subject });
+  const setNotice = (text: string, subject?: string, blocked?: boolean) =>
+    setNoticeEvent({ text, subject, blocked });
+  // "Not sent" describes the moment the send was refused. Once the view can
+  // take messages again it is stale: the person sees an enabled composer
+  // under a warning about a send that no longer applies.
+  const available = availability.state === "enabled";
+  useEffect(() => {
+    if (available)
+      setNoticeEvent((event) => (event.blocked ? { text: "" } : event));
+  }, [available]);
   // Only a refused follow-up ends with its cause, not unrelated shell events.
   useEffect(() => {
     setNoticeEvent((event) =>
@@ -1355,6 +1365,7 @@ export function Composer({
         setNotice(
           t.notSent(unavailableReason(availability) ?? ""),
           refusalSubject,
+          true,
         );
       return;
     }
