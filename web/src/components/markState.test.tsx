@@ -4,8 +4,8 @@ import { HabitatMark } from "./HabitatMark";
 import {
   activityMark,
   agentMark,
-  markDrifts,
-  subMarks,
+  markAsk,
+  markWorkers,
   workerMark,
 } from "./markState";
 
@@ -47,86 +47,117 @@ describe("mark state mapping", () => {
     expect(activityMark(undefined)).toBe("unknown");
     expect(activityMark("waiting_background")).toBe("background");
   });
-  it("lists the sub-agents waiting for the person first", () => {
-    expect(subMarks({ working: 2, idle: 1 })).toEqual([
-      "waiting",
-      "working",
-      "working",
-    ]);
-    expect(subMarks()).toEqual([]);
+  it("draws the workers as counts, and nobody as nothing", () => {
+    expect(markWorkers({ working: 2, idle: 1 })).toEqual({
+      working: 2,
+      idle: 1,
+    });
+    expect(markWorkers({ working: 0, idle: 0 })).toBeUndefined();
+    expect(markWorkers()).toBeUndefined();
+  });
+  it("puts a worker waiting for the person before the workers at work", () => {
+    expect(
+      agentMark({
+        activity: "waiting",
+        spinoffIdle: true,
+        spinoffWorking: true,
+      }),
+    ).toBe("waiting");
+    // The agent's own work is still its own state.
+    expect(
+      agentMark({
+        activity: "working",
+        spinoffIdle: true,
+        spinoffWorking: true,
+      }),
+    ).toBe("working");
+  });
+  it("says a permission with a key and any other question with a mark", () => {
+    expect(markAsk(true, "permission")).toBe("permission");
+    expect(markAsk(true, "choice")).toBe("question");
+    expect(markAsk(true, undefined)).toBe("question");
+    expect(markAsk(false, "permission")).toBeUndefined();
   });
 });
 
-// mark-hides-background-work, direction 2 Vaeltava ovi: a running process
-// adds a drifting door to the state without replacing it.
-describe("background process on the mark", () => {
-  it("keeps the state and drifts the door where the ring does not move", () => {
-    const cases: [Parameters<typeof agentMark>[0], string, boolean][] = [
-      [{ turnMark: "read", activity: "waiting" }, "read", true],
-      [{ turnMark: "read", activity: "waiting_background" }, "read", true],
-      [
-        { attentionLabel: "Uusi vastaus", activity: "waiting" },
-        "waiting",
-        true,
-      ],
-      [{ question: true }, "waiting", true],
-      [{ activity: "waiting" }, "done", true],
-      [{ turnMark: "raised", activity: "waiting" }, "done", true],
-      [{ failed: true, activity: "waiting" }, "error", true],
-      [{ spinoffIdle: true, activity: "waiting" }, "waiting", true],
-      // Its ring already moves: working turns it, background drifts it.
-      [{ activity: "working" }, "working", false],
-      [{ activity: "waiting_background" }, "background", false],
-      [{ spinoffWorking: true, activity: "waiting" }, "working", false],
-      // The dashed ring is the unknown state itself.
-      [{ activity: "unknown" }, "unknown", false],
-    ];
-    for (const [agent, state, drifts] of cases) {
-      const mark = agentMark(agent);
-      expect(mark, JSON.stringify(agent)).toBe(state);
-      expect(markDrifts(mark, true), JSON.stringify(agent)).toBe(drifts);
-      expect(markDrifts(mark, false)).toBe(false);
-      expect(markDrifts(mark, undefined)).toBe(false);
-    }
-  });
-  it("draws the drift on the mark only, never on the ring variant", () => {
-    const { container } = render(
-      <>
-        <HabitatMark state="done" drifting data-testid="mark" />
-        <HabitatMark state="done" data-testid="still" />
-        <HabitatMark state="read" variant="ring" drifting />
-      </>,
+describe("HabitatMark workers, processes and the corner disc", () => {
+  const draw = (props: Parameters<typeof HabitatMark>[0]) =>
+    render(<HabitatMark {...props} />).container;
+  const wave = (n: number, processes = 0) =>
+    draw({
+      size: 20,
+      state: "working",
+      workers: { working: n, idle: 0 },
+      processes,
+    });
+  it("orbits up to seven dots from 20 px", () => {
+    const view = draw({
+      size: 20,
+      state: "working",
+      workers: { working: 5, idle: 2 },
+    });
+    expect(view.querySelectorAll(".oh-sub")).toHaveLength(7);
+    expect(view.querySelectorAll(".oh-sub[data-state=waiting]")).toHaveLength(
+      2,
     );
-    const marks = container.querySelectorAll("svg.oh-mark");
-    expect(marks[0].hasAttribute("data-drift")).toBe(true);
-    expect(marks[0].getAttribute("data-state")).toBe("done");
-    expect(marks[1].hasAttribute("data-drift")).toBe(false);
-    expect(marks[2].hasAttribute("data-drift")).toBe(false);
+    expect(view.querySelector(".oh-wave")).toBeNull();
   });
-});
-
-describe("HabitatMark sub-agents", () => {
-  const draw = (size: number, count: number) =>
-    render(
-      <HabitatMark
-        size={size}
-        state="working"
-        subs={Array(count).fill("working")}
-      />,
-    ).container;
-  it("orbits up to three dots from 20 px", () => {
-    const view = draw(20, 3);
-    expect(view.querySelectorAll(".oh-sub")).toHaveLength(3);
+  it("draws no workers below 20 px, and no figure either", () => {
+    const view = draw({
+      size: 16,
+      state: "working",
+      workers: { working: 2, idle: 0 },
+    });
+    expect(view.querySelectorAll(".oh-sub")).toHaveLength(0);
     expect(view.querySelector(".oh-mark-count")).toBeNull();
   });
-  it("says more than three as a figure", () => {
-    const view = draw(20, 4);
-    expect(view.querySelectorAll(".oh-sub")).toHaveLength(0);
-    expect(view.querySelector(".oh-mark-count")?.textContent).toBe("4");
+  it("turns the dots into a wave from eight and adds waves higher up", () => {
+    expect(wave(8).querySelectorAll(".oh-wave")).toHaveLength(1);
+    expect(wave(16).querySelectorAll(".oh-wave")).toHaveLength(2);
+    expect(wave(32).querySelectorAll(".oh-wave")).toHaveLength(3);
+    // Past 32 the mark stays as it is at 32.
+    expect(wave(80).querySelectorAll(".oh-wave")).toHaveLength(3);
   });
-  it("says any number as a figure below 20 px", () => {
-    const view = draw(16, 1);
-    expect(view.querySelectorAll(".oh-sub")).toHaveLength(0);
-    expect(view.querySelector(".oh-mark-count")?.textContent).toBe("1");
+  it("gives the third orbit to the processes, one arc each", () => {
+    const view = wave(32, 2);
+    expect(view.querySelectorAll(".oh-wave")).toHaveLength(2);
+    expect(view.querySelector(".oh-spindle")).not.toBeNull();
+    expect(view.querySelector("svg")?.getAttribute("data-processes")).toBe("2");
+    expect(wave(32).querySelector(".oh-spindle")).toBeNull();
+  });
+  it("rides at most three waiting workers on the wave", () => {
+    const view = draw({
+      size: 20,
+      state: "waiting",
+      workers: { working: 10, idle: 5 },
+    });
+    expect(view.querySelectorAll(".oh-sub[data-state=waiting]")).toHaveLength(
+      3,
+    );
+  });
+  it("draws the corner disc as a key or a question mark", () => {
+    const key = draw({ size: 20, state: "waiting", ask: "permission" });
+    const question = draw({ size: 20, state: "waiting", ask: "question" });
+    expect(key.querySelector(".oh-disc")?.getAttribute("data-ask")).toBe(
+      "permission",
+    );
+    expect(question.querySelector(".oh-disc")?.getAttribute("data-ask")).toBe(
+      "question",
+    );
+    // The two differ by form, not only by a data attribute.
+    expect(key.querySelector(".oh-disc-icon")?.innerHTML).not.toBe(
+      question.querySelector(".oh-disc-icon")?.innerHTML,
+    );
+    expect(
+      draw({ size: 14, state: "waiting", ask: "question" }).querySelector(
+        ".oh-disc",
+      ),
+    ).toBeNull();
+  });
+  it("never turns anything on a waiting or read mark without workers", () => {
+    for (const state of ["waiting", "read"] as const) {
+      const view = draw({ size: 20, state });
+      expect(view.querySelector(".oh-spin")).toBeNull();
+    }
   });
 });

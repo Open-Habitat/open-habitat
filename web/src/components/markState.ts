@@ -1,5 +1,5 @@
 import type { AgentPresentation } from "./agentPresentation";
-import type { MarkState, SubMarkState } from "./HabitatMark";
+import type { MarkAsk, MarkState, MarkWorkers } from "./HabitatMark";
 import type { WorkerMarkKind } from "./WorkerMark";
 
 // One mapping from the product's states to the mark's, so every place that
@@ -22,34 +22,12 @@ export function agentMark(agent: {
   if (agent.turnMark === "read") return "read";
   if (agent.activity === "working") return "working";
   if (agent.activity === "waiting_background") return "background";
-  if (agent.spinoffWorking) return "working";
+  // A worker at rest at its prompt waits for the person, which outranks
+  // the workers that are still at work: the row is the person's turn and the
+  // others keep orbiting on it.
   if (agent.spinoffIdle) return "waiting";
+  if (agent.spinoffWorking) return "working";
   return activityMark(agent.activity);
-}
-
-/** The mark's states whose ring already moves or whose ring is the state
- * itself (the dashed unknown). A background process adds nothing to them. */
-const RING_OWNS: ReadonlySet<MarkState> = new Set<MarkState>([
-  "working",
-  "background",
-  "awaited",
-  "stopping",
-  "loading",
-  "intro",
-  "unknown",
-]);
-
-/** Whether the mark's door drifts because a process of the conversation
- * runs (rail-background-door). The state is kept: its colour and resident
- * stay, and only the door travels as the background state's does, so a
- * read reply with a dev server behind it still reads as read. A done door
- * stands ajar while it drifts. A state whose ring already moves keeps its
- * own motion. */
-export function markDrifts(
-  state: MarkState,
-  backgroundRunning: boolean | undefined,
-): boolean {
-  return !!backgroundRunning && !RING_OWNS.has(state);
 }
 
 /** An agent's observed activity alone. */
@@ -93,15 +71,23 @@ export function workerMark(kind: WorkerMarkKind, waited = false): MarkState {
   }
 }
 
-/** Sub-agent dots from the snapshot's counts: the ones waiting for the
- * person first, since they ask something of them. */
-export function subMarks(counts?: {
+/** The workers the mark draws, from the snapshot's counts. */
+export function markWorkers(counts?: {
   working?: number;
   idle?: number;
-}): SubMarkState[] {
-  if (!counts) return [];
-  return [
-    ...Array<SubMarkState>(Math.max(0, counts.idle ?? 0)).fill("waiting"),
-    ...Array<SubMarkState>(Math.max(0, counts.working ?? 0)).fill("working"),
-  ];
+}): MarkWorkers | undefined {
+  if (!counts) return undefined;
+  const working = Math.max(0, counts.working ?? 0);
+  const idle = Math.max(0, counts.idle ?? 0);
+  return working + idle ? { working, idle } : undefined;
+}
+
+/** The corner disc of a question the agent asks: a key for a tool
+ * permission, a question mark for anything else it asks. */
+export function markAsk(
+  question: boolean | undefined,
+  kind: string | undefined,
+): MarkAsk | undefined {
+  if (!question) return undefined;
+  return kind === "permission" ? "permission" : "question";
 }

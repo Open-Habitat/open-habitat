@@ -511,7 +511,7 @@ describe("rail Nyt groups", () => {
     expect(read.yours[0]).toMatchObject({
       turnMark: "read",
       turnAction: "not_now",
-      backgroundService: "hilla-dell-script-review",
+      processCount: 1,
     });
     expect(read.yours[0].detail).toContain(
       "Taustalla käynnissä: hilla-dell-script-review",
@@ -543,7 +543,7 @@ describe("rail Nyt groups", () => {
     expect(ids(build.yours)).toEqual(["served"]);
     expect(build.yours[0].activity).toBe("waiting_background");
     expect(build.yours[0].turnMark).toBe("read");
-    expect(build.yours[0].backgroundService).toBeUndefined();
+    expect(build.yours[0].processCount).toBe(1);
     // So is a Taskfleet wait for a worker, whenever it was started.
     const worker = run(
       [
@@ -555,15 +555,15 @@ describe("rail Nyt groups", () => {
       { sessions, attention: [["served", "seen"]] },
     );
     expect(ids(worker.yours)).toEqual(["served"]);
+    // A worker the agent waits for is a worker, not a process of the mark.
+    expect(worker.yours[0].processCount).toBeUndefined();
     // A turn waiting for a build while an old service also runs still waits.
     const both = run([{ ...served, waiting_on: [service, waiting] }], {
       sessions,
       attention: [["served", "seen"]],
     });
     expect(ids(both.yours)).toEqual(["served"]);
-    expect(both.yours[0]).toMatchObject({
-      backgroundService: "hilla-dell-script-review",
-    });
+    expect(both.yours[0]).toMatchObject({ processCount: 2 });
   });
 
   it("marks a running process in the row", () => {
@@ -605,24 +605,20 @@ describe("rail Nyt groups", () => {
       attention: [["served", "seen"]] as [string, "seen"][],
     };
     const on = run([served, sleeper, plain], options);
-    // The read row keeps its place and its read mark; its door drifts.
+    // The read row keeps its place and its read mark; its mark counts the process.
     expect(ids(on.yours)).toEqual(["served"]);
     expect(on.yours[0]).toMatchObject({
       turnMark: "read",
-      backgroundRunning: true,
-      backgroundService: "vite --port 5174",
+      processCount: 1,
     });
     expect(agentMark(on.yours[0])).toBe("read");
     // The non-waking process does not pull its row out of Hiljaiset, but the
     // row says it runs.
     expect(ids(on.running)).toEqual([]);
     const onSleeper = on.quiet.find((r) => r.agentId === "sleeper");
-    expect(onSleeper).toMatchObject({
-      backgroundRunning: true,
-      backgroundService: "sleep 900",
-    });
+    expect(onSleeper).toMatchObject({ processCount: 1 });
     expect(onSleeper?.detail).toContain("Taustalla käynnissä: sleep 900");
-    expect(on.quiet.find((r) => r.agentId === "plain")?.backgroundRunning).toBe(
+    expect(on.quiet.find((r) => r.agentId === "plain")?.processCount).toBe(
       undefined,
     );
     // A lost connection does not claim a process still runs.
@@ -632,7 +628,7 @@ describe("rail Nyt groups", () => {
     });
     expect(
       [...stale.yours, ...stale.running, ...stale.quiet].some(
-        (r) => r.backgroundRunning,
+        (r) => r.processCount,
       ),
     ).toBe(false);
   });

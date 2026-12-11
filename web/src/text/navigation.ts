@@ -37,6 +37,8 @@ const fi = {
   worktreeMerged: "Worktree-agentti, työ yhdistetty",
   worktree: "Worktree-agentti",
   workerWorking: "Worker työskentelee",
+  // The corner disc's key, said in words (a question is `asks`).
+  asksPermission: "Pyytää lupaa",
   stale: "Tieto vanhentunut",
   gone: "Ei enää löydy",
   rename: "Nimeä uudelleen",
@@ -150,6 +152,7 @@ export const navigationText = catalog(fi, {
   worktreeMerged: "Worktree agent, work merged",
   worktree: "Worktree agent",
   workerWorking: "Worker working",
+  asksPermission: "Asking for permission",
   stale: "Information out of date",
   gone: "No longer found",
   rename: "Rename",

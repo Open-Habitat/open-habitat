@@ -319,7 +319,7 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
   await expect(waitingRow).toHaveCount(1);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   // The agent waits on its worker: the row's mark is the background wait,
-  // the door drifting slowly round the ring; no branch mark at the row's end.
+  // standing still with a dim resident; no branch mark at the row's end.
   const mark = waitingRow.getByTestId("rail-mark");
   await expect(mark).toBeVisible();
   await expect(mark).toHaveAttribute("data-state", "background");
@@ -328,7 +328,12 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
     await mark
       .locator(".oh-ring")
       .evaluate((el) => getComputedStyle(el).animationName),
-  ).toBe("oh-drift");
+  ).toBe("none");
+  expect(
+    await mark
+      .locator(".oh-dot")
+      .evaluate((el) => Number(getComputedStyle(el).opacity)),
+  ).toBeLessThan(1);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const agentUrl = page.url();
   const agentId = new URL(agentUrl).searchParams.get("conversation");

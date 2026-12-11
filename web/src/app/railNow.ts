@@ -5,6 +5,7 @@ import {
   waitingName,
   waitsOnWorker,
 } from "../components/agentPresentation";
+import { markAsk } from "../components/markState";
 import type { AgentNavModel, WorkspaceHint } from "../components/Navigation";
 import type { WorkspaceIconModel } from "../components/WorkspaceIcon";
 import { liveText } from "../i18n";
@@ -27,6 +28,13 @@ import {
 } from "./snapshot";
 import type { RootState } from "./store";
 import { placeWorkClause } from "./workSentence";
+
+/** The kind of a pending question, as far as the snapshot says. */
+function questionKind(question: unknown): string | undefined {
+  if (typeof question !== "object" || question === null) return undefined;
+  const kind = (question as { question_kind?: unknown }).question_kind;
+  return typeof kind === "string" ? kind : undefined;
+}
 
 const txt = liveText(statusText);
 
@@ -312,8 +320,8 @@ export function railNow({
         : "";
     // A process the agent left running behind an ended turn does not keep
     // the conversation in Käynnissä; the row still says it runs.
-    // With the background door, a process that does not wake the agent is
-    // one too: it runs on the server whether or not anyone waits for it.
+    // A process that does not wake the agent is one too: it runs on the
+    // server whether or not anyone waits for it.
     const services =
       phase === "stale" || !observed.running
         ? []
@@ -321,13 +329,14 @@ export function railNow({
             ...backgroundServices(a.waiting_on).map(waitingName),
             ...(a.non_waking_processes ?? []).map((p) => p.name),
           ];
-    // Something of the conversation still runs: a wait, a service left
-    // running or a process that does not wake the agent. The row stays in
-    // its own section; only its mark's door drifts.
-    const backgroundRunning =
-      phase !== "stale" &&
-      observed.running &&
-      (!!a.waiting_on?.length || !!a.non_waking_processes?.length);
+    // The processes of the conversation that run: waited for, left running
+    // or not waking the agent. The mark draws one arc of its spindle for
+    // each; a worker the agent waits for is a worker, not a process.
+    const processCount =
+      phase !== "stale" && observed.running
+        ? (a.waiting_on ?? []).filter((item) => item.kind === "process")
+            .length + (a.non_waking_processes?.length ?? 0)
+        : 0;
     const servicesClause = services.length
       ? txt.rail.backgroundService(services.join(", "))
       : "";
@@ -406,8 +415,11 @@ export function railNow({
               idle: a.spinoffs_idle ?? 0,
             }
           : undefined,
-      backgroundService: services.length ? services.join(", ") : undefined,
-      backgroundRunning: backgroundRunning || undefined,
+      processCount: processCount || undefined,
+      askKind: markAsk(
+        !attention && facts.pendingQuestion,
+        questionKind(a.pending_question ?? turnStatus?.pending_question),
+      ),
       spinoffWaited:
         phase !== "stale" &&
         observed.activity === "waiting_background" &&

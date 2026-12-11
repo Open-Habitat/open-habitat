@@ -37,7 +37,6 @@ const marks: Record<string, string[]> = {
     ".ig-steps li > span:first-child",
     ".ig-steps li > svg",
   ],
-  "components/HabitatMark.css": [".oh-mark-count"],
   "components/MicrosoftLevels.css": [".ml-dot", ".ml-rail-n"],
   "components/Multiplayer.css": [".ah-mp-avatar"],
   "components/OfferCard.css": [

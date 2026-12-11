@@ -212,7 +212,7 @@ export const parts: Record<CardId, Part> = {
   },
   S11: {
     kind: "info",
-    sel: ".ah-rail .oh-orbit, .ah-rail .oh-mark-count",
+    sel: ".ah-rail .oh-orbit, .ah-rail .oh-wave",
     workerLegend: true,
   },
   S12: { kind: "once", sel: '[data-testid="rail-rename-conversation"]' },

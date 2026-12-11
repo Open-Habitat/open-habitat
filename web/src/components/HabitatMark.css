@@ -52,38 +52,12 @@
     stroke-dashoffset: -150;
   }
 }
-/* waiting (your turn): the resident comes to the door and knocks. The whole
-   mark changes colour, because the dot alone does not show at 14–16 px. */
+/* waiting (your turn): quiet at home. The whole mark takes the turn colour,
+   because the resident alone does not show at 14–16 px, and nothing moves:
+   a resident that knocks or bounces is an alarm, and a turn is not one. The
+   corner disc says when something is asked. */
 .oh-mark[data-state="waiting"] {
   color: var(--ah-turn);
-}
-.oh-mark[data-state="waiting"] .oh-dot {
-  animation: oh-knock 2.6s ease-in-out infinite;
-}
-@keyframes oh-knock {
-  0%,
-  8% {
-    transform: translate(0, 0);
-  }
-  28% {
-    transform: translate(var(--tx), var(--ty));
-  }
-  38% {
-    transform: translate(calc(var(--tx) * 0.75), calc(var(--ty) * 0.75));
-  }
-  48% {
-    transform: translate(var(--tx), var(--ty));
-  }
-  58% {
-    transform: translate(calc(var(--tx) * 0.75), calc(var(--ty) * 0.75));
-  }
-  68%,
-  82% {
-    transform: translate(var(--tx), var(--ty));
-  }
-  100% {
-    transform: translate(0, 0);
-  }
 }
 /* done: the door is shut, the ring whole. */
 .oh-mark[data-state="done"] {
@@ -96,44 +70,23 @@
 .oh-mark[data-state="error"] {
   color: var(--ah-err);
 }
-.oh-mark[data-state="error"] .oh-dot,
-.oh-mark[data-state="read"] .oh-dot {
+.oh-mark[data-state="error"] .oh-dot {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;
 }
-/* read: the reply has been read. The resident stands at the door quietly,
-   hollow and without knocking. */
+/* read: the reply has been read and not answered. The turn colour stays and
+   the resident is small, so it differs from a new reply by size alone. */
 .oh-mark[data-state="read"] {
   color: var(--ah-turn);
 }
 .oh-mark[data-state="read"] .oh-dot {
-  transform: translate(var(--tx), var(--ty));
+  transform: scale(0.55);
 }
-/* background: the agent waits on background work. The resident is dim and
-   the door travels slowly and evenly. */
+/* background: the agent waits on something other than the person. Nothing
+   moves: the accent mark with a dim resident. */
 .oh-mark[data-state="background"] .oh-dot {
-  opacity: 0.45;
-}
-.oh-mark[data-state="background"] .oh-ring {
-  stroke-dashoffset: -25;
-  animation: oh-drift 6s linear infinite;
-}
-@keyframes oh-drift {
-  to {
-    stroke-dashoffset: -125;
-  }
-}
-/* drift: a process of the conversation runs (rail-background-door). The
-   state keeps its colour and resident; only the door travels, as the
-   background state's does. A done conversation's door stands ajar rather
-   than shut. Still (reduced motion), the door rests a quarter turn on, at
-   the lower right. Set only on states whose ring does not already move
-   (markState.markDrifts). */
-.oh-mark[data-drift] .oh-ring {
-  stroke-dasharray: 81.3 18.7;
-  stroke-dashoffset: -25;
-  animation: oh-drift 6s linear infinite;
+  opacity: 0.4;
 }
 /* awaited: a sub-agent its main agent waits for. It works, and its resident
    breathes as it does. */
@@ -223,99 +176,106 @@
   }
 }
 
-/* Sub-agents orbit the resident. */
-.oh-orbit {
-  animation: oh-orbit 16s linear infinite;
+/* Workers, processes and the corner disc live inside the one mark. Each
+   turning group is a transform animation (rotate), which the browser can
+   composite; the groups of all rows share a phase (HabitatMark.tsx Spin). A
+   mark outside the viewport carries data-offscreen and holds its frame. */
+.oh-spin {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: oh-spin var(--oh-spin-dur, 16s) linear infinite;
+  will-change: transform;
 }
-@keyframes oh-orbit {
+.oh-spin[data-rev] {
+  animation-direction: reverse;
+}
+@keyframes oh-spin {
   to {
     transform: rotate(360deg);
   }
 }
-.oh-mark:has(.oh-sub) .oh-dot {
-  r: 2px;
+.oh-mark[data-offscreen] * {
+  /* biome-ignore lint/complexity/noImportantStyles: every state's animation rule is more specific; a mark out of sight stops them all. */
+  animation: none !important;
+  will-change: auto;
 }
-.oh-sub[data-state="working"] {
-  animation: oh-breathe 0.9s ease-in-out infinite;
-}
-.oh-sub[data-state="thinking"] {
-  animation: oh-breathe 1.9s ease-in-out infinite;
+/* A worker keeps its own colour whatever the mark's: at work the accent, at
+   rest for the person the turn colour, rimmed in the background so it parts
+   from a ring of the same colour. A waiting worker is steady. */
+.oh-sub {
+  fill: var(--ah-accent);
 }
 .oh-sub[data-state="waiting"] {
   fill: var(--ah-turn);
-  animation: oh-blink 1.2s steps(2, jump-none) infinite;
+  stroke: var(--oh-mark-rim, var(--ah-surface));
+  stroke-width: 0.7;
+  paint-order: stroke;
 }
 .oh-sub[data-state="error"] {
   fill: var(--ah-err);
 }
-@keyframes oh-blink {
-  0% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.2;
-  }
+.oh-sub[data-breathe] {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: oh-breathe 0.9s ease-in-out infinite;
 }
-
-/* Below 20 px the number of sub-agents is a figure beside the mark. */
-.oh-mark-with-count {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 1px;
-  line-height: 1;
+/* The merged workers: a wave in the working accent, as the dots were. */
+.oh-wave {
+  fill: none;
+  stroke: var(--ah-accent);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
-.oh-mark-count {
-  min-width: 0.6em;
-  color: var(--ah-ink-2);
-  font-size: max(10px, calc(var(--oh-mark-size, 16px) * 0.62));
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+.oh-wave:not([data-orbit="A"]) {
+  stroke-width: 0.85;
+}
+/* Processes (Kehrä): a thin spindle round the resident, one arc each, in
+   the mark's state colour, turning slowly the other way. */
+.oh-spindle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+/* The rail's marks cut their rims into the rail's own background. */
+.ah-rail .oh-mark {
+  --oh-mark-rim: var(--ah-rail);
+}
+/* The corner disc: the turn colour, so it is the same as a turn and told
+   apart by its form. */
+.oh-disc-rim {
+  fill: var(--oh-mark-rim, var(--ah-surface));
+}
+.oh-disc-fill {
+  fill: var(--ah-turn);
+}
+.oh-disc-icon {
+  color: var(--ah-bg);
 }
 
 /* The ring variant (narrow rail, N2): the habitat drawn round the
-   workspace icon, which stands where the resident would. It cannot knock,
-   so the person's turn puts a resident at the door, and a read reply has a
-   dashed ring so it differs from an unread one by more than motion. */
+   workspace icon, which stands where the resident would. It has no resident
+   to move, so a read or waiting reply is the ring in the turn colour, a
+   read one fainter. */
 .oh-mark[data-variant="ring"] .oh-ring {
   stroke-width: 1.4;
 }
-.oh-mark[data-variant="ring"] .oh-door {
-  display: none;
-  animation: none;
-  transform: none;
-}
-.oh-mark[data-variant="ring"]:is(
-    [data-state="waiting"],
-    [data-state="read"],
-    [data-state="error"]
-  )
-  .oh-door {
-  display: inline;
-}
-.oh-mark[data-variant="ring"][data-state="waiting"] .oh-door {
-  animation: oh-door-knock 2.6s ease-in-out infinite;
-}
-@keyframes oh-door-knock {
-  0%,
-  20%,
-  60%,
-  100% {
-    transform: none;
-  }
-  30%,
-  50% {
-    transform: translate(0.9px, -0.9px);
-  }
-  40% {
-    transform: translate(-0.4px, 0.4px);
-  }
-}
 .oh-mark[data-variant="ring"][data-state="read"] .oh-ring {
-  stroke-dasharray: 5 3.2;
+  opacity: 0.5;
 }
-.oh-mark[data-variant="ring"]:is([data-state="read"], [data-state="error"])
-  .oh-door {
+.oh-mark[data-variant="ring"][data-state="background"] .oh-ring {
+  opacity: 0.6;
+}
+.oh-mark[data-variant="ring"] .oh-wave {
+  stroke-width: 0.8;
+}
+.oh-mark[data-variant="ring"] .oh-wave:not([data-orbit="A"]) {
+  stroke-width: 0.65;
+}
+.oh-mark[data-variant="ring"] .oh-spindle {
+  stroke-width: 0.7;
+}
+.oh-mark[data-variant="ring"] .oh-door {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.2;
@@ -376,25 +336,20 @@
   }
 }
 
-/* Reduced motion: the state still shows from shape and colour (at the door,
-   shut, hollow, dashed). */
+/* Reduced motion: the state still shows from shape and colour (shut, hollow,
+   dashed, small). */
 @media (prefers-reduced-motion: reduce) {
-  .oh-mark *,
-  .oh-orbit {
+  .oh-mark * {
     /* biome-ignore lint/complexity/noImportantStyles: every state's animation rule is more specific; reduced motion stops them all. */
     animation: none !important;
+    will-change: auto;
   }
   /* Thinking and an awaited sub-agent breathe; still, the resident is
      smaller, so they differ from idle and from working. */
   .oh-mark:is([data-state="thinking"], [data-state="awaited"]) .oh-dot {
     transform: scale(0.6);
   }
-  .oh-mark:not([data-variant="ring"]):is(
-      [data-state="waiting"],
-      [data-state="read"],
-      [data-state="saving"]
-    )
-    .oh-dot {
+  .oh-mark[data-state="saving"] .oh-dot {
     transform: translate(var(--tx), var(--ty));
   }
   /* Progress jumps to its value. */
@@ -417,9 +372,24 @@
   ) {
     color: Highlight;
   }
+  .oh-sub {
+    fill: CanvasText;
+  }
   .oh-sub[data-state="waiting"],
   .oh-sub[data-state="error"] {
     fill: Highlight;
+  }
+  .oh-wave {
+    stroke: CanvasText;
+  }
+  .oh-disc-rim {
+    fill: Canvas;
+  }
+  .oh-disc-fill {
+    fill: Highlight;
+  }
+  .oh-disc-icon {
+    color: Canvas;
   }
   .oh-track {
     stroke: GrayText;

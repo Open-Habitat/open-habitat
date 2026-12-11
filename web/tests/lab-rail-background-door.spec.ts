@@ -2,11 +2,11 @@ import type { Page } from "@playwright/test";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
 
-// mark-hides-background-work, direction 2 Vaeltava ovi
-// (rail-background-door): while a process of the conversation
-// runs, the rail mark's door drifts in every state whose ring does not
-// already move, keeping the state. The lab's conversations are rewritten on
-// the wire into live ones with synthetic processes.
+// mark-hides-background-work, round E Kehrä: while a process of the
+// conversation runs, the rail mark carries one arc of a spindle round its
+// resident for each, keeping the state; the door does not move for it. The
+// lab's conversations are rewritten on the wire into live ones with
+// synthetic processes.
 
 test.use({
   baseURL: labOrigin,
@@ -96,47 +96,53 @@ const row = (page: Page, id: string) =>
 const mark = (page: Page, id: string) => row(page, id).getByTestId("rail-mark");
 const ring = (page: Page, id: string) => mark(page, id).locator(".oh-ring");
 
-/** Each row's state, whether its door drifts, and what its ring does. */
+/** Each row's state and how many processes its mark counts; the spindle
+ * turns, or stands still under reduced motion, and the ring's door is as the
+ * state has it. */
 async function expectMarks(
   page: Page,
-  rows: [string, string, boolean][],
+  rows: [string, string, number][],
   motion: "full" | "reduced",
 ) {
-  for (const [id, state, drifts] of rows) {
+  for (const [id, state, processes] of rows) {
     await expect(mark(page, id), id).toHaveAttribute("data-state", state);
-    if (drifts) await expect(mark(page, id), id).toHaveAttribute("data-drift");
-    else await expect(mark(page, id), id).not.toHaveAttribute("data-drift");
-    if (!drifts) continue;
-    const css = await ring(page, id).evaluate((el) => {
-      const s = getComputedStyle(el);
-      return {
-        animation: s.animationName,
-        offset: s.strokeDashoffset,
-        dash: s.strokeDasharray,
-      };
-    });
-    // Moving, the door travels as the background state's; still, it rests a
-    // quarter turn on. Either way the ring is open, a done one too.
-    expect(css.animation, id).toBe(motion === "full" ? "oh-drift" : "none");
-    if (motion === "reduced") expect(css.offset, id).toMatch(/^-25(px)?$/);
-    expect(css.dash, id).toMatch(/^81\.3(px)?,? 18\.7(px)?$/);
+    if (!processes) {
+      await expect(mark(page, id), id).not.toHaveAttribute("data-processes");
+      await expect(mark(page, id).locator(".oh-spindle"), id).toHaveCount(0);
+      continue;
+    }
+    await expect(mark(page, id), id).toHaveAttribute(
+      "data-processes",
+      String(processes),
+    );
+    const turn = mark(page, id).locator(".oh-spindle-turn");
+    await expect(turn, id).toHaveCount(1);
+    expect(
+      await turn.evaluate((el) => getComputedStyle(el).animationName),
+      id,
+    ).toBe(motion === "full" ? "oh-spin" : "none");
+    // A process does not move the door: no state's ring drifts for it.
+    expect(
+      await ring(page, id).evaluate((el) => getComputedStyle(el).animationName),
+      id,
+    ).not.toBe("oh-drift");
   }
 }
 
-const expected: [string, string, boolean][] = [
-  // A reply with a service left running: your turn, knocking, door drifts.
-  [NEW_REPLY, "waiting", true],
-  // A process that does not wake the agent: done, in Hiljaiset, door ajar.
-  [QUIET_SLEEP, "done", true],
-  // Working and background already move their door.
-  [WORKING, "working", false],
-  [BACKGROUND, "background", false],
+const expected: [string, string, number][] = [
+  // A reply with a service left running: your turn, still, one arc.
+  [NEW_REPLY, "waiting", 1],
+  // A process that does not wake the agent: done, in Hiljaiset, one arc.
+  [QUIET_SLEEP, "done", 1],
+  // Working and background count their process as well.
+  [WORKING, "working", 1],
+  [BACKGROUND, "background", 1],
 ];
 
 for (const scheme of ["light", "dark"] as const) {
   test.describe(`${scheme}`, () => {
     test.use({ colorScheme: scheme });
-    test(`@rail-background-door the door drifts while a process runs (${scheme})`, async ({
+    test(`@rail-background-door the mark counts a process while it runs (${scheme})`, async ({
       page,
     }) => {
       const world = { sleep: true };
@@ -184,13 +190,13 @@ for (const scheme of ["light", "dark"] as const) {
       );
       expect(colours.done).toBe(colours.ok);
       expect(colours.waiting).toBe(colours.turn);
-      // Opening the reply reads it: the read mark keeps the drifting door.
+      // Opening the reply reads it: the read mark keeps its arc.
       await row(page, NEW_REPLY).getByTestId("agent-link").click();
-      await expectMarks(page, [[NEW_REPLY, "read", true]], "full");
-      // The sleep ends: the done door shuts again.
+      await expectMarks(page, [[NEW_REPLY, "read", 1]], "full");
+      // The sleep ends: the arc goes, the done door stays shut.
       world.sleep = false;
       await page.reload();
-      await expectMarks(page, [[QUIET_SLEEP, "done", false]], "full");
+      await expectMarks(page, [[QUIET_SLEEP, "done", 0]], "full");
       await expect(ring(page, QUIET_SLEEP)).toHaveCSS(
         "stroke-dasharray",
         /^100(px)?,? 0(px)?$/,
@@ -201,7 +207,7 @@ for (const scheme of ["light", "dark"] as const) {
 
 test.describe("reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
-  test("@rail-background-door still, the door rests a quarter turn on", async ({
+  test("@rail-background-door still, the spindle stands still", async ({
     page,
   }) => {
     await open(page, true);

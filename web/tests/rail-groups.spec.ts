@@ -224,7 +224,11 @@ test("@rail-groups A service the agent left running does not keep the person's t
   const yours = nav.getByTestId("rail-yours").getByTestId(`agent-item-${id}`);
   await expect(yours).toBeVisible({ timeout: 25000 });
   await expect(yours).toHaveAttribute("data-ball", "you");
-  await expect(yours.getByTestId("rail-background-service")).toBeVisible();
+  // The process is an arc of the mark's spindle, not a dot at the row's end.
+  await expect(yours.getByTestId("rail-mark")).toHaveAttribute(
+    "data-processes",
+    "1",
+  );
   await expect(yours).toHaveAttribute(
     "title",
     /Taustalla käynnissä: script-review/,
@@ -245,5 +249,8 @@ test("@rail-groups A service the agent left running does not keep the person's t
     "data-state",
     "read",
   );
-  await expect(yours.getByTestId("rail-background-service")).toHaveCount(0);
+  await expect(yours.getByTestId("rail-mark")).toHaveAttribute(
+    "data-processes",
+    "1",
+  );
 });

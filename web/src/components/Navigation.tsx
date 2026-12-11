@@ -37,11 +37,11 @@ import {
 import type { AgentPresentation } from "./agentPresentation";
 import { ControlButton, ExternalLink, LinkRow } from "./ControlElements";
 import { ExplainToggle, useExplainEntry } from "./ExplainMode";
-import { HabitatMark, type MarkState } from "./HabitatMark";
+import { HabitatMark, type MarkAsk, type MarkState } from "./HabitatMark";
 import { HeaderActivity, useHeaderShortening } from "./HeaderShortening";
 import { Icon } from "./Icon";
 import { isImeKey } from "./ime";
-import { agentMark, markDrifts, subMarks } from "./markState";
+import { agentMark, markWorkers } from "./markState";
 import { NameEditor } from "./NameEditor";
 import { NoticeAreaProvider, NoticeSlot } from "./NoticeArea";
 import { Menu } from "./Overlays";
@@ -583,15 +583,13 @@ export interface AgentNavModel {
   spinoffIdle?: boolean;
   spinoffWaited?: boolean;
   /** How many of the agent's sub-agents work and how many wait at their own
-   * prompt: the mark draws one dot each. */
+   * prompt: the mark draws them as dots, or as a wave from eight. */
   spinoffCounts?: { working: number; idle: number };
-  /** Processes the agent left running behind an ended turn (a file server,
-   * a watcher): they run on, but the conversation does not wait for them. */
-  backgroundService?: string;
-  /** A process of the conversation runs (waited for, left running or not
-   * waking the agent): the mark's door drifts in a state whose mark does not
-   * already move (rail-background-door). */
-  backgroundRunning?: boolean;
+  /** How many processes of the conversation run (waited for, left running
+   * or not waking the agent): the mark draws an arc of a spindle for each. */
+  processCount?: number;
+  /** What the agent asks, when it asks: the mark's corner disc. */
+  askKind?: MarkAsk;
   /** A pending command on this conversation (ADR 0023): dimmed, steady, marked. */
   pendingLabel?: string;
   /** A worktree agent (ADR 0025); merged when Git says its work is in the
@@ -723,12 +721,12 @@ function RowMark({
 }: {
   agent: Parameters<typeof agentMark>[0] & {
     spinoffCounts?: AgentNavModel["spinoffCounts"];
-    backgroundRunning?: boolean;
+    processCount?: number;
+    askKind?: MarkAsk;
   };
   size: number;
 }) {
   const state = agentMark(agent);
-  const drifting = markDrifts(state, agent.backgroundRunning);
   return (
     // The mark stands before the workspace icon, outside the row's link; a
     // press on it opens the row as a press on the title does. Keyboard and
@@ -750,9 +748,10 @@ function RowMark({
         className="ah-row-mark"
         data-testid="rail-mark"
         state={state}
-        drifting={drifting}
         size={size}
-        subs={subMarks(agent.spinoffCounts)}
+        workers={markWorkers(agent.spinoffCounts)}
+        processes={agent.processCount}
+        ask={agent.askKind}
       />
     </span>
   );
@@ -791,8 +790,8 @@ export function AgentNavItem({
   spinoffIdle = false,
   spinoffWaited = false,
   spinoffCounts,
-  backgroundService,
-  backgroundRunning = false,
+  processCount = 0,
+  askKind,
   pendingLabel,
   worktree,
   question = false,
@@ -866,6 +865,7 @@ export function AgentNavItem({
     worktree ? (worktree.merged ? t.worktreeMerged : t.worktree) : null,
     worktree?.work?.text,
     spinoffWorking ? t.workerWorking : null,
+    askKind === "permission" ? t.asksPermission : null,
     spinoffIdle ? textNow(statusText).rail.workerWaiting : null,
     controlLabel,
     detail ? null : operationLabel,
@@ -905,7 +905,8 @@ export function AgentNavItem({
                 spinoffWorking,
                 spinoffIdle,
                 spinoffCounts,
-                backgroundRunning,
+                processCount,
+                askKind,
               }}
             />
             {workspaceIcon && workspaceId ? (
@@ -1064,21 +1065,10 @@ export function AgentNavItem({
             }
             end={
               (workspaceTag && workspaceName && !workspaceIcon) ||
-              backgroundService ||
               wake ||
               browser ||
               (age !== undefined && changedAt !== undefined) ? (
                 <>
-                  {backgroundService ? (
-                    <span
-                      className="ah-nav-service"
-                      data-testid="rail-background-service"
-                      aria-hidden="true"
-                      title={textNow(statusText).rail.backgroundService(
-                        backgroundService,
-                      )}
-                    />
-                  ) : null}
                   {workspaceTag && workspaceName && !workspaceIcon ? (
                     <span
                       className="ah-nav-workspace"
@@ -1245,6 +1235,9 @@ function NowDot(agent: AgentNavModel) {
           data-testid="rail-mark"
           variant="ring"
           state={agentMark(agent)}
+          workers={markWorkers(agent.spinoffCounts)}
+          processes={agent.processCount}
+          ask={agent.askKind}
           size={40}
         />
         <span className="ah-visually-hidden">
