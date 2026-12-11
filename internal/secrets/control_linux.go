@@ -235,7 +235,7 @@ func DecodeMessagingReply(r io.Reader, app MessagingApp) (MessagingControlReply,
 		return MessagingControlReply{}, ErrRefused
 	}
 	for _, c := range reply.Chats {
-		if !hexID(c.ID) || !validText(c.Label, 256) || reply.Generation == "" {
+		if !hexID(c.ID) || !validText(c.Label, 256) || !validChatActivity(c.LastActivity) || reply.Generation == "" {
 			return MessagingControlReply{}, ErrRefused
 		}
 	}

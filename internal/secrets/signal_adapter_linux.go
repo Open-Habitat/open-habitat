@@ -237,6 +237,7 @@ func (a *signalAdapter) session(frames <-chan adapterFrame, closed <-chan struct
 		return 1
 	}
 	defer c.kill()
+	activity := map[string]int64{}
 	chats, err := a.chats(c, account.ACI)
 	if err != nil {
 		return 1
@@ -250,8 +251,52 @@ func (a *signalAdapter) session(frames <-chan adapterFrame, closed <-chan struct
 	if c.callInto(signalCallTimeout, "subscribeReceive", nil, &sub) != nil {
 		return 1
 	}
+	// finishLink requests sync in the pin, but the single-account subscriber
+	// is the first of our processes to receive it. Request it again here for
+	// existing links and for a phone that missed the initial request.
+	go func() { _, _ = c.call(signalCallTimeout, "sendSyncRequest", nil) }()
+	sends := make(chan string, maxChats)
 	tick := time.NewTicker(a.refresh)
 	defer tick.Stop()
+	// Storage sync may change recipients without an explicit CONTACTS_SYNC
+	// notification. Re-read at 5 and 20 seconds, then use the usual tick.
+	early := time.NewTimer(5 * time.Second)
+	defer early.Stop()
+	oneMore := true
+	activityTick := time.NewTicker(time.Second)
+	defer activityTick.Stop()
+	activityChanged := false
+	publish := func(rows []adapterRow) error {
+		for i := range rows {
+			if !rows[i].Group {
+				rows[i].LastActivity = activity[rows[i].Peer]
+			}
+		}
+		slices.SortFunc(rows, compareSignalRows)
+		activityChanged = false
+		if slices.Equal(rows, chats) {
+			return nil
+		}
+		chats = rows
+		return a.emit(adapterFrame{Event: "chats", Account: account.ACI, Chats: chats})
+	}
+	type chatRefresh struct {
+		rows []adapterRow
+		err  error
+	}
+	refreshed := make(chan chatRefresh, 1)
+	inFlight, refreshAgain := false, false
+	refreshChats := func() {
+		if inFlight {
+			refreshAgain = true
+			return
+		}
+		inFlight = true
+		go func() {
+			rows, err := a.chats(c, account.ACI)
+			refreshed <- chatRefresh{rows, err}
+		}()
+	}
 	for {
 		select {
 		case f, ok := <-frames:
@@ -261,25 +306,61 @@ func (a *signalAdapter) session(frames <-chan adapterFrame, closed <-chan struct
 			if f.Op != "send" || f.ID == 0 || f.DeviceName != "" {
 				return 2
 			}
-			go a.send(c, account.ACI, f)
+			go func() {
+				if a.send(c, account.ACI, f) == MessageAccepted {
+					select {
+					case sends <- f.Peer:
+					default:
+					}
+				}
+			}()
 		case <-closed:
 			return 0
+		case peer := <-sends:
+			if aci, ok := canonicalACI(peer); ok {
+				recordSignalActivity(activity, aci, time.Now().UnixMilli())
+				activityChanged = true
+			}
 		case params := <-c.notes:
 			if m, ok := signalMessage(params, sub, account); ok {
+				// An unsolicited inbound message must not put someone in the
+				// picker. Only update already-listed direct conversations.
+				if slices.ContainsFunc(chats, func(r adapterRow) bool { return !r.Group && r.Peer == m.Peer }) {
+					recordSignalActivity(activity, m.Peer, m.SentAt)
+					activityChanged = true
+				}
 				if a.emit(m) != nil {
 					return 1
 				}
+			} else if peer, at, sync := signalPickerSync(params, sub, account); sync {
+				if peer != "" {
+					recordSignalActivity(activity, peer, at)
+					activityChanged = true
+				} else {
+					refreshChats()
+				}
 			}
-		case <-tick.C:
-			next, err := a.chats(c, account.ACI)
-			if err != nil {
+		case <-early.C:
+			refreshChats()
+			if oneMore {
+				early.Reset(15 * time.Second)
+				oneMore = false
+			}
+		case <-activityTick.C:
+			// Message traffic changes ordering only, not membership or provider I/O.
+			if activityChanged && publish(slices.Clone(chats)) != nil {
 				return 1
 			}
-			if !slices.Equal(next, chats) {
-				chats = next
-				if a.emit(adapterFrame{Event: "chats", Account: account.ACI, Chats: chats}) != nil {
-					return 1
-				}
+		case <-tick.C:
+			refreshChats()
+		case next := <-refreshed:
+			inFlight = false
+			if next.err != nil || publish(next.rows) != nil {
+				return 1
+			}
+			if refreshAgain {
+				refreshAgain = false
+				refreshChats()
 			}
 		case <-c.done:
 			return 1
@@ -354,10 +435,9 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 	return b.Buffer.Write(p)
 }
 
-// chats lists the direct chats the adapter can name by ACI and the groups
-// Settings shows disabled. Contacts without an ACI, the account itself,
-// blocked, hidden and unregistered contacts are left out. At most maxChats
-// rows go to the companion, direct chats first, in label order.
+// chats reads native recipient metadata, not message history. The pin's
+// contacts predicate includes sharing and archived records. Either flag is a
+// better hint of a conversation than being in the phone's address book alone.
 func (a *signalAdapter) chats(c *signalRPC, self string) ([]adapterRow, error) {
 	var contacts []signalContact
 	if err := c.callInto(signalCallTimeout, "listContacts", nil, &contacts); err != nil {
@@ -379,12 +459,13 @@ func (a *signalAdapter) chats(c *signalRPC, self string) ([]adapterRow, error) {
 		if !ok || aci == self || ct.IsBlocked || ct.IsHidden || ct.Unregistered {
 			continue
 		}
-		label := ct.label()
-		if label == "" {
+		seen[aci]++
+		if !ct.ProfileSharing && !ct.IsArchived {
 			continue
 		}
-		seen[aci]++
-		direct = append(direct, adapterRow{Peer: aci, Label: label})
+		if label := ct.label(); label != "" {
+			direct = append(direct, adapterRow{Peer: aci, Label: label})
+		}
 	}
 	// Two records for one ACI are ambiguous; neither is offered.
 	direct = slices.DeleteFunc(direct, func(r adapterRow) bool { return seen[r.Peer] > 1 })
@@ -399,14 +480,10 @@ func (a *signalAdapter) chats(c *signalRPC, self string) ([]adapterRow, error) {
 		}
 		group = append(group, adapterRow{Peer: "group:" + g.ID, Label: label, Group: true})
 	}
-	order := func(x, y adapterRow) int {
-		if c := strings.Compare(strings.ToLower(x.Label), strings.ToLower(y.Label)); c != 0 {
-			return c
-		}
-		return strings.Compare(x.Peer, y.Peer)
-	}
-	slices.SortFunc(direct, order)
-	slices.SortFunc(group, order)
+	// Pick the bounded window before applying activity; messaging a peer may
+	// reorder the rows but must not evict another peer's existing grant.
+	slices.SortFunc(direct, compareSignalRows)
+	slices.SortFunc(group, compareSignalRows)
 	rows := append(direct, group...)
 	if len(rows) > maxChats {
 		rows = rows[:maxChats]
@@ -417,31 +494,47 @@ func (a *signalAdapter) chats(c *signalRPC, self string) ([]adapterRow, error) {
 	return rows, nil
 }
 
+func compareSignalRows(x, y adapterRow) int {
+	if c := signalChatOrder(x.Group, x.LastActivity, x.Label, y.Group, y.LastActivity, y.Label); c != 0 {
+		return c
+	}
+	return strings.Compare(x.Peer, y.Peer)
+}
+
 type signalContact struct {
-	UUID         string `json:"uuid"`
-	Number       string `json:"number"`
-	Username     string `json:"username"`
-	Name         string `json:"name"`
-	NickName     string `json:"nickName"`
-	GivenName    string `json:"givenName"`
-	FamilyName   string `json:"familyName"`
-	IsBlocked    bool   `json:"isBlocked"`
-	IsHidden     bool   `json:"isHidden"`
-	Unregistered bool   `json:"unregistered"`
-	Profile      *struct {
+	UUID           string `json:"uuid"`
+	Number         string `json:"number"`
+	Name           string `json:"name"`
+	NickName       string `json:"nickName"`
+	NickGiven      string `json:"nickGivenName"`
+	NickFamily     string `json:"nickFamilyName"`
+	Username       string `json:"username"`
+	GivenName      string `json:"givenName"`
+	FamilyName     string `json:"familyName"`
+	IsArchived     bool   `json:"isArchived"`
+	IsBlocked      bool   `json:"isBlocked"`
+	IsHidden       bool   `json:"isHidden"`
+	Unregistered   bool   `json:"unregistered"`
+	ProfileSharing bool   `json:"profileSharing"`
+	Profile        *struct {
 		GivenName  string `json:"givenName"`
 		FamilyName string `json:"familyName"`
 	} `json:"profile"`
 }
 
-// label is Settings-only metadata, never a routing identity: the person's
-// own names first, then the profile name, username and number.
+// label is never a routing identity. Prefer the name from the person's own
+// contact information before a nickname, the Signal profile or the number.
 func (c signalContact) label() string {
-	candidates := []string{c.NickName, c.Name, strings.TrimSpace(c.GivenName + " " + c.FamilyName)}
+	candidates := []string{c.Name, strings.TrimSpace(c.GivenName + " " + c.FamilyName), c.NickName, strings.TrimSpace(c.NickGiven + " " + c.NickFamily)}
 	if c.Profile != nil {
 		candidates = append(candidates, strings.TrimSpace(c.Profile.GivenName+" "+c.Profile.FamilyName))
 	}
-	candidates = append(candidates, c.Username, c.Number)
+	if validNumber(c.Number) {
+		candidates = append(candidates, c.Number)
+	} else {
+		// A numberless recipient may have only a public Signal username.
+		candidates = append(candidates, c.Username)
+	}
 	for _, s := range candidates {
 		if l := cleanLabel(s); l != "" {
 			return l
@@ -471,9 +564,9 @@ func cleanLabel(s string) string {
 
 // send dispatches one text to one ACI and reports what signal-cli observed.
 // It is called once per companion frame and never retried.
-func (a *signalAdapter) send(c *signalRPC, account string, f adapterFrame) {
+func (a *signalAdapter) send(c *signalRPC, account string, f adapterFrame) (outcome MessageOutcome) {
 	deadline := time.Now().Add(signalSendBudget)
-	outcome := MessageUnknown
+	outcome = MessageUnknown
 	defer func() {
 		_ = a.emit(adapterFrame{Event: "sent", ID: f.ID, Outcome: string(outcome)})
 	}()
@@ -495,6 +588,7 @@ func (a *signalAdapter) send(c *signalRPC, account string, f adapterFrame) {
 	default:
 		outcome = signalSendOutcome(reply, peer)
 	}
+	return outcome
 }
 
 // peerStillOwnsNumber guards against signal-cli's own fallback: when the
@@ -628,12 +722,60 @@ func signalSendOutcome(reply signalReply, peer string) MessageOutcome {
 	return MessageRejected
 }
 
-// signalMessage turns one receive notification into a message frame, or
-// drops it. Only a plain direct text from an ACI, for this account, under
-// this subscription, with no attachment, group, sticker, reaction, edit,
-// expiry or view-once, is eligible; any field the pinned schema does not
-// list as harmless drops the envelope.
-func signalMessage(params json.RawMessage, sub int, account signalAccount) (adapterFrame, bool) {
+// Keep only bounded, in-memory timestamps. A clock supplied by a peer or
+// a linked phone cannot pin a row in the future.
+func recordSignalActivity(activity map[string]int64, peer string, at int64) {
+	if at <= 0 {
+		return
+	}
+	activity[peer] = max(activity[peer], min(at, time.Now().UnixMilli()))
+	if len(activity) > 8*maxChats {
+		var oldest string
+		for k, v := range activity {
+			if oldest == "" || v < activity[oldest] {
+				oldest = k
+			}
+		}
+		delete(activity, oldest)
+	}
+}
+
+// signalPickerSync recognizes contact/group sync and plain outgoing direct
+// messages from our own account. It never forwards sync message content.
+func signalPickerSync(params json.RawMessage, sub int, account signalAccount) (peer string, at int64, refresh bool) {
+	raw := signalEnvelope(params, sub, account)
+	var env struct {
+		SourceUUID string `json:"sourceUuid"`
+		Sync       *struct {
+			Type string `json:"type"`
+			Sent *struct {
+				Destination string          `json:"destinationUuid"`
+				Timestamp   int64           `json:"timestamp"`
+				Text        *string         `json:"message"`
+				Group       json.RawMessage `json:"groupInfo"`
+			} `json:"sentMessage"`
+		} `json:"syncMessage"`
+	}
+	if json.Unmarshal(raw, &env) != nil || env.Sync == nil {
+		return "", 0, false
+	}
+	if from, ok := canonicalACI(env.SourceUUID); !ok || from != account.ACI {
+		return "", 0, false
+	}
+	if env.Sync.Type == "CONTACTS_SYNC" || env.Sync.Type == "GROUPS_SYNC" {
+		return "", 0, true
+	}
+	s := env.Sync.Sent
+	if s == nil || s.Timestamp <= 0 || s.Text == nil || *s.Text == "" || len(s.Group) != 0 {
+		return "", 0, false
+	}
+	if aci, ok := canonicalACI(s.Destination); ok && aci != account.ACI {
+		return aci, s.Timestamp, true
+	}
+	return "", 0, false
+}
+
+func signalEnvelope(params json.RawMessage, sub int, account signalAccount) json.RawMessage {
 	var n struct {
 		Subscription *int `json:"subscription"`
 		Result       *struct {
@@ -643,13 +785,23 @@ func signalMessage(params json.RawMessage, sub int, account signalAccount) (adap
 		} `json:"result"`
 	}
 	if json.Unmarshal(params, &n) != nil || n.Subscription == nil || *n.Subscription != sub || n.Result == nil {
-		return adapterFrame{}, false
+		return nil
 	}
 	if n.Result.Account != account.Self || len(n.Result.Exception) > 0 && !bytes.Equal(n.Result.Exception, []byte("null")) {
-		return adapterFrame{}, false
+		return nil
 	}
+	return n.Result.Envelope
+}
+
+// signalMessage turns one receive notification into a message frame, or
+// drops it. Only a plain direct text from an ACI, for this account, under
+// this subscription, with no attachment, group, sticker, reaction, edit,
+// expiry or view-once, is eligible; any field the pinned schema does not
+// list as harmless drops the envelope.
+func signalMessage(params json.RawMessage, sub int, account signalAccount) (adapterFrame, bool) {
+	raw := signalEnvelope(params, sub, account)
 	var env map[string]json.RawMessage
-	if json.Unmarshal(n.Result.Envelope, &env) != nil {
+	if json.Unmarshal(raw, &env) != nil {
 		return adapterFrame{}, false
 	}
 	for k := range env {
@@ -664,7 +816,7 @@ func signalMessage(params json.RawMessage, sub int, account signalAccount) (adap
 		SourceUUID string `json:"sourceUuid"`
 		Received   int64  `json:"serverReceivedTimestamp"`
 	}
-	if json.Unmarshal(n.Result.Envelope, &head) != nil || head.Received <= 0 {
+	if json.Unmarshal(raw, &head) != nil || head.Received <= 0 {
 		return adapterFrame{}, false
 	}
 	peer, ok := canonicalACI(head.SourceUUID)

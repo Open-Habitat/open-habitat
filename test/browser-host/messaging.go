@@ -107,7 +107,7 @@ func runFakeMessaging(root string) int {
 			time.Sleep(100 * time.Millisecond)
 		}
 	case "run":
-		fmt.Println(`{"event":"ready","account":"fixture-account","chats":[{"peer":"fixture-direct","label":"Fixture direct"},{"peer":"fixture-group","label":"Fixture group","group":true}]}`)
+		fmt.Println(`{"event":"ready","account":"fixture-account","chats":[{"peer":"fixture-number","label":"+15550109"},{"peer":"fixture-group","label":"Fixture group","group":true},{"peer":"fixture-older","label":"Ada Example","last_activity":1767268799000},{"peer":"fixture-direct","label":"Zoë Example","last_activity":1767268800000}]}`)
 	default:
 		return 1
 	}

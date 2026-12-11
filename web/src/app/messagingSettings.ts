@@ -19,7 +19,13 @@ export type MessagingView = {
   app: MessagingApp;
   state: MessagingState;
   generation?: string;
-  chats: { id: string; label: string; selected: boolean; group?: boolean }[];
+  chats: {
+    id: string;
+    label: string;
+    selected: boolean;
+    group?: boolean;
+    last_activity?: number;
+  }[];
   pairing?: { uri: string; expires_in: number };
 };
 

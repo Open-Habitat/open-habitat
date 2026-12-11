@@ -84,17 +84,66 @@ test("refresh replaces the code; linking starts with no chat permissions", async
   await scan(page, current);
   const dialog = page.getByRole("dialog");
   const checkboxes = dialog.getByRole("checkbox");
-  await expect(checkboxes).toHaveCount(2);
-  const direct = checkboxes.nth(0);
-  const group = checkboxes.nth(1);
+  await expect(checkboxes).toHaveCount(4);
+  for (const [index, name] of [
+    "Zoë Example",
+    "Ada Example",
+    "+15550109",
+    /Fixture group/,
+  ].entries()) {
+    await expect(checkboxes.nth(index)).toHaveAccessibleName(name);
+  }
+  const direct = dialog.getByRole("checkbox", { name: "Zoë Example" });
+  const group = dialog.getByRole("checkbox", { name: /Fixture group/ });
   await expect(direct).not.toBeChecked();
   await expect(group).toBeDisabled();
+  const response = await page.request.post(`${api}status`, { headers });
+  expect(response.headers()["cache-control"]).toBe("no-store");
+  expect(
+    (await response.json()).chats.map(
+      (chat: { last_activity?: number }) => chat.last_activity,
+    ),
+  ).toEqual([1767268800000, 1767268799000, undefined, undefined]);
   await id(page, "save").click();
   await id(page, "edit-signal").click();
   await expect(direct).toBeEnabled();
   await direct.focus();
   await page.keyboard.press("Space");
   await expect(direct).toBeChecked();
+  const search = dialog.getByRole("searchbox", {
+    name: /Search chats|Hae keskusteluja/,
+  });
+  await search.fill("ZOE\u0308");
+  await expect(checkboxes).toHaveCount(1);
+  await expect(direct).toBeChecked();
+  await search.fill("ADA");
+  await expect(checkboxes).toHaveCount(1);
+  await expect(checkboxes.first()).toHaveAccessibleName("Ada Example");
+  // While the picker is open, a sync can update a name without replacing
+  // the generation or losing the checked row hidden by search.
+  const synced = async (route: Route) => {
+    const response = await route.fetch();
+    const view = await response.json();
+    await route.fulfill({
+      response,
+      json: {
+        ...view,
+        chats: view.chats.map((chat: { label: string }) =>
+          chat.label === "Ada Example"
+            ? { ...chat, label: "Ada Synced" }
+            : chat,
+        ),
+      },
+    });
+  };
+  await page.route(`**${api}status`, synced);
+  await expect(checkboxes.first()).toHaveAccessibleName("Ada Synced");
+  await page.unroute(`**${api}status`, synced);
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(direct).toBeChecked();
+  await search.fill("ADA");
+  await expect(direct).toHaveCount(0);
   await id(page, "save").click();
   await id(page, "edit-signal").click();
   await expect(direct).toBeChecked();

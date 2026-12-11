@@ -500,15 +500,15 @@ func TestSignalAdapterPinDrift(t *testing.T) {
 
 func contactsFixture() []any {
 	return []any{
-		map[string]any{"uuid": strings.ToUpper(aliceACI), "number": "+15550101", "name": "Alice", "isBlocked": false, "isHidden": false, "unregistered": false, "isArchived": false, "messageExpirationTime": 0, "profileSharing": true},
-		map[string]any{"uuid": bobACI, "number": nil, "name": nil, "nickName": "", "profile": map[string]any{"givenName": "Bob", "familyName": "‮B"}, "isBlocked": false, "isHidden": false, "unregistered": false},
+		map[string]any{"uuid": strings.ToUpper(aliceACI), "number": "+15550101", "name": "Alice", "nickName": "Nickname", "profile": map[string]any{"givenName": "Profile Name"}, "isBlocked": false, "isHidden": false, "unregistered": false, "isArchived": false, "messageExpirationTime": 0, "profileSharing": true},
+		map[string]any{"uuid": bobACI, "number": nil, "name": nil, "nickName": "", "profile": map[string]any{"givenName": "Bob", "familyName": "‮B"}, "profileSharing": true, "isBlocked": false, "isHidden": false, "unregistered": false},
 		map[string]any{"uuid": nil, "number": "+15550102", "name": "No ACI"},
 		map[string]any{"uuid": selfACI, "number": selfNum, "name": "Me"},
 		map[string]any{"uuid": "0d6e1a4e-5c1f-4f1a-9a59-1b0e8b9c0a03", "name": "Blocked", "isBlocked": true},
 		map[string]any{"uuid": "0d6e1a4e-5c1f-4f1a-9a59-1b0e8b9c0a04", "name": "Gone", "unregistered": true},
-		map[string]any{"uuid": "0d6e1a4e-5c1f-4f1a-9a59-1b0e8b9c0a05", "name": "Twice"},
-		map[string]any{"uuid": "0d6e1a4e-5c1f-4f1a-9a59-1b0e8b9c0a05", "name": "Twice again"},
-		map[string]any{"uuid": "0d6e1a4e-5c1f-4f1a-9a59-1b0e8b9c0a06"},
+		map[string]any{"uuid": "0d6e1a4e-5c1f-4f1a-9a59-1b0e8b9c0a05", "name": "Twice", "profileSharing": true},
+		map[string]any{"uuid": "0d6e1a4e-5c1f-4f1a-9a59-1b0e8b9c0a05", "name": "Twice again", "profileSharing": true},
+		map[string]any{"uuid": "0d6e1a4e-5c1f-4f1a-9a59-1b0e8b9c0a06", "name": "Address book only"},
 		map[string]any{"uuid": "not-an-aci", "name": "Broken"},
 	}
 }
@@ -543,6 +543,7 @@ func openSession(t *testing.T, fs *fakeSignal, dir string, refresh time.Duration
 	}
 	sub := p.request("subscribeReceive")
 	p.reply(sub.ID, 7)
+	p.reply(p.request("sendSyncRequest").ID, nil)
 	return h, p, 7
 }
 
@@ -771,7 +772,7 @@ func TestSignalAdapterRefreshesChats(t *testing.T) {
 	p.reply(p.request("listContacts").ID, contactsFixture())
 	p.reply(p.request("listGroups").ID, groupsFixture())
 	h.quiet(20 * time.Millisecond)
-	more := append(contactsFixture(), map[string]any{"uuid": "0d6e1a4e-5c1f-4f1a-9a59-1b0e8b9c0a07", "name": "Carol"})
+	more := append(contactsFixture(), map[string]any{"uuid": "0d6e1a4e-5c1f-4f1a-9a59-1b0e8b9c0a07", "name": "Carol", "profileSharing": true})
 	p.reply(p.request("listContacts").ID, more)
 	p.reply(p.request("listGroups").ID, groupsFixture())
 	f := h.next()
@@ -780,10 +781,36 @@ func TestSignalAdapterRefreshesChats(t *testing.T) {
 	}
 }
 
+func TestSignalAdapterRefreshesPickerOnContactsSync(t *testing.T) {
+	fs := newFakeSignal(t)
+	h, p, sub := openSession(t, fs, privateTestDir(t), time.Hour)
+	at := time.Now().Add(-time.Minute).UnixMilli()
+	p.out(receive(sub, selfNum, map[string]any{"sourceUuid": selfACI, "syncMessage": map[string]any{"sentMessage": map[string]any{
+		"destinationUuid": bobACI, "timestamp": at, "message": "Never forward the sync transcript",
+	}}}))
+	p.out(receive(sub, selfNum, map[string]any{"sourceUuid": selfACI, "syncMessage": map[string]any{"type": "CONTACTS_SYNC"}}))
+	contacts := append(contactsFixture(),
+		map[string]any{"uuid": "0d6e1a4e-5c1f-4f1a-9a59-1b0e8b9c0a08", "name": "Zoë Synced", "isArchived": true},
+		map[string]any{"uuid": "0d6e1a4e-5c1f-4f1a-9a59-1b0e8b9c0a09", "number": "+15550109", "profileSharing": true},
+	)
+	p.reply(p.request("listContacts").ID, contacts)
+	p.reply(p.request("listGroups").ID, groupsFixture())
+	f := h.next()
+	if f.Event != "chats" || f.Text != "" || len(f.Chats) != 5 {
+		t.Fatalf("expected only the refreshed rows: %+v", f)
+	}
+	labels := []string{"Bob B", "Alice", "Zoë Synced", "+15550109", "Family"}
+	for i, row := range f.Chats {
+		if row.Label != labels[i] || (i == 0 && row.LastActivity != at) || (i != 0 && row.LastActivity != 0) {
+			t.Fatalf("unexpected row %d: %+v", i, row)
+		}
+	}
+}
+
 func TestSignalAdapterBoundsChats(t *testing.T) {
 	var contacts []any
 	for i := range 200 {
-		contacts = append(contacts, map[string]any{"uuid": fmt.Sprintf("0d6e1a4e-5c1f-4f1a-9a59-%012d", i+100), "name": fmt.Sprintf("Contact %03d", i)})
+		contacts = append(contacts, map[string]any{"uuid": fmt.Sprintf("0d6e1a4e-5c1f-4f1a-9a59-%012d", i+100), "name": fmt.Sprintf("Contact %03d", i), "profileSharing": true})
 	}
 	fs := newFakeSignal(t)
 	dir := privateTestDir(t)
@@ -800,6 +827,19 @@ func TestSignalAdapterBoundsChats(t *testing.T) {
 	b, _ := json.Marshal(f)
 	if len(b) >= maxFrame {
 		t.Fatal("ready frame exceeds the pipe frame bound", len(b))
+	}
+}
+
+func TestSignalLabelUsesPinnedNicknameFields(t *testing.T) {
+	var c signalContact
+	if err := json.Unmarshal([]byte(`{"nickGivenName":"Pat","nickFamilyName":"Example","number":"+15550102"}`), &c); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.label(); got != "Pat Example" {
+		t.Fatalf("label = %q", got)
+	}
+	if got := (signalContact{Username: "fixture.01"}).label(); got != "fixture.01" {
+		t.Fatalf("username-only label = %q", got)
 	}
 }
 
@@ -1026,6 +1066,7 @@ func TestSignalThroughCompanion(t *testing.T) {
 	session.reply(session.request("listContacts").ID, contactsFixture())
 	session.reply(session.request("listGroups").ID, groupsFixture())
 	session.reply(session.request("subscribeReceive").ID, 7)
+	session.reply(session.request("sendSyncRequest").ID, nil)
 	eventually(t, "installed link", func() bool { return h.m.Status(Signal) == MessagingEmpty })
 	eventually(t, "committed state", func() bool {
 		_, err := os.Stat(filepath.Join(state, "messaging", "signal", "live", signalPinMark))

@@ -29,7 +29,8 @@
               "id": {"$ref": "#/$defs/id"},
               "label": {"type": "string", "minLength": 1, "maxLength": 256},
               "selected": {"type": "boolean"},
-              "group": {"const": true}
+              "group": {"const": true},
+              "last_activity": {"description": "Last observed chat activity in Unix milliseconds; omitted when unknown.", "type": "integer", "minimum": 1, "maximum": 9007199254740991}
             },
             "if": {"required": ["group"]},
             "then": {"properties": {"selected": {"const": false}}}

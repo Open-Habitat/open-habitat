@@ -5,6 +5,7 @@ const fi = {
   connect: "Yhdistä",
   relink: "Yhdistä uudelleen",
   choose: "Valitse keskustelut",
+  searchChats: "Hae keskusteluja",
   disconnect: "Katkaise yhteys",
   cancel: "Peruuta",
   close: "Sulje",
@@ -27,6 +28,8 @@ const fi = {
     "Agentin lukemaa tekstiä voidaan lähettää mallin tarjoajalle. Se voi jäädä keskusteluhistoriaan ja näkyä jaetun keskustelun osallistujille. Valinnan poistaminen ei poista jo luettua tekstiä.",
   noChats:
     "Jos keskustelua ei näy, odota siihen uutta viestiä. Vanhoja viestejä ei tuoda.",
+  signalChats:
+    "Keskustelujen ilmestyminen voi kestää hetken yhdistämisen jälkeen. Vanhoja viestejä ei tuoda.",
   group: "Ryhmäkeskustelua ei voi valita.",
   removeOnPhone:
     "Jos laite näkyy vielä puhelimessa, poista Open Habitat linkitetyistä laitteista.",
@@ -57,6 +60,7 @@ export const messagingSettingsText = catalog(
     connect: "Connect",
     relink: "Reconnect",
     choose: "Choose chats",
+    searchChats: "Search chats",
     disconnect: "Disconnect",
     cancel: "Cancel",
     close: "Close",
@@ -79,6 +83,8 @@ export const messagingSettingsText = catalog(
       "Text the agent reads may be sent to its model provider, kept in conversation history, and seen by people with access to a shared conversation. Deselecting a chat does not erase text already read.",
     noChats:
       "If a chat is missing, wait for a new message in it. Chat history is not imported.",
+    signalChats:
+      "Chats may take a moment to appear after linking. Chat history is not imported.",
     group: "Group chats cannot be selected.",
     removeOnPhone:
       "If the device still appears on your phone, remove Open Habitat from Linked Devices.",

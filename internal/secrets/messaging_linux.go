@@ -1,6 +1,7 @@
 package secrets
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -75,9 +76,10 @@ type MessagingStage struct {
 // Unverified and ambiguous identities must not be supplied. Groups are
 // Settings-only rows and do not belong to the selectable direct-chat set.
 type DirectChat struct {
-	Peer  string
-	Label string
-	Group bool
+	Peer         string
+	Label        string
+	Group        bool
+	LastActivity int64 // Unix milliseconds; zero means unknown.
 }
 
 type SelectedChat struct {
@@ -236,7 +238,7 @@ func chatMap(chats []DirectChat) (map[string]DirectChat, bool) {
 	}
 	result := make(map[string]DirectChat, len(chats))
 	for _, c := range chats {
-		if !validText(c.Peer, 256) || !validText(c.Label, 256) {
+		if !validText(c.Peer, 256) || !validText(c.Label, 256) || !validChatActivity(c.LastActivity) {
 			return nil, false
 		}
 		if _, ok := result[c.Peer]; ok {
@@ -588,10 +590,34 @@ func (m *Messaging) Ingest(link *MessagingLink, account, peer, text string, obse
 // SettingsChat is control-plane metadata: an opaque id, the adapter's label
 // and whether the person picked it. It never carries a provider identity.
 type SettingsChat struct {
-	ID       string `json:"id"`
-	Label    string `json:"label"`
-	Selected bool   `json:"selected"`
-	Group    bool   `json:"group,omitempty"`
+	ID           string `json:"id"`
+	Label        string `json:"label"`
+	Selected     bool   `json:"selected"`
+	Group        bool   `json:"group,omitempty"`
+	LastActivity int64  `json:"last_activity,omitempty"`
+}
+
+func validChatActivity(at int64) bool {
+	return at >= 0 && at <= 1<<53-1 // Zero is omitted; otherwise a JSON safe integer.
+}
+
+func signalChatOrder(groupA bool, atA int64, labelA string, groupB bool, atB int64, labelB string) int {
+	if groupA != groupB {
+		if groupA {
+			return 1
+		}
+		return -1
+	}
+	if c := cmp.Compare(atB, atA); c != 0 {
+		return c
+	}
+	if a, b := validNumber(labelA), validNumber(labelB); a != b {
+		if a {
+			return 1
+		}
+		return -1
+	}
+	return strings.Compare(strings.ToLower(labelA), strings.ToLower(labelB))
 }
 
 // MessagingSettings is what Settings may see of one app's link.
@@ -615,10 +641,14 @@ func (m *Messaging) Settings(app MessagingApp) MessagingSettings {
 	view.Generation = s.link.origin.generation
 	for peer, row := range s.known {
 		_, selected := s.chosen[peer]
-		view.Chats = append(view.Chats, SettingsChat{ID: s.link.chatID(peer), Label: row.Label, Selected: selected, Group: row.Group})
+		view.Chats = append(view.Chats, SettingsChat{ID: s.link.chatID(peer), Label: row.Label, Selected: selected, Group: row.Group, LastActivity: row.LastActivity})
 	}
 	slices.SortFunc(view.Chats, func(a, b SettingsChat) int {
-		if c := strings.Compare(a.Label, b.Label); c != 0 {
+		c := strings.Compare(a.Label, b.Label)
+		if app == Signal {
+			c = signalChatOrder(a.Group, a.LastActivity, a.Label, b.Group, b.LastActivity, b.Label)
+		}
+		if c != 0 {
 			return c
 		}
 		return strings.Compare(a.ID, b.ID)

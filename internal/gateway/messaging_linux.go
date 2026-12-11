@@ -52,9 +52,9 @@ type messagingSelection struct {
 type messagingCaller func(context.Context, string, int, secrets.MessagingCall) (secrets.MessagingControlReply, error)
 
 func (a *Auth) messagingSettings(call messagingCaller) http.HandlerFunc {
-	// Leave the broker's shared authorization slots for sign-in and
-	// withdrawal, as the companion status route does.
-	slots := make(chan struct{}, 2)
+	// Bound calls before reaching the broker. Keep polling out of the
+	// controls' slots so a slow Settings read cannot block disconnect.
+	controls, status := make(chan struct{}, 2), make(chan struct{}, 2)
 	return func(w http.ResponseWriter, r *http.Request) {
 		app, op, ok := strings.Cut(strings.TrimPrefix(r.URL.Path, messagingPrefix), "/")
 		if !strings.HasPrefix(r.URL.Path, messagingPrefix) || app != string(secrets.Signal) && app != string(secrets.WhatsApp) || r.URL.RawPath != "" || !ok {
@@ -104,6 +104,10 @@ func (a *Auth) messagingSettings(call messagingCaller) http.HandlerFunc {
 				return
 			}
 			c.Generation, c.Chats = sel.Generation, sel.Chats
+		}
+		slots := controls
+		if op == "status" {
+			slots = status
 		}
 		select {
 		case slots <- struct{}{}:

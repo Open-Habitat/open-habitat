@@ -19,6 +19,7 @@ import { messagingSettingsText } from "../text/messagingSettings";
 import { ControlButton } from "./ControlElements";
 import { QrCode } from "./DeviceLink";
 import { LetterMark } from "./Integrations";
+import { isImeKey } from "./ime";
 import "./Integrations.css";
 import "./MessagingSettings.css";
 
@@ -201,6 +202,7 @@ function MessagingDialog({
   const [page, setPage] = useState(initialPage);
   const [view, setView] = useState(initial);
   const [picks, setPicks] = useState(() => selected(initial));
+  const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   // The countdown runs on the monotonic clock from the server's remaining
@@ -228,20 +230,30 @@ function MessagingDialog({
   // sent is when the request left: the lifetime was counted on the host
   // after that, so anchoring there never extends it, and a repeat of the
   // same code can only shorten what was shown.
-  const accept = useCallback((next: MessagingView, sent?: number) => {
-    const at = performance.now();
-    if (next.pairing) {
-      const until = (sent ?? at) + next.pairing.expires_in * 1000;
-      deadline.current =
-        next.pairing.uri === code.current
-          ? Math.min(deadline.current, until)
-          : until;
-      code.current = next.pairing.uri;
-    }
-    setView(next);
-    publish.current(next);
-    setNow(at);
-  }, []);
+  const accept = useCallback(
+    (next: MessagingView, sent?: number, keepChatOrder = false) => {
+      const at = performance.now();
+      if (next.pairing) {
+        const until = (sent ?? at) + next.pairing.expires_in * 1000;
+        deadline.current =
+          next.pairing.uri === code.current
+            ? Math.min(deadline.current, until)
+            : until;
+        code.current = next.pairing.uri;
+      }
+      setView((previous) =>
+        keepChatOrder
+          ? {
+              ...next,
+              chats: keepPickerOrder(previous.chats, next.chats),
+            }
+          : next,
+      );
+      publish.current(next);
+      setNow(at);
+    },
+    [],
+  );
   const choices = useCallback((next: MessagingView) => {
     owned.current = false;
     setPicks(selected(next));
@@ -273,6 +285,47 @@ function MessagingDialog({
       });
     return () => controller.abort();
   }, [initialPage, app, csrf, accept, choices]);
+  useEffect(() => {
+    if (page !== "chats" || app !== "signal") return;
+    const controller = new AbortController();
+    let polling = false;
+    const until = performance.now() + 45_000;
+    const timer = window.setInterval(async () => {
+      if (performance.now() >= until) {
+        window.clearInterval(timer);
+        return;
+      }
+      if (polling || work.current || document.hidden) return;
+      polling = true;
+      const sent = revision.current;
+      try {
+        const next = await messagingSettings(
+          app,
+          csrf,
+          { op: "status" },
+          controller.signal,
+        );
+        if (
+          controller.signal.aborted ||
+          work.current ||
+          sent !== revision.current ||
+          next.generation !== view.generation
+        )
+          return;
+        // Refresh labels and add new rows without moving existing targets or
+        // silently changing the draft. The same generation guards Save.
+        accept(next, undefined, true);
+      } catch {
+        // A background read failure leaves the last known list and draft intact.
+      } finally {
+        polling = false;
+      }
+    }, 3000);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [page, app, csrf, view.generation, accept]);
   useEffect(() => {
     if (page !== "pairing") return;
     const controller = new AbortController();
@@ -387,6 +440,7 @@ function MessagingDialog({
     ? Math.max(0, Math.ceil((deadline.current - now) / 1000))
     : undefined;
   const expired = page === "expired" || remaining === 0;
+  const query = chatSearchKey(search.trim());
   return (
     <ModalOverlay
       isOpen
@@ -423,36 +477,54 @@ function MessagingDialog({
             <>
               <p>{t.delegation}</p>
               <p>{t.history}</p>
-              <p>{t.noChats}</p>
+              <p>{app === "signal" ? t.signalChats : t.noChats}</p>
+              <input
+                type="search"
+                aria-label={t.searchChats}
+                placeholder={t.searchChats}
+                value={search}
+                onChange={(event) => setSearch(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape") return;
+                  if (isImeKey(event)) event.stopPropagation();
+                  else if (search) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setSearch("");
+                  }
+                }}
+              />
               <fieldset aria-label={t.choose} className="messaging-chat-list">
-                {view.chats.map((chat) => (
-                  <Checkbox
-                    key={chat.id}
-                    data-testid={`messaging-chat-${chat.id}`}
-                    className="messaging-chat"
-                    isDisabled={
-                      busy ||
-                      chat.group ||
-                      (view.state === "unavailable" && !chat.selected)
-                    }
-                    isSelected={picks.includes(chat.id)}
-                    onChange={(checked) =>
-                      setPicks((p) =>
-                        checked
-                          ? [...p, chat.id]
-                          : p.filter((id) => id !== chat.id),
-                      )
-                    }
-                  >
-                    <span aria-hidden="true" className="messaging-chat-check">
-                      {picks.includes(chat.id) ? "✓" : ""}
-                    </span>
-                    <span>
-                      {chat.label}
-                      {chat.group && <small>{t.group}</small>}
-                    </span>
-                  </Checkbox>
-                ))}
+                {view.chats
+                  .filter((chat) => chatSearchKey(chat.label).includes(query))
+                  .map((chat) => (
+                    <Checkbox
+                      key={chat.id}
+                      data-testid={`messaging-chat-${chat.id}`}
+                      className="messaging-chat"
+                      isDisabled={
+                        busy ||
+                        chat.group ||
+                        (view.state === "unavailable" && !chat.selected)
+                      }
+                      isSelected={picks.includes(chat.id)}
+                      onChange={(checked) =>
+                        setPicks((p) =>
+                          checked
+                            ? [...p, chat.id]
+                            : p.filter((id) => id !== chat.id),
+                        )
+                      }
+                    >
+                      <span aria-hidden="true" className="messaging-chat-check">
+                        {picks.includes(chat.id) ? "✓" : ""}
+                      </span>
+                      <span>
+                        {chat.label}
+                        {chat.group && <small>{t.group}</small>}
+                      </span>
+                    </Checkbox>
+                  ))}
               </fieldset>
             </>
           )}
@@ -532,6 +604,26 @@ function MessagingDialog({
       </Modal>
     </ModalOverlay>
   );
+}
+
+function keepPickerOrder(
+  previous: MessagingView["chats"],
+  next: MessagingView["chats"],
+) {
+  const remaining = new Map(next.map((chat) => [chat.id, chat]));
+  const ordered: MessagingView["chats"] = [];
+  for (const chat of previous) {
+    const updated = remaining.get(chat.id);
+    if (updated) {
+      ordered.push(updated);
+      remaining.delete(chat.id);
+    }
+  }
+  return [...ordered, ...remaining.values()];
+}
+
+function chatSearchKey(value: string) {
+  return value.normalize("NFC").toLowerCase();
 }
 
 function selected(view: MessagingView) {

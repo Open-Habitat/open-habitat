@@ -59,6 +59,7 @@ func TestMessagingSettingsAuthorizationAndBinding(t *testing.T) {
 				return m, err
 			})
 			const sentinel = "synthetic-native-error-not-for-output"
+			const chatName = "Example Private Name"
 			var log bytes.Buffer
 			a.log = slog.New(slog.NewJSONHandler(&log, nil))
 			var got secrets.MessagingCall
@@ -73,6 +74,11 @@ func TestMessagingSettingsAuthorizationAndBinding(t *testing.T) {
 					return secrets.MessagingControlReply{}, errors.New(sentinel)
 				case "stale select":
 					return secrets.MessagingControlReply{}, secrets.ErrMessagingRefused
+				case "status", "withdrawn during call", "rebound during call":
+					return secrets.MessagingControlReply{Version: 1, App: c.App, State: secrets.MessagingEmpty,
+						Generation: "0123456789abcdef0123456789abcdef",
+						Chats:      []secrets.SettingsChat{{ID: "00000000000000000000000000000001", Label: chatName, LastActivity: 1767268800000}},
+					}, nil
 				}
 				expires := time.Now().Add(90*time.Second + 500*time.Millisecond)
 				return secrets.MessagingControlReply{Version: 1, App: c.App, State: secrets.MessagingLinking, Pairing: "sgnl://linkdevice?fixture", ExpiresAt: &expires, Chats: []secrets.SettingsChat{}}, nil
@@ -103,6 +109,9 @@ func TestMessagingSettingsAuthorizationAndBinding(t *testing.T) {
 			if strings.Contains(w.Body.String()+log.String(), sentinel) || strings.Contains(w.Body.String()+log.String(), cookie.Value) {
 				t.Fatal("native error or cookie in output")
 			}
+			if strings.Contains(log.String(), chatName) || tc.name != "status" && strings.Contains(w.Body.String(), chatName) {
+				t.Fatal("chat name left the authorized Settings response")
+			}
 			if calls > 0 {
 				// The companion sees a fixed-size binding, never the cookie,
 				// CSRF token or a value it could present elsewhere.
@@ -113,6 +122,14 @@ func TestMessagingSettingsAuthorizationAndBinding(t *testing.T) {
 			if w.Code == 200 {
 				if w.Header().Get("Cache-Control") != "no-store" {
 					t.Fatal("pairing response is cacheable")
+				}
+				if tc.name == "status" {
+					var reply messagingSettingsReply
+					if json.Unmarshal(w.Body.Bytes(), &reply) != nil || reply.SchemaVersion != 1 || reply.State != secrets.MessagingEmpty ||
+						len(reply.Chats) != 1 || reply.Chats[0].Label != chatName || reply.Chats[0].LastActivity != 1767268800000 {
+						t.Fatal("Settings did not receive the chat metadata")
+					}
+					return
 				}
 				var reply map[string]any
 				if json.Unmarshal(w.Body.Bytes(), &reply) != nil || reply["schema_version"] != float64(1) || reply["state"] != "linking" {
@@ -128,6 +145,55 @@ func TestMessagingSettingsAuthorizationAndBinding(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestMessagingStatusCannotOccupyWithdrawalSlots(t *testing.T) {
+	h, a, _, _, _ := fixture(t)
+	flow, c := start(t, h)
+	cookie := callback(h, flow, c).Result().Cookies()[1]
+	csrf := extractCSRF(t, request(h, "GET", "/auth/session", cookie).Body.String())
+	statusStarted := make(chan struct{}, 2)
+	release := make(chan struct{})
+	handler := a.messagingSettings(func(ctx context.Context, _ string, _ int, c secrets.MessagingCall) (secrets.MessagingControlReply, error) {
+		if c.Operation == "status" {
+			statusStarted <- struct{}{}
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return secrets.MessagingControlReply{}, ctx.Err()
+			}
+		}
+		return secrets.MessagingControlReply{Version: 1, App: c.App, State: secrets.MessagingUnlinked, Chats: []secrets.SettingsChat{}}, nil
+	})
+	call := func(op string) int {
+		r := httptest.NewRequest("POST", "https://host.test"+messagingPrefix+"signal/"+op, nil)
+		r.AddCookie(cookie)
+		r.Header.Set("Origin", "https://host.test")
+		r.Header.Set("X-Agent-Host-CSRF", csrf)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w.Code
+	}
+	done := make(chan int, 2)
+	for range 2 {
+		go func() { done <- call("status") }()
+	}
+	defer func() {
+		close(release)
+		for range 2 {
+			<-done
+		}
+	}()
+	for range 2 {
+		select {
+		case <-statusStarted:
+		case <-time.After(2 * time.Second):
+			t.Fatal("status requests did not reach the companion")
+		}
+	}
+	if got := call("disconnect"); got != 200 {
+		t.Fatalf("disconnect blocked by open status requests: %d", got)
 	}
 }
 
