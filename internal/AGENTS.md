@@ -127,6 +127,17 @@ The packages divide the work as follows.
   cannot classify is delivery unknown. Giving the companion a group, a
   capability, home access or a peer other than the gateway and the person on
   its use socket is a security decision for Jari.
+- `ironproxy/`: the installation's one iron-proxy (ADR 0044), run by
+  `open-habitat-iron.service` as the gateway's account in a subdirectory of the
+  gateway's own state. It is the only place that renders iron's configuration
+  and the only caller of its management API, used by the gateway through
+  `Store` and by `open-habitat iron exec` through `Run`. Real keys live only in
+  files below that directory (and the gateway's site key record, which iron
+  reads in place), never in iron's configuration, environment or logs; a
+  route swaps one person's proxy token for a key only for the provider's own
+  host over TLS, and a person is named by subject, never by account name.
+  Iron ships unpatched and is configured, never carried changes for. No
+  per-person account, peer check or approval flow belongs here (ADR 0044).
 - `msgmcp/`: the agent's messaging tools, an MCP stdio server run as the
   person through `open-habitat mcp-relay messaging`. Each tool call is one
   typed request on the companion's messaging use socket, after checking
