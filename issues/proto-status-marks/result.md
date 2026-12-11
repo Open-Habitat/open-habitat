@@ -1,3 +1,58 @@
+# Kierros F4: Päivän ja Yön oma sävy (11.12.)
+
+## Lyhyesti Jarille
+
+*Hiljaa kotona* kuten F3:ssa (kaikki entinen keltainen saa odotusperheen sävyn, kiekko erottuu muodosta, sivulla ei ole keltaista). Uutta: Päivällä ja Yöllä voi olla oma sävy, joten suunta on pari (Päivä, Yö) ja molemmat teemat näkyvät aina vierekkäin samoilla tiloilla: rivikoossa, kolminkertaisena ja kapean palkin renkaana, sekä valitulle parille koko tilaladder, leveä palkki, kapea palkki ja puhelin sekä Päivässä että Yössä. Toteutuksessa muuttuvat vain odotusperheen tokenin kaksi arvoa.
+
+Etäisyys on OKLab-etäisyys ×100 teeman omista väristä (työn vihreä on sama token kuin korostusväri, `--ah-accent`, joten se on yksi sarake; valmiin sinivihreä on `--ah-ok`). Alle 15 lukee samana sävyperheenä rivikoossa.
+
+| # | Pari (Päivä / Yö) | Värit | Kontrasti palkin taustaan (Päivä / Yö) | Etäisyys vihreästä (Päivä / Yö) | Etäisyys sinivihreästä (Päivä / Yö) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Indigo / Indigo (päätetty lähtökohta) | #5a49d1 / #a99dff | 5,6 / 8,2 | 28 / 32 | 20 / 24 |
+| 2 | Indigo / Taivas | #5a49d1 / #62b8ff | 5,6 / 9,0 | 28 / 26 | 20 / 19 |
+| 3 | Taivas / Indigo | #1a78dc / #a99dff | 3,9 / 8,2 | 24 / 32 | 16 / 24 |
+| 4 | Syvä taivas / Taivas | #2d5fe0 / #62b8ff | 4,8 / 9,0 | 27 / 26 | 18 / 19 |
+| 5 | Magenta / Taivas | #b3249e / #62b8ff | 5,1 / 9,0 | 32 / 26 | 28 / 19 |
+
+Mitä näkyy:
+
+- **Taivas on heikko vain Päivässä.** Päivän sinivihreä (#0f6f78) on tummaa ja lähellä taivasta (etäisyys 16, kontrasti 3,9, joka on tiukin luku taulukossa). Yössä valmis on vaaleaa minttua (#86dba6) ja työ kirkas vihreä, ja taivas on niistä 19 ja 26 päässä, kontrasti 9,0. Siksi Taivas sopii Yöhön ja huonosti Päivään.
+- **Syvä taivas Päivässä (4)** korjaa suurimman osan: kontrasti 4,8 ja etäisyys sinivihreästä 18 (taivaalla 16), mutta se on silti taulukon lähin pari valmiille ja näyttää rivikoossa melkein indigolta.
+- **Magenta Päivässä (5)** on kauimpana sekä vihreästä että sinivihreästä (32 ja 28) ja äänekkäin; pari taivaan kanssa Yössä erottuu siis kaikesta, mutta ei ole rauhallinen.
+- Kulmakiekko on joka parissa samaa väriä kuin sinun vuorosi, ja ero merkkiin tulee muodosta. Se luki jokaisessa parissa kuten F3:ssa.
+
+Suositus: **2 Indigo / Taivas.** Se pitää Päivän indigona (paras kontrasti ja etäisyys kaikista Päivän vaihtoehdoista, jotka ovat rauhallisia) ja antaa Yölle taivaan, joka toimii siellä, koska Yön valmis on minttua eikä sinivihreä. Kaikki luvut ovat selvästi rajoissa (kontrasti ≥ 5,6, etäisyys ≥ 19). Hinta: Päivä ja Yö eivät ole samaa sävyä, jolloin kuvakaappaukset ja ohjeet näyttävät eri värin. Jos haluat yhden sävyn molempiin, 1 on turvallisin; 3 on heikoin eikä sitä kannata valita.
+
+Lähde: `design-system/prototypes/rounds/2026-12-11-tilamerkit-odotus-4/`.
+Rakennettu näkymä (ei versionhallinnassa):
+`design-system/prototypes/dist/2026-12-11-tilamerkit-odotus-4/offline.html`
+(`node design-system/prototypes/build-round.mjs rounds/2026-12-11-tilamerkit-odotus-4`;
+kopio `/var/tmp/agent-keep/proto-status-marks-odotus-4/offline.html`). Yksi
+tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä. Tarkistettu
+`check-round.mjs`:llä (84 kuvaa, ei konsolivirheitä). Kuvat:
+`/var/tmp/agent-keep/proto-status-marks-odotus-4/check/`, vertailu
+`cmp.png` ja palkit `rails.png` samassa hakemistossa.
+
+Sivulla: Tokenit, kontrasti ja etäisyys -taulukko, *Vierekkäin* (jokainen pari omana lohkonaan, Päivä vasemmalla ja Yö oikealla), valitun parin kaikki tilat Päivässä ja Yössä, ja sen alla leveä palkki, kapea palkki ja puhelin kummassakin teemassa. Picker-nimet ovat lyhenteitä (I Indigo, T Taivas, S Syvä taivas, M Magenta; Päivä ensin), koska viisi pitkää nimeä ei mahdu puhelimen levyyn. Teema-valitsin muuttaa vain sivun omaa taustaa.
+
+## Mitä näkymä olettaa hostilta
+
+Ei mitään uutta.
+
+## Kysymykset Jarille
+
+1. Pari 2 (Indigo / Taivas, suositus), 1 (sama molemmissa), 4 (Syvä taivas / Taivas) vai 5 (Magenta / Taivas)?
+2. Haittaako, että Päivä ja Yö ovat eri sävyä (kuvakaappaukset, ohjeet), vai pitääkö sävyn olla sama?
+3. Korkea kontrasti -teema ei ole tässä kierroksessa: valitun sävyn arvo mitataan sille erikseen toteutuksessa.
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Viisi paria**, ei kuutta: kolme vaadittua, Syvä taivas / Taivas (Päivään taivas, joka on kauempana sinivihreästä) ja Magenta / Taivas (äänekkäin Päivä F3:sta). Vaihtoehto: Korali tai Indigo / Magenta; Korali jätetty pois, koska sen kontrasti Päivässä (4,0) ja läheisyys virheen tiileen olivat F3:ssa heikkoja.
+- **Syvä taivas = #2d5fe0**, valittu laskemalla: kontrasti 4,8 ja etäisyys sinivihreästä 18 (taivas #1a78dc: 3,9 ja 16). Tummempi (#2856c9) olisi kontrastiltaan parempi (5,7) mutta lähellä indigoa.
+- **Molemmat teemat vierekkäin samalla sivulla** teemakohtaisina `data-theme`-kehyksinä, koska tokenit on tehty `[data-theme]`-valitsimelle. Vaihtoehto: Teema-valitsin kuten F3:ssa; vertailu vierekkäin vaati kehykset.
+- **Etäisyys OKLab ×100** (raja 15 on arvio, ei standardi), lasketaan teeman omista vihreästä ja sinivihreästä; kontrastia mitattu vain palkin taustaa vasten kuten F3:ssa.
+- **Picker-nimet lyhenteinä**, koska pickerin tarkistus hylkää leveämmän valitsimen puhelimessa.
+
 # Kierros F3: Hiljaa kotona aivan uudella värillä (11.12.)
 
 ## Lyhyesti Jarille

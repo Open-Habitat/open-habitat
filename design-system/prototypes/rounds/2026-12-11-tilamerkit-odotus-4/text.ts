@@ -1,0 +1,66 @@
+// The round's words, Finnish only: the round is reviewed in Finnish.
+// Production words come through the production components. Every workspace,
+// conversation and process is synthetic.
+
+export const T = {
+  title: "Tilamerkit, kierros F4: Päivän ja Yön oma sävy",
+  intro:
+    "Hiljaa kotona kuten F3:ssa: kaikki, mikä oli keltaista (sinun vuorosi, worker odottaa sinua, kulmakiekko, kysyy lupaa), saa odotusperheen sävyn, kiekko erottuu muodosta eikä sivulla ole keltaista. Uutta: Päivällä ja Yöllä voi olla oma sävy. Suunta on pari (Päivä, Yö), ja molemmat teemat näkyvät aina vierekkäin samoilla tiloilla, niin että ne voi verrata suoraan. Teema-valitsin muuttaa vain sivun omaa taustaa.",
+  names: ["1 Indigo / Indigo", "2 Indigo / Taivas", "3 Taivas / Indigo", "4 Syvä taivas / Taivas", "5 Magenta / Taivas"],
+  // Short labels for the picker, which must fit a phone width: I Indigo, T Taivas, S Syvä taivas, M Magenta; Päivä first.
+  short: ["1 I–I", "2 I–T", "3 T–I", "4 S–T", "5 M–T"],
+  lines: [
+    "Päätetty lähtökohta F3:sta (#5a49d1 / #a99dff). Sama väri molemmissa teemoissa; rauhallisin, kauimpana vihreästä ja sinivihreästä.",
+    "Päivä pysyy indigona, Yö vaihtuu taivaaseen (#5a49d1 / #62b8ff). Yössä sinivihreä on vaaleaa minttua ja taivas on siitä selvästi erillään.",
+    "Päivä taivaaksi, Yö indigoksi (#1a78dc / #a99dff). Päivä-taivas on F3:n heikoin kohta: lähellä valmiin sinivihreää (#0f6f78).",
+    "Päivä syvempi taivas, joka pysyy valmiin sinivihreästä erillään, Yö taivas (#2d5fe0 / #62b8ff). Päivän sävy on lähellä indigoa, mutta sinisempi.",
+    "Päivä magenta, Yö taivas (#b3249e / #62b8ff). Äänekkäin pari: magenta erottuu Päivässä kaikesta, taivas Yössä.",
+  ],
+  tokHead: "Tokenit, kontrasti ja etäisyys",
+  tokLine:
+    "Odotusperheen token saa kaksi arvoa, Päivä ja Yö (korvaa tuotannon sinun vuorosi -tokenin --ah-turn, sen viivan ja pehmeän täytön). Kontrasti palkin taustaa vasten, vähintään 3 : 1. Etäisyys on OKLab-etäisyys sadalla kerrottuna teeman omista värejä vasten: työn vihreä (sama kuin korostusväri, --ah-accent) ja valmiin sinivihreä (--ah-ok). Alle 15 lukee samana sävyperheenä rivikoossa.",
+  cmpHead: "Vierekkäin: Päivä ja Yö",
+  cmpLine:
+    "Jokainen pari omana lohkonaan, Päivä vasemmalla ja Yö oikealla (kapealla ruudulla allekkain), samat tilat samassa järjestyksessä: rivikoossa, kolminkertaisena ja kapean palkin renkaana. Kulmakiekko on samaa väriä kuin sinun vuorosi ja eroaa muodosta.",
+  ladderHead: "Kaikki tilat valitulle parille",
+  ladderLine: "Kaikki odotusperheen tilat Päivässä ja Yössä allekkain valitulle parille.",
+  theme: "Teema",
+  themes: { light: "Päivä", dark: "Yö" },
+  motion: "Liike",
+  motions: { live: "kuten tuotannossa", still: "vähennetty" },
+  events: "Tapahtumat:",
+  ev: {
+    reply: "Haku vastaa",
+    read: "Luet haun vastauksen",
+    worker: "Ohjeiden worker pysähtyy",
+    replay: "Toista vuoron saapuminen",
+    reset: "Alusta",
+  },
+  rowSize: "rivi 20 px",
+  zoomSize: "kolminkertainen",
+  narrowSize: "kapea palkki 40 px",
+  cols: {
+    work: "Työskentelee",
+    work3: "Työskentelee, 3 workeria",
+    hold3: "Odottaa workereitaan (3)",
+    hold12: "Odottaa workereitaan (12)",
+    proc: "Odottaa taustatyötä",
+    wake: "Herätys ajastettu",
+    turn: "Uusi vastaus",
+    worker: "Worker odottaa sinua",
+    key: "Kysyy lupaa",
+    ask: "Kysyy sinulta",
+    read: "Luettu, ei vastattu",
+    read5: "Luettu, 5 workeria",
+    done: "Valmis",
+  },
+  colWide: "Leveä palkki",
+  colNarrow: "Kapea",
+  colPhone: "Puhelin, valikko auki",
+  workspaces: "Työtilat",
+  phoneTitle: "Kotisivu",
+  current: "Palkeissa nyt:",
+  notHere: "Ei tällä kierroksella.",
+  selected: (t: string) => `Valittu: ${t}`,
+  badgeSaid: (n: number) => `${n} odottaa sinua`,
+};
