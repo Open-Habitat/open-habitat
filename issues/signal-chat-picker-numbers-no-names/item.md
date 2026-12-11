@@ -3,12 +3,15 @@ created: 2026-12-11
 updated: 2026-12-11
 type: bug
 reporter: jari
-status: open
+status: testing
 priority: high
 provenance: chat
 source_ref: chat:pi-conductor/2026-12-11/signal-picker
 lane: unlaned
 preparation: ready
+commits:
+- hash: b21f8f0fd
+  summary: Sync and sort the Signal chat picker
 ---
 
 # Signal chat selection lists bare phone numbers without names under walls of text

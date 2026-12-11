@@ -141,3 +141,62 @@ issuen tai ADR:n ennen koodia.
 3. **Ryhmät harmaana vai piilossa,** kunnes niitä voi valita?
 4. **Riittääkö yksityisyydestä yksi rivi** ja loput Lisää-painikkeen
    takana, vai pidetäänkö mallin tarjoajaa koskeva lause aina näkyvissä?
+
+## Data path: cause and fix
+
+The adapter queried `listContacts` and `listGroups` before subscribing to
+receive. signal-cli 0.14.11 already calls `requestAllSyncData` while
+finishing the link, but the stage process runs in manual-receive mode and
+does not consume the replies. The running adapter did not request sync
+again once subscribed or re-read on `CONTACTS_SYNC` or `GROUPS_SYNC`; it
+waited for the two-minute periodic refresh. The open picker did not
+refresh. The list was not based on new messages; the old hint suggesting
+a new message was required was misleading.
+
+The previous code already used available names, but both sorts used the
+display label, so `+` number fallbacks sorted before names. The adapter cut
+the list to 128 after sorting; an eligible named row could be outside the
+window. The pin's default query is a recipient/contact lookup, not a
+thread list. A recipient can be absent, fail the native contacts
+predicate, lack a usable ACI, or be hidden, blocked or unregistered. A
+number-only row means neither usable contact nor profile name was returned;
+that alone does not distinguish missing contact sync from an unavailable
+profile. The original screenshot was unavailable in the worker
+environment. The exact cause for the reported missing chat was not
+confirmed on the real account.
+
+The receiving session now sends `sendSyncRequest` after subscribing and
+re-reads on contact/group sync and bounded startup follow-ups. The browser
+refreshes the open picker briefly without rebasing consent or discarding
+draft selections. Local names precede profile names; the number is a
+fallback, and a numberless username-only recipient can still be labelled.
+Search filters displayed labels without sending search terms anywhere.
+Names and activity travel in the existing authenticated, non-cacheable
+Settings reply. The app does not log them. Activity does not enter the
+agent-facing messaging tools.
+
+### Decisions for later review
+
+- **Existing chats:** The pin exposes storage `whitelisted` as
+  `profileSharing`, and exposes `isArchived`, but has no reliable thread
+  flag, inbox position, or last-message timestamp in `listContacts`. Use
+  sharing/archive as native hints instead of listing the whole address
+  book or waiting for a new message. A real conversation without either
+  flag can still be missed. Do not equate profile-fetch time with activity,
+  read the private database directly, or import old messages.
+- **Order:** Use direct-text activity observed by the current adapter and
+  omit the timestamp if unknown. Unknown times sort behind observed
+  activity; names precede number-only labels among ties. This avoids a
+  persistent index of private interactions. A restart loses the ordering
+  evidence but not choices. Activity sorts within the bounded set, not who
+  belongs to it; while editing, existing rows do not move under the pointer.
+- **Large catalogs:** Kept the transport and consent bounds. Searching
+  outside the delivered 128 rows requires a discovery path distinct from
+  the authoritative selection snapshot. Filed `@signal-picker-search-capped`.
+- **Live follow-up:** Reopen after an existing link syncs, or link a fresh
+  test device and check that a known chat appears by name without a new
+  message. Confirm before closing this report. Synthetic tests cover sync,
+  name precedence, ordering, Settings privacy and browser search/polling;
+  they do not prove which flags the phone returns for the reported chat.
+
+Independent review and assessment: `/var/tmp/agent-keep/signal-chat-picker-numbers-no-names/`.
