@@ -555,6 +555,29 @@ test("@multiplayer @rail-faces a shared conversation's row shows its people as f
     faceBox && wide && faceBox.x + faceBox.width <= wide.x + wide.width,
   ).toBe(true);
 
+  // A conversation that is not open: Alice leaves it and the row keeps its
+  // people, and follows them (Bob typing) with nothing read per row; the
+  // owner's snapshot and event stream carry it.
+  await alice.goto("/workspaces");
+  const closed = alice
+    .getByTestId(`agent-item-${id}`)
+    .getByTestId("row-faces")
+    .locator(".ah-rowface");
+  await expect(closed).toHaveText("B", { timeout: 20000 });
+  await expect(closed).toHaveAttribute("data-kind", "present");
+  await bob.getByTestId("message-input").fill("Kirjoitan jotain");
+  await expect(closed).toHaveAttribute("data-kind", "writing", {
+    timeout: 20000,
+  });
+  // Typing ends by itself: the face is Bob's initial again.
+  await expect(closed).toHaveAttribute("data-kind", "present", {
+    timeout: 30000,
+  });
+  await alice.goBack();
+  await expect(item.getByTestId("row-faces").locator(".ah-rowface")).toHaveText(
+    "B",
+  );
+
   // Narrow rail: one face on the cell's corner.
   await alice
     .getByRole("button")

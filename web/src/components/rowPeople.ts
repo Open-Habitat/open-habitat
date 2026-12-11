@@ -1,11 +1,9 @@
 import { useSyncExternalStore } from "react";
 
 // The people of a shared conversation as its rail row shows them (the
-// Kasvot treatment). There is no rail-wide read of other people's
-// membership: the owner's browser reads one conversation's record and facts
-// while it is open (useSharedOwner), and hands them to the rail through
-// this store, so the row shows exactly what the browser already knows and
-// reads nothing more.
+// Kasvot treatment). The daemon names them for every conversation the person
+// shares, in the snapshot and its two events; app/railPeople.ts hands them to
+// the rail through this store, so no row reads anything of its own.
 
 /** A person in a shared conversation, besides the person themself. */
 export type RowPerson = {

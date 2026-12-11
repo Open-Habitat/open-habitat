@@ -427,6 +427,72 @@ func memberView(x memberRecord) map[string]any {
 	return map[string]any{"subject": x.Subject, "display_name": x.DisplayName, "role": x.Role, "state": x.State, "generation": x.Generation, "invited_at": x.InvitedAt, "updated_at": x.UpdatedAt}
 }
 
+// The rail's people (Kasvot on every shared row). The owner's snapshot lists,
+// for each conversation that has a membership record, who is in it and who
+// is here now; members.changed and presence.changed keep the list current.
+// Only the owner's daemon holds either, and only the owner's own snapshot
+// and event stream carry them: guestPassKinds does not list members.changed,
+// and a participant's reads name only the people of the one conversation
+// they are in.
+
+// railPeople gives one conversation's people: the record's members in
+// invitation order, each with whether they are here and typing now.
+func railPeople(conv *membershipSettings, present []map[string]any) []map[string]any {
+	people := []map[string]any{}
+	if conv == nil {
+		return people
+	}
+	for _, x := range conv.Members {
+		here, typing := false, false
+		for _, p := range present {
+			if p["subject"] == x.Subject {
+				here = true
+				typing, _ = p["typing"].(bool)
+			}
+		}
+		people = append(people, map[string]any{"subject": x.Subject, "display_name": x.DisplayName, "state": x.State, "here": here, "typing": typing})
+	}
+	return people
+}
+
+// railPeopleByAgent reads every shared conversation's people for the owner's
+// snapshot. A record that cannot be read gives none: the rail then shows no
+// faces, as it did before the fact existed.
+func (c *ConversationController) railPeopleByAgent() map[string][]map[string]any {
+	if !multiplayerEnabled(c.home) {
+		return nil
+	}
+	c.memberMu.Lock()
+	record, err := loadMembership(c.home)
+	c.memberMu.Unlock()
+	if err != nil {
+		return nil
+	}
+	out := map[string][]map[string]any{}
+	for key, conv := range record.Conversations {
+		if len(conv.Members) > 0 {
+			out[key] = railPeople(conv, c.presentIn(strings.TrimPrefix(key, "pi:")))
+		}
+	}
+	return out
+}
+
+// publishMembers tells the owner's browsers that a conversation's members
+// changed: the whole list after the change, empty once nobody is left. Never
+// in the guest allowlist.
+func (c *ConversationController) publishMembers(key string, conv *membershipSettings) {
+	if c.journal == nil {
+		return
+	}
+	members := []map[string]any{}
+	if conv != nil {
+		for _, x := range conv.Members {
+			members = append(members, map[string]any{"subject": x.Subject, "display_name": x.DisplayName, "state": x.State})
+		}
+	}
+	c.journal.appendEvent("members.changed", key, map[string]any{"members": members})
+}
+
 func membersReply(id string, generation uint64, conv *membershipSettings) map[string]any {
 	members := []map[string]any{}
 	if conv != nil {
@@ -679,6 +745,7 @@ func (c *ConversationController) changeMember(id string, in memberControl) (map[
 		if err := saveMembership(c.home, record); err != nil {
 			return nil, nil, 503, "native_source_unavailable"
 		}
+		c.publishMembers(key, record.Conversations[key])
 	}
 	if in.Action == "remove" {
 		// The record refuses the next guest request; streams already open
@@ -735,6 +802,7 @@ func (c *ConversationController) joinMemberLocked(id string, p guestParticipant)
 		if saveMembership(c.home, record) != nil {
 			return nil, false, false
 		}
+		c.publishMembers("pi:"+id, conv)
 		joined = true
 	}
 	return map[string]any{"schema_version": 1, "agent_id": "pi:" + id, "subject": x.Subject, "role": x.Role, "state": x.State, "generation": x.Generation}, joined, true
@@ -856,7 +924,12 @@ func (c *ConversationController) endMemberships(match func(key string, conv *mem
 		c.dropPresence(strings.TrimPrefix(key, "pi:"), "")
 	}
 	if len(ended) > 0 {
-		return saveMembership(c.home, record)
+		if err := saveMembership(c.home, record); err != nil {
+			return err
+		}
+		for _, key := range ended {
+			c.publishMembers(key, nil)
+		}
 	}
 	return nil
 }

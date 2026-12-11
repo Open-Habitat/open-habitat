@@ -515,7 +515,9 @@ func (c *ConversationController) dropPresence(id, subject string) {
 // here. Left out on purpose: queue.changed and command.changed (the owner's
 // queue texts and receipts), bash.output (the owner's `!` commands, which
 // arrive as history once done, and never for `!!`), process.* (the owner's
-// processes), extension.visible, notice.created and workspace events.
+// processes), extension.visible, notice.created, members.changed (every
+// member's name and state is the owner's rail fact; a participant reads the
+// people of this one conversation from its state) and workspace events.
 var guestPassKinds = map[string]bool{
 	"snapshot.invalidated":     true,
 	"history.entry":            true,

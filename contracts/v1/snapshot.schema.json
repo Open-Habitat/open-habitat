@@ -734,6 +734,24 @@
             "absent"
           ]
         },
+        "people": {
+          "description": "The other people of a conversation the owner shares (multiplayer, ADR 0038): its members in invitation order, with whether each is here now and typing (presence lives in the owner's daemon memory). Absent for a conversation nobody is invited to, an archived one, and while the feature is off. The owner's snapshot only: events members.changed and presence.changed keep it current, and no participant's read carries another conversation's people.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["subject", "display_name", "state", "here", "typing"],
+            "properties": {
+              "subject": {"type": "string", "pattern": "^(github:[1-9][0-9]{0,19}|local:[a-z2-7]{26})$"},
+              "display_name": {"type": "string", "minLength": 1, "maxLength": 100},
+              "state": {"enum": ["invited", "joined"]},
+              "here": {"type": "boolean"},
+              "typing": {"type": "boolean"}
+            }
+          }
+        },
         "activity": {
           "enum": [
             "idle",

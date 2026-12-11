@@ -18,6 +18,7 @@ import {
 import { ConversationPager } from "./conversationPager";
 import { status as readStatus, type Status } from "./conversations";
 import type { HistoryEntry, HistoryPage } from "./history";
+import { RailPeople } from "./railPeople";
 import {
   type RepliesSeen,
   readRepliesSeen,
@@ -561,6 +562,8 @@ export class ConversationStore {
             };
     return live;
   }
+  /** The owner's shared conversations' people for the rail rows. */
+  private railPeople = new RailPeople();
   applySnapshot(snapshot: Snapshot) {
     if (this.disposed || snapshot.identity.web_identity_id !== this.identity)
       return;
@@ -647,6 +650,13 @@ export class ConversationStore {
       agents: new Map(snapshot.agents.map((agent) => [agent.agent_id, agent])),
       snapshotCursor: snapshot.event_cursor,
     };
+    let at = { instance: "", sequence: 0 };
+    try {
+      at = cursorParts(snapshot.event_cursor);
+    } catch {
+      // A cursor that does not parse orders nothing: the snapshot stands.
+    }
+    this.railPeople.seed(snapshot.agents, at);
     this.noticeReplies(snapshot);
     this.metaListeners.forEach((listener) => {
       listener();
@@ -1288,6 +1298,7 @@ export class ConversationStore {
   }
   routeEvent(event: ConversationEvent, activeId?: string) {
     if (this.disposed) return;
+    this.routeRailPeople(event);
     if (
       event.kind === "history.entry" &&
       event.resource.agent_id &&
@@ -1684,8 +1695,29 @@ export class ConversationStore {
     if (confirmedEmpty(record)) record.sourceChanged = true;
     else this.publish(id, { ...record.value, state: unsettled(record) });
   }
+  private routeRailPeople(event: ConversationEvent) {
+    const id = event.resource.agent_id;
+    if (!id) return;
+    const at = {
+      instance: event.server_instance_id,
+      sequence: event.sequence,
+    };
+    if (event.kind === "members.changed")
+      this.railPeople.members(
+        id,
+        event.payload.members as Parameters<RailPeople["members"]>[1],
+        at,
+      );
+    else if (event.kind === "presence.changed")
+      this.railPeople.presence(
+        id,
+        event.payload.present as Parameters<RailPeople["presence"]>[1],
+        at,
+      );
+  }
   dispose() {
     this.disposed = true;
+    this.railPeople.clear();
     clearTimeout(this.flushTimer);
     this.flushTimer = undefined;
     this.dirty.clear();

@@ -564,10 +564,17 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 		// Unreadable wakes are left out the same way; the agent's own
 		// `wake list` says what the daemon can read.
 		wakes, wakesErr := settledRead(nativeHome, readWakes)
+		var people map[string][]map[string]any
+		if controller != nil {
+			people = controller.railPeopleByAgent()
+		}
 		for _, raw := range agents {
 			agent := raw.(map[string]any)
 			id := agent["agent_id"].(string)
 			agent["archive"] = archiveFact(visibility, visibilityErr, id)
+			if list := people[id]; len(list) > 0 && agent["archive"] == "active" {
+				agent["people"] = list
+			}
 			if agent["archive"] == "archived" {
 				if at := archivedAt(visibility, id); at != "" {
 					agent["archived_at"] = at

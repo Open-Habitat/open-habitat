@@ -1,4 +1,6 @@
+import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useRowPeople } from "../components/rowPeople";
 import type { ConversationPager } from "./conversationPager";
 import { ConversationStore, unreadableHistory } from "./conversationStore";
 import type { HistoryEntry, HistoryPage } from "./history";
@@ -2099,6 +2101,65 @@ it("retains a result anchor when paging joins it into its native call", () => {
   expect(rowIndexOf([tool], "r")).toBe(0);
   expect(rowIndexOf([call, tool], "r")).toBe(0);
   expect(visibleEntryKeys([call, tool])).toEqual(["a"]);
+});
+
+it("hands the people of every shared conversation, open or not, to the rail", () => {
+  const { store } = setup();
+  const instance = "11111111-1111-4111-8111-111111111111";
+  const read = (agent: string) =>
+    renderHook(() => useRowPeople(agent)).result.current;
+  store.applySnapshot({
+    identity: { web_identity_id: "person" },
+    event_cursor: `ev1:${instance}:5`,
+    agents: [
+      {
+        agent_id: id(1),
+        live_tail: [],
+        people: [
+          {
+            subject: "github:1001",
+            display_name: "Example Participant",
+            state: "joined",
+            here: false,
+            typing: false,
+          },
+        ],
+      },
+      { agent_id: id(2), live_tail: [] },
+    ],
+  } as never);
+  expect(read(id(1))?.map((p) => [p.name, p.here])).toEqual([
+    ["Example Participant", false],
+  ]);
+  expect(read(id(2))).toBeUndefined();
+  const route = (sequence: number, kind: string, payload: unknown) =>
+    store.routeEvent({
+      resource: { agent_id: id(1) },
+      kind,
+      payload,
+      cursor: `ev1:${instance}:${sequence}`,
+      server_instance_id: instance,
+      sequence,
+      event_id: `e${sequence}`,
+    } as never);
+  route(6, "presence.changed", {
+    present: [{ subject: "github:1001", typing: true }],
+  });
+  expect(read(id(1))?.[0]).toMatchObject({ here: true, typing: true });
+  route(7, "members.changed", { members: [] });
+  expect(read(id(1))).toBeUndefined();
+  route(8, "members.changed", {
+    members: [
+      {
+        subject: "github:1001",
+        display_name: "Example Participant",
+        state: "invited",
+      },
+    ],
+  });
+  expect(read(id(1))?.[0]).toMatchObject({ invited: true, here: true });
+  store.dispose();
+  expect(read(id(1))).toBeUndefined();
 });
 
 it("keeps transient notices conversation- and identity-scoped, never native history", () => {

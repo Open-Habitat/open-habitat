@@ -2,7 +2,7 @@
 created: 2026-12-11
 updated: 2026-12-11
 type: feature
-status: open
+status: done
 priority: normal
 provenance: other
 provenance_detail: worker found while building Kasvot
@@ -12,6 +12,8 @@ originating_run_kind: spinoff
 lane: status-marks
 lane_seq: 3
 preparation: ready
+closed: 2026-12-11
+closed_by: worker
 ---
 
 # Rail rows of other shared conversations carry no people: a rail-wide members and presence fact
@@ -33,3 +35,9 @@ This crosses the contract and the daemon's authority, so it needs a recommendati
 ### 2026-12-11T10:52:47Z · @conductor
 
 11.12.: accepted as the missing half of Jari's Kasvot decision (faces on every multiplayer row, not just the open one). Bounded host projection, owner's own conversations only; no per-row polling.
+
+## Resolution
+
+### 2026-12-11T11:57:27Z · @worker
+
+Landed: snapshot agents[].people plus members.changed (and presence.changed) feed every shared row; see result.md.

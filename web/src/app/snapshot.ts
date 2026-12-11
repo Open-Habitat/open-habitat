@@ -167,6 +167,15 @@ export interface Agent {
   };
   live_tail: { kind: string }[];
   activity?: "idle" | "running" | "settling" | "unknown";
+  /** The owner's shared conversation's other people (multiplayer): who is
+   * invited or joined, and who is here now. Absent for any other. */
+  people?: {
+    subject: string;
+    display_name: string;
+    state: "invited" | "joined";
+    here: boolean;
+    typing: boolean;
+  }[];
   pending_question?: unknown;
   run_active?: boolean;
   /** This conversation's own Taskfleet spinoffs working now, wait or no wait. */

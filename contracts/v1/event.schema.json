@@ -67,7 +67,8 @@
         "process.output",
         "process.notification",
         "notice.created",
-        "presence.changed"
+        "presence.changed",
+        "members.changed"
       ]
     },
     "resource": {
@@ -1094,6 +1095,64 @@
             "properties": {
               "notice": {
                 "$ref": "notice.schema.json#/$defs/notice"
+              }
+            }
+          },
+          "resource": {
+            "required": [
+              "agent_id"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "members.changed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "description": "The whole list of a shared conversation's members after a change (invited, joined, removed), empty once nobody is left. The owner's stream only: it is not among the kinds a participant's stream passes.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "members"
+            ],
+            "properties": {
+              "members": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "subject",
+                    "display_name",
+                    "state"
+                  ],
+                  "properties": {
+                    "subject": {
+                      "type": "string",
+                      "pattern": "^(github:[1-9][0-9]{0,19}|local:[a-z2-7]{26})$"
+                    },
+                    "display_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "state": {
+                      "enum": [
+                        "invited",
+                        "joined"
+                      ]
+                    }
+                  }
+                }
               }
             }
           },
