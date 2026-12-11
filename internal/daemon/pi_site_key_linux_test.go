@@ -259,3 +259,113 @@ func TestSiteKeyHandler(t *testing.T) {
 		t.Fatal("answered a peer other than the gateway", w.Code)
 	}
 }
+
+const testProxyToken = "ohp_0123456789abcdefghijklmnopqrstuv"
+
+func storedEntry(t *testing.T, home, provider string) map[string]any {
+	t.Helper()
+	raw, _ := os.ReadFile(filepath.Join(home, ".pi/agent/auth.json"))
+	var stored map[string]map[string]any
+	_ = json.Unmarshal(raw, &stored)
+	return stored[provider]
+}
+
+// Behind the installation's key proxy (ADR 0044) Pi's key is the person's proxy
+// token, which the gateway files the real key for: saving it keeps the real
+// key's last four characters for Settings, exporting gives the literal key
+// only, and moving a key that is already there replaces exactly that key.
+func TestProxyTokenIsPiKeyWithSuffixAndMovesAKey(t *testing.T) {
+	p, home := piFixture(t)
+	ctx := context.Background()
+	key := "sk-ant-api03-" + strings.Repeat("K", 40) + "w3Rt"
+	if _, err := p.SaveProxyToken(ctx, "anthropic", "ohp_short", "w3Rt", ""); err == nil {
+		t.Fatal("accepted a malformed token")
+	}
+	if _, err := p.SaveProxyToken(ctx, "anthropic", testProxyToken, "w3Rt", "!command"); err == nil {
+		t.Fatal("accepted a command as the key being replaced")
+	}
+	if got, err := p.ExportKey(ctx, "anthropic"); err != nil || got != "" {
+		t.Fatal("export of nothing", got, err)
+	}
+	// A key the person saved before: exported once, then replaced by the token
+	// only while it is still that key.
+	if _, err := p.credentials(ctx, "save", "anthropic", key); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := p.ExportKey(ctx, "anthropic"); err != nil || got != key {
+		t.Fatal("export", got, err)
+	}
+	if got, err := p.SaveProxyToken(ctx, "anthropic", testProxyToken, "w3Rt", "sk-ant-api03-"+strings.Repeat("Z", 40)+"zzzz"); err != nil || got != "changed" || storedKey(t, home, "anthropic") != key {
+		t.Fatal("replaced a key that was not the one filed", got, err)
+	}
+	if got, err := p.SaveProxyToken(ctx, "anthropic", testProxyToken, "w3Rt", key); err != nil || got != "saved" {
+		t.Fatal("move", got, err)
+	}
+	entry := storedEntry(t, home, "anthropic")
+	if entry["key"] != testProxyToken || entry["suffix"] != "w3Rt" || entry["source"] != "own" || entry["type"] != "api_key" {
+		t.Fatalf("Pi holds %v", entry)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(home, ".pi/agent/auth.json")); bytes.Contains(raw, []byte(key)) {
+		t.Fatal("the home still holds the key")
+	}
+	if got, err := p.ExportKey(ctx, "anthropic"); err != nil || got != "" {
+		t.Fatal("a token is not a key to export", got, err)
+	}
+	state, err := p.credentials(ctx, "read", "", "")
+	if err != nil || !state.Anthropic.Present || state.Anthropic.Suffix == nil || *state.Anthropic.Suffix != "w3Rt" {
+		t.Fatalf("Settings sees %+v %v", state.Anthropic, err)
+	}
+	// A subscription kept under the same id is never replaced by a token.
+	other, otherHome := piFixture(t)
+	if err := os.MkdirAll(filepath.Join(otherHome, ".pi/agent"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(otherHome, ".pi/agent/auth.json"), []byte(`{"anthropic":{"type":"oauth","access":"synthetic-access","refresh":"synthetic-refresh","expires":4102444800000}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.SaveProxyToken(ctx, "anthropic", testProxyToken, "w3Rt", ""); err == nil {
+		t.Fatal("a token replaced a subscription")
+	}
+}
+
+// The site key is given as the person's token: the first seed writes it where
+// Pi has nothing, a real copy of the site key (named an earlier key) is
+// replaced by it, and the person's own key is kept.
+func TestSiteKeyIsGivenAsProxyToken(t *testing.T) {
+	p, home := piFixture(t)
+	ctx := context.Background()
+	siteKey := "sk-ant-api03-" + strings.Repeat("S", 40) + "u8Vb"
+	if got := p.SeedSiteKey(ctx, "anthropic", testProxyToken); got != "seeded" {
+		t.Fatal(got)
+	}
+	if entry := storedEntry(t, home, "anthropic"); entry["key"] != testProxyToken || entry["source"] != "site" {
+		t.Fatalf("Pi holds %v", entry)
+	}
+	if got := p.SeedSiteKey(ctx, "anthropic", testProxyToken); got != "already_present" {
+		t.Fatal(got)
+	}
+	// A person who joined before iron holds the real site key.
+	if _, err := p.credentials(ctx, "save", "anthropic", siteKey); err != nil {
+		t.Fatal(err)
+	}
+	earlier := []string{testFingerprint(siteKey)}
+	if got, err := p.CheckSiteKey(ctx, "anthropic", SiteKeyInput{Salt: testSalt, Current: testFingerprint(testProxyToken), Earlier: earlier}); err != nil || got != "earlier" {
+		t.Fatal("check", got, err)
+	}
+	if got, err := p.GiveSiteKey(ctx, "anthropic", SiteKeyInput{Salt: testSalt, Key: testProxyToken, Earlier: earlier}); err != nil || got != "replaced" {
+		t.Fatal("give", got, err)
+	}
+	if entry := storedEntry(t, home, "anthropic"); entry["key"] != testProxyToken || entry["source"] != "site" {
+		t.Fatalf("Pi holds %v", entry)
+	}
+	if got, err := p.GiveSiteKey(ctx, "anthropic", SiteKeyInput{Salt: testSalt, Key: testProxyToken, Earlier: earlier}); err != nil || got != "already_current" {
+		t.Fatal("repeat", got, err)
+	}
+	own := "sk-ant-api03-" + strings.Repeat("M", 40) + "k9Lw"
+	if _, err := p.credentials(ctx, "save", "anthropic", own); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := p.GiveSiteKey(ctx, "anthropic", SiteKeyInput{Salt: testSalt, Key: testProxyToken, Earlier: earlier}); err != nil || got != "kept" || storedKey(t, home, "anthropic") != own {
+		t.Fatal("a person's own key was replaced", got, err)
+	}
+}

@@ -70,6 +70,7 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 		mux.Handle(path, credentials)
 	}
 	mux.Handle(SiteKeyPath, SiteKeyHandler(cfg, server.TrustedPeer, pi))
+	mux.Handle(KeyPath, afterKeySaved(KeyHandler(cfg, server.TrustedPeer, pi), func() { signedIn() }))
 	speech := NewSpeech(cfg, server.TrustedPeer)
 	speech.Mount(mux)
 	// The search extension's list of providers that search on their own is in

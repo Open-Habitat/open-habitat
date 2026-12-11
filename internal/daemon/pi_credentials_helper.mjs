@@ -10,6 +10,11 @@ const providers = ['openai', 'anthropic', 'deepseek', 'google'];
 const literal = /^sk-[A-Za-z0-9_-]{20,200}$/;
 const googleKey = /^(?:AIza[A-Za-z0-9_-]{35}|AQ\.[A-Za-z0-9_-]{20,200})$/;
 const literalKey = (id, value) => typeof value === 'string' && (id === 'google' ? googleKey : literal).test(value);
+// Behind the installation's key proxy (ADR 0044) the entry's key is the
+// person's proxy token, which means nothing to a provider; the entry also
+// carries the real key's last four characters and where the key came from.
+const tokenKey = /^ohp_[A-Za-z0-9_-]{16,64}$/;
+const suffixOf = value => /^[A-Za-z0-9_-]{4}$/.test(value) ? value : null;
 const storageCode = error => {
   for (let i = 0; error && i < 5; i++, error = error.cause) {
     if (error.code === 'EDQUOT' || error.code === 'ENOSPC') return error.code;
@@ -25,7 +30,7 @@ const siteInput = () => {
   const keys = Object.keys(input).sort().join(',');
   const shape = action === 'site_check' ? 'current,earlier,salt' : 'earlier,key,salt';
   if (keys !== shape || !hex64.test(input.salt) || !Array.isArray(input.earlier) || input.earlier.length > 32 || !input.earlier.every(f => typeof f === 'string' && hex64.test(f))) throw Error('input');
-  if (action === 'site_check' ? !hex64.test(input.current) : typeof input.key !== 'string' || !literal.test(input.key)) throw Error('input');
+  if (action === 'site_check' ? !hex64.test(input.current) : typeof input.key !== 'string' || !(literal.test(input.key) || tokenKey.test(input.key))) throw Error('input');
   const current = action === 'site_check' ? input.current : fingerprint(input.salt, input.key);
   if (input.earlier.includes(current)) throw Error('input');
   // One word about the provider's entry: none, exactly the site's current or
@@ -64,6 +69,15 @@ try {
   // absent or exactly an earlier site key, and never touches anything else.
   let seeded = false;
   let site;
+  let swap;
+  // export prints the person's literal key for the gateway to file behind the
+  // proxy, and nothing else: the key leaves only toward the gateway's own call.
+  if (action === 'export') {
+    const entry = readStoredCredential(provider, path);
+    const key = entry?.type === 'api_key' && literalKey(provider, entry.key) ? entry.key : null;
+    process.stdout.write(JSON.stringify({ schema_version: 1, key }) + '\n');
+    process.exit(0);
+  }
   if (action === 'site_check') {
     site = siteInput().classify(readStoredCredential(provider, path));
   } else if (action === 'site_seed') {
@@ -72,7 +86,19 @@ try {
       const state = classify(current);
       site = { absent: 'seeded', earlier: 'replaced', current: 'already_current', own: 'kept' }[state];
       seeded = state === 'absent';
-      return state === 'absent' || state === 'earlier' ? { type: 'api_key', key } : undefined;
+      return state === 'absent' || state === 'earlier' ? { type: 'api_key', key, ...(tokenKey.test(key) ? { source: 'site' } : {}) } : undefined;
+    });
+  } else if (action === 'save_token') {
+    // The person's proxy token as their key, saved by the gateway after it
+    // filed the real key. With expect, only where the entry still holds that
+    // very key (moving a key that was already here), never over a newer one.
+    const input = JSON.parse(readFileSync(0, 'utf8'));
+    const shape = input && typeof input === 'object' ? Object.keys(input).sort().join(',') : '';
+    if (!['suffix,token', 'expect,suffix,token'].includes(shape) || !tokenKey.test(input.token) || !suffixOf(input.suffix) || (input.expect !== undefined && !literalKey(provider, input.expect))) throw Error('input');
+    await AuthStorage.create(path).modify(provider, async current => {
+      if (current && current.type !== 'api_key') throw Error('kind');
+      swap = input.expect === undefined || current?.key === input.expect ? 'saved' : 'changed';
+      return swap === 'saved' ? { type: 'api_key', key: input.token, suffix: input.suffix, source: 'own' } : undefined;
     });
   } else if (action === 'save') {
     const key = readFileSync(0, 'utf8');
@@ -83,11 +109,11 @@ try {
     });
   } else if (action === 'seed') {
     const key = readFileSync(0, 'utf8');
-    if (!literal.test(key)) throw Error('literal');
+    if (!literal.test(key) && !tokenKey.test(key)) throw Error('literal');
     await AuthStorage.create(path).modify(provider, async current => {
       if (current) return undefined;
       seeded = true;
-      return { type: 'api_key', key };
+      return { type: 'api_key', key, ...(tokenKey.test(key) ? { source: 'site' } : {}) };
     });
   } else if (action === 'remove') {
     // AuthStorage.delete removes any kind; do its locked write with the same check.
@@ -105,16 +131,16 @@ try {
   const keys = {};
   for (const id of providers) {
     const key = readStoredCredential(id, path); // raw entry; never resolve !commands or environment references
-    keys[id] = {present: key?.type === 'api_key', suffix: key?.type === 'api_key' && literalKey(id, key.key) ? key.key.slice(-4) : null};
+    keys[id] = {present: key?.type === 'api_key', suffix: key?.type === 'api_key' && literalKey(id, key.key) ? key.key.slice(-4) : key?.type === 'api_key' && tokenKey.test(key.key) ? suffixOf(key.suffix) : null};
   }
-  if ((action === 'save' && old?.type !== 'api_key') || action === 'remove' || seeded) {
+  if (((action === 'save' || action === 'save_token' && swap === 'saved') && old?.type !== 'api_key') || action === 'remove' || seeded) {
     const settings = SettingsManager.create(process.env.HOME, join(process.env.HOME, '.pi/agent'), {projectTrusted:false});
     for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('settings'); }
     // A provider's first key becomes the default for new conversations. Removing
     // the default's key falls back to a subscription, then to another key.
     // A seed becomes the default only for a person who has none yet, so it
     // never moves anyone's conversations onto the site's bill.
-    const target = action === 'save' ? provider
+    const target = action === 'save' || action === 'save_token' ? provider
       : action === 'seed' || action === 'site_seed' ? (settings.getDefaultProvider() ? null : provider)
       : settings.getDefaultProvider() !== provider ? null
       : subscription ? 'openai-codex' : googleUltra ? 'google-ai-ultra' : providers.find(id => keys[id].present) ?? null;
@@ -129,7 +155,7 @@ try {
       for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('settings'); }
     }
   }
-  const outcome = action === 'seed' ? {seed: seeded ? 'seeded' : 'already_present'} : site ? {site} : {};
+  const outcome = action === 'seed' ? {seed: seeded ? 'seeded' : 'already_present'} : site ? {site} : swap ? {swap} : {};
   process.stdout.write(JSON.stringify({schema_version:1, ...keys, subscription:{present:subscription}, ...outcome}) + '\n');
 } catch (error) {
   reportStorage(error);

@@ -39,6 +39,13 @@ func ValidPiCredentialKey(provider, key string) bool {
 
 var keySuffix = regexp.MustCompile(`^[A-Za-z0-9_-]{4}$`)
 
+// A proxy token (ADR 0044) is what Pi holds as its key while the real key sits
+// behind the installation's iron-proxy. The gateway makes it.
+var proxyToken = regexp.MustCompile(`^ohp_[A-Za-z0-9_-]{16,64}$`)
+
+// ValidProxyToken checks a proxy token's shape.
+func ValidProxyToken(token string) bool { return proxyToken.MatchString(token) }
+
 // Pi's own provider ids whose API keys a person manages here.
 var piKeyProviders = []string{"openai", "anthropic", "deepseek", "google"}
 
@@ -76,7 +83,38 @@ func (p *PiDevice) credentials(parent context.Context, action, provider, key str
 // action's one word.
 type helperResult struct {
 	piCredentials
-	seed, site string
+	seed, site, swap, exported string
+}
+
+// SaveProxyToken makes the person's key of provider their proxy token, with
+// the real key's last four characters. With expect, only where Pi still holds
+// exactly that key: it answers saved, or changed when the entry was no longer
+// that key and was left alone. The real key is filed with iron before this.
+func (p *PiDevice) SaveProxyToken(ctx context.Context, provider, token, suffix, expect string) (string, error) {
+	if !piKeyProvider(provider) || !proxyToken.MatchString(token) || !keySuffix.MatchString(suffix) || expect != "" && !ValidPiCredentialKey(provider, expect) {
+		return "", errors.New("invalid proxy token")
+	}
+	in := map[string]string{"token": token, "suffix": suffix}
+	if expect != "" {
+		in["expect"] = expect
+	}
+	b, _ := json.Marshal(in)
+	out, err := p.credentialsHelper(ctx, "save_token", provider, string(b))
+	if err != nil || out.swap != "saved" && out.swap != "changed" {
+		return "", errors.New("native Pi credentials unavailable")
+	}
+	return out.swap, nil
+}
+
+// ExportKey is the person's literal key of provider, or "" when Pi holds none
+// (a proxy token, a command, a subscription). It is for the gateway, which
+// files it with iron and then has it replaced by SaveProxyToken.
+func (p *PiDevice) ExportKey(ctx context.Context, provider string) (string, error) {
+	out, err := p.credentialsHelper(ctx, "export", provider, "")
+	if err != nil {
+		return "", err
+	}
+	return out.exported, nil
 }
 
 // SeedSiteKey writes the site AI key (ADR 0030) into the person's Pi only
@@ -109,7 +147,7 @@ func (in SiteKeyInput) valid(seed bool) bool {
 	if !siteFingerprint.MatchString(in.Salt) || in.Earlier == nil || len(in.Earlier) > 32 || seed == (in.Key == "") || seed == (in.Current != "") {
 		return false
 	}
-	if seed && !literalProviderKey.MatchString(in.Key) || !seed && !siteFingerprint.MatchString(in.Current) {
+	if seed && !literalProviderKey.MatchString(in.Key) && !proxyToken.MatchString(in.Key) || !seed && !siteFingerprint.MatchString(in.Current) {
 		return false
 	}
 	for _, f := range in.Earlier {
@@ -156,16 +194,16 @@ func (p *PiDevice) GiveSiteKey(ctx context.Context, provider string, in SiteKeyI
 func (p *PiDevice) credentialsHelper(parent context.Context, action, provider, stdin string) (helperResult, error) {
 	var result piCredentials
 	fail := errors.New("native Pi credentials unavailable")
-	if !slices.Contains([]string{"read", "save", "remove", "seed", "site_check", "site_seed"}, action) {
+	if !slices.Contains([]string{"read", "save", "save_token", "export", "remove", "seed", "site_check", "site_seed"}, action) {
 		return helperResult{}, fail
 	}
 	if (action == "read") != (provider == "") || (action != "read" && !piKeyProvider(provider)) {
 		return helperResult{}, fail
 	}
-	if provider == "google" && action != "save" && action != "remove" {
+	if provider == "google" && action != "save" && action != "save_token" && action != "export" && action != "remove" {
 		return helperResult{}, fail // personal keys only, never site grants
 	}
-	if (action == "save" || action == "seed") && !ValidPiCredentialKey(provider, stdin) {
+	if (action == "save" || action == "seed" && !proxyToken.MatchString(stdin)) && !ValidPiCredentialKey(provider, stdin) {
 		return helperResult{}, fail
 	}
 	if p.validateConfiguration() != nil || p.validateCredentials() != nil || p.validateSettings() != nil {
@@ -186,9 +224,23 @@ func (p *PiDevice) credentialsHelper(parent context.Context, action, provider, s
 	cmd.Stderr = &storageDiagnostics{operation: "pi_credentials"}
 	cmd.WaitDelay = time.Second
 	out, err := cmd.Output()
+	if action == "export" {
+		var exported struct {
+			SchemaVersion int     `json:"schema_version"`
+			Key           *string `json:"key"`
+		}
+		if err != nil || len(out) > 1024 || json.Unmarshal(out, &exported) != nil || exported.SchemaVersion != 1 || exported.Key != nil && !ValidPiCredentialKey(provider, *exported.Key) {
+			return helperResult{}, fail
+		}
+		if exported.Key != nil {
+			return helperResult{exported: *exported.Key}, nil
+		}
+		return helperResult{}, nil
+	}
 	var words struct {
 		Seed string `json:"seed"`
 		Site string `json:"site"`
+		Swap string `json:"swap"`
 	}
 	if err != nil || len(out) > 1024 || json.Unmarshal(out, &result) != nil || json.Unmarshal(out, &words) != nil || result.SchemaVersion != 1 {
 		return helperResult{}, fail
@@ -198,7 +250,7 @@ func (p *PiDevice) credentialsHelper(parent context.Context, action, provider, s
 			return helperResult{}, fail
 		}
 	}
-	return helperResult{result, words.Seed, words.Site}, nil
+	return helperResult{piCredentials: result, seed: words.Seed, site: words.Site, swap: words.Swap}, nil
 }
 
 func PiCredentialsHandler(cfg transport.Config, trusted func(*http.Request) bool, pi *PiDevice) http.Handler {
@@ -317,5 +369,64 @@ func SiteKeyHandler(cfg transport.Config, trusted func(*http.Request) bool, pi *
 			return
 		}
 		historyJSON(w, map[string]any{"schema_version": 1, "outcome": outcome})
+	})
+}
+
+// KeyPath is the gateway's own request about a person's provider key while
+// the installation keeps keys behind its iron-proxy (ADR 0044): "export" asks
+// for the literal key Pi holds, so the gateway can file it with iron, and
+// "save" replaces Pi's key by the person's proxy token. Like SiteKeyPath it is
+// the gateway's own call and never proxied from a browser; the daemon answers
+// only for its own UID, from its own Pi files.
+const KeyPath = "/internal/v1/pi/key"
+
+func KeyHandler(cfg transport.Config, trusted func(*http.Request) bool, pi *PiDevice) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !historyAuthorized(cfg, trusted, r) {
+			snapshotError(w, 403, "cross_user_denied")
+			return
+		}
+		if r.Method != http.MethodPost {
+			snapshotError(w, 405, "method_not_allowed")
+			return
+		}
+		if r.URL.RawQuery != "" || r.Header.Get("Content-Type") != "application/json" || r.ContentLength <= 0 || r.ContentLength > 1024 || len(r.TransferEncoding) != 0 {
+			snapshotError(w, 400, "invalid_request")
+			return
+		}
+		var body struct {
+			SchemaVersion int    `json:"schema_version"`
+			Action        string `json:"action"`
+			Provider      string `json:"provider"`
+			Token         string `json:"token"`
+			Suffix        string `json:"suffix"`
+			Expect        string `json:"expect"`
+		}
+		decoder := json.NewDecoder(io.LimitReader(r.Body, 1025))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&body) != nil || decoder.Decode(new(any)) != io.EOF || body.SchemaVersion != 1 || !piKeyProvider(body.Provider) {
+			snapshotError(w, 400, "invalid_request")
+			return
+		}
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(14 * time.Second))
+		w.Header().Set("Cache-Control", "no-store")
+		switch {
+		case body.Action == "export" && body.Token == "" && body.Suffix == "" && body.Expect == "":
+			key, err := pi.ExportKey(r.Context(), body.Provider)
+			if err != nil {
+				snapshotError(w, 503, "native_unavailable")
+				return
+			}
+			historyJSON(w, map[string]any{"schema_version": 1, "key": key})
+		case body.Action == "save":
+			outcome, err := pi.SaveProxyToken(r.Context(), body.Provider, body.Token, body.Suffix, body.Expect)
+			if err != nil {
+				snapshotError(w, 503, "native_unavailable")
+				return
+			}
+			historyJSON(w, map[string]any{"schema_version": 1, "outcome": outcome})
+		default:
+			snapshotError(w, 400, "invalid_request")
+		}
 	})
 }
