@@ -60,3 +60,7 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 ### 2026-12-11T06:44:20Z · @jari
 
 (via conductor) Jari 11.12.2026 on the wave round 2 page: it does not work, too many things spin at once and the page stutters. Rebuild the page so only one sample animates at a time.
+
+### 2026-12-11T09:30:48Z · @jari
+
+(via conductor) Jari 11.12.2026 on round F2: still reads yellow-brown; think of an entirely different colour. Next: round F3 without any amber on the page.
