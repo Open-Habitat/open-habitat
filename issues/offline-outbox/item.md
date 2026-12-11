@@ -3,11 +3,12 @@ created: 2026-12-11
 updated: 2026-12-11
 type: feature
 reporter: jari
-status: open
+status: done
 priority: normal
 lane: offline-client
 lane_seq: 1
 preparation: ready
+closed: 2026-12-11
 ---
 
 # Offline outbox: messages written without a connection send themselves when it returns
@@ -21,3 +22,9 @@ Part 1 of `offline-tolerant-client` (investigation and cut in `issues/offline-to
 - Sign-in or identity change wipes the queue; a second tab is safe through the daemon's duplicate answer.
 - Attachments, bash commands, answers to questions and Stop are not queued in this part.
 - `web/AGENTS.md` updated where it says session storage keeps outstanding command markers. Browser specs for offline send, reconnect drain, edit/cancel, two tabs; full web unit suite green. No daemon change unless the investigation's assumption proves wrong (then say why).
+
+## Resolution
+
+### 2026-12-11T12:33:12Z · @issuectl
+
+Built per the done criteria; see result.md.
