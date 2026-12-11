@@ -378,6 +378,22 @@ and `part5-mutation-peer.log`. Not exercised: real systemd start of the use
 socket by the broker, the real native MCP and adapter under the companion
 unit, provider sign-in, the CLI.
 
+## Review
+
+Critical rigor (root broker operation, gateway route, credential deletion,
+approval boundary). Finder gpt-6-astra proposed two candidates, both
+confirmed locally and by the verifier claude-fable-5-2, and both fixed:
+
+- A cutover whose legacy removal failed let reconciliation restart the
+  legacy rclone sync, and Settings showed the connection isolated with no way
+  to finish it. Reconciliation now skips held connections, and Settings
+  counts a move finished only once the legacy connection is gone. Regression
+  test: `TestHalfFinishedHoldNeverSyncsTheLegacyStores`.
+- Closing the sign-in dialog aborted its own cancel request. The cancel now
+  uses its own signal.
+
+No intake was needed.
+
 ## Remaining
 
 1. **Trusted CLI** for the companion routes, with the confirm-code flow of
