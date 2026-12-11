@@ -14,6 +14,7 @@ if grep -R -E 'Synthetic-lab-fixture|Deterministinen testi: daemon' "$web_dir" >
 # one runtime/iron-proxy/artifacts.sha256 pins for this target, with the pinned
 # licence and notice, and the module notice must list exactly its modules.
 iron_inputs=$repo/runtime/iron-proxy
+(cd "$iron_inputs" && sha256sum --strict --quiet -c inputs.sha256) || { echo 'error: runtime/iron-proxy differs from its inputs.sha256' >&2;exit 1; }
 [[ -n $iron_build && -f $iron_build/linux-$goarch/iron-proxy ]] || { echo "error: --iron-build must name a build-iron-runtime.sh output with linux-$goarch/iron-proxy" >&2;exit 1; }
 iron_build=$(cd "$iron_build"&&pwd)
 grep -E "^[0-9a-f]{64}  linux-$goarch/iron-proxy\$" "$iron_inputs/artifacts.sha256" | (cd "$iron_build" && sha256sum --strict --quiet -c -) || { echo "error: --iron-build linux-$goarch/iron-proxy is not the pinned iron-proxy" >&2;exit 1; }

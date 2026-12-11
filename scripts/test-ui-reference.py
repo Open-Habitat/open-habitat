@@ -98,6 +98,8 @@ class ReferenceTest(unittest.TestCase):
             (iron_inputs / "artifacts.sha256").write_text(
                 hashlib.sha256(b"synthetic iron").hexdigest() + "  linux-arm64/iron-proxy\n")
             (root / "scripts/go-binary-notices.py").write_text("print('ok')\n")
+            (iron_inputs / "inputs.sha256").write_text(
+                hashlib.sha256(b"LICENSE").hexdigest() + "  LICENSE\n")
             for name in ("settingsIndex.ts", "settingsRoute.ts"):
                 (root / "web/src/app" / name).write_text("fresh-source-marker")
             stale = root / generator.OUTPUT / "app--settingsIndex.ts.md"
