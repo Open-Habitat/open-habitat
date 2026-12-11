@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -76,11 +77,12 @@ type Options struct {
 	// Starting, when set, runs before a child of b is started, and an error
 	// refuses the start; Reaped then runs once that child has been reaped,
 	// before anything waiting for the reap (a Pause, the next child)
-	// continues, with how it ended (nil when it never started). A holder
-	// uses them to record, durably, that a native process may be rotating
-	// the connection's tokens.
+	// continues, with how it ended (nil when it never started) and whether
+	// the slot had to signal it, because it did not end at the close of its
+	// input. A holder uses them to record, durably, that a native process
+	// may be rotating the connection's tokens.
 	Starting func(b Binding) error
-	Reaped   func(b Binding, exit *os.ProcessState)
+	Reaped   func(b Binding, exit *os.ProcessState, signalled bool)
 	// started, when set, observes every child start (tests).
 	started func(Binding)
 }
@@ -417,6 +419,8 @@ type child struct {
 	lastUse  time.Time
 	quit     chan struct{} // closed once to stop the child
 	quitOnce sync.Once
+	// signalled is set once the slot itself signals the child's group.
+	signalled atomic.Bool
 	exited   chan struct{} // the reader saw EOF
 	reaped   chan struct{} // Wait returned and the group is gone
 	stopping bool
@@ -614,7 +618,7 @@ func (s *Server) startChild(b Binding) {
 	}
 	if cmd.Start() != nil {
 		if s.opt.Reaped != nil {
-			s.opt.Reaped(b, nil)
+			s.opt.Reaped(b, nil, false)
 		}
 		s.log.Warn("microsoft_mcp", "outcome", "start_failed")
 		s.failKey(b.Key, errStart)
@@ -849,7 +853,7 @@ func (s *Server) read(ch *child, out io.Reader) {
 		_ = ch.cmd.Wait()
 		_ = syscall.Kill(-ch.cmd.Process.Pid, syscall.SIGKILL)
 		if s.opt.Reaped != nil {
-			s.opt.Reaped(ch.binding, ch.cmd.ProcessState)
+			s.opt.Reaped(ch.binding, ch.cmd.ProcessState, ch.signalled.Load())
 		}
 		close(ch.reaped)
 		s.signal()
@@ -946,6 +950,7 @@ func (s *Server) terminate(ch *child) {
 					return
 				case <-time.After(s.opt.Stop):
 				}
+				ch.signalled.Store(true)
 				_ = syscall.Kill(-ch.cmd.Process.Pid, sig)
 			}
 		}()

@@ -2457,8 +2457,9 @@ revokes it. The native server rotates its tokens itself, so the companion
 records each native process in a synced `.rotation-unsynced` file in the
 connection's directory and removes it once the process exits cleanly and its
 files are synced. A connection whose marker is from an earlier boot (the host
-went down while it was in use), or whose native process crashed or had to be
-killed, is not used again: Settings shows it as
+went down while it was in use), whose native process crashed or had to be
+killed, or whose companion died without stopping is not used again (a
+`systemctl stop` of the companion is an ordinary stop): Settings shows it as
 needing a fresh sign-in, which only the person can do. Do not delete the
 marker to bring a connection back; the token on disk may already be
 superseded. A moved connection's file fetches (`download-bytes-to-file`) are

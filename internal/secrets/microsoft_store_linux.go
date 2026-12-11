@@ -39,20 +39,25 @@ import (
 // removal directories are swept at start.
 //
 // The native server refreshes its tokens itself and rewrites its cache
-// (temporary file and rename, without a sync), so what is on disk after a
-// host crash may be an older refresh token than Microsoft last issued.
-// Before a native process of a connection starts, the holder writes the
-// rotation marker, holding the boot's identity, and syncs it; once the
-// process exits cleanly, the connection's files are synced and the marker
-// goes; one that crashed or had to be killed may have lost a rotated token
-// before its cache write, so it leaves the marker uncertain instead.
-// A marker of an earlier boot therefore means a native process may have
-// rotated the connection's tokens and the host went down before that was
-// on disk: the connection is not used again (the resolver refuses it and
-// status says "signin_required") until a fresh sign-in replaces it. A
-// marker of this boot is a companion that stopped without the host: the
-// page cache still holds what the native process wrote, so the start
-// syncs it and clears the marker.
+// (temporary file and rename, without a sync), so a process that dies
+// between Microsoft's answer and that write, or a host that goes down
+// before it reaches disk, can leave an older refresh token than Microsoft
+// last issued. Before a native process of a connection starts, the holder
+// writes the rotation marker, holding the boot's identity, and syncs it.
+// When the process is reaped:
+//
+//   - a clean exit (the pinned server exits 0 at the end of its input)
+//     saved what it rotated: the files are synced and the marker goes;
+//   - a SIGTERM the slot did not send is systemd stopping the companion's
+//     whole service, which the companion outlives long enough to reap: the
+//     marker becomes "<boot> stopped", settled at the next start;
+//   - anything else (a crash, a kill, the slot's own signals) makes it
+//     "uncertain".
+//
+// A marker that is uncertain, of an earlier boot, unreadable, or still the
+// bare boot identity when the companion starts (it died without reaping)
+// makes the connection unusable: the resolver and the slot refuse it and
+// status says "signin_required" until a fresh sign-in replaces it.
 
 const (
 	microsoftStoreDir   = "microsoft"
@@ -189,9 +194,12 @@ var bootID = func() string {
 // Rotation states of a connection.
 const (
 	rotationSettled   = iota // nothing unsynced
-	rotationThisBoot         // a native process ran in this boot
-	rotationUncertain        // since then the host went down, or unknown
+	rotationRunning          // a native process of this boot was not yet reaped
+	rotationStopped          // this boot's process ended with the service's stop
+	rotationUncertain        // a fresh sign-in is needed
 )
+
+const rotationStopSuffix = " stopped"
 
 // rotation reads the connection's marker.
 func (s *microsoftStore) rotation(name string) int {
@@ -202,18 +210,27 @@ func (s *microsoftStore) rotation(name string) int {
 	case err != nil:
 		return rotationUncertain
 	}
-	if id := bootID(); id != "" && string(b) == id {
-		return rotationThisBoot
+	switch id := bootID(); {
+	case id == "":
+	case string(b) == id:
+		return rotationRunning
+	case string(b) == id+rotationStopSuffix:
+		return rotationStopped
 	}
 	return rotationUncertain
 }
 
-// settle syncs and clears the markers this boot left: the companion
-// stopped, the host did not, so the native files are what was written.
+// settle runs at the companion's start: a process that ended with the
+// service's stop left its files as written, so they are synced and the
+// marker goes; one never reaped died with a companion that did not stop
+// cleanly, possibly mid-rotation, so its connection becomes uncertain.
 func (s *microsoftStore) settle() {
 	for _, name := range s.names() {
-		if s.rotation(name) == rotationThisBoot {
+		switch s.rotation(name) {
+		case rotationStopped:
 			s.clearRotation(s.dir(name))
+		case rotationRunning:
+			_ = writeRotation(s.dir(name), rotationUnknown)
 		}
 	}
 }
@@ -240,7 +257,9 @@ func (s *microsoftStore) starting(b msmcp.Binding) error {
 	if _, _, ok := splitMicrosoftName(b.Account); !ok || b.Dir != s.dir(b.Account) {
 		return nil
 	}
-	if s.rotation(b.Account) == rotationUncertain {
+	// A bare marker here is a process whose end was never classified
+	// (its uncertain marker could not be written): it counts as uncertain.
+	if r := s.rotation(b.Account); r == rotationUncertain || r == rotationRunning {
 		return ErrRefused
 	}
 	id := bootID()
@@ -275,26 +294,23 @@ func writeRotation(dir, content string) error {
 	return syncDir(dir)
 }
 
-// reaped is the slot's Reaped. A native process that exited cleanly (the
-// pinned server exits 0 at the end of its input) saved what it rotated, so
-// its files are made durable and the marker goes. One that crashed, or
-// that the slot had to kill, may have lost a rotated token between
-// Microsoft's answer and its cache write, so its connection becomes
-// uncertain. A SIGTERM alone is left as this boot's marker: systemd sends
-// it to every process of the companion when the service stops, which
-// cannot be told from the slot's own escalation here, and the next start
-// settles it as a companion that stopped.
-func (s *microsoftStore) reaped(b msmcp.Binding, exit *os.ProcessState) {
+// reaped is the slot's Reaped; the package comment says what each end
+// means. A marker that cannot be rewritten stays bare, which the next start
+// and the next settle both treat as uncertain.
+func (s *microsoftStore) reaped(b msmcp.Binding, exit *os.ProcessState, signalled bool) {
 	if _, _, ok := splitMicrosoftName(b.Account); !ok || b.Dir != s.dir(b.Account) {
 		return
 	}
-	if s.rotation(b.Account) != rotationThisBoot {
+	if s.rotation(b.Account) != rotationRunning {
 		return
 	}
 	switch {
 	case exit == nil || exit.Success():
 		s.clearRotation(b.Dir)
-	case exitSignal(exit) == syscall.SIGTERM:
+	case !signalled && exitSignal(exit) == syscall.SIGTERM:
+		if id := bootID(); id != "" {
+			_ = writeRotation(b.Dir, id+rotationStopSuffix)
+		}
 	default:
 		_ = writeRotation(b.Dir, rotationUnknown)
 	}

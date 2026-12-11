@@ -520,101 +520,126 @@ func TestOperatorToolMustBeRoots(t *testing.T) {
 }
 
 // A native process may rotate the connection's tokens while it runs, so a
-// marker is on disk before it starts and goes only after it is reaped and
-// its files are synced. A marker left by an earlier boot makes the
-// connection unusable ("signin_required") until a fresh sign-in replaces
-// it; one left by this boot (the companion stopped, the host did not) is
-// settled at the next start.
+// marker is on disk before it starts and goes only after a clean exit with
+// its files synced. systemd's SIGTERM at a service stop is settled at the
+// next start; a marker never reaped (the companion died), or one left by an
+// earlier boot (the host went down), makes the connection unusable
+// ("signin_required") until a fresh sign-in replaces it.
 func TestMicrosoftUncertainRotationNeedsFreshSignIn(t *testing.T) {
 	h := newSigninHarness(t)
 	boot := "11111111-2222-4333-8444-555555555555"
 	old := bootID
 	bootID = func() string { return boot }
 	t.Cleanup(func() { bootID = old })
-	h.m.BeginSignIn(context.Background(), msSessionA, synthName, "full")
-	if v := h.wait(t, msSessionA); v.State != SignInDone {
-		t.Fatalf("sign-in %+v", v)
-	}
 	store := h.m.store
 	marker := filepath.Join(h.state, "microsoft", synthName, microsoftRotation)
-	b, err := store.resolver()(synthName)
-	if err != nil {
-		t.Fatal(err)
+	signIn := func() msmcp.Binding {
+		t.Helper()
+		h.entra.mu.Lock()
+		h.entra.polls = 0
+		h.entra.mu.Unlock()
+		h.m.BeginSignIn(context.Background(), msSessionA, synthName, "full")
+		if v := h.wait(t, msSessionA); v.State != SignInDone {
+			t.Fatalf("sign-in %+v", v)
+		}
+		if conns, _ := h.m.View(msSessionA); len(conns) != 1 || conns[0].State != ConnectionReady {
+			t.Fatalf("after a sign-in %+v", conns)
+		}
+		b, err := store.resolver()(synthName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
 	}
+	uncertain := func(why string, b msmcp.Binding) {
+		t.Helper()
+		if store.rotation(synthName) != rotationUncertain {
+			t.Fatalf("%s: rotation certain", why)
+		}
+		if _, err := store.resolver()(synthName); err == nil {
+			t.Fatalf("%s: resolved", why)
+		}
+		if store.starting(b) == nil {
+			t.Fatalf("%s: started", why)
+		}
+		if conns, _ := h.m.View(msSessionA); len(conns) != 1 || conns[0].State != ConnectionSignInRequired {
+			t.Fatalf("%s: connections %+v", why, conns)
+		}
+		if _, err := newMicrosoftStore(h.state); err != nil || store.rotation(synthName) != rotationUncertain {
+			t.Fatalf("%s: settled at start", why)
+		}
+	}
+	b := signIn()
+
+	// A clean exit clears the marker.
 	if err := store.starting(b); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := os.ReadFile(marker); err != nil || string(got) != boot {
 		t.Fatalf("marker %q %v", got, err)
 	}
-	if conns, _ := h.m.View(msSessionA); conns[0].State != ConnectionReady {
-		t.Fatalf("running connection %+v", conns)
+	if _, err := store.resolver()(synthName); err != nil {
+		t.Fatal("a running connection did not resolve")
 	}
-	store.reaped(b, exited(t, "exit 0"))
+	store.reaped(b, exited(t, "exit 0"), false)
 	if _, err := os.Lstat(marker); err == nil {
 		t.Fatal("marker stayed after a clean exit")
 	}
-	// systemd's SIGTERM at a service stop leaves this boot's marker for
-	// the next start to settle.
-	store.starting(b)
-	store.reaped(b, exited(t, "kill -TERM $$"))
-	if store.rotation(synthName) != rotationThisBoot {
-		t.Fatal("a SIGTERM was not left for the next start")
-	}
-	store.reaped(b, nil)
 
-	// The companion stops while a native process runs; the host does not.
+	// systemd's SIGTERM at a service stop is settled at the next start.
 	store.starting(b)
+	store.reaped(b, exited(t, "kill -TERM $$"), false)
+	if store.rotation(synthName) != rotationStopped {
+		t.Fatal("a service stop was not recorded as one")
+	}
+	if err := store.starting(b); err != nil {
+		t.Fatal("a stopped connection did not start again")
+	}
+	store.reaped(b, exited(t, "kill -TERM $$"), false)
 	if _, err := newMicrosoftStore(h.state); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Lstat(marker); err == nil {
-		t.Fatal("this boot's marker was not settled at start")
+		t.Fatal("a service stop's marker was not settled at start")
 	}
 
-	// The host goes down while a native process runs.
+	// The slot's own SIGTERM is not a service stop.
 	store.starting(b)
-	boot = "99999999-2222-4333-8444-555555555555"
+	store.reaped(b, exited(t, "kill -TERM $$"), true)
+	uncertain("slot's SIGTERM", b)
+
+	// The companion dies without reaping its child.
+	b = signIn()
+	store.starting(b)
 	if _, err := newMicrosoftStore(h.state); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Lstat(marker); err != nil {
-		t.Fatal("an earlier boot's marker was cleared")
-	}
-	if _, err := store.resolver()(synthName); err == nil {
-		t.Fatal("resolved a connection whose rotation is uncertain")
-	}
-	if store.starting(b) == nil {
-		t.Fatal("started a connection whose rotation is uncertain")
-	}
-	if conns, _ := h.m.View(msSessionA); len(conns) != 1 || conns[0].State != ConnectionSignInRequired {
-		t.Fatalf("connections %+v", conns)
-	}
-	// An unreadable marker is uncertain too.
-	os.Chmod(marker, 0644)
-	if store.rotation(synthName) != rotationUncertain {
-		t.Fatal("a marker the companion would not write read as settled")
+	uncertain("companion died", b)
+
+	// The host goes down while a native process runs, or after a stop.
+	for _, end := range []string{"", "kill -TERM $$"} {
+		b = signIn()
+		store.starting(b)
+		if end != "" {
+			store.reaped(b, exited(t, end), false)
+		}
+		boot = "99999999-2222-4333-8444-555555555555"
+		uncertain("host down "+end, b)
+		boot = "11111111-2222-4333-8444-555555555555"
 	}
 
-	// A fresh sign-in replaces the connection, marker and all.
-	h.entra.mu.Lock()
-	h.entra.polls = 0
-	h.entra.mu.Unlock()
-	h.m.BeginSignIn(context.Background(), msSessionA, synthName, "full")
-	if v := h.wait(t, msSessionA); v.State != SignInDone {
-		t.Fatalf("fresh sign-in %+v", v)
-	}
-	if conns, _ := h.m.View(msSessionA); conns[0].State != ConnectionReady {
-		t.Fatalf("after a fresh sign-in %+v", conns)
-	}
-	b2, err := store.resolver()(synthName)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// An unreadable marker is uncertain too.
+	b = signIn()
+	store.starting(b)
+	store.reaped(b, exited(t, "exit 0"), false)
+	writeRotation(store.dir(synthName), boot)
+	os.Chmod(marker, 0644)
+	uncertain("unreadable", b)
 
 	// Without the boot's identity nothing starts.
+	b = signIn()
 	boot = ""
-	if store.starting(b2) == nil {
+	if store.starting(b) == nil {
 		t.Fatal("started without a durable marker")
 	}
 	// A binding that is not a stored connection's is not marked.
@@ -654,7 +679,7 @@ func TestMicrosoftAbnormalExitMakesRotationUncertain(t *testing.T) {
 		if err := store.starting(b); err != nil {
 			t.Fatal(err)
 		}
-		store.reaped(b, exited(t, script))
+		store.reaped(b, exited(t, script), false)
 		if store.rotation(synthName) != rotationUncertain {
 			t.Fatalf("%s left the rotation certain", script)
 		}
@@ -688,7 +713,7 @@ func TestMicrosoftAbnormalExitMakesRotationUncertain(t *testing.T) {
 	}()
 	for range 50 {
 		store.starting(b)
-		store.reaped(b, nil)
+		store.reaped(b, nil, false)
 	}
 	close(stop)
 	<-finished

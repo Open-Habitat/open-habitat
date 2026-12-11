@@ -1061,7 +1061,7 @@ func TestStartingAndReapedBracketTheChild(t *testing.T) {
 			}
 			return nil
 		},
-		Reaped: func(b Binding, exit *os.ProcessState) {
+		Reaped: func(b Binding, exit *os.ProcessState, _ bool) {
 			mu.Lock()
 			defer mu.Unlock()
 			events = append(events, fmt.Sprintf("reaped %s %v", b.Account, exit))
