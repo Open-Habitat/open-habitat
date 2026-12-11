@@ -515,11 +515,11 @@ agenteille* → *Microsoft suojatussa säilössä*, and nothing runs before that
 Use `--output=jsonl` and give the person the `confirm` code; for a move, then
 the Microsoft `user_code` and `verification_uri`, signed in with the
 connection's own account. NAME is `address~tenant_id` from `integration list`.
-A denial, a mismatch or an expired code ran nothing; any other failure may
-have, so read `status` before trying again. A move removes the old sign-in,
-its caches and folder sync from the home; open conversations reach the moved
-connection once restarted, and file-path tools are not available on it.
-Disconnecting does not revoke the grant at Microsoft.
+A denial or a mismatch ran nothing; any other failure, a request that is gone
+included, may have, so read `status` before trying again. A move removes the
+old sign-in, its caches and folder sync from the home; open conversations
+reach the moved connection once restarted, and file-path tools are not
+available on it. Disconnecting does not revoke the grant at Microsoft.
 
 ## Account keys: SSH, age and SOPS
 

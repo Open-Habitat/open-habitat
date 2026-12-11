@@ -166,7 +166,7 @@ func TestMicrosoftProtectedTextAndRefusals(t *testing.T) {
 		{map[string]any{"schema_version": 1, "state": "denied", "operation": "status"}, "denied"},
 		{map[string]any{"schema_version": 1, "state": "failed", "operation": "status", "reason": "mismatch"}, "mismatch"},
 		{map[string]any{"schema_version": 1, "state": "failed", "operation": "status", "reason": "provider said <script>"}, "failed"},
-		{nil, "not_confirmed"},
+		{nil, "transaction_unknown"},
 	} {
 		_, origin := withFakeSite(t, tc.state)
 		code, out, errText := runMS("status", "--origin", origin, "--output=jsonl")

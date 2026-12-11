@@ -206,6 +206,18 @@ func (c *microsoftCLI) sweepLocked(now time.Time) {
 	}
 }
 
+// endSession fails every transaction session claimed, ending a sign-in one
+// began; the gateway calls it however the session ends.
+func (c *microsoftCLI) endSession(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, t := range c.txs {
+		if t.claimID == id {
+			c.finishLocked(t, txFailed, "session_ended")
+		}
+	}
+}
+
 // endSignIn cancels the companion sign-in a transaction began, on its own
 // deadline. The companion leaves another binding's attempt alone.
 func (c *microsoftCLI) endSignIn(t *cliTx) {
@@ -401,6 +413,10 @@ func (c *microsoftCLI) run(w http.ResponseWriter, r *http.Request) {
 	}
 	if t.state != txRunning || t.busy {
 		out := c.viewLocked(t, now)
+		if t.state == txRunning && !c.a.sessionAlive(t.claimKey, t.claimID, t.identity) {
+			// A cached Microsoft code is not shown past the session.
+			delete(out, "sign_in")
+		}
 		c.mu.Unlock()
 		writeJSON(w, out)
 		return
@@ -415,16 +431,23 @@ func (c *microsoftCLI) run(w http.ResponseWriter, r *http.Request) {
 	}
 	c.mu.Lock()
 	t.busy = false
+	if t.state == txRunning && !c.a.now().Before(t.expires) {
+		c.finishLocked(t, txFailed, "expired")
+	}
 	out := c.viewLocked(t, c.a.now())
 	c.mu.Unlock()
 	writeJSON(w, out)
 }
 
-// authorize is the broker's word that the person is still admitted with the
-// binding the confirming session was issued for, and that session is still
-// alive. Its reply's counters let a caller detect a rebinding during a call.
+// authorize says the transaction still runs, the broker's word that the
+// person is still admitted with the binding the confirming session was
+// issued for, and that session is still alive. Its reply's counters let a caller detect a rebinding during a call.
 func (c *microsoftCLI) authorize(ctx context.Context, t *cliTx) (BrokerReply, bool) {
-	if c.a.broker == nil {
+	// A cancel, the session's end or expiry fences every later step.
+	c.mu.Lock()
+	running := t.state == txRunning && c.a.now().Before(t.expires)
+	c.mu.Unlock()
+	if !running || c.a.broker == nil {
 		return BrokerReply{}, false
 	}
 	reply, err := c.a.broker.Exchange(ctx, BrokerRequest{Operation: "authorize", ID: t.identity.Subject})
@@ -461,7 +484,9 @@ func (c *microsoftCLI) advance(parent context.Context, t *cliTx) {
 	if before.Epoch != after.Epoch || before.Generation != after.Generation {
 		return
 	}
-	held := slices.ContainsFunc(reply.Connections, func(v secrets.MicrosoftConnectionView) bool { return v.Name == t.conn })
+	// Held at the confirmed level: an earlier connection of the same name at
+	// another level is not what the person confirmed.
+	held := slices.ContainsFunc(reply.Connections, func(v secrets.MicrosoftConnectionView) bool { return v.Name == t.conn && v.Level == t.level })
 	s := reply.SignIn
 	switch {
 	case s != nil && s.Connection == t.conn && s.State == secrets.SignInWaiting && s.ExpiresAt != nil:
@@ -477,7 +502,7 @@ func (c *microsoftCLI) advance(parent context.Context, t *cliTx) {
 	case s != nil && s.Connection == t.conn && s.State == secrets.SignInFailed:
 		c.fail(t, signInReason(s.Reason))
 		return
-	case s != nil && s.Connection == t.conn && s.State == secrets.SignInDone, s == nil && held:
+	case held && (s == nil || s.Connection == t.conn && s.State == secrets.SignInDone):
 	default:
 		// The attempt is gone (cancelled elsewhere, the companion restarted)
 		// and the connection is not held.
@@ -485,6 +510,10 @@ func (c *microsoftCLI) advance(parent context.Context, t *cliTx) {
 		return
 	}
 	// The cutover's root step, as Settings' activate does it.
+	if _, ok := c.authorize(ctx, t); !ok {
+		c.fail(t, "session_ended")
+		return
+	}
 	started, err := c.a.broker.Exchange(ctx, BrokerRequest{Operation: "companion_use", ID: m.Subject})
 	if sm, valid := brokerIdentity(m.Subject, started); err != nil || !valid || sm != m {
 		c.a.log.Warn("microsoft_cli", "outcome", "failed", "reason", "use_unavailable", "operation", t.op, "user", m.Username)
@@ -512,6 +541,9 @@ func (c *microsoftCLI) advance(parent context.Context, t *cliTx) {
 
 func (c *microsoftCLI) fail(t *cliTx, reason string) {
 	c.mu.Lock()
+	if t.state == txRunning && !c.a.now().Before(t.expires) {
+		reason = "expired"
+	}
 	c.finishLocked(t, txFailed, reason)
 	c.mu.Unlock()
 	c.a.log.Warn("microsoft_cli", "outcome", "failed", "reason", reason, "operation", t.op, "user", t.identity.Username)
@@ -641,6 +673,12 @@ func (c *microsoftCLI) decide(w http.ResponseWriter, r *http.Request, s session,
 	t.state, t.busy = txRunning, true
 	if t.op == "move" {
 		t.expires = now.Add(cliTxRunning)
+		// Expiry ends the sign-in even if the CLI never reads again.
+		time.AfterFunc(cliTxRunning+time.Second, func() {
+			c.mu.Lock()
+			c.sweepLocked(c.a.now())
+			c.mu.Unlock()
+		})
 	}
 	c.mu.Unlock()
 	reason := c.execute(r.Context(), t)
@@ -696,6 +734,14 @@ func (c *microsoftCLI) execute(parent context.Context, t *cliTx) string {
 		}
 	}
 	reply, err := c.call(ctx, m.Username, m.UID, call)
+	if t.op == "move" {
+		// Whatever happened meanwhile (a cancel may have ended an attempt
+		// that did not exist yet), a sign-in may exist now and is ended
+		// with the transaction.
+		c.mu.Lock()
+		t.started = true
+		c.mu.Unlock()
+	}
 	if errors.Is(err, secrets.ErrMicrosoftRefused) {
 		return "refused"
 	}

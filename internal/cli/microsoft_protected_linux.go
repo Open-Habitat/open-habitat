@@ -341,7 +341,10 @@ func runMicrosoftProtected(ctx context.Context, client *http.Client, origin stri
 			if confirmed {
 				return nil, system("transaction_expired", "the confirmed operation's time ran out; read status before retrying")
 			}
-			return nil, &cliError{code: "not_confirmed", message: "the code was not confirmed in time; nothing ran", exit: 1}
+			// An operation confirmed and finished while no read got
+			// through, or a site restart, looks the same as an expired
+			// code, so this is not proof that nothing ran.
+			return nil, &cliError{code: "transaction_unknown", message: "the request is gone: its code expired unconfirmed, or it ran while this command could not read it; read status before retrying", exit: 1}
 		}
 		if err != nil || status != 200 || view["schema_version"] != float64(1) || view["operation"] != o.op {
 			// A lost read changes nothing; the next read asks again.

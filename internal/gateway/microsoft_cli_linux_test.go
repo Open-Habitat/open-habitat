@@ -418,7 +418,7 @@ func TestMicrosoftCLIMove(t *testing.T) {
 	if out["state"] != "done" || len(kept) != 1 || out["sign_in"] != nil {
 		t.Fatal("done", out)
 	}
-	if strings.Join(x.ops, ",") != "authorize,authorize,companion_use,authorize" || strings.Join(x.holds, ",") != "hold" {
+	if strings.Join(x.ops, ",") != "authorize,authorize,authorize,companion_use,authorize" || strings.Join(x.holds, ",") != "hold" {
 		t.Fatal("cutover order", x.ops, x.holds)
 	}
 	// Every companion call of the move was under the transaction's own
@@ -502,5 +502,126 @@ func TestMicrosoftCLIRunRefusals(t *testing.T) {
 		if st, _ := x.post(microsoftCLIRunPath, tc.body, nil, tc.origin); st == 200 {
 			t.Error("accepted", tc.body, tc.origin)
 		}
+	}
+}
+
+// gate blocks the companion's answer to op until released.
+func gate(x *cliHarness, op string) (entered chan struct{}, release chan struct{}) {
+	entered, release = make(chan struct{}), make(chan struct{})
+	inner := x.reply
+	var once sync.Once
+	x.reply = func(c secrets.MicrosoftCall) (secrets.MicrosoftControlReply, error) {
+		if c.Operation == op {
+			once.Do(func() {
+				close(entered)
+				<-release
+			})
+		}
+		return inner(c)
+	}
+	return entered, release
+}
+
+func waitSessionEnd(t *testing.T, x *cliHarness, session string, after int) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		seen := x.sessionsSeen()
+		for i := after; i < len(seen); i++ {
+			if seen[i] == "session-end:"+session {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("sign-in not ended", seen)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestMicrosoftCLICancelFencesABlockedStep(t *testing.T) {
+	x := newCLIHarness(t)
+	done := true
+	movingCompanion(x, &done)
+	s := x.session()
+	// The sign-in is already done; the poll blocks reading it.
+	done = false
+	tx := confirmMove(x, s)
+	done = true
+	entered, release := gate(x, "status")
+	polled := make(chan map[string]any)
+	go func() { _, out := x.poll(tx); polled <- out }()
+	<-entered
+	_, out := x.post(microsoftCLIRunPath, `{"transaction":"`+tx+`","action":"cancel"}`, nil, "")
+	if out["reason"] != "cancelled" {
+		t.Fatal("cancel", out)
+	}
+	close(release)
+	if out := <-polled; out["state"] != "failed" || out["reason"] != "cancelled" {
+		t.Fatal("blocked poll", out)
+	}
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if len(x.holds) != 0 || strings.Contains(strings.Join(x.ops, ","), "companion_use") {
+		t.Fatal("a cancelled move cut over", x.ops, x.holds)
+	}
+}
+
+func TestMicrosoftCLICancelDuringSignInStartEndsIt(t *testing.T) {
+	x := newCLIHarness(t)
+	done := false
+	movingCompanion(x, &done)
+	s := x.session()
+	entered, release := gate(x, "signin")
+	tx, code := x.begin(`{"operation":"move","connection":"` + companionConn + `","level":"read"}`)
+	x.settings(s, `{"action":"claim","code":"`+code+`"}`)
+	confirmed := make(chan struct{})
+	go func() {
+		x.settings(s, `{"action":"confirm","code":"`+code+`","operation":"move","connection":"`+companionConn+`","level":"read"}`)
+		close(confirmed)
+	}()
+	<-entered
+	x.post(microsoftCLIRunPath, `{"transaction":"`+tx+`","action":"cancel"}`, nil, "")
+	before := len(x.sessionsSeen())
+	close(release)
+	<-confirmed
+	// The attempt created after the cancel is ended too.
+	waitSessionEnd(t, x, x.callList()[0].Session, before)
+}
+
+func TestMicrosoftCLILogoutEndsTheSignInWithoutAnotherRead(t *testing.T) {
+	x := newCLIHarness(t)
+	x.a.endMessaging = func(s session) { x.c.endSession(s.id) }
+	done := false
+	movingCompanion(x, &done)
+	s := x.session()
+	tx := confirmMove(x, s)
+	x.a.mu.Lock()
+	_ = x.a.changedSessions(func(next map[string]session) { clear(next) })
+	x.a.mu.Unlock()
+	waitSessionEnd(t, x, x.callList()[0].Session, 0)
+	if _, out := x.poll(tx); out["reason"] != "session_ended" || out["sign_in"] != nil {
+		t.Fatal(out)
+	}
+}
+
+func TestMicrosoftCLIMoveNeedsTheConfirmedLevel(t *testing.T) {
+	x := newCLIHarness(t)
+	// The companion holds the connection at full, and the move's sign-in
+	// is gone (the companion restarted).
+	x.reply = func(c secrets.MicrosoftCall) (secrets.MicrosoftControlReply, error) {
+		r := secrets.MicrosoftControlReply{Version: 1, Connections: []secrets.MicrosoftConnectionView{{Name: companionConn, Level: "full", State: "ready"}}}
+		if c.Operation == "signin" {
+			e := x.now.Add(time.Minute)
+			r.SignIn = &secrets.MicrosoftSignInView{State: secrets.SignInWaiting, Connection: companionConn, Level: "read", UserCode: "ABCD-EFGH", URI: "https://microsoft.com/devicelogin", ExpiresAt: &e}
+		}
+		return r, nil
+	}
+	tx := confirmMove(x, x.session())
+	if _, out := x.poll(tx); out["state"] != "failed" {
+		t.Fatal("cut over at another level", out)
+	}
+	if len(x.holds) != 0 {
+		t.Fatal(x.holds)
 	}
 }

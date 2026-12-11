@@ -22,8 +22,12 @@ func registerSecretsStatus(mux *http.ServeMux, a *Auth) {
 		microsoft = a.microsoftFixture
 	}
 	mux.HandleFunc(microsoftCompanionPrefix, a.microsoftCompanion(microsoft))
-	registerMicrosoftCLI(mux, newMicrosoftCLI(a, microsoft, nil))
+	cli := newMicrosoftCLI(a, microsoft, nil)
+	registerMicrosoftCLI(mux, cli)
 	a.endMessaging = func(s session) {
+		// A CLI operation the session confirmed ends with it, and so does
+		// the sign-in of a move it began.
+		cli.endSession(s.id)
 		// A Microsoft sign-in the session began ends with it too, first and
 		// on its own deadline, so a slow messaging reply cannot hold it off.
 		mctx, mcancel := context.WithTimeout(context.Background(), 5*time.Second)

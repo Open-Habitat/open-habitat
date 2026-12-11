@@ -18,7 +18,12 @@ type Page =
   | { page: "confirm"; code: string; claim: CliClaim }
   | { page: "result"; text: string; ok: boolean };
 
-const address = (name: string) => name.slice(0, name.lastIndexOf("~"));
+// The whole connection: an address can be connected in several
+// organisations, and the person confirms exactly one of them.
+const address = (name: string) => {
+  const i = name.lastIndexOf("~");
+  return `${name.slice(0, i)} (${name.slice(i + 1)})`;
+};
 
 /** Confirms one command-line request: the person types the code the CLI
  * printed, sees the one operation it asks for and confirms or denies it.
