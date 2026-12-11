@@ -139,6 +139,46 @@ main:has(.ah-landing) > .ah-mobile-toolbar {
   align-items: center;
   gap: 6px;
 }
+/* The person's own unsent writing, shown while the page is offline. */
+.ah-landing-work {
+  width: min(100%, 340px);
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ah-line);
+  text-align: left;
+}
+.ah-landing-work h3 {
+  margin: 0 0 4px;
+  font-size: var(--ah-size-ui);
+  font-weight: 600;
+}
+.ah-landing-work .ah-landing-work-note {
+  margin: 0 0 8px;
+  color: var(--ah-ink-2);
+}
+.ah-landing-work ul {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ah-landing-work li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+.ah-landing-work .ah-landing-work-text {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--ah-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 8lh;
+  overflow: hidden;
+}
 /* After a shown landing the frame and the home page arrive with a short fade;
    opacity only, so the phone drawer stays shut. */
 .ah-landing-enter .ah-shell-body {

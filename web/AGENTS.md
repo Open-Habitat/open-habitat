@@ -36,6 +36,29 @@ place only while the same daemon incarnation is answering and the connection
 looks fine; after anything else the receipt and history decide (the
 unknown-outcome path), never a blind second request.
 
+The installable shell (`worker/shell-worker.js`, built into `/sw.js` by
+`scripts/shell-worker.mjs`, with `public/manifest.webmanifest`) exists so that
+a page can be opened and reloaded without a connection, and for nothing else.
+The worker answers only a navigation to a shell route (network first; the
+precached shell only when the network fails, stalls for 4 s or the gateway
+answers 502 to 504), a content-hashed file under `/assets/` (cache first) and
+the two unhashed bootstrap scripts. It never calls `respondWith` for `/api`,
+`/auth`, the event stream, a write, a range, another origin (the view and
+editor origins) or the `bundleRelease` poll, which is an ordinary fetch and
+must keep seeing what the host really serves, so that a cached shell never
+hides a newer bundle from the existing banner. It stores only files that are
+the same bytes for every person and refuses an install whose files are
+redirected, not plain 200s, or are pages instead of build files (a captive
+portal). A new build's worker replaces the old one at once and deletes its
+caches. Nothing person-specific is cached; what a page opened offline shows of
+a person (their waiting messages and draft, `OfflineWork.tsx`) comes from
+local storage under the identity last seen on the device (`lastSeen.ts`), is
+shown only on the failed landing, and is never taken as proof: the page asks
+the host who is signed in as soon as it can, and sign-out, a 401, a session
+change or another identity replacing it wipes that record and the previous
+person's outbox. The precache list is read from the built `index.html`, not
+kept by hand, so a file the shell loads cannot be missing from it.
+
 The UI is in Finnish and English (below) and desktop-first.
 `design-system/AGENTS.md` holds the visual decisions and the token source, and
 `design-system/design.md` the agreed design of each view. `src/components/`

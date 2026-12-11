@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useText } from "../i18n";
 import { landingText } from "../text/landing";
 import { ControlButton } from "./ControlElements";
@@ -48,6 +48,7 @@ export function Landing({
   failure = "network",
   retry,
   onSignIn,
+  children,
 }: {
   state: "connecting" | "failed";
   name?: string;
@@ -64,6 +65,8 @@ export function Landing({
     attempting?: boolean;
   };
   onSignIn?: () => void;
+  /** Shown under a failure's actions (the person's own unsent writing). */
+  children?: ReactNode;
 }) {
   const failed = state === "failed";
   const t = useText(landingText);
@@ -156,6 +159,7 @@ export function Landing({
                   {t.retry}
                 </ControlButton>
               ) : null}
+              {children}
             </div>
           </>
         ) : (

@@ -18,11 +18,13 @@ import {
 import { LinkPage, takeLinkToken } from "./app/LinkPage";
 import { SetupEntry, takeSetupSecret } from "./app/LocalSignIn";
 import { OfferOpenPage } from "./app/OfferOpenPage";
+import { registerShellWorker } from "./app/shellWorker";
 import { store } from "./app/store";
 import { atViewEntry, ViewOpenPage } from "./app/ViewOpenPage";
 import { loadSiteLanguage } from "./i18n/siteLanguage";
 
 void loadSiteLanguage();
+registerShellWorker();
 // A conversation link's message leaves the address bar before anything else
 // runs (app/conversationLink.ts).
 takeConversationLink();

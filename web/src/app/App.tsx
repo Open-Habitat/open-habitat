@@ -160,6 +160,7 @@ import {
 import { SiteLoginCard } from "./LocalSignIn";
 import { useLanding } from "./landing";
 import { type LandingFailure, useLandingRetry } from "./landingRetry";
+import { forgetIdentity, lastSeenIdentity, rememberIdentity } from "./lastSeen";
 import {
   LoadDiagnostic,
   type LoadRead,
@@ -177,6 +178,7 @@ import {
 import { NewConversationModelDialog } from "./NewConversationModelDialog";
 import { NewWorkspacePage } from "./NewWorkspacePage";
 import { NameNotSaved, nameRefusal } from "./namingRefusal";
+import { OfflineWork } from "./OfflineWork";
 import { clearOutboxes } from "./outbox";
 import type { Creation } from "./PendingConversation";
 import { type Choice, loadPiModels, PiModelSelector } from "./PiModelSelector";
@@ -551,6 +553,11 @@ export function App() {
   const [signInProvider, setSignInProvider] = useState<"github" | "local">();
   const [profileSkipped, setProfileSkipped] = useState(false);
   const identity = hostSnapshot?.identity.web_identity_id;
+  // Whom a page opened without a connection may show the unsent writing of.
+  useEffect(() => {
+    if (identity && (phase === "authenticated" || phase === "stale"))
+      rememberIdentity(identity);
+  }, [identity, phase]);
   const readArchiveHelpers = useArchiveHelperRead(csrf);
   const archiveInFlight = useRef(new Set<string>());
   const [helperRestores, setHelperRestores] = useState<{
@@ -653,6 +660,7 @@ export function App() {
     // The unsent messages are the person's, kept in local storage so that a
     // closed tab does not lose them; the next person never sees them.
     clearOutboxes(person);
+    forgetIdentity();
     setJournalOffline(false);
     setRecoveredUpdate(false);
     connectionLost.current = false;
@@ -748,6 +756,8 @@ export function App() {
   activeId.current = /^pi:[0-9a-fA-F-]{36}$/.test(routeAgent)
     ? routeAgent
     : undefined;
+  const lastSeen =
+    phase === "daemon_unavailable" ? lastSeenIdentity() : undefined;
   useEffect(() => {
     conversationStore?.setVisible(
       routeAgent.startsWith("pi:") ? activeId.current : undefined,
@@ -3286,7 +3296,11 @@ export function App() {
             `/auth/github/start?return_to=${encodeURIComponent(safeRoute(location.pathname))}`,
           );
         }}
-      />
+      >
+        {landingFailure === "network" && activeId.current && lastSeen ? (
+          <OfflineWork identity={lastSeen} conversation={activeId.current} />
+        ) : null}
+      </Landing>
     ) : selectedAgent &&
       agentWorkspace &&
       selectedAgent.archive !== "archived" &&

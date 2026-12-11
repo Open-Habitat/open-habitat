@@ -59,6 +59,15 @@ in both suites. `OH_PORT_BASE=11000` reserves ordinary ports, with lab at +100.
 `OH_REPLY_SEED` is printed and can be supplied to replay the delay schedule;
 it cannot reproduce OS scheduling or identical browser interleavings.
 
+The app shell's service worker (`web/worker/shell-worker.js`) is not
+registered by an automated browser unless the page sets local storage
+`nah:shell-worker` to `on`, so no other spec depends on its caches;
+`app-shell.spec.ts` sets it, and also launches Chromium with
+`--ignore-certificate-errors`, because Chromium refuses a worker script
+fetched over the synthetic host's self-signed certificate even when the
+context ignores certificate errors. `web/src/app/shellWorker.test.ts` runs the
+worker's routing and install rules against a fake worker scope.
+
 Focused runs with `--spec` or `--tag` default to 0–60 ms reply jitter.
 `OH_REPLY_DELAY_MS=0` disables it; use `OH_REPLY_DELAY_MS=250
 OH_REPLY_SEED=my-seed` for the stronger detector. Each failing case prints

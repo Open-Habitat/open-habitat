@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 import { catalogLocales } from "./scripts/catalog-locales.mjs";
+import { shellWorker } from "./scripts/shell-worker.mjs";
 export default defineConfig(({ command }) => {
   if (command === "build" && process.env.VITE_SYNTHETIC_DEMO === "true")
     throw new Error("Synthetic demo cannot be built as a production package");
@@ -40,6 +41,16 @@ export default defineConfig(({ command }) => {
           }
         },
       },
+      // The installable shell: /sw.js, built from the shell the build made.
+      shellWorker({
+        worker: fileURLToPath(
+          new URL("./worker/shell-worker.js", import.meta.url),
+        ),
+        publicDir: new URL("./public/", import.meta.url),
+        icon: fileURLToPath(
+          new URL("../design-system/favicon.svg", import.meta.url),
+        ),
+      }),
       // A further interface language is complete or the build fails.
       catalogLocales({
         textDir: fileURLToPath(new URL("./src/text", import.meta.url)),
