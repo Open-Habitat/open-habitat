@@ -488,23 +488,181 @@ Regression tests cover the first, second and fourth. Dropped: the anonymous
 begin can fill the 64-entry table (recorded below as a decision). No intake
 was needed.
 
+# Seventh part: rotation, file fetches and the agent skill
+
+Run 01m9hadnr0cc7s8ptrc47ta1mj landed the remaining code items. Everything
+stays behind the `microsoft-protected` experimental switch.
+
+- **Uncertain rotation needs a fresh sign-in.** Before the slot starts a
+  native process of a held connection, the companion writes the connection's
+  `.rotation-unsynced` marker (the boot id) with a synced rename. The slot's
+  new `Starting`/`Reaped` hooks bracket each child, and `Reaped` gets the
+  exit state and whether the slot signalled the child. Outcomes:
+  - Clean exit (the pinned server exits 0 at stdin EOF; checked against
+    0.191.0): the files are synced and the marker goes.
+  - Unsolicited SIGTERM (systemd stopping the service, which the companion
+    outlives long enough to reap): the marker becomes `<boot> stopped` and
+    the next start settles it.
+  - Anything else (crash, the slot's own signals): the marker becomes
+    `uncertain`.
+
+  A marker that is uncertain, from an earlier boot, unreadable, or still
+  bare at start or before a start makes the connection `signin_required`.
+  The resolver and the slot refuse it until a fresh sign-in replaces the
+  directory. The contract adds the state. Settings shows "Vaatii uuden
+  kirjautumisen" with "Kirjaudu uudelleen": a fresh sign-in at the
+  connection's level, then the idempotent activate and hold.
+- **File fetches as bounded byte transfer.** A holder lists
+  `download-bytes-to-file` again in mail, files and teams. Its schema is
+  built from the native `download-bytes` (target, accept) plus
+  `outputPath`. The held relay (person UID) takes `outputPath` out of the
+  call and keeps it. The holder runs the native `download-bytes` with
+  target and accept only, and refuses a call carrying anything else. The
+  relay then writes the decoded bytes as the person: O_EXCL, no link
+  followed, 0600, at most 32 MiB, parent must exist. It answers as the
+  native tool would. Native errors pass unchanged, and a withdrawn call
+  writes nothing. `upload-attachment-from-file` stays unoffered: no area
+  offers it, and the native server enables it only with upload directories,
+  which are never set. Uploads use upload sessions and base64 tools.
+- **Agent skill.** The daemon's personal-data skill gets a section for each
+  held connection whose legacy account is gone, built from its held
+  entries. The section covers:
+  - its areas;
+  - draft versus send tools;
+  - that every send, delete and share waits for the browser conversation;
+  - the bounded fetch, and `get-download-url` for larger files;
+  - that its files are not on the machine;
+  - Teams caution;
+  - re-sign-in under protected storage.
+
+  It names no level: the grant is the companion's.
+- Retained copies outside the daemon's stores (remaining item 5) are out of
+  reach of the product, as before. The move dialog already says the earlier
+  grant may stay valid until revoked. No code change.
+
+## What an operator installation must add
+
+Nothing. No unit, socket, broker, tmpfiles or package change.
+`scripts/verify-release.sh` and the operator template are unchanged. The
+operator guide now describes the marker (and that deleting it is not a way
+to bring a connection back) and the relay-written file fetches.
+
+## Checks
+
+- Focused Go:
+  - `./internal/msmcp`: holder transfer listing and refusals; no path or
+    host-path tool reaches the native server; relay writes, refuses
+    existing files, links, relative paths, a missing parent and over-bound
+    content; damaged and withdrawn answers; hooks order and refusal.
+  - `./internal/secrets`: clean, stopped, slot-signalled, crashed and
+    companion-died cases; host down; unreadable marker; no boot id; fresh
+    sign-in clears; abnormal exits; concurrent readers never see an
+    incomplete marker.
+  - `./internal/daemon/integrations`: the held skill, and its removal at
+    unhold.
+  - `./internal/gateway`, `./internal/cli`.
+- Focused contracts, with a new example and a negative state.
+- Focused web: Vitest, Biome, types.
+- Browser: `microsoft-protected.spec.ts` (new case: an uncertain
+  connection asks for a fresh sign-in and works again, axe on the dialog)
+  and `microsoft-cli.spec.ts`, 2 workers. Evidence:
+  `/var/tmp/agent-keep/secret-egress-microsoft-mcp/part7-browser.log`.
+- `./scripts/test-secrets-companion-uids.sh` passed on the final code
+  (held relay through `pipeHeld` as the person against the companion UID).
+  Evidence: `/var/tmp/agent-keep/secret-egress-microsoft-mcp/part7-companion-uids.log`.
+
+## Review
+
+Critical rigor (secret custody, person-to-companion boundary).
+
+- Finder gpt-6-astra raised three candidates, all confirmed and fixed:
+  - reap and start cleared the marker after abnormal ends;
+  - the marker was briefly empty while written;
+  - withdrawn transfers kept their path.
+- Verifier claude-fable-5-2 found no route for a host path or extra
+  argument to the native server. On stale-token replay it showed two more
+  paths, both fixed with tests:
+  - the slot's own SIGTERM was read as a service stop;
+  - a companion that died before reaping left a bare marker that the next
+    start settled.
+
+Dropped as rare, recorded under Remaining: the native file store swallows
+cache-save errors. No intake.
+
 ## Remaining
 
-1. **Uncertain rotation**: detecting a companion cache MSAL can no longer
-   use (status "sign in again") is not built.
-2. **File-bearing calls** through bounded byte transfer on the person side,
-   replacing the host-path tools a holder refuses. Part 3's review notes
-   still stand.
-3. **Agent skill text for held connections.** The generated personal-data
-   skill lists daemon connections only, so a moved connection is described
-   to agents by its Pi entries' descriptions alone.
-4. **Qualification** with the real native MCP and adapter under the
-   companion unit, a real systemd start of the use socket by the broker,
-   and one fresh provider sign-in on an approved disposable account, before
-   the switch becomes a default.
-5. **Retained copies outside the daemon's stores** (backups taken earlier,
-   copies the person made) cannot be found by the product. The move dialog
-   says the earlier grant may stay valid until revoked.
+Only live qualification remains, and it belongs to the maintainer. Residuals
+are listed after the checklist.
+
+### Live qualification checklist
+
+Run on a test installation with an approved disposable Microsoft account,
+the experimental switch on, and a second synthetic person for isolation
+checks.
+
+1. **Fresh sign-in and move.** In Settings, move a legacy connection.
+   Expect:
+   - the companion's device code;
+   - `broker_companion_start` in the broker log;
+   - `/run/oh-egress/<name>/microsoft.sock` as `root:<name>` `srw-rw----`;
+   - the legacy cache, key and rclone configuration gone from the home.
+2. **Native MCP under the companion unit.** In a restarted conversation,
+   list mail and files through the held entries. Expect:
+   - `ps` shows node running as `<name>-secrets` with HOME under
+     `/var/lib/oh-secrets/<name>/microsoft/<connection>/`;
+   - the person cannot read that directory.
+3. **Guarded call approval.** Ask the agent to send a mail to yourself.
+   Expect:
+   - the conversation shows the exact call;
+   - approve runs it once and deny runs nothing;
+   - an approval after 5 minutes is reported expired;
+   - from an SSH Pi (no browser) the send is refused.
+4. **File fetch.** Have the agent fetch a mail attachment and a SharePoint
+   file with `download-bytes-to-file` to
+   `~/cloud/microsoft-fetched/<address>/`. Expect:
+   - the files are owned by the person, mode 0600;
+   - fetching the same path again is refused;
+   - a file over 32 MiB is refused with the get-download-url hint;
+   - nothing appears under the companion's state.
+5. **Rotation and restart.**
+   - `systemctl stop open-habitat-secrets@<name>.service` while a call
+     runs, then use the connection again: it keeps working, and the marker
+     is `<boot> stopped` before the restart and gone after it.
+   - `kill -9` the companion's main process while a native child runs: the
+     connection then shows "Vaatii uuden kirjautumisen". Sign in again from
+     Settings: it works, with a new generation.
+   - Reboot the host while a native child runs: the same.
+   - After a clean idle stop (10 min), the connection stays ready.
+6. **Switch and disconnect.** Two held connections in turn: the slot
+   switches without overlap. Remove one from Settings and one with `agent
+   microsoft-protected disconnect`: their entries are gone, the relay is
+   refused, and the companion directory is deleted.
+7. **Partial upgrade.** `host upgrade` from the previous release with one
+   held connection: after the upgrade the use socket is started again at
+   broker start without a Settings visit, and `host check` is clean.
+8. **Skill text.** `~/.agents/skills/personal-data/SKILL.md` has the held
+   connection's section with the right entry names. Proofread it before it
+   reaches pilots.
+9. **Isolation.** As the second person, dialing the first person's use
+   socket and reading their companion state both fail.
+
+When these pass, the switch can become a default (a separate decision).
+
+### Residuals
+
+- The pinned native file store logs and ignores a failed cache save
+  (`failClosed = false`) and can still exit 0, so a rotated token lost to
+  disk-full or EIO is invisible. Closing it needs a native patch (file
+  storage failing closed).
+- systemd's control-group SIGTERM reaching a child mid-refresh is treated
+  as a service stop. `KillMode=mixed` on the companion unit would remove
+  this, but it changes the broker's verified unit policy.
+- A native message over 64 MiB (a `download-bytes` of a file over about
+  48 MiB) still ends the native child. This predates this work and is also
+  true of `download-bytes` in the daemon's files area.
+- Part 3's notes still stand: by-reference tools can change between listing
+  and decision; a person-UID relay may name any of the person's
+  conversations.
 
 ## Decisions for later review
 
@@ -647,3 +805,27 @@ was needed.
   commands agents use, although it talks to the gateway rather than the
   agent socket. Its origin comes from `--origin` or the published site
   file.
+- **Rotation is judged by the process's end, not by reading the cache.**
+  A clean exit means the native server saved what it rotated. A crash or a
+  kill may have lost a token between Microsoft's answer and the cache write.
+  Alternative: compare cache contents before and after. Rejected because
+  the cache is encrypted by the native server and its refresh token is
+  opaque to the companion.
+- **An unsolicited SIGTERM is an ordinary stop.** systemd signals the whole
+  service, and requiring a re-sign-in after every service stop while a call
+  ran would be a regular cost. The slot's own SIGTERM does count as
+  uncertain, because the slot knows it sent it. Alternative:
+  `KillMode=mixed`. Deferred: it changes the broker's unit policy.
+- **The transfer is translated in the holder, not by the relay calling
+  `download-bytes`.** Area authority stays in the holder: mail and teams
+  offer the transfer but not `download-bytes` itself. The relay only keeps
+  the path and writes the bytes.
+- **32 MiB per transfer.** The native answer is base64 in one message,
+  bounded at 64 MiB in the slot. 32 MiB leaves room, and larger cloud files
+  have `get-download-url`.
+- **The held skill section names no level.** The grant is in the companion,
+  and the daemon must not trust or copy it. Each area lists only what the
+  grant allows.
+- **Sign in again reuses the move's finish (activate and hold).** Both are
+  idempotent for an already held connection, and they also finish a move
+  that had stopped half way.
