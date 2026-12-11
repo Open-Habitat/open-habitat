@@ -7,6 +7,7 @@ status: untriaged
 priority: normal
 provenance: chat
 source_ref: chat:open-habitat-dev/2026-12-11/slack
+preparation: pending
 ---
 
 # Slack integration: the agent reads and posts in the person's Slack

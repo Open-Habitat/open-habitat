@@ -1,6 +1,6 @@
 # ADR 0042: Use companion-owned credentials from native sessions
 
-**Status:** Proposed. **Date:** 2026-12-10.
+**Status:** Superseded by [ADR 0044](adr-0044-keys-behind-one-iron-proxy.md) on 2026-12-11. **Date:** 2026-12-10.
 
 ## Context
 

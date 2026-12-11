@@ -7,6 +7,7 @@ status: untriaged
 priority: normal
 provenance: chat
 source_ref: chat:open-habitat-dev/2026-12-11/offline
+preparation: pending
 ---
 
 # Web client keeps working on an intermittent connection: offline outbox, cached shell, resumed stream

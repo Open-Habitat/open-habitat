@@ -1,6 +1,6 @@
 ---
 created: 2026-12-01
-updated: 2026-12-10
+updated: 2026-12-11
 type: task
 reporter: jari
 status: testing
@@ -60,6 +60,10 @@ decisions.
 ### 2026-12-01T20:44:23Z · @jari
 
 (via conductor) Jari 1.12.2026: yes to all four experiment decisions (front runs as the person; carry the pinned iron patch and propose it upstream; site holder reached directly; crash between rotation and persistence ends in re-sign-in) and yes to reporting the four iron-proxy findings upstream. Requirement for the product slice: Settings sign-in and key entry keep working (they write into the companion; write-only, the agent never reads a secret back), and everything in Settings and server settings can also be done with the open-habitat CLI.
+
+### 2026-12-11T08:45:01Z · @jari
+
+11.12.: ADR 0044 replaces ADR 0042. One upstream iron-proxy per installation, agents hold proxy tokens, best effort against ordinary visibility, not a hostile agent. Work: @iron-remove-egress-slice, @iron-web-search-token, @iron-model-keys.
 
 ## Comments
 
