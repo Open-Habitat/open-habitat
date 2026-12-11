@@ -1,0 +1,191 @@
+/* Review chrome: the page scrolls normally; no production app shell is
+   mounted, so production's html/body lock does not apply. */
+html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); height: auto; overflow: visible; }
+.fw-review { padding-bottom: 96px; font: 13px/1.45 var(--ah-font, system-ui); }
+.ra-bar {
+  position: sticky; top: 0; z-index: 50; display: grid; gap: 6px;
+  padding: 8px 16px 10px; background: var(--ah-surface); border-bottom: 1px solid var(--ah-line);
+}
+.ra-title { font-weight: 600; font-size: 15px; }
+.ra-intro { margin: 0; max-width: 1080px; }
+.ra-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.ra-bar label { white-space: nowrap; }
+.ra-bar select { font: inherit; }
+.ra-events { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ra-event {
+  font: inherit; padding: 2px 10px; cursor: pointer; color: var(--ah-ink); background: var(--ah-surface);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md);
+}
+.ra-event[aria-pressed="true"] { background: var(--ah-ink); color: var(--ah-bg); border-color: var(--ah-ink); }
+.ra-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-muted); font-size: 12.5px; max-width: 1180px; }
+.ra-lines li[data-current] { color: var(--ah-ink); }
+.ra-lines strong { font-weight: 600; margin-right: 4px; }
+.ra-toast {
+  position: fixed; z-index: 200; left: 50%; bottom: 72px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+.proto-picker-item { white-space: nowrap; }
+@media (max-width: 600px) {
+  .ra-bar { position: static; padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; }
+  .ra-intro { display: none; }
+}
+
+/* ---------- The ladders ---------- */
+.fw-block { margin: 16px 16px 0; padding: 12px 14px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-surface); --fw-rim: var(--ah-surface); }
+.fw-block h2 { margin: 0 0 8px; font: 400 13px/1.45 var(--ah-font); color: var(--ah-ink-2); max-width: 1100px; }
+.fw-block h2 strong { font-weight: 600; color: var(--ah-ink); }
+.fw-block[data-current] { border-color: var(--ah-ink-2); }
+.fw-today { background: var(--ah-bg); --fw-rim: var(--ah-bg); }
+.fw-scroll { max-width: 100%; overflow-x: auto; }
+.fw-ladder { display: table; border-collapse: collapse; border: 0; background: transparent; }
+.fw-ladder th { font: 600 11px/1.2 var(--ah-font); color: var(--ah-muted); text-align: center; padding: 2px 4px; vertical-align: bottom; width: 78px; }
+.fw-ladder .fw-rowhead { text-align: left; font-weight: 400; white-space: nowrap; padding-right: 8px; vertical-align: middle; width: auto; }
+.fw-ladder td { padding: 6px 4px; text-align: center; vertical-align: middle; }
+.fw-zoom { display: inline-block; zoom: 3; }
+.fw-zoom-row td { padding: 10px 4px; }
+.fw-mini-dot { margin: 0 auto; }
+.fw-current { margin: 20px 16px 0; color: var(--ah-ink-2); }
+@media (max-width: 600px) {
+  .fw-block { margin: 10px 10px 0; padding: 10px; }
+}
+
+/* ---------- Columns ---------- */
+.fw-cols { display: flex; flex-wrap: wrap; gap: 20px 24px; padding: 8px 16px 16px; align-items: flex-start; }
+.fw-fig { margin: 0; display: grid; gap: 6px; flex: none; }
+.fw-fig figcaption { font: 600 13px/1.3 var(--ah-font); color: var(--ah-ink-2); }
+.fw-fig-wide { width: var(--ah-rail-width); }
+.fw-fig-narrow { width: 64px; }
+.fw-fig-narrow figcaption { font-size: 11px; }
+.fw-fig-phone { width: 390px; }
+.fw-rail { position: relative; height: auto; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); overflow: hidden; --fw-rim: var(--ah-rail); }
+.fw-rail .ah-rail-content { display: block; overflow: visible; height: auto; padding-bottom: 8px; }
+.fw-narrow .ah-rail-content { display: flex; flex-direction: column; align-items: center; padding: 8px 0; }
+.fw-wslist ul { list-style: none; margin: 0; padding: 0; }
+@media (max-width: 600px) {
+  .fw-cols { padding: 10px; }
+  .fw-fig-phone, .fw-fig-wide { width: 100%; }
+  /* A phone has no wide or narrow rail: the drawer is the rail. */
+  .fw-fig-narrow { display: none; }
+  .fw-fig-phone { order: -1; }
+}
+.fw-phone { border: 1px solid var(--ah-line); border-radius: 18px; overflow: hidden; background: var(--ah-bg); }
+.fw-toolbar { display: flex; align-items: center; gap: var(--ah-s2); height: var(--ah-touch); padding-inline: var(--ah-s3); border-bottom: 1px solid var(--ah-line); }
+.fw-toolbar-title { font-weight: 600; }
+.fw-toolbar .ah-navigation-open { min-width: 40px; min-height: 40px; justify-content: center; }
+.fw-toolbar .ah-navigation-open > svg { width: 20px; height: 20px; }
+.fw-phone .fw-rail { border: 0; border-radius: 0; }
+.fw-phone-rail .ah-nav-link { min-height: 40px; }
+
+/* ---------- Hosts: the layer and the disc over production's mark ---------- */
+.fw-slot { display: contents; }
+.fw-host { position: relative; display: inline-block; vertical-align: middle; line-height: 0; width: 20px; height: 20px; }
+.fw-host > .oh-mark { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ah-row-mark-hit:has(.fw-layer, .fw-disc) { position: relative; }
+.ah-row-mark-hit .fw-layer { position: absolute; left: 6px; top: 50%; width: 20px; height: 20px; translate: 0 -50%; pointer-events: none; }
+.ah-now-dot .fw-layer { position: absolute; inset: 0; width: 40px; height: 40px; pointer-events: none; }
+.fw-disc {
+  display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--ah-turn); color: var(--ah-bg); box-shadow: 0 0 0 1.5px var(--fw-rim, var(--ah-rail));
+}
+.fw-disc svg { width: 9px; height: 9px; stroke-width: 2.4; }
+.fw-host .fw-disc { position: absolute; z-index: 2; left: 11px; bottom: -4px; }
+.ah-row-mark-hit .fw-disc { position: absolute; z-index: 2; left: 17px; bottom: -4px; }
+.ah-now-dot .fw-disc { position: absolute; z-index: 2; right: -1px; bottom: -1px; width: 16px; height: 16px; }
+.ah-now-dot .fw-disc svg { width: 10px; height: 10px; }
+
+/* Kiertolaiset: each worker in its own colour; work moves (production's
+   orbit and breath), a worker waiting for you is a steady yellow dot rimmed
+   off the mark. */
+.fw-spin { animation: fw-spin var(--fw-dur, 16s) linear infinite; }
+.fw-spin[data-rev] { animation-direction: reverse; }
+@keyframes fw-spin { to { transform: rotate(360deg); } }
+.fw-layer .fw-sub[data-state="working"] { fill: var(--ah-accent); }
+.fw-layer .fw-sub[data-state="waiting"] { fill: var(--tc, var(--ah-turn)); stroke: var(--fw-rim, var(--ah-rail)); stroke-width: 0.6; paint-order: stroke; animation: none; opacity: 1; }
+/* Kehät beyond seven. */
+.fw-wave { fill: none; stroke: var(--ah-accent); stroke-width: 0.9; stroke-linejoin: round; }
+.fw-layer[data-variant="ring"] .fw-wave { stroke-width: 0.8; }
+
+/* ---------- The waiting family: one rule set, values per direction ----------
+   Each direction gives values to the same few properties per state; the
+   rules below apply them over production's mark, whatever production's own
+   state is. --fw-dash/--fw-off place the door (the ring's path is 100 long
+   and production's door, 18.7, is centred on the upper right corner at
+   90.65, so a door of width D sits at offset 9.35 − D/2). */
+.fw-on [data-fw] .oh-mark:not(.fw-layer) { color: var(--fw-color, var(--ah-accent)); }
+.fw-on [data-fw] .oh-mark:not(.fw-layer) .oh-ring {
+  animation: var(--fw-ring-anim, none);
+  stroke-dasharray: var(--fw-dash, 81.3 18.7);
+  stroke-dashoffset: var(--fw-off, 0);
+  fill: var(--fw-fill, transparent);
+  opacity: var(--fw-ring-op, 1);
+  transition: stroke-dasharray 0.9s cubic-bezier(0.4, 0, 0.2, 1), stroke-dashoffset 0.9s cubic-bezier(0.4, 0, 0.2, 1), fill 1.2s ease, opacity 0.6s ease;
+}
+.fw-on [data-fw] .oh-mark:not(.fw-layer) .oh-dot {
+  animation: var(--fw-dot-anim, none);
+  transform: scale(var(--fw-dot-scale, 1));
+  opacity: var(--fw-dot-op, 1);
+  fill: var(--fw-dot-fill, currentColor);
+  stroke: none;
+  transition: transform 0.6s ease, opacity 0.6s ease;
+}
+.fw-on [data-fw-subs] .oh-mark:not(.fw-layer) .oh-dot { r: 2px; }
+/* The narrow ring has no resident; the round never puts one at the door. */
+.fw-on [data-fw] .oh-mark[data-variant="ring"] .oh-door { display: none; }
+
+/* Shared by all: work moves as production's; done is shut and green. */
+.fw-on [data-fw="work"] {
+  --fw-color: var(--ah-accent); --fw-off: -50;
+  --fw-ring-anim: oh-turn 1.7s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.fw-on [data-fw="done"] { --fw-color: var(--ah-ok); --fw-dash: 100 0; }
+.fw-on :is([data-fw="turn"], [data-fw="read"]) { --fw-color: var(--tc, var(--ah-turn)); }
+
+/* Hiljaa kotona, as chosen in round F: colour and the resident only. Your
+   turn: the logo in the turn colour with the resident swelling once as the
+   turn comes. Read: the resident shrinks. Waits on something else: the
+   accent logo with a dim resident. The three directions differ only in what
+   the turn colour (--tc) is and, in 2, in one shape cue. "1y" is round F's
+   yellow, kept in the comparison as the baseline. */
+:is([data-v="1"], [data-v="2"], [data-v="3"], [data-v="y"]) [data-fw="hold"] { --fw-dot-op: 0.4; }
+:is([data-v="1"], [data-v="2"], [data-v="3"], [data-v="y"]) [data-fw="turn"] { --fw-dot-anim: fw-swell 1.8s ease-in-out 1; }
+:is([data-v="1"], [data-v="2"], [data-v="3"], [data-v="y"]) [data-fw="read"] { --fw-dot-scale: 0.55; }
+:is([data-v="1"], [data-v="2"], [data-v="3"], [data-v="y"]) .ah-now-dot[data-fw="read"] { --fw-ring-op: 0.5; }
+:is([data-v="1"], [data-v="2"], [data-v="3"], [data-v="y"]) .ah-now-dot[data-fw="hold"] { --fw-ring-op: 0.6; }
+@keyframes fw-swell { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.45); } }
+
+/* 1 Sävy: a calm hue from the tokens, the syntax blue (a different hue from
+   the accent green, the done teal and the person-turn amber). */
+[data-v="1"] { --tc: var(--ah-syntax-title); }
+
+/* 2 Muste ja muoto: no hue at all. The mark is ink, and the shape says
+   whose turn it is: on your turn the house is a solid disc with the
+   resident knocked out of it; read is the ink ring with the small resident. */
+[data-v="2"] { --tc: var(--ah-ink); }
+[data-v="2"] [data-fw="turn"] { --fw-fill: var(--ah-ink); --fw-dot-fill: var(--fw-rim, var(--ah-rail)); }
+[data-v="2"] .ah-now-dot[data-fw="turn"] { --fw-fill: transparent; --fw-dot-fill: currentColor; }
+
+[data-v="2"] .fw-host[data-fw="turn"] .fw-sub[data-state="waiting"],
+[data-v="2"] .fw-rail:not(.fw-narrow) [data-fw="turn"] .fw-sub[data-state="waiting"] { fill: var(--fw-rim, var(--ah-rail)); stroke: none; }
+
+/* 3 Hillitty korostus: the accent with its saturation drawn down towards
+   the muted ink, so it reads as the same family as work and as waiting on
+   something else, only quieter. */
+[data-v="3"] { --tc: color-mix(in oklch, var(--ah-accent) 38%, var(--ah-muted)); }
+
+/* Comparison table: every treatment as a row against the same neighbours. */
+.fw-cmp th.fw-rowhead { padding-right: 12px; }
+.fw-cmp .fw-dirhead { font-weight: 600; color: var(--ah-ink); font-size: 12px; max-width: 150px; white-space: normal; }
+.fw-cmp tr + tr.fw-group td, .fw-cmp tr + tr.fw-group th { border-top: 1px solid var(--ah-line); }
+
+/* Reduced motion (and the page's own Liike: vähennetty): every state rests
+   where it ends, so it still shows from shape and colour. Production's
+   reduced-motion rule already stops the mark's animations; it would also
+   put a waiting resident at the door, which the more specific rules above
+   override. */
+@media (prefers-reduced-motion: reduce) {
+  .fw-layer *, .fw-on .oh-mark * { animation: none !important; transition: none !important; }
+}
+.fw-still .oh-mark *, .fw-still .fw-layer * { animation: none !important; transition: none !important; }
+.fw-still [data-v="0"] .oh-mark:not([data-variant="ring"]):is([data-state="waiting"], [data-state="read"]) .oh-dot { transform: translate(var(--tx), var(--ty)); }
+.fw-still [data-v="0"] .oh-mark[data-state="background"] .oh-ring { stroke-dashoffset: -25; }

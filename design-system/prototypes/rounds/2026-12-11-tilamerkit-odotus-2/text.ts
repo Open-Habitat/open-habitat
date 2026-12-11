@@ -1,0 +1,61 @@
+// The round's words, Finnish only: the round is reviewed in Finnish.
+// Production words come through the production components. Every workspace,
+// conversation and process is synthetic.
+
+export const T = {
+  title: "Tilamerkit, kierros F2: Hiljaa kotona rauhallisemmalla värillä",
+  intro:
+    "Hiljaa kotona on valittu: ei liikettä, asukas pysyy kotona, sinun vuorosi on merkin väri ja asukkaan koko. Sen keltainen kuitenkin muistuttaa varoitusta. Kolme rauhallisempaa väriä samalle merkille; Merkin kulmakiekko (avain, kysymysmerkki) ja kysyvän luvan keltainen pysyvät keltaisina, koska ne kertovat, että jotain pyydetään. Jokaista väriä verrataan merkkeihin, joista sen pitää erottua: työskentelee, odottaa muuta, uusi vastaus, worker odottaa sinua, kysyy lupaa, luettu ja valmis.",
+  names: ["1 Sävy", "2 Muste ja muoto", "3 Hillitty korostus"],
+  lines: [
+    "Rauhallinen sävy tokeneista: sinun vuorosi on syntaksin sininen (vaalea #185e87, tumma vastaava). Muuten sama kuin Hiljaa kotona: asukas paisahtaa kerran, luettu on pieni asukas, odottaa muuta on korostusvärinen himmeällä asukkaalla. Sinua odottava worker on samaa sinistä.",
+    "Ei sävyä lainkaan: merkki on musteen väri, ja muoto kertoo vuoron. Sinun vuorosi = umpinainen kiekko, josta asukas on leikattu pois; luettu = mustekehä ja pieni asukas. Sinua odottava worker on musteinen piste.",
+    "Korostusväri, jonka kylläisyys on vedetty kohti himmeää mustetta (38 % korostusta, 62 % himmeää): sama perhe kuin työ ja odottaa muuta, mutta hiljaisempi. Sinun vuorosi eroaa niistä asukkaan koolla ja väriltään harmaammalla sävyllä.",
+  ],
+  yellowName: "Kierros F: keltainen (vertailukohta)",
+  cmpHead: "Vierekkäin: mistä sävyn pitää erottua",
+  cmpLine:
+    "Sama tilojen joukko kolmella värillä ja kierroksen F keltaisella vertailukohtana, rivikoossa ja kolminkertaisena. Kysyy lupaa -sarakkeessa mark on sävyn värinen ja kulmakiekko pysyy keltaisena.",
+  theme: "Teema",
+  themes: { light: "Päivä", dark: "Yö" },
+  motion: "Liike",
+  motions: { live: "kuten tuotannossa", still: "vähennetty" },
+  events: "Tapahtumat:",
+  ev: {
+    reply: "Haku vastaa",
+    read: "Luet haun vastauksen",
+    worker: "Ohjeiden worker pysähtyy",
+    replay: "Toista vuoron saapuminen",
+    reset: "Alusta",
+  },
+  todayHead: "Tänään tuotannossa (vertailukohta)",
+  todayLine:
+    "Sama tilojen rivi tuotannon merkillä: koputtava asukas (Uusi vastaus, Kysyy, Worker odottaa sinua), ontto asukas ovella (Luettu), vilkkuva keltainen alipiste, luku merkin vieressä yli kolmella workerilla ja kapean palkin koputtava ovipiste.",
+  ladderHead: "Kaikki odottamisen tilat",
+  rowSize: "rivi 20 px",
+  zoomSize: "kolminkertainen",
+  narrowSize: "kapea palkki 40 px",
+  cols: {
+    work: "Työskentelee",
+    work3: "Työskentelee, 3 workeria",
+    hold3: "Odottaa workereitaan (3)",
+    hold12: "Odottaa workereitaan (12)",
+    proc: "Odottaa taustatyötä",
+    wake: "Herätys ajastettu",
+    turn: "Uusi vastaus",
+    worker: "Worker odottaa sinua",
+    key: "Kysyy lupaa",
+    read: "Luettu, ei vastattu",
+    read5: "Luettu, 5 workeria",
+    done: "Valmis",
+  },
+  colWide: "Leveä palkki",
+  colNarrow: "Kapea",
+  colPhone: "Puhelin, valikko auki",
+  workspaces: "Työtilat",
+  phoneTitle: "Kotisivu",
+  current: "Palkeissa nyt:",
+  notHere: "Ei tällä kierroksella.",
+  selected: (t: string) => `Valittu: ${t}`,
+  badgeSaid: (n: number) => `${n} odottaa sinua`,
+};
