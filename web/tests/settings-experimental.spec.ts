@@ -12,6 +12,7 @@ const features = [
   "iprally-connect",
   "new-since-away",
   "microsoft-protected",
+  "web-search-protected",
 ];
 const retired = [
   "rewind-conversation",

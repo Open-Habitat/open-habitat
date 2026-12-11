@@ -356,6 +356,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Microsoft connection in protected storage",
         desc: "Move a Microsoft connection into storage your agents cannot reach.",
       },
+      "web-search-protected": {
+        label: "Web search key in protected storage",
+        desc: "Keep the Brave Search key in storage your agents cannot reach.",
+      },
     },
   },
   palvelin: {

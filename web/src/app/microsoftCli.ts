@@ -9,7 +9,13 @@ import { boundedJSON } from "./speech";
 // confirms or denies exactly that. The confirmation runs the operation once
 // for that CLI; nothing here names a person, transaction or token.
 
-export type CliOperation = "status" | "move" | "disconnect";
+export type CliOperation =
+  | "status"
+  | "move"
+  | "disconnect"
+  | "web-search-status"
+  | "web-search-key"
+  | "web-search-disconnect";
 export type CliClaim = {
   schema_version: 1;
   operation: CliOperation;

@@ -766,6 +766,20 @@ export const settingsSections = [
         ],
         desc: "Siirrä Microsoft-yhteys säilöön, johon agentit eivät pääse.",
       },
+      {
+        id: "web-search-protected",
+        label: "Hakuavain suojattuun säilöön",
+        kw: [
+          "brave",
+          "hakuavain",
+          "search key",
+          "suojattu",
+          "protected",
+          "säilö",
+          "storage",
+        ],
+        desc: "Säilytä Brave-hakuavain säilössä, johon agentit eivät pääse.",
+      },
     ],
   },
   {

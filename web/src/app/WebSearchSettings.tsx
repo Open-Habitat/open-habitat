@@ -7,8 +7,11 @@ import { Menu } from "../components/Overlays";
 import { PeopleRow } from "../components/ServerSection";
 import { StatusMark } from "../components/Status";
 import { Surface } from "../components/Surface";
+import { WebSearchProtected } from "../components/WebSearchProtected";
 import { formatDate, liveText } from "../i18n";
 import { webSearchText } from "../text/webSearch";
+import { webSearchProtectedText } from "../text/webSearchProtected";
+import { useExperimentalFeature } from "./accountPreferences";
 import { usePiModels } from "./PiModels";
 import {
   backendName,
@@ -466,7 +469,11 @@ export type WebSearchPlaces = {
   card?: ReactNode;
   tiles?: ReactNode;
   extra?: ReactNode;
+  /** Hakuavain suojatussa säilössä (experimental), after the services. */
+  section?: ReactNode;
 };
+
+const protectedTxt = liveText(webSearchProtectedText);
 
 /** The person's search key on Tiedot agenteille: the card of a connected
  * service under Yhdistetyt tilit when there is a key, and a tile per other
@@ -476,6 +483,7 @@ export function useWebSearchPerson(
   enabled: boolean,
 ): WebSearchPlaces {
   const models = usePiModels();
+  const protectedOn = useExperimentalFeature("web-search-protected");
   const [state, setState] = useState<WebSearchKeyState | "unavailable">();
   const [open, setOpen] = useState<SearchBackend>();
   const [busy, setBusy] = useState(false);
@@ -522,10 +530,19 @@ export function useWebSearchPerson(
       ]
     : undefined;
   const coverage = searchCoverage(state.native_providers, providers);
+  // A protected file holds the sentinel, which has no suffix to show.
   const key =
-    state.present && state.backend && state.suffix && state.source
-      ? { backend: state.backend, suffix: state.suffix, source: state.source }
+    state.present &&
+    state.backend &&
+    state.source &&
+    (state.suffix || state.source === "protected")
+      ? {
+          backend: state.backend,
+          suffix: state.suffix ?? "",
+          source: state.source,
+        }
       : undefined;
+  const isProtected = key?.source === "protected";
   const save = async (backend: SearchBackend, k: string) => {
     if (!csrf) return undefined;
     setProblem("");
@@ -590,29 +607,38 @@ export function useWebSearchPerson(
           <div>
             <span className="ig-rn">{backendName[key.backend]}</span>
             <span className="ig-meta" data-testid="search-key-source">
-              {key.source === "site"
-                ? txt.admins(key.suffix)
-                : txt.own(key.suffix)}
+              {isProtected
+                ? protectedTxt.card
+                : key.source === "site"
+                  ? txt.admins(key.suffix)
+                  : txt.own(key.suffix)}
             </span>
           </div>
-          <ControlButton
-            data-testid="search-key-replace"
-            size="row"
-            variant={state.refused_at ? "primary" : "secondary"}
-            isDisabled={!csrf || busy || !shownBackends.includes(key.backend)}
-            onPress={() => setOpen(key.backend)}
-          >
-            {key.source === "site" ? txt.addOwn : txt.replace}
-          </ControlButton>
-          <ControlButton
-            data-testid="search-key-remove"
-            size="row"
-            variant="quiet"
-            isDisabled={!csrf || busy}
-            onPress={() => void remove()}
-          >
-            {txt.remove}
-          </ControlButton>
+          {/* A protected key changes only in its own section. */}
+          {isProtected ? null : (
+            <>
+              <ControlButton
+                data-testid="search-key-replace"
+                size="row"
+                variant={state.refused_at ? "primary" : "secondary"}
+                isDisabled={
+                  !csrf || busy || !shownBackends.includes(key.backend)
+                }
+                onPress={() => setOpen(key.backend)}
+              >
+                {key.source === "site" ? txt.addOwn : txt.replace}
+              </ControlButton>
+              <ControlButton
+                data-testid="search-key-remove"
+                size="row"
+                variant="quiet"
+                isDisabled={!csrf || busy}
+                onPress={() => void remove()}
+              >
+                {txt.remove}
+              </ControlButton>
+            </>
+          )}
         </div>
         {state.refused_at ? (
           <p
@@ -699,7 +725,16 @@ export function useWebSearchPerson(
         </div>
       );
     });
+  const section =
+    csrf && (protectedOn || isProtected) ? (
+      <WebSearchProtected
+        csrf={csrf}
+        homeSource={state.source}
+        onChanged={() => load()}
+      />
+    ) : undefined;
   return {
+    section,
     card: card ?? undefined,
     tiles: tiles.length ? tiles : undefined,
     extra:

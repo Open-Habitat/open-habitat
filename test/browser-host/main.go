@@ -220,6 +220,10 @@ func main() {
 	if os.Getenv("BROWSER_HOST_MICROSOFT_COMPANION") == "1" {
 		msCompanion = newFakeMicrosoftCompanion()
 	}
+	var egressCompanion *fakeEgressCompanion
+	if os.Getenv("BROWSER_HOST_EGRESS_COMPANION") == "1" {
+		egressCompanion = &fakeEgressCompanion{}
+	}
 	giteaServer := startGiteaFixture(tmp)
 	if giteaServer != nil {
 		defer giteaServer.Close()
@@ -922,7 +926,7 @@ esac
 			cfg.SignIn, cfg.ClientID, cfg.ClientSecret, cfg.CallbackURL = gateway.SignInLocal, "", "", ""
 			provider, random = nil, localRandom
 		}
-		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{MessagingFixture: messaging, MicrosoftFixture: msCompanionCaller(msCompanion), Version: version, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
+		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{MessagingFixture: messaging, MicrosoftFixture: msCompanionCaller(msCompanion), EgressFixture: egressCaller(egressCompanion), Version: version, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", paths[p])
 		}, SnapshotPeerUID: func(c *net.UnixConn) int { return peers[c.RemoteAddr().String()] }})
 		if err != nil {
@@ -999,6 +1003,13 @@ esac
 				}
 				w.Header().Set("Content-Type", "application/json")
 				fmt.Fprintf(w, `{"view_id":%q}`, id)
+				return
+			case "/fixture/web-search-protected":
+				if egressCompanion == nil {
+					http.NotFound(w, r)
+					return
+				}
+				egressCompanion.fixture(w, r)
 				return
 			case "/fixture/microsoft-companion":
 				if msCompanion == nil {

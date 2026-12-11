@@ -27,7 +27,9 @@ const address = (name: string) => {
 
 /** Confirms one command-line request: the person types the code the CLI
  * printed, sees the one operation it asks for and confirms or denies it.
- * The confirmation runs the operation for that CLI, once. */
+ * The confirmation runs the operation for that CLI, once. It serves both
+ * protected Microsoft connections and the protected web search key, since
+ * one code may name either. */
 export function MicrosoftCliConfirm({
   csrf,
   close,
@@ -150,11 +152,21 @@ export function MicrosoftCliConfirm({
                           address(c.connection ?? ""),
                           levels.short[c.level ?? ""] ?? c.level ?? "",
                         )
-                      : t.disconnect(address(c.connection ?? ""))}
+                      : c.operation === "web-search-status"
+                        ? t.webSearchStatus
+                        : c.operation === "web-search-key"
+                          ? t.webSearchKey
+                          : c.operation === "web-search-disconnect"
+                            ? t.webSearchDisconnect
+                            : t.disconnect(address(c.connection ?? ""))}
                 </strong>
               </p>
               {c.operation === "move" && <p>{t.moveNotes}</p>}
-              <p>{t.onlyIfYours}</p>
+              <p>
+                {c.operation === "web-search-key"
+                  ? t.onlyYourKey
+                  : t.onlyIfYours}
+              </p>
             </div>
           )}
           {page.page === "result" && (

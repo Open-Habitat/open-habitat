@@ -1114,7 +1114,12 @@ export function IntegrationsOverview({
   /** The web search key, drawn by the app: its card goes after the
    * connected accounts and its tiles among those to add, as a newly
    * connected service would; extra (its dialog or a problem) after them. */
-  webSearch?: { card?: ReactNode; tiles?: ReactNode; extra?: ReactNode };
+  webSearch?: {
+    card?: ReactNode;
+    tiles?: ReactNode;
+    extra?: ReactNode;
+    section?: ReactNode;
+  };
   /** Inside onboarding: the step says what the integration is for and the
    * connect dialog carries the agent warning, so the page's own lead,
    * headings and closing note are left out. */
@@ -1486,6 +1491,7 @@ export function IntegrationsOverview({
         </>
       )}
       {webSearch?.extra}
+      {webSearch?.section}
       {compact ? null : <p className="ig-foot">{txt.foot}</p>}
     </div>
   );
