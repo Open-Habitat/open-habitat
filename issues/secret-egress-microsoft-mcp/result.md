@@ -394,26 +394,115 @@ confirmed locally and by the verifier claude-fable-5-2, and both fixed:
 
 No intake was needed.
 
+# Sixth part: trusted CLI for the companion routes
+
+Run 01m9h7q78cb0fzbx41fm537frd landed remaining item 1: the confirm-code
+CLI of ADR 0042 for status, move and disconnect of a held connection,
+behind the same experimental switch.
+
+- **Gateway** (`internal/gateway/microsoft_cli_linux.go`,
+  `contracts/v1/microsoft-cli.schema.json`). A client with no session and
+  no Origin asks `POST /api/v1/cli/microsoft/begin` for one operation and
+  gets a 256-bit transaction secret and an eight-character code (28-letter
+  alphabet). Nothing runs until the person, in an admitted Settings session
+  with Origin and CSRF, claims the code (`POST /api/v1/account/microsoft/cli`,
+  which binds the transaction to that session and shows the operation) and
+  confirms exactly what was shown. A mismatch ends the transaction unmade;
+  a denial ends it. The confirmation runs status and disconnect (companion
+  disconnect, then the daemon's unhold) once, or starts a move's fresh
+  sign-in under a companion binding derived from the transaction, distinct
+  from every Settings session's. The CLI's reads
+  (`POST /api/v1/cli/microsoft/run`) return the outcome and the Microsoft
+  code, and advance a move to the broker's `companion_use` and the daemon's
+  hold, as Settings does. Every step asks the broker again and requires the
+  claiming session to be alive, so logout, revocation or withdrawal stops
+  the operation and ends its sign-in. Unconfirmed transactions live 5
+  minutes, a move 20, a finished outcome 2; at most 64 exist; 10 wrong codes
+  per person lock claims for 10 minutes. The session's end, a cancel or
+  expiry stops a move between steps and ends its sign-in. Codes, secrets
+  and cookies are never logged.
+- **CLI**: `open-habitat agent microsoft-protected status|move|disconnect`
+  (`--connection`, `--level`, `--origin`, `--output=jsonl`, `--dry-run`),
+  origin by default from the public `/opt/open-habitat/site-origin.json`.
+  The transaction stays in the process; SIGINT/SIGTERM cancel it (130/143).
+  `--help` and the agent guide describe it.
+- **Settings**: "Vahvista komentorivin pyyntö" in the protected-storage
+  section opens the code dialog (`MicrosoftCliConfirm`).
+
+## What an operator installation must add
+
+Nothing. No unit, socket, broker, tmpfiles or package change.
+`scripts/verify-release.sh` and the operator template are unchanged. A site
+behind the opt-in Cloudflare Access ingress refuses the anonymous CLI
+routes, like every other route without an Access assertion.
+
+## Checks
+
+Focused Go `./internal/gateway` (confirmed once, replay and reads run
+nothing, expiry; begin refusals incl. Origin and the full table; claim only
+by the session, CSRF/Origin, another session cannot claim or confirm; wrong
+code limit across the person's sessions; mismatch and deny run nothing;
+disconnect with unhold outcomes; withdrawn person; move: code to the CLI,
+cutover order `authorize, authorize, companion_use, authorize` then hold,
+transaction binding, no second cutover; logout, cancel, expiry and refused
+activate end the sign-in and hold nothing), `./internal/cli` (arguments,
+dry run, JSONL stream and text, denial/mismatch/unknown reason/unconfirmed,
+cancel sends cancel; help parity tests), focused contracts (new schema,
+four examples, six negative cases), focused web (Vitest incl.
+`microsoftCli.test.ts`, Biome, types). Browser:
+`microsoft-cli.spec.ts` (new: CLI move confirmed with a code typed in lower
+case, axe on the dialog, claim runs nothing, Microsoft code only on the
+CLI's reads, move done and held, spent code refused, row isolated, CLI
+disconnect; wrong code, denial runs nothing, a browser Origin cannot begin)
+three runs, with `microsoft-protected.spec.ts` and
+`settings-experimental.spec.ts`, 2 workers. Evidence:
+`/var/tmp/agent-keep/secret-egress-microsoft-mcp/part6-browser.log`.
+No distinct-UID lab: no socket, companion, broker or UID boundary changed;
+the gateway reaches the companion and daemon only through the existing
+callers. Not exercised: a CLI on a real installation against the real
+companion, provider sign-in.
+
+## Review
+
+Critical rigor (new gateway authorization mechanism, root broker step,
+credential deletion). Finder gpt-6-astra proposed seven candidates; six were
+confirmed locally and by the verifier claude-fable-5-2, and fixed:
+
+- A cancel or expiry did not fence a move step already in flight, so a
+  cancelled move could still cut over; a cancel just before the sign-in
+  started could leave it running. Every step now requires the transaction
+  to be running and unexpired, and a sign-in started meanwhile is ended.
+- Logging out did not end a move's sign-in until the CLI read again. The
+  session-end hook now ends the transactions the session confirmed, and a
+  timer ends a move at its expiry.
+- A cached Microsoft code could be returned after the session ended; it no
+  longer is.
+- A move whose sign-in vanished could cut over an earlier connection of the
+  same name at another level; the confirmed level is now required.
+- The Settings dialog showed only the address, not the organisation; it now
+  shows both.
+- The CLI called a vanished transaction "nothing ran", which a restart or an
+  unobserved finish contradicts; it now says the outcome is unknown.
+
+Regression tests cover the first, second and fourth. Dropped: the anonymous
+begin can fill the 64-entry table (recorded below as a decision). No intake
+was needed.
+
 ## Remaining
 
-1. **Trusted CLI** for the companion routes, with the confirm-code flow of
-   ADR 0042: a code shown by the CLI confirmed in authenticated Settings,
-   giving one single-use authorization for that operation and connection.
-   This is a new authorization mechanism in the gateway and was left for
-   its own run.
-2. **Uncertain rotation**: detecting a companion cache MSAL can no longer
+1. **Uncertain rotation**: detecting a companion cache MSAL can no longer
    use (status "sign in again") is not built.
-3. **File-bearing calls** through bounded byte transfer on the person side,
+2. **File-bearing calls** through bounded byte transfer on the person side,
    replacing the host-path tools a holder refuses. Part 3's review notes
    still stand.
-4. **Agent skill text for held connections.** The generated personal-data
+3. **Agent skill text for held connections.** The generated personal-data
    skill lists daemon connections only, so a moved connection is described
    to agents by its Pi entries' descriptions alone.
-5. **Qualification** with the real native MCP and adapter under the
+4. **Qualification** with the real native MCP and adapter under the
    companion unit, a real systemd start of the use socket by the broker,
    and one fresh provider sign-in on an approved disposable account, before
    the switch becomes a default.
-6. **Retained copies outside the daemon's stores** (backups taken earlier,
+5. **Retained copies outside the daemon's stores** (backups taken earlier,
    copies the person made) cannot be found by the product. The move dialog
    says the earlier grant may stay valid until revoked.
 
@@ -528,3 +617,33 @@ No intake was needed.
   rare and get their name at the next legacy sign-in.
 - **The CLI is deferred** (Remaining 1), because it needs the confirm-code
   authorization, a new gateway mechanism.
+- **The CLI reaches the gateway over the site's public HTTPS origin, with
+  an anonymous begin.** The gateway has no listener a person's process can
+  reach by peer UID, and ADR 0042 forbids relaying control through the
+  daemon or the own-UID socket. A begin carries no authority, so it needs
+  no identity; the person's confirmation in Settings supplies it.
+  Alternative: a new gateway Unix socket with peer credentials. Rejected as
+  a new listener and unit for no added authority, since the confirmation
+  is needed anyway.
+- **The confirmation runs status and disconnect at once, in the Settings
+  request**, instead of on the CLI's next read, so they run under the full
+  session checks. A move's later steps run on the CLI's reads, because they
+  wait for the person at Microsoft.
+- **Status also needs a code.** The ADR's no-approval exception covers a
+  Settings session reading status; the CLI has no session, so its status
+  read is confirmed like the mutations.
+- **The confirmation lives as long as the claiming Settings session.**
+  Logout, revocation or withdrawal stops a move between steps and ends its
+  sign-in. Alternative: a fixed lifetime after confirmation; rejected
+  because it would outlive the session that authorized it.
+- **Limits**: unconfirmed 5 min, move 20 min (Microsoft's code lasts 15),
+  finished outcome 2 min, 64 transactions, 10 wrong codes per person per
+  10 min. An anonymous client can fill the table and make the CLI briefly
+  unavailable for everyone; it gains nothing else, and per-address limits
+  would see only the proxy's address. Settings is unaffected.
+- **The code alphabet has no vowels, 0, O, 1 or I**, so it forms no words
+  and is not easily confused with Microsoft's device code that follows.
+- **The command is `agent microsoft-protected`**, beside the other personal
+  commands agents use, although it talks to the gateway rather than the
+  agent socket. Its origin comes from `--origin` or the published site
+  file.
