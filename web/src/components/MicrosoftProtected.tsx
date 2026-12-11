@@ -32,13 +32,21 @@ export function protectedRows(
 ): Row[] {
   const rows: Row[] = [];
   const seen = new Set<string>();
+  // A move counts as finished only once the legacy connection is gone: held
+  // entries beside a remaining legacy store are a cutover that stopped half
+  // way, and finishing it (a repeated hold) removes the store.
+  const legacy = new Set(
+    accounts
+      .filter((a) => a.provider === "microsoft" && a.tenant_id)
+      .map((a) => connectionName(a.address, a.tenant_id as string)),
+  );
   for (const c of companion?.connections ?? []) {
     seen.add(c.name);
     rows.push({
       kind: "held",
       name: c.name,
       ready: c.state === "ready",
-      wired: held.includes(c.name),
+      wired: held.includes(c.name) && !legacy.has(c.name),
     });
   }
   // Entries that name a connection the companion no longer holds reach
@@ -384,7 +392,12 @@ function MoveDialog({
     if (owned.current && page.page === "code") {
       owned.current = false;
       // The attempt this dialog began ends with it.
-      void microsoftCompanion(csrf, { op: "cancel" }, signal()).catch(() => {});
+      // Its own signal: closing the dialog must not abort the cancel.
+      void microsoftCompanion(
+        csrf,
+        { op: "cancel" },
+        new AbortController().signal,
+      ).catch(() => {});
     }
     close();
   };

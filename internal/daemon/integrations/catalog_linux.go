@@ -1199,12 +1199,31 @@ func (c *Catalog) reconcile() SkillState {
 		}
 	}
 	c.relay.mu.Unlock()
+	// A connection cut over to the companion never syncs from what its
+	// legacy stores still hold: a cutover that stopped half way leaves them
+	// until a repeated hold removes them. Entries that cannot be read keep
+	// Microsoft's clients as they are, as for an unreadable provider.
+	held := map[string]bool{}
+	heldUnknown := false
+	if he, ok := c.entry(Microsoft).(HoldEntry); ok {
+		names, err := he.HeldAccounts(c.env)
+		if err != nil {
+			heldUnknown = true
+			unread[Microsoft] = true
+		}
+		for _, n := range names {
+			held[n] = true
+		}
+	}
 	desired := c.sync.running(unread)
 	for k := range blocked {
 		delete(desired, k)
 	}
+	for n := range held {
+		delete(desired, key{Microsoft, n})
+	}
 	for _, a := range accounts {
-		if blocked[key{a.entry.Provider(), a.address}] {
+		if blocked[key{a.entry.Provider(), a.address}] || a.entry.Provider() == Microsoft && (heldUnknown || held[a.address]) {
 			continue
 		}
 		if a.entry.Provider() == Microsoft && !microsoftServed(c.env, a.address) {

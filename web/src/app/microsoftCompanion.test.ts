@@ -59,14 +59,21 @@ describe("protected rows", () => {
         account("old@example.test"),
         account("eero@example.test", tenant),
       ],
-      [`eero@example.test~${tenant}`, `gone@example.test~${tenant}`],
+      [
+        `eero@example.test~${tenant}`,
+        `ilona@example.test~${tenant}`,
+        `gone@example.test~${tenant}`,
+      ],
       view([
         { name: `eero@example.test~${tenant}`, level: "full", state: "ready" },
+        { name: `ilona@example.test~${tenant}`, level: "full", state: "ready" },
         { name: `new@example.test~${tenant}`, level: "read", state: "ready" },
       ]),
     );
     expect(rows.map((r) => [r.kind, r.name, "wired" in r && r.wired])).toEqual([
-      ["held", `eero@example.test~${tenant}`, true],
+      // Held entries beside a legacy store that is still there: unfinished.
+      ["held", `eero@example.test~${tenant}`, false],
+      ["held", `ilona@example.test~${tenant}`, true],
       ["held", `new@example.test~${tenant}`, false],
       ["held", `gone@example.test~${tenant}`, true],
       ["legacy", `aino@example.test~${tenant}`, false],

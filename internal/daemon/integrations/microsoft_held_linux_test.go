@@ -173,3 +173,45 @@ func TestHoldRequestsAreExact(t *testing.T) {
 		t.Fatal("a refused request asked the companion", *probed)
 	}
 }
+
+// A cutover whose legacy removal fails stays held: the reconciliation that
+// follows never restarts the legacy sync from the stores still there, and a
+// repeated hold finishes the removal.
+func TestHalfFinishedHoldNeverSyncsTheLegacyStores(t *testing.T) {
+	env, c, _, _ := heldFixture(t)
+	h := c.Handler(allow)
+	c.write.Lock()
+	c.reconcile()
+	c.write.Unlock()
+	if !c.sync.supervised(key{Microsoft, testName}) {
+		t.Fatal("fixture: the legacy connection does not sync")
+	}
+	// A directory among the cache files makes the removal fail.
+	blocker := filepath.Join(env.Home, microsoftMCPDir, testName, "blocker")
+	if err := os.Mkdir(blocker, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, raw := call(t, h, "POST", AccountsPath, ownerA, holdBody("hold")); code != 503 {
+		t.Fatal("hold with a failing removal", code, raw)
+	}
+	_, list, _ := call(t, h, "GET", ListPath, ownerA, nil)
+	if held, _ := list["microsoft_held"].([]any); len(held) != 1 {
+		t.Fatal("entries not held", list["microsoft_held"])
+	}
+	if _, err := os.Stat(filepath.Join(env.Home, microsoftDir, testName+".conf")); err != nil {
+		t.Fatal("fixture: the removal did not stop before the rclone configuration", err)
+	}
+	c.write.Lock()
+	c.reconcile()
+	c.write.Unlock()
+	if c.sync.supervised(key{Microsoft, testName}) {
+		t.Fatal("legacy sync restarted for a held connection")
+	}
+	os.Remove(blocker)
+	if code, v, raw := call(t, h, "POST", AccountsPath, ownerA, holdBody("hold")); code != 200 || v["held"] != true {
+		t.Fatal("repeated hold", code, raw)
+	}
+	if _, err := os.Stat(filepath.Join(env.Home, microsoftDir, testName+".conf")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("legacy configuration remains", err)
+	}
+}
