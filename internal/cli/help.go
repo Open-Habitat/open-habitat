@@ -66,6 +66,9 @@ var helpSpecs = []helpSpec{
 	{"agent speech-key show", "Read whether the person has a dictation (Soniox) key: presence, region, source (own or site) and at most its last four characters", "agent speech-key show --json", nil},
 	{"agent speech-key update", "Save the person's own Soniox key from protected raw input, as Settings → dictation does; stored only after Soniox takes it, under the region it answered in", "agent speech-key update --secret-file - --json", []string{"--secret-file", "--dry-run"}},
 	{"agent speech-key delete", "Remove the dictation key file; dictation stops until a key is saved again", "agent speech-key delete --json", []string{"--dry-run"}},
+	{"agent microsoft-protected status", "List the Microsoft connections held in your protected storage (experimental). Prints a code the person confirms once in Settings → Agent data → Microsoft in protected storage; nothing runs before that, and the command never holds a session or token. Waits up to 5 minutes for the confirmation", "agent microsoft-protected status --output=jsonl", []string{"--origin", "--output=jsonl", "--dry-run"}},
+	{"agent microsoft-protected move", "Move one Microsoft connection from integration list into protected storage with a fresh sign-in (experimental): the person confirms the printed code in Settings, then signs in at Microsoft with the code that follows; the old sign-in, its caches and folder sync are removed from the home. Give both codes to the person; never replay after a lost reply, read status first", "agent microsoft-protected move --connection person@example.test~00000000-0000-4000-8000-000000000001 --level read --output=jsonl", []string{"--connection", "--level", "--origin", "--output=jsonl", "--dry-run"}},
+	{"agent microsoft-protected disconnect", "Remove one connection from protected storage after the person confirms the printed code in Settings; agents lose it at once. The grant at Microsoft is not revoked", "agent microsoft-protected disconnect --connection person@example.test~00000000-0000-4000-8000-000000000001 --output=jsonl", []string{"--connection", "--origin", "--output=jsonl", "--dry-run"}},
 	{"agent experimental list", "List this release's experimental features and your saved switches", "agent experimental list --json", nil},
 	{"agent experimental update", "Change your own experimental switch; use an id from list and exactly one of --on or --off", "agent experimental update multiplayer --on --json", []string{"--on", "--off", "--dry-run"}},
 	{"agent recap-settings show", "Read the conversation recap settings Pi keeps in its settings.json", "agent recap-settings show --json", nil},
@@ -243,6 +246,21 @@ func commandHelp(args []string) (any, error) {
 			}
 			if key == "agent attachment show" && f == "--output" {
 				flag["description"] = "Required: new private file for binary attachment bytes, not JSONL; never overwrites or prints bytes inline; - is not supported"
+			}
+			if strings.HasPrefix(key, "agent microsoft-protected ") {
+				switch f {
+				case "--connection":
+					flag["description"] = "Required: <address>~<organisation GUID>, the name status or integration list (address and tenant_id) gives the connection"
+				case "--level":
+					flag["description"] = "Required: the connection's permission level in protected storage"
+					flag["possible_values"] = []string{"full", "nosend", "drafts", "read"}
+				case "--origin":
+					flag["description"] = "The site's https://host[:port]; default: the origin the site publishes in " + siteOriginFile
+				case "--output=jsonl":
+					flag["description"] = "Versioned stdout progress (confirm code, Microsoft code) and exactly one terminal event; without it progress goes to stderr and the result to stdout; mutually exclusive with --json"
+				case "--dry-run":
+					flag["description"] = "Validate and show the request without contacting the site; the only form that accepts --json"
+				}
 			}
 			if key == "agent conversation create" {
 				switch f {

@@ -505,6 +505,22 @@ failed login. An attempt the person started in the browser is separate: it can
 block a new start but cannot be read or cancelled from here. GitHub CLI login
 stays with `gh auth`.
 
+**Microsoft in protected storage** (experimental). A Microsoft connection can
+be moved into the person's protected storage, a separate server account you
+cannot reach; its sends, deletions and shares are then asked of the person in
+the browser. `microsoft-protected status`, `move --connection NAME --level
+LEVEL` and `disconnect --connection NAME` work through the site, not your
+account: each prints a code the person confirms once in Settings → *Tiedot
+agenteille* → *Microsoft suojatussa säilössä*, and nothing runs before that.
+Use `--output=jsonl` and give the person the `confirm` code; for a move, then
+the Microsoft `user_code` and `verification_uri`, signed in with the
+connection's own account. NAME is `address~tenant_id` from `integration list`.
+A denial, a mismatch or an expired code ran nothing; any other failure may
+have, so read `status` before trying again. A move removes the old sign-in,
+its caches and folder sync from the home; open conversations reach the moved
+connection once restarted, and file-path tools are not available on it.
+Disconnecting does not revoke the grant at Microsoft.
+
 ## Account keys: SSH, age and SOPS
 
 The account's SSH and age keys are made on the account and never leave it.
