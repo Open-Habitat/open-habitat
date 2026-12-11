@@ -11,7 +11,8 @@
     "@open-habitat/pi-page-reader": "https://github.com/Open-Habitat/pi-page-reader/releases/download/v0.1.0/open-habitat-pi-page-reader-0.1.0.tgz",
     "playwright-core": "1.58.0",
     "@mozilla/readability": "0.6.0",
-    "turndown": "7.2.0"
+    "turndown": "7.2.0",
+    "undici": "8.12.4"
   },
   "overrides": {
     "@aliou/pi-processes": {

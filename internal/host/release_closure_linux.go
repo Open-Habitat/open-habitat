@@ -240,12 +240,12 @@ func validCoreAgentTools(files map[string]RuntimeFile, components map[string]Run
 	}
 	// The Pi extensions the launcher and the daemon load: the one that offers
 	// the skills, the provider's own web search and the page reader.
-	for _, path := range []string{"runtime/taskfleet/extension.mjs", "runtime/page-reader/extension.mjs"} {
+	for _, path := range []string{"runtime/taskfleet/extension.mjs", "runtime/page-reader/extension.mjs", "runtime/web-search/extension.mjs"} {
 		if files[path].Component != "agent-launcher" {
 			return false
 		}
 	}
-	if files["runtime/web-search/extension.mjs"].Component != "npm:node_modules/@open-habitat/pi-web-search" {
+	if files["runtime/node_modules/@open-habitat/pi-web-search/extension.mjs"].Component != "npm:node_modules/@open-habitat/pi-web-search" {
 		return false
 	}
 	if files["runtime/node_modules/@open-habitat/pi-page-reader/extension.mjs"].Component != "npm:node_modules/@open-habitat/pi-page-reader" {

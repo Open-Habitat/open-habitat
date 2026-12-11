@@ -117,10 +117,10 @@ def build(work, out, release_target, inputs=Path('/inputs')):
     for name in ('pbcopy', 'pbpaste'):
         put(inputs / 'agent-bin' / name, 'runtime/agent-bin/' + name, 'agent-launcher')
     put(inputs / 'taskfleet-skills.mjs', 'runtime/taskfleet/extension.mjs', 'agent-launcher')
-    # Keep the loader's runtime entry point stable, but attribute its bytes
-    # and licence to the digest-locked upstream package, not our launcher.
-    put(work / 'npm/node_modules/@open-habitat/pi-web-search/extension.mjs',
-        'runtime/web-search/extension.mjs', 'npm:node_modules/@open-habitat/pi-web-search')
+    # The search extension's entry point is our loader, which sends its one
+    # request through iron where iron runs; the extension itself is the
+    # digest-locked upstream package in node_modules.
+    put(inputs / 'web-search-loader.mjs', 'runtime/web-search/extension.mjs', 'agent-launcher')
     # The agents' page reader and the headless shell it renders with, which
     # every installation gets (Jari, 2026-11-10); the browser profile's QA
     # Playwright uses the same shell.

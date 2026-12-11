@@ -49,16 +49,28 @@ in the installed package's `native-search.json`. The daemon reads that file
 rather than keeping a table of its own, so a provider the extension starts
 covering reaches the person's view with the pin.
 
+`runtime/web-search/extension.mjs` is the product's own loader
+(`web-search-loader.mjs`), not the package: it passes the installed package's
+`createExtension` a `fetch` that sends the search request through the
+installation's iron-proxy while one publishes its address and CA
+(`/run/open-habitat-iron`, ADR 0044), and plainly otherwise. Only that one
+request goes through iron, never a proxy setting in the environment: iron
+intercepts TLS, so `HTTPS_PROXY` would break `curl`, `git` and every other
+tool an agent runs. The loader imports `undici` (a direct dependency of the
+runtime package, at the version Pi needs) for its proxy agent; keep the two in
+step when Pi's pin changes. The package itself stays in `node_modules` under
+its own component.
+
 The web-search source and device tests live in the public
 `Open-Habitat/pi-web-search` repository. Raise its release URL in `package.json`
 and regenerate `package-lock.json` with npm's `--package-lock-only
 --ignore-scripts`; review the version, integrity digest and MIT licence, and
 raise the required version in `internal/host/release_closure_linux.go` and its
-fixture. The builder uses the npm lock's digest-verified bytes and records both
-the package and the stable `runtime/web-search/extension.mjs` entry point under
-the npm component, with the upstream LICENSE. Run upstream tests and plain-Pi
-git-package installation, then the product closure tests and core build. Pin
-changes require new core archives; never reuse an old core for that release.
+fixture. The builder uses the npm lock's digest-verified bytes and records the
+package under the npm component, with the upstream LICENSE; the loader above is
+an `agent-launcher` file. Run upstream tests and plain-Pi git-package
+installation, then the product closure tests and core build. Pin changes
+require new core archives; never reuse an old core for that release.
 
 The page-reader source and device tests live in the public
 `Open-Habitat/pi-page-reader` repository, released and pinned in the npm lock

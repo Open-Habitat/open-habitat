@@ -154,7 +154,8 @@ func coreClosure(mutate func(files map[string]RuntimeFile, versions map[string]s
 	files["runtime/agent-bin/pbpaste"] = RuntimeFile{Component: "agent-launcher", Mode: 0755}
 	files["runtime/taskfleet/skills/worktree-merge/SKILL.md"] = RuntimeFile{Component: "taskfleet", Mode: 0644}
 	files["runtime/taskfleet/extension.mjs"] = RuntimeFile{Component: "agent-launcher", Mode: 0644}
-	files["runtime/web-search/extension.mjs"] = RuntimeFile{Component: "npm:node_modules/@open-habitat/pi-web-search", Mode: 0644}
+	files["runtime/web-search/extension.mjs"] = RuntimeFile{Component: "agent-launcher", Mode: 0644}
+	files["runtime/node_modules/@open-habitat/pi-web-search/extension.mjs"] = RuntimeFile{Component: "npm:node_modules/@open-habitat/pi-web-search", Mode: 0644}
 	files["runtime/page-reader/extension.mjs"] = RuntimeFile{Component: "agent-launcher", Mode: 0644}
 	files["runtime/node_modules/@open-habitat/pi-page-reader/extension.mjs"] = RuntimeFile{Component: "npm:node_modules/@open-habitat/pi-page-reader", Mode: 0644}
 	files["runtime/browsers/chromium_headless_shell-1208/chrome-linux/headless_shell"] = RuntimeFile{Component: "chromium-headless-shell", Mode: 0755}
@@ -209,8 +210,14 @@ func TestReleaseClosureCoreAgentTools(t *testing.T) {
 		"web search unpinned": func(_ map[string]RuntimeFile, v map[string]string) {
 			v["npm:node_modules/@open-habitat/pi-web-search"] = "0.1.0"
 		},
-		"web search wrong owner": func(f map[string]RuntimeFile, _ map[string]string) {
-			f["runtime/web-search/extension.mjs"] = RuntimeFile{Component: "agent-launcher", Mode: 0644}
+		"web search loader wrong owner": func(f map[string]RuntimeFile, _ map[string]string) {
+			f["runtime/web-search/extension.mjs"] = RuntimeFile{Component: "npm:node_modules/@open-habitat/pi-web-search", Mode: 0644}
+		},
+		"web search package missing": func(f map[string]RuntimeFile, _ map[string]string) {
+			delete(f, "runtime/node_modules/@open-habitat/pi-web-search/extension.mjs")
+		},
+		"web search package owner": func(f map[string]RuntimeFile, _ map[string]string) {
+			f["runtime/node_modules/@open-habitat/pi-web-search/extension.mjs"] = RuntimeFile{Component: "agent-launcher", Mode: 0644}
 		},
 		"page reader missing": func(f map[string]RuntimeFile, _ map[string]string) { delete(f, "runtime/page-reader/extension.mjs") },
 		"page reader package missing": func(f map[string]RuntimeFile, _ map[string]string) {
