@@ -121,6 +121,9 @@ def build(work, out, release_target, inputs=Path('/inputs')):
     # request through iron where iron runs; the extension itself is the
     # digest-locked upstream package in node_modules.
     put(inputs / 'web-search-loader.mjs', 'runtime/web-search/extension.mjs', 'agent-launcher')
+    # Model-provider keys kept behind iron: Pi holds the person's proxy token,
+    # and this sends the requests that carry one through iron.
+    put(inputs / 'model-keys-loader.mjs', 'runtime/model-keys/extension.mjs', 'agent-launcher')
     # The agents' page reader and the headless shell it renders with, which
     # every installation gets (Jari, 2026-11-10); the browser profile's QA
     # Playwright uses the same shell.

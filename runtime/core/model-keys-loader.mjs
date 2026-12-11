@@ -1,0 +1,101 @@
+// The route of model-provider API keys through the installation's iron-proxy
+// (ADR 0044). Where an API key is kept behind iron, Pi holds the person's proxy
+// token as that provider's key; this sends the one kind of request that
+// carries such a token (a provider's own host, a token in a key header) through
+// iron's tunnel, which swaps in the real key. Nothing else goes there: iron
+// intercepts TLS, so a proxy setting in the agent's environment would break
+// every other tool the agent runs. Requests without a token (subscriptions,
+// OAuth sign-ins, a key kept the old way) are untouched.
+//
+// It is loaded as a Pi extension (conversations, Taskfleet workers and the
+// terminal's `pi`) and imported by the daemon's own model helpers, and works by
+// wrapping the global fetch the provider clients use. A broken route must not
+// look like a broken key: with no iron to send it through, or when the provider
+// still refuses the key, the reply says what to do.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { rootCertificates } from 'node:tls';
+import { fetch as proxiedFetch, ProxyAgent } from 'undici';
+
+// What iron publishes while it runs: its tunnel address and its CA, which is
+// public. The directory is the service's runtime directory.
+const directory = process.env.OH_IRON_RUN_DIR || '/run/open-habitat-iron';
+
+// The providers' hosts, those of ironproxy.Services in the Go code; a test
+// there keeps the two lists equal.
+const hosts = new Set(['api.anthropic.com', 'api.openai.com', 'api.deepseek.com', 'generativelanguage.googleapis.com']);
+const proxyToken = /ohp_[A-Za-z0-9_-]{16,64}/;
+const idleTimeoutMs = 300_000;
+
+const down = 'The AI key of this account is kept by the installation\'s key proxy, and the proxy is not running. Ask the operator to start it (systemctl start open-habitat-iron.service), then send the message again.';
+const refused = 'The AI provider did not accept this account\'s key. The key is kept by the installation\'s key proxy: save it again in Settings > AI. If every provider says this, ask the operator whether the key proxy (open-habitat-iron.service) is running.';
+
+let agent;
+let agentFor = '';
+function iron() {
+	let address, ca;
+	try {
+		address = readFileSync(join(directory, 'proxy'), 'utf8').trim();
+		ca = readFileSync(join(directory, 'ca.crt'), 'utf8');
+	} catch {
+		return undefined;
+	}
+	if (!/^127\.0\.0\.1:[0-9]{1,5}$/.test(address) || !ca.includes('BEGIN CERTIFICATE')) return undefined;
+	// iron's address changes whenever it restarts.
+	if (agentFor !== address + ca) {
+		agent = new ProxyAgent({ uri: `http://${address}`, requestTls: { ca: [...rootCertificates, ca] }, headersTimeout: idleTimeoutMs, bodyTimeout: idleTimeoutMs });
+		agentFor = address + ca;
+	}
+	return agent;
+}
+
+// An error the providers' clients show as the provider's own: both the OpenAI
+// and the Anthropic shape. Neither the status nor the error type may be one
+// that Pi retries (424, 401; not "api_error"), since waiting does not fix this.
+function failure(status, type, message) {
+	return new Response(JSON.stringify({ type: 'error', error: { type, message } }), { status, headers: { 'content-type': 'application/json' } });
+}
+
+function route(previous) {
+	return async function routedFetch(input, init) {
+		let request = init;
+		let url;
+		try {
+			url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
+		} catch {
+			return previous(input, init);
+		}
+		if (url.protocol !== 'https:' || !hosts.has(url.hostname)) return previous(input, init);
+		const fromRequest = typeof input === 'string' || input instanceof URL ? undefined : input;
+		let carries = false;
+		for (const [, value] of new Headers(init?.headers ?? fromRequest?.headers)) carries = carries || proxyToken.test(value);
+		if (!carries) return previous(input, init);
+		const dispatcher = iron();
+		if (!dispatcher) return failure(424, 'invalid_request_error', down);
+		if (fromRequest) request = { method: fromRequest.method, headers: fromRequest.headers, body: fromRequest.body, duplex: 'half', signal: fromRequest.signal, ...init };
+		let response;
+		try {
+			response = await proxiedFetch(url, { ...request, dispatcher });
+		} catch (error) {
+			if (request?.signal?.aborted) throw error;
+			return failure(424, 'invalid_request_error', down);
+		}
+		if (response.status === 401) {
+			response.body?.cancel().catch(() => {});
+			return failure(401, 'authentication_error', refused);
+		}
+		return response;
+	};
+}
+
+const installed = Symbol.for('open-habitat.model-keys-route');
+export function install() {
+	if (globalThis[installed]) return;
+	globalThis[installed] = true;
+	globalThis.fetch = route(globalThis.fetch);
+}
+
+install();
+
+// As a Pi extension it adds nothing: the route is installed by loading it.
+export default function () {}

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# End-to-end proof for the web search key behind iron (ADR 0044), on this
-# machine and without network: the pinned iron-proxy run by a transient systemd
+# End-to-end proof for the web search key and the model-provider API keys
+# behind iron (ADR 0044), on this machine and without network: the pinned iron-proxy run by a transient systemd
 # user unit with the service's sandbox and the product's own `iron exec`, the
 # gateway's store and a person's daemon saving a key and token as in
 # production, and real Pi from a core runtime searching, as a conversation and
 # as a Taskfleet worker's launcher does, through a synthetic model and a
-# synthetic search service. It asserts the search works through the token and
+# synthetic search service; for model keys, real Pi takes a turn on Anthropic
+# and on OpenAI against synthetic providers. It asserts the search works through the token and
 # that the real key is in no file, environment, conversation or log the
 # person's account reaches. See test/web-search-iron/lab_linux_test.go.
 #
@@ -38,13 +39,14 @@ trap 'rm -rf -- "$work"' EXIT
 export TMPDIR=$work
 timeout 600 go build -o "$work/open-habitat" "$repo/cmd/open-habitat"
 # The runtime the lab runs Pi from: the given one, with the product's own
-# search loader and launcher in place of its copies.
+# loaders and launcher in place of its copies.
 rt=$work/runtime
-mkdir "$rt" "$rt/web-search" "$rt/agent-bin"
+mkdir "$rt" "$rt/web-search" "$rt/model-keys" "$rt/agent-bin"
 for entry in "$core"/*; do
-  case $(basename "$entry") in web-search|agent-bin) ;; *) ln -s "$entry" "$rt/$(basename "$entry")" ;; esac
+  case $(basename "$entry") in web-search|model-keys|agent-bin) ;; *) ln -s "$entry" "$rt/$(basename "$entry")" ;; esac
 done
 cp "$repo/runtime/core/web-search-loader.mjs" "$rt/web-search/extension.mjs"
+cp "$repo/runtime/core/model-keys-loader.mjs" "$rt/model-keys/extension.mjs"
 cp "$repo/runtime/core/agent-bin/pi" "$rt/agent-bin/pi"
 chmod 755 "$rt/agent-bin/pi"
 cd "$repo"

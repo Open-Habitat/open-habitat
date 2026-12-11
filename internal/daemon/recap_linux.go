@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,6 +31,11 @@ func (c *ConversationController) piArgs() ([]string, error) {
 	bridge := filepath.Join(filepath.Dir(filepath.Dir(c.runtime.Node)), "node_modules/pi-claude-bridge/src/index.ts")
 	if info, err := os.Stat(bridge); err == nil && info.Mode().IsRegular() {
 		args = append(args, "--extension", bridge)
+	}
+	// The route of API keys kept behind the installation's iron-proxy, which
+	// every Pi that sends a provider request needs (ADR 0044).
+	if route := modelKeysRoute(c.runtime.Node); route != "" {
+		args = append(args, "--extension", route)
 	}
 	// The provider's own web search, from the same tree as the bridge whose
 	// Claude Code the runtime build gives WebSearch and WebFetch.
@@ -694,4 +700,24 @@ func nativeSettingsProvideProcesses(home string) bool {
 		}
 	}
 	return false
+}
+
+// modelKeysRoute is the core runtime's route of model-provider keys through
+// iron, "" where the runtime has none (a synthetic one).
+func modelKeysRoute(node string) string {
+	route := filepath.Join(filepath.Dir(filepath.Dir(node)), "model-keys/extension.mjs")
+	if info, err := os.Stat(route); err == nil && info.Mode().IsRegular() {
+		return route
+	}
+	return ""
+}
+
+// modelKeysImport preloads the route into one of the daemon's own Node helpers
+// that sends provider requests with the person's keys (conversation titles,
+// workspace icons).
+func modelKeysImport(node string) []string {
+	if route := modelKeysRoute(node); route != "" {
+		return []string{"--import", (&url.URL{Scheme: "file", Path: route}).String()}
+	}
+	return nil
 }

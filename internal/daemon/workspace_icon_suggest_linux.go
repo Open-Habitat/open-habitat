@@ -561,7 +561,7 @@ func (c *ConversationController) suggestIcons(ctx context.Context, input []byte)
 	if deadline, ok := ctx.Deadline(); ok {
 		budget = max(time.Until(deadline)-2*time.Second, time.Second)
 	}
-	cmd := exec.CommandContext(ctx, c.runtime.Node, "--input-type=module", "-e", iconHelper, c.runtime.Entry, backgroundModelURL, bridge, strconv.FormatInt(budget.Milliseconds(), 10))
+	cmd := exec.CommandContext(ctx, c.runtime.Node, append(modelKeysImport(c.runtime.Node), "--input-type=module", "-e", iconHelper, c.runtime.Entry, backgroundModelURL, bridge, strconv.FormatInt(budget.Milliseconds(), 10))...)
 	cmd.Env = []string{"HOME=" + c.home, "PATH=/usr/bin:/bin", "USER=" + c.cfg.Username}
 	// The person's home, not a workspace: no project settings of a
 	// repository apply to the model call.

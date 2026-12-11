@@ -111,7 +111,7 @@ try {
 }' 2>/dev/null; then
 		set -- --approve "$@"
 	fi
-	for extension in "$runtime/taskfleet/extension.mjs" "$runtime/web-search/extension.mjs" "$runtime/page-reader/extension.mjs" "$runtime/node_modules/pi-claude-bridge/src/index.ts"; do
+	for extension in "$runtime/model-keys/extension.mjs" "$runtime/taskfleet/extension.mjs" "$runtime/web-search/extension.mjs" "$runtime/page-reader/extension.mjs" "$runtime/node_modules/pi-claude-bridge/src/index.ts"; do
 		if [ -f "$extension" ]; then
 			set -- --extension "$extension" "$@"
 		fi

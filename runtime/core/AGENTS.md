@@ -61,6 +61,19 @@ runtime package, at the version Pi needs) for its proxy agent; keep the two in
 step when Pi's pin changes. The package itself stays in `node_modules` under
 its own component.
 
+`runtime/model-keys/extension.mjs` (`model-keys-loader.mjs`) is the same idea
+for model-provider API keys (ADR 0044): Pi holds the person's proxy token as the
+key, and the loader wraps the global `fetch` so that a request to a provider's
+own host (the list in `ironproxy.Services`, which a test keeps equal) that
+carries a token is sent through iron's tunnel, and nothing else is. It is
+loaded as an extension by the `pi` launcher and the daemon's Pi children, and
+preloaded (`--import`) into the daemon's own Node helpers that call a model.
+With no iron to send through it answers 424 and when the provider still refuses
+the key it answers 401, each as an error body in the providers' own shape with
+words that name the fix, and with a type and status that Pi does not retry: a
+retry waits for nothing. Keep it in step with the search loader's copy of the
+iron address and CA reading.
+
 The web-search source and device tests live in the public
 `Open-Habitat/pi-web-search` repository. Raise its release URL in `package.json`
 and regenerate `package-lock.json` with npm's `--package-lock-only

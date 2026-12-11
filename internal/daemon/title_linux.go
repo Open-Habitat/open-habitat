@@ -61,7 +61,7 @@ func (c *ConversationController) generateTitle(text string, model *piStartupChoi
 	if info, err := os.Stat(bridge); err != nil || !info.Mode().IsRegular() {
 		bridge = ""
 	}
-	args := []string{"--input-type=module", "-e", titleHelper, c.runtime.Entry, backgroundModelURL}
+	args := append(modelKeysImport(c.runtime.Node), "--input-type=module", "-e", titleHelper, c.runtime.Entry, backgroundModelURL)
 	if model != nil {
 		args = append(args, model.Provider, model.Model)
 	} else {

@@ -48,6 +48,13 @@ const (
 
 const realKey = "BSAreal00000000000000000000Qx42"
 
+// The model providers' real keys, which only the synthetic providers should
+// ever see.
+const (
+	realAnthropicKey = "sk-ant-real-0000000000000000000000Zq91"
+	realOpenAIKey    = "sk-real-openai-00000000000000000000Zq92"
+)
+
 type request struct{ host, token string }
 
 type internet struct {
@@ -75,10 +82,51 @@ func cert(t *testing.T) ([]byte, tls.Certificate) {
 	must(t, err)
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "synthetic internet"},
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
-		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true, IsCA: true, DNSNames: []string{ironproxy.SearchHost}}
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true, IsCA: true, DNSNames: []string{ironproxy.SearchHost, "api.anthropic.com", "api.openai.com"}}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
 	must(t, err)
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+// modelReply is what the synthetic providers answer a turn with.
+const modelReply = "SYNTHETIC-PROVIDER-ANSWER"
+
+func sse(w io.Writer, event string, data any) {
+	b, _ := json.Marshal(data)
+	fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, b)
+}
+
+// modelProvider answers 401 to a key it does not know and the streamed turn of
+// a model to one it does.
+func modelProvider(w http.ResponseWriter, known bool, stream func(io.Writer)) {
+	if !known {
+		w.WriteHeader(401)
+		io.WriteString(w, `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}`)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	stream(w)
+}
+
+func anthropicStream(w io.Writer) {
+	sse(w, "message_start", map[string]any{"type": "message_start", "message": map[string]any{"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-haiku-4-5", "content": []any{}, "stop_reason": nil, "usage": map[string]any{"input_tokens": 1, "output_tokens": 0}}})
+	sse(w, "content_block_start", map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "text", "text": ""}})
+	sse(w, "content_block_delta", map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "text_delta", "text": modelReply}})
+	sse(w, "content_block_stop", map[string]any{"type": "content_block_stop", "index": 0})
+	sse(w, "message_delta", map[string]any{"type": "message_delta", "delta": map[string]any{"stop_reason": "end_turn"}, "usage": map[string]any{"output_tokens": 1}})
+	sse(w, "message_stop", map[string]any{"type": "message_stop"})
+}
+
+func openAIStream(w io.Writer) {
+	item := func(status string, content []any) map[string]any {
+		return map[string]any{"type": "message", "id": "msg_1", "role": "assistant", "status": status, "content": content}
+	}
+	done := item("completed", []any{map[string]any{"type": "output_text", "text": modelReply, "annotations": []any{}}})
+	sse(w, "response.created", map[string]any{"type": "response.created", "response": map[string]any{"id": "resp_1", "status": "in_progress"}})
+	sse(w, "response.output_item.added", map[string]any{"type": "response.output_item.added", "output_index": 0, "item": item("in_progress", []any{})})
+	sse(w, "response.output_text.delta", map[string]any{"type": "response.output_text.delta", "output_index": 0, "item_id": "msg_1", "content_index": 0, "delta": modelReply})
+	sse(w, "response.output_item.done", map[string]any{"type": "response.output_item.done", "output_index": 0, "item": done})
+	sse(w, "response.completed", map[string]any{"type": "response.completed", "response": map[string]any{"id": "resp_1", "status": "completed", "output": []any{done}, "usage": map[string]any{"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}}})
 }
 
 // syntheticInternet is a search service that knows one key, and the
@@ -87,10 +135,24 @@ func syntheticInternet(t *testing.T, n *internet) (forwarder, caFile string) {
 	pemBytes, c := cert(t)
 	brave := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := r.Header.Get(ironproxy.SearchHeader)
+		if token == "" {
+			token = r.Header.Get("X-Api-Key")
+		}
+		if token == "" {
+			token = strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		}
 		n.mu.Lock()
 		n.seen = append(n.seen, request{r.Host, token})
 		n.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Host == "api.anthropic.com" && r.URL.Path == "/v1/messages":
+			modelProvider(w, token == realAnthropicKey, anthropicStream)
+			return
+		case r.Host == "api.openai.com" && r.URL.Path == "/v1/responses":
+			modelProvider(w, token == realOpenAIKey, openAIStream)
+			return
+		}
 		if token != realKey {
 			w.WriteHeader(401)
 			io.WriteString(w, `{"error":{"code":"SUBSCRIPTION_TOKEN_INVALID"}}`)
@@ -248,17 +310,14 @@ func leaks(t *testing.T, root, secret string) []string {
 	return found
 }
 
-func TestWebSearchBehindIronUnderSystemd(t *testing.T) {
-	binary, ironBin, rt := os.Getenv("OH_BINARY"), os.Getenv("OH_IRON_BINARY"), os.Getenv("OH_CORE_RUNTIME")
-	if os.Getenv("OH_WEB_SEARCH_LAB") != "1" || binary == "" || ironBin == "" || rt == "" {
-		t.Skip("scripts/test-web-search-iron.sh runs this lab")
-	}
-	n := &internet{}
-	forwarder, internetCA := syntheticInternet(t, n)
-	model := &fakeModel{}
-	modelServer := httptest.NewServer(model)
-	t.Cleanup(modelServer.Close)
+// ironUnit is the running service of the lab: the store of its state
+// directory and where its published files and log are.
+type ironUnit struct {
+	store               *ironproxy.Store
+	state, run, logFile string
+}
 
+func startIronUnit(t *testing.T, binary, ironBin, forwarder, internetCA string) *ironUnit {
 	// The unit: the product binary's own `iron exec` with the pinned
 	// iron-proxy beside it, in the service's sandbox. systemd gives it the
 	// state and runtime directories, as the installed unit does. A user
@@ -321,13 +380,29 @@ func TestWebSearchBehindIronUnderSystemd(t *testing.T) {
 		}
 	}
 
+	return &ironUnit{store: store, state: state, run: run, logFile: logFile}
+}
+
+func TestWebSearchBehindIronUnderSystemd(t *testing.T) {
+	binary, ironBin, rt := os.Getenv("OH_BINARY"), os.Getenv("OH_IRON_BINARY"), os.Getenv("OH_CORE_RUNTIME")
+	if os.Getenv("OH_WEB_SEARCH_LAB") != "1" || binary == "" || ironBin == "" || rt == "" {
+		t.Skip("scripts/test-web-search-iron.sh runs this lab")
+	}
+	n := &internet{}
+	forwarder, internetCA := syntheticInternet(t, n)
+	model := &fakeModel{}
+	modelServer := httptest.NewServer(model)
+	t.Cleanup(modelServer.Close)
+
+	u := startIronUnit(t, binary, ironBin, forwarder, internetCA)
+	store, run, logFile := u.store, u.run, u.logFile
 	ctx := context.Background()
 	alice, bob := newPerson(t, "alice", modelServer.URL), newPerson(t, "bob", modelServer.URL)
 
 	// The gateway's part of saving alice's key, then her daemon's.
 	token, err := store.Token(ctx, aliceID)
 	must(t, err)
-	must(t, store.SetOwn(ctx, aliceID, realKey))
+	must(t, store.SetOwn(ctx, aliceID, ironproxy.Search, realKey))
 	if got, err := alice.web.GiveKey(token, "brave", realKey[len(realKey)-4:], "own"); err != nil || got != "saved" {
 		t.Fatalf("daemon gift: %q %v", got, err)
 	}
@@ -400,5 +475,165 @@ func TestWebSearchBehindIronUnderSystemd(t *testing.T) {
 	alice.pi(t, rt, run, false, model)
 	if seen := n.take(); len(seen) != 1 || seen[0].token != token {
 		t.Fatalf("a revoked token reached the service as %v", seen)
+	}
+}
+
+// piDevice is the person's daemon side of Pi's credentials, with the product's
+// own helper, working on the person's home.
+func (p *person) piDevice(rt string) *daemon.PiDevice {
+	pi := filepath.Join(rt, "node_modules/@earendil-works/pi-coding-agent")
+	return &daemon.PiDevice{Home: p.home, Node: filepath.Join(rt, "bin", "node"), Entry: filepath.Join(pi, "dist/index.js"), Manifest: filepath.Join(pi, "package.json"), FixtureHome: true}
+}
+
+// provider runs real Pi for the person on a model of an API-key provider, as
+// a browser conversation does (cli.js and the route extension by path) or as
+// a Taskfleet worker does (the agent-bin launcher and its own extension list).
+// runDir is where Pi looks for iron's published files.
+func (p *person) provider(t *testing.T, rt, runDir string, worker bool, provider, model string) string {
+	t.Helper()
+	args := []string{"-p", "Say hello.", "--provider", provider, "--model", model, "--thinking", "off", "--no-session", "--no-approve", "--no-tools"}
+	var cmd *exec.Cmd
+	if worker {
+		cmd = exec.Command(filepath.Join(rt, "agent-bin", "pi"), args...)
+	} else {
+		cmd = exec.Command(filepath.Join(rt, "bin", "node"), append([]string{filepath.Join(rt, "node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js"), "--extension", filepath.Join(rt, "model-keys", "extension.mjs")}, args...)...)
+	}
+	cmd.Env = []string{"HOME=" + p.home, "PATH=/usr/bin:/bin", "PI_OFFLINE=1", "OH_IRON_RUN_DIR=" + runDir}
+	cmd.Dir = filepath.Join(p.home, "src", "work")
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	done := make(chan error, 1)
+	must(t, cmd.Start())
+	go func() { done <- cmd.Wait() }()
+	select {
+	case <-done:
+	case <-time.After(90 * time.Second):
+		cmd.Process.Kill()
+		t.Fatalf("Pi did not finish:\n%s", out.String())
+	}
+	return out.String()
+}
+
+// Model-provider API keys behind iron, with real Pi: a conversation and the
+// launcher a Taskfleet worker uses take their turn on Anthropic and on OpenAI
+// with only a proxy token in the person's home, and the provider sees the real
+// key. A key that was in the home is moved. A broken route says what to do.
+func TestModelKeysBehindIronUnderSystemd(t *testing.T) {
+	binary, ironBin, rt := os.Getenv("OH_BINARY"), os.Getenv("OH_IRON_BINARY"), os.Getenv("OH_CORE_RUNTIME")
+	if os.Getenv("OH_WEB_SEARCH_LAB") != "1" || binary == "" || ironBin == "" || rt == "" {
+		t.Skip("scripts/test-web-search-iron.sh runs this lab")
+	}
+	n := &internet{}
+	forwarder, internetCA := syntheticInternet(t, n)
+	u := startIronUnit(t, binary, ironBin, forwarder, internetCA)
+	store, run := u.store, u.run
+	ctx := context.Background()
+	anthropic, _ := ironproxy.ModelService("anthropic")
+	openai, _ := ironproxy.ModelService("openai")
+	models := map[string]string{"anthropic": "claude-haiku-4-5", "openai": "gpt-4.1-mini"}
+	keys := map[string]string{"anthropic": realAnthropicKey, "openai": realOpenAIKey}
+
+	alice, bob := newPerson(t, "alice", "http://127.0.0.1:1"), newPerson(t, "bob", "http://127.0.0.1:1")
+	// The gateway's part of saving alice's keys, then her daemon's.
+	token, err := store.Token(ctx, aliceID)
+	must(t, err)
+	device := alice.piDevice(rt)
+	for _, svc := range []ironproxy.Service{anthropic, openai} {
+		key := keys[svc.Name]
+		must(t, store.SetOwn(ctx, aliceID, svc, key))
+		if got, err := device.SaveProxyToken(ctx, svc.Name, token, key[len(key)-4:], ""); err != nil || got != "saved" {
+			t.Fatalf("daemon save for %s: %q %v", svc.Name, got, err)
+		}
+	}
+	auth, err := os.ReadFile(filepath.Join(alice.home, ".pi", "agent", "auth.json"))
+	must(t, err)
+	if !strings.Contains(string(auth), token) {
+		t.Fatalf("auth.json does not hold her token: %s", auth)
+	}
+
+	for _, worker := range []bool{false, true} {
+		kind := map[bool]string{false: "conversation", true: "worker"}[worker]
+		for _, provider := range []string{"anthropic", "openai"} {
+			out := alice.provider(t, rt, run, worker, provider, models[provider])
+			if !strings.Contains(out, modelReply) {
+				t.Fatalf("alice's %s turn on %s did not answer:\n%s", kind, provider, out)
+			}
+			seen := n.take()
+			if len(seen) != 1 || seen[0].token != keys[provider] {
+				t.Fatalf("the %s provider saw %v in alice's %s turn", provider, seen, kind)
+			}
+			t.Logf("alice's %s turn on %s: the provider saw her real key; Pi held token %s", kind, provider, token)
+		}
+	}
+	for _, secret := range []string{realAnthropicKey, realOpenAIKey} {
+		if f := leaks(t, alice.home, secret); len(f) != 0 {
+			t.Fatalf("a real key is in %v", f)
+		}
+	}
+	if logs, _ := os.ReadFile(u.logFile); bytes.Contains(logs, []byte(realAnthropicKey)) || bytes.Contains(logs, []byte(realOpenAIKey)) {
+		t.Fatal("a real key is in iron's log")
+	}
+
+	// A key that was in bob's home before iron: the gateway has the daemon
+	// export it, files it, and has the daemon replace it. The home copy is gone
+	// and bob's turn works through his token.
+	bobDevice := bob.piDevice(rt)
+	if got := bobDevice.SeedSiteKey(ctx, "anthropic", realAnthropicKey); got != "seeded" {
+		t.Fatalf("setting up bob's old key: %q", got)
+	}
+	exported, err := bobDevice.ExportKey(ctx, "anthropic")
+	must(t, err)
+	if exported != realAnthropicKey {
+		t.Fatalf("export gave %q", exported)
+	}
+	bobToken, err := store.Token(ctx, bobID)
+	must(t, err)
+	must(t, store.SetOwn(ctx, bobID, anthropic, exported))
+	if got, err := bobDevice.SaveProxyToken(ctx, "anthropic", bobToken, exported[len(exported)-4:], "sk-ant-something-else-000000000000"); err != nil || got != "changed" {
+		t.Fatalf("a save over a different key must leave it: %q %v", got, err)
+	}
+	if got, err := bobDevice.SaveProxyToken(ctx, "anthropic", bobToken, exported[len(exported)-4:], exported); err != nil || got != "saved" {
+		t.Fatalf("moving bob's key: %q %v", got, err)
+	}
+	if f := leaks(t, bob.home, realAnthropicKey); len(f) != 0 {
+		t.Fatalf("the moved key is still in %v", f)
+	}
+	if out := bob.provider(t, rt, run, false, "anthropic", models["anthropic"]); !strings.Contains(out, modelReply) {
+		t.Fatalf("bob's turn after the move:\n%s", out)
+	}
+	if seen := n.take(); len(seen) != 1 || seen[0].token != realAnthropicKey {
+		t.Fatalf("the provider saw %v in bob's turn", seen)
+	}
+
+	// Another person's token reaches nobody's key: bob has no OpenAI key, and
+	// his token goes to the provider as it is, which refuses it, in words that
+	// name the fix.
+	if got, err := bobDevice.SaveProxyToken(ctx, "openai", bobToken, "Zq92", ""); err != nil || got != "saved" {
+		t.Fatal(got, err)
+	}
+	out := bob.provider(t, rt, run, false, "openai", models["openai"])
+	if seen := n.take(); len(seen) != 1 || seen[0].token != bobToken {
+		t.Fatalf("bob's keyless token reached the provider as %v", seen)
+	}
+	if strings.Contains(out, modelReply) || !strings.Contains(out, "save it again in Settings") {
+		t.Fatalf("a key with no route did not say what to do:\n%s", out)
+	}
+
+	// Iron not running: Pi's turn names the service to start, and nothing is
+	// sent anywhere.
+	out = alice.provider(t, rt, t.TempDir(), false, "anthropic", models["anthropic"])
+	if strings.Contains(out, modelReply) || !strings.Contains(out, "systemctl start open-habitat-iron.service") || len(n.take()) != 0 {
+		t.Fatalf("a turn without iron did not say what to do:\n%s", out)
+	}
+
+	// Removing a key ends its route.
+	must(t, store.RemoveOwn(ctx, aliceID, anthropic))
+	out = alice.provider(t, rt, run, false, "anthropic", models["anthropic"])
+	if strings.Contains(out, modelReply) || !strings.Contains(out, "save it again in Settings") {
+		t.Fatalf("a removed key still worked or was not explained:\n%s", out)
+	}
+	n.take()
+	if out = alice.provider(t, rt, run, false, "openai", models["openai"]); !strings.Contains(out, modelReply) {
+		t.Fatalf("removing the Anthropic key stopped OpenAI:\n%s", out)
 	}
 }
