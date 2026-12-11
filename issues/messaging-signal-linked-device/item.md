@@ -39,3 +39,9 @@ Run focused Go adapter/companion and gateway tests, contract drift and the named
 ### 2026-12-10T22:40:19Z · @conductor
 
 Conductor 11.12.2026: offline adapter landed (run 01m9gyye2hnrfws0yzphp6srz0). Live smoke with two disposable Signal accounts waits for the maintainer's approval and accounts; checklist in result.md. Issue stays open for that.
+
+## Decisions
+
+### 2026-12-11T05:27:31Z · @jari
+
+(via conductor) Jari 11.12.2026: the live Signal smoke with two disposable accounts may be done.
