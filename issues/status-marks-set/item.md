@@ -3,11 +3,13 @@ created: 2026-12-11
 updated: 2026-12-11
 type: feature
 reporter: jari
-status: open
+status: done
 priority: normal
 lane: status-marks
 lane_seq: 1
 preparation: ready
+closed: 2026-12-11
+closed_by: worker
 ---
 
 # Status marks: the decided set (orbit, wave, Kehrä, Hiljaa kotona in indigo)
@@ -23,3 +25,9 @@ The decided set:
 - One mark component carries the whole set in the rail (wide, narrow, phone) and wherever the production mark appears today; tokens for the indigo in both themes, no amber left in the waiting family.
 - Reduced motion honoured; animation cost bounded (the rounds' one-animation lesson: many rows animating must not stutter).
 - Storybook stories for the state matrix (0/1/3/7/8/16/32 workers × 0/1/2/4 processes × waiting states); touched browser specs green; full web unit suite green.
+
+## Resolution
+
+### 2026-12-11T10:27:50Z · @worker
+
+Implemented; see result.md (verification, performance, review, decisions for later review).
