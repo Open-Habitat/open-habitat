@@ -36,7 +36,7 @@ with tarfile.open(archive, 'r:gz') as tar:
     tar.extractall(dest, filter='data')
 PY
 root=$(find "$tmp" -mindepth 1 -maxdepth 1 -type d);[[ -n $root ]]
-for p in bin/open-habitat bin/runtime-release bin/open-habitat-mcp-relay bin/iron-proxy licenses/iron-proxy/LICENSE licenses/iron-proxy/NOTICE licenses/iron-proxy/THIRD-PARTY-NOTICES web/index.html systemd/open-habitat-gateway.service systemd/open-habitat-broker.service systemd/open-habitat-broker.socket systemd/open-habitat-revoke.socket systemd/open-habitat-daemon@.service systemd/open-habitat-daemon@.socket systemd/open-habitat-agent@.socket systemd/open-habitat-guest@.socket systemd/open-habitat-secrets@.socket systemd/open-habitat-secrets@.service systemd/open-habitat-proc.service systemd/open-habitat-storage.service systemd/open-habitat-binding@.service systemd/polkit.service.d/open-habitat-proc.conf systemd/systemd-logind.service.d/open-habitat-proc.conf sysusers.d/open-habitat.conf tmpfiles.d/open-habitat.conf MANIFEST.sha256 licenses/DEPENDENCIES.md site/schema.json site/example.json operator/SKILL.md;do [[ -f "$root/$p" ]]||{ echo "error: package missing $p" >&2;exit 1;};done
+for p in bin/open-habitat bin/runtime-release bin/open-habitat-mcp-relay bin/iron-proxy licenses/iron-proxy/LICENSE licenses/iron-proxy/NOTICE licenses/iron-proxy/THIRD-PARTY-NOTICES web/index.html systemd/open-habitat-gateway.service systemd/open-habitat-broker.service systemd/open-habitat-broker.socket systemd/open-habitat-revoke.socket systemd/open-habitat-daemon@.service systemd/open-habitat-daemon@.socket systemd/open-habitat-agent@.socket systemd/open-habitat-guest@.socket systemd/open-habitat-secrets@.socket systemd/open-habitat-secrets@.service systemd/open-habitat-iron.service systemd/open-habitat-proc.service systemd/open-habitat-storage.service systemd/open-habitat-binding@.service systemd/polkit.service.d/open-habitat-proc.conf systemd/systemd-logind.service.d/open-habitat-proc.conf sysusers.d/open-habitat.conf tmpfiles.d/open-habitat.conf MANIFEST.sha256 licenses/DEPENDENCIES.md site/schema.json site/example.json operator/SKILL.md;do [[ -f "$root/$p" ]]||{ echo "error: package missing $p" >&2;exit 1;};done
 python3 - "$root" <<'PY'
 import hashlib, pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
@@ -60,7 +60,7 @@ allowed = {'bin/open-habitat', 'bin/runtime-release', 'bin/open-habitat-mcp-rela
            'systemd/open-habitat-gateway.service', 'systemd/open-habitat-revoke.socket',
            'systemd/open-habitat-daemon@.service', 'systemd/open-habitat-daemon@.socket',
            'systemd/open-habitat-agent@.socket', 'systemd/open-habitat-guest@.socket',
-           'systemd/open-habitat-secrets@.socket', 'systemd/open-habitat-secrets@.service',
+           'systemd/open-habitat-secrets@.socket', 'systemd/open-habitat-secrets@.service', 'systemd/open-habitat-iron.service',
            'systemd/open-habitat-broker.service', 'systemd/open-habitat-broker.socket',
            'systemd/open-habitat-proc.service', 'systemd/open-habitat-storage.service', 'systemd/open-habitat-binding@.service',
            'systemd/polkit.service.d/open-habitat-proc.conf',
@@ -236,6 +236,23 @@ if unit('open-habitat-secrets@.service') != {
         'StateDirectory': 'oh-secrets/%i', 'StateDirectoryMode': '0700', 'UMask': '0077',
         'ReadWritePaths': '-/run/oh-egress/%i', 'Restart': 'on-failure'}}:
     sys.exit('error: secrets companion service policy differs')
+# The installation's iron-proxy (ADR 0044) runs as the gateway's account in the
+# gateway's own state directory, with no capability and no address family but
+# the ones a loopback listener and its upstream need, and follows the gateway.
+if unit('open-habitat-iron.service') != {
+    '[Unit]': {'Description': 'Open Habitat iron-proxy', 'PartOf': 'open-habitat-gateway.service'},
+    '[Service]': {'User': 'open-habitat-gateway', 'Group': 'open-habitat-gateway',
+        'ExecStart': '/opt/open-habitat/current/open-habitat iron exec',
+        'NoNewPrivileges': 'yes', 'ProtectSystem': 'strict', 'ProtectHome': 'yes',
+        'PrivateTmp': 'yes', 'PrivateDevices': 'yes', 'ProtectKernelTunables': 'yes',
+        'ProtectKernelModules': 'yes', 'ProtectControlGroups': 'yes', 'RestrictSUIDSGID': 'yes',
+        'LockPersonality': 'yes', 'CapabilityBoundingSet': '',
+        'RestrictAddressFamilies': 'AF_UNIX AF_INET AF_INET6', 'UMask': '0077',
+        'StateDirectory': 'open-habitat-gateway', 'StateDirectoryMode': '0700',
+        'RuntimeDirectory': 'open-habitat-iron', 'RuntimeDirectoryMode': '0755',
+        'Restart': 'on-failure', 'RestartSec': '2'},
+    '[Install]': {'WantedBy': 'open-habitat-gateway.service'}}:
+    sys.exit('error: iron service policy differs')
 daemon_deps = unit('open-habitat-daemon@.service')['[Unit]']
 for socket in ('open-habitat-daemon@%i.socket', 'open-habitat-agent@%i.socket', 'open-habitat-guest@%i.socket'):
     if socket not in daemon_deps.get('Requires', '').split() or socket not in daemon_deps.get('After', '').split():

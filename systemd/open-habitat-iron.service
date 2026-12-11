@@ -1,0 +1,41 @@
+[Unit]
+Description=Open Habitat iron-proxy
+PartOf=open-habitat-gateway.service
+
+# The installation's one iron-proxy (ADR 0044). It keeps API keys that agents
+# use through it (first the web search key) in files only this account reads
+# and swaps a person's proxy token for the key on requests to the key's own
+# provider. It runs as the gateway's account, which already holds the site's
+# keys, and shares the gateway's state directory so the gateway can save a key
+# and ask iron to reload; `iron exec` prepares that directory and starts the
+# pinned upstream iron-proxy that ships beside the product binary. Its tunnel
+# listens on loopback only, and the runtime directory it publishes (the tunnel
+# address and its public CA certificate) is world-readable for agents' clients.
+# PartOf follows the gateway through stop and restart, so an upgrade restarts
+# iron with the new release; `systemctl enable` links it to the gateway's start.
+[Service]
+User=open-habitat-gateway
+Group=open-habitat-gateway
+ExecStart=/opt/open-habitat/current/open-habitat iron exec
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+StateDirectory=open-habitat-gateway
+StateDirectoryMode=0700
+RuntimeDirectory=open-habitat-iron
+RuntimeDirectoryMode=0755
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=open-habitat-gateway.service

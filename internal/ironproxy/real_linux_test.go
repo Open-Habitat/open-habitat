@@ -1,0 +1,232 @@
+//go:build linux
+
+package ironproxy
+
+import (
+	"bufio"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"io"
+	"math/big"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// TestMain lets the test binary stand in for `open-habitat iron exec`: the
+// real thing replaces its process with iron-proxy, so it needs its own.
+func TestMain(m *testing.M) {
+	if os.Getenv("OH_IRON_HELPER") == "1" {
+		if err := Run(os.Getenv("OH_IRON_STATE"), os.Getenv("OH_IRON_RUN"), os.Getenv("OH_IRON_BINARY")); err != nil {
+			os.Stderr.WriteString(err.Error() + "\n")
+		}
+		os.Exit(3)
+	}
+	os.Exit(m.Run())
+}
+
+// internetCert is a self-signed certificate for every host the test names.
+func internetCert(t *testing.T) ([]byte, tls.Certificate) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	must(t, err)
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "synthetic internet"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true, IsCA: true,
+		DNSNames: []string{SearchHost, "other.example"}}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	must(t, err)
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+type seen struct{ host, token string }
+
+// A synthetic internet: one TLS server standing for every host, recording the
+// search header each request carried, reached by iron through a CONNECT
+// forwarder because iron dials hosts by name.
+type internet struct {
+	mu        sync.Mutex
+	got       []seen
+	caPEM     string
+	forwarder string
+}
+
+func (n *internet) take() []seen {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	g := n.got
+	n.got = nil
+	return g
+}
+
+func newInternet(t *testing.T) *internet {
+	t.Helper()
+	n := &internet{}
+	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n.mu.Lock()
+		n.got = append(n.got, seen{r.Host, r.Header.Get(SearchHeader)})
+		n.mu.Unlock()
+		w.Write([]byte(`{}`))
+	}))
+	certPEM, cert := internetCert(t)
+	upstream.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
+	upstream.StartTLS()
+	t.Cleanup(upstream.Close)
+	n.caPEM = filepath.Join(t.TempDir(), "internet-ca.pem")
+	must(t, os.WriteFile(n.caPEM, certPEM, 0600))
+	fwd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodConnect {
+			dst, err := net.Dial("tcp", strings.TrimPrefix(upstream.URL, "https://"))
+			if err != nil {
+				http.Error(w, err.Error(), 502)
+				return
+			}
+			conn, _, _ := w.(http.Hijacker).Hijack()
+			conn.Write([]byte("HTTP/1.1 200 OK\r\n\r\n"))
+			go func() { io.Copy(dst, conn); dst.Close() }()
+			go func() { io.Copy(conn, dst); conn.Close() }()
+			return
+		}
+		// A plain-HTTP request, which only the forwarder can see.
+		n.mu.Lock()
+		n.got = append(n.got, seen{"plain:" + r.Host, r.Header.Get(SearchHeader)})
+		n.mu.Unlock()
+		w.Write([]byte(`{}`))
+	}))
+	t.Cleanup(fwd.Close)
+	n.forwarder = fwd.URL
+	return n
+}
+
+func startIron(t *testing.T, n *internet) (Dir, *Store, string) {
+	t.Helper()
+	bin := os.Getenv("OH_IRON_BINARY")
+	if bin == "" {
+		t.Skip("OH_IRON_BINARY names the pinned iron-proxy; scripts/test-web-search-iron.sh sets it")
+	}
+	root := t.TempDir()
+	dir, run := filepath.Join(root, "iron"), filepath.Join(t.TempDir(), "run")
+	must(t, os.Mkdir(run, 0755))
+	cmd := exec.Command(os.Args[0], "-test.run=^$")
+	cmd.Env = append(os.Environ(), "OH_IRON_HELPER=1", "OH_IRON_STATE="+dir, "OH_IRON_RUN="+run,
+		"HTTPS_PROXY="+n.forwarder, "HTTP_PROXY="+n.forwarder, "SSL_CERT_FILE="+n.caPEM,
+		"IRON_PROXY_UPSTREAM_DENY_CIDRS=169.254.169.254/32")
+	out, _ := cmd.StdoutPipe()
+	cmd.Stderr = cmd.Stdout
+	must(t, cmd.Start())
+	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+	logs := &strings.Builder{}
+	go func() {
+		s := bufio.NewScanner(out)
+		for s.Scan() {
+			logs.WriteString(s.Text() + "\n")
+		}
+	}()
+	store := NewStore(dir)
+	for i := 0; ; i++ {
+		if store.Ready() {
+			break
+		}
+		if i > 100 {
+			t.Fatalf("iron did not start:\n%s", logs)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("iron log:\n%s", logs)
+		}
+	})
+	return Dir(dir), store, run
+}
+
+// search is one request to the search provider by a person's client: through
+// iron's tunnel, trusting only the CA iron published.
+func search(t *testing.T, run, target, token string) {
+	t.Helper()
+	proxy, err := os.ReadFile(filepath.Join(run, "proxy"))
+	must(t, err)
+	ca, err := os.ReadFile(filepath.Join(run, "ca.crt"))
+	must(t, err)
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(ca) {
+		t.Fatal("published CA is not a certificate")
+	}
+	u, _ := url.Parse("http://" + strings.TrimSpace(string(proxy)))
+	client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(u), TLSClientConfig: &tls.Config{RootCAs: pool}}}
+	req, _ := http.NewRequest("GET", target, nil)
+	req.Header.Set(SearchHeader, token)
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("%s: %v", target, err)
+	}
+	res.Body.Close()
+}
+
+// The pinned iron-proxy, started the way the service starts it, swaps a
+// person's token for their key only on the provider's own host over TLS, and
+// nowhere else.
+func TestRealIronSwapsTokenOnlyOnTheProviderHost(t *testing.T) {
+	n := newInternet(t)
+	dir, store, run := startIron(t, n)
+	ctx := context.Background()
+	alice, err := store.Token(ctx, "alice")
+	must(t, err)
+	bob, err := store.Token(ctx, "bob")
+	must(t, err)
+	must(t, store.SetOwn(ctx, "alice", "ALICE-REAL-KEY-0123456789"))
+	api := "https://" + SearchHost + "/res/v1/web/search?q=x"
+
+	search(t, run, api, alice)
+	if g := n.take(); len(g) != 1 || g[0].token != "ALICE-REAL-KEY-0123456789" {
+		t.Fatalf("alice's search reached the provider as %v", g)
+	}
+	// Bob has no key, and no site key exists: his token goes through as it is.
+	search(t, run, api, bob)
+	if g := n.take(); len(g) != 1 || g[0].token != bob {
+		t.Fatalf("bob's keyless search reached the provider as %v", g)
+	}
+	// Alice's token elsewhere, in TLS or in the clear, is never swapped.
+	search(t, run, "https://other.example/res/v1/web/search", alice)
+	search(t, run, "http://"+SearchHost+"/res/v1/web/search", alice)
+	for _, g := range n.take() {
+		if g.token != alice {
+			t.Fatalf("alice's token was swapped for %q at %s", g.token, g.host)
+		}
+	}
+	// The site's key serves everyone who has none of their own, through a
+	// reload and without a key of its own in iron's configuration.
+	site(t, dir, "brave")
+	must(t, store.Apply(ctx))
+	search(t, run, api, bob)
+	if g := n.take(); len(g) != 1 || g[0].token != "SITE-KEY-0123456789" {
+		t.Fatalf("bob's search with the site key reached the provider as %v", g)
+	}
+	// Removing alice's key and token ends her route; a changed site key
+	// applies at the next reload.
+	must(t, store.Revoke(ctx, "alice"))
+	search(t, run, api, alice)
+	if g := n.take(); len(g) != 1 || g[0].token != alice {
+		t.Fatalf("a revoked person's token was swapped: %v", g)
+	}
+	b, _ := os.ReadFile(dir.config())
+	for _, secret := range []string{"ALICE-REAL-KEY", "SITE-KEY-0123"} {
+		if strings.Contains(string(b), secret) {
+			t.Fatal("iron's configuration holds a key")
+		}
+	}
+}

@@ -613,7 +613,7 @@ func (n *nativeApply) activate(ctx context.Context) error {
 	if e = verifyInstalledUnits(ctx, s); e != nil {
 		return e
 	}
-	if _, e = nativeCommand(ctx, "/usr/bin/systemctl", "enable", "open-habitat-broker.socket", "open-habitat-broker.service", "open-habitat-revoke.socket", "open-habitat-gateway.service"); e != nil {
+	if _, e = nativeCommand(ctx, "/usr/bin/systemctl", "enable", "open-habitat-broker.socket", "open-habitat-broker.service", "open-habitat-revoke.socket", "open-habitat-gateway.service", "open-habitat-iron.service"); e != nil {
 		return e
 	}
 	if _, e = nativeCommandTimeout(ctx, brokerStartBudget, "/usr/bin/systemctl", "start", "open-habitat-broker.service"); e != nil {

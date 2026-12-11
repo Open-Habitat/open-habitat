@@ -113,6 +113,7 @@ var helpSpecs = []helpSpec{
 	{"secrets status", "Read personal companion status through the HTTPS gateway; trusted Settings session and CSRF JSON on stdin only, outside the agent account", "secrets status --origin https://app.example.org --json", []string{"--origin"}},
 	{"secrets signal-adapter", "The secrets companion's Signal child: speaks the companion's pipe protocol on stdio and drives the verified operator-installed signal-cli in the current directory; run only by the companion", "secrets signal-adapter", nil},
 	{"secrets exec", "Run a person's secrets companion as its own account <person>-secrets, on its activated gateway-only control socket (systemd unit open-habitat-secrets@.service)", "secrets exec --person alice", []string{"--person"}},
+	{"iron exec", "Run the installation's one iron-proxy (ADR 0044) as its service account: prepare its state directory and CA, publish the tunnel address and CA certificate, then start the pinned iron-proxy beside this binary (systemd unit open-habitat-iron.service)", "iron exec", []string{"--state-dir", "--run-dir", "--iron"}},
 	{"admin readiness show", "Inspect privileged readiness", "admin readiness show --json", nil},
 	{"admin settings show", "Inspect host settings", "admin settings show --json", nil},
 	{"admin settings update", "Update host name or default quota", "admin settings update --name Example --dry-run --json", []string{"--name", "--default-limit-bytes", "--dry-run"}},

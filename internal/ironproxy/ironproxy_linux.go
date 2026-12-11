@@ -1,0 +1,485 @@
+//go:build linux
+
+// Package ironproxy is the installation's one iron-proxy (ADR 0044): its
+// state directory, its configuration and the two small programs that touch
+// them. The gateway uses Store to save a key and a person's proxy token and
+// to ask the running iron to reload; `open-habitat iron exec` (Run) prepares
+// the state directory and starts the pinned upstream iron-proxy.
+//
+// The real key is only ever in files under the state directory, which only the
+// service account can read. A person holds a proxy token, which iron swaps for
+// the key on requests to the search provider's own host over TLS and which
+// means nothing anywhere else. Nothing here defends against a hostile agent:
+// it keeps the key out of what an agent in ordinary work can read.
+package ironproxy
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	// SearchHost and SearchHeader are where the search extension sends its
+	// key: Brave's API host and the header that carries it.
+	SearchHost   = "api.search.brave.com"
+	SearchHeader = "X-Subscription-Token"
+
+	// TokenPrefix marks a proxy token. It is letters, digits and underscore
+	// so it passes everywhere a search key does, and it tells the daemon that
+	// the key file holds a token, not a key.
+	TokenPrefix = "ohp_"
+
+	// RunDirectory is what iron publishes for people's processes to read:
+	// the tunnel address in `proxy` and the CA certificate in `ca.crt`. It is
+	// the service's RuntimeDirectory, so it exists only while iron runs.
+	RunDirectory = "/run/open-habitat-iron"
+
+	// SiteKeyRecord is the gateway's record of the site's search key, which
+	// iron reads directly (its `key` field) so the key has one copy.
+	siteKeyRecord = "site-search-key.json"
+)
+
+var userShape = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
+
+// Paths of one state directory. Every file is 0600 in a 0700 directory.
+func (d Dir) caCert() string    { return filepath.Join(string(d), "ca.crt") }
+func (d Dir) caKey() string     { return filepath.Join(string(d), "ca.key") }
+func (d Dir) config() string    { return filepath.Join(string(d), "config.yaml") }
+func (d Dir) listen() string    { return filepath.Join(string(d), "listen.json") }
+func (d Dir) tokens() string    { return filepath.Join(string(d), "tokens.json") }
+func (d Dir) mgmtToken() string { return filepath.Join(string(d), "management-token") }
+func (d Dir) own(user string) string {
+	return filepath.Join(string(d), "keys", "own-"+user)
+}
+
+// Dir is iron's state directory, a subdirectory of the gateway's own.
+type Dir string
+
+// SitePath is where the gateway keeps the site's search key record, beside
+// the state directory.
+func (d Dir) SitePath() string { return filepath.Join(filepath.Dir(string(d)), siteKeyRecord) }
+
+type listenAddrs struct {
+	Tunnel     string `json:"tunnel"`
+	Management string `json:"management"`
+}
+
+func (d Dir) listenAddrs() (listenAddrs, error) {
+	var a listenAddrs
+	b, err := os.ReadFile(d.listen())
+	if err != nil {
+		return a, err
+	}
+	if json.Unmarshal(b, &a) != nil || a.Tunnel == "" || a.Management == "" {
+		return a, errors.New("iron listen addresses unreadable")
+	}
+	return a, nil
+}
+
+// Render is iron's configuration for what the state directory holds now: for
+// each person with a proxy token, one swap of that token for the person's own
+// key, or else the site's, whichever file exists. A person with a token but
+// no key behind it has no route, and their token reaches the provider as it
+// is, which refuses it.
+func (d Dir) Render() ([]byte, error) {
+	addrs, err := d.listenAddrs()
+	if err != nil {
+		return nil, err
+	}
+	tokens, err := d.readTokens()
+	if err != nil {
+		return nil, err
+	}
+	users := make([]string, 0, len(tokens))
+	for u := range tokens {
+		users = append(users, u)
+	}
+	sort.Strings(users)
+	q := func(v string) string { b, _ := json.Marshal(v); return string(b) }
+	var b strings.Builder
+	// Only the tunnel listener is used. iron has no switch for its other
+	// listeners, so they are bound to loopback ports nobody is told about.
+	fmt.Fprintf(&b, "dns:\n  enabled: false\nproxy:\n  http_listen: \"127.0.0.1:0\"\n  https_listen: \"127.0.0.1:0\"\n  tunnel_listen: %s\n", q(addrs.Tunnel))
+	fmt.Fprintf(&b, "tls:\n  mode: mitm\n  ca_cert: %s\n  ca_key: %s\n", q(d.caCert()), q(d.caKey()))
+	fmt.Fprintf(&b, "metrics:\n  listen: \"127.0.0.1:0\"\nmanagement:\n  listen: %s\n  api_key_env: IRON_MANAGEMENT_API_KEY\nlog:\n  level: info\n", q(addrs.Management))
+	b.WriteString("transforms:\n  - name: secrets\n    config:\n      secrets:")
+	routes := 0
+	for _, u := range users {
+		source := ""
+		switch {
+		case exists(d.own(u)):
+			source = fmt.Sprintf("{type: file, path: %s}", q(d.own(u)))
+		case siteBackend(d.SitePath()) == "brave":
+			source = fmt.Sprintf("{type: file, path: %s, json_key: key}", q(d.SitePath()))
+		default:
+			continue
+		}
+		routes++
+		fmt.Fprintf(&b, "\n        - source: %s\n          replace:\n            proxy_value: %s\n            match_headers: [%s]\n          rules:\n            - host: %s\n              require_tls: true", source, q(tokens[u]), q(SearchHeader), q(SearchHost))
+	}
+	if routes == 0 {
+		b.WriteString(" []")
+	}
+	b.WriteString("\n")
+	return []byte(b.String()), nil
+}
+
+func exists(path string) bool {
+	st, err := os.Lstat(path)
+	return err == nil && st.Mode().IsRegular()
+}
+
+// siteBackend is the service the site's key record names, "" if there is no
+// usable record.
+func siteBackend(path string) string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	var r struct {
+		Backend string `json:"backend"`
+		Key     string `json:"key"`
+	}
+	if json.Unmarshal(b, &r) != nil || r.Key == "" {
+		return ""
+	}
+	return r.Backend
+}
+
+func (d Dir) readTokens() (map[string]string, error) {
+	tokens := map[string]string{}
+	b, err := os.ReadFile(d.tokens())
+	if errors.Is(err, os.ErrNotExist) {
+		return tokens, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if json.Unmarshal(b, &tokens) != nil {
+		return nil, errors.New("iron token file unreadable")
+	}
+	for u, t := range tokens {
+		if !userShape.MatchString(u) || !strings.HasPrefix(t, TokenPrefix) {
+			return nil, errors.New("iron token file unreadable")
+		}
+	}
+	return tokens, nil
+}
+
+func (d Dir) writeTokens(tokens map[string]string) error {
+	b, err := json.Marshal(tokens)
+	if err != nil {
+		return err
+	}
+	return writeFile(d.tokens(), b)
+}
+
+// writeFile replaces path atomically, readable by the service account only.
+func writeFile(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), ".tmp-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	if err = f.Chmod(0600); err == nil {
+		_, err = f.Write(data)
+	}
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+// NewToken is a random proxy token: 192 bits, accepted wherever a search key
+// is.
+func NewToken() (string, error) {
+	var b [24]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	return TokenPrefix + base64.RawURLEncoding.EncodeToString(b[:]), nil
+}
+
+// IsToken reports whether a stored search key is a proxy token.
+func IsToken(key string) bool { return strings.HasPrefix(key, TokenPrefix) }
+
+// Store is the gateway's side: it changes the state directory and asks the
+// running iron to reload. One lock orders every change.
+type Store struct {
+	dir    Dir
+	mu     sync.Mutex
+	client *http.Client
+}
+
+// NewStore returns the store of one state directory.
+func NewStore(dir string) *Store {
+	return &Store{dir: Dir(dir), client: &http.Client{Timeout: 10 * time.Second}}
+}
+
+// Ready reports whether an iron is running for this directory: it published
+// its addresses and answers on its management port.
+func (s *Store) Ready() bool {
+	a, err := s.dir.listenAddrs()
+	if err != nil {
+		return false
+	}
+	c, err := net.DialTimeout("tcp", a.Management, 500*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	c.Close()
+	return true
+}
+
+// Present reports whether the state directory exists, which it does once an
+// iron has run here or a key has been saved.
+func (s *Store) Present() bool {
+	st, err := os.Stat(string(s.dir))
+	return err == nil && st.IsDir()
+}
+
+func validUser(user string) error {
+	if !userShape.MatchString(user) {
+		return errors.New("invalid person")
+	}
+	return nil
+}
+
+// Token is the person's proxy token, made on first use. A new token reaches
+// iron before it is returned, so the person can use it at once.
+func (s *Store) Token(ctx context.Context, user string) (string, error) {
+	if err := validUser(user); err != nil {
+		return "", err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tokens, err := s.dir.readTokens()
+	if err != nil {
+		return "", err
+	}
+	if t, ok := tokens[user]; ok {
+		return t, nil
+	}
+	t, err := NewToken()
+	if err != nil {
+		return "", err
+	}
+	tokens[user] = t
+	if err = s.dir.writeTokens(tokens); err != nil {
+		return "", err
+	}
+	if err = s.applyLocked(ctx); err != nil {
+		return "", err
+	}
+	return t, nil
+}
+
+// SetOwn stores the person's own key, which their token swaps for from now on.
+func (s *Store) SetOwn(ctx context.Context, user, key string) error {
+	if err := validUser(user); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := writeFile(s.dir.own(user), []byte(key)); err != nil {
+		return err
+	}
+	return s.applyLocked(ctx)
+}
+
+// Revoke removes the person's own key and their token. The files go even if
+// iron cannot be told; a restarted iron starts from them.
+func (s *Store) Revoke(ctx context.Context, user string) error {
+	if err := validUser(user); err != nil {
+		return err
+	}
+	if !s.Present() {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := os.Remove(s.dir.own(user)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	tokens, err := s.dir.readTokens()
+	if err != nil {
+		return err
+	}
+	delete(tokens, user)
+	if err = s.dir.writeTokens(tokens); err != nil {
+		return err
+	}
+	return s.applyLocked(ctx)
+}
+
+// Apply makes iron use what the state directory holds now, after the site's
+// key record changed.
+func (s *Store) Apply(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.applyLocked(ctx)
+}
+
+func (s *Store) applyLocked(ctx context.Context) error {
+	cfg, err := s.dir.Render()
+	if err != nil {
+		return err
+	}
+	if err = writeFile(s.dir.config(), cfg); err != nil {
+		return err
+	}
+	a, err := s.dir.listenAddrs()
+	if err != nil {
+		return err
+	}
+	token, err := os.ReadFile(s.dir.mgmtToken())
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+a.Management+"/v1/reload", http.NoBody)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(token)))
+	res, err := s.client.Do(req)
+	if err != nil {
+		return errors.New("iron did not take the change")
+	}
+	defer res.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("iron refused the change (HTTP %d)", res.StatusCode)
+	}
+	return nil
+}
+
+// Prepare makes the state directory ready for iron to start and returns the
+// management token: the CA (made by the pinned iron itself), the token, the
+// listen addresses and the configuration.
+func Prepare(ctx context.Context, dir Dir, generateCA func(ctx context.Context, outdir string) error) (mgmtToken string, err error) {
+	if err = os.MkdirAll(filepath.Join(string(dir), "keys"), 0700); err != nil {
+		return "", err
+	}
+	if err = os.Chmod(string(dir), 0700); err != nil {
+		return "", err
+	}
+	if !exists(dir.caCert()) || !exists(dir.caKey()) {
+		_ = os.Remove(dir.caCert())
+		_ = os.Remove(dir.caKey())
+		if err = generateCA(ctx, string(dir)); err != nil {
+			return "", err
+		}
+	}
+	b, err := os.ReadFile(dir.mgmtToken())
+	if errors.Is(err, os.ErrNotExist) {
+		var raw [32]byte
+		if _, err = rand.Read(raw[:]); err != nil {
+			return "", err
+		}
+		b = []byte(hex.EncodeToString(raw[:]))
+		err = writeFile(dir.mgmtToken(), b)
+	}
+	if err != nil {
+		return "", err
+	}
+	// The addresses change at every start; the gateway reads them again when
+	// it needs them, and people's processes read the published copy.
+	tunnel, mgmt, err := freePorts()
+	if err != nil {
+		return "", err
+	}
+	l, _ := json.Marshal(listenAddrs{Tunnel: tunnel, Management: mgmt})
+	if err = writeFile(dir.listen(), l); err != nil {
+		return "", err
+	}
+	cfg, err := dir.Render()
+	if err != nil {
+		return "", err
+	}
+	if err = writeFile(dir.config(), cfg); err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(b)), nil
+}
+
+func freePorts() (a, b string, err error) {
+	var ls []net.Listener
+	defer func() {
+		for _, l := range ls {
+			l.Close()
+		}
+	}()
+	var out [2]string
+	for i := range out {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			return "", "", err
+		}
+		ls = append(ls, l)
+		out[i] = l.Addr().String()
+	}
+	return out[0], out[1], nil
+}
+
+// Publish writes what people's processes read to run, which must be a
+// directory only the service can write: the tunnel address and the CA
+// certificate, both public.
+func Publish(dir Dir, run string) error {
+	a, err := dir.listenAddrs()
+	if err != nil {
+		return err
+	}
+	ca, err := os.ReadFile(dir.caCert())
+	if err != nil {
+		return err
+	}
+	for name, data := range map[string][]byte{"ca.crt": ca, "proxy": []byte(a.Tunnel + "\n")} {
+		if err = writePublic(filepath.Join(run, name), data); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writePublic(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".tmp-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	if err = f.Chmod(0644); err == nil {
+		_, err = io.Copy(f, bytes.NewReader(data))
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}

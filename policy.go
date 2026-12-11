@@ -50,6 +50,9 @@ var DaemonService string
 //go:embed systemd/open-habitat-gateway.service
 var GatewayService string
 
+//go:embed systemd/open-habitat-iron.service
+var IronService string
+
 //go:embed systemd/open-habitat-revoke.socket
 var RevokeSocket string
 
