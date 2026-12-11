@@ -288,8 +288,9 @@ test("@shell another person's waiting words are gone once the host names who is 
       JSON.stringify({ command_id: command, text: "toisen viesti", created }),
     );
   }, conversation);
-  // The host answers who is signed in, then the snapshot never arrives.
-  await page.route("**/api/v1/snapshot", (route) => route.abort());
+  // The host answers who is signed in, then the next read never arrives
+  // (the Pi status first, or the snapshot on a later read).
+  await page.route("**/api/v1/onboarding/pi/status", (route) => route.abort());
   await page.reload();
   await expect(page.getByTestId("workspaces-unavailable-title")).toBeVisible();
   await expect(page.getByTestId("offline-work")).toHaveCount(0);

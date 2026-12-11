@@ -6,10 +6,13 @@
 //
 // What it handles, and what it leaves to the browser:
 //  - A navigation to a shell route goes to the network first; the cached
-//    shell answers only when the network fails, stalls or says the gateway
-//    is down. The shell is never served while the host answers, so
-//    web/src/app/bundleRelease.ts still sees the real served bundle, and
-//    that check (an ordinary fetch, not a navigation) is not handled here.
+//    shell answers only when the network fails, takes more than a few
+//    seconds or says the gateway is down. While the host answers in time the
+//    shell is never served from the cache, and web/src/app/bundleRelease.ts
+//    (an ordinary fetch, not a navigation, so not handled here) always sees
+//    the real served bundle: when the cached shell was the one served, the
+//    page's own check still reports a newer bundle, and its banner is the
+//    way to the new one.
 //  - A GET of a content-hashed file under /assets/ is cache-first; the hash
 //    makes a name immutable, so a hit cannot be stale.
 //  - The two unhashed bootstrap scripts the shell names are network-first.
@@ -132,7 +135,8 @@ async function hashed(request) {
   const cache = await caches.open(CACHE);
   const found = await cache.match(request.url);
   if (found) return found;
-  const response = await fetch(request);
+  // Without credentials, so that what is kept is what anyone is given.
+  const response = await fetch(request.url, { credentials: "omit" });
   if (plain(response) && !isHtml(response))
     await cache.put(request.url, response.clone());
   return response;

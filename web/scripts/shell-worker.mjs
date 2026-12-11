@@ -60,14 +60,20 @@ export function shellWorker({ worker, publicDir, icon }) {
           throw new Error("shell worker: no index.html in the bundle");
         const html = String(index.source);
         const list = precacheList(html);
-        const files = bootstrap.map((name) =>
-          readFileSync(new URL(`.${name}`, publicDir)),
-        );
+        const template = readFileSync(worker, "utf8");
+        // The worker's own code is part of the version: a changed worker
+        // must not reuse the cache an installed one keeps in use.
+        const files = [
+          ...bootstrap.map((name) =>
+            readFileSync(new URL(`.${name}`, publicDir)),
+          ),
+          Buffer.from(template),
+        ];
         const version = shellVersion(html, list, files);
         this.emitFile({
           type: "asset",
           fileName: "sw.js",
-          source: workerSource(readFileSync(worker, "utf8"), version, list),
+          source: workerSource(template, version, list),
         });
         this.emitFile({
           type: "asset",

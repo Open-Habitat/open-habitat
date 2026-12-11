@@ -1119,6 +1119,14 @@ export function App() {
           ? Promise.resolve(undefined)
           : observeLoadRead("session", () => accountSession(controller.signal));
         sessionRead.catch(() => {});
+        // The host has just said who is signed in, whether or not the other
+        // reads of this load succeed (bothReads discards a fulfilled session
+        // when its companion fails): a page opened offline later must not
+        // show the writing of anyone else (lastSeen.ts).
+        void sessionRead.then((session) => {
+          if (session && session !== "login" && ready())
+            rememberIdentity(session.webIdentityId);
+        });
         // A changed CSRF means another login replaced this tab's cookie.
         const bind = (
           session: Exclude<Awaited<typeof sessionRead>, "login">,
@@ -1135,10 +1143,6 @@ export function App() {
             return false;
           }
           sessionBinding.current = session.csrf;
-          // The host has just said who is signed in, whether or not the
-          // snapshot follows: a page opened offline later must not show the
-          // writing of anyone else (lastSeen.ts).
-          rememberIdentity(session.webIdentityId);
           // The session is authoritative for account controls even when the
           // daemon snapshot cannot be read. A changed binding was cleared above
           // before this profile can be presented with any retained snapshot.
