@@ -63,6 +63,10 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 
 (via conductor) Jari 11.12.2026, round F3: direction 1 Indigo. The kiekko is the same colour as your-turn, told apart by form (accepted with the recommendation). The status-mark set is now decided; next: implementation.
 
+### 2026-12-11T11:05:05Z · @jari
+
+(via conductor) Jari 11.12.2026, round F4: Day: Syvä taivas (#2d5fe0) looks good. Night: indigo, but brighter; the night green (working/accent) also looks bright against black, and it may be toned down. Next: round F5 riffing Night's indigo brightness with a toned-down night green.
+
 ## Comments
 
 ### 2026-12-11T06:44:20Z · @jari
