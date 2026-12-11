@@ -10,7 +10,7 @@ it was made for, so the runtime builder can refuse a binary whose embedded
 list differs (`check`), and a lock update cannot ship stale notices.
 
 A binary built from a source archive rather than a module download (iron-proxy,
-built from its pinned tag with carried patches) records its main module as
+built from its unmodified pinned tag) records its main module as
 `(devel)`. `--main-version` then names the upstream tag whose module supplies
 the main licence; it is refused for a binary that records a real version.
 
@@ -209,7 +209,7 @@ def generate(binaries, out, main_version=None):
             raise ValueError('--main-version is required exactly when the main module is (devel)')
         release = main_version or release
         record = _download(go, env, main[1], release)
-        sections.append((main[1] + ' ' + (main[2] if main_version is None else main_version + ' (built from its source with carried patches)'), _licences(record['Dir'], main[1], release)))
+        sections.append((main[1] + ' ' + (main[2] if main_version is None else main_version + ' (built from its source)'), _licences(record['Dir'], main[1], release)))
         # A vendored build (glab's) embeds no module sums; the release's own
         # go.sum, inside the main module just verified against the checksum
         # database, says what each vendored module must be.

@@ -35,11 +35,7 @@ lock_deps
 go mod download
 lock_deps
 go mod verify
-for patch in "${patches[@]}"; do
-  git apply --whitespace=nowarn "/inputs/$patch"
-done
-lock_deps
-# No new module downloads may satisfy changes introduced by a patch.
+# The module cache is complete and locked; nothing more may be downloaded.
 export GOPROXY=off GOSUMDB=off
 for target in amd64 arm64; do
   dest=/output/linux-$target
