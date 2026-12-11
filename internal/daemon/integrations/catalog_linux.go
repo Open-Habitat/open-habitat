@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -1205,8 +1206,10 @@ func (c *Catalog) reconcile() SkillState {
 	// Microsoft's clients as they are, as for an unreadable provider.
 	held := map[string]bool{}
 	heldUnknown := false
+	var heldNames []string
 	if he, ok := c.entry(Microsoft).(HoldEntry); ok {
 		names, err := he.HeldAccounts(c.env)
+		heldNames = names
 		if err != nil {
 			heldUnknown = true
 			unread[Microsoft] = true
@@ -1246,7 +1249,18 @@ func (c *Catalog) reconcile() SkillState {
 		c.log.Warn("integration_skill", "outcome", "skipped", "reason", "inventory_unavailable")
 		return SkillFailed
 	}
-	state := writeSkill(c.env.Home, skillAccounts(c.env, accounts))
+	skills := skillAccounts(c.env, accounts)
+	// A held connection's legacy account is gone; its entries describe it.
+	for _, n := range heldNames {
+		if slices.ContainsFunc(accounts, func(a listed) bool { return a.entry.Provider() == Microsoft && a.address == n }) {
+			continue
+		}
+		if s, ok := microsoftHeldSkill(c.env, n); ok {
+			s.Provider, s.Address = Microsoft, microsoftAddressOf(n)
+			skills = append(skills, s)
+		}
+	}
+	state := writeSkill(c.env.Home, skills)
 	if state != SkillCurrent && state != SkillNone {
 		c.log.Warn("integration_skill", "outcome", string(state), "reason", "skill_not_written")
 	}

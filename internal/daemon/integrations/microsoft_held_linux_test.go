@@ -215,3 +215,48 @@ func TestHalfFinishedHoldNeverSyncsTheLegacyStores(t *testing.T) {
 		t.Fatal("legacy configuration remains", err)
 	}
 }
+
+// A held connection's legacy account is gone, so the personal-data skill
+// describes it from its held entries: the areas that reach it, that its
+// sends wait for the browser, the bounded file fetch, and where its sign-in
+// is renewed. Unholding it takes it out of the skill.
+func TestHeldConnectionIsInThePersonalDataSkill(t *testing.T) {
+	env, c, _, _ := heldFixture(t)
+	h := c.Handler(allow)
+	if code, _, raw := call(t, h, "POST", AccountsPath, ownerA, holdBody("hold")); code != 200 {
+		t.Fatal(code, raw)
+	}
+	skill, err := os.ReadFile(filepath.Join(env.Home, SkillDir, "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(skill)
+	_, servers := readPiMCP(t, env)
+	for name := range servers {
+		if !strings.Contains(text, "`"+name+"`") {
+			t.Errorf("skill does not name %s", name)
+		}
+	}
+	for _, want := range []string{
+		"### person@example.test — Microsoft",
+		"protected storage",
+		"waits until the person answers in the browser conversation",
+		"`download-bytes-to-file`",
+		"~/cloud/microsoft-fetched/person@example.test/",
+		"at most 32 MiB",
+		"under protected storage",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("skill lacks %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "~/.local/share/rclone/microsoft-backups") || strings.Contains(text, "Synced directories:") {
+		t.Errorf("skill describes the retired legacy stores:\n%s", text)
+	}
+	if code, _, raw := call(t, h, "POST", AccountsPath, ownerA, holdBody("unhold")); code != 200 {
+		t.Fatal(code, raw)
+	}
+	if b, err := os.ReadFile(filepath.Join(env.Home, SkillDir, "SKILL.md")); err == nil && strings.Contains(string(b), "person@example.test") {
+		t.Fatal("unheld connection still in the skill")
+	}
+}
