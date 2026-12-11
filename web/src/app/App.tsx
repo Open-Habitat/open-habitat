@@ -1135,6 +1135,10 @@ export function App() {
             return false;
           }
           sessionBinding.current = session.csrf;
+          // The host has just said who is signed in, whether or not the
+          // snapshot follows: a page opened offline later must not show the
+          // writing of anyone else (lastSeen.ts).
+          rememberIdentity(session.webIdentityId);
           // The session is authoritative for account controls even when the
           // daemon snapshot cannot be read. A changed binding was cleared above
           // before this profile can be presented with any retained snapshot.
@@ -3298,7 +3302,11 @@ export function App() {
         }}
       >
         {landingFailure === "network" && activeId.current && lastSeen ? (
-          <OfflineWork identity={lastSeen} conversation={activeId.current} />
+          <OfflineWork
+            key={`${lastSeen}:${activeId.current}`}
+            identity={lastSeen}
+            conversation={activeId.current}
+          />
         ) : null}
       </Landing>
     ) : selectedAgent &&

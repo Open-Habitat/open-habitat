@@ -270,3 +270,32 @@ test("@shell the shell is installable", async ({ page }) => {
   )) as { installabilityErrors: { errorId: string }[] };
   expect(installabilityErrors.map((e) => e.errorId)).toEqual([]);
 });
+
+test("@shell another person's waiting words are gone once the host names who is signed in", async ({
+  page,
+}) => {
+  await openConversation(page);
+  await shellReady(page);
+  const conversation = new URL(page.url()).searchParams.get("conversation");
+  // A device that last showed somebody else, with their words still waiting.
+  await page.evaluate((id) => {
+    const other = "wid_otherperson1";
+    const command = "11111111-2222-4333-8444-555555555555";
+    const created = 1700000000000;
+    localStorage.setItem("nah:last-seen-identity", other);
+    localStorage.setItem(
+      `nah:${other}:outbox:${id}|${String(created).padStart(16, "0")}|${command}`,
+      JSON.stringify({ command_id: command, text: "toisen viesti", created }),
+    );
+  }, conversation);
+  // The host answers who is signed in, then the snapshot never arrives.
+  await page.route("**/api/v1/snapshot", (route) => route.abort());
+  await page.reload();
+  await expect(page.getByTestId("workspaces-unavailable-title")).toBeVisible();
+  await expect(page.getByTestId("offline-work")).toHaveCount(0);
+  expect(
+    await page.evaluate(() =>
+      Object.keys(localStorage).filter((k) => k.includes("wid_otherperson1")),
+    ),
+  ).toEqual([]);
+});
