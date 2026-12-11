@@ -45,3 +45,7 @@ Conductor 11.12.2026: offline adapter landed (run 01m9gyye2hnrfws0yzphp6srz0). L
 ### 2026-12-11T05:27:31Z · @jari
 
 (via conductor) Jari 11.12.2026: the live Signal smoke with two disposable accounts may be done.
+
+### 2026-12-11T05:31:38Z · @jari
+
+(via conductor) Jari 11.12.2026: the live smoke links the maintainer's own Signal account (not a disposable one) on the test installation; test messages go to a household member who reports whether they arrived. The maintainer scans the QR himself; the account is unlinked from the phone after the test if he wants.
