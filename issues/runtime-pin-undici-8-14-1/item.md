@@ -1,0 +1,28 @@
+---
+created: 2026-12-11
+updated: 2026-12-11
+type: chore
+reporter: runtime-pin-watch
+status: untriaged
+priority: normal
+labels: [runtime-pin]
+provenance: other
+provenance_detail: runtime pin watch
+source_ref: runtime-pin:undici@8.14.1
+---
+
+# Runtime pin: undici 8.14.1 is available (pinned 8.12.4)
+
+## Description
+
+A newer stable upstream release of a runtime component that Open Habitat pins is available.
+
+- Component: `undici` (npm:undici)
+- Pinned on main: 8.12.4 in `runtime/core/package.json`
+- New stable release: 8.14.1, published 2026-12-04
+- Release: https://www.npmjs.com/package/undici/v/8.14.1
+
+A research run assesses this release before it is scheduled and writes its
+findings and a verdict (safe-to-bump, needs-work or hold) to research.md in
+this issue directory. A safe-to-bump release is raised automatically; anything
+else stays here for the conductor.
