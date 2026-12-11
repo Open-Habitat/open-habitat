@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/web-search-key.schema.json",
   "title": "Web search: the person's search key for models without their own web search",
-  "$comment": "The key lives in ~/.config/web-search/key.json, which the person's own daemon writes and the core runtime's search extension reads. Errors are the common envelope with fixed codes: search_key_rejected (409, the search service refused the key in the trial search), search_limit_reached (429, the service's or the daemon's limit), search_unavailable (503, the service did not answer). A key update is saved only after its trial search has passed. Nothing the service said crosses.",
+  "$comment": "The key lives in ~/.config/web-search/key.json, which the person's own daemon writes and the core runtime's search extension reads. Errors are the common envelope with fixed codes: search_key_rejected (409, the search service refused the key in the trial search), search_limit_reached (429, the service's or the daemon's limit), search_unavailable (503, the service did not answer). A key update is saved only after its trial search has passed. Nothing the service said crosses. While the key is in protected storage (source protected, web-search-protected.schema.json) the file holds the route's sentinel, not a key: suffix is null, and an update or removal here is refused with search_key_protected (409) until the person disconnects protected storage.",
   "$defs": {
     "backend": {
       "enum": ["brave", "staan"]
@@ -17,7 +17,7 @@
         "present": {"type": "boolean"},
         "backend": {"enum": ["brave", "staan", null]},
         "suffix": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9_-]{4}$"},
-        "source": {"enum": ["own", "site", null]},
+        "source": {"enum": ["own", "site", "protected", null]},
         "refused_at": {"type": ["string", "null"], "format": "date-time"},
         "native_providers": {
           "type": ["array", "null"],

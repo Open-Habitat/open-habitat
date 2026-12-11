@@ -259,6 +259,8 @@ checks = {
     "web-search-key.json": "web-search-key.schema.json",
     "web-search-key-refused.json": "web-search-key.schema.json",
     "web-search-key-update.json": "web-search-key.schema.json",
+    "web-search-protected.json": "web-search-protected.schema.json",
+    "web-search-protected-key.json": "web-search-protected.schema.json",
     "web-search-error.json": "error.schema.json",
     "server-search-key.json": "server-search-key.schema.json",
     "server-search-key-set.json": "server-search-key.schema.json",
@@ -354,8 +356,18 @@ for bad in (
     {**cli_running, "reason": "AADSTS50076"},
     {"action": "claim", "code": "AEIO-0000"},
     {"schema_version": 1, "transaction": "short", "code": "BCDF-2345", "expires_in": 300},
+    {"operation": "web-search-key", "key": "$BRAVE_API_KEY"},
+    {"schema_version": 1, "operation": "web-search-key", "expires_in": 200, "key": "example0000000000000000000000Ab12"},
+    {**cli_running, "protected_state": "stored"},
 ):
     must_reject("microsoft-cli.schema.json", bad)
+for bad in (
+    {"schema_version": 1, "state": "ready", "key": "example0000000000000000000000Ab12"},
+    {"schema_version": 1, "state": "stored"},
+    {"key": "$BRAVE_API_KEY"},
+    {"key": "example0000000000000000000000Ab12", "backend": "brave"},
+):
+    must_reject("web-search-protected.schema.json", bad)
 
 # A permission question has its typed parts, and only a permission question does.
 permission_event = next(e for e in events if e["kind"] == "question.requested" and e["payload"]["question_kind"] == "permission")

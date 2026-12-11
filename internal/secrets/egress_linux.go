@@ -25,6 +25,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/egress"
 	"golang.org/x/sys/unix"
 )
 
@@ -61,7 +62,7 @@ var braveSearch = staticRoute{
 	Method:   http.MethodGet,
 	Path:     "/res/v1/web/search",
 	Header:   "X-Subscription-Token",
-	Sentinel: "OH_SENTINEL_brave_search_not_a_key",
+	Sentinel: egress.BraveSearchSentinel,
 }
 
 // A Brave key is letters, digits, dash and underscore (the daemon's own

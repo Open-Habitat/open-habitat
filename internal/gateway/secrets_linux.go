@@ -22,6 +22,7 @@ func registerSecretsStatus(mux *http.ServeMux, a *Auth) {
 		microsoft = a.microsoftFixture
 	}
 	mux.HandleFunc(microsoftCompanionPrefix, a.microsoftCompanion(microsoft))
+	mux.HandleFunc(webSearchProtectedPrefix, a.webSearchProtected())
 	cli := newMicrosoftCLI(a, microsoft, nil)
 	registerMicrosoftCLI(mux, cli)
 	a.endMessaging = func(s session) {

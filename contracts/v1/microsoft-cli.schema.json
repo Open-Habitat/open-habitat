@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/microsoft-cli.schema.json",
-  "title": "Trusted CLI operations on Microsoft connections held in the secrets companion (ADR 0042)",
-  "description": "A CLI operation on a companion route is confirmed once in Settings with a short code. The CLI, holding no session, POSTs a beginRequest to /api/v1/cli/microsoft/begin with no Origin header and receives a beginReply: an opaque transaction it keeps in memory and a code it shows the person. The person enters the code in an authenticated Settings session: POST /api/v1/account/microsoft/cli with app Origin and X-Agent-Host-CSRF, first a claim (answered with the claimView: the operation and connection to confirm), then a confirm repeating exactly what was shown, or a deny. The first claim binds the transaction to that session; another session cannot see or confirm it, and repeated wrong codes are refused for a while. A confirmation is single-use authorization for that one operation and connection, tied to the transaction: it runs at once (status, disconnect) or starts the companion's fresh sign-in (move), and it ends with the Settings session, the person's admission or the transaction's expiry. The CLI reads the outcome by POSTing a runRequest to /api/v1/cli/microsoft/run; a move's later steps (the root start of the use socket and the daemon's cutover) run on those reads. sign_in carries the Microsoft code only to the transaction's own reads. Every reply is no-store and names connections, levels and closed states only; no token, cache, key, cookie or provider identifier appears here.",
+  "title": "Trusted CLI operations on credentials held in the secrets companion (ADR 0042)",
+  "description": "A CLI operation on a companion route is confirmed once in Settings with a short code. The CLI, holding no session, POSTs a beginRequest to /api/v1/cli/microsoft/begin with no Origin header and receives a beginReply: an opaque transaction it keeps in memory and a code it shows the person. The person enters the code in an authenticated Settings session: POST /api/v1/account/microsoft/cli with app Origin and X-Agent-Host-CSRF, first a claim (answered with the claimView: the operation and connection to confirm), then a confirm repeating exactly what was shown, or a deny. The first claim binds the transaction to that session; another session cannot see or confirm it, and repeated wrong codes are refused for a while. A confirmation is single-use authorization for that one operation and connection, tied to the transaction: it runs at once (status, disconnect and the web-search operations) or starts the companion's fresh sign-in (move), and it ends with the Settings session, the person's admission or the transaction's expiry. The CLI reads the outcome by POSTing a runRequest to /api/v1/cli/microsoft/run; a move's later steps (the root start of the use socket and the daemon's cutover) run on those reads. sign_in carries the Microsoft code only to the transaction's own reads. The web-search operations act on the person's Brave Search key in protected storage: web-search-key carries the new key in the beginRequest only (the CLI reads it from stdin); the gateway keeps it in memory until the transaction ends and sends it to the companion on confirmation, and no view, claim or reply carries it. A finished web-search operation reports protected_state. Every reply is no-store and names connections, levels and closed states only; no token, cache, key, cookie or provider identifier appears here.",
   "anyOf": [
     {"$ref": "#/$defs/beginRequest"},
     {"$ref": "#/$defs/beginReply"},
@@ -15,10 +15,11 @@
   "$defs": {
     "name": {"type": "string", "pattern": "^[a-z0-9._%+-]{1,64}@[a-z0-9-]{1,63}(\\.[a-z0-9-]{1,63})+~[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "maxLength": 300},
     "level": {"enum": ["full", "nosend", "drafts", "read"]},
-    "operation": {"enum": ["status", "move", "disconnect"]},
+    "operation": {"enum": ["status", "move", "disconnect", "web-search-status", "web-search-key", "web-search-disconnect"]},
+    "protectedState": {"enum": ["absent", "ready", "unavailable"]},
     "code": {"type": "string", "pattern": "^[BCDFGHJKLMNPQRSTVWXZ2-9]{4}-[BCDFGHJKLMNPQRSTVWXZ2-9]{4}$"},
     "transaction": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
-    "reason": {"enum": ["mismatch", "expired", "busy", "refused", "companion_unavailable", "session_ended", "cancelled", "activate", "not_held", "uncertain", "declined", "consent_required", "account_mismatch", "nothing_granted", "application_missing", "failed"]},
+    "reason": {"enum": ["native_unavailable", "mismatch", "expired", "busy", "refused", "companion_unavailable", "session_ended", "cancelled", "activate", "not_held", "uncertain", "declined", "consent_required", "account_mismatch", "nothing_granted", "application_missing", "failed"]},
     "beginRequest": {
       "type": "object",
       "additionalProperties": false,
@@ -26,7 +27,8 @@
       "properties": {
         "operation": {"$ref": "#/$defs/operation"},
         "connection": {"$ref": "#/$defs/name"},
-        "level": {"$ref": "#/$defs/level"}
+        "level": {"$ref": "#/$defs/level"},
+        "key": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,256}$"}
       }
     },
     "beginReply": {
@@ -85,7 +87,8 @@
             "expires_in": {"type": "integer", "minimum": 1, "maximum": 960}
           }
         },
-        "kept_directories": {"type": "array", "maxItems": 64, "items": {"type": "string", "maxLength": 4096}}
+        "kept_directories": {"type": "array", "maxItems": 64, "items": {"type": "string", "maxLength": 4096}},
+        "protected_state": {"$ref": "#/$defs/protectedState"}
       }
     },
     "settingsRequest": {

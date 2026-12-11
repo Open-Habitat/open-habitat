@@ -29,6 +29,13 @@ import (
 // session and the person's admission last. A process of the person's UID
 // that starts a transaction gains nothing a Settings confirmation of the
 // shown operation does not give, and never a token.
+//
+// The same transactions carry the web-search operations on the person's
+// Brave Search key in protected storage (web_search_protected_linux.go).
+// web-search-key brings the new key in its begin request; the gateway keeps
+// it in this table's memory only until the person confirms or the
+// transaction ends, hands it to the companion once, and shows it to no one:
+// the claim names the operation only.
 const (
 	microsoftCLIBeginPath   = "/api/v1/cli/microsoft/begin"
 	microsoftCLIRunPath     = "/api/v1/cli/microsoft/run"
@@ -76,8 +83,12 @@ type cliTx struct {
 	identity          Identity
 	connections       []secrets.MicrosoftConnectionView
 	kept              []string
-	signIn            *cliSignIn
-	busy              bool
+	// searchKey is a web-search-key's new key until it runs or the
+	// transaction ends; protected is a finished web-search operation's state.
+	searchKey string
+	protected secrets.EgressState
+	signIn    *cliSignIn
+	busy      bool
 	// started: a companion sign-in runs under this transaction's binding
 	// and must be ended if the transaction is.
 	started bool
@@ -176,11 +187,18 @@ func cliDecode(w http.ResponseWriter, r *http.Request, limit int64, out any) boo
 }
 
 // validOperation says whether a request names exactly what op needs.
-func validOperation(op, conn, level string) bool {
+func validOperation(op, conn, level, key string) bool {
 	if conn != "" && (len(conn) > 300 || !microsoftConnectionName.MatchString(conn)) {
 		return false
 	}
+	if key != "" && op != "web-search-key" {
+		return false
+	}
 	switch op {
+	case "web-search-status", "web-search-disconnect":
+		return conn == "" && level == ""
+	case "web-search-key":
+		return conn == "" && level == "" && validProtectedKey(key)
 	case "status":
 		return conn == "" && level == ""
 	case "disconnect":
@@ -259,6 +277,7 @@ func (c *microsoftCLI) begin(w http.ResponseWriter, r *http.Request) {
 		Operation  string `json:"operation"`
 		Connection string `json:"connection"`
 		Level      string `json:"level"`
+		Key        string `json:"key"`
 	}
 	// A browser page always sends Origin on POST; the CLI never does.
 	if len(r.Header.Values("Origin")) != 0 {
@@ -268,7 +287,7 @@ func (c *microsoftCLI) begin(w http.ResponseWriter, r *http.Request) {
 	if !c.cliPost(w, r, microsoftCLIBeginPath, 1<<10, &body) {
 		return
 	}
-	if !validOperation(body.Operation, body.Connection, body.Level) {
+	if !validOperation(body.Operation, body.Connection, body.Level, body.Key) {
 		safe(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
@@ -302,7 +321,7 @@ func (c *microsoftCLI) begin(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	t := &cliTx{key: txKey(secret), code: code, op: body.Operation, conn: body.Connection, level: body.Level, state: txUnconfirmed, expires: now.Add(cliTxUnconfirmed)}
+	t := &cliTx{key: txKey(secret), code: code, op: body.Operation, conn: body.Connection, level: body.Level, searchKey: body.Key, state: txUnconfirmed, expires: now.Add(cliTxUnconfirmed)}
 	c.txs[t.key] = t
 	c.a.log.Info("microsoft_cli", "outcome", "begun", "operation", t.op)
 	writeJSON(w, map[string]any{"schema_version": 1, "transaction": secret, "code": showCode(code), "expires_in": int(cliTxUnconfirmed / time.Second)})
@@ -343,6 +362,9 @@ func (c *microsoftCLI) viewLocked(t *cliTx, now time.Time) map[string]any {
 		if len(t.kept) > 0 {
 			out["kept_directories"] = t.kept
 		}
+		if t.protected != "" {
+			out["protected_state"] = t.protected
+		}
 	}
 	if state == txRunning && t.signIn != nil {
 		s := *t.signIn
@@ -361,6 +383,7 @@ func (c *microsoftCLI) viewLocked(t *cliTx, now time.Time) map[string]any {
 // finishLocked ends t once; a later outcome (a step finishing after a
 // cancel) changes nothing but still ends a sign-in t began.
 func (c *microsoftCLI) finishLocked(t *cliTx, state, reason string) {
+	t.searchKey = ""
 	if t.state == txDone || t.state == txDenied || t.state == txFailed {
 		c.endSignIn(t)
 		return
@@ -669,8 +692,11 @@ func (c *microsoftCLI) decide(w http.ResponseWriter, r *http.Request, s session,
 		writeJSON(w, map[string]any{"schema_version": 1, "outcome": "failed", "reason": "mismatch"})
 		return
 	}
-	// Confirmed: from here the transaction runs at most once.
+	// Confirmed: from here the transaction runs at most once, and a key it
+	// carries leaves the table now.
 	t.state, t.busy = txRunning, true
+	key := t.searchKey
+	t.searchKey = ""
 	if t.op == "move" {
 		t.expires = now.Add(cliTxRunning)
 		// Expiry ends the sign-in even if the CLI never reads again.
@@ -681,7 +707,7 @@ func (c *microsoftCLI) decide(w http.ResponseWriter, r *http.Request, s session,
 		})
 	}
 	c.mu.Unlock()
-	reason := c.execute(r.Context(), t)
+	reason := c.execute(r.Context(), t, key)
 	c.mu.Lock()
 	t.busy = false
 	switch {
@@ -705,7 +731,7 @@ func (c *microsoftCLI) decide(w http.ResponseWriter, r *http.Request, s session,
 
 // execute runs a confirmed operation once: status and disconnect to their
 // end, a move to its started sign-in. It returns a failure reason or "".
-func (c *microsoftCLI) execute(parent context.Context, t *cliTx) string {
+func (c *microsoftCLI) execute(parent context.Context, t *cliTx, key string) string {
 	select {
 	case c.slots <- struct{}{}:
 		defer func() { <-c.slots }()
@@ -718,6 +744,23 @@ func (c *microsoftCLI) execute(parent context.Context, t *cliTx) string {
 	before, ok := c.authorize(ctx, t)
 	if !ok {
 		return "session_ended"
+	}
+	if op, web := strings.CutPrefix(t.op, "web-search-"); web {
+		state, code := c.a.protectedSearch(ctx, m, op, key)
+		if code != "" {
+			return code
+		}
+		after, ok := c.authorize(ctx, t)
+		if !ok {
+			return "session_ended"
+		}
+		if before.Epoch != after.Epoch || before.Generation != after.Generation {
+			return "uncertain"
+		}
+		c.mu.Lock()
+		t.protected = state
+		c.mu.Unlock()
+		return ""
 	}
 	call := secrets.MicrosoftCall{Operation: "status", Session: txSession(t)}
 	switch t.op {

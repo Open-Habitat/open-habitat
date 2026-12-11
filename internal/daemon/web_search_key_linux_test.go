@@ -317,3 +317,76 @@ func TestWebSearchTrialSearchesAreBounded(t *testing.T) {
 		t.Fatalf("asked %d", len(brave.asked))
 	}
 }
+
+func TestWebSearchProtectedSentinel(t *testing.T) {
+	home := t.TempDir()
+	brave := newFakeBrave(t, ownSearchKey)
+	s := brave.search(t, home)
+	h := s.KeyHandler()
+	protect := func(on, want string) {
+		t.Helper()
+		w := speechRequest(t, s.ProtectedHandler(), "POST", WebSearchProtectedPath, `{"schema_version":1,"protected":`+on+`}`)
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `"outcome":"`+want+`"`) {
+			t.Fatalf("protected %s: %d %s", on, w.Code, w.Body)
+		}
+	}
+	// Nothing to remove, and a person's own key is not the sentinel.
+	protect("false", "absent")
+	if w := speechRequest(t, h, "POST", WebSearchKeyPath, `{"backend":"brave","key":"`+ownSearchKey+`"}`); w.Code != 200 {
+		t.Fatalf("save: %d %s", w.Code, w.Body)
+	}
+	protect("false", "absent")
+	if k, _ := readWebSearchKey(home); k == nil || k.Source != "own" {
+		t.Fatalf("own key removed by an off: %+v", k)
+	}
+	// On replaces the home key with the sentinel.
+	protect("true", "written")
+	raw, err := os.ReadFile(filepath.Join(home, ".config/web-search/key.json"))
+	if err != nil || strings.Contains(string(raw), ownSearchKey) || !strings.Contains(string(raw), `"api_key":"OH_SENTINEL_brave_search_not_a_key"`) || !strings.Contains(string(raw), `"source":"protected"`) {
+		t.Fatalf("sentinel file: %s %v", raw, err)
+	}
+	st := searchState(t, speechRequest(t, h, "GET", WebSearchKeyPath, ""))
+	if !st.Present || st.Suffix != nil || st.Source == nil || *st.Source != "protected" {
+		t.Fatalf("protected state: %+v", st)
+	}
+	// Neither the person's save or removal nor a site copy changes it.
+	if w := speechRequest(t, h, "POST", WebSearchKeyPath, `{"backend":"brave","key":"`+ownSearchKey+`"}`); w.Code != 409 || !strings.Contains(w.Body.String(), "search_key_protected") {
+		t.Fatalf("save over protected: %d %s", w.Code, w.Body)
+	}
+	if w := speechRequest(t, h, "DELETE", WebSearchKeyPath, ""); w.Code != 409 {
+		t.Fatalf("remove protected: %d %s", w.Code, w.Body)
+	}
+	if got, err := s.GiveSiteKey(siteSearchKey, "brave"); err != nil || got != "kept" {
+		t.Fatalf("site copy over protected: %q %v", got, err)
+	}
+	// The sentinel is never accepted as a key.
+	if w := speechRequest(t, h, "POST", WebSearchKeyPath, `{"backend":"brave","key":"OH_SENTINEL_brave_search_not_a_key"}`); w.Code != 400 {
+		t.Fatalf("sentinel as key: %d", w.Code)
+	}
+	if _, err := s.GiveSiteKey("OH_SENTINEL_brave_search_not_a_key", "brave"); err == nil {
+		t.Fatal("sentinel as site key")
+	}
+	// A protected record must hold exactly the sentinel for Brave.
+	for _, bad := range []string{`{"api_key":"` + ownSearchKey + `","backend":"brave","source":"protected"}`, `{"api_key":"OH_SENTINEL_brave_search_not_a_key","backend":"staan","source":"protected"}`, `{"api_key":"OH_SENTINEL_brave_search_not_a_key","backend":"brave","source":"own"}`} {
+		if err := os.WriteFile(filepath.Join(home, ".config/web-search/key.json"), []byte(bad), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := readWebSearchKey(home); err == nil {
+			t.Fatalf("accepted %s", bad)
+		}
+	}
+	protect("true", "written")
+	protect("false", "removed")
+	if k, err := readWebSearchKey(home); k != nil || err != nil {
+		t.Fatalf("after off: %+v %v", k, err)
+	}
+	for _, body := range []string{`{"schema_version":1}`, `{"schema_version":1,"protected":true,"key":"` + ownSearchKey + `"}`, `{"schema_version":2,"protected":true}`} {
+		if w := speechRequest(t, s.ProtectedHandler(), "POST", WebSearchProtectedPath, body); w.Code != 400 {
+			t.Fatalf("protected %s: %d", body, w.Code)
+		}
+	}
+	denied := NewWebSearchWithFixture(transport.Config{Home: home}, func(*http.Request) bool { return false }, nil, nil, "")
+	if w := speechRequest(t, denied.ProtectedHandler(), "POST", WebSearchProtectedPath, `{"schema_version":1,"protected":true}`); w.Code != 403 {
+		t.Fatalf("untrusted peer: %d", w.Code)
+	}
+}
