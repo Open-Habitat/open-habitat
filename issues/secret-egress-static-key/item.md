@@ -25,7 +25,7 @@ A compatible HTTP tool needs to use a protected API key without obtaining the ac
 
 ## Done criteria
 - Ship verified pinned iron as the supervised companion child. Select one supported tool and one fixed, reviewed HTTPS route; require TLS, a live key and exact origin and route binding. Fence key generations on replace and disconnect. No generic proxy administration.
-- Write/replace keys via Settings and trusted CLI (no read-back). Provide a person-owned HTTPS front, sentinel and per-process trust at exec to Pi and Taskfleet; leave other direct traffic and system trust unchanged. Document operator install/upgrade and any non-isolated legacy copies per [ADR 0042](../../docs/decisions/adr-0042-secret-egress-first-slice.md).
+- Write/replace keys via Settings and trusted CLI (no read-back). Provide a person-owned HTTPS front, sentinel and per-process trust at exec to Pi and Taskfleet; leave other direct traffic and system trust unchanged. Document operator install/upgrade and any non-isolated legacy copies per ADR 0042 (`docs/decisions/adr-0042-secret-egress-first-slice.md`, removed).
 
 ## Focused checks
 Run packaging, focused companion/launcher Go, and relevant Settings browser checks. Run bounded distinct-UID synthetic end-to-end checks with real shipped Pi, Taskfleet and CLI: no cross-user use, no credential on other origins or in outputs, closed route on control/CA/front loss, ordinary network unchanged, and old key no longer served after replacement or disconnect.

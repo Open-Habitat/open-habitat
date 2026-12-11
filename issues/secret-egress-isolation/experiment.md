@@ -54,8 +54,8 @@ ironiin tarvitaan porttisidonta; muut puutteet hoituvat sovittimella. Päätett�
 The script fetches iron-proxy **v0.61.0, commit
 `0250cd313d24e45a8f244aed14679cab2bf9c6ce`** (licence **Apache-2.0**,
 checked by the script) into a fresh scratch directory, builds it stock and
-with [`test/secret-egress/iron-unix-listener.patch`](../../test/secret-egress/iron-unix-listener.patch),
-and runs [`test/secret-egress/lab.py`](../../test/secret-egress/lab.py) as
+with `test/secret-egress/iron-unix-listener.patch`,
+and runs `test/secret-egress/lab.py` as
 root inside a **networkless rootless Podman container** from the
 digest-pinned Playwright image (Node 24, curl, Python, OpenSSL, setpriv). The
 container is removed on exit; the host gained no users, CA trust, networking
@@ -171,7 +171,7 @@ iron's own `refresh_token` grant (3a):
 So iron's token machinery is not a restart-safe delegated-OAuth owner, and
 forking it was not attempted. As research.md proposed, OAuth stays with a
 native owner in the companion. The experiment's owner
-([`refresher.py`](../../test/secret-egress/refresher.py), 0600 state under
+(`test/secret-egress/refresher.py`, 0600 state under
 `alice-secrets`) refreshes off the request path under an exclusive lock,
 persists the rotated refresh token (write, fsync, rename, fsync directory)
 before publishing the access token, and iron injects that token from a file

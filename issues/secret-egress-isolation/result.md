@@ -335,7 +335,7 @@ separate throwaway harness with the lab's fixtures.
 
 ## Product slice plan (2026-12-10)
 
-[Proposed ADR 0042](../../docs/decisions/adr-0042-secret-egress-first-slice.md)
+Proposed ADR 0042 (`docs/decisions/adr-0042-secret-egress-first-slice.md`, removed)
 plans the first release paths. This run changed documentation and issue
 records only. Human triage can accept the following intake items into the
 proposed `secret-egress` lane in this order; the dependency edges are already
