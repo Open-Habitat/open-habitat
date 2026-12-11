@@ -1,3 +1,170 @@
+# Kierros Aalto 3: Harjat ja korkeus kohtaavat Kehrän (11.12.)
+
+## Lyhyesti Jarille
+
+Valitsit aaltokierrokselta suunnan 2 *Harjat ja korkeus* ja kierrokselta E
+suunnan 2 *Kehrä*. Ne tulevat samaan merkkiin, ja molemmat haluavat
+asukkaan ympäristön. Sivu näyttää ne yhdessä sellaisenaan ja kolmella
+tavalla sovitettuna; nauhoissa 0, 1, 3, 8, 16 ja 32 workeria ja 0, 1, 2 ja
+4 prosessia, viidessä tilassa, rivikoossa ja kolminkertaisena.
+
+Missä ne törmäävät: Kehrä kiertää asukasta 3,2 yksikön säteellä (merkin
+koko on 24 yksikköä), ja aallon kolmas rata tulee 32 workerilla säteelle
+3,35, eli samalle viivalle. Muualla ne mahtuvat: 8 workerilla pisteet ja
+niitä yhdistävä lanka kulkevat säteellä 5,4, ja 16:lla aallon sisin kohta
+on 4,4, joten kehrä jää niiden sisään. 20 px koossa ero on kuitenkin
+pieni: 16 ja 32 workerilla aalto on jo tiheä rengas, ja kehrän kaaria
+erottaa vain kun tietää etsiä niitä. Kolminkertaisena kehrä näkyy kaikissa
+määrissä paitsi 32:lla, jossa aallon kolmas rata sotkee sen.
+
+| # | Suunta | Mitä se päättää | Milloin se on oikea | Hinta |
+| --- | --- | --- | --- | --- |
+| 0 | Ei sovitusta (vertailu) | Aalto ja Kehrä sellaisenaan. | Näyttää törmäyksen. | 32:lla kehrä ja kolmas rata menevät päällekkäin. |
+| 1 | Aallossa | 8 workerista alkaen prosessit ovat ensimmäiseen aaltoon leikattuja kaaria, yksi kutakin prosessia kohti; kehrärengasta ei piirretä. Alle kahdeksalla workerilla kehrä on kuten E:ssä. | Kun merkki halutaan puhtaaksi ja sisäradat vapaiksi. | Aallon katkos on harvoin luettavissa 16:sta ylöspäin (tiheä aalto syö lovet), ja prosessit saavat workerien värin, koska ne ovat aallon osia. Kehrän ja aallon välillä on äkillinen vaihto 7 → 8. |
+| 2 | Sisärata | Kehrä pitää sisimmän radan. Kun prosesseja on, aallon kolmas rata (24 ja 32) väistyy sen tieltä. | Kun molempien pitää näkyä omina viivoinaan koko matkan. | Prosessin käydessä 24 ja 32 workeria erottuvat toisistaan vain ensimmäisen aallon harjoilla ja korkeudella (18 → 20 harjaa, 1,08 → 1,18), ei kolmannella radalla. |
+| 3 | Himmeänä | Kehrä pysyy paikallaan mutta himmenee 45 %:iin, kun aalto kiertää (8 workerista alkaen). Kaikki radat piirretään. | Kun prosessi saa jäädä taustalle ja workerien määrä on pääasia. | Prosessi on juuri silloin heikko, kun workereita on paljon. 32:lla kolmas rata kulkee yhä kehrän päällä. |
+
+Suositus: **2 Sisärata.**
+
+- Se on ainoa, jossa sekä Kehrä että aalto ovat täysiä omia viivojaan
+  kaikissa määrissä (1 ja 3 heikentävät toisen), ja se poistaa vain sen
+  aallon osan, joka törmäsi: kolmannen radan prosessin käydessä.
+- Kolmas rata oli aalto 2:ssa lisämerkki 24:n ja 32:n erottamiseen, ja
+  suunnan 2 korkeus ja harjat erottavat ne jo ilman sitä (rivikoossa
+  korkeus on se, joka luki).
+- Suunnan 1 katkos on kaunis ajatus mutta ei lukeudu 20 px koossa 16:sta
+  ylöspäin, jossa prosessit ovat tärkeimmillään.
+
+Lähde: `design-system/prototypes/rounds/2026-12-11-tilamerkit-aalto-3/`.
+Rakennettu näkymä (ei versionhallinnassa):
+`design-system/prototypes/dist/2026-12-11-tilamerkit-aalto-3/offline.html`
+(`node design-system/prototypes/build-round.mjs rounds/2026-12-11-tilamerkit-aalto-3`;
+kopio `/var/tmp/agent-keep/proto-status-marks-aalto-3/offline.html`). Yksi
+tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä. Tarkistettu
+`check-round.mjs`:llä (72 kuvaa, ei konsolivirheitä). Kuvat:
+`/var/tmp/agent-keep/proto-status-marks-aalto-3/check/`. Sivu liikuttaa
+vain yhtä näytettä (aalto 2:n korjaus): mitattuna joka ruutu 16,7 ms,
+1 186 merkkiä ja kahdeksan animaatiota (elävä näyte ja sen rivikopio).
+
+Sivulla: yläpalkissa elävä näyte (oletus 32 workeria, 2 prosessia),
+valitsimessa Aallossa, Sisärata ja Himmeänä; vertailu (Ei sovitusta) ja
+jokainen suunta omana nauhanaan, kolminkertainen kuva valitusta tilasta,
+Kaikki neljä näytteen kuormalla, ja leveä palkki, kapea palkki ja puhelin
+valitulla suunnalla.
+
+## Mitä näkymä olettaa hostilta
+
+Ei mitään uutta: workerit (`spinoffs_working`, `spinoffs_idle`) ja
+prosessien määrä kuten aiemmissa kierroksissa.
+
+## Kysymykset Jarille
+
+1. Sisärata (2), Aallossa (1) vai Himmeänä (3)? Suositus on 2.
+2. Saako kolmas rata kadota, kun prosessi käy (2), vai pitääkö 24:n ja
+   32:n erota myös silloin ratojen määrästä?
+3. Ovatko kehrän kaaret riittävän näkyviä 20 px koossa 16 ja 32 workerilla,
+   vai pitääkö kehrästä tehdä paksumpi tai kirkkaampi, kun aalto kiertää?
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Aaltotaulukko on aalto 2:n suunnan 2 sellaisenaan** (harjat 8 → 20,
+  korkeus 0,42 → 1,18, kolmas rata 32:lla). Vaihtoehto: kolmas rata jo
+  24:llä (suunta 3). Syy: valitsit suunnan 2.
+- **Kehrän geometria on kierroksen E:n**: sama säde (3,2; kapeassa 5,3),
+  sama kaarijako ja 10 s kierto; asukas pienenee 1,75:een kehrän kanssa.
+  Enintään kahdeksan kaarta.
+- **Kehrä on edelleen tilan värinen**, paitsi suunnassa 1, jossa kaaret
+  ovat osa aaltoa ja saavat workerien värin. Vaihtoehto: kaaret tilan
+  värisinä aallon päällä. Syy: aallon päälle piirretty toinen viiva
+  samalla radalla olisi sotkenut juuri sen, mitä yritettiin selkeyttää.
+- **Suunta 3 himmentää 8 workerista alkaen**, siis heti kun aalto syntyy,
+  ei vasta 16:sta. Syy: 8:ssa langan ja helmien alla kehrä on jo
+  häiritsevä.
+- **Ei sovitusta on vertailu, ei valittavissa oleva suunta** (valitsimessa
+  vain kolme suuntaa, nauhoissa ja näytteessä neljä).
+- **Vain Työskentelee-tilan kolminkertainen kuva on kerrallaan**, kuten aalto
+  2:ssa; tila vaihdetaan yläpalkista.
+
+# Kierros F2: Hiljaa kotona rauhallisemmalla värillä (11.12.)
+
+## Lyhyesti Jarille
+
+*Hiljaa kotona* pysyy sellaisenaan: ei liikettä, asukas pysyy kotona,
+sinun vuorosi on merkin väri ja asukkaan koko, vuoron tullessa asukas
+paisahtaa kerran, luettu on pieni asukas, odottaa muuta on korostusväri ja
+himmeä asukas. Vaihtuu vain keltainen. Merkin kulmakiekko (avain,
+kysymysmerkki) pysyy keltaisena kaikissa, koska se kertoo, että jotain
+pyydetään. Kysyy lupaa -tilassa merkki on siis uuden sävyn värinen ja
+kiekko keltainen.
+
+| # | Suunta | Mitä se päättää | Milloin se on oikea | Hinta |
+| --- | --- | --- | --- | --- |
+| 1 | Sävy | Sinun vuorosi on syntaksin sininen (`--ah-syntax-title`, vaalea #185e87). Sinua odottava worker on samaa sinistä. | Kun halutaan rauhallinen oma väri, joka ei ole työn vihreä, valmiin sinivihreä eikä kiekon keltainen. | Vaalessa teemassa sininen on lähellä valmiin sinivihreää (#0f6f78); ne erottuvat 20 px koossa vain vierekkäin ja kapeassa palkissa heikosti. Sävy ei ole vielä tokenina oikeassa tehtävässä. |
+| 2 | Muste ja muoto | Ei sävyä: merkki on musteen väri, ja sinun vuorosi on umpinainen kiekko, josta asukas on leikattu pois; luettu on mustekehä ja pieni asukas. Sinua odottava worker on reikä kiekossa. | Kun väriä ei haluta lisätä lainkaan. | Umpinainen musta kiekko on palkin raskain asia: viisi sinun vuorosi -riviä on viisi mustaa läikkää. Sinun vuorosi ja avainkiekko kilpailevat huomiosta. Kapeassa palkissa kiekko on pelkkä musta rengas. |
+| 3 | Hillitty korostus | Korostusväri vedettynä kohti himmeää mustetta (38 % korostusta): sama perhe kuin työ ja odottaa muuta, hiljaisempi. | Kun palkkiin ei haluta uutta sävyä. | Sinun vuorosi on harmaanvihreä rengas, joka on työn vihreän ja odottaa muuta -merkin vieressä lähellä niitä 20 px koossa, ja ero jää asukkaan kokoon ja värin harmaampaan sävyyn. Tummassa teemassa pastelli. |
+
+Suositus: **1 Sävy.**
+
+- Ainoa, jossa sinun vuorosi on oma värinsä, joka erottuu työstä,
+  odottamisesta ja avainkiekosta yhdellä silmäyksellä myös 20 px koossa.
+  Ero keltaiseen: sininen ei kuulosta varoitukselta.
+- Kolmessa muussa merkissä (työ vihreä, valmis sinivihreä, odottaa
+  korostusvärillä) sinun vuorosi ei kilpaile uudella neutraalilla, ja
+  kiekon keltainen kertoo edelleen "sinulta pyydetään jotain".
+- 2:n muoto on selvin liikkeettä, mutta se maksaa palkin hiljaisuuden;
+  3 ei erotu naapureistaan.
+
+Heikkous, jonka voi korjata ilman uutta kierrosta: jos sininen ja valmis
+sekoittuvat vaalessa, sävyksi voi vaihtaa syntaksin violetin
+(`--ah-syntax-keyword`) ilman muita muutoksia.
+
+Lähde: `design-system/prototypes/rounds/2026-12-11-tilamerkit-odotus-2/`.
+Rakennettu näkymä (ei versionhallinnassa):
+`design-system/prototypes/dist/2026-12-11-tilamerkit-odotus-2/offline.html`
+(`node design-system/prototypes/build-round.mjs rounds/2026-12-11-tilamerkit-odotus-2`;
+kopio `/var/tmp/agent-keep/proto-status-marks-odotus-2/offline.html`). Yksi
+tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä. Tarkistettu
+`check-round.mjs`:llä (52 kuvaa, ei konsolivirheitä). Kuvat:
+`/var/tmp/agent-keep/proto-status-marks-odotus-2/` (`check/` suunnat
+vaaleana ja tummana, 1440 ja 390 px, sekä vertailu ja palkki).
+
+Sivulla ylimpänä *Vierekkäin*: kierroksen F keltainen vertailukohtana ja
+kolme sävyä, kullakin Työskentelee, Odottaa muuta, Uusi vastaus, Worker
+odottaa sinua, Kysyy lupaa, Luettu ja Valmis rivikoossa, kolminkertaisena ja
+kapean palkin renkaana. Sen alla tuotannon nykytila, kunkin suunnan 12 tilan
+rivi ja valitsimen suunnalla leveä palkki työtilariveineen, kapea palkki ja
+puhelin. Päivä ja Yö vaihtuvat Teema-valitsimesta.
+
+## Mitä näkymä olettaa hostilta
+
+Ei mitään uutta, kuten kierroksella F.
+
+## Kysymykset Jarille
+
+1. Sävy (1), Muste ja muoto (2) vai Hillitty korostus (3)? Suositus on 1.
+2. Jos Sävy: sininen vai violetti?
+3. Saako sinua odottava worker olla samaa sävyä kuin merkki (näin
+   kierroksella), vai pitääkö sen pysyä keltaisena, kuten kiekko?
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Kysyy lupaa: merkki uuden sävyn värinen, vain kiekko keltainen.**
+  Vaihtoehto: koko merkki keltaisena luvan kysyessä. Syy: kiekko on se, mikä
+  kertoo kysymisestä (kierros lupa-palkissa), ja koko merkin pitäminen
+  keltaisena olisi tuonut varoitusvärin takaisin rivin merkkiin.
+- **Sinua odottava worker saa suunnan sävyn** (muste: reikä kiekossa).
+  Vaihtoehto: keltainen piste. Syy: pisteen väri kertoo, kenen vuoro on,
+  eikä sen pidä olla eri väri kuin merkin, jonka päällä se kiertää.
+- **Kierroksen F keltainen on vertailukohtana taulukossa** eikä valittavissa
+  oleva suunta; muoto on kaikissa sama (Hiljaa kotona).
+- **Muste: umpinainen kiekko on muotovihje.** Vaihtoehto: paksumpi rengas
+  tai suurempi asukas. Syy: pelkkä asukkaan koko ei erottunut 20 px koossa
+  luetusta.
+- **Hillitty korostus lasketaan `color-mix(in oklch, …)`:lla** (38 %
+  korostusta, 62 % himmeää). Prototyypin arvo, ei token; toteutus
+  tarvitsisi omat arvot jokaiselle teemalle.
+
+
 # Kierros Aalto 2: Sisäkkäin, energia kasvaa määrän mukana (10.12.)
 
 ## Lyhyesti Jarille
