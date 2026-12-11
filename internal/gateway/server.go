@@ -250,9 +250,19 @@ func (s *Server) ui(w http.ResponseWriter, r *http.Request) {
 	relative := strings.TrimPrefix(filepath.Clean("/"+r.URL.Path), "/")
 	candidate := filepath.Join(s.staticDir, relative)
 	if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() {
-		if relative == "index.html" {
+		switch relative {
+		case "index.html":
 			// A deploy changes the asset hashes referenced by the shell.
 			w.Header().Set("Cache-Control", "no-store")
+		case "sw.js", "manifest.webmanifest":
+			// The shell worker is replaced by changing its bytes at this
+			// address, and the manifest is not content-hashed either: both
+			// are revalidated on every use so a deploy reaches installed
+			// copies at once, never a copy the browser's cache kept.
+			w.Header().Set("Cache-Control", "no-cache")
+			if relative == "manifest.webmanifest" {
+				w.Header().Set("Content-Type", "application/manifest+json")
+			}
 		}
 		http.ServeFile(w, r, candidate)
 		return
