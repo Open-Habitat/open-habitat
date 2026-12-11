@@ -1,6 +1,6 @@
 ---
 created: 2026-11-24
-updated: 2026-12-10
+updated: 2026-12-11
 type: feature
 reporter: Jari
 status: open
@@ -10,6 +10,7 @@ source_ref: chat:2026-11-24/multiplayer-own-kind
 lane: multiplayer
 lane_seq: 1
 preparation: ready
+blocked_by: ['@workspace-header-model-icons']
 ---
 
 # Multiplayer conversations are their own kind, started with a multiplayer button, always on an API-key model

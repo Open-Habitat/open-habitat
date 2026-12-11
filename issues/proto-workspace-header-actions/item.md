@@ -30,3 +30,9 @@ Maintainer 10.12.2026, looking at the workspace front page header on the current
 ### 2026-12-11T06:53:11Z · @jari
 
 (via conductor) Jari 11.12.2026, round 3 (model icons in layers): direction 1 Kehys is the best (tier polygon frames the provider picture, thinking as stroke weight). Together with round 1 Sarake this is ready to become the implementation spec.
+
+## Comments
+
+### 2026-12-11T09:16:35Z · @conductor
+
+11.12.: implementation filed as @workspace-header-model-icons (Sarake + Kehys, per Jari 11.12.).
