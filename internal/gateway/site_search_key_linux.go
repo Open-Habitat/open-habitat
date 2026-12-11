@@ -14,6 +14,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/ironproxy"
 )
 
 // The site's web search key (Jari 2026-11-23: it works like the Soniox
@@ -30,6 +32,10 @@ import (
 // and its copies as a changed key would. Removing the key recalls nothing.
 // The file alone is the commit point and there is no record of copies: a
 // person's file says itself whether it is a site copy.
+//
+// Where the installation runs an iron-proxy (ADR 0044) the copy a person gets
+// is not the key but their proxy token, and the key stays in the gateway's
+// file, which iron reads (web_search_iron_linux.go).
 
 const siteSearchKeyPath = "/api/v1/server/search-key"
 
@@ -105,6 +111,8 @@ type siteSearch struct {
 	key  *searchKeyRecord
 	// ops runs one set and its gives at a time.
 	ops chan struct{}
+	// iron is the installation's iron-proxy state, nil without site state.
+	iron *ironproxy.Store
 }
 
 func (a *Auth) searchKeyFile() string {
@@ -121,6 +129,7 @@ func (a *Auth) loadSiteSearchKey() error {
 	if a.webSearch.file == "" {
 		return nil
 	}
+	a.webSearch.iron = ironproxy.NewStore(filepath.Join(filepath.Dir(a.webSearch.file), "iron"))
 	f, e := os.Open(a.webSearch.file)
 	if os.IsNotExist(e) {
 		return nil
@@ -213,18 +222,28 @@ func (a *Auth) checkSiteSearchKey(ctx context.Context, caller, backend, key stri
 	target, _, err := a.personRoute(ctx, caller)
 	outcome := "not_reached"
 	if err == nil {
-		body, _ := json.Marshal(map[string]any{"schema_version": 1, "backend": backend, "key": key})
-		b, err := a.postDaemon(ctx, target, searchCheckDaemonPath, body)
-		outcome = "unknown"
-		var reply struct {
-			SchemaVersion int    `json:"schema_version"`
-			Outcome       string `json:"outcome"`
-		}
-		if err == nil && json.Unmarshal(b, &reply) == nil && reply.SchemaVersion == 1 && slices.Contains([]string{"works", "rejected", "limited", "unavailable"}, reply.Outcome) {
-			outcome = reply.Outcome
-		}
+		outcome = a.trialSearch(ctx, target, backend, key)
 	}
 	a.log.Info("site_search_key_check", "outcome", outcome, "backend", backend, "actor", actorFor(caller))
+	return searchOutcomeError(outcome)
+}
+
+// trialSearch asks target's own daemon for one trial search: works,
+// rejected, limited or unavailable, or unknown if it did not answer so.
+func (a *Auth) trialSearch(ctx context.Context, target Identity, backend, key string) string {
+	body, _ := json.Marshal(map[string]any{"schema_version": 1, "backend": backend, "key": key})
+	b, err := a.postDaemon(ctx, target, searchCheckDaemonPath, body)
+	var reply struct {
+		SchemaVersion int    `json:"schema_version"`
+		Outcome       string `json:"outcome"`
+	}
+	if err == nil && json.Unmarshal(b, &reply) == nil && reply.SchemaVersion == 1 && slices.Contains([]string{"works", "rejected", "limited", "unavailable"}, reply.Outcome) {
+		return reply.Outcome
+	}
+	return "unknown"
+}
+
+func searchOutcomeError(outcome string) error {
 	switch outcome {
 	case "works":
 		return nil
@@ -282,9 +301,23 @@ func (a *Auth) deleteSiteSearchKey(caller string) error {
 }
 
 // giveSearchKey asks target's own daemon to take a copy of k and returns
-// its one word, not_reached or unknown. Nothing is retried.
-func (a *Auth) giveSearchKey(ctx context.Context, target Identity, k searchKeyRecord) string {
-	body, _ := json.Marshal(map[string]any{"schema_version": 1, "key": k.Key, "backend": k.Backend})
+// its one word, not_reached or unknown. Nothing is retried. Where iron runs
+// (behindIron, decided once for a whole set so that an iron that stops half
+// way never turns later gifts into the key) the copy is the person's proxy
+// token, with the key's last four characters.
+func (a *Auth) giveSearchKey(ctx context.Context, target Identity, k searchKeyRecord, behindIron bool) string {
+	gift := map[string]any{"schema_version": 1, "key": k.Key, "backend": k.Backend}
+	if behindIron && k.Backend == "brave" {
+		token, err := a.webSearch.iron.Token(ctx, target.Username)
+		if err != nil {
+			// The real key is never given instead: the person has none until
+			// the next set, when iron is back.
+			a.log.Warn("site_search_key_give", "outcome", "degraded", "reason", "iron_token_unavailable", "user", target.Username)
+			return "unknown"
+		}
+		gift["key"], gift["suffix"], gift["source"] = token, k.Key[len(k.Key)-4:], "site"
+	}
+	body, _ := json.Marshal(gift)
 	b, err := a.postDaemon(ctx, target, searchDaemonPath, body)
 	outcome := "unknown"
 	switch {
@@ -311,7 +344,7 @@ func (a *Auth) giveSearchKeyAtFirstLogin(target Identity) {
 	if k == nil {
 		return
 	}
-	go a.giveSearchKey(context.Background(), target, *k)
+	go a.giveSearchKey(context.Background(), target, *k, a.ironReady())
 }
 
 // giveSearchKeyToJoined offers the stored key to every joined person, four
@@ -326,6 +359,7 @@ func (a *Auth) giveSearchKeyToJoined(ctx context.Context) (speechGiveCounts, err
 		return nil, err
 	}
 	counts := speechGiveCounts{}
+	behindIron := a.ironReady()
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 4)
@@ -340,7 +374,7 @@ func (a *Auth) giveSearchKeyToJoined(ctx context.Context) (speechGiveCounts, err
 			defer func() { <-slots }()
 			outcome := "not_reached"
 			if target, _, err := a.personRoute(ctx, e.ID); err == nil {
-				outcome = a.giveSearchKey(ctx, target, *k)
+				outcome = a.giveSearchKey(ctx, target, *k, behindIron)
 			}
 			mu.Lock()
 			counts[outcome]++
@@ -418,6 +452,7 @@ func (a *Auth) siteSearchKeyHTTP(w http.ResponseWriter, r *http.Request) {
 			safe(w, status, code)
 			return
 		}
+		a.applyIron(r.Context(), "site_key_deleted")
 		reply(nil, nil)
 		return
 	}
@@ -442,6 +477,8 @@ func (a *Auth) siteSearchKeyHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, status, code)
 		return
 	}
+	// Iron reads the stored key again before anyone is given a token for it.
+	a.applyIron(ctx, "site_key_set")
 	given, err := a.giveSearchKeyToJoined(ctx)
 	if err != nil {
 		// The key is stored but nobody was given it until the next set; the
@@ -456,25 +493,4 @@ func (a *Auth) siteSearchKeyHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(k, given)
-}
-
-// webSearchRoute forwards the person's search key route to their daemon
-// without parsing it: the key is tried and saved only there.
-func (a *Auth) webSearchRoute(w http.ResponseWriter, r *http.Request) {
-	if !(r.Method == http.MethodGet || r.Method == http.MethodPost || r.Method == http.MethodDelete) || !a.exact(r, webSearchKeyPath) {
-		safe(w, 400, "invalid_request")
-		return
-	}
-	s, ok := a.authenticated(r)
-	if !ok {
-		safe(w, 401, "authentication_required")
-		return
-	}
-	if r.Method != http.MethodGet {
-		if denied := a.authorizeWrite(r, s); denied != "" {
-			safe(w, 403, denied)
-			return
-		}
-	}
-	a.proxy(w, r, s, false)
 }

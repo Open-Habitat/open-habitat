@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/open-habitat/open-habitat/internal/ironproxy"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
@@ -83,7 +84,7 @@ func TestWebSearchSiteCopyNeverReplacesTheOwnKey(t *testing.T) {
 	s := newFakeBrave(t, ownSearchKey).search(t, home)
 	give := func(key, want string) {
 		t.Helper()
-		got, err := s.GiveSiteKey(key, "brave")
+		got, err := s.GiveKey(key, "brave", "", "site")
 		if err != nil || got != want {
 			t.Fatalf("give %s: %q %v, want %q", key, got, err, want)
 		}
@@ -115,7 +116,7 @@ func TestWebSearchSiteCopyNeverReplacesTheOwnKey(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(home, ".config/web-search/key.json"), []byte(bad), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.GiveSiteKey(siteSearchKey, "brave"); err == nil {
+		if _, err := s.GiveKey(siteSearchKey, "brave", "", "site"); err == nil {
 			t.Fatalf("gave over an unreadable key file %s", bad)
 		}
 	}
@@ -125,7 +126,7 @@ func TestWebSearchSiteCopyNeverReplacesTheOwnKey(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, ".config/web-search/key.json"), []byte(`{"api_key":"`+ownSearchKey+`","backend":"brave","source":"own"}`), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.GiveSiteKey(siteSearchKey, "brave"); err == nil {
+	if _, err := s.GiveKey(siteSearchKey, "brave", "", "site"); err == nil {
 		t.Fatal("gave over a group-readable key file")
 	}
 	if w := speechRequest(t, s.KeyHandler(), "GET", WebSearchKeyPath, ""); w.Code != 503 || !strings.Contains(w.Body.String(), "native_unavailable") {
@@ -337,5 +338,64 @@ func TestWebSearchTrialSearchesAreBounded(t *testing.T) {
 	}
 	if len(brave.asked) != webSearchChecksPerMinute {
 		t.Fatalf("asked %d", len(brave.asked))
+	}
+}
+
+// Behind iron the person's file holds a proxy token and the last four
+// characters of the key it stands for: Settings shows that suffix, a site
+// copy never replaces the person's own token, and a changed site key is a
+// replaced copy even though the token is the same.
+func TestWebSearchTokenGiftsHoldNoKey(t *testing.T) {
+	if webSearchTokenPrefix != ironproxy.TokenPrefix {
+		t.Fatal("the daemon and iron disagree on what a proxy token starts with")
+	}
+	home := t.TempDir()
+	s := newFakeBrave(t).search(t, home)
+	const token = "ohp_0123456789abcdefghijklmnopqrstuv"
+	post := func(body string) *httptest.ResponseRecorder {
+		return speechRequest(t, s.SiteKeyHandler(), "POST", WebSearchSiteKeyPath, `{"schema_version":1,"backend":"brave",`+body+`}`)
+	}
+	outcome := func(w *httptest.ResponseRecorder, want string) {
+		t.Helper()
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `"outcome":"`+want+`"`) {
+			t.Fatalf("want %s: %d %s", want, w.Code, w.Body)
+		}
+	}
+	outcome(post(`"key":"`+token+`","suffix":"Ab12","source":"site"`), "seeded")
+	outcome(post(`"key":"`+token+`","suffix":"Ab12"`), "already_current")
+	outcome(post(`"key":"`+token+`","suffix":"Zz99","source":"site"`), "replaced")
+	st := searchState(t, speechRequest(t, s.KeyHandler(), "GET", WebSearchKeyPath, ""))
+	if !st.Present || *st.Suffix != "Zz99" || *st.Source != "site" {
+		t.Fatalf("state of a site token: %+v", st)
+	}
+	outcome(post(`"key":"`+token+`","suffix":"Ab12","source":"own"`), "saved")
+	outcome(post(`"key":"`+token+`","suffix":"Zz99","source":"site"`), "kept")
+	st = searchState(t, speechRequest(t, s.KeyHandler(), "GET", WebSearchKeyPath, ""))
+	if *st.Suffix != "Ab12" || *st.Source != "own" {
+		t.Fatalf("state of an own token: %+v", st)
+	}
+	b, err := os.ReadFile(filepath.Join(home, ".config/web-search/key.json"))
+	if err != nil || !strings.Contains(string(b), token) || !strings.Contains(string(b), `"source":"own"`) {
+		t.Fatalf("key file: %s %v", b, err)
+	}
+	// Only a token comes with a suffix and only a token is the person's own
+	// to be given: the key itself is never given as theirs.
+	for _, body := range []string{
+		`"key":"` + token + `","source":"own"`,
+		`"key":"` + token + `","suffix":"toolong","source":"site"`,
+		`"key":"` + ownSearchKey + `","suffix":"Ab12","source":"site"`,
+		`"key":"` + ownSearchKey + `","source":"own"`,
+		`"key":"` + token + `","suffix":"Ab12","source":"other"`,
+	} {
+		if w := post(body); w.Code != 400 {
+			t.Fatalf("gift %s: %d", body, w.Code)
+		}
+	}
+	// Removing it removes the token, and nothing is left of the key.
+	if w := speechRequest(t, s.KeyHandler(), "DELETE", WebSearchKeyPath, ""); w.Code != 200 {
+		t.Fatalf("delete: %d %s", w.Code, w.Body)
+	}
+	if k, _ := readWebSearchKey(home); k != nil {
+		t.Fatalf("key file after delete: %+v", k)
 	}
 }

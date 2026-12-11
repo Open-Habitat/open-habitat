@@ -38,6 +38,13 @@ import (
 // replaces a key for the other. The extension writes only its refusal mark
 // (state.json) beside the key; the daemon reads it, and removes it when it
 // writes a new key.
+//
+// Where the installation runs an iron-proxy (ADR 0044) the file's api_key is
+// not the key but the person's proxy token, which iron swaps for the key on
+// requests to the search service; the key itself never reaches the person's
+// home. The gateway gives the token (WebSearchTokenPath) with the key's last
+// four characters, the only part of the key the person ever sees again.
+// Without iron the daemon saves the key itself, as before.
 
 // WebSearchKeyPath reads, saves and removes the person's own search key.
 // The conversation search already owns /api/v1/search, so the key has its
@@ -58,6 +65,13 @@ const (
 // ASCII; Brave's keys are letters and digits, and a narrower shape keeps the
 // shown suffix plain.
 var webSearchKeyShape = regexp.MustCompile(`^[A-Za-z0-9_-]{16,256}$`)
+
+// webSearchTokenPrefix starts every proxy token the gateway gives (the
+// ironproxy package's TokenPrefix; a test keeps them equal), and
+// webSearchSuffixShape is what shows which key a token stands for.
+const webSearchTokenPrefix = "ohp_"
+
+var webSearchSuffixShape = regexp.MustCompile(`^[A-Za-z0-9_-]{4}$`)
 
 // ValidWebSearchKey reports whether key has a search key's shape.
 func ValidWebSearchKey(key string) bool { return webSearchKeyShape.MatchString(key) }
@@ -92,10 +106,26 @@ type webSearchKeyFile struct {
 	// Source is "own" for a key the person saved and "site" for a copy of
 	// the site's key, which a later site key may replace.
 	Source string `json:"source"`
+	// Suffix is the last four characters of the key a proxy token stands
+	// for; empty when api_key is a key itself. The extension ignores it.
+	Suffix string `json:"suffix,omitempty"`
 }
 
+func (k webSearchKeyFile) token() bool { return strings.HasPrefix(k.APIKey, webSearchTokenPrefix) }
+
 func (k webSearchKeyFile) valid() bool {
+	if k.token() != webSearchSuffixShape.MatchString(k.Suffix) || !k.token() && k.Suffix != "" {
+		return false
+	}
 	return ValidWebSearchKey(k.APIKey) && validWebSearchBackend(k.Backend) && (k.Source == "own" || k.Source == "site")
+}
+
+// suffix is what the person is shown of the key.
+func (k webSearchKeyFile) suffix() string {
+	if k.token() {
+		return k.Suffix
+	}
+	return k.APIKey[len(k.APIKey)-4:]
 }
 
 // WebSearch is one person's search key routes.
@@ -366,22 +396,38 @@ type webSearchKeyState struct {
 func (s *WebSearch) state(k *webSearchKeyFile) webSearchKeyState {
 	state := webSearchKeyState{SchemaVersion: 1, NativeProviders: s.nativeProviders()}
 	if k != nil {
-		suffix, backend, source := k.APIKey[len(k.APIKey)-4:], k.Backend, k.Source
+		suffix, backend, source := k.suffix(), k.Backend, k.Source
 		state.Present, state.Suffix, state.Backend, state.Source = true, &suffix, &backend, &source
 		state.RefusedAt = readRefusal(s.cfg.Home, k)
 	}
 	return state
 }
 
-// GiveSiteKey writes a copy of the site's key where there is no key or an
-// earlier site copy, and answers seeded, replaced, already_current or kept.
-func (s *WebSearch) GiveSiteKey(key, backend string) (string, error) {
-	site := webSearchKeyFile{APIKey: key, Backend: backend, Source: "site"}
-	if !site.valid() {
-		return "", errors.New("invalid site key")
+// validGift is what the gateway may give: a site copy of a key or token, or
+// the person's own token.
+func validGift(g webSearchKeyFile) bool {
+	return g.valid() && settableWebSearchBackend(g.Backend) && (g.Source == "site" || g.token())
+}
+
+// GiveKey writes what the gateway gives where the person's own key file
+// allows. A site copy goes only where there is no key or an earlier site
+// copy, and answers seeded, replaced, already_current or kept. The person's
+// own key (source "own", always a proxy token the gateway made after the
+// key was tried) replaces whatever is there and answers saved. key is a
+// search key, or a proxy token with suffix.
+func (s *WebSearch) GiveKey(key, backend, suffix, source string) (string, error) {
+	given := webSearchKeyFile{APIKey: key, Backend: backend, Source: source, Suffix: suffix}
+	if !validGift(given) {
+		return "", errors.New("invalid key")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if source == "own" {
+		if err := writeWebSearchKey(s.cfg.Home, given); err != nil {
+			return "", err
+		}
+		return "saved", nil
+	}
 	current, err := readWebSearchKey(s.cfg.Home)
 	if err != nil {
 		return "", err
@@ -391,12 +437,12 @@ func (s *WebSearch) GiveSiteKey(key, backend string) (string, error) {
 		switch {
 		case current.Source == "own":
 			return "kept", nil
-		case subtle.ConstantTimeCompare([]byte(current.APIKey), []byte(key)) == 1 && current.Backend == backend:
+		case subtle.ConstantTimeCompare([]byte(current.APIKey), []byte(key)) == 1 && current.Backend == backend && current.Suffix == suffix:
 			return "already_current", nil
 		}
 		outcome = "replaced"
 	}
-	if err = writeWebSearchKey(s.cfg.Home, site); err != nil {
+	if err = writeWebSearchKey(s.cfg.Home, given); err != nil {
 		return "", err
 	}
 	return outcome, nil
@@ -563,7 +609,8 @@ func (s *WebSearch) KeyHandler() http.Handler {
 	})
 }
 
-// SiteKeyHandler answers the gateway's give with one word.
+// SiteKeyHandler answers the gateway's give (a site copy, or the person's
+// own token after their key was saved) with one word.
 func (s *WebSearch) SiteKeyHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !historyAuthorized(s.cfg, s.trusted, r) {
@@ -582,14 +629,19 @@ func (s *WebSearch) SiteKeyHandler() http.Handler {
 			SchemaVersion int    `json:"schema_version"`
 			Key           string `json:"key"`
 			Backend       string `json:"backend"`
+			Suffix        string `json:"suffix"`
+			Source        string `json:"source"`
 		}
 		dec := json.NewDecoder(io.LimitReader(r.Body, 1025))
 		dec.DisallowUnknownFields()
-		if dec.Decode(&body) != nil || dec.Decode(new(any)) != io.EOF || body.SchemaVersion != 1 || !ValidWebSearchKey(body.Key) || !settableWebSearchBackend(body.Backend) {
+		if body.Source == "" {
+			body.Source = "site"
+		}
+		if dec.Decode(&body) != nil || dec.Decode(new(any)) != io.EOF || body.SchemaVersion != 1 || !validGift(webSearchKeyFile{APIKey: body.Key, Backend: body.Backend, Source: body.Source, Suffix: body.Suffix}) {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
-		outcome, err := s.GiveSiteKey(body.Key, body.Backend)
+		outcome, err := s.GiveKey(body.Key, body.Backend, body.Suffix, body.Source)
 		if err != nil {
 			snapshotError(w, 503, "native_unavailable")
 			return
