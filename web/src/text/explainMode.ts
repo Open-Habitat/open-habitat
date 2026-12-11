@@ -581,13 +581,13 @@ const fi = {
     },
     S10: {
       name: "Tilamerkki",
-      lead: "Keskustelun tila Open Habitatin merkillä: kehä on agentin koti, piste agentti ja aukko ovi. Kun ovi kiertää kehää, agentti työskentelee; kun merkki ja piste ovat indigon värisiä ja paikallaan, on sinun vuorosi.",
-      know: "Suljettu kehä on valmis, ontto piste virheen värillä epäonnistunut ja katkoviivakehä tuntematon. Pieni indigon värinen piste: olet lukenut vastauksen. Himmeä piste: agentti odottaa jotain muuta kuin sinua. Merkin kulmassa oleva kiekko kertoo, että agentti kysyy: avain on lupa, kysymysmerkki kysymys. Kapeassa palkissa kehä on työtilan kuvakkeen ympärillä.",
+      lead: "Keskustelun tila Open Habitatin merkillä: kehä on agentin koti, piste agentti ja aukko ovi. Kun ovi kiertää kehää, agentti työskentelee; kun merkki ja piste ovat sinisen (Yössä indigon) värisiä ja paikallaan, on sinun vuorosi.",
+      know: "Suljettu kehä on valmis, ontto piste virheen värillä epäonnistunut ja katkoviivakehä tuntematon. Pieni sinisen (Yössä indigon) värinen piste: olet lukenut vastauksen. Himmeä piste: agentti odottaa jotain muuta kuin sinua. Merkin kulmassa oleva kiekko kertoo, että agentti kysyy: avain on lupa, kysymysmerkki kysymys. Kapeassa palkissa kehä on työtilan kuvakkeen ympärillä.",
     },
     S11: {
       name: "Workerit merkissä",
       lead: "Keskustelu on antanut työtä workereille. Jokainen worker on pieni piste agentin ympärillä; kahdeksasta alkaen workerit ovat aalto, jonka harjat ja korkeus kasvavat määrän mukana. Agentin omat prosessit ovat ohut kehrä aivan agentin ympärillä, yksi kaari kutakin prosessia kohti.",
-      know: "Indigon värinen piste odottaa sinua. Workerit avautuvat keskustelun Workerit-sirusta.",
+      know: "Sinisen (Yössä indigon) värinen piste odottaa sinua. Workerit avautuvat keskustelun Workerit-sirusta.",
     },
     S12: {
       name: "Nimeä uudelleen",
@@ -3073,13 +3073,13 @@ export const explainModeText = catalog(
       },
       S10: {
         name: "State mark",
-        lead: "The conversation's state as the Open Habitat mark: the ring is the agent's home, the dot the agent and the gap its door. A door travelling round the ring means working; a mark and dot in indigo, standing still, mean it is your turn.",
-        know: "A closed ring is done, a hollow dot in the error colour failed and a dashed ring unknown. A small indigo dot: you have read the reply. A faint dot: the agent waits for something other than you. A disc in the mark's corner means the agent asks: a key is a permission, a question mark a question. In the narrow rail the ring goes round the workspace icon.",
+        lead: "The conversation's state as the Open Habitat mark: the ring is the agent's home, the dot the agent and the gap its door. A door travelling round the ring means working; a mark and dot in blue (indigo at night), standing still, mean it is your turn.",
+        know: "A closed ring is done, a hollow dot in the error colour failed and a dashed ring unknown. A small blue (indigo at night) dot: you have read the reply. A faint dot: the agent waits for something other than you. A disc in the mark's corner means the agent asks: a key is a permission, a question mark a question. In the narrow rail the ring goes round the workspace icon.",
       },
       S11: {
         name: "Workers in the mark",
         lead: "The conversation has handed work to workers. Each worker is a small dot around the agent; from eight they are a wave whose crests and height grow with the number. The agent's own processes are a thin spindle right round the agent, one arc for each.",
-        know: "An indigo dot waits for you. Open them from the conversation's Workers badge.",
+        know: "A blue (indigo at night) dot waits for you. Open them from the conversation's Workers badge.",
       },
       S12: {
         name: "Rename",

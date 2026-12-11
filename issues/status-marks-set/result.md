@@ -107,3 +107,7 @@ frozen; it is now watched for its whole life. Nothing else found.
   boundary-contrast tests together with the new `--ah-warn*` pair.
 - **Wave beads and rider dots are inside the first wave's group** (one animation
   fewer per mark) instead of a group of their own as in the round.
+
+## Reopened note (11.12.): Day waiting colour
+
+The waiting family in Day is now Syvä taivas `#2d5fe0` (soft fill `#e4eafb`, a 13 % tint on the card, line `#2d5fe0`), decided in `proto-status-marks` rounds F4 and F5. Contrast on `--ah-rail` is 4.84:1 (5.49 on the card, 4.57 on the soft fill). Night stays indigo `#a99dff` and high contrast keeps its own value. The earlier "indigo" statements above describe the first delivery; for Day read blue. Status of this issue is unchanged.

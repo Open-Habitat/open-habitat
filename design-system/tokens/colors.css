@@ -70,11 +70,11 @@
   --ah-ok: #0f6f78;
   --ah-ok-soft: #e4f3f5;
   /* Sinun vuorosi: the state mark for a question or an unread reply, and a
-     worker or a permission that waits for the person. Indigo, because a
+     worker or a permission that waits for the person. Blue (Syvä taivas), because a
      warning yellow read as an alarm for something that is only a turn
-     (5.6:1 on --ah-rail). Nothing else in the palette is near it. */
-  --ah-turn: #5a49d1;
-  --ah-turn-soft: #eae7f9;
+     (4.8:1 on --ah-rail). Nothing else in the palette is near it. */
+  --ah-turn: #2d5fe0;
+  --ah-turn-soft: #e4eafb;
   /* Warning (Callout warning, WarningBanner warning): something is going
      wrong but still works. Amber, kept apart from the person's turn on
      purpose: a turn is not an alarm. The soft fill is the same step up from
@@ -108,7 +108,7 @@
   --ah-control-press: rgba(20, 40, 20, 0.14);
   --ah-control-line: #7f8b78;
   --ah-ok-line: #47949b;
-  --ah-turn-line: #5a49d1;
+  --ah-turn-line: #2d5fe0;
   --ah-warn-line: #b07a22;
   --ah-disabled-line: #dde4d5;
 }
