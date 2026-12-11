@@ -100,6 +100,10 @@ type companionFake struct {
 	holds      bool
 	useErr     bool
 	useStarted []ExecutorIdentity
+	// holdsKey is what CompanionHoldsKey answers; order records use and
+	// service starts in sequence.
+	holdsKey bool
+	order    []string
 }
 
 func (h *companionFake) CreateCompanion(_ context.Context, i ExecutorIdentity) (uint32, error) {
@@ -126,9 +130,17 @@ func (h *companionFake) StartCompanionUse(_ context.Context, i ExecutorIdentity)
 		return errors.New("refused")
 	}
 	h.useStarted = append(h.useStarted, i)
+	h.order = append(h.order, "use:"+i.username)
 	return nil
 }
-func (h *companionFake) CompanionHolds(ExecutorIdentity) bool { return h.holds }
+func (h *companionFake) StartCompanionService(_ context.Context, i ExecutorIdentity) error {
+	h.cmu.Lock()
+	defer h.cmu.Unlock()
+	h.order = append(h.order, "service:"+i.username)
+	return nil
+}
+func (h *companionFake) CompanionHoldsKey(ExecutorIdentity) bool { return h.holdsKey }
+func (h *companionFake) CompanionHolds(ExecutorIdentity) bool    { return h.holds }
 
 func ledgerOf(t *testing.T, w Writer) ledgerFile {
 	t.Helper()

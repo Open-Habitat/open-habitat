@@ -100,12 +100,13 @@ print('synthetic runtime verification', file=sys.stderr)
                 'tree': git('rev-parse', 'HEAD^{tree}')})
             runtime_output = root / 'with-runtime'
             runtime = subprocess.run(self.command(scripts, runtime_output, 'ungated') +
-                                     ['--runtime-cache', str(root / 'runtime-cache')], cwd=repo,
+                                     ['--runtime-cache', str(root / 'runtime-cache'),
+                                      '--iron-cache', str(root / 'iron-cache')], cwd=repo,
                                      env=env, capture_output=True, text=True)
             self.assertEqual(runtime.returncode, 0, runtime.stderr)
             self.assertEqual(len(runtime.stdout.splitlines()), 1)
             self.assertIn('synthetic runtime verification', runtime.stderr)
-            self.assertIn('packaged with ' + str(root / 'runtime-cache/iron/iron-synthetic'), runtime.stderr)
+            self.assertIn('packaged with ' + str(root / 'iron-cache/iron-synthetic'), runtime.stderr)
             self.assertEqual(json.loads((runtime_output / 'runtime/release.json').read_text()), {
                 'version': '0.0.0-pilot.99', 'commit': git('rev-parse', 'HEAD'), 'target': 'linux-amd64'})
             self.assertTrue((runtime_output / 'release-gate.json').exists())

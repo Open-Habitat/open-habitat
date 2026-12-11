@@ -126,29 +126,92 @@ verifier claude-fable-5-2, which extended it to the disconnect path:
 
 No intake was needed.
 
+# Second part: iron in the release, and boot start
+
+- **The product archive ships `bin/iron-proxy`** for both architectures.
+  - Its licence, notice and linked-module notices ship under
+    `licenses/iron-proxy/`.
+  - `runtime/iron-proxy/artifacts.sha256` pins the exact binary per target.
+    The build is reproducible: a fresh `build-iron-runtime.sh` gave the
+    amd64 digest of the part-one qualification build byte for byte.
+  - `package-release.sh --iron-build DIR` refuses a different binary,
+    licence or notice. It also checks
+    `runtime/iron-proxy/THIRD-PARTY-NOTICES` against the binary's embedded
+    module list.
+  - `verify-release.sh` accepts `bin/iron-proxy` (0755, target ELF) and the
+    three licence files, and refuses any bytes other than the pinned ones.
+  - The notice comes from `go-binary-notices.py generate --main-version
+    v0.61.0`. The patched build records its main module as `(devel)`;
+    `--main-version` names the upstream tag that supplies the main licence.
+- **Where the build comes from.** `scripts/iron-build.sh CACHE` finds or
+  builds the pinned output in a cache. The packager re-checks the pins, so
+  the cache is never trusted.
+  - `prepare-release.sh` takes `--iron-cache` (or uses private staging).
+  - `ci-local.sh` and the `jit-concurrent` guest cache it in the git common
+    directory.
+  - A cache miss builds in rootless Podman with network (about 2 minutes).
+- **Host.** `host apply` stages `iron-proxy` into the generation beside the
+  product binary, and `host upgrade` authenticates it from the successor
+  manifest the same way as `open-habitat-mcp-relay` (`productCompanions`).
+  The product input check and plan inputs include its digest. Upgrade
+  manifests accept it at 0755. `successor-descriptors.py` requires it in a
+  successor. The cloud-qualification fixtures carry it.
+- **Boot start.** The broker's start pass now also starts the companion
+  *service* when the companion holds a stored static key, after any
+  Microsoft use socket, so the service receives every socket. Without this,
+  iron would run only after the gateway's first control connection.
+  - "Holds a key" means `/var/lib/oh-secrets/<person>/egress/key` is a
+    private regular file of the companion's, in companion-owned directories
+    below a root-only parent. The check walks by descriptor, follows no
+    link and opens nothing, the same way as the Microsoft holder check.
+  - The service is started only while the control socket is active, and the
+    start must leave it active.
+
+## What an operator installation must add
+
+Nothing. The archive carries one more executable and its licences, and
+`host apply`/`host upgrade` install it. No unit, account, group, path or
+configuration changes. A manually maintained installation keeps
+`iron-proxy` beside `open-habitat`, root-owned 0755 (operator guide).
+
+## Checks (second part)
+
+- Focused Go: `./internal/host`, `./internal/secrets` and
+  `./internal/provision` (new holder-key, service sequence and start-order
+  tests).
+  `TestVerificationContractSource` golden refreshed without a contract bump:
+  only the upgrade product membership in `release.go` changed, as when the
+  relay was added.
+- `./scripts/test-host-initialization-uids.sh` (root container):
+  `TestUpgradeProductCompanions`, 28 cases (missing, tampered, symlink,
+  foreign owner, private mode, unlisted, for both companions in the archive
+  and generation layouts).
+- `./scripts/test-secrets-companion-uids.sh` with the pinned build,
+  including the root holder test (a key the person placed does not count).
+- Packaging, built locally:
+  - amd64 packaged and verified twice; the two archives are byte-identical;
+  - arm64 packaged and verified (cross-built, embedded identity
+    unverified);
+  - `test-package-socket.sh`, including the new iron cases;
+  - `test-package-fixture-guard.sh`;
+  - packager refusals for an altered binary, an altered NOTICE and a
+    missing `--iron-build`.
+- Offline script tests: `test-prepare-release.py`, `test-ui-reference.py`,
+  `test-gate-storage.py`, `test-cloud-qualify.py`,
+  `test-profile-runtime-build.py`, `vm-test.sh self-test`,
+  `validate-project-view.py`.
+- Not run: the clean gate, the `jit-concurrent` guest, a live host apply
+  or upgrade with the new archive, and boot start under real systemd.
+
 ## Remaining (next parts)
 
-1. **Ship iron in the product release.** Add `bin/iron-proxy` and its
-   licence, notice and linked-module licences to `package-release.sh`
-   (from a `build-iron-runtime.sh` output, digest-checked against its
-   receipt). Accept them in `scripts/verify-release.sh`, with a negative
-   case in `test-package-socket.sh`. Copy and verify it in the host's
-   generation install and upgrade authentication, the way
-   `open-habitat-mcp-relay` is handled. Teach `successor-descriptors.py`
-   and the cloud-qualification fixtures about it, and build it in
-   `prepare-release.sh` for both architectures. Changelog: operators get
-   one more binary in the archive and no other step.
-2. **Boot start.** The companion is socket-activated on control only, so
-   after a reboot iron runs only once the gateway first talks to the
-   companion. The broker's boot pass already starts companions that hold
-   a Microsoft connection; extend its holder check to a stored static key.
-3. **Gateway, Settings and CLI** behind an experimental switch: typed
+1. **Gateway, Settings and CLI** behind an experimental switch: typed
    gateway routes for status, write and replace (no read-back) and
    disconnect, with the existing admission, Origin, CSRF and binding
    checks; the Settings web-search key moving into protected storage;
    and the confirm-code CLI. Existing key handling stays until a person
    opts in, and then the home `key.json` holds the sentinel.
-4. **Person's front and launchers**: the person-owned loopback HTTPS front
+2. **Person's front and launchers**: the person-owned loopback HTTPS front
    (systemd-reserved socket, kernel owner check per connection, protected
    authorities only to `proxy.sock`, a blind tunnel otherwise), and Pi and
    Taskfleet launches getting `HTTPS_PROXY`, `NODE_USE_ENV_PROXY=1` and a
@@ -188,10 +251,37 @@ No intake was needed.
   trusts its own release directory. Alternative: the core runtime, which
   is built per host architecture with npm and is the agents' runtime, not
   the companion's.
-- **Packaging is deferred to its own part.** It touches the release
-  pipeline in seven places, and ADR 0042 ties shipping iron to the route
-  being usable.
 - **A startup failure is not retried**; only a generation that was serving
   and died is restarted, with backoff from 2 s up to a minute, reset after
   a minute of life. This avoids a spinning failed iron; the next key write
   or companion start retries.
+- **Pinned output digests, not a build receipt.** The packager and
+  verifier compare iron against digests committed in
+  `runtime/iron-proxy/artifacts.sha256`, not against the build's own
+  receipt. A receipt sits beside the binary it describes, so it
+  authenticates nothing. Alternative: always rebuild inside the release
+  run. Pinning instead lets any cache or host supply the build, and a
+  non-reproducible rebuild fails loudly. Cost: a re-pin also updates
+  `artifacts.sha256` and regenerates the notice.
+- **The binary ships unstripped** (about 70 MB, about 25 MB compressed),
+  exactly as qualified. Stripping would change the pinned and qualified
+  bytes.
+- **Licences stay in the archive**, under `licenses/iron-proxy/`, and are
+  not copied into the generation, like `licenses/DEPENDENCIES.md`.
+- **Boot start starts the service**, not just the control socket, for a key
+  holder. A socket-activated companion would otherwise serve nothing until
+  the gateway first connects. Alternative: a dedicated socket for iron.
+  Rejected because the companion supervises iron and is the only thing that
+  may run it.
+- **`go-binary-notices.py` gains `--main-version`** rather than iron getting
+  a separate notice script. That script is a runtime-archive input, so the
+  change counts as a runtime input change. Runtime inputs had already
+  changed since the last release, so this adds no rebuild.
+- **iron ships before the route is reachable.** ADR 0042 says to ship iron
+  "when the first route lands". This part ships it while only the holder
+  side exists: nothing can store a key yet, so the companion never runs
+  it, and the binary in the generation is inert. Alternative: hold
+  packaging until the Settings and launcher parts. Chosen so that the
+  release pipeline change (seven places, the cut and the gate) is reviewed
+  and exercised on its own, and the later parts change no packaging. The
+  ADR's "runtime payload" became the product archive (decision above).

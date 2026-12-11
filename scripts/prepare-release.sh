@@ -3,12 +3,12 @@
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 export TMPDIR=${TMPDIR:-/var/tmp}
-version= output= gate= target= remote= branch= runtime_cache=
+version= output= gate= target= remote= branch= runtime_cache= iron_cache=
 while (($#)); do
   case "$1" in
-    --version|--output|--target|--gate|--remote|--branch|--runtime-cache)
+    --version|--output|--target|--gate|--remote|--branch|--runtime-cache|--iron-cache)
       (($# >= 2)) || { echo "error: missing value for $1" >&2; exit 1; }
-      case "$1" in --version) version=$2;; --output) output=$2;; --target) target=$2;; --gate) gate=$2;; --remote) remote=$2;; --branch) branch=$2;; --runtime-cache) runtime_cache=$2; [[ $runtime_cache == /* ]] || { echo 'error: --runtime-cache requires an absolute disposable directory' >&2; exit 1; };; esac
+      case "$1" in --version) version=$2;; --output) output=$2;; --target) target=$2;; --gate) gate=$2;; --remote) remote=$2;; --branch) branch=$2;; --runtime-cache) runtime_cache=$2; [[ $runtime_cache == /* ]] || { echo 'error: --runtime-cache requires an absolute disposable directory' >&2; exit 1; };; --iron-cache) iron_cache=$2; [[ $iron_cache == /* ]] || { echo 'error: --iron-cache requires an absolute disposable directory' >&2; exit 1; };; esac
       shift 2;;
     *) echo "error: unknown argument $1" >&2; exit 1;;
   esac
@@ -37,10 +37,9 @@ else
 fi
 stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT
 # The pinned iron-proxy is cross-built for both architectures in one rootless
-# Podman run (network needed). A runtime cache keeps it across releases; the
-# packager accepts only the bytes runtime/iron-proxy/artifacts.sha256 pins.
-iron_parent=$stage/iron
-[[ -z $runtime_cache ]] || iron_parent=$runtime_cache/iron
+# Podman run (network needed). --iron-cache keeps it across targets and
+# releases; the packager accepts only the bytes runtime/iron-proxy/artifacts.sha256 pins.
+iron_parent=${iron_cache:-$stage/iron}
 iron_build=$(./scripts/iron-build.sh "$iron_parent")
 archive=$(./scripts/package-release.sh --version "$version" --target "$target" --web-dir web/dist --output "$output" --iron-build "$iron_build")
 ./scripts/verify-release.sh --archive "$archive" --json >&2

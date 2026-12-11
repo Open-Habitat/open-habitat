@@ -83,6 +83,11 @@ type companionHost interface {
 	// holds a connection; CompanionHolds says whether it holds one.
 	StartCompanionUse(context.Context, ExecutorIdentity) error
 	CompanionHolds(ExecutorIdentity) bool
+	// StartCompanionService starts the service of a companion that holds a
+	// static key, so its key route serves without waiting for the gateway;
+	// CompanionHoldsKey says whether it holds one.
+	StartCompanionService(context.Context, ExecutorIdentity) error
+	CompanionHoldsKey(ExecutorIdentity) bool
 }
 
 var errCompanion = errors.New("companion refused")
@@ -584,6 +589,13 @@ func (w Writer) startCompanions(ctx context.Context, only string) {
 		if err == nil && host.CompanionHolds(i) {
 			use, cancel := context.WithTimeout(ctx, companionUseBudget)
 			err = host.StartCompanionUse(use, i)
+			cancel()
+		}
+		// A companion holding a static key runs at once, after any use
+		// socket so the service starts with every socket it is owed.
+		if err == nil && host.CompanionHoldsKey(i) {
+			service, cancel := context.WithTimeout(ctx, 60*time.Second)
+			err = host.StartCompanionService(service, i)
 			cancel()
 		}
 		if w.CompanionEvent != nil {

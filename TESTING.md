@@ -276,7 +276,7 @@ records `gate: "clean-gate"` with the tree. A production release requires the
 clean gate; a disposable test release does not, and neither does landing on
 `main`. Packaging needs the pinned iron-proxy, so on a cache miss the
 preparer (and the gate's packaging phase) builds it once in rootless Podman
-with network; `--runtime-cache` keeps it. `python3 scripts/test-prepare-release.py` checks the preparer with
+with network; `--iron-cache` keeps it. `python3 scripts/test-prepare-release.py` checks the preparer with
 synthetic Git origins and build commands, not a live build; the preparer has
 no dry-run mode.
 

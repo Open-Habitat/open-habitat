@@ -85,6 +85,129 @@ func TestStartCompanionsRestartsTheUseSocketOfAHolder(t *testing.T) {
 	}
 }
 
+// A companion holding a static key has its service started at once, after
+// its use socket, so the service receives every socket; one holding no key
+// is left to socket activation.
+func TestStartCompanionsRunsAKeyHolder(t *testing.T) {
+	w, h := writerFixture(t)
+	if r := handle(w, "ensure", "42", "carol"); r.Route == nil {
+		t.Fatal(r)
+	}
+	c := &companionFake{fakeHost: h, next: 900}
+	w.Executor = c
+	w.startCompanions(context.Background(), "")
+	if len(c.order) != 0 {
+		t.Fatalf("started without a key: %v", c.order)
+	}
+	c.holdsKey = true
+	w.startCompanions(context.Background(), "")
+	if strings.Join(c.order, "|") != "service:carol" {
+		t.Fatalf("key holder: %v", c.order)
+	}
+	c.order, c.holds = nil, true
+	w.startCompanions(context.Background(), "")
+	if strings.Join(c.order, "|") != "use:carol|service:carol" {
+		t.Fatalf("both: %v", c.order)
+	}
+	// A failed use socket starts no service.
+	c.order, c.useErr = nil, true
+	w.startCompanions(context.Background(), "")
+	if len(c.order) != 0 {
+		t.Fatalf("after a failed use socket: %v", c.order)
+	}
+}
+
+// The service starts only with its control socket active and a key held,
+// and must end up active.
+func TestStartServiceSequence(t *testing.T) {
+	i := ExecutorIdentity{provider: "github", id: "42", username: "carol", uid: 2100, companionUID: 901}
+	held := true
+	saved := keyCheck
+	keyCheck = func(ExecutorIdentity) bool { return held }
+	t.Cleanup(func() { keyCheck = saved })
+	e := NewLinuxHostExecutor(1001, 1002)
+	for name, c := range map[string]struct {
+		socket, service string
+		held, ok        bool
+		want            string
+	}{
+		"started":         {"active", "active", true, true, "start open-habitat-secrets@carol.service"},
+		"no key":          {"active", "active", false, false, ""},
+		"socket inactive": {"inactive", "active", true, false, ""},
+		"service not up":  {"active", "failed", true, false, "start open-habitat-secrets@carol.service"},
+	} {
+		var ran []string
+		held = c.held
+		e.run = func(_ context.Context, path string, args ...string) ([]byte, error) {
+			if path != systemctl {
+				t.Fatalf("ran %s %v", path, args)
+			}
+			switch {
+			case args[0] == "show" && args[1] == "open-habitat-secrets@carol.socket":
+				return []byte("ActiveState=" + c.socket + "\n"), nil
+			case args[0] == "show" && args[1] == "open-habitat-secrets@carol.service":
+				return []byte("ActiveState=" + c.service + "\n"), nil
+			}
+			ran = append(ran, strings.Join(args, " "))
+			return nil, nil
+		}
+		err := e.startService(context.Background(), i)
+		if (err == nil) != c.ok || strings.Join(ran, "|") != c.want {
+			t.Errorf("%s: %v ran %q", name, err, ran)
+		}
+	}
+}
+
+// Only a private regular key file of the companion's, in its own egress
+// directory below a root-only parent, counts as a held key.
+func TestCompanionHoldsKeyReadsOnlyTheCompanionsFile(t *testing.T) {
+	own := uint32(os.Getuid())
+	base := t.TempDir()
+	if err := os.Chmod(base, 0755); err != nil {
+		t.Fatal(err)
+	}
+	store := filepath.Join(base, "carol", "egress")
+	if err := os.MkdirAll(store, 0700); err != nil {
+		t.Fatal(err)
+	}
+	key := filepath.Join(store, "key")
+	holds := func() bool { return companionHoldsKey(base, own, "carol", own) }
+	if holds() {
+		t.Fatal("an empty store holds a key")
+	}
+	os.WriteFile(filepath.Join(store, "key.next"), []byte("k"), 0600)
+	elsewhere := filepath.Join(t.TempDir(), "key")
+	os.WriteFile(elsewhere, []byte("k"), 0600)
+	os.Symlink(elsewhere, key)
+	if holds() {
+		t.Fatal("a staged key or a link counts")
+	}
+	os.Remove(key)
+	os.Mkdir(key, 0700)
+	if holds() {
+		t.Fatal("a directory counts")
+	}
+	os.Remove(key)
+	if err := os.WriteFile(key, []byte("k"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	os.Chmod(key, 0640)
+	if holds() {
+		t.Fatal("a group-readable key counts")
+	}
+	os.Chmod(key, 0600)
+	if !holds() {
+		t.Fatal("the companion's key does not count")
+	}
+	if companionHoldsKey(base, own, "carol", own+1) || companionHoldsKey(base, own+1, "carol", own) || companionHoldsKey(base, own, "dave", own) {
+		t.Fatal("a foreign owner, parent or person counts")
+	}
+	os.Chmod(base, 0775)
+	if holds() {
+		t.Fatal("a group-writable parent is trusted")
+	}
+}
+
 // The systemd sequence: a running companion is stopped before the use
 // socket starts (a running service would never receive it), an active use
 // socket is left alone, and nothing starts without the template or without
@@ -226,5 +349,19 @@ func TestCompanionHoldsAsRoot(t *testing.T) {
 	}
 	if !companionHolds(base, 0, "alice", companion) {
 		t.Fatal("the companion's connection does not count")
+	}
+	// A static key the person placed is not the companion's either.
+	egress := filepath.Join(base, "alice", "egress")
+	os.Mkdir(egress, 0700)
+	os.WriteFile(filepath.Join(egress, "key"), []byte("k"), 0600)
+	os.Chown(egress, person, person)
+	os.Chown(filepath.Join(egress, "key"), person, person)
+	if companionHoldsKey(base, 0, "alice", companion) {
+		t.Fatal("the person's key counts as the companion's")
+	}
+	os.Chown(egress, companion, companion)
+	os.Chown(filepath.Join(egress, "key"), companion, companion)
+	if !companionHoldsKey(base, 0, "alice", companion) {
+		t.Fatal("the companion's key does not count")
 	}
 }

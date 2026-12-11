@@ -119,37 +119,109 @@ func (e *LinuxHostExecutor) startUse(ctx context.Context, i ExecutorIdentity, co
 	return ctx.Err()
 }
 
+// companionHoldsKey reports whether the companion's state holds a stored
+// static key: <base>/<person>/egress/key, a private regular file of the
+// companion's, as the companion itself requires before it serves one. The
+// file is only stat'ed, never opened.
+func companionHoldsKey(base string, rootUID uint32, person string, companionUID uint32) bool {
+	fd, ok := companionStore(base, rootUID, person, "egress", companionUID)
+	if !ok {
+		return false
+	}
+	defer unix.Close(fd)
+	var st unix.Stat_t
+	return unix.Fstatat(fd, "key", &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode&unix.S_IFMT == unix.S_IFREG &&
+		st.Uid == companionUID && st.Mode&0077 == 0
+}
+
+// keyCheck is companionHoldsKey for the installation's state; a test
+// replaces it, since only root owns the real parent.
+var keyCheck = func(i ExecutorIdentity) bool {
+	return companionHoldsKey(companionStateBase, 0, i.username, i.companionUID)
+}
+
+// CompanionHoldsKey is companionHoldsKey for the installation's state.
+func (e *LinuxHostExecutor) CompanionHoldsKey(i ExecutorIdentity) bool {
+	return os.Geteuid() == 0 && companionUIDValid(i.companionUID) && keyCheck(i)
+}
+
+// StartCompanionService starts the service of a verified companion that
+// holds a static key. The companion is otherwise started by the first
+// connection to its control socket, but its key route (iron) must serve
+// after a reboot before the gateway first talks to it. Its control socket
+// must already be active, so the service starts with it; a running service
+// is left as it is.
+func (e *LinuxHostExecutor) StartCompanionService(ctx context.Context, i ExecutorIdentity) error {
+	if e.VerifyCompanion(ctx, i) != nil {
+		return errCompanion
+	}
+	return e.startService(ctx, i)
+}
+
+// startService is StartCompanionService after the companion verified.
+func (e *LinuxHostExecutor) startService(ctx context.Context, i ExecutorIdentity) error {
+	if !keyCheck(i) {
+		return errCompanion
+	}
+	units := companionUnits(i.username)
+	b, err := e.command(ctx, systemctl, "show", units[1], "--property=ActiveState", "--no-pager")
+	if err != nil || string(b) != "ActiveState=active\n" {
+		return errCompanion
+	}
+	if _, err := e.command(ctx, systemctl, "start", units[0]); err != nil {
+		return errCompanion
+	}
+	b, err = e.command(ctx, systemctl, "show", units[0], "--property=ActiveState", "--no-pager")
+	if err != nil || string(b) != "ActiveState=active\n" {
+		return errCompanion
+	}
+	return ctx.Err()
+}
+
 // CompanionHolds is companionHolds for the installation's state.
 func (e *LinuxHostExecutor) CompanionHolds(i ExecutorIdentity) bool {
 	return os.Geteuid() == 0 && companionUIDValid(i.companionUID) && holdsCheck(i)
 }
 
+// companionStore opens <base>/<person>/<store> by descriptor without
+// following a link, below a parent root owns and only root can write, with
+// both directories the companion's. The caller closes the descriptor.
+func companionStore(base string, rootUID uint32, person, store string, companionUID uint32) (int, bool) {
+	fd, err := unix.Open(base, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_RDONLY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return -1, false
+	}
+	var st unix.Stat_t
+	if unix.Fstat(fd, &st) != nil || st.Uid != rootUID || st.Mode&0022 != 0 {
+		unix.Close(fd)
+		return -1, false
+	}
+	for _, name := range []string{person, store} {
+		next, err := unix.Openat(fd, name, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_RDONLY|unix.O_CLOEXEC, 0)
+		unix.Close(fd)
+		if err != nil {
+			return -1, false
+		}
+		fd = next
+		if unix.Fstat(fd, &st) != nil || st.Uid != companionUID {
+			unix.Close(fd)
+			return -1, false
+		}
+	}
+	return fd, true
+}
+
 // companionHolds reports whether the companion's state holds a Microsoft
 // connection: a directory of the companion's under
 // <base>/<person>/microsoft named as a connection is named. Only names are
-// read, every step by descriptor without following a link, below a parent
-// root owns and only root can write; nothing the companion wrote is parsed.
+// read; nothing the companion wrote is parsed.
 func companionHolds(base string, rootUID uint32, person string, companionUID uint32) bool {
-	fd, err := unix.Open(base, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_RDONLY|unix.O_CLOEXEC, 0)
-	if err != nil {
+	fd, ok := companionStore(base, rootUID, person, "microsoft", companionUID)
+	if !ok {
 		return false
 	}
-	defer func() { unix.Close(fd) }()
+	defer unix.Close(fd)
 	var st unix.Stat_t
-	if unix.Fstat(fd, &st) != nil || st.Uid != rootUID || st.Mode&0022 != 0 {
-		return false
-	}
-	for _, name := range []string{person, "microsoft"} {
-		next, err := unix.Openat(fd, name, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_RDONLY|unix.O_CLOEXEC, 0)
-		if err != nil {
-			return false
-		}
-		unix.Close(fd)
-		fd = next
-		if unix.Fstat(fd, &st) != nil || st.Uid != companionUID {
-			return false
-		}
-	}
 	dup, err := unix.Dup(fd)
 	if err != nil {
 		return false
