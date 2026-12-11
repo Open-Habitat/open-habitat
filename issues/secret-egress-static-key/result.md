@@ -301,6 +301,27 @@ template are unchanged. The operator guide says so beside `iron-proxy`.
   systemd (the gateway's companion caller is the one parts one and two
   qualified), a real Brave endpoint.
 
+## Review (third part)
+
+Critical rigor (secret custody, gateway authorization). Finder gpt-6-astra
+raised three candidates; each was confirmed locally and by the verifier
+claude-fable-5-2, and all are fixed:
+
+- The companion received the key before the home sentinel was written, so
+  a failed daemon step left the home unprotected while the companion held a
+  key. Now the sentinel goes first and stays on failure.
+- Nothing serialized one person's Settings and CLI operations, so a paused
+  disconnect could remove the sentinel of a write that started meanwhile.
+  A per-person lock now spans authorization and both steps
+  (`TestWebSearchProtectedOperationsAreSerialized`). The assessment rates
+  this rare; the lock was kept because it guards the custody invariant in a
+  few lines.
+- An abandoned unconfirmed CLI key transaction kept the key in gateway
+  memory until another CLI request swept the table; it is now swept at
+  expiry.
+
+No intake was needed.
+
 ## Remaining (next parts)
 
 1. **Person's front and launchers** (part 4): the person-owned loopback
