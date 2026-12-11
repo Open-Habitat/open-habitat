@@ -116,14 +116,22 @@ another host).
 - **Taskfleet worker evidence is the `pi` launcher, not the Taskfleet
   binary**: the worker starts that launcher, which loads the same loader file.
 
+## Also run
+
+`./scripts/test-focused.sh --area go` (all of `internal/...`, with
+`OH_IRON_BINARY` set), `--area web`, `--area contracts` (after regenerating the
+two generated contract files whose schema comment changed), the browser spec
+`web-search-key.spec.ts` (one run, not `--repeat-each 3`), and a packaged
+`linux-amd64` archive through `verify-release.sh` and `test-package-socket.sh`
+(the exact unit pin and file lists pass). Logs are in
+`/var/tmp/agent-keep/iron-web-search-token/`.
+
 ## Not run
 
-- A full `package-release.sh` + `verify-release.sh` + `test-package-socket.sh`
-  pass (the exact unit pin was checked by reading the parser, see the report).
 - Distinct-UID proof that another account cannot read iron's state directory
   (it is the gateway's existing 0700 StateDirectory; the lab is single-UID).
 - A real core runtime build with the new loader (`core-runtime-build.py` needs
   the network and the builder image); the lab runs the loader against the
-  installed runtime.
-- Real Taskfleet, real Brave, real model providers, installation upgrade on a
-  live host.
+  installed runtime with the product's launcher copied in.
+- Real Taskfleet, real Brave, real model providers, an installation upgrade on a
+  live host with systemd as root, `arm64`.
