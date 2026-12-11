@@ -55,6 +55,10 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 
 (via conductor) Jari 11.12.2026, wave round 2: the recommendation, direction 2 Harjat ja korkeus (crests and amplitude rise with every step from 8 to 32).
 
+### 2026-12-11T09:30:55Z · @jari
+
+(via conductor) Jari 11.12.2026, wave round 3: direction 2 Sisärata (Kehrä keeps the inner orbit; the wave's third orbit yields while processes run).
+
 ## Comments
 
 ### 2026-12-11T06:44:20Z · @jari
