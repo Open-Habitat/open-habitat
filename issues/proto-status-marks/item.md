@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 type: feature
 reporter: jari
 status: open
@@ -38,3 +38,9 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 ### 2026-12-10T19:17:20Z · @jari
 
 (via conductor) Jari 10.12.2026, wave round (tilamerkit-aalto-1): direction 2 Sisäkkäin is the best. Correction: as workers increase the wavelength must get *shorter* (more crests), not longer: energy grows. Check the 8-12 step goes the right way. Next: fix this in a riff of Sisäkkäin.
+
+## Comments
+
+### 2026-12-11T06:44:20Z · @jari
+
+(via conductor) Jari 11.12.2026 on the wave round 2 page: it does not work, too many things spin at once and the page stutters. Rebuild the page so only one sample animates at a time.
