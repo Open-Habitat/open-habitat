@@ -2173,6 +2173,15 @@ account or configuration names it. A manually maintained installation keeps it
 with the other two files, root-owned and mode 0755, and package inspectors
 map its manifest path `iron-proxy` to `bin/iron-proxy`.
 
+A person who turns on the experimental switch "Web search key in protected
+storage" can store their Brave Search key in their companion from Settings or
+with `open-habitat agent web-search-protected`; the companion then runs
+iron-proxy for them, and their home key file keeps only a placeholder. This
+needs no operator step either: the gateway reaches the existing control
+socket, and the broker's start pass already starts the companion of a person
+whose companion holds a key. In this release agents' web search does not use
+the protected key yet.
+
 Connecting offers no choice of folders and copies no files: agents reach
 Microsoft 365 files by search and fetch only what they need, as above. A new
 account therefore has no `~/cloud/onedrive` or `~/cloud/sharepoint`

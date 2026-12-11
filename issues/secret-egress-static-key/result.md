@@ -222,21 +222,96 @@ in the broker's service start. Residuals left as they are:
 
 No intake.
 
+# Third part: Settings and the trusted CLI, behind an experimental switch
+
+The person can now put their Brave Search key into the companion. Nothing
+uses it from there yet: the person's front and the launchers are the next
+part, so while a key is protected, agents' web search works only with models
+that search on their own. Settings and the changelog say so.
+
+- **Experimental switch** `web-search-protected` ("Web search key in
+  protected storage"). With it on, or while the home key file is already
+  protected, Settings › Agent data shows *Hakuavain suojatussa säilössä*
+  below web search: the companion's state (`absent`, `ready`,
+  `unavailable`), a write-only key dialog (store or replace, never filled
+  from the host), removal, and *Confirm a command-line request*.
+- **Gateway** `POST /api/v1/account/web-search/protected/{status,key,disconnect}`
+  (`contracts/v1/web-search-protected.schema.json`). Same checks as the
+  other companion routes: exact path, admitted session, app Origin, CSRF,
+  the broker's binding before and after, the companion derived from the
+  session. `key` takes `{"key": ...}` (1 KiB, the search key shape, not the
+  sentinel). Replies carry only the state; no log, error or reply carries
+  the key.
+- **Home sentinel.** After the companion holds a key, the gateway asks the
+  person's daemon (`/internal/v1/web-search/protected`, gateway only, no
+  key in the request) to replace `~/.config/web-search/key.json` with
+  `{"api_key": "OH_SENTINEL_brave_search_not_a_key", "backend": "brave",
+  "source": "protected"}`. The extension keeps reading its native file.
+  While the file is protected, the daemon refuses the person's own save and
+  removal (`search_key_protected`, 409) and keeps it against a site copy.
+  Disconnect lets the companion drop the key first and removes the sentinel
+  only once the companion reports `absent`; a disconnect the companion did
+  not finish leaves the sentinel, so no key returns to the home while the
+  companion may still hold one. The sentinel constant lives in
+  `internal/egress`, shared by the companion, the daemon, the gateway and
+  the CLI.
+- **Trusted CLI** `open-habitat agent web-search-protected status|key|disconnect`
+  rides the existing confirmed transactions (`/api/v1/cli/microsoft/*`,
+  `contracts/v1/microsoft-cli.schema.json` gains the operations
+  `web-search-status`, `web-search-key`, `web-search-disconnect`, a `key`
+  in the begin request and `protected_state` in the run view). `key` reads
+  the key from stdin only (`--secret-file -`). The gateway holds it in the
+  transaction's memory until confirmation, clears it when the operation
+  runs or the transaction ends, and shows it to no one: the claim names the
+  operation only, and Settings warns to confirm a key write only if the
+  person gave the key themselves.
+
+## What an operator installation must add (third part)
+
+Nothing. No unit, socket, tmpfiles, sysusers, account, group or path
+changes: the gateway reaches the existing `open-habitat-secrets@.socket`
+control socket, and the broker's start pass (second part) starts a key
+holder's companion at boot. `scripts/verify-release.sh` and the operator
+template are unchanged. The operator guide says so beside `iron-proxy`.
+
+## Checks (third part)
+
+- Contracts: `./scripts/test-focused.sh --area contracts` (generation clean,
+  new negative fixtures: a key in a view or claim, a non-literal key, an
+  unknown state).
+- Focused Go: `./internal/gateway`, `./internal/cli`, `./internal/daemon`,
+  `./internal/secrets`, `./internal/egress`. New tests: the Settings route's
+  authorization, binding, shape and failure cases with no key or native
+  error in output; disconnect leaving the sentinel until `absent`; CLI
+  key/status/disconnect confirmed once, the key never in a claim, view or
+  log and dropped on deny, mismatch and run; daemon sentinel write, refusal
+  of own save/removal and site copy while protected, the sentinel refused as
+  a key; the CLI's stdin-only key and refusals.
+- Web: `./scripts/test-focused.sh --area web`; browser specs
+  `web-search-protected.spec.ts` (new: write-only store with the real
+  daemon writing the sentinel, no key on the page or in replies, removal,
+  failed companion, CLI key confirmed in Settings, hidden without the
+  switch), `settings-experimental.spec.ts`, `microsoft-cli.spec.ts`,
+  `web-search-key.spec.ts`.
+- Not exercised: the real companion and iron behind the new routes under
+  systemd (the gateway's companion caller is the one parts one and two
+  qualified), a real Brave endpoint.
+
 ## Remaining (next parts)
 
-1. **Gateway, Settings and CLI** behind an experimental switch: typed
-   gateway routes for status, write and replace (no read-back) and
-   disconnect, with the existing admission, Origin, CSRF and binding
-   checks; the Settings web-search key moving into protected storage;
-   and the confirm-code CLI. Existing key handling stays until a person
-   opts in, and then the home `key.json` holds the sentinel.
-2. **Person's front and launchers**: the person-owned loopback HTTPS front
-   (systemd-reserved socket, kernel owner check per connection, protected
-   authorities only to `proxy.sock`, a blind tunnel otherwise), and Pi and
-   Taskfleet launches getting `HTTPS_PROXY`, `NODE_USE_ENV_PROXY=1` and a
-   CA bundle (public trust plus `egress.json`'s CA, verified as the
-   companion's file) at exec. Then the end-to-end lab with real Pi and
-   Taskfleet, and operator documentation.
+1. **Person's front and launchers** (part 4): the person-owned loopback
+   HTTPS front (systemd-reserved socket, kernel owner check per connection,
+   protected authorities only to `proxy.sock`, a blind tunnel otherwise),
+   and Pi and Taskfleet launches getting `HTTPS_PROXY`,
+   `NODE_USE_ENV_PROXY=1` and a CA bundle (public trust plus
+   `egress.json`'s CA, verified as the companion's file) at exec. Then the
+   end-to-end lab with real Pi and Taskfleet against a synthetic Brave
+   endpoint, the operator's unit list for the front, and turning the
+   Settings note "agents' web search does not use the protected key yet"
+   into the real state. Open design point for that part: the per-person
+   loopback port a systemd socket reserves needs an allocation rule (an
+   operator range, or a port derived from the binding) that survives a
+   stopped front without releasing the port to another person.
 
 ## Decisions for later review
 
@@ -304,3 +379,34 @@ No intake.
   release pipeline change (seven places, the cut and the gate) is reviewed
   and exercised on its own, and the later parts change no packaging. The
   ADR's "runtime payload" became the product archive (decision above).
+- **The CLI rides the Microsoft transaction table** rather than a second
+  one. The code, claim, single-use confirmation, session binding and
+  expiry are exactly what a web-search operation needs; a second table would
+  duplicate about 800 lines. Cost: the paths and schema keep the name
+  `microsoft` (`/api/v1/cli/microsoft/*`, `microsoft-cli.schema.json`,
+  now titled for companion credentials generally). Renaming them is a
+  separate, mechanical change.
+- **The CLI key travels in the begin request** and waits in gateway memory
+  until confirmation (at most the five-minute unconfirmed window).
+  Alternative: send it after confirmation, which would need a second
+  authenticated step for an anonymous CLI. Memory only, never logged, and
+  cleared on run, deny, mismatch, cancel and expiry.
+- **No trial search for a protected key.** The existing own-key save asks
+  the person's daemon to try the key, but that would put the key into the
+  person's UID, which protected storage exists to avoid; the gateway never
+  uses keys itself. A wrong key shows later as the extension's refusal mark
+  for the sentinel (`refused_at`), which the daemon already reports.
+- **Opting in replaces the home key with the sentinel** at once, as the
+  item says, though the launchers that make it work are the next part. The
+  experiment's card, the Settings section and the changelog say that search
+  then works only with models that search on their own. Alternative: keep
+  the home key until part 4, which would make the switch claim isolation it
+  does not give.
+- **The home file is the record of opt-in.** Settings shows the section when
+  the switch is on or the file is protected, so turning the switch off never
+  strands a protected key without a way to remove it. A protected file
+  refuses the ordinary save and removal, so the only way out is disconnect,
+  which empties the companion first.
+- **The experiment is marked landed** although its effect on search waits for
+  part 4, because its Settings section works now; the card's "needs" text
+  states the limitation instead of the generic "coming" note.
