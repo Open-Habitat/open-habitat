@@ -17,6 +17,11 @@ window.addEventListener("vite:preloadError", (event) => {
   // this boundary rather than receiving an undefined module.
 });
 
+/** Whether `error` is a dynamic import (or its CSS) that failed to load. */
+export function isFailedImport(error: unknown): boolean {
+  return failedImports.has(error);
+}
+
 /** The asset a preload error names (its path only), for the diagnostic. */
 function assetPath(payload: unknown): string | undefined {
   const message = payload instanceof Error ? payload.message : String(payload);
@@ -39,7 +44,7 @@ export class ChunkLoadBoundary extends Component<
   };
 
   static getDerivedStateFromError(error: unknown) {
-    if (!failedImports.has(error)) throw error;
+    if (!isFailedImport(error)) throw error;
     return { failed: true };
   }
 

@@ -26,7 +26,7 @@ const users = (page: Page, text?: string) =>
     text ? { hasText: text } : {},
   );
 
-async function openConversation(page: Page) {
+async function openConversation(page: Page, firstMessage = true) {
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
@@ -39,6 +39,7 @@ async function openConversation(page: Page) {
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   const editor = page.getByTestId("message-input");
   await expect(editor).toBeEnabled();
+  if (!firstMessage) return;
   await editor.fill("ensimmäinen viesti");
   await editor.press("Enter");
   await expect(users(page)).toHaveCount(1);
@@ -300,3 +301,32 @@ test("@shell another person's waiting words are gone once the host names who is 
     ),
   ).toEqual([]);
 });
+
+// A first message written offline renders through the lazy Markdown chunks;
+// when they were never loaded they cannot be fetched, and the bubble must
+// still show the person's words instead of replacing the app.
+for (const [width, height] of [
+  [390, 844],
+  [1280, 800],
+] as const)
+  for (const colorScheme of ["light", "dark"] as const)
+    test(`@shell offline first send without a loaded Markdown chunk keeps the app (${width}x${height} ${colorScheme})`, async ({
+      page,
+      context,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await openConversation(page, false);
+      await shellReady(page);
+      // The workspace list is a rail only on a wide window; resize after it.
+      await page.setViewportSize({ width, height });
+      await context.setOffline(true);
+      await expect(page.locator(banner)).toHaveCount(1);
+      const editor = page.getByTestId("message-input");
+      await editor.fill("ensimmäinen offline");
+      await editor.press("Enter");
+      await expect(page.getByTestId("outbox-cancel")).toHaveCount(1);
+      await expect(page.getByTestId("connection-part-failed")).toHaveCount(0);
+      await expect(page.locator("[data-chunk-load-failed]")).toHaveCount(0);
+      await expect(page.getByText("ensimmäinen offline")).toBeVisible();
+      await expect(editor).toBeVisible();
+    });
