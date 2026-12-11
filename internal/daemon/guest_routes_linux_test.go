@@ -5,6 +5,7 @@ package daemon
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -488,5 +489,46 @@ func TestGuestStreamRechecksWhileReplaying(t *testing.T) {
 	res.Body.Close()
 	if n := strings.Count(string(body), "event: assistant.delta"); n > 5 {
 		t.Fatalf("a refused stream replayed %d frames", n)
+	}
+}
+
+// A stream ended by a removal carries no frame published after the removal:
+// the loop may have passed its context check before the stream was ended,
+// and must not write a frame it reads afterwards (the presence frame that
+// removal itself publishes names who is still present).
+func TestGuestStreamCarriesNothingAfterItsEnd(t *testing.T) {
+	j := newEventJournal()
+	start := j.position()
+	j.appendEvent("pi.marker", "pi:"+memberConv, map[string]any{})
+	previous := eventHeartbeatInterval
+	eventHeartbeatInterval = time.Millisecond
+	defer func() { eventHeartbeatInterval = previous }()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	once := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Host = "unix"
+		r = r.WithContext(ctx)
+		// alive runs after the loop's context check and before it reads the
+		// journal: end the stream and publish there, as a removal does from
+		// another goroutine in the same window.
+		j.serve(w, r, func() bool { return true }, func(b []byte) []byte { time.Sleep(3 * time.Millisecond); return guestFrame("pi:"+memberConv, b) }, func() bool {
+			if !once {
+				once = true
+				cancel()
+				j.appendEvent("presence.changed", "pi:"+memberConv, map[string]any{"present": []any{}})
+			}
+			return true
+		})
+	}))
+	defer srv.Close()
+	res, err := srv.Client().Get(srv.URL + "/?after=" + start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if strings.Contains(string(body), "presence.changed") {
+		t.Fatalf("an ended stream carried a later frame:\n%s", body)
 	}
 }

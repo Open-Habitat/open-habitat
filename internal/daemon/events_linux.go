@@ -704,6 +704,12 @@ func (j *eventJournal) serve(w http.ResponseWriter, r *http.Request, valid func(
 		}
 		changed := j.changed
 		j.mu.Unlock()
+		// A stream is ended before the change that ended it publishes its
+		// own frames, so a frame read after the context ended must not be
+		// written, even though the check at the top of the loop passed.
+		if b != nil && r.Context().Err() != nil {
+			return
+		}
 		if b != nil && filter != nil {
 			if b = filter(b); b == nil {
 				continue
