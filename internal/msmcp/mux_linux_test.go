@@ -1051,6 +1051,7 @@ func TestStartingAndReapedBracketTheChild(t *testing.T) {
 	var events []string
 	refuse := false
 	opt := Options{
+		Stop: 5 * time.Second,
 		Starting: func(b Binding) error {
 			mu.Lock()
 			defer mu.Unlock()
@@ -1060,10 +1061,10 @@ func TestStartingAndReapedBracketTheChild(t *testing.T) {
 			}
 			return nil
 		},
-		Reaped: func(b Binding) {
+		Reaped: func(b Binding, exit *os.ProcessState) {
 			mu.Lock()
 			defer mu.Unlock()
-			events = append(events, "reaped "+b.Account)
+			events = append(events, fmt.Sprintf("reaped %s %v", b.Account, exit))
 		},
 	}
 	h := startHarness(t, opt)
@@ -1080,7 +1081,7 @@ func TestStartingAndReapedBracketTheChild(t *testing.T) {
 	refuse = true
 	mu.Unlock()
 	resume()
-	if !slices.Equal(got, []string{"starting a@example.test", "reaped a@example.test"}) {
+	if !slices.Equal(got, []string{"starting a@example.test", "reaped a@example.test exit status 0"}) {
 		t.Fatalf("events %v", got)
 	}
 	starts := len(h.lines("starts"))

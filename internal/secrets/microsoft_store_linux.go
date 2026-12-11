@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -42,7 +43,9 @@ import (
 // host crash may be an older refresh token than Microsoft last issued.
 // Before a native process of a connection starts, the holder writes the
 // rotation marker, holding the boot's identity, and syncs it; once the
-// process is reaped, the connection's files are synced and the marker goes.
+// process exits cleanly, the connection's files are synced and the marker
+// goes; one that crashed or had to be killed may have lost a rotated token
+// before its cache write, so it leaves the marker uncertain instead.
 // A marker of an earlier boot therefore means a native process may have
 // rotated the connection's tokens and the host went down before that was
 // on disk: the connection is not used again (the resolver refuses it and
@@ -241,31 +244,67 @@ func (s *microsoftStore) starting(b msmcp.Binding) error {
 		return ErrRefused
 	}
 	id := bootID()
-	if id == "" {
-		return ErrRefused
-	}
-	path := filepath.Join(b.Dir, microsoftRotation)
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0600)
-	if err != nil {
-		return ErrRefused
-	}
-	_, werr := f.WriteString(id)
-	serr := f.Sync()
-	if cerr := f.Close(); werr != nil || serr != nil || cerr != nil || syncDir(b.Dir) != nil {
+	if id == "" || writeRotation(b.Dir, id) != nil {
 		return ErrRefused
 	}
 	return nil
 }
 
-// reaped is the slot's Reaped: the native process is gone, so what it wrote
-// is final and is made durable before the marker goes.
-func (s *microsoftStore) reaped(b msmcp.Binding) {
+// rotationUnknown is the marker of a native process that ended abnormally:
+// it is no boot's identity, so it reads as uncertain.
+const rotationUnknown = "uncertain"
+
+// writeRotation puts the marker in place by a synced rename, so a reader
+// sees either the old marker or the complete new one, never an empty file.
+func writeRotation(dir, content string) error {
+	tmp := filepath.Join(dir, microsoftRotation+".tmp")
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0600)
+	if err != nil {
+		return err
+	}
+	_, werr := f.WriteString(content)
+	serr := f.Sync()
+	if cerr := f.Close(); werr != nil || serr != nil || cerr != nil {
+		_ = os.Remove(tmp)
+		return ErrRefused
+	}
+	if err := os.Rename(tmp, filepath.Join(dir, microsoftRotation)); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return syncDir(dir)
+}
+
+// reaped is the slot's Reaped. A native process that exited cleanly (the
+// pinned server exits 0 at the end of its input) saved what it rotated, so
+// its files are made durable and the marker goes. One that crashed, or
+// that the slot had to kill, may have lost a rotated token between
+// Microsoft's answer and its cache write, so its connection becomes
+// uncertain. A SIGTERM alone is left as this boot's marker: systemd sends
+// it to every process of the companion when the service stops, which
+// cannot be told from the slot's own escalation here, and the next start
+// settles it as a companion that stopped.
+func (s *microsoftStore) reaped(b msmcp.Binding, exit *os.ProcessState) {
 	if _, _, ok := splitMicrosoftName(b.Account); !ok || b.Dir != s.dir(b.Account) {
 		return
 	}
-	if s.rotation(b.Account) == rotationThisBoot {
-		s.clearRotation(b.Dir)
+	if s.rotation(b.Account) != rotationThisBoot {
+		return
 	}
+	switch {
+	case exit == nil || exit.Success():
+		s.clearRotation(b.Dir)
+	case exitSignal(exit) == syscall.SIGTERM:
+	default:
+		_ = writeRotation(b.Dir, rotationUnknown)
+	}
+}
+
+func exitSignal(exit *os.ProcessState) syscall.Signal {
+	if ws, ok := exit.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+		return ws.Signal()
+	}
+	return 0
 }
 
 // sweep removes what an interrupted sign-in or disconnect left behind.

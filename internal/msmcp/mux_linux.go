@@ -76,10 +76,11 @@ type Options struct {
 	// Starting, when set, runs before a child of b is started, and an error
 	// refuses the start; Reaped then runs once that child has been reaped,
 	// before anything waiting for the reap (a Pause, the next child)
-	// continues. A holder uses them to record, durably, that a native
-	// process may be rotating the connection's tokens.
+	// continues, with how it ended (nil when it never started). A holder
+	// uses them to record, durably, that a native process may be rotating
+	// the connection's tokens.
 	Starting func(b Binding) error
-	Reaped   func(b Binding)
+	Reaped   func(b Binding, exit *os.ProcessState)
 	// started, when set, observes every child start (tests).
 	started func(Binding)
 }
@@ -613,7 +614,7 @@ func (s *Server) startChild(b Binding) {
 	}
 	if cmd.Start() != nil {
 		if s.opt.Reaped != nil {
-			s.opt.Reaped(b)
+			s.opt.Reaped(b, nil)
 		}
 		s.log.Warn("microsoft_mcp", "outcome", "start_failed")
 		s.failKey(b.Key, errStart)
@@ -848,7 +849,7 @@ func (s *Server) read(ch *child, out io.Reader) {
 		_ = ch.cmd.Wait()
 		_ = syscall.Kill(-ch.cmd.Process.Pid, syscall.SIGKILL)
 		if s.opt.Reaped != nil {
-			s.opt.Reaped(ch.binding)
+			s.opt.Reaped(ch.binding, ch.cmd.ProcessState)
 		}
 		close(ch.reaped)
 		s.signal()

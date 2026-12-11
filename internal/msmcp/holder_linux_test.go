@@ -441,6 +441,9 @@ func TestHeldRelayRefusesDamagedTransfers(t *testing.T) {
 	req, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": "w", "method": "tools/call", "params": map[string]any{"name": TransferTool, "arguments": map[string]any{"target": "/x", "outputPath": path}}})
 	p.upstream(req)
 	p.upstream([]byte(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"w"}}`))
+	if len(p.paths) != 0 {
+		t.Fatal("a withdrawn transfer kept its path")
+	}
 	if back, ok := p.downstream([]byte(`{"jsonrpc":"2.0","id":"w","result":{"content":[{"type":"text","text":"{\"encoding\":\"base64\",\"contentBytes\":\"aGk=\"}"}]}}`)); ok || back != nil || out.Len() != 0 {
 		t.Fatalf("withdrawn answered: %s %s", back, out.String())
 	}

@@ -2455,9 +2455,10 @@ moved keep working in the person's own account and Settings labels them
 not isolated. The earlier grant may stay valid at Microsoft until the person
 revokes it. The native server rotates its tokens itself, so the companion
 records each native process in a synced `.rotation-unsynced` file in the
-connection's directory and removes it once the process is reaped and its
+connection's directory and removes it once the process exits cleanly and its
 files are synced. A connection whose marker is from an earlier boot (the host
-went down while it was in use) is not used again: Settings shows it as
+went down while it was in use), or whose native process crashed or had to be
+killed, is not used again: Settings shows it as
 needing a fresh sign-in, which only the person can do. Do not delete the
 marker to bring a connection back; the token on disk may already be
 superseded. A moved connection's file fetches (`download-bytes-to-file`) are

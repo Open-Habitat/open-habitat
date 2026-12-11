@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -549,10 +550,18 @@ func TestMicrosoftUncertainRotationNeedsFreshSignIn(t *testing.T) {
 	if conns, _ := h.m.View(msSessionA); conns[0].State != ConnectionReady {
 		t.Fatalf("running connection %+v", conns)
 	}
-	store.reaped(b)
+	store.reaped(b, exited(t, "exit 0"))
 	if _, err := os.Lstat(marker); err == nil {
-		t.Fatal("marker stayed after the reap")
+		t.Fatal("marker stayed after a clean exit")
 	}
+	// systemd's SIGTERM at a service stop leaves this boot's marker for
+	// the next start to settle.
+	store.starting(b)
+	store.reaped(b, exited(t, "kill -TERM $$"))
+	if store.rotation(synthName) != rotationThisBoot {
+		t.Fatal("a SIGTERM was not left for the next start")
+	}
+	store.reaped(b, nil)
 
 	// The companion stops while a native process runs; the host does not.
 	store.starting(b)
@@ -611,5 +620,81 @@ func TestMicrosoftUncertainRotationNeedsFreshSignIn(t *testing.T) {
 	// A binding that is not a stored connection's is not marked.
 	if err := store.starting(msmcp.Binding{Account: synthName, Dir: t.TempDir()}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// exited is how a shell ending with script was reaped.
+func exited(t *testing.T, script string) *os.ProcessState {
+	t.Helper()
+	cmd := exec.Command("/bin/sh", "-c", script)
+	_ = cmd.Run()
+	return cmd.ProcessState
+}
+
+// A native process that crashed, or that the slot had to kill, may have
+// lost a rotated token before its cache write: its connection needs a
+// fresh sign-in, in this boot too. A reader never sees a half-written
+// marker.
+func TestMicrosoftAbnormalExitMakesRotationUncertain(t *testing.T) {
+	h := newSigninHarness(t)
+	old := bootID
+	bootID = func() string { return "11111111-2222-4333-8444-555555555555" }
+	t.Cleanup(func() { bootID = old })
+	h.m.BeginSignIn(context.Background(), msSessionA, synthName, "full")
+	if v := h.wait(t, msSessionA); v.State != SignInDone {
+		t.Fatalf("sign-in %+v", v)
+	}
+	store := h.m.store
+	b, err := store.resolver()(synthName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, script := range []string{"exit 3", "kill -KILL $$"} {
+		os.Remove(filepath.Join(store.dir(synthName), microsoftRotation))
+		if err := store.starting(b); err != nil {
+			t.Fatal(err)
+		}
+		store.reaped(b, exited(t, script))
+		if store.rotation(synthName) != rotationUncertain {
+			t.Fatalf("%s left the rotation certain", script)
+		}
+		if _, err := store.resolver()(synthName); err == nil {
+			t.Fatalf("%s: resolved", script)
+		}
+		if _, err := newMicrosoftStore(h.state); err != nil || store.rotation(synthName) != rotationUncertain {
+			t.Fatalf("%s: settled at start", script)
+		}
+	}
+	// Concurrent readers during a start see no marker or a whole one.
+	os.Remove(filepath.Join(store.dir(synthName), microsoftRotation))
+	stop := make(chan struct{})
+	bad := make(chan int, 1)
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			if r := store.rotation(synthName); r == rotationUncertain {
+				select {
+				case bad <- r:
+				default:
+				}
+			}
+		}
+	}()
+	for range 50 {
+		store.starting(b)
+		store.reaped(b, nil)
+	}
+	close(stop)
+	<-finished
+	select {
+	case <-bad:
+		t.Fatal("a reader saw an incomplete marker")
+	default:
 	}
 }

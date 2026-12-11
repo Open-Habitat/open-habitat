@@ -108,8 +108,12 @@ type heldPipe struct {
 	out    io.Writer
 	outMu  sync.Mutex
 	mu     sync.Mutex
-	paths  map[string]string // request id → outputPath, while asked
-	gone   map[string]bool   // transfers Pi withdrew: nothing is written
+	paths map[string]string // request id → outputPath, while asked
+	// gone are transfers Pi withdrew: an answer the holder still sends is
+	// dropped, not written. The holder usually sends none, so the set is
+	// bounded and forgets its oldest entries.
+	gone   map[string]bool
+	order  []string
 	closed bool
 }
 
@@ -201,7 +205,13 @@ func (p *heldPipe) upstream(line []byte) ([]byte, bool) {
 			id := string(compact(c.RequestID))
 			p.mu.Lock()
 			if _, ok := p.paths[id]; ok {
+				delete(p.paths, id)
 				p.gone[id] = true
+				p.order = append(p.order, id)
+				if len(p.order) > maxWithdrawn {
+					delete(p.gone, p.order[0])
+					p.order = p.order[1:]
+				}
 			}
 			p.mu.Unlock()
 		}
@@ -237,6 +247,7 @@ func (p *heldPipe) upstream(line []byte) ([]byte, bool) {
 		return nil, false
 	}
 	p.paths[string(id)] = path
+	delete(p.gone, string(id)) // an id Pi withdrew earlier and now reuses
 	p.mu.Unlock()
 	delete(args, "outputPath")
 	params["arguments"], _ = json.Marshal(args)
@@ -249,6 +260,10 @@ func (p *heldPipe) upstream(line []byte) ([]byte, bool) {
 	}
 	return out, true
 }
+
+// maxWithdrawn bounds the withdrawn transfers remembered; an answer to an
+// older one reaches Pi, which ignores answers to requests it withdrew.
+const maxWithdrawn = 64
 
 func (p *heldPipe) forget(id string) (path string, withdrawn bool) {
 	p.mu.Lock()
@@ -263,7 +278,7 @@ func (p *heldPipe) forget(id string) (path string, withdrawn bool) {
 // nothing goes back. Only the answer to a transfer is changed.
 func (p *heldPipe) downstream(line []byte) ([]byte, bool) {
 	p.mu.Lock()
-	waiting := len(p.paths) > 0
+	waiting := len(p.paths) > 0 || len(p.gone) > 0
 	p.mu.Unlock()
 	if !waiting {
 		return line, true
@@ -278,12 +293,12 @@ func (p *heldPipe) downstream(line []byte) ([]byte, bool) {
 	}
 	id := compact(head.ID)
 	path, withdrawn := p.forget(string(id))
-	if path == "" {
-		return line, true
-	}
 	if withdrawn {
 		// Pi withdrew the call: whatever came back is not written.
 		return nil, false
+	}
+	if path == "" {
+		return line, true
 	}
 	if len(head.Result) == 0 {
 		return line, true // an error, passed on as it is
