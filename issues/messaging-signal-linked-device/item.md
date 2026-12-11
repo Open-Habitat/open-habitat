@@ -13,6 +13,9 @@ blocked_by: ['@messaging-settings-link-flow']
 lane: messaging-apps
 lane_seq: 3
 preparation: ready
+commits:
+- hash: 37c1584a9cfbba47028a54d156e5acaa954ef6ed
+  summary: Keep operator-installed Signal out of runtime archive inputs
 ---
 
 # Qualify Signal linked-device setup, selected reads and sends end to end
