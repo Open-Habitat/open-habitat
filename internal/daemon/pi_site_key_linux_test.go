@@ -369,3 +369,29 @@ func TestSiteKeyIsGivenAsProxyToken(t *testing.T) {
 		t.Fatal("a person's own key was replaced", got, err)
 	}
 }
+
+// Google keys take the token route as the others do: Settings saves one and
+// migration exports one, through the same helper.
+func TestProxyTokenForGoogleKeys(t *testing.T) {
+	p, home := piFixture(t)
+	ctx := context.Background()
+	key := "AIza" + strings.Repeat("g", 35)
+	if got, err := p.ExportKey(ctx, "google"); err != nil || got != "" {
+		t.Fatal("export of nothing", got, err)
+	}
+	if _, err := p.credentials(ctx, "save", "google", key); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := p.ExportKey(ctx, "google"); err != nil || got != key {
+		t.Fatal("export", got, err)
+	}
+	if got, err := p.SaveProxyToken(ctx, "google", testProxyToken, "gggg", key); err != nil || got != "saved" {
+		t.Fatal("move", got, err)
+	}
+	if entry := storedEntry(t, home, "google"); entry["key"] != testProxyToken || entry["suffix"] != "gggg" {
+		t.Fatalf("Pi holds %v", entry)
+	}
+	if got := p.SeedSiteKey(ctx, "google", testProxyToken); got != "failed" {
+		t.Fatal("a site key for Google was seeded", got)
+	}
+}

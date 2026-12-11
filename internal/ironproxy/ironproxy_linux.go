@@ -346,6 +346,10 @@ func (s *Store) Token(ctx context.Context, who string) (string, error) {
 		return "", err
 	}
 	if err = s.applyLocked(ctx); err != nil {
+		// A token iron may not know must not be handed out by a retry that
+		// finds it stored: take it back, so the retry makes and applies one.
+		delete(tokens, who)
+		_ = s.dir.writeTokens(tokens)
 		return "", err
 	}
 	return t, nil

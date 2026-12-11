@@ -293,3 +293,28 @@ func TestModelKeysLoaderNamesTheModelHosts(t *testing.T) {
 		t.Fatalf("loader hosts %s, services %v", got, want)
 	}
 }
+
+// A token that could not reach iron is not kept for a retry to hand out.
+func TestTokenIsNotKeptWhenIronRefusedIt(t *testing.T) {
+	refuse := true
+	dir, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if refuse {
+			http.Error(w, "no", 500)
+			return
+		}
+		w.Write([]byte(`{}`))
+	}))
+	ctx := context.Background()
+	if _, err := store.Token(ctx, subjAlice); err == nil {
+		t.Fatal("a token iron refused was handed out")
+	}
+	if tokens, _ := dir.readTokens(); len(tokens) != 0 {
+		t.Fatalf("the refused token was kept: %v", tokens)
+	}
+	refuse = false
+	token, err := store.Token(ctx, subjAlice)
+	must(t, err)
+	if tokens, _ := dir.readTokens(); !IsToken(token) || tokens[subjAlice] != token {
+		t.Fatal("the retry made no token")
+	}
+}

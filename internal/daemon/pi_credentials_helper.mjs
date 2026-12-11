@@ -50,7 +50,7 @@ const reportStorage = error => {
 try {
   if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.9.0') throw Error('version');
   if (action !== 'read' && !providers.includes(provider)) throw Error('provider');
-  if (provider === 'google' && !['save', 'remove'].includes(action)) throw Error('provider');
+  if (provider === 'google' && !['save', 'save_token', 'export', 'remove'].includes(action)) throw Error('provider');
   const { SettingsManager, ModelRuntime } = await import(pathToFileURL(entry).href);
   const { AuthStorage, ReadOnlyAuthStorage, readStoredCredential } = await import(new URL('./core/auth-storage.js', pathToFileURL(entry)).href);
   const { defaultModelPerProvider } = await import(new URL('./core/model-resolver.js', pathToFileURL(entry)).href);
