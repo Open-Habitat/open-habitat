@@ -31,7 +31,7 @@
   align-self: center;
 }
 .ah-wake-line[data-late] {
-  border-left-color: var(--ah-turn-line);
+  border-left-color: var(--ah-warn-line);
 }
 .ah-wake-line-who {
   font-weight: 600;

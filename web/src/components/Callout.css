@@ -84,11 +84,11 @@
   color: var(--ah-ok);
 }
 .ah-callout[data-tone="warning"] {
-  border-color: var(--ah-turn-line);
-  background: var(--ah-turn-soft);
+  border-color: var(--ah-warn-line);
+  background: var(--ah-warn-soft);
 }
 .ah-callout[data-tone="warning"] .ah-callout-mark {
-  color: var(--ah-turn);
+  color: var(--ah-warn);
 }
 .ah-callout[data-tone="danger"] {
   border-color: var(--ah-err-line);

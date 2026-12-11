@@ -62,7 +62,7 @@
   color: var(--ah-muted);
 }
 .ah-mp-role[data-role="full_rights"] {
-  border-color: var(--ah-turn-line);
+  border-color: var(--ah-warn-line);
   color: var(--ah-ink);
 }
 
@@ -314,7 +314,7 @@
   font-size: 13px;
 }
 .ah-mp-strip[data-mode="tools"] {
-  border-color: var(--ah-turn-line);
+  border-color: var(--ah-warn-line);
 }
 .ah-mp-strip-row {
   display: flex;

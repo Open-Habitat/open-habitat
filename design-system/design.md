@@ -173,8 +173,10 @@ pyöreä merkki, teksti aina `ink-2`, ei sivuraitaa. Sävyjä on viisi:
 - **info:** mitä tapahtuu tai mitä kannattaa tietää, aksentin sävyssä.
 - **ok:** jokin onnistui tai palautui.
 - **warning:** jokin on menossa pieleen tai vaatii pian toimia, mutta toimii
-  vielä. Pohja on `--ah-turn-soft`, reuna `--ah-turn-line` ja merkki
-  `--ah-turn`; otsikko on `ink`, koska vuoron väri jää pohjalla merkiksi.
+  vielä. Pohja on `--ah-warn-soft`, reuna `--ah-warn-line` ja merkki
+  `--ah-warn` (meripihka); otsikko on `ink`, koska väri jää pohjalla merkiksi.
+  Sinun vuorosi on indigo (`--ah-turn`), ei meripihka: vuoro ei ole hälytys,
+  ja varoitusväri kuuluu vain varoitukselle.
   Varoitus ei käytä virheen sävyä, kun mikään ei ole rikki.
 - **danger:** jokin, jonka varassa käyttäjä on, ei toimi ennen kuin joku
   tekee jotain.
@@ -188,7 +190,7 @@ kahdelta asialta. `InlineNotice` ja `WarningBanner` piirtävät laatikkonsa
 `Callout`illa.
 
 `web/src/test/boundaryContrast.test.ts` pitää sävyreunat ja varoituksen tekstin
-ja merkin `--ah-turn-soft`-pohjalla kontrastirajojen yläpuolella kaikissa
+ja merkin `--ah-warn-soft`- ja `--ah-turn-soft`-pohjalla kontrastirajojen yläpuolella kaikissa
 teemoissa.
 
 ## Tilat ja toimintojen palaute

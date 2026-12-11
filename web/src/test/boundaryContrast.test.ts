@@ -65,6 +65,7 @@ const boundaries = [
   "--ah-accent-line",
   "--ah-ok-line",
   "--ah-turn-line",
+  "--ah-warn-line",
   "--ah-err-line",
 ];
 // A tone line also sits on its own soft fill.
@@ -72,6 +73,7 @@ const ownFill: Record<string, string> = {
   "--ah-accent-line": "--ah-accent-soft",
   "--ah-ok-line": "--ah-ok-soft",
   "--ah-turn-line": "--ah-turn-soft",
+  "--ah-warn-line": "--ah-warn-soft",
   "--ah-err-line": "--ah-err-soft",
 };
 
@@ -88,17 +90,20 @@ describe.each(Object.entries(themes))("%s theme boundaries", (name, theme) => {
     }
   });
 
-  it("a warning's text and mark stay readable on its soft fill", () => {
+  it.each([
+    ["--ah-warn", "--ah-warn-soft"],
+    ["--ah-turn", "--ah-turn-soft"],
+  ])("%s and its text stay readable on %s", (mark, soft) => {
     const text = name === "contrast" ? 7 : 4.5;
     for (const ink of ["--ah-ink", "--ah-ink-2"]) {
       expect(
-        ratio(theme[ink], theme["--ah-turn-soft"]),
-        `${ink} on --ah-turn-soft`,
+        ratio(theme[ink], theme[soft]),
+        `${ink} on ${soft}`,
       ).toBeGreaterThanOrEqual(text);
     }
     expect(
-      ratio(theme["--ah-turn"], theme["--ah-turn-soft"]),
-      "--ah-turn on --ah-turn-soft",
+      ratio(theme[mark], theme[soft]),
+      `${mark} on ${soft}`,
     ).toBeGreaterThanOrEqual(minimum[name]);
   });
 

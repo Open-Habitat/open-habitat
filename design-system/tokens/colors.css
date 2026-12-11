@@ -69,12 +69,19 @@
 
   --ah-ok: #0f6f78;
   --ah-ok-soft: #e4f3f5;
-  /* Sinun vuorosi: the state mark for a question or an unread reply. */
-  --ah-turn: #a86400;
-  /* The warning tone's soft fill (Callout warning, WarningBanner warning):
-     the same step up from the card as the other soft fills. On it the
-     heading is --ah-ink; --ah-turn stays a mark (4.1:1 here). */
-  --ah-turn-soft: #faf0dc;
+  /* Sinun vuorosi: the state mark for a question or an unread reply, and a
+     worker or a permission that waits for the person. Indigo, because a
+     warning yellow read as an alarm for something that is only a turn
+     (5.6:1 on --ah-rail). Nothing else in the palette is near it. */
+  --ah-turn: #5a49d1;
+  --ah-turn-soft: #eae7f9;
+  /* Warning (Callout warning, WarningBanner warning): something is going
+     wrong but still works. Amber, kept apart from the person's turn on
+     purpose: a turn is not an alarm. The soft fill is the same step up from
+     the card as the other soft fills; on it the heading is --ah-ink and
+     --ah-warn stays a mark (4.1:1 here). */
+  --ah-warn: #a86400;
+  --ah-warn-soft: #faf0dc;
   --ah-err: #a3412b;
   --ah-err-soft: #fdf1ee;
   --ah-err-line: #bf7565;
@@ -101,7 +108,8 @@
   --ah-control-press: rgba(20, 40, 20, 0.14);
   --ah-control-line: #7f8b78;
   --ah-ok-line: #47949b;
-  --ah-turn-line: #b07a22;
+  --ah-turn-line: #5a49d1;
+  --ah-warn-line: #b07a22;
   --ah-disabled-line: #dde4d5;
 }
 
@@ -149,8 +157,10 @@
 
   --ah-ok: #86dba6;
   --ah-ok-soft: #14261c;
-  --ah-turn: #e8b450;
-  --ah-turn-soft: #2a2110;
+  --ah-turn: #a99dff;
+  --ah-turn-soft: #272c35;
+  --ah-warn: #e8b450;
+  --ah-warn-soft: #2a2110;
   --ah-err: #ff8370;
   --ah-err-soft: #3a1814;
   --ah-err-line: #b0503f;
@@ -176,7 +186,8 @@
   --ah-control-press: rgba(190, 255, 200, 0.17);
   --ah-control-line: #617267;
   --ah-ok-line: #45795f;
-  --ah-turn-line: #886a2c;
+  --ah-turn-line: #a99dff;
+  --ah-warn-line: #886a2c;
   --ah-disabled-line: #24302a;
 }
 
@@ -228,8 +239,10 @@
 
   --ah-ok: #7dffb0;
   --ah-ok-soft: #06240f;
-  --ah-turn: #ffd34d;
-  --ah-turn-soft: #2a2000;
+  --ah-turn: #bdb4ff;
+  --ah-turn-soft: #181721;
+  --ah-warn: #ffd34d;
+  --ah-warn-soft: #2a2000;
   --ah-err: #ffa08a;
   --ah-err-soft: #300c05;
   --ah-err-line: #ffa08a;
@@ -257,7 +270,8 @@
   --ah-control-press: #474747;
   --ah-control-line: #ffffff;
   --ah-ok-line: #7dffb0;
-  --ah-turn-line: #ffd34d;
+  --ah-turn-line: #bdb4ff;
+  --ah-warn-line: #ffd34d;
   --ah-disabled-line: #5c5c5c;
   /* A shadow does not show on black; floating surfaces draw a line instead
      (the contrast rules at the end of web/src/components/components.css). */
