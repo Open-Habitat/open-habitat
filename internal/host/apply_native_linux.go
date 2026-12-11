@@ -248,10 +248,12 @@ func nativeInspection(ctx context.Context, s Site, r *Inspection) {
 		b, _ := json.Marshal(id)
 		h := sha256.Sum256(b)
 		r.Inputs["product_observation"] = hex.EncodeToString(h[:])
-		if digest, err := productRelayDigest(exe); err != nil {
-			set("installation.product", "fail", "unsafe_product_input")
-		} else {
-			r.Inputs["product_relay_digest"] = digest
+		for _, name := range productCompanions {
+			if digest, err := productCompanionDigest(exe, name); err != nil {
+				set("installation.product", "fail", "unsafe_product_input")
+			} else {
+				r.Inputs["product_digest:"+name] = digest
+			}
 		}
 	}
 	if e := gatewayAncestorSafe("/etc/open-habitat", 0); e != nil {

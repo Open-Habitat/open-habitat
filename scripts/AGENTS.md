@@ -54,6 +54,14 @@ repackaging deliberately unsafe archives and proving they still fail. Changing a
 broker unit, or the daemon socket's `DirectoryMode`, therefore means changing
 the verifier's expectations, and usually a negative case, in the same commit.
 
+The archive also carries `bin/iron-proxy`. `package-release.sh --iron-build`
+takes a `build-iron-runtime.sh` output, and `iron-build.sh` finds or makes one
+in a cache directory (`prepare-release.sh` keeps it in its runtime cache, the
+gate and the release guest in the git common directory). The cache is never
+trusted: packager and verifier accept only the bytes
+`runtime/iron-proxy/artifacts.sha256` pins. A cache miss builds in rootless
+Podman with network.
+
 `prepare-release.sh` requires an explicit source remote and branch,
 architecture and gate mode; it selects no installation or release policy, so
 a maintainer's own release operator supplies those. It refuses an unpushed or

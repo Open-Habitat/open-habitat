@@ -154,6 +154,7 @@ seq 2500 >"$3/home/.pi/agent/sessions/fixture.jsonl"
         executable(self.repo / 'scripts/package-release.sh', '''mkdir -p "$8"
 echo archive >"$8/open-habitat-$2-$4.tar.gz"
 ''')
+        executable(self.repo / 'scripts/iron-build.sh', 'echo "$1/iron-synthetic"\n')
         executable(self.repo / 'scripts/verify-release.sh', '! grep -q tampered "$2"\n')
         for name in ('test-package-socket.sh', 'test-package-fixture-guard.sh'):
             executable(self.repo / 'scripts' / name, 'exit 0\n')

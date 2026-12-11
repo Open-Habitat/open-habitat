@@ -35,12 +35,18 @@ if [[ $gate == ungated ]]; then
 else
   python3 scripts/gate-receipt.py check >&2
 fi
-archive=$(./scripts/package-release.sh --version "$version" --target "$target" --web-dir web/dist --output "$output")
+stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT
+# The pinned iron-proxy is cross-built for both architectures in one rootless
+# Podman run (network needed). A runtime cache keeps it across releases; the
+# packager accepts only the bytes runtime/iron-proxy/artifacts.sha256 pins.
+iron_parent=$stage/iron
+[[ -z $runtime_cache ]] || iron_parent=$runtime_cache/iron
+iron_build=$(./scripts/iron-build.sh "$iron_parent")
+archive=$(./scripts/package-release.sh --version "$version" --target "$target" --web-dir web/dist --output "$output" --iron-build "$iron_build")
 ./scripts/verify-release.sh --archive "$archive" --json >&2
 # The binary identity must name precisely the source the release operator approved.
 name=$(basename "$archive" .tar.gz)
 # Extract only the verified binary to private staging.
-stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT
 tar -xzf "$archive" -C "$stage" "$name/bin/open-habitat"
 # A binary for another architecture cannot run here, and -trimpath keeps Go
 # from recording its link flags. The approved commit and version must then

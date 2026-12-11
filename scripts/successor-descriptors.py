@@ -24,9 +24,12 @@ from pathlib import Path
 
 # ELF machine of each package architecture's executable.
 MACHINES = {'amd64': 62, 'arm64': 183}
+# Executables a generation carries beside the product binary. A predecessor
+# package may predate either; a successor must carry both.
+COMPANIONS = ('open-habitat-mcp-relay', 'iron-proxy')
 
 
-def package_files(path, arch, *, require_relay=False):
+def package_files(path, arch, *, require_companions=False):
     """Product files the upgrade authenticates: executables and web assets."""
     files, top = [], None
     with tarfile.open(path, 'r:gz') as tar:
@@ -35,7 +38,7 @@ def package_files(path, arch, *, require_relay=False):
             top = top or head
             if not member.isfile():
                 continue
-            if rel in ('bin/open-habitat', 'bin/open-habitat-mcp-relay'):
+            if rel in ('bin/open-habitat',) + tuple('bin/' + name for name in COMPANIONS):
                 data = tar.extractfile(member).read()
                 # The name is only a label; the upgrade must execute on the predecessor's host.
                 if data[:6] != b'\x7fELF\x02\x01' or int.from_bytes(data[18:20], 'little') != MACHINES[arch]:
@@ -47,8 +50,9 @@ def package_files(path, arch, *, require_relay=False):
                 files.append({'path': rel, 'sha256': digest, 'mode': 0o644})
     if not any(f['path'] == 'open-habitat' for f in files):
         sys.exit(f'error: {path} lacks bin/open-habitat')
-    if require_relay and not any(f['path'] == 'open-habitat-mcp-relay' for f in files):
-        sys.exit(f'error: {path} lacks bin/open-habitat-mcp-relay')
+    for name in COMPANIONS if require_companions else ():
+        if not any(f['path'] == name for f in files):
+            sys.exit(f'error: {path} lacks bin/{name}')
     files.sort(key=lambda f: (f['path'] != 'open-habitat', f['path']))
     return files
 
@@ -80,7 +84,7 @@ def main(argv=None):
     previous = next(f for f in package_files(packages[0], arch) if f['path'] == 'open-habitat')
     upgrade = {'protocol': 1, 'predecessor_binary_sha256': previous['sha256'],
                'predecessor': {'version': manifest['version'], 'manifest_sha256': hashlib.sha256(raw).hexdigest()},
-               'product': package_files(args.package, arch, require_relay=True)}
+               'product': package_files(args.package, arch, require_companions=True)}
     for name, doc in (('artifacts.json', manifest['artifacts']), ('upgrade.json', upgrade)):
         with open(out / name, 'x') as f:
             json.dump(doc, f)

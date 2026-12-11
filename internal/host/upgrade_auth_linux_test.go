@@ -19,7 +19,7 @@ func TestUpgradeReleaseAuthentication(t *testing.T) {
 	if _, e := EncodeRelease(m); e != nil {
 		t.Fatal(e)
 	}
-	m.Upgrade.Product = append(m.Upgrade.Product, ProductFile{"open-habitat-mcp-relay", strings.Repeat("9", 64), 0755})
+	m.Upgrade.Product = append(m.Upgrade.Product, ProductFile{"open-habitat-mcp-relay", strings.Repeat("9", 64), 0755}, ProductFile{"iron-proxy", strings.Repeat("8", 64), 0755})
 	b, e := EncodeRelease(m)
 	if e != nil {
 		t.Fatal(e)
@@ -30,7 +30,7 @@ func TestUpgradeReleaseAuthentication(t *testing.T) {
 		t.Fatal(e)
 	}
 	// The predecessor and product bytes are both covered by the pinned digest.
-	for _, change := range []func(*ReleaseManifest){func(m *ReleaseManifest) { m.Upgrade.Predecessor.ManifestSHA256 = strings.Repeat("e", 64) }, func(m *ReleaseManifest) { m.Upgrade.Product[0].SHA256 = strings.Repeat("f", 64) }, func(m *ReleaseManifest) { m.Upgrade.Product[2].SHA256 = strings.Repeat("f", 64) }} {
+	for _, change := range []func(*ReleaseManifest){func(m *ReleaseManifest) { m.Upgrade.Predecessor.ManifestSHA256 = strings.Repeat("e", 64) }, func(m *ReleaseManifest) { m.Upgrade.Product[0].SHA256 = strings.Repeat("f", 64) }, func(m *ReleaseManifest) { m.Upgrade.Product[2].SHA256 = strings.Repeat("f", 64) }, func(m *ReleaseManifest) { m.Upgrade.Product[3].SHA256 = strings.Repeat("f", 64) }} {
 		var altered ReleaseManifest
 		if e = json.Unmarshal(b, &altered); e != nil {
 			t.Fatal(e)
@@ -48,6 +48,7 @@ func TestUpgradeReleaseAuthentication(t *testing.T) {
 		func(m *ReleaseManifest) { m.Upgrade.Product[0].Mode = 0777 },
 		func(m *ReleaseManifest) { m.Upgrade.Product[2].Mode = 0644 },
 		func(m *ReleaseManifest) { m.Upgrade.Product[2].Path = "other-helper" },
+		func(m *ReleaseManifest) { m.Upgrade.Product[3].Mode = 0644 },
 		func(m *ReleaseManifest) { m.Upgrade.Product = append(m.Upgrade.Product, m.Upgrade.Product[0]) },
 	} {
 		var bad ReleaseManifest

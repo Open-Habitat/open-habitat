@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import hashlib
 import contextlib
 import importlib.util
 import io
@@ -84,6 +85,19 @@ class ReferenceTest(unittest.TestCase):
             for name in ("go.mod", "go.sum", "policy.go"):
                 (root / name).write_text("")
             (root / "web/dist/index.html").write_text("production fixture")
+            # A synthetic iron build pinned by the copied inputs; the notice
+            # binding itself is covered by the real packaging check.
+            iron_inputs, iron_build = root / "runtime/iron-proxy", root / "iron/linux-arm64"
+            iron_inputs.mkdir(parents=True)
+            iron_build.mkdir(parents=True)
+            for name in ("LICENSE", "NOTICE", "THIRD-PARTY-NOTICES"):
+                (iron_inputs / name).write_text(name)
+            for name in ("LICENSE", "NOTICE"):
+                (iron_build / name).write_text(name)
+            (iron_build / "iron-proxy").write_bytes(b"synthetic iron")
+            (iron_inputs / "artifacts.sha256").write_text(
+                hashlib.sha256(b"synthetic iron").hexdigest() + "  linux-arm64/iron-proxy\n")
+            (root / "scripts/go-binary-notices.py").write_text("print('ok')\n")
             for name in ("settingsIndex.ts", "settingsRoute.ts"):
                 (root / "web/src/app" / name).write_text("fresh-source-marker")
             stale = root / generator.OUTPUT / "app--settingsIndex.ts.md"
@@ -112,7 +126,7 @@ out.chmod(0o755)
             for output in ("one", "two"):
                 result = subprocess.run(["bash", str(root / "scripts/package-release.sh"),
                     "--version", "0.0.0-test", "--target", "linux-arm64", "--web-dir", str(root / "web/dist"),
-                    "--output", str(root / output)], env=env, capture_output=True, text=True)
+                    "--output", str(root / output), "--iron-build", str(root / "iron")], env=env, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 archive = root / output / "open-habitat-0.0.0-test-linux-arm64.tar.gz"
                 archives.append(archive.read_bytes())

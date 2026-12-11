@@ -2162,6 +2162,17 @@ inspectors must accept and verify the additional executable and map its
 installed manifest path `open-habitat-mcp-relay` to the archive path
 `bin/open-habitat-mcp-relay`, just as they do for the main executable.
 
+The release also carries `bin/iron-proxy`, the pinned and patched egress proxy
+that a person's secrets companion runs to serve a protected API key, with its
+licence, notice and third-party notices under `licenses/iron-proxy/`. `host
+apply` and `host upgrade` stage it into the generation beside the product
+executable and authenticate it like the relay; the companion runs only
+`/opt/open-habitat/current/iron-proxy`, root-owned and not writable by anyone
+else, and never a copy from elsewhere. Nothing else is needed: no unit,
+account or configuration names it. A manually maintained installation keeps it
+with the other two files, root-owned and mode 0755, and package inspectors
+map its manifest path `iron-proxy` to `bin/iron-proxy`.
+
 Connecting offers no choice of folders and copies no files: agents reach
 Microsoft 365 files by search and fetch only what they need, as above. A new
 account therefore has no `~/cloud/onedrive` or `~/cloud/sharepoint`

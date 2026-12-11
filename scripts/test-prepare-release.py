@@ -48,7 +48,10 @@ class PrepareTests(unittest.TestCase):
             (scripts / 'verify-release.sh').write_text('#!/bin/sh\nexit 0\n')
             (scripts / 'package-release.sh').write_text('''#!/bin/sh
 set -eu
-for arg do case "$arg" in /var/*) out=$arg;; esac; done
+out= iron=
+while [ $# -gt 0 ]; do case "$1" in --output) out=$2;; --iron-build) iron=$2;; esac; shift 2; done
+test -f "$iron/linux-amd64/iron-proxy"
+echo "packaged with $iron" >&2
 name=open-habitat-0.0.0-pilot.99-linux-amd64
 mkdir -p "$out/$name/bin"
 cat > "$out/$name/bin/open-habitat" <<EOF
@@ -59,7 +62,11 @@ chmod +x "$out/$name/bin/open-habitat"
 tar -czf "$out/$name.tar.gz" -C "$out" "$name"
 echo "$out/$name.tar.gz"
 ''')
-            for path in (scripts / 'verify-release.sh', scripts / 'package-release.sh'):
+            # The preparer obtains one iron build for both targets: a runtime
+            # cache keeps it across releases, otherwise it is private staging.
+            (scripts / 'iron-build.sh').write_text('#!/bin/sh\nset -eu\nmkdir -p "$1/iron-synthetic/linux-amd64"\n'
+                                                  ': > "$1/iron-synthetic/linux-amd64/iron-proxy"\necho "$1/iron-synthetic"\n')
+            for path in (scripts / 'verify-release.sh', scripts / 'package-release.sh', scripts / 'iron-build.sh'):
                 path.chmod(0o755)
             (scripts / 'prepare-release-closure.py').write_text('''import json, pathlib, sys
 repo, cache, output, binary, target, version, commit = sys.argv[1:]
@@ -87,6 +94,7 @@ print('synthetic runtime verification', file=sys.stderr)
             ungated = subprocess.run(self.command(scripts, output, 'ungated'), cwd=repo,
                                     env=env, capture_output=True, text=True)
             self.assertEqual(ungated.returncode, 0, ungated.stderr)
+            self.assertNotIn(str(output), ungated.stderr.split('packaged with ')[1])
             self.assertEqual(json.loads((output / 'release-gate.json').read_text()), {
                 'gate': 'ungated', 'source_commit': git('rev-parse', 'HEAD'),
                 'tree': git('rev-parse', 'HEAD^{tree}')})
@@ -97,6 +105,7 @@ print('synthetic runtime verification', file=sys.stderr)
             self.assertEqual(runtime.returncode, 0, runtime.stderr)
             self.assertEqual(len(runtime.stdout.splitlines()), 1)
             self.assertIn('synthetic runtime verification', runtime.stderr)
+            self.assertIn('packaged with ' + str(root / 'runtime-cache/iron/iron-synthetic'), runtime.stderr)
             self.assertEqual(json.loads((runtime_output / 'runtime/release.json').read_text()), {
                 'version': '0.0.0-pilot.99', 'commit': git('rev-parse', 'HEAD'), 'target': 'linux-amd64'})
             self.assertTrue((runtime_output / 'release-gate.json').exists())

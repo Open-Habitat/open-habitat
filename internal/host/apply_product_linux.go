@@ -40,15 +40,23 @@ func productInputs() (string, string, fileIdentity, error) {
 	if _, e = trustedBytes(web+"/index.html", MaxSiteBytes); e != nil {
 		return "", "", fileIdentity{}, e
 	}
-	if _, e = productRelayDigest(exe); e != nil {
-		return "", "", fileIdentity{}, e
+	for _, name := range productCompanions {
+		if _, e = productCompanionDigest(exe, name); e != nil {
+			return "", "", fileIdentity{}, e
+		}
 	}
 	id := fileIdentity{st.Dev, st.Ino, st.Uid, st.Gid, st.Mode, st.Size, st.Mtim, st.Ctim}
 	return exe, web, id, nil
 }
 
-func productRelayDigest(exe string) (string, error) {
-	path := filepath.Join(filepath.Dir(exe), "open-habitat-mcp-relay")
+// Executables a release carries beside the product binary, installed into
+// each generation and authenticated on upgrade. Pi runs the relay; the secrets
+// companion runs iron-proxy only from the current generation, so neither may
+// come from anywhere but the authenticated release.
+var productCompanions = []string{"open-habitat-mcp-relay", "iron-proxy"}
+
+func productCompanionDigest(exe, name string) (string, error) {
+	path := filepath.Join(filepath.Dir(exe), name)
 	st, err := os.Lstat(path)
 	if err != nil || !st.Mode().IsRegular() || st.Mode().Perm() != 0755 {
 		return "", ErrTrust

@@ -282,9 +282,13 @@ fi
   ./scripts/native-fixture.sh create --output "$tmp/native-fixture"
   test "$(wc -l < "$tmp/native-fixture/home/.pi/agent/sessions/fixture.jsonl")" -eq 2500
   echo "ci-local phase native-fixture: $((SECONDS-step))s"; step=$SECONDS
+  # The pinned iron-proxy is built once per pin, in rootless Podman with network,
+  # and shared by every worktree; the packager checks its bytes against the pin.
+  iron_build=$(./scripts/iron-build.sh "$(git rev-parse --path-format=absolute --git-common-dir)/oh-iron-build")
+  echo "ci-local phase iron-build: $((SECONDS-step))s"; step=$SECONDS
   rm -rf dist;mkdir -p dist/one dist/two
-  ./scripts/package-release.sh --version 0.0.0-test --target linux-amd64 --web-dir web/dist --output dist/one
-  ./scripts/package-release.sh --version 0.0.0-test --target linux-amd64 --web-dir web/dist --output dist/two
+  ./scripts/package-release.sh --version 0.0.0-test --target linux-amd64 --web-dir web/dist --output dist/one --iron-build "$iron_build"
+  ./scripts/package-release.sh --version 0.0.0-test --target linux-amd64 --web-dir web/dist --output dist/two --iron-build "$iron_build"
   cmp dist/one/open-habitat-0.0.0-test-linux-amd64.tar.gz dist/two/open-habitat-0.0.0-test-linux-amd64.tar.gz
   ./scripts/verify-release.sh --archive dist/one/open-habitat-0.0.0-test-linux-amd64.tar.gz --json
   bash scripts/test-package-socket.sh dist/one/open-habitat-0.0.0-test-linux-amd64.tar.gz
@@ -295,8 +299,8 @@ fi
   if ./scripts/verify-release.sh --archive "$tmp/relocated/open-habitat-0.0.0-test-linux-amd64.tar.gz" --json >/dev/null 2>&1;then echo 'error: tampered relocated archive verified' >&2;exit 1;fi
   # The arm64 package is cross-built from the same tree and must be as reproducible.
   mkdir -p dist/arm64-one dist/arm64-two
-  ./scripts/package-release.sh --version 0.0.0-test --target linux-arm64 --web-dir web/dist --output dist/arm64-one
-  ./scripts/package-release.sh --version 0.0.0-test --target linux-arm64 --web-dir web/dist --output dist/arm64-two
+  ./scripts/package-release.sh --version 0.0.0-test --target linux-arm64 --web-dir web/dist --output dist/arm64-one --iron-build "$iron_build"
+  ./scripts/package-release.sh --version 0.0.0-test --target linux-arm64 --web-dir web/dist --output dist/arm64-two --iron-build "$iron_build"
   cmp dist/arm64-one/open-habitat-0.0.0-test-linux-arm64.tar.gz dist/arm64-two/open-habitat-0.0.0-test-linux-arm64.tar.gz
   bash scripts/test-package-socket.sh dist/arm64-one/open-habitat-0.0.0-test-linux-arm64.tar.gz
   echo "ci-local phase packaging: $((SECONDS-step))s"

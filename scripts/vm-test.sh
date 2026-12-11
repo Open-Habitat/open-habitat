@@ -107,7 +107,8 @@ if [[ $scenario == host-boot-binding || $scenario == host-runtime-admission || $
     (cd "$repo" && npm run build --prefix web >"$run/web-build.log" 2>&1) || fail product_build_failed 'Could not build production web assets' 2
     [[ -f $repo/web/dist/index.html && -z $(git -C "$repo" status --porcelain) ]] || fail dirty_tree 'Production web build changed committed source' 1
     mkdir -p "$run/release"
-    archive=$("$repo/scripts/package-release.sh" --version 0.0.0-test --target linux-amd64 --web-dir "$repo/web/dist" --output "$run/release") || fail product_build_failed 'Could not package release' 2
+    iron_build=$("$repo/scripts/iron-build.sh" "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)/oh-iron-build") || fail product_build_failed 'Could not obtain the pinned iron-proxy' 2
+    archive=$("$repo/scripts/package-release.sh" --version 0.0.0-test --target linux-amd64 --web-dir "$repo/web/dist" --output "$run/release" --iron-build "$iron_build") || fail product_build_failed 'Could not package release' 2
     "$repo/scripts/verify-release.sh" --archive "$archive" --json > "$run/verify.json" || fail invalid_release 'Packaged archive failed release verification' 2
     archive_sha=$(sha256sum "$archive" | cut -d' ' -f1)
     # verify-release validates entry types, inventory and checksums before extraction.

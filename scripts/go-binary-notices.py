@@ -9,7 +9,12 @@ their licence files into one notice. The notice starts with the module list
 it was made for, so the runtime builder can refuse a binary whose embedded
 list differs (`check`), and a lock update cannot ship stale notices.
 
-    go-binary-notices.py generate --out NOTICE BINARY [BINARY...]
+A binary built from a source archive rather than a module download (iron-proxy,
+built from its pinned tag with carried patches) records its main module as
+`(devel)`. `--main-version` then names the upstream tag whose module supplies
+the main licence; it is refused for a binary that records a real version.
+
+    go-binary-notices.py generate --out NOTICE [--main-version TAG] BINARY [BINARY...]
     go-binary-notices.py check NOTICE BINARY
 """
 import hashlib
@@ -179,7 +184,7 @@ def _licences(directory, name, version=None):
     return texts
 
 
-def generate(binaries, out):
+def generate(binaries, out, main_version=None):
     blocks = {modules(Path(b).read_bytes()) for b in binaries}
     if len(blocks) != 1:
         raise ValueError('binaries embed different modules')
@@ -200,8 +205,11 @@ def generate(binaries, out):
         # Go 1.24+ stamps +dirty on a release built from a modified checkout
         # (rclone's is); the tag's module carries the upstream licence.
         release = main[2].removesuffix('+dirty')
+        if (release == '(devel)') != (main_version is not None):
+            raise ValueError('--main-version is required exactly when the main module is (devel)')
+        release = main_version or release
         record = _download(go, env, main[1], release)
-        sections.append((main[1] + ' ' + main[2], _licences(record['Dir'], main[1], release)))
+        sections.append((main[1] + ' ' + (main[2] if main_version is None else main_version + ' (built from its source with carried patches)'), _licences(record['Dir'], main[1], release)))
         # A vendored build (glab's) embeds no module sums; the release's own
         # go.sum, inside the main module just verified against the checksum
         # database, says what each vendored module must be.
@@ -242,7 +250,9 @@ def generate(binaries, out):
 
 if __name__ == '__main__':
     args = sys.argv[1:]
-    if len(args) >= 4 and args[0] == 'generate' and args[1] == '--out':
+    if len(args) >= 6 and args[0] == 'generate' and args[1] == '--out' and args[3] == '--main-version':
+        generate(args[5:], args[2], args[4])
+    elif len(args) >= 4 and args[0] == 'generate' and args[1] == '--out' and args[3] != '--main-version':
         generate(args[3:], args[2])
     elif len(args) == 3 and args[0] == 'check':
         check(Path(args[1]).read_text(), Path(args[2]).read_bytes())

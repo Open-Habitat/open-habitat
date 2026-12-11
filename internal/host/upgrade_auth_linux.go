@@ -57,8 +57,10 @@ func verifyUpgradeProductFiles(ctx context.Context, exe, web string, product []P
 	if e = verify(exe, "open-habitat"); e != nil {
 		return e
 	}
-	if e = verify(filepath.Join(filepath.Dir(exe), "open-habitat-mcp-relay"), "open-habitat-mcp-relay"); e != nil {
-		return e
+	for _, name := range productCompanions {
+		if e = verify(filepath.Join(filepath.Dir(exe), name), name); e != nil {
+			return e
+		}
 	}
 	e = filepath.WalkDir(web, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {

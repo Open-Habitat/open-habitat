@@ -274,7 +274,9 @@ committed tree that is pushed to the explicitly named remote branch. With
 `--gate clean-gate` it refuses a missing or different-tree gate receipt and
 records `gate: "clean-gate"` with the tree. A production release requires the
 clean gate; a disposable test release does not, and neither does landing on
-`main`. `python3 scripts/test-prepare-release.py` checks the preparer with
+`main`. Packaging needs the pinned iron-proxy, so on a cache miss the
+preparer (and the gate's packaging phase) builds it once in rootless Podman
+with network; `--runtime-cache` keeps it. `python3 scripts/test-prepare-release.py` checks the preparer with
 synthetic Git origins and build commands, not a live build; the preparer has
 no dry-run mode.
 
@@ -539,7 +541,7 @@ systemd or first-login provisioning therefore need additional scenarios:
 | Broker boot start of syncing people's daemons by their own signal only, linger targets under distinct UIDs, and a withdrawal's or root revocation's native stop of exactly the revoked person's daemon and two sockets as root (loginctl and systemctl mocked) | `./scripts/test-broker-boot-uids.sh` |
 | The secrets companion's boundary: the person, another person and root cannot reach a companion's control socket (connect refused, or closed unread by its gateway-only peer check even with the socket widened to 0666), cannot read its state, `/proc` memory or environment, nor signal it; the gateway gets only a status with no stored value, and no route returns one; the broker creates a real system companion with `useradd`, refuses to adopt an existing one or a leftover state directory, removes its state and account, and stops companion units separately from the person's; on the Microsoft use socket only the person is admitted (another person cannot connect, root is closed unread), a person's relay's guarded call waits until the gateway decides it over control, runs once under the companion's UID when the shown call is approved, and is not made when denied, approved for another conversation, replayed, or asked from a relay that names no conversation, while the person cannot list or decide calls; on the static-key route the production companion runs the pinned iron as its child: the person's sentinel becomes the key only on the exact host, port, path and header over TLS, other paths, ports, hosts and Host headers get no key, another person and the gateway cannot reach the tunnel or its route file (iron still refuses another UID with permissions widened), the person cannot read the key or use control, a key replacement closes open streams and serves only the new key, a killed iron restarts, disconnect removes key and route, iron ends with the companion, and no key appears in any client output or log | `./scripts/test-secrets-companion-uids.sh` (networkless disposable container; root plays systemd, no gateway, broker service or real provider; builds the pinned iron unless `OH_IRON_BUILD` names a `build-iron-runtime.sh` output) |
 | Secret-egress experiment (not product code): pinned iron-proxy companions per person plus a site holder, under synthetic person/companion UIDs, with a fake HTTPS internet and OAuth issuer; known gaps are asserted as gaps | `./scripts/test-secret-egress.sh` (fetches and builds iron-proxy in scratch, cached Playwright image; networkless disposable container; no systemd, gateway or real provider) |
-| Carried iron-proxy runtime input (not installed): build identity and exact HTTPS origin, Unix UID admission, socket lifecycle and OAuth refresh | `./scripts/build-iron-runtime.sh NEW_ABSOLUTE_DIRECTORY` then `./scripts/test-iron-runtime.sh BUILD_OUTPUT_DIRECTORY` (pinned runtime builder, cross-builds amd64 and arm64; native synthetic UID proof in a networkless container) |
+| Carried iron-proxy (shipped as `bin/iron-proxy`; the packager and verifier accept only the bytes `runtime/iron-proxy/artifacts.sha256` pins, and `test-package-socket.sh` proves a missing, altered or unlicensed one is refused): build identity and exact HTTPS origin, Unix UID admission, socket lifecycle and OAuth refresh | `./scripts/build-iron-runtime.sh NEW_ABSOLUTE_DIRECTORY` then `./scripts/test-iron-runtime.sh BUILD_OUTPUT_DIRECTORY` (pinned runtime builder, cross-builds amd64 and arm64; native synthetic UID proof in a networkless container) |
 | Real pinned Pi controller under mapped UIDs | `OH_PI_ARTIFACT_DIR=<archive-directory> ./scripts/test-real-pi-controller.sh` (cached image/archives required; Go from `.tools/` or PATH) |
 | Real Pi executes the supplied notice recipe in one tool call through the production CLI and own-UID agent listener | `./scripts/test-native-pi-notice.sh` (installed Pi SDK fixture and cached VM-tools container image required) |
 
@@ -1007,8 +1009,8 @@ MCP-side memory with four real Pi conversations when given `OH_LAB_EVIDENCE`,
 it), `OH_LAB_MICROSOFT` and the core runtime's
 `OH_LAB_PI_NODE`/`OH_LAB_PI_CLI`; it reports, it does not judge.
 `internal/daemon/pi-device-test/microsoft-permission.test.mjs` covers the
-permission hook's questions, lookups and blocks. `TestUpgradeProductRelay`
-runs in the root host-initialization container and checks the sibling's digest,
+permission hook's questions, lookups and blocks. `TestUpgradeProductCompanions`
+runs in the root host-initialization container and checks each sibling executable's (relay, iron-proxy) digest,
 mode, ownership, symlink/missing-file refusal and manifest membership in both
 archive and installed-generation layouts; it does not stage a generation or
 qualify a live upgrade.

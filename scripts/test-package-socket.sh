@@ -155,7 +155,7 @@ for mode in secrets-mode secrets-runtime-wide secrets-group secrets-tcp secrets-
 done
 echo 'Package socket regression passed (re-signed unsafe units/inventories rejected)'
 # Every shipped executable needs canonical public execute modes.
-for executable in open-habitat runtime-release open-habitat-mcp-relay; do
+for executable in open-habitat runtime-release open-habitat-mcp-relay iron-proxy; do
   stage="$tmp/private-$executable/stage"
   mkdir -p "$stage"
   tar --same-permissions -xzf "$archive" -C "$stage"
@@ -199,6 +199,34 @@ PY
     relay-missing) refused_for 'package missing bin/open-habitat-mcp-relay' "$tmp/$mode/err" ;;
     relay-corrupt) refused_for 'package checksum mismatch: bin/open-habitat-mcp-relay' "$tmp/$mode/err" ;;
     relay-arch) refused_for 'bin/open-habitat-mcp-relay is not a 64-bit little-endian' "$tmp/$mode/err" ;;
+  esac
+done
+# iron-proxy is executed with a person's key: one omitted, without its
+# licences, or replaced by other bytes for the same target under a matching
+# manifest and archive checksum, must be refused.
+for mode in iron-missing iron-replaced iron-licence-missing iron-notices-missing; do
+  stage="$tmp/$mode/stage"
+  mkdir -p "$stage"
+  tar --same-permissions -xzf "$archive" -C "$stage"
+  root=$(find "$stage" -mindepth 1 -maxdepth 1 -type d)
+  case $mode in
+    iron-missing) rm "$root/bin/iron-proxy" ;;
+    iron-replaced) printf 'unreviewed build' >> "$root/bin/iron-proxy" ;;
+    iron-licence-missing) rm "$root/licenses/iron-proxy/LICENSE" ;;
+    iron-notices-missing) rm "$root/licenses/iron-proxy/THIRD-PARTY-NOTICES" ;;
+  esac
+  (cd "$root"; find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 sha256sum > MANIFEST.sha256)
+  unsafe="$tmp/$mode/unsafe.tar.gz"
+  tar -czf "$unsafe" -C "$stage" "$(basename "$root")"
+  (cd "$(dirname "$unsafe")"; sha256sum unsafe.tar.gz > unsafe.tar.gz.sha256)
+  if "$repo/scripts/verify-release.sh" --archive "$unsafe" --json >"$tmp/$mode/out" 2>"$tmp/$mode/err"; then
+    echo "error: verifier accepted $mode" >&2; exit 1
+  fi
+  case $mode in
+    iron-missing) refused_for 'package missing bin/iron-proxy' "$tmp/$mode/err" ;;
+    iron-replaced) refused_for 'bin/iron-proxy is not the pinned iron-proxy' "$tmp/$mode/err" ;;
+    iron-licence-missing) refused_for 'package missing licenses/iron-proxy/LICENSE' "$tmp/$mode/err" ;;
+    iron-notices-missing) refused_for 'package missing licenses/iron-proxy/THIRD-PARTY-NOTICES' "$tmp/$mode/err" ;;
   esac
 done
 # A re-signed package renamed to the other architecture must not pass as one.

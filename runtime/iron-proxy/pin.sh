@@ -1,4 +1,5 @@
-# Build inputs only; this component is not published or installed yet.
+# Build inputs. The release ships the result as bin/iron-proxy; artifacts.sha256
+# pins the bytes it may ship.
 iron_repo=https://github.com/ironsh/iron-proxy.git
 iron_tag=v0.61.0
 iron_commit=0250cd313d24e45a8f244aed14679cab2bf9c6ce
