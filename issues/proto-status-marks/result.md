@@ -14,8 +14,8 @@ koko on 24 yksikköä), ja aallon kolmas rata tulee 32 workerilla säteelle
 niitä yhdistävä lanka kulkevat säteellä 5,4, ja 16:lla aallon sisin kohta
 on 4,4, joten kehrä jää niiden sisään. 20 px koossa ero on kuitenkin
 pieni: 16 ja 32 workerilla aalto on jo tiheä rengas, ja kehrän kaaria
-erottaa vain kun tietää etsiä niitä. Kolminkertaisena kehrä näkyy kaikissa
-määrissä paitsi 32:lla, jossa aallon kolmas rata sotkee sen.
+erottaa vain kun tietää etsiä niitä. Kolminkertaisena kehrä näkyy 0–8 workerilla selvästi, 16:lla heikosti
+ja 32:lla ei lainkaan, koska aallon kolmas rata sotkee sen.
 
 | # | Suunta | Mitä se päättää | Milloin se on oikea | Hinta |
 | --- | --- | --- | --- | --- |
@@ -100,7 +100,7 @@ kiekko keltainen.
 | # | Suunta | Mitä se päättää | Milloin se on oikea | Hinta |
 | --- | --- | --- | --- | --- |
 | 1 | Sävy | Sinun vuorosi on syntaksin sininen (`--ah-syntax-title`, vaalea #185e87). Sinua odottava worker on samaa sinistä. | Kun halutaan rauhallinen oma väri, joka ei ole työn vihreä, valmiin sinivihreä eikä kiekon keltainen. | Vaalessa teemassa sininen on lähellä valmiin sinivihreää (#0f6f78); ne erottuvat 20 px koossa vain vierekkäin ja kapeassa palkissa heikosti. Sävy ei ole vielä tokenina oikeassa tehtävässä. |
-| 2 | Muste ja muoto | Ei sävyä: merkki on musteen väri, ja sinun vuorosi on umpinainen kiekko, josta asukas on leikattu pois; luettu on mustekehä ja pieni asukas. Sinua odottava worker on reikä kiekossa. | Kun väriä ei haluta lisätä lainkaan. | Umpinainen musta kiekko on palkin raskain asia: viisi sinun vuorosi -riviä on viisi mustaa läikkää. Sinun vuorosi ja avainkiekko kilpailevat huomiosta. Kapeassa palkissa kiekko on pelkkä musta rengas. |
+| 2 | Muste ja muoto | Ei sävyä: merkki on musteen väri, ja sinun vuorosi on umpinainen kiekko, josta asukas on leikattu pois; luettu on mustekehä ja pieni asukas. Sinua odottava worker on reikä kiekossa. | Kun väriä ei haluta lisätä lainkaan. | Umpinainen musta kiekko on palkin raskain asia: neljä sinun vuorosi -riviä on neljä mustaa läikkää. Sinun vuorosi ja avainkiekko kilpailevat huomiosta. Kapeassa palkissa kiekko on pelkkä musta rengas. |
 | 3 | Hillitty korostus | Korostusväri vedettynä kohti himmeää mustetta (38 % korostusta): sama perhe kuin työ ja odottaa muuta, hiljaisempi. | Kun palkkiin ei haluta uutta sävyä. | Sinun vuorosi on harmaanvihreä rengas, joka on työn vihreän ja odottaa muuta -merkin vieressä lähellä niitä 20 px koossa, ja ero jää asukkaan kokoon ja värin harmaampaan sävyyn. Tummassa teemassa pastelli. |
 
 Suositus: **1 Sävy.**
