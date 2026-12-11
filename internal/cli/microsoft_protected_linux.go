@@ -53,12 +53,16 @@ var (
 		"nothing_granted":       "the sign-in granted no permission",
 		"application_missing":   "the server has no Microsoft application for this organisation and level",
 		"failed":                "the operation failed",
+		"native_unavailable":    "protected storage changed, but the home search key file could not be updated; read status in Settings before retrying",
 	}
 )
 
 type msProtectedOptions struct {
 	op, connection, level, origin string
 	stream, dry                   bool
+	// key is web-search-key's new key, read from stdin; place names the
+	// Settings section where the person confirms.
+	key, place string
 }
 
 func parseMicrosoftProtected(args []string, jsonMode bool) (msProtectedOptions, error) {
@@ -146,6 +150,8 @@ func siteOrigin() (string, error) {
 }
 
 type msEmitter struct {
+	// component names the command in events; "" is agent microsoft-protected.
+	component      string
 	stream         bool
 	seq            uint64
 	stdout, stderr io.Writer
@@ -154,7 +160,11 @@ type msEmitter struct {
 func (e *msEmitter) event(kind, phase string, data any) {
 	e.seq++
 	if e.stream {
-		v := map[string]any{"schema_version": schemaVersion, "event": kind, "seq": e.seq, "component": "agent microsoft-protected"}
+		component := e.component
+		if component == "" {
+			component = "agent microsoft-protected"
+		}
+		v := map[string]any{"schema_version": schemaVersion, "event": kind, "seq": e.seq, "component": component}
 		if phase != "" {
 			v["phase"] = phase
 		}
@@ -298,6 +308,13 @@ func runMicrosoftProtected(ctx context.Context, client *http.Client, origin stri
 	if o.level != "" {
 		begin["level"] = o.level
 	}
+	if o.key != "" {
+		begin["key"] = o.key
+	}
+	place := o.place
+	if place == "" {
+		place = "Microsoft in protected storage"
+	}
 	status, reply, err := msPost(ctx, client, origin, "/api/v1/cli/microsoft/begin", begin)
 	if err != nil || status != 200 {
 		if ctx.Err() != nil {
@@ -316,7 +333,7 @@ func runMicrosoftProtected(ctx context.Context, client *http.Client, origin stri
 	settings := origin + "/settings/agent-data"
 	e.event("progress", "confirm", map[string]any{"code": code, "expires_in": reply["expires_in"], "settings_url": settings})
 	if !e.stream {
-		fmt.Fprintf(e.stderr, "confirm this %s in Settings (%s → Microsoft in protected storage → Confirm a CLI request) with code %s; it expires in 5 minutes\n", o.op, settings, code)
+		fmt.Fprintf(e.stderr, "confirm this %s in Settings (%s → %s → Confirm a CLI request) with code %s; it expires in 5 minutes\n", o.op, settings, place, code)
 	}
 	cancelTx := func() {
 		cctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

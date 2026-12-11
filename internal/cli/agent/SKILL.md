@@ -521,6 +521,13 @@ old sign-in, its caches and folder sync from the home; open conversations
 reach the moved connection once restarted, and file-path tools are not
 available on it. Disconnecting does not revoke the grant at Microsoft.
 
+The web search (Brave) key can likewise be kept in protected storage
+(experimental), so the home key file holds only a placeholder. `web-search-protected
+status` and `disconnect` work like the Microsoft commands, with the code
+confirmed in Settings → *Tiedot agenteille* → *Hakuavain suojatussa säilössä*.
+Never ask the person for the key or handle it yourself: they store it in
+Settings, or run `web-search-protected key --secret-file -` themselves.
+
 ## Account keys: SSH, age and SOPS
 
 The account's SSH and age keys are made on the account and never leave it.

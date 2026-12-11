@@ -69,6 +69,9 @@ var helpSpecs = []helpSpec{
 	{"agent microsoft-protected status", "List the Microsoft connections held in your protected storage (experimental). Prints a code the person confirms once in Settings → Agent data → Microsoft in protected storage; nothing runs before that, and the command never holds a session or token. Waits up to 5 minutes for the confirmation", "agent microsoft-protected status --output=jsonl", []string{"--origin", "--output=jsonl", "--dry-run"}},
 	{"agent microsoft-protected move", "Move one Microsoft connection from integration list into protected storage with a fresh sign-in (experimental): the person confirms the printed code in Settings, then signs in at Microsoft with the code that follows; the old sign-in, its caches and folder sync are removed from the home. Give both codes to the person; never replay after a lost reply, read status first", "agent microsoft-protected move --connection person@example.test~00000000-0000-4000-8000-000000000001 --level read --output=jsonl", []string{"--connection", "--level", "--origin", "--output=jsonl", "--dry-run"}},
 	{"agent microsoft-protected disconnect", "Remove one connection from protected storage after the person confirms the printed code in Settings; agents lose it at once. The grant at Microsoft is not revoked", "agent microsoft-protected disconnect --connection person@example.test~00000000-0000-4000-8000-000000000001 --output=jsonl", []string{"--connection", "--origin", "--output=jsonl", "--dry-run"}},
+	{"agent web-search-protected status", "Read whether the person's web search (Brave) key is in protected storage (experimental): absent, ready or unavailable. Prints a code the person confirms once in Settings → Agent data → Web search key in protected storage; nothing runs before that, and no key is ever shown", "agent web-search-protected status --output=jsonl", []string{"--origin", "--output=jsonl", "--dry-run"}},
+	{"agent web-search-protected key", "Store or replace the person's Brave Search key in protected storage from stdin (experimental), after the person confirms the printed code in Settings; the home key file then holds only a placeholder. For the person to run with their own key; an agent never asks for or handles the key, it points the person to Settings instead", "agent web-search-protected key --secret-file - --output=jsonl", []string{"--secret-file", "--origin", "--output=jsonl", "--dry-run"}},
+	{"agent web-search-protected disconnect", "Remove the web search key from protected storage after the person confirms the printed code in Settings; agents' web search has no key until one is saved again. The key is not revoked at Brave", "agent web-search-protected disconnect --output=jsonl", []string{"--origin", "--output=jsonl", "--dry-run"}},
 	{"agent experimental list", "List this release's experimental features and your saved switches", "agent experimental list --json", nil},
 	{"agent experimental update", "Change your own experimental switch; use an id from list and exactly one of --on or --off", "agent experimental update multiplayer --on --json", []string{"--on", "--off", "--dry-run"}},
 	{"agent recap-settings show", "Read the conversation recap settings Pi keeps in its settings.json", "agent recap-settings show --json", nil},
@@ -260,6 +263,18 @@ func commandHelp(args []string) (any, error) {
 					flag["description"] = "Versioned stdout progress (confirm code, Microsoft code) and exactly one terminal event; without it progress goes to stderr and the result to stdout; mutually exclusive with --json"
 				case "--dry-run":
 					flag["description"] = "Validate and show the request without contacting the site; the only form that accepts --json"
+				}
+			}
+			if strings.HasPrefix(key, "agent web-search-protected ") {
+				switch f {
+				case "--secret-file":
+					flag["description"] = "Required: - to read the key from stdin; never a flag value or file"
+				case "--origin":
+					flag["description"] = "The site's https://host[:port]; default: the origin the site publishes in " + siteOriginFile
+				case "--output=jsonl":
+					flag["description"] = "Versioned stdout progress (confirm code) and exactly one terminal event; without it progress goes to stderr and the result to stdout; mutually exclusive with --json"
+				case "--dry-run":
+					flag["description"] = "Validate and show the request without contacting the site or reading the key; the only form that accepts --json"
 				}
 			}
 			if key == "agent conversation create" {

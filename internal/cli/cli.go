@@ -98,6 +98,9 @@ func Run(args []string, stdout, stderr io.Writer) int {
 			if len(rest) >= 2 && rest[1] == "microsoft-protected" {
 				return microsoftProtectedCommand(rest[2:], opts, stdout, stderr)
 			}
+			if len(rest) >= 2 && rest[1] == "web-search-protected" {
+				return webSearchProtectedCommand(rest[2:], opts, os.Stdin, stdout, stderr)
+			}
 			out, err = agentCommand(rest[1:])
 		case "gitea":
 			return giteaCommand(rest[1:], os.Stdin, stdout, stderr)
