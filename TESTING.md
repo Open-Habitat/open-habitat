@@ -299,9 +299,9 @@ builder; without it preparation fails, rather than emulating or omitting runtime
 This is the required core/integrations closure, not optional profiles or an
 upgrade descriptor. It does not install or activate anything.
 `python3 scripts/test-prepare-release-closure.py` checks content invalidation,
-fresh manifest identity, verifier invocation, failed-cache publication and
-non-native cache handling with synthetic builders; it does not prove a real
-runtime build or installation.
+archive reuse after operator-only pin changes, fresh manifest identity, verifier
+invocation, failed-cache publication and non-native cache handling with
+synthetic builders; it does not prove a real runtime build or installation.
 
 Documentation-, issue- and evidence-only changes need relevant validators and
 `git diff --check`; run `issuectl doctor --json` when issue metadata changes.

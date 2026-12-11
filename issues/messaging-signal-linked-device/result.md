@@ -7,13 +7,14 @@ approval and two disposable accounts.
 
 ## What exists now
 
-- **New runtime input: `runtime/signal-cli/pin.json`.** It pins signal-cli
-  0.14.11, the upstream GraalVM native build for linux-x86_64: artifact and
-  binary SHA-256, size, signing key and install path. Upstream ships no Linux
-  arm64 build, so Signal is amd64-only. The operator installs the binary
-  themselves; Open Habitat does not ship it. `runtime/signal-cli/AGENTS.md`
-  covers raising the pin and the upstream behaviours the adapter relies on.
-  A test keeps the pin and the Go constants in step.
+- **Operator dependency pin: `operator-pins/signal-cli/pin.json`.** It pins
+  signal-cli 0.14.11, the upstream GraalVM native build for linux-x86_64:
+  artifact and binary SHA-256, size, signing key and install path. Upstream
+  ships no Linux arm64 build, so Signal is amd64-only. The operator installs
+  the binary themselves; Open Habitat does not ship it.
+  `operator-pins/signal-cli/AGENTS.md` covers raising the pin and the upstream
+  behaviours the adapter relies on. A test keeps the pin and the Go constants
+  in step.
 - **Offering and verification** (`internal/secrets/signalcli_linux.go`). Signal
   is offered once `/usr/local/lib/open-habitat/signal-cli` exists. The binary
   must sit in a root-owned chain that nobody else can write, with the pinned
@@ -106,6 +107,13 @@ Offline qualification has two layers:
 Offline qualification does not prove linking, delivery or provider
 interoperability.
 
+For the later pin relocation, the release audit found the cache key and
+committed build snapshot consume `runtime/`; the packaging and host
+verifiers needed no change. Synthetic release preparation confirms that a
+Signal pin edit reuses the runtime archives and writes a fresh manifest.
+The focused `internal/secrets` checks also pass with the relocated pin.
+No native runtime build or live Signal test was needed for the relocation.
+
 ## Live checklist (needs maintainer approval and two disposable accounts)
 
 Preconditions:
@@ -149,6 +157,10 @@ Preconditions:
 
 ## Decisions for later review
 
+- **Move the pin out of the runtime source tree.** A separate operator-pin
+  directory makes the distribution boundary visible in the tree. A special
+  release-path exception would leave the pin among build inputs and require
+  every consumer of the runtime pathspec to remember the exception.
 - **Native build rather than JVM build.** The native build is one file with
   one digest and needs no Java runtime. Ubuntu 24.04's openjdk-25 is in
   universe. The JVM build would need a pinned JRE and a digest over about 90

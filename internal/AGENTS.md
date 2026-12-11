@@ -132,7 +132,7 @@ The packages divide the work as follows.
   directory; nothing on any listener names a binary, argument, path or RPC
   method, and a send is dispatched once and never retried. Signal's adapter
   is the companion's own binary (`secrets signal-adapter`) driving the
-  operator-installed signal-cli that matches the pin in `runtime/signal-cli`.
+  operator-installed signal-cli that matches the pin in `operator-pins/signal-cli`.
   It links only by QR and never registers a number. Sends go only to a
   canonical ACI, and a reply it cannot classify is delivery unknown. The
   static-key route (ADR 0042) is compiled in: one host, port, method, path

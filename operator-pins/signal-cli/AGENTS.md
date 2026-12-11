@@ -3,10 +3,12 @@
 `pin.json` records the one signal-cli release the secrets companion's Signal
 adapter accepts. The constants in `internal/secrets/signalcli_linux.go` must
 match it, and a test fails when they do not.
-Open Habitat does not build, download or ship signal-cli. It is GPL-3.0 and
-its native build bundles libsignal (AGPL-3.0) and other libraries, and
-shipping it would bring the corresponding-source and notice obligations for
-the whole binary into every release. The operator downloads the upstream
+Keep this pin outside `runtime/`: changing an operator-installed binary
+must not invalidate Habitat's runtime archives. Open Habitat does not build,
+download or ship signal-cli. It is GPL-3.0 and its native build bundles
+libsignal (AGPL-3.0) and other libraries. Shipping it would bring the
+corresponding-source and notice obligations for the whole binary into every
+release. The operator downloads the upstream
 artifact and installs the verified binary at `install_path`, as
 `docs/operations.md` describes. Bundling it later is a licence review of the
 exact artifact, not a change to this file.

@@ -62,6 +62,10 @@ trusted: packager and verifier accept only the bytes
 `runtime/iron-proxy/artifacts.sha256` pins. A cache miss builds in rootless
 Podman with network.
 
+Keep operator-installed dependency pins under `operator-pins/`, not `runtime/`.
+The release cache treats the committed `runtime/` tree as build inputs;
+changing an operator-only pin must not trigger an archive rebuild.
+
 `prepare-release.sh` requires an explicit source remote and branch,
 architecture and gate mode; it selects no installation or release policy, so
 a maintainer's own release operator supplies those. It refuses an unpushed or

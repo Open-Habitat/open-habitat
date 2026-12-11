@@ -14,7 +14,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// The pinned signal-cli (runtime/signal-cli/pin.json; a test keeps the two
+// The pinned signal-cli (operator-pins/signal-cli/pin.json; a test keeps the two
 // equal). Open Habitat does not ship it: the operator installs the verified
 // upstream binary at signalCLIPath, and creating signalCLIDir is what offers
 // Signal on the installation. A release that raises the pin needs the new

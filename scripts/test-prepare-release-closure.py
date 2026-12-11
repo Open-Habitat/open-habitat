@@ -88,6 +88,29 @@ class RuntimeTests(unittest.TestCase):
         self.commit()
         self.assertNotEqual(previous, module.runtime_key(self.repo, self.head))
 
+    def test_operator_pin_change_reuses_runtime_archives(self):
+        pin = self.repo / 'operator-pins/signal-cli/pin.json'
+        pin.parent.mkdir(parents=True)
+        pin.write_text('{"version": "one"}')
+        self.commit()
+        original = self.fake_run
+
+        def check_snapshot(*args):
+            if 'build-core' in str(args[0]):
+                source = Path(args[0]).parent.parent
+                self.assertFalse((source / pin.relative_to(self.repo)).exists())
+            original(*args)
+
+        self.fake_run = check_snapshot
+        self.prepare()
+        pin.write_text('{"version": "two"}')
+        self.commit()
+        self.calls.clear()
+        self.prepare('next')
+        self.assertEqual([args[1] for args in self.calls], ['manifest'])
+        manifest = json.loads((self.root / 'next/release.json').read_text())
+        self.assertEqual(manifest['commit'], self.head)
+
     def test_modes_invalidate_and_helper_does_not(self):
         previous = module.runtime_key(self.repo, self.head)
         (self.repo / 'runtime/core/artifact-lock.json').chmod(0o755)

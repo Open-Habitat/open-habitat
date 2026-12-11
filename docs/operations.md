@@ -2668,7 +2668,7 @@ build bundles libsignal (AGPL-3.0). Running the unmodified upstream binary
 as a separate program does not oblige the operator to anything, but anyone
 who redistributes it, for example inside an image, takes on the
 corresponding-source and notice obligations for the whole binary. The pin is
-recorded in `runtime/signal-cli/pin.json`. To install it, as root on the
+recorded in `operator-pins/signal-cli/pin.json`. To install it, as root on the
 host:
 
 ```sh
@@ -2716,7 +2716,7 @@ If the phone removes the device first, the person sees "relink required".
 
 Upgrades: an Open Habitat release accepts exactly one signal-cli version. A
 release that raises the pin names the new version in its notes and in
-`runtime/signal-cli/pin.json`. Install the new binary beside the old one
+`operator-pins/signal-cli/pin.json`. Install the new binary beside the old one
 before upgrading; the upgraded companions then use it, and the old file can
 be removed. Until the new file is installed, Signal shows operator action
 required, and linked devices and picks are kept. signal-cli releases older

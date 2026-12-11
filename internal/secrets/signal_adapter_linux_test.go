@@ -835,8 +835,9 @@ func TestSignalHelpers(t *testing.T) {
 	}
 }
 
-func TestSignalPinMatchesRuntimeRecord(t *testing.T) {
-	b, err := os.ReadFile("../../runtime/signal-cli/pin.json")
+func TestSignalPinMatchesOperatorRecord(t *testing.T) {
+	const pinPath = "operator-pins/signal-cli/pin.json"
+	b, err := os.ReadFile("../../" + pinPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -858,7 +859,7 @@ func TestSignalPinMatchesRuntimeRecord(t *testing.T) {
 	}
 	if pin.Version != signalCLIVersion || target.InstallPath != filepath.Join(signalCLIDir, signalCLIName) ||
 		target.BinarySHA256 != signalCLISHA256 || target.BinarySize != signalCLISize || pin.License != "GPL-3.0-only" {
-		t.Fatal("runtime/signal-cli/pin.json and the companion's constants differ")
+		t.Fatalf("%s and the companion's constants differ", pinPath)
 	}
 }
 
