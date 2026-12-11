@@ -347,6 +347,61 @@ test.describe("phone drawer", () => {
     await expect(rail(page)).not.toBeVisible();
   });
 
+  test("@adaptive-rail the drawer's rows clear its close button and the menu icon is centred", async ({
+    page,
+  }) => {
+    await page.goto("/workspaces");
+    await page.getByTestId("github-sign-in").click();
+    await page
+      .getByRole("link")
+      .and(page.locator('a[href*="code=42"]'))
+      .click();
+    await page.locator('article a[href^="/agents/"]').first().click();
+    const menu = page
+      .getByRole("button")
+      .and(page.getByTestId("conversation-menu"));
+    await expect(menu).toBeVisible();
+    const off = await menu.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      const i = (
+        el.querySelector("svg") ?? el.firstElementChild
+      )?.getBoundingClientRect();
+      return i ? i.left + i.width / 2 - (b.left + b.width / 2) : NaN;
+    });
+    expect(Math.abs(off)).toBeLessThanOrEqual(1);
+    await page
+      .getByRole("button")
+      .and(page.getByTestId("navigation-open"))
+      .click();
+    await expect(rail(page)).toBeVisible();
+    await expect(page.getByTestId("close-navigation").last()).toBeVisible();
+    const overlap = await page.evaluate(() => {
+      const out: string[] = [];
+      const controls = [
+        ...document.querySelectorAll<HTMLElement>(
+          ".ah-rail a, .ah-rail button",
+        ),
+      ].filter((el) => el.getBoundingClientRect().width > 0);
+      for (const close of document.querySelectorAll<HTMLElement>(
+        '[data-testid="close-navigation"]',
+      )) {
+        const a = close.getBoundingClientRect();
+        if (!a.width) continue;
+        for (const el of controls) {
+          if (el === close || el.contains(close) || close.contains(el))
+            continue;
+          const r = el.getBoundingClientRect();
+          const w = Math.min(a.right, r.right) - Math.max(a.left, r.left);
+          const h = Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top);
+          if (w > 0 && h > 0)
+            out.push(`${el.dataset.testid ?? el.tagName} ${w * h}`);
+        }
+      }
+      return out;
+    });
+    expect(overlap).toEqual([]);
+  });
+
   test("@adaptive-rail the phone keeps its drawer", async ({ page }) => {
     await page.goto("/workspaces");
     await page.getByTestId("github-sign-in").click();
@@ -361,3 +416,53 @@ test.describe("phone drawer", () => {
     await expect(rail(page).getByTestId("rail-places")).toHaveCount(0);
   });
 });
+
+// A tile is a column of the rail's width divided among the places; a label
+// that does not fit its tile must shrink or ellipsise, never split a word
+// across lines ("Schedule / s").
+for (const [width, height] of [
+  [1280, 1000],
+  [1600, 1000],
+] as const) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    test.describe(`tile labels ${width} × ${height} ${colorScheme}`, () => {
+      test.use({ viewport: { width, height }, colorScheme });
+      test("@adaptive-rail a tile label never breaks inside a word", async ({
+        page,
+      }) => {
+        await open(page, LITTLE);
+        await expect(rail(page)).toHaveAttribute("data-step", "1");
+        const broken = await rail(page).evaluate((nav) => {
+          const out: string[] = [];
+          for (const label of nav.querySelectorAll<HTMLElement>(
+            ".ah-places .ah-place-tile .ah-place-label",
+          )) {
+            const text = label.firstChild;
+            if (!text || text.nodeType !== Node.TEXT_NODE) continue;
+            const value = text.textContent ?? "";
+            for (const m of value.matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(text, m.index ?? 0);
+              range.setEnd(text, (m.index ?? 0) + m[0].length);
+              const lines = new Set(
+                [...range.getClientRects()].map((r) => Math.round(r.top)),
+              );
+              if (lines.size > 1) out.push(m[0]);
+            }
+            // A word wider than the label is clipped, not wrapped.
+            if (label.scrollWidth > label.clientWidth + 1)
+              out.push(
+                `${value} is clipped ${label.scrollWidth}/${label.clientWidth}`,
+              );
+          }
+          // Wide tiles must not push the row past the rail.
+          const row = nav.querySelector<HTMLElement>(".ah-places-tiles");
+          if (row && row.scrollWidth > row.clientWidth + 1)
+            out.push("tile row overflows the rail");
+          return out;
+        });
+        expect(broken).toEqual([]);
+      });
+    });
+  }
+}

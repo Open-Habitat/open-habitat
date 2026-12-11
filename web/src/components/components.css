@@ -1629,6 +1629,15 @@ details[open] > summary:not([class])::before {
   .ah-mobile-open .ah-rail-title > [data-ah-primitive="button"] {
     display: none;
   }
+  /* The drawer's own close button floats over the head's top right corner
+     (40 px square, --ah-s2 from the edge): the title row is as tall as it
+     is, aligned with it, so the first place starts below it. */
+  .ah-mobile-open .ah-rail-head {
+    padding-top: var(--ah-s2);
+  }
+  .ah-mobile-open .ah-rail-title {
+    min-height: 40px;
+  }
   .ah-mobile-close {
     position: absolute;
     right: var(--ah-s2);
@@ -3667,6 +3676,9 @@ details[open] > summary:not([class])::before {
    like the actions beside it. */
 .ah-agent-topline .ah-header-more {
   display: none;
+  /* Shown as inline-flex below; the icon stays in the middle of its square. */
+  align-items: center;
+  justify-content: center;
   --i-bg: transparent;
   --i-border: transparent;
   --i-fg: var(--ah-accent-ink);
