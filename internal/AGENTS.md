@@ -134,8 +134,17 @@ The packages divide the work as follows.
   `Store` and by `open-habitat iron exec` through `Run`. Real keys live only in
   files below that directory (and the gateway's site key record, which iron
   reads in place), never in iron's configuration, environment or logs; a
-  route swaps one person's proxy token for a key only for the provider's own
-  host over TLS, and a person is named by subject, never by account name.
+  route swaps one person's proxy token (one token per person, whatever the
+  service) for the person's key of one service only for that service's own host
+  and header over TLS, the person's own key before the site's, and a person is
+  named by subject, never by account name. The services are web search and the
+  four API-key model providers (`Services`); a model provider's key sits in Pi's
+  `auth.json` as the token with the key's last four characters and its source
+  (the daemon's `save_token` and `export` credential actions, the gateway's
+  `model_keys_iron_linux.go`), never as the key once it went through iron. The
+  gateway's site AI key record is read by iron in place, and the site key is
+  given to people as their token (`keyForPerson`), so a key rotation moves
+  nobody.
   Iron ships unpatched and is configured, never carried changes for. No
   per-person account, peer check or approval flow belongs here (ADR 0044).
 - `msgmcp/`: the agent's messaging tools, an MCP stdio server run as the

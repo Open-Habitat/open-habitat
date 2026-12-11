@@ -1624,6 +1624,64 @@ or a token. To resume from nothing, stop the service and delete
 A deployment that installs its units itself installs
 `open-habitat-iron.service` from the release and enables it.
 
+#### Model-provider API keys and iron-proxy
+
+The same service keeps the API keys of the model providers Settings › AI
+offers (OpenAI, Anthropic, DeepSeek and Google) away from agents in ordinary
+work (ADR 0044). ChatGPT, Claude and Google AI Ultra sign-ins and every other
+OAuth credential are not API keys and stay as they are.
+
+A key saved in Settings goes through the gateway, which files it in iron's
+state directory (`keys/own-<provider>-<id>`, or for the administrator's site
+AI key the gateway's own `site-ai-key.json`, which iron reads in place), asks
+iron to reload, and has the person's daemon write the person's proxy token as
+Pi's key for that provider (`~/.pi/agent/auth.json`, with the key's last four
+characters and where it came from). Pi's requests carry the token. A shipped
+Pi extension (`/opt/open-habitat/core/model-keys/extension.mjs`, loaded by
+browser conversations, the `pi` launcher Taskfleet workers use and the
+daemon's title and icon helpers) sends exactly the requests that carry a token
+to a provider's own host through iron's tunnel, and iron swaps the token for
+that person's key (OpenAI and DeepSeek: inside `Authorization: Bearer`;
+Anthropic: `X-Api-Key`; Google: `X-Goog-Api-Key`), only over TLS and only on
+that provider's host. Requests that carry no token, such as a subscription
+sign-in or a key kept the old way, are not touched, and nothing is placed in
+anyone's environment. A person's own Pi of their own installation reads the
+same `auth.json` but does not load the extension, so it cannot use a key kept
+behind iron.
+
+The site AI key works the same way: every person who is given it holds their
+own token, and iron reads the one key in `site-ai-key.json`. Setting a new
+site key needs no rotation of copies, deleting it ends its use for everyone
+at once (their conversations then say that the provider did not accept the
+key, until the person saves a key of their own), and a person who joined
+before iron and still holds a real copy of the site key gets a token in place
+of it when an administrator gives the key (`admin ai-key seed`).
+
+**Keys already in a person's home** are moved the next time that person saves
+a model key in Settings, or at once with `open-habitat admin ai-key move
+--github-id ID`: the gateway has the person's daemon hand over each literal
+key, files it with iron, and replaces it in `auth.json` by the token only
+where Pi still holds exactly that key; a key that is not literal (a command, a
+variable) or a subscription is left alone, and a failure half way leaves the
+key in both places until the move is run again. A key given to the agent CLI
+(`agent credential update`) is written to the home as before, because the
+agent already holds it; the next save or move takes it behind iron.
+
+**When a conversation cannot reach a key.** The turn ends with one message
+that says what to do, without retries:
+
+- iron is not running (the files in `/run/open-habitat-iron` are absent): "the
+  installation's key proxy is not running"; start it with
+  `systemctl start open-habitat-iron.service`.
+- the provider refuses the key (the route is gone, the key was removed or the
+  provider revoked it): "save it again in Settings > AI". With every provider
+  failing this way, check the service.
+
+As with the search key, where iron has run but does not answer, saving a key
+and giving the site key are refused, and a person who signs in for the first
+time meanwhile gets no site key until an administrator gives it. Where no iron
+has ever run, keys are saved and given as before.
+
 #### Reading web pages
 
 Every agent also has a `read_page` tool. It opens a URL in the core runtime's
