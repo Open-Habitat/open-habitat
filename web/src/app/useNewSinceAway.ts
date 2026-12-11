@@ -36,7 +36,6 @@ export function useNewSinceAway({
   feed,
   following,
   hold,
-  follow,
   skip,
 }: {
   scope: string | undefined;
@@ -45,7 +44,6 @@ export function useNewSinceAway({
   feed: RefObject<HTMLElement | null>;
   following: RefObject<boolean>;
   hold: () => void;
-  follow: () => void;
   skip: boolean;
 }) {
   const [visit, setVisit] = useState<{ scope: string; batch?: Batch }>();
@@ -223,12 +221,6 @@ export function useNewSinceAway({
           )
         : remaining[0] && rowFor(remaining[0]);
       if (target) align(target);
-    },
-    acknowledge: () => {
-      if (!batch || !scope || !tail || document.hidden) return;
-      save(tail);
-      setVisit({ scope });
-      follow();
     },
   };
 }

@@ -299,3 +299,81 @@ test("@conversation-return a search hit wins over the remembered place", async (
   await expect(target).toBeInViewport();
   expect((await place(page))?.text).not.toBe(left?.text);
 });
+
+test("@since-away writing is not reading: typing and sending keep the unseen marks", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/settings/experimental");
+  const on = page
+    .getByTestId("experimental-new-since-away-choice")
+    .getByTestId("segment-on");
+  await on.click();
+  await expect(on).toHaveAttribute("aria-pressed", "true");
+  await page
+    .getByRole("navigation")
+    .getByTestId("workspace-ordinary-dir")
+    .click();
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  const input = page.getByTestId("message-input");
+  const sendButton = page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'));
+  const send = async (text: string) => {
+    await input.fill(text);
+    await sendButton.click();
+    await expect(input).toBeEnabled({ timeout: 20000 });
+  };
+  for (const title of ["Ensimmäinen", "Toinen", "Kolmas"])
+    await send(`${title}\n\n${"Pitkä synteettinen kappale.\n\n".repeat(60)}`);
+  await expect(page.locator(".ah-turn-reply").last()).toContainText(
+    "Selvä. Kysyit:",
+    { timeout: 20000 },
+  );
+  // Pretend the person last saw the first row: the rest is new since then.
+  const first = await page
+    .locator("[data-away-entry]")
+    .first()
+    .getAttribute("data-away-entry");
+  expect(first).toBeTruthy();
+  await page.evaluate((key) => {
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const name = sessionStorage.key(i);
+      if (name?.startsWith("nah:since-away:"))
+        sessionStorage.setItem(name, key);
+    }
+  }, first as string);
+  await page.reload();
+  const divider = page.getByTestId("new-since-away-divider");
+  const jump = page.getByTestId("jump-new-since-away");
+  await expect(divider).toBeAttached();
+  await expect(divider).toBeInViewport();
+  // Rows whose end is on screen are read after a second; let that settle.
+  await page.waitForTimeout(1500);
+  const unread = await page.locator("[data-away-unread]").count();
+  expect(unread).toBeGreaterThan(0);
+  const top = () => stream(page).evaluate((el) => el.scrollTop);
+  const before = await top();
+  await input.click();
+  await page.keyboard.type("Kirjoitan jotain", { delay: 20 });
+  await page.waitForTimeout(1500);
+  expect(await top()).toBe(before);
+  await expect(divider).toBeAttached();
+  await expect(page.locator("[data-away-unread]")).toHaveCount(unread);
+  await expect(jump).toBeAttached();
+  // A send does not carry a reader away from the rows above: the view stays
+  // as a read-back view does, the marks and "Seuraava lukematon" stay, and
+  // the person's own message is a jump to the latest away.
+  const replies = await page.locator(".ah-turn-reply").count();
+  await sendButton.click();
+  await expect(input).toBeEnabled({ timeout: 20000 });
+  await expect
+    .poll(() => page.locator(".ah-turn-reply").count(), { timeout: 20000 })
+    .toBeGreaterThan(replies);
+  expect(await top()).toBe(before);
+  await expect(divider).toBeAttached();
+  expect(await page.locator("[data-away-unread]").count()).toBeGreaterThan(0);
+  await expect(jump).toBeAttached();
+  await jump.click();
+  await expect(page.locator("[data-away-unread]").first()).toBeInViewport();
+});

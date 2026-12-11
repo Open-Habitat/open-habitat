@@ -255,7 +255,6 @@ import { historyCardDelay, useConversation } from "./useConversation";
 import { useNewSinceAway } from "./useNewSinceAway";
 import {
   isReadingIntro,
-  scrollToEnd,
   useFollowLatest,
   useReadingPositionLayout,
   useReturnToPlace,
@@ -2613,14 +2612,6 @@ function BrowserConversationContent({
       captureAnchor();
       setAwayFromLatest(true);
     },
-    follow: () => {
-      wasAtBottom.current = true;
-      readingAnchor.current = undefined;
-      if (id) store.savePosition(id);
-      if (feed.current) scrollToEnd(feed.current);
-      setAwayFromLatest(false);
-      setUnseen(0);
-    },
   });
   const pendingEntry = (
     key: string,
@@ -2731,7 +2722,6 @@ function BrowserConversationContent({
           onChange: (value) => {
             changeDraft(value);
             typed(value);
-            if (value) sinceAway.acknowledge();
           },
           idlePlaceholder:
             restCard && rest.wake !== "awake" ? txt.wakePlaceholder : undefined,

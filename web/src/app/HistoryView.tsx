@@ -2152,7 +2152,6 @@ function HistoryViewContent({
     feed: stream,
     following,
     hold: () => capture(true),
-    follow: () => {},
     skip: !!searchJump,
   });
   const loadMore = async () => {
