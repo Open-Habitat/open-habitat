@@ -28,3 +28,9 @@ A native app was raised as an alternative: the same web app wrapped in a native 
 ## Investigation
 
 Done; findings, recommendation, native-wrapper note and a proposed cut into issues are in [result.md](result.md). In short: stream resume and idempotent send already exist; the gaps are the outbox and the offline shell.
+
+## Decisions
+
+### 2026-12-11T09:55:15Z · @jari
+
+(via conductor) Jari 11.12.2026: outbox and installable shell both accepted (@offline-outbox, then @installable-app-shell). Conversations are not cached on the device for now.
