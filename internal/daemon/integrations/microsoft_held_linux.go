@@ -206,8 +206,63 @@ func microsoftUnholdEntries(ctx context.Context, env Env, key string) (bool, err
 	return true, writePiServers(ctx, env, "unregister", root, servers)
 }
 
+// HoldEntry is a provider whose connections can be cut over to the
+// person's secrets companion: the native Microsoft entry, and the synthetic
+// host's stand-in.
+type HoldEntry interface {
+	// HoldEntries rewrites the connection's entries to the held form and
+	// returns the area to ask the companion about; with no legacy entries
+	// and held ones present it changes nothing. AccountMissing when there
+	// are neither. probe runs before anything is written.
+	HoldEntries(ctx context.Context, env Env, name string, probe func(area string) error) error
+	// UnholdEntries removes the held entries, false when there were none.
+	UnholdEntries(ctx context.Context, env Env, name string) (bool, error)
+	// HeldAccounts are the connections with held entries.
+	HeldAccounts(env Env) ([]string, error)
+}
+
+func (*microsoft) HoldEntries(ctx context.Context, env Env, name string, probe func(area string) error) error {
+	_, servers, err := microsoftPiServers(env)
+	if err != nil {
+		return err
+	}
+	s := microsoftServerIn(env, servers, name)
+	held := microsoftHeldIn(servers, name)
+	area := ""
+	if s.areas["files"] != "" {
+		area = "files"
+	}
+	for a := range s.areas {
+		if area == "" {
+			area = a
+		}
+	}
+	if area == "" && len(held) > 0 {
+		_, area, _ = microsoftHeldOf(servers[held[0]])
+	}
+	if area == "" {
+		return AccountMissing
+	}
+	if err := probe(area); err != nil {
+		return err
+	}
+	_, err = microsoftHoldEntries(ctx, env, name)
+	return err
+}
+
+func (*microsoft) UnholdEntries(ctx context.Context, env Env, name string) (bool, error) {
+	return microsoftUnholdEntries(ctx, env, name)
+}
+
+func (*microsoft) HeldAccounts(env Env) ([]string, error) { return microsoftHeldAccounts(env) }
+
 // holdMicrosoft is the hold action. The caller checked the request.
 func (c *Catalog) holdMicrosoft(w http.ResponseWriter, r *http.Request, e Entry, name string) {
+	he, ok := e.(HoldEntry)
+	if !ok {
+		fail(w, 409, "provider_unavailable")
+		return
+	}
 	if !c.write.TryLock() {
 		fail(w, 503, "native_unavailable")
 		return
@@ -218,14 +273,12 @@ func (c *Catalog) holdMicrosoft(w http.ResponseWriter, r *http.Request, e Entry,
 		fail(w, 503, "native_unavailable")
 		return
 	}
-	_, servers, err := microsoftPiServers(c.env)
+	held, err := he.HeldAccounts(c.env)
 	if err != nil {
 		fail(w, 503, "native_unavailable")
 		return
 	}
-	s := microsoftServerIn(c.env, servers, name)
-	held := microsoftHeldIn(servers, name)
-	if !legacy && len(held) == 0 || len(s.areas) == 0 && len(held) == 0 {
+	if !legacy && !slices.Contains(held, name) {
 		fail(w, 409, string(AccountMissing))
 		return
 	}
@@ -237,43 +290,46 @@ func (c *Catalog) holdMicrosoft(w http.ResponseWriter, r *http.Request, e Entry,
 		fail(w, 503, "native_unavailable")
 		return
 	}
-	area := "files"
-	if _, ok := s.areas[area]; !ok && len(s.areas) > 0 {
-		for a := range s.areas {
-			area = a
-			break
-		}
-	}
-	if len(s.areas) == 0 {
-		_, area, _ = microsoftHeldOf(servers[held[0]])
-	}
-	probe, cancel := context.WithTimeout(r.Context(), 50*time.Second)
-	err = c.heldProbe(probe, name, area)
-	cancel()
-	if err != nil {
-		c.log.Warn("integration_hold", "provider", string(Microsoft), "outcome", "refused", "reason", "not_held")
-		fail(w, 409, "not_held")
-		return
-	}
 	var dirs []SyncDirectory
 	if se, ok := e.(SyncEntry); ok {
 		dirs = se.Directories(c.env, name)
 	}
-	// The legacy client stops before anything it reads changes: no sync
-	// may run on with a configuration about to go.
-	c.sync.stop(key{Microsoft, name})
-	if _, err := microsoftHoldEntries(r.Context(), c.env, name); err != nil {
+	refused := false
+	err = he.HoldEntries(r.Context(), c.env, name, func(area string) error {
+		probe, cancel := context.WithTimeout(r.Context(), 50*time.Second)
+		defer cancel()
+		if err := c.heldProbe(probe, name, area); err != nil {
+			refused = true
+			return err
+		}
+		// The legacy client stops before anything it reads changes: no
+		// sync may run on with a configuration about to go.
+		c.sync.stop(key{Microsoft, name})
+		return nil
+	})
+	switch {
+	case refused:
+		c.log.Warn("integration_hold", "provider", string(Microsoft), "outcome", "refused", "reason", "not_held")
+		fail(w, 409, "not_held")
+		return
+	case errors.Is(err, AccountMissing):
+		fail(w, 409, string(AccountMissing))
+		return
+	case err != nil:
 		c.reconcile()
 		c.log.Warn("integration_hold", "provider", string(Microsoft), "outcome", "failed", "reason", "native_failure")
 		fail(w, 503, "native_unavailable")
 		return
 	}
-	if err := e.Remove(r.Context(), c.env, name); err != nil {
-		// The entries are held already; a repeated hold finishes the removal.
-		c.reconcile()
-		c.log.Warn("integration_hold", "provider", string(Microsoft), "outcome", "failed", "reason", "legacy_remains")
-		fail(w, 503, "native_unavailable")
-		return
+	if legacy {
+		if err := e.Remove(r.Context(), c.env, name); err != nil {
+			// The entries are held already; a repeated hold finishes the
+			// removal.
+			c.reconcile()
+			c.log.Warn("integration_hold", "provider", string(Microsoft), "outcome", "failed", "reason", "legacy_remains")
+			fail(w, 503, "native_unavailable")
+			return
+		}
 	}
 	c.forgetRefusal(key{Microsoft, name})
 	skill := c.reconcile()
@@ -288,13 +344,18 @@ func (c *Catalog) holdMicrosoft(w http.ResponseWriter, r *http.Request, e Entry,
 }
 
 // unholdMicrosoft removes a held connection's entries.
-func (c *Catalog) unholdMicrosoft(w http.ResponseWriter, r *http.Request, name string) {
+func (c *Catalog) unholdMicrosoft(w http.ResponseWriter, r *http.Request, e Entry, name string) {
+	he, ok := e.(HoldEntry)
+	if !ok {
+		fail(w, 409, "provider_unavailable")
+		return
+	}
 	if !c.write.TryLock() {
 		fail(w, 503, "native_unavailable")
 		return
 	}
 	defer c.write.Unlock()
-	found, err := microsoftUnholdEntries(r.Context(), c.env, name)
+	found, err := he.UnholdEntries(r.Context(), c.env, name)
 	if err != nil {
 		fail(w, 503, "native_unavailable")
 		return
@@ -321,5 +382,5 @@ func (c *Catalog) heldRequest(w http.ResponseWriter, r *http.Request, e Entry, i
 		c.holdMicrosoft(w, r, e, name)
 		return
 	}
-	c.unholdMicrosoft(w, r, name)
+	c.unholdMicrosoft(w, r, e, name)
 }

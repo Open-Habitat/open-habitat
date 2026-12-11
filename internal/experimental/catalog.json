@@ -3,7 +3,8 @@
     { "id": "multiplayer", "landed": true },
     { "id": "workspace-header-c2a", "landed": true },
     { "id": "iprally-connect", "landed": true },
-    { "id": "new-since-away", "landed": true }
+    { "id": "new-since-away", "landed": true },
+    { "id": "microsoft-protected", "landed": true }
   ],
   "fi": {
     "features": {
@@ -38,6 +39,14 @@
         "shows": "Erotin ja painike, joka vie lukemattomaan viestiin.",
         "needs": "Lukukohta säilyy vain tässä välilehdessä.",
         "caption": "Uutta alempana"
+      },
+      "microsoft-protected": {
+        "name": "Microsoft-yhteys suojattuun säilöön",
+        "desc": "Siirrä Microsoft-yhteys säilöön, johon agentit eivät pääse. Kirjautumistiedot ovat silloin erillisellä palvelintilillä eivätkä kotihakemistossasi, ja jokainen lähetys, poisto ja jako kysytään sinulta selaimessa.",
+        "where": "Asetukset › Integraatiot, Microsoft-yhteyksien alla.",
+        "shows": "Kunkin Microsoft-yhteyden kohdalla, onko se eristetty, ja painikkeen, joka siirtää sen uudella kirjautumisella.",
+        "needs": "Uusi kirjautuminen Microsoftiin. Siirretyn yhteyden kansiosynkronointi loppuu ja paikalliset liitetiedostotyökalut eivät ole käytössä.",
+        "caption": "Suojattu säilö"
       }
     },
     "picture": {
@@ -96,6 +105,14 @@
         "shows": "A divider and a button that takes you to the next unread message.",
         "needs": "Your reading position stays in this tab only.",
         "caption": "New below"
+      },
+      "microsoft-protected": {
+        "name": "Microsoft connection in protected storage",
+        "desc": "Move a Microsoft connection into storage your agents cannot reach. Its sign-in then lives in a separate server account, not in your home, and every send, deletion and share is asked of you in the browser.",
+        "where": "Settings › Integrations, below the Microsoft connections.",
+        "shows": "For each Microsoft connection, whether it is isolated, and a button that moves it with a fresh sign-in.",
+        "needs": "A fresh Microsoft sign-in. A moved connection's folder sync stops, and the local attachment file tools are not available.",
+        "caption": "Protected storage"
       }
     },
     "picture": {

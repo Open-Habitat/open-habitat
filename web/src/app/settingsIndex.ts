@@ -751,6 +751,21 @@ export const settingsSections = [
         ],
         desc: "Näet palatessasi, mistä uudet viestit alkavat. Jos olit vierittänyt ylemmäs, palaat samaan kohtaan.",
       },
+      {
+        id: "microsoft-protected",
+        label: "Microsoft-yhteys suojattuun säilöön",
+        kw: [
+          "microsoft",
+          "outlook",
+          "eristetty",
+          "isolated",
+          "suojattu",
+          "protected",
+          "säilö",
+          "storage",
+        ],
+        desc: "Siirrä Microsoft-yhteys säilöön, johon agentit eivät pääse.",
+      },
     ],
   },
   {

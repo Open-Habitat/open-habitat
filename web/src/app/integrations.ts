@@ -185,6 +185,9 @@ export type IntegrationList = {
   /** glab's GitLab host logins, read from its file alone. */
   gitlab?: GitLabConnections;
   skill: SkillState;
+  /** Microsoft connections, by name, whose entries reach the person's
+   * secrets companion; their state is the companion's. */
+  microsoft_held?: string[];
 };
 export type IntegrationChange = {
   schema_version: 1;
@@ -196,6 +199,8 @@ export type IntegrationChange = {
   failed?: { service: AppleService; failure: string }[];
   kept_directories?: string[];
   trashed_directories?: string[];
+  /** A hold: the removed connection now reaches the secrets companion. */
+  held?: true;
   skill: SkillState;
 };
 export type Folder = {
@@ -510,6 +515,25 @@ export async function removeAccount(
       ...(tenantID ? { tenant_id: tenantID } : {}),
       delete_directories: deleteDirectories,
     },
+  );
+  return readReply(response, validChange, 16 * 1024);
+}
+
+/** Cuts a Microsoft connection over to the secrets companion (hold), once
+ * the companion holds its fresh sign-in, or removes its held entries
+ * (unhold) after the companion disconnected it. */
+export async function holdMicrosoft(
+  csrf: string,
+  action: "hold" | "unhold",
+  address: string,
+  tenantID: string,
+): Promise<IntegrationChange> {
+  const response = await write(
+    "integrations.account",
+    "/api/v1/integrations/accounts",
+    "POST",
+    csrf,
+    { action, provider: "microsoft", address, tenant_id: tenantID },
   );
   return readReply(response, validChange, 16 * 1024);
 }

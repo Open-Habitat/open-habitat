@@ -236,9 +236,9 @@ func (c *Catalog) list(w http.ResponseWriter, r *http.Request) {
 	wg.Wait()
 	// A partial inventory cannot tell a current skill from a stale one, and
 	// reconcile does not rewrite it then either.
-	if c.entry(Microsoft) != nil {
+	if he, ok := c.entry(Microsoft).(HoldEntry); ok {
 		// Unreadable entries leave the list empty; the accounts above say so.
-		view.MicrosoftHeld, _ = microsoftHeldAccounts(c.env)
+		view.MicrosoftHeld, _ = he.HeldAccounts(c.env)
 	}
 	view.Skill = SkillFailed
 	if len(unread) == 0 {

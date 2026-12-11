@@ -22,6 +22,7 @@ import {
   RemoveDialog,
   severalOrganisations,
 } from "../components/Integrations";
+import { MicrosoftProtected } from "../components/MicrosoftProtected";
 import { liveText } from "../i18n";
 import { integrationsSettingsText } from "../text/integrationsSettings";
 import { useExperimentalFeature } from "./accountPreferences";
@@ -159,6 +160,7 @@ export function IntegrationsSettings({
   onNewWorkspace?: () => void;
 }) {
   const iprallyEnabled = useExperimentalFeature("iprally-connect");
+  const protectedEnabled = useExperimentalFeature("microsoft-protected");
   // An experimental provider stays out of sight, sign-in included, until
   // the person turns it on.
   const hidden = useCallback(
@@ -1016,6 +1018,18 @@ export function IntegrationsSettings({
           setRemoving({ account });
         }}
       />
+      {protectedEnabled && csrf && shows("microsoft") ? (
+        <MicrosoftProtected
+          key={csrf}
+          csrf={csrf}
+          accounts={list.accounts}
+          held={list.microsoft_held ?? []}
+          onChanged={() => {
+            writes.current++;
+            void load();
+          }}
+        />
+      ) : null}
       {flow ? (
         <ConnectDialog
           provider={organisationProvider(flow.provider, flow.tenant)}
