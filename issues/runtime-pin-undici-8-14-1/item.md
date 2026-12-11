@@ -3,7 +3,7 @@ created: 2026-12-11
 updated: 2026-12-11
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels:
 - runtime-pin
@@ -11,6 +11,9 @@ labels:
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:undici@8.14.1
+lane: runtime-pins
+lane_seq: 72
+preparation: pending
 ---
 
 # Runtime pin: undici 8.14.1 is available (pinned 8.12.4)
