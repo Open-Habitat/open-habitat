@@ -1,3 +1,57 @@
+# Kierros F3: Hiljaa kotona aivan uudella värillä (11.12.)
+
+## Lyhyesti Jarille
+
+*Hiljaa kotona* pysyy sellaisenaan (ei liikettä, asukas kotona, sinun vuorosi on merkin väri ja asukkaan koko, luettu on pieni asukas, odottaa muuta on korostusväri ja himmeä asukas). Sivulla ei ole keltaista, okraa, ruskeaa eikä meripihkaa, vertailukohta mukaan lukien: F2:n keltainen vertailu ja tuotannon nykytila on poistettu. Kaikki, mikä oli keltaista (sinun vuorosi, worker odottaa sinua, kulmakiekko ja Kysyy lupaa), saa suunnan värin. Väri on tehty tokenitasolla: suunta korvaa tuotannon `--ah-turn`-tokenin, sen viivan ja pehmeän täytön, joten kiekko, lupa ja palkin muut keltaiset paikat seuraavat sitä.
+
+Mitattu: sivun kaikkien elementtien lasketuista väreistä (väri, tausta, reuna, täyttö, viiva) ei löydy yhtään sävyä väliltä 18°–70° (oranssi–keltainen–ruskea) kummassakaan teemassa eikä yhdessäkään suunnassa.
+
+| # | Suunta | Väri (Päivä / Yö) | Kontrasti palkin taustaan | Mistä erottuu / heikkous |
+| --- | --- | --- | --- | --- |
+| 1 | Indigo | #5a49d1 / #a99dff | 5,6 : 1 / 8,2 : 1 | Kauimpana vihreästä ja sinivihreästä. Rauhallisin. Lähin naapuri on koodin violetti, jota palkissa ei ole. |
+| 2 | Korali | #d0405f / #ff8da6 | 4,0 : 1 / 8,8 : 1 | Ainoa lämmin, mutta punaisen puolella eikä oranssin. Lähellä virheen tiiltä (#a3412b), joka voi tulla viereen virheilmoituksissa. Vaalean teeman kontrasti on matalin kolmesta lämpimästä. |
+| 3 | Taivas | #1a78dc / #62b8ff | 3,9 : 1 / 9,0 : 1 | Heikoin: lähimpänä valmiin sinivihreää (#0f6f78), ero näkyy vierekkäin mutta ei yksinään. |
+| 4 | Magenta | #b3249e / #f58ae2 | 5,1 : 1 / 8,9 : 1 | Erottuu selvimmin kaikista muista palkin merkeistä ja on tuotteessa muuten vapaa. Äänekkäin. |
+
+Kulmakiekko: jokaisessa suunnassa se on sama väri kuin sinun vuorosi, ja ero merkkiin tulee muodosta (täysi kiekko ja kuvake merkin kulmassa), kuten Merkki-kierroksella. Vertailussa Kysyy lupaa (avain) ja Kysyy sinulta (kysymysmerkki) ovat kummatkin sarakkeina. Yksikään suunta ei tarvinnut kiekolle omaa sävyä.
+
+Suositus: **1 Indigo.** Se on rauhallisin, erottuu työn vihreästä ja valmiin sinivihreästä selvimmin kolmesta viileästä ja täyttää kontrastin hyvin molemmissa teemoissa. Jos haluat vielä äänekkäämmän, 4 Magenta erottuu eniten; Taivas ja Korali ovat huonommat (sinivihreän ja virheen viereisyys).
+
+Lähde: `design-system/prototypes/rounds/2026-12-11-tilamerkit-odotus-3/`.
+Rakennettu näkymä (ei versionhallinnassa):
+`design-system/prototypes/dist/2026-12-11-tilamerkit-odotus-3/offline.html`
+(`node design-system/prototypes/build-round.mjs rounds/2026-12-11-tilamerkit-odotus-3`;
+kopio `/var/tmp/agent-keep/proto-status-marks-odotus-3/offline.html`). Yksi
+tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä. Tarkistettu
+`check-round.mjs`:llä (68 kuvaa, ei konsolivirheitä). Kuvat:
+`/var/tmp/agent-keep/proto-status-marks-odotus-3/check/` sekä `cmp-*.png` ja
+`rails-*.png` (vertailu ja palkit vaaleana ja tummana).
+
+Sivulla ylimpänä Tokenit ja kontrasti (hex ja suhde palkin taustaan Päivä/Yö), sen alla *Vierekkäin*: neljä suuntaa, kullakin Työskentelee, Odottaa muuta, Uusi vastaus, Worker odottaa sinua, Kysyy lupaa, Kysyy sinulta, Luettu ja Valmis rivikoossa, kolminkertaisena ja kapean palkin renkaana. Sen alla jokaisen suunnan 12 tilan rivi ja valitsimen suunnalla leveä palkki työtilariveineen, kapea palkki ja puhelin. Päivä ja Yö vaihtuvat Teema-valitsimesta.
+
+## Mitä näkymä olettaa hostilta
+
+Ei mitään uutta, kuten kierroksilla F ja F2.
+
+## Kysymykset Jarille
+
+1. Indigo (1), Korali (2), Taivas (3) vai Magenta (4)? Suositus on 1.
+2. Kelpaako, että kiekko ja sinun vuorosi ovat samaa väriä ja ero on muodossa?
+3. Jos mikään ei tunnu oikealta: mihin suuntaan väriympyrällä (violetin ja magentan välissä, syaanin puolella) haetaan?
+
+## Ehdotus seuraavaksi
+
+Kun väri on valittu: tuotantoon vain yksi token (`--ah-turn` ja sen viiva ja pehmeä täyttö) Päivä-, Yö- ja Korkea kontrasti -teemoille; Korkea kontrasti -arvoa ei ole tässä kierroksessa, joten se mitataan valitulle sävylle erikseen. Sen jälkeen Hiljaa kotona toteutetaan merkin tilamalliin (preparation voidaan merkitä valmiiksi vasta valinnan jälkeen).
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Väri on `--ah-turn`-tokenin korvaus alueella, ei erillinen väri.** Vaihtoehto: kierroksen oma väri vain merkille ja kiekolle. Syy: näin pois menee myös palkin muu keltainen (merkki työtilarivillä, ilmoitukset) ja ehdotus on suoraan tuotannon token.
+- **Neljä suuntaa**, ei kolme: Magenta lisätty, koska se on tuotteessa muuten vapaa ja erottuu kaikista.
+- **Kiekko samaa väriä kuin sinun vuorosi** kaikissa suunnissa (ks. yllä).
+- **Kontrasti mitattu vain palkin taustaa vasten** (Päivä #eef2e8, Yö #0a0f0d), ei Korkea kontrasti -teemassa. Vähintään 3 : 1 täyttyy kaikilla; Taivas Päivässä (3,9) ja Korali Päivässä (4,0) ovat tiukimmat.
+- **Vertailu keltaiseen poistettu kokonaan**, ei edes pienenä värinäytteenä: keltaista ei ole sivulla.
+- **Sävyt on valittu käsin ja mitattu OKLab-etäisyydellä** vihreästä (#2c6e3f), sinivihreästä (#0f6f78) ja virheen tiilestä; ne eivät ole vielä design-system-tokeneita.
+
 # Kierros Aalto 3: Harjat ja korkeus kohtaavat Kehrän (11.12.)
 
 ## Lyhyesti Jarille

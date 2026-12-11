@@ -1,0 +1,61 @@
+// The round's words, Finnish only: the round is reviewed in Finnish.
+// Production words come through the production components. Every workspace,
+// conversation and process is synthetic.
+
+export const T = {
+  title: "Tilamerkit, kierros F3: Hiljaa kotona aivan uudella värillä",
+  intro:
+    "Hiljaa kotona pysyy sellaisenaan. Sivulla ei ole keltaista, okraa, ruskeaa eikä meripihkaa: kaikki, mikä oli keltaista (sinun vuorosi, worker odottaa sinua, merkin kulmakiekko ja kysyy lupaa -tila), saa suunnan värin. Neljä sävyä väriympyrän eri puolilta; jokaista verrataan merkkeihin, joista sen pitää erottua: työskentelee (vihreä), valmis (sinivihreä), odottaa muuta (korostusväri), luettu.",
+  names: ["1 Indigo", "2 Korali", "3 Taivas", "4 Magenta"],
+  lines: [
+    "Sinisen ja violetin välissä (#5a49d1 / yöllä #a99dff). Kauimpana vihreästä ja sinivihreästä; lähin naapuri on koodin violetti, jota palkissa ei ole.",
+    "Vaaleanpunainen korallinpuoleinen (#d0405f / #ff8da6): ainoa lämmin, mutta punaisen puolella, ei oranssin. Lähellä virheen tiiliä (#a3412b), jota palkissa ei näy, mutta jonka virheilmoitukset voisivat tuoda viereen.",
+    "Taivaansininen (#1a78dc / #62b8ff). Tuttu ja rauhallinen, mutta lähimpänä valmiin sinivihreää: ero näkyy vierekkäin, ei yksinään.",
+    "Magenta (#b3249e / #f58ae2). Erottuu kaikista muista palkin merkeistä selvimmin ja on tuotteessa muuten vapaa.",
+  ],
+  tokHead: "Tokenit ja kontrasti",
+  tokLine:
+    "Suunnan väri korvaa tuotannon sinun vuorosi -tokenin (--ah-turn, sen viiva ja pehmeä täyttö), joten kulmakiekko, luvan kysyminen, palkin merkki ja kaikki muu keltainen seuraavat sitä. Merkin on oltava vähintään 3:1 palkin taustaa vasten.",
+  cmpHead: "Vierekkäin: mistä sävyn pitää erottua",
+  cmpLine:
+    "Sama tilojen joukko neljällä värillä, rivikoossa, kolminkertaisena ja kapean palkin renkaana. Kysyy lupaa (avain) ja Kysyy sinulta (kysymysmerkki) näyttävät kulmakiekon samassa värissä kuin sinun vuorosi: kiekko eroaa merkistä muodoltaan ja sijainniltaan, ei väriltään.",
+  theme: "Teema",
+  themes: { light: "Päivä", dark: "Yö" },
+  motion: "Liike",
+  motions: { live: "kuten tuotannossa", still: "vähennetty" },
+  events: "Tapahtumat:",
+  ev: {
+    reply: "Haku vastaa",
+    read: "Luet haun vastauksen",
+    worker: "Ohjeiden worker pysähtyy",
+    replay: "Toista vuoron saapuminen",
+    reset: "Alusta",
+  },
+  rowSize: "rivi 20 px",
+  zoomSize: "kolminkertainen",
+  narrowSize: "kapea palkki 40 px",
+  cols: {
+    work: "Työskentelee",
+    work3: "Työskentelee, 3 workeria",
+    hold3: "Odottaa workereitaan (3)",
+    hold12: "Odottaa workereitaan (12)",
+    proc: "Odottaa taustatyötä",
+    wake: "Herätys ajastettu",
+    turn: "Uusi vastaus",
+    worker: "Worker odottaa sinua",
+    key: "Kysyy lupaa",
+    ask: "Kysyy sinulta",
+    read: "Luettu, ei vastattu",
+    read5: "Luettu, 5 workeria",
+    done: "Valmis",
+  },
+  colWide: "Leveä palkki",
+  colNarrow: "Kapea",
+  colPhone: "Puhelin, valikko auki",
+  workspaces: "Työtilat",
+  phoneTitle: "Kotisivu",
+  current: "Palkeissa nyt:",
+  notHere: "Ei tällä kierroksella.",
+  selected: (t: string) => `Valittu: ${t}`,
+  badgeSaid: (n: number) => `${n} odottaa sinua`,
+};
