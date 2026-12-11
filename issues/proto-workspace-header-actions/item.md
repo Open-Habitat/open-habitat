@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 type: improvement
 reporter: jari
 status: open
@@ -26,3 +26,7 @@ Maintainer 10.12.2026, looking at the workspace front page header on the current
 ### 2026-12-10T19:22:48Z · @jari
 
 (via conductor) Jari 10.12.2026, round 2 (model icons): go with the pictures of direction 2 Kuva (Anthropic its picture, OpenAI the star, Google the Gemini mark, etc.), but rework the system: the provider has its own icon; the model tier has its own icon level, e.g. from a triangle to polygons with more sides; and the thinking amount as a second level with line graphics, e.g. a thicker stroke or several thin concentric lines. Redo with this idea.
+
+### 2026-12-11T06:53:11Z · @jari
+
+(via conductor) Jari 11.12.2026, round 3 (model icons in layers): direction 1 Kehys is the best (tier polygon frames the provider picture, thinking as stroke weight). Together with round 1 Sarake this is ready to become the implementation spec.
