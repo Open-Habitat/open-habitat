@@ -411,16 +411,13 @@ export function HabitatMark({
     ask && (narrow || size >= SUB_DOT_MIN_SIZE) ? ask : undefined;
   // The resident steps back to make room for what turns round it.
   const dotR = nProcesses ? 1.75 : nWorkers ? 2 : 2.5;
-  const moves =
-    nWorkers > 0 ||
-    nProcesses > 0 ||
-    state === "working" ||
-    state === "awaited";
   const ref = useRef<SVGSVGElement>(null);
+  // Watched for its whole life, whatever its state: a state that moves can
+  // be entered while the mark is out of sight.
   useEffect(() => {
     const el = ref.current;
-    return moves && el ? observe(el) : undefined;
-  }, [moves]);
+    return el ? observe(el) : undefined;
+  }, []);
   const spindle = useMemo(
     () => (nProcesses ? arcDash(Math.min(8, nProcesses)) : undefined),
     [nProcesses],
