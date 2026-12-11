@@ -390,8 +390,11 @@ func (e *Egress) exited(child *ironChild) {
 	})
 }
 
-// stopLocked ends the serving generation and waits until it is reaped.
+// stopLocked ends the serving generation and waits until it is reaped. It
+// also fences a restart still waiting out a crash's backoff, so a stop is
+// never undone by a timer (a failed replacement must serve nothing).
 func (e *Egress) stopLocked() {
+	e.gen++
 	child := e.child
 	e.child = nil
 	if child != nil {

@@ -253,6 +253,32 @@ func TestEgressReplaceReapsTheOldGenerationFirst(t *testing.T) {
 	}
 }
 
+// A replacement that fails after the old iron was stopped serves nothing,
+// even when a crash restart was waiting out its backoff.
+func TestEgressFailedReplacementCancelsPendingRestart(t *testing.T) {
+	f := newEgressFixture(t)
+	if err := f.e.SetKey(keyA); err != nil {
+		t.Fatal(err)
+	}
+	pid, _ := strconv.Atoi(f.launches()[0][0])
+	if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "crash seen", func() bool { return f.e.Status() == EgressUnavailable })
+	// key.next cannot be written: a non-empty directory sits in its place.
+	blocker := filepath.Join(f.state, egressStoreDir, "key.next")
+	if err := os.MkdirAll(filepath.Join(blocker, "x"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if f.e.SetKey(keyB) == nil {
+		t.Fatal("replacement succeeded without its key file")
+	}
+	time.Sleep(3 * time.Second) // past the first restart's backoff
+	if l := f.launches(); len(l) != 1 || f.e.Status() != EgressUnavailable {
+		t.Fatal("a pending restart served the old key after a failed replacement", l, f.e.Status())
+	}
+}
+
 func TestEgressDisconnectForgetsKeyAndRoute(t *testing.T) {
 	f := newEgressFixture(t)
 	if err := f.e.SetKey(keyA); err != nil {

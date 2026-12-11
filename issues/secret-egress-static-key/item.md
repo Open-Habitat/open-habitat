@@ -2,7 +2,7 @@
 created: 2026-12-10
 updated: 2026-12-11
 type: task
-status: open
+status: in-progress
 priority: normal
 provenance: conductor
 source_ref: taskfleet:01m9gg3wr1k97hy8cwe1dm87zc/first-slice:secret-egress-static-key
