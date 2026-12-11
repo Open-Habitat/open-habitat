@@ -24,3 +24,7 @@ What this probably covers (to be confirmed by analysis of the current client):
 - reconnect that resumes the event stream from where it was, instead of failing or reloading, over long and repeated outages and high latency.
 
 A native app was raised as an alternative: the same web app wrapped in a native shell (Tauri, Capacitor, Electron). A wrapper does not by itself make the client work offline; the outbox and reconnect are the web client's work either way. A wrapper is worth its cost for things the browser cannot do, such as notifications (`native-app-notifications`), and can be decided separately.
+
+## Investigation
+
+Done; findings, recommendation, native-wrapper note and a proposed cut into issues are in [result.md](result.md). In short: stream resume and idempotent send already exist; the gaps are the outbox and the offline shell.
