@@ -73,6 +73,13 @@ type Options struct {
 	// publish the new binding and Fence the ledger before resuming, so an
 	// approved call checked against the old key cannot reach the old child.
 	Approve func(ctx context.Context, a Approval) error
+	// Starting, when set, runs before a child of b is started, and an error
+	// refuses the start; Reaped then runs once that child has been reaped,
+	// before anything waiting for the reap (a Pause, the next child)
+	// continues. A holder uses them to record, durably, that a native
+	// process may be rotating the connection's tokens.
+	Starting func(b Binding) error
+	Reaped   func(b Binding)
 	// started, when set, observes every child start (tests).
 	started func(Binding)
 }
@@ -594,7 +601,20 @@ func (s *Server) startChild(b Binding) {
 	// they are not kept.
 	cmd.Stderr = io.Discard
 	ch := &child{binding: b, account: b.Account, cmd: cmd, in: make(chan []byte, 256), quit: make(chan struct{}), inflight: map[int64]*call{}, tokens: map[string]*call{}, lastUse: time.Now(), exited: make(chan struct{}), reaped: make(chan struct{})}
-	if err1 != nil || err2 != nil || cmd.Start() != nil {
+	if err1 != nil || err2 != nil {
+		s.log.Warn("microsoft_mcp", "outcome", "start_failed")
+		s.failKey(b.Key, errStart)
+		return
+	}
+	if s.opt.Starting != nil && s.opt.Starting(b) != nil {
+		s.log.Warn("microsoft_mcp", "outcome", "start_failed", "reason", "refused")
+		s.failKey(b.Key, errStart)
+		return
+	}
+	if cmd.Start() != nil {
+		if s.opt.Reaped != nil {
+			s.opt.Reaped(b)
+		}
 		s.log.Warn("microsoft_mcp", "outcome", "start_failed")
 		s.failKey(b.Key, errStart)
 		return
@@ -827,6 +847,9 @@ func (s *Server) read(ch *child, out io.Reader) {
 	go func() {
 		_ = ch.cmd.Wait()
 		_ = syscall.Kill(-ch.cmd.Process.Pid, syscall.SIGKILL)
+		if s.opt.Reaped != nil {
+			s.opt.Reaped(ch.binding)
+		}
 		close(ch.reaped)
 		s.signal()
 	}()

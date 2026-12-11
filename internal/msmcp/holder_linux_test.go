@@ -8,10 +8,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -219,22 +222,230 @@ func TestHolderRefusesGuardedCallTooLargeToShow(t *testing.T) {
 	}
 }
 
-// A holder's child runs under the holder's own account, so a tool that
-// reads or writes a host path is neither listed nor run there, while the
-// person's own daemon still offers it.
-func TestHolderRefusesHostPathTools(t *testing.T) {
+// A holder's child runs under the holder's own account, so a host path
+// never reaches it: download-bytes-to-file is listed as a byte transfer
+// (with outputPath, for the relay) and runs as the native download-bytes
+// with the Graph target alone; a call that still carries a path, or any
+// other argument, is refused before the native server sees it.
+func TestHolderRunsTransfersWithoutAHostPath(t *testing.T) {
 	h := startHolder(t)
 	files := h.dialHello(Hello{Provider: "microsoft", Account: "a@example.test", Area: "files"})
 	files.request(1, "tools/list", map[string]any{})
-	names := toolNames(t, files.next(10*time.Second))
-	if slices.Contains(names, "download-bytes-to-file") || !slices.Contains(names, "list-folder-files") {
+	list := files.next(10 * time.Second)
+	names := toolNames(t, list)
+	if !slices.Contains(names, TransferTool) || !slices.Contains(names, "download-bytes") || slices.Contains(names, "upload-attachment-from-file") {
 		t.Fatalf("holder listing: %v", names)
 	}
-	if m := files.call(2, "download-bytes-to-file", map[string]any{"tag": "path"}); m["error"] == nil {
-		t.Fatalf("host path tool ran: %s", m["result"])
+	var tools struct {
+		Tools []struct {
+			Name   string `json:"name"`
+			Schema struct {
+				Properties map[string]json.RawMessage `json:"properties"`
+				Required   []string                   `json:"required"`
+			} `json:"inputSchema"`
+		} `json:"tools"`
 	}
-	if strings.Contains(strings.Join(h.lines("calls"), "\n"), "download-bytes-to-file") {
-		t.Fatal("host path tool reached the native server")
+	json.Unmarshal(list["result"], &tools)
+	for _, tool := range tools.Tools {
+		if tool.Name != TransferTool {
+			continue
+		}
+		props := slices.Sorted(maps.Keys(tool.Schema.Properties))
+		if !slices.Equal(props, []string{"accept", "outputPath", "target"}) || !slices.Equal(tool.Schema.Required, []string{"target", "outputPath"}) {
+			t.Fatalf("transfer schema: %v %v", props, tool.Schema.Required)
+		}
+	}
+	for i, args := range []map[string]any{
+		{"target": "/me/photo/$value", "outputPath": "/var/lib/oh-secrets/x/microsoft/.token-cache.json"},
+		{"target": "/me/photo/$value", "fileName": "x"},
+		{"target": "/me/photo/$value", "tag": "path"},
+		{"outputPath": "/tmp/x"},
+	} {
+		if m := files.call(10+i, TransferTool, args); errMessage(m) != errTransferArgs.Message {
+			t.Fatalf("transfer %v: %s %s", args, m["error"], m["result"])
+		}
+	}
+	if m := files.call(20, TransferTool, map[string]any{"target": "/drives/d/items/i/content", "accept": "application/pdf"}); m["result"] == nil {
+		t.Fatalf("transfer refused: %s", m["error"])
+	}
+	params := strings.Join(h.lines("params"), "\n")
+	if strings.Contains(params, "outputPath") || strings.Contains(params, "oh-secrets") || strings.Contains(params, TransferTool) {
+		t.Fatalf("a host path or the host-path tool reached the native server: %s", params)
+	}
+	if !strings.Contains(params, `{"arguments":{"accept":"application/pdf","target":"/drives/d/items/i/content"},"name":"download-bytes"}`) {
+		t.Fatalf("native call: %s", params)
+	}
+	// Mail has no download-bytes of its own: only the transfer reaches it.
+	mail := h.dialHello(Hello{Provider: "microsoft", Account: "a@example.test", Area: "mail"})
+	mail.request(1, "tools/list", map[string]any{})
+	if names := toolNames(t, mail.next(10*time.Second)); !slices.Contains(names, TransferTool) || slices.Contains(names, "download-bytes") {
+		t.Fatalf("mail listing: %v", names)
+	}
+	if m := mail.call(2, "download-bytes", map[string]any{"target": "/x"}); errMessage(m) != errUnknownTool.Message {
+		t.Fatalf("mail ran download-bytes: %s", m["result"])
+	}
+}
+
+// The held relay writes a transfer's bytes as the person, to the path it
+// kept, and answers like the native tool; it never replaces a file, and a
+// native error or a withdrawn call writes nothing.
+func TestHeldRelayWritesTransfers(t *testing.T) {
+	h := startHolder(t)
+	conn, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: h.sock, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hello, _ := json.Marshal(Hello{Version: helloVersion, Provider: "microsoft", Account: "a@example.test", Area: "mail", Conversation: "c1"})
+	conn.Write(append(hello, '\n'))
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	go pipeHeld(conn, inR, outW)
+	t.Cleanup(func() { inW.Close(); conn.Close() })
+	got := make(chan map[string]json.RawMessage, 16)
+	go func() {
+		r := bufio.NewReader(outR)
+		for {
+			line, err := readLine(r, maxRelayLine)
+			if err != nil {
+				close(got)
+				return
+			}
+			var m map[string]json.RawMessage
+			json.Unmarshal(line, &m)
+			got <- m
+		}
+	}()
+	call := func(id int, args map[string]any) map[string]json.RawMessage {
+		t.Helper()
+		b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": map[string]any{"name": TransferTool, "arguments": args}})
+		inW.Write(append(b, '\n'))
+		select {
+		case m := <-got:
+			return m
+		case <-time.After(90 * time.Second):
+			t.Fatal("no answer")
+		}
+		return nil
+	}
+	dir := t.TempDir()
+	out := filepath.Join(dir, "a.pdf")
+	m := call(1, map[string]any{"target": "/me/messages/m/attachments/a/$value", "outputPath": out})
+	var receipt struct {
+		Path    string `json:"path"`
+		Type    string `json:"contentType"`
+		Written int    `json:"bytesWritten"`
+	}
+	if json.Unmarshal([]byte(text(t, m)), &receipt) != nil || receipt.Path != out || receipt.Type != "application/pdf" || receipt.Written != len("/me/messages/m/attachments/a/$value") {
+		t.Fatalf("receipt: %s", m["result"])
+	}
+	if b, err := os.ReadFile(out); err != nil || string(b) != "/me/messages/m/attachments/a/$value" {
+		t.Fatalf("written: %q %v", b, err)
+	}
+	if st, _ := os.Stat(out); st.Mode().Perm() != 0600 {
+		t.Fatalf("mode %v", st.Mode())
+	}
+	// An existing file is refused before anything is asked.
+	before := len(h.lines("calls"))
+	if m := call(2, map[string]any{"target": "/other", "outputPath": out}); !strings.Contains(text(t, m), "already exists") {
+		t.Fatalf("replaced: %s", m["result"])
+	}
+	if b, _ := os.ReadFile(out); string(b) != "/me/messages/m/attachments/a/$value" || len(h.lines("calls")) != before {
+		t.Fatal("an existing file was replaced or the call was sent")
+	}
+	// A link where the file would go is not followed.
+	link := filepath.Join(dir, "link")
+	os.Symlink(filepath.Join(dir, "elsewhere"), link)
+	if m := call(3, map[string]any{"target": "/x", "outputPath": link}); !strings.Contains(text(t, m), "already exists") {
+		t.Fatalf("link: %s", m["result"])
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "elsewhere")); err == nil {
+		t.Fatal("followed a link")
+	}
+	for i, args := range []map[string]any{
+		{"target": "/x", "outputPath": "relative.pdf"},
+		{"target": "/x"},
+	} {
+		if m := call(4+i, args); !strings.Contains(text(t, m), "outputPath") {
+			t.Fatalf("%v: %s", args, m["result"])
+		}
+	}
+	if m := call(6, map[string]any{"target": "/x", "outputPath": filepath.Join(dir, "no", "such.pdf")}); !strings.Contains(text(t, m), "parent directory") {
+		t.Fatalf("missing parent: %s", m["result"])
+	}
+	// The native error passes as it is and writes nothing.
+	missing := filepath.Join(dir, "missing.pdf")
+	if m := call(7, map[string]any{"target": "/missing", "outputPath": missing}); !strings.Contains(text(t, m), "not found") {
+		t.Fatalf("native error: %s", m["result"])
+	}
+	if _, err := os.Lstat(missing); err == nil {
+		t.Fatal("a failed fetch wrote a file")
+	}
+	// Past the bound, nothing is written.
+	big := filepath.Join(dir, "big.bin")
+	if m := call(8, map[string]any{"target": "/size/" + strconv.Itoa(MaxTransfer+1), "outputPath": big}); !strings.Contains(text(t, m), "larger than") {
+		t.Fatalf("over the bound: %s", m["result"])
+	}
+	if _, err := os.Lstat(big); err == nil {
+		t.Fatal("an over-bound transfer wrote a file")
+	}
+	// Other calls pass unchanged.
+	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": map[string]any{"name": "list-mail-folders", "arguments": map[string]any{"tag": "t"}}})
+	inW.Write(append(b, '\n'))
+	if m := <-got; text(t, m) != "a@example.test:list-mail-folders:t" {
+		t.Fatalf("plain call: %s", m["result"])
+	}
+}
+
+// The relay reads the holder's answer strictly: damaged or mislabelled
+// content, a length that does not match, or a withdrawn call writes
+// nothing.
+func TestHeldRelayRefusesDamagedTransfers(t *testing.T) {
+	dir := t.TempDir()
+	var out bytes.Buffer
+	p := &heldPipe{out: &out, paths: map[string]string{}, gone: map[string]bool{}}
+	answer := func(body string) string {
+		t.Helper()
+		out.Reset()
+		path := filepath.Join(dir, "f")
+		os.Remove(path)
+		req, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": TransferTool, "arguments": map[string]any{"target": "/x", "outputPath": path}}})
+		if fwd, ok := p.upstream(req); !ok || strings.Contains(string(fwd), "outputPath") {
+			t.Fatalf("forwarded %s", fwd)
+		}
+		text, _ := json.Marshal(body)
+		line := []byte(`{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":` + string(text) + `}]}}`)
+		if back, ok := p.downstream(line); ok {
+			out.Write(back)
+		}
+		if _, err := os.Lstat(path); err == nil {
+			return "written"
+		}
+		return out.String()
+	}
+	for _, body := range []string{
+		`{"encoding":"base64","contentBytes":"!!!"}`,
+		`{"encoding":"utf8","contentBytes":"aGk="}`,
+		`{"encoding":"base64","contentLength":5,"contentBytes":"aGk="}`,
+		`not json`,
+	} {
+		if got := answer(body); got == "written" || !strings.Contains(got, "isError") {
+			t.Fatalf("%s: %s", body, got)
+		}
+	}
+	if got := answer(`{"encoding":"base64","contentLength":2,"contentBytes":"aGk="}`); got != "written" {
+		t.Fatalf("valid content: %s", got)
+	}
+	// Withdrawn before the answer: nothing is written or answered.
+	out.Reset()
+	path := filepath.Join(dir, "w")
+	req, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": "w", "method": "tools/call", "params": map[string]any{"name": TransferTool, "arguments": map[string]any{"target": "/x", "outputPath": path}}})
+	p.upstream(req)
+	p.upstream([]byte(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"w"}}`))
+	if back, ok := p.downstream([]byte(`{"jsonrpc":"2.0","id":"w","result":{"content":[{"type":"text","text":"{\"encoding\":\"base64\",\"contentBytes\":\"aGk=\"}"}]}}`)); ok || back != nil || out.Len() != 0 {
+		t.Fatalf("withdrawn answered: %s %s", back, out.String())
+	}
+	if _, err := os.Lstat(path); err == nil {
+		t.Fatal("a withdrawn transfer wrote a file")
 	}
 }
 

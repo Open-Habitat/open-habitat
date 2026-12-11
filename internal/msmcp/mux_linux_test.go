@@ -4,7 +4,9 @@ package msmcp
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -49,7 +51,7 @@ func appendLine(path, line string) {
 	}
 }
 
-var fakeTools = []string{"list-folder-files", "download-bytes-to-file", "search-query", "delete-mail-folder", "send-mail", "list-mail-folders", "send-chat-message", "login", "list-accounts"}
+var fakeTools = []string{"list-folder-files", "download-bytes-to-file", "download-bytes", "search-query", "delete-mail-folder", "send-mail", "list-mail-folders", "send-chat-message", "login", "list-accounts"}
 
 func fakeServer(dir string) {
 	account := os.Getenv("FAKE_ACCOUNT")
@@ -86,7 +88,12 @@ func fakeServer(dir string) {
 		case "tools/list":
 			var tools []any
 			for _, t := range fakeTools {
-				tools = append(tools, map[string]any{"name": t, "inputSchema": map[string]any{"type": "object"}})
+				schema := map[string]any{"type": "object"}
+				if t == "download-bytes" {
+					schema["properties"] = map[string]any{"target": map[string]any{"type": "string", "description": "Graph path"}, "fileName": map[string]any{"type": "string"}, "accept": map[string]any{"type": "string"}}
+					schema["required"] = []string{"target"}
+				}
+				tools = append(tools, map[string]any{"name": t, "inputSchema": schema})
 			}
 			write(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": map[string]any{"tools": tools}})
 		case "notifications/cancelled":
@@ -110,6 +117,9 @@ func fakeServer(dir string) {
 					Hang  bool   `json:"hang"`
 					Huge  int    `json:"huge"`
 					Tag   string `json:"tag"`
+					// Target is a download's Graph path; its bytes
+					// are the path itself, or N bytes for /size/N.
+					Target string `json:"target"`
 				} `json:"arguments"`
 				Meta struct {
 					Token json.RawMessage `json:"progressToken"`
@@ -127,6 +137,19 @@ func fakeServer(dir string) {
 				signal.Ignore(syscall.SIGPIPE)
 				write(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": map[string]any{"content": []any{map[string]any{"type": "text", "text": strings.Repeat("x", p.Arguments.Huge)}}}})
 				time.Sleep(time.Hour)
+			}
+			if p.Name == "download-bytes" {
+				data := []byte(p.Arguments.Target)
+				if n, err := strconv.Atoi(strings.TrimPrefix(p.Arguments.Target, "/size/")); err == nil {
+					data = bytes.Repeat([]byte{'b'}, n)
+				}
+				if p.Arguments.Target == "/missing" {
+					write(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": map[string]any{"content": []any{map[string]any{"type": "text", "text": `{"error":"not found"}`}}, "isError": true}})
+					continue
+				}
+				body, _ := json.Marshal(map[string]any{"message": "ok", "contentType": "application/pdf", "encoding": "base64", "contentLength": len(data), "contentBytes": base64.StdEncoding.EncodeToString(data)})
+				write(map[string]any{"jsonrpc": "2.0", "id": msg.ID, "result": map[string]any{"content": []any{map[string]any{"type": "text", "text": string(body)}}}})
+				continue
 			}
 			done := make(chan struct{})
 			cmu.Lock()
@@ -383,7 +406,7 @@ func TestOneChildFilteredAreas(t *testing.T) {
 		}
 	}
 	wg.Wait()
-	want := map[string][]string{"files": {"list-folder-files", "search-query", "download-bytes-to-file"}, "mail": {"send-mail", "list-mail-folders", "download-bytes-to-file"}, "admin": {"delete-mail-folder", "list-mail-folders"}, "teams": {"search-query", "send-chat-message", "download-bytes-to-file"}, "calendar": nil, "contacts": nil}
+	want := map[string][]string{"files": {"list-folder-files", "search-query", "download-bytes-to-file", "download-bytes"}, "mail": {"send-mail", "list-mail-folders", "download-bytes-to-file"}, "admin": {"delete-mail-folder", "list-mail-folders"}, "teams": {"search-query", "send-chat-message", "download-bytes-to-file"}, "calendar": nil, "contacts": nil}
 	for area, names := range want {
 		slices.Sort(names)
 		if !slices.Equal(listings[area], names) {
@@ -1018,5 +1041,53 @@ func TestGoneClientIsNotAdmitted(t *testing.T) {
 	}
 	if len(gone.outstanding) != 0 {
 		t.Fatal("refused request kept its slot")
+	}
+}
+
+// Starting runs before a child starts and can refuse it, and Reaped runs
+// after the child is reaped and before a Pause returns.
+func TestStartingAndReapedBracketTheChild(t *testing.T) {
+	var mu sync.Mutex
+	var events []string
+	refuse := false
+	opt := Options{
+		Starting: func(b Binding) error {
+			mu.Lock()
+			defer mu.Unlock()
+			events = append(events, "starting "+b.Account)
+			if refuse {
+				return errors.New("refused")
+			}
+			return nil
+		},
+		Reaped: func(b Binding) {
+			mu.Lock()
+			defer mu.Unlock()
+			events = append(events, "reaped "+b.Account)
+		},
+	}
+	h := startHarness(t, opt)
+	c := h.dial("a@example.test", "files")
+	if m := c.call(1, "list-folder-files", map[string]any{"tag": "x"}); m["result"] == nil {
+		t.Fatalf("call: %s", m["error"])
+	}
+	resume, err := h.srv.Pause(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	got := slices.Clone(events)
+	refuse = true
+	mu.Unlock()
+	resume()
+	if !slices.Equal(got, []string{"starting a@example.test", "reaped a@example.test"}) {
+		t.Fatalf("events %v", got)
+	}
+	starts := len(h.lines("starts"))
+	if m := c.call(2, "list-folder-files", map[string]any{"tag": "y"}); m["error"] == nil {
+		t.Fatalf("a refused start ran: %s", m["result"])
+	}
+	if len(h.lines("starts")) != starts {
+		t.Fatal("a refused start reached the native server")
 	}
 }

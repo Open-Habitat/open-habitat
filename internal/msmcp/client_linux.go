@@ -23,6 +23,9 @@ type client struct {
 	// asked is a relay started by a Pi that asks the person before each
 	// Guarded call (Options.Asks); only such a client's Guarded calls run.
 	asked bool
+	// transfer is a holder's client whose area has TransferTool: it is
+	// offered as a byte transfer, run as the native download-bytes.
+	transfer bool
 
 	out    chan []byte
 	mu     sync.Mutex
@@ -63,14 +66,16 @@ func (s *Server) serveConn(conn *net.UnixConn) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	area := AreaTools(h.Area)
+	transfer := false
 	if s.opt.Approve != nil {
 		// A holder's child runs under the holder's account, where a host
 		// path names the holder's own files, its token cache included.
+		transfer = area[TransferTool]
 		for _, t := range HostPathTools {
 			delete(area, t)
 		}
 	}
-	cl := &client{s: s, conn: conn, hello: h, area: area, ctx: ctx, asked: asked, out: make(chan []byte, 256), outstanding: map[string]bool{}, withdrawn: map[string]bool{}, approving: map[string]context.CancelFunc{}}
+	cl := &client{s: s, conn: conn, hello: h, area: area, ctx: ctx, asked: asked, transfer: transfer, out: make(chan []byte, 256), outstanding: map[string]bool{}, withdrawn: map[string]bool{}, approving: map[string]context.CancelFunc{}}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -294,7 +299,22 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 		// the filter judge one tool while the server runs another.
 		var p map[string]json.RawMessage
 		var name string
-		if json.Unmarshal(params, &p) != nil || p == nil || json.Unmarshal(p["name"], &name) != nil || !c.area[name] || !m.offers(name) {
+		if json.Unmarshal(params, &p) != nil || p == nil || json.Unmarshal(p["name"], &name) != nil {
+			c.errorReply(id, errUnknownTool)
+			return
+		}
+		allowed := c.area[name]
+		if c.transfer && name == TransferTool {
+			// The relay wrote nothing yet and sent no path: the holder
+			// fetches the bytes, the relay writes them as the person.
+			args, ok := transferArgs(p["arguments"])
+			if !ok {
+				c.errorReply(id, errTransferArgs)
+				return
+			}
+			p["arguments"], name, allowed = args, transferNative, true
+		}
+		if !allowed || !m.offers(name) {
 			c.errorReply(id, errUnknownTool)
 			return
 		}
@@ -375,6 +395,11 @@ func (c *client) filter(m *meta) []json.RawMessage {
 	for i, name := range m.names {
 		if c.area[name] {
 			out = append(out, m.tools[i])
+		}
+		if c.transfer && name == transferNative {
+			if t, ok := transferListing(m.tools[i]); ok {
+				out = append(out, t)
+			}
 		}
 	}
 	return out

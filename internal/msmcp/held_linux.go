@@ -152,7 +152,8 @@ func dialHeldOnce(ep HeldEndpoint) (*net.UnixConn, error) {
 }
 
 // RelayHeld copies a held entry's stdio to the companion until either side
-// ends, as Relay does for the daemon's endpoint.
+// ends, as Relay does for the daemon's endpoint, and carries file fetches
+// out as bounded byte transfers (pipeHeld).
 func RelayHeld(h Hello, stdin io.Reader, stdout io.Writer) error {
 	if AreaTools(h.Area) == nil {
 		return errUnknownArea
@@ -161,5 +162,5 @@ func RelayHeld(h Hello, stdin io.Reader, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return pipe(conn, stdin, stdout)
+	return pipeHeld(conn, stdin, stdout)
 }
