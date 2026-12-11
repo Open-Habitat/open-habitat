@@ -1668,14 +1668,20 @@ key in both places until the move is run again. A key given to the agent CLI
 agent already holds it; the next save or move takes it behind iron.
 
 **When a conversation cannot reach a key.** The turn ends with one message
-that says what to do, without retries:
+that says what to do, and is not retried, since waiting does not fix it:
 
-- iron is not running (the files in `/run/open-habitat-iron` are absent): "the
-  installation's key proxy is not running"; start it with
-  `systemctl start open-habitat-iron.service`.
+- iron is not running (the files in `/run/open-habitat-iron` are absent): the
+  turn first waits up to 15 seconds, which covers the gateway restarting iron,
+  then fails. A browser conversation shows that the server's key proxy is not
+  running and asks the person to have the administrator start it; a terminal
+  `pi` shows the same in words that name `systemctl start
+  open-habitat-iron.service`.
 - the provider refuses the key (the route is gone, the key was removed or the
-  provider revoked it): "save it again in Settings > AI". With every provider
-  failing this way, check the service.
+  provider revoked it): the conversation offers to save the key again in
+  Settings > AI. With every provider failing this way, check the service.
+
+The daemon's title and icon helpers send the same requests, but report only
+that no model answered, as they do for any failure.
 
 As with the search key, where iron has run but does not answer, saving a key
 and giving the site key are refused, and a person who signs in for the first

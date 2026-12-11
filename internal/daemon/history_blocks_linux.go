@@ -262,6 +262,9 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		if out.StopReason == "error" && m.Provider == "claude-bridge" && bridgeTranscriptFailure(m.ErrorMessage) {
 			out.TurnFailure = "provider_transcript_damaged"
 		}
+		if out.StopReason == "error" && strings.Contains(m.ErrorMessage, "key_proxy_down:") {
+			out.TurnFailure = "key_proxy_down"
+		}
 		if len(m.Model) <= 200 {
 			out.Model = m.Model
 		}

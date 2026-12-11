@@ -498,7 +498,7 @@ func (p *person) provider(t *testing.T, rt, runDir string, worker bool, provider
 	} else {
 		cmd = exec.Command(filepath.Join(rt, "bin", "node"), append([]string{filepath.Join(rt, "node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js"), "--extension", filepath.Join(rt, "model-keys", "extension.mjs")}, args...)...)
 	}
-	cmd.Env = []string{"HOME=" + p.home, "PATH=/usr/bin:/bin", "PI_OFFLINE=1", "OH_IRON_RUN_DIR=" + runDir}
+	cmd.Env = []string{"HOME=" + p.home, "PATH=/usr/bin:/bin", "PI_OFFLINE=1", "OH_IRON_RUN_DIR=" + runDir, "OH_IRON_WAIT_MS=" + os.Getenv("OH_IRON_WAIT_MS")}
 	cmd.Dir = filepath.Join(p.home, "src", "work")
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
@@ -620,11 +620,27 @@ func TestModelKeysBehindIronUnderSystemd(t *testing.T) {
 	}
 
 	// Iron not running: Pi's turn names the service to start, and nothing is
-	// sent anywhere.
+	// sent anywhere. The wait for iron to come back is made short here.
+	t.Setenv("OH_IRON_WAIT_MS", "1500")
 	out = alice.provider(t, rt, t.TempDir(), false, "anthropic", models["anthropic"])
-	if strings.Contains(out, modelReply) || !strings.Contains(out, "systemctl start open-habitat-iron.service") || len(n.take()) != 0 {
+	if strings.Contains(out, modelReply) || !strings.Contains(out, "key_proxy_down") || !strings.Contains(out, "systemctl start open-habitat-iron.service") || len(n.take()) != 0 {
 		t.Fatalf("a turn without iron did not say what to do:\n%s", out)
 	}
+	// Iron that comes back within the wait (the gateway restarting it) is
+	// not a failure: the turn waits for its files and goes through.
+	gap := t.TempDir()
+	go func() {
+		time.Sleep(700 * time.Millisecond)
+		for _, name := range []string{"ca.crt", "proxy"} {
+			if b, err := os.ReadFile(filepath.Join(run, name)); err == nil {
+				os.WriteFile(filepath.Join(gap, name), b, 0644)
+			}
+		}
+	}()
+	if out = alice.provider(t, rt, gap, false, "anthropic", models["anthropic"]); !strings.Contains(out, modelReply) {
+		t.Fatalf("a turn did not wait for iron to come back:\n%s", out)
+	}
+	n.take()
 
 	// Removing a key ends its route.
 	must(t, store.RemoveOwn(ctx, aliceID, anthropic))

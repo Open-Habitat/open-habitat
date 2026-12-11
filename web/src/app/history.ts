@@ -109,7 +109,7 @@ export interface HistoryEntry {
   /** On a failed reply: the AI provider that refused the sign-in. */
   refused_by?: AIProvider;
   /** On a failed reply: why, when the host could name it. */
-  turn_failure?: "provider_transcript_damaged";
+  turn_failure?: "provider_transcript_damaged" | "key_proxy_down";
   model?: string;
   /** Context size Pi recorded with this assistant reply. */
   context_tokens?: number;

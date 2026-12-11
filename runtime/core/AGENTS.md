@@ -68,10 +68,13 @@ own host (the list in `ironproxy.Services`, which a test keeps equal) that
 carries a token is sent through iron's tunnel, and nothing else is. It is
 loaded as an extension by the `pi` launcher and the daemon's Pi children, and
 preloaded (`--import`) into the daemon's own Node helpers that call a model.
-With no iron to send through it answers 424 and when the provider still refuses
-the key it answers 401, each as an error body in the providers' own shape with
-words that name the fix, and with a type and status that Pi does not retry: a
-retry waits for nothing. Keep it in step with the search loader's copy of the
+With no iron to send through (after waiting a few seconds for a restarting one)
+it answers 424 and when the provider still refuses the key it answers 401 (for
+Google 400 `API_KEY_INVALID`), each as an error body in the providers' own
+shape with words that name the fix, and with a type and status that Pi does not
+retry: a retry waits for nothing. The 424 text starts with `key_proxy_down:`,
+which is how the daemon names that failure to the browser (`turn_failure`);
+Pi's own error text is never shown to the person otherwise. Keep it in step with the search loader's copy of the
 iron address and CA reading.
 
 The web-search source and device tests live in the public

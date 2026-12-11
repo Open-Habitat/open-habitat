@@ -26,8 +26,13 @@ const directory = process.env.OH_IRON_RUN_DIR || '/run/open-habitat-iron';
 const hosts = new Set(['api.anthropic.com', 'api.openai.com', 'api.deepseek.com', 'generativelanguage.googleapis.com']);
 const proxyToken = /ohp_[A-Za-z0-9_-]{16,64}/;
 const idleTimeoutMs = 300_000;
+// The proxy stops and starts with the gateway. A request that meets that gap
+// waits for it briefly; a proxy that stays down is the person's message.
+const waitForIronMs = Number(process.env.OH_IRON_WAIT_MS) || 15_000;
 
-const down = 'The AI key of this account is kept by the installation\'s key proxy, and the proxy is not running. Ask the operator to start it (systemctl start open-habitat-iron.service), then send the message again.';
+// The marker lets the daemon name this failure in the conversation (turn_failure
+// key_proxy_down); the text is what a terminal Pi shows.
+const down = 'key_proxy_down: The AI key of this account is kept by the installation\'s key proxy, and the proxy is not running. Ask the operator to start it (systemctl start open-habitat-iron.service), then send the message again.';
 const refused = 'The AI provider did not accept this account\'s key. The key is kept by the installation\'s key proxy: save it again in Settings > AI. If every provider says this, ask the operator whether the key proxy (open-habitat-iron.service) is running.';
 
 let agent;
@@ -47,6 +52,14 @@ function iron() {
 		agentFor = address + ca;
 	}
 	return agent;
+}
+
+async function ironSoon(signal) {
+	for (const end = Date.now() + waitForIronMs; ; ) {
+		const dispatcher = iron();
+		if (dispatcher || Date.now() >= end || signal?.aborted) return dispatcher;
+		await new Promise(resolve => setTimeout(resolve, 500));
+	}
 }
 
 // An error the providers' clients show as the provider's own: both the OpenAI
@@ -70,9 +83,9 @@ function route(previous) {
 		let carries = false;
 		for (const [, value] of new Headers(init?.headers ?? fromRequest?.headers)) carries = carries || proxyToken.test(value);
 		if (!carries) return previous(input, init);
-		const dispatcher = iron();
-		if (!dispatcher) return failure(424, 'invalid_request_error', down);
 		if (fromRequest) request = { method: fromRequest.method, headers: fromRequest.headers, body: fromRequest.body, duplex: 'half', signal: fromRequest.signal, ...init };
+		const dispatcher = await ironSoon(request?.signal);
+		if (!dispatcher) return failure(424, 'invalid_request_error', down);
 		let response;
 		try {
 			response = await proxiedFetch(url, { ...request, dispatcher });
@@ -80,7 +93,8 @@ function route(previous) {
 			if (request?.signal?.aborted) throw error;
 			return failure(424, 'invalid_request_error', down);
 		}
-		if (response.status === 401) {
+		// Google answers an unknown key with 400 and this reason, not 401.
+		if (response.status === 401 || response.status === 400 && url.hostname === 'generativelanguage.googleapis.com' && (await response.clone().text().catch(() => '')).includes('API_KEY_INVALID')) {
 			response.body?.cancel().catch(() => {});
 			return failure(401, 'authentication_error', refused);
 		}

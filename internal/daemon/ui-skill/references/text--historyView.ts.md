@@ -12,6 +12,8 @@ const fi = {
   turnFailures: {
     provider_transcript_damaged:
       "Claude-yhteyden oma kopio keskustelusta oli vioittunut, esimerkiksi koska levy täyttyi kesken kirjoituksen. Viestiäsi ei käsitelty. Lähetä se uudelleen: kopio rakennetaan keskusteluhistoriasta, joka on tallessa.",
+    key_proxy_down:
+      "Tilin tekoälyavain on palvelimen avainpalvelussa, eikä se ole käynnissä. Viestiäsi ei käsitelty. Pyydä palvelimen ylläpitäjää käynnistämään se (open-habitat-iron.service) ja lähetä viesti uudelleen.",
   },
   loading: "Ladataan…",
   loadMoreBlock: "Lataa lisää lohkoa",
@@ -98,6 +100,8 @@ export const historyViewText = catalog(fi, {
   turnFailures: {
     provider_transcript_damaged:
       "The Claude connection's own copy of the conversation was damaged, for example because the disk filled up during a write. Your message was not handled. Send it again: the copy is rebuilt from the conversation history, which is intact.",
+    key_proxy_down:
+      "This account's AI key is kept by the server's key proxy, and the proxy is not running. Your message was not handled. Ask the server's administrator to start it (open-habitat-iron.service), then send the message again.",
   },
   loading: "Loading…",
   loadMoreBlock: "Load more of the block",

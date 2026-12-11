@@ -129,6 +129,10 @@ func TestHistoryNamesADamagedBridgeTranscript(t *testing.T) {
 		{`{"role":"assistant","provider":"claude-bridge","stopReason":"error","errorMessage":"529 overloaded","content":[]}`, ""},
 		{`{"role":"assistant","provider":"openai","stopReason":"error","errorMessage":"Unexpected end of JSON input","content":[]}`, ""},
 		{`{"role":"assistant","provider":"claude-bridge","stopReason":"stop","errorMessage":"in JSON at position 3","content":[]}`, ""},
+		// A provider's key kept behind the installation's key proxy while the
+		// proxy is not running: any provider's failed turn names it.
+		{`{"role":"assistant","provider":"anthropic","stopReason":"error","errorMessage":"424 {\"type\":\"error\",\"error\":{\"message\":\"key_proxy_down: The AI key of this account is kept by the proxy\"}}","content":[]}`, "key_proxy_down"},
+		{`{"role":"assistant","provider":"openai","stopReason":"stop","errorMessage":"key_proxy_down: ","content":[]}`, ""},
 	} {
 		if got := nativeBlocks(nativeEntry{ID: "e1", Type: "message", Message: []byte(tc.message)}).TurnFailure; got != tc.want {
 			t.Errorf("%s: turn_failure %q, want %q", tc.message, got, tc.want)
