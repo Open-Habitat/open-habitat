@@ -230,6 +230,10 @@ func TestBrowserActionsNative(t *testing.T) {
 			shadow.querySelector('#inner').attachShadow({mode:'open'}).innerHTML='<a href="javascript:void receipt()">Generate receipt</a> <span role="button" aria-label="Duplicate">Other control</span><button aria-label="Shadow only" onclick="window.shadowClicks=(window.shadowClicks||0)+1">Open</button>';
 			closed.attachShadow({mode:'closed'}).innerHTML='<button>Closed only</button>';
 			</script><style>button,span{display:inline-block;min-width:40px;min-height:20px}</style>`)
+		case "/dialog-nav":
+			io.WriteString(w, dialogNavFixture)
+		case "/dialog-nav-target":
+			io.WriteString(w, `<!doctype html><title>Target</title><p>Target page</p>`)
 		case "/text-click":
 			io.WriteString(w, textClickFixture)
 		case "/scroll-layout":
@@ -623,6 +627,7 @@ func TestBrowserActionsNative(t *testing.T) {
 	}
 	run(browserAction{verb: "goto", tab: tab, value: server.URL + "/text-click"})
 	testBrowserTextClicks(t, st, tab, run)
+	testBrowserClickAfterDialog(t, st, tab, server.URL, run)
 	run(browserAction{verb: "goto", tab: tab, value: server.URL + "/canvas-click"})
 	testBrowserCoordinateClicks(t, st, tab, run)
 	testBrowserUpload(t, st, tab, server.URL, uploadFixture, run)

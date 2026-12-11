@@ -50,6 +50,9 @@ type browserCDP struct {
 	// later call held through the person's turn no longer means that
 	// nothing was carried out.
 	acted bool
+	// dispatched is set just before the first input event that can act is
+	// sent, so even a lost reply counts: from then on a failure is uncertain.
+	dispatched bool
 }
 
 var errBrowserCDPBusy = errors.New("another browser client is connected or disconnecting")

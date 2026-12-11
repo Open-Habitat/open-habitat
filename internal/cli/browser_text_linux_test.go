@@ -127,3 +127,28 @@ const textClickFixture = `<!doctype html><title>Text click fixture</title>
 window.lastClicked='';
 document.addEventListener('click',event=>{const e=event.target.closest('button,a,input,[role=button],[role=link],li,[tabindex],[onclick]');if(e){window.lastClicked=e.id;event.preventDefault();}});
 </script>`
+
+const dialogNavFixture = `<!doctype html><title>Dialog then nav</title>
+<dialog id=d><p>Sure?</p><button id=ok onclick="document.querySelector('#d').close()">OK</button></dialog>
+<nav><a href="/dialog-nav-target">Next page</a></nav>
+<script>
+document.querySelector('#d').showModal();
+</script>`
+
+// A modal confirmation closed by OK, then a link that navigates: each click
+// must come back definite, never browser_action_uncertain.
+func testBrowserClickAfterDialog(t *testing.T, st browserConnectionInfo, tab, base string, run func(browserAction) map[string]any) {
+	t.Helper()
+	for _, byText := range []bool{true, false} {
+		run(browserAction{verb: "goto", tab: tab, value: base + "/dialog-nav"})
+		run(browserAction{verb: "click", tab: tab, text: "OK", within: "dialog"})
+		next := browserAction{verb: "click", tab: tab, selector: "nav a"}
+		if byText {
+			next = browserAction{verb: "click", tab: tab, text: "Next page"}
+		}
+		got := run(next)
+		if got["url"] != base+"/dialog-nav-target" {
+			t.Fatalf("click after dialog (text=%v) did not report the navigation: %v", byText, got)
+		}
+	}
+}

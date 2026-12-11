@@ -276,13 +276,30 @@ func executeBrowserAction(a browserAction, st browserConnectionInfo) (any, error
 	defer c.conn.Close()
 	result, err := runBrowserAction(c, a, st.Downloads)
 	if err != nil {
-		var refused *cliError
-		if errors.As(err, &refused) {
-			return nil, refused
-		}
-		return nil, system("browser_action_uncertain", fmt.Sprintf("%s failed or timed out; it may have acted. Inspect browser status/page before any retry: %s", a.verb, err))
+		return nil, classifyBrowserActionError(c, a, err)
 	}
 	return envelope(map[string]any{"cli_version": version, "result": result}), nil
+}
+
+// classifyBrowserActionError turns a failed action into a definite answer
+// where it can. A click that failed before its press was sent changed nothing,
+// whatever the page did meanwhile (a dialog closing, a re-render, a
+// navigation under the lookup), so it is a refusal the agent may retry.
+// Uncertainty remains for what may have reached the page.
+func classifyBrowserActionError(c *browserCDP, a browserAction, err error) error {
+	var cli *cliError
+	if errors.As(err, &cli) {
+		// A refusal promises nothing was sent; after the press (a download that
+		// never completes, say) that is no longer true.
+		if a.verb == "click" && c.dispatched && cli.code == "browser_action_refused" {
+			return system("browser_action_uncertain", "the click was sent, then: "+cli.message)
+		}
+		return cli
+	}
+	if a.verb == "click" && !c.dispatched {
+		return browserActionRefused(fmt.Sprintf("click was not sent, the page may have changed during the lookup; nothing was clicked; inspect the page and retry: %s", err))
+	}
+	return system("browser_action_uncertain", fmt.Sprintf("%s failed or timed out; it may have acted. Inspect browser status/page before any retry: %s", a.verb, err))
 }
 
 func agentBrowserAction(args []string) (any, error) {
@@ -635,9 +652,20 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 		return result, nil
 	}
 	if a.verb == "click" {
+		// The press was delivered. A page that navigates, detaches nodes or
+		// closes a dialog under the follow-up checks is evidence the click took
+		// effect, not doubt about it, so these checks only add to the result.
 		if err := c.settleClick(); err != nil {
-			return nil, err
+			result["after_click"] = "the click was delivered; the page changed while settling: " + err.Error()
 		}
+		if err := c.pageMetadata(result); err != nil {
+			delete(result, "url")
+			delete(result, "title")
+			if _, noted := result["after_click"]; !noted {
+				result["after_click"] = "the click was delivered; the page's new address could not be read: " + err.Error()
+			}
+		}
+		return result, nil
 	}
 	if err := c.pageMetadata(result); err != nil {
 		return nil, err
@@ -712,6 +740,10 @@ func (c *browserCDP) pointerClick(x, y float64) error {
 		{"type": "mousePressed", "x": x, "y": y, "button": "left", "buttons": 1, "clickCount": 1},
 		{"type": "mouseReleased", "x": x, "y": y, "button": "left", "buttons": 0, "clickCount": 1},
 	} {
+		if event["type"] == "mousePressed" {
+			// Set before sending: a press whose reply is lost may have landed.
+			c.dispatched = true
+		}
 		if c.clickDownload != nil && event["type"] == "mousePressed" {
 			c.clickDownload.listening = true
 		}
