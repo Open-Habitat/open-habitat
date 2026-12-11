@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+
+	"github.com/open-habitat/open-habitat/internal/ironproxy"
 )
 
 // The person's own web search key behind iron (ADR 0044). The key goes from
@@ -49,13 +51,21 @@ func (a *Auth) applyIron(ctx context.Context, reason string) {
 	}
 }
 
-// revokeIron removes subject's own search key and token from iron's state.
+// revokeIron removes subject's own keys and token from iron's state, as the
+// person leaves.
 func (a *Auth) revokeIron(subject string) {
 	if a.webSearch.iron == nil {
 		return
 	}
 	if err := a.webSearch.iron.Revoke(context.Background(), subject); err != nil {
-		a.log.Warn("web_search_key", "outcome", "degraded", "reason", "iron_revoke_failed", "subject", subject)
+		a.log.Warn("iron_keys", "outcome", "degraded", "reason", "iron_revoke_failed", "subject", subject)
+	}
+}
+
+// removeIronKey removes subject's own key of one service from iron's state.
+func (a *Auth) removeIronKey(subject string, svc ironproxy.Service) {
+	if err := a.webSearch.iron.RemoveOwn(context.Background(), subject, svc); err != nil {
+		a.log.Warn("iron_keys", "outcome", "degraded", "reason", "iron_remove_failed", "service", svc.Name, "subject", subject)
 	}
 }
 
@@ -88,7 +98,7 @@ func (a *Auth) webSearchRoute(w http.ResponseWriter, r *http.Request) {
 		rec := &statusWriter{ResponseWriter: w}
 		a.proxy(rec, r, s, false)
 		if rec.status == http.StatusOK {
-			a.revokeIron(s.identity.Subject)
+			a.removeIronKey(s.identity.Subject, ironproxy.Search)
 		}
 	default:
 		a.proxy(w, r, s, false)
@@ -150,7 +160,7 @@ func (a *Auth) webSearchSave(w http.ResponseWriter, r *http.Request, s session) 
 	}
 	token, err := a.webSearch.iron.Token(ctx, target.Subject)
 	if err == nil {
-		err = a.webSearch.iron.SetOwn(ctx, target.Subject, body.Key)
+		err = a.webSearch.iron.SetOwn(ctx, target.Subject, ironproxy.Search, body.Key)
 	}
 	if err != nil {
 		a.log.Warn("web_search_key", "outcome", "failed", "reason", "iron_unavailable", "subject", target.Subject)

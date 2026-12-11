@@ -7,9 +7,10 @@
 // the state directory and starts the pinned upstream iron-proxy.
 //
 // The real key is only ever in files under the state directory, which only the
-// service account can read. A person holds a proxy token, which iron swaps for
-// the key on requests to the search provider's own host over TLS and which
-// means nothing anywhere else. Nothing here defends against a hostile agent:
+// service account can read (and the gateway's own site key records beside it).
+// A person holds one proxy token, which iron swaps for that person's key of a
+// service on requests to that service's own host over TLS and which means
+// nothing anywhere else. Nothing here defends against a hostile agent:
 // it keeps the key out of what an agent in ordinary work can read.
 package ironproxy
 
@@ -35,6 +36,33 @@ import (
 	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
+// Service is one provider whose key sits behind iron: the host its requests go
+// to and the header that carries the key there.
+type Service struct{ Name, Host, Header string }
+
+// The services. The model providers are the API-key providers Settings offers
+// (the daemon's piKeyProviders); each header is the one Pi's provider client
+// sends the key in.
+var (
+	Search    = Service{"search", SearchHost, SearchHeader}
+	Anthropic = Service{"anthropic", "api.anthropic.com", "X-Api-Key"}
+	OpenAI    = Service{"openai", "api.openai.com", "Authorization"}
+	DeepSeek  = Service{"deepseek", "api.deepseek.com", "Authorization"}
+	Google    = Service{"google", "generativelanguage.googleapis.com", "X-Goog-Api-Key"}
+
+	Services = []Service{Search, Anthropic, OpenAI, DeepSeek, Google}
+)
+
+// ModelService is the model provider named by Pi's provider id.
+func ModelService(provider string) (Service, bool) {
+	for _, s := range Services[1:] {
+		if s.Name == provider {
+			return s, true
+		}
+	}
+	return Service{}, false
+}
+
 const (
 	// SearchHost and SearchHeader are where the search extension sends its
 	// key: Brave's API host and the header that carries it.
@@ -51,9 +79,10 @@ const (
 	// the service's RuntimeDirectory, so it exists only while iron runs.
 	RunDirectory = "/run/open-habitat-iron"
 
-	// SiteKeyRecord is the gateway's record of the site's search key, which
-	// iron reads directly (its `key` field) so the key has one copy.
-	siteKeyRecord = "site-search-key.json"
+	// The gateway's records of the site's search key and of the site AI key,
+	// which iron reads directly (their `key` field) so each key has one copy.
+	siteKeyRecord   = "site-search-key.json"
+	siteAIKeyRecord = "site-ai-key.json"
 )
 
 // Paths of one state directory. Every file is 0600 in a 0700 directory.
@@ -67,8 +96,8 @@ func (d Dir) mgmtToken() string { return filepath.Join(string(d), "management-to
 // own is the file holding a person's own key. People are told apart by
 // subject, never by Unix account name, which a later person may be given
 // after a removal: the new person must not inherit the old one's token or key.
-func (d Dir) own(who string) string {
-	return filepath.Join(string(d), "keys", "own-"+strings.ReplaceAll(who, ":", "_"))
+func (d Dir) own(svc Service, who string) string {
+	return filepath.Join(string(d), "keys", "own-"+svc.Name+"-"+strings.ReplaceAll(who, ":", "_"))
 }
 
 // Dir is iron's state directory, a subdirectory of the gateway's own.
@@ -77,6 +106,9 @@ type Dir string
 // SitePath is where the gateway keeps the site's search key record, beside
 // the state directory.
 func (d Dir) SitePath() string { return filepath.Join(filepath.Dir(string(d)), siteKeyRecord) }
+
+// SiteAIPath is where the gateway keeps the site AI key record (ADR 0030).
+func (d Dir) SiteAIPath() string { return filepath.Join(filepath.Dir(string(d)), siteAIKeyRecord) }
 
 type listenAddrs struct {
 	Tunnel     string `json:"tunnel"`
@@ -100,10 +132,10 @@ func (d Dir) listenAddrs() (listenAddrs, error) {
 func validSubject(who string) bool { return subject.GitHub(who) || subject.Local(who) }
 
 // Render is iron's configuration for what the state directory holds now: for
-// each person with a proxy token, one swap of that token for the person's own
-// key, or else the site's, whichever file exists. A person with a token but
-// no key behind it has no route, and their token reaches the provider as it
-// is, which refuses it.
+// each person with a proxy token and each service, one swap of that token for
+// the person's own key of the service, or else the site's, whichever exists.
+// A person with a token but no key behind a service has no route there, and
+// their token reaches the provider as it is, which refuses it.
 func (d Dir) Render() ([]byte, error) {
 	addrs, err := d.listenAddrs()
 	if err != nil {
@@ -128,17 +160,19 @@ func (d Dir) Render() ([]byte, error) {
 	b.WriteString("transforms:\n  - name: secrets\n    config:\n      secrets:")
 	routes := 0
 	for _, u := range users {
-		source := ""
-		switch {
-		case exists(d.own(u)):
-			source = fmt.Sprintf("{type: file, path: %s}", q(d.own(u)))
-		case siteBackend(d.SitePath()) == "brave":
-			source = fmt.Sprintf("{type: file, path: %s, json_key: key}", q(d.SitePath()))
-		default:
-			continue
+		for _, svc := range Services {
+			source := ""
+			switch {
+			case exists(d.own(svc, u)):
+				source = fmt.Sprintf("{type: file, path: %s}", q(d.own(svc, u)))
+			case d.siteHolds(svc):
+				source = fmt.Sprintf("{type: file, path: %s, json_key: key}", q(d.sitePath(svc)))
+			default:
+				continue
+			}
+			routes++
+			fmt.Fprintf(&b, "\n        - source: %s\n          replace:\n            proxy_value: %s\n            match_headers: [%s]\n          rules:\n            - host: %s\n              require_tls: true", source, q(tokens[u]), q(svc.Header), q(svc.Host))
 		}
-		routes++
-		fmt.Fprintf(&b, "\n        - source: %s\n          replace:\n            proxy_value: %s\n            match_headers: [%s]\n          rules:\n            - host: %s\n              require_tls: true", source, q(tokens[u]), q(SearchHeader), q(SearchHost))
 	}
 	if routes == 0 {
 		b.WriteString(" []")
@@ -147,26 +181,37 @@ func (d Dir) Render() ([]byte, error) {
 	return []byte(b.String()), nil
 }
 
+func (d Dir) sitePath(svc Service) string {
+	if svc == Search {
+		return d.SitePath()
+	}
+	return d.SiteAIPath()
+}
+
+// siteHolds says whether the gateway's site record for svc holds a usable key:
+// the search record names the service in `backend`, the AI record in `provider`.
+func (d Dir) siteHolds(svc Service) bool {
+	b, err := os.ReadFile(d.sitePath(svc))
+	if err != nil {
+		return false
+	}
+	var r struct {
+		Backend  string `json:"backend"`
+		Provider string `json:"provider"`
+		Key      string `json:"key"`
+	}
+	if json.Unmarshal(b, &r) != nil || r.Key == "" {
+		return false
+	}
+	if svc == Search {
+		return r.Backend == "brave"
+	}
+	return r.Provider == svc.Name
+}
+
 func exists(path string) bool {
 	st, err := os.Lstat(path)
 	return err == nil && st.Mode().IsRegular()
-}
-
-// siteBackend is the service the site's key record names, "" if there is no
-// usable record.
-func siteBackend(path string) string {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	var r struct {
-		Backend string `json:"backend"`
-		Key     string `json:"key"`
-	}
-	if json.Unmarshal(b, &r) != nil || r.Key == "" {
-		return ""
-	}
-	return r.Backend
 }
 
 func (d Dir) readTokens() (map[string]string, error) {
@@ -306,20 +351,53 @@ func (s *Store) Token(ctx context.Context, who string) (string, error) {
 	return t, nil
 }
 
-// SetOwn stores the person's own key, which their token swaps for from now on.
-func (s *Store) SetOwn(ctx context.Context, who, key string) error {
+// TokenIfAny is the person's proxy token, or "" if they have none yet. It
+// changes nothing.
+func (s *Store) TokenIfAny(who string) (string, error) {
+	if err := validUser(who); err != nil {
+		return "", err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tokens, err := s.dir.readTokens()
+	if err != nil {
+		return "", err
+	}
+	return tokens[who], nil
+}
+
+// SetOwn stores the person's own key of a service, which their token swaps
+// for from now on.
+func (s *Store) SetOwn(ctx context.Context, who string, svc Service, key string) error {
 	if err := validUser(who); err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := writeFile(s.dir.own(who), []byte(key)); err != nil {
+	if err := writeFile(s.dir.own(svc, who), []byte(key)); err != nil {
 		return err
 	}
 	return s.applyLocked(ctx)
 }
 
-// Revoke removes the person's own key and their token. The files go even if
+// RemoveOwn removes the person's own key of a service. Their token stays: it
+// serves their other services, and is useless where no key is behind it.
+func (s *Store) RemoveOwn(ctx context.Context, who string, svc Service) error {
+	if err := validUser(who); err != nil {
+		return err
+	}
+	if !s.Present() {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := os.Remove(s.dir.own(svc, who)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return s.applyLocked(ctx)
+}
+
+// Revoke removes the person's keys and their token. The files go even if
 // iron cannot be told; a restarted iron starts from them.
 func (s *Store) Revoke(ctx context.Context, who string) error {
 	if err := validUser(who); err != nil {
@@ -330,8 +408,10 @@ func (s *Store) Revoke(ctx context.Context, who string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := os.Remove(s.dir.own(who)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	for _, svc := range Services {
+		if err := os.Remove(s.dir.own(svc, who)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	tokens, err := s.dir.readTokens()
 	if err != nil {

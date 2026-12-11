@@ -47,13 +47,13 @@ func internetCert(t *testing.T) ([]byte, tls.Certificate) {
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "synthetic internet"},
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true, IsCA: true,
-		DNSNames: []string{SearchHost, "other.example"}}
+		DNSNames: []string{SearchHost, "api.anthropic.com", "api.openai.com", "api.deepseek.com", "generativelanguage.googleapis.com", "other.example"}}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
 	must(t, err)
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
 }
 
-type seen struct{ host, token string }
+type seen struct{ host, token, apiKey, authorization, google string }
 
 // A synthetic internet: one TLS server standing for every host, recording the
 // search header each request carried, reached by iron through a CONNECT
@@ -78,7 +78,7 @@ func newInternet(t *testing.T) *internet {
 	n := &internet{}
 	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n.mu.Lock()
-		n.got = append(n.got, seen{r.Host, r.Header.Get(SearchHeader)})
+		n.got = append(n.got, seen{r.Host, r.Header.Get(SearchHeader), r.Header.Get("X-Api-Key"), r.Header.Get("Authorization"), r.Header.Get("X-Goog-Api-Key")})
 		n.mu.Unlock()
 		w.Write([]byte(`{}`))
 	}))
@@ -103,7 +103,7 @@ func newInternet(t *testing.T) *internet {
 		}
 		// A plain-HTTP request, which only the forwarder can see.
 		n.mu.Lock()
-		n.got = append(n.got, seen{"plain:" + r.Host, r.Header.Get(SearchHeader)})
+		n.got = append(n.got, seen{host: "plain:" + r.Host, token: r.Header.Get(SearchHeader)})
 		n.mu.Unlock()
 		w.Write([]byte(`{}`))
 	}))
@@ -158,6 +158,13 @@ func startIron(t *testing.T, n *internet) (Dir, *Store, string) {
 // iron's tunnel, trusting only the CA iron published.
 func search(t *testing.T, run, target, token string) {
 	t.Helper()
+	request(t, run, target, SearchHeader, token)
+}
+
+// request is one request by a person's client with one header, through iron's
+// tunnel, trusting only the CA iron published.
+func request(t *testing.T, run, target, header, value string) {
+	t.Helper()
 	proxy, err := os.ReadFile(filepath.Join(run, "proxy"))
 	must(t, err)
 	ca, err := os.ReadFile(filepath.Join(run, "ca.crt"))
@@ -169,7 +176,7 @@ func search(t *testing.T, run, target, token string) {
 	u, _ := url.Parse("http://" + strings.TrimSpace(string(proxy)))
 	client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(u), TLSClientConfig: &tls.Config{RootCAs: pool}}}
 	req, _ := http.NewRequest("GET", target, nil)
-	req.Header.Set(SearchHeader, token)
+	req.Header.Set(header, value)
 	res, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("%s: %v", target, err)
@@ -188,7 +195,7 @@ func TestRealIronSwapsTokenOnlyOnTheProviderHost(t *testing.T) {
 	must(t, err)
 	bob, err := store.Token(ctx, subjBob)
 	must(t, err)
-	must(t, store.SetOwn(ctx, subjAlice, "ALICE-REAL-KEY-0123456789"))
+	must(t, store.SetOwn(ctx, subjAlice, Search, "ALICE-REAL-KEY-0123456789"))
 	api := "https://" + SearchHost + "/res/v1/web/search?q=x"
 
 	search(t, run, api, alice)
@@ -227,6 +234,55 @@ func TestRealIronSwapsTokenOnlyOnTheProviderHost(t *testing.T) {
 	for _, secret := range []string{"ALICE-REAL-KEY", "SITE-KEY-0123"} {
 		if strings.Contains(string(b), secret) {
 			t.Fatal("iron's configuration holds a key")
+		}
+	}
+}
+
+// Model provider keys: one token per person swaps for the person's key of
+// whichever provider the request is for, in the header that provider uses
+// (the key inside "Bearer …" for OpenAI), only on that provider's host, and
+// never in a header the route does not name.
+func TestRealIronSwapsModelKeysPerProviderHostAndHeader(t *testing.T) {
+	n := newInternet(t)
+	_, store, run := startIron(t, n)
+	ctx := context.Background()
+	alice, err := store.Token(ctx, subjAlice)
+	must(t, err)
+	anthropic, _ := ModelService("anthropic")
+	openai, _ := ModelService("openai")
+	must(t, store.SetOwn(ctx, subjAlice, anthropic, "sk-ant-ALICE-0123456789012345"))
+	must(t, store.SetOwn(ctx, subjAlice, openai, "sk-ALICE-OPENAI-0123456789"))
+	deepseek, _ := ModelService("deepseek")
+	google, _ := ModelService("google")
+	must(t, store.SetOwn(ctx, subjAlice, deepseek, "sk-ALICE-DEEPSEEK-0123456789"))
+	must(t, store.SetOwn(ctx, subjAlice, google, "AIzaALICE-GOOGLE-0123456789012345678901"))
+
+	request(t, run, "https://api.anthropic.com/v1/messages", "X-Api-Key", alice)
+	request(t, run, "https://api.openai.com/v1/responses", "Authorization", "Bearer "+alice)
+	g := n.take()
+	if len(g) != 2 || g[0].apiKey != "sk-ant-ALICE-0123456789012345" || g[1].authorization != "Bearer sk-ALICE-OPENAI-0123456789" {
+		t.Fatalf("the providers saw %+v", g)
+	}
+	request(t, run, "https://api.deepseek.com/chat/completions", "Authorization", "Bearer "+alice)
+	request(t, run, "https://generativelanguage.googleapis.com/v1beta/models/m:streamGenerateContent", "X-Goog-Api-Key", alice)
+	g = n.take()
+	if len(g) != 2 || g[0].authorization != "Bearer sk-ALICE-DEEPSEEK-0123456789" || g[1].google != "AIzaALICE-GOOGLE-0123456789012345678901" {
+		t.Fatalf("DeepSeek and Google saw %+v", g)
+	}
+	// The token is not swapped in a header or on a host a route does not name.
+	request(t, run, "https://api.anthropic.com/v1/messages", "Authorization", "Bearer "+alice)
+	request(t, run, "https://api.openai.com/v1/responses", "X-Api-Key", alice)
+	request(t, run, "https://other.example/v1/messages", "X-Api-Key", alice)
+	for _, got := range n.take() {
+		if strings.Contains(got.apiKey+got.authorization, "ALICE") {
+			t.Fatalf("a token was swapped where no route names it: %+v", got)
+		}
+	}
+	// A request over plain HTTP never carries the key, either.
+	request(t, run, "http://api.openai.com/v1/responses", "Authorization", "Bearer "+alice)
+	for _, got := range n.take() {
+		if strings.Contains(got.authorization, "ALICE") {
+			t.Fatalf("the key was swapped in over plain HTTP: %+v", got)
 		}
 	}
 }

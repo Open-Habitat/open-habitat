@@ -111,7 +111,7 @@ type siteSearch struct {
 	key  *searchKeyRecord
 	// ops runs one set and its gives at a time.
 	ops chan struct{}
-	// iron is the installation's iron-proxy state, nil without site state.
+	// iron is the installation's one iron-proxy state (search and model keys), nil without site state.
 	iron *ironproxy.Store
 }
 

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -62,13 +63,13 @@ func TestRenderRoutesFollowKeys(t *testing.T) {
 	dir, store := stateDir(t, nil)
 	tokens := map[string]string{subjAlice: TokenPrefix + "aaaa", subjBob: TokenPrefix + "bbbb", subjCarol: TokenPrefix + "cccc"}
 	must(t, dir.writeTokens(tokens))
-	must(t, writeFile(dir.own(subjAlice), []byte("ALICE-OWN-KEY-0123456")))
+	must(t, writeFile(dir.own(Search, subjAlice), []byte("ALICE-OWN-KEY-0123456")))
 	site(t, dir, "brave")
 	cfg, err := dir.Render()
 	must(t, err)
 	got := string(cfg)
 	for _, want := range []string{
-		`{type: file, path: "` + dir.own(subjAlice) + `"}`,
+		`{type: file, path: "` + dir.own(Search, subjAlice) + `"}`,
 		`{type: file, path: "` + dir.SitePath() + `", json_key: key}`,
 		`proxy_value: "` + tokens[subjAlice] + `"`, `proxy_value: "` + tokens[subjBob] + `"`, `proxy_value: "` + tokens[subjCarol] + `"`,
 	} {
@@ -99,7 +100,7 @@ func TestRenderRoutesFollowKeys(t *testing.T) {
 			t.Fatalf("with site service %q the routes are not alice's alone:\n%s", backend, got)
 		}
 	}
-	must(t, os.Remove(dir.own(subjAlice)))
+	must(t, os.Remove(dir.own(Search, subjAlice)))
 	cfg, err = dir.Render()
 	must(t, err)
 	if !strings.HasSuffix(string(cfg), "secrets: []\n") {
@@ -140,19 +141,19 @@ func TestStoreChangesReloadIron(t *testing.T) {
 	if a != again || a == b || !IsToken(a) || len(a) < 16 || reloads != 2 {
 		t.Fatalf("tokens %q %q %q after %d reloads", a, again, b, reloads)
 	}
-	must(t, store.SetOwn(ctx, subjAlice, "ALICE-OWN-KEY-0123456"))
+	must(t, store.SetOwn(ctx, subjAlice, Search, "ALICE-OWN-KEY-0123456"))
 	cfg, err := os.ReadFile(dir.config())
 	must(t, err)
 	if !strings.Contains(string(cfg), a) || reloads != 3 {
 		t.Fatalf("config after saving a key (%d reloads):\n%s", reloads, cfg)
 	}
-	info, err := os.Stat(dir.own(subjAlice))
+	info, err := os.Stat(dir.own(Search, subjAlice))
 	must(t, err)
 	if info.Mode().Perm() != 0600 {
 		t.Fatalf("key file mode %v", info.Mode())
 	}
 	must(t, store.Revoke(ctx, subjAlice))
-	if _, err = os.Stat(dir.own(subjAlice)); !os.IsNotExist(err) {
+	if _, err = os.Stat(dir.own(Search, subjAlice)); !os.IsNotExist(err) {
 		t.Fatal("own key survived revoke")
 	}
 	tokens, err := dir.readTokens()
@@ -161,20 +162,20 @@ func TestStoreChangesReloadIron(t *testing.T) {
 		t.Fatalf("tokens after revoking alice: %v", tokens)
 	}
 	for _, bad := range []string{"../root", "alice", "local:../x", "042"} {
-		if err = store.SetOwn(ctx, bad, "x"); err == nil {
+		if err = store.SetOwn(ctx, bad, Search, "x"); err == nil {
 			t.Fatalf("%q was accepted as a person", bad)
 		}
 	}
 	// A local person's subject is safe in a file name.
-	must(t, store.SetOwn(ctx, subjCarol, "CAROL-OWN-KEY-0123456"))
-	if b, err := os.ReadFile(filepath.Join(string(dir), "keys", "own-local_abcdefghijklmnopqrstuvwxyz")); err != nil || string(b) != "CAROL-OWN-KEY-0123456" {
+	must(t, store.SetOwn(ctx, subjCarol, Search, "CAROL-OWN-KEY-0123456"))
+	if b, err := os.ReadFile(filepath.Join(string(dir), "keys", "own-search-local_abcdefghijklmnopqrstuvwxyz")); err != nil || string(b) != "CAROL-OWN-KEY-0123456" {
 		t.Fatalf("local person's key file: %q %v", b, err)
 	}
 }
 
 func TestStoreReportsIronThatDoesNotAnswer(t *testing.T) {
 	_, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "bad config", 422) }))
-	if err := store.SetOwn(context.Background(), subjAlice, "ALICE-OWN-KEY-0123456"); err == nil {
+	if err := store.SetOwn(context.Background(), subjAlice, Search, "ALICE-OWN-KEY-0123456"); err == nil {
 		t.Fatal("a refused reload was reported as done")
 	}
 	if !store.Ready() {
@@ -200,5 +201,95 @@ func TestNewTokenShape(t *testing.T) {
 			t.Fatalf("token %q", tok)
 		}
 		seen[tok] = true
+	}
+}
+
+func siteAI(t *testing.T, dir Dir, provider string) {
+	t.Helper()
+	b, _ := json.Marshal(map[string]any{"version": 1, "provider": provider, "key": "sk-site-0123456789012345678", "set_at": "2026-12-11T00:00:00Z"})
+	must(t, writeFile(dir.SiteAIPath(), b))
+}
+
+// Each model provider is its own route: the person's token reaches only the
+// keys they have, each on its own host and header only; the site AI key serves
+// the one provider it is for; removing one key leaves the person's others.
+func TestRenderModelRoutesAreScopedPerProvider(t *testing.T) {
+	dir, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(`{}`)) }))
+	ctx := context.Background()
+	alice, err := store.Token(ctx, subjAlice)
+	must(t, err)
+	_, err = store.Token(ctx, subjBob)
+	must(t, err)
+	anthropic, _ := ModelService("anthropic")
+	openai, _ := ModelService("openai")
+	if _, ok := ModelService("search"); ok {
+		t.Fatal("search is not a model provider")
+	}
+	must(t, store.SetOwn(ctx, subjAlice, anthropic, "sk-ant-ALICE-0123456789012345"))
+	must(t, store.SetOwn(ctx, subjAlice, openai, "sk-ALICE-OPENAI-0123456789"))
+	siteAI(t, dir, "openai")
+	must(t, store.Apply(ctx))
+	cfg, err := os.ReadFile(dir.config())
+	must(t, err)
+	got := string(cfg)
+	for _, want := range []string{
+		`match_headers: ["X-Api-Key"]`, `host: "api.anthropic.com"`,
+		`match_headers: ["Authorization"]`, `host: "api.openai.com"`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("config lacks %s:\n%s", want, got)
+		}
+	}
+	// Alice: her anthropic and her own openai key. Bob: the site's openai key
+	// only. Nobody has a route to a provider no key is behind.
+	if strings.Count(got, "proxy_value") != 3 || strings.Count(got, "json_key: key") != 1 || strings.Contains(got, "deepseek") || strings.Contains(got, "googleapis") || strings.Contains(got, SearchHost) {
+		t.Fatalf("routes are not alice's two and bob's site one:\n%s", got)
+	}
+	if !strings.Contains(got, `{type: file, path: "`+dir.own(openai, subjAlice)+`"}`) || !strings.Contains(got, alice) {
+		t.Fatalf("alice's own openai key does not win over the site's:\n%s", got)
+	}
+	for _, secret := range []string{"ALICE", "sk-site"} {
+		if strings.Contains(got, secret) {
+			t.Fatal("a key value is in the configuration")
+		}
+	}
+	// A site key for a provider the service list does not know has no route.
+	siteAI(t, dir, "unknown")
+	cfg, _ = dir.Render()
+	if strings.Contains(string(cfg), "json_key") {
+		t.Fatalf("a site key of an unknown provider has a route:\n%s", cfg)
+	}
+	// Removing one own key leaves the other and the token.
+	must(t, store.RemoveOwn(ctx, subjAlice, anthropic))
+	cfg, _ = os.ReadFile(dir.config())
+	if strings.Contains(string(cfg), "anthropic") || !strings.Contains(string(cfg), "api.openai.com") {
+		t.Fatalf("removing alice's anthropic key:\n%s", cfg)
+	}
+	if tokens, _ := dir.readTokens(); tokens[subjAlice] != alice {
+		t.Fatal("removing a key removed the token")
+	}
+	must(t, store.Revoke(ctx, subjAlice))
+	if exists(dir.own(openai, subjAlice)) {
+		t.Fatal("a revoked person's key survived")
+	}
+}
+
+// The route extension that Pi loads (runtime/core/model-keys-loader.mjs) names
+// the providers' hosts itself; its list is exactly the model services here.
+func TestModelKeysLoaderNamesTheModelHosts(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "runtime", "core", "model-keys-loader.mjs"))
+	must(t, err)
+	m := regexp.MustCompile(`new Set\(\[([^\]]*)\]\)`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("the loader has no list of hosts")
+	}
+	var want []string
+	for _, svc := range Services {
+		if _, ok := ModelService(svc.Name); ok {
+			want = append(want, "'"+svc.Host+"'")
+		}
+	}
+	if got := strings.Join(strings.Split(string(m[1]), ", "), ","); got != strings.Join(want, ",") {
+		t.Fatalf("loader hosts %s, services %v", got, want)
 	}
 }

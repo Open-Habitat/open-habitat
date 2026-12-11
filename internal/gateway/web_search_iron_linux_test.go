@@ -212,11 +212,11 @@ func TestWebSearchOwnKeyGoesBehindIron(t *testing.T) {
 	if !ironproxy.IsToken(token) || held["source"] != "own" || held["suffix"] != "Ab12" {
 		t.Fatalf("the person's file holds %v", held)
 	}
-	stored, err := os.ReadFile(filepath.Join(ironDir, "keys", "own-42"))
+	stored, err := os.ReadFile(filepath.Join(ironDir, "keys", "own-search-42"))
 	if err != nil || string(stored) != key {
 		t.Fatal("iron's key file", string(stored), err)
 	}
-	if cfg := iron.last(); !strings.Contains(cfg, token) || !strings.Contains(cfg, "own-42") || strings.Contains(cfg, key) {
+	if cfg := iron.last(); !strings.Contains(cfg, token) || !strings.Contains(cfg, "own-search-42") || strings.Contains(cfg, key) {
 		t.Fatal("iron was not told about the token and file:\n" + cfg)
 	}
 	// The key crossed to the daemon once, in the trial; the save and the
@@ -239,7 +239,7 @@ func TestWebSearchOwnKeyGoesBehindIron(t *testing.T) {
 	if w := ownKeyRequest(x.h, c, csrf, "DELETE", ""); w.Code != 200 || alice.held() != nil {
 		t.Fatal("delete", w.Code, w.Body.String())
 	}
-	if _, err := os.Stat(filepath.Join(ironDir, "keys", "own-42")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(ironDir, "keys", "own-search-42")); !os.IsNotExist(err) {
 		t.Fatal("iron kept the key after the person removed it")
 	}
 	if cfg := iron.last(); strings.Contains(cfg, token) {
@@ -379,16 +379,16 @@ func TestRemovedPersonLeavesNothingBehindInIron(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = store.SetOwn(ctx, "42", "ALICE-OWN-KEY-0123456"); err != nil {
+	if err = store.SetOwn(ctx, "42", ironproxy.Search, "ALICE-OWN-KEY-0123456"); err != nil {
 		t.Fatal(err)
 	}
 	if err = x.auth.completeRemoval("42"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = os.Stat(filepath.Join(ironDir, "keys", "own-42")); !os.IsNotExist(err) {
+	if _, err = os.Stat(filepath.Join(ironDir, "keys", "own-search-42")); !os.IsNotExist(err) {
 		t.Fatal("the removed person's key is still in iron's files")
 	}
-	if cfg := iron.last(); strings.Contains(cfg, token) || strings.Contains(cfg, "own-42") {
+	if cfg := iron.last(); strings.Contains(cfg, token) || strings.Contains(cfg, "own-search-42") {
 		t.Fatal("iron still routes the removed person's token:\n" + cfg)
 	}
 	if got, err := store.Token(ctx, "42"); err != nil || got == token {
