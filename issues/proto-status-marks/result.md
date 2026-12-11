@@ -77,6 +77,33 @@ Suositus: **2 Harjat ja korkeus.**
   suuntaan 2, jos 24 ja 32 halutaan erottaa ratojen määrästä
   (kysymys 2).
 
+### Sivu korjattu 11.12.: yksi liikkuva näyte
+
+Sivu nyki, koska jokainen merkki liikkui: 491 merkkiä ja noin 3 400
+animaatiota yhtä aikaa, noin 10 ruutua sekunnissa. Design on ennallaan
+(kolme suuntaa, nauha 0–32 ja tilat); vain sivu muuttui:
+
+- Kaikki nauhojen, vertailun ja palkkien merkit ovat pysäytettyinä, samassa
+  muodossa kuin vähennetyssä liikkeessä tuotannossa (asukas ovella tai
+  pienempänä, kiertäjät alkuasennossa).
+- Yläpalkissa on **elävä näyte**: valittu suunta, tila ja määrä 120 px
+  koossa ja vieressä samana 20 px rivikoossa. Se on sivun ainoa
+  liikkuva merkki toisen kanssa. Valitse näyte klikkaamalla mitä tahansa
+  nauhan merkkiä tai liiku nauhalla nuolinäppäimillä. Näytteessä on
+  suunta 1/2/3, workerit, joista odottaa sinua, prosessit ja Askella
+  itsestään 3 → 32 (aiempi itsestään askeltava merkki). Kaikki kolme
+  rinnakkain -vertailu näyttää näytteen kuorman pysäytettynä.
+- Näyte pysähtyy, kun se ei ole näkyvissä; puhelinleveydessä se pysyy
+  ruudun yläreunassa.
+
+Mitattu Playwrightilla Chromiumissa, 1440 px: ennen keskimäärin 100 ms
+ruutu (kaikki ruudut yli 33 ms), nyt joka ruutu 16,7 ms paikallaan,
+koko sivua vierittäessä ja askellettaessa (ei yhtään pitkää tehtävää);
+390 px samoin. Pysäytetyt merkit ovat pikseleittäin samat kuin laitteen
+vähennetyn liikkeen asetuksella. `check-round` läpi (72 kuvaa, ei
+konsolivirheitä). Mittaukset, kuvat ja rakennettu sivu:
+`/var/tmp/agent-keep/proto-status-marks-aalto-2-perf/`.
+
 ## Mitä näkymä olettaa hostilta
 
 - Workerit: ei mitään uutta (`spinoffs_working`, `spinoffs_idle`).
@@ -95,6 +122,18 @@ Suositus: **2 Harjat ja korkeus.**
    12:ssa, jolloin aalto on "puhdas" aiemmin?
 
 ## Päätökset myöhempää tarkistusta varten
+
+- **Askella itsestään toimii myös vähennetyssä liikkeessä.** Vaihtoehto
+  oli poistaa se käytöstä kuten aiemman itsestään askeltavan merkin.
+  Nyt sen käynnistää lukija itse, ja se vaihtaa määrää paikallaan
+  liikuttamatta mitään, joten se on hyödyllinen myös pysäytettynä.
+- **Elävän näytteen toinen liikkuva merkki on sen 20 px rivikopio.**
+  Vaihtoehto oli liikuttaa osoitettua nauhan merkkiä; rivikoko näytteen
+  vieressä näyttää saman asian ilman, että liike hyppii sivulla.
+- **Tilan valitsimet koskevat näytettä ja suurennosta yhdessä**, kuten
+  ennen Kokeile-paneelia. "Worker odottaa sinua" ilman workereita
+  näyttää näytteessä tilan ilman odottavaa workeria, kunnes määrää
+  muutetaan tai nauhalta valitaan merkki.
 
 - **Harjoja on 8:sta 12:een yksi kutakin workeria kohti**, ja sen jälkeen
   ensimmäinen aalto saa kaksi harjaa askeleelta ja uusi rata kantaa loput.

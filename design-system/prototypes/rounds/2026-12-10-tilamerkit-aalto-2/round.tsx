@@ -6,9 +6,9 @@ export const title = "Tilamerkit: Sisäkkäin, energia kasvaa määrän mukana";
 export const check = {
   ready: '[data-testid="scale-1"]',
   clicks: [
-    ['[data-testid="st-new"]', '[data-testid="sub-plus"]', '[data-testid="motion"]', '[data-testid="rail-wide"] li[data-testid="agent-item-kaannos"] a'],
-    ['[data-testid="st-worker"]', '[data-testid="idle-plus"]', '[data-testid="st-key"]', '[data-testid="rail-phone"] li[data-testid="agent-item-arkisto"] a'],
-    ['[data-testid="st-read"]', '[data-testid="proc-plus"]', '[data-testid="sub-minus"]', '[data-testid="rail-wide"] li[data-testid="agent-item-lupa"] a'],
+    ['[data-testid="st-new"]', '[data-testid="scale-1"] [data-size="20"] tbody:nth-of-type(2) tr:first-child td:nth-of-type(9) .sm-pick', '[data-testid="sub-plus"]', '[data-testid="motion"]', '[data-testid="rail-wide"] li[data-testid="agent-item-kaannos"] a'],
+    ['[data-testid="st-worker"]', '[data-testid="live-v3"]', '[data-testid="idle-plus"]', '[data-testid="st-key"]', '[data-testid="rail-phone"] li[data-testid="agent-item-arkisto"] a'],
+    ['[data-testid="st-read"]', '[data-testid="live-step"]', '[data-testid="proc-plus"]', '[data-testid="sub-minus"]', '[data-testid="rail-wide"] li[data-testid="agent-item-lupa"] a'],
   ],
 };
 import { MemoryRouter } from "react-router";
@@ -49,6 +49,12 @@ import "./round.css";
 // Production's mark (state colour, resident, door) stays as it is; the
 // round draws its layer over it and portals it into production rows. No
 // iframes, no network. Everything is synthetic.
+// The page itself animates one sample only: dozens of orbiting marks at
+// once made it stutter. Every strip, Kokeile and rail mark is drawn in its
+// reduced-motion form; the live sample in the sticky header animates the
+// chosen direction, state and count (click or arrow keys on a strip), with
+// its row-size copy as the only other moving mark, and it pauses while it
+// is off-screen.
 setPersonalLanguage("fi");
 
 const params = new URLSearchParams(location.search);
@@ -357,7 +363,43 @@ function stripLoad(turn: Turn, c: number, procs: number): Load | null {
 const COUNTS = [0, 1, 3, 5, 7, 8, 10, 12, 16, 20, 24, 32];
 const PROCS = [0, 2];
 
-function Scale({ v, focus, current, recommended }: { v: V; focus: Turn; current: boolean; recommended: boolean }) {
+type Live = { v: V; load: Load };
+const liveKey = (v: V, turn: Turn, l: Load) => `${v}:${turn}:${l.working}:${l.idle}:${l.procs}`;
+
+/** Arrow keys on a strip move the choice to the neighbouring cell, skipping
+ * the empty "–" cells, and choose it. */
+function stripKeys(e: React.KeyboardEvent<HTMLTableElement>) {
+  const d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button.sm-pick");
+  if (!d || !btn) return;
+  // The picker switches direction on arrows at the document; inside a strip
+  // they move the choice instead.
+  e.preventDefault();
+  e.stopPropagation();
+  const rows = [...e.currentTarget.querySelectorAll("tbody tr")];
+  const grid = rows.map((tr) => [...tr.querySelectorAll("td")]);
+  let r = rows.indexOf(btn.closest("tr")!);
+  let c = grid[r].indexOf(btn.closest("td")!);
+  for (;;) {
+    r += d[0];
+    c += d[1];
+    if (r < 0 || r >= grid.length || c < 0 || c >= grid[r].length) return;
+    const next = grid[r][c].querySelector<HTMLButtonElement>("button.sm-pick");
+    if (next) {
+      next.focus();
+      next.click();
+      return;
+    }
+  }
+}
+
+/** A direction's strips. Memoised on the chosen cell's key (empty when the
+ * sample shows another direction), so choosing redraws one or two scales
+ * and not the hundreds of marks on the page. */
+const Scale = React.memo(function Scale({ v, focus, current, recommended, chosen, pick }: { v: V; focus: Turn; current: boolean; recommended: boolean; chosen: string; pick: (v: V, turn: Turn, load: Load) => void }) {
+  const keysOf = (turns: Turn[]) => turns.flatMap((t) => PROCS.flatMap((p) => COUNTS.map((c) => stripLoad(t, c, p)).filter((l): l is Load => !!l).map((l) => liveKey(v, t, l))));
+  const has20 = keysOf(TURNS).includes(chosen);
+  const has60 = keysOf([focus]).includes(chosen);
   const head = (size: number) => (
     <thead>
       <tr>
@@ -372,7 +414,7 @@ function Scale({ v, focus, current, recommended }: { v: V; focus: Turn; current:
       </tr>
     </thead>
   );
-  const row = (turn: Turn, p: number, size: number, first: boolean) => (
+  const row = (turn: Turn, p: number, size: number, first: boolean, hasChosen: boolean) => (
     <tr key={`${turn}-${p}`} data-first={first || undefined}>
       {first ? (
         <th scope="rowgroup" rowSpan={2} className="sm-rowhead sm-turnhead">
@@ -384,7 +426,21 @@ function Scale({ v, focus, current, recommended }: { v: V; focus: Turn; current:
       </th>
       {COUNTS.map((c) => {
         const load = stripLoad(turn, c, p);
-        return <td key={c}>{load ? <Cell v={v} load={load} turn={turn} size={size} /> : <span className="sm-none">{T.noCell}</span>}</td>;
+        if (!load)
+          return (
+            <td key={c}>
+              <span className="sm-none">{T.noCell}</span>
+            </td>
+          );
+        const on = liveKey(v, turn, load) === chosen;
+        const entry = hasChosen ? on : first && p === PROCS[0] && turn === (size === 20 ? TURNS[0] : focus) && c === (turn === "worker" ? COUNTS[1] : COUNTS[0]);
+        return (
+          <td key={c}>
+            <button type="button" className="sm-pick" aria-pressed={on} tabIndex={entry ? 0 : -1} aria-label={T.pickLabel(T.names[v - 1], T.states[turn], c, p)} onClick={() => pick(v, turn, load)}>
+              <Cell v={v} load={load} turn={turn} size={size} />
+            </button>
+          </td>
+        );
       })}
     </tr>
   );
@@ -397,26 +453,25 @@ function Scale({ v, focus, current, recommended }: { v: V; focus: Turn; current:
       <div className="sm-grids">
         <figure>
           <figcaption>{T.scaleHead}</figcaption>
-          <table className="sm-grid" data-size={20} data-v={v}>
+          <table className="sm-grid" data-size={20} data-v={v} onKeyDown={stripKeys}>
             {head(20)}
             {TURNS.map((t) => (
-              <tbody key={t}>{PROCS.map((p, i) => row(t, p, 20, i === 0))}</tbody>
+              <tbody key={t}>{PROCS.map((p, i) => row(t, p, 20, i === 0, has20))}</tbody>
             ))}
           </table>
         </figure>
         <figure className="sm-zoom">
           <figcaption>{T.zoomHead(T.states[focus])}</figcaption>
-          <table className="sm-grid" data-size={60} data-v={v}>
+          <table className="sm-grid" data-size={60} data-v={v} onKeyDown={stripKeys}>
             {head(60)}
-            <tbody>{PROCS.map((p, i) => row(focus, p, 60, i === 0))}</tbody>
+            <tbody>{PROCS.map((p, i) => row(focus, p, 60, i === 0, has60))}</tbody>
           </table>
         </figure>
         <EnergyTable v={v} />
-        <Cycle v={v} turn={focus} />
       </div>
     </section>
   );
-}
+});
 
 /** The energy at every wave column, in numbers, so each step can be read
  * to go the right way. */
@@ -477,31 +532,40 @@ function EnergyTable({ v }: { v: V }) {
   );
 }
 
-/** One enlarged mark that steps through the counts by itself, so 7 -> 8
- * and every later step can be watched in place. Still under reduced
- * motion (it then shows 8, the merge). */
+/** The one live sample. It animates the chosen direction, state and count
+ * at 120 px with its 20 px row-size copy (the page's only other moving
+ * mark), can step through the counts by itself, and pauses while it is
+ * off-screen. Under reduced motion or Liike pois it is still too; stepping
+ * still runs there when asked for, because it changes the count in place
+ * rather than moving anything. */
 const CYCLE = [3, 5, 7, 8, 10, 12, 16, 20, 24, 32];
-function Cycle({ v, turn }: { v: V; turn: Turn }) {
-  const still = useStill();
-  const [i, setI] = useState(3);
+function LiveSample({ live, setLive, turn }: { live: Live; setLive: (f: (l: Live) => Live) => void; turn: Turn }) {
+  const ref = useRef<HTMLElement>(null);
+  const [seen, setSeen] = useState(true);
+  // While stepping, the count lives here so a step redraws only the sample.
+  const [stepN, setStepN] = useState<number | null>(null);
+  const stepping = stepN !== null;
   React.useEffect(() => {
-    if (still) return;
-    const t = setInterval(() => setI((x) => (x + 1) % CYCLE.length), 1800);
+    const el = ref.current;
+    if (!el) return;
+    const o = new IntersectionObserver(([e]) => setSeen(e.isIntersecting));
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+  React.useEffect(() => {
+    if (!stepping || !seen) return;
+    const t = setInterval(() => setStepN((n) => CYCLE.find((c) => c > (n ?? 0)) ?? CYCLE[0]), 1800);
     return () => clearInterval(t);
-  }, [still]);
-  const n = still ? 8 : CYCLE[i];
-  const load = stripLoad(turn, n, 0) ?? { working: n, idle: 0, procs: 0 };
-  return (
-    <figure className="sm-cycle" data-testid={`cycle-${v}`}>
-      <figcaption>{T.cycleHead}</figcaption>
-      <Cell v={v} load={load} turn={turn} size={20} />
-      <Cell v={v} load={load} turn={turn} size={80} />
-      <output className="sm-cycle-n">{T.cycleCount(n)}</output>
-    </figure>
-  );
-}
-
-function Try({ load, setLoad, turn }: { load: Load; setLoad: (f: (l: Load) => Load) => void; turn: Turn }) {
+  }, [stepping, seen]);
+  const load = stepN === null ? live.load : { ...live.load, working: Math.max(0, stepN - live.load.idle) };
+  /** Stops stepping and keeps the count it reached. */
+  const settle = (f: (l: Load) => Load = (l) => l) => {
+    setStepN(null);
+    setLive((l) => ({ ...l, load: f(load) }));
+  };
+  // A new choice from the strip or the direction buttons ends stepping.
+  React.useEffect(() => setStepN(null), [live]);
+  const setLoad = (f: (l: Load) => Load) => settle(f);
   const step = (id: string, label: string, f: (l: Load) => Load) => (
     <button type="button" className="ra-event sm-step" data-testid={id} aria-label={label} onClick={() => setLoad(f)}>
       {id.endsWith("plus") ? "+" : "−"}
@@ -509,27 +573,55 @@ function Try({ load, setLoad, turn }: { load: Load; setLoad: (f: (l: Load) => Lo
   );
   const clamp = (x: number, hi: number) => Math.max(0, Math.min(hi, x));
   return (
+    <section ref={ref} className="sm-live" data-testid="live" data-sm-live="" data-sm-offscreen={seen ? undefined : ""} aria-label={T.liveHead}>
+      <div className="sm-live-marks">
+        <Cell v={live.v} load={load} turn={turn} size={120} />
+        <Cell v={live.v} load={load} turn={turn} size={20} />
+      </div>
+      <div className="sm-live-body">
+        <p className="sm-live-what" data-testid="live-what">
+          <strong>{T.liveHead}:</strong> {T.names[live.v - 1]} · {T.states[turn]} · {T.said(load.working + load.idle, load.idle, load.procs) || T.noWork}
+        </p>
+        <div className="sm-live-controls">
+          <span className="ra-events" role="group" aria-label={T.liveDirection}>
+            {([1, 2, 3] as V[]).map((x) => (
+              <button key={x} type="button" className="ra-event" data-testid={`live-v${x}`} aria-pressed={live.v === x} onClick={() => setLive((l) => ({ ...l, v: x }))}>
+                {x}
+              </button>
+            ))}
+          </span>
+          <span>
+            {T.workers} {step("sub-minus", T.minus, (l) => ({ ...l, working: clamp(l.working - (l.working > 16 ? 4 : l.working > 12 ? 2 : 1), 40) }))}
+            <output data-testid="sub-count">{load.working + load.idle}</output>
+            {step("sub-plus", T.plus, (l) => ({ ...l, working: clamp(l.working + (l.working >= 16 ? 4 : l.working >= 12 ? 2 : 1), 40) }))}
+          </span>
+          <span>
+            {T.waitingWorkers} {step("idle-minus", T.minus, (l) => ({ ...l, idle: clamp(l.idle - 1, 4) }))}
+            <output>{load.idle}</output>
+            {step("idle-plus", T.plus, (l) => ({ ...l, idle: clamp(l.idle + 1, 4) }))}
+          </span>
+          <span>
+            {T.processes} {step("proc-minus", T.minus, (l) => ({ ...l, procs: clamp(l.procs - 1, 8) }))}
+            <output data-testid="proc-count">{load.procs}</output>
+            {step("proc-plus", T.plus, (l) => ({ ...l, procs: clamp(l.procs + 1, 8) }))}
+          </span>
+          <button type="button" className="ra-event" data-testid="live-step" aria-pressed={stepping} onClick={() => (stepping ? settle() : setStepN(load.working + load.idle))}>
+            {T.cycleHead}
+          </button>
+        </div>
+        <p className="sm-live-hint">{T.liveHint}</p>
+      </div>
+    </section>
+  );
+}
+
+/** All three directions side by side at the live sample's load, still. */
+function Try({ load, turn }: { load: Load; turn: Turn }) {
+  return (
     <section className="sm-try" data-testid="try">
       <h2>
-        <strong>{T.tryHead}</strong> · {T.states[turn]}
+        <strong>{T.tryHead}</strong> · {T.states[turn]} · {T.said(load.working + load.idle, load.idle, load.procs) || T.noWork}
       </h2>
-      <div className="sm-try-controls">
-        <span>
-          {T.workers} {step("sub-minus", T.minus, (l) => ({ ...l, working: clamp(l.working - (l.working > 16 ? 4 : l.working > 12 ? 2 : 1), 40) }))}
-          <output data-testid="sub-count">{load.working + load.idle}</output>
-          {step("sub-plus", T.plus, (l) => ({ ...l, working: clamp(l.working + (l.working >= 16 ? 4 : l.working >= 12 ? 2 : 1), 40) }))}
-        </span>
-        <span>
-          {T.waitingWorkers} {step("idle-minus", T.minus, (l) => ({ ...l, idle: clamp(l.idle - 1, 4) }))}
-          <output>{load.idle}</output>
-          {step("idle-plus", T.plus, (l) => ({ ...l, idle: clamp(l.idle + 1, 4) }))}
-        </span>
-        <span>
-          {T.processes} {step("proc-minus", T.minus, (l) => ({ ...l, procs: clamp(l.procs - 1, 8) }))}
-          <output data-testid="proc-count">{load.procs}</output>
-          {step("proc-plus", T.plus, (l) => ({ ...l, procs: clamp(l.procs + 1, 8) }))}
-        </span>
-      </div>
       <div className="sm-try-marks">
         {([1, 2, 3] as V[]).map((v) => (
           <figure key={v}>
@@ -749,10 +841,40 @@ function Phone({ v, sel, setSel }: { v: V; sel: string; setSel: (id: string) => 
 /** The recommended direction; result.md gives the reasons. */
 const RECOMMENDED: V = 2;
 
+/** The selected direction's rails; memoised so the live sample's changes
+ * do not redraw them. */
+const Rails = React.memo(function Rails({ v, sel, setSel }: { v: V; sel: string; setSel: (id: string) => void }) {
+  return (
+    <>
+      <p className="sm-current">
+        {T.current} <strong>{T.names[v - 1]}</strong>
+      </p>
+      <div className="sm-cols">
+        <figure className="sm-fig sm-fig-wide">
+          <figcaption>{T.colWide}</figcaption>
+          <Rail v={v} rows={BASE_ROWS} sel={sel} setSel={setSel} workspaces testId="rail-wide" />
+        </figure>
+        <figure className="sm-fig sm-fig-narrow">
+          <figcaption>{T.colNarrow}</figcaption>
+          <Rail v={v} rows={BASE_ROWS} sel={sel} setSel={setSel} narrow testId="rail-narrow" />
+        </figure>
+        <figure className="sm-fig sm-fig-phone">
+          <figcaption>{T.colPhone}</figcaption>
+          <Phone v={v} sel={sel} setSel={setSel} />
+        </figure>
+      </div>
+    </>
+  );
+});
+
 function Stage({ v }: { v: V }) {
   const [focus, setFocus] = useState<Turn>("working");
   const still = useStill();
-  const [load, setLoad] = useState<Load>({ working: 8, idle: 0, procs: 2 });
+  const [live, setLive] = useState<Live>({ v, load: { working: 8, idle: 0, procs: 2 } });
+  const pick = React.useCallback((x: V, turn: Turn, load: Load) => {
+    setLive({ v: x, load });
+    setFocus(turn);
+  }, []);
   const [sel, setSel] = useState("");
   const [message, setMessage] = useState("");
   toastSink = setMessage;
@@ -771,6 +893,7 @@ function Stage({ v }: { v: V }) {
     <MemoryRouter>
       <StatusBellProvider items={[]}>
         <div className="ra-review" data-v={v}>
+          <div className="ra-top">
           <header className="ra-bar">
             <strong className="ra-title">{T.title}</strong>
             <p className="ra-intro">{T.intro}</p>
@@ -803,27 +926,13 @@ function Stage({ v }: { v: V }) {
               </span>
             </div>
           </header>
-          {([1, 2, 3] as V[]).map((x) => (
-            <Scale key={x} v={x} focus={focus} current={x === v} recommended={x === RECOMMENDED} />
-          ))}
-          <Try load={load} setLoad={setLoad} turn={focus} />
-          <p className="sm-current">
-            {T.current} <strong>{T.names[v - 1]}</strong>
-          </p>
-          <div className="sm-cols">
-            <figure className="sm-fig sm-fig-wide">
-              <figcaption>{T.colWide}</figcaption>
-              <Rail v={v} rows={BASE_ROWS} sel={sel} setSel={setSel} workspaces testId="rail-wide" />
-            </figure>
-            <figure className="sm-fig sm-fig-narrow">
-              <figcaption>{T.colNarrow}</figcaption>
-              <Rail v={v} rows={BASE_ROWS} sel={sel} setSel={setSel} narrow testId="rail-narrow" />
-            </figure>
-            <figure className="sm-fig sm-fig-phone">
-              <figcaption>{T.colPhone}</figcaption>
-              <Phone v={v} sel={sel} setSel={setSel} />
-            </figure>
+          <LiveSample live={live} setLive={setLive} turn={focus} />
           </div>
+          {([1, 2, 3] as V[]).map((x) => (
+            <Scale key={x} v={x} focus={focus} current={x === v} recommended={x === RECOMMENDED} chosen={live.v === x ? liveKey(x, focus, live.load) : ""} pick={pick} />
+          ))}
+          <Try load={live.load} turn={focus} />
+          <Rails v={v} sel={sel} setSel={setSel} />
           {message ? (
             <p className="ra-toast" role="status">
               {message}

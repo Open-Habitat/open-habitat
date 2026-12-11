@@ -2,10 +2,11 @@
    mounted, so production's html/body lock does not apply. */
 html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); height: auto; overflow: visible; }
 .ra-review { padding-bottom: 96px; font: 13px/1.45 var(--ah-font, system-ui); }
-.ra-bar {
-  position: sticky; top: 0; z-index: 50; display: grid; gap: 6px;
-  padding: 8px 16px 10px; background: var(--ah-surface); border-bottom: 1px solid var(--ah-line);
+.ra-top {
+  position: sticky; top: 0; z-index: 50; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start;
+  background: var(--ah-surface); border-bottom: 1px solid var(--ah-line);
 }
+.ra-bar { display: grid; gap: 6px; padding: 8px 16px 10px; }
 .ra-title { font-weight: 600; font-size: 15px; }
 .ra-intro { margin: 0; max-width: 1080px; }
 .ra-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
@@ -26,9 +27,30 @@ html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); height: 
   background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
 }
 .proto-picker-item { white-space: nowrap; }
+
+/* ---------- The live sample: the page's one animated mark ---------- */
+.sm-live { display: flex; gap: 14px; align-items: center; padding: 8px 16px 10px; max-width: 560px; }
+.sm-live-marks { display: flex; align-items: flex-end; gap: 12px; flex: none; }
+.sm-live-body { display: grid; gap: 6px; min-width: 0; }
+.sm-live-what { margin: 0; color: var(--ah-ink-2); }
+.sm-live-what strong { color: var(--ah-ink); font-weight: 600; }
+.sm-live-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.sm-live-controls > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sm-live-controls output { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.sm-live-hint { margin: 0; font-size: 11.5px; color: var(--ah-muted); }
+@media (max-width: 1180px) {
+  .ra-top { grid-template-columns: 1fr; }
+  .sm-live { border-top: 1px solid var(--ah-line); max-width: none; padding-top: 6px; }
+  .ra-intro { display: none; }
+}
 @media (max-width: 600px) {
-  .ra-bar { position: static; padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; }
-  .ra-intro, .ra-lines { display: none; }
+  /* The header scrolls away; the live sample alone stays at the top. */
+  .ra-top { display: contents; }
+  .ra-bar { padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; background: var(--ah-surface); }
+  .ra-intro, .ra-lines, .sm-live-hint { display: none; }
+  .sm-live { position: sticky; top: 0; z-index: 50; background: var(--ah-surface); border-bottom: 1px solid var(--ah-line); padding: 6px 10px; gap: 10px; font-size: 11.5px; }
+  .sm-live-marks .sm-host:first-child { width: 72px !important; height: 72px !important; --sm-s: 72px !important; }
+  .sm-live-controls { gap: 4px 10px; }
 }
 
 /* ---------- Try it and the scales ---------- */
@@ -36,9 +58,6 @@ html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); height: 
 .sm-try h2, .sm-scale h2 { margin: 0 0 8px; font: 400 13px/1.45 var(--ah-font); color: var(--ah-ink-2); max-width: 1100px; }
 .sm-try h2, .sm-scale h2 strong { font-weight: 600; color: var(--ah-ink); }
 .sm-scale[data-current] { border-color: var(--ah-ink-2); }
-.sm-try-controls { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
-.sm-try-controls > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.sm-try-controls output { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
 .sm-step { min-width: 28px; padding: 0 6px; }
 .sm-try-marks { display: flex; flex-wrap: wrap; gap: 12px 36px; margin-top: 10px; }
 .sm-try-marks figure { margin: 0; display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 16px; }
@@ -49,8 +68,13 @@ html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); height: 
 .sm-grid { border-collapse: collapse; }
 .sm-grid th { font: 600 11px/1.2 var(--ah-font); color: var(--ah-muted); text-align: center; padding: 2px 3px; font-variant-numeric: tabular-nums; }
 .sm-grid .sm-rowhead { text-align: left; font-weight: 400; white-space: nowrap; padding-right: 8px; }
-.sm-grid td { padding: 4px 5px; text-align: center; line-height: 0; }
-.sm-grid[data-size="60"] td { padding: 8px 10px; }
+.sm-grid td { padding: 1px 2px; text-align: center; line-height: 0; }
+.sm-grid[data-size="60"] td { padding: 5px 7px; }
+/* A strip cell chooses the live sample. */
+.sm-pick { display: inline-block; padding: 3px; margin: 0; border: 0; background: none; border-radius: var(--ah-r-sm, 4px); cursor: pointer; line-height: 0; }
+.sm-pick:hover { background: var(--ah-hover, var(--ah-sunken)); }
+.sm-pick:focus-visible { outline: 2px solid var(--ah-focus, var(--ah-accent)); outline-offset: 0; }
+.sm-pick[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--ah-ink); }
 .sm-grid tbody[data-first], .sm-grid tbody + tbody tr:first-child > * { border-top: 1px solid var(--ah-line); }
 .sm-grid .sm-turnhead { vertical-align: middle; font-weight: 500; color: var(--ah-ink-2); }
 .sm-grid .sm-prochead { font-weight: 400; color: var(--ah-muted); padding-right: 6px; text-align: right; }
@@ -59,7 +83,7 @@ html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); height: 
 .sm-current { margin: 20px 16px 0; color: var(--ah-ink-2); }
 @media (max-width: 600px) {
   .sm-try, .sm-scale { margin: 10px 10px 0; padding: 10px; }
-  .sm-grid td { padding: 4px 3px; }
+  .sm-grid td { padding: 1px; }
   .sm-grid th { padding: 2px 1px; }
 }
 
@@ -147,14 +171,21 @@ li[data-sm-unseen] .ah-nav-label { font-weight: 600; }
 .ah-now-dot .sm-disc svg { width: 10px; height: 10px; }
 
 
-/* Liike pois: the reduced-motion frame by hand, production's mark too. */
-[data-sm-still] .oh-mark *, [data-sm-still] .sm-bar { animation: none !important; }
+/* Still marks: everything on the page except the live sample, and the live
+   sample too under Liike pois. This is production's reduced-motion form
+   (HabitatMark.css): no animation, and the resident shows its state by
+   position and size instead. */
+.ra-review :not([data-sm-live], [data-sm-live] *),
+[data-sm-still] .ra-review * { animation: none !important; }
+.ra-review .oh-mark:not([data-sm-live] *):is([data-state="thinking"], [data-state="awaited"]) .oh-dot,
+[data-sm-still] .ra-review .oh-mark:is([data-state="thinking"], [data-state="awaited"]) .oh-dot { transform: scale(0.6); }
+.ra-review .oh-mark:not([data-sm-live] *):not([data-variant="ring"]):is([data-state="waiting"], [data-state="read"], [data-state="saving"]) .oh-dot,
+[data-sm-still] .ra-review .oh-mark:not([data-variant="ring"]):is([data-state="waiting"], [data-state="read"], [data-state="saving"]) .oh-dot { transform: translate(var(--tx), var(--ty)); }
+/* The live sample off-screen holds its frame. */
+[data-sm-live][data-sm-offscreen] * { animation-play-state: paused !important; }
 
-/* The energy table and the self-stepping mark. */
+/* The energy table. */
 .sm-etable td { line-height: 1.3; font: 400 11.5px/1.3 var(--ah-font); font-variant-numeric: tabular-nums; color: var(--ah-ink-2); padding: 2px 6px; }
-.sm-cycle { display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px 16px; }
-.sm-cycle figcaption { grid-column: 1 / -1; }
-.sm-cycle-n { grid-column: 1 / -1; font-variant-numeric: tabular-nums; font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {
   .sm-layer *, .sm-bar {
