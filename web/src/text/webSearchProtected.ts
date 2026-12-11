@@ -35,7 +35,7 @@ const fi = {
     companion_unavailable:
       "Suojattu säilö ei vastannut. Lue tila ennen uutta yritystä.",
     native_unavailable:
-      "Suojattu säilö muuttui, mutta kotihakemiston avaintiedostoa ei voitu päivittää. Lue tila ennen uutta yritystä.",
+      "Kotihakemiston avaintiedostoa ei voitu päivittää. Lue tila ennen uutta yritystä.",
     unknown: "Muutoksen tila jäi epäselväksi. Lue tila ennen uutta yritystä.",
   } as Record<string, string>,
 };
@@ -73,7 +73,7 @@ const en: typeof fi = {
     companion_unavailable:
       "Protected storage did not answer. Read the state before another try.",
     native_unavailable:
-      "Protected storage changed, but the key file in your home could not be updated. Read the state before another try.",
+      "The key file in your home could not be updated. Read the state before another try.",
     unknown:
       "The change's outcome is unknown. Read the state before another try.",
   },

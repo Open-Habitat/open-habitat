@@ -242,11 +242,15 @@ that search on their own. Settings and the changelog say so.
   session. `key` takes `{"key": ...}` (1 KiB, the search key shape, not the
   sentinel). Replies carry only the state; no log, error or reply carries
   the key.
-- **Home sentinel.** After the companion holds a key, the gateway asks the
+- **Home sentinel.** Before the companion receives a key, the gateway asks the
   person's daemon (`/internal/v1/web-search/protected`, gateway only, no
   key in the request) to replace `~/.config/web-search/key.json` with
   `{"api_key": "OH_SENTINEL_brave_search_not_a_key", "backend": "brave",
-  "source": "protected"}`. The extension keeps reading its native file.
+  "source": "protected"}`. A write whose companion step fails or is
+  uncertain leaves the sentinel; Settings then shows it as a leftover
+  placeholder to remove. One person's operations, from Settings and the
+  CLI, run one at a time, so a disconnect cannot remove the sentinel of a
+  write that started meanwhile. The extension keeps reading its native file.
   While the file is protected, the daemon refuses the person's own save and
   removal (`search_key_protected`, 409) and keeps it against a site copy.
   Disconnect lets the companion drop the key first and removes the sentinel

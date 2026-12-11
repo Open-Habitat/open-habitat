@@ -53,7 +53,7 @@ var (
 		"nothing_granted":       "the sign-in granted no permission",
 		"application_missing":   "the server has no Microsoft application for this organisation and level",
 		"failed":                "the operation failed",
-		"native_unavailable":    "protected storage changed, but the home search key file could not be updated; read status in Settings before retrying",
+		"native_unavailable":    "the home search key file could not be updated; read status in Settings before retrying",
 	}
 )
 

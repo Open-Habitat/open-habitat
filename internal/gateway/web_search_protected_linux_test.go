@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/secrets"
 )
@@ -83,8 +84,10 @@ func TestWebSearchProtectedSettings(t *testing.T) {
 		{"unknown operation", "read", "", 404, "", ""},
 		{"query", "status?person=bob", "", 400, "", ""},
 		{"wrong method", "status", "", 405, "", ""},
-		{"companion failure", "key", `{"key":"` + protectedTestKey + `"}`, 503, "key", ""},
-		{"daemon failure", "key", `{"key":"` + protectedTestKey + `"}`, 503, "key", "true"},
+		// The sentinel goes in first and stays when the companion fails, and
+		// a key never reaches the companion while the home is unprotected.
+		{"companion failure", "key", `{"key":"` + protectedTestKey + `"}`, 503, "key", "true"},
+		{"daemon failure", "key", `{"key":"` + protectedTestKey + `"}`, 503, "", "true"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h, a, _, _, _ := fixture(t)
@@ -153,8 +156,9 @@ func TestWebSearchProtectedSettings(t *testing.T) {
 	}
 }
 
-// A disconnect the companion did not finish leaves the home sentinel, so
-// no key comes back into the home while the companion may still hold one.
+// A disconnect the companion did not finish leaves the home sentinel, and
+// a write whose outcome is unknown keeps the sentinel it put first, so no
+// key comes back into the home while the companion may still hold one.
 func TestWebSearchProtectedDisconnectKeepsSentinelUntilAbsent(t *testing.T) {
 	_, a, _, _, _ := fixture(t)
 	stub := &egressStub{}
@@ -169,8 +173,8 @@ func TestWebSearchProtectedDisconnectKeepsSentinelUntilAbsent(t *testing.T) {
 	a.egressFixture = func(context.Context, string, int, string, string, string) (secrets.EgressState, error) {
 		return secrets.EgressAbsent, nil
 	}
-	if _, code := a.protectedSearch(context.Background(), m, "key", protectedTestKey); code != "companion_unavailable" || len(stub.sentinels) != 0 {
-		t.Fatalf("a write the companion did not keep wrote the sentinel: %q %v", code, stub.sentinels)
+	if _, code := a.protectedSearch(context.Background(), m, "key", protectedTestKey); code != "companion_unavailable" || len(stub.sentinels) != 1 || !stub.sentinels[0] {
+		t.Fatalf("a write the companion did not keep: %q %v", code, stub.sentinels)
 	}
 }
 
@@ -255,5 +259,62 @@ func TestMicrosoftCLIWebSearchRefusals(t *testing.T) {
 	}
 	if len(stub.calls) != 0 {
 		t.Fatal("companion reached", stub.calls)
+	}
+}
+
+// A disconnect paused between its companion call and its sentinel removal
+// cannot remove the sentinel of a write that a second request started
+// meanwhile: the person's protected operations run one at a time.
+func TestWebSearchProtectedOperationsAreSerialized(t *testing.T) {
+	_, a, _, _, _ := fixture(t)
+	m := Identity{Username: "alice", UID: 1001}
+	var mu sync.Mutex
+	var order []string
+	paused := make(chan struct{})
+	release := make(chan struct{})
+	a.egressFixture = func(_ context.Context, _ string, _ int, _, op, _ string) (secrets.EgressState, error) {
+		mu.Lock()
+		order = append(order, "companion:"+op)
+		mu.Unlock()
+		if op == "disconnect" {
+			return secrets.EgressAbsent, nil
+		}
+		return secrets.EgressReady, nil
+	}
+	a.sentinelSeam = func(_ context.Context, _ Identity, on bool) error {
+		mu.Lock()
+		order = append(order, map[bool]string{true: "sentinel:on", false: "sentinel:off"}[on])
+		mu.Unlock()
+		if !on {
+			close(paused)
+			<-release
+		}
+		return nil
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		unlock := a.protectedLock(m.Username)
+		defer unlock()
+		a.protectedSearch(context.Background(), m, "disconnect", "")
+	}()
+	<-paused
+	wrote := make(chan struct{})
+	go func() {
+		defer close(wrote)
+		unlock := a.protectedLock(m.Username)
+		defer unlock()
+		a.protectedSearch(context.Background(), m, "key", protectedTestKey)
+	}()
+	select {
+	case <-wrote:
+		t.Fatal("a write ran inside a paused disconnect")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	<-done
+	<-wrote
+	if got := strings.Join(order, ","); got != "companion:disconnect,sentinel:off,sentinel:on,companion:key" {
+		t.Fatalf("order %s", got)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/egress"
@@ -44,10 +45,29 @@ func (a *Auth) egressCall() egressCaller {
 	return secrets.CallEgressControl
 }
 
-// protectedSearch runs one operation on the companion and then the home
-// sentinel step it needs. It returns the companion's state or a contract
-// error code. The key is used only for the companion call.
+// protectedLock serializes one person's protected-search operations across
+// Settings and the CLI, so a disconnect's sentinel removal can never land
+// after a concurrent write has stored a new key. Callers take it before
+// their authorization check, so a request that waited is checked afresh.
+func (a *Auth) protectedLock(person string) func() {
+	v, _ := a.protectedLocks.LoadOrStore(person, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
+// protectedSearch runs one operation and the home sentinel step it needs,
+// in the order that keeps the home protected whenever the companion may
+// hold a key: a write puts the sentinel in place before the companion
+// receives the key, and a disconnect removes it only once the companion
+// reports it holds none. A failed or uncertain write leaves the sentinel,
+// which Settings offers to remove. It returns the companion's state or a
+// contract error code. The key is used only for the companion call. The
+// caller holds protectedLock.
 func (a *Auth) protectedSearch(ctx context.Context, m Identity, op, key string) (secrets.EgressState, string) {
+	if op == "key" && a.searchSentinel(ctx, m, true) != nil {
+		return "", "native_unavailable"
+	}
 	state, err := a.egressCall()(ctx, m.Username, m.UID, braveSearchRoute, op, key)
 	if err != nil {
 		return "", "companion_unavailable"
@@ -56,10 +76,6 @@ func (a *Auth) protectedSearch(ctx context.Context, m Identity, op, key string) 
 	case op == "key" && state == secrets.EgressAbsent:
 		// The companion said it holds nothing after a write.
 		return "", "companion_unavailable"
-	case op == "key":
-		if a.searchSentinel(ctx, m, true) != nil {
-			return "", "native_unavailable"
-		}
 	case op == "disconnect" && state == secrets.EgressAbsent:
 		if a.searchSentinel(ctx, m, false) != nil {
 			return "", "native_unavailable"
@@ -158,6 +174,7 @@ func (a *Auth) webSearchProtected() http.HandlerFunc {
 		}
 		// A key replacement stops and reaps the serving proxy before the
 		// new one starts.
+		defer a.protectedLock(s.identity.Username)()
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 		defer cancel()
 		before, ok := a.companionAuthorize(ctx, w, r, s)

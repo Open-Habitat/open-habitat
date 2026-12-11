@@ -323,6 +323,15 @@ func (c *microsoftCLI) begin(w http.ResponseWriter, r *http.Request) {
 	}
 	t := &cliTx{key: txKey(secret), code: code, op: body.Operation, conn: body.Connection, level: body.Level, searchKey: body.Key, state: txUnconfirmed, expires: now.Add(cliTxUnconfirmed)}
 	c.txs[t.key] = t
+	if t.searchKey != "" {
+		// A key must not outlive an abandoned transaction waiting for the
+		// next CLI request to sweep it.
+		time.AfterFunc(cliTxUnconfirmed+time.Second, func() {
+			c.mu.Lock()
+			c.sweepLocked(c.a.now())
+			c.mu.Unlock()
+		})
+	}
 	c.a.log.Info("microsoft_cli", "outcome", "begun", "operation", t.op)
 	writeJSON(w, map[string]any{"schema_version": 1, "transaction": secret, "code": showCode(code), "expires_in": int(cliTxUnconfirmed / time.Second)})
 }
@@ -741,6 +750,9 @@ func (c *microsoftCLI) execute(parent context.Context, t *cliTx, key string) str
 	ctx, cancel := context.WithTimeout(parent, 30*time.Second)
 	defer cancel()
 	m := t.identity
+	if strings.HasPrefix(t.op, "web-search-") {
+		defer c.a.protectedLock(m.Username)()
+	}
 	before, ok := c.authorize(ctx, t)
 	if !ok {
 		return "session_ended"

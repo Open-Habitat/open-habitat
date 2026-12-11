@@ -116,10 +116,18 @@ test("a key moves into protected storage write-only, and the home keeps only the
   await expect(page.getByTestId("search-tile-brave")).toBeVisible();
 });
 
-test("a failed companion changes nothing in the home and says so", async ({
+test("a failed companion write leaves only the placeholder, which can be removed", async ({
   page,
 }) => {
-  await signIn(page, true);
+  const headers = await signIn(page, true);
+  expect(
+    (
+      await page.request.post("/api/v1/web-search/key", {
+        headers,
+        data: { backend: "brave", key: ownKey },
+      })
+    ).ok(),
+  ).toBe(true);
   await page.goto("/settings/agent-data");
   const section = page.getByTestId("search-protected");
   await expect(section).toHaveAttribute("data-state", "absent");
@@ -131,6 +139,16 @@ test("a failed companion changes nothing in the home and says so", async ({
   await expect(dialog.getByTestId("search-protected-failed")).toContainText(
     "Suojattu säilö ei vastannut",
   );
+  // The home was protected before the companion was asked, and stays so.
+  expect((await homeKey(page)).source).toBe("protected");
+  await page.request.get("/fixture/web-search-protected?step=up");
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(page.getByTestId("search-protected-state")).toContainText(
+    "paikkamerkki",
+  );
+  await page.getByTestId("search-protected-remove").click();
+  await expect(page.getByTestId("search-tile-brave")).toBeVisible();
   expect((await homeKey(page)).present).toBe(false);
 });
 

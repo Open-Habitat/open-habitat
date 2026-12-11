@@ -293,6 +293,8 @@ type Auth struct {
 	messagingFixture messagingCaller
 	microsoftFixture microsoftCompanionCaller
 	egressFixture    egressCaller
+	// protectedLocks holds one *sync.Mutex per person for protected search.
+	protectedLocks sync.Map
 	// sentinelSeam replaces the daemon's sentinel step in unit tests.
 	sentinelSeam     func(context.Context, Identity, bool) error
 	githubExpiryFile string
