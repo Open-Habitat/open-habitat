@@ -7,10 +7,10 @@ status: untriaged
 priority: normal
 provenance: chat
 source_ref: chat:open-habitat-dev/2026-12-11/slack
-preparation: pending
+preparation: ready
 ---
 
-# Slack integration: the agent reads and posts in the person's Slack
+# Slack integration: the agent reads the person's Slack and posts in their name
 
 ## Description
 
@@ -22,3 +22,9 @@ Open before scheduling:
 - Read and post from the agent (above), or talk to the Habitat agent from inside Slack, or both.
 - Whether the workspace allows a third-party Slack app, and who installs it (workspace admin approval).
 - Where the user token is kept, which follows the credential-isolation decision that is open at the moment.
+
+## Decisions
+
+### 2026-12-11T09:14:51Z · @jari
+
+11.12.: the agent reads the person's Slack (channels, DMs) and posts in their name when asked in a conversation, like m365-teams-messages. Not talking to the Habitat agent from inside Slack. Next action: investigation (Slack app type and scopes, workspace admin approval, token storage, tool surface by analogy with Teams), result in the issue; implementation needs its own agreement.
