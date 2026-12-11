@@ -1,0 +1,32 @@
+---
+created: 2026-12-11
+updated: 2026-12-11
+type: improvement
+reporter: conductor
+status: untriaged
+priority: normal
+provenance: other
+provenance_detail: lab layout audit
+source_ref: lab:visual/D2D3D6D7
+---
+
+# Conversation header and narrow column crowd out the title, composer controls and phone targets
+
+## Description
+
+Found by an automated layout audit of a test installation (product main c096a8eff, Chromium).
+
+**D2 (M) – Conversation header title collapses (F3).** With the rail open at 1000×800 the title button
+(`conversation-rename`) is 28 px wide for a 180 px title ("W…"), because the header carries ten controls; the same happens at
+1600×1000 beside an open offer panel. 
+
+**D3 (M) – Narrow conversation column beside an open panel (F9–F13).** With the offer panel open: at 1000 px the composer's
+`file-picker` overlaps `dictation-mic` by 364 px², `explain-toggle` is cut 17 px by the column and the menu icon 9 px; at 1280 px
+the conversation menu button is cut 9 px and the offer card title breaks inside a word ("Big / synt / hetic view" in a 70 px box).
+
+
+**D6 (L-M) – Phone header touch targets under 24 px (F4–F6).** At 390: `conversation-rename` 174×19.4, `phone-header-facts`
+174×20, `header-activity` 16×26 px.
+
+**D7 (L-M) – Model and Icon tiles at 390 px (F15, F16).** The Malli tile shows "GPT-…" and the Icon tile "From …" (Sound
+"Kalim…"): the three tiles are too narrow for their value, so the model cannot be read in the header on a phone.
