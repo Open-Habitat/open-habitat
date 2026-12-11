@@ -50,6 +50,7 @@ checks = {
     "microsoft-approval-outcome.json": "microsoft-approvals.schema.json",
     "microsoft-companion-waiting.json": "microsoft-companion.schema.json",
     "microsoft-companion-held.json": "microsoft-companion.schema.json",
+    "microsoft-companion-reauth.json": "microsoft-companion.schema.json",
     "microsoft-companion-signin.json": "microsoft-companion.schema.json",
     "microsoft-cli-begin.json": "microsoft-cli.schema.json",
     "microsoft-cli-running.json": "microsoft-cli.schema.json",
@@ -340,6 +341,7 @@ companion_view = json.loads((ROOT / "contracts/v1/examples/microsoft-companion-h
 for bad in (
     {**companion_view, "token": "x"},
     {**companion_view, "connections": [{"name": "../x", "level": "full", "state": "ready"}]},
+    {**companion_view, "connections": [{"name": "person@example.test~00000000-0000-4000-8000-0000000000a1", "level": "full", "state": "expired"}]},
     {**companion_view, "sign_in": {"state": "failed", "reason": "AADSTS50076"}},
     {**companion_view, "sign_in": {"state": "waiting", "verification_uri": "https://evil.example/"}},
 ):

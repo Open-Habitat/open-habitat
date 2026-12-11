@@ -36,12 +36,27 @@ import (
 // so the slot never runs a half-written cache and an approval shown under
 // the old generation never reaches the new one. Leftover staging and
 // removal directories are swept at start.
+//
+// The native server refreshes its tokens itself and rewrites its cache
+// (temporary file and rename, without a sync), so what is on disk after a
+// host crash may be an older refresh token than Microsoft last issued.
+// Before a native process of a connection starts, the holder writes the
+// rotation marker, holding the boot's identity, and syncs it; once the
+// process is reaped, the connection's files are synced and the marker goes.
+// A marker of an earlier boot therefore means a native process may have
+// rotated the connection's tokens and the host went down before that was
+// on disk: the connection is not used again (the resolver refuses it and
+// status says "signin_required") until a fresh sign-in replaces it. A
+// marker of this boot is a companion that stopped without the host: the
+// page cache still holds what the native process wrote, so the start
+// syncs it and clears the marker.
 
 const (
 	microsoftStoreDir   = "microsoft"
 	microsoftConnFile   = "connection.json"
 	microsoftCacheFile  = ".token-cache.json"
 	microsoftSelectFile = ".selected-account.json"
+	microsoftRotation   = ".rotation-unsynced"
 	maxConnFile         = 8 << 10
 )
 
@@ -151,7 +166,106 @@ func newMicrosoftStore(state string) (*microsoftStore, error) {
 	}
 	s := &microsoftStore{root: root}
 	s.sweep()
+	s.settle()
 	return s, nil
+}
+
+// bootID is this boot's identity; tests replace it.
+var bootID = func() string {
+	b, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	if err != nil {
+		return ""
+	}
+	id := strings.TrimSpace(string(b))
+	if !microsoftTenant.MatchString(id) { // the same lowercase GUID form
+		return ""
+	}
+	return id
+}
+
+// Rotation states of a connection.
+const (
+	rotationSettled   = iota // nothing unsynced
+	rotationThisBoot         // a native process ran in this boot
+	rotationUncertain        // since then the host went down, or unknown
+)
+
+// rotation reads the connection's marker.
+func (s *microsoftStore) rotation(name string) int {
+	b, err := readPrivate(filepath.Join(s.dir(name), microsoftRotation), 64)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return rotationSettled
+	case err != nil:
+		return rotationUncertain
+	}
+	if id := bootID(); id != "" && string(b) == id {
+		return rotationThisBoot
+	}
+	return rotationUncertain
+}
+
+// settle syncs and clears the markers this boot left: the companion
+// stopped, the host did not, so the native files are what was written.
+func (s *microsoftStore) settle() {
+	for _, name := range s.names() {
+		if s.rotation(name) == rotationThisBoot {
+			s.clearRotation(s.dir(name))
+		}
+	}
+}
+
+// clearRotation syncs the connection's files, then removes its marker;
+// a marker that cannot be cleared stays, and reads as uncertain after a
+// reboot, which is the safe side.
+func (s *microsoftStore) clearRotation(dir string) {
+	if syncTree(dir) != nil {
+		return
+	}
+	if err := os.Remove(filepath.Join(dir, microsoftRotation)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	_ = syncDir(dir)
+}
+
+// starting is the slot's Starting: before a native process of a stored
+// connection runs, its marker is on disk. A connection whose rotation is
+// uncertain is never started; nor is one when the boot's identity, or a
+// durable marker, cannot be had. A binding that is not a stored
+// connection's (a synthetic one in qualification) is not marked.
+func (s *microsoftStore) starting(b msmcp.Binding) error {
+	if _, _, ok := splitMicrosoftName(b.Account); !ok || b.Dir != s.dir(b.Account) {
+		return nil
+	}
+	if s.rotation(b.Account) == rotationUncertain {
+		return ErrRefused
+	}
+	id := bootID()
+	if id == "" {
+		return ErrRefused
+	}
+	path := filepath.Join(b.Dir, microsoftRotation)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0600)
+	if err != nil {
+		return ErrRefused
+	}
+	_, werr := f.WriteString(id)
+	serr := f.Sync()
+	if cerr := f.Close(); werr != nil || serr != nil || cerr != nil || syncDir(b.Dir) != nil {
+		return ErrRefused
+	}
+	return nil
+}
+
+// reaped is the slot's Reaped: the native process is gone, so what it wrote
+// is final and is made durable before the marker goes.
+func (s *microsoftStore) reaped(b msmcp.Binding) {
+	if _, _, ok := splitMicrosoftName(b.Account); !ok || b.Dir != s.dir(b.Account) {
+		return
+	}
+	if s.rotation(b.Account) == rotationThisBoot {
+		s.clearRotation(b.Dir)
+	}
 }
 
 // sweep removes what an interrupted sign-in or disconnect left behind.
@@ -284,7 +398,6 @@ func syncTree(dir string) error {
 	return syncDir(dir)
 }
 
-
 // remove takes a connection out of use in one rename, then deletes it. The
 // caller holds the slot paused.
 func (s *microsoftStore) remove(name string) error {
@@ -312,7 +425,7 @@ func (s *microsoftStore) remove(name string) error {
 func (s *microsoftStore) resolver() msmcp.Resolver {
 	return func(account string) (msmcp.Binding, error) {
 		c, ok := s.read(account)
-		if !ok {
+		if !ok || s.rotation(account) == rotationUncertain {
 			return msmcp.Binding{}, ErrRefused
 		}
 		op, ok := loadOperator()

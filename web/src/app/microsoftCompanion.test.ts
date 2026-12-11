@@ -83,6 +83,23 @@ describe("protected rows", () => {
     expect(rows.some((r) => r.name.startsWith("old@"))).toBe(false);
   });
 
+  it("keeps a connection that needs a fresh sign-in with its level", () => {
+    const rows = protectedRows(
+      [],
+      [name],
+      view([{ name, level: "read", state: "signin_required" }]),
+    );
+    expect(rows).toEqual([
+      {
+        kind: "held",
+        name,
+        state: "signin_required",
+        level: "read",
+        wired: true,
+      },
+    ]);
+  });
+
   it("does not guess about held entries while the companion is unread", () => {
     const rows = protectedRows(
       [account("aino@example.test", tenant)],

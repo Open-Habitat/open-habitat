@@ -2453,7 +2453,16 @@ are deleted from the person's home, and its synced folders stay there as
 ordinary files that no longer update and are not isolated. Connections not
 moved keep working in the person's own account and Settings labels them
 not isolated. The earlier grant may stay valid at Microsoft until the person
-revokes it. The only entries the broker accepts in the use directory are that
+revokes it. The native server rotates its tokens itself, so the companion
+records each native process in a synced `.rotation-unsynced` file in the
+connection's directory and removes it once the process is reaped and its
+files are synced. A connection whose marker is from an earlier boot (the host
+went down while it was in use) is not used again: Settings shows it as
+needing a fresh sign-in, which only the person can do. Do not delete the
+marker to bring a connection back; the token on disk may already be
+superseded. A moved connection's file fetches (`download-bytes-to-file`) are
+written by the person's own relay, at most 32 MiB each; the companion never
+receives the path. The only entries the broker accepts in the use directory are that
 socket as systemd binds it and the companion's own `messaging.sock`
 (below); anything else blocks retirement. To try the unit by hand on a test installation, stop the
 person's companion service first (a running service does not receive a

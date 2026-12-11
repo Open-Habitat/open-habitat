@@ -97,9 +97,18 @@ type MicrosoftSignInView struct {
 	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
 }
 
+// Connection states on the control wire.
+const (
+	ConnectionReady       = "ready"
+	ConnectionUnavailable = "unavailable" // its operator application or native tool is gone
+	// ConnectionSignInRequired is a connection whose token rotation is
+	// uncertain (microsoft_store_linux.go): only a fresh sign-in uses it
+	// again.
+	ConnectionSignInRequired = "signin_required"
+)
+
 // MicrosoftConnectionView is one held connection: its name, level, and
-// whether it can run now ("ready"), or its operator application or native
-// tool is gone ("unavailable").
+// whether it can run now.
 type MicrosoftConnectionView struct {
 	Name  string `json:"name"`
 	Level string `json:"level"`
@@ -543,9 +552,12 @@ func (m *Microsoft) View(session string) ([]MicrosoftConnectionView, *MicrosoftS
 			if !ok {
 				continue
 			}
-			state := "unavailable"
-			if app, ok := op.Cell(strings.ToLower(c.TenantID), c.Level); opOK && serverOK && ok && app.ClientID == c.ClientID {
-				state = "ready"
+			state := ConnectionUnavailable
+			switch app, ok := op.Cell(strings.ToLower(c.TenantID), c.Level); {
+			case m.store.rotation(name) == rotationUncertain:
+				state = ConnectionSignInRequired
+			case opOK && serverOK && ok && app.ClientID == c.ClientID:
+				state = ConnectionReady
 			}
 			conns = append(conns, MicrosoftConnectionView{Name: name, Level: c.Level, State: state})
 		}
@@ -581,9 +593,9 @@ type microsoftSignInState struct {
 	change sync.Mutex // one connection change at a time
 	// holding is set before serving when the use socket was passed.
 	holding bool
-	signin *msSignIn
-	wg     sync.WaitGroup
-	ctx    context.Context
+	signin  *msSignIn
+	wg      sync.WaitGroup
+	ctx     context.Context
 }
 
 // microsoftControlPrefix is the control vocabulary of held connections.

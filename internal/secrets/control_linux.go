@@ -337,7 +337,7 @@ func DecodeMicrosoftReply(r io.Reader) (MicrosoftControlReply, error) {
 		return MicrosoftControlReply{}, ErrRefused
 	}
 	for _, c := range reply.Connections {
-		if _, _, ok := splitMicrosoftName(c.Name); !ok || !validMicrosoftLevel(c.Level) || c.State != "ready" && c.State != "unavailable" {
+		if _, _, ok := splitMicrosoftName(c.Name); !ok || !validMicrosoftLevel(c.Level) || c.State != ConnectionReady && c.State != ConnectionUnavailable && c.State != ConnectionSignInRequired {
 			return MicrosoftControlReply{}, ErrRefused
 		}
 	}

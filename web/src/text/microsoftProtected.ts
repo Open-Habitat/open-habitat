@@ -7,6 +7,11 @@ const fi = {
   notIsolated: "Ei eristetty",
   isolated: "Eristetty",
   unavailable: "Ei käytettävissä",
+  signInRequired: "Vaatii uuden kirjautumisen",
+  signInAgain: "Kirjaudu uudelleen",
+  againIntro:
+    "Palvelin pysähtyi, kun yhteyden kirjautumistiedot olivat juuri uusiutumassa, eikä ole varmaa, tallentuivatko uudet tiedot. Siksi yhteyttä ei käytetä ennen uutta kirjautumista. Kirjaudu yhteyden omalla tilillä.",
+  againDone: "Yhteys on taas käytössä.",
   unfinished: "Siirto kesken",
   protect: "Siirrä suojattuun säilöön",
   finish: "Viimeistele siirto",
@@ -23,7 +28,7 @@ const fi = {
   syncStops:
     "Yhteyden kansiosynkronointi loppuu. Jo synkronoidut tiedostot jäävät kotihakemistoosi tavallisina tiedostoina, eivätkä ne enää päivity.",
   noFileTools:
-    "Agentti ei voi ladata liitteitä tiedostoiksi eikä lähettää tiedostoja polusta tällä yhteydellä.",
+    "Agentti lataa liitteitä ja tiedostoja tiedostoiksi enintään 32 Mt kerrallaan. Isommat OneDrive- ja SharePoint-tiedostot se hakee latauslinkillä.",
   restart:
     "Avoimet keskustelut käyttävät suojattua yhteyttä, kun ne käynnistetään uudelleen.",
   priorGrant:
@@ -66,6 +71,11 @@ const en: typeof fi = {
   notIsolated: "Not isolated",
   isolated: "Isolated",
   unavailable: "Unavailable",
+  signInRequired: "Needs a fresh sign-in",
+  signInAgain: "Sign in again",
+  againIntro:
+    "The server stopped just as the connection's sign-in was being renewed, and it is not certain that the renewed sign-in was saved. So the connection is not used until you sign in again. Use the connection's own account.",
+  againDone: "The connection works again.",
   unfinished: "Move unfinished",
   protect: "Move to protected storage",
   finish: "Finish the move",
@@ -82,7 +92,7 @@ const en: typeof fi = {
   syncStops:
     "The connection's folder sync stops. Files already synced stay in your home as ordinary files and no longer update.",
   noFileTools:
-    "On this connection the agent cannot download attachments to files or upload files from a path.",
+    "The agent downloads attachments and files to files up to 32 MiB at a time. Larger OneDrive and SharePoint files it fetches through a download link.",
   restart: "Open conversations use the protected connection once restarted.",
   priorGrant:
     "The earlier sign-in may stay valid at Microsoft until you revoke it in your Microsoft account settings.",

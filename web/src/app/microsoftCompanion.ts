@@ -12,7 +12,9 @@ export type CompanionLevel = "full" | "nosend" | "drafts" | "read";
 export type CompanionConnection = {
   name: string;
   level: CompanionLevel;
-  state: "ready" | "unavailable";
+  /** signin_required: a token rotation may not have reached disk before
+   * the server went down, so only a fresh sign-in uses it again. */
+  state: "ready" | "unavailable" | "signin_required";
 };
 export type CompanionSignIn = {
   state: "starting" | "waiting" | "completing" | "done" | "failed" | "busy";

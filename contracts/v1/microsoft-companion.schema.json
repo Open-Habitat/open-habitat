@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/microsoft-companion.schema.json",
   "title": "Microsoft connections held in the person's secrets companion (ADR 0042)",
-  "description": "POST /api/v1/account/microsoft/companion/<status|signin|cancel|disconnect|activate> with no query. Requires an admitted Settings session, app Origin and X-Agent-Host-CSRF; the companion is the session's own, never chosen by the request. status, cancel and activate have no body; activate asks the broker to start the person's Microsoft use socket for a companion that holds a connection (the cutover's root step) and answers with the status, or 503 companion_unavailable when it could not; signin has a signinRequest, disconnect a disconnectRequest. Every operation answers with the view, no-store. A connection is named as the person's daemon names it, <address>~<tenant GUID>, and is held only after a fresh sign-in into the companion; no legacy token is copied. sign_in appears with its user code, verification address and remaining lifetime only to the Settings session that began it, and only while it waits; another session sees busy and nothing else. reason is a closed vocabulary, never provider text. A refused change (another session's sign-in runs, a cache is being written) answers 409 microsoft_refused and changes nothing. No token, cache, key or provider identifier appears here.",
+  "description": "POST /api/v1/account/microsoft/companion/<status|signin|cancel|disconnect|activate> with no query. Requires an admitted Settings session, app Origin and X-Agent-Host-CSRF; the companion is the session's own, never chosen by the request. status, cancel and activate have no body; activate asks the broker to start the person's Microsoft use socket for a companion that holds a connection (the cutover's root step) and answers with the status, or 503 companion_unavailable when it could not; signin has a signinRequest, disconnect a disconnectRequest. Every operation answers with the view, no-store. A connection is named as the person's daemon names it, <address>~<tenant GUID>, and is held only after a fresh sign-in into the companion; no legacy token is copied. sign_in appears with its user code, verification address and remaining lifetime only to the Settings session that began it, and only while it waits; another session sees busy and nothing else. reason is a closed vocabulary, never provider text. A connection's state is ready, unavailable (its operator application or native tool is gone) or signin_required (a native token rotation may not have reached disk before the host went down, so only a fresh sign-in of the same connection uses it again). A refused change (another session's sign-in runs, a cache is being written) answers 409 microsoft_refused and changes nothing. No token, cache, key or provider identifier appears here.",
   "anyOf": [
     {"$ref": "#/$defs/view"},
     {"$ref": "#/$defs/signinRequest"},
@@ -27,7 +27,7 @@
             "properties": {
               "name": {"$ref": "#/$defs/name"},
               "level": {"$ref": "#/$defs/level"},
-              "state": {"enum": ["ready", "unavailable"]}
+              "state": {"enum": ["ready", "unavailable", "signin_required"]}
             }
           }
         },

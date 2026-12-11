@@ -80,7 +80,11 @@ func newMicrosoft(ctx context.Context, c Config) *Microsoft {
 	}
 	m := &Microsoft{ledger: l, store: store}
 	m.ctx = ctx
-	m.slot = msmcp.NewServer(microsoftResolver(c, store), msmcp.Options{Approve: l.Approve})
+	opt := msmcp.Options{Approve: l.Approve}
+	if store != nil {
+		opt.Starting, opt.Reaped = store.starting, store.reaped
+	}
+	m.slot = msmcp.NewServer(microsoftResolver(c, store), opt)
 	return m
 }
 

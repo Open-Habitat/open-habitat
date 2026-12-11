@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import type { Account } from "../app/integrations";
 import {
+  type CompanionConnection,
   type CompanionLevel,
   type CompanionSignIn,
   type CompanionView,
@@ -23,7 +24,13 @@ const levels: readonly string[] = ["full", "nosend", "drafts", "read"];
 
 type Row =
   | { kind: "legacy"; name: string; account: Account }
-  | { kind: "held"; name: string; ready: boolean; wired: boolean };
+  | {
+      kind: "held";
+      name: string;
+      state: CompanionConnection["state"] | "missing";
+      level?: CompanionLevel;
+      wired: boolean;
+    };
 
 /** The rows: every legacy Microsoft connection, labelled not isolated, and
  * every connection the companion holds or the daemon's entries name. */
@@ -47,7 +54,8 @@ export function protectedRows(
     rows.push({
       kind: "held",
       name: c.name,
-      ready: c.state === "ready",
+      state: c.state,
+      level: c.level,
       wired: held.includes(c.name) && !legacy.has(c.name),
     });
   }
@@ -57,7 +65,7 @@ export function protectedRows(
     for (const name of held)
       if (!seen.has(name)) {
         seen.add(name);
-        rows.push({ kind: "held", name, ready: false, wired: true });
+        rows.push({ kind: "held", name, state: "missing", wired: true });
       }
   for (const a of accounts) {
     if (a.provider !== "microsoft" || !a.tenant_id) continue;
@@ -69,6 +77,7 @@ export function protectedRows(
 
 type Open =
   | { kind: "move"; name: string; level?: CompanionLevel }
+  | { kind: "again"; name: string; level: CompanionLevel }
   | { kind: "finish"; name: string }
   | { kind: "remove"; name: string; inCompanion: boolean };
 
@@ -146,19 +155,20 @@ export function MicrosoftProtected({
           const state =
             row.kind === "legacy"
               ? "not-isolated"
-              : !row.wired
-                ? "unfinished"
-                : row.ready
-                  ? "isolated"
-                  : "unavailable";
-          const label =
-            state === "not-isolated"
-              ? t.notIsolated
-              : state === "unfinished"
-                ? t.unfinished
-                : state === "isolated"
-                  ? t.isolated
-                  : t.unavailable;
+              : row.state === "signin_required"
+                ? "signin-required"
+                : !row.wired
+                  ? "unfinished"
+                  : row.state === "ready"
+                    ? "isolated"
+                    : "unavailable";
+          const label = {
+            "not-isolated": t.notIsolated,
+            "signin-required": t.signInRequired,
+            unfinished: t.unfinished,
+            isolated: t.isolated,
+            unavailable: t.unavailable,
+          }[state];
           const level =
             row.kind === "legacy" && levels.includes(row.account.level ?? "")
               ? (row.account.level as CompanionLevel)
@@ -196,15 +206,37 @@ export function MicrosoftProtected({
                     {t.protect}
                   </ControlButton>
                 )}
-                {row.kind === "held" && !row.wired && (
-                  <ControlButton
-                    size="row"
-                    data-testid="microsoft-finish"
-                    onPress={() => setOpen({ kind: "finish", name: row.name })}
-                  >
-                    {t.finish}
-                  </ControlButton>
-                )}
+                {row.kind === "held" &&
+                  row.state === "signin_required" &&
+                  row.level && (
+                    <ControlButton
+                      size="row"
+                      data-testid="microsoft-signin-again"
+                      onPress={() =>
+                        row.level &&
+                        setOpen({
+                          kind: "again",
+                          name: row.name,
+                          level: row.level,
+                        })
+                      }
+                    >
+                      {t.signInAgain}
+                    </ControlButton>
+                  )}
+                {row.kind === "held" &&
+                  !row.wired &&
+                  row.state !== "signin_required" && (
+                    <ControlButton
+                      size="row"
+                      data-testid="microsoft-finish"
+                      onPress={() =>
+                        setOpen({ kind: "finish", name: row.name })
+                      }
+                    >
+                      {t.finish}
+                    </ControlButton>
+                  )}
                 {row.kind === "held" && (
                   <ControlButton
                     size="row"
@@ -370,7 +402,8 @@ function MoveDialog({
   }, [waiting, csrf, open.name, update, finish]);
 
   const start = () => {
-    if (open.kind !== "move" || !open.level || busy) return;
+    if ((open.kind !== "move" && open.kind !== "again") || !open.level || busy)
+      return;
     setBusy(true);
     owned.current = true;
     const sent = performance.now();
@@ -445,7 +478,11 @@ function MoveDialog({
       <Modal className="ah-modal ig-dlg messaging-dialog">
         <Dialog data-testid="microsoft-protected-dialog" className="ah-dialog">
           <Heading slot="title">
-            {open.kind === "remove" ? t.confirmRemove : t.moveTitle}
+            {open.kind === "remove"
+              ? t.confirmRemove
+              : open.kind === "again"
+                ? t.signInAgain
+                : t.moveTitle}
           </Heading>
           {page.page === "intro" && open.kind === "move" && (
             <>
@@ -455,6 +492,9 @@ function MoveDialog({
               <p>{t.priorGrant}</p>
               {!open.level && <p role="alert">{t.noLevel}</p>}
             </>
+          )}
+          {page.page === "intro" && open.kind === "again" && (
+            <p>{t.againIntro}</p>
           )}
           {page.page === "intro" && open.kind === "remove" && (
             <p>{t.removeConfirm}</p>
@@ -490,7 +530,12 @@ function MoveDialog({
               {t.finishing}
             </p>
           )}
-          {page.page === "done" && (
+          {page.page === "done" && open.kind === "again" && (
+            <p role="status" data-testid="microsoft-protected-done">
+              {t.againDone}
+            </p>
+          )}
+          {page.page === "done" && open.kind !== "again" && (
             <>
               <p role="status" data-testid="microsoft-protected-done">
                 {t.done}
@@ -534,17 +579,18 @@ function MoveDialog({
                 ? t.cancel
                 : t.close}
             </ControlButton>
-            {page.page === "intro" && open.kind === "move" && (
-              <ControlButton
-                size="page"
-                variant="primary"
-                data-testid="microsoft-protected-start"
-                isDisabled={busy || !open.level}
-                onPress={start}
-              >
-                {t.start}
-              </ControlButton>
-            )}
+            {page.page === "intro" &&
+              (open.kind === "move" || open.kind === "again") && (
+                <ControlButton
+                  size="page"
+                  variant="primary"
+                  data-testid="microsoft-protected-start"
+                  isDisabled={busy || !open.level}
+                  onPress={start}
+                >
+                  {t.start}
+                </ControlButton>
+              )}
             {page.page === "intro" && open.kind === "remove" && (
               <ControlButton
                 size="page"

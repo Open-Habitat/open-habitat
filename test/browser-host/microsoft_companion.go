@@ -20,12 +20,16 @@ import (
 // Only the synthetic host can compose it; the real gateway reaches the
 // companion's control socket with its peer UID check. A sign-in waits until
 // /fixture/microsoft-companion?step=approve, as a person entering the code
-// at Microsoft; the daemon's cutover probe asks holds.
+// at Microsoft; step=uncertain reports every held connection's rotation
+// uncertain, as after a host crash; the daemon's cutover probe asks holds.
 type fakeMicrosoftCompanion struct {
 	mu       sync.Mutex
 	conns    map[string]string
 	attempt  *fakeMicrosoftAttempt
 	approved bool
+	// uncertain are held connections whose token rotation the stand-in
+	// reports uncertain (step=uncertain) until a fresh sign-in.
+	uncertain map[string]bool
 }
 
 type fakeMicrosoftAttempt struct {
@@ -34,7 +38,7 @@ type fakeMicrosoftAttempt struct {
 }
 
 func newFakeMicrosoftCompanion() *fakeMicrosoftCompanion {
-	return &fakeMicrosoftCompanion{conns: map[string]string{}}
+	return &fakeMicrosoftCompanion{conns: map[string]string{}, uncertain: map[string]bool{}}
 }
 
 func (f *fakeMicrosoftCompanion) holds(name string) bool {
@@ -70,6 +74,7 @@ func (f *fakeMicrosoftCompanion) call(_ context.Context, person string, _ int, c
 	}
 	if a := f.attempt; a != nil && a.state == secrets.SignInWaiting && f.approved {
 		f.conns[a.conn] = a.level
+		delete(f.uncertain, a.conn)
 		a.state = secrets.SignInDone
 		f.approved = false
 	}
@@ -80,7 +85,11 @@ func (f *fakeMicrosoftCompanion) call(_ context.Context, person string, _ int, c
 	}
 	sort.Strings(names)
 	for _, n := range names {
-		reply.Connections = append(reply.Connections, secrets.MicrosoftConnectionView{Name: n, Level: f.conns[n], State: "ready"})
+		state := secrets.ConnectionReady
+		if f.uncertain[n] {
+			state = secrets.ConnectionSignInRequired
+		}
+		reply.Connections = append(reply.Connections, secrets.MicrosoftConnectionView{Name: n, Level: f.conns[n], State: state})
 	}
 	if a := f.attempt; a != nil {
 		if a.session != c.Session {
@@ -109,6 +118,10 @@ func (f *fakeMicrosoftCompanion) fixture(w http.ResponseWriter, r *http.Request)
 	switch r.URL.Query().Get("step") {
 	case "approve":
 		f.approved = true
+	case "uncertain":
+		for n := range f.conns {
+			f.uncertain[n] = true
+		}
 	case "decline":
 		if f.attempt != nil && f.attempt.state == secrets.SignInWaiting {
 			f.attempt.state, f.attempt.reason = secrets.SignInFailed, "declined"

@@ -50,7 +50,7 @@ const held = async (page: Page) =>
   ((await (await page.request.get("/api/v1/integrations")).json())
     .microsoft_held ?? []) as string[];
 
-const step = async (page: Page, s: "approve" | "decline") =>
+const step = async (page: Page, s: "approve" | "decline" | "uncertain") =>
   expect(
     (
       await page.request.post("/fixture/microsoft-companion", {
@@ -179,4 +179,56 @@ test("the daemon refuses to cut over a connection the companion does not hold", 
   expect(r.status()).toBe(409);
   expect((await r.json()).error.code).toBe("not_held");
   expect(await held(page)).toEqual([]);
+});
+
+test("a held connection whose rotation is uncertain asks for a fresh sign-in and works again", async ({
+  page,
+}) => {
+  const headers = await signIn(page);
+  await enable(page, headers);
+  await row(page).getByTestId("microsoft-protect").click();
+  const dialog = page.getByTestId("microsoft-protected-dialog");
+  await dialog.getByTestId("microsoft-protected-start").click();
+  await expect(dialog.getByTestId("microsoft-protected-code")).toBeVisible();
+  await step(page, "approve");
+  await expect(dialog.getByTestId("microsoft-protected-done")).toBeVisible({
+    timeout: 15_000,
+  });
+  await dialog.getByTestId("microsoft-protected-close").click();
+  await expect(isolation(page)).toHaveAttribute("data-state", "isolated");
+
+  // The host went down while the native server may have rotated tokens.
+  await step(page, "uncertain");
+  await page.reload();
+  await expect(isolation(page)).toHaveAttribute(
+    "data-state",
+    "signin-required",
+  );
+  await expect(row(page).getByTestId("microsoft-finish")).toHaveCount(0);
+  await row(page).getByTestId("microsoft-signin-again").click();
+  await expect(dialog).toBeVisible();
+  const intro = await new AxeBuilder({ page })
+    .include('[data-testid="microsoft-protected-dialog"]')
+    .analyze();
+  expect(intro.violations).toEqual([]);
+  const signin = page.waitForRequest(
+    (r) =>
+      r.url().endsWith("/api/v1/account/microsoft/companion/signin") &&
+      r.method() === "POST",
+  );
+  await dialog.getByTestId("microsoft-protected-start").click();
+  expect((await signin).postDataJSON()).toEqual({
+    connection: name,
+    level: "full",
+  });
+  await expect(dialog.getByTestId("microsoft-protected-code")).toHaveText(
+    "FIXT-CODE",
+  );
+  await step(page, "approve");
+  await expect(dialog.getByTestId("microsoft-protected-done")).toBeVisible({
+    timeout: 15_000,
+  });
+  await dialog.getByTestId("microsoft-protected-close").click();
+  await expect(isolation(page)).toHaveAttribute("data-state", "isolated");
+  expect(await held(page)).toEqual([name]);
 });

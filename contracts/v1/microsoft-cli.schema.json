@@ -70,7 +70,7 @@
             "properties": {
               "name": {"$ref": "#/$defs/name"},
               "level": {"$ref": "#/$defs/level"},
-              "state": {"enum": ["ready", "unavailable"]}
+              "state": {"enum": ["ready", "unavailable", "signin_required"]}
             }
           }
         },
