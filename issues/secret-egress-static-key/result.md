@@ -203,6 +203,25 @@ configuration changes. A manually maintained installation keeps
 - Not run: the clean gate, the `jit-concurrent` guest, a live host apply
   or upgrade with the new archive, and boot start under real systemd.
 
+## Review (second part)
+
+Critical rigor (release integrity, root broker authority). Finder gpt-6-astra
+raised one candidate, confirmed: the packaging commit changed `pin.sh`
+without its `inputs.sha256` entry, so every uncached iron build failed (a
+warm cache hid it). Verifier claude-fable-5-2, asked one focused
+false-negative question, confirmed a second: a cache hit never checked the
+inputs, because the cache key names `inputs.sha256`, not the files. Both are
+fixed: the entry is re-pinned and checked by a cold build, and `iron-build.sh`
+and `package-release.sh` check the inputs first. The verifier found no defect
+in the broker's service start. Residuals left as they are:
+
+- an existing generation staged by an older product is reused without the
+  companion executables; this predates the change, also applies to the
+  relay, and fails closed;
+- the start/stop race the socket starts already have.
+
+No intake.
+
 ## Remaining (next parts)
 
 1. **Gateway, Settings and CLI** behind an experimental switch: typed
