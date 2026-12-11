@@ -23,3 +23,7 @@ Implement the agreed "Uutta, kun olit poissa" behaviour in every conversation (s
 ### 2026-12-11T09:47:29Z · @jari
 
 (via conductor) Jari 11.12.2026 trying it on an installation: the new-since-away state resets when he writes a message, and the view seemed to jump down. Not good. Change the round 1 rule 'writing acknowledges': writing in the composer or sending must not acknowledge unseen messages; they stay marked (divider, edge line, count) until their end has actually been on screen. Typing must not scroll the view.
+
+### 2026-12-11T09:49:12Z · @jari
+
+(via conductor) Jari 11.12.2026: after the writing fix, make it an ordinary feature, out of the experimental features.
