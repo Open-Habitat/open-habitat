@@ -502,6 +502,9 @@ func TestCompanionDistinctUIDs(t *testing.T) {
 		})
 		expect("person reads the held cache", alice, alice, "SECRETS_EXPECT=private", "SECRETS_FILE="+filepath.Join(dir, ".token-cache.json"))
 		run("held-relay", alice, "SECRETS_EXPECT=served")
+		// Another person's held relay finds no companion of theirs and
+		// never reaches Alice's.
+		run("held-relay", bob, "SECRETS_EXPECT=unreachable")
 		calls, err := os.ReadFile(filepath.Join(dir, "native-calls"))
 		if want := "21101 list-mail-folders held\n"; err != nil || string(calls) != want {
 			t.Fatalf("native calls %q, want %q (%v)", calls, want, err)
@@ -645,15 +648,23 @@ func signerRole(t *testing.T) {
 	}
 }
 
-// heldRelayRole is the person's relay for the signed-in connection.
+// heldRelayRole is the person's held relay for the signed-in connection:
+// the product's dial (`mcp-relay microsoft ... --held`), which finds the
+// use socket from the kernel's view of the caller and checks the directory,
+// the socket and the root peer before it sends a byte.
 func heldRelayRole(t *testing.T) {
-	conn, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: MicrosoftSocketPath("alice"), Net: "unix"})
+	conn, err := msmcp.DialHeld(msmcp.Hello{Provider: "microsoft", Account: synthName, Area: "mail", Conversation: "pi:qualification"}, 2*time.Second)
+	if os.Getenv("SECRETS_EXPECT") == "unreachable" {
+		if err == nil {
+			conn.Close()
+			t.Fatal("another person's held relay reached a companion")
+		}
+		return
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	hello, _ := json.Marshal(msmcp.Hello{Version: 1, Provider: "microsoft", Account: synthName, Area: "mail", Conversation: "pi:qualification"})
-	conn.Write(append(hello, '\n'))
 	req, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "list-mail-folders", "arguments": map[string]any{"tag": "held"}}})
 	conn.Write(append(req, '\n'))
 	conn.SetReadDeadline(time.Now().Add(30 * time.Second))

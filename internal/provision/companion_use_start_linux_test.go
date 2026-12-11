@@ -197,3 +197,34 @@ func TestCompanionHoldsReadsOnlyTheCompanionsNames(t *testing.T) {
 		t.Fatal("followed a link")
 	}
 }
+
+// TestCompanionHoldsAsRoot reads a companion's store as the broker does,
+// as root, with the store owned by a distinct companion UID
+// (scripts/test-secrets-companion-uids.sh): a directory the person made
+// with the same names is not the companion's.
+func TestCompanionHoldsAsRoot(t *testing.T) {
+	if os.Getenv("PROVISION_UID_CONTAINER") != "1" {
+		t.Skip("requires the disposable root container")
+	}
+	base, err := os.MkdirTemp("/var/lib", "oh-secrets-holds-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(base)
+	os.Chmod(base, 0755)
+	const companion, person = 21101, 21001
+	store := filepath.Join(base, "alice", "microsoft")
+	os.MkdirAll(filepath.Join(store, "a@example.test~00000000-0000-4000-8000-000000000001"), 0700)
+	for _, p := range []string{filepath.Join(base, "alice"), store, filepath.Join(store, "a@example.test~00000000-0000-4000-8000-000000000001")} {
+		os.Chown(p, person, person)
+	}
+	if companionHolds(base, 0, "alice", companion) {
+		t.Fatal("the person's own directories count as the companion's")
+	}
+	for _, p := range []string{filepath.Join(base, "alice"), store, filepath.Join(store, "a@example.test~00000000-0000-4000-8000-000000000001")} {
+		os.Chown(p, companion, companion)
+	}
+	if !companionHolds(base, 0, "alice", companion) {
+		t.Fatal("the companion's connection does not count")
+	}
+}

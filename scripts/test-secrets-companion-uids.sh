@@ -3,7 +3,8 @@
 # networkless container: the person, another person, root and the gateway
 # against the production companion (ADR 0040), the messaging control, use
 # socket and supervised fake adapter (ADR 0043), and the broker's companion
-# account, ledger and removal steps as root with real useradd/userdel.
+# account, ledger and removal steps as root with real useradd/userdel, and
+# the held relay (mcp-relay microsoft --held) reaching only the companion.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 umask 077
@@ -28,5 +29,5 @@ timeout 600 podman run --rm --network none \
     cd /var/tmp
     SECRETS_UID_CONTAINER=1 ./secrets.test -test.run "^TestCompanionDistinctUIDs$" -test.v -test.count=1
     SECRETS_UID_CONTAINER=1 ./secrets.test -test.run "^TestMessagingDistinctUIDs$" -test.v -test.count=1
-    PROVISION_UID_CONTAINER=1 ./provision.test -test.run "^(TestCompanionAccountAsRoot|TestWithdrawalStopListenersAsRoot|TestUsePlaneLifecycleAsRoot)$" -test.v -test.count=1
+    PROVISION_UID_CONTAINER=1 ./provision.test -test.run "^(TestCompanionAccountAsRoot|TestWithdrawalStopListenersAsRoot|TestUsePlaneLifecycleAsRoot|TestCompanionHoldsAsRoot)$" -test.v -test.count=1
   '
