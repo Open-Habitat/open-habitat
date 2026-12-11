@@ -39,6 +39,10 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 
 (via conductor) Jari 10.12.2026, wave round (tilamerkit-aalto-1): direction 2 Sisäkkäin is the best. Correction: as workers increase the wavelength must get *shorter* (more crests), not longer: energy grows. Check the 8-12 step goes the right way. Next: fix this in a riff of Sisäkkäin.
 
+### 2026-12-11T06:45:04Z · @jari
+
+(via conductor) Jari 11.12.2026, round E (processes in the mark): direction 2 Kehrä (spindle around the resident) is nice; chosen over the recommended Ikkunat.
+
 ## Comments
 
 ### 2026-12-11T06:44:20Z · @jari
