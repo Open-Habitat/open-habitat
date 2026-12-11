@@ -72,3 +72,7 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 ### 2026-12-11T09:30:48Z · @jari
 
 (via conductor) Jari 11.12.2026 on round F2: still reads yellow-brown; think of an entirely different colour. Next: round F3 without any amber on the page.
+
+### 2026-12-11T09:49:56Z · @jari
+
+(via conductor) Jari 11.12.2026 after F3: try an own hue per theme (e.g. Taivas in one of Day/Night). Round F4; the implementation keeps a waiting-family token whose two values this round may change.
