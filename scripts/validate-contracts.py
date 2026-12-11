@@ -51,6 +51,10 @@ checks = {
     "microsoft-companion-waiting.json": "microsoft-companion.schema.json",
     "microsoft-companion-held.json": "microsoft-companion.schema.json",
     "microsoft-companion-signin.json": "microsoft-companion.schema.json",
+    "microsoft-cli-begin.json": "microsoft-cli.schema.json",
+    "microsoft-cli-running.json": "microsoft-cli.schema.json",
+    "microsoft-cli-claim.json": "microsoft-cli.schema.json",
+    "microsoft-cli-decision.json": "microsoft-cli.schema.json",
     "messaging-settings-linking.json": "messaging-settings.schema.json",
     "messaging-settings-available.json": "messaging-settings.schema.json",
     "messaging-settings-selection.json": "messaging-settings.schema.json",
@@ -340,6 +344,16 @@ for bad in (
     {**companion_view, "sign_in": {"state": "waiting", "verification_uri": "https://evil.example/"}},
 ):
     must_reject("microsoft-companion.schema.json", bad)
+cli_running = json.loads((ROOT / "contracts/v1/examples/microsoft-cli-running.json").read_text())
+for bad in (
+    {**cli_running, "session": "x"},
+    {**cli_running, "state": "approved"},
+    {**cli_running, "sign_in": {"state": "done"}},
+    {**cli_running, "reason": "AADSTS50076"},
+    {"action": "claim", "code": "AEIO-0000"},
+    {"schema_version": 1, "transaction": "short", "code": "BCDF-2345", "expires_in": 300},
+):
+    must_reject("microsoft-cli.schema.json", bad)
 
 # A permission question has its typed parts, and only a permission question does.
 permission_event = next(e for e in events if e["kind"] == "question.requested" and e["payload"]["question_kind"] == "permission")
