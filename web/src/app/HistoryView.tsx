@@ -63,7 +63,6 @@ import { formatDate, liveText } from "../i18n";
 import { historyViewText } from "../text/historyView";
 import { largeContentText } from "../text/largeContent";
 import { schedulesText } from "../text/schedules";
-import { useExperimentalFeature } from "./accountPreferences";
 import { useAgentMessageControls, useMessageLink } from "./agentMessages";
 import { agentTitle } from "./agentTitle";
 import { refusedTurnLine } from "./aiSignIn";
@@ -2139,10 +2138,9 @@ function HistoryViewContent({
     undefined,
     agent.rest?.cause === "restart" && !!agent.interrupted_turn,
   );
-  const returnExperiment = useExperimentalFeature("new-since-away");
   const sinceAway = useNewSinceAway({
     scope:
-      returnExperiment && state === "ready"
+      state === "ready"
         ? JSON.stringify([store.identity, agent.agent_id])
         : undefined,
     entries,
@@ -2346,7 +2344,7 @@ function HistoryViewContent({
                   : state
               }
               items={timeline}
-              sinceAway={returnExperiment ? sinceAway : undefined}
+              sinceAway={sinceAway}
               emptyLabel={txt.empty}
               onJumpToLatest={() => {}}
               problem={{

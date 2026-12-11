@@ -2,8 +2,7 @@
   "features": [
     { "id": "multiplayer", "landed": true },
     { "id": "workspace-header-c2a", "landed": true },
-    { "id": "iprally-connect", "landed": true },
-    { "id": "new-since-away", "landed": true }
+    { "id": "iprally-connect", "landed": true }
   ],
   "fi": {
     "features": {
@@ -30,14 +29,6 @@
         "shows": "IPRally-yhteyden tilan ja sen, mihin asti kirjautuminen on voimassa ja uusiutuuko se itsestään.",
         "needs": "IPRallyn Professional- tai Lite-lisenssi ja yrityksesi myöntämä MCP-käyttöoikeus. Tulokset ovat tutkimusaineistoa, eivät oikeudellinen arvio.",
         "caption": "IPRally"
-      },
-      "new-since-away": {
-        "name": "Uutta, kun olit poissa",
-        "desc": "Näet palatessasi, mistä uudet viestit alkavat. Jos olit vierittänyt ylemmäs, palaat samaan kohtaan.",
-        "where": "Omassa keskustelussasi.",
-        "shows": "Erotin ja painike, joka vie lukemattomaan viestiin.",
-        "needs": "Lukukohta säilyy vain tässä välilehdessä.",
-        "caption": "Uutta alempana"
       }
     },
     "picture": {
@@ -88,14 +79,6 @@
         "shows": "The IPRally connection's state, until when its sign-in lasts and whether it renews by itself.",
         "needs": "An IPRally Professional or Lite licence and MCP access granted by your company. Results are research material, not a legal opinion.",
         "caption": "IPRally"
-      },
-      "new-since-away": {
-        "name": "New while you were away",
-        "desc": "See where new messages begin when you return. If you had scrolled up, you return to the same spot.",
-        "where": "In your own conversations.",
-        "shows": "A divider and a button that takes you to the next unread message.",
-        "needs": "Your reading position stays in this tab only.",
-        "caption": "New below"
       }
     },
     "picture": {

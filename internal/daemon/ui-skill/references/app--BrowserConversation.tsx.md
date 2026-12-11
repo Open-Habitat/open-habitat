@@ -260,7 +260,6 @@ import { historyCardDelay, useConversation } from "./useConversation";
 import { useNewSinceAway } from "./useNewSinceAway";
 import {
   isReadingIntro,
-  scrollToEnd,
   useFollowLatest,
   useReadingPositionLayout,
   useReturnToPlace,
@@ -2600,10 +2599,9 @@ function BrowserConversationContent({
     ...item,
     id: messageAliases.get(item.id) ?? item.id,
   }));
-  const returnExperiment = useExperimentalFeature("new-since-away");
   const sinceAway = useNewSinceAway({
     scope:
-      returnExperiment && id && opened && !historyError
+      id && opened && !historyError
         ? JSON.stringify([identity, id])
         : undefined,
     entries,
@@ -2617,14 +2615,6 @@ function BrowserConversationContent({
       wasAtBottom.current = false;
       captureAnchor();
       setAwayFromLatest(true);
-    },
-    follow: () => {
-      wasAtBottom.current = true;
-      readingAnchor.current = undefined;
-      if (id) store.savePosition(id);
-      if (feed.current) scrollToEnd(feed.current);
-      setAwayFromLatest(false);
-      setUnseen(0);
     },
   });
   const pendingEntry = (
@@ -2736,7 +2726,6 @@ function BrowserConversationContent({
           onChange: (value) => {
             changeDraft(value);
             typed(value);
-            if (value) sinceAway.acknowledge();
           },
           idlePlaceholder:
             restCard && rest.wake !== "awake" ? txt.wakePlaceholder : undefined,
@@ -3812,7 +3801,7 @@ function BrowserConversationContent({
                             ]
                           : []),
                       ]}
-                      sinceAway={returnExperiment ? sinceAway : undefined}
+                      sinceAway={sinceAway}
                       newContentCount={unseen}
                       latestWorking={
                         current?.run_active ??

@@ -78,6 +78,9 @@ export function useNewSinceAway({
     } catch {
       // An unavailable checkpoint behaves like a first visit.
     }
+    // Before the timeline has drawn its message rows nothing can be told
+    // unread; wait for them rather than treat the stored checkpoint as spent.
+    if (previous && !messageRows.size) return;
     const keys = unreadAfter(entries, previous, messageRows);
     if (!keys.length) save(tail);
     setPlaced(false);

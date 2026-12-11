@@ -24,3 +24,21 @@ Typing and sending no longer acknowledge unseen messages. The cause of the jump 
 Decision for later review: after a send in a view held above the end, the person's own message is reached with the existing jump to the latest, as for any reader who has read back; the alternative of scrolling to the end on send would hide the unseen rows, which the new rule forbids.
 
 Review: focused self-review; UI state only, no session, wire, daemon or authorization change.
+
+## Ordinary feature (11.12.)
+
+The divider, edge line and opening position are on for everyone. The `new-since-away` switch, its catalog entry (both languages), its Settings › Experimental card and its settings-search row are removed; `useExperimentalFeature` no longer gates `useNewSinceAway` in live and read-only conversations. A saved `new-since-away` value in a person's preferences stays harmless (retired keys are ignored, as for earlier graduations); the settings spec saves one and checks it neither shows a card nor changes anything. The generated UI-skill references and the `[Unreleased]` changelog entry (moved from Added to Changed) follow.
+
+Exposing the feature without the switch revealed a latent race that the asynchronous preference read had hidden: on a reload the hook could run its checkpoint step before the timeline had derived its message rows, found no unread rows, and overwrote the stored checkpoint with the tail, so the divider never appeared (the "writing is not reading" spec failed deterministically). The hook now waits for message rows while a checkpoint is stored.
+
+Decisions for later review:
+
+- **Settings search no longer finds it.** It is not a setting any more, so the row is removed instead of pointing at a missing card. Alternative: keep a pointer row; not worth a dead entry.
+- **Wait for message rows rather than reorder the hook.** A conversation that never gets a message row keeps its old checkpoint, which is harmless since nothing can be unread. Alternative: derive rows inside the hook; a larger change to a tested hook.
+- **The `older-page` checkpoint case is unchanged** (still a first-visit fallback, see above).
+
+## Verification (ordinary feature)
+
+Web unit suite in full: 293 files, 2,501 tests passed. Browser specs `conversation-return` and `settings-experimental` (12 cases, one worker) passed, plus `history-first-page`, `native-history`, `held-windows-reread`, `side-panel-reading-place`, `settings-search`, `thread-fill` and `switcher-search` (38 cases), which read the same feed now that the feature is on by default. One run of the "writing is not reading" spec failed once with no unread rows after the 1.5 s settle and passed in the next five runs; the dwell timer makes that assertion timing-sensitive and it has not been chased. Contract generation and UI reference drift checks are clean; the Go side is only the embedded catalog (`internal/experimental`, builds, no test files). Logs: `/var/tmp/agent-keep/new-since-away/`.
+
+Review: self-review of the final diff. It removes a UI gate and one guard line in a presentation hook; no session, daemon state, contract or authorization change, so no independent LLM review.

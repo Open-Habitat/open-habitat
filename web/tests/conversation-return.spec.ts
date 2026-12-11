@@ -136,12 +136,6 @@ for (const phone of [false, true]) {
   }) => {
     if (phone) await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page);
-    await page.goto("/settings/experimental");
-    const on = page
-      .getByTestId("experimental-new-since-away-choice")
-      .getByTestId("segment-on");
-    await on.click();
-    await expect(on).toHaveAttribute("aria-pressed", "true");
     await page.goto(`/agents/${long}`);
     await expect(page.locator(".ah-feed")).toContainText(
       "Synteettinen vastaus 159.",
@@ -304,12 +298,6 @@ test("@since-away writing is not reading: typing and sending keep the unseen mar
   page,
 }) => {
   await signIn(page);
-  await page.goto("/settings/experimental");
-  const on = page
-    .getByTestId("experimental-new-since-away-choice")
-    .getByTestId("segment-on");
-  await on.click();
-  await expect(on).toHaveAttribute("aria-pressed", "true");
   await page
     .getByRole("navigation")
     .getByTestId("workspace-ordinary-dir")

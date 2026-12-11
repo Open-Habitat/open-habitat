@@ -32,6 +32,11 @@ const fi = {
   startConversation: "Aloita uusi agenttikeskustelu",
   newConversationIn: (name: string) => `Uusi keskustelu työtilassa ${name}`,
   newConversation: "Uusi keskustelu",
+  // The New conversation button starts with the workspace's model, so it
+  // says which in words (its glyph is decorative).
+  startConversationWith: (model: string) =>
+    `Aloita uusi agenttikeskustelu: ${model}`,
+  newConversationWith: (model: string) => `Uusi keskustelu: ${model}`,
 };
 
 export const workspaceActionsText = catalog(fi, {
@@ -59,6 +64,8 @@ export const workspaceActionsText = catalog(fi, {
   startConversation: "Start a new agent conversation",
   newConversationIn: (name) => `New conversation in the workspace ${name}`,
   newConversation: "New conversation",
+  startConversationWith: (model) => `Start a new agent conversation: ${model}`,
+  newConversationWith: (model) => `New conversation: ${model}`,
 });
 
 ```

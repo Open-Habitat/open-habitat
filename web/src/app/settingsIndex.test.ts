@@ -52,10 +52,7 @@ describe("settings search", () => {
       section: "tilannekatsaus",
     });
     expect(first("kiintiö")).toMatchObject({ row: "usage" });
-    expect(first("lukematon")).toMatchObject({
-      section: "kokeelliset",
-      row: "new-since-away",
-    });
+    expect(first("lukematon")).toBeUndefined();
     expect(searchSettings("lomake", { admin: false })).toEqual([]);
     expect(searchSettings("   ", { admin: false })).toEqual([]);
   });

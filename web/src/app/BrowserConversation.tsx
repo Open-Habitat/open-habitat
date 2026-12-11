@@ -2594,10 +2594,9 @@ function BrowserConversationContent({
     ...item,
     id: messageAliases.get(item.id) ?? item.id,
   }));
-  const returnExperiment = useExperimentalFeature("new-since-away");
   const sinceAway = useNewSinceAway({
     scope:
-      returnExperiment && id && opened && !historyError
+      id && opened && !historyError
         ? JSON.stringify([identity, id])
         : undefined,
     entries,
@@ -3797,7 +3796,7 @@ function BrowserConversationContent({
                             ]
                           : []),
                       ]}
-                      sinceAway={returnExperiment ? sinceAway : undefined}
+                      sinceAway={sinceAway}
                       newContentCount={unseen}
                       latestWorking={
                         current?.run_active ??

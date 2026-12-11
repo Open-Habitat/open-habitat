@@ -7,8 +7,9 @@ test.use({
   ignoreHTTPSErrors: true,
   viewport: { width: 1280, height: 900 },
 });
-const features = ["multiplayer", "iprally-connect", "new-since-away"];
+const features = ["multiplayer", "iprally-connect"];
 const retired = [
+  "new-since-away",
   "rewind-conversation",
   "rail-state-motion",
   "agent-agent-messages",

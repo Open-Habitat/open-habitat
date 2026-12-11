@@ -3,7 +3,7 @@ created: 2026-12-10
 updated: 2026-12-11
 type: feature
 reporter: jari
-status: open
+status: testing
 priority: normal
 provenance: chat
 source_ref: chat:pi-conductor/2026-12-10/new-since-away-impl
