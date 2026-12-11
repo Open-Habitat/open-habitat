@@ -45,6 +45,7 @@ import { StartMultiplayer } from "./StartMultiplayer";
 import { settingsHref } from "./settingsRoute";
 import type { Workspace } from "./snapshot";
 import type { HostChange } from "./store";
+import { useWorkspaceModel } from "./useWorkspaceModel";
 import { type DeletionOutcome, WorkspaceDeletion } from "./WorkspaceDeletion";
 import { WorkspaceGitHub } from "./WorkspaceGitHub";
 import { WorkspaceLanding } from "./WorkspaceLanding";
@@ -351,12 +352,29 @@ export function WorkspacePage({
       )}
     />
   ) : null;
+  const startChoice = useWorkspaceModel(workspace.workspace_id, identity);
   const actions = (
     <WorkspaceActions
       page
       workspace={workspace}
       onNew={onNew}
       onNewWorktree={onNewWorktree}
+      startModel={{
+        model: startChoice.model,
+        thinking: startChoice.thinking,
+        models: startChoice.models,
+      }}
+      multiplayer={
+        multiplayer && csrf && identity && !hidden ? (
+          <StartMultiplayer
+            key={`${identity}:${csrf}:${workspace.workspace_id}`}
+            workspace={workspace.workspace_id}
+            csrf={csrf}
+            identity={identity}
+            blocked={!!startReason}
+          />
+        ) : null
+      }
       newReason={startReason}
       onHide={onVisibility ? () => archive(!hidden) : undefined}
       settingsAvailable={!!csrf && workspace.mutation_state === "allowed"}
@@ -376,6 +394,7 @@ export function WorkspacePage({
             workspace={workspace.workspace_id}
             identity={identity}
             csrf={csrf}
+            selection={startChoice}
           />
         }
         headingPath={
@@ -384,20 +403,7 @@ export function WorkspacePage({
             <WorkspacePathCopy path={workspace.path} inline />
           </div>
         }
-        actions={
-          <>
-            {actions}
-            {multiplayer && csrf && identity && !hidden ? (
-              <StartMultiplayer
-                key={`${identity}:${csrf}:${workspace.workspace_id}`}
-                workspace={workspace.workspace_id}
-                csrf={csrf}
-                identity={identity}
-                blocked={!!startReason}
-              />
-            ) : null}
-          </>
-        }
+        actions={actions}
         workspaceId={workspace.workspace_id}
         icon={iconPickerElement}
         iconFrom={

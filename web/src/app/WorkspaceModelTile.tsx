@@ -1,33 +1,33 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { ControlButton } from "../components/ControlElements";
-import { Icon } from "../components/Icon";
+import { modelSummary } from "../components/ModelChip";
+import { ModelGlyph } from "../components/ModelGlyph";
+import { modelDisplayName } from "../components/modelPresentation";
 import { useText } from "../i18n";
 import { workspaceModelText } from "../text/workspaceModel";
-import {
-  chooseWorkspaceModel,
-  useSessionPreferences,
-} from "./accountPreferences";
+import { chooseWorkspaceModel } from "./accountPreferences";
 import { PiModelList } from "./PiModelList";
-import { shortModel, usePiModels } from "./PiModels";
+import type { useWorkspaceModel } from "./useWorkspaceModel";
 
 export function WorkspaceModelTile({
   workspace,
   identity,
   csrf,
+  selection,
 }: {
   workspace: string;
   identity?: string;
   csrf?: string;
+  /** What the workspace starts with, read once by the page for the tile and
+   * the New conversation button. */
+  selection: ReturnType<typeof useWorkspaceModel>;
 }) {
   const t = useText(workspaceModelText);
-  const prefs = useSessionPreferences();
-  const choice = prefs.workspaceModels[workspace];
-  const { data, refresh } = usePiModels();
-  useEffect(() => {
-    if (!data && identity) refresh();
-  }, [data, identity, refresh]);
-  const model = shortModel(choice?.model ?? data?.default_model ?? undefined);
+  const { prefs, choice, model: qualified, thinking, models } = selection;
+  const model = qualified && modelDisplayName(qualified, models);
+  const summary =
+    qualified && modelSummary(qualified, thinking ?? "off", models);
   const key = `workspace_model:${workspace}`;
   const save =
     identity && csrf && !prefs.busy
@@ -51,11 +51,17 @@ export function WorkspaceModelTile({
         className="ws-item ws-square ws-model-square"
         data-testid="strip-model"
         data-own={choice ? "" : undefined}
+        aria-label={summary ? t.tile(summary, !choice) : undefined}
         isDisabled={!identity || !csrf || !prefs.loaded}
       >
         <span className="ws-label">{t.model}</span>
         <span className="ws-box">
-          <Icon name="agent" />
+          <ModelGlyph
+            model={qualified}
+            models={models}
+            thinking={thinking ?? "off"}
+            size={48}
+          />
         </span>
         <span className="ws-value">
           {model && <span className="ws-value-name">{model}</span>}

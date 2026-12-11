@@ -1,6 +1,7 @@
 import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
 import type { ModelChoice } from "./ModelPicker";
+import { routeOf } from "./modelRoutes";
 
 const txt = liveText(modelsText);
 
@@ -27,6 +28,53 @@ export function modelFamily(id?: string): ModelFamily | undefined {
     /^gpt-[\d.]+-(astra|sol|terra|luna)(?:-|$)/.exec(bare)?.[1]) as
     | ModelFamily
     | undefined;
+}
+
+/** Whose picture a model's glyph draws. The route says it when the id has
+ * one (`claude-bridge/…`, a catalog entry's provider); otherwise the id's own
+ * name does, so native history that outlives its catalog still gets its
+ * provider. */
+export type GlyphProvider =
+  | "anthropic"
+  | "openai"
+  | "google"
+  | "deepseek"
+  | "unknown";
+
+const routeGlyphProvider: Record<string, GlyphProvider> = {
+  "claude-bridge": "anthropic",
+  anthropic: "anthropic",
+  "openai-codex": "openai",
+  openai: "openai",
+  google: "google",
+  "google-ai-ultra": "google",
+  deepseek: "deepseek",
+};
+
+export function modelGlyphProvider(
+  model?: string,
+  models: readonly ModelChoice[] = [],
+): GlyphProvider {
+  const qualified = /^([^/]+)\//.exec(model ?? "")?.[1];
+  const bare = model?.replace(/^[^/]+\//, "") ?? "";
+  if (qualified && routeGlyphProvider[qualified])
+    return routeGlyphProvider[qualified];
+  const listed = models.find((m) => m.id === bare);
+  if (listed) return routeGlyphProvider[routeOf(listed.provider)] ?? "unknown";
+  if (/^claude-/.test(bare)) return "anthropic";
+  if (/^gpt-/.test(bare)) return "openai";
+  if (/^gemini-/.test(bare)) return "google";
+  if (/^deepseek-/.test(bare)) return "deepseek";
+  return "unknown";
+}
+
+/** The number of sides of the tier polygon: the most capable family of its
+ * provider is a hexagon, the lightest a triangle. A model whose family the
+ * product ranks no tiers for has none (0: a circle), which claims no tier. */
+export type GlyphSides = 0 | 3 | 4 | 5 | 6;
+export function modelGlyphSides(model?: string): GlyphSides {
+  const family = modelFamily(model);
+  return family ? ((6 - familyTier[family]) as GlyphSides) : 0;
 }
 
 export function modelCapabilityRank(model: ModelChoice) {

@@ -1,0 +1,43 @@
+/* A model's glyph: provider picture, tier polygon, thinking weight. */
+.mg {
+  --mg-c: var(--ah-muted);
+  --mg-t: var(--ah-ink-2);
+  --mg-off: var(--ah-muted);
+  flex: none;
+}
+.mg[data-provider="openai"] {
+  --mg-c: var(--ah-source-1);
+}
+.mg[data-provider="anthropic"] {
+  --mg-c: var(--ah-source-2);
+}
+.mg[data-provider="google"] {
+  --mg-c: var(--ah-source-3);
+}
+.mg[data-provider="deepseek"] {
+  --mg-c: var(--ah-glyph-6);
+}
+.mg[data-mono] {
+  --mg-c: currentColor;
+  --mg-t: currentColor;
+  --mg-off: currentColor;
+}
+.mg .mg-pic-line {
+  stroke: var(--mg-c);
+}
+.mg .mg-pic-fill {
+  fill: var(--mg-c);
+  stroke: var(--mg-c);
+}
+.mg .mg-pic-soft {
+  fill: color-mix(in srgb, var(--mg-c) 18%, transparent);
+}
+.mg[data-mono] .mg-pic-soft {
+  fill: none;
+}
+.mg .mg-think {
+  stroke: var(--mg-t);
+}
+.mg .mg-off {
+  stroke: var(--mg-off);
+}

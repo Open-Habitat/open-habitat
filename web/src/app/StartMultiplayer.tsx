@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { ControlButton } from "../components/ControlElements";
+import { Icon } from "../components/Icon";
 import { useText } from "../i18n";
 import { multiplayerText } from "../text/multiplayer";
 import { createTracked } from "./conversations";
@@ -63,15 +64,17 @@ export function StartMultiplayer({
         <ControlButton
           variant="secondary"
           size="row"
+          className="ah-c2a-multiplayer"
           data-testid="start-multiplayer"
           isDisabled={blocked || busy || !!id}
           onPress={() => void start()}
         >
-          {t.start}
+          <Icon name="users" />
+          <span>{t.start}</span>
         </ControlButton>
       )}
       {problem && (
-        <p role="alert">
+        <p role="alert" className="ah-c2a-problem">
           {problem === "unavailable" ? t.startWithoutKey : t.startFailed}
         </p>
       )}

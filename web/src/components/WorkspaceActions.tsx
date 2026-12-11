@@ -1,9 +1,12 @@
-import { type RefObject, useState } from "react";
+import { type ReactNode, type RefObject, useState } from "react";
 import type { Workspace } from "../app/snapshot";
 import { useText } from "../i18n";
 import { workspaceActionsText } from "../text/workspaceActions";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
+import { modelSummary } from "./ModelChip";
+import { ModelGlyph } from "./ModelGlyph";
+import type { ModelChoice } from "./ModelPicker";
 
 export function WorkspacePathCopy({
   path,
@@ -62,6 +65,8 @@ export function WorkspaceActions({
   onDelete,
   onNewWorktree,
   page = false,
+  startModel,
+  multiplayer,
 }: {
   workspace: Workspace;
   onNew?: (id: string) => void;
@@ -75,8 +80,21 @@ export function WorkspaceActions({
   deleteRef?: RefObject<HTMLButtonElement | null>;
   onDelete?: () => void;
   page?: boolean;
+  /** The page's New conversation button names and draws the model it starts
+   * with (qualified `provider/id`). */
+  startModel?: { model?: string; thinking?: string; models?: ModelChoice[] };
+  /** The Moninpeli button, in the column under New conversation. */
+  multiplayer?: ReactNode;
 }) {
   const t = useText(workspaceActionsText);
+  const startSummary =
+    page && startModel?.model
+      ? modelSummary(
+          startModel.model,
+          startModel.thinking ?? "off",
+          startModel.models,
+        )
+      : undefined;
   const hidden = workspace.visibility === "hidden";
   const github = workspace.git_summary?.github_repo;
   const start = (
@@ -93,16 +111,38 @@ export function WorkspaceActions({
       }
       aria-label={
         page
-          ? t.startConversation
+          ? startSummary
+            ? t.startConversationWith(startSummary)
+            : t.startConversation
           : t.newConversationIn(workspace.display_name ?? workspace.name)
       }
       isDisabled={!onNew || !!newReason}
-      title={newReason || t.newConversation}
-      tooltip={page ? newReason || t.newConversation : undefined}
+      title={
+        newReason ||
+        (startSummary ? t.newConversationWith(startSummary) : t.newConversation)
+      }
+      tooltip={
+        page
+          ? newReason ||
+            (startSummary
+              ? t.newConversationWith(startSummary)
+              : t.newConversation)
+          : undefined
+      }
       onPress={() => onNew?.(workspace.workspace_id)}
     >
       <Icon name="plus" />
-      {page ? t.newConversation : null}
+      {page ? <span>{t.newConversation}</span> : null}
+      {page && startModel?.model ? (
+        <ModelGlyph
+          className="ah-c2a-start-glyph"
+          model={startModel.model}
+          models={startModel.models}
+          thinking={startModel.thinking ?? "off"}
+          size={16}
+          mono
+        />
+      ) : null}
     </ControlButton>
   );
   const worktree =
@@ -194,8 +234,11 @@ export function WorkspaceActions({
     >
       {page ? (
         <>
-          {start}
-          {worktree}
+          <div className="ah-c2a-stack">
+            {start}
+            {multiplayer}
+            {worktree}
+          </div>
           <div className="ah-c2a-icons">{other}</div>
         </>
       ) : (

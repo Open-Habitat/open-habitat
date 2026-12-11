@@ -96,29 +96,45 @@
 .ws-header-c2a .ws-icon-square .ah-wsi[data-size="l"][data-kind="glyph"] {
   font-size: 19px;
 }
+/* Sarake: New conversation, Moninpeli and New worktree stacked and spread
+   over the tiles' height; GitHub, hide and delete in a column beside them. */
 .ah-c2a-actions {
+  position: relative;
   display: flex;
   flex: none;
-  width: var(--ah-workspace-actions-width);
-  flex-direction: column;
-  align-items: stretch;
   gap: var(--ah-control-gap);
+  height: var(--ah-workspace-tile-height);
 }
-.ah-c2a-actions > .ah-button,
-.ah-c2a-actions > [role="group"] > .ah-button {
-  justify-content: flex-start;
-}
-.ah-c2a-actions > [role="group"] > .ah-button {
-  width: 100%;
-}
+.ah-c2a-stack,
 .ah-c2a-icons {
   display: flex;
-  align-items: center;
-  gap: var(--ah-control-gap);
-  margin-top: auto;
+  flex-direction: column;
+  justify-content: space-between;
 }
-.ah-c2a-delete-gap {
-  flex: 1 0 calc(var(--ah-s4) - 2 * var(--ah-control-gap));
+.ah-c2a-stack {
+  width: var(--ah-workspace-actions-width);
+}
+.ah-c2a-stack > .ah-button {
+  width: 100%;
+  justify-content: flex-start;
+}
+.ah-c2a-icons .ah-c2a-delete-gap {
+  display: none;
+}
+/* The workspace model's glyph closes New conversation, in the button's ink. */
+.ah-c2a-start-glyph {
+  margin-left: auto;
+  opacity: 0.92;
+}
+/* A refused Moninpeli start is said under the header, not in the column. */
+.ah-c2a-problem {
+  position: absolute;
+  top: calc(100% + var(--ah-s1));
+  right: 0;
+  z-index: 1;
+  width: max-content;
+  max-width: 280px;
+  margin: 0;
 }
 .ah-c2a-delete {
   --i-fg: var(--ah-err);
@@ -179,35 +195,77 @@
     place-items: start;
     padding: 26px 0 0 12px;
   }
+  .ws-header-c2a .ws-square > .ws-box .mg {
+    width: 30px;
+    height: 30px;
+  }
+  /* Narrow: one wrapping row. The starts first, then the worktree, then the
+     small buttons with Poista set apart. */
   .ah-c2a-actions {
     flex-basis: 100%;
-    width: auto;
-    flex-direction: row;
+    height: auto;
+    flex-wrap: wrap;
     align-items: center;
     margin-top: var(--ah-s2);
   }
+  .ah-c2a-stack,
   .ah-c2a-icons {
+    display: contents;
+  }
+  .ah-c2a-stack > .ah-button {
+    width: auto;
+  }
+  .ah-c2a-stack > .ah-c2a-worktree.ah-button {
     flex: none;
-    margin-top: 0;
-  }
-  .ah-c2a-primary {
-    min-width: 0;
-  }
-  .ah-c2a-actions > :has(> .ah-c2a-worktree) {
-    margin-left: auto;
-  }
-  .ah-c2a-delete-gap {
-    flex-grow: 0;
-  }
-  .ah-c2a-actions > [role="group"] > .ah-c2a-worktree,
-  .ah-c2a-worktree.ah-button {
-    flex: none;
-    margin-left: auto;
     width: var(--ah-control-row);
     padding: 0;
     justify-content: center;
+    margin-left: auto;
   }
   .ah-c2a-worktree > span {
+    display: none;
+  }
+  .ah-c2a-primary {
+    order: 1;
+    min-width: 0;
+  }
+  .ah-c2a-multiplayer {
+    order: 2;
+  }
+  .ah-c2a-worktree {
+    order: 3;
+  }
+  .ah-c2a-icons > * {
+    order: 4;
+  }
+  .ah-c2a-icons .ah-c2a-delete-gap {
+    display: block;
+    flex: 0 0 calc(var(--ah-s4) - 2 * var(--ah-control-gap));
+  }
+  .ah-c2a-start-glyph {
+    margin-left: 4px;
+  }
+  .ah-c2a-problem {
+    position: static;
+    order: 5;
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+/* Phone: the two starts share the first row, the rest the second. */
+@container (max-width: 480px) {
+  .ah-c2a-primary,
+  .ah-c2a-multiplayer {
+    flex: 1 1 40%;
+    justify-content: center;
+  }
+  .ah-c2a-stack > .ah-c2a-worktree.ah-button {
+    margin-left: 0;
+  }
+  .ah-c2a-icons .ah-c2a-delete-gap {
+    flex-grow: 1;
+  }
+  .ah-c2a-start-glyph {
     display: none;
   }
 }

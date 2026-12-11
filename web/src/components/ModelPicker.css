@@ -243,6 +243,10 @@
   width: 13px;
   height: 13px;
 }
+.ah-set-chip > svg.mg {
+  width: 16px;
+  height: 16px;
+}
 
 /* A long native name must not paint over the adjacent Send button on phones.
    Clip only the summary: the disclosure's menu still escapes the composer. */

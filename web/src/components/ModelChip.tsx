@@ -1,5 +1,5 @@
 import { controlClassName } from "./ControlElements";
-import { Icon } from "./Icon";
+import { ModelGlyph } from "./ModelGlyph";
 import type { ModelChoice } from "./ModelPicker";
 import { modelDisplayName, thinkingDisplayName } from "./modelPresentation";
 import "./ModelPicker.css";
@@ -56,6 +56,12 @@ export function ModelChip({
       aria-label={label}
       title={summary}
     >
+      <ModelGlyph
+        model={model}
+        models={models}
+        thinking={thinking ?? "off"}
+        size={16}
+      />
       <span className="ah-set-model">{modelDisplayName(model, models)}</span>
       {compact ? (
         <span className="ah-visually-hidden">
@@ -65,7 +71,6 @@ export function ModelChip({
       ) : (
         <>
           {" "}
-          <Icon name="thinking" />{" "}
           <span className="ah-set-thinking">
             {thinkingDisplayName(thinking)}
           </span>

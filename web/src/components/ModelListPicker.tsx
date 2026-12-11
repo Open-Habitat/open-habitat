@@ -7,6 +7,7 @@ import { modelListPickerText } from "../text/modelListPicker";
 import { modelsText } from "../text/models";
 import { ControlButton, Segmented } from "./ControlElements";
 import { LetterMark } from "./Integrations";
+import { ModelGlyph, ThinkingMark } from "./ModelGlyph";
 import { type ModelChoice, type PiProvider, refused } from "./ModelPicker";
 import {
   modelCapabilityRank,
@@ -66,12 +67,15 @@ function RouteSection({
   section,
   group,
   selected,
+  thinking,
   busy,
   onSelect,
 }: {
   section: Section;
   group: string;
   selected?: ListPick;
+  /** The level the chosen row draws; the others show none. */
+  thinking?: string;
   busy?: boolean;
   onSelect: (pick: ListPick) => void;
 }) {
@@ -100,6 +104,11 @@ function RouteSection({
           disabled={busy || !ready || !!reason}
           aria-describedby={describedBy}
           onChange={() => onSelect({ provider: route.provider, model: m.id })}
+        />
+        <ModelGlyph
+          model={`${route.provider}/${m.id}`}
+          thinking={chosen(m) ? thinking : "off"}
+          size={22}
         />
         <span className="md-t">
           {modelDisplayName(`${route.provider}/${m.id}`, models)}
@@ -257,6 +266,7 @@ export function ModelListPicker({
                 section={s}
                 group={group}
                 selected={selected}
+                thinking={thinking}
                 busy={busy}
                 onSelect={onSelect}
               />
@@ -272,6 +282,7 @@ export function ModelListPicker({
           options={levels.map((level) => ({
             id: level,
             label: level,
+            icon: <ThinkingMark level={level} />,
             title: words.supportedLevel(level),
             isDisabled:
               busy ||

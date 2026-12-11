@@ -156,9 +156,14 @@ for (const width of [1280, 390]) {
         }
         const archiveBox = boxes[2],
           deleteBox = boxes[3];
-        expect(
-          deleteBox.x - archiveBox.x - archiveBox.width,
-        ).toBeGreaterThanOrEqual(12);
+        // Sarake: the small buttons are a column on the desktop, and Poista
+        // is set apart from the others in the phone row.
+        if (width === 1280)
+          expect(deleteBox.y).toBeGreaterThan(archiveBox.y + archiveBox.height);
+        else
+          expect(
+            deleteBox.x - archiveBox.x - archiveBox.width,
+          ).toBeGreaterThanOrEqual(12);
         const violations = await new AxeBuilder({ page })
           .include('[data-testid="workspace-strip"]')
           .analyze();
