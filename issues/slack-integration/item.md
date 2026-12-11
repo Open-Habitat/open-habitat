@@ -28,3 +28,7 @@ Open before scheduling:
 ### 2026-12-11T09:14:51Z · @jari
 
 11.12.: the agent reads the person's Slack (channels, DMs) and posts in their name when asked in a conversation, like m365-teams-messages. Not talking to the Habitat agent from inside Slack. Next action: investigation (Slack app type and scopes, workspace admin approval, token storage, tool surface by analogy with Teams), result in the issue; implementation needs its own agreement.
+
+## Investigation
+
+Result, recommendation, sources and a proposed cut into issues: [result.md](result.md).
