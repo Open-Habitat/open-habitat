@@ -184,11 +184,11 @@ func TestRealIronSwapsTokenOnlyOnTheProviderHost(t *testing.T) {
 	n := newInternet(t)
 	dir, store, run := startIron(t, n)
 	ctx := context.Background()
-	alice, err := store.Token(ctx, "alice")
+	alice, err := store.Token(ctx, subjAlice)
 	must(t, err)
-	bob, err := store.Token(ctx, "bob")
+	bob, err := store.Token(ctx, subjBob)
 	must(t, err)
-	must(t, store.SetOwn(ctx, "alice", "ALICE-REAL-KEY-0123456789"))
+	must(t, store.SetOwn(ctx, subjAlice, "ALICE-REAL-KEY-0123456789"))
 	api := "https://" + SearchHost + "/res/v1/web/search?q=x"
 
 	search(t, run, api, alice)
@@ -218,7 +218,7 @@ func TestRealIronSwapsTokenOnlyOnTheProviderHost(t *testing.T) {
 	}
 	// Removing alice's key and token ends her route; a changed site key
 	// applies at the next reload.
-	must(t, store.Revoke(ctx, "alice"))
+	must(t, store.Revoke(ctx, subjAlice))
 	search(t, run, api, alice)
 	if g := n.take(); len(g) != 1 || g[0].token != alice {
 		t.Fatalf("a revoked person's token was swapped: %v", g)

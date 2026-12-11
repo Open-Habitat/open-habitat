@@ -350,8 +350,12 @@ func cloneRemovals(m map[string]removalRecord) map[string]removalRecord {
 
 // completeRemoval drops what the gateway keeps about a subject whose data
 // the broker has removed: the onboarding receipt, an administrator
-// designation, the site key copy entry, the deny and the removal record.
+// designation, the site key copy entry, the deny and the removal record, and
+// iron's search key and token for them.
 func (a *Auth) completeRemoval(subject string) error {
+	// A later person may be given the removed person's account name; they
+	// must not find the removed person's search key behind a token.
+	a.revokeIron(subject)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.administrationHealthy() {

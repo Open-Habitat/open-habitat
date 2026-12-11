@@ -27,11 +27,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
 const (
@@ -55,8 +56,6 @@ const (
 	siteKeyRecord = "site-search-key.json"
 )
 
-var userShape = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
-
 // Paths of one state directory. Every file is 0600 in a 0700 directory.
 func (d Dir) caCert() string    { return filepath.Join(string(d), "ca.crt") }
 func (d Dir) caKey() string     { return filepath.Join(string(d), "ca.key") }
@@ -64,8 +63,12 @@ func (d Dir) config() string    { return filepath.Join(string(d), "config.yaml")
 func (d Dir) listen() string    { return filepath.Join(string(d), "listen.json") }
 func (d Dir) tokens() string    { return filepath.Join(string(d), "tokens.json") }
 func (d Dir) mgmtToken() string { return filepath.Join(string(d), "management-token") }
-func (d Dir) own(user string) string {
-	return filepath.Join(string(d), "keys", "own-"+user)
+
+// own is the file holding a person's own key. People are told apart by
+// subject, never by Unix account name, which a later person may be given
+// after a removal: the new person must not inherit the old one's token or key.
+func (d Dir) own(who string) string {
+	return filepath.Join(string(d), "keys", "own-"+strings.ReplaceAll(who, ":", "_"))
 }
 
 // Dir is iron's state directory, a subdirectory of the gateway's own.
@@ -91,6 +94,10 @@ func (d Dir) listenAddrs() (listenAddrs, error) {
 	}
 	return a, nil
 }
+
+// validSubject is a person's name in this package: their subject (ADR 0041),
+// which is also safe in a file name once ":" is replaced.
+func validSubject(who string) bool { return subject.GitHub(who) || subject.Local(who) }
 
 // Render is iron's configuration for what the state directory holds now: for
 // each person with a proxy token, one swap of that token for the person's own
@@ -175,7 +182,7 @@ func (d Dir) readTokens() (map[string]string, error) {
 		return nil, errors.New("iron token file unreadable")
 	}
 	for u, t := range tokens {
-		if !userShape.MatchString(u) || !strings.HasPrefix(t, TokenPrefix) {
+		if !validSubject(u) || !strings.HasPrefix(t, TokenPrefix) {
 			return nil, errors.New("iron token file unreadable")
 		}
 	}
@@ -263,8 +270,8 @@ func (s *Store) Present() bool {
 	return err == nil && st.IsDir()
 }
 
-func validUser(user string) error {
-	if !userShape.MatchString(user) {
+func validUser(who string) error {
+	if !validSubject(who) {
 		return errors.New("invalid person")
 	}
 	return nil
@@ -272,8 +279,8 @@ func validUser(user string) error {
 
 // Token is the person's proxy token, made on first use. A new token reaches
 // iron before it is returned, so the person can use it at once.
-func (s *Store) Token(ctx context.Context, user string) (string, error) {
-	if err := validUser(user); err != nil {
+func (s *Store) Token(ctx context.Context, who string) (string, error) {
+	if err := validUser(who); err != nil {
 		return "", err
 	}
 	s.mu.Lock()
@@ -282,14 +289,14 @@ func (s *Store) Token(ctx context.Context, user string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if t, ok := tokens[user]; ok {
+	if t, ok := tokens[who]; ok {
 		return t, nil
 	}
 	t, err := NewToken()
 	if err != nil {
 		return "", err
 	}
-	tokens[user] = t
+	tokens[who] = t
 	if err = s.dir.writeTokens(tokens); err != nil {
 		return "", err
 	}
@@ -300,13 +307,13 @@ func (s *Store) Token(ctx context.Context, user string) (string, error) {
 }
 
 // SetOwn stores the person's own key, which their token swaps for from now on.
-func (s *Store) SetOwn(ctx context.Context, user, key string) error {
-	if err := validUser(user); err != nil {
+func (s *Store) SetOwn(ctx context.Context, who, key string) error {
+	if err := validUser(who); err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := writeFile(s.dir.own(user), []byte(key)); err != nil {
+	if err := writeFile(s.dir.own(who), []byte(key)); err != nil {
 		return err
 	}
 	return s.applyLocked(ctx)
@@ -314,8 +321,8 @@ func (s *Store) SetOwn(ctx context.Context, user, key string) error {
 
 // Revoke removes the person's own key and their token. The files go even if
 // iron cannot be told; a restarted iron starts from them.
-func (s *Store) Revoke(ctx context.Context, user string) error {
-	if err := validUser(user); err != nil {
+func (s *Store) Revoke(ctx context.Context, who string) error {
+	if err := validUser(who); err != nil {
 		return err
 	}
 	if !s.Present() {
@@ -323,14 +330,14 @@ func (s *Store) Revoke(ctx context.Context, user string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := os.Remove(s.dir.own(user)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Remove(s.dir.own(who)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	tokens, err := s.dir.readTokens()
 	if err != nil {
 		return err
 	}
-	delete(tokens, user)
+	delete(tokens, who)
 	if err = s.dir.writeTokens(tokens); err != nil {
 		return err
 	}

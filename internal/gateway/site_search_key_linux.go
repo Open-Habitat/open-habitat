@@ -308,11 +308,11 @@ func (a *Auth) deleteSiteSearchKey(caller string) error {
 func (a *Auth) giveSearchKey(ctx context.Context, target Identity, k searchKeyRecord, behindIron bool) string {
 	gift := map[string]any{"schema_version": 1, "key": k.Key, "backend": k.Backend}
 	if behindIron && k.Backend == "brave" {
-		token, err := a.webSearch.iron.Token(ctx, target.Username)
+		token, err := a.webSearch.iron.Token(ctx, target.Subject)
 		if err != nil {
 			// The real key is never given instead: the person has none until
 			// the next set, when iron is back.
-			a.log.Warn("site_search_key_give", "outcome", "degraded", "reason", "iron_token_unavailable", "user", target.Username)
+			a.log.Warn("site_search_key_give", "outcome", "degraded", "reason", "iron_token_unavailable", "subject", target.Subject)
 			return "unknown"
 		}
 		gift["key"], gift["suffix"], gift["source"] = token, k.Key[len(k.Key)-4:], "site"
@@ -349,7 +349,7 @@ func (a *Auth) giveSearchKeyAtFirstLogin(target Identity) {
 
 // giveSearchKeyToJoined offers the stored key to every joined person, four
 // at a time. A person not reached is given it by the next set.
-func (a *Auth) giveSearchKeyToJoined(ctx context.Context) (speechGiveCounts, error) {
+func (a *Auth) giveSearchKeyToJoined(ctx context.Context, behindIron bool) (speechGiveCounts, error) {
 	k := a.siteSearchKeyCopy()
 	if k == nil {
 		return nil, errSiteKeyUnavailable
@@ -359,7 +359,6 @@ func (a *Auth) giveSearchKeyToJoined(ctx context.Context) (speechGiveCounts, err
 		return nil, err
 	}
 	counts := speechGiveCounts{}
-	behindIron := a.ironReady()
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 4)
@@ -466,6 +465,9 @@ func (a *Auth) siteSearchKeyHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer unlock()
+	// Whether this set goes behind iron is decided here, once: an iron that
+	// stops while it runs never turns a later gift into the key itself.
+	behindIron := a.ironReady()
 	if err := a.checkSiteSearchKey(ctx, s.identity.Subject, *body.Backend, *body.Key); err != nil {
 		status, code := siteSearchKeyStatus(err)
 		safe(w, status, code)
@@ -478,8 +480,10 @@ func (a *Auth) siteSearchKeyHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Iron reads the stored key again before anyone is given a token for it.
-	a.applyIron(ctx, "site_key_set")
-	given, err := a.giveSearchKeyToJoined(ctx)
+	if behindIron {
+		a.applyIron(ctx, "site_key_set")
+	}
+	given, err := a.giveSearchKeyToJoined(ctx, behindIron)
 	if err != nil {
 		// The key is stored but nobody was given it until the next set; the
 		// reply carries no given, which the page says. A delete that landed

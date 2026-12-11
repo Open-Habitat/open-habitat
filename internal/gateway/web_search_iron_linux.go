@@ -33,6 +33,16 @@ func (a *Auth) applyIron(ctx context.Context, reason string) {
 	}
 }
 
+// revokeIron removes subject's own search key and token from iron's state.
+func (a *Auth) revokeIron(subject string) {
+	if a.webSearch.iron == nil {
+		return
+	}
+	if err := a.webSearch.iron.Revoke(context.Background(), subject); err != nil {
+		a.log.Warn("web_search_key", "outcome", "degraded", "reason", "iron_revoke_failed", "subject", subject)
+	}
+}
+
 // webSearchRoute handles the person's search key route: reads go to their
 // daemon unparsed, a save goes through iron when it runs, and a removal
 // removes iron's side of the key after the daemon has removed its own.
@@ -59,9 +69,7 @@ func (a *Auth) webSearchRoute(w http.ResponseWriter, r *http.Request) {
 		rec := &statusWriter{ResponseWriter: w}
 		a.proxy(rec, r, s, false)
 		if rec.status == http.StatusOK {
-			if err := a.webSearch.iron.Revoke(context.WithoutCancel(r.Context()), s.identity.Username); err != nil {
-				a.log.Warn("web_search_key", "outcome", "degraded", "reason", "iron_revoke_failed", "user", s.identity.Username)
-			}
+			a.revokeIron(s.identity.Subject)
 		}
 	default:
 		a.proxy(w, r, s, false)
@@ -121,12 +129,12 @@ func (a *Auth) webSearchSave(w http.ResponseWriter, r *http.Request, s session) 
 		safe(w, status, code)
 		return
 	}
-	token, err := a.webSearch.iron.Token(ctx, target.Username)
+	token, err := a.webSearch.iron.Token(ctx, target.Subject)
 	if err == nil {
-		err = a.webSearch.iron.SetOwn(ctx, target.Username, body.Key)
+		err = a.webSearch.iron.SetOwn(ctx, target.Subject, body.Key)
 	}
 	if err != nil {
-		a.log.Warn("web_search_key", "outcome", "failed", "reason", "iron_unavailable", "user", target.Username)
+		a.log.Warn("web_search_key", "outcome", "failed", "reason", "iron_unavailable", "subject", target.Subject)
 		safe(w, 503, "native_unavailable")
 		return
 	}
@@ -136,11 +144,11 @@ func (a *Auth) webSearchSave(w http.ResponseWriter, r *http.Request, s session) 
 		Outcome string `json:"outcome"`
 	}
 	if err != nil || json.Unmarshal(reply, &given) != nil || given.Outcome != "saved" {
-		a.log.Warn("web_search_key", "outcome", "failed", "reason", "daemon_unavailable", "user", target.Username)
+		a.log.Warn("web_search_key", "outcome", "failed", "reason", "daemon_unavailable", "subject", target.Subject)
 		safe(w, 503, "native_unavailable")
 		return
 	}
-	a.log.Info("web_search_key", "outcome", "saved", "backend", body.Backend, "user", target.Username)
+	a.log.Info("web_search_key", "outcome", "saved", "backend", body.Backend, "subject", target.Subject)
 	// The reply is the person's key state, as their daemon gives it.
 	state := r.Clone(ctx)
 	state.Method, state.Body, state.ContentLength = http.MethodGet, http.NoBody, 0

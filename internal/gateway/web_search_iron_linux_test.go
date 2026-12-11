@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -23,6 +24,8 @@ import (
 // gateway's token gifts: it writes what it is given and answers the key
 // state, and it remembers every request body it saw.
 type tokenDaemon struct {
+	// onCheck runs when the daemon is asked for a trial search.
+	onCheck func()
 	mu      sync.Mutex
 	works   map[string]bool
 	file    map[string]any
@@ -46,6 +49,9 @@ func (d *tokenDaemon) serve(t *testing.T, path string) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.URL.Path == searchCheckDaemonPath:
+			if d.onCheck != nil {
+				defer d.onCheck()
+			}
 			outcome := "rejected"
 			if d.works[body["key"].(string)] {
 				outcome = "works"
@@ -205,11 +211,11 @@ func TestWebSearchOwnKeyGoesBehindIron(t *testing.T) {
 	if !ironproxy.IsToken(token) || held["source"] != "own" || held["suffix"] != "Ab12" {
 		t.Fatalf("the person's file holds %v", held)
 	}
-	stored, err := os.ReadFile(filepath.Join(ironDir, "keys", "own-alice"))
+	stored, err := os.ReadFile(filepath.Join(ironDir, "keys", "own-42"))
 	if err != nil || string(stored) != key {
 		t.Fatal("iron's key file", string(stored), err)
 	}
-	if cfg := iron.last(); !strings.Contains(cfg, token) || !strings.Contains(cfg, "own-alice") || strings.Contains(cfg, key) {
+	if cfg := iron.last(); !strings.Contains(cfg, token) || !strings.Contains(cfg, "own-42") || strings.Contains(cfg, key) {
 		t.Fatal("iron was not told about the token and file:\n" + cfg)
 	}
 	// The key crossed to the daemon once, in the trial; the save and the
@@ -232,7 +238,7 @@ func TestWebSearchOwnKeyGoesBehindIron(t *testing.T) {
 	if w := ownKeyRequest(x.h, c, csrf, "DELETE", ""); w.Code != 200 || alice.held() != nil {
 		t.Fatal("delete", w.Code, w.Body.String())
 	}
-	if _, err := os.Stat(filepath.Join(ironDir, "keys", "own-alice")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(ironDir, "keys", "own-42")); !os.IsNotExist(err) {
 		t.Fatal("iron kept the key after the person removed it")
 	}
 	if cfg := iron.last(); strings.Contains(cfg, token) {
@@ -353,5 +359,79 @@ func TestSiteSearchKeyIsGivenAsTokens(t *testing.T) {
 	asked := len(daemons["43"].bodies)
 	if got := x.auth.giveSearchKey(context.Background(), carol, record, true); got != "unknown" || len(daemons["43"].bodies) != asked {
 		t.Fatalf("a gift with iron gone: %q, %d requests more", got, len(daemons["43"].bodies)-asked)
+	}
+}
+
+// A person's removal takes their key and token out of iron, so that whoever
+// is later given their account name does not find them.
+func TestRemovedPersonLeavesNothingBehindInIron(t *testing.T) {
+	x := newAccessHarness(t)
+	ironDir := filepath.Join(x.dir, "iron")
+	iron := newFakeIron(t, ironDir)
+	ctx := context.Background()
+	store := x.auth.webSearch.iron
+	token, err := store.Token(ctx, "42")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := store.Token(ctx, "43")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.SetOwn(ctx, "42", "ALICE-OWN-KEY-0123456"); err != nil {
+		t.Fatal(err)
+	}
+	if err = x.auth.completeRemoval("42"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(filepath.Join(ironDir, "keys", "own-42")); !os.IsNotExist(err) {
+		t.Fatal("the removed person's key is still in iron's files")
+	}
+	if cfg := iron.last(); strings.Contains(cfg, token) || strings.Contains(cfg, "own-42") {
+		t.Fatal("iron still routes the removed person's token:\n" + cfg)
+	}
+	if got, err := store.Token(ctx, "42"); err != nil || got == token {
+		t.Fatal("a later person with the same subject-less account got the old token", got == token, err)
+	}
+	if got, err := store.Token(ctx, "43"); err != nil || got != other {
+		t.Fatal("another person's token changed")
+	}
+}
+
+// An iron that stops after a site key set has begun but before the gifts
+// never turns them into the key: the set started behind iron and stays there.
+func TestSiteSearchKeySetDecidesIronOnce(t *testing.T) {
+	x := newAccessHarness(t)
+	ironDir := filepath.Join(x.dir, "iron")
+	iron := newFakeIron(t, ironDir)
+	dir, err := os.MkdirTemp("", "ws")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	daemons := map[string]*tokenDaemon{}
+	sockets := map[string]string{}
+	for id, name := range map[string]string{"42": "alice", "43": "bob"} {
+		socket := "/run/open-habitat/users/" + name + "/daemon.sock"
+		daemons[id] = &tokenDaemon{works: map[string]bool{siteBrave: true}}
+		sockets[socket] = filepath.Join(dir, name)
+		daemons[id].serve(t, sockets[socket])
+		x.broker.routes[id] = BrokerRoute{UID: uint32(os.Getuid()), Username: name, Socket: socket}
+	}
+	x.auth.snapshotDial = func(ctx context.Context, path string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", sockets[path])
+	}
+	alice := x.login("42", "alice")
+	x.login("43", "bob")
+	// iron goes away while the administrator's daemon is trying the key.
+	daemons["42"].onCheck = func() { go iron.srv.Close() }
+	w := searchKeyPost(x.h, alice, x.csrf(alice), "set", `{"backend":"brave","key":"`+siteBrave+`"}`)
+	if w.Code != 200 {
+		t.Fatal("set", w.Code, w.Body.String())
+	}
+	for id, d := range daemons {
+		if d.saw(siteBrave) && id != "42" || d.held() != nil && strings.Contains(fmt.Sprint(d.held()), siteBrave) {
+			t.Fatalf("daemon %s was given the key while iron was gone: %v", id, d.held())
+		}
 	}
 }

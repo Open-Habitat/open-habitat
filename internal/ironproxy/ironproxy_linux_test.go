@@ -14,6 +14,13 @@ import (
 	"testing"
 )
 
+// People are told apart by subject (ADR 0041), never by account name.
+const (
+	subjAlice = "42"
+	subjBob   = "43"
+	subjCarol = "local:abcdefghijklmnopqrstuvwxyz"
+)
+
 // stateDir is a state directory the way Prepare leaves it, with iron's
 // management port answered by fake.
 func stateDir(t *testing.T, fake http.Handler) (Dir, *Store) {
@@ -53,17 +60,17 @@ func site(t *testing.T, dir Dir, backend string) {
 // header other than the search provider's.
 func TestRenderRoutesFollowKeys(t *testing.T) {
 	dir, store := stateDir(t, nil)
-	tokens := map[string]string{"alice": TokenPrefix + "aaaa", "bob": TokenPrefix + "bbbb", "carol": TokenPrefix + "cccc"}
+	tokens := map[string]string{subjAlice: TokenPrefix + "aaaa", subjBob: TokenPrefix + "bbbb", subjCarol: TokenPrefix + "cccc"}
 	must(t, dir.writeTokens(tokens))
-	must(t, writeFile(dir.own("alice"), []byte("ALICE-OWN-KEY-0123456")))
+	must(t, writeFile(dir.own(subjAlice), []byte("ALICE-OWN-KEY-0123456")))
 	site(t, dir, "brave")
 	cfg, err := dir.Render()
 	must(t, err)
 	got := string(cfg)
 	for _, want := range []string{
-		`{type: file, path: "` + dir.own("alice") + `"}`,
+		`{type: file, path: "` + dir.own(subjAlice) + `"}`,
 		`{type: file, path: "` + dir.SitePath() + `", json_key: key}`,
-		`proxy_value: "` + tokens["alice"] + `"`, `proxy_value: "` + tokens["bob"] + `"`, `proxy_value: "` + tokens["carol"] + `"`,
+		`proxy_value: "` + tokens[subjAlice] + `"`, `proxy_value: "` + tokens[subjBob] + `"`, `proxy_value: "` + tokens[subjCarol] + `"`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("config lacks %s:\n%s", want, got)
@@ -88,11 +95,11 @@ func TestRenderRoutesFollowKeys(t *testing.T) {
 		cfg, err = dir.Render()
 		must(t, err)
 		got = string(cfg)
-		if strings.Count(got, "proxy_value") != 1 || !strings.Contains(got, tokens["alice"]) {
+		if strings.Count(got, "proxy_value") != 1 || !strings.Contains(got, tokens[subjAlice]) {
 			t.Fatalf("with site service %q the routes are not alice's alone:\n%s", backend, got)
 		}
 	}
-	must(t, os.Remove(dir.own("alice")))
+	must(t, os.Remove(dir.own(subjAlice)))
 	cfg, err = dir.Render()
 	must(t, err)
 	if !strings.HasSuffix(string(cfg), "secrets: []\n") {
@@ -103,7 +110,7 @@ func TestRenderRoutesFollowKeys(t *testing.T) {
 
 func TestRenderRefusesUnsafeTokenFile(t *testing.T) {
 	dir, _ := stateDir(t, nil)
-	for _, bad := range []string{`{"../x":"ohp_a"}`, `{"alice":"not-a-token"}`, `[1]`} {
+	for _, bad := range []string{`{"../x":"ohp_a"}`, `{subjAlice:"not-a-token"}`, `[1]`} {
 		must(t, writeFile(dir.tokens(), []byte(bad)))
 		if _, err := dir.Render(); err == nil {
 			t.Fatalf("rendered %s", bad)
@@ -124,43 +131,50 @@ func TestStoreChangesReloadIron(t *testing.T) {
 		w.Write([]byte(`{"status":"ok"}`))
 	}))
 	ctx := context.Background()
-	a, err := store.Token(ctx, "alice")
+	a, err := store.Token(ctx, subjAlice)
 	must(t, err)
-	again, err := store.Token(ctx, "alice")
+	again, err := store.Token(ctx, subjAlice)
 	must(t, err)
-	b, err := store.Token(ctx, "bob")
+	b, err := store.Token(ctx, subjBob)
 	must(t, err)
 	if a != again || a == b || !IsToken(a) || len(a) < 16 || reloads != 2 {
 		t.Fatalf("tokens %q %q %q after %d reloads", a, again, b, reloads)
 	}
-	must(t, store.SetOwn(ctx, "alice", "ALICE-OWN-KEY-0123456"))
+	must(t, store.SetOwn(ctx, subjAlice, "ALICE-OWN-KEY-0123456"))
 	cfg, err := os.ReadFile(dir.config())
 	must(t, err)
 	if !strings.Contains(string(cfg), a) || reloads != 3 {
 		t.Fatalf("config after saving a key (%d reloads):\n%s", reloads, cfg)
 	}
-	info, err := os.Stat(dir.own("alice"))
+	info, err := os.Stat(dir.own(subjAlice))
 	must(t, err)
 	if info.Mode().Perm() != 0600 {
 		t.Fatalf("key file mode %v", info.Mode())
 	}
-	must(t, store.Revoke(ctx, "alice"))
-	if _, err = os.Stat(dir.own("alice")); !os.IsNotExist(err) {
+	must(t, store.Revoke(ctx, subjAlice))
+	if _, err = os.Stat(dir.own(subjAlice)); !os.IsNotExist(err) {
 		t.Fatal("own key survived revoke")
 	}
 	tokens, err := dir.readTokens()
 	must(t, err)
-	if _, ok := tokens["alice"]; ok || tokens["bob"] != b {
+	if _, ok := tokens[subjAlice]; ok || tokens[subjBob] != b {
 		t.Fatalf("tokens after revoking alice: %v", tokens)
 	}
-	if err = store.SetOwn(ctx, "../root", "x"); err == nil {
-		t.Fatal("a path-shaped person name was accepted")
+	for _, bad := range []string{"../root", "alice", "local:../x", "042"} {
+		if err = store.SetOwn(ctx, bad, "x"); err == nil {
+			t.Fatalf("%q was accepted as a person", bad)
+		}
+	}
+	// A local person's subject is safe in a file name.
+	must(t, store.SetOwn(ctx, subjCarol, "CAROL-OWN-KEY-0123456"))
+	if b, err := os.ReadFile(filepath.Join(string(dir), "keys", "own-local_abcdefghijklmnopqrstuvwxyz")); err != nil || string(b) != "CAROL-OWN-KEY-0123456" {
+		t.Fatalf("local person's key file: %q %v", b, err)
 	}
 }
 
 func TestStoreReportsIronThatDoesNotAnswer(t *testing.T) {
 	_, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "bad config", 422) }))
-	if err := store.SetOwn(context.Background(), "alice", "ALICE-OWN-KEY-0123456"); err == nil {
+	if err := store.SetOwn(context.Background(), subjAlice, "ALICE-OWN-KEY-0123456"); err == nil {
 		t.Fatal("a refused reload was reported as done")
 	}
 	if !store.Ready() {
