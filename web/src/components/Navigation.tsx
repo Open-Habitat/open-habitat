@@ -54,7 +54,9 @@ import { Button, ListRow, RefreshIconButton } from "./Primitives";
 import { TooltipSide } from "./QuickTooltip";
 import { type RailMotionState, RailStateMotion } from "./RailStateMotion";
 import { relativeRecapAge, useMinuteNow } from "./RecapCard";
+import { NarrowFace, RowFaces, useRowPeopleSaid } from "./RowFaces";
 import { RailBeyondChips, useRailRegions } from "./railRegions";
+import { useRowPeople } from "./rowPeople";
 import {
   keptDetail,
   NarrowedEmpty,
@@ -846,6 +848,8 @@ export function AgentNavItem({
   // The browser works for this conversation: its mark takes the time's
   // place (server-browser-entry-points round 3).
   const browser = useContext(BrowserRowMarks).get(agentId);
+  const people = useRowPeople(agentId);
+  const peopleSaid = useRowPeopleSaid(people);
   const wakeWords = textNow(scheduledWakeText);
   // Only a wake still ahead takes the time's place: one whose moment has
   // passed has fired or is firing, and Habitat's line in the conversation
@@ -866,6 +870,7 @@ export function AgentNavItem({
     worktree?.work?.text,
     spinoffWorking ? t.workerWorking : null,
     askKind === "permission" ? t.asksPermission : null,
+    peopleSaid,
     spinoffIdle ? textNow(statusText).rail.workerWaiting : null,
     controlLabel,
     detail ? null : operationLabel,
@@ -1065,6 +1070,7 @@ export function AgentNavItem({
             }
             end={
               (workspaceTag && workspaceName && !workspaceIcon) ||
+              people ||
               wake ||
               browser ||
               (age !== undefined && changedAt !== undefined) ? (
@@ -1078,6 +1084,7 @@ export function AgentNavItem({
                       {workspaceName}
                     </span>
                   ) : null}
+                  {people ? <RowFaces people={people} /> : null}
                   {browser ? (
                     <BrowserRowMark state={browser} />
                   ) : wake ? (
@@ -1205,9 +1212,12 @@ function initials(name: string) {
 /** A narrow rail's agent: its workspace's initials and its state ball. */
 function NowDot(agent: AgentNavModel) {
   const ball = ballOf(agent);
+  const people = useRowPeople(agent.agentId);
+  const peopleSaid = useRowPeopleSaid(people);
   const status = [
     agent.pendingLabel,
     agent.detail ?? agent.activityLabel ?? ballLabel(ball),
+    peopleSaid,
   ]
     .filter(Boolean)
     .join(factSeparator());
@@ -1240,6 +1250,7 @@ function NowDot(agent: AgentNavModel) {
           ask={agent.askKind}
           size={40}
         />
+        {people ? <NarrowFace people={people} /> : null}
         <span className="ah-visually-hidden">
           {agent.title}: {status}
         </span>

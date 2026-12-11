@@ -15,6 +15,7 @@ import {
 import { Button } from "../components";
 import { PersonAvatar, SharedCard } from "../components/Multiplayer";
 import { useProcessView } from "../components/ProcessTray";
+import { publishRowPeople } from "../components/rowPeople";
 import { formatDate, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { multiplayerText } from "../text/multiplayer";
@@ -192,6 +193,33 @@ export function useSharedOwner(
   };
 }
 export type SharedOwner = ReturnType<typeof useSharedOwner>;
+
+/** The conversation's other people as its rail row shows them (Kasvot): the
+ * owner's record joined with who is here now. The row clears with the
+ * conversation. */
+export function useRowPeopleOf(id: string | undefined, owner: SharedOwner) {
+  const { members, facts } = owner;
+  useEffect(() => {
+    if (!id) return;
+    const here = new Map((facts?.present ?? []).map((p) => [p.subject, p]));
+    publishRowPeople(
+      id,
+      members?.members.map((m) => ({
+        subject: m.subject,
+        name: m.display_name,
+        invited: m.state === "invited",
+        here: here.has(m.subject),
+        typing: here.get(m.subject)?.typing ?? false,
+      })),
+    );
+  }, [id, members, facts]);
+  useEffect(
+    () => () => {
+      if (id) publishRowPeople(id, undefined);
+    },
+    [id],
+  );
+}
 
 function OwnerModal({
   open,

@@ -22,6 +22,7 @@ const marks: Record<string, string[]> = {
   "components/GitStatus.css": [".ah-gs-count"],
   "components/MicrosoftOrganisations.css": [".si-count"],
   "components/OwnMachines.css": [".om-wz-steps b"],
+  "components/RowFaces.css": [".ah-rowface", ".ah-rowface-more"],
   "components/StatusBell.css": [".ah-bell-count"],
   "components/AIOfferList.css": [".ah-ai-mark"],
   "components/components.css": [

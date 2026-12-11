@@ -3,12 +3,14 @@ created: 2026-12-11
 updated: 2026-12-11
 type: feature
 reporter: jari
-status: open
+status: done
 priority: normal
 lane: status-marks
 lane_seq: 2
 blocked_by: ['@status-marks-set']
 preparation: ready
+closed: 2026-12-11
+closed_by: worker
 ---
 
 # Multiplayer on the conversation row (Kasvot)

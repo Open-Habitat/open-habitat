@@ -1,0 +1,108 @@
+/* Kasvot: the people of a shared conversation, initials at the row's end. */
+.ah-rowfaces {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-inline-start: auto;
+}
+.ah-rowface {
+  --ah-rowface-hue: var(--ah-glyph-1);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ah-rowface-hue);
+  color: var(--ah-bg);
+  font: 700 9px / 1 var(--ah-font);
+  box-shadow: 0 0 0 1.5px var(--ah-rail);
+}
+.ah-rowfaces-narrow .ah-rowface {
+  width: 15px;
+  height: 15px;
+}
+.ah-rowfaces > .ah-rowface + .ah-rowface {
+  margin-inline-start: -4px;
+}
+/* In the rail the faces sit on the rail's colour, in a selected row on its. */
+.ah-rail .ah-now-row:has(.ah-nav-link[aria-current="page"]) .ah-rowface {
+  box-shadow: 0 0 0 1.5px var(--ah-current);
+}
+/* Away: in the conversation, not here: hollow and quiet. */
+.ah-rowface[data-kind="away"] {
+  background: transparent;
+  color: var(--ah-muted);
+  border: 1px solid var(--ah-muted);
+  font-weight: 600;
+}
+/* Invited, not joined: a dashed outline in their own hue. */
+.ah-rowface[data-kind="invited"] {
+  background: transparent;
+  color: var(--ah-ink-2);
+  border: 1.2px dashed var(--ah-rowface-hue);
+}
+.ah-rowface-more {
+  background: var(--ah-sunken);
+  color: var(--ah-ink-2);
+  font-size: 8px;
+}
+/* Here and writing carry the people chip's green dot. */
+.ah-rowface:is([data-kind="present"], [data-kind="writing"])::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ah-ok);
+  box-shadow: 0 0 0 1.5px var(--ah-rail);
+}
+.ah-rowface-dots {
+  display: inline-flex;
+  gap: 1px;
+  align-items: center;
+}
+.ah-rowface-dots i {
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: ah-rowface-dot 1.2s ease-in-out infinite;
+}
+.ah-rowface-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.ah-rowface-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes ah-rowface-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ah-rowface-dots i {
+    animation: none;
+  }
+}
+/* The narrow rail's cell holds one face on its upper left corner. */
+.ah-rowfaces-narrow {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  z-index: 1;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .ah-agent-item:is(:hover, :focus-within):has(.ah-nav-archive) .ah-rowfaces {
+    display: none;
+  }
+}

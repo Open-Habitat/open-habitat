@@ -189,6 +189,7 @@ import {
   OwnerPeopleBand,
   settledWaiting,
   TakeBackCard,
+  useRowPeopleOf,
   useSharedOwner,
   useTakeBackOffers,
   WaitingCard,
@@ -2453,6 +2454,9 @@ function BrowserConversationContent({
     `${entries.at(-1)?.entry_key ?? ""}:${current?.run_active ?? ""}:${current?.pending_question?.request_id ?? ""}`,
     current?.run_active,
   );
+  // The same people on this conversation's rail row (Kasvot): what the
+  // browser already read, handed to the rail; nothing more is asked.
+  useRowPeopleOf(id, sharedOwner);
   const takeBackOffers = useTakeBackOffers(sharedOwner, id, entries);
   const rewind = useRewind({
     id,

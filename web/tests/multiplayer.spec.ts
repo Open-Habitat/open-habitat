@@ -518,3 +518,72 @@ test("@multiplayer full rights require confirmation, are taken back at once, and
   await expect(bob.getByTestId("shared-with-you")).toHaveCount(0);
   await bob.context().close();
 });
+
+test("@multiplayer @rail-faces a shared conversation's row shows its people as faces on its one line, wide, narrow and on the phone", async ({
+  page: alice,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  const bob = await bobPage(browser);
+  await aliceConversation(alice);
+  const id = decodeURIComponent(
+    /pi(?:%3A|:)[^&/?#]+/.exec(alice.url())?.[0] ?? "",
+  );
+  const item = alice.getByTestId(`agent-item-${id}`);
+  const link = item.getByTestId("agent-link");
+  await expect(link).toBeVisible();
+  // Nobody else yet: the row is an ordinary one-line row.
+  await expect(item.getByTestId("row-faces")).toHaveCount(0);
+  const before = await link.boundingBox();
+
+  await inviteAndJoin(alice, bob);
+  // Bob is in the conversation and here: his face, with the green dot, and
+  // the row says it in words. The row gains no line.
+  const face = item.getByTestId("row-faces").locator(".ah-rowface");
+  await expect(face).toHaveCount(1, { timeout: 20000 });
+  await expect(face).toHaveText("B");
+  await expect(face).toHaveAttribute("data-kind", "present");
+  await expect(item).toHaveAttribute(
+    "title",
+    /Moninpeli · Bob Example paikalla/,
+  );
+  const wide = await link.boundingBox();
+  expect(wide?.height).toBe(before?.height);
+  // The face stands at the row's end, inside the row's box.
+  const faceBox = await face.boundingBox();
+  expect(
+    faceBox && wide && faceBox.x + faceBox.width <= wide.x + wide.width,
+  ).toBe(true);
+
+  // Narrow rail: one face on the cell's corner.
+  await alice
+    .getByRole("button")
+    .and(alice.getByTestId("close-navigation"))
+    .click();
+  const dot = item.locator("a.ah-now-dot");
+  await expect(dot.locator(".ah-rowface")).toHaveText("B");
+  const cell = await dot.boundingBox();
+  expect(cell?.width).toBe(40);
+  expect(cell?.height).toBe(40);
+  await alice
+    .getByRole("button")
+    .and(alice.getByTestId("navigation-open"))
+    .click();
+
+  // Phone: the same row in the drawer, a thumb's height, still one line.
+  await alice.setViewportSize({ width: 390, height: 844 });
+  await alice.getByTestId("navigation-open").click();
+  await expect(item.getByTestId("row-faces").locator(".ah-rowface")).toHaveText(
+    "B",
+  );
+  const phone = await link.boundingBox();
+  expect(phone?.height).toBeGreaterThanOrEqual(40);
+  expect(phone?.height).toBeLessThan(56);
+  const phoneFace = await item.getByTestId("row-faces").boundingBox();
+  expect(
+    phoneFace &&
+      phone &&
+      phoneFace.x + phoneFace.width <= phone.x + phone.width,
+  ).toBe(true);
+  await bob.context().close();
+});
