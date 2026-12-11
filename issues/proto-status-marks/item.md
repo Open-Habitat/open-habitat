@@ -59,6 +59,10 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 
 (via conductor) Jari 11.12.2026, wave round 3: direction 2 Sisärata (Kehrä keeps the inner orbit; the wave's third orbit yields while processes run).
 
+### 2026-12-11T09:48:38Z · @jari
+
+(via conductor) Jari 11.12.2026, round F3: direction 1 Indigo. The kiekko is the same colour as your-turn, told apart by form (accepted with the recommendation). The status-mark set is now decided; next: implementation.
+
 ## Comments
 
 ### 2026-12-11T06:44:20Z · @jari
