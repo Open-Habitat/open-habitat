@@ -226,7 +226,7 @@ function KeyDialog({
           ) : (
             <>
               <li>{txt.goesTo}</li>
-              <li>{txt.stored(<code>~/.config/web-search/key.json</code>)}</li>
+              <li>{txt.stored}</li>
             </>
           )}
         </ul>

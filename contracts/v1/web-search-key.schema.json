@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/web-search-key.schema.json",
   "title": "Web search: the person's search key for models without their own web search",
-  "$comment": "The key lives in ~/.config/web-search/key.json, which the person's own daemon writes and the core runtime's search extension reads. Errors are the common envelope with fixed codes: search_key_rejected (409, the search service refused the key in the trial search), search_limit_reached (429, the service's or the daemon's limit), search_unavailable (503, the service did not answer). A key update is saved only after its trial search has passed. Nothing the service said crosses.",
+  "$comment": "The key (or, where the installation runs its iron-proxy, the person's proxy token for it) lives in ~/.config/web-search/key.json, which the person's own daemon writes and the core runtime's search extension reads. Errors are the common envelope with fixed codes: search_key_rejected (409, the search service refused the key in the trial search), search_limit_reached (429, the service's or the daemon's limit), search_unavailable (503, the service did not answer). A key update is saved only after its trial search has passed. Nothing the service said crosses.",
   "$defs": {
     "backend": {
       "enum": ["brave", "staan"]

@@ -21,6 +21,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Sign in with a Google AI Ultra plan in Settings › AI, or with `agent google-login`, to use the Gemini models Hydrogen, Neon, Carbon and 3.5 Flash-Lite on the plan's allowance in the model picker. Google redirects the sign-in to an address your browser cannot open; copy it from the address bar and paste it back. Google ends the sign-in after 7 days, and Google may log and review requests on the plan.
 - Start-page goals can suggest a model and thinking level for a new conversation. If the choice is unavailable, the conversation starts with a default model and shows one notice.
 - If ChatGPT refuses a device-code sign-in because its security setting is off, the sign-in dialog now shows where to turn the setting on, with a picture of the ChatGPT page, and lets you try again in place. The dialog also says beforehand that the setting must be on.
+- Agents no longer see the web search key in ordinary work. A new service, `open-habitat-iron.service`, runs the bundled iron-proxy as the gateway's account; `host apply` and `host upgrade` install and enable it, and an upgrade restarts it with the gateway. A key saved in Settings (the administrator's shared key included) is tried and filed where only that service reads it, and each person's agents get a random token for it instead, which iron swaps for the key only on requests to Brave's own address over TLS. Nothing reads a key back, and Settings shows its last four characters as before. Where the service is not running, for example on an upgraded server until it starts, keys are saved and given as before and keep working; they move behind iron when saved again. The operator guide has the details and what changes for a person's key file.
 
 ### Changed
 
@@ -33,7 +34,7 @@ it carries. To upgrade, deliver the successor release and change only
 - When all that remains is a scheduled wake, the conversation goes to Quiet by default. A verified live wait still holds it in Running; questions and explicit section choices still take precedence.
 - Focused Go checks in separate worktrees can run concurrently; checks in the same worktree still serialize.
 - Lay groundwork for the secrets companion's messaging use directory: the broker provisions the companion's protected use directory and the gateway exposes the companion's readiness to authenticated callers.
-- The release archive now carries one more executable, `bin/iron-proxy`, the unpatched upstream iron-proxy, with its licences under `licenses/iron-proxy/`, for both architectures. `host apply` and `host upgrade` install and authenticate it with the product; there is no operator step. A manually maintained installation keeps it beside `open-habitat` (see the operator guide). Nothing runs it yet.
+- The release archive now carries one more executable, `bin/iron-proxy`, the unpatched upstream iron-proxy, with its licences under `licenses/iron-proxy/`, for both architectures. `host apply` and `host upgrade` install and authenticate it with the product; there is no operator step. A manually maintained installation keeps it beside `open-habitat` (see the operator guide).
 
 ### Removed
 

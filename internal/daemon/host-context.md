@@ -353,8 +353,10 @@ describes each. OAuth and subscription sign-ins still need the person in the
 browser.
 The web search key has no agent command: the person saves it on
 `<origin>/settings/agent-data`, where it is tried with one search first.
-Your `web_search` tool, when you have one, reads it from
-`~/.config/web-search/key.json`.
+Your `web_search` tool, when you have one, reads its credential from
+`~/.config/web-search/key.json`. Where the server runs an iron-proxy that
+credential is a proxy token, not the key: you cannot read the key, and you
+never need it.
 
 Whatever is written in this conversation stays in its history and goes to the
 model provider. A secret therefore reaches those commands only through

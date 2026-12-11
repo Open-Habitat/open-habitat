@@ -1555,6 +1555,67 @@ Where an organisation has turned web search off for its API key, the first
 request of a conversation fails with the provider's error and the conversation
 continues without search. Other providers get no search this way.
 
+#### Web search key and iron-proxy
+
+A person, or the administrator for everyone, can give agents a Brave Search
+key in Settings, for models that have no web search of their own (above).
+Where the installation runs its iron-proxy, an agent in ordinary work uses
+that key without seeing it (ADR 0044). This is a sensible best effort, not a
+defence against an agent that sets out to dig the key out.
+
+The service is `open-habitat-iron.service`. `host apply` and `host upgrade`
+install it and enable it so that it starts with the gateway and follows the
+gateway through stop and restart; an upgrade therefore restarts it on the new
+release. It runs `open-habitat iron exec` as the gateway's account, in the
+gateway's state directory (`/var/lib/open-habitat-gateway/iron/`, mode 0700),
+with the pinned `iron-proxy` from the current generation. Nothing has to be
+configured. On first start it makes its own CA (valid ten years), a
+management token and its listen addresses, and renews the addresses at every
+start. Its tunnel and management listeners are on loopback only; iron's other
+listeners are bound to loopback ports nobody is told about.
+
+It publishes two public files in `/run/open-habitat-iron/` (world-readable,
+removed when the service stops): `proxy`, its tunnel address, and `ca.crt`,
+its CA certificate. The search extension's loader reads them and sends its one
+request, to `api.search.brave.com`, through iron, trusting that CA for that
+request only. No `HTTPS_PROXY`, CA setting or key is placed in anyone's
+environment, so the agent's other tools are unaffected.
+
+Saving a key in Settings makes the gateway have the person's own daemon try it
+with one search, file it in iron's state directory (`keys/own-<name>`, or for
+the administrator's key the gateway's `site-search-key.json`, which iron reads
+directly), and ask iron to reload. The person's daemon is given a random proxy
+token, which it writes where the extension reads its key
+(`~/.config/web-search/key.json`, with the key's last four characters for
+Settings). Iron replaces that token with the key only on requests over TLS to
+`api.search.brave.com`; the token means nothing to the provider or anywhere
+else, and another person's token does not reach this person's key. Removing a
+key removes the token and the file; removing the administrator's key ends
+searching with it for everyone who relied on it, since each of them holds a
+token and no copy. Nothing reads a key back. A restart of the gateway or of
+iron needs no step; iron starts from what is on disk.
+
+**An installation without a running iron** keeps working as before: a key
+saved in Settings is tried and written into the person's own
+`~/.config/web-search/key.json` by their daemon, and the shared key is given
+to each person as a copy. That is also the state of an upgraded host until
+`open-habitat-iron.service` is running (`systemctl status
+open-habitat-iron.service`). A key already in a person's file keeps working
+after the iron service starts: it is not a token, so iron passes it on
+unchanged. It moves behind iron when the person saves it again; the shared
+key moves when an administrator saves it again, which gives everyone who had a
+copy a token. Settings describes the behaviour with iron; until iron runs,
+agents on the installation can still read the key in their home.
+
+If searching fails with the provider's refusal after an upgrade or restart,
+check the service and its log (`journalctl -u open-habitat-iron`); the
+tunnel's loopback port changes at each start and the extension reads it again
+for every search. Iron's log names the key file used for a swap, never a key
+or a token. To resume from nothing, stop the service and delete
+`/var/lib/open-habitat-gateway/iron/`; every key must then be saved again.
+A deployment that installs its units itself installs
+`open-habitat-iron.service` from the release and enables it.
+
 #### Reading web pages
 
 Every agent also has a `read_page` tool. It opens a URL in the core runtime's
@@ -2163,15 +2224,15 @@ installed manifest path `open-habitat-mcp-relay` to the archive path
 `bin/open-habitat-mcp-relay`, just as they do for the main executable.
 
 The release also carries `bin/iron-proxy`, the pinned, unpatched upstream
-iron-proxy that Habitat's API-key route will run (ADR 0044), with its
-licence, notice and third-party notices under `licenses/iron-proxy/`. `host
-apply` and `host upgrade` stage it into the generation beside the product
-executable and authenticate it like the relay; it is run only from
+iron-proxy that Habitat runs for API keys agents use (ADR 0044; first the
+[web search key](#web-search-key-and-iron-proxy)), with its licence, notice and
+third-party notices under `licenses/iron-proxy/`. `host apply` and `host
+upgrade` stage it into the generation beside the product executable and
+authenticate it like the relay; it is run only from
 `/opt/open-habitat/current/iron-proxy`, root-owned and not writable by anyone
-else, never from a copy elsewhere. Nothing needs it yet: no unit, account or
-configuration names it. A manually maintained installation keeps it with the
-other two files, root-owned and mode 0755, and package inspectors map its
-manifest path `iron-proxy` to `bin/iron-proxy`.
+else, never from a copy elsewhere. A manually maintained installation keeps it
+with the other two files, root-owned and mode 0755, and package inspectors map
+its manifest path `iron-proxy` to `bin/iron-proxy`.
 
 Connecting offers no choice of folders and copies no files: agents reach
 Microsoft 365 files by search and fetch only what they need, as above. A new

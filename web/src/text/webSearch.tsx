@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { catalog } from "../i18n";
 
 // The web search key (app/WebSearchSettings.tsx): the administrator's
@@ -43,11 +42,10 @@ const fi = {
   siteSaveNote:
     "Tallennus kokeilee avainta yhdellä haulla ja antaa sen sitten jo liittyneille. Tallennettua avainta ei näytetä uudelleen.",
   giving: "Kokeillaan avainta ja annetaan sitä jo liittyneille…",
-  siteRemoved: "Yhteinen avain poistettu. Jo annetut kopiot jäivät ennalleen.",
+  siteRemoved: "Yhteinen avain poistettu.",
   siteNative:
     "Mallit, joilla on oma verkkohaku, kuten ChatGPT- ja Claude-tilaus, hakevat itse eivätkä käytä tätä avainta.",
-  siteCopy:
-    "Jokainen saa avaimesta kopion kotihakemistoonsa, ja hänen agenttinsa voivat käyttää sitä. Kopiota ei voi perua kuin vaihtamalla avain hakupalvelun sivulla.",
+  siteCopy: "Jokaisen agentit voivat hakea avaimella.",
   siteJoined:
     "Jo liittyneet saavat avaimen heti, uudet ensimmäisellä kirjautumisellaan.",
   siteLimit:
@@ -90,9 +88,7 @@ const fi = {
   usedFor:
     "Avainta käytetään vain malleilla, joilla ei ole omaa verkkohakua. ChatGPT- ja Claude-tilaus hakevat itse.",
   goesTo: "Agentin hakusanat menevät valitulle hakupalvelulle.",
-  stored: (file: ReactNode): ReactNode => (
-    <>Avain tallentuu tiedostoon {file}, ja agenttisi voivat käyttää sitä.</>
-  ),
+  stored: "Agenttisi voivat hakea avaimella. Avainta ei näytetä uudelleen.",
   readFailed: "Hakuavainta ei voitu lukea.",
   reload: "Lataa uudelleen",
   // The dialog
@@ -145,12 +141,10 @@ export const webSearchText = catalog(fi, {
   siteSaveNote:
     "Saving tries the key with one search and then gives it to those already joined. A saved key is not shown again.",
   giving: "Trying the key and giving it to those already joined…",
-  siteRemoved:
-    "Shared key removed. The copies already given stay as they were.",
+  siteRemoved: "Shared key removed.",
   siteNative:
     "Models with web search of their own, such as a ChatGPT or Claude subscription, search on their own and do not use this key.",
-  siteCopy:
-    "Everyone gets a copy of the key in their home directory, and their agents can use it. A copy cannot be revoked except by changing the key on the search service's site.",
+  siteCopy: "Everyone's agents can search with the key.",
   siteJoined:
     "Those already joined receive the key at once, new people at their first sign-in.",
   siteLimit:
@@ -191,9 +185,7 @@ export const webSearchText = catalog(fi, {
   usedFor:
     "The key is used only with models that have no web search of their own. A ChatGPT or Claude subscription searches on its own.",
   goesTo: "The agent's search terms go to the chosen search service.",
-  stored: (file) => (
-    <>The key is saved in the file {file}, and your agents can use it.</>
-  ),
+  stored: "Your agents can search with the key. The key is not shown again.",
   readFailed: "The search key could not be read.",
   reload: "Reload",
   apiKey: (service) => `${service} API key`,
