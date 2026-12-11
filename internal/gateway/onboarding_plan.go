@@ -105,7 +105,7 @@ func checkDefaults(ctx context.Context, checker RepositoryChecker, token string,
 func (a *Auth) deliverFirstLogin(ctx context.Context, target Identity, id, token string) (onboardingReceipt, bool, Handoff, error) {
 	c, ok := a.onboardingView()
 	checker, canCheck := a.provider.(RepositoryChecker)
-	seed := a.siteKeySeed()
+	seed := a.ironSeed(ctx, id, a.siteKeySeed())
 	if !ok || !canCheck && seed == nil {
 		// Without the configuration, or with nothing to hand over, nothing
 		// is imported or seeded; the login itself goes on as before.

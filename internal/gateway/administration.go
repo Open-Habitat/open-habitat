@@ -654,7 +654,7 @@ func (a *Auth) AdminControl(ctx context.Context, payload []byte) ([]byte, error)
 	if strings.HasPrefix(op.Operation, "integration_") {
 		return a.integrationControl(ctx, payload)
 	}
-	if op.Operation == "ai_key_copies" || strings.HasPrefix(op.Operation, "ai_key_seed") {
+	if op.Operation == "ai_key_copies" || strings.HasPrefix(op.Operation, "ai_key_move") || strings.HasPrefix(op.Operation, "ai_key_seed") {
 		return a.siteKeyGiveControl(ctx, payload)
 	}
 	if strings.HasPrefix(op.Operation, "ai_key_") {

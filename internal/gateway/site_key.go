@@ -349,6 +349,9 @@ func (a *Auth) siteKeyHTTP(w http.ResponseWriter, r *http.Request) {
 		next, k, rotation, e = a.setSiteKeyAndReplace(r.Context(), s.identity.Subject, *body.Provider, *body.Key)
 	} else {
 		next, k, e = a.deleteSiteKey(s.identity.Subject, *body.Offer, false)
+		if e == nil {
+			a.applyIron(r.Context(), "site_ai_key_deleted")
+		}
 	}
 	if e != nil {
 		status, code := siteKeyGiveStatus(e)
@@ -432,6 +435,9 @@ func (a *Auth) siteKeyControl(ctx context.Context, payload []byte) ([]byte, erro
 		next, _, e := a.deleteSiteKey("", *r.Offer, r.Operation == "ai_key_delete_check")
 		if e != nil {
 			return nil, e
+		}
+		if r.Operation == "ai_key_delete" {
+			a.applyIron(ctx, "site_ai_key_deleted")
 		}
 		return json.Marshal(reply{Offer: next.AIAccount.Offer, Version: next.Version, Previous: previous, Holders: a.copyHolders()})
 	}

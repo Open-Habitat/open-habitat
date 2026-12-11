@@ -209,6 +209,10 @@ func (a *Auth) checkSiteKeyFor(ctx context.Context, caller, subject string) (str
 		}
 		return "unknown", nil
 	}
+	_, m, err = a.keyForPerson(ctx, target.Subject, k, m, false)
+	if err != nil {
+		return "", err
+	}
 	state, err := a.askDaemon(ctx, target, siteKeyDaemonRequest{SchemaVersion: 1, Action: "check", Provider: k.Provider, Salt: m.Salt, Current: m.Current, Earlier: m.Earlier})
 	if err != nil {
 		state = "unknown"
@@ -253,7 +257,11 @@ func (a *Auth) giveLocked(ctx context.Context, caller string, target Identity, k
 // writeCopyLocked asks target's daemon to write the key and records the
 // copy, under the ops lock. Its caller logs the outcome.
 func (a *Auth) writeCopyLocked(ctx context.Context, target Identity, k siteKeyRecord, m siteKeyMaterial) string {
-	outcome, err := a.askDaemon(ctx, target, siteKeyDaemonRequest{SchemaVersion: 1, Action: "seed", Provider: k.Provider, Salt: m.Salt, Key: k.Key, Earlier: m.Earlier})
+	key, m, err := a.keyForPerson(ctx, target.Subject, k, m, true)
+	if err != nil {
+		return "not_reached"
+	}
+	outcome, err := a.askDaemon(ctx, target, siteKeyDaemonRequest{SchemaVersion: 1, Action: "seed", Provider: k.Provider, Salt: m.Salt, Key: key, Earlier: m.Earlier})
 	switch {
 	case errors.Is(err, errNotSent):
 		outcome = "not_reached"
@@ -328,7 +336,9 @@ func (a *Auth) setSiteKeyAndReplace(ctx context.Context, caller, provider, key s
 		return next, k, nil, err
 	}
 	// The key is stored whatever happens to its copies; the browser that
-	// asked may leave without the rotation ending early.
+	// asked may leave without the rotation ending early. Iron reads the new
+	// key before anyone is given a token for it.
+	a.applyIron(context.WithoutCancel(ctx), "site_ai_key_set")
 	return next, k, a.replaceCopies(context.WithoutCancel(ctx), caller), nil
 }
 
@@ -398,6 +408,8 @@ func siteKeyGiveStatus(e error) (int, string) {
 		return 503, "broker_unavailable"
 	case errors.As(e, &oe) && oe == errSubjectUnavailable:
 		return 404, oe.Reason
+	case errors.As(e, &oe) && oe == errKeyProxyDown:
+		return 503, oe.Reason
 	case errors.As(e, &oe) && (oe == errSiteKeyChanged || oe == errSiteKeyBusy):
 		return 409, oe.Reason
 	}
@@ -506,6 +518,11 @@ func (a *Auth) siteKeyGiveControl(ctx context.Context, payload []byte) ([]byte, 
 		return nil, errors.New("invalid control request")
 	}
 	switch r.Operation {
+	case "ai_key_move", "ai_key_move_check":
+		if r.Subject == nil {
+			break
+		}
+		return a.moveKeysControl(ctx, *r.Subject, r.Operation == "ai_key_move_check")
 	case "ai_key_copies":
 		if r.Subject != nil {
 			break

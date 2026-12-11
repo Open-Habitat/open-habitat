@@ -104,6 +104,10 @@ func aiKeyRejection(err error) error {
 		return &cliError{code: c.code, message: "the gateway refused the key: it must be one literal sk-… key of 23–203 characters, sk-ant-… exactly for anthropic; nothing was changed", exit: 1}
 	case "site_key_unavailable":
 		return &cliError{code: c.code, message: "this server holds no site AI key; store one with admin ai-key set first", exit: 1}
+	case "key_proxy_none":
+		return &cliError{code: c.code, message: "this server runs no key proxy (open-habitat-iron.service has never started), so there is nothing to move keys behind; nothing was changed", exit: 1}
+	case "key_proxy_unavailable":
+		return &cliError{code: c.code, message: "the key proxy (open-habitat-iron.service) is not answering; start it and run the command again; nothing was changed", exit: 1}
 	case "subject_unavailable":
 		return &cliError{code: c.code, message: "that GitHub id is not a joined, admitted person whose daemon the broker routes; check admin access list --state joined; nothing was written", exit: 1}
 	case "site_key_busy":
@@ -151,8 +155,46 @@ func adminAIKeySeed(args []string) (any, error) {
 	return nil, system("invalid_control_response", "gateway returned an invalid site AI key reply")
 }
 
+func adminAIKeyMove(args []string) (any, error) {
+	const shape = "expected admin ai-key move --github-id <id> [--dry-run]"
+	id, dry, e := githubIDFlag(args, shape)
+	if e != nil {
+		return nil, e
+	}
+	operation := "ai_key_move"
+	if dry {
+		operation = "ai_key_move_check"
+	}
+	var v struct {
+		Subject string   `json:"subject"`
+		Outcome string   `json:"outcome"`
+		Moved   []string `json:"moved"`
+	}
+	if e := adminOperation(operation, map[string]any{"subject": id}, &v); e != nil {
+		return nil, aiKeyRejection(e)
+	}
+	if v.Subject != id || v.Moved == nil || slices.ContainsFunc(v.Moved, func(p string) bool { return !slices.Contains(append([]string{"google"}, aiKeyProviders...), p) }) {
+		return nil, system("invalid_control_response", "gateway returned an invalid key move reply")
+	}
+	switch {
+	case dry && v.Outcome == "checked":
+		return envelope(map[string]any{"dry_run": true, "would": []any{map[string]any{
+			"action": "move", "resource": "provider-api-keys", "input": map[string]any{"github_id": id},
+			"known_effects":       map[string]any{"providers": v.Moved},
+			"unknown_until_apply": []string{"credential_under_pi_lock"},
+		}}}), nil
+	case !dry && v.Outcome == "moved":
+		return envelope(map[string]any{"updated": len(v.Moved) > 0, "github_id": id, "moved": v.Moved}), nil
+	case !dry && v.Outcome == "incomplete":
+		return nil, system("move_incomplete", fmt.Sprintf("some of the person's keys did not move (moved: %s); a key not moved stays where it was; run the command again", strings.Join(v.Moved, ", ")))
+	case !dry && v.Outcome == "not_reached":
+		return nil, system("not_reached", "the person's daemon could not be reached; nothing was moved; run the command again once it runs")
+	}
+	return nil, system("invalid_control_response", "gateway returned an invalid key move reply")
+}
+
 func adminAIKeyCommand(args []string) (any, error) {
-	const shape = "expected admin ai-key show, admin ai-key copies, admin ai-key set --provider openai|anthropic|deepseek --key-file <path|-> [--dry-run], admin ai-key delete --offer <offer> [--dry-run], or admin ai-key seed --github-id <id> [--dry-run]"
+	const shape = "expected admin ai-key show, admin ai-key copies, admin ai-key set --provider openai|anthropic|deepseek --key-file <path|-> [--dry-run], admin ai-key delete --offer <offer> [--dry-run], admin ai-key seed --github-id <id> [--dry-run], or admin ai-key move --github-id <id> [--dry-run]"
 	if len(args) == 0 {
 		return nil, usage(shape)
 	}
@@ -161,6 +203,8 @@ func adminAIKeyCommand(args []string) (any, error) {
 	switch verb {
 	case "seed":
 		return adminAIKeySeed(args[1:])
+	case "move":
+		return adminAIKeyMove(args[1:])
 	case "copies":
 		if len(args) != 1 {
 			return nil, usage("admin ai-key copies takes no options")

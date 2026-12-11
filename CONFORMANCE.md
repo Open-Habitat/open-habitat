@@ -736,8 +736,9 @@ review of the built binary reports the same 10 inherited gaps (8 must,
 
 `admin ai-key show`, `admin ai-key copies`, `admin ai-key set --provider
 openai|anthropic|deepseek --key-file <path|-> [--dry-run]`, `admin ai-key
-delete --offer <offer> [--dry-run]` and `admin ai-key seed --github-id <id>
-[--dry-run]` go over root's gateway control socket to the same writer the
+delete --offer <offer> [--dry-run]`, `admin ai-key seed --github-id <id>
+[--dry-run]` and `admin ai-key move --github-id <id> [--dry-run]` (a person's
+provider keys behind the key proxy; the dry run names providers, never keys) go over root's gateway control socket to the same writer the
 browser administrator uses, with actor `root` (§§1, 7). The key is read from a
 file or stdin, never argv, and is checked locally with the gateway's own
 literal-key rule before anything is sent; no output, refusal or log line

@@ -68,6 +68,9 @@ func (a *Auth) piCredentials(w http.ResponseWriter, r *http.Request) {
 			safe(w, 403, denied)
 			return
 		}
+		if a.modelKeyRoute(w, r, s) {
+			return
+		}
 	}
 	a.proxy(w, r, s, false)
 }
