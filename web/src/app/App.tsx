@@ -177,6 +177,7 @@ import {
 import { NewConversationModelDialog } from "./NewConversationModelDialog";
 import { NewWorkspacePage } from "./NewWorkspacePage";
 import { NameNotSaved, nameRefusal } from "./namingRefusal";
+import { clearOutboxes } from "./outbox";
 import type { Creation } from "./PendingConversation";
 import { type Choice, loadPiModels, PiModelSelector } from "./PiModelSelector";
 import { PiModelsProvider } from "./PiModels";
@@ -649,6 +650,9 @@ export function App() {
           : /^nah:wid_[A-Za-z0-9_-]{8,80}:/.test(key)
       )
         sessionStorage.removeItem(key);
+    // The unsent messages are the person's, kept in local storage so that a
+    // closed tab does not lose them; the next person never sees them.
+    clearOutboxes(person);
     setJournalOffline(false);
     setRecoveredUpdate(false);
     connectionLost.current = false;

@@ -21,7 +21,7 @@ const fi = {
   statusStale:
     "Tila on vanhentunut. Tarkista keskustelun tila ennen lähettämistä.",
   waitIdleUncertain:
-    "Odota vahvistettua joutotilaa; epävarmaa viestiä ei lähetetä uudelleen.",
+    "Agentin tila ei ole vielä varmistunut. Kokeile hetken päästä uudelleen.",
   waitIdle: "Odota vahvistettua joutotilaa.",
   waitConfirmed: "Odota vahvistettua tilaa.",
   bashRefused:
@@ -147,6 +147,8 @@ const fi = {
   wakePlaceholder: "Kirjoita, niin agentti herää…",
   keptNotSent: (reason: string) =>
     `Viestiä ei lähetetty: ${reason} Teksti on taas kentässä.`,
+  outboxFirst:
+    "Viestiä ei lähetetty: aiemmat viestit odottavat vielä lähetystä, eikä viestiä voi lähettää niiden ohi. Yritä uudelleen, kun jono on tyhjä.",
 };
 
 export const browserConversationText = catalog(fi, {
@@ -168,7 +170,7 @@ export const browserConversationText = catalog(fi, {
   statusStale:
     "The status is out of date. Check the conversation's status before sending.",
   waitIdleUncertain:
-    "Wait until the agent is confirmed idle; an uncertain message is not resent.",
+    "The agent's state is not confirmed yet. Try again in a moment.",
   waitIdle: "Wait until the agent is confirmed idle.",
   waitConfirmed: "Wait for a confirmed status.",
   bashRefused:
@@ -279,4 +281,6 @@ export const browserConversationText = catalog(fi, {
   wakePlaceholder: "Type to wake the agent…",
   keptNotSent: (reason) =>
     `The message was not sent: ${reason} The text is back in the field.`,
+  outboxFirst:
+    "The message was not sent: earlier messages are still waiting to go, and this one cannot go past them. Try again once the line is empty.",
 });

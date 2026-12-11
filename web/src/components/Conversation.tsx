@@ -274,11 +274,15 @@ export function UserMessage({
   deliveryTone = "neutral",
   delivery,
   waiting,
+  waitingLabel,
   onCopy,
   actions,
   speaker,
 }: {
   sourceText: string;
+  /** Words for the waiting state when it is not the agent that is waited
+   * for (the outbox waits for the connection). */
+  waitingLabel?: string;
   actions?: ReactNode;
   /** Who sent the message when it is not the person's own words (the
    * Ajastin of a scheduled run, scheduled-agent-runs round 6). */
@@ -326,7 +330,7 @@ export function UserMessage({
         waiting
           ? waiting === "failed"
             ? txt.notSent
-            : txt.waitingAgent
+            : (waitingLabel ?? txt.waitingAgent)
           : deliveryState
       }
       stateTone={waiting === "failed" ? "danger" : deliveryTone}
@@ -469,6 +473,45 @@ export function WaitingMessage({
   onCopy: () => void;
 }) {
   return <UserMessage sourceText={text} waiting={state} onCopy={onCopy} />;
+}
+/** A message written without a connection (or behind one that was): kept on
+ * this device and sent in order when it can be. Until then the person may
+ * take it back to edit or drop it. */
+export function OutboxMessage({
+  text,
+  onEdit,
+  onCancel,
+}: {
+  text: string;
+  onEdit: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <UserMessage
+      sourceText={text}
+      waiting="waiting"
+      waitingLabel={txt.outboxWaiting}
+      onCopy={() => void navigator.clipboard?.writeText(text)}
+      actions={
+        <>
+          <Button
+            data-testid="outbox-edit"
+            label={txt.outboxEdit}
+            variant="quiet"
+            size="row"
+            onPress={onEdit}
+          />
+          <Button
+            data-testid="outbox-cancel"
+            label={txt.outboxCancel}
+            variant="quiet"
+            size="row"
+            onPress={onCancel}
+          />
+        </>
+      }
+    />
+  );
 }
 /** Pi did not start: the held messages are kept, with one primary retry and
  * a way to take them back for editing (Jari 16.10.2026, Kupla odottaa). */

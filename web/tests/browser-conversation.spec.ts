@@ -2833,12 +2833,17 @@ test("@browser-conversation changed snapshot identity discards late previous sta
 test("@browser-conversation a lost accepted send resolves on reload without another write", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   await open(page);
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const editor = page.getByTestId("message-input");
   // Sent from the creation view the message would be held instead.
   await readyConversation(page);
   let sends = 0;
+  // A request that failed in transit is repeated under its own command ID
+  // while the link looks fine, so the writes may be several but are always
+  // one message.
+  const commands = new Set<string>();
   // Fail observation only after the deliberate write. An earlier background
   // status read must not disable the composer before this test can send.
   await page.route("**/api/v1/conversations/*/status", (route) =>
@@ -2846,6 +2851,9 @@ test("@browser-conversation a lost accepted send resolves on reload without anot
   );
   await page.route("**/api/v1/conversations/*/send", async (route) => {
     sends++;
+    commands.add(
+      (route.request().postDataJSON() as { command_id: string }).command_id,
+    );
     const response = await route.fetch(); // daemon accepted, only browser reply lost
     expect(response.status()).toBe(200);
     await route.abort("failed");
@@ -2857,7 +2865,6 @@ test("@browser-conversation a lost accepted send resolves on reload without anot
     .click();
   // Failed observation takes precedence over the send-only warning.
   await expect(page.getByTestId("conversation-stale")).toBeVisible();
-  await expect(editor).toHaveValue("only once");
   await expect(
     page.getByTestId("send").and(page.locator('[data-mode="send"]')),
   ).toBeDisabled();
@@ -2869,7 +2876,7 @@ test("@browser-conversation a lost accepted send resolves on reload without anot
   await expect(
     page.getByTestId("send").and(page.locator('[data-mode="send"]')),
   ).toBeEnabled();
-  expect(sends).toBe(1);
+  expect(commands.size).toBe(1);
 });
 
 // Jari 30.10.: renamed from the rail, then sent at once. The daemon got the
@@ -3124,14 +3131,17 @@ test("@browser-conversation lost accepted reply recovers on HTTP snapshot withou
 test("@browser-conversation a receipt lost on daemon restart remains unknown", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   await open(page);
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const editor = page.getByTestId("message-input");
   // Sent from the creation view the message would be held instead.
   await readyConversation(page);
-  let sends = 0;
+  const commands = new Set<string>();
   await page.route("**/api/v1/conversations/*/send", async (route) => {
-    sends++;
+    commands.add(
+      (route.request().postDataJSON() as { command_id: string }).command_id,
+    );
     await route.abort("failed");
   });
   await page.route("**/api/v1/conversations/*/status", async (route) => {
@@ -3155,7 +3165,11 @@ test("@browser-conversation a receipt lost on daemon restart remains unknown", a
     .getByTestId("send")
     .and(page.locator('[data-mode="send"]'))
     .click();
-  await expect(page.getByTestId("send-uncertain")).toBeVisible();
+  // The request is repeated under its own ID while the link looks fine; the
+  // outcome is unknown once the repeats are spent.
+  await expect(page.getByTestId("send-uncertain")).toBeVisible({
+    timeout: 40_000,
+  });
   await expect.poll(() => lookups).toBeGreaterThan(0);
   await page.getByTestId("snapshot-refresh").click();
   await expect.poll(() => lookups).toBeGreaterThan(1);
@@ -3164,7 +3178,7 @@ test("@browser-conversation a receipt lost on daemon restart remains unknown", a
     page.getByTestId("send").and(page.locator('[data-mode="send"]')),
   ).toBeDisabled();
   await expect(editor).toHaveValue("unknown message");
-  expect(sends).toBe(1);
+  expect(commands.size).toBe(1);
 });
 
 // Jari 8.11.2026 (pilot.648): a message sent while the test server restarted
@@ -3411,6 +3425,7 @@ for (const mode of ["live", "reload", "moved-on"] as const)
 test("@browser-conversation daemon restart loses controller without declaring the send rejected", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   await open(page);
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   // Creation first renders an optimistic composer, then mounts the established
@@ -3418,9 +3433,11 @@ test("@browser-conversation daemon restart loses controller without declaring th
   await expect(page).not.toHaveURL(/conversation=new(?:&|$)/);
   const editor = page.getByTestId("message-input");
   await expect(editor).toBeEditable();
-  let sends = 0;
+  const commands = new Set<string>();
   await page.route("**/api/v1/conversations/*/send", async (route) => {
-    sends++;
+    commands.add(
+      (route.request().postDataJSON() as { command_id: string }).command_id,
+    );
     await route.abort("failed");
   });
   await page.route("**/api/v1/conversations/*/status", (route) =>
@@ -3433,11 +3450,13 @@ test("@browser-conversation daemon restart loses controller without declaring th
     .click();
   await expect(page.getByTestId("conversation-problem")).toBeVisible();
   await expect(page.locator(".ah-send-rejected")).toHaveCount(0);
-  await expect(editor).toHaveValue("cannot prove delivery");
+  await expect(editor).toHaveValue("cannot prove delivery", {
+    timeout: 40_000,
+  });
   await expect(
     page.getByTestId("send").and(page.locator('[data-mode="send"]')),
   ).toBeDisabled();
-  expect(sends).toBe(1);
+  expect(commands.size).toBe(1);
 });
 
 test("@browser-conversation queued command with pending ack stays pending without a receipt", async ({

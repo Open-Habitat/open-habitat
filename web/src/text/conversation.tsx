@@ -44,6 +44,9 @@ const fi = {
   interim: "Välivastaus",
   notSent: "Ei lähtenyt",
   waitingAgent: "Odottaa agenttia",
+  outboxWaiting: "Odottaa lähetystä",
+  outboxEdit: "Muokkaa",
+  outboxCancel: "Peru lähetys",
   heldFailed: (reason: string | undefined, count: number) =>
     `Agentti ei käynnistynyt. ${reason ? `${reason} ` : ""}${count > 1 ? "Viestit ovat" : "Viesti on"} tallessa.`,
   retry: "Yritä uudelleen",
@@ -164,6 +167,9 @@ export const conversationText = catalog(
     interim: "Interim reply",
     notSent: "Not sent",
     waitingAgent: "Waiting for the agent",
+    outboxWaiting: "Waiting to send",
+    outboxEdit: "Edit",
+    outboxCancel: "Cancel sending",
     heldFailed: (reason, count) =>
       `The agent did not start. ${reason ? `${reason} ` : ""}${count > 1 ? "The messages are" : "The message is"} safe.`,
     retry: "Try again",

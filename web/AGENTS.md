@@ -13,7 +13,28 @@ so a streaming answer rerenders only its own view; session storage keeps
 per-tab drafts, outstanding command markers and each conversation's reading
 place (a native entry key and offset, never content); ephemeral things such as focus
 and open menus stay in the owning component. History is never persisted in
-browser storage, and no database library is added.
+browser storage, and no database library is added. The one exception is the
+outbox (`src/app/outbox.ts`): plain messages the person wrote while the
+connection was down, which local storage keeps per web identity so that a
+closed or dropped tab does not lose their own words. It holds the text, the
+reply target and the command ID the message will be sent under, never
+history, and is wiped with the rest of that identity's browser state.
+Attachments, `!` commands, answers to questions and Stop are not queued:
+Stop and answers are time-sensitive, and the others depend on state that
+does not survive being written down.
+
+The outbox only keeps a message and its place in line. When the view can act
+it hands the head of the line to the ordinary send path (direct send, Pi's
+queue or the daemon's held messages) under the same command ID and removes
+it, and that path owns the outcome from then on; nothing is sent from the
+outbox and also from another record, so a message is never in two places.
+Delivery stays exactly-once because the daemon answers a repeated command ID
+as the same message: a second tab, a reload or a repeated request cannot
+double it. That answer lasts only as long as the daemon, which forgets IDs
+when it restarts, so a request that left and got no reply is repeated in
+place only while the same daemon incarnation is answering and the connection
+looks fine; after anything else the receipt and history decide (the
+unknown-outcome path), never a blind second request.
 
 The UI is in Finnish and English (below) and desktop-first.
 `design-system/AGENTS.md` holds the visual decisions and the token source, and

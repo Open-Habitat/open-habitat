@@ -24,6 +24,7 @@ import {
   type Session,
   type Status,
   send,
+  status,
 } from "./conversations";
 import { piNotRunning } from "./heldMessages";
 import type { HistoryEntry } from "./history";
@@ -32,6 +33,7 @@ import {
   refusalReason,
   WriteRefused,
 } from "./mutations";
+import { retryDelay, statusInstance } from "./outbox";
 import {
   lastUserKey,
   type SendObservationValue as Observation,
@@ -44,6 +46,10 @@ import {
 import type { Workspace } from "./snapshot";
 
 const txt = liveText(conversationActionsText);
+
+/** How many times a send that failed in transit is repeated (retryDelay
+ * apart) before its outcome is called unknown. */
+const sendRetries = 4;
 
 // A receipt or problem stays in the language it was written in, so a check
 // against one accepts both.
@@ -166,6 +172,67 @@ export function useConversationActions({
   onSessionCreated: (session: Session) => void;
   navigate: NavigateFunction;
 }) {
+  // The daemon incarnation that may know this tab's command IDs: it forgets
+  // them when it restarts, and a request repeated after that could deliver a
+  // message the first one already did.
+  const latestInstance = useRef("");
+  latestInstance.current = statusInstance(current);
+  // A request that failed in transit is repeated under its own command ID
+  // while the same daemon incarnation answers: the daemon takes a repeated ID
+  // as the same message, so this cannot double it, and a link that comes
+  // back within a few seconds loses nothing. An answer of any kind, a
+  // restarted daemon or a view that has gone are not retried here; the
+  // receipt and history decide those (lostSendVerdict).
+  const healthy = useRef(true);
+  healthy.current = !connectionQuiet && !serverUnavailable;
+  const retrying = async (
+    request: () => Promise<unknown>,
+    command: string,
+    agent: string,
+  ) => {
+    const started = latestInstance.current;
+    // Only a request the browser could not deliver at all (fetch itself
+    // rejects), while the connection looks fine: a host that answered with
+    // an error answered, and a link known to be down is the receipt's
+    // business.
+    const retryable = (error: unknown, attempt: number) =>
+      error instanceof TypeError &&
+      attempt <= sendRetries &&
+      !!started &&
+      healthy.current;
+    let failure: unknown;
+    try {
+      return await request();
+    } catch (error) {
+      failure = error;
+    }
+    for (let attempt = 1; retryable(failure, attempt); attempt++) {
+      await new Promise((r) => window.setTimeout(r, retryDelay(attempt)));
+      if (
+        !alive.current ||
+        !healthy.current ||
+        // Settled meanwhile by a status or receipt read.
+        sessionStorage.getItem(sendKey) !== command
+      )
+        break;
+      // The daemon forgets command IDs when it restarts, and a repeat it
+      // does not know would be a second message. Ask which daemon answers
+      // now; if that cannot be told, the repeat waits for the next try.
+      let now = "";
+      try {
+        now = statusInstance(await status(agent));
+      } catch {
+        continue;
+      }
+      if (now !== started) break;
+      try {
+        return await request();
+      } catch (error) {
+        failure = error;
+      }
+    }
+    throw failure;
+  };
   const [stopAttempt, setStopAttempt] = useState<StopAttempt>();
   const [restoredQueue, setRestoredQueue] = useState<RestoredQueue>();
   // Any other revision is newer truth about Pi's queue; the mark is spent.
@@ -271,7 +338,11 @@ export function useConversationActions({
       });
       onSent({ command, text, before: userKeys(entries) });
       setReceipt(txt.awaitingAck);
-      await send(agent, text, command, token, choice, replyTo);
+      await retrying(
+        () => send(agent, text, command, token, choice, replyTo),
+        command,
+        agent,
+      );
       answered(command);
       if (report) onSendOutcome?.("accepted");
       if (!alive.current) return;
@@ -392,6 +463,7 @@ export function useConversationActions({
     text = draft,
     keepDraft = false,
     replyTo?: ReplyTo,
+    commandId?: string,
   ) => {
     if (
       busy ||
@@ -405,7 +477,7 @@ export function useConversationActions({
       !csrf
     )
       return;
-    const command = crypto.randomUUID();
+    const command = commandId ?? crypto.randomUUID();
     setBusy(true);
     try {
       const token = csrf;
@@ -434,7 +506,12 @@ export function useConversationActions({
       if (!keepDraft) changeDraft("");
       setReceipt(txt.awaitingAck);
       onSendOutcome?.("pending");
-      await queueMessage(current.agent_id, text, command, token, kind, replyTo);
+      const agent = current.agent_id;
+      await retrying(
+        () => queueMessage(agent, text, command, token, kind, replyTo),
+        command,
+        agent,
+      );
       answered(command);
       onSendOutcome?.("accepted");
       if (alive.current) await refresh();
