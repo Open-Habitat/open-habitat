@@ -48,9 +48,7 @@ function Picture({ id, on }: { id: string; on: boolean }) {
     id === "multiplayer" ||
     id === "workspace-header-c2a" ||
     id === "iprally-connect" ||
-    id === "new-since-away" ||
-    id === "microsoft-protected" ||
-    id === "web-search-protected"
+    id === "new-since-away"
   )
     body = (
       <>

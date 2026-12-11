@@ -6,21 +6,11 @@ import (
 	"errors"
 	"io"
 	"os"
-	"path/filepath"
 
 	"golang.org/x/sys/unix"
 )
 
-const (
-	companionUseBase = "/run/oh-egress"
-	// microsoftUseName is the one entry a use directory may hold: the
-	// Microsoft use socket that systemd binds for the companion (ADR 0042).
-	microsoftUseName = "microsoft.sock"
-)
-
-func companionMicrosoftSocketFor(person string) string {
-	return filepath.Join(companionUseBase, person, microsoftUseName)
-}
+const companionUseBase = "/run/oh-egress"
 
 // The pin is a root-only systemd EnvironmentFile, not a provider credential.
 // A dot cannot occur in a person name, so pins and use directories cannot alias.
@@ -99,12 +89,12 @@ func observeUseDir(base int, i ExecutorIdentity, unfinished bool) (bool, error) 
 	if !valid {
 		return false, errCompanion
 	}
-	// The only entries that may exist are the Microsoft use socket exactly
-	// as systemd binds it, and the companion's own messaging and static-key
-	// proxy sockets and published route description (they may outlive a
-	// stopped companion). Anything else, even a socket of another name with
-	// correct mode and ownership, is an unknown route, never inherited or
-	// cleaned up here. An unfinished directory holds nothing at all.
+	// The only entries that may exist are the companion's own messaging
+	// use socket, which may outlive a stopped companion, and what a
+	// release that served other routes left (leftoverUse). Anything else,
+	// even a socket of another name with correct mode and ownership, is an
+	// unknown route, never inherited or cleaned up here. An unfinished
+	// directory holds nothing at all.
 	names, err := f.Readdirnames(5)
 	if err != nil && err != io.EOF || len(names) > 4 {
 		return false, errCompanion
@@ -113,9 +103,8 @@ func observeUseDir(base int, i ExecutorIdentity, unfinished bool) (bool, error) 
 		switch {
 		case unfinished:
 			return false, errCompanion
-		case name == microsoftUseName && useSocket(fd, i):
-		case (name == messagingUseName || name == proxyUseName) && companionSocket(fd, name, i):
-		case name == egressUseName && egressFile(fd, i):
+		case name == messagingUseName && companionSocket(fd, name, i):
+		case leftoverUse[name] && leftover(fd, name, i):
 		default:
 			return false, errCompanion
 		}
@@ -124,37 +113,33 @@ func observeUseDir(base int, i ExecutorIdentity, unfinished bool) (bool, error) 
 }
 
 // messagingUseName is the companion's own messaging use listener (secrets
-// package, ADR 0043), proxyUseName the tunnel listener of its static-key
-// iron child and egressUseName the route description it publishes for the
-// person's launchers (ADR 0042).
-const (
-	messagingUseName = "messaging.sock"
-	proxyUseName     = "proxy.sock"
-	egressUseName    = "egress.json"
-)
+// package, ADR 0043).
+const messagingUseName = "messaging.sock"
 
-// companionSocket reports whether the entry is a socket the companion (or
-// its child) bound: the companion's, in the person's group from the setgid
+// leftoverUse are the names an earlier release's removed routes (a
+// Microsoft use socket, a key proxy's socket and route description) may
+// have left in a use directory. Nothing serves them any more; they are
+// tolerated so an upgrade and `host check` pass, and removed with the
+// directory.
+var leftoverUse = map[string]bool{"microsoft.sock": true, "proxy.sock": true, "egress.json": true}
+
+// leftover reports whether the entry is such a name's file or socket as it
+// was made: root's or the companion's, in the person's group, one link,
+// not followed.
+func leftover(dir int, name string, i ExecutorIdentity) bool {
+	var st unix.Stat_t
+	if unix.Fstatat(dir, name, &st, unix.AT_SYMLINK_NOFOLLOW) != nil || st.Nlink != 1 || st.Gid != i.uid || st.Uid != 0 && st.Uid != i.companionUID {
+		return false
+	}
+	kind := st.Mode & unix.S_IFMT
+	return (kind == unix.S_IFSOCK || kind == unix.S_IFREG) && st.Mode&^unix.S_IFMT&^0770 == 0
+}
+
+// companionSocket reports whether the entry is a socket the companion bound: the companion's, in the person's group from the setgid
 // directory, no permission beyond 0770, one link, without following a link.
 func companionSocket(dir int, name string, i ExecutorIdentity) bool {
 	var st unix.Stat_t
 	return unix.Fstatat(dir, name, &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode&unix.S_IFMT == unix.S_IFSOCK && st.Mode&^unix.S_IFMT&^0770 == 0 && st.Uid == i.companionUID && st.Gid == i.uid && st.Nlink == 1
-}
-
-// egressFile reports whether the entry is the companion's published route
-// description: a regular file of the companion's in the person's group,
-// readable by the group at most, one link, without following a link.
-func egressFile(dir int, i ExecutorIdentity) bool {
-	var st unix.Stat_t
-	return unix.Fstatat(dir, egressUseName, &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode&unix.S_IFMT == unix.S_IFREG && st.Mode&^unix.S_IFMT&^0640 == 0 && st.Uid == i.companionUID && st.Gid == i.uid && st.Nlink == 1
-}
-
-// useSocket reports whether the use directory's entry is the Microsoft
-// socket systemd binds: root's, in the person's group from the setgid
-// directory, 0660, one link, without following a link.
-func useSocket(dir int, i ExecutorIdentity) bool {
-	var st unix.Stat_t
-	return unix.Fstatat(dir, microsoftUseName, &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode == unix.S_IFSOCK|0660 && st.Uid == 0 && st.Gid == i.uid && st.Nlink == 1
 }
 
 // reconcileCompanionUse runs in the socket's root activation gate under the
@@ -265,7 +250,9 @@ func retireUseAt(base int, i ExecutorIdentity) error {
 	}
 	if dir {
 		// Both companion units are stopped here, so a socket still present
-		// is one RemoveOnStop missed: nothing listens on it any more.
+		// is one RemoveOnStop missed: nothing listens on it any more. An
+		// earlier build's use socket stops with the control socket (its unit
+		// is PartOf it), so this holds for a leftover microsoft.sock too.
 		if err := retireUseSocket(base, i); err != nil {
 			return err
 		}
@@ -285,20 +272,17 @@ func retireUseSocket(base int, i ExecutorIdentity) error {
 		return err
 	}
 	defer unix.Close(fd)
-	for _, name := range []string{messagingUseName, proxyUseName} {
-		if companionSocket(fd, name, i) {
+	if companionSocket(fd, messagingUseName, i) {
+		if err := unix.Unlinkat(fd, messagingUseName, 0); err != nil {
+			return err
+		}
+	}
+	for name := range leftoverUse {
+		if leftover(fd, name, i) {
 			if err := unix.Unlinkat(fd, name, 0); err != nil {
 				return err
 			}
 		}
 	}
-	if egressFile(fd, i) {
-		if err := unix.Unlinkat(fd, egressUseName, 0); err != nil {
-			return err
-		}
-	}
-	if !useSocket(fd, i) {
-		return nil
-	}
-	return unix.Unlinkat(fd, microsoftUseName, 0)
+	return nil
 }

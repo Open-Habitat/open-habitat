@@ -45,17 +45,6 @@ for path in SCHEMA_FILES:
 checks = {
     "account-preferences.json": "account-preferences.schema.json",
     "secrets-status.json": "secrets-status.schema.json",
-    "microsoft-approvals.json": "microsoft-approvals.schema.json",
-    "microsoft-approval-decide.json": "microsoft-approvals.schema.json",
-    "microsoft-approval-outcome.json": "microsoft-approvals.schema.json",
-    "microsoft-companion-waiting.json": "microsoft-companion.schema.json",
-    "microsoft-companion-held.json": "microsoft-companion.schema.json",
-    "microsoft-companion-reauth.json": "microsoft-companion.schema.json",
-    "microsoft-companion-signin.json": "microsoft-companion.schema.json",
-    "microsoft-cli-begin.json": "microsoft-cli.schema.json",
-    "microsoft-cli-running.json": "microsoft-cli.schema.json",
-    "microsoft-cli-claim.json": "microsoft-cli.schema.json",
-    "microsoft-cli-decision.json": "microsoft-cli.schema.json",
     "messaging-settings-linking.json": "messaging-settings.schema.json",
     "messaging-settings-available.json": "messaging-settings.schema.json",
     "messaging-settings-selection.json": "messaging-settings.schema.json",
@@ -259,8 +248,6 @@ checks = {
     "web-search-key.json": "web-search-key.schema.json",
     "web-search-key-refused.json": "web-search-key.schema.json",
     "web-search-key-update.json": "web-search-key.schema.json",
-    "web-search-protected.json": "web-search-protected.schema.json",
-    "web-search-protected-key.json": "web-search-protected.schema.json",
     "web-search-error.json": "error.schema.json",
     "server-search-key.json": "server-search-key.schema.json",
     "server-search-key-set.json": "server-search-key.schema.json",
@@ -339,35 +326,6 @@ for change in (
     bad = {k: v for k, v in bad.items() if v is not None}
     must_reject("messaging-settings.schema.json", bad)
 must_reject("messaging-settings.schema.json", {"generation": "0123456789abcdef0123456789abcdef", "chats": ["x"]})
-companion_view = json.loads((ROOT / "contracts/v1/examples/microsoft-companion-held.json").read_text())
-for bad in (
-    {**companion_view, "token": "x"},
-    {**companion_view, "connections": [{"name": "../x", "level": "full", "state": "ready"}]},
-    {**companion_view, "connections": [{"name": "person@example.test~00000000-0000-4000-8000-0000000000a1", "level": "full", "state": "expired"}]},
-    {**companion_view, "sign_in": {"state": "failed", "reason": "AADSTS50076"}},
-    {**companion_view, "sign_in": {"state": "waiting", "verification_uri": "https://evil.example/"}},
-):
-    must_reject("microsoft-companion.schema.json", bad)
-cli_running = json.loads((ROOT / "contracts/v1/examples/microsoft-cli-running.json").read_text())
-for bad in (
-    {**cli_running, "session": "x"},
-    {**cli_running, "state": "approved"},
-    {**cli_running, "sign_in": {"state": "done"}},
-    {**cli_running, "reason": "AADSTS50076"},
-    {"action": "claim", "code": "AEIO-0000"},
-    {"schema_version": 1, "transaction": "short", "code": "BCDF-2345", "expires_in": 300},
-    {"operation": "web-search-key", "key": "$BRAVE_API_KEY"},
-    {"schema_version": 1, "operation": "web-search-key", "expires_in": 200, "key": "example0000000000000000000000Ab12"},
-    {**cli_running, "protected_state": "stored"},
-):
-    must_reject("microsoft-cli.schema.json", bad)
-for bad in (
-    {"schema_version": 1, "state": "ready", "key": "example0000000000000000000000Ab12"},
-    {"schema_version": 1, "state": "stored"},
-    {"key": "$BRAVE_API_KEY"},
-    {"key": "example0000000000000000000000Ab12", "backend": "brave"},
-):
-    must_reject("web-search-protected.schema.json", bad)
 
 # A permission question has its typed parts, and only a permission question does.
 permission_event = next(e for e in events if e["kind"] == "question.requested" and e["payload"]["question_kind"] == "permission")

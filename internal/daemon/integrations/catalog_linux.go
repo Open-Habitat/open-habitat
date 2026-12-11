@@ -21,7 +21,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -660,15 +659,6 @@ type Catalog struct {
 	// microsoftAsks is msmcp.Options.Asks: which Pi processes put every
 	// guarded Microsoft call to the person. Nil refuses every guarded call.
 	microsoftAsks func(pid int) bool
-	// heldProbe asks the person's secrets companion whether it holds a
-	// connection before the daemon cuts it over (probeHeld).
-	heldProbe func(ctx context.Context, name, area string) error
-}
-
-// WithHeldProbe replaces the companion probe of a cutover; tests and the
-// synthetic host, which has no companion.
-func WithHeldProbe(probe func(ctx context.Context, name, area string) error) Option {
-	return func(c *Catalog) { c.heldProbe = probe }
 }
 
 type Option func(*Catalog)
@@ -718,7 +708,6 @@ func New(env Env, entries []Entry, log *slog.Logger, opts ...Option) *Catalog {
 	c := &Catalog{env: env, entries: entries, log: log, now: time.Now, signInWait: 60 * time.Second, quota: kernelQuota, resumePoll: 30 * time.Second, resumeFirst: time.Minute, resumeMax: 30 * time.Minute, apple: appleHosts}
 	c.trash = func(string) error { return errors.New("trash unavailable") }
 	c.sync = newSupervisor(env, log)
-	c.heldProbe = probeHeld
 	for _, o := range opts {
 		o(c)
 	}
@@ -1200,33 +1189,12 @@ func (c *Catalog) reconcile() SkillState {
 		}
 	}
 	c.relay.mu.Unlock()
-	// A connection cut over to the companion never syncs from what its
-	// legacy stores still hold: a cutover that stopped half way leaves them
-	// until a repeated hold removes them. Entries that cannot be read keep
-	// Microsoft's clients as they are, as for an unreadable provider.
-	held := map[string]bool{}
-	heldUnknown := false
-	var heldNames []string
-	if he, ok := c.entry(Microsoft).(HoldEntry); ok {
-		names, err := he.HeldAccounts(c.env)
-		heldNames = names
-		if err != nil {
-			heldUnknown = true
-			unread[Microsoft] = true
-		}
-		for _, n := range names {
-			held[n] = true
-		}
-	}
 	desired := c.sync.running(unread)
 	for k := range blocked {
 		delete(desired, k)
 	}
-	for n := range held {
-		delete(desired, key{Microsoft, n})
-	}
 	for _, a := range accounts {
-		if blocked[key{a.entry.Provider(), a.address}] || a.entry.Provider() == Microsoft && (heldUnknown || held[a.address]) {
+		if blocked[key{a.entry.Provider(), a.address}] {
 			continue
 		}
 		if a.entry.Provider() == Microsoft && !microsoftServed(c.env, a.address) {
@@ -1249,18 +1217,7 @@ func (c *Catalog) reconcile() SkillState {
 		c.log.Warn("integration_skill", "outcome", "skipped", "reason", "inventory_unavailable")
 		return SkillFailed
 	}
-	skills := skillAccounts(c.env, accounts)
-	// A held connection's legacy account is gone; its entries describe it.
-	for _, n := range heldNames {
-		if slices.ContainsFunc(accounts, func(a listed) bool { return a.entry.Provider() == Microsoft && a.address == n }) {
-			continue
-		}
-		if s, ok := microsoftHeldSkill(c.env, n); ok {
-			s.Provider, s.Address = Microsoft, microsoftAddressOf(n)
-			skills = append(skills, s)
-		}
-	}
-	state := writeSkill(c.env.Home, skills)
+	state := writeSkill(c.env.Home, skillAccounts(c.env, accounts))
 	if state != SkillCurrent && state != SkillNone {
 		c.log.Warn("integration_skill", "outcome", string(state), "reason", "skill_not_written")
 	}

@@ -76,12 +76,3 @@ func TestRelayProtocolAndEOF(t *testing.T) {
 		t.Fatal("ping started a native child")
 	}
 }
-
-func TestRelayHelloCarriesOnlyAValidConversation(t *testing.T) {
-	for env, want := range map[string]string{"pi:0123abc": "pi:0123abc", "": "", "pi:a b": "", "pi:\n": ""} {
-		t.Setenv("OPEN_HABITAT_CONVERSATION_ID", env)
-		if h := relayHello("person@example.test", "mail"); h.Conversation != want || h.Account != "person@example.test" || h.Area != "mail" {
-			t.Errorf("%q: %+v", env, h)
-		}
-	}
-}

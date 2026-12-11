@@ -23,9 +23,6 @@ type client struct {
 	// asked is a relay started by a Pi that asks the person before each
 	// Guarded call (Options.Asks); only such a client's Guarded calls run.
 	asked bool
-	// transfer is a holder's client whose area has TransferTool: it is
-	// offered as a byte transfer, run as the native download-bytes.
-	transfer bool
 
 	out    chan []byte
 	mu     sync.Mutex
@@ -34,9 +31,6 @@ type client struct {
 	// those the client withdrew, whose late answers are dropped.
 	outstanding map[string]bool
 	withdrawn   map[string]bool
-	// approving ends the approval wait of a Guarded call the client
-	// withdraws before it was decided.
-	approving map[string]context.CancelFunc
 }
 
 // maxClientLine bounds one request from Pi; tool arguments are small.
@@ -65,17 +59,7 @@ func (s *Server) serveConn(conn *net.UnixConn) {
 	_ = conn.SetReadDeadline(time.Time{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	area := AreaTools(h.Area)
-	transfer := false
-	if s.opt.Approve != nil {
-		// A holder's child runs under the holder's account, where a host
-		// path names the holder's own files, its token cache included.
-		transfer = area[TransferTool]
-		for _, t := range HostPathTools {
-			delete(area, t)
-		}
-	}
-	cl := &client{s: s, conn: conn, hello: h, area: area, ctx: ctx, asked: asked, transfer: transfer, out: make(chan []byte, 256), outstanding: map[string]bool{}, withdrawn: map[string]bool{}, approving: map[string]context.CancelFunc{}}
+	cl := &client{s: s, conn: conn, hello: h, area: AreaTools(h.Area), ctx: ctx, asked: asked, out: make(chan []byte, 256), outstanding: map[string]bool{}, withdrawn: map[string]bool{}}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -223,11 +207,7 @@ func (c *client) handle(line []byte) {
 				if known {
 					c.withdrawn[string(id)] = true
 				}
-				stop := c.approving[string(id)]
 				c.mu.Unlock()
-				if stop != nil {
-					stop()
-				}
 				if known {
 					c.s.cancel(c, id, "cancelled by the client")
 				}
@@ -299,53 +279,19 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 		// the filter judge one tool while the server runs another.
 		var p map[string]json.RawMessage
 		var name string
-		if json.Unmarshal(params, &p) != nil || p == nil || json.Unmarshal(p["name"], &name) != nil {
+		if json.Unmarshal(params, &p) != nil || p == nil || json.Unmarshal(p["name"], &name) != nil || !c.area[name] || !m.offers(name) {
 			c.errorReply(id, errUnknownTool)
 			return
 		}
-		allowed := c.area[name]
-		if c.transfer && name == TransferTool {
-			// The relay wrote nothing yet and sent no path: the holder
-			// fetches the bytes, the relay writes them as the person.
-			args, ok := transferArgs(p["arguments"])
-			if !ok {
-				c.errorReply(id, errTransferArgs)
-				return
-			}
-			p["arguments"], name, allowed = args, transferNative, true
-		}
-		if !allowed || !m.offers(name) {
-			c.errorReply(id, errUnknownTool)
-			return
-		}
-		guarded := slices.Contains(Guarded, name)
-		if guarded && c.s.opt.Approve == nil && !c.asked {
+		if !c.asked && slices.Contains(Guarded, name) {
 			c.errorReply(id, errNotAsked)
 			return
 		}
 		p["name"], _ = json.Marshal(name)
-		if guarded && c.s.opt.Approve != nil {
-			// The slot rewrites a progress token at dispatch; an approved
-			// call carries none, so the approved bytes are the sent bytes.
-			delete(p, "_meta")
-		}
 		checked, err := json.Marshal(p)
 		if err != nil {
 			c.errorReply(id, errUnknownTool)
 			return
-		}
-		if guarded && c.s.opt.Approve != nil {
-			// Re-encoding escapes HTML characters, so the checked bytes can
-			// be several times the request; what is shown for approval is
-			// bounded, and a larger call is refused rather than unlistable.
-			if len(checked) > MaxApprovalParams {
-				c.errorReply(id, errTooLarge)
-				return
-			}
-			if e := c.approve(id, Approval{Account: c.hello.Account, Key: b.Key, Area: c.hello.Area, Tool: name, Params: checked, Conversation: c.hello.Conversation}); e != nil {
-				c.errorReply(id, e)
-				return
-			}
 		}
 		call := &call{c: c, id: id, method: method, params: checked, binding: b}
 		var meta struct {
@@ -362,32 +308,6 @@ func (c *client) request(id json.RawMessage, method string, params json.RawMessa
 	}
 }
 
-// approve waits for the person's decision on one Guarded call. The call
-// runs only if it was approved and the account still has the binding it
-// was approved under; the approved bytes are the ones submitted.
-func (c *client) approve(id json.RawMessage, a Approval) *rpcError {
-	ctx, cancel := context.WithCancel(c.ctx)
-	defer cancel()
-	c.mu.Lock()
-	if c.closed || c.withdrawn[string(id)] {
-		c.mu.Unlock()
-		return errNotApproved
-	}
-	c.approving[string(id)] = cancel
-	c.mu.Unlock()
-	err := c.s.opt.Approve(ctx, a)
-	c.mu.Lock()
-	delete(c.approving, string(id))
-	c.mu.Unlock()
-	if err != nil {
-		return errNotApproved
-	}
-	if fresh, err := c.s.resolve(a.Account); err != nil || fresh.Key != a.Key {
-		return errChanged
-	}
-	return nil
-}
-
 // filter is the area's part of the listing: the server already left out
 // what the account's level cannot run, and no area holds a sign-in tool.
 func (c *client) filter(m *meta) []json.RawMessage {
@@ -395,11 +315,6 @@ func (c *client) filter(m *meta) []json.RawMessage {
 	for i, name := range m.names {
 		if c.area[name] {
 			out = append(out, m.tools[i])
-		}
-		if c.transfer && name == transferNative {
-			if t, ok := transferListing(m.tools[i]); ok {
-				out = append(out, t)
-			}
 		}
 	}
 	return out

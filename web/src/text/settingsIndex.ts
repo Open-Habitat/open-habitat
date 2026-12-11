@@ -352,14 +352,6 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "New while you were away",
         desc: "See where new messages begin when you return. If you had scrolled up, you return to the same spot.",
       },
-      "microsoft-protected": {
-        label: "Microsoft connection in protected storage",
-        desc: "Move a Microsoft connection into storage your agents cannot reach.",
-      },
-      "web-search-protected": {
-        label: "Web search key in protected storage",
-        desc: "Keep the Brave Search key in storage your agents cannot reach.",
-      },
     },
   },
   palvelin: {

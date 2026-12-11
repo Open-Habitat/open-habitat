@@ -38,15 +38,6 @@ import (
 // replaces a key for the other. The extension writes only its refusal mark
 // (state.json) beside the key; the daemon reads it, and removes it when it
 // writes a new key.
-//
-// Protected storage (ADR 0042, experimental): when the person moves their
-// Brave key into their secrets companion, the gateway asks this daemon to
-// replace the file with the companion route's sentinel (source
-// "protected"). The extension keeps reading the file as before, and the
-// companion's proxy puts the real key into the one reviewed request. While
-// the file is protected, neither the person's own save or removal nor a site
-// copy changes it; only the gateway's disconnect does, after the companion
-// has let the key go.
 
 // WebSearchKeyPath reads, saves and removes the person's own search key.
 // The conversation search already owns /api/v1/search, so the key has its
@@ -60,9 +51,6 @@ const (
 	// Neither is ever proxied from a browser.
 	WebSearchSiteKeyPath  = "/internal/v1/web-search/site-key"
 	WebSearchKeyCheckPath = "/internal/v1/web-search/key-check"
-	// WebSearchProtectedPath is the gateway's own request to write or
-	// remove the protected sentinel, never proxied from a browser.
-	WebSearchProtectedPath = "/internal/v1/web-search/protected"
 )
 
 // webSearchKeyShape is what a search key may look like here: a literal
@@ -71,11 +59,8 @@ const (
 // shown suffix plain.
 var webSearchKeyShape = regexp.MustCompile(`^[A-Za-z0-9_-]{16,256}$`)
 
-// ValidWebSearchKey reports whether key has a search key's shape. The
-// protected sentinel has the shape but is no key, so it is refused here.
-func ValidWebSearchKey(key string) bool {
-	return webSearchKeyShape.MatchString(key) && key != egress.BraveSearchSentinel
-}
+// ValidWebSearchKey reports whether key has a search key's shape.
+func ValidWebSearchKey(key string) bool { return webSearchKeyShape.MatchString(key) }
 
 // webSearchBackends are the services a key file may name. Staan is reserved:
 // the extension offers no tool for it and no trial search exists, so a key
@@ -105,19 +90,13 @@ type webSearchKeyFile struct {
 	APIKey  string `json:"api_key"`
 	Backend string `json:"backend"`
 	// Source is "own" for a key the person saved and "site" for a copy of
-	// the site's key, which a later site key may replace. "protected" holds
-	// the sentinel while the key is in the companion.
+	// the site's key, which a later site key may replace.
 	Source string `json:"source"`
 }
 
 func (k webSearchKeyFile) valid() bool {
-	if k.Source == "protected" {
-		return k.APIKey == egress.BraveSearchSentinel && k.Backend == "brave"
-	}
 	return ValidWebSearchKey(k.APIKey) && validWebSearchBackend(k.Backend) && (k.Source == "own" || k.Source == "site")
 }
-
-var protectedWebSearchKey = webSearchKeyFile{APIKey: egress.BraveSearchSentinel, Backend: "brave", Source: "protected"}
 
 // WebSearch is one person's search key routes.
 type WebSearch struct {
@@ -225,11 +204,21 @@ func readWebSearchKey(home string) (*webSearchKeyFile, error) {
 	var k webSearchKeyFile
 	dec := json.NewDecoder(io.LimitReader(f, 4097))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&k) != nil || dec.Decode(new(any)) != io.EOF || !k.valid() {
+	if dec.Decode(&k) != nil || dec.Decode(new(any)) != io.EOF {
+		return nil, errors.New("invalid web search key file")
+	}
+	if k == retiredProtectedKey {
+		// What an experimental build kept in the file while the key was in
+		// a protected store that no longer exists: a placeholder, so no key.
+		return nil, nil
+	}
+	if !k.valid() {
 		return nil, errors.New("invalid web search key file")
 	}
 	return &k, nil
 }
+
+var retiredProtectedKey = webSearchKeyFile{APIKey: "OH_SENTINEL_brave_search_not_a_key", Backend: "brave", Source: "protected"}
 
 // writeWebSearchKey replaces the key file and then removes the extension's
 // refusal mark, which named the earlier key. A mark left by a failed removal
@@ -379,12 +368,6 @@ func (s *WebSearch) state(k *webSearchKeyFile) webSearchKeyState {
 	if k != nil {
 		suffix, backend, source := k.APIKey[len(k.APIKey)-4:], k.Backend, k.Source
 		state.Present, state.Suffix, state.Backend, state.Source = true, &suffix, &backend, &source
-		if k.Source == "protected" {
-			// The sentinel is no key; a suffix of it would only mislead.
-			state.Suffix = nil
-		}
-		// A refusal of the sentinel is the service refusing the protected
-		// key that the proxy put in its place.
 		state.RefusedAt = readRefusal(s.cfg.Home, k)
 	}
 	return state
@@ -406,7 +389,7 @@ func (s *WebSearch) GiveSiteKey(key, backend string) (string, error) {
 	outcome := "seeded"
 	if current != nil {
 		switch {
-		case current.Source == "own" || current.Source == "protected":
+		case current.Source == "own":
 			return "kept", nil
 		case subtle.ConstantTimeCompare([]byte(current.APIKey), []byte(key)) == 1 && current.Backend == backend:
 			return "already_current", nil
@@ -432,7 +415,6 @@ var (
 	errWebSearchLimit       = errWebSearch{429, "search_limit_reached"}
 	errWebSearchUnavailable = errWebSearch{503, "search_unavailable"}
 	errWebSearchFile        = errWebSearch{503, "native_unavailable"}
-	errWebSearchProtected   = errWebSearch{409, "search_key_protected"}
 )
 
 // allowCheck records one trial search if the rolling minute has room.
@@ -557,23 +539,10 @@ func (s *WebSearch) KeyHandler() http.Handler {
 		}
 		s.mu.Lock()
 		var err error
-		if r.Method != http.MethodGet {
-			// A protected key changes only through protected storage's
-			// disconnect, so a save here cannot quietly bring a key back
-			// into the home while the companion still holds one.
-			if current, rerr := readWebSearchKey(s.cfg.Home); rerr != nil {
-				err = rerr
-			} else if current != nil && current.Source == "protected" {
-				s.mu.Unlock()
-				s.fail(w, errWebSearchProtected)
-				return
-			}
-		}
-		switch {
-		case err != nil:
-		case r.Method == http.MethodPost:
+		switch r.Method {
+		case http.MethodPost:
 			err = writeWebSearchKey(s.cfg.Home, input)
-		case r.Method == http.MethodDelete:
+		case http.MethodDelete:
 			err = removeWebSearchKey(s.cfg.Home)
 		}
 		var k *webSearchKeyFile
@@ -671,72 +640,9 @@ func (s *WebSearch) KeyCheckHandler() http.Handler {
 	})
 }
 
-// SetProtected writes the sentinel (on) or removes it (off). Writing
-// replaces whatever the file held: the person chose protected storage, and
-// a home copy of a key the companion holds would defeat it. Removing leaves
-// a file that is not the sentinel alone. It answers written, removed or
-// absent.
-func (s *WebSearch) SetProtected(on bool) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if on {
-		if err := writeWebSearchKey(s.cfg.Home, protectedWebSearchKey); err != nil {
-			return "", err
-		}
-		return "written", nil
-	}
-	current, err := readWebSearchKey(s.cfg.Home)
-	if err != nil {
-		return "", err
-	}
-	if current == nil || current.Source != "protected" {
-		return "absent", nil
-	}
-	if err := removeWebSearchKey(s.cfg.Home); err != nil {
-		return "", err
-	}
-	return "removed", nil
-}
-
-// ProtectedHandler answers the gateway's protected-storage step with one
-// word. The request carries no key: the daemon writes only the sentinel.
-func (s *WebSearch) ProtectedHandler() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !historyAuthorized(s.cfg, s.trusted, r) {
-			snapshotError(w, 403, "cross_user_denied")
-			return
-		}
-		if r.Method != http.MethodPost {
-			snapshotError(w, 405, "method_not_allowed")
-			return
-		}
-		if r.URL.Path != WebSearchProtectedPath || r.URL.RawQuery != "" || r.Header.Get("Content-Type") != "application/json" || r.ContentLength <= 0 || r.ContentLength > 256 || len(r.TransferEncoding) != 0 {
-			snapshotError(w, 400, "invalid_request")
-			return
-		}
-		var body struct {
-			SchemaVersion int   `json:"schema_version"`
-			Protected     *bool `json:"protected"`
-		}
-		dec := json.NewDecoder(io.LimitReader(r.Body, 257))
-		dec.DisallowUnknownFields()
-		if dec.Decode(&body) != nil || dec.Decode(new(any)) != io.EOF || body.SchemaVersion != 1 || body.Protected == nil {
-			snapshotError(w, 400, "invalid_request")
-			return
-		}
-		outcome, err := s.SetProtected(*body.Protected)
-		if err != nil {
-			snapshotError(w, 503, "native_unavailable")
-			return
-		}
-		historyJSON(w, map[string]any{"schema_version": 1, "outcome": outcome})
-	})
-}
-
 // Mount adds the search key routes to a daemon mux.
 func (s *WebSearch) Mount(mux *http.ServeMux) {
 	mux.Handle(WebSearchKeyPath, s.KeyHandler())
 	mux.Handle(WebSearchSiteKeyPath, s.SiteKeyHandler())
 	mux.Handle(WebSearchKeyCheckPath, s.KeyCheckHandler())
-	mux.Handle(WebSearchProtectedPath, s.ProtectedHandler())
 }

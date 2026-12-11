@@ -68,6 +68,7 @@ import { formatDate, liveText } from "../i18n";
 import { historyViewText } from "../text/historyView";
 import { largeContentText } from "../text/largeContent";
 import { schedulesText } from "../text/schedules";
+import { useExperimentalFeature } from "./accountPreferences";
 import { useAgentMessageControls, useMessageLink } from "./agentMessages";
 import { agentTitle } from "./agentTitle";
 import { refusedTurnLine } from "./aiSignIn";
@@ -113,6 +114,7 @@ import {
 import type { Agent } from "./snapshot";
 import { TurnBrowserSource } from "./TurnBrowserSource";
 import { TurnChangesRoot, TurnChangesSource } from "./TurnChangesSource";
+import { useNewSinceAway } from "./useNewSinceAway";
 import {
   feedRows,
   rowIndexOf,
@@ -1369,6 +1371,8 @@ export function savedTimeline(
     id: string;
     kind: string;
     content: React.ReactNode;
+    /** Native message represented by this row for the return divider. */
+    awayEntry?: string;
     /** This turn carries the live part of the running turn. */
     live?: boolean;
   }[] = [];
@@ -1524,6 +1528,14 @@ export function savedTimeline(
     items.push({
       id,
       kind: "assistant",
+      awayEntry: (failure ? group.slice(0, -1) : group).find((entry) =>
+        entry.blocks?.length
+          ? entry.blocks.some(
+              (block) =>
+                block.type === "text" && (block.text?.trim() || block.readable),
+            )
+          : entry.content.text?.trim(),
+      )?.entry_key,
       live: merged || undefined,
       content: (
         <AgentTurn
@@ -1605,6 +1617,7 @@ export function savedTimeline(
       items.push({
         id: entry.entry_key,
         kind: "participant",
+        awayEntry: entry.entry_key,
         content: (
           <ParticipantMessage
             fact={entry.participant_message}
@@ -1629,6 +1642,7 @@ export function savedTimeline(
       items.push({
         id: entry.entry_key,
         kind: "user",
+        awayEntry: entry.entry_key,
         content: (
           <AgentLetter
             direction="in"
@@ -2119,6 +2133,33 @@ function HistoryViewContent({
   });
   const state =
     agent.history !== "readable" ? "error" : (window?.state ?? "loading");
+  const timeline = timelineItems(
+    entries,
+    onLogin,
+    agent.agent_id,
+    window?.revision,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    agent.rest?.cause === "restart" && !!agent.interrupted_turn,
+  );
+  const returnExperiment = useExperimentalFeature("new-since-away");
+  const sinceAway = useNewSinceAway({
+    scope:
+      returnExperiment && state === "ready"
+        ? JSON.stringify([store.identity, agent.agent_id])
+        : undefined,
+    entries,
+    messageRows: new Set(
+      timeline.flatMap((item) => (item.awayEntry ? [item.awayEntry] : [])),
+    ),
+    feed: stream,
+    following,
+    hold: () => capture(true),
+    follow: () => {},
+    skip: !!searchJump,
+  });
   const loadMore = async () => {
     if (!window?.next || busy) return;
     capture(true);
@@ -2310,17 +2351,8 @@ function HistoryViewContent({
                     : "loading"
                   : state
               }
-              items={timelineItems(
-                entries,
-                onLogin,
-                agent.agent_id,
-                window?.revision,
-                undefined,
-                undefined,
-                undefined,
-                undefined,
-                agent.rest?.cause === "restart" && !!agent.interrupted_turn,
-              )}
+              items={timeline}
+              sinceAway={returnExperiment ? sinceAway : undefined}
               emptyLabel={txt.empty}
               onJumpToLatest={() => {}}
               problem={{

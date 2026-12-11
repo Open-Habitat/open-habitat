@@ -44,6 +44,22 @@ const fi = {
       detail: "Tilaa ei voitu tarkistaa. Yritä tarkistaa se uudelleen.",
     },
   },
+  deviceSetting:
+    "ChatGPT:n suojausasetuksissa laitekoodilla kirjautumisen täytyy olla päällä.",
+  disabled: {
+    title: "ChatGPT ei salli laitekoodilla kirjautumista",
+    intro: "Ota asetus käyttöön ja yritä sitten uudelleen:",
+    open: "Avaa ChatGPT:n Suojaus ja kirjautuminen -asetukset (uusi välilehti) ja etsi kohta Sovellusten suojaus.",
+    steps: [
+      "Ota käyttöön ”Ota laitekoodilla kirjautuminen käyttöön Codex-, Excel-, PowerPoint- ja Word-sovelluksissa”.",
+      "Palaa tähän ja paina Yritä uudelleen.",
+    ],
+    shotAlt:
+      "ChatGPT: Asetukset › Suojaus ja kirjautuminen, Sovellusten suojaus; laitekoodilla kirjautumisen asetus on korostettu",
+    workspace:
+      "Jos käytät Business- tai Enterprise-työtilaa, asetusta voi hallita työtilan ylläpitäjä.",
+    retry: "Yritä uudelleen",
+  },
   copied: "Koodi kopioitu leikepöydälle.",
   copyFailed: "Kopiointi ei onnistunut. Valitse ja kopioi koodi käsin.",
   hint: "Kirjautuminen tehdään OpenAI:n omalla sivulla. Salasanaa ei syötetä tänne.",
@@ -109,6 +125,22 @@ export const piDeviceSignInText = catalog(
         label: "The sign-in was interrupted",
         detail: "The status could not be checked. Try checking it again.",
       },
+    },
+    deviceSetting:
+      "The ChatGPT security setting for device-code sign-in must be on.",
+    disabled: {
+      title: "ChatGPT does not allow device-code sign-in",
+      intro: "Turn the setting on, then try again:",
+      open: "Open ChatGPT's Security and sign-in settings (new tab) and find App security.",
+      steps: [
+        "Turn on “Enable device code sign-in for Codex, Excel, PowerPoint, and Word”.",
+        "Come back here and press Try again.",
+      ],
+      shotAlt:
+        "ChatGPT: Settings › Security and sign-in, App security; the device-code sign-in setting is highlighted",
+      workspace:
+        "If you use a Business or Enterprise workspace, the workspace admin may control this setting.",
+      retry: "Try again",
     },
     copied: "Code copied to the clipboard.",
     copyFailed: "Copying did not work. Select and copy the code by hand.",

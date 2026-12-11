@@ -15,7 +15,6 @@ import (
 	"os/exec"
 	"strconv"
 	"sync"
-	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -65,24 +64,6 @@ type Options struct {
 	// hook. A Guarded call is made only through a relay whose parent it
 	// accepts; nil accepts none, so every Guarded call is refused.
 	Asks func(pid int) bool
-	// Approve, when set, decides every Guarded call instead of Asks: it
-	// gets the exact call the slot would send and blocks until the person
-	// has decided it, and only its nil lets the call run, under the binding
-	// key it was approved for. A holder outside the person's UID sets it,
-	// where a relay's parent process proves nothing (Ledger, ADR 0042).
-	// Such a holder changes an account's binding only inside Pause:
-	// publish the new binding and Fence the ledger before resuming, so an
-	// approved call checked against the old key cannot reach the old child.
-	Approve func(ctx context.Context, a Approval) error
-	// Starting, when set, runs before a child of b is started, and an error
-	// refuses the start; Reaped then runs once that child has been reaped,
-	// before anything waiting for the reap (a Pause, the next child)
-	// continues, with how it ended (nil when it never started) and whether
-	// the slot had to signal it, because it did not end at the close of its
-	// input. A holder uses them to record, durably, that a native process
-	// may be rotating the connection's tokens.
-	Starting func(b Binding) error
-	Reaped   func(b Binding, exit *os.ProcessState, signalled bool)
 	// started, when set, observes every child start (tests).
 	started func(Binding)
 }
@@ -160,35 +141,10 @@ func (s *Server) Serve(ctx context.Context, home string) error {
 		}
 	}
 	defer ep.close()
-	if os.Geteuid() <= 0 {
-		return errPeer
-	}
-	return s.serveListener(ctx, ep.ln, os.Geteuid())
+	return s.serveListener(ctx, ep.ln)
 }
 
-// ErrHolder refuses a holder configuration that would let the slot run a
-// guarded call without the person's decision, or admit the wrong peer.
-var ErrHolder = errors.New("msmcp: holder refused")
-
-// ServeHolder serves the slot on ln for a holder that runs it outside the
-// person's UID (ADR 0042): the companion, under its own account. Every
-// accepted connection's kernel peer must be exactly person, who is never
-// the holder itself; root, the gateway and other accounts are closed
-// before their hello is read. A relay's parent proves nothing to a holder,
-// so Approve must be set and Asks must not: only a decision arriving over
-// the holder's gateway control lets a guarded call run. The listener's
-// pathname, mode and directory are the caller's to have checked; ServeHolder
-// closes ln when ctx ends and stops the child before it returns.
-func (s *Server) ServeHolder(ctx context.Context, ln *net.UnixListener, person int) error {
-	own := os.Geteuid()
-	if ln == nil || s.opt.Approve == nil || s.opt.Asks != nil || person <= 0 || own <= 0 || person == own {
-		return ErrHolder
-	}
-	return s.serveListener(ctx, ln, person)
-}
-
-// serveListener accepts only connections whose kernel peer is admit.
-func (s *Server) serveListener(ctx context.Context, ln *net.UnixListener, admit int) error {
+func (s *Server) serveListener(ctx context.Context, ln *net.UnixListener) error {
 	s.mu.Lock()
 	if !s.serving {
 		close(s.served)
@@ -211,7 +167,7 @@ func (s *Server) serveListener(ctx context.Context, ln *net.UnixListener, admit 
 			}
 			return err
 		}
-		if admit <= 0 || acceptedUID(c) != admit {
+		if acceptedUID(c) != os.Geteuid() || os.Geteuid() <= 0 {
 			c.Close()
 			continue
 		}
@@ -344,8 +300,6 @@ var (
 	errAccount     = &rpcError{-32000, "This Microsoft account is not connected in Habitat; the person can connect it in Settings → Integrations."}
 	errChanged     = &rpcError{-32000, "The Microsoft account's connection changed or was removed while this call waited; the call was not made."}
 	errNotAsked    = &rpcError{-32000, "This Microsoft call sends, deletes or shares on the person's behalf, so the person must approve it in their Habitat conversation, where they are asked before each such call. It was not made, because this Pi is not that conversation (a Taskfleet worker, for example). Report back what you would do, with the details, and let the conversation make the call."}
-	errNotApproved = &rpcError{-32000, "This Microsoft call sends, deletes or shares on the person's behalf and was not made: the person did not approve it in their Habitat conversation, or the approval expired or was withdrawn. Do not repeat it unasked; tell the person what you meant to do."}
-	errTooLarge    = &rpcError{-32000, "This Microsoft call sends, deletes or shares on the person's behalf and is too large to show the person for approval; it was not made. Make it smaller, for example by attaching a file from OneDrive instead of its content."}
 	errUnknownTool = &rpcError{-32602, "That tool is not in this area. describeNamespace on the area lists its tools; another area of the same account may have it."}
 )
 
@@ -419,8 +373,6 @@ type child struct {
 	lastUse  time.Time
 	quit     chan struct{} // closed once to stop the child
 	quitOnce sync.Once
-	// signalled is set once the slot itself signals the child's group.
-	signalled atomic.Bool
 	exited   chan struct{} // the reader saw EOF
 	reaped   chan struct{} // Wait returned and the group is gone
 	stopping bool
@@ -606,20 +558,7 @@ func (s *Server) startChild(b Binding) {
 	// they are not kept.
 	cmd.Stderr = io.Discard
 	ch := &child{binding: b, account: b.Account, cmd: cmd, in: make(chan []byte, 256), quit: make(chan struct{}), inflight: map[int64]*call{}, tokens: map[string]*call{}, lastUse: time.Now(), exited: make(chan struct{}), reaped: make(chan struct{})}
-	if err1 != nil || err2 != nil {
-		s.log.Warn("microsoft_mcp", "outcome", "start_failed")
-		s.failKey(b.Key, errStart)
-		return
-	}
-	if s.opt.Starting != nil && s.opt.Starting(b) != nil {
-		s.log.Warn("microsoft_mcp", "outcome", "start_failed", "reason", "refused")
-		s.failKey(b.Key, errStart)
-		return
-	}
-	if cmd.Start() != nil {
-		if s.opt.Reaped != nil {
-			s.opt.Reaped(b, nil, false)
-		}
+	if err1 != nil || err2 != nil || cmd.Start() != nil {
 		s.log.Warn("microsoft_mcp", "outcome", "start_failed")
 		s.failKey(b.Key, errStart)
 		return
@@ -852,9 +791,6 @@ func (s *Server) read(ch *child, out io.Reader) {
 	go func() {
 		_ = ch.cmd.Wait()
 		_ = syscall.Kill(-ch.cmd.Process.Pid, syscall.SIGKILL)
-		if s.opt.Reaped != nil {
-			s.opt.Reaped(ch.binding, ch.cmd.ProcessState, ch.signalled.Load())
-		}
 		close(ch.reaped)
 		s.signal()
 	}()
@@ -950,7 +886,6 @@ func (s *Server) terminate(ch *child) {
 					return
 				case <-time.After(s.opt.Stop):
 				}
-				ch.signalled.Store(true)
 				_ = syscall.Kill(-ch.cmd.Process.Pid, sig)
 			}
 		}()

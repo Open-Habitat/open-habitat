@@ -77,17 +77,6 @@
         "tenant_id": {"description": "Microsoft only: the connection's organisation, needed when the address is connected in several (otherwise refused with 409 organisation_required). Any other provider refuses it (400).", "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
         "delete_directories": {"description": "Move the account's synced directories to the Trash; otherwise they stay as ordinary files.", "type": "boolean"}
       }
-    },
-    {
-      "description": "Microsoft only (ADR 0042). hold cuts a connection over to the person's secrets companion after its fresh sign-in there: the daemon first asks the companion, over its use socket, to initialize the connection (409 not_held when it does not), then rewrites the connection's Pi entries to the held relay and removes the legacy connection as a removal does (its sync stops; synced folders stay as ordinary files). Repeating it finishes an interrupted cutover. unhold removes the held entries after the companion disconnected the connection (409 account_missing when there are none).",
-      "type": "object", "additionalProperties": false,
-      "required": ["action", "provider", "address", "tenant_id"],
-      "properties": {
-        "action": {"enum": ["hold", "unhold"]},
-        "provider": {"const": "microsoft"},
-        "address": {"$ref": "integrations.schema.json#/$defs/address"},
-        "tenant_id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"}
-      }
     }
   ],
   "$defs": {

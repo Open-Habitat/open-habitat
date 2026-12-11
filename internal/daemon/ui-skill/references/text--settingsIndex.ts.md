@@ -353,6 +353,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "IPRally",
         desc: "Patent search with your own IPRally account in Integrations.",
       },
+      "new-since-away": {
+        label: "New while you were away",
+        desc: "See where new messages begin when you return. If you had scrolled up, you return to the same spot.",
+      },
     },
   },
   palvelin: {

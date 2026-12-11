@@ -86,7 +86,6 @@ import { UnpresentedEvents } from "../components/WorkingProgress";
 import { formatDate, liveText, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { browserConversationText } from "../text/browserConversation";
-import { microsoftApprovalText } from "../text/microsoftApproval";
 import { permissionQuestionText } from "../text/permissionQuestion";
 import { workspaceModelText } from "../text/workspaceModel";
 import {
@@ -196,11 +195,6 @@ import {
   withWaitingCards,
 } from "./MultiplayerOwner";
 import { useMessageIdentity } from "./messageIdentity";
-import {
-  approvalPermission,
-  isMicrosoftTool,
-  useMicrosoftApproval,
-} from "./microsoftApproval";
 import { refusalReason, startProblemReason } from "./mutations";
 import { type NextWaiting, NextWaitingDock } from "./NextWaitingDock";
 import {
@@ -278,7 +272,6 @@ import { requestPhases, requestText } from "./workerRequests";
 
 const txt = liveText(browserConversationText);
 const permissionTxt = liveText(permissionQuestionText);
-const microsoftTxt = liveText(microsoftApprovalText);
 
 function bashCommand(value: string) {
   try {
@@ -2115,18 +2108,6 @@ function BrowserConversationContent({
   const activeToolName = liveItems.find(
     (item) => item.kind === "tool" && item.state === "running",
   )?.name;
-  // A Microsoft call the person's secrets companion holds asks here too, in
-  // the same question; it is answered through the gateway, not the daemon.
-  const microsoft = useMicrosoftApproval({
-    agentId: current?.agent_id,
-    csrf,
-    active: !!id && opened && !statusStale && isMicrosoftTool(activeToolName),
-    onLogin,
-  });
-  const heldCall = microsoft.open
-    ? approvalPermission(microsoft.open, microsoftTxt)
-    : undefined;
-  const asking = permission.open ?? heldCall;
   const savedCalls = new Set(
     entries.flatMap(
       (entry) =>
@@ -3201,7 +3182,7 @@ function BrowserConversationContent({
                 // bubble says it (Jari 16.10.2026).
                 notStarted && held.waiting.length
                   ? ""
-                  : asking
+                  : permission.open
                     ? permissionTxt.headerWaiting
                     : restCard && rest.wake !== "awake"
                       ? txt.rests
@@ -3214,8 +3195,8 @@ function BrowserConversationContent({
                 ) : undefined
               }
               activityDetail={
-                asking
-                  ? asking.action
+                permission.open
+                  ? permission.open.action
                   : presentation.activity === "working" && liveTurn?.working
                     ? [
                         liveTurn.activity,
@@ -3875,10 +3856,6 @@ function BrowserConversationContent({
                   ? txt.questionStale
                   : txt.questionUncertain}
               </WarningBanner>
-            ) : microsoft.notice ? (
-              <WarningBanner subject="question" tone="neutral">
-                {microsoftTxt[microsoft.notice]}
-              </WarningBanner>
             ) : null}
             {/* Normal progress belongs to the turn header, not a second row
                 that mounts/unmounts beneath streaming content. */}
@@ -4266,25 +4243,12 @@ function BrowserConversationContent({
                       composer.stopState === "uncertain"
                     }
                   />
-                ) : view === "opened" && heldCall && microsoft.open ? (
-                  <PermissionQuestion
-                    requestId={microsoft.open.id}
-                    permission={heldCall}
-                    available={!!csrf}
-                    technicalOpen
-                    onAnswer={(decision) => void microsoft.answer(decision)}
-                    onStop={composer.onInterrupt}
-                    stopDisabled={
-                      composer.stopState === "pending" ||
-                      composer.stopState === "uncertain"
-                    }
-                  />
                 ) : null}
                 {/* Kept mounted under the question, so a draft or an upload
                     under way carries on once it is answered. */}
                 <div
                   className="ah-composer-hold"
-                  hidden={view === "opened" && !!asking}
+                  hidden={view === "opened" && !!permission.open}
                 >
                   <Composer
                     {...composer}

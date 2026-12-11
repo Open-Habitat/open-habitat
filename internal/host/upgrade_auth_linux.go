@@ -171,6 +171,7 @@ func predecessorUnitPolicies(s Site) ([]policyFile, error) {
 	if strictJSON(b) != nil || json.Unmarshal(b, &ps) != nil || len(ps) == 0 {
 		return nil, ErrUpgradeTarget
 	}
+	ps = dropRetiredPolicies(ps)
 	if !predecessorPolicyPaths(ps, append(preparePolicies(s), applyUnitPolicies(s)...)) {
 		return nil, ErrUpgradeTarget
 	}
@@ -187,6 +188,12 @@ func predecessorUnitPolicies(s Site) ([]policyFile, error) {
 		}
 	}
 	return ps, nil
+}
+
+// dropRetiredPolicies leaves out the unit policies a predecessor release
+// shipped and this one retired, so they are neither required nor compared.
+func dropRetiredPolicies(ps []policyFile) []policyFile {
+	return slices.DeleteFunc(ps, func(p policyFile) bool { return retiredPolicies[p.Path] })
 }
 
 // predecessorPolicyPaths: each saved policy is one of this release's paths,

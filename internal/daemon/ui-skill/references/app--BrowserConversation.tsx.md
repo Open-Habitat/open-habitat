@@ -192,6 +192,7 @@ import { piNotRunning, restoreToDraft, useHeldMessages } from "./heldMessages";
 import {
   ApprovalCard,
   OwnerPeopleBand,
+  settledWaiting,
   TakeBackCard,
   useSharedOwner,
   useTakeBackOffers,
@@ -256,8 +257,10 @@ import type { Agent, Snapshot, Workspace } from "./snapshot";
 import { TurnChangesRoot } from "./TurnChangesSource";
 import { useTurnIdentity } from "./turnIdentity";
 import { historyCardDelay, useConversation } from "./useConversation";
+import { useNewSinceAway } from "./useNewSinceAway";
 import {
   isReadingIntro,
+  scrollToEnd,
   useFollowLatest,
   useReadingPositionLayout,
   useReturnToPlace,
@@ -618,7 +621,7 @@ function BrowserConversationContent({
   const workspaceModel = !id
     ? preferences.workspaceModels[workspace.workspace_id]
     : undefined;
-  const workspaceModelLabel = useText(workspaceModelText).source;
+  const modelText = useText(workspaceModelText);
   const selectedModel =
     (emptyConversation && modelChoice
       ? `${modelChoice.provider ?? "openai-codex"}/${modelChoice.model}`
@@ -2454,6 +2457,7 @@ function BrowserConversationContent({
     csrf,
     multiplayerOn && !!id,
     `${entries.at(-1)?.entry_key ?? ""}:${current?.run_active ?? ""}:${current?.pending_question?.request_id ?? ""}`,
+    current?.run_active,
   );
   const takeBackOffers = useTakeBackOffers(sharedOwner, id, entries);
   const rewind = useRewind({
@@ -2596,6 +2600,33 @@ function BrowserConversationContent({
     ...item,
     id: messageAliases.get(item.id) ?? item.id,
   }));
+  const returnExperiment = useExperimentalFeature("new-since-away");
+  const sinceAway = useNewSinceAway({
+    scope:
+      returnExperiment && id && opened && !historyError
+        ? JSON.stringify([identity, id])
+        : undefined,
+    entries,
+    messageRows: new Set(
+      timeline.flatMap((item) => (item.awayEntry ? [item.awayEntry] : [])),
+    ),
+    feed,
+    following: wasAtBottom,
+    skip: !!searchJump,
+    hold: () => {
+      wasAtBottom.current = false;
+      captureAnchor();
+      setAwayFromLatest(true);
+    },
+    follow: () => {
+      wasAtBottom.current = true;
+      readingAnchor.current = undefined;
+      if (id) store.savePosition(id);
+      if (feed.current) scrollToEnd(feed.current);
+      setAwayFromLatest(false);
+      setUnseen(0);
+    },
+  });
   const pendingEntry = (
     key: string,
     text: string,
@@ -2610,6 +2641,7 @@ function BrowserConversationContent({
       pending={pending}
     />
   );
+  const commitModelOnClose = useRef<(() => void) | null>(null);
   const composer: ComponentProps<typeof Composer> =
     creating && creation
       ? {
@@ -2662,6 +2694,7 @@ function BrowserConversationContent({
                 model={selectedModel}
                 thinking={selectedThinking}
                 models={models?.models}
+                commitOnClose={commitModelOnClose}
               >
                 {(close) => (
                   <PiModelList
@@ -2670,17 +2703,22 @@ function BrowserConversationContent({
                     current={selectedModel}
                     currentThinking={selectedThinking}
                     sourceLabel={
-                      (!id
-                        ? !!workspaceModel
-                        : current?.startup_choice?.source === "workspace") &&
-                      !modelChoice
-                        ? workspaceModelLabel
-                        : undefined
+                      modelChoice
+                        ? undefined
+                        : current?.startup_choice?.source === "goal"
+                          ? modelText.goalSource
+                          : (
+                                !id
+                                  ? !!workspaceModel
+                                  : current?.startup_choice?.source ===
+                                    "workspace"
+                              )
+                            ? modelText.source
+                            : undefined
                     }
-                    onChoice={(choice) => {
-                      setModelChoice(choice);
-                      close();
-                    }}
+                    commitOnClose={commitModelOnClose}
+                    onClose={close}
+                    onChoice={setModelChoice}
                   />
                 )}
               </ComposerModelPicker>
@@ -2698,6 +2736,7 @@ function BrowserConversationContent({
           onChange: (value) => {
             changeDraft(value);
             typed(value);
+            if (value) sinceAway.acknowledge();
           },
           idlePlaceholder:
             restCard && rest.wake !== "awake" ? txt.wakePlaceholder : undefined,
@@ -3396,6 +3435,15 @@ function BrowserConversationContent({
                 />
               </div>
             ) : null}
+            {current?.goal_model_unavailable ? (
+              <p
+                className="ah-history-pager"
+                data-testid="goal-model-unavailable"
+                role="status"
+              >
+                {modelText.goalUnavailable}
+              </p>
+            ) : null}
             {transientNotices.map((notice) => (
               <NoticeEntry key={notice.notice_id} notice={notice} />
             ))}
@@ -3524,7 +3572,11 @@ function BrowserConversationContent({
                         ...(sharedOwner.facts && id
                           ? withWaitingCards(
                               timeline,
-                              sharedOwner.facts.waiting_requests,
+                              settledWaiting(
+                                sharedOwner.facts,
+                                current,
+                                sharedOwner.factsDuringRun,
+                              ),
                               (request) => (
                                 <WaitingCard
                                   key={request.request}
@@ -3760,6 +3812,7 @@ function BrowserConversationContent({
                             ]
                           : []),
                       ]}
+                      sinceAway={returnExperiment ? sinceAway : undefined}
                       newContentCount={unseen}
                       latestWorking={
                         current?.run_active ??

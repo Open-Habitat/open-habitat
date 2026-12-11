@@ -186,6 +186,25 @@ func TestReleaseFileAuthenticatesByPinAlone(t *testing.T) {
 	}
 }
 
+// A predecessor generation that saved a unit this release retired (the
+// Microsoft use socket) still upgrades, whether or not the old file remains.
+func TestPredecessorMayListARetiredUnit(t *testing.T) {
+	expected := append(preparePolicies(Site{}), applyUnitPolicies(Site{})...)
+	retired := policyFile{"/etc/systemd/system/open-habitat-secrets-use@.socket", "[Socket]\n"}
+	saved := append(slices.Clone(expected), retired)
+	if predecessorPolicyPaths(saved, expected) {
+		t.Fatal("a retired unit is not one of this release's paths")
+	}
+	if got := dropRetiredPolicies(saved); !predecessorPolicyPaths(got, expected) || len(got) != len(expected) {
+		t.Fatal("retired unit not tolerated:", len(got))
+	}
+	for _, p := range expected {
+		if retiredPolicies[p.Path] {
+			t.Fatal("this release ships a retired unit", p.Path)
+		}
+	}
+}
+
 // A predecessor generation saved before the guest socket existed is still a
 // valid predecessor; nothing else may be missing, unknown or doubled.
 func TestPredecessorPoliciesMayLackOnlyNewUnits(t *testing.T) {

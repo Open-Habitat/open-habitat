@@ -38,10 +38,3 @@ func Allowed(ip netip.Addr, loopback bool) bool {
 	}
 	return true
 }
-
-// BraveSearchSentinel is what a person's search key file holds while their
-// Brave Search key is in protected storage (ADR 0042). It is a placeholder,
-// not authorization: the companion's proxy replaces it with the key only on
-// the one reviewed route, for the person's own kernel UID. The companion
-// and the person's daemon share it from here so the two cannot drift.
-const BraveSearchSentinel = "OH_SENTINEL_brave_search_not_a_key"

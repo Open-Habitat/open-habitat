@@ -67,27 +67,12 @@ func companionUnits(person string) []string {
 	return []string{"open-habitat-secrets@" + person + ".service", "open-habitat-secrets@" + person + ".socket"}
 }
 
-// companionUseUnit is the companion's Microsoft use socket (ADR 0042). Its
-// template may be absent on an installation that predates it; when present,
-// it is verified as exactly as the control socket, stopped with the
-// companion, and started only for a connection that has been cut over.
-func companionUseUnit(person string) string { return "open-habitat-secrets-use@" + person + ".socket" }
-
 // companionHost is the companion part of the native executor. Test
 // executors that do not implement it simply have no companions.
 type companionHost interface {
 	CreateCompanion(context.Context, ExecutorIdentity) (uint32, error)
 	VerifyCompanion(context.Context, ExecutorIdentity) error
 	StartCompanion(context.Context, ExecutorIdentity) error
-	// StartCompanionUse starts the Microsoft use socket of a companion that
-	// holds a connection; CompanionHolds says whether it holds one.
-	StartCompanionUse(context.Context, ExecutorIdentity) error
-	CompanionHolds(ExecutorIdentity) bool
-	// StartCompanionService starts the service of a companion that holds a
-	// static key, so its key route serves without waiting for the gateway;
-	// CompanionHoldsKey says whether it holds one.
-	StartCompanionService(context.Context, ExecutorIdentity) error
-	CompanionHoldsKey(ExecutorIdentity) bool
 }
 
 var errCompanion = errors.New("companion refused")
@@ -224,9 +209,6 @@ func (e *LinuxHostExecutor) companionUnitPolicy(ctx context.Context, i ExecutorI
 	if !exactExec(b, "ExecStartPre", companionBinary+" secrets-activation-check "+i.username) {
 		return errCompanion
 	}
-	if err := e.companionUsePolicy(ctx, i, name, service); err != nil {
-		return err
-	}
 	b, err = e.command(ctx, systemctl, "show", service, "--property=LoadState,User,Group,SupplementaryGroups,NoNewPrivileges,ProtectHome,DynamicUser,DropInPaths,ExecStart,EnvironmentFiles,KillMode", "--no-pager")
 	// No drop-in may change either unit: the shipped templates, which host
 	// maintenance verifies byte for byte, are the whole policy, so a
@@ -238,30 +220,6 @@ func (e *LinuxHostExecutor) companionUnitPolicy(ctx context.Context, i ExecutorI
 		return errCompanion
 	}
 	return ctx.Err()
-}
-
-// companionUsePolicy checks the Microsoft use socket when its template is
-// installed: bound by root at exactly the use path, with no SocketUser or
-// SocketGroup (systemd's chown of a path in the companion's directory would
-// follow a link the companion put there), behind the same root activation check, passing its descriptor only
-// to the companion's service. An absent template is an installation that
-// predates it, where nothing can bind the use path but the companion itself,
-// whose directory the activation check keeps empty of anything else.
-func (e *LinuxHostExecutor) companionUsePolicy(ctx context.Context, i ExecutorIdentity, name, service string) error {
-	b, err := e.command(ctx, systemctl, "show", companionUseUnit(i.username), "--property=LoadState,FragmentPath,SocketMode,SocketUser,SocketGroup,RemoveOnStop,FileDescriptorName,Triggers,Listen,Accept,ExecStartPre,DropInPaths", "--no-pager")
-	if err != nil {
-		return errCompanion
-	}
-	if properties(b, map[string]string{"LoadState": "not-found", "FragmentPath": "", "DropInPaths": "", "Triggers": ""}) {
-		return nil
-	}
-	if !properties(b, map[string]string{"LoadState": "loaded", "SocketMode": "0660", "SocketUser": "", "SocketGroup": "", "RemoveOnStop": "yes", "FileDescriptorName": "microsoft", "Triggers": service, "Listen": companionMicrosoftSocketFor(i.username) + " (Stream)", "Accept": "no", "DropInPaths": ""}) || !strings.Contains(string(b), "FragmentPath=/") {
-		return errCompanion
-	}
-	if !exactExec(b, "ExecStartPre", companionBinary+" secrets-activation-check "+i.username) {
-		return errCompanion
-	}
-	return nil
 }
 
 // exactExec accepts exactly one structured key line running argv (a
@@ -583,21 +541,6 @@ func (w Writer) startCompanions(ctx context.Context, only string) {
 		start, cancel := context.WithTimeout(ctx, 60*time.Second)
 		err := host.StartCompanion(start, i)
 		cancel()
-		// A companion holding Microsoft connections gets its use socket
-		// back after a reboot or broker restart, so the person's held
-		// connections do not wait for a visit to Settings.
-		if err == nil && host.CompanionHolds(i) {
-			use, cancel := context.WithTimeout(ctx, companionUseBudget)
-			err = host.StartCompanionUse(use, i)
-			cancel()
-		}
-		// A companion holding a static key runs at once, after any use
-		// socket so the service starts with every socket it is owed.
-		if err == nil && host.CompanionHoldsKey(i) {
-			service, cancel := context.WithTimeout(ctx, 60*time.Second)
-			err = host.StartCompanionService(service, i)
-			cancel()
-		}
 		if w.CompanionEvent != nil {
 			w.CompanionEvent(i.username, err == nil)
 		}

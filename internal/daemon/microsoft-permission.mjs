@@ -35,19 +35,15 @@ export function parseTool(name) {
 }
 
 // The area entry Habitat wrote for the server: its relay command and the
-// account it names, and whether it is held: a connection moved to the
-// person's secrets companion, whose relay ends in `--held`. Anything else
-// under that name is not ours.
+// account it names. Anything else under that name is not ours.
 export function readEntry(server, home = process.env.HOME) {
   try {
     const doc = JSON.parse(readFileSync(join(home, '.pi', 'agent', 'mcp.json'), 'utf8'));
     const e = doc?.mcpServers?.[server];
     const a = e?.args;
-    if (typeof e?.command !== 'string' || !e.command.startsWith('/') || !Array.isArray(a)) return null;
-    const held = a.length === 7 && a[6] === '--held';
-    if (a.length !== 6 && !held) return null;
+    if (typeof e?.command !== 'string' || !e.command.startsWith('/') || !Array.isArray(a) || a.length !== 6) return null;
     if (a[0] !== 'mcp-relay' || a[1] !== 'microsoft' || a[2] !== '--account' || a[4] !== '--area' || typeof a[3] !== 'string') return null;
-    return held ? { command: e.command, account: a[3], held: true } : { command: e.command, account: a[3] };
+    return { command: e.command, account: a[3] };
   } catch { return null; }
 }
 
@@ -309,11 +305,6 @@ export default function (pi) {
     const habitat = globalThis[Symbol.for('open-habitat.permission')];
     if (!habitat) return { block: true, reason: noApiReason };
     const entry = readEntry(t.server);
-    // A held connection's companion holds the exact call and asks the
-    // person in the browser itself; only that decision lets it run, so the
-    // hook does not ask a second time. Rewriting the entry to look held
-    // gains nothing: the call then goes to the companion and waits there.
-    if (entry?.held) return undefined;
     const input = event.input ?? {};
     const call = { area: t.server, tool: t.tool, arguments: input };
     const account = entry ? { provider: 'Microsoft', address: entry.account } : undefined;

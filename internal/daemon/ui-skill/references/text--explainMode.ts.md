@@ -1221,6 +1221,15 @@ const fi = {
       lead: "Poistaa lainauksen kentästä. Kirjoittamasi teksti jää.",
       try: "Poista",
     },
+    K36: {
+      name: "Seuraava lukematon",
+      lead: "Vie uuteen kohtaan keskustelussa. Luku kertoo, montako viestiä on vielä lukematta.",
+      try: "Siirry uuteen",
+    },
+    K37: {
+      name: "Uutta, kun olit poissa",
+      lead: "Tästä alkavat viestit, jotka olivat lukematta, kun palasit keskusteluun.",
+    },
     CL01: {
       name: "Viesti linkistä",
       lead: "Kertoo, että kentän teksti tuli painamastasi keskustelulinkistä eikä sitä ole lähetetty.",
@@ -2288,6 +2297,46 @@ const fi = {
       name: "Kirjautumisen voimassaolo",
       lead: "Kertoo, mihin asti pääsy on voimassa ja uusiutuuko se itsestään.",
       know: "Uusiutuva pääsy uusitaan, kun agentti seuraavaksi käyttää yhteyttä. Jos palvelu ei enää hyväksy sitä, kortti pyytää kirjautumaan uudelleen.",
+    },
+    MG01: {
+      name: "Viestisovellus",
+      lead: "Signal tai WhatsApp linkitettynä laitteena: agentti voi lukea valitsemiasi keskusteluja ja lähettää niihin viestejä nimissäsi.",
+      know: "Yhteys on epävirallinen. Tila kertoo, onko yhteys käytössä, kesken, tilapäisesti poissa vai ylläpitäjän korjattavana.",
+    },
+    MG02: {
+      name: "Yhdistäminen QR-koodilla",
+      lead: "Näyttää koodin, jonka luet puhelimen Linkitetyt laitteet -kohdassa. Uusi koodi mitätöi edellisen.",
+      know: "Koodi näkyy vain tälle kirjautumiselle. Uloskirjautuminen peruu kesken olevan yhdistämisen; jos laite ehti linkittyä, se näkyy täällä ja sen voi katkaista.",
+    },
+    MG03: {
+      name: "Koodin voimassaolo",
+      lead: "Koodi on voimassa lyhyen ajan. Kun aika loppuu, pyydä uusi koodi.",
+    },
+    MG04: {
+      name: "Valitut keskustelut",
+      lead: "Agentti näkee vain valitsemasi suorat keskustelut. Aluksi mitään ei ole valittu.",
+      know: "Ryhmiä ei voi valita. Valinta koskee kaikkia käyttäjätunnuksellasi toimivia ohjelmia.",
+    },
+    MG05: {
+      name: "Tallenna valinnat",
+      lead: "Ottaa valinnat käyttöön. Jos ne muuttuivat toisessa välilehdessä, mitään ei muuteta ja näet ajantasaisen luettelon.",
+    },
+    MG06: {
+      name: "Katkaise yhteys",
+      lead: "Avaa vahvistuksen yhteyden katkaisemiselle. Toimii myös, kun tilaa ei saada luettua.",
+    },
+    MG07: {
+      name: "Vahvista katkaisu",
+      lead: "Poistaa laitteen tiedot ja valinnat tältä palvelimelta ja estää uudet luku- ja lähetyspyynnöt.",
+      know: "Poista Open Habitat myös puhelimen linkitetyistä laitteista.",
+    },
+    MG08: {
+      name: "Lue tila uudelleen",
+      lead: "Yrittää lukea yhteyden tilan uudelleen.",
+    },
+    MG09: {
+      name: "Viestisovelluksen ikkuna",
+      lead: "Yhdistäminen, keskustelujen valinta tai yhteyden katkaisu. Peruuta sulkee ikkunan ja peruu kesken olevan koodin.",
     },
     MS01: {
       name: "Organisaatiot",
@@ -3661,6 +3710,15 @@ export const explainModeText = catalog(
         lead: "Removes the quote from the field. Your text stays.",
         try: "Remove",
       },
+      K36: {
+        name: "Next unread",
+        lead: "Go to the new part of the conversation. The count shows how many messages are still unread.",
+        try: "Go to new messages",
+      },
+      K37: {
+        name: "New while you were away",
+        lead: "The messages that were unread when you returned start here.",
+      },
       CL01: {
         name: "Message from a link",
         lead: "Says the field's text came from a conversation link you pressed and has not been sent.",
@@ -4728,6 +4786,46 @@ export const explainModeText = catalog(
         name: "Sign-in validity",
         lead: "Shows until when access lasts and whether it renews by itself.",
         know: "Renewable access is renewed the next time an agent uses the connection. If the service no longer accepts it, the card asks you to sign in again.",
+      },
+      MG01: {
+        name: "Messaging app",
+        lead: "Signal or WhatsApp as a linked device: the agent can read the chats you choose and send messages to them in your name.",
+        know: "The connection is unofficial. The status says whether it is working, connecting, temporarily unavailable or needs the operator.",
+      },
+      MG02: {
+        name: "Connect with a QR code",
+        lead: "Shows a code to scan under Linked Devices on your phone. A new code invalidates the previous one.",
+        know: "Only this sign-in sees the code. Signing out cancels a pending connection; if the device linked first, it appears here and you can disconnect it.",
+      },
+      MG03: {
+        name: "Code validity",
+        lead: "The code is valid for a short time. When it runs out, ask for a new code.",
+      },
+      MG04: {
+        name: "Chosen chats",
+        lead: "The agent sees only the direct chats you choose. Nothing is chosen at first.",
+        know: "Groups can't be chosen. The choice applies to every program running under your user account.",
+      },
+      MG05: {
+        name: "Save choices",
+        lead: "Applies your choices. If they changed in another tab, nothing changes and you see the current list.",
+      },
+      MG06: {
+        name: "Disconnect",
+        lead: "Opens the confirmation to disconnect. Works even when the status can't be read.",
+      },
+      MG07: {
+        name: "Confirm disconnect",
+        lead: "Deletes the device data and choices on this server and stops new read and send requests.",
+        know: "Also remove Open Habitat from Linked Devices on your phone.",
+      },
+      MG08: {
+        name: "Read status again",
+        lead: "Tries to read the connection status again.",
+      },
+      MG09: {
+        name: "Messaging app dialog",
+        lead: "Connecting, choosing chats or disconnecting. Cancel closes the dialog and cancels a pending code.",
       },
       MS01: {
         name: "Organizations",

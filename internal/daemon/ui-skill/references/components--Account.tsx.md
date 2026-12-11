@@ -95,6 +95,7 @@ import { GeneralFeedback } from "./GeneralFeedback";
 import { usePhone } from "./GitStatus";
 import { Icon } from "./Icon";
 import { LetterMark } from "./Integrations";
+import { MessagingSettings } from "./MessagingSettings";
 import { Menu } from "./Overlays";
 import { Button } from "./Primitives";
 import {
@@ -1214,7 +1215,10 @@ export function AccountSettings({
           />
         )}
         {section === "tiedot" && (
-          <IntegrationsSettings csrf={csrf} except={codeHosts} webSearch />
+          <>
+            <IntegrationsSettings csrf={csrf} except={codeHosts} webSearch />
+            {csrf && <MessagingSettings key={csrf} csrf={csrf} />}
+          </>
         )}
         {section === "tilannekatsaus" && <RecapSettingsSection csrf={csrf} />}
         {section === "sanelu" && <SpeechSettings csrf={csrf} />}

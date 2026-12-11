@@ -42,14 +42,20 @@ func legacyApplyUnitPolicies() []policyFile {
 // predecessorOptionalPolicies are unit policies this release added. An
 // authenticated predecessor generation that predates them is still upgraded
 // from: its saved policy list may lack exactly these, and nothing else.
-var predecessorOptionalPolicies = map[string]bool{"/etc/systemd/system/open-habitat-guest@.socket": true, "/etc/systemd/system/open-habitat-secrets@.socket": true, "/etc/systemd/system/open-habitat-secrets@.service": true, "/etc/systemd/system/open-habitat-secrets-use@.socket": true}
+var predecessorOptionalPolicies = map[string]bool{"/etc/systemd/system/open-habitat-guest@.socket": true, "/etc/systemd/system/open-habitat-secrets@.socket": true, "/etc/systemd/system/open-habitat-secrets@.service": true}
+
+// retiredPolicies are unit policies an earlier release shipped and this one
+// does not. A predecessor generation may list them; they are not compared to
+// the host (the file may remain or be deleted, and nothing starts it), so
+// removing a unit never blocks an upgrade from the release that had it.
+var retiredPolicies = map[string]bool{"/etc/systemd/system/open-habitat-secrets-use@.socket": true}
 
 const (
 	unitDir       = "/etc/systemd/system"
 	probeInstance = "0-host-qualification"
 )
 
-var productUnitFragments = []string{"open-habitat-proc.service", "open-habitat-storage.service", "open-habitat-binding@.service", "open-habitat-broker.service", "open-habitat-broker.socket", "open-habitat-revoke.socket", "open-habitat-gateway.service", "open-habitat-daemon@.service", "open-habitat-daemon@.socket", "open-habitat-agent@.socket", "open-habitat-guest@.socket", "open-habitat-secrets@.socket", "open-habitat-secrets@.service", "open-habitat-secrets-use@.socket"}
+var productUnitFragments = []string{"open-habitat-proc.service", "open-habitat-storage.service", "open-habitat-binding@.service", "open-habitat-broker.service", "open-habitat-broker.socket", "open-habitat-revoke.socket", "open-habitat-gateway.service", "open-habitat-daemon@.service", "open-habitat-daemon@.socket", "open-habitat-agent@.socket", "open-habitat-guest@.socket", "open-habitat-secrets@.socket", "open-habitat-secrets@.service"}
 
 func unitSearchPaths(ctx context.Context) ([]string, error) {
 	b, e := nativeCommand(ctx, "/usr/bin/systemd-analyze", "--system", "unit-paths")

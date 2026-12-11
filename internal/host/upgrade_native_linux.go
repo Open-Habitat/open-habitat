@@ -1086,12 +1086,5 @@ func installedCompanionUnits(name string) []string {
 			return nil
 		}
 	}
-	units := []string{"open-habitat-secrets@" + name + ".service", "open-habitat-secrets@" + name + ".socket"}
-	// The Microsoft use socket stops too, so no relay reaches a companion
-	// of the old release; the broker starts it again only for a connection
-	// that has been cut over.
-	if _, err := os.Lstat("/etc/systemd/system/open-habitat-secrets-use@.socket"); err == nil {
-		units = append(units, "open-habitat-secrets-use@"+name+".socket")
-	}
-	return units
+	return []string{"open-habitat-secrets@" + name + ".service", "open-habitat-secrets@" + name + ".socket"}
 }

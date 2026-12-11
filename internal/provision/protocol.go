@@ -357,7 +357,7 @@ func ParseRequest(b []byte) (Request, error) {
 	if r.Operation == "quota_set" && r.LimitBytes == nil {
 		return Request{}, ErrInvalid
 	}
-	if r.Version != 1 || (r.Operation != "ensure" && r.Operation != "authorize" && r.Operation != OpCompanionUse && r.Operation != "lookup" && r.Operation != "list" && r.Operation != "quota_read" && r.Operation != "quota_set" && r.Operation != "quota_list") {
+	if r.Version != 1 || (r.Operation != "ensure" && r.Operation != "authorize" && r.Operation != "lookup" && r.Operation != "list" && r.Operation != "quota_read" && r.Operation != "quota_set" && r.Operation != "quota_list") {
 		return Request{}, ErrInvalid
 	}
 	if r.Operation == "list" || r.Operation == "quota_list" {

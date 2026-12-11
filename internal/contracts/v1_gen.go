@@ -3,7 +3,7 @@ package contracts
 
 import "encoding/json"
 
-const V1SchemaFingerprint = "976b559f6280174ed8e3612837ccd230c3a74c8b49f916eac583da801a65497c"
+const V1SchemaFingerprint = "df91d582ff56f6cde391833df64cb3ebca434faede5faa1c1e88fc662153d0d6"
 
 var V1SchemaFiles = []string{
 	"account-keys.schema.json",
@@ -74,9 +74,6 @@ var V1SchemaFiles = []string{
 	"integration-login.schema.json",
 	"integrations.schema.json",
 	"messaging-settings.schema.json",
-	"microsoft-approvals.schema.json",
-	"microsoft-cli.schema.json",
-	"microsoft-companion.schema.json",
 	"notice.schema.json",
 	"operation.schema.json",
 	"own-machines.schema.json",
@@ -126,7 +123,6 @@ var V1SchemaFiles = []string{
 	"view-address.schema.json",
 	"view.schema.json",
 	"web-search-key.schema.json",
-	"web-search-protected.schema.json",
 	"workspace-change.schema.json",
 	"workspace-deletion.schema.json",
 	"workspace-editor-files.schema.json",
@@ -213,9 +209,6 @@ type IntegrationLoginControl = json.RawMessage
 type IntegrationLogin = json.RawMessage
 type Integrations = json.RawMessage
 type MessagingSettings = json.RawMessage
-type MicrosoftApprovals = json.RawMessage
-type MicrosoftCli = json.RawMessage
-type MicrosoftCompanion = json.RawMessage
 type Notice = json.RawMessage
 type Operation = json.RawMessage
 type OwnMachines = json.RawMessage
@@ -265,7 +258,6 @@ type TurnMark = json.RawMessage
 type ViewAddress = json.RawMessage
 type View = json.RawMessage
 type WebSearchKey = json.RawMessage
-type WebSearchProtected = json.RawMessage
 type WorkspaceChange = json.RawMessage
 type WorkspaceDeletion = json.RawMessage
 type WorkspaceEditorFiles = json.RawMessage

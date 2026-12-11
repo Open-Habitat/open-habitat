@@ -4,7 +4,7 @@ Generated from web/src/text/conversation.tsx; do not edit.
 
 ```tsx
 import type { ReactNode } from "react";
-import { catalog } from "../i18n";
+import { catalog, formatNumber, plural } from "../i18n";
 
 // The conversation's building blocks (components/Conversation.tsx): the
 // timeline, messages, questions, code, diffs, tool rows and receipts.
@@ -20,6 +20,10 @@ const fi = {
     `● Agentti työskentelee${duration ? ` ${duration}` : ""}${count > 0 ? ` (${count})` : ""}`,
   jumpReply: (count: number) => `● Uusi vastaus (${count})`,
   jumpLatest: "Viimeisimpään",
+  sinceAway: (total: number, left: number) =>
+    `Uutta, kun olit poissa · ${left ? `${formatNumber(left)}/${formatNumber(total)} lukematta` : `${formatNumber(total)} viestiä, luettu`}`,
+  jumpSinceAway: (seen: boolean, left: number) =>
+    `${seen ? "Seuraava lukematon" : "Uutta alempana"} · ${formatNumber(left)}`,
   jumpWorkingLabel: (count: number) =>
     `Viimeisimpään, agentti työskentelee${count > 0 ? `, ${count} uutta viestiä` : ""}`,
   jumpReplyLabel: (count: number) => `Viimeisimpään, uusi vastaus (${count})`,
@@ -136,6 +140,10 @@ export const conversationText = catalog(
       `● Agent working${duration ? ` ${duration}` : ""}${count > 0 ? ` (${count})` : ""}`,
     jumpReply: (count) => `● New reply (${count})`,
     jumpLatest: "To the latest",
+    sinceAway: (total: number, left: number) =>
+      `New while you were away · ${left ? `${formatNumber(left)}/${formatNumber(total)} unread` : `${formatNumber(total)} ${plural("en-US", total, { one: "message read", other: "messages read" })}`}`,
+    jumpSinceAway: (seen: boolean, left: number) =>
+      `${seen ? "Next unread" : "New below"} · ${formatNumber(left)}`,
     jumpWorkingLabel: (count) =>
       `To the latest, agent working${count > 0 ? `, ${count} new ${count === 1 ? "message" : "messages"}` : ""}`,
     jumpReplyLabel: (count) => `To the latest, new reply (${count})`,

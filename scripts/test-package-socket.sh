@@ -91,7 +91,7 @@ PY
   refused_for 'packaged template contains noncanonical bytes' "$tmp/$mode/err"
 done
 # Re-signed malicious inventories and continuation lines must also fail.
-for mode in secrets-mode secrets-runtime-wide secrets-group secrets-tcp secrets-unchecked secrets-route secrets-user secrets-home secrets-group-added secrets-use-mode secrets-use-chown secrets-use-tcp secrets-use-unchecked secrets-use-route secrets-use-detached storage-rate-limited binding-rate-limited binding-default-deps binding-cached binding-skipped binding-unordered binding-before-broker broker-simple storage-cached storage-skipped storage-private storage-unguarded extra-file omitted-manifest broker-continuation broker-prestart broker-failure-action proc-visible proc-private proc-exempt proc-members proc-unordered agent-mode agent-route agent-unordered guest-mode guest-group guest-route guest-unordered tmp-shared tmp-public tmp-unaged; do
+for mode in secrets-mode secrets-runtime-wide secrets-group secrets-tcp secrets-unchecked secrets-route secrets-user secrets-home secrets-group-added storage-rate-limited binding-rate-limited binding-default-deps binding-cached binding-skipped binding-unordered binding-before-broker broker-simple storage-cached storage-skipped storage-private storage-unguarded extra-file omitted-manifest broker-continuation broker-prestart broker-failure-action proc-visible proc-private proc-exempt proc-members proc-unordered agent-mode agent-route agent-unordered guest-mode guest-group guest-route guest-unordered tmp-shared tmp-public tmp-unaged; do
   mkdir -p "$tmp/$mode/stage"
   tar --same-permissions -xzf "$archive" -C "$tmp/$mode/stage"
   root=$(find "$tmp/$mode/stage" -mindepth 1 -maxdepth 1 -type d)
@@ -120,12 +120,6 @@ for mode in secrets-mode secrets-runtime-wide secrets-group secrets-tcp secrets-
     secrets-runtime-wide) sed -i 's@^ReadWritePaths=-/run/oh-egress/%i$@ReadWritePaths=/run/oh-egress@' "$root/systemd/open-habitat-secrets@.service" ;;
     secrets-home) sed -i 's/^ProtectHome=yes$/ProtectHome=no/' "$root/systemd/open-habitat-secrets@.service" ;;
     secrets-group-added) printf 'SupplementaryGroups=open-habitat-gateway\n' >> "$root/systemd/open-habitat-secrets@.service" ;;
-    secrets-use-mode) sed -i 's/SocketMode=0660/SocketMode=0666/' "$root/systemd/open-habitat-secrets-use@.socket" ;;
-    secrets-use-chown) sed -i 's/^SocketMode=0660$/SocketMode=0660\nSocketUser=%i-secrets/' "$root/systemd/open-habitat-secrets-use@.socket" ;;
-    secrets-use-tcp) sed -i 's@^ListenStream=.*@ListenStream=127.0.0.1:7001@' "$root/systemd/open-habitat-secrets-use@.socket" ;;
-    secrets-use-unchecked) sed -i '/^ExecStartPre=/d' "$root/systemd/open-habitat-secrets-use@.socket" ;;
-    secrets-use-route) sed -i 's/Service=open-habitat-secrets@%i.service/Service=open-habitat-daemon@%i.service/' "$root/systemd/open-habitat-secrets-use@.socket" ;;
-    secrets-use-detached) sed -i '/^PartOf=/d' "$root/systemd/open-habitat-secrets-use@.socket" ;;
     guest-mode) sed -i 's/SocketMode=0660/SocketMode=0666/' "$root/systemd/open-habitat-guest@.socket" ;;
     guest-group) sed -i 's/SocketGroup=open-habitat-gateway/SocketGroup=users/' "$root/systemd/open-habitat-guest@.socket" ;;
     guest-route) sed -i 's/Service=open-habitat-daemon@%i.service/Service=other@%i.service/' "$root/systemd/open-habitat-guest@.socket" ;;

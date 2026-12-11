@@ -10,30 +10,12 @@ import (
 
 func registerSecretsStatus(mux *http.ServeMux, a *Auth) {
 	mux.HandleFunc(secrets.StatusPath, a.secretsStatus(secrets.ReadControlStatus))
-	mux.HandleFunc(microsoftApprovalsPath, a.microsoftApprovals(secrets.ReadMicrosoftPending))
-	mux.HandleFunc(microsoftDecidePath, a.microsoftDecide(secrets.DecideMicrosoft))
 	call := secrets.CallMessagingControl
 	if a.messagingFixture != nil {
 		call = a.messagingFixture
 	}
 	mux.HandleFunc(messagingPrefix, a.messagingSettings(call))
-	microsoft := secrets.CallMicrosoftControl
-	if a.microsoftFixture != nil {
-		microsoft = a.microsoftFixture
-	}
-	mux.HandleFunc(microsoftCompanionPrefix, a.microsoftCompanion(microsoft))
-	mux.HandleFunc(webSearchProtectedPrefix, a.webSearchProtected())
-	cli := newMicrosoftCLI(a, microsoft, nil)
-	registerMicrosoftCLI(mux, cli)
 	a.endMessaging = func(s session) {
-		// A CLI operation the session confirmed ends with it, and so does
-		// the sign-in of a move it began.
-		cli.endSession(s.id)
-		// A Microsoft sign-in the session began ends with it too, first and
-		// on its own deadline, so a slow messaging reply cannot hold it off.
-		mctx, mcancel := context.WithTimeout(context.Background(), 5*time.Second)
-		_, _ = microsoft(mctx, s.identity.Username, s.identity.UID, secrets.MicrosoftCall{Operation: "session-end", Session: microsoftCompanionSession(s)})
-		mcancel()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_, _ = call(ctx, s.identity.Username, s.identity.UID, secrets.MessagingCall{Operation: "session-end", Session: messagingSession(s)})

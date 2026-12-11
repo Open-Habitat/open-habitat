@@ -518,7 +518,7 @@ func TestMessagingHostRestoresWithoutGrants(t *testing.T) {
 
 func TestMessagingControlRoutes(t *testing.T) {
 	h, _, ctls := newTestHost(t, Signal)
-	srv := Handler(Config{Person: "alice", State: "/nonexistent-state"}, nil, h)
+	srv := Handler(Config{Person: "alice", State: "/nonexistent-state"}, h)
 	call := func(path, body string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		srv.ServeHTTP(w, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))

@@ -136,7 +136,11 @@ export function useRailKeyboard(rows: AgentNavModel[], yours: AgentNavModel[]) {
       if (field) field.focus({ preventScroll: true });
       else if (document.activeElement instanceof HTMLElement)
         document.activeElement.blur();
-      void navigate(next.href);
+      // A transition would keep the previous conversation's composer on
+      // screen after the address moved: what the person types and sends next
+      // would land in that conversation. Commit the destination before the
+      // next key or click can arrive.
+      void navigate(next.href, { flushSync: true });
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);

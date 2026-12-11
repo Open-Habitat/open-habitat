@@ -153,13 +153,13 @@ func listenerUnits(name string) []string {
 
 // StopListeners widens the broker's systemd authority by exactly the stop
 // of one committed person's daemon service and three sockets, and of their
-// secrets companion's service and its control and use sockets. It takes the
+// secrets companion's service and its control socket. It takes the
 // name only from the committed binding and does not verify the account
 // first: ending a revoked person's daemon must not depend on their home
 // or NSS entry being intact. A stop that ran into the service's stop
 // timeout can leave a unit failed; resetting that lets a later restore and
 // the broker's startup see an ordinary inactive binding. The person counts
-// as stopped only when all four units, and the companion's three, are
+// as stopped only when all four units, and the companion's two, are
 // inactive.
 func (e *LinuxHostExecutor) StopListeners(ctx context.Context, i ExecutorIdentity) error {
 	if os.Geteuid() != 0 || ctx == nil || ctx.Err() != nil || !username(i.username) || i.uid < 1000 || i.uid > 60000 {
@@ -172,16 +172,10 @@ func (e *LinuxHostExecutor) StopListeners(ctx context.Context, i ExecutorIdentit
 	// of its own: an installation without the companion templates cannot
 	// load those instances, and a refused name must not keep the daemon's
 	// stop from running. A unit that cannot load reads as inactive.
-	// The Microsoft use socket goes first and in its own call, so a relay
-	// cannot start the companion again while it stops, and an installation
-	// without its template still stops the rest.
-	use := companionUseUnit(i.username)
-	_, _ = e.command(ctx, systemctl, "stop", use)
-	_, _ = e.command(ctx, systemctl, "reset-failed", use)
 	companion := companionUnits(i.username)
 	_, _ = e.command(ctx, systemctl, append([]string{"stop"}, companion...)...)
 	_, _ = e.command(ctx, systemctl, append([]string{"reset-failed"}, companion...)...)
-	for _, unit := range append(append(units, companion...), use) {
+	for _, unit := range append(units, companion...) {
 		b, err := e.command(ctx, systemctl, "show", unit, "--property=ActiveState", "--no-pager")
 		if err != nil || string(b) != "ActiveState=inactive\n" {
 			return ErrInvalid

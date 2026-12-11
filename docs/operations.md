@@ -2162,25 +2162,16 @@ inspectors must accept and verify the additional executable and map its
 installed manifest path `open-habitat-mcp-relay` to the archive path
 `bin/open-habitat-mcp-relay`, just as they do for the main executable.
 
-The release also carries `bin/iron-proxy`, the pinned and patched egress proxy
-that a person's secrets companion runs to serve a protected API key, with its
+The release also carries `bin/iron-proxy`, the pinned, unpatched upstream
+iron-proxy that Habitat's API-key route will run (ADR 0044), with its
 licence, notice and third-party notices under `licenses/iron-proxy/`. `host
 apply` and `host upgrade` stage it into the generation beside the product
-executable and authenticate it like the relay; the companion runs only
+executable and authenticate it like the relay; it is run only from
 `/opt/open-habitat/current/iron-proxy`, root-owned and not writable by anyone
-else, and never a copy from elsewhere. Nothing else is needed: no unit,
-account or configuration names it. A manually maintained installation keeps it
-with the other two files, root-owned and mode 0755, and package inspectors
-map its manifest path `iron-proxy` to `bin/iron-proxy`.
-
-A person who turns on the experimental switch "Web search key in protected
-storage" can store their Brave Search key in their companion from Settings or
-with `open-habitat agent web-search-protected`; the companion then runs
-iron-proxy for them, and their home key file keeps only a placeholder. This
-needs no operator step either: the gateway reaches the existing control
-socket, and the broker's start pass already starts the companion of a person
-whose companion holds a key. In this release agents' web search does not use
-the protected key yet.
+else, never from a copy elsewhere. Nothing needs it yet: no unit, account or
+configuration names it. A manually maintained installation keeps it with the
+other two files, root-owned and mode 0755, and package inspectors map its
+manifest path `iron-proxy` to `bin/iron-proxy`.
 
 Connecting offers no choice of folders and copies no files: agents reach
 Microsoft 365 files by search and fetch only what they need, as above. A new
@@ -2433,7 +2424,7 @@ per-user runtime directory. Person names ending in `-secrets` need an
 operator-approved alternative. Names longer than 24 bytes have no companion;
 ordinary login remains available.
 
-For the ADR 0042 provisioning upgrade, use `host plan`, `host upgrade` and
+For the use-directory provisioning upgrade, use `host plan`, `host upgrade` and
 `host check`. A declarative installation must stop the old companion service
 and socket instances before switching, install the current companion templates
 and broker unit, install and apply `tmpfiles.d/open-habitat.conf` before broker
@@ -2446,56 +2437,29 @@ only the UID from the committed binding for the service's `EnvironmentFile=`.
 No extra groups, ACL grants, control socket changes, ingress, certificate
 trust or credential cutover are part of this upgrade.
 
-The release also ships the companion's Microsoft use socket template,
-`open-habitat-secrets-use@.socket`: `/run/oh-egress/<name>/microsoft.sock`,
-`root:<name>` 0660 (no `SocketUser`/`SocketGroup`: the directory belongs to
-the companion, so systemd's chown there could follow a link it planted;
-the setgid directory supplies the group), behind the same root `ExecStartPre`, passed
-only to `open-habitat-secrets@<name>.service` and stopped with the control
-socket (`PartOf`, `RemoveOnStop`). `host apply` and `host upgrade` install it;
-a deployment that installs its units itself installs it beside the two
-companion templates, unchanged and without a drop-in (the broker refuses a
-companion whose installed use socket differs), and reloads systemd. Do not
-enable or start it: the broker starts it when a person moves a Microsoft
-connection into the companion (Settings, behind the experimental switch
-"Microsoft connection in protected storage"), after a fresh sign-in there:
-the broker stops that person's companion service if it runs and starts the
-use socket behind its activation check, and at every broker start it starts
-again the use socket of each companion that holds a Microsoft connection
-(a connection directory of the companion's under
-`/var/lib/oh-secrets/<name>/microsoft/`). The broker logs the start as
-`broker_companion_start`; a refused one as `broker_guard` with reason
-`companion_use_unavailable`. Without the template the move is refused and
-the connection stays where it was. A moved connection's Pi entries run
-`open-habitat mcp-relay microsoft ... --held`, which reaches only that
-socket; its legacy grant, caches, rclone configuration and pending copies
-are deleted from the person's home, and its synced folders stay there as
-ordinary files that no longer update and are not isolated. Connections not
-moved keep working in the person's own account and Settings labels them
-not isolated. The earlier grant may stay valid at Microsoft until the person
-revokes it. The native server rotates its tokens itself, so the companion
-records each native process in a synced `.rotation-unsynced` file in the
-connection's directory and removes it once the process exits cleanly and its
-files are synced. A connection whose marker is from an earlier boot (the host
-went down while it was in use), whose native process crashed or had to be
-killed, or whose companion died without stopping is not used again (a
-`systemctl stop` of the companion is an ordinary stop): Settings shows it as
-needing a fresh sign-in, which only the person can do. Do not delete the
-marker to bring a connection back; the token on disk may already be
-superseded. A moved connection's file fetches (`download-bytes-to-file`) are
-written by the person's own relay, at most 32 MiB each; the companion never
-receives the path. The only entries the broker accepts in the use directory are that
-socket as systemd binds it and the companion's own `messaging.sock`
-(below); anything else blocks retirement. To try the unit by hand on a test installation, stop the
-person's companion service first (a running service does not receive a
-socket started after it), then `systemctl start
-open-habitat-secrets-use@<name>.socket`; the companion then serves it but
-holds no connection, so no call is made through it. Verify that the gateway can
-read status after boot without a Settings visit and that the mapped user
-cannot write in the use directory or read the pin or companion state.
-Withdrawal/removal stops the companion units before retiring the use paths;
-the companion's own `messaging.sock` is removed with the directory, while any
-other entry or a foreign path blocks retirement, not ordinary login.
+An earlier unreleased build shipped a Microsoft use socket template
+(`open-habitat-secrets-use@.socket`) and a protected Microsoft and web search
+key storage that this release removes. Upgrading needs no step: nothing starts
+or checks them, the upgrade accepts the retired template in a predecessor
+generation, and `host check` does not look for it. An operator who ran that
+build may delete `/etc/systemd/system/open-habitat-secrets-use@.socket` once no
+`open-habitat-secrets-use@*.socket` instance is active (stopping a person's
+companion control socket stops theirs), and,
+for each person who tried it, the directories `microsoft` and `egress` in
+`/var/lib/oh-secrets/<name>/` once the companion is stopped. A Microsoft
+connection moved there is gone: connect it again in Settings. The experimental
+switches "Microsoft connection in protected storage" and "Web search key in
+protected storage" no longer exist; a saved value for them is ignored. Leftover
+`microsoft.sock`, `proxy.sock` or `egress.json` in a person's use directory are
+tolerated and removed with it. A web search key that was stored there is not
+read back; save it again in Settings.
+
+Verify that the gateway can read status after boot without a Settings visit
+and that the mapped user cannot write in the use directory or read the pin or
+companion state. Withdrawal/removal stops the companion units before retiring
+the use paths; the companion's own `messaging.sock` is removed with the
+directory, while any other entry or a foreign path blocks retirement, not
+ordinary login.
 
 While it runs, the companion creates the person's messaging use socket
 `/run/oh-egress/<name>/messaging.sock` (`<name>-secrets:<name>` 0660, ADR
@@ -2518,24 +2482,6 @@ trusted Settings client can POST `/api/v1/account/secrets/status` with the
 ordinary Settings session, app Origin and CSRF header, and no query or body.
 `ready` means the companion is up, not that any provider connection is isolated.
 There is no site status route or credential operation in this release.
-The approval of a Microsoft call held in the companion uses the same origin
-and socket, with no installation step: POST
-`/api/v1/account/microsoft/approvals` (no body) and
-`/api/v1/account/microsoft/approvals/decide` take the person's ordinary
-session, app Origin and CSRF header, and the conversation's permission
-question uses them. Nothing is held until a connection is moved into the
-companion.
-POST `/api/v1/account/microsoft/companion/<status|signin|cancel|disconnect>`
-takes the same session checks and signs a Microsoft connection in to the
-companion with Microsoft's device code, shows what it holds, or removes it.
-The companion reads the applications and pinned tools from
-`/opt/open-habitat/integrations.json` (root's, 0644, as `host apply` writes
-it) and runs the installed native tools under its own account, so it needs
-outbound HTTPS to `login.microsoftonline.com` and `graph.microsoft.com`,
-which its unit already allows. No installation step is added. A connection
-signed in there is not yet used by the person's agents: their existing
-connection keeps running in their own account, not isolated, until the
-cutover reaches them.
 
 A trusted client that already holds its own Settings session can feed the JSON
 object `{"session":"<session cookie value>","csrf":"<session CSRF value>"}` directly

@@ -155,9 +155,6 @@ type listView struct {
 	Gitea         *giteaList     `json:"gitea,omitempty"`
 	GitLab        *gitlabList    `json:"gitlab,omitempty"`
 	Skill         SkillState     `json:"skill"`
-	// MicrosoftHeld are the Microsoft connections whose entries reach the
-	// person's secrets companion (microsoft_held_linux.go).
-	MicrosoftHeld []string `json:"microsoft_held,omitempty"`
 }
 
 // list reads the catalog and asks every tool for its accounts' state now. A
@@ -236,10 +233,6 @@ func (c *Catalog) list(w http.ResponseWriter, r *http.Request) {
 	wg.Wait()
 	// A partial inventory cannot tell a current skill from a stale one, and
 	// reconcile does not rewrite it then either.
-	if he, ok := c.entry(Microsoft).(HoldEntry); ok {
-		// Unreadable entries leave the list empty; the accounts above say so.
-		view.MicrosoftHeld, _ = he.HeldAccounts(c.env)
-	}
 	view.Skill = SkillFailed
 	if len(unread) == 0 {
 		view.Skill = skillState(c.env.Home, skillAccounts(c.env, accounts))
@@ -274,15 +267,12 @@ type changeView struct {
 	Account       *Account `json:"account,omitempty"`
 	// Accounts and Failed answer an Apple write: the services it
 	// connected or renewed, and why the others were not.
-	Accounts []Account      `json:"accounts,omitempty"`
-	Failed   []appleFailure `json:"failed,omitempty"`
-	Removed  *removed       `json:"removed,omitempty"`
-	// Held marks a removal that cut the connection over to the person's
-	// secrets companion: its entries now reach the companion (hold).
-	Held               bool       `json:"held,omitempty"`
-	KeptDirectories    []string   `json:"kept_directories,omitempty"`
-	TrashedDirectories []string   `json:"trashed_directories,omitempty"`
-	Skill              SkillState `json:"skill"`
+	Accounts           []Account      `json:"accounts,omitempty"`
+	Failed             []appleFailure `json:"failed,omitempty"`
+	Removed            *removed       `json:"removed,omitempty"`
+	KeptDirectories    []string       `json:"kept_directories,omitempty"`
+	TrashedDirectories []string       `json:"trashed_directories,omitempty"`
+	Skill              SkillState     `json:"skill"`
 }
 
 type removed struct {
@@ -302,10 +292,6 @@ func (c *Catalog) accountsRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e := c.entry(in.Provider)
-	if e != nil && e.Provider() == Microsoft && (in.Action == "hold" || in.Action == "unhold") {
-		c.heldRequest(w, r, e, in)
-		return
-	}
 	tenant, tenantOK := requestTenant(e, in.TenantID)
 	if e == nil || in.Services != nil || in.MailAddress != "" || !tenantOK || tenant != "" && !(r.Method == http.MethodDelete && in.Action == "remove") {
 		fail(w, 400, "invalid_request")

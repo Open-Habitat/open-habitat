@@ -1,7 +1,8 @@
 # ADR 0044: Keep API keys behind one iron-proxy, agents hold proxy tokens
 
 **Status:** Accepted. **Date:** 2026-12-11. **Decider:** Jari.
-Supersedes [ADR 0042](adr-0042-secret-egress-first-slice.md). Narrows
+Supersedes ADR 0042 (`docs/decisions/adr-0042-secret-egress-first-slice.md`,
+removed with its code; `scripts/from-history.sh` prints it). Narrows
 [ADR 0040](adr-0040-secrets-companion.md): the per-person companion no longer
 holds API keys.
 

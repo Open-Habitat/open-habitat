@@ -213,17 +213,6 @@ func main() {
 			log.Fatal(err)
 		}
 	}
-	// A stand-in secrets companion behind the Microsoft companion routes,
-	// and Alice's Microsoft connection named in an organisation, which it
-	// can take over (microsoft_companion.go).
-	var msCompanion *fakeMicrosoftCompanion
-	if os.Getenv("BROWSER_HOST_MICROSOFT_COMPANION") == "1" {
-		msCompanion = newFakeMicrosoftCompanion()
-	}
-	var egressCompanion *fakeEgressCompanion
-	if os.Getenv("BROWSER_HOST_EGRESS_COMPANION") == "1" {
-		egressCompanion = &fakeEgressCompanion{}
-	}
 	giteaServer := startGiteaFixture(tmp)
 	if giteaServer != nil {
 		defer giteaServer.Close()
@@ -436,11 +425,6 @@ esac
 		if e := os.MkdirAll(filepath.Join(home, "src"), 0700); e != nil {
 			log.Fatal(e)
 		}
-		if msCompanion != nil && m.Username == "alice" {
-			if e := seedNamedMicrosoft(home); e != nil {
-				log.Fatal(e)
-			}
-		}
 		bin := filepath.Join(home, ".local", "bin")
 		if e := os.MkdirAll(bin, 0700); e != nil {
 			log.Fatal(e)
@@ -597,14 +581,6 @@ esac
 			}
 		}
 		catalogOptions := []integrations.Option{integrations.WithGitHubCodeHost(githubHost)}
-		if msCompanion != nil {
-			catalogOptions = append(catalogOptions, integrations.WithHeldProbe(func(_ context.Context, name, _ string) error {
-				if msCompanion.holds(name) {
-					return nil
-				}
-				return errors.New("the companion does not hold the connection")
-			}))
-		}
 		catalog, forges := fixtureIntegrations(home, repoRoot, self, giteaServer, gitlabServer, catalogOptions...)
 		handler := daemon.SnapshotHandlerWithNativeRootAndForges(cfg, func(r *http.Request) bool { return r.Context().Value("peer") == uid }, discover, home, forges)
 		cloneJobs := daemon.NewCloneJobsWithFixturePrograms(context.Background(), cfg, trusted, home, ghProgram, gitProgram).WithForges(forges).WithLocalGitHub(githubHost)
@@ -926,7 +902,7 @@ esac
 			cfg.SignIn, cfg.ClientID, cfg.ClientSecret, cfg.CallbackURL = gateway.SignInLocal, "", "", ""
 			provider, random = nil, localRandom
 		}
-		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{MessagingFixture: messaging, MicrosoftFixture: msCompanionCaller(msCompanion), EgressFixture: egressCaller(egressCompanion), Version: version, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
+		auth, err := gateway.NewAuth(cfg, gateway.AuthOptions{MessagingFixture: messaging, Version: version, Commit: strings.Repeat(strconv.Itoa(int(release.Load())%10), 40), Provider: provider, Random: random, Sink: sink{&scenario, planTargets, seedTargets, piStateFile, &seedFail}, Broker: gatewayBroker, AdminFile: adminPath, LocalFile: filepath.Join(tmp, "local-identities.json"), SiteKeyFile: filepath.Join(tmp, "site-ai-key.json"), SessionFile: filepath.Join(tmp, "sessions.json"), Now: now, SnapshotDial: func(ctx context.Context, p string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", paths[p])
 		}, SnapshotPeerUID: func(c *net.UnixConn) int { return peers[c.RemoteAddr().String()] }})
 		if err != nil {
@@ -1003,20 +979,6 @@ esac
 				}
 				w.Header().Set("Content-Type", "application/json")
 				fmt.Fprintf(w, `{"view_id":%q}`, id)
-				return
-			case "/fixture/web-search-protected":
-				if egressCompanion == nil {
-					http.NotFound(w, r)
-					return
-				}
-				egressCompanion.fixture(w, r)
-				return
-			case "/fixture/microsoft-companion":
-				if msCompanion == nil {
-					http.NotFound(w, r)
-					return
-				}
-				msCompanion.fixture(w, r)
 				return
 			case "/fixture/messaging-scan":
 				if messaging == nil {

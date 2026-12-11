@@ -71,10 +71,10 @@ func TestUsePlaneLifecycleAsRoot(t *testing.T) {
 	if err = reconcileCompanionUse(base, i, false); err != nil {
 		t.Fatal("existing reconciliation", err)
 	}
-	// systemd binds the Microsoft use socket as root and hands it to the
-	// companion in the person's group; reconciliation accepts it, and
-	// retirement after both units stopped removes what RemoveOnStop missed.
-	useSock := companionMicrosoftSocketFor(i.username)
+	// An earlier release's Microsoft use socket, bound by systemd as root in
+	// the person's group, may be left behind: reconciliation tolerates it,
+	// and retirement after both units stopped removes it.
+	useSock := filepath.Join(companionUseBase, i.username, "microsoft.sock")
 	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: useSock, Net: "unix"})
 	if err != nil {
 		t.Fatal(err)
@@ -87,17 +87,17 @@ func TestUsePlaneLifecycleAsRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err = reconcileCompanionUse(base, i, false); err != nil {
-		t.Fatal("reconciliation refused the bound use socket", err)
+		t.Fatal("reconciliation refused a leftover use socket", err)
 	}
 	if err = reconcileCompanionUse(base, i, true); err != nil {
-		t.Fatal("activation refused the bound use socket", err)
+		t.Fatal("activation refused a leftover use socket", err)
 	}
 	// Anything but that socket is an unknown route: refused, and neither
 	// adopted nor removed by retirement.
 	for name, change := range map[string]func() error{
-		"world-writable":  func() error { return os.Chmod(useSock, 0666) },
-		"companion-owned": func() error { return os.Chown(useSock, int(i.companionUID), int(i.uid)) },
-		"gateway group":   func() error { return os.Chown(useSock, 0, int(i.uid)+1) },
+		"world-writable": func() error { return os.Chmod(useSock, 0666) },
+		"person-owned":   func() error { return os.Chown(useSock, int(i.uid), int(i.uid)) },
+		"gateway group":  func() error { return os.Chown(useSock, 0, int(i.uid)+1) },
 	} {
 		if err := change(); err != nil {
 			t.Fatal(err)
@@ -138,22 +138,32 @@ func TestUsePlaneLifecycleAsRoot(t *testing.T) {
 	if err = reconcileCompanionUse(base, i, true); err != nil {
 		t.Fatal("reactivation after retirement", err)
 	}
-	for _, plant := range []func() error{
-		func() error { return os.WriteFile(useSock, nil, 0660) },
-		func() error { return os.Symlink("/etc/shadow", useSock) },
-	} {
-		if err := plant(); err != nil {
-			t.Fatal(err)
-		}
-		if reconcileCompanionUse(base, i, false) == nil || retireUseAt(base, i) == nil {
-			t.Fatal("accepted a non-socket named like the use socket")
-		}
-		if _, err := os.Lstat(useSock); err != nil {
-			t.Fatal("removed a foreign entry", err)
-		}
-		if err := os.Remove(useSock); err != nil {
-			t.Fatal(err)
-		}
+	// A leftover may be a plain file (an earlier build's route description
+	// shares the tolerance), which retirement removes; a link is never
+	// followed, accepted or removed.
+	if err = os.WriteFile(useSock, nil, 0660); err != nil {
+		t.Fatal(err)
+	}
+	if reconcileCompanionUse(base, i, false) != nil || retireUseAt(base, i) != nil {
+		t.Fatal("refused a leftover plain file")
+	}
+	if _, err := os.Lstat(useSock); !os.IsNotExist(err) {
+		t.Fatal("retirement left a leftover plain file", err)
+	}
+	if err = reconcileCompanionUse(base, i, true); err != nil {
+		t.Fatal("reactivation after retirement", err)
+	}
+	if err := os.Symlink("/etc/shadow", useSock); err != nil {
+		t.Fatal(err)
+	}
+	if reconcileCompanionUse(base, i, false) == nil || retireUseAt(base, i) == nil {
+		t.Fatal("accepted a link named like the use socket")
+	}
+	if _, err := os.Lstat(useSock); err != nil {
+		t.Fatal("removed a foreign entry", err)
+	}
+	if err := os.Remove(useSock); err != nil {
+		t.Fatal(err)
 	}
 	foreign := i
 	foreign.uid++
@@ -173,7 +183,7 @@ func TestUsePlaneLifecycleAsRoot(t *testing.T) {
 	}
 	// The companion's own use sockets may outlive it; the same name owned by
 	// anyone else is still an unknown route.
-	for _, name := range []string{messagingUseName, proxyUseName} {
+	for _, name := range []string{messagingUseName} {
 		sock := filepath.Join(dir, name)
 		for _, owner := range []struct {
 			uid, gid int
@@ -204,14 +214,14 @@ func TestUsePlaneLifecycleAsRoot(t *testing.T) {
 			}
 		}
 	}
-	// The companion's published route description: only its own regular
-	// file, readable by the person's group at most.
-	published := filepath.Join(dir, egressUseName)
+	// A leftover route description: a regular file of the companion's in
+	// the person's group, with no permission beyond 0770.
+	published := filepath.Join(dir, "egress.json")
 	for _, c := range []struct {
 		uid  int
 		mode os.FileMode
 		ok   bool
-	}{{int(i.uid), 0640, false}, {int(i.companionUID), 0660, false}, {int(i.companionUID), 0640, true}} {
+	}{{int(i.uid), 0640, false}, {int(i.companionUID), 0777, false}, {int(i.companionUID), 0640, true}} {
 		if err := os.WriteFile(published, []byte("{}"), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -237,7 +247,7 @@ func TestUsePlaneLifecycleAsRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	if reconcileCompanionUse(base, i, false) == nil {
-		t.Fatal("accepted a fifth entry")
+		t.Fatal("accepted an unknown entry")
 	}
 	if err := os.Remove(published + ".x"); err != nil {
 		t.Fatal(err)

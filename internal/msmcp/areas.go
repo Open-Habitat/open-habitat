@@ -105,28 +105,6 @@ var Guarded = []string{
 	"send-chat-message", "send-channel-message", "reply-to-channel-message",
 }
 
-// HostPathTools read or write a path on the host the native server runs
-// on. A holder outside the person's UID (ADR 0042) never runs them: there
-// such a path is the holder's own state, and a file the person means
-// travels as bounded bytes instead (TransferTool).
-var HostPathTools = []string{"download-bytes-to-file", "upload-attachment-from-file"}
-
-// TransferTool is the host-path tool a holder still offers, as a byte
-// transfer through the person side: the held relay keeps the outputPath to
-// itself and sends the call without it, the holder runs the native
-// download-bytes in its place, and the relay, as the person, writes the
-// returned bytes to the path. The holder never sees the path, and the
-// person's file is written with the person's own authority, as the native
-// server running in the person's account would have written it.
-// upload-attachment-from-file has no such form: no area offers it (the
-// native server enables it only with upload directories, which the daemon
-// never sets), and uploads go through upload sessions and base64 tools.
-const TransferTool = "download-bytes-to-file"
-
-// MaxTransfer bounds the bytes one transfer writes. The native server
-// returns them base64 in one message, which the slot bounds at 64 MiB.
-const MaxTransfer = 32 << 20
-
 // AreaTools is the set of an area's tool names, nil for an unknown area.
 func AreaTools(name string) map[string]bool {
 	for _, a := range Areas {
@@ -149,23 +127,5 @@ func AreaNames() []string {
 	for i, a := range Areas {
 		out[i] = a.Name
 	}
-	return out
-}
-
-// HolderTools are the native tools a holder enables, sorted: every area's
-// tools less the sign-in and host-path ones. The daemon's tests pin them to
-// the list the person's own daemon enables.
-func HolderTools() []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, a := range Areas {
-		for _, t := range a.Tools {
-			if !seen[t] && !slices.Contains(SignIn, t) && !slices.Contains(HostPathTools, t) {
-				seen[t] = true
-				out = append(out, t)
-			}
-		}
-	}
-	slices.Sort(out)
 	return out
 }

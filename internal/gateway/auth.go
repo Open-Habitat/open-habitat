@@ -248,8 +248,6 @@ type AuthOptions struct {
 	SnapshotDial     func(context.Context, string) (net.Conn, error) // test seam; production uses one Unix dial
 	SnapshotPeerUID  func(*net.UnixConn) int                         // test seam; production reads SO_PEERCRED
 	MessagingFixture messagingCaller                                 // synthetic host only; production uses the control socket
-	MicrosoftFixture microsoftCompanionCaller                        // synthetic host only; production uses the control socket
-	EgressFixture    egressCaller                                    // synthetic host only; production uses the control socket
 }
 type pending struct {
 	verifier, browser, returnTo, attempt, accessEmail string
@@ -287,16 +285,10 @@ type session struct {
 }
 type Auth struct {
 	// endMessaging tells the person's companion that a session ended, so its
-	// link attempt, staged keys and Microsoft sign-in go now, not at expiry
+	// link attempt and staged keys go now, not at expiry
 	// (publishSessions).
 	endMessaging     func(session)
 	messagingFixture messagingCaller
-	microsoftFixture microsoftCompanionCaller
-	egressFixture    egressCaller
-	// protectedLocks holds one *sync.Mutex per person for protected search.
-	protectedLocks sync.Map
-	// sentinelSeam replaces the daemon's sentinel step in unit tests.
-	sentinelSeam     func(context.Context, Identity, bool) error
 	githubExpiryFile string
 	githubExpiryMu   sync.Mutex
 	version          string
@@ -442,7 +434,7 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Auth{messagingFixture: opts.MessagingFixture, microsoftFixture: opts.MicrosoftFixture, egressFixture: opts.EgressFixture, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[string]admission{}, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access}
+	a := &Auth{messagingFixture: opts.MessagingFixture, githubExpiryFile: opts.GitHubExpiryFile, version: opts.Version, commit: opts.Commit, sessionFile: opts.SessionFile, cfg: cfg, provider: opts.Provider, sink: opts.Sink, broker: opts.Broker, now: opts.Now, random: opts.Random, log: opts.Log, pending: map[string]pending{}, sessions: map[string]session{}, links: map[string]*linkGrant{}, admission: map[string]admission{}, snapshotDial: opts.SnapshotDial, snapshotPeerUID: opts.SnapshotPeerUID, access: access}
 	if err := a.loadAdministration(opts.AdminFile); err != nil {
 		return nil, err
 	}

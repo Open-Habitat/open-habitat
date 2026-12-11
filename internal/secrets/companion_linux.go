@@ -126,62 +126,34 @@ func Resolve(person string) (Config, error) {
 	return Config{Person: person, UID: uid, GatewayUID: gwUID, GatewayGID: gwGID, Socket: SocketPath(person), State: StatePath(person)}, nil
 }
 
-// Activated takes the systemd-passed sockets: the control socket, and the
-// Microsoft use socket when its unit passes one (none ships yet). The
-// companion cannot traverse the person's runtime directory (it has no ACL
-// there, by design), so the control socket's owner, group, mode and
-// directories are checked by the socket's root activation check
-// (secrets-activation-check) before systemd binds it; here each descriptor
-// must be the named one, bound at exactly its path. The use socket lies in
-// the companion's own use directory, so its metadata is checked here too.
-func Activated(c Config) (*net.UnixListener, *net.UnixListener, error) {
+// Activated takes the systemd-passed control socket. The companion cannot
+// traverse the person's runtime directory (it has no ACL there, by design),
+// so the control socket's owner, group, mode and directories are checked by
+// the socket's root activation check (secrets-activation-check) before
+// systemd binds it; here the descriptor must be the named one, bound at
+// exactly its path.
+func Activated(c Config) (*net.UnixListener, error) {
 	defer func() {
 		for _, k := range []string{"LISTEN_PID", "LISTEN_FDS", "LISTEN_FDNAMES"} {
 			os.Unsetenv(k)
 		}
 	}()
-	names := strings.Split(os.Getenv("LISTEN_FDNAMES"), ":")
-	if os.Getenv("LISTEN_PID") != strconv.Itoa(os.Getpid()) || os.Getenv("LISTEN_FDS") != strconv.Itoa(len(names)) {
-		return nil, nil, ErrRefused
+	if os.Getenv("LISTEN_PID") != strconv.Itoa(os.Getpid()) || os.Getenv("LISTEN_FDS") != "1" || os.Getenv("LISTEN_FDNAMES") != FDName {
+		return nil, ErrRefused
 	}
-	switch strings.Join(names, ":") {
-	case FDName, FDName + ":" + MicrosoftFDName, MicrosoftFDName + ":" + FDName:
-	default:
-		return nil, nil, ErrRefused
+	unix.CloseOnExec(3)
+	f := os.NewFile(3, FDName)
+	ln, err := net.FileListener(f)
+	f.Close()
+	if err != nil {
+		return nil, ErrRefused
 	}
-	var control, use *net.UnixListener
-	fail := func() (*net.UnixListener, *net.UnixListener, error) {
-		for _, l := range []*net.UnixListener{control, use} {
-			if l != nil {
-				l.Close()
-			}
-		}
-		return nil, nil, ErrRefused
+	ul, ok := ln.(*net.UnixListener)
+	if !ok || ValidateListener(c, ul) != nil {
+		ln.Close()
+		return nil, ErrRefused
 	}
-	for i, name := range names {
-		fd := 3 + i
-		unix.CloseOnExec(fd)
-		f := os.NewFile(uintptr(fd), name)
-		ln, err := net.FileListener(f)
-		f.Close()
-		if err != nil {
-			return fail()
-		}
-		ul, ok := ln.(*net.UnixListener)
-		if !ok {
-			ln.Close()
-			return fail()
-		}
-		if name == FDName {
-			control = ul
-		} else {
-			use = ul
-		}
-	}
-	if ValidateListener(c, control) != nil || use != nil && ValidateUseListener(c, use) != nil {
-		return fail()
-	}
-	return control, use, nil
+	return ul, nil
 }
 
 // ValidateListener checks that the descriptor is a listening Unix stream
@@ -304,21 +276,23 @@ type Status struct {
 	Connections []string `json:"connections"`
 }
 
-// Handler is the control route table. It is default-deny: the status read,
-// the Microsoft holder's pending list and decision, its connections'
-// sign-in, status and disconnect, and the messaging
-// Settings operations, and no route returns stored material. Every request
-// has already passed the gateway peer check, so a decision can only come
-// from the gateway.
-func Handler(c Config, ms *Microsoft, messaging *MessagingHost) http.Handler {
-	return handler(c, ms, messaging, nil)
-}
-
-// handler adds the static-key route's write-only key, status and
-// disconnect operations when the companion holds one.
-func handler(c Config, ms *Microsoft, messaging *MessagingHost, egress *Egress) http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/v1/status", func(w http.ResponseWriter, r *http.Request) {
+// Handler is the control route table. It is default-deny: the status read
+// and the messaging Settings operations, and no route returns stored
+// material. Every request has already passed the gateway peer check.
+func Handler(c Config, messaging *MessagingHost) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RawPath != "" || strings.Contains(r.URL.Path, "%") {
+			http.NotFound(w, r)
+			return
+		}
+		if messaging != nil && strings.HasPrefix(r.URL.Path, messagingControlPrefix) {
+			messaging.controlHandler().ServeHTTP(w, r)
+			return
+		}
+		if r.URL.Path != "/v1/status" {
+			http.NotFound(w, r)
+			return
+		}
 		if r.Method != http.MethodGet || r.URL.RawQuery != "" || r.ContentLength > 0 {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -330,35 +304,6 @@ func handler(c Config, ms *Microsoft, messaging *MessagingHost, egress *Egress) 
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		_ = json.NewEncoder(w).Encode(Status{Version: 1, State: state, Connections: []string{}})
-	})
-	if ms != nil {
-		mux.HandleFunc("/v1/microsoft/pending", ms.pending)
-		mux.HandleFunc("/v1/microsoft/decide", ms.decide)
-	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.RawPath != "" || strings.Contains(r.URL.Path, "%") {
-			http.NotFound(w, r)
-			return
-		}
-		if ms != nil && strings.HasPrefix(r.URL.Path, microsoftControlPrefix) {
-			ms.connections(w, r)
-			return
-		}
-		if messaging != nil && strings.HasPrefix(r.URL.Path, messagingControlPrefix) {
-			messaging.controlHandler().ServeHTTP(w, r)
-			return
-		}
-		if egress != nil && strings.HasPrefix(r.URL.Path, egressPrefix) {
-			egress.controlHandler().ServeHTTP(w, r)
-			return
-		}
-		switch r.URL.Path {
-		case "/v1/status", "/v1/microsoft/pending", "/v1/microsoft/decide":
-		default:
-			http.NotFound(w, r)
-			return
-		}
-		mux.ServeHTTP(w, r)
 	})
 }
 
@@ -421,19 +366,13 @@ func Run(ctx context.Context, person string) error {
 	if StateReady(c) != nil {
 		return ErrRefused
 	}
-	ln, use, err := Activated(c)
+	ln, err := Activated(c)
 	if err != nil {
 		return err
 	}
 	defer ln.Close()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	ms := newMicrosoft(ctx, c)
-	ms.holding = use != nil
-	defer func() {
-		cancel()
-		ms.wg.Wait()
-	}()
 	runtimes, unusable := discoverMessaging()
 	messaging, err := NewMessagingHost(ctx, c.State, c.UID, runtimes)
 	usable := err == nil
@@ -455,25 +394,5 @@ func Run(ctx context.Context, person string) error {
 			}()
 		}
 	}
-	// The static-key route's iron runs only while the companion does; a
-	// route that cannot serve stays unavailable without stopping the rest.
-	egress := newEgress(c)
-	defer egress.Close()
-	if use == nil {
-		return Serve(ctx, ln, c, handler(c, ms, messaging, egress))
-	}
-	// Either Microsoft listener failing ends both: a companion serving use
-	// without control could hold a guarded call nobody can decide.
-	slot := make(chan error, 1)
-	go func() {
-		err := ms.serve(ctx, use, c)
-		cancel()
-		slot <- err
-	}()
-	err = Serve(ctx, ln, c, handler(c, ms, messaging, egress))
-	cancel()
-	if serr := <-slot; serr != nil && err == nil {
-		err = ErrRefused
-	}
-	return err
+	return Serve(ctx, ln, c, Handler(c, messaging))
 }

@@ -21,9 +21,8 @@ export type WebSearchKeyState = {
   present: boolean;
   backend: SearchBackend | null;
   suffix: string | null;
-  /** own: the person saved it; site: a copy of the site's key; protected:
-   * the key is in protected storage and the file holds only its sentinel. */
-  source: "own" | "site" | "protected" | null;
+  /** own: the person saved it; site: a copy of the site's key. */
+  source: "own" | "site" | null;
   /** When the search extension last saw the service refuse exactly this key. */
   refused_at: string | null;
   /** The Pi providers the installed search extension serves with their own

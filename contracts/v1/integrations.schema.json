@@ -10,8 +10,7 @@
     "accounts": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/account"}},
     "gitea": {"$ref": "#/$defs/gitea"},
     "gitlab": {"$ref": "#/$defs/gitlab"},
-    "skill": {"$ref": "#/$defs/skill"},
-    "microsoft_held": {"description": "Microsoft connections, by name, whose Pi entries reach the person's secrets companion (ADR 0042). Their state and level are the companion's, read through Settings; they are not in accounts.", "type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z0-9._%+-]{1,64}@[a-z0-9-]{1,63}(\\.[a-z0-9-]{1,63})+~[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "maxLength": 300}}
+    "skill": {"$ref": "#/$defs/skill"}
   },
   "$defs": {
     "provider_id": {"description": "apple is the Apple (iCloud) tile: its services are ordinary imap, caldav and carddav accounts, which carry apple_id. gitea is the Gitea tile: its connections are tea's native logins, listed under gitea, never under accounts. gitlab is the GitLab tile (gitlab.com or a self-hosted GitLab): its connections are glab's native host logins, listed under gitlab. atlassian, trello and iprally are native Pi MCP connections: the address is the native server name, and trello may have several (open_habitat_trello, open_habitat_trello_2 …), each its own Pi sign-in. iprally is patent search with the person's own IPRally account: one connection, no level, its only service patents.", "enum": ["imap", "caldav", "carddav", "google", "microsoft", "dropbox", "apple", "gitea", "gitlab", "atlassian", "trello", "iprally"]},

@@ -265,18 +265,11 @@ func procParent(pid int) int {
 // only an account its own native configuration names and serves only that
 // area's tools, so a relay naming another account gets no more than the
 // person's own Unix user could already reach.
-//
-// Conversation is the conversation the relay's Pi belongs to, when it has
-// one (OPEN_HABITAT_CONVERSATION_ID). It is a routing value only: a holder
-// shows a guarded call to the person in that conversation, and the person's
-// decision, never this claim, is what lets the call run. A relay that names
-// none has its guarded calls refused by a holder, as nobody could be asked.
 type Hello struct {
-	Version      int    `json:"habitat_mcp"`
-	Provider     string `json:"provider"`
-	Account      string `json:"account"`
-	Area         string `json:"area"`
-	Conversation string `json:"conversation,omitempty"`
+	Version  int    `json:"habitat_mcp"`
+	Provider string `json:"provider"`
+	Account  string `json:"account"`
+	Area     string `json:"area"`
 }
 
 const helloVersion = 1
@@ -302,7 +295,7 @@ func readHello(r *bufio.Reader) (Hello, error) {
 	var h Hello
 	dec := json.NewDecoder(strings.NewReader(string(line)))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&h) != nil || dec.More() || h.Version != helloVersion || h.Provider != "microsoft" || h.Account == "" || len(h.Account) > 320 || h.Area == "" || h.Conversation != "" && !conversationID(h.Conversation) {
+	if dec.Decode(&h) != nil || dec.More() || h.Version != helloVersion || h.Provider != "microsoft" || h.Account == "" || len(h.Account) > 320 || h.Area == "" {
 		return Hello{}, errors.New("msmcp: malformed hello")
 	}
 	return h, nil

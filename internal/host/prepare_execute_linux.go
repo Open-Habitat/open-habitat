@@ -392,7 +392,6 @@ func preparePolicies(s Site) []policyFile {
 		{"/etc/systemd/system/open-habitat-guest@.socket", policy.GuestSocket},
 		{"/etc/systemd/system/open-habitat-secrets@.socket", policy.SecretsSocket},
 		{"/etc/systemd/system/open-habitat-secrets@.service", policy.SecretsService},
-		{"/etc/systemd/system/open-habitat-secrets-use@.socket", policy.SecretsUseSocket},
 		{"/etc/systemd/system/systemd-logind.service.d/open-habitat-proc.conf", policy.LogindDropIn},
 		{"/etc/systemd/system/polkit.service.d/open-habitat-proc.conf", policy.PolkitDropIn},
 	}

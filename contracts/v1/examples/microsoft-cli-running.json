@@ -1,1 +1,0 @@
-{"schema_version": 1, "state": "running", "operation": "move", "connection": "person@example.test~00000000-0000-4000-8000-0000000000a1", "expires_in": 1100, "sign_in": {"state": "waiting", "user_code": "ABCD-EFGH", "verification_uri": "https://microsoft.com/devicelogin", "expires_in": 900}}
