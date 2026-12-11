@@ -1,3 +1,59 @@
+# Kierros F5: Yön indigo ja vihreä (11.12.)
+
+## Lyhyesti Jarille
+
+Päivä on päätetty (Syvä taivas #2d5fe0) ja näkyy sivulla kerran vertailukohtana. Yössä ruudukko vertaa neljää indigoa (I0 nykyinen #a99dff, I1 #b7afff, I2 #c4bffe, I3 #d1cefe) kolmeen vihreään (G0 nykyinen #8fe36b, G1 #8fcb76, G2 #78b065). Jokaisessa 12 ruudussa on tuotannon merkki kuudessa tilassa (työskentelee, sinun vuorosi, worker odottaa sinua, lupa-kiekko, luettu, valmis) rivikoossa ja kolminkertaisena, ja ruudun tokenit ovat vain indigo ja vihreän perhe (`--ah-turn*`, `--ah-accent*`, `--ah-focus`). Vihreän vaihdon muut paikat ovat omalla kaistallaan: ensisijainen ja toissijainen painike, linkki, kohdistettu kenttä, valittu chip ja työn rivi.
+
+Mittaus Yön palkin taustaa (#0a0f0d) vasten, etäisyys OKLab ×100 (alle 15 lukee samana sävynä rivikoossa):
+
+| Väri | Kontrasti | Etäisyys mintusta #86dba6 | Etäisyys nykyisestä vihreästä |
+| --- | --- | --- | --- |
+| I0 #a99dff | 8,2 | 24 | 32 |
+| I1 #b7afff | 9,7 | 21 | 28 |
+| I2 #c4bffe | 11,3 | 18 | 26 |
+| I3 #d1cefe | 12,9 | 17 | 24 |
+| G0 #8fe36b | 12,3 | 8 | 0 |
+| G1 #8fcb76 | 10,1 | 6 | 7 |
+| G2 #78b065 | 7,5 | 13 | 15 |
+
+Mitä näkyy:
+
+- **Indigon kirkastaminen vie sen kohti laventelia.** sRGB ei kanna enempää kromaa kirkkaalla, joten I3 on jo melkein vaaleanvioletti ja I2 viimeinen, joka lukee vielä indigona; I1 on pieni askel nykyisestä.
+- **Rauhallisempi vihreä lähestyy minttua, ellei se tummu.** G1 (sama vaaleus, vähemmän kylläisyyttä) on mintusta 6 päässä, yhtä lähellä kuin nykyinenkin (8); ero valmiiseen tulee silloin lähinnä muodosta (auki oleva rengas vs. suljettu). G2 on tummempi ja rauhallisin, ja ainoa, joka on selvästi erillään mintusta (13), hintana kontrasti 7,5 (yhä reilusti yli 3).
+- Indigon etäisyys vihreästä on kaikissa pareissa 21–32, ja kaikissa on selvästi yli 15.
+- Korostusvihreä näkyy painikkeessa, linkissä, kohdistuksessa, valitussa chipissä ja työn rivillä; G1 ja G2 muuttavat niitä samalla tavalla, G2 selvimmin (painike on hillitty mutta tekstikontrasti pysyy: `--ah-on-accent` #0a1a0b).
+
+Suositus: **suunta 3, I2 + G2.** Indigo kirkastuu selvästi mutta pysyy sävyltään violettina, vihreä rauhoittuu näkyvästi eikä sekoitu mintun kanssa. Jos G2 näyttää liian vaisulta, suunta 2 (I2 + G1) pitää vihreän lähempänä nykyistä; suunta 1 on pienin muutos.
+
+Lähde: `design-system/prototypes/rounds/2026-12-11-tilamerkit-odotus-5/`.
+Rakennettu näkymä (ei versionhallinnassa):
+`design-system/prototypes/dist/2026-12-11-tilamerkit-odotus-5/offline.html`
+(`node design-system/prototypes/build-round.mjs rounds/2026-12-11-tilamerkit-odotus-5`;
+kopio `/var/tmp/agent-keep/proto-status-marks-odotus-5/offline.html`). Yksi
+tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä. Tarkistettu
+`check-round.mjs`:llä (44 kuvaa, ei konsolivirheitä). Kuvat:
+`/var/tmp/agent-keep/proto-status-marks-odotus-5/` (`grid.png`, `strip.png`, `rail.png`, `check/`).
+
+Sivulla liike on oletuksena pysäytetty (Jari kuvasi aiemmin, että montaa liikkuvaa näytettä sivu ei jaksa); "kuten tuotannossa" käynnistää kaikki. Picker valitsee, mikä pari näkyy Yön palkilla ruudukon alla.
+
+## Mitä näkymä olettaa hostilta
+
+Ei mitään uutta.
+
+## Kysymykset Jarille
+
+1. Pari 3 (I2 + G2, suositus), 2 (I2 + G1) vai 1 (I1 + G1)?
+2. Sopiiko, että vihreä tummuu (G2, L 0,70), vai pitääkö korostusvihreän pysyä vaaleana ja vain kylläisyyden laskea (G1)?
+3. Korkea kontrasti -teema ei ole mukana: sille arvo mitataan toteutuksessa.
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Indigon askeleet** pidetty hueessa 288 ja vaaleus 0,79 / 0,83 / 0,87 niin kylläisinä kuin sRGB sallii; vaihtoehto: nostaa kromaa vaaleuden sijaan (#9a8cff), mutta se on tummempi, ei kirkkaampi.
+- **Vihreät G1 ja G2** valittu laskemalla (L 0,78 C 0,13 h 137; L 0,70 C 0,12 h 138): huejä siirtämällä keltaiseen päin (olivi) saisi etäisyyttä mintusta mutta vihreä alkaisi lukea oliivina.
+- **Korostusperheen johdannaiset** (ink, soft, line, hover, press, focus) laskettu samoilla suhteilla kuin nykyisessä Yössä; toteutuksessa ne tarkistetaan token- ja kontrastitesteillä.
+- **Päivä näkyy vain merkkirivinä**, ei koko tilaladderina, koska se on päätetty.
+- **Etäisyys ja kontrasti vain palkin taustaa vasten** kuten F3 ja F4; raja 15 on arvio, ei standardi.
+
 # Kierros F4: Päivän ja Yön oma sävy (11.12.)
 
 ## Lyhyesti Jarille

@@ -1,0 +1,112 @@
+/* Review chrome: the page scrolls normally; no production app shell is
+   mounted, so production's html/body lock does not apply. */
+html, body { margin: 0; background: var(--ah-bg); color: var(--ah-ink); height: auto; overflow: visible; }
+.fw-review { padding-bottom: 96px; font: 13px/1.45 var(--ah-font, system-ui); }
+.ra-bar {
+  position: sticky; top: 0; z-index: 50; display: grid; gap: 6px;
+  padding: 8px 16px 10px; background: var(--ah-surface); border-bottom: 1px solid var(--ah-line);
+}
+.ra-title { font-weight: 600; font-size: 15px; }
+.ra-intro { margin: 0; max-width: 1080px; }
+.ra-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.ra-bar label { white-space: nowrap; }
+.ra-bar select { font: inherit; }
+.ra-events { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ra-event {
+  font: inherit; padding: 2px 10px; cursor: pointer; color: var(--ah-ink); background: var(--ah-surface);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-md);
+}
+.ra-event[aria-pressed="true"] { background: var(--ah-ink); color: var(--ah-bg); border-color: var(--ah-ink); }
+.ra-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-muted); font-size: 12.5px; max-width: 1180px; }
+.ra-lines li[data-current] { color: var(--ah-ink); }
+.ra-lines strong { font-weight: 600; margin-right: 4px; }
+.ra-toast {
+  position: fixed; z-index: 200; left: 50%; bottom: 72px; transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui);
+}
+.proto-picker-item { white-space: nowrap; }
+@media (max-width: 600px) {
+  .ra-bar { position: static; padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; }
+  .ra-intro { display: none; }
+}
+
+/* ---------- The ladders ---------- */
+.fw-block { margin: 16px 16px 0; padding: 12px 14px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-surface); --fw-rim: var(--ah-surface); }
+.fw-block h2 { margin: 0 0 8px; font: 400 13px/1.45 var(--ah-font); color: var(--ah-ink-2); max-width: 1100px; }
+.fw-block h2 strong { font-weight: 600; color: var(--ah-ink); }
+.fw-block[data-current] { border-color: var(--ah-ink-2); }
+.fw-scroll { max-width: 100%; overflow-x: auto; }
+.fw-ladder { display: table; border-collapse: collapse; border: 0; background: transparent; }
+.fw-ladder th { font: 600 11px/1.2 var(--ah-font); color: var(--ah-muted); text-align: center; padding: 2px 4px; vertical-align: bottom; width: 78px; }
+.fw-ladder .fw-rowhead { text-align: left; font-weight: 400; white-space: nowrap; padding-right: 8px; vertical-align: middle; width: auto; }
+.fw-ladder td { padding: 6px 4px; text-align: center; vertical-align: middle; }
+.fw-zoom { display: inline-block; zoom: 3; }
+.fw-zoom-row td { padding: 10px 4px; }
+.fw-mini-dot { margin: 0 auto; }
+.fw-current { margin: 20px 16px 0; color: var(--ah-ink-2); }
+@media (max-width: 600px) {
+  .fw-block { margin: 10px 10px 0; padding: 10px; }
+}
+
+/* ---------- Columns ---------- */
+.fw-cols { display: flex; flex-wrap: wrap; gap: 20px 24px; padding: 8px 16px 16px; align-items: flex-start; }
+.fw-fig { margin: 0; display: grid; gap: 6px; flex: none; }
+.fw-fig figcaption { font: 600 13px/1.3 var(--ah-font); color: var(--ah-ink-2); }
+.fw-fig-wide { width: var(--ah-rail-width); }
+.fw-fig-narrow { width: 64px; }
+.fw-fig-narrow figcaption { font-size: 11px; }
+.fw-fig-phone { width: 390px; }
+.fw-rail { position: relative; height: auto; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); overflow: hidden; --fw-rim: var(--ah-rail); }
+.fw-rail .ah-rail-content { display: block; overflow: visible; height: auto; padding-bottom: 8px; }
+.fw-narrow .ah-rail-content { display: flex; flex-direction: column; align-items: center; padding: 8px 0; }
+.fw-wslist ul { list-style: none; margin: 0; padding: 0; }
+@media (max-width: 600px) {
+  .fw-cols { padding: 10px; }
+  .fw-fig-phone, .fw-fig-wide { width: 100%; }
+  /* A phone has no wide or narrow rail: the drawer is the rail. */
+  .fw-fig-narrow { display: none; }
+  .fw-fig-phone { order: -1; }
+}
+.fw-phone { border: 1px solid var(--ah-line); border-radius: 18px; overflow: hidden; background: var(--ah-bg); }
+.fw-toolbar { display: flex; align-items: center; gap: var(--ah-s2); height: var(--ah-touch); padding-inline: var(--ah-s3); border-bottom: 1px solid var(--ah-line); }
+.fw-toolbar-title { font-weight: 600; }
+.fw-toolbar .ah-navigation-open { min-width: 40px; min-height: 40px; justify-content: center; }
+.fw-toolbar .ah-navigation-open > svg { width: 20px; height: 20px; }
+.fw-phone .fw-rail { border: 0; border-radius: 0; }
+.fw-phone-rail .ah-nav-link { min-height: 40px; }
+
+/* ---------- Round F5 ---------- */
+.fw-pane { background: var(--ah-bg); color: var(--ah-ink); border-radius: var(--ah-r-md); padding: 8px 10px; border: 1px solid var(--ah-line); --fw-rim: var(--ah-bg); }
+.fw-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.fw-cellhead { margin: 0 0 6px; font: 600 12px/1.3 var(--ah-font); color: var(--ah-ink); display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.fw-cellhead span { font-weight: 400; color: var(--ah-muted); }
+.fw-cellhead i, .fw-tok i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; border: 1px solid var(--ah-line); }
+.fw-states { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px 4px; text-align: center; }
+.fw-states .fw-lab { font: 10.5px/1.2 var(--ah-font); color: var(--ah-muted); align-self: start; min-height: 26px; }
+.fw-states .fw-m { display: grid; place-items: center; min-height: 28px; line-height: 0; }
+.fw-states .fw-z { zoom: 3; display: inline-block; line-height: 0; padding: 3px 0; }
+.fw-states .fw-zr { min-height: 84px; }
+.fw-tok { border-collapse: collapse; font-size: 12.5px; margin-bottom: 8px; }
+.fw-tok th, .fw-tok td { padding: 3px 12px 3px 0; text-align: left; font-weight: 400; white-space: nowrap; vertical-align: middle; }
+.fw-tok thead th { font-weight: 600; color: var(--ah-muted); }
+.fw-strips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.fw-strip { display: grid; gap: 8px; justify-items: start; }
+.fw-strip .fw-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fw-strip small { color: var(--ah-muted); font-size: 11px; }
+.fw-field { padding: 5px 9px; border-radius: var(--ah-r-md); background: var(--ah-surface); color: var(--ah-ink); border: 1px solid var(--ah-line-strong); outline: 2px solid var(--ah-focus); outline-offset: 1px; }
+.fw-chip { padding: 2px 10px; border-radius: 999px; background: var(--ah-accent-soft); border: 1px solid var(--ah-accent-line); color: var(--ah-accent-ink); font-size: 12px; }
+.fw-prow { display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--ah-r-md); background: var(--ah-current); border-left: 2px solid var(--ah-accent); }
+.fw-rail { position: relative; height: auto; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); overflow: hidden; }
+.fw-rail .ah-rail-content { display: block; overflow: visible; height: auto; padding-bottom: 8px; }
+.fw-narrow .ah-rail-content { display: flex; flex-direction: column; align-items: center; padding: 8px 0; }
+.fw-fig { margin: 0; display: grid; gap: 6px; flex: none; }
+.fw-fig figcaption { font: 600 13px/1.3 var(--ah-font); color: var(--ah-ink-2); }
+.fw-fig-wide { width: var(--ah-rail-width); }
+.fw-fig-narrow { width: 64px; }
+.fw-fig-narrow figcaption { font-size: 11px; }
+.fw-ref .fw-states { max-width: 620px; }
+.fw-current { margin: 20px 16px 0; color: var(--ah-ink-2); }
+@media (max-width: 900px) { .fw-grid, .fw-strips { grid-template-columns: minmax(0, 1fr); } }
+.fw-still .oh-mark *, .fw-still .oh-mark { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .oh-mark * { animation: none !important; } }
