@@ -1,10 +1,14 @@
 # Carried iron-proxy input
 
-The qualification build is not a release payload. Never download, compile or
-patch iron at service startup. When re-pinning, verify the upstream tag, commit,
-source digest, pristine module locks, licence and ordered patches, then repeat
-the builder and native UID proof in `TESTING.md`. When the first route ships,
-include the licence, notice and linked-module licences in its verified payload.
+Iron reaches an installation only inside the verified product release, as
+`iron-proxy` beside `open-habitat`: the secrets companion runs exactly
+`/opt/open-habitat/current/iron-proxy` and refuses one that is not root's
+alone, so a hand-installed or qualification build is never a substitute.
+Ship it with its licence, notice and linked-module licences. Never download,
+compile or patch iron at service startup. When re-pinning, verify the
+upstream tag, commit, source digest, pristine module locks, licence and
+ordered patches, then repeat the builder, the native UID proof and the
+companion's static-key lab in `TESTING.md`.
 
 The protected use socket is the Unix **tunnel** listener, not the HTTP,
 HTTPS or metrics listener. Keep every other socket in holder-private state;

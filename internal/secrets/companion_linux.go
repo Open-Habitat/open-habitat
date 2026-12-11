@@ -311,6 +311,12 @@ type Status struct {
 // has already passed the gateway peer check, so a decision can only come
 // from the gateway.
 func Handler(c Config, ms *Microsoft, messaging *MessagingHost) http.Handler {
+	return handler(c, ms, messaging, nil)
+}
+
+// handler adds the static-key route's write-only key, status and
+// disconnect operations when the companion holds one.
+func handler(c Config, ms *Microsoft, messaging *MessagingHost, egress *Egress) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/status", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.RawQuery != "" || r.ContentLength > 0 {
@@ -340,6 +346,10 @@ func Handler(c Config, ms *Microsoft, messaging *MessagingHost) http.Handler {
 		}
 		if messaging != nil && strings.HasPrefix(r.URL.Path, messagingControlPrefix) {
 			messaging.controlHandler().ServeHTTP(w, r)
+			return
+		}
+		if egress != nil && strings.HasPrefix(r.URL.Path, egressPrefix) {
+			egress.controlHandler().ServeHTTP(w, r)
 			return
 		}
 		switch r.URL.Path {
@@ -445,8 +455,12 @@ func Run(ctx context.Context, person string) error {
 			}()
 		}
 	}
+	// The static-key route's iron runs only while the companion does; a
+	// route that cannot serve stays unavailable without stopping the rest.
+	egress := newEgress(c)
+	defer egress.Close()
 	if use == nil {
-		return Serve(ctx, ln, c, Handler(c, ms, messaging))
+		return Serve(ctx, ln, c, handler(c, ms, messaging, egress))
 	}
 	// Either Microsoft listener failing ends both: a companion serving use
 	// without control could hold a guarded call nobody can decide.
@@ -456,7 +470,7 @@ func Run(ctx context.Context, person string) error {
 		cancel()
 		slot <- err
 	}()
-	err = Serve(ctx, ln, c, Handler(c, ms, messaging))
+	err = Serve(ctx, ln, c, handler(c, ms, messaging, egress))
 	cancel()
 	if serr := <-slot; serr != nil && err == nil {
 		err = ErrRefused

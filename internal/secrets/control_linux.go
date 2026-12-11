@@ -370,3 +370,52 @@ func DecodeMicrosoftReply(r io.Reader) (MicrosoftControlReply, error) {
 	}
 	return reply, nil
 }
+
+// CallEgressControl performs one static-key route operation on person's
+// companion: "status", "disconnect", or "key" with the new key, which
+// travels only in this request's body and is never returned.
+func CallEgressControl(ctx context.Context, person string, personUID int, route, op, key string) (EgressState, error) {
+	if route != braveSearch.Name {
+		return "", ErrRefused
+	}
+	var body []byte
+	switch op {
+	case "status", "disconnect":
+		if key != "" {
+			return "", ErrRefused
+		}
+	case "key":
+		if !staticKeyShape.MatchString(key) {
+			return "", ErrRefused
+		}
+		var err error
+		if body, err = json.Marshal(egressKeyRequest{Key: key}); err != nil {
+			return "", ErrRefused
+		}
+	default:
+		return "", ErrRefused
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://companion"+egressPrefix+route+"/"+op, bytes.NewReader(body))
+	if err != nil {
+		return "", ErrRefused
+	}
+	resp, err := controlRoundTrip(ctx, person, personUID, req)
+	if err != nil {
+		return "", ErrRefused
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", ErrRefused
+	}
+	var reply EgressReply
+	d := json.NewDecoder(io.LimitReader(resp.Body, 4<<10))
+	d.DisallowUnknownFields()
+	if d.Decode(&reply) != nil || reply.Version != 1 || reply.Route != route {
+		return "", ErrRefused
+	}
+	switch reply.State {
+	case EgressAbsent, EgressReady, EgressUnavailable:
+		return reply.State, nil
+	}
+	return "", ErrRefused
+}

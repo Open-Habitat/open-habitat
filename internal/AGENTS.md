@@ -134,9 +134,20 @@ The packages divide the work as follows.
   is the companion's own binary (`secrets signal-adapter`) driving the
   operator-installed signal-cli that matches the pin in `runtime/signal-cli`.
   It links only by QR and never registers a number. Sends go only to a
-  canonical ACI, and a reply it cannot classify is delivery unknown. Giving it a
-  group, a capability, home access or a peer other than the gateway and the
-  person on its use sockets is a security decision for Jari.
+  canonical ACI, and a reply it cannot classify is delivery unknown. The
+  static-key route (ADR 0042) is compiled in: one host, port, method, path
+  and header, with the key written over control and never read back. The
+  release's pinned iron runs as the companion's child with its tunnel
+  listener (`proxy.sock`) as the only socket outside private state, admitted
+  by iron's own peer-UID list for the person alone, and the non-secret
+  `egress.json` (route CA and sentinel) beside it. A replaced or removed key
+  is fenced by stopping and reaping the iron that held it, never by
+  rewriting the file under a running one. A route that iron cannot serve
+  is unavailable, never served another way. Route administration, a
+  second route without review, or iron listening on TCP is a security
+  decision for Jari. Giving the companion a group, a capability, home
+  access or a peer other than the gateway and the person on its use
+  sockets is a security decision for Jari.
 - `msgmcp/`: the agent's messaging tools, an MCP stdio server run as the
   person through `open-habitat mcp-relay messaging`. Each tool call is one
   typed request on the companion's messaging use socket, after checking

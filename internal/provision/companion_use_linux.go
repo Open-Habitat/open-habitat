@@ -100,13 +100,13 @@ func observeUseDir(base int, i ExecutorIdentity, unfinished bool) (bool, error) 
 		return false, errCompanion
 	}
 	// The only entries that may exist are the Microsoft use socket exactly
-	// as systemd binds it and the messaging use socket the companion creates
-	// itself (it may outlive a stopped companion). Anything else, even a
-	// socket of another name with correct mode and ownership, is an unknown
-	// route, never inherited or cleaned up here. An unfinished directory
-	// holds nothing at all.
-	names, err := f.Readdirnames(3)
-	if err != nil && err != io.EOF || len(names) > 2 {
+	// as systemd binds it, and the companion's own messaging and static-key
+	// proxy sockets and published route description (they may outlive a
+	// stopped companion). Anything else, even a socket of another name with
+	// correct mode and ownership, is an unknown route, never inherited or
+	// cleaned up here. An unfinished directory holds nothing at all.
+	names, err := f.Readdirnames(5)
+	if err != nil && err != io.EOF || len(names) > 4 {
 		return false, errCompanion
 	}
 	for _, name := range names {
@@ -114,7 +114,8 @@ func observeUseDir(base int, i ExecutorIdentity, unfinished bool) (bool, error) 
 		case unfinished:
 			return false, errCompanion
 		case name == microsoftUseName && useSocket(fd, i):
-		case name == messagingUseName && messagingSocket(fd, i):
+		case (name == messagingUseName || name == proxyUseName) && companionSocket(fd, name, i):
+		case name == egressUseName && egressFile(fd, i):
 		default:
 			return false, errCompanion
 		}
@@ -123,15 +124,29 @@ func observeUseDir(base int, i ExecutorIdentity, unfinished bool) (bool, error) 
 }
 
 // messagingUseName is the companion's own messaging use listener (secrets
-// package, ADR 0043).
-const messagingUseName = "messaging.sock"
+// package, ADR 0043), proxyUseName the tunnel listener of its static-key
+// iron child and egressUseName the route description it publishes for the
+// person's launchers (ADR 0042).
+const (
+	messagingUseName = "messaging.sock"
+	proxyUseName     = "proxy.sock"
+	egressUseName    = "egress.json"
+)
 
-// messagingSocket reports whether the entry is the messaging socket the
-// companion bound: the companion's, in the person's group from the setgid
+// companionSocket reports whether the entry is a socket the companion (or
+// its child) bound: the companion's, in the person's group from the setgid
 // directory, no permission beyond 0770, one link, without following a link.
-func messagingSocket(dir int, i ExecutorIdentity) bool {
+func companionSocket(dir int, name string, i ExecutorIdentity) bool {
 	var st unix.Stat_t
-	return unix.Fstatat(dir, messagingUseName, &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode&unix.S_IFMT == unix.S_IFSOCK && st.Mode&^unix.S_IFMT&^0770 == 0 && st.Uid == i.companionUID && st.Gid == i.uid && st.Nlink == 1
+	return unix.Fstatat(dir, name, &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode&unix.S_IFMT == unix.S_IFSOCK && st.Mode&^unix.S_IFMT&^0770 == 0 && st.Uid == i.companionUID && st.Gid == i.uid && st.Nlink == 1
+}
+
+// egressFile reports whether the entry is the companion's published route
+// description: a regular file of the companion's in the person's group,
+// readable by the group at most, one link, without following a link.
+func egressFile(dir int, i ExecutorIdentity) bool {
+	var st unix.Stat_t
+	return unix.Fstatat(dir, egressUseName, &st, unix.AT_SYMLINK_NOFOLLOW) == nil && st.Mode&unix.S_IFMT == unix.S_IFREG && st.Mode&^unix.S_IFMT&^0640 == 0 && st.Uid == i.companionUID && st.Gid == i.uid && st.Nlink == 1
 }
 
 // useSocket reports whether the use directory's entry is the Microsoft
@@ -270,8 +285,15 @@ func retireUseSocket(base int, i ExecutorIdentity) error {
 		return err
 	}
 	defer unix.Close(fd)
-	if messagingSocket(fd, i) {
-		if err := unix.Unlinkat(fd, messagingUseName, 0); err != nil {
+	for _, name := range []string{messagingUseName, proxyUseName} {
+		if companionSocket(fd, name, i) {
+			if err := unix.Unlinkat(fd, name, 0); err != nil {
+				return err
+			}
+		}
+	}
+	if egressFile(fd, i) {
+		if err := unix.Unlinkat(fd, egressUseName, 0); err != nil {
 			return err
 		}
 	}

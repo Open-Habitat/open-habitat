@@ -171,36 +171,76 @@ func TestUsePlaneLifecycleAsRoot(t *testing.T) {
 	if err = os.Remove(stale); err != nil {
 		t.Fatal(err)
 	}
-	// The companion's own use socket may outlive it; the same name owned by
+	// The companion's own use sockets may outlive it; the same name owned by
 	// anyone else is still an unknown route.
-	sock := filepath.Join(dir, messagingUseName)
-	for _, owner := range []struct {
-		uid, gid int
-		ok       bool
-	}{{int(i.uid), int(i.uid), false}, {int(i.companionUID), int(i.uid), true}} {
-		ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		ln.SetUnlinkOnClose(false)
-		ln.Close()
-		if err := os.Lchown(sock, owner.uid, owner.gid); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Chmod(sock, 0660); err != nil {
-			t.Fatal(err)
-		}
-		if got := reconcileCompanionUse(base, i, false) == nil; got != owner.ok {
-			t.Fatalf("use socket owned by %d accepted=%v", owner.uid, got)
-		}
-		if !owner.ok {
-			if retireUseAt(base, i) == nil {
-				t.Fatal("retired a foreign socket")
+	for _, name := range []string{messagingUseName, proxyUseName} {
+		sock := filepath.Join(dir, name)
+		for _, owner := range []struct {
+			uid, gid int
+			ok       bool
+		}{{int(i.uid), int(i.uid), false}, {int(i.companionUID), int(i.uid), true}} {
+			ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+			if err != nil {
+				t.Fatal(err)
 			}
-			if err := os.Remove(sock); err != nil {
+			ln.SetUnlinkOnClose(false)
+			ln.Close()
+			if err := os.Lchown(sock, owner.uid, owner.gid); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(sock, 0660); err != nil {
+				t.Fatal(err)
+			}
+			if got := reconcileCompanionUse(base, i, false) == nil; got != owner.ok {
+				t.Fatalf("use socket owned by %d accepted=%v", owner.uid, got)
+			}
+			if !owner.ok {
+				if retireUseAt(base, i) == nil {
+					t.Fatal("retired a foreign socket")
+				}
+				if err := os.Remove(sock); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+	// The companion's published route description: only its own regular
+	// file, readable by the person's group at most.
+	published := filepath.Join(dir, egressUseName)
+	for _, c := range []struct {
+		uid  int
+		mode os.FileMode
+		ok   bool
+	}{{int(i.uid), 0640, false}, {int(i.companionUID), 0660, false}, {int(i.companionUID), 0640, true}} {
+		if err := os.WriteFile(published, []byte("{}"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Lchown(published, c.uid, int(i.uid)); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(published, c.mode); err != nil {
+			t.Fatal(err)
+		}
+		if got := reconcileCompanionUse(base, i, false) == nil; got != c.ok {
+			t.Fatalf("route description %d/%o accepted=%v", c.uid, c.mode, got)
+		}
+		if !c.ok {
+			if retireUseAt(base, i) == nil {
+				t.Fatal("retired a foreign route description")
+			}
+			if err := os.Remove(published); err != nil {
 				t.Fatal(err)
 			}
 		}
+	}
+	if err := os.Symlink("/etc/shadow", published+".x"); err != nil {
+		t.Fatal(err)
+	}
+	if reconcileCompanionUse(base, i, false) == nil {
+		t.Fatal("accepted a fifth entry")
+	}
+	if err := os.Remove(published + ".x"); err != nil {
+		t.Fatal(err)
 	}
 	for range 2 {
 		if err = retireUseAt(base, i); err != nil {
