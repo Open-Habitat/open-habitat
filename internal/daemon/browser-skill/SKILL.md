@@ -75,14 +75,19 @@ For a button or link, prefer `click --text 'Save' --tab <id> --json`
 instead of using `eval` to tag an element with generated CSS classes. It matches
 an exact, case-sensitive accessible name or visible text after collapsing runs
 of Unicode whitespace (including non-breaking spaces) to one space and trimming
-both sides. It searches visible enabled buttons, links and button/link roles in
-the main document or the `--frame` frame, including nested open shadow roots.
+both sides. It searches visible enabled controls: buttons, links (with or without
+`href`), button/link/tab/menuitem roles, and elements a page makes clickable
+with `onclick`, `tabindex` or `cursor: pointer`, in the main document or the `--frame` frame, including nested open shadow roots.
 Closed shadow roots are not searched. Use `--text` instead of a CSS selector,
 never together; CSS selectors do not cross shadow boundaries.
 `--within dialog` restricts it to the topmost visible open dialog, with no
 page fallback. Zero or several matches refuse without clicking and list bounded
 candidate text, accessible names, roles and short locators; use the dialog scope
 or a specific selector to resolve ambiguity. Matching never picks the first hit.
+Hidden, disabled or inert copies of a label (such as a mobile duplicate) are
+never clicked and never make a match ambiguous; a refusal says how many exist.
+A CSS selector that matches several elements likewise uses the single visible
+one, and otherwise refuses with the visible and hidden counts.
 
 For canvas controls or other targets with no element to select, use
 `click --tab <id> --x 160 --y 90 --json`. Use both coordinates, without a

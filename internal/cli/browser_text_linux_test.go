@@ -57,6 +57,8 @@ func testBrowserTextClicks(t *testing.T, st browserConnectionInfo, tab string, r
 		{"Link label", "link"}, {"Role button", "rolebutton"}, {"Role link", "rolelink"},
 		{"Jatka tilausta", "nbsp"}, {"\tContinue\u3000  booking\u00a0", "axspace"},
 		{"Below fold", "below"},
+		// An SPA-style nav: anchors without href, and a hidden mobile copy.
+		{"Results", "spa"}, {"Pointer item", "pointer"}, {"Tab stop", "tabstop"}, {"Handler item", "handler"},
 	} {
 		assertClicked(tc.text, "", tc.id)
 	}
@@ -64,6 +66,21 @@ func testBrowserTextClicks(t *testing.T, st browserConnectionInfo, tab string, r
 	assertRefused("Missing", "", "matched 0", "candidates")
 	assertRefused("Duplicate label", "", "matched 2", "#duplicate1", "#duplicate2", "button")
 	assertRefused("Covered", "", "covered")
+	assertRefused("Mobile only", "", "matched 0", "2 more matching control(s) are hidden")
+	assertRefused("Twin", "", "matched 2", "#twin1", "#twin2")
+	// A selector that hits a visible control and its hidden copy picks the
+	// visible one; with no visible one, or several, it refuses and says so.
+	run(browserAction{verb: "click", tab: tab, selector: ".nav-link"})
+	if got := run(browserAction{verb: "eval", tab: tab, value: "window.lastClicked"}); got["value"] != "spa" {
+		t.Fatalf("selector click with a hidden copy: got %v", got)
+	}
+	for sel, want := range map[string]string{".hidden-only": "0 visible, 2 hidden", ".nav-twin": "selector matches: 2"} {
+		_, err := executeBrowserAction(browserAction{verb: "click", tab: tab, selector: sel, timeout: 10 * time.Second}, st)
+		var cli *cliError
+		if !errors.As(err, &cli) || cli.code != "browser_action_refused" || !strings.Contains(cli.message, want) {
+			t.Fatalf("selector %s: expected refusal naming %q, got %v", sel, want, err)
+		}
+	}
 	assertRefused("Save", "dialog", "matched 0")
 	// Search never crosses the frame boundary.
 	assertRefused("Frame only", "", "matched 0")
@@ -97,6 +114,10 @@ const textClickFixture = `<!doctype html><title>Text click fixture</title>
 <div style="position:relative;width:100px;height:40px"><button id=covered>Covered</button><div style="position:absolute;inset:0;background:white"></div></div>
 <iframe srcdoc="<button>Frame only</button>"></iframe>
 <button id=outside>Confirm</button>
+<nav><a id=spa class=nav-link>Results</a><a id=mobile class=nav-link style="display:none">Results</a><a class=hidden-only style="display:none">X</a><a class=hidden-only hidden>Y</a>
+<a id=mobile1 style="display:none">Mobile only</a><a id=mobile2 hidden>Mobile only</a>
+<a id=twin1 class=nav-twin>Twin</a><a id=twin2 class=nav-twin>Twin</a></nav>
+<ul><li id=pointer style="cursor:pointer">Pointer item</li></ul><span id=tabstop tabindex=0>Tab stop</span><div id=handler onclick="">Handler item</div>
 <div id=roleDialog role=dialog hidden><button id=high>Confirm</button></div>
 <div id=lowDialog role=dialog hidden><button id=low>Confirm</button></div>
 <dialog id=modal1><button id=modal1button>Confirm</button></dialog>
@@ -104,5 +125,5 @@ const textClickFixture = `<!doctype html><title>Text click fixture</title>
 <div style="height:1200px"></div><button id=below>Below fold</button>
 <script>
 window.lastClicked='';
-document.addEventListener('click',event=>{const e=event.target.closest('button,a,input,[role=button],[role=link]');if(e){window.lastClicked=e.id;event.preventDefault();}});
+document.addEventListener('click',event=>{const e=event.target.closest('button,a,input,[role=button],[role=link],li,[tabindex],[onclick]');if(e){window.lastClicked=e.id;event.preventDefault();}});
 </script>`

@@ -353,7 +353,7 @@ func commandHelp(args []string) (any, error) {
 					}
 				case "--text":
 					if key == "agent browser click" {
-						flag["description"] = "Exact case-sensitive accessible name or visible text of one visible enabled button/link (including button/link roles), searching nested open shadow roots but not closed roots; Unicode whitespace (including NBSP) is collapsed and trimmed on both sides; at most 4096 bytes; exclusive with CSS or coordinates; zero or multiple matches refuse with counts and candidates (exit 1)"
+						flag["description"] = "Exact case-sensitive accessible name or visible text of one visible enabled control (button, link with or without href, button/link/tab/menuitem roles, or an element with onclick, tabindex or cursor:pointer), ignoring hidden copies, searching nested open shadow roots but not closed roots; Unicode whitespace (including NBSP) is collapsed and trimmed on both sides; at most 4096 bytes; exclusive with CSS or coordinates; zero or multiple matches refuse with counts and candidates (exit 1)"
 					}
 				case "--x", "--y":
 					flag["description"] = "Nonnegative CSS-pixel offset from the viewport's top left (frame-local with --frame). Requires both --x and --y; no selector, --text or --within. No auto-scroll. For tab coordinates, use screenshot and divide image offsets by the screenshot scale (image pixels per CSS pixel, normally devicePixelRatio)."

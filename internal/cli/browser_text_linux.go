@@ -29,7 +29,7 @@ func (c *browserCDP) textClickPoint(a browserAction) (point json.RawMessage, err
 		Exception json.RawMessage `json:"exceptionDetails"`
 	}
 	if err := c.call("Runtime.evaluate", c.inContext(map[string]any{
-		"expression":  `(()=>{` + textClickHelpers + `const root=scope(` + string(within) + `);return root ? openMatches(root,'button,a[href],input[type=button],input[type=submit],input[type=reset],input[type=image],[role~=button],[role~=link]').filter(eligible) : [];})()`,
+		"expression":  `(()=>{` + textClickHelpers + `const root=scope(` + string(within) + `);return root ? controls(root).filter(eligible) : [];})()`,
 		"objectGroup": group,
 	}), &collected); err != nil {
 		return nil, err
@@ -72,7 +72,7 @@ func (c *browserCDP) textClickPoint(a browserAction) (point json.RawMessage, err
 		if err := c.call("Accessibility.getPartialAXTree", map[string]any{"objectId": id, "fetchRelatives": false}, &ax); err != nil {
 			return nil, err
 		}
-		v, err := c.elementValue(id, `function(){const e=this;let locator=e.localName;if(e.id){locator+='#'+CSS.escape(e.id)}else{let p=e;const parts=[];while(p && p!==document.documentElement && parts.length<4){parts.unshift(p.localName+':nth-child('+(Array.from(p.parentNode.children).indexOf(p)+1)+')');p=p.parentElement;}locator=parts.join(' > ');}return {Text:(e.innerText || '').trim(),Locator:locator.slice(0,200),Role:e.matches('a[href]')?'link':'button'};}`)
+		v, err := c.elementValue(id, `function(){const e=this;let locator=e.localName;if(e.id){locator+='#'+CSS.escape(e.id)}else{let p=e;const parts=[];while(p && p!==document.documentElement && parts.length<4){parts.unshift(p.localName+':nth-child('+(Array.from(p.parentNode.children).indexOf(p)+1)+')');p=p.parentElement;}locator=parts.join(' > ');}return {Text:(e.innerText || '').trim(),Locator:locator.slice(0,200),Role:e.matches('a')?'link':'button'};}`)
 		if err != nil {
 			return nil, err
 		}
@@ -107,9 +107,30 @@ func (c *browserCDP) textClickPoint(a browserAction) (point json.RawMessage, err
 			rows[i].Name = truncateBrowserLabel(rows[i].Name)
 		}
 		b, _ := json.Marshal(rows)
-		return nil, browserActionRefused(fmt.Sprintf("--text %q matched %d visible enabled controls; nothing was clicked; candidates (text, accessible name, role, locator; first 20 of %d): %s; use --within dialog or --selector to disambiguate", a.text, len(matches), total, b))
+		hiddenNote := ""
+		if n := c.hiddenTextMatches(a, label); n > 0 {
+			hiddenNote = fmt.Sprintf(" (%d more matching control(s) are hidden, disabled or inert and are never clicked)", n)
+		}
+		return nil, browserActionRefused(fmt.Sprintf("--text %q matched %d visible enabled controls%s; nothing was clicked; candidates (text, accessible name, role, locator; first 20 of %d): %s; use --within dialog or --selector to disambiguate", a.text, len(matches), hiddenNote, total, b))
 	}
 	return c.elementValue(matches[0].objectID, `async function(){const e=this;`+clickScrolled+`return (()=>{`+textClickHelpers+`const root=scope(`+string(within)+`);if(!e.isConnected || !root || !inScope(root,e) || !eligible(e))return {refused:'text_target_changed'};`+clickPointExpression+`;}`)
+}
+
+// hiddenTextMatches counts controls that carry the label but are not
+// clickable, so a refusal can say the text exists on the page. Best effort:
+// the refusal stands without it.
+func (c *browserCDP) hiddenTextMatches(a browserAction, label string) int {
+	within, _ := json.Marshal(a.within)
+	want, _ := json.Marshal(label)
+	v, err := c.evaluate(`(()=>{` + textClickHelpers + `const n=s=>(s||'').split(/\s+/).filter(Boolean).join(' ');const root=scope(` + string(within) + `);if(!root)return 0;return controls(root).filter(e=>!eligible(e) && (n(e.innerText||e.textContent)===` + string(want) + ` || n(e.getAttribute('aria-label'))===` + string(want) + `)).length})()`)
+	if err != nil {
+		return 0
+	}
+	var n int
+	if json.Unmarshal(v, &n) != nil {
+		return 0
+	}
+	return n
 }
 
 func truncateBrowserLabel(s string) string {
@@ -150,6 +171,23 @@ const inScope=(root,e)=>{for(;e;e=openParent(e))if(e===root)return true;return f
 const blocked=e=>{
   for(;e instanceof Element;e=e.assignedSlot || openParent(e))if(e.matches('[inert],[aria-disabled="true"]'))return true;
   return false;
+};
+// controls lists what acts as a control: native buttons, links with or without
+// href, ARIA control roles, focusable or click-handler elements, and the
+// outermost element of a cursor:pointer region (the page's own signal for
+// "clickable" when it routes clicks in script). When a wrapper and a descendant
+// carry the same text, only the descendant is kept: both would click the same
+// spot and would otherwise make one control look ambiguous.
+const controls=root=>{
+  const sel='button,a,summary,input[type=button],input[type=submit],input[type=reset],input[type=image],[role~=button],[role~=link],[role~=tab],[role~=menuitem],[onclick],[tabindex]:not([tabindex^="-"])';
+  const set=new Set(openMatches(root,sel));
+  for(const e of openMatches(root,'*')){
+    if(set.has(e) || e.localName==='html' || e.localName==='body')continue;
+    const p=openParent(e);
+    if(getComputedStyle(e).cursor==='pointer' && !(p instanceof Element && getComputedStyle(p).cursor==='pointer'))set.add(e);
+  }
+  const all=Array.from(set), text=e=>(e.innerText||e.textContent||'').split(/\s+/).filter(Boolean).join(' ');
+  return all.filter(e=>!all.some(o=>o!==e && e.contains(o) && text(o)===text(e)));
 };
 const eligible=e=>visible(e) && !e.matches(':disabled') && !blocked(e);
 const scope=within=>{

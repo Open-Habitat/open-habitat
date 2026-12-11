@@ -468,10 +468,10 @@ func runBrowserAction(c *browserCDP, a browserAction, downloads string) (any, er
 					break
 				}
 				sel, _ := json.Marshal(a.selector)
-				expr = `(()=>{let es;try{es=document.querySelectorAll(` + string(sel) + `)}catch{return {refused:'invalid_selector'}};if(es.length!==1)return {refused:'selector_must_match_one',count:es.length};const e=es[0];if(e.disabled)return {refused:'disabled'};`
+				expr = `(()=>{let es,hidden;const sel=` + string(sel) + `;` + selectorPick + `try{({es,hidden}=pick())}catch{return {refused:'invalid_selector'}};if(es.length!==1)return {refused:'selector_must_match_one',count:es.length,hidden};const e=es[0];if(e.disabled)return {refused:'disabled'};`
 				if a.verb == "click" {
 					expr = "(async" + strings.TrimPrefix(expr, "(") + clickScrolled +
-						`es=document.querySelectorAll(` + string(sel) + `);if(es.length!==1 || es[0]!==e)return {refused:'selector_target_changed',count:es.length};if(e.disabled)return {refused:'disabled',count:1};` +
+						`({es,hidden}=pick());if(es.length!==1 || es[0]!==e)return {refused:'selector_target_changed',count:es.length,hidden};if(e.disabled)return {refused:'disabled',count:1};` +
 						clickPointExpression
 				} else {
 					val, _ := json.Marshal(a.value)
@@ -549,6 +549,7 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 				var guard struct {
 					Refused    string
 					Count      int
+					Hidden     int
 					Covered    string
 					InsertText bool
 					Empty      bool
@@ -556,6 +557,9 @@ e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('ch
 				if json.Unmarshal(v, &guard) == nil && guard.Refused != "" {
 					if guard.Refused == "covered" {
 						return nil, browserActionRefused("covered by " + guard.Covered + " at the element's visible centre; nothing was clicked; close or scroll past what covers it, or adjust --selector")
+					}
+					if guard.Hidden > 0 {
+						return nil, browserActionRefused(fmt.Sprintf("%s (selector matches: %d visible, %d hidden; hidden matches are never clicked); inspect text/links or adjust --selector/input", guard.Refused, guard.Count, guard.Hidden))
 					}
 					return nil, browserActionRefused(fmt.Sprintf("%s (selector matches: %d); inspect text/links or adjust --selector/input", guard.Refused, guard.Count))
 				}
@@ -723,4 +727,12 @@ func (c *browserCDP) pointerClick(x, y float64) error {
 
 // clickScrolled allows scroll-triggered layout effects to run before hit
 // testing. Do not scroll again after this wait and before measuring.
+// selectorPick resolves --selector to the matches the person could see. A page
+// often renders a control twice (a hidden mobile copy beside the visible one);
+// when several elements match, the visible ones are the candidates and the
+// hidden ones are only counted so a refusal can say so. A single match is
+// returned as is, so its own hidden or covered state is reported by the later
+// guards.
+const selectorPick = `const pick=()=>{const all=Array.from(document.querySelectorAll(sel));if(all.length<=1)return {es:all,hidden:0};const vis=all.filter(x=>x.checkVisibility({visibilityProperty:true,opacityProperty:true}) && Array.from(x.getClientRects()).some(r=>r.width>=1 && r.height>=1));return {es:vis,hidden:all.length-vis.length};};`
+
 const clickScrolled = `e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});` + framePresented
