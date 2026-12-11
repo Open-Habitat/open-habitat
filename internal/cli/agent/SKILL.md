@@ -443,7 +443,11 @@ given by path has to be a regular 0600 file of the person's own, and the CLI
 does not delete it afterwards.
 
 - `credential update|delete --provider openai|anthropic|deepseek|google` stores a
-  literal API key in Pi's own `auth.json`. Subscriptions are separate and are
+  literal API key in Pi's own `auth.json`. Where the server keeps these keys
+  behind its key proxy, `update` is refused (`key_kept_by_proxy`) and writes
+  nothing: the real key must not land in the home, so tell the person to save
+  it in Settings → *Tekoäly* (`<origin>/settings/ai`), and never ask them to
+  paste it into the conversation. `delete` works either way. Subscriptions are separate and are
   left alone; a Claude Pro/Max sign-in under `anthropic` is not replaced. A
   provider's first key makes it the default model for new conversations, and
   deleting the default's key falls back to the ChatGPT subscription, then to

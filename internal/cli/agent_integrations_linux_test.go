@@ -5,6 +5,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/open-habitat/open-habitat/internal/daemon"
 	"os"
 	"path/filepath"
 	"strings"
@@ -190,5 +191,19 @@ func TestSettingCommands(t *testing.T) {
 	var out, stderr bytes.Buffer
 	if Run([]string{"agent", "speech-key", "update", "--key", key, "--json"}, &out, &stderr) == 0 || strings.Contains(out.String()+stderr.String(), key) {
 		t.Fatalf("key leaked or input accepted: %s %s", out.String(), stderr.String())
+	}
+}
+
+// While the server keeps model keys behind its key proxy, the daemon refuses
+// the save; the command says where the person saves the key and that nothing
+// was written. Without the refusal the generic failure is unchanged.
+func TestCredentialUpdateRefusedBehindKeyProxy(t *testing.T) {
+	err := agentResponseError("POST", daemon.AgentCredentialsPath, 409, daemon.KeyKeptByProxyCode)
+	ce, ok := err.(*cliError)
+	if !ok || ce.code != daemon.KeyKeptByProxyCode || !strings.Contains(ce.message, "Settings › AI") || !strings.Contains(ce.message, "nothing was written") {
+		t.Fatalf("refusal does not say where the key is saved: %v", err)
+	}
+	if other := agentResponseError("POST", daemon.AgentCredentialsPath, 503, ""); other == nil || strings.Contains(other.Error(), "Settings") {
+		t.Fatalf("an unrelated failure was changed: %v", other)
 	}
 }

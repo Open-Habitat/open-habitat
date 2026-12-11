@@ -99,6 +99,30 @@ func TestAgentCredentialsAndIntegrationRoutes(t *testing.T) {
 	for _, provider := range piKeyProviders {
 		call("DELETE", AgentCredentialsPath+"/"+provider, "", 503)
 	}
+	// While iron serves model keys the agent route refuses to save a real key
+	// and writes nothing; a removal and a missing iron are unchanged.
+	run := t.TempDir()
+	old := ironRunDir
+	ironRunDir = run
+	defer func() { ironRunDir = old }()
+	call("POST", AgentCredentialsPath, `{"provider":"openai","key":"`+secret+`"}`, 503)
+	for _, name := range []string{"proxy", "ca.crt"} {
+		if err := os.WriteFile(filepath.Join(run, name), []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if name == "proxy" {
+			call("POST", AgentCredentialsPath, `{"provider":"openai","key":"`+secret+`"}`, 503) // not yet complete
+		}
+	}
+	for _, provider := range []string{"openai", "anthropic", "deepseek"} {
+		raw := call("POST", AgentCredentialsPath, `{"provider":"`+provider+`","key":"`+secret+`"}`, 409)
+		if !strings.Contains(string(raw), KeyKeptByProxyCode) {
+			t.Fatal("refusal does not name its code", provider, string(raw))
+		}
+	}
+	call("POST", AgentCredentialsPath, `{"provider":"google","key":"AQ.`+strings.Repeat("a", 40)+`"}`, 409)
+	call("POST", AgentCredentialsPath, `{"provider":"openai","key":"short"}`, 400)
+	call("DELETE", AgentCredentialsPath+"/openai", "", 503)
 	if _, err := os.Stat(filepath.Join(home, ".pi")); !os.IsNotExist(err) {
 		t.Fatal("unavailable native backend wrote credentials", err)
 	}

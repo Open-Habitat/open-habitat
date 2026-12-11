@@ -11,11 +11,13 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/ironproxy"
 	"github.com/open-habitat/open-habitat/internal/transport"
 )
 
@@ -306,6 +308,12 @@ func piCredentialsHandlerAt(cfg transport.Config, trusted func(*http.Request) bo
 			snapshotError(w, 405, "method_not_allowed")
 			return
 		}
+		if action == "save" && listPath == AgentCredentialsPath && modelKeyBehindIron(provider) {
+			// The agent's own CLI would write the real key into the home,
+			// which iron exists to prevent (ADR 0044); Settings files it.
+			snapshotError(w, 409, KeyKeptByProxyCode)
+			return
+		}
 		if action != "save" && (r.ContentLength > 0 || len(r.TransferEncoding) != 0) {
 			snapshotError(w, 400, "invalid_request")
 			return
@@ -319,6 +327,41 @@ func piCredentialsHandlerAt(cfg transport.Config, trusted func(*http.Request) bo
 		w.Header().Set("Cache-Control", "no-store")
 		historyJSON(w, result)
 	})
+}
+
+// KeyKeptByProxyCode is the agent route's refusal to save a key that the
+// installation keeps behind its iron-proxy; the key is saved in Settings.
+const KeyKeptByProxyCode = "key_kept_by_proxy"
+
+// ironRunDir is what iron publishes while it runs (ironproxy.RunDirectory);
+// tests point it elsewhere.
+var ironRunDir = ironproxy.RunDirectory
+
+// modelKeyBehindIron reports whether an iron is serving provider's keys: it
+// is running (it publishes its address and CA to people's processes, as the
+// route extension reads them) and routes that provider. The state directory
+// is the service account's, so a stopped iron cannot be told from none; then
+// the key is written as it always was and the next Settings save moves it.
+func modelKeyBehindIron(provider string) bool {
+	if _, ok := ironproxy.ModelService(provider); !ok {
+		return false
+	}
+	for _, name := range []string{"proxy", "ca.crt"} {
+		if info, err := os.Stat(filepath.Join(ironRunDir, name)); err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+	}
+	return true
+}
+
+// SiteOrigin is the address people use for this installation, "" when the
+// site facts are unavailable.
+func SiteOrigin() string {
+	site, err := loadSite(siteOriginPath)
+	if err != nil {
+		return ""
+	}
+	return site.Origin
 }
 
 // SiteKeyPath is the gateway's own request to give the site AI key to a

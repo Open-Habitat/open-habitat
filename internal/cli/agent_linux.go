@@ -286,6 +286,13 @@ func agentResponseError(method, path string, status int, code string) error {
 	if path == daemon.AgentViewsPath && code == "views_unavailable" {
 		return &cliError{code: code, message: "this Open Habitat has no view origin, so the person's browser would show no view card; nothing was published; tell the person the page cannot be shown here and offer the files instead with agent file offer (they preview and download them)", exit: 1}
 	}
+	if path == daemon.AgentCredentialsPath && code == daemon.KeyKeptByProxyCode {
+		where := "Settings › AI (Asetukset › Tekoäly)"
+		if origin := daemon.SiteOrigin(); origin != "" {
+			where += " at " + origin + "/settings/ai"
+		}
+		return &cliError{code: code, message: "this installation keeps provider API keys behind its key proxy, so the key was not saved and nothing was written; ask the person to save the key in " + where + ", which files it with the proxy; do not ask them to paste it into the conversation", exit: 1}
+	}
 	if strings.HasPrefix(path, daemon.AgentConversationsPath) && (strings.HasSuffix(path, "/send") || strings.HasSuffix(path, "/steer") || strings.HasSuffix(path, "/follow_up")) {
 		if e := messageRefusal(code); e != nil {
 			return e

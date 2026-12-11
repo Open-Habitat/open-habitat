@@ -91,12 +91,19 @@ was not done (it pushes to a corpus on another host).
   workers, compaction and web search without any provider configuration;
   alternatives were a per-provider `baseUrl` to a local forwarder (needs a
   listener per person) or CA bundles for every tool.
-- **The agent CLI `credential update` still writes a real key into the home.**
-  The brief says the CLI writes to iron; the daemon has no channel to the
-  gateway and building one moves authority between components (ADR-level), and
-  the agent that runs the command already holds the key. The next Settings
-  save, or `admin ai-key move`, takes such a key behind iron. Raise if Jari
-  wants the CLI refused while iron serves keys instead.
+- **The agent CLI `credential update` is refused while iron serves model
+  keys** (conductor's decision, "as simple as the need allows"). The daemon has
+  no channel to the gateway and building one would move authority between
+  components, so the daemon's agent route answers 409 `key_kept_by_proxy` and
+  writes nothing; the CLI says to save the key in Settings › AI, with the full
+  link when the site origin is known. "Iron serves" is read the way Pi's route
+  extension reads it: iron's `proxy` and `ca.crt` in its runtime directory,
+  which exist only while it runs and which a person can read (the state
+  directory is not). All four providers go through iron, so all four are
+  refused; `delete` and the browser's route are unchanged. Alternative: a
+  gateway channel for the CLI; not built. Known gap: with iron stopped the
+  daemon cannot tell it from no iron, so the CLI still writes the key and the
+  next Settings save or `admin ai-key move` takes it behind iron.
 - **A person's own Pi earlier on `PATH` cannot use a key kept behind iron**: it
   shares `~/.pi/agent/auth.json` but loads no route extension, so it shows the
   provider's raw 401. The only cures write the person's own Pi settings, which
