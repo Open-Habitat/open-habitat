@@ -12,8 +12,10 @@ import {
   removeHeld,
 } from "../app/microsoftCompanion";
 import { formatNumber, useText } from "../i18n";
+import { microsoftCliText } from "../text/microsoftCli";
 import { microsoftProtectedText } from "../text/microsoftProtected";
 import { ControlButton } from "./ControlElements";
+import { MicrosoftCliConfirm } from "./MicrosoftCliConfirm";
 import "./Integrations.css";
 import "./MessagingSettings.css";
 
@@ -83,9 +85,11 @@ export function MicrosoftProtected({
   onChanged: () => void;
 }) {
   const t = useText(microsoftProtectedText);
+  const cliText = useText(microsoftCliText);
   const [view, setView] = useState<CompanionView>();
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<Open>();
+  const [cli, setCli] = useState(false);
   const scope = useRef<AbortController | null>(null);
   const read = useCallback(() => {
     const signal = scope.current?.signal;
@@ -116,6 +120,15 @@ export function MicrosoftProtected({
     >
       <h2>{t.title}</h2>
       <p className="ig-meta">{t.intro}</p>
+      <p>
+        <ControlButton
+          size="row"
+          data-testid="microsoft-cli-open"
+          onPress={() => setCli(true)}
+        >
+          {cliText.open}
+        </ControlButton>
+      </p>
       {failed && (
         <p role="alert" data-testid="microsoft-protected-failed">
           {t.readFailed}{" "}
@@ -214,6 +227,18 @@ export function MicrosoftProtected({
           );
         })}
       </div>
+      {cli && (
+        <MicrosoftCliConfirm
+          csrf={csrf}
+          close={(done) => {
+            setCli(false);
+            if (done) {
+              read();
+              onChanged();
+            }
+          }}
+        />
+      )}
       {open && (
         <MoveDialog
           key={`${open.kind}:${open.name}`}

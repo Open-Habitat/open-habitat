@@ -87,6 +87,7 @@ export const mutationClasses = {
   "integrations.account": "confirmed",
   "integrations.messaging": "confirmed",
   "integrations.microsoft_companion": "confirmed",
+  "integrations.microsoft_cli": "confirmed",
   "integrations.login": "confirmed",
   "integrations.github_disconnect": "confirmed",
   "integrations.gitea": "confirmed",
