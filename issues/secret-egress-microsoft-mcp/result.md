@@ -287,31 +287,119 @@ timing, and a long call could hold a disconnect past its timeout (now the
 connection's calls are failed with `Release` before `Pause`). No intake was
 needed.
 
+# Fifth part: opt-in cutover and the Settings move
+
+Run 01m9h4kh1f1v87mg14d9y3ybkd landed remaining item 1 and the Settings half
+of item 2. A person can now move one Microsoft connection at a time into
+their companion, behind the experimental switch "Microsoft-yhteys
+suojattuun säilöön" (`microsoft-protected`). Connections not moved are
+unchanged and Settings labels them **not isolated**.
+
+- **Held relay.** `open-habitat mcp-relay microsoft --account <name> --area
+  <area> --held` dials only `/run/oh-egress/<person>/microsoft.sock`, derived
+  from the kernel's view of the caller: the directory must be the
+  companion's in the person's group (2750), the socket root's in that group
+  (0660, one link) and the listener's peer root. Everything below the
+  directory goes through its descriptor. It never falls back to the
+  daemon's endpoint.
+- **Broker `companion_use`.** The gateway asks it from the person's own
+  session. Under a fresh authorize, the broker verifies the companion and
+  requires the use template and a held connection. A held connection is a
+  companion-owned directory named like a connection under
+  `/var/lib/oh-secrets/<person>/microsoft/`, read by name only, below a
+  root parent, without following links. The broker then stops a running
+  companion service (it would never receive a socket started after it),
+  starts the use socket behind its activation check and authorizes again.
+  Every broker start does the same for each companion that holds a
+  connection, so after a reboot nobody has to visit Settings.
+- **Gateway `activate`**:
+  `POST /api/v1/account/microsoft/companion/activate`, with the same
+  admission, Origin, CSRF and binding checks. It answers with the
+  companion's status.
+- **Daemon `hold` / `unhold`** on `/api/v1/integrations/accounts`
+  (Microsoft, address and organisation only). Hold first asks the companion,
+  over the use socket as the person, to `initialize` the connection.
+  Nothing changes unless it answers. Then the connection's area entries are
+  rewritten under their names to the held relay, with no native
+  configuration, and the legacy connection is removed as a removal does:
+  sync stopped, rclone configuration, caches, key and pending/previous
+  copies deleted, synced folders kept and reported. A repeat finishes an
+  interrupted cutover. Legacy code owns entries only by their cache path,
+  so it never rewrites held entries back. Unhold removes held entries. The
+  list names held connections (`microsoft_held`). Hold is a `HoldEntry`
+  operation so the synthetic host's stand-in implements it too.
+- **Permission hook.** A held entry is not asked by Pi's hook. Its companion
+  holds the exact call and asks in the browser (part 3).
+- **Settings** (`web/src/components/MicrosoftProtected.tsx`). Legacy rows
+  carry "Ei eristetty" and "Siirrä suojattuun säilöön". The move goes:
+  intro (fresh sign-in, sync stops, kept folders not isolated, file tools
+  unavailable, prior grant valid until revoked), then the companion's
+  device code, then activate, then hold. A half-finished move shows "Siirto
+  kesken" with "Viimeistele siirto". Removal is the companion's disconnect
+  followed by unhold.
+
+## What an operator installation must add
+
+Nothing. No unit, socket, tmpfiles, group or ACL changes, and
+`scripts/verify-release.sh` and the operator template are unchanged. The
+use socket template from part 3 is what the broker now starts. An
+installation without it has the move refused, and the connection stays
+where it was. The operator guide describes the start, the boot restart, the
+log events and what a moved connection leaves in the home.
+
+## Checks
+
+Focused Go `./internal/msmcp` (held relay against a socket fixture, nine
+refusal cases, none of which falls back to the daemon's endpoint),
+`./internal/provision` (request shape, authorization before and after,
+start only with a recorded companion, guard event, boot restart only for a
+holder, systemd sequence, holder check on names, links, files and owners),
+`./internal/gateway` (activate: broker order, refusal reaches no
+companion), `./internal/daemon/integrations` (refused probe changes
+nothing, cutover keeps names and drops native configuration, retires
+caches/conf/listings, keeps synced files, stops sync, unbinds the daemon,
+repeat and unhold, exact requests), `./internal/secrets`. Node test of the
+hook. Focused contracts. Focused web (all Vitest, Biome, types) with
+`microsoftCompanion.test.ts`. Browser:
+`microsoft-protected.spec.ts` (new: off by default, labelled, move with the
+companion's code shown unchanged, activate before hold, isolated row,
+legacy account gone, removal; declined sign-in cuts nothing over; daemon
+refuses a connection the companion does not hold) and
+`settings-experimental.spec.ts`, 2 workers, the new spec also
+`--repeat-each 3`. The synthetic host gains a stand-in companion behind the
+gateway (`BROWSER_HOST_MICROSOFT_COMPANION=1`).
+`./scripts/test-secrets-companion-uids.sh`: the lab's held relay now dials
+through the product's `DialHeld` as the person against a root-bound use
+socket and is served by the companion UID. Another person's held relay
+reaches nothing. As root, the holder check refuses a store the person owns.
+A mutation expecting the companion as peer failed the run. Evidence:
+`/var/tmp/agent-keep/secret-egress-microsoft-mcp/part5-companion-uids.log`
+and `part5-mutation-peer.log`. Not exercised: real systemd start of the use
+socket by the broker, the real native MCP and adapter under the companion
+unit, provider sign-in, the CLI.
+
 ## Remaining
 
-1. **Cutover, per connection, opt-in** (was items 1 and 5): Settings offers
-   "move to protected storage" for a daemon connection; it signs in to the
-   companion (this part), then the broker starts the use socket (stop the
-   service if it runs, start the socket, let control start it), the daemon
-   rewrites the connection's Pi entries to a relay that dials the companion
-   (checking a root peer and the companion's path and directory), stops
-   its rclone sync and writers for it, and removes its cache, key and
-   pending/previous copies; retained copies and unmigrated connections are
-   labelled **not isolated**. The Pi permission hook must not ask as well
-   for a migrated connection. Never an automatic fallback after cutover.
-2. **Settings UI and trusted CLI** for the companion routes (the CLI needs
-   the confirm-code flow of ADR 0042), and a Playwright spec once the
-   synthetic host can stand a fake companion behind the gateway.
-3. **Uncertain rotation**: the native child rotates the refresh token in the
-   companion's cache; detecting a cache MSAL can no longer use (status
-   showing "sign in again") is not built.
-4. **File-bearing calls** through bounded byte transfer on the person side,
-   replacing the host-path tools a holder refuses. Review notes from part 3
-   still stand (by-reference tools, a relay naming any of the person's
-   conversations, the question naming the tool).
-5. Qualification with the real native MCP and adapter under the companion
-   unit, systemd, and one fresh provider sign-in on an approved disposable
-   account.
+1. **Trusted CLI** for the companion routes, with the confirm-code flow of
+   ADR 0042: a code shown by the CLI confirmed in authenticated Settings,
+   giving one single-use authorization for that operation and connection.
+   This is a new authorization mechanism in the gateway and was left for
+   its own run.
+2. **Uncertain rotation**: detecting a companion cache MSAL can no longer
+   use (status "sign in again") is not built.
+3. **File-bearing calls** through bounded byte transfer on the person side,
+   replacing the host-path tools a holder refuses. Part 3's review notes
+   still stand.
+4. **Agent skill text for held connections.** The generated personal-data
+   skill lists daemon connections only, so a moved connection is described
+   to agents by its Pi entries' descriptions alone.
+5. **Qualification** with the real native MCP and adapter under the
+   companion unit, a real systemd start of the use socket by the broker,
+   and one fresh provider sign-in on an approved disposable account, before
+   the switch becomes a default.
+6. **Retained copies outside the daemon's stores** (backups taken earlier,
+   copies the person made) cannot be found by the product. The move dialog
+   says the earlier grant may stay valid until revoked.
 
 ## Decisions for later review
 
@@ -392,3 +480,35 @@ needed.
 - **Disconnect fails the connection's in-flight calls** (unknown outcome,
   never retried) instead of draining them, so an agent cannot hold a
   disconnect off with a long call.
+- **The move is behind an experimental switch, per connection, and the
+  label shows only with it.** The label distinguishes something only for a
+  person who can isolate, and native MCP under the companion unit is not yet
+  qualified. Alternative: the label for everyone. Rejected until the move is
+  qualified.
+- **The daemon verifies the companion over the use socket before it
+  deletes anything.** It is the only check available to the person's UID,
+  and it proves the very path agents will use. Alternative: trust the
+  browser's sequence. Rejected because a stale page could otherwise
+  delete a working legacy connection.
+- **Hold reuses the legacy removal.** One tested path deletes caches, keys,
+  pending/previous copies and rclone configuration, and keeps synced
+  folders. Kept folders are reported as not isolated and no longer update.
+- **Held entries keep the legacy names (`ms-*`).** Agents' tool names and
+  conversations' habits stay the same, and the legacy code treats them as
+  foreign, so a later legacy sign-in of the same address takes another
+  prefix.
+- **The broker stops a running companion service to start the use
+  socket.** systemd hands a service only the sockets active when it starts.
+  This briefly interrupts the person's linked messaging device, which the
+  companion restarts on the next control connection. It happens only at the
+  first move and at boot.
+- **The broker decides "holds a connection" from names in the companion's
+  state**, not from a ledger field. A ledger change touches every broker
+  path, and the names are read as root without following links and without
+  parsing anything the companion wrote. The worst a companion could do is
+  start its own use socket.
+- **A bare-address connection (no organisation) cannot be moved.** The
+  companion names connections `<address>~<tenant>`. Such connections are
+  rare and get their name at the next legacy sign-in.
+- **The CLI is deferred** (Remaining 1), because it needs the confirm-code
+  authorization, a new gateway mechanism.
