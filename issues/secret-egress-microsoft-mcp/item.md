@@ -1,8 +1,8 @@
 ---
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 type: task
-status: open
+status: done
 priority: normal
 provenance: conductor
 source_ref: taskfleet:01m9gg3wr1k97hy8cwe1dm87zc/first-slice:secret-egress-microsoft-mcp
@@ -12,6 +12,8 @@ blocked_by: ['@secret-egress-gateway-control']
 lane: secret-egress
 lane_seq: 4
 preparation: ready
+closed: 2026-12-11
+closed_by: agent
 ---
 
 # Move Microsoft native MCP and MSAL state into the companion
@@ -28,3 +30,9 @@ The native cache and its decryption key are owned by the same UID as the agent. 
 
 ## Focused checks
 Run focused Microsoft integration/mux and companion Go tests and the affected Settings browser specs at low concurrency. Qualify with native MCP and synthetic distinct UIDs for account switches, rotation/restart/crash, legitimate browser approval and denial, expired/replayed approvals, refused direct guarded calls, filesystem and token isolation, and partial upgrade/disconnect. Qualify one fresh provider sign-in on an approved disposable account before rollout.
+
+## Resolution
+
+### 2026-12-11T01:56:44Z · @agent
+
+All code items are landed behind the microsoft-protected switch: uncertain rotation needs a fresh sign-in, file fetches go as bounded byte transfer through the person side, and held connections are in the agent skill. Only the maintainer's live qualification remains (checklist in result.md); residuals are listed there.
