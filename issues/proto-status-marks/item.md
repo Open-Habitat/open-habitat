@@ -47,6 +47,10 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 
 (via conductor) Jari 11.12.2026, round F (waiting): perhaps direction 1 Hiljaa kotona, but rethink its colour: the yellow reads like a warning colour. Next round for F: Hiljaa kotona with calmer colour alternatives (not started yet; Jari asked for no new runs before the handoff).
 
+### 2026-12-11T06:52:10Z · @jari
+
+(via conductor) Jari 11.12.2026, round C2 (multiplayer on the row): direction 1 Kasvot. No extra rows (no second line, not even for new messages).
+
 ## Comments
 
 ### 2026-12-11T06:44:20Z · @jari
