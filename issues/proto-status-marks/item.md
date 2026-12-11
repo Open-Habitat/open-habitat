@@ -51,6 +51,10 @@ Maintainer 10.12.2026: design how every state a conversation and its agent can b
 
 (via conductor) Jari 11.12.2026, round C2 (multiplayer on the row): direction 1 Kasvot. No extra rows (no second line, not even for new messages).
 
+### 2026-12-11T07:00:17Z · @jari
+
+(via conductor) Jari 11.12.2026, wave round 2: the recommendation, direction 2 Harjat ja korkeus (crests and amplitude rise with every step from 8 to 32).
+
 ## Comments
 
 ### 2026-12-11T06:44:20Z · @jari
