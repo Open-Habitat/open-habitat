@@ -2,7 +2,7 @@
 created: 2026-12-12
 updated: 2026-12-12
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m9n11mmq8ndjtmxcff66h9e6/review-finding:sha1:e8d6f91d91788a3467577f314217c45aac5335ea
@@ -18,6 +18,8 @@ assessment_outcome: SPIN_OFF
 review_confidence: high
 review_severity: medium-high
 review_target: Pi editor question daemon diff
+lane: unlaned
+preparation: ready
 ---
 
 # Stop can stall when Pi awaits a dialog
@@ -29,3 +31,9 @@ Stop can leave a conversation stuck if Pi is awaiting a native dialog. An extens
 This path was confirmed by inspecting pinned Pi's RPC `editor` and `abort` handlers and `AgentSession.abort`, along with the abort and question handlers in `internal/daemon/conversation_linux.go`, the participant abort in `internal/daemon/guest_routes_linux.go`, and `piRPC.requestQueue` in `internal/daemon/pi_rpc_linux.go`. It was not exercised end to end. It also existed when the editor appeared as an unknown question with only Cancel. Other native dialogs awaited without an abort signal can have the same problem.
 
 Stop should complete or report an available recovery when Pi is blocked on a dialog. Test both Stop entry points with an extension that awaits a dialog, and preserve the distinction between stopping a run and a participant answering the owner's question. Simply cancelling the dialog before asking Pi to stop could let the extension continue in that gap, so cover that ordering explicitly.
+
+## Decisions
+
+### 2026-12-12T20:20:17Z · @jari
+
+(via conductor) 12.12.2026: accepted and laned.

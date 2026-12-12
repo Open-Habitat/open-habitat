@@ -3,12 +3,13 @@ created: 2026-12-12
 updated: 2026-12-12
 type: feature
 reporter: jari
-status: deferred
+status: open
 priority: normal
 related: ['@pi-feature-parity']
 preparation: pending
 provenance: chat
 source_ref: chat:2026-12-12/pi-parity-packages
+lane: unlaned
 ---
 
 # Prototype: continue a conversation another way (fork from a message, copy)
@@ -24,3 +25,7 @@ The round's brief: one feature, "try another way": continue as a new conversatio
 ### 2026-12-12T11:41:55Z · @jari
 
 (via conductor) 12.12.2026: not now; round 1 (recommended direction 1 Viestistä) waits for a real need.
+
+### 2026-12-12T20:20:17Z · @jari
+
+(via conductor) 12.12.2026: laned. Next action: Jari chooses the direction from round 1 (recommended 1 Viestistä), then implementation.
