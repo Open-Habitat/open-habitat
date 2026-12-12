@@ -17,3 +17,5 @@ Build `proto-editor-right-panel` as decided by Jari 12.12.2026: round 1 directio
 - The editor opens on the right in the one slot for both CodeMirror and VS Code, desktop and phone, replacing the left-side editor split; Takaisin works between editor and view.
 - The Polku navigation works for opening, switching and creating files; VS Code's own explorer is hidden where Habitat shows Polku.
 - Browser specs for open-from-conversation, switch file, new file, replace and return, phone; web unit suite green. Split into several landings if needed (slot model, editor move, Polku, phone).
+
+Part 1 delivery and checks are recorded in [result.md](result.md). Polku remains open.
