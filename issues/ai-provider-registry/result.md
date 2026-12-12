@@ -303,43 +303,52 @@ painikerivin.
   valitsin, keskustelun palautus ja Asetusten oletusmalli käyttävät yhä
   painikeriviä.
 
-## Part 1: rekisteri ja avaimet (pysäytetty ennen toteutusta)
+## Part 1: rekisteri ja avaimet
 
-**Avainten kirjoitusoikeus.** ADR 0044 sanoo myös CLI:n tallentavan avaimet
-ironin taakse, mutta tuotantokoodi ei tee näin. `agent credential` asioi
-henkilön daemonin `agent.sock`-rajapinnassa. Daemon kieltäytyy
-avaimen tallennuksesta ironin ollessa käynnissä (`key_kept_by_proxy`) ja
-CLI ohjaa Asetuksiin. CLI-poisto poistaa Pi:n merkinnän, ei ironissa
-olevaa avainta. Selaimessa gateway tunnistaa istunnon ja hoitaa molemmat
-päät; CLI:llä ei ole vastaavaa tunnistettua tallennus- tai poistopolkua
-gatewaylle. Pelkkä tarjoajalistan laajentaminen ei siis täytä vaatimusta.
+Rekisteri nimeää reitit Pi:n tarjoaja-id:llä sekä kertoo palvelun,
+maksutavan, alueen, mahdollisen paketin ja avaimen muodon. Testi tarkistaa
+avaimellisten reittien mallilistan, kohdepalvelimen ja avainotsakkeen
+kiinnitetyn Pi:n oikeista pyynnöistä. Selain saa reitit mallivastauksen
+`routes`-kentässä ja avainten tilat tunnisteittain `keys`-kentässä. Nykyiset
+Asetukset-rivit ja valitsimen tarjonta eivät muutu tässä osassa.
 
-**Kaksi Qwen-avainta samalla alueella.** Kiinnitetyn Pi 1.9.0:n
-`qwen-token-plan` ja `qwen-token-plan-individual` ovat eri tarjoaja-id:t,
-mutta jakavat saman palvelinosoitteen ja käyttävät samaa
-`Authorization`-otsaketta. Sama koskee niiden Kiina-versioita. Nykyinen
-iron-sääntö erottaa avaimen palvelimen, otsakkeen ja henkilön yhteisen
-proxy-tunnisteen mukaan. Henkilö- ja tiimiavainta ei näin voi erottaa.
+Gateway tallentaa ja poistaa henkilökohtaisen avaimen Asetusten nykyisillä
+reiteillä. Kun iron on käytössä, Pi saa vain henkilön `ohp_`-tunnisteen;
+daemon ei avaa avainvarastoa. CLI näyttää tilan mutta ohjaa iron-avaimen
+lisäyksen ja poiston Asetuksiin. Iron muodostaa sääntönsä rekisteristä, eikä
+systemd-yksikkö vaihdu. Ydinpaketti sisältää saman rekisterin kuin Go-koodi:
+varmennus vaatii tiedoston, koska Pi:n välityslataaja lukee sen.
 
 ### Decisions for later review
 
-- **CLI:** suositus on pitää avainten tallennus ja poisto yksin gatewaylla,
-  käyttää Asetuksia avainten muuttamiseen ja rajata CLI:n iron-tuki tässä
-  osassa tilan lukuun sekä ohjaukseen Asetuksiin. Jos CLI-kirjoitus ja
-  -poisto ovat pakollisia, päätä ensin, miten gateway tunnistaa CLI:n
-  kutsujan. Daemonille ei pidä antaa pääsyä avainvarastoon.
-- **Qwen:** jos molemmat paketit voi kytkeä samalle henkilölle samalla
-  alueella, suositus on käyttää reittikohtaista proxy-tunnistetta silloin,
-  kun reitit jakavat päätepisteen ja otsakkeen. Vaihtoehto on sallia vain
-  jompikumpi paketti aluetta kohden, mikä rajaa pyydettyä tarjontaa.
+- **Qwen:** yhdellä henkilöllä on kerrallaan yksi aktiivinen paketti kullakin
+  alueella. Vaihda paketti poistamalla ensin nykyinen. Pi:n aluekohtaiset
+  reitit jakavat päätepisteen, avainotsakkeen ja henkilön tunnisteen;
+  vaihdon aikana jo lähtenyt pyyntö saattaa siksi mennä saman henkilön
+  uuteen pakettiin. Tämä hyväksyttiin ilman reittikohtaisia tunnisteita.
+- **Kimi Code ja Qwen:** `interactive_only` estää avaimet jaetuista
+  sivustoavaimista sekä automaattisista otsikoista, kuvakkeista ja
+  tilannekatsauksista. Ennen niiden näyttämistä Asetuksissa pitää hoitaa
+  myös ajastetut ajot ja workerit, jotka voivat periä Pi:n tai työtilan
+  mallioletuksen. Tätä ei rakennettu rekisterin mukana.
+- **Alueellinen tarjonta:** Kimi Codella on vain Pi:n tuntema
+  Manner-Kiinan reitti. Qwenin Singapore-tiimireitti on Pi:n rekisterissä,
+  mutta [Alibaban tiimipaketin tuotekuvaus](https://www.alibabacloud.com/help/en/modelstudio/token-plan/team-version/product-introduction)
+  nimeää vain Pekingin; tarkista tuettu alue ennen Singapore-tiimireitin
+  tarjoamista.
+- **Google AI Ultra:** olemassa oleva Pi-kirjautuminen jää käyttöön, mutta
+  rekisteri erottaa sen uusille käyttäjille tarjottavasta Gemini-avaimesta.
+  SuperGrokia ei tarjota; xAI on avainreitti.
 
-**Osat 2–4:** eivät vielä voi nojata uuteen sopimukseen. Asetukset tarvitsevat
-reitin maksutavan, alueen, avaimen muodon ja tilan; mallivalitsin tarvitsee
-reitin kytkennän Pi:n tarjoaja-id:hen. Käyttöönoton on voitava tarjota mikä
-tahansa rekisterin reitti ja erottaa jaettavaksi kelpaava avainreitti
-henkilökohtaisesta Kimi Code -reitistä.
+**Osat 2–4:** kytke Pikavalinnat ja mallien ryhmät rekisterin reitteihin ja
+avaintiloihin; näytä Qwenin ryhmäkohtainen este käyttäjän kielellä. Käyttöönotto
+saa ehdottaa rekisterin reittejä (huomioi yllä olevat rajat), ja sivustoavain
+voi myöhemmin käyttää mitä tahansa `api_key`-reittiä alueineen. Tilausavaimet
+eivät ole jaettuja avaimia. Osa 1 ei laajenna sivustoavaimen kirjoituspolkua.
 
-**Tarkistus:** nykyiset daemonin credential-reittitestit sekä gatewayn
-iron-tallennus- ja käyttökatkotestit läpäisty. Ei tuotekoodi-, sopimus-,
-systemd- tai iron-konfiguraatiomuutoksia. Toteutuksen riippumatonta
-katselmointia, sopimus-, web- ja selaintestejä tai livekoetta ei ajettu.
+**Riippumaton katselmointi:** kaikki kolme havaintoa korjattiin. Olemassa
+olevien avainten siirto lukee literaalit yhdellä rajatulla daemon-kutsulla.
+Varma kieltäytyminen palauttaa aiemman iron-kytkennän, ja kahden Qwen-paketin
+ristiriita antaa saman 409-virheen ironilla ja ilman. Epävarman vastauksen
+jälkeen kytkentä jätetään paikalleen, koska Pi saattoi jo saada tunnisteen.
+Katselmoinnin ja tarkistusten aineisto: `/var/tmp/agent-keep/ai-provider-registry/part1/`.
