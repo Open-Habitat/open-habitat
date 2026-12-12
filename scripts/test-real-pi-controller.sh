@@ -6,14 +6,18 @@ art=${OH_PI_ARTIFACT_DIR:?set OH_PI_ARTIFACT_DIR to the directory containing the
 [[ $(id -u) != 0 ]] || { echo 'rootless invocation required' >&2; exit 1; }
 command -v podman >/dev/null
 [[ $(podman info --format '{{.Host.Security.Rootless}}') == true ]]
-for spec in 'cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8 node-v22.23.5-linux-x64.tar.xz' '396b0d8490b427dec858162977ca2ef202da87ed5415a85840a6553fad2d4306 pi-node-modules.tar.gz'; do
+# From the built amd64 core payload/runtime: tar --sort=name --mtime=@0
+# --owner=0 --group=0 --numeric-owner -cf - node_modules | gzip -1n
+for spec in 'cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8 node-v22.23.5-linux-x64.tar.xz' '91144e8b97e03d5815bca805a2a6dc83a1bad204740756c0f2584f7e5bbb7bbb pi-node-modules.tar.gz'; do
   read -r digest name <<< "$spec"
   [[ $(sha256sum "$art/$name" | cut -d' ' -f1) == "$digest" ]] || { echo 'pinned artifact missing or changed' >&2; exit 1; }
 done
-podman image exists localhost/open-habitat-vm-tools:prereq || { echo 'offline prerequisite image unavailable' >&2; exit 1; }
+image=${OH_PI_CONTROLLER_IMAGE:-localhost/open-habitat-vm-tools:prereq}
+podman image exists "$image" || { echo 'offline prerequisite image unavailable' >&2; exit 1; }
 [[ -x $repo/.tools/go/bin/go ]] && go=$repo/.tools/go/bin/go || go=$(command -v go || true)
 [[ -x $go ]] || { echo 'Go unavailable; run scripts/bootstrap-tools.sh or provide Go on PATH' >&2; exit 1; }
-export TMPDIR=/var/tmp
+source "$repo/scripts/scratch.sh"
+TMPDIR=$(oh_scratch_root); export TMPDIR
 mkdir -p "$repo/.cache"
 "$go" build -o "$repo/.cache/real-pi-controller" ./cmd/open-habitat
 chmod 755 "$repo/.cache/real-pi-controller"
@@ -25,4 +29,4 @@ podman run --rm --pull=never --network none --cap-drop=ALL --cap-add=SETUID --ca
   -v "$repo/internal/daemon/pi_device_helper.mjs:/fixture/helper.mjs:ro" \
   -v "$art/node-v22.23.5-linux-x64.tar.xz:/fixture/node.tar.xz:ro" \
   -v "$art/pi-node-modules.tar.gz:/fixture/pi.tar.gz:ro" \
-  localhost/open-habitat-vm-tools:prereq /usr/bin/python3 /fixture/proof.py
+  "$image" /usr/bin/python3 /fixture/proof.py

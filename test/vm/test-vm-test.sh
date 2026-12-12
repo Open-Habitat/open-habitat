@@ -4,7 +4,7 @@ repo=$(cd "$(dirname "$0")/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/repo/scripts" "$tmp/repo/test/vm" "$tmp/repo/.cache"
-cp "$repo/scripts/vm-test.sh" "$tmp/repo/scripts/"
+cp "$repo/scripts/vm-test.sh" "$repo/scripts/scratch.sh" "$tmp/repo/scripts/"
 cp "$repo/test/vm/image.env" "$repo/test/vm/cloud-init.yaml" "$repo/test/vm/Containerfile" "$repo/test/vm/qemu-launch.sh" "$repo/test/vm/test-qemu-launch.py" "$tmp/repo/test/vm/"
 run(){ "$tmp/repo/scripts/vm-test.sh" "$@"; }
 run self-test --json > "$tmp/out"

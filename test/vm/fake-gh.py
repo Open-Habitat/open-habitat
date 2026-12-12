@@ -48,8 +48,9 @@ if args==['auth','login','--hostname','github.com','--with-token','--git-protoco
 if args==['auth','setup-git','--hostname','github.com']:
     assert cred.is_file()
     finish(0)
-if args==['api','--hostname','github.com','user','--jq','{id: .id, login: .login}']:
+if args==['api','--hostname','github.com','user','--include','--jq','{id: .id, login: .login}']:
     assert cred.is_file()
+    print('HTTP/2.0 200 OK\nX-OAuth-Scopes: repo, read:org\n')
     print(json.dumps({'id':39999 if mode=='wrong-id' else (31001 if home.name=='agent-a' else 31002 if home.name=='agent-b' else 31003),'login':home.name.replace('-','')}))
     finish(0)
 if args==['config','get','git_protocol','--host','github.com']:

@@ -46,17 +46,40 @@ def drop(uid, gid=None):
         os.setuid(uid)
     return change
 
-def start(args, uid=None, env=None, fd=None, fdname='daemon'):
+def start(args, uid=None, env=None, listeners=None):
     def prepare():
         os.environ.update(env or {})
         if uid is not None:
             drop(uid)()
-    if fd is not None:
-        trampoline = 'import os,sys;fd=int(sys.argv[1]);os.dup2(fd,3);os.set_inheritable(3,True);os.environ.update(LISTEN_PID=str(os.getpid()),LISTEN_FDS="1",LISTEN_FDNAMES=sys.argv[2]);os.execv(sys.argv[3],sys.argv[3:])'
-        args = ['/usr/bin/python3','-c',trampoline,str(fd),fdname,*args]
-    p = subprocess.Popen(args, preexec_fn=prepare, pass_fds=(() if fd is None else (fd,)))
+    fds = tuple(s.fileno() for s in (listeners or {}).values())
+    if fds:
+        trampoline = '''import fcntl,os,sys
+originals = list(map(int,sys.argv[1].split(':')))
+fds = [fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, 3 + len(originals)) for fd in originals]
+for fd in originals: os.close(fd)
+for target, fd in enumerate(fds,3): os.dup2(fd,target)
+os.environ.update(LISTEN_PID=str(os.getpid()),LISTEN_FDS=str(len(fds)),LISTEN_FDNAMES=sys.argv[2])
+os.execv(sys.argv[3],sys.argv[3:])'''
+        args = ['/usr/bin/python3','-c',trampoline,':'.join(map(str,fds)),':'.join(listeners),*args]
+    p = subprocess.Popen(args, preexec_fn=prepare, pass_fds=fds)
     children.append(p)
     return p
+
+def start_daemon(directory, uid, binding):
+    listeners = {}
+    try:
+        for name in ('daemon', 'agent', 'guest'):
+            path = directory / (name + '.sock')
+            path.unlink(missing_ok=True)
+            s = listeners[name] = socket.socket(socket.AF_UNIX)
+            s.bind(str(path))
+            os.chown(path, uid, uid if name == 'agent' else GATEWAY)
+            path.chmod(0o600 if name == 'agent' else 0o660)
+            s.listen(64)
+        return start(['/fixture/product','daemon','exec','--config',binding], uid,
+                     {'HOME':'/home/'+directory.name,'PATH':'/usr/bin:/bin'}, listeners)
+    finally:
+        for s in listeners.values(): s.close()
 
 def denied(uid, code):
     p = subprocess.run(['/usr/bin/python3','-c',code], preexec_fn=drop(uid), capture_output=True)
@@ -111,7 +134,9 @@ def broker(listener):
                 index = {'31001':0,'31002':1}.get(r.get('id'))
                 if r.get('version') != 1 or r.get('provider') != 'github' or r.get('operation') not in ('authorize','ensure'):
                     index = None
-                if index is None:
+                if r.get('operation') == 'team_list' and r.get('provider') == 'github' and r.get('id') == '0':
+                    answer = {'version':1,'generation':2,'epoch':2,'access':{'mode':'allowlist','runtime_admission':False,'rows':[],'teams':[]}}
+                elif index is None:
                     answer = {'version':1,'failure':'denied'}
                 else:
                     name = NAMES[index]
@@ -143,7 +168,14 @@ class Model(http.server.BaseHTTPRequestHandler):
         self.wfile.write(b'data: [DONE]\n\n')
 
 def socket_ready(path):
-    return pathlib.Path(path).exists()
+    # The fixture itself created the socket. Only the daemon can answer it.
+    probe = '''import socket,sys
+with socket.socket(socket.AF_UNIX) as s:
+    s.settimeout(2)
+    s.connect(sys.argv[1])
+    s.sendall(b'GET /healthz HTTP/1.1\\r\\nHost: unix\\r\\nConnection: close\\r\\n\\r\\n')
+    sys.exit(not s.recv(64).startswith(b'HTTP/1.1 200'))'''
+    return subprocess.run(['/usr/bin/python3','-c',probe,str(path)], preexec_fn=drop(GATEWAY), capture_output=True).returncode == 0
 
 def port_ready(port):
     try:
@@ -185,7 +217,7 @@ try:
         mode = path.stat().st_mode
         path.chmod(0o755 if path.is_dir() or mode & 0o111 else 0o644)
     check(subprocess.check_output([str(RUNTIME/'bin/node'),'--version']).strip()==b'v22.23.5', 'node pin')
-    check(json.loads((PKG/'package.json').read_text())['version']=='0.85.1','Pi pin')
+    check(json.loads((PKG/'package.json').read_text())['version']=='1.10.0','Pi pin')
     check(all(p.lstat().st_uid==0 and (p.is_symlink() or not p.stat().st_mode & 0o022) for p in [RUNTIME,*RUNTIME.rglob('*')]),'immutable root-owned runtime')
     put('/opt/open-habitat/pi-runtime.json',{'node':str(RUNTIME/'bin/node'),'entry':str(PKG/'dist/index.js'),'manifest':str(PKG/'package.json')})
     gateway_dir = pathlib.Path('/etc/open-habitat')
@@ -217,13 +249,12 @@ try:
         directory=users/name;directory.mkdir();directory.chmod(0o710)
         for allowed in (GATEWAY,uid):subprocess.run(['setfacl','-m',f'u:{allowed}:--x',str(directory)],check=True)
         subprocess.run(['setfacl','-m','g::---',str(directory)],check=True)
-        path=directory/'daemon.sock';s=socket.socket(socket.AF_UNIX);s.bind(str(path));os.chown(path,uid,GATEWAY);os.chmod(path,0o660);s.listen(64)
+        path=directory/'daemon.sock'
         binding=f'/etc/open-habitat-daemon/daemon/user-mappings/daemon-{name}.json'
         put(binding,{'component':'daemon','handoff':{'gateway_uid':GATEWAY,'uid':uid,'username':name,'home':'/home/'+name,'socket':str(path),'provider':'github','subject':str(31001+index),'binding_file':binding}},0o640,0,uid)
         for parent in ('/etc/open-habitat-daemon','/etc/open-habitat-daemon/daemon','/etc/open-habitat-daemon/daemon/user-mappings'):
             os.chmod(parent,0o711)
-        p=start(['/fixture/product','daemon','exec','--config',binding],uid,{'HOME':'/home/'+name,'PATH':'/usr/bin:/bin'},s.fileno())
-        s.close()
+        p=start_daemon(directory, uid, binding)
         wait(lambda:p.poll() is not None or socket_ready(path),'daemon listener '+name,5)
         check(p.poll() is None,'daemon died '+name)
     check(denied(UIDS[0],"open('/home/agent-b/SYNTHETIC-IDENTITY').read()"),'cross UID home')
@@ -234,9 +265,10 @@ try:
         with socket.socket(socket.AF_UNIX) as root_peer:
             root_peer.settimeout(2)
             root_peer.connect(f'/run/open-habitat/users/{name}/daemon.sock')
-            root_peer.sendall(b'GET /healthz HTTP/1.1\r\nHost: unix\r\n\r\n')
-            try: reply=root_peer.recv(64)
-            except ConnectionResetError:reply=b''
+            try:
+                root_peer.sendall(b'GET /healthz HTTP/1.1\r\nHost: unix\r\n\r\n')
+                reply=root_peer.recv(64)
+            except (BrokenPipeError, ConnectionResetError): reply=b''
             check(reply==b'','root peer refused by daemon')
     subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=github.com','-addext','subjectAltName=DNS:github.com,DNS:api.github.com,DNS:host.fixture','-keyout','/etc/open-habitat/tls.key','-out','/etc/open-habitat/tls.crt'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     os.chown('/etc/open-habitat/tls.key',0,GATEWAY);os.chmod('/etc/open-habitat/tls.key',0o640)
@@ -245,6 +277,9 @@ try:
     provider=start(['/usr/bin/python3','/usr/local/sbin/product-fake-provider'])
     wait(lambda:provider.poll() is not None or port_ready(443),'OAuth fixture',5)
     check(provider.poll() is None,'OAuth fixture failed')
+    state=pathlib.Path('/var/lib/open-habitat-gateway')
+    state.mkdir(mode=0o700)
+    os.chown(state,GATEWAY,GATEWAY)
     config='/etc/open-habitat/gateway.json'
     put(config,{'component':'gateway','listen':'127.0.0.1:8443','tls_cert':'/etc/open-habitat/tls.crt','tls_key':'/etc/open-habitat/tls.key','gateway_uid':GATEWAY,'oauth':{'client_id':'fixture-client','client_secret':'fixture-secret','callback_url':ORIGIN+'/auth/github/callback','origin':ORIGIN}},0o640,0,GATEWAY)
     # Product gateway requires systemd-style activation for its private,
@@ -254,7 +289,7 @@ try:
     control.bind(str(revoke))
     os.chown(revoke,0,0);revoke.chmod(0o600)
     control.listen(8)
-    gateway=start(['/fixture/product','gateway','exec','--config',config],GATEWAY,{'HOME':'/var/empty/open-habitat-gateway','SSL_CERT_FILE':'/etc/open-habitat/tls.crt'},control.fileno(),fdname='revoke')
+    gateway=start(['/fixture/product','gateway','exec','--config',config],GATEWAY,{'HOME':'/var/empty/open-habitat-gateway','SSL_CERT_FILE':'/etc/open-habitat/tls.crt'},{'revoke':control})
     control.close()
     wait(lambda:gateway.poll() is not None or port_ready(8443),'gateway listener',5)
     check(gateway.poll() is None,'gateway died')
@@ -319,7 +354,7 @@ try:
             check(code==200,'status '+str(code))
             view=json.loads(body)
             last.update(view)
-            return view['command_id']==command and view['send_receipt']=='accepted' and view['turn_settled'] is not None and view['turn_settled']['state']=='settled' and view['native_history']=='readable'
+            return view['command_id']==command and view['send_receipt']=='accepted' and view['turn_settled'] is not None and view['turn_settled']['state']=='settled' and view['native_history']=='present'
         try: wait(settled,'Pi status/settlement '+name,20)
         except RuntimeError:
             print('settlement diagnostic',name,{k:last.get(k) for k in ('state','ack','command_id','native_history')},'provider calls',len(Model.calls),file=sys.stderr)
@@ -337,6 +372,7 @@ try:
         events_url=ORIGIN+'/api/v1/events?after='+urllib.parse.quote(starting_cursor)
         with op.open(events_url,timeout=27) as stream:
             check(stream.status==200,'events admission')
+            check(stream.readline()==b': open\n' and stream.readline()==b'\n','SSE opens')
             event_id=stream.readline().decode().strip()
             check(event_id.startswith('id: ev1:'),'event cursor')
             kind=stream.readline().decode().strip()
@@ -380,11 +416,12 @@ try:
                 check(found,'mid-turn resume persisted entry')
         resume=urllib.request.Request(events_url,headers={'Last-Event-ID':starting_cursor})
         with op.open(resume,timeout=27) as stream:
+            check(stream.readline()==b': open\n' and stream.readline()==b'\n','SSE reopens')
             check(stream.readline().decode().strip()==event_id,'reconnect replays exact cursor')
             check(stream.readline().decode().strip()==kind,'reconnect replays kind')
             check(stream.readline().decode().strip()==body,'reconnect replays exact payload')
         code,_,data=request(op,route+'/send',{'message':msg,'command_id':command},csrf)
-        check(code==409,'no duplicate dispatch')
+        check(code==200 and json.loads(data)['command_id']==command and len(Model.calls)==index+1,'repeat observes the command without dispatch')
         code,_,body=request(op,route+'/status');view=json.loads(body)
         code,_,history=request(op,view['history_query']+'?limit=200')
         check(code==200 and msg.encode() in history and b'hello from synthetic' in history,'fresh native gateway history')
@@ -398,20 +435,20 @@ try:
     for index,op in enumerate(browsers):
         route='/api/v1/conversations/'+handles[index][3:]
         code,_,body=request(op,route+'/continue',csrf=browser_csrf[index])
-        check(code==409 and json.loads(body)['error']['code']=='writer_conflict','live child denies continuation')
-        code,_,body=request(op,route+'/status')
+        check(code==200 and json.loads(body)['agent_id']==handles[index] and json.loads(body)['state'] in ('idle','running'),'wake returns the live child: '+repr(body[:200]))
+        code,_,body=request(op,route+'/status?continuation=true')
         check(code==200 and json.loads(body)['continuation']=='writer_present','live child status refuses continuation')
         check(request(op,route+'/stop',csrf=browser_csrf[index])[0]==200,'stop Pi')
-        wait(lambda: request(op,route+'/status')[0]==200 and json.loads(request(op,route+'/status')[2])['state']=='uncertain', 'Pi stopped', 15)
+        wait(lambda: request(op,route+'/status')[0]==200 and json.loads(request(op,route+'/status')[2])['state']=='stopped', 'Pi stopped', 15)
         if index == 0:
             native = next(p for p in pathlib.Path('/home/agent-a/.pi/agent/sessions').rglob('*.jsonl') if json.loads(p.read_bytes().splitlines()[0])['id']==handles[index][3:])
             with native.open('ab') as f: f.write(b'{"type":\n')
-            check(json.loads(request(op,route+'/status')[2])['continuation']=='unproven','corrupt native history unproven')
+            check(json.loads(request(op,route+'/status?continuation=true')[2])['continuation']=='history_damaged','corrupt native history detected')
             code,_,body=request(op,route+'/continue',csrf=browser_csrf[index])
-            check(code==409 and json.loads(body)['error']['code']=='control_uncertain','corrupt history denies continuation')
+            check(code==409 and json.loads(body)['error']['code']=='history_damaged','corrupt history denies continuation')
             with native.open('rb+') as f:
                 f.seek(-len(b'{"type":\n'),2); f.truncate()
-        wait(lambda: json.loads(request(op,route+'/status')[2])['continuation']=='eligible','reaped child eligible',15)
+        wait(lambda: json.loads(request(op,route+'/status?continuation=true')[2])['continuation']=='eligible','reaped child eligible',15)
         code,_,body=request(op,route+'/continue',csrf=browser_csrf[index])
         check(code==200,'continue '+str(code)+' '+body[:120].decode(errors='replace'))
         command=f'aabbccdd-0000-4000-8000-{index+3:012d}'
@@ -419,19 +456,24 @@ try:
         check(code==200,'continued send '+str(code)+' '+body[:120].decode(errors='replace'))
         def continued():
             code,_,body=request(op,route+'/status')
-            return code==200 and json.loads(body)['command_id']==command and json.loads(body)['ack']=='accepted' and json.loads(body)['native_history']=='readable'
+            status = json.loads(body)
+            if code != 200 or status['command_id'] != command or status['ack'] != 'accepted' or not status['turn_settled']:
+                return False
+            code,_,page = request(op,status['history_query']+'?limit=200')
+            return code == 200 and status['turn_settled']['native_key'] in {e['entry_key'] for e in json.loads(page)['entries']} and b'continued proof' in page
         wait(continued,'continued Pi settlement',20)
-    check(request(browsers[0],'/api/v1/conversations/'+handles[1][3:]+'/continue',csrf=browser_csrf[0])[0]==404,'foreign continue denied')
+    code,_,body=request(browsers[0],'/api/v1/conversations/'+handles[1][3:]+'/continue',csrf=browser_csrf[0])
+    check(code==409 and json.loads(body)['error']['code']=='read_only_history','foreign continue denied without a local origin')
     # A terminal-native history has no host origin marker. Remove a disposable
     # fixture marker to exercise that refusal with an otherwise valid lease.
     route='/api/v1/conversations/'+handles[1][3:]
     check(request(browsers[1],route+'/stop',csrf=browser_csrf[1])[0]==200,'stop before missing-origin test')
+    wait(lambda: json.loads(request(browsers[1],route+'/status')[2])['state']=='stopped','terminal fixture stopped',10)
     lock=pathlib.Path('/home/agent-b/pi-owners')/(handles[1][3:]+'.lock')
     subprocess.run(['/usr/bin/python3','-c','import sys;open(sys.argv[1],"wb").close()',str(lock)],preexec_fn=drop(UIDS[1]),check=True)
-    wait(lambda: json.loads(request(browsers[1],route+'/status')[2])['state']=='uncertain','terminal fixture stopped',10)
     code,_,body=request(browsers[1],route+'/continue',csrf=browser_csrf[1])
     check(code==409 and json.loads(body)['error']['code']=='read_only_history','unmarked history denied')
-    check(json.loads(request(browsers[1],route+'/status')[2])['continuation']=='read_only_history','terminal history status read-only')
+    check(json.loads(request(browsers[1],route+'/status?continuation=true')[2])['continuation']=='read_only_history','terminal history status read-only')
 
     check(request(browser()[0],'/api/v1/conversations')[0]==401,'anonymous deny')
     check(len(Model.calls)==4,'one native request per send, no retry')
@@ -439,15 +481,11 @@ try:
     # the old controller handle is lost but native history remains readable.
     old = children[0]
     old.terminate();old.wait(timeout=5)
-    path=users/'agent-a'/'daemon.sock'
-    path.unlink()
-    s=socket.socket(socket.AF_UNIX);s.bind(str(path));os.chown(path,UIDS[0],GATEWAY);os.chmod(path,0o660);s.listen(64)
-    replacement=start(['/fixture/product','daemon','exec','--config','/etc/open-habitat-daemon/daemon/user-mappings/daemon-agent-a.json'],UIDS[0],{'HOME':'/home/agent-a','PATH':'/usr/bin:/bin'},s.fileno())
-    s.close()
+    replacement=start_daemon(users/'agent-a', UIDS[0], '/etc/open-habitat-daemon/daemon/user-mappings/daemon-agent-a.json')
     wait(lambda:replacement.poll() is not None or request(browsers[0],'/api/v1/onboarding/pi/status')[0]==200,'daemon restart status',10)
     check(replacement.poll() is None,'restart daemon exited')
     code,_,data=request(browsers[0],'/api/v1/conversations/'+handles[0][3:]+'/status')
-    check(code==404,'old handle cannot be reused implicitly after restart')
+    check(code==200 and json.loads(data)['state']=='stopped' and not json.loads(data)['command_id'],'restart shows history without a live handle')
     code,_,data=request(browsers[0],'/api/v1/conversations/'+handles[0][3:]+'/continue',csrf=browser_csrf[0])
     check(code==200,'restart continuation after lock + history proof '+str(code)+' '+data[:120].decode(errors='replace'))
     code,_,data=request(browsers[0],'/api/v1/agents/'+handles[0]+'/history?limit=200')
@@ -456,7 +494,7 @@ try:
     for name in NAMES:
         home=pathlib.Path('/home')/name
         check(subprocess.run(['/usr/bin/python3','-c',"import pathlib,sys;sys.exit(not any(pathlib.Path.home().joinpath('.pi/agent/sessions').rglob('*.jsonl')))"] ,preexec_fn=drop(UIDS[NAMES.index(name)]),env={'HOME':str(home),'PATH':'/usr/bin:/bin'}).returncode==0,'native Pi JSONL '+name)
-    print(json.dumps({'status':'passed','scope':'rootless-real-pi-controller','uids':[21001,21002,21003],'native_pi':'0.85.1','node':'22.23.5','provider_calls':len(Model.calls),'oauth':'loopback TLS synthetic','broker':'static canonical protocol fixture','daemon_restart':'explicit_continuation_with_lock_and_history_proof','systemd':False,'browser_chromium':False}))
+    print(json.dumps({'status':'passed','scope':'rootless-real-pi-controller','uids':[21001,21002,21003],'native_pi':'1.10.0','node':'22.23.5','provider_calls':len(Model.calls),'oauth':'loopback TLS synthetic','broker':'static canonical protocol fixture','daemon_restart':'explicit_continuation_with_lock_and_history_proof','systemd':False,'browser_chromium':False}))
 except Exception as e:
     import traceback
     print(json.dumps({'status':'failed','reason':str(e)[:220], 'line':traceback.extract_tb(e.__traceback__)[-1].lineno}),file=sys.stderr)
