@@ -212,7 +212,9 @@ export function EditorPath({
           if (!open && !operation.current) close(false);
         }}
         isKeyboardDismissDisabled={creating}
-        shouldCloseOnInteractOutside={() => !operation.current}
+        shouldCloseOnInteractOutside={(element) =>
+          !operation.current && !anchor.current?.contains(element)
+        }
         isNonModal
         placement="bottom start"
         offset={4}

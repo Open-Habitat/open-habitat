@@ -1217,8 +1217,11 @@ for (const width of [1366, 390])
       );
       await page.getByTestId("editor-text-toggle").click();
       // Opening and closing the picker must not reset an explicit choice.
+      const picker = page.getByTestId("editor-file-picker");
       await page.getByTestId("editor-picker").click();
+      await expect(picker).toBeVisible();
       await page.getByTestId("editor-picker").click();
+      await expect(picker).toBeHidden();
       await expect(preview).toHaveCount(0);
       const line = (text: string) =>
         doc.locator(".cm-line").filter({ hasText: new RegExp(`^${text}$`) });

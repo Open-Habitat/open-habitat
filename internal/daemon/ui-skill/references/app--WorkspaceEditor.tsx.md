@@ -187,8 +187,12 @@ function WorkspaceEditorInner({
   useLayoutEffect(() => {
     // These are a window's document and one folder reveal, not route history.
     openGeneration.current++;
-    setVsPath((before) => before?.window === workspaceId ? before : undefined);
-    setVsFolder((before) => before?.window === workspaceId ? before : undefined);
+    setVsPath((before) =>
+      before?.window === workspaceId ? before : undefined,
+    );
+    setVsFolder((before) =>
+      before?.window === workspaceId ? before : undefined,
+    );
   }, [workspaceId]);
   // `frame` is the VS Code window's workspace where it differs from the
   // file's: one window opens files of any workspace by their own path.
@@ -659,7 +663,10 @@ function WorkspaceEditorInner({
         case "ready": {
           setPhase("ready");
           const queued = pendingOpen.current;
-          if (queued && (queued.frame ?? queued.workspace) === frame.workspace) {
+          if (
+            queued &&
+            (queued.frame ?? queued.workspace) === frame.workspace
+          ) {
             pendingOpen.current = undefined;
             if (latest.current.workspaceId === frame.workspace)
               void deliver(queued.ref, queued.workspace);
@@ -786,7 +793,10 @@ function WorkspaceEditorInner({
                 onOpen={(path) => {
                   openGeneration.current++;
                   setOpened(undefined);
-                  if (phaseRef.current === "ready" && frame?.workspace === workspaceId)
+                  if (
+                    phaseRef.current === "ready" &&
+                    frame?.workspace === workspaceId
+                  )
                     void deliver({ path }, vsWorkspace);
                   else
                     pendingOpen.current = {

@@ -1793,8 +1793,8 @@ const fi = {
     },
     D01: {
       name: "Editori",
-      lead: "Työtilan tiedosto muokattavana keskustelun vieressä; otsikko on tiedoston nimi.",
-      know: "Agentin muutokset tulevat auki olevaan tiedostoon, ja ristiriidassa valitset, mikä jää.",
+      lead: "Muokkaa työtilan tiedostoa keskustelun vieressä. Vaihda tiedostoa editorin polusta.",
+      know: "CodeMirrorissa agentin muutokset tulevat auki olevaan tiedostoon. Ristiriidassa valitset, mikä jää.",
     },
     D02: {
       name: "Tiedoston polku",
@@ -4286,8 +4286,8 @@ export const explainModeText = catalog(
       },
       D01: {
         name: "Editor",
-        lead: "A workspace file open for editing beside the conversation; the title is the file's name.",
-        know: "The agent's changes arrive in the open file, and in a conflict you choose what stays.",
+        lead: "Edit a workspace file beside the conversation. Use the path to switch files.",
+        know: "In CodeMirror, the agent's changes appear in the open file. If they conflict, you choose what stays.",
       },
       D02: {
         name: "File path",

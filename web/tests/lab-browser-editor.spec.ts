@@ -29,8 +29,8 @@ for (const width of [1440, 390])
           (_, i) => `// synthetic line ${i + 1}`,
         ).join("\n"),
       );
-      for (const mode of ["split", "full"]) {
-        if (mode === "full")
+      for (const mode of width === 390 ? ["full"] : ["split", "full"]) {
+        if (mode === "full" && width !== 390)
           await page.getByTestId("hide-conversation").click();
         await doc.press("Control+End");
         await expect(

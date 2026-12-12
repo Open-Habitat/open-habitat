@@ -42,7 +42,6 @@ for (const width of [1440, 390]) {
       // remains a safe action in Explain mode, also at phone width.
       await pressHeaderRow(page, "explain");
       await openHeaderPanel(page, "toggle-editor");
-      if (width === 390) await page.getByTestId("hide-conversation").click();
       const path = page.getByTestId("editor-picker");
       const card = page.getByTestId("explain-card");
       const explain = async (target: typeof path, id: string) => {

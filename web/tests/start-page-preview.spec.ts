@@ -44,7 +44,6 @@ for (const width of [1440, 390])
       }
       await page.goto("/agents/pi:a1a1a1a1-0000-4000-8000-000000000001");
       await openHeaderPanel(page, "toggle-editor");
-      if (width === 390) await page.getByTestId("hide-conversation").click();
       const state = await (await page.request.get("/api/v1/snapshot")).json();
       const root = state.workspaces.find(
         (w: { name: string }) => w.name === "aurinkokello",
