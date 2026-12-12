@@ -302,3 +302,44 @@ painikerivin.
 - *Vain kirjoituskentän valitsin* vaihtui; Uusi keskustelu -sivun
   valitsin, keskustelun palautus ja Asetusten oletusmalli käyttävät yhä
   painikeriviä.
+
+## Part 1: rekisteri ja avaimet (pysäytetty ennen toteutusta)
+
+**Avainten kirjoitusoikeus.** ADR 0044 sanoo myös CLI:n tallentavan avaimet
+ironin taakse, mutta tuotantokoodi ei tee näin. `agent credential` asioi
+henkilön daemonin `agent.sock`-rajapinnassa. Daemon kieltäytyy
+avaimen tallennuksesta ironin ollessa käynnissä (`key_kept_by_proxy`) ja
+CLI ohjaa Asetuksiin. CLI-poisto poistaa Pi:n merkinnän, ei ironissa
+olevaa avainta. Selaimessa gateway tunnistaa istunnon ja hoitaa molemmat
+päät; CLI:llä ei ole vastaavaa tunnistettua tallennus- tai poistopolkua
+gatewaylle. Pelkkä tarjoajalistan laajentaminen ei siis täytä vaatimusta.
+
+**Kaksi Qwen-avainta samalla alueella.** Kiinnitetyn Pi 1.9.0:n
+`qwen-token-plan` ja `qwen-token-plan-individual` ovat eri tarjoaja-id:t,
+mutta jakavat saman palvelinosoitteen ja käyttävät samaa
+`Authorization`-otsaketta. Sama koskee niiden Kiina-versioita. Nykyinen
+iron-sääntö erottaa avaimen palvelimen, otsakkeen ja henkilön yhteisen
+proxy-tunnisteen mukaan. Henkilö- ja tiimiavainta ei näin voi erottaa.
+
+### Decisions for later review
+
+- **CLI:** suositus on pitää avainten tallennus ja poisto yksin gatewaylla,
+  käyttää Asetuksia avainten muuttamiseen ja rajata CLI:n iron-tuki tässä
+  osassa tilan lukuun sekä ohjaukseen Asetuksiin. Jos CLI-kirjoitus ja
+  -poisto ovat pakollisia, päätä ensin, miten gateway tunnistaa CLI:n
+  kutsujan. Daemonille ei pidä antaa pääsyä avainvarastoon.
+- **Qwen:** jos molemmat paketit voi kytkeä samalle henkilölle samalla
+  alueella, suositus on käyttää reittikohtaista proxy-tunnistetta silloin,
+  kun reitit jakavat päätepisteen ja otsakkeen. Vaihtoehto on sallia vain
+  jompikumpi paketti aluetta kohden, mikä rajaa pyydettyä tarjontaa.
+
+**Osat 2–4:** eivät vielä voi nojata uuteen sopimukseen. Asetukset tarvitsevat
+reitin maksutavan, alueen, avaimen muodon ja tilan; mallivalitsin tarvitsee
+reitin kytkennän Pi:n tarjoaja-id:hen. Käyttöönoton on voitava tarjota mikä
+tahansa rekisterin reitti ja erottaa jaettavaksi kelpaava avainreitti
+henkilökohtaisesta Kimi Code -reitistä.
+
+**Tarkistus:** nykyiset daemonin credential-reittitestit sekä gatewayn
+iron-tallennus- ja käyttökatkotestit läpäisty. Ei tuotekoodi-, sopimus-,
+systemd- tai iron-konfiguraatiomuutoksia. Toteutuksen riippumatonta
+katselmointia, sopimus-, web- ja selaintestejä tai livekoetta ei ajettu.
