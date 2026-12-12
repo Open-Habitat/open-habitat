@@ -278,6 +278,120 @@ Order: 1, then 2 and 3 together, then 4, 5, 6. Item 1 can end the plan.
    guard, instead of relying on Pi-side filtering. Smallest design that keeps
    workers from posting unasked; confirm in the spike.
 
+## Spike
+
+Run 12 Dec 2026 from a server with a user token (`xoxp-`) of an internal app
+in a free Slack workspace, created from the manifest in section 2 (no browser
+sign-in; Slack's sign-in is behind a reCAPTCHA, so the OAuth consent step itself
+was not run: the token was installed by a person beforehand). Raw responses,
+with the workspace identifiers, are under `/var/tmp/agent-keep/slack-integration/`
+on the host that ran it; nothing from there is in the repository.
+
+### Findings
+
+1. **Slack's MCP server accepts the bearer user token, but refuses the app
+   until the app's MCP switch is on.** `initialize` with `Authorization:
+   Bearer xoxp-...` returns HTTP 400 and a JSON-RPC error `-32600`, "App is not
+   enabled for Slack MCP server access", with a link to the app's settings
+   page. Authentication itself passed: a bad token gives HTTP 401
+   `invalid_token`, no header gives `missing_authorization_header`, both with
+   `WWW-Authenticate: Bearer resource_metadata=...`. The switch is the manifest
+   field `settings.is_mcp_enabled: true` (Settings, Agents page in the app UI).
+   **The manifest of this spike lacked it, so the plan's manifest must carry
+   it.** The switch can not be flipped with a user token:
+   `apps.manifest.*` needs an app-configuration token (`app_configurations:read`
+   /`write`), obtained from the signed-in Slack UI. Consequence: tool listing,
+   channel list, history, search and posting **through MCP were not exercised**;
+   the tool names and their scopes are only what the docs list. It is a quick
+   follow-up once the switch is on (one person with the workspace signed in).
+   Nothing says the free plan refuses the server: the refusal was about the
+   switch, not the plan.
+2. **MCP discovery is as the docs say.** `.well-known/oauth-protected-resource`
+   and `oauth-authorization-server` answer; authorization endpoint
+   `slack.com/oauth/v2_user/authorize`, token endpoint
+   `slack.com/api/oauth.v2.user.access`, `client_secret_post` only, PKCE S256
+   supported, grant types `authorization_code`, `refresh_token` and a JWT
+   bearer. No registration endpoint, confirming the recommendation that
+   Habitat runs the code exchange itself. The advertised scope list also
+   contains scopes the plan leaves out (canvases, lists, to-dos, reactions,
+   files, `*:write`), so Habitat's allowlist, not the scope list, must keep
+   them away from the agent.
+3. **The Web API fallback works with exactly the manifest scopes**, on the free
+   plan. `auth.test` ok; the `x-oauth-scopes` response header lists the granted
+   scopes (usable for the read-back planned in section 2). Verified:
+   `conversations.list` (channels, plus the person's DMs), `conversations.history`,
+   `conversations.replies`, `users.list`, `assistant.search.context`
+   (returns `channels`, `files`, `messages`, `users` groups) and `chat.postMessage`
+   (top-level and thread reply, as the person). `search.messages` fails with
+   `missing_scope` `search:read`: the old search method needs a scope the
+   plan deliberately omits, so only `assistant.search.context` is usable.
+   Wrong or missing grants answer `ok:false` with `error: missing_scope`,
+   `needed:` and `provided:` lists (and `x-accepted-oauth-scopes` on the
+   response header); an unknown channel `channel_not_found`; a bad token
+   `invalid_auth`. All with HTTP 200, so a client must read `ok`, not the status.
+4. **Rate limits.** 80 consecutive `conversations.history` calls (limit 1) in
+   one burst from the internal app all returned 200: no 429, and no
+   `X-RateLimit-*` header; Slack documents only `Retry-After` on 429, and
+   the headers list exposes `retry-after`. That fits internal apps keeping the
+   Tier 3 limit and not the 1 per minute of unlisted distributed apps (the
+   plan's deciding fact), but the 429 shape itself was not provoked. A burst
+   of 80 did not reach the limit; the plan's 50+ per minute is only a lower
+   bound. No messages needed deleting.
+5. **Seeding.** `conversations.create` fails: `missing_scope`, needing
+   `channels:write` (or the group/IM/MPIM variants), which the plan omits on
+   purpose. So no extra channels were made; three messages and one thread
+   reply were posted in the workspace's default channel instead. Posting needs
+   only `chat:write`, as planned.
+6. **Redirect.** The manifest with `https://localhost:18443/slack/callback`
+   was accepted by Slack when the app was created, so Slack lets a
+   configured redirect be localhost over HTTPS. Slack's OAuth page says the
+   `redirect_uri` "must use HTTPS" and "must match or be a subdirectory of" a
+   configured redirect URL (scheme, host and port must match; so not
+   an exact match, a subpath works); with more than one configured URL it must
+   be sent in both the authorize and the exchange step. The docs say nothing
+   about localhost. **Not verified:** the authorize round trip, because it needs
+   the signed-in consent page. What the product needs: a pasted redirect works
+   by the browser navigating to the HTTPS address and failing to connect, with
+   the address bar still holding `?code=`; that is the same as the `http://localhost`
+   pasted login of Google and Dropbox, but a browser may show a certificate or
+   HSTS warning page first, which is worse for a customer's employee. The
+   recommended form is therefore a static page on the installation's own
+   HTTPS origin that only shows the code (the manifest generated by Habitat
+   carries that URL; no authority moves, since the page cannot exchange
+   anything without the client secret); `https://localhost:<port>/...` stays
+   as the lab fallback and is what was tested.
+
+### What the spike changes in the cut
+
+- Section 2 and the operator manifest: add `settings.is_mcp_enabled: true`.
+  Add to the operator guide that the person who creates the app must confirm the
+  Agents switch is on, and that Habitat treats the "App is not enabled for Slack
+  MCP server access" error as its own Settings state ("the app is missing the MCP
+  switch", pointing at the manifest) rather than as login expired.
+- Section 3 and item 3 of the cut: read back scopes from the
+  `x-oauth-scopes` header of `auth.test`; the exchange response carries them too.
+- Item 1 (`slack-spike-real-workspace`) is split: the Web API half is **done
+  here**. What remains is small and needs the workspace signed in by a person:
+  (a) turn the MCP switch on (or update the manifest with it), (b) list tools
+  and run channel list, history, search and post through MCP, (c) run one real
+  authorize round trip with the redirect form chosen, (d) provoke a 429 on
+  `conversations.history`/`assistant.search.context` and note `Retry-After`.
+  Items 2 to 6 can be scheduled in parallel with (a)-(d), because the Web
+  API fallback means the route does not depend on MCP being refused.
+- Item 4's relay: unchanged; still the one real addition. If MCP turns out
+  unavailable after (a), the fallback of tools over the Web API is viable with
+  the verified scope set and the same guard.
+
+### Decisions for later review
+
+7. **Spike ended without the MCP tool listing.** Alternative: ask for the
+   MCP switch and wait (hours); chosen not to block, since the remainder needs a
+   signed-in person and the Web API results already show that the scopes are
+   enough. Cost: the MCP half of the recommendation stays "supported by the
+   docs, the token accepted, tools unverified".
+8. **No extra seed channels**: not possible within the plan's scopes, and the
+   scope set was not widened for a spike.
+
 ## Sources
 
 - Slack MCP server overview: https://docs.slack.dev/ai/slack-mcp-server/
