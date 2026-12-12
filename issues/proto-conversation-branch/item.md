@@ -1,0 +1,19 @@
+---
+created: 2026-12-12
+updated: 2026-12-12
+type: feature
+reporter: jari
+status: open
+priority: normal
+related: ['@pi-feature-parity']
+preparation: ready
+provenance: chat
+source_ref: chat:2026-12-12/pi-parity-packages
+lane: unlaned
+---
+
+# Prototype: continue a conversation another way (fork from a message, copy)
+
+From `pi-feature-parity` (research.md): Pi lets a terminal user fork a session from an earlier message (`/fork`), clone it at its current point (`/clone`) and navigate the session tree (`/tree`). Habitat can only go back within the same conversation ("Palaa tähän"). The maintainer (12.12.2026) asked which coherent features could be brought over; this is the first: trying another way without losing the current one.
+
+Next action: a prototype round. One feature, "try another way": continue as a new conversation from an earlier message of mine (edit the message first), copy the conversation at its latest point (for example before switching model), how the two conversations show their relation in the rail and header, and how this relates to the existing "Palaa tähän" rewind and its file restore. Files in the workspace are shared, not copied: show how that is made clear.
