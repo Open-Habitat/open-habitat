@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -90,6 +91,25 @@ it("enables saving a literal Gemini key, not another provider's key or a native 
     fireEvent.change(input, { target: { value } });
     expect(save.disabled).toBe(false);
   }
+});
+
+it("keeps a save receipt when the older inline credential read arrives last", async () => {
+  let releaseRead!: (value: Response) => void;
+  const stale = new Promise<Response>((resolve) => {
+    releaseRead = resolve;
+  });
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, options) =>
+    options?.method === "POST" ? json(credentials("abcd")) : stale,
+  );
+  render(<PiCredentials csrf="csrf" providers={["anthropic"]} />);
+  fireEvent.change(screen.getByTestId("api-key-input"), {
+    target: { value: `sk-ant-${"x".repeat(24)}abcd` },
+  });
+  fireEvent.click(screen.getByTestId("api-key-save"));
+  const state = screen.getByTestId("api-key-state");
+  await waitFor(() => expect(state.textContent).toContain("abcd"));
+  await act(async () => releaseRead(json(credentials("old1"))));
+  expect(state.textContent).toContain("abcd");
 });
 
 it("a key the person changed to their own is theirs", async () => {

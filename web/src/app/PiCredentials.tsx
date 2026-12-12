@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import updateSchema from "../../../contracts/v1/pi-credential-update.schema.json";
 import {
   routeKeyFits,
@@ -56,9 +56,11 @@ export function PiCredentials({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
+  const reading = useRef<AbortController>(null);
   useEffect(() => {
     void revision;
     const controller = new AbortController();
+    reading.current = controller;
     setData(undefined);
     setKey("");
     void fetchCredentials(controller.signal)
@@ -72,6 +74,8 @@ export function PiCredentials({
   }, [revision]);
   const change = async (provider: string) => {
     if (!csrf || busy) return;
+    // The initial read can still be in flight; it predates the save receipt.
+    reading.current?.abort();
     setBusy(true);
     setError("");
     setKey("");

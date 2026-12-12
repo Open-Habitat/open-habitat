@@ -178,17 +178,33 @@ test("an API key saved in its onboarding row is stored and shown by its suffix",
   page,
 }) => {
   await aiStep(page);
-  await choose(page, "deepseek_key").click();
-  const row = option(page, "deepseek_key");
-  await row
-    .getByTestId("api-key-input")
-    .fill("sk-deepseekdeepseekdeepseekabcd");
-  await row.getByRole("button").and(row.getByTestId("api-key-save")).click();
-  await expect(row.getByTestId("api-key-state")).toHaveAttribute(
-    "data-present",
-    "true",
+  const initial = page.waitForResponse(
+    (r) =>
+      new URL(r.url()).pathname === "/api/v1/pi/credentials" &&
+      r.request().method() === "GET",
   );
-  await expect(row.getByTestId("api-key-state")).toContainText("sk-…abcd");
+  await choose(page, "deepseek_key").click();
+  // Diagnose an unavailable native fixture separately from a failed save.
+  expect((await initial).status()).toBe(200);
+  const row = option(page, "deepseek_key");
+  const key = "sk-deepseekdeepseekdeepseekabcd";
+  const receipt = page.waitForResponse(
+    (r) =>
+      new URL(r.url()).pathname === "/api/v1/pi/credentials" &&
+      r.request().method() === "POST",
+  );
+  await row.getByTestId("api-key-input").fill(key);
+  await row.getByRole("button").and(row.getByTestId("api-key-save")).click();
+  expect((await receipt).status()).toBe(200);
+  const readback = await page.request.get("/api/v1/pi/credentials");
+  expect(readback.status()).toBe(200);
+  expect(await readback.json()).toMatchObject({
+    keys: { deepseek: { present: true, suffix: "abcd" } },
+  });
+  const status = row.getByTestId("api-key-state");
+  await expect(status).toHaveAttribute("data-present", "true");
+  await expect(status).toContainText("abcd");
+  await expect(status).not.toContainText(key);
   await expect(row.getByTestId("api-key-input")).toHaveValue("");
 });
 
@@ -217,7 +233,12 @@ test("the site's default is offered alone and the person can switch to another s
     .and(page.getByTestId("ai-others-toggle"));
   await others.click();
   await expect(others).toHaveAttribute("aria-expanded", "true");
-  await expect(rows.filter({ visible: true })).toHaveCount(5);
+  await expect(choose(page, "chatgpt")).toBeVisible();
+  // Also exercise a registry-only choice, not just the old fixed catalog.
+  const glm = choose(page, "zai");
+  await expect(glm).toBeVisible();
+  await glm.click();
+  await expect(option(page, "zai").getByTestId("api-key-input")).toBeVisible();
   // ChatGPT's real device sign-in opens in place and gives its code.
   await choose(page, "chatgpt").click();
   await expect(choose(page, "anthropic_key")).toHaveAttribute(
