@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
+import { openHeaderPanel } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
 
 // The agent (the synthetic Pi) changes cmd/main.go while the person has
@@ -42,6 +43,25 @@ async function openMain(page: Page, phone: boolean) {
 async function send(page: Page, text: string) {
   await page.getByTestId("message-input").fill(text);
   await page.getByTestId("send").click();
+}
+/** Asks the agent while the file is open. A phone's right-hand slot shows
+ * one resident: the person switches to the conversation to write, then back
+ * to the editor, which stayed mounted with their unsaved text. The menu row
+ * presses the editor's control on the next task, after the menu has given
+ * focus back; under a paused clock that task waits for a tick of product
+ * time, far below the two-second typing pause. */
+async function ask(
+  page: Page,
+  phone: boolean,
+  text: string,
+  { paused = false } = {},
+) {
+  if (phone) await page.getByTestId("slot-conversation").click();
+  await send(page, text);
+  if (!phone) return;
+  await openHeaderPanel(page, "toggle-editor");
+  if (paused) await page.clock.runFor(1);
+  await expect(page.getByTestId("editor-document")).toBeVisible();
 }
 async function disk(page: Page) {
   const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
@@ -99,7 +119,7 @@ for (const [width, theme] of [
     // browser automation happen to take on a loaded host.
     await page.clock.pauseAt(new Date());
     await typeOnPrintln(page, " // minun");
-    await send(page, "muokkaa tiedostoa");
+    await ask(page, width === 390, "muokkaa tiedostoa", { paused: true });
     // Noticed at once, marked where it lands, but not yet in the text.
     await expect(changes).toHaveAttribute("data-changes", "pending", {
       timeout: 20000,
@@ -197,7 +217,7 @@ for (const width of [1366, 390])
     await dblclickWord(page, "hei");
     await page.keyboard.type("minun");
     await expect(doc).toContainText('println("minun")');
-    await send(page, "muokkaa samaa riviä");
+    await ask(page, width === 390, "muokkaa samaa riviä");
     await expect(page.getByTestId("editor-changes")).toHaveAttribute(
       "data-changes",
       "pending",
@@ -242,6 +262,7 @@ for (const width of [1366, 390])
     expect(writes).toBe(1);
     expect(await disk(page)).toContain('println("minun")');
     // The conversation says what was replaced, in the agent's own text.
+    if (width === 390) await page.getByTestId("slot-conversation").click();
     const note = page.getByTestId("replace-note");
     await expect(note).toHaveCount(1);
     await expect(note.getByTestId("replace-note-line")).toContainText(
