@@ -628,6 +628,58 @@ describe("recent conversation windows", () => {
     await flush();
     expect(store.read(id(1))).toBeUndefined();
   });
+  it("replaces a sparse stream range with the validated tail without losing later events", async () => {
+    const { store, pager, finish } = setup();
+    const agent = id(1);
+    const instance = "11111111-1111-4111-8111-111111111111";
+    store.view(agent);
+    store.setLive(agent, {
+      cursor: `ev1:${instance}:0`,
+      instance,
+      sequence: 0,
+      fragments: [],
+      truncated: false,
+    });
+    finish(page(agent, ["older", "a"]));
+    await flush();
+    const deliver = (sequence: number, entry_key: string) => {
+      store.applyEvent({
+        kind: "history.entry",
+        resource: { agent_id: agent },
+        cursor: `ev1:${instance}:${sequence}`,
+        server_instance_id: instance,
+        sequence,
+        payload: {
+          entry_key,
+          entry_kind: "assistant",
+          content: {
+            media_type: "text/plain",
+            text: entry_key,
+            complete: true,
+          },
+        },
+      } as never);
+    };
+    // b wasn't carried by the stream. c precedes the read, while a new
+    // entry and an update to a row outside the replacement race it.
+    deliver(1, "c");
+    const reconnect = vi.mocked(pager.reconnect).mockResolvedValue({
+      pages: [page(agent, ["a", "b", "c"])],
+      met: true,
+    });
+    const reading = store.reconnect(agent);
+    deliver(2, "older");
+    deliver(3, "d");
+    await reading;
+    expect(store.read(agent)?.state).toBe("ready");
+    expect(store.read(agent)?.entries.map((e) => e.entry_key)).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+    ]);
+    expect(reconnect).toHaveBeenCalledTimes(1);
+  });
   it("rejects contradictory ordering and a page that does not touch its boundary", async () => {
     const { store, finish } = setup();
     store.view(id(1));

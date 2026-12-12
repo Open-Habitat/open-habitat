@@ -1,5 +1,6 @@
 import type { Request } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
+import { pressHeaderRow } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
@@ -77,7 +78,7 @@ test("@version open settings follow the running release across upgrades", async 
     "0.0.0-lab (0000000)",
   );
   // Keep the stream disconnected: this case tests version observations,
-  // not the automatic reload on recovery exercised below.
+  // not the recovery prompt exercised below.
   await page.route("**/api/v1/events*", (route) =>
     route.fulfill({ status: 503 }),
   );
@@ -93,14 +94,8 @@ test("@version open settings follow the running release across upgrades", async 
   }
 });
 
-for (const reload of [
-  "automatic",
-  "bar",
-  "bell",
-  "browser",
-  "upload",
-] as const) {
-  test(`@version recovery uses one ${reload} reload and clears the bell`, async ({
+for (const reload of ["bar", "bell", "browser"] as const) {
+  test(`@version recovery stays in the document until explicit ${reload} reload`, async ({
     page,
   }) => {
     await signIn(page);
@@ -113,28 +108,24 @@ for (const reload of [
       .click();
     await page.getByTestId("conversation-start").click();
     const editor = page.getByTestId("message-input");
+    if (reload === "bar") {
+      await editor.fill("Synthetic conversation before the upgrade");
+      await page
+        .getByTestId("send")
+        .and(page.locator('[data-mode="send"]'))
+        .click();
+      await expect(
+        page.getByTestId("stage-reply").filter({
+          hasText: "Synthetic conversation before the upgrade",
+        }),
+      ).toBeVisible();
+    }
     await editor.fill("Puolivalmis luonnos");
     const bell = page.locator('[data-testid="status-bell"]:visible');
     await expect(bell).toHaveCount(0);
-    let releaseUpload = () => {};
-    if (reload === "upload") {
-      const held = new Promise<void>((resolve) => {
-        releaseUpload = resolve;
-      });
-      await page.route("**/api/v1/attachments", async (route) => {
-        await held;
-        await route.abort();
-      });
-      const started = page.waitForRequest("**/api/v1/attachments");
-      await page.locator('input[type="file"]').setInputFiles({
-        name: "draft.txt",
-        mimeType: "text/plain",
-        buffer: Buffer.from("attachment"),
-      });
-      await started;
-    }
 
-    // Hold recovery so the typing/idle choice is made at a known boundary.
+    // Hold reconnect until the new bundle is served. Keep the tab idle:
+    // this is the case that previously reloaded without an explicit press.
     let navigations = 0;
     page.on("framenavigated", (frame) => {
       if (frame === page.mainFrame()) navigations++;
@@ -151,12 +142,7 @@ for (const reload of [
     await upgrade(page, 1);
     // The conversation's top bar has the bell; the new version is behind it.
     await expect(bell).toBeVisible();
-    if (reload === "automatic" || reload === "upload") await editor.blur();
-    else {
-      // Recent input and focus, not merely a saved draft, prevent reload.
-      await editor.fill("Puolivalmis luonnos!");
-      await editor.fill("Puolivalmis luonnos");
-    }
+    await editor.blur();
     const documentResponse = page.waitForResponse(
       (response) =>
         response.request().isNavigationRequest() &&
@@ -164,25 +150,31 @@ for (const reload of [
     );
     await page.unroute("**/api/v1/events*");
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    if (reload !== "automatic") {
-      const banner = page.getByTestId("connection-version-changed");
-      await expect(banner).toBeVisible();
+    const banner = page.getByTestId("connection-version-changed");
+    await expect(banner).toBeVisible();
+    expect(navigations).toBe(0);
+    await expect(editor).toHaveValue("Puolivalmis luonnos");
+    await expect(
+      page.locator("script[type=module][src*='?release=']"),
+    ).toHaveCount(0);
+    if (reload === "bar") {
+      await pressHeaderRow(page, "details");
+      const status = page.waitForResponse((response) =>
+        /\/api\/v1\/conversations\/[^/]+\/status$/.test(
+          new URL(response.url()).pathname,
+        ),
+      );
+      await page.getByTestId("conversation-recheck").click();
+      expect((await status).status()).toBe(200);
       expect(navigations).toBe(0);
-      await expect(editor).toHaveValue("Puolivalmis luonnos");
-      await expect(
-        page.locator("script[type=module][src*='?release=']"),
-      ).toHaveCount(0);
-      if (reload === "bar" || reload === "upload") {
-        releaseUpload();
-        await banner.getByTestId("connection-reload").click();
-      } else if (reload === "bell") {
-        await bell.click();
-        await page
-          .getByTestId("status-panel")
-          .getByTestId("version-reload")
-          .click();
-      } else await page.reload();
-    }
+      await banner.getByTestId("connection-reload").click();
+    } else if (reload === "bell") {
+      await bell.click();
+      await page
+        .getByTestId("status-panel")
+        .getByTestId("version-reload")
+        .click();
+    } else await page.reload();
     expect((await documentResponse).headers()["cache-control"]).toBe(
       "no-store",
     );

@@ -1004,12 +1004,19 @@ export class ConversationStore {
       if (this.outdated(id, record, read, epoch)) return;
       // Join the complete range before releasing the read overlay.
       if (!met) this.applyPage(id, pages[0], "tail", false);
-      else
+      else {
         for (const page of [...pages].reverse()) {
-          this.applyPage(id, page, "reconnect", false, page === pages[0]);
-          if (record.value.state === "stale" || record.value.state === "error")
+          if (
+            !this.applyPage(id, page, "reconnect", false, page === pages[0])
+          ) {
+            // A shared key is not proof of a contiguous range: the stream
+            // can have carried entries on both sides of a native-only row.
+            // Use the tail already read rather than retrying the same join.
+            this.applyPage(id, pages[0], "tail", false);
             break;
+          }
         }
+      }
       if (record.loading === read) this.finishRead(id, record);
     } catch (error) {
       if (!this.outdated(id, record, read, epoch)) {
@@ -1069,7 +1076,7 @@ export class ConversationStore {
     newest = mode === "tail",
   ) {
     const record = this.windows.get(id);
-    if (!record || this.disposed || page.agent_id !== id) return;
+    if (!record || this.disposed || page.agent_id !== id) return false;
     this.reconcileNotices(
       id,
       page.entries.flatMap((entry) => (entry.notice ? [entry.notice] : [])),
@@ -1107,7 +1114,7 @@ export class ConversationStore {
       this.markStale(id);
       record.loading = false;
       void this.loadTail(id);
-      return;
+      return false;
     }
     let entries: HistoryEntry[];
     if (contiguous && validOlder) {
@@ -1133,8 +1140,8 @@ export class ConversationStore {
       (mode === "reconnect" && base.length) ||
       (shared.length > 0 && !ordered)
     ) {
-      this.markStale(id);
-      return;
+      if (mode !== "reconnect") this.markStale(id);
+      return false;
     } else entries = [...incoming];
     const seen = new Set<string>();
     entries = entries.filter((entry) => {
@@ -1142,12 +1149,12 @@ export class ConversationStore {
       seen.add(entry.entry_key);
       return true;
     });
-    // A disjoint tail can replace the old range, but not entries delivered by
-    // the stream since this read began (including updates of existing keys).
-    for (const { entry } of record.readEntries.values()) {
+    // Keep entries appended while reading, and update any retained keys.
+    // An update to a key the replacement left behind is not a new tail row.
+    for (const { entry, appended } of record.readEntries.values()) {
       const index = entries.findIndex((e) => e.entry_key === entry.entry_key);
       if (index >= 0) entries[index] = entry;
-      else entries.push(entry);
+      else if (appended) entries.push(entry);
     }
     // The older cursor belongs to the left edge, not the newest tail page.
     // In particular, undefined at a retained edge means exhausted, not unknown.
@@ -1208,6 +1215,7 @@ export class ConversationStore {
       live,
     });
     if (flush) this.finishRead(id, record);
+    return true;
   }
   private noteHistoryRead(id: string, failed: boolean) {
     if (this.metadata.historyReadFailures.has(id) === failed) return;

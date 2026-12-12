@@ -46,6 +46,7 @@ export function ConversationTimeline({
     total: number;
     remaining: string[];
     dividerSeen: boolean;
+    showJump: boolean;
     jump: () => void;
   };
   newContentCount?: number;
@@ -107,7 +108,7 @@ export function ConversationTimeline({
           </li>
         ))}
       </ol>
-      {sinceAway?.remaining.length ? (
+      {sinceAway?.showJump && sinceAway.remaining.length ? (
         <ConversationFloatingAction>
           <Button
             data-testid="jump-new-since-away"

@@ -77,7 +77,10 @@ async function startConversation(page: Page, width: number) {
 }
 
 async function offers(page: Page, width: number) {
-  const target = await startConversation(page, width);
+  return offerCards(page, await startConversation(page, width));
+}
+
+async function offerCards(page: Page, target: string) {
   const view = await page.request.get(
     `/fixture/view?target=${target}&native=1`,
   );
@@ -103,24 +106,174 @@ async function offers(page: Page, width: number) {
   };
 }
 
+test("@browser-conversation a successful settlement read repairs a sparse live history", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const target = await startConversation(page, 1440);
+  const id = decodeURIComponent(target);
+  await send(page, "pitkä ajo");
+  await expect(
+    page.getByTestId("stage-reply").filter({ hasText: "Pitkä ajo valmis." }),
+  ).toBeVisible({ timeout: 25_000 });
+  const { view, file } = await offerCards(page, target);
+  // Settle once so the fixture rows have already been published. The next
+  // turn won't replay them. On the following open, model a held range with
+  // one row absent, as can happen when the stream carries the rows around
+  // an invalidation but not the entry that caused it.
+  await send(page, "Warm up the long history");
+  await expect(answer(page, "Warm up the long history")).toBeVisible();
+  const history = `**/api/v1/agents/${id}/history?*`;
+  const fileId = await file.getAttribute("data-offer-id");
+  type Entry = {
+    entry_key: string;
+    notice?: { file_offer?: { offer_id: string } };
+  };
+  let sparse = true;
+  let omittedKey: string | undefined;
+  let repairedResponse = false;
+  await page.route(history, async (route) => {
+    const response = await route.fetch();
+    if (response.status() !== 200) return route.fulfill({ response });
+    const body = await response.json();
+    const entries = body.entries as Entry[];
+    if (sparse) {
+      const index = entries.findIndex(
+        (entry) => entry.notice?.file_offer?.offer_id === fileId,
+      );
+      if (index > 0 && index < entries.length - 1) {
+        omittedKey = entries[index].entry_key;
+        entries.splice(index, 1);
+        expect(entries.length).toBeGreaterThan(200);
+        return route.fulfill({ response, json: body });
+      }
+    } else if (entries.some((entry) => entry.entry_key === omittedKey)) {
+      repairedResponse = true;
+    }
+    return route.fulfill({ response });
+  });
+  await page.reload();
+  await expect(view).toBeAttached();
+  await expect(file).toHaveCount(0);
+  expect(omittedKey).toBeTruthy();
+  sparse = false;
+  await send(page, "Settle across the missing history row");
+  await expect(
+    answer(page, "Settle across the missing history row"),
+  ).toBeVisible();
+  await expect.poll(() => repairedResponse).toBe(true);
+  await expect(file).toBeAttached({ timeout: 7_000 });
+  await expect(page.getByTestId("history-unavailable")).toHaveCount(0);
+});
+
+test("@loading-title the known title survives a reload while status is pending", async ({
+  page,
+}) => {
+  const target = await startConversation(page, 1440);
+  const id = decodeURIComponent(target);
+  const title = "Synthetic conversation title";
+  await page.route("**/api/v1/snapshot", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const agent = body.agents.find(
+      (a: { agent_id: string }) => a.agent_id === id,
+    );
+    expect(agent).toBeTruthy();
+    agent.title = {
+      display: title,
+      source: "native_session",
+      generation_state: "not_requested",
+      replaceable: true,
+    };
+    await route.fulfill({ response, json: body });
+  });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const status = `**/api/v1/conversations/${id.slice(3)}/status*`;
+  await page.route(status, async (route) => {
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.reload();
+    await expect(page.getByTestId("conversation-loading")).toBeVisible();
+    await expect(page.getByTestId("workspace-title")).toHaveText(title);
+    release();
+    await expect(page.getByTestId("conversation-loading")).toHaveCount(0);
+    await expect(page.getByTestId("workspace-title")).toHaveText(title);
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
+});
+
 test("@since-away a view offered while away starts the unread batch", async ({
   page,
 }) => {
   const target = await startConversation(page, 1440);
-  const conversation = page.url();
-  await page.goto("/workspaces");
+  // Preserve the last visible checkpoint across the new offer and reload.
+  const id = decodeURIComponent(target);
+  const native = await (
+    await page.request.get(`/api/v1/agents/${id}/history`)
+  ).json();
+  const checkpoint = native.entries.at(-1).entry_key as string;
   const response = await page.request.get(
     `/fixture/view?target=${target}&native=1`,
   );
   expect(response.status()).toBe(200);
   const { view_id } = await response.json();
-  await page.goto(conversation);
+  await page.addInitScript(
+    ({ id, checkpoint }) => {
+      for (const key of Object.keys(sessionStorage)) {
+        if (
+          key.startsWith("nah:since-away:") &&
+          key.endsWith(`${JSON.stringify(id)}]`)
+        )
+          sessionStorage.setItem(key, checkpoint);
+      }
+      let jumpAtEnd = false;
+      const sample = () => {
+        const stream = document.querySelector(".ah-conversation-stream");
+        if (
+          stream &&
+          stream.scrollHeight - stream.scrollTop - stream.clientHeight < 2 &&
+          document.querySelector('[data-testid="jump-new-since-away"]')
+        )
+          jumpAtEnd = true;
+      };
+      new MutationObserver(sample).observe(document, {
+        childList: true,
+        subtree: true,
+      });
+      Object.assign(window, { jumpAtEnd: () => jumpAtEnd });
+    },
+    { id, checkpoint },
+  );
+  await page.reload();
   const card = page
     .getByTestId("view-offer")
     .and(page.locator(`[data-view-id="${view_id}"]`));
   const row = page.locator(".ah-feed > li").filter({ has: card });
   await expect(row).toBeVisible();
   await expect(row.getByTestId("new-since-away-divider")).toBeInViewport();
+  await expect
+    .poll(() =>
+      page
+        .locator(".ah-conversation-stream")
+        .evaluate(
+          (stream) =>
+            stream.scrollHeight - stream.scrollTop - stream.clientHeight,
+        ),
+    )
+    .toBeLessThan(2);
+  await expect(page.getByTestId("jump-new-since-away")).toHaveCount(0);
+  expect(
+    await page.evaluate(() =>
+      (window as unknown as { jumpAtEnd: () => boolean }).jumpAtEnd(),
+    ),
+  ).toBe(false);
 });
 
 /** The corner control is always shown in the card's top-right corner and

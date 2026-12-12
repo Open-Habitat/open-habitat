@@ -3192,8 +3192,14 @@ function BrowserConversationContent({
                   : undefined
               }
               {...(view === "loading" || !creation
-                ? loadingHeader(workspace, problem, details, () =>
-                    setDetails(!details),
+                ? loadingHeader(
+                    workspace,
+                    archive?.title.source === "new_conversation"
+                      ? txt.conversation
+                      : (title ?? txt.conversation),
+                    problem,
+                    details,
+                    () => setDetails(!details),
                   )
                 : creationHeader(
                     workspace,
@@ -3222,7 +3228,7 @@ function BrowserConversationContent({
                 />
               }
               archive={headerArchive}
-              title={title ?? txt.newConversation}
+              title={title ?? txt.conversation}
               titlePending={archive?.title.generation_state === "pending"}
               recapAction={
                 id

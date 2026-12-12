@@ -58,12 +58,13 @@ type HeaderProps = ComponentProps<typeof AgentHeader>;
 /** The top bar while an existing conversation's first status read is out. */
 export function loadingHeader(
   workspace: Workspace,
+  title: string,
   problem: string | undefined,
   details: boolean,
   onToggleDetails: () => void,
 ): HeaderProps {
   return {
-    title: txt.newConversation,
+    title,
     workspaceLabel: workspace.display_name ?? workspace.name,
     workspaceHref: `/workspaces/${workspace.workspace_id}`,
     activityLabel: problem ? txt.unconfirmed : txt.loading,

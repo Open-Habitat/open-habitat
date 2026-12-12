@@ -196,7 +196,6 @@ import {
   usePlaceNavigation,
 } from "./placeNavigation";
 import { reconnectDiagnostic, reconnectFetch } from "./reconnectDiagnostic";
-import { interactionBlocksReload, watchReloadInput } from "./reloadSafety";
 import { WorkspaceNames } from "./ScheduleLines";
 import { SchedulesPage, SchedulesRail } from "./SchedulesPage";
 import {
@@ -213,7 +212,6 @@ import {
 import { SharesPage, SharesRail } from "./SharesPage";
 import { SwitcherHost } from "./SwitcherHost";
 import { resetSchedules } from "./schedules";
-import { ownWrites } from "./sentMessages";
 import {
   isSettingsRoute,
   settingsHref,
@@ -334,7 +332,6 @@ async function bothReads<A, B>(
 export function App() {
   const dispatch = useDispatch();
   useEffect(watchBundle, []);
-  useEffect(watchReloadInput, []);
   const navigate = useNavigate();
   // The router's location. Settings opened from inside the app lies over the
   // view it was opened from, which stays mounted under it at its own location
@@ -841,17 +838,9 @@ export function App() {
       void checkBundle().then((status) => {
         if (generation !== identityGeneration.current || status !== "newer")
           return;
-        // Read blockers after the network read, not before: the person may
-        // have started typing or sending while the check was in flight.
-        if (
-          interactionBlocksReload() ||
-          ownWrites.snapshot().size ||
-          mutations?.entries("").length
-        ) {
-          setRecoveredUpdate(true);
-        } else {
-          reloadForNewBundle();
-        }
+        // Recover in this document, even if an upgrade and a conversation
+        // recheck overlap. Only a separate, explicit reload leaves it.
+        setRecoveredUpdate(true);
       });
     }
     if (phase !== "stale") return;

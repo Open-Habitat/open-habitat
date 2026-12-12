@@ -62,6 +62,7 @@ export function useNewSinceAway({
   const [visit, setVisit] = useState<{ scope: string; batch?: Batch }>();
   const [dividerSeen, setDividerSeen] = useState(false);
   const [placed, setPlaced] = useState(false);
+  const [belowEnd, setBelowEnd] = useState(false);
   const viewsAvailable = useViewOfferAvailability();
   const storageKey = scope && `nah:since-away:${scope}`;
   const tail = entries.at(-1)?.entry_key;
@@ -148,6 +149,26 @@ export function useNewSinceAway({
     }
     setPlaced(true);
   });
+
+  // The checkpoint may still have unread rows at (or above) the viewport.
+  // Keep their marks, but do not offer a downwards jump at the scroll end.
+  useLayoutEffect(() => {
+    const viewport = feed.current;
+    if (!viewport || !batch || !placed || skip) return;
+    const measure = () =>
+      setBelowEnd(
+        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight >= 2,
+      );
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    for (const child of viewport.children) observer.observe(child);
+    viewport.addEventListener("scroll", measure, { passive: true });
+    measure();
+    return () => {
+      observer.disconnect();
+      viewport.removeEventListener("scroll", measure);
+    };
+  }, [feed, batch, placed, skip]);
 
   // A renewed visible visit can discover native rows that arrived while the
   // page was hidden. A hidden tab cannot advance its checkpoint.
@@ -245,6 +266,7 @@ export function useNewSinceAway({
     total: batch?.rows.length ?? 0,
     remaining,
     dividerSeen,
+    showJump: placed && !skip && belowEnd,
     jump: () => {
       const target = !dividerSeen
         ? feed.current?.querySelector<HTMLElement>(

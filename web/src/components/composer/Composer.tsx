@@ -26,7 +26,6 @@ import {
   attachmentOverflow,
 } from "../../app/largeContent";
 import type { ReadPrompt } from "../../app/promptRecall";
-import { blockAutomaticReload } from "../../app/reloadSafety";
 import { useText } from "../../i18n";
 import { composerText } from "../../text/composer";
 import { fieldListText } from "../../text/fieldList";
@@ -742,13 +741,6 @@ export function Composer({
   }, []);
   const [refusedFiles, setRefusedFiles] = useState<RefusedAttachment[]>([]);
   const uploadController = useRef<AbortController | null>(null);
-  useEffect(
-    () =>
-      blockAutomaticReload(
-        () => !!uploadController.current || pending.current.length > 0,
-      ),
-    [],
-  );
   const picker = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
