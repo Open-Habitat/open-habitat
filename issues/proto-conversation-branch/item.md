@@ -3,13 +3,12 @@ created: 2026-12-12
 updated: 2026-12-12
 type: feature
 reporter: jari
-status: open
+status: deferred
 priority: normal
 related: ['@pi-feature-parity']
 preparation: pending
 provenance: chat
 source_ref: chat:2026-12-12/pi-parity-packages
-lane: unlaned
 ---
 
 # Prototype: continue a conversation another way (fork from a message, copy)
@@ -19,3 +18,9 @@ From `pi-feature-parity` (research.md): Pi lets a terminal user fork a session f
 Round 1 is built (`result.md`, round `2026-12-12-jatka-erikseen-1`). Next action: the maintainer picks a direction or asks for the next round proposed in `result.md`.
 
 The round's brief: one feature, "try another way": continue as a new conversation from an earlier message of mine (edit the message first), copy the conversation at its latest point (for example before switching model), how the two conversations show their relation in the rail and header, and how this relates to the existing "Palaa tähän" rewind and its file restore. Files in the workspace are shared, not copied: show how that is made clear.
+
+## Decisions
+
+### 2026-12-12T11:41:55Z · @jari
+
+(via conductor) 12.12.2026: not now; round 1 (recommended direction 1 Viestistä) waits for a real need.
