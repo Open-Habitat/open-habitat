@@ -25,6 +25,7 @@ import {
   attachmentBytesLimit,
   attachmentOverflow,
 } from "../../app/largeContent";
+import type { ReadPrompt } from "../../app/promptRecall";
 import { blockAutomaticReload } from "../../app/reloadSafety";
 import { useText } from "../../i18n";
 import { composerText } from "../../text/composer";
@@ -532,6 +533,7 @@ function fieldFileGroups(
 
 export function Composer({
   value: draftValue,
+  readPrompt,
   csrf,
   availability = enabled,
   editorAvailability,
@@ -569,6 +571,7 @@ export function Composer({
   field: purpose,
 }: {
   value: string;
+  readPrompt?: ReadPrompt;
   csrf?: string;
   modelPicker?: ReactNode;
   /** Conversation controls below the queue and draft accessories. */
@@ -660,9 +663,23 @@ export function Composer({
   const [dismissedOverflow, setDismissedOverflow] = useState<string>();
   const overflowKey = JSON.stringify(overflow);
   if (!overflow && dismissedOverflow) setDismissedOverflow(undefined);
-  const { goal, text: value } = splitGoal(whole, goals);
+  const { goal, text: draftText } = splitGoal(whole, goals);
+  // Browsing is not editing: the original draft stays with its owner even
+  // if the conversation closes while a past prompt is on screen.
+  const [recall, setRecall] = useState<{
+    key: string;
+    text: string;
+    original: string;
+  }>();
+  const recalled = recall?.original === draftValue ? recall : undefined;
+  if (recall && !recalled) setRecall(undefined);
+  const value = recalled?.text ?? draftText;
+  const shownDraft = recalled
+    ? joinAttachments(joinGoal(goal, value), attachments)
+    : draftValue;
   // The field's text with the draft's goal chip and attachments kept.
   const setText = useCallback((text: string, keepGoal = true) => {
+    setRecall(undefined);
     const current = draft.current;
     const parts = splitAttachments(current.value);
     const kept = keepGoal
@@ -734,6 +751,12 @@ export function Composer({
   );
   const picker = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = field.current;
+    if (!recalled || !el) return;
+    el.setSelectionRange(0, 0);
+    el.scrollTop = 0;
+  }, [recalled]);
   // The reference of the attachment whose chip takes the focus to the field
   // once it shows, and whether the field had the focus when the picker was
   // opened from the paperclip.
@@ -1079,7 +1102,7 @@ export function Composer({
     : "";
   const sendReady = shellOn
     ? !runBlocked
-    : !!(dictating ? dictatedText : draftValue).trim() && !sendBlocked;
+    : !!(dictating ? dictatedText : shownDraft).trim() && !sendBlocked;
 
   // ---- inserting text ----
   const replaceRange = useCallback(
@@ -1349,12 +1372,19 @@ export function Composer({
         setSendingDictation(false);
       }
     }
-    return sendDraft(otherWay, draftValue);
+    return sendDraft(otherWay, shownDraft, recalled?.text);
   };
-  const sendDraft = async (otherWay: boolean, content: string) => {
+  const sendDraft = async (
+    otherWay: boolean,
+    content: string,
+    recalledText?: string,
+  ) => {
     if (shellOn) {
       if (running) return;
-      if (!runBlocked && shell) shell.onRun(shellText, shellExcluded(value));
+      if (!runBlocked && shell) {
+        if (recalledText !== undefined) setText(recalledText);
+        shell.onRun(shellText, shellExcluded(value));
+      }
       return;
     }
     if (!content.trim() || resolution.current) return;
@@ -1421,6 +1451,7 @@ export function Composer({
         setResolving(false);
       }
     }
+    if (recalledText !== undefined) setText(recalledText);
     if (working) {
       const mode = otherWay ? other(selectedWorkingMode) : selectedWorkingMode;
       if (mode === "steer") onSteer(text);
@@ -1502,6 +1533,35 @@ export function Composer({
       ) {
         e.preventDefault();
         return accept(sel < 0 ? Math.max(0, flat.findIndex(pickable)) : sel);
+      }
+    }
+    // Both recall arrows stay at offset zero, leaving ordinary cursor moves
+    // (including movement between wrapped lines) to the textarea.
+    if (
+      readPrompt &&
+      !open &&
+      !dictationBusy &&
+      !resolving &&
+      !e.defaultPrevented &&
+      !e.shiftKey &&
+      !e.altKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.currentTarget.readOnly &&
+      e.currentTarget.selectionStart === 0 &&
+      e.currentTarget.selectionEnd === 0 &&
+      (e.key === "ArrowUp" || e.key === "ArrowDown")
+    ) {
+      const up = e.key === "ArrowUp";
+      if (recalled || (up && value === "")) {
+        const prompt = readPrompt(recalled?.key, up ? -1 : 1);
+        if (recalled || prompt) {
+          e.preventDefault();
+          onActivity?.();
+        }
+        if (prompt) setRecall({ ...prompt, original: draftValue });
+        else if (!up) setRecall(undefined);
+        return;
       }
     }
     // Esc with nothing open stops what Stop stops, as Esc does in Pi's TUI.
@@ -1965,7 +2025,7 @@ export function Composer({
 
   return (
     <section
-      className={`ah-composer${!draftValue.trim() && availability.state === "enabled" ? " ah-composer-empty" : ""}${suppressAvailabilityReason ? " ah-composer-notice-explains-block" : ""}`}
+      className={`ah-composer${!shownDraft.trim() && availability.state === "enabled" ? " ah-composer-empty" : ""}${suppressAvailabilityReason ? " ah-composer-notice-explains-block" : ""}`}
       aria-label={t.writeMessage}
     >
       {queueCard}

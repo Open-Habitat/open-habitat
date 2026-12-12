@@ -441,6 +441,125 @@ function Controlled({
   return <Composer {...base} value={value} onChange={setValue} sources={src} />;
 }
 
+describe("prompt recall", () => {
+  const prompts = [
+    { key: "old", text: "Older prompt" },
+    { key: "new", text: "Newer prompt\nSecond line" },
+  ];
+  const readPrompt = (from: string | undefined, direction: -1 | 1) =>
+    prompts[
+      (from ? prompts.findIndex((p) => p.key === from) : prompts.length) +
+        direction
+    ];
+  const up = (el: HTMLTextAreaElement) =>
+    fireEvent.keyDown(el, { key: "ArrowUp" });
+  const down = (el: HTMLTextAreaElement) =>
+    fireEvent.keyDown(el, { key: "ArrowDown" });
+
+  it("walks backward and forward at the start without writing the draft", () => {
+    const change = vi.fn();
+    const attachment =
+      "[draft.txt](/api/v1/attachments/11111111-1111-4111-8111-111111111111)";
+    const view = render(
+      <Composer
+        {...base}
+        value={attachment}
+        onChange={change}
+        readPrompt={readPrompt}
+      />,
+    );
+    const el = field(view);
+    expect(up(el)).toBe(false);
+    expect(el.value).toBe(prompts[1].text);
+    expect(el.selectionStart).toBe(0);
+    el.setSelectionRange(1, 1);
+    expect(up(el)).toBe(true);
+    expect(down(el)).toBe(true);
+    expect(el.value).toBe(prompts[1].text);
+    el.setSelectionRange(0, 4);
+    expect(up(el)).toBe(true);
+    el.setSelectionRange(0, 0);
+    expect(fireEvent.keyDown(el, { key: "ArrowUp", shiftKey: true })).toBe(
+      true,
+    );
+    expect(fireEvent.keyDown(el, { key: "ArrowUp", isComposing: true })).toBe(
+      true,
+    );
+    up(el);
+    up(el);
+    expect(el.value).toBe(prompts[0].text);
+    down(el);
+    expect(el.value).toBe(prompts[1].text);
+    down(el);
+    expect(el.value).toBe("");
+    expect(down(el)).toBe(true);
+    expect(view.getByText("draft.txt")).toBeTruthy();
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it("makes an edit the new draft, and leaves arrows alone in that draft", () => {
+    function Draft() {
+      const [value, setValue] = useState("");
+      return (
+        <Composer
+          {...base}
+          value={value}
+          onChange={setValue}
+          readPrompt={readPrompt}
+        />
+      );
+    }
+    const el = field(render(<Draft />));
+    up(el);
+    fireEvent.change(el, { target: { value: "Edited\nDraft" } });
+    el.setSelectionRange(0, 0);
+    expect(up(el)).toBe(true);
+    expect(down(el)).toBe(true);
+    expect(el.value).toBe("Edited\nDraft");
+    fireEvent.change(el, { target: { value: "" } });
+    up(el);
+    expect(el.value).toBe(prompts[1].text);
+  });
+
+  it("gives an open slash list the arrows, even at the recall edge", async () => {
+    const read = vi.fn(() => ({ key: "slash", text: "/" }));
+    const src = sources();
+    const view = render(
+      <Composer {...base} value="" readPrompt={read} sources={src} />,
+    );
+    const el = field(view);
+    up(el);
+    el.setSelectionRange(1, 1);
+    fireEvent.click(el);
+    await waitFor(() =>
+      expect(el.getAttribute("aria-activedescendant")).toBeTruthy(),
+    );
+    const before = el.getAttribute("aria-activedescendant");
+    el.setSelectionRange(0, 0);
+    up(el);
+    expect(el.getAttribute("aria-activedescendant")).not.toBe(before);
+    expect(el.value).toBe("/");
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the recalled prompt rather than the underlying draft", () => {
+    const send = vi.fn();
+    const el = field(
+      render(
+        <Composer
+          {...base}
+          value=""
+          onSendNow={send}
+          readPrompt={readPrompt}
+        />,
+      ),
+    );
+    up(el);
+    fireEvent.keyDown(el, { key: "Enter" });
+    expect(send).toHaveBeenCalledExactlyOnceWith(prompts[1].text);
+  });
+});
+
 describe("composer built-ins and unmatched commands", () => {
   it("lists browser actions alongside native commands and runs a selected action", async () => {
     const run = vi.fn();

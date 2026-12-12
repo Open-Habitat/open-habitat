@@ -201,6 +201,22 @@ test("@multiplayer other humans have left-aligned bubbles in live and reopened h
     await bob.getByTestId("shared-with-you-item").click({ timeout: 20000 });
     await checkBubbles();
   }
+  for (const [page, ownText] of [
+    [alice, ownerText],
+    [bob, guestText],
+  ] as const) {
+    const field = page.getByTestId("message-input");
+    await expect(field).toHaveValue("");
+    await field.press("ArrowUp");
+    await expect(field).toHaveValue(ownText);
+    // The guest must not reach an older prompt written by the owner.
+    if (page === bob) {
+      await field.press("ArrowUp");
+      await expect(field).toHaveValue(ownText);
+    }
+    await field.press("ArrowDown");
+    await expect(field).toHaveValue("");
+  }
   await bob.context().close();
 });
 

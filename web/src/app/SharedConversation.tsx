@@ -27,6 +27,7 @@ import {
   sendGuest,
   Unavailable,
 } from "./multiplayer";
+import { loadedPrompts } from "./promptRecall";
 
 // A participant's view of another person's conversation (ADR 0038 section
 // 6): the invitation under Jaettu kanssasi, and once joined, the
@@ -706,6 +707,7 @@ function SharedConversationView({
           </ol>
         </div>
         <Composer
+          readPrompt={loadedPrompts(all, state.you.subject)}
           value={draft}
           onChange={(value) => {
             setDraft(value);

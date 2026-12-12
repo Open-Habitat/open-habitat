@@ -247,6 +247,7 @@ import { shortModel, usePiModels } from "./PiModels";
 import { PiQuestion } from "./PiQuestion";
 import { usePermissionQuestion } from "./permissionQuestion";
 import { useBridgeExpected } from "./processWarmup";
+import { loadedPrompts } from "./promptRecall";
 import { useRecapHold, useRecapPresentationHold } from "./recapHold";
 import { useReload } from "./reloadView";
 import { replyExcerpt, replyText } from "./replyExcerpt";
@@ -2960,7 +2961,7 @@ function BrowserConversationContent({
             const direct = () => {
               if (keeps) return keep(text);
               if (text !== draft) changeDraft(text);
-              if (draft.trim() && canSend) {
+              if (text.trim() && canSend) {
                 dismissRecapOnSend();
                 rest.onSend();
               }
@@ -2987,7 +2988,7 @@ function BrowserConversationContent({
             const direct = () => {
               if (keeps) return keep(text, "steer");
               if (text !== draft) changeDraft(text);
-              if (draft.trim()) dismissRecapOnSend();
+              if (text.trim()) dismissRecapOnSend();
               void submitQueue("steer", text, false, takeReply(text));
             };
             if (!viaOutbox(text)) {
@@ -3000,7 +3001,7 @@ function BrowserConversationContent({
             const direct = () => {
               if (keeps) return keep(text, "follow_up");
               if (text !== draft) changeDraft(text);
-              if (draft.trim()) dismissRecapOnSend();
+              if (text.trim()) dismissRecapOnSend();
               void submitQueue("follow_up", text, false, takeReply(text));
             };
             if (!viaOutbox(text)) {
@@ -4462,6 +4463,7 @@ function BrowserConversationContent({
                   hidden={view === "opened" && !!permission.open}
                 >
                   <Composer
+                    readPrompt={loadedPrompts(entries)}
                     {...composer}
                     fieldQuote={
                       linkMark ??
