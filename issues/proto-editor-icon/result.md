@@ -1,3 +1,48 @@
+# Editorin kuvake · kierros 2 (12.12.2026)
+
+## Lyhyesti Jarille
+
+Jarin vastaus kierrokseen 1: Kynänkärki on hyvä idea mutta piirros epäonnistui, Kursori on hyvä ja varasuunta. Kierros 2 piirtää molemmat uudestaan: neljä kärkeä, kolme Kursori-muunnelmaa ja kaksi yhdistelmää. Valitsimessa ovat perheet **1 Kärki**, **2 Kursori**, **3 Yhdistelmä** ja **4 Kaikki** (yhdeksän piirrosta samassa vertailussa). Jokaisessa perheessä kuvake on oikeissa paikoissaan (keskustelun otsake pääteen vieressä kiinni ja auki, Avaa editorissa -painike, asetusten rivi) päivänä ja yönä, koossa 16/20/24 px naapureiden (pääte, tiedosto, kansio, mallin merkki) vieressä sekä suurennettuna. Vertailussa ovat aina nykyinen ja kierroksen 1 Kursori.
+
+| # | Piirros | Mitä näkyy |
+| --- | --- | --- |
+| N1 Täyte | täytetty pystykärki, rako ja reikä leikattu | vahva siluetti, mutta 16 px:ssä lähellä karttamerkkiä |
+| N2 Ääriviiva | sama kärki ääriviivana | rako ja reikä sulavat 16 px:ssä |
+| N3 Vinossa | kallellaan oleva täytetty kärki, alla musteviiva | lukee kirjoittavaksi kärjeksi |
+| N4 Käsiala | pystykärki ja käsialaviiva | viiva auttaa, kärki lukee yhä osin karttamerkkinä |
+| K1 Keskellä | kursori rivin keskellä | lähellä kierroksen 1 Kursoria |
+| K2 Rivin lopussa | täydet rivit, kursori lyhyen viimeisen rivin lopussa | muistuttaa otsikkoa |
+| K3 Valinta | valittu teksti päättyy kursoriin | täyttö lukee pienenä painikkeena |
+| C1 Rivit ja kärki | rivit, pystykärki kursorin paikalla | kärki jää pieneksi |
+| C2 Kärki kirjoittaa | rivit ja kallellaan oleva kärki kirjoittamassa | sanoo tekstin ja kirjoittajan, tiheä 16 px:ssä |
+
+Kärjen piirros korjattiin kolmella tavalla: täytetty siluetti (ääriviiva sulaa pienessä koossa), suora kapeneminen leveistä hartioista (kierroksen 1 kuusikulmio ei ollut kärjen muotoinen) ja ei kynän vartta eikä piiriympyrää, jotta kuvake ei ole piirtotyökalun kuvake. Täytetty pystykärki kuitenkin luki 16 px:ssä karttamerkkinä; kallistus ja musteviiva ratkaisevat sen.
+
+**Suositus: N3 Vinossa.** Se on ainoa kärki, joka lukee kirjoittavaksi kärjeksi eikä karttamerkiksi, ja täytetty vino siluetti erottuu päätteestä ja tiedostosta selvemmin kuin kehystetyt naapurit (arvioitu silmällä koko- ja naapurivertailusta, ei mitattu). Hinta: kuvake on perheen ainoa täytetty, ja rako ja reikä pitää leikata siluetista (maski tai polku): yksi uusi piirros `Icon.tsx`:n `editor`-merkinnässä, ei uutta kuvakenimeä. Jos kärki ei tunnu omalta, C2 on seuraava (sanoo tekstin ja kirjoittajan, tiheämpi). Kursori-muunnelmat eivät paranna kierroksen 1 Kursoria niin, että kannattaisi vaihtaa, joten varasuunta pysyy sellaisenaan.
+
+Sivu: `design-system/prototypes/rounds/2026-12-12-editorin-ikoni-2/`, rakennettu
+`design-system/prototypes/dist/2026-12-12-editorin-ikoni-2/offline.html`
+(`node design-system/prototypes/build-round.mjs rounds/2026-12-12-editorin-ikoni-2`; ei versionhallinnassa).
+Yksi tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä. Päivä ja Yö ovat aina rinnakkain, ja sivu seuraa lisäksi Habitatin teemaa. Tarkistettu `check-round.mjs`:llä ja omilla kuvilla leveyksillä 1600, 1280, 1000 ja 390. Kuvat: `/var/tmp/agent-keep/proto-editor-icon/`.
+
+## Mitä näkymä olettaa hostilta
+
+Ei mitään.
+
+## Kysymykset Jarille
+
+1. N3 Vinossa (suositus), C2 Kärki kirjoittaa, jokin muu piirros vai kierroksen 1 Kursori sellaisenaan?
+2. Käykö täytetty kuvake perheen ääriviivakuvakkeiden viereen, vai pitääkö kuvakkeen olla ääriviiva (silloin kärki ei toimi 16 px:ssä ja Kursori on järkevämpi)?
+3. Kierroksen 1 kysymys 3 on yhä auki: haluatko editorille paikan railiin tai kuvakkeen paneelin välilehteen? Tällä kierroksella niitä ei piirretty.
+
+## Päätökset myöhempää tarkistusta varten (kierros 2)
+
+- **Valitsimessa perheet, ei yksittäisiä piirroksia.** Vaihtoehto: yhdeksän valitsimen kohtaa; perhe näyttää saman akselin piirrokset rinnakkain, jolloin ne vertaillaan keskenään, ja "Kaikki" vertaa perheitä.
+- **Täytetty kärki, rako ja reikä maskina.** Vaihtoehto: ääriviiva (N2 mukana vertailussa); jätetty yhdeksi vaihtoehdoksi, koska ääriviivakärki sulaa pienessä koossa.
+- **Rail- ja välilehtiehdokkaat pois.** Vaihtoehto: kuten kierroksella 1; toimeksianto nimesi vain otsakkeen, Avaa editorissa -painikkeen ja asetukset.
+- **K2 "Rivin lopussa" näytetään, vaikka muistuttaa otsikkoa**, jotta Jari näkee sen itse.
+- **Rakennuksessa käytettiin päätyöpuun `web/node_modules`-hakemistoa symlinkkinä** (ei versionhallinnassa), koska työpuussa ei ollut omaa asennusta.
+
 # Editorin kuvake · kierros 1 (12.12.2026)
 
 ## Lyhyesti Jarille
