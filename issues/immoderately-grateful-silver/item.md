@@ -2,12 +2,14 @@
 created: 2026-12-12
 updated: 2026-12-12
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: testing
 source_ref: taskfleet:01m9nx0akvemfgp97vj7b0cftn/baseline:proxy-token-test-outcomes
 originating_run: 01m9nx0akvemfgp97vj7b0cftn
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Two daemon proxy-token tests assert obsolete outcomes
