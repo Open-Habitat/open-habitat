@@ -1002,6 +1002,26 @@ for (const width of [1366, 390])
     });
   }
 
+for (const width of [1280, 390])
+  test(`@browser-editor a long line wraps without sideways scrolling ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openFile(page, width === 390);
+    const doc = page.getByTestId("editor-document");
+    await doc.fill(`# Notes\n\n${"a long line of prose ".repeat(40)}end`);
+    const scroller = page
+      .getByTestId("codemirror-editor")
+      .locator(".cm-scroller");
+    const line = doc.locator(".cm-line").filter({ hasText: /prose end$/ });
+    await expect(line).toBeVisible();
+    const box = await line.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThan(40);
+    expect(
+      await scroller.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+  });
+
 for (const width of [1366, 390])
   test(`@browser-editor directory links reveal files without navigation or buffer loss ${width}`, async ({
     page,

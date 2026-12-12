@@ -111,3 +111,9 @@ it("removes a line the disk deleted and appends a line the disk added at the end
   await pick("pick-theirs");
   expect(appended.api.text()).toBe("a\nB");
 });
+
+it("wraps long lines instead of scrolling sideways", async () => {
+  await engine(`# Notes\n\n${"a long line of prose ".repeat(40)}`);
+  const content = document.querySelector(".cm-content");
+  expect(content?.classList.contains("cm-lineWrapping")).toBe(true);
+});

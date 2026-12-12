@@ -274,6 +274,9 @@ const theme = EditorView.theme({
   },
   ".cm-scroller": { fontFamily: "var(--ah-mono)", overflow: "auto" },
   ".cm-content": { caretColor: "var(--ah-ink)" },
+  // Wrapped lines hang 2ch under the first one so a long paragraph reads as
+  // one block; line numbers stay on the first visual row.
+  ".cm-line": { paddingLeft: "calc(2ch + 6px)", textIndent: "-2ch" },
   ".cm-cursor": { borderLeftColor: "var(--ah-ink)" },
   ".cm-gutters": {
     backgroundColor: "var(--ah-surface-2)",
@@ -366,6 +369,7 @@ export default function CodeMirrorEditor({
         doc: content,
         extensions: [
           theme,
+          EditorView.lineWrapping,
           syntax,
           mergeField,
           mergeDecorations,
