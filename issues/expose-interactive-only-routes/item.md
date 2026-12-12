@@ -3,13 +3,14 @@ created: 2026-12-12
 updated: 2026-12-12
 type: feature
 reporter: jari
-status: open
+status: done
 priority: normal
 related: ['@interactive-only-model-routes']
 preparation: ready
 provenance: chat
 source_ref: chat:2026-12-12/expose-interactive-only
 lane: unlaned
+closed: 2026-12-12
 ---
 
 # Offer Kimi Code and Qwen Token Plan like the other routes
