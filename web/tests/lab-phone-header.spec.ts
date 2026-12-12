@@ -195,7 +195,13 @@ test("@phone-terminal-back terminal Back is tappable with conversation Details p
   const input = page.getByTestId("message-input");
   await input.fill("Synthetic terminal navigation");
   await page.getByTestId("send").and(page.locator('[data-mode="send"]')).tap();
-  await expect(page.getByTestId("stage-reply")).toBeInViewport();
+  // The turn shows an interim and a streaming reply at once before it ends;
+  // the final reply is the one settled state to navigate away from.
+  await expect(
+    page
+      .getByTestId("stage-reply")
+      .and(page.locator('[data-reply-role="final"]')),
+  ).toBeInViewport();
   const conversationUrl = page.url();
 
   const actions = page.getByTestId("conversation-menu");
