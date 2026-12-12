@@ -464,6 +464,7 @@ func (c *ConversationController) drain(s *conversation) {
 										c.journal.appendInvalidation("pi:" + s.id)
 									}
 								}
+								s.signalAbortDialogs()
 							}
 						}
 					}
@@ -526,8 +527,8 @@ func (c *ConversationController) drain(s *conversation) {
 			}
 		}
 		// Messages held while a native run was active go out once it settles.
-		drain := settled && len(s.held)+len(s.guestHeld) > 0 && s.state == "idle"
-		lines := settled && !drain && s.state == "idle"
+		drain := settled && !s.aborting && len(s.held)+len(s.guestHeld) > 0 && s.state == "idle"
+		lines := settled && !s.aborting && !drain && s.state == "idle"
 		c.mu.Unlock()
 		if drain {
 			go c.deliverHeld(s) // never block the event reader on a native write

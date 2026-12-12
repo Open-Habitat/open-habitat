@@ -199,6 +199,7 @@ type conversation struct {
 	historyPath                                             string
 	lost                                                    bool
 	aborting                                                bool
+	abortDialogs                                            chan struct{}     // pending dialog changes while this abort owns the turn
 	receipts                                                map[string]string // bounded to spent send IDs; no durable acceptance claim
 	turnGeneration                                          uint64            // increments on each new prompt, fences slow native settlement reads
 	acceptedMessages                                        uint64
@@ -1654,7 +1655,9 @@ func (c *ConversationController) observe(w http.ResponseWriter, r *http.Request,
 	}
 	c.mu.Lock()
 	position = c.journalPosition()
-	runActive := s.runActive
+	// Pi may await a dialog in agent_start before publishing that event.
+	// An accepted turn waiting there still needs the browser's Stop control.
+	runActive := s.runActive || (s.state == "accepted" && (s.questionID != "" || s.aborting))
 	held, heldOthers := heldView(s.held), heldOthersView(s.held)
 	startProblem, interrupted := s.startProblem, s.interrupted
 	_, awake, resting := c.restOf(s)
@@ -1966,26 +1969,15 @@ func (c *ConversationController) abort(w http.ResponseWriter, r *http.Request, i
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
-	if c.closed || s.state != "accepted" || s.settled || s.aborting || s.rpc.overflow.Load() || s.commands[body.CommandID] || len(s.commands) >= maxConversationCommands {
+	if c.closed || s.dead || s.state != "accepted" || s.settled || s.aborting || s.rpc.overflow.Load() || s.commands[body.CommandID] || len(s.commands) >= maxConversationCommands {
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")
 		return
 	}
-	s.aborting = true
 	s.commands[body.CommandID] = true
 	s.command = body.CommandID
 	s.ack = "pending"
-	if c.journal != nil {
-		c.journal.appendInvalidation("pi:" + id)
-	}
-	c.mu.Unlock()
-	// A browser disconnect cannot cancel an abort already delivered to Pi.
-	go func() {
-		// Pi acknowledges abort only after waiting for its run loop to settle.
-		accepted, err := s.rpc.request("abort", "", 30*time.Second)
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		s.aborting = false
+	c.beginAbort(s, func(accepted bool, err error) {
 		if s.command != body.CommandID || c.closed || s.state == "uncertain" || s.state == "stopping" {
 			return
 		}
@@ -1998,10 +1990,8 @@ func (c *ConversationController) abort(w http.ResponseWriter, r *http.Request, i
 		default:
 			s.ack = "accepted"
 		}
-		if c.journal != nil {
-			c.journal.appendInvalidation("pi:" + id)
-		}
-	}()
+	})
+	c.mu.Unlock()
 	historyJSON(w, map[string]any{"schema_version": 1, "command_id": body.CommandID, "state": "pending"})
 }
 

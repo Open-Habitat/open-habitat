@@ -86,6 +86,35 @@ done
 	}
 }
 
+// Test on the wire: a fast extension may resume as soon as the cancellation
+// line is read, even if putting both lines in one pipe write happens to hide
+// a reversed ordering on a particular native test run.
+func TestPiAbortWritesBeforeCancellingDialog(t *testing.T) {
+	home := t.TempDir()
+	script := filepath.Join(home, "pi")
+	if err := os.WriteFile(script, []byte(`#!/usr/bin/python3
+import json, sys
+abort = json.loads(sys.stdin.readline())
+assert abort['type'] == 'abort', abort
+cancel = json.loads(sys.stdin.readline())
+assert cancel == dict(type='extension_ui_response', id='editor', cancelled=True), cancel
+print(json.dumps(dict(type='response', id=abort['id'], command='abort', success=True)), flush=True)
+`), 0700); err != nil {
+		t.Fatal(err)
+	}
+	p, err := launchPiRPC(script, home, home, "", []string{"PATH=/usr/bin:/bin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.close()
+	ready := make(chan struct{}, 1)
+	ready <- struct{}{}
+	reply, err := p.requestReceipt("abort", "", 3*time.Second, false, &piAbortDialogs{ready, func() []string { return []string{"editor"} }})
+	if !reply.Accepted || err != nil {
+		t.Fatalf("abort must precede cancellation: %+v, %v", reply, err)
+	}
+}
+
 func TestPiRPCSlashMissingReceiptStillTimesOut(t *testing.T) {
 	for _, tc := range []struct {
 		name, method string

@@ -323,10 +323,9 @@ func (c *ConversationController) guestCancel(w http.ResponseWriter, r *http.Requ
 }
 
 // guestAbort serves POST .../abort: anyone in the conversation may stop the
-// running turn, whoever started it (Jari 21.11.). Pi's abort also ends an
-// open approval question: the companion asks with the run's signal. It
-// touches none of the owner's command receipts, and stopping the Pi process
-// stays the owner's.
+// running turn, whoever started it. Stop can dismiss its dialogs, but a
+// participant cannot reply to them, change the owner's command receipts, or
+// stop the Pi process.
 func (c *ConversationController) guestAbort(w http.ResponseWriter, r *http.Request, id, _ string, p guestParticipant) {
 	if _, ok := c.authorizeGuest(id, p, false); !ok {
 		snapshotError(w, 404, "resource_not_found")
@@ -343,21 +342,9 @@ func (c *ConversationController) guestAbort(w http.ResponseWriter, r *http.Reque
 		snapshotError(w, 409, "not_running")
 		return
 	}
-	s.aborting = true
-	if c.journal != nil {
-		c.journal.appendInvalidation("pi:" + id)
-	}
-	c.mu.Unlock()
-	go func() {
-		accepted, err := s.rpc.request("abort", "", 30*time.Second)
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		s.aborting = false
+	c.beginAbort(s, func(accepted bool, err error) {
 		if err != nil && !c.closed && s.state != "stopping" {
 			s.state = "uncertain"
-		}
-		if c.journal != nil {
-			c.journal.appendInvalidation("pi:" + id)
 		}
 		outcome := "accepted"
 		if err != nil {
@@ -366,7 +353,8 @@ func (c *ConversationController) guestAbort(w http.ResponseWriter, r *http.Reque
 			outcome = "rejected"
 		}
 		diagnostic.New(os.Stderr, "daemon").Info("participant_abort", "outcome", outcome, "agent_id", "pi:"+id)
-	}()
+	})
+	c.mu.Unlock()
 	historyJSON(w, map[string]any{"schema_version": 1, "state": "pending"})
 }
 

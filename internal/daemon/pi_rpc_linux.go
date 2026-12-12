@@ -723,20 +723,30 @@ func (p *piRPC) acquireRequest(deadline time.Time) bool {
 func (p *piRPC) releaseRequest() { <-p.requestSlot }
 
 func (p *piRPC) requestQueue(kind, message string, timeout time.Duration, images ...piAttachmentImage) (piReply, error) {
-	return p.requestReceipt(kind, message, timeout, false, images...)
+	return p.requestReceipt(kind, message, timeout, false, nil, images...)
 }
 
 // Only an interactive prompt with an answer route gets the human wait. Keep
 // internal prompt calls (reload, recap and rewind) on their ordinary deadline.
 func (p *piRPC) requestInteractivePrompt(message string, timeout time.Duration, images ...piAttachmentImage) (piReply, error) {
-	return p.requestReceipt("prompt", message, timeout, true, images...)
+	return p.requestReceipt("prompt", message, timeout, true, nil, images...)
+}
+
+type piAbortDialogs struct {
+	ready <-chan struct{}
+	take  func() []string
+}
+
+func (p *piRPC) abortRun(dialogs piAbortDialogs) (bool, error) {
+	reply, err := p.requestReceipt("abort", "", 30*time.Second, false, &dialogs)
+	return reply.Accepted, err
 }
 
 // requestReceipt serializes ordinary correlated requests and waits for Pi's
 // acknowledgement. After writing, a missing reply is uncertain, not a
 // rejection: callers must never retry the prompt automatically. The controller
 // drains native events separately; overflow poisons the transport.
-func (p *piRPC) requestReceipt(kind, message string, timeout time.Duration, allowDialog bool, images ...piAttachmentImage) (piReply, error) {
+func (p *piRPC) requestReceipt(kind, message string, timeout time.Duration, allowDialog bool, abortDialogs *piAbortDialogs, images ...piAttachmentImage) (piReply, error) {
 	if kind != "get_state" && kind != "prompt" && kind != "steer" && kind != "follow_up" && kind != "clear_queue" && kind != "abort" && kind != "abort_bash" && kind != "set_session_name" && kind != "get_commands" && kind != "set_model" && kind != "set_thinking_level" {
 		return piReply{}, errors.New("unsupported Pi RPC request")
 	}
@@ -806,10 +816,24 @@ func (p *piRPC) requestReceipt(kind, message string, timeout time.Duration, allo
 	if err != nil {
 		return piReply{}, err
 	}
+	// Pinned Pi processes stdin lines in order. Its abort handler sets the
+	// run's abort state synchronously before awaiting idle. Only after writing
+	// that command may we release dialog waiters, without waiting for the receipt
+	// that those same waiters can block. Later dialogs can also block settlement.
+	var dialogsReady <-chan struct{}
+	if abortDialogs != nil {
+		dialogsReady = abortDialogs.ready
+	}
 	timer := time.NewTimer(time.Until(deadline))
 	defer timer.Stop()
 	for {
 		select {
+		case <-dialogsReady:
+			for _, id := range abortDialogs.take() {
+				if err := p.respondUI(id, "", nil, true); err != nil {
+					return piReply{}, err
+				}
+			}
 		case frame, open := <-p.frames:
 			if !open {
 				p.poisoned.Store(true)
