@@ -7,8 +7,6 @@ status: open
 priority: normal
 provenance: chat
 source_ref: chat:2026-11-24/release-mirror
-blocked_by: ['@ai-provider-registry']
-lane_seq: 2
 lane: unlaned
 preparation: ready
 ---
