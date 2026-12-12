@@ -518,6 +518,9 @@ func (c *ConversationController) drain(s *conversation) {
 			s.question = nil // any unanswered UI request is no longer pending after Pi settled
 			s.questionID = ""
 			s.queuedQuestions = nil
+			// A native extension can schedule another turn at settlement,
+			// before the abort receipt. Its questions belong to the owner again.
+			s.abortDialogs = nil
 			s.settled = true
 			if c.journal != nil {
 				c.journal.activity("pi:"+s.id, "settling")

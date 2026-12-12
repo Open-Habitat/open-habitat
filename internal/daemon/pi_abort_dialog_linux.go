@@ -48,7 +48,7 @@ func (s *conversation) signalAbortDialogs() {
 func (c *ConversationController) takeAbortDialogs(s *conversation, turn uint64) []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed || c.sessions[s.id] != s || s.dead || s.settled || s.turnGeneration != turn || s.state == "stopping" || s.state == "uncertain" || s.questionID == "" {
+	if c.closed || c.sessions[s.id] != s || s.dead || s.abortDialogs == nil || s.turnGeneration != turn || s.state == "stopping" || s.state == "uncertain" || s.questionID == "" {
 		return nil
 	}
 	// Spend the exact native IDs before writing. Stop sends only Pi's native

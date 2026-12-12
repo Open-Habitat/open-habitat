@@ -1791,7 +1791,7 @@ func (c *ConversationController) answerQuestion(w http.ResponseWriter, r *http.R
 		snapshotError(w, 404, "resource_not_found")
 		return
 	}
-	if c.closed || s.dead || s.rpc.overflow.Load() || s.questionID != body.RequestID || s.spentQuestions[body.RequestID] || s.state == "uncertain" || s.state == "stopping" || s.aborting {
+	if c.closed || s.dead || s.rpc.overflow.Load() || s.questionID != body.RequestID || s.spentQuestions[body.RequestID] || s.state == "uncertain" || s.state == "stopping" || s.abortDialogs != nil {
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")
 		return
