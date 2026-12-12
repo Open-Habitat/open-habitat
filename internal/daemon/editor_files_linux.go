@@ -502,7 +502,9 @@ func (c *ConversationController) EditorFiles() http.Handler {
 		}
 		var in editorFileRequest
 		save := r.Method == http.MethodPut && op == "file"
-		if save {
+		create := r.Method == http.MethodPost && op == "file"
+		write := save || create
+		if write {
 			if r.URL.RawQuery != "" || r.ContentLength < 2 || r.ContentLength > editorWireLimit || len(r.TransferEncoding) != 0 || r.Header.Get("Content-Type") != "application/json" {
 				fail(fileError(400, "invalid_request"))
 				return
@@ -515,19 +517,29 @@ func (c *ConversationController) EditorFiles() http.Handler {
 			d := json.NewDecoder(bytes.NewReader(b))
 			d.DisallowUnknownFields()
 			var fields map[string]json.RawMessage
-			if int64(len(b)) != r.ContentLength || !editorJSONUnicode(b) || !jsoncheck.NoDuplicates(b) || json.Unmarshal(b, &fields) != nil || len(fields) != 6 || d.Decode(&in) != nil || d.Decode(new(any)) != io.EOF || len(in.Base) != 74 || !strings.HasPrefix(in.Base, "sha256:v1:") {
+			keys := []string{"workspace_id", "path"}
+			if save {
+				keys = append(keys, "base_version", "content", "bom", "newline")
+			}
+			if int64(len(b)) != r.ContentLength || !editorJSONUnicode(b) || !jsoncheck.NoDuplicates(b) || json.Unmarshal(b, &fields) != nil || len(fields) != len(keys) || d.Decode(&in) != nil || d.Decode(new(any)) != io.EOF {
 				fail(fileError(400, "invalid_request"))
 				return
 			}
-			for _, key := range []string{"workspace_id", "path", "base_version", "content", "bom", "newline"} {
+			for _, key := range keys {
 				if v, ok := fields[key]; !ok || bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
 					fail(fileError(400, "invalid_request"))
 					return
 				}
 			}
-			if _, e := hex.DecodeString(in.Base[10:]); e != nil || strings.ToLower(in.Base) != in.Base {
-				fail(fileError(400, "invalid_request"))
-				return
+			if save {
+				if len(in.Base) != 74 || !strings.HasPrefix(in.Base, "sha256:v1:") {
+					fail(fileError(400, "invalid_request"))
+					return
+				}
+				if _, e := hex.DecodeString(in.Base[10:]); e != nil || strings.ToLower(in.Base) != in.Base {
+					fail(fileError(400, "invalid_request"))
+					return
+				}
 			}
 		} else {
 			q, e := url.ParseQuery(r.URL.RawQuery)
@@ -542,7 +554,7 @@ func (c *ConversationController) EditorFiles() http.Handler {
 			fail(fileError(400, "invalid_request"))
 			return
 		}
-		if save {
+		if write {
 			select {
 			case saves <- struct{}{}:
 				defer func() { <-saves }()
@@ -596,7 +608,9 @@ func (c *ConversationController) EditorFiles() http.Handler {
 			return
 		case "file":
 			var o *editorObservation
-			if save {
+			if create {
+				o, e = c.editorCreate(ctx, ws, cwd, wsstat, in.Path)
+			} else if save {
 				o, e = c.editorSave(ctx, ws, cwd, wsstat, in)
 			} else {
 				o, e = editorRead(int(ws.Fd()), in.Path, uint32(c.cfg.UID), wsstat, false)
@@ -605,7 +619,7 @@ func (c *ConversationController) EditorFiles() http.Handler {
 				result["version"] = o.version
 				result["size_bytes"] = len(o.raw)
 				result["mode"] = o.stat.Mode & 0777
-				if !save {
+				if !write {
 					result["content"] = o.content
 					result["bom"] = o.bom
 					result["newline"] = o.newline
@@ -621,12 +635,67 @@ func (c *ConversationController) EditorFiles() http.Handler {
 			fail(e)
 			return
 		}
-		if !save && (ctx.Err() != nil || !c.editorAdmitted(ws, cwd)) {
+		if !write && (ctx.Err() != nil || !c.editorAdmitted(ws, cwd)) {
 			fail(fileError(404, "workspace_unavailable"))
 			return
 		}
 		historyJSON(w, result)
 	})
+}
+
+// Use the checked parent but create with a root-relative kernel lookup, not
+// through a directory fd that could have been moved out of the workspace.
+func (c *ConversationController) editorCreate(ctx context.Context, ws *os.File, cwd string, wsstat unix.Stat_t, p string) (*editorObservation, error) {
+	root := int(ws.Fd())
+	dir, name := path.Split(p)
+	parent, err := editorResolve(root, strings.TrimSuffix(dir, "/"), uint32(c.cfg.UID))
+	if err != nil {
+		return nil, err
+	}
+	parentFD, err := editorOpenStrict(root, parent, uint32(c.cfg.UID), unix.O_RDONLY|unix.O_DIRECTORY)
+	if err != nil {
+		return nil, err
+	}
+	defer parentFD.Close()
+	if ctx.Err() != nil || !c.editorAdmitted(ws, cwd) {
+		return nil, fileError(503, "file_busy")
+	}
+	fd, err := unix.Openat2(root, path.Join(parent, name), &unix.OpenHow{
+		Flags:   unix.O_WRONLY | unix.O_CREAT | unix.O_EXCL | unix.O_CLOEXEC | unix.O_NOFOLLOW,
+		Mode:    0600,
+		Resolve: unix.RESOLVE_BENEATH | unix.RESOLVE_NO_SYMLINKS | unix.RESOLVE_NO_MAGICLINKS | unix.RESOLVE_NO_XDEV,
+	})
+	if errors.Is(err, unix.EEXIST) {
+		return nil, fileError(409, "file_exists")
+	}
+	if err != nil {
+		return nil, fileError(404, "file_unavailable")
+	}
+	defer unix.Close(fd)
+	// The entry already exists; a durability failure is an uncertain outcome,
+	// not a reason to unlink a name a native writer may now be using.
+	if err = unix.Fsync(fd); err != nil {
+		return nil, err
+	}
+	namedParent, err := editorOpenStrict(root, parent, uint32(c.cfg.UID), unix.O_RDONLY|unix.O_DIRECTORY)
+	if err != nil {
+		return nil, fileError(503, "file_io_failed")
+	}
+	defer namedParent.Close()
+	before, beforeErr := stat(int(parentFD.Fd()))
+	after, afterErr := stat(int(namedParent.Fd()))
+	if beforeErr != nil || afterErr != nil || !same(before, after) {
+		return nil, fileError(503, "file_io_failed")
+	}
+	s, err := stat(fd)
+	var named unix.Stat_t
+	if err != nil || unix.Fstatat(int(namedParent.Fd()), name, &named, unix.AT_SYMLINK_NOFOLLOW) != nil || !same(s, named) {
+		return nil, fileError(503, "file_io_failed")
+	}
+	if err = unix.Fsync(int(namedParent.Fd())); err != nil {
+		return nil, err
+	}
+	return &editorObservation{stat: s, version: editorVersion(wsstat, p, s, nil)}, nil
 }
 
 func (c *ConversationController) editorSave(ctx context.Context, ws *os.File, cwd string, wsstat unix.Stat_t, in editorFileRequest) (*editorObservation, error) {

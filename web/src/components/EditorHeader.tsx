@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useText } from "../i18n";
 import { editorHeaderText } from "../text/editorHeader";
 import { ControlButton } from "./ControlElements";
@@ -6,11 +7,13 @@ import { Icon } from "./Icon";
 /** Editor-local actions stay reachable even when the conversation is hidden. */
 export function EditorHeader({
   title = "VS Code",
+  children,
   collapsed,
   onToggleCollapsed,
   onClose,
 }: {
   title?: string;
+  children?: ReactNode;
   collapsed: boolean;
   onToggleCollapsed: () => void;
   onClose: () => void;
@@ -19,6 +22,7 @@ export function EditorHeader({
   return (
     <header className="ah-editor-header" data-testid="editor-header">
       <Title>{title}</Title>
+      {children}
       <EditorHeaderActions
         collapsed={collapsed}
         onToggleCollapsed={onToggleCollapsed}

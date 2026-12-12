@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { snapshot as captureSnapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
 import { openHeaderPanel } from "./conversation-view";
+import { editorFile, openEditorEntry } from "./editor-path";
 import { createHostTest, expect } from "./worker-host";
 
 const test = createHostTest(false, { BROWSER_HOST_LAB: "1" });
@@ -54,13 +55,7 @@ for (const width of [1440, 390])
         join(root, "example.json"),
         '{"goals":[{"title":"JSON example","steps":["Read","Discuss"]}]}',
       );
-      const entry = (path: string) =>
-        page
-          .getByTestId("editor-file-entry")
-          .and(page.locator(`[data-path="${path}"]`));
-      await expect(entry(".agents")).toBeVisible();
-      await entry(".agents").click();
-      await entry(".agents/start-page.md").click();
+      await openEditorEntry(page, ".agents/start-page.md");
       const preview = page.getByTestId("editor-preview");
       await expect(preview.getByTestId("start-page-preview")).toBeVisible();
       const writes: string[] = [];
@@ -155,10 +150,9 @@ for (const width of [1440, 390])
           { labOrigin: hostOrigin },
         );
       // Changing files uses the ordinary save-on-leave. JSON is always generic.
-      if (!(await page.getByTestId("editor-file-picker").isVisible()))
-        await page.getByTestId("editor-picker").click();
-      await entry("example.json").click();
-      await expect(page.locator(".ah-browser-filename")).toHaveText(
+      await openEditorEntry(page, "example.json");
+      await expect(editorFile(page)).toHaveAttribute(
+        "data-path",
         "example.json",
       );
       await expect(page.getByTestId("editor-document")).toContainText(

@@ -37,6 +37,7 @@ import { workspaceEditorText } from "../text/workspaceEditor";
 import { type EditorEngine, useEditorChoice } from "./accountPreferences";
 import type { BrowserDocumentHandle, LeaveSave } from "./BrowserDocument";
 import type { ConversationJournal } from "./conversationJournal";
+import { EditorPath } from "./EditorPath";
 import {
   type EditorState,
   editorFrameMessage,
@@ -153,6 +154,16 @@ function WorkspaceEditorInner({
     workspace: string;
     src: string;
   }>();
+  const [vsPath, setVsPath] = useState<{
+    workspace: string;
+    window: string;
+    path: string;
+  }>();
+  const [vsFolder, setVsFolder] = useState<{
+    workspace: string;
+    window: string;
+    path: string;
+  }>();
   const [note, setNote] = useState<string>();
   const [notes, setNotes] = useState<ReplaceNote[]>([]);
   // Not derived from the list: a dismissed note's id must not come back.
@@ -173,6 +184,12 @@ function WorkspaceEditorInner({
   const startAttempt = useRef(0);
   // A newer link supersedes a move that still waits for the document to save.
   const openGeneration = useRef(0);
+  useLayoutEffect(() => {
+    // These are a window's document and one folder reveal, not route history.
+    openGeneration.current++;
+    setVsPath((before) => before?.window === workspaceId ? before : undefined);
+    setVsFolder((before) => before?.window === workspaceId ? before : undefined);
+  }, [workspaceId]);
   // `frame` is the VS Code window's workspace where it differs from the
   // file's: one window opens files of any workspace by their own path.
   const pendingOpen = useRef<
@@ -372,6 +389,7 @@ function WorkspaceEditorInner({
     openGeneration.current++;
     startAttempt.current++;
     setLinked(undefined);
+    setVsFolder(undefined);
     if (latest.current.browser) setBrowserWorkspace(latest.current.workspaceId);
     pendingOpen.current = undefined;
     // Habitat cannot see VS Code's unsaved buffers. Closing the pane hides
@@ -429,10 +447,28 @@ function WorkspaceEditorInner({
 
   const deliver = useCallback(
     async (ref: FileRef, workspace: string) => {
-      if (!csrf) return;
+      if (!csrf || !workspaceId) return;
+      const request = openGeneration.current;
       setNote(undefined);
+      if (ref.path.endsWith("/")) {
+        setVsFolder({
+          workspace,
+          window: workspaceId,
+          path: ref.path.slice(0, -1),
+        });
+        return;
+      }
       const outcome = await openInEditor(csrf, workspace, ref);
+      if (
+        !mounted.current ||
+        request !== openGeneration.current ||
+        latest.current.workspaceId !== workspaceId ||
+        latest.current.browser
+      )
+        return;
       if (outcome.kind === "ok") {
+        setVsFolder(undefined);
+        setVsPath({ workspace, window: workspaceId, path: ref.path });
         if (latest.current.active) focusEditor();
         return;
       }
@@ -446,7 +482,7 @@ function WorkspaceEditorInner({
               : txt.noOpenReply,
       );
     },
-    [csrf, focusEditor],
+    [csrf, focusEditor, workspaceId],
   );
 
   const [opened, setOpened] = useState<string>();
@@ -623,9 +659,11 @@ function WorkspaceEditorInner({
         case "ready": {
           setPhase("ready");
           const queued = pendingOpen.current;
-          pendingOpen.current = undefined;
-          if (queued && (queued.frame ?? queued.workspace) === frame.workspace)
-            void deliver(queued.ref, queued.workspace);
+          if (queued && (queued.frame ?? queued.workspace) === frame.workspace) {
+            pendingOpen.current = undefined;
+            if (latest.current.workspaceId === frame.workspace)
+              void deliver(queued.ref, queued.workspace);
+          }
           return;
         }
         case "failed":
@@ -688,6 +726,7 @@ function WorkspaceEditorInner({
   }, [editorShown, onShownChange]);
   useEffect(() => () => onShownChange?.(false), [onShownChange]);
   const retry = () => {
+    setVsPath(undefined);
     setFrame(undefined);
     setPhase("idle");
   };
@@ -721,10 +760,45 @@ function WorkspaceEditorInner({
     },
     onClose: () => show(false),
   };
+  const currentVsPath = vsPath?.window === workspaceId ? vsPath : undefined;
+  const currentVsFolder =
+    vsFolder?.window === workspaceId ? vsFolder : undefined;
+  const vsWorkspace =
+    currentVsFolder?.workspace ?? currentVsPath?.workspace ?? workspaceId;
   const editor =
     available && (open || frame) ? (
       <>
-        {!browser && <EditorHeader title="VS Code" {...headerActions} />}
+        {!browser && (
+          <EditorHeader title="VS Code" {...headerActions}>
+            {vsWorkspace && csrf && (
+              <EditorPath
+                key={JSON.stringify([workspaceId, vsWorkspace])}
+                workspace={vsWorkspace}
+                lastOpened
+                csrf={csrf}
+                active={editorShown}
+                path={
+                  currentVsPath?.workspace === vsWorkspace
+                    ? currentVsPath.path
+                    : undefined
+                }
+                reveal={currentVsFolder}
+                onOpen={(path) => {
+                  openGeneration.current++;
+                  setOpened(undefined);
+                  if (phaseRef.current === "ready" && frame?.workspace === workspaceId)
+                    void deliver({ path }, vsWorkspace);
+                  else
+                    pendingOpen.current = {
+                      ref: { path },
+                      workspace: vsWorkspace,
+                      frame: workspaceId,
+                    };
+                }}
+              />
+            )}
+          </EditorHeader>
+        )}
         {browser && browserWorkspace && csrf ? (
           <Suspense
             fallback={
@@ -756,6 +830,7 @@ function WorkspaceEditorInner({
               key={browserWorkspace}
               engine="codemirror6"
               toolbarActions={<EditorHeaderActions {...headerActions} />}
+              navigationActive={editorShown}
               workspace={browserWorkspace}
               csrf={csrf}
               ref={attachBrowser}

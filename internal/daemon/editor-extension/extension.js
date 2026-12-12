@@ -23,6 +23,9 @@ const MAX_REQUEST = 8192;
 function activate(context) {
   const dir = process.env.OPEN_HABITAT_EDITOR_OPEN_DIR;
   if (!dir || !path.isAbsolute(dir)) return;
+  // Habitat already has a file navigator. Close the primary sidebar once per
+  // window, without rewriting preferences or taking away the native toggle.
+  void vscode.commands.executeCommand("workbench.action.closeSidebar").then(undefined, () => {});
   const socket = path.join(dir, `open-${process.pid}.sock`);
   try {
     fs.unlinkSync(socket);

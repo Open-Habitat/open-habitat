@@ -22,11 +22,11 @@ import {
   replaced,
   threeWay,
 } from "../components/editorMerge";
-import type { TreeDirectories } from "../components/editorTree";
 import type { FileRef } from "../components/fileRefs";
 import { UnsavedChangesDialog } from "../components/UnsavedChangesDialog";
 import { formatDate, liveText } from "../i18n";
 import { browserDocumentText } from "../text/browserDocument";
+import { EditorPath } from "./EditorPath";
 import {
   attribution,
   type ReplaceNote,
@@ -36,7 +36,6 @@ import {
   type EditorDocument,
   EditorReadError,
   isRasterImage,
-  listEditorFiles,
   readEditorFile,
   readEditorImage,
   saveEditorFile,
@@ -108,8 +107,10 @@ export default function BrowserDocument({
   onReplaced,
   onLeaveSaved,
   toolbarActions,
+  navigationActive,
 }: {
   toolbarActions?: ReactNode;
+  navigationActive?: boolean;
   engine?: "codemirror6";
   workspace: string;
   csrf: string;
@@ -125,9 +126,6 @@ export default function BrowserDocument({
   const [revision, setRevision] = useState(0);
   const [selection, setSelection] = useState<FileRef>();
   const [reveal, setReveal] = useState<FileRef>();
-  const [directories, setDirectories] = useState<TreeDirectories>({});
-  const pendingDirectories = useRef(new Map<string, AbortSignal>());
-  const [picker, setPicker] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveBlocked, setSaveBlocked] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -186,7 +184,6 @@ export default function BrowserDocument({
     abort.current = new AbortController();
     return () => {
       abort.current.abort();
-      pendingDirectories.current.clear();
       generation.current++;
       window.clearTimeout(timer.current);
       answer.current?.(false);
@@ -277,41 +274,6 @@ export default function BrowserDocument({
     window.addEventListener("beforeunload", unload);
     return () => window.removeEventListener("beforeunload", unload);
   }, []);
-  const loadDirectory = useCallback(
-    async (path: string, background = false) => {
-      if (pendingDirectories.current.has(path)) return;
-      const signal = abort.current.signal;
-      pendingDirectories.current.set(path, signal);
-      if (!background)
-        setDirectories((before) => ({
-          ...before,
-          [path]: { ...before[path], loading: true, error: false },
-        }));
-      try {
-        const next = await listEditorFiles(workspace, path, signal);
-        if (!signal.aborted) {
-          setDirectories((before) => ({
-            ...before,
-            [path]: { entries: next.entries, truncated: next.truncated },
-          }));
-        }
-      } catch {
-        if (!signal.aborted) {
-          setDirectories((before) => ({
-            ...before,
-            [path]: { ...before[path], loading: false, error: true },
-          }));
-        }
-      } finally {
-        if (pendingDirectories.current.get(path) === signal)
-          pendingDirectories.current.delete(path);
-      }
-    },
-    [workspace],
-  );
-  useEffect(() => {
-    void loadDirectory("");
-  }, [loadDirectory]);
   // A newly opened or reloaded document starts with no changes from disk.
   const forget = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -325,13 +287,8 @@ export default function BrowserDocument({
   const open = useCallback(
     async (target: FileRef) => {
       if (target.path.endsWith("/")) {
-        // Revealing a directory never replaces (or asks to discard) a buffer.
-        // Load only this path and its ancestors, not a recursive workspace scan.
-        const parts = target.path.split("/");
-        setPicker(true);
-        setReveal({ ...target });
-        for (let i = 1; i < parts.length; i++)
-          void loadDirectory(parts.slice(0, i).join("/"));
+        // A directory link browses without replacing the open buffer.
+        setReveal({ path: target.path.slice(0, -1) });
         return true;
       }
       // A save in flight finishes before a new read can supersede it.
@@ -373,20 +330,15 @@ export default function BrowserDocument({
           if (abort.current.signal.aborted || token !== generation.current)
             return false;
         }
-        // Reveal only the explicit target's ancestors, never scan recursively.
-        const parts = target.path.split("/");
-        for (let i = 1; i < parts.length; i++)
-          void loadDirectory(parts.slice(0, i).join("/"));
         forget();
         adopt(next);
         setImage(picture ? { path: target.path, blob: picture } : undefined);
         setContent(next?.content ?? "");
         setRevision((n) => n + 1);
         setSelection(target);
-        setReveal({ path: target.path });
+        setReveal(undefined);
         setProblem(undefined);
         setSaveBlocked(false);
-        if (window.innerWidth <= 800) setPicker(false);
         return true;
       } catch (error) {
         if (!abort.current.signal.aborted && token === generation.current)
@@ -405,7 +357,7 @@ export default function BrowserDocument({
         if (token === generation.current) setLoading(false);
       }
     },
-    [leave, workspace, loadDirectory, forget, adopt, unsaved],
+    [leave, workspace, forget, adopt, unsaved],
   );
   // Brings the waiting version into the text: one undoable history event.
   // Its disk version becomes the base the next save is compared against.
@@ -744,10 +696,16 @@ export default function BrowserDocument({
             ? { path: doc.path, content: doc.content, revision, selection }
             : undefined
         }
-        directories={directories}
-        reveal={reveal}
-        onLoadDirectory={loadDirectory}
-        picker={picker}
+        navigation={
+          <EditorPath
+            workspace={workspace}
+            csrf={csrf}
+            path={image?.path ?? doc?.path}
+            reveal={reveal}
+            active={navigationActive}
+            onOpen={(path) => void open({ path })}
+          />
+        }
         dirty={dirty}
         saveBlocked={saveBlocked}
         saving={saving}
@@ -756,8 +714,6 @@ export default function BrowserDocument({
         changes={changes}
         notice={notice}
         mergeApi={mergeApi}
-        onPicker={() => setPicker(!picker)}
-        onOpen={(path) => void open({ path })}
         onChange={(next: string, change: EditorChange) => {
           current.current.content = next;
           setContent(next);

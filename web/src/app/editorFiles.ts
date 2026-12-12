@@ -1,6 +1,5 @@
 import common from "../../../contracts/v1/common.schema.json";
 import schema from "../../../contracts/v1/workspace-editor-files.schema.json";
-import type { FileEntry } from "../components/editorTree";
 import { LazyAjv } from "./lazyAjv";
 import { mutationFetch, writeOutcome } from "./mutations";
 
@@ -26,6 +25,16 @@ export interface EditorDocument {
   size_bytes: number;
   mode: number;
 }
+export type FileEntry = {
+  name: string;
+  kind: "file" | "directory" | "unsupported";
+  symlink_target?: string;
+  unavailable_reason?:
+    | "outside_workspace"
+    | "broken_link"
+    | "symlink_loop"
+    | "file_unavailable";
+};
 export interface EditorListing {
   workspace_id: string;
   path: string;
@@ -37,7 +46,7 @@ export class EditorReadError extends Error {
     super("editor read unavailable");
   }
 }
-function validPath(path: string, root = false): boolean {
+export function validPath(path: string, root = false): boolean {
   if (!path) return root;
   const bytes = new TextEncoder();
   const parts = path.split("/");
@@ -198,6 +207,48 @@ export const listEditorFiles = (
   path: string,
   signal?: AbortSignal,
 ) => read("list", workspace, path, signal) as Promise<EditorListing>;
+export async function createEditorFile(
+  workspace: string,
+  path: string,
+  csrf: string,
+) {
+  if (!validPath(path)) return { kind: "invalid" } as const;
+  let response: Response | undefined;
+  try {
+    response = await mutationFetch("editor.create", `${prefix}file`, {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Agent-Host-CSRF": csrf,
+      },
+      body: JSON.stringify({ workspace_id: workspace, path }),
+    });
+  } catch {
+    /* The next visit can read the folder; never repeat an uncertain write. */
+  }
+  const outcome = await writeOutcome(response);
+  if (outcome.kind !== "ok") return outcome;
+  try {
+    const value = await bounded(response as Response);
+    if (!validates.saveResult(value)) return { kind: "uncertain" } as const;
+    const saved = value as Pick<
+      EditorDocument,
+      "workspace_id" | "path" | "size_bytes"
+    >;
+    if (
+      saved.workspace_id !== workspace ||
+      saved.path !== path ||
+      saved.size_bytes !== 0
+    )
+      return { kind: "uncertain" } as const;
+    return outcome;
+  } catch {
+    return { kind: "uncertain" } as const;
+  }
+}
+
 export async function saveEditorFile(
   doc: EditorDocument,
   content: string,

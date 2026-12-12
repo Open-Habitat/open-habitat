@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { openHeaderPanel } from "./conversation-view";
+import { openEditorEntry } from "./editor-path";
 import { expect, test } from "./lab-host";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
@@ -15,6 +16,7 @@ test("@lab editor opening measurement", async ({ page }, testInfo) => {
   for (let i = 0; i < 7; i++) {
     await page.goto("/agents/pi:a1a1a1a1-0000-4000-8000-000000000001");
     await page.getByTestId("toggle-editor").click();
+    await page.getByTestId("editor-picker").click();
     await page
       .getByTestId("editor-file-entry")
       .and(page.locator('[data-path="cmd"]'))
@@ -153,16 +155,9 @@ for (const width of [1440, 390])
         el.dataset.theme = value;
       }, theme);
       await openHeaderPanel(page, "toggle-editor");
-      const entry = (path: string) =>
-        page
-          .getByTestId("editor-file-entry")
-          .and(page.locator(`[data-path="${path}"]`));
       const doc = page.getByTestId("editor-document");
-      await expect(entry("View.tsx")).toBeVisible();
       for (const sample of samples) {
-        if (!(await entry(sample.path).isVisible()))
-          await page.getByTestId("editor-picker").click();
-        await entry(sample.path).click();
+        await openEditorEntry(page, sample.path);
         await expect(doc.locator(".cm-line")).toHaveText(
           sample.content.split("\n"),
         );
@@ -207,9 +202,7 @@ for (const width of [1440, 390])
           );
         }
       }
-      if (!(await entry("plain.unknown").isVisible()))
-        await page.getByTestId("editor-picker").click();
-      await entry("plain.unknown").click();
+      await openEditorEntry(page, "plain.unknown");
       await expect(doc).toContainText('const plain = "not highlighted";');
       await expect(doc.locator("span[class]")).toHaveCount(0);
       await doc.fill('const changed = "still editable";');

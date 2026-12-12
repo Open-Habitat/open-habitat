@@ -75,7 +75,19 @@ func TestEditorFilesRelayIsSessionBoundAndLimited(t *testing.T) {
 	if w.Code != 401 {
 		t.Fatal("unauthenticated image read", w.Code)
 	}
-	if calls != 3 {
+	for _, test := range []struct {
+		csrf, origin string
+		want         int
+	}{
+		{"", "https://host.test", 403},
+		{"token", "https://other.test", 403},
+		{"token", "https://host.test", 200},
+	} {
+		if s := call("POST", p, `{"workspace_id":"ws_example123","path":"new.txt"}`, test.csrf, test.origin); s != test.want {
+			t.Fatalf("create: got %d, want %d", s, test.want)
+		}
+	}
+	if calls != 4 {
 		t.Fatal("rejected request reached daemon", calls)
 	}
 }

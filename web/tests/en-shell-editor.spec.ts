@@ -52,7 +52,9 @@ test("@en-shell-editor the browser editor speaks English", async ({ page }) => {
   await expect(page.getByTestId("editor-document")).toHaveAccessibleName(
     "File text",
   );
-  await expect(page.getByTestId("editor-picker")).toHaveAccessibleName("Files");
+  await expect(page.getByTestId("editor-picker")).toHaveAccessibleName(
+    "Browse folder: Workspace",
+  );
   await expect(page.getByTestId("editor-save")).toHaveAccessibleName("Save");
   await expect(page.getByTestId("close-editor")).toHaveAccessibleName(
     "Close editor",
@@ -66,18 +68,11 @@ test("@en-shell-editor the browser editor speaks English", async ({ page }) => {
 
   await page.getByTestId("editor-document").fill("synthetic edit\n");
   await expect(page.getByTestId("editor-dirty")).toHaveText("Modified");
-  // The picker opens with the editor on a wide screen.
-  if (
-    (await page.getByTestId("editor-picker").getAttribute("aria-expanded")) !==
-    "true"
-  )
-    await page.getByTestId("editor-picker").click();
+  await page.getByTestId("editor-picker").click();
   const picker = page.getByTestId("editor-file-picker");
-  await expect(picker).toBeVisible();
-  await expect(picker).toHaveAccessibleName("Workspace files");
-  await expect(picker.getByText("Filter by name")).toBeVisible();
-  await expect(picker.getByTestId("editor-file-state")).toHaveText(
-    "● Modified",
+  await expect(picker).toHaveAccessibleName("Browse folder: Workspace");
+  await expect(picker.getByTestId("editor-path-new")).toHaveText(
+    "New file in this folder",
   );
   // Only the file's own content may carry Finnish; the editor's words do not.
   const chrome = await editor.evaluate((el) => {

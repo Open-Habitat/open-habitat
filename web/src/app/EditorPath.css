@@ -1,0 +1,89 @@
+.ah-editor-path {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ah-editor-path nav {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  min-width: 0;
+  scrollbar-width: thin;
+}
+.ah-editor-path button,
+.ah-editor-path-popup button:not(.ah-button) {
+  font: inherit;
+  border: 0;
+  border-radius: var(--ah-r-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0.3rem 0.5rem;
+  min-height: 2rem;
+}
+.ah-editor-path nav button {
+  min-width: 2rem;
+  max-width: 100%;
+  flex: 0 0 auto;
+  font-family: var(--ah-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ah-editor-path button:hover,
+.ah-editor-path-popup button:not(:disabled):hover,
+.ah-editor-path button[aria-expanded="true"],
+.ah-editor-path-popup button[aria-current] {
+  background: var(--ah-hover);
+}
+.ah-editor-path nav button + button {
+  border-inline-start: 1px solid var(--ah-line);
+}
+.ah-editor-path-popup {
+  width: min(24rem, calc(100vw - 1rem));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ah-editor-path-popup [role="dialog"] {
+  padding: 0.35rem;
+}
+.ah-editor-path-popup h2,
+.ah-editor-path-popup p {
+  margin: 0.25rem 0.5rem;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+.ah-editor-path-popup [role="dialog"] > button {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.ah-editor-path-popup [role="dialog"] > button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.ah-editor-path-popup form {
+  padding: 0.35rem;
+}
+.ah-editor-path-popup input {
+  display: block;
+  width: 100%;
+  margin-block: 0.25rem 0.5rem;
+  font: inherit;
+}
+@media (max-width: 800px) {
+  .ah-editor-path nav button {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+  .ah-editor-path-popup [role="dialog"] > button {
+    min-height: 2.75rem;
+  }
+}
+
+.ah-editor-path-popup small {
+  display: block;
+  color: var(--ah-muted);
+}

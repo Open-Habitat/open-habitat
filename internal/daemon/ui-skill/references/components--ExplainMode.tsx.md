@@ -367,7 +367,7 @@ type Target = { id: CardId; el: Element; rect: Rect };
 const OWN = "[data-explain-own], .ah-explain-ui";
 /** Fields where Enter does what a waiting button does. */
 const SUBMITS =
-  '[data-testid="message-input"], [data-testid="workspace-icon-wish"], [data-testid="workspace-icon-letters-input"], [data-testid="workspace-icon-own"], [data-testid="directory-name"]';
+  '[data-testid="message-input"], [data-testid="workspace-icon-wish"], [data-testid="workspace-icon-letters-input"], [data-testid="workspace-icon-own"], [data-testid="directory-name"], [data-testid="editor-path-name"]';
 // A control keeps its whole box, because a press anywhere on it acts.
 const CONTROL =
   'button, a, input, textarea, select, summary, label, [role="button"], [role="menuitem"], [role="option"], [role="tab"], [role="switch"]';

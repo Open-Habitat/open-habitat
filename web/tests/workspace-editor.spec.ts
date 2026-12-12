@@ -1,9 +1,15 @@
-import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { workerHostPort } from "../test-ports.mjs";
 import { openHeaderPanel } from "./conversation-view";
+import {
+  editorEntry,
+  editorFile,
+  editorSegment,
+  openEditorEntry,
+} from "./editor-path";
 import { createHostTest, expect, type Page } from "./worker-host";
 
 // The workspace editor (Rinnakkain) against the real gateway and daemon
@@ -78,7 +84,56 @@ async function conversationWithFileLink(
   });
 }
 
-test("@native-editor-tree code-server Explorer observes external file changes through the editor relay", async ({
+for (const width of [1366, 390]) {
+  test(`@polku open, browse up, switch and create in the editor bar at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await conversationWithFileLink(page, "Missä tiedosto on?", width === 390);
+    await page.locator('a[href="#cmd%2Fmain.go%3A3-4"]').click();
+    await expect(editorFile(page)).toHaveAttribute("data-path", "cmd/main.go", {
+      timeout: 30000,
+    });
+    await expect(page.getByTestId("editor-file-picker")).toBeHidden();
+    await editorSegment(page, "cmd/main.go").click();
+    await expect(editorEntry(page, "cmd/main.go")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await page.getByTestId("editor-path-up").click();
+    await expect(editorEntry(page, "cmd")).toBeVisible();
+    await editorEntry(page, "cmd").click();
+    await editorEntry(page, "cmd/notes.md").click();
+    await expect(editorFile(page)).toHaveAttribute("data-path", "cmd/notes.md");
+    await editorSegment(page, "cmd").click();
+    await page.getByTestId("editor-path-new").click();
+    await page.getByTestId("editor-path-name").fill("../escape.txt");
+    await page.getByTestId("editor-path-create").click();
+    await expect(page.getByTestId("editor-path-name")).toBeVisible();
+    await page.getByTestId("editor-path-name").fill("polku-new.txt");
+    await page.getByTestId("editor-path-create").click();
+    await expect(editorFile(page)).toHaveAttribute(
+      "data-path",
+      "cmd/polku-new.txt",
+    );
+    await expect(page.getByTestId("editor-file-picker")).toBeHidden();
+    const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+    const workspace = snapshot.workspaces.find(
+      (w: { name: string }) => w.name === "git-project",
+    );
+    expect(
+      await readFile(join(workspace.path, "cmd/polku-new.txt"), "utf8"),
+    ).toBe("");
+    if (width === 390)
+      await expect(page.getByTestId("editor-document")).toBeVisible();
+    else if (!process.env.BROWSER_HOST_CODE_SERVER)
+      await expect(editorFrame(page).locator("#opened")).toHaveText(
+        "polku-new.txt:0",
+      );
+  });
+}
+
+test("@native-editor-tree pinned code-server starts without its Explorer beside Polku", async ({
   page,
 }) => {
   test.skip(
@@ -86,33 +141,16 @@ test("@native-editor-tree code-server Explorer observes external file changes th
     "Requires an explicitly selected native code-server",
   );
   await conversationWithFileLink(page);
-  await page.getByTestId("toggle-editor").click();
+  await page.locator('a[href="#cmd%2Fmain.go%3A3-4"]').click();
+  await expect(editorFile(page)).toHaveAttribute("data-path", "cmd/main.go", {
+    timeout: 30000,
+  });
   const frame = editorFrame(page);
-  const trust = frame.getByRole("button", { name: /Yes, I trust/ });
-  // Native VS Code owns these controls, not Habitat's translated catalog.
-  await expect(
-    frame.getByRole("treeitem", { name: "cmd", exact: true }).or(trust).first(),
-  ).toBeVisible({ timeout: 20000 });
-  if (await trust.isVisible()) await trust.click();
+  await expect(frame.locator(".monaco-editor").first()).toBeVisible();
+  await expect(frame.locator(".part.sidebar")).toBeHidden();
   await expect(
     frame.getByRole("treeitem", { name: "cmd", exact: true }),
-  ).toBeVisible();
-  const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
-  const root = snapshot.workspaces.find(
-    (w: { name: string }) => w.name === "git-project",
-  ).path;
-  const entry = (name: string) =>
-    frame.getByRole("treeitem", { name, exact: true });
-  await writeFile(join(root, "agent-created.txt"), "external writer\n");
-  await expect(entry("agent-created.txt")).toBeVisible({ timeout: 10000 });
-  await rename(
-    join(root, "agent-created.txt"),
-    join(root, "agent-renamed.txt"),
-  );
-  await expect(entry("agent-renamed.txt")).toBeVisible();
-  await expect(entry("agent-created.txt")).toHaveCount(0);
-  await unlink(join(root, "agent-renamed.txt"));
-  await expect(entry("agent-renamed.txt")).toHaveCount(0);
+  ).toBeHidden();
 });
 
 test("@native-editor-cache workspace resources stay fresh and outside webview storage", async ({
@@ -136,18 +174,14 @@ test("@native-editor-cache workspace resources stay fresh and outside webview st
   await writeFile(join(root, "cache-probe.md"), "![probe](cache-probe.svg)\n");
   await page.getByTestId("toggle-editor").click();
   const frame = editorFrame(page);
-  const trust = frame.getByRole("button", { name: /Yes, I trust/ });
-  const file = frame.getByRole("treeitem", {
-    name: "cache-probe.md",
-    exact: true,
-  });
-  await expect(file.or(trust).first()).toBeVisible({ timeout: 30000 });
-  if (await trust.isVisible()) await trust.click();
-  await file.dblclick();
-  const input = frame.locator(".monaco-editor textarea").first();
-  await expect(input).toBeVisible();
-  await input.focus();
-  await input.press("Control+Shift+v");
+  await openEditorEntry(page, "cache-probe.md");
+  await expect(editorFile(page)).toHaveAttribute(
+    "data-path",
+    "cache-probe.md",
+    { timeout: 30000 },
+  );
+  await frame.locator(".monaco-editor .view-lines").first().click();
+  await page.keyboard.press("Control+Shift+v");
   const preview = frame
     .frameLocator("iframe.webview")
     .frameLocator("#active-frame")

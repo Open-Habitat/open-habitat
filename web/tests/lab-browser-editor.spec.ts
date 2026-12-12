@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { openHeaderPanel } from "./conversation-view";
+import { openEditorEntry } from "./editor-path";
 import { expect, test } from "./lab-host";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
@@ -16,14 +17,7 @@ for (const width of [1440, 390])
       await page.locator('a[href*="code=42"]').click();
       await page.goto("/agents/pi:a1a1a1a1-0000-4000-8000-000000000001");
       await openHeaderPanel(page, "toggle-editor");
-      await page
-        .getByTestId("editor-file-entry")
-        .and(page.locator('[data-path="cmd"]'))
-        .click();
-      await page
-        .getByTestId("editor-file-entry")
-        .and(page.locator('[data-path="cmd/main.go"]'))
-        .click();
+      await openEditorEntry(page, "cmd/main.go");
       await expect(page.getByTestId("editor-document")).toBeVisible();
       await page.locator("html").evaluate((el, theme) => {
         el.dataset.theme = theme;

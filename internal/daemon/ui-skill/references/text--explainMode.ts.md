@@ -1797,8 +1797,8 @@ const fi = {
       know: "Agentin muutokset tulevat auki olevaan tiedostoon, ja ristiriidassa valitset, mikä jää.",
     },
     D02: {
-      name: "Tiedostot",
-      lead: "Näyttää tai piilottaa tiedostopuun editorin vieressä.",
+      name: "Tiedoston polku",
+      lead: "Paina polun osaa avataksesi sen kansion tiedostot. Tiedoston nimestä pääset viereisiin tiedostoihin.",
     },
     D03: {
       name: "Tallenna",
@@ -1814,13 +1814,17 @@ const fi = {
       lead: "Sulkee editorin; tallentamattomista muutoksista kysytään ensin.",
     },
     D06: {
-      name: "Työtilan tiedostot",
-      lead: "Työtilan kansiot ja tiedostot; tiedosto aukeaa editoriin painamalla.",
-      know: "Haku etsii vain jo avattujen kansioiden nimistä.",
+      name: "Kansion sisältö",
+      lead: "Paina kansiota selataksesi sitä tai tiedostoa avataksesi sen. Ylös-rivi vie ylempään kansioon.",
     },
     D07: {
-      name: "Suodata nimellä",
-      lead: "Rajaa tiedostopuun kirjoittamasi nimen mukaan.",
+      name: "Uusi tiedosto tähän kansioon",
+      lead: "Anna nimi uuden tiedoston luomista varten.",
+      know: "Jos nimi on jo käytössä, olemassa oleva tiedosto avataan muuttamatta sitä.",
+    },
+    D16: {
+      name: "Luo ja avaa",
+      lead: "Luo tyhjän tiedoston tähän kansioon ja avaa sen editorissa.",
     },
     D09: {
       name: "YAML- ja JSON-esikatselu",
@@ -1861,7 +1865,7 @@ const fi = {
     },
     D08: {
       name: "Ei tiedostoa auki",
-      lead: "Avaa tiedosto puusta tai keskustelun tiedostolinkistä.",
+      lead: "Avaa tiedosto työtilan polusta tai keskustelun tiedostolinkistä.",
     },
     W01: {
       name: "Worker",
@@ -4286,8 +4290,8 @@ export const explainModeText = catalog(
         know: "The agent's changes arrive in the open file, and in a conflict you choose what stays.",
       },
       D02: {
-        name: "Files",
-        lead: "Shows or hides the file tree beside the editor.",
+        name: "File path",
+        lead: "Press a part of the path to browse that folder. Press the file name to see nearby files.",
       },
       D03: {
         name: "Save",
@@ -4303,13 +4307,17 @@ export const explainModeText = catalog(
         lead: "Closes the editor; it asks first about unsaved changes.",
       },
       D06: {
-        name: "Workspace files",
-        lead: "The workspace's folders and files; a press opens a file in the editor.",
-        know: "The search looks only in folders already opened.",
+        name: "Folder contents",
+        lead: "Press a folder to browse it or a file to open it. The up row takes you to the parent folder.",
       },
       D07: {
-        name: "Filter by name",
-        lead: "Narrows the file tree to the name you type.",
+        name: "New file in this folder",
+        lead: "Enter a name for the new file.",
+        know: "If the name is already in use, the existing file opens unchanged.",
+      },
+      D16: {
+        name: "Create and open",
+        lead: "Creates an empty file in this folder and opens it in the editor.",
       },
       D09: {
         name: "YAML and JSON preview",
@@ -4350,7 +4358,7 @@ export const explainModeText = catalog(
       },
       D08: {
         name: "No file open",
-        lead: "Open a file from the tree or from a file link in the conversation.",
+        lead: "Open a file from the workspace path or from a file link in the conversation.",
       },
       W01: {
         name: "Worker",

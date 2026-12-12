@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
+import { editorFile } from "./editor-path";
 import { expect, type Locator, type Page, test } from "./worker-host";
 
 // Muutokset (turn-changes) against the synthetic host: the
@@ -158,9 +159,7 @@ test("@turn-changes a finished turn's changes open in place, file by file and on
     .getByRole("button")
     .and(page.getByTestId("turn-changes-open-editor"))
     .click();
-  await expect(
-    page.getByTestId("browser-editor").locator(".ah-browser-filename"),
-  ).toHaveText("src/haku.ts");
+  await expect(editorFile(page)).toHaveAttribute("data-path", "src/haku.ts");
 });
 
 test("@turn-changes the timeline replaces the list and a mark opens that change", async ({

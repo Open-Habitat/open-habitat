@@ -13,6 +13,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { snapshot as captureSnapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
 import { openHeaderPanel } from "./conversation-view";
+import {
+  browseEditorFolder,
+  editorEntry,
+  editorFile,
+  editorSegment,
+  openEditorEntry,
+} from "./editor-path";
 import { createHostTest, expect, type Page } from "./worker-host";
 
 const test = createHostTest(false, {
@@ -107,13 +114,9 @@ test("@browser-editor @dot-file-link hidden reply paths open existing files and 
     "Hidden workspace file",
   );
   await expect(link).toHaveClass(/ah-file-link-opened/);
-  if (!(await page.getByTestId("editor-file-picker").isVisible()))
-    await page.getByTestId("editor-picker").click();
-  await expect(
-    page.getByTestId("editor-file-entry").filter({
-      has: page.locator("code", { hasText: /^SKILL\.md$/ }),
-    }),
-  ).toBeVisible();
+  await editorSegment(page, path).click();
+  await expect(editorEntry(page, path)).toBeVisible();
+  await page.keyboard.press("Escape");
   await reply
     .getByRole("link")
     .and(page.locator('a[href="#.agents%2Fmissing.md"]'))
@@ -273,7 +276,7 @@ test("@browser-editor @file-link-names links to names with spaces and non-ASCII 
     .toBe("päätös yksi\npäätös kaksi");
 });
 
-test("@browser-editor external file creation, rename and removal refresh the open tree without losing edits", async ({
+test("@browser-editor external file creation, rename and removal are visible on the next folder visit without losing edits", async ({
   page,
 }) => {
   await openFile(page, false);
@@ -282,36 +285,27 @@ test("@browser-editor external file creation, rename and removal refresh the ope
     (w: { name: string }) => w.name === "git-project",
   );
   const root = workspace.path;
-  await page.clock.pauseAt(new Date());
   await edit(page, "unsaved personal text");
-  if (!(await page.getByTestId("editor-file-picker").isVisible()))
-    await page.getByTestId("editor-picker").click();
-  const entry = (name: string) =>
-    page.getByTestId("editor-file-entry").filter({
-      has: page.locator("code", { hasText: new RegExp(`^${name}$`) }),
-    });
-  const listings: string[] = [];
-  page.on("request", (request) => {
-    if (request.url().includes("/editor/list")) listings.push(request.url());
-  });
+  await browseEditorFolder(page);
   await writeFile(join(root, "agent-created.txt"), "from outside the editor\n");
   await writeFile(join(root, "cmd", "agent-nested.txt"), "nested\n");
-  await page.clock.runFor(4000);
-  await expect(entry("agent-created.txt")).toBeVisible();
-  await expect(entry("agent-nested.txt")).toBeVisible();
-  // Refresh replies must not restart the refresh effect into a read loop.
-  expect(listings.length).toBeLessThanOrEqual(4);
+  await browseEditorFolder(page);
+  await expect(editorEntry(page, "agent-created.txt")).toBeVisible();
+  await editorEntry(page, "cmd").click();
+  await expect(editorEntry(page, "cmd/agent-nested.txt")).toBeVisible();
   await rename(
     join(root, "agent-created.txt"),
     join(root, "agent-renamed.txt"),
   );
   await unlink(join(root, "cmd", "agent-nested.txt"));
   await mkdir(join(root, "agent-folder"));
-  await page.clock.runFor(4000);
-  await expect(entry("agent-created.txt")).toHaveCount(0);
-  await expect(entry("agent-nested.txt")).toHaveCount(0);
-  await expect(entry("agent-renamed.txt")).toBeVisible();
-  await expect(entry("agent-folder")).toBeVisible();
+  await page.getByTestId("editor-path-up").click();
+  await expect(editorEntry(page, "agent-renamed.txt")).toBeVisible();
+  await expect(editorEntry(page, "agent-created.txt")).toHaveCount(0);
+  await expect(editorEntry(page, "agent-folder")).toBeVisible();
+  await editorEntry(page, "cmd").click();
+  await expect(editorEntry(page, "cmd/main.go")).toBeVisible();
+  await expect(editorEntry(page, "cmd/agent-nested.txt")).toHaveCount(0);
   await expect(page.getByTestId("editor-document")).toContainText(
     "unsaved personal text",
   );
@@ -329,8 +323,7 @@ test("@browser-editor symlinks show their targets, browse and save without repla
   await symlink("cmd", join(root, "folder-link"));
   await symlink("absent", join(root, "broken-link"));
   await symlink("/etc/passwd", join(root, "outside-link"));
-  if (!(await page.getByTestId("editor-file-picker").isVisible()))
-    await page.getByTestId("editor-picker").click();
+  await browseEditorFolder(page);
   const entry = (path: string) =>
     page
       .getByTestId("editor-file-entry")
@@ -361,6 +354,7 @@ test("@browser-editor symlinks show their targets, browse and save without repla
   expect(await readFile(join(root, "cmd/main.go"), "utf8")).toBe(
     "saved through the link\n",
   );
+  await browseEditorFolder(page);
   await entry("folder-link").click();
   await expect(entry("folder-link/main.go")).toBeVisible();
   await entry("folder-link/main.go").click();
@@ -398,57 +392,23 @@ for (const engine of ["codemirror6"])
         await edit(page, "synthetic edit\nsecond line\n");
         await expect(page.getByTestId("editor-save")).toBeEnabled();
         const picker = page.getByTestId("editor-file-picker");
-        if (!(await picker.isVisible()))
-          await page.getByTestId("editor-picker").click();
-        const file = page
-          .getByTestId("editor-file-entry")
-          .and(page.locator('[data-path="cmd/main.go"]'));
-        await expect(file).toHaveAttribute("aria-current", "page");
-        await expect(file.getByTestId("editor-file-state")).toBeVisible();
-        const folder = page
-          .getByTestId("editor-file-entry")
-          .and(page.locator('[data-path="cmd"]'));
-        await folder.focus();
-        await folder.press("ArrowRight");
-        await expect(file).toBeFocused();
-        // Focus navigation is not opening/replacing the dirty document.
-        await expect(doc).toContainText("synthetic edit");
-        await file.press("ArrowLeft");
-        await expect(folder).toBeFocused();
-        await folder.press("ArrowLeft");
-        await expect(file).toHaveCount(0);
-        const filter = page.getByTestId("editor-file-filter");
-        const reads: string[] = [];
-        const noteRead = (request: import("@playwright/test").Request) => {
-          if (request.url().includes("/editor/list")) reads.push(request.url());
-        };
-        // Filtering is local; hold the independent background refresh timer.
-        await page.clock.pauseAt(new Date());
-        page.on("request", noteRead);
-        await filter.fill("cmd/main.go");
-        await expect(file).toBeVisible();
-        await filter.fill("nonexistent-loaded-name");
-        await expect(page.getByTestId("editor-file-entry")).toHaveCount(0);
-        await filter.clear();
-        await expect(file).toHaveCount(0);
-        expect(reads).toEqual([]);
-        page.off("request", noteRead);
-        await page.clock.resume();
-        await folder.click();
-        await expect(file).toBeVisible();
-        expect(
-          (
-            await new AxeBuilder({ page })
-              .include('[data-testid="browser-editor"]')
-              .analyze()
-          ).violations,
-        ).toEqual([]);
-        await picker.getByRole("button").first().click();
-        await expect(page.getByTestId("editor-picker")).toBeFocused();
+        const segment = editorSegment(page, "cmd/main.go");
         await expect(picker).toBeHidden();
-        await page.getByTestId("editor-picker").click();
-        await expect(file).toBeVisible();
-        if (width === 390) await picker.getByRole("button").first().click();
+        await segment.press("Enter");
+        await expect(editorEntry(page, "cmd/main.go")).toHaveAttribute(
+          "aria-current",
+          "page",
+        );
+        await page.getByTestId("editor-path-up").click();
+        await expect(editorEntry(page, "cmd")).toBeVisible();
+        await editorEntry(page, "cmd").click();
+        await expect(editorEntry(page, "cmd/main.go")).toBeVisible();
+        await expect(doc).toContainText("synthetic edit");
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(
+          [],
+        );
+        await page.keyboard.press("Escape");
+        await expect(picker).toBeHidden();
         await page.getByTestId("editor-save").click();
         await expect(page.getByTestId("editor-dirty")).toBeEmpty();
         // A native change through the same confined API makes the local token stale.
@@ -871,7 +831,7 @@ test("@browser-editor a refreshed host preference never interrupts dirty typing"
   }
 });
 
-test("@browser-editor @a11y lazy compact chains retry failed listings without scanning or replacing a dirty buffer", async ({
+test("@browser-editor @a11y folder traversal retries failed listings without scanning or replacing a dirty buffer", async ({
   page,
 }) => {
   const reads: string[] = [];
@@ -911,7 +871,8 @@ test("@browser-editor @a11y lazy compact chains retry failed listings without sc
     page
       .getByTestId("editor-file-entry")
       .and(page.locator(`[data-path="${path}"]`));
-  expect(reads).not.toContain("chain");
+  expect(reads).toEqual([]);
+  await page.getByTestId("editor-picker").click();
   await row("chain").click();
   await expect(row("chain/deep")).toBeVisible();
   expect(reads).not.toContain("chain/deep");
@@ -919,9 +880,8 @@ test("@browser-editor @a11y lazy compact chains retry failed listings without sc
   await expect(page.getByTestId("editor-directory-retry")).toBeVisible();
   await page.getByTestId("editor-directory-retry").click();
   await expect(row("chain/deep/loaded.ts")).toBeVisible();
-  await row("chain/deep/loaded.ts").focus();
-  await row("chain/deep/loaded.ts").press("ArrowLeft");
-  await expect(row("chain/deep")).toBeFocused();
+  await page.getByTestId("editor-path-up").click();
+  await expect(row("chain/deep")).toBeVisible();
   await expect(page.getByTestId("editor-document")).toContainText(
     "keep this dirty buffer",
   );
@@ -1053,15 +1013,7 @@ for (const width of [1366, 390])
     await expect(file).toBeVisible();
     await file.click();
     await edit(page, "directory opening keeps my buffer");
-    const picker = page.getByTestId("editor-file-picker");
-    if (!(await picker.isVisible()))
-      await page.getByTestId("editor-picker").click();
-    const folder = page
-      .getByTestId("editor-file-entry")
-      .and(page.locator('[data-path="cmd"]'));
-    await folder.click();
-    await page.getByTestId("editor-file-filter").fill("not-a-loaded-file");
-    // A directory is a tree operation, not permission to discard a document.
+    // A folder link browses without replacing the open document.
     let dialogs = 0;
     page.on("dialog", async (dialog) => {
       dialogs++;
@@ -1074,12 +1026,12 @@ for (const width of [1366, 390])
     await expect(page.getByTestId("editor-document")).toContainText(
       "directory opening keeps my buffer",
     );
-    await expect(folder).toBeFocused();
     expect(dialogs).toBe(0);
     expect(navigations).toEqual([]);
     expect(page.context().pages()).toHaveLength(1);
     expect(await page.evaluate(() => history.length)).toBe(historyLength);
     await expect(page).toHaveURL(conversationURL);
+    await page.keyboard.press("Escape");
     await page.getByTestId("editor-save").click();
     await expect(page.getByTestId("editor-dirty")).toBeEmpty();
     await page.goBack();
@@ -1102,17 +1054,10 @@ async function capture(page: Page, name: string) {
   });
 }
 async function openEntry(page: Page, path: string) {
-  if (!(await page.getByTestId("editor-file-picker").isVisible()))
-    await page.getByTestId("editor-picker").click();
-  const entry = page
-    .getByTestId("editor-file-entry")
-    .and(page.locator(`[data-path="${path}"]`));
-  await entry.click();
-  await expect(entry).toHaveAttribute("aria-current", "page");
+  await openEditorEntry(page, path);
+  await expect(editorFile(page)).toHaveAttribute("data-path", path);
   // A known file can open in preview; its editor remains mounted underneath.
   await expect(page.getByTestId("codemirror-editor")).toBeAttached();
-  if (await page.getByTestId("editor-file-picker").isVisible())
-    await page.getByTestId("editor-picker").click();
 }
 /** The 1-based number of the first text line fully in view. */
 const firstLine = (page: Page) =>
@@ -1138,7 +1083,7 @@ for (const width of [1366, 390])
         await page.locator('a[href*="code=42"]').click();
         await page.goto("/agents/pi:a1a1a1a1-0000-4000-8000-000000000001");
         await openHeaderPanel(page, "toggle-editor");
-        await expect(page.getByTestId("editor-file-picker")).toBeVisible();
+        await expect(page.getByTestId("editor-picker")).toBeVisible();
       } else {
         await openFile(page, width === 390);
       }
@@ -1156,12 +1101,6 @@ for (const width of [1366, 390])
         join(root, "workflow.yml"),
         "name: Checks\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Test\n        run: |\n          npm ci\n          npm test\n",
       );
-      if (!(await page.getByTestId("editor-file-picker").isVisible()))
-        await page.getByTestId("editor-picker").click();
-      const agents = page
-        .getByTestId("editor-file-entry")
-        .and(page.locator('[data-path=".agents"]'));
-      await agents.click();
       await openEntry(page, ".agents/start-page.md");
       const preview = page.getByTestId("editor-preview");
       await expect(preview.locator(".ah-yaml-card header")).toContainText(
@@ -1598,12 +1537,7 @@ test("@browser-editor @a11y only a failed save asks, in Habitat's own window", a
         })
       : route.fallback(),
   );
-  if (!(await page.getByTestId("editor-file-picker").isVisible()))
-    await page.getByTestId("editor-picker").click();
-  await page
-    .getByTestId("editor-file-entry")
-    .and(page.locator('[data-path="cmd/notes.md"]'))
-    .click();
+  await openEditorEntry(page, "cmd/notes.md");
   const dialog = page
     .getByRole("alertdialog")
     .and(page.getByTestId("unsaved-dialog"));

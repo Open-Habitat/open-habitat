@@ -100,6 +100,7 @@ export const mutationClasses = {
   "editor.handoff": "confirmed",
   "editor.open": "confirmed",
   "editor.save": "confirmed",
+  "editor.create": "confirmed",
   // Read-only validation uses a POST body, with the same CSRF transport.
   "editor.checkStartPage": "confirmed",
   "account.preferences": "confirmed",

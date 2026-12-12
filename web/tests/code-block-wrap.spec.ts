@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hostOrigin } from "../test-ports.mjs";
+import { editorFile, openEditorEntry } from "./editor-path";
 import { createHostTest, expect, type Locator, type Page } from "./worker-host";
 
 // The shared code block (OutputBox) in every place it is used: a reply's
@@ -168,17 +169,9 @@ for (const [width, height, device, scheme] of [
       await expect(link).toBeVisible({ timeout: 20000 });
       await link.click();
       await expect(page.getByTestId("editor-document")).toBeVisible();
-      if (!(await page.getByTestId("editor-file-picker").isVisible()))
-        await page.getByTestId("editor-picker").click();
-      const entry = page
-        .getByTestId("editor-file-entry")
-        .and(page.locator('[data-path="koodit.md"]'));
-      await entry.click();
-      await expect(entry).toHaveAttribute("aria-current", "page");
+      await openEditorEntry(page, "koodit.md");
+      await expect(editorFile(page)).toHaveAttribute("data-path", "koodit.md");
       await expect(page.getByTestId("codemirror-editor")).toBeAttached();
-      if (await page.getByTestId("editor-file-picker").isVisible())
-        await page.getByTestId("editor-picker").click();
-      await expect(page.getByTestId("editor-file-picker")).toBeHidden();
       const preview = page.getByTestId("editor-preview");
       await expect(preview).toBeVisible();
       const blocks = preview.locator("figure.ah-markdown-code");

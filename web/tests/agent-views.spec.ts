@@ -7,6 +7,7 @@ import type { Route } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { workerHostPort } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
+import { editorFile, openEditorEntry } from "./editor-path";
 import { createHostTest, expect, type Page } from "./worker-host";
 
 // Agent HTML views (ADR 0032) against the real gateway and daemon handlers:
@@ -200,20 +201,9 @@ for (const width of [1366, 390]) {
     await readView();
     await back.click();
     await expect(doc).toContainText("unsaved in the slot");
-    if (!(await page.getByTestId("editor-file-picker").isVisible()))
-      await page.getByTestId("editor-picker").click();
-    await page
-      .getByTestId("editor-file-entry")
-      .and(page.locator('[data-path="cmd/notes.md"]'))
-      .click();
-    await expect(page.getByTestId("editor-document")).not.toContainText(
-      "unsaved in the slot",
-    );
-    await expect(
-      page
-        .getByTestId("editor-file-entry")
-        .and(page.locator('[data-path="cmd/notes.md"]')),
-    ).toHaveAttribute("aria-current", "page");
+    await openEditorEntry(page, "cmd/notes.md");
+    await expect(editorFile(page)).toHaveAttribute("data-path", "cmd/notes.md");
+    await expect(doc).not.toContainText("unsaved in the slot");
   });
 }
 

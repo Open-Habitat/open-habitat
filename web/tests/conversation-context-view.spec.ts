@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
+import { editorFile } from "./editor-path";
 import { expect, type Page, test } from "./worker-host";
 
 // The context view through the real gateway and daemon: the
@@ -99,9 +100,7 @@ test("@context-view lists what fills the context, opens a file by its name and c
 
   // The file's name opens it beside the conversation, as a file link does.
   await file.getByTestId("context-item-open").click();
-  await expect(
-    page.getByTestId("browser-editor").locator(".ah-browser-filename"),
-  ).toHaveText("cmd/main.go");
+  await expect(editorFile(page)).toHaveAttribute("data-path", "cmd/main.go");
 
   // A summary that fails: the page and the conversation both say so.
   const ring = page.locator(".ah-agent-header").getByTestId("context-ring");

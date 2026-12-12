@@ -102,6 +102,47 @@ func TestEditorFilesRoundTripAndConflict(t *testing.T) {
 		t.Fatal("native change", status)
 	}
 }
+func TestEditorFilesCreateIsEmptyExclusiveAndConfined(t *testing.T) {
+	_, id, root, h := editorFixture(t)
+	outside := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "nested"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "outside")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("outside/escaped.txt", filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	create := func(path string) (int, map[string]any) {
+		body, _ := json.Marshal(map[string]string{"workspace_id": id, "path": path})
+		return editorCall(h, "POST", "file", id, "", body)
+	}
+	for path, want := range map[string]int{"nested/new.txt": 200, "link": 409, "missing/new.txt": 404, "outside/escaped.txt": 404, "../escaped.txt": 400} {
+		if status, out := create(path); status != want {
+			t.Fatalf("%q: got %d (%v), want %d", path, status, out, want)
+		}
+	}
+	file := filepath.Join(root, "nested/new.txt")
+	if info, err := os.Stat(file); err != nil || info.Size() != 0 || info.Mode().Perm() != 0600 {
+		t.Fatalf("new file: %v, %v", info, err)
+	}
+	if err := os.WriteFile(file, []byte("other writer"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	status, out := create("nested/new.txt")
+	problem, _ := out["error"].(map[string]any)
+	if status != 409 || problem["code"] != "file_exists" {
+		t.Fatalf("collision: %d %#v", status, out)
+	}
+	if raw, err := os.ReadFile(file); err != nil || string(raw) != "other writer" {
+		t.Fatalf("collision changed existing file: %q, %v", raw, err)
+	}
+	if _, err := os.Stat(filepath.Join(outside, "escaped.txt")); !os.IsNotExist(err) {
+		t.Fatalf("outside file was created: %v", err)
+	}
+}
+
 func TestEditorFilesPathsAndSpecialFiles(t *testing.T) {
 	c, id, p, h := editorFixture(t)
 	os.WriteFile(filepath.Join(p, "text"), []byte("safe"), 0600)

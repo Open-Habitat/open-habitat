@@ -2,12 +2,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { openHeaderPanel } from "./conversation-view";
+import { browseEditorFolder, editorEntry } from "./editor-path";
 import { expect, test } from "./lab-host";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
 for (const width of [1440, 390])
   for (const theme of ["light", "dark"]) {
-    test(`@lab @a11y Viivasto tree ${width} ${theme}`, async ({
+    test(`@lab @a11y Polku folder popover ${width} ${theme}`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
@@ -15,7 +16,7 @@ for (const width of [1440, 390])
       await page.getByTestId("github-sign-in").click();
       await page.locator('a[href*="code=42"]').click();
       await page.goto("/agents/pi:a1a1a1a1-0000-4000-8000-000000000001");
-      // Synthetic presentation-only directories exercise a compact chain;
+      // Synthetic presentation-only directories exercise nested breadcrumbs;
       // the open document still uses the real synthetic host's confined API.
       await page.route("**/api/v1/workspaces/editor/list?**", async (route) => {
         const url = new URL(route.request().url());
@@ -52,10 +53,8 @@ for (const width of [1440, 390])
         }
       });
       await openHeaderPanel(page, "toggle-editor");
-      const entry = (path: string) =>
-        page
-          .getByTestId("editor-file-entry")
-          .and(page.locator(`[data-path="${path}"]`));
+      const entry = (path: string) => editorEntry(page, path);
+      await browseEditorFolder(page);
       await entry("cmd").click();
       await entry("cmd/main.go").click();
       await expect(page.getByTestId("editor-document")).toBeVisible();
@@ -67,28 +66,21 @@ for (const width of [1440, 390])
         .fill(
           'package main\n\nfunc main() {\n\tprintln("Paikallinen muutos")\n}\n',
         );
-      if (width === 390) {
-        await page.getByTestId("hide-conversation").click();
-        await page.getByTestId("editor-picker").click();
-      }
-      await entry("src").click();
-      await entry("src/components").click();
-      await entry("src/components/editor").click();
+      await browseEditorFolder(page, "src/components/editor");
       await expect(entry("src/components/editor/Tree.tsx")).toBeVisible();
       await entry("src/components/editor/Tree.tsx").focus();
-      await entry("src/components/editor/Tree.tsx").press("ArrowDown");
+      await page.keyboard.press("Tab");
       await expect(
         entry(
           "src/components/editor/A-very-long-file-name-demonstrating-ellipsis.ts",
         ),
       ).toBeFocused();
-      await expect(
-        entry("cmd/main.go").getByTestId("editor-file-state"),
-      ).toBeVisible();
+      await expect(page.getByTestId("editor-save")).toBeEnabled();
       expect(
         (
           await new AxeBuilder({ page })
             .include('[data-testid="browser-editor"]')
+            .include('[data-testid="editor-file-picker"]')
             .analyze()
         ).violations,
       ).toEqual([]);

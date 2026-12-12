@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { snapshot as captureSnapshot } from "../lab/session.mjs";
 import { hostOrigin } from "../test-ports.mjs";
 import { openHeaderPanel } from "./conversation-view";
+import { browseEditorFolder, editorEntry, editorFile } from "./editor-path";
 import { createHostTest, expect } from "./worker-host";
 
 const test = createHostTest(false, { BROWSER_HOST_LAB: "1" });
@@ -47,7 +48,7 @@ for (const width of [1366, 390])
       if (width === 390)
         await page.locator('[data-testid="close-navigation"]:visible').click();
       await openHeaderPanel(page, "toggle-editor");
-      await expect(page.getByTestId("editor-file-picker")).toBeVisible();
+      await expect(page.getByTestId("editor-picker")).toBeVisible();
       await page.locator("html").evaluate((el, theme) => {
         el.dataset.theme = theme;
       }, theme);
@@ -95,14 +96,8 @@ for (const width of [1366, 390])
         await writeFile(join(offeredRoot, sample.name), bytes);
       }
       for (const sample of samples) {
-        if (!(await page.getByTestId("editor-file-picker").isVisible()))
-          await page.getByTestId("editor-picker").click();
-        const entry = page.getByTestId("editor-file-entry").filter({
-          has: page.locator(`code`, {
-            hasText: new RegExp(`^${sample.name.replaceAll(".", "\\.")}$`),
-          }),
-        });
-        await expect(entry).toBeVisible({ timeout: 10000 });
+        await browseEditorFolder(page);
+        const entry = editorEntry(page, sample.name);
         const response = sample.name.endsWith("svg")
           ? undefined
           : page.waitForResponse(
@@ -120,7 +115,8 @@ for (const width of [1366, 390])
             "sandbox",
           );
         }
-        await expect(page.locator(".ah-browser-filename")).toHaveText(
+        await expect(editorFile(page)).toHaveAttribute(
+          "data-path",
           sample.name,
         );
         const image = page.getByTestId("editor-preview-image");

@@ -13,7 +13,6 @@ import { browserEditorText } from "../text/browserEditor";
 import type { EditorPlaceApi } from "./CodeMirrorEditor";
 import { ControlButton, controlStyles } from "./ControlElements";
 import { EditorContentPreview, loadFilePreview } from "./EditorContentPreview";
-import { EditorFileTree } from "./EditorFileTree";
 import type { EditorChange, EditorMergeApi, MergeSource } from "./editorMerge";
 import {
   type FileView,
@@ -23,7 +22,6 @@ import {
   initialPreview,
   lineToHeight,
 } from "./editorPreview";
-import type { TreeDirectories } from "./editorTree";
 import type { FileRef } from "./fileRefs";
 import { Icon } from "./Icon";
 import { BlobImageViewer } from "./ImageViewer";
@@ -84,10 +82,7 @@ export interface BrowserEditorProps {
     revision: number;
     selection?: FileRef;
   };
-  directories: TreeDirectories;
-  reveal?: FileRef;
-  onLoadDirectory: (path: string, background?: boolean) => void;
-  picker: boolean;
+  navigation?: ReactNode;
   dirty: boolean;
   saving: boolean;
   saveBlocked?: boolean;
@@ -97,8 +92,6 @@ export interface BrowserEditorProps {
   /** What the last save did with changes from disk. */
   notice?: string;
   mergeApi?: RefObject<EditorMergeApi | undefined>;
-  onPicker: () => void;
-  onOpen: (path: string) => void;
   onChange: (content: string, change: EditorChange) => void;
   onSave: () => void;
   onReload: () => void;
@@ -188,7 +181,6 @@ function previewLine(
 export function BrowserEditor(p: BrowserEditorProps) {
   const t = useText(browserEditorText);
   const Engine = CodeMirror;
-  const pickerButton = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const place = useRef<EditorPlaceApi | undefined>(undefined);
   const path = p.image?.path ?? p.document?.path;
@@ -284,8 +276,7 @@ export function BrowserEditor(p: BrowserEditorProps) {
         e.key === "Escape" &&
         !isImeKey(e) &&
         shown &&
-        !e.defaultPrevented &&
-        !(e.target as Element).closest?.(".ah-browser-picker")
+        !e.defaultPrevented
       ) {
         e.preventDefault();
         e.stopPropagation();
@@ -362,20 +353,9 @@ export function BrowserEditor(p: BrowserEditorProps) {
       aria-busy={p.loading || p.saving}
     >
       <header className="ah-browser-toolbar" data-testid="editor-header">
-        <ControlButton
-          ref={pickerButton}
-          data-testid="editor-picker"
-          size="row"
-          onPress={p.onPicker}
-          aria-expanded={p.picker}
-          aria-label={t.files}
-          title={t.files}
-        >
-          <Icon name="folder" />
-        </ControlButton>
-        <code className="ah-browser-filename" title={path}>
-          {path ?? t.chooseFile}
-        </code>
+        {p.navigation ?? (
+          <code className="ah-browser-filename">{path ?? t.chooseFile}</code>
+        )}
         <span
           className="ah-browser-state"
           data-testid="editor-changes"
@@ -472,19 +452,6 @@ export function BrowserEditor(p: BrowserEditorProps) {
         </p>
       ) : null}
       <div className="ah-browser-body">
-        <EditorFileTree
-          visible={p.picker}
-          directories={p.directories}
-          reveal={p.reveal}
-          openPath={path}
-          dirty={p.dirty}
-          onLoad={p.onLoadDirectory}
-          onOpen={p.onOpen}
-          onClose={() => {
-            p.onPicker();
-            pickerButton.current?.focus();
-          }}
-        />
         <div
           className="ah-browser-document"
           data-preview={shown ? "only" : "off"}

@@ -12,41 +12,14 @@ function Example({
   initialContent?: string;
   initialPath?: string;
 }) {
-  const [picker, setPicker] = useState(true);
   const [, setContent] = useState(initialContent);
   return (
     <div style={{ display: "flex", height: 620 }}>
       <BrowserEditor
         document={{ path: initialPath, content: initialContent, revision: 0 }}
-        directories={{
-          "": {
-            entries: [
-              { name: "src", kind: "directory" },
-              { name: "main.go", kind: "file" },
-              { name: "image.png", kind: "unsupported" },
-            ],
-          },
-          src: { entries: [{ name: "components", kind: "directory" }] },
-          "src/components": {
-            entries: [{ name: "editor", kind: "directory" }],
-          },
-          "src/components/editor": {
-            entries: [
-              { name: "Tree.tsx", kind: "file" },
-              {
-                name: "An-extremely-long-file-name-for-testing-ellipsis.ts",
-                kind: "file",
-              },
-            ],
-          },
-        }}
-        onLoadDirectory={() => {}}
-        picker={picker}
         dirty
         saving={false}
         loading={false}
-        onPicker={() => setPicker(!picker)}
-        onOpen={() => setPicker(false)}
         onChange={setContent}
         onSave={() => {}}
         onReload={() => {}}
@@ -165,13 +138,7 @@ export const SavedOverAgent: Story = {
   ),
 };
 export const Empty: Story = {
-  render: () => (
-    <Example
-      document={undefined}
-      dirty={false}
-      directories={{ "": { truncated: true, entries: [] } }}
-    />
-  ),
+  render: () => <Example document={undefined} dirty={false} />,
 };
 
 export const SyntaxHighlighting: Story = {
