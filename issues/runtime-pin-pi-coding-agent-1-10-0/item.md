@@ -5,18 +5,16 @@ type: chore
 reporter: runtime-pin-watch
 status: open
 priority: normal
-labels:
-- runtime-pin
-- runtime-pin:hold
+labels: [runtime-pin]
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:@earendil-works/pi-coding-agent@1.10.0
-lane: runtime-pins
-lane_seq: 73
-preparation: pending
+lane: unlaned
+preparation: ready
+collision: [runtime/core/package-lock.json]
 ---
 
-# Runtime pin: @earendil-works/pi-coding-agent 1.10.0 is available (pinned 1.9.0)
+# Pi 1.10.0 with the Claude bridge prompt fix, bringing GPT-6.3 Astra
 
 ## Description
 
@@ -38,3 +36,9 @@ else stays here for the conductor.
 ### 2026-12-12T01:30:22Z · @runtime-pin-watch
 
 Research verdict: hold; this release stays for the conductor.
+
+## Decisions
+
+### 2026-12-12T07:29:19Z · @jari
+
+(via conductor) 12.12.2026: GPT-6.3 Astra must be offered in Habitat now. It arrives with Pi 1.10.0 (pi-ai 1.10.0 lists gpt-6.3-astra for openai-codex, openai and azure; 1.9.0 does not). Lift the hold: bump Pi and fix the Claude bridge prompt-identity regression the research found, without weakening the bridge's fail-closed capture or tool approvals.
