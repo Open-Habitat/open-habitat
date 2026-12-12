@@ -10,6 +10,7 @@ provenance_detail: lab layout audit
 source_ref: lab:visual/D2D3D6D7
 lane: unlaned
 blocked_by: ['@proto-header-crowding']
+preparation: ready
 ---
 
 # Conversation header and narrow column crowd out the title, composer controls and phone targets
@@ -32,3 +33,9 @@ the conversation menu button is cut 9 px and the offer card title breaks inside 
 
 **D7 (L-M) – Model and Icon tiles at 390 px (F15, F16).** The Malli tile shows "GPT-…" and the Icon tile "From …" (Sound
 "Kalim…"): the three tiles are too narrow for their value, so the model cannot be read in the header on a phone.
+
+## Decisions
+
+### 2026-12-12T06:33:21Z · @jari
+
+(via conductor) 12.12.2026: build proto-header-crowding round 1 direction 4 Lukema (round 2026-12-12-otsakkeen-ahtaus-1, result in issues/proto-header-crowding/result.md).
