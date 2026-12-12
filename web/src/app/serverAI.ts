@@ -58,15 +58,18 @@ export async function saveServerAI(
   return { kind: "saved" as const, data: await view(outcome.response) };
 }
 
+// Personal choices can include plans the site's suggestion and shared key
+// cannot use. The site's options must still match gateway validation.
 export function onboardingRoutes(
   settings: ServerAIView,
+  personal = false,
 ): RegisteredModelRoute[] {
   return (
     settings.routes
       .filter(
         (r) =>
           !r.existing_only &&
-          !r.interactive_only &&
+          (personal || !r.interactive_only) &&
           (settings.world === "both" ||
             !!r.us_service === (settings.world === "west")),
       )

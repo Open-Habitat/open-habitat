@@ -14,7 +14,7 @@ import {
   suggestionOf,
 } from "../components/AIOfferList";
 import {
-  accountRegion,
+  accountRegionAndPlan,
   routeProviderLink,
 } from "../components/aiRoutePresentation";
 import { OnboardingFrame } from "../components/OnboardingFrame";
@@ -30,6 +30,7 @@ import { type Attempt, piAttempt, piStatus, sessionCSRF } from "./pi";
 import type { ServerAIView } from "./serverAI";
 import "./PiOnboarding.css";
 import { useText } from "../i18n";
+import { aiConnectionsText } from "../text/aiConnections";
 import { piOnboardingText } from "../text/piOnboarding";
 import { serverAIText } from "../text/serverAI";
 
@@ -89,6 +90,7 @@ export function PiOnboarding({
   const t = useText(piOnboardingText);
   const [exitOpen, setExitOpen] = useState(false);
   const aiText = useText(serverAIText);
+  const connections = useText(aiConnectionsText);
   const options = registeredOptions(aiSettings, offer ?? undefined);
   const suggested = offer ? suggestionOf(offer, options) : undefined;
   // The open row starts at the site's suggestion. A suggestion read after the
@@ -419,7 +421,9 @@ export function PiOnboarding({
                     <>
                       {hasRegions && (
                         <label>
-                          {aiText.accountRegion}{" "}
+                          {route.plan
+                            ? aiText.regionAndPlan
+                            : aiText.accountRegion}{" "}
                           <select
                             data-testid="onboarding-account-region"
                             value={route.provider}
@@ -429,11 +433,24 @@ export function PiOnboarding({
                           >
                             {o.regions?.map((r) => (
                               <option key={r.provider} value={r.provider}>
-                                {accountRegion(r)}
+                                {accountRegionAndPlan(r)}
                               </option>
                             ))}
                           </select>
                         </label>
+                      )}
+                      {!hasRegions && route.interactive_only && (
+                        <p className="ah-sign-in-hint">
+                          {accountRegionAndPlan(route)}
+                        </p>
+                      )}
+                      {route.service === "qwen-token-plan" && (
+                        <p
+                          className="ah-sign-in-hint"
+                          data-testid="ai-plan-limit"
+                        >
+                          {connections.qwenLimit}
+                        </p>
                       )}
                       {link && (
                         <p className="ah-sign-in-hint">

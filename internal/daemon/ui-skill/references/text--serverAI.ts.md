@@ -23,6 +23,7 @@ export const serverAIText = catalog(
       beijing: "Peking",
     },
     accountRegion: "Tilin alue",
+    regionAndPlan: "Tilin alue ja paketti",
     lead: "Valinta rajaa uusille käyttäjille tarjottavat AI-tilit. Se ei irrota eikä estä jo käytössä olevia malleja.",
     china: "Manner-Kiinassa käyttöönotto tarjoaa vain kiinalaisia malleja.",
     save: "Tallenna",
@@ -37,6 +38,7 @@ export const serverAIText = catalog(
     open: "Muuta palvelimen asetuksissa",
     summary: (region: string, world: string) => `${region} · ${world}`,
     plan: "Tilaus avaimella",
+    interactiveOnly: "Vain omaan vuorovaikutteiseen käyttöön.",
     providerLink: "Avaa palvelun sivu",
     billedBy: (name: string) => `Tilauksen laskuttaa ${name}.`,
     subscriptionNote:
@@ -58,6 +60,7 @@ export const serverAIText = catalog(
       beijing: "Beijing",
     },
     accountRegion: "Account region",
+    regionAndPlan: "Account region and plan",
     lead: "This choice limits the AI accounts offered to new users. It doesn't disconnect or block models already in use.",
     china:
       "Onboarding offers only Chinese models on servers in mainland China.",
@@ -73,6 +76,7 @@ export const serverAIText = catalog(
     open: "Change in Server settings",
     summary: (region: string, world: string) => `${region} · ${world}`,
     plan: "Subscription key",
+    interactiveOnly: "For your own interactive use only.",
     providerLink: "Open the provider's site",
     billedBy: (name: string) => `${name} bills for the subscription.`,
     subscriptionNote:

@@ -305,8 +305,10 @@ test("@model-picker-one-list one list with nothing connected offers the ways to 
     [
       "openai-codex",
       "claude-bridge",
+      "kimi-coding",
       "zai",
       "minimax",
+      "qwen-token-plan-individual",
       "openai",
       "anthropic",
       "google",
@@ -377,7 +379,9 @@ for (const china of [false, true]) {
     expect(await ids(page, "[data-testid^='model-route-']")).toEqual(
       (china
         ? [
+            "kimi-coding",
             "zai-coding-cn",
+            "qwen-token-plan-cn",
             "openai-codex",
             "claude-bridge",
             "deepseek",
@@ -387,7 +391,9 @@ for (const china of [false, true]) {
         : [
             "openai-codex",
             "claude-bridge",
+            "kimi-coding",
             "zai-coding-cn",
+            "qwen-token-plan-cn",
             "openai",
             "deepseek",
             "moonshotai-cn",
@@ -408,12 +414,23 @@ for (const china of [false, true]) {
       await expect(western).toBeDisabled();
       await expect(menu.getByTestId("model-commit")).toBeDisabled();
     } else await expect(western).toBeEnabled();
-    await menu.getByTestId("model-zai-coding-cn-local-glm").check();
-    await menu.getByTestId("model-commit").click();
-    await expect(trigger).toHaveAttribute(
-      "data-model",
-      "zai-coding-cn/local-glm",
-    );
+    for (const [provider, model] of [
+      ["kimi-coding", "code-kimi"],
+      ["qwen-token-plan-cn", "team-qwen"],
+    ]) {
+      await expect(
+        menu
+          .getByTestId(`model-route-${provider}`)
+          .getByTestId("ai-interactive-only"),
+      ).toBeVisible();
+      await menu.getByTestId(`model-${provider}-${model}`).check();
+      await menu.getByTestId("model-commit").click();
+      await expect(trigger).toHaveAttribute(
+        "data-model",
+        `${provider}/${model}`,
+      );
+      if (provider === "kimi-coding") await trigger.click();
+    }
     expect(writes()).toBe(0);
   });
 }

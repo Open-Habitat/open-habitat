@@ -43,6 +43,8 @@ const fi = {
     `Uusi avain korvaa nykyisen (${key}). Avain lähetetään kerran eikä sitä näytetä uudelleen.`,
   firstKey:
     "Avain lähetetään kerran eikä sitä näytetä uudelleen. Palvelun ensimmäinen avain vaihtaa uusien keskustelujen oletukseksi sen mallin; avoimet keskustelut eivät muutu.",
+  firstInteractiveKey:
+    "Avain lähetetään kerran eikä sitä näytetä uudelleen. Voit valita mallin mallivalitsimesta; oletusmalli ei vaihdu automaattisesti.",
   cancel: "Peruuta",
   saveKey: "Tallenna avain",
   removeQuestion: "Poistetaanko API-avain?",
@@ -91,6 +93,8 @@ export const piCredentialsText = catalog(fi, {
     `The new key replaces the current one (${key}). The key is sent once and not shown again.`,
   firstKey:
     "The key is sent once and not shown again. A service's first key makes its model the default of new conversations; open conversations do not change.",
+  firstInteractiveKey:
+    "The key is sent once and not shown again. You can choose a model in the model picker; your default doesn't change automatically.",
   cancel: "Cancel",
   saveKey: "Save key",
   removeQuestion: "Remove the API key?",

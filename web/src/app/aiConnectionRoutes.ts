@@ -32,15 +32,20 @@ export function connectionPriority(
   return 0;
 }
 
-export const canOffer = (route: RegisteredModelRoute) =>
-  !route.existing_only && !route.interactive_only;
+export const canOffer = (route: RegisteredModelRoute) => !route.existing_only;
 
 export function regionFirst(
   server: ServerAISettings,
   choices: RegisteredModelRoute[],
 ) {
   const preferred = preferredRegion(server);
-  return choices.find((r) => r.region === preferred) ?? choices[0];
+  return (
+    choices.find((r) => r.region === preferred) ??
+    choices.find(
+      (r) => r.region === (preferred === "world" ? "singapore" : "beijing"),
+    ) ??
+    choices[0]
+  );
 }
 
 export function conflictingPlan(

@@ -1,4 +1,5 @@
 import { liveText } from "../i18n";
+import { aiConnectionsText } from "../text/aiConnections";
 import { serverAIText } from "../text/serverAI";
 import type { RegisteredModelRoute } from "./modelRoutes";
 
@@ -21,6 +22,11 @@ const services: Record<string, [string, string, string]> = {
 export const routePresentation = (r: RegisteredModelRoute) =>
   services[r.service] ?? [r.service, r.service.slice(0, 2), r.service];
 export const accountRegion = (r: RegisteredModelRoute) => t.endpoints[r.region];
+const connectionText = liveText(aiConnectionsText);
+export const accountRegionAndPlan = (r: RegisteredModelRoute) =>
+  r.plan
+    ? t.summary(accountRegion(r), connectionText.plan[r.plan])
+    : accountRegion(r);
 export const routeLabel = (r: RegisteredModelRoute) =>
   t.summary(routePresentation(r)[0], accountRegion(r));
 
@@ -30,13 +36,13 @@ export const routeProviderLink: Readonly<Record<string, string>> = {
   "google-ai-ultra": "https://one.google.com/",
   "kimi-coding": "https://www.kimi.com/code/docs/en/",
   "qwen-token-plan-individual":
-    "https://alibabacloud.com/help/en/model-studio/token-plan-overview",
+    "https://www.alibabacloud.com/help/en/model-studio/token-plan-personal-overview",
   "qwen-token-plan":
-    "https://alibabacloud.com/help/en/model-studio/token-plan-overview",
+    "https://www.alibabacloud.com/help/en/model-studio/token-plan-team-overview",
   "qwen-token-plan-individual-cn":
-    "https://alibabacloud.com/help/en/model-studio/token-plan-overview",
+    "https://help.aliyun.com/zh/model-studio/token-plan-personal-overview",
   "qwen-token-plan-cn":
-    "https://alibabacloud.com/help/en/model-studio/token-plan-overview",
+    "https://help.aliyun.com/zh/model-studio/token-plan-team-overview",
   zai: "https://z.ai/subscribe",
   "zai-coding-cn": "https://bigmodel.cn/glm-coding",
   minimax: "https://platform.minimax.io",
@@ -59,6 +65,8 @@ const keyShapes: Record<string, [RegExp, string]> = {
   glm: [/^[A-Za-z0-9_-]{8,160}\.[A-Za-z0-9_-]{4,80}(?![\s\S])/, ""],
   minimax: [/^sk-cp-[A-Za-z0-9_-]{10,220}(?![\s\S])/, "sk-cp-"],
   xai: [/^xai-[A-Za-z0-9_-]{10,220}(?![\s\S])/, "xai-"],
+  "kimi-code": [/^sk-kimi-[A-Za-z0-9_-]{10,220}(?![\s\S])/, "sk-kimi-"],
+  qwen: [/^sk-sp-[A-Za-z0-9_-]{10,220}(?![\s\S])/, "sk-sp-"],
 };
 
 export const routeKeyPrefix = (r: RegisteredModelRoute) =>

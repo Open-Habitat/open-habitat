@@ -42,8 +42,7 @@ for (const china of [false, true]) {
     const glm = quick(page, "glm-coding-plan");
     await expect(subscriptions).toBeVisible();
     await expect(page.getByTestId("ai-supergrok-note")).toBeVisible();
-    for (const service of ["supergrok", "qwen-token-plan", "kimi-code"])
-      await expect(quick(page, service)).toHaveCount(0);
+    await expect(quick(page, "supergrok")).toHaveCount(0);
     if (china) {
       const fold = page.getByTestId("ai-unavailable-subscription");
       await expect(fold).toHaveJSProperty("open", false);
@@ -124,9 +123,7 @@ test("a direct link waits to focus the API key group until the registry is known
   await expect(keys.getByTestId("ai-offers-key")).toBeVisible();
 });
 
-test("an existing Qwen plan stays removable without offering another plan", async ({
-  page,
-}) => {
+test("connect Kimi Code and Qwen plans, one per region", async ({ page }) => {
   const headers = await signIn(page);
   const add = (provider: string) =>
     page.request.post("/api/v1/pi/credentials", {
@@ -136,20 +133,76 @@ test("an existing Qwen plan stays removable without offering another plan", asyn
   const personal = "qwen-token-plan-individual-cn";
   const singapore = "qwen-token-plan";
   const conflict = "qwen-token-plan-cn";
-  expect((await add(personal)).ok()).toBe(true);
+  await page.goto("/settings/ai");
+  const editor = dialog(page);
+  const input = editor.getByTestId("api-key-input");
+  const save = editor.getByTestId("api-key-save");
+  const connect = async (id: string, key: string) => {
+    await expect(editor.getByTestId("ai-key-provider-id")).toHaveText(id);
+    await expect(editor.getByTestId("ai-interactive-only")).toBeVisible();
+    await input.fill(key);
+    await save.click();
+    const row = page.getByTestId(`api-key-row-${id}`);
+    await expect(row.getByTestId("ai-interactive-only")).toBeVisible();
+    await expect(row.getByTestId("api-key-add")).toBeEnabled();
+    await expect(row.getByTestId("api-key-remove-open")).toBeEnabled();
+  };
+  await quick(page, "kimi-code").click();
+  await input.fill("sk-sp-synthetic-1234567");
+  await expect(save).toBeDisabled();
+  await connect("kimi-coding", "sk-kimi-synthetic-1234567");
+
+  const qwen = quick(page, "qwen-token-plan");
+  await qwen.click();
+  const region = editor.getByTestId("ai-key-region");
+  await region.selectOption(personal);
+  await expect(editor.getByTestId("ai-plan-limit")).toBeVisible();
+  await connect(personal, "sk-sp-synthetic-1234567");
+  await qwen.click();
+  await region.selectOption(conflict);
+  await expect(editor.getByTestId("ai-key-plan-conflict")).toBeVisible();
+  await expect(save).toBeDisabled();
   const refused = await add(conflict);
   expect(refused.status()).toBe(409);
   expect((await refused.json()).error).toMatchObject({
     code: "provider_conflict",
   });
-  expect((await add(singapore)).ok()).toBe(true);
-  await page.goto("/settings/ai");
-  for (const id of [personal, singapore]) {
-    const row = page.getByTestId(`api-key-row-${id}`);
-    await expect(row.getByTestId("ai-plan-limit")).toBeVisible();
-    await expect(row.getByTestId("api-key-remove-open")).toBeEnabled();
-    await expect(row.getByTestId("api-key-add")).toHaveCount(0);
-  }
-  await expect(page.getByTestId(`api-key-row-${conflict}`)).toHaveCount(0);
-  await expect(quick(page, "qwen-token-plan")).toHaveCount(0);
+  await region.selectOption(singapore);
+  await connect(singapore, "sk-sp-synthetic-7654321");
+  const providers = ["kimi-coding", personal, singapore];
+  const credentials = await (
+    await page.request.get("/api/v1/pi/credentials")
+  ).json();
+  expect(credentials.keys["kimi-coding"]).toMatchObject({
+    present: true,
+    suffix: "4567",
+  });
+  expect(credentials.keys[personal]).toMatchObject({
+    present: true,
+    suffix: "4567",
+  });
+  expect(credentials.keys[singapore]).toMatchObject({
+    present: true,
+    suffix: "4321",
+  });
+  // The fake catalog has no Kimi or Qwen models. Make them available to
+  // the list so the recap exclusion, not missing catalog entries, hides them.
+  await page.route("**/api/v1/pi/models", async (route) => {
+    const response = await route.fetch();
+    const catalog = await response.json();
+    catalog.models.push(
+      ...providers.map((provider) => ({
+        provider,
+        id: "synthetic-model",
+        name: "Synthetic model",
+      })),
+    );
+    await route.fulfill({ response, json: catalog });
+  });
+  await page.goto("/settings/recap");
+  await page.getByTestId("recap-model-trigger").click();
+  const recap = page.getByTestId("recap-model-menu");
+  await expect(recap.getByTestId("model-automatic")).toBeVisible();
+  for (const provider of providers)
+    await expect(recap.getByTestId(`model-route-${provider}`)).toHaveCount(0);
 });

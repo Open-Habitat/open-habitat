@@ -1,10 +1,7 @@
 import { type ReactNode, useId, useState } from "react";
+import { regionFirst } from "../app/aiConnectionRoutes";
 import type { AIOffer } from "../app/onboardingConfig";
-import {
-  onboardingRoutes,
-  preferredRegion,
-  type ServerAIView,
-} from "../app/serverAI";
+import { onboardingRoutes, type ServerAIView } from "../app/serverAI";
 import { liveText, useText } from "../i18n";
 import { aiOfferListText } from "../text/aiOfferList";
 import { serverAIText } from "../text/serverAI";
@@ -113,8 +110,7 @@ export function registeredOptions(
   perRoute = false,
 ) {
   if (!settings) return aiOptionCatalog;
-  const routes = onboardingRoutes(settings);
-  const region = preferredRegion(settings);
+  const routes = onboardingRoutes(settings, !perRoute);
   if (perRoute) return routes.map((r) => optionFor(r, [r]));
   const groups = new Map<string, RegisteredModelRoute[]>();
   for (const route of routes) {
@@ -124,8 +120,7 @@ export function registeredOptions(
   return [...groups.values()].map((variants) =>
     optionFor(
       variants.find((r) => r.provider === suggestion) ??
-        variants.find((r) => r.region === region) ??
-        variants[0],
+        regionFirst(settings, variants),
       variants,
     ),
   );
@@ -200,6 +195,11 @@ export function AIOfferList({
             <small>{o.how}</small>
             {o.route?.payment === "subscription_key" && (
               <small>{aiText.plan}</small>
+            )}
+            {o.route?.interactive_only && (
+              <small data-testid="ai-interactive-only">
+                {aiText.interactiveOnly}
+              </small>
             )}
           </span>
           {o === suggested ? (

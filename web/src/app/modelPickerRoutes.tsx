@@ -7,9 +7,12 @@ import { serverAIText } from "../text/serverAI";
 import { connectionPriority, groupOf, placement } from "./aiConnectionRoutes";
 import { readServerAI, type ServerAIView } from "./serverAI";
 
-export function pickerRoutes(server: ServerAIView): ModelRoute[] {
+export function pickerRoutes(
+  server: ServerAIView,
+  background = false,
+): ModelRoute[] {
   return server.routes
-    .filter((r) => !r.interactive_only)
+    .filter((r) => !background || !r.interactive_only)
     .sort(
       (a, b) => connectionPriority(server, a) - connectionPriority(server, b),
     )

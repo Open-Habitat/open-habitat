@@ -11,7 +11,7 @@ const read = (body: unknown) =>
   );
 
 describe("registered model routes", () => {
-  it("lists registered models without offering interactive-only routes", async () => {
+  it("offers interactive-only routes in the model picker but not for helpers", async () => {
     const catalog = await read(example);
     expect(catalog.models[0].provider).toBe("zai-coding-cn");
     expect(
@@ -21,14 +21,24 @@ describe("registered model routes", () => {
       interactive_only: true,
       plan: "team",
     });
-    expect(
-      pickerRoutes({
-        schema_version: 1,
-        region: "global",
-        world: "both",
-        routes: catalog.routes ?? [],
-      }).map((r) => r.provider),
-    ).toEqual(["openai-codex", "xai", "zai-coding-cn"]);
+    const server = {
+      schema_version: 1,
+      region: "global",
+      world: "both",
+      routes: catalog.routes ?? [],
+    } as const;
+    expect(pickerRoutes(server).map((r) => r.provider)).toEqual([
+      "openai-codex",
+      "xai",
+      "zai-coding-cn",
+      "qwen-token-plan-individual-cn",
+      "qwen-token-plan-cn",
+    ]);
+    expect(pickerRoutes(server, true).map((r) => r.provider)).toEqual([
+      "openai-codex",
+      "xai",
+      "zai-coding-cn",
+    ]);
   });
 
   it("rejects duplicate or unregistered routes and internal proxy bindings", async () => {

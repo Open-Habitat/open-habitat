@@ -2052,8 +2052,8 @@ const fi = {
       know: "Palvelimen oletus ei estä oman tilin käyttöä. Manner-Kiinassa osa palveluista ei kuitenkaan toimi tältä palvelimelta.",
     },
     M41: {
-      name: "Tilisi alue",
-      lead: "Valitse alue, jolta hankit avaimen. Jos vaihdat aluetta, kirjoittamasi avain tyhjenee.",
+      name: "Tilin alue ja paketti",
+      lead: "Valitse alue, jolta hankit avaimen, ja tarvittaessa paketti. Valinnan vaihtaminen tyhjentää avainkentän.",
     },
     M42: {
       name: "Tallenna avain",
@@ -2101,7 +2101,7 @@ const fi = {
     },
     M53: {
       name: "Qwen Token Plan",
-      lead: "Kullakin alueella voi olla yksi paketti. Voit poistaa olemassa olevan avaimen, mutta et vielä lisätä pakettia näissä asetuksissa.",
+      lead: "Voit kytkeä yhden paketin aluetta kohden. Jos haluat vaihtaa pakettia samalla alueella, poista ensin nykyinen avain.",
     },
     M18: {
       name: "Palvelinintegraatiot",
@@ -4658,8 +4658,8 @@ export const explainModeText = catalog(
         know: "The server's default does not stop you from using your own account. Some providers do not work from a server in Mainland China, though.",
       },
       M41: {
-        name: "Your account region",
-        lead: "Choose the region you got your key from. Changing the region clears the key you typed.",
+        name: "Account region and plan",
+        lead: "Choose the region you got your key from and, if asked, the plan. Changing your choice clears the key field.",
       },
       M42: {
         name: "Save key",
@@ -4707,7 +4707,7 @@ export const explainModeText = catalog(
       },
       M53: {
         name: "Qwen Token Plan",
-        lead: "Each region can have one plan. You can remove an existing key, but you cannot add a plan from these settings yet.",
+        lead: "You can connect one plan per region. To switch plans in the same region, remove the current key first.",
       },
       M18: {
         name: "Server integrations",

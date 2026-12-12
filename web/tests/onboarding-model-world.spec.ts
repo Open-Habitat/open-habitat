@@ -86,7 +86,14 @@ for (const china of [true, false]) {
     await expect(routes.locator('option[value="xai"]')).toHaveCount(
       china ? 0 : 1,
     );
-    await expect(routes.locator('option[value="kimi-coding"]')).toHaveCount(0);
+    for (const id of [
+      "kimi-coding",
+      "qwen-token-plan",
+      "qwen-token-plan-cn",
+      "qwen-token-plan-individual",
+      "qwen-token-plan-individual-cn",
+    ])
+      await expect(routes.locator(`option[value="${id}"]`)).toHaveCount(0);
 
     await page.request.get("/fixture/scenario?value=pi-onboarding");
     await page.request.get("/fixture/pi-state?value=missing");
@@ -102,6 +109,27 @@ for (const china of [true, false]) {
         china ? 0 : 1,
       );
       await expect(p.getByTestId("ai-option-deepseek_key")).toBeVisible();
+      for (const id of [
+        "kimi-coding",
+        `qwen-token-plan-individual${china ? "-cn" : ""}`,
+      ]) {
+        const option = p.getByTestId(`ai-option-${id}`);
+        await option.getByTestId(`ai-option-${id}-choose`).click();
+        await expect(option.getByTestId("ai-interactive-only")).toBeVisible();
+        await expect(
+          option.getByTestId(`api-key-row-${id}`).getByTestId("api-key-input"),
+        ).toBeVisible();
+        if (id !== "kimi-coding") {
+          const plan = option.getByTestId("onboarding-account-region");
+          await expect(plan).toHaveValue(id);
+          const otherRegion = china ? "qwen-token-plan" : "qwen-token-plan-cn";
+          await plan.selectOption(otherRegion);
+          await expect(
+            option.getByTestId(`api-key-row-${otherRegion}`),
+          ).toBeVisible();
+          await expect(option.getByTestId("ai-plan-limit")).toBeVisible();
+        }
+      }
       const moonshot = p.getByTestId(
         `ai-option-moonshotai${china ? "-cn" : ""}-choose`,
       );

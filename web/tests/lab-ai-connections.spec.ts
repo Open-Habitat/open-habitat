@@ -38,21 +38,32 @@ for (const language of ["fi", "en-US"]) {
     await page.getByTestId("menu-settings").click();
     await page.getByTestId("settings-tekoaly").click();
     const card = page.getByTestId("explain-card");
-    const glm = page
+    const qwen = page
       .getByRole("button")
-      .and(page.getByTestId("ai-quick-glm-coding-plan"));
-    await glm.hover();
+      .and(page.getByTestId("ai-quick-qwen-token-plan"));
+    await qwen.hover();
     await expect(card).toHaveAttribute("data-card", "M39");
-    await glm.click();
+    await qwen.click();
     const editor = page
       .getByRole("dialog")
       .and(page.getByTestId("api-key-dialog"));
-    await editor.getByTestId("api-key-input").fill("exampletest.dem0");
+    await editor.getByTestId("api-key-input").fill("sk-sp-synthetic-1234567");
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       const save = editor.getByTestId("api-key-save");
+      await editor.getByTestId("ai-plan-limit").hover();
+      await expect(card).toHaveAttribute("data-card", "M53");
+      await expect(card).toBeInViewport({ ratio: 1 });
+      const out = process.env.OH_AI_CONNECTION_CAPTURE_DIR;
+      if (out && testInfo.repeatEachIndex === 0) {
+        await snapshot(page, join(out, `qwen-plan-${language}-${width}`));
+      }
       await editor.getByTestId("ai-key-region").hover();
       await expect(card).toHaveAttribute("data-card", "M41");
+      await expect(card).toBeInViewport({ ratio: 1 });
+      if (out && testInfo.repeatEachIndex === 0) {
+        await snapshot(page, join(out, `qwen-region-${language}-${width}`));
+      }
       await save.hover();
       await expect(card).toHaveAttribute("data-card", "M42");
       const bounds = await card.boundingBox();
@@ -61,7 +72,6 @@ for (const language of ["fi", "en-US"]) {
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
       await save.click();
       await expect(editor).toBeVisible();
-      const out = process.env.OH_AI_CONNECTION_CAPTURE_DIR;
       if (out && testInfo.repeatEachIndex === 0) {
         await snapshot(page, join(out, `explain-${language}-${width}`));
       }
@@ -69,6 +79,6 @@ for (const language of ["fi", "en-US"]) {
     const credentials = await (
       await page.request.get("/api/v1/pi/credentials")
     ).json();
-    expect(credentials.keys.zai.present).toBe(false);
+    expect(credentials.keys["qwen-token-plan-individual"].present).toBe(false);
   });
 }

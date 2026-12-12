@@ -104,7 +104,7 @@ export function PiModelSelector({
     if (data && !background) onBlocked?.(appliedBlocked);
   }, [data, background, appliedBlocked, onBlocked]);
 
-  const routes = server ? pickerRoutes(server) : [];
+  const routes = server ? pickerRoutes(server, background) : [];
   const ready = (provider: PiProvider) =>
     provider !== "claude-bridge" || claudeReady === true;
   const unavailable = data?.catalog_status === "unavailable";

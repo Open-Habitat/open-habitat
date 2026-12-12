@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import {
-  accountRegion,
+  accountRegionAndPlan,
   routeKeyFits,
   routeKeyPrefix,
   routePresentation,
@@ -20,6 +20,7 @@ import { formatDate, liveText } from "../i18n";
 import { accountText } from "../text/account";
 import { aiConnectionsText } from "../text/aiConnections";
 import { piCredentialsText } from "../text/piCredentials";
+import { serverAIText } from "../text/serverAI";
 import { useAISignIn } from "./AISignIn";
 import {
   canOffer,
@@ -48,6 +49,7 @@ import { readServerAI, type ServerAIView } from "./serverAI";
 const t = liveText(aiConnectionsText);
 const txt = liveText(piCredentialsText);
 const account = liveText(accountText);
+const aiText = liveText(serverAIText);
 const unavailable = (server: ServerAIView, route: RegisteredModelRoute) =>
   placement(server, route) === "unavailable";
 const conflictReason = (route: RegisteredModelRoute) =>
@@ -328,7 +330,8 @@ export function AIConnections({
       byService.set(route.service, [...choices, route]);
     }
     return [...byService.values()].map((missing) => {
-      const route = regionFirst(server, missing);
+      const free = missing.filter((r) => !conflictingPlan(r, connected));
+      const route = regionFirst(server, free.length ? free : missing);
       const [name, mark] = routePresentation(route);
       return {
         route,
@@ -397,11 +400,7 @@ export function AIConnections({
                   />
                 )}
               </strong>
-              <span className="s-desc">
-                {route.plan
-                  ? `${accountRegion(route)} · ${t.plan[route.plan]}`
-                  : accountRegion(route)}
-              </span>
+              <span className="s-desc">{accountRegionAndPlan(route)}</span>
               <span
                 className={`s-desc${away || refusedAll ? " s-bad" : ""}`}
                 data-testid="api-key-desc"
@@ -419,6 +418,11 @@ export function AIConnections({
               {route.service === "qwen-token-plan" && route.exclusive_group && (
                 <span className="s-desc" data-testid="ai-plan-limit">
                   {t.qwenLimit}
+                </span>
+              )}
+              {route.interactive_only && (
+                <span className="s-desc" data-testid="ai-interactive-only">
+                  {aiText.interactiveOnly}
                 </span>
               )}
               <Billing route={route} siteKey={!!site} />
@@ -819,7 +823,7 @@ function KeyDialog({
           >
             {choices.length > 1 ? (
               <label className="s-field">
-                {t.region}
+                {chosen.plan ? aiText.regionAndPlan : t.region}
                 <select
                   data-testid="ai-key-region"
                   value={chosen.provider}
@@ -837,15 +841,15 @@ function KeyDialog({
                   {choices.map((r) => (
                     <option key={r.provider} value={r.provider}>
                       {storedKey(credentials, r.provider)?.present
-                        ? t.connectedRegion(accountRegion(r))
-                        : accountRegion(r)}
+                        ? t.connectedRegion(accountRegionAndPlan(r))
+                        : accountRegionAndPlan(r)}
                     </option>
                   ))}
                 </select>
               </label>
             ) : (
               <p className="s-desc">
-                {t.region}: {accountRegion(chosen)}
+                {t.region}: {accountRegionAndPlan(chosen)}
               </p>
             )}
             <p className="s-desc">
@@ -853,6 +857,16 @@ function KeyDialog({
               <code data-testid="ai-key-provider-id">{chosen.provider}</code>
             </p>
             <Billing route={chosen} />
+            {chosen.interactive_only && (
+              <p className="s-desc" data-testid="ai-interactive-only">
+                {aiText.interactiveOnly}
+              </p>
+            )}
+            {chosen.service === "qwen-token-plan" && !conflict && (
+              <p className="s-desc" data-testid="ai-plan-limit">
+                {t.qwenLimit}
+              </p>
+            )}
             {conflict ? (
               <p role="alert" data-testid="ai-key-plan-conflict">
                 {conflictReason(chosen)}
@@ -892,6 +906,8 @@ function KeyDialog({
                     ) : (
                       txt.newReplaces(mask(chosen, stored.suffix))
                     )
+                  ) : chosen.interactive_only ? (
+                    txt.firstInteractiveKey
                   ) : (
                     txt.firstKey
                   )}

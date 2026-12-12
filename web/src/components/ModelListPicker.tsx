@@ -6,7 +6,8 @@ import { liveText } from "../i18n";
 import { aiConnectionsText } from "../text/aiConnections";
 import { modelListPickerText } from "../text/modelListPicker";
 import { modelsText } from "../text/models";
-import { accountRegion, routePresentation } from "./aiRoutePresentation";
+import { serverAIText } from "../text/serverAI";
+import { accountRegionAndPlan, routePresentation } from "./aiRoutePresentation";
 import { ControlButton, Segmented } from "./ControlElements";
 import { LetterMark } from "./Integrations";
 import { ModelGlyph, ThinkingMark } from "./ModelGlyph";
@@ -28,6 +29,7 @@ import {
 const txt = liveText(modelListPickerText);
 const words = liveText(modelsText);
 const connections = liveText(aiConnectionsText);
+const aiText = liveText(serverAIText);
 
 function routeName(route: ModelRoute, short = false) {
   const legacy = legacyRoute(route.provider);
@@ -157,11 +159,16 @@ function RouteSection({
               data-testid={`model-region-${route.provider}`}
               data-region={route.registered.region}
             >
-              {accountRegion(route.registered)}
+              {accountRegionAndPlan(route.registered)}
             </span>
           )}
         </span>
       </h3>
+      {route.registered?.interactive_only && (
+        <p className="md-note" data-testid="ai-interactive-only">
+          {aiText.interactiveOnly}
+        </p>
+      )}
       {route.unavailable ? (
         <p className="md-note">{connections.unavailableRow}</p>
       ) : !ready ? (
