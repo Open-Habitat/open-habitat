@@ -63,8 +63,8 @@ type piRPC struct {
 	requestOnce                                  sync.Once
 	requestSlot                                  chan struct{} // one ordinary correlated request; does not guard close
 	writeMu                                      sync.Mutex    // serializes stdin deadlines and writes, not receipts
-	promptWaitMu                                 sync.Mutex    // never held across a pipe write
-	promptWait                                   *piPromptWait
+	receiptWaitMu                                sync.Mutex    // never held across a pipe write
+	receiptWait                                  *piReceiptWait
 	frames                                       chan json.RawMessage // correlated responses only
 	events                                       chan json.RawMessage // bounded native events, consumed separately
 	overflow                                     atomic.Bool          // an event was lost: never report acceptance as certain
@@ -459,7 +459,9 @@ func (p *piRPC) read() {
 			if p.noteRecapOutcome(frame) || p.noteRewindOutcome(frame) {
 				continue
 			}
-			p.notePromptDialog(frame)
+			p.noteReceiptDialog(frame)
+		} else if envelope.Type == "agent_settled" {
+			p.noteReceiptSettlement()
 		}
 		queue := p.events
 		if envelope.Type == "response" {
@@ -652,30 +654,42 @@ type piReply struct {
 	FollowUp     []string
 }
 
-// A slash command can await its UI before Pi emits its prompt receipt. Allow
-// human time while a native dialog is pending, then give Pi its ordinary
-// budget again. Keep the total wait bounded even if an extension abandons its
-// dialog without returning or keeps opening new ones.
-const piPromptDialogBudget = 30 * time.Minute
+// A slash command can await its UI before Pi emits its prompt receipt. A
+// deferred native turn can similarly hold the old abort receipt after the
+// stopped turn settles. Allow bounded human time for those dialogs, then give
+// Pi its ordinary receipt budget again.
+const piReceiptDialogBudget = 30 * time.Minute
 
-type piPromptWait struct {
-	pending  map[string]bool
-	timeout  time.Duration
-	deadline time.Time
-	limit    time.Time
-	changed  chan struct{}
+type piReceiptWait struct {
+	dialogsOpen bool
+	pending     map[string]bool
+	timeout     time.Duration
+	deadline    time.Time
+	limit       time.Time
+	changed     chan struct{}
 }
 
-func (w *piPromptWait) until() time.Time {
+func (w *piReceiptWait) until() time.Time {
 	if len(w.pending) != 0 || w.deadline.After(w.limit) {
 		return w.limit
 	}
 	return w.deadline
 }
 
+// After settlement, a pending abort no longer owns new dialogs. Pi may still
+// wait for deferred extension actions before acknowledging it; those questions
+// need time for the owner to answer, unlike dialogs Stop itself cancels.
+func (p *piRPC) noteReceiptSettlement() {
+	p.receiptWaitMu.Lock()
+	defer p.receiptWaitMu.Unlock()
+	if w := p.receiptWait; w != nil {
+		w.dialogsOpen = true
+	}
+}
+
 // Register before forwarding the event, so an immediately answered dialog is
 // already known. Notifications and unknown methods do not extend the wait.
-func (p *piRPC) notePromptDialog(frame json.RawMessage) {
+func (p *piRPC) noteReceiptDialog(frame json.RawMessage) {
 	var q struct {
 		ID     string `json:"id"`
 		Method string `json:"method"`
@@ -688,9 +702,9 @@ func (p *piRPC) notePromptDialog(frame json.RawMessage) {
 	default:
 		return
 	}
-	p.promptWaitMu.Lock()
-	defer p.promptWaitMu.Unlock()
-	if w := p.promptWait; w != nil && len(w.pending) < maxConversationCommands && time.Now().Before(w.until()) {
+	p.receiptWaitMu.Lock()
+	defer p.receiptWaitMu.Unlock()
+	if w := p.receiptWait; w != nil && w.dialogsOpen && len(w.pending) < maxConversationCommands && time.Now().Before(w.until()) {
 		w.pending[q.ID] = true
 	}
 }
@@ -799,16 +813,16 @@ func (p *piRPC) requestReceipt(kind, message string, timeout time.Duration, allo
 		return piReply{}, errPiRequestBusy
 	}
 	var changed <-chan struct{}
-	if allowDialog {
-		wait := &piPromptWait{pending: make(map[string]bool), timeout: timeout, deadline: deadline, limit: deadline.Add(piPromptDialogBudget), changed: make(chan struct{}, 1)}
-		p.promptWaitMu.Lock()
-		p.promptWait = wait
-		p.promptWaitMu.Unlock()
+	if allowDialog || abortDialogs != nil {
+		wait := &piReceiptWait{dialogsOpen: kind == "prompt", pending: make(map[string]bool), timeout: timeout, deadline: deadline, limit: deadline.Add(piReceiptDialogBudget), changed: make(chan struct{}, 1)}
+		p.receiptWaitMu.Lock()
+		p.receiptWait = wait
+		p.receiptWaitMu.Unlock()
 		changed = wait.changed
 		defer func() {
-			p.promptWaitMu.Lock()
-			p.promptWait = nil
-			p.promptWaitMu.Unlock()
+			p.receiptWaitMu.Lock()
+			p.receiptWait = nil
+			p.receiptWaitMu.Unlock()
 		}()
 	}
 	err := p.writeRequest(kind, b, deadline)
@@ -816,8 +830,8 @@ func (p *piRPC) requestReceipt(kind, message string, timeout time.Duration, allo
 	if err != nil {
 		return piReply{}, err
 	}
-	// Pinned Pi processes stdin lines in order. Its abort handler sets the
-	// run's abort state synchronously before awaiting idle. Only after writing
+	// Pinned Pi processes stdin lines in order. Its abort handler marks an
+	// active run aborted synchronously before awaiting idle. Only after writing
 	// that command may we release dialog waiters, without waiting for the receipt
 	// that those same waiters can block. Later dialogs can also block settlement.
 	var dialogsReady <-chan struct{}
@@ -907,20 +921,20 @@ func (p *piRPC) requestReceipt(kind, message string, timeout time.Duration, allo
 			if p.poisoned.Load() || p.closing.Load() || p.overflow.Load() {
 				return piReply{}, errors.New("Pi acceptance uncertain: channel closed")
 			}
-			p.promptWaitMu.Lock()
-			timer.Reset(time.Until(p.promptWait.until()))
-			p.promptWaitMu.Unlock()
+			p.receiptWaitMu.Lock()
+			timer.Reset(time.Until(p.receiptWait.until()))
+			p.receiptWaitMu.Unlock()
 		case <-timer.C:
-			p.promptWaitMu.Lock()
-			if p.promptWait != nil {
-				if remaining := time.Until(p.promptWait.until()); remaining > 0 {
+			p.receiptWaitMu.Lock()
+			if p.receiptWait != nil {
+				if remaining := time.Until(p.receiptWait.until()); remaining > 0 {
 					timer.Reset(remaining)
-					p.promptWaitMu.Unlock()
+					p.receiptWaitMu.Unlock()
 					continue
 				}
 			}
 			p.poisoned.Store(true)
-			p.promptWaitMu.Unlock()
+			p.receiptWaitMu.Unlock()
 			// Pi's abort receipt follows waitForIdle. A slow tool can outlive
 			// this deadline: stop issuing commands but leave stdin open so
 			// Pi may finish its native history instead of shutting down on EOF.
@@ -1028,8 +1042,8 @@ func (p *piRPC) respondUI(id, kind string, value any, cancel bool) error {
 	b, _ := json.Marshal(wire)
 	b = append(b, '\n')
 	failed := p.writeRequest("extension_ui_response", b, time.Now().Add(4*time.Second)) != nil || p.overflow.Load()
-	p.promptWaitMu.Lock()
-	if w := p.promptWait; w != nil && (w.pending[id] || failed) {
+	p.receiptWaitMu.Lock()
+	if w := p.receiptWait; w != nil && (w.pending[id] || failed) {
 		if !failed {
 			delete(w.pending, id)
 			w.deadline = time.Now().Add(w.timeout)
@@ -1041,7 +1055,7 @@ func (p *piRPC) respondUI(id, kind string, value any, cancel bool) error {
 		default:
 		}
 	}
-	p.promptWaitMu.Unlock()
+	p.receiptWaitMu.Unlock()
 	if failed {
 		return errors.New("Pi UI response uncertain")
 	}

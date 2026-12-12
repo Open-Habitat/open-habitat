@@ -98,7 +98,14 @@ abort = json.loads(sys.stdin.readline())
 assert abort['type'] == 'abort', abort
 cancel = json.loads(sys.stdin.readline())
 assert cancel == dict(type='extension_ui_response', id='editor', cancelled=True), cancel
+print(json.dumps(dict(type='agent_settled', aborted=True)), flush=True)
+print(json.dumps(dict(type='extension_ui_request', id='follow-on', method='editor')), flush=True)
+answer = json.loads(sys.stdin.readline())
+assert answer == dict(type='extension_ui_response', id='follow-on', value='owner'), answer
 print(json.dumps(dict(type='response', id=abort['id'], command='abort', success=True)), flush=True)
+state = json.loads(sys.stdin.readline())
+assert state['type'] == 'get_state', state
+print(json.dumps(dict(type='response', id=state['id'], command='get_state', success=True)), flush=True)
 `), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -109,9 +116,48 @@ print(json.dumps(dict(type='response', id=abort['id'], command='abort', success=
 	defer p.close()
 	ready := make(chan struct{}, 1)
 	ready <- struct{}{}
-	reply, err := p.requestReceipt("abort", "", 3*time.Second, false, &piAbortDialogs{ready, func() []string { return []string{"editor"} }})
-	if !reply.Accepted || err != nil {
-		t.Fatalf("abort must precede cancellation: %+v, %v", reply, err)
+	const abortDeadline = time.Second
+	result := make(chan error, 1)
+	go func() {
+		reply, err := p.requestReceipt("abort", "", abortDeadline, false, &piAbortDialogs{ready, func() []string { return []string{"editor"} }})
+		if err == nil && !reply.Accepted {
+			err = errors.New("Pi rejected abort")
+		}
+		result <- err
+	}()
+	gotQuestion := false
+	wait := time.After(3 * time.Second)
+	for !gotQuestion {
+		select {
+		case event, open := <-p.events:
+			if !open {
+				t.Fatal("Pi exited before the follow-on question")
+			}
+			gotQuestion = strings.Contains(string(event), `"follow-on"`)
+		case err := <-result:
+			t.Fatalf("abort must precede cancellation: %v", err)
+		case <-wait:
+			t.Fatal("no follow-on question")
+		}
+	}
+	select {
+	case err := <-result:
+		t.Fatalf("the old abort must not expire while the owner is answering: %v", err)
+	case <-time.After(abortDeadline + 100*time.Millisecond):
+	}
+	if err := p.respondUI("follow-on", "editor", "owner", false); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-result:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("no abort receipt after the owner answered")
+	}
+	if ok, err := p.request("get_state", "", time.Second); !ok || err != nil {
+		t.Fatalf("transport not reusable: %v, %v", ok, err)
 	}
 }
 
