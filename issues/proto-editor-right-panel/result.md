@@ -1,5 +1,136 @@
 # Tulokset
 
+## Kierros 2 · 12.12.2026 · tiedostopuu Yhden paikan sisällä
+
+Prototyyppi: `design-system/prototypes/rounds/2026-12-12-editori-oikealle-2/`
+(rakennus ja tarkistus kierroksen `NOTES.md`:ssä; rakennettu sivu
+`dist/2026-12-12-editori-oikealle-2/offline.html`, yksi itsenäinen tiedosto,
+ei verkkoa, ei navigointia). Suunnat `?v=1…4`: Sivupuu, Pikahaku, Polku, Arkki.
+Pohja on Jarin valinta Yksi paikka (editori on oikean puolen yksi asukas, uusi
+syrjäyttää edellisen, Takaisin palauttaa; 62 %, alle 680 px peittää
+keskustelun). Tarkistukset: `check-round.mjs` 92 kuvaa (1440 ja 390, vaalea ja
+tumma, kaikki suunnat, siisti konsoli, ei verkkopyyntöjä, ei vaakavieritystä)
+sekä oma toiminnallinen ajo 232 kuvaa ikkunaleveyksillä 1600, 1280, 1000 ja
+390, vaalea ja tumma, kaikissa suunnissa: tiedostolinkki keskustelusta
+(myös lähtötilasta ”vain keskustelu ja näkymä”), toinen tiedosto, toinen
+kansio, uusi tiedosto (myös virheellinen nimi), Takaisin ja takaisin
+editoriin, Esc. Kuvat ja ajuri ovat repon ulkopuolella:
+`/var/tmp/agent-keep/proto-editor-right-panel/` (`r2-check/`, `r2-func/`,
+`r2-func.mjs`).
+
+### Akseli ja suunnat
+
+**Akseli: miten pääsee tiedostosta toiseen, kun puu ei ole koko ajan
+näkyvillä.** Sama kaikissa: tiedostolinkki keskustelussa avaa tiedoston
+suoraan rivin kohdalle ilman mitään valitsinta (yleisin tapa), avatut tiedostot
+ovat välilehtinä koodin yllä, ja tiedostonvalitsin on Habitatin oma rivi
+editorikehyksen yläpuolella.
+
+| # | Suunta | Mitä näkyy koko ajan | Hinta |
+| --- | --- | --- | --- |
+| 1 | **Sivupuu**: puu piilossa, palkin Tiedostot-painike avaa sen editorin viereen ja se pysyy auki | Vain painike ja polku | Leveys: puu vie 13 rem koodilta. Alle 560 px editorissa (puhelin, 1000 px:n ikkuna) se on arkki kuten 4, joten ”pysyvä” toimii vain isolla näytöllä |
+| 2 | **Pikahaku**: ei puuta; palkin hakukenttä avaa listan (viimeisimmät, kirjoittaessa suodatus, ”Selaa kansioita”, ”Luo tiedosto …”) | Kenttä, jossa nykyisen tiedoston polku | Kansioita ei näe ilman Selaa-riviä; puhelimella kirjoitus on hitain tie |
+| 3 | **Polku**: polku palkissa osina; osan napautus avaa kansion tiedostot (kansiot avautuvat listassa, ylös-rivi), listan lopussa ”Uusi tiedosto tähän kansioon” | Missä tiedosto on, koko polku | Kaukainen tiedosto vaatii kansiosta toiseen kulkemisen; satojen tiedostojen työtilassa lista on pitkä |
+| 4 | **Arkki**: puu avautuu editorin päälle väliaikaisena arkkina, sulkeutuu valintaan, Esciin ja ulkopuolen napautukseen | Vain painike ja polku; koodi saa koko leveyden | Jokainen selaus alkaa arkin avaamisesta; useamman tiedoston läpikäynti vaatii avaamisen joka kerta |
+
+Mikä pysyy yhden napautuksen päässä (tarkemmin sivulla ”Yhden napautuksen
+päässä”):
+
+| | Avattu tiedosto | Toinen tiedosto | Uusi tiedosto |
+| --- | --- | --- | --- |
+| 1 Sivupuu | välilehti (1) | Tiedostot + tiedosto (2), seuraava 1 | Tiedostot, + Uusi, nimi |
+| 2 Pikahaku | välilehti (1) | haku + nimen alku + Enter | haku, nimi, Luo-rivi |
+| 3 Polku | välilehti (1) | sama kansio 2, toinen kansio 3 | kansio, Uusi tähän, nimi |
+| 4 Arkki | välilehti (1) | Tiedostot + tiedosto (2) | Tiedostot, + Uusi, nimi |
+
+### Leveydet
+
+- **1600 ja 1280**: editori noin 62 % oikeasta puolesta, kaikki neljä toimivat
+  kuten kuvattu; 1:n tiedostopuu on editorin viereen mahtuva.
+- **1000**: editori on noin 480–520 px, joten 1:n puu on arkki (sama kuin 4).
+  Erot 1:n ja 4:n välillä ovat siis vain suurilla näytöillä.
+- **390**: paneeli peittää keskustelun, editori on selaimen oma. Napit ovat 40
+  px, rivit 44 px; haku, polun valikko ja arkki ovat koko leveyden listoja.
+
+### Suositus
+
+**3 · Polku.** Yleisin tilanne (tiedosto keskustelun linkistä) ei tarvitse
+mitään valitsinta, ja polku kertoo silloinkin missä ollaan. Läheiset
+tiedostot ja uusi tiedosto ovat yhden–kahden napautuksen päässä ilman, että
+koodilta viedään leveyttä tai se peitetään. Pikahaku (2) on hyvä lisä
+myöhemmin, jos työtilassa on satoja tiedostoja: se ei ole ristiriidassa
+polun kanssa. Sivupuu (1) maksaa leveyttä juuri siinä, missä editori on jo
+ahdas, ja arkki (4) on puhelimella sama kuin 1.
+
+Hinta (arvio koodin lukemisesta): selainpuolen rivi `WorkspaceEditor`in ja
+VS Code -kehyksen yläpuolelle; lähteenä tiedostolista, jonka daemon jo
+tarjoaa tiedostoselaimelle (ei uutta rajapintaa, tarkistamatta), uusi
+tiedosto syntyy kehyksen omalla toiminnolla. Ei daemonin, sopimuksen tai
+oikeuksien muutosta.
+
+### Host-tiedot, joita näkymä olettaa
+
+- Kehyksen oman tiedostopuun piilottaminen (VS Codessa sivupalkin
+  näkyvyys). Prototyyppi olettaa sen onnistuvan; sitä ei ole kokeiltu.
+- Tiedostolista ja uuden tiedoston luonti editorin kehykseltä tai hostilta.
+  Kierros ei tallenna mitään.
+
+### Kysymykset Jarille
+
+1. Mikä suunnista: 1 Sivupuu, 2 Pikahaku, 3 Polku (suositus) vai 4 Arkki?
+   Voiko pikahaku tulla polun rinnalle myöhemmin?
+2. Pitääkö isolla näytöllä saada puu pysyvästi auki (1), vai riittääkö, että
+   puu on aina väliaikainen?
+3. Avatut tiedostot ovat tässä välilehtinä ilman sulkua. Kelpaako, vai
+   pitääkö välilehdet sulkea tai korvata ”viimeksi avatut” -listalla?
+4. Uusi tiedosto kirjoitetaan polkuna (`src/uusi.ts`). Kelpaako, vai
+   halutaanko kansion valinta ensin (nyt se tulee polun alusta tai
+   kansiolistasta)?
+
+### Päätökset myöhempää tarkistusta varten
+
+- **Pohja on kierroksen 1 suunta 2, ei sen koodi sellaisenaan.** Poistin
+  välilehti-, rinnakkais- ja puolenvalintalogiikan; jäljelle jäi yksi
+  paikka, Takaisin-rivi, 62 %:n editori ja peittävä puhelinasettelu.
+  Vaihtoehto oli säilyttää suuntavalitsin; kierroksen akseli on nyt vain
+  tiedostonvalinta.
+- **Lähtötila on editori auki tiedostossa `src/jasenet.ts`, ja
+  ”Alusta: vain keskustelu ja näkymä” näyttää yleisimmän tilanteen**, jossa
+  tiedostolinkki avaa editorin ensi kertaa ja näkymä jää Takaisin-rivin
+  taakse. Vaihtoehto oli aloittaa aina ilman editoria; se piilottaisi
+  tiedoston vaihdon.
+- **Tiedostonvalitsin on Habitatin oma rivi, ei VS Coden Explorer.** Muuten
+  ”puu ei näy koko ajan” ei olisi Habitatin päätettävissä. Puhelimella
+  editori on joka tapauksessa selaimen oma. Oletus ”kehyksen oma puu voidaan
+  piilottaa” on tarkistamatta.
+- **Sivupuu putoaa arkiksi alle 560 px:n editorissa.** Vaihtoehto oli
+  vaihtaa koodi puulla; arkki säilyttää koodin näkyvissä.
+- **Pikahaku**: tyhjä haku listaa viimeksi avatut (ei koko työtilaa),
+  suodatus on osamerkkijono polusta, nimi ilman kansiota luodaan nykyisen
+  tiedoston kansioon. Vaihtoehto oli sumea haku; hylättiin, koska prototyypin
+  ei tarvitse ratkaista haun laatua.
+- **Polussa jokainen osa avaa valikon, myös tiedoston oma nimi** (sisarukset).
+  Vaihtoehto oli vain kansio-osat; tiedoston nimi sisarusvalikkona on
+  nopein tie viereiseen tiedostoon.
+- **Tiedostoja ei suljeta eikä nimetä uudelleen, ei poisteta eikä
+  tallenneta.** Ne ovat editorin muita toimintoja, eivät tiedostonvalinnan
+  kysymys. Kopioin ”ei sulkua” myös kysymykseksi 3.
+- **Uusi tiedosto luodaan heti ja avautuu tyhjänä.** Virheellinen polku
+  (alkaa `/`, sisältää `..` tai tyhjän osan) sanoo syyn eikä luo; jo
+  olemassa oleva nimi avataan.
+- **Leveysvalitsin kuten kierroksessa 1**: 1600, 1280 ja 1000 simuloidaan
+  CSS:n `zoom`illa, 390 on puhelinkehys ilman sivupalkkia; aito
+  puhelinasettelu avautuu vain enintään 800 px:n ikkunalla.
+- **VS Code ja näkymän sisältö ovat vastineita** (ei iframeja eikä verkkoa).
+
+### Tarkistamatta
+
+Ei elävässä hostissa, oikealla VS Code -kehyksellä eikä fyysisellä
+puhelimella; kehyksen oman puun piilottaminen ja hostin tiedostolista ovat
+oletuksia. Hakukäyttäytyminen (Ctrl/⌘ P) on vain kierroksen vastine.
+Selaintestejä ei ajettu: muutos on `design-system/prototypes/`-kierros eikä
+tuotantokoodia.
+
 ## Kierros 1 · 12.12.2026
 
 Prototyyppi: `design-system/prototypes/rounds/2026-12-12-editori-oikealle-1/`

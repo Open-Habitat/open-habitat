@@ -1,0 +1,228 @@
+/* Editori oikealle, kierros 2. Review chrome (eo-bar, controls, notes), the
+   boxes that hold the production shell, the right side's layout rules (the
+   split, the tab strip, the back row, the side-by-side panes) and the stand-ins
+   for the editor and a view's content. Tokens only. */
+
+/* The production shell locks html/body to the window; this page scrolls. */
+html, body { margin: 0; background: var(--ah-bg); height: auto !important; overflow: visible !important; }
+.eo-review { color: var(--ah-ink); font: var(--ah-size-ui) / var(--ah-lh-ui) var(--ah-font); padding-bottom: 96px; }
+
+.eo-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
+  padding: 10px clamp(12px, 3vw, 32px); background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line); font-size: 13px;
+}
+.eo-bar select { font: inherit; }
+.eo-decides { flex: 1 1 28rem; min-width: 0; color: var(--ah-ink); font-weight: 600; }
+.eo-state { color: var(--ah-muted); margin: 8px 0; }
+.eo-axis { margin: 8px 0 0; color: var(--ah-ink); font-size: 12.5px; }
+.eo-lines { margin: 2px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-ink-2); font-size: 12.5px; }
+.eo-lines li[aria-current] { color: var(--ah-ink); font-weight: 600; }
+.eo-lines { padding-left: 0; }
+.eo-recommend { margin: 8px 0 0; font-size: 12.5px; color: var(--ah-accent-ink); }
+@media (max-width: 800px) {
+  .eo-bar { padding: 8px 12px; }
+}
+
+.eo-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px clamp(8px, 3vw, 32px) 4px; }
+.eo-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-sunken); }
+.eo-seg button { padding: 4px 10px; border: 0; border-radius: var(--ah-r-sm); background: transparent; color: var(--ah-ink-2); font: inherit; font-size: var(--ah-size-meta); cursor: pointer; }
+.eo-seg button[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: 0 0 0 1px var(--ah-line); }
+.eo-sim {
+  padding: 4px 10px; border: 1px dashed var(--ah-line-strong); border-radius: var(--ah-r-sm);
+  background: var(--ah-surface); color: var(--ah-ink-2); font: inherit; font-size: var(--ah-size-meta); cursor: pointer;
+}
+.eo-hint { color: var(--ah-muted); font-size: var(--ah-size-meta); }
+
+.eo-stage { display: block; padding: 8px clamp(8px, 3vw, 32px) 0; }
+.eo-col { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.eo-col figcaption { color: var(--ah-ink-2); font-size: var(--ah-size-meta); font-weight: 600; }
+.eo-phone { justify-items: start; }
+
+/* A production shell in a box; its fixed shell is made absolute to fill it. */
+.eo-frame {
+  position: relative; height: clamp(620px, calc(100dvh - 140px), 860px);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-lg); overflow: hidden; background: var(--ah-bg);
+}
+.eo-frame[data-sim] { flex: none; }
+.eo-frame-inner { position: absolute; inset: 0; }
+.eo-frame .ah-app-shell:has(.ah-rail) { position: absolute; inset: 0; height: 100%; min-height: 0; }
+.eo-frame .ah-app-shell { min-height: 0; }
+/* A simulated width keeps the rail's fixed width; the adaptive rail reads the window. */
+.eo-frame[data-sim] .ah-shell-body.ah-shell-body { --ah-rail-width: var(--ah-rail-fixed-width) !important; }
+.eo-phonebox {
+  position: relative; width: 390px; height: clamp(620px, calc(100dvh - 140px), 844px);
+  border: 1px solid var(--ah-line); border-radius: 22px; overflow: hidden; background: var(--ah-bg);
+}
+@media (max-width: 800px) {
+  .eo-stage { padding-inline: 0; }
+  /* The phone shell has fixed parts (drawer, top bar); keep them in the box. */
+  .eo-frame { contain: layout paint; height: 760px; border-radius: 0; border-inline: 0; }
+  .eo-col figcaption { padding-inline: 8px; }
+}
+
+/* ---------- The right side's layout: one row, the panel against ViewHost's bounds ---------- */
+.eo-main-wrap { height: 100%; min-width: 0; min-height: 0; display: flex; }
+.eo-main { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; height: 100%; }
+.eo-conv { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.eo-conv[hidden] { display: none; }
+.eo-conv > * { flex: 1; min-height: 0; }
+.eo-conv[data-left] { border-inline: 1px solid var(--ah-line); }
+.eo-main[data-cover] > .eo-conv { visibility: hidden; }
+
+.eo-pane {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1;
+  border-left: 1px solid var(--ah-line); background: var(--ah-surface);
+}
+.eo-pane[hidden] { display: none; }
+.eo-pane[data-pane="editor"] { order: 2; }
+.eo-pane[data-pane="view"], .eo-pane[data-pane="tabs"] { order: 2; }
+.eo-pane[data-cover] { position: absolute; inset: 0; z-index: 5; width: auto; flex: none; border-left: 0; }
+.eo-pane-body { position: relative; flex: 1; min-height: 0; overflow: auto; background: var(--ah-bg); container: eo-body / inline-size; }
+.eo-pane-body[hidden] { display: none; }
+.eo-main .ah-view-divider { order: 1; }
+
+/* The row above the header: back to the conversation, back to the displaced one. */
+.eo-nav { display: flex; justify-content: space-between; gap: var(--ah-s2); border-bottom: 1px solid var(--ah-line); background: var(--ah-surface); }
+.eo-nav > .ah-offer-pane-back { border-bottom: 0; background: transparent; }
+.eo-nav > .ah-offer-pane-back:last-child { margin-inline-start: auto; }
+.eo-nav > .ah-offer-pane-back:hover, .eo-conv-back:hover { color: var(--ah-ink); }
+
+/* ---------- Phone: the panel covers the conversation, as ViewHost does ---------- */
+.eo-main[data-cover] .ah-offer-pane-back { min-height: 40px; }
+
+/* ---------- Stand-in for VS Code (a frame in the product) and Habitat's row above it ---------- */
+.eo-code { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--ah-surface); }
+.eo-ebar { display: flex; align-items: center; gap: var(--ah-s2); flex: none; min-height: 40px; padding: 0 var(--ah-s2); border-bottom: 1px solid var(--ah-line); background: var(--ah-surface); }
+.eo-ebar-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ah-ink-2); font: 12px var(--ah-mono); }
+.eo-files-btn, .eo-qo-btn, .eo-crumb button, .eo-tree-head button, .eo-qo-browse, .eo-qo-back {
+  display: inline-flex; align-items: center; gap: var(--ah-s2); min-height: 32px; padding: 0 var(--ah-s3); border: 1px solid transparent; border-radius: var(--ah-r-sm);
+  background: transparent; color: var(--ah-ink); font: var(--ah-size-ui) var(--ah-font); cursor: pointer; white-space: nowrap;
+}
+.eo-files-btn { flex: none; border-color: var(--ah-line); background: var(--ah-surface); }
+.eo-files-btn[aria-pressed="true"] { background: var(--ah-accent-soft); border-color: var(--ah-accent-line); color: var(--ah-accent-ink); }
+.eo-files-btn:hover, .eo-qo-btn:hover, .eo-crumb button:hover, .eo-tree-head button:hover, .eo-qo-browse:hover, .eo-qo-back:hover { background: var(--ah-hover); }
+.eo-files-btn:focus-visible, .eo-qo-btn:focus-visible, .eo-crumb button:focus-visible, .eo-tree-head button:focus-visible, .eo-tree-row:focus-visible,
+.eo-menu-row:focus-visible, .eo-qo li button:focus-visible, .eo-qo-browse:focus-visible, .eo-qo-back:focus-visible, .eo-code-tabs button:focus-visible { outline: var(--ah-focus-width) solid var(--ah-accent); outline-offset: -2px; }
+.eo-qo-btn { flex: 1; min-width: 0; justify-content: flex-start; border-color: var(--ah-line); background: var(--ah-sunken); }
+.eo-qo-btn kbd { margin-left: auto; padding: 0 var(--ah-s2); border: 1px solid var(--ah-line); border-radius: var(--ah-r-sm); background: var(--ah-surface); color: var(--ah-muted); font: 11px var(--ah-mono); }
+
+.eo-crumb-wrap { flex: 1; min-width: 0; }
+.eo-crumb { display: flex; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.eo-crumb-seg { display: inline-flex; align-items: center; flex: none; }
+.eo-crumb-sep { color: var(--ah-muted); padding: 0 1px; }
+.eo-crumb button { padding: 0 var(--ah-s2); color: var(--ah-ink-2); }
+.eo-crumb button[aria-expanded="true"] { background: var(--ah-hover); color: var(--ah-ink); }
+.eo-crumb-seg[data-last] button { color: var(--ah-ink); font-weight: 600; }
+
+.eo-code-tabs { display: flex; flex: none; overflow-x: auto; border-bottom: 1px solid var(--ah-line); background: var(--ah-sunken); scrollbar-width: none; }
+.eo-code-tabs button { padding: 7px var(--ah-s4); border: 0; border-right: 1px solid var(--ah-line); background: transparent; color: var(--ah-ink-2); font: 12px var(--ah-mono); cursor: pointer; white-space: nowrap; }
+.eo-code-tabs button[aria-selected="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: inset 0 2px 0 var(--ah-accent); }
+.eo-code-row { display: flex; flex: 1; min-height: 0; }
+.eo-code-lines { flex: 1; min-width: 0; margin: 0; padding: var(--ah-s3) 0; overflow: auto; font: 12.5px/1.6 var(--ah-mono); color: var(--ah-ink); tab-size: 2; }
+.eo-line { display: block; padding-right: var(--ah-s4); white-space: pre; }
+.eo-line i { display: inline-block; width: 3.2em; padding-right: 1.2em; text-align: right; color: var(--ah-muted); font-style: normal; user-select: none; }
+.eo-line[data-hit] { background: var(--ah-accent-soft); box-shadow: inset 2px 0 0 var(--ah-accent); }
+.eo-fresh { display: block; padding: var(--ah-s2) var(--ah-s4) 0 4.4em; color: var(--ah-muted); font: italic var(--ah-size-meta) var(--ah-font); }
+.eo-t-k { color: var(--ah-syntax-keyword); }
+.eo-t-s { color: var(--ah-syntax-string); }
+.eo-t-n { color: var(--ah-syntax-number); }
+.eo-t-c { color: var(--ah-syntax-comment); font-style: italic; }
+
+/* The tree (1 docked, 4 and a narrow 1 as a sheet, 2 inside the quick-open list). */
+.eo-tree { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--ah-sunken); }
+.eo-code-row > .eo-tree { flex: 0 0 13rem; border-right: 1px solid var(--ah-line); }
+.eo-tree-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ah-s2); padding: var(--ah-s2) var(--ah-s2) var(--ah-s2) var(--ah-s3); border-bottom: 1px solid var(--ah-line-soft); }
+.eo-tree-head strong { font-size: var(--ah-size-meta); color: var(--ah-ink-2); }
+.eo-tree-head button { min-height: 28px; padding: 0 var(--ah-s2); font-size: var(--ah-size-meta); }
+.eo-tree-rows { display: grid; align-content: start; padding: var(--ah-s2); overflow: auto; }
+.eo-tree-row, .eo-menu-row {
+  display: flex; align-items: center; gap: var(--ah-s2); min-height: 30px; padding-block: 0; padding-right: var(--ah-s2); border: 0; border-radius: var(--ah-r-sm);
+  background: transparent; color: var(--ah-ink); font: 12.5px var(--ah-mono); text-align: left; cursor: pointer; overflow-wrap: anywhere;
+}
+.eo-tree-row:hover, .eo-menu-row:hover { background: var(--ah-hover); }
+.eo-tree-row[aria-current], .eo-menu-row[aria-current] { background: var(--ah-accent-soft); color: var(--ah-accent-ink); }
+.eo-tree-row svg, .eo-menu-row svg, .eo-qo li svg { flex: none; width: 14px; height: 14px; color: var(--ah-muted); }
+
+/* A sheet over the editor (4; 1 when narrow), closing on pick. */
+.eo-scrim { position: absolute; inset: 0; z-index: 3; background: color-mix(in srgb, var(--ah-ink) 32%, transparent); }
+.eo-scrim[data-transparent] { background: transparent; }
+.eo-scrim[data-below] { top: 40px; }
+.eo-sheet { position: absolute; z-index: 4; top: 40px; bottom: 0; left: 0; width: min(20rem, 88%); display: flex; flex-direction: column; border-right: 1px solid var(--ah-line); background: var(--ah-sunken); box-shadow: var(--ah-shadow-float, 0 8px 24px rgb(0 0 0 / 0.2)); }
+.eo-sheet .eo-tree { flex: 1; }
+
+/* Popovers: quick-open (2) and the path menus (3). */
+.eo-pop { position: absolute; z-index: 4; display: flex; flex-direction: column; max-height: calc(100% - 52px); overflow: auto; border: 1px solid var(--ah-line-strong, var(--ah-line)); border-radius: var(--ah-r-md); background: var(--ah-surface); box-shadow: var(--ah-shadow-float, 0 8px 24px rgb(0 0 0 / 0.2)); }
+.eo-qo { top: 44px; left: var(--ah-s2); right: var(--ah-s2); max-width: 30rem; }
+.eo-qo-field { display: flex; align-items: center; gap: var(--ah-s2); padding: 0 var(--ah-s3); border-bottom: 1px solid var(--ah-line); }
+.eo-qo-field svg { flex: none; color: var(--ah-muted); }
+.eo-qo-field input { flex: 1; min-width: 0; min-height: 40px; border: 0; background: transparent; color: var(--ah-ink); font: var(--ah-size-ui) var(--ah-font); outline: none; }
+.eo-qo ul { margin: 0; padding: var(--ah-s1); list-style: none; display: grid; }
+.eo-qo li button { display: flex; align-items: center; gap: var(--ah-s2); width: 100%; min-height: 36px; padding: 0 var(--ah-s3); border: 0; border-radius: var(--ah-r-sm); background: transparent; color: var(--ah-ink); font: var(--ah-size-ui) var(--ah-font); text-align: left; cursor: pointer; }
+.eo-qo li[aria-selected="true"] button { background: var(--ah-accent-soft); color: var(--ah-accent-ink); }
+.eo-qo li button small { margin-left: auto; color: var(--ah-muted); font: 11.5px var(--ah-mono); }
+.eo-qo li[data-create] button { color: var(--ah-accent-ink); }
+.eo-qo-cap { padding: var(--ah-s2) var(--ah-s3); color: var(--ah-muted); font-size: var(--ah-size-meta); }
+.eo-qo-browse, .eo-qo-back { margin: var(--ah-s1); border-top: 0; }
+.eo-qo > .eo-tree { background: transparent; }
+.eo-menu { top: 40px; width: min(19rem, 100%); padding: var(--ah-s1); }
+.eo-menu-row { min-height: 36px; padding-left: var(--ah-s3); }
+.eo-menu-row svg:last-child:not(:first-child) { margin-left: auto; }
+.eo-menu-new { border-top: 1px solid var(--ah-line-soft); border-radius: 0 0 var(--ah-r-sm) var(--ah-r-sm); margin-top: var(--ah-s1); font: var(--ah-size-ui) var(--ah-font); color: var(--ah-accent-ink); }
+
+/* New file: one name field. */
+.eo-new { display: grid; gap: var(--ah-s2); padding: var(--ah-s2) var(--ah-s3) var(--ah-s3); border-bottom: 1px solid var(--ah-line-soft); }
+.eo-new label { display: grid; gap: 2px; font-size: var(--ah-size-meta); color: var(--ah-ink-2); }
+.eo-new input { min-height: 34px; padding: 0 var(--ah-s2); border: 1px solid var(--ah-line-strong, var(--ah-line)); border-radius: var(--ah-r-sm); background: var(--ah-surface); color: var(--ah-ink); font: 12.5px var(--ah-mono); }
+.eo-new input:focus-visible { outline: var(--ah-focus-width) solid var(--ah-accent); outline-offset: 1px; }
+.eo-new input[aria-invalid="true"] { border-color: var(--ah-danger, #b3261e); }
+.eo-new-actions { display: flex; gap: var(--ah-s2); }
+.eo-new-actions button { min-height: 32px; padding: 0 var(--ah-s4); border: 1px solid var(--ah-line); border-radius: var(--ah-r-sm); background: var(--ah-surface); color: var(--ah-ink); font: var(--ah-size-ui) var(--ah-font); cursor: pointer; }
+.eo-new-actions button[type="submit"] { border-color: var(--ah-accent-line); background: var(--ah-accent-soft); color: var(--ah-accent-ink); }
+.eo-new-err { margin: 0; color: var(--ah-danger, #b3261e); font-size: var(--ah-size-meta); }
+
+/* Narrow editor (phone, or a narrow panel): the touch targets grow. */
+@container eo-body (width < 560px) {
+  .eo-files-btn, .eo-qo-btn, .eo-crumb button { min-height: 40px; }
+  .eo-tree-row, .eo-menu-row, .eo-qo li button { min-height: 44px; }
+  .eo-code-tabs button { padding-block: 10px; }
+  .eo-qo, .eo-menu { left: var(--ah-s2); right: var(--ah-s2); width: auto; max-width: none; }
+  .eo-qo-btn kbd { display: none; }
+}
+
+/* ---------- Stand-in for a view's content ---------- */
+.eo-viewbody { padding: var(--ah-s6) var(--ah-s6); max-width: 36rem; display: grid; gap: var(--ah-s3); }
+.eo-viewbody h3 { margin: 0; font-size: var(--ah-size-h2); }
+.eo-viewbody p { margin: 0; }
+.eo-view-lede { color: var(--ah-ink-2); }
+.eo-view-note { color: var(--ah-muted); font-size: var(--ah-size-meta); }
+.eo-bars { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ah-s2); }
+.eo-bars li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 2rem; align-items: center; gap: var(--ah-s3); font-size: var(--ah-size-ui); }
+.eo-bars b { text-align: right; font-variant-numeric: tabular-nums; }
+.eo-meter { height: 10px; border-radius: var(--ah-r-pill); background: var(--ah-sunken); overflow: hidden; box-shadow: inset 0 0 0 1px var(--ah-line-soft); }
+.eo-meter > span { display: block; height: 100%; background: var(--ah-accent); }
+
+/* ---------- Notes ---------- */
+.eo-notes { padding: 20px clamp(12px, 3vw, 32px) 0; max-width: 90ch; }
+.eo-notes h2 { margin: 0 0 6px; font-size: var(--ah-size-title); }
+.eo-notes ul { margin: 0; padding-left: 20px; color: var(--ah-ink-2); display: grid; gap: 4px; }
+
+@media (max-width: 800px) {
+  .eo-controls .eo-hint:not(:first-child), .eo-col figcaption { display: none; }
+  .eo-controls { padding-block: 8px 0; }
+}
+
+/* Phone: what is open on the right waits in one pill under the header. */
+.eo-parked {
+  position: absolute; z-index: 3; left: 0; right: 0; top: calc(var(--ah-header-height, 0px) + var(--ah-s2));
+  display: flex; justify-content: center; padding-inline: var(--ah-s3); pointer-events: none;
+}
+.eo-parked > button {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: var(--ah-s2); max-width: 100%; min-height: 36px; padding: 0 var(--ah-s4);
+  border: 1px solid var(--ah-accent-line); border-radius: var(--ah-r-pill); background: var(--ah-accent-soft); color: var(--ah-accent-ink);
+  box-shadow: var(--ah-shadow-float, 0 2px 8px rgb(0 0 0 / 0.12)); font: var(--ah-size-ui) var(--ah-font); cursor: pointer;
+}
+.eo-parked > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.eo-tap { margin: 0; padding-left: 20px; color: var(--ah-ink-2); display: grid; gap: 4px; }
+.eo-sim + .eo-sim { margin-left: 0; }
