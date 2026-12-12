@@ -1,0 +1,132 @@
+/* The picker stays verbatim; its labels only must not wrap at phone width. */
+.proto-picker-item { white-space: nowrap; }
+
+/* ---------- Review page ----------
+   A normally scrolling page of framed production views. Production locks
+   html/body to the window when the app shell is on the page; the shell lives
+   only inside the frames, so the review page itself flows. */
+html:not(:has(.hr-frame)), html:not(:has(.hr-frame)) body { height: auto; overflow: visible; }
+html, body { margin: 0; background: var(--ah-bg); }
+
+.hr-bar {
+  display: grid; gap: 6px;
+  padding: 10px 16px 12px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.45 var(--ah-font, system-ui);
+}
+.hr-title { font-weight: 600; font-size: 15px; }
+.hr-decides { margin: 0; max-width: 1080px; }
+.hr-decides strong { font-weight: 600; }
+.hr-onetap { margin: 0; max-width: 1080px; color: var(--ah-ink-2); }
+.hr-recommend { margin: 0; max-width: 1080px; color: var(--ah-muted); font-size: 12.5px; }
+.hr-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.hr-bar label, .hr-group { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.hr-bar select { font: inherit; max-width: 100%; }
+.hr-seg { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-bg); }
+.hr-seg button {
+  font: inherit; border: 0; background: none; color: var(--ah-muted); padding: 3px 10px;
+  border-radius: calc(var(--ah-r-md) - 2px); cursor: pointer;
+}
+.hr-seg button[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: var(--ah-shadow-menu); }
+
+.hr-page { padding: 16px 16px 96px; display: flex; flex-wrap: wrap; gap: 20px 18px; align-items: flex-start; color: var(--ah-ink); font-family: var(--ah-font, system-ui); }
+.hr-figure { margin: 0; min-width: 0; flex: 1 1 100%; }
+.hr-figure[data-sc="1000"] { flex: 1 1 560px; max-width: 1000px; }
+.hr-figure[data-sc="390"] { flex: 0 1 390px; }
+.hr-figure figcaption { font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+.hr-box {
+  position: relative; overflow: hidden; width: 100%;
+  border: 1px solid var(--ah-line-strong); border-radius: 10px; background: var(--ah-bg);
+}
+.hr-box iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; display: block; }
+@media (max-width: 600px) {
+  .hr-bar { padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; }
+  .hr-recommend { font-size: 11px; }
+  .hr-page { padding: 10px 8px 96px; }
+}
+
+/* ---------- Inside a frame ---------- */
+
+/* Rows of the prototype headers: the production topline's rules, for rows the
+   production topline class would otherwise rewrite for a phone. */
+.hr-head { display: grid; gap: 0; }
+.hr-line { display: flex; align-items: center; gap: var(--ah-s3); min-width: 0; }
+.hr-line .ah-title-row { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--ah-s2); }
+.hr-line .ah-topbar-icon,
+.hr-line .ah-editor-controls,
+.hr-line .ah-guide-toggle,
+.hr-line .ah-terminal-toggle,
+.hr-more-wrap,
+.hr-line .ah-header-activity,
+.hr-line .ah-ctx-chip,
+.hr-line .ah-gs-chip { flex: none; }
+.hr-line .ah-header-workspace { flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hr-line :is(.ah-gs-chip, .ah-set-chip) {
+  --i-bg: transparent; --i-hover: var(--ah-hover); --i-fg: var(--ah-ink-2); border-color: transparent;
+}
+.hr-line :is(.ah-gs-chip, .ah-set-chip):is([aria-expanded="true"], [open] > *) { --i-bg: var(--ah-hover); background: var(--ah-hover); }
+.hr-line .ah-set-compact { --i-fg: var(--ah-ink); font-weight: 500; }
+.hr-line .ah-set-chip { flex: 0 1 auto; min-width: 0; }
+.hr-line .ah-details-toggle { margin: 0; --i-fg: var(--ah-muted); }
+.hr-grow { flex: 1 1 0; min-width: 0; }
+.hr-more-wrap { position: relative; display: inline-flex; }
+.hr-more { display: inline-flex; align-items: center; justify-content: center; --i-bg: transparent; --i-border: transparent; --i-fg: var(--ah-accent-ink); }
+.hr-more .ah-menu-chevron { display: none; }
+.hr-more-dot {
+  position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--ah-warn); box-shadow: 0 0 0 2px var(--ah-surface); pointer-events: none;
+}
+.hr-git-layer { margin: 0; padding: var(--ah-s3); font-size: var(--ah-size-meta); }
+
+/* Narrow column (a panel open beside the conversation): the row's content is
+   decided by the column's width at fixed limits. */
+.hr-head[data-narrow][data-dir="1"] .hr-tools .ah-header-workspace,
+.hr-head[data-narrow][data-dir="1"] .hr-tools .ah-set-model,
+.hr-head[data-narrow][data-dir="1"] .hr-tools .ah-ctx-value { display: none; }
+.hr-head[data-narrow][data-dir="1"] .hr-tools { gap: var(--ah-s1); }
+
+/* Direction 1: the second row is a quiet toolbar. */
+.hr-head[data-dir="1"] .hr-tools { margin-top: 2px; padding-top: 2px; }
+.hr-head[data-dir="1"] .hr-tools .ah-gs-chip { flex: none; }
+/* Direction 4: the readout is small text under the title, chips without borders. */
+.hr-head[data-dir="4"] .hr-read { margin-top: -2px; font-size: var(--ah-size-meta); }
+/* The workspace's name gives way first; the model keeps its name. */
+.hr-head[data-dir="4"] .hr-read .ah-set-chip { flex: none; }
+
+/* The working surfaces' strip above the field (direction 3). */
+.hr-strip { display: flex; align-items: center; gap: var(--ah-s1); min-height: 32px; width: 100%; min-width: 0; padding-bottom: var(--ah-s1); }
+.hr-strip .ah-guide-toggle { flex: none; }
+
+/* The panel's body: a small invented chart. */
+.hr-panel-body { padding: var(--ah-s4); overflow: hidden; color: var(--ah-ink); }
+.hr-panel-body h3 { margin: 0 0 var(--ah-s3); font-size: 15px; }
+.hr-bars { display: grid; gap: var(--ah-s3); }
+.hr-bars p { margin: 0; display: grid; grid-template-columns: 9rem 1fr 3rem; align-items: center; gap: var(--ah-s2); font-size: 13px; }
+.hr-bars i { height: 10px; border-radius: 5px; background: var(--ah-accent); }
+.hr-bars b { font-weight: 500; text-align: right; }
+
+/* ---------- Phone (390): shared target and title rules, in every direction ---------- */
+@media (max-width: 800px) {
+  .hr-phone { gap: 0; }
+  .hr-phone .hr-line { gap: var(--ah-s1); }
+  /* The shell's menu and home buttons float over the first row's start, as
+     in production: the mark and the title begin after them. */
+  .hr-phone .hr-top > .ah-header-activity { margin-inline-start: calc(100px - var(--ah-topbar-pad-inline)); }
+  .ah-agent-header.hr-phone .hr-line .ah-title-row { margin-inline-start: 0; }
+  /* The activity dot keeps its small mark inside a 32 px target. */
+  .hr-phone .ah-header-activity { width: 32px; height: 32px; }
+  /* The long title wraps to two lines instead of one clipped line. */
+  .hr-phone .ah-title-row h1 { white-space: normal; overflow: visible; max-height: none; line-height: 1.25; }
+  .ah-agent-header.hr-phone .ah-title-rename {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    white-space: normal; text-align: left; line-height: 1.25; min-height: 32px; padding-block: 0; box-sizing: border-box; -webkit-box-pack: center;
+  }
+  .hr-phone .ah-title-row { align-items: center; min-height: 40px; }
+  .hr-phone .hr-block { flex: 1 1 0; min-width: 0; display: grid; }
+  .hr-phone .ah-phone-facts { min-height: 32px; padding-block: 6px; display: flex; flex: 1 1 0; min-width: 0; }
+  .hr-phone .hr-block .ah-phone-facts { padding-block: 6px 4px; }
+  .hr-phone .hr-tools { margin-top: 0; }
+  .hr-phone .hr-tools .ah-guide-toggle-label { display: none; }
+  .hr-phone .hr-tools .ah-topbar-icon, .hr-phone .hr-tools .ah-editor-toggle, .hr-phone .hr-tools .ah-guide-toggle { min-width: 36px; }
+}
+.hr-readout-state { font-weight: 600; }
+.hr-sensors[hidden] { display: none; }
