@@ -10,7 +10,7 @@ source_ref: taskfleet:01m9mzetdsj19me27whgp03evv/follow-up:interactive-only-mode
 originating_run: 01m9mzetdsj19me27whgp03evv
 originating_run_kind: spinoff
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Model choice limits features: interactive-only plans and unattended work
