@@ -46,8 +46,9 @@ test("a provider limit in thinking is visible from the live journal and after re
     await send.click();
     await verify();
   } finally {
+    // The app may have cancelled a held read after the journal caught up.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     release();
-    await page.unroute(history);
   }
   await page.reload();
   await verify();
