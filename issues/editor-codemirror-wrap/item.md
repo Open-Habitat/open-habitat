@@ -3,10 +3,11 @@ created: 2026-12-12
 updated: 2026-12-12
 type: bug
 reporter: jari
-status: open
+status: fixed
 priority: normal
 lane: unlaned
 preparation: ready
+closed: 2026-12-12
 ---
 
 # Habitat's own editor scrolls sideways: CodeMirror 6 has no line wrapping
