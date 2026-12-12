@@ -1118,15 +1118,18 @@ export function App() {
         const sessionRead = syntheticDemo
           ? Promise.resolve(undefined)
           : observeLoadRead("session", () => accountSession(controller.signal));
-        sessionRead.catch(() => {});
         // The host has just said who is signed in, whether or not the other
         // reads of this load succeed (bothReads discards a fulfilled session
         // when its companion fails): a page opened offline later must not
-        // show the writing of anyone else (lastSeen.ts).
-        void sessionRead.then((session) => {
-          if (session && session !== "login" && ready())
-            rememberIdentity(session.webIdentityId);
-        });
+        // show the writing of anyone else (lastSeen.ts). Leave reporting a
+        // failed read to bothReads rather than rejecting this detached observer.
+        void sessionRead.then(
+          (session) => {
+            if (session && session !== "login" && ready())
+              rememberIdentity(session.webIdentityId);
+          },
+          () => {},
+        );
         // A changed CSRF means another login replaced this tab's cookie.
         const bind = (
           session: Exclude<Awaited<typeof sessionRead>, "login">,

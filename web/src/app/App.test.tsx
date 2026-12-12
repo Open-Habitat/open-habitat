@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +6,7 @@ import { App } from "./App";
 import { ConversationJournal } from "./conversationJournal";
 import { ConversationPager } from "./conversationPager";
 import { ConversationStore } from "./conversationStore";
+import * as pi from "./pi";
 import type { Snapshot } from "./snapshot";
 import { authenticated, clearIdentity, store } from "./store";
 
@@ -91,6 +92,22 @@ describe("App", () => {
     expect(oldStore?.read(id)).toBeUndefined();
     expect(() => oldStore?.view(id)).toThrow("disposed store");
     unmount();
+  });
+  it("handles a rejected session read as an unavailable landing", async () => {
+    vi.spyOn(pi, "accountSession").mockRejectedValue(
+      new TypeError("fetch failed"),
+    );
+    vi.spyOn(pi, "piStatus").mockResolvedValue("unavailable");
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <App />
+        </MemoryRouter>
+      </Provider>,
+    );
+    await waitFor(() =>
+      expect(store.getState().connection.phase).toBe("daemon_unavailable"),
+    );
   });
   it("starts behind an honest loading boundary", () => {
     render(
