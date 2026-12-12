@@ -4,6 +4,7 @@ updated: 2026-12-11
 type: bug
 reporter: jari
 status: done
+closed: 2026-12-11
 priority: normal
 provenance: chat
 source_ref: chat:open-habitat-dev/2026-12-11/click-text-no-href
