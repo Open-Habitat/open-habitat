@@ -2,12 +2,14 @@
 created: 2026-12-12
 updated: 2026-12-12
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: test
 source_ref: taskfleet:01m9n11mmq8ndjtmxcff66h9e6/native-slash-command-dialog
 originating_run: 01m9n11mmq8ndjtmxcff66h9e6
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Pi slash commands that await a dialog cannot receive its answer
