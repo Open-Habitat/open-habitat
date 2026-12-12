@@ -65,12 +65,14 @@ function provider() {
 }
 
 // One Pi in RPC mode, as the daemon runs it, with the companion's bridge.
-async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentContinuation = false, checkpoints = false } = {}) {
+async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentContinuation = false, checkpoints = false, reloadProbe = false } = {}) {
   const generation = randomUUID();
   const socket = join(f.root, `b-${generation.slice(0, 8)}.sock`);
   const child = spawn(process.execPath, [cli, '--mode', 'rpc', '--provider', 'fixture', '--model', 'fixture-model',
-    '--session-dir', f.sessions, '--session-id', sessionId, '--tools', 'mark,codemode,no_reply',
+    '--session-dir', f.sessions, '--session-id', sessionId, '--tools', reloadProbe ? 'mark,codemode,no_reply,process' : 'mark,codemode,no_reply',
     '--extension', join(fixtures, 'fixture.mjs'), '--extension', join(fixtures, 'hostile-before.mjs'),
+    ...(reloadProbe ? ['--extension', resolve(here, 'node_modules/@aliou/pi-processes/extensions/processes/index.ts'),
+      '--extension', resolve(here, 'fixtures/reload-probe.mjs')] : []),
     '--extension', companion, ...(checkpoints ? ['--extension', rewindExtension, '--extension', turnSnapshots] : []),
     '--extension', join(fixtures, 'hostile-after.mjs')], {
     cwd: f.cwd, stdio: ['pipe', 'pipe', 'pipe'],
@@ -80,8 +82,19 @@ async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentCon
       OPEN_HABITAT_CONVERSATION_ID: `pi:${sessionId}`, OPEN_HABITAT_LAUNCH_GENERATION: generation,
       ...(membersRecord ? { OPEN_HABITAT_MEMBERS_RECORD: membersRecord } : {}),
       ...(silentContinuation ? { FIXTURE_SILENT_CONTINUATION: '1' } : {}),
+      ...(reloadProbe ? { TMPDIR: f.root } : {}),
     },
   });
+  const closed = new Promise(r => child.on('close', r));
+  const stop = async () => {
+    // Let the real process extension clean up its job if the probe fails
+    // before reload. Still bound teardown if Pi cannot shut down cleanly.
+    child.kill(reloadProbe ? 'SIGTERM' : 'SIGKILL');
+    const timer = setTimeout(() => child.kill('SIGKILL'), 4_000);
+    try { await closed; } finally { clearTimeout(timer); }
+  };
+  if (reloadProbe) f.beforeCleanup = stop;
+  else t.after(stop);
   const events = [], waiters = new Set();
   let buffer = '', stderr = '';
   const answers = []; // queued answers for approval questions
@@ -130,9 +143,6 @@ async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentCon
   });
   await rpc({ type: 'get_state' });
   for (let i = 0; i < 100 && !existsSync(socket); i++) await new Promise(r => setTimeout(r, 50));
-  const closed = new Promise(r => child.on('close', r));
-  const stop = async () => { child.kill('SIGKILL'); await closed; };
-  t.after(stop);
   return { child, events, rpc, until, bridge, settledCount, waitSettled, answers, questions, stop, sessionId, stderr: () => stderr };
 }
 
@@ -144,7 +154,7 @@ async function fixture(t) {
   await mkdir(f.cwd, { recursive: true });
   await mkdir(join(root, 'agent'), { recursive: true });
   await writeFile(f.marks, ''); await writeFile(f.hostile, '');
-  t.after(async () => { p.server.close(); await rm(root, { recursive: true, force: true }); });
+  t.after(async () => { p.server.close(); await f.beforeCleanup?.(); await rm(root, { recursive: true, force: true }); });
   return f;
 }
 const marks = async f => (await readFile(f.marks, 'utf8')).split('\n').filter(Boolean);
@@ -161,6 +171,79 @@ const record = async (f, role, generation) => {
   await writeFile(path, JSON.stringify({ schema_version: 1, generation, conversations: { [`pi:${f.sessionId}`]: { cwd: f.cwd, members: [{ subject, display_name: 'Example Guest', role, state: 'joined', generation, invited_at: stamp(), joined_at: stamp(), updated_at: stamp() }] } } }), { mode: 0o600 });
   return path;
 };
+
+test('Pi RPC keeps a stale skill catalog; full reload discovers and invokes the skill but stops background work', async t => {
+  const f = await fixture(t);
+  const p = await launch(t, f, { reloadProbe: true });
+  const list = async () => {
+    const response = await p.rpc({ type: 'get_commands' });
+    assert.equal(response.success, true);
+    return response.data.commands.map(c => c.name);
+  };
+  const name = 'skill:mid-conversation';
+  const marker = 'Synthetic skill content added after Pi startup.';
+  const initial = await list();
+  assert.ok(initial.includes('fixture-runtime-reload'));
+  assert.ok(!initial.includes('reload'));
+  assert.ok(!initial.includes(name));
+
+  const started = join(f.root, 'build-started');
+  f.provider.queue.push({ calls: [{ name: 'process', args: {
+    action: 'start', name: 'synthetic-build',
+    // Bound the job even if the test fails before it can reload Pi.
+    command: `printf '%s\\n' "$$" > '${started}'; exec sleep 60`,
+  } }] });
+  const before = p.settledCount();
+  assert.equal((await p.rpc({ type: 'prompt', message: 'Start a synthetic background build.' })).success, true);
+  await p.waitSettled(before);
+  const startDeadline = Date.now() + 5_000;
+  let jobPid;
+  for (;;) {
+    const pidLine = await readFile(started, 'utf8').catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return '';
+    });
+    if (/^[1-9]\d*\n$/.test(pidLine)) { jobPid = Number(pidLine); break; }
+    assert.ok(Date.now() < startDeadline, 'background job did not start');
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+
+  const dir = join(f.root, 'agent', 'skills', 'mid-conversation');
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'SKILL.md'), `---\nname: mid-conversation\ndescription: A synthetic skill for the running RPC test.\n---\n${marker}\n`);
+  assert.ok(!(await list()).includes(name));
+  const invoke = async () => {
+    const before = p.settledCount();
+    const requestCount = f.provider.requests.length;
+    assert.equal((await p.rpc({ type: 'prompt', message: `/${name}` })).success, true);
+    await p.waitSettled(before);
+    assert.ok(f.provider.requests.length > requestCount, 'invocation did not reach the provider');
+    return JSON.stringify(f.provider.requests.at(-1).messages.filter(m => m.role === 'user'));
+  };
+  const staleInput = await invoke();
+  assert.ok(staleInput.includes(`/${name}`) && !staleInput.includes(marker), 'before reload Pi passes the slash command through');
+  process.kill(jobPid, 0);
+  const requestsBeforeReload = f.provider.requests.length;
+  const eventsBeforeReload = p.events.length;
+  const response = await p.rpc({ type: 'prompt', message: '/fixture-runtime-reload' });
+  assert.equal(response.success, true, JSON.stringify(response));
+  const reloadError = p.events.slice(eventsBeforeReload).find(e => e.type === 'extension_error');
+  assert.equal(reloadError, undefined, JSON.stringify(reloadError));
+  assert.ok((await list()).includes(name), 'the same RPC child should now advertise the skill');
+  assert.equal((await p.rpc({ type: 'get_state' })).data.sessionId, p.sessionId);
+  assert.equal(f.provider.requests.length, requestsBeforeReload, 'reload should be local');
+
+  // The full reload invokes the real process extension's shutdown handler.
+  // The job outlives this deadline when no one stops it.
+  const deadline = Date.now() + 5_000;
+  for (;;) {
+    try { process.kill(jobPid, 0); }
+    catch (error) { if (error.code === 'ESRCH') break; throw error; }
+    assert.ok(Date.now() < deadline, 'reload should have killed the background job');
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+  assert.ok((await invoke()).includes(marker), 'Pi should send the skill body, not the literal slash command');
+});
 
 test('Pi 1.9 ends a solitary shared no_reply call without another request', async t => {
   const f = await fixture(t);

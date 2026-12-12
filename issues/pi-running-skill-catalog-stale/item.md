@@ -9,7 +9,7 @@ source_ref: taskfleet:01m9e96tw6yp7njdy7rfke0bny/native-skill-catalog-freshness
 originating_run: 01m9e96tw6yp7njdy7rfke0bny
 originating_run_kind: spinoff
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Skills added after Pi starts are missing from the conversation slash menu
