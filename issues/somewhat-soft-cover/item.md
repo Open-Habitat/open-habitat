@@ -2,13 +2,17 @@
 created: 2026-12-12
 updated: 2026-12-12
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: chat
 source_ref: chat:2026-12-12/bb-893885
 lane: unlaned
 related: ['@history-unavailable-retry-noop', '@live-gap-banner-returns']
 preparation: ready
+closed: 2026-12-12
+commits:
+- hash: '848383256'
+  summary: recover a sparse conversation from its native tail
 ---
 
 # A long conversation shows 'Historiaa ei saada' after a turn although the history read succeeded
