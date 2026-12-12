@@ -11,7 +11,10 @@ test("a provider limit in thinking is visible from the live journal and after re
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page.getByTestId("workspace-ordinary-dir").click();
+  await page
+    .getByTestId("workspace-navigation")
+    .getByTestId("workspace-ordinary-dir")
+    .click();
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
 
