@@ -9,9 +9,10 @@ labels: [runtime-pin]
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:@earendil-works/pi-coding-agent@1.10.0
-lane: unlaned
-preparation: ready
+lane: runtime-pins
+preparation: pending
 collision: [runtime/core/package-lock.json]
+lane_seq: 76
 ---
 
 # Pi 1.10.0 with the Claude bridge prompt fix, bringing GPT-6.3 Astra
