@@ -35,9 +35,10 @@ Yksi lista, in production behind an experimental card), but not onboarding.
 
 ## Next action
 
-Round 1 (four directions on who decides the model world) is in
-`result.md`. Waiting for Jari's choice of direction, and his answer on
-whether the world is only the onboarding default or a server-wide limit.
+Round 2 (Oletus / Rajaus: the model world as onboarding default or as a
+server-wide limit) is in `result.md`, recommending Oletus. Waiting for
+Jari's choice; the proposed next step is onboarding implementation as
+`ai-provider-registry` part 4.
 
 ## Decisions
 
