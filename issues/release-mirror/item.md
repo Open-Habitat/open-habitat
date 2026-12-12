@@ -3,12 +3,13 @@ created: 2026-11-24
 updated: 2026-12-12
 type: improvement
 reporter: Jari
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:2026-11-24/release-mirror
 lane: unlaned
 preparation: ready
+closed: 2026-12-12
 ---
 
 # Install and upgrade from a release mirror for servers that reach GitHub poorly
@@ -52,6 +53,12 @@ points at, is the host most often reported blocked. Public accelerators
   `raw.githubusercontent.com` (for example on open-habitat.ai, which is served
   from GitHub Pages and shares its reachability, so this too needs a check
   from inside China).
+
+## Acceptance Criteria
+
+- [x] One operator-guide recipe covers a named install and successor with a separate HTTPS asset mirror and trusted GitHub release JSON.
+- [x] Synthetic HTTPS tests cover a reused source archive and refuse missing metadata or corrupt bytes before unpacking or publishing.
+- [x] The README and website Try page offer the trusted local guide; independent review and its assessment are recorded in the result.
 
 ## Comments
 

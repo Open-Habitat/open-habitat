@@ -7,6 +7,9 @@
 >
 > **`https://raw.githubusercontent.com/Open-Habitat/open-habitat/main/docs/operations.md`**
 >
+> If GitHub is hard to reach, give the agent a local copy of `docs/operations.md`
+> from a trusted checkout instead. See [Using a release mirror](#using-a-release-mirror).
+>
 > The agent reads the guide, asks you for what only you can supply, and shows
 > you each plan before it changes the server.
 
@@ -127,77 +130,10 @@ approvals and provider authorization can add time.
    For GitHub, have the administrator put the app secret directly into a
    root-owned `0600` file at `/etc/open-habitat/secrets/github`. Do not send
    it through the agent, command arguments, or the site declaration.
-3. **Download a named release.** Choose a published tag explicitly on
-   [GitHub Releases](https://github.com/Open-Habitat/open-habitat/releases)
-   and confirm with the administrator if it is marked prerelease. Do not use
-   GitHub's `latest` endpoint to select a prerelease. The following Bash
-   block downloads the base profiles (`core`, `integrations`). To stage the
-   optional editor, see [Editor and agent view origins](#editor-and-agent-view-origins)
-   before choosing the profile and route. You do not need to download
-   unselected profiles just to run `host apply`.
-
-   ```bash
-   set -euo pipefail
-   umask 077
-   tag=v0.1.13  # replace with the tag you chose
-   arch=$(dpkg --print-architecture)
-   profiles=(core integrations)
-   repo=Open-Habitat/open-habitat
-   install -d -m 0700 /var/lib/open-habitat-install
-   cd "$(mktemp -d /var/lib/open-habitat-install/download.XXXXXXXX)"
-   install -d -m 0755 /var/lib/open-habitat /var/lib/open-habitat/release
-
-   release_metadata() {
-     curl -fsSL "https://api.github.com/repos/$repo/releases/tags/$1" |
-       jq -e --arg tag "$1" 'select(.tag_name == $tag and .draft == false and .immutable == true and .published_at != null)'
-   }
-   asset() {
-     jq -er --arg name "$2" '[.assets[] | select(.name == $name)] |
-       select(length == 1) | .[0] | select(.digest | test("^sha256:[0-9a-f]{64}$")) |
-       [.digest[7:], .size] | @tsv' "$1"
-   }
-   fetch_verified() {
-     local tag=$1 name=$2 path=$3 sha=$4 bytes=$5
-     curl -fsSL --retry 3 "https://github.com/$repo/releases/download/$tag/$name" -o "$path"
-     test "$(stat -c %s "$path")" = "$bytes"
-     printf '%s  %s\n' "$sha" "$path" | sha256sum --check
-   }
-   release_metadata "$tag" > selected.json
-   manifest="release-linux-$arch.json"
-   package="open-habitat-${tag#v}-linux-$arch.tar.gz"
-   manifest_asset=$(asset selected.json "$manifest")
-   package_asset=$(asset selected.json "$package")
-   read -r manifest_sha manifest_size <<< "$manifest_asset"
-   read -r package_sha package_size <<< "$package_asset"
-   fetch_verified "$tag" "$manifest" release.json "$manifest_sha" "$manifest_size"
-   fetch_verified "$tag" "$package" "$package" "$package_sha" "$package_size"
-   version=$(jq -er --arg platform "ubuntu-24.04-$arch" \
-     'select(.platform == $platform) | .version' release.json)
-   test "$version" = "${tag#v}"
-   for profile in "${profiles[@]}"; do
-     entry=$(jq -er --arg p "$profile" --arg tag "$tag" \
-       '[.artifacts[] | select(.profile == $p)] | select(length == 1) | .[0] |
-        [(.archive_release // $tag), .archive, .sha256, .size] | @tsv' release.json)
-     read -r source archive sha bytes <<< "$entry"
-     [[ $source =~ ^v[0-9][A-Za-z0-9._-]*$ && $archive == "$profile-linux-$arch.tar.gz" ]]
-     if [[ ! -f "metadata-$source.json" ]]; then
-       release_metadata "$source" > "metadata-$source.json"
-     fi
-     published=$(asset "metadata-$source.json" "$archive")
-     read -r published_sha published_size <<< "$published"
-     test "$sha" = "$published_sha" && test "$bytes" = "$published_size" || exit 1
-     fetch_verified "$source" "$archive" "$archive" "$sha" "$bytes"
-     install -m 0444 "$archive" /var/lib/open-habitat/release/
-   done
-   install -m 0444 release.json /var/lib/open-habitat/release/release.json
-   tar -xzf "$package" --no-same-owner
-   cd "${package%.tar.gz}"
-   ./bin/open-habitat skill print operator
-   ```
-
-   Read the shipped skill before proceeding: it takes precedence for that
-   release. Keep this Bash shell so the next block can use `version`,
-   `manifest_sha`, and the extracted working directory.
+3. **Download a named release.** Run [Download and verify a release](#download-and-verify-a-release)
+   as root. Read the shipped operator skill before proceeding: it takes
+   precedence for that release. Keep this Bash shell so the next block can use
+   `version`, `manifest_sha`, and the extracted working directory.
 4. **Write the declaration.** Use only the block for your sign-in choice.
    In either case, confirm the example's gateway UID/GID and user pool are
    unused and reserve them before continuing.
@@ -286,6 +222,183 @@ approvals and provider authorization can add time.
    run. Otherwise, open or create a workspace, start a conversation and send
    a simple prompt such as `Reply with READY.` A real model reply is the
    final check.
+
+## Download and verify a release
+
+Use this Bash block for both installation and upgrade. On the target, run it
+in a root shell. Choose an exact tag on
+[GitHub Releases](https://github.com/Open-Habitat/open-habitat/releases) and
+confirm any prerelease with the administrator. The default route downloads
+directly from GitHub. If the target cannot reach GitHub, follow
+[Using a release mirror](#using-a-release-mirror) first and use the exact tag
+approved on the connected machine. Do not select by `latest` or ask the
+mirror which release to use.
+
+The example selects `core` and `integrations`. For an upgrade, use the
+profiles already selected by the site; resolve profile changes separately.
+For a fresh install with the optional editor, see
+[Editor and agent view origins](#editor-and-agent-view-origins). Only the
+selected profiles are downloaded. Run the entire block together; if it stops,
+fix the reported input and start again in a fresh shell. Do not resume at the
+extraction or copy commands. Keep the private download directory until the
+install or upgrade is complete (or until both mirror handoffs are complete on
+the connected machine).
+
+```bash
+set -euo pipefail
+umask 077
+tag=v0.1.13  # replace with the approved tag
+arch=$(dpkg --print-architecture)
+profiles=(core integrations)
+asset_base=''             # mirror only: e.g. https://releases.example.org/habitat
+trusted_metadata_dir=''   # mirror only: absolute path, e.g. /root/release-inputs/metadata
+stage_only=no             # yes only when preparing the mirror on a connected machine
+incoming=/var/lib/open-habitat/release
+repo=Open-Habitat/open-habitat
+
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+valid_tag() { [[ $1 =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$ ]]; }
+valid_tag "$tag" || fail "Invalid release tag: $tag"
+[[ $arch == amd64 || $arch == arm64 ]] || fail "Unsupported architecture: $arch"
+[[ $stage_only == yes || $stage_only == no ]] || fail 'stage_only must be yes or no'
+if [[ -n $asset_base || -n $trusted_metadata_dir ]]; then
+  [[ $stage_only == no && $asset_base =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$ &&
+     $trusted_metadata_dir == /* && -d $trusted_metadata_dir ]] ||
+    fail 'Mirror mode requires an HTTPS asset base and a separate, absolute trusted metadata directory'
+  asset_base=${asset_base%/}
+fi
+stage_parent=$HOME
+if [[ $stage_only == no ]]; then
+  stage_parent=/var/lib/open-habitat-install
+  install -d -m 0700 "$stage_parent"
+fi
+stage=$(mktemp -d "$stage_parent/download.XXXXXXXX")
+cd "$stage"
+mkdir assets metadata
+
+https_fetch() {
+  curl -q --proto '=https' --proto-redir '=https' --globoff --fail --silent --show-error --retry 3 "$@"
+}
+release_metadata() {
+  local source=$1 file="metadata/$1.json"
+  valid_tag "$source" || fail "Invalid archive source tag: $source"
+  [[ ! -f $file ]] || return 0
+  if [[ -n $asset_base ]]; then
+    cp -- "$trusted_metadata_dir/$source.json" "$file" ||
+      fail "Missing or unreadable trusted metadata for $source"
+  else
+    https_fetch --location "https://api.github.com/repos/$repo/releases/tags/$source" -o "$file"
+  fi
+  jq -es --arg tag "$source" 'length == 1 and (.[0] |
+    .tag_name == $tag and .draft == false and .immutable == true and
+    (.published_at | type == "string" and length > 0) and (.assets | type == "array"))' \
+    "$file" > /dev/null || fail "Invalid published release metadata for $source"
+}
+asset() {
+  jq -er --arg name "$2" '[.assets[] | select(.name == $name)] |
+    select(length == 1) | .[0] |
+    select((.digest | test("^sha256:[0-9a-f]{64}$")) and
+           (.size | type == "number" and . > 0 and . == floor)) |
+    [.digest[7:], .size] | @tsv' "metadata/$1.json" ||
+    fail "Missing, duplicate or invalid asset metadata: $1/$2"
+}
+fetch_verified() {
+  local source=$1 name=$2 sha=$3 bytes=$4 path="assets/$1/$2" status
+  mkdir -p "assets/$source"
+  if [[ -n $asset_base ]]; then
+    status=$(https_fetch --write-out '%{http_code}' "$asset_base/$source/$name" -o "$path")
+    [[ $status == 200 ]] || fail "Expected HTTP 200 without redirects for $source/$name; got $status"
+  else
+    https_fetch --location "https://github.com/$repo/releases/download/$source/$name" -o "$path"
+  fi
+  [[ $(stat -c %s "$path") == "$bytes" ]] || fail "Size mismatch: $source/$name"
+  printf '%s  %s\n' "$sha" "$path" | sha256sum --check
+}
+
+release_metadata "$tag"
+manifest="release-linux-$arch.json"
+package="open-habitat-${tag#v}-linux-$arch.tar.gz"
+manifest_asset=$(asset "$tag" "$manifest")
+package_asset=$(asset "$tag" "$package")
+read -r manifest_sha manifest_size <<< "$manifest_asset"
+read -r package_sha package_size <<< "$package_asset"
+fetch_verified "$tag" "$manifest" "$manifest_sha" "$manifest_size"
+fetch_verified "$tag" "$package" "$package_sha" "$package_size"
+manifest_path="assets/$tag/$manifest"
+version=${tag#v}
+jq -es --arg platform "ubuntu-24.04-$arch" --arg version "$version" \
+  'length == 1 and (.[0] | .platform == $platform and .version == $version)' \
+  "$manifest_path" > /dev/null || fail 'Release version or platform does not match'
+archives=()
+for profile in "${profiles[@]}"; do
+  [[ $profile =~ ^[a-z][a-z0-9-]*$ ]] || fail "Invalid profile: $profile"
+  entry=$(jq -er --arg p "$profile" --arg tag "$tag" \
+    '[.artifacts[] | select(.profile == $p)] | select(length == 1) | .[0] |
+     (if has("archive_release") then .archive_release | select(type == "string" and . != $tag)
+      else $tag end) as $source |
+     select((.archive | type == "string") and (.sha256 | type == "string") and (.size | type == "number")) |
+     [$source, .archive, .sha256, .size] | @tsv' "$manifest_path") || fail "Invalid manifest entry for $profile"
+  read -r source archive sha bytes <<< "$entry"
+  [[ $archive == "$profile-linux-$arch.tar.gz" ]] || fail "Wrong archive name for $profile"
+  release_metadata "$source"
+  published=$(asset "$source" "$archive")
+  read -r published_sha published_size <<< "$published"
+  [[ $sha == "$published_sha" && $bytes == "$published_size" ]] ||
+    fail "Manifest and GitHub asset metadata disagree for $source/$archive"
+  fetch_verified "$source" "$archive" "$sha" "$bytes"
+  archives+=("assets/$source/$archive")
+done
+
+if [[ $stage_only == yes ]]; then
+  printf 'Verified asset tree: %s/assets\nTrusted metadata: %s/metadata\n' "$stage" "$stage"
+else
+  tar -xzf "assets/$tag/$package" --no-same-owner
+  [[ -d $incoming ]] || install -d -m 0755 "$incoming"
+  install -m 0444 "${archives[@]}" "$incoming/"
+  install -m 0444 "$manifest_path" "$incoming/release.json"
+  cd "${package%.tar.gz}"
+  ./bin/open-habitat skill print operator
+  printf 'version=%s\nmanifest_sha256=%s\noperator_binary=%s/bin/open-habitat\n' \
+    "$version" "$manifest_sha" "$PWD"
+fi
+```
+
+### Using a release mirror
+
+The mirror only serves bytes. The release choice and the SHA-256 digests still
+come from GitHub, not the mirror; Open Habitat releases are unsigned. If you
+cannot get authentic release metadata on a connected machine, stop.
+
+1. On a machine with trusted HTTPS access to GitHub, get `docs/operations.md`
+   from a trusted checkout. Choose the exact tag, confirm any prerelease,
+   and find out the target's architecture and selected profiles. Run the block
+   above with those inputs, `stage_only=yes`, and both mirror settings empty.
+   Use Bash with `curl`, `jq` and GNU coreutils; this mode does not need root
+   or unpack or run the product. If the connected machine is a different
+   architecture or doesn't have `dpkg`, replace the `arch` line with
+   `arch=amd64` or `arch=arm64` for the target.
+2. Upload **only the contents of `assets/`** from the printed staging location
+   to the static HTTPS mirror, unchanged and with the tag directories intact.
+   For example, a successor's `v1.2.3/release-linux-amd64.json` and product
+   package may use `v1.2.0/core-linux-amd64.tar.gz`. Make the objects readable
+   by the HTTPS server without changing their bytes; the staged files are
+   private. Keep older objects as long as any mirrored release needs them.
+   Confirm the full set can be downloaded
+   from the target network at `<asset_base>/<tag>/<asset-name>` with a trusted
+   TLS certificate and without redirects. The target needs read access only.
+3. Deliver the guide and `metadata/` directly over authenticated SSH, not
+   through the mirror. Put them in a fresh root-owned `0700` directory under
+   `/root` on the target, with `0600` files. The metadata directory contains
+   the original GitHub release API response as `<tag>.json` for the selected
+   tag and for each archive source tag. Tell the agent the local guide path,
+   exact approved tag, HTTPS asset base and absolute trusted metadata directory.
+4. On the target, run the same block as root with `stage_only=no`, the named
+   tag, and both mirror settings filled in. It reads no metadata from the
+   mirror and does not fall back to GitHub. For an upgrade, repeat the trusted
+   transfer for the successor and follow [Named-release upgrade](#named-release-upgrade).
+
+This route only replaces release downloads. It does not mirror Ubuntu package
+repositories or make other external services reachable.
 
 ## Experimental multiplayer key
 
@@ -884,10 +997,16 @@ records authenticated release/site/unit generation evidence. Earlier experimenta
 generations without it are not adopted or migrated; use this contract for the
 first installation, before admitting pilot users.
 
-Deliver the successor runtime manifest/archives to the same incoming release
-directory, and its product package, checked against GitHub's stated digests, to a root-owned
-non-writable directory. Change only `site.release`; converge admission, roles,
-profiles or quota changes separately before planning the release transition.
+Run [Download and verify a release](#download-and-verify-a-release) for the
+approved successor tag and the site's existing profiles, using a fresh trusted
+metadata handoff if downloading from a mirror. The block delivers the successor
+manifest and archives to the same incoming release directory and extracts the
+verified product into a private root-owned directory. Read its operator skill
+and use the printed `operator_binary` path below. Set only
+`site.release.version` and `site.release.manifest_sha256` to the printed
+`version` and `manifest_sha256`;
+converge admission, roles, profiles or quota changes separately before planning
+the release transition.
 
 The upgrade converges no administration. Administrators must already be
 site.json's (`upgrade.predecessor` reports `predecessor_administrators_not_applied`

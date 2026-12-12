@@ -1,6 +1,6 @@
 # ADR 0045: Let operators mirror release files without trusting the mirror
 
-**Status:** Proposed. **Date:** 2026-12-12. **Decider:** Jari.
+**Status:** Accepted. **Date:** 2026-12-12. **Decider:** Jari.
 
 ## What it has to achieve
 

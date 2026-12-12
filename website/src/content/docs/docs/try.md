@@ -17,6 +17,10 @@ install Open Habitat on your server:
 
 `https://raw.githubusercontent.com/Open-Habitat/open-habitat/main/docs/operations.md`
 
+If GitHub is hard to reach, give the agent a local copy of `docs/operations.md`
+from a trusted checkout instead. The guide explains how to set up a
+[release mirror](/docs/operations/#using-a-release-mirror) for installs and upgrades.
+
 It asks you for what only you can supply and shows you each plan before it
 changes anything.
 

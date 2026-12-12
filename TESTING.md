@@ -121,6 +121,13 @@ one group does not skip the other. `--tag` filters all selected files.
 status, concurrent queueing and bounded lock waits through the shell entrypoint
 with fake `npx`/`go` commands, without launching browsers.
 
+`python3 scripts/test-release-download.py` runs the operator guide's named-release
+Bash block against synthetic releases over loopback HTTPS. It checks the
+connected-machine handoff, install and successor staging without GitHub, and
+that missing trust inputs or corrupt assets leave the incoming release untouched
+and never reach extraction. It does not install or upgrade a live host or
+measure network reachability. It needs Bash, curl, jq, OpenSSL and GNU coreutils.
+
 `test-web-fast.sh` checks pure client logic and rendering on an installed checkout. It does **not** run a browser, build production assets or check Go, generated contracts or packaging. For browser-facing changes, run the relevant Playwright specs or grep tags as well (and a11y for affected interactions); use `npm run test:browser --prefix web` when behavior crosses journeys or the affected specs are not clear. For Go changes, run the affected package tests and callers at the boundary; use the full gate when ownership/contract or release coverage is uncertain. Go tests need two things a host does not supply, and `test-focused.sh --area go` prepares both as the gate does. The daemon's Pi credential, device, model and startup tests drive the pinned Pi SDK; the focused entry runs `npm ci` in `internal/daemon/pi-device-test` when it is missing or older than its lockfile, and without it a direct `go test ./internal/daemon` fails with "native Pi credentials unavailable" rather than skip. Daemon and host schema tests run `scripts/validate-contracts.py` with `$PYTHON`, which must have `requirements-ci.txt` installed. The focused `go` and `contracts` areas use a caller's `$PYTHON` or a venv built from those pins, cached under the git common directory (`oh-ci-python/`) and shared by worktrees. A direct `go test` without such a `$PYTHON` fails those tests with that hint, not with a bare `ModuleNotFoundError`.
 
 `go test ./internal/host -run TestSiteSchemaDrift` compares shipped site-schema
