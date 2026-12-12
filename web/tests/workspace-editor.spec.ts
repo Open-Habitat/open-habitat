@@ -84,16 +84,23 @@ async function conversationWithFileLink(
   });
 }
 
-for (const width of [1366, 390]) {
-  test(`@polku open, browse up, switch and create in the editor bar at ${width}`, async ({
+for (const mode of ["desktop VS Code", "phone CodeMirror", "phone VS Code"]) {
+  test(`@polku open, browse up, switch and create in ${mode}`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 844 });
-    await conversationWithFileLink(page, "Missä tiedosto on?", width === 390);
+    const codeMirror = mode === "phone CodeMirror";
+    await page.setViewportSize({ width: codeMirror ? 390 : 1366, height: 844 });
+    await conversationWithFileLink(page, "Missä tiedosto on?", codeMirror);
     await page.locator('a[href="#cmd%2Fmain.go%3A3-4"]').click();
     await expect(editorFile(page)).toHaveAttribute("data-path", "cmd/main.go", {
       timeout: 30000,
     });
+    if (mode === "phone VS Code") {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByTestId("editor-phone-stay").click();
+      await expect(page.getByTestId("editor-phone-ask")).toBeHidden();
+      await expect(page.getByTestId("workspace-editor")).toBeVisible();
+    }
     await expect(page.getByTestId("editor-file-picker")).toBeHidden();
     await editorSegment(page, "cmd/main.go").click();
     await expect(editorEntry(page, "cmd/main.go")).toHaveAttribute(
@@ -103,9 +110,43 @@ for (const width of [1366, 390]) {
     await page.getByTestId("editor-path-up").click();
     await expect(editorEntry(page, "cmd")).toBeVisible();
     await editorEntry(page, "cmd").click();
-    await editorEntry(page, "cmd/notes.md").click();
-    await expect(editorFile(page)).toHaveAttribute("data-path", "cmd/notes.md");
-    await editorSegment(page, "cmd").click();
+    if (mode === "phone VS Code") {
+      // VS Code can acknowledge the file open after the person has already
+      // reopened Path and moved up to the parent folder.
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        "**/api/v1/editor/open",
+        async (route) => {
+          const response = await route.fetch();
+          await held;
+          await route.fulfill({ response });
+        },
+        { times: 1 },
+      );
+      try {
+        await editorEntry(page, "cmd/notes.md").click();
+        await editorSegment(page, "cmd/main.go").click();
+        await page.getByTestId("editor-path-up").click();
+      } finally {
+        release();
+      }
+      await expect(editorFile(page)).toHaveAttribute(
+        "data-path",
+        "cmd/notes.md",
+      );
+      await expect(editorEntry(page, "cmd")).toBeVisible();
+      await editorEntry(page, "cmd").click();
+    } else {
+      await editorEntry(page, "cmd/notes.md").click();
+      await expect(editorFile(page)).toHaveAttribute(
+        "data-path",
+        "cmd/notes.md",
+      );
+      await editorSegment(page, "cmd").click();
+    }
     await page.getByTestId("editor-path-new").click();
     await page.getByTestId("editor-path-name").fill("../escape.txt");
     await page.getByTestId("editor-path-create").click();
@@ -124,7 +165,7 @@ for (const width of [1366, 390]) {
     expect(
       await readFile(join(workspace.path, "cmd/polku-new.txt"), "utf8"),
     ).toBe("");
-    if (width === 390)
+    if (codeMirror)
       await expect(page.getByTestId("editor-document")).toBeVisible();
     else if (!process.env.BROWSER_HOST_CODE_SERVER)
       await expect(editorFrame(page).locator("#opened")).toHaveText(

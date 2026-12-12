@@ -457,6 +457,7 @@ function WorkspaceEditorInner({
         });
         return;
       }
+      const focusBeforeOpen = document.activeElement;
       const outcome = await openInEditor(csrf, workspace, ref);
       if (
         !mounted.current ||
@@ -468,7 +469,15 @@ function WorkspaceEditorInner({
       if (outcome.kind === "ok") {
         setVsFolder(undefined);
         setVsPath({ workspace, window: workspaceId, path: ref.path });
-        if (latest.current.active) focusEditor();
+        // A late reply must not take focus from Path (which dismisses on
+        // blur) or another control the person reached while waiting. The old
+        // focus may have fallen back to body when the conversation was hidden.
+        const focused = document.activeElement;
+        if (
+          latest.current.active &&
+          (focused === focusBeforeOpen || focused === document.body)
+        )
+          focusEditor();
         return;
       }
       setNote(
