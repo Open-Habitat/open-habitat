@@ -118,11 +118,10 @@ for (const width of [1440, 390]) {
         await newConversation(page);
         await pressHeaderRow(page, "explain");
         await expect(bar(page)).toBeVisible();
-        // On a narrow viewport the open state card can cover the picker.
-        await page
-          .getByTestId("explain-state-card")
-          .getByTestId("explain-close")
-          .click();
+        // Pointing at the chip puts away the state card before opening the list.
+        await pointAt(page, "composer-model-picker");
+        await expect(card(page)).toHaveAttribute("data-card", "A05");
+        await expect(page.getByTestId("explain-state-card")).toHaveCount(0);
         await page.getByTestId("composer-model-picker").click();
         const picker = page.getByTestId("composer-model-menu");
         const region = picker.getByTestId("model-region-openai-codex");
