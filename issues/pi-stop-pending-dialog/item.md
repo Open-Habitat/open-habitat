@@ -2,7 +2,7 @@
 created: 2026-12-12
 updated: 2026-12-12
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m9n11mmq8ndjtmxcff66h9e6/review-finding:sha1:e8d6f91d91788a3467577f314217c45aac5335ea
@@ -20,6 +20,7 @@ review_severity: medium-high
 review_target: Pi editor question daemon diff
 lane: unlaned
 preparation: ready
+closed: 2026-12-12
 ---
 
 # Stop can stall when Pi awaits a dialog
@@ -37,3 +38,9 @@ Stop should complete or report an available recovery when Pi is blocked on a dia
 ### 2026-12-12T20:20:17Z · @jari
 
 (via conductor) 12.12.2026: accepted and laned.
+
+## Resolution
+
+### 2026-12-12T21:14:21Z · @issuectl
+
+Both Stop routes abort before cancelling the accepted turn’s native dialogs. Verified on pinned Pi with subsequent RPC use; the focused browser specs passed.
