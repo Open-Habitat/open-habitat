@@ -1765,6 +1765,9 @@ test("@browser-conversation warm controlled return reads neither status nor hist
     requests.filter(
       (path) =>
         path !== "/api/v1/pi/models" &&
+        // Each model picker that mounts reads the server's model world with
+        // its discovery: gateway configuration, not conversation state.
+        path !== "/api/v1/server/ai-settings" &&
         !path.endsWith("/recap") &&
         !/^\/api\/v1\/agents\/pi:[0-9a-fA-F-]{36}\/spinoffs$/.test(path) &&
         !/\/conversations\/[^/]+\/processes$/.test(path) &&
@@ -1781,6 +1784,9 @@ test("@browser-conversation warm controlled return reads neither status nor hist
   expect(new Set(cardReads).size).toBe(cardReads.length);
   expect(
     requests.filter((path) => path === "/api/v1/pi/models").length,
+  ).toBeLessThanOrEqual(2);
+  expect(
+    requests.filter((path) => path === "/api/v1/server/ai-settings").length,
   ).toBeLessThanOrEqual(2);
   expect(streams).toEqual([]);
   expect(allStreams).toHaveLength(1);
