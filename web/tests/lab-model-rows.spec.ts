@@ -18,7 +18,12 @@ test("@a11y native settings omit startup and no-ops; real changes use display na
   // Native-history-shaped entries over the real isolated lab read path. This
   // proves browser presentation, not real provider behavior or UID isolation.
   await page.route("**/api/v1/agents/*/history?*", async (route) => {
-    const response = await route.fetch();
+    // The synthetic entries below change with `changed`, which the native
+    // revision cannot see, so the page is always read whole: a conditional
+    // read would be answered 304 without a body and keep the old rewrite.
+    const url = new URL(route.request().url());
+    url.searchParams.delete("if_revision");
+    const response = await route.fetch({ url: url.toString() });
     const history = await response.json();
     const setting = (entry_key: string, text: string, thinking = false) => ({
       entry_key,
