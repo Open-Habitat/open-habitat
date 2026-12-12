@@ -1,0 +1,1 @@
+{"schema_version":1,"region":"global","world":"both","routes":[{"provider":"openai-codex","service":"chatgpt","payment":"subscription","region":"world","us_service":true},{"provider":"moonshotai-cn","service":"moonshot","payment":"api_key","region":"mainland-china","key_shape":"sk"}]}

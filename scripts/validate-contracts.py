@@ -141,7 +141,10 @@ checks = {
     "server-integrations-clear.json": "server-integrations.schema.json",
     "server-integrations-tenant-set.json": "server-integrations.schema.json",
     "server-integrations-tenant-remove.json": "server-integrations.schema.json",
+    "server-ai-settings.json": "server-ai-settings.schema.json",
+    "server-ai-settings-change.json": "server-ai-settings.schema.json",
     "server-onboarding.json": "server-onboarding.schema.json",
+    "server-onboarding-site-key-set.json": "server-onboarding.schema.json",
     "server-onboarding-change.json": "server-onboarding.schema.json",
     "server-onboarding-site-key.json": "server-onboarding.schema.json",
     "server-onboarding-site-key-delete.json": "server-onboarding.schema.json",
@@ -607,6 +610,23 @@ must_reject("workspace-worktrees.schema.json", {"action": "worktree_remove", "wo
 must_reject("workspace-worktrees.schema.json", {"action": "worktree_remove", "workspace_id": "ws_example123", "entry": "x", "observation_token": "wt_" + "A" * 24, "disposal": "force"})
 must_reject("workspace-worktrees.schema.json", {"action": "worktree_remove", "workspace_id": "ws_example123", "entry": "x", "observation_token": "wt_" + "A" * 24, "disposal": "remove", "confirmation": "x"})
 must_reject("workspace-worktrees.schema.json", {"action": "worktree_remove", "workspace_id": "ws_example123", "entry": "x", "observation_token": "wt_" + "A" * 24, "disposal": "remove", "path": "/home/x"})
+
+ai_settings_schema = "server-ai-settings.schema.json"
+for world in ("west", "both"):
+    must_reject(ai_settings_schema, {"region": "mainland_china", "world": world})
+must_reject(ai_settings_schema, {"region": "global", "world": "both", "key": "not part of settings"})
+
+# Runtime route eligibility and both wire allowlists must change together.
+provider_routes = json.loads((ROOT / "runtime/core/providerregistry/routes.json").read_text())
+onboarding_defs = json.loads((BASE / "server-onboarding.schema.json").read_text())["$defs"]
+assert set(onboarding_defs["suggested_route"]["enum"]) == {
+    r["provider"] for r in provider_routes if not r.get("interactive_only") and not r.get("existing_only")
+}
+assert set(onboarding_defs["key_provider"]["enum"]) == {
+    r["provider"] for r in provider_routes if r["payment"] == "api_key" and not r.get("interactive_only") and not r.get("existing_only")
+}
+for provider in ("kimi-coding", "qwen-token-plan-cn", "zai-coding-cn", "openai-codex"):
+    must_reject("server-onboarding.schema.json", {"provider": provider, "key": "sk-" + "a" * 32})
 
 # The person-side onboarding read never carries the site's default
 # repositories or their number; the administrator's read and change are

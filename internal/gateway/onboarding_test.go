@@ -64,7 +64,7 @@ func signedIn(t *testing.T) (http.Handler, *Auth, *http.Cookie, string, string) 
 	return h, a, cookie, session.CSRF, path
 }
 
-const onboardingBody = `{"repositories":{"mode":"auto","defaults":["example-org/product","example-org/infra"]},"integrations":[{"provider":"dropbox","required":false},{"provider":"google","required":true}],"ai_account":{"offer":"claude"},"instructions":{"text":"","hidden":[]}}`
+const onboardingBody = `{"repositories":{"mode":"auto","defaults":["example-org/product","example-org/infra"]},"integrations":[{"provider":"dropbox","required":false},{"provider":"google","required":true}],"ai_account":{"offer":"claude-bridge"},"instructions":{"text":"","hidden":[]}}`
 
 func withExpected(body string, version int) string {
 	return fmt.Sprintf(`{"expected_version":%d,%s`, version, strings.TrimPrefix(body, "{"))
@@ -266,7 +266,7 @@ func TestSiteOnboardingOmitsDefaults(t *testing.T) {
 	if _, e := a.updateOnboardingFor("", 0, onboardingDocument{
 		Repositories: onboardingRepositories{Mode: "auto", Defaults: []string{"example-org/secret-infra"}},
 		Integrations: []onboardingIntegration{{Provider: "microsoft", Required: true}},
-		AIAccount:    onboardingAIAccount{Offer: "deepseek_key"},
+		AIAccount:    onboardingAIAccount{Offer: "deepseek"},
 	}); e != nil {
 		t.Fatal(e)
 	}
@@ -278,7 +278,8 @@ func TestSiteOnboardingOmitsDefaults(t *testing.T) {
 	if json.Unmarshal(w.Body.Bytes(), &v) != nil {
 		t.Fatal(w.Body.String())
 	}
-	want := `{"ai_account":{"offer":"deepseek_key"},"instructions":{"hidden":[],"text":""},"integrations":[{"provider":"microsoft","required":true}],"repositories":{"mode":"auto"},"schema_version":1}`
+	delete(v, "ai_settings") // The model world and registry have dedicated coverage.
+	want := `{"ai_account":{"offer":"deepseek"},"instructions":{"hidden":[],"text":""},"integrations":[{"provider":"microsoft","required":true}],"repositories":{"mode":"auto"},"schema_version":1}`
 	if b, _ := json.Marshal(v); string(b) != want {
 		t.Fatalf("person read shape: %s", b)
 	}
@@ -291,7 +292,7 @@ func TestHostApplyOperationsLeaveOnboardingUnchanged(t *testing.T) {
 	if _, e := a.updateOnboardingFor("", 0, onboardingDocument{
 		Repositories: onboardingRepositories{Mode: "skip", Defaults: []string{"example-org/product"}},
 		Integrations: []onboardingIntegration{},
-		AIAccount:    onboardingAIAccount{Offer: "chatgpt"},
+		AIAccount:    onboardingAIAccount{Offer: "openai-codex"},
 	}); e != nil {
 		t.Fatal(e)
 	}

@@ -1,9 +1,9 @@
-import integrationsSchema from "../../../contracts/v1/integrations.schema.json";
-import accessSchema from "../../../contracts/v1/server-access.schema.json";
-import serverSchema from "../../../contracts/v1/server-onboarding.schema.json";
-import { LazyAjv } from "./lazyAjv";
 import { mutationFetch, writeOutcome } from "./mutations";
-import type { KeyProvider, SiteKey } from "./onboardingConfig";
+import {
+  type KeyProvider,
+  type SiteKey,
+  serverOnboardingDefinition,
+} from "./onboardingConfig";
 import { readJSON as bounded } from "./readJSON";
 
 // Giving the site AI key to people who joined before it (ADR 0030; Jari
@@ -13,17 +13,9 @@ import { readJSON as bounded } from "./readJSON";
 // never learns what kind of credential a person has. Every reply is checked
 // against the contract.
 
-const ajv = new LazyAjv({ strict: false, addFormats: true });
-ajv.addSchema(integrationsSchema);
-ajv.addSchema(accessSchema);
-ajv.addSchema(serverSchema);
-const def = (name: string) =>
-  ajv.compile({
-    $ref: `https://open-habitat.invalid/contracts/v1/server-onboarding.schema.json#/$defs/${name}`,
-  });
-const validCopies = def("copies");
-const validCheck = def("check_reply");
-const validSeed = def("seed_reply");
+const validCopies = serverOnboardingDefinition("copies");
+const validCheck = serverOnboardingDefinition("check_reply");
+const validSeed = serverOnboardingDefinition("seed_reply");
 
 /** A copy the site gave, from its own record: not what the Pi holds now. */
 export type SiteKeyCopy = {

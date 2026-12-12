@@ -259,6 +259,10 @@ func commandHelp(args []string) (any, error) {
 				flag["description"] = "Required provider whose API key Pi stores; subscriptions are separate"
 				flag["possible_values"] = providerregistry.KeyIDs()
 			}
+			if f == "--provider" && key == "admin ai-key set" {
+				flag["description"] = "Required API-key route for the server's onboarding model world; regional routes have distinct IDs"
+				flag["possible_values"] = providerregistry.SiteKeyIDs()
+			}
 			if strings.HasPrefix(key, "agent wake ") {
 				switch f {
 				case "--all":
@@ -596,10 +600,10 @@ func helpFlag(name string) map[string]any {
 	case "--file":
 		v["description"] = "Onboarding JSON from FILE or - for stdin, at most 7680 bytes; admin onboarding show output (envelope or data) is accepted, its version must equal --expected-version"
 	case "--key-file":
-		v["description"] = "Required: FILE or - for stdin holding one literal API key of --provider (sk-…, sk-ant-… for anthropic); one trailing newline is ignored; never passed in argv"
+		v["description"] = "Required: FILE or - for stdin holding one literal key for --provider; one trailing newline is ignored; never passed in argv"
 	case "--offer":
 		v["description"] = "Required: what new people are offered once the site key is gone"
-		v["possible_values"] = []string{"all", "chatgpt", "claude", "openai_key", "anthropic_key", "deepseek_key"}
+		v["possible_values"] = providerregistry.OnboardingOffers()
 	case "--client-id":
 		v["description"] = "Required public client id: Google's ends in .apps.googleusercontent.com, Microsoft's Application (client) ID is a GUID, Dropbox's is the App key"
 	case "--client-secret-file":

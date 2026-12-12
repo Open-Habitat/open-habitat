@@ -365,6 +365,10 @@ export const settingsIndexEnglish: SettingsIndexNames = {
         label: "Version",
         desc: "The version now running on the server.",
       },
+      "server-ai": {
+        label: "AI on this server",
+        desc: "Server location and the models offered during onboarding.",
+      },
     },
   },
   palvelinintegraatiot: {

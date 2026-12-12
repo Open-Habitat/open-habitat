@@ -358,7 +358,7 @@ func (a *Auth) replacedBy(provider, key string) []string {
 	out := []string{}
 	for subject, c := range a.ledger.Copies {
 		for _, known := range a.ledger.Keys {
-			if known.Fingerprint == c.Fingerprint && known.Provider == provider && known.Fingerprint != fp {
+			if known.ref() == c.ref() && known.Provider == provider && known.Fingerprint != fp {
 				out = append(out, subject)
 			}
 		}

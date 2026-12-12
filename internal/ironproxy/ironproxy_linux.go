@@ -167,10 +167,12 @@ func (d Dir) Render() ([]byte, error) {
 			switch {
 			case exists(d.own(svc, u)):
 				source = fmt.Sprintf("{type: file, path: %s}", q(d.own(svc, u)))
-			case d.siteHolds(svc):
-				source = fmt.Sprintf("{type: file, path: %s, json_key: key}", q(d.sitePath(svc)))
 			default:
-				continue
+				field := d.siteField(svc)
+				if field == "" {
+					continue
+				}
+				source = fmt.Sprintf("{type: file, path: %s, json_key: %s}", q(d.sitePath(svc)), field)
 			}
 			routes++
 			fmt.Fprintf(&b, "\n        - source: %s\n          replace:\n            proxy_value: %s\n            match_headers: [%s]\n          rules:\n            - host: %s\n              require_tls: true", source, q(tokens[u]), q(svc.Header), q(svc.Host))
@@ -190,31 +192,45 @@ func (d Dir) sitePath(svc Service) string {
 	return d.SiteAIPath()
 }
 
-// siteHolds says whether the gateway's site record for svc holds a usable key:
-// the search record names the service in `backend`, the AI record in `provider`.
-func (d Dir) siteHolds(svc Service) bool {
-	if svc != Search {
-		route, ok := providerregistry.Get(svc.Name)
-		if !ok || route.Payment != "api_key" || route.InteractiveOnly {
-			return false
-		}
+// siteField names the secret in the current record for svc. New AI records
+// use a route-specific field: if the record changes before iron loads the
+// rendered rules, a stale source cannot use the new key on the old host.
+func (d Dir) siteField(svc Service) string {
+	if svc != Search && !providerregistry.SiteKeyRoute(svc.Name) {
+		return ""
 	}
 	b, err := os.ReadFile(d.sitePath(svc))
 	if err != nil {
-		return false
+		return ""
 	}
-	var r struct {
-		Backend  string `json:"backend"`
-		Provider string `json:"provider"`
-		Key      string `json:"key"`
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(b, &fields) != nil {
+		return ""
 	}
-	if json.Unmarshal(b, &r) != nil || r.Key == "" {
-		return false
-	}
+	var field = "key"
+	var name string
 	if svc == Search {
-		return r.Backend == "brave"
+		if json.Unmarshal(fields["backend"], &name) != nil || name != "brave" {
+			return ""
+		}
+	} else {
+		var version int
+		if json.Unmarshal(fields["provider"], &name) != nil || name != svc.Name || json.Unmarshal(fields["version"], &version) != nil {
+			return ""
+		}
+		switch version {
+		case 1:
+		case 2:
+			field = providerregistry.SiteKeyField(svc.Name)
+		default:
+			return ""
+		}
 	}
-	return r.Provider == svc.Name
+	var key string
+	if json.Unmarshal(fields[field], &key) != nil || key == "" {
+		return ""
+	}
+	return field
 }
 
 func exists(path string) bool {

@@ -2,7 +2,9 @@ import cloneSchema from "../../../contracts/v1/github-clone.schema.json";
 import cloneProgressSchema from "../../../contracts/v1/github-clone-progress.schema.json";
 import githubReposSchema from "../../../contracts/v1/github-repos.schema.json";
 import integrationsSchema from "../../../contracts/v1/integrations.schema.json";
+import modelsSchema from "../../../contracts/v1/pi-models.schema.json";
 import accessSchema from "../../../contracts/v1/server-access.schema.json";
+import aiSettingsSchema from "../../../contracts/v1/server-ai-settings.schema.json";
 import serverSchema from "../../../contracts/v1/server-onboarding.schema.json";
 import siteSchema from "../../../contracts/v1/site-onboarding.schema.json";
 import { liveText } from "../i18n";
@@ -12,6 +14,7 @@ import { LazyAjv } from "./lazyAjv";
 import { mutationFetch, writeOutcome } from "./mutations";
 import { type NoteSiteInstructions, noteQuestionIds } from "./noteInstruction";
 import { readJSON as bounded } from "./readJSON";
+import type { ServerAIView } from "./serverAI";
 
 const txt = liveText(onboardingSettingsText);
 
@@ -27,20 +30,16 @@ ajv.addSchema(cloneSchema);
 ajv.addSchema(cloneProgressSchema);
 ajv.addSchema(accessSchema);
 ajv.addSchema(serverSchema);
-const validServer = ajv.compile({
-  $ref: "https://open-habitat.invalid/contracts/v1/server-onboarding.schema.json#/$defs/configuration",
-});
+ajv.addSchema(modelsSchema);
+ajv.addSchema(aiSettingsSchema);
+export const serverOnboardingDefinition = (name: string) =>
+  ajv.compile({ $ref: `${serverSchema.$id}#/$defs/${name}` });
+const validServer = serverOnboardingDefinition("configuration");
 const validSite = ajv.compile(siteSchema);
 
 export type RepositoryMode = "preselected" | "auto" | "skip";
-export type AIOffer =
-  | "all"
-  | "chatgpt"
-  | "claude"
-  | "openai_key"
-  | "anthropic_key"
-  | "deepseek_key"
-  | "site_key";
+/** A registry route ID, or the reserved offers all and site_key. */
+export type AIOffer = string;
 export type OnboardingIntegration = { provider: ProviderId; required: boolean };
 export type OnboardingDocument = {
   repositories: { mode: RepositoryMode; defaults: string[] };
@@ -50,12 +49,13 @@ export type OnboardingDocument = {
    * new person's agent and the Habitat questions it hides. */
   instructions: NoteSiteInstructions;
 };
-export type KeyProvider = "openai" | "anthropic" | "deepseek";
+export type KeyProvider = string;
 /** The stored site AI key as it is ever read back. */
 export type SiteKey = { provider: KeyProvider; suffix: string; set_at: string };
 export type OnboardingConfig = OnboardingDocument & {
   schema_version: 1;
   version: number;
+  ai_settings?: ServerAIView;
   /** Present exactly while the site holds an AI key (offer site_key). */
   site_key?: SiteKey;
   /** Only in a set's reply: each earlier copy the new key replaced. */
@@ -68,6 +68,7 @@ export type SiteOnboarding = {
   repositories: { mode: RepositoryMode; imports?: string[] };
   integrations: OnboardingIntegration[];
   ai_account: { offer: AIOffer };
+  ai_settings?: ServerAIView;
   /** The site's part of the note conversation, shown to the person. */
   instructions: NoteSiteInstructions;
   /** The sign-in that created this person's account seeded the site AI
@@ -218,11 +219,9 @@ export async function saveServerOnboarding(
   return { kind: "uncertain" };
 }
 
-/** The gateway's literal-key rule: Pi runs `!…` values and expands `$NAME`,
- * so only sk-… is stored, and sk-ant-… is Anthropic's alone. */
+const validSiteKeySet = serverOnboardingDefinition("site_key_set");
 export const validSiteKey = (provider: KeyProvider, key: string) =>
-  /^sk-[A-Za-z0-9_-]{20,200}$/.test(key) &&
-  key.startsWith("sk-ant-") === (provider === "anthropic");
+  validSiteKeySet({ provider, key });
 
 async function siteKeyWrite(
   csrf: string,

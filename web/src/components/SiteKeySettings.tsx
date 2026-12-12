@@ -6,6 +6,12 @@ import {
   type SiteKey,
   validSiteKey,
 } from "../app/onboardingConfig";
+import {
+  onboardingRoutes,
+  preferredRegion,
+  type ServerAIView,
+} from "../app/serverAI";
+import { routeKeyPrefix, routeLabel } from "./aiRoutePresentation";
 import { ControlButton, Segmented } from "./ControlElements";
 import { Surface } from "./Surface";
 import "./SiteKeySettings.css";
@@ -24,8 +30,19 @@ export const keyNames: Record<KeyProvider, string> = {
   openai: "OpenAI",
   anthropic: "Anthropic",
   deepseek: "DeepSeek",
+  google: "Google Gemini",
+  xai: "xAI Grok",
+  moonshotai: "Kimi (Moonshot)",
+  "moonshotai-cn": "Kimi (Moonshot)",
 };
-const keyPrefix = (p: KeyProvider) => (p === "anthropic" ? "sk-ant-…" : "sk-…");
+const keyPrefix = (p: KeyProvider) =>
+  p === "anthropic"
+    ? "sk-ant-…"
+    : p === "xai"
+      ? "xai-…"
+      : p === "google"
+        ? "AQ.…"
+        : "sk-…";
 
 /** What the page does with the key: each resolves true once the host has
  * confirmed it, false when it refused or the outcome is unknown. */
@@ -75,6 +92,7 @@ export function SiteKeyEditor({
   onCancel,
   onRemove,
   disabled,
+  aiSettings,
 }: {
   siteKey?: SiteKey;
   actions?: SiteKeyActions;
@@ -82,14 +100,32 @@ export function SiteKeyEditor({
   /** Asks to remove the stored key. */
   onRemove?: () => void;
   disabled: boolean;
+  aiSettings?: ServerAIView;
 }) {
+  const routes =
+    aiSettings &&
+    onboardingRoutes(aiSettings).filter((r) => r.payment === "api_key");
   const [editing, setEditing] = useState(!siteKey);
   const [provider, setProvider] = useState<KeyProvider>(
-    siteKey?.provider ?? "openai",
+    siteKey?.provider ??
+      (
+        aiSettings &&
+        routes?.find((r) => r.region === preferredRegion(aiSettings))
+      )?.provider ??
+      routes?.[0]?.provider ??
+      "openai",
   );
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
-  const fits = validSiteKey(provider, key);
+  const selected = routes?.find((r) => r.provider === provider);
+  const fits = (!routes || !!selected) && validSiteKey(provider, key);
+  const selectProvider = (p: string) => {
+    setProvider(p);
+    setKey("");
+  };
+  const active = aiSettings?.routes.find(
+    (r) => r.provider === siteKey?.provider,
+  );
   const wrong = key !== "" && !fits;
   const save = async () => {
     if (!fits || !actions || busy) return;
@@ -105,7 +141,12 @@ export function SiteKeyEditor({
       {siteKey && !editing ? (
         <div className="ob-sitekey-row" data-testid="site-key-present">
           <span>
-            <strong>{txt.apiKey(keyNames[siteKey.provider], false)}</strong>{" "}
+            <strong>
+              {txt.apiKey(
+                active ? routeLabel(active) : keyNames[siteKey.provider],
+                false,
+              )}
+            </strong>{" "}
             <code data-testid="site-key-suffix">
               {keyPrefix(siteKey.provider)}
               {siteKey.suffix}
@@ -146,18 +187,36 @@ export function SiteKeyEditor({
             void save();
           }}
         >
-          <Segmented
-            data-testid="site-key-provider"
-            label={txt.provider}
-            size="row"
-            isDisabled={disabled || busy}
-            options={(Object.keys(keyNames) as KeyProvider[]).map((p) => ({
-              id: p,
-              label: keyNames[p],
-            }))}
-            value={provider}
-            onChange={setProvider}
-          />
+          {routes ? (
+            <label>
+              {txt.provider}{" "}
+              <select
+                data-testid="site-key-provider-route"
+                value={provider}
+                disabled={disabled || busy}
+                onChange={(e) => selectProvider(e.target.value)}
+              >
+                {routes.map((r) => (
+                  <option value={r.provider} key={r.provider}>
+                    {routeLabel(r)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <Segmented
+              data-testid="site-key-provider"
+              label={txt.provider}
+              size="row"
+              isDisabled={disabled || busy}
+              options={["openai", "anthropic", "deepseek"].map((p) => ({
+                id: p,
+                label: keyNames[p],
+              }))}
+              value={provider}
+              onChange={selectProvider}
+            />
+          )}
           <label className="ah-key-embedded-field">
             <strong>{txt.apiKey(keyNames[provider], !!siteKey)}</strong>
             <span className="ah-inline-field">
@@ -166,8 +225,12 @@ export function SiteKeyEditor({
                 type="password"
                 autoComplete="off"
                 value={key}
-                maxLength={203}
-                placeholder={keyPrefix(provider)}
+                maxLength={241}
+                placeholder={
+                  selected
+                    ? `${routeKeyPrefix(selected)}…`
+                    : keyPrefix(provider)
+                }
                 aria-invalid={wrong || undefined}
                 disabled={disabled || busy}
                 onChange={(e) => setKey(e.target.value)}
@@ -291,8 +354,10 @@ export function SiteKeyPage({
   disabled = false,
   holders,
   children,
+  aiSettings,
 }: {
   siteKey?: SiteKey;
+  aiSettings?: ServerAIView;
   actions?: SiteKeyActions;
   disabled?: boolean;
   /** Who keeps a copy if the key is removed, when known. */
@@ -311,6 +376,7 @@ export function SiteKeyPage({
       <SiteKeyEditor
         key={siteKey ? `${siteKey.provider}${siteKey.suffix}` : "new"}
         siteKey={siteKey}
+        aiSettings={aiSettings}
         actions={actions}
         disabled={disabled}
         onCancel={() => {}}

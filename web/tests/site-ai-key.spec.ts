@@ -56,7 +56,7 @@ async function storeKey(page: Page) {
     .and(page.getByTestId("site-key-page-link"))
     .click();
   await expect(page).toHaveURL(/\/settings\/ai-key$/);
-  await segment(page, "site-key-provider", "anthropic").click();
+  await page.getByTestId("site-key-provider-route").selectOption("anthropic");
   await page.getByTestId("site-key-input").fill(key);
   await page.getByRole("button").and(page.getByTestId("site-key-save")).click();
   await expect(page.getByTestId("site-key-suffix")).toContainText("Xa1b");
@@ -182,7 +182,7 @@ test("@site-ai-key a failed seed shows the AI step with every option", async ({
   ).toBeVisible();
   // Every option, none of them the site's suggestion.
   const rows = bob.getByTestId("ai-options").getByRole("listitem");
-  await expect(rows.filter({ visible: true })).toHaveCount(5);
+  await expect(rows.filter({ visible: true })).toHaveCount(10);
   await expect(bob.getByTestId("ai-suggestion")).toHaveCount(0);
   const own = await (await bob.request.get("/api/v1/pi/credentials")).json();
   expect(own).toMatchObject({ anthropic: { present: false } });

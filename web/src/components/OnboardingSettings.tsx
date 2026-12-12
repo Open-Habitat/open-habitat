@@ -1,5 +1,13 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
+import { Link } from "react-router";
 import type { ProviderId } from "../app/integrations";
 import {
   maxSiteInstruction,
@@ -19,13 +27,16 @@ import {
   routeIntegrations,
   type SiteKey,
 } from "../app/onboardingConfig";
+import { preferredRegion, type ServerAIView } from "../app/serverAI";
+import { settingsHref } from "../app/settingsRoute";
 import {
   AIOfferList,
   type AIOption,
-  aiOptionCatalog,
   aiStepLead,
+  registeredOptions,
   suggestionOf,
 } from "./AIOfferList";
+import { accountRegion, routePresentation } from "./aiRoutePresentation";
 import { Callout } from "./Callout";
 import { ControlButton, Segmented } from "./ControlElements";
 import { Icon } from "./Icon";
@@ -49,8 +60,11 @@ import "./OnboardingSettings.css";
 import { liveText, useLanguage, useText } from "../i18n";
 import { agentNoteText } from "../text/agentNote";
 import { onboardingSettingsText } from "../text/onboardingSettings";
+import { serverAIText } from "../text/serverAI";
 
 const txt = liveText(onboardingSettingsText);
+const aiText = liveText(serverAIText);
+const AISettingsContext = createContext<ServerAIView | undefined>(undefined);
 
 // Asetukset › Käyttöönotto, as agreed in proto-admin-server-onboarding: the
 // route as a list ("Lista reittinä", r2) beside the selected step's settings,
@@ -113,19 +127,33 @@ function repositoryHint(d: OnboardingDocument): string {
 }
 
 // The administrator reads each option as what the person will do.
-const adminHow = new Proxy({} as Record<AIOption, string>, {
-  get: (_target, option: string) => txt.how[option],
-});
-const aiOptions = () =>
-  aiOptionCatalog.map((o) => ({ ...o, how: adminHow[o.id] }));
-const optionName = (id: AIOffer) =>
-  aiOptions().find((o) => o.id === id)?.name ?? "";
-function aiHint(offer: AIOffer, siteKey?: SiteKey) {
+const adminHow = () =>
+  ({
+    "openai-codex": txt.how.chatgpt,
+    "claude-bridge": txt.how.claude,
+    openai: txt.how.openai_key,
+    anthropic: txt.how.anthropic_key,
+    deepseek: txt.how.deepseek_key,
+  }) as Record<string, string>;
+const aiOptions = (settings?: ServerAIView) =>
+  registeredOptions(settings, undefined, true).map((o) => ({
+    ...o,
+    how: adminHow()[o.id] ?? o.how,
+  }));
+const optionName = (id: AIOffer, settings?: ServerAIView) =>
+  aiOptions(settings).find((o) => o.id === id)?.name ?? id;
+const siteKeyName = (provider: string, settings?: ServerAIView) => {
+  const route = settings?.routes.find((r) => r.provider === provider);
+  return route
+    ? aiText.summary(routePresentation(route)[0], accountRegion(route))
+    : (keyNames[provider] ?? provider);
+};
+function aiHint(offer: AIOffer, siteKey?: SiteKey, settings?: ServerAIView) {
   return offer === "all"
     ? txt.personChooses
     : offer === "site_key"
-      ? txt.aiSiteKey(siteKey ? keyNames[siteKey.provider] : "")
-      : txt.aiDefault(optionName(offer));
+      ? txt.aiSiteKey(siteKey ? siteKeyName(siteKey.provider, settings) : "")
+      : txt.aiDefault(optionName(offer, settings));
 }
 
 function integrationHint(i: OnboardingIntegration, available?: boolean) {
@@ -161,6 +189,7 @@ function RouteList({
   onStep: (step: OnboardingStep) => void;
   siteKey?: SiteKey;
 }) {
+  const aiSettings = useContext(AISettingsContext);
   let n = 0;
   const row = (
     id: OnboardingStep,
@@ -219,7 +248,7 @@ function RouteList({
           row("add-integration", txt.newStep, false, "ob-add")}
         {row(
           "ai",
-          aiHint(doc.ai_account.offer, siteKey),
+          aiHint(doc.ai_account.offer, siteKey, aiSettings),
           doc.ai_account.offer !== "site_key",
         )}
         {row("instructions", noteHint(doc), true)}
@@ -697,15 +726,27 @@ function AISettings({
   keyActions?: Pick<SiteKeyActions, "remove">;
   keyLink?: SiteKeyLink;
 }) {
+  const settings = useContext(AISettingsContext);
+  const options = aiOptions(settings);
+  const first =
+    (
+      settings &&
+      options.find((o) => o.route?.region === preferredRegion(settings))
+    )?.id ??
+    options[0]?.id ??
+    "all";
   const offer = doc.ai_account.offer;
   // The last default stays in hand while the administrator flips the way.
   const [remembered, setRemembered] = useState<AIOption>(
-    offer === "all" || offer === "site_key" ? "chatgpt" : offer,
+    offer === "all" || offer === "site_key" ? first : offer,
   );
   // Sivuston avain before a key is stored: the way points to the AI-avain
   // tab, where the key is set; nothing changed yet.
   const [keyOpen, setKeyOpen] = useState(false);
   const [leaving, setLeaving] = useState<"all" | "default">();
+  const defaultRoute = options.some((o) => o.id === remembered)
+    ? remembered
+    : first;
   const keyWay = offer === "site_key" || keyOpen;
   const way = keyWay ? "key" : offer === "all" ? "all" : "default";
   const set = (next: AIOffer) =>
@@ -718,10 +759,24 @@ function AISettings({
       return;
     }
     setKeyOpen(next === "key");
-    if (next !== "key") set(next === "all" ? "all" : remembered);
+    if (next !== "key") set(next === "all" ? "all" : defaultRoute);
   };
   return (
     <>
+      {settings && (
+        <p className="ob-muted" data-testid="onboarding-ai-settings-summary">
+          {aiText.summary(
+            aiText.regions[settings.region],
+            aiText.worlds[settings.world],
+          )}{" "}
+          <Link
+            data-testid="onboarding-ai-server-link"
+            to={settingsHref("palvelin", "server-ai")}
+          >
+            {aiText.open}
+          </Link>
+        </p>
+      )}
       <p className="ob-lbl">{txt.way}</p>
       <Segmented
         data-testid="onboarding-ai-way"
@@ -743,7 +798,7 @@ function AISettings({
           data-testid="onboarding-ai-default"
           disabled={disabled}
         >
-          {aiOptions().map((o) => (
+          {options.map((o) => (
             <label key={o.id} className="ob-choice">
               <input
                 type="radio"
@@ -756,6 +811,9 @@ function AISettings({
               />
               <span>
                 <strong className="ob-choice-name">{o.name}</strong>
+                {o.route && (
+                  <span className="ob-muted">{accountRegion(o.route)}</span>
+                )}
                 <span className="ob-muted">{o.how}</span>
               </span>
             </label>
@@ -766,7 +824,7 @@ function AISettings({
         <p className="ob-muted" data-testid="site-key-terms">
           {siteKey
             ? txt.keySet(
-                keyNames[siteKey.provider],
+                siteKeyName(siteKey.provider, settings),
                 <code data-testid="site-key-suffix">…{siteKey.suffix}</code>,
               )
             : txt.keyNotSet}
@@ -777,12 +835,12 @@ function AISettings({
       ) : null}
       <Effect>
         {offer === "site_key"
-          ? txt.noAiStep(siteKey ? keyNames[siteKey.provider] : "")
+          ? txt.noAiStep(siteKey ? siteKeyName(siteKey.provider, settings) : "")
           : keyWay
             ? txt.untilStored
             : offer === "all"
               ? txt.allOptions
-              : txt.onlyOption(optionName(offer))}
+              : txt.onlyOption(optionName(offer, settings))}
       </Effect>
       <p className="ob-muted">{txt.addLater}</p>
       <SiteKeyRemoval
@@ -791,7 +849,7 @@ function AISettings({
         disabled={!keyActions}
         onCancel={() => setLeaving(undefined)}
         onConfirm={() => {
-          const next = leaving === "all" ? "all" : remembered;
+          const next = leaving === "all" ? "all" : defaultRoute;
           setLeaving(undefined);
           setKeyOpen(false);
           void keyActions?.remove(next);
@@ -973,6 +1031,7 @@ export function OnboardingSettings({
   onPreview,
   host,
   siteKey,
+  aiSettings,
   keyActions,
   keyLink,
 }: {
@@ -992,6 +1051,7 @@ export function OnboardingSettings({
   /** The site's host, for the preview's address bar. */
   host: string;
   siteKey?: SiteKey;
+  aiSettings?: ServerAIView;
   keyActions?: Pick<SiteKeyActions, "remove">;
   keyLink?: SiteKeyLink;
 }) {
@@ -1012,52 +1072,54 @@ export function OnboardingSettings({
   );
   const status = <SaveStatus save={save} onReload={onReload} />;
   return (
-    <div className="ob-page" data-testid="onboarding-settings">
-      <div
-        className="ob-head"
-        data-settings-row="onboarding-preview"
-        tabIndex={-1}
-      >
-        <p className="ob-lede">{txt.lede}</p>
-        <ControlButton
-          data-testid="onboarding-preview-open"
-          size="page"
-          variant="secondary"
-          onPress={() => onPreview(true)}
+    <AISettingsContext.Provider value={aiSettings}>
+      <div className="ob-page" data-testid="onboarding-settings">
+        <div
+          className="ob-head"
+          data-settings-row="onboarding-preview"
+          tabIndex={-1}
         >
-          <Icon name="eye" width={16} height={16} />
-          {txt.showPreview}
-        </ControlButton>
-      </div>
-      {preview ? null : status}
-      <div
-        className="ob-layout"
-        data-settings-row="onboarding-route"
-        tabIndex={-1}
-      >
-        <RouteList
+          <p className="ob-lede">{txt.lede}</p>
+          <ControlButton
+            data-testid="onboarding-preview-open"
+            size="page"
+            variant="secondary"
+            onPress={() => onPreview(true)}
+          >
+            <Icon name="eye" width={16} height={16} />
+            {txt.showPreview}
+          </ControlButton>
+        </div>
+        {preview ? null : status}
+        <div
+          className="ob-layout"
+          data-settings-row="onboarding-route"
+          tabIndex={-1}
+        >
+          <RouteList
+            doc={doc}
+            availability={availability}
+            step={step}
+            onStep={onStep}
+            siteKey={siteKey}
+          />
+          <Surface className="s-card ob-cfg-card">
+            {preview ? <p className="ob-muted">{txt.inPanel}</p> : settings}
+          </Surface>
+        </div>
+        <OnboardingPreview
+          open={preview}
+          onClose={() => onPreview(false)}
           doc={doc}
           availability={availability}
-          step={step}
-          onStep={onStep}
-          siteKey={siteKey}
-        />
-        <Surface className="s-card ob-cfg-card">
-          {preview ? <p className="ob-muted">{txt.inPanel}</p> : settings}
-        </Surface>
+          host={host}
+        >
+          {status}
+          {settings}
+          <p className="ob-muted">{txt.previewNote}</p>
+        </OnboardingPreview>
       </div>
-      <OnboardingPreview
-        open={preview}
-        onClose={() => onPreview(false)}
-        doc={doc}
-        availability={availability}
-        host={host}
-      >
-        {status}
-        {settings}
-        <p className="ob-muted">{txt.previewNote}</p>
-      </OnboardingPreview>
-    </div>
+    </AISettingsContext.Provider>
   );
 }
 
@@ -1133,6 +1195,7 @@ function PreviewStepCard({
   onNext: (skipped?: boolean) => void;
 }) {
   const [choice, setChoice] = useState<AIOption>();
+  const aiSettings = useContext(AISettingsContext);
   const compiled = useCompiledNote(doc);
   const { mode, defaults } = doc.repositories;
   if (step.id === "instructions")
@@ -1242,15 +1305,18 @@ function PreviewStepCard({
   }
   if (step.id === "ai") {
     const offer = doc.ai_account.offer;
+    const options = registeredOptions(aiSettings, offer);
+    const suggestion = suggestionOf(offer, options);
     // The person's own option list; each sign-in is a stand-in, since the
     // preview signs nobody in.
     return (
       <div className="ob-pv-card" data-testid="onboarding-preview-card">
         <h1>{txt.signInAi}</h1>
-        <p>{aiStepLead(suggestionOf(offer))}</p>
+        <p>{aiStepLead(suggestion)}</p>
         <AIOfferList
           offer={offer}
-          choice={choice ?? suggestionOf(offer)?.id ?? "chatgpt"}
+          available={options}
+          choice={choice ?? suggestion?.id ?? options[0]?.id ?? ""}
           onChoose={setChoice}
           body={(o) => (
             <ControlButton size="row" variant="secondary" isDisabled>

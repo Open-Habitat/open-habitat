@@ -1983,7 +1983,41 @@ const fi = {
     },
     M17: {
       name: "Palvelin",
-      lead: "Palvelimen nimi, oletuskieli ja käynnissä oleva versio.",
+      lead: "Palvelimen nimi, oletuskieli, tekoälyasetukset ja käynnissä oleva versio.",
+    },
+    M31: {
+      name: "Palvelimen sijainti",
+      lead: "Valitse, onko palvelin Manner-Kiinassa. Sijainti määrää uuden käyttäjän oletusalueen, kun tilillä on aluevaihtoehtoja.",
+    },
+    M32: {
+      name: "Mallien maailma",
+      lead: "Valitse, mitä AI-tilejä uusille käyttäjille tarjotaan. Jo käytössä olevat mallit eivät muutu.",
+      grey: "Manner-Kiinassa voit valita vain kiinalaiset mallit.",
+    },
+    M33: {
+      name: "Tallenna",
+      lead: "Tallentaa sijainnin ja mallien maailman koko palvelimelle.",
+      know: "Jos käyttöönoton ehdotus tai sivuston avain ei kuulu valittuun maailmaan, muuta se ensin.",
+    },
+    M34: {
+      name: "Muuta palvelimen asetuksissa",
+      lead: "Avaa palvelimen asetukset, joissa ylläpitäjä valitsee sijainnin ja mallien maailman.",
+    },
+    M35: {
+      name: "Sivuston avaimen palvelu",
+      lead: "Valitse palvelu ja alue, jolta sivuston yhteinen avain on hankittu.",
+    },
+    M36: {
+      name: "Tilin alue",
+      lead: "Valitse alue, jolta hankit tilauksesi tai avaimesi. Palvelimen sijainti antaa oletusarvon.",
+    },
+    M37: {
+      name: "Lue uudelleen",
+      lead: "Hakee tekoälyasetukset uudelleen. Mitään ei tallenneta.",
+    },
+    M38: {
+      name: "Avaa palvelun sivu",
+      lead: "Avaa palveluntarjoajan sivun valitsemallasi alueella uuteen välilehteen.",
     },
     M18: {
       name: "Palvelinintegraatiot",
@@ -4476,7 +4510,41 @@ export const explainModeText = catalog(
       },
       M17: {
         name: "Server",
-        lead: "The server's name, default language and running version.",
+        lead: "The server's name, default language, AI settings and running version.",
+      },
+      M31: {
+        name: "Server location",
+        lead: "Choose whether the server is in mainland China. This sets the default account region for new users when a service offers a choice.",
+      },
+      M32: {
+        name: "Model world",
+        lead: "Choose which AI accounts new users are offered. Models already in use stay as they are.",
+        grey: "In mainland China you can choose only Chinese models.",
+      },
+      M33: {
+        name: "Save",
+        lead: "Saves the location and model world for the whole server.",
+        know: "If the current suggestion or site key is outside the chosen model world, change it first.",
+      },
+      M34: {
+        name: "Change in Server settings",
+        lead: "Opens the server settings where the administrator chooses the location and model world.",
+      },
+      M35: {
+        name: "Site key provider",
+        lead: "Choose the service and region you got the shared site key from.",
+      },
+      M36: {
+        name: "Account region",
+        lead: "Choose the region your subscription or key comes from. The server location sets the default.",
+      },
+      M37: {
+        name: "Read again",
+        lead: "Reads the AI settings again without saving anything.",
+      },
+      M38: {
+        name: "Open the provider's site",
+        lead: "Opens the provider's site for the selected region in a new tab.",
       },
       M18: {
         name: "Server integrations",

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/server-ai-settings.schema.json",
+  "title": "Server location and model world",
+  "description": "GET /api/v1/server/ai-settings is read-only for any signed-in person. PUT needs a current administrator session and CSRF proof, and returns the saved settings and public route registry. World filters onboarding, not existing credentials or model use. A PUT that conflicts with the configured onboarding suggestion or shared key is refused with onboarding_world_conflict.",
+  "oneOf": [{"$ref": "#/$defs/settings"}, {"$ref": "#/$defs/view"}],
+  "$defs": {
+    "region": {"enum": ["global", "mainland_china"]},
+    "world": {"enum": ["cn", "west", "both"]},
+    "compatible": {
+      "if": {"properties": {"region": {"const": "mainland_china"}}},
+      "then": {"properties": {"world": {"const": "cn"}}}
+    },
+    "settings": {
+      "type": "object", "additionalProperties": false,
+      "required": ["region", "world"],
+      "properties": {"region": {"$ref": "#/$defs/region"}, "world": {"$ref": "#/$defs/world"}},
+      "allOf": [{"$ref": "#/$defs/compatible"}]
+    },
+    "view": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "region", "world", "routes"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "region": {"$ref": "#/$defs/region"},
+        "world": {"$ref": "#/$defs/world"},
+        "routes": {"$ref": "pi-models.schema.json#/properties/routes"}
+      },
+      "allOf": [{"$ref": "#/$defs/compatible"}]
+    }
+  }
+}

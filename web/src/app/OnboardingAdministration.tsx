@@ -41,6 +41,7 @@ import {
   sameDocument,
   saveServerOnboarding,
 } from "./onboardingConfig";
+import type { ServerAIView } from "./serverAI";
 import { settingsHref } from "./settingsRoute";
 
 const txt = liveText(onboardingSettingsText);
@@ -252,6 +253,7 @@ export function OnboardingAdministration({
   const navigate = useNavigate();
   const [doc, setDoc] = useState<OnboardingDocument>();
   const [siteKey, setSiteKeyView] = useState<SiteKey>();
+  const [aiSettings, setAISettings] = useState<ServerAIView>();
   // A key write replaces the page's state with the host's when it answers,
   // so nothing else is edited meanwhile.
   const [keyBusy, setKeyBusy] = useState(false);
@@ -276,6 +278,7 @@ export function OnboardingAdministration({
     stopped.current = false;
     setDoc(latest.current);
     setSiteKeyView(config.site_key);
+    if (config.ai_settings) setAISettings(config.ai_settings);
   }, []);
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -467,6 +470,7 @@ export function OnboardingAdministration({
         onPreview={setPreview}
         host={window.location.host}
         siteKey={siteKey}
+        aiSettings={aiSettings}
         // Offered only between document writes: a key write must not start
         // while one is on its way.
         keyActions={csrf && save.kind !== "saving" ? keyActions : undefined}

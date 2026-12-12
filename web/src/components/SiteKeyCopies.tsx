@@ -45,9 +45,11 @@ export const list = (xs: string[]) =>
     ? xs.join("")
     : `${xs.slice(0, -1).join(", ")}${txt.and}${xs[xs.length - 1]}`;
 
-/** People whose recorded copy is of an earlier key. */
-export const earlierHolders = (c: SiteKeyCopies) =>
-  c.people.filter((p) => p.copy && !p.copy.current);
+/** Only an earlier copy of this route is a target for its rotation. */
+export const earlierHolders = (c: SiteKeyCopies, siteKey: SiteKey) =>
+  c.people.filter(
+    (p) => p.copy?.provider === siteKey.provider && !p.copy.current,
+  );
 
 function checkText(c: CopyCheck, key: SiteKey) {
   const name = keyNames[key.provider];

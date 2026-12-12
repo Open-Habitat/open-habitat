@@ -215,7 +215,7 @@ it("opens the site's suggestion with its own sign-in once the offer is read", as
   // No option is offered before the site says which.
   expect(screen.queryByTestId("ai-options")).toBeNull();
   await act(async () => {
-    view.rerender(<PiOnboarding offer="openai_key" {...props} />);
+    view.rerender(<PiOnboarding offer="openai" {...props} />);
   });
   const open = (id: string) =>
     screen.getByTestId(`ai-option-${id}-choose`).getAttribute("aria-expanded");

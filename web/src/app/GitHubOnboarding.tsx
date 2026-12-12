@@ -207,6 +207,18 @@ export function GitHubOnboarding({
   const locked = useRef(false);
   const identityDone = useRef(false);
   const current = useCallback((n: number) => generation.current === n, []);
+  const loadSite = useCallback(
+    async (n: number) => {
+      setSite(undefined);
+      try {
+        const plan = await readSiteOnboarding();
+        if (current(n)) setSite(plan);
+      } catch {
+        if (current(n)) setSite(null);
+      }
+    },
+    [current],
+  );
   const reset = useCallback(() => {
     ++generation.current;
     reads.current?.abort();
@@ -333,14 +345,7 @@ export function GitHubOnboarding({
         bound.current = csrf;
         key.current = digest;
         setPassed(passedIn(digest));
-        if (!skipChooser)
-          void readSiteOnboarding()
-            .then((plan) => {
-              if (current(n)) setSite(plan);
-            })
-            .catch(() => {
-              if (current(n)) setSite(null);
-            });
+        if (!skipChooser) void loadSite(n);
         if (!skipChooser)
           void readIntegrations()
             .then((list) => {
@@ -390,6 +395,7 @@ export function GitHubOnboarding({
     };
   }, [
     load,
+    loadSite,
     onLogin,
     onSessionChanged,
     reset,
@@ -743,14 +749,16 @@ export function GitHubOnboarding({
           />
         }
         forceSignIn={forceSignIn}
-        // The site's offer; a sign-in from Settings and an unreadable site
-        // read offer every option.
-        offer={
-          skipChooser
-            ? "all"
-            : site === undefined
-              ? null
-              : (site?.ai_account.offer ?? "all")
+        aiSettings={skipChooser ? undefined : site?.ai_settings}
+        // Without the server's onboarding settings there is no safe default
+        // for its offer. A sign-in opened from Settings is not onboarding.
+        offer={skipChooser ? "all" : (site?.ai_account.offer ?? null)}
+        onRetryOffer={
+          !skipChooser && site === null
+            ? () => {
+                void loadSite(generation.current);
+              }
+            : undefined
         }
         onUsable={finish}
         onLogin={onLogin}

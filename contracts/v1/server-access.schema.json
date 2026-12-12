@@ -61,7 +61,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["provider", "suffix", "at", "current"],
       "properties": {
-        "provider": {"enum": ["openai", "anthropic", "deepseek"]},
+        "provider": {"enum": ["openai", "anthropic", "deepseek", "google", "xai", "moonshotai", "moonshotai-cn"]},
         "suffix": {"description": "The given key's last four characters.", "type": "string", "pattern": "^[A-Za-z0-9_-]{4}$"},
         "at": {"description": "When it was given.", "type": "string", "format": "date-time"},
         "current": {"description": "The copy is of the key the site stores now.", "type": "boolean"}

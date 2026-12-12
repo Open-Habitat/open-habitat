@@ -157,16 +157,16 @@ it("chooses between the person choosing and one default AI option", () => {
   render(<Harness first="ai" />);
   expect(screen.queryByTestId("onboarding-ai-default")).toBeNull();
   fireEvent.click(segment("onboarding-ai-way", "default"));
-  expect(doc().ai_account.offer).toBe("chatgpt");
+  expect(doc().ai_account.offer).toBe("openai-codex");
   fireEvent.click(screen.getByLabelText(/DeepSeek API-avain/));
-  expect(doc().ai_account.offer).toBe("deepseek_key");
+  expect(doc().ai_account.offer).toBe("deepseek");
   expect(screen.getByTestId("onboarding-route-ai-hint").textContent).toBe(
     "Oletus: DeepSeek API-avain",
   );
   fireEvent.click(segment("onboarding-ai-way", "all"));
   fireEvent.click(segment("onboarding-ai-way", "default"));
   // The last default comes back when the way is flipped back.
-  expect(doc().ai_account.offer).toBe("deepseek_key");
+  expect(doc().ai_account.offer).toBe("deepseek");
 });
 
 // The host as the page sees it: removal resolves once it answers, and only
@@ -255,7 +255,7 @@ it("previews the person's route with the settings docked beside it", () => {
           { provider: "google", required: true },
           { provider: "dropbox", required: false },
         ],
-        ai_account: { offer: "claude" },
+        ai_account: { offer: "claude-bridge" },
       }}
     />,
   );

@@ -97,7 +97,7 @@ func TestAdminAIKeyCommands(t *testing.T) {
 		t.Fatalf("set: %d %v %s", code, out, stderr)
 	}
 	stored, _ := os.ReadFile(keyFile)
-	if !strings.Contains(string(stored), `"key":"`+key+`"`) {
+	if !strings.Contains(string(stored), `"key_anthropic":"`+key+`"`) {
 		t.Fatal("the stored key is not the file's, without its newline")
 	}
 	code, out, stderr = call(t, "--json", "admin", "ai-key", "show")
@@ -111,14 +111,14 @@ func TestAdminAIKeyCommands(t *testing.T) {
 		t.Fatalf("offer moved with a stored key: %d %s", code, stderr)
 	}
 
-	if code, out, _ = call(t, "--json", "admin", "ai-key", "delete", "--offer", "chatgpt", "--dry-run"); code != 0 {
+	if code, out, _ = call(t, "--json", "admin", "ai-key", "delete", "--offer", "openai-codex", "--dry-run"); code != 0 {
 		t.Fatal("dry delete", code)
 	}
 	if _, e := os.Stat(keyFile); e != nil {
 		t.Fatal("dry delete removed the key")
 	}
-	code, out, stderr = call(t, "--json", "admin", "ai-key", "delete", "--offer", "chatgpt")
-	if code != 0 || out["data"].(map[string]any)["offer"] != "chatgpt" || out["data"].(map[string]any)["stored"] != false {
+	code, out, stderr = call(t, "--json", "admin", "ai-key", "delete", "--offer", "openai-codex")
+	if code != 0 || out["data"].(map[string]any)["offer"] != "openai-codex" || out["data"].(map[string]any)["stored"] != false {
 		t.Fatalf("delete: %d %v %s", code, out, stderr)
 	}
 	if _, e := os.Stat(keyFile); !os.IsNotExist(e) {

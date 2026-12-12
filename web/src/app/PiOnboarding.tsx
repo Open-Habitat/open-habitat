@@ -10,8 +10,13 @@ import {
   AIOfferList,
   type AIOption,
   aiStepLead,
+  registeredOptions,
   suggestionOf,
 } from "../components/AIOfferList";
+import {
+  accountRegion,
+  routeProviderLink,
+} from "../components/aiRoutePresentation";
 import { OnboardingFrame } from "../components/OnboardingFrame";
 import {
   PiDeviceSignIn,
@@ -22,9 +27,11 @@ import { ClaudeSignIn } from "./ClaudeSignIn";
 import type { AIOffer } from "./onboardingConfig";
 import { type KeyProvider, PiCredentials } from "./PiCredentials";
 import { type Attempt, piAttempt, piStatus, sessionCSRF } from "./pi";
+import type { ServerAIView } from "./serverAI";
 import "./PiOnboarding.css";
 import { useText } from "../i18n";
 import { piOnboardingText } from "../text/piOnboarding";
+import { serverAIText } from "../text/serverAI";
 
 function viewOf(attempt: Attempt): PiDeviceSignInView {
   if (
@@ -44,13 +51,15 @@ function viewOf(attempt: Attempt): PiDeviceSignInView {
 }
 
 const keyProvider: Partial<Record<AIOption, KeyProvider>> = {
-  openai_key: "openai",
-  anthropic_key: "anthropic",
-  deepseek_key: "deepseek",
+  openai: "openai",
+  anthropic: "anthropic",
+  deepseek: "deepseek",
 };
 
 export function PiOnboarding({
   offer = "all",
+  aiSettings,
+  onRetryOffer,
   onUsable,
   onLogin,
   onLogout,
@@ -62,6 +71,8 @@ export function PiOnboarding({
 }: {
   /** What the site offers (ADR 0030); null while it is still being read. */
   offer?: AIOffer | null;
+  aiSettings?: ServerAIView;
+  onRetryOffer?: () => void;
   /** `claude` when the Claude row signed in; otherwise the ChatGPT sign-in
    * or a status read made Pi usable. */
   onUsable: (signedIn?: "claude") => void;
@@ -77,11 +88,18 @@ export function PiOnboarding({
 }) {
   const t = useText(piOnboardingText);
   const [exitOpen, setExitOpen] = useState(false);
-  const suggested = offer ? suggestionOf(offer) : undefined;
+  const aiText = useText(serverAIText);
+  const options = registeredOptions(aiSettings, offer ?? undefined);
+  const suggested = offer ? suggestionOf(offer, options) : undefined;
   // The open row starts at the site's suggestion. A suggestion read after the
   // step appeared still opens, unless the person already chose a row.
   const [chosen, setChosen] = useState<AIOption>();
-  const choice = chosen ?? suggested?.id ?? "chatgpt";
+  const choice =
+    options.find((o) => o.id === chosen)?.id ??
+    suggested?.id ??
+    options[0]?.id ??
+    "";
+  const [regions, setRegions] = useState<Record<string, string>>({});
   const [view, setView] = useState<PiDeviceSignInView>({ phase: "waiting" });
   // Parent renders must not restart polling or re-bind the session.
   const latest = useRef({ onUsable, onLogin, forceSignIn });
@@ -364,10 +382,24 @@ export function PiOnboarding({
             <p>{aiStepLead(suggested)}</p>
           </header>
           {offer === null ? (
-            <p role="status">{t.fetching}</p>
+            onRetryOffer ? (
+              <div role="alert">
+                <p>{aiText.unavailable}</p>
+                <Button
+                  data-testid="onboarding-retry-ai-offer"
+                  size="row"
+                  label={aiText.retry}
+                  variant="quiet"
+                  onPress={onRetryOffer}
+                />
+              </div>
+            ) : (
+              <p role="status">{t.fetching}</p>
+            )
           ) : (
             <AIOfferList
               offer={offer}
+              available={options}
               choice={choice}
               onChoose={setChosen}
               subscriptionsOnly={forceSignIn}
@@ -377,6 +409,56 @@ export function PiOnboarding({
               // away with it.
               keep={(o) => !o.key}
               body={(o) => {
+                if (o.key && o.route) {
+                  const route =
+                    o.regions?.find((r) => r.provider === regions[o.id]) ??
+                    o.route;
+                  const hasRegions = (o.regions?.length ?? 0) > 1;
+                  const link = routeProviderLink[route.provider];
+                  return (
+                    <>
+                      {hasRegions && (
+                        <label>
+                          {aiText.accountRegion}{" "}
+                          <select
+                            data-testid="onboarding-account-region"
+                            value={route.provider}
+                            onChange={(e) =>
+                              setRegions({ ...regions, [o.id]: e.target.value })
+                            }
+                          >
+                            {o.regions?.map((r) => (
+                              <option key={r.provider} value={r.provider}>
+                                {accountRegion(r)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      {link && (
+                        <p className="ah-sign-in-hint">
+                          <a
+                            data-testid="onboarding-ai-provider-site"
+                            href={link}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {aiText.providerLink}
+                          </a>
+                        </p>
+                      )}
+                      <PiCredentials
+                        key={route.provider}
+                        embedded
+                        route={route}
+                        csrf={bound.current}
+                        onSaved={() => {
+                          void check();
+                        }}
+                      />
+                    </>
+                  );
+                }
                 const provider = keyProvider[o.id];
                 if (provider)
                   return (
@@ -389,7 +471,7 @@ export function PiOnboarding({
                       }}
                     />
                   );
-                if (o.id === "claude")
+                if (o.id === "claude-bridge")
                   return (
                     <ClaudeSignIn
                       csrf={bound.current}
@@ -434,6 +516,9 @@ export function PiOnboarding({
                 );
               }}
             />
+          )}
+          {offer && aiSettings && aiSettings.world !== "cn" && (
+            <p className="ah-sign-in-hint">{aiText.subscriptionNote}</p>
           )}
         </section>
       </OnboardingFrame>

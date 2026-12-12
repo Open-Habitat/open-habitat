@@ -31,6 +31,7 @@ import (
 	"github.com/open-habitat/open-habitat/internal/gateway"
 	"github.com/open-habitat/open-habitat/internal/subject"
 	"github.com/open-habitat/open-habitat/internal/udssecure"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 	"golang.org/x/sys/unix"
 )
 
@@ -84,14 +85,12 @@ type Seed struct {
 	Key      string `json:"key"`
 }
 
-var seedKey = regexp.MustCompile(`^sk-[A-Za-z0-9_-]{20,200}$`)
-
 // seedToken is a proxy token (ADR 0044), which the site key's seed is while the
 // installation keeps keys behind its iron-proxy.
 var seedToken = regexp.MustCompile(`^ohp_[A-Za-z0-9_-]{16,64}$`)
 
 func validSeed(s Seed) bool {
-	return (s.Provider == "openai" || s.Provider == "anthropic" || s.Provider == "deepseek") && (seedKey.MatchString(s.Key) || seedToken.MatchString(s.Key))
+	return providerregistry.SiteKeyRoute(s.Provider) && (providerregistry.ValidSiteKey(s.Provider, s.Key) || seedToken.MatchString(s.Key))
 }
 
 // SeedOutcomes are the daemon's answers to a seed.

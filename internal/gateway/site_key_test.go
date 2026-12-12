@@ -103,11 +103,11 @@ func TestSiteKeySetReadDelete(t *testing.T) {
 	}
 
 	// A document write keeps site_key and cannot change it.
-	doc := `{"repositories":{"mode":"preselected","defaults":[]},"integrations":[],"ai_account":{"offer":"claude"},"instructions":{"text":"","hidden":[]}}`
+	doc := `{"repositories":{"mode":"preselected","defaults":[]},"integrations":[],"ai_account":{"offer":"claude-bridge"},"instructions":{"text":"","hidden":[]}}`
 	if w := onboardingPut(h, cookie, csrf, withExpected(doc, 1)); w.Code != 400 || errorCode(t, w) != "site_key_stored" {
 		t.Fatal("offer moved off site_key while the key is stored", w.Code, w.Body.String())
 	}
-	keep := strings.Replace(doc, `"claude"`, `"site_key"`, 1)
+	keep := strings.Replace(doc, `"claude-bridge"`, `"site_key"`, 1)
 	if w := onboardingPut(h, cookie, csrf, withExpected(keep, 1)); w.Code != 200 {
 		t.Fatal("a write that keeps site_key", w.Code, w.Body.String())
 	}
@@ -127,9 +127,9 @@ func TestSiteKeySetReadDelete(t *testing.T) {
 	if w := siteKeyPost(h, cookie, csrf, "delete", `{}`); w.Code != 400 {
 		t.Fatal("delete without a replacement offer", w.Code)
 	}
-	w = siteKeyPost(h, cookie, csrf, "delete", `{"offer":"claude"}`)
+	w = siteKeyPost(h, cookie, csrf, "delete", `{"offer":"claude-bridge"}`)
 	got = onboardingReply{}
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.AIAccount.Offer != "claude" || got.SiteKey != nil || got.Version != 3 {
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.AIAccount.Offer != "claude-bridge" || got.SiteKey != nil || got.Version != 3 {
 		t.Fatal("delete", w.Code, w.Body.String())
 	}
 	if _, e := os.Stat(keyFile); !os.IsNotExist(e) || a.siteKeySeed() != nil {
@@ -218,7 +218,7 @@ func TestSiteKeyLoadIsClosedAndFinishesInterruptedChanges(t *testing.T) {
 	}
 	// Its key gone by hand, the offer can still be left the usual way.
 	a.siteKeyFile = keyFile
-	if c, _, e := a.deleteSiteKey("", "claude", false); e != nil || c.AIAccount.Offer != "claude" {
+	if c, _, e := a.deleteSiteKey("", "claude-bridge", false); e != nil || c.AIAccount.Offer != "claude-bridge" {
 		t.Fatal("offer without its key could not be left", e)
 	}
 	write(admin, state("site_key"), 0600)

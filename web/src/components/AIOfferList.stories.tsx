@@ -10,7 +10,7 @@ import { Button } from "./Primitives";
 // holds a stand-in button instead of a real sign-in; no host is involved.
 function Offer({ offer }: { offer: AIOffer }) {
   const [choice, setChoice] = useState<AIOption>(
-    suggestionOf(offer)?.id ?? "chatgpt",
+    suggestionOf(offer)?.id ?? "openai-codex",
   );
   return (
     <div style={{ maxWidth: 560 }}>
@@ -61,21 +61,21 @@ const reveal: Story["play"] = async ({ canvasElement }) => {
 };
 
 export const All: Story = { args: { offer: "all" } };
-export const ChatGPT: Story = { args: { offer: "chatgpt" } };
-export const Claude: Story = { args: { offer: "claude" } };
-export const OpenAIKey: Story = { args: { offer: "openai_key" } };
-export const AnthropicKey: Story = { args: { offer: "anthropic_key" } };
-export const DeepSeekKey: Story = { args: { offer: "deepseek_key" } };
+export const ChatGPT: Story = { args: { offer: "openai-codex" } };
+export const Claude: Story = { args: { offer: "claude-bridge" } };
+export const OpenAIKey: Story = { args: { offer: "openai" } };
+export const AnthropicKey: Story = { args: { offer: "anthropic" } };
+export const DeepSeekKey: Story = { args: { offer: "deepseek" } };
 export const ChatGPTOthersRevealed: Story = {
-  args: { offer: "chatgpt" },
+  args: { offer: "openai-codex" },
   play: reveal,
 };
 export const DeepSeekKeyOthersRevealed: Story = {
-  args: { offer: "deepseek_key" },
+  args: { offer: "deepseek" },
   play: reveal,
 };
 export const ClaudeOthersRevealedNarrow: Story = {
-  args: { offer: "claude" },
+  args: { offer: "claude-bridge" },
   play: reveal,
   parameters: { viewport: { defaultViewport: "mobile1" } },
 };

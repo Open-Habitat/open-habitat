@@ -19,7 +19,7 @@ function Harness({
   subscriptionsOnly?: boolean;
 }) {
   const [choice, setChoice] = useState<AIOption>(
-    suggestionOf(offer)?.id ?? "chatgpt",
+    suggestionOf(offer)?.id ?? "openai-codex",
   );
   return (
     <AIOfferList
@@ -38,16 +38,23 @@ const shown = () =>
   screen
     .getAllByRole("listitem")
     .filter((li) => !li.closest("[hidden]"))
-    .map((li) => li.dataset.testid?.replace("ai-option-", ""));
+    .map((li) => li.dataset.route);
+const row = (id: string) => {
+  const match = screen
+    .getAllByRole("listitem", { hidden: true })
+    .find((li) => li.dataset.route === id);
+  if (!match) throw Error(`Missing route ${id}`);
+  return within(match);
+};
 const expanded = (id: string) =>
-  screen.getByTestId(`ai-option-${id}-choose`).getAttribute("aria-expanded");
+  row(id).getByRole("button", { hidden: true }).getAttribute("aria-expanded");
 
 it("offers every option side by side when the person chooses", () => {
   render(<Harness offer="all" />);
   expect(shown()).toEqual(all);
   expect(screen.queryByTestId("ai-others-toggle")).toBeNull();
   expect(screen.queryByTestId("ai-suggestion")).toBeNull();
-  expect(expanded("chatgpt")).toBe("true");
+  expect(expanded("openai-codex")).toBe("true");
 });
 
 it("treats a site key as no suggestion", () => {
@@ -62,11 +69,7 @@ for (const offer of all)
     render(<Harness offer={offer} />);
     expect(shown()).toEqual([offer]);
     expect(expanded(offer)).toBe("true");
-    expect(
-      within(screen.getByTestId(`ai-option-${offer}`)).getByTestId(
-        "ai-suggestion",
-      ),
-    ).toBeTruthy();
+    expect(row(offer).getByTestId("ai-suggestion")).toBeTruthy();
     const toggle = screen.getByTestId("ai-others-toggle");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggle);
@@ -77,26 +80,26 @@ for (const offer of all)
   });
 
 it("switches to another service and folds back to the suggestion", () => {
-  render(<Harness offer="anthropic_key" />);
+  render(<Harness offer="anthropic" />);
   fireEvent.click(screen.getByTestId("ai-others-toggle"));
   fireEvent.click(screen.getByTestId("ai-option-claude-choose"));
-  expect(expanded("claude")).toBe("true");
-  expect(expanded("anthropic_key")).toBe("false");
+  expect(expanded("claude-bridge")).toBe("true");
+  expect(expanded("anthropic")).toBe("false");
   // A key field exists only while its row is open.
-  expect(screen.queryByTestId("body-anthropic_key")).toBeNull();
+  expect(screen.queryByTestId("body-anthropic")).toBeNull();
   // Folding the others away does not leave the chosen row out of sight.
   fireEvent.click(screen.getByTestId("ai-others-toggle"));
-  expect(shown()).toEqual(["anthropic_key"]);
-  expect(expanded("anthropic_key")).toBe("true");
+  expect(shown()).toEqual(["anthropic"]);
+  expect(expanded("anthropic")).toBe("true");
   // A subscription sign-in stays mounted while its row is folded away, so an
   // attempt in progress survives.
-  expect(screen.getByTestId("body-claude")).toBeTruthy();
+  expect(screen.getByTestId("body-claude-bridge")).toBeTruthy();
 });
 
 it("leaves the keys out of a subscription sign-in", () => {
   render(<Harness offer="all" subscriptionsOnly />);
-  expect(shown()).toEqual(["chatgpt", "claude"]);
+  expect(shown()).toEqual(["openai-codex", "claude-bridge"]);
   // A key suggestion it cannot carry becomes the plain list.
-  render(<Harness offer="deepseek_key" subscriptionsOnly />);
+  render(<Harness offer="deepseek" subscriptionsOnly />);
   expect(screen.queryByTestId("ai-others-toggle")).toBeNull();
 });

@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"slices"
 	"time"
+
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 // The site key's copies (ADR 0030): the gateway's own record of which site
@@ -48,8 +50,14 @@ type ledgerKey struct {
 }
 type ledgerCopy struct {
 	Fingerprint string `json:"fingerprint"`
+	Provider    string `json:"provider"`
 	At          string `json:"at"`
 }
+
+type ledgerRef struct{ provider, fingerprint string }
+
+func (k ledgerKey) ref() ledgerRef  { return ledgerRef{k.Provider, k.Fingerprint} }
+func (c ledgerCopy) ref() ledgerRef { return ledgerRef{c.Provider, c.Fingerprint} }
 
 var ledgerHex = regexp.MustCompile(`^[0-9a-f]{64}$`)
 var ledgerSuffix = regexp.MustCompile(`^[A-Za-z0-9_-]{4}$`)
@@ -70,15 +78,15 @@ func validLedger(l siteKeyLedger) bool {
 	if l.Version != 1 || !ledgerHex.MatchString(l.Salt) || l.Keys == nil || len(l.Keys) > maxLedgerKeys || l.Copies == nil || len(l.Copies) > maxLedgerCopies {
 		return false
 	}
-	known := map[string]bool{}
+	known := map[ledgerRef]bool{}
 	for _, k := range l.Keys {
-		if !ledgerHex.MatchString(k.Fingerprint) || known[k.Fingerprint] || !slices.Contains(siteKeyProviders, k.Provider) || !ledgerSuffix.MatchString(k.Suffix) || !validRFC3339(k.SetAt) {
+		if !ledgerHex.MatchString(k.Fingerprint) || known[k.ref()] || !providerregistry.SiteKeyRoute(k.Provider) || !ledgerSuffix.MatchString(k.Suffix) || !validRFC3339(k.SetAt) {
 			return false
 		}
-		known[k.Fingerprint] = true
+		known[k.ref()] = true
 	}
 	for subject, c := range l.Copies {
-		if !canonicalSubject(subject) || !known[c.Fingerprint] || !validRFC3339(c.At) {
+		if !canonicalSubject(subject) || !known[c.ref()] || !validRFC3339(c.At) {
 			return false
 		}
 	}
@@ -116,7 +124,26 @@ func (a *Auth) loadSiteKeyLedger() error {
 	var l siteKeyLedger
 	dec := json.NewDecoder(io.LimitReader(f, maxLedgerFile+1))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&l) != nil || dec.Decode(new(any)) != io.EOF || !validLedger(l) {
+	if dec.Decode(&l) != nil || dec.Decode(new(any)) != io.EOF {
+		return ErrAdministrationState
+	}
+	// Older records could only record a fingerprint once. Its key entry
+	// supplies the route for copies made before the route was recorded here.
+	for id, copy := range l.Copies {
+		if copy.Provider != "" {
+			continue
+		}
+		for _, key := range l.Keys {
+			if copy.Fingerprint == key.Fingerprint {
+				if copy.Provider != "" {
+					return ErrAdministrationState
+				}
+				copy.Provider = key.Provider
+			}
+		}
+		l.Copies[id] = copy
+	}
+	if !validLedger(l) {
 		return ErrAdministrationState
 	}
 	a.ledger = l
@@ -152,15 +179,15 @@ func withKnownKey(l siteKeyLedger, k siteKeyRecord) siteKeyLedger {
 	fp := siteKeyFingerprint(l.Salt, k.Key)
 	next := cloneLedger(l)
 	for _, known := range next.Keys {
-		if known.Fingerprint == fp {
+		if known.ref() == (ledgerRef{k.Provider, fp}) {
 			return next
 		}
 	}
 	next.Keys = append(next.Keys, ledgerKey{Fingerprint: fp, Provider: k.Provider, Suffix: k.Key[len(k.Key)-4:], SetAt: k.SetAt})
 	for len(next.Keys) > maxLedgerKeys {
-		dropped := next.Keys[0].Fingerprint
+		dropped := next.Keys[0].ref()
 		next.Keys = next.Keys[1:]
-		maps.DeleteFunc(next.Copies, func(_ string, c ledgerCopy) bool { return c.Fingerprint == dropped })
+		maps.DeleteFunc(next.Copies, func(_ string, c ledgerCopy) bool { return c.ref() == dropped })
 	}
 	return next
 }
@@ -241,10 +268,10 @@ func (a *Auth) recordKeyLocked(k siteKeyRecord) error {
 }
 
 // recordCopyLocked notes that subject now holds a copy of k, or, with given
-// false, that their own credential means they hold none the site gave.
-// Call under mu.
+// false, that their own credential means they hold no site copy of this
+// route. A refusal says nothing about a copy of a different route. Call under mu.
 func (a *Auth) recordCopyLocked(subject string, k siteKeyRecord, given bool) error {
-	if _, had := a.ledger.Copies[subject]; !given && !had {
+	if previous, had := a.ledger.Copies[subject]; !given && (!had || previous.Provider != k.Provider) {
 		return nil
 	}
 	next, e := a.ledgerBaseLocked()
@@ -253,7 +280,7 @@ func (a *Auth) recordCopyLocked(subject string, k siteKeyRecord, given bool) err
 	}
 	next = withKnownKey(next, k)
 	if given {
-		next.Copies[subject] = ledgerCopy{Fingerprint: siteKeyFingerprint(next.Salt, k.Key), At: a.now().UTC().Format(time.RFC3339)}
+		next.Copies[subject] = ledgerCopy{Fingerprint: siteKeyFingerprint(next.Salt, k.Key), Provider: k.Provider, At: a.now().UTC().Format(time.RFC3339)}
 	} else {
 		delete(next.Copies, subject)
 	}
@@ -297,8 +324,8 @@ func (a *Auth) copyViewLocked(subject string) *copyView {
 		return nil
 	}
 	for _, k := range a.ledger.Keys {
-		if k.Fingerprint == c.Fingerprint {
-			current := a.siteKey != nil && siteKeyFingerprint(a.ledger.Salt, a.siteKey.Key) == c.Fingerprint
+		if k.ref() == c.ref() {
+			current := a.siteKey != nil && a.siteKey.Provider == c.Provider && siteKeyFingerprint(a.ledger.Salt, a.siteKey.Key) == c.Fingerprint
 			return &copyView{Provider: k.Provider, Suffix: k.Suffix, At: c.At, Current: current}
 		}
 	}
@@ -320,7 +347,7 @@ func (a *Auth) staleHoldersLocked() []string {
 	m := a.siteKeyMaterialLocked(*a.siteKey)
 	var out []string
 	for subject, c := range a.ledger.Copies {
-		if slices.Contains(m.Earlier, c.Fingerprint) {
+		if c.Provider == a.siteKey.Provider && slices.Contains(m.Earlier, c.Fingerprint) {
 			out = append(out, subject)
 		}
 	}

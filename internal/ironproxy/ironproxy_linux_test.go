@@ -294,6 +294,30 @@ func TestRenderModelRoutesAreScopedPerProvider(t *testing.T) {
 	}
 }
 
+func TestRegionalSiteSourceCannotReadNewRouteThroughOldField(t *testing.T) {
+	dir, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) }))
+	_, err := store.Token(context.Background(), subjAlice)
+	must(t, err)
+	const key = "sk-site-0123456789012345678"
+	write := func(provider string) {
+		t.Helper()
+		b, _ := json.Marshal(map[string]any{"version": 2, "provider": provider, "key_" + provider: key, "set_at": "2026-12-11T00:00:00Z"})
+		must(t, writeFile(dir.SiteAIPath(), b))
+	}
+	write("moonshotai-cn")
+	old, err := dir.Render()
+	must(t, err)
+	if !strings.Contains(string(old), "json_key: key_moonshotai-cn}") || !strings.Contains(string(old), `host: "api.moonshot.cn"`) {
+		t.Fatal("wrong endpoint or field for China key")
+	}
+	write("moonshotai")
+	next, err := dir.Render()
+	must(t, err)
+	if strings.Contains(string(next), "key_moonshotai-cn") || !strings.Contains(string(next), "json_key: key_moonshotai}") || !strings.Contains(string(next), `host: "api.moonshot.ai"`) || strings.Contains(string(next), key) {
+		t.Fatal("wrong endpoint or field for global key")
+	}
+}
+
 func TestRegistryDoesNotAliasDifferentKeys(t *testing.T) {
 	seen := map[string]string{}
 	for _, svc := range Services {

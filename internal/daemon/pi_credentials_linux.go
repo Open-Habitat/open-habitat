@@ -150,11 +150,14 @@ type SiteKeyInput struct {
 
 var siteFingerprint = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-func (in SiteKeyInput) valid(seed bool) bool {
+func (in SiteKeyInput) valid(provider string, seed bool) bool {
+	if !providerregistry.SiteKeyRoute(provider) {
+		return false
+	}
 	if !siteFingerprint.MatchString(in.Salt) || in.Earlier == nil || len(in.Earlier) > 32 || seed == (in.Key == "") || seed == (in.Current != "") {
 		return false
 	}
-	if seed && !ValidPiCredentialKey("openai", in.Key) && !proxyToken.MatchString(in.Key) || !seed && !siteFingerprint.MatchString(in.Current) {
+	if seed && !providerregistry.ValidSiteKey(provider, in.Key) && !proxyToken.MatchString(in.Key) || !seed && !siteFingerprint.MatchString(in.Current) {
 		return false
 	}
 	for _, f := range in.Earlier {
@@ -169,7 +172,7 @@ func (in SiteKeyInput) valid(seed bool) bool {
 // absent, current or earlier (exactly a site key) or own (anything else,
 // a subscription included). It writes nothing.
 func (p *PiDevice) CheckSiteKey(ctx context.Context, provider string, in SiteKeyInput) (string, error) {
-	if !in.valid(false) {
+	if !in.valid(provider, false) {
 		return "", errors.New("invalid site key check")
 	}
 	b, _ := json.Marshal(in)
@@ -185,7 +188,7 @@ func (p *PiDevice) CheckSiteKey(ctx context.Context, provider string, in SiteKey
 // kept (the person's own credential, never touched). An error leaves the
 // outcome unknown: the helper writes the key before its settings step.
 func (p *PiDevice) GiveSiteKey(ctx context.Context, provider string, in SiteKeyInput) (string, error) {
-	if !in.valid(true) {
+	if !in.valid(provider, true) {
 		return "", errors.New("invalid site key seed")
 	}
 	b, _ := json.Marshal(in)
@@ -208,12 +211,13 @@ func (p *PiDevice) credentialsHelper(parent context.Context, action, provider, s
 	if allProviders && provider != "" || !allProviders && !piKeyProvider(provider) {
 		return helperResult{}, fail
 	}
-	// The current site grant is still limited to the providers offered by
-	// onboarding; Part 4 changes that policy, not the personal key path.
-	if (action == "seed" || action == "site_seed" || action == "site_check") && !slices.Contains([]string{"openai", "anthropic", "deepseek"}, provider) {
+	if (action == "seed" || action == "site_seed" || action == "site_check") && !providerregistry.SiteKeyRoute(provider) {
 		return helperResult{}, fail
 	}
-	if (action == "save" || action == "save_local" || action == "seed" && !proxyToken.MatchString(stdin)) && !ValidPiCredentialKey(provider, stdin) {
+	if action == "seed" && !providerregistry.ValidSiteKey(provider, stdin) && !proxyToken.MatchString(stdin) {
+		return helperResult{}, fail
+	}
+	if (action == "save" || action == "save_local") && !ValidPiCredentialKey(provider, stdin) {
 		return helperResult{}, fail
 	}
 	if p.validateConfiguration() != nil || p.validateCredentials() != nil || p.validateSettings() != nil {
@@ -442,7 +446,7 @@ func SiteKeyHandler(cfg transport.Config, trusted func(*http.Request) bool, pi *
 		}
 		decoder := json.NewDecoder(io.LimitReader(r.Body, 4097))
 		decoder.DisallowUnknownFields()
-		if decoder.Decode(&body) != nil || decoder.Decode(new(any)) != io.EOF || body.SchemaVersion != 1 || !piKeyProvider(body.Provider) || (body.Action != "check" && body.Action != "seed") || !body.SiteKeyInput.valid(body.Action == "seed") {
+		if decoder.Decode(&body) != nil || decoder.Decode(new(any)) != io.EOF || body.SchemaVersion != 1 || !piKeyProvider(body.Provider) || (body.Action != "check" && body.Action != "seed") || !body.SiteKeyInput.valid(body.Provider, body.Action == "seed") {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}

@@ -27,7 +27,7 @@ const saved: OnboardingDocument = {
     { provider: "microsoft", required: true },
     { provider: "dropbox", required: false },
   ],
-  ai_account: { offer: "chatgpt" },
+  ai_account: { offer: "openai-codex" },
   instructions: { text: "", hidden: [] },
 };
 const availability: ProviderAvailability = {

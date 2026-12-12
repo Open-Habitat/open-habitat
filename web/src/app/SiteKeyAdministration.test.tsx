@@ -38,7 +38,7 @@ function mockHost(
   copies: unknown = { schema_version: 1, people: [], waiting: 0 },
 ) {
   const writes: { url: string; body: unknown }[] = [];
-  let current = config("chatgpt");
+  let current = config("openai-codex");
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input);
     if (url === "/api/v1/server/onboarding/ai-key/copies") return json(copies);

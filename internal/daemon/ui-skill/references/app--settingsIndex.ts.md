@@ -773,6 +773,12 @@ export const settingsSections = [
         kw: ["version", "päivitys", "release", "julkaisu"],
         desc: "Palvelimella nyt käynnissä oleva versio.",
       },
+      {
+        id: "server-ai",
+        label: "Tekoäly palvelimella",
+        kw: ["model world", "mallit", "sijainti", "china", "kiina"],
+        desc: "Palvelimen sijainti ja käyttöönotossa tarjottavat mallit.",
+      },
     ],
   },
   {

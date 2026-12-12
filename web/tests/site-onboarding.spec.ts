@@ -205,6 +205,7 @@ test("@site-onboarding an administrator's every change saves itself, and the pre
     schema_version: 1,
     repositories: { mode: "auto" },
     integrations: after.integrations,
+    ai_settings: after.ai_settings,
     ai_account: { offer: "all" },
     instructions: { text: "", hidden: [] },
   });

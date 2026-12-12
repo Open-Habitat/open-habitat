@@ -1,7 +1,15 @@
 import { type ReactNode, useId, useState } from "react";
 import type { AIOffer } from "../app/onboardingConfig";
+import {
+  onboardingRoutes,
+  preferredRegion,
+  type ServerAIView,
+} from "../app/serverAI";
 import { liveText, useText } from "../i18n";
 import { aiOfferListText } from "../text/aiOfferList";
+import { serverAIText } from "../text/serverAI";
+import { routePresentation } from "./aiRoutePresentation";
+import type { RegisteredModelRoute } from "./modelRoutes";
 import "./AIOfferList.css";
 
 // The onboarding AI step's options, "Ehdotus ja lista" (proto-admin-server-
@@ -18,15 +26,25 @@ export type AIOptionInfo = {
   how: string;
   mark: string;
   key: boolean;
+  route?: RegisteredModelRoute;
+  regions?: RegisteredModelRoute[];
 };
 
 const txt = liveText(aiOfferListText);
+const aiText = liveText(serverAIText);
+const testIds: Record<string, string> = {
+  "openai-codex": "chatgpt",
+  "claude-bridge": "claude",
+  openai: "openai_key",
+  anthropic: "anthropic_key",
+  deepseek: "deepseek_key",
+};
 
 // The names and descriptions are getters, read in the language of the
 // moment, so the options keep one identity across a language change.
 export const aiOptionCatalog: AIOptionInfo[] = [
   {
-    id: "chatgpt",
+    id: "openai-codex",
     get name() {
       return txt.chatgpt;
     },
@@ -37,7 +55,7 @@ export const aiOptionCatalog: AIOptionInfo[] = [
     key: false,
   },
   {
-    id: "claude",
+    id: "claude-bridge",
     get name() {
       return txt.claude;
     },
@@ -49,9 +67,9 @@ export const aiOptionCatalog: AIOptionInfo[] = [
   },
   ...(
     [
-      ["openai_key", "OpenAI", "OA"],
-      ["anthropic_key", "Anthropic", "An"],
-      ["deepseek_key", "DeepSeek", "DS"],
+      ["openai", "OpenAI", "OA"],
+      ["anthropic", "Anthropic", "An"],
+      ["deepseek", "DeepSeek", "DS"],
     ] as const
   ).map(([id, provider, mark]) => ({
     id,
@@ -65,6 +83,53 @@ export const aiOptionCatalog: AIOptionInfo[] = [
     key: true,
   })),
 ];
+
+function optionFor(
+  route: RegisteredModelRoute,
+  regions: RegisteredModelRoute[],
+): AIOptionInfo {
+  const [name, mark, biller] = routePresentation(route);
+  const base = aiOptionCatalog.find((o) => o.id === route.provider);
+  return {
+    id: route.provider,
+    name: base?.name ?? (route.payment === "api_key" ? txt.apiKey(name) : name),
+    mark,
+    how:
+      base?.how ??
+      (route.payment === "api_key"
+        ? txt.bills(biller)
+        : aiText.billedBy(biller)),
+    key: route.payment !== "subscription",
+    route,
+    regions,
+  };
+}
+
+/** A regional variant is a separate route for the administrator, but one
+ * service row for the person, with a region choice inside it. */
+export function registeredOptions(
+  settings?: ServerAIView,
+  suggestion?: string,
+  perRoute = false,
+) {
+  if (!settings) return aiOptionCatalog;
+  const routes = onboardingRoutes(settings);
+  const region = preferredRegion(settings);
+  if (perRoute) return routes.map((r) => optionFor(r, [r]));
+  const groups = new Map<string, RegisteredModelRoute[]>();
+  for (const route of routes) {
+    const group = `${route.service}/${route.payment}`;
+    groups.set(group, [...(groups.get(group) ?? []), route]);
+  }
+  return [...groups.values()].map((variants) =>
+    optionFor(
+      variants.find((r) => r.provider === suggestion) ??
+        variants.find((r) => r.region === region) ??
+        variants[0],
+      variants,
+    ),
+  );
+}
 
 /** The option a site offer suggests, or none when the person chooses among
  * all. A site key is not an option of this step: whenever the step shows
@@ -88,6 +153,7 @@ export function AIOfferList({
   body,
   keep,
   subscriptionsOnly = false,
+  available = aiOptionCatalog,
 }: {
   offer: AIOffer;
   choice: AIOption;
@@ -97,28 +163,31 @@ export function AIOfferList({
   /** Whether a row's body stays mounted, hidden, while the row is closed. */
   keep?: (o: AIOptionInfo) => boolean;
   subscriptionsOnly?: boolean;
+  available?: AIOptionInfo[];
 }) {
   const t = useText(aiOfferListText);
   const id = useId();
-  const options = aiOptionCatalog.filter((o) => !subscriptionsOnly || !o.key);
+  const options = available.filter((o) => !subscriptionsOnly || !o.key);
   const suggested = suggestionOf(offer, options);
   const [others, setOthers] = useState(false);
   const row = (o: AIOptionInfo) => {
     const open = choice === o.id;
     const kept = keep?.(o) ?? false;
     const bodyId = `${id}-${o.id}`;
+    const testId = testIds[o.id] ?? o.id;
     return (
       <li
         key={o.id}
         className="ah-ai-option"
-        data-testid={`ai-option-${o.id}`}
+        data-testid={`ai-option-${testId}`}
+        data-route={o.id}
         data-open={open}
         data-key={o.key}
       >
         <button
           type="button"
           className="ah-ai-option-head"
-          data-testid={`ai-option-${o.id}-choose`}
+          data-testid={`ai-option-${testId}-choose`}
           aria-expanded={open}
           aria-controls={open || kept ? bodyId : undefined}
           onClick={() => onChoose(o.id)}
@@ -129,6 +198,9 @@ export function AIOfferList({
           <span className="ah-ai-option-text">
             <strong>{o.name}</strong>
             <small>{o.how}</small>
+            {o.route?.payment === "subscription_key" && (
+              <small>{aiText.plan}</small>
+            )}
           </span>
           {o === suggested ? (
             <span className="ah-ai-badge" data-testid="ai-suggestion">
@@ -147,8 +219,10 @@ export function AIOfferList({
     );
   };
   const groups = (among: AIOptionInfo[]) => {
-    const subscriptions = among.filter((o) => !o.key);
-    const keys = among.filter((o) => o.key);
+    const isKey = (o: AIOptionInfo) =>
+      o.route ? o.route.payment === "api_key" : o.key;
+    const subscriptions = among.filter((o) => !isKey(o));
+    const keys = among.filter(isKey);
     return (
       <>
         {subscriptions.length ? (

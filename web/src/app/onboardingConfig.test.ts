@@ -124,10 +124,12 @@ it("sends the key once to its own write and reads back only the configuration", 
   });
   const { site_key: _, ...without } = withKey;
   fetch.mockResolvedValueOnce(
-    reply({ ...without, ai_account: { offer: "claude" } }),
+    reply({ ...without, ai_account: { offer: "claude-bridge" } }),
   );
-  expect((await deleteSiteKey("csrf", "claude")).kind).toBe("saved");
+  expect((await deleteSiteKey("csrf", "claude-bridge")).kind).toBe("saved");
   const [deleteURL, deleteInit] = fetch.mock.calls[3];
   expect(deleteURL).toBe("/api/v1/server/onboarding/ai-key/delete");
-  expect(JSON.parse(String(deleteInit?.body))).toEqual({ offer: "claude" });
+  expect(JSON.parse(String(deleteInit?.body))).toEqual({
+    offer: "claude-bridge",
+  });
 });

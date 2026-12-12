@@ -47,7 +47,7 @@ func internetCert(t *testing.T) ([]byte, tls.Certificate) {
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "synthetic internet"},
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true, IsCA: true,
-		DNSNames: []string{SearchHost, "api.anthropic.com", "api.openai.com", "api.deepseek.com", "generativelanguage.googleapis.com", "other.example"}}
+		DNSNames: []string{SearchHost, "api.anthropic.com", "api.openai.com", "api.deepseek.com", "generativelanguage.googleapis.com", "api.moonshot.cn", "api.moonshot.ai", "other.example"}}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
 	must(t, err)
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
@@ -129,11 +129,19 @@ func startIron(t *testing.T, n *internet) (Dir, *Store, string) {
 	cmd.Stderr = cmd.Stdout
 	must(t, cmd.Start())
 	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
-	logs := &strings.Builder{}
+	var logs strings.Builder
+	var logsMu sync.Mutex
+	readLogs := func() string {
+		logsMu.Lock()
+		defer logsMu.Unlock()
+		return logs.String()
+	}
 	go func() {
 		s := bufio.NewScanner(out)
 		for s.Scan() {
+			logsMu.Lock()
 			logs.WriteString(s.Text() + "\n")
+			logsMu.Unlock()
 		}
 	}()
 	store := NewStore(dir)
@@ -142,13 +150,13 @@ func startIron(t *testing.T, n *internet) (Dir, *Store, string) {
 			break
 		}
 		if i > 100 {
-			t.Fatalf("iron did not start:\n%s", logs)
+			t.Fatalf("iron did not start:\n%s", readLogs())
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
 	t.Cleanup(func() {
 		if t.Failed() {
-			t.Logf("iron log:\n%s", logs)
+			t.Logf("iron log:\n%s", readLogs())
 		}
 	})
 	return Dir(dir), store, run
@@ -244,7 +252,7 @@ func TestRealIronSwapsTokenOnlyOnTheProviderHost(t *testing.T) {
 // never in a header the route does not name.
 func TestRealIronSwapsModelKeysPerProviderHostAndHeader(t *testing.T) {
 	n := newInternet(t)
-	_, store, run := startIron(t, n)
+	dir, store, run := startIron(t, n)
 	ctx := context.Background()
 	alice, err := store.Token(ctx, subjAlice)
 	must(t, err)
@@ -284,5 +292,27 @@ func TestRealIronSwapsModelKeysPerProviderHostAndHeader(t *testing.T) {
 		if strings.Contains(got.authorization, "ALICE") {
 			t.Fatalf("the key was swapped in over plain HTTP: %+v", got)
 		}
+	}
+
+	// A regional site key has a distinct field and host. Check the real
+	// loader, including an old rule between writing and reloading.
+	const cn = "sk-synthetic-china-moonshot-key"
+	const global = "sk-synthetic-global-moonshot-key"
+	must(t, writeFile(dir.SiteAIPath(), []byte(`{"version":2,"provider":"moonshotai-cn","key_moonshotai-cn":"`+cn+`"}`)))
+	must(t, store.Apply(ctx))
+	request(t, run, "https://api.moonshot.cn/v1/chat/completions", "Authorization", "Bearer "+alice)
+	if g := n.take(); len(g) != 1 || g[0].authorization != "Bearer "+cn {
+		t.Fatal("the regional site key did not reach its own host")
+	}
+	must(t, writeFile(dir.SiteAIPath(), []byte(`{"version":2,"provider":"moonshotai","key_moonshotai":"`+global+`"}`)))
+	request(t, run, "https://api.moonshot.cn/v1/chat/completions", "Authorization", "Bearer "+alice)
+	if g := n.take(); len(g) != 1 || g[0].authorization == "Bearer "+global {
+		t.Fatal("an old binding used the other route's key")
+	}
+	must(t, store.Apply(ctx))
+	request(t, run, "https://api.moonshot.cn/v1/chat/completions", "Authorization", "Bearer "+alice)
+	request(t, run, "https://api.moonshot.ai/v1/chat/completions", "Authorization", "Bearer "+alice)
+	if g := n.take(); len(g) != 2 || g[0].authorization != "Bearer "+alice || g[1].authorization != "Bearer "+global {
+		t.Fatal("new site key did not bind only to its own route")
 	}
 }

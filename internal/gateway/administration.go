@@ -43,6 +43,7 @@ type serverSettings struct {
 	DefaultLanguage string `json:"default_language,omitempty"`
 	// Onboarding is absent until the first write; defaultOnboarding stands in.
 	Onboarding *onboardingConfig `json:"onboarding,omitempty"`
+	AI         *serverAISettings `json:"ai_settings,omitempty"`
 	// Denied holds the subjects whose web access a runtime withdrawal is
 	// ending or has ended (ADR 0030). The login callback and every session
 	// lookup refuse them. A deny only refuses; it is cleared only after the
@@ -144,6 +145,10 @@ func validSettings(s serverSettings) bool {
 	if s.Version != 1 || !validName(s.Name) || s.DefaultLanguage != "" && !validLanguage(s.DefaultLanguage) || s.Administrators == nil || len(s.Administrators) > 1024 || (s.DefaultLimitBytes != 0 && !validQuotaLimit(s.DefaultLimitBytes)) || !validStoredOnboarding(s.Onboarding) {
 		return false
 	}
+	ai := s.aiSettings()
+	if !ai.valid() || s.Onboarding != nil && !ai.allowsOffer(s.Onboarding.AIAccount.Offer) {
+		return false
+	}
 	seen := map[string]bool{}
 	for _, id := range s.Administrators {
 		if !canonicalSubject(id) || seen[id] {
@@ -211,7 +216,13 @@ func (a *Auth) loadAdministration(path string) (err error) {
 	dec := json.NewDecoder(io.LimitReader(f, maxAdministrationBytes+1))
 	dec.DisallowUnknownFields()
 	var state serverSettings
-	if dec.Decode(&state) != nil || dec.Decode(new(any)) != io.EOF || !validSettings(state) {
+	if dec.Decode(&state) != nil || dec.Decode(new(any)) != io.EOF {
+		return errors.New("invalid administration state")
+	}
+	if state.Onboarding != nil {
+		state.Onboarding.AIAccount.Offer = canonicalOffer(state.Onboarding.AIAccount.Offer)
+	}
+	if !validSettings(state) {
 		return errors.New("invalid administration state")
 	}
 	a.settings = state

@@ -28,6 +28,7 @@ import {
   type SiteKey,
   setSiteKey,
 } from "./onboardingConfig";
+import type { ServerAIView } from "./serverAI";
 import {
   type CopyCheck,
   checkCopy,
@@ -46,6 +47,7 @@ const txt = liveText(siteKeyText);
  * outcome is unknown stops the page until the host is read again. */
 export function SiteKeyAdministration({ csrf }: { csrf?: string }) {
   const [loaded, setLoaded] = useState<{ siteKey?: SiteKey }>();
+  const [aiSettings, setAISettings] = useState<ServerAIView>();
   const [loadError, setLoadError] = useState(false);
   const [copies, setCopies] = useState<SiteKeyCopies | "unavailable">();
   const [busy, setBusy] = useState(false);
@@ -69,6 +71,7 @@ export function SiteKeyAdministration({ csrf }: { csrf?: string }) {
     async (signal?: AbortSignal) => {
       const config = await readServerOnboarding(signal);
       setLoaded({ siteKey: config.site_key });
+      setAISettings(config.ai_settings);
       setLoadError(false);
       setProblem(undefined);
       void loadCopies(signal);
@@ -165,7 +168,7 @@ export function SiteKeyAdministration({ csrf }: { csrf?: string }) {
   if (!loaded) return <p role="status">{txt.loading}</p>;
   const stopped = problem?.kind === "uncertain";
   const siteKey = loaded.siteKey;
-  const old = people && siteKey ? earlierHolders(people) : [];
+  const old = people && siteKey ? earlierHolders(people, siteKey) : [];
   const giveOld = old.length > 0 && (
     <ControlButton
       size="row"
@@ -185,6 +188,7 @@ export function SiteKeyAdministration({ csrf }: { csrf?: string }) {
       <SectionLead testId="site-key-terms">{txt.terms}</SectionLead>
       <SiteKeyPage
         siteKey={siteKey}
+        aiSettings={aiSettings}
         disabled={!csrf || busy || stopped || giving !== undefined}
         holders={people?.people.filter((p) => p.copy).map(at)}
         actions={

@@ -8,10 +8,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
-	"slices"
 	"strings"
 	"time"
+
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 // The site AI key (ADR 0030) is the gateway's one persistent provider
@@ -30,20 +30,6 @@ import (
 // writes the offer and then removes the key. A key whose offer is not
 // site_key is therefore always an unfinished change that was never reported
 // as done, and loading removes it.
-
-var siteKeyProviders = []string{"openai", "anthropic", "deepseek"}
-
-// siteKeyShape is the daemon's literal-key rule (pi_credentials_linux.go):
-// Pi runs `!…` values and expands `$NAME`, so only a literal key is stored.
-// Anthropic keys are sk-ant-…, which the others never are.
-var siteKeyShape = regexp.MustCompile(`^sk-[A-Za-z0-9_-]{20,200}$`)
-
-func validSiteKey(provider, key string) bool {
-	if !slices.Contains(siteKeyProviders, provider) || !siteKeyShape.MatchString(key) {
-		return false
-	}
-	return strings.HasPrefix(key, "sk-ant-") == (provider == "anthropic")
-}
 
 const maxSiteKeyFile = 1024
 
@@ -99,10 +85,18 @@ func (a *Auth) loadSiteKey(path string) error {
 	if e != nil || !privateSessionFile(info) || info.Size() > maxSiteKeyFile {
 		return ErrAdministrationState
 	}
-	var k siteKeyRecord
+	var fields map[string]json.RawMessage
 	dec := json.NewDecoder(io.LimitReader(f, maxSiteKeyFile+1))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&k) != nil || dec.Decode(new(any)) != io.EOF || !validSiteKeyRecord(k) {
+	var k siteKeyRecord
+	if dec.Decode(&fields) != nil || dec.Decode(new(any)) != io.EOF || len(fields) != 4 ||
+		json.Unmarshal(fields["version"], &k.Version) != nil || json.Unmarshal(fields["provider"], &k.Provider) != nil || json.Unmarshal(fields["set_at"], &k.SetAt) != nil {
+		return ErrAdministrationState
+	}
+	field := providerregistry.SiteKeyField(k.Provider)
+	if k.Version == 1 {
+		field = "key"
+	}
+	if json.Unmarshal(fields[field], &k.Key) != nil || !validSiteKeyRecord(k) {
 		return ErrAdministrationState
 	}
 	if a.onboardingLocked().AIAccount.Offer != "site_key" {
@@ -112,17 +106,23 @@ func (a *Auth) loadSiteKey(path string) error {
 		a.log.Warn("site_ai_key", "outcome", "removed", "reason", "unfinished_change")
 		return nil
 	}
+	if !a.settings.aiSettings().allows(k.Provider) {
+		return ErrAdministrationState
+	}
 	a.siteKey = &k
 	return nil
 }
 
 func validSiteKeyRecord(k siteKeyRecord) bool {
 	at, e := time.Parse(time.RFC3339, k.SetAt)
-	return k.Version == 1 && validSiteKey(k.Provider, k.Key) && e == nil && at.UTC().Format(time.RFC3339) == k.SetAt
+	return (k.Version == 1 || k.Version == 2) && providerregistry.ValidSiteKey(k.Provider, k.Key) && e == nil && at.UTC().Format(time.RFC3339) == k.SetAt
 }
 
 func (a *Auth) writeSiteKeyFile(k siteKeyRecord) error {
-	b, e := json.Marshal(k)
+	b, e := json.Marshal(map[string]any{
+		"version": k.Version, "provider": k.Provider, "set_at": k.SetAt,
+		providerregistry.SiteKeyField(k.Provider): k.Key,
+	})
 	if e != nil {
 		return e
 	}
@@ -206,8 +206,11 @@ func (a *Auth) setSiteKey(caller, provider, key string, dry bool) (onboardingCon
 	if caller != "" && !a.isAdministratorLocked(caller) {
 		return onboardingConfig{}, nil, errAdminDenied
 	}
-	if !validSiteKey(provider, key) {
+	if !providerregistry.ValidSiteKey(provider, key) {
 		return onboardingConfig{}, nil, onboardingInvalid("invalid_key")
+	}
+	if !a.settings.aiSettings().allows(provider) {
+		return onboardingConfig{}, nil, onboardingInvalid("onboarding_world_conflict")
 	}
 	current := a.onboardingLocked()
 	next := current
@@ -220,7 +223,7 @@ func (a *Auth) setSiteKey(caller, provider, key string, dry bool) (onboardingCon
 	if dry {
 		return next, &siteKeyView{Provider: provider, Suffix: key[len(key)-4:]}, nil
 	}
-	record := siteKeyRecord{Version: 1, Provider: provider, Key: key, SetAt: a.now().UTC().Format(time.RFC3339)}
+	record := siteKeyRecord{Version: 2, Provider: provider, Key: key, SetAt: a.now().UTC().Format(time.RFC3339)}
 	// The key's fingerprint is known before the key is stored, so a copy of
 	// it can always be recognised later; a known key that was never stored
 	// matches nobody's copy.
@@ -259,8 +262,12 @@ func (a *Auth) deleteSiteKey(caller, offer string, dry bool) (onboardingConfig, 
 	if caller != "" && !a.isAdministratorLocked(caller) {
 		return onboardingConfig{}, nil, errAdminDenied
 	}
-	if offer == "site_key" || !slices.Contains(onboardingOffers, offer) {
+	offer = canonicalOffer(offer)
+	if offer == "site_key" || !(serverAISettings{World: "both"}).allowsOffer(offer) {
 		return onboardingConfig{}, nil, onboardingInvalid("invalid_offer")
+	}
+	if !a.settings.aiSettings().allowsOffer(offer) {
+		return onboardingConfig{}, nil, onboardingInvalid("onboarding_world_conflict")
 	}
 	current := a.onboardingLocked()
 	// An offer whose key file is gone (removed by hand) is left the same way,
@@ -364,10 +371,10 @@ func (a *Auth) siteKeyHTTP(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(struct {
 			onboardingReply
 			Rotation []rotationResult `json:"rotation"`
-		}{onboardingReply{1, next, k}, rotation})
+		}{onboardingReply{1, next, k, nil}, rotation})
 		return
 	}
-	replyOnboarding(w, next, k)
+	replyOnboarding(w, next, k, nil)
 }
 
 // siteKeyControl serves root's admin ai-key commands. The *_check operations

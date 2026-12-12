@@ -596,6 +596,30 @@ func TestSeedSiteKeyWritesOnlyWhereAbsent(t *testing.T) {
 // The decision is made under Pi's own file lock: a person's own key saved by
 // a concurrent second login while the creating login's seed waits always
 // stays. A check outside the lock would read the empty file and overwrite it.
+func TestSeedSiteKeyUsesRegionalAndNonSKRoutes(t *testing.T) {
+	for provider, literal := range map[string]string{
+		"google":        "AIza" + strings.Repeat("a", 35),
+		"xai":           "xai-" + strings.Repeat("x", 28),
+		"moonshotai-cn": "sk-" + strings.Repeat("m", 30),
+	} {
+		t.Run(provider, func(t *testing.T) {
+			p, _ := piFixture(t)
+			ctx := context.Background()
+			if got := p.SeedSiteKey(ctx, provider, literal); got != "seeded" {
+				t.Fatal("first sign-in cannot seed the registered route:", got)
+			}
+			models, err := p.catalog(ctx, "")
+			if err != nil || models.DefaultProvider == nil || *models.DefaultProvider != provider || p.Status() != "usable" {
+				t.Fatal("seed did not make its own route usable:", err)
+			}
+			state, err := p.credentials(ctx, "read", "", "")
+			if err != nil || !state.Keys[provider].Present || provider == "moonshotai-cn" && state.Keys["moonshotai"].Present {
+				t.Fatal("seed changed the wrong native credential:", err)
+			}
+		})
+	}
+}
+
 func TestSeedSiteKeyKeepsAKeySavedUnderTheLock(t *testing.T) {
 	p, home := piFixture(t)
 	path := filepath.Join(home, ".pi/agent/auth.json")

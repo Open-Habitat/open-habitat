@@ -28,7 +28,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["offer"],
       "properties": {
-        "offer": {"description": "all: every option; one option: suggested first with the rest behind a link; site_key: exactly while the site holds an AI key, which skips the step.", "enum": ["all", "chatgpt", "claude", "openai_key", "anthropic_key", "deepseek_key", "site_key"]}
+        "offer": {"description": "all: every route offered in the server's model world; a provider ID: suggest that route (including its region) first, with the others behind a link; site_key: use the site's shared key. The gateway rejects unavailable routes and routes outside the server's model world.", "$ref": "#/$defs/offer"}
       }
     },
     "instructions": {
@@ -51,10 +51,13 @@
         "ai_account": {"$ref": "#/$defs/ai_account"},
         "instructions": {"$ref": "#/$defs/instructions"},
         "site_key": {"$ref": "#/$defs/site_key"},
+        "ai_settings": {"description": "On GET, the server's model world and registry observed with this document.", "$ref": "server-ai-settings.schema.json#/$defs/view"},
         "rotation": {"description": "Only in the reply of a set that replaced the site key: each person whose recorded copy was of an earlier key of the same provider, with their daemon's answer.", "type": "array", "maxItems": 4096, "items": {"$ref": "#/$defs/rotation_result"}}
       }
     },
-    "key_provider": {"enum": ["openai", "anthropic", "deepseek"]},
+    "offer": {"anyOf": [{"enum": ["all", "site_key"]}, {"$ref": "#/$defs/suggested_route"}]},
+    "suggested_route": {"enum": ["openai-codex", "claude-bridge", "zai", "zai-coding-cn", "minimax", "minimax-cn", "openai", "anthropic", "deepseek", "google", "xai", "moonshotai", "moonshotai-cn"]},
+    "key_provider": {"description": "API-key route ID. Regional variants have their own ID, not an independently settable region.", "enum": ["openai", "anthropic", "deepseek", "google", "xai", "moonshotai", "moonshotai-cn"]},
     "site_key": {
       "description": "The stored site AI key as it is ever read back; present exactly while one is stored.",
       "type": "object", "additionalProperties": false,
@@ -70,14 +73,20 @@
       "required": ["provider", "key"],
       "properties": {
         "provider": {"$ref": "#/$defs/key_provider"},
-        "key": {"description": "One literal key, sent once and never returned: Pi runs !… values and expands $NAME references. sk-ant-… exactly for anthropic.", "type": "string", "pattern": "^sk-[A-Za-z0-9_-]{20,200}$"}
-      }
+        "key": {"description": "One literal key, sent once and never returned. The gateway validates its provider-specific shape.", "type": "string"}
+      },
+      "allOf": [
+        {"if": {"properties": {"provider": {"const": "google"}}}, "then": {"properties": {"key": {"pattern": "^(?:AIza[A-Za-z0-9_-]{35}|AQ\\.[A-Za-z0-9_-]{20,200})(?![\\s\\S])"}}}},
+        {"if": {"properties": {"provider": {"const": "xai"}}}, "then": {"properties": {"key": {"pattern": "^xai-[A-Za-z0-9_-]{10,220}(?![\\s\\S])"}}}},
+        {"if": {"properties": {"provider": {"const": "anthropic"}}}, "then": {"properties": {"key": {"pattern": "^sk-ant-[A-Za-z0-9_-]{16,196}(?![\\s\\S])"}}}},
+        {"if": {"properties": {"provider": {"enum": ["openai", "deepseek", "moonshotai", "moonshotai-cn"]}}}, "then": {"properties": {"key": {"pattern": "^sk-(?!ant-)[A-Za-z0-9_-]{20,200}(?![\\s\\S])"}}}}
+      ]
     },
     "site_key_delete": {
       "type": "object", "additionalProperties": false,
       "required": ["offer"],
       "properties": {
-        "offer": {"description": "What new people are offered instead.", "enum": ["all", "chatgpt", "claude", "openai_key", "anthropic_key", "deepseek_key"]}
+        "offer": {"description": "What new people are offered instead.", "$ref": "#/$defs/offer", "not": {"const": "site_key"}}
       }
     },
     "subject": {"description": "A person's subject: a numeric GitHub id, or local:<id> for a person who signs in locally.", "type": "string", "pattern": "^([1-9][0-9]{0,19}|local:[a-z2-7]{26})$"},

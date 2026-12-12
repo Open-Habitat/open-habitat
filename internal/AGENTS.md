@@ -669,7 +669,11 @@ Identity and authority:
   part a request needs, inside requests the gateway builds itself, and that
   part can only select among the person's own native actions. The
   person-side read never carries the default repositories. `required` removes
-  a step's skip action and gates no access.
+  a step's skip action and gates no access. Server location and model world are
+  gateway settings: only a current administrator can write them, and a signed-in
+  person can read them. Validate the world, onboarding suggestion and site key
+  against one another under the same writer lock. The world filters onboarding;
+  it is not an authorization rule for the person's Pi, daemon or existing models.
 - The site's note instruction (`instructions` in that configuration) is
   presentation only and reaches no daemon. The browser shows it to the
   person whole, inside Habitat's fixed frame, and puts it unsent in a new

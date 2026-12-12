@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
+import aiSettings from "../../../contracts/v1/examples/server-ai-settings.json";
 import { ServerAdministration } from "./ServerAdministration";
 
 afterEach(() => vi.restoreAllMocks());
@@ -8,16 +9,8 @@ it("saves a trimmed name on blur and keeps the typed text when the save fails", 
   let fail = true;
   const writes: unknown[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    if (String(input).endsWith("/storage"))
-      return new Response(
-        JSON.stringify({
-          schema_version: 1,
-          users: [],
-          filesystem: { capacity_bytes: 4 * 2 ** 30, free_bytes: 2 ** 30 },
-          overcommitted: false,
-        }),
-        { status: 200 },
-      );
+    if (String(input).endsWith("/ai-settings"))
+      return Response.json(aiSettings);
     if (init?.method === "PUT") {
       writes.push(JSON.parse(String(init.body)));
       return new Response(null, { status: fail ? 503 : 204 });
@@ -40,7 +33,11 @@ it("saves a trimmed name on blur and keeps the typed text when the save fails", 
   );
   const input = (await screen.findByRole("textbox")) as HTMLInputElement;
   // The name saves on blur: no save button beside it.
-  expect(screen.queryByRole("button", { name: /tallenna/i })).toBeNull();
+  expect(
+    input
+      .closest('[data-settings-row="server-name"]')
+      ?.querySelector('button[type="submit"]'),
+  ).toBeNull();
   // Leaving the field unchanged writes nothing.
   fireEvent.focus(input);
   fireEvent.blur(input);
@@ -74,16 +71,8 @@ it("does not let typing during a save be overwritten by its reply", async () => 
   let release!: () => void;
   const writes: unknown[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    if (String(input).endsWith("/storage"))
-      return new Response(
-        JSON.stringify({
-          schema_version: 1,
-          users: [],
-          filesystem: { capacity_bytes: 4 * 2 ** 30, free_bytes: 2 ** 30 },
-          overcommitted: false,
-        }),
-        { status: 200 },
-      );
+    if (String(input).endsWith("/ai-settings"))
+      return Response.json(aiSettings);
     if (init?.method === "PUT") {
       writes.push(JSON.parse(String(init.body)));
       await new Promise<void>((r) => {

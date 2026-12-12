@@ -682,6 +682,28 @@ func TestHandoffSeed(t *testing.T) {
 	}
 }
 
+func TestSeedAcceptsOnlyShareableRegistryRoutes(t *testing.T) {
+	sk := "sk-" + strings.Repeat("a", 30)
+	token := "ohp_" + strings.Repeat("t", 32)
+	for _, tc := range []struct {
+		seed Seed
+		want bool
+	}{
+		{Seed{"moonshotai-cn", sk}, true},
+		{Seed{"xai", "xai-" + strings.Repeat("x", 30)}, true},
+		{Seed{"google", "AIza" + strings.Repeat("g", 35)}, true},
+		{Seed{"xai", sk}, false},
+		{Seed{"google", token}, true},
+		{Seed{"openai-codex", token}, false},
+		{Seed{"kimi-coding", token}, false},
+		{Seed{"qwen-token-plan-cn", token}, false},
+	} {
+		if validSeed(tc.seed) != tc.want {
+			t.Errorf("unexpected validation for %s", tc.seed.Provider)
+		}
+	}
+}
+
 // A same-UID peer cannot pass off a seed answer that was not asked for, or
 // omit one that was.
 func TestSeedReplyMustAnswerTheSeed(t *testing.T) {

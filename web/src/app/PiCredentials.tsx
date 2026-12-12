@@ -2,16 +2,22 @@ import { useEffect, useState } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import updateSchema from "../../../contracts/v1/pi-credential-update.schema.json";
 import schema from "../../../contracts/v1/pi-credentials.schema.json";
+import {
+  routeKeyFits,
+  routeKeyPrefix,
+  routePresentation,
+} from "../components/aiRoutePresentation";
 import { ControlButton } from "../components/ControlElements";
 import { Icon } from "../components/Icon";
 import { LetterMark } from "../components/Integrations";
 import { type ModelChoice, refused } from "../components/ModelPicker";
 import { modelDisplayName } from "../components/modelPresentation";
+import type { RegisteredModelRoute } from "../components/modelRoutes";
 import { Badge, StatusMark } from "../components/Status";
 import { Surface } from "../components/Surface";
 import { formatDate, liveText } from "../i18n";
 import { piCredentialsText } from "../text/piCredentials";
-import { announceSignedIn } from "./aiSignIn";
+import { aiProvider, announceSignedIn } from "./aiSignIn";
 import { LazyAjv } from "./lazyAjv";
 import { mutationFetch } from "./mutations";
 import { readSiteOnboarding, type SiteOnboarding } from "./onboardingConfig";
@@ -110,6 +116,7 @@ export function PiCredentials({
   onOpenAI,
   providers = keyProviders,
   embedded = false,
+  route,
 }: {
   csrf?: string;
   onSaved?: () => void;
@@ -120,6 +127,7 @@ export function PiCredentials({
   embedded?: boolean;
   /** The key rows to show; one native read serves them all. */
   providers?: KeyProvider[];
+  route?: RegisteredModelRoute;
 }) {
   const [data, setData] = useState<Credentials>();
   const [key, setKey] = useState("");
@@ -175,7 +183,7 @@ export function PiCredentials({
       ? "unknown"
       : "checking";
   useEffect(() => onOpenAI?.(openAI), [openAI, onOpenAI]);
-  const change = async (provider: KeyProvider, remove = false) => {
+  const change = async (provider: string, remove = false) => {
     if (!csrf || busy) return;
     setBusy(true);
     setError("");
@@ -201,7 +209,8 @@ export function PiCredentials({
       setData(await read(response));
       // A new key may end the provider refusing the old one: what waited
       // for it goes (aiSignIn.ts).
-      if (!remove) announceSignedIn(provider);
+      const knownProvider = aiProvider(provider);
+      if (!remove && knownProvider) announceSignedIn(knownProvider);
       onSaved?.();
     } catch {
       setData(undefined);
@@ -213,9 +222,13 @@ export function PiCredentials({
   if (embedded)
     return (
       <>
-        {providers.map((provider) => {
-          const stored = data?.[provider];
-          const wrong = key !== "" && !keyFits(provider, key);
+        {(route ? [route.provider] : providers).map((provider) => {
+          const legacy = provider as KeyProvider;
+          const stored = data?.keys?.[provider] ?? data?.[legacy];
+          const name = route ? routePresentation(route)[0] : names[legacy];
+          const prefix = route ? routeKeyPrefix(route) : keyPrefix(legacy);
+          const fits = route ? routeKeyFits(route, key) : keyFits(legacy, key);
+          const wrong = key !== "" && !fits;
           return (
             <form
               key={provider}
@@ -223,7 +236,7 @@ export function PiCredentials({
               data-testid={`api-key-row-${provider}`}
               onSubmit={(e) => {
                 e.preventDefault();
-                if (keyFits(provider, key)) void change(provider);
+                if (fits) void change(provider);
               }}
             >
               <div
@@ -235,26 +248,22 @@ export function PiCredentials({
                   <StatusMark
                     tone="success"
                     label={txt.stored(
-                      names[provider],
-                      stored.suffix
-                        ? maskedKey(provider, stored.suffix)
-                        : undefined,
+                      name,
+                      stored.suffix ? `…${stored.suffix}` : undefined,
                     )}
                   />
                 ) : null}
               </div>
               <label className="ah-key-embedded-field">
-                <strong>
-                  {txt.apiKey(names[provider], !!stored?.present)}
-                </strong>
+                <strong>{txt.apiKey(name, !!stored?.present)}</strong>
                 <span className="ah-inline-field">
                   <input
                     data-testid="api-key-input"
                     type="password"
                     autoComplete="off"
                     value={key}
-                    maxLength={203}
-                    placeholder={`${keyPrefix(provider)}…`}
+                    maxLength={241}
+                    placeholder={`${prefix}…`}
                     aria-invalid={wrong || undefined}
                     onChange={(e) => setKey(e.target.value)}
                   />
@@ -263,7 +272,7 @@ export function PiCredentials({
                     size="row"
                     variant="primary"
                     type="submit"
-                    isDisabled={busy || !csrf || !keyFits(provider, key)}
+                    isDisabled={busy || !csrf || !fits}
                   >
                     {txt.save}
                   </ControlButton>
@@ -272,10 +281,17 @@ export function PiCredentials({
               <p className="ah-sign-in-hint">
                 {wrong ? (
                   <span role="alert">
-                    {txt.notThisKey(names[provider], keyHint(provider))}
+                    {txt.notThisKey(
+                      name,
+                      route && provider !== "google"
+                        ? prefix
+                          ? txt.startsWith(prefix)
+                          : ""
+                        : keyHint(legacy),
+                    )}
                   </span>
                 ) : (
-                  txt.ownOnly(names[provider])
+                  txt.ownOnly(name)
                 )}
               </p>
               {error && (

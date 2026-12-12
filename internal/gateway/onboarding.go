@@ -9,6 +9,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 // The site onboarding configuration (ADR 0030) is gateway administration
@@ -25,7 +27,6 @@ const maxOnboardingDefaults = 20
 const maxOnboardingRequest = 32768
 
 var onboardingModes = []string{"preselected", "auto", "skip"}
-var onboardingOffers = []string{"all", "chatgpt", "claude", "openai_key", "anthropic_key", "deepseek_key", "site_key"}
 
 // onboardingProviders is the integrations catalog's provider order
 // (internal/daemon/integrations providerOrder, with the Apple tile after
@@ -183,7 +184,7 @@ func normalizeOnboarding(d onboardingDocument) (onboardingDocument, error) {
 		}
 		given[i.Provider] = true
 	}
-	if !slices.Contains(onboardingOffers, d.AIAccount.Offer) {
+	if !(serverAISettings{World: "both"}).allowsOffer(d.AIAccount.Offer) {
 		return d, onboardingInvalid("invalid_offer")
 	}
 	if !validInstructionText(d.Instructions.Text) {
@@ -283,6 +284,7 @@ func (a *Auth) checkOnboardingLocked(caller string, expected int, d onboardingDo
 	if caller != "" && !a.isAdministratorLocked(caller) {
 		return onboardingConfig{}, errAdminDenied
 	}
+	d.AIAccount.Offer = canonicalOffer(d.AIAccount.Offer)
 	n, e := normalizeOnboarding(d)
 	if e != nil {
 		return onboardingConfig{}, e
@@ -290,6 +292,9 @@ func (a *Auth) checkOnboardingLocked(caller string, expected int, d onboardingDo
 	current := a.onboardingLocked()
 	if expected != current.Version {
 		return onboardingConfig{}, errOnboardingConflict
+	}
+	if !a.settings.aiSettings().allowsOffer(n.AIAccount.Offer) {
+		return onboardingConfig{}, onboardingInvalid("onboarding_world_conflict")
 	}
 	// offer is site_key exactly while a site key is stored (site_key.go): a
 	// replacement keeps it, and only ai-key set and delete change it.
@@ -374,13 +379,14 @@ type onboardingReply struct {
 	SchemaVersion int `json:"schema_version"`
 	onboardingConfig
 	// SiteKey is the stored site AI key as it is ever read back.
-	SiteKey *siteKeyView `json:"site_key,omitempty"`
+	SiteKey    *siteKeyView   `json:"site_key,omitempty"`
+	AISettings *serverAIReply `json:"ai_settings,omitempty"`
 }
 
-func replyOnboarding(w http.ResponseWriter, c onboardingConfig, k *siteKeyView) {
+func replyOnboarding(w http.ResponseWriter, c onboardingConfig, k *siteKeyView, ai *serverAIReply) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(onboardingReply{1, c, k})
+	json.NewEncoder(w).Encode(onboardingReply{1, c, k, ai})
 }
 
 // siteOnboarding is the person-side read: the steps and the offer, never the
@@ -396,6 +402,7 @@ type siteOnboarding struct {
 	// Instructions is the site's part of the note conversation, which the
 	// person sees before anything reaches their agent.
 	Instructions onboardingInstructions `json:"instructions"`
+	AISettings   *serverAIReply         `json:"ai_settings,omitempty"`
 	AIKeySeeded  bool                   `json:"ai_key_seeded,omitempty"`
 	// SiteKeyCopy is the site key copy the site gave this person, from the
 	// site's own record: it says what was given, not what their Pi holds.
@@ -455,7 +462,10 @@ func (a *Auth) siteOnboardingHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, 405, "method_not_allowed")
 		return
 	}
-	c, ok := a.onboardingView()
+	a.mu.Lock()
+	ok = a.administrationHealthy()
+	c, ai := a.onboardingCopyLocked(), a.settings.aiSettings()
+	a.mu.Unlock()
 	if !ok {
 		safe(w, 503, "administration_unavailable")
 		return
@@ -467,6 +477,7 @@ func (a *Auth) siteOnboardingHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	v := personOnboarding(c, receipt)
+	v.AISettings = &serverAIReply{1, ai, providerregistry.Routes()}
 	v.SiteKeyCopy = a.copyView(s.identity.Subject)
 	json.NewEncoder(w).Encode(v)
 }
@@ -496,12 +507,15 @@ func (a *Auth) serverOnboardingHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet {
-		c, k, ok := a.onboardingWithKey()
+		a.mu.Lock()
+		ok := a.administrationHealthy()
+		c, k, ai := a.onboardingCopyLocked(), a.siteKey.view(), a.settings.aiSettings()
+		a.mu.Unlock()
 		if !ok {
 			safe(w, 503, "administration_unavailable")
 			return
 		}
-		replyOnboarding(w, c, k)
+		replyOnboarding(w, c, k, &serverAIReply{1, ai, providerregistry.Routes()})
 		return
 	}
 	if reason := a.authorizeWrite(r, s); reason != "" {
@@ -527,7 +541,7 @@ func (a *Auth) serverOnboardingHTTP(w http.ResponseWriter, r *http.Request) {
 		safe(w, status, code)
 		return
 	}
-	replyOnboarding(w, next, k)
+	replyOnboarding(w, next, k, nil)
 }
 
 // onboardingControl serves root's admin onboarding commands. onboarding_check

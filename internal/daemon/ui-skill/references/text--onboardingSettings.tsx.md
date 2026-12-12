@@ -198,6 +198,8 @@ const fi = {
     site_key_stored:
       "Sivuston avain on käytössä. Poista avain ennen kuin vaihdat tapaa.",
     invalid_key: "Avain ei kelpaa valitulle palvelulle.",
+    onboarding_world_conflict:
+      "Tämä palvelu ei kuulu palvelimen mallien maailmaan. Tarkista Palvelin-asetus ja valitse siihen kuuluva palvelu.",
     admin_required: "Ylläpito-oikeutesi on poistettu.",
     csrf_denied: "Istunto ei kelpaa enää. Lataa sivu uudelleen.",
     origin_denied: "Istunto ei kelpaa enää. Lataa sivu uudelleen.",
@@ -428,6 +430,8 @@ export const onboardingSettingsText = catalog(fi, {
     site_key_stored:
       "The site key is in use. Remove the key before changing the way.",
     invalid_key: "The key is not valid for the chosen service.",
+    onboarding_world_conflict:
+      "This service is outside the server's model world. Check the Server settings and choose a service in that world.",
     admin_required: "Your administrator rights have been removed.",
     csrf_denied: "The session is no longer valid. Reload the page.",
     origin_denied: "The session is no longer valid. Reload the page.",

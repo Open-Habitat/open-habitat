@@ -95,6 +95,7 @@ export const mutationClasses = {
   "server.live_limits": "confirmed",
   "server.access": "confirmed",
   "server.integrations": "confirmed",
+  "server.ai-settings": "confirmed",
   "server.onboarding": "confirmed",
   "server.onboarding.ai-key": "confirmed",
   "editor.handoff": "confirmed",

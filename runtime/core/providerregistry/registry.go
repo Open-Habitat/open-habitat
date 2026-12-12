@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 //go:embed routes.json
@@ -96,6 +97,39 @@ func KeyIDs() []string {
 func KeyBinding(provider string) (host, header string, ok bool) {
 	b := byID[provider]
 	return b.Host, b.Header, b.KeyShape != ""
+}
+
+// OnboardingRoute excludes legacy logins and plans that cannot yet be
+// kept out of unattended runs after a person connects them.
+func OnboardingRoute(r Route) bool { return !r.ExistingOnly && !r.InteractiveOnly }
+
+// OnboardingOffers lists the choices for replacing a site key.
+func OnboardingOffers() []string {
+	ids := []string{"all"}
+	for _, r := range bindings {
+		if OnboardingRoute(r.Route) {
+			ids = append(ids, r.Provider)
+		}
+	}
+	return ids
+}
+
+func SiteKeyIDs() []string {
+	return slices.DeleteFunc(KeyIDs(), func(id string) bool { return !SiteKeyRoute(id) })
+}
+
+func SiteKeyRoute(provider string) bool {
+	r, ok := Get(provider)
+	return ok && OnboardingRoute(r) && r.Payment == "api_key"
+}
+
+// SiteKeyField binds an iron file source to one route even if another
+// administrator write replaces the record between rendering and reload.
+func SiteKeyField(provider string) string { return "key_" + provider }
+
+func ValidSiteKey(provider, key string) bool {
+	return SiteKeyRoute(provider) && ValidKey(provider, key) &&
+		strings.HasPrefix(key, "sk-ant-") == (provider == "anthropic")
 }
 
 func ValidKey(provider, key string) bool {

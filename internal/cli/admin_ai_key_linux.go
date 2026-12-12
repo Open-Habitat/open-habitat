@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -52,14 +51,6 @@ type controlSeed struct {
 	Copy    *controlCopy    `json:"copy,omitempty"`
 }
 
-var aiKeyProviders = []string{"openai", "anthropic", "deepseek"}
-
-// aiKeyOffers are the replacement offers delete accepts: everything but
-// site_key itself.
-var aiKeyOffers = []string{"all", "chatgpt", "claude", "openai_key", "anthropic_key", "deepseek_key"}
-
-var aiKeyShape = regexp.MustCompile(`^sk-[A-Za-z0-9_-]{20,200}$`)
-
 const aiKeyEffects = "new people's Pi gets a copy at the sign-in that creates their account, only where they have no key for this provider; the key's own account pays for their use; people who already joined get it only with admin ai-key seed; a copy cannot be recalled, only revoked at the provider"
 
 // The seed's known effect for each answer of the person's daemon. Root is
@@ -103,7 +94,7 @@ func aiKeyRejection(err error) error {
 	}
 	switch c.code {
 	case "invalid_key":
-		return &cliError{code: c.code, message: "the gateway refused the key: it must be one literal sk-… key of 23–203 characters, sk-ant-… exactly for anthropic; nothing was changed", exit: 1}
+		return &cliError{code: c.code, message: "the gateway refused the key: supply a literal key for the selected provider route; nothing was changed", exit: 1}
 	case "site_key_unavailable":
 		return &cliError{code: c.code, message: "this server holds no site AI key; store one with admin ai-key set first", exit: 1}
 	case "key_proxy_none":
@@ -196,7 +187,7 @@ func adminAIKeyMove(args []string) (any, error) {
 }
 
 func adminAIKeyCommand(args []string) (any, error) {
-	const shape = "expected admin ai-key show, admin ai-key copies, admin ai-key set --provider openai|anthropic|deepseek --key-file <path|-> [--dry-run], admin ai-key delete --offer <offer> [--dry-run], admin ai-key seed --github-id <id> [--dry-run], or admin ai-key move --github-id <id> [--dry-run]"
+	const shape = "expected admin ai-key show, admin ai-key copies, admin ai-key set --provider <route-id> --key-file <path|-> [--dry-run], admin ai-key delete --offer <offer> [--dry-run], admin ai-key seed --github-id <id> [--dry-run], or admin ai-key move --github-id <id> [--dry-run]"
 	if len(args) == 0 {
 		return nil, usage(shape)
 	}
@@ -261,8 +252,8 @@ func adminAIKeyCommand(args []string) (any, error) {
 	switch verb {
 	case "set":
 		provider, ok := flags["--provider"]
-		if !ok || !slices.Contains(aiKeyProviders, provider) {
-			return nil, usage(fmt.Sprintf("invalid --provider %q; expected openai, anthropic or deepseek", provider))
+		if !ok || !providerregistry.SiteKeyRoute(provider) {
+			return nil, usage(fmt.Sprintf("invalid --provider %q; expected a site-key route: %s", provider, strings.Join(providerregistry.SiteKeyIDs(), ", ")))
 		}
 		path, ok := flags["--key-file"]
 		if !ok {
@@ -274,13 +265,14 @@ func adminAIKeyCommand(args []string) (any, error) {
 		}
 		// The gateway's own rule, checked before anything is sent; the
 		// message never echoes the value.
-		if !aiKeyShape.MatchString(key) || strings.HasPrefix(key, "sk-ant-") != (provider == "anthropic") {
-			return nil, usage("expected one literal API key on --key-file: sk-… of 23–203 letters, digits, _ or -, and sk-ant-… exactly for --provider anthropic")
+		if !providerregistry.ValidSiteKey(provider, key) {
+			return nil, usage(fmt.Sprintf("expected one literal API key for %s on --key-file", provider))
 		}
 		request = map[string]any{"provider": provider, "key": key}
 		operation = "ai_key_set"
 	case "delete":
 		offer, ok := flags["--offer"]
+		aiKeyOffers := providerregistry.OnboardingOffers()
 		if !ok || !slices.Contains(aiKeyOffers, offer) {
 			return nil, usage(fmt.Sprintf("invalid --offer %q; deleting the key needs the offer new people get instead: %s", offer, strings.Join(aiKeyOffers, ", ")))
 		}
