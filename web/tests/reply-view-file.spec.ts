@@ -54,7 +54,7 @@ const mine = (page: Page, text: string) =>
     .filter({ has: page.getByTestId("sent-quote") })
     .filter({ hasText: text });
 
-async function offers(page: Page, width: number) {
+async function startConversation(page: Page, width: number) {
   await page.setViewportSize({ width, height: 760 });
   await page.request.get("/fixture/conversations-reset");
   await page.request.get("/fixture/scenario?value=ready");
@@ -71,8 +71,13 @@ async function offers(page: Page, width: number) {
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await send(page, "Tee raportti");
   await expect(answer(page, "Tee raportti")).toBeVisible({ timeout: 20000 });
-  const id = new URL(page.url()).searchParams.get("conversation") ?? "";
-  const target = encodeURIComponent(id);
+  const id = new URL(page.url()).searchParams.get("conversation");
+  if (!id) throw new Error("conversation did not start");
+  return encodeURIComponent(id);
+}
+
+async function offers(page: Page, width: number) {
+  const target = await startConversation(page, width);
   const view = await page.request.get(
     `/fixture/view?target=${target}&native=1`,
   );
@@ -97,6 +102,26 @@ async function offers(page: Page, width: number) {
     ),
   };
 }
+
+test("@since-away a view offered while away starts the unread batch", async ({
+  page,
+}) => {
+  const target = await startConversation(page, 1440);
+  const conversation = page.url();
+  await page.goto("/workspaces");
+  const response = await page.request.get(
+    `/fixture/view?target=${target}&native=1`,
+  );
+  expect(response.status()).toBe(200);
+  const { view_id } = await response.json();
+  await page.goto(conversation);
+  const card = page
+    .getByTestId("view-offer")
+    .and(page.locator(`[data-view-id="${view_id}"]`));
+  const row = page.locator(".ah-feed > li").filter({ has: card });
+  await expect(row).toBeVisible();
+  await expect(row.getByTestId("new-since-away-divider")).toBeInViewport();
+});
 
 /** The corner control is always shown in the card's top-right corner and
  * the title keeps clear of it. */

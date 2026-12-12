@@ -1320,6 +1320,7 @@ export function savedTimeline(
 ) {
   const cutByRestart = restartCutReplies(entries, restartCut);
   const results = new Map<string, HistoryEntry>();
+  const nativeOrder = new Map(entries.map((entry, index) => [entry, index]));
   const calls = new Set<string>();
   for (const entry of entries)
     if (entry.kind === "assistant")
@@ -1365,8 +1366,10 @@ export function savedTimeline(
     id: string;
     kind: string;
     content: React.ReactNode;
-    /** Native message represented by this row for the return divider. */
+    /** Stable native key for the return divider. */
     awayEntry?: string;
+    /** Latest history entry represented by a grouped row. */
+    awayThrough?: string;
     /** This turn carries the live part of the running turn. */
     live?: boolean;
   }[] = [];
@@ -1378,6 +1381,7 @@ export function savedTimeline(
       items.push({
         id: `schedule-change:${entry.entry_key}`,
         kind: "habitat-line",
+        awayEntry: entry.entry_key,
         content: <ScheduleChangeLine fact={entry.schedule_change} />,
       });
     }
@@ -1519,17 +1523,28 @@ export function savedTimeline(
     const lastEntry = group[group.length - 1];
     const failure =
       lastEntry.stop_reason === "error" ? failedTurnLine(lastEntry) : undefined;
+    const drawn = failure ? group.slice(0, -1) : group;
+    // A turn counts once, but results and outgoing letters sit at their
+    // call, not at their later native position. Include them in its extent.
+    let through = lastEntry;
+    for (const entry of drawn) {
+      for (const block of entry.blocks ?? []) {
+        const result =
+          block.type === "toolCall" && block.tool_call_id
+            ? results.get(block.tool_call_id)
+            : undefined;
+        if (
+          result &&
+          (nativeOrder.get(result) ?? -1) > (nativeOrder.get(through) ?? -1)
+        )
+          through = result;
+      }
+    }
     items.push({
       id,
       kind: "assistant",
-      awayEntry: (failure ? group.slice(0, -1) : group).find((entry) =>
-        entry.blocks?.length
-          ? entry.blocks.some(
-              (block) =>
-                block.type === "text" && (block.text?.trim() || block.readable),
-            )
-          : entry.content.text?.trim(),
-      )?.entry_key,
+      awayEntry: group[0].entry_key,
+      awayThrough: through.entry_key,
       live: merged || undefined,
       content: (
         <AgentTurn
@@ -1547,7 +1562,7 @@ export function savedTimeline(
               : undefined
           }
           steps={[
-            ...(failure ? group.slice(0, -1) : group).flatMap(steps),
+            ...drawn.flatMap(steps),
             ...(merged && live && !ended ? live.steps : []),
           ]}
           working={merged && live?.working}
@@ -1663,6 +1678,7 @@ export function savedTimeline(
       items.push({
         id: entry.entry_key,
         kind: "habitat-line",
+        awayEntry: entry.entry_key,
         content: <ConversationLine fact={entry.conversation_line} />,
       });
       continue;
@@ -1672,6 +1688,7 @@ export function savedTimeline(
       items.push({
         id: entry.entry_key,
         kind: "rewind",
+        awayEntry: entry.entry_key,
         content: <RewindEntryRow entry={entry} entries={entries} />,
       });
       continue;
@@ -1682,6 +1699,7 @@ export function savedTimeline(
       items.push({
         id: entry.entry_key,
         kind: "marker",
+        awayEntry: entry.entry_key,
         content: <SessionSettingsRow marker={marker} />,
       });
       continue;
@@ -1707,6 +1725,8 @@ export function savedTimeline(
           items.push({
             id: `schedule-run:${entry.entry_key}`,
             kind: "habitat-line",
+            // The line and prompt are one native fact; start at the line.
+            awayEntry: entry.entry_key,
             content: <ScheduledRunLine fact={entry.scheduled_run} />,
           });
       }
@@ -1718,6 +1738,7 @@ export function savedTimeline(
         items.push({
           id: entry.entry_key,
           kind: entry.kind,
+          awayEntry: entry.scheduled_run ? undefined : entry.entry_key,
           content: (
             <Entry
               entry={entry}
@@ -2144,9 +2165,7 @@ function HistoryViewContent({
         ? JSON.stringify([store.identity, agent.agent_id])
         : undefined,
     entries,
-    messageRows: new Set(
-      timeline.flatMap((item) => (item.awayEntry ? [item.awayEntry] : [])),
-    ),
+    timeline,
     feed: stream,
     following,
     hold: () => capture(true),

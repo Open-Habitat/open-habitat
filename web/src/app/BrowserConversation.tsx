@@ -2751,9 +2751,7 @@ function BrowserConversationContent({
         ? JSON.stringify([identity, id])
         : undefined,
     entries,
-    messageRows: new Set(
-      timeline.flatMap((item) => (item.awayEntry ? [item.awayEntry] : [])),
-    ),
+    timeline,
     feed,
     following: wasAtBottom,
     skip: !!searchJump,

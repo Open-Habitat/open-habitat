@@ -97,8 +97,8 @@ import {
 // which gives the browser back when the person drives.
 
 type OfferControls = {
-  /** The installation offers views (it has a view origin). */
-  views: boolean;
+  /** The installation offers views; undefined until its availability is read. */
+  views: boolean | undefined;
   /** The item open in the panel. */
   openedId?: string;
   state: (id: string) => ViewOfferState;
@@ -123,6 +123,11 @@ type OfferControls = {
 };
 
 const OfferContext = createContext<OfferControls | null>(null);
+
+export function useViewOfferAvailability() {
+  const controls = useContext(OfferContext);
+  return controls ? controls.views : false;
+}
 
 type GuideControls = {
   /** The guide owner of the conversation shown now. */
@@ -239,7 +244,8 @@ export function ViewHost({
 }) {
   // Views exist only where the installation configures a view origin; until
   // the list answers, no view offer is shown.
-  const [enabled, setEnabled] = useState(false);
+  const [viewsAvailable, setViewsAvailable] = useState<boolean>();
+  const enabled = viewsAvailable === true;
   // Each conversation's views as its own read last answered, and the views
   // its cards have shown since that read began, which it may not have
   // reached; a later read answers for those noted before it began, so a
@@ -314,7 +320,7 @@ export function ViewHost({
   useEffect(() => {
     viewSeq.current++;
     person.current++;
-    setEnabled(false);
+    setViewsAvailable(undefined);
     setLists({});
     setNoted([]);
     listSeq.current = {};
@@ -334,11 +340,18 @@ export function ViewHost({
   // offers views at all; a conversation's chip reads its own views.
   const readViews = useCallback((signal?: AbortSignal) => {
     const seq = ++viewSeq.current;
-    return listViews(signal).then((list) => {
-      if (signal?.aborted || seq !== viewSeq.current) return list;
-      setEnabled(list !== null);
-      return list;
-    });
+    return listViews(signal).then(
+      (list) => {
+        if (!signal?.aborted && seq === viewSeq.current)
+          setViewsAvailable(list !== null);
+        return list;
+      },
+      (error: unknown) => {
+        if (!signal?.aborted && seq === viewSeq.current)
+          setViewsAvailable((previous) => previous ?? false);
+        throw error;
+      },
+    );
   }, []);
 
   useEffect(() => {
@@ -714,7 +727,7 @@ export function ViewHost({
   );
   const controls = useMemo<OfferControls>(
     () => ({
-      views: enabled,
+      views: viewsAvailable,
       openedId: current,
       state: (id) => states[id] ?? "idle",
       toggle,
@@ -728,7 +741,7 @@ export function ViewHost({
       readViewsOf,
     }),
     [
-      enabled,
+      viewsAvailable,
       current,
       states,
       toggle,

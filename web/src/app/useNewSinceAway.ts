@@ -1,38 +1,51 @@
 import { type RefObject, useEffect, useLayoutEffect, useState } from "react";
 import type { HistoryEntry } from "./history";
 import { isReadingIntro, scrollToEnd } from "./useReadingPosition";
+import { useViewOfferAvailability } from "./ViewHost";
 
-/** Only rows after a known checkpoint can be called new. A first visit or
- * a checkpoint outside the loaded window must not label old history new. */
+type TimelineRow = { awayEntry?: string; awayThrough?: string };
+type UnreadRow = { key: string; through: string; index: number };
+
+/** Use native history order, not creation timestamps: the checkpoint names
+ * an entry on this branch. Return rows in display order for the divider. */
 export function unreadAfter(
   entries: readonly Pick<HistoryEntry, "entry_key">[],
   checkpoint: string | null,
-  messageRows: ReadonlySet<string>,
-) {
-  const index = entries.findIndex((entry) => entry.entry_key === checkpoint);
-  return index < 0
-    ? []
-    : entries
-        .slice(index + 1)
-        .flatMap(({ entry_key }) =>
-          messageRows.has(entry_key) ? [entry_key] : [],
-        );
+  timeline: readonly TimelineRow[],
+): UnreadRow[] {
+  const mark = entries.findIndex((entry) => entry.entry_key === checkpoint);
+  if (mark < 0) return [];
+  const newer = new Map(
+    entries.slice(mark + 1).map(({ entry_key }, index) => [entry_key, index]),
+  );
+  return timeline.flatMap(({ awayEntry, awayThrough }) => {
+    if (!awayEntry) return [];
+    const through = awayThrough ?? awayEntry;
+    const index = newer.get(through);
+    return index === undefined ? [] : [{ key: awayEntry, through, index }];
+  });
 }
 
 const readDelay = 1000;
-type Batch = { keys: string[]; read: ReadonlySet<string>; through: string };
+type Batch = { rows: UnreadRow[]; read: ReadonlySet<string>; through: string };
 
-/** Do not persist a later read across a gap: the next visit begins at the
- * first unread message, even if the person skimmed the end first. */
+/** Persist only a contiguous read prefix in native order. A displayed row
+ * can stand out of that order (e.g. a schedule line after its turn). */
 export function readThrough(batch: Batch) {
-  const gap = batch.keys.findIndex((key) => !batch.read.has(key));
-  return gap < 0 ? batch.through : batch.keys[gap - 1];
+  let gap = Infinity;
+  for (const row of batch.rows)
+    if (!batch.read.has(row.key)) gap = Math.min(gap, row.index);
+  if (gap === Infinity) return batch.through;
+  let last: UnreadRow | undefined;
+  for (const row of batch.rows)
+    if (row.index < gap && (!last || row.index > last.index)) last = row;
+  return last?.through;
 }
 
 export function useNewSinceAway({
   scope,
   entries,
-  messageRows,
+  timeline,
   feed,
   following,
   hold,
@@ -40,7 +53,7 @@ export function useNewSinceAway({
 }: {
   scope: string | undefined;
   entries: readonly HistoryEntry[];
-  messageRows: ReadonlySet<string>;
+  timeline: readonly TimelineRow[];
   feed: RefObject<HTMLElement | null>;
   following: RefObject<boolean>;
   hold: () => void;
@@ -49,11 +62,13 @@ export function useNewSinceAway({
   const [visit, setVisit] = useState<{ scope: string; batch?: Batch }>();
   const [dividerSeen, setDividerSeen] = useState(false);
   const [placed, setPlaced] = useState(false);
+  const viewsAvailable = useViewOfferAvailability();
   const storageKey = scope && `nah:since-away:${scope}`;
   const tail = entries.at(-1)?.entry_key;
   const batch = visit?.scope === scope ? visit?.batch : undefined;
-  const first = batch?.keys[0];
-  const remaining = batch?.keys.filter((key) => !batch.read.has(key)) ?? [];
+  const first = batch?.rows[0].key;
+  const remaining =
+    batch?.rows.flatMap(({ key }) => (batch.read.has(key) ? [] : [key])) ?? [];
   const save = (key: string) => {
     if (!storageKey) return;
     try {
@@ -78,16 +93,29 @@ export function useNewSinceAway({
     } catch {
       // An unavailable checkpoint behaves like a first visit.
     }
-    // Before the timeline has drawn its message rows nothing can be told
-    // unread; wait for them rather than treat the stored checkpoint as spent.
-    if (previous && !messageRows.size) return;
-    const keys = unreadAfter(entries, previous, messageRows);
-    if (!keys.length) save(tail);
+    // Wait for the saved timeline rather than spend a stored checkpoint
+    // before the rows that could carry its divider have been drawn.
+    if (previous && !timeline.some((row) => row.awayEntry)) return;
+    let rows = unreadAfter(entries, previous, timeline);
+    // Do not mark an invisible offer, or spend the checkpoint while the
+    // installation's view capability is still loading on a return.
+    if (rows.length && viewsAvailable !== true) {
+      const offers = new Set(
+        entries.flatMap((entry) =>
+          entry.notice?.view ? [entry.entry_key] : [],
+        ),
+      );
+      const visible = rows.filter(({ key }) => !offers.has(key));
+      if (viewsAvailable === undefined && visible.length !== rows.length)
+        return;
+      rows = visible;
+    }
+    if (!rows.length) save(tail);
     setPlaced(false);
     setDividerSeen(false);
     setVisit({
       scope,
-      batch: keys.length ? { keys, read: new Set(), through: tail } : undefined,
+      batch: rows.length ? { rows, read: new Set(), through: tail } : undefined,
     });
   });
 
@@ -149,7 +177,7 @@ export function useNewSinceAway({
       !placed ||
       !visit ||
       skip ||
-      batch.read.size === batch.keys.length
+      batch.read.size === batch.rows.length
     )
       return;
     const started = new Map<string, number>();
@@ -214,7 +242,7 @@ export function useNewSinceAway({
 
   return {
     first,
-    total: batch?.keys.length ?? 0,
+    total: batch?.rows.length ?? 0,
     remaining,
     dividerSeen,
     jump: () => {

@@ -2,13 +2,14 @@
 created: 2026-12-12
 updated: 2026-12-12
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: chat
 source_ref: chat:2026-12-12/new-since-away-cards
 lane: unlaned
 related: ['@new-since-away']
 preparation: ready
+closed: 2026-12-12
 ---
 
 # Uutta, kun olit poissa -raja ohittaa kortit: raja alkaa vasta uuden kortin jälkeen
