@@ -38,3 +38,9 @@ Yksi lista, in production behind an experimental card), but not onboarding.
 Round 1 (four directions on who decides the model world) is in
 `result.md`. Waiting for Jari's choice of direction, and his answer on
 whether the world is only the onboarding default or a server-wide limit.
+
+## Decisions
+
+### 2026-12-12T08:24:04Z · @jari
+
+(via conductor) 12.12.2026: round 1 direction Maailma (the administrator sets server location and models: Chinese / Western / both; everything after is limited to it). Open: whether the world is only the onboarding default or a server-wide limit; next round prototypes that.
