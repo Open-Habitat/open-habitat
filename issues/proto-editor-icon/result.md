@@ -1,3 +1,46 @@
+# Editorin kuvake · kierros 3 (12.12.2026)
+
+## Lyhyesti Jarille
+
+Jarin vastaus kierrokseen 2: kärki tunnistetaan vain, kun sitä pitää käsi, ja Kursori-muunnelmia halutaan lisää. Kierros 3 piirtää kolme kättä ja kuusi uutta Kursoria. Valitsimessa ovat perheet **1 Käsi**, **2 Kursori** ja **3 Kaikki** (yhdeksän piirrosta). Jokaisessa kuvake on oikeissa paikoissaan (keskustelun otsake pääteen vieressä kiinni ja auki, Avaa editorissa -painike, asetusten rivi) päivänä ja yönä, koossa 16/20/24 px naapureiden (pääte, tiedosto, kansio, mallin merkki) vieressä sekä suurennettuna. Vertailussa ovat aina nykyinen, kierroksen 1 Kursori ja kierroksen 2 N3.
+
+| # | Piirros | Mitä näkyy |
+| --- | --- | --- |
+| H1 Nyrkki ja kärki | täytetty nyrkki, neljä rystystä, kynä lähtee viistoon vasemmalle alas, kärjessä rako | selkein käsi: lukee kädeksi, joka kirjoittaa, 20 ja 24 px:ssä; 16 px:ssä rystyset häviävät |
+| H2 Nyrkki ja viiva | pienempi nyrkki, kärjen alla musteviiva | viiva sanoo kirjoittamisen mutta sulaa 16 px:ssä |
+| H3 Ääriviivakäsi | sama käsi ääriviivana, kärki täytetty | kevyempi, perheen viivalla; sormiraot sulavat 16 px:ssä |
+| K4 I-palkki | pelkkä I-palkki | yksinkertaisin, mutta sanoo tekstin kohdan, ei editoria |
+| K5 Lisäysmerkki | kolme riviä ja ^ viimeisen alla | lukee pienenä, mutta merkki on ohut |
+| K6 Tekstikenttä | kehys, lyhyt teksti ja kursori | muistuttaa päätettä (kehys) |
+| K7 Pitkä kursori | neljä eripituista riviä, iso paksu kursori | kierroksen 1 Kursori painavampana |
+| K8 Keskirivi | kolme pitkää riviä, I-palkki keskimmäisellä | tiheä 16 px:ssä |
+| K9 Lohkokursori | kolme ohutta riviä, täytetty lohko | lähellä päätteen kursoria |
+
+**Suositus: H1 Nyrkki ja kärki.** Kynä lukee kynäksi, kun sitä pitää nyrkki, ja täytetty siluetti erottuu päätteestä ja tiedostosta (arvioitu silmällä koko- ja naapurivertailusta, ei mitattu). Rehellinen raja: 16 px:ssä kuvake on tumma nyrkin muotoinen läikkä ja kärki; rystyset eivät erotu. Hinta: perheen ääriviivakuvakkeiden joukossa täytetty ja painava, ja yksi uusi piirros `Icon.tsx`:n `editor`-merkinnässä (maski sormiraoille ja kärjen raolle), ei uutta kuvakenimeä. Varasuunta: K7 Pitkä kursori. K4–K6 eivät paranna kierroksen 1 Kursoria.
+
+Sivu: `design-system/prototypes/rounds/2026-12-12-editorin-ikoni-3/`, rakennettu
+`design-system/prototypes/dist/2026-12-12-editorin-ikoni-3/offline.html`
+(`node design-system/prototypes/build-round.mjs rounds/2026-12-12-editorin-ikoni-3`; ei versionhallinnassa).
+Yksi tiedosto, ei kehyksiä, ei navigointia, ei verkkopyyntöjä. Päivä ja Yö ovat aina rinnakkain. Tarkistettu `check-round.mjs`:llä (28 kuvaa, ei konsolivirheitä) ja omilla kuvilla leveyksillä 1600, 1280, 1000 ja 390 (ei vaakavieritystä). Kuvat: `/var/tmp/agent-keep/proto-editor-icon/r3/`.
+
+## Mitä näkymä olettaa hostilta
+
+Ei mitään.
+
+## Kysymykset Jarille
+
+1. H1 (suositus), H2, H3, jokin Kursori (K7 varasuunta) vai kierroksen 1 Kursori sellaisenaan?
+2. Käykö painava täytetty nyrkki otsakkeen kuvakkeeksi, vai onko perheen kevyt ääriviiva tärkeämpi (silloin Kursori)?
+3. Kierroksen 1 kysymys 3 on yhä auki: haluatko editorille paikan railiin tai kuvakkeen paneelin välilehteen?
+
+## Päätökset myöhempää tarkistusta varten (kierros 3)
+
+- **Kolme kättä, ei neljää.** Neljäs yritys (peukalo kynän päällä) oli sekava 16 px:ssä ja jätettiin pois.
+- **Käsi on etunäkymän nyrkki, ei sivulta piirretty kynäote.** Vaihtoehto: peukalo ja etusormi kynän ympärillä; ne eivät erotu pienessä koossa, nyrkki erottuu.
+- **Kursorit numeroitu K4–K9** jatkamaan kierroksen 2 K1–K3:a; K1–K3 eivät ole mukana, koska ne eivät parantaneet Kursoria.
+- **Valitsimessa perheet 1 Käsi, 2 Kursori ja 3 Kaikki**, kuten kierroksella 2. Vertailurivit: nykyinen, kierroksen 1 Kursori ja N3.
+- **Rakennuksessa käytettiin päätyöpuun `web/node_modules`-hakemistoa symlinkkinä** (ei versionhallinnassa; poistettu ennen commitia).
+
 # Editorin kuvake · kierros 2 (12.12.2026)
 
 ## Lyhyesti Jarille
