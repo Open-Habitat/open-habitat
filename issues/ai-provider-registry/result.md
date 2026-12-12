@@ -472,3 +472,63 @@ palveluntarjoajilla tai henkilöiden avaimilla. Katselmointi ja kuvat:
 
 Julkaisuun vaihtuvat sovellus ja sen käyttöliittymäohje. Systemd-yksiköt,
 proxy- tai runtime-pinnit ja asennettavien tiedostojen sijoittelu eivät muutu.
+
+## Part 3: rekisteri mallivalitsimessa
+
+Sama mallilista on kirjoituskentässä, uuden keskustelun korjaavassa
+valitsimessa, palautuksessa, työtilan mallissa sekä asetusten oletus- ja
+tilannekatsausmallissa. Tilaukset ja API-avaimet näyttävät kytketyt reitit
+Tekoäly-asetusten järjestyksessä, palvelimen mallimaailma ensin. Palvelun
+nimen alla näkyy tilin alue; sama malli kahdella reitillä on
+kaksi eri valintaa. Valinnan vaikutus ei muutu: keskustelun valinta ei
+kirjoita Pi:n oletusta, palautus käynnistyy erillisestä painikkeesta ja
+asetusten oletus tallentuu suoraan. Selitystila ja agentin käyttöliittymäohje
+on päivitetty.
+
+Käyttöönoton DeepSeek-tapauksen vanhassa selainjäljessä sekä tunnusten luku
+että tallennus palauttivat 503:n. Testin Pi SDK oli 1.9.0, vaikka natiivi
+apuri edellyttää 1.10.0:aa. Synteettisen kodin lukukoe toisti hylkäyksen
+vanhalla versiolla ja onnistui lukittuun versioon asennetulla paketilla.
+Testi tarkistaa nyt luvun, tallennusvastauksen, tallennetun päätteen ja
+sen, ettei koko arvo näy. Muut vaihtoehdot -testi kokeilee GLM-reittiä
+kokonaismäärän sijasta. Samalla korjattiin erillinen käyttöliittymän
+ajoitusvirhe: myöhäinen alkuluku ei enää voi peittää tallennuskuittia.
+
+### Decisions for later review
+
+- **Yksi mallilista jää oletukseksi.** Kokeilukortti oli jo poistettu
+  kokeilujen valmistuessa; sitä ei palautettu. Nyt myös viimeiset vanhat
+  palveluntarjoajapainikkeet poistettiin. Talteen jäänyt pois-asetus ei
+  palauta vanhaa valitsinta.
+- **Mallimaailma järjestää, ei piilota kytkentöjä.** Manner-Kiinassa länsimaiset
+  reitit näkyvät ryhmänsä lopussa estettyinä syyn kanssa, kuten valitussa
+  prototyypissä. Muualla niiden ja kiinalaisten reittien järjestys seuraa
+  palvelimen oletusta, mutta kummankin maailman kytketyistä reiteistä voi
+  valita. Jos asetuksia ei saada, valitsin tarjoaa uuden luvun sen sijaan,
+  että arvaisi palvelimen sijainnin.
+- **Tyhjän listan linkit** näyttävät yhden pikavalinnan palvelua ja
+  maksutapaa kohden; alue valitaan kytkennässä. Linkit vievät asetuksiin
+  eivätkä avaa avainikkunaa valitsimen päälle.
+- **Kimi Code ja Qwen Token Plan jäävät piiloon**, kunnes ajastetut ajot ja
+  workerit kunnioittavat vuorovaikutteisen käytön rajaa myös periessään
+  mallin. Ehto on kirjattu triagea odottavaksi työksi
+  `interactive-only-model-routes`. Oikeiden mallien laatuarvio ennen
+  markkinointia ei kuulu tähän toteutukseen.
+
+**Katselmointi:** oma rajattu katselmointi sekä riippumaton Claude Fable
+-katselmointi käyttöliittymän tilasta ja reittien valittavuudesta. Korjattiin
+uuden keskustelun valinnan jääminen listaan, kun isäntänäkymä nollasi sen,
+sekä palvelimen asetusten lukuvirhe, josta ei voinut toipua samassa
+valitsimessa. Tunnusten omistava polku, sopimus ja daemonin tila eivät
+muuttuneet.
+
+**Tarkistus:** webin lint, TypeScript ja 2 559 testiä sekä generoidun
+käyttöliittymäohjeen tarkistus läpi. Kolme kohdennettua Chromium-kierrosta
+(49 tavallista ja 3 lab-tapausta kierroksessa) kattoivat valitsimet,
+asetusten tallennuksen ja käyttöönoton. Lisäksi läpi menivät tavallinen ja
+lab-palautus sekä neljä Selitystilan tapausta. Kytkettyjen länsimaisten ja
+kiinalaisten reittien järjestys tarkistettiin synteettisellä luettelolla ja
+palvelimen oikeilla asetuksilla: Muu maailma / Molemmat ja Manner-Kiina /
+Kiinalaiset. Selityskortti katsottiin suomeksi ja englanniksi 1440 ja 390
+pikselissä. Selaintestit eivät käyttäneet oikeita palveluntarjoajatilejä.
+Aineisto: `/var/tmp/agent-keep/ai-provider-registry/part3/`.

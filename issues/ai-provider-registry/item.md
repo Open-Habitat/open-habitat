@@ -3,7 +3,7 @@ created: 2026-11-24
 updated: 2026-12-12
 type: feature
 reporter: Jari
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:2026-11-24/ai-provider-registry
@@ -15,6 +15,9 @@ commits:
   summary: 'part 1: provider registry and credentials'
 - hash: 600d5a90593a72d3ae26ad50ae728d521655bb4c
   summary: server location and registry-backed onboarding
+- hash: ddf82e5ca
+  summary: registry-backed picker on remaining surfaces
+closed: 2026-12-12
 ---
 
 # AI options: a provider registry with GLM, Kimi, MiniMax, Qwen and other Pi providers, global and China endpoints
