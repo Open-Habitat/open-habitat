@@ -82,6 +82,8 @@ class ReferenceTest(unittest.TestCase):
                 shutil.copy2(repo / "scripts" / name, root / "scripts" / name)
             for folder in ("systemd", "sysusers.d", "tmpfiles.d", "apparmor.d", "needrestart", "licenses", "site"):
                 shutil.copytree(repo / folder, root / folder)
+            registry = "runtime/core/providerregistry"
+            shutil.copytree(repo / registry, root / registry)
             for name in ("go.mod", "go.sum", "policy.go"):
                 (root / name).write_text("")
             (root / "web/dist/index.html").write_text("production fixture")
@@ -106,8 +108,8 @@ class ReferenceTest(unittest.TestCase):
             stale.write_text("stale-marker")
             obsolete = root / generator.OUTPUT / "removed.ts.md"
             obsolete.write_text("obsolete-marker")
-            # Observe all three actual package build invocations at the compiler
-            # boundary; the real compiler/archive verification is tested separately.
+            # Check the staged source at the compiler boundary; real compiler
+            # and archive verification are tested separately.
             go = root / "bin/go"
             go.write_text('''#!/usr/bin/env python3
 from pathlib import Path
@@ -115,6 +117,9 @@ import sys
 refs = Path("internal/daemon/ui-skill/references")
 assert "fresh-source-marker" in (refs / "app--settingsIndex.ts.md").read_text()
 assert not (refs / "removed.ts.md").exists()
+# The Go package lives beside the runtime's shared data, which it embeds.
+registry = Path("runtime/core/providerregistry")
+assert (registry / "registry.go").is_file() and (registry / "routes.json").is_file()
 out = Path(sys.argv[sys.argv.index("-o") + 1])
 out.write_text("#!/bin/sh\\necho operator-fixture\\n")
 out.chmod(0o755)
