@@ -1,6 +1,6 @@
 ---
 created: 2026-11-24
-updated: 2026-11-29
+updated: 2026-12-12
 type: feature
 reporter: Jari
 status: open
@@ -9,7 +9,7 @@ provenance: chat
 source_ref: chat:2026-11-24/ai-provider-registry
 lane: ai-providers
 lane_seq: 1
-preparation: pending
+preparation: ready
 ---
 
 # AI options: a provider registry with GLM, Kimi, MiniMax, Qwen and other Pi providers, global and China endpoints
@@ -92,3 +92,7 @@ Jari 29.11.2026 (2): he did not like round 1. Redo as separate prototypes, one s
 ### 2026-11-29T19:57:51Z · @jari
 
 (via conductor) Jari 29.11.2026 (round 3, model picker): Yksi lista, this time straight to production to feel it there. One credential per Pi provider id (SuperGrok vs xAI key, Kimi Code sign-in vs key) is acceptable for now. Claude subscription (claude-bridge) and Anthropic key (anthropic) are separate provider ids and coexist, as do ChatGPT (openai-codex) and an OpenAI key.
+
+### 2026-12-12T07:48:37Z · @jari
+
+(via conductor) 12.12.2026: build the registry now, alongside the onboarding prototype (proto-onboarding-model-world). Cut into landings: (1) registry and daemon/CLI/contract credentials for every registered key route with its region, (2) Settings › Tekoäly as Pikavalinnat, (3) the model picker's routes, (4) onboarding once the prototype direction is chosen.
