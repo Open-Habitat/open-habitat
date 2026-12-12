@@ -1,0 +1,166 @@
+/* Editori oikealle, kierros 1. Review chrome (eo-bar, controls, notes), the
+   boxes that hold the production shell, the right side's layout rules (the
+   split, the tab strip, the back row, the side-by-side panes) and the stand-ins
+   for the editor and a view's content. Tokens only. */
+
+/* The production shell locks html/body to the window; this page scrolls. */
+html, body { margin: 0; background: var(--ah-bg); height: auto !important; overflow: visible !important; }
+.eo-review { color: var(--ah-ink); font: var(--ah-size-ui) / var(--ah-lh-ui) var(--ah-font); padding-bottom: 96px; }
+
+.eo-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
+  padding: 10px clamp(12px, 3vw, 32px); background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line); font-size: 13px;
+}
+.eo-bar select { font: inherit; }
+.eo-decides { flex: 1 1 28rem; min-width: 0; color: var(--ah-ink); font-weight: 600; }
+.eo-state { color: var(--ah-muted); margin: 8px 0; }
+.eo-axis { margin: 8px 0 0; color: var(--ah-ink); font-size: 12.5px; }
+.eo-lines { margin: 2px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-ink-2); font-size: 12.5px; }
+.eo-lines li[aria-current] { color: var(--ah-ink); font-weight: 600; }
+.eo-lines { padding-left: 0; }
+.eo-recommend { margin: 8px 0 0; font-size: 12.5px; color: var(--ah-accent-ink); }
+@media (max-width: 800px) {
+  .eo-bar { padding: 8px 12px; }
+}
+
+.eo-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px clamp(8px, 3vw, 32px) 4px; }
+.eo-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-sunken); }
+.eo-seg button { padding: 4px 10px; border: 0; border-radius: var(--ah-r-sm); background: transparent; color: var(--ah-ink-2); font: inherit; font-size: var(--ah-size-meta); cursor: pointer; }
+.eo-seg button[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: 0 0 0 1px var(--ah-line); }
+.eo-sim {
+  padding: 4px 10px; border: 1px dashed var(--ah-line-strong); border-radius: var(--ah-r-sm);
+  background: var(--ah-surface); color: var(--ah-ink-2); font: inherit; font-size: var(--ah-size-meta); cursor: pointer;
+}
+.eo-hint { color: var(--ah-muted); font-size: var(--ah-size-meta); }
+
+.eo-stage { display: block; padding: 8px clamp(8px, 3vw, 32px) 0; }
+.eo-col { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.eo-col figcaption { color: var(--ah-ink-2); font-size: var(--ah-size-meta); font-weight: 600; }
+.eo-phone { justify-items: start; }
+
+/* A production shell in a box; its fixed shell is made absolute to fill it. */
+.eo-frame {
+  position: relative; height: clamp(620px, calc(100dvh - 140px), 860px);
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-lg); overflow: hidden; background: var(--ah-bg);
+}
+.eo-frame[data-sim] { flex: none; }
+.eo-frame-inner { position: absolute; inset: 0; }
+.eo-frame .ah-app-shell:has(.ah-rail) { position: absolute; inset: 0; height: 100%; min-height: 0; }
+.eo-frame .ah-app-shell { min-height: 0; }
+/* A simulated width keeps the rail's fixed width; the adaptive rail reads the window. */
+.eo-frame[data-sim] .ah-shell-body.ah-shell-body { --ah-rail-width: var(--ah-rail-fixed-width) !important; }
+.eo-phonebox {
+  position: relative; width: 390px; height: clamp(620px, calc(100dvh - 140px), 844px);
+  border: 1px solid var(--ah-line); border-radius: 22px; overflow: hidden; background: var(--ah-bg);
+}
+@media (max-width: 800px) {
+  .eo-stage { padding-inline: 0; }
+  /* The phone shell has fixed parts (drawer, top bar); keep them in the box. */
+  .eo-frame { contain: layout paint; height: 760px; border-radius: 0; border-inline: 0; }
+  .eo-col figcaption { padding-inline: 8px; }
+}
+
+/* ---------- The right side's layout: one row, the panel against ViewHost's bounds ---------- */
+.eo-main-wrap { height: 100%; min-width: 0; min-height: 0; display: flex; }
+.eo-main { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; height: 100%; }
+.eo-conv { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.eo-conv[hidden] { display: none; }
+.eo-conv > * { flex: 1; min-height: 0; }
+.eo-conv[data-left] { border-inline: 1px solid var(--ah-line); }
+.eo-main[data-cover] > .eo-conv { visibility: hidden; }
+
+.eo-pane {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1;
+  border-left: 1px solid var(--ah-line); background: var(--ah-surface);
+}
+.eo-pane[hidden] { display: none; }
+.eo-pane[data-pane="editor"] { order: 2; }
+.eo-pane[data-pane="view"], .eo-pane[data-pane="tabs"] { order: 2; }
+.eo-pane[data-cover] { position: absolute; inset: 0; z-index: 5; width: auto; flex: none; border-left: 0; }
+.eo-pane-body { position: relative; flex: 1; min-height: 0; overflow: auto; background: var(--ah-bg); container: eo-body / inline-size; }
+.eo-pane-body[hidden] { display: none; }
+.eo-main .ah-view-divider { order: 1; }
+
+/* The row above the header: back to the conversation, back to the displaced one. */
+.eo-nav { display: flex; justify-content: space-between; gap: var(--ah-s2); border-bottom: 1px solid var(--ah-line); background: var(--ah-surface); }
+.eo-nav > .ah-offer-pane-back { border-bottom: 0; background: transparent; }
+.eo-nav > .ah-offer-pane-back:last-child { margin-inline-start: auto; }
+.eo-nav > .ah-offer-pane-back:hover, .eo-conv-back:hover { color: var(--ah-ink); }
+
+/* ---------- Tab strip (1, and 4 when the right side is narrow) ---------- */
+.eo-tabbar { display: flex; align-items: stretch; flex: none; gap: var(--ah-s1); padding: 0 var(--ah-s2) 0 var(--ah-s2); border-bottom: 1px solid var(--ah-line); background: var(--ah-surface); }
+.eo-conv-back { border-bottom: 0; background: transparent; padding-inline: var(--ah-s2); }
+.eo-tabs { display: flex; flex: 1; min-width: 0; gap: 2px; align-items: stretch; overflow-x: auto; scrollbar-width: none; }
+.eo-tab { display: inline-flex; align-items: center; min-width: 0; border-bottom: 2px solid transparent; color: var(--ah-ink-2); }
+.eo-tab[data-kind="editor"] { flex: none; }
+.eo-tab[data-active] { border-bottom-color: var(--ah-accent); color: var(--ah-ink); }
+.eo-tab > button[role="tab"] {
+  display: inline-flex; align-items: center; gap: var(--ah-s2); min-width: 0; max-width: 16rem; min-height: 40px; padding: 0 var(--ah-s2) 0 var(--ah-s3);
+  border: 0; background: transparent; color: inherit; font: inherit; font-size: var(--ah-size-ui); cursor: pointer;
+}
+.eo-tab > button[role="tab"] > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eo-tab[data-active] > button[role="tab"] { font-weight: 600; }
+.eo-tab > button[role="tab"]:focus-visible { outline: var(--ah-focus-width) solid var(--ah-accent); outline-offset: -2px; border-radius: var(--ah-r-sm); }
+.eo-tabbar .ah-editor-controls { align-self: center; }
+
+/* ---------- Phone: the panel covers the conversation, as ViewHost does ---------- */
+.eo-main[data-cover] .ah-offer-pane-back { min-height: 40px; }
+
+/* ---------- Stand-in for VS Code (a frame in the product) ---------- */
+.eo-code { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); height: 100%; min-height: 0; background: var(--ah-surface); }
+.eo-code-tree { display: grid; align-content: start; gap: 1px; padding: var(--ah-s3) var(--ah-s2); border-right: 1px solid var(--ah-line); background: var(--ah-sunken); font: 12px/1.4 var(--ah-mono); overflow: auto; }
+.eo-code-tree strong { padding: 0 var(--ah-s2) var(--ah-s2); font: 600 var(--ah-size-meta) var(--ah-font); color: var(--ah-ink-2); }
+.eo-code-tree > * { padding: 3px var(--ah-s2); border: 0; border-radius: var(--ah-r-sm); background: transparent; color: var(--ah-ink-2); text-align: left; font: inherit; overflow-wrap: anywhere; }
+.eo-code-tree button { cursor: pointer; color: var(--ah-ink); }
+.eo-code-tree button:hover { background: var(--ah-hover); }
+.eo-code-tree button[aria-current] { background: var(--ah-accent-soft); color: var(--ah-accent-ink); }
+.eo-code-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.eo-code-tabs { display: flex; flex: none; overflow-x: auto; border-bottom: 1px solid var(--ah-line); background: var(--ah-sunken); }
+.eo-code-tabs button { padding: 7px var(--ah-s4); border: 0; border-right: 1px solid var(--ah-line); background: transparent; color: var(--ah-ink-2); font: 12px var(--ah-mono); cursor: pointer; white-space: nowrap; }
+.eo-code-tabs button[aria-selected="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: inset 0 2px 0 var(--ah-accent); }
+.eo-code-crumb { flex: none; margin: 0; padding: 4px var(--ah-s4); color: var(--ah-muted); font: 11.5px var(--ah-mono); border-bottom: 1px solid var(--ah-line-soft); }
+.eo-code-lines { flex: 1; margin: 0; padding: var(--ah-s3) 0; overflow: auto; font: 12.5px/1.6 var(--ah-mono); color: var(--ah-ink); tab-size: 2; }
+.eo-line { display: block; padding-right: var(--ah-s4); white-space: pre; }
+.eo-line i { display: inline-block; width: 3.2em; padding-right: 1.2em; text-align: right; color: var(--ah-muted); font-style: normal; user-select: none; }
+.eo-line[data-hit] { background: var(--ah-accent-soft); box-shadow: inset 2px 0 0 var(--ah-accent); }
+.eo-t-k { color: var(--ah-syntax-keyword); }
+.eo-t-s { color: var(--ah-syntax-string); }
+.eo-t-n { color: var(--ah-syntax-number); }
+.eo-t-c { color: var(--ah-syntax-comment); font-style: italic; }
+/* A narrow editor drops the file tree, as VS Code's own sidebar does. */
+@container eo-body (width < 560px) { .eo-code { grid-template-columns: minmax(0, 1fr); } .eo-code-tree { display: none; } }
+
+/* ---------- Stand-in for a view's content ---------- */
+.eo-viewbody { padding: var(--ah-s6) var(--ah-s6); max-width: 36rem; display: grid; gap: var(--ah-s3); }
+.eo-viewbody h3 { margin: 0; font-size: var(--ah-size-h2); }
+.eo-viewbody p { margin: 0; }
+.eo-view-lede { color: var(--ah-ink-2); }
+.eo-view-note { color: var(--ah-muted); font-size: var(--ah-size-meta); }
+.eo-bars { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ah-s2); }
+.eo-bars li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 2rem; align-items: center; gap: var(--ah-s3); font-size: var(--ah-size-ui); }
+.eo-bars b { text-align: right; font-variant-numeric: tabular-nums; }
+.eo-meter { height: 10px; border-radius: var(--ah-r-pill); background: var(--ah-sunken); overflow: hidden; box-shadow: inset 0 0 0 1px var(--ah-line-soft); }
+.eo-meter > span { display: block; height: 100%; background: var(--ah-accent); }
+
+/* ---------- Notes ---------- */
+.eo-notes { padding: 20px clamp(12px, 3vw, 32px) 0; max-width: 90ch; }
+.eo-notes h2 { margin: 0 0 6px; font-size: var(--ah-size-title); }
+.eo-notes ul { margin: 0; padding-left: 20px; color: var(--ah-ink-2); display: grid; gap: 4px; }
+
+@media (max-width: 800px) {
+  .eo-controls .eo-hint:not(:first-child), .eo-col figcaption { display: none; }
+  .eo-controls { padding-block: 8px 0; }
+}
+
+/* Phone: what is open on the right waits in one pill under the header. */
+.eo-parked {
+  position: absolute; z-index: 3; left: 0; right: 0; top: calc(var(--ah-header-height, 0px) + var(--ah-s2));
+  display: flex; justify-content: center; padding-inline: var(--ah-s3); pointer-events: none;
+}
+.eo-parked > button {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: var(--ah-s2); max-width: 100%; min-height: 36px; padding: 0 var(--ah-s4);
+  border: 1px solid var(--ah-accent-line); border-radius: var(--ah-r-pill); background: var(--ah-accent-soft); color: var(--ah-accent-ink);
+  box-shadow: var(--ah-shadow-float, 0 2px 8px rgb(0 0 0 / 0.12)); font: var(--ah-size-ui) var(--ah-font); cursor: pointer;
+}
+.eo-parked > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
