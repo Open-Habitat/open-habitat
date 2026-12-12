@@ -1,5 +1,22 @@
-{
-  "path": "pi-claude-bridge/src/index.ts",
-  "old": "\t\t\ttools: [],\n\t\t\tpermissionMode: \"bypassPermissions\",\n",
-  "new": "\t\t\ttools: globalThis[Symbol.for(\"open-habitat.turn-mode\")]?.webTools?.() === false ? [] : [\"WebSearch\", \"WebFetch\"],\n\t\t\tpermissionMode: \"bypassPermissions\",\n"
-}
+[
+  {
+    "path": "pi-claude-bridge/src/index.ts",
+    "old": "\t\t\ttools: [],\n\t\t\tpermissionMode: \"bypassPermissions\",\n",
+    "new": "\t\t\ttools: globalThis[Symbol.for(\"open-habitat.turn-mode\")]?.webTools?.() === false ? [] : [\"WebSearch\", \"WebFetch\"],\n\t\t\tpermissionMode: \"bypassPermissions\",\n"
+  },
+  {
+    "path": "pi-claude-bridge/src/transcript.ts",
+    "old": "[\"skills\", 6], [\"cwd\", 7]",
+    "new": "[\"skills\", 6], [\"model\", 7], [\"cwd\", 8]"
+  },
+  {
+    "path": "pi-claude-bridge/src/index.ts",
+    "old": "import { createAssistantMessageEventStream,",
+    "new": "import { getCurrentSystemMessage, createAssistantMessageEventStream,"
+  },
+  {
+    "path": "pi-claude-bridge/src/index.ts",
+    "old": "\t\t\t: undefined;\n\t} catch (err) {\n\t\t// resolveOrDerive",
+    "new": "\t\t\t: undefined;\n\t\tconst modelSection = getCurrentSystemMessage(sourceContext.messages)?.sections?.model;\n\t\tif (modelSection) systemPromptAppend = [systemPromptAppend, modelSection].filter(Boolean).join(\"\\n\\n\");\n\t} catch (err) {\n\t\t// resolveOrDerive"
+  }
+]

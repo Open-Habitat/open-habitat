@@ -15,6 +15,24 @@ function run(home, action, selected = '', thinking = '', provider = '', runtimeP
   assert.equal(child.stderr, '');
   return {code: child.status, result: JSON.parse(child.stdout)};
 }
+test('ChatGPT sign-in offers the bundled Astra model with its native thinking choices', async t => {
+  const home = await mkdtemp(join(tmpdir(), 'pi-astra-'));
+  t.after(() => rm(home, {recursive: true, force: true}));
+  const dir = join(home, '.pi/agent');
+  await mkdir(dir, {recursive: true});
+  await writeFile(join(dir, 'auth.json'), JSON.stringify({
+    'openai-codex': {type: 'oauth', access: 'synthetic', refresh: 'synthetic', expires: Date.now() + 3600000},
+  }), {mode: 0o600});
+  const id = 'gpt-6.3-astra';
+  const model = run(home, 'list').result.models.find(m => m.provider === 'openai-codex' && m.id === id);
+  assert.ok(model);
+  assert.ok(!model.thinking_levels.includes('off'));
+  assert.equal(run(home, 'select', id, 'off').code, 1);
+  const selected = run(home, 'select', id, model.thinking_levels[0]);
+  assert.equal(selected.result.default_model, id);
+  assert.equal(run(home, 'list').result.default_model, id);
+});
+
 test('real 1.3 catalog/settings: complete candidate catalog and native thinking levels, no credential migration or unrelated resolvers', async () => {
   const home = await mkdtemp(join(tmpdir(), 'pi-models-'));
   try {

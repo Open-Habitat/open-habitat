@@ -158,10 +158,15 @@ Habitat turn mode is not all tools: those tools run outside Pi's `tool_call`,
 where the turn mode cannot block them. Every
 bridge version bump re-applies it, and the build fails unless it applies
 exactly once, so a moved line stops the build instead of shipping without web
-search. Once upstream releases its `provider.builtinTools` setting, the patch
-gives way to that setting. The setting lives in the person's own
+search. Once upstream releases its `provider.builtinTools` setting, the web-tools
+hunk gives way to that setting. The setting lives in the person's own
 `claude-bridge.json`, which the product does not write today, so that change
 also decides how the runtime supplies it.
+
+Keep the prompt hunks until the bridge itself handles Pi's model section.
+Replay must rank it before `cwd` as Pi does, or exact capture refuses the turn;
+forward it after the match so Claude receives the model identity counted in
+context detail. Never relax the lookup to accommodate a reordered prompt.
 
 ## The rest
 

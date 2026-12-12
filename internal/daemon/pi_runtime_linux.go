@@ -122,7 +122,7 @@ func (p *PiDevice) validateRuntime() error {
 	if json.Unmarshal(data, &manifest) != nil || manifest.Name != "@earendil-works/pi-coding-agent" || manifest.Exports["."].Import != "./dist/index.js" || manifest.Bin["pi"] != "dist/bundle/cli.js" {
 		return errors.New("unsupported Pi SDK")
 	}
-	if manifest.Version != "1.9.0" {
+	if manifest.Version != "1.10.0" {
 		return fmt.Errorf("%w: Pi SDK", errRuntimeUnsupported)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

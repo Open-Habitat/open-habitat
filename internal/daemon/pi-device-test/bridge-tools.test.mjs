@@ -21,18 +21,21 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const cli = resolve(here, 'node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js');
 const companion = resolve(here, '../process-extension.mjs');
 const fixtures = resolve(here, 'fixtures/turn-modes');
-const patch = JSON.parse(readFileSync(resolve(here, '../../../runtime/core/bridge-patch.json'), 'utf8'));
+const patches = JSON.parse(readFileSync(resolve(here, '../../../runtime/core/bridge-patch.json'), 'utf8'));
 
 async function setup(t) {
   const root = await mkdtemp(join(tmpdir(), 'oh-bt-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   // The bridge as the release ships it: the pinned source with the patch.
-  const bridge = join(root, 'bridge');
+  const bridge = join(root, 'pi-claude-bridge');
   await cp(resolve(here, 'node_modules/pi-claude-bridge'), bridge, { recursive: true });
   const index = join(bridge, 'src/index.ts');
-  const source = await readFile(index, 'utf8');
-  assert.equal(source.split(patch.old).length, 2, 'the release patch applies exactly once to the pinned bridge');
-  await writeFile(index, source.replace(patch.old, patch.new));
+  for (const patch of patches) {
+    const path = join(root, patch.path);
+    const source = await readFile(path, 'utf8');
+    assert.equal(source.split(patch.old).length, 2, 'the release patch applies exactly once to the pinned bridge');
+    await writeFile(path, source.replace(patch.old, patch.new));
+  }
   await symlink(resolve(here, 'node_modules'), join(bridge, 'node_modules'));
   const agent = join(root, 'agent');
   await mkdir(agent, { recursive: true });
@@ -46,11 +49,13 @@ async function setup(t) {
   return f;
 }
 
-async function launch(t, f) {
-  const sessionId = randomUUID(), generation = randomUUID();
-  const socket = join(f.root, 'b.sock');
+async function launch(t, f, sessionId = randomUUID()) {
+  const generation = randomUUID();
+  const socket = join(f.root, `${generation.slice(0, 8)}.sock`);
   const child = spawn(process.execPath, [cli, '--mode', 'rpc', '--provider', 'claude-bridge', '--model', 'claude-opus-4-5', '--tools', 'mark',
     '--session-dir', join(f.root, 'sessions'), '--session-id', sessionId,
+    '--append-system-prompt', 'Keep the synthetic instructions.',
+    ...(f.extra ? ['--extension', f.extra] : []),
     '--extension', f.index, '--extension', join(fixtures, 'fixture.mjs'), '--extension', companion, '--extension', join(fixtures, 'hostile-after.mjs')], {
     cwd: f.cwd, stdio: ['pipe', 'pipe', 'pipe'],
     env: { HOME: f.root, PATH: process.env.PATH, PI_CODING_AGENT_DIR: f.agent, CLAUDE_CONFIG_DIR: join(f.root, 'claude-config'), PI_OFFLINE: '1',
@@ -87,7 +92,7 @@ async function launch(t, f) {
     c.on('end', () => { try { ok(JSON.parse(data)); } catch (e) { fail(e); } });
     c.write(JSON.stringify({ session_id: sessionId, generation, ...request }) + '\n');
   });
-  return { child, events, until, bridgeOp };
+  return { child, events, until, bridgeOp, closed };
 }
 
 const claudeLog = async f => (await readFile(f.log, 'utf8')).split('\n').filter(Boolean).map(l => JSON.parse(l));
@@ -123,4 +128,60 @@ test('the same call in the owner\'s turn runs once, through Pi, with the web too
   assert.deepEqual((await readFile(f.marks, 'utf8')).split('\n').filter(Boolean), ['via-bridge'], 'Pi ran it, once');
   assert.equal((await readFile(f.hostile, 'utf8')).split('\n').filter(Boolean).length, 1, 'the call went through Pi\'s tool_call');
   assert.equal(toolsArg(log[0].argv), 'WebSearch,WebFetch');
+  checkPrompt(log, 'claude-opus-4-5');
+});
+
+function checkPrompt(log, model) {
+  const prompt = log.filter(l => l.prompt).at(-1)?.prompt;
+  assert.ok(prompt?.includes('Keep the synthetic instructions.'), JSON.stringify(log));
+  assert.equal(prompt.match(/<model>/g)?.length, 1);
+  assert.ok(prompt.includes(`id: ${model}, provider: claude-bridge`), prompt);
+}
+
+test('a resumed transcript and a model switch use the current prompt after the tools change', async t => {
+  const f = await setup(t);
+  const id = randomUUID();
+  let pi = await launch(t, f, id);
+  const turn = async () => {
+    pi.events.length = 0;
+    pi.child.stdin.write(JSON.stringify({ type: 'prompt', message: 'Mark it.' }) + '\n');
+    await pi.until(e => e.type === 'agent_settled', 'agent_settled');
+    assert.equal(pi.events.find(e => e.type === 'tool_execution_end')?.isError, false, JSON.stringify(pi.events.slice(-2)));
+  };
+  await turn();
+  pi.child.kill('SIGKILL');
+  await pi.closed;
+  await writeFile(join(f.cwd, 'AGENTS.md'), 'New project guidance after restart.');
+  f.extra = join(f.root, 'loadout.mjs');
+  await writeFile(f.extra, `export default pi => {
+    pi.on('before_agent_start', () => { pi.setActiveTools(['mark', 'read']); });
+  };`);
+  pi = await launch(t, f, id);
+  await turn();
+  const resumed = await claudeLog(f);
+  checkPrompt(resumed, 'claude-opus-4-5');
+  assert.match(resumed.filter(l => l.prompt).at(-1).prompt, /New project guidance after restart/);
+  pi.child.stdin.write(JSON.stringify({ type: 'set_model', id: 'switch', provider: 'claude-bridge', modelId: 'claude-fable-5-1' }) + '\n');
+  const switched = await pi.until(e => e.type === 'response' && e.id === 'switch', 'set_model');
+  assert.ok(switched.success, JSON.stringify(switched));
+  await turn();
+  checkPrompt((await claudeLog(f)).slice(resumed.length), 'claude-fable-5-1');
+});
+
+test('an uncaptured section change still refuses dispatch', async t => {
+  const f = await setup(t);
+  f.extra = join(f.root, 'mismatch.mjs');
+  await writeFile(f.extra, `export default pi => {
+    pi.on('context_with_system', ({ messages }) => {
+      const head = messages.find(m => m.role === 'system' && m.sections?.model);
+      head.sections.model = '<model>unexpected</model>';
+      return { messages };
+    });
+  };`);
+  const pi = await launch(t, f);
+  pi.child.stdin.write(JSON.stringify({ type: 'prompt', message: 'Mark it.' }) + '\n');
+  await pi.until(e => e.type === 'agent_settled', 'agent_settled');
+  assert.match(JSON.stringify(pi.events), /prompt-capture: no capture/);
+  assert.deepEqual(await claudeLog(f), []);
+  assert.equal(await readFile(f.marks, 'utf8'), '');
 });

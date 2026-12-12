@@ -13,7 +13,7 @@ import { createInterface } from 'node:readline';
 const log = process.env.FAKE_CLAUDE_LOG;
 const record = value => appendFileSync(log, JSON.stringify(value) + '\n');
 record({ argv: process.argv.slice(2) });
-const session = randomUUID();
+const session = process.argv.find(arg => /^--(session-id|resume)=/.test(arg))?.split('=')[1] ?? randomUUID();
 const send = value => process.stdout.write(JSON.stringify(value) + '\n');
 const pending = new Map();
 let seq = 0;
@@ -59,6 +59,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     pending.delete(m.response?.request_id);
   } else if (m.type === 'control_request') {
     if (m.request?.subtype === 'initialize') {
+      record({ prompt: m.request.appendSystemPrompt });
       send({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { commands: [], agents: [], output_style: 'default', available_output_styles: ['default'], models: [], account: {} } } });
       send({ type: 'system', subtype: 'init', session_id: session, tools: [], mcp_servers: [{ name: 'custom-tools', status: 'connected' }], model: 'synthetic', permissionMode: 'bypassPermissions', claude_code_version: '0.0.0-fake', uuid: randomUUID() });
     } else {

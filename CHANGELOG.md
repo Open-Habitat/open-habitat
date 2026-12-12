@@ -17,6 +17,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Added
 
+- With a ChatGPT sign-in, you can now choose GPT-6.3 Astra in the model picker. Your current model stays selected.
 - In shared conversations the agent can now let people talk without answering every message. The person's message stays visible; a silent turn adds no reply, sound, Your turn alert or owner's decision card.
 - Sign in with a Google AI Ultra plan in Settings › AI, or with `agent google-login`, to use the Gemini models Hydrogen, Neon, Carbon and 3.5 Flash-Lite on the plan's allowance in the model picker. Google redirects the sign-in to an address your browser cannot open; copy it from the address bar and paste it back. Google ends the sign-in after 7 days, and Google may log and review requests on the plan.
 - Start-page goals can suggest a model and thinking level for a new conversation. If the choice is unavailable, the conversation starts with a default model and shows one notice.
@@ -31,7 +32,7 @@ it carries. To upgrade, deliver the successor release and change only
 - Archiving a conversation from the rail or its own page is now immediate: the row leaves at once and the notice appears with Restore, instead of waiting for the helper check and a question. The notice then names the helpers that went with the conversation and any scheduled wake that was cancelled, and stays until you close it. A scheduled wake is cancelled without asking; Restore in the notice brings the conversation and its wakes back, even before the server has confirmed the archive. Archiving several conversations in a row shows the newest one's notice. If the server refuses, the conversation returns with the reason.
 - Row movement in the sidebar, messages between your conversations, scheduled runs and "Go back here" are now on for everyone and no longer appear in Settings › Experimental features. An administrator can still turn scheduled runs off for the whole server. Choices saved earlier are ignored.
 - Experimental multiplayer now supports a server-held Anthropic key as an alternative to OpenAI. Set `multiplayer.provider` to match the key and configure the allowed models and default. Both providers support hosted web search without enabling access to stored responses or files or falling back to personal credentials.
-- The agent runtime is Pi 1.9.0 (was 1.5.2), and the Microsoft integration uses MSAL Node 7.2.4. Runtime archives are rebuilt for both architectures.
+- The agent runtime is Pi 1.10.0 (was 1.5.2), and the Microsoft integration uses MSAL Node 7.2.4. Runtime archives are rebuilt for both architectures.
 - When all that remains is a scheduled wake, the conversation goes to Quiet by default. A verified live wait still holds it in Running; questions and explicit section choices still take precedence.
 - Focused Go checks in separate worktrees can run concurrently; checks in the same worktree still serialize.
 - Lay groundwork for the secrets companion's messaging use directory: the broker provisions the companion's protected use directory and the gateway exposes the companion's readiness to authenticated callers.

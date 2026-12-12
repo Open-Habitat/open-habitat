@@ -249,7 +249,7 @@
       "queue"
     ],
     "given": [
-      "owned Pi 1.9.0 RPC advertises verified capabilities"
+      "owned Pi 1.10.0 RPC advertises verified capabilities"
     ],
     "when": [
       "message, steer, follow_up, clear_queue or interrupt is sent"

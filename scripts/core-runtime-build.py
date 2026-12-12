@@ -39,11 +39,13 @@ def digest(p):
 # the companion's device test applies too) must apply exactly once, so a pin
 # bump that moves the code fails the build instead of shipping unpatched.
 def patch_bridge(modules, inputs):
-    patch = json.loads((inputs / 'bridge-patch.json').read_text())
-    path = modules / patch['path']
-    text = path.read_text()
-    assert text.count(patch['old']) == 1, 'pi-claude-bridge web tools patch does not apply'
-    path.write_text(text.replace(patch['old'], patch['new']))
+    # Pi 1.10 ranks model before cwd. Keep exact capture lookup and forward
+    # the matched model section alongside the bridge's portable projection.
+    for patch in json.loads((inputs / 'bridge-patch.json').read_text()):
+        path = modules / patch['path']
+        text = path.read_text()
+        assert text.count(patch['old']) == 1, f'bridge patch does not apply exactly once: {path}'
+        path.write_text(text.replace(patch['old'], patch['new']))
 
 
 def build(work, out, release_target, inputs=Path('/inputs')):
