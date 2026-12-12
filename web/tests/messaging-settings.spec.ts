@@ -33,7 +33,10 @@ async function code(page: Page, button: "start" | "refresh") {
       !(r.url().endsWith(`${api}pairing`) || r.url().endsWith(`${api}link`))
     )
       return false;
-    return Boolean((await r.json()).pairing);
+    // The dialog aborts a pairing poll still in flight when it changes
+    // page; such a response has no body, and the page never showed it.
+    const body = await r.json().catch(() => undefined);
+    return Boolean(body?.pairing);
   });
   await id(page, button).click();
   const r = await response;
