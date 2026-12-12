@@ -81,6 +81,8 @@ export interface BrowserEditorProps {
     content: string;
     revision: number;
     selection?: FileRef;
+    /** Focus when the selection was asked for; see CodeMirrorEditor. */
+    selectionFocus?: Element | null;
   };
   navigation?: ReactNode;
   dirty: boolean;
@@ -467,6 +469,7 @@ export function BrowserEditor(p: BrowserEditorProps) {
                     path={p.document.path}
                     content={p.document.content}
                     selection={p.document.selection}
+                    selectionFocus={p.document.selectionFocus}
                     onChange={(content, change) => {
                       if (p.document)
                         setLive({

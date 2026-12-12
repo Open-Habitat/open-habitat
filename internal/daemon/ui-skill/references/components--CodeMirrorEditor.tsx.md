@@ -344,6 +344,7 @@ export default function CodeMirrorEditor({
   content,
   path,
   selection,
+  selectionFocus,
   onChange,
   onSave,
   disabled = false,
@@ -353,6 +354,7 @@ export default function CodeMirrorEditor({
   content: string;
   path: string;
   selection?: FileRef;
+  selectionFocus?: Element | null;
   onChange: (value: string, change: EditorChange) => void;
   onSave: () => void;
   disabled?: boolean;
@@ -361,6 +363,8 @@ export default function CodeMirrorEditor({
 }) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | undefined>(undefined);
+  const arrivalFocus = useRef(selectionFocus);
+  arrivalFocus.current = selectionFocus;
   const callbacks = useRef({ onChange, onSave });
   callbacks.current = { onChange, onSave };
   const editable = useRef(new Compartment());
@@ -577,7 +581,17 @@ export default function CodeMirrorEditor({
       selection: { anchor: start.from, head: end.to },
       scrollIntoView: true,
     });
-    editor.focus();
+    // This lazily loaded view can mount well after the file was read. By
+    // then the person may have reached another control, such as Path, which
+    // closes when it loses focus; the arrival must not take focus from it.
+    const focused = document.activeElement;
+    if (
+      !focused ||
+      focused === arrivalFocus.current ||
+      focused.contains(editor.dom) ||
+      editor.dom.contains(focused)
+    )
+      editor.focus();
   }, [selection]);
   return (
     <div

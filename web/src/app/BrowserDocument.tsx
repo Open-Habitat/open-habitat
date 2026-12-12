@@ -124,6 +124,7 @@ export default function BrowserDocument({
   const [content, setContent] = useState("");
   const [revision, setRevision] = useState(0);
   const [selection, setSelection] = useState<FileRef>();
+  const selectionFocus = useRef<Element | null>(null);
   const [reveal, setReveal] = useState<FileRef>();
   const [saving, setSaving] = useState(false);
   const [saveBlocked, setSaveBlocked] = useState(false);
@@ -281,6 +282,7 @@ export default function BrowserDocument({
   const open = useCallback(
     async (target: FileRef, refresh = false) => {
       const intent = refresh ? openIntent.current : ++openIntent.current;
+      const focusBeforeOpen = document.activeElement;
       if (target.path.endsWith("/")) {
         // A directory link browses without replacing the open buffer.
         reading.current?.abort();
@@ -334,6 +336,7 @@ export default function BrowserDocument({
         setImage(picture ? { path: target.path, blob: picture } : undefined);
         setContent(next?.content ?? "");
         setRevision((n) => n + 1);
+        selectionFocus.current = focusBeforeOpen;
         setSelection(target);
         if (!refresh) setReveal(undefined);
         setProblem(undefined);
@@ -692,7 +695,13 @@ export default function BrowserDocument({
         engine={engine}
         document={
           doc
-            ? { path: doc.path, content: doc.content, revision, selection }
+            ? {
+                path: doc.path,
+                content: doc.content,
+                revision,
+                selection,
+                selectionFocus: selectionFocus.current,
+              }
             : undefined
         }
         navigation={

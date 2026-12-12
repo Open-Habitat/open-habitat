@@ -117,3 +117,37 @@ it("wraps long lines instead of scrolling sideways", async () => {
   const content = document.querySelector(".cm-content");
   expect(content?.classList.contains("cm-lineWrapping")).toBe(true);
 });
+
+it("arrives at a linked line without taking focus from a control reached meanwhile", async () => {
+  const asked = document.createElement("button");
+  const reached = document.createElement("button");
+  document.body.append(asked, reached);
+  try {
+    const arrive = (focusFrom: Element) => {
+      cleanup();
+      render(
+        <CodeMirrorEditor
+          content={"a\nb\nc"}
+          path="notes.txt"
+          selection={{ path: "notes.txt", line: 2 }}
+          selectionFocus={focusFrom}
+          onChange={() => {}}
+          onSave={() => {}}
+        />,
+      );
+      return document.querySelector(".cm-content");
+    };
+    // The person opened Path while the editor was still loading.
+    reached.focus();
+    arrive(asked);
+    expect(document.activeElement).toBe(reached);
+    // Focus is still where the open was asked for: the text takes it.
+    asked.focus();
+    expect(document.activeElement).toBe(asked);
+    const content = arrive(asked);
+    expect(content?.contains(document.activeElement)).toBe(true);
+  } finally {
+    asked.remove();
+    reached.remove();
+  }
+});
