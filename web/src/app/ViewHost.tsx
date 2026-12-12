@@ -211,8 +211,11 @@ export function ViewHost({
   const [states, setStates] = useState<Record<string, ViewOfferState>>({});
   const [opened, setOpened] = useState<Opened>();
   const [expanded, setExpanded] = useState(false);
+  // The room the split has to share, not the window's: the rail takes its
+  // part of the window first, and the conversation keeps its own minimum.
   const [total, setTotal] = useState(() => window.innerWidth);
-  const [width, setWidth] = useState(() => Math.round(window.innerWidth * 0.5));
+  // Until the person drags the divider the panel takes half the room.
+  const [width, setWidth] = useState<number>();
   const [guideFor, setGuideFor] = useState<string>();
   const guide = useGuide(guideFor);
   const guideOpen = !!guide?.open;
@@ -289,12 +292,6 @@ export function ViewHost({
   }, [csrf, readViews]);
 
   useViewLinksFreshness(enabled);
-
-  useEffect(() => {
-    const resize = () => setTotal(window.innerWidth);
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, []);
 
   const setState = useCallback((id: string, state: ViewOfferState) => {
     setStates((before) => ({ ...before, [id]: state }));
@@ -572,7 +569,10 @@ export function ViewHost({
   );
   const bounds = panelBounds(total);
   const shown = Math.min(
-    Math.max(guideShown ? guideWidth : width, bounds.min),
+    Math.max(
+      guideShown ? guideWidth : (width ?? Math.round(total * 0.5)),
+      bounds.min,
+    ),
     bounds.max,
   );
 
@@ -585,15 +585,14 @@ export function ViewHost({
           width={shown}
           min={bounds.min}
           max={bounds.max}
+          onMeasure={setTotal}
           onResize={(next) =>
             (guideShown ? setGuideWidth : setWidth)(
               Math.min(Math.max(next, bounds.min), bounds.max),
             )
           }
           onReset={() =>
-            guideShown
-              ? setGuideWidth(guidePanel)
-              : setWidth(Math.round(total * 0.5))
+            guideShown ? setGuideWidth(guidePanel) : setWidth(undefined)
           }
           onShowConversation={() => setExpanded(false)}
           panel={
