@@ -361,6 +361,53 @@ sekä keskustelusta että workerista. Oikeiden tilien avaimia tai käyttöoikeuk
 ei testattu. Katselmoinnin ja tarkistusten aineisto:
 `/var/tmp/agent-keep/ai-provider-registry/part1/`.
 
+## Part 2: Tekoäly-asetusten Pikavalinnat
+
+Tilaukset ja API-avaimet näyttävät ensin kytketyt reitit ja sitten
+pikavalinnat. Coding plan näkyy tilauksena merkillä ”Tilaus avaimella”.
+Avainikkuna näyttää tilin alueen, Pi:n tarjoaja-id:n, laskuttajan ja
+palvelun sivun, ei hintoja. Alueen vaihto tyhjentää kentän; tallennus ja
+vahvistettu poisto käyttävät aiempaa gateway-polkua. Palvelimen mallimaailma
+järjestää tarjonnan eikä estä oman tilin käyttöä. Manner-Kiinassa
+länsimaiset palvelut näkyvät taitettuna listana ilman kytkentäpainikkeita.
+
+### Decisions for later review
+
+- **Pikavalinta tarkoittaa uutta kytkentää.** Yksi pikavalinta palvelua ja
+  maksutapaa kohden; kun sijaintia vastaava alue on jo kytketty, seuraava
+  vapaa alue on valmiina. Kytketyn rivin Vaihda avaa vain sen tarkan
+  reitin. Jos alueen vaihtaisi rivillä huomaamatta, voisi korvata väärän
+  avaimen tai luulla korvanneensa avaimen, joka jääkin voimaan.
+- **Aiempi kytkentä näkyy, vaikka uusia ei tarjota.** Manner-Kiinassa
+  kytketyn länsimaisen avaimen voi poistaa, mutta sitä ei voi vaihtaa.
+  Kimi Code ja Qwen eivät saa pikavalintoja ennen kuin vuorovaikutteinen
+  raja kattaa myös ajastukset ja workerit. Vanhat avaimet voi poistaa;
+  vahvistus kertoo, ettei niitä voi lisätä uudelleen näistä asetuksista.
+  Qwenin aluekohtainen raja näkyy kytketyllä rivillä ja gateway kieltäytyy
+  toisesta paketista samalle alueelle. Vaihtoehto olisi piilottaa vanha
+  kytkentä kokonaan, jolloin omistaja ei voisi poistaa sitä näkymästä.
+- **Google AI Ultra säilyy aiemmille tilaajille.** Toimimattoman tallennetun
+  kirjautumisen voi uusia. Vanha linkki kertoo tarjonnan rajasta, jos
+  kytkentää ei ole. Tyhjän mallivalitsimen linkeistä poistettiin vain
+  reitit, joille ei voi avata uutta kytkentää. Reittien varsinainen
+  mallivalitsin jää osaan 3.
+
+**Katselmointi:** kohdennettu katselmointi ja riippumaton varmennus, koska
+selain käsittelee avaimia. Korjattiin vanhan Google-kytkennän korjaus ja
+linkit, Qwenin poistovaroitus, myöhään piirtyvien rivien näppäimistökohdistus
+sekä avainristiriidan syy. Sopimukset ja tunnusten omistava kirjoituspolku
+eivät muuttuneet. Havainnot ja Selitystilan näyttökuvat sekä offline-näkymät:
+`/var/tmp/agent-keep/ai-provider-registry/part2/`.
+
+**Tarkistus:** rajattu gatewayn Go-paketti, webin 2 556 testiä,
+generoidun käyttöliittymäohjeen tarkistus ja 47 muutetun selainpolun
+Chromium-tapausta kolmesti. Selitystila katsottiin synteettisessä labissa
+suomeksi ja englanniksi 1440 ja 390 pikselin levyisenä; tallennus jäi
+odottamaan. Oikeita tunnuksia tai palveluntarjoajayhteyksiä ei testattu.
+Kaksi muuttamattoman käyttöönoton selainspesin tapausta epäonnistui myös
+mainissa; ne kirjattiin uutena triagea odottavana työnä
+`onboarding-provider-layout-stale-checks`.
+
 ## Part 4: palvelimen sijainti, mallien maailma ja käyttöönotto
 
 Palvelimen ylläpito › Yleiset › Tekoäly palvelimella tallentaa sijainnin ja
