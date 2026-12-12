@@ -26,3 +26,9 @@ Before showing either plan, enforce the restriction on both explicit and inherit
 ### 2026-12-12T20:24:27Z · @jari
 
 (via conductor) 12.12.2026: unfortunately scheduling does not work with these plans. Offer Kimi Code and Qwen Token Plan now like the other routes and accept for a while that scheduled runs and workers may use them against their terms. Then build a general capability: the chosen model can affect whether a feature (scheduled runs, workers, and the like) is available. Think the architecture through properly but keep it simple, and prototype how this is communicated to the person and how the agent learns that something is not possible. Cut: (1) expose-interactive-only-routes now; (2) a technical decision; (3) a prototype round; (4) implementation.
+## Part 3: prototype rounds
+
+Round 1 (Settings › Tekoäly and the model picker) is in
+`design-system/prototypes/rounds/2026-12-13-vain-keskusteluun-1/`; its
+directions, recommendation (Seuraukset) and the question for Jari are in
+[result.md](result.md). Preparation stays pending until Jari chooses.
