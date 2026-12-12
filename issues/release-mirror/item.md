@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:2026-11-24/release-mirror
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Install and upgrade from a release mirror for servers that reach GitHub poorly
@@ -58,6 +58,10 @@ points at, is the host most often reported blocked. Public accelerators
 ### 2026-12-06T18:26:06Z · @intake
 
 Deferred: No project-maintained mirror now. Revisit only when GitHub downloads demonstrably block an installation; evaluate managed distribution and verify reachability from the affected network before committing to it.
+
+### 2026-12-12T09:21:01Z · @agent
+
+Next action after approval of ADR 0045: adapt the operator guide's existing Bash download block for both install and upgrade to accept an explicit HTTPS asset base and a separate trusted directory of GitHub release JSON files. Document how to populate both and offer the local guide in the README and website install tips. Test the recipe with synthetic releases, GitHub unreachable, including a successor reusing an older archive. Missing trusted metadata or tampered product, manifest or archive bytes must stop before unpacking or publishing. No host CLI or release pipeline change.
 
 ## Decisions
 
