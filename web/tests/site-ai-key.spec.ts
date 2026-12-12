@@ -180,9 +180,15 @@ test("@site-ai-key a failed seed shows the AI step with every option", async ({
   await expect(
     bob.getByRole("heading").and(bob.getByTestId("pi-sign-in-title")),
   ).toBeVisible();
-  // Every option, none of them the site's suggestion.
+  // Every option, none of them the site's suggestion: the ten a site could
+  // also suggest, and the two plans (Kimi Code, Qwen Token Plan) offered only
+  // for a person's own interactive use.
   const rows = bob.getByTestId("ai-options").getByRole("listitem");
-  await expect(rows.filter({ visible: true })).toHaveCount(10);
+  await expect(rows.filter({ visible: true })).toHaveCount(12);
+  await expect(
+    rows.filter({ has: bob.getByTestId("ai-interactive-only") }),
+  ).toHaveCount(2);
+  await expect(bob.getByTestId("ai-option-kimi-coding")).toBeVisible();
   await expect(bob.getByTestId("ai-suggestion")).toHaveCount(0);
   const own = await (await bob.request.get("/api/v1/pi/credentials")).json();
   expect(own).toMatchObject({ anthropic: { present: false } });
