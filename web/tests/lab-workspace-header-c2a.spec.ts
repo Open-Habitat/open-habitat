@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
+import { expectTileValueFits } from "./header-geometry";
 import { expect, test } from "./lab-host";
 
 for (const width of [1280, 390]) {
@@ -34,6 +35,20 @@ for (const width of [1280, 390]) {
             })
           ).ok(),
         ).toBe(true);
+        if (width === 390) {
+          const response = await page.request.post("/api/v1/pi/models", {
+            headers: {
+              Origin: new URL(page.url()).origin,
+              "X-Agent-Host-CSRF": session.csrf,
+            },
+            data: {
+              provider: "openai-codex",
+              model: "gpt-5.6-terra",
+              thinking: "medium",
+            },
+          });
+          expect(response.ok()).toBe(true);
+        }
         // A saved opt-out must not restore the retired header.
         if (locale === "en-US") {
           const response = await page.request.put(
@@ -112,6 +127,11 @@ for (const width of [1280, 390]) {
           expect(name.y).toBeLessThan(icon.y);
           expect(actions.y).toBeGreaterThan(icon.y + icon.height);
           expect(sound.y).toBeCloseTo(icon.y, 0);
+          const model = header.getByTestId("strip-model");
+          await expect(model.locator(".ws-value-name")).toBeVisible();
+          for (const id of ["strip-model", "strip-icon", "strip-sound"]) {
+            await expectTileValueFits(header.getByTestId(id));
+          }
         }
         const ids = [
           "new-worktree",

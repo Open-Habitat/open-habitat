@@ -630,6 +630,7 @@ export function OfferCard({
           {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions lint/a11y/useKeyWithClickEvents: A pointer shortcut to the card's own press, which is the keyboard and screen reader route. */}
           <span
             className="ah-offer-title-text"
+            title={title}
             onPointerDown={() => window.clearTimeout(pendingOpen.current)}
             onClick={
               opens

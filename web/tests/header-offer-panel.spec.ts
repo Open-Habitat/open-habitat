@@ -1,6 +1,10 @@
 import { workerHostPort } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
-import { expectComposerClear, expectSound } from "./header-geometry";
+import {
+  expectComposerClear,
+  expectSound,
+  expectWholeWords,
+} from "./header-geometry";
 import { createHostTest, expect } from "./worker-host";
 
 // An offered view opens beside the conversation and leaves it the narrowest
@@ -36,6 +40,32 @@ test("@header-lukema the header and the composer hold at the narrowest column be
   await page.request.get(`/fixture/view?target=${encodeURIComponent(id)}`);
   await page.getByTestId("offer-open").click();
   await expect(page.getByTestId("view-panel")).toBeVisible();
+  const divider = page.getByTestId("resize-view");
+  await divider.press("Home");
+  const card = page
+    .getByRole("note")
+    .filter({ has: page.getByTestId("offer-open") });
+  const title = card.getByTestId("offer-title").locator(".ah-offer-title-text");
+  // Recreate the tight card from the report even if the split's minimum
+  // changes. The view and its floating action row are still the real ones.
+  await card.evaluate((el) => {
+    el.style.maxWidth = "200px";
+  });
+  await expectWholeWords(title);
+  const fullTitle = (await title.textContent()) ?? "";
+  expect(fullTitle).not.toBe("");
+  await expect(card.getByTestId("offer-open")).toHaveAccessibleName(
+    new RegExp(fullTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
+  );
+  await expect(title).toHaveAttribute("title", fullTitle);
+  if (process.env.OH_HEADER_CAPTURE) {
+    await card.screenshot({
+      path: `${process.env.OH_HEADER_CAPTURE}/offer-narrow-card-1280.png`,
+    });
+  }
+  await card.evaluate((el) => {
+    el.style.removeProperty("max-width");
+  });
   await pressHeaderRow(page, "rename");
   const field = page.getByTestId("conversation-name-field");
   await field.fill(
@@ -46,9 +76,11 @@ test("@header-lukema the header and the composer hold at the narrowest column be
   await page.getByTestId("message-input").fill("kirjoitan pitkän viestin");
   for (const width of [1280, 1000]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.screenshot({
-      path: `/var/tmp/agent-keep/header-narrow-crowding/offer-${width}.png`,
-    });
+    if (process.env.OH_HEADER_CAPTURE) {
+      await page.screenshot({
+        path: `${process.env.OH_HEADER_CAPTURE}/offer-${width}.png`,
+      });
+    }
     // The panel leaves the conversation its minimum of the room beside the
     // rail, whatever the window was when the panel opened.
     const column = await page.locator(".ah-view-conversation").boundingBox();

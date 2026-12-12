@@ -3,7 +3,7 @@ created: 2026-12-11
 updated: 2026-12-12
 type: improvement
 reporter: conductor
-status: open
+status: done
 priority: normal
 provenance: other
 provenance_detail: lab layout audit
@@ -11,6 +11,7 @@ source_ref: lab:visual/D2D3D6D7
 lane: unlaned
 blocked_by: ['@proto-header-crowding']
 preparation: ready
+closed: 2026-12-12
 ---
 
 # Conversation header and narrow column crowd out the title, composer controls and phone targets
@@ -45,3 +46,9 @@ the conversation menu button is cut 9 px and the offer card title breaks inside 
 ### 2026-12-12T07:36:39Z · @worker-01m9mfa0
 
 Lukema header built (D2, D3, D6 fixed); D7 (WorkspaceStrip tiles at 390 px) is not part of it. Details and decisions for review in result.md.
+
+## Resolution
+
+### 2026-12-12T07:51:59Z · @issuectl
+
+Fixed: the phone tiles show their full primary values at 390 px, and the offer title no longer splits words beside the open panel at 1280 px. Both browser regressions and the full focused web check pass.

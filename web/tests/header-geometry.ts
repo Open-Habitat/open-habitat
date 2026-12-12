@@ -54,6 +54,56 @@ export async function expectSound(
   return boxes;
 }
 
+/** An ellipsized default suffix is fine, but not a clipped primary value. */
+export async function expectTileValueFits(tile: Locator) {
+  const value = tile.locator(".ws-value");
+  await expect
+    .poll(
+      () =>
+        value.evaluate((clip) => {
+          const name = clip.querySelector(".ws-value-name") ?? clip;
+          const range = document.createRange();
+          range.selectNodeContents(name);
+          const outer = clip.getBoundingClientRect();
+          const inner = name.getBoundingClientRect();
+          const text = range.getBoundingClientRect();
+          return (
+            text.width > 0 &&
+            text.left >= outer.left - 1 &&
+            text.right <= Math.min(outer.right, inner.right) + 1
+          );
+        }),
+      `primary value fits in ${await tile.getAttribute("data-testid")}`,
+    )
+    .toBe(true);
+}
+
+/** A title may wrap between words, but no word in this fixture needs clipping. */
+export async function expectWholeWords(titleText: Locator) {
+  await expect
+    .poll(
+      () =>
+        titleText.evaluate((el) => {
+          const text = el.firstChild;
+          const bounds = el.parentElement?.getBoundingClientRect();
+          if (!text?.textContent || !bounds) return false;
+          const range = document.createRange();
+          return [...text.textContent.matchAll(/\S+/g)].every((word) => {
+            range.setStart(text, word.index);
+            range.setEnd(text, word.index + word[0].length);
+            const rects = range.getClientRects();
+            return (
+              rects.length === 1 &&
+              rects[0].left >= bounds.left - 1 &&
+              rects[0].right <= bounds.right + 1
+            );
+          });
+        }),
+      "title words stay whole inside the card",
+    )
+    .toBe(true);
+}
+
 /** The composer's controls do not meet each other or leave the window. */
 export async function expectComposerClear(page: Page) {
   const composer = await targets(

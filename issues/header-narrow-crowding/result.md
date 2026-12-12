@@ -1,10 +1,15 @@
 # Header Lukema built · 12.12.2026
 
-Direction 4 (Lukema) of round `2026-12-12-otsakkeen-ahtaus-1` is in production.
-D2, D3 and D6 are fixed; D7 (the Malli and Icon tiles on the workspace page at
-390 px) is a different component (`WorkspaceStrip`) and is not touched here.
+Direction 4 (Lukema) of round `2026-12-12-otsakkeen-ahtaus-1` fixed the conversation header and panel layout. The follow-up fixes D7 and the remaining offer-title break.
 
-## What changed
+## Follow-up: workspace tiles and offer titles
+
+- At 390 px the icon, sound and model tiles put each glyph next to its label and give the value the full second row. The model tile is slightly wider. Production tokens, existing model names and accessible labels are unchanged.
+- An offer title wraps at word boundaries instead of fragmenting a word to fit beside the floating actions. A word too wide for the whole title box gets an ellipsis. The full title is still selectable, is shown in its tooltip and remains in the open/close control's accessible name.
+- `lab-workspace-header-c2a.spec.ts` measures the three primary values at 390 px in Finnish and English and checks the strip with axe. `header-offer-panel.spec.ts` measures every title word on a constrained card next to an open panel at 1280 px and checks the full title in the tooltip and accessible name. Both geometry assertions failed on the old layout, and both changed specs passed three repeats each. The offer layout, selection and tooltip specs and the workspace model dialog spec passed. Synthetic Chromium evidence: `/var/tmp/agent-keep/header-narrow-crowding/remainder/`.
+- The full focused web check is green (298 files, 2557 tests, no unhandled errors), including the separate repair for the pre-existing session-read rejection. The whole browser suite and clean gate were not run. The layout diff received a focused self-review of geometry, selection, affordances and evidence; it does not change actions or state.
+
+## What changed in Lukema
 
 - `AgentHeader` draws the title row (activity dot, title, panel buttons, ⋯) and
   under it the reading row `.ah-head-read` (workspace, Git, context ring, model,
@@ -81,7 +86,7 @@ strip still named the removed ? button. It could not run git, so it read the fin
    removed button.
 6. **Worker header** (`WorkerHeader`) shares the reading row: Git, PR, context,
    model in that order, as before, now under the title.
-7. **D3's offer card word break** ("Synteettin / en näkymä" in a narrow column) is not
-   fixed; the wider column the panel fix gives makes it rarer, not impossible.
-8. **Regenerated UI reference** also took in other workers' unrelated drift (editor
+7. **Regenerated UI reference** also took in other workers' unrelated drift (editor
    line wrapping, composer, multiplayer text) because the generator reads the tree.
+8. **Keep the three tiles on one row on a phone.** An extra tile row would give names more space but push the workspace actions down. Put values below the glyph and label instead, reserve a little more width for the model, and omit the secondary default suffix on the phone; accessible button names still carry it.
+9. **Keep whole words ahead of conserving title height.** When a word cannot fit beside the action corner but fits below it, let it wrap down instead of cutting it or moving the actions. Ellipsis is the fallback for a word that exceeds the entire title box.

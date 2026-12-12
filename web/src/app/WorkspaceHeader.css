@@ -252,8 +252,31 @@
     max-width: none;
   }
 }
-/* Phone: the two starts share the first row, the rest the second. */
 @container (max-width: 480px) {
+  /* Put the glyph next to the label, so the value can use both columns.
+     Give model names a little more room than icon and sound names. */
+  .ws-header-c2a .ws-item.ws-square {
+    grid-template: "box label" 30px "value value" 18px / auto minmax(0, 1fr);
+    gap: 2px var(--ah-s1);
+    padding-block: 5px;
+  }
+  .ws-header-c2a .ws-item.ws-model-square {
+    flex-grow: 1.4;
+  }
+  .ws-header-c2a .ws-square > .ws-label svg {
+    display: none;
+  }
+  .ws-header-c2a .ws-icon-square .ah-wsip-head.ah-button {
+    padding-block-start: 5px;
+  }
+  .ws-header-c2a .ws-square > .ws-value {
+    text-align: start;
+  }
+  /* The buttons' accessible names still say when they use a default. */
+  .ws-header-c2a .ws-value-suffix {
+    display: none;
+  }
+  /* The two starts share the first row, the rest the second. */
   .ah-c2a-primary,
   .ah-c2a-multiplayer {
     flex: 1 1 40%;

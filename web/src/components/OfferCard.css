@@ -82,7 +82,9 @@
   min-width: 0;
   font-weight: 600;
   color: var(--ah-ink);
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
   -webkit-user-select: text;
   user-select: text;
 }
