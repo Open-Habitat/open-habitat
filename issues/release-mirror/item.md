@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:2026-11-24/release-mirror
 lane: unlaned
-preparation: pending
+preparation: ready
 ---
 
 # Install and upgrade from a release mirror for servers that reach GitHub poorly
@@ -68,3 +68,7 @@ Next action after approval of ADR 0045: adapt the operator guide's existing Bash
 ### 2026-12-12T09:12:00Z · @jari
 
 (via conductor) 12.12.2026 triage: accepted now for China: design first (where the mirror is, how release integrity is kept), then implementation.
+
+### 2026-12-12T09:31:07Z · @jari
+
+(via conductor) 12.12.2026: ADR 0045 approved. Implement the recorded next action.
