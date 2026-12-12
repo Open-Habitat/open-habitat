@@ -819,6 +819,9 @@ func nativeEntryPayload(entry historyEntry) map[string]any {
 	if entry.TurnFailure != "" {
 		payload["turn_failure"] = entry.TurnFailure
 	}
+	if entry.ProviderLimit != nil {
+		payload["provider_limit"] = entry.ProviderLimit
+	}
 	if entry.Model != "" {
 		payload["model"] = entry.Model
 	}

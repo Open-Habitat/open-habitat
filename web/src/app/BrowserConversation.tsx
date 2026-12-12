@@ -2444,6 +2444,8 @@ function BrowserConversationContent({
           <summary>{txt.bashRunning}</summary>
           <pre>{item.text}</pre>
         </details>
+      ) : item.kind === "provider-limit" ? (
+        <InlineNotice title={item.text} tone="warning" />
       ) : storagePressure.full ? null : (
         <InlineNotice
           title={
@@ -2496,7 +2498,12 @@ function BrowserConversationContent({
                           !toolStopped(item.failureCause),
                         node: liveNode(item),
                       }
-                    : { kind: "other", key: item.id, node: liveNode(item) },
+                    : {
+                        kind:
+                          item.kind === "provider-limit" ? "notice" : "other",
+                        key: item.id,
+                        node: liveNode(item),
+                      },
           ),
         }
       : undefined;

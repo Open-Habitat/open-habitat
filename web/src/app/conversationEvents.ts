@@ -198,6 +198,7 @@ export function applyTurnEvent(
       stop_reason: payload.stop_reason as string | undefined,
       refused_by: payload.refused_by as HistoryEntry["refused_by"],
       turn_failure: payload.turn_failure as HistoryEntry["turn_failure"],
+      provider_limit: payload.provider_limit as HistoryEntry["provider_limit"],
       model: payload.model as string | undefined,
       context_tokens: payload.context_tokens as number | undefined,
       entry_type: payload.entry_type as HistoryEntry["entry_type"],
@@ -451,7 +452,16 @@ export function provisionalItems(turn: LiveTurn) {
         extensions.set(key, items.length);
         items.push({
           id: `live-extension-${key}`,
-          kind: "extension",
+          // The Claude bridge warns through Pi's UI before Pi saves its
+          // failed assistant message. This is a notice about the turn,
+          // not agent work. The native projection replaces it at settlement.
+          kind:
+            event.payload.method === "notify" &&
+            /^Claude subscription rate limit reached \([a-z0-9_]+\) — resets at /i.test(
+              event.payload.text as string,
+            )
+              ? "provider-limit"
+              : "extension",
           name: key,
           text: event.payload.text as string,
         });

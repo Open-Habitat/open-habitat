@@ -10,6 +10,9 @@ const fi = {
     key_proxy_down:
       "Tilin tekoälyavain on palvelimen avainpalvelussa, eikä se ole käynnissä. Viestiäsi ei käsitelty. Pyydä palvelimen ylläpitäjää käynnistämään se (open-habitat-iron.service) ja lähetä viesti uudelleen.",
   },
+  providerLimit: (route: string) => `Käyttöraja täyttyi: ${route}`,
+  unknownProviderLimit: "Tekoälypalvelun käyttöraja täyttyi",
+  providerLimitReset: (at: string) => `Käyttöraja nollautuu: ${at}`,
   loading: "Ladataan…",
   loadMoreBlock: "Lataa lisää lohkoa",
   loadBlock: "Lataa lohkon sisältö",
@@ -98,6 +101,9 @@ export const historyViewText = catalog(fi, {
     key_proxy_down:
       "This account's AI key is kept by the server's key proxy, and the proxy is not running. Your message was not handled. Ask the server's administrator to start it (open-habitat-iron.service), then send the message again.",
   },
+  providerLimit: (route) => `Usage limit reached: ${route}`,
+  unknownProviderLimit: "The AI provider’s usage limit was reached",
+  providerLimitReset: (at) => `Usage limit resets: ${at}`,
   loading: "Loading…",
   loadMoreBlock: "Load more of the block",
   loadBlock: "Load the block's content",

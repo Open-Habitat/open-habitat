@@ -62,6 +62,7 @@ import { WaitReminderMarker } from "../components/WaitReminder";
 import { formatDate, liveText } from "../i18n";
 import { historyViewText } from "../text/historyView";
 import { largeContentText } from "../text/largeContent";
+import { modelsText } from "../text/models";
 import { schedulesText } from "../text/schedules";
 import { useAgentMessageControls, useMessageLink } from "./agentMessages";
 import { agentTitle } from "./agentTitle";
@@ -128,6 +129,32 @@ const txt = liveText(historyViewText);
 export function failedTurnLine(entry: HistoryEntry): string | undefined {
   if (entry.refused_by) return refusedTurnLine(entry.refused_by);
   return entry.turn_failure ? txt.turnFailures[entry.turn_failure] : undefined;
+}
+const modelTxt = liveText(modelsText);
+
+function ProviderLimitNotice({
+  limit,
+}: {
+  limit: NonNullable<HistoryEntry["provider_limit"]>;
+}) {
+  const provider = limit.provider;
+  const route =
+    provider && Object.hasOwn(modelTxt.routes, provider)
+      ? modelTxt.routes[provider as keyof typeof modelTxt.routes]
+      : provider;
+  const at = limit.resets_at ? new Date(limit.resets_at) : undefined;
+  const reset =
+    at && !Number.isNaN(at.valueOf())
+      ? formatDate(at, { dateStyle: "medium", timeStyle: "short" })
+      : limit.reset_clock;
+  return (
+    <InlineNotice
+      data-testid="provider-limit"
+      title={route ? txt.providerLimit(route) : txt.unknownProviderLimit}
+      description={reset ? txt.providerLimitReset(reset) : undefined}
+      tone="warning"
+    />
+  );
 }
 const sizes = liveText(largeContentText);
 const scheduleWords = liveText(schedulesText);
@@ -1035,6 +1062,9 @@ export function Entry({
           )}
         </AssistantMessage>
       ) : null}
+      {entry.kind === "assistant" && entry.provider_limit ? (
+        <ProviderLimitNotice limit={entry.provider_limit} />
+      ) : null}
       {entry.kind === "tool" ? (
         <PiToolUse
           name={entry.content.text.split("\n", 1)[0] || txt.tool}
@@ -1564,6 +1594,19 @@ export function savedTimeline(
           steps={[
             ...drawn.flatMap(steps),
             ...(merged && live && !ended ? live.steps : []),
+            ...group.flatMap((entry): TurnStep[] =>
+              entry.provider_limit
+                ? [
+                    {
+                      kind: "notice",
+                      key: `${entry.entry_key}:limit`,
+                      node: (
+                        <ProviderLimitNotice limit={entry.provider_limit} />
+                      ),
+                    },
+                  ]
+                : [],
+            ),
           ]}
           working={merged && live?.working}
           activity={merged ? live?.activity : undefined}

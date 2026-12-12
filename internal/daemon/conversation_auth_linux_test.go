@@ -22,6 +22,8 @@ func TestModelAuthFailureIsFixedAndNativeReadsDoNotProbeStatus(t *testing.T) {
 		auth bool
 	}{
 		{"401 Unauthorized token=private", true}, {"403 Forbidden", true},
+		{"OpenAI (403): request refused", true}, {"request failed: HTTP/2 401", true},
+		{"You have hit your ChatGPT usage limit. Try again in ~401 min.", false},
 		{"invalid_api_key credential private", true}, {"rate limit 429", false},
 		{`{"error":{"code":400,"status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}`, true},
 		{`{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"retry in 38.403s"}}`, false},

@@ -139,6 +139,8 @@ export type TurnStep = (
   | { kind: "thinking"; key: string; node: ReactNode }
   | { kind: "tool"; key: string; node: ReactNode; failed?: boolean }
   | { kind: "other"; key: string; node: ReactNode }
+  /** A notice about the turn itself, not work that can be collapsed. */
+  | { kind: "notice"; key: string; node: ReactNode }
   /** A message the agent sent to another conversation of the person
    * drawn where it was sent, in place of its tool
    * row, and closing the stage as a reply does. */
@@ -161,7 +163,7 @@ export type TurnStep = (
 };
 
 type Stage = {
-  work: Exclude<TurnStep, { kind: "text" | "message" }>[];
+  work: Exclude<TurnStep, { kind: "text" | "message" | "notice" }>[];
   end?: Extract<TurnStep, { kind: "text" | "message" }>;
 };
 
@@ -179,7 +181,7 @@ export function turnStages(steps: TurnStep[]): Stage[] {
     } else if (step.kind === "message") {
       stages.push({ work, end: step });
       work = [];
-    } else work.push(step);
+    } else if (step.kind !== "notice") work.push(step);
   }
   // A running turn always has a stage in progress, even before its first step.
   if (work.length || !stages.length) stages.push({ work });
@@ -586,6 +588,11 @@ export function AgentTurn({
           </AssistantMessage>
         </div>
       ) : null}
+      {steps.map((step) =>
+        step.kind === "notice" ? (
+          <Fragment key={step.key}>{step.node}</Fragment>
+        ) : null,
+      )}
       {!working ? changes : null}
       {browser}
       {stopped && !working ? (

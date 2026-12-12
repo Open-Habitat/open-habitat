@@ -110,6 +110,11 @@ export interface HistoryEntry {
   refused_by?: AIProvider;
   /** On a failed reply: why, when the host could name it. */
   turn_failure?: "provider_transcript_damaged" | "key_proxy_down";
+  provider_limit?: {
+    provider?: string;
+    resets_at?: string;
+    reset_clock?: string;
+  };
   model?: string;
   /** Context size Pi recorded with this assistant reply. */
   context_tokens?: number;

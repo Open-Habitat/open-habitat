@@ -817,6 +817,18 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		emit(map[string]any{"type": "agent_settled", "aborted": false})
 		return
 	}
+	if prompt == "synthetic-limit-in-thinking" {
+		text := "You've hit your limit · resets 4pm (America/Los_Angeles)"
+		entry := message("assistant", []map[string]any{{"type": "thinking", "thinking": text}}, map[string]any{"provider": "claude-bridge", "model": "synthetic", "stopReason": "stop"})
+		emit(map[string]any{"type": "message_start", "message": entry["message"]})
+		emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "thinking_delta", "contentIndex": 0, "delta": text}})
+		s.append(entry)
+		emit(map[string]any{"type": "message_end", "message": entry["message"]})
+		emit(map[string]any{"type": "turn_end", "message": entry["message"], "toolResults": []any{}})
+		emit(map[string]any{"type": "agent_end", "willRetry": false})
+		emit(map[string]any{"type": "agent_settled", "aborted": false})
+		return
+	}
 	// A provider that fails the turn: Pi saves the empty reply with
 	// stopReason "error" and the provider's message.
 	if strings.Contains(prompt, "virhevuoro") {

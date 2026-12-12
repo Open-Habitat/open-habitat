@@ -500,6 +500,41 @@ describe("typed live Pi projection", () => {
     ).turn;
     expect(provisionalItems(turn)).toEqual([]);
   });
+  it("promotes a Claude quota notification, but retires it at the saved reply", () => {
+    const notice = {
+      method: "notify",
+      key: "quota-reached",
+      text: "Claude subscription rate limit reached (five_hour) — resets at 4:00:00 PM",
+      clear: false,
+    };
+    const live = applyTurnEvent(
+      initialTurn(cursor(0)),
+      parse(1, "extension.visible", notice),
+      agent,
+    ).turn;
+    expect(provisionalItems(live).map((item) => item.kind)).toEqual([
+      "provider-limit",
+    ]);
+    const saved = applyTurnEvent(
+      live,
+      parse(2, "history.entry", {
+        entry_key: "native-1",
+        entry_kind: "assistant",
+        stop_reason: "error",
+        provider_limit: {
+          provider: "claude-bridge",
+          reset_clock: "4:00:00 PM",
+        },
+        content: { media_type: "text/plain", text: "", complete: true },
+      }),
+      agent,
+    );
+    expect(provisionalItems(saved.turn)).toEqual([]);
+    expect(saved.entry?.provider_limit).toEqual({
+      provider: "claude-bridge",
+      reset_clock: "4:00:00 PM",
+    });
+  });
   it("replaces status and widget updates, clears them, and omits unknown types", () => {
     let turn = initialTurn(cursor(0));
     for (const [n, kind, payload] of [

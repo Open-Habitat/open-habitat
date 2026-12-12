@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -2052,6 +2053,19 @@ func modelUnsupported(text string) bool {
 // expired and could not be refreshed" (recorded with Pi 1.3.0, bridge 0.9.3).
 // Pi words a Google AI Ultra plan sign-in that Google ended "Your Google AI
 // Ultra plan sign-in is no longer valid. Run /login to sign in again."
+// Pi's HTTP adapters emit a leading status, a normalized "Provider (status):"
+// prefix, or an explicit HTTP status. Unmarked numbers may be request IDs or
+// how many minutes a quota still has to run.
+var providerStatusPattern = regexp.MustCompile(`(?i)^(?:error:\s*)?([45]\d\d)\b|^[A-Za-z][A-Za-z0-9 ._/-]{0,80}\s+\(([45]\d\d)\):|\bHTTP(?:/\d(?:\.\d)?)?\s+([45]\d\d)\b`)
+
+func providerHTTPStatus(text string) string {
+	m := providerStatusPattern.FindStringSubmatch(strings.TrimSpace(text))
+	if len(m) == 0 {
+		return ""
+	}
+	return m[1] + m[2] + m[3]
+}
+
 func modelAuthFailure(text string) bool {
 	// The Gemini SDK can pass the raw Google error envelope. Classify its
 	// status and reason, not digits in a retry delay or other details.
@@ -2081,5 +2095,6 @@ func modelAuthFailure(text string) bool {
 		}
 	}
 	lower := strings.ToLower(text)
-	return strings.Contains(lower, "401") || strings.Contains(lower, "403") || strings.Contains(lower, "unauthorized") || strings.Contains(lower, "authentication failed") || strings.Contains(lower, "failed to authenticate") || strings.Contains(lower, "sign-in is no longer valid") || strings.Contains(lower, "invalid api key") || strings.Contains(lower, "invalid_api_key")
+	status := providerHTTPStatus(text)
+	return status == "401" || status == "403" || strings.Contains(lower, "unauthorized") || strings.Contains(lower, "authentication failed") || strings.Contains(lower, "failed to authenticate") || strings.Contains(lower, "sign-in is no longer valid") || strings.Contains(lower, "invalid api key") || strings.Contains(lower, "invalid_api_key")
 }

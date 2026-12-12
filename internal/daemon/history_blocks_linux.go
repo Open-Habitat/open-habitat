@@ -265,6 +265,9 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		if out.StopReason == "error" && strings.Contains(m.ErrorMessage, "key_proxy_down:") {
 			out.TurnFailure = "key_proxy_down"
 		}
+		if out.StopReason == "error" && out.RefusedBy == "" && out.TurnFailure == "" {
+			out.ProviderLimit = parseProviderLimit(m.Provider, m.ErrorMessage, e.Timestamp, true)
+		}
 		if len(m.Model) <= 200 {
 			out.Model = m.Model
 		}
@@ -328,6 +331,16 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 				block.Redacted = b.Redacted
 				if b.Redacted {
 					text = ""
+				}
+			}
+			// Check the complete native block, before applying the preview budget.
+			// An older bridge or provider can leave a standalone notice as
+			// thinking, or as a synthetic text block on a failed reply.
+			if m.Role == "assistant" && out.StopReason != "aborted" && out.RefusedBy == "" && out.TurnFailure == "" &&
+				!out.ProviderLimit.hasReset() && !block.Redacted && (b.Type == "thinking" || out.StopReason == "error") {
+				if notice := parseProviderLimit(m.Provider, text, e.Timestamp, false); notice != nil &&
+					(out.ProviderLimit == nil || notice.hasReset()) {
+					out.ProviderLimit = notice
 				}
 			}
 			block.Text = prefixBytes(text, budget)
