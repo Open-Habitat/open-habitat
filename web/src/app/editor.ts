@@ -106,48 +106,6 @@ export function editorFrameURL(origin: string, workspaceId: string): string {
   return `${origin}/_open-habitat/frame?workspace_id=${encodeURIComponent(workspaceId)}`;
 }
 
-// Layout: the conversation column beside the editor.
-export const conversationMin = 320;
-export const editorMin = 560;
-export const conversationWidthKey = "oh-editor-conversation-width";
-
-/** Until the person drags, the column takes about a third of the window:
- * 440 px on a laptop, at most 640. */
-export function defaultConversationWidth(total: number): number {
-  return Math.round(Math.min(640, Math.max(440, total * 0.3)));
-}
-
-export function maxConversationWidth(total: number): number {
-  return Math.max(conversationMin, total - editorMin);
-}
-
-export function clampConversationWidth(width: number, total: number): number {
-  return Math.round(
-    Math.min(maxConversationWidth(total), Math.max(conversationMin, width)),
-  );
-}
-
-/** The width is a per-browser preference, kept only in this browser. */
-export function rememberedConversationWidth(): number | undefined {
-  try {
-    const value = Number(window.localStorage.getItem(conversationWidthKey));
-    return Number.isFinite(value) && value >= conversationMin
-      ? value
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-export function rememberConversationWidth(width: number): void {
-  try {
-    window.localStorage.setItem(
-      conversationWidthKey,
-      String(Math.round(width)),
-    );
-  } catch {}
-}
-
 /** Ctrl+Alt+K, or ⌘⌥K on a Mac: the app's one key while the editor is open. */
 export function isEditorKey(event: KeyboardEvent): boolean {
   return (

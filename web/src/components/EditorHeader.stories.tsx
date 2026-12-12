@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { ControlButton } from "./ControlElements";
 import { EditorHeader } from "./EditorHeader";
-import { EditorSplit } from "./EditorSplit";
 import { Icon } from "./Icon";
+import { ViewSplit } from "./ViewPanel";
 
 function EditorExample({
   initiallyCollapsed = false,
@@ -15,14 +15,14 @@ function EditorExample({
   const [width, setWidth] = useState(460);
   return (
     <div style={{ height: 700 }}>
-      <EditorSplit
+      <ViewSplit
         open={open}
-        collapsed={collapsed}
+        expanded={collapsed}
         width={width}
         min={300}
         max={600}
-        editor={
-          <>
+        panel={
+          <section className="ah-editor-pane">
             <EditorHeader
               collapsed={collapsed}
               onToggleCollapsed={() => setCollapsed(!collapsed)}
@@ -34,11 +34,9 @@ function EditorExample({
             <div className="ah-editor-frame">
               <p>Synteettinen editorin sisältö</p>
             </div>
-          </>
+          </section>
         }
-        strip={{ label: "Valmis", working: false, unread: false }}
         onResize={setWidth}
-        onCollapse={setCollapsed}
         onReset={() => setWidth(460)}
         onShowConversation={() => setCollapsed(false)}
       >
@@ -60,7 +58,7 @@ function EditorExample({
           Viesti
           <textarea defaultValue="Luonnos säilyy näkymää vaihtaessa." />
         </label>
-      </EditorSplit>
+      </ViewSplit>
     </div>
   );
 }

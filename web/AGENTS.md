@@ -415,8 +415,12 @@ conversations that keep the editor asks and writes nothing, and the browser's
 `window.confirm` is never used. Habitat cannot see or save VS Code's buffers:
 narrowing past the phone breakpoint asks on its own row to save there first,
 and VS Code stays until the person switches. Selecting VS Code only records a choice;
-only explicitly opening it may start code-server. Leaving it unmounts the frame,
-not the shared per-user process another tab may still use. Browser engines never
+only explicitly opening it may start code-server. Hiding or closing its pane
+keeps the mounted frame so an unsaved VS Code buffer is not thrown away. Leaving
+the editor route unmounts the frame, not the shared per-user process another
+tab may still use. Replacing the editor in the right-hand slot is a display
+change, not leaving its document: keep the editor live, and do not save or
+discard its buffer merely because a different resident is visible. Browser engines never
 mint editor grants or borrow code-server's separate-origin relay.
 A refreshed editor preference is a background observation: it must not prompt
 for discard while the person types. A dirty/saving document keeps its engine;

@@ -653,7 +653,7 @@ export const parts: Record<CardId, Part> = {
   P12: { kind: "panel", sel: '[data-testid="guide-panel"]' },
   P13: {
     kind: "once",
-    sel: '[data-testid="resize-view"], [data-testid="resize-editor"]',
+    sel: '[data-testid="resize-view"]',
   },
   P14: {
     kind: "panel",
@@ -670,6 +670,11 @@ export const parts: Record<CardId, Part> = {
   },
   P17: { kind: "nav", sel: '[data-testid="context-back"]' },
   P18: { kind: "panel", sel: '[data-testid="context-page"]' },
+  P19: { kind: "nav", sel: '[data-testid="slot-back"]' },
+  P20: {
+    kind: "nav",
+    sel: '[data-testid="slot-conversation"], [data-testid="view-show-conversation"]',
+  },
   R01: {
     kind: "panel",
     sel: '[data-testid="terminal-panel"] .xterm, [data-testid="terminal-panel"] [class*="screen"]',

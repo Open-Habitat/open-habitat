@@ -122,8 +122,8 @@ for (const width of [1280, 1440, 390]) {
         .toBeLessThan(before.width - 100);
       await expectRowLegible(page);
       // The editor at its widest leaves the conversation its narrowest.
-      await page.getByTestId("resize-editor").focus();
-      await page.keyboard.press("End");
+      await page.getByTestId("resize-view").focus();
+      await page.keyboard.press("Home");
       await expect
         .poll(async () => (await box(page.locator(".ah-crow"))).width)
         .toBeLessThan(before.width / 2);

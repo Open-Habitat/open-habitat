@@ -4,11 +4,13 @@ Generated from web/src/components/ViewPanel.tsx; do not edit.
 
 ```tsx
 import "./ViewPanel.css";
+import "./Editor.css";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   type Ref,
+  type RefCallback,
   useEffect,
   useRef,
   useState,
@@ -17,11 +19,18 @@ import { liveText } from "../i18n";
 import { viewPanelText } from "../text/viewPanel";
 import { isDarkTheme } from "../theme";
 import { ControlButton } from "./ControlElements";
+import { HabitatMark } from "./HabitatMark";
 import { Icon } from "./Icon";
 import { isImeKey } from "./ime";
 import { type OfferKind, OfferMark } from "./OfferCard";
+import { useKeepReadingPlace } from "./useKeepReadingPlace";
 
 const txt = liveText(viewPanelText);
+
+export const panelComposer = () =>
+  document.querySelector<HTMLElement>(
+    ".ah-view-conversation .ah-composer textarea, .ah-view-conversation textarea",
+  );
 
 /** A view's content: a sandboxed frame on the view's own host, scripts but
  * nothing else. The panel and the own tab both show a view this way, so the
@@ -267,6 +276,10 @@ export function ViewSplit({
   min,
   max,
   panel,
+  residentBar,
+  editorHost,
+  editorActive,
+  editorActivity,
   children,
   onMeasure,
   onResize,
@@ -280,20 +293,25 @@ export function ViewSplit({
   min: number;
   max: number;
   panel: ReactNode;
+  residentBar?: ReactNode;
+  editorHost?: RefCallback<HTMLElement>;
+  editorActive?: boolean;
+  editorActivity?: { working: boolean; unread: boolean; label: string };
   children: ReactNode;
   /** The room the split has, in pixels: the window less the rail, which is
    * what the panel and the conversation share. */
   onMeasure?: (total: number) => void;
-  onResize: (width: number) => void;
+  onResize: (width: number, commit: boolean) => void;
   onReset: () => void;
   onShowConversation: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; width: number } | null>(null);
+  const conversation = useRef<HTMLDivElement>(null);
+  useKeepReadingPlace(conversation);
+  const drag = useRef<{ x: number; width: number; next?: number } | null>(null);
   useEffect(() => {
     const element = root.current;
     if (!element || !onMeasure || typeof ResizeObserver === "undefined") return;
-    // Closed, the split has no box of its own and reports nothing.
     const observer = new ResizeObserver(() => {
       if (element.clientWidth) onMeasure(element.clientWidth);
     });
@@ -310,9 +328,13 @@ export function ViewSplit({
   const pointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const start = drag.current;
     // The panel is on the right: dragging left widens it.
-    if (start) onResize(start.width - (event.clientX - start.x));
+    if (start) {
+      start.next = start.width - (event.clientX - start.x);
+      onResize(start.next, false);
+    }
   };
   const pointerUp = () => {
+    if (drag.current?.next !== undefined) onResize(drag.current.next, true);
     drag.current = null;
     root.current?.classList.remove("ah-view-dragging");
   };
@@ -325,7 +347,7 @@ export function ViewSplit({
     else if (event.key === "End") next = min;
     else return;
     event.preventDefault();
-    onResize(next);
+    onResize(next, true);
   };
   return (
     <div
@@ -333,7 +355,11 @@ export function ViewSplit({
       className={`ah-view-split${open ? " ah-view-open" : ""}${open && expanded ? " ah-view-expanded" : ""}`}
       style={{ "--ah-view-width": `${width}px` } as React.CSSProperties}
     >
-      <div className="ah-view-conversation" inert={open && expanded}>
+      <div
+        ref={conversation}
+        className="ah-view-conversation"
+        inert={open && expanded}
+      >
         {children}
       </div>
       {open && expanded ? (
@@ -341,10 +367,28 @@ export function ViewSplit({
           data-testid="view-show-conversation"
           type="button"
           className="ah-editor-strip"
-          aria-label={txt.showConversation}
+          aria-label={
+            editorActivity
+              ? txt.showConversationState(
+                  editorActivity.unread ? txt.newReply : editorActivity.label,
+                )
+              : txt.showConversation
+          }
           title={txt.showConversationHint}
           onClick={onShowConversation}
         >
+          {editorActivity && (
+            <HabitatMark
+              state={
+                editorActivity.unread
+                  ? "waiting"
+                  : editorActivity.working
+                    ? "working"
+                    : "idle"
+              }
+              size={14}
+            />
+          )}
           <span className="ah-editor-strip-label">{txt.conversation}</span>
         </button>
       ) : null}
@@ -370,7 +414,17 @@ export function ViewSplit({
           onKeyDown={keyDown}
         />
       ) : null}
-      {open ? panel : null}
+      <div className="ah-view-slot" hidden={!open}>
+        {residentBar}
+        <section
+          ref={editorHost}
+          className="ah-editor-pane"
+          aria-label={txt.editor}
+          tabIndex={-1}
+          hidden={!editorActive}
+        />
+        {!editorActive && panel}
+      </div>
     </div>
   );
 }

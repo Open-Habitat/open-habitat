@@ -1731,6 +1731,16 @@ const fi = {
       lead: "Näyttää, mistä agentin muisti tässä keskustelussa koostuu ja milloin se seuraavaksi tiivistyy.",
       know: "Vuorot-taulukossa näkyy, miten konteksti kasvoi vuoro vuorolta. Sivun katsominen ei muuta keskustelua.",
     },
+    P19: {
+      name: "Takaisin",
+      lead: "Avaa uudelleen sen, mikä oli tässä paneelissa juuri ennen nykyistä sisältöä.",
+      try: "Palaa edelliseen",
+    },
+    P20: {
+      name: "Keskustelu",
+      lead: "Tuo keskustelun näkyviin sulkematta paneelin sisältöä.",
+      try: "Näytä keskustelu",
+    },
     R01: {
       name: "Pääte",
       lead: "Tavallinen komentorivi työtilan kansiossa omana käyttäjänäsi.",
@@ -4209,6 +4219,16 @@ export const explainModeText = catalog(
         name: "Context breakdown",
         lead: "Shows what the agent's memory in this conversation is made of and when it is compacted next.",
         know: "The Turns table shows how the context grew turn by turn. Looking changes nothing in the conversation.",
+      },
+      P19: {
+        name: "Back",
+        lead: "Reopens what was in this panel just before the current content.",
+        try: "Go back",
+      },
+      P20: {
+        name: "Conversation",
+        lead: "Shows the conversation without closing the panel's content.",
+        try: "Show conversation",
       },
       R01: {
         name: "Terminal",

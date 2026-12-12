@@ -6,7 +6,19 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { EditorHeaderControls, WorkspaceEditor } from "./WorkspaceEditor";
+import { ViewHost } from "./ViewHost";
+import {
+  WorkspaceEditor as Editor,
+  EditorHeaderControls,
+} from "./WorkspaceEditor";
+
+function WorkspaceEditor(props: React.ComponentProps<typeof Editor>) {
+  return (
+    <ViewHost csrf={props.csrf} identity={props.identity}>
+      <Editor {...props} />
+    </ViewHost>
+  );
+}
 
 vi.mock("./editor", async (original) => ({
   ...(await original<typeof import("./editor")>()),
@@ -53,7 +65,7 @@ it("focuses the conversation after expanding it, without racing an animation fra
   fireEvent.click(await screen.findByTestId("toggle-editor"));
   const frame = await screen.findByTestId("workspace-editor");
   fireEvent.click(screen.getByTestId("hide-conversation"));
-  const column = document.getElementById("ah-editor-conversation");
+  const column = document.querySelector(".ah-view-conversation");
   const input = screen.getByTestId("message-input");
   const inertAtFocus: boolean[] = [];
   // jsdom does not enforce inert on focus. Record the browser's focusability
@@ -62,7 +74,7 @@ it("focuses the conversation after expanding it, without racing an animation fra
     inertAtFocus.push(column?.hasAttribute("inert") ?? true);
     HTMLElement.prototype.focus.call(this);
   });
-  expect(column?.parentElement?.classList.contains("ah-editor-collapsed")).toBe(
+  expect(column?.parentElement?.classList.contains("ah-view-expanded")).toBe(
     true,
   );
   (frame as HTMLIFrameElement).focus();
@@ -75,7 +87,7 @@ it("focuses the conversation after expanding it, without racing an animation fra
       }),
     );
   });
-  expect(column?.parentElement?.classList.contains("ah-editor-collapsed")).toBe(
+  expect(column?.parentElement?.classList.contains("ah-view-expanded")).toBe(
     false,
   );
   expect(inertAtFocus).toEqual([false]);

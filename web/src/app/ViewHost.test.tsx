@@ -1,7 +1,7 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Entry } from "./HistoryView";
-import { useAssetsControl, ViewHost } from "./ViewHost";
+import { useAssetsControl, useEditorSlot, ViewHost } from "./ViewHost";
 import { resetViewLinks } from "./viewLinks";
 
 const view = {
@@ -129,6 +129,62 @@ describe("agent HTML view offers", () => {
     await waitFor(() => expect(page.queryByTestId("view-panel")).toBeNull());
     expect(card.dataset.open).toBeUndefined();
   });
+});
+
+it("a handoff that answers after displacement cannot take the slot back", async () => {
+  let finish: (reply: Response) => void = () => {};
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const secondHandoff = handoff.replace("T".repeat(43), "S".repeat(43));
+  const mint = vi
+    .fn()
+    .mockReturnValueOnce(pending)
+    .mockImplementation(() =>
+      Promise.resolve(json({ schema_version: 1, url: secondHandoff })),
+    );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url === "/api/v1/views")
+        return json({ schema_version: 1, views: [view] });
+      if (url === "/auth/view") return mint();
+      return new Response(null, { status: 204 });
+    }),
+  );
+  function EditorControl() {
+    const slot = useEditorSlot();
+    return (
+      <button
+        type="button"
+        data-testid="test-editor"
+        aria-pressed={slot?.active}
+        onClick={() => {
+          slot?.setPresent(true);
+          void slot?.show();
+        }}
+      >
+        Open editor
+      </button>
+    );
+  }
+  const page = render(
+    <ViewHost csrf="csrf">
+      <EditorControl />
+      {entry(true)}
+    </ViewHost>,
+  );
+  fireEvent.click(await page.findByTestId("offer-open"));
+  await waitFor(() => expect(mint).toHaveBeenCalledTimes(1));
+  const editor = page.getByTestId("test-editor");
+  fireEvent.click(editor);
+  await act(async () => finish(json({ schema_version: 1, url: handoff })));
+  expect(editor.getAttribute("aria-pressed")).toBe("true");
+  expect(page.queryByTestId("view-frame")).toBeNull();
+  fireEvent.click(page.getByTestId("slot-back"));
+  const frame = await page.findByTestId("view-frame");
+  expect(mint).toHaveBeenCalledTimes(2);
+  expect(frame.getAttribute("src")).toBe(`${secondHandoff}#ah-theme=light`);
 });
 
 describe("shared view addresses", () => {

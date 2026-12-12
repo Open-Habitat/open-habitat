@@ -149,7 +149,7 @@ for (const width of [1024, 1280, 1440, 1600, 1920]) {
     // Beside the open editor the column narrows to 440-640 px: the same
     // two rows, the panel buttons in the menu once it is under 520 px.
     await header.getByTestId("toggle-editor").click();
-    await expect(page.locator(".ah-editor-open")).toBeVisible();
+    await expect(page.locator(".ah-editor-pane")).toBeVisible();
     await expectReadingHeader(page, header, width);
     await shoot(page, header, `${width}-editor`);
   });

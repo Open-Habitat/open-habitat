@@ -436,6 +436,17 @@ async function csrfFetch(page, method, path, body) {
   );
 }
 
+async function openTerminalBesideEditor(page) {
+  const button = page
+    .getByRole("button")
+    .and(page.getByTestId("toggle-terminal"));
+  if (await button.isVisible()) await button.click();
+  else {
+    await page.getByTestId("conversation-menu").click();
+    await page.getByTestId("menu-toggle-terminal").click();
+  }
+}
+
 // VS Code and the terminal, cropped to them: in a 1000 px window the
 // conversation column holds the maximized terminal, and the explorer is
 // narrowed so that the code keeps its width.
@@ -446,9 +457,6 @@ async function vscodeShot(page, conversation) {
     })) !== 200
   )
     throw new Error("could not choose VS Code");
-  await page.evaluate(() =>
-    localStorage.setItem("oh-editor-conversation-width", "360"),
-  );
   await page.setViewportSize({ width: 1000, height: 680 });
   await visit(page, conversation);
   await page.getByRole("button").and(page.getByTestId("toggle-editor")).click();
@@ -488,10 +496,8 @@ async function vscodeShot(page, conversation) {
     await page.mouse.move(side.x + 150, side.y + 200, { steps: 8 });
     await page.mouse.up();
   }
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("toggle-terminal"))
-    .click();
+  await page.getByTestId("resize-view").press("Home");
+  await openTerminalBesideEditor(page);
   await page.waitForTimeout(2500);
   // The maximized terminal has room for the change itself as well.
   await page.keyboard.type("git log --oneline\n");
@@ -502,7 +508,7 @@ async function vscodeShot(page, conversation) {
   await page.mouse.move(500, 679);
   await page.waitForTimeout(2000);
   const view = page.viewportSize();
-  const left = (await page.getByTestId("workspace-editor").boundingBox()).x;
+  const left = (await page.locator(".ah-view-conversation").boundingBox()).x;
   await shot(page, "terminal-editor", {
     x: left,
     y: 0,
@@ -526,10 +532,7 @@ async function builtinEditorShot(page, conversation) {
     .getByRole("button", { name: "Close" })
     .click()
     .catch(() => {});
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("toggle-terminal"))
-    .click();
+  await openTerminalBesideEditor(page);
   await page.waitForTimeout(2500);
   await page.keyboard.type("git log --oneline\n");
   await page.waitForTimeout(1500);

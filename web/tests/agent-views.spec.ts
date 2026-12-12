@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
 import { type AddressInfo, connect, createServer } from "node:net";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
@@ -16,7 +17,9 @@ import { createHostTest, expect, type Page } from "./worker-host";
 const test = createHostTest(false, {
   BROWSER_HOST_VIEWS: "1",
   BROWSER_HOST_LAB:
-    process.env.OH_VIEW_CAPTURE || process.env.OH_VIEW_PAINT_CAPTURE
+    process.env.OH_VIEW_CAPTURE ||
+    process.env.OH_VIEW_PAINT_CAPTURE ||
+    process.env.OH_SLOT_CAPTURE_DIR
       ? "1"
       : "0",
 });
@@ -32,21 +35,38 @@ test.use({
   locale: process.env.OH_VIEW_CAPTURE_LANGUAGE || "fi-FI",
 });
 
-async function conversation(page: Page): Promise<string> {
+async function conversation(
+  page: Page,
+  workspace = "ordinary-dir",
+  phone = false,
+): Promise<string> {
   await page.request.get("/fixture/scenario?value=ready");
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  if (process.env.OH_VIEW_CAPTURE || process.env.OH_VIEW_PAINT_CAPTURE) {
+  if (
+    process.env.OH_VIEW_CAPTURE ||
+    process.env.OH_VIEW_PAINT_CAPTURE ||
+    process.env.OH_SLOT_CAPTURE_DIR
+  ) {
     const state = await (await page.request.get("/api/v1/snapshot")).json();
     const workspace = state.workspaces.find(
       (w: { name: string }) => w.name === "aurinkokello",
     );
+    if (process.env.OH_SLOT_CAPTURE_DIR) {
+      const files = join(workspace.path, "cmd");
+      await mkdir(files, { recursive: true });
+      await writeFile(
+        join(files, "main.go"),
+        'package main\n\nfunc main() {\n\tprintln("hei")\n}\n',
+      );
+      await writeFile(join(files, "notes.md"), "# Notes\n");
+    }
     await page.goto(`/workspaces/${workspace.workspace_id}`);
   } else {
     await page
-      .getByRole("navigation")
-      .getByTestId("workspace-ordinary-dir")
+      .getByRole(phone ? "region" : "navigation")
+      .getByTestId(`workspace-${workspace}`)
       .click();
   }
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
@@ -64,6 +84,137 @@ async function offer(
   );
   expect(res.status()).toBe(200);
   return (await res.json()).view_id;
+}
+
+for (const width of [1366, 390]) {
+  test(`@editor-slot a conversation file replaces a view and Back restores either resident (${width})`, async ({
+    page,
+  }) => {
+    const phone = width === 390;
+    const capture = process.env.OH_SLOT_CAPTURE_DIR;
+    const viewport = capture && !phone ? 1440 : width;
+    await page.setViewportSize({ width: viewport, height: 844 });
+    const id = await conversation(page, "git-project", phone);
+    if (capture) {
+      test.setTimeout(60_000);
+      const session = await (await page.request.get("/auth/session")).json();
+      expect(
+        (
+          await page.request.put("/api/v1/account/preferences", {
+            headers: {
+              Origin: new URL(page.url()).origin,
+              "X-Agent-Host-CSRF": session.csrf,
+            },
+            data: { experimental: { "explain-mode": true } },
+          })
+        ).ok(),
+      ).toBe(true);
+      await page.reload();
+      await page.emulateMedia({ reducedMotion: "reduce" });
+    }
+    const composer = page.getByTestId("message-input");
+    await composer.fill("Näytä tiedosto");
+    await page.getByTestId("send").click();
+    const link = page
+      .getByRole("link")
+      .and(page.locator('a[href="#cmd%2Fmain.go%3A3-4"]'));
+    await expect(link).toBeVisible({ timeout: 20000 });
+    const viewId = await offer(page, id);
+    const open = page
+      .getByTestId("view-offer")
+      .and(page.locator(`[data-view-id="${viewId}"]`))
+      .getByTestId("offer-open");
+    const view = page.getByTestId("view-panel");
+    const readView = () =>
+      expect(
+        page.frameLocator('[data-testid="view-frame"]').locator("body"),
+      ).toHaveAttribute("data-script", "yes");
+    const conversationLayer = page.locator(".ah-view-conversation");
+    const back = page.getByTestId("slot-back");
+    if (capture) {
+      await pressHeaderRow(page, "explain");
+      await open.press("Enter");
+    } else await open.click();
+    await readView();
+    const viewWidth = (await view.boundingBox())?.width ?? 0;
+    if (phone) {
+      await expect(conversationLayer).toBeHidden();
+      const showConversation = page.getByTestId("slot-conversation");
+      if (capture) await showConversation.press("Enter");
+      else await showConversation.click();
+    }
+    if (capture) await link.press("Enter");
+    else await link.click();
+    const editor = page.locator(".ah-editor-pane");
+    const doc = page.getByTestId("editor-document");
+    await expect(doc).toContainText('println("hei")');
+    await expect(view).toBeHidden();
+    const box = await editor.boundingBox();
+    if (!box) throw new Error("Missing editor slot");
+    if (phone) {
+      await expect(conversationLayer).toBeHidden();
+      expect(box.width).toBe(viewWidth);
+    } else {
+      const left = await conversationLayer.boundingBox();
+      if (!left) throw new Error("Missing conversation");
+      expect(left.x + left.width).toBeLessThanOrEqual(box.x + 1);
+      expect(box.width).toBeGreaterThan(viewWidth);
+    }
+    if (capture) {
+      const card = page.getByTestId("explain-card");
+      const language = process.env.OH_VIEW_CAPTURE_LANGUAGE ?? "fi-FI";
+      const controls = [["P19", back]] as const;
+      for (const [part, control] of [
+        ...controls,
+        [
+          "P20",
+          page.getByTestId(
+            phone ? "slot-conversation" : "view-show-conversation",
+          ),
+        ] as const,
+      ]) {
+        if (part === "P20" && !phone)
+          await page.getByTestId("hide-conversation").press("Enter");
+        await control.hover();
+        await expect(card).toHaveAttribute("data-card", part);
+        await snapshot(page, join(capture, `${language}-${viewport}-${part}`), {
+          labOrigin: app,
+        });
+      }
+      if (!phone)
+        await page.getByTestId("view-show-conversation").press("Enter");
+      await page.keyboard.press("Escape");
+    }
+    await doc.fill("// unsaved in the slot\n");
+    await back.click();
+    await readView();
+    await expect(editor).toBeHidden();
+    await back.click();
+    await expect(doc).toContainText("unsaved in the slot");
+    await expect(page.getByTestId("editor-dirty")).not.toBeEmpty();
+
+    // Opening the card normally also replaces the editor. Returning leaves
+    // the same document, ready for a file switch through the existing picker.
+    if (phone) await page.getByTestId("slot-conversation").click();
+    await open.click();
+    await readView();
+    await back.click();
+    await expect(doc).toContainText("unsaved in the slot");
+    if (!(await page.getByTestId("editor-file-picker").isVisible()))
+      await page.getByTestId("editor-picker").click();
+    await page
+      .getByTestId("editor-file-entry")
+      .and(page.locator('[data-path="cmd/notes.md"]'))
+      .click();
+    await expect(page.getByTestId("editor-document")).not.toContainText(
+      "unsaved in the slot",
+    );
+    await expect(
+      page
+        .getByTestId("editor-file-entry")
+        .and(page.locator('[data-path="cmd/notes.md"]')),
+    ).toHaveAttribute("aria-current", "page");
+  });
 }
 
 test("a conversation offer opens sandboxed in the panel, isolated from the app session", async ({

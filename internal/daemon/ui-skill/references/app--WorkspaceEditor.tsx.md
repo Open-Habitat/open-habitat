@@ -4,11 +4,8 @@ Generated from web/src/app/WorkspaceEditor.tsx; do not edit.
 
 ```tsx
 import { Surface } from "../components/Surface";
-// The workspace editor beside the conversation (Rinnakkain). The editor is
-// the person's own code-server on the separate editor origin, in a frame; this
-// controller owns the frame, its hand-off, the layout state and the one key
-// the app keeps while the editor has focus (Ctrl+Alt+K). Live documents and
-// layout are per tab; the engine choice comes from the person's configuration.
+// The editor owns the document and frame; ViewHost owns which resident
+// occupies the slot. The frame lives on the separate editor origin.
 
 import {
   createContext,
@@ -23,9 +20,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { ControlButton } from "../components/ControlElements";
 import { EditorHeader, EditorHeaderActions } from "../components/EditorHeader";
-import { EditorSplit } from "../components/EditorSplit";
 import {
   FileLinkContext,
   FileLinkHome,
@@ -33,6 +30,7 @@ import {
 } from "../components/fileRefs";
 import { HabitatMark } from "../components/HabitatMark";
 import { Icon } from "../components/Icon";
+import { panelComposer as composer } from "../components/ViewPanel";
 import { WarningBanner } from "../components/WarningBanner";
 import { liveText } from "../i18n";
 import { workspaceEditorText } from "../text/workspaceEditor";
@@ -40,23 +38,18 @@ import { type EditorEngine, useEditorChoice } from "./accountPreferences";
 import type { BrowserDocumentHandle, LeaveSave } from "./BrowserDocument";
 import type { ConversationJournal } from "./conversationJournal";
 import {
-  clampConversationWidth,
-  conversationMin,
-  defaultConversationWidth,
   type EditorState,
   editorFrameMessage,
   editorFrameURL,
   editorStatus,
   isEditorKey,
-  maxConversationWidth,
   mintEditorHandoff,
   openInEditor,
-  rememberConversationWidth,
-  rememberedConversationWidth,
 } from "./editor";
 import type { ReplaceNote } from "./editorChanges";
 import { homeOf, placeFileRef } from "./fileLinkPlaces";
 import type { Workspace } from "./snapshot";
+import { useEditorSlot } from "./ViewHost";
 
 const txt = liveText(workspaceEditorText);
 const BrowserDocument = lazy(() => import("./BrowserDocument"));
@@ -68,10 +61,8 @@ type Phase = "idle" | "starting" | "loading" | "ready" | "failed";
 
 interface EditorControls {
   open: boolean;
-  collapsed: boolean;
   toggleOpen: () => void;
-  /** The conversation reports Pi's state for the strip. */
-  report: (working: boolean, label: string) => void;
+  reportActivity: (working: boolean, label: string) => void;
 }
 
 const EditorContext = createContext<EditorControls | null>(null);
@@ -89,11 +80,6 @@ const EditorChannelContext = createContext<EditorChannel | null>(null);
 // reads it once per signed-in session (keyed by its CSRF binding): returning
 // to a conversation reads nothing new.
 const offered = new Map<string, EditorState>();
-
-const composer = () =>
-  document.querySelector<HTMLElement>(
-    "#ah-editor-conversation .ah-composer textarea, #ah-editor-conversation textarea",
-  );
 
 /** Wraps a conversation route. Where no editor is offered (no editor origin,
  * no editor in the person's daemon) it renders only the conversation,
@@ -117,6 +103,15 @@ function WorkspaceEditorInner({
   onShownChange?: (shown: boolean) => void;
   onLeaveSaved?: (save: LeaveSave) => void;
 }) {
+  const slot = useEditorSlot();
+  const active = !!slot?.active;
+  const expanded = !!slot?.expanded;
+  const showSlot = slot?.show;
+  const setPresent = slot?.setPresent;
+  const slotHost = slot?.host;
+  const closeSlot = slot?.close;
+  const revealConversation = slot?.revealConversation;
+  const reportActivity = slot?.reportActivity;
   const { engine: preference, busy: preferenceBusy } = useEditorChoice(
     identity,
     csrf,
@@ -152,7 +147,6 @@ function WorkspaceEditorInner({
     csrf ? offered.get(csrf) : undefined,
   );
   const [open, setOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [frame, setFrame] = useState<{
     origin: string;
@@ -160,13 +154,6 @@ function WorkspaceEditorInner({
     src: string;
   }>();
   const [note, setNote] = useState<string>();
-  const [total, setTotal] = useState(() => window.innerWidth);
-  const [width, setWidth] = useState(
-    () =>
-      rememberedConversationWidth() ??
-      defaultConversationWidth(window.innerWidth),
-  );
-  const [pi, setPi] = useState({ working: false, label: txt.waitingForYou });
   const [notes, setNotes] = useState<ReplaceNote[]>([]);
   // Not derived from the list: a dismissed note's id must not come back.
   const noteId = useRef(0);
@@ -178,12 +165,12 @@ function WorkspaceEditorInner({
     }),
     [notes],
   );
-  const [unread, setUnread] = useState(false);
   const iframe = useRef<HTMLIFrameElement>(null);
   const pendingToken = useRef<{ token: string; at: number } | undefined>(
     undefined,
   );
   const lastMint = useRef(0);
+  const startAttempt = useRef(0);
   // A newer link supersedes a move that still waits for the document to save.
   const openGeneration = useRef(0);
   // `frame` is the VS Code window's workspace where it differs from the
@@ -231,10 +218,15 @@ function WorkspaceEditorInner({
   phaseRef.current = phase;
 
   const available =
-    !preferenceBusy &&
+    (!preferenceBusy || open) &&
     !!(browser ? browserWorkspace : workspaceId) &&
     !!csrf &&
     (browser || state === "stopped" || state === "running");
+
+  useLayoutEffect(() => {
+    setPresent?.(available && open);
+    return () => setPresent?.(false);
+  }, [setPresent, available, open]);
 
   // Whether the editor is offered at all; a read starts nothing.
   useEffect(() => {
@@ -263,6 +255,7 @@ function WorkspaceEditorInner({
   const compactDeclined = useRef(false);
   const [phoneAsk, setPhoneAsk] = useState(false);
   const toPhoneEditor = useCallback(() => {
+    startAttempt.current++;
     setPhoneAsk(false);
     setFrame(undefined);
     setPhase("idle");
@@ -270,7 +263,6 @@ function WorkspaceEditorInner({
   }, []);
   useEffect(() => {
     const resize = () => {
-      setTotal(window.innerWidth);
       if (window.innerWidth > 800) {
         compactDeclined.current = false;
         setPhoneAsk(false);
@@ -294,7 +286,6 @@ function WorkspaceEditorInner({
     setPhase("idle");
     setEngine(next);
   }, [preference]);
-  const shown = clampConversationWidth(width, total);
 
   const post = useCallback(
     (message: Record<string, unknown>) => {
@@ -307,23 +298,38 @@ function WorkspaceEditorInner({
     [frame],
   );
 
+  const mounted = useRef(false);
+  const latest = useRef({ browser, workspaceId, active, frame });
+  latest.current = { browser, workspaceId, active, frame };
+  const keyboardOpen = useRef(false);
   const focusConversationPending = useRef(false);
   const showConversation = useCallback(() => {
-    if (!collapsed) {
-      composer()?.focus({ preventScroll: true });
+    const field = composer();
+    if (
+      field &&
+      !field.closest("[inert]") &&
+      getComputedStyle(field).visibility !== "hidden"
+    ) {
+      field.focus({ preventScroll: true });
       return;
     }
-    focusConversationPending.current = true;
-    setCollapsed(false);
-  }, [collapsed]);
+    revealConversation?.();
+  }, [revealConversation]);
   useLayoutEffect(() => {
-    // A frame callback can precede React's expansion commit. Focus only once
-    // the column is no longer display:none, without moving its reading place.
-    if ((!open || !collapsed) && focusConversationPending.current) {
+    if (!active && !expanded && focusConversationPending.current) {
       focusConversationPending.current = false;
       composer()?.focus({ preventScroll: true });
     }
-  }, [collapsed, open]);
+  }, [active, expanded]);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      startAttempt.current++;
+      openGeneration.current++;
+      closeSlot?.();
+    };
+  }, [closeSlot]);
 
   const focusEditor = useCallback(() => {
     if (browser) {
@@ -340,11 +346,17 @@ function WorkspaceEditorInner({
     if (!csrf || !workspaceId || browser) return;
     if (frame?.workspace === workspaceId && phaseRef.current !== "failed")
       return;
+    const attempt = ++startAttempt.current;
     setPhase("starting");
     setNote(undefined);
     try {
       lastMint.current = Date.now();
       const handoff = await mintEditorHandoff(csrf);
+      if (attempt !== startAttempt.current) return;
+      if (latest.current.workspaceId !== workspaceId) {
+        setPhase("idle");
+        return;
+      }
       pendingToken.current = { token: handoff.token, at: Date.now() };
       setFrame({
         origin: handoff.origin,
@@ -352,20 +364,35 @@ function WorkspaceEditorInner({
         src: editorFrameURL(handoff.origin, workspaceId),
       });
     } catch {
-      setPhase("failed");
+      if (attempt === startAttempt.current) setPhase("failed");
     }
   }, [csrf, workspaceId, frame, browser]);
 
-  const latest = useRef({ browser, workspaceId });
-  latest.current = { browser, workspaceId };
   const close = useCallback(() => {
     openGeneration.current++;
+    startAttempt.current++;
     setLinked(undefined);
     if (latest.current.browser) setBrowserWorkspace(latest.current.workspaceId);
-    setCollapsed(false);
-    focusConversationPending.current = true;
+    pendingOpen.current = undefined;
+    // Habitat cannot see VS Code's unsaved buffers. Closing the pane hides
+    // its frame until a different workspace or engine actually replaces it.
+    if (!latest.current.frame) setPhase("idle");
+    setPhoneAsk(false);
+    if (latest.current.active) focusConversationPending.current = true;
     setOpen(false);
-  }, []);
+    closeSlot?.();
+  }, [closeSlot]);
+  const mountEditor = useCallback(() => {
+    if (!open) {
+      const selected = window.innerWidth <= 800 ? "codemirror6" : preference;
+      if (selected !== engine) {
+        setFrame(undefined);
+        setPhase("idle");
+        setEngine(selected);
+      }
+    }
+    setOpen(true);
+  }, [open, preference, engine]);
   const show = useCallback(
     (next: boolean) => {
       if (!next) {
@@ -378,17 +405,15 @@ function WorkspaceEditorInner({
           });
         return;
       }
-      if (!open) {
-        const selected = window.innerWidth <= 800 ? "codemirror6" : preference;
-        if (selected !== engine) {
-          setFrame(undefined);
-          setPhase("idle");
-          setEngine(selected);
-        }
-      }
-      setOpen(true);
+      const ready = showSlot?.(() => mounted.current);
+      if (ready === true) mountEditor();
+      else
+        void ready?.then((ok) => {
+          if (ok && mounted.current) mountEditor();
+          else keyboardOpen.current = false;
+        });
     },
-    [open, preference, engine, close],
+    [mountEditor, close, showSlot],
   );
 
   // A workspace change while the editor is open opens that workspace.
@@ -399,8 +424,8 @@ function WorkspaceEditorInner({
     }
   }, [open, workspaceId, frame]);
   useEffect(() => {
-    if (open && !frame && phase === "idle") void start();
-  }, [open, frame, phase, start]);
+    if (active && open && !frame && phase === "idle") void start();
+  }, [active, open, frame, phase, start]);
 
   const deliver = useCallback(
     async (ref: FileRef, workspace: string) => {
@@ -408,7 +433,7 @@ function WorkspaceEditorInner({
       setNote(undefined);
       const outcome = await openInEditor(csrf, workspace, ref);
       if (outcome.kind === "ok") {
-        focusEditor();
+        if (latest.current.active) focusEditor();
         return;
       }
       setNote(
@@ -455,60 +480,74 @@ function WorkspaceEditorInner({
         ref = placed.ref;
         target = placed.workspace;
       }
-      const away = target === workspaceId ? undefined : target;
-      if (
-        !open &&
-        (window.innerWidth <= 800 ? "codemirror6" : preference) !== engine
-      ) {
-        pendingOpen.current = {
-          ref,
-          workspace: target,
-          text,
-          frame: workspaceId,
-        };
-        setLinked(away ? { from: workspaceId, to: away } : undefined);
-        setOpened(text);
-        show(true);
-        return;
-      }
-      if (browser && target !== browserWorkspace) {
-        const move = () => {
-          if (request !== openGeneration.current) return;
-          pendingOpen.current = { ref, workspace: target, text };
+      const accept = () => {
+        if (request !== openGeneration.current) return;
+        const away = target === workspaceId ? undefined : target;
+        if (
+          !open &&
+          (window.innerWidth <= 800 ? "codemirror6" : preference) !== engine
+        ) {
+          pendingOpen.current = {
+            ref,
+            workspace: target,
+            text,
+            frame: workspaceId,
+          };
           setLinked(away ? { from: workspaceId, to: away } : undefined);
-          setBrowserWorkspace(target);
-          setOpen(true);
-        };
-        const handle = browserDocument.current;
-        if (!handle) move();
-        else
-          void handle.leave().then((ok) => {
-            if (ok) move();
-          });
-        return;
-      }
-      if (browser) {
-        setOpen(true);
-        pendingOpen.current = { ref, workspace: target, text };
-        if (browserDocument.current) {
-          pendingOpen.current = undefined;
-          void browserDocument.current.open(ref).then((ok) => {
-            if (ok) setOpened(text);
-          });
+          setOpened(text);
+          mountEditor();
+          return;
         }
-        return;
-      }
-      setOpened(text);
-      if (!open) show(true);
-      if (phaseRef.current === "ready" && frame?.workspace === workspaceId)
-        void deliver(ref, target);
+        if (browser && target !== browserWorkspace) {
+          const move = () => {
+            if (request !== openGeneration.current) return;
+            pendingOpen.current = { ref, workspace: target, text };
+            setLinked(away ? { from: workspaceId, to: away } : undefined);
+            setBrowserWorkspace(target);
+            setOpen(true);
+          };
+          const handle = browserDocument.current;
+          if (!handle) move();
+          else
+            void handle.leave().then((ok) => {
+              if (ok) move();
+            });
+          return;
+        }
+        if (browser) {
+          setOpen(true);
+          pendingOpen.current = { ref, workspace: target, text };
+          if (browserDocument.current) {
+            pendingOpen.current = undefined;
+            void browserDocument.current.open(ref).then((ok) => {
+              if (ok && request === openGeneration.current) setOpened(text);
+            });
+          }
+          return;
+        }
+        setOpened(text);
+        setOpen(true);
+        if (phaseRef.current === "ready" && frame?.workspace === workspaceId)
+          void deliver(ref, target);
+        else
+          pendingOpen.current = {
+            ref,
+            workspace: target,
+            text,
+            frame: workspaceId,
+          };
+      };
+      const ready = showSlot?.(
+        () =>
+          mounted.current &&
+          request === openGeneration.current &&
+          latest.current.workspaceId === workspaceId,
+      );
+      if (ready === true) accept();
       else
-        pendingOpen.current = {
-          ref,
-          workspace: target,
-          text,
-          frame: workspaceId,
-        };
+        void ready?.then((ok) => {
+          if (ok) accept();
+        });
     },
     [
       workspaceId,
@@ -516,7 +555,8 @@ function WorkspaceEditorInner({
       home,
       browserWorkspace,
       open,
-      show,
+      mountEditor,
+      showSlot,
       frame,
       deliver,
       browser,
@@ -531,13 +571,13 @@ function WorkspaceEditorInner({
       workspaceId && csrf
         ? {
             open: openFile,
-            opened,
+            opened: active || viewing ? opened : undefined,
             workspace: workspaceId,
             home,
             editor: available,
           }
         : null,
-    [available, openFile, opened, workspaceId, home, csrf],
+    [active, available, openFile, opened, viewing, workspaceId, home, csrf],
   );
 
   // The frame page's messages. Only its own window on the editor origin is
@@ -592,14 +632,14 @@ function WorkspaceEditorInner({
           setPhase("failed");
           return;
         case "toggle":
-          showConversation();
+          if (active) showConversation();
           return;
       }
     };
     const handler = (event: MessageEvent) => void listen(event);
     window.addEventListener("message", handler);
     return () => window.removeEventListener("message", handler);
-  }, [frame, csrf, post, deliver, showConversation]);
+  }, [frame, csrf, post, deliver, showConversation, active]);
 
   // Ctrl+Alt+K outside the editor frame. Inside it, the frame page sends
   // "toggle" instead, since a frame keeps its keys. Like the message listener,
@@ -609,55 +649,38 @@ function WorkspaceEditorInner({
     const key = (event: KeyboardEvent) => {
       if (!isEditorKey(event)) return;
       event.preventDefault();
-      if (!open) {
+      if (!active) {
+        keyboardOpen.current = true;
         show(true);
-        requestAnimationFrame(focusEditor);
-      } else if (collapsed) {
-        showConversation();
       } else if (
-        document
-          .getElementById("ah-editor-conversation")
-          ?.contains(document.activeElement)
+        !expanded &&
+        document.activeElement?.closest(".ah-view-conversation")
       )
         focusEditor();
-      else composer()?.focus({ preventScroll: true });
+      else showConversation();
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [available, open, collapsed, show, focusEditor, showConversation]);
-
-  // A reply that finishes while the conversation is hidden marks the strip.
-  const wasWorking = useRef(false);
-  const report = useCallback(
-    (working: boolean, label: string) => {
-      setPi((previous) =>
-        previous.working === working && previous.label === label
-          ? previous
-          : { working, label },
-      );
-      if (wasWorking.current && !working && open && collapsed) setUnread(true);
-      wasWorking.current = working;
-    },
-    [open, collapsed],
-  );
-  useEffect(() => {
-    if (!collapsed) setUnread(false);
-  }, [collapsed]);
+  }, [available, active, expanded, show, focusEditor, showConversation]);
+  useLayoutEffect(() => {
+    if (!active || !open || !keyboardOpen.current) return;
+    keyboardOpen.current = false;
+    slotHost?.focus({ preventScroll: true });
+  }, [active, open, slotHost]);
 
   const controls = useMemo<EditorControls | null>(
     () =>
-      available
+      available && reportActivity
         ? {
-            open,
-            collapsed,
-            toggleOpen: () => show(!open),
-            report,
+            open: active,
+            toggleOpen: () => show(!active),
+            reportActivity,
           }
         : null,
-    [available, open, collapsed, show, report],
+    [available, active, show, reportActivity],
   );
 
-  const editorShown = open && available;
+  const editorShown = active && open && available;
   // The app rail narrows to its compact strip beside an open editor, so the
   // account menu and navigation stay where they always are.
   useEffect(() => {
@@ -691,15 +714,15 @@ function WorkspaceEditorInner({
       </div>
     );
   const headerActions = {
-    collapsed,
+    collapsed: expanded,
     onToggleCollapsed: () => {
-      if (collapsed) showConversation();
-      else setCollapsed(true);
+      if (expanded) showConversation();
+      else slot?.toggleExpanded();
     },
     onClose: () => show(false),
   };
   const editor =
-    available && (frame || editorShown) ? (
+    available && (open || frame) ? (
       <>
         {!browser && <EditorHeader title="VS Code" {...headerActions} />}
         {browser && browserWorkspace && csrf ? (
@@ -815,30 +838,8 @@ function WorkspaceEditorInner({
       <EditorChannelContext.Provider value={channel}>
         <FileLinkContext.Provider value={links}>
           <FileLinkHome.Provider value={links ? home : undefined}>
-            <EditorSplit
-              open={editorShown}
-              collapsed={collapsed}
-              width={shown}
-              min={conversationMin}
-              max={maxConversationWidth(total)}
-              editor={editor}
-              strip={{ ...pi, unread }}
-              onResize={(next, commit) => {
-                const clamped = clampConversationWidth(next, total);
-                setWidth(clamped);
-                if (commit) rememberConversationWidth(clamped);
-              }}
-              onCollapse={setCollapsed}
-              onReset={() => {
-                const next = defaultConversationWidth(total);
-                setCollapsed(false);
-                setWidth(next);
-                rememberConversationWidth(next);
-              }}
-              onShowConversation={showConversation}
-            >
-              {children}
-            </EditorSplit>
+            {children}
+            {slot?.host && createPortal(editor, slot.host)}
             {viewing ? (
               <Suspense fallback={null}>
                 <FileViewer
@@ -908,14 +909,10 @@ export function EditorHeaderControls() {
   );
 }
 
-/** A conversation tells the editor Pi's state, for the hidden-conversation
- * strip. */
+/** The shared slot can mark a reply on the editor's conversation strip. */
 export function useEditorActivity(working: boolean, label: string) {
-  const editor = useContext(EditorContext);
-  const report = editor?.report;
-  useEffect(() => {
-    report?.(working, label);
-  }, [report, working, label]);
+  const report = useContext(EditorContext)?.reportActivity;
+  useEffect(() => report?.(working, label), [report, working, label]);
 }
 
 /** Notes for one conversation about agent changes a save replaced. */

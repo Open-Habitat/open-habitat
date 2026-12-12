@@ -508,8 +508,8 @@ for (const engine of ["codemirror6"])
           "reconciled local\n",
         );
         await expect(page.getByTestId("replace-note")).toHaveCount(0);
-        await page.getByTestId("hide-conversation").click();
-        await expect(page.locator("#ah-editor-conversation")).toBeHidden();
+        if (width !== 390) await page.getByTestId("hide-conversation").click();
+        await expect(page.locator(".ah-view-conversation")).toBeHidden();
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
@@ -518,8 +518,13 @@ for (const engine of ["codemirror6"])
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(
           [],
         );
-        await page.getByTestId("show-conversation").click();
+        await page
+          .getByTestId(
+            width === 390 ? "slot-conversation" : "view-show-conversation",
+          )
+          .click();
         await expect(page.getByTestId("message-input")).toBeFocused();
+        if (width === 390) await openHeaderPanel(page, "toggle-editor");
         await page.getByTestId("close-editor").click();
         await expect(page.getByTestId("browser-editor")).toHaveCount(0);
         expect(grants).toEqual([]);
@@ -944,7 +949,7 @@ for (const width of [1366, 390])
       const last = doc
         .locator(".cm-line")
         .filter({ hasText: /^\/\/ synthetic line 250$/ });
-      for (const maximized of [false, true]) {
+      for (const maximized of width === 390 ? [false] : [false, true]) {
         if (maximized) await page.getByTestId("hide-conversation").click();
         await doc.press("Control+Home");
         await doc.press("Control+End");
@@ -1062,6 +1067,7 @@ for (const width of [1366, 390])
       dialogs++;
       await dialog.dismiss();
     });
+    if (width === 390) await page.getByTestId("slot-conversation").click();
     await page.locator('a[href="#cmd%2F"]').click();
     await expect(page.getByTestId("editor-file-picker")).toBeVisible();
     await expect(file).toBeVisible();
@@ -1132,7 +1138,6 @@ for (const width of [1366, 390])
         await page.locator('a[href*="code=42"]').click();
         await page.goto("/agents/pi:a1a1a1a1-0000-4000-8000-000000000001");
         await openHeaderPanel(page, "toggle-editor");
-        if (width === 390) await page.getByTestId("hide-conversation").click();
         await expect(page.getByTestId("editor-file-picker")).toBeVisible();
       } else {
         await openFile(page, width === 390);
@@ -1293,7 +1298,7 @@ for (const width of [1366, 390])
           "editor-picker",
           "editor-preview-toggle",
           "editor-save",
-          "hide-conversation",
+          ...(width === 390 ? [] : ["hide-conversation"]),
           "close-editor",
         ].map((id) => page.getByTestId(id).boundingBox()),
       );

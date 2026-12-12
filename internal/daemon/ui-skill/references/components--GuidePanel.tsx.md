@@ -7,7 +7,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, Ref } from "react";
 import type { StartGoal } from "../app/composerReads";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
-import "./EditorSplit.css";
+import "./Editor.css";
 import "./GoalGuide.css";
 import { useText } from "../i18n";
 import { guideText } from "../text/guide";

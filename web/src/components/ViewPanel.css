@@ -1,6 +1,6 @@
 /* Agent HTML views (ADR 0032): the view mark, the right-hand panel beside
    the conversation and the account tray. Shared header and strip styles come
-   from EditorSplit.css. */
+   from Editor.css. */
 .ah-view-offer-mark {
   flex: none;
   display: grid;
@@ -59,7 +59,7 @@
   flex: 1;
   min-height: 0;
 }
-.ah-view-pane {
+.ah-view-slot {
   display: flex;
   flex-direction: column;
   flex: 0 0 var(--ah-view-width);
@@ -72,7 +72,35 @@
 .ah-view-expanded > .ah-view-conversation {
   display: none;
 }
-.ah-view-expanded > .ah-view-pane {
+.ah-view-slot[hidden] {
+  display: none;
+}
+.ah-view-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.ah-slot-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s1);
+  padding-inline: var(--ah-s2);
+}
+.ah-slot-navigation button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ah-slot-navigation button {
+  min-width: 0;
+  max-width: 100%;
+}
+.ah-slot-navigation .ah-slot-conversation {
+  display: none;
+}
+.ah-view-expanded > .ah-view-slot {
   flex: 1;
   width: auto;
 }
@@ -160,7 +188,7 @@
    minConversation), the panel covers the conversation and Close returns
    to it. */
 @container view-split (width < 680px) {
-  .ah-view-open > .ah-view-pane {
+  .ah-view-open > .ah-view-slot {
     position: absolute;
     inset: 0;
     z-index: 5;
@@ -172,8 +200,12 @@
   }
   .ah-view-open > .ah-view-divider,
   .ah-view-open > .ah-editor-strip,
-  .ah-view-open [data-testid="expand-view"] {
+  .ah-view-open
+    :is([data-testid="expand-view"], [data-testid="hide-conversation"]) {
     display: none;
+  }
+  .ah-slot-navigation .ah-slot-conversation {
+    display: inline-flex;
   }
 }
 

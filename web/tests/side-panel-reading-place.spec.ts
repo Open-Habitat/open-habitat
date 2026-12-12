@@ -73,13 +73,16 @@ async function readBack(page: Page, distance: number) {
 }
 
 const editorOpen = (page: Page) =>
-  page.locator(".ah-editor-split.ah-editor-open");
+  page
+    .getByRole("region")
+    .filter({ has: page.getByTestId("editor-header") })
+    .and(page.locator(".ah-editor-pane"));
 const terminal = (page: Page) => page.getByTestId("terminal-panel");
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) <= 800;
 
 async function closeEditor(page: Page) {
   await page.getByTestId("close-editor").filter({ visible: true }).click();
-  await expect(editorOpen(page)).toHaveCount(0);
+  await expect(editorOpen(page)).toBeHidden();
 }
 
 /** The view is given time to do the wrong thing before it is read. */
@@ -104,23 +107,22 @@ const journeys: Record<string, (page: Page) => Promise<void>> = {
   },
   "the file browser over the conversation and back": async (page) => {
     await openHeaderPanel(page, "toggle-editor");
-    await page
-      .getByTestId("hide-conversation")
-      .filter({ visible: true })
-      .click();
+    if (!isPhone(page)) await page.getByTestId("hide-conversation").click();
     await expect(stream(page)).toBeHidden();
     await settled(page);
-    await page.getByTestId("show-conversation").click();
+    await page
+      .getByTestId(
+        isPhone(page) ? "slot-conversation" : "view-show-conversation",
+      )
+      .click();
     await expect(stream(page)).toBeVisible();
     await settled(page);
+    if (isPhone(page)) await openHeaderPanel(page, "toggle-editor");
     await closeEditor(page);
   },
   "the file browser closed while it covers the conversation": async (page) => {
     await openHeaderPanel(page, "toggle-editor");
-    await page
-      .getByTestId("hide-conversation")
-      .filter({ visible: true })
-      .click();
+    if (!isPhone(page)) await page.getByTestId("hide-conversation").click();
     await expect(stream(page)).toBeHidden();
     await settled(page);
     await closeEditor(page);

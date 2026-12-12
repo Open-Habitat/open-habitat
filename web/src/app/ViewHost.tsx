@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -36,10 +37,11 @@ import {
   viewDownload,
   viewFacts,
 } from "../components/ViewOffer";
-import { ViewPanel, ViewSplit } from "../components/ViewPanel";
+import { panelComposer, ViewPanel, ViewSplit } from "../components/ViewPanel";
 import { useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { guideText } from "../text/guide";
+import { viewPanelText } from "../text/viewPanel";
 import type { StartGoal } from "./composerReads";
 import {
   type FileOfferSummary,
@@ -51,12 +53,14 @@ import {
   useFileOffer,
   useFileOffers,
 } from "./fileOffers";
-import { readGuide, setGuide, useGuide } from "./goalGuide";
+import { type Guide, readGuide, setGuide, useGuide } from "./goalGuide";
 import { offerReplyActive, useOfferReply } from "./offerReply";
 import { ServerBrowserPanel } from "./ServerBrowser";
 import {
   leaveBrowserView,
+  openBrowserView,
   readServerBrowser,
+  type SheetMode,
   useServerBrowserState,
 } from "./serverBrowser";
 import {
@@ -122,7 +126,7 @@ const OfferContext = createContext<OfferControls | null>(null);
 
 type GuideControls = {
   /** The guide owner of the conversation shown now. */
-  active?: string;
+  visible?: string;
   activate: (owner: string) => void;
   deactivate: (owner: string) => void;
   open: (owner: string, goal: StartGoal, page: string) => void;
@@ -147,6 +151,27 @@ type Opened =
       opener: HTMLElement | null;
     };
 
+type Resident =
+  | Opened
+  | { kind: "editor" }
+  | { kind: "guide"; owner: string; guide: Guide }
+  | { kind: "browser"; mode: SheetMode };
+
+type EditorSlot = {
+  host: HTMLElement | null;
+  active: boolean;
+  expanded: boolean;
+  setPresent: (present: boolean) => void;
+  show: (stillWanted?: () => boolean) => true | Promise<boolean>;
+  close: () => void;
+  toggleExpanded: () => void;
+  revealConversation: () => void;
+  reportActivity: (working: boolean, label: string) => void;
+};
+
+const EditorSlotContext = createContext<EditorSlot | null>(null);
+export const useEditorSlot = () => useContext(EditorSlotContext);
+
 const openedId = (o: Opened) =>
   o.kind === "view" ? o.view.view_id : o.offer.offer_id;
 
@@ -155,6 +180,21 @@ const minPanel = 320;
 // The guide is a narrow reading column, not a view.
 const guidePanel = 400;
 const minConversation = 360;
+const editorWidthKey = "oh-editor-slot-width";
+
+function readEditorWidth() {
+  try {
+    const width = Number(localStorage.getItem(editorWidthKey));
+    if (Number.isFinite(width) && width >= minPanel) return width;
+  } catch {}
+}
+
+function writeEditorWidth(width?: number) {
+  try {
+    if (width === undefined) localStorage.removeItem(editorWidthKey);
+    else localStorage.setItem(editorWidthKey, String(Math.round(width)));
+  } catch {}
+}
 
 function panelBounds(total: number) {
   return { min: minPanel, max: Math.max(minPanel, total - minConversation) };
@@ -209,8 +249,22 @@ export function ViewHost({
   const noteSeq = useRef(0);
   const listSeq = useRef<Record<string, number>>({});
   const [states, setStates] = useState<Record<string, ViewOfferState>>({});
-  const [opened, setOpened] = useState<Opened>();
+  const t = useText(viewPanelText);
+  const g = useText(guideText);
+  const [resident, setResident] = useState<Resident>();
+  const residentRef = useRef<Resident | undefined>(undefined);
+  const [previous, setPrevious] = useState<Resident>();
+  const [concealed, setConcealed] = useState(false);
+  const [editorHost, setEditorHost] = useState<HTMLElement | null>(null);
+  const [editorPresent, setEditorPresent] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [editorWidth, setEditorWidth] = useState(readEditorWidth);
+  const [editorActivity, setEditorActivity] = useState<{
+    working: boolean;
+    unread: boolean;
+    label: string;
+  }>();
+  const focusConversation = useRef(false);
   // The room the split has to share, not the window's: the rail takes its
   // part of the window first, and the conversation keeps its own minimum.
   const [total, setTotal] = useState(() => window.innerWidth);
@@ -224,34 +278,46 @@ export function ViewHost({
   const guideOwner = useRef(guideFor);
   guideOwner.current = guideFor;
   // Another panel takes the place of the guide; the guide stays known.
-  const displaceGuide = useCallback(() => {
-    const owner = guideOwner.current;
-    const current = owner ? readGuide(owner) : undefined;
-    if (owner && current?.open) setGuide(owner, { ...current, open: false });
+  const displaceGuide = useCallback((owner: string) => {
+    const current = readGuide(owner);
+    if (current?.open) setGuide(owner, { ...current, open: false });
   }, []);
   const title = useRef<HTMLHeadingElement>(null);
   const browser = useServerBrowserState();
-  const browserShown = !!browser.sheet && !!csrf;
+  const browserShown =
+    !!browser.sheet && !!csrf && browser.key === `${identity}\u0000${csrf}`;
   const browserDrives = browserShown && browser.status?.control === "person";
   const mintSeq = useRef(0);
+  const leavingBrowser = useRef<Promise<boolean> | undefined>(undefined);
   const viewSeq = useRef(0);
   const links = useViewLinks();
   const [problems, setProblems] = useState<Record<string, string>>({});
   // A refusal that answers after another person signed in is not theirs.
   const person = useRef(0);
 
+  const binding = useRef({ identity, csrf });
+  useLayoutEffect(() => {
+    const before = binding.current;
+    if (before.identity === identity && before.csrf === csrf) return;
+    binding.current = { identity, csrf };
+    mintSeq.current++;
+    leavingBrowser.current = undefined;
+    residentRef.current = undefined;
+    setResident(undefined);
+    setPrevious(undefined);
+    setConcealed(false);
+    setExpanded(false);
+    setStates({});
+  }, [identity, csrf]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: identity is the trigger, not an input.
   useEffect(() => {
-    mintSeq.current++;
     viewSeq.current++;
     person.current++;
     setEnabled(false);
     setLists({});
     setNoted([]);
     listSeq.current = {};
-    setStates({});
-    setOpened(undefined);
-    setExpanded(false);
     setProblems({});
   }, [identity]);
 
@@ -297,69 +363,142 @@ export function ViewHost({
     setStates((before) => ({ ...before, [id]: state }));
   }, []);
 
-  const openView = useCallback(
-    (view: ViewSummary, opener: HTMLElement | null) => {
-      if (!csrf) return;
-      if (readServerBrowser().sheet) void leaveBrowserView();
-      const seq = ++mintSeq.current;
-      displaceGuide();
-      setOpened((current) => {
-        if (current?.kind === "view") setState(current.view.view_id, "idle");
-        return { kind: "view", view, opener };
-      });
-      setState(view.view_id, "opening");
-      void mintViewURL(csrf, view.view_id).then(
-        (src) => {
-          if (seq !== mintSeq.current) return;
-          setOpened({ kind: "view", view, opener, src });
-          setState(view.view_id, "open");
-        },
-        () => {
-          if (seq !== mintSeq.current) return;
-          setOpened({ kind: "view", view, opener, failed: true });
-          setState(view.view_id, "failed");
-        },
-      );
-    },
-    [csrf, setState, displaceGuide],
-  );
-
-  const openFile = useCallback(
-    (offer: FileOfferSummary, opener: HTMLElement | null, path?: string) => {
-      if (readServerBrowser().sheet) void leaveBrowserView();
+  const updateResident = useCallback((next: Resident | undefined) => {
+    residentRef.current = next;
+    setResident(next);
+  }, []);
+  const transition = useCallback(
+    (next: Resident | undefined) => {
+      const before = residentRef.current;
+      setConcealed(false);
+      if (before?.kind === "editor" && next?.kind === "editor") return;
       mintSeq.current++;
-      displaceGuide();
-      setOpened((current) => {
-        if (current?.kind === "view") setState(current.view.view_id, "idle");
-        return { kind: "file", offer, path, opener };
-      });
+      if (before?.kind === "view") setState(before.view.view_id, "idle");
+      if (
+        before?.kind === "guide" &&
+        before.owner === guideOwner.current &&
+        next?.kind !== "guide"
+      )
+        displaceGuide(before.owner);
+      setPrevious(
+        !next
+          ? undefined
+          : before?.kind === "guide"
+            ? { ...before, guide: readGuide(before.owner) ?? before.guide }
+            : // A returned view needs a fresh handoff; do not keep the consumed URL.
+              before?.kind === "view"
+              ? { kind: "view", view: before.view, opener: before.opener }
+              : before,
+      );
+      setExpanded(false);
+      updateResident(next);
     },
-    [setState, displaceGuide],
+    [displaceGuide, setState, updateResident],
+  );
+  const activate = useCallback(
+    (next: Resident, stillWanted?: () => boolean) => {
+      // Do not hide a browser the person still controls if give-back fails.
+      const browser = readServerBrowser();
+      const { identity, csrf } = binding.current;
+      if (
+        next.kind !== "browser" &&
+        browser.sheet &&
+        browser.key === `${identity}\u0000${csrf}`
+      ) {
+        const seq = ++mintSeq.current;
+        if (!leavingBrowser.current) {
+          const leave = leaveBrowserView().finally(() => {
+            if (leavingBrowser.current === leave)
+              leavingBrowser.current = undefined;
+          });
+          leavingBrowser.current = leave;
+        }
+        return leavingBrowser.current.then((ok) => {
+          if (seq !== mintSeq.current) return false;
+          if (!ok) {
+            if (
+              !readServerBrowser().sheet &&
+              residentRef.current?.kind === "browser"
+            )
+              transition(undefined);
+            return false;
+          }
+          if (stillWanted && !stillWanted()) {
+            transition(undefined);
+            return false;
+          }
+          transition(next);
+          return true;
+        });
+      }
+      transition(next);
+      return true;
+    },
+    [transition],
+  );
+  const openView = useCallback(
+    (view: ViewSummary, opener: HTMLElement | null, retry = false) => {
+      if (!csrf) return;
+      const next = { kind: "view", view, opener } as const;
+      const load = () => {
+        const seq = ++mintSeq.current;
+        setState(view.view_id, "opening");
+        void mintViewURL(csrf, view.view_id).then(
+          (src) => {
+            if (seq !== mintSeq.current) return;
+            updateResident({ ...next, src });
+            setState(view.view_id, "open");
+          },
+          () => {
+            if (seq !== mintSeq.current) return;
+            updateResident({ ...next, failed: true });
+            setState(view.view_id, "failed");
+          },
+        );
+      };
+      if (retry) {
+        updateResident(next);
+        load();
+      } else {
+        const ready = activate(next);
+        if (ready === true) load();
+        else
+          void ready.then((ok) => {
+            if (ok && residentRef.current === next) load();
+          });
+      }
+    },
+    [csrf, setState, activate, updateResident],
+  );
+  const openFile = useCallback(
+    (offer: FileOfferSummary, opener: HTMLElement | null, path?: string) =>
+      void activate({ kind: "file", offer, path, opener }),
+    [activate],
   );
 
   const close = useCallback(() => {
-    mintSeq.current++;
-    setOpened((current) => {
-      if (current) {
-        if (current.kind === "view") setState(current.view.view_id, "idle");
-        // Return focus to the card or row the panel was opened from.
-        window.setTimeout(() => {
-          if (current.opener?.isConnected) current.opener.focus();
-        }, 0);
-      }
-      return undefined;
-    });
-    setExpanded(false);
-  }, [setState]);
-
-  const current = opened ? openedId(opened) : undefined;
+    const before = residentRef.current;
+    transition(undefined);
+    if (before?.kind === "view" || before?.kind === "file") {
+      // The phone layer must be gone before the opener can take focus.
+      focusReturn.current = before.opener;
+    }
+  }, [transition]);
+  const focusReturn = useRef<HTMLElement | null>(null);
+  const opened =
+    resident?.kind === "view" || resident?.kind === "file"
+      ? resident
+      : undefined;
+  const current = opened && !concealed ? openedId(opened) : undefined;
   const toggle = useCallback(
     (item: AssetItem, opener: HTMLElement | null) => {
       if (assetId(item) === current) close();
+      else if (opened && assetId(item) === openedId(opened))
+        setConcealed(false);
       else if (item.kind === "view") openView(item.view, opener);
       else openFile(item.offer, opener);
     },
-    [current, close, openView, openFile],
+    [current, opened, close, openView, openFile],
   );
 
   // Resolve a view's address on the host in the new tab. Another tab may
@@ -386,49 +525,80 @@ export function ViewHost({
 
   // The panel's title takes focus when an item opens, not when a folder
   // offer's panel moves between its files.
-  useEffect(() => {
+  const empty = !resident;
+  useLayoutEffect(() => {
     if (current) title.current?.focus();
-  }, [current]);
+    else if (empty && focusReturn.current) {
+      const opener = focusReturn.current;
+      focusReturn.current = null;
+      if (opener.isConnected) opener.focus();
+    }
+  }, [current, empty]);
 
   const deactivateGuide = useCallback(
     (owner: string) =>
       setGuideFor((current) => (current === owner ? undefined : current)),
     [],
   );
-  // The browser's view takes the panel from an opened item or the guide.
-  useEffect(() => {
-    if (!browserShown) {
-      setExpanded(false);
-      return;
+  // The browser owns control and exit; the slot only observes its sheet.
+  useLayoutEffect(() => {
+    if (browserShown && browser.sheet) {
+      const current = residentRef.current;
+      if (current?.kind !== "browser")
+        transition({ kind: "browser", mode: browser.sheet });
+      else if (current.mode !== browser.sheet)
+        updateResident({ kind: "browser", mode: browser.sheet });
+    } else if (residentRef.current?.kind === "browser") {
+      // Give-back can publish a closed sheet before the waiting replacement
+      // resumes. Keep the resident as the Back target in that case.
+      if (!leavingBrowser.current) transition(undefined);
     }
-    mintSeq.current++;
-    setOpened((current) => {
-      if (current?.kind === "view") setState(current.view.view_id, "idle");
-      return undefined;
-    });
-    displaceGuide();
-    title.current?.focus();
-  }, [browserShown, setState, displaceGuide]);
+  }, [browserShown, browser.sheet, transition, updateResident]);
+  useLayoutEffect(() => {
+    if (resident?.kind === "browser") title.current?.focus();
+  }, [resident]);
   // The person driving widens it; the strip narrows it again.
   useEffect(() => {
     if (browserDrives) setExpanded(true);
   }, [browserDrives]);
 
-  // An opened guide takes the panel from an opened item.
-  useEffect(() => {
-    if (!guideOpen) return;
-    if (readServerBrowser().sheet) void leaveBrowserView();
-    mintSeq.current++;
-    setOpened((current) => {
-      if (current?.kind === "view") setState(current.view.view_id, "idle");
-      return undefined;
-    });
-    setExpanded(false);
-  }, [guideOpen, setState]);
-  // Opened from the top bar, the guide takes focus once it is shown; opened by
-  // Aloita, the field keeps it for the placeholder just selected.
-  const guideShown = !browserShown && !opened && guideOpen && guide;
-  const guideVisible = !!guideShown;
+  useLayoutEffect(() => {
+    const current = residentRef.current;
+    if (guideOpen && guide && guideFor) {
+      if (current?.kind !== "guide" || current.owner !== guideFor) {
+        const stillWanted = () =>
+          guideOwner.current === guideFor && readGuide(guideFor) === guide;
+        const ready = activate(
+          { kind: "guide", owner: guideFor, guide },
+          stillWanted,
+        );
+        if (ready !== true)
+          void ready.then((ok) => {
+            if (!ok && stillWanted() && residentRef.current?.kind !== "guide")
+              displaceGuide(guideFor);
+          });
+      }
+    } else if (current?.kind === "guide") {
+      if (current.owner !== guideFor && previous?.kind === "editor") {
+        transition(previous);
+        setPrevious(undefined);
+      } else transition(undefined);
+    }
+  }, [
+    guide,
+    guideFor,
+    guideOpen,
+    activate,
+    displaceGuide,
+    previous,
+    transition,
+  ]);
+  // A guide belongs to its conversation, including in the Back row.
+  const guideShown =
+    resident?.kind === "guide" && resident.owner === guideFor && guideOpen
+      ? guide
+      : undefined;
+  const guideVisible = !!guideShown && !concealed;
   useEffect(() => {
     if (guideVisible && guideFocus.current !== undefined)
       title.current?.focus();
@@ -436,7 +606,7 @@ export function ViewHost({
 
   const guideControls = useMemo<GuideControls>(
     () => ({
-      active: guideFor,
+      visible: guideVisible ? guideFor : undefined,
       activate: setGuideFor,
       deactivate: deactivateGuide,
       open: (owner, goal, page) => {
@@ -444,7 +614,12 @@ export function ViewHost({
           document.activeElement instanceof HTMLElement
             ? document.activeElement
             : null;
-        setGuide(owner, { goal, page, open: true });
+        if (
+          residentRef.current?.kind === "guide" &&
+          residentRef.current.owner === owner
+        )
+          setConcealed(false);
+        else setGuide(owner, { goal, page, open: true });
       },
       close: () => {
         const owner = guideOwner.current;
@@ -455,7 +630,7 @@ export function ViewHost({
         if (opener) window.setTimeout(() => opener.focus(), 0);
       },
     }),
-    [guideFor, deactivateGuide],
+    [guideFor, guideVisible, deactivateGuide],
   );
 
   const linkList = typeof links === "object" ? links : undefined;
@@ -567,10 +742,115 @@ export function ViewHost({
       readViewsOf,
     ],
   );
+  const showEditor = useCallback(
+    (stillWanted?: () => boolean) => activate({ kind: "editor" }, stillWanted),
+    [activate],
+  );
+  const closeEditor = useCallback(() => {
+    if (residentRef.current?.kind === "editor") close();
+    else setPrevious((p) => (p?.kind === "editor" ? undefined : p));
+  }, [close]);
+  const toggleExpanded = useCallback(
+    () => setExpanded((before) => !before),
+    [],
+  );
+  const revealConversation = useCallback(() => {
+    const coversConversation = total < minPanel + minConversation;
+    focusConversation.current = coversConversation || expanded;
+    if (coversConversation) setConcealed(true);
+    setExpanded(false);
+  }, [expanded, total]);
+  // Either narrowing the split or concealing its overlay can reveal the field.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: concealed is a commit trigger.
+  useLayoutEffect(() => {
+    if (!expanded && focusConversation.current) {
+      focusConversation.current = false;
+      panelComposer()?.focus({ preventScroll: true });
+    }
+  }, [expanded, concealed]);
+  const reportActivity = useCallback(
+    (working: boolean, label: string) => {
+      setEditorActivity((before) => {
+        const unread =
+          expanded &&
+          !!before &&
+          (before.unread || (before.working && !working));
+        return before?.working === working &&
+          before.label === label &&
+          before.unread === unread
+          ? before
+          : { working, unread, label };
+      });
+    },
+    [expanded],
+  );
+  const editorActive =
+    resident?.kind === "editor" && editorPresent && !concealed;
+  const editorSlot = useMemo<EditorSlot>(
+    () => ({
+      host: editorHost,
+      active: editorActive,
+      expanded,
+      setPresent: setEditorPresent,
+      show: showEditor,
+      close: closeEditor,
+      toggleExpanded,
+      revealConversation,
+      reportActivity,
+    }),
+    [
+      editorHost,
+      editorActive,
+      expanded,
+      showEditor,
+      closeEditor,
+      toggleExpanded,
+      revealConversation,
+      reportActivity,
+    ],
+  );
+
+  const back =
+    previous?.kind === "guide" && previous.owner !== guideFor
+      ? undefined
+      : previous;
+  const returnToPrevious = () => {
+    switch (back?.kind) {
+      case "editor":
+        showEditor();
+        break;
+      case "view":
+        openView(back.view, back.opener);
+        break;
+      case "file":
+        openFile(back.offer, back.opener, back.path);
+        break;
+      case "guide":
+        setGuide(back.owner, { ...back.guide, open: true });
+        break;
+      case "browser":
+        openBrowserView(back.mode);
+        break;
+    }
+  };
+  const backTitle =
+    back?.kind === "editor"
+      ? t.editor
+      : back?.kind === "view"
+        ? back.view.title
+        : back?.kind === "file"
+          ? back.offer.title
+          : back?.kind === "guide"
+            ? g.guide
+            : t.browser;
   const bounds = panelBounds(total);
   const shown = Math.min(
     Math.max(
-      guideShown ? guideWidth : (width ?? Math.round(total * 0.5)),
+      guideShown
+        ? guideWidth
+        : editorActive
+          ? (editorWidth ?? Math.round(total * 0.62))
+          : (width ?? Math.round(total * 0.5)),
       bounds.min,
     ),
     bounds.max,
@@ -579,59 +859,100 @@ export function ViewHost({
   return (
     <OfferContext.Provider value={controls}>
       <GuideContext.Provider value={guideControls}>
-        <ViewSplit
-          open={browserShown || !!opened || !!guideShown}
-          expanded={expanded}
-          width={shown}
-          min={bounds.min}
-          max={bounds.max}
-          onMeasure={setTotal}
-          onResize={(next) =>
-            (guideShown ? setGuideWidth : setWidth)(
-              Math.min(Math.max(next, bounds.min), bounds.max),
-            )
-          }
-          onReset={() =>
-            guideShown ? setGuideWidth(guidePanel) : setWidth(undefined)
-          }
-          onShowConversation={() => setExpanded(false)}
-          panel={
-            browserShown && csrf ? (
-              <ServerBrowserPanel csrf={csrf} titleRef={title} />
-            ) : opened?.kind === "view" ? (
-              <OpenedViewPanel
-                opened={opened}
-                controls={controls}
-                expanded={expanded}
-                titleRef={title}
-                onToggleExpanded={() => setExpanded(!expanded)}
-                onReopen={() => openView(opened.view, opened.opener)}
-                onClose={close}
-              />
-            ) : opened?.kind === "file" ? (
-              <OpenedFilePanel
-                opened={opened}
-                controls={controls}
-                expanded={expanded}
-                titleRef={title}
-                onToggleExpanded={() => setExpanded(!expanded)}
-                onSub={(path) =>
-                  setOpened((o) => (o?.kind === "file" ? { ...o, path } : o))
-                }
-                onClose={close}
-              />
-            ) : guideShown ? (
-              <GuidePanel
-                goal={guideShown.goal}
-                page={guideShown.page}
-                titleRef={title}
-                onClose={guideControls.close}
-              />
-            ) : null
-          }
-        >
-          {children}
-        </ViewSplit>
+        <EditorSlotContext.Provider value={editorSlot}>
+          <ViewSplit
+            open={
+              !concealed &&
+              (!!opened || !!guideShown || editorActive || browserShown)
+            }
+            residentBar={
+              back || (resident && resident.kind !== "browser") ? (
+                <div className="ah-slot-navigation">
+                  {resident?.kind !== "browser" && (
+                    <ControlButton
+                      size="row"
+                      variant="quiet"
+                      data-testid="slot-conversation"
+                      className="ah-slot-conversation"
+                      onPress={revealConversation}
+                    >
+                      <Icon name="back" /> {t.conversation}
+                    </ControlButton>
+                  )}
+                  {back && (
+                    <ControlButton
+                      size="row"
+                      variant="quiet"
+                      data-testid="slot-back"
+                      onPress={returnToPrevious}
+                    >
+                      <Icon name="back" /> <span>{t.backTo(backTitle)}</span>
+                    </ControlButton>
+                  )}
+                </div>
+              ) : null
+            }
+            editorHost={setEditorHost}
+            editorActive={editorActive}
+            editorActivity={editorActive ? editorActivity : undefined}
+            expanded={expanded}
+            width={shown}
+            min={bounds.min}
+            max={bounds.max}
+            onMeasure={setTotal}
+            onResize={(next, commit) => {
+              const clamped = Math.min(Math.max(next, bounds.min), bounds.max);
+              if (editorActive) {
+                setEditorWidth(clamped);
+                if (commit) writeEditorWidth(clamped);
+              } else (guideShown ? setGuideWidth : setWidth)(clamped);
+            }}
+            onReset={() => {
+              if (editorActive) {
+                setEditorWidth(undefined);
+                writeEditorWidth();
+              } else if (guideShown) setGuideWidth(guidePanel);
+              else setWidth(undefined);
+            }}
+            onShowConversation={
+              editorActive ? revealConversation : () => setExpanded(false)
+            }
+            panel={
+              browserShown && csrf ? (
+                <ServerBrowserPanel csrf={csrf} titleRef={title} />
+              ) : opened?.kind === "view" ? (
+                <OpenedViewPanel
+                  opened={opened}
+                  controls={controls}
+                  expanded={expanded}
+                  titleRef={title}
+                  onToggleExpanded={() => setExpanded(!expanded)}
+                  onReopen={() => openView(opened.view, opened.opener, true)}
+                  onClose={close}
+                />
+              ) : opened?.kind === "file" ? (
+                <OpenedFilePanel
+                  opened={opened}
+                  controls={controls}
+                  expanded={expanded}
+                  titleRef={title}
+                  onToggleExpanded={() => setExpanded(!expanded)}
+                  onSub={(path) => updateResident({ ...opened, path })}
+                  onClose={close}
+                />
+              ) : guideShown ? (
+                <GuidePanel
+                  goal={guideShown.goal}
+                  page={guideShown.page}
+                  titleRef={title}
+                  onClose={guideControls.close}
+                />
+              ) : null
+            }
+          >
+            {children}
+          </ViewSplit>
+        </EditorSlotContext.Provider>
       </GuideContext.Provider>
     </OfferContext.Provider>
   );
@@ -974,7 +1295,7 @@ export function GuideHeaderControl({
   }, [owner, activate, deactivate]);
   const shown = guide?.goal ?? goal;
   if (!host || !owner || !shown || shown.guide === "none") return null;
-  const open = !!guide?.open && host.active === owner;
+  const open = host.visible === owner;
   return (
     <ControlButton
       data-testid="guide-toggle"

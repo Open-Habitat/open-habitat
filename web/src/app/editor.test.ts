@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseFileRef } from "../components/fileRefs";
-import {
-  clampConversationWidth,
-  defaultConversationWidth,
-  editorFrameMessage,
-} from "./editor";
+import { editorFrameMessage } from "./editor";
 
 describe("file references in messages", () => {
   it("recognises workspace paths with a line, a range or a column", () => {
@@ -88,19 +84,6 @@ describe("file references in messages", () => {
   });
   it("drops a range that runs backwards", () => {
     expect(parseFileRef("a.go:9-3")).toEqual({ path: "a.go", line: 9 });
-  });
-});
-
-describe("the conversation column", () => {
-  it("defaults to a third of the window between 440 and 640 px", () => {
-    expect(defaultConversationWidth(1366)).toBe(440);
-    expect(defaultConversationWidth(1920)).toBe(576);
-    expect(defaultConversationWidth(2560)).toBe(640);
-  });
-  it("always leaves the editor its minimum and the column its own", () => {
-    expect(clampConversationWidth(2000, 1366)).toBe(1366 - 560);
-    expect(clampConversationWidth(100, 1366)).toBe(320);
-    expect(clampConversationWidth(500, 700)).toBe(320);
   });
 });
 

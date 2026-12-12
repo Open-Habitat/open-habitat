@@ -60,8 +60,8 @@ test("@en-shell-editor the browser editor speaks English", async ({ page }) => {
   await expect(page.getByTestId("hide-conversation")).toHaveAccessibleName(
     "Editor in the whole window",
   );
-  await expect(page.getByTestId("resize-editor")).toHaveAccessibleName(
-    "Conversation width",
+  await expect(page.getByTestId("resize-view")).toHaveAccessibleName(
+    "Panel width",
   );
 
   await page.getByTestId("editor-document").fill("synthetic edit\n");

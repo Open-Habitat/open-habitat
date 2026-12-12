@@ -209,7 +209,7 @@ test("@native-editor-cache workspace resources stay fresh and outside webview st
 
 const columnWidth = (page: Page) =>
   page
-    .locator("#ah-editor-conversation")
+    .locator(".ah-view-conversation")
     .evaluate((el) => Math.round(el.getBoundingClientRect().width));
 
 test("@workspace-editor @a11y opens beside the conversation with a remembered divider and a strip", async ({
@@ -230,13 +230,16 @@ test("@workspace-editor @a11y opens beside the conversation with a remembered di
   );
   await expect(editorFrame(page).locator("body")).toContainText("git-project");
   // The app rail narrows to its compact strip, keeping the account menu in
-  // reach; the column defaults to 440 px on a laptop.
+  // reach. The editor takes more than half of the available split.
   const rail = page
     .getByRole("navigation")
     .and(page.getByTestId("workspace-navigation"));
   await expect(rail).toBeVisible();
   await expect(rail).toHaveClass(/\bah-rail-collapsed\b/);
-  expect(await columnWidth(page)).toBe(440);
+  const initialColumn = await columnWidth(page);
+  expect(
+    await page.locator(".ah-editor-pane").evaluate((el) => el.clientWidth),
+  ).toBeGreaterThan(initialColumn);
   // All compact-rail targets share a square hit area and centred contents,
   // even though Home is a link and the account content is an avatar.
   const targets = [
@@ -275,27 +278,27 @@ test("@workspace-editor @a11y opens beside the conversation with a remembered di
   ).toEqual([]);
   const divider = page
     .getByRole("separator")
-    .and(page.getByTestId("resize-editor"));
+    .and(page.getByTestId("resize-view"));
   await divider.focus();
-  await page.keyboard.press("ArrowLeft");
-  expect(await columnWidth(page)).toBe(472);
+  await page.keyboard.press("ArrowRight");
+  expect(await columnWidth(page)).toBe(initialColumn + 32);
   // A drag over the frame still reaches the divider.
   const box = await divider.boundingBox();
   if (!box) throw new Error("divider not laid out");
   const x = box.x + box.width / 2;
   await page.mouse.move(x, box.y + 200);
   await page.mouse.down();
-  await page.mouse.move(x - 80, box.y + 200, { steps: 4 });
-  await page.mouse.move(x - 100, box.y + 220, { steps: 4 });
+  await page.mouse.move(x - 40, box.y + 200, { steps: 4 });
+  await page.mouse.move(x - 80, box.y + 220, { steps: 4 });
   await page.mouse.up();
-  expect(await columnWidth(page)).toBe(572);
-  // Enter hides the conversation into a strip; the strip brings it back.
-  await divider.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.locator("#ah-editor-conversation")).toBeHidden();
+  const adjustedColumn = initialColumn + 32 - 80;
+  expect(await columnWidth(page)).toBe(adjustedColumn);
+  // Expand hides the conversation into a strip; the strip brings it back.
+  await page.getByTestId("hide-conversation").click();
+  await expect(page.locator(".ah-view-conversation")).toBeHidden();
   const strip = page
     .getByRole("button")
-    .and(page.getByTestId("show-conversation"));
+    .and(page.getByTestId("view-show-conversation"));
   await expect(strip).toBeVisible();
   await strip.click();
   await expect(
@@ -308,8 +311,8 @@ test("@workspace-editor @a11y opens beside the conversation with a remembered di
     .getByRole("button")
     .and(page.getByTestId("toggle-editor"))
     .click();
-  expect(await columnWidth(page)).toBe(572);
-  await page.getByRole("button").and(page.getByTestId("toggle-editor")).click();
+  await expect.poll(() => columnWidth(page)).toBe(adjustedColumn);
+  await openHeaderPanel(page, "toggle-editor");
   // Closing the editor returns the rail to the person's own, wide choice.
   await expect(rail).toBeVisible();
   await expect(rail).not.toHaveClass(/\bah-rail-collapsed\b/);
@@ -419,7 +422,7 @@ test("@workspace-editor a reply that ends while the conversation is hidden marks
     .and(page.getByTestId("hide-conversation"))
     .click();
   await expect(
-    page.getByRole("button").and(page.getByTestId("show-conversation")),
+    page.getByRole("button").and(page.getByTestId("view-show-conversation")),
   ).toBeVisible({ timeout: 20_000 });
 });
 
@@ -451,40 +454,31 @@ for (const width of [1366, 390]) {
         page.locator(".ah-agent-header").getByTestId("hide-conversation"),
       ).toHaveCount(0);
       const editor = await page.locator(".ah-editor-pane").boundingBox();
-      const conversation = await page
-        .locator("#ah-editor-conversation")
-        .boundingBox();
-      if (!editor || !conversation) throw new Error("Panes missing");
-      if (width === 390)
-        expect(editor.y + editor.height).toBeLessThanOrEqual(
-          conversation.y + 1,
-        );
-      else
-        expect(editor.x + editor.width).toBeLessThanOrEqual(conversation.x + 1);
-      const size = local
-        .getByRole("button")
-        .and(page.getByTestId("hide-conversation"));
-      await size.focus();
-      await page.keyboard.press("Enter");
-      await expect(page.locator("#ah-editor-conversation")).toBeHidden();
-      await expect(size).toBeVisible();
-      await expect(local.getByTestId("close-editor")).toBeVisible();
-      await expect(size).toHaveAttribute("aria-pressed", "true");
-      expect(
-        (await new AxeBuilder({ page }).exclude("iframe").analyze()).violations,
-      ).toEqual([]);
-      await page.keyboard.press("Enter");
-      await expect(composer).toBeFocused();
-      await expect(composer).toHaveValue(draft);
-      await size.click();
-      await page
-        .getByRole("button")
-        .and(page.getByTestId("show-conversation"))
-        .click();
-      await expect(composer).toBeFocused();
-      await expect(composer).toHaveValue(draft);
-      // Close directly from full-window, then reopen the same editor frame.
-      await size.click();
+      const conversation = page.locator(".ah-view-conversation");
+      if (!editor) throw new Error("Editor pane missing");
+      const size = local.getByTestId("hide-conversation");
+      if (width === 390) {
+        await expect(conversation).toBeHidden();
+        expect(editor.width).toBe(width);
+        await page.getByTestId("slot-conversation").click();
+        await expect(composer).toBeFocused();
+        await expect(composer).toHaveValue(draft);
+        await openHeaderPanel(page, "toggle-editor");
+      } else {
+        const box = await conversation.boundingBox();
+        if (!box) throw new Error("Conversation pane missing");
+        expect(box.x + box.width).toBeLessThanOrEqual(editor.x + 1);
+        await size.press("Enter");
+        await expect(conversation).toBeHidden();
+        await expect(size).toHaveAttribute("aria-pressed", "true");
+        await size.press("Enter");
+        await expect(composer).toBeFocused();
+        await expect(composer).toHaveValue(draft);
+        await size.click();
+        await page.getByTestId("view-show-conversation").click();
+        await expect(composer).toBeFocused();
+        await size.click();
+      }
       const frame =
         width === 390
           ? null
@@ -492,18 +486,16 @@ for (const width of [1366, 390]) {
       await local.getByTestId("close-editor").click();
       await expect(composer).toBeFocused();
       await expect(composer).toHaveValue(draft);
+      await composer.scrollIntoViewIfNeeded();
+      await expect(page.getByTestId("send")).toBeInViewport();
       await openHeaderPanel(page, "toggle-editor");
-      await expect(page.locator("#ah-editor-conversation")).toBeVisible();
-      if (width !== 390)
+      if (frame)
         expect(
-          await frame?.evaluate(
+          await frame.evaluate(
             (el) =>
               el === document.querySelector('[data-testid="workspace-editor"]'),
           ),
         ).toBe(true);
-      await expect(composer).toHaveValue(draft);
-      await composer.scrollIntoViewIfNeeded();
-      await expect(page.getByTestId("send")).toBeInViewport();
       if (width === 390) {
         const save = page.getByTestId("editor-save");
         await expect(save).toBeDisabled();
@@ -525,7 +517,7 @@ for (const width of [1366, 390]) {
         await page.keyboard.press("Escape");
         await expect(tip).toHaveCount(0);
         await page.mouse.move(0, 0);
-        await local.getByTestId("hide-conversation").focus();
+        await local.getByTestId("close-editor").focus();
         await page.keyboard.press("Shift+Tab");
         await expect(helpTrigger).toBeFocused();
         await expect(tip).toBeVisible();

@@ -1,6 +1,6 @@
 import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { EditorSplit } from "./EditorSplit";
+import { ViewSplit } from "./ViewPanel";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -32,23 +32,21 @@ it("leaves height following to the conversation but anchors content-width reflow
     () => (laidOut ? [{}] : []) as unknown as DOMRectList,
   );
   const view = render(
-    <EditorSplit
+    <ViewSplit
       open={false}
-      collapsed={false}
+      expanded={false}
       width={440}
       min={300}
       max={640}
-      editor={null}
-      strip={{ label: "Keskustelu", working: false, unread: false }}
+      panel={null}
       onResize={() => {}}
-      onCollapse={() => {}}
       onReset={() => {}}
       onShowConversation={() => {}}
     >
       <section data-testid="reading-stream" className="ah-conversation-stream">
         <p>Reading anchor</p>
       </section>
-    </EditorSplit>,
+    </ViewSplit>,
   );
   const stream = view.getByTestId("reading-stream");
   if (!stream) throw new Error("Missing conversation stream");
