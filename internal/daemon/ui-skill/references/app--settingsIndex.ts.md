@@ -254,6 +254,7 @@ export const settingsSections = [
         label: "Google AI Ultra -tilaus",
         kw: ["gemini", "google", "ai ultra", "tilaus", "subscription"],
         desc: "Jos Google AI Ultra on jo kytketty, näet sen tilan ja voit kirjautua uudelleen.",
+        when: "a Google AI Ultra connection exists, or the row is opened directly",
       },
       {
         id: "api-keys",
