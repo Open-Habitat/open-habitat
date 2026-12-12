@@ -1,7 +1,6 @@
-// Read-only views of a file the person may read anywhere on the server, by
-// its absolute or `~/` path. The person's daemon opens it under their own
-// Unix user, so the kernel decides; the browser only shows what comes back,
-// validated against the contract and read under the same caps as the editor.
+// Read-only views of files and folders by absolute or `~/` path. The daemon
+// opens them under the person's Unix user; the browser bounds and validates
+// the reply before showing it.
 
 import common from "../../../contracts/v1/common.schema.json";
 import schema from "../../../contracts/v1/file-view.schema.json";
@@ -11,6 +10,7 @@ const ajv = new LazyAjv({ strict: false, addFormats: true });
 ajv.addSchema(common);
 ajv.addSchema(schema);
 const validView = ajv.compile({ $ref: `${schema.$id}#/$defs/viewResult` });
+const validListing = ajv.compile({ $ref: `${schema.$id}#/$defs/listResult` });
 const prefix = "/api/v1/files/";
 const textLimit = 8 * 1024 * 1024;
 const imageLimit = 32 * 1024 * 1024;
@@ -88,9 +88,11 @@ async function bytes(response: Response, limit: number) {
   return chunks;
 }
 
-async function get(op: "view" | "image", path: string, signal?: AbortSignal) {
-  // A folder is no file to show; the viewer lists nothing.
-  if (path.endsWith("/")) throw new FileViewError("unsupported");
+async function get(
+  op: "view" | "image" | "list",
+  path: string,
+  signal?: AbortSignal,
+) {
   if (!validViewPath(path)) throw new FileViewError("unavailable");
   let response: Response;
   try {
@@ -113,19 +115,20 @@ export interface FileView {
   size_bytes: number;
 }
 
-export async function readFileView(
-  path: string,
-  signal?: AbortSignal,
-): Promise<FileView> {
-  const response = await get("view", path, signal);
+export interface FileViewListing {
+  path: string;
+  entries: string[];
+  truncated: boolean;
+}
+
+async function json(response: Response, limit: number): Promise<unknown> {
   if (
     response.headers.get("content-type")?.split(";")[0] !== "application/json"
   )
     throw new FileViewError("unavailable");
-  const chunks = await bytes(response, textLimit);
-  let value: unknown;
+  const chunks = await bytes(response, limit);
   try {
-    value = JSON.parse(
+    return JSON.parse(
       new TextDecoder("utf-8", { fatal: true }).decode(
         await new Blob(chunks).arrayBuffer(),
       ),
@@ -133,9 +136,26 @@ export async function readFileView(
   } catch {
     throw new FileViewError("unavailable");
   }
+}
+
+export async function readFileView(
+  path: string,
+  signal?: AbortSignal,
+): Promise<FileView> {
+  const value = await json(await get("view", path, signal), textLimit);
   if (!validView(value) || (value as FileView).path !== path)
     throw new FileViewError("unavailable");
   return value as FileView;
+}
+
+export async function listFileView(
+  path: string,
+  signal?: AbortSignal,
+): Promise<FileViewListing> {
+  const value = await json(await get("list", path, signal), 1024 * 1024);
+  if (!validListing(value) || (value as FileViewListing).path !== path)
+    throw new FileViewError("unavailable");
+  return value as FileViewListing;
 }
 
 export async function readFileViewImage(

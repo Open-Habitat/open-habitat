@@ -13,6 +13,12 @@ const fi = {
   tooLarge: "Tiedosto on liian suuri näytettäväksi.",
   unsupported: "Tätä tiedostoa ei voi näyttää tekstinä tai kuvana.",
   unavailable: "Tiedostoa ei voitu avata. Yritä myöhemmin uudelleen.",
+  folderNotReadable: "Sinulla ei ole lukuoikeutta tähän kansioon.",
+  folderMissing: "Kansiota ei löydy.",
+  folderUnsupported: "Tätä kohdetta ei voi näyttää kansiona.",
+  folderUnavailable: "Kansiota ei voitu lukea. Yritä myöhemmin uudelleen.",
+  folderEmpty: "Kansio on tyhjä.",
+  folderIncomplete: "Kaikkia kansion kohteita ei näytetä.",
 };
 
 export const fileViewerText = catalog(fi, {
@@ -26,4 +32,10 @@ export const fileViewerText = catalog(fi, {
   tooLarge: "The file is too large to show.",
   unsupported: "This file cannot be shown as text or an image.",
   unavailable: "The file could not be opened. Try again later.",
+  folderNotReadable: "You do not have permission to read this folder.",
+  folderMissing: "The folder could not be found.",
+  folderUnsupported: "This item cannot be shown as a folder.",
+  folderUnavailable: "The folder could not be read. Try again later.",
+  folderEmpty: "The folder is empty.",
+  folderIncomplete: "Some items in this folder are not shown.",
 });

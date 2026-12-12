@@ -174,6 +174,43 @@ for (const mode of ["desktop VS Code", "phone CodeMirror", "phone VS Code"]) {
   });
 }
 
+test("@polku a cold folder link lists files before VS Code starts and can retry a file open", async ({
+  page,
+}) => {
+  await conversationWithFileLink(page, "tiedosto kansiolinkki");
+  const reply = page.locator('li[data-kind="assistant"]').last();
+  await reply.getByRole("link", { name: "Directory" }).click();
+  const file = editorEntry(page, "cmd/main.go");
+  await expect(file).toBeVisible();
+  await expect(page.getByTestId("workspace-editor")).toHaveCount(0);
+  await page.route("**/auth/editor", (route) => route.abort(), { times: 1 });
+  await file.click();
+  await page.getByTestId("editor-retry").click();
+  await expect(editorFile(page)).toHaveAttribute("data-path", "cmd/main.go", {
+    timeout: 30000,
+  });
+});
+
+test("@polku a cold folder link keeps its destination when switching to the phone editor", async ({
+  page,
+}) => {
+  await conversationWithFileLink(page, "tiedosto kansiolinkki");
+  await page
+    .locator('li[data-kind="assistant"]')
+    .last()
+    .getByRole("link", { name: "Directory" })
+    .click();
+  const file = editorEntry(page, "cmd/main.go");
+  await expect(file).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId("browser-editor")).toBeVisible();
+  await expect(file).toBeVisible();
+  await file.click();
+  await expect(page.getByTestId("editor-document")).toContainText(
+    'println("hei")',
+  );
+});
+
 test("@native-editor-tree pinned code-server starts without its Explorer beside Polku", async ({
   page,
 }) => {

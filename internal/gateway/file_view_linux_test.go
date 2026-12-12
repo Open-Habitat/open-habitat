@@ -36,7 +36,7 @@ func TestFileViewRelayIsSessionBoundAndShaped(t *testing.T) {
 		host.ServeHTTP(w, r)
 		return w
 	}
-	for _, target := range []string{fileViewPrefix + "view?path=%2Fetc%2Fapp.conf", fileViewPrefix + "view?path=~%2Fnotes.md"} {
+	for _, target := range []string{fileViewPrefix + "view?path=%2Fetc%2Fapp.conf", fileViewPrefix + "view?path=~%2Fnotes.md", fileViewPrefix + "list?path=~%2Fnotes"} {
 		if w := call("GET", target, true); w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {
 			t.Fatal(target, w.Code)
 		}
@@ -49,7 +49,8 @@ func TestFileViewRelayIsSessionBoundAndShaped(t *testing.T) {
 		fileViewPrefix + "view?path=a&path=b",
 		fileViewPrefix + "view?path=%2Fa&uid=2",
 		fileViewPrefix + "view",
-		fileViewPrefix + "list?path=%2F",
+		fileViewPrefix + "list?path=%2Fa&path=%2Fb",
+		fileViewPrefix + "list?path=%2Fa&workspace_id=x",
 		fileViewPrefix + "view/extra?path=%2Fa",
 	} {
 		if w := call("GET", target, true); w.Code != 400 {
@@ -59,10 +60,10 @@ func TestFileViewRelayIsSessionBoundAndShaped(t *testing.T) {
 	if w := call("PUT", fileViewPrefix+"view?path=%2Fa", true); w.Code != 400 {
 		t.Fatal("write accepted", w.Code)
 	}
-	if w := call("GET", fileViewPrefix+"view?path=%2Fa", false); w.Code != 401 {
-		t.Fatal("unauthenticated view", w.Code)
+	if w := call("GET", fileViewPrefix+"list?path=%2Fa", false); w.Code != 401 {
+		t.Fatal("unauthenticated list", w.Code)
 	}
-	if calls != 3 {
+	if calls != 4 {
 		t.Fatal("rejected request reached daemon", calls)
 	}
 }

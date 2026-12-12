@@ -4,6 +4,7 @@ package daemon
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -84,6 +85,52 @@ func TestFileViewReadsRegularFilesByAbsoluteAndHomePath(t *testing.T) {
 	}
 	if status, _, _ := fileViewCall(t, h, "image", "~/attachments/notes.md"); status != 415 {
 		t.Fatalf("text as image: %d", status)
+	}
+}
+
+func TestFileViewListsOneFolderWithBoundedNames(t *testing.T) {
+	home, h := fileViewFixture(t)
+	dir := filepath.Join(home, "attachments")
+	if err := os.MkdirAll(filepath.Join(dir, "nested"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "nested", "child.txt"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("absent", filepath.Join(dir, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	if err := unix.Mkfifo(filepath.Join(dir, "pipe"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{dir, "~/attachments"} {
+		status, out, w := fileViewCall(t, h, "list", p)
+		if status != 200 || out["path"] != p || mustJSON(out["entries"]) != `["alias","nested","pipe"]` || out["truncated"] != false || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("list %q: %d %#v", p, status, out)
+		}
+	}
+	for i := 0; i < 501; i++ {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("%04d", i)), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	status, out, _ := fileViewCall(t, h, "list", dir)
+	entries, _ := out["entries"].([]any)
+	if status != 200 || out["truncated"] != true || len(entries) != 500 {
+		t.Fatalf("bounded list: %d truncated=%v names=%d", status, out["truncated"], len(entries))
+	}
+	for _, tc := range []struct {
+		path   string
+		status int
+	}{
+		{filepath.Join(dir, "absent"), 404},
+		{filepath.Join(dir, "nested", "child.txt"), 415},
+		{filepath.Join(dir, "pipe"), 415},
+		{"/proc", 415},
+	} {
+		if status, out, _ := fileViewCall(t, h, "list", tc.path); status != tc.status || out["entries"] != nil {
+			t.Fatalf("list %q: %d %#v", tc.path, status, out)
+		}
 	}
 }
 
@@ -189,6 +236,9 @@ func TestFileViewLeavesPermissionToTheKernel(t *testing.T) {
 		if status != 403 || out["error"] != "file_not_readable" || strings.Contains(mustJSON(out), "secret") {
 			t.Fatalf("%s: %d %#v", p, status, out)
 		}
+	}
+	if status, out, _ := fileViewCall(t, h, "list", closed); status != 403 || out["error"] != "file_not_readable" || out["entries"] != nil {
+		t.Fatalf("unreadable list: %d %#v", status, out)
 	}
 	// A link to a readable file shows the file, reported by the linked path.
 	if status, out, _ := fileViewCall(t, h, "view", "~/alias.txt"); status != 200 || out["content"] != "open\n" || out["path"] != "~/alias.txt" {

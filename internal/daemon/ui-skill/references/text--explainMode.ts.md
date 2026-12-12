@@ -1877,9 +1877,9 @@ const fi = {
       try: "Vaihda kuvan kokoa",
     },
     D15: {
-      name: "Tiedosto vain luettavana",
-      lead: "Näyttää linkitetyn tiedoston, joka ei ole missään työtilassasi; otsikossa on sen polku ja linkin rivit.",
-      know: "Näet minkä tahansa tiedoston, jota käyttäjätunnuksesi saa lukea. Tiedostoa ei voi muokata täällä.",
+      name: "Vain luku",
+      lead: "Näyttää työtilojen ulkopuolelle vievän linkin: tiedoston tai kansion sisältöluettelon.",
+      know: "Kansion luettelo näyttää vain tämän tason. Tässä näkymässä ei voi muokata tiedostoja.",
     },
     D08: {
       name: "Ei tiedostoa auki",
@@ -4483,9 +4483,9 @@ export const explainModeText = catalog(
         try: "Change image size",
       },
       D15: {
-        name: "File, read only",
-        lead: "Shows a linked file that is in none of your workspaces; the heading has its path and the link's lines.",
-        know: "You can see any file your user account may read. The file cannot be edited here.",
+        name: "Read only",
+        lead: "Shows a linked file or folder outside your workspaces.",
+        know: "The folder list shows one level. You cannot edit files in this view.",
       },
       D08: {
         name: "No file open",

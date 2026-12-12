@@ -309,7 +309,7 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 	switch {
 	case r.URL.Path == editorFilesPrefix+"image", r.URL.Path == fileViewPrefix+"image":
 		responseLimit = 32 << 20
-	case strings.HasPrefix(r.URL.Path, editorFilesPrefix), r.URL.Path == fileViewPrefix+"view":
+	case strings.HasPrefix(r.URL.Path, editorFilesPrefix), r.URL.Path == fileViewPrefix+"view", r.URL.Path == fileViewPrefix+"list":
 		responseLimit = 8 << 20
 	case r.URL.Path == integrationGiteaPath, r.URL.Path == integrationGitLabPath, r.URL.Path == integrationGitLabTokens:
 		responseLimit = giteaChangeLimit

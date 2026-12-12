@@ -100,7 +100,6 @@ describe("placing a home-path link in a workspace", () => {
       "~/attachments/report.pdf",
       "~/src/gone/a.ts",
       "~/src/apiextra/a.ts",
-      "~/src/web/",
       "~/src/unknown/a.ts",
       "/etc/app.conf",
       "/home/bob/src/web/a.ts",
@@ -108,6 +107,12 @@ describe("placing a home-path link in a workspace", () => {
       expect(placeFileRef({ path, home: true }, workspaces, home)).toBeNull();
     // A workspace-relative reference is not placed by home path.
     expect(placeFileRef({ path: "src/web/a.ts" }, workspaces, home)).toBeNull();
+  });
+
+  it("keeps a workspace root folder link in the workspace", () => {
+    expect(
+      placeFileRef({ path: "~/src/web/", home: true }, workspaces, home),
+    ).toEqual({ workspace: "ws_web00000001", ref: { path: "/" } });
   });
 
   it("still finds ~/src/<name> when no checkout path is known", () => {

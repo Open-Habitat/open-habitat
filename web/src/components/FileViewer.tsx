@@ -1,6 +1,5 @@
-// A linked file outside the person's workspaces, shown read-only: its path,
-// the line range the link names, and the text or image. Nothing here saves;
-// workspace files keep opening in the editor.
+// A linked file or folder outside the person's workspaces, shown read-only.
+// Workspace links keep opening in the editor.
 
 import {
   type ReactNode,
@@ -18,7 +17,9 @@ import {
 import { isRasterImage } from "../app/editorFiles";
 import {
   FileViewError,
+  type FileViewListing,
   type FileViewProblem,
+  listFileView,
   readFileView,
   readFileViewImage,
 } from "../app/fileView";
@@ -33,6 +34,7 @@ import "./FileViewer.css";
 type Loaded =
   | { kind: "text"; lines: string[] }
   | { kind: "image"; blob: Blob }
+  | { kind: "folder"; listing: FileViewListing }
   | { kind: "problem"; problem: FileViewProblem };
 
 export function FileViewer({
@@ -45,16 +47,23 @@ export function FileViewer({
   const t = useText(fileViewerText);
   const [loaded, setLoaded] = useState<{ path: string; value: Loaded }>();
   const path = fileRef.path;
+  const folder = path.endsWith("/");
   useEffect(() => {
     const abort = new AbortController();
-    const image = isRasterImage(path);
-    (image
-      ? readFileViewImage(path, abort.signal).then(
-          (blob): Loaded => ({ kind: "image", blob }),
+    (folder
+      ? listFileView(path.slice(0, -1), abort.signal).then(
+          (listing): Loaded => ({ kind: "folder", listing }),
         )
-      : readFileView(path, abort.signal).then(
-          (view): Loaded => ({ kind: "text", lines: view.content.split("\n") }),
-        )
+      : isRasterImage(path)
+        ? readFileViewImage(path, abort.signal).then(
+            (blob): Loaded => ({ kind: "image", blob }),
+          )
+        : readFileView(path, abort.signal).then(
+            (view): Loaded => ({
+              kind: "text",
+              lines: view.content.split("\n"),
+            }),
+          )
     )
       .catch(
         (error): Loaded => ({
@@ -67,7 +76,7 @@ export function FileViewer({
         if (!abort.signal.aborted) setLoaded({ path, value });
       });
     return () => abort.abort();
-  }, [path]);
+  }, [path, folder]);
   const value = loaded?.path === path ? loaded.value : undefined;
   const first = fileRef.line;
   const last = fileRef.end ?? fileRef.line;
@@ -82,11 +91,11 @@ export function FileViewer({
       : t.line(first)
     : undefined;
   const problems: Record<FileViewProblem, string> = {
-    not_readable: t.notReadable,
-    missing: t.missing,
-    too_large: t.tooLarge,
-    unsupported: t.unsupported,
-    unavailable: t.unavailable,
+    not_readable: folder ? t.folderNotReadable : t.notReadable,
+    missing: folder ? t.folderMissing : t.missing,
+    too_large: folder ? t.folderUnavailable : t.tooLarge,
+    unsupported: folder ? t.folderUnsupported : t.unsupported,
+    unavailable: folder ? t.folderUnavailable : t.unavailable,
   };
   let body: ReactNode;
   if (!value)
@@ -106,7 +115,25 @@ export function FileViewer({
         {problems[value.problem]}
       </p>
     );
-  else if (value.kind === "image")
+  else if (value.kind === "folder") {
+    const { entries, truncated } = value.listing;
+    body = (
+      <div className="ah-file-viewer-folder" data-testid="file-viewer-folder">
+        {entries.length ? (
+          <ul>
+            {entries.map((name) => (
+              <li key={name}>
+                <code>{name}</code>
+              </li>
+            ))}
+          </ul>
+        ) : !truncated ? (
+          <p>{t.folderEmpty}</p>
+        ) : null}
+        {truncated && <p role="status">{t.folderIncomplete}</p>}
+      </div>
+    );
+  } else if (value.kind === "image")
     body = <BlobImageViewer blob={value.blob} name={path} />;
   else {
     // A few text nodes, not elements per line: a 1 MiB file of short lines

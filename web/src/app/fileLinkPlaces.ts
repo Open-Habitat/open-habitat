@@ -5,7 +5,7 @@
 // path inside it and resolves that as for any other link, so a link in
 // another workspace gains no reach a relative one lacks. A path in no listed
 // workspace (elsewhere in the home, a Taskfleet worktree, a vanished
-// workspace) is not opened.
+// workspace) goes to the read-only viewer instead.
 
 import type { FileRef } from "../components/fileRefs";
 
@@ -59,8 +59,7 @@ export function placeFileRef(
       best = r;
   if (!best) return null;
   const path = target.slice(best.root.length + 1);
-  // The workspace itself is no file to open.
-  if (!path || path === "/") return null;
   const { home: _, ...plain } = ref;
-  return { workspace: best.id, ref: { ...plain, path } };
+  // The trailing slash on a workspace root still denotes a folder.
+  return { workspace: best.id, ref: { ...plain, path: path || "/" } };
 }

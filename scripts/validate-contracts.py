@@ -73,6 +73,7 @@ checks = {
     "editor-file-list.json": "workspace-editor-files.schema.json",
     "editor-file-stat.json": "workspace-editor-files.schema.json",
     "file-view.json": "file-view.schema.json",
+    "file-view-list.json": "file-view.schema.json",
 
     "agent-history-list.json": "agent-history-list.schema.json",
 

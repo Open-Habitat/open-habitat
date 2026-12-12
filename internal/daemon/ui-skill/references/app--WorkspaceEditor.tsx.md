@@ -273,15 +273,39 @@ function WorkspaceEditorInner({
   // there first: Habitat cannot see or save VS Code's buffers, so VS Code
   // stays until the person switches (Jari 7.11.2026). Staying holds until
   // the window crosses the breakpoint again.
+  const carryVsLinkToBrowser = useCallback(() => {
+    if (!workspaceId) return;
+    const queued = pendingOpen.current;
+    const link =
+      queued?.frame === workspaceId
+        ? queued
+        : vsFolder?.window === workspaceId
+          ? {
+              ref: { path: `${vsFolder.path}/` },
+              workspace: vsFolder.workspace,
+            }
+          : undefined;
+    if (link) {
+      pendingOpen.current = link;
+      setBrowserWorkspace(link.workspace);
+      setLinked(
+        link.workspace === workspaceId
+          ? undefined
+          : { from: workspaceId, to: link.workspace },
+      );
+    }
+    setVsFolder(undefined);
+  }, [vsFolder, workspaceId]);
   const compactDeclined = useRef(false);
   const [phoneAsk, setPhoneAsk] = useState(false);
   const toPhoneEditor = useCallback(() => {
     startAttempt.current++;
+    carryVsLinkToBrowser();
     setPhoneAsk(false);
     setFrame(undefined);
     setPhase("idle");
     setEngine("codemirror6");
-  }, []);
+  }, [carryVsLinkToBrowser]);
   useEffect(() => {
     const resize = () => {
       if (window.innerWidth > 800) {
@@ -303,6 +327,10 @@ function WorkspaceEditorInner({
     // Another tab's preference is an observation, not a request to discard.
     // Keep this live document; a later clean opening adopts the stored choice.
     if (browserDocument.current?.retains() || frame) return;
+    if (next === "codemirror6") {
+      startAttempt.current++;
+      carryVsLinkToBrowser();
+    }
     setFrame(undefined);
     setPhase("idle");
     setEngine(next);
@@ -446,22 +474,17 @@ function WorkspaceEditorInner({
     }
   }, [open, workspaceId, frame]);
   useEffect(() => {
-    if (active && open && !frame && phase === "idle") void start();
-  }, [active, open, frame, phase, start]);
+    // Polku reads the workspace directly. A cold folder link does not need
+    // to start VS Code until the person picks a file.
+    if (active && open && !frame && phase === "idle" && !vsFolder) void start();
+  }, [active, open, frame, phase, start, vsFolder]);
 
   const deliver = useCallback(
     async (ref: FileRef, workspace: string) => {
       if (!csrf || !workspaceId) return;
       const request = openGeneration.current;
       setNote(undefined);
-      if (ref.path.endsWith("/")) {
-        setVsFolder({
-          workspace,
-          window: workspaceId,
-          path: ref.path.slice(0, -1),
-        });
-        return;
-      }
+      const focusBeforeOpen = document.activeElement;
       const outcome = await openInEditor(csrf, workspace, ref);
       if (
         !mounted.current ||
@@ -473,7 +496,15 @@ function WorkspaceEditorInner({
       if (outcome.kind === "ok") {
         setVsFolder(undefined);
         setVsPath({ workspace, window: workspaceId, path: ref.path });
-        if (latest.current.active) focusEditor();
+        // A late reply must not take focus from Path (which dismisses on
+        // blur) or another control the person reached while waiting. The old
+        // focus may have fallen back to body when the conversation was hidden.
+        const focused = document.activeElement;
+        if (
+          latest.current.active &&
+          (focused === focusBeforeOpen || focused === document.body)
+        )
+          focusEditor();
         return;
       }
       setNote(
@@ -523,10 +554,24 @@ function WorkspaceEditorInner({
       const accept = () => {
         if (request !== openGeneration.current) return;
         const away = target === workspaceId ? undefined : target;
-        if (
-          !open &&
-          (window.innerWidth <= 800 ? "codemirror6" : preference) !== engine
-        ) {
+        const selected = open
+          ? engine
+          : window.innerWidth <= 800
+            ? "codemirror6"
+            : preference;
+        if (selected === "vscode" && ref.path.endsWith("/")) {
+          pendingOpen.current = undefined;
+          setNote(undefined);
+          setVsFolder({
+            workspace: target,
+            window: workspaceId,
+            path: ref.path.slice(0, -1),
+          });
+          setOpened(text);
+          mountEditor();
+          return;
+        }
+        if (selected !== engine) {
           pendingOpen.current = {
             ref,
             workspace: target,
@@ -569,13 +614,15 @@ function WorkspaceEditorInner({
         setOpen(true);
         if (phaseRef.current === "ready" && frame?.workspace === workspaceId)
           void deliver(ref, target);
-        else
+        else {
           pendingOpen.current = {
             ref,
             workspace: target,
             text,
             frame: workspaceId,
           };
+          if (phaseRef.current === "idle") void start();
+        }
       };
       const ready = showSlot?.(
         () =>
@@ -599,6 +646,7 @@ function WorkspaceEditorInner({
       showSlot,
       frame,
       deliver,
+      start,
       browser,
       preference,
       engine,
@@ -735,7 +783,7 @@ function WorkspaceEditorInner({
   const retry = () => {
     setVsPath(undefined);
     setFrame(undefined);
-    setPhase("idle");
+    void start();
   };
   const overlay =
     phase === "ready" && frame ? null : phase === "failed" ? (
@@ -743,7 +791,7 @@ function WorkspaceEditorInner({
         <div>
           <strong>{txt.vscodeFailed}</strong>
           <span>{txt.vscodeFailedDetail}</span>
-          <ControlButton size="row" onPress={retry}>
+          <ControlButton data-testid="editor-retry" size="row" onPress={retry}>
             {txt.retry}
           </ControlButton>
         </div>
@@ -798,12 +846,14 @@ function WorkspaceEditorInner({
                     frame?.workspace === workspaceId
                   )
                     void deliver({ path }, vsWorkspace);
-                  else
+                  else {
                     pendingOpen.current = {
                       ref: { path },
                       workspace: vsWorkspace,
                       frame: workspaceId,
                     };
+                    if (phaseRef.current === "idle") void start();
+                  }
                 }}
               />
             )}
@@ -865,7 +915,7 @@ function WorkspaceEditorInner({
                 allow="clipboard-read; clipboard-write"
               />
             ) : null}
-            {overlay}
+            {phase === "idle" && currentVsFolder ? null : overlay}
             {note ? (
               <Surface
                 as="p"

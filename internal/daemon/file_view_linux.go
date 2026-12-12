@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -20,12 +21,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// FileViewPrefix serves one file the person may read, by its absolute or
-// home path, for viewing beside a conversation. The daemon runs as the
-// person, so the kernel's permission check under their own UID is the whole
-// boundary: whatever their shell could read, this reads, and nothing else.
-// It never writes, lists a directory or follows a workspace; workspace files
-// keep their own editor routes.
+// FileViewPrefix serves a file or one level of a folder by its absolute or
+// home path. The daemon runs as the person, so the kernel checks permissions
+// under their own UID. It never writes; workspaces keep their editor routes.
 const FileViewPrefix = "/api/v1/files/"
 
 const fileViewPathLimit = 4096
@@ -79,50 +77,54 @@ func validFileViewPath(p string) bool {
 
 // fileViewOpen opens p for reading as the daemon's own (the person's) UID.
 // The O_PATH lookup pins the inode without opening content, so a device or
-// FIFO is never opened; only a regular file outside the pseudo-filesystems
-// is then reopened for reading through that pinned descriptor, where the
+// FIFO is never opened; only the requested kind of inode (regular file or
+// directory) outside the pseudo-filesystems is reopened, where the
 // kernel checks read permission on exactly that inode. Symbolic links are
 // followed as any program the person runs would follow them, each step
 // under the same permission checks; /proc's magic links are not.
-func fileViewOpen(p string, limit int64) (*os.File, int64, error) {
+func fileViewOpen(p string, kind uint32, limit int64) (*os.File, error) {
 	how := &unix.OpenHow{Flags: unix.O_PATH | unix.O_CLOEXEC, Resolve: unix.RESOLVE_NO_MAGICLINKS}
 	fd, err := unix.Openat2(unix.AT_FDCWD, p, how)
 	for retry := 0; errors.Is(err, unix.EAGAIN) && retry < 8; retry++ {
 		fd, err = unix.Openat2(unix.AT_FDCWD, p, how)
 	}
 	if err != nil {
-		return nil, 0, fileViewOpenError(err)
+		return nil, fileViewOpenError(err)
 	}
 	defer unix.Close(fd)
 	s, err := stat(fd)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	if s.Mode&unix.S_IFMT != unix.S_IFREG {
-		return nil, 0, fileError(415, "file_unsupported")
+	if s.Mode&unix.S_IFMT != kind {
+		return nil, fileError(415, "file_unsupported")
 	}
 	var fs unix.Statfs_t
 	if err := unix.Fstatfs(fd, &fs); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	if fileViewPseudo[int64(fs.Type)] {
-		return nil, 0, fileError(415, "file_unsupported")
+		return nil, fileError(415, "file_unsupported")
 	}
-	if s.Size > limit {
-		return nil, 0, fileError(413, "file_too_large")
+	if kind == unix.S_IFREG && s.Size > limit {
+		return nil, fileError(413, "file_too_large")
 	}
-	content, err := unix.Open("/proc/self/fd/"+strconv.Itoa(fd), unix.O_RDONLY|unix.O_NONBLOCK|unix.O_NOCTTY|unix.O_CLOEXEC, 0)
+	flags := unix.O_RDONLY | unix.O_NONBLOCK | unix.O_NOCTTY | unix.O_CLOEXEC
+	if kind == unix.S_IFDIR {
+		flags |= unix.O_DIRECTORY
+	}
+	content, err := unix.Open("/proc/self/fd/"+strconv.Itoa(fd), flags, 0)
 	if err != nil {
-		return nil, 0, fileViewOpenError(err)
+		return nil, fileViewOpenError(err)
 	}
 	f := os.NewFile(uintptr(content), "view")
 	// The reopened descriptor must still be the inode the lookup checked.
 	got, err := stat(content)
 	if err != nil || !same(s, got) {
 		f.Close()
-		return nil, 0, fileError(409, "file_changed")
+		return nil, fileError(409, "file_changed")
 	}
-	return f, s.Size, nil
+	return f, nil
 }
 
 func fileViewOpenError(err error) error {
@@ -140,7 +142,7 @@ func fileViewOpenError(err error) error {
 }
 
 func fileViewRead(p string, limit int64) ([]byte, error) {
-	f, _, err := fileViewOpen(p, limit)
+	f, err := fileViewOpen(p, unix.S_IFREG, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -153,6 +155,34 @@ func fileViewRead(p string, limit int64) ([]byte, error) {
 		return nil, fileError(413, "file_too_large")
 	}
 	return raw, nil
+}
+
+func fileViewList(p string) ([]string, bool, error) {
+	f, err := fileViewOpen(p, unix.S_IFDIR, 0)
+	if err != nil {
+		return nil, false, err
+	}
+	defer f.Close()
+	const limit = 500
+	// Names only: reading a folder must not open, stat or follow its children.
+	names, err := f.Readdirnames(limit + 1)
+	if err != nil && err != io.EOF {
+		return nil, false, fileViewOpenError(err)
+	}
+	truncated := len(names) > limit
+	if truncated {
+		names = names[:limit]
+	}
+	entries := make([]string, 0, len(names))
+	for _, name := range names {
+		if validFileViewPath("/" + name) {
+			entries = append(entries, name)
+		} else {
+			truncated = true
+		}
+	}
+	sort.Strings(entries)
+	return entries, truncated, nil
 }
 
 // fileViewText is the viewer's text: UTF-8 without NUL, as the editor
@@ -187,7 +217,7 @@ func FileViewHandler(cfg transport.Config, trusted func(*http.Request) bool) htt
 		}
 		op := strings.TrimPrefix(r.URL.Path, FileViewPrefix)
 		q, e := url.ParseQuery(r.URL.RawQuery)
-		if r.URL.Path != FileViewPrefix+op || r.URL.EscapedPath() != r.URL.Path || op != "view" && op != "image" || e != nil || r.Method != http.MethodGet || len(q) != 1 || len(q["path"]) != 1 || r.ContentLength > 0 || len(r.TransferEncoding) != 0 {
+		if r.URL.Path != FileViewPrefix+op || r.URL.EscapedPath() != r.URL.Path || op != "view" && op != "image" && op != "list" || e != nil || r.Method != http.MethodGet || len(q) != 1 || len(q["path"]) != 1 || r.ContentLength > 0 || len(r.TransferEncoding) != 0 {
 			fail(fileError(400, "invalid_request"))
 			return
 		}
@@ -216,27 +246,38 @@ func FileViewHandler(cfg transport.Config, trusted func(*http.Request) bool) htt
 		// cancelled, so it runs on its own and keeps its slot until the
 		// kernel returns; the request answers within its budget either way.
 		type viewRead struct {
-			raw []byte
-			err error
+			raw       []byte
+			entries   []string
+			truncated bool
+			err       error
 		}
 		done := make(chan viewRead, 1)
 		go func() {
 			defer func() { <-slots }()
-			raw, err := fileViewRead(target, limit)
-			done <- viewRead{raw, err}
-		}()
-		var raw []byte
-		select {
-		case got := <-done:
-			if got.err != nil {
-				fail(got.err)
-				return
+			var got viewRead
+			if op == "list" {
+				got.entries, got.truncated, got.err = fileViewList(target)
+			} else {
+				got.raw, got.err = fileViewRead(target, limit)
 			}
-			raw = got.raw
+			done <- got
+		}()
+		var got viewRead
+		select {
+		case got = <-done:
 		case <-ctx.Done():
 			fail(fileError(503, "file_busy"))
 			return
 		}
+		if got.err != nil {
+			fail(got.err)
+			return
+		}
+		if op == "list" {
+			historyJSON(w, map[string]any{"schema_version": 1, "path": requested, "entries": got.entries, "truncated": got.truncated})
+			return
+		}
+		raw := got.raw
 		if op == "image" {
 			mime, ok := rasterImageType(raw)
 			if !ok {

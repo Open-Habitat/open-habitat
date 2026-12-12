@@ -43,6 +43,10 @@
   background: var(--ah-accent-soft);
   color: inherit;
 }
+.ah-file-viewer-folder {
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
 .ah-file-viewer > .ah-dialog > .ah-attachment-preview-note {
   align-self: start;
 }

@@ -64,6 +64,9 @@ export function EditorPath({
   const [creating, setCreating] = useState(false);
   const operation = useRef<object | undefined>(undefined);
   const seenReveal = useRef<typeof reveal>(undefined);
+  // With no open file, keep the linked folder in Polku after dismissal.
+  // If a file is open, its path still identifies the buffer underneath.
+  const location = path ?? reveal?.path;
   const close = useCallback((restore = true) => {
     setVisit(undefined);
     setName(undefined);
@@ -87,12 +90,16 @@ export function EditorPath({
       operation.current = undefined;
       setCreating(false);
       seenReveal.current = reveal;
-      returnTo.current = root.current;
-      setVisit({ folder: reveal.path, trigger: "" });
+      const trigger = path ? "" : reveal.path;
+      returnTo.current =
+        Array.from(anchor.current?.querySelectorAll("button") ?? []).find(
+          (button) => button.dataset.path === trigger,
+        ) ?? root.current;
+      setVisit({ folder: reveal.path, trigger });
       setName(undefined);
       setProblem(undefined);
     }
-  }, [active, reveal]);
+  }, [active, path, reveal]);
   useEffect(() => {
     if (!active || !visit) return;
     const abort = new AbortController();
@@ -163,14 +170,14 @@ export function EditorPath({
     } else
       setProblem(outcome.kind === "uncertain" ? "unknown" : "cannotCreate");
   };
-  const parts = path?.split("/") ?? [];
+  const parts = location ? location.split("/") : [];
   const segments = [
     { label: t.root, key: "", folder: "" },
     ...parts.map((label, index) => ({
       label,
       key: parts.slice(0, index + 1).join("/"),
       folder: parts
-        .slice(0, index + (index === parts.length - 1 ? 0 : 1))
+        .slice(0, index + (path && index === parts.length - 1 ? 0 : 1))
         .join("/"),
     })),
   ];
@@ -181,7 +188,7 @@ export function EditorPath({
     <div className="ah-editor-path" ref={anchor} data-testid="editor-path">
       <nav
         aria-label={lastOpened && path ? t.lastOpened : t.path}
-        title={lastOpened && path ? t.lastOpenedHint(path) : path}
+        title={lastOpened && path ? t.lastOpenedHint(path) : location}
       >
         {segments.map(({ label, key, folder }, index) => (
           <button

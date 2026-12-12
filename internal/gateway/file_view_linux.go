@@ -16,7 +16,7 @@ const fileViewPrefix = "/api/v1/files/"
 func (a *Auth) fileView(w http.ResponseWriter, r *http.Request) {
 	op := strings.TrimPrefix(r.URL.Path, fileViewPrefix)
 	q, e := url.ParseQuery(r.URL.RawQuery)
-	shape := r.URL.Path == fileViewPrefix+op && r.URL.EscapedPath() == r.URL.Path && (op == "view" || op == "image") && browserHTTP(r) && len(r.TransferEncoding) == 0 &&
+	shape := r.URL.Path == fileViewPrefix+op && r.URL.EscapedPath() == r.URL.Path && (op == "view" || op == "image" || op == "list") && browserHTTP(r) && len(r.TransferEncoding) == 0 &&
 		e == nil && r.Method == http.MethodGet && r.ContentLength <= 0 && len(q) == 1 && len(q["path"]) == 1
 	if !shape {
 		safe(w, 400, "invalid_request")

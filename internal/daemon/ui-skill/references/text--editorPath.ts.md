@@ -8,13 +8,14 @@ import { catalog } from "../i18n";
 export const editorPathText = catalog(
   {
     root: "Työtila",
-    path: "Tiedoston polku",
+    path: "Polku",
     lastOpened: "Habitatissa viimeksi avatun tiedoston polku",
     lastOpenedHint: (path: string) => `Avattu viimeksi Habitatissa: ${path}`,
     browse: (folder: string) => `Selaa kansiota: ${folder}`,
     up: "Ylös kansiotasolla",
     loading: "Avataan kansiota…",
-    failed: "Kansiota ei voitu avata.",
+    failed:
+      "Kansiota ei voitu lukea. Tarkista, että kansio on olemassa ja sinulla on siihen lukuoikeus.",
     retry: "Yritä uudelleen",
     truncated: "Kaikki kohteet eivät mahdu listaan.",
     unavailable: "Tätä kohdetta ei voi avata.",
@@ -36,13 +37,14 @@ export const editorPathText = catalog(
   },
   {
     root: "Workspace",
-    path: "File path",
+    path: "Path",
     lastOpened: "Path of the file last opened through Habitat",
     lastOpenedHint: (path: string) => `Last opened through Habitat: ${path}`,
     browse: (folder: string) => `Browse folder: ${folder}`,
     up: "Up to parent folder",
     loading: "Opening folder…",
-    failed: "The folder could not be opened.",
+    failed:
+      "The folder could not be read. Check that it exists and you have permission to read it.",
     retry: "Try again",
     truncated: "Not everything fits in this list.",
     unavailable: "This item cannot be opened.",

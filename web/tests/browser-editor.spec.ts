@@ -42,7 +42,7 @@ async function login(page: Page) {
     page.getByTestId("workspace-git-project").filter({ visible: true }).first(),
   ).toBeVisible();
 }
-async function openFile(page: Page, phone: boolean) {
+async function startConversation(page: Page, phone: boolean) {
   await login(page);
   expect(
     await page.evaluate(() =>
@@ -65,6 +65,9 @@ async function openFile(page: Page, phone: boolean) {
   // before typing so its replacement cannot race this editor-only setup.
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
   await expect(page.getByTestId("message-input")).toBeEnabled();
+}
+async function openFile(page: Page, phone: boolean) {
+  await startConversation(page, phone);
   await page.getByTestId("message-input").fill("Näytä tiedosto");
   await page.getByTestId("send").click();
   const link = page
@@ -152,11 +155,12 @@ test("@browser-editor @cross-workspace-link @file-view a link into another works
   await writeFile(outside, "alpha\nbeta\ngamma\n");
   const closed = join(home, "attachments/closed.txt");
   await writeFile(closed, "kept away\n", { mode: 0 });
+  await mkdir(join(home, "attachments/private"), { mode: 0 });
   // Synthetic Pi echoes the prompt in its reply through native history.
   await page
     .getByTestId("message-input")
     .fill(
-      `See \`~/src/ordinary-dir/notes/plan.md:2-3\`, \`~/attachments/report.txt:2\`, \`${outside}:3\` and \`~/attachments/closed.txt\`.`,
+      `See \`~/src/ordinary-dir/notes/plan.md:2-3\`, \`~/attachments/report.txt:2\`, \`${outside}:3\` and \`~/attachments/closed.txt\`. See \`~/attachments/\`, \`~/attachments/missing/\` and \`~/attachments/private/\`.`,
     );
   await page.getByTestId("send").click();
   const reply = page.locator('li[data-kind="assistant"]').last();
@@ -200,6 +204,30 @@ test("@browser-editor @cross-workspace-link @file-view a link into another works
   );
   await expect(viewer).not.toContainText("kept away");
   await page.getByTestId("file-viewer-close").click();
+
+  await linkTo("~/attachments/").click();
+  await expect(viewer).toHaveAttribute("data-path", "~/attachments/");
+  const folder = viewer.getByTestId("file-viewer-folder");
+  await expect(folder.getByRole("listitem")).toHaveText([
+    "closed.txt",
+    "private",
+    "report.txt",
+  ]);
+  await expect(folder.getByRole("button")).toHaveCount(0);
+  await page.getByTestId("file-viewer-close").click();
+
+  for (const [path, problem] of [
+    ["~/attachments/missing/", "missing"],
+    ["~/attachments/private/", "not_readable"],
+  ]) {
+    await linkTo(path).click();
+    await expect(viewer.getByTestId("file-viewer-problem")).toHaveAttribute(
+      "data-problem",
+      problem,
+    );
+    await expect(folder).toHaveCount(0);
+    await page.getByTestId("file-viewer-close").click();
+  }
 
   await reply
     .getByRole("link")
@@ -992,24 +1020,50 @@ for (const width of [1366, 390])
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 });
-    await openFile(page, width === 390);
-    await page.getByTestId("close-editor").click();
+    await startConversation(page, width === 390);
+    const snapshot = await (await page.request.get("/api/v1/snapshot")).json();
+    const { path: root } = snapshot.workspaces.find(
+      (w: { name: string }) => w.name === "git-project",
+    );
+    await writeFile(join(root, ".gitignore"), "/.scratch/\n");
+    await mkdir(join(root, ".scratch/reports"), { recursive: true });
+    await writeFile(
+      join(root, ".scratch/reports/summary.md"),
+      "Draft report\n",
+    );
     const conversationURL = page.url();
     const historyLength = await page.evaluate(() => history.length);
     const navigations: string[] = [];
     page.on("request", (request) => {
       if (request.isNavigationRequest()) navigations.push(request.url());
     });
-    await page.getByTestId("message-input").fill("kansiolinkki");
+    await page
+      .getByTestId("message-input")
+      .fill("kansiolinkki `.scratch/reports/` or `missing/reports/`.");
     await page.getByTestId("send").click();
-    const link = page
-      .locator(".ah-markdown a")
-      .filter({ hasText: /^Directory$/ });
-    await expect(link).toBeVisible({ timeout: 20000 });
-    await link.click();
-    const file = page
-      .getByTestId("editor-file-entry")
-      .and(page.locator('[data-path="cmd/main.go"]'));
+    const reply = page.locator('li[data-kind="assistant"]').last();
+    const folderLink = (path: string) =>
+      reply.locator(`a[href="#${encodeURIComponent(path)}"]`);
+    const ignored = folderLink(".scratch/reports/");
+    await expect(ignored).toBeVisible({ timeout: 20000 });
+    await ignored.click();
+    await expect(
+      editorEntry(page, ".scratch/reports/summary.md"),
+    ).toBeVisible();
+    // Dismissal must not lose the folder link's destination from Polku.
+    await page.keyboard.press("Escape");
+    await editorSegment(page, ".scratch/reports").click();
+    await expect(
+      editorEntry(page, ".scratch/reports/summary.md"),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    if (width === 390) await page.getByTestId("slot-conversation").click();
+    await folderLink("missing/reports/").click();
+    await expect(page.getByTestId("editor-directory-retry")).toBeVisible();
+    await page.keyboard.press("Escape");
+    if (width === 390) await page.getByTestId("slot-conversation").click();
+    await reply.getByRole("link", { name: "Directory" }).click();
+    const file = editorEntry(page, "cmd/main.go");
     await expect(file).toBeVisible();
     await file.click();
     await edit(page, "directory opening keeps my buffer");
@@ -1020,9 +1074,11 @@ for (const width of [1366, 390])
       await dialog.dismiss();
     });
     if (width === 390) await page.getByTestId("slot-conversation").click();
-    await page.locator('a[href="#cmd%2F"]').click();
+    await ignored.click();
     await expect(page.getByTestId("editor-file-picker")).toBeVisible();
-    await expect(file).toBeVisible();
+    await expect(
+      editorEntry(page, ".scratch/reports/summary.md"),
+    ).toBeVisible();
     await expect(page.getByTestId("editor-document")).toContainText(
       "directory opening keeps my buffer",
     );

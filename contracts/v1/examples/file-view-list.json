@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "path": "~/attachments",
+  "entries": ["notes.md", "pictures"],
+  "truncated": false
+}

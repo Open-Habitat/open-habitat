@@ -208,6 +208,41 @@ it("opening another file saves the current text after the new one was read", asy
   expect(model.dirty).toBe(false);
 });
 
+it("a folder link supersedes an unfinished file open without saving the open buffer", async () => {
+  const { ref } = await openOnRoute();
+  act(() => change("dirty text"));
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.mocked(readEditorFile).mockImplementationOnce(async () => {
+    await held;
+    return {
+      ...(await readEditorFile("ws_example123", "text.txt")),
+      path: "other.txt",
+    };
+  });
+  const handle = ref.current;
+  if (!handle) throw new Error("Document did not mount");
+  let opening!: Promise<boolean>;
+  await act(async () => {
+    opening = handle.open({ path: "other.txt" });
+  });
+  expect(readEditorFile).toHaveBeenLastCalledWith(
+    "ws_example123",
+    "other.txt",
+    expect.any(AbortSignal),
+  );
+  await act(async () => {
+    await handle.open({ path: "notes/" });
+    release();
+    expect(await opening).toBe(false);
+  });
+  expect(model.document?.path).toBe("text.txt");
+  expect(model.dirty).toBe(true);
+  expect(saveEditorFile).not.toHaveBeenCalled();
+});
+
 it("saves dirty text before showing a read-only image, then returns to text", async () => {
   const { ref, left } = await openOnRoute();
   act(() => change("dirty text"));

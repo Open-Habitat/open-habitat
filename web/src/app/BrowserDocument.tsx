@@ -177,6 +177,8 @@ export default function BrowserDocument({
   }, []);
   const abort = useRef(new AbortController());
   const generation = useRef(0);
+  // Browsing supersedes a pending file open, not a save of the open buffer.
+  const openIntent = useRef(0);
   const reading = useRef<AbortController | undefined>(undefined);
   const [asking, setAsking] = useState<string>();
   const answer = useRef<((discard: boolean) => void) | undefined>(undefined);
@@ -285,18 +287,26 @@ export default function BrowserDocument({
     setNotice(undefined);
   }, []);
   const open = useCallback(
-    async (target: FileRef) => {
+    async (target: FileRef, refresh = false) => {
+      const intent = refresh ? openIntent.current : ++openIntent.current;
       if (target.path.endsWith("/")) {
         // A directory link browses without replacing the open buffer.
+        reading.current?.abort();
         setReveal({ path: target.path.slice(0, -1) });
         return true;
       }
       // A save in flight finishes before a new read can supersede it.
       while (current.current.saving && !abort.current.signal.aborted)
         await inflight.current;
+      if (abort.current.signal.aborted || intent !== openIntent.current)
+        return false;
       // Do not save or replace the current buffer until the candidate was
       // read safely.
       const token = ++generation.current;
+      const superseded = () =>
+        abort.current.signal.aborted ||
+        token !== generation.current ||
+        intent !== openIntent.current;
       reading.current?.abort();
       const candidate = new AbortController();
       reading.current = candidate;
@@ -321,14 +331,11 @@ export default function BrowserDocument({
         const next = picture
           ? undefined
           : await readEditorFile(workspace, target.path, signal);
-        if (abort.current.signal.aborted || token !== generation.current)
-          return false;
+        if (superseded()) return false;
         // Opening another file saves the text, also what was typed during
         // the read, before the reply replaces it.
         if (unsaved()) {
-          if (!(await leave())) return false;
-          if (abort.current.signal.aborted || token !== generation.current)
-            return false;
+          if (!(await leave()) || superseded()) return false;
         }
         forget();
         adopt(next);
@@ -336,12 +343,12 @@ export default function BrowserDocument({
         setContent(next?.content ?? "");
         setRevision((n) => n + 1);
         setSelection(target);
-        setReveal(undefined);
+        if (!refresh) setReveal(undefined);
         setProblem(undefined);
         setSaveBlocked(false);
         return true;
       } catch (error) {
-        if (!abort.current.signal.aborted && token === generation.current)
+        if (!superseded())
           setProblem(
             error instanceof EditorReadError && error.code === "unsupported"
               ? txt.unsupported
@@ -457,7 +464,7 @@ export default function BrowserDocument({
         const state = current.current;
         if (state.loading) return;
         if (state.image) {
-          await open({ path: state.image.path });
+          await open({ path: state.image.path }, true);
           return;
         }
         if (!state.doc) return;
