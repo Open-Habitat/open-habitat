@@ -6,7 +6,7 @@ reporter: jari
 status: open
 priority: normal
 related: ['@ai-provider-registry']
-preparation: ready
+preparation: pending
 provenance: chat
 source_ref: chat:2026-12-12/onboarding-model-world
 lane: unlaned
@@ -35,5 +35,6 @@ Yksi lista, in production behind an experimental card), but not onboarding.
 
 ## Next action
 
-A prototype round (one area): the AI choice at setup, Chinese or Western
-models, as the administrator sets it and as a new person then meets it.
+Round 1 (four directions on who decides the model world) is in
+`result.md`. Waiting for Jari's choice of direction, and his answer on
+whether the world is only the onboarding default or a server-wide limit.
