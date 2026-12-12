@@ -116,8 +116,8 @@ export function Icon({
     ),
     editor: (
       <>
-        <rect x="3" y="4" width="18" height="16" rx="2" />
-        <path d="M8 4v16m5-11-2 3 2 3m3-6 2 3-2 3" />
+        <path d="M3.5 6h6M3.5 10h8M3.5 14h5M3.5 18h7" />
+        <path d="M17.5 3.5v17" strokeWidth="2.4" />
       </>
     ),
     thinking: (
