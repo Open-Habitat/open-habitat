@@ -12,3 +12,9 @@ preparation: pending
 # Prototype: the editor without horizontal scrolling
 
 Jari 12.12.2026: a household user finds that the workspace editor has to be scrolled sideways, which disturbs her. Prototype how to solve it (for example soft wrap on by default, a visible wrap toggle, wrap per file type, a wider editor). Rounds per the prototype workflow; next action is round 1.
+
+## Decisions
+
+### 2026-12-12T04:43:42Z · @jari
+
+(via conductor) Jari 12.12.2026: the person who reported it does not use VS Code; she uses Habitat's own CodeMirror 6 editor, which has no line wrapping at all (round 1 found the same on phones). Conductor's call: CodeMirror 6 wraps lines, every file, on desktop and phone; code-server settings unchanged. Built directly as editor-codemirror-wrap; the round's code-server directions are parked.
