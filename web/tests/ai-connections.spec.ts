@@ -1,0 +1,155 @@
+import { hostOrigin } from "../test-ports.mjs";
+import { expect, type Page, test } from "./worker-host";
+
+test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
+
+async function signIn(page: Page) {
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").first().click();
+  await expect(page.getByTestId("account-menu-trigger")).toBeVisible();
+  const { csrf } = await (await page.request.get("/auth/session")).json();
+  return { Origin: hostOrigin, "X-Agent-Host-CSRF": csrf };
+}
+
+const dialog = (page: Page) =>
+  page.getByRole("dialog").and(page.getByTestId("api-key-dialog"));
+const quick = (page: Page, service: string) =>
+  page.getByRole("button").and(page.getByTestId(`ai-quick-${service}`));
+
+for (const china of [false, true]) {
+  test(`${china ? "Mainland China" : "global / Western"} Settings groups, regional key and confirmed removal`, async ({
+    page,
+  }) => {
+    const headers = await signIn(page);
+    if (china) {
+      // A person who connected OpenAI before the server moved can still remove it.
+      const saved = await page.request.post("/api/v1/pi/credentials", {
+        headers,
+        data: { provider: "openai", key: `sk-${"a".repeat(24)}west` },
+      });
+      expect(saved.ok()).toBe(true);
+    }
+    const saved = await page.request.put("/api/v1/server/ai-settings", {
+      headers,
+      data: china
+        ? { region: "mainland_china", world: "cn" }
+        : { region: "global", world: "west" },
+    });
+    expect(saved.ok()).toBe(true);
+    await page.goto("/settings/ai");
+    const subscriptions = page.getByTestId("ai-offers-subscription");
+    const glm = quick(page, "glm-coding-plan");
+    await expect(subscriptions).toBeVisible();
+    await expect(page.getByTestId("ai-supergrok-note")).toBeVisible();
+    for (const service of ["supergrok", "qwen-token-plan", "kimi-code"])
+      await expect(quick(page, service)).toHaveCount(0);
+    if (china) {
+      const fold = page.getByTestId("ai-unavailable-subscription");
+      await expect(fold).toHaveJSProperty("open", false);
+      await expect(glm).toBeVisible();
+      await fold.getByTestId("ai-world-fold").click();
+      await expect(fold.getByRole("listitem")).toHaveCount(2);
+      await expect(subscriptions.getByTestId("pi-sign-in")).toHaveCount(0);
+      const openai = page.getByTestId("api-key-row-openai");
+      await expect(openai).toBeVisible();
+      await expect(openai.getByTestId("api-key-add")).toHaveCount(0);
+      await expect(openai.getByTestId("api-key-remove-open")).toBeEnabled();
+    } else {
+      await expect(subscriptions.getByTestId("pi-sign-in")).toBeVisible();
+      await expect(quick(page, "xai-grok")).toBeVisible();
+      const fold = page.getByTestId("ai-other-subscription");
+      await expect(fold).toHaveJSProperty("open", false);
+      await expect(glm).toBeHidden();
+      await fold.getByTestId("ai-world-fold").click();
+      await expect(fold.getByTestId("ai-quick-glm-coding-plan")).toBeVisible();
+    }
+    await glm.click();
+    const editor = dialog(page);
+    const region = editor.getByTestId("ai-key-region");
+    const key = editor.getByTestId("api-key-input");
+    const first = china ? "zai-coding-cn" : "zai";
+    const chosen = china ? "zai" : "zai-coding-cn";
+    await expect(region).toHaveValue(first);
+    await expect(editor.getByTestId("ai-key-provider-id")).toHaveText(first); // Pi ID is the contract.
+    const literal = "exampletest.dem0";
+    await key.fill(literal);
+    await region.selectOption(chosen);
+    await expect(key).toHaveValue("");
+    await expect(editor.getByTestId("ai-key-provider-id")).toHaveText(chosen);
+    await key.fill(literal);
+    await editor.getByTestId("api-key-save").click();
+    await expect(editor).toHaveCount(0);
+    const row = page.getByTestId(`api-key-row-${chosen}`);
+    await expect(row).toBeFocused();
+    await expect(
+      page
+        .locator('[aria-labelledby="ai-subscriptions-heading"]')
+        .getByTestId(`api-key-row-${chosen}`),
+    ).toBeVisible();
+    await expect(row.getByTestId("ai-subscription-key")).toBeVisible();
+    await expect(page.getByTestId(`api-key-row-${first}`)).toHaveCount(0);
+    const keys = async () =>
+      (await (await page.request.get("/api/v1/pi/credentials")).json()).keys;
+    expect((await keys())[chosen]).toEqual({ present: true, suffix: "dem0" });
+    expect((await keys())[first].present).toBe(false);
+    await row.getByTestId("api-key-remove-open").click();
+    await page.getByTestId("ai-key-removal").getByTestId("cancel").click();
+    await expect(row).toBeVisible();
+    await row.getByTestId("api-key-remove-open").click();
+    await page.getByTestId("api-key-remove-confirm").click();
+    await expect(row).toHaveCount(0);
+    expect((await keys())[chosen].present).toBe(false);
+  });
+}
+
+test("a direct link waits to focus the API key group until the registry is known", async ({
+  page,
+}) => {
+  await signIn(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/server/ai-settings", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/settings/ai#api-keys");
+  await expect(page.getByTestId("settings-section-tekoaly")).toBeVisible();
+  const keys = page.locator('[data-settings-row="api-keys"]');
+  await expect(keys).toHaveCount(0);
+  release();
+  await expect(keys).toBeFocused();
+  await expect(keys.getByTestId("ai-offers-key")).toBeVisible();
+});
+
+test("an existing Qwen plan stays removable without offering another plan", async ({
+  page,
+}) => {
+  const headers = await signIn(page);
+  const add = (provider: string) =>
+    page.request.post("/api/v1/pi/credentials", {
+      headers,
+      data: { provider, key: "sk-sp-synthetic-1234567" },
+    });
+  const personal = "qwen-token-plan-individual-cn";
+  const singapore = "qwen-token-plan";
+  const conflict = "qwen-token-plan-cn";
+  expect((await add(personal)).ok()).toBe(true);
+  const refused = await add(conflict);
+  expect(refused.status()).toBe(409);
+  expect((await refused.json()).error).toMatchObject({
+    code: "provider_conflict",
+  });
+  expect((await add(singapore)).ok()).toBe(true);
+  await page.goto("/settings/ai");
+  for (const id of [personal, singapore]) {
+    const row = page.getByTestId(`api-key-row-${id}`);
+    await expect(row.getByTestId("ai-plan-limit")).toBeVisible();
+    await expect(row.getByTestId("api-key-remove-open")).toBeEnabled();
+    await expect(row.getByTestId("api-key-add")).toHaveCount(0);
+  }
+  await expect(page.getByTestId(`api-key-row-${conflict}`)).toHaveCount(0);
+  await expect(quick(page, "qwen-token-plan")).toHaveCount(0);
+});

@@ -56,11 +56,9 @@ test("the three pages replace the old ones and each holds its own accounts", asy
     await expect(nav.getByTestId(`settings-${old}`)).toHaveCount(0);
   await nav.getByRole("link").and(page.getByTestId("settings-tekoaly")).click();
   await expect(page).toHaveURL(/\/settings\/ai$/);
-  await expect(page.getByTestId("openai-credential-state")).toBeVisible();
-  await expect(
-    page.getByRole("region").and(page.getByTestId("claude-sign-in")),
-  ).toBeVisible();
-  await expect(page.getByTestId("api-key-add-open")).toBeVisible();
+  await expect(page.getByTestId("pi-sign-in")).toBeVisible();
+  await expect(page.getByTestId("claude-sign-in-start")).toBeVisible();
+  await expect(page.getByTestId("ai-quick-openai")).toBeVisible();
   await expect(page.getByTestId("github-native-state")).toHaveCount(0);
   await nav
     .getByRole("link")
@@ -68,7 +66,7 @@ test("the three pages replace the old ones and each holds its own accounts", asy
     .click();
   await expect(page).toHaveURL(/\/settings\/code-hosts$/);
   await expect(page.getByTestId("github-native-state")).toBeVisible();
-  await expect(page.getByTestId("openai-credential-state")).toHaveCount(0);
+  await expect(page.getByTestId("pi-sign-in")).toHaveCount(0);
   await nav.getByRole("link").and(page.getByTestId("settings-tiedot")).click();
   await expect(page).toHaveURL(/\/settings\/agent-data$/);
   await expect(page.getByTestId("integrations-loading")).toHaveCount(0);
@@ -82,34 +80,26 @@ test("an API key is added through the provider dialog and the wrong provider's k
 }) => {
   await signIn(page);
   await page.goto("/settings/ai");
-  await page
+  const anthropic = page
     .getByRole("button")
-    .and(page.getByTestId("api-key-add-open"))
-    .click();
+    .and(page.getByTestId("ai-quick-anthropic"));
+  await anthropic.click();
   const dialog = page
     .getByRole("dialog")
     .and(page.getByTestId("api-key-dialog"));
-  await expect(dialog.getByTestId("api-key-input")).toHaveCount(0);
-  await dialog
-    .getByRole("button")
-    .and(page.getByTestId("api-key-provider-anthropic"))
-    .click();
   // An OpenAI key in Anthropic's slot would be billed to the wrong account.
   await dialog.getByTestId("api-key-input").fill(`sk-${"o".repeat(24)}abcd`);
   await expect(
     dialog.getByRole("button").and(page.getByTestId("api-key-save")),
   ).toBeDisabled();
-  await dialog
-    .getByRole("button")
-    .and(page.getByTestId("api-key-provider-openai"))
-    .click();
-  // Switching provider never carries a typed key over.
-  await expect(dialog.getByTestId("api-key-input")).toHaveValue("");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(
-    page.getByRole("button").and(page.getByTestId("api-key-add-open")),
-  ).toBeFocused();
+  await expect(anthropic).toBeFocused();
+  await page
+    .getByRole("button")
+    .and(page.getByTestId("ai-quick-openai"))
+    .click();
+  await expect(dialog.getByTestId("api-key-input")).toHaveValue("");
 });
 
 test("links from the model selector and the new-workspace page land on their row", async ({
@@ -168,15 +158,11 @@ async function ownKey(page: Page, evidence?: string) {
   await page.goto("/settings/ai");
   await page
     .getByRole("button")
-    .and(page.getByTestId("api-key-add-open"))
+    .and(page.getByTestId("ai-quick-openai"))
     .click();
   const dialog = page
     .getByRole("dialog")
     .and(page.getByTestId("api-key-dialog"));
-  await dialog
-    .getByRole("button")
-    .and(page.getByTestId("api-key-provider-openai"))
-    .click();
   await dialog.getByTestId("api-key-input").fill(`sk-${"s".repeat(24)}abcd`);
   if (evidence) await page.screenshot({ path: evidence });
   await dialog

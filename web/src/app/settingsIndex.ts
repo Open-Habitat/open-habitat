@@ -248,7 +248,7 @@ export const settingsSections = [
         group: "Tilaukset",
         label: "Google AI Ultra -tilaus",
         kw: ["gemini", "google", "ai ultra", "tilaus", "subscription"],
-        desc: "Kirjaudu Google AI Ultra -tilauksella, niin Gemini-mallit tulevat mallivalitsimeen.",
+        desc: "Jos Google AI Ultra on jo kytketty, näet sen tilan ja voit kirjautua uudelleen.",
       },
       {
         id: "api-keys",

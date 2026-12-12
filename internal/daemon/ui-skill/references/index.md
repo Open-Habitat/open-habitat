@@ -76,6 +76,7 @@ A label alone does not establish that a control is available to this person.
 - [text/agentResources.tsx](text--agentResources.tsx.md)
 - [text/agentTitle.ts](text--agentTitle.ts.md)
 - [text/agentTurn.ts](text--agentTurn.ts.md)
+- [text/aiConnections.ts](text--aiConnections.ts.md)
 - [text/aiOfferList.ts](text--aiOfferList.ts.md)
 - [text/aiSignIn.ts](text--aiSignIn.ts.md)
 - [text/app.ts](text--app.ts.md)

@@ -682,19 +682,19 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
   await expect(page.getByTestId("model-catalog-unavailable")).toBeVisible();
 });
 
-/** Tekoäly's "Lisää API-avain" dialog: provider first, then the key. */
+/** Tekoäly's quick choice opens the key dialog for that provider. */
 async function addKey(page: Page, provider: string, key: string) {
   await page
     .getByRole("button")
-    .and(page.getByTestId("api-key-add-open"))
+    .and(
+      page.getByTestId(
+        `ai-quick-${provider === "google" ? "gemini" : provider}`,
+      ),
+    )
     .click();
   const dialog = page
     .getByRole("dialog")
     .and(page.getByTestId("api-key-dialog"));
-  await dialog
-    .getByRole("button")
-    .and(page.getByTestId(`api-key-provider-${provider}`))
-    .click();
   await dialog.getByTestId("api-key-input").fill(key);
   await dialog
     .getByRole("button")
@@ -777,7 +777,7 @@ test.describe("credential settings", () => {
       .and(page.getByTestId("api-key-remove-confirm"))
       .click();
     await expect(openai).toHaveCount(0);
-    await expect(page.getByTestId("api-key-missing")).toBeVisible();
+    await expect(page.getByTestId("ai-quick-openai")).toBeVisible();
   });
 
   test("@account-settings saving a Google key enables Gemini models", async ({
@@ -802,21 +802,26 @@ test.describe("credential settings", () => {
     ).toBeVisible();
   });
 
-  test("@account-settings Google AI Ultra plan sign-in through Pi brings the Gemini models", async ({
+  test("@account-settings an existing Google AI Ultra sign-in can finish and brings the Gemini models", async ({
     page,
   }) => {
     await login(page);
     await settings(page);
+    await expect(page.getByTestId("ai-quick-gemini")).toBeVisible();
+    await expect(page.getByTestId("google-sign-in")).toHaveCount(0);
+    await page.goto("/settings/ai#google-ai");
+    await expect(page.getByTestId("ai-google-not-offered")).toBeFocused();
+    await expect(page.getByTestId("google-sign-in-start")).toHaveCount(0);
+    // Start through the existing native endpoint, as a session already
+    // signing in before the new Settings layout would have done.
+    const { csrf } = await (await page.request.get("/auth/session")).json();
+    const started = await page.request.post("/api/v1/pi/google-login", {
+      headers: { Origin: hostOrigin, "X-Agent-Host-CSRF": csrf },
+    });
+    expect(started.ok()).toBeTruthy();
+    await page.reload();
     const row = page.getByTestId("google-sign-in");
     await expect(row).toBeVisible();
-    await expect(page.getByTestId("google-login-state")).toHaveAttribute(
-      "data-state",
-      "missing",
-    );
-    await page
-      .getByRole("button")
-      .and(page.getByTestId("google-sign-in-start"))
-      .click();
     const link = page
       .getByRole("link")
       .and(page.getByTestId("google-sign-in-link"));
@@ -862,6 +867,13 @@ test.describe("credential settings", () => {
       "gemini-3.5-flash-lite",
     ])
       await expect(page.getByTestId(`model-${id}`)).toBeVisible();
+
+    // A native sign-in which can no longer refresh stays repairable.
+    await page.route("**/api/v1/pi/google-login", (route) =>
+      route.fulfill({ json: { schema_version: 1, state: "unknown" } }),
+    );
+    await page.reload();
+    await expect(row.getByTestId("google-sign-in-start")).toBeEnabled();
   });
 
   test("@account-settings Anthropic and DeepSeek keys are separate native credentials with their own models", async ({
@@ -875,10 +887,9 @@ test.describe("credential settings", () => {
     // Each provider's row reports only its own key. A Claude-only Pi is usable
     // as a whole, yet its OpenAI sign-in row still says OpenAI is missing.
     await expect(page.getByTestId("api-key-row-openai")).toHaveCount(0);
-    await expect(page.getByTestId("openai-credential-state")).toHaveAttribute(
-      "data-state",
-      "missing",
-    );
+    await expect(
+      page.getByTestId("ai-offers-subscription").getByTestId("pi-sign-in"),
+    ).toBeVisible();
     // Pi's own write made Anthropic the default; the chooser offers its models.
     await page
       .getByRole("link")
@@ -1057,13 +1068,13 @@ test("@account-settings Claude native code sign-in and provider-qualified picker
     await route.fulfill({ response: original, json });
   });
   await settings(page);
-  await expect(
-    page.getByRole("region").and(page.getByTestId("claude-sign-in")),
-  ).toBeVisible();
-  await page
+  await expect(page.getByTestId("claude-sign-in")).toHaveCount(0);
+  const quick = page
+    .getByTestId("ai-offers-subscription")
     .getByRole("button")
-    .and(page.getByTestId("claude-sign-in-start"))
-    .click();
+    .and(page.getByTestId("claude-sign-in-start"));
+  await quick.press("Enter");
+  await expect(page.getByTestId("claude-sign-in")).toBeFocused();
   await expect(
     page.getByRole("link").and(page.getByTestId("claude-sign-in-link")),
   ).toHaveAttribute("href", /^https:\/\/claude\.com\//);

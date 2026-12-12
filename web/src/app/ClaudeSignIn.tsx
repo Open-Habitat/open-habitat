@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import schema from "../../../contracts/v1/claude-login.schema.json";
 import { ControlButton, ExternalLink } from "../components/ControlElements";
 import { LetterMark } from "../components/Integrations";
@@ -40,6 +40,8 @@ export function ClaudeSignIn({
   onboarding = false,
   window: inWindow,
   refused = false,
+  settingsLayout,
+  settingsDetails,
 }: {
   csrf?: string;
   /** Stacked inside the onboarding AI step's Claude row, which owns the
@@ -53,6 +55,12 @@ export function ClaudeSignIn({
   /** Claude refused the stored sign-in (the snapshot's ai_refused), which
    * `claude auth status` cannot tell: it reads the store, it does not try it. */
   refused?: boolean;
+  /** Keep the attempt mounted as the Settings quick choice becomes a row. */
+  settingsLayout?: (
+    connectedOrActive: boolean,
+    content: ReactNode,
+  ) => ReactNode;
+  settingsDetails?: ReactNode;
 }) {
   const [login, setLogin] = useState<Login>();
   const windowed = !!inWindow;
@@ -68,6 +76,8 @@ export function ClaudeSignIn({
   signedIn.current = onSignedIn;
   const ownAttempt = useRef<string | undefined>(undefined);
   const cancelled = useRef(false);
+  const settingsRow = useRef<HTMLElement>(null);
+  const fromQuickChoice = useRef(false);
   useEffect(() => {
     alive.current = true;
     const controller = new AbortController();
@@ -192,6 +202,11 @@ export function ClaudeSignIn({
     }
   }, [login?.state, login?.attempt_id]);
   const active = login?.state === "pending" || login?.state === "code";
+  useEffect(() => {
+    if ((!active && !failed) || !fromQuickChoice.current) return;
+    fromQuickChoice.current = false;
+    if (document.activeElement === document.body) settingsRow.current?.focus();
+  }, [active, failed]);
   const codeValid = /^[A-Za-z0-9_~.\-#]{8,2048}$/.test(code.trim());
   // The window starts the attempt once its first read is in, unless this
   // session's attempt is already under way.
@@ -425,8 +440,29 @@ export function ClaudeSignIn({
         {active ? null : <p className="ah-sign-in-hint">{txt.ownPage}</p>}
       </section>
     );
-  return (
+  if (settingsLayout && !login && !failed) return settingsLayout(false, null);
+  if (settingsLayout && login?.state === "missing" && !failed) {
+    return settingsLayout(
+      false,
+      <ControlButton
+        data-settings-row="claude"
+        data-testid="claude-sign-in-start"
+        className="s-ai-quick"
+        size="row"
+        isDisabled={busy || !csrf}
+        onPress={() => {
+          fromQuickChoice.current = true;
+          void action("POST");
+        }}
+      >
+        <LetterMark mark="Cl" tone={2} small />
+        {txt.subscription}
+      </ControlButton>,
+    );
+  }
+  const row = (
     <section
+      ref={settingsRow}
       data-testid="claude-sign-in"
       aria-label={txt.subscription}
       className="s-row s-marked"
@@ -453,6 +489,7 @@ export function ClaudeSignIn({
                   ? txt.pending
                   : txt.signedOut}
         </span>
+        {settingsDetails}
       </div>
       <div className="s-val">
         {login?.state === "completed" && refused ? (
@@ -554,4 +591,7 @@ export function ClaudeSignIn({
       ) : null}
     </section>
   );
+  return settingsLayout
+    ? settingsLayout(login?.state === "completed" || active, row)
+    : row;
 }

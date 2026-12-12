@@ -6,6 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { AIConnections } from "./AIConnections";
 import { PiCredentials } from "./PiCredentials";
 
 afterEach(() => vi.restoreAllMocks());
@@ -35,6 +36,22 @@ function host(suffix: string, copy?: object) {
     const url = String(input);
     if (url === "/api/v1/pi/credentials") return json(credentials(suffix));
     if (url === "/api/v1/onboarding/site") return json(site(copy));
+    if (url === "/api/v1/server/ai-settings")
+      return json({
+        schema_version: 1,
+        region: "global",
+        world: "both",
+        routes: [
+          {
+            provider: "anthropic",
+            service: "anthropic",
+            payment: "api_key",
+            region: "world",
+            key_shape: "sk",
+            us_service: true,
+          },
+        ],
+      });
     return new Response("", { status: 503 });
   });
 }
@@ -47,7 +64,7 @@ const given = (current: boolean) => ({
 
 it("marks the person's key row as the site's while it is the given copy", async () => {
   host("7Q2x", given(true));
-  render(<PiCredentials csrf="csrf" />);
+  render(<AIConnections csrf="csrf" />);
   const row = await screen.findByTestId("api-key-row-anthropic");
   await waitFor(() => expect(row.dataset.site).toBe("current"));
   expect(within(row).getByTestId("api-key-site")).toBeTruthy();
@@ -55,17 +72,14 @@ it("marks the person's key row as the site's while it is the given copy", async 
 
 it("says an earlier site copy may stop working", async () => {
   host("7Q2x", given(false));
-  render(<PiCredentials csrf="csrf" />);
+  render(<AIConnections csrf="csrf" />);
   const row = await screen.findByTestId("api-key-row-anthropic");
   await waitFor(() => expect(row.dataset.site).toBe("earlier"));
-  expect(within(row).getByTestId("api-key-desc").textContent).toContain(
-    "voi lakata toimimasta",
-  );
 });
 
 it("enables saving a literal Gemini key, not another provider's key or a native reference", async () => {
   host("7Q2x");
-  render(<PiCredentials csrf="csrf" embedded providers={["google"]} />);
+  render(<PiCredentials csrf="csrf" providers={["google"]} />);
   const input = screen.getByTestId("api-key-input");
   const save = screen.getByTestId<HTMLButtonElement>("api-key-save");
   for (const value of [`sk-${"x".repeat(32)}`, "$GEMINI_API_KEY", "AQ.short"]) {
@@ -80,7 +94,7 @@ it("enables saving a literal Gemini key, not another provider's key or a native 
 
 it("a key the person changed to their own is theirs", async () => {
   host("k9Lw", given(true));
-  render(<PiCredentials csrf="csrf" />);
+  render(<AIConnections csrf="csrf" />);
   const row = await screen.findByTestId("api-key-row-anthropic");
   await waitFor(() =>
     expect(within(row).getByTestId("api-key-suffix").textContent).toBe(

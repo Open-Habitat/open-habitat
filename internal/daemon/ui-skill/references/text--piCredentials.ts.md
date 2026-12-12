@@ -21,39 +21,27 @@ const fi = {
     `${replacing ? "Uusi " : ""}${name} API-avain`,
   save: "Tallenna",
   notThisKey: (name: string, hint: string) =>
-    `Tämä ei näytä ${name}-avaimelta (${hint}).`,
+    hint
+      ? `Tämä ei näytä ${name}-avaimelta (${hint}).`
+      : `Tämä ei näytä ${name}-avaimelta.`,
   ownOnly: (name: string) =>
     `Avain tallentuu vain omalle käyttäjällesi eikä sitä näytetä uudelleen. ${name} laskuttaa käytöstä.`,
   checkCredentials: "Tarkista tunnukset",
   notLiteral: "ei kirjaimellinen avain",
   apiKeys: "API-avaimet",
   fromAdmin: "Ylläpitäjän antama",
-  own: "Oma",
   refusedAll: (name: string) =>
     `${name} torjui tämän avaimen mallit viimeksi kokeiltaessa. Avain on ehkä peruttu, väärin kirjoitettu tai sen kiintiö on täynnä. `,
   givenCurrent: (day: string) =>
     `Ylläpitäjä antoi avaimen ${day} Käyttö laskutetaan palvelimen tililtä.`,
   givenEarlier: (day: string) =>
     `Ylläpitäjä antoi avaimen ${day} Palvelin on sittemmin vaihtanut avaimensa, joten tämä kopio voi lakata toimimasta.`,
-  ownKey: (name: string) => `Oma avain. ${name} laskuttaa käytöstä.`,
   notAnswering: "Ei vastaa",
   changeToOwn: "Vaihda omaan…",
   change: "Vaihda…",
   remove: "Poista…",
   opens: "Avaa:",
-  checking: "Tarkistetaan avaimia…",
-  missing: (names: string) => `Ei avainta: ${names}.`,
-  allHave: "Jokaisella palvelulla on avain.",
-  none: "Ei API-avaimia. Avaimella voi käyttää palveluntarjoajan malleja ilman tilausta; palveluntarjoaja laskuttaa käytöstä.",
-  add: "Lisää API-avain",
   replaceTitle: (name: string) => `Vaihda ${name} API-avain`,
-  dialogIntro:
-    "Avaimella voi käyttää palveluntarjoajan malleja ilman tilausta. Kullekin palvelulle tallentuu yksi avain.",
-  provider: "Palveluntarjoaja",
-  replacesAdmin: (key: string) => `Korvaa ylläpitäjän antaman avaimen ${key}`,
-  replaces: (key: string) => `Korvaa avaimen ${key}`,
-  models: (n: number) => `${n} mallia`,
-  noKey: "Ei avainta",
   ownReplacesAdmin:
     "Oma avaimesi korvaa ylläpitäjän antaman kopion. Käyttö laskutetaan sen jälkeen sinulta. Avain lähetetään kerran eikä sitä näytetä uudelleen.",
   newReplaces: (key: string) =>
@@ -81,39 +69,27 @@ export const piCredentialsText = catalog(fi, {
   apiKey: (name, replacing) => `${replacing ? "New " : ""}${name} API key`,
   save: "Save",
   notThisKey: (name, hint) =>
-    `This does not look like a ${name} key (${hint}).`,
+    hint
+      ? `This does not look like a ${name} key (${hint}).`
+      : `This does not look like a ${name} key.`,
   ownOnly: (name) =>
     `The key is saved only for your own user and is not shown again. ${name} bills for use.`,
   checkCredentials: "Check credentials",
   notLiteral: "not a literal key",
   apiKeys: "API keys",
   fromAdmin: "Given by the administrator",
-  own: "Own",
   refusedAll: (name) =>
     `${name} refused this key's models when they were last tried. The key may have been revoked, mistyped or its quota is full. `,
   givenCurrent: (day) =>
     `The administrator gave the key on ${day}. Use is billed to the server's account.`,
   givenEarlier: (day) =>
     `The administrator gave the key on ${day}. The server has since changed its key, so this copy may stop working.`,
-  ownKey: (name) => `Your own key. ${name} bills for use.`,
   notAnswering: "Not answering",
   changeToOwn: "Change to your own…",
   change: "Change…",
   remove: "Remove…",
   opens: "Opens:",
-  checking: "Checking keys…",
-  missing: (names) => `No key: ${names}.`,
-  allHave: "Every service has a key.",
-  none: "No API keys. With a key you can use a provider's models without a subscription; the provider bills for use.",
-  add: "Add API key",
   replaceTitle: (name) => `Change ${name} API key`,
-  dialogIntro:
-    "With a key you can use a provider's models without a subscription. One key is saved per service.",
-  provider: "Provider",
-  replacesAdmin: (key) => `Replaces the key the administrator gave ${key}`,
-  replaces: (key) => `Replaces the key ${key}`,
-  models: (n) => `${n} ${plural("en", n, { one: "model", other: "models" })}`,
-  noKey: "No key",
   ownReplacesAdmin:
     "Your own key replaces the copy the administrator gave. Use is billed to you after that. The key is sent once and not shown again.",
   newReplaces: (key) =>

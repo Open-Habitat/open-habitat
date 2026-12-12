@@ -202,6 +202,28 @@ describe("account presentation", () => {
         });
       if (url === "/api/v1/pi/claude-login")
         return json({ schema_version: 1, state: "completed" });
+      if (url === "/api/v1/server/ai-settings")
+        return json({
+          schema_version: 1,
+          region: "global",
+          world: "both",
+          routes: [
+            {
+              provider: "openai-codex",
+              service: "chatgpt",
+              payment: "subscription",
+              region: "world",
+              us_service: true,
+            },
+            {
+              provider: "claude-bridge",
+              service: "claude",
+              payment: "subscription",
+              region: "world",
+              us_service: true,
+            },
+          ],
+        });
       if (url === "/api/v1/pi/credentials" && credentials)
         return json(credentials);
       return new Response("", { status: 503 });
@@ -216,20 +238,27 @@ describe("account presentation", () => {
       />
     );
     const { unmount } = render(show());
-    const state = () => screen.getByTestId("openai-credential-state");
-    await waitFor(() => expect(state().dataset.state).toBe("missing"));
-    fireEvent.click(screen.getByTestId("pi-sign-in"));
+    const quick = await screen.findByTestId("pi-sign-in");
+    expect(
+      quick.closest('[data-testid="ai-offers-subscription"]'),
+    ).toBeTruthy();
+    fireEvent.click(quick);
     expect(signIn).toHaveBeenCalledOnce();
     unmount();
-    for (const [next, expected] of [
-      [native(true, false), "api_key"],
-      [native(false, true), "signed_in"],
-      [undefined, "unknown"],
+    for (const [next, signedIn] of [
+      [native(true, false), false],
+      [native(false, true), true],
+      [undefined, false],
     ] as const) {
       credentials = next;
       const view = render(show());
-      await waitFor(() => expect(state().dataset.state).toBe(expected));
-      expect(screen.getByTestId("pi-sign-in")).toBeTruthy();
+      if (signedIn) await screen.findByTestId("openai-credential-state");
+      else if (!next) await screen.findByTestId("ai-connections-retry");
+      else await screen.findByTestId("ai-offers-key");
+      const trigger = await screen.findByTestId("pi-sign-in");
+      expect(!!trigger.closest('[data-testid="ai-offers-subscription"]')).toBe(
+        !signedIn,
+      );
       view.unmount();
     }
     vi.restoreAllMocks();

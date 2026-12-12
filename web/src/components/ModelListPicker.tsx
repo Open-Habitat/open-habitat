@@ -177,7 +177,7 @@ function EmptyList({ routes }: { routes: readonly ModelRoute[] }) {
           <h2 className="ml-gh">{txt.groups[g]}</h2>
           <div className="ml-quicks">
             {routes
-              .filter((r) => r.group === g)
+              .filter((r) => r.group === g && !r.existingOnly)
               .map((r) => (
                 <a
                   key={r.provider}

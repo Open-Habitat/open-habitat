@@ -449,7 +449,6 @@ export function PiOnboarding({
                       )}
                       <PiCredentials
                         key={route.provider}
-                        embedded
                         route={route}
                         csrf={bound.current}
                         onSaved={() => {
@@ -463,7 +462,6 @@ export function PiOnboarding({
                 if (provider)
                   return (
                     <PiCredentials
-                      embedded
                       providers={[provider]}
                       csrf={bound.current}
                       onSaved={() => {

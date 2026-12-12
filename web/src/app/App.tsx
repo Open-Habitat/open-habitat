@@ -735,13 +735,29 @@ export function App() {
     if (!piSignInFocus.current || piSignInOpen) return;
     const row = piSignInFocus.current;
     piSignInFocus.current = undefined;
-    document
-      .querySelector<HTMLElement>(
-        row === "claude"
-          ? "[data-testid='claude-sign-in']"
-          : "[data-testid='pi-sign-in']",
-      )
-      ?.focus();
+    const target = row === "claude" ? "claude-sign-in" : "pi-sign-in";
+    const focus = () => {
+      const control = document.querySelector<HTMLElement>(
+        `[data-settings-page="tekoaly"] [data-testid="${target}"]`,
+      );
+      if (!control?.getClientRects().length) return false;
+      const active = document.activeElement;
+      if (active === document.body || active?.matches("h1, h2"))
+        control.focus();
+      return true;
+    };
+    if (focus()) return;
+    // The Settings registry and native credential reads can finish after
+    // the layer returns. Focus the resulting row, not a stale placeholder.
+    const observer = new MutationObserver(() => {
+      if (focus()) observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const timer = window.setTimeout(() => observer.disconnect(), 3000);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
   }, [piSignInOpen]);
   const sessionChanged = useCallback(() => {
     clearPerson(priorIdentity.current);

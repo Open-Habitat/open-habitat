@@ -106,7 +106,7 @@ export const settingsIndexEnglish: SettingsIndexNames = {
       "google-ai": {
         label: "Google AI Ultra plan",
         group: "Subscriptions",
-        desc: "Sign in with a Google AI Ultra plan to bring the Gemini models into the model picker.",
+        desc: "If Google AI Ultra is already connected, check its status or sign in again.",
       },
       "api-keys": {
         label: "API keys",

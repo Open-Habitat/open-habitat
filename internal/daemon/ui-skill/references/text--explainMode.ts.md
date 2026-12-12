@@ -2029,6 +2029,67 @@ const fi = {
       name: "Avaa palvelun sivu",
       lead: "Avaa palveluntarjoajan sivun valitsemallasi alueella uuteen välilehteen.",
     },
+    M39: {
+      name: "Kytke palvelu avaimella",
+      lead: "Avaa suoraan tämän palvelun avainikkunan. Valitse ensin alue, jos palvelulla on useita alueita.",
+    },
+    M40: {
+      name: "Muut palvelut",
+      lead: "Avaa lista ja katso, miksi palvelut eivät näy pikavalinnoissa.",
+      know: "Palvelimen oletus ei estä oman tilin käyttöä. Manner-Kiinassa osa palveluista ei kuitenkaan toimi tältä palvelimelta.",
+    },
+    M41: {
+      name: "Tilisi alue",
+      lead: "Valitse alue, jolta hankit avaimen. Jos vaihdat aluetta, kirjoittamasi avain tyhjenee.",
+    },
+    M42: {
+      name: "Tallenna avain",
+      lead: "Kytkee avaimen valitulle palvelulle ja alueelle. Jos samalla reitillä oli jo avain, uusi korvaa sen.",
+    },
+    M43: {
+      name: "Poista",
+      lead: "Avaa vahvistuksen tämän avaimen poistamista varten. Avain on vielä käytössä.",
+    },
+    M44: {
+      name: "Poista avain",
+      lead: "Poistaa avaimen Habitatin käytöstä. Palveluntarjoajan tilillä avain säilyy.",
+    },
+    M45: {
+      name: "Palvelun sivu",
+      lead: "Avaa palveluntarjoajan sivun valitulla alueella uuteen välilehteen.",
+    },
+    M46: {
+      name: "Tilaus avaimella",
+      lead: "Palvelu laskuttaa tilauksesta. Kytke se tilaukselle annetulla avaimella tavallisen API-avaimen sijaan.",
+    },
+    M47: {
+      name: "Avain",
+      lead: "Liitä valitsemasi palvelun ja alueen avain. Avainta ei näytetä kokonaan tallennuksen jälkeen.",
+    },
+    M48: {
+      name: "Tarkista uudelleen",
+      lead: "Tarkistaa palvelut ja kytkennät uudelleen. Mitään ei tallenneta.",
+    },
+    M49: {
+      name: "Kirjaudu tilauksella",
+      lead: "Aloittaa tämän palvelun kirjautumisen. Palvelu laskuttaa tilauksesta.",
+    },
+    M50: {
+      name: "SuperGrok",
+      lead: "SuperGrok-tilausta ei tarjota. Voit kytkeä Grokin API-avaimella, jos palvelu toimii tältä palvelimelta.",
+    },
+    M51: {
+      name: "Vahvista kirjautuminen",
+      lead: "Lähettää kirjautumistiedon. Jos palvelu hyväksyy sen, tilaus näkyy kytkettynä.",
+    },
+    M52: {
+      name: "Peruuta",
+      lead: "Sulkee ikkunan muuttamatta kytkentää.",
+    },
+    M53: {
+      name: "Qwen Token Plan",
+      lead: "Kullakin alueella voi olla yksi paketti. Voit poistaa olemassa olevan avaimen, mutta et vielä lisätä pakettia näissä asetuksissa.",
+    },
     M18: {
       name: "Palvelinintegraatiot",
       lead: "Mitkä palvelut ovat käyttäjien käytettävissä tällä palvelimella.",
@@ -4560,6 +4621,67 @@ export const explainModeText = catalog(
       M38: {
         name: "Open the provider's site",
         lead: "Opens the provider's site for the selected region in a new tab.",
+      },
+      M39: {
+        name: "Connect with a key",
+        lead: "Opens the key dialog for this provider. Choose the region first if the provider has more than one.",
+      },
+      M40: {
+        name: "Other providers",
+        lead: "Open the list to see why these providers are not in the quick choices.",
+        know: "The server's default does not stop you from using your own account. Some providers do not work from a server in Mainland China, though.",
+      },
+      M41: {
+        name: "Your account region",
+        lead: "Choose the region you got your key from. Changing the region clears the key you typed.",
+      },
+      M42: {
+        name: "Save key",
+        lead: "Connects the key for this provider and region. If there is already a key for that route, the new one replaces it.",
+      },
+      M43: {
+        name: "Remove",
+        lead: "Opens a confirmation before removing this key. The key is still in use.",
+      },
+      M44: {
+        name: "Remove key",
+        lead: "Removes the key from Habitat. The key stays in your account with the provider.",
+      },
+      M45: {
+        name: "Provider website",
+        lead: "Opens the provider's website for the selected region in a new tab.",
+      },
+      M46: {
+        name: "Subscription with a key",
+        lead: "The provider bills you for a subscription. Connect it with the key issued for the plan, not an ordinary API key.",
+      },
+      M47: {
+        name: "Key",
+        lead: "Paste the key for the selected provider and region. After saving, the full key is not shown.",
+      },
+      M48: {
+        name: "Check again",
+        lead: "Checks the providers and connections again. Nothing is saved.",
+      },
+      M49: {
+        name: "Sign in with a subscription",
+        lead: "Starts sign-in for this provider. The provider bills you for the subscription.",
+      },
+      M50: {
+        name: "SuperGrok",
+        lead: "SuperGrok subscriptions are not offered. You can connect Grok with an API key if it works from this server.",
+      },
+      M51: {
+        name: "Confirm sign-in",
+        lead: "Submits your sign-in details. If the provider accepts them, the subscription shows as connected.",
+      },
+      M52: {
+        name: "Cancel",
+        lead: "Closes the dialog without changing your connection.",
+      },
+      M53: {
+        name: "Qwen Token Plan",
+        lead: "Each region can have one plan. You can remove an existing key, but you cannot add a plan from these settings yet.",
       },
       M18: {
         name: "Server integrations",

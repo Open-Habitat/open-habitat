@@ -213,7 +213,7 @@ test("unsigned Claude is unavailable despite catalog entries; connections link",
     page.getByRole("button").and(page.getByTestId("segment-claude-bridge")),
   ).toBeDisabled();
   await expect(page.getByTestId("claude-provider-unavailable")).toBeVisible();
-  // The link lands on the Claude row itself, which takes focus.
+  // Without a saved sign-in, the link lands on the quick choice.
   await page
     .getByTestId("claude-provider-unavailable")
     .getByRole("link")
@@ -221,7 +221,7 @@ test("unsigned Claude is unavailable despite catalog entries; connections link",
     .click();
   await expect(page).toHaveURL(/\/settings\/ai#claude$/);
   await expect(
-    page.getByRole("region").and(page.getByTestId("claude-sign-in")),
+    page.getByRole("button").and(page.getByTestId("claude-sign-in-start")),
   ).toBeFocused();
 });
 

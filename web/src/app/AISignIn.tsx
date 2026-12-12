@@ -353,7 +353,6 @@ function SignInWindow({
                 <div className="ah-sign-in-window-key">
                   <PiCredentials
                     csrf={csrf}
-                    embedded
                     providers={[provider]}
                     onSaved={finish}
                   />

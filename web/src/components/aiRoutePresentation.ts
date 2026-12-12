@@ -8,6 +8,8 @@ const services: Record<string, [string, string, string]> = {
   claude: ["Claude", "Cl", "Anthropic"],
   "glm-coding-plan": ["GLM Coding Plan", "GL", "Z.ai"],
   "minimax-m-plan": ["MiniMax M Plan", "MM", "MiniMax"],
+  "kimi-code": ["Kimi Code", "Ki", "Moonshot AI"],
+  "qwen-token-plan": ["Qwen Token Plan", "Qw", "Alibaba Cloud"],
   openai: ["OpenAI", "OA", "OpenAI"],
   anthropic: ["Anthropic", "An", "Anthropic"],
   deepseek: ["DeepSeek", "DS", "DeepSeek"],
@@ -23,6 +25,18 @@ export const routeLabel = (r: RegisteredModelRoute) =>
   t.summary(routePresentation(r)[0], accountRegion(r));
 
 export const routeProviderLink: Readonly<Record<string, string>> = {
+  "openai-codex": "https://chatgpt.com/",
+  "claude-bridge": "https://claude.ai/",
+  "google-ai-ultra": "https://one.google.com/",
+  "kimi-coding": "https://www.kimi.com/code/docs/en/",
+  "qwen-token-plan-individual":
+    "https://alibabacloud.com/help/en/model-studio/token-plan-overview",
+  "qwen-token-plan":
+    "https://alibabacloud.com/help/en/model-studio/token-plan-overview",
+  "qwen-token-plan-individual-cn":
+    "https://alibabacloud.com/help/en/model-studio/token-plan-overview",
+  "qwen-token-plan-cn":
+    "https://alibabacloud.com/help/en/model-studio/token-plan-overview",
   zai: "https://z.ai/subscribe",
   "zai-coding-cn": "https://bigmodel.cn/glm-coding",
   minimax: "https://platform.minimax.io",

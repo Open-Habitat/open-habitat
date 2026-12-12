@@ -130,7 +130,7 @@ describe("one-list model picker", () => {
     },
   );
 
-  it("offers every product route as a way to connect when nothing is connected", () => {
+  it("offers new connections but not existing-only routes when nothing is connected", () => {
     picker({
       models: models.filter((m) => m.provider === "claude-bridge"),
     });
@@ -142,7 +142,6 @@ describe("one-list model picker", () => {
     expect(links).toEqual([
       "model-connect-openai-codex",
       "model-connect-claude-bridge",
-      "model-connect-google-ai-ultra",
       "model-connect-openai",
       "model-connect-anthropic",
       "model-connect-deepseek",

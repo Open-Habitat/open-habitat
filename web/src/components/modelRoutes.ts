@@ -32,6 +32,7 @@ export type ModelRoute = {
   mark: string;
   tone: 0 | 1 | 2 | 3;
   settingsRow: SettingsRow;
+  existingOnly?: boolean;
 };
 
 export const modelRoutes: readonly ModelRoute[] = [
@@ -55,6 +56,7 @@ export const modelRoutes: readonly ModelRoute[] = [
     mark: "Gu",
     tone: 3,
     settingsRow: "google-ai",
+    existingOnly: true,
   },
   {
     provider: "openai",
@@ -95,7 +97,14 @@ export function presentedRoutes(routes?: readonly RegisteredModelRoute[]) {
     const presentation = modelRoutes.find((p) => p.provider === r.provider);
     if (!presentation) return [];
     const group: RouteGroup = r.payment === "api_key" ? "key" : "subscription";
-    return [{ ...presentation, group }];
+    return [
+      {
+        ...presentation,
+        group,
+        existingOnly:
+          presentation.existingOnly || r.existing_only || r.interactive_only,
+      },
+    ];
   });
 }
 

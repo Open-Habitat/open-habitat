@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import schema from "../../../contracts/v1/google-login.schema.json";
 import { ControlButton, ExternalLink } from "../components/ControlElements";
 import { LetterMark } from "../components/Integrations";
@@ -48,6 +48,9 @@ export function GoogleSignIn({
   onSignedIn,
   window: inWindow,
   refused = false,
+  existingOnly = false,
+  settingsDetails,
+  missingNotice,
 }: {
   csrf?: string;
   onSignedIn?: () => void;
@@ -57,6 +60,9 @@ export function GoogleSignIn({
   window?: { onCancel: () => void };
   /** Google refused the stored sign-in (the snapshot's ai_refused). */
   refused?: boolean;
+  existingOnly?: boolean;
+  settingsDetails?: ReactNode;
+  missingNotice?: ReactNode;
 }) {
   const [login, setLogin] = useState<Login>();
   const models = modelsLine(usePiModels().data?.models, "google-ai-ultra");
@@ -317,6 +323,9 @@ export function GoogleSignIn({
         </div>
       </section>
     );
+  const existing = login?.state === "completed" || login?.state === "unknown";
+  if (existingOnly && !existing && !active && !refused && !failed)
+    return login ? (missingNotice ?? null) : null;
   return (
     <section
       data-testid="google-sign-in"
@@ -334,7 +343,7 @@ export function GoogleSignIn({
           data-testid="google-login-state"
           data-state={login?.state}
         >
-          {login?.state === "completed" && refused
+          {refused || login?.state === "unknown"
             ? txt.refusedRow
             : login?.state === "completed"
               ? txt.signedInModels(models)
@@ -345,6 +354,7 @@ export function GoogleSignIn({
                   : txt.signedOut}
         </span>
         <span className="s-desc">{txt.terms}</span>
+        {settingsDetails}
       </div>
       <div className="s-val">
         {login?.state === "completed" && refused ? (
@@ -373,12 +383,16 @@ export function GoogleSignIn({
             size="row"
             type="button"
             isDisabled={
-              busy || !csrf || !login || login.state === "unavailable"
+              busy ||
+              !csrf ||
+              !login ||
+              login.state === "unavailable" ||
+              (existingOnly && !existing && !refused)
             }
             data-testid="google-sign-in-start"
             onPress={() => void action("POST")}
           >
-            {login?.state === "completed" ? txt.signInAgain : txt.signIn}
+            {existing || refused ? txt.signInAgain : txt.signIn}
           </ControlButton>
         )}
         {failed ? (

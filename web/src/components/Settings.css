@@ -162,7 +162,8 @@
   flex-direction: column;
   gap: 4px;
 }
-.s-field input {
+.s-field input,
+.s-field select {
   min-height: 34px;
   padding: 0 10px;
   border: 1px solid var(--ah-line-strong);
@@ -571,11 +572,40 @@
     justify-content: flex-start;
   }
 }
-.s-key-add {
+.s-ai-offers {
+  display: grid;
+  gap: var(--ah-s3);
+  padding: var(--ah-s4);
   background: var(--ah-sunken);
 }
-.s-key-add .s-desc {
-  margin: 0;
+.s-ai-offers :is(p, ul) {
+  margin-block: 0;
+}
+.s-ai-offers details {
+  border-top: 1px solid var(--ah-line);
+  padding-top: var(--ah-s3);
+}
+.s-ai-offers details > :not(summary) {
+  margin-top: var(--ah-s2);
+}
+.s-ai-offers summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.s-ai-quicks,
+.s-ai-billing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ah-s2);
+}
+.s-ai-quick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ah-s2);
+}
+.s-ai-billing a {
+  text-decoration: underline;
 }
 .ah-modal.s-key-dialog {
   width: min(560px, 100%);
@@ -588,39 +618,6 @@
 .s-key-dialog h2,
 .s-key-dialog p {
   margin: 0;
-}
-.s-prov-opts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--ah-s2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.s-prov-opt {
-  display: flex;
-  align-items: center;
-  gap: var(--ah-s3);
-  padding: var(--ah-s3);
-  border: 1px solid var(--ah-control-line);
-  border-radius: var(--ah-r-md);
-  background: var(--ah-control);
-  color: var(--ah-ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.s-prov-opt:hover {
-  background: var(--ah-control-hover);
-}
-.s-prov-opt[aria-pressed="true"] {
-  border-color: var(--ah-accent-line);
-  background: var(--ah-accent-soft);
-  box-shadow: inset 0 0 0 1px var(--ah-accent-line);
-}
-.s-prov-opt:focus-visible {
-  outline: var(--ah-focus-width) solid var(--ah-focus);
-  outline-offset: var(--ah-focus-offset);
 }
 /* Workspaces imported from a code host. */
 .s-ws {

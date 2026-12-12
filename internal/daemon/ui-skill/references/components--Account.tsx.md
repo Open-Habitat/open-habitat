@@ -20,12 +20,11 @@ import {
 import { createPortal } from "react-dom";
 import { AccountKeys } from "../app/AccountKeys";
 import { AgentInstructionsSettings } from "../app/AgentInstructionsSettings";
-import { useAISignIn } from "../app/AISignIn";
+import { AIConnections } from "../app/AIConnections";
 import {
   useExperimentalFeature,
   useSessionPreferences,
 } from "../app/accountPreferences";
-import { announceSignedIn } from "../app/aiSignIn";
 import { EditorSettings } from "../app/EditorSettings";
 import { ExperimentalFeatures } from "../app/ExperimentalFeatures";
 import { OwnMachines } from "../app/OwnMachines";
@@ -41,7 +40,6 @@ import {
   useDeviceSound,
 } from "../app/attentionSound";
 import { bundleChecks } from "../app/bundleRelease";
-import { ClaudeSignIn } from "../app/ClaudeSignIn";
 import {
   CodeHostSettings,
   type NativeState,
@@ -49,18 +47,12 @@ import {
 } from "../app/CodeHostSettings";
 import { Devices } from "../app/Devices";
 import { GitIdentity } from "../app/GitIdentity";
-import { GoogleSignIn } from "../app/GoogleSignIn";
 import { IntegrationsSettings } from "../app/IntegrationsSettings";
 import type { ProviderId } from "../app/integrations";
 import { LanguageSettings } from "../app/LanguageSettings";
 import { OnboardingAdministration } from "../app/OnboardingAdministration";
 import { PasskeySettings } from "../app/PasskeySettings";
 import { PersonalStorage } from "../app/PersonalStorage";
-import {
-  modelsLine,
-  type OpenAIState,
-  PiCredentials,
-} from "../app/PiCredentials";
 import { usePiModels } from "../app/PiModels";
 import type { AccountProfile } from "../app/pi";
 import { RecapSettingsSection } from "../app/RecapSettings";
@@ -94,7 +86,6 @@ import { useExplainEntry } from "./ExplainMode";
 import { GeneralFeedback } from "./GeneralFeedback";
 import { usePhone } from "./GitStatus";
 import { Icon } from "./Icon";
-import { LetterMark } from "./Integrations";
 import { MessagingSettings } from "./MessagingSettings";
 import { Menu } from "./Overlays";
 import { Button } from "./Primitives";
@@ -103,7 +94,6 @@ import {
   SettingsSearchResults,
   settingsHitKey,
 } from "./SettingsSearch";
-import { StatusMark } from "./Status";
 import { StatusBell } from "./StatusBell";
 import { useAccountSheet } from "./useAccountSheet";
 
@@ -560,7 +550,7 @@ export function AccountSettings({
   const serverText = useText(serverSettingsText);
   const settingsSections = shownSettingsSections(language);
   const person = profile ?? { name: name ?? "", email: "", avatar_url: "" };
-  const { data: piModels, refresh: refreshModels } = usePiModels();
+  const { data: piModels } = usePiModels();
   const [localSection, setLocalSection] = useState(
     administration ? "palvelin" : "tili",
   );
@@ -617,11 +607,6 @@ export function AccountSettings({
   }, []);
   const [admin, setAdmin] = useState<boolean | null>();
   const [work, setWork] = useState(getWorkPreference);
-  const [openAI, setOpenAI] = useState<OpenAIState>("checking");
-  // A stored sign-in the provider refused is not "Kirjautunut".
-  const aiRefused = useAISignIn().refused;
-  const chatgptRefused =
-    openAI === "signed_in" && aiRefused.includes("openai-codex");
   const heading = useRef<HTMLHeadingElement>(null);
   const navHeading = useRef<HTMLHeadingElement>(null);
   // Search (proto-settings-search, Sivupalkissa): while the field holds
@@ -812,6 +797,11 @@ export function AccountSettings({
       window.clearInterval(timer);
       if (!target) return;
       const landed = target;
+      // Direct links to a subscription can land inside a world disclosure.
+      const worldFold = landed.closest<HTMLDetailsElement>(
+        ".s-ai-offers details",
+      );
+      if (worldFold) worldFold.open = true;
       landed.scrollIntoView({ block: "center" });
       if (focus) landed.focus({ preventScroll: true });
       landed.dataset.landed = "";
@@ -1117,85 +1107,10 @@ export function AccountSettings({
                 </div>
               </div>
             </Surface>
-            <h3 className="s-h3">{t.subscriptions}</h3>
-            <Surface pad="none" divided className="s-card">
-              <div
-                className="s-row s-marked"
-                data-settings-row="chatgpt"
-                tabIndex={-1}
-              >
-                <LetterMark mark="Ch" tone={1} />
-                <div className="s-lbl">
-                  <strong>{t.chatgpt}</strong>
-                  <span
-                    className="s-desc"
-                    data-testid="openai-credential-state"
-                    data-state={openAI}
-                  >
-                    {chatgptRefused
-                      ? t.chatgptRefused
-                      : openAI === "signed_in"
-                        ? t.chatgptSignedIn(
-                            modelsLine(piModels?.models, "openai-codex"),
-                          )
-                        : openAI === "checking"
-                          ? t.chatgptChecking
-                          : openAI === "unknown"
-                            ? t.chatgptUnknown
-                            : t.chatgptSignedOut}
-                  </span>
-                </div>
-                <div className="s-val">
-                  {chatgptRefused ? (
-                    <StatusMark
-                      data-testid="chatgpt-refused"
-                      kind="error"
-                      tone="danger"
-                      label={t.refused}
-                    />
-                  ) : openAI === "signed_in" ? (
-                    <StatusMark
-                      kind="success"
-                      tone="success"
-                      label={t.signedIn}
-                    />
-                  ) : null}
-                  {onPiSignIn && (
-                    <Button
-                      size="row"
-                      data-testid="pi-sign-in"
-                      label={
-                        openAI === "signed_in" ? t.signInAgain : t.signInChatgpt
-                      }
-                      variant="secondary"
-                      onPress={onPiSignIn}
-                    />
-                  )}
-                </div>
-              </div>
-              <ClaudeSignIn
-                csrf={csrf}
-                onSignedIn={() => {
-                  refreshModels();
-                  announceSignedIn("claude-bridge");
-                }}
-                refused={aiRefused.includes("claude-bridge")}
-              />
-              <GoogleSignIn
-                csrf={csrf}
-                onSignedIn={() => {
-                  refreshModels();
-                  announceSignedIn("google-ai-ultra");
-                }}
-                refused={aiRefused.includes("google-ai-ultra")}
-              />
-            </Surface>
-            {/* A provider's first key makes its model Pi's default: the
-                selector above reads Pi again after every key change. */}
-            <PiCredentials
+            <AIConnections
               csrf={csrf}
-              onOpenAI={setOpenAI}
-              onSaved={refreshModels}
+              onPiSignIn={onPiSignIn}
+              showMissingGoogle={row === "google-ai"}
             />
           </div>
         )}
