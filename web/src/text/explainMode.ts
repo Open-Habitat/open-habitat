@@ -1590,9 +1590,9 @@ const fi = {
       lead: "Kertoo, miten tiedosto on muuttunut: U uusi, M muutettu, D poistettu.",
     },
     L06: {
-      name: "Palveluntarjoaja",
-      lead: "Valitsee, minkä tilauksen tai avaimen malleista valitset.",
-      know: "Harmaa vaihtoehto ei ole käytettävissä; syy ja korjaus näkyvät alla.",
+      name: "Palvelu ja alue",
+      lead: "Kertoo, minkä palvelun ja alueen kautta nämä mallit toimivat.",
+      know: "Palvelut on ryhmitelty maksutavan mukaan. Jos palvelu ei toimi tältä palvelimelta, syy näkyy sen nimen alla.",
     },
     L07: {
       name: "Malli",
@@ -4183,9 +4183,9 @@ export const explainModeText = catalog(
         lead: "Shows how the file has changed: U new, M modified, D deleted.",
       },
       L06: {
-        name: "Provider",
-        lead: "Chooses whose subscription or key the models come from.",
-        know: "A grey option is not available; the reason and the fix show below.",
+        name: "Service and region",
+        lead: "Shows which service and region provide these models.",
+        know: "Services are grouped by how you pay. If a service is unavailable from this server, the reason appears below its name.",
       },
       L07: {
         name: "Model",

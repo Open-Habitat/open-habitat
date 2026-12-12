@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import example from "../../../contracts/v1/examples/pi-models-registered-routes.json";
-import { presentedRoutes } from "../components/modelRoutes";
+import { pickerRoutes } from "./modelPickerRoutes";
 import { readModels } from "./PiModels";
 
 const read = (body: unknown) =>
@@ -11,7 +11,7 @@ const read = (body: unknown) =>
   );
 
 describe("registered model routes", () => {
-  it("keeps new routes and their models while rendering existing picker links only", async () => {
+  it("lists registered models without offering interactive-only routes", async () => {
     const catalog = await read(example);
     expect(catalog.models[0].provider).toBe("zai-coding-cn");
     expect(
@@ -21,9 +21,14 @@ describe("registered model routes", () => {
       interactive_only: true,
       plan: "team",
     });
-    expect(presentedRoutes(catalog.routes).map((r) => r.provider)).toEqual([
-      "openai-codex",
-    ]);
+    expect(
+      pickerRoutes({
+        schema_version: 1,
+        region: "global",
+        world: "both",
+        routes: catalog.routes ?? [],
+      }).map((r) => r.provider),
+    ).toEqual(["openai-codex", "xai", "zai-coding-cn"]);
   });
 
   it("rejects duplicate or unregistered routes and internal proxy bindings", async () => {

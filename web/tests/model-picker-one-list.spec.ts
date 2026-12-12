@@ -66,7 +66,12 @@ async function prefer(page: Page, on: boolean) {
   expect(put.status()).toBe(200);
 }
 
-async function newConversation(page: Page, width: number, on: boolean) {
+async function newConversation(
+  page: Page,
+  width: number,
+  on: boolean,
+  china = false,
+) {
   await page.setViewportSize({ width, height: 800 });
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
@@ -74,6 +79,14 @@ async function newConversation(page: Page, width: number, on: boolean) {
   await expect(page.getByTestId("workspace-navigation")).toBeAttached();
   // A retired false value must not restore the old provider picker.
   if (!on) await prefer(page, false);
+  if (china) {
+    const { csrf } = await (await page.request.get("/auth/session")).json();
+    const saved = await page.request.put("/api/v1/server/ai-settings", {
+      headers: { Origin: hostOrigin, "X-Agent-Host-CSRF": csrf },
+      data: { region: "mainland_china", world: "cn" },
+    });
+    expect(saved.ok()).toBe(true);
+  }
   await page.reload();
   if (width < 760) await page.getByTestId("navigation-open").click();
   await page
@@ -292,10 +305,14 @@ test("@model-picker-one-list one list with nothing connected offers the ways to 
     [
       "openai-codex",
       "claude-bridge",
+      "zai",
+      "minimax",
       "openai",
       "anthropic",
-      "deepseek",
       "google",
+      "xai",
+      "deepseek",
+      "moonshotai",
     ].map((provider) => `model-connect-${provider}`),
   );
   expect(
@@ -318,3 +335,77 @@ test("@model-picker-one-list a retired off choice still uses one model list", as
   await expect(menu.getByTestId("segment-openai")).toHaveCount(0);
   await expect(menu.getByTestId("model-list-picker")).toBeVisible();
 });
+
+for (const china of [false, true]) {
+  test(`${china ? "Mainland China" : "global / both"}: registered routes and regional choice`, async ({
+    page,
+  }) => {
+    const writes = await catalog(
+      page,
+      [
+        ...connected,
+        {
+          provider: "zai-coding-cn",
+          id: "local-glm",
+          name: "GLM",
+          thinking_levels: ["off"],
+        },
+        {
+          provider: "moonshotai-cn",
+          id: "local-kimi",
+          name: "Kimi",
+          thinking_levels: ["off"],
+        },
+        { provider: "kimi-coding", id: "code-kimi", name: "Kimi Code" },
+        { provider: "qwen-token-plan-cn", id: "team-qwen", name: "Qwen" },
+      ],
+      "completed",
+    );
+    await newConversation(page, 1280, true, china);
+    const trigger = page.getByTestId("composer-model-picker");
+    const menu = page.getByTestId("composer-model-menu");
+    await trigger.click();
+    await expect(menu.getByTestId("model-list")).toBeVisible();
+    expect(await ids(page, "[data-testid^='model-route-']")).toEqual(
+      (china
+        ? [
+            "zai-coding-cn",
+            "openai-codex",
+            "claude-bridge",
+            "deepseek",
+            "moonshotai-cn",
+            "openai",
+          ]
+        : [
+            "openai-codex",
+            "claude-bridge",
+            "zai-coding-cn",
+            "openai",
+            "deepseek",
+            "moonshotai-cn",
+          ]
+      ).map((id) => `model-route-${id}`),
+    );
+    await expect(
+      menu
+        .getByTestId("model-group-subscription")
+        .locator("..")
+        .getByTestId("model-route-zai-coding-cn"),
+    ).toBeVisible();
+    await expect(
+      menu.getByTestId("model-region-zai-coding-cn"),
+    ).toHaveAttribute("data-region", "mainland-china");
+    const western = menu.getByTestId("model-openai-gpt-6-luna");
+    if (china) {
+      await expect(western).toBeDisabled();
+      await expect(menu.getByTestId("model-commit")).toBeDisabled();
+    } else await expect(western).toBeEnabled();
+    await menu.getByTestId("model-zai-coding-cn-local-glm").check();
+    await menu.getByTestId("model-commit").click();
+    await expect(trigger).toHaveAttribute(
+      "data-model",
+      "zai-coding-cn/local-glm",
+    );
+    expect(writes()).toBe(0);
+  });
+}

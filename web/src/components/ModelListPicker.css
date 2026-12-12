@@ -33,6 +33,10 @@
   font-size: var(--ah-size-ui);
   font-weight: 600;
 }
+.ml-region {
+  display: block;
+  font-weight: 400;
+}
 .ml-sec[data-off] .ml-route {
   opacity: 0.7;
 }

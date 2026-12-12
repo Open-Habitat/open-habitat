@@ -81,7 +81,7 @@ test("@recap-settings levels, delay and model reach Pi's settings and survive a 
   write = saved(page);
   await menu
     .getByRole("radio")
-    .and(page.getByTestId("model-gpt-6-nova"))
+    .and(page.getByTestId("model-openai-codex-gpt-6-nova"))
     .click();
   await write;
   await expect(menu).toBeHidden();
@@ -198,7 +198,7 @@ test("@recap-settings no row is cut by its card in a desktop window's narrow col
     .getByRole("dialog")
     .and(page.getByTestId("recap-model-menu"))
     .getByRole("radio")
-    .and(page.getByTestId("model-gpt-6-nova"))
+    .and(page.getByTestId("model-openai-codex-gpt-6-nova"))
     .click();
   await write;
   try {

@@ -1,17 +1,26 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ControlButton, Segmented } from "../components/ControlElements";
+import { useEffect, useRef, useState } from "react";
 import { ConversationModelDetails } from "../components/ConversationModelDetails";
 import {
+  canApplyListPick,
+  findListModel,
+  type ListPick,
+  ModelListPicker,
+} from "../components/ModelListPicker";
+import {
   backgroundExcluded,
-  ModelPicker,
   type PiProvider,
-  type PresentedPiProvider,
   providerPrefix,
   refused,
 } from "../components/ModelPicker";
 import { modelDisplayName } from "../components/modelPresentation";
+import { routeOf } from "../components/modelRoutes";
 import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
+import {
+  ModelPickerSettingsError,
+  pickerRoutes,
+  useModelPickerServer,
+} from "./modelPickerRoutes";
 import { usePiModels } from "./PiModels";
 import { settingsHref } from "./settingsRoute";
 import { useClaudeReady } from "./useClaudeReady";
@@ -24,13 +33,10 @@ export type Choice = {
   model: string;
   thinking?: string;
 };
-const providerLabel = (provider: PiProvider) =>
-  Object.hasOwn(txt.routes, provider)
-    ? txt.routes[provider as PresentedPiProvider]
-    : provider;
-/** A selection is Pi's global default, an explicit new-session intent, or
- * (scope background) the model the recap prefers, where current undefined is
- * the automatic choice and onAutomatic chooses it again. */
+type Selection = ListPick & { thinking?: string };
+
+/** Each surface keeps its existing apply boundary: radio changes save the
+ * default, set the new-session intent, or stage a choice for restoration. */
 export function PiModelSelector({
   csrf,
   scope = "default",
@@ -48,7 +54,6 @@ export function PiModelSelector({
   onAutomatic?: () => void | Promise<void>;
   onBlocked?: (blocked: boolean) => void;
 }) {
-  const [provider, setProvider] = useState<PiProvider>("openai-codex");
   const {
     data,
     error: loadError,
@@ -57,94 +62,93 @@ export function PiModelSelector({
     defaultSlow,
     defaultRefusal,
   } = usePiModels();
-  const [choiceProvider, setChoiceProvider] = useState(provider);
+  const { server, retry } = useModelPickerServer();
+  const claudeReady = useClaudeReady(data);
+  const [draft, setDraft] = useState<Selection>();
+  const [start, setStart] = useState({ current, currentThinking });
+  if (
+    scope === "new" &&
+    (start.current !== current || start.currentThinking !== currentThinking)
+  ) {
+    // The parent owns the actual startup intent and can replace or reset it.
+    setStart({ current, currentThinking });
+    setDraft(undefined);
+  }
   const [confirmed, setConfirmed] = useState(false);
   const writing = useRef(false);
-  const [selected, setSelected] = useState<string>();
-  const [thinking, setThinking] = useState<string>();
   const [also, setAlso] = useState(true);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const edited = useRef(false);
+  const background = scope === "background";
+  const staged = scope === "recovery" || scope === "conversation";
+  const appliedProvider =
+    providerPrefix.exec(current ?? "")?.[1] ??
+    routeOf(data?.default_provider ?? undefined);
+  const appliedModel =
+    current?.replace(providerPrefix, "") ??
+    (background ? undefined : data?.default_model);
+  const baseline = appliedModel
+    ? {
+        provider: appliedProvider,
+        model: appliedModel,
+        thinking: currentThinking ?? data?.default_thinking ?? "off",
+      }
+    : undefined;
+  const selected = draft ?? baseline;
+  const appliedBlocked =
+    !!data && refused(findListModel(data.models, baseline));
   useEffect(() => {
     refresh();
   }, [refresh]);
-  const claudeReady = useClaudeReady(data);
-  // Initialize before the preloaded rows become interactive.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only defaults initialize selection, not observations.
-  useLayoutEffect(() => {
-    if (!data || edited.current) return;
-    const initialProvider =
-      (providerPrefix.exec(current ?? "")?.[1] as PiProvider | undefined) ??
-      data.default_provider ??
-      "openai-codex";
-    setProvider(initialProvider);
-    setChoiceProvider(initialProvider);
-    setSelected(
-      current?.replace(providerPrefix, "") ??
-        (scope === "background" ? undefined : data.default_model) ??
-        undefined,
-    );
-    setThinking(currentThinking ?? data.default_thinking ?? "off");
-    // Catalog refreshes must not discard an unconfirmed selection.
-  }, [
-    current,
-    currentThinking,
-    data?.default_provider,
-    data?.default_model,
-    data?.default_thinking,
-  ]);
   useEffect(() => {
-    if (!data || scope === "background") return;
-    const appliedProvider =
-      current?.split("/")[0] ?? data.default_provider ?? "openai-codex";
-    const appliedModel =
-      current?.replace(providerPrefix, "") ?? data.default_model;
-    onBlocked?.(
-      refused(
-        data.models.find(
-          (m) =>
-            (m.provider ?? "openai-codex") === appliedProvider &&
-            m.id === appliedModel,
-        ),
-      ),
+    if (data && !background) onBlocked?.(appliedBlocked);
+  }, [data, background, appliedBlocked, onBlocked]);
+
+  const routes = server ? pickerRoutes(server) : [];
+  const ready = (provider: PiProvider) =>
+    provider !== "claude-bridge" || claudeReady === true;
+  const unavailable = data?.catalog_status === "unavailable";
+  const canChoose = (pick: ListPick) => {
+    const route = routes.find((r) => r.provider === pick.provider);
+    const model = data && findListModel(data.models, pick);
+    return (
+      !!csrf &&
+      !busy &&
+      !unavailable &&
+      route &&
+      !route.unavailable &&
+      model &&
+      canApplyListPick(model, ready) &&
+      !(background && backgroundExcluded(model))
     );
-  }, [data, current, onBlocked, scope]);
-  // Pi's default is optimistic (browser-mutation-layer): the choice shows
-  // at once and Pi confirms in the background; a refusal reverts it.
-  const saveDefault = async (choice: Choice) => {
+  };
+  const saveDefault = async (choice: Selection) => {
     if (!csrf) throw Error("unavailable");
-    const outcome = await chooseDefault(
-      {
-        provider: choice.provider ?? provider,
-        model: choice.model,
-        thinking: choice.thinking,
-      },
-      csrf,
-    );
+    const outcome = await chooseDefault(choice, csrf);
     if (outcome === "refused") throw Error("refused");
     return outcome;
   };
-  const commit = async (choice: Choice | "automatic") => {
-    if (writing.current) return;
+  const commit = async (choice: Selection | "automatic") => {
+    if (
+      writing.current ||
+      !csrf ||
+      (choice !== "automatic" && !canChoose(choice))
+    )
+      return;
     writing.current = true;
     setBusy(true);
     setConfirmed(false);
     setError(false);
     try {
-      if (choice === "automatic") {
-        await onAutomatic?.();
-        setSelected(undefined);
-        setConfirmed(true);
-        return;
+      if (choice === "automatic") await onAutomatic?.();
+      else {
+        if (scope === "recovery" && also) await saveDefault(choice);
+        await onChoice?.(choice);
+        onBlocked?.(false);
       }
-      if (scope === "recovery" && also) await saveDefault(choice);
-      await onChoice?.({ ...choice, provider: choice.provider ?? provider });
-      setSelected(choice.model);
-      setChoiceProvider(choice.provider ?? provider);
-      setThinking(choice.thinking);
+      if (scope === "new" && choice !== "automatic") setDraft(choice);
+      if (choice === "automatic") setDraft(undefined);
       setConfirmed(true);
-      onBlocked?.(false);
     } catch {
       setError(true);
     } finally {
@@ -152,156 +156,110 @@ export function PiModelSelector({
       setBusy(false);
     }
   };
-  const candidates =
-    data?.models.filter((m) => (m.provider ?? "openai-codex") === provider) ??
-    [];
-  const choose = (model: string, level = thinking) => {
-    const candidate = candidates.find((m) => m.id === model);
-    if (
-      busy ||
-      (provider === "claude-bridge" && !claudeReady) ||
-      data?.catalog_status === "unavailable" ||
-      refused(candidate) ||
-      (scope === "background" && candidate && backgroundExcluded(candidate))
-    )
-      return;
-    // The recap's model takes no thinking level: Pi's background completion
-    // is not given one (recap-extension.mjs).
-    if (scope === "background") {
-      void commit({ provider, model });
-      return;
-    }
-    const supported = candidates.find((m) => m.id === model)?.thinking_levels;
-    const next = supported?.includes(level ?? "") ? level : supported?.[0];
-    if (scope === "default") {
-      setChoiceProvider(provider);
-      setSelected(model);
-      setThinking(next);
-      const choice = { provider, model, thinking: next };
+  const choose = (pick: ListPick, level = selected?.thinking) => {
+    if (!canChoose(pick) || !data) return;
+    const supported = findListModel(data.models, pick)?.thinking_levels;
+    const choice = {
+      ...pick,
+      thinking: background
+        ? undefined
+        : supported?.includes(level ?? "")
+          ? level
+          : supported?.[0],
+    };
+    if (staged) setDraft(choice);
+    else if (scope === "default") {
       void saveDefault(choice).then(
         (outcome) => {
           if (outcome === "confirmed") void onChoice?.(choice);
         },
         () => {},
       );
-    } else if (scope === "new")
-      void commit({ provider, model, thinking: next });
-    else {
-      edited.current = true;
-      setChoiceProvider(provider);
-      setSelected(model);
-      setThinking(next);
-    }
+    } else void commit(choice);
   };
+  const automatic = data?.background_models?.[appliedProvider];
   return (
-    <div className="ah-pi-model-selector" aria-busy={busy}>
-      {data ? (
+    <div
+      className="ah-pi-model-selector"
+      data-testid="model-list-picker"
+      aria-busy={busy}
+    >
+      {data && server ? (
         <>
-          {data.catalog_status === "unavailable" ? (
+          {unavailable && (
             <p role="alert" data-testid="model-catalog-unavailable">
               {txt.catalogUnavailable(
                 <a href={settingsHref("tekoaly")}>{txt.ai}</a>,
               )}
             </p>
-          ) : null}
-          <div className="s-row">
-            <Segmented
-              label={txt.provider}
-              // Anthropic, DeepSeek, Gemini and the Google plan appear once they have models.
-              options={(
-                [
-                  "openai-codex",
-                  "openai",
-                  "anthropic",
-                  "deepseek",
-                  "google",
-                  "google-ai-ultra",
-                  "claude-bridge",
-                ] as const
-              )
-                .filter(
-                  (p) =>
-                    (p !== "anthropic" &&
-                      p !== "deepseek" &&
-                      p !== "google" &&
-                      p !== "google-ai-ultra") ||
-                    p === provider ||
-                    data.models.some((m) => m.provider === p),
-                )
-                .map((p) => ({
-                  id: p,
-                  label: providerLabel(p),
-                  isDisabled:
-                    busy ||
-                    (p === "claude-bridge" && !claudeReady) ||
-                    !csrf ||
-                    data.catalog_status === "unavailable" ||
-                    !data.models.some(
-                      (m) =>
-                        (m.provider ?? "openai-codex") === p && !refused(m),
-                    ),
-                }))}
-              value={provider}
-              // Browsing credentials is not a model-selection intent.
-              onChange={setProvider}
-            />
-          </div>
-          {!claudeReady ? (
-            <p className="md-note" data-testid="claude-provider-unavailable">
-              {txt.claudeUnavailable}{" "}
-              <a
-                data-testid="settings-claude"
-                href={settingsHref("tekoaly", "claude")}
-              >
-                {txt.aiSettings}
-              </a>
-            </p>
-          ) : null}
+          )}
           {data.default_model &&
-          !data.models.some(
-            (m) =>
-              m.id === data.default_model &&
-              (m.provider ?? "openai-codex") === data.default_provider,
-          ) ? (
-            <p className="md-note">
-              {txt.currentDefault(
-                `${data.default_provider}/${data.default_model}`,
-              )}
-            </p>
-          ) : null}
-          <ModelPicker
-            key={provider}
-            models={candidates}
-            selected={choiceProvider === provider ? selected : undefined}
-            thinking={choiceProvider === provider ? thinking : undefined}
-            busy={
-              busy ||
-              !csrf ||
-              data.catalog_status === "unavailable" ||
-              (provider === "claude-bridge" && !claudeReady)
-            }
+            !findListModel(data.models, {
+              provider: routeOf(data.default_provider ?? undefined),
+              model: data.default_model,
+            }) && (
+              <p className="md-note">
+                {txt.currentDefault(
+                  `${data.default_provider}/${data.default_model}`,
+                )}
+              </p>
+            )}
+          <ModelListPicker
+            models={data.models}
+            routes={routes}
+            ready={ready}
+            selected={selected}
+            thinking={selected?.thinking}
+            busy={busy || !csrf || unavailable}
             onSelect={choose}
             onThinking={
-              scope === "background"
+              background
                 ? undefined
                 : (level) => {
-                    if (selected && choiceProvider === provider)
-                      choose(selected, level);
+                    if (selected) choose(selected, level);
                   }
             }
+            showLinks={scope === "new"}
+            onCommit={
+              staged
+                ? () => {
+                    if (selected) void commit(selected);
+                  }
+                : undefined
+            }
+            commitLabel={
+              staged ? txt.startWith(selected?.model ?? "…") : undefined
+            }
+            beforeActions={
+              scope === "recovery" ? (
+                <>
+                  <label className="md-also">
+                    <input
+                      type="checkbox"
+                      checked={also}
+                      onChange={(e) => setAlso(e.target.checked)}
+                    />
+                    {txt.alsoDefault}
+                  </label>
+                  <p className="md-note">{txt.notChanged}</p>
+                </>
+              ) : scope === "conversation" ? (
+                <p className="md-note">{txt.notChanged}</p>
+              ) : undefined
+            }
             unavailable={
-              scope === "background"
+              background
                 ? (m) =>
                     backgroundExcluded(m) ? txt.notForBackground : undefined
                 : undefined
             }
             auto={
-              scope === "background"
+              background
                 ? {
-                    detail: data.background_models?.[provider]
+                    detail: automatic
                       ? txt.now(
                           modelDisplayName(
-                            `${provider}/${data.background_models[provider]}`,
+                            `${appliedProvider}/${automatic}`,
                             data.models,
                           ),
                         )
@@ -312,55 +270,10 @@ export function PiModelSelector({
                 : undefined
             }
           />
-          {scope === "recovery" ? (
-            <label className="md-also">
-              <input
-                type="checkbox"
-                checked={also}
-                onChange={(e) => setAlso(e.target.checked)}
-              />
-              {txt.alsoDefault}
-            </label>
-          ) : null}
-          {scope === "conversation" || scope === "recovery" ? (
-            <div>
-              <p className="md-note">{txt.notChanged}</p>
-              <ControlButton
-                variant="primary"
-                size="page"
-                className="md-commit"
-                data-testid="model-commit"
-                isDisabled={
-                  busy ||
-                  !csrf ||
-                  !selected ||
-                  choiceProvider !== provider ||
-                  (provider === "claude-bridge" && !claudeReady) ||
-                  data.catalog_status === "unavailable" ||
-                  refused(candidates.find((m) => m.id === selected))
-                }
-                onPress={() => {
-                  if (selected) void commit({ model: selected, thinking });
-                }}
-              >
-                {txt.startWith(selected ?? "…")}
-              </ControlButton>
-            </div>
-          ) : null}
-          {scope === "default" ? (
-            <div>
-              <p className="md-note">{txt.savedToPi}</p>
-            </div>
-          ) : scope === "new" ? (
-            <a
-              className="md-note"
-              data-testid="model-default-settings"
-              href={settingsHref("tekoaly", "default-model")}
-            >
-              {txt.changeDefault}
-            </a>
-          ) : null}
+          {scope === "default" && <p className="md-note">{txt.savedToPi}</p>}
         </>
+      ) : server === null ? (
+        <ModelPickerSettingsError retry={retry} />
       ) : (
         <p className="md-note">
           {error || loadError ? txt.noModels : txt.loadingModels}
@@ -380,12 +293,12 @@ export function PiModelSelector({
               ? txt.confirmed
               : ""}
       </p>
-      {scope === "default" && defaultRefusal ? (
+      {scope === "default" && defaultRefusal && (
         <p role="alert" data-testid="model-save-refused">
           {txt.defaultRefused(defaultRefusal)}
         </p>
-      ) : null}
-      {error && data ? <p role="alert">{txt.saveUncertain}</p> : null}
+      )}
+      {error && data && <p role="alert">{txt.saveUncertain}</p>}
     </div>
   );
 }

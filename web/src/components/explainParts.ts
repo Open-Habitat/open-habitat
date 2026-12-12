@@ -594,8 +594,8 @@ export const parts: Record<CardId, Part> = {
   L04: { kind: "list", sel: '[data-testid="composer-file-choice"]' },
   L05: { kind: "info", sel: '[data-testid="file-git-mark"]' },
   L06: {
-    kind: "menu",
-    sel: 'fieldset[data-testid="segmented-choice"]:has([data-testid="segment-openai"])',
+    kind: "info",
+    sel: ".ml-route",
   },
   L07: {
     kind: "list",
@@ -757,7 +757,7 @@ export const parts: Record<CardId, Part> = {
   M38: { kind: "nav", sel: '[data-testid="onboarding-ai-provider-site"]' },
   M37: {
     kind: "once",
-    sel: '[data-testid="server-ai-reload"], [data-testid="onboarding-retry-ai-offer"]',
+    sel: '[data-testid="server-ai-reload"], [data-testid="onboarding-retry-ai-offer"], [data-testid="model-picker-retry-settings"]',
   },
   M39: {
     kind: "panel",

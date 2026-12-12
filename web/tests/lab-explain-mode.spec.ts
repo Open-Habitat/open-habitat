@@ -109,6 +109,40 @@ const bar = (page: Page) => page.getByTestId("explain-bar");
 
 for (const width of [1440, 390]) {
   for (const locale of ["fi-FI", "en-US"]) {
+    test.describe(`model service and region ${width} ${locale}`, () => {
+      test.use({ viewport: { width, height: 900 }, locale });
+      test("@picker-explain the service heading explains its account region", async ({
+        page,
+      }, info) => {
+        await signIn(page);
+        await newConversation(page);
+        await pressHeaderRow(page, "explain");
+        await expect(bar(page)).toBeVisible();
+        // On a narrow viewport the open state card can cover the picker.
+        await page
+          .getByTestId("explain-state-card")
+          .getByTestId("explain-close")
+          .click();
+        await page.getByTestId("composer-model-picker").click();
+        const picker = page.getByTestId("composer-model-menu");
+        const region = picker.getByTestId("model-region-openai-codex");
+        await region.hover();
+        await expect(card(page)).toHaveAttribute("data-card", "L06");
+        await expect(card(page)).toBeInViewport();
+        await snapshot(
+          page,
+          info.outputPath(`model-region-${width}-${locale}`),
+          {
+            labOrigin: new URL(page.url()).origin,
+          },
+        );
+      });
+    });
+  }
+}
+
+for (const width of [1440, 390]) {
+  for (const locale of ["fi-FI", "en-US"]) {
     test.describe(`workspace header ${width} ${locale}`, () => {
       test.use({
         viewport: { width, height: 900 },

@@ -3,8 +3,10 @@ import "./ModelListPicker.css";
 import { useId, useLayoutEffect, useRef } from "react";
 import { settingsHref } from "../app/settingsRoute";
 import { liveText } from "../i18n";
+import { aiConnectionsText } from "../text/aiConnections";
 import { modelListPickerText } from "../text/modelListPicker";
 import { modelsText } from "../text/models";
+import { accountRegion, routePresentation } from "./aiRoutePresentation";
 import { ControlButton, Segmented } from "./ControlElements";
 import { LetterMark } from "./Integrations";
 import { ModelGlyph, ThinkingMark } from "./ModelGlyph";
@@ -15,6 +17,7 @@ import {
   modelDisplayName,
 } from "./modelPresentation";
 import {
+  legacyRoute,
   type ModelRoute,
   modelRoutes,
   type RouteGroup,
@@ -24,6 +27,16 @@ import {
 
 const txt = liveText(modelListPickerText);
 const words = liveText(modelsText);
+const connections = liveText(aiConnectionsText);
+
+function routeName(route: ModelRoute, short = false) {
+  const legacy = legacyRoute(route.provider);
+  if (legacy && (!route.registered || route.group === "subscription"))
+    return (short ? txt.short : words.routes)[legacy.provider];
+  return route.registered
+    ? routePresentation(route.registered)[0]
+    : route.provider;
+}
 const levels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 
 export type ListPick = { provider: PiProvider; model: string };
@@ -71,6 +84,7 @@ function RouteSection({
   thinking,
   busy,
   onSelect,
+  unavailable,
 }: {
   section: Section;
   group: string;
@@ -79,9 +93,9 @@ function RouteSection({
   thinking?: string;
   busy?: boolean;
   onSelect: (pick: ListPick) => void;
+  unavailable?: (model: ModelChoice) => string | undefined;
 }) {
   const { route, models, ready } = section;
-  const name = words.routes[route.provider];
   const headingId = `${group}-${route.provider}`;
   const chosen = (m: ModelChoice) =>
     selected?.provider === route.provider && selected.model === m.id;
@@ -90,7 +104,7 @@ function RouteSection({
     const describedBy = description
       ? `${group}-${route.provider}-${m.id}`
       : undefined;
-    const reason = refused(m) ? words.unavailable : undefined;
+    const reason = refused(m) ? words.unavailable : unavailable?.(m);
     return (
       <label
         key={m.id}
@@ -102,7 +116,7 @@ function RouteSection({
           name={group}
           data-testid={`model-${route.provider}-${m.id}`}
           checked={chosen(m)}
-          disabled={busy || !ready || !!reason}
+          disabled={busy || !ready || route.unavailable || !!reason}
           aria-describedby={describedBy}
           onChange={() => onSelect({ provider: route.provider, model: m.id })}
         />
@@ -130,15 +144,28 @@ function RouteSection({
     <section
       className="ml-sec"
       data-testid={`model-route-${route.provider}`}
-      data-off={!ready || undefined}
+      data-off={!ready || route.unavailable || undefined}
       aria-labelledby={headingId}
     >
       <h3 className="ml-route" id={headingId}>
         <LetterMark mark={route.mark} tone={route.tone} small />
-        <span>{name}</span>
+        <span>
+          {routeName(route)}
+          {route.registered && (
+            <span
+              className="md-note ml-region"
+              data-testid={`model-region-${route.provider}`}
+              data-region={route.registered.region}
+            >
+              {accountRegion(route.registered)}
+            </span>
+          )}
+        </span>
       </h3>
-      {!ready ? (
-        <p className="md-note">
+      {route.unavailable ? (
+        <p className="md-note">{connections.unavailableRow}</p>
+      ) : !ready ? (
+        <p className="md-note" data-testid="claude-provider-unavailable">
           {txt.claudeUnconfirmed}{" "}
           <a
             data-testid="settings-claude"
@@ -166,32 +193,46 @@ function RouteSection({
 /** Nothing is connected: each route the product offers as a quick link to
  * where it is connected in Settings › Tekoäly, in the same two groups. */
 function EmptyList({ routes }: { routes: readonly ModelRoute[] }) {
+  const offers = routes.filter((r) => !r.existingOnly && !r.unavailable);
+  const unique = offers.filter(
+    (r, i) =>
+      !r.registered ||
+      !offers
+        .slice(0, i)
+        .some(
+          (other) =>
+            other.registered?.service === r.registered?.service &&
+            other.registered?.payment === r.registered?.payment,
+        ),
+  );
   return (
     <div className="ml-empty" data-testid="model-list-empty">
       <p>
         <strong>{txt.emptyTitle}</strong>
       </p>
       <p className="md-note">{txt.emptyText}</p>
-      {routeGroups.map((g) => (
-        <div key={g} className="ml-empty-g">
-          <h2 className="ml-gh">{txt.groups[g]}</h2>
-          <div className="ml-quicks">
-            {routes
-              .filter((r) => r.group === g && !r.existingOnly)
-              .map((r) => (
-                <a
-                  key={r.provider}
-                  className="ml-quick"
-                  data-testid={`model-connect-${r.provider}`}
-                  href={settingsHref("tekoaly", r.settingsRow)}
-                >
-                  <LetterMark mark={r.mark} tone={r.tone} small />
-                  {txt.short[r.provider]}
-                </a>
-              ))}
+      {routeGroups
+        .filter((g) => unique.some((r) => r.group === g))
+        .map((g) => (
+          <div key={g} className="ml-empty-g">
+            <h2 className="ml-gh">{txt.groups[g]}</h2>
+            <div className="ml-quicks">
+              {unique
+                .filter((r) => r.group === g)
+                .map((r) => (
+                  <a
+                    key={r.provider}
+                    className="ml-quick"
+                    data-testid={`model-connect-${r.provider}`}
+                    href={settingsHref("tekoaly", r.settingsRow)}
+                  >
+                    <LetterMark mark={r.mark} tone={r.tone} small />
+                    {routeName(r, true)}
+                  </a>
+                ))}
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
       <a
         className="md-note"
         data-testid="model-add-route"
@@ -219,6 +260,11 @@ export function ModelListPicker({
   onSelect,
   onThinking,
   onCommit,
+  showLinks = true,
+  auto,
+  unavailable,
+  beforeActions,
+  commitLabel = words.choose,
 }: {
   models: readonly ModelChoice[];
   routes?: readonly ModelRoute[];
@@ -230,8 +276,13 @@ export function ModelListPicker({
   /** Something outside the list (a session, the catalog) prevents choosing. */
   canCommit?: boolean;
   onSelect: (pick: ListPick) => void;
-  onThinking: (level: string) => void;
-  onCommit: () => void;
+  onThinking?: (level: string) => void;
+  onCommit?: () => void;
+  showLinks?: boolean;
+  auto?: { detail: string; selected: boolean; onSelect: () => void };
+  unavailable?: (model: ModelChoice) => string | undefined;
+  beforeActions?: React.ReactNode;
+  commitLabel?: string;
 }) {
   const group = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -243,6 +294,7 @@ export function ModelListPicker({
     }))
     .filter((g) => g.sections.length);
   const chosen = findListModel(models, selected);
+  const chosenRoute = routes.find((r) => r.provider === selected?.provider);
   useLayoutEffect(() => {
     // Open at the chosen model's route; a long list starts where you are.
     box.current
@@ -250,7 +302,7 @@ export function ModelListPicker({
       ?.closest("section")
       ?.scrollIntoView?.({ block: "nearest" });
   }, []);
-  if (!sections.length) return <EmptyList routes={routes} />;
+  if (!sections.length && !auto) return <EmptyList routes={routes} />;
   return (
     <div className="md-pick ml-pick" ref={box}>
       {refused(chosen) ? <p role="alert">{words.currentBroken}</p> : null}
@@ -258,6 +310,20 @@ export function ModelListPicker({
         <p className="md-note">{words.oldRefusal}</p>
       ) : null}
       <div className="ml-list" data-testid="model-list">
+        {auto && (
+          <label className="md-row">
+            <input
+              type="radio"
+              name={group}
+              data-testid="model-automatic"
+              checked={auto.selected}
+              disabled={busy}
+              onChange={auto.onSelect}
+            />
+            <span className="md-t">{words.automatic}</span>
+            <span className="md-note">{auto.detail}</span>
+          </label>
+        )}
         {groups.map((g) => (
           <div key={g.group} className="ml-group">
             <h2 className="ml-gh" data-testid={`model-group-${g.group}`}>
@@ -272,60 +338,79 @@ export function ModelListPicker({
                 thinking={thinking}
                 busy={busy}
                 onSelect={onSelect}
+                unavailable={unavailable}
               />
             ))}
           </div>
         ))}
       </div>
-      <div className="md-think">
-        <span>{words.thinking}</span>
-        <Segmented
-          label={words.thinking}
-          className="md-seg"
-          options={levels.map((level) => ({
-            id: level,
-            label: level,
-            icon: <ThinkingMark level={level} />,
-            title: words.supportedLevel(level),
-            isDisabled:
-              busy ||
-              !chosen ||
-              refused(chosen) ||
-              !chosen.thinking_levels?.includes(level),
-          }))}
-          value={chosen ? thinking : undefined}
-          onChange={onThinking}
-        />
-        <p className="md-note md-think-about">{words.thinkingShort}</p>
-      </div>
-      <div className="md-picker-actions ml-actions">
-        <span className="ml-links">
-          <a
-            className="md-note"
-            data-testid="model-default-settings"
-            href={settingsHref("tekoaly", "default-model")}
-          >
-            {words.changeDefault}
-          </a>
-          <a
-            className="md-note"
-            data-testid="model-add-route"
-            href={settingsHref("tekoaly")}
-          >
-            {txt.addMore}
-          </a>
-        </span>
-        <ControlButton
-          variant="primary"
-          size="page"
-          className="md-commit"
-          data-testid="model-commit"
-          isDisabled={busy || !canCommit || !canApplyListPick(chosen, ready)}
-          onPress={onCommit}
-        >
-          {words.choose}
-        </ControlButton>
-      </div>
+      {onThinking && (
+        <div className="md-think">
+          <span>{words.thinking}</span>
+          <Segmented
+            label={words.thinking}
+            className="md-seg"
+            options={levels.map((level) => ({
+              id: level,
+              label: level,
+              icon: <ThinkingMark level={level} />,
+              title: words.supportedLevel(level),
+              isDisabled:
+                busy ||
+                !chosen ||
+                !chosenRoute ||
+                chosenRoute.unavailable ||
+                !ready(chosenRoute.provider) ||
+                refused(chosen) ||
+                !chosen.thinking_levels?.includes(level),
+            }))}
+            value={chosen ? thinking : undefined}
+            onChange={onThinking}
+          />
+          <p className="md-note md-think-about">{words.thinkingShort}</p>
+        </div>
+      )}
+      {beforeActions}
+      {(showLinks || onCommit) && (
+        <div className="md-picker-actions ml-actions">
+          {showLinks && (
+            <span className="ml-links">
+              <a
+                className="md-note"
+                data-testid="model-default-settings"
+                href={settingsHref("tekoaly", "default-model")}
+              >
+                {words.changeDefault}
+              </a>
+              <a
+                className="md-note"
+                data-testid="model-add-route"
+                href={settingsHref("tekoaly")}
+              >
+                {txt.addMore}
+              </a>
+            </span>
+          )}
+          {onCommit && (
+            <ControlButton
+              variant="primary"
+              size="page"
+              className="md-commit"
+              data-testid="model-commit"
+              isDisabled={
+                busy ||
+                !canCommit ||
+                !chosenRoute ||
+                chosenRoute.unavailable ||
+                !canApplyListPick(chosen, ready)
+              }
+              onPress={onCommit}
+            >
+              {commitLabel}
+            </ControlButton>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { ModelField } from "./ModelField";
-import { type ModelChoice, ModelPicker } from "./ModelPicker";
+import { ModelListPicker } from "./ModelListPicker";
+import { backgroundExcluded, type ModelChoice } from "./ModelPicker";
 import {
   RecapSettings,
   type RecapSettingsValue,
@@ -35,11 +36,17 @@ function Section({ initial }: { initial: RecapSettingsValue }) {
             models={models}
           >
             {(close) => (
-              <ModelPicker
+              <ModelListPicker
                 models={models}
-                selected={chosen}
+                ready={() => true}
+                selected={
+                  chosen
+                    ? { provider: "claude-bridge", model: chosen }
+                    : undefined
+                }
+                showLinks={false}
                 unavailable={(m) =>
-                  /fable|opus/.test(m.id) ? "Ei taustatöihin" : undefined
+                  backgroundExcluded(m) ? "Ei taustatöihin" : undefined
                 }
                 auto={{
                   detail: "Nyt Sonnet 5.5",
@@ -49,8 +56,11 @@ function Section({ initial }: { initial: RecapSettingsValue }) {
                     close();
                   },
                 }}
-                onSelect={(id) => {
-                  setValue({ ...value, model: `claude-bridge/${id}` });
+                onSelect={(pick) => {
+                  setValue({
+                    ...value,
+                    model: `${pick.provider}/${pick.model}`,
+                  });
                   close();
                 }}
               />

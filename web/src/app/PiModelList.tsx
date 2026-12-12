@@ -10,9 +10,14 @@ import {
   providerPrefix,
   refused,
 } from "../components/ModelPicker";
-import { presentedRoutes, routeOf } from "../components/modelRoutes";
+import { routeOf } from "../components/modelRoutes";
 import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
+import {
+  ModelPickerSettingsError,
+  pickerRoutes,
+  useModelPickerServer,
+} from "./modelPickerRoutes";
 import type { Choice } from "./PiModelSelector";
 import { usePiModels } from "./PiModels";
 import { settingsHref } from "./settingsRoute";
@@ -42,6 +47,8 @@ export function PiModelList({
   commitOnClose: RefObject<(() => void) | null>;
 }) {
   const { data, error, refresh } = usePiModels();
+  const { server, retry } = useModelPickerServer();
+  const routes = server ? pickerRoutes(server) : [];
   const [draft, setDraft] = useState<ListPick & { thinking?: string }>();
   useEffect(() => {
     refresh();
@@ -58,7 +65,13 @@ export function PiModelList({
   const ready = (provider: PiProvider) =>
     provider !== "claude-bridge" || claudeReady === true;
   const chosen = data && findListModel(data.models, selected);
-  const canApply = !!csrf && !unavailable && canApplyListPick(chosen, ready);
+  const route = routes.find((r) => r.provider === selected?.provider);
+  const canApply =
+    !!csrf &&
+    !unavailable &&
+    !!route &&
+    !route.unavailable &&
+    canApplyListPick(chosen, ready);
   // The host calls this at dismissal, not on unmount (which may be navigation
   // or a session change). A refused or otherwise blocked draft is discarded.
   useLayoutEffect(() => {
@@ -87,23 +100,20 @@ export function PiModelList({
   ]);
   useEffect(() => {
     if (!data) return;
-    const provider =
-      current?.split("/")[0] ?? data.default_provider ?? "openai-codex";
-    const model = current?.replace(providerPrefix, "") ?? data.default_model;
     onBlocked?.(
       refused(
-        data.models.find(
-          (m) => routeOf(m.provider) === provider && m.id === model,
-        ),
+        findListModel(data.models, model ? { provider, model } : undefined),
       ),
     );
-  }, [data, current, onBlocked]);
+  }, [data, provider, model, onBlocked]);
+  if (server === null) return <ModelPickerSettingsError retry={retry} />;
   // A chosen Claude model waits for its sign-in, rather than flashing as
   // unconfirmed while the sign-in is still being read.
   const chosenProvider =
     selected?.provider ?? routeOf(data?.default_provider ?? undefined);
   if (
     !data ||
+    !server ||
     (claudeReady === undefined && chosenProvider === "claude-bridge")
   )
     return (
@@ -135,7 +145,7 @@ export function PiModelList({
       ) : null}
       <ModelListPicker
         models={data.models}
-        routes={presentedRoutes(data.routes)}
+        routes={routes}
         ready={ready}
         selected={selected}
         thinking={thinking}

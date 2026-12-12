@@ -2548,7 +2548,7 @@ test("@browser-conversation unsupported account model is not mistaken for expire
   ).toHaveCount(0);
   await page.getByTestId("model-unavailable").getByRole("button").click();
   const picker = page.locator(".ah-actionable-notices .ah-pi-model-selector");
-  await picker.getByTestId("model-gpt-6-astra").check();
+  await picker.getByTestId("model-openai-codex-gpt-6-astra").check();
   await page.request.get("/fixture/scenario?value=ready");
   const oldURL = page.url();
   await picker.getByTestId(/^(model-commit|conversation-model-start)$/).click();

@@ -280,12 +280,15 @@ test("@account-settings Pi default model is read from native models and saved", 
   await openDefaultModel(page);
   const older = page.getByTestId("older-models-toggle");
   await expect(
-    page.getByRole("radio").and(page.getByTestId("model-gpt-5.4")),
+    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.4")),
   ).not.toBeVisible();
   await older.click();
-  await page.getByRole("radio").and(page.getByTestId("model-gpt-5.4")).click();
+  await page
+    .getByRole("radio")
+    .and(page.getByTestId("model-openai-codex-gpt-5.4"))
+    .click();
   await expect(
-    page.getByRole("radio").and(page.getByTestId("model-gpt-5.4")),
+    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.4")),
   ).toBeChecked();
   await page.reload();
   await page
@@ -294,10 +297,10 @@ test("@account-settings Pi default model is read from native models and saved", 
     .click();
   await openDefaultModel(page);
   await expect(
-    page.getByRole("radio").and(page.getByTestId("model-gpt-5.4")),
+    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.4")),
   ).toBeChecked();
   await expect(
-    page.getByRole("radio").and(page.getByTestId("model-gpt-5.4")),
+    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.4")),
   ).toBeVisible();
 });
 
@@ -608,7 +611,7 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
     .click();
   await openDefaultModel(page);
   await expect(
-    page.getByRole("radio").and(page.getByTestId("model-gpt-5.5")),
+    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.5")),
   ).toBeChecked();
   await expect(
     page.getByRole("button").and(page.getByTestId("segment-high")),
@@ -632,7 +635,7 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
   ).toBeDisabled();
   await page
     .getByRole("radio")
-    .and(page.getByTestId("model-gpt-6-astra"))
+    .and(page.getByTestId("model-openai-codex-gpt-6-astra"))
     .check();
   await page
     .getByRole("button")
@@ -677,7 +680,9 @@ test("@account-settings refused defaults and observation-only fallback cannot wr
     .click();
   await openDefaultModel(page);
   await expect(
-    page.getByRole("radio").and(page.getByTestId("model-gpt-6-astra")),
+    page
+      .getByRole("radio")
+      .and(page.getByTestId("model-openai-codex-gpt-6-astra")),
   ).toBeDisabled();
   await expect(page.getByTestId("model-catalog-unavailable")).toBeVisible();
 });
@@ -731,16 +736,10 @@ test.describe("credential settings", () => {
       .and(page.getByTestId("settings-tekoaly"))
       .click();
     await openDefaultModel(page);
-    await expect(
-      page.getByRole("button").and(page.getByTestId("segment-openai")),
-    ).toHaveAttribute("aria-pressed", "true");
-    await page
-      .getByRole("button")
-      .and(page.getByTestId("segment-openai-codex"))
-      .click();
+    await expect(page.getByTestId("model-route-openai")).toBeVisible();
     await page
       .getByRole("radio")
-      .and(page.getByTestId("model-gpt-6.1-sol"))
+      .and(page.getByTestId("model-openai-codex-gpt-6.1-sol"))
       .click();
     await expect
       .poll(
@@ -793,12 +792,10 @@ test.describe("credential settings", () => {
     expect(credentials.google).toEqual({ present: true, suffix: "gem1" });
     expect(JSON.stringify(credentials).includes(key)).toBe(false);
     await openDefaultModel(page);
-    await expect(page.getByTestId("segment-google")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
     await expect(
-      page.getByRole("radio").and(page.getByTestId("model-gemini-4-argon")),
+      page
+        .getByRole("radio")
+        .and(page.getByTestId("model-google-gemini-4-argon")),
     ).toBeVisible();
   });
 
@@ -858,15 +855,15 @@ test.describe("credential settings", () => {
     expect(read).not.toContain("synthetic-access");
     expect(read).not.toContain("synthetic-refresh");
     await openDefaultModel(page);
-    await expect(page.getByTestId("segment-google-ai-ultra")).toBeVisible();
-    await page.getByTestId("segment-google-ai-ultra").click();
     for (const id of [
       "gemini-4-hydrogen",
       "gemini-4-neon",
       "gemini-4-carbon",
       "gemini-3.5-flash-lite",
     ])
-      await expect(page.getByTestId(`model-${id}`)).toBeVisible();
+      await expect(
+        page.getByTestId(`model-google-ai-ultra-${id}`),
+      ).toBeVisible();
 
     // A native sign-in which can no longer refresh stays repairable.
     await page.route("**/api/v1/pi/google-login", (route) =>
@@ -897,11 +894,13 @@ test.describe("credential settings", () => {
       .click();
     await openDefaultModel(page);
     await expect(
-      page.getByRole("button").and(page.getByTestId("segment-anthropic")),
-    ).toHaveAttribute("aria-pressed", "true");
+      page
+        .getByTestId("model-route-anthropic")
+        .getByRole("radio", { checked: true }),
+    ).toBeVisible();
     await page
       .getByRole("radio")
-      .and(page.getByTestId("model-claude-opus-5-5"))
+      .and(page.getByTestId("model-anthropic-claude-opus-5-5"))
       .click();
     await expect
       .poll(async () => {
@@ -911,9 +910,7 @@ test.describe("credential settings", () => {
         return `${models.default_provider}/${models.default_model}`;
       })
       .toBe("anthropic/claude-opus-5-5");
-    await expect(
-      page.getByRole("button").and(page.getByTestId("segment-deepseek")),
-    ).toHaveCount(0);
+    await expect(page.getByTestId("model-route-deepseek")).toHaveCount(0);
     await page
       .getByRole("navigation")
       .and(page.getByTestId("settings-navigation"))
@@ -1134,12 +1131,10 @@ test("@account-settings Claude native code sign-in and provider-qualified picker
   // The catalog above is mocked from here on: read the page again.
   await page.reload();
   await openDefaultModel(page);
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("segment-claude-bridge"))
-    .click();
   await expect(
-    page.getByRole("radio").and(page.getByTestId("model-claude-fable-5-1")),
+    page
+      .getByRole("radio")
+      .and(page.getByTestId("model-claude-bridge-claude-fable-5-1")),
   ).toBeChecked();
   expect(writes).toEqual([]);
   await page.getByRole("button").and(page.getByTestId("segment-high")).click();

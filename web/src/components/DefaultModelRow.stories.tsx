@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { Segmented } from "./ControlElements";
 import { DefaultModelRow } from "./DefaultModelRow";
-import { type ModelChoice, ModelPicker } from "./ModelPicker";
+import { ModelListPicker } from "./ModelListPicker";
+import type { ModelChoice } from "./ModelPicker";
 import { Surface } from "./Surface";
 
 const models: ModelChoice[] = [
@@ -34,17 +34,13 @@ const meta = {
         style={{ maxWidth: 760, marginBottom: 520 }}
       >
         <DefaultModelRow {...args} model={model} thinking={thinking}>
-          <Segmented
-            label="Palveluntarjoaja"
-            value="claude-bridge"
-            options={[{ id: "claude-bridge", label: "Claude-tilaus" }]}
-            onChange={() => {}}
-          />
-          <ModelPicker
+          <ModelListPicker
             models={args.models ?? []}
-            selected={model}
+            ready={() => true}
+            selected={model ? { provider: "claude-bridge", model } : undefined}
             thinking={thinking}
-            onSelect={setModel}
+            onSelect={(pick) => setModel(pick.model)}
+            showLinks={false}
             onThinking={setThinking}
           />
         </DefaultModelRow>

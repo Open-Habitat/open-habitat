@@ -60,11 +60,13 @@ for (const surface of ["settings-sidebar", "home", "workspace"] as const) {
     );
     await page
       .getByRole("radio")
-      .and(page.getByTestId("model-gpt-6.1-sol"))
+      .and(page.getByTestId("model-openai-codex-gpt-6.1-sol"))
       .click();
     expect((await saved).status()).toBe(200);
     await expect(
-      page.getByRole("radio").and(page.getByTestId("model-gpt-6.1-sol")),
+      page
+        .getByRole("radio")
+        .and(page.getByTestId("model-openai-codex-gpt-6.1-sol")),
     ).toBeChecked();
     const sidebarPlus = nav
       .getByRole("button")

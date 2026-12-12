@@ -203,9 +203,9 @@ for (const entry of ["home", "sidebar", "workspace"] as const) {
         await plus.click();
       }
       await expect(
-        dialog.getByTestId("model-gpt-5.3-codex-spark"),
+        dialog.getByTestId("model-openai-codex-gpt-5.3-codex-spark"),
       ).toBeDisabled();
-      await dialog.getByTestId("model-gpt-6.1-sol").check();
+      await dialog.getByTestId("model-openai-codex-gpt-6.1-sol").check();
       await dialog
         .getByTestId(/^(model-commit|conversation-model-start)$/)
         .click();

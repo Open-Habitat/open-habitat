@@ -20,22 +20,23 @@ export type RegisteredModelRoute = {
  * key billed by use. Settings › Tekoäly and the one-list picker group by it. */
 export type RouteGroup = "subscription" | "key";
 
-/** One Pi provider id as the person meets it: its group, its letter mark and
- * the Settings › Tekoäly row where it is connected. The name is the models
- * catalog's `routes` text. The order of this list is the settings order,
- * which the picker repeats so a person recognises what they connected. A
- * provider the host adds later is exposed on the contract first; this is only
- * the presentation of the existing picker links until they are redesigned. */
+/** A registry route as shown in the picker. Marks and Settings links are
+ * presentation; the registry owns membership, payment and region. */
 export type ModelRoute = {
-  provider: PresentedPiProvider;
+  provider: PiProvider;
   group: RouteGroup;
+  registered?: RegisteredModelRoute;
+  unavailable?: boolean;
   mark: string;
   tone: 0 | 1 | 2 | 3;
   settingsRow: SettingsRow;
   existingOnly?: boolean;
 };
 
-export const modelRoutes: readonly ModelRoute[] = [
+type LegacyRoute = ModelRoute & { provider: PresentedPiProvider };
+
+// Story fixtures and the names/links kept for established Settings rows.
+export const modelRoutes: readonly LegacyRoute[] = [
   {
     provider: "openai-codex",
     group: "subscription",
@@ -90,23 +91,9 @@ export const modelRoutes: readonly ModelRoute[] = [
 
 export const routeGroups: readonly RouteGroup[] = ["subscription", "key"];
 
-/** Preserve today's links and marks; the host supplies membership and order. */
-export function presentedRoutes(routes?: readonly RegisteredModelRoute[]) {
-  if (!routes) return modelRoutes;
-  return routes.flatMap((r) => {
-    const presentation = modelRoutes.find((p) => p.provider === r.provider);
-    if (!presentation) return [];
-    const group: RouteGroup = r.payment === "api_key" ? "key" : "subscription";
-    return [
-      {
-        ...presentation,
-        group,
-        existingOnly:
-          presentation.existingOnly || r.existing_only || r.interactive_only,
-      },
-    ];
-  });
-}
+/** Localized legacy names apply only to these known provider IDs. */
+export const legacyRoute = (provider: PiProvider) =>
+  modelRoutes.find((r) => r.provider === provider);
 
 /** A model's route; the catalog leaves the provider out for ChatGPT. */
 export const routeOf = (provider?: PiProvider): PiProvider =>

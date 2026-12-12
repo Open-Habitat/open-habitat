@@ -16,7 +16,9 @@ async function settings(page: Page) {
     .click();
   await openDefault(page);
   await expect(
-    page.getByRole("radio").and(page.getByTestId("model-gpt-6.1-sol")),
+    page
+      .getByRole("radio")
+      .and(page.getByTestId("model-openai-codex-gpt-6.1-sol")),
   ).toBeVisible();
 }
 /** The default model's chooser opens from its settings row. */
@@ -30,7 +32,7 @@ async function openDefault(page: Page) {
   ).toBeVisible();
 }
 
-test("provider browsing never chooses or saves, even with an older first catalog row", async ({
+test("opening the list and browsing older models never changes the default", async ({
   page,
 }) => {
   let writes = 0;
@@ -65,28 +67,17 @@ test("provider browsing never chooses or saves, even with an older first catalog
   await settings(page);
   const sol = page
     .getByRole("radio")
-    .and(page.getByTestId("model-gpt-6.1-sol"));
+    .and(page.getByTestId("model-openai-codex-gpt-6.1-sol"));
   await expect(sol).toBeChecked();
   const older = page.locator("details.md-more");
   await expect(older).not.toHaveAttribute("open");
-  for (let i = 0; i < 2; i++) {
-    await page
-      .getByRole("button")
-      .and(page.getByTestId("segment-claude-bridge"))
-      .click();
-    await expect(
-      page.getByRole("radio").and(page.getByTestId("model-claude-fable-5-1")),
-    ).not.toBeChecked();
-    await page
-      .getByRole("button")
-      .and(page.getByTestId("segment-openai-codex"))
-      .click();
-    await expect(sol).toBeChecked();
-    await expect(older).not.toHaveAttribute("open");
-  }
-  expect(writes).toBe(0);
+  const claude = page.getByTestId("model-claude-bridge-claude-fable-5-1");
+  await expect(claude).toBeVisible();
+  await expect(claude).not.toBeChecked();
   await page.getByTestId("older-models-toggle").click();
   await expect(older).toHaveAttribute("open");
+  await expect(sol).toBeChecked();
+  expect(writes).toBe(0);
   initial = "gpt-5.4";
   await page.reload();
   await page
@@ -95,7 +86,7 @@ test("provider browsing never chooses or saves, even with an older first catalog
     .click();
   await openDefault(page);
   await expect(
-    page.getByRole("radio").and(page.getByTestId("model-gpt-5.4")),
+    page.getByRole("radio").and(page.getByTestId("model-openai-codex-gpt-5.4")),
   ).toBeChecked();
   await expect(older).toHaveAttribute("open");
 });
@@ -106,10 +97,10 @@ test("a model choice shows at once with its thinking levels, Pi confirms in the 
   await settings(page);
   const sol = page
     .getByRole("radio")
-    .and(page.getByTestId("model-gpt-6.1-sol"));
+    .and(page.getByTestId("model-openai-codex-gpt-6.1-sol"));
   const nova = page
     .getByRole("radio")
-    .and(page.getByTestId("model-gpt-6-nova"));
+    .and(page.getByTestId("model-openai-codex-gpt-6-nova"));
   const high = page.getByRole("button").and(page.getByTestId("segment-high"));
   const releases: (() => void)[] = [];
   let fail = false;
@@ -191,9 +182,7 @@ test("a model choice shows at once with its thinking levels, Pi confirms in the 
   await expect(high).toHaveAttribute("aria-pressed", "true");
 });
 
-test("unsigned Claude is unavailable despite catalog entries; connections link", async ({
-  page,
-}) => {
+test("unsigned Claude is hidden despite catalog entries", async ({ page }) => {
   await page.route("**/api/v1/pi/claude-login", (route) =>
     route.fulfill({ json: { schema_version: 1, state: "missing" } }),
   );
@@ -209,20 +198,7 @@ test("unsigned Claude is unavailable despite catalog entries; connections link",
     await route.fulfill({ response, json: body });
   });
   await settings(page);
-  await expect(
-    page.getByRole("button").and(page.getByTestId("segment-claude-bridge")),
-  ).toBeDisabled();
-  await expect(page.getByTestId("claude-provider-unavailable")).toBeVisible();
-  // Without a saved sign-in, the link lands on the quick choice.
-  await page
-    .getByTestId("claude-provider-unavailable")
-    .getByRole("link")
-    .and(page.getByTestId("settings-claude"))
-    .click();
-  await expect(page).toHaveURL(/\/settings\/ai#claude$/);
-  await expect(
-    page.getByRole("button").and(page.getByTestId("claude-sign-in-start")),
-  ).toBeFocused();
+  await expect(page.getByTestId("model-route-claude-bridge")).toHaveCount(0);
 });
 
 for (const [device, viewport] of [
@@ -284,7 +260,7 @@ for (const [device, viewport] of [
     });
     const nova = menu
       .getByRole("radio")
-      .and(page.getByTestId("model-gpt-6-nova"));
+      .and(page.getByTestId("model-openai-codex-gpt-6-nova"));
     await nova.click();
     await expect(nova).toBeChecked();
     await expect(trigger).toHaveAttribute("data-model", "gpt-6-nova");

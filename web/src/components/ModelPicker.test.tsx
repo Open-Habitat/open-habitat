@@ -1,12 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { backgroundExcluded, ModelPicker } from "./ModelPicker";
+import { ModelListPicker } from "./ModelListPicker";
+import { backgroundExcluded } from "./ModelPicker";
 
 describe("native model observations", () => {
   it("blocks a recent refusal, but permits an old refusal and an untried future family", () => {
     const choose = vi.fn();
     render(
-      <ModelPicker
+      <ModelListPicker
+        ready={() => true}
         models={[
           {
             id: "recent",
@@ -23,27 +25,34 @@ describe("native model observations", () => {
           },
           { id: "future", name: "Future" },
         ]}
-        selected="old"
+        selected={{ provider: "openai-codex", model: "old" }}
         onSelect={choose}
       />,
     );
-    const recent = screen.getByTestId("model-recent");
+    const recent = screen.getByTestId("model-openai-codex-recent");
     expect((recent as HTMLInputElement).disabled).toBe(true);
-    expect(screen.getByTestId("model-old").closest("details")?.open).toBe(true);
-    expect((screen.getByTestId("model-old") as HTMLInputElement).disabled).toBe(
-      false,
-    );
-    fireEvent.click(screen.getByTestId("model-future"));
-    expect(choose).toHaveBeenCalledWith("future");
+    expect(
+      screen.getByTestId("model-openai-codex-old").closest("details")?.open,
+    ).toBe(true);
+    expect(
+      (screen.getByTestId("model-openai-codex-old") as HTMLInputElement)
+        .disabled,
+    ).toBe(false);
+    fireEvent.click(screen.getByTestId("model-openai-codex-future"));
+    expect(choose).toHaveBeenCalledWith({
+      provider: "openai-codex",
+      model: "future",
+    });
   });
   it("offers only native supported thinking levels, not a guessed high/xhigh capability", () => {
     const thinking = vi.fn();
     render(
-      <ModelPicker
+      <ModelListPicker
+        ready={() => true}
         models={[
           { id: "capped", name: "Capped", thinking_levels: ["off", "low"] },
         ]}
-        selected="capped"
+        selected={{ provider: "openai-codex", model: "capped" }}
         thinking="low"
         onSelect={vi.fn()}
         onThinking={thinking}
@@ -62,13 +71,13 @@ describe("background use (Tilannekatsaus › Malli)", () => {
     const choose = vi.fn();
     const automatic = vi.fn();
     render(
-      <ModelPicker
+      <ModelListPicker
+        ready={() => true}
         models={[
           { id: "claude-opus-5-5", name: "Opus 5.5" },
           { id: "proxy", name: "Fable via proxy" },
           { id: "claude-sonnet-5-5", name: "Sonnet 5.5" },
         ]}
-        selected="claude-sonnet-5-5"
         onSelect={choose}
         unavailable={(m) => (backgroundExcluded(m) ? "x" : undefined)}
         auto={{ detail: "", selected: true, onSelect: automatic }}
@@ -78,14 +87,21 @@ describe("background use (Tilannekatsaus › Malli)", () => {
     expect(auto.checked).toBe(true);
     // Automatic is the choice, so the model it now picks is not checked.
     expect(
-      (screen.getByTestId("model-claude-sonnet-5-5") as HTMLInputElement)
-        .checked,
+      (
+        screen.getByTestId(
+          "model-openai-codex-claude-sonnet-5-5",
+        ) as HTMLInputElement
+      ).checked,
     ).toBe(false);
     for (const id of ["claude-opus-5-5", "proxy"])
       expect(
-        (screen.getByTestId(`model-${id}`) as HTMLInputElement).disabled,
+        (screen.getByTestId(`model-openai-codex-${id}`) as HTMLInputElement)
+          .disabled,
       ).toBe(true);
-    fireEvent.click(screen.getByTestId("model-claude-sonnet-5-5"));
-    expect(choose).toHaveBeenCalledWith("claude-sonnet-5-5");
+    fireEvent.click(screen.getByTestId("model-openai-codex-claude-sonnet-5-5"));
+    expect(choose).toHaveBeenCalledWith({
+      provider: "openai-codex",
+      model: "claude-sonnet-5-5",
+    });
   });
 });
