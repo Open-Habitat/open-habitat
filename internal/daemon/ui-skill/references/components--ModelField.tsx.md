@@ -7,7 +7,12 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { controlClassName } from "./ControlElements";
 import { Icon } from "./Icon";
 import { LetterMark } from "./Integrations";
-import { type ModelChoice, type PiProvider, refused } from "./ModelPicker";
+import {
+  type ModelChoice,
+  type PiProvider,
+  type PresentedPiProvider,
+  refused,
+} from "./ModelPicker";
 import { modelDisplayName, thinkingDisplayName } from "./modelPresentation";
 import "./ModelPicker.css";
 import "./Settings.css";
@@ -19,7 +24,7 @@ const txt = liveText(modelsText);
 
 // The route a person recognizes: "Sonnet 5" can come from a subscription or a
 // key, and a broken default is usually broken in its route.
-const marks: Record<PiProvider, [string, 1 | 2 | 3]> = {
+const marks: Record<PresentedPiProvider, [string, 1 | 2 | 3]> = {
   "openai-codex": ["Ch", 1],
   "claude-bridge": ["Cl", 2],
   "google-ai-ultra": ["Gu", 3],
@@ -36,7 +41,7 @@ export function providerRoute(
   provider: string,
 ): [string, string, 1 | 2 | 3] | undefined {
   if (!Object.hasOwn(marks, provider)) return undefined;
-  const known = provider as PiProvider;
+  const known = provider as PresentedPiProvider;
   return [txt.routes[known], ...marks[known]];
 }
 
