@@ -1945,9 +1945,12 @@ export default function (pi) {
       const processes = facts.open.filter(p => p.startTime < launchedAt && !facts.reported.has(key(p))).slice(-20);
       const waited = new Set(processes.filter(p => p.wakes).flatMap(p => waitOperands(p.command)));
       const sessionId = ctx.sessionManager.getSessionId?.();
+      // The first turn may run after a reload; its reader cannot use the
+      // ExtensionContext that belonged to the disposed runner.
+      const cwd = ctx.cwd;
       const since = branch.reduce((t, e) => Math.max(t, Date.parse(e?.timestamp ?? '') || 0), 0);
-      const read = () => typeof sessionId === 'string' && sessionId && ctx.cwd
-        ? readSpinoffs({ sessionId, cwd: ctx.cwd, since, waited, reported: facts.runs }).catch(() => unread)
+      const read = () => typeof sessionId === 'string' && sessionId && cwd
+        ? readSpinoffs({ sessionId, cwd, since, waited, reported: facts.runs }).catch(() => unread)
         : Promise.resolve(unread);
       return { processes, spinoffs: read(), read, at: Date.now(), stopped, turnCut: facts.turnCut, restartCut: facts.restartCut };
     } catch { return null; }

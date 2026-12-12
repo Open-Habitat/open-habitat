@@ -504,7 +504,7 @@ test('a queued owner follow-up the owner cleared transfers nothing to a later ex
   assert.deepEqual(waitingRequests(branch).map(w => w.message_id), [second.message_id], 'the extension message settles no request');
 });
 
-test('a restart between a participant\'s message and a scheduled wake keeps the wake text-only', async t => {
+test('restart and reload before a scheduled wake keep it text-only and preserve the catch-up reader', async t => {
   const f = await fixture(t);
   const sessionId = randomUUID();
   let pi = await launch(t, f, { sessionId });
@@ -514,12 +514,17 @@ test('a restart between a participant\'s message and a scheduled wake keeps the 
   await pi.waitSettled(from);
   await pi.stop();
   pi = await launch(t, f, { sessionId });
+  assert.equal(await pi.reload(), 'done');
+  // Wait out the launch inventory's freshness window. The next turn must
+  // rescan using a live cwd value, not the disposed extension runner.
+  await new Promise(resolve => setTimeout(resolve, 2100));
   f.provider.queue.push({ calls: [{ name: 'mark', args: { label: 'woken' } }] });
   from = pi.settledCount();
   const wake = { id: 'wk_0123456789abcdef', at: stamp(), set_at: stamp(), fired_at: stamp(), note: 'check the build' };
   const woke = await pi.bridge({ op: 'scheduled_wake', wake });
   assert.equal(woke.data.woken, true);
   await pi.waitSettled(from);
+  assert.ok(!pi.events.some(e => e.type === 'extension_error'));
   assert.deepEqual(await marks(f), []);
   assert.deepEqual(await hostileSaw(f), []);
 });
