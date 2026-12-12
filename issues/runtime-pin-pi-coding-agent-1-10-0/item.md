@@ -3,7 +3,7 @@ created: 2026-12-12
 updated: 2026-12-12
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: done
 priority: normal
 labels: [runtime-pin]
 provenance: other
@@ -13,6 +13,7 @@ lane: runtime-pins
 preparation: pending
 collision: [runtime/core/package-lock.json]
 lane_seq: 76
+closed: 2026-12-12
 ---
 
 # Pi 1.10.0 with the Claude bridge prompt fix, bringing GPT-6.3 Astra
@@ -31,6 +32,10 @@ A research run assesses this release before it is scheduled and writes its
 findings and a verdict (safe-to-bump, needs-work or hold) to research.md in
 this issue directory. A safe-to-bump release is raised automatically; anything
 else stays here for the conductor.
+
+## Acceptance Criteria
+
+- [x] Pi 1.10.0 offers GPT-6.3 Astra with ChatGPT sign-in and retains Claude prompt capture and tool restrictions. See [qualification results](result.md).
 
 ## Comments
 
