@@ -39,3 +39,9 @@ the conversation menu button is cut 9 px and the offer card title breaks inside 
 ### 2026-12-12T06:33:21Z · @jari
 
 (via conductor) 12.12.2026: build proto-header-crowding round 1 direction 4 Lukema (round 2026-12-12-otsakkeen-ahtaus-1, result in issues/proto-header-crowding/result.md).
+
+## Agent Runs
+
+### 2026-12-12T07:36:39Z · @worker-01m9mfa0
+
+Lukema header built (D2, D3, D6 fixed); D7 (WorkspaceStrip tiles at 390 px) is not part of it. Details and decisions for review in result.md.
