@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Page, Route } from "@playwright/test";
+import type { Page, Request, Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, test } from "./worker-host";
 
@@ -16,6 +16,31 @@ async function hostDown(page: Page, snapshot: (route: Route) => unknown) {
 async function hostUp(page: Page) {
   await page.unroute("**/api/v1/events*");
   await page.unroute("**/api/v1/snapshot");
+}
+
+// With the host unreachable, a message is not written to it: the send takes
+// it into the device's outbox, where it waits in line, and Edit gives the
+// same words back to the field.
+async function sendWaitsOnDevice(page: Page, text: string) {
+  const writes: string[] = [];
+  const watch = (request: Request) => {
+    if (
+      request.method() === "POST" &&
+      /\/(send|steer|follow_up)$/.test(request.url())
+    )
+      writes.push(request.url());
+  };
+  page.on("request", watch);
+  const editor = page.getByTestId("message-input");
+  await expect(editor).toHaveValue(text);
+  await page.getByTestId("send").click();
+  await expect(page.getByTestId("outbox-cancel")).toHaveCount(1);
+  await expect(editor).toHaveValue("");
+  await page.getByTestId("outbox-edit").click();
+  await expect(page.getByTestId("outbox-cancel")).toHaveCount(0);
+  await expect(editor).toHaveValue(text);
+  page.off("request", watch);
+  expect(writes).toEqual([]);
 }
 
 test("@resilience failed reads recover in place without claiming an empty catalog", async ({
@@ -296,7 +321,7 @@ test("@resilience active conversation stays readable and blocks writes during sn
   await expect(editor).toHaveValue("Luonnos säilyy katkossa");
   await expect(page.getByTestId("conversation-recheck")).toHaveCount(0);
   await expect(page.getByTestId("connection-retry")).toHaveCount(1);
-  await expect(page.getByTestId("send")).toBeDisabled();
+  await sendWaitsOnDevice(page, "Luonnos säilyy katkossa");
   expect(
     await page
       .locator(".ah-composer .ah-control-reason")
@@ -389,7 +414,7 @@ test("@resilience working composer has one outage warning and the send stays in 
         ),
       ),
   ).toBe(true);
-  await expect(page.getByTestId("send")).toBeDisabled();
+  await sendWaitsOnDevice(page, "Luonnos säilyy katkossa");
   const inRow = await page.locator(".ah-cbox").evaluate((node) => {
     const editor = node.querySelector("textarea")?.getBoundingClientRect();
     const send = node
