@@ -810,6 +810,9 @@ export const parts: Record<CardId, Part> = {
     sel: ':is([data-testid="api-key-dialog"], [data-testid="ai-key-removal"]) [data-testid="cancel"]',
   },
   M53: { kind: "info", sel: '[data-testid="ai-plan-limit"]' },
+  M54: { kind: "panel", sel: '[data-testid="invite-open"]', opens: true },
+  M55: { kind: "once", sel: '[data-testid="invite-mint"]' },
+  M56: { kind: "once", sel: '[data-testid="invite-revoke"]' },
   RK01: {
     kind: "panel",
     sel: '[data-testid^="risky-"][data-testid$="-allow"]',
@@ -1036,6 +1039,8 @@ export const parts: Record<CardId, Part> = {
  * workspace, send a wish to a model). In the mode they wait,
  * so that nothing happens by accident while the person explores. */
 export const waiting: ReadonlySet<CardId> = new Set<CardId>([
+  "M55",
+  "M56",
   "WM02",
   "PK02",
   "PK05",

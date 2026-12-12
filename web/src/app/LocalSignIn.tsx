@@ -38,23 +38,27 @@ export function LocalFrame({ children }: { children: ReactNode }) {
 export function PasskeyProblem({ code }: { code: string }) {
   const t = useText(localSignInText);
   const title =
-    code === "cancelled"
-      ? t.cancelled
-      : ["passkey_rejected", "passkey_challenge_unavailable"].includes(code)
-        ? t.rejected
-        : code === "sign_in_link_expired"
-          ? t.expired
-          : code === "sign_in_link_used"
-            ? t.used
-            : code === "sign_in_link_invalid"
-              ? t.invalid
-              : code === "last_passkey"
-                ? t.last
-                : code === "account_name_unavailable"
-                  ? t.taken
-                  : code === "account_name_invalid"
-                    ? t.invalidName
-                    : t.unavailable;
+    code === "sign_in_link_revoked"
+      ? t.revoked
+      : code === "runtime_admission_disabled"
+        ? t.invitesDisabled
+        : code === "cancelled"
+          ? t.cancelled
+          : ["passkey_rejected", "passkey_challenge_unavailable"].includes(code)
+            ? t.rejected
+            : code === "sign_in_link_expired"
+              ? t.expired
+              : code === "sign_in_link_used"
+                ? t.used
+                : code === "sign_in_link_invalid"
+                  ? t.invalid
+                  : code === "last_passkey"
+                    ? t.last
+                    : code === "account_name_unavailable"
+                      ? t.taken
+                      : code === "account_name_invalid"
+                        ? t.invalidName
+                        : t.unavailable;
   return (
     <div data-testid="passkey-error" data-code={code}>
       <InlineNotice tone="warning" title={title} />
@@ -226,7 +230,11 @@ export function SetupPage({ secret }: { secret: string }) {
           if (c.signal.aborted) return;
           setDescription(d);
           setAccount(
-            d.kind === "setup" ? (d.suggested_account ?? "") : d.account,
+            d.kind === "recovery"
+              ? d.account
+              : d.kind === "setup"
+                ? (d.suggested_account ?? "")
+                : "",
           );
           if (d.kind === "setup") setDisplay(d.suggested_account ?? "");
           if (d.kind === "recovery") {
@@ -241,7 +249,7 @@ export function SetupPage({ secret }: { secret: string }) {
   }, [secret]);
   useEffect(() => {
     setCheck(undefined);
-    if (description?.kind !== "setup" || !account) return;
+    if (!description || description.kind === "recovery" || !account) return;
     const c = new AbortController();
     const timer = window.setTimeout(() => {
       void passkeyPost<NameCheck>(
@@ -307,12 +315,22 @@ export function SetupPage({ secret }: { secret: string }) {
     );
   const supported = passkeysSupported();
   const recovery = description?.kind === "recovery";
+  const invite = description?.kind === "invite";
+  const ended = [
+    "sign_in_link_revoked",
+    "sign_in_link_used",
+    "sign_in_link_expired",
+    "sign_in_link_invalid",
+    "runtime_admission_disabled",
+  ].includes(error);
   return (
     <main className="local-setup-page">
       <LocalFrame>
         <section className="local-setup" data-testid="setup-page">
           <header>
-            <p className="eyebrow">{recovery ? t.recovery : t.setup}</p>
+            <p className="eyebrow">
+              {recovery ? t.recovery : invite ? t.invite : t.setup}
+            </p>
             <h1>
               {!supported
                 ? t.unsupported
@@ -320,13 +338,17 @@ export function SetupPage({ secret }: { secret: string }) {
                   ? t.oldTitle
                   : recovery
                     ? t.recoveryTitle
-                    : t.setupTitle}
+                    : invite
+                      ? t.inviteTitle
+                      : ended
+                        ? t.signInLinkTitle
+                        : t.setupTitle}
             </h1>
           </header>
           {error && <PasskeyProblem code={error} />}
           {!supported ? (
             <p>{t.unsupportedHint}</p>
-          ) : description ? (
+          ) : description && !ended ? (
             answer && recovery ? (
               <>
                 <p>{t.oldHint}</p>
@@ -379,6 +401,8 @@ export function SetupPage({ secret }: { secret: string }) {
                       {description.display_name &&
                         ` · ${description.display_name}`}
                     </>
+                  ) : invite ? (
+                    t.inviteIntro(window.location.host, description.invited_by)
                   ) : (
                     t.setupIntro(window.location.host)
                   )}
@@ -413,9 +437,10 @@ export function SetupPage({ secret }: { secret: string }) {
                     />
                     {check?.state === "taken" && (
                       <div data-testid="name-taken">
-                        {account === description.suggested_account && (
-                          <p>{t.ssh}</p>
-                        )}
+                        {description.kind === "setup" &&
+                          account === description.suggested_account && (
+                            <p>{t.ssh}</p>
+                          )}
                         <div className="local-actions">
                           {check.alternatives.map((name) => (
                             <Button
@@ -472,6 +497,9 @@ export function SetupPage({ secret }: { secret: string }) {
                     ? t.oldNext
                     : t.expires(
                         formatDate(new Date(description.expires_at), {
+                          ...(invite
+                            ? ({ month: "short", day: "numeric" } as const)
+                            : {}),
                           hour: "numeric",
                           minute: "2-digit",
                         }),

@@ -4,12 +4,15 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/gateway"
+	"github.com/open-habitat/open-habitat/internal/invitation"
 )
 
 const fixtureLocalSubject = "local:aaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -41,6 +44,48 @@ type localFixtureBroker struct {
 	secret           string
 	grant            gateway.SignInGrant
 	used, boundOwner bool
+	invites          []fixtureInvitation
+	invitee          string
+}
+
+type fixtureInvitation struct {
+	row     invitation.Row
+	secret  string
+	expires time.Time
+}
+
+func (b *localFixtureBroker) Invites(_ context.Context, actor, operation string, request *invitation.Request) (invitation.Reply, error) {
+	b.lock.Lock()
+	defer b.lock.Unlock()
+	out := invitation.Reply{Enabled: true, Rows: []invitation.Row{}}
+	switch operation {
+	case invitation.List:
+		for _, g := range b.invites {
+			if b.now().Before(g.expires) {
+				out.Rows = append(out.Rows, g.row)
+			}
+		}
+	case invitation.Mint:
+		var secret [32]byte
+		var id [16]byte
+		_, _ = rand.Read(secret[:])
+		_, _ = rand.Read(id[:])
+		g := fixtureInvitation{secret: base64.RawURLEncoding.EncodeToString(secret[:]), expires: b.now().Add(invitation.Lifetime)}
+		g.row = invitation.Row{ID: hex.EncodeToString(id[:]), State: "open", Actor: actor, Note: request.Note, Administrator: request.Administrator, Expires: g.expires.UTC().Format(time.RFC3339)}
+		b.invites = append(b.invites, g)
+		out.Rows, out.Secret = []invitation.Row{g.row}, g.secret
+	case invitation.Revoke:
+		i := slices.IndexFunc(b.invites, func(g fixtureInvitation) bool { return g.row.ID == request.ID })
+		if i < 0 {
+			return invitation.Reply{}, gateway.GrantInvalid
+		}
+		if b.invites[i].row.State == "used" {
+			return invitation.Reply{}, gateway.GrantUsed
+		}
+		b.invites[i].row.State = "revoked"
+		out.Rows = []invitation.Row{b.invites[i].row}
+	}
+	return out, nil
 }
 
 func (b *localFixtureBroker) mint(w http.ResponseWriter) {
@@ -61,6 +106,21 @@ func (b *localFixtureBroker) mint(w http.ResponseWriter) {
 }
 func (b *localFixtureBroker) describe(secret string) (gateway.SignInGrant, error) {
 	if secret == "" || secret != b.secret {
+		for _, g := range b.invites {
+			if secret != g.secret {
+				continue
+			}
+			if g.row.State == "used" {
+				return gateway.SignInGrant{}, gateway.GrantUsed
+			}
+			if g.row.State == "revoked" {
+				return gateway.SignInGrant{}, gateway.GrantRevoked
+			}
+			if !b.now().Before(g.expires) {
+				return gateway.SignInGrant{}, gateway.GrantExpired
+			}
+			return gateway.SignInGrant{Kind: gateway.GrantInvite, Expires: g.expires, Actor: g.row.Actor, Administrator: g.row.Administrator}, nil
+		}
 		return gateway.SignInGrant{}, gateway.GrantInvalid
 	}
 	if b.used {
@@ -79,7 +139,8 @@ func (b *localFixtureBroker) GrantDescribe(_ context.Context, secret string) (ga
 func (b *localFixtureBroker) GrantNameCheck(_ context.Context, secret, name string) (gateway.AccountNameCheck, error) {
 	b.lock.Lock()
 	defer b.lock.Unlock()
-	if _, err := b.describe(secret); err != nil {
+	g, err := b.describe(secret)
+	if err != nil {
 		return gateway.AccountNameCheck{}, err
 	}
 	out := gateway.AccountNameCheck{State: "invalid", Alternatives: []string{}}
@@ -87,7 +148,7 @@ func (b *localFixtureBroker) GrantNameCheck(_ context.Context, secret, name stri
 		out.State = "taken"
 		out.Alternatives = []string{"alice-habitat"}
 	}
-	if name == "alice-habitat" {
+	if name == "alice-habitat" && g.Kind != gateway.GrantInvite || name == "bob" && g.Kind == gateway.GrantInvite && b.invitee == "" {
 		out.State = "free"
 	}
 	return out, nil
@@ -99,6 +160,19 @@ func (b *localFixtureBroker) GrantRedeem(_ context.Context, secret, subject, acc
 	if err != nil {
 		return grant, err
 	}
+	if grant.Kind == gateway.GrantInvite {
+		if b.invitee != "" || account != "bob" || subject == fixtureLocalSubject {
+			return gateway.SignInGrant{}, gateway.GrantRequest
+		}
+		b.invitee = subject
+		for i := range b.invites {
+			if b.invites[i].secret == secret {
+				b.invites[i].row.State = "used"
+			}
+		}
+		grant.Subject, grant.Account, grant.Redeemed = subject, account, true
+		return grant, nil
+	}
 	if subject != fixtureLocalSubject || (grant.Kind == gateway.GrantSetup && account != "alice-habitat") {
 		return gateway.SignInGrant{}, gateway.GrantRequest
 	}
@@ -109,16 +183,20 @@ func (b *localFixtureBroker) GrantRedeem(_ context.Context, secret, subject, acc
 func (b *localFixtureBroker) Exchange(_ context.Context, r gateway.BrokerRequest) (gateway.BrokerReply, error) {
 	b.lock.Lock()
 	defer b.lock.Unlock()
-	if !b.boundOwner || r.ID != fixtureLocalSubject {
+	m := b.identities[0]
+	switch {
+	case b.boundOwner && r.ID == fixtureLocalSubject:
+	case b.invitee != "" && r.ID == b.invitee:
+		m = b.identities[1]
+	default:
 		return gateway.BrokerReply{}, gateway.BrokerDenied
 	}
-	m := b.identities[0]
 	return gateway.BrokerReply{Route: &gateway.BrokerRoute{UID: uint32(m.UID), Username: m.Username, Socket: m.Socket}, Epoch: 1, Generation: 1}, nil
 }
 func (b *localFixtureBroker) LookupBound(_ context.Context, id string) (bool, error) {
 	b.lock.Lock()
 	defer b.lock.Unlock()
-	return b.boundOwner && id == fixtureLocalSubject, nil
+	return b.boundOwner && id == fixtureLocalSubject || b.invitee != "" && id == b.invitee, nil
 }
 func (b *localFixtureBroker) ListBound(context.Context) ([]gateway.BoundUser, error) {
 	b.lock.Lock()

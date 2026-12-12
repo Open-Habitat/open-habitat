@@ -10,11 +10,20 @@ const fi = {
     `Kirjaudu palvelimelle ${host} pääsyavaimella.`,
   recoveryHelp: (command: ReactNode) => (
     <>
-      Kadonnut pääsyavain? Palvelimen pääkäyttäjä tekee uuden kertakäyttölinkin
-      komennolla {command}.
+      Kadonnut pääsyavain? Omistajan tilin voi palauttaa komennolla {command}.
+      Jos tulit kutsulla, kokeile toiselle laitteelle tallennettua pääsyavainta.
     </>
   ),
   setup: "Ensimmäinen käyttöönotto",
+  invite: "Kutsu",
+  inviteTitle: "Luo oma Habitat-tili",
+  signInLinkTitle: "Kirjautumislinkki",
+  inviteIntro: (host: string, inviter?: string) =>
+    inviter
+      ? `${inviter} kutsui sinut palvelimelle ${host}. Valitse tilin nimi ja luo pääsyavain.`
+      : `Sinut on kutsuttu palvelimelle ${host}. Valitse tilin nimi ja luo pääsyavain.`,
+  revoked: "Ylläpitäjä perui kutsun.",
+  invitesDisabled: "Palvelin ei tällä hetkellä hyväksy kutsuja.",
   setupTitle: "Ota palvelin käyttöön omistajana",
   setupIntro: (host: string) =>
     `Tämä linkki tekee sinusta palvelimen ${host} omistajan. Salasanaa ei tule: kirjaudut pääsyavaimella.`,
@@ -98,11 +107,21 @@ export const localSignInText = catalog(fi, {
   signInIntro: (host: string) => `Sign in to ${host} with a passkey.`,
   recoveryHelp: (command: ReactNode) => (
     <>
-      Lost your passkey? The server operator can make a new one-time link with{" "}
-      {command}.
+      Lost your passkey? The operator can recover the owner’s account with{" "}
+      {command}. If you joined by invitation, try a passkey saved on another
+      device.
     </>
   ),
   setup: "First setup",
+  invite: "Invitation",
+  inviteTitle: "Create your Habitat account",
+  signInLinkTitle: "Sign-in link",
+  inviteIntro: (host: string, inviter?: string) =>
+    inviter
+      ? `${inviter} invited you to ${host}. Choose an account name and create a passkey.`
+      : `You’ve been invited to ${host}. Choose an account name and create a passkey.`,
+  revoked: "An administrator revoked this invitation.",
+  invitesDisabled: "This server isn’t accepting invitations right now.",
   setupTitle: "Set up the server as its owner",
   setupIntro: (host: string) =>
     `This link makes you the owner of ${host}. No password: you sign in with a passkey.`,

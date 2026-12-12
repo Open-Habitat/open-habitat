@@ -20,3 +20,9 @@ Maintainer 12.12.2026: build invites for local sign-in. On a server with local p
 Design is settled in `proto-sign-in-growth` (rounds `2026-12-03-kirjautumisen-laajeneminen-1..3`, decisions 3.–4.12.2026) and bounded by ADR 0041 (local sign-in, "Growth"): an invite is an administrator-made one-time link valid 72 hours; it always makes a passkey person (one person, one sign-in source); it may make an administrator; the invited person goes through the same landing sequence as the owner setup (account name, display name, passkey).
 
 Scope of this issue (first part): invite link creation, listing and revocation by an administrator in Users & access; redemption creating an ordinary (or administrator) passkey person; the person's removal if not already supported for local people. Company sign-in (OIDC), linking and source switching are later parts of `oidc-sign-in`.
+
+## Decisions
+
+### 2026-12-12T20:10:48Z · @conductor
+
+Use the operator-controlled identities.runtime_admission switch to delegate local invite creation and redemption. Invited subjects enter through removable runtime admission; root’s owner-link admission and recovery remain separate. Document the opt-in.

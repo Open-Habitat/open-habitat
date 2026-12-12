@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "enabled": true,
+  "invites": [{
+    "id": "0123456789abcdef0123456789abcdef",
+    "note": "For a new collaborator",
+    "administrator": false,
+    "created_by": "Example Administrator",
+    "expires_at": "2026-12-15T12:00:00Z",
+    "state": "open"
+  }]
+}

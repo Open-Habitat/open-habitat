@@ -242,7 +242,7 @@ func loggedBrokerHandler(handle Handler, log *slog.Logger) Handler {
 			log.Info("broker_exchange", "outcome", "accepted", "operation", r.Operation, "grant", reply.Grant.Kind, "user", reply.Grant.Username)
 		case reply.Grant != nil:
 			log.Info("broker_exchange", "outcome", "accepted", "operation", r.Operation, "grant", reply.Grant.Kind)
-		case reply.Quota != nil || reply.Quotas != nil || reply.Access != nil || reply.Integrations != nil || reply.LiveLimits != nil:
+		case reply.Quota != nil || reply.Quotas != nil || reply.Access != nil || reply.Integrations != nil || reply.LiveLimits != nil || reply.Invites != nil:
 			log.Info("broker_exchange", "outcome", "accepted", "operation", r.Operation)
 		case reply.Users != nil:
 			// list and lookup return Users, not a route; even an empty list

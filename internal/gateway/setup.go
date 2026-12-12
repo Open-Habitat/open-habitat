@@ -36,12 +36,15 @@ type SignInGrant struct {
 	Account   string
 	Suggested string
 	// Redeemed is true only in the answer of the call that used the grant.
-	Redeemed bool
+	Redeemed      bool
+	Actor         string
+	Administrator bool
 }
 
 const (
 	GrantSetup    = "setup"
 	GrantRecovery = "recovery"
+	GrantInvite   = "invite"
 )
 
 // AccountNameCheck is the broker's answer about one account name: free,
@@ -59,10 +62,13 @@ const (
 	// GrantInvalid: the secret is no grant's, or its account can no longer
 	// be recovered. GrantExpired and GrantUsed answer only the grant's own
 	// secret. GrantRequest: the broker refused the request itself.
-	GrantInvalid GrantFailure = "grant_invalid"
-	GrantExpired GrantFailure = "grant_expired"
-	GrantUsed    GrantFailure = "grant_used"
-	GrantRequest GrantFailure = "grant_request"
+	GrantInvalid  GrantFailure = "grant_invalid"
+	GrantExpired  GrantFailure = "grant_expired"
+	GrantUsed     GrantFailure = "grant_used"
+	GrantRequest  GrantFailure = "grant_request"
+	GrantRevoked  GrantFailure = "grant_revoked"
+	GrantDisabled GrantFailure = "runtime_admission_disabled"
+	GrantCapacity GrantFailure = "runtime_admission_full"
 )
 
 func (f GrantFailure) Error() string { return "sign-in grant refused" }
@@ -119,6 +125,12 @@ func grantRefusal(err error) (int, string) {
 		return 403, "sign_in_link_expired"
 	case refused == GrantUsed:
 		return 403, "sign_in_link_used"
+	case refused == GrantRevoked:
+		return 403, "sign_in_link_revoked"
+	case refused == GrantDisabled:
+		return 403, "runtime_admission_disabled"
+	case refused == GrantCapacity:
+		return 503, "account_unavailable"
 	case refused == GrantRequest:
 		return 400, "invalid_request"
 	case errors.Is(err, BrokerNameCollision):
@@ -146,7 +158,7 @@ func grantReason(err error) string {
 	var refused GrantFailure
 	if errors.As(err, &refused) {
 		switch refused {
-		case GrantInvalid, GrantExpired, GrantUsed, GrantRequest:
+		case GrantInvalid, GrantExpired, GrantUsed, GrantRequest, GrantRevoked, GrantDisabled, GrantCapacity:
 			return string(refused)
 		}
 	}
@@ -207,6 +219,18 @@ func (a *Auth) setupDescribe(w http.ResponseWriter, r *http.Request) {
 	case GrantSetup:
 		if grant.Suggested != "" {
 			out["suggested_account"] = grant.Suggested
+		}
+	case GrantInvite:
+		a.mu.Lock()
+		inviter := a.people[grant.Actor].Name
+		allowed := a.isAdministratorLocked(grant.Actor)
+		a.mu.Unlock()
+		if !allowed {
+			grantFailure(w, GrantRevoked)
+			return
+		}
+		if inviter != "" {
+			out["invited_by"] = inviter
 		}
 	case GrantRecovery:
 		a.mu.Lock()
@@ -279,7 +303,11 @@ func (a *Auth) setupBegin(w http.ResponseWriter, r *http.Request) {
 	refund()
 	c := ceremony{secret: body.Secret}
 	switch grant.Kind {
-	case GrantSetup:
+	case GrantSetup, GrantInvite:
+		if grant.Kind == GrantInvite && (!subject.Local(grant.Actor) || !a.isAdministrator(grant.Actor)) {
+			grantFailure(w, GrantRevoked)
+			return
+		}
 		if body.Account == "" || body.DisplayName == "" {
 			safe(w, 400, "invalid_request")
 			return
@@ -307,7 +335,10 @@ func (a *Auth) setupBegin(w http.ResponseWriter, r *http.Request) {
 			safe(w, 503, "temporarily_unavailable")
 			return
 		}
-		c.purpose, c.subject, c.account, c.name = purposeSetup, subject.NewLocal(handle), body.Account, body.DisplayName
+		c.purpose, c.subject, c.account, c.name = grant.Kind, subject.NewLocal(handle), body.Account, body.DisplayName
+		if grant.Kind == GrantInvite {
+			c.inviteActor, c.inviteAdministrator = grant.Actor, grant.Administrator
+		}
 	case GrantRecovery:
 		if body.Account != "" {
 			safe(w, 400, "invalid_request")
@@ -380,8 +411,8 @@ func (a *Auth) setupFinish(w http.ResponseWriter, r *http.Request) {
 		}
 		seen[id] = true
 	}
-	c, reason := a.takeCeremony(w, r, body.Ceremony, purposeSetup, purposeRecovery)
-	if reason == "" && c.purpose == purposeSetup && body.Remove != nil {
+	c, reason := a.takeCeremony(w, r, body.Ceremony, purposeSetup, purposeRecovery, GrantInvite)
+	if reason == "" && c.purpose != purposeRecovery && body.Remove != nil {
 		reason = "malformed"
 	}
 	var made passkeyRecord
@@ -401,7 +432,7 @@ func (a *Auth) setupFinish(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	var status int
 	var code string
-	if c.purpose == purposeSetup {
+	if c.purpose != purposeRecovery {
 		status, code = a.redeemSetup(ctx, broker, c, made)
 	} else {
 		status, code = a.redeemRecovery(ctx, broker, c, made, remove)
@@ -416,14 +447,17 @@ func (a *Auth) setupFinish(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"schema_version": 1, "kind": c.purpose, "signed_in": status == 0})
 }
 
-// redeemSetup makes the owner. The owner's role and the pending passkey
-// are written first and the broker is asked second.
+// redeemSetup creates a new local person. Any role the grant conveys and
+// the pending passkey are written before the broker is asked.
 func (a *Auth) redeemSetup(ctx context.Context, broker GrantBroker, c ceremony, made passkeyRecord) (int, string) {
 	fingerprint := credentialFingerprint(made.Credential)
 	made.Pending = pendingSetup
+	if c.purpose == GrantInvite {
+		made.Pending = pendingInvite
+	}
 	a.mu.Lock()
 	limit := a.settings.DefaultLimitBytes
-	err := a.pendingOwnerLocked(c, made)
+	err := a.pendingPersonLocked(c, made)
 	if err == nil {
 		a.redeeming[c.subject]++
 	}
@@ -433,10 +467,13 @@ func (a *Auth) redeemSetup(ctx context.Context, broker GrantBroker, c ceremony, 
 		if errors.Is(err, errPasskeyKnown) {
 			return 403, "passkey_rejected"
 		}
+		if errors.Is(err, GrantRevoked) {
+			return grantRefusal(err)
+		}
 		return 503, "temporarily_unavailable"
 	}
 	grant, err := broker.GrantRedeem(ctx, c.secret, c.subject, c.account, limit)
-	if err == nil && (grant.Kind != GrantSetup || grant.Subject != c.subject || grant.Account != c.account || !grant.Redeemed) {
+	if err == nil && (grant.Kind != c.purpose || grant.Subject != c.subject || grant.Account != c.account || !grant.Redeemed || grant.Actor != c.inviteActor || grant.Administrator != c.inviteAdministrator) {
 		err = BrokerInvalidReply
 	}
 	a.mu.Lock()
@@ -471,19 +508,18 @@ func (a *Auth) redeemSetup(ctx context.Context, broker GrantBroker, c ceremony, 
 	}
 	// The account is named from the broker's reply. A setup settled from
 	// the ledger has none to name; the sign-in that follows names it.
-	a.passkeyEvent("sign_in_link", c.attempt, "accepted", "setup", grant.Account, fingerprint)
-	a.passkeyEvent("passkey_register", c.attempt, "accepted", "setup", grant.Account, fingerprint)
+	a.passkeyEvent("sign_in_link", c.attempt, "accepted", c.purpose, grant.Account, fingerprint)
+	a.passkeyEvent("passkey_register", c.attempt, "accepted", c.purpose, grant.Account, fingerprint)
 	return 0, ""
 }
 
 var errPasskeyKnown = errors.New("passkey already registered")
 
-// pendingOwnerLocked writes what an owner setup needs to survive a lost
-// broker reply: the owner's role as root's designation, pending until the
-// subject signs in, and the person's record with the passkey marked
-// pending. The role is written first, so no stop leaves an owner without
-// it; a role left without an owner is dropped (settleLocal). Call under mu.
-func (a *Auth) pendingOwnerLocked(c ceremony, made passkeyRecord) error {
+// pendingPersonLocked writes a new person's passkey and any role before
+// provisioning; neither can sign them in or grant a role before the
+// binding commits. The owner designation belongs to root; an invite
+// designation belongs to the inviter and can be revoked. Call under mu.
+func (a *Auth) pendingPersonLocked(c ceremony, made passkeyRecord) error {
 	if a.credentialKnownLocked(made.Credential) {
 		return errPasskeyKnown
 	}
@@ -491,9 +527,19 @@ func (a *Auth) pendingOwnerLocked(c ceremony, made passkeyRecord) error {
 		return ErrLocalIdentityState
 	}
 	stamp := a.now().UTC().Format(time.RFC3339)
-	if roleFor(a.settings, c.subject) == nil {
+	if roleFor(a.settings, c.subject) != nil {
+		return ErrLocalIdentityState
+	}
+	actor := rootActor
+	if c.purpose == GrantInvite {
+		actor = c.inviteActor
+		if !a.isAdministratorLocked(actor) {
+			return GrantRevoked
+		}
+	}
+	if c.purpose != GrantInvite || c.inviteAdministrator {
 		next := a.settings
-		next.Designated = append(slices.Clone(next.Designated), designation{c.subject, rootActor, stamp})
+		next.Designated = append(slices.Clone(next.Designated), designation{c.subject, actor, stamp})
 		if err := a.commitAdministration(next); err != nil {
 			return err
 		}
@@ -637,7 +683,7 @@ func (a *Auth) settleLocal(ctx context.Context) {
 		}
 		for _, k := range p.Passkeys {
 			switch k.Pending {
-			case pendingSetup:
+			case pendingSetup, pendingInvite:
 				if !slices.Contains(setups, id) {
 					setups = append(setups, id)
 				}

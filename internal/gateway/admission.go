@@ -156,7 +156,7 @@ func (a *Auth) clearDeny(subject string) error {
 // only the stop. caller is the administrator's subject, or empty for root's
 // control socket.
 func (a *Auth) withdrawAccess(ctx context.Context, caller, subject string) (AccessRow, error) {
-	if !githubSubject(subject) {
+	if !canonicalSubject(subject) || githubSubject(subject) != a.githubSignIn() {
 		return AccessRow{}, errors.New("invalid subject")
 	}
 	broker, ok := a.accessBroker()
@@ -238,7 +238,7 @@ func (a *Auth) withdrawAccess(ctx context.Context, caller, subject string) (Acce
 // admitAccess admits a new GitHub id or restores a withdrawn one to the
 // account its committed binding still names.
 func (a *Auth) admitAccess(ctx context.Context, caller, subject string) (AccessRow, error) {
-	if !githubSubject(subject) {
+	if !canonicalSubject(subject) || githubSubject(subject) != a.githubSignIn() {
 		return AccessRow{}, errors.New("invalid subject")
 	}
 	broker, ok := a.accessBroker()
@@ -260,6 +260,9 @@ func (a *Auth) admitAccess(ctx context.Context, caller, subject string) (AccessR
 	var current *AccessRow
 	if len(page.Rows) == 1 {
 		current = &page.Rows[0]
+	}
+	if !githubSubject(subject) && (current == nil || current.Source != "site_admin" || current.Username == "") {
+		return AccessRow{}, ErrAccessRefused
 	}
 	// A person under removal comes back only after a cancel; one whose
 	// removal finished is admitted as a new account.
@@ -332,6 +335,7 @@ type accessEntry struct {
 	State         string `json:"state"`
 	Username      string `json:"username,omitempty"`
 	LoginHint     string `json:"login_hint,omitempty"`
+	DisplayName   string `json:"display_name,omitempty"`
 	Actor         string `json:"actor,omitempty"`
 	At            string `json:"at,omitempty"`
 	LastSeen      string `json:"last_seen,omitempty"`
@@ -362,7 +366,11 @@ type accessView struct {
 // entryOf is a broker row as the page lists it, before the gateway's own
 // facts are joined.
 func entryOf(r AccessRow, teams []TeamSource) accessEntry {
-	return accessEntry{ID: r.ID, Source: r.Source, State: r.State, Username: r.Username, LoginHint: r.LoginHint, Actor: r.Actor, At: r.At, TeamState: r.TeamState, Teams: teamNames(teams, r.Teams)}
+	e := accessEntry{ID: r.ID, Source: r.Source, State: r.State, Username: r.Username, LoginHint: r.LoginHint, Actor: r.Actor, At: r.At, TeamState: r.TeamState, Teams: teamNames(teams, r.Teams)}
+	if subject.Local(r.ID) {
+		e.LoginHint = ""
+	}
+	return e
 }
 
 // teamSources reads the team source for the page; an installation whose
@@ -435,7 +443,7 @@ func (a *Auth) accessList(ctx context.Context) (accessView, error) {
 		view.Entries[i].SiteKeyCopy = a.copyView(view.Entries[i].ID)
 		view.Entries[i].AdministratorRole = roleFor(v, view.Entries[i].ID)
 	}
-	a.resolveLogins(ctx, view.Entries)
+	a.nameAccessEntries(ctx, view.Entries)
 	return view, nil
 }
 
@@ -456,7 +464,7 @@ func (a *Auth) resolveLogins(ctx context.Context, entries []accessEntry) {
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 4)
 	for i := range entries {
-		if entries[i].LoginHint != "" {
+		if entries[i].LoginHint != "" || !githubSubject(entries[i].ID) {
 			continue
 		}
 		wg.Add(1)
@@ -482,8 +490,19 @@ func entryFor(ctx context.Context, row AccessRow, a *Auth) accessEntry {
 	e := []accessEntry{entryOf(row, teams)}
 	e[0].LastSeen, e[0].Administrator, e[0].Denied, e[0].Onboarding, e[0].SiteKeyCopy, e[0].AdministratorRole = a.lastSeen()[row.ID], slices.Contains(v.Administrators, row.ID), slices.Contains(v.Denied, row.ID), receiptView(v.OnboardingReceipts, row.ID), a.copyView(row.ID), roleFor(v, row.ID)
 	e[0].Removal = removalViewOf(row.Removal, recordOf(v, row.ID))
-	a.resolveLogins(ctx, e)
+	a.nameAccessEntries(ctx, e)
 	return e[0]
+}
+
+func (a *Auth) nameAccessEntries(ctx context.Context, entries []accessEntry) {
+	a.mu.Lock()
+	for i := range entries {
+		if subject.Local(entries[i].ID) {
+			entries[i].DisplayName = a.people[entries[i].ID].Name
+		}
+	}
+	a.mu.Unlock()
+	a.resolveLogins(ctx, entries)
 }
 
 // lastSeen is each subject's newest use of a live session. A session's idle
@@ -643,9 +662,12 @@ func (a *Auth) accessHTTP(w http.ResponseWriter, r *http.Request) {
 	case accessPath + "/teams/remove":
 		shaped = githubNumber(body.OrgID) && teamSlugName(body.Slug) && body.ID == "" && body.Administrator == nil && body.Login == "" && body.Team == "" && body.When == ""
 	case accessPath + "/remove-person":
-		shaped = githubSubject(body.ID) && githubLoginName(body.Login) && (body.When == removalNow || body.When == removalGrace) && body.Administrator == nil && body.Team == "" && body.OrgID == "" && body.Slug == ""
+		shaped = removalLogin(body.ID, body.Login) && (body.When == removalNow || body.When == removalGrace) && body.Administrator == nil && body.Team == "" && body.OrgID == "" && body.Slug == ""
 	default:
 		shaped = canonicalSubject(body.ID) && body.Administrator == nil && body.Login == "" && body.Team == "" && body.OrgID == "" && body.Slug == "" && body.When == ""
+	}
+	if path == accessPath+"/restore" && !subject.Local(body.ID) {
+		shaped = false
 	}
 	if path != accessPath+"/remove-person" && body.When != "" {
 		shaped = false
@@ -682,7 +704,7 @@ func (a *Auth) accessHTTP(w http.ResponseWriter, r *http.Request) {
 		var row AccessRow
 		var err error
 		switch {
-		case path == accessPath+"/add":
+		case path == accessPath+"/add" || path == accessPath+"/restore":
 			row, err = a.admitAccess(r.Context(), s.identity.Subject, body.ID)
 		case path == accessPath+"/remove":
 			row, err = a.withdrawAccess(r.Context(), s.identity.Subject, body.ID)
@@ -716,6 +738,8 @@ func (a *Auth) accessPaths() []string {
 	paths := []string{accessPath, accessPath + "/remove", accessPath + "/role", accessPath + "/forget", accessPath + "/remove-person", accessPath + "/cancel-removal"}
 	if a.githubSignIn() {
 		paths = append(paths, accessPath+"/lookup", accessPath+"/add", accessPath+"/teams/add", accessPath+"/teams/remove")
+	} else {
+		paths = append(paths, accessPath+"/restore")
 	}
 	return paths
 }

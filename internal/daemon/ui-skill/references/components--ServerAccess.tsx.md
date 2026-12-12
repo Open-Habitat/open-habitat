@@ -93,13 +93,24 @@ const stage = (e: AccessEntry): Exclude<Filter, "all"> =>
   closed(e) ? "withdrawn" : e.state === "joined" ? "joined" : "allowed";
 
 /** The person as one phrase, for a dialog or an action's name. */
+const isLocal = (r: Row) => r.id.startsWith("local:");
 const who = (r: Row) =>
-  r.login_hint ? `@${r.login_hint}` : txt.githubId(r.id);
+  isLocal(r)
+    ? r.display_name || r.username || txt.localPerson
+    : r.login_hint
+      ? `@${r.login_hint}`
+      : txt.githubId(r.id);
 
 // The login names the person. The numeric id only tells two rows apart:
 // a tooltip on a named row, and a fact beside an unnamed one (a login the
 // gateway could not resolve from GitHub just now).
 function Who({ r }: { r: Row }) {
+  if (isLocal(r))
+    return (
+      <span className="sa-login" data-testid={`access-login-${r.id}`}>
+        {who(r)}
+      </span>
+    );
   return r.login_hint ? (
     <span
       className="sa-login"
@@ -345,7 +356,7 @@ function RemovalFacts({ r }: { r: Row }) {
 function lineFacts(r: Row, self?: string): string[] {
   const out: string[] = [];
   if (r.id === self) out.push(txt.you);
-  if (!r.login_hint) out.push(txt.githubId(r.id));
+  if (!r.login_hint && !isLocal(r)) out.push(txt.githubId(r.id));
   if (r.removal || r.pending) return out;
   if (r.state === "allowed" && r.at) out.push(txt.allowedOn(day(r.at)));
   else if (r.state === "withdrawn" && r.at) out.push(txt.removedOn(day(r.at)));
@@ -389,14 +400,15 @@ function Details({
 }) {
   const rows: [string, string, ReactNode][] = [];
   if (r.name) rows.push(["name", txt.dName, r.name]);
-  rows.push([
-    "github",
-    txt.dGithub,
-    <>
-      {r.login_hint && <>@{r.login_hint} </>}
-      <span className="sa-muted">{txt.githubId(r.id)}</span>
-    </>,
-  ]);
+  if (!isLocal(r))
+    rows.push([
+      "github",
+      txt.dGithub,
+      <>
+        {r.login_hint && <>@{r.login_hint} </>}
+        <span className="sa-muted">{txt.githubId(r.id)}</span>
+      </>,
+    ]);
   if (r.username)
     rows.push([
       "unix",
@@ -1049,11 +1061,13 @@ function RemoveDialog({
   const [when, setWhen] = useState<"grace" | "now">("grace");
   const [typed, setTyped] = useState("");
   const due = graceDay();
-  const login = r.login_hint;
+  const login = isLocal(r) ? r.username : r.login_hint;
   const choosing = access && person;
   const removingPerson = what === "person";
   const joined = r.state === "joined";
-  const ready = removingPerson ? !!login && confirmsLogin(typed, login) : true;
+  const ready = removingPerson
+    ? !!login && (isLocal(r) ? typed === login : confirmsLogin(typed, login))
+    : true;
   return (
     <ModalOverlay
       className="ah-overlay"

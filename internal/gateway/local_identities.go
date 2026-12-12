@@ -47,7 +47,8 @@ const (
 	// broker may not have created yet. It becomes a passkey once the broker
 	// says the subject has an account, which only that redemption can have
 	// given it, and is dropped once the broker says it has none.
-	pendingSetup = "setup"
+	pendingSetup  = "setup"
+	pendingInvite = "invite"
 	// pendingRecovery marks a passkey whose recovery grant has not been
 	// confirmed as used. Only the request that redeems the grant can
 	// confirm it; one left behind is dropped.
@@ -137,7 +138,11 @@ func validPasskeyRecord(k passkeyRecord) bool {
 			return false
 		}
 	}
-	return k.Pending == "" || k.Pending == pendingSetup || k.Pending == pendingRecovery
+	return k.Pending == "" || pendingCreation(k) || k.Pending == pendingRecovery
+}
+
+func pendingCreation(k passkeyRecord) bool {
+	return k.Pending == pendingSetup || k.Pending == pendingInvite
 }
 
 // knownTransport is WebAuthn's transport vocabulary. The list is a hint the

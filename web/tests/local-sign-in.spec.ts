@@ -53,6 +53,161 @@ async function setup(page: Page) {
   await expect(page.getByTestId("passkey-row")).toHaveCount(1);
   return secret;
 }
+for (const width of [1440, 390]) {
+  test(`@local-invites owner invites and the new person joins at ${width}px`, async ({
+    page,
+    browser,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await authenticator(page);
+    await setup(page);
+    await page.goto("/settings/users");
+    const invites = page.getByTestId("server-invites");
+    const mint = async (note: string, administrator = false) => {
+      await invites.getByTestId("invite-open").click();
+      await invites.getByTestId("invite-note").fill(note);
+      if (administrator) await invites.getByRole("checkbox").check();
+      await invites.getByTestId("invite-mint").click();
+      const address = invites
+        .getByTestId("invite-created")
+        .getByRole("textbox");
+      await expect(address).toHaveValue(
+        /^https:\/\/localhost:\d+\/setup#[\w-]{43}$/,
+      );
+      const url = await address.inputValue();
+      await invites.getByTestId("invite-done").click();
+      await expect(address).toHaveCount(0);
+      return url;
+    };
+    const revoked = await mint("Unused invite");
+    await invites
+      .getByTestId("invite-row")
+      .filter({ hasText: "Unused invite" })
+      .getByTestId("invite-revoke")
+      .click();
+    await expect(
+      invites.getByTestId("invite-row").filter({ hasText: "Unused invite" }),
+    ).toContainText("Peruttu");
+    const administrator = width === 1440;
+    const active = await mint("New collaborator", administrator);
+    const other = await browser.newContext({
+      baseURL: host,
+      ignoreHTTPSErrors: true,
+      locale: "fi-FI",
+      viewport: { width, height: 900 },
+      isMobile: width < 500,
+      hasTouch: width < 500,
+    });
+    try {
+      const invited = await other.newPage();
+      await authenticator(invited);
+      await invited.goto(revoked);
+      await expect(invited.getByTestId("passkey-error")).toHaveAttribute(
+        "data-code",
+        "sign_in_link_revoked",
+      );
+      await invited.goto(active);
+      await expect(invited).toHaveURL(`${host}/setup`);
+      await expect(
+        invited.getByRole("heading", { name: "Luo oma Habitat-tili" }),
+      ).toBeVisible();
+      await expect(invited.getByTestId("setup-display")).toHaveValue("");
+      await invited.getByTestId("setup-account").fill("bob");
+      await invited.getByTestId("setup-display").fill("New Collaborator");
+      const finished = invited.waitForResponse((response) =>
+        response.url().endsWith("/auth/setup/finish"),
+      );
+      await invited.getByTestId("create-passkey").click();
+      expect((await finished).status()).toBe(200);
+      await expect(invited).not.toHaveURL(/\/setup/);
+      const access = await other.request.get(
+        `${host}/api/v1/server/access/invites`,
+      );
+      expect(access.status()).toBe(administrator ? 200 : 403);
+      await page.reload();
+      await expect(
+        invites
+          .getByTestId("invite-row")
+          .filter({ hasText: "New collaborator" }),
+      ).toContainText("Käytetty");
+      await invited.goto(active);
+      await expect(invited.getByTestId("passkey-error")).toHaveAttribute(
+        "data-code",
+        "sign_in_link_used",
+      );
+    } finally {
+      await other.close();
+    }
+  });
+}
+
+test("@local-invites Explain mode blocks making an invite", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await authenticator(page);
+  await setup(page);
+  const session = await (await page.request.get("/auth/session")).json();
+  const headers = { Origin: host, "X-Agent-Host-CSRF": session.csrf };
+  expect(
+    (
+      await page.request.put("/api/v1/account/preferences", {
+        headers,
+        data: { experimental: { "explain-mode": true } },
+      })
+    ).ok(),
+  ).toBe(true);
+  for (const language of ["fi", "en-US"]) {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    expect(
+      (
+        await page.request.put("/api/v1/account/preferences", {
+          headers,
+          data: { language },
+        })
+      ).ok(),
+    ).toBe(true);
+    await page.goto("/workspaces");
+    await page.getByTestId("account-menu-trigger").click();
+    await page.getByTestId("menu-explain").click();
+    await page.getByTestId("account-menu-trigger").click();
+    await page.getByTestId("menu-settings").click();
+    await page.getByTestId("settings-palvelin").click();
+    await page.getByTestId("settings-kayttajat").click();
+    await page.getByTestId("invite-open").click();
+    const mintButton = page.getByTestId("invite-mint");
+    const card = page.getByTestId("explain-card");
+    let writes = 0;
+    const watch = (r: { method(): string; url(): string }) => {
+      if (r.method() === "POST" && r.url().endsWith("/invites/mint")) writes++;
+    };
+    page.on("request", watch);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await mintButton.scrollIntoViewIfNeeded();
+      await mintButton.hover();
+      await expect(card).toHaveAttribute("data-card", "M55");
+      await expect(card).toContainText(
+        language === "fi" ? "Luo kutsulinkki" : "Create invitation link",
+      );
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      if (process.env.OH_INVITE_EXPLAIN_EVIDENCE) {
+        await page.screenshot({
+          path: `${process.env.OH_INVITE_EXPLAIN_EVIDENCE}/${language}-${width}.png`,
+        });
+      }
+      await mintButton.click();
+      expect(writes).toBe(0);
+      await expect(mintButton).toBeVisible();
+    }
+    page.off("request", watch);
+  }
+});
+
 async function localGitHub(page: Page) {
   await authenticator(page);
   await setup(page);

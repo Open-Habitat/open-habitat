@@ -245,6 +245,9 @@ func fileLimit(name string) int64 {
 	if strings.HasPrefix(name, loginShellState) {
 		return maxLoginShells
 	}
+	if name == inviteState || name == inviteState+".next" {
+		return MaxReply
+	}
 	return MaxMessage
 }
 
@@ -286,7 +289,7 @@ func validRemovals(raw json.RawMessage) error {
 	seen := map[string]bool{}
 	for _, entry := range entries {
 		var x removalEntry
-		if decode(entry, &x, "id", "uid", "username", "due", "actor", "at", "stage", "reason") != nil || !githubSubject(x.ID) || seen[x.ID] || x.UID < 1000 || x.UID > 60000 || !username(x.Username) || !validStamp(x.Due) || !validActor(x.Actor) || !validStamp(x.At) || !removalStage(x.Stage) || !removalReason(x.Reason) {
+		if decode(entry, &x, "id", "uid", "username", "due", "actor", "at", "stage", "reason") != nil || !subjectID(x.ID) || seen[x.ID] || x.UID < 1000 || x.UID > 60000 || !username(x.Username) || !validStamp(x.Due) || !validActor(x.Actor) || !validStamp(x.At) || !removalStage(x.Stage) || !removalReason(x.Reason) {
 			return ErrInvalid
 		}
 		if fields, _ := object(entry, "id", "uid", "username", "due", "actor", "at", "stage", "reason"); fields != nil {
@@ -332,7 +335,7 @@ func validRuntime(raw json.RawMessage) error {
 	seen := map[string]bool{}
 	for _, entry := range entries {
 		var x runtimeEntry
-		if decode(entry, &x, "id", "state", "login_hint", "actor", "at") != nil || !githubSubject(x.ID) || seen[x.ID] || x.State != "admitted" && x.State != "withdrawn" || !githubLogin(x.LoginHint) || !validActor(x.Actor) || !validStamp(x.At) {
+		if decode(entry, &x, "id", "state", "login_hint", "actor", "at") != nil || !subjectID(x.ID) || seen[x.ID] || x.State != "admitted" && x.State != "withdrawn" || !accessLogin(x.ID, x.LoginHint) || !validActor(x.Actor) || !validStamp(x.At) {
 			return ErrInvalid
 		}
 		seen[x.ID] = true

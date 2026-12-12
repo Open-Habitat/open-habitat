@@ -2123,6 +2123,20 @@ const fi = {
       name: "Käyttäjät ja pääsy",
       lead: "Ketkä saavat kirjautua, liittyneet käyttäjät ja jaetut linkit.",
     },
+    M54: {
+      name: "Kutsu",
+      lead: "Avaa lomakkeen, jolla kutsut uuden henkilön palvelimelle.",
+    },
+    M55: {
+      name: "Luo kutsulinkki",
+      lead: "Luo kertakäyttöisen kutsulinkin, joka on voimassa 72 tuntia.",
+      know: "Kopioi linkki ennen sulkemista. Sitä ei näytetä uudelleen.",
+    },
+    M56: {
+      name: "Peru kutsu",
+      lead: "Estää käyttämättömällä kutsulinkillä liittymisen.",
+      know: "Jos kutsu on jo käytetty, poista henkilö sen sijaan.",
+    },
     M23: {
       name: "Levytila",
       lead: "Kotihakemistojen levy ja kunkin käyttäjän tilaraja.",
@@ -4728,6 +4742,20 @@ export const explainModeText = catalog(
       M22: {
         name: "Users and access",
         lead: "Who may sign in, the people who have joined, and shared links.",
+      },
+      M54: {
+        name: "Invite",
+        lead: "Opens the form for inviting someone to this server.",
+      },
+      M55: {
+        name: "Create invitation link",
+        lead: "Creates a single-use invitation link valid for 72 hours.",
+        know: "Copy the link before closing it. It won't be shown again.",
+      },
+      M56: {
+        name: "Revoke invitation",
+        lead: "Stops anyone joining with this unused invitation link.",
+        know: "If someone already used it, remove that person instead.",
       },
       M23: {
         name: "Disk space",

@@ -157,8 +157,8 @@ func TestAdministrationSubjectForms(t *testing.T) {
 	}
 	s := emptySettings()
 	s.Removals = map[string]removalRecord{localSubject: {LoginHint: "alice", Actor: "root", ScheduledAt: "2026-11-01T10:00:00Z"}}
-	if validSettings(s) {
-		t.Fatal("removal of a local subject accepted")
+	if !validSettings(s) {
+		t.Fatal("removal of a local subject refused")
 	}
 	s.Removals = map[string]removalRecord{"43": {LoginHint: "alice", Actor: localSubject, ScheduledAt: "2026-11-01T10:00:00Z"}}
 	if !validSettings(s) {

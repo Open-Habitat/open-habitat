@@ -65,6 +65,7 @@ export type AccessEntry = {
     | "unconfirmed";
   username?: string;
   login_hint?: string;
+  display_name?: string;
   actor?: string;
   at?: string;
   last_seen?: string;
@@ -232,7 +233,12 @@ export async function changeAccess(
               csrf,
               true,
             )
-          : await post(`${path}/${action}`, { id }, csrf, true);
+          : await post(
+              `${path}/${action === "add" && id.startsWith("local:") ? "restore" : action}`,
+              { id },
+              csrf,
+              true,
+            );
   } catch {
     return { kind: "uncertain" };
   }

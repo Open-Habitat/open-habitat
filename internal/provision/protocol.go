@@ -72,7 +72,8 @@ type Request struct {
 	When string `json:"when,omitempty"`
 	// Secret is a sign-in grant's secret, as the link carried it; only the
 	// grant operations have it, and nothing logs or stores it.
-	Secret string `json:"secret,omitempty"`
+	Secret string         `json:"secret,omitempty"`
+	Invite *InviteRequest `json:"invite,omitempty"`
 }
 type Route struct {
 	UID      uint32 `json:"uid"`
@@ -139,7 +140,8 @@ type Reply struct {
 	// account is in the way; no other reply carries it.
 	Name string `json:"name,omitempty"`
 	// Grant answers the sign-in grant operations (ADR 0041).
-	Grant *GrantReply `json:"grant,omitempty"`
+	Grant   *GrantReply  `json:"grant,omitempty"`
+	Invites *InviteReply `json:"invites,omitempty"`
 }
 
 // numericID is a canonical nonzero decimal that is not a person: a GitHub
@@ -280,7 +282,7 @@ func validLimit(n uint64) bool { return n >= 1<<20 && n <= 1<<50 && n%1024 == 0 
 
 func ParseRequest(b []byte) (Request, error) {
 	var r Request
-	raw, err := object(b, "version", "operation", "provider", "id", "candidate", "default_limit_bytes", "limit_bytes", "login_hint", "actor", "fields", "slug", "teams", "live_limit", "when", "secret")
+	raw, err := object(b, "version", "operation", "provider", "id", "candidate", "default_limit_bytes", "limit_bytes", "login_hint", "actor", "fields", "slug", "teams", "live_limit", "when", "secret", "invite")
 	if err != nil {
 		return Request{}, err
 	}
@@ -290,6 +292,12 @@ func ParseRequest(b []byte) (Request, error) {
 		}
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
+		return Request{}, ErrInvalid
+	}
+	if inviteOperation(r.Operation) {
+		return parseInviteRequest(raw, r)
+	}
+	if _, present := raw["invite"]; present {
 		return Request{}, ErrInvalid
 	}
 	if grantOperation(r.Operation) {
@@ -373,7 +381,7 @@ func ParseRequest(b []byte) (Request, error) {
 }
 func ParseReply(b []byte) (Reply, error) {
 	var r Reply
-	raw, err := objectSized(b, MaxReply, "version", "failure", "route", "generation", "epoch", "users", "next", "quota", "quotas", "access", "created", "integrations", "live_limits", "name", "grant")
+	raw, err := objectSized(b, MaxReply, "version", "failure", "route", "generation", "epoch", "users", "next", "quota", "quotas", "access", "created", "integrations", "live_limits", "name", "grant", "invites")
 	if err != nil {
 		return Reply{}, err
 	}
@@ -384,7 +392,7 @@ func ParseReply(b []byte) (Reply, error) {
 		return Reply{}, ErrInvalid
 	}
 	// Every page but those two fits a request's bound.
-	if len(raw["integrations"]) == 0 && len(raw["live_limits"]) == 0 && len(b) > MaxMessage {
+	if len(raw["integrations"]) == 0 && len(raw["live_limits"]) == 0 && len(raw["invites"]) == 0 && len(b) > MaxMessage {
 		return Reply{}, ErrInvalid
 	}
 	// created exists only as true on a route reply; false is never written.
@@ -399,20 +407,23 @@ func ParseReply(b []byte) (Reply, error) {
 	}
 	if r.Failure != "" {
 		switch r.Failure {
-		case Denied, Invalid, StateUnavailable, NameCollision, Drift, UIDsExhausted, RuntimeDisabled, RuntimeFull, AdmissionOpen, OperatorOwned, BrowserSetupOff, HostBusy, IntegrationsFile, TenantsFull, QuotaNotInUse, RemovalPending, RemovalStarted, GrantInvalid, GrantExpired, GrantUsed:
+		case Denied, Invalid, StateUnavailable, NameCollision, Drift, UIDsExhausted, RuntimeDisabled, RuntimeFull, AdmissionOpen, OperatorOwned, BrowserSetupOff, HostBusy, IntegrationsFile, TenantsFull, QuotaNotInUse, RemovalPending, RemovalStarted, GrantInvalid, GrantExpired, GrantUsed, GrantRevoked, InviteFull:
 		default:
 			return Reply{}, ErrInvalid
 		}
 		if _, present := raw["name"]; present && (r.Failure != NameCollision || !username(r.Name)) {
 			return Reply{}, ErrInvalid
 		}
-		if r.Route != nil || r.Generation != 0 || r.Epoch != 0 || r.Users != nil || r.Next != "" || (len(raw["quota"]) != 0 || len(raw["quotas"]) != 0 || len(raw["access"]) != 0 || len(raw["integrations"]) != 0 || len(raw["live_limits"]) != 0 || len(raw["grant"]) != 0) {
+		if r.Route != nil || r.Generation != 0 || r.Epoch != 0 || r.Users != nil || r.Next != "" || (len(raw["quota"]) != 0 || len(raw["quotas"]) != 0 || len(raw["access"]) != 0 || len(raw["integrations"]) != 0 || len(raw["live_limits"]) != 0 || len(raw["grant"]) != 0 || len(raw["invites"]) != 0) {
 			return Reply{}, ErrInvalid
 		}
 		return r, nil
 	}
 	if _, present := raw["name"]; present {
 		return Reply{}, ErrInvalid
+	}
+	if len(raw["invites"]) != 0 {
+		return parseInviteReply(raw, r)
 	}
 	if len(raw["grant"]) != 0 {
 		return parseGrantReply(raw, r)

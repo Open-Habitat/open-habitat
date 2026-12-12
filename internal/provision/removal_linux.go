@@ -201,6 +201,9 @@ func (g *ledger) binding(id string) (binding, bool) {
 }
 
 func (g *ledger) operator(id string) bool {
+	if g.a.linkAdmits(id) {
+		return true
+	}
 	for _, x := range g.a.IDs {
 		if x.ID == id {
 			return true
@@ -287,6 +290,10 @@ func (w Writer) scheduleRemoval(ctx context.Context, r Request) Reply {
 		}
 		g.close()
 		return w.removalPage(ctx, r.ID, &AccessRow{ID: r.ID, Source: SourceSiteAdmin, State: StateRemoved})
+	}
+	if subject.Local(r.ID) && r.LoginHint != b.Username {
+		g.close()
+		return failure(Denied)
 	}
 	if b.UID < w.UIDMin || b.UID > w.UIDMax {
 		g.close()
@@ -684,6 +691,9 @@ func (w Writer) dropBinding(ctx context.Context, e removalEntry) error {
 		return ErrInvalid
 	}
 	if bound {
+		if subject.Local(e.ID) && persistInviteUse(g.fd, w.owner, e.ID) != nil {
+			return ErrInvalid
+		}
 		if g.l.Generation == ^uint64(0) {
 			return ErrInvalid
 		}

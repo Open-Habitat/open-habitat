@@ -18,6 +18,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"github.com/open-habitat/open-habitat/internal/invitation"
 	"github.com/open-habitat/open-habitat/internal/subject"
 )
 
@@ -79,6 +80,8 @@ type ceremony struct {
 	// grant's secret as the link carried it, never logged or stored, the
 	// account name its holder chose and the display name.
 	secret, account, name string
+	inviteActor           string
+	inviteAdministrator   bool
 }
 
 func newRelyingParty(origin *url.URL, siteOrigin string) (*webauthn.WebAuthn, error) {
@@ -304,7 +307,7 @@ func notPending(k passkeyRecord) bool { return k.Pending == "" }
 // signsIn admits the passkeys a sign-in may be checked against: every
 // active one, and an owner's first passkey whose setup the broker may have
 // committed (settleSetup decides before any session is made).
-func signsIn(k passkeyRecord) bool { return k.Pending == "" || k.Pending == pendingSetup }
+func signsIn(k passkeyRecord) bool { return k.Pending == "" || pendingCreation(k) }
 
 // asserted is what a verified assertion established.
 type asserted struct {
@@ -493,7 +496,7 @@ func (a *Auth) passkeySignInFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fingerprint := credentialFingerprint(got.credential)
-	if got.pending == pendingSetup {
+	if got.pending == pendingSetup || got.pending == pendingInvite {
 		// The owner's setup stopped before the gateway learned what the
 		// broker did with it. The broker's ledger says.
 		bound, err := a.settleSetup(r.Context(), got.subject, false)
@@ -668,7 +671,11 @@ func (a *Auth) settleSetup(ctx context.Context, id string, final bool) (bool, er
 	if !final {
 		now := a.now()
 		for _, k := range a.people[id].Passkeys {
-			if made, err := time.Parse(time.RFC3339, k.Created); k.Pending == pendingSetup && (err != nil || now.Sub(made) < SetupGrace) {
+			grace := SetupGrace
+			if k.Pending == pendingInvite {
+				grace = invitation.Lifetime + 2*time.Minute
+			}
+			if made, err := time.Parse(time.RFC3339, k.Created); pendingCreation(k) && (err != nil || now.Sub(made) < grace) {
 				return false, errBrokerRead
 			}
 		}
@@ -679,13 +686,13 @@ func (a *Auth) settleSetup(ctx context.Context, id string, final bool) (bool, er
 // confirmSetupLocked makes an owner's pending first passkey theirs, once
 // the broker has an account for the subject. Call under mu.
 func (a *Auth) confirmSetupLocked(id string) error {
-	if !slices.ContainsFunc(a.people[id].Passkeys, func(k passkeyRecord) bool { return k.Pending == pendingSetup }) {
+	if !slices.ContainsFunc(a.people[id].Passkeys, pendingCreation) {
 		return nil
 	}
 	return a.changedLocal(func(next map[string]localPerson) {
 		p := next[id]
 		for i := range p.Passkeys {
-			if p.Passkeys[i].Pending == pendingSetup {
+			if pendingCreation(p.Passkeys[i]) {
 				p.Passkeys[i].Pending = ""
 			}
 		}
@@ -699,10 +706,15 @@ func (a *Auth) confirmSetupLocked(id string) error {
 // already signs someone in is touched. Call under mu.
 func (a *Auth) dropSetupLocked(id string) error {
 	if p, ok := a.people[id]; ok {
-		if slices.ContainsFunc(p.Passkeys, func(k passkeyRecord) bool { return k.Pending == pendingSetup }) {
+		if slices.ContainsFunc(p.Passkeys, pendingCreation) {
+			if slices.ContainsFunc(p.Passkeys, func(k passkeyRecord) bool { return k.Pending == pendingInvite }) {
+				if err := a.dropDesignationLocked(id); err != nil {
+					return err
+				}
+			}
 			if err := a.changedLocal(func(next map[string]localPerson) {
 				p := next[id]
-				p.Passkeys = slices.DeleteFunc(p.Passkeys, func(k passkeyRecord) bool { return k.Pending == pendingSetup })
+				p.Passkeys = slices.DeleteFunc(p.Passkeys, pendingCreation)
 				if len(p.Passkeys) == 0 {
 					delete(next, id)
 					return

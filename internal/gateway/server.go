@@ -62,6 +62,11 @@ func (s *Server) routes() http.Handler {
 		for _, path := range s.auth.accessPaths() {
 			mux.HandleFunc(path, s.auth.accessHTTP)
 		}
+		if !s.auth.githubSignIn() {
+			for _, path := range []string{invitesPath, invitesPath + "/mint", invitesPath + "/revoke"} {
+				mux.HandleFunc(path, s.auth.invitesHTTP)
+			}
+		}
 		mux.HandleFunc(integrationAppsPath, s.auth.integrationAppsHTTP)
 		mux.HandleFunc(integrationAppsPath+"/set", s.auth.integrationAppsHTTP)
 		mux.HandleFunc(integrationAppsPath+"/clear", s.auth.integrationAppsHTTP)

@@ -311,15 +311,43 @@ func (w Writer) handleGrant(ctx context.Context, r Request) Reply {
 		now = w.Now
 	}
 	at := now().UTC().Truncate(time.Second)
-	g, e := readGrant(fd, w.owner)
-	if e != nil || g == nil || !g.holds(r.Secret) {
-		return failure(GrantInvalid)
+	g, _ := readGrant(fd, w.owner)
+	var invites []inviteGrant
+	var invite *inviteGrant
+	if g == nil || !g.holds(r.Secret) {
+		invites, e = readInvites(fd, w.owner)
+		if e != nil {
+			return failure(StateUnavailable)
+		}
+		for i := range invites {
+			candidate := grantFile{Hash: invites[i].Hash, Kind: GrantInvite, Expires: invites[i].Expires}
+			if candidate.holds(r.Secret) {
+				invite, g = &invites[i], &candidate
+			}
+		}
+		if invite == nil {
+			return failure(GrantInvalid)
+		}
+		switch invite.row(l).State {
+		case "used":
+			return failure(GrantUsed)
+		case "revoked":
+			return failure(GrantRevoked)
+		}
 	}
 	if g.Redeemed != "" {
 		return failure(GrantUsed)
 	}
 	if !at.Before(g.expires()) {
 		return failure(GrantExpired)
+	}
+	if invite != nil {
+		if !a.RuntimeAdmission {
+			return failure(RuntimeDisabled)
+		}
+		if !grantBinding(l, invite.Actor) || !a.admits(invite.Actor) || a.removal(invite.Actor) != nil {
+			return failure(GrantRevoked)
+		}
 	}
 	// Only the holder of a live grant gets this far, so a caller without one
 	// has made the broker write nothing, not even its watermark.
@@ -331,6 +359,9 @@ func (w Writer) handleGrant(ctx context.Context, r Request) Reply {
 	}
 	reply := func(grant GrantReply) Reply {
 		grant.Kind, grant.Expires = g.Kind, g.Expires
+		if invite != nil {
+			grant.Actor, grant.Administrator = invite.Actor, invite.Administrator
+		}
 		out := Reply{Version: 1, Grant: &grant}
 		if _, err := EncodeReply(out); err != nil {
 			return failure(StateUnavailable)
@@ -374,7 +405,7 @@ func (w Writer) handleGrant(ctx context.Context, r Request) Reply {
 	}
 	// A setup grant is spent once the installation has an owner, also when
 	// the broker stopped between committing the owner and recording the use.
-	if a.owner(l) != nil {
+	if invite == nil && a.owner(l) != nil {
 		return failure(GrantUsed)
 	}
 	switch r.Operation {
@@ -428,20 +459,49 @@ func (w Writer) handleGrant(ctx context.Context, r Request) Reply {
 	// entry that admits nobody, where the other order would leave a local
 	// account no source admits and no grant recovers. Entries without a
 	// binding are earlier setups that did not finish.
-	if len(a.Link) != 1 || a.Link[0].ID != r.ID {
+	if invite != nil || len(a.Link) != 1 || a.Link[0].ID != r.ID {
 		if a.Epoch == ^uint64(0) {
 			return failure(StateUnavailable)
 		}
 		next := a
-		next.Link = []linkEntry{{ID: r.ID, At: at.Format(time.RFC3339)}}
-		for _, x := range a.Link {
-			for _, b := range l.Bindings {
-				if b.ID == x.ID {
+		if invite != nil {
+			// Only a fresh subject gets runtime admission. Discard local
+			// entries left by attempts that never committed a binding.
+			if a.admits(r.ID) || a.removal(r.ID) != nil || a.linkAdmits(r.ID) {
+				return failure(Denied)
+			}
+			next.Runtime = nil
+			for _, x := range a.Runtime {
+				if x.ID == r.ID || subject.Local(x.ID) && x.State == "admitted" && a.removal(x.ID) == nil && !grantBinding(l, x.ID) {
+					if x.ID == r.ID {
+						return failure(Denied)
+					}
+					continue
+				}
+				next.Runtime = append(next.Runtime, x)
+			}
+			if len(next.Runtime) >= MaxRuntimeAdmission {
+				return failure(RuntimeFull)
+			}
+			for _, x := range invites {
+				if x.Claim == r.ID {
+					return failure(Denied)
+				}
+			}
+			invite.Claim = r.ID
+			if ctx.Err() != nil || writeInvites(fd, invites) != nil {
+				return failure(StateUnavailable)
+			}
+			next.Runtime = append(next.Runtime, runtimeEntry{ID: r.ID, State: "admitted", LoginHint: name, Actor: invite.Actor, At: stamp(at)})
+		} else {
+			next.Link = []linkEntry{{ID: r.ID, At: stamp(at)}}
+			for _, x := range a.Link {
+				if grantBinding(l, x.ID) {
 					next.Link = append(next.Link, x)
 				}
 			}
+			sort.Slice(next.Link, func(i, j int) bool { return next.Link[i].ID < next.Link[j].ID })
 		}
-		sort.Slice(next.Link, func(i, j int) bool { return next.Link[i].ID < next.Link[j].ID })
 		keepRevoked(allowFile{Revoked: a.Revoked}, &next, nil)
 		next.Epoch = a.Epoch + 1
 		nb := marshal(next)
@@ -462,6 +522,11 @@ func (w Writer) handleGrant(ctx context.Context, r Request) Reply {
 	created := w.commitBinding(ctx, fd, a, l, h, ab, lb, r.ID, name, uid, r.DefaultLimitBytes)
 	if created.Route == nil {
 		return created
+	}
+	if invite != nil {
+		invite.Used = true
+		_ = writeInvites(fd, invites)
+		return reply(GrantReply{ID: r.ID, Username: name, Redeemed: true})
 	}
 	// The owner is committed. Recording the use cannot undo that, and a
 	// grant left unrecorded is already spent by the owner's existence.

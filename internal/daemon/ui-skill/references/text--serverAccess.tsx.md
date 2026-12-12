@@ -11,6 +11,7 @@ import { catalog, plural } from "../i18n";
 const fi = {
   githubId: (id: string) => `GitHub-id ${id}`,
   noLogin: "GitHub-käyttäjätunnus ei saatavilla",
+  localPerson: "Pääsyavainkäyttäjä",
   uncertain: "Tila epävarma",
   pending: {
     remove: "Poistetaan · odottaa palvelinta",
@@ -273,6 +274,7 @@ export const serverAccessText = catalog(
   {
     githubId: (id) => `GitHub id ${id}`,
     noLogin: "GitHub username not available",
+    localPerson: "Passkey user",
     uncertain: "State uncertain",
     pending: {
       remove: "Removing · waiting for the server",

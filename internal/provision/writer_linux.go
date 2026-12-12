@@ -429,6 +429,9 @@ func (w Writer) Handle(ctx context.Context, r Request) Reply {
 	}
 	// A redeemed setup grant commits a binding and starts nothing: the
 	// owner's sign-in that follows is an ensure like anyone's.
+	if inviteOperation(r.Operation) {
+		return w.handleInvite(ctx, r)
+	}
 	if grantOperation(r.Operation) {
 		return w.handleGrant(ctx, r)
 	}

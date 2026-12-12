@@ -48,6 +48,7 @@ export type PasskeyList = {
 };
 export type SetupDescription =
   | { kind: "setup"; expires_at: string; suggested_account?: string }
+  | { kind: "invite"; expires_at: string; invited_by?: string }
   | {
       kind: "recovery";
       expires_at: string;
@@ -85,7 +86,8 @@ async function reply<T>(response: Response, definition?: string): Promise<T> {
   const valid =
     definition === "description"
       ? ajv.getSchema(`${schema.$id}#/$defs/describeSetup`)(value) ||
-        ajv.getSchema(`${schema.$id}#/$defs/describeRecovery`)(value)
+        ajv.getSchema(`${schema.$id}#/$defs/describeRecovery`)(value) ||
+        ajv.getSchema(`${schema.$id}#/$defs/describeInvite`)(value)
       : definition === "githubCodeHost"
         ? validGitHubCodeHost(value)
         : ajv.getSchema(`${schema.$id}#/$defs/${definition}`)(value);

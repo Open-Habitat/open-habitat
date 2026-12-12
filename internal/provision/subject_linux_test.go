@@ -78,18 +78,16 @@ func TestRequestsCarryLocalSubjects(t *testing.T) {
 		`{"version":1,"operation":"access_list","provider":"local","id":"0"}`,
 		`{"version":1,"operation":"live_limit_list","provider":"local","id":"0"}`,
 		`{"version":1,"operation":"list","provider":"github","id":"` + localSubject + `"}`,
-		// What only a GitHub person has refuses a local subject.
-		`{"version":1,"operation":"admit","provider":"local","id":"` + localSubject + `","login_hint":"a","actor":"42"}`,
+		// A local restore uses a Unix account name, not a GitHub login.
+		`{"version":1,"operation":"admit","provider":"local","id":"` + localSubject + `","login_hint":"PERSON","actor":"42"}`,
 		`{"version":1,"operation":"admit","provider":"github","id":"` + localSubject + `","login_hint":"a","actor":"42"}`,
-		`{"version":1,"operation":"withdraw","provider":"local","id":"` + localSubject + `","actor":"42"}`,
 		`{"version":1,"operation":"withdraw","provider":"github","id":"` + localSubject + `","actor":"42"}`,
 		`{"version":1,"operation":"forget","provider":"local","id":"` + localSubject + `","actor":"42"}`,
 		`{"version":1,"operation":"team_sign_in","provider":"local","id":"` + localSubject + `","login_hint":"a","teams":[]}`,
 		`{"version":1,"operation":"team_sign_in","provider":"github","id":"` + localSubject + `","login_hint":"a","teams":[]}`,
 		`{"version":1,"operation":"team_add","provider":"github","id":"` + localSubject + `","login_hint":"org","slug":"team","actor":"42"}`,
-		`{"version":1,"operation":"removal_schedule","provider":"local","id":"` + localSubject + `","login_hint":"a","actor":"42","when":"now"}`,
+		`{"version":1,"operation":"removal_schedule","provider":"local","id":"` + localSubject + `","login_hint":"PERSON","actor":"42","when":"now"}`,
 		`{"version":1,"operation":"removal_schedule","provider":"github","id":"` + localSubject + `","login_hint":"a","actor":"42","when":"now"}`,
-		`{"version":1,"operation":"removal_cancel","provider":"local","id":"` + localSubject + `","actor":"42"}`,
 		// An actor is root or a whole subject.
 		`{"version":1,"operation":"withdraw","provider":"github","id":"50","actor":"local:short"}`,
 		`{"version":1,"operation":"withdraw","provider":"github","id":"50","actor":"github:42"}`,
@@ -116,9 +114,8 @@ func TestRepliesCarryLocalSubjects(t *testing.T) {
 		`{"version":1,"users":[{"id":"local:short","username":"owner"}],"generation":1,"epoch":1}`,
 		`{"version":1,"users":[{"id":"github:42","username":"owner"}],"generation":1,"epoch":1}`,
 		`{"version":1,"live_limits":{"default":0,"people":[{"id":"local:","limit":3}]}}`,
-		// The runtime and team sources and removal belong to GitHub people.
-		`{"version":1,"access":{"mode":"allowlist","runtime_admission":true,"rows":[{"id":"` + localSubject + `","source":"site_admin","state":"withdrawn","username":"a","login_hint":"a","actor":"42","at":"2026-10-24T09:30:00Z"}]},"generation":1,"epoch":1}`,
-		`{"version":1,"access":{"mode":"allowlist","runtime_admission":true,"rows":[{"id":"` + localSubject + `","source":"site_admin","state":"removed"}]},"generation":1,"epoch":1}`,
+		// A local runtime entry cannot claim a different name from its binding.
+		`{"version":1,"access":{"mode":"allowlist","runtime_admission":true,"rows":[{"id":"` + localSubject + `","source":"site_admin","state":"withdrawn","username":"a","login_hint":"b","actor":"42","at":"2026-10-24T09:30:00Z"}]},"generation":1,"epoch":1}`,
 		`{"version":1,"access":{"mode":"allowlist","runtime_admission":true,"rows":[{"id":"` + localSubject + `","source":"team","state":"allowed","login_hint":"a","at":"2026-10-24T09:30:00Z","team_state":"member","teams":["900"]}]},"generation":1,"epoch":1}`,
 		`{"version":1,"access":{"mode":"allowlist","runtime_admission":true,"rows":[{"id":"` + localSubject + `","source":"operator","state":"joined","username":"owner","removal":{"stage":"closing","due":"2026-10-24T09:30:00Z","actor":"root","at":"2026-10-24T09:30:00Z"}}]},"generation":1,"epoch":1}`,
 	} {
@@ -255,9 +252,9 @@ func TestStateCarriesLocalSubjectsOnlyWhereTheyBelong(t *testing.T) {
 		{"malformed", `{"version":1,"epoch":4,"ids":[{"id":"local:abc"}]}`, bound, false},
 		{"qualified github", `{"version":1,"epoch":4,"ids":[{"id":"github:42"}]}`, bound, false},
 		{"alternate", `{"version":1,"epoch":4,"ids":[{"id":"` + localSubject + `","alternate":"carol"}]}`, bound, false},
-		{"runtime entry", `{"version":1,"epoch":4,"ids":[],"runtime":[{"id":"` + localSubject + `","state":"admitted","login_hint":"dave","actor":"42","at":"2026-10-24T09:30:00Z"}]}`, bound, false},
+		{"runtime entry", `{"version":1,"epoch":4,"ids":[],"runtime":[{"id":"` + localSubject + `","state":"admitted","login_hint":"dave","actor":"42","at":"2026-10-24T09:30:00Z"}]}`, bound, true},
 		{"team member", `{"version":1,"epoch":4,"ids":[],"members":[{"id":"` + localSubject + `","login_hint":"dave","teams":["901"],"state":"member","at":"2026-10-24T09:30:00Z"}]}`, bound, false},
-		{"removal", `{"version":1,"epoch":4,"ids":[],"removals":[{"id":"` + localSubject + `","uid":1002,"username":"owner","due":"2026-11-24T09:30:00Z","actor":"42","at":"2026-10-24T09:30:00Z","stage":"closing"}]}`, bound, false},
+		{"removal", `{"version":1,"epoch":4,"ids":[],"removals":[{"id":"` + localSubject + `","uid":1002,"username":"owner","due":"2026-11-24T09:30:00Z","actor":"42","at":"2026-10-24T09:30:00Z","stage":"closing"}]}`, bound, true},
 		{"malformed binding", `{"version":1,"epoch":4,"ids":[]}`, `{"version":1,"generation":7,"bindings":[{"id":"local:ABCDEFGHIJKLMNOPQRSTUVWXYZ","uid":1002,"username":"owner"}]}`, false},
 		{"duplicate binding", `{"version":1,"epoch":4,"ids":[]}`, `{"version":1,"generation":7,"bindings":[{"id":"` + localSubject + `","uid":1002,"username":"owner"},{"id":"` + localSubject + `","uid":1003,"username":"other"}]}`, false},
 	} {

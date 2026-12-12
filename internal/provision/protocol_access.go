@@ -146,6 +146,13 @@ func validTeamRow(t TeamRow) bool {
 // sign-in source, or the literal root for the root-local control socket.
 func validActor(s string) bool { return s == "root" || subjectID(s) }
 
+func accessLogin(id, name string) bool {
+	if subject.Local(id) {
+		return ValidAccountName(name)
+	}
+	return githubLogin(name)
+}
+
 func validStamp(s string) bool {
 	t, err := time.Parse(time.RFC3339, s)
 	return err == nil && t.UTC().Format(time.RFC3339) == s
@@ -159,8 +166,15 @@ func parseAccessRequest(raw map[string]json.RawMessage, r Request) (Request, err
 	// access_read names a person from any source. Every other operation is
 	// site-wide, names a GitHub organisation or changes what only a GitHub
 	// person has, so its provider is github.
-	if r.Operation == "access_read" && !personRequest(r) || r.Operation != "access_read" && r.Provider != subject.ProviderGitHub {
-		return Request{}, ErrInvalid
+	switch r.Operation {
+	case "access_read", "admit", "withdraw":
+		if !personRequest(r) {
+			return Request{}, ErrInvalid
+		}
+	default:
+		if r.Provider != subject.ProviderGitHub {
+			return Request{}, ErrInvalid
+		}
 	}
 	if present("slug") != (r.Operation == OpTeamAdd || r.Operation == OpTeamRemove) || present("teams") != (r.Operation == OpTeamSignIn) {
 		return Request{}, ErrInvalid
@@ -215,11 +229,11 @@ func parseAccessRequest(raw map[string]json.RawMessage, r Request) (Request, err
 			return Request{}, ErrInvalid
 		}
 	case "admit":
-		if !githubSubject(r.ID) || present("candidate") || !githubLogin(r.LoginHint) || !validActor(r.Actor) {
+		if present("candidate") || !accessLogin(r.ID, r.LoginHint) || !validActor(r.Actor) {
 			return Request{}, ErrInvalid
 		}
 	case "withdraw":
-		if !githubSubject(r.ID) || present("candidate") || present("login_hint") || !validActor(r.Actor) {
+		if present("candidate") || present("login_hint") || !validActor(r.Actor) {
 			return Request{}, ErrInvalid
 		}
 	}
@@ -235,9 +249,7 @@ func validAccessRow(x AccessRow, fields map[string]json.RawMessage) bool {
 	if !subjectID(x.ID) || x.Username != "" && !username(x.Username) {
 		return false
 	}
-	// The runtime and team sources and removal are a GitHub person's, so a
-	// local person's row is only root's own.
-	if !githubSubject(x.ID) && (x.Source != SourceOperator || x.TeamState != "" || x.Removal != nil) {
+	if subject.Local(x.ID) && (x.Source == SourceTeam || x.TeamState != "" || x.Source == SourceOperator && x.Removal != nil) {
 		return false
 	}
 	if raw, ok := fields["removal"]; ok && (x.Removal == nil || x.Username == "" || !validRemovalState(*x.Removal, raw)) {
@@ -277,7 +289,7 @@ func validAccessRow(x AccessRow, fields map[string]json.RawMessage) bool {
 		if x.State == StateRemoved && !provenance {
 			return true
 		}
-		return githubLogin(x.LoginHint) && validActor(x.Actor) && validStamp(x.At)
+		return accessLogin(x.ID, x.LoginHint) && (!subject.Local(x.ID) || !bound || x.LoginHint == x.Username) && validActor(x.Actor) && validStamp(x.At)
 	}
 	return false
 }

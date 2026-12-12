@@ -606,10 +606,35 @@ names nothing else.
    not another Habitat sign-in and does not require GitHub. Later visits use
    the passkey button. Manage keys in Settings › Sign-in.
 
+### Inviting people to a local installation
+
+To let administrators invite people, set `identities.runtime_admission` to
+`true` in `site.json` and apply the site with `host apply`. Then an administrator
+can open **Settings › Users and access › Invitations**. Add an optional note
+and choose whether to give the invitee the administrator role. Copy and share
+the link privately: it is displayed only once, expires after 72 hours and the
+first person who completes passkey setup with it gets the account. Opening the
+page does not use it. Use the invitations list to revoke a link that went to
+the wrong person; remove the person instead if it has already been used.
+
+The invitee chooses a free Linux account name, display name and passkey. An
+invitation never adopts an existing account or makes someone the owner. The
+operator switch gates new links and redemption, not accounts already created;
+turning it back on makes unused, unexpired, unrevoked links usable again.
+Revoke individual links if they should stay unusable. An invitation can be redeemed only while its creator is still an admitted
+administrator. Revoke their unused links if they should stay unusable even
+if the creator is later reinstated.
+
+Remove invited people in **Users and access** as on a GitHub installation,
+using their Linux account name to confirm removal. Restoring withdrawn access
+requires `identities.runtime_admission` to be on. The owner's setup and
+recovery still require root. Invitees cannot recover a lost last passkey with
+`host sign-in-link`; advise them to keep a second passkey or use passkey sync.
+
 ### The sign-in link
 
-On a `local` installation root makes every way in. As root in the extracted
-product directory, run:
+On a `local` installation only root can set up or recover the owner. As root in
+the extracted product directory, run:
 
 ```sh
 ./bin/open-habitat host sign-in-link --json
@@ -630,9 +655,8 @@ What the link does depends on whether the installation has an owner:
   Linux account name and becomes the owner, an administrator who is in no
   `site.json` list. `suggested_account` is the account that ran `sudo`; that
   name is always taken, and the broker never gives the owner an existing
-  user, group or home, and proposes free names beside it. This is
-  the one place where a browser chooses an account name: only for the holder
-  of root's link, only for that one new account.
+  user, group or home, and proposes free names beside it. Like an invitation,
+  it lets the holder choose a name only for the one new account.
 - **Afterwards (`kind: "recovery"`).** The link recovers the owner's
   existing account, which `account` names, for someone who has lost every
   passkey. It creates no account and changes no name.

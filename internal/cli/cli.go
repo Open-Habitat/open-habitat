@@ -739,6 +739,12 @@ func mapGrantReply(reply provision.Reply, err error) (gateway.SignInGrant, *prov
 		return gateway.SignInGrant{}, nil, gateway.GrantExpired
 	case provision.GrantUsed:
 		return gateway.SignInGrant{}, nil, gateway.GrantUsed
+	case provision.GrantRevoked:
+		return gateway.SignInGrant{}, nil, gateway.GrantRevoked
+	case provision.RuntimeDisabled:
+		return gateway.SignInGrant{}, nil, gateway.GrantDisabled
+	case provision.RuntimeFull:
+		return gateway.SignInGrant{}, nil, gateway.GrantCapacity
 	case provision.Invalid:
 		return gateway.SignInGrant{}, nil, gateway.GrantRequest
 	default:
@@ -753,7 +759,7 @@ func mapGrantReply(reply provision.Reply, err error) (gateway.SignInGrant, *prov
 	if err != nil {
 		return gateway.SignInGrant{}, nil, gateway.BrokerInvalidReply
 	}
-	return gateway.SignInGrant{Kind: g.Kind, Expires: expires, Subject: g.ID, Account: g.Username, Suggested: g.Suggested, Redeemed: g.Redeemed}, g.Name, nil
+	return gateway.SignInGrant{Kind: g.Kind, Expires: expires, Subject: g.ID, Account: g.Username, Suggested: g.Suggested, Redeemed: g.Redeemed, Actor: g.Actor, Administrator: g.Administrator}, g.Name, nil
 }
 func (b gatewayBroker) GrantDescribe(ctx context.Context, secret string) (gateway.SignInGrant, error) {
 	g, _, err := b.grant(ctx, provision.Request{Version: 1, Operation: provision.OpGrantDescribe, Provider: "github", ID: "0", Secret: secret})
@@ -781,6 +787,30 @@ func (b gatewayBroker) GrantRedeem(ctx context.Context, secret, subject, account
 		return gateway.SignInGrant{}, gateway.BrokerInvalidReply
 	}
 	return g, err
+}
+
+func (gatewayBroker) Invites(ctx context.Context, actor, operation string, request *provision.InviteRequest) (provision.InviteReply, error) {
+	r, err := (provision.Client{SocketPath: provision.BrokerSocket, SocketOwnerUID: 0}).Exchange(ctx, provision.Request{
+		Version: 1, Operation: operation, Provider: provision.ProviderOf(actor), ID: actor, Invite: request,
+	})
+	if err != nil {
+		return provision.InviteReply{}, gateway.ErrAccessUncertain
+	}
+	switch r.Failure {
+	case "":
+		if r.Invites != nil && (r.Invites.Secret != "") == (operation == provision.OpInviteMint) && (operation != provision.OpInviteRevoke || len(r.Invites.Rows) == 1 && r.Invites.Rows[0].ID == request.ID && r.Invites.Rows[0].State == "revoked") {
+			return *r.Invites, nil
+		}
+	case provision.RuntimeDisabled:
+		return provision.InviteReply{}, gateway.ErrAccessDisabled
+	case provision.InviteFull:
+		return provision.InviteReply{}, gateway.ErrInviteFull
+	case provision.GrantUsed, provision.GrantExpired, provision.GrantInvalid:
+		return provision.InviteReply{}, gateway.GrantFailure(r.Failure)
+	case provision.Denied:
+		return provision.InviteReply{}, gateway.ErrAccessRefused
+	}
+	return provision.InviteReply{}, gateway.ErrAccessUncertain
 }
 
 // The gateway supplies only an authenticated provider subject. The broker
@@ -877,19 +907,19 @@ func (b gatewayBroker) AccessRead(ctx context.Context, id string) (gateway.Acces
 	return accessPage(*r.Access), nil
 }
 func (b gatewayBroker) Admit(ctx context.Context, id, loginHint, actor string) (gateway.AccessRow, error) {
-	return accessWrite(b.brokerAccess(ctx, provision.Request{Version: 1, Operation: "admit", Provider: "github", ID: id, LoginHint: loginHint, Actor: actor}))
+	return accessWrite(b.brokerAccess(ctx, provision.Request{Version: 1, Operation: "admit", Provider: provision.ProviderOf(id), ID: id, LoginHint: loginHint, Actor: actor}))
 }
 func (b gatewayBroker) Withdraw(ctx context.Context, id, actor string) (gateway.AccessRow, error) {
-	return accessWrite(b.brokerAccess(ctx, provision.Request{Version: 1, Operation: "withdraw", Provider: "github", ID: id, Actor: actor}))
+	return accessWrite(b.brokerAccess(ctx, provision.Request{Version: 1, Operation: "withdraw", Provider: provision.ProviderOf(id), ID: id, Actor: actor}))
 }
 
 // Removal operations (ADR 0037). As with admission, only the broker's fixed
 // refusals are definite.
 func (b gatewayBroker) ScheduleRemoval(ctx context.Context, id, loginHint, actor, when string) (gateway.AccessRow, error) {
-	return accessWrite(b.brokerAccess(ctx, provision.Request{Version: 1, Operation: provision.OpRemovalSchedule, Provider: "github", ID: id, LoginHint: loginHint, Actor: actor, When: when}))
+	return accessWrite(b.brokerAccess(ctx, provision.Request{Version: 1, Operation: provision.OpRemovalSchedule, Provider: provision.ProviderOf(id), ID: id, LoginHint: loginHint, Actor: actor, When: when}))
 }
 func (b gatewayBroker) CancelRemoval(ctx context.Context, id, actor string) (gateway.AccessRow, error) {
-	return accessWrite(b.brokerAccess(ctx, provision.Request{Version: 1, Operation: provision.OpRemovalCancel, Provider: "github", ID: id, Actor: actor}))
+	return accessWrite(b.brokerAccess(ctx, provision.Request{Version: 1, Operation: provision.OpRemovalCancel, Provider: provision.ProviderOf(id), ID: id, Actor: actor}))
 }
 
 // StopRevoked asks the broker to stop every revoked person's listeners.

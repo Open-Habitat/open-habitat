@@ -10,6 +10,7 @@ import (
 
 	"context"
 
+	"github.com/open-habitat/open-habitat/internal/subject"
 	"golang.org/x/sys/unix"
 )
 
@@ -102,7 +103,7 @@ func (w Writer) handleAccess(ctx context.Context, r Request) Reply {
 	if w.AdmitAny {
 		return failure(AdmissionOpen)
 	}
-	operator := false
+	operator := a.linkAdmits(r.ID)
 	for _, x := range a.IDs {
 		operator = operator || x.ID == r.ID
 	}
@@ -126,6 +127,11 @@ func (w Writer) handleAccess(ctx context.Context, r Request) Reply {
 	teams := false
 	switch r.Operation {
 	case "admit":
+		// A local restore cannot create admission for a fresh subject or
+		// adopt an existing binding: only a redeemed invite can add one.
+		if subject.Local(r.ID) && (index < 0 || bound[r.ID].Username != r.LoginHint) {
+			return failure(Denied)
+		}
 		// A person whose removal is scheduled comes back only after the
 		// administrator cancels it (ADR 0037).
 		if a.removal(r.ID) != nil {
@@ -575,7 +581,9 @@ func accessRows(a allowFile, bound map[string]binding) []AccessRow {
 		add(x.ID)
 	}
 	for _, x := range a.Runtime {
-		add(x.ID)
+		if _, joined := bound[x.ID]; joined || githubSubject(x.ID) {
+			add(x.ID)
+		}
 	}
 	for _, x := range a.Members {
 		add(x.ID)

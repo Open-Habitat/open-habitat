@@ -250,6 +250,8 @@ type testGrant struct {
 	secret, kind, subject, account, suggested string
 	expires                                   time.Time
 	used                                      bool
+	actor                                     string
+	administrator                             bool
 }
 
 func newLocalBroker(now func() time.Time) *localBroker {
@@ -304,7 +306,7 @@ func (b *localBroker) live(secret string) (*testGrant, error) {
 }
 
 func (g *testGrant) view() SignInGrant {
-	return SignInGrant{Kind: g.kind, Expires: g.expires, Subject: g.subject, Account: g.account, Suggested: g.suggested}
+	return SignInGrant{Kind: g.kind, Expires: g.expires, Subject: g.subject, Account: g.account, Suggested: g.suggested, Actor: g.actor, Administrator: g.administrator}
 }
 
 func (b *localBroker) GrantDescribe(_ context.Context, secret string) (SignInGrant, error) {
@@ -326,7 +328,7 @@ func (b *localBroker) GrantNameCheck(_ context.Context, secret, candidate string
 	if err != nil {
 		return AccountNameCheck{}, err
 	}
-	if g.kind != GrantSetup {
+	if g.kind != GrantSetup && g.kind != GrantInvite {
 		return AccountNameCheck{}, GrantRequest
 	}
 	switch {
@@ -354,7 +356,7 @@ func (b *localBroker) GrantRedeem(_ context.Context, secret, id, account string,
 	if refuse != nil {
 		return SignInGrant{}, refuse
 	}
-	if g.kind == GrantSetup {
+	if g.kind == GrantSetup || g.kind == GrantInvite {
 		if b.taken[account] {
 			return SignInGrant{}, BrokerNameCollision
 		}

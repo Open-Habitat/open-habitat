@@ -91,7 +91,7 @@ func validRemovalRecords(m map[string]removalRecord) bool {
 		return false
 	}
 	for subject, r := range m {
-		if !githubSubject(subject) || !githubLoginName(r.LoginHint) || r.Actor != "root" && !canonicalSubject(r.Actor) || !validRFC3339(r.ScheduledAt) || r.Disconnect != "" && r.Disconnect != "done" && r.Disconnect != "not_reached" || len(r.Providers) > len(disconnectProviders) || r.Disconnect != "done" && len(r.Providers) != 0 {
+		if !removalLogin(subject, r.LoginHint) || r.Actor != "root" && !canonicalSubject(r.Actor) || !validRFC3339(r.ScheduledAt) || r.Disconnect != "" && r.Disconnect != "done" && r.Disconnect != "not_reached" || len(r.Providers) > len(disconnectProviders) || r.Disconnect != "done" && len(r.Providers) != 0 {
 			return false
 		}
 		seen := map[string]bool{}
@@ -139,11 +139,21 @@ func removalViewOf(r *RemovalState, rec *removalRecord) *removalView {
 	return v
 }
 
+func removalLogin(id, name string) bool {
+	if githubSubject(id) {
+		return githubLoginName(name)
+	}
+	if !canonicalSubject(id) || len(name) < 1 || len(name) > 32 || name[0] < 'a' || name[0] > 'z' {
+		return false
+	}
+	return strings.Trim(name, "abcdefghijklmnopqrstuvwxyz0123456789_-") == "" && !strings.HasSuffix(name, "-secrets")
+}
+
 // removePerson schedules subject's removal: when is now or grace. login is
 // the GitHub login the administrator typed, checked again here against the
 // subject. caller is the administrator's subject, or empty for root.
 func (a *Auth) removePerson(ctx context.Context, caller, subject, login, when string) (AccessRow, error) {
-	if !githubSubject(subject) || when != removalNow && when != removalGrace || !githubLoginName(login) {
+	if !removalLogin(subject, login) || githubSubject(subject) != a.githubSignIn() || when != removalNow && when != removalGrace {
 		return AccessRow{}, errors.New("invalid removal request")
 	}
 	access, ok := a.accessBroker()
@@ -276,6 +286,12 @@ func (a *Auth) removePerson(ctx context.Context, caller, subject, login, when st
 // broker or the record keeps, else GitHub's current one for the id. GitHub
 // logins compare case-insensitively.
 func (a *Auth) confirmLogin(ctx context.Context, subject, login string, current *AccessRow, rec removalRecord, recorded bool) (string, error) {
+	if !githubSubject(subject) {
+		if current != nil && current.Username == login || current == nil && recorded && rec.LoginHint == login {
+			return login, nil
+		}
+		return "", errLoginMismatch
+	}
 	hint := ""
 	switch {
 	case current != nil && current.LoginHint != "":
@@ -309,7 +325,7 @@ func (a *Auth) confirmLogin(ctx context.Context, subject, login string, current 
 // cancelPersonRemoval cancels a removal before its data stage. Access stays
 // withdrawn; restoring it is the separate admission.
 func (a *Auth) cancelPersonRemoval(ctx context.Context, caller, subject string) (AccessRow, error) {
-	if !githubSubject(subject) {
+	if !canonicalSubject(subject) || githubSubject(subject) != a.githubSignIn() {
 		return AccessRow{}, errors.New("invalid subject")
 	}
 	removal, ok := a.removalBroker()
@@ -360,6 +376,11 @@ func (a *Auth) completeRemoval(subject string) error {
 	defer a.mu.Unlock()
 	if !a.administrationHealthy() {
 		return ErrAdministrationState
+	}
+	if _, had := a.people[subject]; had {
+		if err := a.changedLocal(func(next map[string]localPerson) { delete(next, subject) }); err != nil {
+			return err
+		}
 	}
 	if _, had := a.ledger.Copies[subject]; had {
 		next, err := a.ledgerBaseLocked()

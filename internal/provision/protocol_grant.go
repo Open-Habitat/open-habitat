@@ -60,6 +60,9 @@ type GrantReply struct {
 	Name *NameCheck `json:"name,omitempty"`
 	// Redeemed is true only in the reply of the call that used the grant up.
 	Redeemed bool `json:"redeemed,omitempty"`
+	// Invite metadata is fixed at mint, never chosen by the holder.
+	Actor         string `json:"actor,omitempty"`
+	Administrator bool   `json:"administrator,omitempty"`
 }
 
 // NameCheck is one candidate's state and, when it is taken, up to two free
@@ -121,14 +124,21 @@ func parseGrantReply(raw map[string]json.RawMessage, r Reply) (Reply, error) {
 		return Reply{}, ErrInvalid
 	}
 	g := r.Grant
-	fields, err := object(raw["grant"], "kind", "expires", "id", "username", "suggested", "name", "redeemed")
-	if err != nil || g.Kind != GrantSetup && g.Kind != GrantRecovery || !validStamp(g.Expires) {
+	fields, err := object(raw["grant"], "kind", "expires", "id", "username", "suggested", "name", "redeemed", "actor", "administrator")
+	if err != nil || g.Kind != GrantSetup && g.Kind != GrantRecovery && g.Kind != GrantInvite || !validStamp(g.Expires) {
 		return Reply{}, ErrInvalid
 	}
 	if _, ok := fields["redeemed"]; ok && !g.Redeemed {
 		return Reply{}, ErrInvalid
 	}
-	// Who the grant is for: always at recovery, at setup only once redeemed.
+	if g.Kind == GrantInvite {
+		if !subject.Local(g.Actor) || fields["suggested"] != nil || fields["administrator"] != nil && !g.Administrator {
+			return Reply{}, ErrInvalid
+		}
+	} else if fields["actor"] != nil || fields["administrator"] != nil {
+		return Reply{}, ErrInvalid
+	}
+	// Who the grant is for: always at recovery, at creation only once redeemed.
 	named := g.Kind == GrantRecovery || g.Redeemed
 	if named != (g.ID != "") || named != (g.Username != "") || named && (!subject.Local(g.ID) || !ValidAccountName(g.Username)) {
 		return Reply{}, ErrInvalid

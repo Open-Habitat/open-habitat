@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-habitat.invalid/contracts/v1/passkeys.schema.json",
-  "title": "Local sign-in: root's one-time link, passkey ceremonies and the person's passkey list (ADR 0041)",
+  "title": "Local sign-in: owner and invite links, passkey ceremonies and the person's passkey list",
   "description": "Gateway messages under /auth/setup, /auth/passkey and /auth/passkeys, which exist only where the installation's sign-in source is local. The link's secret travels only in a URL fragment and request bodies. A ceremony is one WebAuthn challenge: single use, five minutes, bound to its purpose and to the browser that began it. options is what navigator.credentials takes after PublicKeyCredential.parseCreationOptionsFromJSON or parseRequestOptionsFromJSON; credential is what the page posts back from the result's toJSON(), reduced to these members. No message carries another person's passkeys, and none carries a local person's id to anyone but that person's own browser, as the user handle of their own passkey.",
   "anyOf": [
     {
@@ -12,6 +12,9 @@
     },
     {
       "$ref": "#/$defs/describeRecovery"
+    },
+    {
+      "$ref": "#/$defs/describeInvite"
     },
     {
       "$ref": "#/$defs/nameRequest"
@@ -193,6 +196,18 @@
         }
       }
     },
+    "describeInvite": {
+      "description": "POST /auth/setup/describe for an invitation. Opening the link does not redeem it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "kind", "expires_at"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "kind": {"const": "invite"},
+        "expires_at": {"type": "string", "format": "date-time"},
+        "invited_by": {"type": "string", "minLength": 1, "maxLength": 80}
+      }
+    },
     "describeRecovery": {
       "description": "POST /auth/setup/describe for a link that recovers the owner's account, with the passkeys the page offers to remove. display_name is empty when the gateway has no record of the owner; setup begin then asks for one.",
       "type": "object",
@@ -234,7 +249,7 @@
       }
     },
     "nameRequest": {
-      "description": "Body of POST /auth/setup/name: one account name as the person typed it. Setup links only.",
+      "description": "Body of POST /auth/setup/name: one account name as the person typed it. Setup and invitation links only.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -318,7 +333,8 @@
         "kind": {
           "enum": [
             "setup",
-            "recovery"
+            "recovery",
+            "invite"
           ]
         },
         "ceremony": {
@@ -373,7 +389,8 @@
         "kind": {
           "enum": [
             "setup",
-            "recovery"
+            "recovery",
+            "invite"
           ]
         },
         "signed_in": {

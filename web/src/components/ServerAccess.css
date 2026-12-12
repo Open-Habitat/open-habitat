@@ -397,3 +397,38 @@
   color: var(--ah-muted);
   font-size: var(--ah-size-meta);
 }
+.sa-invites,
+.sa-invite-form,
+.sa-invite-list {
+  display: grid;
+  gap: var(--ah-s2);
+}
+.sa-invites h3,
+.sa-invites p {
+  margin: 0;
+}
+.sa-invites > .ah-button {
+  justify-self: start;
+}
+.sa-invite-form input[readonly] {
+  width: 100%;
+  min-width: 0;
+}
+.sa-invite-actions,
+.sa-invite-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s2);
+  align-items: center;
+}
+.sa-invite-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.sa-invite-list li {
+  border-top: 1px solid var(--ah-line);
+  justify-content: space-between;
+  padding-top: var(--ah-s2);
+  overflow-wrap: anywhere;
+}

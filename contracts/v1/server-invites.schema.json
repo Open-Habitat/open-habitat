@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/server-invites.schema.json",
+  "title": "Local sign-in invitations",
+  "description": "Administrator only, on a local sign-in installation. GET /api/v1/server/access/invites lists unexpired invitations without their link. POST /mint creates a 72-hour single-use link and returns it once; POST /revoke revokes an open invitation by its public id, returning the affected row. Both writes use the same session and CSRF requirements as Users & access. The link's secret stays in its fragment.",
+  "anyOf": [
+    {"$ref": "#/$defs/mintRequest"}, {"$ref": "#/$defs/revokeRequest"},
+    {"$ref": "#/$defs/minted"}, {"$ref": "#/$defs/list"}
+  ],
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+    "note": {"type": "string", "maxLength": 120},
+    "row": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "administrator", "expires_at", "state"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "note": {"$ref": "#/$defs/note"},
+        "administrator": {"type": "boolean"},
+        "created_by": {"type": "string", "minLength": 1, "maxLength": 80},
+        "expires_at": {"type": "string", "format": "date-time"},
+        "state": {"enum": ["open", "used", "revoked"]}
+      }
+    },
+    "mintRequest": {
+      "type": "object", "additionalProperties": false,
+      "required": ["administrator"],
+      "properties": {"administrator": {"type": "boolean"}, "note": {"$ref": "#/$defs/note"}}
+    },
+    "revokeRequest": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id"], "properties": {"id": {"$ref": "#/$defs/id"}}
+    },
+    "minted": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "invite", "link"],
+      "properties": {
+        "schema_version": {"const": 1}, "invite": {"$ref": "#/$defs/row"},
+        "link": {"type": "string", "pattern": "^https://[^/?#]+/setup#[A-Za-z0-9_-]{43}$"}
+      }
+    },
+    "list": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "enabled", "invites"],
+      "properties": {
+        "schema_version": {"const": 1}, "enabled": {"type": "boolean"},
+        "invites": {"type": "array", "maxItems": 16, "items": {"$ref": "#/$defs/row"}}
+      }
+    }
+  }
+}

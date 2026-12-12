@@ -548,28 +548,26 @@ Identity and authority:
   withdrawal, continuing the apply and the broker's next start repeat only
   the stop, and restore and the next admitted sign-in bring the sockets
   back.
-- Local people come in only through root's sign-in grant (ADR 0041). Root
-  mints it with `host sign-in-link`, which writes it under the broker's
-  directory lock as host apply publishes admission: no listener is added
-  for it, and it is not part of the admission file, whose published record
-  must never hold a secret's hash. Only that hash is stored, at most one
-  grant exists, and a new one ends the earlier. The gateway only relays the
-  secret a browser read from the link: `grant_describe`, `grant_name_check`
-  and `grant_redeem` answer nothing about the host, and probe no name,
-  without a live grant's secret, and a refusal leaves the grant as it was.
-  A setup grant is the single exception to "the browser gains no say over
-  account names": its holder chooses the new owner account's name and
-  nothing else, the broker checks that name by ensure's rules and never
-  adopts an existing user, group or home, and the account is made by the
-  same code as a first GitHub sign-in. Admission is written before the
-  account, into the broker's `link` source, so a stop between the two
-  leaves an entry that admits nobody, never a local account no source
-  admits. A recovery grant names the binding it was minted for and is good
-  only while that binding is committed under that name and admitted; it
-  creates and renames nothing. Both lean on a local binding never leaving
-  the ledger: a way to remove a local person must end the grant with them.
-  Redeeming starts no unit: the owner's
-  sign-in is an ensure like anyone's. Host apply carries the `link` source
+- Local people come in only through a broker-redeemed sign-in grant. Root's
+  owner setup and recovery grant remains separate from administrator invites:
+  the broker independently enforces the operator's runtime-admission switch
+  and the inviter's admission. The gateway checks the inviter's role before
+  minting and before authorizing a finish; an already authorized finish may
+  proceed while the broker still admits the inviter. Neither grant store adds
+  a listener or writes a secret hash in the published admission file. Only a
+  live grant's secret allows its holder to ask about names or create an account.
+  Setup and invitation let a holder choose the account name only on creation;
+  the broker uses the same provisioning as first GitHub sign-in and never
+  adopts an existing user, group or home. An invite admits through removable
+  runtime admission, never the owner's link source. Its claimed subject is
+  written before account creation, and a committed binding spends the invite
+  even if recording the use was interrupted. Removal must persist that fact
+  before dropping the binding. Admission is written before the account, so
+  an interruption leaves an entry that admits nobody, never an account no
+  source admits. A recovery grant names the owner binding it recovers and
+  works only while that binding is committed under that name and admitted.
+  Redeeming starts no unit: the person's sign-in is an ensure like anyone's.
+  Host apply carries the `link` source
   over and never converges it, the gateway cannot withdraw or remove a
   person it admits (their access row is root's), and ending the owner's
   admission is root's alone. Revocation names the exact old subject so a retry
@@ -611,7 +609,7 @@ Identity and authority:
   that began it, for five minutes.
 - The gateway writes what a link's redemption needs before it asks the
   broker, because the broker's commit cannot be undone and its reply can be
-  lost: the owner's role and the new passkey, marked pending. A pending
+  lost: any role the grant conveys and the new passkey, marked pending. A pending
   passkey signs nobody in. An owner setup is settled by the broker's
   ledger alone, since the subject was made for that one redemption: an
   account under it means the redemption committed, and an unanswered

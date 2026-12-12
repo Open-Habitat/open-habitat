@@ -14,6 +14,7 @@ import {
 import { SectionCard } from "../components/ServerSection";
 import { liveText } from "../i18n";
 import { serverAccessText } from "../text/serverAccess";
+import { ServerInvites } from "./ServerInvites";
 import {
   type AccessEntry,
   type AccessTeam,
@@ -258,6 +259,7 @@ export function ServerAccessSettings({
         homeSize={homeSize}
         teamPending={teamPending}
       >
+        {githubSignIn === false && <ServerInvites csrf={csrf} />}
         {children}
       </ServerAccess>
     </>
