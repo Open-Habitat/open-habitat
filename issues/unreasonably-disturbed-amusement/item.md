@@ -3,13 +3,14 @@ created: 2026-12-11
 updated: 2026-12-12
 type: bug
 reporter: conductor
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: worker report
 source_ref: taskfleet:01m9jdg61m158dscz3ks8yz66h/crdownload
 lane: unlaned
 preparation: ready
+closed: 2026-12-12
 ---
 
 # TestBrowserActionsNative fails at the .crdownload artifact check on a current Chrome
@@ -23,3 +24,9 @@ Seen by the run that fixed click-text-no-href: TestBrowserActionsNative fails be
 ### 2026-12-12T09:12:00Z · @jari
 
 (via conductor) 12.12.2026 triage: accepted: bug analysis first, then a fix or a test update.
+
+## Resolution
+
+### 2026-12-12T09:24:42Z · @issuectl
+
+Fixed the fixture to assert cancellation and no finished output, not synchronous cleanup of Chrome intermediates. Verified with the pinned headless shell and full Chrome; see result.md.

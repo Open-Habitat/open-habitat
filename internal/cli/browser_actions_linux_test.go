@@ -149,6 +149,13 @@ func TestBrowserActionsNative(t *testing.T) {
 	if chrome == "" {
 		t.Skip("set OH_BROWSER_ACTION_CHROME to a sandboxed Chromium executable")
 	}
+	chromeName := filepath.Base(chrome)
+	headlessShell := chromeName == "chrome-headless-shell" || chromeName == "headless_shell"
+	chromeArgs := []string{"--headless=new"}
+	if headlessShell {
+		// The frame fixtures require cross-site frames to run out of process.
+		chromeArgs = append(chromeArgs, "--site-per-process")
+	}
 	root := t.TempDir()
 	display := filepath.Join(root, "display")
 	if err := os.WriteFile(display, []byte("#!/usr/bin/python3\nimport os,socket,sys,time\ns=socket.socket(socket.AF_UNIX)\ns.bind(sys.argv[sys.argv.index('-rfbunixpath')+1])\ns.listen()\nos.write(3,b'99\\n')\ntime.sleep(120)\n"), 0700); err != nil {
@@ -159,7 +166,7 @@ func TestBrowserActionsNative(t *testing.T) {
 	dir := filepath.Join(root, "host")
 	done := make(chan error, 1)
 	go func() {
-		done <- browserhost.Run(ctx, browserhost.Config{Dir: dir, Xvnc: display, Xkbcomp: "/usr/bin/true", Chrome: chrome, Profile: filepath.Join(root, "profile"), Cache: filepath.Join(root, "cache"), Idle: time.Hour, Width: 1280, Height: 800, Env: os.Environ(), ChromeArgs: []string{"--headless=new"}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+		done <- browserhost.Run(ctx, browserhost.Config{Dir: dir, Xvnc: display, Xkbcomp: "/usr/bin/true", Chrome: chrome, Profile: filepath.Join(root, "profile"), Cache: filepath.Join(root, "cache"), Idle: time.Hour, Width: 1280, Height: 800, Env: os.Environ(), ChromeArgs: chromeArgs, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	}()
 	defer func() {
 		cancel()
@@ -469,43 +476,49 @@ func TestBrowserActionsNative(t *testing.T) {
 		if got := run(browserAction{verb: "eval", tab: tab, value: "window.shadowClicks"})["value"]; got != float64(1) {
 			t.Fatal(got)
 		}
-		for _, tc := range []struct{ name, want string }{{"", "generated.pdf"}, {"captured.pdf", "captured.pdf"}} {
-			got := run(browserAction{verb: "click", tab: tab, text: "Generate receipt", expectDownload: true, name: tc.name})
-			path := filepath.Join(st.Downloads, tc.want)
-			if got["path"] != path || got["bytes"] != float64(len(pdf)) || got["mime_type"] != "application/pdf" {
-				t.Fatalf("capture metadata: %v", got)
-			}
-			if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, pdf) {
-				t.Fatalf("download content: %d bytes, %v", len(data), err)
+		failedCapture := func(text, name, want string) {
+			t.Helper()
+			out, err := executeBrowserAction(browserAction{verb: "click", tab: tab, text: text, name: name, expectDownload: true, timeout: 3 * time.Second}, st)
+			if out != nil || err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("%q: wanted no result and %q, got %v (%v)", text, want, out, err)
 			}
 		}
-		for _, tc := range []struct {
-			a    browserAction
-			want string
-		}{
-			{browserAction{text: "Generate receipt", name: "captured.pdf"}, "already exists; choose an unused --name"},
-			{browserAction{text: "No download", name: "absent.pdf"}, "no download from the selected frame before timeout"},
-			{browserAction{text: "Stalled download", name: "absent.pdf"}, "download did not complete before timeout"},
-		} {
-			x := tc.a
-			x.verb, x.tab, x.expectDownload, x.timeout = "click", tab, true, time.Second
-			if _, err := executeBrowserAction(x, st); err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("wanted %q, got %v", tc.want, err)
+		assertNotPublished := func(names ...string) {
+			t.Helper()
+			for _, name := range names {
+				if _, err := os.Lstat(filepath.Join(st.Downloads, name)); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("unconfirmed download published as %q: stat error %v", name, err)
+				}
 			}
 		}
-		select {
-		case <-stalledDownloadCanceled:
-		case <-time.After(3 * time.Second):
-			t.Fatal("Chrome did not cancel the stalled transfer")
-		}
-		entries, err := os.ReadDir(st.Downloads)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, entry := range entries {
-			if entry.Name() != "receipt.pdf" && entry.Name() != "captured.pdf" && entry.Name() != "generated.pdf" && entry.Name() != "generated (1).pdf" && !strings.HasSuffix(entry.Name(), ".png") {
-				t.Fatalf("unexpected artifact: %s", entry.Name())
+		failedCapture("No download", "absent.pdf", "no download from the selected frame before timeout")
+		if headlessShell {
+			// The runtime page reader's shell denies native downloads under
+			// CDP's default policy. Exercise that failure without overriding
+			// the policy; the installed server browser is full Chrome.
+			failedCapture("Generate receipt", "captured.pdf", "Chrome canceled or interrupted the download")
+			assertNotPublished("absent.pdf", "captured.pdf", "generated.pdf")
+		} else {
+			for _, tc := range []struct{ name, want string }{{"", "generated.pdf"}, {"captured.pdf", "captured.pdf"}} {
+				got := run(browserAction{verb: "click", tab: tab, text: "Generate receipt", expectDownload: true, name: tc.name})
+				path := filepath.Join(st.Downloads, tc.want)
+				if got["path"] != path || got["bytes"] != float64(len(pdf)) || got["mime_type"] != "application/pdf" {
+					t.Fatalf("capture metadata: %v", got)
+				}
+				if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, pdf) {
+					t.Fatalf("download content: %d bytes, %v", len(data), err)
+				}
 			}
+			failedCapture("Generate receipt", "captured.pdf", "already exists; choose an unused --name")
+			failedCapture("Stalled download", "absent.pdf", "download did not complete before timeout")
+			select {
+			case <-stalledDownloadCanceled:
+			case <-time.After(3 * time.Second):
+				t.Fatal("Chrome did not cancel the stalled transfer")
+			}
+			// Chrome owns its intermediate files and may remove them after
+			// cancellation returns. Neither final name may be published.
+			assertNotPublished("absent.pdf", "stalled.pdf")
 		}
 	}
 	run(browserAction{verb: "goto", tab: tab, value: server.URL})
@@ -632,10 +645,14 @@ func TestBrowserActionsNative(t *testing.T) {
 	testBrowserCoordinateClicks(t, st, tab, run)
 	testBrowserUpload(t, st, tab, server.URL, uploadFixture, run)
 	testBrowserFrames(t, st, tab, frameFixture, run)
-	// Closing must remain a recovery path when the renderer cannot evaluate
-	// metadata (for example a modal dialog left by a page action).
-	if _, err := executeBrowserAction(browserAction{verb: "eval", tab: tab, value: "alert('synthetic dialog')", timeout: time.Second}, st); err == nil {
-		t.Fatal("dialog unexpectedly allowed eval to complete")
+	// Do not rely on Chrome creating a spare tab at startup.
+	run(browserAction{verb: "goto", value: server.URL + "/listbox"})
+	if !headlessShell {
+		// Closing must still work when a modal dialog prevents evaluation.
+		// The headless shell does not leave a modal open here.
+		if _, err := executeBrowserAction(browserAction{verb: "eval", tab: tab, value: "alert('synthetic dialog')", timeout: time.Second}, st); err == nil {
+			t.Fatal("dialog unexpectedly allowed eval to complete")
+		}
 	}
 	run(browserAction{verb: "close", tab: tab})
 	last := run(browserAction{verb: "tabs"})["tabs"].([]any)
