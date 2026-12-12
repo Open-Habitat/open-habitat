@@ -360,3 +360,68 @@ iron välittivät MiniMaxin Kiina-reitin avaimen synteettiselle palvelulle
 sekä keskustelusta että workerista. Oikeiden tilien avaimia tai käyttöoikeuksia
 ei testattu. Katselmoinnin ja tarkistusten aineisto:
 `/var/tmp/agent-keep/ai-provider-registry/part1/`.
+
+## Part 4: palvelimen sijainti, mallien maailma ja käyttöönotto
+
+Palvelimen ylläpito › Yleiset › Tekoäly palvelimella tallentaa sijainnin ja
+mallien maailman. Käyttöönotto › AI-tili näyttää yhteenvedon ja linkin
+asetukseen. Ylläpitäjä voi tarjota valitun maailman kaikki vaihtoehdot,
+ehdottaa yhtä reittiä tai käyttää sivuston avainta. Henkilön vaihe ryhmittelee
+palvelut maksutavan mukaan ja valitsee palvelimen sijaintia vastaavan alueen,
+jos palvelulla on aluevaihtoehtoja. Yhteinen avain ohittaa vaiheen vain, kun
+henkilön omat Pi-tunnukset ovat käytettävissä kuten ennenkin.
+
+### Decisions for later review
+
+- **Oletus, ei rajaus.** Gateway säilyttää asetuksen ja tarkistaa saman
+  kirjoituslukon alla, että maailma sopii sijaintiin, ehdotukseen ja
+  sivuston avaimeen. Ristiriita ei muuta mitään. Vaihtoehto olisi vaihtaa
+  ehdotus tai poistaa avain automaattisesti; nyt ylläpitäjä tekee sen itse,
+  ettei palvelimen asetus poista jaettua avainta sivuvaikutuksena. Näkymä ei
+  lue henkilöiden kytkentöjä eikä muuta heidän tunnuksiaan tai mallejaan.
+- **Vanha asennus on Muu maailma / Molemmat.** Tämä säilyttää aiemmat
+  länsimaiset ja kiinalaiset vaihtoehdot. Vanhat viisi ehdotusarvoa luetaan
+  vastaavina Pi:n reittitunnisteina; seuraava asetuksen tallennus kirjoittaa
+  ne siinä muodossa. Pelkkä päivitys ei muuta ehdotusta, asetuksen versiota
+  tai siirrä avainta.
+- **Ehdotus ja sivuston avain nimeävät tarkan alueen reittitunnisteella.**
+  Henkilön listassa sama palvelu ja maksutapa ovat yksi rivi; ehdotetulla
+  rivillä ylläpitäjän alue on etusijalla, muutoin palvelimen sijainti.
+  Vaihtoehto olisi toinen, mahdollisesti ristiriitainen aluekenttä.
+- **Kimi Code, Qwen Token Plan ja olemassa oleva Google AI Ultra** eivät
+  ole uusia kytkentöjä käyttöönotossa. Kimin ja Qwenin vuorovaikutteinen
+  raja on yhä toteutettava ajastuksille ja workereille ennen niiden
+  tarjoamista. Yhteinen avain hyväksyy vain `api_key`-reitit.
+- **Saman alueen jaettu avain pysyy samassa reitissä.** Uusi avaintietue
+  säilyttää avaimen reittikohtaisessa kentässä, joten proxy ei voi lukea
+  uuden alueen avainta vanhan alueen sääntöön asetuksia ladatessaan. Vanha
+  avaintietue luetaan edelleen. Kopiotiedossa myös reitti erottaa saman
+  avainarvon kahdessa alueessa. Kuten ennen, henkilölle näytetään hänen
+  viimeisin onnistuneesti annettu avaimensa, ei hänen omia tunnuksiaan.
+
+**Osat 2–3:** lue `GET /api/v1/server/ai-settings` (`region`, `world`,
+`routes`) tai `web/src/app/serverAI.ts` (`readServerAI`). Reittilistassa
+`us_service` erottaa nykyiset länsimaiset reitit, ja `region` reitin
+alueen palvelimen sijainnista. Tekoäly-asetukset ja mallivalitsin käyttävät
+maailmaa järjestykseen ja taittoon, eivät suodata olemassa olevia tunnuksia.
+Käyttöönoton `onboardingRoutes` suodattaa tarkoituksella eikä siis sovi
+kytkettyjen mallien listaksi. `web/src/components/aiRoutePresentation.ts`
+sisältää reittien nimet, aluetekstit ja avainkentän vihjeet.
+
+**Riippumaton katselmointi:** yksi havainto korjattiin. Kun henkilöllä on
+jo oma avain toisella reitillä, epäonnistunut yhteisen avaimen anto ei hävitä
+aiemman reitin kuittia. Kiertävän avaimen näkymä ehdottaa vaihtoa vain saman
+reitin aiemmille kopioille.
+
+**Tarkistus:** gatewayn, CLI:n, kuljetuksen ja proxyn Go-testit, rajatut Pi:n
+avaintestit, sopimukset, 2 555 web-testiä ja 17 kohdennettua Chromium-testiä
+läpäisty. Testit kattavat Manner-Kiinan / kiinalaiset, Muu maailma / Molemmat
+ja alueellisen yhteisen avaimen, joka ohittaa AI-vaiheen. Kiinnitetty proxy
+välitti synteettisen Moonshot-avaimen vain oikealle alueelle, myös kun
+avaintietue vaihtui ennen proxyn uudelleenlatausta. Selityskortti katsottiin
+suomeksi ja englanniksi 1440 ja 390 pikselin levyisenä. Ei testattu oikeilla
+palveluntarjoajilla tai henkilöiden avaimilla. Katselmointi ja kuvat:
+`/var/tmp/agent-keep/ai-provider-registry/part4/`.
+
+Julkaisuun vaihtuvat sovellus ja sen käyttöliittymäohje. Systemd-yksiköt,
+proxy- tai runtime-pinnit ja asennettavien tiedostojen sijoittelu eivät muutu.

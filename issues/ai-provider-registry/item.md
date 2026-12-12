@@ -13,6 +13,8 @@ preparation: ready
 commits:
 - hash: c880b552d0ba35c3ab5e29a237834408c0022b93
   summary: 'part 1: provider registry and credentials'
+- hash: 600d5a90593a72d3ae26ad50ae728d521655bb4c
+  summary: server location and registry-backed onboarding
 ---
 
 # AI options: a provider registry with GLM, Kimi, MiniMax, Qwen and other Pi providers, global and China endpoints
