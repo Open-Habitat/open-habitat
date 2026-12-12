@@ -47,7 +47,61 @@ host-backed stand-in. Real code-server and a physical phone were not used.
 
 ### Part 2: Polku
 
-Replace the picker within the slot; do not build another split. CodeMirror
-already uses the workspace file listing to navigate folders. Verify new-file
-creation semantics and hiding the native VS Code Explorer against a real frame
-before relying on either in the shared path bar.
+The editor bar now shows the file's path. Press the workspace, a folder or
+ the file name to browse one folder at a time; the up row returns to its
+parent. **Uusi tiedosto tähän kansioon** creates and opens an empty file in
+that folder. The same controls serve CodeMirror and VS Code. No file tree
+occupies space alongside the document.
+
+### Decisions for later review
+
+- **Read the folder when it is visited.** The short-lived list uses the
+  existing workspace listing and shows when it is incomplete. Unlike the
+  interim tree, it does not poll while open or search previously visited
+  folders. Reopening or navigating back sees native changes.
+- **A name, not a second path.** The selected folder determines the destination.
+  The existing authenticated file endpoint creates an empty file exclusively;
+  it never overwrites an entry. A known file with the same name is opened
+  normally. If the creation cannot be confirmed, the navigator does not
+  retry; the next folder read shows what is on disk.
+- **Close VS Code's primary sidebar once per window.** Its built-in command
+  takes Explorer out of the initial layout without rewriting the person's
+  preferences or disabling native controls. They can still show the sidebar
+  again, for example to use Search or Source Control.
+- **VS Code shows the last file opened through Habitat.** A native tab switch
+  or Go to Definition does not update Polku. Making it follow those actions
+  would need a new authenticated active-document signal; the bar does not
+  guess the current tab by scraping the frame. CodeMirror follows its open
+  document directly.
+
+### Review
+
+Focused self-review plus an independent finder and verifier covered browser
+ordering and the new write on the existing authenticated workspace file
+endpoint. No daemon read path or permission boundary changed. The review
+led to clearing stale folder links, treating uncertain creation separately
+from refusal, checking an occupied name before offering a normal open, and
+checking that the new entry and its directory match before acknowledging a
+durable create.
+
+### Evidence
+
+- Web static, type, unit and component checks passed (2,549 tests). The
+  focused editor daemon and gateway tests and contract validation passed.
+- The touched browser specs passed across the original and corrected runs:
+  84 ordinary and 32 lab cases, excluding opt-in cases. The final Polku,
+  slot return, folder retry and mutation, preview and Explain cases passed
+  three times each (42 ordinary and 36 lab executions). Phone coverage is
+  a 390-CSS-pixel Chromium viewport, not a physical phone.
+- A separate run against pinned code-server 4.150.0 passed both Polku
+  journeys, the native startup check (a visible editor with Explorer
+  hidden), and the native Markdown resource/cache check.
+- The replaced tree-filter and tree-focus assertions no longer describe the
+  product. The directory tests now prove one-folder reads, retry, up, tab
+  focus and seeing external file changes on a fresh visit, with dirty text
+  intact. The native Explorer startup check replaces the Explorer watcher
+  journey because Polku, not Explorer, now shows workspace entries by default.
+- The four Polku Explain cards were checked in Finnish and English at 1440
+  and 390 CSS pixels. Browsing stays usable in Explain mode; the create button
+  and Enter in its form do not write. The synthetic visual evidence is outside
+  git at `/var/tmp/agent-keep/editor-right-slot/polku-explain/`.

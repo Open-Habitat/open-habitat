@@ -3,10 +3,16 @@ created: 2026-12-12
 updated: 2026-12-12
 type: feature
 reporter: jari
-status: open
+status: done
 priority: normal
 lane: unlaned
 preparation: ready
+closed: 2026-12-12
+commits:
+- hash: da5e27783
+  summary: Use the path bar for workspace file navigation and creation
+- hash: b52d8b6c8
+  summary: Keep path toggles and compact editor journeys working
 ---
 
 # Editor in the right-side slot with path navigation (Yksi paikka + Polku)
@@ -18,4 +24,4 @@ Build `proto-editor-right-panel` as decided by Jari 12.12.2026: round 1 directio
 - The Polku navigation works for opening, switching and creating files; VS Code's own explorer is hidden where Habitat shows Polku.
 - Browser specs for open-from-conversation, switch file, new file, replace and return, phone; web unit suite green. Split into several landings if needed (slot model, editor move, Polku, phone).
 
-Part 1 delivery and checks are recorded in [result.md](result.md). Polku remains open.
+Delivery and verification for both parts are recorded in [result.md](result.md).
