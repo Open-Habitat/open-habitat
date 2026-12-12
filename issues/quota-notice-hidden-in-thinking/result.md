@@ -10,14 +10,23 @@ The recording was unavailable. The exact event seen in the report is therefore u
 
 Focused self-review and an independent, targeted GPT-6 Astra review followed by a narrow Claude Fable check. The review found that a Codex retry delay such as 403 minutes was being read as an HTTP authentication refusal, suppressing the quota notice. Numeric authentication signals now require a status-shaped prefix or explicit HTTP status. Regression cases retain the exact Codex message shape and cover the existing Pi authentication formats.
 
-## Verification and landing status
+On integration with the Stop/dialog changes, focused self-review and independent Claude Fable 5.2 and GPT-6 Astra review found no conflict in turn control, journal delivery or the contract. The two generated-file conflicts were resolved by regenerating from the combined schemas; the source patch was unchanged. Review and assessment are in `/var/tmp/agent-keep/quota-notice-hidden-in-thinking/`.
+
+## Verification before integration
 
 - The focused browser spec passed three Chromium runs with the same scenario: a notice is visible outside the closed thinking stage from the live journal while history reads are held, and the notice and native reset time are still visible after reload.
 - Web static, unit and component checks and the contract/schema check passed. The new Go native-projection and auth regressions passed in the full daemon package run.
 - The full daemon package remains red on `TestProxyTokenIsPiKeyWithSuffixAndMovesAKey` and `TestProxyTokenForGoogleKeys`. These are the unchanged baseline failures already tracked in `immoderately-grateful-silver`. The fix is preserved on the worker branch; the issue is not closed or merged with the required check red.
+
+## Verification on the integration base
+
+- The web static, unit and component suite passed (2,568 tests). `provider-limit.spec.ts` passed in three separate focused Chromium runs with reply jitter. It exercised the Go browser-host fixture and production web bundle, verified journal delivery while history reads were held, and verified the reset time after reload without opening thinking.
+- Contract validation and generated fingerprints passed. The generated Go contracts package compiled. The race-enabled daemon regressions for native limit projection, auth classification and pending-dialog Stop passed.
+- The full race-enabled daemon suite failed only on the two pre-accepted proxy-token baseline tests named above, on base `8b0cb054c`. The full suite was not green. Logs are in `/var/tmp/agent-keep/quota-notice-hidden-in-thinking/`. No live provider or deployment was used for this verification.
 
 ## Decisions for later review
 
 - Use the existing native history and event projection, not a second store or a rewrite of Pi transcripts. This repairs matching historical turns and uses the same notice after live settlement and reload. A live bridge notice is provisional while the native message is being saved.
 - Use the actual provider recorded on the assistant message, not the current model setting. Preserve a clock-only reset without inventing a date or time zone; derive absolute times from explicit timestamps or a provider's saved retry estimate. If the provider did not retain reset information in Pi, show no reset time.
 - Match standalone message forms rather than scanning reasoning for quota keywords. Warnings about *approaching* the limit and notifications that a successful request is billing to Extra Usage are not terminal turn failures and are unchanged.
+- Keep recovery handling separate from this integration. A reproduced post-retry warning is tracked in `@totally-unsightly-bells`. Suppressing it based on the next assistant entry would hide real failures before independent native turns; a fix needs evidence that the later outcome belongs to the same attempt. Do not separately file the narrow provisional/saved overlap: it requires an early read without settlement proof, and assistant journal delivery already retires the provisional warning.
