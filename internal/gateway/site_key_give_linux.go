@@ -142,6 +142,10 @@ func (a *Auth) askDaemon(ctx context.Context, target Identity, req siteKeyDaemon
 // returns the reply body of a 200. errNotSent means no request left the
 // gateway; any other error may follow a request the daemon acted on.
 func (a *Auth) postDaemon(ctx context.Context, target Identity, path string, body []byte) ([]byte, error) {
+	return a.postDaemonLimit(ctx, target, path, body, 1024)
+}
+
+func (a *Auth) postDaemonLimit(ctx context.Context, target Identity, path string, body []byte, limit int64) ([]byte, error) {
 	if a.snapshotDial == nil && udssecure.Mapped(target.Socket, target.UID) != nil {
 		return nil, errNotSent
 	}
@@ -171,8 +175,8 @@ func (a *Auth) postDaemon(ctx context.Context, target Identity, path string, bod
 		return nil, err
 	}
 	defer res.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(res.Body, 1025))
-	if err != nil || len(b) > 1024 || res.StatusCode != http.StatusOK {
+	b, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	if err != nil || int64(len(b)) > limit || res.StatusCode != http.StatusOK {
 		return nil, errors.New("daemon reply unavailable")
 	}
 	return b, nil

@@ -256,7 +256,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		if len(m.StopReason) <= 40 {
 			out.StopReason = piStopReason(m.StopReason, m.ErrorMessage)
 		}
-		if out.StopReason == "error" && aiProviders[m.Provider] && modelAuthFailure(m.ErrorMessage) {
+		if out.StopReason == "error" && piConversationProvider(m.Provider) && modelAuthFailure(m.ErrorMessage) {
 			out.RefusedBy = m.Provider
 		}
 		if out.StopReason == "error" && m.Provider == "claude-bridge" && bridgeTranscriptFailure(m.ErrorMessage) {

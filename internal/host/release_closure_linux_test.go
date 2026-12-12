@@ -156,6 +156,7 @@ func coreClosure(mutate func(files map[string]RuntimeFile, versions map[string]s
 	files["runtime/taskfleet/extension.mjs"] = RuntimeFile{Component: "agent-launcher", Mode: 0644}
 	files["runtime/web-search/extension.mjs"] = RuntimeFile{Component: "agent-launcher", Mode: 0644}
 	files["runtime/model-keys/extension.mjs"] = RuntimeFile{Component: "agent-launcher", Mode: 0644}
+	files["runtime/model-keys/providerregistry/routes.json"] = RuntimeFile{Component: "agent-launcher", Mode: 0644}
 	files["runtime/node_modules/@open-habitat/pi-web-search/extension.mjs"] = RuntimeFile{Component: "npm:node_modules/@open-habitat/pi-web-search", Mode: 0644}
 	files["runtime/page-reader/extension.mjs"] = RuntimeFile{Component: "agent-launcher", Mode: 0644}
 	files["runtime/node_modules/@open-habitat/pi-page-reader/extension.mjs"] = RuntimeFile{Component: "npm:node_modules/@open-habitat/pi-page-reader", Mode: 0644}
@@ -209,6 +210,9 @@ func TestReleaseClosureCoreAgentTools(t *testing.T) {
 		"skills extension missing": func(f map[string]RuntimeFile, _ map[string]string) { delete(f, "runtime/taskfleet/extension.mjs") },
 		"web search missing":       func(f map[string]RuntimeFile, _ map[string]string) { delete(f, "runtime/web-search/extension.mjs") },
 		"model key route missing":  func(f map[string]RuntimeFile, _ map[string]string) { delete(f, "runtime/model-keys/extension.mjs") },
+		"provider registry missing": func(f map[string]RuntimeFile, _ map[string]string) {
+			delete(f, "runtime/model-keys/providerregistry/routes.json")
+		},
 		"web search unpinned": func(_ map[string]RuntimeFile, v map[string]string) {
 			v["npm:node_modules/@open-habitat/pi-web-search"] = "0.1.0"
 		},

@@ -5,14 +5,16 @@ package ironproxy
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 // People are told apart by subject (ADR 0041), never by account name.
@@ -192,6 +194,24 @@ func TestStoreReportsIronThatDoesNotAnswer(t *testing.T) {
 	}
 }
 
+func TestDefiniteCredentialRefusalRestoresPriorIronKey(t *testing.T) {
+	dir, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) }))
+	ctx := context.Background()
+	svc, _ := ModelService("minimax-cn")
+	const initial = "synthetic-initial-key"
+	must(t, store.SetOwn(ctx, subjAlice, svc, initial))
+	err := store.SetOwnChecked(ctx, subjAlice, svc, "synthetic-new-key", func() (bool, error) {
+		return false, ErrProviderConflict
+	})
+	if !errors.Is(err, ErrProviderConflict) {
+		t.Fatalf("expected definite refusal: %v", err)
+	}
+	kept, err := os.ReadFile(dir.own(svc, subjAlice))
+	if err != nil || string(kept) != initial {
+		t.Fatalf("did not restore the originally connected credential: %v", err)
+	}
+}
+
 func TestNewTokenShape(t *testing.T) {
 	seen := map[string]bool{}
 	for i := 0; i < 50; i++ {
@@ -274,24 +294,35 @@ func TestRenderModelRoutesAreScopedPerProvider(t *testing.T) {
 	}
 }
 
-// The route extension that Pi loads (runtime/core/model-keys-loader.mjs) names
-// the providers' hosts itself; its list is exactly the model services here.
-func TestModelKeysLoaderNamesTheModelHosts(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "runtime", "core", "model-keys-loader.mjs"))
-	must(t, err)
-	m := regexp.MustCompile(`new Set\(\[([^\]]*)\]\)`).FindSubmatch(b)
-	if m == nil {
-		t.Fatal("the loader has no list of hosts")
-	}
-	var want []string
+func TestRegistryDoesNotAliasDifferentKeys(t *testing.T) {
+	seen := map[string]string{}
 	for _, svc := range Services {
-		if _, ok := ModelService(svc.Name); ok {
-			want = append(want, "'"+svc.Host+"'")
+		slot := svc.Host + ":" + strings.ToLower(svc.Header)
+		if peer := seen[slot]; peer != "" {
+			route, _ := providerregistry.Get(svc.Name)
+			other, _ := providerregistry.Get(peer)
+			if route.ExclusiveGroup == "" || route.ExclusiveGroup != other.ExclusiveGroup || route.ExclusiveReason == "" || other.ExclusiveReason == "" {
+				t.Fatalf("%s and %s share a key slot without exclusion", svc.Name, peer)
+			}
 		}
+		seen[slot] = svc.Name
 	}
-	if got := strings.Join(strings.Split(string(m[1]), ", "), ","); got != strings.Join(want, ",") {
-		t.Fatalf("loader hosts %s, services %v", got, want)
+}
+
+func TestOneQwenPlanPerPersonAndRegion(t *testing.T) {
+	_, store := stateDir(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) }))
+	ctx := context.Background()
+	personal, _ := ModelService("qwen-token-plan-individual")
+	team, _ := ModelService("qwen-token-plan")
+	beijing, _ := ModelService("qwen-token-plan-cn")
+	must(t, store.SetOwn(ctx, subjAlice, personal, "synthetic-personal"))
+	if err := store.SetOwn(ctx, subjAlice, team, "synthetic-team"); !errors.Is(err, ErrProviderConflict) {
+		t.Fatalf("second plan: %v", err)
 	}
+	must(t, store.SetOwn(ctx, subjAlice, beijing, "synthetic-beijing"))
+	must(t, store.SetOwn(ctx, subjBob, team, "synthetic-bob-team"))
+	must(t, store.RemoveOwn(ctx, subjAlice, personal))
+	must(t, store.SetOwn(ctx, subjAlice, team, "synthetic-team"))
 }
 
 // A token that could not reach iron is not kept for a retry to hand out.

@@ -2,7 +2,12 @@
 
 package gateway
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+
+	"github.com/open-habitat/open-habitat/internal/ironproxy"
+)
 
 func (a *Auth) piModels(w http.ResponseWriter, r *http.Request) {
 	if (r.Method != http.MethodGet && r.Method != http.MethodPost) || !a.exact(r, "/api/v1/pi/models") {
@@ -44,15 +49,15 @@ func (a *Auth) recapSettings(w http.ResponseWriter, r *http.Request) {
 	a.proxy(w, r, s, false)
 }
 
-// Removal routes of the provider keys the mapped daemon manages. An unknown
-// provider is refused here rather than forwarded.
-var piCredentialRemovals = []string{"/api/v1/pi/credentials/openai", "/api/v1/pi/credentials/anthropic", "/api/v1/pi/credentials/deepseek", "/api/v1/pi/credentials/google"}
+const piCredentialsPath = "/api/v1/pi/credentials"
 
 // The gateway only authenticates and routes; credential parsing belongs to the mapped daemon.
 func (a *Auth) piCredentials(w http.ResponseWriter, r *http.Request) {
-	valid := (r.Method == http.MethodGet || r.Method == http.MethodPost) && a.exact(r, "/api/v1/pi/credentials")
-	for _, path := range piCredentialRemovals {
-		valid = valid || r.Method == http.MethodDelete && a.exact(r, path)
+	valid := (r.Method == http.MethodGet || r.Method == http.MethodPost) && a.exact(r, piCredentialsPath)
+	if r.Method == http.MethodDelete {
+		provider, single := strings.CutPrefix(r.URL.Path, piCredentialsPath+"/")
+		_, known := ironproxy.ModelService(provider)
+		valid = single && known && a.exact(r, piCredentialsPath+"/"+provider)
 	}
 	if !valid {
 		safe(w, 400, "invalid_request")

@@ -5,8 +5,12 @@ package daemon
 import (
 	_ "embed"
 	"encoding/base64"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
+
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 // One background-model policy for recaps and automatic titles
@@ -14,7 +18,18 @@ import (
 // the title helper, run with node -e, imports it from a data URL.
 //
 //go:embed background-model.mjs
-var backgroundModelPolicy []byte
+var backgroundModelTemplate string
+
+var backgroundModelPolicy = func() []byte {
+	ids := []string{}
+	for _, route := range providerregistry.Routes() {
+		if route.InteractiveOnly {
+			ids = append(ids, route.Provider)
+		}
+	}
+	encoded, _ := json.Marshal(ids)
+	return []byte(strings.Replace(backgroundModelTemplate, "/* interactive-only providers */ []", string(encoded), 1))
+}()
 
 var backgroundModelURL = "data:text/javascript;base64," + base64.StdEncoding.EncodeToString(backgroundModelPolicy)
 

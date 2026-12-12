@@ -176,6 +176,8 @@ checks = {
     "pi-attempt.json": "pi-attempt.schema.json",
     "agent-pi-attempt.json": "pi-attempt.schema.json",
     "pi-models.json": "pi-models.schema.json",
+    "pi-models-registered-routes.json": "pi-models.schema.json",
+    "pi-credentials-registered-routes.json": "pi-credentials.schema.json",
     "experimental-features.json": "experimental-features.schema.json",
     "experimental-feature-update.json": "experimental-features.schema.json",
     "recap-settings.json": "recap-settings.schema.json",
@@ -299,7 +301,7 @@ required_coverage = {
     "partial host operation", "annotation corruption", "CSRF", "origin denial",
     "confirmation mismatch", "session expiry during SSE",
     "schema version rejection", "Last-Event-ID reconnect", "empty account create",
-    "user observation token", "native GitHub disconnect"
+    "user observation token", "native GitHub disconnect", "registered AI routes"
 }
 covered = {label for scenario in scenarios for label in scenario["covers"]}
 missing = required_coverage - covered
@@ -850,9 +852,15 @@ Draft202012Validator(schemas["experimental-features.schema.json"], registry=regi
 recap_settings = json.loads((BASE / "examples" / "recap-settings.json").read_text())
 must_reject("recap-settings.schema.json", {**recap_settings, "settings": {**recap_settings["settings"], "delay_seconds": 30}})
 must_reject("recap-settings.schema.json", {**recap_settings, "settings": {**recap_settings["settings"], "mode": "manual"}})
-must_reject("recap-settings.schema.json", {**recap_settings["settings"], "model": "fixture/fake"})
+must_reject("recap-settings.schema.json", {**recap_settings["settings"], "model": "fixture//fake"})
 must_reject("recap-settings.schema.json", {**recap_settings["settings"], "words": 200})
 must_reject("pi-models.schema.json", {"schema_version":1,"default_provider":None,"default_model":None,"models":[{"id":"example","name":"Example","outcome":"entitled"}]})
+route_catalog = json.loads((BASE / "examples/pi-models-registered-routes.json").read_text())
+route = route_catalog["routes"][1]
+for change in ({"host": "provider.example"}, {"key_shape": None}, {"exclusive_group": "example"}, {"region": "example"}):
+    must_reject("pi-models.schema.json", {**route_catalog, "routes": [{**route, **change}]})
+key_catalog = json.loads((BASE / "examples/pi-credentials-registered-routes.json").read_text())
+must_reject("pi-credentials.schema.json", {**key_catalog, "keys": {"xai": {"present": True, "suffix": "A123", "key": "never-serialized"}}})
 must_reject("pi-conversation-create.schema.json", {"workspace_id":"ws_example123","thinking":"high"})
 must_reject("pi-conversation-create.schema.json", {"workspace_id":"ws_example123","new_worktree":{"name":"../escape"}})
 bad_place = json.loads((BASE / "examples" / "snapshot.json").read_text())

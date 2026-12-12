@@ -99,8 +99,7 @@ func TestAgentCredentialsAndIntegrationRoutes(t *testing.T) {
 	for _, provider := range piKeyProviders {
 		call("DELETE", AgentCredentialsPath+"/"+provider, "", 503)
 	}
-	// While iron serves model keys the agent route refuses to save a real key
-	// and writes nothing; a removal and a missing iron are unchanged.
+	// While iron serves model keys only Settings may change both stores.
 	run := t.TempDir()
 	old := ironRunDir
 	ironRunDir = run
@@ -122,7 +121,9 @@ func TestAgentCredentialsAndIntegrationRoutes(t *testing.T) {
 	}
 	call("POST", AgentCredentialsPath, `{"provider":"google","key":"AQ.`+strings.Repeat("a", 40)+`"}`, 409)
 	call("POST", AgentCredentialsPath, `{"provider":"openai","key":"short"}`, 400)
-	call("DELETE", AgentCredentialsPath+"/openai", "", 503)
+	call("POST", AgentCredentialsPath, `{"provider":"xai","key":"xai-synthetic-12345"}`, 409)
+	call("DELETE", AgentCredentialsPath+"/openai", "", 409)
+	call("DELETE", AgentCredentialsPath+"/xai", "", 409)
 	if _, err := os.Stat(filepath.Join(home, ".pi")); !os.IsNotExist(err) {
 		t.Fatal("unavailable native backend wrote credentials", err)
 	}

@@ -10,9 +10,6 @@ import (
 	"time"
 )
 
-// Pi's providers whose sign-in or key a person repairs in Habitat.
-var aiProviders = map[string]bool{"claude-bridge": true, "openai-codex": true, "openai": true, "anthropic": true, "deepseek": true, "google": true, "google-ai-ultra": true}
-
 type aiRefusal struct {
 	Provider string `json:"provider"`
 	Since    string `json:"since"`

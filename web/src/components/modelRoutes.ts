@@ -1,5 +1,20 @@
 import type { SettingsRow } from "../app/settingsRoute";
-import type { PiProvider } from "./ModelPicker";
+import type { PiProvider, PresentedPiProvider } from "./ModelPicker";
+
+/** A host route, independently of whether it has a legacy presentation. */
+export type RegisteredModelRoute = {
+  provider: PiProvider;
+  service: string;
+  payment: "subscription" | "subscription_key" | "api_key";
+  region: "world" | "mainland-china" | "singapore" | "beijing";
+  plan?: "personal" | "team";
+  key_shape?: string;
+  interactive_only?: boolean;
+  us_service?: boolean;
+  existing_only?: boolean;
+  exclusive_group?: string;
+  exclusive_reason?: string;
+};
 
 /** How a route is paid: a subscription the person signs in with, or an API
  * key billed by use. Settings › Tekoäly and the one-list picker group by it. */
@@ -9,10 +24,10 @@ export type RouteGroup = "subscription" | "key";
  * the Settings › Tekoäly row where it is connected. The name is the models
  * catalog's `routes` text. The order of this list is the settings order,
  * which the picker repeats so a person recognises what they connected. A
- * provider the host adds later appears in the picker by adding its row here
- * (and its name), not by changing the picker. */
+ * provider the host adds later is exposed on the contract first; this is only
+ * the presentation of the existing picker links until they are redesigned. */
 export type ModelRoute = {
-  provider: PiProvider;
+  provider: PresentedPiProvider;
   group: RouteGroup;
   mark: string;
   tone: 0 | 1 | 2 | 3;
@@ -72,6 +87,17 @@ export const modelRoutes: readonly ModelRoute[] = [
 ];
 
 export const routeGroups: readonly RouteGroup[] = ["subscription", "key"];
+
+/** Preserve today's links and marks; the host supplies membership and order. */
+export function presentedRoutes(routes?: readonly RegisteredModelRoute[]) {
+  if (!routes) return modelRoutes;
+  return routes.flatMap((r) => {
+    const presentation = modelRoutes.find((p) => p.provider === r.provider);
+    if (!presentation) return [];
+    const group: RouteGroup = r.payment === "api_key" ? "key" : "subscription";
+    return [{ ...presentation, group }];
+  });
+}
 
 /** A model's route; the catalog leaves the provider out for ChatGPT. */
 export const routeOf = (provider?: PiProvider): PiProvider =>

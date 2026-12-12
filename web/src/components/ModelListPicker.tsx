@@ -51,8 +51,9 @@ export function listSections(
   models: readonly ModelChoice[],
   ready: (provider: PiProvider) => boolean,
   selected?: ListPick,
+  routes: readonly ModelRoute[] = modelRoutes,
 ): Section[] {
-  return modelRoutes.flatMap((route) => {
+  return routes.flatMap((route) => {
     const own = models.filter((m) => routeOf(m.provider) === route.provider);
     const ok = ready(route.provider);
     if (!own.length || (!ok && selected?.provider !== route.provider))
@@ -164,7 +165,7 @@ function RouteSection({
 
 /** Nothing is connected: each route the product offers as a quick link to
  * where it is connected in Settings › Tekoäly, in the same two groups. */
-function EmptyList() {
+function EmptyList({ routes }: { routes: readonly ModelRoute[] }) {
   return (
     <div className="ml-empty" data-testid="model-list-empty">
       <p>
@@ -175,7 +176,7 @@ function EmptyList() {
         <div key={g} className="ml-empty-g">
           <h2 className="ml-gh">{txt.groups[g]}</h2>
           <div className="ml-quicks">
-            {modelRoutes
+            {routes
               .filter((r) => r.group === g)
               .map((r) => (
                 <a
@@ -209,6 +210,7 @@ function EmptyList() {
  * its groups are h2 and its routes h3 and the outline skips no level. */
 export function ModelListPicker({
   models,
+  routes = modelRoutes,
   ready,
   selected,
   thinking,
@@ -219,6 +221,7 @@ export function ModelListPicker({
   onCommit,
 }: {
   models: readonly ModelChoice[];
+  routes?: readonly ModelRoute[];
   /** Whether a route's sign-in is confirmed; Claude's is read separately. */
   ready: (provider: PiProvider) => boolean;
   selected?: ListPick;
@@ -232,7 +235,7 @@ export function ModelListPicker({
 }) {
   const group = useId();
   const box = useRef<HTMLDivElement>(null);
-  const sections = listSections(models, ready, selected);
+  const sections = listSections(models, ready, selected, routes);
   const groups = routeGroups
     .map((g: RouteGroup) => ({
       group: g,
@@ -247,7 +250,7 @@ export function ModelListPicker({
       ?.closest("section")
       ?.scrollIntoView?.({ block: "nearest" });
   }, []);
-  if (!sections.length) return <EmptyList />;
+  if (!sections.length) return <EmptyList routes={routes} />;
   return (
     <div className="md-pick ml-pick" ref={box}>
       {refused(chosen) ? <p role="alert">{words.currentBroken}</p> : null}

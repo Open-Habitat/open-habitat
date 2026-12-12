@@ -9,10 +9,11 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"regexp"
 	"slices"
+	"time"
 
 	"github.com/open-habitat/open-habitat/internal/ironproxy"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 // Model-provider API keys behind iron (ADR 0044, the second route). Where the
@@ -39,21 +40,8 @@ const modelKeyDaemonPath = "/internal/v1/pi/key"
 // key is handed out.
 var errKeyProxyDown = &OnboardingError{"key_proxy_unavailable"}
 
-// The literal key shapes of the daemon's credential rules
-// (pi_credentials_linux.go); keep in sync.
-var (
-	modelKeyShape  = regexp.MustCompile(`^sk-[A-Za-z0-9_-]{20,200}$`)
-	googleKeyShape = regexp.MustCompile(`^(AIza[A-Za-z0-9_-]{35}|AQ\.[A-Za-z0-9_-]{20,200})$`)
-)
-
 func validModelKey(provider, key string) bool {
-	if _, ok := ironproxy.ModelService(provider); !ok {
-		return false
-	}
-	if provider == "google" {
-		return googleKeyShape.MatchString(key)
-	}
-	return modelKeyShape.MatchString(key)
+	return providerregistry.ValidKey(provider, key)
 }
 
 // ironSeed is the first-login seed as it is to be delivered: behind iron the
@@ -130,7 +118,7 @@ func (a *Auth) modelKeyRoute(w http.ResponseWriter, r *http.Request, s session) 
 		a.modelKeySave(w, r, s)
 		return true
 	case http.MethodDelete:
-		provider := r.URL.Path[len("/api/v1/pi/credentials/"):]
+		provider := r.URL.Path[len(piCredentialsPath)+1:]
 		svc, ok := ironproxy.ModelService(provider)
 		if !ok {
 			return false
@@ -165,18 +153,13 @@ func (a *Auth) modelKeySave(w http.ResponseWriter, r *http.Request, s session) {
 	// A person's save outlives a browser that leaves.
 	ctx := context.WithoutCancel(r.Context())
 	target := s.identity
-	token, err := a.webSearch.iron.Token(ctx, target.Subject)
-	if err == nil {
-		err = a.webSearch.iron.SetOwn(ctx, target.Subject, svc, body.Key)
-	}
-	if err != nil {
-		a.log.Warn("pi_key", "outcome", "failed", "reason", "iron_unavailable", "subject", target.Subject)
-		safe(w, 503, "native_unavailable")
+	outcome, err := a.fileModelKey(ctx, target, svc, body.Key, "")
+	if errors.Is(err, ironproxy.ErrProviderConflict) {
+		safe(w, 409, "provider_conflict")
 		return
 	}
-	outcome, err := a.saveProxyToken(ctx, target, body.Provider, token, body.Key[len(body.Key)-4:], "")
 	if err != nil || outcome != "saved" {
-		a.log.Warn("pi_key", "outcome", "failed", "reason", "daemon_unavailable", "subject", target.Subject)
+		a.log.Warn("pi_key", "outcome", "failed", "reason", "key_write_unavailable", "subject", target.Subject)
 		safe(w, 503, "native_unavailable")
 		return
 	}
@@ -184,7 +167,9 @@ func (a *Auth) modelKeySave(w http.ResponseWriter, r *http.Request, s session) {
 	// The person's other keys that Pi still holds as they are move behind iron
 	// with this one. A move that fails is reported as such and tried again at
 	// the next save; it does not undo this one.
-	if _, err := a.moveOwnKeys(ctx, target, false); err != nil {
+	moveCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if _, err := a.moveOwnKeys(moveCtx, target, false); err != nil {
 		a.log.Warn("pi_key", "outcome", "degraded", "reason", "move_failed", "subject", target.Subject)
 	}
 	// The reply is the person's key state, as their daemon gives it.
@@ -195,9 +180,32 @@ func (a *Auth) modelKeySave(w http.ResponseWriter, r *http.Request, s session) {
 	a.proxy(w, state, s, false)
 }
 
+// fileModelKey keeps the existing key when Pi definitively refused a swap;
+// an uncertain reply may have already installed the token, so keep its key.
+func (a *Auth) fileModelKey(ctx context.Context, target Identity, svc ironproxy.Service, key, expect string) (string, error) {
+	token, err := a.webSearch.iron.Token(ctx, target.Subject)
+	if err != nil {
+		return "", err
+	}
+	var outcome string
+	err = a.webSearch.iron.SetOwnChecked(ctx, target.Subject, svc, key, func() (bool, error) {
+		var swapErr error
+		outcome, swapErr = a.saveProxyToken(ctx, target, svc.Name, token, key[len(key)-4:], expect)
+		switch {
+		case outcome == "conflict":
+			return false, ironproxy.ErrProviderConflict
+		case outcome == "changed", errors.Is(swapErr, errNotSent):
+			return false, swapErr
+		default:
+			return true, swapErr
+		}
+	})
+	return outcome, err
+}
+
 // saveProxyToken has target's daemon make token Pi's key of provider and
-// answers its one word: saved, or changed (with expect, the key was no longer
-// that one and was left alone).
+// answers saved, changed (the expected key was no longer there), or conflict
+// (the daemon did not overwrite a competing plan or credential kind).
 func (a *Auth) saveProxyToken(ctx context.Context, target Identity, provider, token, suffix, expect string) (string, error) {
 	req := map[string]any{"schema_version": 1, "action": "save", "provider": provider, "token": token, "suffix": suffix}
 	if expect != "" {
@@ -214,30 +222,34 @@ func (a *Auth) saveProxyToken(ctx context.Context, target Identity, provider, to
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&reply) != nil || reply.SchemaVersion != 1 || reply.Outcome != "saved" && reply.Outcome != "changed" {
+	if dec.Decode(&reply) != nil || reply.SchemaVersion != 1 || reply.Outcome != "saved" && reply.Outcome != "changed" && reply.Outcome != "conflict" {
 		return "", errors.New("key reply invalid")
 	}
 	return reply.Outcome, nil
 }
 
-// exportKey asks target's daemon for the literal key Pi holds for provider,
-// "" if none.
-func (a *Auth) exportKey(ctx context.Context, target Identity, provider string) (string, error) {
-	body, _ := json.Marshal(map[string]any{"schema_version": 1, "action": "export", "provider": provider})
-	b, err := a.postDaemon(ctx, target, modelKeyDaemonPath, body)
+// exportKeys reads literal keys in one call; probing every route would run
+// the same native Pi helper on each of the mostly unconnected providers.
+func (a *Auth) exportKeys(ctx context.Context, target Identity) (map[string]string, error) {
+	b, err := a.postDaemonLimit(ctx, target, modelKeyDaemonPath, []byte(`{"schema_version":1,"action":"export_all"}`), 8192)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	var reply struct {
-		SchemaVersion int    `json:"schema_version"`
-		Key           string `json:"key"`
+		SchemaVersion int               `json:"schema_version"`
+		Keys          map[string]string `json:"keys"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&reply) != nil || reply.SchemaVersion != 1 || reply.Key != "" && !validModelKey(provider, reply.Key) {
-		return "", errors.New("key reply invalid")
+	if dec.Decode(&reply) != nil || dec.Decode(new(any)) != io.EOF || reply.SchemaVersion != 1 || reply.Keys == nil {
+		return nil, errors.New("key reply invalid")
 	}
-	return reply.Key, nil
+	for id, key := range reply.Keys {
+		if !validModelKey(id, key) {
+			return nil, errors.New("key reply invalid")
+		}
+	}
+	return reply.Keys, nil
 }
 
 // moveOwnKeys moves the person's literal provider keys out of their Pi behind
@@ -254,16 +266,20 @@ func (a *Auth) moveOwnKeys(ctx context.Context, target Identity, dry bool) ([]st
 		return nil, nil
 	}
 	moved := []string{}
-	var failed error
-	for _, svc := range ironproxy.Services {
-		if svc == ironproxy.Search {
-			continue
+	keys, failed := a.exportKeys(ctx, target)
+	if failed != nil {
+		return moved, failed
+	}
+	siteProvider := a.siteKeyProvider()
+	for _, id := range providerregistry.KeyIDs() {
+		if ctx.Err() != nil {
+			return moved, ctx.Err()
 		}
-		if a.siteKeyProvider() == svc.Name {
+		if siteProvider == id {
 			state, err := a.checkSiteKeyFor(ctx, "", target.Subject)
 			if err == nil && (state == "current" || state == "earlier") {
 				if dry {
-					moved = append(moved, svc.Name)
+					moved = append(moved, id)
 					continue
 				}
 				if outcome, err := a.giveSiteKeyTo(ctx, "", target.Subject, nil); err != nil || outcome != "seeded" && outcome != "replaced" && outcome != "already_current" {
@@ -272,30 +288,20 @@ func (a *Auth) moveOwnKeys(ctx context.Context, target Identity, dry bool) ([]st
 				continue
 			}
 		}
-		key, err := a.exportKey(ctx, target, svc.Name)
-		if err != nil {
-			failed = err
-			continue
-		}
+		key := keys[id]
 		if key == "" {
 			continue
 		}
 		if dry {
-			moved = append(moved, svc.Name)
+			moved = append(moved, id)
 			continue
 		}
-		token, err := a.webSearch.iron.Token(ctx, target.Subject)
-		if err == nil {
-			err = a.webSearch.iron.SetOwn(ctx, target.Subject, svc, key)
-		}
-		if err == nil {
-			var outcome string
-			if outcome, err = a.saveProxyToken(ctx, target, svc.Name, token, key[len(key)-4:], key); err == nil && outcome == "saved" {
-				moved = append(moved, svc.Name)
-			}
-		}
+		svc, _ := ironproxy.ModelService(id)
+		outcome, err := a.fileModelKey(ctx, target, svc, key, key)
 		if err != nil {
 			failed = err
+		} else if outcome == "saved" {
+			moved = append(moved, id)
 		}
 	}
 	return moved, failed
@@ -333,7 +339,11 @@ func (a *Auth) moveKeysControl(ctx context.Context, subject string, dry bool) ([
 		outcome = "incomplete"
 	}
 	if dry {
-		outcome = "checked"
+		if err != nil {
+			outcome = "not_reached"
+		} else {
+			outcome = "checked"
+		}
 	} else {
 		a.log.Info("pi_key_move", "outcome", outcome, "subject", subject, "moved", len(moved))
 	}

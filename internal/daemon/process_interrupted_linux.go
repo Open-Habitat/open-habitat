@@ -187,7 +187,7 @@ func scanBranchStream(r io.Reader) branchScan {
 				f.failed = stop == "error"
 				f.halted = stop == "error" || stop == "aborted"
 				f.answer = !f.open && stop != "error" && stop != "aborted"
-				if aiProviders[e.Message.Provider] {
+				if piConversationProvider(e.Message.Provider) {
 					f.provider = e.Message.Provider
 					f.refused = f.failed && modelAuthFailure(e.Message.ErrorMessage)
 					f.works = stop != "error" && stop != "aborted"

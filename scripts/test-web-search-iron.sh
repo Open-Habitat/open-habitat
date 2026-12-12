@@ -47,6 +47,8 @@ for entry in "$core"/*; do
 done
 cp "$repo/runtime/core/web-search-loader.mjs" "$rt/web-search/extension.mjs"
 cp "$repo/runtime/core/model-keys-loader.mjs" "$rt/model-keys/extension.mjs"
+mkdir -p "$rt/model-keys/providerregistry"
+cp "$repo/runtime/core/providerregistry/routes.json" "$rt/model-keys/providerregistry/routes.json"
 cp "$repo/runtime/core/agent-bin/pi" "$rt/agent-bin/pi"
 chmod 755 "$rt/agent-bin/pi"
 cd "$repo"

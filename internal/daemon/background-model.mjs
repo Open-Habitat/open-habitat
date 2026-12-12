@@ -14,6 +14,8 @@ export const BACKGROUND_FAMILIES = ['sonnet', 'luna', 'flash', 'medium', 'mini']
 const SMALLER = ['lite', 'nano'];
 // Classes too scarce or expensive for background work, even as the fallback.
 export const EXCLUDED_FAMILIES = ['fable', 'opus'];
+const interactiveOnly = new Set(/* interactive-only providers */ []);
+const backgroundAllowed = m => m && !interactiveOnly.has(m.provider) && family(m, EXCLUDED_FAMILIES) < 0;
 
 const words = (m) => `${m.id ?? ''} ${m.name ?? ''}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 const family = (m, list) => { const w = words(m); return list.findIndex(f => w.includes(f)); };
@@ -37,12 +39,12 @@ function newer(a, b) {
 // preference, the provider's middle-tier model, then the conversation's own.
 export function backgroundModels(available, conversation, preferred) {
   const auto = automatic(available, conversation);
-  const first = preferred && available.find(m => m && m.provider === preferred.provider && m.id === preferred.id && family(m, EXCLUDED_FAMILIES) < 0);
+  const first = preferred && available.find(m => backgroundAllowed(m) && m.provider === preferred.provider && m.id === preferred.id);
   return first ? [first, ...auto.filter(m => m !== first)] : auto;
 }
 
 function automatic(available, conversation) {
-  const allowed = available.filter(m => m && family(m, EXCLUDED_FAMILIES) < 0);
+  const allowed = available.filter(backgroundAllowed);
   const tier = (provider) => allowed.filter(m => family(m, BACKGROUND_FAMILIES) >= 0 && (!provider || m.provider === provider))
     .sort((a, b) => family(a, BACKGROUND_FAMILIES) - family(b, BACKGROUND_FAMILIES) || newer(a, b));
   // The conversation's provider demonstrably has the person's credentials.

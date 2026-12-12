@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/open-habitat/open-habitat/internal/ironproxy"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 // keyDaemon is a person's daemon for the provider key routes: Pi's
@@ -44,14 +45,22 @@ func (d *keyDaemon) serve(t *testing.T, path string) {
 		w.Header().Set("Content-Type", "application/json")
 		reply := func(v any) { json.NewEncoder(w).Encode(v) }
 		switch {
-		case r.URL.Path == modelKeyDaemonPath && body["action"] == "export":
-			key := d.pi[body["provider"]]["key"]
-			if !strings.HasPrefix(key, "sk-") { // the helper exports literal keys only
-				key = ""
+		case r.URL.Path == modelKeyDaemonPath && body["action"] == "export_all":
+			keys := map[string]string{}
+			for provider, entry := range d.pi {
+				if key := entry["key"]; validModelKey(provider, key) {
+					keys[provider] = key
+				}
 			}
-			reply(map[string]any{"schema_version": 1, "key": key})
+			reply(map[string]any{"schema_version": 1, "keys": keys})
 		case r.URL.Path == modelKeyDaemonPath && body["action"] == "save":
 			current := d.pi[body["provider"]]
+			for _, peer := range providerregistry.ExclusivePeer(body["provider"]) {
+				if d.pi[peer] != nil {
+					reply(map[string]any{"schema_version": 1, "outcome": "conflict"})
+					return
+				}
+			}
 			if expect := body["expect"]; expect != "" && current["key"] != expect {
 				reply(map[string]any{"schema_version": 1, "outcome": "changed"})
 				return
@@ -202,6 +211,86 @@ func TestModelKeyGoesBehindIron(t *testing.T) {
 	}
 }
 
+func TestEveryRegisteredKeyRouteFilesAndRemovesBehindIron(t *testing.T) {
+	x := newAccessHarness(t)
+	dir := filepath.Join(x.dir, "iron")
+	iron := newFakeIron(t, dir)
+	alice := keyDaemonFor(t, x)
+	c := x.login("42", "alice")
+	csrf := x.csrf(c)
+	literal := map[string]string{
+		"sk":        "sk-synthetic-12345678901234",
+		"google":    "AQ.synthetic-12345678901234",
+		"kimi-code": "sk-kimi-synthetic-12345",
+		"glm":       "synthetic-id.tail",
+		"minimax":   "sk-cp-synthetic-12345",
+		"qwen":      "sk-sp-synthetic-12345",
+		"xai":       "xai-synthetic-12345",
+	}
+	for _, id := range providerregistry.KeyIDs() {
+		t.Run(id, func(t *testing.T) {
+			route, _ := providerregistry.Get(id)
+			key := literal[route.KeyShape]
+			call := func(provider, key string) *httptest.ResponseRecorder {
+				body, _ := json.Marshal(map[string]string{"provider": provider, "key": key})
+				return credentialRequest(x.h, c, csrf, "POST", piCredentialsPath, string(body))
+			}
+			if out := call(id, key); out.Code != 200 {
+				t.Fatalf("save: %d %s", out.Code, out.Body)
+			}
+			entry := alice.entry(id)
+			if !ironproxy.IsToken(entry["key"]) || entry["suffix"] != key[len(key)-4:] || alice.saw(key) {
+				t.Fatal("the daemon did not keep only the token and suffix")
+			}
+			if id == "qwen-token-plan-individual" {
+				conflict := call("qwen-token-plan", "sk-sp-synthetic-OTHER123456")
+				if conflict.Code != 409 || !strings.Contains(conflict.Body.String(), "provider_conflict") {
+					t.Fatalf("second plan not refused: %d %s", conflict.Code, conflict.Body)
+				}
+			}
+			file := filepath.Join(dir, "keys", "own-"+id+"-42")
+			value, err := os.ReadFile(file)
+			host, header, _ := providerregistry.KeyBinding(id)
+			if err != nil || string(value) != key || !strings.Contains(iron.last(), host) || !strings.Contains(iron.last(), header) {
+				t.Fatalf("iron did not file and route the key: %v", err)
+			}
+			if out := credentialRequest(x.h, c, csrf, "DELETE", piCredentialsPath+"/"+id, ""); out.Code != 200 || alice.entry(id) != nil {
+				t.Fatalf("delete: %d %s", out.Code, out.Body)
+			}
+			if _, err := os.Stat(file); !os.IsNotExist(err) || strings.Contains(iron.last(), host) {
+				t.Fatal("iron retained the key or route")
+			}
+		})
+	}
+}
+
+// A literal plan can predate iron. A failed switch must not leave the plan
+// that never connected occupying the region's slot in iron.
+func TestQwenPlanConflictDoesNotLeaveAnIronBinding(t *testing.T) {
+	x := newAccessHarness(t)
+	dir := filepath.Join(x.dir, "iron")
+	newFakeIron(t, dir)
+	alice := keyDaemonFor(t, x)
+	const personal, team = "qwen-token-plan-individual", "qwen-token-plan"
+	const key = "sk-sp-synthetic-1234567"
+	alice.pi[team] = map[string]string{"key": key}
+	c := x.login("42", "alice")
+	csrf := x.csrf(c)
+	post := func(id string) *httptest.ResponseRecorder {
+		payload, _ := json.Marshal(map[string]string{"provider": id, "key": key})
+		return credentialRequest(x.h, c, csrf, "POST", piCredentialsPath, string(payload))
+	}
+	if out := post(personal); out.Code != 409 {
+		t.Fatalf("save with native plan conflict: %d %s", out.Code, out.Body)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "keys", "own-"+personal+"-42")); !os.IsNotExist(err) || alice.entry(personal) != nil {
+		t.Fatal("the unconnected plan kept a binding")
+	}
+	if out := post(team); out.Code != 200 || !ironproxy.IsToken(alice.entry(team)["key"]) {
+		t.Fatalf("connect previously configured plan: %d %s", out.Code, out.Body)
+	}
+}
+
 // Where iron has run but does not answer, a key is not saved at all, and the
 // key goes nowhere: neither to iron's files nor to the person's daemon.
 func TestModelKeyIsNotSavedWhileIronIsDown(t *testing.T) {
@@ -255,6 +344,12 @@ func TestMoveKeysControlMovesLiteralKeysOnly(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(ironDir, "keys", "own-deepseek-42")); !os.IsNotExist(err) {
 		t.Fatal("a dry run filed a key")
+	}
+	alice.mu.Lock()
+	reads := len(alice.bodies)
+	alice.mu.Unlock()
+	if reads != 1 || !alice.saw(`"action":"export_all"`) {
+		t.Fatalf("dry run did %d credential calls, expected one native read", reads)
 	}
 	out, err := x.auth.moveKeysControl(context.Background(), "42", false)
 	if err != nil {

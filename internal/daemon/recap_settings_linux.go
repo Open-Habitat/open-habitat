@@ -20,6 +20,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
 	"github.com/open-habitat/open-habitat/internal/transport"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 // RecapSettingsPath is the person's conversation recap settings. They live in
@@ -73,7 +74,7 @@ var recapFields = []recapField{
 	{"firstAfterTurns", 1, 10, func(s *recapSettings) *int { return &s.FirstAfterTurns }},
 }
 
-var recapModelPattern = regexp.MustCompile(`^(openai-codex|openai|anthropic|deepseek|google|google-ai-ultra|claude-bridge)/[^\s/]+$`)
+var recapModelID = regexp.MustCompile(`^[^\s/]+$`)
 var modelWord = regexp.MustCompile(`[^a-z0-9]+`)
 
 // backgroundExcluded mirrors EXCLUDED_FAMILIES in background-model.mjs: a
@@ -90,7 +91,12 @@ func backgroundExcluded(model string) bool {
 }
 
 func validRecapModel(model *string) bool {
-	return model == nil || len(*model) <= 200 && recapModelPattern.MatchString(*model) && !backgroundExcluded(*model)
+	if model == nil {
+		return true
+	}
+	provider, id, _ := strings.Cut(*model, "/")
+	route, ok := providerregistry.Get(provider)
+	return ok && !route.InteractiveOnly && len(*model) <= 200 && recapModelID.MatchString(id) && !backgroundExcluded(*model)
 }
 
 func validRecapLevel(level string) bool {

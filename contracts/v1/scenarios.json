@@ -950,5 +950,18 @@
       "examples/web-search-error.json",
       "examples/server-search-key.json"
     ]
+  },
+  {
+    "id": "CT-048",
+    "covers": ["registered AI routes", "cross-user denial"],
+    "given": ["an authenticated person on a host with iron running has no personal key for a registered regional route"],
+    "when": ["the person saves a literal key for that route, reads the catalog and key status, then removes the key"],
+    "then": [
+      "the catalog names the Pi provider, service, payment method and region independently of key presence",
+      "only the person's daemon receives the proxy token; the literal key stays behind iron and never appears in credential or catalog replies",
+      "models for the connected provider and the suffix appear after save; removing the key removes its iron binding and Pi entry",
+      "connecting a second Qwen plan in the same region is refused until the first is removed"
+    ],
+    "fixtures": ["examples/pi-models-registered-routes.json", "examples/pi-credentials-registered-routes.json"]
   }
 ]

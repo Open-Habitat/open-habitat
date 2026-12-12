@@ -53,6 +53,7 @@ const realKey = "BSAreal00000000000000000000Qx42"
 const (
 	realAnthropicKey = "sk-ant-real-0000000000000000000000Zq91"
 	realOpenAIKey    = "sk-real-openai-00000000000000000000Zq92"
+	realMiniMaxKey   = "sk-cp-synthetic-minimax-1234567Zq93"
 )
 
 type request struct{ host, token string }
@@ -82,7 +83,7 @@ func cert(t *testing.T) ([]byte, tls.Certificate) {
 	must(t, err)
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "synthetic internet"},
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
-		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true, IsCA: true, DNSNames: []string{ironproxy.SearchHost, "api.anthropic.com", "api.openai.com"}}
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true, IsCA: true, DNSNames: []string{ironproxy.SearchHost, "api.anthropic.com", "api.openai.com", "api.minimaxi.com"}}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
 	must(t, err)
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
@@ -148,6 +149,9 @@ func syntheticInternet(t *testing.T, n *internet) (forwarder, caFile string) {
 		switch {
 		case r.Host == "api.anthropic.com" && r.URL.Path == "/v1/messages":
 			modelProvider(w, token == realAnthropicKey, anthropicStream)
+			return
+		case r.Host == "api.minimaxi.com" && r.URL.Path == "/anthropic/v1/messages":
+			modelProvider(w, token == realMiniMaxKey, anthropicStream)
 			return
 		case r.Host == "api.openai.com" && r.URL.Path == "/v1/responses":
 			modelProvider(w, token == realOpenAIKey, openAIStream)
@@ -515,7 +519,7 @@ func (p *person) provider(t *testing.T, rt, runDir string, worker bool, provider
 }
 
 // Model-provider API keys behind iron, with real Pi: a conversation and the
-// launcher a Taskfleet worker uses take their turn on Anthropic and on OpenAI
+// launcher a Taskfleet worker uses take their turn on Anthropic, OpenAI and MiniMax China
 // with only a proxy token in the person's home, and the provider sees the real
 // key. A key that was in the home is moved. A broken route says what to do.
 func TestModelKeysBehindIronUnderSystemd(t *testing.T) {
@@ -530,15 +534,16 @@ func TestModelKeysBehindIronUnderSystemd(t *testing.T) {
 	ctx := context.Background()
 	anthropic, _ := ironproxy.ModelService("anthropic")
 	openai, _ := ironproxy.ModelService("openai")
-	models := map[string]string{"anthropic": "claude-haiku-4-5", "openai": "gpt-4.1-mini"}
-	keys := map[string]string{"anthropic": realAnthropicKey, "openai": realOpenAIKey}
+	minimax, _ := ironproxy.ModelService("minimax-cn")
+	models := map[string]string{"anthropic": "claude-haiku-4-5", "openai": "gpt-4.1-mini", "minimax-cn": "MiniMax-M3"}
+	keys := map[string]string{"anthropic": realAnthropicKey, "openai": realOpenAIKey, "minimax-cn": realMiniMaxKey}
 
 	alice, bob := newPerson(t, "alice", "http://127.0.0.1:1"), newPerson(t, "bob", "http://127.0.0.1:1")
 	// The gateway's part of saving alice's keys, then her daemon's.
 	token, err := store.Token(ctx, aliceID)
 	must(t, err)
 	device := alice.piDevice(rt)
-	for _, svc := range []ironproxy.Service{anthropic, openai} {
+	for _, svc := range []ironproxy.Service{anthropic, openai, minimax} {
 		key := keys[svc.Name]
 		must(t, store.SetOwn(ctx, aliceID, svc, key))
 		if got, err := device.SaveProxyToken(ctx, svc.Name, token, key[len(key)-4:], ""); err != nil || got != "saved" {
@@ -553,7 +558,7 @@ func TestModelKeysBehindIronUnderSystemd(t *testing.T) {
 
 	for _, worker := range []bool{false, true} {
 		kind := map[bool]string{false: "conversation", true: "worker"}[worker]
-		for _, provider := range []string{"anthropic", "openai"} {
+		for _, provider := range []string{"anthropic", "openai", "minimax-cn"} {
 			out := alice.provider(t, rt, run, worker, provider, models[provider])
 			if !strings.Contains(out, modelReply) {
 				t.Fatalf("alice's %s turn on %s did not answer:\n%s", kind, provider, out)
@@ -565,13 +570,14 @@ func TestModelKeysBehindIronUnderSystemd(t *testing.T) {
 			t.Logf("alice's %s turn on %s: the provider saw her real key; Pi held token %s", kind, provider, token)
 		}
 	}
-	for _, secret := range []string{realAnthropicKey, realOpenAIKey} {
+	logs, _ := os.ReadFile(u.logFile)
+	for _, secret := range keys {
 		if f := leaks(t, alice.home, secret); len(f) != 0 {
 			t.Fatalf("a real key is in %v", f)
 		}
-	}
-	if logs, _ := os.ReadFile(u.logFile); bytes.Contains(logs, []byte(realAnthropicKey)) || bytes.Contains(logs, []byte(realOpenAIKey)) {
-		t.Fatal("a real key is in iron's log")
+		if bytes.Contains(logs, []byte(secret)) {
+			t.Fatal("a real key is in iron's log")
+		}
 	}
 
 	// A key that was in bob's home before iron: the gateway has the daemon

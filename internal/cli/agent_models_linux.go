@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/open-habitat/open-habitat/internal/daemon"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 func agentModelCommand(args []string) (any, error) {
@@ -52,7 +53,7 @@ func agentModelRequest(args []string) (string, []byte, error) {
 	}
 	provider := values["--provider"]
 	if !conversationProvider(provider) {
-		return "", nil, usage(fmt.Sprintf("invalid --provider %q; expected openai-codex, openai, anthropic, deepseek, google, google-ai-ultra or claude-bridge", provider))
+		return "", nil, usage(fmt.Sprintf("invalid --provider %q; expected %s", provider, strings.Join(providerregistry.IDs(), ", ")))
 	}
 	model := values["--model"]
 	if !utf8.ValidString(model) || model == "" || strings.TrimSpace(model) != model || len(model) > 160 || strings.ContainsAny(model, "\x00\r\n") {

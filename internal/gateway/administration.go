@@ -765,8 +765,11 @@ func AdminControlDeadline(payload []byte) time.Duration {
 	}
 	_ = json.Unmarshal(payload, &op)
 	switch op.Operation {
-	case "ai_key_seed", "ai_key_seed_check":
+	case "ai_key_seed", "ai_key_seed_check", "ai_key_move_check":
 		return siteKeyDaemonDeadline + 15*time.Second
+	case "ai_key_move":
+		// One native read, followed by ordered swaps for the keys still in Pi.
+		return 60 * time.Second
 	case "ai_key_set":
 		return 5 * time.Minute
 	case "access_remove_person":

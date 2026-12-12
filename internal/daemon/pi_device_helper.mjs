@@ -2,7 +2,8 @@
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
 
-const [entry, manifest, action] = process.argv.slice(-3);
+const [entry, manifest, action, rules] = process.argv.slice(-4);
+const keyProviders = new Set(JSON.parse(rules).map(p => p.provider));
 const send = (event) => {
   const frame = JSON.stringify(event);
   if (Buffer.byteLength(frame) > 1024) throw new Error('frame too large');
@@ -52,7 +53,7 @@ try {
   const runtime = await ModelRuntime.create({ allowModelNetwork: false, refreshOnCreate: false, modelsPath: null, signal: abort.signal });
   if (action === 'status') {
     const credentials = await runtime.listCredentials({ signal: abort.signal });
-    if (credentials.some(c => ['openai', 'anthropic', 'deepseek', 'google'].includes(c.providerId) && c.type === 'api_key')) {
+    if (credentials.some(c => keyProviders.has(c.providerId) && c.type === 'api_key')) {
       send({type:'status', state:'usable'});
     } else {
       // A subscription sign-in counts when Pi can still use it. checkAuth only

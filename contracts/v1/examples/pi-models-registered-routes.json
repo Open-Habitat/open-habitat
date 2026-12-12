@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "default_provider": "zai-coding-cn",
+  "default_model": "example-glm",
+  "models": [
+    {"provider": "zai-coding-cn", "id": "example-glm", "name": "Example GLM"}
+  ],
+  "routes": [
+    {"provider": "openai-codex", "service": "chatgpt", "payment": "subscription", "region": "world", "us_service": true},
+    {"provider": "zai-coding-cn", "service": "glm-coding-plan", "payment": "subscription_key", "region": "mainland-china", "key_shape": "glm"},
+    {"provider": "qwen-token-plan-individual-cn", "service": "qwen-token-plan", "payment": "subscription_key", "region": "beijing", "plan": "personal", "key_shape": "qwen", "interactive_only": true, "exclusive_group": "qwen-beijing", "exclusive_reason": "Only one Qwen Token Plan can be connected per region. Remove the current plan before connecting the other."},
+    {"provider": "qwen-token-plan-cn", "service": "qwen-token-plan", "payment": "subscription_key", "region": "beijing", "plan": "team", "key_shape": "qwen", "interactive_only": true, "exclusive_group": "qwen-beijing", "exclusive_reason": "Only one Qwen Token Plan can be connected per region. Remove the current plan before connecting the other."},
+    {"provider": "xai", "service": "xai-grok", "payment": "api_key", "region": "world", "key_shape": "xai", "us_service": true}
+  ]
+}

@@ -10,8 +10,10 @@ import {
 } from "./modelPresentation";
 
 const txt = liveText(modelsText);
-/** Pi's provider ids: the subscriptions, the API keys and the Claude bridge. */
-export type PiProvider =
+/** The Pi id is supplied by the host rather than compiled into the client. */
+export type PiProvider = string;
+/** Routes with the existing picker and Settings presentation. */
+export type PresentedPiProvider =
   | "openai-codex"
   | "openai"
   | "anthropic"
@@ -20,8 +22,7 @@ export type PiProvider =
   | "google-ai-ultra"
   | "claude-bridge";
 /** Strips a `provider/` prefix from a qualified model id. */
-export const providerPrefix =
-  /^(openai-codex|openai|anthropic|deepseek|google|google-ai-ultra|claude-bridge)\//;
+export const providerPrefix = /^([a-z][a-z0-9-]{0,63})\//;
 export type ModelChoice = {
   provider?: PiProvider;
   id: string;

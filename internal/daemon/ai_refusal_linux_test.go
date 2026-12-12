@@ -109,6 +109,7 @@ func TestHistoryNamesTheRefusingProvider(t *testing.T) {
 	for _, tc := range []struct{ message, want string }{
 		{`{"role":"assistant","provider":"claude-bridge","stopReason":"error","errorMessage":"Failed to authenticate: OAuth session expired and could not be refreshed","content":[]}`, "claude-bridge"},
 		{`{"role":"assistant","provider":"openai","stopReason":"error","errorMessage":"401 Incorrect API key provided","content":[]}`, "openai"},
+		{`{"role":"assistant","provider":"minimax-cn","stopReason":"error","errorMessage":"401 authentication_error","content":[]}`, "minimax-cn"},
 		{`{"role":"assistant","provider":"claude-bridge","stopReason":"error","errorMessage":"529 overloaded","content":[]}`, ""},
 		{`{"role":"assistant","provider":"synthetic","stopReason":"error","errorMessage":"401 Unauthorized","content":[]}`, ""},
 		{`{"role":"assistant","provider":"claude-bridge","stopReason":"stop","content":[]}`, ""},

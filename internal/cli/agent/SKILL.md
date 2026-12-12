@@ -442,16 +442,14 @@ place, the matching Settings page takes the secret in the browser. A file
 given by path has to be a regular 0600 file of the person's own, and the CLI
 does not delete it afterwards.
 
-- `credential update|delete --provider openai|anthropic|deepseek|google` stores a
-  literal API key in Pi's own `auth.json`. Where the server keeps these keys
-  behind its key proxy, `update` is refused (`key_kept_by_proxy`) and writes
-  nothing: the real key must not land in the home, so tell the person to save
-  it in Settings → *Tekoäly* (`<origin>/settings/ai`), and never ask them to
-  paste it into the conversation. `delete` works either way. Subscriptions are separate and are
-  left alone; a Claude Pro/Max sign-in under `anthropic` is not replaced. A
-  provider's first key makes it the default model for new conversations, and
-  deleting the default's key falls back to the ChatGPT subscription, then to
-  another stored key. Tell the person when the default changes.
+- `credential list --json` reads key presence by provider. Use the provider
+  ids in `credential update --help --json`. Where the server keeps keys behind
+  its key proxy, `credential update` and `credential delete` are refused
+  (`key_kept_by_proxy`) without writing: only Settings → *Tekoäly*
+  (`<origin>/settings/ai`) can change the proxy's copy. Never ask the person
+  to paste a key into the conversation. On an installation without the proxy,
+  mutations write Pi's `auth.json`, leaving sign-ins alone. A first key may
+  change Pi's default; check it and tell the person if it changed.
 - `code-host create|update|check|repair|delete` is Settings → *Koodipalvelut*
   for Gitea and GitLab with the person's personal access token; the help names
   the scopes. The token is checked against the server and kept only in tea's

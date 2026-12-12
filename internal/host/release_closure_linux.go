@@ -241,7 +241,7 @@ func validCoreAgentTools(files map[string]RuntimeFile, components map[string]Run
 	// The Pi extensions the launcher and the daemon load: the one that offers
 	// the skills, the provider's own web search, the page reader and the route
 	// of model-provider keys through iron.
-	for _, path := range []string{"runtime/taskfleet/extension.mjs", "runtime/page-reader/extension.mjs", "runtime/web-search/extension.mjs", "runtime/model-keys/extension.mjs"} {
+	for _, path := range []string{"runtime/taskfleet/extension.mjs", "runtime/page-reader/extension.mjs", "runtime/web-search/extension.mjs", "runtime/model-keys/extension.mjs", "runtime/model-keys/providerregistry/routes.json"} {
 		if files[path].Component != "agent-launcher" {
 			return false
 		}

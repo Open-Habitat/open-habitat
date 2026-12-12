@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 // The site AI key (ADR 0030) over root's gateway control socket: the same
@@ -173,7 +175,7 @@ func adminAIKeyMove(args []string) (any, error) {
 	if e := adminOperation(operation, map[string]any{"subject": id}, &v); e != nil {
 		return nil, aiKeyRejection(e)
 	}
-	if v.Subject != id || v.Moved == nil || slices.ContainsFunc(v.Moved, func(p string) bool { return !slices.Contains(append([]string{"google"}, aiKeyProviders...), p) }) {
+	if v.Subject != id || v.Moved == nil || slices.ContainsFunc(v.Moved, func(p string) bool { _, _, ok := providerregistry.KeyBinding(p); return !ok }) {
 		return nil, system("invalid_control_response", "gateway returned an invalid key move reply")
 	}
 	switch {
@@ -187,8 +189,8 @@ func adminAIKeyMove(args []string) (any, error) {
 		return envelope(map[string]any{"updated": len(v.Moved) > 0, "github_id": id, "moved": v.Moved}), nil
 	case !dry && v.Outcome == "incomplete":
 		return nil, system("move_incomplete", fmt.Sprintf("some of the person's keys did not move (moved: %s); a key not moved stays where it was; run the command again", strings.Join(v.Moved, ", ")))
-	case !dry && v.Outcome == "not_reached":
-		return nil, system("not_reached", "the person's daemon could not be reached; nothing was moved; run the command again once it runs")
+	case v.Outcome == "not_reached":
+		return nil, system("not_reached", "the person's keys could not be read; nothing was moved; run the command again when their daemon is available")
 	}
 	return nil, system("invalid_control_response", "gateway returned an invalid key move reply")
 }

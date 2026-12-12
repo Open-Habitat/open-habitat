@@ -5,13 +5,14 @@ import {mkdtemp, readFile, writeFile, stat, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import routes from '../../../runtime/core/providerregistry/routes.json' with {type:'json'};
 const here = fileURLToPath(new URL('.',import.meta.url));
 const helper = resolve(here,'../pi_device_helper.mjs');
 const pkg = resolve(here,'node_modules/@earendil-works/pi-coding-agent');
 const entry = join(pkg,'dist/index.js'), manifest=join(pkg,'package.json');
 const mock = join(here,'mock.mjs');
 async function run(home, action, options = {}) {
-  const proc=spawn(process.execPath,['--import',mock,helper,entry,manifest,action],{
+  const proc=spawn(process.execPath,['--import',mock,helper,entry,manifest,action,JSON.stringify(routes.filter(r => r.key_shape))],{
     env:{HOME:home, PATH:process.env.PATH, PI_OFFLINE:'1', ...options.env}, stdio:['pipe','pipe','pipe']});
   // Keep parent lifetime pipe open until the helper exits.
   let stdout='',stderr='';

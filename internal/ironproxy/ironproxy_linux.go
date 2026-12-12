@@ -34,34 +34,36 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/subject"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 // Service is one provider whose key sits behind iron: the host its requests go
 // to and the header that carries the key there.
 type Service struct{ Name, Host, Header string }
 
-// The services. The model providers are the API-key providers Settings offers
-// (the daemon's piKeyProviders); each header is the one Pi's provider client
-// sends the key in.
-var (
-	Search    = Service{"search", SearchHost, SearchHeader}
-	Anthropic = Service{"anthropic", "api.anthropic.com", "X-Api-Key"}
-	OpenAI    = Service{"openai", "api.openai.com", "Authorization"}
-	DeepSeek  = Service{"deepseek", "api.deepseek.com", "Authorization"}
-	Google    = Service{"google", "generativelanguage.googleapis.com", "X-Goog-Api-Key"}
+var Search = Service{"search", SearchHost, SearchHeader}
 
-	Services = []Service{Search, Anthropic, OpenAI, DeepSeek, Google}
-)
+var Services = func() []Service {
+	services := []Service{Search}
+	for _, id := range providerregistry.KeyIDs() {
+		svc, _ := ModelService(id)
+		services = append(services, svc)
+	}
+	return services
+}()
 
 // ModelService is the model provider named by Pi's provider id.
 func ModelService(provider string) (Service, bool) {
-	for _, s := range Services[1:] {
-		if s.Name == provider {
-			return s, true
-		}
+	host, header, ok := providerregistry.KeyBinding(provider)
+	if !ok {
+		return Service{}, false
 	}
-	return Service{}, false
+	return Service{provider, host, header}, true
 }
+
+// ErrProviderConflict means another plan already occupies the same regional
+// upstream slot for this person. Nothing was changed.
+var ErrProviderConflict = errors.New("provider_conflict")
 
 const (
 	// SearchHost and SearchHeader are where the search extension sends its
@@ -191,6 +193,12 @@ func (d Dir) sitePath(svc Service) string {
 // siteHolds says whether the gateway's site record for svc holds a usable key:
 // the search record names the service in `backend`, the AI record in `provider`.
 func (d Dir) siteHolds(svc Service) bool {
+	if svc != Search {
+		route, ok := providerregistry.Get(svc.Name)
+		if !ok || route.Payment != "api_key" || route.InteractiveOnly {
+			return false
+		}
+	}
 	b, err := os.ReadFile(d.sitePath(svc))
 	if err != nil {
 		return false
@@ -373,15 +381,58 @@ func (s *Store) TokenIfAny(who string) (string, error) {
 // SetOwn stores the person's own key of a service, which their token swaps
 // for from now on.
 func (s *Store) SetOwn(ctx context.Context, who string, svc Service, key string) error {
+	return s.SetOwnChecked(ctx, who, svc, key, nil)
+}
+
+// SetOwnChecked orders filing a key and handing the token to Pi. If an apply
+// fails, or commit can prove Pi did not change, restore the previous key while
+// still holding the lock. After an uncertain daemon reply commit must keep the
+// key: Pi may already hold its token. commit must not call Store methods.
+func (s *Store) SetOwnChecked(ctx context.Context, who string, svc Service, key string, commit func() (keep bool, err error)) error {
 	if err := validUser(who); err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := writeFile(s.dir.own(svc, who), []byte(key)); err != nil {
+	for _, id := range providerregistry.ExclusivePeer(svc.Name) {
+		peer, _ := ModelService(id)
+		if exists(s.dir.own(peer, who)) {
+			return ErrProviderConflict
+		}
+	}
+	path := s.dir.own(svc, who)
+	previous, err := os.ReadFile(path)
+	hadKey := err == nil
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return s.applyLocked(ctx)
+	if err := writeFile(path, []byte(key)); err != nil {
+		return err
+	}
+	err = s.applyLocked(ctx)
+	if err == nil {
+		if commit == nil {
+			return nil
+		}
+		keep, commitErr := commit()
+		if keep {
+			return commitErr
+		}
+		err = commitErr
+	}
+	var restoreErr error
+	if hadKey {
+		restoreErr = writeFile(path, previous)
+	} else {
+		restoreErr = os.Remove(path)
+	}
+	if restoreErr == nil {
+		restoreErr = s.applyLocked(context.WithoutCancel(ctx))
+	}
+	if restoreErr != nil {
+		return fmt.Errorf("restore iron binding: %w", restoreErr)
+	}
+	return err
 }
 
 // RemoveOwn removes the person's own key of a service. Their token stays: it

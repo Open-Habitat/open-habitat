@@ -64,8 +64,10 @@ its own component.
 `runtime/model-keys/extension.mjs` (`model-keys-loader.mjs`) is the same idea
 for model-provider API keys (ADR 0044): Pi holds the person's proxy token as the
 key, and the loader wraps the global `fetch` so that a request to a provider's
-own host (the list in `ironproxy.Services`, which a test keeps equal) that
-carries a token is sent through iron's tunnel, and nothing else is. It is
+own host that carries a token in the provider's key header is sent through
+iron's tunnel, and nothing else is. Both iron and the loader read the same
+provider registry; test its host and header bindings against actual requests
+from the pinned Pi runtime, not just against a second table. It is
 loaded as an extension by the `pi` launcher and the daemon's Pi children, and
 preloaded (`--import`) into the daemon's own Node helpers that call a model.
 With no iron to send through (after waiting a few seconds for a restarting one)

@@ -253,7 +253,7 @@
               },
               "refused_by": {
                 "description": "On a failed assistant reply: the AI provider that refused the person's sign-in or API key, classified by the daemon from Pi's error. The provider's own text stays in native history.",
-                "enum": ["claude-bridge", "openai-codex", "openai", "anthropic", "deepseek", "google", "google-ai-ultra"]
+                "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}(?![\\s\\S])"
               },
               "turn_failure": {
                 "description": "On a failed assistant reply: why it failed, when the daemon can name it from Pi's error. provider_transcript_damaged: the Claude bridge could not read its own copy of the conversation (a write cut short, for example by a full disk); sending again rebuilds it from the native history. key_proxy_down: the installation's key proxy was not running, so the account's AI key could not be used; sending again works once an operator has started it. The provider's own text stays in native history.",

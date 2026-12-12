@@ -1,0 +1,21 @@
+[
+  {"provider":"openai-codex","service":"chatgpt","payment":"subscription","region":"world","us_service":true},
+  {"provider":"claude-bridge","service":"claude","payment":"subscription","region":"world","us_service":true},
+  {"provider":"google-ai-ultra","service":"gemini","payment":"subscription","region":"world","us_service":true,"existing_only":true},
+  {"provider":"kimi-coding","service":"kimi-code","payment":"subscription_key","region":"mainland-china","key_shape":"kimi-code","host":"api.kimi.com","header":"Authorization","interactive_only":true},
+  {"provider":"zai","service":"glm-coding-plan","payment":"subscription_key","region":"world","key_shape":"glm","host":"api.z.ai","header":"Authorization"},
+  {"provider":"zai-coding-cn","service":"glm-coding-plan","payment":"subscription_key","region":"mainland-china","key_shape":"glm","host":"open.bigmodel.cn","header":"Authorization"},
+  {"provider":"minimax","service":"minimax-m-plan","payment":"subscription_key","region":"world","key_shape":"minimax","host":"api.minimax.io","header":"X-Api-Key"},
+  {"provider":"minimax-cn","service":"minimax-m-plan","payment":"subscription_key","region":"mainland-china","key_shape":"minimax","host":"api.minimaxi.com","header":"X-Api-Key"},
+  {"provider":"qwen-token-plan-individual","service":"qwen-token-plan","payment":"subscription_key","region":"singapore","plan":"personal","key_shape":"qwen","host":"token-plan.maas.qwencloudapi.com","header":"Authorization","exclusive_group":"qwen-singapore","exclusive_reason":"Only one Qwen Token Plan can be connected per region. Remove the current plan before connecting the other.","interactive_only":true},
+  {"provider":"qwen-token-plan","service":"qwen-token-plan","payment":"subscription_key","region":"singapore","plan":"team","key_shape":"qwen","host":"token-plan.maas.qwencloudapi.com","header":"Authorization","exclusive_group":"qwen-singapore","exclusive_reason":"Only one Qwen Token Plan can be connected per region. Remove the current plan before connecting the other.","interactive_only":true},
+  {"provider":"qwen-token-plan-individual-cn","service":"qwen-token-plan","payment":"subscription_key","region":"beijing","plan":"personal","key_shape":"qwen","host":"token-plan.maas.qianwenaiapi.com","header":"Authorization","exclusive_group":"qwen-beijing","exclusive_reason":"Only one Qwen Token Plan can be connected per region. Remove the current plan before connecting the other.","interactive_only":true},
+  {"provider":"qwen-token-plan-cn","service":"qwen-token-plan","payment":"subscription_key","region":"beijing","plan":"team","key_shape":"qwen","host":"token-plan.maas.qianwenaiapi.com","header":"Authorization","exclusive_group":"qwen-beijing","exclusive_reason":"Only one Qwen Token Plan can be connected per region. Remove the current plan before connecting the other.","interactive_only":true},
+  {"provider":"openai","service":"openai","payment":"api_key","region":"world","key_shape":"sk","host":"api.openai.com","header":"Authorization","us_service":true},
+  {"provider":"anthropic","service":"anthropic","payment":"api_key","region":"world","key_shape":"sk","host":"api.anthropic.com","header":"X-Api-Key","us_service":true},
+  {"provider":"deepseek","service":"deepseek","payment":"api_key","region":"world","key_shape":"sk","host":"api.deepseek.com","header":"Authorization"},
+  {"provider":"google","service":"gemini","payment":"api_key","region":"world","key_shape":"google","host":"generativelanguage.googleapis.com","header":"X-Goog-Api-Key","us_service":true},
+  {"provider":"xai","service":"xai-grok","payment":"api_key","region":"world","key_shape":"xai","host":"api.x.ai","header":"Authorization","us_service":true},
+  {"provider":"moonshotai","service":"moonshot","payment":"api_key","region":"world","key_shape":"sk","host":"api.moonshot.ai","header":"Authorization"},
+  {"provider":"moonshotai-cn","service":"moonshot","payment":"api_key","region":"mainland-china","key_shape":"sk","host":"api.moonshot.cn","header":"Authorization"}
+]

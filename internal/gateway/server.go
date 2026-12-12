@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 type Server struct {
@@ -112,9 +113,9 @@ func (s *Server) routes() http.Handler {
 		mux.HandleFunc("/api/v1/conversations", s.auth.conversation)
 		mux.HandleFunc("/api/v1/conversations/", s.auth.conversation)
 		mux.HandleFunc("/api/v1/onboarding/pi/status", s.auth.piStatus)
-		mux.HandleFunc("/api/v1/pi/credentials", s.auth.piCredentials)
-		for _, path := range piCredentialRemovals {
-			mux.HandleFunc(path, s.auth.piCredentials)
+		mux.HandleFunc(piCredentialsPath, s.auth.piCredentials)
+		for _, provider := range providerregistry.KeyIDs() {
+			mux.HandleFunc(piCredentialsPath+"/"+provider, s.auth.piCredentials)
 		}
 		mux.HandleFunc("/api/v1/pi/models", s.auth.piModels)
 		mux.HandleFunc("/api/v1/pi/recap-settings", s.auth.recapSettings)

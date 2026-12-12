@@ -5,12 +5,13 @@ import {mkdtemp, mkdir, writeFile, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import routes from '../../../runtime/core/providerregistry/routes.json' with {type:'json'};
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const pkg = resolve(here, 'node_modules/@earendil-works/pi-coding-agent');
 function run(home, action) {
   const child = spawnSync(process.execPath, ['--import', join(here, 'mock.mjs'), resolve(here, '../pi_models_helper.mjs'),
-    join(pkg, 'dist/index.js'), join(pkg, 'package.json'), action, ''],
+    join(pkg, 'dist/index.js'), join(pkg, 'package.json'), action, '', JSON.stringify(routes.filter(r => r.key_shape))],
     {env: {HOME: home, PATH: process.env.PATH, PI_OFFLINE: '1'}, encoding: 'utf8', timeout: 12000});
   assert.equal(child.status, 0, child.stdout + child.stderr);
   return JSON.parse(child.stdout);

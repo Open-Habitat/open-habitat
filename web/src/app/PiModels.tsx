@@ -10,6 +10,7 @@ import {
 } from "react";
 import schema from "../../../contracts/v1/pi-models.schema.json";
 import type { ModelChoice, PiProvider } from "../components/ModelPicker";
+import type { RegisteredModelRoute } from "../components/modelRoutes";
 import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
 import { LazyAjv } from "./lazyAjv";
@@ -34,6 +35,7 @@ export type Models = {
   /** The recap's automatic model for a conversation of each provider. */
   background_models?: Partial<Record<PiProvider, string>>;
   models: ModelChoice[];
+  routes?: RegisteredModelRoute[];
 };
 export async function readModels(response: Response): Promise<Models> {
   if (
@@ -51,7 +53,8 @@ export async function readModels(response: Response): Promise<Models> {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 65536) {
+      // The daemon's 64 KiB native catalog budget does not include routes.
+      if (size > 80 * 1024) {
         await reader.cancel();
         throw Error("oversize");
       }
@@ -63,7 +66,19 @@ export async function readModels(response: Response): Promise<Models> {
   }
   const value: unknown = JSON.parse(text);
   if (!valid(value)) throw Error("invalid model response");
-  return value as Models;
+  const catalog = value as Models;
+  if (catalog.routes) {
+    const ids = new Set(catalog.routes.map((route) => route.provider));
+    if (
+      ids.size !== catalog.routes.length ||
+      catalog.models.some(
+        (model) => !ids.has(model.provider ?? "openai-codex"),
+      ) ||
+      Object.keys(catalog.background_models ?? {}).some((id) => !ids.has(id))
+    )
+      throw Error("invalid model routes");
+  }
+  return catalog;
 }
 
 /** Fresh authoritative read for workspace direct-start admission; not a cache. */

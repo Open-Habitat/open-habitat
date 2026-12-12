@@ -10,7 +10,7 @@ import {
   providerPrefix,
   refused,
 } from "../components/ModelPicker";
-import { routeOf } from "../components/modelRoutes";
+import { presentedRoutes, routeOf } from "../components/modelRoutes";
 import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
 import type { Choice } from "./PiModelSelector";
@@ -135,6 +135,7 @@ export function PiModelList({
       ) : null}
       <ModelListPicker
         models={data.models}
+        routes={presentedRoutes(data.routes)}
         ready={ready}
         selected={selected}
         thinking={thinking}

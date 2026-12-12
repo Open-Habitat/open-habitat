@@ -87,17 +87,7 @@
             "minimum": 0,
             "maximum": 100000000
           },
-          "provider": {
-            "enum": [
-              "openai-codex",
-              "openai",
-              "anthropic",
-              "deepseek",
-              "google",
-              "google-ai-ultra",
-              "claude-bridge"
-            ]
-          }
+          "provider": {"$ref": "#/$defs/provider"}
         },
         "additionalProperties": false
       }
@@ -126,44 +116,46 @@
     "background_models": {
       "description": "The model background work (the conversation recap) uses automatically for a conversation of each provider, by the shared background-model policy. A provider with no usable model is absent.",
       "type": "object",
-      "additionalProperties": false,
+      "maxProperties": 64,
+      "patternProperties": {
+        "^[a-z][a-z0-9-]{0,63}(?![\\s\\S])": {"type": "string", "minLength": 1, "maxLength": 160}
+      },
+      "additionalProperties": false
+    },
+    "routes": {
+      "description": "Supported Pi routes in presentation order, including routes not yet connected. A provider identifies one route; the default provider may still name a native Pi provider outside this registry.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {"$ref": "#/$defs/route"}
+    }
+  },
+  "$defs": {
+    "provider": {
+      "description": "Pi provider id from the host's route registry.",
+      "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}(?![\\s\\S])"
+    },
+    "route": {
+      "type": "object",
+      "required": ["provider", "service", "payment", "region"],
       "properties": {
-        "openai-codex": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160
-        },
-        "openai": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160
-        },
-        "anthropic": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160
-        },
-        "deepseek": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160
-        },
-        "google": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160
-        },
-        "google-ai-ultra": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160
-        },
-        "claude-bridge": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160
-        }
-      }
+        "provider": {"$ref": "#/$defs/provider"},
+        "service": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}(?![\\s\\S])"},
+        "payment": {"enum": ["subscription", "subscription_key", "api_key"]},
+        "region": {"enum": ["world", "mainland-china", "singapore", "beijing"]},
+        "plan": {"enum": ["personal", "team"]},
+        "key_shape": {"enum": ["sk", "google", "kimi-code", "glm", "minimax", "qwen", "xai"]},
+        "us_service": {"type": "boolean"},
+        "interactive_only": {"type": "boolean"},
+        "existing_only": {"description": "A supported connection that is not offered for new onboarding.", "type": "boolean"},
+        "exclusive_group": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}(?![\\s\\S])"},
+        "exclusive_reason": {"type": "string", "minLength": 1, "maxLength": 240}
+      },
+      "dependentRequired": {"exclusive_group": ["exclusive_reason"], "exclusive_reason": ["exclusive_group"]},
+      "if": {"properties": {"payment": {"const": "subscription"}}},
+      "then": {"not": {"required": ["key_shape"]}},
+      "else": {"required": ["key_shape"]},
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

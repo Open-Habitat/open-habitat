@@ -5,6 +5,7 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -18,7 +19,125 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/transport"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
+
+func TestProviderRegistryMatchesPinnedPi(t *testing.T) {
+	p, _ := piFixture(t)
+	type expectation struct{ Provider, Host, Header string }
+	var expected []expectation
+	for _, id := range providerregistry.KeyIDs() {
+		host, header, _ := providerregistry.KeyBinding(id)
+		expected = append(expected, expectation{id, host, header})
+	}
+	data, _ := json.Marshal(expected)
+	const probe = `
+import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
+const [entry, spec] = process.argv.slice(-2);
+const {ModelRuntime} = await import(pathToFileURL(entry).href);
+const runtime = await ModelRuntime.create({allowModelNetwork:false, refreshOnCreate:false, modelsPath:null});
+const token = 'ohp_synthetic0123456789';
+for (const {Provider, Host, Header} of JSON.parse(spec)) {
+  const models = runtime.getModels(Provider).filter(m => m.input?.includes('text'));
+  assert.ok(models.length, Provider);
+  for (const model of models) assert.equal(new URL(model.baseUrl).host, Host, Provider);
+  const calls = [];
+  globalThis.fetch = async (input, init) => {
+    calls.push({url: String(input.url ?? input), headers: new Headers(init?.headers ?? input.headers)});
+    return new Response('{"error":{"message":"synthetic refusal"}}', {status:401, headers:{'content-type':'application/json'}});
+  };
+  await runtime.complete(models[0], {messages:[{role:'user', content:'hello', timestamp:1}]}, {apiKey:token, signal:AbortSignal.timeout(2000)});
+  assert.ok(calls.some(c => new URL(c.url).host === Host && c.headers.get(Header)?.includes(token)), Provider);
+}
+`
+	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, p.Node, "--input-type=module", "--eval", probe, p.Entry, string(data))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("pinned Pi disagrees with the registry: %v\n%s", err, out)
+	}
+}
+
+func TestRegisteredKeyShapesAndNativeRoutes(t *testing.T) {
+	p, _ := piFixture(t)
+	ctx := context.Background()
+	// Use a literal for each different new key shape. The gateway also runs
+	// each through its token write; exercise the native write/remove here.
+	for id, literal := range map[string]string{
+		"kimi-coding":                "sk-kimi-1234567890123456",
+		"minimax-cn":                 "sk-cp-1234567890123456",
+		"zai":                        "synthetic-id.tail",
+		"qwen-token-plan-individual": "sk-sp-1234567890123456",
+		"qwen-token-plan-cn":         "sk-sp-1234567890123456",
+		"xai":                        "xai-1234567890123456",
+		"moonshotai-cn":              "sk-12345678901234567890",
+	} {
+		t.Run(id, func(t *testing.T) {
+			if ValidPiCredentialKey(id, literal+"\n") || ValidPiCredentialKey(id, "!command") || ValidPiCredentialKey(id, "$NAME") {
+				t.Fatal("accepted a nonliteral key")
+			}
+			state, err := p.credentials(ctx, "save", id, literal)
+			if held := state.Keys[id]; err != nil || !held.Present || held.Suffix == nil || *held.Suffix != literal[len(literal)-4:] {
+				t.Fatalf("native save: %+v %v", held, err)
+			}
+			if id == "qwen-token-plan-individual" {
+				if _, err := p.credentials(ctx, "save", "qwen-token-plan", literal); !errors.Is(err, errModelProviderConflict) {
+					t.Fatalf("native write did not classify the conflicting plan: %v", err)
+				}
+				keys, err := p.ExportKeys(ctx)
+				if err != nil || len(keys) != 1 || keys[id] != literal {
+					t.Fatalf("batch literal export: got %d keys, err %v", len(keys), err)
+				}
+			}
+			catalog, err := p.catalog(ctx, "")
+			if err != nil || !slices.ContainsFunc(catalog.Models, func(m piModel) bool { return m.Provider == id }) {
+				t.Fatalf("no models for connected route: %v", err)
+			}
+			if route, _ := providerregistry.Get(id); route.InteractiveOnly && catalog.BackgroundModels[id] != "" {
+				t.Fatal("interactive-only route reported a background model")
+			}
+			state, err = p.credentials(ctx, "remove", id, "")
+			if state.Keys[id].Present || err != nil {
+				t.Fatalf("native delete: %v", err)
+			}
+		})
+	}
+}
+
+func TestAgentCannotChangeStoredProxyTokenWhileIronIsDown(t *testing.T) {
+	p, home := piFixture(t)
+	t.Setenv("PI_OFFLINE", "1")
+	old := ironRunDir
+	ironRunDir = t.TempDir()
+	t.Cleanup(func() { ironRunDir = old })
+	const id = "xai"
+	const token = "ohp_synthetic0123456789"
+	if got, err := p.SaveProxyToken(context.Background(), id, token, "AB12", ""); got != "saved" || err != nil {
+		t.Fatalf("save token: %s %v", got, err)
+	}
+	path := filepath.Join(home, ".pi", "agent", "auth.json")
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := piCredentialsHandlerAt(transport.Config{}, func(*http.Request) bool { return true }, p, AgentCredentialsPath)
+	for _, tc := range []struct{ method, path, body string }{
+		{"POST", AgentCredentialsPath, `{"provider":"xai","key":"xai-synthetic-12345"}`},
+		{"DELETE", AgentCredentialsPath + "/xai", ""},
+	} {
+		r := httptest.NewRequest(tc.method, "http://unix"+tc.path, strings.NewReader(tc.body))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != 409 || !strings.Contains(w.Body.String(), KeyKeptByProxyCode) {
+			t.Fatalf("%s: %d %s", tc.method, w.Code, w.Body)
+		}
+	}
+	if after, err := os.ReadFile(path); err != nil || string(after) != string(before) {
+		t.Fatal("CLI changed an iron-held credential")
+	}
+}
 
 func TestPiCredentialsNative(t *testing.T) {
 	p, home := piFixture(t)

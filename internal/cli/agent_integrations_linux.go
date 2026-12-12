@@ -13,6 +13,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/daemon"
 	"github.com/open-habitat/open-habitat/internal/nativeforge"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 	"golang.org/x/sys/unix"
 )
 
@@ -28,12 +29,14 @@ func protectedAgentArgs(args []string) bool {
 
 // Providers whose API keys the daemon stores in Pi's auth.json.
 func keyProvider(p string) bool {
-	return p == "openai" || p == "anthropic" || p == "deepseek" || p == "google"
+	_, _, ok := providerregistry.KeyBinding(p)
+	return ok
 }
 
 // Providers a conversation or default model may name.
 func conversationProvider(p string) bool {
-	return p == "openai-codex" || p == "google-ai-ultra" || p == "claude-bridge" || keyProvider(p)
+	_, ok := providerregistry.Get(p)
+	return ok
 }
 
 func agentIntegrationCommand(args []string) (any, error) {

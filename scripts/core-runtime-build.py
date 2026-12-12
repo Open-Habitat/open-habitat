@@ -126,6 +126,7 @@ def build(work, out, release_target, inputs=Path('/inputs')):
     # Model-provider keys kept behind iron: Pi holds the person's proxy token,
     # and this sends the requests that carry one through iron.
     put(inputs / 'model-keys-loader.mjs', 'runtime/model-keys/extension.mjs', 'agent-launcher')
+    put(inputs / 'providerregistry/routes.json', 'runtime/model-keys/providerregistry/routes.json', 'agent-launcher')
     # The agents' page reader and the headless shell it renders with, which
     # every installation gets (Jari, 2026-11-10); the browser profile's QA
     # Playwright uses the same shell.

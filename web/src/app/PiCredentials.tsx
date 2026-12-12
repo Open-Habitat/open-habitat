@@ -75,6 +75,7 @@ type Key = { present: boolean; suffix: string | null };
 type Credentials = {
   schema_version: 1;
   subscription: { present: boolean };
+  keys?: Record<string, Key>;
 } & Record<KeyProvider, Key>;
 async function read(response: Response): Promise<Credentials> {
   if (!response.ok) throw Error("unavailable");

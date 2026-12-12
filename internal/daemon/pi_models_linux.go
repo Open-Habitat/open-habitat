@@ -22,6 +22,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/jsoncheck"
 	"github.com/open-habitat/open-habitat/internal/transport"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 //go:embed pi_models_helper.mjs
@@ -46,13 +47,14 @@ type piModel struct {
 	CompactionReserve *int64 `json:"compaction_reserve_tokens,omitempty"`
 }
 type piModelsResponse struct {
-	SchemaVersion   int       `json:"schema_version"`
-	DefaultProvider *string   `json:"default_provider"`
-	DefaultModel    *string   `json:"default_model"`
-	DefaultThinking string    `json:"default_thinking,omitempty"`
-	CatalogStatus   string    `json:"catalog_status,omitempty"`
-	AutoCompaction  *bool     `json:"auto_compaction,omitempty"`
-	Models          []piModel `json:"models"`
+	SchemaVersion   int                      `json:"schema_version"`
+	DefaultProvider *string                  `json:"default_provider"`
+	DefaultModel    *string                  `json:"default_model"`
+	DefaultThinking string                   `json:"default_thinking,omitempty"`
+	CatalogStatus   string                   `json:"catalog_status,omitempty"`
+	AutoCompaction  *bool                    `json:"auto_compaction,omitempty"`
+	Models          []piModel                `json:"models"`
+	Routes          []providerregistry.Route `json:"routes,omitempty"`
 	// The recap's automatic model per provider (background-model.mjs).
 	BackgroundModels map[string]string `json:"background_models,omitempty"`
 }
@@ -151,7 +153,7 @@ func (p *PiDevice) modelSettings(ctx context.Context, action, selected string, t
 	}
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, p.Node, "--input-type=module", "--eval", piModelsHelper, p.Entry, p.Manifest, action, selected)
+	cmd := exec.CommandContext(ctx, p.Node, "--input-type=module", "--eval", piModelsHelper, p.Entry, p.Manifest, action, selected, providerregistry.KeyRulesJSON())
 	env := []string{}
 	for _, item := range os.Environ() {
 		if !strings.HasPrefix(item, "HOME=") && !strings.HasPrefix(item, "NODE_OPTIONS=") && !strings.HasPrefix(item, "PI_CODING_AGENT_DIR=") && !strings.HasPrefix(item, "OH_PI_THINKING=") && !strings.HasPrefix(item, "OH_PI_PROVIDER=") && !strings.HasPrefix(item, "OH_BACKGROUND_POLICY=") {
@@ -192,8 +194,9 @@ func (p *PiDevice) modelSettings(ctx context.Context, action, selected string, t
 			return piModelsResponse{}, errors.New("invalid native background model")
 		}
 	}
+	result.Routes = providerregistry.Routes()
 	for _, m := range result.Models {
-		if m.ID == "" || len(m.ID) > 160 || len(m.Name) > 200 || m.ContextWindow < 0 || m.ContextWindow > 100_000_000 || m.CompactionReserve != nil && (*m.CompactionReserve < 0 || *m.CompactionReserve > 100_000_000) {
+		if m.Provider != "" && !piConversationProvider(m.Provider) || m.ID == "" || len(m.ID) > 160 || len(m.Name) > 200 || m.ContextWindow < 0 || m.ContextWindow > 100_000_000 || m.CompactionReserve != nil && (*m.CompactionReserve < 0 || *m.CompactionReserve > 100_000_000) {
 			return piModelsResponse{}, errors.New("invalid native Pi model")
 		}
 	}

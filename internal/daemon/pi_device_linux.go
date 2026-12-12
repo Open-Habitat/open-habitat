@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/core"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 //go:embed pi_device_helper.mjs
@@ -236,7 +237,7 @@ func (p *PiDevice) status(parent context.Context) (string, error) {
 }
 func (p *PiDevice) run(ctx context.Context, action string, emit func(PiDeviceEvent)) (PiDeviceEvent, error) {
 	// -e contains only static helper code. Pi module paths are operator-controlled.
-	cmd := exec.CommandContext(ctx, p.Node, "--input-type=module", "--eval", piDeviceHelper, p.Entry, p.Manifest, action)
+	cmd := exec.CommandContext(ctx, p.Node, "--input-type=module", "--eval", piDeviceHelper, p.Entry, p.Manifest, action, providerregistry.KeyRulesJSON())
 	// Do not let ambient Pi directory or Node preloads redirect native credentials.
 	var env []string
 	for _, item := range os.Environ() {

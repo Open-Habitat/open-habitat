@@ -5,6 +5,7 @@ import {
   backgroundExcluded,
   ModelPicker,
   type PiProvider,
+  type PresentedPiProvider,
   providerPrefix,
   refused,
 } from "../components/ModelPicker";
@@ -23,7 +24,10 @@ export type Choice = {
   model: string;
   thinking?: string;
 };
-const providerLabel = (provider: PiProvider) => txt.routes[provider];
+const providerLabel = (provider: PiProvider) =>
+  Object.hasOwn(txt.routes, provider)
+    ? txt.routes[provider as PresentedPiProvider]
+    : provider;
 /** A selection is Pi's global default, an explicit new-session intent, or
  * (scope background) the model the recap prefers, where current undefined is
  * the automatic choice and onAutomatic chooses it again. */

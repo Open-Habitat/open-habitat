@@ -16,15 +16,20 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { rootCertificates } from 'node:tls';
 import { fetch as proxiedFetch, ProxyAgent } from 'undici';
+import routes from './providerregistry/routes.json' with { type: 'json' };
 
 // What iron publishes while it runs: its tunnel address and its CA, which is
 // public. The directory is the service's runtime directory.
 const directory = process.env.OH_IRON_RUN_DIR || '/run/open-habitat-iron';
 
-// The providers' hosts, those of ironproxy.Services in the Go code; a test
-// there keeps the two lists equal.
-const hosts = new Set(['api.anthropic.com', 'api.openai.com', 'api.deepseek.com', 'generativelanguage.googleapis.com']);
-const proxyToken = /ohp_[A-Za-z0-9_-]{16,64}/;
+// Iron and the fetch wrapper use the same host and header allowlist.
+const hosts = new Map();
+for (const { host, header } of routes) {
+	if (!host) continue;
+	if (!hosts.has(host)) hosts.set(host, new Set());
+	hosts.get(host).add(header);
+}
+const proxyToken = /^(?:Bearer )?ohp_[A-Za-z0-9_-]{16,64}$/;
 const idleTimeoutMs = 300_000;
 // The proxy stops and starts with the gateway. A request that meets that gap
 // waits for it briefly; a proxy that stays down is the person's message.
@@ -78,11 +83,11 @@ function route(previous) {
 		} catch {
 			return previous(input, init);
 		}
-		if (url.protocol !== 'https:' || !hosts.has(url.hostname)) return previous(input, init);
+		const keyHeaders = hosts.get(url.hostname);
+		if (url.protocol !== 'https:' || !keyHeaders) return previous(input, init);
 		const fromRequest = typeof input === 'string' || input instanceof URL ? undefined : input;
-		let carries = false;
-		for (const [, value] of new Headers(init?.headers ?? fromRequest?.headers)) carries = carries || proxyToken.test(value);
-		if (!carries) return previous(input, init);
+		const headers = new Headers(init?.headers ?? fromRequest?.headers);
+		if (![...keyHeaders].some(name => proxyToken.test(headers.get(name) ?? ''))) return previous(input, init);
 		if (fromRequest) request = { method: fromRequest.method, headers: fromRequest.headers, body: fromRequest.body, duplex: 'half', signal: fromRequest.signal, ...init };
 		const dispatcher = await ironSoon(request?.signal);
 		if (!dispatcher) return failure(424, 'invalid_request_error', down);

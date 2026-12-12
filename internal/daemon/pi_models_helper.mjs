@@ -3,7 +3,8 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const [entry, manifest, action, selected = ''] = process.argv.slice(-4);
+const [entry, manifest, action, selected, rules] = process.argv.slice(-5);
+const providers = JSON.parse(rules);
 const storageCode = error => {
   for (let i = 0; error && i < 5; i++, error = error.cause) {
     if (error.code === 'EDQUOT' || error.code === 'ENOSPC') return error.code;
@@ -30,7 +31,7 @@ try {
     const credentials = await runtime.listCredentials();
     // An API key's presence is enough: Pi's availability check resolves the
     // stored value, which would run a `!command` key or expand `$NAME`.
-    for (const provider of ['openai', 'anthropic', 'deepseek', 'google']) {
+    for (const { provider } of providers) {
       if (credentials.some(c => c.providerId === provider && c.type === 'api_key'))
         models.push(...runtime.getModels(provider).filter(m => m.input?.includes('text')));
     }

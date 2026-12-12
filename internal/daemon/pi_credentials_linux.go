@@ -19,24 +19,15 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/ironproxy"
 	"github.com/open-habitat/open-habitat/internal/transport"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 //go:embed pi_credentials_helper.mjs
 var piCredentialsHelper string
 
-// Pi accepts any string as a key, but runs `!…` values as commands and expands
-// `$NAME` references when it resolves one; only a literal key may be written.
-// OpenAI, Anthropic (sk-ant-…) and DeepSeek keys all share this shape.
-var literalProviderKey = regexp.MustCompile(`^sk-[A-Za-z0-9_-]{20,200}$`)
-var literalGeminiKey = regexp.MustCompile(`^(AIza[A-Za-z0-9_-]{35}|AQ\.[A-Za-z0-9_-]{20,200})$`)
-
-// ValidPiCredentialKey checks the literal format of a personal API key, not
-// whether the provider will accept it. Keep in sync with the update schema.
+// ValidPiCredentialKey accepts literals, never Pi's command or environment references.
 func ValidPiCredentialKey(provider, key string) bool {
-	if provider == "google" {
-		return literalGeminiKey.MatchString(key)
-	}
-	return piKeyProvider(provider) && literalProviderKey.MatchString(key)
+	return providerregistry.ValidKey(provider, key)
 }
 
 var keySuffix = regexp.MustCompile(`^[A-Za-z0-9_-]{4}$`)
@@ -49,15 +40,17 @@ var proxyToken = regexp.MustCompile(`^ohp_[A-Za-z0-9_-]{16,64}$`)
 func ValidProxyToken(token string) bool { return proxyToken.MatchString(token) }
 
 // Pi's own provider ids whose API keys a person manages here.
-var piKeyProviders = []string{"openai", "anthropic", "deepseek", "google"}
+var piKeyProviders = providerregistry.KeyIDs()
 
 func piKeyProvider(provider string) bool {
-	return slices.Contains(piKeyProviders, provider)
+	_, _, ok := providerregistry.KeyBinding(provider)
+	return ok
 }
 
 // Providers a conversation or the default model may name.
 func piConversationProvider(provider string) bool {
-	return provider == "openai-codex" || provider == "google-ai-ultra" || provider == "claude-bridge" || piKeyProvider(provider)
+	_, ok := providerregistry.Get(provider)
+	return ok
 }
 
 type piKeyState struct {
@@ -66,11 +59,12 @@ type piKeyState struct {
 }
 
 type piCredentials struct {
-	SchemaVersion int        `json:"schema_version"`
-	OpenAI        piKeyState `json:"openai"`
-	Anthropic     piKeyState `json:"anthropic"`
-	DeepSeek      piKeyState `json:"deepseek"`
-	Google        piKeyState `json:"google"`
+	SchemaVersion int                   `json:"schema_version"`
+	Keys          map[string]piKeyState `json:"keys,omitempty"`
+	OpenAI        piKeyState            `json:"openai"`
+	Anthropic     piKeyState            `json:"anthropic"`
+	DeepSeek      piKeyState            `json:"deepseek"`
+	Google        piKeyState            `json:"google"`
 	Subscription  struct {
 		Present bool `json:"present"`
 	} `json:"subscription"`
@@ -86,6 +80,7 @@ func (p *PiDevice) credentials(parent context.Context, action, provider, key str
 type helperResult struct {
 	piCredentials
 	seed, site, swap, exported string
+	exportedKeys               map[string]string
 }
 
 // SaveProxyToken makes the person's key of provider their proxy token, with
@@ -102,6 +97,9 @@ func (p *PiDevice) SaveProxyToken(ctx context.Context, provider, token, suffix, 
 	}
 	b, _ := json.Marshal(in)
 	out, err := p.credentialsHelper(ctx, "save_token", provider, string(b))
+	if errors.Is(err, errModelProviderConflict) {
+		return "conflict", nil
+	}
 	if err != nil || out.swap != "saved" && out.swap != "changed" {
 		return "", errors.New("native Pi credentials unavailable")
 	}
@@ -117,6 +115,13 @@ func (p *PiDevice) ExportKey(ctx context.Context, provider string) (string, erro
 		return "", err
 	}
 	return out.exported, nil
+}
+
+// ExportKeys reads only literal keys for the gateway's migration in one native
+// helper run. It excludes OAuth, commands, environment references and tokens.
+func (p *PiDevice) ExportKeys(ctx context.Context) (map[string]string, error) {
+	out, err := p.credentialsHelper(ctx, "export_all", "", "")
+	return out.exportedKeys, err
 }
 
 // SeedSiteKey writes the site AI key (ADR 0030) into the person's Pi only
@@ -149,7 +154,7 @@ func (in SiteKeyInput) valid(seed bool) bool {
 	if !siteFingerprint.MatchString(in.Salt) || in.Earlier == nil || len(in.Earlier) > 32 || seed == (in.Key == "") || seed == (in.Current != "") {
 		return false
 	}
-	if seed && !literalProviderKey.MatchString(in.Key) && !proxyToken.MatchString(in.Key) || !seed && !siteFingerprint.MatchString(in.Current) {
+	if seed && !ValidPiCredentialKey("openai", in.Key) && !proxyToken.MatchString(in.Key) || !seed && !siteFingerprint.MatchString(in.Current) {
 		return false
 	}
 	for _, f := range in.Earlier {
@@ -196,16 +201,19 @@ func (p *PiDevice) GiveSiteKey(ctx context.Context, provider string, in SiteKeyI
 func (p *PiDevice) credentialsHelper(parent context.Context, action, provider, stdin string) (helperResult, error) {
 	var result piCredentials
 	fail := errors.New("native Pi credentials unavailable")
-	if !slices.Contains([]string{"read", "save", "save_token", "export", "remove", "seed", "site_check", "site_seed"}, action) {
+	if !slices.Contains([]string{"read", "save", "save_local", "save_token", "export", "export_all", "remove", "remove_local", "seed", "site_check", "site_seed"}, action) {
 		return helperResult{}, fail
 	}
-	if (action == "read") != (provider == "") || (action != "read" && !piKeyProvider(provider)) {
+	allProviders := action == "read" || action == "export_all"
+	if allProviders && provider != "" || !allProviders && !piKeyProvider(provider) {
 		return helperResult{}, fail
 	}
-	if provider == "google" && action != "save" && action != "save_token" && action != "export" && action != "remove" {
-		return helperResult{}, fail // personal keys only, never site grants
+	// The current site grant is still limited to the providers offered by
+	// onboarding; Part 4 changes that policy, not the personal key path.
+	if (action == "seed" || action == "site_seed" || action == "site_check") && !slices.Contains([]string{"openai", "anthropic", "deepseek"}, provider) {
+		return helperResult{}, fail
 	}
-	if (action == "save" || action == "seed" && !proxyToken.MatchString(stdin)) && !ValidPiCredentialKey(provider, stdin) {
+	if (action == "save" || action == "save_local" || action == "seed" && !proxyToken.MatchString(stdin)) && !ValidPiCredentialKey(provider, stdin) {
 		return helperResult{}, fail
 	}
 	if p.validateConfiguration() != nil || p.validateCredentials() != nil || p.validateSettings() != nil {
@@ -213,7 +221,7 @@ func (p *PiDevice) credentialsHelper(parent context.Context, action, provider, s
 	}
 	ctx, cancel := context.WithTimeout(parent, 12*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, p.Node, "--input-type=module", "--eval", piCredentialsHelper, p.Entry, p.Manifest, action, provider)
+	cmd := exec.CommandContext(ctx, p.Node, "--input-type=module", "--eval", piCredentialsHelper, p.Entry, p.Manifest, action, provider, providerregistry.KeyRulesJSON())
 	var env []string
 	for _, item := range os.Environ() {
 		if !strings.HasPrefix(item, "HOME=") && !strings.HasPrefix(item, "NODE_OPTIONS=") && !strings.HasPrefix(item, "PI_CODING_AGENT_DIR=") {
@@ -239,19 +247,45 @@ func (p *PiDevice) credentialsHelper(parent context.Context, action, provider, s
 		}
 		return helperResult{}, nil
 	}
+	if action == "export_all" {
+		var reply struct {
+			SchemaVersion int               `json:"schema_version"`
+			Keys          map[string]string `json:"keys"`
+		}
+		if err != nil || len(out) > 8192 || json.Unmarshal(out, &reply) != nil || reply.SchemaVersion != 1 || reply.Keys == nil {
+			return helperResult{}, fail
+		}
+		for id, key := range reply.Keys {
+			if !ValidPiCredentialKey(id, key) {
+				return helperResult{}, fail
+			}
+		}
+		return helperResult{exportedKeys: reply.Keys}, nil
+	}
+	if err != nil {
+		switch string(out) {
+		case `{"error":"key_kept_by_proxy"}` + "\n":
+			return helperResult{}, errModelKeyKept
+		case `{"error":"provider_conflict"}` + "\n":
+			return helperResult{}, errModelProviderConflict
+		}
+	}
 	var words struct {
 		Seed string `json:"seed"`
 		Site string `json:"site"`
 		Swap string `json:"swap"`
 	}
-	if err != nil || len(out) > 1024 || json.Unmarshal(out, &result) != nil || json.Unmarshal(out, &words) != nil || result.SchemaVersion != 1 {
+	if err != nil || len(out) > 4096 || json.Unmarshal(out, &result) != nil || json.Unmarshal(out, &words) != nil || result.SchemaVersion != 1 || len(result.Keys) != len(piKeyProviders) {
 		return helperResult{}, fail
 	}
-	for _, state := range []piKeyState{result.OpenAI, result.Anthropic, result.DeepSeek, result.Google} {
-		if state.Suffix != nil && !keySuffix.MatchString(*state.Suffix) {
+	for _, id := range piKeyProviders {
+		state, ok := result.Keys[id]
+		if !ok || state.Suffix != nil && (!state.Present || !keySuffix.MatchString(*state.Suffix)) {
 			return helperResult{}, fail
 		}
 	}
+	// Keep the original v1 fields until the Settings consumers use keys.
+	result.OpenAI, result.Anthropic, result.DeepSeek, result.Google = result.Keys["openai"], result.Keys["anthropic"], result.Keys["deepseek"], result.Keys["google"]
 	return helperResult{piCredentials: result, seed: words.Seed, site: words.Site, swap: words.Swap}, nil
 }
 
@@ -308,18 +342,28 @@ func piCredentialsHandlerAt(cfg transport.Config, trusted func(*http.Request) bo
 			snapshotError(w, 405, "method_not_allowed")
 			return
 		}
-		if action == "save" && listPath == AgentCredentialsPath && modelKeyBehindIron(provider) {
-			// The agent's own CLI would write the real key into the home,
-			// which iron exists to prevent (ADR 0044); Settings files it.
-			snapshotError(w, 409, KeyKeptByProxyCode)
-			return
-		}
 		if action != "save" && (r.ContentLength > 0 || len(r.TransferEncoding) != 0) {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
+		if (action == "save" || action == "remove") && listPath == AgentCredentialsPath && modelKeyBehindIron(provider) {
+			// The CLI cannot change iron's records. Settings changes both sides.
+			snapshotError(w, 409, KeyKeptByProxyCode)
+			return
+		}
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(14 * time.Second))
+		if listPath == AgentCredentialsPath && action != "read" {
+			action += "_local"
+		}
 		result, err := pi.credentials(r.Context(), action, provider, key)
+		switch {
+		case errors.Is(err, errModelKeyKept):
+			snapshotError(w, 409, KeyKeptByProxyCode)
+			return
+		case errors.Is(err, errModelProviderConflict):
+			snapshotError(w, 409, ProviderConflictCode)
+			return
+		}
 		if err != nil {
 			snapshotError(w, 503, "native_unavailable")
 			return
@@ -329,9 +373,14 @@ func piCredentialsHandlerAt(cfg transport.Config, trusted func(*http.Request) bo
 	})
 }
 
-// KeyKeptByProxyCode is the agent route's refusal to save a key that the
-// installation keeps behind its iron-proxy; the key is saved in Settings.
+// KeyKeptByProxyCode is the agent route's refusal to change an iron-held key.
 const KeyKeptByProxyCode = "key_kept_by_proxy"
+
+// ProviderConflictCode means a competing plan or credential is already present.
+const ProviderConflictCode = "provider_conflict"
+
+var errModelKeyKept = errors.New(KeyKeptByProxyCode)
+var errModelProviderConflict = errors.New(ProviderConflictCode)
 
 // ironRunDir is what iron publishes while it runs (ironproxy.RunDirectory);
 // tests point it elsewhere.
@@ -341,7 +390,8 @@ var ironRunDir = ironproxy.RunDirectory
 // is running (it publishes its address and CA to people's processes, as the
 // route extension reads them) and routes that provider. The state directory
 // is the service account's, so a stopped iron cannot be told from none; then
-// the key is written as it always was and the next Settings save moves it.
+// a new key goes into Pi directly and the next Settings save moves it. A
+// token already in Pi remains proxy-owned even when these files go away.
 func modelKeyBehindIron(provider string) bool {
 	if _, ok := ironproxy.ModelService(provider); !ok {
 		return false
@@ -447,13 +497,20 @@ func KeyHandler(cfg transport.Config, trusted func(*http.Request) bool, pi *PiDe
 		}
 		decoder := json.NewDecoder(io.LimitReader(r.Body, 1025))
 		decoder.DisallowUnknownFields()
-		if decoder.Decode(&body) != nil || decoder.Decode(new(any)) != io.EOF || body.SchemaVersion != 1 || !piKeyProvider(body.Provider) {
+		if decoder.Decode(&body) != nil || decoder.Decode(new(any)) != io.EOF || body.SchemaVersion != 1 || (body.Action == "export_all" && body.Provider != "" || body.Action != "export_all" && !piKeyProvider(body.Provider)) {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(14 * time.Second))
 		w.Header().Set("Cache-Control", "no-store")
 		switch {
+		case body.Action == "export_all" && body.Token == "" && body.Suffix == "" && body.Expect == "":
+			keys, err := pi.ExportKeys(r.Context())
+			if err != nil {
+				snapshotError(w, 503, "native_unavailable")
+				return
+			}
+			historyJSON(w, map[string]any{"schema_version": 1, "keys": keys})
 		case body.Action == "export" && body.Token == "" && body.Suffix == "" && body.Expect == "":
 			key, err := pi.ExportKey(r.Context(), body.Provider)
 			if err != nil {
