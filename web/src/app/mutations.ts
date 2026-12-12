@@ -42,6 +42,7 @@ export const mutationClasses = {
   "conversation.rewind": "pending",
   // Tiivistä nyt: the page says it compacts until Pi has answered.
   "conversation.compact": "pending",
+  "conversation.reload": "pending",
   "workspace.create": "pending",
   "workspace.git_init": "pending",
   // The page shows the chosen icon at once, until the snapshot carries it.

@@ -733,7 +733,7 @@ esac
 		mux.Handle(daemon.SchedulesPath, serveSchedules)
 		mux.Handle(daemon.SchedulesPath+"/", serveSchedules)
 		mux.Handle("/api/v1/events", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if scenario.Load() != "ready" && scenario.Load() != "pi-deltas" && scenario.Load() != "pi-typed" && scenario.Load() != "pi-visual-hold" && scenario.Load() != "pi-no-reply" && scenario.Load() != "pi-auth-failure" && scenario.Load() != "pi-model-unsupported" && scenario.Load() != "pi-recap" && scenario.Load() != "pi-recap-unsupported" && scenario.Load() != "pi-recap-failing" && scenario.Load() != "pi-rewind" && scenario.Load() != "pi-snapshots" && scenario.Load() != "pi-slow-start" && scenario.Load() != "pi-start-fail" && scenario.Load() != "pi-slow-intake" {
+			if scenario.Load() != "ready" && scenario.Load() != "pi-deltas" && scenario.Load() != "pi-typed" && scenario.Load() != "pi-visual-hold" && scenario.Load() != "pi-no-reply" && scenario.Load() != "pi-auth-failure" && scenario.Load() != "pi-model-unsupported" && scenario.Load() != "pi-recap" && scenario.Load() != "pi-recap-unsupported" && scenario.Load() != "pi-recap-failing" && scenario.Load() != "pi-rewind" && scenario.Load() != "pi-reload" && scenario.Load() != "pi-snapshots" && scenario.Load() != "pi-slow-start" && scenario.Load() != "pi-start-fail" && scenario.Load() != "pi-slow-intake" {
 				http.NotFound(w, r) // Fault scenarios exercise the HTTP fallback.
 				return
 			}
@@ -778,7 +778,7 @@ esac
 				return
 			case "delay":
 				time.Sleep(650 * time.Millisecond)
-			case "ready", "pi-deltas", "pi-typed", "pi-visual-hold", "pi-no-reply", "pi-auth-failure", "pi-model-unsupported", "pi-recap", "pi-recap-unsupported", "pi-recap-failing", "pi-rewind", "pi-snapshots", "pi-slow-start", "pi-start-fail", "pi-slow-intake":
+			case "ready", "pi-deltas", "pi-typed", "pi-visual-hold", "pi-no-reply", "pi-auth-failure", "pi-model-unsupported", "pi-recap", "pi-recap-unsupported", "pi-recap-failing", "pi-rewind", "pi-reload", "pi-snapshots", "pi-slow-start", "pi-start-fail", "pi-slow-intake":
 				current.Load().(*daemon.ConversationController).FixtureSnapshotWithForges(forges).ServeHTTP(w, r)
 				return
 
@@ -1707,7 +1707,7 @@ esac
 			case "/fixture/scenario":
 				name := r.URL.Query().Get("value")
 				switch name {
-				case "ready", "empty", "missing", "error", "partial", "malformed", "oversize", "delay", "native-error", "pi-blocked", "pi-onboarding", "pi-deltas", "pi-typed", "pi-visual-hold", "pi-no-reply", "pi-auth-failure", "pi-model-unsupported", "pi-recap", "pi-recap-unsupported", "pi-recap-failing", "pi-rewind", "pi-snapshots", "pi-slow-start", "pi-start-fail", "pi-slow-intake":
+				case "ready", "empty", "missing", "error", "partial", "malformed", "oversize", "delay", "native-error", "pi-blocked", "pi-onboarding", "pi-deltas", "pi-typed", "pi-visual-hold", "pi-no-reply", "pi-auth-failure", "pi-model-unsupported", "pi-recap", "pi-recap-unsupported", "pi-recap-failing", "pi-rewind", "pi-reload", "pi-snapshots", "pi-slow-start", "pi-start-fail", "pi-slow-intake":
 					// Read by the fake Pi child at turn start. Switching back to ready
 					// keeps subsequent lab cases on the old, faster fixture.
 					if err := os.Remove(filepath.Join(tmp, "fakepi-start-fail")); err != nil && !os.IsNotExist(err) {

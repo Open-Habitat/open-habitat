@@ -253,6 +253,7 @@ import { PiQuestion } from "./PiQuestion";
 import { usePermissionQuestion } from "./permissionQuestion";
 import { useBridgeExpected } from "./processWarmup";
 import { useRecapHold, useRecapPresentationHold } from "./recapHold";
+import { useReload } from "./reloadView";
 import { replyExcerpt, replyText } from "./replyExcerpt";
 import { useRest } from "./rest";
 import { RewindContext, useRewind } from "./rewindView";
@@ -2144,7 +2145,23 @@ function BrowserConversationContent({
         }
       : undefined;
   const commandAgent = current?.agent_id ?? id;
-  const sourcesKey = `${identity}|${commandAgent ?? ""}|${runWorkspace}`;
+  const commandScope = `${identity}|${commandAgent ?? ""}|${runWorkspace}`;
+  const [reloaded, setReloaded] = useState<{ scope: string; epoch: number }>();
+  const reload = useReload({
+    scope: commandScope,
+    id,
+    csrf,
+    busy: controlled && turnUnderway(current?.state, current?.run_active),
+    stopped: notStarted || !controlled,
+    onLogin,
+    onReload: () =>
+      setReloaded((last) => ({
+        scope: commandScope,
+        epoch: (last?.epoch ?? 0) + 1,
+      })),
+  });
+  const reloadEpoch = reloaded?.scope === commandScope ? reloaded.epoch : 0;
+  const sourcesKey = `${commandScope}|${reloadEpoch}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: sourcesKey captures the identity, conversation and workspace.
   const composerReads = useMemo(
     () => ({
@@ -2157,7 +2174,10 @@ function BrowserConversationContent({
         ),
       retainedCommands: commandAgent
         ? {
-            load: () => store.retainedCommands(commandAgent, runWorkspace),
+            load: () =>
+              reloadEpoch
+                ? undefined
+                : store.retainedCommands(commandAgent, runWorkspace),
             save: (
               list: Awaited<ReturnType<typeof readCommands>>,
               freshUntil: number,
@@ -2500,9 +2520,12 @@ function BrowserConversationContent({
     ...composerReads,
     browserActions:
       id && (!opened || controlled)
-        ? conversationBuiltins(compaction, () =>
-            navigate(`/workspaces/${workspace.workspace_id}`),
-          )
+        ? [
+            ...conversationBuiltins(compaction, () =>
+              navigate(`/workspaces/${workspace.workspace_id}`),
+            ),
+            reload.action,
+          ]
         : [],
   };
   // The conversation says when the agent compacts and why it did not.
@@ -2756,9 +2779,7 @@ function BrowserConversationContent({
         ? JSON.stringify([identity, id])
         : undefined,
     entries,
-    messageRows: new Set(
-      timeline.flatMap((item) => (item.awayEntry ? [item.awayEntry] : [])),
-    ),
+    timeline,
     feed,
     following: wasAtBottom,
     skip: !!searchJump,
@@ -4030,6 +4051,7 @@ function BrowserConversationContent({
                 </ReplyContext.Provider>
               </RewindContext.Provider>
             </TurnChangesRoot.Provider>
+            {reload.notice}
             {compactionState ? (
               <CompactionNotice notice={compactionState} />
             ) : null}
@@ -4409,6 +4431,7 @@ function BrowserConversationContent({
               <CreationNotice notice={creationView.notice} />
             )}
             {view === "opened" ? rewind.sheet : null}
+            {view === "opened" ? reload.dialog : null}
             {view === "opened" ? (
               <SearchJumpBand jump={searchJump} state={jumpState} />
             ) : null}

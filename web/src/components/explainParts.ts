@@ -589,7 +589,7 @@ export const parts: Record<CardId, Part> = {
   L02: { kind: "list", sel: '[data-testid^="composer-command-skill:"]' },
   L03: {
     kind: "list",
-    sel: '[data-testid^="composer-command-"]:not([data-testid^="composer-command-skill:"]):not([data-testid="composer-command-compact"]):not([data-testid="composer-command-new"])',
+    sel: '[data-testid^="composer-command-"]:not([data-testid^="composer-command-skill:"]):not([data-testid="composer-command-compact"]):not([data-testid="composer-command-new"]):not([data-testid="composer-command-reload"])',
   },
   L04: { kind: "list", sel: '[data-testid="composer-file-choice"]' },
   L05: { kind: "info", sel: '[data-testid="file-git-mark"]' },
@@ -625,6 +625,7 @@ export const parts: Record<CardId, Part> = {
     opens: true,
   },
   L16: { kind: "nav", sel: '[data-testid="model-add-route"]', opens: true },
+  L17: { kind: "once", sel: '[data-testid="composer-command-reload"]' },
   P01: {
     kind: "panel",
     sel: '[data-testid="git-dialog"] .ah-gs-top, [data-testid="workspace-git-dialog"] > h2',
@@ -1011,6 +1012,7 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "J08",
   "J09",
   "L13",
+  "L17",
   "M33",
   "M73",
   "M75",

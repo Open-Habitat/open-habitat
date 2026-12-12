@@ -506,6 +506,8 @@ func TestProcessInterruptedFromActiveBranch(t *testing.T) {
 		`{"type":"message","id":"g","parentId":"f","message":{"role":"toolResult","toolName":"process","details":{"action":"stop","result":{"ok":false,"reason":"timeout","info":{"id":"proc_ffff"}}}}}`,
 		start("h", "g", "proc_9999", 130, "sleep 9"),
 		`{"type":"message","id":"i","parentId":"h","message":{"role":"toolResult","toolName":"process","details":{"action":"stop","result":{"ok":true,"info":{"id":"proc_9999"}}}}}`,
+		start("j", "i", "proc_9999", 350, "sleep 9"),
+		`{"type":"custom","id":"k","parentId":"j","customType":"oh-reload-process-stop","data":{"schema_version":1,"processes":[{"id":"proc_9999","startTime":350},{"id":"proc_ffff","startTime":10}]}}`,
 	}
 	open := scanBranchProcesses([]byte(strings.Join(lines, "\n") + "\n"))
 	got := interruptedProcesses(open, 400, 150)

@@ -165,6 +165,11 @@ func runFakePi(args []string) {
 		}
 	}
 	busy := false
+	reloaded := false
+	reloadScenario := func() bool {
+		mode, _ := os.ReadFile(filepath.Join(filepath.Dir(home), "fakepi-scenario"))
+		return strings.TrimSpace(string(mode)) == "pi-reload"
+	}
 	var bashes fakeBashes
 	steering, followUp := []string{}, []string{}
 	var mu sync.Mutex
@@ -271,6 +276,12 @@ func runFakePi(args []string) {
 			if rewindScenario(home) {
 				commands = append(commands, map[string]any{"name": "oh-rewind", "source": "extension"})
 			}
+			if reloadScenario() {
+				commands = append(commands, map[string]any{"name": "oh-runtime-reload", "source": "extension"})
+				if reloaded {
+					commands = append(commands, map[string]any{"name": "skill:written-mid-conversation", "source": "skill"})
+				}
+			}
 			emit(map[string]any{"type": "response", "id": req.ID, "command": "get_commands", "success": true, "data": map[string]any{"commands": commands}})
 		case "bash":
 			// As Pi's RPC: output streams as bash_execution_update, the reply
@@ -338,6 +349,23 @@ func runFakePi(args []string) {
 			mu.Unlock()
 			emit(map[string]any{"type": "response", "id": req.ID, "command": "clear_queue", "success": true, "data": map[string]any{"steering": removedSteering, "followUp": removedFollowUp}})
 		case "prompt":
+			if nonce, ok := strings.CutPrefix(req.Message, "/oh-runtime-reload "); ok && reloadScenario() {
+				if len(nonce) == 36 && !strings.ContainsAny(nonce, "/\\") {
+					permit := os.Getenv("OH_PROCESS_SOCKET") + ".reload-" + nonce
+					var grant struct {
+						ConfirmJobs bool `json:"confirm_jobs"`
+					}
+					if raw, err := os.ReadFile(permit); err == nil && os.Remove(permit) == nil && json.Unmarshal(raw, &grant) == nil {
+						result := "reload_confirm_jobs"
+						if reloaded || grant.ConfirmJobs {
+							result, reloaded = "done", true
+						}
+						_ = os.WriteFile(permit+".result", []byte(result), 0600)
+					}
+				}
+				emit(map[string]any{"type": "response", "id": req.ID, "command": "prompt", "success": true, "data": map[string]any{"disposition": "handled"}})
+				continue
+			}
 			if strings.HasPrefix(req.Message, "/oh-rewind ") && rewindScenario(home) {
 				mu.Lock()
 				running := busy

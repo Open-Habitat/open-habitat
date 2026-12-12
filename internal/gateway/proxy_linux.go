@@ -162,6 +162,10 @@ func (a *Auth) proxy(w http.ResponseWriter, r *http.Request, s session, stream b
 		if r.Method == http.MethodPost && compactPath.MatchString(r.URL.Path) {
 			ceiling = 11 * time.Minute
 		}
+		// Reload may install new packages and run their startup hooks.
+		if r.Method == http.MethodPost && reloadPath.MatchString(r.URL.Path) {
+			ceiling = 150 * time.Second
+		}
 		ctx, cancel = context.WithTimeout(ctx, ceiling)
 		defer cancel()
 	}

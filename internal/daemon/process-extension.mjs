@@ -2,7 +2,7 @@
 import net from 'node:net';
 import { open, opendir } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
-import { appendFileSync, chmodSync, closeSync, fstatSync, ftruncateSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync } from 'node:fs';
+import { appendFileSync, chmodSync, closeSync, fstatSync, ftruncateSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -13,6 +13,7 @@ const maxFrame = 256 * 1024;
 const catchUpType = 'oh-resume-catch-up';
 // The companion marks a turn the daemon's own stop cuts (shutdown op).
 const restartStopType = 'oh-restart-stop';
+const reloadStopType = 'oh-reload-process-stop';
 const runPattern = /^[0-9a-hjkmnp-tv-z]{26}$/;
 const key = p => `${p.id}:${p.startTime}`;
 // The daemon's narrow Taskfleet wait grammar (processes_linux.go taskfleetWait),
@@ -231,6 +232,10 @@ export function branchFacts(branch) {
         const p = { id: d.process.id, name: String(d.process.name ?? ''), command: String(d.process.command ?? ''), startTime: d.process.startTime, wakes: d.notify?.onSuccess === 'turn' || d.notify?.onFailure === 'turn' };
         open.set(p.id, p); order.push(p);
       } else if (d?.action === 'stop' && d.result?.ok === true && d.result.info?.id) open.delete(d.result.info.id); // a failed stop leaves it live
+    } else if (entry?.type === 'custom' && entry.customType === reloadStopType && entry.data?.schema_version === 1 && Array.isArray(entry.data.processes)) {
+      for (const p of entry.data.processes) {
+        if (p && open.get(p.id)?.startTime === p.startTime) open.delete(p.id);
+      }
     } else if (custom?.customType === 'ad-process:notification') {
       if (['success', 'failure', 'crash', 'killed'].includes(custom.details?.kind)) open.delete(custom.details.processId);
     } else if (custom?.customType === catchUpType) {
@@ -1230,12 +1235,23 @@ function rollBackFailedWrite(file, before, error, intended) {
   finally { closeSync(fd); }
 }
 
+// Pi recreates extension modules on reload, but not the Node process. Keep
+// launch facts here, not in the environment that tools and nested Pi inherit.
+const launchFactsKey = Symbol.for('open-habitat:companion-launch-facts');
+
 export default function (pi) {
+  const launchFacts = globalThis[launchFactsKey] ??= Object.freeze({
+    at: Date.now(), membersRecord: process.env.OPEN_HABITAT_MEMBERS_RECORD || null,
+  });
+  delete process.env.OPEN_HABITAT_MEMBERS_RECORD;
   // Registered at load, so a hook in an extension loaded before or after this
   // one finds it when its first tool call comes.
   globalThis[permissionApiKey] = Object.freeze({ ask: askPermission, block: permissionBlock });
   let server, context, extensionVersion = null, shuttingDown = false, writeStop;
-  const launchedAt = Date.now();
+  const { at: launchedAt, membersRecord } = launchFacts;
+  const reloadState = globalThis[Symbol.for('open-habitat:companion-reload')] ??= { ready: null, catchUp: null };
+  const microsoftGuard = Symbol.for('open-habitat:microsoft-guard');
+  const instance = {};
   const foregroundTools = new Set();
   // The rest belongs to this launch only. Left in the environment it would
   // pass to every tool, tmux window and nested Pi this one starts, each of
@@ -1264,10 +1280,6 @@ export default function (pi) {
   let heldNotice = null;
   const noticeKeyOf = n => `${n.schedule_id}:${n.revision}`;
   const grants = new Map(); // subject -> newest { role, generation } the daemon told this Pi
-  // The membership record the daemon keeps (membership_linux.go), read at
-  // each call of a full-rights run. Not left for tools and nested Pis.
-  const membersRecord = process.env.OPEN_HABITAT_MEMBERS_RECORD || null;
-  delete process.env.OPEN_HABITAT_MEMBERS_RECORD;
   // The current run's mode and who started it. A new Pi starts from the
   // branch (session_start); until then nothing runs.
   let turn = { mode: 'tools', by: 'owner', subject: null, generation: 0, request: null };
@@ -1415,6 +1427,59 @@ export default function (pi) {
         else resolve(allOwners ? replies : replies[0]);
       });
     } });
+  });
+  pi.registerCommand?.('oh-runtime-reload', {
+    description: 'Internal Habitat runtime reload',
+    async handler(args, ctx) {
+      const socket = process.env.OH_PROCESS_SOCKET;
+      if (!socket || !/^[0-9a-f-]{36}$/.test(args)) return;
+      const permit = `${socket}.reload-${args}`;
+      let grant;
+      try {
+        const raw = readFileSync(permit, 'utf8');
+        unlinkSync(permit);
+        grant = JSON.parse(raw);
+      } catch { return; }
+      const report = outcome => writeFileSync(`${permit}.result`, outcome, { mode: 0o600, flag: 'wx' });
+      const idle = () => ctx.isIdle() && !ctx.hasPendingMessages() && !foregroundTools.size;
+      const matchesGrant = () => {
+        if (!ctx.isProjectTrusted() || process.env.OPEN_HABITAT_CONVERSATION_ID !== `pi:${ctx.sessionManager.getSessionId()}`) return false;
+        try { return realpathSync(ctx.cwd) === grant.cwd && process.cwd() === grant.cwd; } catch { return false; }
+      };
+      if (!matchesGrant()) return report('reload_trust_required');
+      if (!idle()) return report('turn_running');
+      // Query every native owner, including a user-installed copy. Treat an
+      // absent inventory as unknown when a bundled owner was supplied.
+      let owners;
+      try { owners = await ask('request:list', {}, true); }
+      catch {
+        if (process.env.OH_PROCESS_PACKAGE || pi.getAllTools().some(tool => tool.name === 'process')) return report('reload_unavailable');
+      }
+      if (!idle()) return report('turn_running');
+      if (!matchesGrant()) return report('reload_trust_required');
+      if (owners?.some(records => !Array.isArray(records))) return report('reload_unavailable');
+      const jobs = owners?.flat().filter(live) ?? [];
+      if (jobs.length && grant.confirm_jobs !== true) return report('reload_confirm_jobs');
+      if (jobs.length) {
+        const processes = jobs.map(({ id, startTime }) => ({ id, startTime }));
+        // pi-processes' reload shutdown does not write normal end records.
+        // These already-confirmed stops must not be mistaken for cut-off waits.
+        try { pi.appendEntry(reloadStopType, { schema_version: 1, processes }); }
+        catch { return report('reload_unavailable'); }
+      }
+      const previousGuard = globalThis[microsoftGuard];
+      try {
+        await ctx.reload();
+        if (!reloadState.ready || reloadState.ready === instance ||
+            previousGuard && (!globalThis[microsoftGuard] || globalThis[microsoftGuard] === previousGuard)) throw new Error('approval_runtime_not_rebuilt');
+      } catch {
+        // A failed reload may have already invalidated the approval runner.
+        // Do not hand that process back to the controller for another turn.
+        try { report('control_uncertain'); } finally { process.kill(process.pid, 'SIGTERM'); }
+        return;
+      }
+      report('done');
+    },
   });
   function send(socket, value) {
     const line = JSON.stringify(value) + '\n';
@@ -1827,7 +1892,12 @@ export default function (pi) {
     });
     context = ctx;
     rebuildTurn(ctx);
-    catchUp = prepareCatchUp(ctx);
+    if (_event.reason === 'reload') {
+      catchUp = reloadState.catchUp;
+      reloadState.catchUp = null;
+    } else {
+      catchUp = prepareCatchUp(ctx);
+    }
     try { extensionVersion = JSON.parse(readFileSync(process.env.OH_PROCESS_PACKAGE, 'utf8')).version; } catch { extensionVersion = null; }
     const path = process.env.OH_PROCESS_SOCKET;
     if (!path || server) return;
@@ -1857,7 +1927,11 @@ export default function (pi) {
       });
     });
     server.on('error', () => { for (const socket of sockets) socket.destroy(); });
-    await new Promise(resolve => server.listen(path, () => { chmodSync(path, 0o600); resolve(); }));
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(path, () => { chmodSync(path, 0o600); resolve(); });
+    });
+    reloadState.ready = instance;
   });
   // ADR 0017 as amended: a non-triggering context message on the first run,
   // which only the person's send starts after a restart (ADR 0020).
@@ -1958,7 +2032,9 @@ export default function (pi) {
     const uncovered = await uncoveredRuns({ sessionId, cwd: ctx.cwd, waits });
     return waitReminder(uncovered, remindedRuns(branch));
   }
-  pi.on('session_shutdown', () => {
+  pi.on('session_shutdown', event => {
+    if (event?.reason === 'reload') reloadState.catchUp = catchUp;
+    if (reloadState.ready === instance) reloadState.ready = null;
     for (const socket of sockets) socket.destroy();
     server?.close(); server = undefined;
   });

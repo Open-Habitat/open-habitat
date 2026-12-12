@@ -1639,6 +1639,11 @@ const fi = {
       name: "Lisää tilaus tai avain",
       lead: "Avaa Tekoäly-asetukset, joissa kytket uuden tilauksen tai API-avaimen.",
     },
+    L17: {
+      name: "/reload",
+      lead: "Lue uudet taidot, laajennukset ja ohjeet samaan keskusteluun.",
+      know: "Toimii, kun agentti odottaa viestiäsi. Jos taustatöitä on käynnissä, saat päättää, pysäytetäänkö ne.",
+    },
     P01: {
       name: "Git-tila",
       lead: "Työtilan haara verrattuna etärepoon ja pohjahaaraan, sekä muuttuneet tiedostot.",
@@ -4165,6 +4170,11 @@ export const explainModeText = catalog(
       L16: {
         name: "Add a subscription or key",
         lead: "Opens the AI settings, where you connect another subscription or API key.",
+      },
+      L17: {
+        name: "/reload",
+        lead: "Pick up new skills, extensions and instructions in the same conversation.",
+        know: "Works while the agent waits for your message. If jobs are running in the background, you decide whether to stop them.",
       },
       P01: {
         name: "Git state",

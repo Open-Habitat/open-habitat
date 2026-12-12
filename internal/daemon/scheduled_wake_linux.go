@@ -1272,7 +1272,7 @@ func (c *ConversationController) deliverWake(ctx context.Context, w scheduledWak
 	// While the wake's turn begins, a message the person sends is held for
 	// after it (sendKind), so the two never race into Pi.
 	c.mu.Lock()
-	if c.closed || c.sessions[id] != s || s.dead || !liveChild(s) || s.state == "starting" || s.state == "stopping" || s.waking || len(s.held) > 0 || s.compacting || s.rewinding {
+	if c.closed || c.sessions[id] != s || s.dead || !liveChild(s) || s.state == "starting" || s.state == "stopping" || s.waking || len(s.held) > 0 || s.compacting || s.reloading || s.rewinding {
 		c.mu.Unlock()
 		return "not_ready", true
 	}

@@ -208,6 +208,7 @@ type conversation struct {
 	recapping                                               bool
 	rewinding                                               bool // a Palaa tähän is in flight (rewind_linux.go)
 	compacting                                              bool // Pi compacts at the person's request (compaction_linux.go)
+	reloading                                               bool // the child is changing its extension runtime
 	recapTimer                                              *time.Timer
 	recapDue                                                time.Time // when recapTimer fires; kept by the idle stop only for a timer it cancelled
 	recapActivity                                           uint64    // activity fence, protected by c.mu
@@ -612,6 +613,8 @@ func (c *ConversationController) ServeHTTP(w http.ResponseWriter, r *http.Reques
 		c.rewind(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "compact":
 		c.compact(w, r, parts[0])
+	case r.Method == http.MethodPost && parts[1] == "reload":
+		c.reload(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "recap":
 		c.requestRecap(w, r, parts[0])
 	case r.Method == http.MethodPost && parts[1] == "presence":
@@ -1283,7 +1286,7 @@ func (c *ConversationController) admitMessage(w http.ResponseWriter, r *http.Req
 	if agent != nil && archiveState == "archived" {
 		agent.refusal = "conversation_archived"
 	}
-	if kind == "send" && (notRunning(s) || s.waking || s.compacting) {
+	if kind == "send" && (notRunning(s) || s.waking || s.compacting || s.reloading) {
 		if archiveState != "active" {
 			c.mu.Unlock()
 			snapshotError(w, 409, "control_uncertain")

@@ -38,6 +38,9 @@ const personStopType = "oh-person-stop"
 // person's stop.
 const restartStopType = "oh-restart-stop"
 
+// Reload stops these jobs by the person's choice without ending Pi.
+const reloadStopType = "oh-reload-process-stop"
+
 type interruptedProcess struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
@@ -111,6 +114,7 @@ func scanBranchStream(r io.Reader) branchScan {
 		id, parent   string
 		start        *branchProcess
 		ended        string
+		reloadStops  []nativeProcess
 		reported     []string
 		runs         []string
 		replaceStart string
@@ -139,6 +143,7 @@ func scanBranchStream(r io.Reader) branchScan {
 			Timestamp  string          `json:"timestamp"`
 			ParentID   *string         `json:"parentId"`
 			CustomType string          `json:"customType"`
+			Data       json.RawMessage `json:"data"`
 			Details    json.RawMessage `json:"details"`
 			Message    *struct {
 				Role         string          `json:"role"`
@@ -236,6 +241,14 @@ func scanBranchStream(r io.Reader) branchScan {
 			f.personStop = true
 		case e.Type == "custom" && e.CustomType == restartStopType:
 			f.restartStop = true
+		case e.Type == "custom" && e.CustomType == reloadStopType:
+			var d struct {
+				Schema    int             `json:"schema_version"`
+				Processes []nativeProcess `json:"processes"`
+			}
+			if json.Unmarshal(e.Data, &d) == nil && d.Schema == 1 {
+				f.reloadStops = d.Processes
+			}
 		case e.Type == "custom_message" && customType == catchUpMessageType:
 			f.catchUp = true
 			var d struct {
@@ -354,6 +367,11 @@ func scanBranchStream(r io.Reader) branchScan {
 			delete(open, f.replaceStart)
 		case f.ended != "":
 			delete(open, f.ended)
+		}
+		for _, stopped := range f.reloadStops {
+			if p := open[stopped.ID]; p != nil && p.Start == stopped.Start {
+				delete(open, stopped.ID)
+			}
 		}
 		for _, key := range f.reported {
 			reported[key] = true

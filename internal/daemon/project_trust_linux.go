@@ -10,6 +10,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"golang.org/x/sys/unix"
 )
 
 // Pi's project trust guards a folder's own skills, prompts, settings, MCP
@@ -87,7 +89,9 @@ func belowDir(p, root string) bool {
 // Pi rewrites it in place under its own lock, so a read can see a partial
 // file. Either way the flag stays out and Pi decides from its own read.
 func leaveToPi(home, dir string) bool {
-	f, err := os.Open(filepath.Join(home, ".pi", "agent", "trust.json"))
+	// Never let an unexpected special file wait for a writer on an HTTP
+	// control path (or on a new launch).
+	f, err := os.OpenFile(filepath.Join(home, ".pi", "agent", "trust.json"), os.O_RDONLY|unix.O_NONBLOCK, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false
 	}
@@ -95,6 +99,9 @@ func leaveToPi(home, dir string) bool {
 		return true
 	}
 	defer f.Close()
+	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
+		return true
+	}
 	b, err := io.ReadAll(io.LimitReader(f, maxTrustStore+1))
 	if err != nil || len(b) > maxTrustStore {
 		return true

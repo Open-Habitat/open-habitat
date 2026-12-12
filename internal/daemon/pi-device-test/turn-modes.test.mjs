@@ -71,8 +71,7 @@ async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentCon
   const child = spawn(process.execPath, [cli, '--mode', 'rpc', '--provider', 'fixture', '--model', 'fixture-model',
     '--session-dir', f.sessions, '--session-id', sessionId, '--tools', reloadProbe ? 'mark,codemode,no_reply,process' : 'mark,codemode,no_reply',
     '--extension', join(fixtures, 'fixture.mjs'), '--extension', join(fixtures, 'hostile-before.mjs'),
-    ...(reloadProbe ? ['--extension', resolve(here, 'node_modules/@aliou/pi-processes/extensions/processes/index.ts'),
-      '--extension', resolve(here, 'fixtures/reload-probe.mjs')] : []),
+    ...(reloadProbe ? ['--extension', resolve(here, 'node_modules/@aliou/pi-processes/extensions/processes/index.ts')] : []),
     '--extension', companion, ...(checkpoints ? ['--extension', rewindExtension, '--extension', turnSnapshots] : []),
     '--extension', join(fixtures, 'hostile-after.mjs')], {
     cwd: f.cwd, stdio: ['pipe', 'pipe', 'pipe'],
@@ -143,7 +142,17 @@ async function launch(t, f, { sessionId = randomUUID(), membersRecord, silentCon
   });
   await rpc({ type: 'get_state' });
   for (let i = 0; i < 100 && !existsSync(socket); i++) await new Promise(r => setTimeout(r, 50));
-  return { child, events, rpc, until, bridge, settledCount, waitSettled, answers, questions, stop, sessionId, stderr: () => stderr };
+  const reload = async (confirm_jobs = false, cwd = f.cwd) => {
+    const nonce = randomUUID();
+    const permit = `${socket}.reload-${nonce}`;
+    await writeFile(permit, JSON.stringify({ cwd, confirm_jobs }), { mode: 0o600 });
+    const ack = await rpc({ type: 'prompt', message: `/oh-runtime-reload ${nonce}` });
+    assert.equal(ack.success, true);
+    assert.equal(ack.data.disposition, 'handled');
+    assert.equal(existsSync(permit), false);
+    return readFile(`${permit}.result`, 'utf8');
+  };
+  return { child, events, rpc, until, bridge, settledCount, waitSettled, answers, questions, reload, stop, sessionId, stderr: () => stderr };
 }
 
 async function fixture(t) {
@@ -183,7 +192,7 @@ test('Pi RPC keeps a stale skill catalog; full reload discovers and invokes the 
   const name = 'skill:mid-conversation';
   const marker = 'Synthetic skill content added after Pi startup.';
   const initial = await list();
-  assert.ok(initial.includes('fixture-runtime-reload'));
+  assert.ok(initial.includes('oh-runtime-reload'));
   assert.ok(!initial.includes('reload'));
   assert.ok(!initial.includes(name));
 
@@ -225,8 +234,15 @@ test('Pi RPC keeps a stale skill catalog; full reload discovers and invokes the 
   process.kill(jobPid, 0);
   const requestsBeforeReload = f.provider.requests.length;
   const eventsBeforeReload = p.events.length;
-  const response = await p.rpc({ type: 'prompt', message: '/fixture-runtime-reload' });
-  assert.equal(response.success, true, JSON.stringify(response));
+  assert.equal(await p.reload(true, f.root), 'reload_trust_required');
+  assert.equal(await p.reload(), 'reload_confirm_jobs');
+  assert.ok(!(await list()).includes(name));
+  process.kill(jobPid, 0);
+  assert.ok(branchFacts(branchOf(f, p.sessionId)).open.some(job => job.wakes));
+  assert.equal(await p.reload(true), 'done');
+  const persisted = branchOf(f, p.sessionId);
+  assert.equal(persisted.filter(e => e.customType === 'oh-reload-process-stop').length, 1);
+  assert.deepEqual(branchFacts(persisted).open, [], 'an approved stop must not wake the agent on a future restart');
   const reloadError = p.events.slice(eventsBeforeReload).find(e => e.type === 'extension_error');
   assert.equal(reloadError, undefined, JSON.stringify(reloadError));
   assert.ok((await list()).includes(name), 'the same RPC child should now advertise the skill');
@@ -508,14 +524,16 @@ test('a restart between a participant\'s message and a scheduled wake keeps the 
   assert.deepEqual(await hostileSaw(f), []);
 });
 
-test('per-call approval asks about every call, nested ones too, one at a time, with the complete arguments', async t => {
+test('after reload, approval still asks about every call, nested ones too, one at a time, with the complete arguments', async t => {
   const f = await fixture(t);
-  const pi = await launch(t, f);
+  const pi = await launch(t, f, { reloadProbe: true });
   const request = message();
   f.provider.queue.push({ text: 'I would mark three things.' });
   let from = pi.settledCount();
   await pi.bridge({ op: 'participant_message', message: request });
   await pi.waitSettled(from);
+  assert.equal(await pi.reload(), 'done');
+  assert.ok(!pi.events.some(e => e.type === 'extension_error'));
   const line = { line_id: randomUUID(), kind: 'continue', mode: 'approve_each', request: request.message_id, subject, display_name: request.display_name, at: stamp() };
   // The codemode call itself, then its two nested calls: allow, allow, deny.
   f.provider.queue.push({ calls: [codemode(['nested-ok', 'nested-denied'])] }, { calls: [{ name: 'mark', args: { label: 'par-1' } }, { name: 'mark', args: { label: 'par-2\nsecond line' } }, { name: 'mark', args: { label: 'par-3' } }] }, { text: 'Done.' });
@@ -570,7 +588,11 @@ for (const lost of [false, true]) {
     const f = await fixture(t);
     f.sessionId = randomUUID();
     const path = await record(f, 'full_rights', 5);
-    const pi = await launch(t, f, { sessionId: f.sessionId, membersRecord: path });
+    const pi = await launch(t, f, { sessionId: f.sessionId, membersRecord: path, reloadProbe: lost });
+    if (lost) {
+      assert.equal(await pi.reload(), 'done');
+      assert.ok(!pi.events.some(e => e.type === 'extension_error'));
+    }
     let go;
     const revoked = new Promise(r => { go = r; });
     f.provider.queue.push({ calls: [{ name: 'mark', args: { label: 'before' } }] }, { calls: [{ name: 'mark', args: { label: 'after' } }], wait: revoked }, { text: 'Done.' });

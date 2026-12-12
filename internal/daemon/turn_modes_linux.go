@@ -292,7 +292,7 @@ func (c *ConversationController) deliverGuest(s *conversation) {
 	c.guestMu.Lock()
 	defer c.guestMu.Unlock()
 	c.mu.Lock()
-	if c.closed || c.sessions[s.id] != s || s.dead || !liveChild(s) || notRunning(s) || s.state == "stopping" || s.waking || s.compacting || s.rewinding || s.aborting || s.runActive || s.questionID != "" || (s.state != "idle" && s.state != "rejected") || !participantFirst(s) {
+	if c.closed || c.sessions[s.id] != s || s.dead || !liveChild(s) || notRunning(s) || s.state == "stopping" || s.waking || s.compacting || s.reloading || s.rewinding || s.aborting || s.runActive || s.questionID != "" || (s.state != "idle" && s.state != "rejected") || !participantFirst(s) {
 		c.mu.Unlock()
 		return
 	}

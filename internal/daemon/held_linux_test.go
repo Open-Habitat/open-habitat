@@ -617,6 +617,32 @@ func TestHeldMessagesGoBeforeADirectSend(t *testing.T) {
 	}
 }
 
+func TestHeldSendDuringReloadKeepsTheLiveChild(t *testing.T) {
+	h := newHeldHarness(t)
+	c, stop := h.daemon()
+	defer stop()
+	id := h.create(c)
+	h.eventually("ready", func() bool { _, v := h.status(c, id); return v.State == "idle" })
+	c.mu.Lock()
+	s := c.sessions[id]
+	p := s.rpc
+	s.reloading = true
+	c.mu.Unlock()
+	if w := h.send(c, id, "wait for reload", heldA); w.Code != 200 || !strings.Contains(w.Body.String(), `"held"`) {
+		t.Fatalf("send during reload: %d %s", w.Code, w.Body.String())
+	}
+	c.deliverHeld(s)
+	c.mu.Lock()
+	state, sameChild, held := s.state, s.rpc == p, len(s.held)
+	s.reloading = false
+	c.mu.Unlock()
+	if state != "idle" || !sameChild || held != 1 {
+		t.Fatalf("reload disturbed the child: state=%q same=%v held=%d", state, sameChild, held)
+	}
+	c.deliverHeld(s)
+	h.eventually("accepted on the same child", func() bool { return h.receipt(c, id, heldA) == "accepted" })
+}
+
 // Pipe EOF can precede Wait, especially under CPU pressure. Neither the event
 // drain nor readiness failure may advertise a retry while the old child still
 // holds its writer lock.

@@ -55,6 +55,7 @@ func launchContext(home, launchWorkspace string) string {
 // browser-owned controller uses it; it does not fence a terminal TUI.
 // A caller must not expose it as an agent capability until that fence exists.
 type piRPC struct {
+	reloadManaged                                bool // this child launched in the managed trust domain
 	processParentID, processWorkspace            string
 	processSocket, processDir, processGeneration string
 	cmd                                          *exec.Cmd
@@ -339,7 +340,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 		return nil, err
 	}
 	cmd.Stdout, cmd.Stdin = outW, inR
-	p := &piRPC{stderrDiagnostics: stderrDiagnostics, launched: time.Now().UnixMilli(), processWorkspace: cwd, processSocket: processSocket, processDir: processDir, processGeneration: generation, cmd: cmd, in: inW, out: outR, frames: make(chan json.RawMessage, 8), events: make(chan json.RawMessage, 128), eventsDrained: make(chan struct{}), done: make(chan struct{}), exited: make(chan struct{})}
+	p := &piRPC{reloadManaged: managed != "", stderrDiagnostics: stderrDiagnostics, launched: time.Now().UnixMilli(), processWorkspace: cwd, processSocket: processSocket, processDir: processDir, processGeneration: generation, cmd: cmd, in: inW, out: outR, frames: make(chan json.RawMessage, 8), events: make(chan json.RawMessage, 128), eventsDrained: make(chan struct{}), done: make(chan struct{}), exited: make(chan struct{})}
 	if owner != nil {
 		p.processParentID = owner.id
 	}

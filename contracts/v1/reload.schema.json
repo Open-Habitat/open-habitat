@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-habitat.invalid/contracts/v1/reload.schema.json",
+  "title": "Reload a running Pi conversation",
+  "oneOf": [{ "$ref": "#/$defs/request" }, { "$ref": "#/$defs/result" }],
+  "$defs": {
+    "request": {
+      "description": "POST /api/v1/conversations/{id}/reload. No turn is started or interrupted. Only a currently trusted managed workspace can reload. An unconfirmed request with running native jobs returns 409 reload_confirm_jobs without reloading. A retry with confirm_jobs is an explicit choice to stop those jobs.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "confirm_jobs": { "type": "boolean" } }
+    },
+    "result": {
+      "description": "The companion is ready again in the same Pi process. Refusals: 404 resource_not_found, 409 turn_running, reload_trust_required or reload_unavailable (nothing reloaded); 503 control_uncertain. An uncertain request is never repeated automatically.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "state"],
+      "properties": {
+        "schema_version": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+        "state": { "const": "done" }
+      }
+    }
+  }
+}

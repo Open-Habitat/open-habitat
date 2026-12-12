@@ -135,7 +135,7 @@ func heldWork(s *conversation) []string {
 	if s.questionID != "" {
 		work = append(work, "question")
 	}
-	if s.runActive || s.aborting || s.rewinding || s.compacting || len(s.held) > 0 || len(s.guestHeld) > 0 || len(s.queueSteering)+len(s.queueFollowUp) > 0 {
+	if s.runActive || s.aborting || s.reloading || s.rewinding || s.compacting || len(s.held) > 0 || len(s.guestHeld) > 0 || len(s.queueSteering)+len(s.queueFollowUp) > 0 {
 		work = append(work, "turn")
 	} else if s.state == "pending" || s.state == "accepted" || s.state == "starting" {
 		work = append(work, "turn")

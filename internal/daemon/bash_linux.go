@@ -103,7 +103,7 @@ func (c *ConversationController) startCommand(w http.ResponseWriter, r *http.Req
 	}
 	// A reaped child's stream always ends in a read error, so a lost frame
 	// only blocks a command for a Pi that still runs.
-	if archiveState != "active" || c.closed || c.runtime == nil || s.state == "stopping" || s.state == "uncertain" || (!notRunning(s) && s.rpc.overflow.Load()) || s.commands[body.CommandID] || len(s.commands) >= maxConversationCommands {
+	if archiveState != "active" || c.closed || c.runtime == nil || s.reloading || s.state == "stopping" || s.state == "uncertain" || (!notRunning(s) && s.rpc.overflow.Load()) || s.commands[body.CommandID] || len(s.commands) >= maxConversationCommands {
 		c.mu.Unlock()
 		snapshotError(w, 409, "control_uncertain")
 		return

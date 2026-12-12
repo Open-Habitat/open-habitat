@@ -905,7 +905,13 @@ Identity and authority:
 - Pi tool restrictions and approval prompts are guardrails inside the
   person's UID, not a sandbox. Observing a terminal Pi gives the daemon no
   ownership of it, and the daemon never reads another user's process
-  details.
+  details. In-place reload is owner-only and may use only the managed
+  workspace trust rule, checked anew by the daemon. Pi's reload keeps the
+  launch trust bit and does not re-run the native trust hooks. Do not treat
+  that bit or a saved approval outside the managed rule as reload authority.
+  The rebuilt companion must retain the launch-only membership record inside
+  Pi, not in the environment inherited by tools, and restore the approval
+  hooks before another turn can start.
 
 Native truth:
 

@@ -39,8 +39,8 @@ var terminalOnlyCommands = map[string]bool{"llama": true}
 func commandListView(source string, commands []piCommand) map[string]any {
 	list := make([]map[string]any, 0, len(commands))
 	for _, command := range commands {
-		if command.Name == "oh-conversation-recap" && command.Source == "extension" {
-			continue // the daemon's own recap command is not the person's
+		if command.Source == "extension" && (command.Name == "oh-conversation-recap" || command.Name == piReloadCommand) {
+			continue // internal daemon commands are not composer entries
 		}
 		if len(list) >= maxPiCommands {
 			break

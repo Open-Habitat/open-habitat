@@ -319,4 +319,7 @@ export default function (pi) {
     }
     return habitat.block(ctx, { ...described, account, call });
   });
+  // The companion checks that a successful reload actually reinstalled
+  // this hook. The relay's parent Pi identity does not change on reload.
+  globalThis[Symbol.for('open-habitat:microsoft-guard')] = {};
 }

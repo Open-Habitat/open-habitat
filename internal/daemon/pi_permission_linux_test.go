@@ -324,8 +324,12 @@ func TestPermissionThroughPinnedPi(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ws.Close()
-	// The hook loads before the companion: the API is looked up at call time.
-	p, err := launchPiRPCCommand(nativeNodePath(t), []string{cli, "--provider", "fixture", "--model", "fake", "--thinking", "off", "--extension", hook, "--extension", companion}, home, cwd, []string{"PATH=/usr/bin:/bin"}, owner, ws, "ws_example123")
+	permission, err := installMicrosoftPermission(filepath.Dir(companion))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The hooks load before the companion: the API is looked up at call time.
+	p, err := launchPiRPCCommand(nativeNodePath(t), []string{cli, "--provider", "fixture", "--model", "fake", "--thinking", "off", "--extension", hook, "--extension", permission, "--extension", companion}, home, cwd, []string{"PATH=/usr/bin:/bin"}, owner, ws, "ws_example123")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,6 +378,26 @@ func TestPermissionThroughPinnedPi(t *testing.T) {
 		}
 	}
 	for i, allow := range []bool{true, false} {
+		if i == 1 {
+			reload := func(want int, code string) {
+				t.Helper()
+				req := httptest.NewRequest("POST", AgentConversationsPath+"/"+id+"/reload", strings.NewReader(`{}`))
+				req.Header.Set("Content-Type", "application/json")
+				w := httptest.NewRecorder()
+				c.reload(w, req, id)
+				if w.Code != want || !strings.Contains(w.Body.String(), code) {
+					t.Fatalf("reload %d %s", w.Code, w.Body.String())
+				}
+			}
+			// The child was launched while this workspace was implicitly
+			// trusted by Habitat. A later saved decision beats that grant.
+			writeTrustStore(t, home, fmt.Sprintf(`{%q:false}`, cwd))
+			reload(409, "reload_trust_required")
+			writeTrustStore(t, home, `{`)
+			reload(409, "reload_trust_required")
+			writeTrustStore(t, home, fmt.Sprintf(`{%q:true}`, cwd))
+			reload(200, `"state":"done"`)
+		}
 		c.mu.Lock()
 		s.settled = false
 		c.mu.Unlock()
