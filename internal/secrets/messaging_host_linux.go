@@ -503,9 +503,9 @@ type liveDevice struct {
 	stageSession string
 	stage        *MessagingStage
 	// marked is set while this new link's uncommitted mark exists.
-	marked bool
-	closed bool
-	backoff      time.Duration
+	marked  bool
+	closed  bool
+	backoff time.Duration
 }
 
 func (d *liveDevice) pending() bool {

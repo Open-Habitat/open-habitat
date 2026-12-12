@@ -20,7 +20,6 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
 )
 
 // asUser re-runs this test binary in a role, as uid:gid with no
