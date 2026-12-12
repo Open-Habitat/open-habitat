@@ -246,6 +246,8 @@ func TestSiteKeyHandler(t *testing.T) {
 	for _, bad := range []string{
 		strings.Replace(check, `"check"`, `"save"`, 1),
 		strings.Replace(check, `"openai"`, `"openai-codex"`, 1),
+		// A key-backed subscription is still not eligible for a site key.
+		`{"schema_version":1,"action":"seed","provider":"zai","salt":"` + testSalt + `","key":"` + testProxyToken + `","earlier":[]}`,
 		strings.Replace(check, `"earlier":[]`, `"earlier":[],"subject":"1"`, 1),
 		strings.Replace(seed, `"earlier":[]`, `"earlier":[],"current":"`+testFingerprint(cur)+`"`, 1),
 		`{"schema_version":2}`,
@@ -317,14 +319,19 @@ func TestProxyTokenIsPiKeyWithSuffixAndMovesAKey(t *testing.T) {
 	}
 	// A subscription kept under the same id is never replaced by a token.
 	other, otherHome := piFixture(t)
-	if err := os.MkdirAll(filepath.Join(otherHome, ".pi/agent"), 0700); err != nil {
+	authPath := filepath.Join(otherHome, ".pi/agent/auth.json")
+	subscription := []byte(`{"anthropic":{"type":"oauth","access":"synthetic-access","refresh":"synthetic-refresh","expires":4102444800000}}`)
+	if err := os.MkdirAll(filepath.Dir(authPath), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(otherHome, ".pi/agent/auth.json"), []byte(`{"anthropic":{"type":"oauth","access":"synthetic-access","refresh":"synthetic-refresh","expires":4102444800000}}`), 0600); err != nil {
+	if err := os.WriteFile(authPath, subscription, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := other.SaveProxyToken(ctx, "anthropic", testProxyToken, "w3Rt", ""); err == nil {
-		t.Fatal("a token replaced a subscription")
+	if got, err := other.SaveProxyToken(ctx, "anthropic", testProxyToken, "w3Rt", ""); err != nil || got != "conflict" {
+		t.Fatal("expected a subscription conflict", got, err)
+	}
+	if raw, err := os.ReadFile(authPath); err != nil || !bytes.Equal(raw, subscription) {
+		t.Fatal("the subscription file changed after conflict", err)
 	}
 }
 
@@ -391,7 +398,37 @@ func TestProxyTokenForGoogleKeys(t *testing.T) {
 	if entry := storedEntry(t, home, "google"); entry["key"] != testProxyToken || entry["suffix"] != "gggg" {
 		t.Fatalf("Pi holds %v", entry)
 	}
-	if got := p.SeedSiteKey(ctx, "google", testProxyToken); got != "failed" {
-		t.Fatal("a site key for Google was seeded", got)
+	authPath := filepath.Join(home, ".pi/agent/auth.json")
+	before, err := os.ReadFile(authPath)
+	if err != nil {
+		t.Fatal(err)
 	}
+	assertUnchanged := func(action string) {
+		t.Helper()
+		if after, err := os.ReadFile(authPath); err != nil || !bytes.Equal(before, after) {
+			t.Fatalf("%s changed the Google credential file: %v", action, err)
+		}
+	}
+
+	// For an eligible provider, the generic seed must not replace an
+	// existing entry, even with a different token.
+	otherToken := "ohp_" + strings.Repeat("z", 32)
+	if got := p.SeedSiteKey(ctx, "google", otherToken); got != "already_present" {
+		t.Fatal("expected the generic seed to keep the existing credential", got)
+	}
+	assertUnchanged("generic seed")
+
+	// The site-key route accepts Google. Behind the proxy the gateway sends
+	// the person's existing token, which must keep its own-key metadata.
+	siteKey := "AIza" + strings.Repeat("s", 35)
+	body := `{"schema_version":1,"action":"seed","provider":"google","salt":"` + testSalt + `","key":"` + testProxyToken + `","earlier":["` + testFingerprint(siteKey) + `"]}`
+	r := httptest.NewRequest(http.MethodPost, SiteKeyPath, strings.NewReader(body))
+	r.Host = "unix"
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	SiteKeyHandler(transport.Config{}, func(*http.Request) bool { return true }, p).ServeHTTP(w, r)
+	if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"outcome":"already_current","schema_version":1}` {
+		t.Fatal("expected the site-key route to accept the current Google token", w.Code, w.Body.String())
+	}
+	assertUnchanged("site-key route")
 }
