@@ -1,9 +1,9 @@
 ---
 created: 2026-12-03
-updated: 2026-12-10
+updated: 2026-12-13
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels:
 - runtime-pin
@@ -14,6 +14,8 @@ source_ref: runtime-pin:taskfleet@0.24.0
 lane: runtime-pins
 lane_seq: 45
 preparation: pending
+closed: 2026-12-13
+closed_by: runtime-pin-watch
 ---
 
 # Runtime pin: taskfleet 0.24.0 is available (pinned 0.21.0)
@@ -42,3 +44,9 @@ Research verdict: needs-work; this release stays for the conductor.
 ### 2026-12-10T19:00:12Z · @agent
 
 Qualified Taskfleet 0.26.0 with the managed-workspace launch default and the workspace model fallback. See result.md for the launch scope, synthetic trust evidence and check limitations.
+
+## Resolution
+
+### 2026-12-12T23:15:31Z · @runtime-pin-watch
+
+Runtime pin watch: superseded.
