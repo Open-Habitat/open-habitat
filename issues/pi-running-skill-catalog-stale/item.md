@@ -2,7 +2,7 @@
 created: 2026-12-09
 updated: 2026-12-12
 type: bug
-status: open
+status: wontfix
 priority: normal
 provenance: synthetic-reproduction
 source_ref: taskfleet:01m9e96tw6yp7njdy7rfke0bny/native-skill-catalog-freshness
@@ -10,6 +10,8 @@ originating_run: 01m9e96tw6yp7njdy7rfke0bny
 originating_run_kind: spinoff
 lane: unlaned
 preparation: pending
+closed: 2026-12-12
+closed_by: conductor
 ---
 
 # Skills added after Pi starts are missing from the conversation slash menu
@@ -27,3 +29,9 @@ Investigate how to make the new skill discoverable and usable without interrupti
 ### 2026-12-12T09:12:00Z · @jari
 
 (via conductor) 12.12.2026 triage: accepted for implementation: investigate, then fix.
+
+## Resolution
+
+### 2026-12-12T09:34:55Z · @conductor
+
+Maintainer 12.12.2026: not pursued. Pi's own /reload covers it in a terminal session; no upstream request.
