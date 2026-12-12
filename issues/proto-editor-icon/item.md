@@ -3,10 +3,12 @@ created: 2026-12-12
 updated: 2026-12-12
 type: task
 reporter: jari
-status: open
+status: done
 priority: normal
 lane: unlaned
 preparation: pending
+closed: 2026-12-12
+closed_by: conductor
 ---
 
 # Prototype: a new icon for the editor
@@ -22,3 +24,13 @@ Jari 12.12.2026: redesign the editor's icon. Rounds per the prototype workflow; 
 ### 2026-12-12T06:27:42Z · @jari
 
 (via conductor) Jari 12.12.2026, round 2: the pen nib works only with a hand holding it, otherwise it is not recognised; more Kursori variations wanted. Next: round 3 riffing a hand with a pen nib, and more cursor variations.
+
+### 2026-12-12T06:36:35Z · @jari
+
+(via conductor) Jari 12.12.2026, round 3: K7. Implementation: editor-icon-k7.
+
+## Resolution
+
+### 2026-12-12T06:36:35Z · @conductor
+
+Jari chose round 3 K7.
