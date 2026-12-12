@@ -2,13 +2,15 @@
 created: 2026-12-12
 updated: 2026-12-12
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Observed during synthetic browser verification
 source_ref: taskfleet:01m9mvydbhed7d5r433zd0ct8y/test-observation:provider-login-layout-stale
 originating_run: 01m9mvydbhed7d5r433zd0ct8y
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Onboarding provider-layout checks fail against the registry and key suffix UI
