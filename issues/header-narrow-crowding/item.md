@@ -1,13 +1,15 @@
 ---
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-12
 type: improvement
 reporter: conductor
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: lab layout audit
 source_ref: lab:visual/D2D3D6D7
+lane: unlaned
+blocked_by: ['@proto-header-crowding']
 ---
 
 # Conversation header and narrow column crowd out the title, composer controls and phone targets
