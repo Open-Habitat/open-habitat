@@ -1338,6 +1338,19 @@ const fi = {
       lead: "Agentin tarjoama HTML-tiedosto näkyy sivuna. Lähdekoodi ja tiedot näyttää sen tekstinä sekä tyypin ja koon.",
       know: "Sivu on erillään Habitatista eikä pääse verkkoon. Lataus antaa aina tiedoston sellaisenaan.",
     },
+    V46: {
+      name: "Vastaus",
+      lead: "Agentti pyytää muokkaamaan tekstiä tai kirjoittamaan uuden.",
+      know: "Enter vaihtaa riviä. Ctrl+Enter tai ⌘+Enter lähettää tekstin, ja Esc peruu vastauksen.",
+    },
+    V47: {
+      name: "Lähetä",
+      lead: "Palauttaa kentän tekstin agentille vastaukseksi.",
+    },
+    V48: {
+      name: "Peruuta kysymys",
+      lead: "Sulkee kysymyksen lähettämättä kentän tekstiä agentille.",
+    },
     V40: {
       name: "Salli",
       lead: "Antaa agentin tehdä kysytyn toimen.",
@@ -3930,6 +3943,19 @@ export const explainModeText = catalog(
         name: "Page or source",
         lead: "An HTML file the agent offered shows as its page. Source and details shows it as text, with its type and size.",
         know: "The page is kept apart from Habitat and cannot reach the network. Downloading always gives the file as it is.",
+      },
+      V46: {
+        name: "Answer",
+        lead: "The agent is asking you to edit the text or write your own.",
+        know: "Enter starts a new line. Ctrl+Enter or ⌘+Enter sends the text, and Esc cancels the answer.",
+      },
+      V47: {
+        name: "Send",
+        lead: "Returns the text in the field to the agent as your answer.",
+      },
+      V48: {
+        name: "Cancel the question",
+        lead: "Closes the question without sending the text to the agent.",
       },
       V40: {
         name: "Allow",

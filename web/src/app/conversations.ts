@@ -128,6 +128,7 @@ export type Status = Session & {
     request_id: string;
     question_kind:
       | "input"
+      | "editor"
       | "confirm"
       | "select"
       | "permission"
@@ -135,6 +136,8 @@ export type Status = Session & {
       | "unknown";
     prompt: string;
     choices: string[];
+    /** Present exactly when question_kind is "editor". */
+    editor?: { prefill: string; truncated: boolean };
     /** Present exactly when question_kind is "permission". */
     permission?: Permission;
     /** Present exactly when question_kind is "approval" (ADR 0038): one
@@ -812,12 +815,17 @@ export function parseStatus(v: unknown, id: string): Status {
         v.pending_question.request_id.length > 200 ||
         ![
           "input",
+          "editor",
           "confirm",
           "select",
           "permission",
           "approval",
           "unknown",
         ].includes(String(v.pending_question.question_kind)) ||
+        (v.pending_question.question_kind === "editor") !==
+          (v.pending_question.editor !== undefined) ||
+        (v.pending_question.editor !== undefined &&
+          !validQuestionEditor(v.pending_question.editor)) ||
         (v.pending_question.question_kind === "approval") !==
           (v.pending_question.approval !== undefined) ||
         (v.pending_question.approval !== undefined &&
@@ -837,6 +845,16 @@ export function parseStatus(v: unknown, id: string): Status {
   )
     throw new Error("invalid status");
   return v as Status;
+}
+function validQuestionEditor(v: unknown): boolean {
+  return (
+    object(v) &&
+    typeof v.prefill === "string" &&
+    v.prefill.length <= 8192 &&
+    new TextEncoder().encode(v.prefill).length <= 8192 &&
+    typeof v.truncated === "boolean" &&
+    Object.keys(v).length === 2
+  );
 }
 export type Approval = {
   call_id: string;

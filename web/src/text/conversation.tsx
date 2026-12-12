@@ -72,6 +72,9 @@ const fi = {
   yes: "Kyllä",
   no: "Ei",
   respond: "Vastaa",
+  sendEditorAnswer: "Lähetä",
+  editorPrefillTruncated:
+    "Agentin antama teksti oli liian pitkä. Näet vain alun, joten vastauksen voi vain perua.",
   answerTooLong: "Vastaus on liian pitkä",
   writeAnswer: "Kirjoita vastaus",
   cancelQuestion: "Peruuta kysymys",
@@ -195,6 +198,9 @@ export const conversationText = catalog(
     yes: "Yes",
     no: "No",
     respond: "Answer",
+    sendEditorAnswer: "Send",
+    editorPrefillTruncated:
+      "The agent’s text was too long. Only the beginning is shown, so you can only cancel.",
     answerTooLong: "The answer is too long",
     writeAnswer: "Write an answer",
     cancelQuestion: "Cancel the question",

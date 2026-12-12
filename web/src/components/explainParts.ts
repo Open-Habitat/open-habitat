@@ -553,6 +553,18 @@ export const parts: Record<CardId, Part> = {
   V43: { kind: "once", sel: '[data-testid="permission-stop"]' },
   V44: { kind: "once", sel: '[data-testid="reopen-view"]' },
   V45: { kind: "menu", sel: '[data-testid="offer-page-mode"]' },
+  V46: {
+    kind: "input",
+    sel: '[data-question-kind="editor"], [data-testid="question-editor"]',
+  },
+  V47: {
+    kind: "once",
+    sel: '[data-question-kind="editor"] [data-testid="question-answer"]',
+  },
+  V48: {
+    kind: "once",
+    sel: '[data-question-kind="editor"] [data-testid="question-cancel"]',
+  },
   B01: { kind: "panel", sel: '[data-testid="browser-card"]', opens: true },
   B02: { kind: "info", sel: '[data-testid="row-browser"]' },
   B03: {
@@ -1091,6 +1103,8 @@ export const waiting: ReadonlySet<CardId> = new Set<CardId>([
   "V32",
   "V34",
   "V37",
+  "V47",
+  "V48",
   "S31",
   "S32",
   "S33",

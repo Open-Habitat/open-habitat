@@ -18,6 +18,7 @@ import { Markdown } from "./Markdown";
 import { PersonAvatar, SharedViewer } from "./Multiplayer";
 import { Disclosure } from "./Overlays";
 import { Button, RadioGroup, TextField } from "./Primitives";
+import { QuestionEditor } from "./QuestionEditor";
 import type { StatusKind } from "./Status";
 import { InlineNotice, StatusMark } from "./Status";
 import { SyntaxCode } from "./SyntaxCode";
@@ -616,23 +617,36 @@ export function NativeQuestion({
   kind,
   prompt,
   choices,
+  prefillTruncated,
   value,
   state,
   onChange,
   onRespond,
 }: {
-  kind: "input" | "confirm" | "select" | "unknown";
+  kind: "input" | "editor" | "confirm" | "select" | "unknown";
   prompt: string;
   choices: string[];
+  prefillTruncated?: boolean;
   value: string;
   state: "open" | "pending" | "uncertain" | "stale" | "unavailable";
   onChange: (value: string) => void;
   onRespond: (action: "answer" | "cancel", value?: string | boolean) => void;
 }) {
   const locked = state !== "open";
+  const tooLong =
+    new TextEncoder().encode(JSON.stringify(value)).length > 60000;
+  const cannotAnswer = tooLong
+    ? txt.answerTooLong
+    : kind === "input" && !value
+      ? txt.writeAnswer
+      : kind === "select" && (!value || !choices.includes(value))
+        ? txt.chooseAnswer
+        : undefined;
+  const canEdit = kind === "editor" && !prefillTruncated;
   return (
     <section
       data-testid="agent-question"
+      data-question-kind={kind}
       className="ah-native-question"
       aria-label={txt.question}
     >
@@ -640,6 +654,17 @@ export function NativeQuestion({
       <p>{prompt}</p>
       {kind === "input" && !locked ? (
         <TextField label={txt.answer} value={value} onChange={onChange} />
+      ) : null}
+      {kind === "editor" && !locked ? (
+        <QuestionEditor
+          value={value}
+          prefillTruncated={prefillTruncated}
+          onChange={onChange}
+          onSend={() => {
+            if (canEdit && !cannotAnswer) onRespond("answer", value);
+          }}
+          onCancel={() => onRespond("cancel")}
+        />
       ) : null}
       {kind === "select" && !locked ? (
         <RadioGroup
@@ -675,25 +700,14 @@ export function NativeQuestion({
                 onPress={() => onRespond("answer", false)}
               />
             </>
-          ) : kind === "input" || kind === "select" ? (
+          ) : kind === "input" || kind === "select" || canEdit ? (
             <Button
               data-testid="question-answer"
               size="row"
-              label={txt.respond}
+              label={kind === "editor" ? txt.sendEditorAnswer : txt.respond}
               availability={
-                !value ||
-                (kind === "select" && !choices.includes(value)) ||
-                new TextEncoder().encode(JSON.stringify(value)).length > 60000
-                  ? {
-                      state: "disabled",
-                      reason:
-                        new TextEncoder().encode(JSON.stringify(value)).length >
-                        60000
-                          ? txt.answerTooLong
-                          : kind === "input"
-                            ? txt.writeAnswer
-                            : txt.chooseAnswer,
-                    }
+                cannotAnswer
+                  ? { state: "disabled", reason: cannotAnswer }
                   : { state: "enabled" }
               }
               onPress={() => onRespond("answer", value)}

@@ -48,6 +48,7 @@ A label alone does not establish that a control is available to this person.
 - [components/NumberStepper.tsx](components--NumberStepper.tsx.md)
 - [components/OfferPanel.tsx](components--OfferPanel.tsx.md)
 - [components/Primitives.tsx](components--Primitives.tsx.md)
+- [components/QuestionEditor.tsx](components--QuestionEditor.tsx.md)
 - [components/QuickTooltip.tsx](components--QuickTooltip.tsx.md)
 - [components/ServerAccess.tsx](components--ServerAccess.tsx.md)
 - [components/ServerBrowser.tsx](components--ServerBrowser.tsx.md)

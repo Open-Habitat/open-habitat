@@ -352,7 +352,11 @@ func (c *ConversationController) drain(s *conversation) {
 					}
 				}
 				prompt := q.Title
-				for _, candidate := range []string{q.Message, q.StatusText, q.Text, q.Prefill, strings.Join(q.WidgetLines, "\n")} {
+				prefillFallback := q.Prefill
+				if q.Method == "editor" {
+					prefillFallback = "" // The draft is not the editor's title.
+				}
+				for _, candidate := range []string{q.Message, q.StatusText, q.Text, prefillFallback, strings.Join(q.WidgetLines, "\n")} {
 					if prompt == "" && candidate != "" {
 						prompt = candidate
 					}
@@ -365,7 +369,9 @@ func (c *ConversationController) drain(s *conversation) {
 				}
 				if utf8.ValidString(prompt) && len(prompt) <= 1000 {
 					kind := q.Method
-					if kind != "input" && kind != "confirm" && kind != "select" {
+					switch kind {
+					case "input", "confirm", "select", "editor":
+					default:
 						kind = "unknown"
 					}
 					if isPermission {
@@ -428,6 +434,19 @@ func (c *ConversationController) drain(s *conversation) {
 							}
 							if !duplicate {
 								view := map[string]any{"request_id": q.ID, "question_kind": kind, "prompt": prompt, "choices": choices}
+								if kind == "editor" {
+									const prefillBytes = 8192
+									prefill := q.Prefill
+									truncated := len(prefill) > prefillBytes
+									if truncated {
+										end := prefillBytes
+										for !utf8.RuneStart(prefill[end]) {
+											end--
+										}
+										prefill = strings.Clone(prefill[:end])
+									}
+									view["editor"] = editorQuestionView{Prefill: prefill, Truncated: truncated}
+								}
 								if permission != nil {
 									view["permission"] = permission.wire()
 								}
@@ -566,6 +585,11 @@ func (c *ConversationController) drain(s *conversation) {
 		}
 	}
 	c.mu.Unlock()
+}
+
+type editorQuestionView struct {
+	Prefill   string `json:"prefill"`
+	Truncated bool   `json:"truncated"`
 }
 
 // Streaming deltas do not change native JSONL. Invalidate when Pi may have

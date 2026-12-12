@@ -272,6 +272,7 @@ func TestGuestFrameAllowlist(t *testing.T) {
 	j.appendEvent("queue.changed", agent, map[string]any{"revision": "queue_00000001", "steering": []string{"owner queued text"}, "follow_up": []string{}})
 	j.appendEvent("command.changed", agent, map[string]any{"acceptance": "accepted"})
 	j.appendEvent("question.requested", agent, map[string]any{"request_id": "q1", "question_kind": "approval", "prompt": "owner prompt", "approval": map[string]any{"arguments": "rm -rf"}})
+	j.appendEvent("question.requested", agent, map[string]any{"request_id": "q2", "question_kind": "editor", "prompt": "owner editor", "editor": map[string]any{"prefill": "owner prefill", "truncated": false}})
 	j.appendEvent("history.entry", agent, map[string]any{"entry_key": "b2", "entry_kind": "bash", "exclude_from_context": true, "content": map[string]any{"text": "owner-only"}})
 	j.appendEvent("history.entry", agent, map[string]any{"entry_key": "n1", "entry_kind": "unknown", "content": map[string]any{"text": "x"}, "blocks": []any{map[string]any{"type": "process_event", "process_event": map[string]any{"kind": "exit", "spinoff": []any{map[string]any{"title": "owner run"}}}}}})
 	j.appendEvent("history.entry", agent, map[string]any{"entry_key": "schedule-line", "entry_kind": "unknown", "schedule_change": map[string]any{"name": "owner schedule"}})
@@ -296,11 +297,11 @@ func TestGuestFrameAllowlist(t *testing.T) {
 			all = append(all, b...)
 		}
 	}
-	want := "assistant.delta assistant.thinking.delta snapshot.invalidated history.entry snapshot.invalidated presence.changed"
+	want := "assistant.delta assistant.thinking.delta snapshot.invalidated snapshot.invalidated history.entry snapshot.invalidated presence.changed"
 	if strings.Join(seen, " ") != want {
 		t.Fatalf("kinds: %v", seen)
 	}
-	for _, leak := range []string{"other conversation", "owner queued text", "owner prompt", "rm -rf", "owner-only", "owner run", "owner shell", "secret"} {
+	for _, leak := range []string{"other conversation", "owner queued text", "owner prompt", "rm -rf", "owner editor", "owner prefill", "owner-only", "owner run", "owner shell", "secret"} {
 		if bytes.Contains(all, []byte(leak)) {
 			t.Fatalf("leaked %q: %s", leak, all)
 		}

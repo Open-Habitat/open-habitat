@@ -27,7 +27,7 @@ export function PiQuestion({
   onOutcome: (outcome: "uncertain" | "stale") => void;
 }) {
   const key = `nah:${identity}:question:${agentId}:${question.request_id}`;
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(() => question.editor?.prefill ?? "");
   const [state, setState] = useState<
     "open" | "pending" | "uncertain" | "stale"
   >(() => (sessionStorage.getItem(key) ? "uncertain" : "open"));
@@ -77,6 +77,7 @@ export function PiQuestion({
           : question.prompt
       }
       choices={question.choices}
+      prefillTruncated={question.editor?.truncated}
       value={value}
       state={csrf ? state : "unavailable"}
       onChange={setValue}

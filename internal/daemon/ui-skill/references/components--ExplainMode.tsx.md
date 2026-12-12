@@ -924,7 +924,12 @@ function ExplainLayer({
       // Enter in these fields sends or saves (a message, a wish to the
       // model, a workspace icon, a new workspace), and those wait.
       const sends =
-        event.key === "Enter" && !event.shiftKey && focused.matches(SUBMITS);
+        event.key === "Enter" &&
+        !event.shiftKey &&
+        (focused.matches(SUBMITS) ||
+          ((event.ctrlKey || event.metaKey) &&
+            !event.altKey &&
+            focused.matches('[data-testid="question-editor"]')));
       const id = isTyping(focused) && !sends ? undefined : cardOf(focused);
       if (sends || (id && waiting.has(id))) {
         block(event);

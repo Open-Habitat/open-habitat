@@ -1244,6 +1244,7 @@
         "question_kind": {
           "enum": [
             "input",
+            "editor",
             "confirm",
             "select",
             "permission",
@@ -1262,6 +1263,22 @@
           "items": {
             "type": "string",
             "maxLength": 500
+          }
+        },
+        "editor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["prefill", "truncated"],
+          "properties": {
+            "prefill": {
+              "type": "string",
+              "maxLength": 8192,
+              "description": "Plain initial editor text, at most 8192 UTF-8 bytes."
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "When true, only a preview is shown and the request can only be cancelled."
+            }
           }
         },
         "cancellation": {
@@ -1383,6 +1400,11 @@
         }
       },
       "allOf": [
+        {
+          "if": { "properties": { "question_kind": { "const": "editor" } } },
+          "then": { "required": ["editor"] },
+          "else": { "not": { "required": ["editor"] } }
+        },
         {
           "if": {
             "properties": {

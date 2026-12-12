@@ -3,7 +3,7 @@
 Generated from web/src/components/Primitives.tsx; do not edit.
 
 ```tsx
-import type { ReactNode } from "react";
+import type { KeyboardEventHandler, ReactNode } from "react";
 import {
   Checkbox as AriaCheckbox,
   RadioGroup as AriaRadioGroup,
@@ -226,8 +226,13 @@ export function TextArea({
   availability = enabled,
   rows = 5,
   onCommit,
+  onKeyDown,
   autoComplete = "off",
-}: FieldProps & { rows?: number; onCommit?: () => void }) {
+}: FieldProps & {
+  rows?: number;
+  onCommit?: () => void;
+  onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>;
+}) {
   const reason = unavailableReason(availability);
   const readOnly = availability.state === "read_only";
   return (
@@ -248,7 +253,9 @@ export function TextArea({
         placeholder={placeholder}
         rows={rows}
         onKeyDown={(event) => {
+          onKeyDown?.(event);
           if (
+            !event.defaultPrevented &&
             event.key === "Enter" &&
             !event.shiftKey &&
             !event.nativeEvent.isComposing &&

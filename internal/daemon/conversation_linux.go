@@ -1799,7 +1799,16 @@ func (c *ConversationController) answerQuestion(w http.ResponseWriter, r *http.R
 			}
 			_ = json.Unmarshal(body.Value, &b)
 			value = b
-		case "input", "select", "approval":
+		case "input", "select", "approval", "editor":
+			if kind == "editor" {
+				editor, ok := s.question["editor"].(editorQuestionView)
+				// An incomplete draft isn't safe to return as a whole document.
+				if !ok || editor.Truncated || string(body.Value) == "null" {
+					c.mu.Unlock()
+					snapshotError(w, 400, "invalid_request")
+					return
+				}
+			}
 			var text string
 			if json.Unmarshal(body.Value, &text) != nil || len(text) > 65536 || !utf8.ValidString(text) {
 				c.mu.Unlock()
