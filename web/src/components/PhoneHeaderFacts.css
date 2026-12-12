@@ -83,6 +83,10 @@
     white-space: normal;
     line-height: 1.25;
   }
+  /* A title that cannot be renamed yet (a conversation still being created)
+     keeps the rename button's height, so the header does not grow when
+     renaming becomes possible. */
+  .ah-agent-header .ah-title-row h1:not(:has(> .ah-title-rename)),
   .ah-agent-header .ah-title-rename {
     min-height: 32px;
     padding-block: 0;

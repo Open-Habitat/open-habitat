@@ -3682,6 +3682,9 @@ details[open] > summary:not([class])::before {
   .ah-agent-topline > .ah-header-activity {
     order: 0;
   }
+  /* The row is as tall as its chips before they arrive (Git, context and
+     model load after the conversation opens), so the header, and the
+     conversation under it, does not move down as each one appears. */
   .ah-head-read {
     order: 2;
     flex: 1 0 100%;
@@ -3689,6 +3692,7 @@ details[open] > summary:not([class])::before {
     align-items: center;
     gap: var(--ah-s3);
     min-width: 0;
+    min-height: var(--ah-control-inline);
   }
   .ah-head-read > * {
     flex: none;
@@ -3704,6 +3708,11 @@ details[open] > summary:not([class])::before {
   .ah-head-read > :is(.md-chip-picker, .ah-set-chip) {
     flex: 0 1 auto;
     min-width: 0;
+  }
+  /* A block disclosure would put its chip on a text line, adding the
+     line's descent below the chip and making the row taller than a chip. */
+  .ah-head-read > .md-chip-picker {
+    display: flex;
   }
   .ah-head-read > .md-chip-picker > summary {
     max-width: 100%;
