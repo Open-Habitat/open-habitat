@@ -21,10 +21,13 @@ for (const width of [1440, 390]) {
         .and(page.locator('a[href*="code=42"]'))
         .click();
       const state = await (await page.request.get("/api/v1/snapshot")).json();
+      // The lab's seeded history, not the first readable conversation:
+      // other specs on this worker's host add conversations of their own.
       const agent = state.agents.find(
-        (a: { history: string }) => a.history === "readable",
+        (a: { agent_id: string }) =>
+          a.agent_id === "pi:a1a1a1a1-0000-4000-8000-000000000001",
       );
-      expect(agent).toBeTruthy();
+      expect(agent).toMatchObject({ history: "readable" });
       const original =
         "CI-ajon aikakatkaisu, joka toistuu vain maanantaiaamuisin";
       let complete = false;
@@ -51,6 +54,10 @@ for (const width of [1440, 390]) {
         if (!(await action.isVisible())) await menu.click();
       };
       await expect(title).toHaveText(original);
+      // The title comes from the snapshot, before the history is read, and
+      // retitling waits for something to name. A menu opened in between is
+      // replaced when the history arrives, so open it on the read history.
+      await expect(page.getByTestId("agent-turn").first()).toBeVisible();
       for (const failed of [false, true]) {
         let release!: () => void;
         const held = new Promise<void>((resolve) => {
