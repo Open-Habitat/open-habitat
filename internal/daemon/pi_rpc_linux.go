@@ -60,7 +60,11 @@ type piRPC struct {
 	processSocket, processDir, processGeneration string
 	cmd                                          *exec.Cmd
 	in, out                                      *os.File
-	mu                                           sync.Mutex           // serializes requests; does not guard close
+	requestOnce                                  sync.Once
+	requestSlot                                  chan struct{} // one ordinary correlated request; does not guard close
+	writeMu                                      sync.Mutex    // serializes stdin deadlines and writes, not receipts
+	promptWaitMu                                 sync.Mutex    // never held across a pipe write
+	promptWait                                   *piPromptWait
 	frames                                       chan json.RawMessage // correlated responses only
 	events                                       chan json.RawMessage // bounded native events, consumed separately
 	overflow                                     atomic.Bool          // an event was lost: never report acceptance as certain
@@ -75,7 +79,7 @@ type piRPC struct {
 	// the companion records so in the native branch (scanBranch).
 	restartStop atomic.Bool
 	launched    int64 // Unix ms before Pi started: earlier process starts belong to an earlier Pi
-	poisoned    bool  // guarded by mu
+	poisoned    atomic.Bool
 	// A `bash` reply arrives only when its command ends, long after other
 	// correlated requests. Its ID is registered here before the write, and the
 	// reader routes that one response through the event drain, past the
@@ -451,8 +455,11 @@ func (p *piRPC) read() {
 				_, _ = (&storageDiagnostics{operation: "pi_message_persistence"}).Write([]byte(failure.Message.ErrorMessage))
 			}
 		}
-		if envelope.Type == "extension_ui_request" && (p.noteRecapOutcome(frame) || p.noteRewindOutcome(frame)) {
-			continue
+		if envelope.Type == "extension_ui_request" {
+			if p.noteRecapOutcome(frame) || p.noteRewindOutcome(frame) {
+				continue
+			}
+			p.notePromptDialog(frame)
 		}
 		queue := p.events
 		if envelope.Type == "response" {
@@ -638,17 +645,98 @@ func readPiFrame(reader *bufio.Reader, limit int) ([]byte, error) {
 type piReply struct {
 	Choice       *piStartupChoice
 	Accepted     bool
+	Handled      bool // Pi consumed a prompt without starting a run for it
 	RecapCommand bool
 	Commands     []piCommand
 	Steering     []string
 	FollowUp     []string
 }
 
-// request serializes writes and waits for Pi's correlated acknowledgement.
-// A timeout or broken pipe is uncertain, not a rejection: callers must never
-// retry the prompt automatically. The controller drains native events from a
-// separate bounded queue; overflow poisons the transport.
+// A slash command can await its UI before Pi emits its prompt receipt. Allow
+// human time while a native dialog is pending, then give Pi its ordinary
+// budget again. Keep the total wait bounded even if an extension abandons its
+// dialog without returning or keeps opening new ones.
+const piPromptDialogBudget = 30 * time.Minute
+
+type piPromptWait struct {
+	pending  map[string]bool
+	timeout  time.Duration
+	deadline time.Time
+	limit    time.Time
+	changed  chan struct{}
+}
+
+func (w *piPromptWait) until() time.Time {
+	if len(w.pending) != 0 || w.deadline.After(w.limit) {
+		return w.limit
+	}
+	return w.deadline
+}
+
+// Register before forwarding the event, so an immediately answered dialog is
+// already known. Notifications and unknown methods do not extend the wait.
+func (p *piRPC) notePromptDialog(frame json.RawMessage) {
+	var q struct {
+		ID     string `json:"id"`
+		Method string `json:"method"`
+	}
+	if json.Unmarshal(frame, &q) != nil || len(q.ID) == 0 || len(q.ID) > 200 {
+		return
+	}
+	switch q.Method {
+	case "editor", "select", "confirm", "input":
+	default:
+		return
+	}
+	p.promptWaitMu.Lock()
+	defer p.promptWaitMu.Unlock()
+	if w := p.promptWait; w != nil && len(w.pending) < maxConversationCommands && time.Now().Before(w.until()) {
+		w.pending[q.ID] = true
+	}
+}
+
+// A prompt can hold the slot while a person answers. Other callers must not
+// wait that long: some hold controller-wide locks while making an RPC.
+func (p *piRPC) acquireRequest(deadline time.Time) bool {
+	p.requestOnce.Do(func() { p.requestSlot = make(chan struct{}, 1) })
+	if deadline.IsZero() {
+		select {
+		case p.requestSlot <- struct{}{}:
+			return true
+		default:
+			return false
+		}
+	}
+	timer := time.NewTimer(time.Until(deadline))
+	defer timer.Stop()
+	select {
+	case p.requestSlot <- struct{}{}:
+		if time.Now().Before(deadline) {
+			return true
+		}
+		p.releaseRequest()
+	case <-timer.C:
+	}
+	return false
+}
+
+func (p *piRPC) releaseRequest() { <-p.requestSlot }
+
 func (p *piRPC) requestQueue(kind, message string, timeout time.Duration, images ...piAttachmentImage) (piReply, error) {
+	return p.requestReceipt(kind, message, timeout, false, images...)
+}
+
+// Only an interactive prompt with an answer route gets the human wait. Keep
+// internal prompt calls (reload, recap and rewind) on their ordinary deadline.
+func (p *piRPC) requestInteractivePrompt(message string, timeout time.Duration, images ...piAttachmentImage) (piReply, error) {
+	return p.requestReceipt("prompt", message, timeout, true, images...)
+}
+
+// requestReceipt serializes ordinary correlated requests and waits for Pi's
+// acknowledgement. After writing, a missing reply is uncertain, not a
+// rejection: callers must never retry the prompt automatically. The controller
+// drains native events separately; overflow poisons the transport.
+func (p *piRPC) requestReceipt(kind, message string, timeout time.Duration, allowDialog bool, images ...piAttachmentImage) (piReply, error) {
 	if kind != "get_state" && kind != "prompt" && kind != "steer" && kind != "follow_up" && kind != "clear_queue" && kind != "abort" && kind != "abort_bash" && kind != "set_session_name" && kind != "get_commands" && kind != "set_model" && kind != "set_thinking_level" {
 		return piReply{}, errors.New("unsupported Pi RPC request")
 	}
@@ -658,9 +746,12 @@ func (p *piRPC) requestQueue(kind, message string, timeout time.Duration, images
 	if timeout <= 0 || timeout > maxPiRequestTimeout {
 		return piReply{}, errors.New("invalid timeout")
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.poisoned || p.closing.Load() || p.overflow.Load() {
+	deadline := time.Now().Add(timeout) // includes queueing, write and acknowledgement
+	if !p.acquireRequest(deadline) {
+		return piReply{}, errPiRequestBusy
+	}
+	defer p.releaseRequest()
+	if p.poisoned.Load() || p.closing.Load() || p.overflow.Load() {
 		return piReply{}, errors.New("Pi acceptance uncertain: channel closed")
 	}
 	id, ok := uuid()
@@ -692,28 +783,28 @@ func (p *piRPC) requestQueue(kind, message string, timeout time.Duration, images
 	}
 	b, _ := json.Marshal(wire)
 	b = append(b, '\n')
-	deadline := time.Now().Add(timeout) // includes write AND acknowledgement
-	if err := p.in.SetWriteDeadline(deadline); err != nil {
-		p.poisoned = true
-		return piReply{}, errors.New("Pi acceptance uncertain: write deadline unavailable")
+	p.writeMu.Lock()
+	if !time.Now().Before(deadline) {
+		p.writeMu.Unlock()
+		return piReply{}, errPiRequestBusy
 	}
-	select {
-	case <-p.done:
-		p.poisoned = true
-		return piReply{}, errors.New("Pi acceptance uncertain: output closed")
-	default:
+	var changed <-chan struct{}
+	if allowDialog {
+		wait := &piPromptWait{pending: make(map[string]bool), timeout: timeout, deadline: deadline, limit: deadline.Add(piPromptDialogBudget), changed: make(chan struct{}, 1)}
+		p.promptWaitMu.Lock()
+		p.promptWait = wait
+		p.promptWaitMu.Unlock()
+		changed = wait.changed
+		defer func() {
+			p.promptWaitMu.Lock()
+			p.promptWait = nil
+			p.promptWaitMu.Unlock()
+		}()
 	}
-	n, err := p.in.Write(b)
-	if err != nil || n != len(b) || p.closing.Load() {
-		p.poisoned = true
-		p.endInput("a failed write of " + kind + " to Pi")
-		// The frame is one JSON object followed by its newline, so every
-		// shorter prefix than the object itself is invalid JSON: Pi can
-		// neither frame nor parse it, even as the last line at end of input.
-		if n < len(b)-1 {
-			return piReply{}, errPiNotReceived
-		}
-		return piReply{}, errors.New("Pi acceptance uncertain: incomplete write")
+	err := p.writeRequest(kind, b, deadline)
+	p.writeMu.Unlock()
+	if err != nil {
+		return piReply{}, err
 	}
 	timer := time.NewTimer(time.Until(deadline))
 	defer timer.Stop()
@@ -721,7 +812,7 @@ func (p *piRPC) requestQueue(kind, message string, timeout time.Duration, images
 		select {
 		case frame, open := <-p.frames:
 			if !open {
-				p.poisoned = true
+				p.poisoned.Store(true)
 				return piReply{}, errors.New("Pi acceptance uncertain: output closed")
 			}
 			var response struct {
@@ -731,8 +822,8 @@ func (p *piRPC) requestQueue(kind, message string, timeout time.Duration, images
 				Success *bool           `json:"success"`
 				Data    json.RawMessage `json:"data"`
 			}
-			if json.Unmarshal(frame, &response) != nil || response.Type != "response" || response.ID != id || response.Command != kind || response.Success == nil || p.closing.Load() || p.overflow.Load() {
-				p.poisoned = true
+			if json.Unmarshal(frame, &response) != nil || response.Type != "response" || response.ID != id || response.Command != kind || response.Success == nil || p.poisoned.Load() || p.closing.Load() || p.overflow.Load() {
+				p.poisoned.Store(true)
 				p.endInput("an unexpected reply from Pi to " + kind)
 				return piReply{}, errors.New("Pi acceptance uncertain: unexpected frame")
 			}
@@ -740,6 +831,12 @@ func (p *piRPC) requestQueue(kind, message string, timeout time.Duration, images
 				return piReply{}, nil
 			}
 			result := piReply{Accepted: true}
+			if kind == "prompt" {
+				var data struct {
+					Disposition string `json:"disposition"`
+				}
+				result.Handled = json.Unmarshal(response.Data, &data) == nil && data.Disposition == "handled"
+			}
 			if kind == "get_state" {
 				var data struct {
 					Model *struct {
@@ -770,20 +867,36 @@ func (p *piRPC) requestQueue(kind, message string, timeout time.Duration, images
 					FollowUp []string `json:"followUp"`
 				}
 				if json.Unmarshal(response.Data, &data) != nil || data.Steering == nil || data.FollowUp == nil || len(data.Steering)+len(data.FollowUp) > 128 {
-					p.poisoned = true
+					p.poisoned.Store(true)
 					return piReply{}, errors.New("Pi clear result uncertain: invalid queue")
 				}
 				for _, text := range append(append([]string{}, data.Steering...), data.FollowUp...) {
 					if len(text) > 65536 {
-						p.poisoned = true
+						p.poisoned.Store(true)
 						return piReply{}, errors.New("Pi clear result uncertain: oversized text")
 					}
 				}
 				result.Steering, result.FollowUp = data.Steering, data.FollowUp
 			}
 			return result, nil
+		case <-changed:
+			if p.poisoned.Load() || p.closing.Load() || p.overflow.Load() {
+				return piReply{}, errors.New("Pi acceptance uncertain: channel closed")
+			}
+			p.promptWaitMu.Lock()
+			timer.Reset(time.Until(p.promptWait.until()))
+			p.promptWaitMu.Unlock()
 		case <-timer.C:
-			p.poisoned = true
+			p.promptWaitMu.Lock()
+			if p.promptWait != nil {
+				if remaining := time.Until(p.promptWait.until()); remaining > 0 {
+					timer.Reset(remaining)
+					p.promptWaitMu.Unlock()
+					continue
+				}
+			}
+			p.poisoned.Store(true)
+			p.promptWaitMu.Unlock()
 			// Pi's abort receipt follows waitForIdle. A slow tool can outlive
 			// this deadline: stop issuing commands but leave stdin open so
 			// Pi may finish its native history instead of shutting down on EOF.
@@ -794,6 +907,34 @@ func (p *piRPC) requestQueue(kind, message string, timeout time.Duration, images
 			return piReply{}, errors.New("Pi acceptance uncertain: timeout")
 		}
 	}
+}
+
+// writeRequest requires writeMu; only a partial JSON object proves that Pi
+// did not receive the request, even as the last line at EOF.
+func (p *piRPC) writeRequest(kind string, b []byte, deadline time.Time) error {
+	if p.poisoned.Load() || p.closing.Load() || p.overflow.Load() {
+		return errors.New("Pi acceptance uncertain: channel closed")
+	}
+	if err := p.in.SetWriteDeadline(deadline); err != nil {
+		p.poisoned.Store(true)
+		return errors.New("Pi acceptance uncertain: write deadline unavailable")
+	}
+	select {
+	case <-p.done:
+		p.poisoned.Store(true)
+		return errors.New("Pi acceptance uncertain: output closed")
+	default:
+	}
+	n, err := p.in.Write(b)
+	if err != nil || n != len(b) || p.closing.Load() {
+		p.poisoned.Store(true)
+		p.endInput("a failed write of " + kind + " to Pi")
+		if n < len(b)-1 {
+			return errPiNotReceived
+		}
+		return errors.New("Pi acceptance uncertain: incomplete write")
+	}
+	return nil
 }
 
 // close is bounded even if a detached tool inherited stdout. It does not
@@ -839,6 +980,7 @@ func (p *piRPC) close() error {
 // errPiNotReceived is a request that never reached Pi whole: Pi did not
 // receive it, and the child is ending.
 var errPiNotReceived = errors.New("Pi did not receive the request: incomplete write")
+var errPiRequestBusy = errors.New("Pi is busy: request not sent")
 
 func (p *piRPC) request(kind, message string, timeout time.Duration, images ...piAttachmentImage) (bool, error) {
 	reply, err := p.requestQueue(kind, message, timeout, images...)
@@ -846,13 +988,11 @@ func (p *piRPC) request(kind, message string, timeout time.Duration, images ...p
 }
 
 // respondUI writes a Pi extension reply without a correlated acknowledgement.
-// It shares the request writer lock; even a complete write is not delivery proof.
+// Only the stdin write is serialized: Pi can need this before it can reply
+// to the command. Even a complete write is not delivery proof.
 func (p *piRPC) respondUI(id, kind string, value any, cancel bool) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.poisoned || p.closing.Load() || p.overflow.Load() {
-		return errors.New("Pi UI response uncertain")
-	}
+	p.writeMu.Lock()
+	defer p.writeMu.Unlock()
 	wire := map[string]any{"type": "extension_ui_response", "id": id}
 	if cancel {
 		wire["cancelled"] = true
@@ -863,13 +1003,22 @@ func (p *piRPC) respondUI(id, kind string, value any, cancel bool) error {
 	}
 	b, _ := json.Marshal(wire)
 	b = append(b, '\n')
-	if err := p.in.SetWriteDeadline(time.Now().Add(4 * time.Second)); err != nil {
-		p.poisoned = true
-		return err
+	failed := p.writeRequest("extension_ui_response", b, time.Now().Add(4*time.Second)) != nil || p.overflow.Load()
+	p.promptWaitMu.Lock()
+	if w := p.promptWait; w != nil && (w.pending[id] || failed) {
+		if !failed {
+			delete(w.pending, id)
+			w.deadline = time.Now().Add(w.timeout)
+		}
+		// A failed write can leave stdout open (for example an inherited
+		// pipe), so wake the waiter even if the reader has not exited.
+		select {
+		case w.changed <- struct{}{}:
+		default:
+		}
 	}
-	n, err := p.in.Write(b)
-	if err != nil || n != len(b) || p.closing.Load() || p.overflow.Load() {
-		p.poisoned = true
+	p.promptWaitMu.Unlock()
+	if failed {
 		return errors.New("Pi UI response uncertain")
 	}
 	return nil

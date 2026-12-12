@@ -49,9 +49,17 @@ func (p *piRPC) takeCompactReply(frame json.RawMessage) chan json.RawMessage {
 // startCompact writes one `compact` request and returns at once. A failed or
 // partial write is uncertain: Pi may have started. Never retry it.
 func (p *piRPC) startCompact(instructions string) (<-chan json.RawMessage, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.poisoned || p.closing.Load() || p.overflow.Load() {
+	deadline := time.Now().Add(4 * time.Second)
+	if !p.acquireRequest(deadline) {
+		return nil, errPiRequestBusy
+	}
+	defer p.releaseRequest()
+	p.writeMu.Lock()
+	defer p.writeMu.Unlock()
+	if !time.Now().Before(deadline) {
+		return nil, errPiRequestBusy
+	}
+	if p.poisoned.Load() || p.closing.Load() || p.overflow.Load() {
 		return nil, errors.New("Pi compaction uncertain: channel closed")
 	}
 	id, ok := uuid()
@@ -71,15 +79,8 @@ func (p *piRPC) startCompact(instructions string) (<-chan json.RawMessage, error
 	}
 	b, _ := json.Marshal(wire)
 	b = append(b, '\n')
-	if err := p.in.SetWriteDeadline(time.Now().Add(4 * time.Second)); err != nil {
-		p.poisoned = true
-		return nil, errors.New("Pi compaction uncertain: write deadline unavailable")
-	}
-	n, err := p.in.Write(b)
-	if err != nil || n != len(b) || p.closing.Load() {
-		p.poisoned = true
-		p.endInput("a failed write of compact to Pi")
-		return nil, errors.New("Pi compaction uncertain: incomplete write")
+	if err := p.writeRequest("compact", b, deadline); err != nil {
+		return nil, errors.New("Pi compaction uncertain: write failed")
 	}
 	return reply, nil
 }

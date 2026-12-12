@@ -1391,7 +1391,7 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 	if rpcKind == "send" {
 		rpcKind = "prompt"
 	}
-	var accepted bool
+	var reply piReply
 	var err error
 	var told []string
 	// The agent's section choice made before this message was sent belongs
@@ -1416,13 +1416,16 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 			// with the person's message, never as a turn of its own.
 			if rpcKind == "prompt" {
 				told = c.tellCancelledWakes(s)
+				reply, err = s.rpc.requestInteractivePrompt(expanded, timeout, images...)
+			} else {
+				reply, err = s.rpc.requestQueue(rpcKind, expanded, timeout, images...)
 			}
-			accepted, err = s.rpc.request(rpcKind, expanded, timeout, images...)
 		}
 	}
+	accepted := reply.Accepted
 	// A frame cut off before its end never reached Pi: a definite outcome,
 	// told to the person as such, never an uncertain write.
-	undelivered := errors.Is(err, errPiNotReceived)
+	undelivered := errors.Is(err, errPiNotReceived) || errors.Is(err, errPiRequestBusy)
 	if undelivered {
 		err = nil
 	}
@@ -1489,8 +1492,18 @@ func (c *ConversationController) finishPrompt(s *conversation, kind string, ids 
 	default:
 		s.state = "accepted"
 		s.ack = "accepted"
-		if s.settled {
+		// An extension command can finish without starting a turn. In that
+		// case Pi sends a handled receipt, not an agent_settled event. Work
+		// the extension starts independently still has its own run events.
+		if s.settled || (reply.Handled && !s.runActive) {
 			s.state = "idle"
+			// Settlement cannot drain held work while the receipt is pending;
+			// a handled command may have no settlement event at all.
+			if len(s.held)+len(s.guestHeld) > 0 {
+				go c.deliverHeld(s)
+			} else {
+				go c.deliverMemberLines(s)
+			}
 		}
 	}
 	// Native settlement can publish before this acknowledgement takes the

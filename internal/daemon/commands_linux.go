@@ -118,11 +118,15 @@ func (p *piRPC) readCatalog(ctx context.Context) ([]piCommand, error) {
 
 func (p *piRPC) startCatalogRead() (<-chan json.RawMessage, error) {
 	unavailable := errors.New("Pi command list unavailable")
-	if !p.mu.TryLock() {
+	if !p.acquireRequest(time.Time{}) {
 		return nil, unavailable
 	}
-	defer p.mu.Unlock()
-	if p.poisoned || p.closing.Load() || p.overflow.Load() {
+	defer p.releaseRequest()
+	if !p.writeMu.TryLock() {
+		return nil, unavailable
+	}
+	defer p.writeMu.Unlock()
+	if p.poisoned.Load() || p.closing.Load() || p.overflow.Load() {
 		return nil, unavailable
 	}
 	id, ok := uuid()
@@ -145,7 +149,7 @@ func (p *piRPC) startCatalogRead() (<-chan json.RawMessage, error) {
 		}
 		if n != 0 {
 			// An incomplete frame must not be joined to the next request.
-			p.poisoned = true
+			p.poisoned.Store(true)
 			p.endInput("a partial command catalog request to Pi")
 		}
 	}

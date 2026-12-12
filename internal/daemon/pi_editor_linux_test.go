@@ -52,6 +52,18 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 export default (pi) => {
+  pi.registerCommand('fixture-held', {
+    handler: async (_args, ctx) => writeFileSync(join(ctx.cwd, 'held'), 'delivered'),
+  });
+  pi.registerCommand('fixture-dialog', {
+    handler: async (kind, ctx) => {
+      let answer;
+      if (kind === 'editor') answer = await ctx.ui.editor('Edit plan', 'original');
+      if (kind === 'select') answer = await ctx.ui.select('Choose', ['one', 'two']);
+      if (kind === 'confirm') answer = await ctx.ui.confirm('Continue?', 'Proceed');
+      writeFileSync(join(ctx.cwd, 'result.json'), JSON.stringify(answer ?? null));
+    },
+  });
   let turn = 0;
   pi.on('agent_start', async (_event, ctx) => {
     turn++;
@@ -96,7 +108,7 @@ export default (pi) => {
 	c := &ConversationController{home: home, sessions: map[string]*conversation{id: s}, journal: newEventJournal()}
 	go c.drain(s)
 
-	post := func(requestID, action string, val json.RawMessage, want int) {
+	post := func(t *testing.T, requestID, action string, val json.RawMessage, want int) {
 		t.Helper()
 		body, err := json.Marshal(struct {
 			RequestID string          `json:"request_id"`
@@ -147,11 +159,11 @@ export default (pi) => {
 			t.Fatalf("unexpected editor question: %v", question)
 		}
 		if spent != "" {
-			post(spent, "answer", json.RawMessage(`"old reply"`), 409)
+			post(t, spent, "answer", json.RawMessage(`"old reply"`), 409)
 		}
-		post(requestID, "answer", json.RawMessage(`null`), 400)
+		post(t, requestID, "answer", json.RawMessage(`null`), 400)
 		if tc.truncated {
-			post(requestID, "answer", json.RawMessage(`"incomplete replacement"`), 400)
+			post(t, requestID, "answer", json.RawMessage(`"incomplete replacement"`), 400)
 		}
 		if tc.action == "expire" {
 			if err := os.WriteFile(filepath.Join(cwd, "expire"), nil, 0600); err != nil {
@@ -162,7 +174,7 @@ export default (pi) => {
 			if tc.action == "answer" {
 				value = json.RawMessage(tc.result)
 			}
-			post(requestID, tc.action, value, 200)
+			post(t, requestID, tc.action, value, 200)
 		}
 		settled := false
 		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
@@ -177,7 +189,7 @@ export default (pi) => {
 			t.Fatal("Pi did not settle with the editor retired")
 		}
 		if tc.action == "expire" {
-			post(requestID, "answer", json.RawMessage(`"too late"`), 409)
+			post(t, requestID, "answer", json.RawMessage(`"too late"`), 409)
 		}
 		if got, err := os.ReadFile(resultFile); err != nil || string(got) != tc.result {
 			t.Fatalf("Pi editor resolved to %q (%v), want %s", got, err, tc.result)
@@ -192,4 +204,98 @@ export default (pi) => {
 		t.Fatalf("got %d question events, want 4", len(frames))
 	}
 	validateEventFrames(t, frames)
+
+	for _, tc := range []struct {
+		kind, action, value, result string
+		waitPastReceipt             bool
+	}{
+		{"editor", "answer", `"changed\nsecond line"`, `"changed\nsecond line"`, true},
+		{"select", "answer", `"two"`, `"two"`, false},
+		{"confirm", "answer", `true`, `true`, false},
+		{"editor", "cancel", "", `null`, false},
+	} {
+		t.Run("slash/"+tc.kind+"/"+tc.action, func(t *testing.T) {
+			commandID, _ := uuid()
+			ids := []string{commandID}
+			c.mu.Lock()
+			c.beginPrompt(s, "send", ids)
+			c.mu.Unlock()
+			finished := make(chan struct{})
+			go func() {
+				defer close(finished)
+				c.finishPrompt(s, "send", ids, "/fixture-dialog "+tc.kind, nil, "idle", false, nil)
+			}()
+			var requestID string
+			for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+				c.mu.Lock()
+				requestID = s.questionID
+				questionKind := s.questionKind
+				c.mu.Unlock()
+				if requestID != "" {
+					if questionKind != tc.kind {
+						t.Fatalf("question kind %s, want %s", questionKind, tc.kind)
+					}
+					break
+				}
+			}
+			if requestID == "" {
+				t.Fatal("slash command did not ask a question")
+			}
+			if tc.waitPastReceipt {
+				select {
+				case <-finished:
+					t.Fatal("prompt finished while the handler was still awaiting its editor")
+				case <-time.After(promptRequestTimeout(nil) + 100*time.Millisecond):
+				}
+			}
+			var heldID string
+			if tc.action == "cancel" {
+				// Model a message already held behind the pending command.
+				// There is no agent_settled event to trigger its dispatch.
+				heldID, _ = uuid()
+				c.mu.Lock()
+				s.held = append(s.held, heldMessage{id: heldID, text: "/fixture-held"})
+				c.mu.Unlock()
+			}
+			post(t, spent, "answer", json.RawMessage(`"old reply"`), 409)
+			post(t, requestID, tc.action, json.RawMessage(tc.value), 200)
+			select {
+			case <-finished:
+			case <-time.After(5 * time.Second):
+				t.Fatal("no correlated prompt receipt after the answer")
+			}
+			if heldID != "" {
+				var heldAck string
+				for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+					c.mu.Lock()
+					heldAck = s.receipts[heldID]
+					c.mu.Unlock()
+					if heldAck == "accepted" {
+						break
+					}
+				}
+				if heldAck != "accepted" {
+					t.Fatalf("held slash command was not delivered: %s", heldAck)
+				}
+				if got, err := os.ReadFile(filepath.Join(cwd, "held")); err != nil || string(got) != "delivered" {
+					t.Fatalf("held slash command result: %q, %v", got, err)
+				}
+			}
+			c.mu.Lock()
+			ack, state := s.receipts[commandID], s.state
+			c.mu.Unlock()
+			if ack != "accepted" || state != "idle" {
+				t.Fatalf("completed slash command: ack=%s state=%s", ack, state)
+			}
+			post(t, requestID, tc.action, json.RawMessage(tc.value), 409)
+			resultFile := filepath.Join(cwd, "result.json")
+			if got, err := os.ReadFile(resultFile); err != nil || string(got) != tc.result {
+				t.Fatalf("Pi dialog resolved to %q (%v), want %s", got, err, tc.result)
+			}
+			if err := os.Remove(resultFile); err != nil {
+				t.Fatal(err)
+			}
+			spent = requestID
+		})
+	}
 }

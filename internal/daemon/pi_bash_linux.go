@@ -118,9 +118,17 @@ func (p *piRPC) startBash(command string, excludeFromContext bool) (<-chan json.
 	if !validBashCommand(command) {
 		return nil, errors.New("invalid command")
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.poisoned || p.closing.Load() || p.overflow.Load() {
+	deadline := time.Now().Add(4 * time.Second)
+	if !p.acquireRequest(deadline) {
+		return nil, errPiRequestBusy
+	}
+	defer p.releaseRequest()
+	p.writeMu.Lock()
+	defer p.writeMu.Unlock()
+	if !time.Now().Before(deadline) {
+		return nil, errPiRequestBusy
+	}
+	if p.poisoned.Load() || p.closing.Load() || p.overflow.Load() {
 		return nil, errors.New("Pi command uncertain: channel closed")
 	}
 	id, ok := uuid()
@@ -136,15 +144,8 @@ func (p *piRPC) startBash(command string, excludeFromContext bool) (<-chan json.
 	p.bashMu.Unlock()
 	b, _ := json.Marshal(map[string]any{"id": id, "type": "bash", "command": command, "excludeFromContext": excludeFromContext})
 	b = append(b, '\n')
-	if err := p.in.SetWriteDeadline(time.Now().Add(4 * time.Second)); err != nil {
-		p.poisoned = true
-		return nil, errors.New("Pi command uncertain: write deadline unavailable")
-	}
-	n, err := p.in.Write(b)
-	if err != nil || n != len(b) || p.closing.Load() {
-		p.poisoned = true
-		p.endInput("a failed write of bash to Pi")
-		return nil, errors.New("Pi command uncertain: incomplete write")
+	if err := p.writeRequest("bash", b, deadline); err != nil {
+		return nil, errors.New("Pi command uncertain: write failed")
 	}
 	return reply, nil
 }

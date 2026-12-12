@@ -86,6 +86,93 @@ done
 	}
 }
 
+func TestPiRPCSlashMissingReceiptStillTimesOut(t *testing.T) {
+	for _, tc := range []struct {
+		name, method string
+		interactive  bool
+		brokenInput  bool
+	}{
+		{"notification", "notify", true, false},
+		{"internal", "editor", false, false},
+		{"cancelled", "editor", true, false},
+		{"broken-input", "editor", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			script := filepath.Join(home, "pi")
+			body := `#!/bin/sh
+read -r prompt
+printf '%s\n' '{"type":"extension_ui_request","id":"dialog","method":"` + tc.method + `"}'
+`
+			if tc.brokenInput {
+				body += "exec sleep 10\n" // Keep stdout open despite a broken input.
+			} else {
+				body += "while IFS= read -r line; do :; done\n"
+			}
+			if err := os.WriteFile(script, []byte(body), 0700); err != nil {
+				t.Fatal(err)
+			}
+			p, err := launchPiRPC(script, home, home, "", []string{"PATH=/usr/bin:/bin"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer p.close()
+			done := make(chan error, 1)
+			go func() {
+				if tc.interactive {
+					_, err := p.requestInteractivePrompt("/no-receipt", 500*time.Millisecond)
+					done <- err
+				} else {
+					_, err := p.request("prompt", "/no-receipt", 500*time.Millisecond)
+					done <- err
+				}
+			}()
+			select {
+			case event := <-p.events:
+				if !strings.Contains(string(event), tc.method) {
+					t.Fatalf("missing %s event: %s", tc.method, event)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("no UI event")
+			}
+			want := "timeout"
+			if tc.interactive && tc.method == "editor" {
+				if _, err := p.startCatalogRead(); err == nil {
+					t.Fatal("catalog read bypassed the pending prompt")
+				}
+				busy := make(chan error, 1)
+				go func() {
+					_, err := p.request("set_session_name", "not sent", 20*time.Millisecond)
+					busy <- err
+				}()
+				select {
+				case err := <-busy:
+					if !errors.Is(err, errPiRequestBusy) {
+						t.Fatalf("overlapping correlated request: %v", err)
+					}
+				case <-time.After(2 * time.Second):
+					t.Fatal("rename waited for the pending dialog")
+				}
+				if tc.brokenInput {
+					_ = p.in.Close()
+					want = "channel closed"
+				}
+				if err := p.respondUI("dialog", "editor", nil, true); (err != nil) != tc.brokenInput {
+					t.Fatalf("answer with broken input %v: %v", tc.brokenInput, err)
+				}
+			}
+			select {
+			case err := <-done:
+				if err == nil || !strings.Contains(err.Error(), want) {
+					t.Fatalf("missing receipt must be uncertain: %v", err)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("receipt deadline not enforced after UI event or cancellation")
+			}
+		})
+	}
+}
+
 func TestPiRPCSlowAbortDoesNotShutDownChild(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("requires nonroot")
@@ -115,7 +202,7 @@ read line
 		t.Fatal("abort timeout terminated Pi child")
 	default:
 	}
-	if !p.poisoned {
+	if !p.poisoned.Load() {
 		t.Fatal("ambiguous channel reused")
 	}
 }
