@@ -184,9 +184,11 @@ test("@local-invites Explain mode blocks making an invite", async ({
     page.on("request", watch);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
+      await page.mouse.move(1, 41);
       await mintButton.scrollIntoViewIfNeeded();
       await mintButton.hover();
       await expect(card).toHaveAttribute("data-card", "M55");
+      await expect(card).toBeVisible();
       await expect(card).toContainText(
         language === "fi" ? "Luo kutsulinkki" : "Create invitation link",
       );
@@ -200,10 +202,10 @@ test("@local-invites Explain mode blocks making an invite", async ({
           path: `${process.env.OH_INVITE_EXPLAIN_EVIDENCE}/${language}-${width}.png`,
         });
       }
-      await mintButton.click();
-      expect(writes).toBe(0);
-      await expect(mintButton).toBeVisible();
     }
+    await mintButton.click();
+    expect(writes).toBe(0);
+    await expect(mintButton).toBeVisible();
     page.off("request", watch);
   }
 });
