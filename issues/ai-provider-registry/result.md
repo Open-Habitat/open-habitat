@@ -317,7 +317,8 @@ reiteillä. Kun iron on käytössä, Pi saa vain henkilön `ohp_`-tunnisteen;
 daemon ei avaa avainvarastoa. CLI näyttää tilan mutta ohjaa iron-avaimen
 lisäyksen ja poiston Asetuksiin. Iron muodostaa sääntönsä rekisteristä, eikä
 systemd-yksikkö vaihdu. Ydinpaketti sisältää saman rekisterin kuin Go-koodi:
-varmennus vaatii tiedoston, koska Pi:n välityslataaja lukee sen.
+uusi asennuskohde vaatii tiedoston, koska Pi:n välityslataaja lukee sen.
+Aiemmin julkaistujen pakettien varmennussäännöt eivät muutu.
 
 ### Decisions for later review
 
@@ -351,4 +352,11 @@ olevien avainten siirto lukee literaalit yhdellä rajatulla daemon-kutsulla.
 Varma kieltäytyminen palauttaa aiemman iron-kytkennän, ja kahden Qwen-paketin
 ristiriita antaa saman 409-virheen ironilla ja ilman. Epävarman vastauksen
 jälkeen kytkentä jätetään paikalleen, koska Pi saattoi jo saada tunnisteen.
-Katselmoinnin ja tarkistusten aineisto: `/var/tmp/agent-keep/ai-provider-registry/part1/`.
+
+**Tarkistus:** rajatut Go- ja sopimustestit, 2 554 web-testiä ja 27
+kohdennettua Chromium-testiä läpäisty. Pi 1.10.0:n uudelleenrakennettu
+ydinpaketti tarkistettiin, ja systemd-laboratoriossa oikea Pi ja
+iron välittivät MiniMaxin Kiina-reitin avaimen synteettiselle palvelulle
+sekä keskustelusta että workerista. Oikeiden tilien avaimia tai käyttöoikeuksia
+ei testattu. Katselmoinnin ja tarkistusten aineisto:
+`/var/tmp/agent-keep/ai-provider-registry/part1/`.

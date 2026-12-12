@@ -10,6 +10,9 @@ source_ref: chat:2026-11-24/ai-provider-registry
 lane: ai-providers
 lane_seq: 1
 preparation: ready
+commits:
+- hash: c880b552d0ba35c3ab5e29a237834408c0022b93
+  summary: 'part 1: provider registry and credentials'
 ---
 
 # AI options: a provider registry with GLM, Kimi, MiniMax, Qwen and other Pi providers, global and China endpoints
