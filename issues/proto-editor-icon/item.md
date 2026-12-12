@@ -18,3 +18,7 @@ Jari 12.12.2026: redesign the editor's icon. Rounds per the prototype workflow; 
 ### 2026-12-12T04:42:53Z · @jari
 
 (via conductor) Jari 12.12.2026, round 1: Kynänkärki is a good idea but the drawing failed; Kursori is good and the fallback choice. Next: round 2 riffing both (better pen-nib drawings, Kursori variations, maybe a combination).
+
+### 2026-12-12T06:27:42Z · @jari
+
+(via conductor) Jari 12.12.2026, round 2: the pen nib works only with a hand holding it, otherwise it is not recognised; more Kursori variations wanted. Next: round 3 riffing a hand with a pen nib, and more cursor variations.
