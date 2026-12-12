@@ -1,12 +1,14 @@
 ---
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-12
 type: feature
 reporter: conductor
-status: deferred
+status: wontfix
 priority: normal
 provenance: chat
 source_ref: chat:conductor-0812/browser-secret-vault
+closed: 2026-12-12
+closed_by: conductor
 ---
 
 # Research: a secrets vault the server browser can fill without the agent seeing it
@@ -26,3 +28,9 @@ The [research](research.md) separates vault release from account delegation: the
 ### 2026-12-09T19:50:11Z · @jari
 
 (via conductor) Jari 9.12.: not taken forward now; the research stays as the basis if the idea returns.
+
+## Resolution
+
+### 2026-12-12T09:12:02Z · @conductor
+
+Triage 12.12.2026 (maintainer): closed; to be thought up again if needed.

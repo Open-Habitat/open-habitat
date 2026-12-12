@@ -1,15 +1,16 @@
 ---
 created: 2026-11-24
-updated: 2026-12-06
+updated: 2026-12-12
 type: improvement
 reporter: Jari
-status: deferred
+status: open
 priority: normal
 provenance: chat
 source_ref: chat:2026-11-24/release-mirror
-disposition_note: No project-maintained mirror now. Revisit only when GitHub downloads demonstrably block an installation; evaluate managed distribution and verify reachability from the affected network before committing to it.
-lane_seq: 2
 blocked_by: ['@ai-provider-registry']
+lane_seq: 2
+lane: unlaned
+preparation: ready
 ---
 
 # Install and upgrade from a release mirror for servers that reach GitHub poorly
@@ -59,3 +60,9 @@ points at, is the host most often reported blocked. Public accelerators
 ### 2026-12-06T18:26:06Z · @intake
 
 Deferred: No project-maintained mirror now. Revisit only when GitHub downloads demonstrably block an installation; evaluate managed distribution and verify reachability from the affected network before committing to it.
+
+## Decisions
+
+### 2026-12-12T09:12:00Z · @jari
+
+(via conductor) 12.12.2026 triage: accepted now for China: design first (where the mirror is, how release integrity is kept), then implementation.

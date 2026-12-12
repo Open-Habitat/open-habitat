@@ -1,12 +1,14 @@
 ---
 created: 2026-11-21
-updated: 2026-11-21
+updated: 2026-12-12
 type: feature
 reporter: jari
-status: untriaged
+status: wontfix
 priority: normal
 provenance: chat
 source_ref: chat:2026-11-21/key-sounds
+closed: 2026-12-12
+closed_by: conductor
 ---
 
 # Key and navigation sounds (separate from attention sounds)

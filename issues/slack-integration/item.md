@@ -1,13 +1,14 @@
 ---
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-12
 type: feature
 reporter: jari
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: chat:open-habitat-dev/2026-12-11/slack
-preparation: ready
+preparation: pending
+lane: unlaned
 ---
 
 # Slack integration: the agent reads the person's Slack and posts in their name
@@ -28,6 +29,10 @@ Open before scheduling:
 ### 2026-12-11T09:14:51Z · @jari
 
 11.12.: the agent reads the person's Slack (channels, DMs) and posts in their name when asked in a conversation, like m365-teams-messages. Not talking to the Habitat agent from inside Slack. Next action: investigation (Slack app type and scopes, workspace admin approval, token storage, tool surface by analogy with Teams), result in the issue; implementation needs its own agreement.
+
+### 2026-12-12T09:12:01Z · @jari
+
+(via conductor) 12.12.2026 triage: accepted for implementation; the first part (spike on the lab workspace) starts once the maintainer has changed the Slack workspace settings, so preparation stays pending until then.
 
 ## Investigation
 

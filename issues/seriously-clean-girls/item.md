@@ -1,8 +1,8 @@
 ---
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-12
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m9e96xrwrbc64c7qvvsh90m2/review-finding:sha1:ae80a67dcf4d827a41a59bc735f4f25d48f458d6
@@ -17,6 +17,8 @@ assessment_outcome: SPIN_OFF
 review_confidence: high
 review_severity: medium
 review_target: ef2611156 (discarded unmerged worker partial-refresh fix)
+lane: spinoff-pill
+preparation: ready
 ---
 
 # Merged and cleaned-up workers can stay actionable after a partial refresh
@@ -34,3 +36,9 @@ Start with an ended, unmerged worker whose retained branch is visible and action
 `internal/daemon/spinoffs_linux.go` omits this landed row when it has no retained work. `web/src/app/SpinoffConversation.tsx` keeps rows omitted by a partial inventory, so the browser still uses the old unmerged, preserved row to decide whether to offer Handle. A subsequent complete read clears it. The discard fix only identifies completed or cancelled *unlanded* runs as removed.
 
 Return positive removal evidence for a landed, cleaned-up run as well, without removing merged runs that still need cleanup or rows that were not observed. Cover the partial refresh from a retained unmerged row to landed-and-cleaned.
+
+## Decisions
+
+### 2026-12-12T09:12:01Z · @jari
+
+(via conductor) 12.12.2026 triage: accepted: small fix.

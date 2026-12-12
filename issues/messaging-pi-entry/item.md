@@ -1,13 +1,16 @@
 ---
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-12
 type: task
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: taskfleet:01m9gpzb95jd67xkqcev20awba/remaining:messaging-pi-entry
 originating_run: 01m9gpzb95jd67xkqcev20awba
 originating_run_kind: spinoff
+lane: messaging-apps
+blocked_by: ['@messaging-signal-linked-device']
+preparation: ready
 ---
 
 # Register the messaging MCP relay in the person's Pi configuration
@@ -29,3 +32,9 @@ The daemon cannot read the companion's control listener (gateway-only by design,
 ## Direction
 
 Decide the enablement signal, then add the catalog entry with a description that states the tools read selected chats as external data and send in the person's name without per-call confirmation. Belongs with the first qualified adapter or `messaging-settings-link-flow`.
+
+## Decisions
+
+### 2026-12-12T09:12:01Z · @jari
+
+(via conductor) 12.12.2026 triage: accepted, after messaging-signal-linked-device.

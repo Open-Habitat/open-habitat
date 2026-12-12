@@ -1,13 +1,15 @@
 ---
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-12
 type: feature
 reporter: jari
-status: untriaged
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:open-habitat-dev/2026-12-11/offline
 preparation: pending
+closed: 2026-12-12
+closed_by: conductor
 ---
 
 # Web client keeps working on an intermittent connection: offline outbox, cached shell, resumed stream
@@ -34,3 +36,9 @@ Done; findings, recommendation, native-wrapper note and a proposed cut into issu
 ### 2026-12-11T09:55:15Z · @jari
 
 (via conductor) Jari 11.12.2026: outbox and installable shell both accepted (@offline-outbox, then @installable-app-shell). Conversations are not cached on the device for now.
+
+## Resolution
+
+### 2026-12-12T09:12:01Z · @conductor
+
+Triage 12.12.2026 (maintainer): done.
