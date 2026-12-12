@@ -3,13 +3,14 @@ created: 2026-12-12
 updated: 2026-12-12
 type: bug
 reporter: jari
-status: open
+status: fixed
 priority: normal
 related: ['@pi-feature-parity']
 preparation: ready
 provenance: chat
 source_ref: chat:2026-12-12/pi-parity-picks
 lane: unlaned
+closed: 2026-12-12
 ---
 
 # Answer a Pi extension's multiline editor request in the conversation
