@@ -1,14 +1,16 @@
 ---
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-12
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: done
 priority: normal
 labels: [runtime-pin-watch]
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin-watch:failing@2026-12-09T20:46:23Z
+closed: 2026-12-12
+closed_by: conductor
 ---
 
 # Runtime pin watch cycles are failing (since 2026-12-09 20:46 UTC)
@@ -26,3 +28,9 @@ local branch.
 
 Filed by the runtime pin watch, once per stuck episode. Close it when the
 watch publishes again.
+
+## Resolution
+
+### 2026-12-12T07:54:51Z · @conductor
+
+The watch publishes again: cycle 2026-12-12T07:46Z pushed (blocked: null).
