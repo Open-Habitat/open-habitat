@@ -1,0 +1,90 @@
+/* Editor wrap, round 1. Review chrome (wr-bar, notes) and the mock-ups of the
+   code-server frame and the phone's CodeMirror. Habitat's own parts use
+   production tokens and the ah-editor-* classes. */
+
+html, body { margin: 0; background: var(--ah-bg); height: auto !important; overflow: visible !important; }
+.wr-review { color: var(--ah-ink); font: var(--ah-size-ui) / var(--ah-lh-ui) var(--ah-font); padding-bottom: 120px; }
+
+.wr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 10px clamp(12px, 3vw, 32px); background: var(--ah-surface); border-bottom: 1px solid var(--ah-line); font-size: 13px; }
+.wr-bar select { font: inherit; }
+.wr-note { color: var(--ah-ink-2); }
+.wr-decides { flex-basis: 100%; margin: 2px 0 0; font-size: 14px; color: var(--ah-ink); }
+.wr-recommend { margin: 0; padding: 4px clamp(12px, 3vw, 32px) 0; font-size: 12.5px; color: var(--ah-accent-ink); max-width: 110ch; }
+
+.wr-main { display: grid; gap: 14px; padding: 16px clamp(12px, 3vw, 32px) 8px; }
+
+/* ---------- Habitat's editor split, as production lays it out ---------- */
+.wr-split { --ah-editor-conv-width: 340px; height: 560px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-lg); overflow: hidden; background: var(--ah-bg); }
+.wr-split.wr-collapsed { --ah-editor-conv-width: 0px; }
+.wr-actions { display: inline-flex; align-items: center; gap: var(--ah-s2); }
+.ah-editor-header h2 { font-weight: 600; color: var(--ah-ink); }
+
+.wr-conv { padding: 0; background: var(--ah-bg); }
+.wr-conv-body { flex: 1; min-height: 0; padding: var(--ah-s5); display: grid; align-content: start; gap: var(--ah-s4); overflow: auto; }
+.wr-conv p { margin: 0; }
+.wr-me { justify-self: end; max-width: 90%; padding: var(--ah-s3) var(--ah-s4); border-radius: var(--ah-r-lg); background: var(--ah-accent-soft); }
+.wr-agent { max-width: 95%; color: var(--ah-ink-2); }
+.wr-chip { justify-self: start; display: inline-flex; gap: 6px; align-items: center; padding: 3px 9px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-pill); background: var(--ah-surface); color: var(--ah-accent-ink); font-size: var(--ah-size-meta); }
+.wr-composer { display: flex; justify-content: space-between; align-items: center; margin: var(--ah-s4) !important; padding: var(--ah-s3) var(--ah-s4); border: 1px solid var(--ah-line); border-radius: var(--ah-r-lg); background: var(--ah-surface); color: var(--ah-muted); }
+
+/* ---------- The code-server frame (VS Code palette, not Habitat's) ---------- */
+.wr-vs, .wr-cm {
+  --vs-bg: #ffffff; --vs-fg: #1f1f1f; --vs-dim: #6e7681; --vs-side: #f3f3f3; --vs-tabs: #f3f3f3; --vs-tab-on: #ffffff;
+  --vs-line: #e5e5e5; --vs-bar: #007acc; --vs-bar-fg: #ffffff; --vs-thumb: #b8b8b8; --vs-band: #f7f7f7;
+  flex: 1; min-height: 0; min-width: 0; display: flex; background: var(--vs-bg); color: var(--vs-fg); container-type: inline-size;
+}
+[data-theme="dark"] .wr-vs, [data-theme="dark"] .wr-cm {
+  --vs-bg: #1e1e1e; --vs-fg: #d4d4d4; --vs-dim: #858585; --vs-side: #252526; --vs-tabs: #2d2d2d; --vs-tab-on: #1e1e1e;
+  --vs-line: #333333; --vs-bar: #1f4e78; --vs-bar-fg: #e8f1fa; --vs-thumb: #555555; --vs-band: #181818;
+}
+.wr-explorer { flex: 0 0 148px; display: flex; flex-direction: column; gap: 2px; padding: 8px 0; background: var(--vs-side); border-right: 1px solid var(--vs-line); font: 12px/1.7 var(--ah-font); color: var(--vs-fg); overflow: hidden; }
+.wr-explorer b { padding: 0 12px 4px; font-size: 11px; letter-spacing: .04em; color: var(--vs-dim); font-weight: 500; }
+.wr-explorer span { display: flex; align-items: center; gap: 6px; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wr-explorer span[data-on] { background: color-mix(in srgb, var(--vs-bar) 22%, transparent); }
+.wr-explorer svg { width: 13px; height: 13px; flex: none; }
+.wr-editor { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wr-tabs { display: flex; flex: none; background: var(--vs-tabs); overflow-x: auto; }
+.wr-tab { appearance: none; border: 0; border-right: 1px solid var(--vs-line); background: transparent; color: var(--vs-dim); font: 12.5px/1 var(--ah-font); padding: 10px 14px; cursor: pointer; white-space: nowrap; }
+.wr-tab[aria-selected="true"] { background: var(--vs-tab-on); color: var(--vs-fg); box-shadow: inset 0 1px 0 var(--vs-bar); }
+.wr-area { flex: 1; min-height: 0; display: flex; min-width: 0; }
+.wr-area.centred { width: min(100%, 744px); margin-inline: auto; border-inline: 1px solid var(--vs-line); }
+.wr-scroll { flex: 1; min-width: 0; overflow: auto; font: 13px/1.62 var(--ah-mono); padding: 6px 0; }
+.wr-scroll::-webkit-scrollbar { width: 12px; height: 12px; }
+.wr-scroll::-webkit-scrollbar-thumb { background: var(--vs-thumb); border-radius: 6px; border: 2px solid var(--vs-bg); }
+.wr-scroll::-webkit-scrollbar-corner { background: var(--vs-bg); }
+.wr-scroll:focus-visible { outline: 2px solid var(--ah-focus); outline-offset: -2px; }
+.wr-lines { min-width: max-content; }
+.wr-lines.wrap { min-width: 0; }
+.wr-lines.bounded { max-width: calc(80ch + 56px); }
+.wr-line { display: flex; }
+.wr-num { flex: none; width: 44px; padding-right: 14px; text-align: right; color: var(--vs-dim); user-select: none; position: sticky; left: 0; background: var(--vs-bg); }
+.wr-text { white-space: pre; padding-right: 16px; }
+.wr-lines.wrap .wr-text { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; flex: 1; }
+.wr-lines.bounded .wr-text { max-width: 80ch; flex: 0 1 80ch; }
+.wr-mini { flex: none; width: 64px; padding: 8px 6px; display: grid; align-content: start; gap: 2px; border-left: 1px solid var(--vs-line); overflow: hidden; }
+.wr-mini i { display: block; height: 2px; background: var(--vs-thumb); opacity: .6; border-radius: 1px; }
+.wr-status { flex: none; display: flex; gap: 16px; justify-content: flex-end; padding: 3px 12px; background: var(--vs-bar); color: var(--vs-bar-fg); font: 11.5px/1.5 var(--ah-font); white-space: nowrap; overflow: hidden; }
+@container (max-width: 640px) { .wr-explorer, .wr-mini { display: none; } }
+
+/* ---------- The phone's CodeMirror 6 (Habitat's own editor) ---------- */
+.wr-cm { flex-direction: column; --vs-bg: var(--ah-surface); --vs-fg: var(--ah-ink); --vs-dim: var(--ah-muted); --vs-line: var(--ah-line); --vs-tabs: var(--ah-surface-2); --vs-tab-on: var(--ah-surface); --vs-thumb: var(--ah-line-strong); --vs-bar: var(--ah-accent); }
+[data-theme="dark"] .wr-cm { --vs-bg: var(--ah-surface); --vs-fg: var(--ah-ink); --vs-dim: var(--ah-muted); --vs-line: var(--ah-line); --vs-tabs: var(--ah-surface-2); --vs-tab-on: var(--ah-surface); --vs-thumb: var(--ah-line-strong); --vs-bar: var(--ah-accent); }
+.wr-cm .wr-scroll { font-size: 12.5px; }
+.wr-cm .wr-num { width: 32px; padding-right: 8px; }
+
+/* ---------- What Habitat does and what is seen ---------- */
+.wr-notes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px 24px; padding: 14px 16px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-lg); background: var(--ah-surface); font-size: 13px; }
+.wr-notes h3 { margin: 0 0 6px; font-size: 12px; text-transform: none; color: var(--ah-muted); font-weight: 600; }
+.wr-notes pre { margin: 0; padding: 8px 10px; border-radius: var(--ah-r-md); background: var(--ah-surface-2); border: 1px solid var(--ah-line-soft); font: 12px/1.5 var(--ah-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.wr-notes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.wr-notes p { margin: 0; }
+.wr-small { margin-top: 6px !important; color: var(--ah-muted); font-size: 12px; }
+
+@media (max-width: 1100px) { .wr-notes { grid-template-columns: 1fr; } }
+@media (max-width: 800px) {
+  .wr-split { height: 720px; flex-direction: column; }
+  .wr-split.ah-editor-open > .ah-editor-pane { flex: 1 1 62%; min-height: 0; }
+  .wr-split.ah-editor-open > .ah-editor-conversation { flex: 0 0 38%; min-height: 0; border-left: 0; border-top: 1px solid var(--ah-line); }
+  .wr-split.wr-collapsed > .ah-editor-pane { flex: 1 1 100%; }
+  .wr-actions { gap: 0; }
+}
