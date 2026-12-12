@@ -320,6 +320,14 @@ test("@model-picker-one-list one list with nothing connected offers the ways to 
       .violations,
   ).toEqual([]);
   await page.screenshot({ path: info.outputPath("one-list-empty.png") });
+  await expect(menu.getByTestId("model-connect-zai")).toHaveAttribute(
+    "href",
+    "/settings/ai",
+  );
+  await expect(menu.getByTestId("model-connect-deepseek")).toHaveAttribute(
+    "href",
+    "/settings/ai#api-keys",
+  );
   await menu.getByTestId("model-connect-claude-bridge").click();
   await expect(page).toHaveURL(/\/settings\/ai#claude$/);
 });

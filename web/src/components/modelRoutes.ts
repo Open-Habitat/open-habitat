@@ -29,7 +29,7 @@ export type ModelRoute = {
   unavailable?: boolean;
   mark: string;
   tone: 0 | 1 | 2 | 3;
-  settingsRow: SettingsRow;
+  settingsRow?: SettingsRow;
   existingOnly?: boolean;
 };
 

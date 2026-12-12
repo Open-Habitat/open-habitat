@@ -22,7 +22,8 @@ export function pickerRoutes(server: ServerAIView): ModelRoute[] {
         group,
         mark: legacy?.mark ?? routePresentation(r)[1],
         tone: legacy?.tone ?? (group === "subscription" ? 2 : 3),
-        settingsRow: legacy?.settingsRow ?? "api-keys",
+        settingsRow:
+          legacy?.settingsRow ?? (group === "key" ? "api-keys" : undefined),
         existingOnly: r.existing_only,
         unavailable: placement(server, r) === "unavailable",
       };

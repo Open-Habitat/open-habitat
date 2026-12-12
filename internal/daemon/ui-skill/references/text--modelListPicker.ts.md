@@ -5,11 +5,10 @@ Generated from web/src/text/modelListPicker.ts; do not edit.
 ```tsx
 import { catalog } from "../i18n";
 
-// The composer's one-list model picker (components/ModelListPicker.tsx and
-// app/PiModelList.tsx): every
-// connected route's models in one list under the route's name, grouped by
-// how the route is paid, as Settings › Tekoäly groups them. Route names and
-// the shared model words are in text/models.tsx.
+// The shared model picker (components/ModelListPicker.tsx) lists connected
+// routes by payment method and server world, as Settings › Tekoäly does.
+// Route and account region come from the server's registry; model names
+// and supported thinking levels come from Pi's catalog.
 const fi = {
   groups: {
     subscription: "Tilaukset",
@@ -28,7 +27,7 @@ const fi = {
   addMore: "Lisää tilaus tai avain",
   emptyTitle: "Agentilla ei ole vielä malleja.",
   emptyText:
-    "Kytke tilaus tai API-avain, niin sen mallit tulevat tähän. Painike avaa sen kohdan Tekoäly-asetuksissa.",
+    "Kytke tilaus tai API-avain Tekoäly-asetuksissa, niin sen mallit tulevat tähän.",
   allOptions: "Kaikki vaihtoehdot Tekoäly-asetuksissa",
   // The route a disabled section belongs to cannot be used right now.
   claudeUnconfirmed:
@@ -52,7 +51,7 @@ export const modelListPickerText = catalog(fi, {
   addMore: "Add a subscription or key",
   emptyTitle: "The agent has no models yet.",
   emptyText:
-    "Connect a subscription or an API key and its models appear here. A button opens its place in the AI settings.",
+    "Connect a subscription or an API key in AI settings and its models appear here.",
   allOptions: "All options in the AI settings",
   claudeUnconfirmed:
     "The sign-in has not been confirmed. Sign in again in the AI settings.",
