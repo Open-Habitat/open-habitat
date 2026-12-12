@@ -371,7 +371,7 @@ const fi = {
     X01: {
       name: "Selitä nämä mulle",
       lead: "Avaa selitystilan, jossa näet, mitä mikä tahansa kohta näytöllä tekee.",
-      know: "Nauha näkyy ensimmäisellä tyhjällä aloitussivulla. Myöhemmin tila löytyy Tilivalikosta ja keskustelun ?-painikkeesta.",
+      know: "Nauha näkyy ensimmäisellä tyhjällä aloitussivulla. Myöhemmin tila löytyy Tilivalikosta ja keskustelun ⋯-valikosta.",
     },
     X02: {
       name: "Selitystila",
@@ -2853,7 +2853,7 @@ export const explainModeText = catalog(
       X01: {
         name: "Explain these to me",
         lead: "Opens the explain mode, which shows what any part of the screen does.",
-        know: "The strip shows on your first empty start page. Later the mode is in the account menu and behind the conversation's ? button.",
+        know: "The strip shows on your first empty start page. Later the mode is in the account menu and in the conversation's ⋯ menu.",
       },
       X02: {
         name: "Explain mode",

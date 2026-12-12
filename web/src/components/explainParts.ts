@@ -179,7 +179,10 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="menu-details"]',
   },
   Y14: { kind: "menu", sel: '[data-testid="conversation-menu"]' },
-  Y15: { kind: "panel", sel: '[data-testid="guide-toggle"]' },
+  Y15: {
+    kind: "panel",
+    sel: '[data-testid="guide-toggle"], [data-testid="menu-guide-toggle"]',
+  },
   Y16: { kind: "nav", sel: '[data-testid="navigation-open"]' },
   Y17: { kind: "menu", sel: '[data-testid="phone-header-facts"]' },
   Y18: { kind: "info", sel: '[data-testid="archive-notice"]' },

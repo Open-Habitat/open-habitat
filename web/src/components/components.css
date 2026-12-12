@@ -3701,7 +3701,7 @@ details[open] > summary:not([class])::before {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .ah-head-read > .md-chip-picker {
+  .ah-head-read > :is(.md-chip-picker, .ah-set-chip) {
     flex: 0 1 auto;
     min-width: 0;
   }
