@@ -192,6 +192,7 @@ const fi = {
   reload: "Lataa uudelleen",
   loading: "Ladataan käyttäjiä…",
   refreshFailed: "Listaa ei voitu päivittää.",
+  listIncomplete: "Osa käyttäjistä ei näy listassa.",
   refusals: {
     github_user_not_found: "GitHub-käyttäjää ei löydy.",
     github_not_user: "Tunnus ei ole henkilön GitHub-tili.",
@@ -460,6 +461,7 @@ export const serverAccessText = catalog(
     reload: "Reload",
     loading: "Loading users…",
     refreshFailed: "The list could not be refreshed.",
+    listIncomplete: "Some users are missing from the list.",
     refusals: {
       github_user_not_found: "The GitHub user was not found.",
       github_not_user: "The account is not a person's GitHub account.",

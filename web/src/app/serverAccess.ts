@@ -13,11 +13,14 @@ const txt = liveText(serverAccessText);
 
 const ajv = new LazyAjv({ strict: false, addFormats: true });
 ajv.addSchema(accessSchema);
-const def = (name: string) =>
-  ajv.compile({
+const def = <T = unknown>(name: string) =>
+  ajv.compile<T>({
     $ref: `https://open-habitat.invalid/contracts/v1/server-access.schema.json#/$defs/${name}`,
   });
-const validList = def("list");
+const validListEnvelope = def<
+  Omit<AccessView, "entries"> & { entries: unknown[] }
+>("list_envelope");
+const validEntry = def<AccessEntry>("entry");
 const validLookup = def("lookup");
 const validChanged = def("changed");
 const validTeamsChanged = def("teams_changed");
@@ -66,6 +69,7 @@ export type AccessEntry = {
   username?: string;
   login_hint?: string;
   display_name?: string;
+  /** Admission provenance: root or the administrator's subject. */
   actor?: string;
   at?: string;
   last_seen?: string;
@@ -148,7 +152,9 @@ export type TeamsResult =
 
 const path = "/api/v1/server/access";
 
-export async function readAccess(signal?: AbortSignal): Promise<AccessView> {
+export type AccessRead = AccessView & { incomplete: boolean };
+
+export async function readAccess(signal?: AbortSignal): Promise<AccessRead> {
   const r = await fetch(path, {
     credentials: "same-origin",
     cache: "no-store",
@@ -157,8 +163,15 @@ export async function readAccess(signal?: AbortSignal): Promise<AccessView> {
   if (!r.ok) throw new Error("Access list unavailable");
   // Rows carry sign-in receipts: up to 20 defaults each.
   const value = await bounded(r, 4 * 1024 * 1024);
-  if (!validList(value)) throw new Error("Invalid access list");
-  return value as AccessView;
+  if (!validListEnvelope(value)) throw new Error("Invalid access list");
+  // Keep the remaining people and invitation controls usable, but never
+  // render a row that did not pass the wire schema.
+  const entries = value.entries.filter(validEntry);
+  return {
+    ...value,
+    entries,
+    incomplete: entries.length !== value.entries.length,
+  };
 }
 
 const post = (url: string, body: unknown, csrf: string, change: boolean) => {

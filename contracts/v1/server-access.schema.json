@@ -6,6 +6,7 @@
   "oneOf": [{"$ref": "#/$defs/list"}, {"$ref": "#/$defs/lookup_request"}, {"$ref": "#/$defs/change_request"}, {"$ref": "#/$defs/remove_person_request"}, {"$ref": "#/$defs/role_request"}, {"$ref": "#/$defs/team_add_request"}, {"$ref": "#/$defs/team_remove_request"}, {"$ref": "#/$defs/lookup"}, {"$ref": "#/$defs/changed"}, {"$ref": "#/$defs/teams_changed"}],
   "$defs": {
     "id": {"type": "string", "pattern": "^([1-9][0-9]{0,19}|local:[a-z2-7]{26})$"},
+    "actor": {"description": "The administrator's subject or root; provenance, not proof.", "anyOf": [{"const": "root"}, {"$ref": "#/$defs/id"}]},
     "login": {"type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$"},
     "slug": {"type": "string", "pattern": "^[a-z0-9_](?:[a-z0-9_-]{0,62}[a-z0-9_])?$"},
     "team_name": {"description": "organisation/slug.", "type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}/[a-z0-9_](?:[a-z0-9_-]{0,62}[a-z0-9_])?$"},
@@ -19,7 +20,7 @@
         "username": {"type": "string", "maxLength": 32},
         "login_hint": {"$ref": "#/$defs/login"},
         "display_name": {"description": "A local person's display name.", "type": "string", "minLength": 1, "maxLength": 80},
-        "actor": {"description": "The administrator's GitHub id or root, as the gateway reported it; provenance, not proof.", "type": "string", "pattern": "^(?:root|[1-9][0-9]{0,19})$"},
+        "actor": {"$ref": "#/$defs/actor"},
         "at": {"type": "string", "format": "date-time"},
         "last_seen": {"description": "The newest use of any live session, accurate to a day: the gateway renews a session's idle deadline at most daily. Absent when no live session can tell, including one whose idle deadline has reached, or stalled within a day of, its absolute one and no longer moves.", "type": "string", "format": "date-time"},
         "administrator": {"type": "boolean"},
@@ -86,6 +87,11 @@
       }
     },
     "list": {
+      "$ref": "#/$defs/list_envelope",
+      "properties": {"entries": {"items": {"$ref": "#/$defs/entry"}}}
+    },
+    "list_envelope": {
+      "description": "The list metadata and bounds, so a reader can validate people independently without accepting an invalid envelope.",
       "type": "object", "additionalProperties": false,
       "required": ["schema_version", "mode", "runtime_admission", "teams", "entries"],
       "properties": {
@@ -93,7 +99,7 @@
         "mode": {"description": "any: the installation admits anyone and the list is read-only.", "enum": ["allowlist", "any"]},
         "runtime_admission": {"description": "Root's switch; while false, add (of a person or a team) is refused, no new team member is recorded, and remove still works.", "type": "boolean"},
         "teams": {"type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/team"}},
-        "entries": {"type": "array", "maxItems": 1024, "items": {"$ref": "#/$defs/entry"}}
+        "entries": {"type": "array", "maxItems": 1024}
       }
     },
     "lookup_request": {"type": "object", "additionalProperties": false, "required": ["login"], "properties": {"login": {"$ref": "#/$defs/login"}}},
@@ -106,7 +112,7 @@
       "properties": {
         "stage": {"enum": ["scheduled", "removing"]},
         "due": {"type": "string", "format": "date-time"},
-        "actor": {"type": "string", "pattern": "^(?:root|[1-9][0-9]{0,19})$"},
+        "actor": {"$ref": "#/$defs/actor"},
         "at": {"type": "string", "format": "date-time"},
         "reason": {"enum": ["close_failed", "admitted", "home_unsafe", "files_remain", "step_failed"]},
         "disconnect": {"enum": ["done", "not_reached"]},

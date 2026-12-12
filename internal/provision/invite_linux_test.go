@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -113,6 +114,16 @@ func TestInviteSingleUseAcrossConcurrentRedemption(t *testing.T) {
 	a, l, err := readState(w.Dir, w.owner)
 	if err != nil || len(l.Bindings) != 2 || a.owner(l).ID != localSubject || len(a.Link) != 1 || len(a.Runtime) != 1 || a.Runtime[0].ID != first.Grant.ID {
 		t.Fatalf("admission: %+v %v", a, err)
+	}
+	list := w.Handle(context.Background(), Request{Version: 1, Operation: "access_list", Provider: "github", ID: "0"})
+	if list.Access == nil || !slices.ContainsFunc(list.Access.Rows, func(row AccessRow) bool {
+		return row.ID == first.Grant.ID && row.Source == SourceSiteAdmin && row.State == StateJoined && row.Actor == localSubject
+	}) {
+		t.Fatalf("access list did not attribute the joined invitee to its inviter: %+v (%v)", list.Access, list.Failure)
+	}
+	invites := inviteOp(w, OpInviteList, localSubject, nil)
+	if invites.Invites == nil || len(invites.Invites.Rows) != 1 || invites.Invites.Rows[0].State != "used" {
+		t.Fatalf("invite list did not show the redeemed invitation as used: %+v (%v)", invites.Invites, invites.Failure)
 	}
 	if g := mint(t, w, ""); g.Kind != GrantRecovery || g.Subject != localSubject {
 		t.Fatal("root’s command did not remain owner-only")

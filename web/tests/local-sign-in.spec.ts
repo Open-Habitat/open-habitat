@@ -124,12 +124,26 @@ for (const width of [1440, 390]) {
         `${host}/api/v1/server/access/invites`,
       );
       expect(access.status()).toBe(administrator ? 200 : 403);
+      const response = await page.request.get(`${host}/api/v1/server/access`);
+      expect(response.status()).toBe(200);
+      const { entries } = await response.json();
+      const invitee = entries.find(
+        (entry: { username?: string }) => entry.username === "bob",
+      );
+      expect(invitee).toMatchObject({
+        source: "site_admin",
+        state: "joined",
+        actor: "local:aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      });
       await page.reload();
+      await expect(page.getByTestId(`access-row-${invitee.id}`)).toBeVisible();
+      await expect(page.getByTestId("access-list-warning")).toHaveCount(0);
+      await expect(invites.getByTestId("invite-open")).toBeVisible();
       await expect(
         invites
           .getByTestId("invite-row")
           .filter({ hasText: "New collaborator" }),
-      ).toContainText("Käytetty");
+      ).toHaveAttribute("data-state", "used");
       await invited.goto(active);
       await expect(invited.getByTestId("passkey-error")).toHaveAttribute(
         "data-code",

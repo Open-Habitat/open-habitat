@@ -241,7 +241,7 @@ export function ServerInvites({ csrf }: { csrf?: string }) {
       {list && list.invites.length > 0 && (
         <ul className="sa-invite-list">
           {[...list.invites].reverse().map((row) => (
-            <li key={row.id} data-testid="invite-row">
+            <li key={row.id} data-testid="invite-row" data-state={row.state}>
               <div>
                 <strong>
                   {row.note || (row.administrator ? t.adminLink : t.invitation)}

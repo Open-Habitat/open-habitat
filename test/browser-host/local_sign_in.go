@@ -45,7 +45,7 @@ type localFixtureBroker struct {
 	grant            gateway.SignInGrant
 	used, boundOwner bool
 	invites          []fixtureInvitation
-	invitee          string
+	invitee          gateway.AccessRow
 }
 
 type fixtureInvitation struct {
@@ -148,7 +148,7 @@ func (b *localFixtureBroker) GrantNameCheck(_ context.Context, secret, name stri
 		out.State = "taken"
 		out.Alternatives = []string{"alice-habitat"}
 	}
-	if name == "alice-habitat" && g.Kind != gateway.GrantInvite || name == "bob" && g.Kind == gateway.GrantInvite && b.invitee == "" {
+	if name == "alice-habitat" && g.Kind != gateway.GrantInvite || name == "bob" && g.Kind == gateway.GrantInvite && b.invitee.ID == "" {
 		out.State = "free"
 	}
 	return out, nil
@@ -161,10 +161,10 @@ func (b *localFixtureBroker) GrantRedeem(_ context.Context, secret, subject, acc
 		return grant, err
 	}
 	if grant.Kind == gateway.GrantInvite {
-		if b.invitee != "" || account != "bob" || subject == fixtureLocalSubject {
+		if b.invitee.ID != "" || account != "bob" || subject == fixtureLocalSubject {
 			return gateway.SignInGrant{}, gateway.GrantRequest
 		}
-		b.invitee = subject
+		b.invitee = gateway.AccessRow{ID: subject, Source: "site_admin", State: "joined", Username: account, Actor: grant.Actor, At: b.now().UTC().Format(time.RFC3339)}
 		for i := range b.invites {
 			if b.invites[i].secret == secret {
 				b.invites[i].row.State = "used"
@@ -186,7 +186,7 @@ func (b *localFixtureBroker) Exchange(_ context.Context, r gateway.BrokerRequest
 	m := b.identities[0]
 	switch {
 	case b.boundOwner && r.ID == fixtureLocalSubject:
-	case b.invitee != "" && r.ID == b.invitee:
+	case b.invitee.ID != "" && r.ID == b.invitee.ID:
 		m = b.identities[1]
 	default:
 		return gateway.BrokerReply{}, gateway.BrokerDenied
@@ -196,7 +196,20 @@ func (b *localFixtureBroker) Exchange(_ context.Context, r gateway.BrokerRequest
 func (b *localFixtureBroker) LookupBound(_ context.Context, id string) (bool, error) {
 	b.lock.Lock()
 	defer b.lock.Unlock()
-	return b.boundOwner && id == fixtureLocalSubject || b.invitee != "" && id == b.invitee, nil
+	return b.boundOwner && id == fixtureLocalSubject || b.invitee.ID != "" && id == b.invitee.ID, nil
+}
+
+func (b *localFixtureBroker) AccessList(context.Context) (gateway.AccessPage, error) {
+	b.lock.Lock()
+	defer b.lock.Unlock()
+	out := gateway.AccessPage{Mode: "allowlist", RuntimeAdmission: true}
+	if b.boundOwner {
+		out.Rows = append(out.Rows, gateway.AccessRow{ID: fixtureLocalSubject, Source: "operator", State: "joined", Username: "alice-habitat"})
+	}
+	if b.invitee.ID != "" {
+		out.Rows = append(out.Rows, b.invitee)
+	}
+	return out, nil
 }
 func (b *localFixtureBroker) ListBound(context.Context) ([]gateway.BoundUser, error) {
 	b.lock.Lock()

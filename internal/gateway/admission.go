@@ -336,7 +336,7 @@ type accessEntry struct {
 	Username      string `json:"username,omitempty"`
 	LoginHint     string `json:"login_hint,omitempty"`
 	DisplayName   string `json:"display_name,omitempty"`
-	Actor         string `json:"actor,omitempty"`
+	Actor         string `json:"actor,omitempty"` // root or the administrator's subject, not a permission claim.
 	At            string `json:"at,omitempty"`
 	LastSeen      string `json:"last_seen,omitempty"`
 	Administrator bool   `json:"administrator"`

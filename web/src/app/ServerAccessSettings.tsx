@@ -17,8 +17,8 @@ import { serverAccessText } from "../text/serverAccess";
 import { ServerInvites } from "./ServerInvites";
 import {
   type AccessEntry,
+  type AccessRead,
   type AccessTeam,
-  type AccessView,
   accessRefusal,
   changeAccess,
   changeTeams,
@@ -43,7 +43,7 @@ export function ServerAccessSettings({
   /** Further rows of the section's first card. */
   children?: ReactNode;
 }) {
-  const [view, setView] = useState<AccessView>();
+  const [view, setView] = useState<AccessRead>();
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState<Record<string, PendingChange>>({});
   const [problem, setProblem] = useState<{ id: string; text: string }>();
@@ -74,7 +74,7 @@ export function ServerAccessSettings({
   }, []);
   const reload = useCallback(async (signal?: AbortSignal) => {
     try {
-      let next: AccessView;
+      let next: AccessRead;
       let at: number;
       do {
         at = changes.current;
@@ -82,10 +82,16 @@ export function ServerAccessSettings({
       } while (at !== changes.current);
       setView(next);
       setFailed(false);
-      // That read settles every uncertain row; sent changes still wait.
+      // Only a complete read can settle an uncertain outcome by absence.
+      const visible = next.incomplete
+        ? new Set(next.entries.map((entry) => entry.id))
+        : undefined;
       setPending((p) =>
         Object.fromEntries(
-          Object.entries(p).filter(([, c]) => c.kind !== "uncertain"),
+          Object.entries(p).filter(
+            ([id, c]) =>
+              c.kind !== "uncertain" || (visible && !visible.has(id)),
+          ),
         ),
       );
       setTeamPending((p) =>
@@ -195,10 +201,10 @@ export function ServerAccessSettings({
     );
   return (
     <>
-      {failed && (
+      {(failed || view.incomplete) && (
         <SectionCard>
-          <div className="s-row" role="alert">
-            {txt.refreshFailed}
+          <div className="s-row" role="alert" data-testid="access-list-warning">
+            {view.incomplete ? txt.listIncomplete : txt.refreshFailed}
             <ControlButton size="row" onPress={() => void reload()}>
               {txt.reload}
             </ControlButton>
