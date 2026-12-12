@@ -15,7 +15,6 @@ const fi = {
   closeOnlyEmpty: "Vain selaimessa aloitettu tyhjä keskustelu voidaan sulkea.",
   restore: "Palauta näkyviin",
   archive: "Arkistoi",
-  checkFailed: "Arkiston tilaa ei voitu tarkistaa",
 };
 
 export const archiveControlsText = catalog(fi, {
@@ -27,7 +26,6 @@ export const archiveControlsText = catalog(fi, {
     "Only an empty conversation started in the browser can be closed.",
   restore: "Restore",
   archive: "Archive",
-  checkFailed: "The archive state could not be checked",
 });
 
 ```

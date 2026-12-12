@@ -121,12 +121,6 @@ html[data-explain-mode] {
   }
 }
 
-.ah-explain-toggle[aria-pressed="true"] {
-  --i-bg: var(--ah-ink);
-  background: var(--ah-ink);
-  color: var(--ah-bg);
-}
-
 /* The layer: the dim, the hole around the part, the flash of a press that
    waits. Its top is the bar's bottom, so the bar stays undimmed. */
 .ah-explain-layer {

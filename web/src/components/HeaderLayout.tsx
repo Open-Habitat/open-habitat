@@ -4,136 +4,60 @@ import { isImeKey } from "./ime";
 import type { StatusKind } from "./Status";
 import { StatusMark } from "./Status";
 
-/** The steps the desktop conversation header takes, in this order, until
- * the title keeps its share of the one row (proto-conversation-header,
- * round 2, direction 1). components.css draws each step from the row's
- * `data-shorten` list:
- * 1 the workspace into the ⋯ menu; 2 the context percentage (the ring
- * stays); 3 new title, archive and details into the ⋯ menu; 4 the file
- * count; 5 tighter gaps and chips; 6 the Git counts (the icon stays; a Git
- * row joins the menu) and an open machine's name (its dot stays); 7 the
- * model chip (a model row joins the menu). */
-export const HEADER_STEPS = 7;
-const WORKSPACE = 1;
-const ACTIONS = 3;
-const GIT_COUNTS = 6;
-const MODEL = 7;
-/** The title keeps this share of the row, or its whole text. */
-const TITLE_SHARE = 0.4;
+/** The column width below which Opas, Rinnakkain and Paneeli leave the
+ * header for the ⋯ menu, as on a phone. A fixed width, not a measurement of the content, so the
+ * same width always gives the same header: measuring the content is what
+ * once left the title no room at all. */
+export const NARROW_COLUMN = 520;
 
-/** What the desktop row moved into the ⋯ menu. Unset where nothing was
- * measured (a phone, whose menu holds every secondary action, or a test DOM
- * without layout): the menu then lists everything. */
-export type HiddenState = {
-  workspace?: boolean;
-  actions?: boolean;
-  git?: string;
-  model?: string;
+export type HeaderLayout = {
+  /** The phone header: the title with its readout button under it. Unset
+   * in a test DOM without layout, which lists every action in the menu. */
+  phone: boolean;
+  /** A desktop column too narrow for the panel buttons beside the title. */
+  narrow: boolean;
 };
 
-/** Measures the header's one row and applies the fewest steps that leave the
- * title its share. Content decides as much as width does (a long title,
- * Git counts, a guide toggle), so this measures rather than using fixed
- * container widths. A phone keeps its compact title/facts block and takes no steps.
- * Returns what the steps hid that the ⋯ menu must now say. */
-export function useHeaderShortening(
-  row: RefObject<HTMLElement | null>,
-): HiddenState {
-  const [hidden, setHidden] = useState<HiddenState>({});
+/** Which header the conversation draws: the phone's media query, and below
+ * it the width of the column the header sits in (a panel opened beside the
+ * conversation narrows it as much as a small window does). */
+export function useHeaderLayout(
+  header: RefObject<HTMLElement | null>,
+): HeaderLayout {
+  const [layout, setLayout] = useState<HeaderLayout>({
+    phone: typeof window.matchMedia !== "function",
+    narrow: false,
+  });
   useLayoutEffect(() => {
-    const element = row.current;
-    // A test DOM without layout has nothing to measure.
+    const element = header.current;
     if (
       !element ||
       typeof window.matchMedia !== "function" ||
       typeof ResizeObserver === "undefined"
     )
       return;
-    const desktop = window.matchMedia("(min-width: 801px)");
-    let frame = 0;
-    const apply = (steps: number) => {
-      const list = Array.from({ length: steps }, (_, i) => i + 1).join(" ");
-      if (list) element.dataset.shorten = list;
-      else delete element.dataset.shorten;
-    };
-    const fits = () => {
-      const title = element.querySelector("h1");
-      const box = element.getBoundingClientRect();
-      // Children rather than scrollWidth: the activity's hidden tooltip
-      // may reach past the row without taking any of its room.
-      const right = Math.max(
-        box.left,
-        ...[...element.children].map((child) => {
-          const rect = child.getBoundingClientRect();
-          return rect.width ? rect.right : box.left;
-        }),
-      );
-      if (right > box.right + 1) return false;
-      if (!title) return true;
-      const need = Math.min(title.scrollWidth, box.width * TITLE_SHARE);
-      return title.clientWidth >= need - 1;
-    };
-    const run = () => {
-      frame = 0;
-      let steps = 0;
-      if (desktop.matches) {
-        for (; steps < HEADER_STEPS; steps++) {
-          apply(steps);
-          if (fits()) break;
-        }
-      }
-      apply(steps);
-      const git =
-        steps >= GIT_COUNTS
-          ? element
-              .querySelector<HTMLElement>(".ah-gs-chip")
-              ?.getAttribute("data-menu-summary")
-          : undefined;
-      const model =
-        steps >= MODEL
-          ? element
-              .querySelector<HTMLElement>(".ah-set-chip[data-menu-summary]")
-              ?.getAttribute("data-menu-summary")
-          : undefined;
-      const next: HiddenState = {
-        workspace: desktop.matches ? steps >= WORKSPACE : undefined,
-        actions: desktop.matches ? steps >= ACTIONS : undefined,
-        git: git ?? undefined,
-        model: model ?? undefined,
+    const phone = window.matchMedia("(max-width: 800px)");
+    const read = () => {
+      const next = {
+        phone: phone.matches,
+        narrow: !phone.matches && element.clientWidth < NARROW_COLUMN,
       };
-      setHidden((previous) =>
-        previous.workspace === next.workspace &&
-        previous.actions === next.actions &&
-        previous.git === next.git &&
-        previous.model === next.model
+      setLayout((previous) =>
+        previous.phone === next.phone && previous.narrow === next.narrow
           ? previous
           : next,
       );
     };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(run);
-    };
-    run();
-    // The row's width, and anything inside it: a title, a count, a chip
-    // that arrives with its first read.
-    const resize = new ResizeObserver(schedule);
+    read();
+    const resize = new ResizeObserver(read);
     resize.observe(element);
-    const mutation = new MutationObserver(schedule);
-    mutation.observe(element, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-    desktop.addEventListener("change", schedule);
-    document.fonts?.ready.then(schedule);
+    phone.addEventListener("change", read);
     return () => {
-      cancelAnimationFrame(frame);
       resize.disconnect();
-      mutation.disconnect();
-      desktop.removeEventListener("change", schedule);
+      phone.removeEventListener("change", read);
     };
-  }, [row]);
-  return hidden;
+  }, [header]);
+  return layout;
 }
 
 /** The conversation's activity as a dot (no pill, no words in the row). The

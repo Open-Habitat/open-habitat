@@ -1,4 +1,5 @@
 import { expect, type Page, type Request, type Route } from "@playwright/test";
+import { headerRow, openHeaderMenu } from "./conversation-view";
 
 const isArchive = (request: Request) =>
   request.method() === "POST" &&
@@ -10,10 +11,15 @@ const isArchive = (request: Request) =>
 export async function archiveFromConfirmedView(
   page: Page,
   button: () => ReturnType<Page["getByRole"]>,
+  // The control lives in a menu that must be open before it can be read.
+  before?: () => Promise<void>,
 ) {
   const view = page.url();
   const uncertain = async (action: ReturnType<Page["getByRole"]>) => {
     if (!(await action.count())) return false;
+    // A menu row carries no archive state: a disabled one is the same as an
+    // unknown census, and a refusal that persists still fails below.
+    if (before) return (await action.getAttribute("aria-disabled")) === "true";
     return (
       (await action.getAttribute("data-archive-state")) === "unknown" ||
       (await action.getAttribute("data-process-state")) === "unknown"
@@ -26,6 +32,7 @@ export async function archiveFromConfirmedView(
       if (page.url() === view) await page.reload();
       else await page.goto(view);
     }
+    await before?.();
     const action = button();
     try {
       await expect(action).toBeEnabled(); // affirmative, current UI eligibility
@@ -95,4 +102,13 @@ export async function archiveFromConfirmedView(
       await page.unroute("**/api/v1/workspaces", forward);
     }
   }
+}
+
+/** The same, through the conversation header's ⋯ menu. */
+export function archiveFromHeader(page: Page) {
+  return archiveFromConfirmedView(
+    page,
+    () => headerRow(page, "archive"),
+    () => openHeaderMenu(page),
+  );
 }

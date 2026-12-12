@@ -1,4 +1,5 @@
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { agentPresentation } from "./agentPresentation";
@@ -10,6 +11,14 @@ import {
   changeAge,
   NowSections,
 } from "./Navigation";
+
+/** The row the conversation's ⋯ menu offers: its secondary actions (a new
+ * title, archive, details) are rows there at every width. */
+async function menuRow(id: string) {
+  const user = userEvent.setup();
+  await user.click(screen.getByTestId("conversation-menu"));
+  return { user, row: await screen.findByTestId(`menu-${id}`) };
+}
 
 const longTitle =
   "Keskustelu pitkästä aiheesta ja sen eri vaiheista sekä kaikista tähän liittyvistä muutoksista";
@@ -29,7 +38,7 @@ function header(title: string) {
   );
 }
 describe("conversation title", () => {
-  it("shows the title action beside the title only when enabled", () => {
+  it("offers the title action in the menu, enabled only when it may run", async () => {
     let presses = 0;
     const view = render(
       <MemoryRouter>
@@ -51,8 +60,11 @@ describe("conversation title", () => {
         />
       </MemoryRouter>,
     );
-    fireEvent.click(view.getByTestId("conversation-retitle"));
+    const open = await menuRow("retitle");
+    expect(open.row.getAttribute("aria-disabled")).toBeNull();
+    await open.user.click(open.row);
     expect(presses).toBe(1);
+    expect(view.queryByTestId("conversation-retitle")).toBeNull();
     view.rerender(
       <MemoryRouter>
         <AgentHeader
@@ -71,13 +83,11 @@ describe("conversation title", () => {
         />
       </MemoryRouter>,
     );
-    expect(view.getByTestId("conversation-retitle")).toBeTruthy();
-    expect(
-      view.getByTestId("conversation-retitle").hasAttribute("disabled"),
-    ).toBe(true);
+    const again = await menuRow("retitle");
+    expect(again.row.getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("keeps the native title while pending and clears busy on completion or failure", () => {
+  it("keeps the native title while pending and clears busy on completion or failure", async () => {
     const draw = (pending: boolean, title: string) => (
       <MemoryRouter>
         <AgentHeader
@@ -102,9 +112,9 @@ describe("conversation title", () => {
       view.getByTestId("conversation-title").getAttribute("aria-busy"),
     ).toBe("true");
     expect(view.getByTestId("workspace-title").textContent).toBe(longTitle);
-    expect(
-      view.getByTestId("conversation-retitle").hasAttribute("disabled"),
-    ).toBe(true);
+    const pending = await menuRow("retitle");
+    expect(pending.row.getAttribute("aria-disabled")).toBe("true");
+    await pending.user.keyboard("{Escape}");
     view.rerender(draw(false, "Native replacement"));
     expect(
       view.getByTestId("conversation-title").getAttribute("aria-busy"),
@@ -120,9 +130,8 @@ describe("conversation title", () => {
     expect(view.getByTestId("workspace-title").textContent).toBe(
       "Native replacement",
     );
-    expect(
-      view.getByTestId("conversation-retitle").hasAttribute("disabled"),
-    ).toBe(false);
+    const done = await menuRow("retitle");
+    expect(done.row.getAttribute("aria-disabled")).toBeNull();
   });
 
   it("keeps a long title accessible without adding a disclosure control", () => {
@@ -170,7 +179,7 @@ it("names the activity dot with its state and the model chip with its level", ()
   expect(chip.getAttribute("aria-label")).toContain("ajattelutaso medium");
 });
 
-it("shows native settings in a chip and aligned facts without loose disabled reasons", () => {
+it("shows native settings in a chip and aligned facts without loose disabled reasons", async () => {
   const view = render(
     <MemoryRouter>
       <AgentHeader
@@ -191,12 +200,13 @@ it("shows native settings in a chip and aligned facts without loose disabled rea
       />
     </MemoryRouter>,
   );
-  expect(view.getAllByTestId("workspace-details")).toBeTruthy();
   expect(view.getByRole("region").textContent).toContain("provider/model");
 
-  expect(
-    view.getByTestId("conversation-retitle").getAttribute("aria-describedby"),
-  ).toBeTruthy();
+  // A disabled action says why inside its own menu row, not beside the
+  // title as loose text.
+  const { row } = await menuRow("retitle");
+  expect(row.getAttribute("aria-disabled")).toBe("true");
+  expect(row.textContent).toContain("Ei nimettävää");
 });
 // rail-mark-pulse: a live turn showed the grey ◌ glyph instead of the
 // draft's pulsing accent dot, and the whole spinoff mark blinked.

@@ -29,16 +29,12 @@ import {
   useAdaptiveRail,
   WorkspaceEdgeChips,
 } from "./AdaptiveRail";
-import {
-  ArchiveControls,
-  type ArchiveControlsProps,
-  archiveAction,
-} from "./ArchiveControls";
+import { type ArchiveControlsProps, archiveAction } from "./ArchiveControls";
 import type { AgentPresentation } from "./agentPresentation";
 import { ControlButton, ExternalLink, LinkRow } from "./ControlElements";
-import { ExplainToggle, useExplainEntry } from "./ExplainMode";
+import { useExplainEntry } from "./ExplainMode";
 import { HabitatMark, type MarkAsk, type MarkState } from "./HabitatMark";
-import { HeaderActivity, useHeaderShortening } from "./HeaderShortening";
+import { HeaderActivity, useHeaderLayout } from "./HeaderLayout";
 import { Icon } from "./Icon";
 import { isImeKey } from "./ime";
 import { agentMark, markWorkers } from "./markState";
@@ -2086,7 +2082,6 @@ export function AgentHeader({
   };
 }) {
   const t = useText(navigationText);
-  const titleReasonId = useId();
   const naming = titlePending || !!titleAction?.pending;
   const [editing, setEditing] = useState(false);
   // A saved name shows at once, until the host's title changes from what
@@ -2105,21 +2100,24 @@ export function AgentHeader({
   const visibleControl = controlKind === "read-only";
   const navigate = useNavigate();
   const archiving = archive ? archiveAction(archive) : undefined;
+  const frame = useRef<HTMLElement>(null);
   const topline = useRef<HTMLDivElement>(null);
-  const hidden = useHeaderShortening(topline);
+  const { phone, narrow } = useHeaderLayout(frame);
   const phoneReadout = usePhoneHeaderReadout(topline);
-  const phone = hidden.workspace === undefined;
   const explain = useExplainEntry();
-  const phoneActions = phone
-    ? phoneReadout.actions.map((action) => ({
-        id: action.id,
-        label: action.label,
-        availability: action.disabled
-          ? { state: "disabled" as const, reason: action.label }
-          : undefined,
-        run: () => activateHeaderControl(topline, action.selector),
-      }))
-    : [];
+  // Where the panel buttons are not beside the title (a phone, or a column a
+  // panel has narrowed), the menu opens them by pressing the real control.
+  const panelActions =
+    phone || narrow
+      ? phoneReadout.actions.map((action) => ({
+          id: action.id,
+          label: action.label,
+          availability: action.disabled
+            ? { state: "disabled" as const, reason: action.label }
+            : undefined,
+          run: () => activateHeaderControl(topline, action.selector),
+        }))
+      : [];
   const fallbackModel =
     settings?.model || settings?.thinking
       ? t.modelSummary(
@@ -2127,25 +2125,23 @@ export function AgentHeader({
           settings.thinking ?? t.thinkingFallback,
         )
       : undefined;
-  // On a phone panels and secondary actions leave room for the title/facts
-  // block; on a desktop this menu appears once the row has had to
-  // move the workspace there to keep the title readable, and lists only what
-  // the row no longer shows (CSS shows the trigger, this decides the rows).
-  const menuActions = hidden.actions !== false;
+  // What the row does not carry at any width: the explain mode, the details
+  // and the conversation's own actions. The workspace, Git, context and model
+  // are the reading row's buttons, except on a phone, whose one readout
+  // button opens them from its own menu.
   const headerMenu = [
-    ...phoneActions,
-    // On a phone the menu also opens the explain mode (Selitä tämä näkymä).
-    ...(phone && explain ? [explain] : []),
-    ...(hidden.workspace !== false
+    ...panelActions,
+    ...(explain ? [explain] : []),
+    ...(phone
       ? [
           {
             id: "workspace",
-            label: phone ? t.openWorkspace : workspaceLabel,
-            description: phone ? undefined : t.openWorkspace,
+            label: t.openWorkspace,
             run: () => navigate(workspaceHref),
           },
         ]
       : []),
+    { id: "details", label: t.details, run: onToggleDetails },
     ...(rename
       ? [
           {
@@ -2163,7 +2159,7 @@ export function AgentHeader({
           },
         ]
       : []),
-    ...(menuActions && titleAction
+    ...(titleAction
       ? [
           {
             id: "retitle",
@@ -2178,7 +2174,7 @@ export function AgentHeader({
           },
         ]
       : []),
-    ...(menuActions && recapAction
+    ...(recapAction
       ? [
           {
             id: "recap",
@@ -2193,7 +2189,7 @@ export function AgentHeader({
           },
         ]
       : []),
-    ...(menuActions && archiving
+    ...(archiving
       ? [
           {
             id: archiving.id,
@@ -2205,34 +2201,6 @@ export function AgentHeader({
           },
         ]
       : []),
-    ...(menuActions
-      ? [{ id: "details", label: t.details, run: onToggleDetails }]
-      : []),
-    // What the shortened row no longer shows: the Git counts (the chip's
-    // icon still opens its layer) and the model, whose level is in Tiedot.
-    ...(hidden.git
-      ? [
-          {
-            id: "git",
-            label: "Git",
-            description: hidden.git,
-            run: () =>
-              topline.current
-                ?.querySelector<HTMLElement>(".ah-gs-chip")
-                ?.click(),
-          },
-        ]
-      : []),
-    ...(hidden.model
-      ? [
-          {
-            id: "model",
-            label: t.model,
-            description: hidden.model,
-            run: onToggleDetails,
-          },
-        ]
-      : []),
   ];
   const mark = activityMark ?? kindMark(activityKind, activityAnimated);
   return (
@@ -2240,7 +2208,9 @@ export function AgentHeader({
       data-activity={activityKind}
       data-mark={mark}
       data-control={controlKind}
+      data-narrow={narrow || undefined}
       className="ah-agent-header"
+      ref={frame}
     >
       <div className="ah-agent-topline" ref={topline}>
         <div
@@ -2312,14 +2282,6 @@ export function AgentHeader({
         >
           {naming ? t.titling : ""}
         </span>
-        <LinkRow
-          kind="header"
-          data-testid="conversation-workspace"
-          className="ah-header-workspace"
-          href={workspaceHref}
-        >
-          {workspaceLabel}
-        </LinkRow>
         {visibleActivity
           ? (activityControl ?? (
               <HeaderActivity
@@ -2338,149 +2300,67 @@ export function AgentHeader({
             kind="read-only"
           />
         ) : null}
-        {openMachines?.length ? (
-          <span
-            className="ah-machine-open"
-            data-testid="machine-open"
-            title={t.machineOpen(openMachines.join(", "))}
-          >
-            <i className="ah-machine-open-dot" aria-hidden="true" />
-            <span className="ah-visually-hidden">{t.machineOpenPrefix}</span>
-            <span className="ah-machine-open-name">
-              {openMachines.join(", ")}
-            </span>
-          </span>
-        ) : null}
-        {gitStatus}
-        {contextIndicator}
-        {modelPicker ??
-          (settings?.model || settings?.thinking ? (
-            <ControlButton
-              data-testid="conversation-details"
-              data-model={settings?.model}
-              data-thinking={settings?.thinking}
-              data-menu-summary={fallbackModel}
-              size="inline"
-              presentation="pill"
-              className="ah-set-chip ah-set-compact"
-              aria-label={t.openDetails(fallbackModel ?? "")}
-              title={fallbackModel}
-              aria-expanded={detailsExpanded}
-              onPress={onToggleDetails}
-            >
-              <span className="ah-set-model">
-                {settings.model ?? t.modelUnknown}
-              </span>
-            </ControlButton>
-          ) : null)}
-        <i className="ah-header-sep" aria-hidden="true" />
         {guideControl}
         {editorControl}
         {terminal}
-        <ExplainToggle />
-        {recapAction ? (
-          <ControlButton
-            data-testid="conversation-recap"
-            size="row"
-            className="ah-topbar-icon ah-header-recap"
-            data-busy={recapAction.pending || undefined}
-            variant="quiet"
-            aria-label={t.recapNow}
-            title={
-              recapAction.availability && "reason" in recapAction.availability
-                ? recapAction.availability.reason
-                : t.recapNow
-            }
-            aria-description={
-              recapAction.availability && "reason" in recapAction.availability
-                ? recapAction.availability.reason
-                : undefined
-            }
-            isDisabled={
-              recapAction.availability?.state !== "enabled" ||
-              !!recapAction.pending
-            }
-            onPress={recapAction.onPress}
-          >
-            <Icon name="recap" />
-          </ControlButton>
-        ) : null}
-        {titleAction ? (
-          <ControlButton
-            data-testid="conversation-retitle"
-            size="row"
-            className="ah-topbar-icon ah-retitle"
-            data-busy={naming}
-            aria-describedby={
-              titleAction.availability && "reason" in titleAction.availability
-                ? titleReasonId
-                : undefined
-            }
-            variant="quiet"
-            aria-label={titleAction.label}
-            title={
-              titleAction.availability && "reason" in titleAction.availability
-                ? titleAction.availability.reason
-                : titleAction.label
-            }
-            aria-description={
-              titleAction.availability && "reason" in titleAction.availability
-                ? titleAction.availability.reason
-                : undefined
-            }
-            isDisabled={titleAction.availability?.state !== "enabled" || naming}
-            onPress={titleAction.onPress}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M0.5 13.5 0.61 12.87 2.12 12.64 3.84 2.86 2.41 2.63 2.52 2H8L7.89 2.63L6.37 2.86L5.63 7.11H9.81L10.56 2.86L9.13 2.63L9.24 2H14.74L14.62 2.63L13.1 2.86L11.37 12.64L12.81 12.87L12.7 13.5H7.21L7.32 12.87L8.84 12.64L9.64 8.05H5.46L4.65 12.64L6.08 12.87L5.97 13.5Z"
-              />
-              <g
-                transform="translate(12.5 12) scale(.5)"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <g className="ah-retitle-arrow" data-testid="title-arrow">
-                  <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4" />
-                </g>
-              </g>
-            </svg>
-          </ControlButton>
-        ) : null}
-        {titleAction?.availability && "reason" in titleAction.availability ? (
-          <span id={titleReasonId} className="ah-visually-hidden">
-            {titleAction.availability.reason}
-          </span>
-        ) : null}
-        {archive ? <ArchiveControls {...archive} /> : null}
         <StatusBell />
-        <ControlButton
-          data-testid="workspace-details"
-          size="row"
-          className="ah-details-toggle ah-topbar-icon"
-          aria-label={t.details}
-          title={t.details}
-          aria-expanded={detailsExpanded}
-          variant="quiet"
-          onPress={onToggleDetails}
-        >
-          <Icon name="info" />
-        </ControlButton>
         <Menu
           label={t.conversationActions}
           trigger={<Icon name="more" />}
           triggerPresentation="icon"
           triggerClassName="ah-header-more"
           triggerTestId="conversation-menu"
+          popoverClassName="ah-header-menu"
           placement="bottom end"
           heading={<p className="ah-header-full-title">{shownTitle}</p>}
           items={headerMenu}
           onAction={(id) => headerMenu.find((item) => item.id === id)?.run()}
         />
+        <div className="ah-head-read">
+          <LinkRow
+            kind="header"
+            data-testid="conversation-workspace"
+            className="ah-header-workspace"
+            href={workspaceHref}
+          >
+            {workspaceLabel}
+          </LinkRow>
+          {gitStatus}
+          {contextIndicator}
+          {modelPicker ??
+            (settings?.model || settings?.thinking ? (
+              <ControlButton
+                data-testid="conversation-details"
+                data-model={settings?.model}
+                data-thinking={settings?.thinking}
+                data-menu-summary={fallbackModel}
+                size="inline"
+                presentation="pill"
+                className="ah-set-chip ah-set-compact"
+                aria-label={t.openDetails(fallbackModel ?? "")}
+                title={fallbackModel}
+                aria-expanded={detailsExpanded}
+                onPress={onToggleDetails}
+              >
+                <span className="ah-set-model">
+                  {settings.model ?? t.modelUnknown}
+                </span>
+              </ControlButton>
+            ) : null)}
+          {openMachines?.length ? (
+            <span
+              className="ah-machine-open"
+              data-testid="machine-open"
+              title={t.machineOpen(openMachines.join(", "))}
+            >
+              <i className="ah-machine-open-dot" aria-hidden="true" />
+              <span className="ah-visually-hidden">{t.machineOpenPrefix}</span>
+              <span className="ah-machine-open-name">
+                {openMachines.join(", ")}
+              </span>
+            </span>
+          ) : null}
+        </div>
       </div>
       <NoticeSlot priority={1} className="ah-notice-area-header" />
       {titleState ? <StatusMark label={titleState} tone="info" /> : null}

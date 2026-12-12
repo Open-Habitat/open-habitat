@@ -374,21 +374,25 @@ näkyviin. Tiheys on Tiivis (`prototypes/lib/density.css`).
 
 ### Yläpalkki
 
-Yläpalkissa ovat otsikko, työtilan nimi, olennainen tila ja oikeassa reunassa
-keskustelun toiminnot näkyvinä ikoneina: uusi otsikko (kursiivi serif-H, jonka
-nurkassa päivityksen kaksi kiertävää nuolta), arkistointi ja tiedot. Tiedot
-avautuvat ponnahdusikkunaan, ja arkistointi vahvistetaan valintaikkunassa.
-Tyhjässä keskustelussa uusi otsikko on estetty, ja kuten arkistoinnin esto
-työn aikana, se kertoo syynsä. Tyhjässä keskustelussa ei ole säilytettävää,
-joten arkistoinnin tilalla on Sulje, joka poistaa keskustelun heti ilman
-vahvistusta.
+Yläpalkki on puhelimen yläpalkki kaikilla leveyksillä (Lukema):
+ylärivillä tilapiste ja otsikko, ja sen alla lukemarivi, jonka työtila, Git,
+kontekstirengas ja malli ovat kukin oma painikkeensa. Leveässä keskustelusarakkeessa
+(vähintään 520 px) Opas, Rinnakkain ja Paneeli ovat otsikon vieressä; kapeammassa
+sarakkeessa, jollaiseksi avoin paneeli tai auki oleva rail sen usein tekee, ja
+puhelimessa ne ovat ⋯-valikossa. Selitä, Tiedot, nimeäminen, uusi otsikko,
+tilannekatsaus ja arkistointi ovat aina ⋯-valikossa. Tyhjässä keskustelussa uusi
+otsikko on estetty, ja kuten arkistoinnin esto työn aikana, se kertoo syynsä
+valikon rivillä. Tyhjässä keskustelussa ei ole säilytettävää, joten arkistoinnin
+tilalla on Sulje, joka poistaa keskustelun heti ilman vahvistusta. Otsikko saa
+tilaa sarakkeen leveyden mukaan, ei sisällön mittauksen: sama leveys antaa aina
+saman yläpalkin.
 
 Malli ja ajattelutaso ovat yläpalkissa yhtenä merkkinä (esim.
 "gpt-5.5 · high"), joka avaa tiedot; tiedoissa on mallin koko tunniste
 kopioitavana ja ajattelutaso. Mallit näytetään nimillä, ei
 provider/model-tunnisteilla.
 
-Mallisirun vasemmalla puolella on kontekstin rengas ja prosentti: huomioväri
+Mallisirun vasemmalla puolella lukemarivillä on kontekstin rengas ja prosentti: huomioväri
 70 %:sta ja virheväri 90 %:sta kuten Pi:n alarivillä, merkki renkaassa Pi:n
 tiivistysrajan kohdalla, tiivistyksen aikana pyörivä kaari ja sen jälkeen "?"
 Pi:n seuraavaan vastaukseen asti. Ennen ensimmäistä vastausta rengasta ei ole,
@@ -403,8 +407,9 @@ rivinä vanhasta uuteen. Tiivistys kuuluu samaan hillittyyn riviperheeseen.
 
 ### Puhelimen yläpalkki
 
-Puhelimen yläpalkki on yksi noin 56 px korkea kokonaisuus; työpöydän sommittelu
-ei muutu. Tila näkyy pelkkänä merkkinä, tilapisteenä otsikon edessä. Otsikon
+Puhelimen yläpalkki on otsikon ja lukeman kokonaisuus, jonka työpöytä toistaa
+omalla lukemarivillään; puhelimessa lukema on yksi painike ja kaikki kohteet ovat
+vähintään 32 px. Otsikko saa kaksi riviä. Tila näkyy pelkkänä merkkinä, tilapisteenä otsikon edessä. Otsikon
 alla on yksi hiljainen painike: työtila · Gitin lähtevät ja muuttuneet ·
 kontekstirengas · malli. Ennen ensimmäistä viestiä malli on vain
 kirjoituskentässä. Alarivin napautus avaa sen alle valikon, jonka otsakkeena on

@@ -69,6 +69,17 @@ const fi = {
     invited: "Kutsuttu",
     joined: "Mukana",
   },
+  // The rail row of a shared conversation (Kasvot): said in the row's
+  // description, since the faces are decorative.
+  row: {
+    shared: "Moninpeli",
+    writing: (names: string, n: number) =>
+      `${names} ${n === 1 ? "kirjoittaa" : "kirjoittavat"}`,
+    here: (names: string, _n: number) => `${names} paikalla`,
+    invited: (names: string, n: number) =>
+      `${names} ${n === 1 ? "kutsuttu, ei vielä liittynyt" : "kutsuttu, eivät vielä liittyneet"}`,
+    nobodyHere: "ei ketään paikalla",
+  },
   // After taking full rights back or removing someone: at once (Heti).
   tookBack: (name: string) => `Otit täydet oikeudet pois henkilöltä ${name}`,
   removed: (name: string) => `Poistit henkilön ${name} keskustelusta`,
@@ -203,6 +214,13 @@ export const multiplayerText = catalog(
       full_rights: "Full rights",
     },
     you: "You",
+    row: {
+      shared: "Multiplayer",
+      writing: (names, n) => `${names} ${n === 1 ? "is" : "are"} typing`,
+      here: (names) => `${names} here`,
+      invited: (names) => `${names} invited, not joined yet`,
+      nobodyHere: "nobody here",
+    },
     people: "People in the conversation",
     present: (n) => `${formatNumber(n)} here`,
     nobody: "Only you",

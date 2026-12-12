@@ -42,14 +42,13 @@ for (const width of [1440, 390]) {
       );
       const title = page.getByTestId("workspace-title");
       const row = page.getByTestId("conversation-title");
-      // On a phone the action lives in the header menu, without the arrow.
-      const phone = width < 800;
+      // The action lives in the header menu at every width.
       const menu = page.getByTestId("conversation-menu");
-      const action = phone
-        ? page.getByRole("menuitem").and(page.getByTestId("menu-retitle"))
-        : page.getByTestId("conversation-retitle");
+      const action = page
+        .getByRole("menuitem")
+        .and(page.getByTestId("menu-retitle"));
       const openAction = async () => {
-        if (phone && !(await action.isVisible())) await menu.click();
+        if (!(await action.isVisible())) await menu.click();
       };
       await expect(title).toHaveText(original);
       for (const failed of [false, true]) {
@@ -76,14 +75,9 @@ for (const width of [1440, 390]) {
         await expect(title).toHaveText(failed ? replacement : original);
         await openAction();
         await expect(action).toBeDisabled();
-        if (phone) await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
         await expect(page.getByTestId("title-dots")).toBeVisible();
         const dots = page.getByTestId("title-dots").locator("i");
-        const arrow = page.getByTestId("title-arrow");
-        if (!phone)
-          expect(
-            await arrow.evaluate((el) => el.getAnimations().length),
-          ).toBeGreaterThan(0);
         expect(
           await dots.first().evaluate((el) => el.getAnimations().length),
         ).toBeGreaterThan(0);
@@ -91,8 +85,7 @@ for (const width of [1440, 390]) {
         expect(
           await dots.first().evaluate((el) => el.getAnimations().length),
         ).toBe(0);
-        expect(await arrow.evaluate((el) => el.getAnimations().length)).toBe(0);
-        await expect(phone ? menu : action).toBeInViewport({ ratio: 1 });
+        await expect(menu).toBeInViewport({ ratio: 1 });
         if (!failed) {
           expect(
             (await new AxeBuilder({ page }).exclude(".ah-feed").analyze())
@@ -115,12 +108,11 @@ for (const width of [1440, 390]) {
         await expect(title).toHaveText(replacement);
         await openAction();
         await expect(action).toBeEnabled();
-        if (phone) await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
         await page.emulateMedia({
           colorScheme,
           reducedMotion: "no-preference",
         });
-        expect(await arrow.evaluate((el) => el.getAnimations().length)).toBe(0);
         expect(
           await dots.first().evaluate((el) => el.getAnimations().length),
         ).toBe(0);

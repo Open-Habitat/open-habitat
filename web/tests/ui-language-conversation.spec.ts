@@ -1,4 +1,5 @@
 import { hostOrigin } from "../test-ports.mjs";
+import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 // The conversation in English (en-conversation): a browser whose language is
@@ -52,10 +53,7 @@ test("@ui-language-conversation a conversation, its turn and details read in Eng
     .and(page.locator('[data-tool-name="bash"]'));
   await expect(bash).toContainText("done");
 
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("workspace-details"))
-    .click();
+  await pressHeaderRow(page, "details");
   await expect(page.getByText("Native ID", { exact: true })).toBeVisible();
   await expect(page.getByText("Browser control").first()).toBeVisible();
   await expect(page.getByText("Natiivi tunniste")).toHaveCount(0);

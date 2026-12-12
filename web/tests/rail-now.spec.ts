@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
+import { expectHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
@@ -193,7 +194,7 @@ test("@rail-now an unsent conversation is reachable before creation replies and 
       "my unsent draft",
     );
     await expect(row.getByTestId("rail-close-conversation")).toBeEnabled();
-    await expect(page.getByTestId("dialog-close")).toBeEnabled();
+    await expectHeaderRow(page, "close", "enabled");
     await row.hover();
     await row.getByTestId("rail-close-conversation").click();
     await expect(row).toHaveCount(0);
@@ -244,7 +245,7 @@ test("@rail-now closing a refused creation removes its row and draft", async ({
     await expect(page.getByTestId("message-input")).toHaveValue(
       "discarded draft",
     );
-    await expect(page.getByTestId("dialog-close")).toBeEnabled();
+    await expectHeaderRow(page, "close", "enabled");
     await row.hover();
     await row.getByTestId("rail-close-conversation").click();
     await expect(row).toHaveCount(0);

@@ -268,6 +268,7 @@ export function ViewSplit({
   max,
   panel,
   children,
+  onMeasure,
   onResize,
   onReset,
   onShowConversation,
@@ -280,12 +281,25 @@ export function ViewSplit({
   max: number;
   panel: ReactNode;
   children: ReactNode;
+  /** The room the split has, in pixels: the window less the rail, which is
+   * what the panel and the conversation share. */
+  onMeasure?: (total: number) => void;
   onResize: (width: number) => void;
   onReset: () => void;
   onShowConversation: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; width: number } | null>(null);
+  useEffect(() => {
+    const element = root.current;
+    if (!element || !onMeasure || typeof ResizeObserver === "undefined") return;
+    // Closed, the split has no box of its own and reports nothing.
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth) onMeasure(element.clientWidth);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [onMeasure]);
   const pointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();

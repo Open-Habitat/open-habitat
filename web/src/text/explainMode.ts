@@ -94,7 +94,6 @@ const fi = {
     close: "Sulje nauha",
   },
   entry: "Selitä tämä näkymä",
-  toggle: "Selitä",
   workerLegend: {
     caption: "Workerien merkit",
     working: "Työskentelee",
@@ -377,26 +376,21 @@ const fi = {
     X03: {
       name: "Selitä tämä näkymä",
       lead: "Avaa selitystilan siinä näkymässä, jossa olet.",
-      know: "Sama tila kuin aloitussivun nauhassa; se löytyy aina Tilivalikosta ja puhelimella myös ⋯-valikosta.",
-    },
-    X05: {
-      name: "Selitä",
-      lead: "Avaa selitystilan tilakortista.",
-      know: "Toinen painallus lopettaa tilan. Tilakortin saa takaisin palkin tilanteesta ylhäältä.",
+      know: "Sama tila kuin aloitussivun nauhassa; se löytyy aina Tilivalikosta ja keskustelussa myös ⋯-valikosta.",
     },
     Y01: {
       name: "Keskustelun nimi",
       lead: "Napsauta nimeä, niin voit kirjoittaa keskustelulle oman nimen.",
       know: "Ensimmäisen viestin jälkeen nimi syntyy itsestään; oma nimesi pysyy, kunnes vaihdat sen.",
       try: "Nimeä uudelleen",
-      menu: "Puhelimella myös ⋯ › Nimeä uudelleen.",
+      menu: "Myös ⋯ › Nimeä uudelleen.",
     },
     Y02: {
       name: "Työtila",
       lead: "Vie työtilan sivulle: esittely, Git-tila ja muut avoimet keskustelut.",
       know: "Työtila on kansio palvelimella, yleensä Git-repo, ja agentti työskentelee siinä.",
       try: "Avaa työtila",
-      menu: "Kapealla näytöllä nimi on ⋯-valikon ylimmällä rivillä.",
+      menu: "Puhelimella nimi on ⋯-valikon rivi.",
     },
     Y03: {
       name: "Keskustelun tila",
@@ -440,21 +434,18 @@ const fi = {
       know: "Katsaus tulee keskustelun yläpuolelle korttina. Se ei mene agentin muistiin.",
       try: "Tee katsaus",
       grey: "Harmaa, kun keskustelussa ei ole vielä viestejä.",
-      menu: "Kapealla näytöllä ⋯ › Tee tilannekatsaus nyt.",
     },
     Y10: {
       name: "Luo uusi otsikko",
       lead: "Antaa keskustelulle uuden nimen sen nykyisen sisällön mukaan.",
       know: "Hyödyllinen, kun keskustelu on kääntynyt toiseen aiheeseen kuin se alkoi.",
       try: "Luo otsikko",
-      menu: "Kapealla näytöllä ⋯ › Luo uusi otsikko.",
     },
     Y11: {
       name: "Arkistoi",
       lead: "Siirtää keskustelun pois listoilta. Mitään ei poisteta.",
       know: "Arkistoidun keskustelun saat takaisin työtilan sivun arkistosta.",
       grey: "Harmaa, kun agentin vuoro on kesken: odota, että se päättyy.",
-      menu: "Kapealla näytöllä ⋯ › Arkistoi.",
     },
     Y12: {
       name: "Sulje",
@@ -466,12 +457,11 @@ const fi = {
       lead: "Näyttää keskustelun perustiedot: työtilan, mallin, ajattelutason ja aloitusajan.",
       know: "Tunnisteen voi kopioida, jos haluat jatkaa samaa keskustelua päätteessä.",
       try: "Avaa tiedot",
-      menu: "Kapealla näytöllä ⋯ › Tiedot.",
     },
     Y14: {
       name: "Keskustelun toiminnot",
-      lead: "Kokoaa keskustelun toiminnot, jotka eivät nyt mahdu riville.",
-      know: "Valikossa on vain se, mitä rivillä ei näy; leveämmässä ikkunassa samat ovat suoraan rivillä.",
+      lead: "Kokoaa keskustelun harvemmin tarvitut toiminnot: Selitä, Tiedot, nimeäminen, tilannekatsaus ja arkistointi.",
+      know: "Kapealla näytöllä ja puhelimella valikossa ovat myös Opas, Editori ja Pääte. Työtila, Git, konteksti ja malli ovat otsikon alla omina painikkeinaan.",
       try: "Avaa valikko",
     },
     Y15: {
@@ -2586,7 +2576,6 @@ export const explainModeText = catalog(
       close: "Close the strip",
     },
     entry: "Explain this view",
-    toggle: "Explain",
     workerLegend: {
       caption: "Worker marks",
       working: "Working",
@@ -2869,26 +2858,21 @@ export const explainModeText = catalog(
       X03: {
         name: "Explain this view",
         lead: "Opens the explain mode in the view you are in.",
-        know: "The same mode as the start page's strip; it is always in the account menu, and on a phone also in ⋯.",
-      },
-      X05: {
-        name: "Explain",
-        lead: "Opens the explain mode at the state card.",
-        know: "A second press ends the mode. The state in the bar at the top brings the state card back.",
+        know: "The same mode as the start page's strip; it is always in the account menu, and in a conversation also in ⋯.",
       },
       Y01: {
         name: "Conversation name",
         lead: "Click the name to give the conversation a name of your own.",
         know: "After the first message a name appears by itself; yours stays until you change it.",
         try: "Rename",
-        menu: "On a phone also ⋯ › Rename.",
+        menu: "Also ⋯ › Rename.",
       },
       Y02: {
         name: "Workspace",
         lead: "Takes you to the workspace page: introduction, Git state and other open conversations.",
         know: "A workspace is a folder on the server, usually a Git repository, and the agent works in it.",
         try: "Open the workspace",
-        menu: "On a narrow screen the name is the top row of ⋯.",
+        menu: "On a phone the name is a row of ⋯.",
       },
       Y03: {
         name: "Conversation state",
@@ -2932,21 +2916,18 @@ export const explainModeText = catalog(
         know: "The recap appears as a card above the conversation. It does not enter the agent's memory.",
         try: "Make a recap",
         grey: "Grey while the conversation has no messages yet.",
-        menu: "On a narrow screen ⋯ › Make a recap now.",
       },
       Y10: {
         name: "Create a new title",
         lead: "Gives the conversation a new name from what it is about now.",
         know: "Useful when the conversation has turned to another subject than it began with.",
         try: "Create a title",
-        menu: "On a narrow screen ⋯ › Create a new title.",
       },
       Y11: {
         name: "Archive",
         lead: "Moves the conversation off the lists. Nothing is deleted.",
         know: "Bring an archived conversation back from the workspace page's archive.",
         grey: "Grey while the agent's turn is on: wait for it to end.",
-        menu: "On a narrow screen ⋯ › Archive.",
       },
       Y12: {
         name: "Close",
@@ -2958,12 +2939,11 @@ export const explainModeText = catalog(
         lead: "Shows the conversation's basics: workspace, model, thinking level and when it started.",
         know: "Copy the identifier if you want to continue the same conversation in a terminal.",
         try: "Open details",
-        menu: "On a narrow screen ⋯ › Details.",
       },
       Y14: {
         name: "Conversation actions",
-        lead: "Holds the conversation's actions that do not fit on the row right now.",
-        know: "It lists only what the row does not show; in a wider window the same are on the row.",
+        lead: "Holds the conversation's less used actions: Explain, Details, renaming, the recap and archiving.",
+        know: "On a narrow screen and on a phone it also holds the guide, the editor and the terminal. The workspace, Git, context and model are buttons under the title.",
         try: "Open the menu",
       },
       Y15: {

@@ -1,5 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
+import { headerRow, openHeaderMenu } from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 const agent = "pi:11111111-1111-4111-8111-111111111111";
@@ -22,14 +23,12 @@ test("@archive archive refusal shows in the workspace it left for and stays ther
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
   await page.goto(`/agents/${agent}`);
-  const archive = page
-    .locator(".ah-agent-header")
-    .getByTestId("archive-conversation");
   // The native census can be momentarily unknown on a loaded host; that is
   // not a refusal, so look again from a fresh view.
   for (let attempt = 0; ; attempt++) {
     try {
-      await expect(archive).toBeEnabled({ timeout: 10000 });
+      await openHeaderMenu(page);
+      await expect(headerRow(page, "archive")).toBeEnabled({ timeout: 10000 });
       break;
     } catch (error) {
       if (attempt === 2) throw error;
@@ -56,7 +55,7 @@ test("@archive archive refusal shows in the workspace it left for and stays ther
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 20 });
   try {
-    await archive.click();
+    await headerRow(page, "archive").click();
     await expect(page).toHaveURL(/\/workspaces\/[^/?]+$/);
     await expect(page.getByTestId("archive-error")).toBeVisible({
       timeout: 15000,

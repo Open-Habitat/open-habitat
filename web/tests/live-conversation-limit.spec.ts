@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
+import { expectHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 // The administrator's limit on conversations working at once
@@ -91,7 +92,7 @@ async function refused(page: Page, id: string) {
   expect(
     Math.abs(bounds.x + bounds.width - entry.x - entry.width),
   ).toBeLessThanOrEqual(1);
-  await expect(page.getByTestId("dialog-close")).toBeEnabled();
+  await expectHeaderRow(page, "close", "enabled");
   return card;
 }
 

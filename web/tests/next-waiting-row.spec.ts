@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Browser } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
+import { pressHeaderRow } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
 
 test.use({
@@ -86,9 +87,9 @@ async function elsewhere(browser: Browser) {
 // A status the spec rewrites comes with no event of its own, so nothing
 // reads it again; the person's own check (Tiedot › Tarkista) does.
 async function recheck(page: Page) {
-  await page.getByTestId("workspace-details").click();
+  await pressHeaderRow(page, "details");
   await page.getByTestId("conversation-recheck").click();
-  await page.getByTestId("workspace-details").click();
+  await pressHeaderRow(page, "details");
 }
 async function hold(page: Page) {
   await page.request.get("/fixture/scenario?value=pi-visual-hold");
@@ -421,10 +422,7 @@ test("@next-waiting-row question, failed send and archive close the window", asy
   await expect(page.getByTestId("composer-stop")).toHaveCount(0, {
     timeout: 30000,
   });
-  await page
-    .locator(".ah-agent-header")
-    .getByTestId("archive-conversation")
-    .click();
+  await pressHeaderRow(page, "archive");
   await expect(page.getByTestId("archive-notice")).toBeVisible();
   await expect(line(page)).toHaveCount(0);
   await writer.context().close();

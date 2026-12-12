@@ -25,6 +25,7 @@ import {
   ConversationTimeline,
   HeldStartFailure,
   InlineNotice,
+  OutboxMessage,
   PermissionLine,
   PermissionQuestion,
   SendObservation,
@@ -42,6 +43,7 @@ import {
   type ArchiveControlsProps,
   archiveAction,
 } from "../components/ArchiveControls";
+import { attachmentsIn } from "../components/AttachmentChips";
 import { agentPresentation } from "../components/agentPresentation";
 import { BackgroundStrip, type WorkerAsk } from "../components/BackgroundStrip";
 import { BashToolCard } from "../components/BashToolCard";
@@ -188,7 +190,12 @@ import {
   timelineItems,
   unsavedDayItem,
 } from "./HistoryView";
-import { piNotRunning, restoreToDraft, useHeldMessages } from "./heldMessages";
+import {
+  piNotRunning,
+  readHeld,
+  restoreToDraft,
+  useHeldMessages,
+} from "./heldMessages";
 import {
   ApprovalCard,
   OwnerPeopleBand,
@@ -209,6 +216,15 @@ import {
 } from "./namingRefusal";
 import { useNextWaitingWindow } from "./nextWaiting";
 import { type OfferReplyControl, useProvideOfferReply } from "./offerReply";
+import {
+  enqueue,
+  enqueueFirst,
+  hostReachable,
+  readOutbox,
+  remove as removeFromOutbox,
+  useOutbox,
+  useOutboxLead,
+} from "./outbox";
 import { sshTarget } from "./ownMachines";
 import {
   OwnMachineUseProvider,
@@ -1200,9 +1216,10 @@ function BrowserConversationContent({
     text,
     keepDraft,
     replyTo,
+    commandId,
   ) => {
     held.setNotice("");
-    return submitQueueDirect(kind, text, keepDraft, replyTo);
+    return submitQueueDirect(kind, text, keepDraft, replyTo, commandId);
   };
   const sendHeld: typeof held.submit = (text, ...rest) => {
     releaseUnknown(text);
@@ -1373,7 +1390,12 @@ function BrowserConversationContent({
     : !notStarted && !tellWorking && current?.state === "accepted"
       ? txt.waitIdle
       : undefined;
-  const tell = (text: string, replyTo?: ReplyTo) => {
+  const tell = (
+    text: string,
+    replyTo?: ReplyTo,
+    command?: string,
+    mode: "steer" | "follow_up" = workingMode,
+  ) => {
     dismissRecapOnSend();
     rest.onSend();
     if (notStarted)
@@ -1381,11 +1403,11 @@ function BrowserConversationContent({
         text,
         canChooseFirstModel ? modelChoice : undefined,
         true,
-        undefined,
+        command,
         replyTo,
       );
-    else if (tellWorking) void submitQueue(workingMode, text, true, replyTo);
-    else void submit(text, true, undefined, replyTo);
+    else if (tellWorking) void submitQueue(mode, text, true, replyTo, command);
+    else void submit(text, true, command, replyTo);
   };
   // An AI provider refusing the person's sign-in (aiSignIn.ts). This
   // conversation is refused when its own newest reply was refused and the
@@ -1577,6 +1599,11 @@ function BrowserConversationContent({
   // the way the send button would send it then, once it can. A view that
   // turns out unable to send gives them back into the field and says why,
   // and so does leaving the conversation before they went.
+  // The connection is down by the banner's test: a message written now waits
+  // in the outbox. That the stream is down does not prove the host cannot be
+  // reached, so the outbox asks it before holding a message back.
+  const degraded = connectionQuiet || journalOffline;
+  const offline = serverUnavailable || degraded;
   const keptKey = `${identity}:${id ?? ""}`;
   // Stored as they are kept, so a reload or a closed tab loses none of them.
   const keptStorage = id ? `nah:${identity}:kept:${id}` : "";
@@ -1626,6 +1653,32 @@ function BrowserConversationContent({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the first kept message goes when the view's state allows it.
   useEffect(() => {
     const next = keptItems[0];
+    // Messages kept while the connection was still believed good were
+    // written before everything in the outbox: they join it, ahead of it,
+    // rather than waiting on a send that cannot go or being given back.
+    if (
+      next &&
+      id &&
+      offline &&
+      !keptItems.some((k) => attachmentsIn(k.text).length)
+    ) {
+      const now = Date.now();
+      if (
+        enqueueFirst(
+          identity,
+          id,
+          keptItems.map((k) => ({
+            command_id: crypto.randomUUID(),
+            text: k.text,
+            ...(k.replyTo ? { reply_to: k.replyTo } : {}),
+            created: now,
+          })),
+        )
+      ) {
+        setKept(() => []);
+        return;
+      }
+    }
     if (!next || (tellBlocked && sendWhenReady)) return;
     if (tellBlocked)
       return giveBackKept(
@@ -1635,7 +1688,7 @@ function BrowserConversationContent({
     if (next.mode && tellWorking)
       void submitQueue(next.mode, next.text, true, next.replyTo);
     else tell(next.text, next.replyTo);
-  }, [keptItems, tellBlocked, sendWhenReady]);
+  }, [keptItems, tellBlocked, sendWhenReady, offline]);
   // Messages kept by a view that is gone (left, reloaded) were never sent:
   // they come back into the field rather than go later unasked.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per conversation shown.
@@ -1651,6 +1704,104 @@ function BrowserConversationContent({
     if (Array.isArray(left) && left.length)
       restoreKept(left.map((k) => String(k.text)));
   }, [keptStorage]);
+  // The outbox: plain messages written while the connection is down, or
+  // behind others that still wait, in the order they were written. They are
+  // kept on this device and go, one at a time and each under its own command
+  // ID, the way the send button would send them once the view can act; from
+  // then on the ordinary send path owns the outcome.
+  const outbox = useOutbox(identity, id);
+  const queueing = !!id && !!csrf && (outbox.length > 0 || offline);
+  const outboxLead = useOutboxLead(
+    `nah-outbox:${identity}:${id ?? ""}`,
+    outbox.length > 0,
+  );
+  // The composer lets a message through while it is queueing, so the outbox
+  // can take it; whatever the outbox cannot keep is refused as before.
+  // A message whose outcome is unknown blocks the next one, as it blocks a
+  // send, so that its text is not sent again behind it.
+  const outcomeUnknown =
+    !!ambiguous && !notStarted && !busy && !awaitingOutcome;
+  const outboxAccepts =
+    queueing &&
+    !outcomeUnknown &&
+    archive?.archive !== "archived" &&
+    archive?.archive !== "unknown" &&
+    !modelBlocked &&
+    !statusLost &&
+    current?.auth_error !== "pi_model_unsupported" &&
+    !attachmentsIn(draft).length;
+  /** Puts a message into the outbox. False leaves it where it is (storage
+   * refused it, or it carries an attachment, which is not queued). */
+  const queueOut = (text: string, replyTo?: ReplyTo) => {
+    if (!id || !text.trim() || attachmentsIn(text).length) return false;
+    if (!enqueue(identity, id, text, replyTo)) return false;
+    changeDraft("");
+    return true;
+  };
+  /** Takes over a message written while the connection is down (or while
+   * others wait): it is in the outbox before anything else happens, and the
+   * outbox decides when it goes. False leaves the message to the caller. */
+  const viaOutbox = (text: string) =>
+    queueing &&
+    !outcomeUnknown &&
+    !!text.trim() &&
+    !attachmentsIn(text).length &&
+    queueOut(text, takeReply(text));
+  const heldStorage = id
+    ? `nah:${identity}:held:${id}`
+    : `nah:${identity}:held:`;
+  const handedOver = (command: string) =>
+    sessionStorage.getItem(sendKey) === command ||
+    readHeld(heldStorage).some((l) => l.command_id === command);
+  const outboxHead = outbox[0];
+  const [probeTick, setProbeTick] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the head goes when the view can act on it; the state it reads is listed.
+  useEffect(() => {
+    void probeTick;
+    if (
+      !id ||
+      !outboxHead ||
+      !outboxLead ||
+      serverUnavailable ||
+      tellBlocked ||
+      keptItems.length ||
+      !csrf
+    )
+      return;
+    let live = true;
+    let timer: number | undefined;
+    void (async () => {
+      if (degraded && !(await hostReachable())) {
+        if (live)
+          timer = window.setTimeout(() => setProbeTick((n) => n + 1), 3000);
+        return;
+      }
+      if (!live) return;
+      // Another tab or an earlier run of this effect may have sent it.
+      const [first] = readOutbox(identity, id);
+      if (first?.command_id !== outboxHead.command_id) return;
+      tell(first.text, first.reply_to, first.command_id, "follow_up");
+      if (handedOver(first.command_id))
+        removeFromOutbox(identity, id, first.command_id);
+    })();
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [
+    outboxHead?.command_id,
+    outboxLead,
+    degraded,
+    serverUnavailable,
+    tellBlocked,
+    keptItems.length,
+    csrf,
+    current,
+    busy,
+    held.busy,
+    sendObservation,
+    probeTick,
+  ]);
   // Kerro agentille on an ended worker's row: this conversation started it.
   // A request during a turn waits as a follow-up; a steer would redirect
   // the turn the person started.
@@ -2782,7 +2933,7 @@ function BrowserConversationContent({
                     ? sendBlocked
                     : problem || txt.loading,
               },
-          sendWhenReady,
+          sendWhenReady: sendWhenReady || outboxAccepts,
           waiting:
             waiting && refusedHere
               ? waitingLine(waiting.provider, draft !== waiting.text)
@@ -2790,36 +2941,57 @@ function BrowserConversationContent({
           onSendNow: (text = draft) => {
             if (holdForSignIn(text)) return;
             setSignedInNotice(undefined);
-            if (keeps) return keep(text);
-            if (text !== draft) changeDraft(text);
-            if (draft.trim() && canSend) {
-              dismissRecapOnSend();
-              rest.onSend();
+            const direct = () => {
+              if (keeps) return keep(text);
+              if (text !== draft) changeDraft(text);
+              if (draft.trim() && canSend) {
+                dismissRecapOnSend();
+                rest.onSend();
+              }
+              if (notStarted) {
+                // A new conversation's first message carries the model
+                // chosen in its field, as a direct first send does.
+                if (canSend)
+                  sendHeld(
+                    text,
+                    canChooseFirstModel ? modelChoice : undefined,
+                    false,
+                    undefined,
+                    takeReply(text),
+                  );
+              } else void submit(text, false, undefined, takeReply(text));
+            };
+            if (!viaOutbox(text)) {
+              // Nothing goes past the messages that wait, in order.
+              if (outbox.length) return held.setNotice(txt.outboxFirst);
+              direct();
             }
-            if (notStarted) {
-              // A new conversation's first message carries the model
-              // chosen in its field, as a direct first send does.
-              if (canSend)
-                sendHeld(
-                  text,
-                  canChooseFirstModel ? modelChoice : undefined,
-                  false,
-                  undefined,
-                  takeReply(text),
-                );
-            } else void submit(text, false, undefined, takeReply(text));
           },
           onSteer: (text = draft) => {
-            if (keeps) return keep(text, "steer");
-            if (text !== draft) changeDraft(text);
-            if (draft.trim()) dismissRecapOnSend();
-            void submitQueue("steer", text, false, takeReply(text));
+            const direct = () => {
+              if (keeps) return keep(text, "steer");
+              if (text !== draft) changeDraft(text);
+              if (draft.trim()) dismissRecapOnSend();
+              void submitQueue("steer", text, false, takeReply(text));
+            };
+            if (!viaOutbox(text)) {
+              // Nothing goes past the messages that wait, in order.
+              if (outbox.length) return held.setNotice(txt.outboxFirst);
+              direct();
+            }
           },
           onFollowUp: (text = draft) => {
-            if (keeps) return keep(text, "follow_up");
-            if (text !== draft) changeDraft(text);
-            if (draft.trim()) dismissRecapOnSend();
-            void submitQueue("follow_up", text, false, takeReply(text));
+            const direct = () => {
+              if (keeps) return keep(text, "follow_up");
+              if (text !== draft) changeDraft(text);
+              if (draft.trim()) dismissRecapOnSend();
+              void submitQueue("follow_up", text, false, takeReply(text));
+            };
+            if (!viaOutbox(text)) {
+              // Nothing goes past the messages that wait, in order.
+              if (outbox.length) return held.setNotice(txt.outboxFirst);
+              direct();
+            }
           },
           onModeChange: setWorkingMode,
           onInterrupt:
@@ -3552,6 +3724,7 @@ function BrowserConversationContent({
                             entries.length ||
                               held.waiting.length ||
                               keptItems.length ||
+                              outbox.length ||
                               liveRow ||
                               ownMessage
                             ? "ready"
@@ -3680,6 +3853,32 @@ function BrowserConversationContent({
                                 },
                               ),
                             })),
+                          ...outbox.map((o) => ({
+                            id: `outbox:${o.command_id}`,
+                            kind: "user",
+                            content: (
+                              <OutboxMessage
+                                text={o.text}
+                                onEdit={() => {
+                                  if (!id) return;
+                                  const gone = removeFromOutbox(
+                                    identity,
+                                    id,
+                                    o.command_id,
+                                  );
+                                  if (gone) restoreKept([gone.text]);
+                                }}
+                                onCancel={() => {
+                                  if (id)
+                                    removeFromOutbox(
+                                      identity,
+                                      id,
+                                      o.command_id,
+                                    );
+                                }}
+                              />
+                            ),
+                          })),
                           ...keptItems.map((k) => ({
                             id: `kept:${k.id}`,
                             kind: "user",

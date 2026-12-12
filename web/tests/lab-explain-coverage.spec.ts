@@ -331,7 +331,6 @@ for (const width of [1440, 390]) {
         "context-ring",
         "guide-toggle",
         "assets-chip",
-        "workspace-details",
         "conversation-model",
         "conversation-menu",
         "toggle-terminal",

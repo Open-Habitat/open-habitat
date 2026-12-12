@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { expectHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 const evidence = "test-results/evidence";
@@ -39,9 +40,7 @@ test("@visual unhappy states remain explicit", async ({ page }) => {
   await expect(
     page.locator('[data-testid="operation-progress"][data-state="partial"]'),
   ).toBeVisible();
-  const title = page.getByTestId("conversation-retitle");
-  await expect(title).toBeDisabled();
-  await expect(title).toHaveAttribute("aria-describedby", /.+/);
+  await expectHeaderRow(page, "retitle", "disabled");
   await expect(page.getByTestId("message-input")).toHaveAttribute("readonly");
   if (process.env.OH_VISUAL_CAPTURE === "1")
     await page.screenshot({

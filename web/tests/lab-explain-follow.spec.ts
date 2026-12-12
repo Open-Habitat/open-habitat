@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { snapshot as capture } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
+import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
 
 // Selitystila's default following card: the card
@@ -75,7 +76,7 @@ for (const locale of ["fi-FI", "en-US"]) {
         .route("https://github.com/**", (route) =>
           route.fulfill({ body: "synthetic GitHub" }),
         );
-      await page.getByTestId("explain-toggle").click();
+      await pressHeaderRow(page, "explain");
       const ring = await centre(page, "context-ring");
       await page.mouse.move(ring.x, ring.y);
       await expect(card(page)).toHaveAttribute("data-card", "Y05");
@@ -160,7 +161,7 @@ test.describe("motion allowed", () => {
     test.setTimeout(90000);
     await signIn(page);
     await answered(page);
-    await page.getByTestId("explain-toggle").click();
+    await pressHeaderRow(page, "explain");
     await expect(bar(page)).toBeVisible();
 
     // Beside the pointer, below right, with no report button to press.
@@ -233,8 +234,7 @@ test.describe("motion allowed", () => {
     test.setTimeout(90000);
     await signIn(page);
     await answered(page);
-    await page.getByTestId("explain-toggle").focus();
-    await page.keyboard.press("Enter");
+    await pressHeaderRow(page, "explain", "keyboard");
     await expect(bar(page)).toBeVisible();
     await page.getByTestId("context-ring").focus();
     await page.keyboard.press("Shift+Tab");
@@ -262,7 +262,7 @@ test.describe("reduced motion", () => {
     test.setTimeout(90000);
     await signIn(page);
     await answered(page);
-    await page.getByTestId("explain-toggle").click();
+    await pressHeaderRow(page, "explain");
     await expect(bar(page)).toBeVisible();
     const input = await centre(page, "message-input");
     await page.mouse.move(input.x, input.y);

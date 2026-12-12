@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { MemoryRouter } from "react-router";
 import { StreamingActivityPreview } from "../test/StreamingActivityPreview";
 import { AgentTurn, ThinkingRow } from "./AgentTurn";
-import { ArchiveControls } from "./ArchiveControls";
 import { BashToolCard } from "./BashToolCard";
 import {
   AssistantMessage,
@@ -545,40 +544,6 @@ export const LiveToolLight: Story = {
 export const LiveToolDark: Story = {
   render: () => <LiveToolRow name="bash" state="running" />,
   globals: { theme: "dark" },
-};
-
-export const ArchiveConfirmation: Story = {
-  render: () => (
-    <ArchiveControls
-      state="active"
-      eligible
-      busy={false}
-      onArchive={noop}
-      onRestore={noop}
-    />
-  ),
-};
-export const ArchiveWriterConflict: Story = {
-  render: () => (
-    <ArchiveControls
-      state="active"
-      eligible={false}
-      busy={false}
-      onArchive={noop}
-      onRestore={noop}
-    />
-  ),
-};
-export const ArchiveAnnotationUnavailable: Story = {
-  render: () => (
-    <ArchiveControls
-      state="unknown"
-      eligible={false}
-      busy={false}
-      onArchive={noop}
-      onRestore={noop}
-    />
-  ),
 };
 
 export const SettledTurn: Story = {

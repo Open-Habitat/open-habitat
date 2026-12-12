@@ -1,6 +1,7 @@
 import type { Page, Response } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
+import { expectHeaderRow, pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 test.use({
@@ -72,10 +73,7 @@ test("@archive an archived conversation leaves the rail once while a snapshot re
   // The third is archived from its own view's archive action.
   await rows[2].getByTestId("agent-link").click();
   await expect(page).toHaveURL(/\/agents\//);
-  const ownArchive = page
-    .locator(".ah-agent-header")
-    .getByTestId("archive-conversation");
-  await expect(ownArchive).toBeEnabled();
+  await expectHeaderRow(page, "archive", "enabled");
 
   // Every DOM change is sampled, so a row back for a single render counts.
   await page.evaluate((watched) => {
@@ -158,7 +156,7 @@ test("@archive an archived conversation leaves the rail once while a snapshot re
   // The open conversation from its own archive action, inside another read.
   await holdSnapshot(page);
   const reply = page.waitForResponse(isArchive);
-  await ownArchive.click();
+  await pressHeaderRow(page, "archive");
   expect((await reply).status()).toBe(200);
   await expect(page).toHaveURL(/\/workspaces\/[^/?]+$/);
   since = Date.now();

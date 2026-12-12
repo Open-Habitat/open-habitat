@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
-import { openedConversation } from "./conversation-view";
+import {
+  expectHeaderRow,
+  openedConversation,
+  pressHeaderRow,
+} from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 // Sending before Pi runs (Jari 16.10.2026, proto-queued-send): the field is
@@ -315,10 +319,8 @@ test("@queued-send a never-started conversation holding another agent's message 
   await expect
     .poll(async () => (await status(page, id)).state)
     .toBe("start_failed");
-  const header = page.locator(".ah-agent-header");
-  const close = header.getByTestId(/^(close|dialog-close|process-close)$/);
   // Empty, it can be closed as it is.
-  await expect(close).toBeEnabled();
+  await expectHeaderRow(page, "close", "enabled");
   // As open-habitat agent message create --delivery follow-up from outside.
   const sent = await page.request.get(
     `/fixture/agent-message?${new URLSearchParams({ target: id, kind: "follow_up", text: "Synthetic brief from another agent." })}`,
@@ -343,14 +345,14 @@ test("@queued-send a never-started conversation holding another agent's message 
   });
   // Closing would lose the message: the page does not offer it (the
   // daemon refuses it the same way, never-started Go tests).
-  await expect(close).toBeDisabled();
+  await expectHeaderRow(page, "close", "disabled");
   // Taken back, nothing is left to lose and it closes for good.
   await page.getByTestId("take-back").click();
   await expect
     .poll(async () => (await status(page, id)).held_others?.length)
     .toBe(0);
-  await expect(close).toBeEnabled();
-  await close.click();
+  await expectHeaderRow(page, "close", "enabled");
+  await pressHeaderRow(page, "close");
   await expect.poll(() => closes).toEqual([200]);
   await expect(page).toHaveURL(/\/workspaces\/ws_[^?]*$/);
   await page.reload();

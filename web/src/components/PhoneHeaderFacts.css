@@ -10,9 +10,6 @@
     flex-wrap: nowrap;
     gap: var(--ah-s1);
   }
-  .ah-agent-header .ah-agent-topline::after {
-    display: none;
-  }
   .ah-agent-header .ah-agent-topline > * {
     order: 1;
   }
@@ -28,35 +25,21 @@
     left: 0;
     transform: none;
   }
+  .ah-agent-header .ah-head-read {
+    display: contents;
+  }
+  .ah-agent-header .ah-head-read > .ah-machine-open {
+    order: 1;
+  }
   .ah-agent-header
     .ah-agent-topline
-    > :is(
-      .ah-header-workspace,
-      .ah-gs-chip,
-      .ah-ctx-chip,
-      .ah-set-chip,
-      .ah-editor-controls,
-      .ah-terminal-toggle,
-      .ah-guide-toggle,
-      .ah-header-recap,
-      .ah-retitle,
-      .ah-archive-control,
-      .ah-details-toggle,
-      .ah-header-sep
-    ),
+    > :is(.ah-editor-controls, .ah-terminal-toggle, .ah-guide-toggle),
   .ah-agent-header
-    .ah-agent-topline
-    > :has(
-      > :is(
-          .ah-header-recap,
-          .ah-retitle,
-          .ah-archive-control,
-          .ah-details-toggle
-        )
-    ) {
+    .ah-head-read
+    > :is(.ah-header-workspace, .ah-gs-chip, .ah-ctx-chip, .ah-set-chip) {
     display: none;
   }
-  .ah-agent-header .ah-agent-topline > .md-chip-picker {
+  .ah-agent-header .ah-head-read > .md-chip-picker {
     display: contents;
   }
   .ah-agent-header .md-chip-picker > summary {
@@ -79,15 +62,32 @@
   .ah-agent-header .ah-agent-topline > [data-testid$="-waiting"] {
     order: -1;
     align-self: flex-start;
-    width: 16px;
-    height: 26px;
-    min-width: 16px;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
     padding: 0;
     font-size: 0;
     margin-inline-start: calc(100px - var(--ah-topbar-pad-inline));
   }
+  /* A long title takes two lines rather than one clipped one, and the
+     rename button under it is a target of at least 32 px. */
   .ah-agent-header .ah-title-row h1 {
     line-height: 1.25;
+    white-space: normal;
+  }
+  .ah-agent-header .ah-title-row h1:not(:has(> .ah-title-rename)),
+  .ah-agent-header .ah-title-rename {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    line-height: 1.25;
+  }
+  .ah-agent-header .ah-title-rename {
+    min-height: 32px;
+    padding-block: 0;
+    box-sizing: border-box;
+    -webkit-box-pack: center;
   }
   .ah-agent-header .ah-phone-facts {
     display: flex;
@@ -97,9 +97,9 @@
     width: 100%;
     min-width: 0;
     height: auto;
-    min-height: 0;
+    min-height: 32px;
     margin: 0;
-    padding: 1px 0;
+    padding: 4px 0;
     border: 0;
     border-radius: var(--ah-s1);
     background: transparent;

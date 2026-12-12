@@ -42,7 +42,7 @@ function view(props: Partial<Parameters<typeof WorkerView>[0]>) {
   );
 }
 
-it("puts the worker's Git, pull request, context and model on the title row", () => {
+it("puts the worker's Git, pull request, context and model on the reading row", () => {
   const work = {
     run_id: run.run_id,
     git: "available" as const,
@@ -86,8 +86,9 @@ it("puts the worker's Git, pull request, context and model on the title row", ()
   const pr = row?.querySelector('[data-testid="worker-pr"]');
   expect(pr?.getAttribute("href")).toBe(work.pull_request.url);
   expect(pr?.textContent).toContain("PR #418");
-  // Git, then the pull request, then context and model, as in a conversation.
-  const order = [...(row?.children ?? [])]
+  // Git, then the pull request, then context and model, as in a conversation,
+  // on the reading row under the title.
+  const order = [...(row?.querySelector(".ah-head-read")?.children ?? [])]
     .map((el) => el.getAttribute("data-testid"))
     .filter((id) =>
       ["git-chip", "worker-pr", "context-ring", "worker-model"].includes(

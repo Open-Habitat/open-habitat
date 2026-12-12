@@ -66,8 +66,6 @@ for (const width of [390, 360]) {
       }
     };
     await capture("new");
-    // Disabled tooltip wrappers must not leak the old H/update button.
-    await expect(header.getByTestId("conversation-retitle")).toBeHidden();
     await page.getByTestId("message-input").fill("puhelimen yläpalkki");
     await page
       .getByTestId("send")
@@ -87,11 +85,19 @@ for (const width of [390, 360]) {
       "conversation-model",
       "toggle-editor",
       "toggle-terminal",
-      "conversation-retitle",
-      "conversation-recap",
     ])
       await expect(header.getByTestId(id)).toBeHidden();
-    expect((await header.boundingBox())?.height).toBeLessThanOrEqual(64);
+    // Two lines of title and the readout under them; every target in the
+    // header is at least 24 px in both directions.
+    expect((await header.boundingBox())?.height).toBeLessThanOrEqual(100);
+    for (const target of await header
+      .locator("button, a[href], summary")
+      .all()) {
+      const box = await target.boundingBox();
+      if (!box) continue;
+      expect(box.width).toBeGreaterThanOrEqual(24);
+      expect(box.height).toBeGreaterThanOrEqual(24);
+    }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);

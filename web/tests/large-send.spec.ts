@@ -1,4 +1,5 @@
 import { hostOrigin } from "../test-ports.mjs";
+import { openedConversation } from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 // Jari 9.11.2026 (large-send-stuck-uncertain): six large pictures sent on
@@ -29,11 +30,7 @@ async function openConversation(page: import("@playwright/test").Page) {
     .click();
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
-  await expect(
-    page
-      .locator(".ah-agent-header")
-      .getByTestId(/^(archive-conversation|dialog-close)$/),
-  ).toBeVisible();
+  await openedConversation(page);
   await expect(page.getByTestId("message-input")).toBeEnabled();
   return new URL(page.url()).searchParams.get("conversation") ?? "";
 }

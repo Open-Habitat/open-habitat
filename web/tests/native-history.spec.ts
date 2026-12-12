@@ -2,7 +2,12 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
-import { archiveFromConfirmedView } from "./archive-proof";
+import { archiveFromHeader } from "./archive-proof";
+import {
+  expectHeaderRow,
+  headerRow,
+  pressHeaderRow,
+} from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 const host = hostOrigin;
@@ -123,35 +128,19 @@ test("@native-history unwritten terminal session can archive and restore", async
       new URL(response.url()).pathname === "/api/v1/workspaces",
   );
   const bar = page.locator(".ah-agent-header");
-  await archiveFromConfirmedView(page, () =>
-    bar
-      .getByTestId("archive-conversation")
-      .and(page.locator(':not([data-archive-state="archived"])')),
-  );
+  await archiveFromHeader(page);
   expect((await refused).status()).toBe(409);
   await page.unrouteAll({ behavior: "wait" });
   await page.goto(`/agents/${agent}`);
-  await expect(
-    bar
-      .getByTestId("restore-conversation")
-      .or(
-        bar
-          .getByTestId("archive-conversation")
-          .and(page.locator('[data-archive-state="archived"]')),
-      ),
-  ).toBeEnabled();
+  await expectHeaderRow(page, "restore", "enabled");
   await page.getByTestId("archived-foot-restore").click();
   await expect(page.getByTestId("archived-foot")).toHaveCount(0);
   await expect(page.getByTestId("archive-error")).toHaveCount(0);
   // Eligibility is re-probed every 5 s. A transient unknown after restore
   // must get another observation before the assertion's deadline.
-  await expect(
-    bar
-      .getByTestId("archive-conversation")
-      .and(page.locator(':not([data-archive-state="archived"])')),
-  ).toBeEnabled({
-    timeout: 15000,
-  });
+  await expect(async () => {
+    await expectHeaderRow(page, "archive", "enabled");
+  }).toPass({ timeout: 15000 });
   const titleReply = page.waitForResponse(
     (response) =>
       response
@@ -159,7 +148,7 @@ test("@native-history unwritten terminal session can archive and restore", async
         .endsWith(`/api/v1/conversations/${agent.slice(3)}/history_title`) &&
       response.request().method() === "POST",
   );
-  await bar.getByTestId("conversation-retitle").click();
+  await pressHeaderRow(page, "retitle");
   const response = await titleReply;
   if (response.status() === 409) {
     // A native proof can become uncertain after restore. The browser must not
@@ -203,8 +192,9 @@ test("@native-history settled terminal history can be titled through Pi", async 
     for (let attempt = 0; attempt < 3; attempt++) {
       if (attempt) await page.reload();
       refusal = undefined;
-      const title = bar.getByTestId("conversation-retitle");
-      await expect(title).toBeEnabled({ timeout: 15000 });
+      await expect(async () => {
+        await expectHeaderRow(page, "retitle", "enabled");
+      }).toPass({ timeout: 15000 });
       const titleReply = page.waitForResponse(
         (response) =>
           response
@@ -213,7 +203,7 @@ test("@native-history settled terminal history can be titled through Pi", async 
               `/api/v1/conversations/${agent.slice(3)}/history_title`,
             ) && response.request().method() === "POST",
       );
-      await title.click();
+      await pressHeaderRow(page, "retitle");
       const response = await titleReply;
       await forwarding;
       if (response.status() === 409 && attempt < 2) {
@@ -401,24 +391,13 @@ test("@native-history read-only control retains safe history actions on desktop 
     await page.setViewportSize({ width, height: 844 });
     const bar = page.locator(".ah-agent-header");
     await expect(bar).toHaveAttribute("data-control", "read-only");
-    if (width === 1280) {
-      for (const testId of ["conversation-retitle", "archive-conversation"])
-        await expect(bar.getByTestId(testId)).toBeEnabled();
-      const details = bar
-        .getByRole("button")
-        .and(page.getByTestId("workspace-details"));
-      await expect(details).toBeEnabled();
-      if ((await details.getAttribute("aria-expanded")) === "false")
-        await details.click();
-    } else {
-      // The phone keeps the same actions in the conversation's menu.
-      await bar.getByTestId("conversation-menu").click();
-      for (const id of ["retitle", "archive", "details"])
-        await expect(
-          page.getByRole("menuitem").and(page.getByTestId(`menu-${id}`)),
-        ).toBeEnabled();
-      await page.keyboard.press("Escape");
-    }
+    // The same actions are rows of the conversation's menu at every width.
+    await bar.getByTestId("conversation-menu").click();
+    for (const id of ["retitle", "archive", "details"])
+      await expect(headerRow(page, id)).toBeEnabled();
+    if (!(await page.locator(".ah-details-popover").count()))
+      await headerRow(page, "details").click();
+    else await page.keyboard.press("Escape");
     await expect(page.locator(".ah-details-popover")).toBeVisible();
     await expect(page.locator(".ah-read-only-footer")).toBeVisible();
     expect(

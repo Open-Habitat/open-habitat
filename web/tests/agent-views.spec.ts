@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Route } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { workerHostPort } from "../test-ports.mjs";
+import { pressHeaderRow } from "./conversation-view";
 import { createHostTest, expect, type Page } from "./worker-host";
 
 // Agent HTML views (ADR 0032) against the real gateway and daemon handlers:
@@ -289,7 +290,7 @@ test("a refused frame navigation offers recovery of the frozen view", async ({
   if (process.env.OH_VIEW_CAPTURE) {
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.getByTestId("explain-toggle").click();
+      await pressHeaderRow(page, "explain");
       await page.setViewportSize({ width, height: 900 });
       await page.mouse.move(0, 0);
       await page.getByTestId("reopen-view").hover();

@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Spinoff } from "../src/app/spinoffs";
 import { labOrigin } from "../test-ports.mjs";
+import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
 
 test.use({
@@ -250,7 +251,7 @@ test("worker balls keep state and wait independent, with an explain legend", asy
   await expect(chip.locator('.ah-worker-mark[data-kind="idle"]')).toHaveCount(
     2,
   );
-  await page.getByTestId("explain-toggle").click();
+  await pressHeaderRow(page, "explain");
   await chip.hover();
   await expect(page.getByTestId("explain-card")).toHaveAttribute(
     "data-card",

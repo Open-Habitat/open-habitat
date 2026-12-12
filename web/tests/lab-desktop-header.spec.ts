@@ -6,17 +6,15 @@ import { expect, test } from "./lab-host";
 
 test.use({ reducedMotion: "reduce", deviceScaleFactor: 2 });
 
-// The desktop conversation header is one row (proto-conversation-header,
-// round 2, direction 1). When the column is short of room the chips shorten
-// in place, in a fixed order, until the title keeps 40 % of the row or its
-// whole text; the rarely used actions move into the ⋯ menu. A long title,
-// branch and model name must not take the row from it, beside the sidebar
-// or the open editor.
+// The desktop conversation header is the phone's: the title on one row and
+// the reading row (workspace, Git, context ring, model) under it. A long
+// title, branch and model name must not take the title's room, beside the
+// sidebar or the open editor.
 const branch =
   "wt/korjaa-otsikkorivin-tilanjako-kapeassa-keskustelusarakkeessa";
 const capture = process.env.OH_HEADER_CAPTURE;
 for (const width of [1024, 1280, 1440, 1600, 1920]) {
-  test(`@a11y desktop conversation header stays one row with a readable title at ${width}px`, async ({
+  test(`@a11y desktop conversation header keeps a readable title above its reading row at ${width}px`, async ({
     page,
   }) => {
     test.setTimeout(90000);
@@ -114,7 +112,7 @@ for (const width of [1024, 1280, 1440, 1600, 1920]) {
     await expect(name).toHaveCount(0);
     await expect(header.getByTestId("workspace-title")).toHaveText(title);
 
-    await expectOneRow(page, header, width);
+    await expectReadingHeader(page, header, width);
     await shoot(page, header, `${width}-sidebar`);
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
@@ -149,10 +147,10 @@ for (const width of [1024, 1280, 1440, 1600, 1920]) {
     await page.keyboard.press("Escape");
 
     // Beside the open editor the column narrows to 440-640 px: the same
-    // one row, with more of it shortened.
+    // two rows, the panel buttons in the menu once it is under 520 px.
     await header.getByTestId("toggle-editor").click();
     await expect(page.locator(".ah-editor-open")).toBeVisible();
-    await expectOneRow(page, header, width);
+    await expectReadingHeader(page, header, width);
     await shoot(page, header, `${width}-editor`);
   });
 }
@@ -173,21 +171,22 @@ async function shoot(page: Page, header: Locator, name: string, _extra = 0) {
   await page.emulateMedia({ colorScheme: "light" });
 }
 
-async function expectOneRow(page: Page, header: Locator, width: number) {
-  // The header measures itself on the frame after a layout change, so the
-  // row is read until it holds and its steps stay put between two reads,
-  // not after a guessed delay; the menu checks below follow those steps.
+async function expectReadingHeader(page: Page, header: Locator, width: number) {
+  // The header lays out on the frame after a change, so two reads that agree
+  // are taken, not one after a guessed delay.
   let geometry = await measure(header);
   await expect(async () => {
-    const previous = geometry.steps;
+    const previous = JSON.stringify(geometry);
     geometry = await measure(header);
-    expect(geometry.steps, "steps settled").toBe(previous);
-    expect(geometry.rows, `rows at steps "${geometry.steps}"`).toBe(1);
+    expect(JSON.stringify(geometry), "layout settled").toBe(previous);
+    // The title row, and the reading row (workspace, Git, context, model)
+    // under it, in every column the conversation can have.
+    expect(geometry.rows, `rows: ${geometry.parts}`).toBe(2);
     expect(geometry.overlaps).toBe(0);
     expect(geometry.outside).toBe(0);
     expect(
       geometry.title,
-      `title share at steps "${geometry.steps}": ${geometry.parts}`,
+      `title share: ${geometry.parts}`,
     ).toBeGreaterThanOrEqual(
       Math.min(geometry.titleText, geometry.row * 0.4) - 1,
     );
@@ -196,78 +195,36 @@ async function expectOneRow(page: Page, header: Locator, width: number) {
     ).toBe(width);
   }).toPass({ timeout: 10_000 });
 
-  // Every action is in view, directly or through the ⋯ menu, and the state
-  // the row no longer shows is in the menu.
+  // The reading row's buttons are always on the screen.
   for (const id of [
     "workspace-title",
     "header-activity",
+    "conversation-workspace",
     "git-chip",
     "context-ring",
-    "toggle-editor",
-    "toggle-terminal",
+    "conversation-model",
+    "conversation-menu",
   ])
     await expect(header.getByTestId(id)).toBeInViewport({ ratio: 1 });
-  const menu = header.getByTestId("conversation-menu");
-  const steps = geometry.steps.split(" ");
-  if (!steps.includes("1")) {
-    await expect(header.getByTestId("conversation-workspace")).toBeInViewport({
-      ratio: 1,
-    });
-    await expect(menu).toBeHidden();
-  } else await expect(menu).toBeInViewport({ ratio: 1 });
-  if (!steps.includes("3")) {
-    for (const id of [
-      "conversation-recap",
-      "conversation-retitle",
-      "workspace-details",
-    ])
-      await expect(header.getByTestId(id)).toBeInViewport({ ratio: 1 });
-    if (!steps.includes("1")) return;
-    // The menu holds the workspace, which the row no longer shows, and
-    // renaming, which the menu always offers.
-    await menu.click();
-    const items = page.getByRole("menu").getByRole("menuitem");
-    await expect(items).toHaveCount(2);
-    await expect(items.and(page.getByTestId("menu-workspace"))).toBeVisible();
-    await expect(items.and(page.getByTestId("menu-rename"))).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(items).toHaveCount(0);
-    return;
-  }
-  await menu.click();
+  // Opas, Rinnakkain and Paneeli sit beside the title in a column of 520 px
+  // or more, and are rows of the ⋯ menu below it. Selitä, Tiedot, renaming,
+  // the recap, a new title and archiving are always rows of the menu.
+  const inline = geometry.panelsInline;
+  for (const id of ["toggle-editor", "toggle-terminal"])
+    if (inline) await expect(header.getByTestId(id)).toBeInViewport();
+    else await expect(header.getByTestId(id)).toBeHidden();
+  await header.getByTestId("conversation-menu").click();
   const items = page.getByRole("menu");
-  const expected = [
-    "workspace",
-    "rename",
-    "recap",
-    "retitle",
-    "archive",
-    "details",
-  ];
-  if (steps.includes("6")) expected.push("git");
-  if (steps.includes("7")) expected.push("model");
-  else
-    await expect(header.getByTestId("conversation-model")).toBeInViewport({
-      ratio: 1,
-    });
+  const expected = ["details", "rename", "recap", "retitle", "archive"];
+  if (!inline) expected.push("toggle-editor", "toggle-terminal");
   for (const id of expected)
     await expect(
       items.getByRole("menuitem").and(page.getByTestId(`menu-${id}`)),
     ).toBeVisible();
   const popover = await page.locator(".ah-popover").boundingBox();
   expect(popover && popover.x + popover.width).toBeLessThanOrEqual(width);
-  if (!steps.includes("6")) {
-    await page.keyboard.press("Escape");
-    await expect(items).toHaveCount(0);
-    return;
-  }
-  // The Git row opens the chip's layer, which names the branch.
-  await items.getByRole("menuitem").and(page.getByTestId("menu-git")).click();
-  const details = page.getByRole("dialog").and(page.getByTestId("git-dialog"));
-  await expect(details).toBeVisible();
-  await expect(details).toContainText(branch);
   await page.keyboard.press("Escape");
-  await expect(details).toHaveCount(0);
+  await expect(items).toHaveCount(0);
 }
 
 function measure(header: Locator) {
@@ -279,10 +236,11 @@ function measure(header: Locator) {
       .filter((box) => box.width > 1 && box.height > 1);
     const tops = boxes.map((box) => box.top + box.height / 2);
     const own = row.getBoundingClientRect();
+    const editor = element.querySelector('[data-testid="toggle-editor"]');
     return {
       row: own.width,
       right: own.right,
-      steps: row.dataset.shorten ?? "",
+      panelsInline: !!editor && editor.getBoundingClientRect().width > 0,
       // What took the row, for a failure's message.
       parts: [...row.children]
         .map((child) => {
@@ -295,7 +253,7 @@ function measure(header: Locator) {
         .join(", "),
       title: title.getBoundingClientRect().width,
       titleText: title.scrollWidth,
-      // A shortened chip whose content spills out covers its neighbour.
+      // A chip whose content spills out covers its neighbour.
       overlaps: boxes.filter((a, i) =>
         boxes.some(
           (b, j) =>

@@ -1738,9 +1738,6 @@ details[open] > summary:not([class])::before {
 .ah-message header [data-ah-primitive="button"] {
   margin-inline-start: auto;
 }
-.ah-agent-header > .ah-details-toggle {
-  --i-fg: var(--ah-muted);
-}
 
 /* biome-ignore lint/style/noDescendingSpecificity: Existing view layout ordering; no primitive appearance is overridden here. */
 .ah-composer-hint {
@@ -2090,11 +2087,6 @@ details[open] > summary:not([class])::before {
   padding: 3px var(--ah-s2);
   background: var(--ah-accent-soft);
 }
-.ah-agent-topline > .ah-details-toggle {
-  flex: none;
-  margin-left: auto;
-  --i-fg: var(--ah-muted);
-}
 
 .ah-header-facts {
   display: flex;
@@ -2303,7 +2295,7 @@ details[open] > summary:not([class])::before {
 /* The command ran on the person's own computer (proto-own-machine-access):
    the chip names it before the command, so it stands out among server work. */
 .ah-tool-row .ah-machine-chip,
-.ah-agent-topline > .ah-machine-open {
+.ah-head-read > .ah-machine-open {
   display: inline-flex;
   align-self: center;
   align-items: center;
@@ -2329,7 +2321,7 @@ details[open] > summary:not([class])::before {
   flex: none;
 }
 /* An SSH connection to the machine is open now (Yhteys auki). */
-.ah-agent-topline > .ah-machine-open {
+.ah-head-read > .ah-machine-open {
   border: 1px solid var(--ah-line);
   color: var(--ah-ink-2);
   font-weight: 400;
@@ -3410,11 +3402,7 @@ details[open] > summary:not([class])::before {
 .ah-agent-topline > .ah-status:first-of-type {
   margin-left: auto;
 }
-.ah-agent-topline > .ah-details-toggle {
-  margin: 0;
-}
-.ah-agent-topline .ah-topbar-icon,
-.ah-archive-control .ah-topbar-icon {
+.ah-agent-topline .ah-topbar-icon {
   flex: none;
 }
 /* The title's row fills what the tools leave, so naming never moves them. */
@@ -3422,13 +3410,6 @@ details[open] > summary:not([class])::before {
   align-items: center;
   justify-content: flex-start;
   gap: var(--ah-s2);
-}
-/* Rotate in the arrow's local coordinates, not the translated H icon. */
-.ah-retitle-arrow {
-  transform-origin: 12px 12px;
-}
-.ah-retitle[data-busy="true"] .ah-retitle-arrow {
-  animation: var(--ah-title-spin);
 }
 .ah-title-dots {
   display: flex;
@@ -3461,9 +3442,6 @@ details[open] > summary:not([class])::before {
 .ah-agent-topline .ah-title-dots:not([data-busy="true"]) {
   width: 0;
   margin-inline-start: calc(-1 * var(--ah-s2));
-}
-.ah-archive-control {
-  position: relative;
 }
 .ah-conversation-frame .ah-composer-entry {
   width: min(100%, var(--ah-conversation-width));
@@ -3671,12 +3649,11 @@ details[open] > summary:not([class])::before {
   );
   animation: none;
 }
-/* The conversation's menu holds its secondary actions on a phone, and on a
-   desktop once the row has had to move the workspace there. A quiet icon
-   like the actions beside it. */
+/* The conversation's menu holds its secondary actions at every width. A
+   quiet icon like the actions beside it. */
 .ah-agent-topline .ah-header-more {
-  display: none;
-  /* Shown as inline-flex below; the icon stays in the middle of its square. */
+  display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   --i-bg: transparent;
@@ -3686,74 +3663,74 @@ details[open] > summary:not([class])::before {
 .ah-agent-topline .ah-header-more .ah-menu-chevron {
   display: none;
 }
-/* The phone's compact title/facts block lives in PhoneHeaderFacts.css. */
-/* Desktop: one row (proto-conversation-header, round 2). The title keeps
-   40 % of the row or its whole text; when the row is short of room the
-   chips shorten in place, in a fixed order, and the rarely used actions
-   move into the ⋯ menu. HeaderShortening.tsx measures the row and lists
-   the steps taken in data-shorten. A later row (a notice) may follow the
-   topline inside the header; nothing here assumes the topline is alone. */
+/* The phone's compact title/facts block lives in PhoneHeaderFacts.css.
+   Desktop (Lukema, the phone's header at every width): the title with its
+   activity dot and the panel buttons on the first row, the reading row of
+   workspace, Git, context ring and model under it, each its own button.
+   The topline wraps: the reading row is a line of its own. In a column
+   narrower than NARROW_COLUMN (HeaderLayout.tsx) the panel buttons are in
+   the ⋯ menu, as on a phone. */
 @media (min-width: 801px) {
-  .ah-agent-topline[data-shorten~="1"] > .ah-header-workspace {
-    display: none;
+  .ah-agent-topline {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    row-gap: 0;
   }
-  .ah-agent-topline[data-shorten~="2"] .ah-ctx-value {
-    display: none;
+  .ah-agent-topline > * {
+    order: 1;
   }
-  .ah-agent-topline[data-shorten~="3"]
-    > :is(
-      .ah-header-recap,
-      .ah-retitle,
-      .ah-archive-control,
-      .ah-details-toggle
-    ) {
-    display: none;
+  .ah-agent-topline > .ah-header-activity {
+    order: 0;
   }
-  .ah-agent-topline[data-shorten~="1"] .ah-header-more {
-    display: inline-flex;
+  .ah-head-read {
+    order: 2;
+    flex: 1 0 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--ah-s3);
+    min-width: 0;
+  }
+  .ah-head-read > * {
     flex: none;
   }
-  .ah-agent-topline[data-shorten~="5"] {
-    gap: var(--ah-s1);
+  /* The workspace's name gives way first, then the model's. */
+  .ah-head-read > .ah-header-workspace {
+    flex: 0 1 auto;
+    min-width: 2.5em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .ah-agent-topline[data-shorten~="5"] > .ah-header-sep {
-    display: none;
+  .ah-head-read > .md-chip-picker {
+    flex: 0 1 auto;
+    min-width: 0;
   }
-  .ah-agent-topline[data-shorten~="5"]
-    :is(.ah-gs-chip, .ah-ctx-chip, .ah-set-chip) {
-    padding-inline: 6px;
+  .ah-head-read > .md-chip-picker > summary {
+    max-width: 100%;
   }
-  .ah-agent-topline[data-shorten~="6"] .ah-machine-open-name,
-  .ah-agent-topline[data-shorten~="6"] .ah-gs-counts {
-    display: none;
-  }
-  .ah-agent-topline[data-shorten~="7"] > :is(.md-chip-picker, .ah-set-chip) {
+  .ah-agent-header[data-narrow]
+    .ah-agent-topline
+    > :is(.ah-guide-toggle, .ah-editor-controls, .ah-terminal-toggle) {
     display: none;
   }
 }
 /* The shared quiet look: chips without a border or a surface until hovered
    or open, Git without its zero counts, the activity a dot. */
-.ah-agent-topline :is(.ah-gs-chip, .ah-set-chip) {
+.ah-head-read :is(.ah-gs-chip, .ah-set-chip) {
   --i-bg: transparent;
   --i-hover: var(--ah-hover);
   --i-fg: var(--ah-ink-2);
   border-color: transparent;
 }
-.ah-agent-topline
+.ah-head-read
   :is(.ah-gs-chip, .ah-set-chip):is([aria-expanded="true"], [open] > *) {
   --i-bg: var(--ah-hover);
   background: var(--ah-hover);
   border-color: transparent;
 }
-.ah-agent-topline .ah-set-compact {
+.ah-head-read .ah-set-compact {
   --i-fg: var(--ah-ink);
   font-weight: 500;
-}
-.ah-header-sep {
-  flex: none;
-  width: 1px;
-  height: 18px;
-  background: var(--ah-line);
 }
 .ah-header-activity {
   flex: none;

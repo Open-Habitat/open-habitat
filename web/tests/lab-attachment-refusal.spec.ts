@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
+import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
 
 test.use({
@@ -71,7 +72,7 @@ for (const language of ["fi", "en-US"] as const) {
           .analyze()
       ).violations,
     ).toEqual([]);
-    await page.getByTestId("explain-toggle").click();
+    await pressHeaderRow(page, "explain");
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await dismiss.hover();

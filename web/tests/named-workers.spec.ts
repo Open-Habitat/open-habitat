@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Spinoff, Spinoffs } from "../src/app/spinoffs";
 import { hostOrigin } from "../test-ports.mjs";
+import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 // Avustajat (named-workers-in-habitat): Taskfleet's named
@@ -195,7 +196,7 @@ test("@named-workers @a11y named workers have their own chip beside the Workers 
 
   await page.reload();
   await chip.click();
-  await page.getByTestId("explain-toggle").click();
+  await pressHeaderRow(page, "explain");
   await chip.hover();
   await expect(page.getByTestId("explain-card")).toHaveAttribute(
     "data-card",

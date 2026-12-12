@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
-import { archiveFromConfirmedView } from "./archive-proof";
+import { archiveFromHeader } from "./archive-proof";
+import {
+  expectHeaderRow,
+  openedConversation,
+  pressHeaderRow,
+} from "./conversation-view";
 import { recordStopStates, stopStates } from "./stop-states";
 import { expect, test } from "./worker-host";
 
@@ -61,14 +66,9 @@ async function readyConversation(page: import("@playwright/test").Page) {
   // The optimistic creation view has an enabled editor and command palette
   // too, and so does the loading view the native route shows until its cold
   // status read returns. Both have their own Tiedot toggle that the opened
-  // header replaces. Only the opened native conversation has archive controls
-  // (close while it is still empty).
-  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
-  await expect(
-    page
-      .locator(".ah-agent-header")
-      .getByTestId(/^(archive-conversation|dialog-close)$/),
-  ).toBeVisible();
+  // header replaces. Only the opened native conversation is the frame that
+  // says so.
+  await openedConversation(page);
   await expect(page.getByTestId("message-input")).toBeEnabled();
 }
 async function refreshConversation(
@@ -77,14 +77,11 @@ async function refreshConversation(
 ) {
   await readyConversation(page);
   const check = page.getByTestId("conversation-recheck");
-  const details = page
-    .getByRole("button")
-    .and(page.getByTestId("workspace-details"));
   // Recovery exposes this action without Tiedot. Close any existing popover
   // first so it cannot cover that action; open it only for the ordinary view.
-  if ((await details.getAttribute("aria-expanded")) === "true")
-    await details.click();
-  if (!(await check.isVisible())) await details.click();
+  if (await page.locator(".ah-details-popover").count())
+    await pressHeaderRow(page, "details");
+  if (!(await check.isVisible())) await pressHeaderRow(page, "details");
   await expect(check).toBeVisible();
   await beforeCheck?.();
   await check.click();
@@ -280,7 +277,7 @@ test("@browser-conversation workspace plus starts one native conversation", asyn
     .click();
   await expect(page).toHaveURL(/conversation=pi/);
   await expect(page.getByTestId("message-input")).toBeVisible();
-  await expect(page.getByTestId("conversation-retitle")).toBeDisabled();
+  await expectHeaderRow(page, "retitle", "disabled");
   // pilot.231: a stream recovery before the first message turned the empty,
   // unwritten conversation into "Historiaa ei saada". Drop the stream and
   // refuse its resume cursor once, then let it reconnect.
@@ -1171,9 +1168,7 @@ test("@browser-conversation malformed host status fails closed without rendering
   await open(page);
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   // The loading view's field is usable too; wait for the opened conversation.
-  await expect(
-    page.locator(".ah-agent-header").getByTestId("conversation-retitle"),
-  ).toBeVisible();
+  await openedConversation(page);
   // Only the explicit check reads the malformed status: a background read
   // answered with it earlier would replace the opened view the check is in.
   const pressed = await watchRecheck(page);
@@ -2185,12 +2180,8 @@ test("@browser-conversation idle controlled Pi can archive without stopping its 
     })
     .toBe(true);
   await refreshConversation(page);
-  const archive = page
-    .locator(".ah-agent-header")
-    .getByTestId("archive-conversation")
-    .and(page.locator(':not([data-archive-state="archived"])'));
-  await expect(archive).toBeEnabled();
-  await archive.click();
+  await expectHeaderRow(page, "archive", "enabled");
+  await pressHeaderRow(page, "archive");
   await expect(page).toHaveURL(/\/workspaces\/[^?]+$/);
 });
 
@@ -2199,12 +2190,8 @@ test("@browser-conversation phone archives directly into its workspace", async (
 }) => {
   const id = await stoppedConversation(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  // On a phone the archive action is in the conversation's menu.
-  await page.getByTestId("conversation-menu").click();
-  await page
-    .getByRole("menuitem")
-    .and(page.getByTestId("menu-archive"))
-    .click();
+  // The archive action is in the conversation's menu.
+  await pressHeaderRow(page, "archive");
   await expect(page.getByTestId("archive-confirmation")).toHaveCount(0);
   await expect(page).toHaveURL(/\/workspaces\/[^?]+$/);
   await page.locator(".ah-workspace-archive > summary").click();
@@ -2212,15 +2199,7 @@ test("@browser-conversation phone archives directly into its workspace", async (
     "synthetic end then continue",
   );
   await page.goto(`/agents/${id}`);
-  await expect(
-    page
-      .getByTestId("restore-conversation")
-      .or(
-        page
-          .getByTestId("archive-conversation")
-          .and(page.locator('[data-archive-state="archived"]')),
-      ),
-  ).toBeEnabled();
+  await expectHeaderRow(page, "restore", "enabled");
 });
 
 test("@browser-conversation restart replaces an in-place running turn with native history", async ({
@@ -2315,36 +2294,22 @@ test("@browser-conversation restart keeps a browser conversation writable and ar
   const editor = page.getByTestId("message-input");
   await expect(editor).toBeEnabled();
   await expect(bar).not.toHaveAttribute("data-control", "read-only");
-  await expect(
-    bar
-      .getByTestId("archive-conversation")
-      .and(page.locator(':not([data-archive-state="archived"])')),
-  ).toBeEnabled();
+  await expectHeaderRow(page, "archive", "enabled");
   // A document load cancels a write still on its way: wait for its answer.
   const archived = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === "/api/v1/workspaces" &&
       response.request().method() !== "GET",
   );
-  await bar
-    .getByTestId("archive-conversation")
-    .and(page.locator(':not([data-archive-state="archived"])'))
-    .click();
+  await pressHeaderRow(page, "archive");
   expect((await archived).ok()).toBe(true);
   await page.goto(`/agents/${id}`);
-  const restore = bar
-    .getByTestId("restore-conversation")
-    .or(
-      bar
-        .getByTestId("archive-conversation")
-        .and(page.locator('[data-archive-state="archived"]')),
-    );
-  await expect(restore).toBeEnabled();
+  await expectHeaderRow(page, "restore", "enabled");
   expect(
     (await new AxeBuilder({ page }).include(".ah-agent-header").analyze())
       .violations,
   ).toEqual([]);
-  await restore.click();
+  await pressHeaderRow(page, "restore");
   // Visible again, the conversation returns to its composer; nothing started Pi.
   await expect(page).toHaveURL(new RegExp(`conversation=${id}`));
   await expect(editor).toBeEnabled();
@@ -2360,21 +2325,9 @@ test("@browser-conversation a turn stopped in a restored conversation ends calml
 }) => {
   test.setTimeout(90000);
   const id = await stoppedConversation(page);
-  const bar = page.locator(".ah-agent-header");
-  await archiveFromConfirmedView(page, () =>
-    bar
-      .getByTestId("archive-conversation")
-      .and(page.locator(':not([data-archive-state="archived"])')),
-  );
+  await archiveFromHeader(page);
   await page.goto(`/agents/${id}`);
-  await bar
-    .getByTestId("restore-conversation")
-    .or(
-      bar
-        .getByTestId("archive-conversation")
-        .and(page.locator('[data-archive-state="archived"]')),
-    )
-    .click();
+  await pressHeaderRow(page, "restore");
   await expect(page).toHaveURL(new RegExp(`conversation=${id}`));
   // The restored conversation's Pi is not running: this send is held by the
   // daemon and starts Pi, unlike a stop in a conversation whose Pi runs.
@@ -2506,11 +2459,7 @@ test("@browser-conversation archive restore makes a stopped conversation writabl
   page,
 }) => {
   const id = await stoppedConversation(page);
-  await archiveFromConfirmedView(page, () =>
-    page
-      .getByTestId("archive-conversation")
-      .and(page.locator(':not([data-archive-state="archived"])')),
-  );
+  await archiveFromHeader(page);
   await page.getByTestId("home-link").filter({ visible: true }).click();
   await expect(
     await nativeConversationLink(
@@ -2780,10 +2729,7 @@ test("@browser-conversation changed snapshot identity discards late previous sta
   await expect(page.getByTestId("message-input")).toBeEnabled();
   await readyConversation(page);
   const check = page.getByTestId("conversation-recheck");
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("workspace-details"))
-    .click();
+  await pressHeaderRow(page, "details");
   await expect(check).toBeVisible();
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
@@ -3610,10 +3556,7 @@ test("@browser-conversation archive hides navigation before host reply and rolls
       body: JSON.stringify({ error: { code: "writer_conflict" } }),
     });
   });
-  await page
-    .getByTestId("archive-conversation")
-    .and(page.locator(':not([data-archive-state="archived"])'))
-    .click();
+  await pressHeaderRow(page, "archive");
   await seen;
   await expect(row).toHaveCount(0);
   await expect(page.getByTestId("archive-success")).toHaveCount(0);
@@ -3632,15 +3575,8 @@ test("@browser-conversation new conversation keeps icon bar during archive fact 
   });
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page.locator(".ah-agent-header")).toBeVisible();
-  await expect(
-    page
-      .locator(".ah-agent-header")
-      .getByTestId(/^(close|dialog-close|process-close)$/),
-  ).toBeDisabled();
-  await expect(page.getByTestId("archive-state-error")).toHaveCount(0);
-  await expect(
-    page.locator(".ah-agent-header").getByTestId("conversation-retitle"),
-  ).toBeDisabled();
+  await expectHeaderRow(page, "close", "disabled");
+  await expectHeaderRow(page, "retitle", "disabled");
 });
 
 test("@browser-conversation empty browser conversation closes without confirmation", async ({
@@ -3648,25 +3584,14 @@ test("@browser-conversation empty browser conversation closes without confirmati
 }) => {
   await open(page);
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  const close = page
-    .locator(".ah-agent-header")
-    .getByTestId(/^(close|dialog-close|process-close)$/);
-  await expect(close).toBeEnabled();
-  await close.click();
+  await expectHeaderRow(page, "close", "enabled");
+  await pressHeaderRow(page, "close");
   await expect(page).toHaveURL(/\/workspaces\/ws_/);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await expect(
-    page
-      .locator(".ah-agent-header")
-      .getByTestId(/^(close|dialog-close|process-close)$/),
-  ).toHaveCount(0);
+  await expect(page.locator(".ah-agent-header")).toHaveCount(0);
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page).toHaveURL(/\?conversation=pi:[0-9a-f-]+$/);
-  await expect(
-    page
-      .locator(".ah-agent-header")
-      .getByTestId(/^(close|dialog-close|process-close)$/),
-  ).toBeEnabled();
+  await expectHeaderRow(page, "close", "enabled");
 });
 
 test("@browser-conversation empty conversation closes after Pi's idle stop, from the page and the home card", async ({
@@ -3677,21 +3602,20 @@ test("@browser-conversation empty conversation closes after Pi's idle stop, from
   // stuck in the lists with a close and an archive that both refuse.
   await open(page);
   const header = page.locator(".ah-agent-header");
-  const close = header.getByTestId(/^(close|dialog-close|process-close)$/);
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page).toHaveURL(/\?conversation=pi:[0-9a-f-]+$/);
-  await expect(close).toBeEnabled();
+  await expectHeaderRow(page, "close", "enabled");
   expect((await page.request.get("/fixture/idle-stop")).status()).toBe(204);
   await page.reload();
-  await expect(close).toBeEnabled();
-  await close.click();
+  await expectHeaderRow(page, "close", "enabled");
+  await pressHeaderRow(page, "close");
   await expect(page).toHaveURL(/\/workspaces\/ws_[^?]*$/);
   await expect(header).toHaveCount(0);
 
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page).toHaveURL(/\?conversation=pi:[0-9a-f-]+$/);
   const agentId = new URL(page.url()).searchParams.get("conversation");
-  await expect(close).toBeEnabled();
+  await expectHeaderRow(page, "close", "enabled");
   expect((await page.request.get("/fixture/idle-stop")).status()).toBe(204);
   await page.getByTestId("home-link").filter({ visible: true }).click();
   const card = page
@@ -3721,11 +3645,8 @@ test("@browser-conversation failed close restores the conversation", async ({
       body: '{"schema_version":1,"error":{"code":"control_uncertain"}}',
     }),
   );
-  const close = page
-    .locator(".ah-agent-header")
-    .getByTestId(/^(close|dialog-close|process-close)$/);
-  await expect(close).toBeEnabled();
-  await close.click();
+  await expectHeaderRow(page, "close", "enabled");
+  await pressHeaderRow(page, "close");
   await expect(page).toHaveURL(before);
   await expect(page.locator(".ah-agent-header")).toBeVisible();
 });
@@ -3762,10 +3683,7 @@ test("@browser-conversation archive stays hidden across delayed successful host 
     await held;
     await route.continue();
   });
-  await page
-    .getByTestId("archive-conversation")
-    .and(page.locator(':not([data-archive-state="archived"])'))
-    .click();
+  await pressHeaderRow(page, "archive");
   await seen;
   await expect(row).toHaveCount(0);
   release();
@@ -4047,11 +3965,7 @@ test("@conversation-details archive undo returns to conversation; offer pauses a
 }) => {
   const id = await stoppedConversation(page);
   await page.clock.install();
-  await archiveFromConfirmedView(page, () =>
-    page
-      .getByTestId("archive-conversation")
-      .and(page.locator(':not([data-archive-state="archived"])')),
-  );
+  await archiveFromHeader(page);
   const notice = page.getByTestId("archive-notice");
   await expect(notice).toBeVisible();
   await expect(page.locator("main h1")).toBeFocused();
@@ -4076,11 +3990,7 @@ test("@conversation-details archive offer rides in the next header and expires u
   // Install before the notice schedules its timeout: a later installation
   // does not move already-scheduled native timers onto Playwright's clock.
   await page.clock.install();
-  await archiveFromConfirmedView(page, () =>
-    page
-      .getByTestId("archive-conversation")
-      .and(page.locator(':not([data-archive-state="archived"])')),
-  );
+  await archiveFromHeader(page);
   const notice = page.getByTestId("archive-notice");
   await expect(notice).toBeVisible();
   await expect(notice.getByTestId("restore-notice")).toBeEnabled();
@@ -4423,8 +4333,7 @@ test("@browser-conversation title dots follow automatic observations and manual 
       .getByTestId("send")
       .and(page.locator('[data-mode="send"]'))
       .click();
-    const action = page.getByTestId("conversation-retitle");
-    await expect(action).toBeEnabled();
+    await expectHeaderRow(page, "retitle", "enabled");
     for (const failed of [false, true]) {
       let release!: () => void;
       const held = new Promise<void>((resolve) => {
@@ -4442,12 +4351,12 @@ test("@browser-conversation title dots follow automatic observations and manual 
           }),
         });
       });
-      await action.click();
+      await pressHeaderRow(page, "retitle");
       await expect(row).toHaveAttribute("aria-busy", "true");
-      await expect(action).toBeDisabled();
+      await expectHeaderRow(page, "retitle", "disabled");
       release();
       await expect(row).toHaveAttribute("aria-busy", "false");
-      await expect(action).toBeEnabled();
+      await expectHeaderRow(page, "retitle", "enabled");
       if (failed) await expect(page.getByTestId("title-error")).toBeVisible();
       await page.unroute("**/regenerate_title");
     }

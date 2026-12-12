@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
+import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
 
 // Selitystila (explain-mode): the screen dims and the part
@@ -73,8 +74,7 @@ test("@lab explain mode suppresses hover and focus help and restores it on exit"
   await editor.hover();
   await expect(tips).toBeVisible();
   // Keyboard activation leaves the pointer on an already open tooltip.
-  await page.getByTestId("explain-toggle").focus();
-  await page.keyboard.press("Enter");
+  await pressHeaderRow(page, "explain", "keyboard");
   await expect(bar(page)).toBeVisible();
   await expect(tips).toHaveCount(0);
   await editor.hover();
@@ -251,7 +251,7 @@ test("@lab explain mode opens at the state card, explains what the pointer is on
   await answered(page);
 
   // Selitä opens the mode at the state card; the bar names the state.
-  await page.getByTestId("explain-toggle").click();
+  await pressHeaderRow(page, "explain");
   await expect(bar(page)).toBeVisible();
   const state = page.getByTestId("explain-state-card");
   await expect(state).toHaveAttribute("data-situation", "yourTurn");
@@ -288,11 +288,14 @@ test("@lab explain mode opens at the state card, explains what the pointer is on
 
   // A lasting press waits: archiving does nothing in the mode.
   const url = page.url();
-  await page.getByTestId("archive-conversation").click();
+  await pressHeaderRow(page, "archive");
   await expect(card(page)).toHaveAttribute("data-card", "Y11");
   await expect(page.locator(".ah-explain-toast")).toBeVisible();
   expect(page.url()).toBe(url);
-  await expect(page.getByTestId("archive-conversation")).toBeVisible();
+  // The press that waited leaves the menu open; closing it keeps the mode.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(bar(page)).toBeVisible();
 
   // The bar's state brings the state card back.
   await page.getByTestId("explain-state").click();
@@ -315,13 +318,13 @@ test("@lab explain mode opens at the state card, explains what the pointer is on
   );
   await expect(card(page)).toHaveAttribute("data-card", "S13");
 
-  // Esc ends the mode; Selitä again ends it too.
+  // Esc ends the mode; Selitä from ⋯ starts it again and Lopeta ends it.
   await page.keyboard.press("Escape");
   await expect(bar(page)).toHaveCount(0);
   await expect(page.locator(".ah-explain-layer")).toHaveCount(0);
-  await page.getByTestId("explain-toggle").click();
+  await pressHeaderRow(page, "explain");
   await expect(bar(page)).toBeVisible();
-  await page.getByTestId("explain-toggle").click();
+  await page.getByTestId("explain-stop").click();
   await expect(bar(page)).toHaveCount(0);
 });
 
@@ -375,7 +378,7 @@ test("@lab @explain-feedback a written report opens a prefilled GitHub issue", a
   await fakeGitHub(page);
   await signIn(page);
   await answered(page);
-  await page.getByTestId("explain-toggle").click();
+  await pressHeaderRow(page, "explain");
   await expect(bar(page)).toBeVisible();
 
   // F opens the report; pointer-following and pass-through are exercised
@@ -477,8 +480,7 @@ test("@lab @explain-feedback the keyboard reaches the report with F and Esc canc
   await fakeGitHub(page);
   await signIn(page);
   await answered(page);
-  await page.getByTestId("explain-toggle").focus();
-  await page.keyboard.press("Enter");
+  await pressHeaderRow(page, "explain", "keyboard");
   await expect(bar(page)).toBeVisible();
   // A part focused from the keyboard explains itself.
   await page.getByTestId("context-ring").focus();
@@ -524,7 +526,7 @@ for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 700 });
         await signIn(page);
         await newConversation(page);
-        await page.getByTestId("explain-toggle").click();
+        await pressHeaderRow(page, "explain");
         await pointAt(page, "attach-file");
         await page.keyboard.press("KeyF");
         const text = page.getByTestId("explain-feedback-text");
@@ -628,7 +630,7 @@ test.describe("phone", () => {
     await expect(card(page)).toHaveCount(0);
     await page.getByTestId("explain-state").tap();
     await expect(page.getByTestId("explain-state-card")).toBeVisible();
-    await page.getByTestId("explain-toggle").tap();
+    await page.getByTestId("explain-stop").tap();
     await expect(bar(page)).toHaveCount(0);
   });
 });

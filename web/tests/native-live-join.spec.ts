@@ -1,4 +1,5 @@
 import { hostOrigin } from "../test-ports.mjs";
+import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
@@ -74,10 +75,7 @@ test("native catch-up keeps the held tool and continued answer in one turn", asy
     })
     .toBe(true);
   // Force the same native read through the browser, independently of SSE timing.
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("workspace-details"))
-    .click();
+  await pressHeaderRow(page, "details");
   await page.getByTestId("conversation-recheck").click();
   await expect(turn).toHaveCount(1);
   await expect(turn).toBeVisible();

@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
-import { archiveFromConfirmedView } from "./archive-proof";
+import { archiveFromHeader } from "./archive-proof";
 import { expect, test } from "./worker-host";
 
 const agent = "pi:11111111-1111-4111-8111-111111111111";
@@ -28,17 +28,8 @@ for (const width of [390, 1280]) {
         .click();
       await page.goto(`/agents/${agent}`);
       const header = page.locator(".ah-agent-header");
-      await archiveFromConfirmedView(page, () =>
-        header.getByTestId("archive-conversation"),
-      );
+      await archiveFromHeader(page);
       await page.goto(`/agents/${agent}`);
-      const headerRestore = header
-        .getByTestId("restore-conversation")
-        .or(
-          header
-            .getByTestId("archive-conversation")
-            .and(page.locator('[data-archive-state="archived"]')),
-        );
       await page.setViewportSize({ width, height: 900 });
       const restore = page.getByTestId("archived-foot-restore");
       await expect(restore).toBeEnabled();
@@ -86,10 +77,8 @@ for (const width of [390, 1280]) {
       await notice.getByTestId("notice-close").click();
       await expect(page.getByTestId("archive-error")).toHaveCount(0);
       // A header press still reports in the header area, never in the foot.
-      if (width < 760) await header.getByTestId("conversation-menu").click();
-      await refuse(
-        width < 760 ? page.getByTestId("menu-restore") : headerRestore,
-      );
+      await header.getByTestId("conversation-menu").click();
+      await refuse(page.getByTestId("menu-restore"));
       await expect(
         page.getByTestId("notice-area").getByTestId("archive-notice"),
       ).toBeVisible();

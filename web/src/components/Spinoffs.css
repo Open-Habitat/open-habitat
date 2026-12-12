@@ -311,7 +311,7 @@
 @media (max-width: 800px) {
   /* The phone header reads Git, context and model into its facts line; the
      pull request is in the worker's details there. */
-  .ah-agent-topline > .ah-worker-pr {
+  .ah-head-read > .ah-worker-pr {
     display: none;
   }
   /* The header indents its title row and activity mark beside the phone's

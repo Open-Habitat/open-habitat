@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
+import { pressHeaderRow } from "./conversation-view";
 import { expect, type Page, test } from "./worker-host";
 
 // Scheduled wake: the agent's wake (here created by the
@@ -168,7 +169,7 @@ for (const [width, theme, language] of [
     await page.mouse.click(width - 20, 80);
     await expect(list).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.getByTestId("explain-toggle").click();
+    await pressHeaderRow(page, "explain");
     await page.setViewportSize({ width, height: 900 });
     await chip.hover();
     const explanation = page.getByTestId("explain-card");

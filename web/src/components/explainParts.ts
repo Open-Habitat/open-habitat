@@ -128,7 +128,6 @@ export const parts: Record<CardId, Part> = {
   X01: { kind: "once", sel: '[data-testid="explain-strip"]' },
   X02: { kind: "info", sel: '[data-testid="explain-bar"]' },
   X03: { kind: "once", sel: '[data-testid="menu-explain"]' },
-  X05: { kind: "once", sel: '[data-testid="explain-toggle"]' },
   Y01: {
     kind: "once",
     sel: `${H} [data-testid="conversation-rename"], [data-testid="menu-rename"]`,
@@ -161,23 +160,23 @@ export const parts: Record<CardId, Part> = {
   },
   Y09: {
     kind: "once",
-    sel: '[data-testid="conversation-recap"], [data-testid="menu-recap"]',
+    sel: '[data-testid="menu-recap"]',
   },
   Y10: {
     kind: "once",
-    sel: '[data-testid="conversation-retitle"], [data-testid="menu-retitle"]',
+    sel: '[data-testid="menu-retitle"]',
   },
   Y11: {
     kind: "once",
-    sel: '[data-testid="archive-conversation"], [data-testid="menu-archive"]',
+    sel: '[data-testid="menu-archive"]',
   },
   Y12: {
     kind: "once",
-    sel: `${H} [data-testid="dialog-close"], [data-testid="rail-close-conversation"]`,
+    sel: '.ah-header-menu [data-testid="menu-close"], [data-testid="rail-close-conversation"]',
   },
   Y13: {
     kind: "panel",
-    sel: '[data-testid="workspace-details"], [data-testid="menu-details"]',
+    sel: '[data-testid="menu-details"]',
   },
   Y14: { kind: "menu", sel: '[data-testid="conversation-menu"]' },
   Y15: { kind: "panel", sel: '[data-testid="guide-toggle"]' },

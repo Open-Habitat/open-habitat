@@ -250,29 +250,6 @@ export function useExplainEntry():
   return mode ? { id: "explain", label: t.entry, run: mode.start } : undefined;
 }
 
-/** Selitä in the conversation's top bar: opens the mode at the state card;
- * a second press ends it. */
-export function ExplainToggle() {
-  const mode = useExplainMode();
-  const t = useText(explainModeText);
-  if (!mode) return null;
-  return (
-    <ControlButton
-      data-testid="explain-toggle"
-      data-explain-own=""
-      size="row"
-      variant="quiet"
-      className="ah-topbar-icon ah-explain-toggle"
-      aria-label={t.toggle}
-      aria-pressed={mode.on}
-      title={t.toggle}
-      onPress={mode.toggle}
-    >
-      <Icon name="explain" />
-    </ControlButton>
-  );
-}
-
 const stripKey = "nah:explain-strip-closed";
 
 /** The start page's strip (Mitä näytöllä on? · Selitä nämä mulle), until the

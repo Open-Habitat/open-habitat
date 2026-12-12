@@ -89,23 +89,17 @@ for (const width of [1440, 390]) {
         .include(".ah-conversation-frame")
         .analyze();
       expect(results.violations).toEqual([]);
-      if (width === 390) {
-        await page.getByTestId("conversation-menu").click();
-        await expect(page.getByTestId("menu-retitle")).toHaveAttribute(
-          "aria-disabled",
-          "true",
-        );
-        await expect(page.getByTestId("menu-details")).toBeVisible();
+      // The conversation's actions are rows of its menu at every width.
+      await page.getByTestId("conversation-menu").click();
+      await expect(page.getByTestId("menu-retitle")).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await expect(page.getByTestId("menu-details")).toBeVisible();
+      if (width === 390)
         await expect(page.getByTestId("menu-toggle-editor")).toBeVisible();
-        await page.getByTestId("menu-close").click();
-      } else {
-        await expect(page.getByTestId("conversation-retitle")).toBeDisabled();
-        await page.getByTestId("workspace-details").click();
-        await expect(page.getByTestId("conversation-details")).toBeVisible();
-        await page.getByTestId("workspace-details").click();
-        await expect(page.getByTestId("toggle-editor")).toBeVisible();
-        await page.getByTestId("dialog-close").click();
-      }
+      else await expect(page.getByTestId("toggle-editor")).toBeVisible();
+      await page.getByTestId("menu-close").click();
       await expect(page).toHaveURL(new RegExp(`/workspaces/${ws}$`));
       await expect(banner).toHaveCount(0);
     });

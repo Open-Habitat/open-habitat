@@ -2291,7 +2291,6 @@ function HistoryViewContent({
         }
         archive={{
           state: agent.archive ?? "unknown",
-          processState: process,
           empty:
             state === "empty" || (state === "ready" && entries.length === 0),
           eligible:

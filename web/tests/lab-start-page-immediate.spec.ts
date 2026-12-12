@@ -1,5 +1,6 @@
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
+import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
@@ -173,7 +174,7 @@ for (const width of [1440, 390]) {
         .getByTestId("workspace-start-aurinkokello")
         .click();
       await expect(page).toHaveURL(/\?conversation=pi:/);
-      await page.getByTestId("explain-toggle").click();
+      await pressHeaderRow(page, "explain");
       const goal = page.getByTestId("starting-goal").first();
       await goal.hover();
       await expect(page.getByTestId("explain-card")).toHaveAttribute(

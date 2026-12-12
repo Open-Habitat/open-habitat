@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
+import { expectHeaderRow, pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
@@ -40,8 +41,7 @@ test("title regeneration after daemon restart uses native history without contin
     204,
   );
   await page.goto(url);
-  const retitle = page.getByTestId("conversation-retitle");
-  await expect(retitle).toBeEnabled();
+  await expectHeaderRow(page, "retitle", "enabled");
   // Read the native reply before forwarding it: the title can change the route,
   // after which Chromium may discard the old document's response body.
   let body: unknown;
@@ -53,7 +53,7 @@ test("title regeneration after daemon restart uses native history without contin
   const response = page.waitForResponse((reply) =>
     /\/(regenerate_title|history_title)$/.test(reply.url()),
   );
-  await retitle.click();
+  await pressHeaderRow(page, "retitle");
   const reply = await response;
   expect(reply.status(), JSON.stringify(body)).toBe(200);
   expect(body).toMatchObject({ state: "done" });
@@ -71,12 +71,11 @@ test("title regeneration after daemon restart uses native history without contin
   ).toBe("stopped");
 });
 
-test("pending live title animates arrow and dots; failures use the conversation notice area @a11y", async ({
+test("pending live title animates its dots; failures use the conversation notice area @a11y", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await openConversation(page);
-  const retitle = page.getByTestId("conversation-retitle");
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -90,16 +89,12 @@ test("pending live title animates arrow and dots; failures use the conversation 
     });
   });
   try {
-    await retitle.click();
-    await expect(retitle).toBeDisabled();
+    await pressHeaderRow(page, "retitle");
+    await expectHeaderRow(page, "retitle", "disabled");
     await expect(page.getByTestId("conversation-title")).toHaveAttribute(
       "aria-busy",
       "true",
     );
-    const arrow = page.getByTestId("title-arrow");
-    expect(
-      await arrow.evaluate((el) => el.getAnimations().length),
-    ).toBeGreaterThan(0);
     const dots = page.getByTestId("title-dots");
     await expect(dots).toBeVisible();
     expect(
@@ -116,12 +111,7 @@ test("pending live title animates arrow and dots; failures use the conversation 
   await expect(
     page.locator(".ah-agent-header").getByTestId("title-error"),
   ).toHaveCount(0);
-  await expect(retitle).toBeEnabled();
-  expect(
-    await page
-      .getByTestId("title-arrow")
-      .evaluate((el) => el.getAnimations().length),
-  ).toBe(0);
+  await expectHeaderRow(page, "retitle", "enabled");
   expect(
     await page
       .getByTestId("title-dots")
@@ -142,7 +132,7 @@ test("pending live title animates arrow and dots; failures use the conversation 
     liveTitle = await response.json();
     await route.fulfill({ response });
   });
-  await retitle.click();
+  await pressHeaderRow(page, "retitle");
   await expect
     .poll(() => liveTitle)
     .toMatchObject({
@@ -150,7 +140,7 @@ test("pending live title animates arrow and dots; failures use the conversation 
       reason: "model_unavailable",
     });
   await expect(notice).toBeVisible();
-  await expect(retitle).toBeEnabled();
+  await expectHeaderRow(page, "retitle", "enabled");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Check the synthetic workspace",
@@ -170,10 +160,12 @@ test("@a11y compact header keeps the title on its phone row and model facts read
     for (const width of [1366, 390]) {
       await page.setViewportSize({ width, height: 844 });
       await header.locator("h1").evaluate((el) => {
-        // Longer than the title's whole row, which the state chips no longer
-        // share when the column is narrow.
+        // Longer than the title's whole row, which the title has to itself
+        // on a wide window.
         el.textContent =
-          "Pitkä keskustelun otsikko jonka pitäisi saada tilaa työkalujen rinnalla silloinkin kun ikkuna on kapea ja sivupalkki auki";
+          "Pitkä keskustelun otsikko jonka pitäisi saada tilaa työkalujen rinnalla silloinkin kun ikkuna on kapea ja sivupalkki auki. ".repeat(
+            2,
+          );
       });
 
       const title = await header.locator("h1").boundingBox();

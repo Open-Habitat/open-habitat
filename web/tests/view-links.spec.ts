@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { workerHostPort } from "../test-ports.mjs";
+import { pressHeaderRow } from "./conversation-view";
 import { createHostTest, expect, type Locator, type Page } from "./worker-host";
 
 // Shared view addresses (ADR 0033, ADR 0035) against the real gateway and
@@ -82,7 +83,7 @@ test("anyone with the link opens the view without a session while it is public",
   const card = page.locator(
     `[data-testid="view-offer"][data-view-id="${first}"]`,
   );
-  await page.getByTestId("explain-toggle").click();
+  await pressHeaderRow(page, "explain");
   await page.getByTestId("account-menu-trigger").hover();
   await expect(page.getByTestId("explain-state-card")).toHaveCount(0);
   await card.hover();

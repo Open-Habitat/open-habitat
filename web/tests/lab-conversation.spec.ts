@@ -1,4 +1,5 @@
 import { labOrigin } from "../test-ports.mjs";
+import { expectHeaderRow, pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
 import { recordStopStates, stopStates } from "./stop-states";
 
@@ -257,10 +258,7 @@ test("@lab recap is separate, persisted, hidden once outdated and regenerated af
     // and is not written twice.
     await card.getByTestId("recap-dismiss").click();
     await expect(card).toHaveCount(0);
-    await page
-      .getByRole("button")
-      .and(page.getByTestId("conversation-recap"))
-      .click();
+    await pressHeaderRow(page, "recap");
     await expectNativeContent(
       card,
       "Synteettinen työtila tutkittiin ja vastaus valmistui.",
@@ -652,7 +650,7 @@ test("@lab real controller creates and persists a fake-Pi turn", async ({
     titleResult = await response.json();
     await route.fulfill({ response });
   });
-  await page.getByTestId("conversation-retitle").click();
+  await pressHeaderRow(page, "retitle");
   await expect
     .poll(() => titleResult)
     .toMatchObject({
@@ -747,7 +745,7 @@ test("@lab title regeneration pending state does not return after navigation", a
       })
       .catch(() => {});
   });
-  await page.getByTestId("conversation-retitle").click();
+  await pressHeaderRow(page, "retitle");
   await expect.poll(() => !!releaseTitle).toBe(true);
   await page.getByTestId("workspace-aurinkokello").last().click();
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
@@ -761,7 +759,7 @@ test("@lab title regeneration pending state does not return after navigation", a
   )
     .last()
     .click();
-  await expect(page.getByTestId("conversation-retitle")).toBeEnabled();
+  await expectHeaderRow(page, "retitle", "enabled");
   await expect(page.getByTestId("title-error")).toHaveCount(0);
   await page.unroute("**/regenerate_title");
 });
@@ -1269,10 +1267,7 @@ test("@lab fresh replies and exhausted older history survive paging and recovery
       },
     );
   }
-  await page
-    .getByRole("button")
-    .and(page.getByTestId("workspace-details"))
-    .click();
+  await pressHeaderRow(page, "details");
   const refreshed = page.waitForResponse((response) =>
     response.url().includes("/history?"),
   );

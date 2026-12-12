@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
-import { openHeaderPanel } from "./conversation-view";
+import { openHeaderPanel, pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
 
 test.use({ baseURL: labOrigin, ignoreHTTPSErrors: true });
@@ -39,7 +39,7 @@ for (const width of [1440, 390]) {
       await page.goto("/agents/pi:a1a1a1a1-0000-4000-8000-000000000001");
       // Enable while the conversation controls are visible; opening a panel
       // remains a safe action in Explain mode, also at phone width.
-      await page.getByTestId("explain-toggle").click();
+      await pressHeaderRow(page, "explain");
       await openHeaderPanel(page, "toggle-editor");
       if (width === 390) await page.getByTestId("hide-conversation").click();
       await expect(page.getByTestId("editor-file-picker")).toBeVisible();
