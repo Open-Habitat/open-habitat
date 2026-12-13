@@ -15,10 +15,6 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
-### Changed
-
-- Wide conversations show Explain, Archive, and the Git branch in the header. Hover over the title or focus it to see the rename pencil. Narrow conversations and phones keep the actions menu. The header's recap and new-title shortcuts are gone; recaps still appear automatically and can be refreshed from their card.
-
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.17] - 2026-12-13
@@ -34,7 +30,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Changed
 
 - The conversation recap follows the latest message and scrolls with the conversation, on desktop and phone. A new recap does not pull you away from an earlier message you are reading.
-
+- Wide conversations show Explain, Archive, and the Git branch in the header. Hover over the title or focus it to see the rename pencil. Narrow conversations and phones keep the actions menu. The header's recap and new-title shortcuts are gone; recaps still appear automatically and can be refreshed from their card.
 - Conversations on chat-only models no longer use background title or recap helpers on that route. You can name the conversation yourself and choose a separate recap model in AI Settings; a failed recap does not switch accounts.
 - The core runtime now includes Taskfleet 0.27.0 and is rebuilt for both architectures. Before upgrading, drain live runs and Taskfleet tmux servers using the older bundled version: the two state schemas cannot share live supervisors. Reopen pre-upgrade terminals and restart pre-upgrade conversation processes to take the new model check into use. See the operator guide for installations with a personal Taskfleet binary or a Claude Code gateway override. The integration and editor runtimes are unchanged.
 
