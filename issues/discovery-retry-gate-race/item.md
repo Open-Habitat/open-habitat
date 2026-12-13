@@ -2,7 +2,7 @@
 created: 2026-12-13
 updated: 2026-12-13
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: release-gate
 source_ref: taskfleet:01m9p4xxeay6yevswx59ae6rne/release-gate:discovery-retry-gate-race
@@ -10,6 +10,7 @@ originating_run: 01m9p4xxeay6yevswx59ae6rne
 originating_run_kind: spinoff
 lane: unlaned
 preparation: ready
+closed: 2026-12-13
 ---
 
 # Discovery recovery gate times out when the Retry button vanishes

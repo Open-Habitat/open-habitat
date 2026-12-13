@@ -103,35 +103,43 @@ test("@resilience native discovery error retains previously verified content", a
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.locator('a[href*="code=42"]').click();
-  await expect(
-    page
-      .getByRole("navigation")
-      .locator(
-        'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-      ),
-  ).toBeVisible();
+  const navigation = page.getByRole("navigation");
+  const workspace = navigation.getByTestId("workspace-ordinary-dir");
+  const removed = navigation.getByTestId("workspace-without-metadata");
+  const interruption = page.getByTestId("connection-interrupted");
+  await expect(workspace).toBeVisible();
+  await expect(removed).toBeVisible();
   await page.request.get("/fixture/scenario?value=error");
   await page.getByTestId("snapshot-refresh").click();
+  await expect(interruption).toHaveAttribute("data-state", "stale");
+  await expect(interruption).toBeVisible();
+  await expect(workspace).toBeVisible();
+
+  // Change the native catalog during the outage so the recovered UI must
+  // show fresh discovery, rather than just hiding the connection notice.
   await expect(
-    page.locator(
-      '[data-testid^="connection-"][data-state][data-state="stale"]',
+    await page.request.get(
+      "/fixture/keep-workspaces?names=git-project,ordinary-dir",
     ),
-  ).toBeVisible();
-  await expect(
-    page
-      .getByRole("navigation")
-      .locator(
-        'a[data-testid^="workspace-"][data-workspace-name="ordinary-dir"]',
-      ),
-  ).toBeVisible();
-  await page.screenshot({ path: "test-results/evidence/stale-discovery.png" });
-  await page.request.get("/fixture/scenario?value=ready");
-  await page.getByTestId("connection-retry").click();
-  await expect(
-    page.locator(
-      '[data-testid^="connection-"][data-state][data-state="stale"]',
+  ).toBeOK();
+  await expect(removed).toBeVisible();
+
+  // Restoring discovery also lets the stream reconnect on its own. Retry
+  // can disappear while Playwright is trying to click it.
+  const [, restored] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/v1/snapshot" &&
+        response.ok(),
     ),
+    page.request.get("/fixture/scenario?value=ready"),
+  ]);
+  await expect(restored).toBeOK();
+  await expect(removed).toHaveCount(0);
+  await expect(
+    page.locator('[data-testid^="connection-"][data-state]'),
   ).toHaveCount(0);
+  await expect(workspace).toBeVisible();
 });
 
 test("@resilience verified session retains workspaces during a host outage, disables writes and retries", async ({
