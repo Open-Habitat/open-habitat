@@ -15,10 +15,6 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
-### Added
-
-- A live line under the turn status shows what the agent is thinking, the command it is running, or its latest output without opening the work. Long output keeps its ending visible, and the line says how long a call has been quiet.
-
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.17] - 2026-12-13
@@ -26,6 +22,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Added
 
 - Running tool cards show elapsed time, and completed cards keep their duration when you reopen the conversation.
+- A live line under the turn status shows what the agent is thinking, the command it is running, or its latest output without opening the work. Long output keeps its ending visible, and the line says how long a call has been quiet.
 - Schedules refuse to start with a chat-only model such as Kimi Code or Qwen Token Plan. Affected schedules pause, explain why in Runs, and let you choose a different model without changing your chat default or replaying missed runs. The command line also explains the refusal and asks for an explicit model if the workspace has no clear default.
 - Habitat checks a worker's model before it starts, including child workers, retries, and resumed residents. A chat-only model is refused with an explanation before it can create a worker or replace a resident's last round.
 
