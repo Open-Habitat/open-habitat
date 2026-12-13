@@ -3,13 +3,14 @@ created: 2026-12-13
 updated: 2026-12-13
 type: bug
 reporter: conductor
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: lab check
 source_ref: taskfleet:01m9ptv7tj7kfb47wtaka8k1b1/lab:anthropic-org-key
 lane: unlaned
 preparation: ready
+closed: 2026-12-13
 ---
 
 # An organization-scoped Anthropic site key fails every turn with a generic error
@@ -31,3 +32,9 @@ Verified in the lab check: Anthropic's Models endpoint and an 8-token /v1/messag
 ### 2026-12-13T06:15:49Z · @jari
 
 (via conductor) 13.12.2026: workspace-scoped keys only. The pilot installation's site key was replaced with a workspace-scoped one. Product: detect the refusal and say it plainly to the administrator and the person, and document that Anthropic site and multiplayer keys must be workspace-scoped; no workspace setting.
+
+## Resolution
+
+### 2026-12-13T07:13:12Z · @issuectl
+
+New Anthropic site keys are checked for workspace scope. Both the administrator and the person in the conversation get actionable refusal messages without raw provider text. No workspace setting was added.
