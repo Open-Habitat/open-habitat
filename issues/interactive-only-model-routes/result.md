@@ -436,3 +436,16 @@ finder and verifier confirmed incomplete-observation and provider-pin issues;
 both were fixed. A remaining Taskfleet launch-environment gap was assessed and
 filed upstream. Review and assessment:
 `/var/tmp/agent-keep/interactive-only-model-routes/worker-model-review/`.
+
+### Verification
+
+- Race-enabled daemon, CLI, host and gateway package checks passed. The
+  daemon ran as the normal UID in a private mount namespace with the installed
+  key-proxy socket masked. The pinned Taskfleet test denied an inherited
+  chat-only route without starting Pi, then launched with the eligible pair.
+- Contract generation and validation passed. Web checks passed (2,589 tests),
+  and the named-worker, worker-panel and worker-view specs passed three focused
+  runs with two workers.
+- Target/lock parity, the Linux amd64 core build and its closure check, and
+  `scripts/verify-release.sh` for the packaged amd64 product passed. No live
+  installation was changed.

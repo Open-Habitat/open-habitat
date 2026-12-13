@@ -11,6 +11,9 @@ originating_run: 01m9mzetdsj19me27whgp03evv
 originating_run_kind: spinoff
 lane: unlaned
 preparation: ready
+commits:
+- hash: 513b4f98c
+  summary: Check Taskfleet worker and resident models before launch
 ---
 
 # Model choice limits features: interactive-only plans and unattended work
