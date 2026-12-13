@@ -1,0 +1,19 @@
+---
+created: 2026-12-13
+updated: 2026-12-13
+type: feature
+status: untriaged
+priority: normal
+provenance: chat
+source_ref: chat:conductor-1213/agent-set-title-2
+originating_run: 01m9q21bnwe4pf8j3ew29xwdyg
+originating_run_kind: technical-decision
+---
+
+# Tell agents to title their own conversation (environment guide and agent skill)
+
+## Description
+
+Implements ADR 0047 (docs/decisions/adr-0047-agent-sets-own-title.md), part 2: tell the agent to title itself.
+
+Add to `internal/daemon/host-context.md` (the environment guide) and `internal/cli/agent/SKILL.md`: once the first request is understood, usually with the first reply, run `agent title set --current`; a few words in the person's language; retitle only when the conversation has clearly moved on; on `title_given` leave it. Scheduled runs and workers need not. Replace the `title create` and "may make model calls" text in the skill. Check on the real models how often an agent titles unprompted and tune the wording from that.
