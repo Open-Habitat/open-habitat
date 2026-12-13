@@ -23,7 +23,7 @@ Routine review with a finder and independent verifier: this delivery changes def
 
 ## Verification
 
-- Focused web static, unit and component checks passed (2,593 tests). A worker-view unit test timed out during a concurrent build; the full focused web rerun at lower concurrency passed.
+- Focused web static, unit and component checks passed (2,593 tests before rebasing, 2,601 afterward). An untouched worker-view test timed out in initial runs; it passed in isolation on the source branch and the full focused reruns at lower concurrency passed.
 - Five selected browser specs passed (28 tests) with two workers. The two touched ordinary specs passed two further runs with different reply seeds (15 tests per run). The touched Explain cases passed three focused runs (four cases per run).
 - Storybook build, scoped UI-reference generation, UI-reference packaging fixture, and Project View validation passed. No Go code or wire contract changed. Neither the full browser suite nor a clean gate was run.
 
