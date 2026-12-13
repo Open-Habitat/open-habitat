@@ -3,7 +3,7 @@ import {
   type ReactNode,
   useContext,
   useLayoutEffect,
-  useRef,
+  useMemo,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
@@ -11,6 +11,16 @@ import { textNow } from "../i18n";
 import { conversationFrameText } from "../text/conversationFrame";
 
 const FloatingControls = createContext<HTMLElement | null>(null);
+const ConversationPane = createContext<{
+  boundaryElement?: HTMLElement;
+  maxWidth?: number;
+}>({});
+const containerPadding = 12;
+
+/** Header overlays collide with the conversation, not the adjacent panes. */
+export function useConversationPane() {
+  return { ...useContext(ConversationPane), containerPadding };
+}
 
 /** Viewport-height conversation composition. The caller owns history anchoring and focus. */
 export function ConversationFrame({
@@ -24,15 +34,16 @@ export function ConversationFrame({
    * opened); the frame itself stays through them. */
   view?: string;
 }) {
-  const frame = useRef<HTMLElement>(null);
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+  const [width, setWidth] = useState<number>();
   const [floating, setFloating] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    const root = frame.current;
     if (!root || typeof ResizeObserver === "undefined") return;
     let composer: Element | null = null;
     let dock: Element | null = null;
     let header: Element | null = null;
     const measure = () => {
+      setWidth(root.clientWidth);
       for (const [name, element] of [
         ["--ah-frame-height", root],
         ["--ah-composer-height", composer],
@@ -75,16 +86,25 @@ export function ConversationFrame({
       changes.disconnect();
       size.disconnect();
     };
-  }, []);
+  }, [root]);
+  const pane = useMemo(
+    () => ({
+      boundaryElement: root ?? undefined,
+      maxWidth: width === undefined ? undefined : width - 2 * containerPadding,
+    }),
+    [root, width],
+  );
   return (
     <section
       className={`ah-conversation-frame ah-reading-view${className ? ` ${className}` : ""}`}
       data-view={view}
-      ref={frame}
+      ref={setRoot}
     >
-      <FloatingControls.Provider value={floating}>
-        {children}
-      </FloatingControls.Provider>
+      <ConversationPane.Provider value={pane}>
+        <FloatingControls.Provider value={floating}>
+          {children}
+        </FloatingControls.Provider>
+      </ConversationPane.Provider>
       <div className="ah-floating-controls" ref={setFloating} />
     </section>
   );

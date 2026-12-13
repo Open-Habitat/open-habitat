@@ -349,8 +349,8 @@
   }
 }
 
-/* Phone: the details are a sheet. */
-@media (max-width: 700px) {
+/* Match the header facts breakpoint: the desktop Git anchor is hidden. */
+@media (max-width: 800px) {
   .ah-gs-sheet {
     padding: 0;
     place-items: end center;

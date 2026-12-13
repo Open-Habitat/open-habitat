@@ -10,6 +10,7 @@ import {
 import { formatDate, liveText } from "../i18n";
 import { gitStatusText } from "../text/gitStatus";
 import { ControlButton } from "./ControlElements";
+import { useConversationPane } from "./ConversationFrame";
 import { Icon } from "./Icon";
 import "./GitStatus.css";
 
@@ -122,20 +123,19 @@ function Arrows({
 }
 
 /** Phone widths take details as a bottom sheet rather than an anchored layer. */
-export function usePhone() {
+export function usePhone(maxWidth = 700) {
+  const query = `(max-width: ${maxWidth}px)`;
   const [phone, setPhone] = useState(
-    () =>
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(max-width: 700px)").matches,
+    () => window.matchMedia?.(query).matches ?? false,
   );
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
-    const media = window.matchMedia("(max-width: 700px)");
+    const media = window.matchMedia(query);
     const update = () => setPhone(media.matches);
     media.addEventListener("change", update);
     update();
     return () => media.removeEventListener("change", update);
-  }, []);
+  }, [query]);
   return phone;
 }
 
@@ -156,7 +156,8 @@ export function GitStatusChip({
   children: ReactNode;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const phone = usePhone();
+  const { boundaryElement, containerPadding, maxWidth } = useConversationPane();
+  const phone = usePhone(800);
   const arrows = gitArrows(facts);
   const merged = !!worktree?.merged && !!facts.base;
   const sentence = `${worktree ? txt.worktreeOf : ""}${
@@ -274,7 +275,13 @@ export function GitStatusChip({
           <Modal className="ah-modal">{content}</Modal>
         </ModalOverlay>
       ) : (
-        <Popover placement="bottom end" className="ah-popover ah-gs-layer">
+        <Popover
+          placement="bottom start"
+          className="ah-popover ah-gs-layer"
+          boundaryElement={boundaryElement}
+          containerPadding={containerPadding}
+          style={{ maxWidth }}
+        >
           {content}
         </Popover>
       )}

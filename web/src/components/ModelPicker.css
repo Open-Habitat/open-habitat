@@ -95,24 +95,29 @@
 .md-seg > button:disabled {
   text-decoration: line-through;
 }
-.md-chip-picker,
 .md-new {
   position: relative;
 }
-.md-pop {
-  position: absolute;
-  top: 36px;
-  right: 0;
+.md-pop,
+.md-info-pop {
   z-index: 10;
-  width: 400px;
-  max-width: calc(100vw - 32px);
-  max-height: 70vh;
   overflow: auto;
   padding: 14px;
   background: var(--ah-surface);
   border: 1px solid var(--ah-line);
   border-radius: var(--ah-r-lg);
   box-shadow: var(--ah-shadow-dialog);
+}
+.md-pop {
+  position: absolute;
+  top: 36px;
+  right: 0;
+  width: 400px;
+  max-width: calc(100vw - 32px);
+  max-height: 70vh;
+}
+.md-info-pop {
+  width: min(400px, calc(100vw - 24px));
 }
 .md-new > .ah-pi-model-selector {
   padding: 12px;

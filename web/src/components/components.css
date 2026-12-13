@@ -3990,7 +3990,7 @@ details[open] > summary:not([class])::before {
   z-index: 15;
   top: 100%;
   right: var(--ah-s2);
-  width: min(360px, calc(100vw - 24px));
+  width: min(360px, calc(100% - 2 * var(--ah-s2)));
   max-height: 70vh;
   overflow: auto;
   padding: var(--ah-s3);

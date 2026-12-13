@@ -62,8 +62,7 @@ import { EditorReplaceNote } from "../components/EditorReplaceNote";
 import { FileToolCard, fileStat } from "../components/FileToolCard";
 import type { MarkState } from "../components/HabitatMark";
 import { Icon } from "../components/Icon";
-import { isImeKey } from "../components/ime";
-import { ModelChip, modelSummary } from "../components/ModelChip";
+import { ModelChip } from "../components/ModelChip";
 import { activityMark } from "../components/markState";
 import { NoticeStack, NoticeStackProvider } from "../components/NoticeStack";
 import {
@@ -121,6 +120,7 @@ import { useBrowserShell } from "./BrowserShell";
 import { toolStopped } from "./bashFailure";
 import { useConversationActions } from "./ConversationActions";
 import { ConversationGitStatus } from "./ConversationGitStatus";
+import { ConversationModelChip } from "./ConversationModelChip";
 import { compactionNotice } from "./compactionNotice";
 import { useCompaction } from "./compactionView";
 import { conversationBuiltins } from "./composerBuiltins";
@@ -238,11 +238,7 @@ import {
   useCreation,
 } from "./PendingConversation";
 import { PiModelList } from "./PiModelList";
-import {
-  type Choice,
-  ConversationModelInfo,
-  PiModelSelector,
-} from "./PiModelSelector";
+import { type Choice, PiModelSelector } from "./PiModelSelector";
 import { shortModel, usePiModels } from "./PiModels";
 import { PiQuestion } from "./PiQuestion";
 import { usePermissionQuestion } from "./permissionQuestion";
@@ -624,7 +620,6 @@ function BrowserConversationContent({
   const [modelExpanded, setModelExpanded] = useState(false);
   const [modelChoice, setModelChoice] = useState<Choice>();
   const [modelBlocked, setModelBlocked] = useState(false);
-  const [chipOpen, setChipOpen] = useState(false);
   const { data: models } = usePiModels();
   const emptyConversation = !entries.some((e) => e.kind === "user");
   const canChooseFirstModel =
@@ -715,7 +710,6 @@ function BrowserConversationContent({
     setModelChoice(undefined);
     setModelBlocked(false);
     setModelExpanded(false);
-    setChipOpen(false);
   }, [workspace.workspace_id, id]);
   // The field as it is now. An effect sees the draft of the render it was
   // committed with; typing that has not rendered yet is only here (the
@@ -3446,56 +3440,12 @@ function BrowserConversationContent({
                     models={models?.models}
                   />
                 ) : (
-                  // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Native details closes on Escape bubbling from its controls.
-                  <details
-                    className="md-chip-picker"
-                    key={id}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape" && !isImeKey(event)) {
-                        event.currentTarget.open = false;
-                        setChipOpen(false);
-                        const phoneTrigger = event.currentTarget
-                          .closest("header")
-                          ?.querySelector<HTMLElement>(".ah-phone-facts");
-                        if (phoneTrigger?.getClientRects().length)
-                          phoneTrigger.focus();
-                        else
-                          event.currentTarget.querySelector("summary")?.focus();
-                      }
-                    }}
-                    onToggle={(event) => {
-                      setChipOpen(event.currentTarget.open);
-                      if (
-                        event.currentTarget.open &&
-                        window.matchMedia("(max-width: 800px)").matches
-                      )
-                        event.currentTarget
-                          .querySelector<HTMLElement>(".md-pop")
-                          ?.focus();
-                    }}
-                  >
-                    <ModelChip
-                      as="summary"
-                      data-testid="conversation-model"
-                      compact
-                      model={selectedModel}
-                      thinking={selectedThinking}
-                      models={models?.models}
-                      aria-label={modelSummary(
-                        selectedModel,
-                        selectedThinking,
-                        models?.models,
-                      )}
-                    />
-                    <div className="md-pop" tabIndex={-1}>
-                      {chipOpen ? (
-                        <ConversationModelInfo
-                          model={selectedModel}
-                          thinking={selectedThinking}
-                        />
-                      ) : null}
-                    </div>
-                  </details>
+                  <ConversationModelChip
+                    key={`${workspace.workspace_id}/${id ?? ""}`}
+                    model={selectedModel}
+                    thinking={selectedThinking}
+                    models={models?.models}
+                  />
                 )
               }
               detailsExtra={

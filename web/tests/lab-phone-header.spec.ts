@@ -142,9 +142,10 @@ for (const width of [390, 360]) {
     await facts.click();
     await page.getByTestId("menu-fact-model").click();
     await expect(header.locator(".md-chip-picker")).toHaveAttribute("open", "");
-    await expect(header.locator(".md-pop")).toBeVisible();
+    const modelInfo = header.getByTestId("conversation-model-info");
+    await expect(modelInfo).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(header.locator(".md-pop")).toBeHidden();
+    await expect(modelInfo).toBeHidden();
     await expect(facts).toBeFocused();
 
     await header.getByTestId("conversation-menu").click();

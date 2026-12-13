@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { Locator, Page } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
 import { expect, test } from "./lab-host";
@@ -49,6 +50,17 @@ test("@a11y model metadata names and capability order agree with the header at d
     }
     await route.fulfill({ response, json: history });
   });
+  // A quiet Git chip is shorter, leaving the model near the pane's left edge.
+  await page.route("**/api/v1/snapshot", async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const body = await response.json();
+    const git = body.workspaces.find(
+      (w: { name: string }) => w.name === "aurinkokello",
+    )?.git_summary;
+    if (git) Object.assign(git, { ahead: 0, behind: 0, dirty_count: 0 });
+    await route.fulfill({ response, json: body });
+  });
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
@@ -68,7 +80,7 @@ test("@a11y model metadata names and capability order agree with the header at d
     page.getByTestId("agent-turn").last().getByTestId("history-stage-toggle"),
   ).toBeVisible({ timeout: 20000 });
   await page.reload();
-  const chip = page.locator(".md-chip-picker > summary");
+  const chip = page.getByTestId("conversation-model");
   await expect(chip).toHaveAttribute(
     "data-model",
     "claude-bridge/claude-opus-5-5",
@@ -78,6 +90,7 @@ test("@a11y model metadata names and capability order agree with the header at d
   await chip.focus();
   await page.keyboard.press("Enter");
   const menu = page.getByTestId("conversation-model-info");
+  const popup = page.locator(".md-info-pop");
   await expect(menu).toBeVisible();
   // The card is facts, not a picker: the conversation's model first, the
   // same sign-in's other models after it in capability order, each known
@@ -97,8 +110,9 @@ test("@a11y model metadata names and capability order agree with the header at d
     "data-levels",
     "off low medium high",
   );
-  const check = async (width: number) => {
+  const check = async (width: number, anchor: Locator) => {
     await page.setViewportSize({ width, height: 900 });
+    await expectInsidePane(page, popup, anchor);
     for (const theme of ["light", "dark"]) {
       await page.evaluate(
         (value) => document.documentElement.setAttribute("data-theme", value),
@@ -125,23 +139,87 @@ test("@a11y model metadata names and capability order agree with the header at d
       });
     }
   };
-  await check(1440);
+  await expect(page.getByTestId("close-navigation")).toBeVisible();
+  await expect(page.getByTestId("git-chip")).toHaveAttribute(
+    "data-changes",
+    "0",
+  );
+  await check(1440, chip);
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(chip).toBeFocused();
-  // On a phone the model is on the facts line (Alarivi, Jari 6.11.2026); its
-  // row in the facts menu opens the same card, and Esc returns to the line.
-  await page.setViewportSize({ width: 390, height: 900 });
-  const facts = page.getByTestId("phone-header-facts");
-  await expect(facts.locator(".ah-phone-model")).toContainText("Opus 5.5");
-  await facts.click();
-  await page
-    .getByRole("menuitem")
-    .and(page.getByTestId("menu-fact-model"))
-    .click();
-  await expect(menu).toBeVisible();
-  await check(390);
+  const git = page.getByTestId("git-chip");
+  await git.click();
+  await expectInsidePane(page, page.locator(".ah-gs-layer"), git);
+  await page.keyboard.press("Escape");
+  await expect(git).toBeFocused();
+
+  await page.getByTestId("close-navigation").click();
+  await expect(
+    page.getByTestId("workspace-navigation").getByTestId("navigation-open"),
+  ).toBeVisible();
+  await chip.click();
+  await expectInsidePane(page, popup, chip);
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
-  await expect(facts).toBeFocused();
+  // On a phone the model is on the facts line (Alarivi, Jari 6.11.2026); its
+  // row in the facts menu opens the same card, and Esc returns to the line.
+  const facts = page.getByTestId("phone-header-facts");
+  for (const width of [780, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(facts.locator(".ah-phone-model")).toContainText("Opus 5.5");
+    await facts.click();
+    await page
+      .getByRole("menuitem")
+      .and(page.getByTestId("menu-fact-model"))
+      .click();
+    await expect(menu).toBeVisible();
+    await check(width, facts);
+    // The card itself scrolls when the viewport is too short for its facts.
+    await page.setViewportSize({ width, height: 480 });
+    await expectInsidePane(page, popup, facts);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(facts).toBeFocused();
+
+    await facts.click();
+    await page
+      .getByRole("menuitem")
+      .and(page.getByTestId("menu-fact-git"))
+      .click();
+    const gitSheet = page.locator(".ah-gs-sheet .ah-modal");
+    await expectInsidePane(page, gitSheet);
+    await page.keyboard.press("Escape");
+    await expect(gitSheet).toHaveCount(0);
+    await expect(facts).toBeFocused();
+  }
 });
+
+async function expectInsidePane(page: Page, popup: Locator, anchor?: Locator) {
+  await expect(popup).toBeVisible();
+  await expect(async () => {
+    const pane = await page.locator(".ah-conversation-frame").boundingBox();
+    const box = await popup.boundingBox();
+    if (!pane || !box) throw new Error("Missing pane or popup bounds");
+    expect(box.x, "popup left edge").toBeGreaterThanOrEqual(pane.x);
+    expect(box.y, "popup top edge").toBeGreaterThanOrEqual(pane.y);
+    expect(box.x + box.width, "popup right edge").toBeLessThanOrEqual(
+      pane.x + pane.width,
+    );
+    expect(box.y + box.height, "popup bottom edge").toBeLessThanOrEqual(
+      pane.y + pane.height,
+    );
+    if (anchor) {
+      const chip = await anchor.boundingBox();
+      if (!chip) throw new Error("Missing anchor bounds");
+      expect(box.x, "popup overlaps anchor horizontally").toBeLessThan(
+        chip.x + chip.width,
+      );
+      expect(
+        box.x + box.width,
+        "popup overlaps anchor horizontally",
+      ).toBeGreaterThan(chip.x);
+    }
+  }).toPass({ timeout: 5000 });
+  await expect(popup).toBeInViewport({ ratio: 1 });
+}

@@ -3726,8 +3726,9 @@ test("@browser-conversation explicit new-conversation choice leaves native defau
   ).toBeNull();
   // The header explains native state; it cannot change it or create sessions.
   const originalURL = page.url();
-  await page.locator(".md-chip-picker > summary").click();
-  const pop = page.locator(".md-chip-picker .md-pop");
+  const chip = page.getByTestId("conversation-model");
+  await chip.click();
+  const pop = page.getByTestId("conversation-model-info");
   await expect(
     pop.getByTestId("model-options").locator('[data-model="gpt-6-astra"]'),
   ).toHaveCount(1);
@@ -3741,7 +3742,7 @@ test("@browser-conversation explicit new-conversation choice leaves native defau
   );
   await expect(pop.locator("button, input, select")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(page.locator(".md-chip-picker > summary")).toBeFocused();
+  await expect(chip).toBeFocused();
   expect(page.url()).toBe(originalURL);
 });
 
