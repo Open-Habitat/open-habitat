@@ -4069,6 +4069,11 @@ details[open] > summary:not([class])::before {
   margin: 0 0 var(--ah-s2);
   font-size: var(--ah-size-meta);
 }
+.ah-details-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ah-s1);
+}
 .ah-details-popover .ah-facts > div {
   grid-template-columns: 7rem minmax(0, 1fr);
   padding: var(--ah-s2);

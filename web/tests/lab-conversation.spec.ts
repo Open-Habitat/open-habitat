@@ -1266,7 +1266,7 @@ test("@lab fresh replies and exhausted older history survive paging and recovery
       return tailHeld;
     };
   });
-  await page.getByTestId("conversation-recheck").click();
+  await page.getByTestId("details-recheck").click();
   await tailStarted;
   await pressHeaderRow(page, "details");
 
@@ -1303,7 +1303,7 @@ test("@lab fresh replies and exhausted older history survive paging and recovery
   }
   await pressHeaderRow(page, "details");
   const refreshed = page.waitForResponse(isTail);
-  const recheck = page.getByTestId("conversation-recheck");
+  const recheck = page.getByTestId("details-recheck");
   await recheck.click();
   expect([200, 304]).toContain((await refreshed).status());
   await expect(recheck).not.toHaveAttribute("data-pending");

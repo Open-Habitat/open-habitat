@@ -76,12 +76,12 @@ async function refreshConversation(
   beforeCheck?: () => Promise<unknown>,
 ) {
   await readyConversation(page);
-  const check = page.getByTestId("conversation-recheck");
-  // Recovery exposes this action without Tiedot. Close any existing popover
-  // first so it cannot cover that action; open it only for the ordinary view.
-  if (await page.locator(".ah-details-popover").count())
+  const recovery = page.getByTestId("conversation-recheck");
+  const manual = page.getByTestId("details-recheck");
+  const details = page.locator(".ah-details-popover");
+  const check = (await recovery.isVisible()) ? recovery : manual;
+  if ((await details.isVisible()) !== (check === manual))
     await pressHeaderRow(page, "details");
-  if (!(await check.isVisible())) await pressHeaderRow(page, "details");
   await expect(check).toBeVisible();
   await beforeCheck?.();
   await check.click();
@@ -96,7 +96,7 @@ async function watchRecheck(page: import("@playwright/test").Page) {
       (event) => {
         if (
           (event.target as Element | null)?.closest(
-            '[data-testid="conversation-recheck"]',
+            '[data-testid="conversation-recheck"], [data-testid="details-recheck"]',
           )
         )
           Object.assign(window, { recheckPressed: true });
@@ -2762,7 +2762,7 @@ test("@browser-conversation changed snapshot identity discards late previous sta
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page.getByTestId("message-input")).toBeEnabled();
   await readyConversation(page);
-  const check = page.getByTestId("conversation-recheck");
+  const check = page.getByTestId("details-recheck");
   await pressHeaderRow(page, "details");
   await expect(check).toBeVisible();
   let release!: () => void;

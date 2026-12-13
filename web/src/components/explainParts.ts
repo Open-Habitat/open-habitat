@@ -434,7 +434,10 @@ export const parts: Record<CardId, Part> = {
   K16: { kind: "once", sel: '[data-testid="output-wrap"]' },
   K17: { kind: "info", sel: '[data-testid="turn-progress"]' },
   K18: { kind: "once", sel: '[data-testid="turn-work-toggle"]' },
-  K19: { kind: "once", sel: '[data-testid="conversation-recheck"]' },
+  K19: {
+    kind: "once",
+    sel: '[data-testid="conversation-recheck"], [data-testid="details-recheck"]',
+  },
   K26: { kind: "info", sel: '[data-testid="conversation-weight"]' },
   K27: { kind: "nav", sel: '[data-testid="conversation-weight-new"]' },
   K28: { kind: "once", sel: '[data-testid="conversation-weight-dismiss"]' },

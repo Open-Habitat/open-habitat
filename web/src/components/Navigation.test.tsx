@@ -180,11 +180,6 @@ describe("conversation details dismissal", () => {
           }
         />
         <input data-testid="outside" />
-        <div data-details-part="">
-          <button type="button" data-testid="details-part">
-            Recheck
-          </button>
-        </div>
       </MemoryRouter>
     );
   }
@@ -218,14 +213,6 @@ describe("conversation details dismissal", () => {
     fireEvent.pointerDown(screen.getByTestId("outside"));
     expect(screen.queryByRole("region")).toBeNull();
     expect(document.activeElement).toBe(chip);
-  });
-
-  it("keeps Details open for a press on an action that belongs to it", async () => {
-    const user = userEvent.setup();
-    render(<Harness />);
-    await user.click(screen.getByTestId("conversation-details"));
-    fireEvent.pointerDown(screen.getByTestId("details-part"));
-    expect(screen.queryByRole("region")).not.toBeNull();
   });
 });
 // rail-mark-pulse: a live turn showed the grey ◌ glyph instead of the

@@ -164,7 +164,7 @@ for (const reload of ["bar", "bell", "browser"] as const) {
           new URL(response.url()).pathname,
         ),
       );
-      await page.getByTestId("conversation-recheck").click();
+      await page.getByTestId("details-recheck").click();
       expect((await status).status()).toBe(200);
       expect(navigations).toBe(0);
       await banner.getByTestId("connection-reload").click();

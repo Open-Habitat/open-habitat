@@ -88,7 +88,7 @@ async function elsewhere(browser: Browser) {
 // reads it again; the person's own check (Tiedot › Tarkista) does.
 async function recheck(page: Page) {
   await pressHeaderRow(page, "details");
-  await page.getByTestId("conversation-recheck").click();
+  await page.getByTestId("details-recheck").click();
   await pressHeaderRow(page, "details");
 }
 async function hold(page: Page) {

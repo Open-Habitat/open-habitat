@@ -76,7 +76,7 @@ test("native catch-up keeps the held tool and continued answer in one turn", asy
     .toBe(true);
   // Force the same native read through the browser, independently of SSE timing.
   await pressHeaderRow(page, "details");
-  await page.getByTestId("conversation-recheck").click();
+  await page.getByTestId("details-recheck").click();
   await expect(turn).toHaveCount(1);
   await expect(turn).toBeVisible();
   await expect(

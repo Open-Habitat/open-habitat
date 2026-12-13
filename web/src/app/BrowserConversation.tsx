@@ -3485,12 +3485,31 @@ function BrowserConversationContent({
                 )
               }
               detailsExtra={
-                <Button
-                  label={txt.modelSettings}
-                  variant="quiet"
-                  size="row"
-                  onPress={() => navigate("/settings")}
-                />
+                <div className="ah-details-actions">
+                  {!connectionQuiet &&
+                  !storagePressure.full &&
+                  !statusStale &&
+                  !(historyCard && historyCut) ? (
+                    <Button
+                      data-testid="details-recheck"
+                      label={
+                        recheckState === "running"
+                          ? txt.rechecking
+                          : txt.recheck
+                      }
+                      variant="quiet"
+                      size="row"
+                      pending={recheckState === "running"}
+                      onPress={runRecheck}
+                    />
+                  ) : null}
+                  <Button
+                    label={txt.modelSettings}
+                    variant="quiet"
+                    size="row"
+                    onPress={() => navigate("/settings")}
+                  />
+                </div>
               }
               detailsFacts={[
                 ...(workspace.place
@@ -4331,13 +4350,8 @@ function BrowserConversationContent({
                             : txt.sendUncertainDetail(unknownInField)}
                     </WarningBanner>
                   </div>
-                ) : !storagePressure.full &&
-                  !statusStale &&
-                  (visibleRecovery || details) ? (
-                  <div
-                    className="ah-status-check"
-                    data-details-part={details ? "" : undefined}
-                  >
+                ) : !storagePressure.full && !statusStale && visibleRecovery ? (
+                  <div className="ah-status-check">
                     <Button
                       data-testid="conversation-recheck"
                       size="row"
