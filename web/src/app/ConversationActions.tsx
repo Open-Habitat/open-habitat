@@ -446,7 +446,7 @@ export function useConversationActions({
     sessionStorage.removeItem(resentKey);
     markSent();
     if (!keepDraft) changeDraft("");
-    onSendOutcome?.("pending");
+    onSendOutcome?.("direct-send");
     await post(
       current.agent_id,
       command,

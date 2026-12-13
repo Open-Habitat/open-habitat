@@ -102,6 +102,89 @@ async function archiveOther(page: Page, href: string) {
   await expect(row).toHaveCount(0);
 }
 
+test("@open-send-layout the sent bubble stays put through native history and dock arrival", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90000);
+  const writer = await elsewhere(browser);
+  await setup(page, writer, 1);
+  await sendSettled(page, "Earlier message");
+  // Reopen an existing thread: a conversation created in this view is
+  // top-aligned and can hide a following-view movement while still short.
+  await page.reload();
+  await expect(page.getByTestId("stage-reply").last()).toBeVisible();
+  await expect(page.getByTestId("message-input")).toBeEnabled();
+  await hold(page);
+  let dispatch!: () => void;
+  let accept!: () => void;
+  const beforePost = new Promise<void>((resolve) => {
+    dispatch = resolve;
+  });
+  const beforeReply = new Promise<void>((resolve) => {
+    accept = resolve;
+  });
+  await page.route("**/api/v1/conversations/*/send", async (route) => {
+    await beforePost;
+    const response = await route.fetch();
+    await beforeReply;
+    await route.fulfill({ response });
+  });
+  const text = "Hold before replying";
+  const bubble = page.getByTestId("message").filter({ hasText: text });
+  const trace = await page.evaluateHandle((text) => {
+    const positions: number[] = [];
+    let raf = 0;
+    const frame = () => {
+      const message = Array.from(
+        document.querySelectorAll('[data-testid="user-content"]'),
+      )
+        .find((node) => node.textContent === text)
+        ?.closest('[data-testid="message"]');
+      if (message) {
+        const top = message.getBoundingClientRect().top;
+        if (Math.abs(top - (positions.at(-1) ?? Infinity)) >= 2)
+          positions.push(top);
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    frame();
+    return () => {
+      cancelAnimationFrame(raf);
+      return positions;
+    };
+  }, text);
+  const painted = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+  try {
+    await send(page, text);
+    await expect(bubble).toBeVisible();
+    await painted();
+    dispatch();
+    await expect(page.getByTestId("turn-progress")).toBeVisible();
+    await expect(bubble).not.toHaveAttribute("data-delivery", /.+/);
+    await painted();
+    accept();
+    await expect(line(page)).toBeVisible();
+    await painted();
+    const positions = await trace.evaluate((stop) => stop());
+    // The first sample is the optimistic bubble's initial position; at
+    // most one visible move may follow during its hand-off to native rows.
+    expect(positions.length, JSON.stringify(positions)).toBeLessThanOrEqual(2);
+    expect(positions.length).toBeGreaterThan(0);
+  } finally {
+    dispatch();
+    accept();
+    await trace.evaluate((stop) => stop()).catch(() => {});
+    await writer.context().close();
+  }
+});
+
 test("@next-waiting-row acceptance opens, live list empties and reopens, finish closes permanently", async ({
   page,
   browser,

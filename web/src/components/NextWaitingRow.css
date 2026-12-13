@@ -8,6 +8,9 @@
   grid-template-columns: minmax(0, 1fr);
   padding: 0 var(--ah-column-pad-inline) 6px;
 }
+.ah-next-waiting[data-reserved] {
+  visibility: hidden;
+}
 .ah-next-waiting > * {
   width: min(
     100%,

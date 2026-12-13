@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import type { HistoryEntry } from "./history";
-import { isReadingIntro, scrollToEnd } from "./useReadingPosition";
+import { isReadingIntro } from "./useReadingPosition";
 import { useViewOfferAvailability } from "./ViewHost";
 
 type TimelineRow = { awayEntry?: string; awayThrough?: string };
@@ -233,33 +233,28 @@ export function useNewSinceAway({
       node.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
     hold();
   };
-  useLayoutEffect(() => {
+  // The opening coordinator calls this after a saved place has had its
+  // chance. Compare against the tail without first writing the tail offset.
+  const place = () => {
     if (!visit || placed || skip || document.hidden) return;
-    if (!first) {
-      setPlaced(true);
-      return;
-    }
     const viewport = feed.current;
-    const divider = viewport?.querySelector<HTMLElement>(
-      '[data-testid="new-since-away-divider"]',
-    );
-    if (!viewport || !divider) return;
-    // Existing return-to-place owns a reader's old anchor (Paikallaan).
-    if (following.current) {
-      scrollToEnd(viewport);
-      const target =
-        visit.openingRow === first
-          ? divider
-          : visit.openingRow && rowFor(visit.openingRow);
-      if (
-        target &&
-        target.getBoundingClientRect().top <
-          viewport.getBoundingClientRect().top
-      )
+    if (!viewport) return;
+    const target =
+      visit.openingRow && visit.openingRow === first
+        ? viewport.querySelector<HTMLElement>(
+            '[data-testid="new-since-away-divider"]',
+          )
+        : visit.openingRow && rowFor(visit.openingRow);
+    if (following.current && target) {
+      const top =
+        viewport.scrollTop +
+        target.getBoundingClientRect().top -
+        viewport.getBoundingClientRect().top;
+      if (top < viewport.scrollHeight - viewport.clientHeight - 1)
         align(target);
     }
     setPlaced(true);
-  });
+  };
 
   // The checkpoint may still have unread rows at (or above) the viewport.
   // Keep their marks, but do not offer a downwards jump at the scroll end.
@@ -435,6 +430,8 @@ export function useNewSinceAway({
   ]);
 
   return {
+    ready: !!visit || !tail || !scope || skip || document.hidden,
+    place,
     first,
     total: visit?.rows.length ?? 0,
     remaining,

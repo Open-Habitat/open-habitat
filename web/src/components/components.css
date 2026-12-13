@@ -1396,6 +1396,10 @@ details[open] > summary:not([class])::before {
 .ah-timeline > p {
   margin-block: 0;
 }
+/* Keep intermediate pages measurable without showing an unchosen position. */
+[data-positioning-history] .ah-feed {
+  visibility: hidden;
+}
 .ah-feed:empty {
   display: none;
 }
@@ -2743,6 +2747,9 @@ details[open] > summary:not([class])::before {
   position: relative;
 }
 /* The rail belongs to the entire turn, not the first row of a work subgrid. */
+.ah-agent-turn[data-reserved] {
+  visibility: hidden;
+}
 .ah-agent-turn::before {
   content: "";
   position: absolute;

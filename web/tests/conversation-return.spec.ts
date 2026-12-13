@@ -288,6 +288,61 @@ test("@conversation-return a place in an older page is read back after a reload"
   await expectPlace(page, left);
 });
 
+test("@open-send-layout opening pages to a saved place does not follow intermediate tails", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto(`/agents/${long}`);
+  await expect(page.locator(".ah-feed")).toContainText(
+    "Synteettinen vastaus 159.",
+  );
+  await expect.poll(() => gap(page)).toBeLessThan(2);
+  const left = await readBack(page, 9000);
+  await page.goto(`/agents/${other}`);
+  expect(
+    (await page.request.get("/fixture/history?mode=search-return")).status(),
+  ).toBe(204);
+  await page.route(`**/api/v1/agents/${long}/history?*`, async (route) => {
+    const url = new URL(route.request().url());
+    url.searchParams.set(
+      "messages",
+      url.searchParams.has("before") ? "8" : "16",
+    );
+    // Give each intermediate page a paint before the next page can land.
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    await route.fulfill({ response: await route.fetch({ url: url.href }) });
+  });
+  await page.addInitScript(() => {
+    const positions: number[] = [];
+    Object.assign(window, { openingPositions: positions });
+    let start: number | undefined;
+    const sample = (now: number) => {
+      const feed = document.querySelector<HTMLElement>(
+        ".ah-conversation-stream",
+      );
+      if (feed?.querySelector('.ah-feed > li[data-kind="user"]')) {
+        start ??= now;
+        const top = feed.scrollTop;
+        if (Math.abs(top - (positions.at(-1) ?? Infinity)) >= 2)
+          positions.push(top);
+      }
+      if (start === undefined || now - start < 3000)
+        requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  await page.goto(`/agents/${long}`);
+  await expect(page.getByTestId("new-since-away-divider")).toBeAttached();
+  // The trace lasts through the staged reads, not just the successful placement.
+  const positions = await page.evaluate(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    return (window as Window & { openingPositions?: number[] })
+      .openingPositions;
+  });
+  expect(positions?.length, JSON.stringify(positions)).toBeLessThanOrEqual(2);
+  await expectPlace(page, left);
+});
+
 test("@conversation-return a controlled conversation keeps its place, and its end keeps following", async ({
   page,
 }) => {

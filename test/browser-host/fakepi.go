@@ -846,6 +846,23 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		emit(map[string]any{"type": "message_end", "message": map[string]any{"role": "assistant", "stopReason": "aborted"}})
 		emit(map[string]any{"type": "agent_end"})
 	}
+	if visualHold && prompt == "Hold before replying" {
+		// The send-layout test needs real native delivery and a work row,
+		// but not new reply text growing below the message it is measuring.
+		emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "thinking_delta", "contentIndex": 0, "delta": "Synthetic work"}})
+		deadline := time.Now().Add(90 * time.Second)
+		for time.Now().Before(deadline) {
+			if s.pause(run, 50*time.Millisecond) {
+				stopStreaming("")
+				return
+			}
+			current, _ := os.ReadFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-scenario"))
+			if strings.TrimSpace(string(current)) != "pi-visual-hold" {
+				break
+			}
+		}
+		visualHold = false
+	}
 	if s.pause(run, step) {
 		stopStreaming("")
 		return

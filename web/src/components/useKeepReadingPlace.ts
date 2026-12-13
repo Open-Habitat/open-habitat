@@ -18,7 +18,11 @@ export function useKeepReadingPlace(column: RefObject<HTMLDivElement | null>) {
     let width: number | undefined;
     let hidden = false;
     const record = () => {
-      if (!stream?.getClientRects().length) return;
+      if (
+        !stream?.getClientRects().length ||
+        stream.hasAttribute("data-positioning-history")
+      )
+        return;
       const box = stream.getBoundingClientRect();
       bottom = stream.scrollHeight - stream.scrollTop - stream.clientHeight < 4;
       const opened = stream.querySelector(".ah-file-link-opened");
@@ -40,6 +44,13 @@ export function useKeepReadingPlace(column: RefObject<HTMLDivElement | null>) {
     };
     const restore = (entries: ResizeObserverEntry[]) => {
       if (!stream) return;
+      // An opening has no reading place yet, even if its rows have boxes.
+      if (stream.hasAttribute("data-positioning-history")) {
+        width = undefined;
+        anchor = null;
+        bottom = false;
+        return;
+      }
       if (!stream.getClientRects().length) {
         hidden = true;
         return;

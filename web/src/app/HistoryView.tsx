@@ -113,8 +113,11 @@ import { TurnChangesRoot, TurnChangesSource } from "./TurnChangesSource";
 import { useNewSinceAway } from "./useNewSinceAway";
 import {
   feedRows,
+  giveOpeningToReader,
+  isReadingScrollKey,
   rowIndexOf,
   scrollToEnd,
+  useOpeningPosition,
   useReturnToPlace,
   visibleEntryKeys,
 } from "./useReadingPosition";
@@ -2056,17 +2059,19 @@ function HistoryViewContent({
   const stream = useRef<HTMLElement>(null);
   const anchor = useRef<{ key: string; offset: number } | undefined>(undefined);
   const following = useRef(true);
+  const opening = useRef(true);
   const selectedHistory = useRef(agent.agent_id);
   useLayoutEffect(() => {
     if (selectedHistory.current !== agent.agent_id) {
       selectedHistory.current = agent.agent_id;
       anchor.current = undefined;
       following.current = true;
+      opening.current = true;
     }
   }, [agent.agent_id]);
   const capture = (paging = false) => {
     const viewport = stream.current;
-    if (!viewport) return;
+    if (!viewport || (!paging && opening.current)) return;
     if (
       !paging &&
       viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 2
@@ -2097,9 +2102,9 @@ function HistoryViewContent({
   useLayoutEffect(() => {
     const viewport = stream.current;
     const saved = anchor.current;
-    if (!viewport) return;
+    if (!viewport || opening.current) return;
     if (!saved) {
-      scrollToEnd(viewport);
+      if (following.current) scrollToEnd(viewport);
       return;
     }
     const index = rowIndexOf(entries, saved.key);
@@ -2118,36 +2123,28 @@ function HistoryViewContent({
     const readerInput = () => {
       following.current = false;
     };
+    const scrollbar = (event: PointerEvent) => {
+      if (event.target === viewport) readerInput();
+    };
     const readerKey = (event: KeyboardEvent) => {
-      if (
-        [
-          "ArrowUp",
-          "ArrowDown",
-          "PageUp",
-          "PageDown",
-          "Home",
-          "End",
-          " ",
-        ].includes(event.key)
-      )
-        readerInput();
+      if (isReadingScrollKey(event.key)) readerInput();
     };
     const update = () => {
-      if (following.current) scrollToEnd(viewport);
+      if (!opening.current && following.current) scrollToEnd(viewport);
     };
     const observer = new ResizeObserver(update);
     observer.observe(viewport);
     for (const child of viewport.children) observer.observe(child);
     viewport.addEventListener("wheel", readerInput, { passive: true });
     viewport.addEventListener("touchmove", readerInput, { passive: true });
-    viewport.addEventListener("pointerdown", readerInput);
+    viewport.addEventListener("pointerdown", scrollbar);
     viewport.addEventListener("keydown", readerKey);
     update();
     return () => {
       observer.disconnect();
       viewport.removeEventListener("wheel", readerInput);
       viewport.removeEventListener("touchmove", readerInput);
-      viewport.removeEventListener("pointerdown", readerInput);
+      viewport.removeEventListener("pointerdown", scrollbar);
       viewport.removeEventListener("keydown", readerKey);
     };
   }, [entries, agent.agent_id]);
@@ -2191,15 +2188,6 @@ function HistoryViewContent({
     feed: stream,
     hold: holdForJump,
   });
-  useReturnToPlace({
-    id: agent.agent_id,
-    store,
-    entries,
-    next: window?.next,
-    feed: stream,
-    skip: !!searchJump,
-    adopt: hold,
-  });
   const state =
     agent.history !== "readable" ? "error" : (window?.state ?? "loading");
   const timeline = timelineItems(
@@ -2224,6 +2212,34 @@ function HistoryViewContent({
     following,
     hold: () => capture(true),
     skip: !!searchJump,
+  });
+  const historyReady = state !== "loading";
+  const returning = useReturnToPlace({
+    id: agent.agent_id,
+    store,
+    entries,
+    next: window?.next,
+    feed: stream,
+    skip: !!searchJump || state === "error",
+    ready: historyReady && sinceAway.ready,
+    adopt: hold,
+    onCancel: (viewport) => {
+      giveOpeningToReader(viewport, opening, following);
+      capture(true);
+    },
+  });
+  useOpeningPosition({
+    feed: stream,
+    opening,
+    following,
+    historyReady,
+    returning,
+    findingHit:
+      !!searchJump &&
+      !!(entries.length || window?.next) &&
+      jumpState !== "shown" &&
+      jumpState !== "missing",
+    sinceAway,
   });
   const loadMore = async () => {
     if (!window?.next || busy) return;

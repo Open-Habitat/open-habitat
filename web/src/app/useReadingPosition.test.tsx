@@ -7,7 +7,9 @@ import { HistoryView } from "./HistoryView";
 import type { HistoryEntry } from "./history";
 import type { Agent } from "./snapshot";
 import {
+  giveOpeningToReader,
   useFollowLatest,
+  useOpeningPosition,
   useReadingPosition,
   useReadingPositionLayout,
   useReturnToPlace,
@@ -26,16 +28,18 @@ function Reader({
   id,
   entries,
   store,
+  next,
   intro = false,
   days = false,
 }: {
   id: string;
   entries: HistoryEntry[];
   store: ConversationStore;
+  next?: string;
   intro?: boolean;
   days?: boolean;
 }) {
-  const position = useReadingPosition(entries, undefined, id, store);
+  const position = useReadingPosition(entries, next, id, store);
   useFollowLatest({
     ...position,
     id,
@@ -53,19 +57,34 @@ function Reader({
     currentState: undefined,
     events: [],
     feed: position.feed,
+    opening: position.opening,
     wasAtBottom: position.wasAtBottom,
     readingAnchor: position.readingAnchor,
     restoreAnchor: position.restoreAnchor,
     setUnseen: position.setUnseen,
   });
-  useReturnToPlace({
+  const returning = useReturnToPlace({
     id,
     store,
     entries,
-    next: undefined,
+    next,
     feed: position.feed,
     skip: false,
+    ready: true,
     adopt: position.adoptPlace,
+    onCancel: (viewport) => {
+      giveOpeningToReader(viewport, position.opening, position.wasAtBottom);
+      position.captureAnchor();
+    },
+  });
+  useOpeningPosition({
+    feed: position.feed,
+    opening: position.opening,
+    following: position.wasAtBottom,
+    historyReady: true,
+    returning,
+    findingHit: false,
+    sinceAway: { ready: true, place: () => {} },
   });
   return (
     <div
@@ -366,6 +385,41 @@ for (const { row, offset } of [
     }
   });
 }
+
+it("lets a reader cancel a paged return without visiting an automatic tail", () => {
+  const restore = geometry();
+  try {
+    const store = new ConversationStore("reader-cancels");
+    store.savePosition("controlled", { key: "old-0", offset: 0 });
+    const paging = vi
+      .spyOn(store, "older")
+      .mockReturnValue(new Promise(() => {}));
+    const entries = Array.from({ length: 10 }, (_, n) => entry(`recent-${n}`));
+    const view = render(
+      <Reader id="controlled" entries={entries} next="older" store={store} />,
+    );
+    const viewport = view.container.querySelector<HTMLElement>(".viewport");
+    if (!viewport) throw new Error("missing viewport");
+    expect(paging).toHaveBeenCalledOnce();
+    fireEvent.keyDown(viewport, { key: "Tab" });
+    expect(viewport.hasAttribute("data-positioning-history")).toBe(true);
+    viewport.scrollTop = 150; // the reader chose a row in the available page
+    fireEvent.wheel(viewport, { deltaY: 150 });
+    expect(viewport.hasAttribute("data-positioning-history")).toBe(false);
+    expect(viewport.scrollTop).toBe(150);
+    view.rerender(
+      <Reader
+        id="controlled"
+        entries={[entry("old-0"), entry("old-1"), ...entries]}
+        store={store}
+      />,
+    );
+    expect(viewport.scrollTop).toBe(350);
+    expect(store.position("controlled")?.key).toBe("recent-1");
+  } finally {
+    restore();
+  }
+});
 
 it("keeps reading anchors on native messages rather than day separators", () => {
   const restore = geometry();

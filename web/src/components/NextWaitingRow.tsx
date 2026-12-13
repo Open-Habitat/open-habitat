@@ -6,10 +6,12 @@ import "./NextWaitingRow.css";
 
 export function NextWaitingRow({
   waiting,
+  reserved = false,
   onStart,
 }: {
   /** The others waiting for the person, in the rail's order. */
   waiting: readonly AgentNavModel[];
+  reserved?: boolean;
   onStart: () => void;
 }) {
   const txt = useText(nextWaitingRowText);
@@ -17,13 +19,15 @@ export function NextWaitingRow({
   return (
     <div
       className="ah-next-waiting"
-      data-testid="next-waiting"
+      data-testid={reserved ? undefined : "next-waiting"}
+      data-reserved={reserved || undefined}
+      inert={reserved}
       data-waiting={waiting.length}
     >
       <button
         type="button"
         className="ah-next-open"
-        data-testid="next-open"
+        data-testid={reserved ? undefined : "next-open"}
         aria-keyshortcuts="Alt+Shift+ArrowDown"
         title={`${txt.go} (${altKey("↓", true)})`}
         onClick={onStart}

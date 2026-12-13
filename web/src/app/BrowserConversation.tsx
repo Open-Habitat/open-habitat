@@ -274,8 +274,10 @@ import { useTurnIdentity } from "./turnIdentity";
 import { historyCardDelay, useConversation } from "./useConversation";
 import { useNewSinceAway } from "./useNewSinceAway";
 import {
+  giveOpeningToReader,
   isReadingIntro,
   useFollowLatest,
+  useOpeningPosition,
   useReadingPositionLayout,
   useReturnToPlace,
 } from "./useReadingPosition";
@@ -491,6 +493,7 @@ function BrowserConversationContent({
     captureAnchor,
     restoreAnchor,
     adoptPlace,
+    positioningHistory,
     ambiguous,
     alive,
     generation,
@@ -752,6 +755,7 @@ function BrowserConversationContent({
     currentState: current?.state,
     events,
     feed,
+    opening: positioningHistory,
     wasAtBottom,
     readingAnchor,
     restoreAnchor,
@@ -797,20 +801,12 @@ function BrowserConversationContent({
     const timer = setTimeout(() => clearSearchJump(searchJump.agentId), 2000);
     return () => clearTimeout(timer);
   }, [searchJump, jumpState]);
-  useReturnToPlace({
-    id,
-    store,
-    entries,
-    next,
-    feed,
-    skip: !!searchJump,
-    adopt: adoptPlace,
-  });
   const { scrolled } = useFollowLatest({
     feed,
     id,
     opened,
     rows: entries.length,
+    opening: positioningHistory,
     wasAtBottom,
     setAwayFromLatest,
   });
@@ -2720,7 +2716,10 @@ function BrowserConversationContent({
       : undefined,
   );
   const liveMerged = savedTimeline.some((item) => item.live);
-  const liveRow = !!liveTurn && !liveMerged && provisional.length > 0;
+  const liveRow =
+    !!liveTurn &&
+    !liveMerged &&
+    (provisional.length > 0 || waitingWindow.direct);
   // Committed, not written during a speculative render.
   useLayoutEffect(() => {
     runningTurn.current = liveWorking
@@ -2737,7 +2736,7 @@ function BrowserConversationContent({
     `${identity}:${id ?? ""}`,
     savedTimeline,
     liveRow
-      ? `live-turn-${current?.command_id || started?.event_id || provisional[0].id}`
+      ? `live-turn-${current?.command_id || started?.event_id || provisional[0]?.id || "starting"}`
       : undefined,
   );
   const messageAliases = useMessageIdentity(
@@ -2797,6 +2796,33 @@ function BrowserConversationContent({
       captureAnchor();
       setAwayFromLatest(true);
     },
+  });
+  const returning = useReturnToPlace({
+    id,
+    store,
+    entries,
+    next,
+    feed,
+    skip: !!searchJump || historyError,
+    ready: opened && sinceAway.ready,
+    adopt: adoptPlace,
+    onCancel: (viewport) => {
+      giveOpeningToReader(viewport, positioningHistory, wasAtBottom);
+      captureAnchor();
+    },
+  });
+  useOpeningPosition({
+    feed,
+    opening: positioningHistory,
+    following: wasAtBottom,
+    historyReady: opened || !!historyError,
+    returning,
+    findingHit:
+      !!searchJump &&
+      !!(entries.length || next) &&
+      jumpState !== "shown" &&
+      jumpState !== "missing",
+    sinceAway,
   });
   const pendingEntry = (
     key: string,
@@ -3565,7 +3591,8 @@ function BrowserConversationContent({
             streamRef={feed}
             onScroll={() => {
               const el = feed.current;
-              if (!el || isReadingIntro(el)) return;
+              if (!el || positioningHistory.current || isReadingIntro(el))
+                return;
               const move = scrolled(el);
               if (move === "end") {
                 wasAtBottom.current = true;
@@ -3999,7 +4026,23 @@ function BrowserConversationContent({
                                 ),
                               },
                             ]
-                          : []),
+                          : waitingWindow.direct && !liveMerged
+                            ? [
+                                {
+                                  id: "send-work-slot",
+                                  kind: "assistant",
+                                  content: (
+                                    <AgentTurn
+                                      steps={[]}
+                                      working
+                                      activity={txt.replying}
+                                      duration="0:00"
+                                      reserved
+                                    />
+                                  ),
+                                },
+                              ]
+                            : []),
                       ]}
                       sinceAway={sinceAway}
                       newContentCount={unseen}
@@ -4494,6 +4537,9 @@ function BrowserConversationContent({
                               next={nextWaiting}
                               agentId={id}
                               open={waitingWindow.open && draft.length === 0}
+                              reserve={
+                                waitingWindow.reserved && draft.length === 0
+                              }
                             />
                           ) : null}
                         </>

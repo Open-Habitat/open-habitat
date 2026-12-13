@@ -394,6 +394,7 @@ export function AgentTurn({
   duration,
   changes,
   browser,
+  reserved = false,
 }: {
   steps: TurnStep[];
   /** When native history saved the message that started the turn. */
@@ -413,6 +414,8 @@ export function AgentTurn({
   /** The Selain card: the browser the turn used, under its working row
    * while it runs and beside Muutokset once it has finished. */
   browser?: ReactNode;
+  /** Keep the working strip's geometry while a local send is unconfirmed. */
+  reserved?: boolean;
 }) {
   const voice = useContext(ConversationVoice);
   const stages = turnStages(steps);
@@ -483,7 +486,12 @@ export function AgentTurn({
     // Unnamed, so not a landmark: a conversation holds many turns, and
     // landmark navigation would list them as identical entries. The
     // conversation list item is how a screen reader moves between turns.
-    <section data-testid="agent-turn" className="ah-agent-turn">
+    <section
+      data-testid={reserved ? undefined : "agent-turn"}
+      className="ah-agent-turn"
+      data-reserved={reserved || undefined}
+      inert={reserved}
+    >
       {stages.map((stage, index) => {
         const running = index === current;
         const open = running ? live : (opened[index] ?? false);
@@ -525,7 +533,7 @@ export function AgentTurn({
               <div className="ah-turn-strip ah-turn-working">
                 <ControlButton
                   ref={button}
-                  data-testid="turn-work-toggle"
+                  data-testid={reserved ? undefined : "turn-work-toggle"}
                   className="ah-show-work"
                   size="inline"
                   presentation="pill"
@@ -539,7 +547,7 @@ export function AgentTurn({
                 </ControlButton>
                 <span
                   data-working={running}
-                  data-testid="turn-progress"
+                  data-testid={reserved ? undefined : "turn-progress"}
                   className="ah-turn-status"
                   role="status"
                 >

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Status } from "./conversations";
 
-export type SendWindowEvent = "pending" | "accepted" | "failed";
+export type SendWindowEvent = "pending" | "direct-send" | "accepted" | "failed";
 
 /** View state only: a send or arrival at a working conversation opens it. */
 export function useNextWaitingWindow(
@@ -22,6 +22,7 @@ export function useNextWaitingWindow(
     visit: object;
     worked: boolean;
     accepted: boolean;
+    direct?: boolean;
     settled?: string;
     baseline?: Status;
   }>();
@@ -38,6 +39,7 @@ export function useNextWaitingWindow(
         return {
           visit,
           baseline: now,
+          direct: event === "direct-send",
           accepted: previous?.visit === visit && previous.accepted,
           worked: !!now?.run_active,
           settled: now?.turn_settled?.native_key,
@@ -98,8 +100,11 @@ export function useNextWaitingWindow(
       latestVisit.current = {};
     };
   }, [visit]);
+  const reserved = window?.visit === visit && !ended;
   return {
-    open: !!window?.accepted && window.visit === visit && !ended && !stale,
+    reserved,
+    direct: reserved && !!window.direct,
+    open: reserved && window.accepted && !stale,
     outcome,
   };
 }

@@ -9,18 +9,24 @@ export function NextWaitingDock({
   next,
   agentId,
   open,
+  reserve,
 }: {
   next?: NextWaiting;
   agentId: string;
   open: boolean;
+  reserve: boolean;
 }) {
   const navigate = useNavigate();
   const yours = next?.yours ?? [];
   const at = yours.findIndex((a) => a.agentId === agentId);
   const others = [...yours.slice(at + 1), ...yours.slice(0, at < 0 ? 0 : at)];
-  const first = open ? others[0] : undefined;
-  if (!first) return null;
+  const first = others[0];
+  if (!first || (!open && !reserve)) return null;
   return (
-    <NextWaitingRow waiting={others} onStart={() => navigate(first.href)} />
+    <NextWaitingRow
+      waiting={others}
+      reserved={!open}
+      onStart={() => navigate(first.href)}
+    />
   );
 }
