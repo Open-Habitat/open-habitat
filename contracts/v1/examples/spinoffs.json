@@ -2,6 +2,26 @@
   "schema_version": 1,
   "parent_id": "pi:11111111-1111-4111-8111-111111111111",
   "availability": "available",
+  "model_refusals": [
+    {
+      "run_id": "01k00000000000000000000008",
+      "title": "Worker before launch",
+      "model_refusal": {
+        "code": "model_interactive_only",
+        "message": "kimi-coding/example is for interactive chat only; choose a model that supports delegated work.",
+        "at": "2026-12-13T10:00:00Z",
+        "detail": {
+          "provider": "kimi-coding",
+          "model": "example",
+          "reason": "chat_only",
+          "source": "workspace_default",
+          "alternatives": ["anthropic/example"]
+        },
+        "selection": {"harness": "pi", "profile": "review", "profile_source": "user-default"},
+        "launch": {"kind": "create"}
+      }
+    }
+  ],
   "runs": [
     {
       "run_id": "01m521vczarx5bkx086n64t1t2",

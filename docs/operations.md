@@ -1629,7 +1629,7 @@ each person's native stores. No install or login step downloads Pi or shares a
 provider key. An unmet Ubuntu minimum or non-Ubuntu archive mismatch is a typed qualification failure, not
 permission to downgrade a customer security update or install apt holds.
 
-Every installation's core runtime also carries **Taskfleet 0.27.0**, the
+Every installation's core runtime also carries **Taskfleet 0.28.0**, the
 **workmux 0.1.278** it creates worktrees with, Taskfleet's bundled Pi skills
 and a `pi` launcher, in `/opt/open-habitat/core/agent-bin` and
 `/opt/open-habitat/core/taskfleet/skills`. Install and upgrade bring them like
@@ -1655,17 +1655,21 @@ lingering keeps available. `host check` names it as `runtime.taskfleet`:
 `taskfleet_runtime_drift` when they are not. Git and tmux are Ubuntu
 requirements of the core runtime.
 
-When upgrading across Taskfleet 0.27.0, drain runs overseen by older versions
-before switching: the two state schemas cannot share live supervisors. Check
-`taskfleet version` from a new Habitat terminal after upgrading. A personal
-binary earlier on `PATH` must also support the model resolver; Habitat does
-not replace it and logs a warning if it detects an older binary. Reopen
-pre-upgrade terminal shells and restart pre-upgrade conversation processes so
-new commands inherit the resolver. Drain older Taskfleet tmux servers as
-well. For native Claude Code, put any gateway override in its native settings
-files rather than depending on shell exports picked up by a persistent tmux
-server. The resolver can observe the settings and its own environment but
-Taskfleet 0.27.0 cannot bind the eventual pane's environment to that observation.
+Before upgrading to Taskfleet 0.28.0 (state schema 3), drain older Taskfleet
+supervisors and their tmux servers. Taskfleet 0.28.0 reads older run records,
+but older supervisors must stop writing before the upgrade. `host upgrade`
+preserves native workers; it does not enforce this drain. Keep Taskfleet
+launches and resident resumes paused until the switch is complete, and do
+not let an older binary write to the same state afterward. The same rule
+applies when crossing the 0.27.0 state-schema change. Check `taskfleet version`
+from a new Habitat terminal after upgrading. Habitat does not replace a
+personal binary earlier on `PATH`. Use 0.28.0 or newer: 0.27.0 understands
+the resolver but rejects structured refusals as resolver errors, and earlier
+versions cannot run the resolver at all. Habitat logs a warning if it detects
+an older binary. Reopen pre-upgrade terminal shells and restart pre-upgrade
+conversation processes so new commands inherit the resolver. For native Claude
+Code, keep gateway overrides in its native settings files so they apply
+consistently outside Taskfleet too.
 
 Browser conversations and the composer's `/` list load a workspace's own
 project resources: skills in `.agents/skills` or `.pi/skills`, prompt

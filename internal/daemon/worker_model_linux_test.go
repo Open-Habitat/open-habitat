@@ -63,6 +63,14 @@ func TestWorkerModelResolver(t *testing.T) {
 		}
 		return reply
 	}
+	assertRefusal := func(got workerModelReply, source string) {
+		t.Helper()
+		if got.Code != ScheduleModelInteractiveOnly || !strings.Contains(got.Message, restrictedWorkerModel+" käy vain keskusteluihin") ||
+			got.Detail == nil || got.Detail.Provider+"/"+got.Detail.Model != restrictedWorkerModel || got.Detail.Source != source || got.Detail.Reason != "chat_only" ||
+			!slices.Contains(got.Detail.Alternatives, eligibleWorkerModel) || slices.Contains(got.Detail.Alternatives, restrictedWorkerModel) {
+			t.Fatalf("expected structured %s refusal: %+v (detail %+v)", source, got, got.Detail)
+		}
+	}
 	settings := filepath.Join(cfg.Home, ".pi", "agent", "settings.json")
 	workerTestFile(t, settings, `{"defaultProvider":"kimi-coding","defaultModel":"example"}`, 0600)
 	writeWorkspace := func(choice *piStartupChoice) {
@@ -76,13 +84,12 @@ func TestWorkerModelResolver(t *testing.T) {
 	if got := resolve(); got.Model != eligibleWorkerModel || !slices.Equal(got.Args, []string{"--provider", "anthropic", "--model", eligibleWorkerModel, "--thinking", "medium"}) {
 		t.Fatalf("workspace selection: %+v", got)
 	}
-	if got := resolve("--model", restrictedWorkerModel); got.Code != ScheduleModelInteractiveOnly || !strings.Contains(got.Message, restrictedWorkerModel+" käy vain keskusteluihin") {
-		t.Fatalf("explicit refusal takes precedence: %+v", got)
-	}
+	assertRefusal(resolve("--provider", "kimi-coding", "--model", "example"), "profile")
+	assertRefusal(resolve("--model", restrictedWorkerModel), "profile_or_explicit")
+	writeWorkspace(&piStartupChoice{Provider: "kimi-coding", Model: "example", Thinking: "medium"})
+	assertRefusal(resolve(), "workspace_default")
 	writeWorkspace(nil)
-	if got := resolve(); got.Code != ScheduleModelInteractiveOnly {
-		t.Fatalf("native restricted default: %+v", got)
-	}
+	assertRefusal(resolve(), "person_default")
 	if got := resolve("--name", "example worker", "--provider", "anthropic", "--model", "claude-opus-5-5"); got.Model != eligibleWorkerModel || !slices.Equal(got.Args, []string{"--name", "example worker", "--provider", "anthropic", "--model", eligibleWorkerModel}) {
 		t.Fatalf("explicit eligible model preserves other args: %+v", got)
 	}
@@ -92,9 +99,7 @@ func TestWorkerModelResolver(t *testing.T) {
 	}
 	projectSettings := filepath.Join(root, ".pi", "settings.json")
 	workerTestFile(t, projectSettings, `{"defaultProvider":"kimi-coding","defaultModel":"example"}`, 0600)
-	if got := resolve("--approve"); got.Code != ScheduleModelInteractiveOnly {
-		t.Fatalf("native choice with explicit project trust: %+v", got)
-	}
+	assertRefusal(resolve("--approve"), "workspace_default")
 	if got := resolve("--no-approve"); got.Model != eligibleWorkerModel {
 		t.Fatalf("native choice with explicit distrust: %+v", got)
 	}
@@ -119,9 +124,8 @@ func TestWorkerModelResolver(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"harness":"pi","session_id":"`+sessionID+`","path":`+strconvQuote(session)+`}`), &req.Resume); err != nil {
 		t.Fatal(err)
 	}
-	if got := resolve("--model", eligibleWorkerModel); got.Code != ScheduleModelInteractiveOnly {
-		t.Fatalf("resident's recorded model, not its original argv, must be checked: %+v", got)
-	}
+	// A resident's recorded model, not its original argv, must be checked.
+	assertRefusal(resolve("--model", eligibleWorkerModel), "explicit")
 }
 
 func TestWorkerModelPinRoundTripsProviderPrefixedID(t *testing.T) {
@@ -147,7 +151,8 @@ func TestClaudeWorkerChecksNativeGatewayWithoutRewritingSelection(t *testing.T) 
 		t.Fatalf("native Claude should keep its alias and profile argv: %+v", got)
 	}
 	workerTestFile(t, filepath.Join(cwd, ".claude", "settings.json"), `{"env":{"ANTHROPIC_BASE_URL":"https://api.kimi.com/anthropic"}}`, 0600)
-	if got := resolve(); got.Code != ScheduleModelInteractiveOnly || !strings.Contains(got.Message, "kimi-coding/sonnet") {
+	if got := resolve(); got.Code != ScheduleModelInteractiveOnly || !strings.Contains(got.Message, "kimi-coding/sonnet") ||
+		got.Detail == nil || got.Detail.Source != "gateway" || got.Detail.Alternatives == nil || len(got.Detail.Alternatives) != 0 {
 		t.Fatalf("Claude-compatible chat-only route not refused: %+v", got)
 	}
 	req.Args = []string{"--setting-sources", "user"}
@@ -182,7 +187,7 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 70*time.Second)
 	defer cancel()
 	home := cfg.Home
-	// Taskfleet 0.27 uses its own systemd-backed socket; the private runtime
+	// Taskfleet uses its own systemd-backed socket; the private runtime
 	// directory keeps the test's socket away from any developer session.
 	tmuxDir, err := os.MkdirTemp("", "tfr-")
 	if err != nil {
@@ -195,12 +200,13 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 	resolve := filepath.Join(home, "resolver")
 	pi := filepath.Join(home, "pi")
 	marker := filepath.Join(home, "worker-argv")
+	finishRound := filepath.Join(home, "finish-round")
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
 	workerTestFile(t, resolve, "#!/bin/sh\nexec '"+exe+"' -test.run '^TestWorkerModelPinnedTaskfleet$'\n", 0700)
-	workerTestFile(t, pi, "#!/bin/sh\nprintf '%s\\n' \"$@\" > '"+marker+"'\nexec sleep 60\n", 0700)
+	workerTestFile(t, pi, "#!/bin/sh\nprintf '%s\\n' \"$@\" > '"+marker+"'\nfor i in $(seq 1 800); do [ ! -f '"+finishRound+"' ] || exit 0; sleep 0.1; done\nexit 1\n", 0700)
 	env := []string{"HOME=" + home, "SHELL=/bin/bash", "PATH=" + home + ":" + bin + ":/usr/bin:/bin", "XDG_RUNTIME_DIR=" + tmuxDir,
 		"TASKFLEET_HOME=" + filepath.Join(home, "state"), "TASKFLEET_MODEL_RESOLVER=" + resolve,
 		"OH_WORKER_MODEL_TEST_CHILD=1", "OH_WORKER_TEST_NODE=" + runtime.Node, "OH_WORKER_TEST_ENTRY=" + runtime.Entry, "OH_WORKER_TEST_MANIFEST=" + runtime.Manifest,
@@ -224,17 +230,17 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 		}
 	}
 	tf := filepath.Join(bin, "taskfleet")
-	if b, err := cmd(ctx, tf, "version").Output(); err != nil || !bytes.Contains(b, []byte(`"version":"0.27.0"`)) {
+	if b, err := cmd(ctx, tf, "version", "--json").Output(); err != nil || !bytes.Contains(bytes.Join(bytes.Fields(b), nil), []byte(`"version":"0.28.0"`)) {
 		t.Fatalf("expected the released pinned Taskfleet: %v: %s", err, b)
 	}
 	workspace := workspaceID(cfg, Workspace{Name: "project"})
-	if _, err := applyPreferences(home, preferencesWrite{WorkspaceModel: &workspaceModelChange{id: workspace, choice: &piStartupChoice{Provider: "kimi-coding", Model: "example", Thinking: "off"}}}); err != nil {
+	if _, err := applyPreferences(home, preferencesWrite{WorkspaceModel: &workspaceModelChange{id: workspace, choice: &piStartupChoice{Provider: "kimi-coding", Model: "example", Thinking: "medium"}}}); err != nil {
 		t.Fatal(err)
 	}
 	create := func(model string) ([]byte, []byte, error) {
 		args := []string{"run", "create", "--kind", "spinoff", "--title", "Worker fixture", "--task", "Observe fixture only.", "--source-branch", "main", "--headless", "--no-hooks", "--agent-startup-timeout", "15", "--json"}
 		if model != "" {
-			args = append(args, "--model-fallback", model)
+			args = append(args, "--model-fallback", model, "--resident", "--name", "synthetic-helper")
 		}
 		c := cmd(ctx, tf, args...)
 		var stderr bytes.Buffer
@@ -257,12 +263,22 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
 		t.Fatalf("restricted worker was started: %v", err)
 	}
-	var show struct {
-		Data nativeSpinoff `json:"data"`
+	assertRetained := func(id, kind string) {
+		t.Helper()
+		var show struct {
+			Data nativeSpinoff `json:"data"`
+		}
+		b, err := cmd(ctx, tf, "run", "show", id, "--json").Output()
+		if err != nil || json.Unmarshal(b, &show) != nil || !show.Data.refusedBeforeWorker() {
+			t.Fatalf("Taskfleet retains the refusal without a worker row: %v %s", err, b)
+		}
+		fact := show.Data.browserRefusals().Current
+		if fact == nil || fact.Launch.Kind != kind || fact.Detail.Source != "workspace_default" ||
+			fact.Detail.Provider+"/"+fact.Detail.Model != restrictedWorkerModel || !slices.Contains(fact.Detail.Alternatives, eligibleWorkerModel) {
+			t.Fatalf("Taskfleet did not retain the structured %s refusal: %s", kind, b)
+		}
 	}
-	if b, err := cmd(ctx, tf, "run", "show", rejected.Error.Details.ID, "--json").Output(); err != nil || json.Unmarshal(b, &show) != nil || !show.Data.refusedBeforeWorker() {
-		t.Fatalf("Taskfleet retains the refusal without a worker row: %v %s", err, b)
-	}
+	assertRetained(rejected.Error.Details.ID, "create")
 	out, stderr, err := create(eligibleWorkerModel)
 	var started struct {
 		Data struct {
@@ -295,5 +311,85 @@ func TestWorkerModelPinnedTaskfleet(t *testing.T) {
 	argv, err := os.ReadFile(marker)
 	if err != nil || !strings.Contains(string(argv), "--provider\nanthropic\n--model\n"+eligibleWorkerModel+"\n") {
 		t.Fatalf("eligible worker did not launch with the concrete pair: %v %s", err, argv)
+	}
+	child := cmd(ctx, tf, "run", "create", "--kind", "spinoff", "--title", "Child fixture", "--task", "Observe fixture only.",
+		"--source-branch", "main", "--headless", "--no-hooks", "--parent-run-id", started.Data.ID, "--parent-node-id", "n-0001", "--idempotency-key", "synthetic-child", "--json")
+	child.Env = slices.DeleteFunc(slices.Clone(child.Env), func(value string) bool { return strings.HasPrefix(value, "TASKFLEET_MODEL_RESOLVER=") })
+	b, err := child.CombinedOutput()
+	if err == nil || json.Unmarshal(b, &rejected) != nil || rejected.Error.Code != ScheduleModelInteractiveOnly || rejected.Error.Details.ID == started.Data.ID {
+		t.Fatalf("child must inherit the resolver and refuse before launch: %v %s", err, b)
+	}
+	assertRetained(rejected.Error.Details.ID, "child")
+
+	// The next round observes the native session's model, not the original
+	// workspace settings or the concrete model pinned to its first launch.
+	id := started.Data.ID
+	paths, err := filepath.Glob(filepath.Join(home, "state", ".creating", "pi-sessions", id, "pi-session-*.jsonl"))
+	if err != nil || len(paths) != 1 {
+		t.Fatalf("expected the synthetic worker's native session: %v %v", paths, err)
+	}
+	appendModelChange := func(entry string) {
+		t.Helper()
+		f, err := os.OpenFile(paths[0], os.O_WRONLY|os.O_APPEND, 0600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = f.WriteString(entry + "\n")
+		closeErr := f.Close()
+		if err != nil || closeErr != nil {
+			t.Fatalf("record fixture model: %v %v", err, closeErr)
+		}
+	}
+	appendModelChange(`{"type":"model_change","id":"a011ce01","parentId":null,"provider":"kimi-coding","modelId":"example"}`)
+	if b, err := cmd(ctx, tf, "node", "round-report", id, "--summary", "First round done", "--json").CombinedOutput(); err != nil {
+		t.Fatalf("report the initial round: %v %s", err, b)
+	}
+	workerTestFile(t, finishRound, "", 0600)
+	exitDeadline := time.Now().Add(15 * time.Second)
+	for {
+		node, err := os.ReadFile(filepath.Join(home, "state", "runs", id, "nodes", "n-0001.json"))
+		var state struct {
+			WorkerExit *struct{} `json:"worker_exit"`
+		}
+		if err == nil && json.Unmarshal(node, &state) == nil && state.WorkerExit != nil {
+			break
+		}
+		if time.Now().After(exitDeadline) {
+			t.Fatalf("initial round exit not observed: %v %s", err, node)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	b, err = cmd(ctx, tf, "run", "message", id, "Begin the next round", "--json").CombinedOutput()
+	if err == nil || json.Unmarshal(b, &rejected) != nil || rejected.Error.Code != ScheduleModelInteractiveOnly {
+		t.Fatalf("resident round must refuse the native session model: %v %s", err, b)
+	}
+	var show struct {
+		Data nativeSpinoff `json:"data"`
+	}
+	b, err = cmd(ctx, tf, "run", "show", id, "--json").Output()
+	if err != nil || json.Unmarshal(b, &show) != nil {
+		t.Fatalf("read refusal after first round: %v %s", err, b)
+	}
+	facts := show.Data.browserRefusals()
+	if facts.Current == nil || facts.Current.Launch.Kind != "resume" || facts.Current.Launch.Round != 2 || facts.Current.Detail.Source != "explicit" ||
+		facts.Current.Detail.Provider+"/"+facts.Current.Detail.Model != restrictedWorkerModel || len(facts.History) != 1 || show.Data.Manifest.Model != eligibleWorkerModel {
+		t.Fatalf("resident refusal lost its occurrence or predecessor: %s", b)
+	}
+
+	appendModelChange(`{"type":"model_change","id":"a011ce02","parentId":"a011ce01","provider":"anthropic","modelId":"claude-opus-5-5"}`)
+	if err := os.Remove(finishRound); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := cmd(ctx, tf, "run", "message", id, "Retry the next round", "--json").CombinedOutput(); err != nil {
+		t.Fatalf("retry with the eligible native model: %v %s", err, b)
+	}
+	show.Data = nativeSpinoff{}
+	b, err = cmd(ctx, tf, "run", "show", id, "--json").Output()
+	if err != nil || json.Unmarshal(b, &show) != nil {
+		t.Fatalf("read refusal history after successful retry: %v %s", err, b)
+	}
+	retained := show.Data.browserRefusals()
+	if retained.Current != nil || len(retained.History) != 1 || retained.History[0].At != facts.Current.At || retained.History[0].Detail.Model != facts.Current.Detail.Model {
+		t.Fatalf("successful retry must clear the current refusal but keep its history: %s", b)
 	}
 }

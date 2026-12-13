@@ -11,6 +11,74 @@
     "runs",
     "transcripts"
   ],
+  "$defs": {
+    "workerModelRefusal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "at", "detail", "selection", "launch"],
+      "properties": {
+        "code": { "const": "model_interactive_only" },
+        "message": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "at": { "type": "string", "format": "date-time" },
+        "detail": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provider", "model", "reason", "source", "alternatives"],
+          "properties": {
+            "provider": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,39}$" },
+            "model": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$" },
+            "reason": { "const": "chat_only" },
+            "source": {
+              "description": "The resolver's model source, not the layer that chose the Taskfleet profile. Ambiguous sources are identified without guessing.",
+              "enum": ["profile", "profile_or_explicit", "workspace_default", "person_default", "native_default", "explicit", "gateway"]
+            },
+            "alternatives": {
+              "description": "Eligible, connected replacements observed at refusal time, for this launch only. Empty if none could be verified.",
+              "type": "array",
+              "maxItems": 32,
+              "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,39}/[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$" }
+            }
+          }
+        },
+        "selection": {
+          "description": "Taskfleet's candidate selection for the refused launch, not its last launched model. Does not expose harness arguments.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["harness", "profile", "profile_source"],
+          "properties": {
+            "harness": { "enum": ["pi", "claude"] },
+            "profile": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "profile_source": { "type": "string", "minLength": 1, "maxLength": 64 }
+          }
+        },
+        "launch": {
+          "type": "object",
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "required": ["kind"],
+              "properties": { "kind": { "const": "create" }, "round": { "const": 1 } }
+            },
+            {
+              "additionalProperties": false,
+              "required": ["kind"],
+              "properties": { "kind": { "const": "child" } }
+            },
+            {
+              "additionalProperties": false,
+              "required": ["kind", "attempt"],
+              "properties": { "kind": { "const": "retry" }, "attempt": { "type": "integer", "minimum": 1 } }
+            },
+            {
+              "additionalProperties": false,
+              "required": ["kind", "round"],
+              "properties": { "kind": { "const": "resume" }, "round": { "type": "integer", "minimum": 2 } }
+            }
+          ]
+        }
+      }
+    }
+  },
   "properties": {
     "schema_version": {
       "const": 1
@@ -25,6 +93,28 @@
         "unavailable",
         "partial"
       ]
+    },
+    "model_refusals": {
+      "description": "Structured model refusals for this conversation's runs, including rejected creates that have no worker row. A successful helper round clears the current refusal but preserves recent refused rounds, oldest first. The current refusal may also appear in history.",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["run_id", "title"],
+        "anyOf": [{ "required": ["model_refusal"] }, { "required": ["model_refusal_history"] }],
+        "properties": {
+          "run_id": { "type": "string", "pattern": "^[0-9a-hjkmnp-tv-z]{26}$" },
+          "title": { "type": "string", "maxLength": 200 },
+          "model_refusal": { "$ref": "#/$defs/workerModelRefusal" },
+          "model_refusal_history": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": { "$ref": "#/$defs/workerModelRefusal" }
+          }
+        }
+      }
     },
     "discarded_run_ids": {
       "description": "List only: completed or cancelled unlanded runs whose retained branch and worktree were observed absent. Unlike omission from runs, this is positive evidence even when availability is partial. Failed runs without retained work are returned as history rows instead.",

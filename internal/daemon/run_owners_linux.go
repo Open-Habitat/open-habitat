@@ -187,7 +187,11 @@ func applyRunOwners(home string, runs []nativeSpinoff) {
 // their driver (created_by_run) and a caller-owned run belongs to its
 // caller, so neither is taken over on its own.
 func adoptableRun(r nativeSpinoff) bool {
-	return !r.refusedBeforeWorker() && taskfleetIDPattern.MatchString(r.ID) && observedTaskfleetKind(r.Kind) && r.AgentOwner != "caller" && r.CreatorRun == nil && filepath.IsAbs(r.SourceRepo)
+	return !r.refusedBeforeWorker() && topLevelWorkerRun(r)
+}
+
+func topLevelWorkerRun(r nativeSpinoff) bool {
+	return taskfleetIDPattern.MatchString(r.ID) && observedTaskfleetKind(r.Kind) && r.AgentOwner != "caller" && r.CreatorRun == nil && filepath.IsAbs(r.SourceRepo)
 }
 
 // ownerSession is the bare session id of the conversation responsible for

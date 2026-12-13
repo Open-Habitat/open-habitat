@@ -113,7 +113,7 @@ func resolveClaudeWorkerModel(home, cwd, managed string, req workerModelRequest,
 			if !keyRoute || bound != host {
 				continue
 			}
-			if r := workerRouteRefusal(home, registered.Provider, model); r.Code != "" {
+			if r := workerRouteRefusal(home, registered.Provider, model, "gateway"); r.Code != "" {
 				return r
 			}
 			route = registered.Provider

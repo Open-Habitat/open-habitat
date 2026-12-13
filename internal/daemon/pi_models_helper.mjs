@@ -36,7 +36,11 @@ async function main() {
       for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('settings'); }
       return settings;
     };
-    const settings = observe(!denied && (approved || (trust ?? !needsTrust)));
+    const projectTrusted = !denied && (approved || (trust ?? !needsTrust));
+    const settings = observe(projectTrusted);
+    const project = settings.getProjectSettings();
+    const defaultSource = projectTrusted && (project.defaultProvider !== undefined || project.defaultModel !== undefined)
+      ? (either ? 'native_default' : 'workspace_default') : 'person_default';
     let unresolved = (trust === null && needsTrust) || settings.getEnabledModels()?.length;
     // Taskfleet resolves trust from its source checkout, and may append a
     // flag not present in the resolver request. Without an explicit profile
@@ -48,6 +52,7 @@ async function main() {
         withoutProject.getDefaultModel() !== settings.getDefaultModel();
     }
     process.stdout.write(JSON.stringify({ schema_version: 1, models: [],
+      default_source: unresolved ? null : defaultSource,
       default_provider: unresolved ? null : settings.getDefaultProvider() ?? null,
       default_model: unresolved ? null : settings.getDefaultModel() ?? null }) + '\n');
     return;

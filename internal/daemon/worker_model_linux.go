@@ -34,8 +34,8 @@ func warnOldWorkerTaskfleet(ctx context.Context, home string) {
 		} `json:"data"`
 	}
 	if taskfleetRead(ctx, home, []string{"version", "--output", "json"}, &version) && version.Schema == 1 &&
-		taskfleetVersionAtLeast(version.Data.Version, 0) && !taskfleetVersionAtLeast(version.Data.Version, 27) {
-		diagnostic.New(os.Stderr, "daemon").Warn("taskfleet_model_resolver", "reason", "taskfleet_on_path_older_than_0_27_0")
+		taskfleetVersionAtLeast(version.Data.Version, 0) && !taskfleetVersionAtLeast(version.Data.Version, 28) {
+		diagnostic.New(os.Stderr, "daemon").Warn("taskfleet_model_resolver", "reason", "taskfleet_on_path_older_than_0_28_0")
 	}
 }
 
@@ -55,10 +55,11 @@ type workerModelRequest struct {
 }
 
 type workerModelReply struct {
-	Model       string   `json:"model,omitempty"`
-	Args        []string `json:"args,omitzero"`
-	Code        string   `json:"code,omitempty"`
-	Message     string   `json:"message,omitempty"`
+	Model       string                    `json:"model,omitempty"`
+	Args        []string                  `json:"args,omitzero"`
+	Code        string                    `json:"code,omitempty"`
+	Message     string                    `json:"message,omitempty"`
+	Detail      *workerModelRefusalDetail `json:"detail,omitempty"`
 	unavailable bool
 }
 
@@ -87,7 +88,7 @@ func resolveWorkerModelWire(ctx context.Context, cfg transport.Config, in io.Rea
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	reply := checkWorkerModel(ctx, cfg, req, runtime)
-	if reply.unavailable || ctx.Err() != nil {
+	if reply.unavailable || ctx.Err() != nil && reply.Detail == nil {
 		// Taskfleet distinguishes a policy decision from a check that did not
 		// complete; only the latter releases a create's idempotency key.
 		return errors.New("worker model check unavailable")
@@ -132,6 +133,7 @@ func checkWorkerModel(ctx context.Context, cfg transport.Config, req workerModel
 		return workerCheckUnavailable
 	}
 	var choice scheduleModelChoice
+	var source string
 	switch {
 	case req.Resume != nil:
 		session := req.Resume
@@ -145,8 +147,15 @@ func checkWorkerModel(ctx context.Context, cfg transport.Config, req workerModel
 		// Retry argv is the previously pinned pair; a resident may have since
 		// switched models in that native session. Check what it will resume.
 		choice = scheduleModelChoice{Provider: observed.Provider, Model: observed.Model}
+		source = "explicit"
 	case options.model != "":
 		choice = workerExplicitChoice(options.provider, options.model)
+		source = "profile"
+		// Taskfleet v1 does not distinguish an appended --model-fallback
+		// from the same --model in a profile. Do not invent its provenance.
+		if options.provider == "" && options.model == choice.pair() {
+			source = "profile_or_explicit"
+		}
 	default:
 		workspace, ok := workerWorkspace(ctx, cfg, cwd)
 		if !ok {
@@ -158,6 +167,7 @@ func checkWorkerModel(ctx context.Context, cfg transport.Config, req workerModel
 		}
 		if model, ok := p.WorkspaceModels[workspace]; ok {
 			choice = scheduleModelChoice{Provider: model.Provider, Model: model.Model, thinking: model.Thinking}
+			source = "workspace_default"
 		} else {
 			if options.scoped {
 				return unresolved
@@ -174,21 +184,23 @@ func checkWorkerModel(ctx context.Context, cfg transport.Config, req workerModel
 			case "schedule_model_required":
 				return unresolved
 			}
+			source = choice.Source
 		}
 	}
 	if options.thinking != "" {
 		choice.thinking = options.thinking
 	}
+	device := &PiDevice{Home: home, Node: runtime.Node, Entry: runtime.Entry, Manifest: runtime.Manifest, TrustedRuntime: true}
 	// Report the policy restriction even if the pair subsequently lost its key.
 	if scheduleModel.MatchString(choice.pair()) {
-		if r := workerRouteRefusal(home, choice.Provider, choice.Model); r.Code != "" {
+		if r := workerRouteRefusal(home, choice.Provider, choice.Model, source); r.Code != "" {
+			r.Detail.Alternatives = workerModelAlternatives(ctx, device, choice.thinking)
 			return r
 		}
 	}
 	if !piConversationProvider(choice.Provider) || !scheduleModel.MatchString(choice.pair()) {
 		return unresolved
 	}
-	device := &PiDevice{Home: home, Node: runtime.Node, Entry: runtime.Entry, Manifest: runtime.Manifest, TrustedRuntime: true}
 	catalog, err := device.modelSettings(ctx, "worker-catalog", "")
 	if err != nil || catalog.CatalogStatus != "native_cached" {
 		return workerCheckUnavailable
@@ -217,12 +229,43 @@ func checkWorkerModel(ctx context.Context, cfg transport.Config, req workerModel
 	return unresolved
 }
 
-func workerRouteRefusal(home, provider, model string) workerModelReply {
+const maxWorkerAlternatives = 32 // Well below Taskfleet's 16 KiB detail limit.
+
+func workerModelAlternatives(ctx context.Context, device *PiDevice, thinking string) []string {
+	// Suggestions are best-effort; do not make a known refusal depend on
+	// catalog or credential availability. The wire may still return the known
+	// refusal if this optional lookup consumed the remaining time.
+	budget, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	alternatives := []string{}
+	catalog, err := device.modelSettings(budget, "worker-catalog", "")
+	if err != nil || catalog.CatalogStatus != "native_cached" {
+		return alternatives
+	}
+	bridgeReady := false
+	if slices.ContainsFunc(catalog.Models, func(m piModel) bool { return m.Provider == "claude-bridge" }) {
+		bridgeReady = (&claudeLogin{device: device}).status(budget) == "completed"
+	}
+	for _, model := range catalog.Models {
+		pair := model.Provider + "/" + model.ID
+		if piConversationProvider(model.Provider) && scheduleModel.MatchString(pair) && !providerregistry.IsInteractiveOnly(model.Provider) &&
+			(model.Provider != "claude-bridge" || bridgeReady) && (thinking == "" || slices.Contains(model.ThinkingLevels, thinking)) {
+			alternatives = append(alternatives, pair)
+		}
+	}
+	slices.Sort(alternatives)
+	alternatives = slices.Compact(alternatives)
+	return alternatives[:min(maxWorkerAlternatives, len(alternatives))]
+}
+
+func workerRouteRefusal(home, provider, model, source string) workerModelReply {
 	if !providerregistry.IsInteractiveOnly(provider) {
 		return workerModelReply{}
 	}
-	message := interactiveOnlyModelMessage(home, provider+"/"+model, "choose a model that supports delegated work.", "valitse malli, joka tukee työagentteja.")
-	return workerModelReply{Code: providerregistry.ModelInteractiveOnly, Message: message}
+	p, err := readPreferences(home)
+	message := workerRefusalMessage(provider+"/"+model, err == nil && p.Language == "fi")
+	return workerModelReply{Code: providerregistry.ModelInteractiveOnly, Message: message,
+		Detail: &workerModelRefusalDetail{Provider: provider, Model: model, Reason: "chat_only", Source: source, Alternatives: []string{}}}
 }
 
 func workerExplicitChoice(provider, model string) scheduleModelChoice {

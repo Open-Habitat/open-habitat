@@ -45,7 +45,12 @@ func (c *ConversationController) interactiveOnlyMessage(pair, nextEN, nextFI str
 }
 
 func interactiveOnlyModelMessage(home, pair, nextEN, nextFI string) string {
-	if p, err := readPreferences(home); err == nil && p.Language == "fi" {
+	p, err := readPreferences(home)
+	return interactiveOnlySentence(pair, nextEN, nextFI, err == nil && p.Language == "fi")
+}
+
+func interactiveOnlySentence(pair, nextEN, nextFI string, finnish bool) string {
+	if finnish {
 		return pair + " käy vain keskusteluihin; " + nextFI
 	}
 	return pair + " is for interactive chat only; " + nextEN
@@ -80,7 +85,11 @@ func (c *ConversationController) resolveScheduleModel(ctx context.Context, works
 	if len(projectTrustArgs(c.home, cwd, ws)) > 0 {
 		approval = "approve"
 	}
-	return nativeBackgroundModel(ctx, c.home, c.runtime, ws, approval)
+	nativeChoice, code := nativeBackgroundModel(ctx, c.home, c.runtime, ws, approval)
+	if code == "" {
+		nativeChoice.Source = "pi_native"
+	}
+	return nativeChoice, code
 }
 
 func nativeBackgroundModel(ctx context.Context, home string, runtime *core.PiRuntimeConfig, dir *os.File, approval string) (scheduleModelChoice, string) {
@@ -94,7 +103,7 @@ func nativeBackgroundModel(ctx context.Context, home string, runtime *core.PiRun
 	if native.DefaultProvider == nil || native.DefaultModel == nil || !scheduleModel.MatchString(*native.DefaultProvider+"/"+*native.DefaultModel) || !piConversationProvider(*native.DefaultProvider) {
 		return scheduleModelChoice{}, "schedule_model_required"
 	}
-	return scheduleModelChoice{Provider: *native.DefaultProvider, Model: *native.DefaultModel, Source: "pi_native"}, ""
+	return scheduleModelChoice{Provider: *native.DefaultProvider, Model: *native.DefaultModel, Source: native.DefaultSource}, ""
 }
 
 func (c *ConversationController) checkScheduleModel(ctx context.Context, workspace, model string) (scheduleModelChoice, string, *scheduleModelRefusal) {

@@ -74,13 +74,12 @@ type nativeSpinoff struct {
 		Summary string `json:"summary"`
 		Reason  string `json:"reason"`
 	} `json:"report"`
-	Harness       string             `json:"harness"`
-	AwaitingInput bool               `json:"awaiting_input"`
-	Resident      *taskfleetResident `json:"resident"`
-	Model         string             `json:"model"`
-	ModelRefusal  *struct {
-		Code string `json:"code"`
-	} `json:"model_refusal"`
+	Harness             string                   `json:"harness"`
+	AwaitingInput       bool                     `json:"awaiting_input"`
+	Resident            *taskfleetResident       `json:"resident"`
+	Model               string                   `json:"model"`
+	ModelRefusal        *taskfleetModelRefusal   `json:"model_refusal"`
+	ModelRefusalHistory []*taskfleetModelRefusal `json:"model_refusal_history"`
 	// The worker's open blocking question to the conversation that started
 	// it (taskfleet node ask): the parent agent answers it, or passes it on
 	// to the person (escalated).
@@ -92,12 +91,11 @@ type nativeSpinoff struct {
 		Selection struct {
 			Profile string `json:"profile"`
 		} `json:"selection"`
-		UpdatedAt    string `json:"updated_at"`
-		Model        string `json:"model"`
-		NodeCount    int    `json:"node_count"`
-		ModelRefusal *struct {
-			Code string `json:"code"`
-		} `json:"model_refusal"`
+		UpdatedAt           string                   `json:"updated_at"`
+		Model               string                   `json:"model"`
+		NodeCount           int                      `json:"node_count"`
+		ModelRefusal        *taskfleetModelRefusal   `json:"model_refusal"`
+		ModelRefusalHistory []*taskfleetModelRefusal `json:"model_refusal_history"`
 	} `json:"manifest"`
 	Attach struct {
 		State    string `json:"state"`
@@ -384,6 +382,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 	ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
 	defer cancel()
 	rows := []spinoffRow{}
+	var modelRefusals []workerRunRefusals
 	var handledFailures []spinoffRow
 	var discardedRunIDs []string
 	views := []spinoffView{}
@@ -418,6 +417,20 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 		// older binary's un-attributable inventory as proof that no children exist.
 		sort.Slice(runs, func(i, j int) bool { return runs[i].CreatedAt > runs[j].CreatedAt })
 		const rowLimit = 20
+		// A refused create has no worker row. Keep the facts next to the
+		// inventory, with an independent bound and the same conversation scope.
+		for _, r := range runs {
+			if !topLevelWorkerRun(r) || r.ownerSession() != parent.id || runID != "" && runID != r.ID {
+				continue
+			}
+			if facts := r.browserRefusals(); facts.Current != nil || len(facts.History) != 0 {
+				if len(modelRefusals) == rowLimit {
+					availability = "partial"
+					break
+				}
+				modelRefusals = append(modelRefusals, facts)
+			}
+		}
 		var nextDetail *spinoffDetail
 		for i, r := range runs {
 			if r.Nodes == nil {
@@ -573,6 +586,9 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 		}
 	}
 	reply := map[string]any{"schema_version": 1, "parent_id": id, "availability": availability, "runs": rows, "transcripts": views}
+	if len(modelRefusals) > 0 {
+		reply["model_refusals"] = modelRefusals
+	}
 	if len(discardedRunIDs) > 0 {
 		reply["discarded_run_ids"] = discardedRunIDs
 	}

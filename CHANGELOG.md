@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Changed
+
+- The core runtime now includes Taskfleet 0.28.0 for both Linux architectures. It retains structured model refusals for worker launches and helper rounds. Before upgrading, drain older Taskfleet supervisors and tmux servers so they stop writing before state schema 3 takes over. See the operator guide for the full drain procedure and for personal Taskfleet binaries.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.17] - 2026-12-13

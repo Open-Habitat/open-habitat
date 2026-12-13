@@ -49,6 +49,7 @@ type piModel struct {
 type piModelsResponse struct {
 	SchemaVersion   int                      `json:"schema_version"`
 	DefaultProvider *string                  `json:"default_provider"`
+	DefaultSource   string                   `json:"default_source"`
 	DefaultModel    *string                  `json:"default_model"`
 	DefaultThinking string                   `json:"default_thinking,omitempty"`
 	CatalogStatus   string                   `json:"catalog_status,omitempty"`

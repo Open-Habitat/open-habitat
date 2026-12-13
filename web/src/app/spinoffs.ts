@@ -78,12 +78,52 @@ export function liveHelper(run: Spinoff) {
     ["working", "idle", "waiting_parent", "unknown"].includes(run.state)
   );
 }
+export interface WorkerModelRefusal {
+  code: "model_interactive_only";
+  message: string;
+  at: string;
+  detail: {
+    provider: string;
+    model: string;
+    reason: "chat_only";
+    source:
+      | "profile"
+      | "profile_or_explicit"
+      | "workspace_default"
+      | "person_default"
+      | "native_default"
+      | "explicit"
+      | "gateway";
+    alternatives: string[];
+  };
+  selection: {
+    harness: "pi" | "claude";
+    profile: string;
+    profile_source: string;
+  };
+  launch:
+    | { kind: "create"; round?: 1 }
+    | { kind: "child" }
+    | { kind: "retry"; attempt: number }
+    | { kind: "resume"; round: number };
+}
+
+export interface WorkerRunRefusals {
+  run_id: string;
+  title: string;
+  model_refusal?: WorkerModelRefusal;
+  /** Recent refused helper rounds, including the current refusal if blocked. */
+  model_refusal_history?: WorkerModelRefusal[];
+}
+
 export interface Spinoffs {
   schema_version: 1;
   parent_id: string;
   availability: "available" | "unavailable" | "partial";
   runs: Spinoff[];
   discarded_run_ids?: string[];
+  /** Refused creates have facts here, but no row in runs. */
+  model_refusals?: WorkerRunRefusals[];
   transcripts: WorkerTranscript[];
 }
 export interface WorkerTranscript {

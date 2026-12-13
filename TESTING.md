@@ -710,9 +710,12 @@ UID, not a mapped account, a model turn or the Workers panel.
 ./scripts/test-focused.sh --area go --go-package ./internal/daemon` also runs
 `TestWorkerModelPinnedTaskfleet`. With a running systemd user manager, it
 uses isolated Taskfleet state and tmux, a synthetic home and a fake Pi that
-records its launch arguments. Real Taskfleet must refuse the inherited
-chat-only choice before running Pi, then start with the pinned eligible pair.
-It neither contacts a model provider nor installs the build.
+records its launch arguments. Real Taskfleet must refuse a create and child
+with the inherited chat-only choice before running Pi, start the helper with
+the pinned eligible pair, and retain the next-round refusal after a successful
+retry. The browser inventory checks independently prove that refused creates
+do not become worker rows. No model provider is contacted and no build is
+installed.
 
 `go test ./internal/host -run 'TestReleaseClosure'` covers file/component/licence
 membership, digests/modes and npm/deb lock disagreement. Existing Release tests
