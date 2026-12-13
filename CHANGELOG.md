@@ -36,6 +36,7 @@ it carries. To upgrade, deliver the successor release and change only
 - The model picker and neighboring detail pop-ups stay inside the conversation pane instead of being clipped by the sidebar, including on narrow screens.
 - When a conversation is waiting for background work, its header and sidebar show which worker or process it is waiting for and when the wait started.
 - Approaching model usage limits appear in the conversation instead of inside the collapsed work section, and stay visible after reopening it.
+- Running Bash tool cards keep showing the latest output instead of freezing after the first 4 KB.
 
 ## [0.1.16] - 2026-12-13
 
