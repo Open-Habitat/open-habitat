@@ -32,6 +32,10 @@ Proposal: show a per-call elapsed time on a running tool card (and optionally th
 
 (via conductor) 13.12.2026: add the per-call elapsed time now. The latest output line goes to a prototype round first; implemented only if the prototype is convincing.
 
+### 2026-12-13T06:20:15Z · @jari
+
+(via conductor) 13.12.2026: output-line round 1: direction 1 Rivi chosen, with conditions: the line is always present (no layout jump), also during thinking (show thinking there somehow), and it never grows to several lines. Round 2 riffs on this.
+
 ## Resolution
 
 ### 2026-12-13T05:03:15Z · @issuectl
