@@ -2,12 +2,14 @@
 created: 2026-12-13
 updated: 2026-12-13
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: release-gate
 source_ref: taskfleet:01m9p4xxeay6yevswx59ae6rne/release-gate:long-reply-history-interceptor-empty
 originating_run: 01m9p4xxeay6yevswx59ae6rne
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Long-reply preview gate interceptor tries to parse an empty history response
