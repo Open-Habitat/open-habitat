@@ -18,6 +18,7 @@ import (
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 	"github.com/open-habitat/open-habitat/internal/scheduleblock"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 //go:embed title-helper.mjs
@@ -28,6 +29,7 @@ var titleHelper string
 type titleFailure string
 
 const (
+	titleModelInteractiveOnly  titleFailure = providerregistry.ModelInteractiveOnly
 	titleModelUnavailable      titleFailure = "model_unavailable"
 	titleModelTimeout          titleFailure = "model_timeout"
 	titleModelInvalid          titleFailure = "model_invalid_response"
@@ -41,8 +43,11 @@ func (f titleFailure) Error() string { return string(f) }
 
 func titleReason(err error) titleFailure {
 	var reason titleFailure
-	if errors.As(err, &reason) && (reason == titleModelTimeout || reason == titleModelInvalid) {
-		return reason
+	if errors.As(err, &reason) {
+		switch reason {
+		case titleModelTimeout, titleModelInvalid, titleModelInteractiveOnly:
+			return reason
+		}
 	}
 	return titleModelUnavailable // Never reflect fixture or provider error text.
 }
@@ -97,6 +102,15 @@ func (c *ConversationController) generateTitle(text string, model *piStartupChoi
 		return "", titleModelInvalid
 	}
 	switch titleFailure(response.Failure) {
+	case titleModelInteractiveOnly:
+		// Use the checked choice, not arbitrary stdout from the subprocess.
+		if model != nil && providerregistry.IsInteractiveOnly(model.Provider) {
+			pair := model.Provider + "/" + model.Model
+			message := c.interactiveOnlyMessage(pair, "name the conversation manually.", "nimeä keskustelu itse.")
+			diagnostic.New(os.Stderr, "daemon").Info("conversation_title", "outcome", "skipped", "reason", response.Failure, "model", pair, "message", message)
+			return "", titleModelInteractiveOnly
+		}
+		return "", titleModelInvalid
 	case titleModelUnavailable, titleModelTimeout:
 		return "", titleFailure(response.Failure)
 	}
@@ -216,23 +230,22 @@ func titleExcerpt(first, latest string) string {
 // A continued handle has no accepted-prompt memory. Use only the active native
 // branch, and never treat an unreadable history as evidence of newer language.
 func latestNativeUserPrompt(path string, uid int, id, cwd string) string {
-	if e, ok := latestNativeEntry(path, uid, id, cwd, "user"); ok {
+	if e, ok := latestNativeEntry(path, uid, id, cwd, func(e historyEntry) bool { return e.Kind == "user" }); ok {
 		return prefixBytes(e.full, 2048)
 	}
 	return ""
 }
 
-// latestNativeEntry is the active branch's newest entry of kind. It reads
-// back from the tail one page at a time and stops at the first match, so a
-// long history is read only as far back as the answer.
-func latestNativeEntry(path string, uid int, id, cwd, kind string) (historyEntry, bool) {
+// latestNativeEntry reads the active branch back from the tail and stops at
+// the first match, so a long history is read only as far back as the answer.
+func latestNativeEntry(path string, uid int, id, cwd string, matches func(historyEntry) bool) (historyEntry, bool) {
 	for limit := 16; ; limit *= 8 {
 		s := readNativeTail(path, uid, limit)
 		if s.state != "readable" || s.id != id || s.cwd != cwd {
 			return historyEntry{}, false
 		}
 		for i := len(s.entries) - 1; i >= 0; i-- {
-			if s.entries[i].Kind == kind {
+			if matches(s.entries[i]) {
 				return s.entries[i], true
 			}
 		}
@@ -242,17 +255,33 @@ func latestNativeEntry(path string, uid int, id, cwd, kind string) (historyEntry
 	}
 }
 
-// The conversation's model as its active native branch last recorded it, for a
-// history without a running Pi. Nil when the branch records none.
+// The newest selection or physical reply identifies the route in native
+// history. Pi can resume on a fallback without writing a model_change; a
+// subsequent reply is evidence of the route the chat actually used.
 func latestNativeModel(path string, uid int, id, cwd string) *piStartupChoice {
-	e, ok := latestNativeEntry(path, uid, id, cwd, "model_change")
-	if !ok {
-		return nil
+	var choice *piStartupChoice
+	latestNativeEntry(path, uid, id, cwd, func(e historyEntry) bool {
+		provider, model := e.modelProvider, e.Model
+		if e.Kind == "model_change" {
+			provider, model, _ = strings.Cut(e.full, "/")
+		}
+		if provider == "" || model == "" {
+			return false
+		}
+		choice = &piStartupChoice{Provider: provider, Model: model}
+		return true
+	})
+	return choice
+}
+
+func titleConversationModel(live, recorded *piStartupChoice) *piStartupChoice {
+	// Pi may have restored a chat-only default even if the last reply used
+	// an eligible account. Conversely, an eligible startup must not bypass a
+	// recorded chat-only route which Pi could not restore.
+	if recorded == nil || live != nil && providerregistry.IsInteractiveOnly(live.Provider) {
+		return live
 	}
-	if provider, model, ok := strings.Cut(e.full, "/"); ok && provider != "" && model != "" {
-		return &piStartupChoice{Provider: provider, Model: model}
-	}
-	return nil
+	return recorded
 }
 
 // The only source of truth is Pi's history. This is a precondition read, not a title store.
@@ -325,7 +354,7 @@ func (c *ConversationController) beginNaming(s *conversation) {
 // of the model call. The controller lock never spans filesystem or RPC I/O.
 func (c *ConversationController) nameConversation(s *conversation, text string, explicit bool) (failure titleFailure) {
 	defer func() {
-		if failure != "" {
+		if failure != "" && failure != titleModelInteractiveOnly {
 			operation := "automatic"
 			if explicit {
 				operation = "manual"
@@ -357,8 +386,11 @@ func (c *ConversationController) nameConversation(s *conversation, text string, 
 		return ""
 	}
 	c.mu.Lock()
-	model := s.startupChoice
+	model, path := s.startupChoice, s.historyPath
 	c.mu.Unlock()
+	if path != "" {
+		model = titleConversationModel(model, latestNativeModel(path, c.cfg.UID, s.id, s.cwd))
+	}
 	generate := func(text string) (string, error) { return c.generateTitle(text, model) }
 	if c.fixture && c.titleGenerator != nil {
 		generate = c.titleGenerator

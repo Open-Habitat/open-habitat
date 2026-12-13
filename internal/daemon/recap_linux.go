@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
 //go:embed recap-extension.mjs
@@ -412,7 +413,8 @@ type recapFailure struct{ Reason, Through, Trigger string }
 // reported as an unknown outcome rather than passed through.
 var recapReasons = map[string]bool{
 	"no_message": true, "no_model": true, "model_error": true, "model_timeout": true,
-	"model_incomplete": true, "invalid_response": true, "superseded": true, "busy": true,
+	providerregistry.ModelInteractiveOnly: true,
+	"model_incomplete":                    true, "invalid_response": true, "superseded": true, "busy": true,
 	"write_failed": true, "history_unavailable": true, "command_unavailable": true,
 	"controller_unavailable": true, "outcome_unknown": true, "not_written": true,
 	// The conversation has fewer completed turns than the person's first
@@ -496,9 +498,13 @@ func (c *ConversationController) recordRecapOutcome(s *conversation, trigger str
 		return
 	}
 	log := diagnostic.New(os.Stderr, "daemon")
-	if out.Reason == "" {
+	switch out.Reason {
+	case "":
 		log.Info("conversation_recap", "outcome", "done", "trigger", trigger, "model", out.Model, "agent_id", "pi:"+s.id)
-	} else {
+	case providerregistry.ModelInteractiveOnly:
+		message := c.interactiveOnlyMessage(out.Model, "choose a separate recap model in AI Settings.", "valitse katsauksille oma malli tekoälyasetuksissa.")
+		log.Info("conversation_recap", "outcome", "skipped", "reason", out.Reason, "trigger", trigger, "model", out.Model, "message", message, "agent_id", "pi:"+s.id)
+	default:
 		log.Warn("conversation_recap", "outcome", "failed", "reason", out.Reason, "trigger", trigger, "model", out.Model, "detail", out.Detail, "agent_id", "pi:"+s.id)
 	}
 	c.mu.Lock()

@@ -76,6 +76,11 @@ func Get(provider string) (Route, bool) {
 	return b.Route, ok
 }
 
+// IsInteractiveOnly reports whether this Pi route is restricted to direct chat.
+func IsInteractiveOnly(provider string) bool { return byID[provider].InteractiveOnly }
+
+const ModelInteractiveOnly = "model_interactive_only"
+
 func IDs() []string {
 	ids := make([]string, 0, len(bindings))
 	for _, b := range bindings {

@@ -13,9 +13,8 @@ import (
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
-// One background-model policy for recaps and automatic titles
-// (background-model.mjs). The recap extension imports it as a sibling file;
-// the title helper, run with node -e, imports it from a data URL.
+// The recap extension imports the shared policy as a sibling file;
+// standalone helpers import the same policy from a data URL.
 //
 //go:embed background-model.mjs
 var backgroundModelTemplate string
@@ -23,7 +22,7 @@ var backgroundModelTemplate string
 var backgroundModelPolicy = func() []byte {
 	ids := []string{}
 	for _, route := range providerregistry.Routes() {
-		if route.InteractiveOnly {
+		if providerregistry.IsInteractiveOnly(route.Provider) {
 			ids = append(ids, route.Provider)
 		}
 	}

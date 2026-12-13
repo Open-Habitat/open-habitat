@@ -1,5 +1,5 @@
-// Which model does background work: conversation recaps (recap-extension.mjs)
-// and automatic titles (title-helper.mjs). Declared price cannot decide it, as
+// Which model does background work: recaps, titles and workspace icons.
+// Declared price cannot decide it, as
 // a subscription provider declares every model free (pi-claude-bridge), so the
 // cheapest-looking model was the Claude bridge's Fable. Jari's rule
 // (2026-10-28): the provider's middle-tier model by alias or name family,
@@ -15,7 +15,9 @@ const SMALLER = ['lite', 'nano'];
 // Classes too scarce or expensive for background work, even as the fallback.
 export const EXCLUDED_FAMILIES = ['fable', 'opus'];
 const interactiveOnly = new Set(/* interactive-only providers */ []);
-const backgroundAllowed = m => m && !interactiveOnly.has(m.provider) && family(m, EXCLUDED_FAMILIES) < 0;
+export const backgroundRefusal = choice => interactiveOnly.has(choice?.provider)
+  ? { code: 'model_interactive_only', model: `${choice.provider}/${choice.id}` } : undefined;
+const backgroundAllowed = m => m && !backgroundRefusal(m) && family(m, EXCLUDED_FAMILIES) < 0;
 
 const words = (m) => `${m.id ?? ''} ${m.name ?? ''}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 const family = (m, list) => { const w = words(m); return list.findIndex(f => w.includes(f)); };
@@ -38,8 +40,12 @@ function newer(a, b) {
 // not of an excluded class. Returns the models in the order to try: the
 // preference, the provider's middle-tier model, then the conversation's own.
 export function backgroundModels(available, conversation, preferred) {
-  const auto = automatic(available, conversation);
+  if (backgroundRefusal(preferred ?? conversation)) return [];
   const first = preferred && available.find(m => backgroundAllowed(m) && m.provider === preferred.provider && m.id === preferred.id);
+  // An independent recap choice is allowed, but if the chat is restricted,
+  // failure or missing auth for that choice cannot reopen automatic ranking.
+  if (backgroundRefusal(conversation)) return first ? [first] : [];
+  const auto = automatic(available, conversation);
   return first ? [first, ...auto.filter(m => m !== first)] : auto;
 }
 

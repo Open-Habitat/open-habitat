@@ -8,6 +8,8 @@ const fi = {
   failures: {
     no_message: "Keskustelussa ei ole vielä viestejä.",
     no_model: "Katsaukselle ei löytynyt mallia, johon on kirjautuminen.",
+    model_interactive_only:
+      "Katsausta ei tehty: malli käy vain keskusteluihin. Voit valita katsauksille oman mallin tekoälyasetuksissa.",
     model_error: "Malli ei vastannut katsauspyyntöön.",
     model_timeout: "Malli ei vastannut ajoissa.",
     model_incomplete: "Mallin vastaus jäi kesken.",
@@ -46,6 +48,8 @@ export const recapCardText = catalog(fi, {
   failures: {
     no_message: "The conversation has no messages yet.",
     no_model: "No model you are signed in to was found for the recap.",
+    model_interactive_only:
+      "No recap was made: this model is for chat only. You can choose a separate recap model in AI Settings.",
     model_error: "The model did not answer the recap request.",
     model_timeout: "The model did not answer in time.",
     model_incomplete: "The model's answer was cut short.",

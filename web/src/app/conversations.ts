@@ -156,6 +156,7 @@ export type HeldOther = {
 export const recapFailureReasons = [
   "no_message",
   "no_model",
+  "model_interactive_only",
   "model_error",
   "model_timeout",
   "model_incomplete",
@@ -462,6 +463,7 @@ export function titleReply(reply: unknown): void {
       typeof reply.reason === "string" &&
       [
         "model_unavailable",
+        "model_interactive_only",
         "model_timeout",
         "model_invalid_response",
         "native_name_unavailable",

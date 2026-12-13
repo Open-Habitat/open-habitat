@@ -193,7 +193,9 @@ export function RecapCard({
             ? txt.unverifiable
             : uncertain
               ? txt.uncertain
-              : `${txt.failed}${failure ? ` ${txt.failures[failure]}` : ""} ${failure === "model_timeout" ? txt.timeoutAction : txt.retry}`}
+              : failure === "model_interactive_only"
+                ? txt.failures[failure]
+                : `${txt.failed}${failure ? ` ${txt.failures[failure]}` : ""} ${failure === "model_timeout" ? txt.timeoutAction : txt.retry}`}
         </p>
       ) : null}
     </Surface>

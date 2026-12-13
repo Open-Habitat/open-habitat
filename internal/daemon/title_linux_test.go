@@ -158,6 +158,9 @@ func TestContinuedTitleReadsLatestNativeUserPrompt(t *testing.T) {
 		map[string]any{"type": "model_change", "id": "abc0", "parentId": "abc1", "provider": "claude-bridge", "modelId": "claude-opus-5-5"},
 		map[string]any{"type": "model_change", "id": "abc3", "parentId": "abc0", "provider": "openai-codex", "modelId": "gpt-6-sol"},
 		map[string]any{"type": "message", "id": "abc2", "parentId": "abc3", "message": map[string]any{"role": "user", "content": "Tarkista yhteys"}},
+		// Pi may answer after a native restore fallback without appending a
+		// model_change. Title selection must use the route that answered.
+		map[string]any{"type": "message", "id": "abc4", "parentId": "abc2", "message": map[string]any{"role": "assistant", "provider": "kimi-coding", "model": "fixture", "content": "Selvä"}},
 	} {
 		b, _ := json.Marshal(row)
 		fmt.Fprintln(f, string(b))
@@ -171,12 +174,21 @@ func TestContinuedTitleReadsLatestNativeUserPrompt(t *testing.T) {
 	if got := latestNativeUserPrompt(path, os.Getuid(), id, "/wrong"); got != "" {
 		t.Fatalf("wrong workspace yielded prompt: %q", got)
 	}
-	// The background title model prefers the conversation's latest model's provider.
-	if got := latestNativeModel(path, os.Getuid(), id, home); got == nil || *got != (piStartupChoice{Provider: "openai-codex", Model: "gpt-6-sol"}) {
+	if got := latestNativeModel(path, os.Getuid(), id, home); got == nil || *got != (piStartupChoice{Provider: "kimi-coding", Model: "fixture"}) {
 		t.Fatalf("latest native model: %+v", got)
 	}
 	if got := latestNativeModel(path, os.Getuid(), id, "/wrong"); got != nil {
 		t.Fatalf("wrong workspace yielded model: %+v", got)
+	}
+}
+
+func TestTitleConversationModelRefusesAcrossRestoreFallback(t *testing.T) {
+	eligible := &piStartupChoice{Provider: "openai-codex", Model: "fixture"}
+	chatOnly := &piStartupChoice{Provider: "kimi-coding", Model: "fixture"}
+	for _, tc := range []struct{ live, recorded *piStartupChoice }{{chatOnly, eligible}, {eligible, chatOnly}} {
+		if got := titleConversationModel(tc.live, tc.recorded); got != chatOnly {
+			t.Fatalf("restored title would ignore chat-only evidence: %+v", got)
+		}
 	}
 }
 

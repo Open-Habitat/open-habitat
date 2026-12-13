@@ -12,7 +12,7 @@ import (
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
-const ScheduleModelInteractiveOnly = "model_interactive_only"
+const ScheduleModelInteractiveOnly = providerregistry.ModelInteractiveOnly
 
 type scheduleModelChoice struct {
 	Provider string `json:"provider"`
@@ -35,11 +35,15 @@ func (r scheduleModelRefusal) valid() bool {
 }
 
 func (c *ConversationController) scheduleRefusal(choice scheduleModelChoice) *scheduleModelRefusal {
-	message := choice.pair() + " is for interactive chat only; choose a model that supports scheduled runs."
-	if p, err := readPreferences(c.home); err == nil && p.Language == "fi" {
-		message = choice.pair() + " käy vain keskusteluihin; valitse malli, joka tukee ajastettuja ajoja."
-	}
+	message := c.interactiveOnlyMessage(choice.pair(), "choose a model that supports scheduled runs.", "valitse malli, joka tukee ajastettuja ajoja.")
 	return &scheduleModelRefusal{Code: ScheduleModelInteractiveOnly, Message: message, Choice: choice}
+}
+
+func (c *ConversationController) interactiveOnlyMessage(pair, nextEN, nextFI string) string {
+	if p, err := readPreferences(c.home); err == nil && p.Language == "fi" {
+		return pair + " käy vain keskusteluihin; " + nextFI
+	}
+	return pair + " is for interactive chat only; " + nextEN
 }
 
 // resolveScheduleModel identifies intent before doing any credential work. It
@@ -99,7 +103,7 @@ func (c *ConversationController) checkScheduleModel(ctx context.Context, workspa
 	if !available {
 		return choice, "model_unavailable", nil
 	}
-	if route, ok := providerregistry.Get(choice.Provider); ok && route.InteractiveOnly {
+	if providerregistry.IsInteractiveOnly(choice.Provider) {
 		return choice, ScheduleModelInteractiveOnly, c.scheduleRefusal(choice)
 	}
 	return choice, "", nil

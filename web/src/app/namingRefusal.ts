@@ -1,6 +1,10 @@
 import { liveText } from "../i18n";
 import { namingText } from "../text/naming";
-import { ConversationNotFound, NotAdmitted } from "./conversations";
+import {
+  ConversationNotFound,
+  NotAdmitted,
+  TitleGenerationFailed,
+} from "./conversations";
 
 const txt = liveText(namingText);
 
@@ -27,6 +31,11 @@ export function nameRefusal(code: string): string {
 export function namingRefusal(error: unknown): string | undefined {
   if (error instanceof NotAdmitted) return namingReason(error.code);
   if (error instanceof ConversationNotFound) return txt.notNow;
+  if (
+    error instanceof TitleGenerationFailed &&
+    error.reason === "model_interactive_only"
+  )
+    return txt.modelInteractiveOnly;
   return undefined;
 }
 

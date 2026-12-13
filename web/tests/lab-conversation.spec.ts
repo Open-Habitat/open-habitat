@@ -479,6 +479,26 @@ test("@lab a failed recap shows its reason, automatic and on request", async ({
       reason: "model_error",
     });
     await expect(failure).toHaveAttribute("data-reason", "model_error");
+    // A plan refusal on the same helper must not become an unknown outcome
+    // or displace the chat reply.
+    await page.route("**/api/v1/conversations/*/recap", (route) =>
+      route.fulfill({
+        json: {
+          schema_version: 1,
+          state: "failed",
+          reason: "model_interactive_only",
+        },
+      }),
+    );
+    await card.getByTestId("recap-refresh").click();
+    await expect(failure).toHaveAttribute(
+      "data-reason",
+      "model_interactive_only",
+    );
+    await expectNativeContent(
+      page,
+      'Selvä. Kysyit: "Tutki synteettinen työtila".',
+    );
     await card.getByTestId("recap-dismiss").click();
     await expect(card).toHaveCount(0);
   } finally {

@@ -197,6 +197,7 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		ErrorMessage string          `json:"errorMessage"`
 		Model        string          `json:"model"`
 		Provider     string          `json:"provider"`
+		API          string          `json:"api"`
 		Usage        json.RawMessage `json:"usage"`
 	}
 	if json.Unmarshal(e.Message, &m) != nil {
@@ -276,6 +277,9 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		}
 		if len(m.Model) <= 200 {
 			out.Model = m.Model
+			if m.API != "pi-virtual" && len(m.Provider) <= 64 {
+				out.modelProvider = m.Provider
+			}
 		}
 		if out.StopReason != "aborted" && out.StopReason != "error" {
 			out.ContextTokens = piContextTokens(m.Usage)

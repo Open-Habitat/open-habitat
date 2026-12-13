@@ -177,6 +177,7 @@ describe("native title outcomes", () => {
       try {
         for (const reason of [
           "model_unavailable",
+          "model_interactive_only",
           "model_timeout",
           "model_invalid_response",
           "native_name_changed",
@@ -200,7 +201,7 @@ describe("native title outcomes", () => {
           ),
         );
         await expect(title()).rejects.not.toBeInstanceOf(TitleGenerationFailed);
-        expect(fetch).toHaveBeenCalledTimes(5);
+        expect(fetch).toHaveBeenCalledTimes(6);
       } finally {
         fetch.mockRestore();
       }

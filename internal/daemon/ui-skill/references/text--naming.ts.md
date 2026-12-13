@@ -17,6 +17,8 @@ const fi = {
   nameRefused: (reason: string) => `Nimeä ei vaihdettu. ${reason}`,
   // No model could make the title: none of the person's sign-ins reaches a
   // model the title helper can use.
+  modelInteractiveOnly:
+    "Keskustelun malli käy vain keskusteluihin. Voit nimetä keskustelun itse.",
   modelUnavailable:
     "Otsikkoa ei luotu, koska otsikointiin ei saatu käyttöön mallia. Voit nimetä keskustelun itse tai tarkistaa tekoälypalvelun kirjautumisen asetuksista.",
 };
@@ -29,6 +31,8 @@ export const namingText = catalog(fi, {
   notNow:
     "The conversation was starting or stopping, or its state changed meanwhile. Nothing was changed. Wait a moment and try again.",
   nameRefused: (reason) => `The name was not changed. ${reason}`,
+  modelInteractiveOnly:
+    "This model is for chat only. You can name the conversation yourself.",
   modelUnavailable:
     "No title was made, because no model could be used for titling. You can name the conversation yourself or check your AI service sign-in in Settings.",
 });

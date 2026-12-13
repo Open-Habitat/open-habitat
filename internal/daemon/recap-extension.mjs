@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { backgroundModels } from './background-model.mjs';
+import { backgroundModels, backgroundRefusal } from './background-model.mjs';
 import { silentTurns } from './process-extension.mjs';
 
 const TYPE = 'conversation-recap';
@@ -86,11 +86,11 @@ const report = (ctx, outcome, model = '', detail = '') => {
 const name = (m) => `${m.provider}/${m.id}`;
 // The shared background policy picks the model; the conversation's own model
 // is its fallback, which demonstrably works when a small model's quota is spent.
-function candidates(ctx, preferred) {
+function candidates(ctx, conversation, preferred) {
   const usable = (m) => m && m.input?.includes('text') && ctx.modelRegistry.hasConfiguredAuth(m);
   const available = ctx.modelRegistry.getAvailable().filter(usable);
   if (usable(ctx.model) && !available.some(m => name(m) === name(ctx.model))) available.push(ctx.model);
-  return backgroundModels(available, ctx.model, preferred);
+  return backgroundModels(available, conversation, preferred);
 }
 // Pi answers the daemon's prompt only after this handler returns, and the
 // daemon gives up on the whole RPC channel at 30 seconds (recap_linux.go).
@@ -154,9 +154,21 @@ export default function (pi) {
         // Only the automatic recap waits for the person's first turns; one
         // they ask for is made now.
         if (automatic && completedTurns(before) < settings.firstAfterTurns) return report(ctx, 'too_early');
+        // Pi may be unable to restore a resting chat's selected model and
+        // start on the default instead. Missing auth is not permission to
+        // route that chat's recap to another account.
+        const selection = branch.findLast(e => e.type === 'model_change'
+          ? e.provider && e.modelId
+          : e.type === 'message' && e.message?.role === 'assistant' && e.message.api !== 'pi-virtual' && e.message.provider && e.message.model);
+        const recorded = selection && (selection.type === 'model_change'
+          ? { provider: selection.provider, id: selection.modelId }
+          : { provider: selection.message.provider, id: selection.message.model });
+        const conversation = backgroundRefusal(recorded) ? recorded : ctx.model ?? recorded;
+        const refusal = backgroundRefusal(settings.model ?? conversation);
+        if (refusal) return report(ctx, refusal.code, refusal.model);
         const prompt = promptFor(before, settings);
         if (!prompt) return report(ctx, 'no_message');
-        const models = candidates(ctx, settings.model);
+        const models = candidates(ctx, conversation, settings.model);
         if (!models.length) return report(ctx, 'no_model');
         let result, model;
         for (const [index, candidate] of models.entries()) {

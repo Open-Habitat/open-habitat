@@ -5,8 +5,6 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 // Leave time to publish a fallback before the daemon kills this process.
 const deadline = Date.now() + 12000;
-const runtimePath = join(dirname(process.argv[1]), 'core', 'model-runtime.js');
-const { ModelRuntime } = await import(pathToFileURL(runtimePath).href);
 const input = await new Promise((resolve, reject) => {
   let text = '';
   process.stdin.setEncoding('utf8');
@@ -16,8 +14,15 @@ const input = await new Promise((resolve, reject) => {
 });
 // The shared background policy (background-model.mjs) and the conversation's
 // own model, when the daemon knows it, come as arguments.
-const { backgroundModels } = await import(process.argv[2]);
+const { backgroundModels, backgroundRefusal } = await import(process.argv[2]);
 const conversation = process.argv[3] ? { provider: process.argv[3], id: process.argv[4] } : undefined;
+const refusal = backgroundRefusal(conversation);
+if (refusal) {
+  process.stdout.write(JSON.stringify({ failure: refusal.code, model: refusal.model }));
+  process.exit(0);
+}
+const runtimePath = join(dirname(process.argv[1]), 'core', 'model-runtime.js');
+const { ModelRuntime } = await import(pathToFileURL(runtimePath).href);
 const runtime = await ModelRuntime.create({ allowModelNetwork: false });
 const available = runtime.getAvailableSnapshot().filter(m => m.input?.includes('text'));
 const nativeModels = backgroundModels(available, conversation);

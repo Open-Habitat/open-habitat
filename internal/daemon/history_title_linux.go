@@ -147,7 +147,9 @@ func (c *ConversationController) nameHistory(w http.ResponseWriter, r *http.Requ
 			if err != nil {
 				reason = titleReason(err)
 			}
-			diagnostic.New(os.Stderr, "daemon").Warn("conversation_title", "outcome", "failed", "operation", operation, "reason", string(reason))
+			if reason != titleModelInteractiveOnly {
+				diagnostic.New(os.Stderr, "daemon").Warn("conversation_title", "outcome", "failed", "operation", operation, "reason", string(reason))
+			}
 			historyJSON(w, map[string]any{"schema_version": 1, "state": "failed", "reason": reason})
 			return
 		}

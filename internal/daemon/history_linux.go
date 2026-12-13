@@ -138,7 +138,9 @@ type historyEntry struct {
 	NativeRevision     string                  `json:"native_revision,omitempty"`
 	Timestamp          string                  `json:"timestamp,omitempty"`
 	full               string
-	skillLocation      string
+	// The route that actually answered, only for native background selection.
+	modelProvider string
+	skillLocation string
 	// The companion's hidden turn-mode and approval records: never shown,
 	// read only for a shared conversation's facts (shared_facts_linux.go).
 	turnMark     *turnModeMark
