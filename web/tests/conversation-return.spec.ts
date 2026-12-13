@@ -237,6 +237,91 @@ for (const toTail of [false, true]) {
   });
 }
 
+test("@since-away counts and jumps only to unread row ends below the viewport", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await page.clock.install();
+  await openReturnBatch(page);
+  const row = (number: number) =>
+    page
+      .locator("[data-away-entry]")
+      .filter({ hasText: `New synthetic reply ${number}.` });
+  const jump = page.getByTestId("jump-new-since-away");
+  const feed = stream(page);
+  const top = () => feed.evaluate((el) => el.scrollTop);
+  const offset = (number: number, edge: "top" | "bottom") =>
+    row(number).evaluate((el, edge) => {
+      const viewport = el.closest(".ah-conversation-stream");
+      if (!viewport) throw new Error("missing conversation stream");
+      return (
+        el.getBoundingClientRect()[edge] -
+        viewport.getBoundingClientRect()[edge]
+      );
+    }, edge);
+  const pressDownTo = async (number: number, edge: "top" | "bottom") => {
+    const before = await top();
+    const destination = before + (await offset(number, edge));
+    expect(destination).toBeGreaterThan(before + 1);
+    const probe = await feed.evaluateHandle((el) => {
+      const positions: number[] = [];
+      const record = () => positions.push(el.scrollTop);
+      el.addEventListener("scroll", record);
+      return {
+        finish() {
+          el.removeEventListener("scroll", record);
+          return positions;
+        },
+      };
+    });
+    await jump.click();
+    await expect
+      .poll(async () => Math.abs((await top()) - destination))
+      .toBeLessThanOrEqual(1);
+    await page.clock.runFor(1100);
+    const positions = await probe.evaluate((probe) => probe.finish());
+    await probe.dispose();
+    expect(positions.length).toBeGreaterThan(0);
+    for (const position of [...positions, await top()])
+      expect(Math.abs(position - destination)).toBeLessThanOrEqual(1);
+  };
+
+  // Wait for the reply layout before positioning between unread gaps.
+  await expect(row(5).locator("p").last()).toHaveText(
+    "A synthetic paragraph to fill the viewport.",
+  );
+  await expect(jump).toBeVisible();
+  await row(4).evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await feed.hover();
+  const up = Math.round(await offset(3, "bottom")) + 40;
+  expect(up).toBeLessThan(0);
+  await page.mouse.wheel(0, up);
+  await expect.poll(() => offset(3, "bottom")).toBeLessThanOrEqual(1);
+  await expect(row(1)).not.toBeInViewport();
+  await expect(row(1)).toHaveAttribute("data-away-unread", "");
+  await expect(jump).toHaveAccessibleName(/ · 2$/);
+  await pressDownTo(4, "top");
+  // Its top is visible, but this tall reply's end is still below the fold.
+  expect(await offset(4, "bottom")).toBeGreaterThan(1);
+  await expect(jump).toHaveAccessibleName(/ · 2$/);
+  await pressDownTo(4, "bottom");
+  await expect(row(4)).not.toHaveAttribute("data-away-unread", "");
+  await expect(jump).toHaveAccessibleName(/ · 1$/);
+  await pressDownTo(5, "top");
+  await expect(row(1)).toHaveAttribute("data-away-unread", "");
+
+  await page.setViewportSize({ width: 1440, height: 1500 });
+  await stream(page).hover();
+  await page.mouse.wheel(0, 100000);
+  await expect.poll(() => gap(page)).toBeLessThan(2);
+  await page.clock.runFor(1100);
+  await page.mouse.wheel(0, -6);
+  await expect.poll(() => gap(page)).toBeGreaterThan(2);
+  await expect(row(5)).toBeInViewport({ ratio: 1 });
+  await expect(row(1)).toHaveAttribute("data-away-unread", "");
+  await expect(jump).toHaveCount(0);
+});
+
 test("@since-away forms the return batch after history loaded in a hidden tab", async ({
   page,
 }) => {

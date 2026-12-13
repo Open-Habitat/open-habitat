@@ -101,18 +101,28 @@ describe("conversation v2 presentation", () => {
       1,
     );
   });
-  it("offers a return to latest even without new content when the reader scrolled away", () => {
+  it("offers a return to latest when all remaining unread rows are above", () => {
     const jump = vi.fn();
     const view = mount(
       <ConversationFrame>
         <ConversationTimeline
           state="ready"
-          items={[]}
+          items={[{ id: "old", awayEntry: "old", content: "Kysymys" }]}
+          sinceAway={{
+            first: "old",
+            total: 1,
+            remaining: ["old"],
+            dividerSeen: true,
+            belowCount: 0,
+            jump: noop,
+          }}
           showJumpToLatest
           onJumpToLatest={jump}
         />
       </ConversationFrame>,
     );
+    expect(view.container.querySelector("[data-away-unread]")).toBeTruthy();
+    expect(view.queryByTestId("jump-new-since-away")).toBeNull();
     fireEvent.click(view.getByTestId("jump-latest"));
     expect(jump).toHaveBeenCalledTimes(1);
   });

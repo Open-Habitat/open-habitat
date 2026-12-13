@@ -35,6 +35,14 @@ export function unreadAfter(
 }
 
 const readDelay = 1000;
+const rowEndSlop = 1;
+
+function unreadBelow(viewport: HTMLElement, bottom: number) {
+  return Array.from(
+    viewport.querySelectorAll<HTMLElement>("[data-away-unread]"),
+  ).filter((row) => row.getBoundingClientRect().bottom > bottom + rowEndSlop);
+}
+
 type RowVersion = readonly [key: string, through: string];
 type Progress = { checkpoint: string; seen: RowVersion[]; end?: string };
 type Visit = {
@@ -170,7 +178,7 @@ export function useNewSinceAway({
   });
   const [dividerSeen, setDividerSeen] = useState(false);
   const [placed, setPlaced] = useState(false);
-  const [belowEnd, setBelowEnd] = useState(false);
+  const [belowCount, setBelowCount] = useState(0);
   const viewsAvailable = useViewOfferAvailability();
   const storageKey = scope && `nah:since-away:${scope}`;
   const tail = entries.at(-1)?.entry_key;
@@ -267,25 +275,27 @@ export function useNewSinceAway({
     setPlaced(true);
   };
 
-  // The checkpoint may still have unread rows at (or above) the viewport.
-  // Keep their marks, but do not offer a downwards jump at the scroll end.
+  // Use the row's end, as dwell does: a tall row can start above the
+  // viewport and still have unread content below it. Gaps above keep their
+  // unread marks without contributing to the downward action.
   useLayoutEffect(() => {
     const viewport = feed.current;
-    if (!viewport || !first || !placed || skip) return;
+    if (!viewport || !visit?.rows.length || !placed || skip) return;
     const measure = () =>
-      setBelowEnd(
-        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight >= 2,
+      setBelowCount(
+        unreadBelow(viewport, viewport.getBoundingClientRect().bottom).length,
       );
     const observer = new ResizeObserver(measure);
     observer.observe(viewport);
-    for (const child of viewport.children) observer.observe(child);
+    const list = viewport.querySelector(".ah-feed");
+    if (list) observer.observe(list);
     viewport.addEventListener("scroll", measure, { passive: true });
     measure();
     return () => {
       observer.disconnect();
       viewport.removeEventListener("scroll", measure);
     };
-  }, [feed, first, placed, skip]);
+  }, [feed, placed, skip, visit]);
 
   // A renewed visible visit can discover native rows that arrived while the
   // page was hidden. A hidden tab cannot advance its checkpoint.
@@ -369,7 +379,7 @@ export function useNewSinceAway({
         if (!key || !version) continue;
         const identity = versionKey(version);
         const bottom = row.getBoundingClientRect().bottom;
-        if (bottom <= bounds.top || bottom > bounds.bottom + 1) {
+        if (bottom <= bounds.top || bottom > bounds.bottom + rowEndSlop) {
           started.delete(identity);
           continue;
         }
@@ -448,14 +458,29 @@ export function useNewSinceAway({
     total: visit?.rows.length ?? 0,
     remaining,
     dividerSeen,
-    showJump: placed && !skip && belowEnd,
+    belowCount: first && placed && !skip ? belowCount : 0,
     jump: () => {
-      const target = !dividerSeen
-        ? feed.current?.querySelector<HTMLElement>(
-            '[data-testid="new-since-away-divider"]',
-          )
-        : remaining[0] && rowFor(remaining[0]);
-      if (target) align(target);
+      const viewport = feed.current;
+      if (!viewport || !visit || !placed || skip) return;
+      // Scroll and layout may have moved since the chip was rendered.
+      const bounds = viewport.getBoundingClientRect();
+      const [target] = unreadBelow(viewport, bounds.bottom);
+      if (!target) return;
+      const divider =
+        !dividerSeen && target.dataset.awayEntry === first
+          ? viewport.querySelector<HTMLElement>(
+              '[data-testid="new-since-away-divider"]',
+            )
+          : undefined;
+      const dividerTop = divider?.getBoundingClientRect().top;
+      const row = target.getBoundingClientRect();
+      viewport.scrollTop +=
+        dividerTop !== undefined && dividerTop > bounds.top + rowEndSlop
+          ? dividerTop - bounds.top
+          : row.top > bounds.top + rowEndSlop
+            ? row.top - bounds.top
+            : row.bottom - bounds.bottom;
+      hold();
     },
   };
 }
