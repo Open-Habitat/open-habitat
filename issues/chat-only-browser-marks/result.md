@@ -21,6 +21,12 @@ Taskfleet 0.27.0 retains only `{code, message}` for a refused launch in `run sho
 
 Routine review with a finder and independent verifier: this delivery changes default-choice consent and presentation, not launch policy or authority. Three findings were fixed: recovery could bypass the preview, a closed chooser hid a refused save, and the preview could appear below the visible list. The existing workspace-specific default is outside the account forecast; its picker now warns of the restriction. No review finding was filed. Evidence: `/var/tmp/agent-keep/chat-only-browser-marks/`.
 
+## Verification
+
+- Focused web static, unit and component checks passed (2,593 tests). A worker-view unit test timed out during a concurrent build; the full focused web rerun at lower concurrency passed.
+- Five selected browser specs passed (28 tests) with two workers. The two touched ordinary specs passed two further runs with different reply seeds (15 tests per run). The touched Explain cases passed three focused runs (four cases per run).
+- Storybook build, scoped UI-reference generation, UI-reference packaging fixture, and Project View validation passed. No Go code or wire contract changed. Neither the full browser suite nor a clean gate was run.
+
 ## Live check
 
 On the synthetic browser host, pick a chat-only model in Settings › AI with both an inheriting schedule and one with an explicit model. Dismissing the preview leaves the old default intact. A refused save remains visible outside the chooser. A successful save returns focus to the control and shows the inheriting schedule's link. In the conversation picker, Kimi Code and Qwen Token Plan remain selectable without writing the account default. No installed account or live subscription was changed. After deployment, try the preview without saving on an account that already has a chat-only plan connected.
