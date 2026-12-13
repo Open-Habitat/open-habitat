@@ -64,12 +64,22 @@ async function pickPictures(
     );
 }
 
+/** The agent's turns in the feed. A send first reserves its turn's place
+ * with an inert working row; that row is not yet anything Pi did, and only
+ * Pi's own turn shows that it took the message in and saved it. */
+const agentTurns = (page: import("@playwright/test").Page) =>
+  page.locator(
+    '.ah-feed > li[data-kind="assistant"]:not(:has([data-reserved]))',
+  );
+
+/** The user messages Pi's native history holds. A refused read is a failure
+ * of its own, not an empty history. */
 async function nativeUserTexts(
   page: import("@playwright/test").Page,
   id: string,
 ) {
   const response = await page.request.get(`/api/v1/agents/${id}/history`);
-  if (!response.ok()) return [];
+  expect(response.status()).toBe(200);
   return (
     (await response.json()).entries as {
       kind: string;
@@ -92,9 +102,7 @@ test("pictures the agent cannot take in time come back with a true message, then
   // A first turn: the agent runs and is idle, so the next send goes direct.
   await field.fill("hei");
   await send.click();
-  await expect(
-    page.locator('.ah-feed > li[data-kind="assistant"]'),
-  ).toHaveCount(1, { timeout: 30000 });
+  await expect(agentTurns(page)).toHaveCount(1, { timeout: 30000 });
   await pickPictures(page, 6, 2);
   await expect(chips).toHaveCount(6, { timeout: 30000 });
   await field.fill("Tässä ne isot liitteet.");
@@ -139,9 +147,7 @@ test("pictures the agent cannot take in time come back with a true message, then
     timeout: 45000,
   });
   await expect(sent).toContainText("Tässä ne isot liitteet.");
-  await expect(
-    page.locator('.ah-feed > li[data-kind="assistant"]'),
-  ).toHaveCount(2, { timeout: 30000 });
+  await expect(agentTurns(page)).toHaveCount(2, { timeout: 30000 });
   await expect(field).toHaveValue("");
   await expect(chips).toHaveCount(0);
   await expect(page.getByTestId("waiting-message")).toHaveCount(0);
@@ -165,9 +171,7 @@ test("about 90 MB of pictures arrive and settle as an ordinary send", async ({
     .getByTestId("send")
     .and(page.locator('[data-mode="send"]'))
     .click();
-  await expect(
-    page.locator('.ah-feed > li[data-kind="assistant"]'),
-  ).toHaveCount(1, { timeout: 30000 });
+  await expect(agentTurns(page)).toHaveCount(1, { timeout: 30000 });
   await pickPictures(page, 6, 15);
   await expect(chips).toHaveCount(6, { timeout: 60000 });
   await field.fill("Kuusi isoa kuvaa.");
@@ -177,9 +181,7 @@ test("about 90 MB of pictures arrive and settle as an ordinary send", async ({
     .click();
   const sent = page.locator('.ah-feed > li[data-kind="user"]').last();
   await expect(sent.getByTestId("attachment-chip")).toHaveCount(6);
-  await expect(
-    page.locator('.ah-feed > li[data-kind="assistant"]'),
-  ).toHaveCount(2, { timeout: 90000 });
+  await expect(agentTurns(page)).toHaveCount(2, { timeout: 90000 });
   await expect(page.getByTestId("send-uncertain")).toHaveCount(0);
   await expect(page.getByTestId("send-receipt")).toHaveCount(0);
   await expect(field).toHaveValue("");
@@ -202,9 +204,7 @@ test("a held message a restart made unknown waits in the field under one warning
   const send = page.getByTestId("send").and(page.locator('[data-mode="send"]'));
   await field.fill("ensimmäinen");
   await send.click();
-  await expect(
-    page.locator('.ah-feed > li[data-kind="assistant"]'),
-  ).toHaveCount(1, { timeout: 30000 });
+  await expect(agentTurns(page)).toHaveCount(1, { timeout: 30000 });
   // The restart leaves the agent resting; the next send is held and starts
   // it, slowly enough that the second restart comes before Pi has it.
   expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
