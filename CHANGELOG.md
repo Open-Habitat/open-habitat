@@ -23,10 +23,12 @@ it carries. To upgrade, deliver the successor release and change only
 
 - Running tool cards show elapsed time, and completed cards keep their duration when you reopen the conversation.
 - Schedules refuse to start with a chat-only model such as Kimi Code or Qwen Token Plan. Affected schedules pause, explain why in Runs, and let you choose a different model without changing your chat default or replaying missed runs. The command line also explains the refusal and asks for an explicit model if the workspace has no clear default.
+- Habitat checks a worker's model before it starts, including child workers, retries, and resumed residents. A chat-only model is refused with an explanation before it can create a worker or replace a resident's last round.
 
 ### Changed
 
-- The core runtime archive is rebuilt for both architectures to carry the usage-warning fix. The integration and editor runtimes are unchanged.
+- Conversations on chat-only models no longer use background title or recap helpers on that route. You can name the conversation yourself and choose a separate recap model in AI Settings; a failed recap does not switch accounts.
+- The core runtime now includes Taskfleet 0.27.0 and is rebuilt for both architectures. Before upgrading, drain live runs and Taskfleet tmux servers using the older bundled version: the two state schemas cannot share live supervisors. Reopen pre-upgrade terminals and restart pre-upgrade conversation processes to take the new model check into use. See the operator guide for installations with a personal Taskfleet binary or a Claude Code gateway override. The integration and editor runtimes are unchanged.
 
 ### Fixed
 
@@ -37,6 +39,7 @@ it carries. To upgrade, deliver the successor release and change only
 - When a conversation is waiting for background work, its header and sidebar show which worker or process it is waiting for and when the wait started.
 - Approaching model usage limits appear in the conversation instead of inside the collapsed work section, and stay visible after reopening it.
 - Running Bash tool cards keep showing the latest output instead of freezing after the first 4 KB.
+- Anthropic keys used for site AI and multiplayer must be workspace-scoped. When Anthropic confirms that an organization-scoped key needs a workspace, the administrator and the conversation show what to fix instead of a generic error.
 
 ## [0.1.16] - 2026-12-13
 
