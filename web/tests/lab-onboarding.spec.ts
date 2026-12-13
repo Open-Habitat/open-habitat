@@ -105,7 +105,7 @@ test("@lab long native title keeps the original accessible at 390px", async ({
     .and(page.getByTestId("workspace-title"));
   await expect(heading).toBeVisible();
   await expect(heading).toHaveText(title);
-  await expect(heading).toBeVisible();
+  await expect(heading).toHaveAccessibleName(title);
   const clipped = await heading.evaluate(
     (el) => el.getBoundingClientRect().height,
   );
@@ -113,15 +113,19 @@ test("@lab long native title keeps the original accessible at 390px", async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );
-  // A phone shortens the title to one line; its menu shows the whole title.
+  // The phone header can shorten the visible text; the actions menu shows
+  // the full title on touch, without relying on a hover tooltip.
   await page.getByTestId("conversation-menu").click();
-  await expect(page.getByRole("menu").locator("..")).toContainText(title);
+  const menuTitle = page.locator(".ah-header-menu .ah-header-full-title");
+  await expect(menuTitle).toBeVisible();
+  await expect(menuTitle).toHaveText(title);
+  await expect(menuTitle).toBeInViewport({ ratio: 1 });
   await page
     .getByRole("menuitem")
     .and(page.getByTestId("menu-details"))
     .click();
   await expect(page.locator(".ah-details-popover")).toBeVisible();
-  await expect(heading).toHaveAttribute("title", title);
+  await expect(heading).toHaveAccessibleName(title);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );

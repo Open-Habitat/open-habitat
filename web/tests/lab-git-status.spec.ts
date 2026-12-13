@@ -29,8 +29,8 @@ for (const width of [1440, 390]) {
       .click();
     await page.setViewportSize({ width, height: 900 });
     const phone = width === 390;
-    // On a phone the chip leaves the bar for the facts line (Alarivi, Jari
-    // 6.11.2026); it stays mounted and still owns the Git layer.
+    // On a phone the hidden chip still owns the Git layer, opened from
+    // the facts menu instead of the desktop reading row.
     const chip = phone
       ? page.locator("main").getByTestId("git-chip")
       : page
@@ -41,7 +41,9 @@ for (const width of [1440, 390]) {
     await expect(chip).toHaveAttribute("data-base-behind", "3");
     await expect(chip).toHaveAttribute("data-changes", "4");
     const facts = page.getByTestId("phone-header-facts");
+    const branch = chip.getByTestId("git-chip-branch");
     if (phone) {
+      await expect(chip).toBeHidden();
       // The line carries the same marks, not the branch; the facts menu's
       // Git row names the branch and opens the layer.
       const marks = facts.locator(".ah-phone-git");
@@ -53,14 +55,13 @@ for (const width of [1440, 390]) {
         .getByRole("menuitem")
         .and(page.getByTestId("menu-fact-git"));
       await expect(row).toContainText("status-rivit");
+      await expect(row).toHaveAccessibleName(/status-rivit/);
       await row.click();
     } else {
       await expect(chip).toBeVisible();
-      // The chip carries the marks, not the branch (proto-conversation-header
-      // round 2): the name is in its accessible name and the layer's heading.
-      // Zero counts are left out.
-      await expect(chip).not.toContainText("status-rivit");
-      await expect(chip).toHaveAttribute("aria-label", /status-rivit/);
+      await expect(branch).toBeVisible();
+      await expect(branch).toHaveText("status-rivit");
+      await expect(chip).toHaveAccessibleName(/status-rivit/);
       await expect(chip).toContainText("4");
       await expect(chip.locator(".zero")).toHaveCount(0);
       await chip.click();
@@ -68,6 +69,7 @@ for (const width of [1440, 390]) {
     const details = page
       .getByRole("dialog")
       .and(page.getByTestId("git-dialog"));
+    await expect(details.locator(".ah-gs-branch")).toHaveText("status-rivit");
     await expect(details.locator(".ah-gs-file")).toHaveCount(4);
     await expect(details).toContainText("+18");
     await expect(details).toBeVisible();
@@ -101,5 +103,13 @@ for (const width of [1440, 390]) {
     await page.keyboard.press("Escape");
     await expect(details).toHaveCount(0);
     await expect(phone ? facts : chip).toBeFocused();
+    if (!phone) {
+      // A narrower desktop column hides the branch visually, not from the
+      // chip's accessible name.
+      await page.setViewportSize({ width: 1000, height: 900 });
+      await expect(chip).toBeVisible();
+      await expect(branch).toBeHidden();
+      await expect(chip).toHaveAccessibleName(/status-rivit/);
+    }
   });
 }
