@@ -43,6 +43,7 @@ export function PiModelSelector({
   scope = "default",
   open = true,
   onImpactDone,
+  showDefaultRefusal = true,
   current,
   currentThinking,
   onChoice,
@@ -53,6 +54,7 @@ export function PiModelSelector({
   scope?: "default" | "new" | "recovery" | "conversation" | "background";
   open?: boolean;
   onImpactDone?: () => void;
+  showDefaultRefusal?: boolean;
   current?: string;
   currentThinking?: string;
   onChoice?: (choice: Choice) => void | Promise<void>;
@@ -130,11 +132,14 @@ export function PiModelSelector({
   };
   const differentDefault = (pick: ListPick) =>
     pick.provider !== appliedProvider || pick.model !== appliedModel;
-  const needsPreview = (pick: ListPick) =>
-    differentDefault(pick) &&
+  const chatOnly = (pick: ListPick | undefined) =>
+    !!pick &&
     routes.some(
       (r) => r.provider === pick.provider && r.registered?.interactive_only,
     );
+  const needsPreview = (pick: ListPick) =>
+    differentDefault(pick) && chatOnly(pick);
+  const recoveryChatOnly = scope === "recovery" && chatOnly(selected);
   const preview =
     scope === "default" && open && draft && needsPreview(draft)
       ? draft
@@ -168,7 +173,8 @@ export function PiModelSelector({
     try {
       if (choice === "automatic") await onAutomatic?.();
       else {
-        if (scope === "recovery" && also) await saveDefault(choice);
+        if (scope === "recovery" && also && !chatOnly(choice))
+          await saveDefault(choice);
         await onChoice?.(choice);
         onBlocked?.(false);
       }
@@ -226,87 +232,101 @@ export function PiModelSelector({
                 )}
               </p>
             )}
-          <ModelListPicker
-            models={data.models}
-            routes={routes}
-            ready={ready}
-            selected={selected}
-            thinking={selected?.thinking}
-            busy={busy || !csrf || unavailable}
-            onSelect={choose}
-            onThinking={
-              background
-                ? undefined
-                : (level) => {
-                    if (selected) choose(selected, level);
-                  }
-            }
-            showLinks={scope === "new"}
-            onCommit={
-              staged
-                ? () => {
-                    if (selected) void commit(selected);
-                  }
-                : undefined
-            }
-            commitLabel={
-              staged ? txt.startWith(selected?.model ?? "…") : undefined
-            }
-            beforeActions={
-              preview ? (
-                <DefaultModelImpact
-                  pair={`${preview.provider}/${preview.model}`}
-                  busy={!canChoose(preview)}
-                  onConfirm={() => {
-                    if (!canChoose(preview)) return;
-                    writeDefault(preview);
-                    onImpactDone?.();
-                  }}
-                  onCancel={() => {
-                    setDraft(undefined);
-                    onImpactDone?.();
-                  }}
-                />
-              ) : scope === "recovery" ? (
-                <>
-                  <label className="md-also">
-                    <input
-                      type="checkbox"
-                      checked={also}
-                      onChange={(e) => setAlso(e.target.checked)}
-                    />
-                    {txt.alsoDefault}
-                  </label>
+          {preview ? (
+            <DefaultModelImpact
+              pair={`${preview.provider}/${preview.model}`}
+              busy={!canChoose(preview)}
+              onConfirm={() => {
+                if (!canChoose(preview)) return;
+                writeDefault(preview);
+                onImpactDone?.();
+              }}
+              onCancel={() => {
+                setDraft(undefined);
+                onImpactDone?.();
+              }}
+            />
+          ) : (
+            <ModelListPicker
+              models={data.models}
+              routes={routes}
+              ready={ready}
+              selected={selected}
+              thinking={selected?.thinking}
+              busy={busy || !csrf || unavailable}
+              onSelect={choose}
+              onThinking={
+                background
+                  ? undefined
+                  : (level) => {
+                      if (selected) choose(selected, level);
+                    }
+              }
+              showLinks={scope === "new"}
+              onCommit={
+                staged
+                  ? () => {
+                      if (selected) void commit(selected);
+                    }
+                  : undefined
+              }
+              commitLabel={
+                staged ? txt.startWith(selected?.model ?? "…") : undefined
+              }
+              beforeActions={
+                scope === "recovery" ? (
+                  <>
+                    <label className="md-also">
+                      <input
+                        type="checkbox"
+                        checked={also && !recoveryChatOnly}
+                        disabled={recoveryChatOnly}
+                        onChange={(e) => setAlso(e.target.checked)}
+                      />
+                      {txt.alsoDefault}
+                    </label>
+                    {recoveryChatOnly && (
+                      <p className="md-note">
+                        {txt.chatOnlyDefault(
+                          <a href={settingsHref("tekoaly", "default-model")}>
+                            {txt.aiSettings}
+                          </a>,
+                        )}
+                      </p>
+                    )}
+                    <p className="md-note">{txt.notChanged}</p>
+                  </>
+                ) : scope === "conversation" ? (
                   <p className="md-note">{txt.notChanged}</p>
-                </>
-              ) : scope === "conversation" ? (
-                <p className="md-note">{txt.notChanged}</p>
-              ) : undefined
-            }
-            unavailable={
-              background
-                ? (m) =>
-                    backgroundExcluded(m) ? txt.notForBackground : undefined
-                : undefined
-            }
-            auto={
-              background
-                ? {
-                    detail: automatic
-                      ? txt.now(
-                          modelDisplayName(
-                            `${appliedProvider}/${automatic}`,
-                            data.models,
-                          ),
-                        )
-                      : txt.conversationOwn,
-                    selected: !current,
-                    onSelect: () => void commit("automatic"),
-                  }
-                : undefined
-            }
-          />
-          {scope === "default" && <p className="md-note">{txt.savedToPi}</p>}
+                ) : undefined
+              }
+              unavailable={
+                background
+                  ? (m) =>
+                      backgroundExcluded(m) ? txt.notForBackground : undefined
+                  : undefined
+              }
+              auto={
+                background
+                  ? {
+                      detail: automatic
+                        ? txt.now(
+                            modelDisplayName(
+                              `${appliedProvider}/${automatic}`,
+                              data.models,
+                            ),
+                          )
+                        : txt.conversationOwn,
+                      selected: !current,
+                      onSelect: () => void commit("automatic"),
+                    }
+                  : undefined
+              }
+            />
+          )}
+          {scope === "default" && !preview && (
+            <p className="md-note">{txt.savedToPi}</p>
+          )}
         </>
       ) : server === null ? (
         <ModelPickerSettingsError retry={retry} />
@@ -329,7 +349,7 @@ export function PiModelSelector({
               ? txt.confirmed
               : ""}
       </p>
-      {scope === "default" && defaultRefusal && (
+      {scope === "default" && showDefaultRefusal && defaultRefusal && (
         <p role="alert" data-testid="model-save-refused">
           {txt.defaultRefused(defaultRefusal)}
         </p>

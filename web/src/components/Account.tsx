@@ -24,6 +24,7 @@ import { EditorSettings } from "../app/EditorSettings";
 import { ExperimentalFeatures } from "../app/ExperimentalFeatures";
 import { OwnMachines } from "../app/OwnMachines";
 import { SoundSummary } from "../app/SoundStatus";
+import { modelsText } from "../text/models";
 import { serverSettingsText } from "../text/serverSettings";
 import { Surface } from "./Surface";
 import "./Settings.css";
@@ -548,7 +549,8 @@ export function AccountSettings({
   const serverText = useText(serverSettingsText);
   const settingsSections = shownSettingsSections(language);
   const person = profile ?? { name: name ?? "", email: "", avatar_url: "" };
-  const { data: piModels, defaultPending } = usePiModels();
+  const { data: piModels, defaultPending, defaultRefusal } = usePiModels();
+  const modelText = useText(modelsText);
   const chatOnlyDefault = piModels?.routes?.some(
     (r) => r.provider === piModels.default_provider && r.interactive_only,
   );
@@ -1079,6 +1081,17 @@ export function AccountSettings({
                 thinking={piModels?.default_thinking}
                 models={piModels?.models}
                 chatOnly={chatOnlyDefault}
+                saveProblem={
+                  defaultRefusal ? (
+                    <p
+                      className="s-desc s-bad dm-problem"
+                      role="alert"
+                      data-testid="model-save-refused"
+                    >
+                      {modelText.defaultRefused(defaultRefusal)}
+                    </p>
+                  ) : null
+                }
                 loading={!piModels}
               >
                 {modelSelector}

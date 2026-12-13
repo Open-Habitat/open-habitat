@@ -1,5 +1,5 @@
 import "./DefaultModelConsequences.css";
-import { useId } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { useText } from "../i18n";
 import { defaultModelConsequencesText } from "../text/defaultModelConsequences";
 import { ControlButton } from "./ControlElements";
@@ -29,6 +29,12 @@ export function DefaultModelConsequences({
 }) {
   const t = useText(defaultModelConsequencesText);
   const heading = useId();
+  const section = useRef<HTMLElement>(null);
+  const reviewing = !!onConfirm;
+  useLayoutEffect(() => {
+    // The confirmation replaces the picker and its focused radio.
+    if (reviewing) section.current?.focus();
+  }, [reviewing]);
   const detail = (s: ScheduleImpact) => {
     switch (s.kind) {
       case "own":
@@ -51,6 +57,8 @@ export function DefaultModelConsequences({
   if (summary && (!Array.isArray(shown) || !shown.length)) return null;
   return (
     <section
+      ref={section}
+      tabIndex={reviewing ? -1 : undefined}
       className="dm-consequences"
       data-testid={
         summary ? "default-model-impact-summary" : "default-model-impact"

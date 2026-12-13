@@ -14,6 +14,7 @@ export function DefaultModelRow({
   thinking,
   models,
   chatOnly,
+  saveProblem,
   loading,
   children,
 }: {
@@ -22,6 +23,7 @@ export function DefaultModelRow({
   thinking?: string;
   models?: ModelChoice[];
   chatOnly?: boolean;
+  saveProblem?: ReactNode;
   loading?: boolean;
   children: ReactNode | ((close: () => void, open: boolean) => ReactNode);
 }) {
@@ -37,6 +39,7 @@ export function DefaultModelRow({
       thinking={thinking}
       models={models}
       chatOnly={chatOnly}
+      feedback={saveProblem}
       loading={loading}
       problem={
         model && route

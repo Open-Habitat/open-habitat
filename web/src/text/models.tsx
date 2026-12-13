@@ -58,6 +58,12 @@ const fi = {
   now: (name: string) => `Nyt ${name}`,
   conversationOwn: "Keskustelun oma malli",
   alsoDefault: "Tee siitä myös uusien keskustelujen oletus",
+  chatOnlyDefault: (settings: ReactNode) => (
+    <>
+      Voit käyttää tätä mallia tässä keskustelussa. Jos haluat siitä myös
+      oletuksen, tarkista seuraukset kohdassa {settings}.
+    </>
+  ),
   notChanged:
     "Tämän keskustelun mallia ei vaihdeta. Aiemmin lähetettyä viestiä ei toisteta. Luonnos säilyy.",
   changeDefault: "Muuta oletusmallia",
@@ -148,6 +154,12 @@ export const modelsText = catalog(fi, {
   now: (name) => `Now ${name}`,
   conversationOwn: "The conversation's own model",
   alsoDefault: "Also make it the default of new conversations",
+  chatOnlyDefault: (settings) => (
+    <>
+      You can use this model in this conversation. To also make it the default,
+      check the consequences in {settings}.
+    </>
+  ),
   notChanged:
     "This conversation's model is not changed. A message already sent is not repeated. The draft stays.",
   changeDefault: "Change the default model",

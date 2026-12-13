@@ -182,9 +182,10 @@ test("a model choice shows at once with its thinking levels, Pi confirms in the 
   await expect(high).toHaveAttribute("aria-pressed", "true");
 });
 
-test("a chat-only default shows affected schedules before saving and discards a dismissed draft", async ({
+test("a chat-only default previews schedules, discards a dismissed draft and shows a refusal", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 720 });
   const inherited = "sch_0000000000000001";
   const explicit = "sch_0000000000000002";
   const scheduled = {
@@ -223,14 +224,20 @@ test("a chat-only default shows affected schedules before saving and discards a 
   let provider = "openai-codex";
   let model = "gpt-6.1-sol";
   await page.route("**/api/v1/pi/models", async (route) => {
+    if (route.request().method() === "POST") {
+      writes++;
+      if (writes === 1) {
+        return route.fulfill({
+          status: 409,
+          json: { schema_version: 1, error: { code: "busy", message: "Busy" } },
+        });
+      }
+      ({ provider, model } = route.request().postDataJSON());
+    }
     const response = await route.fetch({ method: "GET", postData: undefined });
     const body = await response.json();
     const ai = await page.request.get("/api/v1/server/ai-settings");
     body.routes = (await ai.json()).routes;
-    if (route.request().method() === "POST") {
-      writes++;
-      ({ provider, model } = route.request().postDataJSON());
-    }
     body.default_provider = provider;
     body.default_model = model;
     body.default_thinking = "off";
@@ -246,7 +253,10 @@ test("a chat-only default shows affected schedules before saving and discards a 
   const trigger = page.getByTestId("default-model-trigger");
   const restricted = page.getByTestId("model-kimi-coding-chat-fixture");
   const preview = page.getByTestId("default-model-impact");
-  await restricted.check();
+  const confirm = preview.getByTestId("default-model-impact-confirm");
+  await restricted.click();
+  await expect(preview).toBeFocused();
+  await expect(confirm).toBeInViewport();
   await expect(
     preview.getByTestId(`default-model-schedule-${inherited}`),
   ).toHaveAttribute("data-impact", "inherits");
@@ -258,8 +268,16 @@ test("a chat-only default shows affected schedules before saving and discards a 
   await openDefault(page);
   await expect(preview).toHaveCount(0);
   expect(writes).toBe(0);
-  await restricted.check();
-  await preview.getByTestId("default-model-impact-confirm").click();
+  await restricted.click();
+  await confirm.click();
+  await expect(page.getByTestId("default-model-menu")).toBeHidden();
+  await expect(
+    page.getByRole("alert").and(page.getByTestId("model-save-refused")),
+  ).toBeInViewport();
+  await expect(trigger).toHaveAttribute("data-provider", "openai-codex");
+  await openDefault(page);
+  await restricted.click();
+  await confirm.click();
   const summary = page.getByTestId("default-model-impact-summary");
   await expect(
     summary.getByTestId(`default-model-schedule-${inherited}`),
@@ -267,7 +285,7 @@ test("a chat-only default shows affected schedules before saving and discards a 
   await expect(
     summary.getByTestId(`default-model-schedule-${explicit}`),
   ).toHaveCount(0);
-  expect(writes).toBe(1);
+  expect(writes).toBe(2);
   await expect(page.getByTestId("default-model-menu")).toBeHidden();
   await expect(trigger).toBeFocused();
   await summary.getByTestId("default-model-open-schedule").click();

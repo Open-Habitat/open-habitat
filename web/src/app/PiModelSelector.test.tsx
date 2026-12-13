@@ -24,6 +24,14 @@ const server = {
       us_service: true,
       key_shape: "sk",
     },
+    {
+      provider: "kimi-coding",
+      service: "kimi-code",
+      payment: "subscription_key",
+      region: "mainland-china",
+      key_shape: "kimi-code",
+      interactive_only: true,
+    },
   ],
 };
 const mockCatalog = (models: () => Response) =>
@@ -85,6 +93,38 @@ it("keeps same-ID models distinct and publishes only the chosen route", async ()
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(fetcher.mock.calls[0][1]?.method).toBeUndefined();
 });
+it("recovery can choose a chat-only route without saving it as the account default", async () => {
+  const fetcher = mockCatalog(() =>
+    Response.json({
+      schema_version: 1,
+      default_provider: "openai-codex",
+      default_model: "gpt-6-luna",
+      models: [
+        { provider: "openai-codex", id: "gpt-6-luna", name: "Luna" },
+        { provider: "kimi-coding", id: "chat-test", name: "Chat model" },
+      ],
+    }),
+  );
+  const onChoice = vi.fn();
+  render(
+    <PiModelsProvider enabled>
+      <PiModelSelector csrf="csrf" scope="recovery" onChoice={onChoice} />
+    </PiModelsProvider>,
+  );
+  expect(await screen.findByRole("checkbox")).toHaveProperty("checked", true);
+  fireEvent.click(screen.getByTestId("model-kimi-coding-chat-test"));
+  expect(screen.getByRole("checkbox")).toHaveProperty("disabled", true);
+  fireEvent.click(screen.getByTestId("model-commit"));
+  await waitFor(() =>
+    expect(onChoice).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: "kimi-coding", model: "chat-test" }),
+    ),
+  );
+  expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST")).toBe(
+    false,
+  );
+});
+
 it("does not unblock the applied refused model until an empty-conversation choice is confirmed", async () => {
   mockCatalog(
     () =>

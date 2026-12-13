@@ -61,6 +61,7 @@ export function ModelField({
   loading,
   emptyLabel = txt.notChosen,
   problem,
+  feedback,
   children,
 }: {
   /** The row's stable id: a link's fragment and the settings search. */
@@ -80,6 +81,8 @@ export function ModelField({
   emptyLabel?: string;
   /** Shown under the row while the chosen model does not work. */
   problem?: ReactNode;
+  /** A write outcome follows the control when its chooser closes. */
+  feedback?: ReactNode;
   /** The chooser; a function gets a close for a choice that ends it. */
   children: ReactNode | ((close: () => void, open: boolean) => ReactNode);
 }) {
@@ -228,8 +231,10 @@ export function ModelField({
           {typeof children === "function"
             ? children(() => close(true), open)
             : children}
+          {open && feedback}
         </div>
       </div>
+      {!open && feedback}
       {broken && problem ? (
         <p className="s-desc s-bad dm-problem" role="note">
           {problem}

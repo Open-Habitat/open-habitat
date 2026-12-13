@@ -3024,6 +3024,7 @@ export function App() {
           csrf={csrf}
           open={open}
           onImpactDone={close}
+          showDefaultRefusal={false}
           onChoice={() => {
             setDefaultStart(undefined);
             setDefaultRefresh((value) => value + 1);
