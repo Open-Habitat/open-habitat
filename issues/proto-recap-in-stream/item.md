@@ -3,11 +3,12 @@ created: 2026-12-13
 updated: 2026-12-13
 type: task
 reporter: conductor
-status: open
+status: done
 priority: normal
-related: ['@proto-wide-header']
+related: ['@proto-wide-header', '@recap-card-in-stream']
 lane: unlaned
 preparation: ready
+closed: 2026-12-13
 ---
 
 # Prototype: the Tilannekatsaus card in the message stream
@@ -23,3 +24,9 @@ Prototype where in the stream the card appears (for example after the latest mes
 ### 2026-12-13T07:18:42Z · @jari
 
 (via conductor) 13.12.2026: round 1: direction 1 Perässä chosen. Implement directly.
+
+## Resolution
+
+### 2026-12-13T08:07:15Z · @issuectl
+
+Round 1, direction 1 (Perässä), was implemented and verified in @recap-card-in-stream.
