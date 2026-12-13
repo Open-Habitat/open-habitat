@@ -24,3 +24,7 @@ Prototype how a wide column uses its room: which actions earn a place in the hea
 ### 2026-12-13T06:18:22Z · @jari
 
 (via conductor) 13.12.2026: round 1: direction 2 Toiminnot esiin chosen. Next round: prototype the placement of each action: which are icon buttons beside the title, which are words on the reading row, and which stay behind ⋯.
+
+### 2026-12-13T06:44:37Z · @jari
+
+(via conductor) 13.12.2026, round 2 feedback: the most important header actions are Arkistoi and Selitä. Tiedot and the terminal (bash) are used now and then; bash is an advanced action. Tilannekatsaus comes automatically, so it needs no header button; its card moves into the message stream (own prototype issue proto-recap-in-stream). Luo uusi otsikko goes away (ADR 0047). "Kyselyn yhteenveto" in the round is only the sample conversation title, not a feature. Next: round 3 places the actions by these priorities.
