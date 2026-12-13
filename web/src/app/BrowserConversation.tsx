@@ -4330,7 +4330,10 @@ function BrowserConversationContent({
                 ) : !storagePressure.full &&
                   !statusStale &&
                   (visibleRecovery || details) ? (
-                  <div className="ah-status-check">
+                  <div
+                    className="ah-status-check"
+                    data-details-part={details ? "" : undefined}
+                  >
                     <Button
                       data-testid="conversation-recheck"
                       size="row"

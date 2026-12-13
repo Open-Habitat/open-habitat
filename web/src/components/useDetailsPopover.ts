@@ -36,6 +36,11 @@ export function useDetailsPopover(
       const trigger = currentOpener();
       if (panel.current?.contains(target) || trigger?.contains(target))
         return true;
+      // An action the view shows only while Details is open (the explicit
+      // status recheck) lives outside the popover. Dismissing on its
+      // pointerdown would unmount it before its click could run.
+      const element = target instanceof Element ? target : target.parentElement;
+      if (element?.closest("[data-details-part]")) return true;
       // Selecting Details again from the same menu toggles it closed.
       const menuId = trigger?.getAttribute("aria-controls");
       return !!(menuId && document.getElementById(menuId)?.contains(target));
