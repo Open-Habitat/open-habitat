@@ -662,6 +662,10 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	typed := strings.TrimSpace(string(mode)) == "pi-typed"
 	stream := strings.TrimSpace(string(mode)) == "pi-deltas" || typed || visualHold
 	command := "ls"
+	liveOutputProbe := visualHold && prompt == "synthetic live output"
+	if liveOutputProbe {
+		command = "./synthetic-build"
+	}
 	if strings.Contains(prompt, "monirivinen komento") {
 		command = "cat <<'EOF'\nensimmäinen\ntoinen\nEOF"
 	}
@@ -930,15 +934,33 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	}
 	content = append(content, map[string]any{"type": "toolCall", "id": callID, "name": "bash", "arguments": map[string]any{"command": command}})
 	s.append(message("assistant", content, map[string]any{"provider": "synthetic", "model": "fake-pi", "stopReason": "toolUse"}))
+	listing := "README.md\nsrc\n"
+	publishOutput := func() {
+		emit(map[string]any{"type": "tool_execution_update", "toolCallId": callID, "toolName": "bash", "args": map[string]any{"command": command}, "partialResult": map[string]any{"content": []map[string]any{{"type": "text", "text": listing}}}})
+	}
+	if liveOutputProbe {
+		listing = "Synthetic build started\n"
+		publishOutput()
+	}
 	aborted := false
 	if visualHold {
 		// Hold before the tool result so the lab can capture the live row.
 		_ = os.WriteFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-visual-phase"), []byte("tool-start"), 0600)
 		deadline := time.Now().Add(90 * time.Second)
+		advanced := false
 		for time.Now().Before(deadline) && !aborted {
 			current, _ := os.ReadFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-scenario"))
-			if strings.TrimSpace(string(current)) != "pi-visual-hold" {
+			phase := strings.TrimSpace(string(current))
+			advancing := liveOutputProbe && phase == "pi-deltas"
+			if phase != "pi-visual-hold" && !advancing {
 				break
+			}
+			// Wait for the browser to observe the first update, then append
+			// more than 4 KiB and publish the new snapshot without finishing.
+			if advancing && !advanced {
+				listing += strings.Repeat("Compiling synthetic build input\n", 200) + "Synthetic build still running\n"
+				publishOutput()
+				advanced = true
 			}
 			aborted = s.pause(run, 50*time.Millisecond)
 		}
@@ -960,8 +982,9 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	if strings.Contains(prompt, "kaadu") {
 		os.Exit(3)
 	}
-	listing := "README.md\nsrc\n"
-	if strings.Contains(prompt, "agent path probe") {
+	if liveOutputProbe {
+		// Keep the full cumulative output in native history.
+	} else if strings.Contains(prompt, "agent path probe") {
 		// The fake Pi crosses the same child-exec boundary as a native tool call.
 		// Its answer is visible through the real browser conversation route.
 		out, err := exec.Command("agent-probe").Output()
@@ -988,8 +1011,8 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 	if failed {
 		listing = "synteettinen komento epäonnistui\n\nCommand exited with code 2"
 	}
-	if stream {
-		emit(map[string]any{"type": "tool_execution_update", "toolCallId": callID, "toolName": "bash", "args": map[string]any{"command": command}, "partialResult": map[string]any{"content": []map[string]any{{"type": "text", "text": listing}}}})
+	if stream && !liveOutputProbe {
+		publishOutput()
 		time.Sleep(step)
 	}
 	s.append(message("toolResult", []map[string]any{{"type": "text", "text": listing}}, map[string]any{"toolCallId": callID, "toolName": "bash", "isError": failed}))

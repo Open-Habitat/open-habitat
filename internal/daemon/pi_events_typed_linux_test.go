@@ -151,6 +151,42 @@ func TestCumulativeToolProgressKeepsBoundedTail(t *testing.T) {
 	}
 }
 
+func TestRunningToolOutputKeepsLatestText(t *testing.T) {
+	lines := strings.Repeat("ö", 2041) + "\nlast\n"
+	for _, tc := range []struct{ name, nativeKind, field, output, want string }{
+		{"whole lines after a split rune", "tool_execution_update", "partialResult", strings.Repeat("x", 100) + "äxx\n" + lines, "…\n" + lines},
+		{"one oversized line", "tool_execution_update", "partialResult", strings.Repeat("界", 1400) + "\n", "…\n" + strings.Repeat("界", 1363) + "\n"},
+		{"exact limit", "tool_execution_update", "partialResult", strings.Repeat("ä", 2048), strings.Repeat("ä", 2048)},
+		{"finished preview still keeps the head", "tool_execution_end", "result", strings.Repeat("x", 4093) + "ä\nlast\n", strings.Repeat("x", 4093) + "..."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			j := newEventJournal()
+			c := &ConversationController{journal: j}
+			const agent = "pi:11111111-1111-4111-8111-111111111111"
+			raw, err := json.Marshal(map[string]any{
+				"type": tc.nativeKind, "toolCallId": "call1", "toolName": "bash",
+				tc.field: map[string]any{"content": []map[string]string{{"type": "text", "text": tc.output}}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.publishDelta(agent, raw)
+			_, _, _, tails := j.turnView()
+			frames := tails[agent].frames
+			if len(frames) != 1 || !utf8.Valid(frames[0]) {
+				t.Fatalf("expected one valid UTF-8 frame, got %d", len(frames))
+			}
+			var event struct{ Payload struct{ Text string } }
+			if err := json.Unmarshal(frames[0], &event); err != nil {
+				t.Fatal(err)
+			}
+			if got := event.Payload.Text; got != tc.want || len(got) > 4096 {
+				t.Fatalf("wrong preview (%d bytes, want %d): %.30q … %.30q", len(got), len(tc.want), got, got[max(0, len(got)-30):])
+			}
+		})
+	}
+}
+
 func TestOversizeLocalOutputInvalidatesOnlyOnce(t *testing.T) {
 	j := newEventJournal()
 	agent := "pi:11111111-1111-4111-8111-111111111111"

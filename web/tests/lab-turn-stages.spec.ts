@@ -183,7 +183,7 @@ test("@lab stage turns fit a phone in light and dark", async ({ page }) => {
   }
 });
 
-test("@lab live turn shows its interim reply once and runs the next stage in place", async ({
+test("@lab live turn keeps its interim reply and advances running output past 4 KiB", async ({
   page,
 }) => {
   test.setTimeout(90000);
@@ -198,7 +198,7 @@ test("@lab live turn shows its interim reply once and runs the next stage in pla
       .getByTestId("workspace-aurinkokello")
       .click();
     await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-    await page.getByTestId("message-input").fill("vaiheet");
+    await page.getByTestId("message-input").fill("synthetic live output");
     await page
       .getByTestId("send")
       .and(page.locator('[data-mode="send"]'))
@@ -234,15 +234,23 @@ test("@lab live turn shows its interim reply once and runs the next stage in pla
     ).toHaveCount(0);
     const show = turn.getByTestId("turn-work-toggle");
     await show.click();
-    await expect(
-      turn.locator('[data-tool-name="bash"][data-state="running"]'),
-    ).toHaveCount(1);
-    await expect(
-      turn
-        .getByTestId("tool-row")
-        .and(page.locator('[data-tool-name="bash"]'))
-        .getByTestId("history-tool-toggle"),
-    ).toBeVisible();
+    const running = turn
+      .getByTestId("tool-row")
+      .and(page.locator('[data-tool-name="bash"][data-state="running"]'));
+    await expect(running).toHaveCount(1);
+    await expect(running.getByTestId("history-tool-toggle")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    const output = running.locator(".ah-output-box");
+    await expect(output).toBeVisible();
+    await expect(output).toContainText("Synthetic build started");
+    expect(
+      (await page.request.get("/fixture/scenario?value=pi-deltas")).status(),
+    ).toBe(204);
+    await expect(output).toContainText("Synthetic build still running");
+    await expect(output).toBeVisible();
+    await expect(output).not.toContainText("Synthetic build started");
     await expect(turn.getByTestId("turn-work-toggle")).toHaveAttribute(
       "aria-expanded",
       "true",
@@ -268,7 +276,7 @@ test("@lab live turn shows its interim reply once and runs the next stage in pla
     turn.getByTestId("message").and(page.locator('[data-interim="true"]')),
   ).toHaveCount(1);
   await expect(turn).toContainText(
-    /Katson ensin, mitä työtilassa on\..*Selvä\. Kysyit: "vaiheet"/s,
+    /Katson ensin, mitä työtilassa on\..*Selvä\. Kysyit: "synthetic live output"/s,
   );
 });
 

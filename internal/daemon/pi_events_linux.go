@@ -148,9 +148,11 @@ func (c *ConversationController) publishDelta(agent string, raw json.RawMessage)
 		if e.Type == "tool_execution_end" {
 			result = e.Result
 		}
-		if text := liveResult(result); text != "" && e.ToolName != "process" {
-			payload["text"] = text
-		} else if e.ToolName == "process" && e.Type == "tool_execution_end" {
+		if e.ToolName != "process" {
+			if text := liveResult(result, kind == "tool.updated"); text != "" {
+				payload["text"] = text
+			}
+		} else if e.Type == "tool_execution_end" {
 			payload["text"] = processToolResult(result)
 		}
 		if e.Type == "tool_execution_end" {
@@ -623,12 +625,15 @@ func safeNativeType(s string) bool {
 	}
 	return true
 }
+
+const liveTextBytes = 4096
+
 func liveText(s string) string {
 	if !utf8.ValidString(s) {
 		return ""
 	}
-	if len(s) > 4096 {
-		prefix := s[:4093]
+	if len(s) > liveTextBytes {
+		prefix := s[:liveTextBytes-len("...")]
 		for !utf8.ValidString(prefix) {
 			prefix = prefix[:len(prefix)-1]
 		}
@@ -642,7 +647,32 @@ func liveJSON(raw json.RawMessage) string {
 	}
 	return liveText(string(raw))
 }
-func liveResult(raw json.RawMessage) string {
+
+// A tool update replaces the previous snapshot, so keep its newest lines.
+func liveTextTail(s string) string {
+	if !utf8.ValidString(s) {
+		return ""
+	}
+	if len(s) <= liveTextBytes {
+		return s
+	}
+	const marker = "…\n"
+	cut := len(s) - (liveTextBytes - len(marker))
+	if s[cut-1] != '\n' {
+		// If no whole line fits, keep the end of the last line instead of
+		// replacing it with just the marker (even if it ends in a newline).
+		if newline := strings.IndexByte(strings.TrimRight(s[cut:], "\r\n"), '\n'); newline >= 0 {
+			cut += newline + 1
+		} else {
+			for !utf8.RuneStart(s[cut]) {
+				cut++
+			}
+		}
+	}
+	return marker + s[cut:]
+}
+
+func liveResult(raw json.RawMessage, updating bool) string {
 	var r struct {
 		Content []struct {
 			Type string `json:"type"`
@@ -658,7 +688,11 @@ func liveResult(raw json.RawMessage) string {
 			parts = append(parts, b.Text)
 		}
 	}
-	return liveText(strings.Join(parts, "\n"))
+	text := strings.Join(parts, "\n")
+	if updating {
+		return liveTextTail(text)
+	}
+	return liveText(text)
 }
 
 // Status consumers need lifecycle and a known tool label for progress. Native
