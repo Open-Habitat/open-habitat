@@ -38,3 +38,9 @@ Verified in the lab check: Anthropic's Models endpoint and an 8-token /v1/messag
 ### 2026-12-13T07:13:12Z · @issuectl
 
 New Anthropic site keys are checked for workspace scope. Both the administrator and the person in the conversation get actionable refusal messages without raw provider text. No workspace setting was added.
+
+## Acceptance Criteria
+
+- [x] Apply and site-key save identify a confirmed organisation-scope refusal without adding a workspace setting.
+- [x] Multiplayer and iron explain the refusal in conversation; the operations guide tells administrators how to choose a workspace key.
+- [x] Focused verification and the browser baseline exception are recorded in result.md.
