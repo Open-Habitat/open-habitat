@@ -10,7 +10,7 @@ source_ref: taskfleet:01m9mzetdsj19me27whgp03evv/follow-up:interactive-only-mode
 originating_run: 01m9mzetdsj19me27whgp03evv
 originating_run_kind: spinoff
 lane: unlaned
-preparation: pending
+preparation: ready
 ---
 
 # Model choice limits features: interactive-only plans and unattended work
@@ -34,6 +34,10 @@ Before showing either plan, enforce the restriction on both explicit and inherit
 ### 2026-12-13T04:34:14Z · @jari
 
 (via conductor) 13.12.2026: prototype round 2 (2026-12-13-vain-keskusteluun-2): direction Keskustelussa chosen. Next: round 3, the worker pill and the agent's message.
+
+### 2026-12-13T04:47:15Z · @jari
+
+(via conductor) 13.12.2026: prototype round 3: direction Viestissä chosen. Rounds are complete; ADR 0046 accepted with rounds 1–3 (Seuraukset, Keskustelussa, Viestissä). Start implementation in parts: (a) schedules, (b) Taskfleet pre-launch check, (c) background helpers, (d) browser marks and the agent's guidance.
 
 ## Part 3: prototype rounds
 
