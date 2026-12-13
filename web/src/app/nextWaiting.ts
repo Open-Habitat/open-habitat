@@ -22,12 +22,12 @@ export function useNextWaitingWindow(
     visit: object;
     worked: boolean;
     accepted: boolean;
-    direct?: boolean;
+    direct?: string;
     settled?: string;
     baseline?: Status;
   }>();
   const outcome = useCallback(
-    (event: SendWindowEvent) => {
+    (event: SendWindowEvent, command?: string) => {
       if (latestVisit.current !== visit) return;
       const now = latestStatus.current;
       setWindow((previous) => {
@@ -39,7 +39,12 @@ export function useNextWaitingWindow(
         return {
           visit,
           baseline: now,
-          direct: event === "direct-send",
+          direct:
+            event === "direct-send"
+              ? command
+              : previous?.visit === visit
+                ? previous.direct
+                : undefined,
           accepted: previous?.visit === visit && previous.accepted,
           worked: !!now?.run_active,
           settled: now?.turn_settled?.native_key,
@@ -75,6 +80,11 @@ export function useNextWaitingWindow(
     }
   }, [visit, status, stale, archived]);
   const working = !!status?.run_active;
+  const observedDirect =
+    !!window?.direct && status?.command_id === window.direct;
+  // Idle snapshots and settlement of the previous turn can cross the start
+  // of a direct send. They cannot retire a space reserved for this command.
+  const observingWindow = !window?.direct || observedDirect || window.worked;
   const ended =
     !!window &&
     !stale &&
@@ -82,13 +92,18 @@ export function useNextWaitingWindow(
       !!status?.pending_question ||
       !!status?.start_problem ||
       !!status?.interrupted ||
-      (status !== window.baseline &&
-        (status?.state === "rejected" ||
-          status?.send_receipt === "rejected" ||
-          status?.send_receipt === "undelivered")) ||
+      (observedDirect &&
+        !working &&
+        status?.state === "idle" &&
+        status.send_receipt === "accepted") ||
       (window.worked && !working) ||
-      (!!status?.turn_settled?.native_key &&
-        status.turn_settled.native_key !== window.settled));
+      (observingWindow &&
+        ((status !== window.baseline &&
+          (status?.state === "rejected" ||
+            status?.send_receipt === "rejected" ||
+            status?.send_receipt === "undelivered")) ||
+          (!!status?.turn_settled?.native_key &&
+            status.turn_settled.native_key !== window.settled))));
   useEffect(() => {
     if (!window || window.visit !== visit) return;
     if (ended) setWindow(undefined);

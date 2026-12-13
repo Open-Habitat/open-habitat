@@ -460,9 +460,8 @@ export function useReturnToPlace({
   feed: RefObject<HTMLElement | null>;
   skip: boolean;
   ready: boolean;
-  /** Takes the place as the view's reading anchor; false if its row is not
-   * laid out yet. */
-  adopt: (place: ReadingPlace) => boolean;
+  /** Takes the place as the view's reading anchor if its row was rendered. */
+  adopt: (place: ReadingPlace) => void;
   onCancel: (viewport: HTMLElement) => void;
 }) {
   const pending = useRef<
@@ -492,7 +491,12 @@ export function useReturnToPlace({
     const wanted = pending.current;
     if (!wanted || wanted.id !== id) return;
     if (rowIndexOf(entries, wanted.place.key) >= 0) {
-      if (ready && adopt(wanted.place)) pending.current = undefined;
+      if (ready && feed.current) {
+        adopt(wanted.place);
+        // If a committed view does not render this native row, fall back
+        // for this visit without erasing the saved place from disk.
+        pending.current = undefined;
+      }
       return;
     }
     if (!entries.length && !ready) return;
@@ -520,7 +524,7 @@ export function useReturnToPlace({
           setRetry((n) => n + 1);
         }, 250);
       });
-  }, [id, entries, next, adopt, store, retry, ready]);
+  }, [id, entries, next, feed, adopt, store, retry, ready]);
   // The reader's own scroll while the place is read back is their choice.
   // biome-ignore lint/correctness/useExhaustiveDependencies: entries binds when history mounts the stream.
   useEffect(() => {

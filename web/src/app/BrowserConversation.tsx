@@ -2803,8 +2803,8 @@ function BrowserConversationContent({
     entries,
     next,
     feed,
-    skip: !!searchJump || historyError,
-    ready: opened && sinceAway.ready,
+    skip: !!searchJump,
+    ready: opened && (!historyError || entries.length > 0) && sinceAway.ready,
     adopt: adoptPlace,
     onCancel: (viewport) => {
       giveOpeningToReader(viewport, positioningHistory, wasAtBottom);

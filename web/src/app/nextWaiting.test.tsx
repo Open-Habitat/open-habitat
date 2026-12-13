@@ -55,6 +55,38 @@ describe("accepted-send and arrival window", () => {
     act(() => result.current.outcome("accepted"));
     expect(result.current.open).toBe(false);
   });
+  it("keeps a direct-send slot through earlier settlement but releases it for a handled command", () => {
+    const { result, rerender } = setup();
+    act(() => result.current.outcome("direct-send", "new"));
+    rerender({
+      id: "a",
+      status: { ...settled, command_id: "old" },
+      stale: false,
+    });
+    expect(result.current.direct).toBe(true);
+    expect(result.current.open).toBe(false);
+    rerender({
+      id: "a",
+      status: { ...idle, command_id: "new", send_receipt: "accepted" },
+      stale: false,
+    });
+    act(() => result.current.outcome("accepted"));
+    expect(result.current.reserved).toBe(false);
+    expect(result.current.open).toBe(false);
+  });
+  it("does not drop the initial work slot when a message queues behind it", () => {
+    const { result, rerender } = setup();
+    act(() => result.current.outcome("direct-send", "new"));
+    rerender({
+      id: "a",
+      status: { ...running, command_id: "new" },
+      stale: false,
+    });
+    act(() => result.current.outcome("pending"));
+    expect(result.current.direct).toBe(true);
+    rerender({ id: "a", status: settled, stale: false });
+    expect(result.current.reserved).toBe(false);
+  });
   it("drops old-visit replies, even after returning to the same conversation", () => {
     const { result, rerender } = setup();
     const old = result.current.outcome;

@@ -403,10 +403,11 @@ it("lets a reader cancel a paged return without visiting an automatic tail", () 
     expect(paging).toHaveBeenCalledOnce();
     fireEvent.keyDown(viewport, { key: "Tab" });
     expect(viewport.hasAttribute("data-positioning-history")).toBe(true);
-    viewport.scrollTop = 150; // the reader chose a row in the available page
     fireEvent.wheel(viewport, { deltaY: 150 });
     expect(viewport.hasAttribute("data-positioning-history")).toBe(false);
-    expect(viewport.scrollTop).toBe(150);
+    expect(viewport.scrollTop).toBe(0);
+    viewport.scrollTop = 150; // the browser applies the wheel's default movement
+    fireEvent.scroll(viewport);
     view.rerender(
       <Reader
         id="controlled"

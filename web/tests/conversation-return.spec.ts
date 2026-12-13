@@ -314,19 +314,24 @@ test("@open-send-layout opening pages to a saved place does not follow intermedi
   });
   await page.addInitScript(() => {
     const positions: number[] = [];
-    Object.assign(window, { openingPositions: positions });
+    const painted: number[] = [];
+    Object.assign(window, { openingTrace: { positions, painted } });
+    const sampleTop = (values: number[], top: number) => {
+      if (Math.abs(top - (values.at(-1) ?? Infinity)) >= 2) values.push(top);
+    };
     let start: number | undefined;
     const sample = (now: number) => {
       const feed = document.querySelector<HTMLElement>(
         ".ah-conversation-stream",
       );
-      if (feed?.querySelector('.ah-feed > li[data-kind="user"]')) {
+      const timeline = feed?.querySelector(".ah-feed");
+      if (feed && timeline?.querySelector('li[data-kind="user"]')) {
         start ??= now;
-        const top = feed.scrollTop;
-        if (Math.abs(top - (positions.at(-1) ?? Infinity)) >= 2)
-          positions.push(top);
+        if (now - start < 3000) sampleTop(positions, feed.scrollTop);
+        if (getComputedStyle(timeline).visibility === "visible")
+          sampleTop(painted, feed.scrollTop);
       }
-      if (start === undefined || now - start < 3000)
+      if (start === undefined || now - start < 3000 || !painted.length)
         requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
@@ -336,11 +341,20 @@ test("@open-send-layout opening pages to a saved place does not follow intermedi
   // The trace lasts through the staged reads, not just the successful placement.
   const positions = await page.evaluate(async () => {
     await new Promise((resolve) => setTimeout(resolve, 3000));
-    return (window as Window & { openingPositions?: number[] })
-      .openingPositions;
+    return (window as typeof window & { openingTrace: { positions: number[] } })
+      .openingTrace.positions;
   });
-  expect(positions?.length, JSON.stringify(positions)).toBeLessThanOrEqual(2);
+  expect(positions.length, JSON.stringify(positions)).toBeLessThanOrEqual(2);
   await expectPlace(page, left);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as typeof window & { openingTrace: { painted: number[] } })
+            .openingTrace.painted,
+      ),
+    )
+    .toHaveLength(1);
 });
 
 test("@conversation-return a controlled conversation keeps its place, and its end keeps following", async ({

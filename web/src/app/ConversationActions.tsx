@@ -166,7 +166,10 @@ export function useConversationActions({
   /** This tab's queued messages Pi has not shown in history yet. */
   queued?: readonly QueuedSend[];
   /** This visit's send window; never inferred from restored receipts. */
-  onSendOutcome?: (event: import("./nextWaiting").SendWindowEvent) => void;
+  onSendOutcome?: (
+    event: import("./nextWaiting").SendWindowEvent,
+    command?: string,
+  ) => void;
   refresh: (proof?: boolean, history?: boolean) => Promise<void>;
   onLogin: () => void;
   onSessionCreated: (session: Session) => void;
@@ -446,7 +449,7 @@ export function useConversationActions({
     sessionStorage.removeItem(resentKey);
     markSent();
     if (!keepDraft) changeDraft("");
-    onSendOutcome?.("direct-send");
+    onSendOutcome?.("direct-send", command);
     await post(
       current.agent_id,
       command,

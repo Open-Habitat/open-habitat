@@ -191,7 +191,11 @@ export function useJumpToHit({
     if (!viewport) return;
     const index = rowIndexOf(entries, key);
     const row = feedRows(viewport)[index];
-    if (!row) return;
+    if (!row) {
+      // A native hit with no rendered row cannot position this view.
+      setState("missing");
+      return;
+    }
     shown.current = jump.serial;
     const target =
       row.querySelector<HTMLElement>(

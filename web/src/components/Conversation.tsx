@@ -85,6 +85,9 @@ export function ConversationTimeline({
           tone="warning"
         />
       ) : null}
+      <p className="ah-position-status" role="status">
+        {txt.loading}
+      </p>
       <ol className="ah-feed">
         {items.map((item) => (
           <Fragment key={item.id}>

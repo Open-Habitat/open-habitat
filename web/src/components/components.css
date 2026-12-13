@@ -1400,6 +1400,19 @@ details[open] > summary:not([class])::before {
 [data-positioning-history] .ah-feed {
   visibility: hidden;
 }
+.ah-position-status {
+  display: none;
+}
+[data-positioning-history] .ah-timeline:has(.ah-feed > li) {
+  position: relative;
+}
+[data-positioning-history]
+  .ah-timeline:has(.ah-feed > li)
+  > .ah-position-status {
+  position: absolute;
+  inset-block-start: 0;
+  display: block;
+}
 .ah-feed:empty {
   display: none;
 }

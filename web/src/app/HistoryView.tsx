@@ -2220,8 +2220,11 @@ function HistoryViewContent({
     entries,
     next: window?.next,
     feed: stream,
-    skip: !!searchJump || state === "error",
-    ready: historyReady && sinceAway.ready,
+    skip: !!searchJump,
+    ready:
+      historyReady &&
+      (state !== "error" || entries.length > 0) &&
+      sinceAway.ready,
     adopt: hold,
     onCancel: (viewport) => {
       giveOpeningToReader(viewport, opening, following);

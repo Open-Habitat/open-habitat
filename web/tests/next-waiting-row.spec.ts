@@ -164,19 +164,28 @@ test("@open-send-layout the sent bubble stays put through native history and doc
   try {
     await send(page, text);
     await expect(bubble).toBeVisible();
+    await expect(page.getByTestId("turn-progress")).toHaveCount(0);
+    await expect(line(page)).toHaveCount(0);
     await painted();
     dispatch();
     await expect(page.getByTestId("turn-progress")).toBeVisible();
     await expect(bubble).not.toHaveAttribute("data-delivery", /.+/);
     await painted();
+    const beforeDock = await bubble.evaluate(
+      (el) => el.getBoundingClientRect().top,
+    );
     accept();
     await expect(line(page)).toBeVisible();
     await painted();
+    const afterDock = await bubble.evaluate(
+      (el) => el.getBoundingClientRect().top,
+    );
     const positions = await trace.evaluate((stop) => stop());
     // The first sample is the optimistic bubble's initial position; at
     // most one visible move may follow during its hand-off to native rows.
     expect(positions.length, JSON.stringify(positions)).toBeLessThanOrEqual(2);
     expect(positions.length).toBeGreaterThan(0);
+    expect(Math.abs(afterDock - beforeDock)).toBeLessThan(2);
   } finally {
     dispatch();
     accept();

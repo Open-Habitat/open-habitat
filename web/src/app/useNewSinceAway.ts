@@ -156,6 +156,12 @@ export function useNewSinceAway({
 }) {
   const [opened, setOpened] = useState<Visit>();
   const [visibility, setVisibility] = useState(0);
+  const [deferredViews, setDeferredViews] = useState<{
+    scope: string;
+    visibility: number;
+  }>();
+  const waitingForViews =
+    deferredViews?.scope === scope && deferredViews?.visibility === visibility;
   const progress = useRef<Progress | undefined>(undefined);
   // Live rerenders rebuild the timeline array; they should not restart dwell.
   const committedTimeline = useRef(timeline);
@@ -201,7 +207,12 @@ export function useNewSinceAway({
       timeline,
       viewsAvailable,
     );
-    if (!pending) return;
+    if (!pending) {
+      // A separate view-catalog read may not finish with history. Let the
+      // transcript open; place this batch once its offers can be counted.
+      if (!waitingForViews) setDeferredViews({ scope, visibility });
+      return;
+    }
     const seen = seenKeys(current.seen);
     const rows = pending.filter((row) => !seen.has(versionKey(versionOf(row))));
     const end = entries.findIndex(({ entry_key }) => entry_key === current.end);
@@ -430,7 +441,8 @@ export function useNewSinceAway({
   ]);
 
   return {
-    ready: !!visit || !tail || !scope || skip || document.hidden,
+    ready:
+      !!visit || !tail || !scope || skip || document.hidden || waitingForViews,
     place,
     first,
     total: visit?.rows.length ?? 0,
