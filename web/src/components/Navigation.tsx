@@ -2104,6 +2104,7 @@ export function AgentHeader({
       ? rename.availability.reason
       : undefined;
   const canRename = !!rename && !renameReason && !naming;
+  const showRename = canRename || (!!rename?.keepVisible && !naming);
   // An empty label means no state to show (for example while messages wait
   // for Pi to start); the header then carries no mark at all.
   const visibleActivity = !!activityLabel || !!activityControl;
@@ -2239,8 +2240,11 @@ export function AgentHeader({
               }}
             />
           ) : (
-            <h1 data-testid="workspace-title" title={shownTitle}>
-              {canRename || (rename?.keepVisible && !naming) ? (
+            <h1
+              data-testid="workspace-title"
+              title={showRename ? undefined : shownTitle}
+            >
+              {showRename ? (
                 <TooltipButton
                   type="button"
                   className="ah-title-rename"

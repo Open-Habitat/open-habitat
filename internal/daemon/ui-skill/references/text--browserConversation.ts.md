@@ -63,12 +63,6 @@ const fi = {
   loadingArchive: "Ladataan arkiston tilaa.",
   newConversation: "Uusi keskustelu",
   noControl: "Ohjaus ei ole käytettävissä.",
-  retitle: "Luo uusi otsikko",
-  nothingToName: "Keskustelussa ei ole vielä nimettävää sisältöä.",
-  titleInvalid:
-    "Mallilta ei saatu kelvollista otsikkoa. Voit yrittää uudelleen.",
-  titleUncertain:
-    "Otsikon muutos jäi epävarmaksi. Tarkista nykyinen otsikko ja keskustelun tila ennen uutta yritystä.",
   rests: "Lepää",
   modelSettings: "Oletusmallin asetukset",
   workspace: "Työtila",
@@ -148,7 +142,6 @@ const fi = {
     inField
       ? "Siksi ei myöskään tiedetä, saiko agentti viimeisen viestisi. Sitä ei lähetetä uudelleen automaattisesti, ja teksti on kirjoituskentässä."
       : "Siksi ei myöskään tiedetä, saiko agentti viimeisen viestisi. Sitä ei lähetetä uudelleen automaattisesti.",
-  titleFailed: "Otsikkoa ei voitu luoda",
   wakePlaceholder: "Kirjoita, niin agentti herää…",
   keptNotSent: (reason: string) =>
     `Viestiä ei lähetetty: ${reason} Teksti on taas kentässä.`,
@@ -211,11 +204,6 @@ export const browserConversationText = catalog(fi, {
   loadingArchive: "Loading the archive status.",
   newConversation: "New conversation",
   noControl: "Control is not available.",
-  retitle: "Make a new title",
-  nothingToName: "The conversation has nothing to name yet.",
-  titleInvalid: "The model did not return a usable title. You can try again.",
-  titleUncertain:
-    "It is unclear whether the title changed. Check the current title and the conversation's status before trying again.",
   rests: "Resting",
   modelSettings: "Default model settings",
   workspace: "Workspace",
@@ -282,7 +270,6 @@ export const browserConversationText = catalog(fi, {
     inField
       ? "So it is also not known whether the agent got your last message. It is not resent automatically, and its text is in the field."
       : "So it is also not known whether the agent got your last message. It is not resent automatically.",
-  titleFailed: "The title could not be made",
   wakePlaceholder: "Type to wake the agent…",
   keptNotSent: (reason) =>
     `The message was not sent: ${reason} The text is back in the field.`,

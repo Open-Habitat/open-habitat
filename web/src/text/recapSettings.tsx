@@ -18,7 +18,7 @@ const fi = {
     standard: "Nykyinen katsaus.",
     thorough: "Pidempi katsaus, joka lukee enemmän historiaa.",
     custom: "Omat luvut. Muuttamalla lukua lähdet valmiista tasosta.",
-    off: "Automaattiset katsaukset ovat pois päältä. Etusivun keskustelukuvaukset eivät enää päivity, sillä ne tulevat katsauksista. Tee tilannekatsaus nyt toimii edelleen.",
+    off: "Automaattiset katsaukset ovat pois päältä. Etusivun keskustelukuvaukset eivät enää päivity, sillä ne tulevat katsauksista. Voit yhä päivittää olemassa olevan katsauksen sen kortista.",
   },
   rows: {
     messages: {
@@ -113,7 +113,7 @@ export const recapSettingsText = catalog(fi, {
     standard: "The current recap.",
     thorough: "A longer recap that reads more history.",
     custom: "Your own numbers. Changing a number leaves the preset level.",
-    off: "Automatic recaps are off. Home-page conversation descriptions will no longer update because they come from recaps. You can still request a recap now.",
+    off: "Automatic recaps are off. Home-page conversation descriptions will no longer update because they come from recaps. You can still refresh an existing recap from its card.",
   },
   rows: {
     messages: {

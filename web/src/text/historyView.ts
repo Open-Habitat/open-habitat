@@ -84,9 +84,6 @@ const fi = {
   control: "Ohjaus",
   started: "Aloitettu",
   nativeId: "Natiivi tunniste",
-  retitle: "Luo uusi otsikko",
-  nothingToName: "Keskustelussa ei ole vielä nimettävää sisältöä.",
-  retitleFailed: "Otsikkoa ei voitu luoda. Tarkista tila ennen uutta yritystä.",
   restoreUnavailable:
     "Palautus ei ole käytettävissä ennen historian ja yhteyden vahvistusta.",
   loadOlder: "Lataa vanhempi historiasivu",
@@ -185,10 +182,6 @@ export const historyViewText = catalog(fi, {
   control: "Control",
   started: "Started",
   nativeId: "Native ID",
-  retitle: "Make a new title",
-  nothingToName: "The conversation has nothing to name yet.",
-  retitleFailed:
-    "The title could not be made. Check the status before trying again.",
   restoreUnavailable:
     "Restoring is not available until the history and the connection are confirmed.",
   loadOlder: "Load an older page of history",
