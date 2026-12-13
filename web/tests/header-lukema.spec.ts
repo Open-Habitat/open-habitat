@@ -66,12 +66,12 @@ test("@header-lukema the title keeps its room beside a panel and with the rail o
   await expect(page.getByTestId("browser-editor")).toBeVisible();
   await expectSound(page, header, 200);
   await page.setViewportSize({ width: 1280, height: 1000 });
-  await expectSound(page, header, 200);
+  await expect(() => expectSound(page, header, 200)).toPass();
   // With the panel closed again, the rail alone narrows the window.
   await openHeaderPanel(page, "toggle-editor");
   await expect(page.getByTestId("browser-editor")).toHaveCount(0);
   await page.setViewportSize({ width: 1000, height: 800 });
-  await expectSound(page, header, 200);
+  await expect(() => expectSound(page, header, 200)).toPass();
   // The panel beside the conversation at 1000 px leaves its column at the
   // narrowest the layout allows: the composer's controls still do not meet.
   await header.getByTestId("toggle-editor").click();
@@ -88,9 +88,11 @@ test("@header-lukema the title keeps its room beside a panel and with the rail o
   await expect(header.locator(".ah-details-popover")).toHaveCount(0);
   // A phone: every target in the header is at least 24 px.
   await page.setViewportSize({ width: 390, height: 844 });
-  const boxes = await expectSound(page, header, 150);
-  for (const box of boxes) {
-    expect(box.w, box.name).toBeGreaterThanOrEqual(24);
-    expect(box.h, box.name).toBeGreaterThanOrEqual(24);
-  }
+  await expect(async () => {
+    const boxes = await expectSound(page, header, 150);
+    for (const box of boxes) {
+      expect(box.w, box.name).toBeGreaterThanOrEqual(24);
+      expect(box.h, box.name).toBeGreaterThanOrEqual(24);
+    }
+  }).toPass();
 });

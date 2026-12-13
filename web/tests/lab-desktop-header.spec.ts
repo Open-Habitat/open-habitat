@@ -25,7 +25,7 @@ for (const width of [860, 1000, 1280, 1600]) {
       const body = await response.json();
       await route.fulfill({
         response,
-        json: { ...body, branch, dirty_count: 0 },
+        json: { ...body, branch, dirty_count: 0, ahead: 0, behind: 0 },
       });
     });
     // A long catalogue name for the lab's model: the chip shows the short
@@ -90,7 +90,7 @@ for (const width of [860, 1000, 1280, 1600]) {
         await chipBranch.evaluate((el) => el.scrollWidth > el.clientWidth),
       ).toBe(true);
     } else await expect(chipBranch).toBeHidden();
-    await expect(git.locator(".zero")).toHaveCount(0);
+    await expect(git.locator(".ah-gs-counts")).toHaveCount(0);
     await expect(git).toHaveAttribute("aria-label", new RegExp(branch));
     const model = header.getByTestId("conversation-model");
     await expect(model).toHaveAttribute(
@@ -211,7 +211,9 @@ for (const width of [860, 1000, 1280, 1600]) {
       await expect(header).toHaveAttribute("data-activity", "working");
       const archive = header.getByTestId("header-archive");
       await expect(archive).toBeDisabled();
-      const help = header.getByRole("group").filter({ has: archive });
+      const help = header.getByRole("group").filter({
+        has: page.getByTestId("header-archive"),
+      });
       await header.getByTestId("header-explain").focus();
       await page.keyboard.press("Tab");
       await expect(help).toBeFocused();
