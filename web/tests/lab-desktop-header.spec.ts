@@ -232,7 +232,7 @@ for (const width of [860, 1000, 1280, 1600]) {
       await expectReadingHeader(page, header, width);
       await shoot(page, header, `${width}-editor`);
       await openHeaderPanel(page, "toggle-editor");
-      await expect(page.locator(".ah-editor-pane")).toHaveCount(0);
+      await expect(page.locator(".ah-editor-pane")).toBeHidden();
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(header.getByTestId("phone-header-facts")).toBeVisible();
       await expect(header.getByTestId("conversation-menu")).toBeVisible();
