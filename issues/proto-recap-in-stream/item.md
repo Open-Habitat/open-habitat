@@ -7,6 +7,7 @@ status: open
 priority: normal
 related: ['@proto-wide-header']
 lane: unlaned
+preparation: pending
 ---
 
 # Prototype: the Tilannekatsaus card in the message stream
