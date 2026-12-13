@@ -10,6 +10,15 @@ The narrow column and phone still use Lukema and its ⋯ menu. The two retired e
 - **Stable rightmost archive slot.** Close and Restore use the same place and their own icon and label. During a turn, Archive keeps its space and the disabled button's hint can be reached with the keyboard. Hiding it would move Explain as the turn starts or stops.
 - **Explain toggles from the direct button.** A second press leaves Explain mode, whose header button stays visibly pressed while the mode is on. The compact menu still enters the mode, and Stop and Escape still work everywhere.
 
+## Verification
+
+- Focused web checks: 299 files, 2,596 tests. The Storybook production build completed.
+- Final Chromium repeats (`--repeat-each=3`, two workers): 15 ordinary and 30 lab cases passed. These covered headers, keyboard focus and the resize boundary, archive refusal, Details dismissal, Finnish and English, and Explain mode. The broader focused runs also exercised the recap card's refresh, archive restore and close, automatic title activity, and the optional guide. No whole browser suite or clean gate was run.
+- An unrelated malformed-status banner assertion also failed on unchanged `main` with the same seed. It was filed unlaned as `moderately-military-governor`.
+- Synthetic Chromium screenshots and paired HTML are in `/var/tmp/agent-keep/wide-header-actions/`. The captured views include 1600, 1280, 1000 and 860 px with the sidebar expanded, the column beside an open editor, a held agent turn, and 390/360 px phones, in light and dark. Nothing from a real installation was captured.
+- Focused self-review and one independent review (GPT-6 Astra) covered layout, keyboard focus, archive availability, Explain protection and the recap refresh. The reviewer found that focus was lost when the focused action disappeared at the 520 px breakpoint. Focus now follows the replacement control without moving it from other parts of the page; the browser test crosses the boundary both ways.
+- Automatic naming still has component and browser coverage. Browser tests that pressed the removed title-generation entry no longer describe a supported UI; the host operations and their tests were not changed.
+
 ## Live check
 
 After deployment, open a conversation with the sidebar expanded. At 1600 and 1280 px, look for Explain and Archive as words and the branch name even when clean. At 1000 and 860 px, look for the same actions as icons with hints. Open the editor to narrow the conversation, and try a phone: ⋯ returns when the column is narrow, with neither a recap nor a generated-title entry. In a wide column, Tab to the title, check that the pencil appears, and press Enter to rename. While the agent is working, Tab to the disabled Archive action and check its wait hint. Try both themes. The recap's own refresh stays on the recap card.
