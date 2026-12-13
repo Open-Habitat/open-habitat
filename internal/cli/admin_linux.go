@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/open-habitat/open-habitat/internal/anthropickey"
 	"github.com/open-habitat/open-habitat/internal/gateway"
 )
 
@@ -117,6 +118,8 @@ func parseAdminReply(line []byte, reply any) error {
 			return system("administration_unavailable", "gateway administration state unavailable; inspect the private administration.json and gateway logs")
 		case "state_io":
 			return system("state_io", "gateway could not persist administration state; check StateDirectory ownership, permissions and available disk space, then inspect gateway logs")
+		case "anthropic_workspace_key_required":
+			return &cliError{code: code, message: anthropickey.OperatorMessage + " Nothing was changed.", exit: 1}
 		case "version_conflict":
 			return &cliError{code: "version_conflict", message: "onboarding changed since the version you named; read it again with admin onboarding show, merge your change and pass its version", exit: 1}
 		case "invalid_document", "invalid_mode", "invalid_repository_name", "too_many_defaults", "duplicate_default", "duplicate_destination", "unknown_provider", "duplicate_provider", "invalid_offer", "invalid_instructions", "site_key_unavailable", "site_key_stored", "invalid_key", "subject_unavailable", "site_key_busy", "site_key_changed", "onboarding_world_conflict":

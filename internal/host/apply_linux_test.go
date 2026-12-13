@@ -60,9 +60,9 @@ func TestApplyChecksNewInputsBeforeBeginning(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			planID := strings.Repeat("a", 64)
 			binding := "approved-inputs"
-			dir := filepath.Join(t.TempDir(), "operation")
+			dir, owner := operationFixture(t)
 			d := applyDriver{
-				journal: dir, owner: uint32(os.Geteuid()), now: time.Now,
+				journal: dir, owner: owner, now: time.Now,
 				observe: func(context.Context, string) (Plan, error) {
 					return Plan{PlanID: planID, Approvable: true}, nil
 				},
