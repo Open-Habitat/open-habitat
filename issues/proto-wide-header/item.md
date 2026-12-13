@@ -1,0 +1,20 @@
+---
+created: 2026-12-13
+updated: 2026-12-13
+type: task
+reporter: conductor
+status: open
+priority: normal
+provenance: chat
+source_ref: chat:2026-12-13/bb-header-wide
+lane: unlaned
+preparation: ready
+---
+
+# Prototype: a wide conversation header that uses its room
+
+## Description
+
+The maintainer, on v0.1.16 in a wide desktop window (conversation column about 920 px), found the conversation header's arrangement unconvincing: there is empty space in the header, yet the actions (Selitä, Tiedot, rename, new title, recap, archive) are all behind ⋯, and the reading row's right half is empty. This is the agreed "Lukema" design (`proto-header-crowding`, `header-narrow-crowding`: always two rows; only Opas, editor and terminal beside the title from 520 px; everything else in ⋯ at every width), so it is a design question for a prototype round, not a bug.
+
+Prototype how a wide column uses its room: which actions earn a place in the header when there is space, whether a wide window keeps one row or Lukema's two, and what the reading row shows when Git is clean, while keeping the agreed narrow and phone behaviour and the rule that the same width always gives the same header.
