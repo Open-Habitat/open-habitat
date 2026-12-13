@@ -182,3 +182,164 @@ olivat vielä rivikokoisia ja yläpalkki 91 px) ja `measure-final.txt` /
 `measure-final.json` (lopullinen: sarakkeen leveys, muoto, yläpalkin
 korkeus, otsikon leveys, päällekkäisyydet ja leikkautumat jokaisessa
 ikkunassa); `check/` ja `check.txt` (`check-round.mjs`).
+
+---
+
+# Kierros 2: kunkin toiminnon paikka · 13.12.2026
+
+Kierros: `design-system/prototypes/rounds/2026-12-13-levea-otsake-2/`.
+Rakennus repojuuresta:
+
+```sh
+node design-system/prototypes/build-round.mjs rounds/2026-12-13-levea-otsake-2
+```
+
+Tulos on `design-system/prototypes/dist/2026-12-13-levea-otsake-2/offline.html`.
+Valitsimessa ovat **1 Tiheys**, **2 Katso/tee** ja **3 Vähin**; sivun
+yläosassa on kaikkien kolmen jaon ja Nykyisen taulukko rinnakkain (näkyvä
+korostettuna), jaon sääntö yhtenä lauseena ja suositus. Samat tilat kuin
+kierroksessa 1 (Ehdotus/Nykyinen, Opas, Git puhdas/muutoksia, vuoro
+odottaa/käynnissä, lyhyt/pitkä otsikko, ⋯-valikot auki, Päivä/Yö) vaihtuvat
+kuudessa ikkunassa kerralla: 1280 sivupalkki auki (sarake 924 px), 1600
+sivupalkki auki (1244), 1000 auki (704), 860 auki (564), 1280 paneeli auki
+(359, kapea Lukema) ja 390 puhelin (Lukema).
+
+## Kaikille yhteistä
+
+Kierroksen 1 rajat: lukemarivin toiminnot ovat sanoja, kun sarake on
+vähintään 760 px, 520–759 px pelkkiä kuvakkeita (nimi vihjeenä), alle 520 px
+ja puhelimessa kaikki ⋯:ssa kuten Lukemassa nyt. Otsikon vieressä olevat
+kuvakkeet ovat näkyvissä 520 px:stä. Haaran nimi on Git-sirussa vähintään
+760 px:ssä myös puhtaana ("main"; muutoksin "kyselyn-yhteenveto ↑2 ●3").
+Vuoron aikana Arkistoi on paikallaan, mutta pois käytöstä, ja syy
+("Odota agentin vuoron päättymistä.") näkyy vihjeenä.
+
+## Jaot
+
+Kuvake = kuvake otsikon vieressä, Sana = sana lukemarivin oikeassa päässä
+(520–759 px kuvakkeena), ⋯ = valikossa.
+
+| Toiminto | Nykyinen | 1 · Tiheys | 2 · Katso/tee | 3 · Vähin |
+|---|---|---|---|---|
+| Opas (kun keskustelulla on opas) | Kuvake | Kuvake | Kuvake | Kuvake |
+| Rinnakkain (editori) | Kuvake | Kuvake | Kuvake | Kuvake |
+| Paneeli (pääte) | Kuvake | Kuvake | Kuvake | Kuvake |
+| Selitä | ⋯ | ⋯ | Kuvake | ⋯ |
+| Tiedot | ⋯ | Kuvake | Kuvake | Sana |
+| Nimeä uudelleen (myös otsikon painallus) | ⋯ | ⋯ | ⋯ | ⋯ |
+| Luo uusi otsikko | ⋯ | ⋯ | Sana | ⋯ |
+| Tilannekatsaus | ⋯ | Sana | Sana | ⋯ |
+| Arkistoi / Sulje / Palauta | ⋯ | Sana | Sana | Sana |
+
+Säännöt, joilla tuleva toiminto saa paikkansa:
+
+- **1 · Tiheys:** mitä painetaan monta kertaa saman keskustelun aikana, on
+  kuvake otsikon vieressä; mitä tehdään kerran keskustelussa, on sana
+  lukemarivillä; harvinainen on ⋯:ssa.
+- **2 · Katso/tee:** mikä avaa jotain katsottavaa (paneelin, kortin tai
+  tilan), on kuvake otsikon vieressä; mikä tekee keskustelulle jotain, on
+  sana lukemarivillä; ⋯:ssa vain se, millä on jo toinen paikka.
+- **3 · Vähin:** otsikon vieressä vain paneelit kuten Lukemassa;
+  lukemarivillä vain keskustelun tiedot ja sen päättäminen; kaikki muu on
+  ⋯:ssa.
+
+## Mittaukset
+
+Chromium, valmis sivu, pitkä otsikko ja Opas (otsikon tilan kannalta
+raskain; Git ja vuoro eivät muuta otsikkoriviä). Luku on otsikon leveys
+pikseleinä, 749 = koko otsikko mahtuu. Yläpalkki on joka jaossa ja
+ikkunassa 85 px (puhelin 88 px), kuten Lukemassa.
+
+| | 1280 auki (924) | 1600 auki (1244) | 1000 auki (704) | 860 auki (564) | paneeli (359) | 390 |
+|---|---|---|---|---|---|---|
+| 1 · Tiheys | 595 | 749 | 375 | 235 | 241 | 206 |
+| 2 · Katso/tee | 554 | 749 | 334 | 194 | 241 | 206 |
+| 3 · Vähin (= Nykyisen otsikkorivi) | 636 | 749 | 416 | 276 | 241 | 206 |
+
+- Missään jaossa, tilassa (lyhyt; pitkä + Opas + muutoksia + vuoro; pitkä +
+  Opas puhtaana) tai teemassa yläpalkin kohteet eivät mene päällekkäin,
+  mikään ei leikkaudu yläpalkin reunaan eikä mikään kehys tai sivu vieritä
+  sivuttain.
+- Lukemarivin sanat mahtuvat 924 px:n sarakkeeseen kaikissa jaoissa
+  työtilaa, haaran nimeä, rengasta tai mallia lyhentämättä.
+- Jokainen toiminto maksaa otsikolle noin 41 px kuvakkeena otsikon
+  vieressä; lukemarivin sanat eivät maksa otsikolle mitään.
+
+## Suositus
+
+**2 · Katso/tee.**
+
+- Sen sääntö antaa tulevalle toiminnolle paikan ilman arviota
+  käyttötiheydestä: uusi paneeli, kortti tai tila on kuvake otsikon
+  vieressä, uusi teko keskustelulle on sana lukemarivillä. 1:n sääntö
+  vaatii jokaisesta toiminnosta arvion, jota kukaan ei voi tarkistaa.
+- Kaikki kierroksen toiminnot ovat yhden painalluksen päässä 520 px:n
+  sarakkeesta alkaen, ja leveässä sarakkeessa ⋯:ssa on vain Nimeä
+  uudelleen, jolla on jo otsikon painallus. Lukemarivin oikea pää, joka
+  kierroksen 1 tilanteessa oli tyhjä, kantaa kolme tekoa.
+- Tilannekatsaus on näkyvissä, kuten lokakuun päätös (aina yläpalkissa)
+  edellyttää; 3 jättää sen ⋯:iin.
+
+Hinta: otsikkorivillä on viisi kuvaketta Lukeman kolmen sijaan, joten pitkä
+otsikko saa 924 px:n sarakkeessa 554 px (Lukemassa 636) ja 564 px:n
+sarakkeessa 194 px (276). Lyhyt otsikko mahtuu kaikkialla. Jos tämä
+painaa, 1 · Tiheys siirtää Selitän ⋯:iin ja Uuden otsikon ⋯:iin ja antaa
+otsikolle 41 px takaisin; 3 · Vähin on pienin muutos Lukemaan.
+
+## Päätökset myöhempää tarkistusta varten
+
+1. **Nimeä uudelleen jää ⋯:iin kaikissa jaoissa.** Vaihtoehto: kynä
+   otsikon vieressä. Miksi: otsikon painallus nimeää jo; toinen näkyvä
+   paikka samalle teolle vie otsikon tilaa.
+2. **Opas, Rinnakkain ja Paneeli pysyvät kuvakkeina otsikon vieressä
+   kaikissa jaoissa.** Vaihtoehto: Opas sanaksi lukemariville. Miksi:
+   Lukeman päätös; ne kaikki avaavat paneelin, ja tämä kierros koskee
+   ⋯:ssa olleita.
+3. **Arkistoi on vuoron aikana näkyvissä, pois käytöstä.** Vaihtoehto:
+   piilossa vuoron ajan. Miksi: piilotus siirtäisi muita sanoja ja hyppisi
+   jokaisen vuoron alussa ja lopussa; pois käytöstä näyttää syyn.
+   Tyhjässä keskustelussa samalla paikalla on Sulje, arkistoidussa Palauta
+   näkyviin.
+4. **Sanojen järjestys:** Arkistoi aina oikeassa reunassa viimeisenä,
+   muut taulukon järjestyksessä. Miksi: keskustelun päättävä teko on
+   samassa paikassa joka jaossa ja erossa muista.
+5. **Rajat 760 ja 520 kierrokselta 1 ilman muutosta.** Vaihtoehto:
+   lukemarivin sanojen raja jaon mukaan (2:n kolme sanaa vaatisivat
+   enemmän). Miksi: 924 px:ssä kaikki mahtuvat, ja sama raja kaikissa
+   jaoissa pitää säännön yhtenä.
+6. **Haaran nimen enimmäisleveys 18 em**, pidempi lyhenee. Miksi: pitkä
+   haaran nimi ei saa syödä työtilan ja mallin tilaa.
+7. **Selitä on 2:ssa painike, joka näkyy painettuna, kun tila on päällä.**
+   Lukeman toteutuksessa toisto lopetti tilan; nykyinen tila päättyy
+   Stopilla tai Escillä. Toteutuksessa kuvakkeen toinen painallus voi
+   lopettaa tilan kuten Stop.
+
+## Kysymys Jarille
+
+Ehdotan seuraavaksi toteutusta ilman uutta kierrosta: **2 · Katso/tee**
+(Tiedot ja Selitä kuvakkeina otsikon viereen paneelien rinnalle;
+Tilannekatsaus, Uusi otsikko ja Arkistoi sanoina lukemarivin oikeaan päähän
+≥ 760 px:ssä ja kuvakkeina 520–759 px:ssä; ⋯:iin leveässä sarakkeessa vain
+Nimeä uudelleen; alle 520 px ja puhelimessa Lukema ennallaan) sekä haaran
+nimi Git-sirussa myös puhtaana ≥ 760 px:ssä. Sopiiko tämä, vai otetaanko
+1 · Tiheys (Selitä ja Uusi otsikko ⋯:iin, otsikolle enemmän tilaa)?
+
+## Tarkistukset (kierros 2)
+
+- `check-round.mjs` meni läpi: kaikki kolme jakoa vaaleana ja tummana,
+  1440 ja 390 px, jokaisen jaon klikkauslista (Git, Opas, vuoro, pitkä
+  otsikko, ⋯-valikot, Nykyinen), 84 kuvaa, ei konsolivirheitä.
+- Mittausajo (yllä): kolme tilaa vaaleana kaikissa jaoissa ja raskain tila
+  tummana, kuusi ikkunaa kussakin; ei virheitä, päällekkäisyyksiä,
+  leikkautumia tai vaakavieritystä.
+- Vuorovaikutuskoe 1280-kehyksessä: Tiedot avaa tietokortin jokaisessa
+  jaossa, ja ⋯-valikossa on taulukon mukaiset rivit (1: Selitä, Nimeä, Uusi
+  otsikko; 2: Nimeä; 3: Selitä, Nimeä, Uusi otsikko, Tilannekatsaus).
+- Tuotantokoodia ei muutettu, joten web- ja selaintestejä ei ajettu.
+
+## Evidenssi (kierros 2)
+
+Gitin ulkopuolella `/var/tmp/agent-keep/proto-wide-header/round-2/`:
+`shots/` (koko sivu jaoittain ja tiloittain, Päivä ja Yö), `measure.json`
+(sarake, muoto, korkeus, otsikon leveys, päällekkäisyydet, leikkautumat
+jokaisessa ikkunassa), `check/` ja `check.txt` (`check-round.mjs`).

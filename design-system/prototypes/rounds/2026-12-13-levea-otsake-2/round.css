@@ -1,0 +1,107 @@
+/* The picker stays verbatim; its labels only must not wrap at phone width. */
+.proto-picker-item { white-space: nowrap; }
+
+/* ---------- Review page ----------
+   A normally scrolling page of framed production views. Production locks
+   html/body to the window when the app shell is on the page; the shell lives
+   only inside the frames, so the review page itself flows. */
+html:not(:has(.hr-frame)), html:not(:has(.hr-frame)) body { height: auto; overflow: visible; }
+html, body { margin: 0; background: var(--ah-bg); }
+
+.hr-bar {
+  display: grid; gap: 6px;
+  padding: 10px 16px 12px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.45 var(--ah-font, system-ui);
+}
+.hr-title { font-weight: 600; font-size: 15px; }
+.hr-decides { margin: 0; max-width: 1080px; }
+.hr-decides strong { font-weight: 600; }
+.hr-onetap { margin: 0; max-width: 1080px; color: var(--ah-ink-2); }
+.hr-recommend { margin: 0; max-width: 1080px; color: var(--ah-muted); font-size: 12.5px; }
+.hr-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.hr-bar label, .hr-group { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.hr-bar select { font: inherit; max-width: 100%; }
+.hr-seg { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-bg); }
+.hr-seg button, .hr-open {
+  font: inherit; border: 0; background: none; color: var(--ah-muted); padding: 3px 10px;
+  border-radius: calc(var(--ah-r-md) - 2px); cursor: pointer;
+}
+.hr-open { border: 1px solid var(--ah-line); color: var(--ah-ink); }
+.hr-seg button[aria-pressed="true"], .hr-open[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: var(--ah-shadow-menu); }
+
+.hr-page { padding: 16px 16px 96px; display: flex; flex-wrap: wrap; gap: 20px 18px; align-items: flex-start; color: var(--ah-ink); font-family: var(--ah-font, system-ui); }
+.hr-figure { margin: 0; min-width: 0; flex: 1 1 100%; }
+.hr-figure[data-sc="1280p"] { max-width: 1280px; }
+.hr-figure[data-sc="1000r"] { max-width: 1000px; }
+.hr-figure[data-sc="860r"] { max-width: 860px; }
+.hr-figure[data-sc="390"] { flex: 0 1 390px; }
+.hr-figure figcaption { font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+.hr-box {
+  position: relative; overflow: hidden; width: 100%;
+  border: 1px solid var(--ah-line-strong); border-radius: 10px; background: var(--ah-bg);
+}
+.hr-box iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; display: block; }
+@media (max-width: 600px) {
+  .hr-bar { padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; }
+  .hr-recommend { font-size: 11px; }
+  .hr-page { padding: 10px 8px 96px; }
+}
+
+/* ---------- Inside a frame: the wide headers ----------
+   The rows reuse the production chips, icons and title; the rules below are
+   the production topline's own (components.css, Lukema) for rows that are not
+   inside .ah-agent-topline. */
+.hr-head { display: grid; gap: 0; }
+.hr-line { display: flex; align-items: center; gap: var(--ah-s3); min-width: 0; }
+.hr-line .ah-title-row { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--ah-s2); }
+.hr-line .ah-title-row h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; max-width: none; margin: 0; }
+.hr-line > :is(.ah-editor-controls, .ah-guide-toggle, .ah-terminal-toggle, .ah-header-activity, .ah-ctx-chip, .ah-gs-chip, .hr-acts, .ah-status-bell, .hr-more),
+.hr-reads > * { flex: none; }
+.hr-line .ah-header-workspace { flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hr-line :is(.ah-gs-chip, .ah-set-chip) {
+  --i-bg: transparent; --i-hover: var(--ah-hover); --i-fg: var(--ah-ink-2); border-color: transparent;
+}
+.hr-line :is(.ah-gs-chip, .ah-set-chip):is([aria-expanded="true"], [open] > *) { --i-bg: var(--ah-hover); background: var(--ah-hover); }
+.hr-line .ah-set-compact { --i-fg: var(--ah-ink); font-weight: 500; }
+.hr-line .ah-set-chip { flex: 0 1 auto; min-width: 0; }
+.hr-grow { flex: 1 1 0; min-width: 0; }
+.hr-more { display: inline-flex; align-items: center; justify-content: center; --i-bg: transparent; --i-border: transparent; --i-fg: var(--ah-accent-ink); }
+.hr-more .ah-menu-chevron { display: none; }
+.hr-git-layer { margin: 0; padding: var(--ah-s3); font-size: var(--ah-size-meta); }
+/* The reading row is as tall as the product's (min-height of an inline control). */
+.hr-read { min-height: var(--ah-control-inline); }
+
+/* Actions beside the title are the panel buttons' size and quietness; on the
+   reading row they are inline, the word shown from a 760 px column. */
+.hr-line > .hr-act { flex: none; }
+.hr-acts { display: inline-flex; align-items: center; gap: var(--ah-s1); }
+.hr-act { --i-fg: var(--ah-ink-2); gap: 6px; }
+.hr-act[data-words] { padding-inline: var(--ah-s2); }
+.hr-act[aria-disabled="true"] { opacity: .5; cursor: default; }
+.hr-act-label { font-size: var(--ah-size-meta); font-weight: 500; white-space: nowrap; }
+
+/* Round 1's piece: the branch named on the chip from 760 px. */
+.hr-git-named { display: inline-flex; min-width: 0; flex: 0 1 auto; }
+.hr-git-words { gap: 6px; max-width: 18em; min-width: 0; }
+.hr-git-branch { font-family: var(--ah-font-mono, ui-monospace, monospace); font-size: 12.5px; color: var(--ah-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.hr-git-word { color: var(--ah-ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* The allocation table on the review page. */
+.hr-rule { margin: 0; max-width: 1080px; font-weight: 600; }
+.hr-table-wrap { overflow-x: auto; max-width: 100%; }
+.hr-table { border-collapse: collapse; font-size: 12.5px; min-width: 640px; }
+.hr-table th, .hr-table td { text-align: left; padding: 3px 10px; border-bottom: 1px solid var(--ah-line); white-space: nowrap; }
+.hr-table thead th { font-weight: 600; color: var(--ah-ink-2); }
+.hr-table tbody th { font-weight: 500; }
+.hr-table small { color: var(--ah-muted); font-weight: 400; }
+.hr-table [data-current] { background: var(--ah-hover, rgba(127,127,127,.12)); color: var(--ah-ink); }
+.hr-table td[data-place="menu"] { color: var(--ah-muted); }
+.hr-table td[data-place="title"] { font-weight: 600; }
+
+/* The panel's body: a small invented chart. */
+.hr-panel-body { padding: var(--ah-s4); overflow: hidden; color: var(--ah-ink); }
+.hr-panel-body h3 { margin: 0 0 var(--ah-s3); font-size: 15px; }
+.hr-bars { display: grid; gap: var(--ah-s3); }
+.hr-bars p { margin: 0; display: grid; grid-template-columns: 9rem 1fr 3rem; align-items: center; gap: var(--ah-s2); font-size: 13px; }
+.hr-bars i { height: 10px; border-radius: 5px; background: var(--ah-accent); }
+.hr-bars b { font-weight: 500; text-align: right; }
