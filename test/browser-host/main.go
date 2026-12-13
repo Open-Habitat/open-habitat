@@ -595,7 +595,15 @@ esac
 		mux.Handle(daemon.RepoCloneEventsPath, cloneJobs.Events())
 		mux.Handle(daemon.RepoObservePath, daemon.RepoObserveHandlerWithFixtureGit(cfg, trusted, home, gitProgram, cloneJobs))
 		mux.Handle("GET /api/v1/onboarding/pi/status", daemon.PiStatusHandler(cfg, trusted, status))
-		mux.Handle("/api/v1/pi/models", piModelsFixture(home, trusted))
+		if os.Getenv("BROWSER_HOST_CONTEXT_CATALOG") == "1" {
+			catalogHandler, err := contextCatalogFixture(cfg, trusted, home)
+			if err != nil {
+				log.Fatal(err)
+			}
+			mux.Handle("/api/v1/pi/models", catalogHandler)
+		} else {
+			mux.Handle("/api/v1/pi/models", piModelsFixture(home, trusted))
+		}
 		nativePkg, _ := filepath.Abs(filepath.Join(os.Args[1], "../..", "internal/daemon/pi-device-test/node_modules/@earendil-works/pi-coding-agent"))
 		nativeNode, _ := exec.LookPath("node")
 		credentialDevice := &daemon.PiDevice{Home: home, Node: nativeNode, Entry: filepath.Join(nativePkg, "dist/index.js"), Manifest: filepath.Join(nativePkg, "package.json"), FixtureHome: true}

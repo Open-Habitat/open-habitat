@@ -49,7 +49,6 @@ type piModel struct {
 type piModelsResponse struct {
 	SchemaVersion   int                      `json:"schema_version"`
 	DefaultProvider *string                  `json:"default_provider"`
-	DefaultSource   string                   `json:"default_source"`
 	DefaultModel    *string                  `json:"default_model"`
 	DefaultThinking string                   `json:"default_thinking,omitempty"`
 	CatalogStatus   string                   `json:"catalog_status,omitempty"`
@@ -58,6 +57,13 @@ type piModelsResponse struct {
 	Routes          []providerregistry.Route `json:"routes,omitempty"`
 	// The recap's automatic model per provider (background-model.mjs).
 	BackgroundModels map[string]string `json:"background_models,omitempty"`
+}
+
+// The native helper also reports scheduling provenance. It is not part of
+// the browser catalog, whose schema rejects fields it does not recognize.
+type piModelSettingsResult struct {
+	piModelsResponse
+	DefaultSource string `json:"default_source"`
 }
 
 // A goal is a suggestion, unlike an explicit picker choice. Skip an
@@ -142,11 +148,12 @@ func (p *PiDevice) catalog(ctx context.Context, selected string, thinking ...str
 }
 
 func (p *PiDevice) modelSettings(ctx context.Context, action, selected string, thinking ...string) (piModelsResponse, error) {
-	return p.modelSettingsAt(ctx, p.Home, action, selected, thinking...)
+	result, err := p.modelSettingsAt(ctx, p.Home, action, selected, thinking...)
+	return result.piModelsResponse, err
 }
 
-func (p *PiDevice) modelSettingsAt(ctx context.Context, dir, action, selected string, thinking ...string) (piModelsResponse, error) {
-	var result piModelsResponse
+func (p *PiDevice) modelSettingsAt(ctx context.Context, dir, action, selected string, thinking ...string) (piModelSettingsResult, error) {
+	var result piModelSettingsResult
 	if err := p.validateConfiguration(); err != nil {
 		return result, err
 	}
@@ -192,17 +199,17 @@ func (p *PiDevice) modelSettingsAt(ctx context.Context, dir, action, selected st
 		}
 	}
 	if err != nil || len(out) > 65536 || json.Unmarshal(out, &result) != nil || result.SchemaVersion != 1 || len(result.Models) > maxPiModels {
-		return piModelsResponse{}, errors.New("native Pi models unavailable")
+		return piModelSettingsResult{}, errors.New("native Pi models unavailable")
 	}
 	for provider, id := range result.BackgroundModels {
 		if !piConversationProvider(provider) || id == "" || len(id) > 160 {
-			return piModelsResponse{}, errors.New("invalid native background model")
+			return piModelSettingsResult{}, errors.New("invalid native background model")
 		}
 	}
 	result.Routes = providerregistry.Routes()
 	for _, m := range result.Models {
 		if m.Provider != "" && !piConversationProvider(m.Provider) || m.ID == "" || len(m.ID) > 160 || len(m.Name) > 200 || m.ContextWindow < 0 || m.ContextWindow > 100_000_000 || m.CompactionReserve != nil && (*m.CompactionReserve < 0 || *m.CompactionReserve > 100_000_000) {
-			return piModelsResponse{}, errors.New("invalid native Pi model")
+			return piModelSettingsResult{}, errors.New("invalid native Pi model")
 		}
 	}
 	return result, nil
