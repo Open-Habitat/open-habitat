@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Added
+
+- Kimi Code, Qwen Token Plan, and other chat-only plans are marked before you connect or pick them. Before making a chat-only model the default, Settings shows which of your schedules may pause and which have their own model. You can open an affected schedule from there.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.17] - 2026-12-13

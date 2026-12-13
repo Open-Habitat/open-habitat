@@ -449,3 +449,10 @@ filed upstream. Review and assessment:
 - Target/lock parity, the Linux amd64 core build and its closure check, and
   `scripts/verify-release.sh` for the packaged amd64 product passed. No live
   installation was changed.
+
+## Part (d): Settings and model-picker marks
+
+Round 1's consequences preview and chat-only marks are implemented. The
+remaining [browser and agent work](../chat-only-browser-marks/result.md) is
+still open: Taskfleet 0.27.0 retains a refusal code and a sentence, not the
+structured refused choice needed for the Viestissä line and its replies.
