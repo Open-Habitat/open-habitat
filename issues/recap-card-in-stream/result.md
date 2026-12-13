@@ -4,9 +4,9 @@ The recap is a single row in the message stream after the latest message it desc
 
 ## Verification
 
-- `./scripts/test-focused.sh --area web` passed: 299 files, 2,598 tests, plus static checks. The production-component Storybook build passed.
+- `./scripts/test-focused.sh --area web` passed: 300 files, 2,602 tests, plus static checks, on the chat-only model UI base. The production-component Storybook build passed.
 - The view test places a recap after a grouped reply with trailing tool output, before a later non-message row. It checks that reading anchors ignore the recap and that dismissal survives reopening but does not suppress a newer recap.
-- The selected Playwright runs passed with two workers and 0–60 ms reply jitter: 78 ordinary and 15 lab results over three repeats. They covered recap settings and failure/restart paths, conversation return, since-away, phone keyboard layout and the tall-reply regression.
+- The selected Playwright runs passed with two workers and 0–60 ms reply jitter: 78 ordinary and 15 lab results over three repeats. They covered recap settings and failure/restart paths, conversation return, since-away, phone keyboard layout and the tall-reply regression. Five selected recap and scroll checks passed again after rebasing onto the workspace snapshot fix.
 - The browser scroll case delivers the same late recap to two views of a long conversation: one window keeps the same visible message and offset; the other follows the growing tail. The keyboard cases keep a long recap in the stream above the focused composer without taking space from the composer itself. The lab case checks desktop and phone, light and dark, plus the read-only conversation. Inspected all four synthetic captures of a reopened conversation at 1440 and 390 CSS pixels in `/var/tmp/agent-keep/recap-card-in-stream/`.
 - Focused self-review and a targeted independent review (Claude Fable 5.2) traced the resize observers, native message anchors, and since-away boundaries. Two reachable gaps were fixed: a request/status card now follows the live turn instead of slipping between a prompt and its streaming reply, and a late recap above the saved row of a read-only history reapplies that anchor. No authority, session or daemon behavior changed.
 
