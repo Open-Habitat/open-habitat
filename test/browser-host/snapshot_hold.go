@@ -7,79 +7,110 @@ import (
 	"time"
 )
 
-// snapshotHold holds one page's snapshot read open in the middle of its
-// construction, after the read has begun observing and before it takes its
-// journal cursor, so a browser case can land a write inside that window as
-// a slow host does by itself. It lets go on release, or after a bound kept
-// under the daemon's five-second response deadline so a forgotten hold
-// cannot wedge the case.
+// snapshotHold pauses one read after it has begun observing and before it
+// takes its journal cursor. Release proves the read was still held when the
+// test finished its writes; expiry only prevents an abandoned test wedging it.
 type snapshotHold struct {
-	mu      sync.Mutex
-	armed   bool
-	held    bool
-	release chan struct{}
+	mu       sync.Mutex
+	state    string
+	limit    time.Duration
+	deadline time.Time
+	done     chan struct{}
 }
 
-const snapshotHoldLimit = 4 * time.Second
+const (
+	snapshotHoldLimit = 4 * time.Second
+	// The multi-write case owns the release, rather than racing the normal
+	// five-second synthetic daemon deadline. Keep its watchdog below the
+	// browser's read deadline and extend only the armed fixture read.
+	snapshotMultiWriteHoldLimit = 12 * time.Second
+)
 
 // gate runs inside a snapshot read; only the first read after arm waits.
 func (h *snapshotHold) gate() {
 	h.mu.Lock()
-	if !h.armed {
+	if h.state != "armed" {
 		h.mu.Unlock()
 		return
 	}
-	h.armed, h.held = false, true
-	release := h.release
+	h.state = "held"
+	h.deadline = time.Now().Add(h.limit)
+	done := h.done
+	timer := time.NewTimer(time.Until(h.deadline))
 	h.mu.Unlock()
-	timer := time.NewTimer(snapshotHoldLimit)
 	defer timer.Stop()
 	select {
-	case <-release:
+	case <-done:
 	case <-timer.C:
+		h.mu.Lock()
+		if h.done == done {
+			h.expire()
+		}
+		h.mu.Unlock()
 	}
+}
+
+// expire also runs at release, so a delayed timer cannot make a late release
+// look like a proof that the writes took place in the intended read window.
+func (h *snapshotHold) expire() {
+	if h.state == "held" && !time.Now().Before(h.deadline) {
+		h.state = "expired"
+		close(h.done)
+	}
+}
+
+func (h *snapshotHold) extendWriteDeadline(w http.ResponseWriter) {
 	h.mu.Lock()
-	h.held = false
+	long := h.state == "armed" && h.limit == snapshotMultiWriteHoldLimit
 	h.mu.Unlock()
-}
-
-func (h *snapshotHold) arm() {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.armed = true
-	h.release = make(chan struct{})
-}
-
-func (h *snapshotHold) let() {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.armed = false
-	if h.release != nil {
-		close(h.release)
-		h.release = nil
+	if long {
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(snapshotMultiWriteHoldLimit + 5*time.Second))
 	}
 }
 
-// serve answers /fixture/snapshot-hold: ?action=arm holds the next snapshot
-// read and asks every page to read one (notice), ?action=release lets it
-// finish, and without an action it says whether a read is being held.
+// serve answers /fixture/snapshot-hold: arm holds the next snapshot and asks
+// the page to read one, release lets it finish, and GET reports its state.
 func (h *snapshotHold) serve(w http.ResponseWriter, r *http.Request, install func(func()), notice func()) {
 	switch r.URL.Query().Get("action") {
 	case "arm":
-		h.arm()
+		limit := snapshotHoldLimit
+		if r.URL.Query().Get("mode") == "multi-write" {
+			limit = snapshotMultiWriteHoldLimit
+		}
+		h.mu.Lock()
+		h.expire()
+		if h.state == "held" || h.state == "armed" {
+			h.mu.Unlock()
+			http.Error(w, "snapshot hold already active", http.StatusConflict)
+			return
+		}
+		h.state, h.limit, h.done = "armed", limit, make(chan struct{})
+		h.mu.Unlock()
 		install(h.gate)
 		notice()
-		w.WriteHeader(204)
+		w.WriteHeader(http.StatusNoContent)
 	case "release":
-		h.let()
-		w.WriteHeader(204)
+		h.mu.Lock()
+		h.expire()
+		state := h.state
+		if state == "held" {
+			h.state = "released"
+			close(h.done)
+		}
+		h.mu.Unlock()
+		if state != "held" {
+			http.Error(w, "cannot release snapshot hold: "+state, http.StatusConflict)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	case "":
 		h.mu.Lock()
-		held := h.held
+		h.expire()
+		state := h.state
 		h.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]bool{"held": held})
+		_ = json.NewEncoder(w).Encode(map[string]any{"held": state == "held", "state": state})
 	default:
-		http.Error(w, "invalid fixture", 400)
+		http.Error(w, "invalid fixture", http.StatusBadRequest)
 	}
 }

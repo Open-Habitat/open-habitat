@@ -767,6 +767,7 @@ esac
 			mux.Handle(path, integrationRoutes)
 		}
 		mux.Handle(daemon.SnapshotPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			snapshotHeld.extendWriteDeadline(w)
 			switch scenario.Load().(string) {
 			case "malformed":
 				w.Header().Set("Content-Type", "application/json")

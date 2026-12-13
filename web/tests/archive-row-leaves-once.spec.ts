@@ -1,4 +1,4 @@
-import type { Page, Response } from "@playwright/test";
+import type { Page, Request, Response } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { expectHeaderRow, pressHeaderRow } from "./conversation-view";
@@ -24,18 +24,68 @@ const isArchive = (response: Response) => {
   );
 };
 
-// Holds the page's next snapshot read open in the middle of its
-// construction, where a slow host spends seconds, and waits until it is held.
-async function holdSnapshot(page: Page) {
-  expect(
-    (await page.request.get("/fixture/snapshot-hold?action=arm")).status(),
-  ).toBe(204);
-  await expect
-    .poll(async () => {
-      const reply = await page.request.get("/fixture/snapshot-hold");
-      return (await reply.json()).held;
-    })
-    .toBe(true);
+async function trackSnapshotReads(page: Page) {
+  const fixture = "/fixture/snapshot-hold";
+  const inFlight = new Set<Request>();
+  let hold: { armed: Promise<void>; read?: Request } | undefined;
+  const finished = (request: Request) => inFlight.delete(request);
+  page.on("requestfinished", finished);
+  page.on("requestfailed", finished);
+  await page.route("**/api/v1/snapshot", async (route) => {
+    const request = route.request();
+    if (hold) {
+      // Only this request can enter the host's read gate. Other reads
+      // cannot take its place or satisfy the assertions on its response.
+      hold.read ??= request;
+      const selected = hold.read;
+      await hold.armed;
+      if (request !== selected) await selected.response();
+    }
+    inFlight.add(request);
+    await route.fallback();
+  });
+
+  return async () => {
+    const current: NonNullable<typeof hold> = {
+      armed: (async () => {
+        await expect.poll(() => inFlight.size).toBe(0);
+        const reply = await page.request.get(
+          `${fixture}?action=arm&mode=multi-write`,
+        );
+        expect(reply.status()).toBe(204);
+      })(),
+    };
+    hold = current;
+    await current.armed;
+    await expect
+      .poll(async () => {
+        const reply = await page.request.get(fixture);
+        return (await reply.json()).state;
+      })
+      .toBe("held");
+    const read = current.read;
+    if (!read) throw new Error("Snapshot hold did not capture a page request");
+
+    return async (archived: string[]) => {
+      const release = await page.request.get(`${fixture}?action=release`);
+      expect(release.status(), await release.text()).toBe(204);
+      hold = undefined;
+      const response = await read.response();
+      if (!response) throw new Error("Held snapshot request failed");
+      expect(response.status(), "held snapshot response").toBe(200);
+      const body = (await response.json()) as {
+        agents: { agent_id: string; archive: string }[];
+      };
+      const states = new Map(body.agents.map((a) => [a.agent_id, a.archive]));
+      for (const id of archived) {
+        expect(states.get(id), `archive state in held snapshot for ${id}`).toBe(
+          "archived",
+        );
+      }
+      // Let the page render the response it received before driving it again.
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    };
+  };
 }
 
 // A conversation archived while a snapshot read was under way leaves the
@@ -59,6 +109,7 @@ test("@archive an archived conversation leaves the rail once while a snapshot re
       // An opaque origin (about:blank) has no storage and no rail.
     }
   });
+  const holdSnapshot = await trackSnapshotReads(page);
   await page.goto("/");
   await page.getByTestId("github-sign-in").click();
   await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
@@ -96,49 +147,8 @@ test("@archive an archived conversation leaves the rail once while a snapshot re
     (window as unknown as { railLog: typeof log }).railLog = log;
   }, ids);
 
-  // The archive reaches the host a moment late, as over a slow route, so it
-  // lands after the held read has begun observing.
-  await page.route("**/api/v1/workspaces", async (route) => {
-    if (route.request().postDataJSON()?.action === "conversation_archive")
-      await new Promise((resolve) => setTimeout(resolve, 150));
-    await route.fallback();
-  });
-  const snapshots: { at: number; archive: Record<string, string> }[] = [];
-  page.on("response", async (response) => {
-    if (new URL(response.url()).pathname !== "/api/v1/snapshot") return;
-    try {
-      const body = await response.json();
-      snapshots.push({
-        at: Date.now(),
-        archive: Object.fromEntries(
-          (body.agents as { agent_id: string; archive: string }[])
-            .filter((a) => ids.includes(a.agent_id))
-            .map((a) => [a.agent_id, a.archive]),
-        ),
-      });
-    } catch {
-      // A read the closing page abandoned has no body.
-    }
-  });
-  // Waits until a read that finished after the release shows them archived.
-  const settled = async (archived: string[], since: number) => {
-    await expect
-      .poll(() =>
-        snapshots.some(
-          (s) =>
-            s.at >= since &&
-            archived.every((id) => s.archive[id] === "archived"),
-        ),
-      )
-      .toBe(true);
-    // One more frame lets the page render the read it received.
-    await page.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(resolve)),
-    );
-  };
-
   // Two archived from their rows, one after the other, inside one read.
-  await holdSnapshot(page);
+  const releaseRailRead = await holdSnapshot();
   for (const row of rows.slice(0, 2)) {
     await row.hover();
     const archive = row
@@ -149,19 +159,15 @@ test("@archive an archived conversation leaves the rail once while a snapshot re
     await archive.click();
     expect((await reply).status()).toBe(200);
   }
-  let since = Date.now();
-  await page.request.get("/fixture/snapshot-hold?action=release");
-  await settled(ids.slice(0, 2), since);
+  await releaseRailRead(ids.slice(0, 2));
 
   // The open conversation from its own archive action, inside another read.
-  await holdSnapshot(page);
+  const releaseHeaderRead = await holdSnapshot();
   const reply = page.waitForResponse(isArchive);
   await pressHeaderRow(page, "archive");
   expect((await reply).status()).toBe(200);
+  await releaseHeaderRead(ids);
   await expect(page).toHaveURL(/\/workspaces\/[^/?]+$/);
-  since = Date.now();
-  await page.request.get("/fixture/snapshot-hold?action=release");
-  await settled(ids, since);
 
   for (const row of rows) await expect(row).toBeHidden();
   await expect(page.getByTestId("archive-error")).toHaveCount(0);
