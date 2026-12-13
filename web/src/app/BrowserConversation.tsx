@@ -3608,7 +3608,7 @@ function BrowserConversationContent({
                   label={txt.loadOlder}
                   onPress={() => {
                     captureAnchor();
-                    if (id) void store.older(id);
+                    if (id) void store.readOlder(id);
                   }}
                 />
               </div>

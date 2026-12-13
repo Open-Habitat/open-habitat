@@ -1,3 +1,5 @@
+import type { Response } from "@playwright/test";
+import type { HistoryPage } from "../src/app/history";
 import { labOrigin } from "../test-ports.mjs";
 import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
@@ -1139,12 +1141,56 @@ test("@lab fresh replies and exhausted older history survive paging and recovery
       timeout: 30000,
     });
   };
+  const isWindowRead = (response: Response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname.endsWith("/history") && url.searchParams.has("messages")
+    );
+  };
+  const isTail = (response: Response) =>
+    isWindowRead(response) &&
+    !new URL(response.url()).searchParams.has("before");
+  const isUnconditionalTail = (response: Response) =>
+    isTail(response) &&
+    !new URL(response.url()).searchParams.has("if_revision");
+  const pages = new Map<string | null, HistoryPage>();
+  const readPage = (response: Response): HistoryPage => {
+    expect(response.status()).toBe(200);
+    const before = new URL(response.url()).searchParams.get("before");
+    const body = pages.get(before);
+    pages.delete(before);
+    if (!body) throw new Error("Missing observed history page");
+    expect(body.boundary_found).toBe(true);
+    expect(body.entries.length).toBeGreaterThan(0);
+    return body;
+  };
   // Eight rounds fit one 100-message page; ask the real daemon for small pages
   // so the older-history boundary is still crossed several times.
-  await page.route("**/api/v1/agents/*/history?*", (route) => {
+  let observePages = false;
+  let holdTail: (() => Promise<void>) | undefined;
+  await page.route("**/api/v1/agents/*/history?*", async (route) => {
     const url = new URL(route.request().url());
-    if (url.searchParams.has("messages")) url.searchParams.set("messages", "4");
-    return route.continue({ url: url.toString() });
+    if (url.searchParams.has("messages")) {
+      url.searchParams.set("messages", "4");
+      if (!url.searchParams.has("before") && holdTail) {
+        const hold = holdTail;
+        holdTail = undefined;
+        await hold();
+      }
+      if (observePages && !url.searchParams.has("if_revision")) {
+        // Forward the real response unchanged. Record its body before
+        // delivery instead of asking Chromium to retain a rewritten request.
+        const upstream = await route.fetch({
+          url: url.toString(),
+          maxRedirects: 0,
+        });
+        if (upstream.ok())
+          pages.set(url.searchParams.get("before"), await upstream.json());
+        await route.fulfill({ response: upstream });
+        return;
+      }
+    }
+    await route.continue({ url: url.toString() });
   });
   await page.goto("/workspaces");
   await page.getByTestId("github-sign-in").click();
@@ -1186,41 +1232,81 @@ test("@lab fresh replies and exhausted older history survive paging and recovery
     { exact: true },
   );
   // A cold reload reads only the tail: older native entries genuinely exist.
-  await page.reload();
+  observePages = true;
+  const [tail] = await Promise.all([
+    page.waitForResponse(isUnconditionalTail).then(readPage),
+    page.reload(),
+  ]);
+  let current = tail;
+  expect(current.older_complete).toBe(false);
+  const timeline = page.getByTestId("conversation-timeline");
+  const prompts = timeline.getByText(/^Kierros \d+$/);
+  let loadedPrompts: string[] = [];
+  const expectPageRendered = async (entries: HistoryPage["entries"]) => {
+    const newPrompts = entries
+      .filter((e) => e.kind === "user")
+      .map((e) => e.content.text);
+    expect(newPrompts.length).toBeGreaterThan(0);
+    loadedPrompts = [...newPrompts, ...loadedPrompts];
+    await expect(prompts).toHaveText(loadedPrompts);
+  };
+  await expectPageRendered(current.entries);
   await expect(older).toBeVisible();
-  for (let i = 0; i < 8 && (await older.count()); i++) {
-    // Four native entries make a turn in this fixture. Wait for the rendered
-    // page, not a reply which recovery may cancel or supersede. Otherwise the
-    // next click can hit the previous page's still-enabled button.
-    const turns = page.getByTestId("agent-turn");
-    const before = await turns.count();
-    await older.click();
-    await expect
-      .poll(
-        async () =>
-          (await older.count()) === 0 || (await turns.count()) > before,
-      )
-      .toBe(true);
-    if (await older.count()) await expect(older).toBeEnabled();
+
+  // An older-page press must not get lost behind a concurrent tail refresh.
+  // Hold a real recheck in flight across the first press, then release it.
+  await pressHeaderRow(page, "details");
+  let releaseTail!: () => void;
+  const tailHeld = new Promise<void>((resolve) => {
+    releaseTail = resolve;
+  });
+  const tailStarted = new Promise<void>((resolve) => {
+    holdTail = () => {
+      resolve();
+      return tailHeld;
+    };
+  });
+  await page.getByTestId("conversation-recheck").click();
+  await tailStarted;
+  await pressHeaderRow(page, "details");
+
+  for (let i = 0; i < 8 && !current.older_complete; i++) {
+    const cursor = current.next_before;
+    expect(cursor).toBe(current.entries[0].entry_key);
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          isWindowRead(res) && new URL(res.url()).searchParams.has("before"),
+        { timeout: 5000 },
+      ),
+      older.click().finally(releaseTail),
+    ]);
+    expect(new URL(response.url()).searchParams.get("before")).toBe(cursor);
+    current = readPage(response);
+    expect(current.entries.at(-1)?.entry_key).toBe(cursor);
+    expect(current.next_before).not.toBe(cursor);
+    // Native page boundaries can split a turn. Require the actual prompts in
+    // order, not growth in the count of projected assistant turn containers.
+    await expectPageRendered(current.entries.slice(0, -1));
   }
+  expect(current.older_complete).toBe(true);
+  expect(current.next_before).toBeUndefined();
   await expect(older).toHaveCount(0);
+  await expect(prompts).toHaveText(
+    Array.from({ length: 8 }, (_, i) => `Kierros ${i + 1}`),
+  );
   for (let i = 1; i <= 8; i++) {
-    await expectNativeContent(
-      page.getByTestId("conversation-timeline"),
-      `Kierros ${i}`,
-      {
-        exact: true,
-        count: 1,
-        visible: false,
-      },
-    );
+    await expectNativeContent(timeline, `Selvä. Kysyit: "Kierros ${i}".`, {
+      count: 1,
+      visible: false,
+    });
   }
   await pressHeaderRow(page, "details");
-  const refreshed = page.waitForResponse((response) =>
-    response.url().includes("/history?"),
-  );
-  await page.getByTestId("conversation-recheck").click();
-  await refreshed;
+  const refreshed = page.waitForResponse(isTail);
+  const recheck = page.getByTestId("conversation-recheck");
+  await recheck.click();
+  expect([200, 304]).toContain((await refreshed).status());
+  await expect(recheck).not.toHaveAttribute("data-pending");
   await expect(older).toHaveCount(0);
   await expectIdleComposer();
   await editor.fill("Kierros 9");
@@ -1232,9 +1318,7 @@ test("@lab fresh replies and exhausted older history survive paging and recovery
   await expectIdleComposer();
   await expect(older).toHaveCount(0);
   // A new daemon incarnation forces snapshot reseeding and history reconnect.
-  const reconnected = page.waitForResponse((response) =>
-    response.url().includes("/history?"),
-  );
+  const reconnected = page.waitForResponse(isUnconditionalTail).then(readPage);
   expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
     204,
   );

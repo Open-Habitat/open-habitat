@@ -524,6 +524,31 @@ describe("recent conversation windows", () => {
     store.applyPage(id(1), page(id(1), ["z"], "z"), "older");
     expect(store.read(id(1))?.state).toBe("stale");
   });
+  it.each([false, true])(
+    "waits for a tail refresh before handling an older-page press (left edge changed: %s)",
+    async (changed) => {
+      const agent = id(1);
+      const { store, pager, finish } = setup();
+      store.view(agent);
+      finish(page(agent, ["b", "c"], "b"));
+      await flush();
+      vi.mocked(pager.older).mockResolvedValue(page(agent, ["a", "b"]));
+
+      const refresh = store.loadTail(agent);
+      const press = store.readOlder(agent);
+      expect(pager.older).not.toHaveBeenCalled();
+      finish(
+        changed ? page(agent, ["a", "b", "c"], "a") : page(agent, ["c"], "c"),
+      );
+      await Promise.all([refresh, press]);
+
+      if (changed) expect(pager.older).not.toHaveBeenCalled();
+      else expect(pager.older).toHaveBeenCalledExactlyOnceWith(agent, "b");
+      expect(
+        store.read(agent)?.entries.map((entry) => entry.entry_key),
+      ).toEqual(["a", "b", "c"]);
+    },
+  );
   it.each(["tail", "reconnect"] as const)(
     "keeps exhaustion at the retained oldest entry during %s refresh",
     async (mode) => {

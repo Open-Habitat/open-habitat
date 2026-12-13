@@ -949,6 +949,21 @@ export class ConversationStore {
       });
     }
   }
+  /** A reader's press survives a concurrent history read. If that read
+   * already changed the left edge, don't load another page in its place. */
+  async readOlder(id: string): Promise<void> {
+    const record = this.windows.get(id);
+    const cursor = record?.value.next;
+    if (!record || !cursor) return;
+    while (
+      !this.disposed &&
+      this.windows.get(id) === record &&
+      record.value.next === cursor
+    ) {
+      if (!record.loading) return this.older(id);
+      await record.reading;
+    }
+  }
   async older(id: string): Promise<void> {
     const record = this.windows.get(id);
     const cursor = record?.value.next;

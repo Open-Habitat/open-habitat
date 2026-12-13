@@ -2302,7 +2302,7 @@ function HistoryViewContent({
     capture(true);
     setBusy(true);
     try {
-      await store.older(agent.agent_id);
+      await store.readOlder(agent.agent_id);
     } catch (error) {
       if ((error as Error).message === "identity_lost") onLogin();
       else store.markStale(agent.agent_id);
