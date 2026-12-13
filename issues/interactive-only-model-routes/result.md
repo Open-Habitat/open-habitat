@@ -130,3 +130,113 @@ Tarkistus: `check-round.mjs` 164 kaappausta (kolme suuntaa, 1440 ja 390,
 vaalea ja tumma, kunkin suunnan vuorovaikutukset), ei konsolivirheitä eikä
 vaakavieritystä. Kuvat: `/var/tmp/agent-keep/interactive-only-model-routes/round-1/`
 (ei repossa).
+
+## Part 3, kierros 2 (13.12.2026): ajastus ja sen malli
+
+Prototyyppi: `design-system/prototypes/rounds/2026-12-13-vain-keskusteluun-2/`
+(rakennus ja tarkistus kierroksen `NOTES.md`:ssä). Vastaa ADR 0046:n
+kolmanteen kysymykseen: huomaako henkilö perityn, vain keskusteluihin käyvän
+mallin, korjaako hän keskeytyneen ajastuksen omalla mallilla ja jatkaako hän
+sitä vaihtamatta keskustelun mallia. Pohjana kierroksen 1 Seuraukset ja
+tuotannon Ajastukset-sivu (lista, ajastuksen näkymä, Ajot ja Asetukset ja
+rajat).
+
+Tuotannossa ei ole ajastusikkunaa, jota ADR olettaa: agentti luo ja muuttaa
+ajastukset keskustelussa, ja sivulla voi vain ajaa, keskeyttää, jatkaa ja
+poistaa. Siksi kierroksessa on kaksi aitoa suuntaa.
+
+**Tilanteet molemmissa:** uusi ajastus, kun oletus on vain keskusteluihin
+(Oletus näyttää osuman *nyt Kimi K3.1 Code · Kimi Code* ja lähteen
+*Asetukset › Tekoäly › Oletusmalli; työtila kotisivu perii sen*; tallennus
+estetty syyn kanssa ja tarjolla pikapainikkeet GPT-6.1 Sol ja DeepSeek V4
+Pro vain tälle ajastukselle); sama ilman sopivaa mallia (linkki
+Asetukset › Tekoäly); Päiväraportti keskeytetty, koska sen perimä oletus
+muuttui (rivillä *Odottaa mallia* ja *Ei ajoja: perii oletusmallin Kimi K3.1
+Code, joka käy vain keskusteluihin*; ohje ja aika ennallaan; Ajoissa ke 9.12.
+*Ei aloitettu* ja malli); korjaus omalla mallilla, jonka jälkeen ajastus on
+yhä keskeytetty ja huomautus tarjoaa *Jatka · seuraava ma 14.12. klo 16.00*,
+väliin jääneitä ajoja ei tehdä; Aja nyt keskeytetylle (ennen korjausta
+kieltäytyy ja kirjautuu Ajoihin, jälkeen ajaa kerran jatkamatta ajastusta).
+Jatka ennen korjausta ei jatka vaan vie mallin valintaan. Aamukatsaus jatkaa
+omalla mallillaan koko ajan. Puhelin ja työpöytä, vaalea ja tumma.
+
+**Akseli: kuinka paljon ajastuksesta henkilö muokkaa suoraan.**
+
+1. **Ikkuna.** Ajastukset-sivulle tulee Uusi ajastus ja Muokkaa: lomake,
+   jossa nimi, ohje, aika, työtila, malli ja ilmoitus. Esto on mallikentän
+   alussa pikapainikkeineen. Keskeytynyt ajastus korjataan samassa
+   ikkunassa (huomautuksen *Valitse ajastukselle malli* ja Jatka avaavat sen
+   mallin kohdalta), ja ikkunassa on Tallenna ja Tallenna ja jatka.
+   *Olettaa hostilta:* selaimelle ajastuksen luonnin ja muutoksen
+   (kaikki kentät) daemonin API:in; tänään vain agentin CLI luo ja muuttaa.
+   Lisäksi samat kuin alla.
+2. **Keskustelussa.** Ajastus syntyy edelleen keskustelussa. Kun
+   `schedule create` kieltäytyy, Habitatin rivi agentin vastauksen alla
+   kertoo, minkä oletuksen ajastus perisi ja mistä, ja tarjoaa sopivat
+   mallit vastauksina (*Käytä mallia DeepSeek V4 Pro* lähettää viestin
+   agentille, joka luo ajastuksen sillä mallilla; uusi rivi kertoo mallin
+   olevan vain tälle ajastukselle). Ajastuksen sivulla suoraan muuttuu vain
+   malli: huomautuksen pikapainikkeet tai *Valitse ajastukselle malli*
+   (mallilista paikallaan). Ohje ja aika muutetaan keskustelussa kuten
+   nyt.
+   *Olettaa hostilta:* selaimen ajastustoiminnoksi mallin asettamisen
+   (oma malli tai Oletus) ja kieltäytymisen tulosteeseen rakenteisen koodin
+   `model_interactive_only` sekä ratkaistun parin ja sen lähteen, jotta
+   Habitat voi piirtää rivin kuten nykyisen muutosrivin.
+
+**Molemmat olettavat hostilta:** ajastuslistaan ratkaistun oletuksen
+(malli, reitti, lähde: työtilan oma valinta, Asetusten oletus tai Pi:n oma
+valinta) kun `model` puuttuu; uuden keskeytyssyyn `paused_by: "model"`; ajon
+syyn `model_interactive_only` ja yrityksen mallin Ajoissa; kieltäytyvän
+Jatka-toiminnon, joka ei jatka ennen kuin malli käy; reitin
+`interactive_only` (on jo mallivastauksessa).
+
+**Suositus: Keskustelussa.** Se ratkaisee kysymyksen pienimmällä uudella
+pinnalla: selain saa yhden uuden toiminnon (mallin asetus), ja se on juuri
+se valinta, joka koskee maksamista ja vaatii henkilön suostumuksen. Muu
+säilyy tuotteen nykyisessä säännössä, että ajastukset tehdään pyytämällä
+agenttia; luonnissa henkilön suostumus näkyy hänen omana viestinään
+historiassa. Korjaus on yhden painalluksen päässä huomautuksessa, ja
+Jatka-painike kertoo seuraavan ajon. Ikkuna on suorempi ja tuttu
+lomakkeena, mutta se tekee Ajastukset-sivusta toisen paikan muokata ohjetta
+ja aikaa ja vaatii luonti- ja muutos-API:n; se kannattaa vain, jos
+ajastusten tekeminen ilman agenttia halutaan muutenkin.
+
+**Kysymys Jarille:** Valitaanko Keskustelussa? Jos valitaan, ehdotan
+kierrokseksi 3 workerin merkin ja agentin viestin (ADR:n neljäs ja viides
+kysymys): missä kieltäytyminen näkyy, kun yksikään worker ei käynnistynyt,
+erottuuko estetty seuraava kierros kadonneesta residentistä, ja miten agentti
+sanoo, mikä malli esti minkä, mikä jatkaa ja mihin se tarvitsee luvan.
+Tämän kierroksen agentin viesti on vain paikanpitäjä.
+
+**Päätökset myöhempää tarkistusta varten:**
+
+- *Oletus on valittavissa, vaikka se osuu nyt vain keskusteluihin
+  käyvään malliin*, mutta tallennus estyy. Vaihtoehto oli poistaa Oletus
+  käytöstä kuten Kimin mallit. Oletus on dynaaminen (ADR), ja henkilön
+  pitää nähdä, mihin se osuu ja mistä se tulee.
+- *Pikapainikkeet tarjoavat kunkin sopivan reitin ensimmäisen mallin*
+  (GPT-6.1 Sol, DeepSeek V4 Pro); koko lista on Valitse ajastukselle malli
+  -kohdassa. Vaihtoehto oli yksi suositeltu malli, mutta Habitat ei tiedä
+  hintoja eikä siksi voi suositella.
+- *Jatka ennen korjausta vie mallin valintaan* sen sijaan, että painike
+  olisi pois käytöstä. Pois käytöstä oleva painike ei kerro syytä
+  puhelimella.
+- *Aja nyt korjauksen jälkeen ei jatka ajastusta*; Jatka on erillinen ja
+  näyttää seuraavan tavallisen ajon. ADR vaatii nimenomaisen jatkamisen.
+- *Aja nyt ennen korjausta kirjautuu Ajoihin* "Ei aloitettu · Aja nyt",
+  kuten ADR vaatii myös käsin käynnistetyltä ajolta.
+- *Keskeytyssyy näkyy omana merkkinään* "Odottaa mallia" (varoitussävy) ja
+  lasketaan "vaatii huomiota" -lukuun, ei yleisenä Keskeytetty-merkkinä,
+  jotta lista kertoo syyn ilman avaamista.
+- *Habitatin rivin pikapainike lähettää viestin agentille heti*, ei vain
+  täytä kenttää. Painallus on suostumus, ja viesti jää historiaan. Selain
+  ei luo ajastusta itse agentin tulosteen perusteella, joten agentin
+  tulosteen luotettavuus ei ole turvaraja.
+- *Mallin vaihto ei koske keskustelua*: kentän pilleri pysyy Kimi K3.1
+  Codessa koko luonnin ajan, ja mallilistan alla sanotaan, että valinta
+  koskee vain tätä ajastusta.
+
+Tarkistus: `check-round.mjs` 116 kaappausta (kaksi suuntaa, 1440 ja 390,
+vaalea ja tumma, kunkin suunnan vuorovaikutukset), ei konsolivirheitä. Kuvat:
+`/var/tmp/agent-keep/interactive-only-model-routes/round-2/` (ei repossa).

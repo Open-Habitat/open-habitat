@@ -1,0 +1,113 @@
+/* Review chrome above the page, clear of the floating picker. Both roots
+   scroll normally, also while the react-aria dialog is open. */
+html, body { margin: 0; background: var(--ah-bg); height: auto; overflow: visible; }
+.kk-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+  padding: 8px 16px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.4 var(--ah-font, system-ui);
+}
+.kk-title { font-weight: 600; }
+.kk-bar select, .kk-bar > button { font: inherit; max-width: 100%; }
+.kk-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.kk-switch > span { color: var(--ah-ink-2); margin-right: 2px; }
+.kk-switch button {
+  font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-pill);
+  background: var(--ah-bg); color: var(--ah-ink); cursor: pointer;
+}
+.kk-switch button[aria-pressed="true"] { background: var(--ah-ink); color: var(--ah-bg); border-color: var(--ah-ink); }
+.kk-switch button:focus-visible, .kk-reset:focus-visible { outline: 2px solid var(--ah-focus, var(--ah-accent)); outline-offset: 2px; }
+.kk-lines { flex-basis: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-ink-2); font-size: 12px; }
+.kk-lines li[data-current] { color: var(--ah-ink); }
+.kk-lines li[data-current] strong { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 600px) {
+  .kk-bar { padding: 6px 10px; gap: 4px 10px; }
+  .kk-title { display: none; }
+  .kk-bar label, .kk-switch > span { font-size: 11px; }
+  .kk-switch button { font-size: 11px; padding: 1px 6px; }
+  .kk-lines { font-size: 11px; line-height: 1.3; }
+  .kk-lines li:not([data-current]) { display: none; }
+}
+.kk-stage { padding-top: var(--review-h, 0px); padding-bottom: 96px; color: var(--ah-ink); }
+.kk-toast {
+  position: fixed; z-index: 200; left: 50%; top: calc(var(--review-h, 0px) + 8px); transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui); overflow-wrap: anywhere;
+}
+.kk-linkish {
+  all: unset; cursor: pointer; color: var(--ah-accent-ink, var(--ah-accent)); text-decoration: underline; text-underline-offset: 2px;
+  font-size: var(--ah-size-meta, 12px);
+}
+.kk-linkish:focus-visible { outline: 2px solid var(--ah-focus, var(--ah-accent)); outline-offset: 2px; border-radius: var(--ah-r-sm); }
+
+/* The place */
+.kk-page { max-width: 1200px; margin: 0 auto; }
+.kk-place-h { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--ah-s3); }
+.kk-place-h h1 { margin: 0 0 4px; font-size: var(--ah-size-h1, 22px); }
+.kk-place-h p { margin: 0; max-width: 60ch; }
+.sc-said { color: var(--ah-ink); }
+.kk-model-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.kk-badge { display: inline-flex; vertical-align: middle; }
+.kk-model-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--ah-s2); font-size: var(--ah-size-ui); }
+.kk-model-line .sc-label { margin-right: 4px; }
+.kk-model-panel {
+  display: grid; gap: var(--ah-s2); padding: var(--ah-s3); border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md); background: var(--ah-surface);
+}
+.kk-actions-end { display: flex; justify-content: flex-end; gap: var(--ah-control-gap, 8px); }
+.ah-callout p { margin: 0 0 6px; }
+.kk-offer-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--ah-s3); }
+.kk-offer { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; }
+.kk-quick {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; min-height: 28px;
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-pill); background: var(--ah-surface);
+  color: var(--ah-ink); font: inherit; font-size: 13px; cursor: pointer;
+}
+.kk-quick:hover { border-color: var(--ah-ink-2); }
+.kk-quick:focus-visible { outline: 2px solid var(--ah-focus, var(--ah-accent)); outline-offset: 2px; }
+
+/* The model choice */
+.kk-choice { display: grid; gap: var(--ah-s2); max-height: none; }
+.kk-def-row .md-t { display: grid; gap: 2px; }
+.kk-from { display: block; }
+.kk-off { display: flex; align-items: flex-start; gap: 6px; margin: 2px 0 0; font-size: var(--ah-size-meta, 12px); color: var(--ah-ink); }
+.kk-off svg { flex: none; width: 14px; height: 14px; margin-top: 1px; color: var(--ah-warn, var(--ah-ink-2)); }
+.kk-route { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; font-size: var(--ah-size-ui); }
+.ml-sec[data-off] .md-rows { opacity: 0.6; }
+.kk-off-note { margin: 2px 0 4px; }
+.kk-own-note { margin: 0; }
+
+/* Ikkuna: the schedule dialog */
+.kk-dialog { width: min(640px, calc(100vw - 24px)); }
+.kk-dialog .ah-dialog { max-height: calc(100dvh - 48px); overflow: auto; }
+.kk-form { display: grid; gap: var(--ah-s3); }
+.kk-dialog-h { margin: 0; font-size: 17px; }
+.kk-field { display: grid; gap: 4px; justify-items: stretch; min-width: 0; font-size: var(--ah-size-meta, 12px); font-weight: 600; border: 0; margin: 0; padding: 0; }
+.kk-field > span:first-child, .kk-field legend { font-weight: 600; padding: 0; }
+.kk-field > .md-note { font-weight: 400; }
+.kk-field input, .kk-field textarea, .kk-field select {
+  font: inherit; font-weight: 400; font-size: var(--ah-size-ui); padding: 6px 8px; border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md); background: var(--ah-bg); color: var(--ah-ink); min-width: 0;
+}
+.kk-field textarea { resize: vertical; }
+.kk-row2 { display: flex; flex-wrap: wrap; gap: var(--ah-s3); align-items: end; }
+.kk-row2 > .kk-field { justify-items: start; }
+.kk-time input { width: 6em; }
+.kk-model-field .kk-choice { font-weight: 400; }
+
+/* Keskustelussa: the conversation */
+.kk-convo { max-width: 760px; margin: 0 auto; padding: var(--ah-s4); display: grid; gap: var(--ah-s3); }
+.kk-convo-h { display: flex; align-items: baseline; gap: var(--ah-s2); }
+.kk-convo-h code { font-family: var(--ah-mono); color: var(--ah-ink-2); }
+.kk-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ah-s3); }
+.kk-feed > li[data-kind="user"] { justify-self: end; max-width: min(560px, 100%); }
+.kk-placeholder { margin-top: 6px; font-style: italic; }
+.kk-line .kk-offer { margin-top: 4px; }
+.kk-composer {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--ah-s2); flex-wrap: wrap;
+  padding: var(--ah-s3); border: 1px solid var(--ah-line); border-radius: var(--ah-r-lg); background: var(--ah-bg);
+}
+.kk-composer-in { color: var(--ah-muted, var(--ah-ink-2)); }
+.kk-chip { padding: 2px 10px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-pill); font-size: var(--ah-size-meta, 12px); }
+.kk-choice .ml-sec .md-row, .kk-choice .md-row { grid-template-columns: 18px minmax(0, 1fr); }
+.kk-model-field .ah-callout { font-weight: 400; }

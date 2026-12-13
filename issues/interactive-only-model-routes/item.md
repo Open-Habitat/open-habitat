@@ -36,4 +36,7 @@ Before showing either plan, enforce the restriction on both explicit and inherit
 Round 1 (Settings › Tekoäly and the model picker) is in
 `design-system/prototypes/rounds/2026-12-13-vain-keskusteluun-1/`; its
 directions, recommendation (Seuraukset) and the question for Jari are in
+[result.md](result.md). Round 2 (the schedule and its model) is in
+`design-system/prototypes/rounds/2026-12-13-vain-keskusteluun-2/`, with
+its two directions, recommendation (Keskustelussa) and question in
 [result.md](result.md). Preparation stays pending until Jari chooses.
