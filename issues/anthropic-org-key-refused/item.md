@@ -1,0 +1,19 @@
+---
+created: 2026-12-13
+updated: 2026-12-13
+type: bug
+reporter: conductor
+status: untriaged
+priority: normal
+provenance: other
+provenance_detail: lab check
+source_ref: taskfleet:01m9ptv7tj7kfb47wtaka8k1b1/lab:anthropic-org-key
+---
+
+# An organization-scoped Anthropic site key fails every turn with a generic error
+
+## Description
+
+Found in a lab check (13.12.2026): an organization-scoped Anthropic API key is accepted by site apply as the multiplayer key, and the owner can create a multiplayer conversation, but every model turn then fails because Anthropic requires an `anthropic-workspace-id` header for such keys and Habitat's multiplayer inference proxy sends none. The browser shows only a generic failure. The same applies wherever Habitat uses a site-held Anthropic key through its proxies (check the site AI key path through iron too).
+
+Expected: site apply (or the first use) recognises that the key needs a workspace and says so in plain words to the administrator, and the operations guide states that a workspace-scoped Anthropic key is required (or, if organization-scoped keys are to be supported, the workspace is an administrator setting in the site file, never participant input). A participant sees a clear "the server's model key was refused" message rather than a generic failure.
