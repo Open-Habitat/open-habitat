@@ -97,9 +97,10 @@ type scheduleRun struct {
 	State   string `json:"state"`
 	Reason  string `json:"reason,omitempty"`
 	AgentID string `json:"agent_id,omitempty"`
-	// Model snapshots the launch setting: empty means native default, nil
-	// means unrecorded (older or skipped runs).
-	Model *string `json:"model,omitempty"`
+	// Model snapshots the checked pair. Older runs can record the empty
+	// native default or omit the field entirely.
+	Model   *string               `json:"model,omitempty"`
+	Refusal *scheduleModelRefusal `json:"refusal,omitempty"`
 	// Trigger: schedule (its time came), person (Aja nyt) or agent.
 	Trigger string `json:"trigger,omitempty"`
 	// CatchUp names the late run that was made instead of a skipped one.
@@ -120,9 +121,10 @@ type schedule struct {
 	Notify      string   `json:"notify"`
 	// active, paused or paused_after_failures.
 	State string `json:"state"`
-	// PausedBy: person, agent, failures or workspace.
-	PausedBy string `json:"paused_by,omitempty"`
-	PausedAt string `json:"paused_at,omitempty"`
+	// PausedBy: person, agent, failures, workspace or model.
+	PausedBy     string                `json:"paused_by,omitempty"`
+	PausedAt     string                `json:"paused_at,omitempty"`
+	ModelRefusal *scheduleModelRefusal `json:"model_refusal,omitempty"`
 	// ResumedAt starts the count of failures in a row afresh.
 	ResumedAt string `json:"resumed_at,omitempty"`
 	// New until the person has opened the schedule.
@@ -291,6 +293,10 @@ func (r scheduleRun) valid() bool {
 	if r.Model != nil && (*r.Model != "" && !scheduleModel.MatchString(*r.Model) || r.State == "skipped") {
 		return false
 	}
+	if (r.Reason == ScheduleModelInteractiveOnly) != (r.Refusal != nil) || r.Refusal != nil &&
+		(!r.Refusal.valid() || r.State != "failed" || r.AgentID != "" || r.Model == nil || *r.Model != r.Refusal.Choice.pair()) {
+		return false
+	}
 	for _, s := range []string{r.StartedAt, r.EndedAt} {
 		if s != "" && !validStamp(s) {
 			return false
@@ -338,11 +344,14 @@ func (s schedule) valid() bool {
 		}
 	case "paused", "paused_after_failures":
 		switch s.PausedBy {
-		case "person", "agent", "failures", "workspace":
+		case "person", "agent", "failures", "workspace", "model":
 		default:
 			return false
 		}
 	default:
+		return false
+	}
+	if (s.PausedBy == "model") != (s.ModelRefusal != nil) || s.ModelRefusal != nil && (!s.ModelRefusal.valid() || s.State != "paused") {
 		return false
 	}
 	for _, t := range []string{s.PausedAt, s.ResumedAt} {
@@ -539,6 +548,9 @@ func runView(r scheduleRun) map[string]any {
 	if r.Model != nil {
 		v["model"] = *r.Model
 	}
+	if r.Refusal != nil {
+		v["refusal"] = r.Refusal
+	}
 	if r.StartedAt != "" {
 		if late := parseStamp(r.StartedAt).Sub(parseStamp(r.DueAt)); late > scheduleLate {
 			v["late_seconds"] = int64(late / time.Second)
@@ -568,6 +580,9 @@ func scheduleView(s schedule) map[string]any {
 	}
 	if s.State != "active" {
 		v["paused_by"] = s.PausedBy
+		if s.ModelRefusal != nil {
+			v["model_refusal"] = s.ModelRefusal
+		}
 		if s.PausedAt != "" {
 			v["paused_at"] = s.PausedAt
 		}

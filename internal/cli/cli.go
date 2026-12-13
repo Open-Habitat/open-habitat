@@ -45,6 +45,7 @@ type cliError struct {
 	invalid  any
 	expected any
 	result   json.RawMessage
+	details  json.RawMessage
 }
 
 func (e *cliError) Error() string { return e.message }
@@ -191,6 +192,9 @@ func emitError(err error, o options, w io.Writer) int {
 		payload := map[string]any{"schema_version": schemaVersion, "error": map[string]any{"code": ce.code, "message": ce.message}}
 		if ce.result != nil {
 			payload["error"].(map[string]any)["result"] = ce.result
+		}
+		if ce.details != nil {
+			payload["error"].(map[string]any)["details"] = ce.details
 		}
 		_ = json.NewEncoder(w).Encode(payload)
 	} else {

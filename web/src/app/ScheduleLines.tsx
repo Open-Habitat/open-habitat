@@ -140,6 +140,7 @@ export function ScheduleChangeLine({ fact }: { fact: ScheduleChangeFact }) {
   const nameOf = useContext(WorkspaceNames);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [refusal, setRefusal] = useState<string>();
   const workspace = nameOf(fact.workspace_id) ?? fact.workspace_id;
   const current =
     state.kind === "ready"
@@ -160,7 +161,12 @@ export function ScheduleChangeLine({ fact }: { fact: ScheduleChangeFact }) {
   const act = async (action: ScheduleAction) => {
     if (!csrf || busy) return;
     setBusy(true);
-    await scheduleAction(csrf, fact.schedule_id, action);
+    const outcome = await scheduleAction(csrf, fact.schedule_id, action);
+    setRefusal(
+      outcome.kind === "refused"
+        ? (outcome.message ?? t.failed[outcome.code as keyof typeof t.failed])
+        : undefined,
+    );
     setBusy(false);
   };
   return (
@@ -175,6 +181,7 @@ export function ScheduleChangeLine({ fact }: { fact: ScheduleChangeFact }) {
       <span>
         {sentence}
         {next ? ` ${next}` : ""}
+        {refusal ? <span role="status"> {refusal}</span> : null}
         {fact.action === "deleted" ? null : gone ? (
           ` ${t.scheduleGone}`
         ) : (

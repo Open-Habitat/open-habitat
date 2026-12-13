@@ -1,8 +1,10 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  needsYou,
   refreshSchedules,
   resetSchedules,
+  type Schedule,
   type ScheduleAction,
   scheduleAction,
   useSchedules,
@@ -12,9 +14,9 @@ afterEach(() => {
   resetSchedules();
   vi.unstubAllGlobals();
 });
-const json = (body: unknown) =>
+const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
-    status: 200,
+    status,
     headers: { "content-type": "application/json" },
   });
 const id = "sch_0123456789abcdef";
@@ -112,4 +114,62 @@ it("shares one read between callers when nothing was written meanwhile", async (
   );
   await Promise.all([refreshSchedules(), refreshSchedules()]);
   expect(reads).toBe(1);
+});
+
+it("retains the daemon's sentence on a model refusal and refreshes the paused row", async () => {
+  const refusal = {
+    code: "model_interactive_only" as const,
+    message:
+      "kimi-coding/example is for interactive chat only; choose a model that supports scheduled runs.",
+    choice: {
+      provider: "kimi-coding",
+      model: "example",
+      source: "workspace_default" as const,
+    },
+  };
+  const refused = {
+    n: 1,
+    due_at: "2026-12-01T10:00:00Z",
+    state: "failed" as const,
+    reason: refusal.code,
+    model: "kimi-coding/example",
+    refusal,
+  };
+  const paused = {
+    ...schedule(false, "paused"),
+    paused_by: "model" as const,
+    model_refusal: refusal,
+    last_run: refused,
+    runs: [refused],
+  } as Schedule;
+  const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method !== "POST") return list([paused]);
+    expect(JSON.parse(String(init.body))).toEqual({
+      action: "set_model",
+      model: "",
+    });
+    return json({ schema_version: 1, error: refusal }, 409);
+  });
+  vi.stubGlobal("fetch", fetch);
+  const { result } = view();
+  expect(await scheduleAction("csrf", id, { setModel: "" })).toMatchObject({
+    kind: "refused",
+    code: refusal.code,
+    message: refusal.message,
+  });
+  await vi.waitFor(() =>
+    expect(result.current).toMatchObject({
+      kind: "ready",
+      list: { schedules: [paused] },
+    }),
+  );
+  expect(needsYou(paused)).toBe(true);
+  expect(
+    needsYou({
+      ...paused,
+      state: "active",
+      paused_by: undefined,
+      model_refusal: undefined,
+    }),
+  ).toBe(false);
 });

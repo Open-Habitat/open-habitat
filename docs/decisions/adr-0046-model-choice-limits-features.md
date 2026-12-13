@@ -1,6 +1,9 @@
 # ADR 0046: Check the model that will do the work
 
-**Status:** Proposed. **Date:** 2026-12-12. **Decider:** Jari.
+**Status:** Accepted. **Date:** 2026-12-13. **Decider:** Jari.
+
+Chosen prototype directions: Seuraukset (round 1), Keskustelussa (round 2)
+and Viestissä (round 3).
 
 ## What it has to achieve
 

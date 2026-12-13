@@ -141,6 +141,10 @@ func (p *PiDevice) catalog(ctx context.Context, selected string, thinking ...str
 }
 
 func (p *PiDevice) modelSettings(ctx context.Context, action, selected string, thinking ...string) (piModelsResponse, error) {
+	return p.modelSettingsAt(ctx, p.Home, action, selected, thinking...)
+}
+
+func (p *PiDevice) modelSettingsAt(ctx context.Context, dir, action, selected string, thinking ...string) (piModelsResponse, error) {
 	var result piModelsResponse
 	if err := p.validateConfiguration(); err != nil {
 		return result, err
@@ -169,7 +173,7 @@ func (p *PiDevice) modelSettings(ctx context.Context, action, selected string, t
 		provider = thinking[1]
 	}
 	cmd.Env = append(env, "HOME="+p.Home, "PI_OFFLINE=1", "OH_PI_THINKING="+level, "OH_PI_PROVIDER="+provider, "OH_BACKGROUND_POLICY="+backgroundModelURL)
-	cmd.Dir = p.Home
+	cmd.Dir = dir
 	cmd.Stderr = &storageDiagnostics{operation: "pi_models"}
 	cmd.WaitDelay = time.Second
 	out, err := cmd.Output()

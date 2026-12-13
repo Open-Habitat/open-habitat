@@ -55,7 +55,9 @@ export const clockOf = (s: string) =>
   formatDate(new Date(ms(s)), { hour: "numeric", minute: "2-digit" });
 
 export const runStateLabel = (r: ScheduleRun) =>
-  `${txt.state[r.state]}${r.late_seconds ? txt.late : ""}`;
+  r.refusal
+    ? txt.notStarted
+    : `${txt.state[r.state]}${r.late_seconds ? txt.late : ""}`;
 
 /** How long a finished run took, or that it stopped at once. */
 export function duration(r: ScheduleRun): string {
@@ -68,14 +70,15 @@ export function duration(r: ScheduleRun): string {
  * epäonnistui or Keskeytyi itsestään. */
 export function health(
   s: Schedule,
-): "ok" | "paused" | "failed" | "pausedFailures" {
+): "ok" | "paused" | "failed" | "pausedFailures" | "pausedModel" {
+  if (s.paused_by === "model") return "pausedModel";
   if (s.state === "paused_after_failures") return "pausedFailures";
   if (s.state === "paused") return "paused";
   const latest =
     (s.runs ?? []).find(
       (r) => r.state !== "skipped" && r.state !== "running",
     ) ?? (s.last_run?.state !== "running" ? s.last_run : undefined);
-  return latest?.state === "failed" ? "failed" : "ok";
+  return latest?.state === "failed" && !latest.refusal ? "failed" : "ok";
 }
 
 /** What the hero says under the cadence when no run is coming. */
@@ -86,6 +89,8 @@ export function noRunsText(s: Schedule, enabled: boolean): string {
       return txt.noRuns.failures;
     case "workspace":
       return txt.noRuns.workspace;
+    case "model":
+      return txt.noRuns.model;
     case "agent":
       return txt.noRuns.agent(s.paused_at ? shortDay(s.paused_at) : "");
     default:
@@ -106,12 +111,12 @@ export function runsSummary(s: Schedule): string {
     return txt.runsRunning(
       head,
       previous
-        ? `${shortDay(previous.due_at)} ${txt.state[previous.state].toLowerCase()}`
+        ? `${shortDay(previous.due_at)} ${runStateLabel(previous).toLowerCase()}`
         : undefined,
     );
   }
   return txt.runsLatest(
     head,
-    `${shortDay(latest.due_at)} ${txt.state[latest.state].toLowerCase()}`,
+    `${shortDay(latest.due_at)} ${runStateLabel(latest).toLowerCase()}`,
   );
 }

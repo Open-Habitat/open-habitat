@@ -106,6 +106,7 @@
   gap: 2px 6px;
   color: var(--ah-ink-2);
   font-size: var(--ah-size-meta);
+  overflow-wrap: anywhere;
 }
 .sc-row-meta svg {
   width: 13px;
@@ -157,6 +158,31 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ah-control-gap, 6px);
+}
+.sc-model-setting {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: var(--ah-s2);
+  overflow-wrap: anywhere;
+}
+section.sc-model-setting {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--ah-s3);
+  border: 1px solid var(--ah-line);
+  border-radius: var(--ah-r-md);
+}
+.sc-model-setting h3,
+.sc-model-setting p {
+  margin: 0;
+}
+.sc-model-setting label {
+  min-width: 0;
+  max-width: 100%;
+}
+.sc-model-setting select {
+  max-width: 100%;
 }
 .sc-hero {
   display: grid;

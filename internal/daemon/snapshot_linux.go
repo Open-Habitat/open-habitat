@@ -41,15 +41,23 @@ func opaque(prefix, input string) string {
 	return prefix + base64.RawURLEncoding.EncodeToString(h[:18])
 }
 func snapshotError(w http.ResponseWriter, status int, code string) {
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Type", "application/json")
 	message := "Request could not be completed"
 	if code == multiplayerUnavailable {
 		message = "The server has no multiplayer API key available."
 	} else if code == "multiplayer_model_unavailable" {
 		message = "The server no longer offers this multiplayer model."
 	}
-	b, _ := json.Marshal(map[string]any{"schema_version": 1, "error": map[string]any{"code": code, "message": message, "retryable": false, "correlation_id": "req_00000000"}})
+	writeSnapshotProblem(w, status, code, message, nil)
+}
+
+func writeSnapshotProblem(w http.ResponseWriter, status int, code, message string, details any) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	problem := map[string]any{"code": code, "message": message, "retryable": false, "correlation_id": "req_00000000"}
+	if details != nil {
+		problem["details"] = details
+	}
+	b, _ := json.Marshal(map[string]any{"schema_version": 1, "error": problem})
 	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 	w.WriteHeader(status)
 	_, _ = w.Write(b)

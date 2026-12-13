@@ -35,15 +35,35 @@
       "time": "08:00",
       "zone": "Europe/Helsinki",
       "cadence_text": "on day 1 of every month at 08:00 Europe/Helsinki",
-      "model": "anthropic/claude-sonnet-4-5",
       "notify": "attention",
-      "state": "paused_after_failures",
-      "paused_by": "failures",
-      "paused_at": "2026-11-27T14:00:15Z",
+      "state": "paused",
+      "paused_by": "model",
+      "paused_at": "2026-12-01T06:00:15Z",
+      "model_refusal": {
+        "code": "model_interactive_only",
+        "message": "kimi-coding/example is for interactive chat only; choose a model that supports scheduled runs.",
+        "choice": { "provider": "kimi-coding", "model": "example", "source": "workspace_default" }
+      },
       "new": true,
-      "run_count": 0,
+      "run_count": 1,
       "created_by": { "agent_id": "pi:2f1a7c3e-0d4b-4e5f-9a6b-7c8d9e0f1a2b", "at": "2026-11-29T18:40:00Z", "what": "created" },
-      "runs": []
+      "runs": [
+        {
+          "n": 1,
+          "due_at": "2026-12-01T06:00:00Z",
+          "started_at": "2026-12-01T06:00:14Z",
+          "ended_at": "2026-12-01T06:00:15Z",
+          "state": "failed",
+          "reason": "model_interactive_only",
+          "trigger": "schedule",
+          "model": "kimi-coding/example",
+          "refusal": {
+            "code": "model_interactive_only",
+            "message": "kimi-coding/example is for interactive chat only; choose a model that supports scheduled runs.",
+            "choice": { "provider": "kimi-coding", "model": "example", "source": "workspace_default" }
+          }
+        }
+      ]
     }
   ],
   "enabled": true,

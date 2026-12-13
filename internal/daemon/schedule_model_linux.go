@@ -1,0 +1,130 @@
+//go:build linux
+
+package daemon
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
+)
+
+const ScheduleModelInteractiveOnly = "model_interactive_only"
+
+type scheduleModelChoice struct {
+	Provider string `json:"provider"`
+	Model    string `json:"model"`
+	Source   string `json:"source"`
+	thinking string
+}
+
+func (m scheduleModelChoice) pair() string { return m.Provider + "/" + m.Model }
+
+type scheduleModelRefusal struct {
+	Code    string              `json:"code"`
+	Message string              `json:"message"`
+	Choice  scheduleModelChoice `json:"choice"`
+}
+
+func (r scheduleModelRefusal) valid() bool {
+	return r.Code == ScheduleModelInteractiveOnly && len(r.Message) > 0 && len(r.Message) <= 500 && scheduleModel.MatchString(r.Choice.pair()) &&
+		(r.Choice.Source == "explicit" || r.Choice.Source == "workspace_default" || r.Choice.Source == "pi_native")
+}
+
+func (c *ConversationController) scheduleRefusal(choice scheduleModelChoice) *scheduleModelRefusal {
+	message := choice.pair() + " is for interactive chat only; choose a model that supports scheduled runs."
+	if p, err := readPreferences(c.home); err == nil && p.Language == "fi" {
+		message = choice.pair() + " käy vain keskusteluihin; valitse malli, joka tukee ajastettuja ajoja."
+	}
+	return &scheduleModelRefusal{Code: ScheduleModelInteractiveOnly, Message: message, Choice: choice}
+}
+
+// resolveScheduleModel identifies intent before doing any credential work. It
+// never substitutes another account for a missing or ambiguous native choice.
+func (c *ConversationController) resolveScheduleModel(ctx context.Context, workspace, model string) (scheduleModelChoice, string) {
+	if model != "" {
+		provider, id, _ := strings.Cut(model, "/")
+		return scheduleModelChoice{Provider: provider, Model: id, Source: "explicit"}, ""
+	}
+	choice, err := c.workspaceModel(workspace)
+	if err != nil {
+		return scheduleModelChoice{}, "native_source_unavailable"
+	}
+	if choice != nil {
+		return scheduleModelChoice{Provider: choice.Provider, Model: choice.Model, Source: "workspace_default", thinking: choice.Thinking}, ""
+	}
+	if c.fixture {
+		return scheduleModelChoice{Provider: "openai-codex", Model: "schedule-fixture", Source: "pi_native"}, ""
+	}
+	if c.runtime == nil {
+		return scheduleModelChoice{}, "native_source_unavailable"
+	}
+	ws, cwd, err := c.workspaceFD(workspace)
+	if err != nil {
+		return scheduleModelChoice{}, "workspace_missing"
+	}
+	defer ws.Close()
+	device := &PiDevice{Home: c.home, Node: c.runtime.Node, Entry: c.runtime.Entry, Manifest: c.runtime.Manifest, TrustedRuntime: true}
+	// Use the discovered directory descriptor, not a second traversal of the
+	// workspace path. Pi derives the project directory from its real cwd.
+	approval := ""
+	if len(projectTrustArgs(c.home, cwd, ws)) > 0 {
+		approval = "approve"
+	}
+	native, err := device.modelSettingsAt(ctx, fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), ws.Fd()), "schedule-default", approval)
+	if err != nil {
+		return scheduleModelChoice{}, "native_source_unavailable"
+	}
+	if native.DefaultProvider == nil || native.DefaultModel == nil || !scheduleModel.MatchString(*native.DefaultProvider+"/"+*native.DefaultModel) || !piConversationProvider(*native.DefaultProvider) {
+		return scheduleModelChoice{}, "schedule_model_required"
+	}
+	return scheduleModelChoice{Provider: *native.DefaultProvider, Model: *native.DefaultModel, Source: "pi_native"}, ""
+}
+
+func (c *ConversationController) checkScheduleModel(ctx context.Context, workspace, model string) (scheduleModelChoice, string, *scheduleModelRefusal) {
+	choice, code := c.resolveScheduleModel(ctx, workspace, model)
+	if code != "" {
+		return choice, code, nil
+	}
+	if !scheduleModel.MatchString(choice.pair()) || !piConversationProvider(choice.Provider) {
+		return scheduleModelChoice{}, "model_unavailable", nil
+	}
+	available, err := c.conversationModelAvailable(ctx, choice.Provider, choice.Model, choice.thinking)
+	if err != nil {
+		return choice, "native_source_unavailable", nil
+	}
+	if !available {
+		return choice, "model_unavailable", nil
+	}
+	if route, ok := providerregistry.Get(choice.Provider); ok && route.InteractiveOnly {
+		return choice, ScheduleModelInteractiveOnly, c.scheduleRefusal(choice)
+	}
+	return choice, "", nil
+}
+
+func scheduleModelStatus(code string) int {
+	switch code {
+	case "":
+		return 0
+	case "native_source_unavailable":
+		return http.StatusServiceUnavailable
+	case "workspace_missing", "schedule_not_found":
+		return http.StatusNotFound
+	case ScheduleModelInteractiveOnly:
+		return http.StatusConflict
+	default:
+		return http.StatusBadRequest
+	}
+}
+
+func scheduleHTTPError(w http.ResponseWriter, status int, code string, reply map[string]any) {
+	refusal, _ := reply["refusal"].(*scheduleModelRefusal)
+	if code != ScheduleModelInteractiveOnly || refusal == nil {
+		snapshotError(w, status, code)
+		return
+	}
+	writeSnapshotProblem(w, status, code, refusal.Message, refusal.Choice)
+}

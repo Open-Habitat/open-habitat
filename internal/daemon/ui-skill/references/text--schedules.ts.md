@@ -3,23 +3,14 @@
 Generated from web/src/text/schedules.ts; do not edit.
 
 ```tsx
+import type { RunState, ScheduleRun } from "../app/schedules";
 import { catalog, plural } from "../i18n";
 
 // Scheduled agent runs: the Ajastukset place (app/SchedulesPage.tsx), the
 // first line and the Ajastin's message in a run's conversation, and
 // Habitat's line where an agent made or changed a schedule
 // (app/ScheduleLines.tsx).
-type RunState = "running" | "done" | "asks" | "failed" | "skipped";
-type Reason =
-  | "missed"
-  | "previous_running"
-  | "start_failed"
-  | "turn_error"
-  | "interrupted"
-  | "workspace_missing"
-  | "model_unavailable"
-  | "capacity"
-  | "start_unavailable";
+type Reason = NonNullable<ScheduleRun["reason"]>;
 
 const fi = {
   title: "Ajastukset",
@@ -49,6 +40,7 @@ const fi = {
     paused: "Keskeytetty",
     failed: "Viimeisin ajo epäonnistui",
     pausedFailures: "Keskeytyi itsestään",
+    pausedModel: "Odottaa mallia",
   },
   // Actions.
   runNow: "Aja nyt",
@@ -89,6 +81,7 @@ const fi = {
     agent: (day: string) => `Ei ajoja: agentti keskeytti ${day}`,
     failures: "Ei ajoja: keskeytyi kolmeen peräkkäiseen epäonnistumiseen",
     workspace: "Ei ajoja: työtilaa ei löytynyt",
+    model: "Ei ajoja ennen kuin jatkat ajastusta",
     off: "Ei ajoja: ajastetut ajot ovat pois päältä",
   },
   inWorkspace: "työtilassa",
@@ -111,6 +104,7 @@ const fi = {
     skipped: "Jäi väliin",
   } satisfies Record<RunState, string>,
   late: ", myöhässä",
+  notStarted: "Ei aloitettu",
   reason: {
     missed:
       "Habitat ei voinut aloittaa ajoa ajallaan: palvelin ei ollut käynnissä tai ajot olivat pois päältä",
@@ -120,7 +114,10 @@ const fi = {
       "Malli tai sen palvelu palautti virheen, esimerkiksi täynnä olevan kiintiön",
     interrupted: "Ajo katkesi, kun palvelin tai agentti pysähtyi",
     workspace_missing: "Työtilaa ei löytynyt",
-    model_unavailable: "Ajastuksen mallia ei voi käyttää",
+    model_unavailable: "Ajastuksen mallia tai sen tunnusta ei voi käyttää",
+    schedule_model_required:
+      "Valitse ajastukselle oma malli, koska oletusmallia ei saatu selville",
+    model_interactive_only: "Ajastuksen malli käy vain keskusteluihin",
     capacity: "Liian monta keskustelua oli jo käynnissä",
     start_unavailable: "Keskustelua ei voitu aloittaa",
   } satisfies Record<Reason, string>,
@@ -138,8 +135,7 @@ const fi = {
   madeOutside: (at: string) => `Ajastus luotiin ${at}.`,
   changedIn: (at: string, what: string) =>
     `Viimeksi ${what} ${at} keskustelussa`,
-  changedOutside: (at: string, what: string) =>
-    `Viimeksi ${what} ${at} komentoriviltä.`,
+  changedOutside: (at: string, what: string) => `Viimeksi ${what} ${at}.`,
   changedWhat: {
     updated: "muutettu",
     paused: "keskeytetty",
@@ -161,6 +157,26 @@ const fi = {
     id: "Tunniste",
   },
   defaultModel: "oletusmalli",
+  chooseModel: "Valitse ajastukselle malli",
+  modelOnlyHere:
+    "Valinta koskee vain tätä ajastusta. Keskustelujen malli ei vaihdu.",
+  modelPaused: "Jatka ajastusta erikseen. Väliin jääneitä ajoja ei tehdä.",
+  modelSaved: "Ajastuksen malli tallennettu.",
+  saveModel: "Tallenna malli",
+  closeModel: "Sulje mallivalinta",
+  modelLoading: "Luetaan malleja…",
+  modelLoadFailed: "Malleja ei voitu lukea.",
+  noEligibleModel:
+    "Kytke ajastettuihin ajoihin sopiva malli Tekoäly-asetuksissa.",
+  aiSettings: "Avaa Tekoäly-asetukset",
+  chatOnly: "Vain keskusteluihin",
+  defaultUnknown: "Oletusmallia ei saatu selville",
+  defaultUnavailable: "Mallia ei voi käyttää",
+  defaultOption: "Oletus",
+  defaultWith: (model: string, source: string) =>
+    `Oletus: ${model} (${source})`,
+  workspaceModel: "työtilan oletus",
+  piModel: "Pi:n oletus",
   notifyAlways: "Sinun vuorosi aina, kun ajo valmistuu",
   notifyAttention: "Hiljaiset, paitsi jos agentti kysyy tai ajo epäonnistuu",
   limits: (active: number, max: number) =>
@@ -188,6 +204,10 @@ const fi = {
       "Käytössä on jo enimmäismäärä ajastuksia. Keskeytä tai poista jokin ensin.",
     run_in_progress: "Edellinen ajo on vielä käynnissä.",
     site_disabled: "Ylläpitäjä on poistanut ajastetut ajot käytöstä.",
+    schedule_model_required:
+      "Oletusmallia ei saatu selville. Valitse ajastukselle oma malli.",
+    model_unavailable: "Ajastuksen mallia tai sen tunnusta ei voi käyttää.",
+    model_interactive_only: "Ajastuksen malli käy vain keskusteluihin.",
     other: "Toiminto ei onnistunut. Lue tilanne uudelleen.",
   },
   // Habitat's lines in conversations. Read after the bold "Open Habitat".
@@ -246,6 +266,7 @@ export const schedulesText = catalog(
       paused: "Paused",
       failed: "Latest run failed",
       pausedFailures: "Paused itself",
+      pausedModel: "Waiting for a model",
     },
     runNow: "Run now",
     runAlready: "A run is already in progress",
@@ -281,6 +302,7 @@ export const schedulesText = catalog(
       agent: (day) => `No runs: an agent paused it ${day}`,
       failures: "No runs: paused after three failed runs in a row",
       workspace: "No runs: the workspace was not found",
+      model: "No runs until you resume the schedule",
       off: "No runs: scheduled runs are off",
     },
     inWorkspace: "in workspace",
@@ -302,6 +324,7 @@ export const schedulesText = catalog(
       skipped: "Skipped",
     },
     late: ", late",
+    notStarted: "Did not start",
     reason: {
       missed:
         "Habitat could not start the run on time: the server was not running or runs were off",
@@ -311,7 +334,11 @@ export const schedulesText = catalog(
         "The model or its service returned an error, such as a full quota",
       interrupted: "The run was cut off when the server or the agent stopped",
       workspace_missing: "The workspace was not found",
-      model_unavailable: "The schedule's model cannot be used",
+      model_unavailable: "The schedule's model or credential is unavailable",
+      schedule_model_required:
+        "Choose a model for this schedule because its default could not be determined",
+      model_interactive_only:
+        "The schedule's model is for interactive chat only",
       capacity: "Too many conversations were already working",
       start_unavailable: "The conversation could not be started",
     },
@@ -328,7 +355,7 @@ export const schedulesText = catalog(
     madeIn: (at) => `An agent made this ${at} in the conversation`,
     madeOutside: (at) => `The schedule was made ${at}.`,
     changedIn: (at, what) => `Last ${what} ${at} in the conversation`,
-    changedOutside: (at, what) => `Last ${what} ${at} from the command line.`,
+    changedOutside: (at, what) => `Last ${what} ${at}.`,
     changedWhat: {
       updated: "changed",
       paused: "paused",
@@ -350,6 +377,26 @@ export const schedulesText = catalog(
       id: "Id",
     },
     defaultModel: "default model",
+    chooseModel: "Choose a model for this schedule",
+    modelOnlyHere:
+      "This choice is only for this schedule. It does not change your chat model.",
+    modelPaused:
+      "Resume the schedule separately. Missed runs will not be replayed.",
+    modelSaved: "Schedule model saved.",
+    saveModel: "Save model",
+    closeModel: "Close model picker",
+    modelLoading: "Loading models…",
+    modelLoadFailed: "Could not load models.",
+    noEligibleModel:
+      "Connect a model that supports scheduled runs in AI Settings.",
+    aiSettings: "Open AI Settings",
+    chatOnly: "Interactive chat only",
+    defaultUnknown: "Default model could not be determined",
+    defaultUnavailable: "Model unavailable",
+    defaultOption: "Default",
+    defaultWith: (model, source) => `Default: ${model} (${source})`,
+    workspaceModel: "workspace default",
+    piModel: "Pi default",
     notifyAlways: "Your turn every time a run finishes",
     notifyAttention: "Quiet, unless the agent asks or the run fails",
     limits: (active, max) =>
@@ -373,6 +420,11 @@ export const schedulesText = catalog(
         "The maximum number of schedules is already active. Pause or delete one first.",
       run_in_progress: "The previous run is still going.",
       site_disabled: "The administrator has turned scheduled runs off.",
+      schedule_model_required:
+        "The default model could not be determined. Choose a model for this schedule.",
+      model_unavailable: "The schedule's model or credential is unavailable.",
+      model_interactive_only:
+        "The schedule's model is for interactive chat only.",
       other: "That did not work. Read the situation again.",
     },
     habitat: "Open Habitat",

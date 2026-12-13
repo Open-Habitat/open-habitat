@@ -100,7 +100,8 @@ func (c *ConversationController) createSchedule(ctx context.Context, q agentConv
 	if !c.workspaceUsable(s.WorkspaceID) {
 		return nil, 404, "workspace_not_found"
 	}
-	modelStatus, modelCode := c.scheduleModelProblem(ctx, s.Model)
+	_, modelCode, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
+	modelStatus := scheduleModelStatus(modelCode)
 	var made schedule
 	replayed := false
 	status, code := 0, ""
@@ -139,7 +140,7 @@ func (c *ConversationController) createSchedule(ctx context.Context, q agentConv
 		return nil, 503, "native_source_unavailable"
 	}
 	if status != 0 {
-		return nil, status, code
+		return map[string]any{"refusal": refusal}, status, code
 	}
 	if !replayed {
 		diagnostic.New(os.Stderr, "daemon").Info("schedule", "outcome", "created", "agent_id", q.id, "schedule_id", made.ID)
@@ -160,9 +161,21 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 	if in.WorkspaceID != nil && !c.workspaceUsable(*in.WorkspaceID) {
 		return nil, 404, "workspace_not_found"
 	}
-	if in.Model != nil {
-		if status, code := c.scheduleModelProblem(ctx, *in.Model); status != 0 {
-			return nil, status, code
+	c.scheduleEdit.Lock()
+	defer c.scheduleEdit.Unlock()
+	if in.Model != nil || in.WorkspaceID != nil || in.State != nil && *in.State == "active" {
+		old, code := c.scheduleForSelection(id)
+		if code != "" {
+			return nil, scheduleModelStatus(code), code
+		}
+		if in.Model != nil {
+			old.Model = *in.Model
+		}
+		if in.WorkspaceID != nil {
+			old.WorkspaceID = *in.WorkspaceID
+		}
+		if reply, status, code := c.validateScheduleSelection(ctx, old); status != 0 {
+			return reply, status, code
 		}
 	}
 	var out schedule
@@ -222,6 +235,7 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 							return false, nil
 						}
 						next.State, next.PausedBy, next.PausedAt, next.ResumedAt = "active", "", "", stamp(now)
+						next.ModelRefusal = nil
 						timing = true
 						action = "resumed"
 					}
@@ -261,22 +275,25 @@ func (c *ConversationController) updateSchedule(ctx context.Context, agentID, id
 	return map[string]any{"schema_version": 1, "kind": "schedule_changed", "action": action, "schedule": scheduleView(out)}, 0, ""
 }
 
-func (c *ConversationController) scheduleModelProblem(ctx context.Context, model string) (int, string) {
-	if model == "" {
-		return 0, ""
-	}
-	provider, id, _ := strings.Cut(model, "/")
-	if !scheduleModel.MatchString(model) || !piConversationProvider(provider) {
-		return 400, "model_unavailable"
-	}
-	available, err := c.conversationModelAvailable(ctx, provider, id, "")
+func (c *ConversationController) scheduleForSelection(id string) (schedule, string) {
+	value, err := readSchedules(c.home)
 	if err != nil {
-		return 503, "native_source_unavailable"
+		return schedule{}, "native_source_unavailable"
 	}
-	if !available {
-		return 400, "model_unavailable"
+	for _, s := range value.Schedules {
+		if s.ID == id {
+			return s, ""
+		}
 	}
-	return 0, ""
+	return schedule{}, "schedule_not_found"
+}
+
+func (c *ConversationController) validateScheduleSelection(ctx context.Context, s schedule) (map[string]any, int, string) {
+	if !c.workspaceUsable(s.WorkspaceID) {
+		return nil, 404, "workspace_not_found"
+	}
+	_, code, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
+	return map[string]any{"refusal": refusal}, scheduleModelStatus(code), code
 }
 
 // deleteSchedule removes a schedule; its runs stay as ordinary
@@ -306,7 +323,18 @@ func (c *ConversationController) deleteSchedule(id, by string) (map[string]any, 
 }
 
 // personSchedule is the person's own pause, resume or seen from the browser.
-func (c *ConversationController) personSchedule(id, action string) (map[string]any, int, string) {
+func (c *ConversationController) personSchedule(ctx context.Context, id, action string) (map[string]any, int, string) {
+	if action == "resume" {
+		c.scheduleEdit.Lock()
+		defer c.scheduleEdit.Unlock()
+		old, code := c.scheduleForSelection(id)
+		if code != "" {
+			return nil, scheduleModelStatus(code), code
+		}
+		if reply, status, code := c.validateScheduleSelection(ctx, old); status != 0 {
+			return reply, status, code
+		}
+	}
 	_, _, limit := c.scheduleGate()
 	now := c.wakeNow()
 	var out schedule
@@ -340,6 +368,7 @@ func (c *ConversationController) personSchedule(id, action string) (map[string]a
 					return false, nil
 				}
 				s.State, s.PausedBy, s.PausedAt, s.ResumedAt = "active", "", "", stamp(now)
+				s.ModelRefusal = nil
 				s.NextAt = stamp(s.cadence().next(now))
 			}
 			// Opening a schedule is enough to have seen it.
@@ -553,12 +582,12 @@ func (c *ConversationController) processDueSchedules(ctx context.Context) int {
 	}
 	for _, p := range plans {
 		if ctx.Err() != nil {
-			c.recordRunStart(p.schedule.ID, p.run.N, "", "start_unavailable", p.run.Model)
+			c.recordRunStart(p, "", "start_unavailable")
 			c.starting(false, runKey(p.schedule.ID, p.run.N))
 			continue
 		}
 		agentID, problem := c.startRun(ctx, p.schedule, &p.run, p.previous)
-		c.recordRunStart(p.schedule.ID, p.run.N, agentID, problem, p.run.Model)
+		c.recordRunStart(p, agentID, problem)
 		c.starting(false, runKey(p.schedule.ID, p.run.N))
 	}
 	if len(plans) > 0 {
@@ -615,9 +644,16 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 		return nil, status, code
 	}
 	agentID, problem := c.startRun(context.Background(), plan.schedule, &plan.run, plan.previous)
-	c.recordRunStart(id, plan.run.N, agentID, problem, plan.run.Model)
+	saved := c.recordRunStart(*plan, agentID, problem)
 	c.starting(false, runKey(id, plan.run.N))
 	c.scheduleChanged()
+	if !saved {
+		return nil, 503, "native_source_unavailable"
+	}
+	switch problem {
+	case ScheduleModelInteractiveOnly, "schedule_model_required", "model_unavailable":
+		return map[string]any{"refusal": plan.run.Refusal}, scheduleModelStatus(problem), problem
+	}
 	run := plan.run
 	run.AgentID = agentID
 	if problem != "" {
@@ -629,9 +665,11 @@ func (c *ConversationController) runNow(id, trigger string) (map[string]any, int
 // recordRunStart stores the conversation a reserved run started, or why it
 // could not start. A workspace that is gone pauses the schedule: every
 // later run would fail the same way.
-func (c *ConversationController) recordRunStart(id string, n int, agentID, problem string, model *string) {
+func (c *ConversationController) recordRunStart(plan plannedRun, agentID, problem string) bool {
+	id, run := plan.schedule.ID, plan.run
 	now := c.wakeNow()
-	_ = changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
+	saved := false
+	err := changeSchedules(c.home, func(value *schedulesFile) (bool, error) {
 		for i := range value.Schedules {
 			s := &value.Schedules[i]
 			if s.ID != id {
@@ -639,10 +677,11 @@ func (c *ConversationController) recordRunStart(id string, n int, agentID, probl
 			}
 			for j := range s.Runs {
 				r := &s.Runs[j]
-				if r.N != n || r.State != "running" {
+				if r.N != run.N || r.State != "running" {
 					continue
 				}
-				r.Model = model
+				r.Model, r.Refusal = run.Model, run.Refusal
+				saved = true
 				if problem == "" {
 					r.AgentID = agentID
 				} else {
@@ -650,10 +689,19 @@ func (c *ConversationController) recordRunStart(id string, n int, agentID, probl
 					if agentID != "" {
 						r.AgentID = agentID
 					}
-					if problem == "workspace_missing" && s.State == "active" {
-						s.State, s.PausedBy, s.PausedAt, s.NextAt = "paused_after_failures", "workspace", stamp(now), ""
+					if run.Refusal != nil {
+						// An outdated attempt still belongs in Runs, but it must
+						// not undo a selection edit or resume during validation.
+						if s.Model == plan.schedule.Model && s.WorkspaceID == plan.schedule.WorkspaceID && s.ResumedAt == plan.schedule.ResumedAt {
+							s.State, s.PausedBy, s.PausedAt, s.NextAt = "paused", "model", stamp(now), ""
+							s.ModelRefusal = run.Refusal
+						}
+					} else {
+						if problem == "workspace_missing" && s.State == "active" {
+							s.State, s.PausedBy, s.PausedAt, s.NextAt = "paused_after_failures", "workspace", stamp(now), ""
+						}
+						c.pauseAfterFailures(s, now)
 					}
-					c.pauseAfterFailures(s, now)
 				}
 				return true, nil
 			}
@@ -661,11 +709,14 @@ func (c *ConversationController) recordRunStart(id string, n int, agentID, probl
 		return false, nil
 	})
 	log := diagnostic.New(os.Stderr, "daemon")
-	if problem != "" {
-		log.Warn("schedule_run", "outcome", "failed", "reason", problem, "schedule_id", id, "run", n)
+	if err != nil {
+		log.Warn("schedule_run", "outcome", "not_recorded", "reason", "schedules_unwritable", "schedule_id", id, "run", run.N)
+	} else if problem != "" {
+		log.Warn("schedule_run", "outcome", "failed", "reason", problem, "schedule_id", id, "run", run.N)
 	} else {
-		log.Info("schedule_run", "outcome", "started", "schedule_id", id, "run", n, "agent_id", agentID)
+		log.Info("schedule_run", "outcome", "started", "schedule_id", id, "run", run.N, "agent_id", agentID)
 	}
+	return err == nil && saved
 }
 
 func (c *ConversationController) pauseAfterFailures(s *schedule, now time.Time) {
@@ -679,18 +730,25 @@ func (c *ConversationController) pauseAfterFailures(s *schedule, now time.Time) 
 // message is the prompt behind Habitat's block. It returns the
 // conversation, or why it did not start.
 func (c *ConversationController) startRun(ctx context.Context, s schedule, run *scheduleRun, previous *scheduleRun) (string, string) {
-	if c.scheduleStart != nil {
-		return c.scheduleStart(s, *run)
-	}
 	if !c.workspaceUsable(s.WorkspaceID) {
 		return "", "workspace_missing"
 	}
-	body := map[string]any{"workspace_id": s.WorkspaceID, "name": c.runTitle(s, parseStamp(run.DueAt))}
-	if run.Model != nil && *run.Model != "" {
-		provider, id, _ := strings.Cut(*run.Model, "/")
-		body["provider"], body["model"] = provider, id
+	choice, problem, refusal := c.checkScheduleModel(ctx, s.WorkspaceID, s.Model)
+	if choice.Provider != "" {
+		run.Model = new(choice.pair())
 	}
-	status, reply := c.internalCall(ctx, c.create, body)
+	run.Refusal = refusal
+	if problem != "" {
+		if problem == "native_source_unavailable" {
+			problem = "start_unavailable"
+		}
+		return "", problem
+	}
+	if c.scheduleStart != nil {
+		return c.scheduleStart(s, *run)
+	}
+	body := map[string]any{"workspace_id": s.WorkspaceID, "name": c.runTitle(s, parseStamp(run.DueAt)), "provider": choice.Provider, "model": choice.Model, "thinking": choice.thinking}
+	status, reply := c.internalCall(ctx, func(w http.ResponseWriter, r *http.Request) { c.createConversation(w, r, &choice) }, body)
 	if status != 200 {
 		var failure struct {
 			Error struct {
@@ -709,14 +767,10 @@ func (c *ConversationController) startRun(ctx context.Context, s schedule, run *
 		return "", "start_unavailable"
 	}
 	var created struct {
-		AgentID string           `json:"agent_id"`
-		Choice  *piStartupChoice `json:"startup_choice"`
+		AgentID string `json:"agent_id"`
 	}
 	if json.Unmarshal(reply, &created) != nil || !strings.HasPrefix(created.AgentID, "pi:") {
 		return "", "start_unavailable"
-	}
-	if choice := created.Choice; choice != nil && choice.Source == "workspace" {
-		run.Model = new(choice.Provider + "/" + choice.Model)
 	}
 	block := scheduleblock.Run{ScheduleID: s.ID, Name: s.Name, N: run.N, DueAt: parseStamp(run.DueAt), StartedAt: parseStamp(run.StartedAt), Trigger: run.Trigger, Quiet: s.Notify == "attention"}
 	if previous != nil && previous.AgentID != "" {
@@ -1002,7 +1056,7 @@ func (c *ConversationController) agentSchedules(w http.ResponseWriter, r *http.R
 		return
 	}
 	if status != 0 {
-		snapshotError(w, status, code)
+		scheduleHTTPError(w, status, code, reply)
 		return
 	}
 	if q.current && reply["kind"] == "schedule_changed" && reply["replayed"] != true {
@@ -1131,7 +1185,7 @@ func (c *ConversationController) agentScheduleRuns(w http.ResponseWriter, r *htt
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(55 * time.Second))
 		reply, status, code := c.runNow(scheduleID, "agent")
 		if status != 0 {
-			snapshotError(w, status, code)
+			scheduleHTTPError(w, status, code, reply)
 			return
 		}
 		historyJSON(w, reply)
@@ -1144,7 +1198,8 @@ func (c *ConversationController) agentScheduleRuns(w http.ResponseWriter, r *htt
 
 // SchedulesHandler serves the Ajastukset place: GET /api/v1/schedules lists
 // every schedule with its runs, POST /api/v1/schedules/<id> is the person's
-// run_now, pause, resume, delete or seen. Only the person's own browser
+// run_now, pause, resume, delete, seen or set_model. GET /api/v1/schedules/<id>
+// previews the default for this schedule's workspace. Only the person's own browser
 // reaches it, through the gateway's relay to this daemon.
 func (c *ConversationController) SchedulesHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1174,14 +1229,34 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 			return
 		}
 		id := strings.TrimPrefix(r.URL.Path, SchedulesPath+"/")
-		if !scheduleIDPattern.MatchString(id) || r.Method != http.MethodPost {
+		if !strings.HasPrefix(r.URL.Path, SchedulesPath+"/") || !scheduleIDPattern.MatchString(id) {
+			snapshotError(w, 404, "route_not_found")
+			return
+		}
+		if r.Method == http.MethodGet && r.ContentLength == 0 {
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(20 * time.Second))
+			s, code := c.scheduleForSelection(id)
+			if code != "" {
+				snapshotError(w, scheduleModelStatus(code), code)
+				return
+			}
+			choice, code := c.resolveScheduleModel(r.Context(), s.WorkspaceID, "")
+			if code != "" {
+				snapshotError(w, scheduleModelStatus(code), code)
+				return
+			}
+			historyJSON(w, map[string]any{"schema_version": 1, "default_selection": choice})
+			return
+		}
+		if r.Method != http.MethodPost {
 			snapshotError(w, 404, "route_not_found")
 			return
 		}
 		var body struct {
-			Action string `json:"action"`
+			Action string          `json:"action"`
+			Model  json.RawMessage `json:"model"`
 		}
-		if decodeControl(r, &body, 128) != nil {
+		if decodeControl(r, &body, 512) != nil || body.Action != "set_model" && body.Model != nil {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
@@ -1194,7 +1269,18 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(55 * time.Second))
 			reply, status, code = c.runNow(id, "person")
 		case "pause", "resume", "seen":
-			reply, status, code = c.personSchedule(id, body.Action)
+			if body.Action == "resume" {
+				_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
+			}
+			reply, status, code = c.personSchedule(r.Context(), id, body.Action)
+		case "set_model":
+			var model *string
+			if json.Unmarshal(body.Model, &model) != nil || model == nil || *model != "" && !scheduleModel.MatchString(*model) {
+				snapshotError(w, 400, "invalid_request")
+				return
+			}
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
+			reply, status, code = c.updateSchedule(r.Context(), "", id, scheduleInput{Model: model})
 		case "delete":
 			reply, status, code = c.deleteSchedule(id, "person")
 		default:
@@ -1202,7 +1288,7 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 			return
 		}
 		if status != 0 {
-			snapshotError(w, status, code)
+			scheduleHTTPError(w, status, code, reply)
 			return
 		}
 		historyJSON(w, reply)

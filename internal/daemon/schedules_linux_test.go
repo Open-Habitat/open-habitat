@@ -321,7 +321,7 @@ func TestScheduleFiringMissedRunsAndFailures(t *testing.T) {
 	}
 	// The person resumes: the count starts afresh and the next run is
 	// tomorrow's, not a catch-up of the paused days.
-	if _, status, _ := c.personSchedule(schID, "resume"); status != 0 {
+	if _, status, _ := c.personSchedule(context.Background(), schID, "resume"); status != 0 {
 		t.Fatalf("resume %d", status)
 	}
 	s = h.storedSchedules()[0]
@@ -348,7 +348,7 @@ func TestScheduleFiringMissedRunsAndFailures(t *testing.T) {
 	fake.outcome = "done"
 	fake.mu.Unlock()
 	c.settleRuns()
-	if _, status, _ := c.personSchedule(schID, "pause"); status != 0 {
+	if _, status, _ := c.personSchedule(context.Background(), schID, "pause"); status != 0 {
 		t.Fatal("pause")
 	}
 	fake.mu.Lock()
@@ -371,7 +371,7 @@ func TestScheduleFiringMissedRunsAndFailures(t *testing.T) {
 	fake.outcome, fake.problem = "done", "workspace_missing"
 	fake.mu.Unlock()
 	c.settleRuns()
-	if _, status, _ := c.personSchedule(schID, "resume"); status != 0 {
+	if _, status, _ := c.personSchedule(context.Background(), schID, "resume"); status != 0 {
 		t.Fatal("resume")
 	}
 	setNow(parseStamp(h.storedSchedules()[0].NextAt).Add(4 * time.Minute))

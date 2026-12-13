@@ -286,7 +286,7 @@ func (c *ConversationController) relaunchFresh(old *conversation) string {
 	if err != nil {
 		return "source_unavailable"
 	}
-	s := &conversation{id: old.id, workspace: old.workspace, cwd: cwd, rpc: p, owner: owner, state: "starting", created: true, lazy: old.lazy, lastUsed: time.Now(), launchChoice: old.launchChoice, startupChoice: old.launchChoice, goalModelUnavailable: old.goalModelUnavailable, events: make([]json.RawMessage, 0, 64), commands: old.commands, agentSent: old.agentSent, receipts: old.receipts, command: old.command, held: old.held, heldChoice: old.heldChoice, guestHeld: old.guestHeld, heldSeq: old.heldSeq, bash: old.bash, givenName: old.givenName, pendingName: old.pendingName}
+	s := &conversation{id: old.id, workspace: old.workspace, cwd: cwd, rpc: p, owner: owner, state: "starting", created: true, lazy: old.lazy, lastUsed: time.Now(), launchChoice: old.launchChoice, startupChoice: old.launchChoice, scheduledModel: old.scheduledModel, goalModelUnavailable: old.goalModelUnavailable, events: make([]json.RawMessage, 0, 64), commands: old.commands, agentSent: old.agentSent, receipts: old.receipts, command: old.command, held: old.held, heldChoice: old.heldChoice, guestHeld: old.guestHeld, heldSeq: old.heldSeq, bash: old.bash, givenName: old.givenName, pendingName: old.pendingName}
 	// Pi kept a name given to the empty conversation only in its memory.
 	if s.pendingName == "" {
 		s.pendingName = old.givenName
@@ -315,7 +315,8 @@ func (c *ConversationController) awaitReady(s *conversation) {
 		c.mu.Unlock()
 		return
 	}
-	if err != nil || !initial.Accepted || s.dead {
+	modelMismatch := s.scheduledModel && (initial.Choice == nil || initial.Choice.Provider != s.launchChoice.Provider || initial.Choice.Model != s.launchChoice.Model)
+	if err != nil || !initial.Accepted || s.dead || modelMismatch {
 		// EOF is not a reap: publishing failure first lets an immediate retry
 		// race the old child (and its writer lock). Finish bounded cleanup
 		// before making the held messages available for another start.
@@ -342,6 +343,9 @@ func (c *ConversationController) awaitReady(s *conversation) {
 				s.startProblem = "pi_start_failed"
 				c.heldFailed(s)
 				failure = startFailureDetail(s, err, initial.Accepted)
+				if modelMismatch && err == nil && initial.Accepted {
+					failure = []any{"detail", "scheduled_model_mismatch"}
+				}
 			}
 		}
 		c.mu.Unlock()

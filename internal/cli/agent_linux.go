@@ -214,13 +214,18 @@ func exchangeAgentPayload(method, path string, input []byte, binary bool) (json.
 	var wire struct {
 		Version int `json:"schema_version"`
 		Error   struct {
-			Code string `json:"code"`
+			Code    string          `json:"code"`
+			Message string          `json:"message"`
+			Details json.RawMessage `json:"details"`
 		} `json:"error"`
 	}
 	if json.Unmarshal(body, &wire) != nil || wire.Version != 1 {
 		return nil, system("invalid_agent_response", "unsupported daemon schema")
 	}
 	if res.StatusCode != 200 {
+		if route, _, _ := strings.Cut(path, "?"); scheduleAgentPath(route) && wire.Error.Code == daemon.ScheduleModelInteractiveOnly && wire.Error.Message != "" {
+			return nil, &cliError{code: wire.Error.Code, message: wire.Error.Message, details: wire.Error.Details, exit: 1}
+		}
 		return nil, agentResponseError(method, path, res.StatusCode, wire.Error.Code)
 	}
 	return json.RawMessage(body), nil
@@ -271,6 +276,10 @@ func agentRequestTimeout(path string) time.Duration {
 	return timeout
 }
 
+func scheduleAgentPath(path string) bool {
+	return path == daemon.AgentSchedulesPath || strings.HasPrefix(path, daemon.AgentSchedulesPath+"/") || path == daemon.AgentScheduleRunsPath
+}
+
 func agentResponseError(method, path string, status int, code string) error {
 	path, _, _ = strings.Cut(path, "?")
 	if path == daemon.AgentWakesPath || strings.HasPrefix(path, daemon.AgentWakesPath+"/") {
@@ -278,7 +287,7 @@ func agentResponseError(method, path string, status int, code string) error {
 			return e
 		}
 	}
-	if path == daemon.AgentSchedulesPath || strings.HasPrefix(path, daemon.AgentSchedulesPath+"/") || path == daemon.AgentScheduleRunsPath {
+	if scheduleAgentPath(path) {
 		if e := scheduleError(code); e != nil {
 			return e
 		}

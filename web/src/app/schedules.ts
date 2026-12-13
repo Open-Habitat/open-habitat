@@ -12,9 +12,19 @@ import { readJSON } from "./readJSON";
 // again after every action, while the place is open, and when a page
 // learns that something changed.
 
+export type ScheduleModelChoice = {
+  provider: string;
+  model: string;
+  source: "explicit" | "workspace_default" | "pi_native";
+};
+export type ScheduleModelRefusal = {
+  code: "model_interactive_only";
+  message: string;
+  choice: ScheduleModelChoice;
+};
 export type RunState = "running" | "done" | "asks" | "failed" | "skipped";
 export type ScheduleRun = {
-  /** Launch choice: empty for native default, absent for unrecorded runs. */
+  /** Checked pair for this attempt; older records can be empty or absent. */
   model?: string;
   n?: number;
   due_at: string;
@@ -29,8 +39,11 @@ export type ScheduleRun = {
     | "interrupted"
     | "workspace_missing"
     | "model_unavailable"
+    | "schedule_model_required"
+    | "model_interactive_only"
     | "capacity"
     | "start_unavailable";
+  refusal?: ScheduleModelRefusal;
   agent_id?: string;
   trigger?: "schedule" | "person" | "agent";
   catch_up_run?: number;
@@ -58,7 +71,8 @@ export type Schedule = Cadence & {
   model?: string;
   notify: "always" | "attention";
   state: "active" | "paused" | "paused_after_failures";
-  paused_by?: "person" | "agent" | "failures" | "workspace";
+  paused_by?: "person" | "agent" | "failures" | "workspace" | "model";
+  model_refusal?: ScheduleModelRefusal;
   paused_at?: string;
   next_run_at?: string;
   new: boolean;
@@ -75,6 +89,10 @@ export type ScheduleList = {
   limits: { active: number; max_active: number };
 };
 type Reply = ScheduleList & { schema_version: 1 };
+const validateDefault = new LazyAjv({ strict: false, addFormats: true })
+  .addSchema(common)
+  .addSchema(schema)
+  .compile<ScheduleModelChoice>({ $ref: `${schema.$id}#/$defs/modelChoice` });
 const validate = new LazyAjv({ strict: false, addFormats: true })
   .addSchema(common)
   .compile<Reply>(schema);
@@ -180,12 +198,19 @@ export function useSchedules(on: boolean, every = 30_000): SchedulesState {
 /** What needs the person: a schedule an agent made that they have not
  * opened, a latest run that failed, a schedule that paused itself. */
 export function needsYou(s: Schedule): boolean {
-  return s.new || s.state === "paused_after_failures" || latestFailed(s);
+  return (
+    s.new ||
+    s.state === "paused_after_failures" ||
+    s.paused_by === "model" ||
+    latestFailed(s)
+  );
 }
 export function latestFailed(s: Schedule): boolean {
   const latest =
     (s.runs ?? []).find((r) => r.state !== "skipped") ?? s.last_run;
-  return latest?.state === "failed";
+  return (
+    latest?.state === "failed" && latest.reason !== "model_interactive_only"
+  );
 }
 export function runningRun(s: Schedule): ScheduleRun | undefined {
   return (
@@ -197,7 +222,7 @@ export function runningRun(s: Schedule): ScheduleRun | undefined {
 export type ScheduleAction = "run_now" | "pause" | "resume" | "delete" | "seen";
 export type ActionOutcome =
   | { kind: "ok"; run?: ScheduleRun }
-  | { kind: "refused"; code: string }
+  | { kind: "refused"; code: string; message?: string }
   | { kind: "uncertain" }
   | { kind: "login" };
 
@@ -205,23 +230,39 @@ export type ActionOutcome =
 export async function scheduleAction(
   csrf: string,
   id: string,
-  action: ScheduleAction,
+  action: ScheduleAction | { setModel: string },
 ): Promise<ActionOutcome> {
   let response: Response | undefined;
   try {
     response = await jsonWrite(
       "schedule.action",
       `${url}/${id}`,
-      { action },
+      typeof action === "string"
+        ? { action }
+        : { action: "set_model", model: action.setModel },
       csrf,
     );
   } catch {
     response = undefined;
   }
+  const conflict = response?.status === 409 ? response.clone() : undefined;
   const outcome = await writeOutcome(response);
   // Even a refused or uncertain write may have changed the list.
   writes++;
   void refreshSchedules();
+  if (
+    outcome.kind === "refused" &&
+    outcome.code === "model_interactive_only" &&
+    conflict
+  ) {
+    const reply = (await readJSON(conflict, 4096).catch(() => undefined)) as
+      | { error?: { message?: unknown } }
+      | undefined;
+    if (typeof reply?.error?.message === "string")
+      return { ...outcome, message: reply.error.message };
+  } else {
+    void conflict?.body?.cancel().catch(() => {});
+  }
   if (outcome.kind !== "ok") return outcome;
   try {
     const reply = (await readJSON(outcome.response, 1 << 20)) as {
@@ -231,6 +272,24 @@ export async function scheduleAction(
   } catch {
     return { kind: "ok" };
   }
+}
+
+export async function scheduleDefault(
+  id: string,
+  signal: AbortSignal,
+): Promise<ScheduleModelChoice | undefined> {
+  const response = await fetch(`${url}/${id}`, {
+    credentials: "same-origin",
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok) return undefined;
+  const value = (await readJSON(response, 4096)) as {
+    schema_version?: unknown;
+    default_selection?: unknown;
+  } | null;
+  if (value?.schema_version === 1 && validateDefault(value.default_selection))
+    return value.default_selection;
 }
 
 /** How many schedules need the person; 0 while unknown. */

@@ -182,6 +182,31 @@ const fi = {
       name: "Poista ajastus",
       lead: "Poistaa ajastuksen vahvistuksen jälkeen. Sen ajot jäävät keskusteluiksi.",
     },
+    SR13: {
+      name: "Valitse ajastukselle malli",
+      lead: "Avaa mallilistan tälle ajastukselle. Oletus näyttää, minkä mallin ajastus perii.",
+      know: "Valinta ei muuta keskustelujesi mallia.",
+      try: "Avaa mallilista",
+    },
+    SR14: {
+      name: "Tallenna malli",
+      lead: "Tallentaa tämän ajastuksen mallin seuraavia ajoja varten.",
+      know: "Keskeytetty ajastus pysyy keskeytettynä, kunnes painat Jatka.",
+    },
+    SR15: {
+      name: "Malli",
+      lead: "Valitse ajastukselle oma malli tai anna sen periä oletus.",
+      know: "Vain keskusteluihin käyviä malleja ei voi tallentaa ajastukselle.",
+    },
+    SR16: {
+      name: "Sulje mallivalinta",
+      lead: "Sulkee listan tallentamatta uutta valintaa.",
+    },
+    SR17: {
+      name: "Avaa Tekoäly-asetukset",
+      lead: "Avaa asetukset, joissa voit kytkeä ajastettuihin ajoihin sopivan mallin.",
+      try: "Avaa Tekoäly-asetukset",
+    },
     WK01: {
       name: "Herätykset",
       lead: "Näyttää seuraavan herätyksen ajan. +N laskee muut odottavat herätykset.",
@@ -2804,6 +2829,31 @@ export const explainModeText = catalog(
       SR12: {
         name: "Delete schedule",
         lead: "Deletes the schedule after you confirm. Its runs stay as conversations.",
+      },
+      SR13: {
+        name: "Choose a model for this schedule",
+        lead: "Opens the model list for this schedule. Default shows which model the schedule inherits.",
+        know: "This choice does not change your chat model.",
+        try: "Open model list",
+      },
+      SR14: {
+        name: "Save model",
+        lead: "Saves the selected model for future runs of this schedule.",
+        know: "A paused schedule stays paused until you choose Resume.",
+      },
+      SR15: {
+        name: "Model",
+        lead: "Give this schedule its own model or let it inherit the default.",
+        know: "Models that are only for chat cannot be saved for a schedule.",
+      },
+      SR16: {
+        name: "Close model picker",
+        lead: "Closes the list without saving a new choice.",
+      },
+      SR17: {
+        name: "Open AI Settings",
+        lead: "Opens the settings where you can connect a model that supports scheduled runs.",
+        try: "Open AI Settings",
       },
       WK01: {
         name: "Wakes",

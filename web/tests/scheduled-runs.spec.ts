@@ -49,7 +49,10 @@ async function signIn(page: Page) {
 }
 
 /** Starts a conversation and has its agent make the schedule. */
-async function agentMakes(page: Page): Promise<string> {
+async function agentMakes(
+  page: Page,
+  input: Omit<typeof schedule, "model"> & { model?: string } = schedule,
+): Promise<string> {
   await page
     .getByRole("navigation")
     .getByTestId("workspace-ordinary-dir")
@@ -73,7 +76,7 @@ async function agentMakes(page: Page): Promise<string> {
       async () => {
         const reply = await page.request.post(
           `/fixture/schedule?id=${encodeURIComponent(id)}`,
-          { data: schedule },
+          { data: input },
         );
         if (reply.ok()) {
           const result = await reply.json();
@@ -197,6 +200,149 @@ test("@scheduled-runs the place counts a new schedule, and the person pauses, re
   await expect(page.getByTestId("schedules-said")).toContainText(
     "README-tarkistus poistettu",
   );
+});
+
+test("@scheduled-runs a chat-only default pauses a run and a schedule-only model repairs it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  const { model: _model, ...inherited } = schedule;
+  const id = await agentMakes(page, inherited);
+  const session = await (await page.request.get("/auth/session")).json();
+  const { schedules } = await (
+    await page.request.get("/api/v1/schedules")
+  ).json();
+  const workspace = schedules[0].workspace_id;
+  const original = {
+    provider: "kimi-coding",
+    model: "chat-fixture",
+    thinking: "off",
+  };
+  const saved = await page.request.put("/api/v1/account/preferences", {
+    headers: {
+      Origin: new URL(page.url()).origin,
+      "X-Agent-Host-CSRF": session.csrf,
+    },
+    data: { workspace_model: { [workspace]: original } },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const explainPrefs = await page.request.put("/api/v1/account/preferences", {
+    headers: {
+      Origin: new URL(page.url()).origin,
+      "X-Agent-Host-CSRF": session.csrf,
+    },
+    data: { experimental: { "explain-mode": true } },
+  });
+  expect(explainPrefs.ok(), await explainPrefs.text()).toBe(true);
+  // The fake Pi catalog predates route metadata; add it without stubbing
+  // any schedule call or the daemon's actual admission decision.
+  await page.route("**/api/v1/pi/models", async (route) => {
+    const response = await route.fetch();
+    const catalog = await response.json();
+    await route.fulfill({
+      response,
+      json: {
+        ...catalog,
+        routes: [
+          {
+            provider: "openai-codex",
+            service: "chatgpt",
+            payment: "subscription",
+            region: "world",
+          },
+          {
+            provider: "kimi-coding",
+            service: "kimi-code",
+            payment: "subscription_key",
+            region: "mainland-china",
+            key_shape: "kimi-code",
+            interactive_only: true,
+          },
+        ],
+      },
+    });
+  });
+  await page.goto(`/schedules?schedule=${id}`);
+  const sentence =
+    "kimi-coding/chat-fixture käy vain keskusteluihin; valitse malli, joka tukee ajastettuja ajoja.";
+  await page.getByTestId("schedule-run-now").click();
+  await expect(page.getByTestId("schedules-said")).toHaveText(sentence);
+  const row = page.getByTestId(`schedule-open-${id}`);
+  await expect(row).toContainText("Odottaa mallia");
+  await expect(row).toContainText(sentence);
+  await expect(page.getByTestId("schedule-model-refusal")).toContainText(
+    sentence,
+  );
+  await page.getByTestId("schedule-pane-runs").locator("summary").click();
+  const attempt = page.getByTestId("schedule-run-1");
+  await expect(attempt).toContainText("Ei aloitettu · Aja nyt");
+  await expect(attempt).toContainText(sentence);
+  await expect(attempt.getByTestId("schedule-run-model")).toHaveText(
+    "kimi-coding/chat-fixture",
+  );
+  await expect(attempt.getByRole("button")).toHaveCount(0);
+  await page.getByTestId("schedule-resume").click();
+  await expect(page.getByTestId("schedule-model-setting")).toBeVisible();
+  const picker = page.getByTestId("schedule-model-choice");
+  await expect(picker.locator('option[value=""]')).toContainText(
+    "kimi-coding/chat-fixture",
+  );
+  await expect(picker.locator('option[value=""]')).toHaveJSProperty(
+    "disabled",
+    true,
+  );
+  const save = page.getByTestId("schedule-model-save");
+  await expect(save).toBeDisabled();
+  await picker.selectOption("openai-codex/gpt-6-astra");
+  await page.getByTestId("account-menu-trigger").click();
+  await page.getByTestId("menu-explain").click();
+  const card = page.getByTestId("explain-card");
+  await page.getByTestId("schedule-model-edit").hover();
+  await expect(card).toHaveAttribute("data-card", "SR13");
+  await save.hover();
+  await expect(card).toHaveAttribute("data-card", "SR14");
+  await expect(card).toContainText("Keskeytetty ajastus pysyy keskeytettynä");
+  await save.click();
+  await expect(picker).toBeVisible(); // Save is a lasting action: Explain mode waits.
+  await page.getByTestId("explain-stop").click();
+  await save.click();
+  await expect(row.getByTestId("schedule-model")).toHaveText(
+    "openai-codex/gpt-6-astra",
+  );
+  await expect(row).toContainText("Odottaa mallia");
+  await page.getByTestId("schedule-resume").click();
+  await expect(row).toContainText("Seuraava ajo");
+  await expect(row).not.toContainText("Odottaa mallia");
+  const prefs = await (
+    await page.request.get("/api/v1/account/preferences")
+  ).json();
+  expect(prefs.workspace_models[workspace]).toMatchObject(original);
+
+  const english = await page.request.put("/api/v1/account/preferences", {
+    headers: {
+      Origin: new URL(page.url()).origin,
+      "X-Agent-Host-CSRF": session.csrf,
+    },
+    data: { language: "en-GB" },
+  });
+  expect(english.ok(), await english.text()).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-GB");
+  await page.getByTestId("navigation-open").click();
+  await page.getByTestId("account-menu-trigger").click();
+  await page.getByTestId("menu-explain").click();
+  await page
+    .getByRole("button", { name: "Close navigation" })
+    .and(page.getByTestId("close-navigation"))
+    .click();
+  await page.getByTestId("schedule-model-edit").hover();
+  await expect(card).toHaveAttribute("data-card", "SR13");
+  await expect(card).toContainText(
+    "This choice does not change your chat model.",
+  );
+  await expect(card).toBeInViewport();
 });
 
 test("@scheduled-runs on a phone the list opens one schedule with a way back", async ({

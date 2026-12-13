@@ -118,6 +118,8 @@ type ConversationController struct {
 	// stand in for starting a run's conversation and reading its outcome in
 	// unit tests.
 	scheduleFire sync.Mutex
+	// Serialize selection edits while native model validation runs outside the file lock.
+	scheduleEdit sync.Mutex
 	// scheduleStarting holds the runs reserved and still being started
 	// (schedule id#n), so settling outcomes elsewhere never takes one for
 	// a run this daemon abandoned. Guarded by scheduleStartingMu.
@@ -253,6 +255,9 @@ type conversation struct {
 	idleSince    time.Time        // first consecutive idle observation; reset by busy observations
 	lastUsed     time.Time        // last start or prompt; makeRoom stops the longest unused idle child first
 	presentAt    time.Time        // the browser's latest report that the person is here (POST .../presence)
+
+	// A scheduled prompt must not be delivered if Pi picked a different model.
+	scheduledModel bool
 	// Why and when this child stopped, and the stop it was started from: the
 	// facts of the rest card (rest_linux.go). Daemon memory only, like
 	// receipts; a daemon restart is itself the cause of every later rest.
@@ -704,6 +709,12 @@ func (c *ConversationController) list(w http.ResponseWriter) {
 }
 
 func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) {
+	c.createConversation(w, r, nil)
+}
+
+// A scheduled start supplies a concrete, already validated pair from the
+// daemon's resolver. The browser and agent create routes never set scheduled.
+func (c *ConversationController) createConversation(w http.ResponseWriter, r *http.Request, scheduled *scheduleModelChoice) {
 	var body struct {
 		WorkspaceID string          `json:"workspace_id"`
 		Multiplayer *bool           `json:"multiplayer"`
@@ -762,7 +773,15 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	goalModelUnavailable := false
-	if !multiplayer {
+	if scheduled != nil {
+		if body.Provider != scheduled.Provider || body.Model != scheduled.Model || body.Thinking != scheduled.thinking || multiplayer || goalModel != "" || body.NewWorktree != nil {
+			snapshotError(w, 400, "invalid_request")
+			return
+		}
+		if scheduled.Source == "workspace_default" {
+			source = "workspace"
+		}
+	} else if !multiplayer {
 		var requested *piStartupChoice
 		if goalModel != "" {
 			provider, model, _ := strings.Cut(goalModel, "/")
@@ -865,6 +884,7 @@ func (c *ConversationController) create(w http.ResponseWriter, r *http.Request) 
 	if !multiplayer && body.Model != "" {
 		s.startupChoice = &piStartupChoice{Provider: body.Provider, Model: body.Model, Thinking: body.Thinking, Source: source}
 		s.launchChoice = s.startupChoice
+		s.scheduledModel = scheduled != nil
 	}
 	c.sessions[id] = s
 	releaseOwner = false

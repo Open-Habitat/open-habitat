@@ -11,6 +11,7 @@ import { schedulesText } from "../text/schedules";
 import { agentTitle } from "./agentTitle";
 import { usePlaceNavigation, usePlaceSearchParams } from "./placeNavigation";
 import { ScheduleDeleteDialog } from "./ScheduleLines";
+import { ScheduleModelSetting } from "./ScheduleModelSetting";
 import {
   needsYou,
   refreshSchedules,
@@ -42,8 +43,8 @@ import "../components/Schedules.css";
 // every schedule in a list, the chosen one beside it with its cadence and
 // next run, the prompt as the message every run starts with, and three
 // disclosures for its runs, its origin and its settings. The person runs
-// now, pauses, resumes and deletes here; anything else they ask an agent
-// for, so the one change that is not a button opens a conversation.
+// now, pauses, resumes, sets a model and deletes here. Prompt and cadence
+// changes go through a conversation.
 
 type Pane = "runs" | "origin" | "settings";
 const panes: Pane[] = ["runs", "origin", "settings"];
@@ -227,7 +228,14 @@ export function SchedulesPage({
 function StateBadges({ s }: { s: Schedule }) {
   const t = useText(schedulesText);
   const h = health(s);
-  const tone = h === "ok" ? "success" : h === "paused" ? "neutral" : "danger";
+  const tone =
+    h === "ok"
+      ? "success"
+      : h === "paused"
+        ? "neutral"
+        : h === "pausedModel"
+          ? "warning"
+          : "danger";
   return (
     <span className="sc-badges" data-testid="schedule-state" data-state={h}>
       {s.new ? (
@@ -286,7 +294,7 @@ function ListRow({
         <span className="sc-row-meta">
           {s.state === "active" && s.next_run_at && enabled
             ? `${t.nextRun} ${fullTime(s.next_run_at)}`
-            : noRunsText(s, enabled)}
+            : (s.model_refusal?.message ?? noRunsText(s, enabled))}
         </span>
       </button>
     </li>
@@ -321,14 +329,25 @@ function Detail({
   const t = useText(schedulesText);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [editingModel, setEditingModel] = useState(false);
+  const modelButton = useRef<HTMLButtonElement>(null);
+  const closeModel = () => {
+    setEditingModel(false);
+    // The trigger remains mounted and is the next useful control.
+    requestAnimationFrame(() => modelButton.current?.focus());
+  };
   const running = runningRun(s);
   const workspace = workspaceName(places, s.workspace_id);
-  const act = async (action: ScheduleAction) => {
+  const act = async (action: ScheduleAction | { setModel: string }) => {
     if (!csrf || busy) return;
     setBusy(true);
     const outcome = await scheduleAction(csrf, s.id, action);
     setBusy(false);
     if (outcome.kind === "ok") {
+      if (typeof action === "object") {
+        onSaid(t.modelSaved);
+        closeModel();
+      }
       if (action === "pause") onSaid(t.paused(s.name));
       if (action === "resume") onSaid(t.resumed(s.name));
       if (action === "delete") {
@@ -342,7 +361,20 @@ function Detail({
             : t.runStarted,
         );
     } else if (outcome.kind === "refused") {
-      onSaid(t.failed[outcome.code as keyof typeof t.failed] ?? t.failed.other);
+      onSaid(
+        outcome.message ??
+          t.failed[outcome.code as keyof typeof t.failed] ??
+          t.failed.other,
+      );
+      if (
+        action === "resume" &&
+        [
+          "model_interactive_only",
+          "schedule_model_required",
+          "model_unavailable",
+        ].includes(outcome.code)
+      )
+        setEditingModel(true);
     } else if (outcome.kind !== "login") onSaid(t.failed.other);
   };
   const change = () => {
@@ -456,6 +488,37 @@ function Detail({
           />
         </div>
       </header>
+      <div className="sc-model-setting">
+        {s.model_refusal ? (
+          <div className="sc-fail" data-testid="schedule-model-refusal">
+            <Icon name="warning" aria-hidden="true" />
+            <div>
+              <p>{s.model_refusal.message}</p>
+              <p>{t.modelPaused}</p>
+            </div>
+          </div>
+        ) : null}
+        <ControlButton
+          ref={modelButton}
+          size="inline"
+          variant="quiet"
+          data-testid="schedule-model-edit"
+          aria-expanded={editingModel}
+          isDisabled={!csrf || busy}
+          onPress={() => (editingModel ? closeModel() : setEditingModel(true))}
+        >
+          {t.chooseModel}
+        </ControlButton>
+        {editingModel ? (
+          <ScheduleModelSetting
+            key={s.workspace_id}
+            schedule={s}
+            busy={busy}
+            onClose={closeModel}
+            onSave={(model) => void act({ setModel: model })}
+          />
+        ) : null}
+      </div>
       <section className="sc-hero" aria-label={t.title}>
         <div
           className="sc-when"
@@ -591,9 +654,10 @@ function RunsPane({
         <p className="sc-fail" data-testid="schedule-run-failed">
           <Icon name="warning" aria-hidden="true" />
           <span>
-            {t.failedNote(
-              latest.reason ? t.reason[latest.reason] : t.state.failed,
-            )}{" "}
+            {latest.refusal?.message ??
+              t.failedNote(
+                latest.reason ? t.reason[latest.reason] : t.state.failed,
+              )}{" "}
             <ControlButton
               size="inline"
               variant="quiet"
@@ -612,11 +676,12 @@ function RunsPane({
             r.model !== undefined && r.model !== (s.model ?? "");
           const modelId = `sc-run-model-${s.id}-${r.n}`;
           const what: ReactNode =
-            r.state === "skipped"
+            r.refusal?.message ??
+            (r.state === "skipped"
               ? `${r.reason ? t.reason[r.reason] : t.state.skipped}; ${r.catch_up_run ? t.catchUp(r.catch_up_run) : t.noConversation}`
               : r.state === "failed" && r.reason
                 ? `${t.reason[r.reason]}${duration(r) ? ` · ${duration(r)}` : ""}`
-                : duration(r);
+                : duration(r));
           const body = (
             <>
               <span className="sc-run-icon" aria-hidden="true">
@@ -630,7 +695,10 @@ function RunsPane({
                 {shortDay(r.started_at ?? r.due_at)}{" "}
                 {clockOf(r.started_at ?? r.due_at)}
               </span>
-              <span className="sc-run-state">{runStateLabel(r)}</span>
+              <span className="sc-run-state">
+                {runStateLabel(r)}
+                {r.refusal && r.trigger === "person" ? ` · ${t.runNow}` : ""}
+              </span>
               <span className="sc-run-what">
                 {what}
                 {showModel ? (

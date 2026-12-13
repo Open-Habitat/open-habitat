@@ -15,10 +15,28 @@ const reportStorage = error => {
   if (code) process.stderr.write(code + '\n');
 };
 let rejection;
-try {
+async function main() {
   if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.10.0') throw Error('version');
-  if (!['list', 'select', 'initialize-claude'].includes(action)) throw Error('action');
+  if (!['list', 'select', 'initialize-claude', 'schedule-default'].includes(action)) throw Error('action');
   const { ModelRuntime, SettingsManager } = await import(pathToFileURL(entry).href);
+  if (action === 'schedule-default') {
+    const cwd = process.cwd();
+    const dir = join(process.env.HOME, '.pi', 'agent');
+    const { hasTrustRequiringProjectResources, ProjectTrustStore } = await import(new URL('./core/trust-manager.js', pathToFileURL(entry)).href);
+    const approved = selected === 'approve';
+    const hasProjectSettings = existsSync(join(cwd, '.pi', 'settings.json'));
+    const trust = !approved && hasProjectSettings ? new ProjectTrustStore(dir).get(cwd) : false;
+    const needsTrust = !approved && hasProjectSettings && hasTrustRequiringProjectResources(cwd);
+    // Do not guess the answer to a project trust prompt or pick a different
+    // account from a scoped list/automatic fallback. This read starts no Pi.
+    const settings = SettingsManager.create(cwd, dir, { projectTrusted: approved || (trust ?? !needsTrust) });
+    for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('settings'); }
+    const unresolved = (trust === null && needsTrust) || settings.getEnabledModels()?.length;
+    process.stdout.write(JSON.stringify({ schema_version: 1, models: [],
+      default_provider: unresolved ? null : settings.getDefaultProvider() ?? null,
+      default_model: unresolved ? null : settings.getDefaultModel() ?? null }) + '\n');
+    return;
+  }
   // Load Pi's native provider configuration and cached catalog, without refreshing
   // unrelated providers or executing their configured API-key resolvers.
   let catalogStatus = 'native_cached';
@@ -150,7 +168,8 @@ try {
     models: models.map(m => ({ provider: m.provider, id: m.id, name: m.name, thinking_levels: levels(m),
       context_window: limit(m.contextWindow) || undefined, compaction_reserve_tokens: reserve(m) })) };
   process.stdout.write(JSON.stringify(result) + '\n');
-} catch (error) {
+}
+try { await main(); } catch (error) {
   reportStorage(error);
   // The provider may include tokens and response bodies in errors.
   process.stdout.write(JSON.stringify({ error: rejection ?? 'native_unavailable' }) + '\n');

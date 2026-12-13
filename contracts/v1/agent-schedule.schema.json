@@ -19,6 +19,7 @@
       "type": "boolean"
     },
     "schedule": { "$ref": "#/$defs/schedule" },
+    "default_selection": { "$ref": "#/$defs/modelChoice", "description": "GET /api/v1/schedules/<id>: the inherited choice if the person clears the schedule model." },
     "schedule_id": { "$ref": "#/$defs/scheduleId" },
     "name": { "$ref": "#/$defs/name" },
     "schedules": {
@@ -81,6 +82,25 @@
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9._-]{0,39}/[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$"
     },
+    "modelChoice": {
+      "type": "object", "additionalProperties": false,
+      "required": ["provider", "model", "source"],
+      "properties": {
+        "provider": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,39}$" },
+        "model": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$" },
+        "source": { "enum": ["explicit", "workspace_default", "pi_native"] }
+      }
+    },
+    "modelRefusal": {
+      "description": "An interactive-only route was refused before launch. The HTTP error carries the same code and message, with choice in error.details.",
+      "type": "object", "additionalProperties": false,
+      "required": ["code", "message", "choice"],
+      "properties": {
+        "code": { "const": "model_interactive_only" },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "choice": { "$ref": "#/$defs/modelChoice" }
+      }
+    },
     "run": {
       "description": "One run. n is the run's number; a skipped run has none, no conversation, a reason (missed: Habitat could not start it on time, previous_running: the previous run still went) and catch_up_run naming the late run made instead. state running while its conversation's turn goes on, asks while it waits on the person's answer, failed (reason start_failed, turn_error, interrupted, workspace_missing, model_unavailable, capacity, start_unavailable) or done when the model's answer ends the turn. late_seconds when it started more than two minutes after due_at. trigger person for the person's Aja nyt, agent for schedule-run create.",
       "type": "object",
@@ -92,16 +112,20 @@
         "started_at": { "$ref": "common.schema.json#/$defs/timestamp" },
         "ended_at": { "$ref": "common.schema.json#/$defs/timestamp" },
         "state": { "enum": ["running", "done", "asks", "failed", "skipped"] },
-        "reason": { "enum": ["missed", "previous_running", "start_failed", "turn_error", "interrupted", "workspace_missing", "model_unavailable", "capacity", "start_unavailable"] },
+        "reason": { "enum": ["missed", "previous_running", "start_failed", "turn_error", "interrupted", "workspace_missing", "model_unavailable", "schedule_model_required", "model_interactive_only", "capacity", "start_unavailable"] },
+        "refusal": { "$ref": "#/$defs/modelRefusal" },
         "agent_id": { "$ref": "common.schema.json#/$defs/agentId" },
         "trigger": { "enum": ["schedule", "person", "agent"] },
         "model": {
-          "description": "The model selected by the schedule or workspace at launch, not the current setting. Empty means no such choice was recorded. Omitted on skipped runs and records predating model tracking.",
+          "description": "The pair resolved for this attempt, including a refused attempt, not the current setting. Empty or absent if no pair was recorded.",
           "oneOf": [{ "$ref": "#/$defs/modelId" }, { "const": "" }]
         },
         "catch_up_run": { "type": "integer", "minimum": 1 },
         "late_seconds": { "type": "integer", "minimum": 1 }
-      }
+      },
+      "if": { "required": ["reason"], "properties": { "reason": { "const": "model_interactive_only" } } },
+      "then": { "required": ["refusal", "model"], "properties": { "state": { "const": "failed" }, "model": { "$ref": "#/$defs/modelId" } }, "not": { "required": ["agent_id"] } },
+      "else": { "not": { "required": ["refusal"] } }
     },
     "schedule": {
       "description": "One schedule as the Ajastukset page and schedule list show it. every daily, weekdays, weekly (on) or monthly (day); time is wall-clock HH:MM in zone, so it stays the same across daylight saving. cadence_text says it in English for the agent; the browser says it in the person's language from the fields. state active (next_run_at), paused (paused_by person or agent) or paused_after_failures (paused_by failures after three failed runs in a row, or workspace when the workspace is gone). new until the person has opened it.",
@@ -122,7 +146,8 @@
         "model": { "$ref": "#/$defs/modelId", "description": "Explicit model for future runs; absent means the workspace preference or native default at launch." },
         "notify": { "enum": ["always", "attention"] },
         "state": { "enum": ["active", "paused", "paused_after_failures"] },
-        "paused_by": { "enum": ["person", "agent", "failures", "workspace"] },
+        "paused_by": { "enum": ["person", "agent", "failures", "workspace", "model"] },
+        "model_refusal": { "$ref": "#/$defs/modelRefusal", "description": "Why this schedule stopped; retained until explicit resume, even after its model is repaired." },
         "paused_at": { "$ref": "common.schema.json#/$defs/timestamp" },
         "next_run_at": { "$ref": "common.schema.json#/$defs/timestamp" },
         "new": { "type": "boolean" },
@@ -136,7 +161,8 @@
         { "if": { "properties": { "every": { "const": "weekly" } } }, "then": { "required": ["on"], "not": { "required": ["day"] } } },
         { "if": { "properties": { "every": { "const": "monthly" } } }, "then": { "required": ["day"], "not": { "required": ["on"] } } },
         { "if": { "properties": { "every": { "enum": ["daily", "weekdays"] } } }, "then": { "allOf": [{ "not": { "required": ["on"] } }, { "not": { "required": ["day"] } }] } },
-        { "if": { "properties": { "state": { "const": "active" } } }, "then": { "not": { "required": ["paused_by"] } }, "else": { "required": ["paused_by"], "not": { "required": ["next_run_at"] } } }
+        { "if": { "properties": { "state": { "const": "active" } } }, "then": { "not": { "required": ["paused_by"] } }, "else": { "required": ["paused_by"], "not": { "required": ["next_run_at"] } } },
+        { "if": { "required": ["paused_by"], "properties": { "paused_by": { "const": "model" } } }, "then": { "required": ["model_refusal"], "properties": { "state": { "const": "paused" } } }, "else": { "not": { "required": ["model_refusal"] } } }
       ]
     },
     "personRequest": {
@@ -144,7 +170,13 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["action"],
-      "properties": { "action": { "enum": ["run_now", "pause", "resume", "delete", "seen"] } }
+      "properties": {
+        "action": { "enum": ["run_now", "pause", "resume", "delete", "seen", "set_model"] },
+        "model": { "oneOf": [{ "$ref": "#/$defs/modelId" }, { "const": "" }], "description": "Set this schedule's own pair, or use the empty string to inherit. Does not resume the schedule." }
+      },
+      "if": { "properties": { "action": { "const": "set_model" } } },
+      "then": { "required": ["model"] },
+      "else": { "not": { "required": ["model"] } }
     }
   }
 }
