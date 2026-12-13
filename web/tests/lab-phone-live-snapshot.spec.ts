@@ -45,7 +45,9 @@ test("a phone can open the workspace list during a long streamed tool call", asy
       .toBe(true);
     const phone = await context.newPage();
     await phone.goto("/workspaces");
-    await phone.getByTestId("navigation-open").click();
+    const opener = phone.getByTestId("navigation-open");
+    await expect(opener).toBeVisible();
+    await opener.click();
     await expect(
       phone
         .getByTestId("workspace-navigation")
