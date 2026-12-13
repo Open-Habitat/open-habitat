@@ -32,7 +32,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Fixed
 
-- Scrolling down a long reply no longer snaps you back when the page adjusts around it.
+- Scrolling down a long reply no longer snaps you back when the page adjusts around it. Saved history also keeps your reading place when formatted text finishes loading.
 - New while you were away no longer recounts messages you've read or takes you back to an old divider. The divider sits on its own row, above the new messages.
 - Opening a conversation or sending a message keeps the conversation steady while history and the new turn load.
 - The model picker and neighboring detail pop-ups stay inside the conversation pane instead of being clipped by the sidebar, including on narrow screens.
