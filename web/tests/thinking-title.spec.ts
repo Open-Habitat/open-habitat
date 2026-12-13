@@ -11,6 +11,7 @@ test("@thinking-title @a11y reasoning titles stay on their own disclosure row in
   // tests production rendering, not native Pi's choice of summary wording.
   await page.route("**/api/v1/agents/*/history?*", async (route) => {
     const response = await route.fetch();
+    if (response.status() === 304) return route.fulfill({ response });
     const json = await response.json();
     if (!json.entries) return route.fulfill({ response });
     const content = (text: string) => ({

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
+import { fetchHistoryForRewrite } from "./history-rewrite";
 import { expect, test } from "./worker-host";
 
 test.use({
@@ -48,7 +49,7 @@ test("@turn-work-row summary row and work nodes line up with the turn", async ({
   // The summary rows then also sit right below and above the person's own
   // messages.
   await page.route("**/api/v1/agents/*/history*", async (route) => {
-    const response = await route.fetch();
+    const response = await fetchHistoryForRewrite(route);
     const body = await response.json();
     const entries: {
       kind: string;

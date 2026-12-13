@@ -14,6 +14,7 @@ test("Markdown preview keeps its rail, keyboard focus and source on desktop and 
   const draft = `# Draft\n\n${Array.from({ length: 18 }, (_, i) => `Paragraph ${i}.\n`).join("\n")}\n| A | B |\n| --- | --- |\n| one | two |\n`;
   await page.route("**/api/v1/agents/*/history?*", async (route) => {
     const response = await route.fetch();
+    if (response.status() === 304) return route.fulfill({ response });
     const json = await response.json();
     if (json.entries)
       json.entries = [

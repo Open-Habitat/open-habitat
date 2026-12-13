@@ -29,6 +29,7 @@ test("Markdown tables keep short cells whole and scroll a wide table in its own 
 }) => {
   await page.route("**/api/v1/agents/*/history?*", async (route) => {
     const response = await route.fetch();
+    if (response.status() === 304) return route.fulfill({ response });
     const json = await response.json();
     if (json.entries)
       json.entries = [

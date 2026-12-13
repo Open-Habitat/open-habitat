@@ -1,5 +1,6 @@
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
+import { fetchHistoryForRewrite } from "./history-rewrite";
 import { expect, test } from "./lab-host";
 
 test.use({
@@ -45,7 +46,7 @@ test("a saved long opening reply survives an exhausted preview budget and two to
   let agentId = "";
   let blockIndex = -1;
   await page.route("**/api/v1/agents/*/history*", async (route) => {
-    const response = await route.fetch();
+    const response = await fetchHistoryForRewrite(route);
     const body = await response.json();
     const entry = body.entries.find(
       (e: { kind: string; blocks?: { type: string }[] }) =>
