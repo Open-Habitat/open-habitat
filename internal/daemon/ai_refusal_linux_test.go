@@ -134,6 +134,8 @@ func TestHistoryNamesADamagedBridgeTranscript(t *testing.T) {
 		// proxy is not running: any provider's failed turn names it.
 		{`{"role":"assistant","provider":"anthropic","stopReason":"error","errorMessage":"424 {\"type\":\"error\",\"error\":{\"message\":\"key_proxy_down: The AI key of this account is kept by the proxy\"}}","content":[]}`, "key_proxy_down"},
 		{`{"role":"assistant","provider":"openai","stopReason":"stop","errorMessage":"key_proxy_down: ","content":[]}`, ""},
+		{`{"role":"assistant","provider":"anthropic","stopReason":"error","errorMessage":"400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"server_model_key_refused: The server's model key was refused. Ask your administrator.\"}}","content":[]}`, "server_model_key_refused"},
+		{`{"role":"assistant","provider":"anthropic","stopReason":"error","errorMessage":"400 invalid_request_error: supply the anthropic-workspace-id header","content":[]}`, ""},
 	} {
 		if got := nativeBlocks(nativeEntry{ID: "e1", Type: "message", Message: []byte(tc.message)}).TurnFailure; got != tc.want {
 			t.Errorf("%s: turn_failure %q, want %q", tc.message, got, tc.want)

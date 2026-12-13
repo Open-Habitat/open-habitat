@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/anthropickey"
 	"github.com/open-habitat/open-habitat/internal/bootguard"
 	"github.com/open-habitat/open-habitat/internal/provision"
 	"golang.org/x/sys/unix"
@@ -449,7 +450,7 @@ func applyNative(ctx context.Context, req ApplyRequest) (ApplyResult, error) {
 			}
 			return inputBindingProduct(ctx, path, product)
 		})
-	}, complete: n.complete, revalidate: n.revalidate, fence: n.failureFence,
+	}, complete: n.complete, revalidate: n.revalidate, checkNewInputs: n.checkMultiplayerKeyScope, fence: n.failureFence,
 		steps: []applyStep{{"quiescing", n.closeEntries}, {"staging", n.stage}, {"initializing", n.initialize}, {"activating", n.activate}, {"converging", n.converge}, {"verifying", n.verify}, {"verified", n.openEntries}}}
 	d.resumeSteps = func(o Operation) ([]applyStep, error) {
 		if lateApplyPhase(o.Phase) {
@@ -838,6 +839,29 @@ func (n *nativeApply) revalidate(ctx context.Context, path string) error {
 	return nil
 }
 
+func (n *nativeApply) checkMultiplayerKeyScope(ctx context.Context) error {
+	if mp := n.site.Multiplayer; mp != nil && mp.Provider == "anthropic" {
+		key, err := readMultiplayerKey(mp.APIKeyFile)
+		if err != nil {
+			return err
+		}
+		if anthropickey.Probe(ctx, key) {
+			return anthropickey.ErrWorkspaceScope
+		}
+		return ctx.Err()
+	}
+	return nil
+}
+
+func readMultiplayerKey(path string) (string, error) {
+	b, err := readSecret(path)
+	key := strings.TrimSuffix(string(b), "\n")
+	if err != nil || len(key) < 8 || len(key) > 512 || !strings.HasPrefix(key, "sk-") || strings.ContainsFunc(key, func(r rune) bool { return r < '!' || r > '~' }) {
+		return "", errors.New("invalid multiplayer API key file")
+	}
+	return key, nil
+}
+
 func gatewayDesired(s Site) (map[string][]byte, error) {
 	result := map[string][]byte{}
 	for name, source := range map[string]string{"tls.crt": s.Gateway.TLSCertFile, "tls.key": s.Gateway.TLSKeyFile} {
@@ -857,10 +881,9 @@ func gatewayDesired(s Site) (map[string][]byte, error) {
 	}
 	result["gateway.json"] = gatewayConfiguration(s, strings.TrimSuffix(string(secret), "\n"))
 	if s.Multiplayer != nil {
-		b, err := readSecret(s.Multiplayer.APIKeyFile)
-		key := strings.TrimSuffix(string(b), "\n")
-		if err != nil || len(key) < 8 || len(key) > 512 || !strings.HasPrefix(key, "sk-") || strings.ContainsFunc(key, func(r rune) bool { return r < '!' || r > '~' }) {
-			return nil, errors.New("invalid multiplayer API key file")
+		key, err := readMultiplayerKey(s.Multiplayer.APIKeyFile)
+		if err != nil {
+			return nil, err
 		}
 		// gateway.json lives in the same root-owned, gateway-readable
 		// directory as the TLS private key and OAuth client secret. Keeping

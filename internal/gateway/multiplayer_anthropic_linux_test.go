@@ -3,6 +3,7 @@
 package gateway
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -26,7 +27,7 @@ func TestMultiplayerAnthropicSearchUsesOnlyHolderCredential(t *testing.T) {
 	}))
 	defer upstream.Close()
 	p := MultiplayerInference{Provider: "anthropic", APIKey: key, Models: []string{model}, DefaultModel: model}
-	h := p.inferenceHandler(func(*http.Request) bool { return true }, upstream.Client(), upstream.URL+"/v1/messages")
+	h := p.inferenceHandler(func(*http.Request) bool { return true }, upstream.Client(), upstream.URL+"/v1/messages", nil)
 	valid := `{"model":"` + model + `","max_tokens":256,"stream":false,"system":[{"type":"text","text":"synthetic"}],"messages":[{"role":"user","content":"search"}],"tools":[{"name":"read","input_schema":{"type":"object"}},{"type":"web_search_20250305","name":"web_search","max_uses":3}]}`
 	for _, tc := range []struct {
 		path, body string
@@ -54,5 +55,31 @@ func TestMultiplayerAnthropicSearchUsesOnlyHolderCredential(t *testing.T) {
 		if w.Code != tc.code || strings.Contains(w.Body.String(), key) || tc.code == 200 && !strings.Contains(w.Body.String(), "event: message_stop") {
 			t.Errorf("%s %s: wanted %d, got %d %q", tc.path, tc.body, tc.code, w.Code, w.Body.String())
 		}
+	}
+}
+
+func TestMultiplayerAnthropicWorkspaceRefusalIsSafeAndActionable(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("anthropic-workspace-id") != "" {
+			t.Error("forwarded a workspace header from the caller")
+		}
+		w.WriteHeader(400)
+		_, _ = w.Write([]byte(`{"type":"error","error":{"type":"invalid_request_error","message":"Supply the anthropic-workspace-id header for synthetic-private-key"}}`))
+	}))
+	defer upstream.Close()
+	var logs bytes.Buffer
+	p := MultiplayerInference{Provider: "anthropic", APIKey: "synthetic-private-key", Models: []string{"claude-example"}, DefaultModel: "claude-example"}
+	h := p.inferenceHandler(func(*http.Request) bool { return true }, upstream.Client(), upstream.URL+"/v1/messages", CallbackLogger(&logs))
+	for range 2 {
+		r := httptest.NewRequest("POST", "/v1/messages", strings.NewReader(`{"model":"claude-example","max_tokens":32,"messages":[{"role":"user","content":"hello"}]}`))
+		r.Header.Set("anthropic-workspace-id", "synthetic-caller-workspace")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if body := w.Body.String(); w.Code != 400 || !strings.Contains(body, "server_model_key_refused: The server's model key was refused. Ask your administrator.") || strings.Contains(body, "anthropic-workspace-id") || strings.Contains(body, p.APIKey) {
+			t.Fatalf("unsafe or unhelpful response: %d %s", w.Code, body)
+		}
+	}
+	if log := logs.String(); strings.Count(log, "anthropic_workspace_key_required") != 1 || !strings.Contains(log, "organization-scoped") || !strings.Contains(log, "workspace-scoped key") || strings.Contains(log, p.APIKey) {
+		t.Fatalf("unsafe, repeated or unhelpful log: %s", log)
 	}
 }

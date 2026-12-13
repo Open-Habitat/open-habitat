@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -144,6 +145,37 @@ func TestSiteKeySetReadDelete(t *testing.T) {
 }
 
 // Root's control path is the same writer, and its dry runs write nothing.
+func TestOrganizationScopedSiteKeyIsNotStoredOrOffered(t *testing.T) {
+	h, a, cookie, csrf, admin := signedIn(t)
+	keyFile := withSiteKeyFile(t, a, admin)
+	calls := 0
+	a.siteKeyScopeProbe = func(_ context.Context, key string) bool {
+		calls++
+		if key != anthropicKey {
+			t.Error("probed the wrong candidate")
+		}
+		return true
+	}
+	body := `{"provider":"anthropic","key":"` + anthropicKey + `"}`
+	w := siteKeyPost(h, cookie, "wrong-csrf", "set", body)
+	if w.Code != 403 || calls != 0 {
+		t.Fatalf("unauthorized request reached the probe: %d, %d calls", w.Code, calls)
+	}
+	w = siteKeyPost(h, cookie, csrf, "set", body)
+	if w.Code != 400 || errorCode(t, w) != "anthropic_workspace_key_required" || strings.Contains(w.Body.String(), anthropicKey) {
+		t.Fatalf("unexpected HTTP refusal: %d %s", w.Code, w.Body)
+	}
+	for _, op := range []string{"ai_key_set_check", "ai_key_set"} {
+		_, err := a.AdminControl(t.Context(), []byte(`{"operation":"`+op+`",`+body[1:]))
+		if err == nil || AdminControlError(err) != "anthropic_workspace_key_required" {
+			t.Fatalf("%s: %v", op, err)
+		}
+	}
+	if _, err := os.Stat(keyFile); !os.IsNotExist(err) || a.siteKeyView() != nil || calls != 3 {
+		t.Fatalf("refusal changed the stored key or skipped a check: stat %v, %d calls", err, calls)
+	}
+}
+
 func TestSiteKeyControlDryRunWritesNothing(t *testing.T) {
 	_, a, _, _, admin := signedIn(t)
 	keyFile := withSiteKeyFile(t, a, admin)

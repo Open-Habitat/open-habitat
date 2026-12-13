@@ -6,12 +6,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/open-habitat/open-habitat/internal/provision"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/provision"
 )
 
 func TestApplyApprovalAndNoWrite(t *testing.T) {
@@ -44,6 +45,45 @@ func TestApplyApprovalAndNoWrite(t *testing.T) {
 		if !errors.Is(err, ErrStalePlan) {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestApplyChecksNewInputsBeforeBeginning(t *testing.T) {
+	refused := errors.New("synthetic prospective input refusal")
+	for _, tc := range []struct {
+		name string
+		want error
+	}{
+		{"refused", refused},
+		{"changed during check", ErrStalePlan},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			planID := strings.Repeat("a", 64)
+			binding := "approved-inputs"
+			dir := filepath.Join(t.TempDir(), "operation")
+			d := applyDriver{
+				journal: dir, owner: uint32(os.Geteuid()), now: time.Now,
+				observe: func(context.Context, string) (Plan, error) {
+					return Plan{PlanID: planID, Approvable: true}, nil
+				},
+				binding:  func(context.Context, string) (string, error) { return binding, nil },
+				complete: func(context.Context) (bool, error) { return false, nil },
+				checkNewInputs: func(context.Context) error {
+					if tc.want == refused {
+						return refused
+					}
+					binding = "changed-inputs"
+					return nil
+				},
+				fence: func(context.Context) error { t.Fatal("fenced for a preflight failure"); return nil },
+			}
+			if _, err := executeApply(t.Context(), ApplyRequest{SitePath: "/site.json", ApprovedPlan: planID}, d); !errors.Is(err, tc.want) {
+				t.Fatalf("got %v, want %v", err, tc.want)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "active.json")); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("preflight wrote an active operation: %v", err)
+			}
+		})
 	}
 }
 

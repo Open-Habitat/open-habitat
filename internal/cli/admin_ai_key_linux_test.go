@@ -13,11 +13,11 @@ import (
 )
 
 // viaGatewayWithKey is viaGateway with the site AI key file beside the state.
-func viaGatewayWithKey(t *testing.T) string {
+func viaGatewayWithKey(t *testing.T, scopeProbe func(context.Context, string) bool) string {
 	t.Helper()
 	dir := t.TempDir()
 	keyFile := filepath.Join(dir, "site-ai-key.json")
-	a, e := gateway.NewAuth(gateway.OAuthConfig{ClientID: "test", ClientSecret: "test", Origin: "https://host.test", CallbackURL: "https://host.test/auth/github/callback"}, gateway.AuthOptions{Provider: gateway.GitHubProvider{}, Sink: revokeTestSink{}, Broker: adminTestBroker{bound: true}, AdminFile: filepath.Join(dir, "administration.json"), SiteKeyFile: keyFile})
+	a, e := gateway.NewAuth(gateway.OAuthConfig{ClientID: "test", ClientSecret: "test", Origin: "https://host.test", CallbackURL: "https://host.test/auth/github/callback"}, gateway.AuthOptions{Provider: gateway.GitHubProvider{}, Sink: revokeTestSink{}, Broker: adminTestBroker{bound: true}, AdminFile: filepath.Join(dir, "administration.json"), SiteKeyFile: keyFile, SiteKeyScopeProbe: scopeProbe})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -37,7 +37,7 @@ func viaGatewayWithKey(t *testing.T) string {
 // write nothing; delete needs the replacement offer; and no output or refusal
 // echoes the key.
 func TestAdminAIKeyCommands(t *testing.T) {
-	keyFile := viaGatewayWithKey(t)
+	keyFile := viaGatewayWithKey(t, nil)
 	key := "sk-ant-api03-" + strings.Repeat("Q", 30) + "Zz9_"
 	stdin := func(s string) {
 		r, w, _ := os.Pipe()
@@ -126,6 +126,25 @@ func TestAdminAIKeyCommands(t *testing.T) {
 	}
 	if code, _, stderr = call(t, "--json", "admin", "ai-key", "delete", "--offer", "all"); code != 1 || !strings.Contains(stderr, "site_key_unavailable") {
 		t.Fatalf("delete twice: %d %s", code, stderr)
+	}
+}
+
+func TestAdminAIKeyReportsAnthropicWorkspaceScope(t *testing.T) {
+	key := "sk-ant-api03-" + strings.Repeat("S", 30) + "scope"
+	keyFile := viaGatewayWithKey(t, func(_ context.Context, candidate string) bool { return candidate == key })
+	file := filepath.Join(t.TempDir(), "candidate")
+	if err := os.WriteFile(file, []byte(key), 0600); err != nil {
+		t.Fatal(err)
+	}
+	base := []string{"--json", "admin", "ai-key", "set", "--provider", "anthropic", "--key-file", file}
+	for _, flags := range [][]string{nil, {"--dry-run"}} {
+		code, _, stderr := call(t, append(base, flags...)...)
+		if code != 1 || !strings.Contains(stderr, "anthropic_workspace_key_required") || !strings.Contains(stderr, "organization-scoped") || !strings.Contains(stderr, "workspace-scoped key") || strings.Contains(stderr, key) {
+			t.Fatalf("unsafe or unhelpful refusal: %d %s", code, stderr)
+		}
+	}
+	if _, err := os.Stat(keyFile); !os.IsNotExist(err) {
+		t.Fatalf("a refused key was stored: %v", err)
 	}
 }
 

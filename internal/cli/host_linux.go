@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/anthropickey"
 	"github.com/open-habitat/open-habitat/internal/host"
 )
 
@@ -219,6 +220,8 @@ func hostErrorBase(e error) *cliError {
 		return &cliError{code: "disruption_approval_required", message: "host prepare requires explicit --approve-disruption for a real run", exit: 1}
 	case errors.Is(e, host.ErrStalePlan):
 		return &cliError{code: "stale_plan", message: "host inputs differ from the approved observation; inspect operation evidence: obtain a fresh approval before starting or for a verified prepare session_restarting continuation or pre-publication apply continuation; never supersede other incomplete operations", exit: 1}
+	case errors.Is(e, anthropickey.ErrWorkspaceScope):
+		return &cliError{code: "anthropic_workspace_key_required", message: "Multiplayer: " + anthropickey.OperatorMessage, exit: 1}
 	case errors.Is(e, host.ErrApplyBlocked):
 		return &cliError{code: "host_apply_blocked", message: "installation qualification is incomplete; inspect typed blockers and any operation evidence", exit: 1}
 	case errors.Is(e, host.ErrBusy):

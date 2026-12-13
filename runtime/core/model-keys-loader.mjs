@@ -40,6 +40,36 @@ const waitForIronMs = Number(process.env.OH_IRON_WAIT_MS) || 15_000;
 const down = 'key_proxy_down: The AI key of this account is kept by the installation\'s key proxy, and the proxy is not running. Ask the operator to start it (systemctl start open-habitat-iron.service), then send the message again.';
 const refused = 'The AI provider did not accept this account\'s key. The key is kept by the installation\'s key proxy: save it again in Settings > AI. If every provider says this, ask the operator whether the key proxy (open-habitat-iron.service) is running.';
 
+// Use the same typed failure as the multiplayer inference proxy. For iron
+// this can be either a site key or a personal key kept on the server.
+const workspaceRefused = 'server_model_key_refused: The model key kept on this server was refused. If you supplied the Anthropic key for this conversation, replace it in Settings > AI with a workspace-scoped key. Otherwise, ask your administrator.';
+
+async function needsAnthropicWorkspace(response) {
+	const reader = response.clone().body?.getReader();
+	if (!reader) return false;
+	try {
+		const limit = 16 * 1024;
+		let size = 0;
+		const text = new TextDecoder();
+		let body = '';
+		while (true) {
+			const { value, done } = await reader.read();
+			if (done) break;
+			size += value.byteLength;
+			if (size > limit) return false;
+			body += text.decode(value, { stream: true });
+		}
+		const { error } = JSON.parse(body + text.decode());
+		return error?.type === 'invalid_request_error' && typeof error.message === 'string' &&
+			error.message.includes('anthropic-workspace-id');
+	} catch {
+		return false;
+	} finally {
+		// With a teed body, cancellation can wait for the other consumer.
+		void reader.cancel().catch(() => {});
+	}
+}
+
 let agent;
 let agentFor = '';
 function iron() {
@@ -97,6 +127,11 @@ function route(previous) {
 		} catch (error) {
 			if (request?.signal?.aborted) throw error;
 			return failure(424, 'invalid_request_error', down);
+		}
+		if (response.status === 400 && url.hostname === 'api.anthropic.com' &&
+			!response.redirected && !headers.has('anthropic-workspace-id') && await needsAnthropicWorkspace(response)) {
+			void response.body?.cancel().catch(() => {});
+			return failure(400, 'invalid_request_error', workspaceRefused);
 		}
 		// Google answers an unknown key with 400 and this reason, not 401.
 		if (response.status === 401 || response.status === 400 && url.hostname === 'generativelanguage.googleapis.com' && (await response.clone().text().catch(() => '')).includes('API_KEY_INVALID')) {

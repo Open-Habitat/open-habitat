@@ -330,6 +330,11 @@ func (a *Auth) replaceCopies(ctx context.Context, caller string) []rotationResul
 // setSiteKeyAndReplace is set followed by replacing the copies of earlier
 // keys, under one ops lock so no give hands over the key being replaced.
 func (a *Auth) setSiteKeyAndReplace(ctx context.Context, caller, provider, key string) (onboardingConfig, *siteKeyView, []rotationResult, error) {
+	// Never hold gateway or rotation locks during provider I/O. The write
+	// repeats authorization and local validation after that observation.
+	if _, _, err := a.checkSiteKey(ctx, caller, provider, key); err != nil {
+		return onboardingConfig{}, nil, nil, err
+	}
 	unlock, err := a.lockSiteKeyOps(ctx)
 	if err != nil {
 		return onboardingConfig{}, nil, nil, err

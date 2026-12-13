@@ -25,6 +25,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/anthropickey"
 	"github.com/open-habitat/open-habitat/internal/diagnostic"
 )
 
@@ -360,7 +361,7 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 			if cfg.OAuth.SignIn != gateway.SignInLocal {
 				provider = gateway.GitHubProvider{ClientID: cfg.OAuth.ClientID, ClientSecret: cfg.OAuth.ClientSecret, CallbackURL: cfg.OAuth.CallbackURL}
 			}
-			a, e := gateway.NewAuth(*cfg.OAuth, gateway.AuthOptions{GitHubExpiryFile: gateway.GitHubExpiryFile, Version: version, Commit: runningCommit(), Provider: provider, Sink: transport.NewSink(), Broker: gatewayBroker{}, SessionFile: "/var/lib/open-habitat-gateway/sessions.json", LocalFile: "/var/lib/open-habitat-gateway/local-identities.json", AdminFile: "/var/lib/open-habitat-gateway/administration.json", SiteKeyFile: "/var/lib/open-habitat-gateway/site-ai-key.json", Log: gateway.CallbackLogger(stderr)})
+			a, e := gateway.NewAuth(*cfg.OAuth, gateway.AuthOptions{GitHubExpiryFile: gateway.GitHubExpiryFile, Version: version, Commit: runningCommit(), Provider: provider, Sink: transport.NewSink(), Broker: gatewayBroker{}, SessionFile: "/var/lib/open-habitat-gateway/sessions.json", LocalFile: "/var/lib/open-habitat-gateway/local-identities.json", AdminFile: "/var/lib/open-habitat-gateway/administration.json", SiteKeyFile: "/var/lib/open-habitat-gateway/site-ai-key.json", SiteKeyScopeProbe: anthropickey.Probe, Log: gateway.CallbackLogger(stderr)})
 			if e != nil {
 				if errors.Is(e, gateway.ErrAdministrationState) {
 					return nil, system("invalid_administration_state", "private gateway administration state requires operator repair")
@@ -378,6 +379,7 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 			controlCtx, controlStop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 			defer controlStop()
 			go serveRevocations(controlCtx, control, a)
+			go a.CheckStoredSiteKey(controlCtx)
 			if cfg.Multiplayer != nil {
 				ln, err := listenMultiplayer()
 				if err != nil {
@@ -385,7 +387,7 @@ func execCommand(role string, args []string, o options, stderr io.Writer) (any, 
 				}
 				defer ln.Close()
 				go func() {
-					if cfg.Multiplayer.ServeMultiplayerInference(controlCtx, ln, multiplayerPeer) != nil {
+					if cfg.Multiplayer.ServeMultiplayerInference(controlCtx, ln, multiplayerPeer, gateway.CallbackLogger(stderr)) != nil {
 						diagnostic.New(stderr, role).Info("multiplayer_inference", "outcome", "unavailable")
 					}
 				}()

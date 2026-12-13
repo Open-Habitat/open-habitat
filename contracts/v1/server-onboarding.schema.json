@@ -69,6 +69,7 @@
       }
     },
     "site_key_set": {
+      "description": "An Anthropic key must be scoped to a workspace. A confirmed organization scope is refused with HTTP 400 anthropic_workspace_key_required before any writes.",
       "type": "object", "additionalProperties": false,
       "required": ["provider", "key"],
       "properties": {

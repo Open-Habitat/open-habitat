@@ -227,13 +227,14 @@ type Broker interface {
 	Exchange(context.Context, BrokerRequest) (BrokerReply, error)
 }
 type AuthOptions struct {
-	GitHubExpiryFile string // gateway-private observation; empty only in synthetic tests
-	Version          string // running gateway binary version, supplied by the composition root
-	Commit           string // 40-hex source commit of the running binary; empty when unknown
-	Broker           Broker
-	AdminFile        string // gateway-private name and browser roles; empty only in synthetic tests
-	SiteKeyFile      string // gateway-private site AI key (site_key.go); empty: the site holds none
-	SessionFile      string // gateway-private persistent state; empty only in synthetic tests
+	GitHubExpiryFile  string // gateway-private observation; empty only in synthetic tests
+	Version           string // running gateway binary version, supplied by the composition root
+	Commit            string // 40-hex source commit of the running binary; empty when unknown
+	Broker            Broker
+	AdminFile         string                             // gateway-private name and browser roles; empty only in synthetic tests
+	SiteKeyFile       string                             // gateway-private site AI key (site_key.go); empty: the site holds none
+	SiteKeyScopeProbe func(context.Context, string) bool // Anthropic scope check; nil in synthetic hosts without a provider
+	SessionFile       string                             // gateway-private persistent state; empty only in synthetic tests
 	// LocalFile is the gateway-private record of local people and their
 	// passkeys (local_identities.go). It is read only where the sign-in
 	// source is local; empty only in synthetic tests.
@@ -337,13 +338,14 @@ type Auth struct {
 	ceremonies       map[string]ceremony
 	// redeeming counts, per subject, the grant redemptions the broker has
 	// been sent and not yet answered; nothing settles such a subject.
-	redeeming        map[string]int
-	adminFile        string
-	adminEstablished bool
-	settings         serverSettings
-	siteKeyFile      string
-	siteKey          *siteKeyRecord
-	ledger           siteKeyLedger
+	redeeming         map[string]int
+	adminFile         string
+	adminEstablished  bool
+	settings          serverSettings
+	siteKeyFile       string
+	siteKey           *siteKeyRecord
+	siteKeyScopeProbe func(context.Context, string) bool
+	ledger            siteKeyLedger
 	// siteKeyOps runs one site key change at a time across the daemon calls
 	// that give or replace copies, so no write hands over a key that a
 	// concurrent change has already replaced.
@@ -438,6 +440,7 @@ func NewAuth(cfg OAuthConfig, opts AuthOptions) (*Auth, error) {
 	if err := a.loadAdministration(opts.AdminFile); err != nil {
 		return nil, err
 	}
+	a.siteKeyScopeProbe = opts.SiteKeyScopeProbe
 	if err := a.loadSiteKey(opts.SiteKeyFile); err != nil {
 		return nil, err
 	}

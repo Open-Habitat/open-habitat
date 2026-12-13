@@ -91,6 +91,35 @@ async function newPerson(browser: Browser) {
   return page;
 }
 
+test("@site-ai-key @server-model-key-refused a refused Anthropic key stays unsaved and can be replaced", async ({
+  page,
+}) => {
+  await signIn(page, 0);
+  await page.goto("/settings/ai-key");
+  await page.getByTestId("site-key-provider-route").selectOption("anthropic");
+  const save = page.getByTestId("site-key-save");
+  await page.route("**/api/v1/server/onboarding/ai-key/set", (route) =>
+    route.fulfill({
+      status: 400,
+      json: {
+        schema_version: 1,
+        error: { code: "anthropic_workspace_key_required" },
+      },
+    }),
+  );
+  await page.getByTestId("site-key-input").fill(`${key}org`);
+  await save.click();
+  const error = page.getByTestId("site-key-error");
+  await expect(error).toBeVisible();
+  await expect(error).not.toBeEmpty();
+  await expect(page.getByTestId("site-key-suffix")).toHaveCount(0);
+  await page.unroute("**/api/v1/server/onboarding/ai-key/set");
+  await page.getByTestId("site-key-input").fill(key);
+  await save.click();
+  await expect(page.getByTestId("site-key-suffix")).toBeVisible();
+  await expect(error).toHaveCount(0);
+});
+
 test("@site-ai-key @a11y a person seeded with the site key walks the route without the AI step", async ({
   page,
   browser,

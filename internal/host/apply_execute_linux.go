@@ -27,6 +27,8 @@ type applyDriver struct {
 	complete    func(context.Context) (bool, error)
 	fence       func(context.Context) error
 	revalidate  func(context.Context, string) error
+	// Prospective checks must not stop recovery of already-approved inputs.
+	checkNewInputs func(context.Context) error
 }
 type applyStep struct {
 	phase string
@@ -142,6 +144,16 @@ func executeApply(ctx context.Context, req ApplyRequest, d applyDriver) (r Apply
 			r.Outcome = "no_change"
 			r.Would = []Action{}
 			return r, nil
+		}
+		if d.checkNewInputs != nil {
+			if e := d.checkNewInputs(ctx); e != nil {
+				return r, e
+			}
+			if current, e := d.binding(ctx, req.SitePath); e != nil {
+				return r, e
+			} else if current != binding {
+				return r, ErrStalePlan
+			}
 		}
 		o, err = l.BeginApply(r.Plan.PlanID, r.Plan.Target, binding)
 		if err != nil {

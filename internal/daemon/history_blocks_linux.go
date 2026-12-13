@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/open-habitat/open-habitat/internal/agentblock"
+	"github.com/open-habitat/open-habitat/internal/anthropickey"
 	"github.com/open-habitat/open-habitat/internal/replyblock"
 	"github.com/open-habitat/open-habitat/internal/scheduleblock"
 )
@@ -271,6 +272,9 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 		}
 		if out.StopReason == "error" && strings.Contains(m.ErrorMessage, "key_proxy_down:") {
 			out.TurnFailure = "key_proxy_down"
+		}
+		if out.StopReason == "error" && m.Provider == "anthropic" && strings.Contains(m.ErrorMessage, anthropickey.TurnFailure+":") {
+			out.TurnFailure = anthropickey.TurnFailure
 		}
 		if out.StopReason == "error" && out.RefusedBy == "" && out.TurnFailure == "" {
 			out.ProviderLimit = parseProviderLimit(m.Provider, m.ErrorMessage, e.Timestamp, true)

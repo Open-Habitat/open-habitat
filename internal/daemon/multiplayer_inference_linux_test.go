@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -117,6 +118,7 @@ func TestMultiplayerPiAnthropicSearch(t *testing.T) {
 func testMultiplayerPiAnthropicSearch(t *testing.T, model string) {
 	home, boot := t.TempDir(), t.TempDir()
 	socket := filepath.Join(boot, "mp.sock")
+	var scopeRefused atomic.Bool
 	ln, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
@@ -149,6 +151,12 @@ func testMultiplayerPiAnthropicSearch(t *testing.T, model string) {
 		}
 		if !search {
 			t.Error("Pi did not request Anthropic hosted search")
+		}
+		if scopeRefused.Load() {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(400)
+			fmt.Fprint(w, `{"type":"error","error":{"type":"invalid_request_error","message":"server_model_key_refused: The server's model key was refused. Ask your administrator."}}`)
+			return
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		for _, data := range []string{
@@ -193,12 +201,20 @@ func testMultiplayerPiAnthropicSearch(t *testing.T, model string) {
 		t.Fatal(err)
 	}
 	argv := append(append(append([]string{cli}, ext...), args...), "--no-session", "--thinking", "low", "--print", "synthetic prompt")
-	cmd := exec.CommandContext(ctx, nativeNodePath(t), argv...)
-	cmd.Dir = home
-	cmd.Env = []string{"HOME=" + home, "PI_CODING_AGENT_DIR=" + boot, "PI_OFFLINE=1", "OH_MULTIPLAYER_MODEL=" + model, "OH_MULTIPLAYER_PROVIDER=anthropic", "PATH=/usr/bin:/bin"}
-	out, err := cmd.CombinedOutput()
+	printTurn := func() ([]byte, error) {
+		cmd := exec.CommandContext(ctx, nativeNodePath(t), argv...)
+		cmd.Dir = home
+		cmd.Env = []string{"HOME=" + home, "PI_CODING_AGENT_DIR=" + boot, "PI_OFFLINE=1", "OH_MULTIPLAYER_MODEL=" + model, "OH_MULTIPLAYER_PROVIDER=anthropic", "PATH=/usr/bin:/bin"}
+		return cmd.CombinedOutput()
+	}
+	out, err := printTurn()
 	if err != nil || !strings.Contains(string(out), "synthetic search answer") {
 		t.Fatalf("Pi did not consume the Anthropic SSE stream: %v %s", err, out)
+	}
+	scopeRefused.Store(true)
+	out, err = printTurn()
+	if !strings.Contains(string(out), "server_model_key_refused: The server's model key was refused. Ask your administrator.") {
+		t.Fatalf("Pi discarded the refusal from the holder: %v %s", err, out)
 	}
 }
 

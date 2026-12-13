@@ -8,11 +8,14 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
 	"sync"
 	"time"
+
+	"github.com/open-habitat/open-habitat/internal/anthropickey"
 )
 
 // MultiplayerInference is installed only on a private Unix listener. The
@@ -36,13 +39,14 @@ func (p MultiplayerInference) endpoint() (path, upstream string) {
 	}
 }
 
-func (p MultiplayerInference) inferenceHandler(admitted func(*http.Request) bool, client *http.Client, upstream string) http.Handler {
+func (p MultiplayerInference) inferenceHandler(admitted func(*http.Request) bool, client *http.Client, upstream string, log *slog.Logger) http.Handler {
 	path, _ := p.endpoint()
 	models := make(map[string]bool, len(p.Models))
 	for _, model := range p.Models {
 		models[model] = true
 	}
 	active := make(chan struct{}, 16)
+	var scopeReported sync.Once
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if !admitted(r) || r.URL.RawQuery != "" {
@@ -109,6 +113,19 @@ func (p MultiplayerInference) inferenceHandler(admitted func(*http.Request) bool
 			return
 		}
 		defer resp.Body.Close()
+		if p.Provider == "anthropic" && anthropickey.WorkspaceRefused(resp) {
+			if log != nil {
+				scopeReported.Do(func() {
+					log.Warn("multiplayer_inference", "outcome", "refused", "reason", "anthropic_workspace_key_required", "action", anthropickey.OperatorMessage)
+				})
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]any{"type": "error", "error": map[string]string{
+				"type": "invalid_request_error", "message": anthropickey.TurnFailure + ": " + anthropickey.PersonMessage,
+			}})
+			return
+		}
 		if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "text/event-stream; charset=utf-8" && resp.Header.Get("Content-Type") != "text/event-stream" {
 			// Upstream errors can echo supplied data. Never relay or log them.
 			http.Error(w, "The multiplayer model is unavailable.", http.StatusBadGateway)
@@ -180,7 +197,7 @@ func (c *multiplayerConn) Close() error {
 // ServeMultiplayerInference serves only a caller-authenticated Unix listener.
 // The listener's connection context supplies the admitted kernel peer, not an
 // HTTP header, host name or any part of the upstream payload.
-func (p MultiplayerInference) ServeMultiplayerInference(ctx context.Context, ln *net.UnixListener, admit func(context.Context, *net.UnixConn) bool) error {
+func (p MultiplayerInference) ServeMultiplayerInference(ctx context.Context, ln *net.UnixListener, admit func(context.Context, *net.UnixConn) bool, log *slog.Logger) error {
 	_, upstream := p.endpoint()
 	type peerKey struct{}
 	checks := make(chan struct{}, 4)
@@ -206,7 +223,7 @@ func (p MultiplayerInference) ServeMultiplayerInference(ctx context.Context, ln 
 			default:
 				return false
 			}
-		}, multiplayerHTTPClient(), upstream),
+		}, multiplayerHTTPClient(), upstream, log),
 	}
 	stop := context.AfterFunc(ctx, func() { _ = srv.Close() })
 	defer stop()

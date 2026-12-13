@@ -422,6 +422,12 @@ key. List models supported by the installed Pi runtime and by the provider's
 hosted web search, and include the default on that list. Enable web search in
 the provider's project settings if required.
 
+An Anthropic multiplayer key must be scoped to a workspace, not the whole
+organization. In the Claude Console's API Keys page, use the workspace
+selector to confirm that the key belongs to a named workspace, not Organization.
+If the apply-time scope check cannot reach Anthropic and a turn later hits this
+refusal, look for `anthropic_workspace_key_required` in the gateway journal.
+
 Keep this key separate from onboarding and personal keys. Use a dedicated
 provider project with its own spend controls. Admitted server users can use
 the site's inference and web-search quota without receiving the key. Remove
@@ -1810,7 +1816,13 @@ site key needs no rotation of copies, deleting it ends its use for everyone
 at once (their conversations then say that the provider did not accept the
 key, until the person saves a key of their own), and a person who joined
 before iron and still holds a real copy of the site key gets a token in place
-of it when an administrator gives the key (`admin ai-key seed`).
+of it when an administrator gives the key (`admin ai-key seed`). If the site
+AI key is from Anthropic, it must be scoped to a workspace, not the whole
+organization. In the Claude Console's API Keys page, use the workspace
+selector to confirm that the key belongs to a named workspace, not Organization.
+The gateway checks the scope when an administrator sets the key, and logs
+`anthropic_workspace_key_required` if it finds an existing organization-scoped
+site AI key at startup.
 
 **Keys already in a person's home** are moved the next time that person saves
 a model key in Settings, or at once with `open-habitat admin ai-key move

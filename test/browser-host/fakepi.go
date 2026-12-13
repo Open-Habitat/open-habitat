@@ -911,6 +911,16 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 			return
 		}
 	}
+	if strings.TrimSpace(string(mode)) == "pi-server-model-key-refused" {
+		failure := message("assistant", []any{}, map[string]any{
+			"provider": "anthropic", "stopReason": "error",
+			"errorMessage": `400 {"type":"error","error":{"type":"invalid_request_error","message":"server_model_key_refused: synthetic-secret"}}`,
+		})
+		s.append(failure)
+		emit(map[string]any{"type": "message_end", "message": failure})
+		emit(map[string]any{"type": "agent_end"})
+		return
+	}
 	if strings.TrimSpace(string(mode)) == "pi-auth-failure" {
 		// Deliberately include a secret-shaped suffix: only the fixed daemon code
 		// may reach the private browser status protocol.

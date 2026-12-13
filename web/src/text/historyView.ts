@@ -9,6 +9,8 @@ const fi = {
       "Claude-yhteyden oma kopio keskustelusta oli vioittunut, esimerkiksi koska levy täyttyi kesken kirjoituksen. Viestiäsi ei käsitelty. Lähetä se uudelleen: kopio rakennetaan keskusteluhistoriasta, joka on tallessa.",
     key_proxy_down:
       "Tilin tekoälyavain on palvelimen avainpalvelussa, eikä se ole käynnissä. Viestiäsi ei käsitelty. Pyydä palvelimen ylläpitäjää käynnistämään se (open-habitat-iron.service) ja lähetä viesti uudelleen.",
+    server_model_key_refused:
+      "Tekoälypalvelu ei hyväksynyt palvelimella säilytettävää malliavainta. Jos käytät tässä keskustelussa omaa Anthropic-avaintasi, vaihda se asetuksissa työtilaan rajattuun avaimeen. Muussa tapauksessa ota yhteyttä ylläpitäjään.",
   },
   providerLimit: (route: string) => `Käyttöraja täyttyi: ${route}`,
   unknownProviderLimit: "Tekoälypalvelun käyttöraja täyttyi",
@@ -108,6 +110,8 @@ export const historyViewText = catalog(fi, {
       "The Claude connection's own copy of the conversation was damaged, for example because the disk filled up during a write. Your message was not handled. Send it again: the copy is rebuilt from the conversation history, which is intact.",
     key_proxy_down:
       "This account's AI key is kept by the server's key proxy, and the proxy is not running. Your message was not handled. Ask the server's administrator to start it (open-habitat-iron.service), then send the message again.",
+    server_model_key_refused:
+      "The AI provider refused the model key kept on this server. If you use your own Anthropic key in this conversation, replace it in Settings > AI with a workspace-scoped key. Otherwise, contact your administrator.",
   },
   providerLimit: (route) => `Usage limit reached: ${route}`,
   unknownProviderLimit: "The AI provider’s usage limit was reached",

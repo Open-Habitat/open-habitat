@@ -193,6 +193,8 @@ const fi = {
     site_key_stored:
       "Sivuston avain on käytössä. Poista avain ennen kuin vaihdat tapaa.",
     invalid_key: "Avain ei kelpaa valitulle palvelulle.",
+    anthropic_workspace_key_required:
+      "Anthropic-avain on organisaatiokohtainen. Valitse Claude Consolessa työtila ja käytä siihen rajattua avainta.",
     onboarding_world_conflict:
       "Tämä palvelu ei kuulu palvelimen mallien maailmaan. Tarkista Palvelin-asetus ja valitse siihen kuuluva palvelu.",
     admin_required: "Ylläpito-oikeutesi on poistettu.",
@@ -425,6 +427,8 @@ export const onboardingSettingsText = catalog(fi, {
     site_key_stored:
       "The site key is in use. Remove the key before changing the way.",
     invalid_key: "The key is not valid for the chosen service.",
+    anthropic_workspace_key_required:
+      "This Anthropic key is organization-scoped. Select a workspace in the Claude Console and use a key scoped to it.",
     onboarding_world_conflict:
       "This service is outside the server's model world. Check the Server settings and choose a service in that world.",
     admin_required: "Your administrator rights have been removed.",

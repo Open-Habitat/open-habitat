@@ -61,6 +61,7 @@ func TestApplySuccessorConvergingContinuation(t *testing.T) {
 			}
 			repaired := false
 			mutations := 0
+			refused := errors.New("synthetic prospective input refusal")
 			current := func(context.Context, string) (string, error) { return "new-product-binding", nil }
 			installed := func(context.Context, string) (string, error) {
 				if bad == "changed_secret" {
@@ -79,8 +80,9 @@ func TestApplySuccessorConvergingContinuation(t *testing.T) {
 					}
 					return nil
 				},
-				complete: func(context.Context) (bool, error) { return mutations > 0, nil },
-				steps:    []applyStep{{"initializing", func(context.Context) error { t.Fatal("reseed/republication on late recovery"); return nil }}},
+				checkNewInputs: func(context.Context) error { return refused },
+				complete:       func(context.Context) (bool, error) { return mutations > 0, nil },
+				steps:          []applyStep{{"initializing", func(context.Context) error { t.Fatal("reseed/republication on late recovery"); return nil }}},
 				resumeSteps: func(o Operation) ([]applyStep, error) {
 					if !lateApplyPhase(o.Phase) {
 						return nil, ErrRecovery
@@ -113,6 +115,7 @@ func TestApplySuccessorConvergingContinuation(t *testing.T) {
 			if !policiesMatch(policyRoot, []policyFile{applyUnitPolicies(site)[2]}, policyOwner) {
 				t.Fatal("original seq12 continuation did not repair low-port unit")
 			}
+			// A verified no-op also need not contact the provider.
 			r, e = executeApply(ctx, req, d)
 			if e != nil || r.Outcome != "no_change" || mutations != 1 {
 				t.Fatal(r, e, mutations)

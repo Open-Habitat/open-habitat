@@ -2537,6 +2537,31 @@ test("@browser-conversation model authentication error offers sign-in without le
   await expect(warning).toHaveCount(0);
 });
 
+test("@browser-conversation @server-model-key-refused a refused server key is reported without asking the person to sign in again", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+  const scenario = await page.request.get(
+    "/fixture/scenario?value=pi-server-model-key-refused",
+  );
+  expect(scenario.ok()).toBe(true);
+  await page.getByTestId("message-input").fill("kokeilu");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  const failure = page.getByTestId("turn-short");
+  await expect(failure).toBeVisible();
+  await expect(failure).not.toBeEmpty();
+  await expect(failure).not.toContainText("synthetic-secret");
+  await expect(page.getByTestId("ai-sign-in-warning")).toHaveCount(0);
+  await page.reload();
+  await expect(failure).toBeVisible();
+  await expect(failure).not.toBeEmpty();
+  await expect(failure).not.toContainText("synthetic-secret");
+});
+
 test("@browser-conversation unsupported account model is not mistaken for expired login", async ({
   page,
 }) => {

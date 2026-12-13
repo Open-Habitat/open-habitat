@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/open-habitat/open-habitat/internal/anthropickey"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
@@ -95,6 +96,8 @@ func aiKeyRejection(err error) error {
 	switch c.code {
 	case "invalid_key":
 		return &cliError{code: c.code, message: "the gateway refused the key: supply a literal key for the selected provider route; nothing was changed", exit: 1}
+	case "anthropic_workspace_key_required":
+		return &cliError{code: c.code, message: anthropickey.OperatorMessage + " Nothing was changed.", exit: 1}
 	case "site_key_unavailable":
 		return &cliError{code: c.code, message: "this server holds no site AI key; store one with admin ai-key set first", exit: 1}
 	case "key_proxy_none":

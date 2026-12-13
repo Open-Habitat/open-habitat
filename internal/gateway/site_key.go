@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/open-habitat/open-habitat/internal/anthropickey"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
@@ -192,6 +193,30 @@ func (a *Auth) siteKeyView() *siteKeyView {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.siteKey.view()
+}
+
+// CheckStoredSiteKey diagnoses an already installed key without discarding it
+// or making gateway startup depend on Anthropic.
+func (a *Auth) CheckStoredSiteKey(ctx context.Context) {
+	seed := a.siteKeySeed()
+	if seed != nil && a.siteKeyNeedsWorkspace(ctx, seed.Provider, seed.Key) {
+		a.log.Warn("site_ai_key", "outcome", "refused", "reason", "anthropic_workspace_key_required", "action", anthropickey.OperatorMessage)
+	}
+}
+
+func (a *Auth) siteKeyNeedsWorkspace(ctx context.Context, provider, key string) bool {
+	return provider == "anthropic" && a.siteKeyScopeProbe != nil && a.siteKeyScopeProbe(ctx, key)
+}
+
+func (a *Auth) checkSiteKey(ctx context.Context, caller, provider, key string) (onboardingConfig, *siteKeyView, error) {
+	next, k, err := a.setSiteKey(caller, provider, key, true)
+	if err != nil {
+		return next, k, err
+	}
+	if a.siteKeyNeedsWorkspace(ctx, provider, key) {
+		return onboardingConfig{}, nil, onboardingInvalid("anthropic_workspace_key_required")
+	}
+	return next, k, ctx.Err()
 }
 
 // setSiteKey stores the key and makes offer site_key in the same operation.
@@ -423,7 +448,7 @@ func (a *Auth) siteKeyControl(ctx context.Context, payload []byte) ([]byte, erro
 		}
 		previous := a.siteKeyView()
 		if r.Operation == "ai_key_set_check" {
-			next, k, e := a.setSiteKey("", *r.Provider, *r.Key, true)
+			next, k, e := a.checkSiteKey(ctx, "", *r.Provider, *r.Key)
 			if e != nil {
 				return nil, e
 			}

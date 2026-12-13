@@ -97,7 +97,7 @@ func TestMultiplayerInferenceUsesOnlyHolderCredential(t *testing.T) {
 			request.Header.Set("Authorization", "Bearer synthetic-personal-credential")
 			request.Header.Set("OpenAI-Project", "another-project")
 			response := httptest.NewRecorder()
-			p.inferenceHandler(func(*http.Request) bool { return tc.allow }, upstream.Client(), upstream.URL+"/v1/responses").ServeHTTP(response, request)
+			p.inferenceHandler(func(*http.Request) bool { return tc.allow }, upstream.Client(), upstream.URL+"/v1/responses", nil).ServeHTTP(response, request)
 			if response.Code != tc.status || calls-before != tc.calls || strings.Contains(response.Body.String(), key) {
 				t.Errorf("unexpected status or upstream call count: %d, %d", response.Code, calls-before)
 			}
@@ -107,7 +107,7 @@ func TestMultiplayerInferenceUsesOnlyHolderCredential(t *testing.T) {
 		t.Run(tool, func(t *testing.T) {
 			r := httptest.NewRequest("POST", "/v1/responses", strings.NewReader(`{"model":"gpt-example","input":"hello","tools":[{"type":"`+tool+`"}]}`))
 			w := httptest.NewRecorder()
-			policy.inferenceHandler(func(*http.Request) bool { return true }, upstream.Client(), upstream.URL+"/v1/responses").ServeHTTP(w, r)
+			policy.inferenceHandler(func(*http.Request) bool { return true }, upstream.Client(), upstream.URL+"/v1/responses", nil).ServeHTTP(w, r)
 			if w.Code != http.StatusOK || w.Body.String() != "data: synthetic\n\n" {
 				t.Fatalf("search stream: %d %q", w.Code, w.Body.String())
 			}
@@ -118,7 +118,7 @@ func TestMultiplayerInferenceUsesOnlyHolderCredential(t *testing.T) {
 			before := calls
 			r := httptest.NewRequest("POST", "/v1/responses", strings.NewReader(`{"model":"gpt-example","input":"hello","tools":[{"type":"`+tool+`"}]}`))
 			w := httptest.NewRecorder()
-			policy.inferenceHandler(func(*http.Request) bool { return true }, upstream.Client(), upstream.URL+"/v1/responses").ServeHTTP(w, r)
+			policy.inferenceHandler(func(*http.Request) bool { return true }, upstream.Client(), upstream.URL+"/v1/responses", nil).ServeHTTP(w, r)
 			if w.Code != http.StatusBadRequest || calls != before {
 				t.Errorf("hosted tool %s reached upstream or returned %d", tool, w.Code)
 			}

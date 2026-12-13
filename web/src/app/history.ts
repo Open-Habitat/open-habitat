@@ -109,7 +109,10 @@ export interface HistoryEntry {
   /** On a failed reply: the AI provider that refused the sign-in. */
   refused_by?: AIProvider;
   /** On a failed reply: why, when the host could name it. */
-  turn_failure?: "provider_transcript_damaged" | "key_proxy_down";
+  turn_failure?:
+    | "provider_transcript_damaged"
+    | "key_proxy_down"
+    | "server_model_key_refused";
   provider_limit?: {
     provider?: string;
     resets_at?: string;
