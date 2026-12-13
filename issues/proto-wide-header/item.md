@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:2026-12-13/bb-header-wide
 lane: unlaned
-preparation: ready
+preparation: pending
 ---
 
 # Prototype: a wide conversation header that uses its room
