@@ -390,3 +390,49 @@ sen sopimus kannattaa sopia ensin.
 Tarkistus: `check-round.mjs` 104 kaappausta (kaksi suuntaa, 1440 ja 390,
 vaalea ja tumma, kunkin suunnan vuorovaikutukset), ei konsolivirheitä. Kuvat:
 `/var/tmp/agent-keep/interactive-only-model-routes/round-3/` (ei repossa).
+
+## Part (b): worker and resident launch check
+
+The core ships Taskfleet 0.27.0 and a same-account resolver. For Pi it checks
+an explicit selection, the target workspace default, or the native launch
+directory's default. It runs before a Taskfleet-owned launch, including a
+child, retry, or resident round; a resumed Pi uses the active native branch's
+recorded model. It pins provider and model together, and returns the same
+`model_interactive_only` refusal as schedules for restricted routes. An
+unresolved choice needs a selection; an incomplete native check fails without
+binding a create's idempotency key.
+
+Viestissä: a rejected create is retained by Taskfleet for replay but is not a
+Workers row. A resident's refused next round remains on its existing row with
+its previous report and work intact. The launch model is available for existing
+rows. The agent's explanation and the eligible-model response line are part (d).
+
+### Decisions for later review
+
+- **Tool precedence and rollout:** The conductor chose to keep personal
+  Taskfleet precedence rather than override it. The daemon warns at startup if
+  `taskfleet` on its path is older than 0.27.0. Drain old runs and tmux servers,
+  update any personal binary before use, and reopen existing shells and
+  conversation processes so they acquire the resolver.
+- **Native Pi trust:** Taskfleet can supply project trust after the resolver
+  runs. With no explicit profile trust flag, accept a native default only when
+  both trust outcomes identify the same pair. A project setting that would
+  change the answer needs a concrete model in the profile instead of a guess.
+- **Native Claude Code:** The conductor chose to preserve its aliases and
+  defaults. Check applicable settings and the resolver's environment for
+  endpoints registered as chat-only; allow an unregistered endpoint with one
+  local diagnostic per launch. Do not equate every Anthropic-compatible
+  endpoint with Anthropic, or guess a native Claude model ID for the UI.
+- **Native Claude launch environment:** The conductor accepted that Taskfleet
+  0.27.0 cannot bind the eventual tmux pane environment to the resolver's
+  observation. The operator guide prefers native settings files to shell
+  exports and includes draining older tmux servers. Taskfleet follow-up:
+  `@totally-doubtful-advice` (unlaned).
+
+### Independent review
+
+Critical review for billing, launch correctness and release integrity. The
+finder and verifier confirmed incomplete-observation and provider-pin issues;
+both were fixed. A remaining Taskfleet launch-environment gap was assessed and
+filed upstream. Review and assessment:
+`/var/tmp/agent-keep/interactive-only-model-routes/worker-model-review/`.

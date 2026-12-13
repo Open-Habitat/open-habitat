@@ -3,7 +3,7 @@ created: 2026-12-13
 updated: 2026-12-13
 type: chore
 reporter: runtime-pin-watch
-status: open
+status: obsolete
 priority: normal
 labels: [runtime-pin]
 provenance: other
@@ -12,6 +12,9 @@ source_ref: runtime-pin:taskfleet@0.26.1
 lane: runtime-pins
 lane_seq: 79
 preparation: ready
+closed: 2026-12-13
+disposition_note: The core runtime advances directly to Taskfleet 0.27.0 for the worker model resolver.
+disposition_reason: superseded
 ---
 
 # Runtime pin: taskfleet 0.26.1 is available (pinned 0.26.0)
