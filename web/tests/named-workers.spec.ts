@@ -65,13 +65,19 @@ const runs = (): Spinoff[] => [
 test("@named-workers @a11y named workers have their own chip beside the Workers pill, and opening one clears its new report", async ({
   page,
 }) => {
+  let refused = false;
   await page.route("**/api/v1/agents/pi:*/spinoffs**", (route) => {
     const url = new URL(route.request().url());
+    const workers = runs();
+    if (refused && workers[1].resident) {
+      workers[1].resident.round_state = "refused";
+      workers[1].model = "anthropic/claude-example";
+    }
     const data: Spinoffs = {
       schema_version: 1,
       parent_id: url.pathname.split("/agents/")[1].split("/spinoffs")[0],
       availability: "available",
-      runs: runs(),
+      runs: workers,
       transcripts: url.searchParams.has("run")
         ? [
             {
@@ -224,6 +230,16 @@ test("@named-workers @a11y named workers have their own chip beside the Workers 
   await expect(
     chip.locator('.ah-worker-mark[data-kind="waiting_parent"]'),
   ).toHaveCount(1);
+
+  refused = true;
+  await page.reload();
+  await chip.click();
+  await expect(proto.locator("..")).toHaveAttribute("data-round", "refused");
+  // The rejected round is not a new worker or a replacement for the report.
+  await expect(proto.getByTestId("helper-report")).toBeVisible();
+  await expect(chip).toHaveAttribute("data-unseen", "0");
+  await expect(workers).toHaveAttribute("data-working", "1");
+  await chip.click();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(chip).toBeVisible();

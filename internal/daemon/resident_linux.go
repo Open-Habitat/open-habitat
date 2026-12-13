@@ -65,7 +65,7 @@ func (r nativeSpinoff) resident() *taskfleetResident {
 		return nil
 	}
 	switch v.RoundState {
-	case "working", "waiting", "dormant":
+	case "working", "waiting", "dormant", "refused":
 		return v
 	}
 	return nil

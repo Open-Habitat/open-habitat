@@ -86,6 +86,7 @@ var helpSpecs = []helpSpec{
 	{"agent title create", "Generate a native title; --workspace selects settled history naming", "agent title create --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation", "--workspace", "--dry-run"}},
 	{"agent recap show", "Read the latest native recap", "agent recap show --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation"}},
 	{"agent recap create", "Generate a native recap; inspect recap show after an uncertain reply", "agent recap create --conversation pi:00000000-0000-4000-8000-000000000001 --json", []string{"--conversation", "--dry-run"}},
+	{"agent model resolve", "Resolve a Taskfleet pre-launch request (protocol JSON on stdin and stdout)", "agent model resolve < request.json", nil},
 	{"agent model list", "Read native Pi catalog and global defaults without starting Pi", "agent model list --json", nil},
 	{"agent model update", "Select global defaults for future conversations; omitted thinking is preserved", "agent model update --provider openai-codex --model gpt-5.5 --thinking medium --json", []string{"--provider", "--model", "--thinking", "--dry-run"}},
 	{"agent browser status", "Read browser state, windows, socket_path/ws_path, default download directory and skill_command", "agent browser status --json", nil},

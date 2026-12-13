@@ -1410,6 +1410,8 @@ export function helperWord(i: SpinoffItem): {
     word = { text: t.state.unknown, tone: "muted" };
   else if (r.round_state === "working")
     word = { text: t.help.working(r.rounds + 1), tone: "busy" };
+  else if (r.round_state === "refused")
+    word = { text: t.help.refused(r.rounds + 1), tone: "wait" };
   else if (i.unseen) word = { text: t.help.reported(r.rounds), tone: "wait" };
   else if (r.round_state === "dormant")
     word = { text: t.help.dormant, tone: "muted" };

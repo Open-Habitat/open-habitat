@@ -66,6 +66,7 @@ type nativeSpinoff struct {
 	} `json:"created_by_session"`
 	CreatorRun *string       `json:"created_by_run_id"`
 	Nodes      []spinoffNode `json:"node_transcripts"`
+	NodeCount  int           `json:"node_count"`
 	Attention  bool          `json:"attention_required"`
 	Stalled    bool          `json:"stalled"`
 	Landed     bool          `json:"landed"`
@@ -76,6 +77,10 @@ type nativeSpinoff struct {
 	Harness       string             `json:"harness"`
 	AwaitingInput bool               `json:"awaiting_input"`
 	Resident      *taskfleetResident `json:"resident"`
+	Model         string             `json:"model"`
+	ModelRefusal  *struct {
+		Code string `json:"code"`
+	} `json:"model_refusal"`
 	// The worker's open blocking question to the conversation that started
 	// it (taskfleet node ask): the parent agent answers it, or passes it on
 	// to the person (escalated).
@@ -87,7 +92,12 @@ type nativeSpinoff struct {
 		Selection struct {
 			Profile string `json:"profile"`
 		} `json:"selection"`
-		UpdatedAt string `json:"updated_at"`
+		UpdatedAt    string `json:"updated_at"`
+		Model        string `json:"model"`
+		NodeCount    int    `json:"node_count"`
+		ModelRefusal *struct {
+			Code string `json:"code"`
+		} `json:"model_refusal"`
 	} `json:"manifest"`
 	Attach struct {
 		State    string `json:"state"`
@@ -104,6 +114,7 @@ type nativeSpinoff struct {
 type spinoffRow struct {
 	Harness       string `json:"harness"`
 	Profile       string `json:"profile,omitempty"`
+	Model         string `json:"model,omitempty"`
 	AwaitingInput bool   `json:"awaiting_input"`
 	Terminal      string `json:"terminal,omitempty"`
 	TerminalSpace string `json:"terminal_workspace,omitempty"`
@@ -181,7 +192,7 @@ func taskfleetCommand(ctx context.Context, home string, args []string) *exec.Cmd
 	}
 	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Dir = home
-	cmd.Env = []string{"HOME=" + home, agentPath(home), "TASKFLEET_HOME=" + filepath.Join(home, ".taskfleet")}
+	cmd.Env = []string{"HOME=" + home, agentPath(home), "TASKFLEET_HOME=" + filepath.Join(home, ".taskfleet"), taskfleetModelResolverEnv}
 	cmd.WaitDelay = 100 * time.Millisecond
 	return cmd
 }
@@ -336,6 +347,20 @@ type spinoffDetail struct {
 	ok  bool
 }
 
+// Taskfleet retains rejected creates for replay, but they never had a worker.
+// A refusal after a launch (including a resident's next round) keeps its row.
+func (r nativeSpinoff) refusedBeforeWorker() bool {
+	return r.Status == "failed" && r.Model == "" && r.Manifest.Model == "" && r.NodeCount == 0 && r.Manifest.NodeCount == 0 && len(r.Nodes) == 0 &&
+		(r.ModelRefusal != nil || r.Manifest.ModelRefusal != nil)
+}
+
+func workerLaunchedModel(model string) string {
+	if scheduleModel.MatchString(model) && !strings.HasSuffix(model, "/default") {
+		return model
+	}
+	return ""
+}
+
 func spinoffFromList(r nativeSpinoff) bool {
 	return r.Status == "pending" || r.Status == "running"
 }
@@ -405,7 +430,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 				availability = "partial"
 				break
 			}
-			row := spinoffRow{ID: r.ID, Title: prefixBytes(r.Title, 200), CreatedAt: nativeTimestamp(r.CreatedAt), State: "unknown", Harness: workerHarness(r.Harness), AwaitingInput: r.AwaitingInput, OtherRepo: otherRepository(r.SourceRepo, parent.cwd), Resident: residentRow(r)}
+			row := spinoffRow{ID: r.ID, Title: prefixBytes(r.Title, 200), CreatedAt: nativeTimestamp(r.CreatedAt), State: "unknown", Harness: workerHarness(r.Harness), AwaitingInput: r.AwaitingInput, OtherRepo: otherRepository(r.SourceRepo, parent.cwd), Resident: residentRow(r), Model: workerLaunchedModel(r.Model)}
 			if runID == "" && spinoffFromList(r) {
 				row.State, row.AwaitingInput = liveWorkerState(home, cfg.UID, r, now)
 				row.ParentAsk = parentAskRow(r, row.State)
@@ -453,6 +478,7 @@ func serveSpinoffs(w http.ResponseWriter, req *http.Request, cfg transport.Confi
 				row.State, row.AwaitingInput = liveWorkerState(home, cfg.UID, detail, now)
 				row.ParentAsk = parentAskRow(detail, row.State)
 				row.Resident = residentRow(detail)
+				row.Model = workerLaunchedModel(detail.Manifest.Model)
 				row.Harness = workerHarness(detail.Harness)
 				row.SourceBranch = prefixBytes(detail.SourceBranch, 200)
 				row.Worktree = prefixBytes(detail.WorktreePath, 1024)
@@ -630,7 +656,9 @@ func readSpinoffTranscript(cfg transport.Config, runID string, n spinoffNode) sp
 }
 
 // 0.15 is the first released attribution/transcript/lifetime contract.
-func taskfleetSpinoffVersion(v string) bool {
+func taskfleetSpinoffVersion(v string) bool { return taskfleetVersionAtLeast(v, 15) }
+
+func taskfleetVersionAtLeast(v string, minMinor int) bool {
 	parts := strings.Split(strings.TrimPrefix(v, "v"), ".")
 	if len(parts) != 3 {
 		return false
@@ -643,7 +671,7 @@ func taskfleetSpinoffVersion(v string) bool {
 	if e != nil {
 		return false
 	}
-	return major > 0 || major == 0 && minor >= 15
+	return major > 0 || major == 0 && minor >= minMinor
 }
 
 // Absence is stronger than no runnable binary: a broken symlink, missing

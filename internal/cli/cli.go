@@ -19,6 +19,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -96,6 +97,9 @@ func Run(args []string, stdout, stderr io.Writer) int {
 			}
 			out, err = hostCommand(rest[1:])
 		case "agent":
+			if slices.Equal(rest, []string{"agent", "model", "resolve"}) {
+				return agentModelResolver(os.Stdin, stdout, stderr)
+			}
 			out, err = agentCommand(rest[1:])
 		case "gitea":
 			return giteaCommand(rest[1:], os.Stdin, stdout, stderr)

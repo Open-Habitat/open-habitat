@@ -1,0 +1,4 @@
+#!/bin/sh
+# Taskfleet needs a no-argument executable. Both selectors are maintained by
+# the host, so resident rounds do not retain a path into a retired generation.
+exec /opt/open-habitat/current/open-habitat agent model resolve "$@"

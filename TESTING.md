@@ -706,6 +706,14 @@ binaries, the launcher's Pi and its skills (Pi's RPC `get_commands`, where a
 personal or project skill of the same name must win) under one
 UID, not a mapped account, a model turn or the Workers panel.
 
+`OH_TASKFLEET_TEST_BIN_DIR=<core build>/payload/runtime/agent-bin
+./scripts/test-focused.sh --area go --go-package ./internal/daemon` also runs
+`TestWorkerModelPinnedTaskfleet`. With a running systemd user manager, it
+uses isolated Taskfleet state and tmux, a synthetic home and a fake Pi that
+records its launch arguments. Real Taskfleet must refuse the inherited
+chat-only choice before running Pi, then start with the pinned eligible pair.
+It neither contacts a model provider nor installs the build.
+
 `go test ./internal/host -run 'TestReleaseClosure'` covers file/component/licence
 membership, digests/modes and npm/deb lock disagreement. Existing Release tests
 cover the digest pin, target approval, hostile archives and private staging cleanup;

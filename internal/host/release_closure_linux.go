@@ -210,7 +210,7 @@ func validHeadlessShell(files map[string]RuntimeFile, components map[string]Runt
 // terminal. The daemon appends runtime/agent-bin to agents' PATH, so that
 // directory holds exactly these and nothing else. The first-party commands
 // have no version of their own.
-var CoreAgentTools = map[string]string{"taskfleet": "0.26.0", "workmux": "0.1.278", "pi": "", "pbcopy": "", "pbpaste": ""}
+var CoreAgentTools = map[string]string{"taskfleet": "0.27.0", "workmux": "0.1.278", "pi": "", "pbcopy": "", "pbpaste": ""}
 
 // coreAgentToolOwner is the closure component that owns each command: the
 // unversioned ones are the product's own launcher files.
@@ -245,6 +245,10 @@ func validCoreAgentTools(files map[string]RuntimeFile, components map[string]Run
 		if files[path].Component != "agent-launcher" {
 			return false
 		}
+	}
+	resolver := files["runtime/taskfleet/model-resolver"]
+	if resolver.Component != "agent-launcher" || resolver.Mode != 0755 {
+		return false
 	}
 	if files["runtime/node_modules/@open-habitat/pi-web-search/extension.mjs"].Component != "npm:node_modules/@open-habitat/pi-web-search" {
 		return false

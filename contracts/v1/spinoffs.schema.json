@@ -109,6 +109,11 @@
             "type": "string",
             "maxLength": 64
           },
+          "model": {
+            "description": "The concrete provider/model most recently launched by Taskfleet, when its resolver supplied one.",
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,39}/[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$"
+          },
           "other_repository": {
             "description": "The directory name of the worker's repository, present only when the parent conversation does not run inside it.",
             "type": "string",
@@ -149,11 +154,12 @@
                 "pattern": "^[a-z][a-z0-9-]{0,47}$"
               },
               "round_state": {
-                "description": "working: a round is under way. waiting: it reported its round and waits for the main agent. dormant: it waited past Taskfleet's idle expiry with everything landed, so Taskfleet removed its worktree; the next message brings it back. Meaningful only while the run is live.",
+                "description": "working: a round is under way. waiting: it reported its round and waits for the main agent. dormant: it waited past Taskfleet's idle expiry with everything landed, so Taskfleet removed its worktree; the next message brings it back. refused: the next round did not start; the previous round and its work remain. Meaningful only while the run is live.",
                 "enum": [
                   "working",
                   "waiting",
-                  "dormant"
+                  "dormant",
+                  "refused"
                 ]
               },
               "rounds": {

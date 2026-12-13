@@ -43,8 +43,10 @@ try the next provider, profile or default.
   the next normal occurrence; do not replay missed runs.
 - **Workers and residents.** The agent invokes native Taskfleet directly.
   The selected profile's model wins over a compatible `--model-fallback`
-  from the target workspace's `model_fallback`; otherwise the harness chooses.
-  Checking the workspace row or watching the worker pill is insufficient.
+  from the target workspace's `model_fallback`. If neither supplies a Pi
+  model, the resolver reads the target workspace's current default, then Pi's
+  native choice in the launch directory. Checking the workspace row alone or
+  watching the worker pill is insufficient.
   Taskfleet needs a generic pre-launch check for Habitat-originated work:
   pass the selected harness and model arguments in the launch directory to
   a same-user Habitat resolver, and use its concrete selection or return its

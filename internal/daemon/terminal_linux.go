@@ -846,7 +846,7 @@ func (h *terminalHost) serve(ws *terminalConn, target terminalTarget) {
 		sess := target.base + "-" + shell
 		// Set workspace defaults per session, not on the shared tmux server:
 		// it can outlive this daemon and also serves non-workspace places.
-		args := []string{"new-session", "-d", "-e", agentPath(h.cfg.Home)}
+		args := []string{"new-session", "-d", "-e", agentPath(h.cfg.Home), "-e", taskfleetModelResolverEnv}
 		if dir, err := filepath.EvalSymlinks(target.dir); err == nil && managedWorkspaceDir(h.cfg.Home, dir) {
 			args = append(args, "-e", taskfleetManagedTrustEnv)
 		}

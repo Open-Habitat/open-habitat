@@ -119,6 +119,7 @@ def build(work, out, release_target, inputs=Path('/inputs')):
     for name in ('pbcopy', 'pbpaste'):
         put(inputs / 'agent-bin' / name, 'runtime/agent-bin/' + name, 'agent-launcher')
     put(inputs / 'taskfleet-skills.mjs', 'runtime/taskfleet/extension.mjs', 'agent-launcher')
+    put(inputs / 'taskfleet-model-resolver', 'runtime/taskfleet/model-resolver', 'agent-launcher')
     # The search extension's entry point is our loader, which sends its one
     # request through iron where iron runs; the extension itself is the
     # digest-locked upstream package in node_modules.

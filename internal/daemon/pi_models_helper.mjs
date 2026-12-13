@@ -17,21 +17,36 @@ const reportStorage = error => {
 let rejection;
 async function main() {
   if (JSON.parse(readFileSync(manifest, 'utf8')).version !== '1.10.0') throw Error('version');
-  if (!['list', 'select', 'initialize-claude', 'schedule-default'].includes(action)) throw Error('action');
+  if (!['list', 'select', 'initialize-claude', 'schedule-default', 'worker-catalog'].includes(action)) throw Error('action');
   const { ModelRuntime, SettingsManager } = await import(pathToFileURL(entry).href);
   if (action === 'schedule-default') {
     const cwd = process.cwd();
     const dir = join(process.env.HOME, '.pi', 'agent');
     const { hasTrustRequiringProjectResources, ProjectTrustStore } = await import(new URL('./core/trust-manager.js', pathToFileURL(entry)).href);
     const approved = selected === 'approve';
+    const denied = selected === 'deny';
+    const either = selected === 'either';
     const hasProjectSettings = existsSync(join(cwd, '.pi', 'settings.json'));
-    const trust = !approved && hasProjectSettings ? new ProjectTrustStore(dir).get(cwd) : false;
-    const needsTrust = !approved && hasProjectSettings && hasTrustRequiringProjectResources(cwd);
+    const needsTrust = !approved && !denied && !either && hasProjectSettings && hasTrustRequiringProjectResources(cwd);
+    const trust = !approved && !denied && !either && hasProjectSettings ? new ProjectTrustStore(dir).get(cwd) : null;
     // Do not guess the answer to a project trust prompt or pick a different
     // account from a scoped list/automatic fallback. This read starts no Pi.
-    const settings = SettingsManager.create(cwd, dir, { projectTrusted: approved || (trust ?? !needsTrust) });
-    for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('settings'); }
-    const unresolved = (trust === null && needsTrust) || settings.getEnabledModels()?.length;
+    const observe = projectTrusted => {
+      const settings = SettingsManager.create(cwd, dir, { projectTrusted });
+      for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('settings'); }
+      return settings;
+    };
+    const settings = observe(!denied && (approved || (trust ?? !needsTrust)));
+    let unresolved = (trust === null && needsTrust) || settings.getEnabledModels()?.length;
+    // Taskfleet resolves trust from its source checkout, and may append a
+    // flag not present in the resolver request. Without an explicit profile
+    // flag, pin a default only if launch-directory trust cannot change it.
+    if (either && hasProjectSettings) {
+      const withoutProject = observe(false);
+      unresolved ||= withoutProject.getEnabledModels()?.length ||
+        withoutProject.getDefaultProvider() !== settings.getDefaultProvider() ||
+        withoutProject.getDefaultModel() !== settings.getDefaultModel();
+    }
     process.stdout.write(JSON.stringify({ schema_version: 1, models: [],
       default_provider: unresolved ? null : settings.getDefaultProvider() ?? null,
       default_model: unresolved ? null : settings.getDefaultModel() ?? null }) + '\n');
@@ -84,6 +99,13 @@ async function main() {
     models = models.slice(0, 200);
   } catch (error) { reportStorage(error); catalogStatus = 'unavailable'; }
   const levels = m => getSupportedThinkingLevels(m).filter(level => ['off','minimal','low','medium','high','xhigh','max'].includes(level));
+  // A Taskfleet resolver runs from the candidate checkout and may be retried.
+  // It only observes; it must not perform model-settings housekeeping.
+  if (action === 'worker-catalog') {
+    process.stdout.write(JSON.stringify({ schema_version: 1, catalog_status: catalogStatus,
+      models: models.map(m => ({ provider: m.provider, id: m.id, name: m.name, thinking_levels: levels(m) })) }) + '\n');
+    return;
+  }
   const settings = SettingsManager.create(process.env.HOME, join(process.env.HOME, '.pi', 'agent'), { projectTrusted: false });
   for (const failure of settings.drainErrors()) { reportStorage(failure.error); throw Error('settings'); }
   // Native settings outlive release generations. Only rewrite this installation's

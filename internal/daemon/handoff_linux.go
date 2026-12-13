@@ -56,6 +56,9 @@ func ServeHTTP(ctx context.Context, listener *net.UnixListener, cfg transport.Co
 	if err := pi.validate(); err != nil {
 		return err
 	}
+	// An older personal binary remains first on PATH, but cannot honor the
+	// resolver. Warn once at startup without delaying daemon readiness.
+	go warnOldWorkerTaskfleet(ctx, cfg.Home)
 	piStatus := func(parent context.Context) string {
 		ctx, cancel := context.WithTimeout(parent, 12*time.Second)
 		defer cancel()

@@ -497,7 +497,10 @@ export function WorkerView({
                   label: txt.facts.agent,
                   value: `${harness}${run.profile ? txt.facts.profile(run.profile) : ""}`,
                 },
-                { label: txt.facts.model, value: model?.words ?? modelUnknown },
+                {
+                  label: txt.facts.model,
+                  value: model?.words ?? run.model ?? modelUnknown,
+                },
                 {
                   label: txt.facts.context,
                   value: context ? contextSentence(context) : contextUnknown,

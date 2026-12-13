@@ -48,6 +48,8 @@ export interface Spinoff {
     | "failed"
     | "unknown";
   summary: string;
+  /** The concrete model Taskfleet last launched. */
+  model?: string;
   /** A named support worker (Taskfleet resident run): its rounds. */
   resident?: Resident;
   /** The question a waiting_parent worker asked its parent conversation
@@ -58,7 +60,7 @@ export interface Spinoff {
 /** Taskfleet's round state of a named worker (avustaja). */
 export interface Resident {
   name: string;
-  round_state: "working" | "waiting" | "dormant";
+  round_state: "working" | "waiting" | "dormant" | "refused";
   /** Rounds it has reported. */
   rounds: number;
   /** Its latest round report, in its own words. */
@@ -182,7 +184,9 @@ export function spinoffStateLabel(run: Spinoff) {
       ? txt.roundWorking(r.rounds + 1)
       : r.round_state === "dormant"
         ? txt.roundDormant(r.rounds)
-        : txt.roundWaiting(r.rounds);
+        : r.round_state === "refused"
+          ? txt.roundRefused(r.rounds + 1)
+          : txt.roundWaiting(r.rounds);
   return {
     working: txt.working,
     idle: run.awaiting_input ? txt.awaitingInput : txt.idle,

@@ -246,7 +246,7 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 	for _, entry := range env {
 		key, _, _ := strings.Cut(entry, "=")
 		switch key {
-		case "OPEN_HABITAT_CONVERSATION_ID", "OPEN_HABITAT_WORKSPACE_ID", "OPEN_HABITAT_LAUNCH_GENERATION", "TASKFLEET_PI_TRUST_DEFAULT":
+		case "OPEN_HABITAT_CONVERSATION_ID", "OPEN_HABITAT_WORKSPACE_ID", "OPEN_HABITAT_LAUNCH_GENERATION", "TASKFLEET_PI_TRUST_DEFAULT", "TASKFLEET_MODEL_RESOLVER":
 			continue
 		}
 		cmd.Env = append(cmd.Env, entry)
@@ -254,6 +254,9 @@ func launchPiRPCSessionWithHolder(binary string, prefix []string, home, cwd stri
 	cmd.Env = append(cmd.Env, "HOME="+home)
 	if managed != "" {
 		cmd.Env = append(cmd.Env, taskfleetManagedTrustEnv)
+	}
+	if launchWorkspace != "" && model == "" {
+		cmd.Env = append(cmd.Env, taskfleetModelResolverEnv)
 	}
 	// Broker-created accounts have no login shell, and Pi's children inherit
 	// this environment: tmux, as Taskfleet starts it for its workers, takes

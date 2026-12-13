@@ -622,17 +622,17 @@ func TestTerminalNewShellGetsWorkspaceEnvironmentWithOldServer(t *testing.T) {
 	if err := os.MkdirAll(bin, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bin, "installed-shell-probe"), []byte("#!/bin/sh\nprintf 'local-tool-%s:%s\\n' works \"${TASKFLEET_PI_TRUST_DEFAULT-unset}\"\n"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "installed-shell-probe"), []byte("#!/bin/sh\nprintf 'local-tool-%s:%s\\n%s\\n' works \"${TASKFLEET_PI_TRUST_DEFAULT-unset}\" \"${TASKFLEET_MODEL_RESOLVER-unset}\"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	next, _ := f.dial(t, "workspace_id="+f.id+"&shell=new")
 	next.resize(t, 90, 30)
 	next.waitReady(t)
 	next.send(t, wsframe.OpBinary, "installed-shell-probe\r")
-	if !next.until(t, "local-tool-works:approve", 5*time.Second) {
+	if !next.until(t, strings.TrimPrefix(taskfleetModelResolverEnv, "TASKFLEET_MODEL_RESOLVER="), 5*time.Second) || !strings.Contains(next.screen.String(), "local-tool-works:approve") {
 		t.Fatalf("new shell did not get workspace environment: %q", next.screen.String())
 	}
-	if out, err := f.host.run(context.Background(), f.host.socket(false), "show-environment", "-g"); err != nil || strings.Contains(string(out), "TASKFLEET_PI_TRUST_DEFAULT") {
+	if out, err := f.host.run(context.Background(), f.host.socket(false), "show-environment", "-g"); err != nil || strings.Contains(string(out), "TASKFLEET_PI_TRUST_DEFAULT") || strings.Contains(string(out), "TASKFLEET_MODEL_RESOLVER") {
 		t.Fatalf("workspace default leaked into the tmux server environment (err=%v)", err)
 	}
 }

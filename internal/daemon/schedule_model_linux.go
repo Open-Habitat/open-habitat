@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/open-habitat/open-habitat/internal/core"
 	"github.com/open-habitat/open-habitat/runtime/core/providerregistry"
 )
 
@@ -40,7 +41,11 @@ func (c *ConversationController) scheduleRefusal(choice scheduleModelChoice) *sc
 }
 
 func (c *ConversationController) interactiveOnlyMessage(pair, nextEN, nextFI string) string {
-	if p, err := readPreferences(c.home); err == nil && p.Language == "fi" {
+	return interactiveOnlyModelMessage(c.home, pair, nextEN, nextFI)
+}
+
+func interactiveOnlyModelMessage(home, pair, nextEN, nextFI string) string {
+	if p, err := readPreferences(home); err == nil && p.Language == "fi" {
 		return pair + " käy vain keskusteluihin; " + nextFI
 	}
 	return pair + " is for interactive chat only; " + nextEN
@@ -71,14 +76,18 @@ func (c *ConversationController) resolveScheduleModel(ctx context.Context, works
 		return scheduleModelChoice{}, "workspace_missing"
 	}
 	defer ws.Close()
-	device := &PiDevice{Home: c.home, Node: c.runtime.Node, Entry: c.runtime.Entry, Manifest: c.runtime.Manifest, TrustedRuntime: true}
-	// Use the discovered directory descriptor, not a second traversal of the
-	// workspace path. Pi derives the project directory from its real cwd.
 	approval := ""
 	if len(projectTrustArgs(c.home, cwd, ws)) > 0 {
 		approval = "approve"
 	}
-	native, err := device.modelSettingsAt(ctx, fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), ws.Fd()), "schedule-default", approval)
+	return nativeBackgroundModel(ctx, c.home, c.runtime, ws, approval)
+}
+
+func nativeBackgroundModel(ctx context.Context, home string, runtime *core.PiRuntimeConfig, dir *os.File, approval string) (scheduleModelChoice, string) {
+	device := &PiDevice{Home: home, Node: runtime.Node, Entry: runtime.Entry, Manifest: runtime.Manifest, TrustedRuntime: true}
+	// Pi derives its project directory from real cwd, not from an unverified
+	// second traversal of the directory name supplied by the caller.
+	native, err := device.modelSettingsAt(ctx, fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), dir.Fd()), "schedule-default", approval)
 	if err != nil {
 		return scheduleModelChoice{}, "native_source_unavailable"
 	}

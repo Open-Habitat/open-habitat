@@ -1623,7 +1623,7 @@ each person's native stores. No install or login step downloads Pi or shares a
 provider key. An unmet Ubuntu minimum or non-Ubuntu archive mismatch is a typed qualification failure, not
 permission to downgrade a customer security update or install apt holds.
 
-Every installation's core runtime also carries **Taskfleet 0.26.0**, the
+Every installation's core runtime also carries **Taskfleet 0.27.0**, the
 **workmux 0.1.278** it creates worktrees with, Taskfleet's bundled Pi skills
 and a `pi` launcher, in `/opt/open-habitat/core/agent-bin` and
 `/opt/open-habitat/core/taskfleet/skills`. Install and upgrade bring them like
@@ -1648,6 +1648,18 @@ lingering keeps available. `host check` names it as `runtime.taskfleet`:
 `taskfleet_runtime_installed` when the installed bytes are the pinned ones, and
 `taskfleet_runtime_drift` when they are not. Git and tmux are Ubuntu
 requirements of the core runtime.
+
+When upgrading across Taskfleet 0.27.0, drain runs overseen by older versions
+before switching: the two state schemas cannot share live supervisors. Check
+`taskfleet version` from a new Habitat terminal after upgrading. A personal
+binary earlier on `PATH` must also support the model resolver; Habitat does
+not replace it and logs a warning if it detects an older binary. Reopen
+pre-upgrade terminal shells and restart pre-upgrade conversation processes so
+new commands inherit the resolver. Drain older Taskfleet tmux servers as
+well. For native Claude Code, put any gateway override in its native settings
+files rather than depending on shell exports picked up by a persistent tmux
+server. The resolver can observe the settings and its own environment but
+Taskfleet 0.27.0 cannot bind the eventual pane's environment to that observation.
 
 Browser conversations and the composer's `/` list load a workspace's own
 project resources: skills in `.agents/skills` or `.pi/skills`, prompt
