@@ -568,7 +568,10 @@ export function AgentTurn({
                   </span>
                   <WorkClock activity={activity} duration={duration} />
                 </span>
-                <LiveWorkLine preview={workPreview} />
+                {/* The strip above a reply becomes a one-row stage summary
+                    when the stage or turn ends, so it is that height by the
+                    time the reply arrives: the reply then never moves. */}
+                {stage.end ? null : <LiveWorkLine preview={workPreview} />}
               </div>
             ) : null}
             {stage.end?.kind === "message" ? (

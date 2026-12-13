@@ -2532,7 +2532,11 @@ function BrowserConversationContent({
   const liveTurn: LiveTurnInput | undefined =
     liveWorking || provisional.length
       ? {
-          working: liveWorking,
+          // Pi's first events can arrive before the send's response reports
+          // the run. This view's own send keeps its turn working meanwhile,
+          // rather than drawing it finished between the reserved slot and
+          // the run (a row of another height, under the sent message).
+          working: liveWorking || waitingWindow.direct,
           activity: work.activity,
           workPreview: work.preview,
           duration,
