@@ -159,6 +159,19 @@ ja puhelimessa) sekä haaran nimi Git-sirussa myös puhtaana ≥ 760 px:ssä.
 Käykö näin, vai haluatko leveään ikkunaan yhden rivin (1), jolloin teen
 toisen kierroksen, joka yhdistää 1:n ja 2:n?
 
+## Tarkistukset
+
+- `check-round.mjs` meni läpi: kaikki kolme suuntaa vaaleana ja tummana,
+  1440 ja 390 px, jokaisen suunnan klikkauslista (Git, Opas, vuoro, pitkä
+  otsikko, ⋯-valikot, Nykyinen), 84 kuvaa, ei konsolivirheitä eikä
+  vaakavieritystä. Sen jälkeen suosituksen yksi lause muuttui; lopullinen
+  rakennus ajettiin vielä suunnan 2 mittauksella (ei virheitä, ei
+  päällekkäisyyksiä).
+- Mittausajo (yllä) kävi kaikki suunnat ja Nykyisen läpi.
+- `scripts/validate-project-view.py`, `issuectl doctor` ja prototyyppien
+  `round-config`- ja `build-round`-testit menivät läpi.
+- Tuotantokoodia ei muutettu, joten web- ja selaintestejä ei ajettu.
+
 ## Evidenssi
 
 Gitin ulkopuolella `/var/tmp/agent-keep/proto-wide-header/`: `shots/`
