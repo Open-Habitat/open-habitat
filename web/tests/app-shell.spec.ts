@@ -1,3 +1,4 @@
+import type { HistoryPage } from "../src/app/history";
 import { hostOrigin } from "../test-ports.mjs";
 import { expect, type Page, test } from "./worker-host";
 
@@ -76,6 +77,15 @@ test("@shell the page opens offline with the person's waiting words, and recover
 }) => {
   await openConversation(page);
   await shellReady(page);
+  const agent = new URL(page.url()).searchParams.get("conversation");
+  const nativeUserMessages = async () => {
+    const response = await page.request.get(`/api/v1/agents/${agent}/history`);
+    if (!response.ok()) return response.status();
+    const { entries } = (await response.json()) as HistoryPage;
+    return entries
+      .filter((entry) => entry.kind === "user")
+      .map((entry) => entry.content.text);
+  };
   const posts: string[] = [];
   page.on("request", (request) => {
     if (
@@ -104,25 +114,30 @@ test("@shell the page opens offline with the person's waiting words, and recover
     "keskeneräinen ajatus",
   );
   expect(posts).toEqual([]);
+  // The API client reaches the synthetic host even while Chromium is offline.
+  expect(await nativeUserMessages()).toEqual(["ensimmäinen viesti"]);
 
-  // The network returns: the app comes back without a reload by the person,
-  // the message goes once, and the draft is still in the field.
+  // The composer can reopen before dispatch, and the user-row selector also
+  // matches the waiting outbox row. Wait for delivery in native history.
   await context.setOffline(false);
   await expect(page.getByTestId("message-input")).toBeEnabled({
     timeout: 60000,
   });
-  await expect(users(page, "odottava viesti")).toHaveCount(1, {
-    timeout: 30000,
-  });
+  await expect
+    .poll(nativeUserMessages, { timeout: 30000 })
+    .toEqual(["ensimmäinen viesti", "odottava viesti"]);
+  await expect(users(page, "odottava viesti")).toHaveCount(1);
   await expect(page.getByTestId("message-input")).toHaveValue(
     "keskeneräinen ajatus",
   );
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Object.keys(localStorage).filter((k) => k.includes(":outbox:")),
+      ),
+    )
+    .toEqual([]);
   expect(posts).toEqual(["odottava viesti"]);
-  expect(
-    await page.evaluate(() =>
-      Object.keys(localStorage).filter((k) => k.includes(":outbox:")),
-    ),
-  ).toEqual([]);
 });
 
 test("@shell a waiting message can be cancelled or taken back from the offline page", async ({
