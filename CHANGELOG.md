@@ -15,14 +15,6 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
-### Added
-
-- Kimi Code, Qwen Token Plan, and other chat-only plans are marked before you connect or pick them. Before making a chat-only model the default, Settings shows which of your schedules may pause and which have their own model. You can open an affected schedule from there.
-
-### Changed
-
-- The conversation recap follows the latest message and scrolls with the conversation, on desktop and phone. A new recap does not pull you away from an earlier message you are reading.
-
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.17] - 2026-12-13
@@ -33,8 +25,11 @@ it carries. To upgrade, deliver the successor release and change only
 - A live line under the turn status shows what the agent is thinking, the command it is running, or its latest output without opening the work. Long output keeps its ending visible, and the line says how long a call has been quiet.
 - Schedules refuse to start with a chat-only model such as Kimi Code or Qwen Token Plan. Affected schedules pause, explain why in Runs, and let you choose a different model without changing your chat default or replaying missed runs. The command line also explains the refusal and asks for an explicit model if the workspace has no clear default.
 - Habitat checks a worker's model before it starts, including child workers, retries, and resumed residents. A chat-only model is refused with an explanation before it can create a worker or replace a resident's last round.
+- Kimi Code, Qwen Token Plan, and other chat-only plans are marked before you connect or pick them. Before making a chat-only model the default, Settings shows which of your schedules may pause and which have their own model. You can open an affected schedule from there.
 
 ### Changed
+
+- The conversation recap follows the latest message and scrolls with the conversation, on desktop and phone. A new recap does not pull you away from an earlier message you are reading.
 
 - Conversations on chat-only models no longer use background title or recap helpers on that route. You can name the conversation yourself and choose a separate recap model in AI Settings; a failed recap does not switch accounts.
 - The core runtime now includes Taskfleet 0.27.0 and is rebuilt for both architectures. Before upgrading, drain live runs and Taskfleet tmux servers using the older bundled version: the two state schemas cannot share live supervisors. Reopen pre-upgrade terminals and restart pre-upgrade conversation processes to take the new model check into use. See the operator guide for installations with a personal Taskfleet binary or a Claude Code gateway override. The integration and editor runtimes are unchanged.
