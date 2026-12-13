@@ -16,6 +16,7 @@ import { modelDisplayName } from "../components/modelPresentation";
 import { routeOf } from "../components/modelRoutes";
 import { liveText } from "../i18n";
 import { modelsText } from "../text/models";
+import { DefaultModelImpact } from "./DefaultModelImpact";
 import {
   ModelPickerSettingsError,
   pickerRoutes,
@@ -40,6 +41,8 @@ type Selection = ListPick & { thinking?: string };
 export function PiModelSelector({
   csrf,
   scope = "default",
+  open = true,
+  onImpactDone,
   current,
   currentThinking,
   onChoice,
@@ -48,6 +51,8 @@ export function PiModelSelector({
 }: {
   csrf?: string;
   scope?: "default" | "new" | "recovery" | "conversation" | "background";
+  open?: boolean;
+  onImpactDone?: () => void;
   current?: string;
   currentThinking?: string;
   onChoice?: (choice: Choice) => void | Promise<void>;
@@ -65,6 +70,7 @@ export function PiModelSelector({
   const { server, retry } = useModelPickerServer();
   const claudeReady = useClaudeReady(data);
   const [draft, setDraft] = useState<Selection>();
+  if (!open && draft && scope === "default") setDraft(undefined);
   const [start, setStart] = useState({ current, currentThinking });
   if (
     scope === "new" &&
@@ -122,6 +128,26 @@ export function PiModelSelector({
       !(background && backgroundExcluded(model))
     );
   };
+  const differentDefault = (pick: ListPick) =>
+    pick.provider !== appliedProvider || pick.model !== appliedModel;
+  const needsPreview = (pick: ListPick) =>
+    differentDefault(pick) &&
+    routes.some(
+      (r) => r.provider === pick.provider && r.registered?.interactive_only,
+    );
+  const preview =
+    scope === "default" && open && draft && needsPreview(draft)
+      ? draft
+      : undefined;
+  const writeDefault = (choice: Selection) => {
+    setDraft(undefined);
+    void saveDefault(choice).then(
+      (outcome) => {
+        if (outcome === "confirmed") void onChoice?.(choice);
+      },
+      () => {},
+    );
+  };
   const saveDefault = async (choice: Selection) => {
     if (!csrf) throw Error("unavailable");
     const outcome = await chooseDefault(choice, csrf);
@@ -169,12 +195,8 @@ export function PiModelSelector({
     };
     if (staged) setDraft(choice);
     else if (scope === "default") {
-      void saveDefault(choice).then(
-        (outcome) => {
-          if (outcome === "confirmed") void onChoice?.(choice);
-        },
-        () => {},
-      );
+      if (needsPreview(choice)) setDraft(choice);
+      else writeDefault(choice);
     } else void commit(choice);
   };
   const automatic = data?.background_models?.[appliedProvider];
@@ -231,7 +253,21 @@ export function PiModelSelector({
               staged ? txt.startWith(selected?.model ?? "…") : undefined
             }
             beforeActions={
-              scope === "recovery" ? (
+              preview ? (
+                <DefaultModelImpact
+                  pair={`${preview.provider}/${preview.model}`}
+                  busy={!canChoose(preview)}
+                  onConfirm={() => {
+                    if (!canChoose(preview)) return;
+                    writeDefault(preview);
+                    onImpactDone?.();
+                  }}
+                  onCancel={() => {
+                    setDraft(undefined);
+                    onImpactDone?.();
+                  }}
+                />
+              ) : scope === "recovery" ? (
                 <>
                   <label className="md-also">
                     <input

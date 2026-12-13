@@ -21,7 +21,7 @@ export function DefaultModelRow({
   thinking?: string;
   models?: ModelChoice[];
   loading?: boolean;
-  children: ReactNode;
+  children: ReactNode | ((close: () => void, open: boolean) => ReactNode);
 }) {
   const route = provider ? providerRoute(provider) : undefined;
   return (

@@ -2177,6 +2177,21 @@ const fi = {
       know: "Välimuisteista ja käännöstiedostoista voit valita yksittäisiä kansioita. Muut ryhmät ovat vain katseltavissa.",
       try: "Näytä tai piilota kansiot",
     },
+    M85: {
+      name: "Oletusmallin seuraukset",
+      lead: "Näet, mihin ajastuksiin oletusmalli voi vaikuttaa. Ajastuksen oma tai työtilan malli ohittaa tämän oletuksen.",
+      know: "Oletus muuttuu vasta, kun vahvistat valinnan. Peru palaa nykyiseen malliin.",
+    },
+    M86: {
+      name: "Tee oletukseksi",
+      lead: "Tallentaa tämän mallin oletukseksi. Se käy vain keskusteluihin.",
+      know: "Oletusta perivät ajastukset voivat keskeytyä seuraavalla ajokerralla. Käynnissä oleva työ jatkuu.",
+    },
+    M87: {
+      name: "Avaa ajastus",
+      lead: "Avaa tämän ajastuksen. Voit valita sille oman mallin vaihtamatta oletusta.",
+      try: "Avaa ajastus",
+    },
     M25: {
       name: "Versio",
       lead: "Palvelimen Habitat-versio ja onko tämä välilehti ajan tasalla sen kanssa.",
@@ -4821,6 +4836,21 @@ export const explainModeText = catalog(
         lead: "Shows the group's folders and their sizes.",
         know: "You can select individual cache and build folders. Other groups are read-only.",
         try: "Show or hide folders",
+      },
+      M85: {
+        name: "Default model consequences",
+        lead: "Shows which schedules the default might affect. A schedule or workspace model overrides this default.",
+        know: "The default changes only when you confirm. Cancel returns to the current model.",
+      },
+      M86: {
+        name: "Make default",
+        lead: "Saves this model as the default. It supports chat only.",
+        know: "Schedules that inherit it may pause at their next run. Work already running continues.",
+      },
+      M87: {
+        name: "Open schedule",
+        lead: "Opens this schedule. You can give it its own model without changing the default.",
+        try: "Open schedule",
       },
       M25: {
         name: "Version",

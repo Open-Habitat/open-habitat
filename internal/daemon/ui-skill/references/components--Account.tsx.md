@@ -45,6 +45,7 @@ import {
   type NativeState,
   type NativeUnknownReason,
 } from "../app/CodeHostSettings";
+import { DefaultModelImpact } from "../app/DefaultModelImpact";
 import { Devices } from "../app/Devices";
 import { GitIdentity } from "../app/GitIdentity";
 import { IntegrationsSettings } from "../app/IntegrationsSettings";
@@ -525,7 +526,9 @@ export function AccountSettings({
   /** The token's scopes with a working login: null when unread. */
   nativeScopes?: readonly string[] | null;
   onPiSignIn?: () => void;
-  modelSelector?: React.ReactNode;
+  modelSelector?:
+    | React.ReactNode
+    | ((close: () => void, open: boolean) => React.ReactNode);
   /** Closes Settings: the X in the corner, or Esc outside a field. */
   onClose: () => void;
   onLogout?: () => void;
@@ -550,7 +553,7 @@ export function AccountSettings({
   const serverText = useText(serverSettingsText);
   const settingsSections = shownSettingsSections(language);
   const person = profile ?? { name: name ?? "", email: "", avatar_url: "" };
-  const { data: piModels } = usePiModels();
+  const { data: piModels, defaultPending } = usePiModels();
   const [localSection, setLocalSection] = useState(
     administration ? "palvelin" : "tili",
   );
@@ -1081,6 +1084,18 @@ export function AccountSettings({
               >
                 {modelSelector}
               </DefaultModelRow>
+              {!defaultPending &&
+                piModels?.default_model &&
+                piModels.routes?.some(
+                  (r) =>
+                    r.provider === piModels.default_provider &&
+                    r.interactive_only,
+                ) && (
+                  <DefaultModelImpact
+                    pair={`${piModels.default_provider}/${piModels.default_model}`}
+                    summary
+                  />
+                )}
               <div
                 className="s-row"
                 data-settings-row="agent-work"

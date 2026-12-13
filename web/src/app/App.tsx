@@ -3019,15 +3019,17 @@ export function App() {
       nativeScopes={snapshot?.auth?.native_github.scopes}
       onReconnect={reconnectGitHub}
       onPiSignIn={() => navigate(`${route.pathname}?pi_sign_in=1`)}
-      modelSelector={
+      modelSelector={(close, open) => (
         <PiModelSelector
           csrf={csrf}
+          open={open}
+          onImpactDone={close}
           onChoice={() => {
             setDefaultStart(undefined);
             setDefaultRefresh((value) => value + 1);
           }}
         />
-      }
+      )}
       csrf={csrf}
       onDisconnect={refresh}
       onWorkspacesChanged={refresh}

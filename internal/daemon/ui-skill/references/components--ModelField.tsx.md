@@ -81,7 +81,7 @@ export function ModelField({
   /** Shown under the row while the chosen model does not work. */
   problem?: ReactNode;
   /** The chooser; a function gets a close for a choice that ends it. */
-  children: ReactNode | ((close: () => void) => ReactNode);
+  children: ReactNode | ((close: () => void, open: boolean) => ReactNode);
 }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
@@ -224,7 +224,7 @@ export function ModelField({
             </button>
           </div>
           {typeof children === "function"
-            ? children(() => close(true))
+            ? children(() => close(true), open)
             : children}
         </div>
       </div>

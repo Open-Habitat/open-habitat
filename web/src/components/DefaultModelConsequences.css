@@ -1,0 +1,38 @@
+.dm-consequences {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  min-width: 0;
+  border: 1px solid var(--ah-line);
+  border-radius: 8px;
+  color: var(--ah-ink);
+  font-size: var(--ah-size-meta);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.dm-consequences p {
+  margin: 0;
+}
+.dm-consequences ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dm-consequences li {
+  padding-block: 6px;
+  border-block-start: 1px solid var(--ah-line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.dm-impact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.dm-consequences[data-testid="default-model-impact-summary"] {
+  margin: 0 14px 12px;
+}

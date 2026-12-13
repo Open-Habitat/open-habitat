@@ -182,6 +182,100 @@ test("a model choice shows at once with its thinking levels, Pi confirms in the 
   await expect(high).toHaveAttribute("aria-pressed", "true");
 });
 
+test("a chat-only default shows affected schedules before saving and discards a dismissed draft", async ({
+  page,
+}) => {
+  const inherited = "sch_0000000000000001";
+  const explicit = "sch_0000000000000002";
+  const scheduled = {
+    workspace_id: "ws_synthetic",
+    prompt: "Check the notes",
+    every: "daily",
+    time: "16:00",
+    zone: "Europe/Helsinki",
+    cadence_text: "daily at 16:00",
+    notify: "attention",
+    state: "active",
+    new: false,
+    run_count: 0,
+    created_by: { agent_id: null, at: "2026-12-10T00:00:00Z", what: "created" },
+    next_run_at: "2026-12-14T14:00:00Z",
+  };
+  await page.route("**/api/v1/schedules", (route) =>
+    route.fulfill({
+      json: {
+        schema_version: 1,
+        enabled: true,
+        limits: { active: 2, max_active: 10 },
+        schedules: [
+          { ...scheduled, id: inherited, name: "Daily report" },
+          {
+            ...scheduled,
+            id: explicit,
+            name: "Morning briefing",
+            model: "openai-codex/gpt-6.1-sol",
+          },
+        ],
+      },
+    }),
+  );
+  let writes = 0;
+  let provider = "openai-codex";
+  let model = "gpt-6.1-sol";
+  await page.route("**/api/v1/pi/models", async (route) => {
+    const response = await route.fetch({ method: "GET", postData: undefined });
+    const body = await response.json();
+    const ai = await page.request.get("/api/v1/server/ai-settings");
+    body.routes = (await ai.json()).routes;
+    if (route.request().method() === "POST") {
+      writes++;
+      ({ provider, model } = route.request().postDataJSON());
+    }
+    body.default_provider = provider;
+    body.default_model = model;
+    body.default_thinking = "off";
+    body.models.push({
+      provider: "kimi-coding",
+      id: "chat-fixture",
+      name: "Kimi Code",
+      thinking_levels: ["off"],
+    });
+    await route.fulfill({ response, json: body });
+  });
+  await settings(page);
+  const trigger = page.getByTestId("default-model-trigger");
+  const restricted = page.getByTestId("model-kimi-coding-chat-fixture");
+  const preview = page.getByTestId("default-model-impact");
+  await restricted.check();
+  await expect(
+    preview.getByTestId(`default-model-schedule-${inherited}`),
+  ).toHaveAttribute("data-impact", "inherits");
+  await expect(
+    preview.getByTestId(`default-model-schedule-${explicit}`),
+  ).toHaveAttribute("data-impact", "own");
+  await expect(trigger).toHaveAttribute("data-provider", "openai-codex");
+  await page.keyboard.press("Escape");
+  await openDefault(page);
+  await expect(preview).toHaveCount(0);
+  expect(writes).toBe(0);
+  await restricted.check();
+  await preview.getByTestId("default-model-impact-confirm").click();
+  const summary = page.getByTestId("default-model-impact-summary");
+  await expect(
+    summary.getByTestId(`default-model-schedule-${inherited}`),
+  ).toBeVisible();
+  await expect(
+    summary.getByTestId(`default-model-schedule-${explicit}`),
+  ).toHaveCount(0);
+  expect(writes).toBe(1);
+  await expect(page.getByTestId("default-model-menu")).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await summary.getByTestId("default-model-open-schedule").click();
+  await expect(page).toHaveURL(
+    new RegExp(`/schedules\\?schedule=${inherited}`),
+  );
+});
+
 test("unsigned Claude is hidden despite catalog entries", async ({ page }) => {
   await page.route("**/api/v1/pi/claude-login", (route) =>
     route.fulfill({ json: { schema_version: 1, state: "missing" } }),
