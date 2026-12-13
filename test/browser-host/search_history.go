@@ -57,9 +57,12 @@ func seedSearchHistory(path, cwd string, withNew bool) error {
 	}
 	if withNew {
 		for i := 0; i < 6; i++ {
-			if e := write(fmt.Sprintf("return%03d", i), map[string]any{"role": "assistant", "stopReason": "stop", "content": []any{
-				map[string]any{"type": "text", "text": fmt.Sprintf("New synthetic reply %d.\n\n", i) + strings.Repeat("A synthetic paragraph to fill the viewport.\n\n", 22)},
-			}}); e != nil {
+			text := fmt.Sprintf("New synthetic reply %d.\n\n", i) + strings.Repeat("A synthetic paragraph to fill the viewport.\n\n", 22)
+			message := map[string]any{"role": "assistant", "stopReason": "stop", "content": []any{map[string]any{"type": "text", "text": text}}}
+			if i == 0 {
+				message = map[string]any{"role": "user", "content": text}
+			}
+			if e := write(fmt.Sprintf("return%03d", i), message); e != nil {
 				return e
 			}
 		}

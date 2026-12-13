@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { timelineItems } from "./HistoryView";
 import type { HistoryEntry } from "./history";
-import { readThrough, unreadAfter } from "./useNewSinceAway";
+import { advanceProgress, unreadAfter } from "./useNewSinceAway";
 
 const before = "2026-01-01T10:00:00Z";
 const after = "2026-01-01T10:01:00Z";
@@ -69,22 +69,89 @@ describe("return unread checkpoint", () => {
     ]);
   });
 
-  it("places the divider in display order but persists no progress across a native gap", () => {
+  it("does not count wake and schedule bookkeeping, but still counts its reply", () => {
+    const wake: HistoryEntry = {
+      ...entry("wake", "unknown"),
+      scheduled_wake: { kind: "fired", wakes: [{ at: before, note: "Wake" }] },
+    };
+    const change: HistoryEntry = {
+      ...entry("change", "unknown"),
+      schedule_change: {
+        action: "created",
+        schedule_id: "schedule",
+        name: "Report",
+        workspace_id: "workspace",
+        every: "daily",
+        time: "10:00",
+        zone: "UTC",
+      },
+    };
+    const prompt: HistoryEntry = {
+      ...entry("run", "user"),
+      scheduled_run: {
+        schedule_id: "schedule",
+        name: "Report",
+        run: 1,
+        due_at: before,
+        started_at: before,
+        trigger: "schedule",
+      },
+    };
+    expect(
+      unreadKeys([mark, wake, change, prompt, entry("reply")], "checkpoint"),
+    ).toEqual(["reply"]);
+  });
+
+  it("persists a read beyond a native gap and compacts after filling it", () => {
     const entries = [mark, entry("line"), entry("turn"), entry("hidden")];
     const rows = unreadAfter(entries, mark.entry_key, [
       { awayEntry: "turn" },
       { awayEntry: "line" },
     ]);
-    const through = "hidden";
     expect(rows.map(({ key }) => key)).toEqual(["turn", "line"]);
-    expect(
-      readThrough({ rows, through, read: new Set(["turn"]) }),
-    ).toBeUndefined();
-    expect(readThrough({ rows, through, read: new Set(["line"]) })).toBe(
-      "line",
+    const version = ["turn", "turn"] as const;
+    const skipped = advanceProgress(
+      { checkpoint: "checkpoint", seen: [] },
+      rows,
+      [version],
+      entries,
     );
+    expect(skipped).toEqual({ checkpoint: "checkpoint", seen: [version] });
     expect(
-      readThrough({ rows, through, read: new Set(["turn", "line"]) }),
-    ).toBe(through);
+      advanceProgress(
+        skipped,
+        rows,
+        [...skipped.seen, ["line", "line"]],
+        entries,
+      ),
+    ).toEqual({ checkpoint: "hidden", seen: [] });
+  });
+
+  it("does not mark a regrouped turn from its already seen last result alone", () => {
+    const entries = [
+      mark,
+      entry("call"),
+      entry("skipped-result"),
+      entry("seen-result"),
+    ];
+    const rows = unreadAfter(entries, "checkpoint", [
+      { awayEntry: "call", awayThrough: "seen-result" },
+    ]);
+    const seen = [["seen-result", "seen-result"] as const];
+    const grouped = advanceProgress(
+      { checkpoint: "checkpoint", seen },
+      rows,
+      seen,
+      entries,
+    );
+    expect(grouped).toEqual({ checkpoint: "checkpoint", seen });
+    // Collapsing back to the newest page still knows which orphan was seen.
+    const orphans = unreadAfter(entries, grouped.checkpoint, [
+      { awayEntry: "skipped-result" },
+      { awayEntry: "seen-result" },
+    ]);
+    expect(advanceProgress(grouped, orphans, grouped.seen, entries)).toEqual(
+      grouped,
+    );
   });
 });

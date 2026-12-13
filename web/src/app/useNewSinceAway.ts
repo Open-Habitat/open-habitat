@@ -1,4 +1,10 @@
-import { type RefObject, useEffect, useLayoutEffect, useState } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { HistoryEntry } from "./history";
 import { isReadingIntro, scrollToEnd } from "./useReadingPosition";
 import { useViewOfferAvailability } from "./ViewHost";
@@ -16,7 +22,9 @@ export function unreadAfter(
   const mark = entries.findIndex((entry) => entry.entry_key === checkpoint);
   if (mark < 0) return [];
   const newer = new Map(
-    entries.slice(mark + 1).map(({ entry_key }, index) => [entry_key, index]),
+    entries
+      .slice(mark + 1)
+      .map(({ entry_key }, index) => [entry_key, mark + 1 + index]),
   );
   return timeline.flatMap(({ awayEntry, awayThrough }) => {
     if (!awayEntry) return [];
@@ -27,19 +35,106 @@ export function unreadAfter(
 }
 
 const readDelay = 1000;
-type Batch = { rows: UnreadRow[]; read: ReadonlySet<string>; through: string };
+type RowVersion = readonly [key: string, through: string];
+type Progress = { checkpoint: string; seen: RowVersion[]; end?: string };
+type Visit = {
+  scope: string;
+  visibility: number;
+  rows: UnreadRow[];
+  read: ReadonlySet<string>;
+  openingRow?: string;
+};
 
-/** Persist only a contiguous read prefix in native order. A displayed row
- * can stand out of that order (e.g. a schedule line after its turn). */
-export function readThrough(batch: Batch) {
+// Both boundaries matter: an older page can regroup an orphan result
+// into a turn, and new results can extend a turn without changing its key.
+const versionOf = ({ key, through }: UnreadRow): RowVersion => [key, through];
+const versionKey = (version: RowVersion) => JSON.stringify(version);
+const seenKeys = (seen: RowVersion[]) => new Set(seen.map(versionKey));
+
+// Compact the read prefix in native order, without discarding rows seen
+// beyond the first gap.
+export function advanceProgress(
+  progress: Progress,
+  rows: UnreadRow[],
+  seen: RowVersion[],
+  entries: readonly Pick<HistoryEntry, "entry_key">[],
+): Progress {
+  const keys = seenKeys(seen);
   let gap = Infinity;
-  for (const row of batch.rows)
-    if (!batch.read.has(row.key)) gap = Math.min(gap, row.index);
-  if (gap === Infinity) return batch.through;
+  for (const row of rows)
+    if (!keys.has(versionKey(versionOf(row)))) gap = Math.min(gap, row.index);
   let last: UnreadRow | undefined;
-  for (const row of batch.rows)
+  for (const row of rows)
     if (row.index < gap && (!last || row.index > last.index)) last = row;
-  return last?.through;
+  if (gap === Infinity)
+    return {
+      ...progress,
+      checkpoint: entries.at(-1)?.entry_key ?? progress.checkpoint,
+      seen: [],
+    };
+  const cutoff =
+    last?.index ??
+    entries.findIndex(({ entry_key }) => entry_key === progress.checkpoint);
+  const newer = new Set(
+    entries.slice(cutoff + 1).map(({ entry_key }) => entry_key),
+  );
+  return {
+    ...progress,
+    checkpoint: last?.through ?? progress.checkpoint,
+    // Older paging can merge an orphan into a turn temporarily. Keep its
+    // read version even when no current row matches it, until compacted.
+    seen: seen.filter(([, through]) => newer.has(through)),
+  };
+}
+
+function loadProgress(key: string): Progress | undefined {
+  try {
+    const stored = sessionStorage.getItem(key);
+    if (!stored) return;
+    if (!stored.startsWith("{")) return { checkpoint: stored, seen: [] };
+    const record = JSON.parse(stored);
+    if (
+      typeof record.checkpoint === "string" &&
+      Array.isArray(record.seen) &&
+      record.seen.every(
+        (version: unknown) =>
+          Array.isArray(version) &&
+          version.length === 2 &&
+          version.every((boundary) => typeof boundary === "string"),
+      )
+    )
+      return record;
+  } catch {
+    // An unavailable checkpoint behaves like a first visit.
+  }
+}
+
+function storeProgress(key: string, progress: Progress) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(progress));
+  } catch {
+    // Storage is optional; there is no server-side fallback.
+  }
+}
+
+function candidates(
+  entries: readonly HistoryEntry[],
+  checkpoint: string,
+  timeline: readonly TimelineRow[],
+  viewsAvailable: boolean | undefined,
+) {
+  const rows = unreadAfter(entries, checkpoint, timeline);
+  if (viewsAvailable === true || !rows.length) return rows;
+  const offers = new Set(
+    entries
+      .filter((entry) => entry.notice?.view)
+      .map((entry) => entry.entry_key),
+  );
+  const visible = rows.filter(({ key }) => !offers.has(key));
+  // Wait rather than compact past a view offer until its capability is known.
+  return viewsAvailable === undefined && visible.length !== rows.length
+    ? undefined
+    : visible;
 }
 
 export function useNewSinceAway({
@@ -59,64 +154,71 @@ export function useNewSinceAway({
   hold: () => void;
   skip: boolean;
 }) {
-  const [visit, setVisit] = useState<{ scope: string; batch?: Batch }>();
+  const [opened, setOpened] = useState<Visit>();
+  const [visibility, setVisibility] = useState(0);
+  const progress = useRef<Progress | undefined>(undefined);
+  // Live rerenders rebuild the timeline array; they should not restart dwell.
+  const committedTimeline = useRef(timeline);
+  useLayoutEffect(() => {
+    committedTimeline.current = timeline;
+  });
   const [dividerSeen, setDividerSeen] = useState(false);
   const [placed, setPlaced] = useState(false);
   const [belowEnd, setBelowEnd] = useState(false);
   const viewsAvailable = useViewOfferAvailability();
   const storageKey = scope && `nah:since-away:${scope}`;
   const tail = entries.at(-1)?.entry_key;
-  const batch = visit?.scope === scope ? visit?.batch : undefined;
-  const first = batch?.rows[0].key;
+  const visit =
+    opened?.scope === scope && opened?.visibility === visibility
+      ? opened
+      : undefined;
+  const batch = visit?.rows;
+  const first = batch?.[0]?.key;
   const remaining =
-    batch?.rows.flatMap(({ key }) => (batch.read.has(key) ? [] : [key])) ?? [];
-  const save = (key: string) => {
-    if (!storageKey) return;
-    try {
-      sessionStorage.setItem(storageKey, key);
-    } catch {
-      // Storage is optional; there is no server-side fallback.
-    }
-  };
+    visit?.rows.flatMap(({ key }) => (visit.read.has(key) ? [] : [key])) ?? [];
   // Synchronously establish the checkpoint before any scrolling can mark
   // the newest rows as visited. On a first visit, nothing is marked new.
   useLayoutEffect(() => {
     const viewport = feed.current;
     if (!scope || !storageKey) {
-      if (visit) setVisit(undefined);
+      if (opened) setOpened(undefined);
       return;
     }
     if (!tail || !viewport || isReadingIntro(viewport)) return;
-    if (visit?.scope === scope || document.hidden || skip) return;
-    let previous: string | null = null;
-    try {
-      previous = sessionStorage.getItem(storageKey);
-    } catch {
-      // An unavailable checkpoint behaves like a first visit.
-    }
-    // Wait for the saved timeline rather than spend a stored checkpoint
-    // before the rows that could carry its divider have been drawn.
-    if (previous && !timeline.some((row) => row.awayEntry)) return;
-    let rows = unreadAfter(entries, previous, timeline);
-    // Do not mark an invisible offer, or spend the checkpoint while the
-    // installation's view capability is still loading on a return.
-    if (rows.length && viewsAvailable !== true) {
-      const offers = new Set(
-        entries.flatMap((entry) =>
-          entry.notice?.view ? [entry.entry_key] : [],
-        ),
-      );
-      const visible = rows.filter(({ key }) => !offers.has(key));
-      if (viewsAvailable === undefined && visible.length !== rows.length)
-        return;
-      rows = visible;
-    }
-    if (!rows.length) save(tail);
+    if (visit || document.hidden || skip) return;
+    const previous = loadProgress(storageKey);
+    // Wait until the rendered timeline belongs to this history. A timeline
+    // with only automation rows is ready too, even though none can be unread.
+    if (previous && !timeline.length) return;
+    const current =
+      previous &&
+      entries.some(({ entry_key }) => entry_key === previous.checkpoint)
+        ? previous
+        : { checkpoint: tail, seen: [] };
+    const pending = candidates(
+      entries,
+      current.checkpoint,
+      timeline,
+      viewsAvailable,
+    );
+    if (!pending) return;
+    const seen = seenKeys(current.seen);
+    const rows = pending.filter((row) => !seen.has(versionKey(versionOf(row))));
+    const end = entries.findIndex(({ entry_key }) => entry_key === current.end);
+    // A gap above an end the reader already reached remains unread, but
+    // cannot pull a following view back there on its own.
+    const fresh = rows.find(({ index }) => index > end);
+    const next = advanceProgress(current, pending, current.seen, entries);
+    progress.current = next;
+    storeProgress(storageKey, next);
     setPlaced(false);
     setDividerSeen(false);
-    setVisit({
+    setOpened({
       scope,
-      batch: rows.length ? { rows, read: new Set(), through: tail } : undefined,
+      visibility,
+      rows,
+      read: new Set(),
+      openingRow: fresh?.key,
     });
   });
 
@@ -132,7 +234,11 @@ export function useNewSinceAway({
     hold();
   };
   useLayoutEffect(() => {
-    if (!first || placed || skip || document.hidden) return;
+    if (!visit || placed || skip || document.hidden) return;
+    if (!first) {
+      setPlaced(true);
+      return;
+    }
     const viewport = feed.current;
     const divider = viewport?.querySelector<HTMLElement>(
       '[data-testid="new-since-away-divider"]',
@@ -141,11 +247,16 @@ export function useNewSinceAway({
     // Existing return-to-place owns a reader's old anchor (Paikallaan).
     if (following.current) {
       scrollToEnd(viewport);
+      const target =
+        visit.openingRow === first
+          ? divider
+          : visit.openingRow && rowFor(visit.openingRow);
       if (
-        divider.getBoundingClientRect().top <
-        viewport.getBoundingClientRect().top
+        target &&
+        target.getBoundingClientRect().top <
+          viewport.getBoundingClientRect().top
       )
-        align(divider);
+        align(target);
     }
     setPlaced(true);
   });
@@ -154,7 +265,7 @@ export function useNewSinceAway({
   // Keep their marks, but do not offer a downwards jump at the scroll end.
   useLayoutEffect(() => {
     const viewport = feed.current;
-    if (!viewport || !batch || !placed || skip) return;
+    if (!viewport || !first || !placed || skip) return;
     const measure = () =>
       setBelowEnd(
         viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight >= 2,
@@ -168,44 +279,59 @@ export function useNewSinceAway({
       observer.disconnect();
       viewport.removeEventListener("scroll", measure);
     };
-  }, [feed, batch, placed, skip]);
+  }, [feed, first, placed, skip]);
 
   // A renewed visible visit can discover native rows that arrived while the
   // page was hidden. A hidden tab cannot advance its checkpoint.
   useEffect(() => {
     const visible = () => {
-      if (!document.hidden) setVisit(undefined);
+      // Initial history may have loaded while hidden, before any visit existed.
+      if (!document.hidden) setVisibility((number) => number + 1);
     };
     document.addEventListener("visibilitychange", visible);
     return () => document.removeEventListener("visibilitychange", visible);
   }, []);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: save only writes the current storageKey; following is consulted after layout.
-  useEffect(() => {
-    if (!storageKey || visit?.scope !== scope || document.hidden || !tail)
-      return;
-    if (!batch && following.current && !isReadingIntro(feed.current))
-      save(tail);
-  }, [batch, feed, following, scope, storageKey, tail, visit]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: save writes under storageKey; changing history or batch rebinds the geometry reader.
+  // Observe both the fixed return batch and newer rows that arrive while
+  // reading. Live rows don't change the divider, but must not be recounted.
   useEffect(() => {
     const viewport = feed.current;
+    const initial = progress.current;
     if (
       !viewport ||
       !storageKey ||
-      !batch ||
       !placed ||
-      !visit ||
+      !batch ||
       skip ||
-      batch.read.size === batch.rows.length
+      !tail ||
+      !initial
     )
       return;
+    let pending = candidates(
+      entries,
+      initial.checkpoint,
+      committedTimeline.current,
+      viewsAvailable,
+    );
+    let unread = new Map<string, RowVersion>();
+    const indexUnread = (current: Progress) => {
+      const seen = seenKeys(current.seen);
+      unread = new Map(
+        pending
+          ?.map((row) => [row.key, versionOf(row)] as const)
+          .filter(([, version]) => !seen.has(versionKey(version))),
+      );
+    };
+    indexUnread(initial);
     const started = new Map<string, number>();
     let timer: number | undefined;
+    let interrupted = false;
     const check = () => {
       window.clearTimeout(timer);
+      const current = progress.current;
       if (
+        !current ||
+        interrupted ||
         document.hidden ||
         isReadingIntro(viewport) ||
         !viewport.getClientRects().length
@@ -214,40 +340,77 @@ export function useNewSinceAway({
         return;
       }
       const bounds = viewport.getBoundingClientRect();
-      const divider = viewport
-        .querySelector('[data-testid="new-since-away-divider"]')
-        ?.getBoundingClientRect();
+      const divider =
+        first &&
+        viewport
+          .querySelector('[data-testid="new-since-away-divider"]')
+          ?.getBoundingClientRect();
       if (divider && divider.bottom > bounds.top && divider.top < bounds.bottom)
         setDividerSeen(true);
+      const end =
+        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 2
+          ? tail
+          : current.end;
       const now = performance.now();
-      const read = new Set(batch.read);
       let retry = Infinity;
-      for (const row of viewport.querySelectorAll<HTMLElement>(
-        "[data-away-unread]",
-      )) {
+      const seen = [...current.seen];
+      const read: string[] = [];
+      for (const row of unread.size
+        ? viewport.querySelectorAll<HTMLElement>("[data-away-entry]")
+        : []) {
         const key = row.dataset.awayEntry;
-        if (!key || read.has(key)) continue;
-        const end = row.getBoundingClientRect().bottom;
-        if (end <= bounds.top || end > bounds.bottom + 1) {
-          started.delete(key);
+        const version = key && unread.get(key);
+        if (!key || !version) continue;
+        const identity = versionKey(version);
+        const bottom = row.getBoundingClientRect().bottom;
+        if (bottom <= bounds.top || bottom > bounds.bottom + 1) {
+          started.delete(identity);
           continue;
         }
-        const since = started.get(key) ?? now;
-        started.set(key, since);
+        const since = started.get(identity) ?? now;
+        started.set(identity, since);
         const wait = readDelay - (now - since);
-        if (wait <= 0) read.add(key);
-        else retry = Math.min(retry, wait);
+        if (wait <= 0) {
+          started.delete(identity);
+          seen.push(version);
+          read.push(key);
+        } else retry = Math.min(retry, wait);
       }
-      if (read.size !== batch.read.size) {
-        const next = { ...batch, read };
-        const last = readThrough(next);
-        if (last) save(last);
-        setVisit({ scope: visit.scope, batch: next });
+      if (pending && read.length) {
+        const next = advanceProgress(
+          { ...current, end },
+          pending,
+          seen,
+          entries,
+        );
+        progress.current = next;
+        storeProgress(storageKey, next);
+        pending = candidates(
+          entries,
+          next.checkpoint,
+          committedTimeline.current,
+          viewsAvailable,
+        );
+        indexUnread(next);
+        if (batch.some(({ key }) => read.includes(key)))
+          setOpened((value) =>
+            value?.rows === batch
+              ? { ...value, read: new Set([...value.read, ...read]) }
+              : value,
+          );
+      } else if (end !== current.end) {
+        progress.current = { ...current, end };
+        storeProgress(storageKey, progress.current);
       }
       if (retry < Infinity) timer = window.setTimeout(check, retry);
     };
+    // A resumed tab must form its new batch before observing its new end.
+    const interrupt = () => {
+      interrupted = true;
+      window.clearTimeout(timer);
+    };
     viewport.addEventListener("scroll", check, { passive: true });
-    document.addEventListener("visibilitychange", check);
+    document.addEventListener("visibilitychange", interrupt);
     const observer = new ResizeObserver(check);
     observer.observe(viewport);
     const timeline = viewport.querySelector(".ah-feed");
@@ -256,14 +419,24 @@ export function useNewSinceAway({
     return () => {
       window.clearTimeout(timer);
       viewport.removeEventListener("scroll", check);
-      document.removeEventListener("visibilitychange", check);
+      document.removeEventListener("visibilitychange", interrupt);
       observer.disconnect();
     };
-  }, [batch, placed, skip, storageKey, visit]);
+  }, [
+    batch,
+    entries,
+    feed,
+    first,
+    placed,
+    skip,
+    storageKey,
+    tail,
+    viewsAvailable,
+  ]);
 
   return {
     first,
-    total: batch?.rows.length ?? 0,
+    total: visit?.rows.length ?? 0,
     remaining,
     dividerSeen,
     showJump: placed && !skip && belowEnd,

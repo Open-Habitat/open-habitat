@@ -3,12 +3,13 @@ created: 2026-12-13
 updated: 2026-12-13
 type: bug
 reporter: conductor
-status: open
+status: fixed
 priority: normal
 provenance: chat
 source_ref: chat:2026-12-13/bb-FE2A45
 lane: unlaned
 preparation: ready
+closed: 2026-12-13
 ---
 
 # The new-since-away divider sits beside the person's own bubble

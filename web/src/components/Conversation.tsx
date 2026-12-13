@@ -1,5 +1,6 @@
 import {
   createContext,
+  Fragment,
   type ReactNode,
   useContext,
   useLayoutEffect,
@@ -86,26 +87,28 @@ export function ConversationTimeline({
       ) : null}
       <ol className="ah-feed">
         {items.map((item) => (
-          <li
-            key={item.id}
-            data-kind={item.kind}
-            data-away-entry={sinceAway ? item.awayEntry : undefined}
-            data-away-unread={
-              item.awayEntry && sinceAway?.remaining.includes(item.awayEntry)
-                ? ""
-                : undefined
-            }
-          >
+          <Fragment key={item.id}>
             {item.awayEntry && sinceAway?.first === item.awayEntry ? (
-              <div
+              <li
                 className="ah-since-away-divider"
+                data-kind="since-away"
                 data-testid="new-since-away-divider"
               >
                 {txt.sinceAway(sinceAway.total, sinceAway.remaining.length)}
-              </div>
+              </li>
             ) : null}
-            {item.content}
-          </li>
+            <li
+              data-kind={item.kind}
+              data-away-entry={sinceAway ? item.awayEntry : undefined}
+              data-away-unread={
+                item.awayEntry && sinceAway?.remaining.includes(item.awayEntry)
+                  ? ""
+                  : undefined
+              }
+            >
+              {item.content}
+            </li>
+          </Fragment>
         ))}
       </ol>
       {sinceAway?.showJump && sinceAway.remaining.length ? (

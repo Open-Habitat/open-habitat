@@ -130,23 +130,29 @@ for (const viewport of [
   });
 }
 
+async function openReturnBatch(page: Page, readOlder = false) {
+  await signIn(page);
+  await page.goto(`/agents/${long}`);
+  await expect(page.locator(".ah-feed")).toContainText(
+    "Synteettinen vastaus 159.",
+  );
+  await expect.poll(() => gap(page)).toBeLessThan(2);
+  const left = readOlder ? await readBack(page, 1000) : undefined;
+  await page.goto(`/agents/${other}`);
+  expect(
+    (await page.request.get("/fixture/history?mode=search-return")).status(),
+  ).toBe(204);
+  await page.goto(`/agents/${long}`);
+  await expect(page.getByTestId("new-since-away-divider")).toBeAttached();
+  return left;
+}
+
 for (const phone of [false, true]) {
   test(`@since-away returns ${phone ? "on a phone to the old place" : "to the start of a long batch"}`, async ({
     page,
   }) => {
     if (phone) await page.setViewportSize({ width: 390, height: 844 });
-    await signIn(page);
-    await page.goto(`/agents/${long}`);
-    await expect(page.locator(".ah-feed")).toContainText(
-      "Synteettinen vastaus 159.",
-    );
-    await expect.poll(() => gap(page)).toBeLessThan(2);
-    const left = phone ? await readBack(page, 1000) : undefined;
-    await page.goto(`/agents/${other}`);
-    expect(
-      (await page.request.get("/fixture/history?mode=search-return")).status(),
-    ).toBe(204);
-    await page.goto(`/agents/${long}`);
+    const left = await openReturnBatch(page, phone);
     const divider = page.getByTestId("new-since-away-divider");
     const jump = page
       .getByRole("button")
@@ -158,14 +164,29 @@ for (const phone of [false, true]) {
       await jump.click();
     }
     await expect(divider).toBeInViewport();
+    const first = page
+      .locator("[data-away-entry]")
+      .filter({ hasText: "New synthetic reply 0." });
+    await expect(first).toHaveAttribute("data-kind", "user");
+    const bounds = await divider.boundingBox();
+    const row = await first.boundingBox();
+    const feed = await page.locator(".ah-feed").boundingBox();
+    if (!bounds || !row || !feed) throw new Error("missing return geometry");
+    expect(bounds.width).toBeGreaterThanOrEqual(feed.width - 1);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(row.y + 1);
     await expect.poll(() => gap(page)).toBeGreaterThan(500);
-    await expect(page.locator("[data-away-unread]")).toHaveCount(6);
     await page.clock.install();
-    for (let count = 6; count > 0; count--) {
-      const row = page.locator("[data-away-unread]").first();
+    // The own-message bubble may already fit above the fold at this width.
+    // First settle whatever the reader can already see.
+    await page.clock.runFor(1100);
+    const unread = page.locator("[data-away-unread]");
+    const pending = await unread.count();
+    expect(pending).toBeGreaterThan(0);
+    for (let count = pending; count > 0; count--) {
+      const row = unread.first();
       await row.evaluate((el) => el.scrollIntoView({ block: "end" }));
       await page.clock.runFor(1100);
-      await expect(page.locator("[data-away-unread]")).toHaveCount(count - 1);
+      await expect(unread).toHaveCount(count - 1);
     }
     await expect(divider).toBeAttached();
     await expect(jump).toHaveCount(0);
@@ -176,6 +197,71 @@ for (const phone of [false, true]) {
     await expect(divider).toHaveCount(0);
   });
 }
+
+for (const toTail of [false, true]) {
+  test(`@since-away does not recount a row read after a gap (${toTail ? "left at the tail" : "left mid-batch"})`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await openReturnBatch(page);
+    const savedRow = (number: number) =>
+      page
+        .locator("[data-away-entry]")
+        .filter({ hasText: `New synthetic reply ${number}.` });
+    const read = savedRow(toTail ? 5 : 3);
+    const skipped = savedRow(toTail ? 2 : 4);
+    await expect(read).toHaveAttribute("data-away-unread", "");
+    if (toTail) {
+      await stream(page).hover();
+      await page.mouse.wheel(0, 100000);
+      await expect.poll(() => gap(page)).toBeLessThan(2);
+    } else {
+      await read.evaluate((el) => el.scrollIntoView({ block: "end" }));
+      await expect.poll(() => gap(page)).toBeGreaterThan(500);
+    }
+    await page.clock.runFor(1100);
+    await expect(read).not.toHaveAttribute("data-away-unread", "");
+    await expect(skipped).toHaveAttribute("data-away-unread", "");
+    // Leave the read row offscreen in the held case, so a broken reload
+    // cannot make the mark disappear again by immediately re-reading it.
+    if (!toTail) {
+      await stream(page).hover();
+      await page.mouse.wheel(0, -1800);
+      await expect(read).not.toBeInViewport();
+    }
+    await page.reload();
+    await expect(page.getByTestId("new-since-away-divider")).toBeAttached();
+    if (toTail) await expect.poll(() => gap(page)).toBeLessThan(2);
+    await expect(read).not.toHaveAttribute("data-away-unread", "");
+    await expect(skipped).toHaveAttribute("data-away-unread", "");
+  });
+}
+
+test("@since-away forms the return batch after history loaded in a hidden tab", async ({
+  page,
+}) => {
+  await openReturnBatch(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: true,
+    });
+  });
+  await page.reload();
+  await expect(page.locator(".ah-feed")).toContainText(
+    "New synthetic reply 5.",
+  );
+  const divider = page.getByTestId("new-since-away-divider");
+  await expect(divider).toHaveCount(0);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: false,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(divider).toBeAttached();
+});
 
 test("@conversation-return a place in an older page is read back after a reload", async ({
   page,
@@ -253,13 +339,17 @@ test("@conversation-return a controlled conversation keeps its place, and its en
     await back(page, conversation);
     await expect(page).toHaveURL(/conversation=pi/);
   };
-  // Left mid-history: back at the same rows, with the way to the latest.
+  // Left mid-history: back at the same rows. The floating action may be
+  // the unread jump rather than the latest jump if the reply was skipped.
   const left = await readBack(page, 900);
   await away();
   await expectPlace(page, left);
-  await expect(page.getByTestId("jump-latest")).toBeVisible();
+  await expect(
+    page.getByTestId(/^(jump-latest|jump-new-since-away)$/),
+  ).toBeVisible();
   // Left at the end: back at the end, and a new reply is followed.
-  await page.getByTestId("jump-latest").click();
+  await stream(page).hover();
+  await page.mouse.wheel(0, 100000);
   await expect.poll(() => gap(page)).toBeLessThan(2);
   await away();
   await expect.poll(() => gap(page)).toBeLessThan(2);
@@ -324,27 +414,29 @@ test("@since-away writing is not reading: typing and sending keep the unseen mar
     .first()
     .getAttribute("data-away-entry");
   expect(first).toBeTruthy();
-  await page.evaluate((key) => {
+  // Seed on the new document, after the departing view has finished saving.
+  await page.addInitScript((key) => {
     for (let i = 0; i < sessionStorage.length; i++) {
       const name = sessionStorage.key(i);
       if (name?.startsWith("nah:since-away:"))
         sessionStorage.setItem(name, key);
     }
   }, first as string);
+  await page.clock.install();
   await page.reload();
   const divider = page.getByTestId("new-since-away-divider");
   const jump = page.getByTestId("jump-new-since-away");
   await expect(divider).toBeAttached();
   await expect(divider).toBeInViewport();
   // Rows whose end is on screen are read after a second; let that settle.
-  await page.waitForTimeout(1500);
+  await page.clock.runFor(1100);
   const unread = await page.locator("[data-away-unread]").count();
   expect(unread).toBeGreaterThan(0);
   const top = () => stream(page).evaluate((el) => el.scrollTop);
   const before = await top();
   await input.click();
-  await page.keyboard.type("Kirjoitan jotain", { delay: 20 });
-  await page.waitForTimeout(1500);
+  await page.keyboard.type("Kirjoitan jotain");
+  await page.clock.runFor(1100);
   expect(await top()).toBe(before);
   await expect(divider).toBeAttached();
   await expect(page.locator("[data-away-unread]")).toHaveCount(unread);

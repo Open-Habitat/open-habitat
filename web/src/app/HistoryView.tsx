@@ -1420,7 +1420,6 @@ export function savedTimeline(
       items.push({
         id: `schedule-change:${entry.entry_key}`,
         kind: "habitat-line",
-        awayEntry: entry.entry_key,
         content: <ScheduleChangeLine fact={entry.schedule_change} />,
       });
     }
@@ -1777,8 +1776,6 @@ export function savedTimeline(
           items.push({
             id: `schedule-run:${entry.entry_key}`,
             kind: "habitat-line",
-            // The line and prompt are one native fact; start at the line.
-            awayEntry: entry.entry_key,
             content: <ScheduledRunLine fact={entry.scheduled_run} />,
           });
       }
@@ -1790,7 +1787,12 @@ export function savedTimeline(
         items.push({
           id: entry.entry_key,
           kind: entry.kind,
-          awayEntry: entry.scheduled_run ? undefined : entry.entry_key,
+          // Automated bookkeeping isn't new conversation content. The
+          // resulting reply or card still counts as its own row.
+          awayEntry:
+            entry.scheduled_run || entry.scheduled_wake
+              ? undefined
+              : entry.entry_key,
           content: (
             <Entry
               entry={entry}

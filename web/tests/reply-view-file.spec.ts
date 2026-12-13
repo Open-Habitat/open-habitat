@@ -257,7 +257,15 @@ test("@since-away a view offered while away starts the unread batch", async ({
     .and(page.locator(`[data-view-id="${view_id}"]`));
   const row = page.locator(".ah-feed > li").filter({ has: card });
   await expect(row).toBeVisible();
-  await expect(row.getByTestId("new-since-away-divider")).toBeInViewport();
+  const divider = page.getByTestId("new-since-away-divider");
+  await expect(divider).toBeInViewport();
+  await expect
+    .poll(() =>
+      row.evaluate((el) =>
+        el.previousElementSibling?.getAttribute("data-testid"),
+      ),
+    )
+    .toBe("new-since-away-divider");
   await expect
     .poll(() =>
       page

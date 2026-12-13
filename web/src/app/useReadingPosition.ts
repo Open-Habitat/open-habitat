@@ -105,10 +105,10 @@ export function visibleEntryKeys(entries: HistoryEntry[]): string[] {
   return keys;
 }
 
-/** Date separators have no entry key and must not shift reading anchors. */
+/** Separators have no entry key and must not shift reading anchors. */
 export function feedRows(viewport: Element) {
   return viewport.querySelectorAll<HTMLElement>(
-    '.ah-feed > li:not([data-kind="day"])',
+    '.ah-feed > li:not([data-kind="day"], [data-kind="since-away"])',
   );
 }
 

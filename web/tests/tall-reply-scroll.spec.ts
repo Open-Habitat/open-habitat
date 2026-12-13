@@ -61,7 +61,11 @@ for (const timing of ["settled", "turn-end"]) {
     await expect.poll(() => top(page)).toBe(0);
     await page.mouse.wheel(0, 400);
     await expect.poll(() => top(page)).toBeGreaterThan(300);
-    await expect(page.getByTestId("jump-latest")).toBeVisible();
+    // A reply whose end had not settled before reload can still be unread.
+    // Either floating action confirms that the view is held above the end.
+    await expect(
+      page.getByTestId(/^(jump-latest|jump-new-since-away)$/),
+    ).toBeVisible();
 
     for (let step = 0; step < 4; step++) {
       const before = await top(page);
