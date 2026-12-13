@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { ConversationFrame, ConversationStream } from "./ConversationFrame";
+import { GitStatusChip } from "./GitStatus";
 import { Icon } from "./Icon";
 import { AgentHeader } from "./Navigation";
 import { Button } from "./Primitives";
@@ -59,6 +61,63 @@ function Example({ theme }: { theme: "light" | "dark" }) {
 export const Light: Story = { render: () => <Example theme="light" /> };
 export const Dark: Story = { render: () => <Example theme="dark" /> };
 
+function HeaderActions({
+  width,
+  working,
+}: {
+  width: number;
+  working?: boolean;
+}) {
+  const [details, setDetails] = useState(false);
+  return (
+    <div style={{ width, maxWidth: "100%" }}>
+      <AgentHeader
+        title="Remonttitarjousten vertailu"
+        activityLabel={working ? "Työskentelee" : "Odottaa sinua"}
+        activityKind={working ? "working" : "neutral"}
+        controlLabel="Selainohjaus"
+        workspaceLabel="Kotiremontti"
+        workspaceHref="/workspaces"
+        detailsExpanded={details}
+        onToggleDetails={() => setDetails(!details)}
+        rename={{ onSave: async () => {} }}
+        settings={{ model: "Opus 5.5", thinking: "medium" }}
+        gitStatus={
+          <GitStatusChip
+            facts={{
+              branch: "tarjousvertailu",
+              dirty_count: 0,
+              ahead: 0,
+              behind: 0,
+            }}
+            open={false}
+            onOpenChange={noop}
+          >
+            {null}
+          </GitStatusChip>
+        }
+        archive={{
+          state: "active",
+          eligible: !working,
+          busy: false,
+          onArchive: noop,
+          onRestore: noop,
+        }}
+      />
+    </div>
+  );
+}
+
+export const HeaderActionLayouts: Story = {
+  render: () => (
+    <>
+      <HeaderActions width={900} />
+      <HeaderActions width={600} working />
+      <HeaderActions width={400} />
+    </>
+  ),
+};
+
 export const TitleGenerating: Story = {
   render: () => (
     <AgentHeader
@@ -70,11 +129,6 @@ export const TitleGenerating: Story = {
       workspaceHref="/workspaces"
       detailsExpanded={false}
       onToggleDetails={noop}
-      titleAction={{
-        label: "Luo uusi otsikko",
-        availability: { state: "enabled" },
-        onPress: noop,
-      }}
     />
   ),
 };

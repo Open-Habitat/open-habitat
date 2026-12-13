@@ -308,11 +308,7 @@ function NavigationFixture() {
             workspaceHref="/workspaces/w-1"
             detailsExpanded
             onToggleDetails={noop}
-            titleAction={{
-              label: "Luo otsikko uudelleen",
-              pending: false,
-              onPress: noop,
-            }}
+            rename={{ onSave: async () => {} }}
           />
           <AgentFacts
             facts={[

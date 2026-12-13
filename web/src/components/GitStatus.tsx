@@ -232,11 +232,19 @@ export function GitStatusChip({
         ]
           .filter(Boolean)
           .join(" ")}
-        title={worktree ? txt.chipTitleWorktree : txt.chipTitle}
+        title={merged ? txt.chipTitleWorktree : undefined}
+        tooltip={
+          merged ? undefined : worktree ? txt.chipTitleWorktree : txt.chipTitle
+        }
       >
         <Icon name={merged ? "merge" : worktree ? "worktree" : "branch"} />
-        {/* The branch is named in the layer's heading and the chip's name,
-            not on the chip: a long one took the title's room. */}
+        <span
+          className="ah-gs-chip-branch"
+          data-testid="git-chip-branch"
+          aria-hidden="true"
+        >
+          {facts.branch}
+        </span>
         {merged || arrows?.up || arrows?.down || facts.dirty_count ? (
           <span className="ah-gs-counts">
             {merged ? (

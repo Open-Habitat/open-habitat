@@ -8,6 +8,14 @@
 .ah-gs-chip > svg {
   color: var(--ah-ink-2);
 }
+.ah-gs-chip-branch {
+  display: none;
+  min-width: 0;
+  max-width: 18em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ah-gs-counts {
   display: inline-flex;
   align-items: center;

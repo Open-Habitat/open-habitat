@@ -59,6 +59,25 @@
   text-overflow: ellipsis;
   cursor: text;
 }
+[data-header-actions] .ah-title-rename {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-s2);
+}
+.ah-title-rename-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ah-title-pencil {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  opacity: 0;
+}
+.ah-title-rename:is(:hover, :focus-visible) .ah-title-pencil {
+  opacity: 1;
+}
 .ah-title-rename:hover {
   text-decoration: underline dotted var(--ah-line-strong);
   text-underline-offset: 4px;

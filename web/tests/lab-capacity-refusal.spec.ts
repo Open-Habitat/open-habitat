@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { snapshot } from "../lab/session.mjs";
 import { labOrigin } from "../test-ports.mjs";
+import { expectHeaderRow, pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
 
 test.use({
@@ -89,17 +90,11 @@ for (const width of [1440, 390]) {
         .include(".ah-conversation-frame")
         .analyze();
       expect(results.violations).toEqual([]);
-      // The conversation's actions are rows of its menu at every width.
-      await page.getByTestId("conversation-menu").click();
-      await expect(page.getByTestId("menu-retitle")).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
-      await expect(page.getByTestId("menu-details")).toBeVisible();
+      await expectHeaderRow(page, "details", "enabled");
       if (width === 390)
-        await expect(page.getByTestId("menu-toggle-editor")).toBeVisible();
+        await expectHeaderRow(page, "toggle-editor", "enabled");
       else await expect(page.getByTestId("toggle-editor")).toBeVisible();
-      await page.getByTestId("menu-close").click();
+      await pressHeaderRow(page, "close");
       await expect(page).toHaveURL(new RegExp(`/workspaces/${ws}$`));
       await expect(banner).toHaveCount(0);
     });

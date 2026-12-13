@@ -281,7 +281,6 @@ test("@browser-conversation workspace plus starts one native conversation", asyn
     .click();
   await expect(page).toHaveURL(/conversation=pi/);
   await expect(page.getByTestId("message-input")).toBeVisible();
-  await expectHeaderRow(page, "retitle", "disabled");
   // pilot.231: a stream recovery before the first message turned the empty,
   // unwritten conversation into "Historiaa ei saada". Drop the stream and
   // refuse its resume cursor once, then let it reconnect.
@@ -3611,7 +3610,6 @@ test("@browser-conversation new conversation keeps icon bar during archive fact 
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   await expect(page.locator(".ah-agent-header")).toBeVisible();
   await expectHeaderRow(page, "close", "disabled");
-  await expectHeaderRow(page, "retitle", "disabled");
 });
 
 test("@browser-conversation empty browser conversation closes without confirmation", async ({
@@ -4333,7 +4331,7 @@ async function expectNativeContent(
   else await expect.poll(read, { timeout }).toBe(count);
 }
 
-test("@browser-conversation title dots follow automatic observations and manual replies", async ({
+test("@browser-conversation title dots follow automatic observations", async ({
   page,
 }) => {
   await open(page);
@@ -4362,40 +4360,6 @@ test("@browser-conversation title dots follow automatic observations and manual 
     await expect(page.getByTestId("workspace-title")).toHaveText(
       nativeTitle ?? "",
     );
-    await page
-      .getByTestId("message-input")
-      .fill("Synteettinen otsikon luonnin tarkistus");
-    await page
-      .getByTestId("send")
-      .and(page.locator('[data-mode="send"]'))
-      .click();
-    await expectHeaderRow(page, "retitle", "enabled");
-    for (const failed of [false, true]) {
-      let release!: () => void;
-      const held = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      await page.route("**/regenerate_title", async (route) => {
-        await held;
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            schema_version: 1,
-            state: failed ? "failed" : "done",
-            ...(failed ? { reason: "model_unavailable" } : {}),
-          }),
-        });
-      });
-      await pressHeaderRow(page, "retitle");
-      await expect(row).toHaveAttribute("aria-busy", "true");
-      await expectHeaderRow(page, "retitle", "disabled");
-      release();
-      await expect(row).toHaveAttribute("aria-busy", "false");
-      await expectHeaderRow(page, "retitle", "enabled");
-      if (failed) await expect(page.getByTestId("title-error")).toBeVisible();
-      await page.unroute("**/regenerate_title");
-    }
   } finally {
     // Snapshot polls can still be in route.fetch when assertions finish (or
     // fail). Stop routing before fixture teardown closes the page.

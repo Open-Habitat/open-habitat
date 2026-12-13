@@ -1,6 +1,6 @@
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
-import { headerRow, openHeaderMenu } from "./conversation-view";
+import { headerAction, prepareHeaderAction } from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 const agent = "pi:11111111-1111-4111-8111-111111111111";
@@ -27,8 +27,10 @@ test("@archive archive refusal shows in the workspace it left for and stays ther
   // not a refusal, so look again from a fresh view.
   for (let attempt = 0; ; attempt++) {
     try {
-      await openHeaderMenu(page);
-      await expect(headerRow(page, "archive")).toBeEnabled({ timeout: 10000 });
+      await prepareHeaderAction(page);
+      await expect(headerAction(page, "archive")).toBeEnabled({
+        timeout: 10000,
+      });
       break;
     } catch (error) {
       if (attempt === 2) throw error;
@@ -55,7 +57,7 @@ test("@archive archive refusal shows in the workspace it left for and stays ther
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 20 });
   try {
-    await headerRow(page, "archive").click();
+    await headerAction(page, "archive").click();
     await expect(page).toHaveURL(/\/workspaces\/[^/?]+$/);
     await expect(page.getByTestId("archive-error")).toBeVisible({
       timeout: 15000,

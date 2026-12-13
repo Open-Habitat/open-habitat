@@ -349,9 +349,18 @@ test("@lab explain mode opens at the state card, explains what the pointer is on
   await expect(card(page)).toHaveAttribute("data-card", "Y11");
   await expect(page.locator(".ah-explain-toast")).toBeVisible();
   expect(page.url()).toBe(url);
-  // The press that waited leaves the menu open; closing it keeps the mode.
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
+  // Direct archiving neither writes nor leaves the mode.
+  await expect(page.getByTestId("header-explain")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByTestId("header-explain").click();
+  await expect(bar(page)).toHaveCount(0);
+  await expect(page.getByTestId("header-explain")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await page.getByTestId("header-explain").click();
   await expect(bar(page)).toBeVisible();
 
   // The bar's state brings the state card back.

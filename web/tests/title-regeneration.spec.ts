@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
-import { expectHeaderRow, pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 test.use({ baseURL: hostOrigin, ignoreHTTPSErrors: true });
@@ -28,124 +27,6 @@ async function openConversation(page: Page) {
     { timeout: 20000 },
   );
 }
-
-test("title regeneration after daemon restart uses native history without continuing Pi", async ({
-  page,
-}) => {
-  await openConversation(page);
-  const url = page.url();
-  const agent = new URL(url).searchParams.get("conversation");
-  if (!agent?.startsWith("pi:")) throw new Error("Missing conversation ID");
-  const id = agent.slice(3);
-  expect((await page.request.get("/fixture/daemon-restart")).status()).toBe(
-    204,
-  );
-  await page.goto(url);
-  await expectHeaderRow(page, "retitle", "enabled");
-  // Read the native reply before forwarding it: the title can change the route,
-  // after which Chromium may discard the old document's response body.
-  let body: unknown;
-  await page.route(/\/(regenerate_title|history_title)$/, async (route) => {
-    const reply = await route.fetch();
-    body = await reply.json();
-    await route.fulfill({ response: reply });
-  });
-  const response = page.waitForResponse((reply) =>
-    /\/(regenerate_title|history_title)$/.test(reply.url()),
-  );
-  await pressHeaderRow(page, "retitle");
-  const reply = await response;
-  expect(reply.status(), JSON.stringify(body)).toBe(200);
-  expect(body).toMatchObject({ state: "done" });
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Synteettinen otsikko",
-  );
-  // Naming a stopped history must not leave a controllable Pi running.
-  expect(
-    (
-      await (
-        await page.request.get(`/api/v1/conversations/${id}/status`)
-      ).json()
-    ).state,
-  ).toBe("stopped");
-});
-
-test("pending live title animates its dots; failures use the conversation notice area @a11y", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await openConversation(page);
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route("**/regenerate_title", async (route) => {
-    await held;
-    await route.fulfill({
-      status: 503,
-      contentType: "application/json",
-      body: '{"schema_version":1,"error":{"code":"native_source_unavailable"}}',
-    });
-  });
-  try {
-    await pressHeaderRow(page, "retitle");
-    await expectHeaderRow(page, "retitle", "disabled");
-    await expect(page.getByTestId("conversation-title")).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-    const dots = page.getByTestId("title-dots");
-    await expect(dots).toBeVisible();
-    expect(
-      await dots
-        .locator("i")
-        .first()
-        .evaluate((element) => element.getAnimations().length),
-    ).toBeGreaterThan(0);
-  } finally {
-    release();
-  }
-  const notice = page.getByTestId("notice-stack").getByTestId("title-error");
-  await expect(notice).toBeVisible();
-  await expect(
-    page.locator(".ah-agent-header").getByTestId("title-error"),
-  ).toHaveCount(0);
-  await expectHeaderRow(page, "retitle", "enabled");
-  expect(
-    await page
-      .getByTestId("title-dots")
-      .locator("i")
-      .first()
-      .evaluate((el) => el.getAnimations().length),
-  ).toBe(0);
-  const a11y = await new AxeBuilder({ page })
-    .include('[data-testid="notice-stack"]')
-    .analyze();
-  expect(a11y.violations).toEqual([]);
-  await page.unroute("**/regenerate_title");
-  // A real live RPC title request still uses the live operation. The fake Pi
-  // lacks a model runtime, so its fixed failure must retain the existing title.
-  let liveTitle: unknown;
-  await page.route("**/regenerate_title", async (route) => {
-    const response = await route.fetch();
-    liveTitle = await response.json();
-    await route.fulfill({ response });
-  });
-  await pressHeaderRow(page, "retitle");
-  await expect
-    .poll(() => liveTitle)
-    .toMatchObject({
-      state: "failed",
-      reason: "model_unavailable",
-    });
-  await expect(notice).toBeVisible();
-  await expectHeaderRow(page, "retitle", "enabled");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Check the synthetic workspace",
-  );
-});
 
 test("@a11y compact header keeps the title on its phone row and model facts read-only", async ({
   page,

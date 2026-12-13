@@ -232,16 +232,12 @@ function CatalogContents({
             workspaceHref="/workspaces/workspace-1"
             detailsExpanded
             onToggleDetails={noop}
-            titleAction={{
-              label: "Luo otsikko uudelleen",
-              availability:
-                scenario === "unhappy"
-                  ? {
-                      state: "unknown",
-                      reason: "Capabilityä ei ole vahvistettu.",
-                    }
-                  : { state: "enabled" },
-              onPress: noop,
+            archive={{
+              state: "active",
+              eligible: scenario !== "unhappy",
+              busy: false,
+              onArchive: noop,
+              onRestore: noop,
             }}
           />
           <AgentFacts

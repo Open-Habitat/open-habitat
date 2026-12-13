@@ -13,8 +13,7 @@ import {
   NowSections,
 } from "./Navigation";
 
-/** The row the conversation's ⋯ menu offers: its secondary actions (a new
- * title, archive, details) are rows there at every width. */
+/** Find an action in the compact conversation menu. */
 async function menuRow(id: string) {
   const user = userEvent.setup();
   await user.click(screen.getByTestId("conversation-menu"));
@@ -39,55 +38,6 @@ function header(title: string) {
   );
 }
 describe("conversation title", () => {
-  it("offers the title action in the menu, enabled only when it may run", async () => {
-    let presses = 0;
-    const view = render(
-      <MemoryRouter>
-        <AgentHeader
-          title="Native title"
-          activityLabel="Valmis"
-          controlLabel="Selainohjaus"
-          workspaceLabel="Työtila"
-          workspaceHref="/workspaces/ws_example00"
-          detailsExpanded={false}
-          onToggleDetails={() => {}}
-          titleAction={{
-            label: "Luo uusi otsikko",
-            availability: { state: "enabled" },
-            onPress: () => {
-              presses++;
-            },
-          }}
-        />
-      </MemoryRouter>,
-    );
-    const open = await menuRow("retitle");
-    expect(open.row.getAttribute("aria-disabled")).toBeNull();
-    await open.user.click(open.row);
-    expect(presses).toBe(1);
-    expect(view.queryByTestId("conversation-retitle")).toBeNull();
-    view.rerender(
-      <MemoryRouter>
-        <AgentHeader
-          title="Native title"
-          activityLabel="Valmis"
-          controlLabel="Vain luku"
-          workspaceLabel="Työtila"
-          workspaceHref="/workspaces/ws_example00"
-          detailsExpanded={false}
-          onToggleDetails={() => {}}
-          titleAction={{
-            label: "Luo uusi otsikko",
-            availability: { state: "disabled", reason: "Vain luku" },
-            onPress: () => {},
-          }}
-        />
-      </MemoryRouter>,
-    );
-    const again = await menuRow("retitle");
-    expect(again.row.getAttribute("aria-disabled")).toBe("true");
-  });
-
   it("keeps the native title while pending and clears busy on completion or failure", async () => {
     const draw = (pending: boolean, title: string) => (
       <MemoryRouter>
@@ -100,11 +50,7 @@ describe("conversation title", () => {
           workspaceHref="/workspaces/ws_example00"
           detailsExpanded={false}
           onToggleDetails={() => {}}
-          titleAction={{
-            label: "Luo otsikko",
-            availability: { state: "enabled" },
-            onPress: () => {},
-          }}
+          rename={{ onSave: async () => {} }}
         />
       </MemoryRouter>
     );
@@ -113,7 +59,7 @@ describe("conversation title", () => {
       view.getByTestId("conversation-title").getAttribute("aria-busy"),
     ).toBe("true");
     expect(view.getByTestId("workspace-title").textContent).toBe(longTitle);
-    const pending = await menuRow("retitle");
+    const pending = await menuRow("rename");
     expect(pending.row.getAttribute("aria-disabled")).toBe("true");
     await pending.user.keyboard("{Escape}");
     view.rerender(draw(false, "Native replacement"));
@@ -131,7 +77,7 @@ describe("conversation title", () => {
     expect(view.getByTestId("workspace-title").textContent).toBe(
       "Native replacement",
     );
-    const done = await menuRow("retitle");
+    const done = await menuRow("rename");
     expect(done.row.getAttribute("aria-disabled")).toBeNull();
   });
 
@@ -192,11 +138,13 @@ it("shows native settings in a chip and aligned facts without loose disabled rea
         detailsExpanded
         onToggleDetails={() => {}}
         settings={{ model: "provider/model", thinking: "high" }}
-        archiveReason="Estetty"
-        titleAction={{
-          label: "Luo uusi otsikko",
-          availability: { state: "disabled", reason: "Ei nimettävää" },
-          onPress: () => {},
+        archive={{
+          state: "active",
+          eligible: false,
+          busy: false,
+          blockedReason: "Estetty",
+          onArchive: () => {},
+          onRestore: () => {},
         }}
       />
     </MemoryRouter>,
@@ -205,9 +153,9 @@ it("shows native settings in a chip and aligned facts without loose disabled rea
 
   // A disabled action says why inside its own menu row, not beside the
   // title as loose text.
-  const { row } = await menuRow("retitle");
+  const { row } = await menuRow("archive");
   expect(row.getAttribute("aria-disabled")).toBe("true");
-  expect(row.textContent).toContain("Ei nimettävää");
+  expect(row.textContent).toContain("Estetty");
 });
 describe("conversation details dismissal", () => {
   function Harness() {

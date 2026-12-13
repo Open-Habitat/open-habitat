@@ -1,5 +1,5 @@
 import { expect, type Page, type Request, type Route } from "@playwright/test";
-import { headerRow, openHeaderMenu } from "./conversation-view";
+import { headerAction, prepareHeaderAction } from "./conversation-view";
 
 const isArchive = (request: Request) =>
   request.method() === "POST" &&
@@ -19,7 +19,8 @@ export async function archiveFromConfirmedView(
     if (!(await action.count())) return false;
     // A menu row carries no archive state: a disabled one is the same as an
     // unknown census, and a refusal that persists still fails below.
-    if (before) return (await action.getAttribute("aria-disabled")) === "true";
+    if (before && (await action.getAttribute("role")) === "menuitem")
+      return (await action.getAttribute("aria-disabled")) === "true";
     return (
       (await action.getAttribute("data-archive-state")) === "unknown" ||
       (await action.getAttribute("data-process-state")) === "unknown"
@@ -104,11 +105,11 @@ export async function archiveFromConfirmedView(
   }
 }
 
-/** The same, through the conversation header's ⋯ menu. */
+/** The same, through either form of the conversation header. */
 export function archiveFromHeader(page: Page) {
   return archiveFromConfirmedView(
     page,
-    () => headerRow(page, "archive"),
-    () => openHeaderMenu(page),
+    () => headerAction(page, "archive"),
+    () => prepareHeaderAction(page),
   );
 }

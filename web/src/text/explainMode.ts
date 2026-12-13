@@ -94,6 +94,7 @@ const fi = {
     close: "Sulje nauha",
   },
   entry: "Selitä tämä näkymä",
+  shortEntry: "Selitä",
   workerLegend: {
     caption: "Workerien merkit",
     working: "Työskentelee",
@@ -391,7 +392,7 @@ const fi = {
     X01: {
       name: "Selitä nämä mulle",
       lead: "Avaa selitystilan, jossa näet, mitä mikä tahansa kohta näytöllä tekee.",
-      know: "Nauha näkyy ensimmäisellä tyhjällä aloitussivulla. Myöhemmin tila löytyy Tilivalikosta ja keskustelun ⋯-valikosta.",
+      know: "Nauha näkyy ensimmäisellä tyhjällä aloitussivulla. Myöhemmin tila löytyy tilivalikosta ja keskustelun yläpalkista.",
     },
     X02: {
       name: "Selitystila",
@@ -399,16 +400,16 @@ const fi = {
       know: "Esc tai Lopeta palauttaa tavallisen näkymän. Arkistointi, poisto ja lähettäminen odottavat, kunnes lopetat.",
     },
     X03: {
-      name: "Selitä tämä näkymä",
+      name: "Selitä",
       lead: "Avaa selitystilan siinä näkymässä, jossa olet.",
-      know: "Sama tila kuin aloitussivun nauhassa; se löytyy aina Tilivalikosta ja keskustelussa myös ⋯-valikosta.",
+      know: "Painamalla Selitä uudelleen voit lopettaa. Kapeassa keskustelussa ja puhelimella tila avataan ⋯-valikosta.",
     },
     Y01: {
       name: "Keskustelun nimi",
       lead: "Napsauta nimeä, niin voit kirjoittaa keskustelulle oman nimen.",
       know: "Ensimmäisen viestin jälkeen nimi syntyy itsestään; oma nimesi pysyy, kunnes vaihdat sen.",
       try: "Nimeä uudelleen",
-      menu: "Myös ⋯ › Nimeä uudelleen.",
+      menu: "Kapeassa keskustelussa ja puhelimella myös ⋯ › Nimeä uudelleen.",
     },
     Y02: {
       name: "Työtila",
@@ -453,19 +454,6 @@ const fi = {
       know: "Pääte jatkaa palvelimella, vaikka suljet selaimen. Numero kertoo, montako päätettä on auki.",
       try: "Avaa pääte",
     },
-    Y09: {
-      name: "Tee tilannekatsaus nyt",
-      lead: "Pyytää lyhyen yhteenvedon siitä, mitä keskustelussa on tehty ja mitä seuraavaksi.",
-      know: "Katsaus tulee keskustelun yläpuolelle korttina. Se ei mene agentin muistiin.",
-      try: "Tee katsaus",
-      grey: "Harmaa, kun keskustelussa ei ole vielä viestejä.",
-    },
-    Y10: {
-      name: "Luo uusi otsikko",
-      lead: "Antaa keskustelulle uuden nimen sen nykyisen sisällön mukaan.",
-      know: "Hyödyllinen, kun keskustelu on kääntynyt toiseen aiheeseen kuin se alkoi.",
-      try: "Luo otsikko",
-    },
     Y11: {
       name: "Arkistoi",
       lead: "Siirtää keskustelun pois listoilta. Mitään ei poisteta.",
@@ -485,8 +473,8 @@ const fi = {
     },
     Y14: {
       name: "Keskustelun toiminnot",
-      lead: "Kokoaa keskustelun harvemmin tarvitut toiminnot: Selitä, Tiedot, nimeäminen, tilannekatsaus ja arkistointi.",
-      know: "Kapealla näytöllä ja puhelimella valikossa ovat myös Opas, Editori ja Pääte. Työtila, Git, konteksti ja malli ovat otsikon alla omina painikkeinaan.",
+      lead: "Kokoaa keskustelun toiminnot, kun yläpalkki on kapea: esimerkiksi Selitä, Tiedot, nimeäminen ja arkistointi.",
+      know: "Samasta valikosta voit avata myös oppaan, editorin tai päätteen, kun ne ovat käytettävissä.",
       try: "Avaa valikko",
     },
     Y15: {
@@ -2762,6 +2750,7 @@ export const explainModeText = catalog(
       close: "Close the strip",
     },
     entry: "Explain this view",
+    shortEntry: "Explain",
     workerLegend: {
       caption: "Worker marks",
       working: "Working",
@@ -3059,7 +3048,7 @@ export const explainModeText = catalog(
       X01: {
         name: "Explain these to me",
         lead: "Opens the explain mode, which shows what any part of the screen does.",
-        know: "The strip shows on your first empty start page. Later the mode is in the account menu and in the conversation's ⋯ menu.",
+        know: "The strip shows on your first empty start page. Later you can find it in the account menu and the conversation header.",
       },
       X02: {
         name: "Explain mode",
@@ -3067,16 +3056,16 @@ export const explainModeText = catalog(
         know: "Esc or Stop returns to the normal view. Archiving, deleting and sending wait until you stop.",
       },
       X03: {
-        name: "Explain this view",
-        lead: "Opens the explain mode in the view you are in.",
-        know: "The same mode as the start page's strip; it is always in the account menu, and in a conversation also in ⋯.",
+        name: "Explain",
+        lead: "Opens explain mode in the view you are in.",
+        know: "Press Explain again to stop. In a narrow conversation or on a phone, open it from the ⋯ menu.",
       },
       Y01: {
         name: "Conversation name",
         lead: "Click the name to give the conversation a name of your own.",
         know: "After the first message a name appears by itself; yours stays until you change it.",
         try: "Rename",
-        menu: "Also ⋯ › Rename.",
+        menu: "In a narrow conversation or on a phone, also ⋯ › Rename.",
       },
       Y02: {
         name: "Workspace",
@@ -3121,19 +3110,6 @@ export const explainModeText = catalog(
         know: "The terminal keeps running on the server when you close the browser. The number is how many are open.",
         try: "Open the terminal",
       },
-      Y09: {
-        name: "Make a recap now",
-        lead: "Asks for a short summary of what was done in the conversation and what comes next.",
-        know: "The recap appears as a card above the conversation. It does not enter the agent's memory.",
-        try: "Make a recap",
-        grey: "Grey while the conversation has no messages yet.",
-      },
-      Y10: {
-        name: "Create a new title",
-        lead: "Gives the conversation a new name from what it is about now.",
-        know: "Useful when the conversation has turned to another subject than it began with.",
-        try: "Create a title",
-      },
       Y11: {
         name: "Archive",
         lead: "Moves the conversation off the lists. Nothing is deleted.",
@@ -3153,8 +3129,8 @@ export const explainModeText = catalog(
       },
       Y14: {
         name: "Conversation actions",
-        lead: "Holds the conversation's less used actions: Explain, Details, renaming, the recap and archiving.",
-        know: "On a narrow screen and on a phone it also holds the guide, the editor and the terminal. The workspace, Git, context and model are buttons under the title.",
+        lead: "Holds conversation actions when the header is narrow: Explain, Details, Rename and Archive, for example.",
+        know: "You can also open the guide, editor or terminal from here when they are available.",
         try: "Open the menu",
       },
       Y15: {

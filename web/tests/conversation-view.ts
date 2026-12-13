@@ -53,9 +53,7 @@ export function headerMenuButton(page: Page) {
     .and(page.getByTestId("conversation-menu"));
 }
 
-/** A row of the header's ⋯ menu: `details`, `rename`, `retitle`, `recap`,
- * `archive`, `restore`, `close`, `explain`, or a panel's `toggle-editor`,
- * `toggle-terminal`, `guide-toggle`. */
+/** A row of the compact header's ⋯ menu. */
 export function headerRow(page: Page, id: string) {
   return page.getByRole("menuitem").and(page.getByTestId(`menu-${id}`));
 }
@@ -67,14 +65,45 @@ export async function openHeaderMenu(page: Page) {
   await expect(page.getByRole("menu")).toBeVisible();
 }
 
-/** Presses a row of the header menu, as a pointer or with the keyboard. */
+/** The same action in either layout. Call prepareHeaderAction before using it. */
+export function headerAction(page: Page, id: string) {
+  const direct = page
+    .locator(".ah-agent-header")
+    .getByRole("button")
+    .and(
+      page.getByTestId(
+        id === "rename" ? "conversation-rename" : `header-${id}`,
+      ),
+    );
+  return direct.filter({ visible: true }).or(headerRow(page, id));
+}
+
+export async function prepareHeaderAction(page: Page) {
+  // Wait for the header before choosing; both forms can render first on
+  // navigation, but the layout effect settles the width before paint.
+  const menu = headerMenuButton(page);
+  await expect(menu.or(page.getByTestId("header-details"))).toBeVisible();
+  if (await menu.isVisible()) await openHeaderMenu(page);
+}
+
+/** Presses an action directly on desktop, or from the compact header menu. */
 export async function pressHeaderRow(
   page: Page,
   id: string,
   how: "pointer" | "keyboard" = "pointer",
 ) {
-  await openHeaderMenu(page);
-  const row = headerRow(page, id);
+  if (id === "rename" && !(await headerMenuButton(page).isVisible())) {
+    const title = page
+      .locator(".ah-agent-header")
+      .getByTestId("conversation-rename");
+    if (how === "pointer") await title.click();
+    else await title.press("Enter");
+    return;
+  }
+  await prepareHeaderAction(page);
+  const row = (await headerMenuButton(page).isVisible())
+    ? headerRow(page, id)
+    : headerAction(page, id);
   if (how === "pointer") await row.click();
   else {
     await row.focus();
@@ -82,26 +111,20 @@ export async function pressHeaderRow(
   }
 }
 
-/** The header menu has no such row; the menu is closed again. */
-export async function expectNoHeaderRow(page: Page, id: string) {
-  await openHeaderMenu(page);
-  await expect(headerRow(page, id)).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
-}
-
-/** Whether a row of the header menu is enabled; the menu is closed again. */
+/** Whether a header action is enabled; close the menu if we opened one. */
 export async function expectHeaderRow(
   page: Page,
   id: string,
   state: "enabled" | "disabled",
 ) {
-  await openHeaderMenu(page);
-  const row = headerRow(page, id);
-  if (state === "enabled") await expect(row).toBeEnabled();
-  else await expect(row).toBeDisabled();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
+  await prepareHeaderAction(page);
+  const action = headerAction(page, id);
+  if (state === "enabled") await expect(action).toBeEnabled();
+  else await expect(action).toBeDisabled();
+  if (await headerMenuButton(page).isVisible()) {
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  }
 }
 
 /** Opens or closes a conversation header panel. A panel button sits beside
@@ -123,7 +146,7 @@ export async function openHeaderPanel(
     .poll(
       async () => {
         if (await button.isVisible()) offered.where = "button";
-        else {
+        else if (await headerMenuButton(page).isVisible()) {
           await openHeaderMenu(page);
           if (await headerRow(page, id).count()) offered.where = "row";
           else await page.keyboard.press("Escape");

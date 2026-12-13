@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { archiveFromHeader } from "./archive-proof";
+import { headerAction, prepareHeaderAction } from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 const agent = "pi:11111111-1111-4111-8111-111111111111";
@@ -27,7 +28,6 @@ for (const width of [390, 1280]) {
         .and(page.locator('a[href*="code=42"]'))
         .click();
       await page.goto(`/agents/${agent}`);
-      const header = page.locator(".ah-agent-header");
       await archiveFromHeader(page);
       await page.goto(`/agents/${agent}`);
       await page.setViewportSize({ width, height: 900 });
@@ -77,8 +77,8 @@ for (const width of [390, 1280]) {
       await notice.getByTestId("notice-close").click();
       await expect(page.getByTestId("archive-error")).toHaveCount(0);
       // A header press still reports in the header area, never in the foot.
-      await header.getByTestId("conversation-menu").click();
-      await refuse(page.getByTestId("menu-restore"));
+      await prepareHeaderAction(page);
+      await refuse(headerAction(page, "restore"));
       await expect(
         page.getByTestId("notice-area").getByTestId("archive-notice"),
       ).toBeVisible();

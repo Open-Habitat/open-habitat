@@ -1,5 +1,5 @@
 import { labOrigin } from "../test-ports.mjs";
-import { expectHeaderRow, pressHeaderRow } from "./conversation-view";
+import { pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./lab-host";
 import { recordStopStates, stopStates } from "./stop-states";
 
@@ -659,24 +659,6 @@ test("@lab real controller creates and persists a fake-Pi turn", async ({
   await settledTurn.getByTestId("output-expand-gap").click();
   await expectNativeContent(page, "README.md", {});
   await expect(page.getByTestId("live-events-heading")).toHaveCount(0);
-  // The fake Pi has no model runtime. Explicit regeneration reports a fixed
-  // reason without erasing the native-history first-prompt fallback.
-  // Buffer the actual reply before forwarding it: CDP may discard bodies
-  // during concurrent native updates, even when response.json() is immediate.
-  let titleResult: unknown;
-  await page.route("**/regenerate_title", async (route) => {
-    const response = await route.fetch();
-    titleResult = await response.json();
-    await route.fulfill({ response });
-  });
-  await pressHeaderRow(page, "retitle");
-  await expect
-    .poll(() => titleResult)
-    .toMatchObject({
-      state: "failed",
-      reason: "model_unavailable",
-    });
-  await expect(page.getByTestId("title-error")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Tutki synteettinen työtila",
   );
@@ -728,59 +710,6 @@ test("@lab real controller creates and persists a fake-Pi turn", async ({
       (entry: { agent_id: string }) => entry.agent_id === agent,
     ),
   ).toBe(true);
-});
-
-test("@lab title regeneration pending state does not return after navigation", async ({
-  page,
-}) => {
-  await page.goto("/workspaces");
-  await page.getByTestId("github-sign-in").click();
-  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
-  await page
-    .getByRole("navigation")
-    .getByTestId("workspace-aurinkokello")
-    .click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  await page.getByTestId("message-input").fill("A conversation");
-  await page
-    .getByTestId("send")
-    .and(page.locator('[data-mode="send"]'))
-    .click();
-  await expectNativeContent(page, 'Selvä. Kysyit: "A conversation".', {
-    timeout: 20000,
-  });
-  // An in-flight A request can finish while B is open. Returning to A must
-  // not resurrect the old generation's pending button or failure notice.
-  let releaseTitle: (() => void) | undefined;
-  await page.route("**/regenerate_title", async (route) => {
-    await new Promise<void>((resolve) => {
-      releaseTitle = resolve;
-    });
-    await route
-      .fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: '{"schema_version":1,"state":"failed"}',
-      })
-      .catch(() => {});
-  });
-  await pressHeaderRow(page, "retitle");
-  await expect.poll(() => !!releaseTitle).toBe(true);
-  await page.getByTestId("workspace-aurinkokello").last().click();
-  await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-  releaseTitle?.();
-  await (
-    await nativeConversationLink(
-      page,
-      page.getByRole("navigation"),
-      /A conversation/,
-    )
-  )
-    .last()
-    .click();
-  await expectHeaderRow(page, "retitle", "enabled");
-  await expect(page.getByTestId("title-error")).toHaveCount(0);
-  await page.unroute("**/regenerate_title");
 });
 
 test("@lab typed Pi fragments converge to saved blocks across paging, reconnect and warm return", async ({

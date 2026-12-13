@@ -40,7 +40,7 @@ test("@visual unhappy states remain explicit", async ({ page }) => {
   await expect(
     page.locator('[data-testid="operation-progress"][data-state="partial"]'),
   ).toBeVisible();
-  await expectHeaderRow(page, "retitle", "disabled");
+  await expectHeaderRow(page, "archive", "disabled");
   await expect(page.getByTestId("message-input")).toHaveAttribute("readonly");
   if (process.env.OH_VISUAL_CAPTURE === "1")
     await page.screenshot({

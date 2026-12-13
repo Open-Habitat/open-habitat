@@ -3719,8 +3719,7 @@ details[open] > summary:not([class])::before {
   );
   animation: none;
 }
-/* The conversation's menu holds its secondary actions at every width. A
-   quiet icon like the actions beside it. */
+/* The compact conversation menu is a quiet icon like the other actions. */
 .ah-agent-topline .ah-header-more {
   display: inline-flex;
   flex: none;
@@ -3766,6 +3765,24 @@ details[open] > summary:not([class])::before {
   }
   .ah-head-read > * {
     flex: none;
+  }
+  .ah-header-primary-actions {
+    margin-inline-start: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--ah-s2);
+  }
+  .ah-header-primary-actions > button[aria-pressed="true"] {
+    background: var(--ah-hover);
+  }
+  .ah-agent-header[data-header-actions="words"] .ah-head-read > .ah-gs-chip {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .ah-agent-header[data-header-actions="words"]
+    .ah-head-read
+    .ah-gs-chip-branch {
+    display: block;
   }
   /* The workspace's name gives way first, then the model's. */
   .ah-head-read > .ah-header-workspace {

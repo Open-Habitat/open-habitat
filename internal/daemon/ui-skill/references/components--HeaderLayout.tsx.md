@@ -14,6 +14,7 @@ import { StatusMark } from "./Status";
  * same width always gives the same header: measuring the content is what
  * once left the title no room at all. */
 export const NARROW_COLUMN = 520;
+const WORDS_COLUMN = 760;
 
 export type HeaderLayout = {
   /** The phone header: the title with its readout button under it. Unset
@@ -21,6 +22,8 @@ export type HeaderLayout = {
   phone: boolean;
   /** A desktop column too narrow for the panel buttons beside the title. */
   narrow: boolean;
+  /** Room for the primary actions' names and the Git branch name. */
+  words: boolean;
 };
 
 /** Which header the conversation draws: the phone's media query, and below
@@ -32,6 +35,7 @@ export function useHeaderLayout(
   const [layout, setLayout] = useState<HeaderLayout>({
     phone: typeof window.matchMedia !== "function",
     narrow: false,
+    words: false,
   });
   useLayoutEffect(() => {
     const element = header.current;
@@ -43,12 +47,16 @@ export function useHeaderLayout(
       return;
     const phone = window.matchMedia("(max-width: 800px)");
     const read = () => {
+      const width = element.clientWidth;
       const next = {
         phone: phone.matches,
-        narrow: !phone.matches && element.clientWidth < NARROW_COLUMN,
+        narrow: !phone.matches && width < NARROW_COLUMN,
+        words: !phone.matches && width >= WORDS_COLUMN,
       };
       setLayout((previous) =>
-        previous.phone === next.phone && previous.narrow === next.narrow
+        previous.phone === next.phone &&
+        previous.narrow === next.narrow &&
+        previous.words === next.words
           ? previous
           : next,
       );

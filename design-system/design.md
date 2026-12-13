@@ -374,18 +374,21 @@ näkyviin. Tiheys on Tiivis (`prototypes/lib/density.css`).
 
 ### Yläpalkki
 
-Yläpalkki on puhelimen yläpalkki kaikilla leveyksillä (Lukema):
-ylärivillä tilapiste ja otsikko, ja sen alla lukemarivi, jonka työtila, Git,
-kontekstirengas ja malli ovat kukin oma painikkeensa. Leveässä keskustelusarakkeessa
-(vähintään 520 px) Opas, Rinnakkain ja Paneeli ovat otsikon vieressä; kapeammassa
-sarakkeessa, jollaiseksi avoin paneeli tai auki oleva rail sen usein tekee, ja
-puhelimessa ne ovat ⋯-valikossa. Selitä, Tiedot, nimeäminen, uusi otsikko,
-tilannekatsaus ja arkistointi ovat aina ⋯-valikossa. Tyhjässä keskustelussa uusi
-otsikko on estetty, ja kuten arkistoinnin esto työn aikana, se kertoo syynsä
-valikon rivillä. Tyhjässä keskustelussa ei ole säilytettävää, joten arkistoinnin
-tilalla on Sulje, joka poistaa keskustelun heti ilman vahvistusta. Otsikko saa
-tilaa sarakkeen leveyden mukaan, ei sisällön mittauksen: sama leveys antaa aina
-saman yläpalkin.
+Yläpalkissa on kaksi riviä (Lukema): tilapiste ja otsikko ylhäällä,
+työtila, Git, konteksti ja malli lukemarivillä. Vähintään 520 px:n
+keskustelusarakkeessa Opas (jos sellainen on), Tiedot, Rinnakkain ja Paneeli
+ovat kuvakkeina otsikon vieressä. Selitä ja Arkistoi ovat lukemarivin oikeassa
+reunassa, Arkistoi uloimpana. Vähintään 760 px:n sarakkeessa ne näkyvät sanoina
+ja Git näyttää haaran nimen myös puhtaana. Sitä kapeammassa ne ovat kuvakkeita.
+Otsikon painallus nimeää keskustelun; kynä näkyy osoitettaessa tai
+näppäimistökohdistuksessa. ⋯-valikko on vain puhelimella ja alle 520 px:n
+sarakkeessa, jossa näille toiminnoille ei ole omaa paikkaa.
+
+Tyhjän keskustelun voi Sulkea arkistoimisen sijaan ja arkistoidun voi
+palauttaa näkyviin. Kesken agentin vuoron Arkistoi pysyy paikallaan, mutta
+on estetty ja vihje kertoo syyn. Rajat ovat sarakkeen leveyksiä, eivät
+sisällön mittoja: avoin paneeli voi kaventaa sarakkeen yhtä lailla kuin
+ikkunan pienentäminen.
 
 Malli ja ajattelutaso ovat yläpalkissa yhtenä merkkinä (esim.
 "gpt-5.5 · high"), joka avaa tiedot; tiedoissa on mallin koko tunniste

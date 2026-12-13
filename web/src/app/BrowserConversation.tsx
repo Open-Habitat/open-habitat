@@ -157,14 +157,11 @@ import {
   RecapGenerationFailed,
   type ReplyTo,
   readRecap,
-  regenerateTitle,
   renameConversation,
   requestRecap,
-  retitleHistory,
   runBash,
   type Session,
   type Status,
-  TitleGenerationFailed,
   turnUnderway,
 } from "./conversations";
 import { messageFor } from "./editorChanges";
@@ -213,11 +210,7 @@ import {
 import { useMessageIdentity } from "./messageIdentity";
 import { refusalReason, startProblemReason } from "./mutations";
 import { type NextWaiting, NextWaitingDock } from "./NextWaitingDock";
-import {
-  nameRefused,
-  namingRefusal,
-  titleModelUnavailable,
-} from "./namingRefusal";
+import { nameRefused } from "./namingRefusal";
 import { useNextWaitingWindow } from "./nextWaiting";
 import { type OfferReplyControl, useProvideOfferReply } from "./offerReply";
 import {
@@ -869,18 +862,6 @@ function BrowserConversationContent({
     refresh,
     onLogin,
   });
-  const [titleActionState, setTitleActionState] = useState<{
-    key: string;
-    version: number;
-    pending: boolean;
-    error: string | null;
-  } | null>(null);
-  const titleActionKey = `${identity}/${workspace.workspace_id}/${id ?? ""}`;
-  const titleStateCurrent =
-    titleActionState?.key === titleActionKey &&
-    titleActionState.version === generation.current;
-  const titlePending = !!titleStateCurrent && titleActionState.pending;
-  const titleError = !!titleStateCurrent && titleActionState.error;
   const [recapView, setRecapView] = useState<{
     key: string;
     recap: Recap | null;
@@ -978,7 +959,7 @@ function BrowserConversationContent({
     feed,
     opened,
   });
-  const { held: recapHeld, reveal: revealRecap } = useRecapPresentationHold({
+  const { held: recapHeld } = useRecapPresentationHold({
     key: recapKey,
     fingerprint: recapFingerprint,
     received: !!recapCurrent,
@@ -3328,14 +3309,6 @@ function BrowserConversationContent({
             <AgentHeader
               terminal={shell.toggle}
               editorControl={<EditorHeaderControls />}
-              titleAction={{
-                label: txt.retitle,
-                availability: {
-                  state: "disabled",
-                  reason: txt.nothingToName,
-                },
-                onPress: () => {},
-              }}
               archive={
                 creation?.refused && creation.onClose
                   ? {
@@ -3388,31 +3361,6 @@ function BrowserConversationContent({
               archive={headerArchive}
               title={title ?? txt.conversation}
               titlePending={archive?.title.generation_state === "pending"}
-              recapAction={
-                id
-                  ? {
-                      availability: recapUnavailable
-                        ? {
-                            state: "disabled",
-                            reason: recapUnavailableReason ?? txt.noControl,
-                          }
-                        : { state: "enabled" },
-                      pending: !!recapBusy,
-                      onPress: () => {
-                        // The person asked to see one: a dismissed or held
-                        // current recap shows again.
-                        setDismissedRecap("");
-                        try {
-                          localStorage.removeItem(dismissalKey);
-                        } catch {
-                          /* Browser storage can be denied. */
-                        }
-                        if (recapFingerprint) revealRecap();
-                        requestRecapNow?.();
-                      },
-                    }
-                  : undefined
-              }
               rename={
                 id && csrf
                   ? {
@@ -3440,90 +3388,6 @@ function BrowserConversationContent({
                     }
                   : undefined
               }
-              titleAction={{
-                label: txt.retitle,
-                availability:
-                  entries.length === 0
-                    ? {
-                        state: "disabled",
-                        reason: txt.nothingToName,
-                      }
-                    : !controlled ||
-                        !csrf ||
-                        statusStale ||
-                        serverUnavailable ||
-                        problem
-                      ? {
-                          state: "disabled",
-                          reason: txt.noControl,
-                        }
-                      : { state: "enabled" },
-                pending: titlePending,
-                onPress: () => {
-                  if (
-                    !id ||
-                    !csrf ||
-                    !controlled ||
-                    entries.length === 0 ||
-                    titlePending
-                  )
-                    return;
-                  const key = titleActionKey;
-                  const version = generation.current;
-                  setTitleActionState({
-                    key,
-                    version,
-                    pending: true,
-                    error: null,
-                  });
-                  // A restored conversation has no live RPC handle. Use the
-                  // native-history operation, which proves there is no writer;
-                  // never retry a failed live write through the other operation.
-                  const operation =
-                    current?.state === "stopped" ||
-                    current?.state === "start_failed"
-                      ? retitleHistory(id, workspace.workspace_id, csrf)
-                      : regenerateTitle(id, csrf);
-                  void operation
-                    .then(() => {
-                      if (generation.current !== version || !alive.current)
-                        return;
-                      setTitleActionState((previous) =>
-                        previous?.key === key
-                          ? { key, version, pending: false, error: null }
-                          : previous,
-                      );
-                    })
-                    .catch((error: unknown) => {
-                      if (generation.current !== version || !alive.current)
-                        return;
-                      const reason =
-                        error instanceof TitleGenerationFailed
-                          ? error.reason
-                          : "uncertain";
-                      // A refusal wrote nothing: say why, not that the
-                      // outcome is unknown.
-                      const description =
-                        namingRefusal(error) ??
-                        (reason === "model_unavailable"
-                          ? titleModelUnavailable()
-                          : reason === "model_timeout" ||
-                              reason === "model_invalid_response"
-                            ? txt.titleInvalid
-                            : txt.titleUncertain);
-                      setTitleActionState((previous) =>
-                        previous?.key === key
-                          ? {
-                              key,
-                              version,
-                              pending: false,
-                              error: description,
-                            }
-                          : previous,
-                      );
-                    });
-                },
-              }}
               activityLabel={
                 // No top-bar state while messages wait for Pi: the dashed
                 // bubble says it (Jari 16.10.2026).
@@ -4482,16 +4346,6 @@ function BrowserConversationContent({
                   </div>
                 ) : null}
                 <div className="ah-conversation-notices">
-                  {titleError ? (
-                    <WarningBanner
-                      data-testid="title-error"
-                      tone="danger"
-                      title={txt.titleFailed}
-                      lifetime="event"
-                    >
-                      {titleError}
-                    </WarningBanner>
-                  ) : null}
                   {statusStale || connectionQuiet ? null : notices}
                   {held.notice ? (
                     <WarningBanner

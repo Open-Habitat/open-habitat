@@ -332,7 +332,7 @@ for (const width of [1440, 390]) {
         "guide-toggle",
         "assets-chip",
         "conversation-model",
-        "conversation-menu",
+        phone ? "conversation-menu" : "header-details",
         "toggle-terminal",
         "toggle-editor",
       ]) {

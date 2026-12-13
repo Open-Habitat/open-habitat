@@ -21,6 +21,7 @@ import {
 } from "react-router";
 import { textNow, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
+import { explainModeText } from "../text/explainMode";
 import { navigationText } from "../text/navigation";
 import { scheduledWakeText } from "../text/scheduledWake";
 import { sectionFilterText } from "../text/sectionFilter";
@@ -37,7 +38,7 @@ import {
 import { type ArchiveControlsProps, archiveAction } from "./ArchiveControls";
 import { type AgentPresentation, waitSinceCaption } from "./agentPresentation";
 import { ControlButton, ExternalLink, LinkRow } from "./ControlElements";
-import { useExplainEntry } from "./ExplainMode";
+import { useExplainMode } from "./ExplainMode";
 import { HabitatMark, type MarkAsk, type MarkState } from "./HabitatMark";
 import { HeaderActivity, useHeaderLayout } from "./HeaderLayout";
 import { Icon } from "./Icon";
@@ -52,7 +53,7 @@ import {
   usePhoneHeaderReadout,
 } from "./PhoneHeaderFacts";
 import { Button, ListRow, RefreshIconButton } from "./Primitives";
-import { TooltipSide } from "./QuickTooltip";
+import { TooltipButton, TooltipSide } from "./QuickTooltip";
 import { type RailMotionState, RailStateMotion } from "./RailStateMotion";
 import { relativeRecapAge, useMinuteNow } from "./RecapCard";
 import { NarrowFace, RowFaces, useRowPeopleSaid } from "./RowFaces";
@@ -2032,9 +2033,7 @@ export function AgentHeader({
   workspaceHref,
   detailsExpanded,
   onToggleDetails: toggleDetails,
-  titleAction,
   rename,
-  recapAction,
   archive,
   editorControl,
   guideControl,
@@ -2065,7 +2064,7 @@ export function AgentHeader({
   workspaceHref: string;
   detailsExpanded: boolean;
   onToggleDetails: () => void;
-  /** The conversation's archive action; on a phone it moves into the menu. */
+  /** The conversation's archive action; in the menu in a compact header. */
   archive?: ArchiveControlsProps;
   /** The workspace editor's controls (Rinnakkain), where it is offered. */
   editorControl?: ReactNode;
@@ -2082,28 +2081,16 @@ export function AgentHeader({
   /** The person's own computers this conversation used that have an SSH
    * connection open now (Yhteys auki). */
   openMachines?: readonly string[];
-  /** The browser shell's toggle (Paneeli), before the title action. */
+  /** The browser shell's toggle (Paneeli). */
   terminal?: ReactNode;
   detailsFacts?: { label: string; value: string; copy?: boolean }[];
   detailsExtra?: ReactNode;
-  titleAction?: {
-    label: string;
-    availability?: Availability;
-    pending?: boolean;
-    onPress: () => void;
-  };
   /** Name the conversation by hand: the title becomes a field. */
   rename?: ConversationRename;
-  /** Make a recap now (Jari 29.10.2026: always in the header; recaps are
-   * otherwise automatic). */
-  recapAction?: {
-    availability?: Availability;
-    pending?: boolean;
-    onPress: () => void;
-  };
 }) {
   const t = useText(navigationText);
-  const naming = titlePending || !!titleAction?.pending;
+  const explainText = useText(explainModeText);
+  const naming = titlePending;
   const [editing, setEditing] = useState(false);
   // A saved name shows at once, until the host's title changes from what
   // it was when the name was saved.
@@ -2123,27 +2110,28 @@ export function AgentHeader({
   const archiving = archive ? archiveAction(archive) : undefined;
   const frame = useRef<HTMLElement>(null);
   const topline = useRef<HTMLDivElement>(null);
-  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const { panel: detailsPanel, toggleFrom: toggleDetailsFrom } =
-    useDetailsPopover(detailsExpanded, toggleDetails, frame, menuTrigger);
+    useDetailsPopover(detailsExpanded, toggleDetails, frame, menuButton);
   const onToggleDetails = ({ target }: PressEvent) =>
     toggleDetailsFrom(target instanceof HTMLElement ? target : null);
-  const { phone, narrow } = useHeaderLayout(frame);
+  const { phone, narrow, words } = useHeaderLayout(frame);
+  const compact = phone || narrow;
   const phoneReadout = usePhoneHeaderReadout(topline);
-  const explain = useExplainEntry();
+  const explain = useExplainMode();
+  const detailsId = useId();
   // Where the panel buttons are not beside the title (a phone, or a column a
   // panel has narrowed), the menu opens them by pressing the real control.
-  const panelActions =
-    phone || narrow
-      ? phoneReadout.actions.map((action) => ({
-          id: action.id,
-          label: action.label,
-          availability: action.disabled
-            ? { state: "disabled" as const, reason: action.label }
-            : undefined,
-          run: () => activateHeaderControl(topline, action.selector),
-        }))
-      : [];
+  const panelActions = compact
+    ? phoneReadout.actions.map((action) => ({
+        id: action.id,
+        label: action.label,
+        availability: action.disabled
+          ? { state: "disabled" as const, reason: action.label }
+          : undefined,
+        run: () => activateHeaderControl(topline, action.selector),
+      }))
+    : [];
   const fallbackModel =
     settings?.model || settings?.thinking
       ? t.modelSummary(
@@ -2151,13 +2139,10 @@ export function AgentHeader({
           settings.thinking ?? t.thinkingFallback,
         )
       : undefined;
-  // What the row does not carry at any width: the explain mode, the details
-  // and the conversation's own actions. The workspace, Git, context and model
-  // are the reading row's buttons, except on a phone, whose one readout
-  // button opens them from its own menu.
+  // Compact columns still need a menu for actions that have no other place.
   const headerMenu = [
     ...panelActions,
-    ...(explain ? [explain] : []),
+    { id: "explain", label: explainText.entry, run: explain.start },
     ...(phone
       ? [
           {
@@ -2170,7 +2155,7 @@ export function AgentHeader({
     {
       id: "details",
       label: t.details,
-      run: () => toggleDetailsFrom(menuTrigger.current),
+      run: () => toggleDetailsFrom(menuButton.current),
     },
     ...(rename
       ? [
@@ -2186,36 +2171,6 @@ export function AgentHeader({
             // After the menu has closed and handed focus back to its
             // trigger, so the field keeps it.
             run: () => setTimeout(() => setEditing(true)),
-          },
-        ]
-      : []),
-    ...(titleAction
-      ? [
-          {
-            id: "retitle",
-            label: titleAction.label,
-            availability: naming
-              ? {
-                  state: "disabled" as const,
-                  reason: t.titling,
-                }
-              : (titleAction.availability ?? { state: "enabled" as const }),
-            run: titleAction.onPress,
-          },
-        ]
-      : []),
-    ...(recapAction
-      ? [
-          {
-            id: "recap",
-            label: t.recapNow,
-            availability: recapAction.pending
-              ? {
-                  state: "disabled" as const,
-                  reason: t.recapping,
-                }
-              : (recapAction.availability ?? { state: "enabled" as const }),
-            run: recapAction.onPress,
           },
         ]
       : []),
@@ -2239,6 +2194,7 @@ export function AgentHeader({
       data-mark={mark}
       data-control={controlKind}
       data-narrow={narrow || undefined}
+      data-header-actions={compact ? undefined : words ? "words" : "icons"}
       className="ah-agent-header"
       ref={frame}
     >
@@ -2261,7 +2217,7 @@ export function AgentHeader({
           ) : (
             <h1 data-testid="workspace-title" title={shownTitle}>
               {canRename || (rename?.keepVisible && !naming) ? (
-                <button
+                <TooltipButton
                   type="button"
                   className="ah-title-rename"
                   data-testid="conversation-rename"
@@ -2269,8 +2225,15 @@ export function AgentHeader({
                   aria-disabled={!canRename || undefined}
                   onClick={canRename ? () => setEditing(true) : undefined}
                 >
-                  {shownTitle}
-                </button>
+                  {compact ? (
+                    shownTitle
+                  ) : (
+                    <>
+                      <span className="ah-title-rename-text">{shownTitle}</span>
+                      <Icon name="pencil" className="ah-title-pencil" />
+                    </>
+                  )}
+                </TooltipButton>
               ) : (
                 shownTitle
               )}
@@ -2331,22 +2294,38 @@ export function AgentHeader({
           />
         ) : null}
         {guideControl}
+        {compact ? null : (
+          <ControlButton
+            data-testid="header-details"
+            size="row"
+            className="ah-topbar-icon"
+            variant="quiet"
+            aria-label={t.details}
+            aria-expanded={detailsExpanded}
+            aria-controls={detailsExpanded ? detailsId : undefined}
+            onPress={onToggleDetails}
+          >
+            <Icon name="info" />
+          </ControlButton>
+        )}
         {editorControl}
         {terminal}
         <StatusBell />
-        <Menu
-          label={t.conversationActions}
-          trigger={<Icon name="more" />}
-          triggerPresentation="icon"
-          triggerClassName="ah-header-more"
-          triggerTestId="conversation-menu"
-          buttonRef={menuTrigger}
-          popoverClassName="ah-header-menu"
-          placement="bottom end"
-          heading={<p className="ah-header-full-title">{shownTitle}</p>}
-          items={headerMenu}
-          onAction={(id) => headerMenu.find((item) => item.id === id)?.run()}
-        />
+        {compact ? (
+          <Menu
+            label={t.conversationActions}
+            trigger={<Icon name="more" />}
+            triggerPresentation="icon"
+            triggerClassName="ah-header-more"
+            triggerTestId="conversation-menu"
+            buttonRef={menuButton}
+            popoverClassName="ah-header-menu"
+            placement="bottom end"
+            heading={<p className="ah-header-full-title">{shownTitle}</p>}
+            items={headerMenu}
+            onAction={(id) => headerMenu.find((item) => item.id === id)?.run()}
+          />
+        ) : null}
         <div className="ah-head-read">
           <LinkRow
             kind="header"
@@ -2391,12 +2370,46 @@ export function AgentHeader({
               </span>
             </span>
           ) : null}
+          {compact ? null : (
+            <div className="ah-header-primary-actions">
+              <ControlButton
+                data-testid="header-explain"
+                size="inline"
+                variant="quiet"
+                aria-label={explainText.shortEntry}
+                aria-pressed={explain.on}
+                tooltip={explainText.shortEntry}
+                onPress={explain.toggle}
+              >
+                <Icon name="explain" />
+                {words ? explainText.shortEntry : null}
+              </ControlButton>
+              {archiving ? (
+                <ControlButton
+                  data-testid={`header-${archiving.id}`}
+                  data-archive-state={archive?.state}
+                  size="inline"
+                  variant="quiet"
+                  aria-label={archiving.label}
+                  tooltip={archiving.reason || archiving.label}
+                  isDisabled={!!archiving.reason}
+                  onPress={archiving.run}
+                >
+                  <Icon
+                    name={archiving.id === "close" ? "cross" : archiving.id}
+                  />
+                  {words ? archiving.label : null}
+                </ControlButton>
+              ) : null}
+            </div>
+          )}
         </div>
       </div>
       <NoticeSlot priority={1} className="ah-notice-area-header" />
       {titleState ? <StatusMark label={titleState} tone="info" /> : null}
       {detailsExpanded ? (
         <section
+          id={detailsId}
           data-testid="conversation-details"
           className="ah-details-popover"
           aria-label={t.details}

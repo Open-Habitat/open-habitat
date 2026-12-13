@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Changed
+
+- Wide conversations put Explain and Archive directly in the header, show the Git branch even when clean, and let you rename by pressing the title. Narrow conversations and phones keep the actions menu. Recaps still appear automatically and can be refreshed from their card.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.17] - 2026-12-13

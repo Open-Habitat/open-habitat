@@ -76,8 +76,6 @@ import {
   historyEligibility,
   readRecap,
   renameConversation,
-  retitleHistory,
-  TitleGenerationFailed,
 } from "./conversations";
 import { ArchivedHelpers, HelperRestoreNote } from "./HelperArchiveFlow";
 import {
@@ -89,11 +87,7 @@ import {
 } from "./history";
 import { collapsedImageBytes, collapsedImageCount } from "./largeContent";
 import { startProblemReason } from "./mutations";
-import {
-  nameRefused,
-  namingRefusal,
-  titleModelUnavailable,
-} from "./namingRefusal";
+import { nameRefused } from "./namingRefusal";
 import { useNewConversationAsk } from "./newConversationAsk";
 import { sshTarget } from "./ownMachines";
 import { OwnMachineUseProvider, useOpenMachines } from "./ownMachineUse";
@@ -1983,7 +1977,6 @@ function HistoryViewContent({
     onLogin,
   });
   const assets = useAssetsControl(agent.agent_id);
-  const [actionError, setActionError] = useState("");
   useEffect(() => {
     let controller = new AbortController();
     const probe = () => {
@@ -2043,7 +2036,6 @@ function HistoryViewContent({
   const blockedReason =
     process === "writer_present" ? txt.writerRunning : txt.processUnconfirmed;
   const [busy, setBusy] = useState(false);
-  const [titlePending, setTitlePending] = useState(false);
   const [details, setDetails] = useState(false);
   useEffect(() => {
     const cached = store.read(agent.agent_id);
@@ -2325,9 +2317,7 @@ function HistoryViewContent({
         terminal={shell.toggle}
         editorControl={<EditorHeaderControls />}
         title={agentTitle(agent.title)}
-        titlePending={
-          titlePending || agent.title.generation_state === "pending"
-        }
+        titlePending={agent.title.generation_state === "pending"}
         activityLabel={
           process === "not_observed"
             ? txt.notRunning
@@ -2395,45 +2385,6 @@ function HistoryViewContent({
               }
             : undefined
         }
-        titleAction={{
-          label: txt.retitle,
-          availability:
-            mayWrite && entries.length > 0
-              ? { state: "enabled" }
-              : {
-                  state: "disabled",
-                  reason:
-                    entries.length === 0 ? txt.nothingToName : blockedReason,
-                },
-          onPress: () => {
-            if (!mayWrite || !csrf || entries.length === 0 || busy) return;
-            setBusy(true);
-            setTitlePending(true);
-            setActionError("");
-            // A conversation in a worktree is named under its place.
-            void retitleHistory(
-              agent.agent_id,
-              agent.worktree_id ?? workspaceId,
-              csrf,
-            )
-              .then(() => onTitleComplete?.())
-              .catch((error) => {
-                if ((error as Error).message === "identity_lost") onLogin();
-                else
-                  setActionError(
-                    namingRefusal(error) ??
-                      (error instanceof TitleGenerationFailed &&
-                      error.reason === "model_unavailable"
-                        ? titleModelUnavailable()
-                        : txt.retitleFailed),
-                  );
-              })
-              .finally(() => {
-                setBusy(false);
-                setTitlePending(false);
-              });
-          },
-        }}
         archiveReason={
           agent.archive === "archived" || mayWrite ? undefined : blockedReason
         }
@@ -2529,13 +2480,6 @@ function HistoryViewContent({
           <HelperRestoreNote agent={agent.agent_id} />
         ) : null}
       </ConversationStream>
-      {actionError && (
-        <InlineNotice
-          data-testid="title-error"
-          title={actionError}
-          tone="warning"
-        />
-      )}
       <SearchJumpBand jump={searchJump} state={jumpState} />
       {agent.archive === "archived" ? (
         <ArchivedFoot

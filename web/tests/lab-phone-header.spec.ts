@@ -153,8 +153,6 @@ for (const width of [390, 360]) {
       "workspace",
       "toggle-editor",
       "toggle-terminal",
-      "recap",
-      "retitle",
       "archive",
       "details",
     ])

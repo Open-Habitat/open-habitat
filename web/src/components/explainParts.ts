@@ -136,7 +136,10 @@ export const parts: Record<CardId, Part> = {
   },
   X01: { kind: "once", sel: '[data-testid="explain-strip"]' },
   X02: { kind: "info", sel: '[data-testid="explain-bar"]' },
-  X03: { kind: "once", sel: '[data-testid="menu-explain"]' },
+  X03: {
+    kind: "once",
+    sel: '[data-testid="menu-explain"], [data-testid="header-explain"]',
+  },
   Y01: {
     kind: "once",
     sel: `${H} [data-testid="conversation-rename"], [data-testid="menu-rename"]`,
@@ -167,25 +170,17 @@ export const parts: Record<CardId, Part> = {
     sel: '[data-testid="toggle-terminal"], [data-testid="menu-toggle-terminal"]',
     key: "Ctrl+Alt+T",
   },
-  Y09: {
-    kind: "once",
-    sel: '[data-testid="menu-recap"]',
-  },
-  Y10: {
-    kind: "once",
-    sel: '[data-testid="menu-retitle"]',
-  },
   Y11: {
     kind: "once",
-    sel: '[data-testid="menu-archive"]',
+    sel: '[data-testid="menu-archive"], [data-testid="header-archive"]',
   },
   Y12: {
     kind: "once",
-    sel: '.ah-header-menu [data-testid="menu-close"], [data-testid="rail-close-conversation"]',
+    sel: '.ah-header-menu [data-testid="menu-close"], [data-testid="rail-close-conversation"], [data-testid="header-close"]',
   },
   Y13: {
     kind: "panel",
-    sel: '[data-testid="menu-details"]',
+    sel: '[data-testid="menu-details"], [data-testid="header-details"]',
   },
   Y14: { kind: "menu", sel: '[data-testid="conversation-menu"]' },
   Y15: {
@@ -197,7 +192,10 @@ export const parts: Record<CardId, Part> = {
   Y18: { kind: "info", sel: '[data-testid="archive-notice"]' },
   Y19: { kind: "once", sel: '[data-testid="restore-notice"]' },
   Y20: { kind: "info", sel: '[data-testid="archived-foot"]' },
-  Y21: { kind: "once", sel: '[data-testid="archived-foot-restore"]' },
+  Y21: {
+    kind: "once",
+    sel: '[data-testid="archived-foot-restore"], .ah-header-menu [data-testid="menu-restore"], [data-testid="header-restore"]',
+  },
   Y22: { kind: "info", sel: '.ah-warning-page[data-testid^="connection-"]' },
   Y23: { kind: "once", sel: '[data-testid="connection-retry"]' },
   Y24: { kind: "once", sel: '[data-testid="connection-reload"]' },

@@ -14,8 +14,7 @@ export type ArchiveControlsProps = {
   onClose?: () => void;
 };
 
-/** The one archive action this conversation offers and why it may be blocked:
- * a row in the conversation header's ⋯ menu. */
+/** The one archive action this conversation offers and why it may be blocked. */
 export function archiveAction({
   state,
   eligible,

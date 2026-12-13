@@ -1,13 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Route } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
 import { answeringTaskfleet } from "./answering-taskfleet";
 import { archiveFromHeader } from "./archive-proof";
-import {
-  expectHeaderRow,
-  headerRow,
-  pressHeaderRow,
-} from "./conversation-view";
+import { expectHeaderRow, pressHeaderRow } from "./conversation-view";
 import { expect, test } from "./worker-host";
 
 const host = hostOrigin;
@@ -127,7 +122,6 @@ test("@native-history unwritten terminal session can archive and restore", async
       response.request().method() === "POST" &&
       new URL(response.url()).pathname === "/api/v1/workspaces",
   );
-  const bar = page.locator(".ah-agent-header");
   await archiveFromHeader(page);
   expect((await refused).status()).toBe(409);
   await page.unrouteAll({ behavior: "wait" });
@@ -141,86 +135,6 @@ test("@native-history unwritten terminal session can archive and restore", async
   await expect(async () => {
     await expectHeaderRow(page, "archive", "enabled");
   }).toPass({ timeout: 15000 });
-  const titleReply = page.waitForResponse(
-    (response) =>
-      response
-        .url()
-        .endsWith(`/api/v1/conversations/${agent.slice(3)}/history_title`) &&
-      response.request().method() === "POST",
-  );
-  await pressHeaderRow(page, "retitle");
-  const response = await titleReply;
-  if (response.status() === 409) {
-    // A native proof can become uncertain after restore. The browser must not
-    // claim a rename when the daemon refuses the write.
-    await expect(page.getByTestId("title-error")).toBeVisible();
-    await expect(bar).not.toContainText("Synteettinen otsikko");
-  } else {
-    expect(response.status()).toBe(200);
-    await expect(bar).toContainText("Synteettinen otsikko");
-  }
-});
-test("@native-history settled terminal history can be titled through Pi", async ({
-  page,
-}) => {
-  test.setTimeout(60000);
-  await fixture(page, "ready");
-  await login(page);
-  await page.goto(`/agents/${agent}`);
-  const bar = page.locator(".ah-agent-header");
-  // Read a definite refusal before delivering it to the app. A page response
-  // body can become unavailable while the view is replaced during recovery.
-  const path = `**/api/v1/conversations/${agent.slice(3)}/history_title`;
-  let refusal: string | undefined;
-  let forwarding: Promise<void> | undefined;
-  const capture = (route: Route) => {
-    forwarding = (async () => {
-      const upstream = await route.fetch();
-      if (upstream.status() === 409) {
-        try {
-          refusal = (await upstream.json()).error?.code;
-        } catch {
-          refusal = undefined;
-        }
-      }
-      await route.fulfill({ response: upstream });
-    })();
-    return forwarding;
-  };
-  await page.route(path, capture);
-  try {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      if (attempt) await page.reload();
-      refusal = undefined;
-      await expect(async () => {
-        await expectHeaderRow(page, "retitle", "enabled");
-      }).toPass({ timeout: 15000 });
-      const titleReply = page.waitForResponse(
-        (response) =>
-          response
-            .url()
-            .endsWith(
-              `/api/v1/conversations/${agent.slice(3)}/history_title`,
-            ) && response.request().method() === "POST",
-      );
-      await pressHeaderRow(page, "retitle");
-      const response = await titleReply;
-      await forwarding;
-      if (response.status() === 409 && attempt < 2) {
-        // historyTitle returns this only before launching a writer. A later
-        // native census may be unknown even after the UI observed eligibility.
-        expect(refusal).toBe("control_uncertain");
-        await expect(page.getByTestId("title-error")).toBeVisible();
-        continue; // a new view and affirmative observation, never an uncertain write
-      }
-      expect(response.status()).toBe(200);
-      await expect(bar).toContainText("Synteettinen otsikko");
-      return;
-    }
-  } finally {
-    await forwarding;
-    await page.unroute(path, capture);
-  }
 });
 test("@native-history empty native session is read-only", async ({ page }) => {
   await fixture(page, "empty");
@@ -391,13 +305,10 @@ test("@native-history read-only control retains safe history actions on desktop 
     await page.setViewportSize({ width, height: 844 });
     const bar = page.locator(".ah-agent-header");
     await expect(bar).toHaveAttribute("data-control", "read-only");
-    // The same actions are rows of the conversation's menu at every width.
-    await bar.getByTestId("conversation-menu").click();
-    for (const id of ["retitle", "archive", "details"])
-      await expect(headerRow(page, id)).toBeEnabled();
-    if (!(await page.locator(".ah-details-popover").count()))
-      await headerRow(page, "details").click();
-    else await page.keyboard.press("Escape");
+    await expectHeaderRow(page, "archive", "enabled");
+    if (await page.locator(".ah-details-popover").count())
+      await pressHeaderRow(page, "details");
+    await pressHeaderRow(page, "details");
     await expect(page.locator(".ah-details-popover")).toBeVisible();
     await expect(page.locator(".ah-read-only-footer")).toBeVisible();
     expect(

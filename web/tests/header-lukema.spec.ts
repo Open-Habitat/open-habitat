@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { hostOrigin } from "../test-ports.mjs";
-import { pressHeaderRow } from "./conversation-view";
+import { openHeaderPanel, pressHeaderRow } from "./conversation-view";
 import { expectComposerClear, expectSound } from "./header-geometry";
 import { createHostTest, expect } from "./worker-host";
 
@@ -42,7 +42,13 @@ async function conversation(page: Page) {
     "data-tokens",
     "205300",
   );
-  await pressHeaderRow(page, "rename");
+  const rename = header.getByTestId("conversation-rename");
+  await expect(rename).toBeEnabled();
+  await header.getByTestId("header-activity").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(rename).toBeFocused();
+  await expect(rename.locator(".ah-title-pencil")).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Enter");
   const field = page.getByTestId("conversation-name-field");
   await field.fill(longTitle);
   await field.press("Enter");
@@ -62,7 +68,7 @@ test("@header-lukema the title keeps its room beside a panel and with the rail o
   await page.setViewportSize({ width: 1280, height: 1000 });
   await expectSound(page, header, 200);
   // With the panel closed again, the rail alone narrows the window.
-  await pressHeaderRow(page, "toggle-editor");
+  await openHeaderPanel(page, "toggle-editor");
   await expect(page.getByTestId("browser-editor")).toHaveCount(0);
   await page.setViewportSize({ width: 1000, height: 800 });
   await expectSound(page, header, 200);
@@ -75,6 +81,11 @@ test("@header-lukema the title keeps its room beside a panel and with the rail o
   await expectComposerClear(page);
   await pressHeaderRow(page, "toggle-editor");
   await expect(page.getByTestId("browser-editor")).toHaveCount(0);
+  // Keyboard activation of Details uses the same card as the compact menu.
+  await pressHeaderRow(page, "details", "keyboard");
+  await expect(header.locator(".ah-details-popover")).toBeVisible();
+  await pressHeaderRow(page, "details", "keyboard");
+  await expect(header.locator(".ah-details-popover")).toHaveCount(0);
   // A phone: every target in the header is at least 24 px.
   await page.setViewportSize({ width: 390, height: 844 });
   const boxes = await expectSound(page, header, 150);

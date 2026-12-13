@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { snapshot } from "../lab/session.mjs";
+import { openHeaderPanel } from "./conversation-view";
 import { expect, test } from "./lab-host";
 
 test.use({ reducedMotion: "reduce", deviceScaleFactor: 2 });
@@ -13,7 +14,7 @@ test.use({ reducedMotion: "reduce", deviceScaleFactor: 2 });
 const branch =
   "wt/korjaa-otsikkorivin-tilanjako-kapeassa-keskustelusarakkeessa";
 const capture = process.env.OH_HEADER_CAPTURE;
-for (const width of [1024, 1280, 1440, 1600, 1920]) {
+for (const width of [860, 1000, 1280, 1600]) {
   test(`@a11y desktop conversation header keeps a readable title above its reading row at ${width}px`, async ({
     page,
   }) => {
@@ -22,7 +23,10 @@ for (const width of [1024, 1280, 1440, 1600, 1920]) {
     await page.route("**/api/v1/workspaces/git?*", async (route) => {
       const response = await route.fetch();
       const body = await response.json();
-      await route.fulfill({ response, json: { ...body, branch } });
+      await route.fulfill({
+        response,
+        json: { ...body, branch, dirty_count: 0 },
+      });
     });
     // A long catalogue name for the lab's model: the chip shows the short
     // form of whatever the catalogue calls it, so the row must survive one.
@@ -77,10 +81,15 @@ for (const width of [1024, 1280, 1440, 1600, 1920]) {
       "Extended Preview",
     );
 
-    // The quiet chips: no branch name and no zero counts on the Git chip,
-    // which still names the branch for its readers; only the model on the
-    // model chip, whose level is in its tooltip and name.
-    await expect(git).not.toContainText(branch);
+    // Even when clean, wide columns show the branch; no zero counts.
+    const chipBranch = git.getByTestId("git-chip-branch");
+    if (width >= 1280) {
+      await expect(chipBranch).toBeVisible();
+      await expect(chipBranch).toHaveText(branch);
+      expect(
+        await chipBranch.evaluate((el) => el.scrollWidth > el.clientWidth),
+      ).toBe(true);
+    } else await expect(chipBranch).toBeHidden();
     await expect(git.locator(".zero")).toHaveCount(0);
     await expect(git).toHaveAttribute("aria-label", new RegExp(branch));
     const model = header.getByTestId("conversation-model");
@@ -116,6 +125,7 @@ for (const width of [1024, 1280, 1440, 1600, 1920]) {
     await shoot(page, header, `${width}-sidebar`);
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
+      await expectReadingHeader(page, header, width);
       expect(
         (await new AxeBuilder({ page }).include(".ah-agent-header").analyze())
           .violations,
@@ -146,12 +156,75 @@ for (const width of [1024, 1280, 1440, 1600, 1920]) {
     await shoot(page, header, `${width}-activity-tip`, 120);
     await page.keyboard.press("Escape");
 
-    // Beside the open editor the column narrows to 440-640 px: the same
-    // two rows, the panel buttons in the menu once it is under 520 px.
-    await header.getByTestId("toggle-editor").click();
-    await expect(page.locator(".ah-editor-pane")).toBeVisible();
-    await expectReadingHeader(page, header, width);
-    await shoot(page, header, `${width}-editor`);
+    if (width === 1280) {
+      const rename = header.getByTestId("conversation-rename");
+      await rename.focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      await expect(rename).toBeFocused();
+      await expect(rename.locator(".ah-title-pencil")).toHaveCSS(
+        "opacity",
+        "1",
+      );
+      const reached = new Set<string>();
+      for (let i = 0; i < 16; i++) {
+        await page.keyboard.press("Tab");
+        const id = await page.evaluate(() =>
+          document.activeElement?.getAttribute("data-testid"),
+        );
+        if (id) reached.add(id);
+        if (id === "header-archive") break;
+      }
+      for (const id of [
+        "header-details",
+        "toggle-editor",
+        "toggle-terminal",
+        "header-explain",
+        "header-archive",
+      ])
+        expect(reached.has(id), id).toBe(true);
+      await header.getByTestId("header-details").press("Enter");
+      await expect(header.locator(".ah-details-popover")).toBeVisible();
+      await header.getByTestId("header-details").press("Enter");
+      await expect(header.locator(".ah-details-popover")).toHaveCount(0);
+
+      // A held synthetic turn keeps Archive in place; keyboard focus on its
+      // help trigger reveals the reason without making the action pressable.
+      await page.request.get("/fixture/scenario?value=pi-visual-hold");
+      await page.getByTestId("message-input").fill("Hold this synthetic turn");
+      await page
+        .getByTestId("send")
+        .and(page.locator('[data-mode="send"]'))
+        .click();
+      await expect(header).toHaveAttribute("data-activity", "working");
+      const archive = header.getByTestId("header-archive");
+      await expect(archive).toBeDisabled();
+      const help = header.getByRole("group").filter({ has: archive });
+      await header.getByTestId("header-explain").focus();
+      await page.keyboard.press("Tab");
+      await expect(help).toBeFocused();
+      await expect(page.getByRole("tooltip")).toBeVisible();
+      await expect(help).toHaveAttribute(
+        "aria-describedby",
+        (await page.getByRole("tooltip").getAttribute("id")) ??
+          "missing-tooltip",
+      );
+      await page.keyboard.press("Escape");
+      await shoot(page, header, `${width}-working`);
+
+      // A panel narrows the conversation independently of the window.
+      await header.getByTestId("toggle-editor").click();
+      await expect(page.locator(".ah-editor-pane")).toBeVisible();
+      await expectReadingHeader(page, header, width);
+      await shoot(page, header, `${width}-editor`);
+      await openHeaderPanel(page, "toggle-editor");
+      await expect(page.locator(".ah-editor-pane")).toHaveCount(0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(header.getByTestId("phone-header-facts")).toBeVisible();
+      await expect(header.getByTestId("conversation-menu")).toBeVisible();
+      await expect(header.getByTestId("header-archive")).toHaveCount(0);
+      await shoot(page, header, "390-phone");
+    }
   });
 }
 
@@ -203,28 +276,59 @@ async function expectReadingHeader(page: Page, header: Locator, width: number) {
     "git-chip",
     "context-ring",
     "conversation-model",
-    "conversation-menu",
   ])
     await expect(header.getByTestId(id)).toBeInViewport({ ratio: 1 });
-  // Opas, Rinnakkain and Paneeli sit beside the title in a column of 520 px
-  // or more, and are rows of the ⋯ menu below it. Selitä, Tiedot, renaming,
-  // the recap, a new title and archiving are always rows of the menu.
-  const inline = geometry.panelsInline;
-  for (const id of ["toggle-editor", "toggle-terminal"])
-    if (inline) await expect(header.getByTestId(id)).toBeInViewport();
-    else await expect(header.getByTestId(id)).toBeHidden();
-  await header.getByTestId("conversation-menu").click();
-  const items = page.getByRole("menu");
-  const expected = ["details", "rename", "recap", "retitle", "archive"];
-  if (!inline) expected.push("toggle-editor", "toggle-terminal");
-  for (const id of expected)
-    await expect(
-      items.getByRole("menuitem").and(page.getByTestId(`menu-${id}`)),
-    ).toBeVisible();
-  const popover = await page.locator(".ah-popover").boundingBox();
-  expect(popover && popover.x + popover.width).toBeLessThanOrEqual(width);
-  await page.keyboard.press("Escape");
-  await expect(items).toHaveCount(0);
+  const menu = header.getByTestId("conversation-menu");
+  const column = await header.evaluate((el) => el.clientWidth);
+  if (column >= 520) {
+    await expect(menu).toHaveCount(0);
+    for (const id of [
+      "header-details",
+      "toggle-editor",
+      "toggle-terminal",
+      "header-explain",
+      "header-archive",
+    ])
+      await expect(header.getByTestId(id)).toBeInViewport({ ratio: 1 });
+    const [explain, archive, model, title] = await Promise.all(
+      [
+        "header-explain",
+        "header-archive",
+        "conversation-model",
+        "header-details",
+      ].map((id) => header.getByTestId(id).boundingBox()),
+    );
+    if (!explain || !archive || !model || !title)
+      throw new Error("Missing header action");
+    expect(explain.x).toBeGreaterThanOrEqual(model.x + model.width - 1);
+    expect(archive.x).toBeGreaterThanOrEqual(explain.x + explain.width - 1);
+    expect(archive.y).toBeGreaterThan(title.y);
+    for (const id of ["header-explain", "header-archive"])
+      expect(
+        await header.getByTestId(id).evaluate((el) => !!el.textContent?.trim()),
+      ).toBe(column >= 760);
+  } else {
+    await expect(header.getByTestId("header-details")).toHaveCount(0);
+    await expect(header.getByTestId("toggle-editor")).toBeHidden();
+    await expect(header.getByTestId("toggle-terminal")).toBeHidden();
+    await menu.click();
+    const items = page.getByRole("menu");
+    for (const id of [
+      "details",
+      "rename",
+      "explain",
+      "archive",
+      "toggle-editor",
+      "toggle-terminal",
+    ])
+      await expect(items.getByTestId(`menu-${id}`)).toBeVisible();
+    await expect(items.getByTestId("menu-recap")).toHaveCount(0);
+    await expect(items.getByTestId("menu-retitle")).toHaveCount(0);
+    const popover = await page.locator(".ah-popover").boundingBox();
+    expect(popover && popover.x + popover.width).toBeLessThanOrEqual(width);
+    await page.keyboard.press("Escape");
+    await expect(items).toHaveCount(0);
+  }
 }
 
 function measure(header: Locator) {
