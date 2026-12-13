@@ -428,7 +428,7 @@ export const onboardingSettingsText = catalog(fi, {
       "The site key is in use. Remove the key before changing the way.",
     invalid_key: "The key is not valid for the chosen service.",
     anthropic_workspace_key_required:
-      "This Anthropic key is organization-scoped. Select a workspace in the Claude Console and use a key scoped to it.",
+      "This Anthropic key is not scoped to one workspace. Select a workspace in the Claude Console and use a key scoped to it.",
     onboarding_world_conflict:
       "This service is outside the server's model world. Check the Server settings and choose a service in that world.",
     admin_required: "Your administrator rights have been removed.",
