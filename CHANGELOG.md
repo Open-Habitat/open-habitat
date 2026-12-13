@@ -15,10 +15,6 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
-### Fixed
-
-- Workspaces can open on a phone or in a new tab while an agent streams a long tool call or shell output.
-
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.17] - 2026-12-13
@@ -45,6 +41,7 @@ it carries. To upgrade, deliver the successor release and change only
 - When a conversation is waiting for background work, its header and sidebar show which worker or process it is waiting for and when the wait started.
 - Approaching model usage limits appear in the conversation instead of inside the collapsed work section, and stay visible after reopening it.
 - Running Bash tool cards keep showing the latest output instead of freezing after the first 4 KB.
+- Workspaces can open on a phone or in a new tab while an agent streams a long tool call or shell output.
 - Anthropic keys used for site AI and multiplayer must be workspace-scoped. When Anthropic confirms that an organization-scoped key needs a workspace, the administrator and the conversation show what to fix instead of a generic error.
 
 ## [0.1.16] - 2026-12-13
