@@ -111,10 +111,21 @@ for (const width of [1440, 390]) {
   for (const locale of ["fi-FI", "en-US"]) {
     test.describe(`model service and region ${width} ${locale}`, () => {
       test.use({ viewport: { width, height: 900 }, locale });
-      test("@picker-explain the service heading explains its account region", async ({
+      test("@picker-explain the heading explains the account region and the chat-only mark", async ({
         page,
       }, info) => {
         await signIn(page);
+        await page.route("**/api/v1/pi/models", async (route) => {
+          const response = await route.fetch();
+          const body = await response.json();
+          body.models.push({
+            provider: "kimi-coding",
+            id: "chat-test",
+            name: "Kimi Code",
+            thinking_levels: ["off"],
+          });
+          await route.fulfill({ response, json: body });
+        });
         await newConversation(page);
         await pressHeaderRow(page, "explain");
         await expect(bar(page)).toBeVisible();
@@ -131,6 +142,19 @@ for (const width of [1440, 390]) {
         await snapshot(
           page,
           info.outputPath(`model-region-${width}-${locale}`),
+          {
+            labOrigin: new URL(page.url()).origin,
+          },
+        );
+        const mark = picker
+          .getByTestId("model-route-kimi-coding")
+          .getByTestId("ai-interactive-only");
+        await mark.hover();
+        await expect(card(page)).toHaveAttribute("data-card", "M88");
+        await expect(card(page)).toBeInViewport();
+        await snapshot(
+          page,
+          info.outputPath(`chat-only-mark-${width}-${locale}`),
           {
             labOrigin: new URL(page.url()).origin,
           },
