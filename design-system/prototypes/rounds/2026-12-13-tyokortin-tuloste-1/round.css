@@ -1,0 +1,76 @@
+/* The picker stays verbatim; its labels only must not wrap at phone width. */
+.proto-picker-item { white-space: nowrap; }
+
+html:not(:has(.tk-frame)), html:not(:has(.tk-frame)) body { height: auto; overflow: visible; }
+html, body { margin: 0; background: var(--ah-bg); }
+
+.tk-bar {
+  display: grid; gap: 6px; padding: 10px 16px 12px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.45 var(--ah-font, system-ui);
+}
+.tk-h { font-weight: 600; font-size: 15px; }
+.tk-decides, .tk-onetap, .tk-recommend { margin: 0; max-width: 1080px; }
+.tk-decides strong { font-weight: 600; }
+.tk-onetap { color: var(--ah-ink-2); }
+.tk-recommend { color: var(--ah-muted); font-size: 12.5px; }
+.tk-recommend code, .tk-decides code { font-family: var(--ah-mono, monospace); font-size: .92em; }
+.tk-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.tk-bar label, .tk-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tk-bar select { font: inherit; max-width: 100%; }
+.tk-clock { font: 600 12.5px var(--ah-mono, monospace); min-width: 3.2em; font-variant-numeric: tabular-nums; }
+.tk-seg { display: inline-flex; flex-wrap: wrap; padding: 2px; gap: 2px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-md); background: var(--ah-bg); }
+.tk-seg button { font: inherit; border: 0; background: none; color: var(--ah-muted); padding: 3px 10px; border-radius: calc(var(--ah-r-md) - 2px); cursor: pointer; }
+.tk-seg button[aria-pressed="true"] { background: var(--ah-surface); color: var(--ah-ink); box-shadow: var(--ah-shadow-menu); }
+
+.tk-page { padding: 16px 16px 96px; display: flex; flex-wrap: wrap; gap: 20px 18px; align-items: flex-start; color: var(--ah-ink); font-family: var(--ah-font, system-ui); }
+.tk-figure { margin: 0; min-width: 0; flex: 1 1 560px; max-width: 760px; }
+.tk-figure[data-sc="phone"] { flex: 0 1 390px; }
+.tk-figure figcaption { font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+.tk-box { position: relative; overflow: hidden; width: 100%; border: 1px solid var(--ah-line-strong); border-radius: 10px; background: var(--ah-bg); }
+.tk-box iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; display: block; }
+@media (max-width: 600px) {
+  .tk-bar { padding: 6px 10px 8px; font-size: 11.5px; line-height: 1.35; gap: 4px; }
+  .tk-recommend { font-size: 11px; }
+  .tk-page { padding: 10px 8px 96px; }
+}
+
+/* ---------- Inside a frame ---------- */
+.tk-frame { height: 100vh; display: grid; background: var(--ah-bg); color: var(--ah-ink); }
+.tk-frame > * { min-height: 0; }
+html:has(.tk-frame), html:has(.tk-frame) body { height: 100%; overflow: hidden; }
+
+/* The tool row's duration slot carries the elapsed time (mocked here). */
+.tk-tool .ah-tool-row .ah-disclosure small { font-variant-numeric: tabular-nums; color: var(--ah-muted); font-size: var(--ah-size-meta); }
+
+/* One dimmed line: the latest output, or how long the call has been quiet.
+   It sits under the card's name, inside the work's left edge. */
+.tk-tool { position: relative; }
+.tk-line {
+  display: flex; align-items: baseline; gap: 8px; min-width: 0;
+  padding: 3px 12px 0 32px; color: var(--ah-muted); font-size: var(--ah-size-meta); line-height: 1.5;
+}
+.tk-line code {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre;
+  font: var(--ah-size-meta)/1.5 var(--ah-mono, monospace); color: var(--ah-muted);
+}
+.tk-line .tk-meta { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tk-line[data-quiet] .tk-meta { color: var(--ah-ink-2); }
+
+/* Under the info row ("Agentti työskentelee · Ajaa bash"), in its column. */
+.tk-info { grid-column: 2; min-width: 0; position: relative; }
+.tk-info .tk-line { padding: 0 7px 2px; }
+.tk-info-peek { padding: 0 0 2px; }
+.tk-info-peek code { font-family: var(--ah-mono, monospace); font-size: .92em; }
+
+.tk-peek {
+  position: absolute; z-index: 5; left: 24px; right: 12px; bottom: calc(100% - 6px); max-width: 560px;
+  display: grid; gap: 6px; padding: 8px 10px; background: var(--ah-surface); color: var(--ah-ink);
+  border: 1px solid var(--ah-line-strong); border-radius: var(--ah-r-md); box-shadow: var(--ah-shadow-menu);
+  font-size: var(--ah-size-meta); animation: tk-in 140ms var(--ah-ease-out, ease-out);
+}
+.tk-info .tk-peek { position: relative; top: 4px; bottom: auto; left: 0; right: auto; width: min(560px, 100%); box-sizing: border-box; margin-bottom: 8px; }
+.tk-peek header { color: var(--ah-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.tk-peek pre { margin: 0; padding: 6px 8px; background: var(--ah-sunken, var(--ah-bg)); border-radius: var(--ah-r-sm); overflow: hidden; white-space: pre; text-overflow: ellipsis; font: var(--ah-size-meta)/1.5 var(--ah-mono, monospace); }
+.tk-peek p, .tk-peek footer { margin: 0; color: var(--ah-muted); }
+@keyframes tk-in { from { opacity: 0; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .tk-peek { animation: none; } }
