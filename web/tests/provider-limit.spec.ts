@@ -56,6 +56,54 @@ test("a provider limit in thinking is visible from the live journal and after re
   await verify();
 });
 
+for (const width of [1440, 320]) {
+  test(`a failed turn's inline usage limit fits the reply column at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page
+      .getByTestId("message-input")
+      .fill("synthetic-provider-limit-error");
+    const send = page
+      .getByTestId("send")
+      .and(page.locator('[data-mode="send"]'));
+    await send.click();
+
+    const verify = async () => {
+      const turn = page.getByTestId("agent-turn").last();
+      const reply = turn.locator('[data-reply-role="failed"] > .ah-message');
+      const warning = turn.getByTestId("provider-limit");
+      await expect(reply).toBeVisible();
+      await expect(warning).toContainText("Käyttöraja täyttyi: Claude-tilaus");
+      await expect(warning).toContainText("4:00:00 PM");
+      const card = await reply.boundingBox();
+      const notice = await warning.boundingBox();
+      if (!card || !notice) throw new Error("Missing failed turn geometry");
+      expect(notice.width, "notice width vs. failed reply").toBeCloseTo(
+        card.width,
+        0,
+      );
+      expect(notice.x).toBeCloseTo(card.x, 0);
+      expect(notice.x + notice.width).toBeLessThanOrEqual(width);
+      expect(notice.y).toBeGreaterThanOrEqual(card.y + card.height);
+      expect(
+        await warning.evaluate((element) => element.scrollWidth),
+      ).toBeLessThanOrEqual(Math.ceil(notice.width));
+      const titleLines = await warning.locator("strong").evaluate((title) => {
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        return range.getClientRects().length;
+      });
+      expect(titleLines).toBeLessThanOrEqual(width === 320 ? 3 : 1);
+    };
+    await verify();
+    await page.reload();
+    await verify();
+    await page.getByTestId("message-input").fill("Synthetic follow-up");
+    await expect(send).toBeEnabled();
+  });
+}
+
 test("an approaching limit is visible on the running turn and stays visible after reload", async ({
   page,
 }) => {

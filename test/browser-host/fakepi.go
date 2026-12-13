@@ -856,6 +856,18 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		emit(map[string]any{"type": "agent_settled", "aborted": false})
 		return
 	}
+	if prompt == "synthetic-provider-limit-error" {
+		entry := message("assistant", []map[string]any{}, map[string]any{
+			"provider": "claude-bridge", "model": "synthetic", "stopReason": "error",
+			"errorMessage": "Claude quota exceeded — rate limit (five_hour) — resets 4:00:00 PM: synthetic quota error",
+		})
+		s.append(entry)
+		emit(map[string]any{"type": "message_end", "message": entry["message"]})
+		emit(map[string]any{"type": "turn_end", "message": entry["message"]})
+		emit(map[string]any{"type": "agent_end", "willRetry": false})
+		emit(map[string]any{"type": "agent_settled", "aborted": false})
+		return
+	}
 	// A provider that fails the turn: Pi saves the empty reply with
 	// stopReason "error" and the provider's message.
 	if strings.Contains(prompt, "virhevuoro") {

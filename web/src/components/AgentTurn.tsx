@@ -606,7 +606,9 @@ export function AgentTurn({
       ) : null}
       {steps.map((step) =>
         step.kind === "notice" ? (
-          <Fragment key={step.key}>{step.node}</Fragment>
+          <div className="ah-turn-notice" key={step.key}>
+            {step.node}
+          </div>
         ) : null,
       )}
       {!working ? changes : null}

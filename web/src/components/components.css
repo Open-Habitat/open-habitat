@@ -3006,6 +3006,11 @@ details[open] > summary:not([class])::before {
   grid-column: 2;
   min-width: 0;
 }
+/* Notices belong with the reply, not in the auto-placed rail column. */
+.ah-turn-notice {
+  grid-column: 2;
+  min-width: 0;
+}
 /* biome-ignore lint/style/noDescendingSpecificity: Turn styles override generic component rules. */
 .ah-turn-reply > .ah-message {
   grid-column: 2;
