@@ -300,11 +300,17 @@ func (j *eventJournal) flushTextLocked(agent string, t *turnTail) {
 	// envelope of a run of text, so its sequence still precedes the snapshot
 	// cursor and the browser's item identity stays stable.
 	if last := len(t.frames) - 1; t.textOpen && last >= 0 && t.lastKind == kind && t.lastIndex == index {
-		if merged, ok := withPayloadText(t.frames[last], t.lastText+text); ok && len(merged) <= tailFrameBytes && t.bytes-len(t.frames[last])+len(merged) <= tailBytes {
-			t.bytes += len(merged) - len(t.frames[last])
-			t.frames[last] = merged
-			t.lastText += text
-			return
+		// These two event kinds have the stream's 4096 limit in the
+		// event schema, which also validates frames inside a snapshot.
+		// Use a byte bound just as the stream does, keeping UTF-8 intact.
+		bounded := kind == "assistant.toolcall.delta" || kind == "bash.output"
+		if !bounded || len(t.lastText)+len(text) <= deltaBytes {
+			if merged, ok := withPayloadText(t.frames[last], t.lastText+text); ok && len(merged) <= tailFrameBytes && t.bytes-len(t.frames[last])+len(merged) <= tailBytes {
+				t.bytes += len(merged) - len(t.frames[last])
+				t.frames[last] = merged
+				t.lastText += text
+				return
+			}
 		}
 	}
 	if j.admitTailLocked(agent, t) {

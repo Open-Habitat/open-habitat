@@ -113,6 +113,43 @@ func TestEventJournalByteBoundIndependentOfFrameBound(t *testing.T) {
 	}
 }
 
+func TestSnapshotTailKeepsBoundedToolAndBashDeltas(t *testing.T) {
+	const agent = "pi:12345678-1234-1234-1234-123456789012"
+	for _, kind := range []string{"assistant.toolcall.delta", "bash.output"} {
+		t.Run(kind, func(t *testing.T) {
+			j := newEventJournal()
+			// These fit individually but not when coalesced into one event.
+			first, next := strings.Repeat("a", 3000), strings.Repeat("b", 3000)
+			j.delta(agent, kind, first, 0)
+			j.delta(agent, kind, next, 0)
+			_, _, _, views := j.turnView()
+			var text strings.Builder
+			for _, frame := range views[agent].frames {
+				var event struct {
+					Kind    string `json:"kind"`
+					Payload struct {
+						Text string `json:"text"`
+					} `json:"payload"`
+				}
+				if err := json.Unmarshal(frame, &event); err != nil {
+					t.Fatal(err)
+				}
+				if event.Kind != kind {
+					t.Fatalf("unexpected snapshot frame kind %q", event.Kind)
+				}
+				// event.schema.json applies to every snapshot live_tail frame.
+				if n := len(event.Payload.Text); n > 4096 {
+					t.Fatalf("snapshot delta length %d exceeds event contract maxLength 4096", n)
+				}
+				text.WriteString(event.Payload.Text)
+			}
+			if text.String() != first+next {
+				t.Fatal("snapshot lost or reordered delta text")
+			}
+		})
+	}
+}
+
 func TestEventJournalNativeBurstHasTrailingInvalidation(t *testing.T) {
 	j := newEventJournal()
 	before, _ := j.watermark()
