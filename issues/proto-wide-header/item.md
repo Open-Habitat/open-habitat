@@ -8,7 +8,7 @@ priority: normal
 provenance: chat
 source_ref: chat:2026-12-13/bb-header-wide
 lane: unlaned
-preparation: pending
+preparation: ready
 ---
 
 # Prototype: a wide conversation header that uses its room
@@ -28,3 +28,7 @@ Prototype how a wide column uses its room: which actions earn a place in the hea
 ### 2026-12-13T06:44:37Z · @jari
 
 (via conductor) 13.12.2026, round 2 feedback: the most important header actions are Arkistoi and Selitä. Tiedot and the terminal (bash) are used now and then; bash is an advanced action. Tilannekatsaus comes automatically, so it needs no header button; its card moves into the message stream (own prototype issue proto-recap-in-stream). Luo uusi otsikko goes away (ADR 0047). "Kyselyn yhteenveto" in the round is only the sample conversation title, not a feature. Next: round 3 places the actions by these priorities.
+
+### 2026-12-13T07:13:24Z · @jari
+
+(via conductor) 13.12.2026: round 3: direction 1 Sanat chosen, without the ⋯ menu in a column of 520 px or more (rename stays on the title press, with a pencil beside the title on hover, hint "Nimeä uudelleen"); below 520 px and on the phone Lukema with ⋯ unchanged. Rule: ⋯ appears only when it holds something with no other place. Implement directly, no further round.
