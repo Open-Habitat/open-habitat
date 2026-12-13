@@ -343,3 +343,198 @@ Gitin ulkopuolella `/var/tmp/agent-keep/proto-wide-header/round-2/`:
 `shots/` (koko sivu jaoittain ja tiloittain, Päivä ja Yö), `measure.json`
 (sarake, muoto, korkeus, otsikon leveys, päällekkäisyydet, leikkautumat
 jokaisessa ikkunassa), `check/` ja `check.txt` (`check-round.mjs`).
+
+---
+
+# Kierros 3: toiminnot tärkeyden mukaan · 13.12.2026
+
+Kierros: `design-system/prototypes/rounds/2026-12-13-levea-otsake-3/`.
+Rakennus repojuuresta:
+
+```sh
+node design-system/prototypes/build-round.mjs rounds/2026-12-13-levea-otsake-3
+```
+
+Tulos on `design-system/prototypes/dist/2026-12-13-levea-otsake-3/offline.html`.
+Valitsimessa ovat **1 Sanat**, **2 Otsikolla** ja **3 Tiivis**. Sivun
+yläosassa on jokaisen suunnan ero yhdellä rivillä (näkyvä korostettuna),
+näkyvän suunnan sääntö, kaikkien jakojen ja Nykyisen taulukko, leveydet ja
+suositus. Ikkunat ja tilat ovat kierroksen 2 (1280 auki ~920 px, 1600 auki
+~1250, 1000 auki ~700, 860 auki ~560, 1280 paneeli auki 360 ja 390
+puhelin; Ehdotus/Nykyinen, Opas, Git puhdas/muutoksia, vuoro
+odottaa/käynnissä, lyhyt/pitkä otsikko, ⋯-valikot auki, Päivä/Yö).
+
+Lähtökohta on Jarin palaute kierrokseen 2: Arkistoi ja Selitä ovat
+tärkeimmät ja helpoimmin saatavilla; Tiedot ja Paneeli (pääte, bash) ovat
+satunnaisia, bash edistynyt. Tilannekatsaus-painiketta ei ole missään
+suunnassa (katsaus tulee itsestään viestivirtaan, `proto-recap-in-stream`),
+eikä Luo uusi otsikko -painiketta (ADR 0047). Ne on poistettu myös
+Nykyisestä, jotta vertailu koskee vain jakoa. Esimerkkikeskustelu on nyt
+kotiremontin tarjousvertailu ("Remonttitarjousten vertailu", haara
+`tarjousvertailu`), jotta otsikkoa ei lue Habitatin ominaisuudeksi.
+
+## Kaikille yhteistä
+
+Kierrosten 1 ja 2 rajat: lukemarivin toiminnot sanoina vähintään 760 px:n
+sarakkeessa ja pelkkinä kuvakkeina 520–759 px:ssä (nimi vihjeenä).
+Puhelin on kaikissa suunnissa tuotannon Lukema. Haaran nimi Git-sirussa
+vähintään 760 px:ssä myös puhtaana. Vuoron aikana Arkistoi on paikallaan
+mutta pois käytöstä, ja syy ("Odota agentin vuoron päättymistä.") näkyy
+vihjeenä samalla tavalla kuin sivupalkin arkistointipainikkeessa. Arkistoi
+on aina uloimpana, Selitä sen vieressä.
+
+## Suunnat
+
+Akseli: **missä muodossa tärkeimmät ovat yhden painalluksen päässä.**
+
+| Toiminto | Nykyinen | 1 · Sanat | 2 · Otsikolla | 3 · Tiivis |
+|---|---|---|---|---|
+| Arkistoi / Sulje | ⋯ | Sana | Kuvake | Kuvake |
+| Selitä | ⋯ | Sana | Kuvake | Kuvake |
+| Tiedot | ⋯ | Kuvake | Sana | ⋯ |
+| Paneeli (pääte, bash) | Kuvake | Kuvake | ⋯ | ⋯ |
+| Opas (kun keskustelulla on opas) | Kuvake | Kuvake | Kuvake | Kuvake |
+| Rinnakkain (editori) | Kuvake | Kuvake | Kuvake | ⋯ |
+| Nimeä uudelleen (myös otsikon painallus) | ⋯ | ⋯ | ⋯ | ⋯ |
+
+Kuvake = kuvake otsikon vieressä, Sana = sana lukemarivin oikeassa päässä
+(520–759 px kuvakkeena), ⋯ = valikossa.
+
+- **1 · Sanat.** Sääntö: tärkein toiminto on sana (sen tunnistaa lukematta
+  kuvaketta), satunnainen on kuvake otsikon vieressä, ja ⋯:ssa on vain se,
+  millä on jo toinen paikka. Alle 520 px Lukema, kaikki ⋯:ssa kuten nyt.
+- **2 · Otsikolla.** Sääntö: tärkein toiminto on kuvake otsikon vieressä,
+  satunnainen tieto on sana lukemarivillä, ja edistynyt on ⋯:ssa. Paneeli
+  siirtyy ⋯:iin, koska bash on edistynyt. Alle 520 px Lukema.
+- **3 · Tiivis.** Sääntö: näkyvissä on vain tärkein, kuvakkeena otsikon
+  vieressä joka työpöytäleveydellä; kaikki muu on ⋯:ssa. Rinnakkain
+  siirtyy ⋯:iin, koska se on paneelin avaaja kuten Paneeli ja tiivein
+  muoto pitää näkyvissä vain tärkeimmät. Tämä suunta ei käytä 520 px:n
+  rajaa: sama yläpalkki on myös paneelin kaventamassa 360 px:n
+  sarakkeessa (Opas siellä ⋯:ssa kuten nyt). Lukemarivillä ei ole
+  toimintoja.
+
+Opas pysyy kaikissa suunnissa ennallaan: se näkyy vain, kun keskustelulla
+on opas, eikä vie tilaa muulloin.
+
+## Mittaukset
+
+Chromium, valmis sivu. Luku on otsikon leveys pikseleinä pitkällä
+otsikolla ja Oppaalla (otsikkorivin raskain tila; Git ja vuoro eivät muuta
+otsikkoriviä), 773 = koko otsikko mahtuu. Yläpalkki on joka suunnassa ja
+ikkunassa 85 px (puhelin 88 px), kuten Lukemassa.
+
+| | 1280 auki (924) | 1600 auki (1244) | 1000 auki (704) | 860 auki (564) | paneeli (359) | 390 |
+|---|---|---|---|---|---|---|
+| Nykyinen (Lukema) | 636 | 773 | 416 | 276 | 241 | 206 |
+| 1 · Sanat | 595 | 773 | 375 | 235 | 241 (Lukema) | 206 |
+| 2 · Otsikolla | 595 | 773 | 375 | 235 | 241 (Lukema) | 206 |
+| 3 · Tiivis | 636 | 773 | 416 | 276 | **159** | 206 |
+
+- Missään suunnassa, tilassa (lyhyt; pitkä + Opas + muutoksia + vuoro;
+  pitkä + Opas puhtaana) tai teemassa yläpalkin kohteet eivät mene
+  päällekkäin, mikään ei leikkaudu yläpalkin reunaan eikä mikään kehys tai
+  sivu vieritä sivuttain. Lyhyt otsikko (201 px) mahtuu kaikkialla.
+- 1 ja 2 maksavat otsikolle saman, 41 px Lukemaa vähemmän: kummassakin on
+  otsikon vieressä yksi kuvake enemmän (1: Rinnakkain, Paneeli, Tiedot;
+  2: Rinnakkain, Selitä, Arkistoi).
+- 3 antaa leveissä sarakkeissa otsikolle saman tilan kuin Lukema (kaksi
+  kuvaketta otsikon vieressä, kuten Lukeman Rinnakkain ja Paneeli), mutta
+  360 px:n sarakkeessa 82 px vähemmän (159 / 241), koska Selitä ja Arkistoi
+  ovat siellä näkyvissä.
+- 1:n sanat "Selitä" ja "Arkistoi" mahtuvat 924 px:n sarakkeen
+  lukemariville työtilaa, haaraa, rengasta tai mallia lyhentämättä.
+
+## Suositus
+
+**1 · Sanat.**
+
+- Arkistoi ja Selitä ovat ainoat sanat koko yläpalkissa. Sanan löytää
+  lukemalla, ja sana on isompi kohde kuin kuvake, joten tärkeimmät ovat
+  aidosti helpoimmin saatavilla eivätkä yksi kuvake viiden joukossa.
+- Arkistoi on erillään otsikkorivin paneelikuvakkeista. 2:ssa ja 3:ssa
+  arkistointikuvake on Oppaan, Rinnakkaisen ja ⋯:n vieressä, missä sen voi
+  painaa paneelin avaajan sijaan; arkistointi on palautettavissa, mutta
+  vie keskustelun pois näkyvistä.
+- Tiedot ja Paneeli ovat yhden painalluksen päässä kuvakkeina; mikään
+  kierroksen toiminto ei ole leveässä sarakkeessa ⋯:ssa nimeämistä
+  lukuun ottamatta, jolla on otsikon painallus.
+- Rakenne on kierroksen 1 valinta sellaisenaan: toiminnot lukemarivin
+  oikeassa päässä, rajat 760 ja 520 muuttavat vain muotoa.
+
+Hinta: 520–759 px:ssä sanat ovat kuvakkeita, ja alle 520 px (paneeli auki)
+Arkistoi ja Selitä ovat ⋯:ssa kuten nyt. Otsikko saa 41 px Lukemaa
+vähemmän. **2 · Otsikolla** sopii, jos tärkeimpien halutaan olevan joka
+leveydellä samassa kohdassa otsikon vieressä ja bash halutaan pois
+näkyvistä; **3 · Tiivis** on rauhallisin ja ainoa, jossa tärkeimmät ovat
+yhden painalluksen päässä myös paneelin rinnalla, mutta Rinnakkain,
+Paneeli ja Tiedot ovat aina ⋯:ssa ja kapea otsikko saa vain 159 px.
+
+## Päätökset myöhempää tarkistusta varten
+
+1. **Puhelin pysyy Lukemana kaikissa suunnissa.** Vaihtoehto: 3:n
+   Selitä ja Arkistoi myös puhelimen otsikkoriville. Miksi: puhelimen
+   yläpalkki on oma tuotantokomponenttinsa (otsikko ja lukemapainike), ja
+   kierroksen 1 sopimus piti kapean ja puhelimen ennallaan; 3 näyttää jo
+   kapean työpöytäsarakkeen hinnan (159 px), puhelimessa otsikkoa olisi
+   vielä vähemmän.
+2. **3 ei käytä 520 px:n rajaa.** Vaihtoehto: 3 kapeassa Lukemana kuten
+   1 ja 2. Miksi: tiiviin muodon kaksi kuvaketta mahtuvat kapeaankin
+   sarakkeeseen, ja se on tämän suunnan ero: tärkeimmät yhden painalluksen
+   päässä myös paneelin rinnalla.
+3. **Rinnakkain ⋯:iin vain 3:ssa.** Vaihtoehto: Rinnakkain näkyvissä
+   myös 3:ssa. Miksi: tiivein muoto näyttää vain tärkeimmät; 1 ja 2
+   pitävät sen ennallaan, koska niillä ei ole syytä siirtää sitä.
+4. **Arkistoi uloimpana, Selitä sen vieressä.** Miksi: keskustelun
+   päättävä teko on samassa kohdassa joka suunnassa (rivin tai
+   kuvakeryhmän oikea pää), kuten kierroksessa 2.
+5. **Vuoron aikana Arkistoi pois käytöstä, syy vihjeenä** sivupalkin
+   arkistointipainikkeen tapaan (`isDisabled`, syy työkaluvihjeenä).
+   Vaihtoehto: piilossa vuoron ajan. Miksi: piilotus siirtäisi viereisiä
+   painikkeita jokaisen vuoron alussa ja lopussa.
+6. **Selitä on painike, joka näkyy painettuna tilan ollessa päällä**,
+   kuten kierroksessa 2. Toteutuksessa toinen painallus voi lopettaa tilan
+   kuten Stop.
+7. **Nykyisestä on poistettu Uusi otsikko ja Tilannekatsaus**, jotta se
+   vastaa tilannetta ADR 0047:n ja kierroksen 2 palautteen jälkeen.
+
+## Kysymys Jarille
+
+Ehdotan seuraavaksi toteutusta ilman uutta kierrosta: **1 · Sanat**
+(Selitä ja Arkistoi sanoina lukemarivin oikeaan päähän ≥ 760 px:n
+sarakkeessa ja kuvakkeina 520–759 px:ssä; Tiedot kuvakkeena otsikon
+viereen Oppaan, Rinnakkaisen ja Paneelin rinnalle; ⋯:iin leveässä
+sarakkeessa vain Nimeä uudelleen; Tilannekatsaus- ja Uusi otsikko
+-painikkeet pois; alle 520 px ja puhelimessa Lukema ennallaan) sekä haaran
+nimi Git-sirussa myös puhtaana ≥ 760 px:ssä. Sopiiko tämä, vai otetaanko
+2 (tärkeimmät kuvakkeina otsikon vieressä, Paneeli ⋯:iin) tai 3 (vain
+tärkeimmät näkyvissä, myös paneelin rinnalla)?
+
+## Tarkistukset (kierros 3)
+
+- `check-round.mjs` meni läpi: kaikki kolme suuntaa vaaleana ja tummana,
+  1440 ja 390 px, jokaisen suunnan klikkauslista (Git, Opas, vuoro, pitkä
+  otsikko, ⋯-valikot, Nykyinen), 84 kuvaa, ei konsolivirheitä.
+- Mittausajo (yllä): kolme tilaa vaaleana kaikissa suunnissa, raskain tila
+  tummana ja Nykyinen raskaimmassa tilassa, kuusi ikkunaa kussakin; ei
+  virheitä, päällekkäisyyksiä, leikkautumia tai vaakavieritystä. Sen
+  jälkeen muuttui vain paneelin hintasarakkeen leveys (ei yläpalkkia).
+- Vuorovaikutuskoe 1280-, 1000- ja 360-sarakkeessa: näkyvät painikkeet ja
+  ⋯-valikon rivit ovat taulukon mukaiset joka suunnassa (1: ⋯:ssa vain
+  Nimeä; 2: Pääte ja Nimeä; 3: Rinnakkain, Pääte, Tiedot ja Nimeä myös
+  360 px:ssä), ja Tiedot avaa tietokortin sekä kuvakkeena että sanana.
+- Vuoron aikana Arkistoi on pois käytöstä ja sen vihje on "Odota agentin
+  vuoron päättymistä." jokaisessa suunnassa 1280- ja 1000-sarakkeessa ja
+  3:ssa myös 360 px:ssä.
+- `scripts/validate-project-view.py`, `issuectl doctor` ja prototyyppien
+  `round-config`- ja `build-round`-testit menivät läpi.
+- Tuotantokoodia ei muutettu, joten web- ja selaintestejä ei ajettu.
+
+## Evidenssi (kierros 3)
+
+Gitin ulkopuolella `/var/tmp/agent-keep/proto-wide-header/round-3/`:
+`shots/` (koko sivu suunnittain ja tiloittain, Päivä ja Yö, sekä Nykyinen),
+`measure.json` ja `measure-now.json` (sarake, muoto, korkeus, otsikon
+leveys, päällekkäisyydet, leikkautumat jokaisessa ikkunassa), `check/` ja
+`check.txt` (`check-round.mjs`) sekä mittaus- ja koeskriptit
+(`measure.mjs`, `measure-now.mjs`, `probe.mjs`, `tip.mjs`).
