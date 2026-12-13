@@ -3,12 +3,13 @@ created: 2026-12-13
 updated: 2026-12-13
 type: bug
 reporter: conductor
-status: open
+status: fixed
 priority: normal
 provenance: chat
 source_ref: chat:2026-12-13/tiedot-not-closing
 lane: unlaned
 preparation: ready
+closed: 2026-12-13
 ---
 
 # The conversation's Tiedot popover does not close with Esc or a click outside
@@ -22,3 +23,7 @@ The maintainer (recording 13.12.2026) opened Tiedot from the header menu; the po
 ### 2026-12-13T07:18:05Z · @jari
 
 (via conductor) 13.12.2026: yes, the problem is that Tiedot does not close. Fix directly.
+
+## Acceptance Criteria
+
+- [x] Esc and an outside pointer press dismiss Details and return focus at desktop and phone widths. Inside actions do not dismiss it.
