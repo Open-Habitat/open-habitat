@@ -2,7 +2,7 @@
 created: 2026-12-13
 updated: 2026-12-13
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: found while preparing a prototype round (code reading)
@@ -11,6 +11,7 @@ originating_run: 01m9pw5k3dxrkceps5bf0jyjc6
 originating_run_kind: spinoff
 lane: unlaned
 preparation: ready
+closed: 2026-12-13
 ---
 
 # Live bash output stops advancing after about 4 KB on a running tool card
@@ -36,3 +37,14 @@ In a conversation, ask the agent to run `for i in $(seq 1 400); do echo "rivi $i
 ## Direction
 
 For `tool.updated`, keep the **end** of the partial text within the bound, not the start (on a UTF-8 and line boundary, with a leading marker), so the live tail is the latest output. Any future "latest output line" on a running card (prototype round `2026-12-13-tyokortin-tuloste-1`) depends on this.
+
+## Acceptance Criteria
+
+- [x] A running Bash card shows newer output after the cumulative result exceeds 4 KiB.
+- [x] The preview stays within its byte limit, respects UTF-8 and line boundaries, and does not change completed results.
+
+## Resolution
+
+### 2026-12-13T06:25:23Z · @issuectl
+
+Running tool previews retain the latest UTF-8-safe lines within 4 KiB; final results are unchanged. Verified with the Go journal regression and the host-backed Bash card test.
