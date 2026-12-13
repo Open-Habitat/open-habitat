@@ -321,15 +321,36 @@ test("@local-github cancelling the device dialog cancels the owned native attemp
 }) => {
   await localGitHub(page);
   await getGitHubDeviceCode(page);
+  const login = "/api/v1/integrations/login?provider=github";
+  const before = await page.request.get(login);
+  expect(before.status()).toBe(200);
+  const attempt = await before.json();
+  expect(attempt).toMatchObject({
+    provider: "github",
+    state: "device_code",
+    attempt_id: expect.any(String),
+  });
   await page.reload();
   await expect(page.getByTestId("local-github-code")).toHaveText("B4K7-QX2M");
   const cancelled = page.waitForResponse(
     (response) =>
       response.request().method() === "DELETE" &&
-      response.url().endsWith("/api/v1/integrations/login"),
+      response.url() === `${host}/api/v1/integrations/login`,
   );
   await page.getByTestId("local-github-cancel").click();
-  expect(await (await cancelled).json()).toMatchObject({
+  const response = await cancelled;
+  expect(response.request().postDataJSON()).toEqual({
+    action: "cancel",
+    attempt_id: attempt.attempt_id,
+  });
+  expect(response.status()).toBe(200);
+  // A 200 waits for the native attempt to stop. Read its final state from
+  // the host rather than relying on Chromium to retain the DELETE body.
+  const after = await page.request.get(login);
+  expect(after.status()).toBe(200);
+  expect(await after.json()).toMatchObject({
+    provider: "github",
+    attempt_id: attempt.attempt_id,
     state: "failed",
     failure: "cancelled",
   });

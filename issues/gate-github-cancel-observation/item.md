@@ -2,13 +2,14 @@
 created: 2026-12-13
 updated: 2026-12-13
 type: bug
-status: untriaged
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Observed clean release gate failure in a synthetic browser case
 source_ref: taskfleet:01m9qgr3gyxrxbp245bfdw69mn/gate-failure:github-device-cancel-response-body
 originating_run: 01m9qgr3gyxrxbp245bfdw69mn
 originating_run_kind: spinoff
+closed: 2026-12-13
 ---
 
 # GitHub device-cancel test can lose the response body after the click
