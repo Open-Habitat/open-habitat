@@ -69,6 +69,7 @@ import { agentTitle } from "./agentTitle";
 import { refusedTurnLine } from "./aiSignIn";
 import { useBrowserShell } from "./BrowserShell";
 import { type BashFailure, toolStopped } from "./bashFailure";
+import type { ToolTiming } from "./conversationEvents";
 import { type ConversationStore, useWindow } from "./conversationStore";
 import {
   currentRecap,
@@ -620,6 +621,7 @@ function FileUse({
             : toolState(live?.state)
       }
       expansion={expansion}
+      timing={live?.timing}
     >
       <FileToolCard
         name={block.tool_name ?? ""}
@@ -767,6 +769,7 @@ function OrderedBlocks({
               liveTools?.get(block.tool_call_id)?.failureCause
             }
             keepMounted={block.tool_name === "bash"}
+            timing={liveTools?.get(block.tool_call_id)?.timing}
             expansion={toolExpansion?.(block.tool_call_id)}
             targetText={
               block.tool_name === "bash"
@@ -1069,6 +1072,11 @@ export function Entry({
         <PiToolUse
           name={entry.content.text.split("\n", 1)[0] || txt.tool}
           state={toolOutcome(entry)}
+          timing={
+            entry.tool_call_id
+              ? liveTools?.get(entry.tool_call_id)?.timing
+              : undefined
+          }
         >
           <ResultBlocks
             entry={entry}
@@ -1261,6 +1269,7 @@ function toolState(
     : "unknown";
 }
 export type LiveTool = {
+  timing?: ToolTiming;
   callId?: string;
   name?: string;
   state?: string;

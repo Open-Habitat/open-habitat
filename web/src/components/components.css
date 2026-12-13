@@ -2342,6 +2342,9 @@ details[open] > summary:not([class])::before {
 .ah-tool-row .ah-disclosure small {
   flex: none;
 }
+.ah-tool-elapsed {
+  font-variant-numeric: tabular-nums;
+}
 .ah-conversation-frame .ah-composer {
   background: transparent;
   border: 0;

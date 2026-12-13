@@ -179,6 +179,7 @@ import {
 import { ArchivedHelpers, HelperRestoreNote } from "./HelperArchiveFlow";
 import {
   Entry,
+  type LiveTool,
   type LiveTurnInput,
   savedTimeline as savedTimelineOf,
   TurnText,
@@ -2375,6 +2376,7 @@ function BrowserConversationContent({
           argumentsText={item.arguments}
           result={item.output}
           failureCause={item.failureCause}
+          timing={item.timing}
           name={item.name ?? txt.tool}
           stat={fileStat(
             item.name ?? "",
@@ -2673,26 +2675,17 @@ function BrowserConversationContent({
   const runningTurn = useRef<
     { id?: string; liveRow: boolean; known: Set<string> } | undefined
   >(undefined);
+  const liveTools = new Map<string, LiveTool>();
+  for (const [callId, timing] of live?.finishedTools ?? [])
+    liveTools.set(callId, { timing });
+  for (const item of liveItems)
+    if (item.kind === "tool" && item.callId) liveTools.set(item.callId, item);
   const { items: savedTimeline, lastDay } = savedTimelineOf(
     entries,
     onLogin,
     id,
     historyRevision,
-    new Map(
-      provisionalItems(
-        live ?? {
-          cursor: "",
-          instance: "",
-          sequence: 0,
-          fragments: [],
-          truncated: true,
-        },
-      ).flatMap((item) =>
-        item.kind === "tool" && item.callId
-          ? [[item.callId, item] as const]
-          : [],
-      ),
-    ),
+    liveTools,
     id ? (callId) => store.toolExpansion(id, callId) : undefined,
     liveTurn,
     rewind.target,

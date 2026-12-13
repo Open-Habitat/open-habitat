@@ -116,6 +116,46 @@ const textKinds = new Set([
   "assistant.toolcall.delta",
   "bash.output",
 ]);
+export type ToolTiming = {
+  startedAt: number;
+  finishedAt?: number;
+};
+
+function completedTiming(
+  startedAt: number | undefined,
+  event: ConversationEvent,
+) {
+  const finishedAt = eventTime(event);
+  return startedAt !== undefined && finishedAt !== undefined
+    ? { startedAt, finishedAt }
+    : undefined;
+}
+
+// Keep only the timing fact when native history replaces a live card.
+// Native history has no per-call start time from which to rebuild it.
+export function mergeFinishedTools(
+  previous: LiveTurn["finishedTools"],
+  incoming: LiveTurn["finishedTools"],
+) {
+  if (!previous?.size) return incoming;
+  if (!incoming?.size) return previous;
+  const merged = new Map(previous);
+  for (const [key, timing] of incoming) {
+    merged.delete(key);
+    merged.set(key, timing);
+  }
+  for (const key of merged.keys()) {
+    if (merged.size <= liveTailFragments) break;
+    merged.delete(key);
+  }
+  return merged;
+}
+
+function eventTime(event: ConversationEvent) {
+  const at = Date.parse(event.emitted_at);
+  return Number.isFinite(at) ? at : undefined;
+}
+
 export type LiveTurn = {
   cursor: string;
   instance: string;
@@ -125,6 +165,7 @@ export type LiveTurn = {
   truncated: boolean;
   // Events for this agent were missed; native history is read again.
   missed?: boolean;
+  finishedTools?: ReadonlyMap<string, ToolTiming>;
 };
 export function initialTurn(
   cursor: string,
@@ -140,7 +181,24 @@ export function initialTurn(
     )
   )
     throw new Error("invalid tail");
-  return { cursor, instance, sequence, fragments: tail, truncated: false };
+  const starts = new Map<string, number | undefined>();
+  const finishedTools = new Map<string, ToolTiming>();
+  for (const event of tail) {
+    const callId = event.payload.tool_call_id as string;
+    if (event.kind === "tool.started") starts.set(callId, eventTime(event));
+    else if (event.kind === "tool.finished") {
+      const timing = completedTiming(starts.get(callId), event);
+      if (timing) finishedTools.set(callId, timing);
+    }
+  }
+  return {
+    cursor,
+    instance,
+    sequence,
+    fragments: tail,
+    truncated: false,
+    finishedTools: finishedTools.size ? finishedTools : undefined,
+  };
 }
 export function applyTurnEvent(
   turn: LiveTurn,
@@ -163,6 +221,20 @@ export function applyTurnEvent(
     };
   }
   if (event.resource.agent_id !== agentId) return { turn: next };
+  if (event.kind === "tool.finished") {
+    const callId = event.payload.tool_call_id as string;
+    const start = turn.fragments.findLast(
+      (fragment) =>
+        fragment.kind === "tool.started" &&
+        fragment.payload.tool_call_id === callId,
+    );
+    const timing = start && completedTiming(eventTime(start), event);
+    if (timing)
+      next.finishedTools = mergeFinishedTools(
+        turn.finishedTools,
+        new Map([[callId, timing]]),
+      );
+  }
   if (event.kind === "turn.settled" && event.payload.state === "no_reply")
     return {
       turn: { ...next, fragments: [], truncated: false },
@@ -375,6 +447,7 @@ export function provisionalItems(turn: LiveTurn) {
     arguments?: string;
     output?: string;
     failureCause?: BashFailure;
+    timing?: ToolTiming;
   }[] = [];
   const tools = new Map<string, number>();
   const calls = new Map<number, number>();
@@ -528,6 +601,13 @@ export function provisionalItems(turn: LiveTurn) {
           items[position].arguments = event.payload.arguments as string;
         if (event.payload.text)
           items[position].output = event.payload.text as string;
+      }
+      const item = items[position ?? items.length - 1];
+      if (event.kind === "tool.started") {
+        const startedAt = eventTime(event);
+        if (startedAt !== undefined) item.timing = { startedAt };
+      } else if (event.kind === "tool.finished") {
+        item.timing = turn.finishedTools?.get(key);
       }
     }
   }

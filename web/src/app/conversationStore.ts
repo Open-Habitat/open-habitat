@@ -12,6 +12,7 @@ import {
   initialTurn,
   keptAfterAnswer,
   type LiveTurn,
+  mergeFinishedTools,
   parseConversationEvent,
   retireEndedTurns,
 } from "./conversationEvents";
@@ -1615,6 +1616,12 @@ export class ConversationStore {
             parseConversationEvent(JSON.stringify(e)),
           ) ?? [],
         );
+        const previous = record.value.live;
+        if (previous?.instance === live.instance)
+          live.finishedTools = mergeFinishedTools(
+            previous.finishedTools,
+            live.finishedTools,
+          );
         this.publish(id, {
           ...record.value,
           live,

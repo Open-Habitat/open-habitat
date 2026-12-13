@@ -795,6 +795,8 @@ export function ProcessAwareToolUse({
     <PiToolUse
       {...props}
       targetText={target}
+      // A joined row labels the background process, not the finished call.
+      timing={record ? undefined : props.timing}
       statusLabel={
         record
           ? processLabel(record)

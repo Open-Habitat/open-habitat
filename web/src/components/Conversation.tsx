@@ -968,7 +968,7 @@ export function ToolRow({
   /** The person's own computer the command ran on, not this server. */
   machine?: string;
   stat?: string;
-  statusLabel: string;
+  statusLabel: ReactNode;
   statusTitle?: string;
   state: string;
   durationText?: string;

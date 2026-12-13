@@ -475,9 +475,29 @@ describe("typed live Pi projection", () => {
         },
       ],
     ];
-    steps.forEach(([kind, payload], i) => {
-      turn = applyTurnEvent(turn, parse(i + 1, kind, payload), agent).turn;
-    });
+    const timed = steps.map(([kind, payload], i) => ({
+      ...parse(i + 1, kind, payload),
+      emitted_at: `2026-09-30T20:00:0${i}Z`,
+    }));
+    const startedAt = Date.parse("2026-09-30T20:00:02Z");
+    for (const event of timed) {
+      turn = applyTurnEvent(turn, event, agent).turn;
+      if (event.kind === "tool.updated")
+        expect(provisionalItems(turn)[0].timing).toEqual({ startedAt });
+    }
+    const timing = {
+      startedAt,
+      finishedAt: Date.parse("2026-09-30T20:00:04Z"),
+    };
+    expect(
+      provisionalItems(initialTurn(cursor(4), timed.slice(0, 4)))[0].timing,
+    ).toEqual({ startedAt });
+    expect(provisionalItems(initialTurn(cursor(5), timed))[0].timing).toEqual(
+      timing,
+    );
+    expect(
+      provisionalItems(initialTurn(cursor(5), timed.slice(-1)))[0].timing,
+    ).toBeUndefined();
     expect(
       provisionalItems(turn).filter((item) => item.kind === "tool"),
     ).toMatchObject([
@@ -486,6 +506,7 @@ describe("typed live Pi projection", () => {
         state: "succeeded",
         arguments: '{"path":"demo"}',
         output: "done",
+        timing,
       },
     ]);
     turn = applyTurnEvent(
@@ -499,6 +520,7 @@ describe("typed live Pi projection", () => {
       agent,
     ).turn;
     expect(provisionalItems(turn)).toEqual([]);
+    expect(turn.finishedTools?.get("call1")).toEqual(timing);
   });
   it("promotes a Claude quota notification, but retires it at the saved reply", () => {
     const notice = {

@@ -27,7 +27,7 @@ export function StatusMark({
   kind = "neutral",
   mark,
 }: {
-  label: string;
+  label: ReactNode;
   tone?: Tone;
   animated?: false | "running";
   kind?: StatusKind;

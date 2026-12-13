@@ -1,11 +1,45 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type BashFailure, failureLabel } from "../app/bashFailure";
+import type { ToolTiming } from "../app/conversationEvents";
 import { useOwnMachine } from "../app/ownMachineUse";
-import { liveText } from "../i18n";
+import { useText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { piBlocksText } from "../text/piBlocks";
 import { ToolRow } from "./Conversation";
 
-const txt = liveText(piBlocksText);
+export function toolDuration(seconds: number): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const minutes = Math.floor(seconds / 60);
+  return minutes < 60
+    ? `${minutes}:${pad(seconds % 60)}`
+    : `${Math.floor(minutes / 60)}:${pad(minutes % 60)}:${pad(seconds % 60)}`;
+}
+
+function elapsedSeconds(startedAt: number, asOf: number) {
+  return Math.max(0, Math.floor((asOf - startedAt) / 1000));
+}
+
+function ToolElapsed({ startedAt, finishedAt }: ToolTiming) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (finishedAt !== undefined) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [finishedAt]);
+  const seconds = elapsedSeconds(startedAt, finishedAt ?? now);
+  return (
+    <>
+      {factSeparator()}
+      <time
+        className="ah-tool-elapsed"
+        data-testid="tool-elapsed"
+        dateTime={`PT${seconds}S`}
+      >
+        {toolDuration(seconds)}
+      </time>
+    </>
+  );
+}
 
 /** One visual use, from call formation through the native saved result. */
 export function PiToolUse({
@@ -16,6 +50,7 @@ export function PiToolUse({
   targetText,
   remoteHost,
   stat,
+  timing,
   children,
   expansion,
   keepMounted = false,
@@ -30,6 +65,7 @@ export function PiToolUse({
    * is one of the person's own machines. */
   remoteHost?: string;
   stat?: string;
+  timing?: ToolTiming;
   state:
     | "forming"
     | "called"
@@ -49,7 +85,44 @@ export function PiToolUse({
     if (userChoice.current || expansion?.get() !== undefined) return;
     setExpanded(streaming);
   }, [streaming, expansion]);
-  const labels = txt.states;
+  const txt = useText(piBlocksText);
+  const label =
+    statusLabel ??
+    (state === "failed" ? failureLabel(failureCause) : txt.states[state]);
+  // A saved result can overtake its live finish event. Don't keep ticking a
+  // completed row or guess a finish time from the browser's receipt time.
+  const elapsed =
+    timing && (state === "running" || timing.finishedAt !== undefined)
+      ? timing
+      : undefined;
+  const { startedAt, finishedAt } = timing ?? {};
+  const announce = useRef(false);
+  const [announcement, setAnnouncement] = useState("");
+  useEffect(() => {
+    if (state === "running" && startedAt !== undefined) {
+      announce.current = true;
+      setAnnouncement(
+        txt.announcement(
+          name,
+          label,
+          toolDuration(elapsedSeconds(startedAt, Date.now())),
+        ),
+      );
+    } else if (
+      announce.current &&
+      startedAt !== undefined &&
+      finishedAt !== undefined
+    ) {
+      announce.current = false;
+      setAnnouncement(
+        txt.announcement(
+          name,
+          label,
+          toolDuration(elapsedSeconds(startedAt, finishedAt)),
+        ),
+      );
+    }
+  }, [state, startedAt, finishedAt, name, label, txt]);
   return (
     <div
       className={`ah-pi-tool-use${state === "running" || state === "forming" || state === "called" ? " ah-live-tool-row" : ""}`}
@@ -61,8 +134,14 @@ export function PiToolUse({
         stat={stat}
         state={state}
         statusLabel={
-          statusLabel ??
-          (state === "failed" ? failureLabel(failureCause) : labels[state])
+          elapsed ? (
+            <span>
+              {label}
+              <ToolElapsed {...elapsed} />
+            </span>
+          ) : (
+            label
+          )
         }
         statusTitle={failureCause?.status_line}
         errorSummary={state === "failed" ? txt.failed : undefined}
@@ -76,6 +155,16 @@ export function PiToolUse({
       >
         {children}
       </ToolRow>
+      {elapsed || announcement ? (
+        <span
+          className="ah-sr-only"
+          data-testid="tool-announcement"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {elapsed ? announcement : ""}
+        </span>
+      ) : null}
     </div>
   );
 }
