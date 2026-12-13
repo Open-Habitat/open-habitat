@@ -15,10 +15,11 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Added
+
 ### Changed
 
-- The core runtime now includes Taskfleet 0.28.0 for both Linux architectures. It retains structured model refusals for worker launches and helper rounds. Before upgrading, drain older Taskfleet supervisors and tmux servers so they stop writing before state schema 3 takes over. See the operator guide for the full drain procedure and for personal Taskfleet binaries.
-
+### Fixed
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.17] - 2026-12-13
@@ -26,7 +27,7 @@ it carries. To upgrade, deliver the successor release and change only
 ### Added
 
 - Running tool cards show elapsed time, and completed cards keep their duration when you reopen the conversation.
-- A live line under the turn status shows what the agent is thinking, the command it is running, or its latest output without opening the work. Long output keeps its ending visible, and the line says how long a call has been quiet.
+- A live line under the turn status shows what the agent is thinking, the command it is running, or its latest output without opening the work. Long output keeps its ending visible, the line says how long a call has been quiet, and it disappears when the turn ends.
 - Schedules refuse to start with a chat-only model such as Kimi Code or Qwen Token Plan. Affected schedules pause, explain why in Runs, and let you choose a different model without changing your chat default or replaying missed runs. The command line also explains the refusal and asks for an explicit model if the workspace has no clear default.
 - Habitat checks a worker's model before it starts, including child workers, retries, and resumed residents. A chat-only model is refused with an explanation before it can create a worker or replace a resident's last round.
 - Kimi Code, Qwen Token Plan, and other chat-only plans are marked before you connect or pick them. Before making a chat-only model the default, Settings shows which of your schedules may pause and which have their own model. You can open an affected schedule from there.
@@ -36,17 +37,18 @@ it carries. To upgrade, deliver the successor release and change only
 - The conversation recap follows the latest message and scrolls with the conversation, on desktop and phone. A new recap does not pull you away from an earlier message you are reading.
 - Wide conversations show Explain, Archive, and the Git branch in the header. Hover over the title or focus it to see the rename pencil. Narrow conversations and phones keep the actions menu. The header's recap and new-title shortcuts are gone; recaps still appear automatically and can be refreshed from their card.
 - Conversations on chat-only models no longer use background title or recap helpers on that route. You can name the conversation yourself and choose a separate recap model in AI Settings; a failed recap does not switch accounts.
-- The core runtime now includes Taskfleet 0.27.0 and is rebuilt for both architectures. Before upgrading, drain live runs and Taskfleet tmux servers using the older bundled version: the two state schemas cannot share live supervisors. Reopen pre-upgrade terminals and restart pre-upgrade conversation processes to take the new model check into use. See the operator guide for installations with a personal Taskfleet binary or a Claude Code gateway override. The integration and editor runtimes are unchanged.
+- The core runtime ships Taskfleet 0.28.0 for both Linux architectures. Taskfleet retains structured model refusals in its run status, including refusals from recent helper rounds. The integration and editor runtimes are unchanged.
+- **Upgrade to Taskfleet state schema 3:** before switching, drain older Taskfleet supervisors and their tmux servers for every account. Pause new launches and resident resumes until the switch is complete, and do not let an older binary write to the same state afterward. Open a fresh Habitat terminal to check `taskfleet version`; if a personal binary takes precedence, update it to 0.28.0 or newer. Reopen pre-upgrade terminals and restart pre-upgrade conversations to pick up the model check. See “Runtime and native session policy” in the operator guide for details.
 
 ### Fixed
 
 - Scrolling down a long reply no longer snaps you back when the page adjusts around it. Saved history also keeps your reading place when formatted text finishes loading.
 - New while you were away no longer recounts messages you've read or takes you back to an old divider. The divider sits on its own row, above the new messages.
-- Opening a conversation or sending a message keeps the conversation steady while history and the new turn load.
+- Opening a conversation or sending a message keeps the conversation steady while history and the new turn load. The sent message and finished reply also stay in place when the live work line grows or disappears.
 - The model picker and neighboring detail pop-ups stay inside the conversation pane instead of being clipped by the sidebar, including on narrow screens.
 - Close a conversation’s Details with Esc or by pressing outside it. Focus returns to the control that opened it, and copying a value or pressing Check again keeps Details open.
 - When a conversation is waiting for background work, its header and sidebar show which worker or process it is waiting for and when the wait started.
-- Approaching model usage limits appear in the conversation instead of inside the collapsed work section, and stay visible after reopening it.
+- Approaching model usage limits appear outside the collapsed work section and stay visible after reopening. An inline limit warning uses the reply column instead of being squeezed into a narrow strip, including on phones.
 - Running Bash tool cards keep showing the latest output instead of freezing after the first 4 KB.
 - Workspaces can open on a phone or in a new tab while an agent streams a long tool call or shell output.
 - Anthropic keys used for site AI and multiplayer must be workspace-scoped. When Anthropic confirms that an organization-scoped key needs a workspace, the administrator and the conversation show what to fix instead of a generic error.
