@@ -8,7 +8,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { Input, Label, TextField } from "react-aria-components";
+import {
+  Input,
+  Label,
+  type PressEvent,
+  TextField,
+} from "react-aria-components";
 import {
   UNSAFE_DataRouterContext,
   useLocation,
@@ -72,6 +77,7 @@ import type { StatusKind } from "./Status";
 import { Badge, kindMark, StatusMark } from "./Status";
 import { StatusBell } from "./StatusBell";
 import type { AsyncState, Availability, Tone } from "./types";
+import { useDetailsPopover } from "./useDetailsPopover";
 import {
   type WorkspaceCardActions,
   WorkspaceIcon,
@@ -2025,7 +2031,7 @@ export function AgentHeader({
   workspaceLabel,
   workspaceHref,
   detailsExpanded,
-  onToggleDetails,
+  onToggleDetails: toggleDetails,
   titleAction,
   rename,
   recapAction,
@@ -2117,6 +2123,11 @@ export function AgentHeader({
   const archiving = archive ? archiveAction(archive) : undefined;
   const frame = useRef<HTMLElement>(null);
   const topline = useRef<HTMLDivElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const { panel: detailsPanel, toggleFrom: toggleDetailsFrom } =
+    useDetailsPopover(detailsExpanded, toggleDetails, frame, menuTrigger);
+  const onToggleDetails = ({ target }: PressEvent) =>
+    toggleDetailsFrom(target instanceof HTMLElement ? target : null);
   const { phone, narrow } = useHeaderLayout(frame);
   const phoneReadout = usePhoneHeaderReadout(topline);
   const explain = useExplainEntry();
@@ -2156,7 +2167,11 @@ export function AgentHeader({
           },
         ]
       : []),
-    { id: "details", label: t.details, run: onToggleDetails },
+    {
+      id: "details",
+      label: t.details,
+      run: () => toggleDetailsFrom(menuTrigger.current),
+    },
     ...(rename
       ? [
           {
@@ -2267,7 +2282,7 @@ export function AgentHeader({
             workspace={workspaceLabel}
             onWorkspace={() => navigate(workspaceHref)}
             showModel={!emptyConversation}
-            onDetails={onToggleDetails}
+            onDetails={toggleDetailsFrom}
             activity={
               visibleActivity ? (
                 <StatusMark
@@ -2325,6 +2340,7 @@ export function AgentHeader({
           triggerPresentation="icon"
           triggerClassName="ah-header-more"
           triggerTestId="conversation-menu"
+          buttonRef={menuTrigger}
           popoverClassName="ah-header-menu"
           placement="bottom end"
           heading={<p className="ah-header-full-title">{shownTitle}</p>}
@@ -2384,6 +2400,7 @@ export function AgentHeader({
           data-testid="conversation-details"
           className="ah-details-popover"
           aria-label={t.details}
+          ref={detailsPanel}
         >
           <h2>{t.details}</h2>
           {detailsExtra}

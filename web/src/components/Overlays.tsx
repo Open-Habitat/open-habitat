@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   Dialog as AriaDialog,
   Menu as AriaMenu,
@@ -28,6 +28,7 @@ import { Button } from "./Primitives";
 import type { Availability } from "./types";
 import { enabled, unavailableReason } from "./types";
 import { useAccountSheetDrag } from "./useAccountSheet";
+import { useOutsidePress } from "./useOutsidePress";
 
 const txt = liveText(overlaysText);
 
@@ -243,21 +244,16 @@ export function Menu({
     [onOpenChange],
   );
   const drag = useAccountSheetDrag(() => setOpen(false));
-  useEffect(() => {
-    if (!isNonModal || !open) return;
-    // Nonmodal React Aria popovers close on blur, but a tap on plain text
-    // need not move focus. Keep that outside-tap dismissal as well.
-    const dismiss = (event: PointerEvent) => {
-      if (
-        event.target instanceof Node &&
-        !triggerRef.current?.contains(event.target) &&
-        !popoverRef.current?.contains(event.target)
-      )
-        setOpen(false);
-    };
-    document.addEventListener("pointerdown", dismiss, true);
-    return () => document.removeEventListener("pointerdown", dismiss, true);
-  }, [isNonModal, open, triggerRef, setOpen]);
+  // Nonmodal React Aria popovers close on blur as well as an outside press.
+  useOutsidePress(
+    !!isNonModal && open,
+    (target) =>
+      !!(
+        triggerRef.current?.contains(target) ||
+        popoverRef.current?.contains(target)
+      ),
+    () => setOpen(false),
+  );
   const actionItems = betweenItems ? items.slice(0, -1) : items;
   const renderItem = (item: (typeof items)[number]) => (
     <ControlMenuItem

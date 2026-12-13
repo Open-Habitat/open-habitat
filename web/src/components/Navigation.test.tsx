@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { agentPresentation } from "./agentPresentation";
@@ -207,6 +208,64 @@ it("shows native settings in a chip and aligned facts without loose disabled rea
   const { row } = await menuRow("retitle");
   expect(row.getAttribute("aria-disabled")).toBe("true");
   expect(row.textContent).toContain("Ei nimettävää");
+});
+describe("conversation details dismissal", () => {
+  function Harness() {
+    const [open, setOpen] = useState(false);
+    return (
+      <MemoryRouter>
+        <AgentHeader
+          title="Test conversation"
+          activityLabel=""
+          controlLabel=""
+          workspaceLabel="Repo"
+          workspaceHref="/workspaces/ws_example00"
+          detailsExpanded={open}
+          onToggleDetails={() => setOpen((value) => !value)}
+          settings={{ model: "provider/model" }}
+          detailsExtra={
+            // Stay on this view so the assertion detects a dismissal rather
+            // than mistaking a successful navigation for one.
+            <a href="/settings" onClick={(event) => event.preventDefault()}>
+              Settings
+            </a>
+          }
+        />
+        <input data-testid="outside" />
+      </MemoryRouter>
+    );
+  }
+
+  it("leaves Escape to the input method and then returns focus to the menu trigger", async () => {
+    render(<Harness />);
+    const { user, row } = await menuRow("details");
+    await user.click(row);
+    const link = within(screen.getByRole("region")).getByRole("link");
+    link.focus();
+    expect(document.activeElement).toBe(link);
+    fireEvent.keyDown(link, {
+      key: "Escape",
+      isComposing: true,
+    });
+    expect(screen.queryByRole("region")).not.toBeNull();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByTestId("conversation-menu"),
+    );
+  });
+
+  it("keeps an inside press open and returns focus to the chip on outside pointerdown", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const chip = screen.getByTestId("conversation-details");
+    await user.click(chip);
+    await user.click(within(screen.getByRole("region")).getByRole("link"));
+    expect(screen.queryByRole("region")).not.toBeNull();
+    fireEvent.pointerDown(screen.getByTestId("outside"));
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(document.activeElement).toBe(chip);
+  });
 });
 // rail-mark-pulse: a live turn showed the grey ◌ glyph instead of the
 // draft's pulsing accent dot, and the whole spinoff mark blinked.

@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect, useState } from "react";
+import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { useText } from "../i18n";
 import { phoneHeaderText } from "../text/phoneHeader";
 import { type ContextLevel, Ring } from "./ContextRing";
@@ -119,9 +119,10 @@ export function PhoneHeaderFacts({
   onWorkspace: () => void;
   activity: React.ReactNode;
   showModel: boolean;
-  onDetails: () => void;
+  onDetails: (trigger: HTMLButtonElement | null) => void;
 }) {
   const t = useText(phoneHeaderText);
+  const button = useRef<HTMLButtonElement>(null);
   const items = [
     {
       id: "fact-workspace",
@@ -158,7 +159,7 @@ export function PhoneHeaderFacts({
             run: () => {
               if (row.current?.querySelector(".md-chip-picker summary"))
                 activateHeaderControl(row, ".md-chip-picker summary");
-              else onDetails();
+              else onDetails(button.current);
             },
           },
         ]
@@ -169,6 +170,7 @@ export function PhoneHeaderFacts({
       label={t.facts}
       isNonModal
       triggerTestId="phone-header-facts"
+      buttonRef={button}
       triggerClassName="ah-phone-facts"
       popoverClassName="ah-phone-facts-menu"
       placement="bottom start"

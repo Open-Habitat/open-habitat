@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Fixed
+
+- Close a conversation’s Details with Esc or by pressing outside it. Focus returns to the control that opened it, and copying a value keeps Details open.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.17] - 2026-12-13
