@@ -281,7 +281,10 @@ outside it; deleting a standalone clone also deletes its `.git` receipts.
 
 `python3 scripts/test-gate-storage.py` exercises the deletion boundary, dry-run,
 repeated cleanup, locking, failure/signal cleanup and receipt publication with
-synthetic phase commands. It does not run the clean gate or qualify a release.
+synthetic phase commands. Set `OH_TEST_ROOTLESS_PODMAN=1` on a rootless Podman
+builder with overlay and subordinate UID/GID mappings to also build an offline
+image with a host-inaccessible layer and prove the same shell removes its
+scratch before writing the fixture receipt. Neither mode qualifies a release.
 
 `scripts/prepare-release.sh` prepares a release package from a clean,
 committed tree that is pushed to the explicitly named remote branch. With

@@ -66,6 +66,13 @@ source "$repo/scripts/scratch.sh"
 oh_short_scratch_dir tmp ohc
 trap 'rm -rf "$tmp"' EXIT
 export TMPDIR=$tmp
+export OH_GATE_SCRATCH
+OH_GATE_SCRATCH=$(realpath -e -- "$tmp")
+export OH_GATE_PODMAN
+OH_GATE_PODMAN=$(type -P podman || :)
+# Only packaging needs Podman; a pinned Iron cache hit never calls it.
+mkdir "$tmp/gate-podman"
+ln -s "$repo/scripts/gate-podman.sh" "$tmp/gate-podman/podman"
 # Non-clean development runs retain checkout-local caches for reuse. A clean
 # release gate removes them at exit: disposable clones must not each keep GBs.
 # Caller/shared caches outside the checkout are never cleanup targets.
@@ -117,13 +124,18 @@ cleanup(){
   fi
   if [[ ! -f $tmp/$phase_name.exit ]];then printf '%s\n' "$rc" >"$tmp/$phase_name.exit";fi
   shared_core_unchanged || rc=1
+  local cleanup_rc=0 podman_cleanup_rc=0
+  scripts/gate-podman.sh cleanup >&2 || podman_cleanup_rc=$?
+  if ((podman_cleanup_rc));then
+    echo "error: gate Podman cleanup failed (exit $podman_cleanup_rc); scratch retained: $tmp" >&2
+    cleanup_rc=$podman_cleanup_rc
+  fi
   local args=()
   if ! $clean;then args+=(--keep-caches);fi
-  if ((rc == 0));then args+=(--success);fi
-  local cleanup_rc=0
+  if ((rc == 0 && cleanup_rc == 0));then args+=(--success);fi
   "$gate_python" scripts/gate-storage.py "${args[@]}" >&2 || cleanup_rc=$?
   printf '%s\n' "$cleanup_rc" >"$tmp/cleanup.exit"
-  if ((cleanup_rc));then rc=1;fi
+  if ((cleanup_rc && rc == 0));then rc=1;fi
   # Close tee's writers before waiting and copying the completed logs. Keep only
   # the latest failed run in this checkout; receipts live in a separate directory.
   exec 1>&3 2>&4
@@ -154,8 +166,13 @@ print(json.dumps({'schema_version': 1, 'data': {'status': 'failed',
 PY
     fi
   fi
-  chmod -R u+w "$tmp" 2>/dev/null || true
-  rm -rf "$tmp"
+  if ((podman_cleanup_rc == 0));then
+    chmod -R u+w "$tmp" 2>/dev/null || true
+    if ! rm -rf --one-file-system -- "$tmp";then
+      echo "error: could not remove gate scratch: $tmp" >&2
+      if ((rc == 0));then rc=1;fi
+    fi
+  fi
   return "$rc"
 }
 trap 'rc=$?; trap - EXIT; cleanup "$rc"; exit $?' EXIT
@@ -284,7 +301,7 @@ fi
   echo "ci-local phase native-fixture: $((SECONDS-step))s"; step=$SECONDS
   # The pinned iron-proxy is built once per pin, in rootless Podman with network,
   # and shared by every worktree; the packager checks its bytes against the pin.
-  iron_build=$(./scripts/iron-build.sh "$(git rev-parse --path-format=absolute --git-common-dir)/oh-iron-build")
+  iron_build=$(PATH="$tmp/gate-podman:$PATH" ./scripts/iron-build.sh "$(git rev-parse --path-format=absolute --git-common-dir)/oh-iron-build")
   echo "ci-local phase iron-build: $((SECONDS-step))s"; step=$SECONDS
   rm -rf dist;mkdir -p dist/one dist/two
   ./scripts/package-release.sh --version 0.0.0-test --target linux-amd64 --web-dir web/dist --output dist/one --iron-build "$iron_build"

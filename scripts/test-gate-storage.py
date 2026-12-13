@@ -31,7 +31,8 @@ class StorageTests(unittest.TestCase):
         subprocess.run(['git', 'init', '-q', str(self.repo)], env=self.env, check=True)
         shutil.copy(SOURCE.parent / '.gitignore', self.repo)
         (self.repo / 'scripts').mkdir()
-        for name in ('ci-local.sh', 'gate-storage.py', 'gate-receipt.py', 'scratch.sh', 'issue-doctor.sh'):
+        for name in ('ci-local.sh', 'gate-storage.py', 'gate-receipt.py', 'gate-podman.sh',
+                     'scratch.sh', 'issue-doctor.sh'):
             shutil.copy(SOURCE / name, self.repo / 'scripts' / name)
         (self.repo / 'scripts/browser-hosts.py').write_text('print("synthetic host diagnostic")\n')
         for name in storage.OUTPUTS + storage.CACHES + storage.BROWSER_EVIDENCE:
@@ -154,7 +155,13 @@ seq 2500 >"$3/home/.pi/agent/sessions/fixture.jsonl"
         executable(self.repo / 'scripts/package-release.sh', '''mkdir -p "$8"
 echo archive >"$8/open-habitat-$2-$4.tar.gz"
 ''')
-        executable(self.repo / 'scripts/iron-build.sh', 'echo "$1/iron-synthetic"\n')
+        executable(self.repo / 'scripts/iron-build.sh', '''
+if [[ -n ${PODMAN_MARKER:-} ]]; then
+  printf '%s' "$OH_GATE_SCRATCH" >"$PODMAN_MARKER"
+  podman build --network=none --pull=never -q -t localhost/gate-synthetic:latest "$BUILD_CONTEXT" >&2
+fi
+echo "$1/iron-synthetic"
+''')
         executable(self.repo / 'scripts/verify-release.sh', '! grep -q tampered "$2"\n')
         for name in ('test-package-socket.sh', 'test-package-fixture-guard.sh'):
             executable(self.repo / 'scripts' / name, 'exit 0\n')
@@ -192,6 +199,97 @@ echo archive >"$8/open-habitat-$2-$4.tar.gz"
         self.assertEqual(failure['status'], 'failed')
         self.assertEqual(failure['phases']['cleanup']['status'], 'failed')
         self.assertNotIn('browser', failure['phases'])
+        self.assertTrue((self.shared / 'keep').exists())
+
+    def run_synthetic_podman_gate(self, bins, **env):
+        marker = self.root / 'scratch-path'
+        subprocess.run(['python3', 'scripts/gate-receipt.py', 'record'], cwd=self.repo,
+                       env=self.env, check=True, capture_output=True)
+        checked = subprocess.check_output(['python3', 'scripts/gate-receipt.py', 'check'],
+                                          cwd=self.repo, env=self.env, text=True)
+        receipt = Path(checked.strip())
+        before = receipt.read_bytes()
+        result = self.run_gate('--clean', '--json', PATH=f'{bins}:{self.env["PATH"]}',
+                               OH_SCRATCH_ROOT=str(self.root), PODMAN_MARKER=str(marker),
+                               CONTAINER_HOST='unix:///invalid-remote.sock',
+                               CONTAINERS_CONF=str(self.shared / 'keep'),
+                               CONTAINERS_STORAGE_CONF=str(self.shared / 'keep'), **env)
+        return result, Path(marker.read_text()), receipt, before
+
+    @unittest.skipIf(os.geteuid() == 0, 'the gate rejects rootful Podman')
+    def test_podman_cleanup_failure_retains_scratch_and_refuses_passing_receipt(self):
+        bins = self.prepare_synthetic_gate()
+        podman = bins / 'podman'
+        podman.write_text('''#!/bin/bash
+set -eu
+[[ $1 == --remote=false && $2 == --root && $3 == "$OH_GATE_SCRATCH/podman-graph" ]]
+[[ $4 == --runroot && $5 == "$OH_GATE_SCRATCH/podman-run" ]]
+[[ ! -v CONTAINER_HOST && $CONTAINERS_CONF == /dev/null && $CONTAINERS_STORAGE_CONF == /dev/null ]]
+case "$6" in
+  build) mkdir "$3"; echo layer >"$3/mapped-layer";;
+  unshare)
+    if [[ -v FOREIGN_STORE ]]; then
+      export CONTAINERS_GRAPHROOT=$FOREIGN_STORE CONTAINERS_RUNROOT=$5
+      shift 6
+      exec "$@"
+    fi
+    echo 'synthetic namespace cleanup failure' >&2; exit 76;;
+  *) exit 99;;
+esac
+''')
+        podman.chmod(0o755)
+        for code, message, env in (
+                ('76', 'synthetic namespace cleanup failure', {}),
+                ('1', 'Podman reported different storage roots', {'FOREIGN_STORE': str(self.shared)})):
+            with self.subTest(message=message):
+                result, scratch, receipt, before = self.run_synthetic_podman_gate(
+                    bins, BUILD_CONTEXT='unused', **env)
+                self.addCleanup(shutil.rmtree, scratch, ignore_errors=True)
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertTrue((scratch / 'podman-graph/mapped-layer').exists())
+                self.assertEqual(receipt.read_bytes(), before)
+                data = json.loads(result.stdout.splitlines()[-1])['data']
+                self.assertEqual(data['status'], 'failed')
+                failure = json.loads(Path(data['failure_receipt']).read_text())
+                self.assertEqual(failure['phases']['packaging']['status'], 'passed')
+                self.assertEqual(failure['phases']['cleanup']['status'], 'failed')
+                logs = self.repo / '.git/open-habitat-gate-failure'
+                self.assertEqual((logs / 'cleanup.exit').read_text().strip(), code)
+                self.assertIn(message, (logs / 'gate.stderr.log').read_text())
+                self.assertTrue((self.shared / 'keep').exists())
+
+    @unittest.skipUnless(os.environ.get('OH_TEST_ROOTLESS_PODMAN') == '1',
+                         'opt-in: requires rootless Podman with a subordinate UID range')
+    def test_real_mapped_podman_layer_is_removed_before_passing_receipt(self):
+        bins = self.prepare_synthetic_gate()
+        home = self.root / 'mapped-home'
+        home.mkdir(mode=0o700)
+        (home / 'file').write_text('mapped layer contents')
+        context = self.root / 'context'
+        context.mkdir()
+        (context / 'Containerfile').write_text('FROM scratch\nADD layer.tar /\n')
+        subprocess.run(['tar', '--owner=1000', '--group=1000', '-C', str(self.root),
+                        '-cf', str(context / 'layer.tar'), home.name], check=True)
+        # Prove the host really cannot traverse the image layer. The spy
+        # defers every operation (including cleanup) to the installed Podman.
+        real = shutil.which('podman')
+        self.assertIsNotNone(real)
+        podman = bins / 'podman'
+        podman.write_text('''#!/bin/bash
+set -eu
+"$REAL_PODMAN" "$@"
+if [[ $6 == build ]]; then
+  set -- "$3"/overlay/*/diff/mapped-home
+  [[ $# == 1 && -d $1 && ! -O $1 && ! -x $1 ]]
+fi
+''')
+        podman.chmod(0o755)
+        result, scratch, receipt, before = self.run_synthetic_podman_gate(
+            bins, BUILD_CONTEXT=str(context), REAL_PODMAN=real)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads(result.stdout.splitlines()[-1])['data']['status'], 'passed')
+        self.assertNotEqual(receipt.read_bytes(), before)
+        self.assertFalse(scratch.exists())
         self.assertTrue((self.shared / 'keep').exists())
 
     def test_failed_heavy_phases_produce_structured_receipt(self):
