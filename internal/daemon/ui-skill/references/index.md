@@ -12,6 +12,7 @@ card explains is in components/explainParts.ts. Keyboard handling is included
 with its surrounding component so focus, platform and state restrictions remain visible.
 A label alone does not establish that a control is available to this person.
 
+- [app/BrowserConversation.tsx](app--BrowserConversation.tsx.md)
 - [app/BrowserShell.tsx](app--BrowserShell.tsx.md)
 - [app/BrowserViewer.tsx](app--BrowserViewer.tsx.md)
 - [app/ConversationModelChip.tsx](app--ConversationModelChip.tsx.md)
@@ -125,7 +126,6 @@ A label alone does not establish that a control is available to this person.
 - [text/conversationModelDetails.ts](text--conversationModelDetails.ts.md)
 - [text/conversationTimes.ts](text--conversationTimes.ts.md)
 - [text/conversationWeight.ts](text--conversationWeight.ts.md)
-- [text/defaultModelConsequences.ts](text--defaultModelConsequences.ts.md)
 - [text/defaultModelConsequences.ts](text--defaultModelConsequences.ts.md)
 - [text/devices.ts](text--devices.ts.md)
 - [text/dictation.tsx](text--dictation.tsx.md)
