@@ -240,3 +240,153 @@ Tämän kierroksen agentin viesti on vain paikanpitäjä.
 Tarkistus: `check-round.mjs` 116 kaappausta (kaksi suuntaa, 1440 ja 390,
 vaalea ja tumma, kunkin suunnan vuorovaikutukset), ei konsolivirheitä. Kuvat:
 `/var/tmp/agent-keep/interactive-only-model-routes/round-2/` (ei repossa).
+
+## Part 3, kierros 3 (13.12.2026): workerin merkki ja agentin viesti
+
+Prototyyppi: `design-system/prototypes/rounds/2026-12-13-vain-keskusteluun-3/`
+(rakennus ja tarkistus kierroksen `NOTES.md`:ssä). Vastaa ADR 0046:n
+neljänteen ja viidenteen kysymykseen: missä kieltäytyminen näkyy, kun
+yksikään worker ei käynnistynyt; erottuuko avustajan estetty seuraava kierros
+kadonneesta tai lopetetusta avustajasta; ja sanooko agentti ilman raakaa
+JSONia, mikä malli esti minkä, mikä jatkaa ja mihin se tarvitsee luvan.
+Pohjana kierrosten 1 ja 2 valinnat (Seuraukset, Keskustelussa) ja tuotannon
+Workerit-merkki, Avustajat-siru ja niiden paneeli (`BackgroundStrip`,
+`WorkerMark`).
+
+**Tarina kaikissa tilanteissa:** keskustelun malli ja työtilan `kotisivu`
+oletusmalli vaihdettiin Kimi K3.1 Codeen (Kimi Code, vain keskusteluihin;
+Habitatin rivi kertoo sen keskustelussa). Profiililla `nopea` ja avustajalla
+`katselmoija` ei ole omaa mallia, joten ne perivät oletuksen. Worker
+*Raportin PDF-vienti* käyttää profiilia `syva` (GPT-6.1 Sol): sen rivi
+näyttää kaiken aikaa tavallisen työn merkin ja sanat *agentti odottaa ·
+GPT-6.1 Sol*, joten se ei näytä estetyltä. Puhelin ja työpöytä, vaalea ja
+tumma.
+
+**Tilanteet:**
+
+- *Worker ei käynnisty.* Agentin viesti: en käynnistänyt workeria
+  Hakusuodattimen korjaus; profiili `nopea` käyttäisi oletusmallia Kimi K3.1
+  Code, joka käy vain keskusteluihin; PDF-vienti jatkaa GPT-6.1 Solilla;
+  toinen malli kuluttaa toisen tilin käyttöä, joten tarvitsen luvan (GPT-6.1
+  Sol, ChatGPT-tilaus, `syva`; DeepSeek V4 Pro, API-avain, maksu käytön
+  mukaan, `halpa`); oletusmallia en muuta. Alla Habitatin rivi: mitä ei
+  käynnistetty, millä parilla ja mistä se tuli, "Mitään ei käynnistetty eikä
+  siirretty toiselle tilille", ja vastaukset *Käynnistä mallilla …*.
+  Vastaus lähtee agentille omana viestinä, agentti käynnistää workerin, ja
+  se ilmestyy merkkiin.
+- *Avustajan kierros estetty.* Katselmoijan siru näyttää nimen, estetyn
+  merkin (rengas ja viiva, varoitussävy) ja sanat *kierros 4 estetty*. Rivillä:
+  *kierros 4 estetty · Kimi K3.1 Code käy vain keskusteluihin* ja *kierros 3
+  raportoitu · keskeneräinen työ haarassa*: edellisen kierroksen tulos on yhä
+  laskeutumassa. Vertailurivit samassa paneelissa: kadonnut avustaja
+  (katkoviivarengas, *tila ei tiedossa · Taskfleet ei tavoita*) ja lopetettu
+  (pysäytysmerkki, *lopetettu · haara poistettu*). Agentti sanoo, ettei
+  katselmoija ole kadonnut eikä lopetettu ja että kierroksen 3 korjaukset voi
+  mergetä mallista riippumatta, ja pyytää lupaa malliin, joka koskisi vain
+  katselmoijaa. Habitatin rivillä *Jatka mallilla …*.
+- *Mitä vaihto pysäytti (ajastus).* Agentti luettelee: *Ei käynnistynyt*
+  (worker, katselmoijan kierros 4), *Keskeytetty* (Päiväraportti),
+  *Jatkaa ennallaan* (PDF-vienti, Aamukatsaus, tämä keskustelu) ja
+  *Tarvitsen luvan*. Rivit worker- ja avustajavastauksineen sekä ajastuksen
+  rivi *Avaa ajastus*, joka vie kierroksen 2 riviin "Odottaa mallia" ja sen
+  huomautukseen; ajastuksen malli valitaan sen sivulla, ei vastauksena.
+
+**Akseli: missä kieltäytyminen pysyy näkyvissä, kun työtä ei syntynyt.**
+
+1. **Viestissä.** Kieltäytyminen sanotaan kerran keskustelussa: agentin viesti
+   ja Habitatin rivi vastauksineen. Workerit-merkki näyttää vain ajot, jotka
+   ovat olemassa, joten kieltäytynyt pyyntö ei näy siinä. Avustaja on
+   olemassa, joten sen estetty kierros näkyy sen sirulla ja rivillä, ja
+   rivin *Valitse malli keskustelussa* vie Habitatin riville.
+   *Olettaa hostilta:* alla luetellut yhteiset tiedot.
+2. **Merkissä.** Sama viesti ja rivi, ja lisäksi kieltäytynyt pyyntö jää
+   Workerit-merkkiin: merkissä *⊘ 1 ei käynnistynyt*, paneelissa oma ryhmä
+   *Ei käynnistynyt* (nimi, pyydetty 13.52, pari ja lähde) samoine
+   vastauksineen ja *Ohita*. Avustajan rivillä vastaukset ovat suoraan.
+   *Olettaa hostilta:* lisäksi säilytetyn kieltäytyneen yrityksen tietueen
+   (ajoa ei ole, joten Taskfleet tai daemon tallentaa yrityksen), sen
+   listauksen merkille ja selaimen Ohita-toiminnon, joka poistaa sen.
+
+**Molemmat olettavat hostilta** (kentät, joita merkki ja viesti lukevat):
+
+- Yksi kieltäytymisen muoto (ADR:n "One refusal") laajennettuna niin, että
+  rivin ei tarvitse jäsentää lausetta: `code: "model_interactive_only"`,
+  `message` (lokalisoitu lause), `action` (`worker_create`,
+  `resident_round`, `schedule_run`), todellinen pari (`provider`, `model`)
+  ja reitin nimi rekisteristä, `source` (`profile` nimineen,
+  `workspace_default`, `pi_native` tai oma valinta) sekä kohde (workerin
+  otsikko tai avustajan nimi ja kierros).
+- Workerin kieltäytymisestä Habitatin rivi keskustelussa. Lähde on
+  same-user-resolveri, joka palautti kieltäytymisen Taskfleetille ja tietää
+  Habitatista lähteneen työn pääkeskustelun; rivi ei jäsennä agentin
+  komennon tulostetta.
+- Spinoff-listaan ajon ratkaistun mallin (`model`) jokaiselle ajolle, jotta
+  jatkava worker näyttää mallinsa, ja residentille kierroksen tilan
+  `round_state: "refused"` kieltäytymisineen, joka säilyy ajossa, kunnes
+  seuraava kierros alkaa (ADR: "retain it on an existing run for the pill").
+- Vastausten mallit selain laskee mallivastauksen reiteistä
+  (`interactive_only`) ja kytketyistä tileistä kuten kierroksessa 2.
+
+**Suositus: Viestissä.** Kieltäytynyt pyyntö ei ole työtä: mitään ei
+käynnistetty, ja merkki, joka näyttää vain olemassa olevat ajot, pysyy
+totena ilman uutta tallennettua tilaa. Henkilön valinta tehdään joka
+tapauksessa vastauksena agentille, joten paras paikka sille on se
+keskustelu, jossa agentti juuri pyysi lupaa, ja suostumus jää historiaan.
+Merkissä muistuttaa kieltäytymisestä myös sen jälkeen, kun keskustelu on
+vierinyt ohi. Se vaatii kuitenkin tietueen yritykselle, jota ei ole
+olemassa, Ohita-toiminnon ja säännön siitä, milloin tietue vanhenee. Se on
+juuri sellainen toinen totuuden paikka, jota projekti välttää, ja agentti on
+jo kertonut saman asian. Avustajan estetty kierros näkyy molemmissa
+merkissä, koska avustaja on olemassa ja sen tila on muuttunut.
+
+**Kysymys Jarille:** Valitaanko Viestissä? Jos valitaan, kierrokset ovat
+valmiit, ja ehdotan toteutusta neljässä osassa:
+(a) daemonin tarkistus ja yksi kieltäytymisen muoto ajastuksille (luonti,
+muutos, jatko, jokainen ajo, `paused_by: "model"`, Ajoihin syy ja malli)
+sekä selaimen ajastusrivi ja mallin asetus (kierros 2);
+(b) Taskfleetin yleinen käynnistystä edeltävä tarkistus ja Habitatin
+same-user-resolveri, joka kattaa lapset, uusintayritykset ja residentin
+kierrokset, ja spinoff-listan `model` ja `round_state: "refused"`;
+(c) taustan apurit (otsikot, tilannekatsaukset, kuvakkeet) jaetussa
+valitsimessa; ja
+(d) selaimen merkit: Asetusten Seuraukset ja mallivalitsin (kierros 1),
+Habitatin rivi vastauksineen worker- ja avustajakieltäytymisille, estetyn
+kierroksen merkki sekä agentin ohje viestin muodosta.
+Osa (b) koskee Taskfleetiä, joka on tämän repositorion ulkopuolella, joten
+sen sopimus kannattaa sopia ensin.
+
+**Päätökset myöhempää tarkistusta varten:**
+
+- *Estetyllä kierroksella on oma merkki* (rengas ja viiva,
+  varoitussävy), ei `WorkerMark`in olemassa oleva laji. Vaihtoehdot olivat
+  `idle` tai `unfinished`. Merkki ei saa näyttää kadonneelta (katkoviiva)
+  eikä epäonnistuneelta (punainen), koska avustaja on kunnossa ja odottaa vain
+  mallia.
+- *Vastaukset nimeävät mallin, eivät profiilia*; profiili näkyy agentin
+  viestissä ja vastauksen vihjetekstissä. Selain ei tunne Taskfleetin
+  profiileja eikä sitä, mihin malliin kukin ratkeaa. Vaihtoehto olisi, että
+  resolveri lisäisi kieltäytymiseen sopivat profiilit (`eligible`); se
+  voidaan lisätä, jos mallin nimi ei riitä agentille.
+- *Avustajaa ei merkitä etukäteen* mallin vaihdon jälkeen, vaan vasta kun
+  kierros on oikeasti kieltäytynyt. ADR tarkistaa käynnistyksessä, eikä
+  avustajaa ehkä enää pyydetä. Ennuste vaatisi jokaisen avustajan valinnan
+  ratkaisemista. Kierroksen 1 Seuraukset kertoo jo ennen vaihtoa, että uudet
+  workerit tarvitsevat mallin.
+- *Vastaus lähettää viestin agentille*, eikä selain käynnistä workeria tai
+  kierrosta itse. Käynnistys on agentin, Taskfleetin ja resolverin, joten
+  agentin tulosteen luotettavuus ei ole turvaraja (sama kuin kierroksessa 2).
+- *Jatkavan workerin malli näkyy rivillä aina*, ei vain vaihdon jälkeen,
+  jotta muuttumaton työ näyttää tavalliselta eikä erikseen "ei estetyltä".
+- *Mallin vaihto sanotaan Habitatin rivinä keskustelussa* ("Keskustelun malli
+  ja työtilan kotisivu oletusmalli on nyt …"). Tuotannossa sellaista riviä ei
+  ole. Se antaa agentin myöhemmille viesteille taustan; vaihtoehto oli jättää
+  vaihto vain kentän pilleriin.
+- *Merkissä-suunnan Ohita ei lähetä agentille viestiä*: agentti tietää jo,
+  ettei worker käynnistynyt.
+- *Ajastusta ei korjata vastauksena*, vaan Avaa ajastus vie sen sivulle
+  (kierros 2), koska ajastuksen malli on sivun ainoa suora muutos ja koskee
+  joka ajoa, ei yhtä käynnistystä.
+
+Tarkistus: `check-round.mjs` 104 kaappausta (kaksi suuntaa, 1440 ja 390,
+vaalea ja tumma, kunkin suunnan vuorovaikutukset), ei konsolivirheitä. Kuvat:
+`/var/tmp/agent-keep/interactive-only-model-routes/round-3/` (ei repossa).

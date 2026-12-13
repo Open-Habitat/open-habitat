@@ -43,4 +43,8 @@ directions, recommendation (Seuraukset) and the question for Jari are in
 [result.md](result.md). Round 2 (the schedule and its model) is in
 `design-system/prototypes/rounds/2026-12-13-vain-keskusteluun-2/`, with
 its two directions, recommendation (Keskustelussa) and question in
-[result.md](result.md). Preparation stays pending until Jari chooses.
+[result.md](result.md). Round 3 (the worker pill and the agent's message)
+is in `design-system/prototypes/rounds/2026-12-13-vain-keskusteluun-3/`,
+with its two directions, recommendation (Viestissä), a proposed cut of the
+implementation and the question in [result.md](result.md). Preparation
+stays pending until Jari chooses.

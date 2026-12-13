@@ -1,0 +1,97 @@
+/* Review chrome above the page, clear of the floating picker. Both roots
+   scroll normally. */
+html, body { margin: 0; background: var(--ah-bg); height: auto; overflow: visible; }
+.vk-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+  padding: 8px 16px; background: var(--ah-surface); color: var(--ah-ink);
+  border-bottom: 1px solid var(--ah-line); font: 13px/1.4 var(--ah-font, system-ui);
+}
+.vk-title { font-weight: 600; }
+.vk-bar select, .vk-bar > button { font: inherit; max-width: 100%; }
+.vk-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.vk-switch > span { color: var(--ah-ink-2); margin-right: 2px; }
+.vk-switch button {
+  font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-pill);
+  background: var(--ah-bg); color: var(--ah-ink); cursor: pointer;
+}
+.vk-switch button[aria-pressed="true"] { background: var(--ah-ink); color: var(--ah-bg); border-color: var(--ah-ink); }
+.vk-switch button:focus-visible, .vk-reset:focus-visible { outline: 2px solid var(--ah-focus, var(--ah-accent)); outline-offset: 2px; }
+.vk-lines { flex-basis: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--ah-ink-2); font-size: 12px; }
+.vk-lines li[data-current] { color: var(--ah-ink); }
+.vk-lines li[data-current] strong { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 600px) {
+  .vk-bar { padding: 6px 10px; gap: 4px 10px; }
+  .vk-title { display: none; }
+  .vk-bar label, .vk-switch > span { font-size: 11px; }
+  .vk-switch button { font-size: 11px; padding: 1px 6px; }
+  .vk-lines { font-size: 11px; line-height: 1.3; }
+  .vk-lines li:not([data-current]) { display: none; }
+}
+.vk-stage { padding-top: var(--review-h, 0px); color: var(--ah-ink); }
+.vk-toast {
+  position: fixed; z-index: 200; left: 50%; top: calc(var(--review-h, 0px) + 8px); transform: translateX(-50%);
+  max-width: min(92vw, 560px); margin: 0; padding: 8px 14px; border-radius: var(--ah-r-md);
+  background: var(--ah-ink); color: var(--ah-bg); font: 12.5px/1.4 var(--ah-font, system-ui); overflow-wrap: anywhere;
+}
+
+/* The conversation: one column, the strip and composer stuck to its foot
+   above the floating picker. */
+.vk-convo { max-width: var(--ah-conversation-width, 780px); margin: 0 auto; padding: var(--ah-s4) var(--ah-column-pad-inline) 0; display: grid; gap: var(--ah-s3); }
+.vk-convo-h { display: flex; align-items: baseline; gap: var(--ah-s2); }
+.vk-convo-h code { font-family: var(--ah-mono); color: var(--ah-ink-2); }
+.vk-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ah-s3); }
+.vk-feed > li[data-kind="user"] { justify-self: end; max-width: min(560px, 100%); }
+.vk-feed ul { margin: 0 0 8px; padding-left: 1.3em; }
+.vk-feed code { font-family: var(--ah-mono); font-size: 0.92em; }
+.vk-foot {
+  position: sticky; bottom: 0; z-index: 4; padding: var(--ah-s2) 0 76px;
+  background: linear-gradient(to bottom, transparent, var(--ah-bg) 14px);
+}
+.vk-strip { padding: 0 0 6px; }
+.vk-strip > * { width: 100%; }
+.vk-composer {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--ah-s2); flex-wrap: wrap;
+  padding: var(--ah-s3); border: 1px solid var(--ah-line); border-radius: var(--ah-r-lg); background: var(--ah-bg);
+}
+.vk-composer-in { color: var(--ah-muted, var(--ah-ink-2)); }
+.vk-chip { padding: 2px 10px; border: 1px solid var(--ah-line); border-radius: var(--ah-r-pill); font-size: var(--ah-size-meta, 12px); }
+
+/* Habitat's line and its answers (round 2's Keskustelussa). */
+.vk-line { scroll-margin-top: calc(var(--review-h, 0px) + 16px); }
+.vk-line .vk-offer { margin-top: 4px; }
+.vk-answered { color: var(--ah-ink-2); }
+.vk-offer { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; }
+.vk-quick {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; min-height: 28px;
+  border: 1px solid var(--ah-line); border-radius: var(--ah-r-pill); background: var(--ah-surface);
+  color: var(--ah-ink); font: inherit; font-size: 13px; cursor: pointer;
+}
+.vk-quick:hover { border-color: var(--ah-ink-2); }
+.vk-quick:focus-visible { outline: 2px solid var(--ah-focus, var(--ah-accent)); outline-offset: 2px; }
+
+/* The blocked mark: warning tone, distinct from the dashed lost ring and the
+   red failure. */
+.vk-blocked-mark { display: inline-flex; color: var(--ah-warn, var(--ah-ink-2)); }
+.vk-stopped-mark { display: inline-flex; color: var(--ah-muted); }
+.vk-stopped-mark svg { width: 12px; height: 12px; }
+.vk-pill { gap: 6px; }
+.vk-pill-refused, .vk-chip-word {
+  display: inline-flex; align-items: center; gap: 4px; font-size: var(--ah-size-meta, 12px); color: var(--ah-ink);
+}
+.vk-pop { max-height: min(60vh, 520px); }
+.vk-tabs .ah-bg-tab { border: 0; border-bottom: 2px solid transparent; background: none; }
+.vk-tabs .ah-bg-tab[data-selected] { border-bottom-color: var(--ah-accent); }
+.vk-tabs .ah-bg-tab:focus-visible { outline: 2px solid var(--ah-focus); outline-offset: -2px; }
+.vk-group-head { margin: 8px 8px 2px; font: 600 var(--ah-size-meta, 12px) var(--ah-font); color: var(--ah-ink-2); }
+.vk-refused { border-bottom: 1px solid var(--ah-line); padding-bottom: 6px; margin-bottom: 4px; }
+.vk-row .vk-row-main { cursor: default; }
+.vk-row .ah-bg-lines { flex: 1 1 auto; min-width: 0; }
+.vk-row .ah-bg-sub { white-space: normal; }
+.vk-more { color: var(--ah-muted); }
+.vk-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.vk-pill { white-space: nowrap; }
+.vk-pill .ah-bg-chip-name { flex: none; }
+@media (max-width: 600px) {
+  .vk-chip-word { display: none; }
+}
