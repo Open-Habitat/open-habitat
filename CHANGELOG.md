@@ -15,10 +15,6 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
-### Fixed
-
-- Close a conversation’s Details with Esc or by pressing outside it. Focus returns to the control that opened it, and copying a value keeps Details open.
-
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.17] - 2026-12-13
@@ -40,6 +36,7 @@ it carries. To upgrade, deliver the successor release and change only
 - New while you were away no longer recounts messages you've read or takes you back to an old divider. The divider sits on its own row, above the new messages.
 - Opening a conversation or sending a message keeps the conversation steady while history and the new turn load.
 - The model picker and neighboring detail pop-ups stay inside the conversation pane instead of being clipped by the sidebar, including on narrow screens.
+- Close a conversation’s Details with Esc or by pressing outside it. Focus returns to the control that opened it, and copying a value keeps Details open.
 - When a conversation is waiting for background work, its header and sidebar show which worker or process it is waiting for and when the wait started.
 - Approaching model usage limits appear in the conversation instead of inside the collapsed work section, and stay visible after reopening it.
 - Running Bash tool cards keep showing the latest output instead of freezing after the first 4 KB.
