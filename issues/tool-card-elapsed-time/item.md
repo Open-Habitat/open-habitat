@@ -3,12 +3,13 @@ created: 2026-12-13
 updated: 2026-12-13
 type: improvement
 reporter: conductor
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:2026-12-13/bb-B01FE0-slow-call
 lane: unlaned
 preparation: ready
+closed: 2026-12-13
 ---
 
 # A running tool card shows no elapsed time, so a slow call looks like a stall
@@ -19,8 +20,20 @@ A running tool card shows only "ajossa", with no elapsed time and no latest outp
 
 Proposal: show a per-call elapsed time on a running tool card (and optionally the latest output line), so a long call is distinguishable from a stall.
 
+## Acceptance Criteria
+
+- [x] A running call shows its own elapsed time, which survives a reload and freezes when the call completes.
+- [x] The clock and its screen-reader announcement work in Finnish and English without announcing each tick.
+- [x] Unit and browser tests cover the timing source, formatting and call lifecycle.
+
 ## Decisions
 
 ### 2026-12-13T04:33:13Z · @jari
 
 (via conductor) 13.12.2026: add the per-call elapsed time now. The latest output line goes to a prototype round first; implemented only if the prototype is convincing.
+
+## Resolution
+
+### 2026-12-13T05:03:15Z · @issuectl
+
+Fixed: the tool card now uses the call’s server-side start and finish times. A host-backed browser spec verifies the running clock, reload and the frozen duration after completion. The latest output line remains outside this change.
