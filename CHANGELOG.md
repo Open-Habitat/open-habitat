@@ -19,6 +19,10 @@ it carries. To upgrade, deliver the successor release and change only
 
 - Kimi Code, Qwen Token Plan, and other chat-only plans are marked before you connect or pick them. Before making a chat-only model the default, Settings shows which of your schedules may pause and which have their own model. You can open an affected schedule from there.
 
+### Changed
+
+- The conversation recap follows the latest message and scrolls with the conversation, on desktop and phone. A new recap does not pull you away from an earlier message you are reading.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.17] - 2026-12-13

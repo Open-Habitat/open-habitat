@@ -426,6 +426,54 @@ test("@conversation-return a controlled conversation keeps its place, and its en
   await send(`Kolmas viesti\n\n${"Vielä tekstiä.\n\n".repeat(30)}`);
   await replied(second);
   await expect.poll(() => gap(page)).toBeLessThan(2);
+
+  // Deliver the same late recap to a reader in the middle and a fresh tab
+  // following the tail. No history or composer change accompanies it.
+  const through = await page
+    .locator('.ah-feed > li[data-kind="assistant"][data-away-entry]')
+    .last()
+    .getAttribute("data-away-entry");
+  if (!through) throw new Error("missing native reply");
+  const reading = await readBack(page, 1000);
+  let deliverRecap!: () => void;
+  const recapReady = new Promise<void>((resolve) => {
+    deliverRecap = resolve;
+  });
+  await page.context().route("**/api/v1/agents/*/recap", async (route) => {
+    await recapReady;
+    await route.fulfill({
+      json: {
+        schema_version: 1,
+        latest_message: through,
+        latest_message_at: null,
+        recap: {
+          through,
+          trigger: "manual",
+          generated_at: 1750000000000,
+          recap: "A synthetic recap of a long reply. ".repeat(36),
+          next: "",
+        },
+      },
+    });
+  });
+  const url = page.url();
+  const following = await page.context().newPage();
+  try {
+    await Promise.all([page.reload(), following.goto(url)]);
+    await expectPlace(page, reading);
+    await expect(following.locator(".ah-turn-reply").last()).toBeVisible();
+    await expect.poll(() => gap(following)).toBeLessThan(2);
+    deliverRecap();
+    const card = page.getByTestId("recap-card");
+    await expect(card).toBeAttached();
+    await expect(card).not.toBeInViewport();
+    await expectPlace(page, reading);
+    await expect(following.getByTestId("recap-card")).toBeInViewport();
+    await expect.poll(() => gap(following)).toBeLessThan(2);
+  } finally {
+    deliverRecap();
+    await following.close();
+  }
 });
 
 test("@conversation-return a search hit wins over the remembered place", async ({

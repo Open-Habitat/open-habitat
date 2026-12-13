@@ -175,7 +175,7 @@ for (const phone of [
       });
       await stationary();
     });
-    test("late overview and keyboard leave the editor and latest turn in view", async ({
+    test("a long recap scrolls above the editor when the keyboard opens", async ({
       page,
     }) => {
       // Desktop Playwright cannot open an OS keyboard. Emulate its separate
@@ -233,11 +233,9 @@ for (const phone of [
       await page.goto("/workspaces");
       showRecap = true;
       await page.goto(conversationURL);
-      await expect(page.locator(".ah-recap")).toBeVisible();
-      await page.addStyleTag({
-        content: ".ah-timeline { min-height: 3000px; }",
-      });
-      const stream = page.locator(".ah-conversation-stream");
+      const stream = page.getByTestId("conversation-stream");
+      const card = stream.getByTestId("recap-card");
+      await expect(card).toBeInViewport();
       const atLatest = () =>
         expect
           .poll(() =>
@@ -274,20 +272,20 @@ for (const phone of [
       };
       await resize(440, phone.pan);
       await editorVisible(440 + phone.pan);
-      // The compact facts line stays available while the overview steps
-      // aside, leaving at least two fifths of the room for the conversation.
+      // The recap stays in the scroll region, not in the limited space
+      // taken by the editor and the compact conversation header.
       const context = page
         .getByTestId("phone-header-facts")
         .locator(".ah-ctx-ring");
       await expect(context).toBeInViewport({ ratio: 1 });
-      await expect(page.locator(".ah-recap")).toBeHidden();
+      await expect(card).toBeInViewport();
       expect(
         await stream.evaluate((el) => el.getBoundingClientRect().height),
       ).toBeGreaterThanOrEqual(440 * 0.4);
       await resize(844, 0);
       await editorVisible(844);
       await expect(context).toBeInViewport({ ratio: 1 });
-      await expect(page.locator(".ah-recap")).toBeVisible();
+      await expect(card).toBeInViewport();
     });
   });
 }

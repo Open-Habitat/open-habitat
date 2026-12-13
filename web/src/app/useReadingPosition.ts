@@ -105,10 +105,10 @@ export function visibleEntryKeys(entries: HistoryEntry[]): string[] {
   return keys;
 }
 
-/** Separators have no entry key and must not shift reading anchors. */
+/** Separators and recaps have no message key and must not shift reading anchors. */
 export function feedRows(viewport: Element) {
   return viewport.querySelectorAll<HTMLElement>(
-    '.ah-feed > li:not([data-kind="day"], [data-kind="since-away"])',
+    '.ah-feed > li:not([data-kind="day"], [data-kind="since-away"], [data-kind="recap"])',
   );
 }
 

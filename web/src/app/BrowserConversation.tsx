@@ -985,7 +985,7 @@ function BrowserConversationContent({
     automatic: recapCurrent?.recap?.trigger === "automatic",
     activity: recapHold,
   });
-  const dismissRecapOnSend = () => {
+  const dismissRecap = () => {
     if (!recapFingerprint) return;
     setDismissedRecap(`${dismissalKey}:${recapFingerprint}`);
     try {
@@ -994,13 +994,11 @@ function BrowserConversationContent({
       /* Keep it dismissed in this tab. */
     }
   };
+  const recapRunning =
+    controlled && turnUnderway(current?.state, current?.run_active);
   const shownRecap =
     recapCurrent && !recapHeld
-      ? currentRecap(
-          recapCurrent.recap,
-          recapCurrent.latest,
-          controlled && turnUnderway(current?.state, current?.run_active),
-        )
+      ? currentRecap(recapCurrent.recap, recapCurrent.latest, recapRunning)
       : null;
   // An outdated automatic recap simply waits for the daemon's next idle
   // recap. One the person asked for keeps its card as a quiet request, so
@@ -1396,7 +1394,7 @@ function BrowserConversationContent({
     command?: string,
     mode: "steer" | "follow_up" = workingMode,
   ) => {
-    dismissRecapOnSend();
+    dismissRecap();
     rest.onSend();
     if (notStarted)
       sendHeld(
@@ -1828,7 +1826,7 @@ function BrowserConversationContent({
     }),
     send: (runs) => {
       const text = requestText(runs);
-      dismissRecapOnSend();
+      dismissRecap();
       rest.onSend();
       if (notStarted)
         sendHeld(text, canChooseFirstModel ? modelChoice : undefined, true);
@@ -2855,6 +2853,51 @@ function BrowserConversationContent({
     ...item,
     id: messageAliases.get(item.id) ?? item.id,
   }));
+  const recapCard =
+    opened &&
+    (recapFailed
+      ? !recapFailedDismissed
+      : !recapDismissed &&
+        (shownRecap ||
+          outdatedRequest ||
+          recapBusy ||
+          recapError ||
+          recapUncertain))
+      ? {
+          // A live reply may not yet have a native message key; don't
+          // put an outdated request or failure between it and its prompt.
+          after: recapRunning
+            ? undefined
+            : (shownRecap?.through ?? recapCurrent?.latest),
+          content: (
+            <RecapCard
+              recap={shownRecap}
+              latestAt={recapCurrent?.latestAt}
+              now={recapNow}
+              pending={!!recapBusy}
+              onDismiss={
+                recapFailed
+                  ? () =>
+                      setDismissedRecap(
+                        `${dismissalKey}:failed:${recapFailed.through}`,
+                      )
+                  : recapFingerprint
+                    ? dismissRecap
+                    : undefined
+              }
+              error={!!recapError || (!recapBusy && !!recapFailed)}
+              failure={recapBusy ? undefined : recapReason}
+              uncertain={!!recapUncertain}
+              unverifiable={!!recapCurrent?.unavailable}
+              unavailable={recapUnavailable}
+              unavailableReason={recapUnavailableReason}
+              onRequest={requestRecapNow}
+              settingsHref={settingsHref("tilannekatsaus")}
+              onOpenSettings={() => navigate(settingsHref("tilannekatsaus"))}
+            />
+          ),
+        }
+      : undefined;
   const sinceAway = useNewSinceAway({
     scope:
       id && opened && !historyError
@@ -3077,7 +3120,7 @@ function BrowserConversationContent({
               if (keeps) return keep(text);
               if (text !== draft) changeDraft(text);
               if (text.trim() && canSend) {
-                dismissRecapOnSend();
+                dismissRecap();
                 rest.onSend();
               }
               if (notStarted) {
@@ -3103,7 +3146,7 @@ function BrowserConversationContent({
             const direct = () => {
               if (keeps) return keep(text, "steer");
               if (text !== draft) changeDraft(text);
-              if (text.trim()) dismissRecapOnSend();
+              if (text.trim()) dismissRecap();
               void submitQueue("steer", text, false, takeReply(text));
             };
             if (!viaOutbox(text)) {
@@ -3116,7 +3159,7 @@ function BrowserConversationContent({
             const direct = () => {
               if (keeps) return keep(text, "follow_up");
               if (text !== draft) changeDraft(text);
-              if (text.trim()) dismissRecapOnSend();
+              if (text.trim()) dismissRecap();
               void submitQueue("follow_up", text, false, takeReply(text));
             };
             if (!viaOutbox(text)) {
@@ -3741,6 +3784,7 @@ function BrowserConversationContent({
                 <ReplyContext.Provider value={replyControls}>
                   <AgentMessageContext.Provider value={agentMessageControls}>
                     <ConversationTimeline
+                      recap={recapCard}
                       suppressProblem
                       problem={{
                         title: txt.historyUnavailable,
@@ -4478,56 +4522,6 @@ function BrowserConversationContent({
                     </WarningBanner>
                   ) : null}
                 </div>
-                {(recapFailed
-                  ? !recapFailedDismissed
-                  : !recapDismissed &&
-                    (shownRecap ||
-                      outdatedRequest ||
-                      recapBusy ||
-                      recapError ||
-                      recapUncertain)) && (
-                  <RecapCard
-                    // Only "Tilannekatsaus": the header and sidebar already say
-                    // who is waiting (Jari 16.10.2026).
-                    recap={shownRecap}
-                    latestAt={recapCurrent?.latestAt}
-                    now={recapNow}
-                    pending={!!recapBusy}
-                    onDismiss={
-                      recapFailed
-                        ? () =>
-                            setDismissedRecap(
-                              `${dismissalKey}:failed:${recapFailed.through}`,
-                            )
-                        : recapFingerprint
-                          ? () => {
-                              setDismissedRecap(
-                                `${dismissalKey}:${recapFingerprint}`,
-                              );
-                              try {
-                                localStorage.setItem(
-                                  dismissalKey,
-                                  recapFingerprint,
-                                );
-                              } catch {
-                                /* Keep it dismissed in this tab. */
-                              }
-                            }
-                          : undefined
-                    }
-                    error={!!recapError || (!recapBusy && !!recapFailed)}
-                    failure={recapBusy ? undefined : recapReason}
-                    uncertain={!!recapUncertain}
-                    unverifiable={!!recapCurrent?.unavailable}
-                    unavailable={recapUnavailable}
-                    unavailableReason={recapUnavailableReason}
-                    onRequest={requestRecapNow}
-                    settingsHref={settingsHref("tilannekatsaus")}
-                    onOpenSettings={() =>
-                      navigate(settingsHref("tilannekatsaus"))
-                    }
-                  />
-                )}
               </>
             ) : (
               <CreationNotice notice={creationView.notice} />

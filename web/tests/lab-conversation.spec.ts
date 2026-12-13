@@ -130,11 +130,9 @@ test("@lab recap is separate, persisted, hidden once outdated and regenerated af
         );
       }),
     ).toBe(true);
-    await expectNativeContent(
-      page.getByTestId("conversation-timeline"),
-      "Synteettinen työtila tutkittiin ja vastaus valmistui.",
-      { count: 0, visible: false },
-    );
+    await expect(
+      page.getByTestId("conversation-stream").getByTestId("recap-card"),
+    ).toHaveCount(1);
     const id = new URL(page.url()).searchParams.get("conversation");
     expect(id).toMatch(/^pi:/);
     const native = await (
@@ -148,11 +146,9 @@ test("@lab recap is separate, persisted, hidden once outdated and regenerated af
       "datetime",
       native.latest_message_at,
     );
-    // Measure the visible surfaces, not the composer's padded wrapper. The
-    // same card-to-control rhythm must survive both footer types and widths.
     const history = await page.context().newPage();
-    // A browser conversation opens with its composer; present this one as
-    // terminal history so the read-only footer can be measured beside it.
+    // Present the same conversation as terminal history to exercise the
+    // read-only stream independently of the browser composer.
     await history.route("**/api/v1/snapshot", async (route) => {
       const response = await route.fetch();
       const body = await response.json();
@@ -183,39 +179,56 @@ test("@lab recap is separate, persisted, hidden once outdated and regenerated af
     await expect(
       history.locator(".ah-recap").getByTestId("recap-age"),
     ).toHaveAttribute("datetime", native.latest_message_at);
-    let desktopGap: number | undefined;
+    // Open an existing conversation for the layout check. One just started
+    // here starts at the top to keep its first message from sliding around.
+    await page.reload();
+    await expectNativeContent(
+      card,
+      "Synteettinen työtila tutkittiin ja vastaus valmistui.",
+      {},
+    );
     for (const width of [1440, 390]) {
-      await page.setViewportSize({ width, height: 900 });
-      await history.setViewportSize({ width, height: 900 });
-      const gaps: number[] = [];
       for (const [view, surface] of [
         [page, ".ah-cbox"],
         [history, ".ah-read-only-footer"],
       ] as const) {
-        const cardBox = await view.locator(".ah-recap").boundingBox();
-        const controlBox = await view.locator(surface).boundingBox();
-        if (!cardBox || !controlBox) throw new Error("Missing footer geometry");
-        // Native process/spinoff surfaces may sit between the card and the
-        // controlled editor; each is a part of the composer stack with the
-        // same gap around it. The card's own outer gap, to whatever lies
-        // directly under it, is the read-only footer's.
-        let below = controlBox.y;
-        for (const surface of await view.locator(".ah-bg-strip").all()) {
-          const box = await surface.boundingBox();
+        await view.setViewportSize({ width, height: 900 });
+        const stream = view.getByTestId("conversation-stream");
+        const recap = stream.getByTestId("recap-card");
+        for (const theme of ["light", "dark"]) {
+          await view.locator("html").evaluate((root, theme) => {
+            root.dataset.theme = theme;
+          }, theme);
+          await expect(recap).toBeInViewport({ ratio: 1 });
+          await expect(view.locator(surface)).toBeInViewport();
+          const fit = await recap.evaluate((node) => {
+            const row = node.closest("li");
+            const turn = row?.previousElementSibling;
+            const list = row?.parentElement;
+            if (!turn || !list) return false;
+            const card = node.getBoundingClientRect();
+            const message = turn.getBoundingClientRect();
+            const column = list.getBoundingClientRect();
+            return (
+              turn.getAttribute("data-kind") === "assistant" &&
+              message.bottom <= card.top &&
+              Math.abs(card.left - column.left) < 1 &&
+              Math.abs(card.right - column.right) < 1
+            );
+          });
+          expect(fit).toBe(true);
           if (
-            box &&
-            box.y >= cardBox.y + cardBox.height &&
-            box.y + box.height <= controlBox.y
-          )
-            below = Math.min(below, box.y);
+            view === page &&
+            process.env.OH_RECAP_EVIDENCE &&
+            test.info().repeatEachIndex === 0
+          ) {
+            await view.screenshot({
+              path: `${process.env.OH_RECAP_EVIDENCE}/${width}-${theme}.png`,
+              animations: "disabled",
+            });
+          }
         }
-        const gap = below - (cardBox.y + cardBox.height);
-        expect(gap).toBeGreaterThan(0);
-        gaps.push(gap);
       }
-      expect(Math.abs(gaps[0] - gaps[1])).toBeLessThan(1);
-      desktopGap ??= gaps[0];
-      expect(Math.abs(gaps[0] - desktopGap)).toBeLessThan(1);
     }
     await history.close();
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -243,31 +256,17 @@ test("@lab recap is separate, persisted, hidden once outdated and regenerated af
     await away.goto(page.url());
     const awayCard = away.getByTestId("recap-card");
     await expect(awayCard).toHaveAttribute("data-trigger", "automatic");
-    await page.reload();
-    await expectNativeContent(
-      card,
-      "Synteettinen työtila tutkittiin ja vastaus valmistui.",
-      {},
-    );
     await card.getByTestId("recap-refresh").click();
     const again = await (
       await page.request.get(`/api/v1/agents/${id}/recap`)
     ).json();
     expect(again.recap.generated_at).toBe(native.recap.generated_at);
-    // The header asks for a recap now: a dismissed current one shows again
-    // and is not written twice.
+    // Dismissal follows this recap across tabs, not a newer recap (or a
+    // different browser which has never dismissed the current one).
     await card.getByTestId("recap-dismiss").click();
     await expect(card).toHaveCount(0);
-    await pressHeaderRow(page, "recap");
-    await expectNativeContent(
-      card,
-      "Synteettinen työtila tutkittiin ja vastaus valmistui.",
-      {},
-    );
-    const asked = await (
-      await page.request.get(`/api/v1/agents/${id}/recap`)
-    ).json();
-    expect(asked.recap.generated_at).toBe(native.recap.generated_at);
+    await expect(other.getByTestId("recap-card")).toHaveCount(0);
+    await expect(awayCard).toHaveAttribute("data-trigger", "automatic");
     await editor.fill("hidas toinen viesti");
     await page
       .getByTestId("send")

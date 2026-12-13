@@ -531,9 +531,11 @@ mitään.
 
 ### Tilannekatsaus
 
-Tilannekatsaus on oma korttinsa suoraan kirjoituskentän yllä: otsakkeessa aika
-keskustelun viimeisestä viestistä, ei katsauksen luomisesta, ja oikealla
-päivitys ja sulkeminen. Suljettu katsaus pysyy kiinni, kunnes syntyy uudempi.
+Tilannekatsaus on yksi viestien levyinen kortti viimeisimmän viestin jälkeen.
+Se vierii viestien mukana myös puhelimessa: lopussa kortti näkyy kentän yllä,
+mutta ylempänä lukevaa se ei vedä loppuun. Otsakkeessa näkyy aika keskustelun
+viimeisestä viestistä, ei katsauksen luomisesta, ja oikealla ovat päivitys,
+asetukset ja sulkeminen. Suljettu katsaus pysyy kiinni, kunnes syntyy uudempi.
 Kortti ei kerro, miten katsaus syntyi, eikä näytä vanhentunutta katsausta: kun
 katsauksen jälkeen tulee uusia viestejä, automaattinen katsaus poistuu
 näkyvistä, kunnes uusi syntyy keskustelun oltua taas toimettomana. Itse

@@ -1426,6 +1426,8 @@ export function savedTimeline(
     awayEntry?: string;
     /** Latest history entry represented by a grouped row. */
     awayThrough?: string;
+    /** The last message in a turn, distinct from its trailing tool results. */
+    messageThrough?: string;
     /** This turn carries the live part of the running turn. */
     live?: boolean;
   }[] = [];
@@ -1600,6 +1602,8 @@ export function savedTimeline(
       kind: "assistant",
       awayEntry: group[0].entry_key,
       awayThrough: through.entry_key,
+      messageThrough: group.findLast((entry) => entry.kind === "assistant")
+        ?.entry_key,
       live: merged || undefined,
       content: (
         <AgentTurn
@@ -2073,6 +2077,7 @@ function HistoryViewContent({
   const shownRecap = recap
     ? currentRecap(recap.recap, recap.latest_message)
     : null;
+  const recapAfter = recapDismissed ? undefined : recap?.latest_message;
   const entries = window?.entries ?? [];
   const settings = latestSettings(entries);
   const stream = useRef<HTMLElement>(null);
@@ -2117,7 +2122,7 @@ function HistoryViewContent({
       }
     }
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: route changes also reset layout when a cached window is reused.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a route change or a recap inserted before the saved row can move it without changing entries.
   useLayoutEffect(() => {
     const viewport = stream.current;
     const saved = anchor.current;
@@ -2134,7 +2139,7 @@ function HistoryViewContent({
         saved.offset
       : 0;
     if (Math.abs(shift) >= 1) viewport.scrollTop += shift;
-  }, [entries, agent.agent_id]);
+  }, [entries, agent.agent_id, recapAfter]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: observe the timeline children mounted by this history window.
   useEffect(() => {
     const viewport = stream.current;
@@ -2454,6 +2459,25 @@ function HistoryViewContent({
                   : state
               }
               items={timeline}
+              recap={
+                recapAfter
+                  ? {
+                      after: recapAfter,
+                      content: (
+                        <RecapCard
+                          recap={shownRecap}
+                          latestAt={recap?.latest_message_at}
+                          now={recapNow}
+                          pending={false}
+                          error={false}
+                          unavailable
+                          unavailableReason={txt.recapNeedsContinue}
+                          onDismiss={() => setRecapDismissed(true)}
+                        />
+                      ),
+                    }
+                  : undefined
+              }
               sinceAway={sinceAway}
               emptyLabel={txt.empty}
               onJumpToLatest={() => {}}
@@ -2475,18 +2499,6 @@ function HistoryViewContent({
           tone="warning"
         />
       )}
-      {!recapDismissed && recap?.latest_message ? (
-        <RecapCard
-          recap={shownRecap}
-          latestAt={recap.latest_message_at}
-          now={recapNow}
-          pending={false}
-          error={false}
-          unavailable
-          unavailableReason={txt.recapNeedsContinue}
-          onDismiss={() => setRecapDismissed(true)}
-        />
-      ) : null}
       <SearchJumpBand jump={searchJump} state={jumpState} />
       {agent.archive === "archived" ? (
         <ArchivedFoot

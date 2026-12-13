@@ -1,9 +1,34 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { ConversationTimeline, UserMessage } from "./Conversation";
+import { ConversationFrame, ConversationStream } from "./ConversationFrame";
 import { RecapCard } from "./RecapCard";
+
+const message = "Miten kirjautumisen paluureitti toimii?";
+const messageId = "synthetic_entry";
 
 const meta = {
   title: "Production/Conversation recap",
   component: RecapCard,
+  decorators: [
+    (Story) => (
+      <ConversationFrame>
+        <ConversationStream>
+          <ConversationTimeline
+            state="ready"
+            items={[
+              {
+                id: messageId,
+                kind: "user",
+                content: <UserMessage sourceText={message} onCopy={() => {}} />,
+              },
+            ]}
+            recap={{ after: messageId, content: <Story /> }}
+            onJumpToLatest={() => {}}
+          />
+        </ConversationStream>
+      </ConversationFrame>
+    ),
+  ],
 } satisfies Meta<typeof RecapCard>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -11,7 +36,7 @@ const recap = {
   recap:
     "Keskustelussa selvitettiin kirjautumisen paluureitti. Testit läpäisivät paikallisen ajon.",
   next: "Tarkista toiminta selaimessa",
-  through: "synthetic_entry",
+  through: messageId,
   generated_at: 1750000000000,
 };
 export const Current: Story = {

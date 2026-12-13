@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { MemoryRouter } from "react-router";
@@ -15,7 +16,9 @@ import { ConversationStore } from "./conversationStore";
 import type { Status } from "./conversations";
 import * as conversations from "./conversations";
 import { creationKeys } from "./heldMessages";
+import type { HistoryPage } from "./history";
 import type { Agent, Workspace } from "./snapshot";
+import { feedRows } from "./useReadingPosition";
 
 // The person's input while the conversation view becomes ready: what they
 // type and send in the view of a conversation being created or still
@@ -61,6 +64,7 @@ let sent: string[];
 let wakes: number;
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -147,6 +151,102 @@ const waiting = () =>
   [...document.querySelectorAll("[data-testid=waiting-message]")].map(
     (bubble) => bubble.querySelector("[data-testid=user-content]")?.textContent,
   );
+
+describe("the conversation recap", () => {
+  it("follows the native turn without becoming a reading anchor and stays dismissed until a newer recap", async () => {
+    const recapRead: conversations.RecapRead = {
+      latest_message: "last-reply",
+      latest_message_at: null,
+      recap: {
+        through: "last-reply",
+        recap: "A synthetic recap.",
+        next: "",
+        trigger: "manual",
+        generated_at: 1750000000000,
+      },
+    };
+    const read = vi
+      .spyOn(conversations, "readRecap")
+      .mockResolvedValue(recapRead);
+    const first = render(view({ id: agent }));
+    await act(() => transport.deliver("status 1"));
+    const history: HistoryPage = {
+      schema_version: 1,
+      agent_id: agent,
+      native_revision: "first-recap",
+      boundary_found: true,
+      older_complete: true,
+      entries: [
+        {
+          entry_key: "turn-start",
+          kind: "assistant",
+          blocks: [
+            { type: "text", text: "One step" },
+            { type: "toolCall", tool_call_id: "call-1", tool_name: "read" },
+          ],
+          content: { media_type: "text/plain", text: "", complete: true },
+        },
+        {
+          entry_key: "last-reply",
+          kind: "assistant",
+          blocks: [
+            { type: "toolCall", tool_call_id: "call-2", tool_name: "read" },
+          ],
+          content: { media_type: "text/plain", text: "", complete: true },
+        },
+        {
+          entry_key: "tool-result",
+          kind: "tool",
+          tool_call_id: "call-2",
+          content: {
+            media_type: "text/plain",
+            text: "Synthetic result",
+            complete: true,
+          },
+        },
+        // A later stream row is not a newer message covered by the recap.
+        {
+          entry_key: "later-tool",
+          kind: "bash",
+          content: {
+            media_type: "text/plain",
+            text: "Synthetic output",
+            complete: true,
+          },
+        },
+      ],
+    };
+    await act(() => {
+      store.applyPage(agent, history);
+    });
+    const stream = screen.getByTestId("conversation-stream");
+    const row = (await screen.findByTestId("recap-card")).closest("li");
+    expect(row?.previousElementSibling?.getAttribute("data-kind")).toBe(
+      "assistant",
+    );
+    expect(row?.nextElementSibling?.getAttribute("data-kind")).toBe("bash");
+    expect(Array.from(feedRows(stream))).not.toContain(row);
+
+    fireEvent.click(screen.getByTestId("recap-dismiss"));
+    expect(screen.queryByTestId("recap-card")).toBeNull();
+    first.unmount();
+    read.mockClear();
+    render(view({ id: agent }));
+    await waitFor(() => expect(read).toHaveBeenCalledWith(agent));
+    expect(screen.queryByTestId("recap-card")).toBeNull();
+
+    const written = recapRead.recap;
+    if (!written) throw new Error("missing synthetic recap");
+    read.mockResolvedValue({
+      ...recapRead,
+      recap: { ...written, generated_at: written.generated_at + 1 },
+    });
+    await act(() => {
+      store.applyPage(agent, { ...history, native_revision: "newer-recap" });
+    });
+    expect(await screen.findAllByTestId("recap-card")).toHaveLength(1);
+  });
+});
 
 describe("the conversation view while it becomes ready", () => {
   it("shows one retry card when a cold status read fails and keeps unsendable input", async () => {

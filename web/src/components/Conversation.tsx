@@ -39,9 +39,15 @@ export function ConversationTimeline({
   problem,
   onJumpToLatest,
   sinceAway,
+  recap,
 }: {
   state: "loading" | "ready" | "empty" | "error" | "stale" | "unavailable";
-  items: (TimelineItem & { kind?: string; awayEntry?: string })[];
+  items: (TimelineItem & {
+    kind?: string;
+    awayEntry?: string;
+    messageThrough?: string;
+  })[];
+  recap?: { after?: string; content: ReactNode };
   sinceAway?: {
     first?: string;
     total: number;
@@ -59,6 +65,26 @@ export function ConversationTimeline({
   problem?: ProblemView;
   onJumpToLatest: () => void;
 }) {
+  // Match a native message even when it is grouped into a turn or its row
+  // keeps the ID of an optimistic message. If history has not rendered that
+  // message, the current recap still has a place at the end of the stream.
+  const after = recap?.after;
+  const index = after
+    ? items.findIndex(
+        (item) =>
+          item.id === after ||
+          item.awayEntry === after ||
+          item.messageThrough === after,
+      )
+    : -1;
+  const insertAt = index < 0 ? items.length : index + 1;
+  const rows = recap
+    ? [
+        ...items.slice(0, insertAt),
+        { id: "conversation-recap", kind: "recap", content: recap.content },
+        ...items.slice(insertAt),
+      ]
+    : items;
   return (
     <section
       data-testid="conversation-timeline"
@@ -89,7 +115,7 @@ export function ConversationTimeline({
         {txt.loading}
       </p>
       <ol className="ah-feed">
-        {items.map((item) => (
+        {rows.map((item) => (
           <Fragment key={item.id}>
             {item.awayEntry && sinceAway?.first === item.awayEntry ? (
               <li
