@@ -17,7 +17,7 @@ it carries. To upgrade, deliver the successor release and change only
 
 ### Changed
 
-- Wide conversations put Explain and Archive directly in the header, show the Git branch even when clean, and let you rename by pressing the title. Narrow conversations and phones keep the actions menu. Recaps still appear automatically and can be refreshed from their card.
+- Wide conversations show Explain, Archive, and the Git branch in the header. Hover over the title or focus it to see the rename pencil. Narrow conversations and phones keep the actions menu. The header's recap and new-title shortcuts are gone; recaps still appear automatically and can be refreshed from their card.
 
 <!-- oss-changelog:unreleased-end -->
 

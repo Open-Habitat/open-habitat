@@ -26,6 +26,7 @@ export type HeaderLayout = {
  * conversation narrows it as much as a small window does). */
 export function useHeaderLayout(
   header: RefObject<HTMLElement | null>,
+  onCompactChange: (compact: boolean) => void,
 ): HeaderLayout {
   const [layout, setLayout] = useState<HeaderLayout>({
     phone: typeof window.matchMedia !== "function",
@@ -41,6 +42,7 @@ export function useHeaderLayout(
     )
       return;
     const phone = window.matchMedia("(max-width: 800px)");
+    let wasCompact: boolean | undefined;
     const read = () => {
       const width = element.clientWidth;
       const next = {
@@ -48,6 +50,10 @@ export function useHeaderLayout(
         narrow: !phone.matches && width < NARROW_COLUMN,
         words: !phone.matches && width >= WORDS_COLUMN,
       };
+      const compact = next.phone || next.narrow;
+      if (wasCompact !== undefined && compact !== wasCompact)
+        onCompactChange(compact);
+      wasCompact = compact;
       setLayout((previous) =>
         previous.phone === next.phone &&
         previous.narrow === next.narrow &&
@@ -64,7 +70,7 @@ export function useHeaderLayout(
       resize.disconnect();
       phone.removeEventListener("change", read);
     };
-  }, [header]);
+  }, [header, onCompactChange]);
   return layout;
 }
 

@@ -187,6 +187,18 @@ for (const width of [860, 1000, 1280, 1600]) {
       await expect(header.locator(".ah-details-popover")).toBeVisible();
       await header.getByTestId("header-details").press("Enter");
       await expect(header.locator(".ah-details-popover")).toHaveCount(0);
+      await header.getByTestId("header-details").focus();
+      await header.evaluate((el) => {
+        el.style.width = "519px";
+      });
+      await expect(header.getByTestId("conversation-menu")).toBeFocused();
+      await header.evaluate((el) => {
+        el.style.width = "520px";
+      });
+      await expect(header.getByTestId("header-details")).toBeFocused();
+      await header.evaluate((el) => {
+        el.style.removeProperty("width");
+      });
 
       // A held synthetic turn keeps Archive in place; keyboard focus on its
       // help trigger reveals the reason without making the action pressable.

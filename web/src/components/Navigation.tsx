@@ -2,9 +2,11 @@ import {
   type CSSProperties,
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -2110,13 +2112,35 @@ export function AgentHeader({
   const archiving = archive ? archiveAction(archive) : undefined;
   const frame = useRef<HTMLElement>(null);
   const topline = useRef<HTMLDivElement>(null);
+  const detailsButton = useRef<HTMLButtonElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const readingActions = useRef<HTMLDivElement>(null);
+  const transferFocus = useRef(false);
+  const onCompactChange = useCallback((compact: boolean) => {
+    const active = document.activeElement;
+    transferFocus.current = compact
+      ? active === detailsButton.current ||
+        !!readingActions.current?.contains(active)
+      : active === menuButton.current;
+  }, []);
+  const { phone, narrow, words } = useHeaderLayout(frame, onCompactChange);
+  const compact = phone || narrow;
   const { panel: detailsPanel, toggleFrom: toggleDetailsFrom } =
-    useDetailsPopover(detailsExpanded, toggleDetails, frame, menuButton);
+    useDetailsPopover(
+      detailsExpanded,
+      toggleDetails,
+      frame,
+      compact ? menuButton : detailsButton,
+    );
   const onToggleDetails = ({ target }: PressEvent) =>
     toggleDetailsFrom(target instanceof HTMLElement ? target : null);
-  const { phone, narrow, words } = useHeaderLayout(frame);
-  const compact = phone || narrow;
+  useLayoutEffect(() => {
+    if (!transferFocus.current) return;
+    transferFocus.current = false;
+    // Move only focus the replaced control lost, not focus elsewhere.
+    if (document.activeElement !== document.body) return;
+    (compact ? menuButton : detailsButton).current?.focus();
+  }, [compact]);
   const phoneReadout = usePhoneHeaderReadout(topline);
   const explain = useExplainMode();
   const detailsId = useId();
@@ -2297,6 +2321,7 @@ export function AgentHeader({
         {compact ? null : (
           <ControlButton
             data-testid="header-details"
+            ref={detailsButton}
             size="row"
             className="ah-topbar-icon"
             variant="quiet"
@@ -2371,7 +2396,7 @@ export function AgentHeader({
             </span>
           ) : null}
           {compact ? null : (
-            <div className="ah-header-primary-actions">
+            <div className="ah-header-primary-actions" ref={readingActions}>
               <ControlButton
                 data-testid="header-explain"
                 size="inline"
