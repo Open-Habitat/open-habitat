@@ -241,6 +241,10 @@ test("@browser-conversation latest action follows expanded output", async ({
   await expect(page.locator(".ah-agent-turn .ah-markdown[style]")).toHaveCount(
     0,
   );
+  // The reload came moments after the reply, before it had been on screen
+  // long enough to count as read, so it opens as new since away. Read it at
+  // the end first: its own jump would otherwise stand in for the latest one.
+  await expect(page.locator("[data-away-unread]")).toHaveCount(0);
   await page.getByTestId("history-stage-toggle").click();
   const bash = page
     .getByTestId("tool-row")
