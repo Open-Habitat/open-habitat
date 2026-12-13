@@ -13,8 +13,8 @@ The narrow column and phone still use Lukema and its ⋯ menu. The two retired e
 
 ## Verification
 
-- Focused web checks: 299 files, 2,596 tests. The Storybook production build completed.
-- Final Chromium repeats (`--repeat-each=3`, two workers): 15 ordinary and 30 lab cases passed. These covered headers, keyboard focus and the resize boundary, archive refusal, Details dismissal, Finnish and English, and Explain mode. The broader focused runs also exercised the recap card's refresh, archive restore and close, automatic title activity, and the optional guide. No whole browser suite or clean gate was run.
+- Focused web checks on the final base: 300 files, 2,602 tests. The Storybook production build completed.
+- Chromium repeats (`--repeat-each=3`, two workers): 15 ordinary and 30 lab cases passed. The wider focused runs also exercised archive restore and close, automatic title activity, and the optional guide. After integrating the model-chip and recap-stream changes, 17 targeted cases passed, including desktop and phone headers, Explain, Details, and the recap refresh. After the read-only scroll change landed, the two archive and Details cases for native history passed again. No whole browser suite or clean gate was run.
 - An unrelated malformed-status banner assertion also failed on unchanged `main` with the same seed. It was filed unlaned as `moderately-military-governor`.
 - Synthetic Chromium screenshots and paired HTML are in `/var/tmp/agent-keep/wide-header-actions/`. The captured views include 1600, 1280, 1000 and 860 px with the sidebar expanded, the column beside an open editor, a held agent turn, and 390/360 px phones, in light and dark. Nothing from a real installation was captured.
 - Focused self-review and one independent review (GPT-6 Astra) covered layout, keyboard focus, archive availability, Explain protection and the recap refresh. The reviewer found that focus was lost when the focused action disappeared at the 520 px breakpoint. Focus now follows the replacement control without moving it from other parts of the page; the browser test crosses the boundary both ways.
