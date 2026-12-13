@@ -613,14 +613,14 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			live := agent["process"] == "terminal_observed_live" || agent["process"] == "daemon_managed_live"
 			rest, _ := agent["rest"].(map[string]any)
 			asleep := rest != nil && rest["awake"] != true && agent["archive"] == "active"
-			if !ok || !live && !asleep {
-				continue
-			}
 			var scan branchScan
-			if facts != nil {
-				scan, ok = facts.sessions.branch(session.path, cfg.UID)
-			} else {
-				scan, ok = scanBranchFile(session.path, cfg.UID)
+			ok = ok && (live || asleep)
+			if ok {
+				if facts != nil {
+					scan, ok = facts.sessions.branch(session.path, cfg.UID)
+				} else {
+					scan, ok = scanBranchFile(session.path, cfg.UID)
+				}
 			}
 			if ok {
 				scans = append(scans, scan)
@@ -639,9 +639,6 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 			if ok && rest != nil && agent["archive"] == "active" && scan.turnCut {
 				agent["interrupted_turn"] = true
 			}
-			if waiting, has := agent["waiting_on"].([]waitingProcess); ok && has {
-				markWaitsBeforeTurn(waiting, scan.turnAt)
-			}
 			// The turn's answer, by which the browser knows a turn ended that
 			// the person may not have seen, however it missed the turn's event.
 			if ok && scan.reply != "" && scan.replyAt > 0 && agent["archive"] == "active" {
@@ -649,6 +646,10 @@ func snapshotHandlerWithForges(cfg transport.Config, trusted func(*http.Request)
 				if waiting, ok := agent["waiting_on"].([]waitingProcess); ok && waitReplies[session.id] == scan.reply && ownsLiveWakeWait(waiting, scan.turnAt, scan.replyAt) && agent["failure"] == nil && !scan.turnCut {
 					agent["reply_wait"] = "live"
 				}
+			}
+			if waiting, has := agent["waiting_on"].([]waitingProcess); has {
+				markWaitsBeforeTurn(waiting, scan.turnAt)
+				agent["waiting_on"] = displayWaiting(waiting)
 			}
 		}
 		// A place with conversations gets its Git summary, for the top bar's

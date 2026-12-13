@@ -1,5 +1,7 @@
 import { liveText } from "../i18n";
+import { factSeparator } from "../i18n/facts";
 import { statusText } from "../text/status";
+import { wakeFull, wakeShort } from "./wakeTime";
 
 const txt = liveText(statusText);
 /** Derive UI channels only from observed host facts, never from translated labels. */
@@ -10,6 +12,8 @@ export interface WaitingOn {
   kind: "process" | "taskfleet_wait";
   run_ids: string[];
   before_turn?: true;
+  started_at?: number;
+  command_preview?: string;
 }
 /**
  * Whether the conversation waits for this process. A Taskfleet wait always
@@ -43,6 +47,7 @@ export interface AgentPresentation {
   activity: "working" | "waiting" | "waiting_background" | "closed" | "unknown";
   activityLabel: string;
   activityShortLabel: string;
+  backgroundWait?: BackgroundWait;
   controlLabel: string;
   attentionLabel?: string;
   operationLabel?: string;
@@ -72,8 +77,9 @@ export function agentPresentation(facts: AgentFacts): AgentPresentation {
     !facts.pendingQuestion &&
     !facts.connectionLost &&
     facts.runActive !== true &&
-    !!facts.waitingOn?.some(waitedFor);
-  const backgroundLabel = txt.activity.background;
+    !facts.intentionallyClosed
+      ? summarizeWaits(facts.waitingOn)
+      : undefined;
   const activity = facts.intentionallyClosed
     ? "closed"
     : working
@@ -88,7 +94,7 @@ export function agentPresentation(facts: AgentFacts): AgentPresentation {
     : working
       ? txt.activity.working
       : background
-        ? backgroundLabel
+        ? txt.activity.background
         : waiting
           ? txt.activity.waiting
           : txt.activity.unknown;
@@ -111,10 +117,11 @@ export function agentPresentation(facts: AgentFacts): AgentPresentation {
       : working
         ? txt.activity.workingShort
         : background
-          ? backgroundLabel
+          ? txt.activity.background
           : waiting
             ? txt.activity.waitingShort
             : txt.activity.unknown,
+    backgroundWait: background,
     controlLabel:
       facts.control === "read_only"
         ? txt.control.readOnly
@@ -127,6 +134,71 @@ export function agentPresentation(facts: AgentFacts): AgentPresentation {
     operationLabel,
     running,
   };
+}
+
+export interface BackgroundWait {
+  label: string;
+  since?: number;
+  first: WaitingOn;
+}
+
+function summarizeWaits(
+  items: WaitingOn[] | undefined,
+): BackgroundWait | undefined {
+  const waiting = items?.filter(waitedFor) ?? [];
+  const first =
+    waiting.find((wait) => wait.kind === "taskfleet_wait") ?? waiting[0];
+  if (!first) return;
+
+  const workers = new Map<string, string>();
+  const processes: string[] = [];
+  let since: number | undefined;
+  for (const wait of waiting) {
+    if (
+      wait.started_at !== undefined &&
+      (since === undefined || wait.started_at < since)
+    ) {
+      since = wait.started_at;
+    }
+    if (wait.kind === "taskfleet_wait") {
+      for (const id of wait.run_ids) {
+        const title = wait.spinoff?.find((run) => run.run_id === id)?.title;
+        if (title || !workers.has(id)) workers.set(id, title || "");
+      }
+    } else {
+      processes.push(wait.command_preview || wait.name);
+    }
+  }
+  const workerLabel =
+    workers.size > 1
+      ? txt.wait.workers(workers.size)
+      : workers.values().next().value ||
+        (first.kind === "taskfleet_wait" ? txt.wait.worker : "");
+  const processLabel =
+    processes.length > 1 ? txt.wait.processes(processes.length) : processes[0];
+  return {
+    label: txt.wait.for(
+      [workerLabel, processLabel].filter(Boolean).join(factSeparator()),
+    ),
+    since,
+    first,
+  };
+}
+
+export function waitCaption(wait: BackgroundWait, now?: number): string {
+  return [wait.label, waitSinceCaption(wait.since, now)]
+    .filter(Boolean)
+    .join(factSeparator());
+}
+
+export function waitSinceCaption(
+  since: number | undefined,
+  now = Date.now(),
+  compact = false,
+): string | undefined {
+  return since === undefined
+    ? undefined
+    : txt.wait.since(compact ? wakeShort(since, now) : wakeFull(since, now));
 }
 
 export function waitingName(item: WaitingOn): string {

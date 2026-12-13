@@ -1,5 +1,56 @@
 import { describe, expect, it } from "vitest";
-import { agentPresentation } from "./agentPresentation";
+import { agentPresentation, type WaitingOn } from "./agentPresentation";
+
+it("names the awaited run once and dates the wait, not an older service", () => {
+  const service: WaitingOn = {
+    kind: "process",
+    process_id: "old",
+    name: "watch",
+    run_ids: [],
+    before_turn: true,
+    started_at: 10,
+  };
+  const worker: WaitingOn = {
+    kind: "taskfleet_wait",
+    process_id: "wait",
+    name: "taskfleet run wait",
+    run_ids: ["run"],
+    started_at: 20,
+    spinoff: [
+      {
+        run_id: "run",
+        title: "Sort the fixtures",
+        status: "running",
+        landed: false,
+        commit: null,
+      },
+    ],
+  };
+  const facts = { process: "daemon_managed_live", runActive: false };
+  const first = agentPresentation({
+    ...facts,
+    waitingOn: [worker],
+  }).backgroundWait;
+  const repeated = agentPresentation({
+    ...facts,
+    waitingOn: [
+      service,
+      worker,
+      { ...worker, process_id: "second", started_at: 30 },
+    ],
+  }).backgroundWait;
+  expect(first?.label).toContain("Sort the fixtures");
+  expect(repeated?.label).toBe(first?.label);
+  expect(repeated?.since).toBe(20);
+  const other = { ...worker, process_id: "third", run_ids: ["other"] };
+  expect(
+    agentPresentation({ ...facts, waitingOn: [worker, other] }).backgroundWait
+      ?.label,
+  ).not.toContain("Sort the fixtures");
+  expect(
+    agentPresentation({ ...facts, waitingOn: [service] }).backgroundWait,
+  ).toBeUndefined();
+});
 
 describe("agent presentation", () => {
   it("distinguishes an open idle controller from an unexplained exit", () => {

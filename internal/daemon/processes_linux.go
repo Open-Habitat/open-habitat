@@ -175,8 +175,9 @@ type waitingProcess struct {
 	RunIDs  []string         `json:"run_ids"`
 	// BeforeTurn says the process started before the person began the
 	// conversation's latest turn (see markWaitsBeforeTurn).
-	BeforeTurn   bool `json:"before_turn,omitempty"`
-	start        int64
+	BeforeTurn   bool   `json:"before_turn,omitempty"`
+	StartedAt    int64  `json:"started_at,omitempty"`
+	Preview      string `json:"command_preview,omitempty"`
 	verifiedWake bool
 }
 
@@ -190,7 +191,7 @@ func markWaitsBeforeTurn(waiting []waitingProcess, turnAt int64) {
 		return
 	}
 	for i := range waiting {
-		if waiting[i].start > 0 && waiting[i].start < turnAt {
+		if waiting[i].StartedAt > 0 && waiting[i].StartedAt < turnAt {
 			waiting[i].BeforeTurn = true
 		}
 	}
@@ -294,13 +295,50 @@ func inventoryWaiting(inv processInventory) []waitingProcess {
 		if p.Status != "running" || p.Wakes == nil || !*p.Wakes {
 			continue
 		}
-		kind := "process"
-		if taskfleetPending(p.Spinoff) {
-			kind = "taskfleet_wait"
+		wait := waitingProcess{Spinoff: p.Spinoff, ID: p.ID, Name: p.Name, Kind: "process", RunIDs: p.RunIDs, StartedAt: p.Start, verifiedWake: p.verifiedWake}
+		if len(p.RunIDs) > 0 {
+			wait.Kind = "taskfleet_wait"
+		} else if preview := strings.TrimSpace(p.Preview); len(preview) > 72 {
+			wait.Preview = prefixBytes(preview, 69) + "…"
+		} else {
+			wait.Preview = preview
 		}
-		waiting = append(waiting, waitingProcess{Spinoff: p.Spinoff, ID: p.ID, Name: p.Name, Kind: kind, RunIDs: p.RunIDs, start: p.Start, verifiedWake: p.verifiedWake})
+		waiting = append(waiting, wait)
 	}
 	return waiting
+}
+
+// displayWaiting excludes Taskfleet operands known to have ended, even if
+// the wait command is still unwinding. An unread run is not an ended run:
+// the live process still waits and we just don't have a title for its target.
+func displayWaiting(waiting []waitingProcess) []waitingProcess {
+	result := make([]waitingProcess, 0, len(waiting))
+	for _, wait := range waiting {
+		if wait.Kind == "taskfleet_wait" {
+			var runs []processSpinoff
+			var ids []string
+			ended := map[string]bool{}
+			for _, run := range wait.Spinoff {
+				switch run.Status {
+				case "done", "failed", "cancelled":
+					ended[run.RunID] = true
+				default:
+					runs = append(runs, run)
+				}
+			}
+			for _, id := range wait.RunIDs {
+				if !ended[id] {
+					ids = append(ids, id)
+				}
+			}
+			if len(ids) == 0 {
+				continue
+			}
+			wait.Spinoff, wait.RunIDs = runs, ids
+		}
+		result = append(result, wait)
+	}
+	return result
 }
 
 // ownsLiveWakeWait is narrower than waiting_on (the display inventory).
@@ -309,11 +347,11 @@ func inventoryWaiting(inv processInventory) []waitingProcess {
 func ownsLiveWakeWait(waiting []waitingProcess, turnAt, replyAt int64) bool {
 	live := false
 	for _, wait := range waiting {
-		if !wait.verifiedWake || wait.start <= 0 || wait.start > replyAt {
+		if !wait.verifiedWake || wait.StartedAt <= 0 || wait.StartedAt > replyAt {
 			continue
 		}
 		if len(wait.RunIDs) == 0 {
-			live = live || turnAt > 0 && wait.start >= turnAt
+			live = live || turnAt > 0 && wait.StartedAt >= turnAt
 			continue
 		}
 		if len(wait.Spinoff) != len(wait.RunIDs) {

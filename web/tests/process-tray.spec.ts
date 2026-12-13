@@ -161,10 +161,14 @@ test("@process-tray unavailable native inventory is not an empty list", async ({
 test("@process-tray waiting facts flow through header, recap, home and typed completion, then a native wake becomes steerable", async ({
   page,
 }) => {
-  let phase: "process" | "spinoff" | "question" | "working" = "process";
+  let phase: "process" | "spinoff" | "ended" | "wake" | "question" | "working" =
+    "process";
   const inventory = structuredClone(inventoryFixture) as ProcessInventory;
   inventory.interrupted = [];
   const record = inventory.processes[0];
+  record.started_at = Date.now() - 3 * 60_000;
+  const started = new Date(record.started_at).toISOString();
+  const wakesAt = new Date(Date.now() + 60 * 60_000).toISOString();
   const runId = "01m51veyk0hsa1br34epkr2rpg";
   await page.route("**/api/v1/conversations/*/processes**", (route) =>
     route.fulfill({
@@ -214,15 +218,38 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
             }
           : null;
       agent.activity = phase === "working" ? "running" : "idle";
-      agent.waiting_on = [
-        {
-          process_id: record.id,
-          name: record.name,
-          kind: phase === "spinoff" ? "taskfleet_wait" : "process",
-          run_ids: record.run_ids,
-          ...(record.spinoff ? { spinoff: record.spinoff } : {}),
-        },
-      ];
+      agent.waiting_on =
+        phase === "ended" || phase === "wake"
+          ? []
+          : [
+              {
+                process_id: record.id,
+                name: record.name,
+                kind: phase === "process" ? "process" : "taskfleet_wait",
+                started_at: record.started_at,
+                ...(phase === "process"
+                  ? { command_preview: record.command_preview }
+                  : {}),
+                run_ids: record.run_ids,
+                ...(record.spinoff ? { spinoff: record.spinoff } : {}),
+              },
+            ];
+      agent.reply_wait =
+        phase === "process" || phase === "spinoff" ? "live" : "none";
+      agent.last_reply = { id: "done1", at: started };
+      if (phase === "wake") {
+        agent.wakes = [
+          {
+            id: "wk_0123456789abcdef",
+            at: wakesAt,
+            set_at: started,
+            set_by: "agent",
+            note: "Check the report",
+          },
+        ];
+      } else {
+        delete agent.wakes;
+      }
     }
     await route.fulfill({ response, json: body });
   });
@@ -289,8 +316,25 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
     .click();
   await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
   const header = page.locator(".ah-agent-header");
-  await page.getByRole("navigation").getByTestId("snapshot-refresh").click();
-  await expect(header.getByTestId("process-waiting")).toBeVisible();
+  await expect(page).toHaveURL(/conversation=pi(?:%3A|:)/);
+  const agentId = new URL(page.url()).searchParams.get("conversation");
+  const runningRow = page
+    .getByTestId("rail-running")
+    .getByTestId(`agent-item-${agentId}`);
+  const quietRow = page
+    .getByTestId("rail-quiet")
+    .getByTestId(`agent-item-${agentId}`);
+  const refresh = () =>
+    page.getByRole("navigation").getByTestId("snapshot-refresh").click();
+  await refresh();
+  const process = header.getByTestId("process-waiting");
+  await expect(process).toBeVisible();
+  await expectNativeContent(process, record.command_preview, {});
+  await expect(process.locator("time")).toHaveAttribute("datetime", started);
+  await expect
+    .poll(() => runningRow.getAttribute("title"))
+    .toContain(record.command_preview);
+  await expect(runningRow.locator("time")).toHaveAttribute("datetime", started);
   await expect(page.getByTestId("process-completion-toggle")).toBeVisible();
   // The recap card is only "Tilannekatsaus"; the header says who waits.
   const recapCard = page.getByTestId("recap-card");
@@ -314,7 +358,31 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
     },
   ];
   await page.getByRole("navigation").getByTestId("snapshot-refresh").click();
-  await expect(header.getByTestId("spinoff-waiting")).toBeVisible();
+  const worker = header.getByTestId("spinoff-waiting");
+  await expect(worker).toBeVisible();
+  await expectNativeContent(worker, "README", {});
+  await expect(worker.locator("time")).toHaveAttribute("datetime", started);
+  await expect(runningRow).toHaveAttribute("title", /README/);
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(worker).toBeVisible();
+  expect(
+    await worker.evaluate((el) => {
+      const bounds = el.getBoundingClientRect();
+      return (
+        bounds.left >= 0 &&
+        bounds.right <= innerWidth &&
+        parseFloat(getComputedStyle(el).fontSize) > 0
+      );
+    }),
+  ).toBe(true);
+  const toolbar = await page.locator(".ah-mobile-toolbar").boundingBox();
+  const heading = await header.getByRole("heading", { level: 1 }).boundingBox();
+  expect(toolbar).not.toBeNull();
+  expect(heading?.x).toBeGreaterThanOrEqual(
+    (toolbar?.x ?? 0) + (toolbar?.width ?? 0),
+  );
+  if (desktop) await page.setViewportSize(desktop);
   const waitingRow = page.locator(".ah-waiting-spinoff");
   await expect(waitingRow).toHaveCount(1);
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -336,7 +404,26 @@ test("@process-tray waiting facts flow through header, recap, home and typed com
   ).toBeLessThan(1);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const agentUrl = page.url();
-  const agentId = new URL(agentUrl).searchParams.get("conversation");
+  phase = "ended";
+  await refresh();
+  await expect(worker).toHaveCount(0);
+  await expect(runningRow).toHaveCount(0);
+  phase = "wake";
+  await refresh();
+  await expect(quietRow.getByTestId("rail-wake-time")).toHaveAttribute(
+    "datetime",
+    wakesAt,
+  );
+  await expect(page.getByTestId("wake-chip-time")).toHaveAttribute(
+    "datetime",
+    wakesAt,
+  );
+  await expect(worker).toHaveCount(0);
+  await expect(process).toHaveCount(0);
+  await expect(runningRow).toHaveCount(0);
+  phase = "spinoff";
+  await refresh();
+  await expect(worker).toBeVisible();
   const homeCard = page
     .getByTestId(/^conversation-card-/)
     .and(page.locator(`[data-agent-id="${agentId}"]`));

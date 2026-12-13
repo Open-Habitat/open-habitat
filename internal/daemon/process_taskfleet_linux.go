@@ -156,7 +156,11 @@ func showProcessSpinoff(ctx context.Context, binary, home string, env []string, 
 	if state == "failed" && !preserved && !failedWorkGone(d) {
 		state = "unknown"
 	}
-	return processSpinoff{state, preserved, id, prefixBytes(d.Title, 200), d.Status, d.Landed, commit}, settledSpinoff(d), true
+	title := strings.TrimSpace(d.Title)
+	if resident := d.resident(); title == "" && resident != nil {
+		title = resident.Name
+	}
+	return processSpinoff{state, preserved, id, prefixBytes(title, 200), d.Status, d.Landed, commit}, settledSpinoff(d), true
 }
 func processRunHome(p *piRPC) (string, []string) {
 	if p.cmd == nil {
@@ -170,15 +174,6 @@ func processRunHome(p *piRPC) (string, []string) {
 	}
 	return home, p.cmd.Env
 }
-func taskfleetPending(runs []processSpinoff) bool {
-	for _, run := range runs {
-		if run.Status == "pending" || run.Status == "running" {
-			return true
-		}
-	}
-	return false
-}
-
 func enrichProcessEntry(parent context.Context, home string, session nativeSession, entry *historyEntry) {
 	ctx, cancel := context.WithTimeout(parent, 500*time.Millisecond)
 	defer cancel()

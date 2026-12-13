@@ -35,6 +35,11 @@ import {
 import { formatDate, textNow, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { processTrayText } from "../text/processTray";
+import {
+  type BackgroundWait,
+  waitCaption,
+  waitSinceCaption,
+} from "./agentPresentation";
 import { ControlButton } from "./ControlElements";
 import { Icon } from "./Icon";
 import { PiToolUse } from "./PiBlocks";
@@ -841,46 +846,45 @@ function joinProcess(
   }
 }
 
-export function ProcessWaitingChip({ label }: { label: string }) {
-  const txt = useText(processTrayText);
+export function ProcessWaitingChip({
+  wait,
+  now,
+}: {
+  wait: BackgroundWait;
+  now: number;
+}) {
   const openSpinoff = useOpenSpinoff();
   const context = useContext(Context);
-  const awaited = context?.inventory?.processes.filter(
-    (p) => p.status === "running" && p.wakes_agent,
-  );
-  const first =
-    awaited?.find((p) =>
-      p.spinoff?.some((r) => r.status === "pending" || r.status === "running"),
-    ) ?? awaited?.[0];
-  const name = first?.spinoff?.length
-    ? first.spinoff
-        .map((r) => `${r.title || r.run_id} · ${spinoffLabel(r)}`)
-        .join(", ")
-    : first?.name;
+  const first = wait.first;
   return (
     <ControlButton
       data-testid={
-        first?.spinoff?.length ? "spinoff-waiting" : "process-waiting"
+        first.kind === "taskfleet_wait" ? "spinoff-waiting" : "process-waiting"
       }
+      className="ah-process-waiting"
       size="row"
       variant="quiet"
-      // The top status names the state only; what is awaited is in the
-      // tooltip and in the window this opens.
-      title={
-        name
-          ? `${name}${awaited && awaited.length > 1 ? ` +${awaited.length - 1}` : ""}`
-          : txt.showWaited
-      }
-      onPress={() =>
-        first
-          ? first.run_ids.some((id) => openSpinoff(id))
-            ? undefined
-            : context?.select(first)
-          : context?.showInventory()
-      }
+      title={waitCaption(wait, now)}
+      onPress={() => {
+        if (first.run_ids.some((id) => openSpinoff(id))) return;
+        const record = context?.inventory?.processes.find(
+          (p) =>
+            p.id === first.process_id &&
+            p.status === "running" &&
+            (first.started_at === undefined ||
+              p.started_at === first.started_at),
+        );
+        if (record) context?.select(record);
+        else context?.showInventory();
+      }}
     >
       <HabitatMark state="background" size={16} />
-      {label}
+      <span className="ah-process-waiting-label">{wait.label}</span>
+      {wait.since !== undefined && (
+        <time dateTime={new Date(wait.since).toISOString()}>
+          {waitSinceCaption(wait.since, now, true)}
+        </time>
+      )}
     </ControlButton>
   );
 }

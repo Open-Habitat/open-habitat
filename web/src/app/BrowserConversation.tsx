@@ -39,7 +39,10 @@ import {
   archiveAction,
 } from "../components/ArchiveControls";
 import { attachmentsIn } from "../components/AttachmentChips";
-import { agentPresentation } from "../components/agentPresentation";
+import {
+  agentPresentation,
+  waitSinceCaption,
+} from "../components/agentPresentation";
 import { BackgroundStrip, type WorkerAsk } from "../components/BackgroundStrip";
 import { BashToolCard } from "../components/BashToolCard";
 import { CompactionNotice } from "../components/CompactionNotice";
@@ -84,10 +87,12 @@ import { SpinoffContext } from "../components/Spinoffs";
 import { goalRequest } from "../components/StartHere";
 import { WarningBanner } from "../components/WarningBanner";
 import { UnpresentedEvents } from "../components/WorkingProgress";
-import { formatDate, liveText, useText } from "../i18n";
+import { wakeFull } from "../components/wakeTime";
+import { formatDate, liveText, textNow, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { browserConversationText } from "../text/browserConversation";
 import { permissionQuestionText } from "../text/permissionQuestion";
+import { scheduledWakeText } from "../text/scheduledWake";
 import { workspaceModelText } from "../text/workspaceModel";
 import {
   AISignedInNotice,
@@ -2236,6 +2241,20 @@ function BrowserConversationContent({
         !snapshotRest.awake &&
         (snapshotRest.cause === "crash" ||
           (snapshotRest.cause !== "person" && !!archive?.interrupted_turn))));
+  const nextWake = archive?.wakes?.find(
+    (wake) => Date.parse(wake.at) > recapNow,
+  );
+  const headerWake =
+    nextWake &&
+    !statusStale &&
+    !failedTurn &&
+    !permission.open &&
+    !current?.pending_question &&
+    !presentation.operationLabel &&
+    presentation.activity !== "working" &&
+    !presentation.backgroundWait
+      ? nextWake
+      : undefined;
   const headerMark: MarkState =
     current?.state === "stopping"
       ? "stopping"
@@ -3367,27 +3386,36 @@ function BrowserConversationContent({
                   ? ""
                   : permission.open
                     ? permissionTxt.headerWaiting
-                    : restCard && rest.wake !== "awake"
-                      ? txt.rests
-                      : (presentation.operationLabel ??
-                        presentation.activityLabel)
+                    : headerWake
+                      ? textNow(scheduledWakeText).waitsWake(
+                          wakeFull(Date.parse(headerWake.at), recapNow),
+                        )
+                      : restCard && rest.wake !== "awake"
+                        ? txt.rests
+                        : (presentation.operationLabel ??
+                          presentation.activityLabel)
               }
               activityControl={
-                presentation.activity === "waiting_background" ? (
-                  <ProcessWaitingChip label={presentation.activityLabel} />
+                presentation.backgroundWait && !permission.open ? (
+                  <ProcessWaitingChip
+                    wait={presentation.backgroundWait}
+                    now={recapNow}
+                  />
                 ) : undefined
               }
               activityDetail={
                 permission.open
                   ? permission.open.action
-                  : presentation.activity === "working" && liveTurn?.working
-                    ? [
-                        liveTurn.activity,
-                        elapsed === undefined ? "" : elapsedLabel(elapsed),
-                      ]
-                        .filter(Boolean)
-                        .join(factSeparator())
-                    : undefined
+                  : headerWake
+                    ? waitSinceCaption(Date.parse(headerWake.set_at), recapNow)
+                    : presentation.activity === "working" && liveTurn?.working
+                      ? [
+                          liveTurn.activity,
+                          elapsed === undefined ? "" : elapsedLabel(elapsed),
+                        ]
+                          .filter(Boolean)
+                          .join(factSeparator())
+                      : undefined
               }
               activityKind={
                 presentation.activity === "working"

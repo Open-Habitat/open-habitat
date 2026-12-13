@@ -30,7 +30,7 @@ import {
   WorkspaceEdgeChips,
 } from "./AdaptiveRail";
 import { type ArchiveControlsProps, archiveAction } from "./ArchiveControls";
-import type { AgentPresentation } from "./agentPresentation";
+import { type AgentPresentation, waitSinceCaption } from "./agentPresentation";
 import { ControlButton, ExternalLink, LinkRow } from "./ControlElements";
 import { useExplainEntry } from "./ExplainMode";
 import { HabitatMark, type MarkAsk, type MarkState } from "./HabitatMark";
@@ -561,10 +561,13 @@ export interface AgentNavModel {
   historyLabel?: string;
   /** When the conversation last changed (the host's changed_at), Unix ms. */
   changedAt?: number;
+  /** When the oldest live wait started, Unix ms; overrides the row's age. */
+  waitSince?: number;
   /** The next pending scheduled wake, Unix ms: while it is still ahead the
    * row's end shows a clock and the time instead of the age
    * (scheduled-wake). */
   wakeAt?: number;
+  wakeSetAt?: number;
   /** The work ended in a failure the person has to look at: Pi crashed, the
    * turn ended in an error, or a worker run failed. */
   failed?: boolean;
@@ -777,7 +780,9 @@ export function AgentNavItem({
   operationLabel,
   historyLabel,
   changedAt,
+  waitSince,
   wakeAt,
+  wakeSetAt,
   failed,
   selected = false,
   kept = false,
@@ -840,7 +845,8 @@ export function AgentNavItem({
     spinoffWorking,
     spinoffIdle,
   });
-  const age = changedAt !== undefined ? changeAge(changedAt, now) : undefined;
+  const ageAt = waitSince ?? changedAt;
+  const age = ageAt !== undefined ? changeAge(ageAt, now) : undefined;
   // The browser works for this conversation: its mark takes the time's
   // place (server-browser-entry-points round 3).
   const browser = useContext(BrowserRowMarks).get(agentId);
@@ -855,7 +861,12 @@ export function AgentNavItem({
       ? {
           at: wakeAt,
           short: wakeShort(wakeAt, now),
-          said: wakeWords.waitsWake(wakeFull(wakeAt, now)),
+          said: [
+            wakeWords.waitsWake(wakeFull(wakeAt, now)),
+            waitSinceCaption(wakeSetAt, now),
+          ]
+            .filter(Boolean)
+            .join(factSeparator()),
         }
       : undefined;
   const said = [
@@ -873,7 +884,11 @@ export function AgentNavItem({
     historyLabel,
     stale ? t.stale : null,
     presence === "absent" ? t.gone : null,
-    changedAt !== undefined ? relativeRecapAge(changedAt, now) : null,
+    waitSince !== undefined
+      ? waitSinceCaption(waitSince, now)
+      : changedAt !== undefined
+        ? relativeRecapAge(changedAt, now)
+        : null,
     wake?.said,
   ]
     .filter(Boolean)
@@ -1069,7 +1084,7 @@ export function AgentNavItem({
               people ||
               wake ||
               browser ||
-              (age !== undefined && changedAt !== undefined) ? (
+              (age !== undefined && ageAt !== undefined) ? (
                 <>
                   {workspaceTag && workspaceName && !workspaceIcon ? (
                     <span
@@ -1097,10 +1112,10 @@ export function AgentNavItem({
                       />
                       {wake.short}
                     </time>
-                  ) : age !== undefined && changedAt !== undefined ? (
+                  ) : age !== undefined && ageAt !== undefined ? (
                     <time
                       className="ah-nav-time"
-                      dateTime={new Date(changedAt).toISOString()}
+                      dateTime={new Date(ageAt).toISOString()}
                     >
                       {age}
                     </time>

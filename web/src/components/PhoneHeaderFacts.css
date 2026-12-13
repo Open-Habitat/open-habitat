@@ -54,12 +54,10 @@
     flex: 1 1 0;
     min-height: var(--ah-control-row);
   }
-  .ah-agent-header .ah-title-row:has(~ .ah-header-activity),
-  .ah-agent-header .ah-title-row:has(~ [data-testid$="-waiting"]) {
+  .ah-agent-header .ah-title-row:has(~ .ah-header-activity) {
     margin-inline-start: 0;
   }
-  .ah-agent-header .ah-agent-topline > .ah-header-activity,
-  .ah-agent-header .ah-agent-topline > [data-testid$="-waiting"] {
+  .ah-agent-header .ah-agent-topline > .ah-header-activity {
     order: -1;
     align-self: flex-start;
     width: 32px;
@@ -68,6 +66,19 @@
     padding: 0;
     font-size: 0;
     margin-inline-start: calc(100px - var(--ah-topbar-pad-inline));
+  }
+  .ah-agent-header .ah-agent-topline:has(> .ah-process-waiting) {
+    flex-wrap: wrap;
+  }
+  .ah-agent-header .ah-agent-topline > .ah-process-waiting {
+    order: 2;
+    min-height: 32px;
+    width: 100%;
+    max-width: none;
+    margin-inline-start: 0;
+    padding-inline: var(--ah-s2);
+    justify-content: flex-start;
+    font-size: var(--ah-size-meta);
   }
   /* A long title takes two lines rather than one clipped one, and the
      rename button under it is a target of at least 32 px. */

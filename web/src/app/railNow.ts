@@ -1,7 +1,6 @@
 import {
   agentPresentation,
   backgroundServices,
-  waitedFor,
   waitingName,
   waitsOnWorker,
 } from "../components/agentPresentation";
@@ -288,6 +287,7 @@ export function railNow({
     const isQuiet =
       !turn && !live && !runningHeld && !checkingWaits && !crashed && !cut;
     const name = w.display_name ?? w.name;
+    const wait = presentation.backgroundWait;
     const state =
       failure === "turn_error"
         ? txt.rail.turnError
@@ -308,16 +308,13 @@ export function railNow({
                       : observed.activity === "working"
                         ? txt.rail.working
                         : observed.activity === "waiting_background"
-                          ? txt.rail.background
+                          ? (wait?.label ?? txt.rail.background)
                           : workerBusy
                             ? txt.rail.workerWorking
                             : workerIdle
                               ? txt.rail.workerWaiting
                               : observed.activityLabel;
-    const waits =
-      observed.activity === "waiting_background" && a.waiting_on?.length
-        ? a.waiting_on.filter(waitedFor).map(waitingName).join(", ")
-        : "";
+    const waitDetail = wait && state !== wait.label ? wait.label : undefined;
     // A process the agent left running behind an ended turn does not keep
     // the conversation in Käynnissä; the row still says it runs.
     // A process that does not wake the agent is one too: it runs on the
@@ -344,6 +341,7 @@ export function railNow({
     // that fired is Habitat's line in the conversation, not the row's.
     const nextWake = (current ?? a).wakes?.[0];
     const wakeAt = nextWake ? Date.parse(nextWake.at) : Number.NaN;
+    const wakeSetAt = nextWake ? Date.parse(nextWake.set_at) : Number.NaN;
     const pendingLabel = closing.has(a.agent_id) ? txt.rail.closing : undefined;
     const changedAt = a.changed_at ? Date.parse(a.changed_at) : Number.NaN;
     const model: AgentNavModel = {
@@ -357,8 +355,16 @@ export function railNow({
       workspaceIcon: icons?.get(w.workspace_id),
       changedAt: Number.isFinite(changedAt) ? changedAt : undefined,
       wakeAt: Number.isFinite(wakeAt) ? wakeAt : undefined,
+      wakeSetAt: Number.isFinite(wakeSetAt) ? wakeSetAt : undefined,
+      waitSince: wait?.since,
       failed: failed || undefined,
-      detail: [name, state, waits, servicesClause, presentation.operationLabel]
+      detail: [
+        name,
+        state,
+        waitDetail,
+        servicesClause,
+        presentation.operationLabel,
+      ]
         .filter(Boolean)
         .join(factSeparator()),
       pendingLabel,

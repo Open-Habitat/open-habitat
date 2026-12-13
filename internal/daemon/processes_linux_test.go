@@ -342,8 +342,14 @@ printf '{"schema_version":1,"data":{"run_id":"%s","kind":"spinoff","source_repo"
 	t.Setenv("PATH", home)
 	id := "01m51veyk0hsa1br34epkr2rpg"
 	runs := readProcessSpinoffs(context.Background(), home, []string{"FIXTURE_STATUS=running"}, []string{id, "bad;command"}, nativeSession{id: "11111111-1111-4111-8111-111111111111", cwd: "/synthetic/source"})
-	if len(runs) != 1 || !taskfleetPending(runs) || runs[0].Title != "Synthetic work" {
-		t.Fatal(runs)
+	yes := true
+	wrapper := processRecord{ID: "proc_abcd", Name: "wait", Status: "running", Wakes: &yes, RunIDs: []string{id}, Spinoff: runs, Start: 20, verifiedWake: true}
+	views := func(p processRecord) []waitingProcess {
+		return inventoryWaiting(processInventory{Availability: "available", Processes: []processRecord{p}})
+	}
+	waiting := displayWaiting(views(wrapper))
+	if len(waiting) != 1 || waiting[0].Kind != "taskfleet_wait" || len(waiting[0].Spinoff) != 1 || waiting[0].Spinoff[0].Title != "Synthetic work" {
+		t.Fatal(waiting)
 	}
 	wire, _ := json.Marshal(runs)
 	if strings.Contains(string(wire), "secret") || strings.Contains(string(wire), "must not cross") {
@@ -354,11 +360,25 @@ printf '{"schema_version":1,"data":{"run_id":"%s","kind":"spinoff","source_repo"
 		t.Fatal("invalid ID executed", string(queried))
 	}
 	done := readProcessSpinoffs(context.Background(), home, []string{"FIXTURE_STATUS=done"}, []string{id}, nativeSession{id: "11111111-1111-4111-8111-111111111111", cwd: "/synthetic/source"})
-	if taskfleetPending(done) {
-		t.Fatal("finished runs presented as working")
+	// Taskfleet has settled but its process-tool wrapper has not exited yet.
+	wrapper.Spinoff = done
+	if len(displayWaiting(views(wrapper))) != 0 || ownsLiveWakeWait(views(wrapper), 10, 30) {
+		t.Fatal("finished run presented as a live wait")
 	}
 	if len(done) != 1 || done[0].Commit != nil {
 		t.Fatalf("pre-rebase worker OID exposed as an integrated commit: %+v", done)
+	}
+	// A failed read of the other run isn't evidence that it settled too.
+	other := "01m53wnktnxb4w2xgdd79a66de"
+	wrapper.RunIDs = append(wrapper.RunIDs, other)
+	waiting = displayWaiting(views(wrapper))
+	if len(waiting) != 1 || !reflect.DeepEqual(waiting[0].RunIDs, []string{other}) || len(waiting[0].Spinoff) != 0 || ownsLiveWakeWait(views(wrapper), 10, 30) {
+		t.Fatalf("unread run should keep a generic wait without granting reply ownership: %+v", waiting)
+	}
+	wrapper.Spinoff = append(done, processSpinoff{RunID: other, Status: "running", State: "waiting_parent", Title: "Needs a decision"})
+	waiting = displayWaiting(views(wrapper))
+	if len(waiting) != 1 || len(waiting[0].Spinoff) != 1 || waiting[0].Spinoff[0].RunID != other || ownsLiveWakeWait(views(wrapper), 10, 30) {
+		t.Fatalf("blocked run may still have a live waiter, but not own the reply: %+v", waiting)
 	}
 }
 
@@ -537,7 +557,8 @@ func TestProcessWaitingMarksWaitsBeforeTheTurn(t *testing.T) {
 		t.Fatal(got)
 	}
 	raw, _ := json.Marshal(got)
-	if !strings.Contains(string(raw), `"process_id":"service","name":"serve","kind":"process","run_ids":[],"before_turn":true`) || strings.Count(string(raw), "before_turn") != 1 || strings.Contains(string(raw), "start") {
+	var wire []map[string]any
+	if json.Unmarshal(raw, &wire) != nil || len(wire) != 2 || wire[0]["before_turn"] != true || wire[1]["before_turn"] != nil || wire[0]["started_at"] != float64(1000) || wire[1]["started_at"] != float64(3000) {
 		t.Fatal(string(raw))
 	}
 }

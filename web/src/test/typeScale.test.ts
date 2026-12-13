@@ -66,7 +66,7 @@ const hiddenLabels: Record<string, string[]> = {
   "components/Controls.module.css": [".messageIcon"],
   "components/PhoneHeaderFacts.css": [
     ".ah-agent-header .ah-agent-topline > .ah-status",
-    '.ah-agent-header .ah-agent-topline > .ah-header-activity, .ah-agent-header .ah-agent-topline > [data-testid$="-waiting"]',
+    ".ah-agent-header .ah-agent-topline > .ah-header-activity",
   ],
   "components/components.css": [
     ".ah-rail-collapsed .ah-rail-title .ah-status",

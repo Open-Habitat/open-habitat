@@ -130,5 +130,5 @@ test("@a11y unread replies wait in Sinun vuorosi, open by keyboard, and leave it
   await expect(page.getByTestId("navigation-badge")).toHaveCount(0);
   await expect(
     page.getByTestId("rail-running").getByTestId(`agent-item-${firstId}`),
-  ).toHaveAttribute("title", /Odottaa taustatyötä · build/);
+  ).toHaveAttribute("title", /build/);
 });

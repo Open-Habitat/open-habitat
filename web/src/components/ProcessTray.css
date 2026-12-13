@@ -1,5 +1,18 @@
 /* Process pieces shared by the background strip's panel, the process window
    and the thread's process rows. Controls are the shared React Aria primitive. */
+.ah-agent-topline > .ah-process-waiting {
+  min-width: 0;
+  max-width: min(100%, 36ch);
+}
+.ah-process-waiting > :is(svg, time) {
+  flex: none;
+}
+.ah-process-waiting-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ah-process-group-heading {
   display: flex;
   align-items: center;

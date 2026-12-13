@@ -1,4 +1,4 @@
-import { catalog } from "../i18n";
+import { catalog, formatNumber, plural } from "../i18n";
 
 // The frame's status words: the connection banner (components/Status.tsx),
 // the bell's items (app/statusItems.tsx, app/StoragePressure.tsx), the rail's
@@ -89,6 +89,13 @@ const fi = {
     doneShort: "valmis",
     workingShort: "työssä",
     waitingShort: "odottaa",
+  },
+  wait: {
+    for: (what: string) => `Odottaa: ${what}`,
+    since: (at: string) => `alkaen ${at}`,
+    workers: (n: number) => `${formatNumber(n)} workeria`,
+    processes: (n: number) => `${formatNumber(n)} prosessia`,
+    worker: "workeria",
   },
   operation: {
     disconnected: "Yhteys poikki",
@@ -228,6 +235,15 @@ export const statusText = catalog(fi, {
     doneShort: "done",
     workingShort: "working",
     waitingShort: "waiting",
+  },
+  wait: {
+    for: (what) => `Waiting for: ${what}`,
+    since: (at) => `since ${at}`,
+    workers: (n) =>
+      `${formatNumber(n)} ${plural("en", n, { one: "worker", other: "workers" })}`,
+    processes: (n) =>
+      `${formatNumber(n)} ${plural("en", n, { one: "process", other: "processes" })}`,
+    worker: "a worker",
   },
   operation: {
     disconnected: "Disconnected",

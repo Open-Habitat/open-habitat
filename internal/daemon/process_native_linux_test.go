@@ -114,8 +114,9 @@ func TestProcessPinnedPiBridgeAndWake(t *testing.T) {
 	if len(inv.Processes) != 1 || inv.Processes[0].Wakes == nil || !*inv.Processes[0].Wakes {
 		t.Fatalf("missing native notify join %+v", inv)
 	}
-	if len(inventoryWaiting(inv)) != 1 {
-		t.Fatal("not waiting on native background build")
+	waiting := displayWaiting(inventoryWaiting(inv))
+	if len(waiting) != 1 || waiting[0].StartedAt != inv.Processes[0].Start || waiting[0].Preview == "" || strings.Contains(waiting[0].Preview, "synthetic-process-secret") {
+		t.Fatalf("missing or unsafe native background wait: %+v", waiting)
 	}
 	os.WriteFile(sentinel, []byte("done"), 0600)
 	select {
@@ -129,6 +130,9 @@ func TestProcessPinnedPiBridgeAndWake(t *testing.T) {
 	wait("native wake active", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return s.runActive && s.state == "accepted" })
 	// Inventory queries do not prompt, steer or disturb the active model request.
 	inv = answered("inventory during wake")
+	if len(displayWaiting(inventoryWaiting(inv))) != 0 {
+		t.Fatal("finished native process still shown as a wait")
+	}
 	if calls.Load() != 3 {
 		t.Fatal("list disturbed run")
 	}

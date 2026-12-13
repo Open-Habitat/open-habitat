@@ -918,6 +918,17 @@
                   "taskfleet_wait"
                 ]
               },
+              "started_at": {
+                "description": "When the waiting process started, in Unix milliseconds.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8640000000000000
+              },
+              "command_preview": {
+                "description": "Short redacted command preview for an ordinary process wait.",
+                "type": "string",
+                "maxLength": 72
+              },
               "before_turn": {
                 "description": "The process started before the person began the conversation's latest turn: the agent has answered the person since and handed the turn back, so it left the process running rather than ending its turn to wait for it. Absent when the process started within that turn or the turn's start is unknown.",
                 "const": true
