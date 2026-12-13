@@ -6,7 +6,7 @@ export function useDetailsPopover(
   open: boolean,
   toggle: () => void,
   header: RefObject<HTMLElement | null>,
-  menuTrigger: RefObject<HTMLButtonElement | null>,
+  fallbackTrigger: RefObject<HTMLButtonElement | null>,
 ) {
   const panel = useRef<HTMLElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -20,20 +20,24 @@ export function useDetailsPopover(
     }
   }, [open, header]);
 
+  // A column resize can replace the opener without closing Details.
+  const currentOpener = () =>
+    opener.current?.isConnected ? opener.current : fallbackTrigger.current;
   const dismiss = () => {
-    const trigger = opener.current;
+    const trigger = currentOpener();
     toggle();
     trigger?.focus({ preventScroll: true });
     if (!trigger || document.activeElement !== trigger)
-      menuTrigger.current?.focus({ preventScroll: true });
+      fallbackTrigger.current?.focus({ preventScroll: true });
   };
   useOutsidePress(
     open,
     (target) => {
-      if (panel.current?.contains(target) || opener.current?.contains(target))
+      const trigger = currentOpener();
+      if (panel.current?.contains(target) || trigger?.contains(target))
         return true;
       // Selecting Details again from the same menu toggles it closed.
-      const menuId = opener.current?.getAttribute("aria-controls");
+      const menuId = trigger?.getAttribute("aria-controls");
       return !!(menuId && document.getElementById(menuId)?.contains(target));
     },
     (event) => {
