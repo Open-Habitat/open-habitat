@@ -31,6 +31,10 @@ Before showing either plan, enforce the restriction on both explicit and inherit
 
 (via conductor) 13.12.2026: prototype round 1 (2026-12-13-vain-keskusteluun-1): direction Seuraukset chosen. Next: the schedule dialog round.
 
+### 2026-12-13T04:34:14Z · @jari
+
+(via conductor) 13.12.2026: prototype round 2 (2026-12-13-vain-keskusteluun-2): direction Keskustelussa chosen. Next: round 3, the worker pill and the agent's message.
+
 ## Part 3: prototype rounds
 
 Round 1 (Settings › Tekoäly and the model picker) is in
