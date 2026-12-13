@@ -9,6 +9,7 @@ The narrow column and phone still use Lukema and its ⋯ menu. The two retired e
 - **One rename target.** The title and pencil are one button, so there is not a second tab stop. A separate pencil would either duplicate the title press or make the title stop acting as requested.
 - **Stable rightmost archive slot.** Close and Restore use the same place and their own icon and label. During a turn, Archive keeps its space and the disabled button's hint can be reached with the keyboard. Hiding it would move Explain as the turn starts or stops.
 - **Explain toggles from the direct button.** A second press leaves Explain mode, whose header button stays visibly pressed while the mode is on. The compact menu still enters the mode, and Stop and Escape still work everywhere.
+- **Close as delivered (`done`).** The tracker reserves `fixed` for bugs; this issue keeps its original improvement type rather than being reclassified just to change the closing label.
 
 ## Verification
 

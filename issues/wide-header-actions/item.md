@@ -24,3 +24,10 @@ Implementation of `proto-wide-header` round 3, direction **1 · Sanat** (`design
 - Below 520 px and on the phone: Lukema with ⋯ unchanged.
 - Branch name in the Git chip also when clean, from 760 px (max 18 em).
 
+## Acceptance Criteria
+
+- [x] Wide and medium desktop columns use direct actions, and the narrow column and phone retain ⋯. The clean branch is shown at the wider threshold.
+- [x] The title's rename pencil and header actions are keyboard reachable. Archive stays disabled with a reason during an active turn.
+- [x] The recap and generated-title entries are gone from the header; the recap card's refresh and automatic naming still work.
+- [x] Light and dark browser evidence, focused checks, and review are recorded in [result.md](result.md).
+
