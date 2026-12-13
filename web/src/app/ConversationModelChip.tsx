@@ -18,10 +18,12 @@ export function ConversationModelChip({
   model,
   thinking,
   models,
+  chatOnly,
 }: {
   model?: string;
   thinking?: string;
   models?: ModelChoice[];
+  chatOnly?: boolean;
 }) {
   const { boundaryElement, containerPadding, maxWidth } = useConversationPane();
   const [open, setOpen] = useState(false);
@@ -74,6 +76,7 @@ export function ConversationModelChip({
         model={model}
         thinking={thinking}
         models={models}
+        chatOnly={chatOnly}
         aria-label={modelSummary(model, thinking, models)}
       />
       {open ? (

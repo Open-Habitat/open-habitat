@@ -752,6 +752,10 @@ export const parts: Record<CardId, Part> = {
   },
   M86: { kind: "once", sel: '[data-testid="default-model-impact-confirm"]' },
   M87: { kind: "nav", sel: '[data-testid="default-model-open-schedule"]' },
+  M88: {
+    kind: "info",
+    sel: '[data-testid="ai-interactive-only"], [data-testid="chat-only-uses"]',
+  },
   M07: { kind: "page", sel: page("tilannekatsaus") },
   M08: { kind: "page", sel: page("sanelu") },
   M09: { kind: "page", sel: page("koodipalvelut") },

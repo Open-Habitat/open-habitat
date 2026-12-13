@@ -100,6 +100,7 @@ A label alone does not establish that a control is available to this person.
 - [text/browserEditor.ts](text--browserEditor.ts.md)
 - [text/browserShell.tsx](text--browserShell.tsx.md)
 - [text/capacityRefusal.ts](text--capacityRefusal.ts.md)
+- [text/chatOnly.ts](text--chatOnly.ts.md)
 - [text/choiceList.ts](text--choiceList.ts.md)
 - [text/claudeSignIn.ts](text--claudeSignIn.ts.md)
 - [text/clonePage.tsx](text--clonePage.tsx.md)

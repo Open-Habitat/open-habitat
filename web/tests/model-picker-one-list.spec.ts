@@ -34,16 +34,22 @@ async function catalog(
   page: Page,
   models: object[],
   claude: "completed" | "idle",
+  registered = false,
 ) {
   let writes = 0;
-  await page.route("**/api/v1/pi/models", (route) => {
+  await page.route("**/api/v1/pi/models", async (route) => {
     if (route.request().method() !== "GET") writes++;
+    const routes = registered
+      ? (await (await page.request.get("/api/v1/server/ai-settings")).json())
+          .routes
+      : undefined;
     return route.fulfill({
       json: {
         schema_version: 1,
         default_provider: "openai-codex",
         default_model: "gpt-6-luna",
         default_thinking: "medium",
+        routes,
         models,
       },
     });
@@ -370,8 +376,9 @@ for (const china of [false, true]) {
         { provider: "qwen-token-plan-cn", id: "team-qwen", name: "Qwen" },
       ],
       "completed",
+      true,
     );
-    await newConversation(page, 1280, true, china);
+    await newConversation(page, china ? 390 : 1280, true, china);
     const trigger = page.getByTestId("composer-model-picker");
     const menu = page.getByTestId("composer-model-menu");
     await trigger.click();
@@ -424,11 +431,15 @@ for (const china of [false, true]) {
           .getByTestId("ai-interactive-only"),
       ).toBeVisible();
       await menu.getByTestId(`model-${provider}-${model}`).check();
+      await expect(
+        menu.getByTestId("chat-only-conversation-choice"),
+      ).toBeVisible();
       await menu.getByTestId("model-commit").click();
       await expect(trigger).toHaveAttribute(
         "data-model",
         `${provider}/${model}`,
       );
+      await expect(trigger.getByTestId("ai-interactive-only")).toBeVisible();
       if (provider === "kimi-coding") await trigger.click();
     }
     expect(writes()).toBe(0);

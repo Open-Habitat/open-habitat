@@ -2197,6 +2197,11 @@ const fi = {
       lead: "Avaa tämän ajastuksen. Voit valita sille oman mallin vaihtamatta oletusta.",
       try: "Avaa ajastus",
     },
+    M88: {
+      name: "Vain keskusteluihin",
+      lead: "Voit valita tämän tilauksen mallin omaan keskusteluusi, mutta et workeriin, avustajan kierrokseen tai ajastukseen.",
+      know: "Malli ei myöskään tee taustalla automaattisia otsikoita, kuvakkeita tai tilannekatsauksia.",
+    },
     M25: {
       name: "Versio",
       lead: "Palvelimen Habitat-versio ja onko tämä välilehti ajan tasalla sen kanssa.",
@@ -4856,6 +4861,11 @@ export const explainModeText = catalog(
         name: "Open schedule",
         lead: "Opens this schedule. You can give it its own model without changing the default.",
         try: "Open schedule",
+      },
+      M88: {
+        name: "Chat only",
+        lead: "You can use a model on this plan in your own conversation, but not for a worker, a helper round, or a schedule.",
+        know: "The model also doesn't generate automatic titles, icons, or recaps in the background.",
       },
       M25: {
         name: "Version",

@@ -6,6 +6,7 @@ import { liveText, useText } from "../i18n";
 import { aiOfferListText } from "../text/aiOfferList";
 import { serverAIText } from "../text/serverAI";
 import { routePresentation } from "./aiRoutePresentation";
+import { ChatOnlyMark } from "./ChatOnlyMark";
 import type { RegisteredModelRoute } from "./modelRoutes";
 import "./AIOfferList.css";
 
@@ -196,11 +197,7 @@ export function AIOfferList({
             {o.route?.payment === "subscription_key" && (
               <small>{aiText.plan}</small>
             )}
-            {o.route?.interactive_only && (
-              <small data-testid="ai-interactive-only">
-                {aiText.interactiveOnly}
-              </small>
-            )}
+            {o.route?.interactive_only && <ChatOnlyMark />}
           </span>
           {o === suggested ? (
             <span className="ah-ai-badge" data-testid="ai-suggestion">

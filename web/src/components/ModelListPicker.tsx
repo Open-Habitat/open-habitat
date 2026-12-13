@@ -4,10 +4,11 @@ import { useId, useLayoutEffect, useRef } from "react";
 import { settingsHref } from "../app/settingsRoute";
 import { liveText } from "../i18n";
 import { aiConnectionsText } from "../text/aiConnections";
+import { chatOnlyText } from "../text/chatOnly";
 import { modelListPickerText } from "../text/modelListPicker";
 import { modelsText } from "../text/models";
-import { serverAIText } from "../text/serverAI";
 import { accountRegionAndPlan, routePresentation } from "./aiRoutePresentation";
+import { ChatOnlyMark } from "./ChatOnlyMark";
 import { ControlButton, Segmented } from "./ControlElements";
 import { LetterMark } from "./Integrations";
 import { ModelGlyph, ThinkingMark } from "./ModelGlyph";
@@ -29,7 +30,7 @@ import {
 const txt = liveText(modelListPickerText);
 const words = liveText(modelsText);
 const connections = liveText(aiConnectionsText);
-const aiText = liveText(serverAIText);
+const chatOnly = liveText(chatOnlyText);
 
 function routeName(route: ModelRoute, short = false) {
   const legacy = legacyRoute(route.provider);
@@ -163,11 +164,10 @@ function RouteSection({
             </span>
           )}
         </span>
+        {route.registered?.interactive_only && <ChatOnlyMark />}
       </h3>
       {route.registered?.interactive_only && (
-        <p className="md-note" data-testid="ai-interactive-only">
-          {aiText.interactiveOnly}
-        </p>
+        <p className="md-note">{chatOnly.limit}</p>
       )}
       {route.unavailable ? (
         <p className="md-note">{connections.unavailableRow}</p>
@@ -235,6 +235,7 @@ function EmptyList({ routes }: { routes: readonly ModelRoute[] }) {
                   >
                     <LetterMark mark={r.mark} tone={r.tone} small />
                     {routeName(r, true)}
+                    {r.registered?.interactive_only && <ChatOnlyMark />}
                   </a>
                 ))}
             </div>

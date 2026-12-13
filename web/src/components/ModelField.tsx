@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { ChatOnlyMark } from "./ChatOnlyMark";
 import { controlClassName } from "./ControlElements";
 import { Icon } from "./Icon";
 import { LetterMark } from "./Integrations";
@@ -12,10 +13,12 @@ import { modelDisplayName, thinkingDisplayName } from "./modelPresentation";
 import "./ModelPicker.css";
 import "./Settings.css";
 import { liveText } from "../i18n";
+import { chatOnlyText } from "../text/chatOnly";
 import { modelsText } from "../text/models";
 import { isImeKey } from "./ime";
 
 const txt = liveText(modelsText);
+const chat = liveText(chatOnlyText);
 
 // The route a person recognizes: "Sonnet 5" can come from a subscription or a
 // key, and a broken default is usually broken in its route.
@@ -54,6 +57,7 @@ export function ModelField({
   thinking,
   auto = false,
   models,
+  chatOnly = false,
   loading,
   emptyLabel = txt.notChosen,
   problem,
@@ -70,6 +74,7 @@ export function ModelField({
   /** The value is the automatic choice, and model is what it now picks. */
   auto?: boolean;
   models?: ModelChoice[];
+  chatOnly?: boolean;
   loading?: boolean;
   /** The value when there is no model. */
   emptyLabel?: string;
@@ -131,6 +136,13 @@ export function ModelField({
     : loading
       ? txt.loading
       : emptyLabel;
+  const fieldLabel = txt.fieldLabel(
+    label,
+    auto,
+    name,
+    route?.[0],
+    thinking ? thinkingDisplayName(thinking) : undefined,
+  );
   return (
     <div
       className="s-row dm-row"
@@ -156,13 +168,7 @@ export function ModelField({
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={panelId}
-          aria-label={txt.fieldLabel(
-            label,
-            auto,
-            name,
-            route?.[0],
-            thinking ? thinkingDisplayName(thinking) : undefined,
-          )}
+          aria-label={chatOnly ? chat.modelWithMark(fieldLabel) : fieldLabel}
           onClick={() => (open ? close(true) : setOpen(true))}
         >
           {auto ? <span className="dm-auto">{txt.automatic}</span> : null}
@@ -174,6 +180,7 @@ export function ModelField({
             {name}
           </span>
           {route ? <span className="dm-route">{route[0]}</span> : null}
+          {chatOnly && <ChatOnlyMark />}
           {model && thinking ? (
             <span className="dm-think">
               <Icon name="thinking" />

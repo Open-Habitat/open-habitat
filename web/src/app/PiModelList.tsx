@@ -10,8 +10,10 @@ import {
   providerPrefix,
   refused,
 } from "../components/ModelPicker";
+import { modelDisplayName } from "../components/modelPresentation";
 import { routeOf } from "../components/modelRoutes";
 import { liveText } from "../i18n";
+import { chatOnlyText } from "../text/chatOnly";
 import { modelsText } from "../text/models";
 import {
   ModelPickerSettingsError,
@@ -24,10 +26,12 @@ import { settingsHref } from "./settingsRoute";
 import { useClaudeReady } from "./useClaudeReady";
 
 const txt = liveText(modelsText);
+const chat = liveText(chatOnlyText);
 
 /** Keep edits local until the host dismisses the picker. */
 export function PiModelList({
   csrf,
+  conversation = false,
   current,
   currentThinking,
   sourceLabel,
@@ -37,6 +41,7 @@ export function PiModelList({
   commitOnClose,
 }: {
   csrf?: string;
+  conversation?: boolean;
   /** The intended model as `provider/model`, if one was chosen. */
   current?: string;
   currentThinking?: string;
@@ -164,6 +169,21 @@ export function PiModelList({
           if (selected) setDraft({ ...selected, thinking: level });
         }}
         onCommit={onClose}
+        beforeActions={
+          conversation &&
+          selected &&
+          route?.registered?.interactive_only &&
+          canApply ? (
+            <p className="md-note" data-testid="chat-only-conversation-choice">
+              {chat.next(
+                modelDisplayName(
+                  `${selected.provider}/${selected.model}`,
+                  data.models,
+                ),
+              )}
+            </p>
+          ) : undefined
+        }
       />
     </div>
   );

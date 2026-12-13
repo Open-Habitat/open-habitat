@@ -17,12 +17,14 @@ export function ComposerModelPicker({
   thinking,
   models,
   model,
+  chatOnly,
   children,
   commitOnClose,
 }: {
   thinking?: string;
   models?: ModelChoice[];
   model?: string;
+  chatOnly?: boolean;
   children: (close: () => void) => ReactNode;
   commitOnClose?: RefObject<(() => void) | null>;
 }) {
@@ -75,6 +77,7 @@ export function ComposerModelPicker({
         model={model}
         thinking={thinking}
         models={models}
+        chatOnly={chatOnly}
         className="md-pill"
         aria-label={textNow(conversationFrameText).newConversationModel}
       />

@@ -38,7 +38,6 @@ export const serverAIText = catalog(
     open: "Muuta palvelimen asetuksissa",
     summary: (region: string, world: string) => `${region} · ${world}`,
     plan: "Tilaus avaimella",
-    interactiveOnly: "Vain omaan vuorovaikutteiseen käyttöön.",
     providerLink: "Avaa palvelun sivu",
     billedBy: (name: string) => `Tilauksen laskuttaa ${name}.`,
     subscriptionNote:
@@ -76,7 +75,6 @@ export const serverAIText = catalog(
     open: "Change in Server settings",
     summary: (region: string, world: string) => `${region} · ${world}`,
     plan: "Subscription key",
-    interactiveOnly: "For your own interactive use only.",
     providerLink: "Open the provider's site",
     billedBy: (name: string) => `${name} bills for the subscription.`,
     subscriptionNote:

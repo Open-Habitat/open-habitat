@@ -549,6 +549,9 @@ export function AccountSettings({
   const settingsSections = shownSettingsSections(language);
   const person = profile ?? { name: name ?? "", email: "", avatar_url: "" };
   const { data: piModels, defaultPending } = usePiModels();
+  const chatOnlyDefault = piModels?.routes?.some(
+    (r) => r.provider === piModels.default_provider && r.interactive_only,
+  );
   const [localSection, setLocalSection] = useState(
     administration ? "palvelin" : "tili",
   );
@@ -1075,17 +1078,14 @@ export function AccountSettings({
                 model={piModels?.default_model}
                 thinking={piModels?.default_thinking}
                 models={piModels?.models}
+                chatOnly={chatOnlyDefault}
                 loading={!piModels}
               >
                 {modelSelector}
               </DefaultModelRow>
               {!defaultPending &&
                 piModels?.default_model &&
-                piModels.routes?.some(
-                  (r) =>
-                    r.provider === piModels.default_provider &&
-                    r.interactive_only,
-                ) && (
+                chatOnlyDefault && (
                   <DefaultModelImpact
                     pair={`${piModels.default_provider}/${piModels.default_model}`}
                     summary

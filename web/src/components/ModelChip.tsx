@@ -1,12 +1,15 @@
+import { ChatOnlyMark } from "./ChatOnlyMark";
 import { controlClassName } from "./ControlElements";
 import { ModelGlyph } from "./ModelGlyph";
 import type { ModelChoice } from "./ModelPicker";
 import { modelDisplayName, thinkingDisplayName } from "./modelPresentation";
 import "./ModelPicker.css";
 import { liveText } from "../i18n";
+import { chatOnlyText } from "../text/chatOnly";
 import { modelsText } from "../text/models";
 
 const txt = liveText(modelsText);
+const chat = liveText(chatOnlyText);
 
 /** "Opus 5.5 · ajattelutaso Medium": the header chip's tooltip and the
  * words its accessible name and the ⋯ menu use for the hidden level. */
@@ -31,6 +34,7 @@ export function ModelChip({
   model,
   thinking,
   models,
+  chatOnly = false,
   compact = false,
   className = "",
   "data-testid": testId,
@@ -40,12 +44,16 @@ export function ModelChip({
   model?: string;
   thinking?: string;
   models?: ModelChoice[];
+  chatOnly?: boolean;
   compact?: boolean;
   className?: string;
   "data-testid"?: string;
   "aria-label"?: string;
 }) {
-  const summary = compact ? modelSummary(model, thinking, models) : undefined;
+  const marked = (text: string) => (chatOnly ? chat.modelWithMark(text) : text);
+  const summary = compact
+    ? marked(modelSummary(model, thinking, models))
+    : undefined;
   return (
     <Element
       data-testid={testId}
@@ -53,7 +61,7 @@ export function ModelChip({
       data-thinking={thinking}
       data-menu-summary={summary}
       className={`ah-set-chip${compact ? " ah-set-compact" : ""} ${controlClassName({ size: "inline", presentation: "pill" })} ${className}`}
-      aria-label={label}
+      aria-label={label && marked(label)}
       title={summary}
     >
       <ModelGlyph
@@ -63,6 +71,7 @@ export function ModelChip({
         size={16}
       />
       <span className="ah-set-model">{modelDisplayName(model, models)}</span>
+      {chatOnly && <ChatOnlyMark />}
       {compact ? (
         <span className="ah-visually-hidden">
           {" "}

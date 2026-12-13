@@ -66,6 +66,7 @@ import { FileToolCard, fileStat } from "../components/FileToolCard";
 import type { MarkState } from "../components/HabitatMark";
 import { Icon } from "../components/Icon";
 import { ModelChip } from "../components/ModelChip";
+import { providerPrefix } from "../components/ModelPicker";
 import { activityMark } from "../components/markState";
 import { NoticeStack, NoticeStackProvider } from "../components/NoticeStack";
 import {
@@ -651,6 +652,10 @@ function BrowserConversationContent({
     (workspaceModel
       ? `${workspaceModel.provider}/${workspaceModel.model}`
       : undefined);
+  const selectedProvider = providerPrefix.exec(selectedModel ?? "")?.[1];
+  const chatOnly = models?.routes?.some(
+    (r) => r.provider === selectedProvider && r.interactive_only,
+  );
   const displayModel =
     shortModel(
       selectedModel ?? (!id ? (models?.default_model ?? undefined) : undefined),
@@ -2960,11 +2965,13 @@ function BrowserConversationContent({
                 model={selectedModel}
                 thinking={selectedThinking}
                 models={models?.models}
+                chatOnly={chatOnly}
                 commitOnClose={commitModelOnClose}
               >
                 {(close) => (
                   <PiModelList
                     csrf={csrf}
+                    conversation
                     onBlocked={setModelBlocked}
                     current={selectedModel}
                     currentThinking={selectedThinking}
@@ -3554,6 +3561,7 @@ function BrowserConversationContent({
                     model={selectedModel}
                     thinking={selectedThinking}
                     models={models?.models}
+                    chatOnly={chatOnly}
                   />
                 ) : (
                   <ConversationModelChip
@@ -3561,6 +3569,7 @@ function BrowserConversationContent({
                     model={selectedModel}
                     thinking={selectedThinking}
                     models={models?.models}
+                    chatOnly={chatOnly}
                   />
                 )
               }

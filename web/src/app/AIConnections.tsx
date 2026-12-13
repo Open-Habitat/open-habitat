@@ -7,6 +7,7 @@ import {
   routePresentation,
   routeProviderLink,
 } from "../components/aiRoutePresentation";
+import { ChatOnlyMark, ChatOnlyUses } from "../components/ChatOnlyMark";
 import { ControlButton, ExternalLink } from "../components/ControlElements";
 import { LetterMark } from "../components/Integrations";
 import { refused } from "../components/ModelPicker";
@@ -120,7 +121,10 @@ function Offers({
   const controls = (entries: typeof options) => (
     <div className="s-ai-quicks">
       {entries.map(({ control, route }) => (
-        <div key={route.service}>{control}</div>
+        <div key={route.service}>
+          {control}
+          {route.interactive_only && <ChatOnlyMark />}
+        </div>
       ))}
     </div>
   );
@@ -420,11 +424,7 @@ export function AIConnections({
                   {t.qwenLimit}
                 </span>
               )}
-              {route.interactive_only && (
-                <span className="s-desc" data-testid="ai-interactive-only">
-                  {aiText.interactiveOnly}
-                </span>
-              )}
+              {route.interactive_only && <ChatOnlyMark />}
               <Billing route={route} siteKey={!!site} />
             </div>
             <div
@@ -857,11 +857,7 @@ function KeyDialog({
               <code data-testid="ai-key-provider-id">{chosen.provider}</code>
             </p>
             <Billing route={chosen} />
-            {chosen.interactive_only && (
-              <p className="s-desc" data-testid="ai-interactive-only">
-                {aiText.interactiveOnly}
-              </p>
-            )}
+            {chosen.interactive_only && <ChatOnlyUses />}
             {chosen.service === "qwen-token-plan" && !conflict && (
               <p className="s-desc" data-testid="ai-plan-limit">
                 {t.qwenLimit}
