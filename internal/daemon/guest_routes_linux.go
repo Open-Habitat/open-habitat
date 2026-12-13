@@ -568,6 +568,11 @@ func guestFrame(agent string, b []byte) []byte {
 		if payload["schedule_change"] != nil {
 			return nil
 		}
+		// Usage warnings were owner-only live extension notifications; the
+		// saved projection must not disclose the owner's plan utilization.
+		if limit, _ := payload["provider_limit"].(map[string]any); limit["warning"] != nil {
+			return nil
+		}
 		changed := false
 		if blocks, ok := payload["blocks"].([]any); ok {
 			for _, block := range blocks {

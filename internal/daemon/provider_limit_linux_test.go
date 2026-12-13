@@ -21,6 +21,7 @@ func TestNativeProviderLimit(t *testing.T) {
 		{"google plan reset", `"provider":"google-ai-ultra","stopReason":"error","errorMessage":"429 Monthly Google AI Ultra allowance reached (resets in 1d 2h). Use a Gemini API key until then."`, &providerLimit{Provider: "google-ai-ultra", ResetsAt: "2026-09-23T16:00:00Z"}},
 		{"wrapped HTTP status", `"provider":"openai","stopReason":"error","errorMessage":"OpenAI (429): synthetic-secret"`, &providerLimit{Provider: "openai"}},
 		{"api limit", `"provider":"anthropic","stopReason":"error","errorMessage":"429 {\"type\":\"rate_limit_error\",\"message\":\"synthetic-secret\"}"`, &providerLimit{Provider: "anthropic"}},
+		{"warning-like reasoning is not a recorded warning", `"provider":"claude-bridge","stopReason":"stop","content":[{"type":"thinking","thinking":"Claude rate limit warning: 84% used (seven_day)"}]`, nil},
 		{"ordinary reasoning", `"provider":"claude-bridge","stopReason":"stop","content":[{"type":"thinking","thinking":"Check whether the tests cover rate limit errors."}]`, nil},
 		{"redacted thinking", `"provider":"claude-bridge","stopReason":"stop","content":[{"type":"thinking","thinking":"You've hit your limit","redacted":true}]`, nil},
 		{"unrelated error", `"provider":"openai-codex","stopReason":"error","errorMessage":"529 overloaded"`, nil},
@@ -42,5 +43,27 @@ func TestNativeProviderLimit(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestNativeUsageWarning(t *testing.T) {
+	const prefix = `{"type":"custom","id":"abcdef12","customType":"oh-provider-usage-warning","data":`
+	for _, data := range []string{
+		`{"provider":"claude-bridge","window":"five_hour"}`,
+		`{"provider":"claude-bridge","window":"five_hour","percent":101}`,
+		`{"provider":"claude-bridge","window":"unexpected words","percent":84}`,
+	} {
+		if key, limit := nativeUsageWarning(json.RawMessage(prefix + data + `}`)); key != "" || limit != nil {
+			t.Errorf("invalid warning was projected: %s %+v", key, limit)
+		}
+	}
+	raw := json.RawMessage(prefix + `{"provider":"anthropic","window":"five_hour","percent":84,"resetsAt":1790096400,"providerHeader":"synthetic-secret"}}`)
+	entry := nativeBlocks(nativeEntry{ID: "abcdef12", Type: "custom", Raw: raw})
+	if got := entry.ProviderLimit; entry.StopReason != "" || got == nil || got.Provider != "anthropic" || got.ResetsAt != "2026-09-22T17:00:00Z" || got.Warning == nil || *got.Warning != (providerLimitWarning{Window: "five_hour", Percent: 84}) {
+		t.Fatalf("bad non-terminal projection: %+v, limit %+v", entry, entry.ProviderLimit)
+	}
+	wire, _ := json.Marshal(nativeEntryPayload(entry))
+	if strings.Contains(string(wire), "synthetic-secret") {
+		t.Fatal("raw provider metadata reached browser")
 	}
 }

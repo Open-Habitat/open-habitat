@@ -991,7 +991,8 @@
               },
               "clear": {
                 "type": "boolean"
-              }
+              },
+              "provider_limit": { "$ref": "history.schema.json#/$defs/providerLimit", "required": ["warning"] }
             }
           }
         }

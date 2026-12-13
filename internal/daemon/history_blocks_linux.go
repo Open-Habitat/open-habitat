@@ -51,6 +51,12 @@ func nativeBlocksBase(e nativeEntry) (out historyEntry) {
 	out.Key = e.ID
 	out.Timestamp = nativeTimestamp(e.Timestamp)
 	if e.Type == "custom" {
+		if _, limit := nativeUsageWarning(e.Raw); limit != nil {
+			out.Kind = "unknown"
+			out.Content = historyContent{MediaType: "text/plain", Text: "", Complete: true}
+			out.ProviderLimit = limit
+			return
+		}
 		var custom struct {
 			CustomType string `json:"customType"`
 			Data       struct {

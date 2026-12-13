@@ -114,6 +114,7 @@ export interface HistoryEntry {
     provider?: string;
     resets_at?: string;
     reset_clock?: string;
+    warning?: { window: string; percent: number };
   };
   model?: string;
   /** Context size Pi recorded with this assistant reply. */

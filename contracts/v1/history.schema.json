@@ -12,14 +12,24 @@
   ],
   "$defs": {
     "providerLimit": {
-      "description": "On an assistant reply: a provider quota or rate limit was reached. A reset is either an absolute instant (possibly estimated from the provider's retry delay) or the clock time reported by the provider without a date. Raw provider errors never appear here.",
+      "description": "A provider usage limit reached on an assistant reply, or a non-terminal usage warning associated with the turn. A reset is either an absolute instant (possibly estimated from the provider's retry delay) or the clock time reported by the provider without a date. Raw provider errors never appear here.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "provider": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$" },
         "resets_at": { "type": "string", "format": "date-time" },
-        "reset_clock": { "type": "string", "minLength": 1, "maxLength": 64 }
+        "reset_clock": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "warning": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["window", "percent"],
+          "properties": {
+            "window": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$" },
+            "percent": { "type": "integer", "minimum": 0, "maximum": 100 }
+          }
+        }
       },
+      "dependentRequired": { "warning": ["provider"] },
       "not": { "required": ["resets_at", "reset_clock"] }
     },
     "agentQuote": {

@@ -536,11 +536,17 @@ func decodeNativeStream(r io.Reader, path string, keep retainEntry) (result nati
 			leaf = silentFacts[leaf].parent
 		}
 		for _, mark := range silentMarks {
-			if (result.active == nil || result.active[mark.id]) && isSilentMark(mark, silentFacts) {
+			if result.active != nil && !result.active[mark.id] {
+				continue
+			}
+			if verified, warnings := verifySilentMark(mark, silentFacts); verified {
 				if result.silentHidden == nil {
 					result.silentHidden, result.silentInputs = map[string]bool{}, map[string]bool{}
 				}
 				result.silentHidden[mark.assistant], result.silentHidden[mark.result] = true, true
+				for _, key := range warnings {
+					result.silentHidden[key] = true
+				}
 				result.silentInputs[mark.input] = true
 				if mark.id == leaf && !result.cutOff {
 					result.silentTail = mark
@@ -727,7 +733,7 @@ func historyHandlerWithBudget(cfg transport.Config, trusted func(*http.Request) 
 // of the agent's context and so out of the conversation, and schedule-only
 // lines about the owner's private schedules.
 func guestHidden(e historyEntry) bool {
-	return e.ExcludeFromContext || e.ScheduleChange != nil
+	return e.ExcludeFromContext || e.ScheduleChange != nil || e.ProviderLimit != nil && e.ProviderLimit.Warning != nil
 }
 
 // historyHandlerFor serves the history page and block reads. guest serves a

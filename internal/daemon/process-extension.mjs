@@ -170,7 +170,8 @@ export function verifiedSilentTurn(input, assistant, result, mark) {
 // the turn's entries, an edit's checkpoint update included, breaks the proof.
 // The daemon's silentFact keeps the same list.
 export function silentBookkeeping(e) {
-  return e?.type === 'custom' && ((e.customType === 'oh-rewind-checkpoint' && e.data?.kind === 'snapshot') ||
+  return e?.type === 'custom' && (e.customType === usageWarningType ||
+    (e.customType === 'oh-rewind-checkpoint' && e.data?.kind === 'snapshot') ||
     (e.customType === 'turn-snapshot' && (e.data?.phase === 'start' || e.data?.phase === 'end')));
 }
 // The branch without bookkeeping; an entry whose parent was dropped names
@@ -1239,6 +1240,39 @@ function rollBackFailedWrite(file, before, error, intended) {
 // launch facts here, not in the environment that tools and nested Pi inherit.
 const launchFactsKey = Symbol.for('open-habitat:companion-launch-facts');
 
+const usageWarningType = 'oh-provider-usage-warning';
+const usageWarningHook = Symbol.for('open-habitat.usage-warning');
+
+// Keep the evidence on the native branch, not in an account-wide cache. Only
+// explicit provider warnings reach this function; utilization alone is not one.
+export function recordUsageWarning(pi, ctx, provider, window, percent, reset, now = Date.now()) {
+  if (!ctx || typeof provider !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,99}$/.test(provider) ||
+      typeof window !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(window) ||
+      !Number.isInteger(percent) || percent < 0 || percent > 100) return false;
+  const resetsAt = Number.isSafeInteger(reset) && reset * 1000 > now && reset <= 253402300799 ? reset : undefined;
+  const branch = ctx.sessionManager.getBranch();
+  const matches = entry => entry.type === 'custom' && entry.customType === usageWarningType &&
+    entry.data?.provider === provider && entry.data?.window === window;
+  let last = branch.findLast(matches);
+  if (last) {
+    // A verified no-reply turn is hidden after settlement. Its warning must
+    // not suppress the one on the next visible turn.
+    const turns = silentTurns(branch);
+    if (turns.length) {
+      const index = new Map(branch.map((entry, i) => [entry.id, i]));
+      const hidden = turns.map(t => [index.get(t.input), index.get(t.mark)]);
+      last = branch.findLast((entry, i) => matches(entry) && !hidden.some(([start, end]) => start < i && i < end));
+    }
+  }
+  if (last) {
+    const priorReset = last.data.resetsAt;
+    if (resetsAt && priorReset ? resetsAt === priorReset :
+        now < (priorReset ? priorReset * 1000 : Date.parse(last.timestamp) + 3600000)) return true;
+  }
+  pi.appendEntry(usageWarningType, { provider, window, percent, resetsAt });
+  return true;
+}
+
 export default function (pi) {
   const launchFacts = globalThis[launchFactsKey] ??= Object.freeze({
     at: Date.now(), membersRecord: process.env.OPEN_HABITAT_MEMBERS_RECORD || null,
@@ -1870,7 +1904,30 @@ export default function (pi) {
   // A tree navigation (a rewind, a branch switch) puts another history in
   // place: the mode is rebuilt from it.
   pi.on('session_tree', (_event, ctx) => { rebuildTurn(ctx ?? context); });
+  const warnUsage = (ctx, ...facts) => {
+    try { return recordUsageWarning(pi, ctx, ...facts); } catch { return false; }
+  };
+  const bridgeUsageWarning = (...facts) => warnUsage(context, ...facts);
+  pi.on('after_provider_response', ({ status, headers }, ctx) => {
+    // Claude Code forwards synthetic Anthropic headers too, but the bridge's
+    // warning supplies the utilization even when the SDK omits unifiedWindows.
+    if (ctx.model?.provider !== 'anthropic' || !(status >= 200 && status < 300) || !headers) return;
+    const prefix = 'anthropic-ratelimit-unified-';
+    const overall = headers[prefix + 'status'];
+    if (overall === 'rejected') return;
+    const claim = headers[prefix + 'representative-claim'];
+    for (const [abbrev, window] of [['5h', 'five_hour'], ['7d', 'seven_day'], ['7d_oi', 'seven_day_overage_included']]) {
+      const representative = claim === abbrev || claim === window;
+      if (headers[`${prefix}${abbrev}-status`] !== 'allowed_warning' && !(representative && overall === 'allowed_warning')) continue;
+      const fraction = headers[`${prefix}${abbrev}-utilization`];
+      if (typeof fraction === 'string' && /^\d+(?:\.\d+)?$/.test(fraction) && Number(fraction) <= 1) {
+        warnUsage(ctx, 'anthropic', window, Math.round(Number(fraction) * 100),
+          Number(headers[`${prefix}${abbrev}-reset`] ?? (representative ? headers[prefix + 'reset'] : undefined)));
+      }
+    }
+  });
   pi.on('session_start', async (_event, ctx) => {
+    globalThis[usageWarningHook] = bridgeUsageWarning;
     guardSessionWrites(ctx.sessionManager, () => {
       shuttingDown = true;
       // Never try to record this failure in the failed session itself.
@@ -2036,6 +2093,7 @@ export default function (pi) {
     return waitReminder(uncovered, remindedRuns(branch));
   }
   pi.on('session_shutdown', event => {
+    if (globalThis[usageWarningHook] === bridgeUsageWarning) delete globalThis[usageWarningHook];
     if (event?.reason === 'reload') reloadState.catchUp = catchUp;
     if (reloadState.ready === instance) reloadState.ready = null;
     for (const socket of sockets) socket.destroy();

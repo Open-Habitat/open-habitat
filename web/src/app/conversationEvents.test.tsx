@@ -557,6 +557,47 @@ describe("typed live Pi projection", () => {
       reset_clock: "4:00:00 PM",
     });
   });
+  it("joins a usage warning only to its own native entry, not an earlier assistant entry", () => {
+    const limit = {
+      provider: "claude-bridge",
+      warning: { window: "seven_day", percent: 84 },
+    };
+    const content = { media_type: "text/plain", text: "", complete: true };
+    const live = applyTurnEvent(
+      initialTurn(cursor(0)),
+      parse(1, "extension.visible", {
+        method: "notify",
+        key: "abcdef12",
+        clear: false,
+        provider_limit: limit,
+      }),
+      agent,
+    ).turn;
+    const earlierReply = applyTurnEvent(
+      live,
+      parse(2, "history.entry", {
+        entry_key: "abcdef11",
+        entry_kind: "assistant",
+        content,
+      }),
+      agent,
+    ).turn;
+    expect(provisionalItems(earlierReply)).toMatchObject([
+      { kind: "provider-limit", entryKey: "abcdef12", providerLimit: limit },
+    ]);
+    const saved = applyTurnEvent(
+      earlierReply,
+      parse(3, "history.entry", {
+        entry_key: "abcdef12",
+        entry_kind: "unknown",
+        content,
+        provider_limit: limit,
+      }),
+      agent,
+    );
+    expect(saved.entry?.provider_limit).toEqual(limit);
+    expect(provisionalItems(saved.turn)).toEqual([]);
+  });
   it("replaces status and widget updates, clears them, and omits unknown types", () => {
     let turn = initialTurn(cursor(0));
     for (const [n, kind, payload] of [

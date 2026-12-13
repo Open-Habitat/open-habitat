@@ -389,6 +389,23 @@ func TestCompactionEndCarriesItsOutcome(t *testing.T) {
 
 // Pi compacts after the answer it is saving: the saved answer retires the
 // turn's provisional frames but leaves the compaction's markers.
+func TestSilentSettlementDoesNotReplayUsageWarning(t *testing.T) {
+	j := newEventJournal()
+	c := &ConversationController{journal: j}
+	const agent = "pi:11111111-1111-4111-8111-111111111111"
+	c.publishDelta(agent, json.RawMessage(`{"type":"entry_appended","entry":{"type":"custom","id":"abcdef12","customType":"oh-provider-usage-warning","data":{"provider":"claude-bridge","window":"seven_day","percent":84}}}`))
+	j.delta(agent, "bash.output", "independent command", 0)
+	_, _, _, tails := j.turnView()
+	if len(tails[agent].frames) != 2 || !strings.Contains(string(tails[agent].frames[0]), `"provider_limit"`) {
+		t.Fatalf("usage warning not in the live tail: %s", tails[agent].frames)
+	}
+	j.settleTurn(agent, map[string]string{"state": "no_reply"})
+	_, _, _, tails = j.turnView()
+	if len(tails[agent].frames) != 1 || !strings.Contains(string(tails[agent].frames[0]), "independent command") {
+		t.Fatalf("silent turn retained a warning or lost the local command: %s", tails[agent].frames)
+	}
+}
+
 func TestSavedAnswerKeepsCompactionMarkers(t *testing.T) {
 	j := newEventJournal()
 	c := &ConversationController{journal: j}

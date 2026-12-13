@@ -276,6 +276,12 @@ func TestGuestFrameAllowlist(t *testing.T) {
 	j.appendEvent("history.entry", agent, map[string]any{"entry_key": "b2", "entry_kind": "bash", "exclude_from_context": true, "content": map[string]any{"text": "owner-only"}})
 	j.appendEvent("history.entry", agent, map[string]any{"entry_key": "n1", "entry_kind": "unknown", "content": map[string]any{"text": "x"}, "blocks": []any{map[string]any{"type": "process_event", "process_event": map[string]any{"kind": "exit", "spinoff": []any{map[string]any{"title": "owner run"}}}}}})
 	j.appendEvent("history.entry", agent, map[string]any{"entry_key": "schedule-line", "entry_kind": "unknown", "schedule_change": map[string]any{"name": "owner schedule"}})
+	limit := &providerLimit{Provider: "claude-bridge", Warning: &providerLimitWarning{Window: "seven_day", Percent: 84}}
+	j.appendEvent("extension.visible", agent, map[string]any{"method": "notify", "key": "quota-warning", "clear": false, "provider_limit": limit})
+	j.appendEvent("history.entry", agent, map[string]any{"entry_key": "quota-warning", "entry_kind": "unknown", "provider_limit": limit})
+	if !guestHidden(historyEntry{Kind: "unknown", ProviderLimit: limit}) || guestHidden(historyEntry{Kind: "assistant", ProviderLimit: &providerLimit{Provider: "claude-bridge"}}) {
+		t.Fatal("guest page must hide only approaching-limit warnings, not terminal notices")
+	}
 	if !guestHidden(historyEntry{Kind: "unknown", ScheduleChange: &scheduleChangeFact{Action: "created"}}) {
 		t.Fatal("guest page retained the schedule-only entry")
 	}

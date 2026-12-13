@@ -13,6 +13,14 @@ const fi = {
   providerLimit: (route: string) => `Käyttöraja täyttyi: ${route}`,
   unknownProviderLimit: "Tekoälypalvelun käyttöraja täyttyi",
   providerLimitReset: (at: string) => `Käyttöraja nollautuu: ${at}`,
+  providerUsageWarning: (route: string, window: string, percent: number) =>
+    `${route} · ${window} · ${percent} % käyttörajasta käytetty`,
+  usageWindow: (window: string) =>
+    window === "five_hour"
+      ? "5 tunnin jakso"
+      : window === "seven_day"
+        ? "7 päivän jakso"
+        : window,
   loading: "Ladataan…",
   loadMoreBlock: "Lataa lisää lohkoa",
   loadBlock: "Lataa lohkon sisältö",
@@ -104,6 +112,14 @@ export const historyViewText = catalog(fi, {
   providerLimit: (route) => `Usage limit reached: ${route}`,
   unknownProviderLimit: "The AI provider’s usage limit was reached",
   providerLimitReset: (at) => `Usage limit resets: ${at}`,
+  providerUsageWarning: (route, window, percent) =>
+    `${route} · ${window} · ${percent}% of usage limit used`,
+  usageWindow: (window) =>
+    window === "five_hour"
+      ? "5-hour window"
+      : window === "seven_day"
+        ? "7-day window"
+        : window,
   loading: "Loading…",
   loadMoreBlock: "Load more of the block",
   loadBlock: "Load the block's content",

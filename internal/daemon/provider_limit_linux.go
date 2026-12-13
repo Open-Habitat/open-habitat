@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"encoding/json"
 	"regexp"
 	"strconv"
 	"strings"
@@ -12,9 +13,47 @@ import (
 // The journal and history carry just the route and safe reset facts, not
 // provider error payloads (which can include request details or secrets).
 type providerLimit struct {
-	Provider   string `json:"provider,omitempty"`
-	ResetsAt   string `json:"resets_at,omitempty"`
-	ResetClock string `json:"reset_clock,omitempty"`
+	Provider   string                `json:"provider,omitempty"`
+	ResetsAt   string                `json:"resets_at,omitempty"`
+	ResetClock string                `json:"reset_clock,omitempty"`
+	Warning    *providerLimitWarning `json:"warning,omitempty"`
+}
+
+type providerLimitWarning struct {
+	Window  string `json:"window"`
+	Percent int    `json:"percent"`
+}
+
+const usageWarningType = "oh-provider-usage-warning"
+
+var usageWarningWindow = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+
+// The same native fact reaches the live tail and the history projection.
+// A warning is never inferred from ordinary model text or a failed reply.
+func nativeUsageWarning(raw json.RawMessage) (string, *providerLimit) {
+	var entry struct {
+		Type       string `json:"type"`
+		ID         string `json:"id"`
+		CustomType string `json:"customType"`
+		Data       struct {
+			Provider string `json:"provider"`
+			Window   string `json:"window"`
+			Percent  *int   `json:"percent"`
+			ResetsAt int64  `json:"resetsAt"`
+		} `json:"data"`
+	}
+	if json.Unmarshal(raw, &entry) != nil || entry.Type != "custom" || entry.CustomType != usageWarningType || !entryIDPattern.MatchString(entry.ID) {
+		return "", nil
+	}
+	d := entry.Data
+	if !limitProviderID.MatchString(d.Provider) || !usageWarningWindow.MatchString(d.Window) || d.Percent == nil || *d.Percent < 0 || *d.Percent > 100 {
+		return "", nil
+	}
+	limit := &providerLimit{Provider: d.Provider, Warning: &providerLimitWarning{Window: d.Window, Percent: *d.Percent}}
+	if d.ResetsAt > 0 && d.ResetsAt <= 253402300799 {
+		limit.ResetsAt = time.Unix(d.ResetsAt, 0).UTC().Format(time.RFC3339)
+	}
+	return entry.ID, limit
 }
 
 var (

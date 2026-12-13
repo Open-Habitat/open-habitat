@@ -136,7 +136,7 @@ export function failedTurnLine(entry: HistoryEntry): string | undefined {
 }
 const modelTxt = liveText(modelsText);
 
-function ProviderLimitNotice({
+export function ProviderLimitNotice({
   limit,
 }: {
   limit: NonNullable<HistoryEntry["provider_limit"]>;
@@ -151,6 +151,20 @@ function ProviderLimitNotice({
     at && !Number.isNaN(at.valueOf())
       ? formatDate(at, { dateStyle: "medium", timeStyle: "short" })
       : limit.reset_clock;
+  if (limit.warning) {
+    const { percent, window } = limit.warning;
+    return (
+      <InlineNotice
+        data-testid="provider-usage-warning"
+        title={txt.providerUsageWarning(
+          route ?? "",
+          txt.usageWindow(window),
+          percent,
+        )}
+        tone="neutral"
+      />
+    );
+  }
   return (
     <InlineNotice
       data-testid="provider-limit"
@@ -1068,7 +1082,7 @@ export function Entry({
           )}
         </AssistantMessage>
       ) : null}
-      {entry.kind === "assistant" && entry.provider_limit ? (
+      {entry.provider_limit ? (
         <ProviderLimitNotice limit={entry.provider_limit} />
       ) : null}
       {entry.kind === "tool" ? (
@@ -1758,7 +1772,9 @@ export function savedTimeline(
       });
       continue;
     }
-    if (entry.kind === "assistant") {
+    if (entry.kind === "assistant" || entry.provider_limit?.warning) {
+      // A native warning belongs to the reply that follows it, not to the
+      // collapsed work or to a separate message between the prompt and reply.
       // A native assistant entry may contain tool calls before the final text.
       if (turn.length && endsTurn(turn.at(-1))) flush();
       turn.push(entry);

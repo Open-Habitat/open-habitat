@@ -84,9 +84,18 @@ export function keptAfterAnswer<
   T extends { kind: string; payload?: Record<string, unknown> },
 >(fragments: T[]): T[] {
   return fragments.filter(
-    (fragment) => fragment.kind === "bash.output" || compactionMarker(fragment),
+    (fragment) =>
+      fragment.kind === "bash.output" ||
+      compactionMarker(fragment) ||
+      usageWarningFrame(fragment),
   );
 }
+const usageWarningFrame = (fragment: {
+  kind: string;
+  payload?: Record<string, unknown>;
+}) =>
+  fragment.kind === "extension.visible" && !!fragment.payload?.provider_limit;
+
 export function parseConversationEvent(raw: string): ConversationEvent {
   // SSE is bounded by bytes, not UTF-16 code units. A non-ASCII frame can
   // exceed the transport cap while its JavaScript string length still fits.
@@ -325,7 +334,13 @@ export function applyTurnEvent(
             ? turn.fragments.filter(
                 (fragment) => fragment.kind !== "bash.output",
               )
-            : turn.fragments;
+            : entry.provider_limit?.warning
+              ? turn.fragments.filter(
+                  (fragment) =>
+                    !usageWarningFrame(fragment) ||
+                    fragment.payload.key !== entry.entry_key,
+                )
+              : turn.fragments;
     return { turn: { ...next, fragments, truncated: false }, entry };
   }
   if (
@@ -448,6 +463,8 @@ export function provisionalItems(turn: LiveTurn) {
     output?: string;
     failureCause?: BashFailure;
     timing?: ToolTiming;
+    providerLimit?: HistoryEntry["provider_limit"];
+    entryKey?: string;
   }[] = [];
   const tools = new Map<string, number>();
   const calls = new Map<number, number>();
@@ -529,14 +546,20 @@ export function provisionalItems(turn: LiveTurn) {
           // failed assistant message. This is a notice about the turn,
           // not agent work. The native projection replaces it at settlement.
           kind:
-            event.payload.method === "notify" &&
-            /^Claude subscription rate limit reached \([a-z0-9_]+\) — resets at /i.test(
-              event.payload.text as string,
-            )
+            usageWarningFrame(event) ||
+            (event.payload.method === "notify" &&
+              /^Claude subscription rate limit reached \([a-z0-9_]+\) — resets at /i.test(
+                event.payload.text as string,
+              ))
               ? "provider-limit"
               : "extension",
           name: key,
-          text: event.payload.text as string,
+          text: (event.payload.text as string | undefined) ?? "",
+          providerLimit: event.payload
+            .provider_limit as HistoryEntry["provider_limit"],
+          entryKey: usageWarningFrame(event)
+            ? (event.payload.key as string)
+            : undefined,
         });
       }
     } else if (

@@ -13,7 +13,8 @@ import (
 // Only validated, bounded native fields cross into the public journal.
 func (c *ConversationController) publishDelta(agent string, raw json.RawMessage) {
 	var e struct {
-		Type                  string `json:"type"`
+		Type                  string          `json:"type"`
+		Entry                 json.RawMessage `json:"entry"`
 		AssistantMessageEvent struct {
 			Type         string `json:"type"`
 			Delta        string `json:"delta"`
@@ -70,6 +71,12 @@ func (c *ConversationController) publishDelta(agent string, raw json.RawMessage)
 		// Coalescing prevents a chatty command from exhausting the tail.
 		c.journal.delta(agent, "bash.output", e.Delta, 0)
 	case "session_info_changed", "thinking_level_changed", "entry_appended", "compaction_start", "compaction_end":
+		if e.Type == "entry_appended" {
+			if key, limit := nativeUsageWarning(e.Entry); limit != nil {
+				c.journal.progress(agent, "extension.visible", map[string]any{"method": "notify", "key": key, "clear": false, "provider_limit": limit})
+				return
+			}
+		}
 		payload := map[string]string{"marker": e.Type}
 		if e.Type == "session_info_changed" {
 			payload["text"] = liveText(e.Name)
@@ -552,7 +559,7 @@ func (c *ConversationController) drain(s *conversation) {
 				}
 				s.settlement = map[string]string{"state": state, "observed_at": time.Now().UTC().Format(time.RFC3339Nano), "native_key": key}
 				if c.journal != nil {
-					c.journal.appendEvent("turn.settled", "pi:"+s.id, s.settlement)
+					c.journal.settleTurn("pi:"+s.id, s.settlement)
 				}
 			}
 			if c.sessions[s.id] == s && !c.closed && s.turnGeneration == turn {

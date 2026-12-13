@@ -14,6 +14,7 @@ func TestSilentTurnActiveBranch(t *testing.T) {
 	const checkpoint = `{"type":"custom","id":"ck","parentId":"u2","customType":"oh-rewind-checkpoint","data":{"version":1,"kind":"snapshot","userEntryId":"u2","files":{},"edited":[]}}
 {"type":"custom","id":"ts","parentId":"ck","customType":"turn-snapshot","data":{"version":1,"userEntryId":"u2","phase":"start","tree":null}}
 `
+	const warning = `{"type":"custom","id":"ts","parentId":"u2","customType":"oh-provider-usage-warning","data":{"provider":"claude-bridge","window":"seven_day","percent":84}}` + "\n"
 	const edit = `{"type":"custom","id":"ck","parentId":"u2","customType":"oh-rewind-checkpoint","data":{"version":1,"kind":"update","userEntryId":"u2","files":{},"edited":["a.txt"]}}
 {"type":"custom","id":"ts","parentId":"ck","customType":"turn-snapshot","data":{"version":1,"userEntryId":"u2","phase":"start","tree":null}}
 `
@@ -43,6 +44,9 @@ func TestSilentTurnActiveBranch(t *testing.T) {
 	}{
 		{"verified", "", mark, "a1", "a1", false, true, true, 1},
 		{"owner checkpoint", checkpoint, mark, "a1", "a1", false, true, true, 1},
+		{"usage warning inside verified silent turn", warning, mark, "a1", "a1", false, true, true, 1},
+		{"usage warning without silence proof", warning, "", "", "call", true, false, false, 2},
+		{"usage warning under invalid silence proof", warning, strings.Replace(mark, `"input":"u2"`, `"input":"u1"`, 1), "", "call", true, false, false, 2},
 		{"settle snapshot after the mark", checkpoint, mark + settle, "a1", "a1", false, true, true, 1},
 		{"edit checkpoint is work", edit, mark, "", "call", true, false, false, 2},
 		{"no evidence", "", "", "", "call", true, false, false, 2},
@@ -61,7 +65,8 @@ func TestSilentTurnActiveBranch(t *testing.T) {
 				for _, e := range page.entries {
 					keys[e.Key] = true
 				}
-				if page.state != "readable" || !keys["u2"] || keys["call"] == tc.hidden || keys["result"] == tc.hidden {
+				if page.state != "readable" || !keys["u2"] || keys["call"] == tc.hidden || keys["result"] == tc.hidden ||
+					tc.between == warning && keys["ts"] == tc.hidden {
 					t.Fatalf("bad page: %+v", keys)
 				}
 			}

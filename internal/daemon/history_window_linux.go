@@ -179,16 +179,14 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		result.cutOff = true
 	}
 	var silentMark silentNative
-	type pendingEntry struct {
-		fact  silentNative
-		entry historyEntry
-	}
-	var pending []pendingEntry
-	pendingFacts := func(p []pendingEntry) *silentNative {
-		if len(p) == 0 {
+	var pending []silentNative
+	var pendingHistory []historyEntry
+	bookkeeping := 0
+	pendingFact := func() *silentNative {
+		if len(pending) == 0 {
 			return nil
 		}
-		return &p[len(p)-1].fact
+		return &pending[len(pending)-1]
 	}
 	keep := func(entry historyEntry) bool {
 		if entry.Kind == "" {
@@ -272,9 +270,10 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 			silentMark = fact
 			return true
 		}
-		if silentMark.id != "" && fact.kind == "bookkeeping" && target != "" {
-			// Bookkeeping inside the turn shows nothing; read past it.
-			skipSilentBookkeeping(&silentMark, pendingFacts(pending), fact)
+		skipBookkeeping := silentMark.id != "" && fact.kind == "bookkeeping" && target != "" && bookkeeping < silentBookkeepingLimit
+		if skipBookkeeping && !fact.usageWarning {
+			bookkeeping++
+			skipSilentBookkeeping(&silentMark, pendingFact(), fact)
 			return true
 		}
 		var entry historyEntry
@@ -287,23 +286,35 @@ func nativeWindow(path string, uid int, beforeKey string, limit, messages int, c
 		if silentMark.id == "" {
 			return keep(entry)
 		}
-		pending = append(pending, pendingEntry{fact, entry})
+		if entry.Kind != "" {
+			pendingHistory = append(pendingHistory, entry)
+		}
+		if skipBookkeeping {
+			// Retain the warning until the proof succeeds; a broken mark
+			// must not erase genuine entries from the page.
+			bookkeeping++
+			skipSilentBookkeeping(&silentMark, pendingFact(), fact)
+			return true
+		}
+		bookkeeping = 0
+		pending = append(pending, fact)
 		if len(pending) < 3 && target != "" {
 			return true
 		}
-		if len(pending) == 3 && verifySilent(pending[2].fact, pending[1].fact, pending[0].fact, silentMark) {
-			pending = pending[2:]
-		}
-		for _, p := range pending {
-			if !keep(p.entry) {
+		verified := len(pending) == 3 && verifySilent(pending[2], pending[1], pending[0], silentMark)
+		for _, p := range pendingHistory {
+			if verified && (p.Key == silentMark.assistant || p.Key == silentMark.result || p.ProviderLimit != nil && p.ProviderLimit.Warning != nil) {
+				continue
+			}
+			if !keep(p) {
 				return false
 			}
 		}
-		pending, silentMark = nil, silentNative{}
+		pending, pendingHistory, silentMark = nil, nil, silentNative{}
 		return true
 	})
-	for _, p := range pending {
-		if !keep(p.entry) {
+	for _, p := range pendingHistory {
+		if !keep(p) {
 			break
 		}
 	}

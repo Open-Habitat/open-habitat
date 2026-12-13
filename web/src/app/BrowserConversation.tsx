@@ -186,6 +186,7 @@ import {
   Entry,
   type LiveTool,
   type LiveTurnInput,
+  ProviderLimitNotice,
   savedTimeline as savedTimelineOf,
   TurnText,
   timelineItems,
@@ -2330,8 +2331,14 @@ function BrowserConversationContent({
       bash.state === "running" ||
       (bashOutput !== "" &&
         (bash.state === "finished" || bash.state === "cancelled")));
+  const savedWarnings = new Set(
+    entries
+      .filter((entry) => entry.provider_limit?.warning)
+      .map((entry) => entry.entry_key),
+  );
   const provisional = liveItems.filter(
     (item, index) =>
+      !(item.entryKey && savedWarnings.has(item.entryKey)) &&
       !(showRun && item.kind === "bash") &&
       !(item.kind === "tool" && item.callId && savedCalls.has(item.callId)) &&
       !(
@@ -2456,7 +2463,11 @@ function BrowserConversationContent({
           <pre>{item.text}</pre>
         </details>
       ) : item.kind === "provider-limit" ? (
-        <InlineNotice title={item.text} tone="warning" />
+        item.providerLimit ? (
+          <ProviderLimitNotice limit={item.providerLimit} />
+        ) : (
+          <InlineNotice title={item.text} tone="warning" />
+        )
       ) : storagePressure.full ? null : (
         <InlineNotice
           title={

@@ -26,6 +26,9 @@ const mcp = (method, params, id) => control({ subtype: 'mcp_message', server_nam
 const stream = event => send({ type: 'stream_event', event, parent_tool_use_id: null, uuid: randomUUID(), session_id: session });
 
 async function turn() {
+  if (process.env.FAKE_CLAUDE_WARNING_RESET) {
+    send({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed_warning', utilization: 0.84, rateLimitType: 'seven_day', resetsAt: Number(process.env.FAKE_CLAUDE_WARNING_RESET) }, uuid: randomUUID(), session_id: session });
+  }
   const toolId = `toolu_${randomUUID().replace(/-/g, '').slice(0, 20)}`;
   const first = `msg_${randomUUID().slice(0, 8)}`;
   const input = { label: 'via-bridge' };

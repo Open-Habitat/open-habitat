@@ -482,6 +482,15 @@ func (j *eventJournal) reset(agent, state string) {
 	}
 }
 
+// A verified silent turn has no assistant entry to retire its live tail.
+// A reconnect must not resurrect the provisional work or usage warning.
+func (j *eventJournal) settleTurn(agent string, settlement map[string]string) {
+	if settlement["state"] == "no_reply" {
+		j.reset(agent, "idle")
+	}
+	j.appendEvent("turn.settled", agent, settlement)
+}
+
 // turnStart begins a model turn. Pi saves each message as it ends but a run
 // settles, and publishes its history entries, only after its last turn; a
 // tail given up at its bound earlier in a long run resumes here, where a new

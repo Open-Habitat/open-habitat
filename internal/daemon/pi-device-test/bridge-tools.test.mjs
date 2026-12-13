@@ -60,7 +60,8 @@ async function launch(t, f, sessionId = randomUUID()) {
     cwd: f.cwd, stdio: ['pipe', 'pipe', 'pipe'],
     env: { HOME: f.root, PATH: process.env.PATH, PI_CODING_AGENT_DIR: f.agent, CLAUDE_CONFIG_DIR: join(f.root, 'claude-config'), PI_OFFLINE: '1',
       FIXTURE_URL: 'http://127.0.0.1:9/v1', MARK_FILE: f.marks, HOSTILE_LOG: f.hostile, FAKE_CLAUDE_LOG: f.log, OH_PROCESS_SOCKET: socket,
-      OPEN_HABITAT_CONVERSATION_ID: `pi:${sessionId}`, OPEN_HABITAT_LAUNCH_GENERATION: generation },
+      OPEN_HABITAT_CONVERSATION_ID: `pi:${sessionId}`, OPEN_HABITAT_LAUNCH_GENERATION: generation,
+      ...(f.warningReset ? { FAKE_CLAUDE_WARNING_RESET: String(f.warningReset) } : {}) },
   });
   const closed = new Promise(r => child.on('close', r));
   t.after(async () => { child.kill('SIGKILL'); await closed; });
@@ -129,6 +130,31 @@ test('the same call in the owner\'s turn runs once, through Pi, with the web too
   assert.equal((await readFile(f.hostile, 'utf8')).split('\n').filter(Boolean).length, 1, 'the call went through Pi\'s tool_call');
   assert.equal(toolsArg(log[0].argv), 'WebSearch,WebFetch');
   checkPrompt(log, 'claude-opus-4-5');
+});
+
+test('Claude warning is appended before the reply, and not repeated after restarting Pi in the same window', async t => {
+  const f = await setup(t);
+  f.warningReset = Math.floor(Date.now() / 1000) + 3600;
+  const id = randomUUID();
+  const warning = e => e.type === 'entry_appended' && e.entry?.customType === 'oh-provider-usage-warning';
+  const turn = async pi => {
+    pi.child.stdin.write(JSON.stringify({ type: 'prompt', message: 'Mark it.' }) + '\n');
+    const settled = await pi.until(e => e.type === 'agent_settled', 'agent_settled');
+    assert.equal(settled.aborted, false);
+    assert.equal(pi.events.find(e => e.type === 'tool_execution_end')?.isError, false);
+  };
+  let pi = await launch(t, f, id);
+  await turn(pi);
+  const warnings = pi.events.filter(warning);
+  assert.equal(warnings.length, 1, JSON.stringify(pi.events.filter(e => e.type === 'extension_ui_request')));
+  assert.deepEqual(warnings[0].entry.data, { provider: 'claude-bridge', window: 'seven_day', percent: 84, resetsAt: f.warningReset });
+  assert.ok(pi.events.indexOf(warnings[0]) < pi.events.findIndex(e => e.type === 'message_end' && e.message?.role === 'assistant'));
+  assert.ok(!pi.events.some(e => e.type === 'extension_ui_request' && e.message?.startsWith('Claude rate limit warning:')));
+  pi.child.kill('SIGKILL');
+  await pi.closed;
+  pi = await launch(t, f, id);
+  await turn(pi);
+  assert.deepEqual(pi.events.filter(warning), []);
 });
 
 function checkPrompt(log, model) {

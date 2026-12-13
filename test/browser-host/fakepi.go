@@ -817,6 +817,29 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 		emit(map[string]any{"type": "agent_settled", "aborted": false})
 		return
 	}
+	if prompt == "synthetic-usage-warning" {
+		emit(map[string]any{"type": "turn_start"})
+		emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "thinking_delta", "contentIndex": 0, "delta": "Synthetic reasoning"}})
+		warning := map[string]any{"type": "custom", "customType": "oh-provider-usage-warning", "data": map[string]any{"provider": "claude-bridge", "window": "seven_day", "percent": 84}}
+		s.append(warning)
+		emit(map[string]any{"type": "entry_appended", "entry": warning})
+		if visualHold {
+			deadline := time.Now().Add(30 * time.Second)
+			for time.Now().Before(deadline) {
+				current, _ := os.ReadFile(filepath.Join(filepath.Dir(os.Getenv("HOME")), "fakepi-scenario"))
+				if strings.TrimSpace(string(current)) != "pi-visual-hold" || s.pause(run, 30*time.Millisecond) {
+					break
+				}
+			}
+		}
+		entry := message("assistant", []map[string]any{{"type": "thinking", "thinking": "Synthetic reasoning"}, {"type": "text", "text": "Synthetic answer"}}, map[string]any{"provider": "claude-bridge", "model": "synthetic", "stopReason": "stop"})
+		s.append(entry)
+		emit(map[string]any{"type": "message_end", "message": entry["message"]})
+		emit(map[string]any{"type": "turn_end", "message": entry["message"]})
+		emit(map[string]any{"type": "agent_end", "willRetry": false})
+		emit(map[string]any{"type": "agent_settled", "aborted": false})
+		return
+	}
 	if prompt == "synthetic-limit-in-thinking" {
 		text := "You've hit your limit · resets 4pm (America/Los_Angeles)"
 		entry := message("assistant", []map[string]any{{"type": "thinking", "thinking": text}}, map[string]any{"provider": "claude-bridge", "model": "synthetic", "stopReason": "stop"})

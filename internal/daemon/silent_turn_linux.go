@@ -4,12 +4,14 @@ import "encoding/json"
 
 const silentTurnType = "oh-no-reply"
 const silentTool = "no_reply"
+const silentBookkeepingLimit = 8
 
 // A presentation fact only. Verify against the active branch and never use
 // this to authorize work or infer that any request was accepted or completed.
 type silentNative struct {
 	id, parent, input, assistant, result, call, generation string
 	kind                                                   string
+	usageWarning                                           bool
 }
 
 func silentFact(e nativeEntry) silentNative {
@@ -38,6 +40,7 @@ func silentFact(e nativeEntry) silentNative {
 		}
 		if silentBookkeeping(e.Type, outer.CustomType, outer.Data.Kind, outer.Data.Phase) {
 			f.kind = "bookkeeping"
+			f.usageWarning = outer.CustomType == usageWarningType
 		}
 		if e.Type == "custom" && outer.CustomType == silentTurnType && outer.Data.Version == 1 {
 			f.kind, f.input, f.assistant, f.result, f.call, f.generation = "mark", outer.Data.Input, outer.Data.Assistant, outer.Data.Result, outer.Data.Call, outer.Data.Generation
@@ -85,13 +88,13 @@ func silentFact(e nativeEntry) silentNative {
 
 // silentBookkeeping is Habitat's own record of file state that lands inside
 // a turn as it runs: the rewind checkpoint and the turn snapshot taken as the
-// agent starts answering, and the snapshot taken as the run settles. They are
-// neither input nor work, so a silent turn may contain them; anything else
+// agent starts answering, the snapshot taken as the run settles, and a
+// provider usage warning. None is input or work; anything else
 // between its entries, an edit's checkpoint update included, breaks the
 // proof. The companion's silentBookkeeping keeps the same list.
 func silentBookkeeping(entryType, customType, kind, phase string) bool {
 	return entryType == "custom" && (customType == rewindCheckpointType && kind == "snapshot" ||
-		customType == turnSnapshotType && (phase == "start" || phase == "end"))
+		customType == turnSnapshotType && (phase == "start" || phase == "end") || customType == usageWarningType)
 }
 
 // silentChain reads active-branch entries root first and says which entry
@@ -125,15 +128,20 @@ func verifySilent(input, assistant, result, mark silentNative) bool {
 		mark.input == input.id && mark.assistant == assistant.id && mark.result == result.id && mark.call == assistant.call && mark.call == result.call
 }
 
-// isSilentMark follows parents from a mark, past bookkeeping.
-func isSilentMark(mark silentNative, facts map[string]silentNative) bool {
+// verifySilentMark follows parents past bookkeeping and returns any usage
+// warnings that belong to the verified silent turn rather than its neighbors.
+func verifySilentMark(mark silentNative, facts map[string]silentNative) (bool, []string) {
+	var warnings []string
 	parent := func(f silentNative) silentNative {
 		p := facts[f.parent]
 		// A turn holds a few bookkeeping entries; a longer run (or a
 		// cycle in a damaged file) is not a silent turn.
 		for i := 0; p.kind == "bookkeeping"; i++ {
-			if i == 8 {
+			if i == silentBookkeepingLimit {
 				return silentNative{}
+			}
+			if p.usageWarning {
+				warnings = append(warnings, p.id)
 			}
 			p = facts[p.parent]
 		}
@@ -143,7 +151,10 @@ func isSilentMark(mark silentNative, facts map[string]silentNative) bool {
 	assistant := parent(result)
 	input := parent(assistant)
 	mark.parent, result.parent, assistant.parent = result.id, assistant.id, input.id
-	return verifySilent(input, assistant, result, mark)
+	if !verifySilent(input, assistant, result, mark) {
+		return false, nil
+	}
+	return true, warnings
 }
 
 // skipSilentBookkeeping reads past bookkeeping when a branch is read from
