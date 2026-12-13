@@ -15,6 +15,30 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+<!-- oss-changelog:unreleased-end -->
+
+## [0.1.17] - 2026-12-13
+
+### Added
+
+- Running tool cards show elapsed time, and completed cards keep their duration when you reopen the conversation.
+- Schedules refuse to start with a chat-only model such as Kimi Code or Qwen Token Plan. Affected schedules pause, explain why in Runs, and let you choose a different model without changing your chat default or replaying missed runs. The command line also explains the refusal and asks for an explicit model if the workspace has no clear default.
+
+### Changed
+
+- The core runtime archive is rebuilt for both architectures to carry the usage-warning fix. The integration and editor runtimes are unchanged.
+
+### Fixed
+
+- Scrolling down a long reply no longer snaps you back when the page adjusts around it.
+- New while you were away no longer recounts messages you've read or takes you back to an old divider. The divider sits on its own row, above the new messages.
+- Opening a conversation or sending a message keeps the conversation steady while history and the new turn load.
+- The model picker and neighboring detail pop-ups stay inside the conversation pane instead of being clipped by the sidebar, including on narrow screens.
+- When a conversation is waiting for background work, its header and sidebar show which worker or process it is waiting for and when the wait started.
+- Approaching model usage limits appear in the conversation instead of inside the collapsed work section, and stay visible after reopening it.
+
+## [0.1.16] - 2026-12-13
+
 ### Added
 
 - Open Habitat can be installed as an app from the browser, and its window opens without a connection, showing your messages that are still waiting to be sent and your draft. Messages you write while the connection is down wait in an outbox, where you can edit or cancel them, and are sent in order once the server answers again; signing out or another person signing in on the device clears them.
@@ -57,8 +81,6 @@ it carries. To upgrade, deliver the successor release and change only
 - Path stays open when a late reply from VS Code arrives, also on a phone after choosing to keep VS Code.
 - Sidebar tile words are no longer broken mid-word, the conversation menu icon is centred and the drawer's close button is clearer.
 - A person removed from a shared conversation no longer receives the presence update their removal caused.
-
-<!-- oss-changelog:unreleased-end -->
 
 ## [0.1.13] - 2026-12-05
 
