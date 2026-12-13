@@ -2,13 +2,15 @@
 created: 2026-12-13
 updated: 2026-12-13
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: found while preparing a prototype round (code reading)
 source_ref: taskfleet:01m9pw5k3dxrkceps5bf0jyjc6/live-tool-output-head-truncation
 originating_run: 01m9pw5k3dxrkceps5bf0jyjc6
 originating_run_kind: spinoff
+lane: unlaned
+preparation: ready
 ---
 
 # Live bash output stops advancing after about 4 KB on a running tool card
