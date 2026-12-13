@@ -3,12 +3,13 @@ created: 2026-12-13
 updated: 2026-12-13
 type: bug
 reporter: conductor
-status: open
+status: fixed
 priority: normal
 provenance: chat
 source_ref: chat:2026-12-13/bb-B01FE0-warning
 lane: unlaned
 preparation: ready
+closed: 2026-12-13
 ---
 
 # Claude usage-limit warnings still render only inside the collapsed work section
