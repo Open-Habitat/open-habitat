@@ -22,6 +22,14 @@ it carries. To upgrade, deliver the successor release and change only
 ### Fixed
 <!-- oss-changelog:unreleased-end -->
 
+## [0.1.18] - 2026-12-13
+
+### Fixed
+
+- Fixed a regression in 0.1.17 that prevented starting conversations in the browser and using the model picker. The browser could ask you to check your sign-in even when you were already signed in. Context usage again appears as a percentage when the model's context window is known.
+- The new-messages indicator counts only unread messages below the screen. Following it moves forward through long replies instead of jumping back to older messages.
+- Checking a turn's status from Details keeps the conversation in place and preserves your draft.
+
 ## [0.1.17] - 2026-12-13
 
 ### Added
