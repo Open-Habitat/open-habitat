@@ -158,3 +158,151 @@ tilarivin alla), vai katsotaanko ensin, riittääkö pelkkä kulunut aika?
 Gitin ulkopuolella `/var/tmp/agent-keep/tool-card-elapsed-time/`:
 `check/` ja `check.txt` (`check-round.mjs`) sekä `shots/` (suunnat
 tilanteissa, kurkistus auki).
+
+# Tulosterivi, kierros 2 · 13.12.2026
+
+Riffi kierroksen 1 suunnasta **1 · Rivi** Jarin ehdoilla: rivi on aina
+paikallaan agentin työskennellessä, siinä näkyy myös ajattelu, ja se on
+täsmälleen yhden rivin korkuinen (ei rivity, pitkä rivi katkeaa, `\r`-palkista
+näkyy viimeisin tila).
+
+Kierros: `design-system/prototypes/rounds/2026-12-13-tyokortin-tuloste-2/`.
+Rakennus repojuuresta:
+
+```sh
+node design-system/prototypes/build-round.mjs rounds/2026-12-13-tyokortin-tuloste-2
+```
+
+Tulos on `design-system/prototypes/dist/2026-12-13-tyokortin-tuloste-2/offline.html`.
+
+Akseli: **mitä rivi sanoo ja miten se vaihtuu tilasta toiseen**. Säätimet:
+Tilanne (Ajattelu ja käännös, Hiljainen, Nopea kutsu, Edistymispalkki, Monta
+kutsua; jokainen alkaa ajattelulla ja päättyy vastaukseen), Työ (piilossa /
+näkyvissä), Aika (Toista alusta, Tauko, 2/8/20/45 s, Vuoron loppu) ja Teema.
+Työpöytä 760 ja puhelin 390 näyttävät saman hetken.
+
+## Paikka
+
+Rivi on **työosion tilarivin alla** ("Näytä työ · Agentti työskentelee ·
+1:12"), tai suunnassa 2 tilarivi itse. Käynnissä olevan kortin alla se ei
+voi olla: kortti näkyy vain, kun työ on näkyvissä (oletus on piilossa),
+ajattelulla ei ole korttia, ja monen kutsun vuorossa rivi hyppisi kortilta
+toiselle. Tilarivi on ainoa asia, joka on paikallaan koko työn ajan
+kummassakin näkymässä, joten rivi seuraa sitä. Käynnissä oleva kortti pysyy
+suljettuna yhtenä rivinä kellonsa kanssa (kuten kierroksen 1 suunnissa).
+
+## Yhteiset säännöt
+
+- Rivin korkeus on kiinteä (18 px), ja ajattelu (sans) ja tuloste (mono) ovat
+  samassa rivilaatikossa, joten tilan vaihto ei muuta korkeutta.
+- Uusi vaihe pääsee riville vasta, kun se on kestänyt 0,8 s. Lyhyempi kutsu
+  tai ajatus ei koskaan ota riviä, vaan edellinen sisältö pysyy. Tilarivin
+  "Ajaa bash" noudattaa samaa viivettä; nykyään se välähtää nopeassa
+  kutsussa. Tarkistettu oikealla kellolla: 0,7 s:n `git status` ei näy
+  rivillä eikä tilarivillä missään suunnassa.
+- Rivin teksti siistitään selaimessa kuten kierroksessa 1 (`\r`:n jälkeen
+  viimeinen osa, ANSI pois, palkin täyte tiivistettynä).
+- Ajattelusta näkyy kirjoitettavana oleva lause (alkaessaan edellinen, jotta
+  rivi ei näytä kahta sanaa). Piilotetussa ajattelussa rivillä on pelkkä
+  "Ajattelee…".
+
+## Suunnat
+
+| Suunta | Mitä rivi sanoo | Vuoron lopussa | Hinta |
+| --- | --- | --- | --- |
+| **1 · Viimeisin** | Tuorein asia: "Ajattelee · <lause>", käynnistyvän kutsun "$ komento" tai viimeisin tulosterivi. Katkeaa lopusta. Kun kutsu on ollut hiljaa 5 s, oikeassa reunassa lukee "ei tulostetta 0:35". | Lähtee samalla hetkellä kuin tilarivi, kun vastaus tulee. | Kevyin. Pitkästä edistymispalkkirivistä voi katketa juuri lopun prosentti, jos rivi on leveä. |
+| **2 · Tilarivi** | Ei uutta riviä. Tilarivi sanoo "Ajattelee 0:04 · <lause>" tai "npm run build 0:42 · <viimeisin rivi>" / "· ei tulostetta 0:35". Kello on vaiheen kello. | Tilarivi vaihtuu vaiheriviksi kuten nyt. | Ei lisää korkeutta. Koko vuoron kello lähtee tilariviltä, ja puhelimessa tulosteelle jää vähän tilaa. |
+| **3 · Häntä** | Sama paikka kuin 1, mutta ankkuroitu uusimpaan päähän: pitkä rivi katkeaa alusta häivytykseen, joten prosentti ja ajattelun uusin sana näkyvät aina. Piste sykähtää jokaisesta uudesta tulosteesta, ja 3 s hiljaisuuden jälkeen sen tilalla on "hiljaa 0:12". | Kuten 1. | Elävin. Liikettä koko ajan, ja rivin alku (mistä komennosta on kyse) voi kadota. |
+| **4 · Polku** | Valmiit kutsut ✓-merkintöinä ("✓ git fetch · ✓ npm ci"), sitten nykyinen vaihe ja sen viimeisin rivi. Vanhimmat väistyvät vasemmalta. Nopea kutsu ilmestyy vasta valmiina merkintänä, joten se ei välähdä. | Jää valmiin vaiheen rivin alle tiivistelmäksi ("✓ git fetch · ✓ npm ci · ✓ npm test"). | Kertoo eniten. Rivillä on aina paljon tekstiä, ja valmis vuoro on rivin pidempi. Puhelimessa nykyinen vaihe vie usein koko rivin. |
+
+## Mitä host antaa ja mitä suunnat tarvitsevat
+
+- **Elävä ajatteluteksti tulee selaimeen jo nyt.** Daemon tekee Pi:n
+  `thinking_delta`-viesteistä `assistant.thinking.delta`-tapahtumia, ja
+  selain kokoaa ne käynnissä olevan vuoron ajatteluksi
+  (`conversationEvents.ts`) riippumatta siitä, onko työ näkyvissä. Tuotannon
+  elävä `ThinkingRow` näyttää siitä jo viimeisen rivin. Lauseen poiminta on
+  selaimen työtä. Kun palveluntarjoaja ei anna ajattelua tekstinä, rivillä on
+  pelkkä "Ajattelee…".
+- **Tuloste:** viimeisin `tool.updated` saman kutsun osalta, kuten
+  kierroksessa 1. Edellytys kaikille suunnille on 4 kt:n katkaisun korjaus
+  (`live-tool-output-stops-at-4kb`, korjataan nyt), jotta rivi näyttää
+  viimeisimmän eikä ensimmäisen tulosteen.
+- **Hiljaisuus (1, 2, 3, 4):** aika viimeisimmästä `tool.updated`-tapahtumasta
+  tai kutsun alusta (`tool.started`, jota kulunut aika jo käyttää). Pi
+  lähettää päivityksen vain uudesta tulosteesta, joten saapumisaika riittää.
+- **Syke (3):** saman tapahtuman saapuminen. Ei uutta tietoa.
+- **Polku (4):** vaiheen kutsut ja niiden komennot ovat jo selaimessa. Polku
+  vuoron jälkeen rakentuu historiasta samasta tiedosta.
+- Uutta sopimusta, tapahtumaa tai daemonin tilaa ei tarvita yhdessäkään
+  suunnassa.
+
+## Suositus
+
+**1 · Viimeisin, ja siihen 3:n katkaisu alusta silloin, kun rivi on
+tulostetta.** Se täyttää kaikki kolme ehtoa pienimmällä muutoksella: yksi
+kiinteän korkuinen rivi tilarivin alla, sama paikka työ piilossa ja
+näkyvissä, ja hiljaisuus sanotaan suoraan ("ei tulostetta 0:35"). Tulosteen
+katkaisu alusta pitää edistymispalkin prosentin ja testirivin lopun
+näkyvissä. Ajattelu katkeaa edelleen lopusta, koska lause luetaan alusta.
+
+- 2 säästää rivin, mutta vie tilariviltä koko vuoron kellon ja ahtaa
+  tulosteen puhelimessa lähes näkymättömiin.
+- 3:n syke on hyvä merkki elävyydestä, mutta se liikkuu koko ajan, ja
+  "hiljaa" tulee jo 3 s jälkeen myös tavallisissa tauoissa.
+- 4 on hyvä, jos vuoron jäljestä halutaan pysyvä osa. Se on kuitenkin uusi
+  päätös valmiin vuoron ulkoasusta, eikä sitä tarvita jumin erottamiseen.
+
+## Kysymys Jarille
+
+Toteutetaanko 4 kt:n korjauksen jälkeen **1 · Viimeisin** (tilarivin alla
+aina yksi rivi: ajattelun lause, komento tai viimeisin tulosterivi alusta
+katkaistuna, 5 s hiljaisuuden jälkeen "ei tulostetta 0:35", 0,8 s viive niin,
+ettei nopea kutsu välähdä, myös tilarivin "Ajaa bash")? Vai haluatko jonkin
+2–4:n piirteen mukaan, esimerkiksi 4:n polun valmiin vaiheen alle?
+
+## Päätökset myöhempää tarkistusta varten
+
+- **Paikka tilarivin alla, ei kortin alla.** Perustelu yllä (Paikka).
+  Vaihtoehto oli kortin alla, kun työ on näkyvissä, ja tilarivin alla, kun
+  se on piilossa. Se siirtäisi riviä työn näkyvyyttä vaihdettaessa.
+- **Rivi näkyy myös, kun työ on näkyvissä**, vaikka sama tieto on silloin
+  myös korteissa. Vaihtoehto oli piilottaa se silloin. Rivi pysyy kuitenkin
+  paikallaan, eikä Näytä työ -painallus muuta sen alla olevaa korkeutta.
+- **0,8 s viive** jokaiselle vaihdolle. Kierros 1 käytti 1,5 s, mutta silloin
+  rivi oli tyhjä ennen sitä. Nyt rivillä on aina jotain, joten viive vain
+  estää välähdyksen, ja 0,8 s riittää siihen ja tuntuu silti välittömältä.
+- **Hiljaisuusraja 5 s (1, 2, 4) ja 3 s (3).** Kierroksen 1 suunnassa 2 raja
+  oli 10 s, mutta silloin rivi oli tyhjä siihen asti. Tässä rivillä näkyy
+  komento, joten lyhyempi raja ei lisää uutta riviä.
+- **Tilarivin "Ajaa bash" saa saman viiveen** (tuotantomuutos osana
+  toteutusta). Ilman sitä nopea kutsu välähtää edelleen tilarivillä.
+- **Vastaus on prototyypissä hetkellinen.** Tuotannossa vastaus virtaa, ja
+  silloin tilarivi on jo "Vastaa". Rivi näyttää silloin viimeisimmän
+  ajatuksen tai kutsun loppuun asti; sen sisältöä vastauksen aikana ei
+  kokeiltu.
+- **Ruudunlukija:** rivi ei ole live-alue, koska se ilmoittaisi jokaisen
+  rivin. Tilarivin `role="status"` pysyy ennallaan. Suunnassa 2 tilarivin
+  oma sisältö korvattaisiin, joten sen pitäisi silti sanoa "Agentti
+  työskentelee" ruudunlukijalle. Prototyyppi ei sitä tee.
+- **Kaksi rinnakkaista kutsua:** rivi näyttää viimeksi alkaneen, kuten
+  kierroksessa 1. Ei kokeiltu erikseen.
+
+## Tarkistukset
+
+- `check-round.mjs`: kaikki neljä suuntaa vaaleana ja tummana, 1440 ja
+  390 px, klikkauslistat (Hiljainen 45 s ja työ näkyvissä; Edistymispalkki
+  20 s; Ajattelu ja käännös 20 s ja työ näkyvissä; Monta kutsua vuoron
+  loppuun). 56 kaappausta, ei konsolivirheitä.
+- Lisäkaappaukset joka suunnasta: ajattelu 2 s, käännös, hiljainen,
+  edistymispalkki ja monta kutsua 20 s:ssä sekä vuoron loppu, vaalea ja tumma.
+- Välähdysajo oikealla kellolla (Nopea kutsu, näyte 100 ms välein, kaikki
+  suunnat): rivi ja tilarivi pysyvät ajattelussa koko 0,7 s:n kutsun ajan;
+  suunta 4 näyttää kutsun vasta valmiina "✓ git status".
+- Tuotantokoodia ei muutettu, joten web- ja selaintestejä ei ajettu.
+
+## Evidenssi
+
+Gitin ulkopuolella `/var/tmp/agent-keep/tool-card-elapsed-time/round2/`:
+`check/` ja `check.txt` (`check-round.mjs`) sekä `shots/` (suunnat
+tilanteissa).
