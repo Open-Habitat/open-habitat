@@ -567,6 +567,72 @@ it("returns to a stored place on a read-only history return", () => {
   }
 });
 
+it("holds a read-only reader's row when rows finish rendering later", () => {
+  const resizes: (() => void)[] = [];
+  const restore = geometry(resizes);
+  const laidOut = HTMLElement.prototype.getBoundingClientRect;
+  try {
+    const store = new ConversationStore("reader-late-render");
+    const agent: Agent = {
+      agent_id: "pi:late-render",
+      workspace_id: "ws",
+      history: "readable",
+      process: "unknown",
+      control: "none",
+      title: { display: "Archive" },
+      live_tail: [],
+    };
+    store.view(agent.agent_id, true);
+    store.applyPage(agent.agent_id, {
+      schema_version: 1,
+      agent_id: agent.agent_id,
+      native_revision: "r1",
+      entries: Array.from({ length: 40 }, (_, n) => entry(`reply-${n + 1}`)),
+      older_complete: true,
+    });
+    const view = render(
+      <MemoryRouter>
+        <HistoryView
+          agent={agent}
+          workspaceId="ws"
+          workspaceName="Archive"
+          onLogin={() => {}}
+          store={store}
+        />
+      </MemoryRouter>,
+    );
+    const viewport = view.container.querySelector<HTMLElement>(
+      ".ah-conversation-stream",
+    );
+    if (!viewport) throw new Error("missing read-only stream");
+    fireEvent.wheel(viewport, { deltaY: -100 });
+    viewport.scrollTop = 147;
+    fireEvent.scroll(viewport);
+    expect(store.position(agent.agent_id)).toMatchObject({
+      key: "reply-2",
+      offset: -47,
+    });
+    // The first row grows by 60 px (a lazy renderer replaced its plain
+    // words) without any new history entry.
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      const box = laidOut.call(this);
+      const rows = [...document.querySelectorAll(".ah-feed > li")];
+      const shift = rows.indexOf(this as HTMLLIElement) > 0 ? 60 : 0;
+      return { ...box, top: box.top + shift, bottom: box.bottom + shift };
+    };
+    for (const resized of resizes) resized();
+    expect(viewport.scrollTop).toBe(207);
+    // A newer scroll whose event has not arrived yet is the reader's own.
+    viewport.scrollTop = 400;
+    for (const resized of resizes) resized();
+    expect(viewport.scrollTop).toBe(400);
+    view.unmount();
+  } finally {
+    HTMLElement.prototype.getBoundingClientRect = laidOut;
+    restore();
+  }
+});
+
 it("does not call the bounded status diagnostic tail a live-stream gap", () => {
   const status = {
     event_loss: true,

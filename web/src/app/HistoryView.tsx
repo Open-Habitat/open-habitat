@@ -2082,6 +2082,9 @@ function HistoryViewContent({
   const settings = latestSettings(entries);
   const stream = useRef<HTMLElement>(null);
   const anchor = useRef<{ key: string; offset: number } | undefined>(undefined);
+  // The scroll offset at which the anchor last held. A different offset is
+  // the reader's newer scroll that its scroll event has not captured yet.
+  const anchoredAt = useRef<number | undefined>(undefined);
   const following = useRef(true);
   const opening = useRef(true);
   const selectedHistory = useRef(agent.agent_id);
@@ -2089,6 +2092,7 @@ function HistoryViewContent({
     if (selectedHistory.current !== agent.agent_id) {
       selectedHistory.current = agent.agent_id;
       anchor.current = undefined;
+      anchoredAt.current = undefined;
       following.current = true;
       opening.current = true;
     }
@@ -2114,6 +2118,7 @@ function HistoryViewContent({
       const rect = rows[i].getBoundingClientRect();
       if (rect.bottom > top && keys[i]) {
         anchor.current = { key: keys[i], offset: rect.top - top };
+        anchoredAt.current = viewport.scrollTop;
         store.savePosition(agent.agent_id, {
           ...anchor.current,
           tail: entries.at(-1)?.entry_key,
@@ -2139,6 +2144,7 @@ function HistoryViewContent({
         saved.offset
       : 0;
     if (Math.abs(shift) >= 1) viewport.scrollTop += shift;
+    if (row) anchoredAt.current = viewport.scrollTop;
   }, [entries, agent.agent_id, recapAfter]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: observe the timeline children mounted by this history window.
   useEffect(() => {
@@ -2153,8 +2159,37 @@ function HistoryViewContent({
     const readerKey = (event: KeyboardEvent) => {
       if (isReadingScrollKey(event.key)) readerInput();
     };
+    // Rows can finish rendering without new entries (the lazy Markdown
+    // renderer, a tool summary). Keep the reader's row where it was for
+    // those resizes too, unless the reader has since scrolled elsewhere.
+    const keep = () => {
+      const saved = anchor.current;
+      const at = anchoredAt.current;
+      if (!saved) return;
+      if (
+        at !== undefined &&
+        Math.abs(
+          viewport.scrollTop -
+            Math.min(
+              at,
+              Math.max(0, viewport.scrollHeight - viewport.clientHeight),
+            ),
+        ) >= 1
+      )
+        return;
+      const row = feedRows(viewport)[rowIndexOf(entries, saved.key)];
+      if (!row) return;
+      const shift =
+        row.getBoundingClientRect().top -
+        viewport.getBoundingClientRect().top -
+        saved.offset;
+      if (Math.abs(shift) >= 1) viewport.scrollTop += shift;
+      anchoredAt.current = viewport.scrollTop;
+    };
     const update = () => {
-      if (!opening.current && following.current) scrollToEnd(viewport);
+      if (opening.current) return;
+      if (following.current) scrollToEnd(viewport);
+      else keep();
     };
     const observer = new ResizeObserver(update);
     observer.observe(viewport);
@@ -2190,6 +2225,7 @@ function HistoryViewContent({
         row.getBoundingClientRect().top -
         viewport.getBoundingClientRect().top -
         held.offset;
+      anchoredAt.current = viewport.scrollTop;
       return true;
     },
     [entries],
@@ -2199,6 +2235,7 @@ function HistoryViewContent({
       // The hit holds the view even before its row is laid out.
       following.current = false;
       anchor.current = { key: held.key, offset: held.offset };
+      anchoredAt.current = undefined;
       store.savePosition(agent.agent_id, held);
       hold(held);
     },
