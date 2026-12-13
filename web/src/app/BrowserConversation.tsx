@@ -198,6 +198,7 @@ import {
   restoreToDraft,
   useHeldMessages,
 } from "./heldMessages";
+import { latestOutput, latestThought, useLiveWork } from "./liveWork";
 import {
   ApprovalCard,
   OwnerPeopleBand,
@@ -2286,10 +2287,18 @@ function BrowserConversationContent({
     );
   };
   // A tool already joined into native history still owns live activity until
-  // its result arrives. Filtering its duplicate row must not imply an answer.
-  const activeToolName = liveItems.find(
-    (item) => item.kind === "tool" && item.state === "running",
-  )?.name;
+  // its result arrives. Parallel calls are ordered by actual start, not by
+  // where their argument blocks appeared in the assistant message.
+  const activeTool = liveItems.reduce<(typeof liveItems)[number] | undefined>(
+    (latest, item) =>
+      item.kind === "tool" &&
+      item.state === "running" &&
+      (!latest ||
+        (item.startedSequence ?? -1) >= (latest.startedSequence ?? -1))
+        ? item
+        : latest,
+    undefined,
+  );
   const savedCalls = new Set(
     entries.flatMap(
       (entry) =>
@@ -2388,7 +2397,61 @@ function BrowserConversationContent({
     elapsed !== undefined && Number.isFinite(elapsed)
       ? `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`
       : undefined;
-  const last = provisional.at(-1);
+  const lastWork = liveItems.findLast(
+    (item) =>
+      item.kind === "thinking" ||
+      item.kind === "assistant" ||
+      item.kind === "tool",
+  );
+  const toolName = activeTool?.name ?? txt.tool;
+  const outputLine = activeTool?.output && latestOutput(activeTool.output);
+  const silenceSince =
+    activeTool?.lastOutputAt ?? activeTool?.timing?.startedAt;
+  // A steering command can change command_id without ending the active run.
+  const work = useLiveWork(
+    liveWorking ? (id ?? "") : undefined,
+    activeTool
+      ? {
+          key: `tool:${activeTool.callId ?? activeTool.id}`,
+          activity: txt.runs(toolName),
+          preview: outputLine
+            ? { kind: "output", line: outputLine, silenceSince }
+            : {
+                kind: "command",
+                name: toolName,
+                command:
+                  toolName === "bash" && activeTool.arguments
+                    ? bashCommand(activeTool.arguments)
+                        .split(/\r?\n/, 1)[0]
+                        .trim()
+                    : undefined,
+                silenceSince,
+              },
+        }
+      : lastWork?.kind === "thinking"
+        ? {
+            key: lastWork.id,
+            activity: txt.thinking,
+            preview: {
+              kind: "thinking",
+              sentence: latestThought(lastWork.text),
+            },
+          }
+        : lastWork?.kind === "assistant"
+          ? {
+              key: lastWork.id,
+              activity: txt.replying,
+              replying: true,
+            }
+          : lastWork?.kind === "tool" &&
+              (!lastWork.state || lastWork.state === "called")
+            ? { key: lastWork.id, activity: txt.thinking }
+            : {
+                key: "waiting-for-model",
+                activity: txt.thinking,
+                preview: { kind: "thinking" },
+              },
+  );
   const liveNode = (item: (typeof provisional)[number]) => (
     <div key={item.id} className="ah-live-work">
       {item.kind === "thinking" ? (
@@ -2486,13 +2549,8 @@ function BrowserConversationContent({
     liveWorking || provisional.length
       ? {
           working: liveWorking,
-          activity: activeToolName
-            ? txt.runs(activeToolName)
-            : last?.kind === "tool" && last.name
-              ? txt.runs(last.name)
-              : last?.kind === "thinking"
-                ? txt.thinking
-                : txt.replying,
+          activity: work.activity,
+          workPreview: work.preview,
           duration,
           steps: provisional.map(
             (item): TurnStep =>
@@ -3465,8 +3523,8 @@ function BrowserConversationContent({
                 // The resident breathes while Pi thinks (live turn activity).
                 headerMark === "working" &&
                 liveWorking &&
-                !activeToolName &&
-                last?.kind === "thinking"
+                !activeTool &&
+                lastWork?.kind === "thinking"
                   ? "thinking"
                   : headerMark
               }
@@ -4032,6 +4090,7 @@ function BrowserConversationContent({
                                     steps={liveTurn.steps}
                                     working={liveTurn.working}
                                     activity={liveTurn.activity}
+                                    workPreview={liveTurn.workPreview}
                                     duration={liveTurn.duration}
                                   />
                                 ),

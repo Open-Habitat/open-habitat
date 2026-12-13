@@ -15,6 +15,10 @@ it carries. To upgrade, deliver the successor release and change only
 <!-- oss-changelog:unreleased-start -->
 ## [Unreleased]
 
+### Added
+
+- A live line under the turn status shows what the agent is thinking, the command it is running, or its latest output without opening the work. Long output keeps its ending visible, and the line says how long a call has been quiet.
+
 <!-- oss-changelog:unreleased-end -->
 
 ## [0.1.17] - 2026-12-13

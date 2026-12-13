@@ -461,6 +461,8 @@ export function provisionalItems(turn: LiveTurn) {
     state?: string;
     arguments?: string;
     output?: string;
+    lastOutputAt?: number;
+    startedSequence?: number;
     failureCause?: BashFailure;
     timing?: ToolTiming;
     providerLimit?: HistoryEntry["provider_limit"];
@@ -628,7 +630,10 @@ export function provisionalItems(turn: LiveTurn) {
       const item = items[position ?? items.length - 1];
       if (event.kind === "tool.started") {
         const startedAt = eventTime(event);
+        item.startedSequence = event.sequence;
         if (startedAt !== undefined) item.timing = { startedAt };
+      } else if (event.kind === "tool.updated" && event.payload.text) {
+        item.lastOutputAt = eventTime(event);
       } else if (event.kind === "tool.finished") {
         item.timing = turn.finishedTools?.get(key);
       }

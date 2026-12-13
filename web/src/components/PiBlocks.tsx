@@ -79,12 +79,9 @@ export function PiToolUse({
   const machine = useOwnMachine(remoteHost, state);
   const streaming =
     state === "forming" || state === "called" || state === "running";
-  const [expanded, setExpanded] = useState(() => expansion?.get() ?? streaming);
-  const userChoice = useRef(false);
-  useEffect(() => {
-    if (userChoice.current || expansion?.get() !== undefined) return;
-    setExpanded(streaming);
-  }, [streaming, expansion]);
+  // Live output has its own preview below the status. Opening the full card
+  // is the reader's choice, including as the live call joins saved history.
+  const [expanded, setExpanded] = useState(() => expansion?.get() ?? false);
   const txt = useText(piBlocksText);
   const label =
     statusLabel ??
@@ -124,9 +121,7 @@ export function PiToolUse({
     }
   }, [state, startedAt, finishedAt, name, label, txt]);
   return (
-    <div
-      className={`ah-pi-tool-use${state === "running" || state === "forming" || state === "called" ? " ah-live-tool-row" : ""}`}
-    >
+    <div className={`ah-pi-tool-use${streaming ? " ah-live-tool-row" : ""}`}>
       <ToolRow
         name={name}
         targetText={targetText}
@@ -148,7 +143,6 @@ export function PiToolUse({
         expanded={expanded}
         keepMounted={keepMounted}
         onToggle={() => {
-          userChoice.current = true;
           expansion?.set(!expanded);
           setExpanded(!expanded);
         }}

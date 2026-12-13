@@ -67,7 +67,7 @@ it("keeps the failed status and output without a duplicate notice", () => {
   expect(view.getByText("Permission denied")).toBeTruthy();
 });
 
-it("starts loaded bash closed and live bash open, retaining a person's toggle", () => {
+it("starts saved bash closed and restores a person's expansion choice", () => {
   const choices = new Map<string, boolean>();
   const expansion = {
     get: () => choices.get("call"),
@@ -90,14 +90,9 @@ it("starts loaded bash closed and live bash open, retaining a person's toggle", 
     </PiToolUse>,
   );
   expect(returned.getByText("Output")).toBeTruthy();
-  returned.unmount();
-  const live = render(
-    <PiToolUse name="bash" state="running">
-      <p>Live output</p>
-    </PiToolUse>,
-  );
-  expect(live.getByText("Live output")).toBeTruthy();
-  live.unmount();
+});
+
+it("does not flash full output at start and carries an explicit open into history", () => {
   const liveChoice = new Map<string, boolean>();
   const carried = {
     get: () => liveChoice.get("call"),
@@ -110,6 +105,8 @@ it("starts loaded bash closed and live bash open, retaining a person's toggle", 
       <p>Running</p>
     </PiToolUse>,
   );
+  expect(arriving.queryByText("Running")).toBeNull();
+  fireEvent.click(arriving.getByRole("button"));
   expect(arriving.getByText("Running")).toBeTruthy();
   arriving.unmount();
   const saved = render(
@@ -117,29 +114,5 @@ it("starts loaded bash closed and live bash open, retaining a person's toggle", 
       <p>Saved</p>
     </PiToolUse>,
   );
-  expect(saved.queryByText("Saved")).toBeNull();
-  fireEvent.click(within(saved.container).getByRole("button"));
   expect(saved.getByText("Saved")).toBeTruthy();
-});
-
-it("closes a streaming block on completion unless the reader chose to open it", () => {
-  const view = render(
-    <PiToolUse name="bash" state="running">
-      <p>Running output</p>
-    </PiToolUse>,
-  );
-  expect(view.getByText("Running output")).toBeTruthy();
-  view.rerender(
-    <PiToolUse name="bash" state="succeeded">
-      <p>Saved output</p>
-    </PiToolUse>,
-  );
-  expect(view.queryByText("Saved output")).toBeNull();
-  fireEvent.click(view.getByRole("button"));
-  view.rerender(
-    <PiToolUse name="bash" state="succeeded">
-      <p>Saved output</p>
-    </PiToolUse>,
-  );
-  expect(view.getByText("Saved output")).toBeTruthy();
 });

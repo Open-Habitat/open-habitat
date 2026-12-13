@@ -3028,12 +3028,57 @@ details[open] > summary:not([class])::before {
 .ah-turn-strip {
   color: var(--ah-muted);
 }
-/* The working row is exactly as tall as the stage summary row that replaces
-   it when the turn ends, so the reply under it does not move then. */
+/* Keep the status in the first row and the single-line preview below it,
+   outside the disclosure, so opening the work does not change this strip. */
 .ah-turn-working {
   align-items: center;
   grid-template-columns: 18px minmax(0, 1fr);
   min-height: 24px;
+}
+.ah-live-work-line {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  gap: var(--ah-s2);
+  height: 18px;
+  min-width: 0;
+  padding-inline-start: 7px;
+  overflow: hidden;
+  color: var(--ah-muted);
+  font: var(--ah-size-meta) / 18px var(--ah-font);
+  white-space: nowrap;
+}
+.ah-live-work-main,
+.ah-live-work-tail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.ah-live-work-main {
+  text-overflow: ellipsis;
+}
+.ah-live-work-line[data-kind="command"],
+.ah-live-work-tail {
+  font-family: var(--ah-mono);
+}
+.ah-live-work-tail {
+  display: flex;
+  /* Terminal output retains its right edge without reversing mixed text. */
+  direction: ltr;
+  white-space: pre;
+}
+.ah-live-work-tail-text {
+  flex: none;
+}
+.ah-live-work-tail[data-overflow] {
+  justify-content: flex-end;
+  mask-image: linear-gradient(to right, transparent, black 28px);
+}
+.ah-live-work-silence {
+  flex: none;
+  color: var(--ah-ink-2);
+  font-family: var(--ah-font);
+  font-variant-numeric: tabular-nums;
 }
 /* Näytä työ: the primitive's inline pill in the work's accent; a fixed
    minimum width keeps it under the pointer while the timer runs. */

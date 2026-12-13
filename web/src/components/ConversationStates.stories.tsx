@@ -618,6 +618,42 @@ export const WorkingTurn: Story = {
   ),
 };
 
+export const LiveWorkLine: Story = {
+  render: () => (
+    <main style={{ display: "grid", gap: 24, maxWidth: 740, padding: 16 }}>
+      <AgentTurn
+        working
+        duration="0:02"
+        steps={[]}
+        workPreview={{
+          kind: "thinking",
+          sentence: "I’ll check the workspace before starting the build.",
+        }}
+      />
+      <AgentTurn
+        working
+        duration="0:35"
+        steps={[]}
+        workPreview={{
+          kind: "command",
+          name: "bash",
+          command: "npm run build",
+          silenceSince: Date.now() - 34_000,
+        }}
+      />
+      <AgentTurn
+        working
+        duration="0:48"
+        steps={[]}
+        workPreview={{
+          kind: "output",
+          line: `${"Compiling the workspace, including another module… ".repeat(4)} 81%`,
+        }}
+      />
+    </main>
+  ),
+};
+
 export const StreamingActivity: Story = {
   render: () => <StreamingActivityPreview />,
 };

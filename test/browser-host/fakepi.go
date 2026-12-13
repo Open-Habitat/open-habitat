@@ -968,7 +968,7 @@ func (s *fakeSession) turn(prompt string, run chan struct{}, emit func(any)) {
 			// Wait for the browser to observe the first update, then append
 			// more than 4 KiB and publish the new snapshot without finishing.
 			if advancing && !advanced {
-				listing += strings.Repeat("Compiling synthetic build input\n", 200) + "Synthetic build still running\n"
+				listing += strings.Repeat("Compiling synthetic build input\n", 200) + strings.Repeat("module path / ", 80) + "Synthetic build still running\n"
 				publishOutput()
 				advanced = true
 			}

@@ -1635,6 +1635,7 @@ export function savedTimeline(
           ]}
           working={merged && live?.working}
           activity={merged ? live?.activity : undefined}
+          workPreview={merged ? live?.workPreview : undefined}
           duration={merged ? live?.duration : undefined}
           changes={
             <TurnChangesSource
@@ -1843,6 +1844,7 @@ export function savedTimeline(
           steps={live.steps}
           working={live.working}
           activity={live.activity}
+          workPreview={live.workPreview}
           duration={live.duration}
         />
       ),
@@ -1882,6 +1884,7 @@ const dayOf = (entry: HistoryEntry) => {
 export type LiveTurnInput = {
   working: boolean;
   activity?: string;
+  workPreview?: Parameters<typeof AgentTurn>[0]["workPreview"];
   duration?: string;
   steps: TurnStep[];
 };

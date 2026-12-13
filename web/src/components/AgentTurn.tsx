@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { WorkPreview } from "../app/liveWork";
 import { formatDate, liveText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { agentTurnText } from "../text/agentTurn";
@@ -20,6 +21,7 @@ import {
 } from "./Conversation";
 import { MessageTime } from "./ConversationTimes";
 import { minutesLabel, turnMinutes } from "./conversationTimes";
+import { LiveWorkLine } from "./LiveWorkLine";
 import { Markdown } from "./Markdown";
 import { ReplyCornerButton } from "./ReplyQuote";
 import { StatusMark } from "./Status";
@@ -391,6 +393,7 @@ export function AgentTurn({
   failure,
   working = false,
   activity,
+  workPreview,
   duration,
   changes,
   browser,
@@ -408,6 +411,7 @@ export function AgentTurn({
   failure?: ReactNode;
   working?: boolean;
   activity?: string;
+  workPreview?: WorkPreview;
   duration?: string;
   /** What the turn changed, under its reply once it has finished. */
   changes?: ReactNode;
@@ -564,6 +568,7 @@ export function AgentTurn({
                   </span>
                   <WorkClock activity={activity} duration={duration} />
                 </span>
+                <LiveWorkLine preview={workPreview} />
               </div>
             ) : null}
             {stage.end?.kind === "message" ? (

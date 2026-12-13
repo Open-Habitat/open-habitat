@@ -183,102 +183,143 @@ test("@lab stage turns fit a phone in light and dark", async ({ page }) => {
   }
 });
 
-test("@lab live turn keeps its interim reply and advances running output past 4 KiB", async ({
-  page,
-}) => {
-  test.setTimeout(90000);
-  await page.request.get("/fixture/conversations-reset");
-  expect(
-    (await page.request.get("/fixture/scenario?value=pi-visual-hold")).status(),
-  ).toBe(204);
-  try {
-    await signIn(page);
-    await page
-      .getByTestId("workspace-navigation")
-      .getByTestId("workspace-aurinkokello")
-      .click();
-    await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
-    await page.getByTestId("message-input").fill("synthetic live output");
-    await page
-      .getByTestId("send")
-      .and(page.locator('[data-mode="send"]'))
-      .click();
-    // Fake Pi holds at its tool: the interim reply is saved, the tool runs.
-    const turn = page.getByTestId("agent-turn").last();
-    const interim = turn
-      .getByTestId("stage-reply")
-      .and(page.locator('[data-reply-role="interim"]'))
-      .first();
-    await expect(interim).toHaveAttribute("data-reply-role", "interim", {
-      timeout: 20000,
-    });
-    await expectNativeContent(page, "Katson ensin, mitä työtilassa on.", {
-      exact: true,
-      count: 1,
-      visible: false,
-    });
-    await expect(page.getByTestId("agent-turn")).toHaveCount(1);
-    const status = turn.getByRole("status");
-    await expect(status).toHaveAttribute("data-working", "true");
-    await expect(status).toContainText(/\d:\d\d/);
-    // The running stage sits after the interim reply and opens on its own.
+for (const width of [1440, 390]) {
+  test(`@lab live turn keeps its interim reply and advances running output past 4 KiB at ${width}px`, async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width, height: 900 });
+    await page.request.get("/fixture/conversations-reset");
     expect(
-      await interim.evaluate((node) =>
-        node.nextElementSibling?.classList.contains("ah-turn-strip"),
-      ),
-    ).toBe(true);
+      (
+        await page.request.get("/fixture/scenario?value=pi-visual-hold")
+      ).status(),
+    ).toBe(204);
+    try {
+      await signIn(page);
+      await page.locator("main").getByTestId("workspace-aurinkokello").click();
+      await page.getByTestId(/^(new-conversation|conversation-start)$/).click();
+      await page.getByTestId("message-input").fill("synthetic live output");
+      await page
+        .getByTestId("send")
+        .and(page.locator('[data-mode="send"]'))
+        .click();
+      // Fake Pi holds at its tool: the interim reply is saved, the tool runs.
+      const turn = page.getByTestId("agent-turn").last();
+      const interim = turn
+        .getByTestId("stage-reply")
+        .and(page.locator('[data-reply-role="interim"]'))
+        .first();
+      await expect(interim).toHaveAttribute("data-reply-role", "interim", {
+        timeout: 20000,
+      });
+      await expectNativeContent(page, "Katson ensin, mitä työtilassa on.", {
+        exact: true,
+        count: 1,
+        visible: false,
+      });
+      await expect(page.getByTestId("agent-turn")).toHaveCount(1);
+      const status = turn.getByRole("status");
+      await expect(status).toHaveAttribute("data-working", "true");
+      await expect(status).toContainText(/\d:\d\d/);
+      // The running stage sits after the interim reply, without opening the work.
+      expect(
+        await interim.evaluate((node) =>
+          node.nextElementSibling?.classList.contains("ah-turn-strip"),
+        ),
+      ).toBe(true);
+      await expect(
+        turn
+          .getByTestId("message")
+          .and(page.locator('[data-reply-complete="true"]')),
+      ).toHaveCount(0);
+      const preview = turn.getByTestId("live-work-line");
+      await expect(preview).toHaveAttribute("data-kind", "output");
+      await expect(preview).toHaveText("Synthetic build started");
+      const geometry = () =>
+        preview.evaluate((line) => {
+          const status = line.previousElementSibling?.getBoundingClientRect();
+          const box = line.getBoundingClientRect();
+          return {
+            x: box.x,
+            width: box.width,
+            height: box.height,
+            below: box.top - (status?.bottom ?? 0),
+          };
+        });
+      const baseline = await geometry();
+      expect(baseline.height).toBe(18);
+      expect(baseline.below).toBeGreaterThanOrEqual(0);
+      expect(
+        await preview
+          .locator('xpath=ancestor::*[@role="status" or @aria-live]')
+          .count(),
+      ).toBe(0);
+      const show = turn.getByTestId("turn-work-toggle");
+      await show.click();
+      await expect.poll(geometry).toEqual(baseline);
+      const running = turn
+        .getByTestId("tool-row")
+        .and(page.locator('[data-tool-name="bash"][data-state="running"]'));
+      await expect(running).toHaveCount(1);
+      const toolToggle = running.getByTestId("history-tool-toggle");
+      await expect(toolToggle).toHaveAttribute("aria-expanded", "false");
+      await toolToggle.click();
+      const output = running.locator(".ah-output-box");
+      await expect(output).toBeVisible();
+      await expect(output).toContainText("Synthetic build started");
+      expect(
+        (await page.request.get("/fixture/scenario?value=pi-deltas")).status(),
+      ).toBe(204);
+      await expect(output).toContainText("Synthetic build still running");
+      await expect(output).toBeVisible();
+      await expect(output).not.toContainText("Synthetic build started");
+      const tail = preview.locator(".ah-live-work-tail");
+      await expect(tail).toContainText("Synthetic build still running");
+      await expect(tail).toHaveAttribute("data-overflow", "true");
+      const clip = await tail.evaluate((node) => {
+        const { left, right } = node.getBoundingClientRect();
+        const text = node.firstElementChild?.getBoundingClientRect();
+        return {
+          head: (text?.left ?? 0) - left,
+          end: (text?.right ?? 0) - right,
+          mask: getComputedStyle(node).maskImage,
+        };
+      });
+      expect(clip.head).toBeLessThan(0);
+      expect(Math.abs(clip.end)).toBeLessThan(1);
+      expect(clip.mask).not.toBe("none");
+      await expect.poll(geometry).toEqual(baseline);
+      await expect(turn.getByTestId("turn-work-toggle")).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+    } finally {
+      await page.request.get("/fixture/scenario?value=ready");
+    }
+    // Settled: the same turn now has the stage row, and the answer is last.
+    const turn = page.getByTestId("agent-turn").last();
     await expect(
       turn
         .getByTestId("message")
         .and(page.locator('[data-reply-complete="true"]')),
-    ).toHaveCount(0);
-    const show = turn.getByTestId("turn-work-toggle");
-    await show.click();
-    const running = turn
-      .getByTestId("tool-row")
-      .and(page.locator('[data-tool-name="bash"][data-state="running"]'));
-    await expect(running).toHaveCount(1);
-    await expect(running.getByTestId("history-tool-toggle")).toHaveAttribute(
-      "aria-expanded",
-      "true",
+    ).toBeVisible({
+      timeout: 20000,
+    });
+    await expect(page.getByTestId("agent-turn")).toHaveCount(1);
+    await expect(turn.getByTestId("live-work-line")).toHaveCount(0);
+    const row = turn.getByTestId("history-stage-toggle");
+    await expect(row).toBeVisible();
+    // The stage the reader opened while it ran stays open when the turn settles.
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      turn.getByTestId("message").and(page.locator('[data-interim="true"]')),
+    ).toHaveCount(1);
+    await expect(turn).toContainText(
+      /Katson ensin, mitä työtilassa on\..*Selvä\. Kysyit: "synthetic live output"/s,
     );
-    const output = running.locator(".ah-output-box");
-    await expect(output).toBeVisible();
-    await expect(output).toContainText("Synthetic build started");
-    expect(
-      (await page.request.get("/fixture/scenario?value=pi-deltas")).status(),
-    ).toBe(204);
-    await expect(output).toContainText("Synthetic build still running");
-    await expect(output).toBeVisible();
-    await expect(output).not.toContainText("Synthetic build started");
-    await expect(turn.getByTestId("turn-work-toggle")).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-  } finally {
-    await page.request.get("/fixture/scenario?value=ready");
-  }
-  // Settled: the same turn now has the stage row, and the answer is last.
-  const turn = page.getByTestId("agent-turn").last();
-  await expect(
-    turn
-      .getByTestId("message")
-      .and(page.locator('[data-reply-complete="true"]')),
-  ).toBeVisible({
-    timeout: 20000,
   });
-  await expect(page.getByTestId("agent-turn")).toHaveCount(1);
-  const row = turn.getByTestId("history-stage-toggle");
-  await expect(row).toBeVisible();
-  // The stage the reader opened while it ran stays open when the turn settles.
-  await expect(row).toHaveAttribute("aria-expanded", "true");
-  await expect(
-    turn.getByTestId("message").and(page.locator('[data-interim="true"]')),
-  ).toHaveCount(1);
-  await expect(turn).toContainText(
-    /Katson ensin, mitä työtilassa on\..*Selvä\. Kysyit: "synthetic live output"/s,
-  );
-});
+}
 
 // Resolve native conversation identity from the host, not translated link copy.
 async function nativeConversationLink(
