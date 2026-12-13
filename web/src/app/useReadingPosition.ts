@@ -142,7 +142,7 @@ export function rowIndexOf(entries: HistoryEntry[], key: string): number {
   return call ? keys.indexOf(call.entry_key) : -1;
 }
 
-type Anchor = { key: string; offset: number };
+type Anchor = { key: string; offset: number; scrollTop?: number };
 export function useReadingPosition(
   entries: HistoryEntry[],
   next: string | undefined,
@@ -236,13 +236,11 @@ export function useReadingPosition(
     for (let i = 0; i < rows.length; i++) {
       const rect = rows[i].getBoundingClientRect();
       if (rect.bottom > top && keys[i]) {
-        readingAnchor.current = {
-          key: keys[i],
-          offset: rect.top - top,
-        };
+        const place = { key: keys[i], offset: rect.top - top };
+        readingAnchor.current = { ...place, scrollTop: viewport.scrollTop };
         if (id)
           store.savePosition(id, {
-            ...readingAnchor.current,
+            ...place,
             tail: latest.current.entries.at(-1)?.entry_key,
           });
         return;
@@ -250,22 +248,33 @@ export function useReadingPosition(
     }
   }, [id, store]);
   const restoreAnchor = useCallback(
-    (
-      anchor: { key: string; offset: number } | undefined,
-      pages: HistoryEntry[],
-    ) => {
+    (anchor: Anchor | undefined, pages: HistoryEntry[]) => {
       const viewport = feed.current;
       if (!viewport || !anchor) return false;
-      const index = rowIndexOf(pages, anchor.key);
-      const row = feedRows(viewport)[index];
-      if (!row) return false;
       // The reader's own overscroll returns by itself; a write would cut it.
       if (overscrolled(viewport)) return true;
+      if (anchor.scrollTop !== undefined) {
+        // Layout can see the new scroll offset before onScroll has saved it.
+        // Only compensate for layout at the saved offset (or where the
+        // browser clamped it after a shrink), never for that newer scroll.
+        const clamped = Math.min(
+          anchor.scrollTop,
+          Math.max(0, viewport.scrollHeight - viewport.clientHeight),
+        );
+        if (Math.abs(viewport.scrollTop - clamped) >= 1) return true;
+      }
+      const row = feedRows(viewport)[rowIndexOf(pages, anchor.key)];
+      if (!row) return false;
       const shift =
         row.getBoundingClientRect().top -
         viewport.getBoundingClientRect().top -
         anchor.offset;
       if (Math.abs(shift) >= 1) viewport.scrollTop += shift;
+      if (
+        readingAnchor.current === anchor &&
+        viewport.scrollTop !== anchor.scrollTop
+      )
+        readingAnchor.current = { ...anchor, scrollTop: viewport.scrollTop };
       return true;
     },
     [],
@@ -286,7 +295,6 @@ export function useReadingPosition(
       for (const reply of newReplies(pages.slice(tail + 1)))
         unseenReplies.current.add(reply.entry_key);
     wasAtBottom.current = false;
-    readingAnchor.current = { key: place.key, offset: place.offset };
     updateUnseen(unseenReplies.current.size);
     setAwayFromLatest(true);
     // Unlike restoreAnchor, an opening is no reader gesture to protect:
@@ -295,6 +303,11 @@ export function useReadingPosition(
       row.getBoundingClientRect().top -
       viewport.getBoundingClientRect().top -
       place.offset;
+    readingAnchor.current = {
+      key: place.key,
+      offset: place.offset,
+      scrollTop: viewport.scrollTop,
+    };
     return true;
   }, []);
   // Protect every pointer press from host renders/resizes until activation.
