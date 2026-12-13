@@ -24,6 +24,11 @@ func TestAgentCredentialsAndIntegrationRoutes(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	// Exercise both proxy states without consulting the test host's service.
+	run := t.TempDir()
+	old := ironRunDir
+	ironRunDir = run
+	t.Cleanup(func() { ironRunDir = old })
 	// Route/peer checks must not race an SDK subprocess against HTTP deadlines.
 	// An invalid native configuration makes valid credential requests fail closed
 	// synchronously; TestPiCredentialsNative covers successful adapter operations.
@@ -100,11 +105,6 @@ func TestAgentCredentialsAndIntegrationRoutes(t *testing.T) {
 		call("DELETE", AgentCredentialsPath+"/"+provider, "", 503)
 	}
 	// While iron serves model keys only Settings may change both stores.
-	run := t.TempDir()
-	old := ironRunDir
-	ironRunDir = run
-	defer func() { ironRunDir = old }()
-	call("POST", AgentCredentialsPath, `{"provider":"openai","key":"`+secret+`"}`, 503)
 	for _, name := range []string{"proxy", "ca.crt"} {
 		if err := os.WriteFile(filepath.Join(run, name), []byte("x\n"), 0o644); err != nil {
 			t.Fatal(err)

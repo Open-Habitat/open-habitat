@@ -140,6 +140,10 @@ func TestAgentCannotChangeStoredProxyTokenWhileIronIsDown(t *testing.T) {
 }
 
 func TestPiCredentialsNative(t *testing.T) {
+	// The native write path is the no-proxy case, even on a host running iron.
+	old := ironRunDir
+	ironRunDir = t.TempDir()
+	t.Cleanup(func() { ironRunDir = old })
 	p, home := piFixture(t)
 	ctx := context.Background()
 	for _, key := range []string{"!id", "$HOME", "${X}", "sk-short", "sk-" + strings.Repeat("a", 201)} {

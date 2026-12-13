@@ -109,7 +109,9 @@ test("@site-ai-key @server-model-key-refused a refused Anthropic key stays unsav
   );
   await page.getByTestId("site-key-input").fill(`${key}org`);
   await save.click();
-  const error = page.getByTestId("site-key-error");
+  const error = page
+    .getByRole("alert")
+    .and(page.getByTestId("site-key-refused"));
   await expect(error).toBeVisible();
   await expect(error).not.toBeEmpty();
   await expect(page.getByTestId("site-key-suffix")).toHaveCount(0);
