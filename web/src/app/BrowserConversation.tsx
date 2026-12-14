@@ -89,7 +89,7 @@ import { goalRequest } from "../components/StartHere";
 import { WarningBanner } from "../components/WarningBanner";
 import { UnpresentedEvents } from "../components/WorkingProgress";
 import { wakeFull } from "../components/wakeTime";
-import { formatDate, liveText, textNow, useText } from "../i18n";
+import { formatDate, liveText, textNow, useLanguage, useText } from "../i18n";
 import { factSeparator } from "../i18n/facts";
 import { browserConversationText } from "../text/browserConversation";
 import { permissionQuestionText } from "../text/permissionQuestion";
@@ -2276,14 +2276,11 @@ function BrowserConversationContent({
     presentation.activity === "working",
     presentation.activityShortLabel,
   );
-  const liveItems = provisionalItems(
-    live ?? {
-      cursor: "",
-      instance: "",
-      sequence: 0,
-      fragments: [],
-      truncated: true,
-    },
+  const language = useLanguage();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: provisionalItems reads live catalog labels.
+  const liveItems = useMemo(
+    () => (live ? provisionalItems(live) : []),
+    [live, language],
   );
   const replaceNotes = useReplaceNotes(workspace.workspace_id, id);
   // The note's buttons go with it; focus moves on to the field, not the page.
@@ -2310,16 +2307,6 @@ function BrowserConversationContent({
         : latest,
     undefined,
   );
-  const savedCalls = new Set(
-    entries.flatMap(
-      (entry) =>
-        entry.blocks?.flatMap((block) =>
-          block.type === "toolCall" && block.tool_call_id
-            ? [block.tool_call_id]
-            : [],
-        ) ?? [],
-    ),
-  );
   useOwnMachineHosts(
     liveItems.flatMap((item) =>
       item.kind === "tool" && item.name === "bash"
@@ -2331,13 +2318,6 @@ function BrowserConversationContent({
           ]
         : [],
     ),
-  );
-  // Mid-turn, saved messages arrive by history re-read while their streamed
-  // fragments stay until the turn settles. A message whose tool call is saved
-  // is saved whole, so its streamed text and reasoning are not shown twice.
-  const lastSaved = liveItems.findLastIndex(
-    (item) =>
-      item.kind === "tool" && !!item.callId && savedCalls.has(item.callId),
   );
   // The person's `!` command streams into its own block, not Pi's turn, until
   // Pi's history entry for it arrives (and retires its streamed output).
@@ -2351,21 +2331,33 @@ function BrowserConversationContent({
       bash.state === "running" ||
       (bashOutput !== "" &&
         (bash.state === "finished" || bash.state === "cancelled")));
-  const savedWarnings = new Set(
-    entries
-      .filter((entry) => entry.provider_limit?.warning)
-      .map((entry) => entry.entry_key),
-  );
-  const provisional = liveItems.filter(
-    (item, index) =>
-      !(item.entryKey && savedWarnings.has(item.entryKey)) &&
-      !(showRun && item.kind === "bash") &&
-      !(item.kind === "tool" && item.callId && savedCalls.has(item.callId)) &&
-      !(
-        index < lastSaved &&
-        (item.kind === "assistant" || item.kind === "thinking")
-      ),
-  );
+  // A message whose tool call was saved was saved whole. Don't show its
+  // streamed text and reasoning again while the native turn is still live.
+  const provisional = useMemo(() => {
+    if (!liveItems.length) return liveItems;
+    const savedCalls = new Set<string>();
+    const savedWarnings = new Set<string>();
+    for (const entry of entries) {
+      if (entry.provider_limit?.warning) savedWarnings.add(entry.entry_key);
+      for (const block of entry.blocks ?? [])
+        if (block.type === "toolCall" && block.tool_call_id)
+          savedCalls.add(block.tool_call_id);
+    }
+    const lastSaved = liveItems.findLastIndex(
+      (item) =>
+        item.kind === "tool" && !!item.callId && savedCalls.has(item.callId),
+    );
+    return liveItems.filter(
+      (item, index) =>
+        !(item.entryKey && savedWarnings.has(item.entryKey)) &&
+        !(showRun && item.kind === "bash") &&
+        !(item.kind === "tool" && item.callId && savedCalls.has(item.callId)) &&
+        !(
+          index < lastSaved &&
+          (item.kind === "assistant" || item.kind === "thinking")
+        ),
+    );
+  }, [entries, liveItems, showRun]);
   const [clockNow, setClockNow] = useState(() => Date.now());
   useEffect(() => {
     if (
@@ -2418,190 +2410,210 @@ function BrowserConversationContent({
   const outputLine = activeTool?.output && latestOutput(activeTool.output);
   const silenceSince =
     activeTool?.lastOutputAt ?? activeTool?.timing?.startedAt;
-  // A steering command can change command_id without ending the active run.
-  const work = useLiveWork(
-    liveWorking ? (id ?? "") : undefined,
-    activeTool
-      ? {
-          key: `tool:${activeTool.callId ?? activeTool.id}`,
-          activity: txt.runs(toolName),
-          preview: outputLine
-            ? { kind: "output", line: outputLine, silenceSince }
-            : {
-                kind: "command",
-                name: toolName,
-                command:
-                  toolName === "bash" && activeTool.arguments
-                    ? bashCommand(activeTool.arguments)
-                        .split(/\r?\n/, 1)[0]
-                        .trim()
-                    : undefined,
-                silenceSince,
-              },
-        }
-      : lastWork?.kind === "thinking"
+  // biome-ignore lint/correctness/useExhaustiveDependencies: language invalidates the live catalog labels.
+  const phase = useMemo<Parameters<typeof useLiveWork>[1]>(
+    () =>
+      activeTool
         ? {
-            key: lastWork.id,
-            activity: txt.thinking,
-            preview: {
-              kind: "thinking",
-              sentence: latestThought(lastWork.text),
-            },
+            key: `tool:${activeTool.callId ?? activeTool.id}`,
+            activity: txt.runs(toolName),
+            preview: outputLine
+              ? { kind: "output", line: outputLine, silenceSince }
+              : {
+                  kind: "command",
+                  name: toolName,
+                  command:
+                    toolName === "bash" && activeTool.arguments
+                      ? bashCommand(activeTool.arguments)
+                          .split(/\r?\n/, 1)[0]
+                          .trim()
+                      : undefined,
+                  silenceSince,
+                },
           }
-        : lastWork?.kind === "assistant"
+        : lastWork?.kind === "thinking"
           ? {
               key: lastWork.id,
-              activity: txt.replying,
-              replying: true,
-            }
-          : lastWork?.kind === "tool" &&
-              (!lastWork.state || lastWork.state === "called")
-            ? { key: lastWork.id, activity: txt.thinking }
-            : {
-                key: "waiting-for-model",
-                activity: txt.thinking,
-                preview: { kind: "thinking" },
+              activity: txt.thinking,
+              preview: {
+                kind: "thinking",
+                sentence: latestThought(lastWork.text),
               },
+            }
+          : lastWork?.kind === "assistant"
+            ? {
+                key: lastWork.id,
+                activity: txt.replying,
+                replying: true,
+              }
+            : lastWork?.kind === "tool" &&
+                (!lastWork.state || lastWork.state === "called")
+              ? { key: lastWork.id, activity: txt.thinking }
+              : {
+                  key: "waiting-for-model",
+                  activity: txt.thinking,
+                  preview: { kind: "thinking" },
+                },
+    [activeTool, toolName, outputLine, silenceSince, lastWork, language],
   );
-  const liveNode = (item: (typeof provisional)[number]) => (
-    <div key={item.id} className="ah-live-work">
-      {item.kind === "thinking" ? (
-        <ThinkingRow text={item.text} live />
-      ) : item.kind === "tool" ? (
-        <ProcessAwareToolUse
-          argumentsText={item.arguments}
-          result={item.output}
-          failureCause={item.failureCause}
-          timing={item.timing}
-          name={item.name ?? txt.tool}
-          stat={fileStat(
-            item.name ?? "",
-            item.arguments ?? "",
-            item.output,
-            item.state === "failed",
-          )}
-          expansion={
-            id && item.callId ? store.toolExpansion(id, item.callId) : undefined
-          }
-          targetText={
-            item.name === "bash"
-              ? bashCommand(item.arguments ?? "").split("\n")[0]
-              : undefined
-          }
-          remoteHost={
-            item.name === "bash"
-              ? sshTarget(bashCommand(item.arguments ?? ""))
-              : undefined
-          }
-          state={
-            item.state === "failed" && toolStopped(item.failureCause)
-              ? "cancelled"
-              : ((item.state as
-                  | "running"
-                  | "succeeded"
-                  | "failed"
-                  | "cancelled") ?? "forming")
-          }
-        >
-          {item.name === "process" ? (
-            <ProcessStartCard
-              argumentsText={item.arguments ?? ""}
-              result={item.output}
-            />
-          ) : item.name === "bash" ? (
-            <BashToolCard
-              command={bashCommand(item.arguments ?? "")}
-              output={item.output}
-              failureCause={item.failureCause}
-              running={item.state === "running"}
-            />
-          ) : ["read", "write", "edit"].includes(item.name ?? "") ? (
-            <FileToolCard
-              name={item.name ?? ""}
-              argumentsText={item.arguments ?? ""}
-              output={item.output}
-              failed={item.state === "failed"}
-            />
-          ) : item.arguments ? (
-            <pre>{item.arguments}</pre>
-          ) : null}
-          {!["bash", "process", "read", "write", "edit"].includes(
-            item.name ?? "",
-          ) && item.output ? (
-            <pre>{item.output}</pre>
-          ) : null}
-        </ProcessAwareToolUse>
-      ) : item.kind === "bash" ? (
-        <details>
-          <summary>{txt.bashRunning}</summary>
-          <pre>{item.text}</pre>
-        </details>
-      ) : item.kind === "provider-limit" ? (
-        item.providerLimit ? (
-          <ProviderLimitNotice limit={item.providerLimit} />
-        ) : (
-          <InlineNotice title={item.text} tone="warning" />
-        )
-      ) : storagePressure.full ? null : (
-        <InlineNotice
-          title={
-            item.kind === "bash"
-              ? txt.bashOutput
-              : item.kind === "extension"
-                ? txt.extensionNotice
-                : txt.agentStatus
-          }
-          description={item.text}
-        />
-      )}
-    </div>
+  // A steering command can change command_id without ending the active run.
+  const work = useLiveWork(liveWorking ? (id ?? "") : undefined, phase);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: language invalidates the live catalog labels.
+  const liveNode = useCallback(
+    (item: (typeof provisional)[number]) => (
+      <div key={item.id} className="ah-live-work">
+        {item.kind === "thinking" ? (
+          <ThinkingRow text={item.text} live />
+        ) : item.kind === "tool" ? (
+          <ProcessAwareToolUse
+            argumentsText={item.arguments}
+            result={item.output}
+            failureCause={item.failureCause}
+            timing={item.timing}
+            name={item.name ?? txt.tool}
+            stat={fileStat(
+              item.name ?? "",
+              item.arguments ?? "",
+              item.output,
+              item.state === "failed",
+            )}
+            expansion={
+              id && item.callId
+                ? store.toolExpansion(id, item.callId)
+                : undefined
+            }
+            targetText={
+              item.name === "bash"
+                ? bashCommand(item.arguments ?? "").split("\n")[0]
+                : undefined
+            }
+            remoteHost={
+              item.name === "bash"
+                ? sshTarget(bashCommand(item.arguments ?? ""))
+                : undefined
+            }
+            state={
+              item.state === "failed" && toolStopped(item.failureCause)
+                ? "cancelled"
+                : ((item.state as
+                    | "running"
+                    | "succeeded"
+                    | "failed"
+                    | "cancelled") ?? "forming")
+            }
+          >
+            {item.name === "process" ? (
+              <ProcessStartCard
+                argumentsText={item.arguments ?? ""}
+                result={item.output}
+              />
+            ) : item.name === "bash" ? (
+              <BashToolCard
+                command={bashCommand(item.arguments ?? "")}
+                output={item.output}
+                failureCause={item.failureCause}
+                running={item.state === "running"}
+              />
+            ) : ["read", "write", "edit"].includes(item.name ?? "") ? (
+              <FileToolCard
+                name={item.name ?? ""}
+                argumentsText={item.arguments ?? ""}
+                output={item.output}
+                failed={item.state === "failed"}
+              />
+            ) : item.arguments ? (
+              <pre>{item.arguments}</pre>
+            ) : null}
+            {!["bash", "process", "read", "write", "edit"].includes(
+              item.name ?? "",
+            ) && item.output ? (
+              <pre>{item.output}</pre>
+            ) : null}
+          </ProcessAwareToolUse>
+        ) : item.kind === "bash" ? (
+          <details>
+            <summary>{txt.bashRunning}</summary>
+            <pre>{item.text}</pre>
+          </details>
+        ) : item.kind === "provider-limit" ? (
+          item.providerLimit ? (
+            <ProviderLimitNotice limit={item.providerLimit} />
+          ) : (
+            <InlineNotice title={item.text} tone="warning" />
+          )
+        ) : storagePressure.full ? null : (
+          <InlineNotice
+            title={
+              item.kind === "bash"
+                ? txt.bashOutput
+                : item.kind === "extension"
+                  ? txt.extensionNotice
+                  : txt.agentStatus
+            }
+            description={item.text}
+          />
+        )}
+      </div>
+    ),
+    [id, store, language, storagePressure.full],
   );
-  const liveTurn: LiveTurnInput | undefined =
-    liveWorking || provisional.length
-      ? {
-          // Pi's first events can arrive before the send's response reports
-          // the run. This view's own send keeps its turn working meanwhile,
-          // rather than drawing it finished between the reserved slot and
-          // the run (a row of another height, under the sent message).
-          working: liveWorking || waitingWindow.direct,
-          activity: work.activity,
-          workPreview: work.preview,
-          duration,
-          steps: provisional.map(
-            (item): TurnStep =>
-              item.kind === "assistant"
-                ? {
-                    kind: "text",
-                    key: item.id,
-                    text: item.text,
-                    node: (
-                      <TurnText
-                        block={{ type: "text", text: item.text }}
-                        index={0}
-                        entryKey={item.id}
-                      />
-                    ),
-                  }
-                : item.kind === "thinking"
-                  ? { kind: "thinking", key: item.id, node: liveNode(item) }
-                  : item.kind === "tool"
-                    ? {
-                        kind: "tool",
-                        key: item.id,
-                        failed:
-                          item.state === "failed" &&
-                          !toolStopped(item.failureCause),
-                        node: liveNode(item),
-                      }
-                    : {
-                        kind:
-                          item.kind === "provider-limit" ? "notice" : "other",
-                        key: item.id,
-                        node: liveNode(item),
-                      },
-          ),
-        }
-      : undefined;
+  const liveTurn = useMemo<LiveTurnInput | undefined>(
+    () =>
+      liveWorking || provisional.length
+        ? {
+            // Pi's first events can arrive before the send's response reports
+            // the run. This view's own send keeps its turn working meanwhile,
+            // rather than drawing it finished between the reserved slot and
+            // the run (a row of another height, under the sent message).
+            working: liveWorking || waitingWindow.direct,
+            activity: work.activity,
+            workPreview: work.preview,
+            duration,
+            steps: provisional.map(
+              (item): TurnStep =>
+                item.kind === "assistant"
+                  ? {
+                      kind: "text",
+                      key: item.id,
+                      text: item.text,
+                      node: (
+                        <TurnText
+                          block={{ type: "text", text: item.text }}
+                          index={0}
+                          entryKey={item.id}
+                        />
+                      ),
+                    }
+                  : item.kind === "thinking"
+                    ? { kind: "thinking", key: item.id, node: liveNode(item) }
+                    : item.kind === "tool"
+                      ? {
+                          kind: "tool",
+                          key: item.id,
+                          failed:
+                            item.state === "failed" &&
+                            !toolStopped(item.failureCause),
+                          node: liveNode(item),
+                        }
+                      : {
+                          kind:
+                            item.kind === "provider-limit" ? "notice" : "other",
+                          key: item.id,
+                          node: liveNode(item),
+                        },
+            ),
+          }
+        : undefined,
+    [
+      liveWorking,
+      provisional,
+      waitingWindow.direct,
+      work.activity,
+      work.preview,
+      duration,
+      liveNode,
+    ],
+  );
   // Palaa tähän (experimental): the own messages' menu, the sheet above the
   // composer and the rows a return leaves.
   const compaction = useCompaction({
@@ -2774,31 +2786,52 @@ function BrowserConversationContent({
   const runningTurn = useRef<
     { id?: string; liveRow: boolean; known: Set<string> } | undefined
   >(undefined);
-  const liveTools = new Map<string, LiveTool>();
-  for (const [callId, timing] of live?.finishedTools ?? [])
-    liveTools.set(callId, { timing });
-  for (const item of liveItems)
-    if (item.kind === "tool" && item.callId) liveTools.set(item.callId, item);
-  const { items: savedTimeline, lastDay } = savedTimelineOf(
-    presentTranscript ? entries : [],
-    onLogin,
-    id,
+  const restartCut =
+    archive?.rest?.cause === "restart" && !!archive.interrupted_turn;
+  // A draft edit is not a transcript change. Reuse the saved row elements
+  // until history or the live tail actually changes, preserving their DOM.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: savedTimelineOf uses live catalog labels directly.
+  const { items: savedTimeline, lastDay } = useMemo(() => {
+    const liveTools = new Map<string, LiveTool>();
+    for (const [callId, timing] of live?.finishedTools ?? [])
+      liveTools.set(callId, { timing });
+    for (const item of liveItems)
+      if (item.kind === "tool" && item.callId) liveTools.set(item.callId, item);
+    return savedTimelineOf(
+      presentTranscript ? entries : [],
+      onLogin,
+      id,
+      historyRevision,
+      liveTools,
+      id ? (callId) => store.toolExpansion(id, callId) : undefined,
+      liveTurn,
+      rewind.target,
+      restartCut,
+      liveWorking
+        ? (turn) => {
+            const drawn = runningTurn.current;
+            return (
+              !!drawn &&
+              (drawn.id === turn || (drawn.liveRow && !drawn.known.has(turn)))
+            );
+          }
+        : undefined,
+    );
+  }, [
+    entries,
     historyRevision,
-    liveTools,
-    id ? (callId) => store.toolExpansion(id, callId) : undefined,
+    id,
+    language,
+    live?.finishedTools,
+    liveItems,
     liveTurn,
+    liveWorking,
+    onLogin,
+    presentTranscript,
+    restartCut,
     rewind.target,
-    archive?.rest?.cause === "restart" && !!archive.interrupted_turn,
-    liveWorking
-      ? (turn) => {
-          const drawn = runningTurn.current;
-          return (
-            !!drawn &&
-            (drawn.id === turn || (drawn.liveRow && !drawn.known.has(turn)))
-          );
-        }
-      : undefined,
-  );
+    store,
+  ]);
   const liveMerged = savedTimeline.some((item) => item.live);
   const liveRow =
     presentTranscript &&
@@ -2815,7 +2848,7 @@ function BrowserConversationContent({
             known: new Set(savedTimeline.map((item) => item.id)),
           }
         : undefined;
-  });
+  }, [liveRow, liveWorking, presentTranscript, savedTimeline, turnsKnown]);
   // The first provisional block may be retired when native history catches
   // up; it is not the identity of the turn.
   const settled = useTurnIdentity(

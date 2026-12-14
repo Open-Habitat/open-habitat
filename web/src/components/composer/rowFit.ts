@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useLayoutEffect } from "react";
+import { type RefObject, useLayoutEffect } from "react";
 
 /** The parts whose content can overflow the composer's bottom row: the left
  * part with the aids and the model, Sanele's fixed slot, and the model pill,
@@ -21,26 +21,39 @@ function overflows(row: HTMLElement) {
  * starts from the labelled row, so the decision cannot latch either way; the
  * attribute is not React's, so a render does not reset it. */
 export function useRowFit(row: RefObject<HTMLElement | null>) {
-  const check = useCallback(() => {
-    const node = row.current;
-    if (!node) return;
-    delete node.dataset.fit;
-    if (overflows(node)) node.dataset.fit = "icons";
-  }, [row]);
-  // Every render may change what the row holds (work controls, a model name,
-  // the language); the check runs before paint, so nothing flashes.
-  useLayoutEffect(check);
   useLayoutEffect(() => {
     const node = row.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(check);
-    observer.observe(node);
-    // The bundled fonts change the labels' width once they load.
+    if (!node) return;
+    const check = () => {
+      delete node.dataset.fit;
+      if (overflows(node)) node.dataset.fit = "icons";
+    };
+    check();
+    const resize =
+      typeof ResizeObserver === "undefined"
+        ? undefined
+        : new ResizeObserver(check);
+    resize?.observe(node);
+    // A clipped label can change inside a slot of unchanged width. Watch
+    // the row itself, not the draft: reading widths on every keystroke
+    // forces layout of the conversation before the text can paint.
+    const content = new MutationObserver(check);
+    content.observe(node, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["class", "hidden"],
+    });
+    // Media queries can change the controls without resizing this row.
+    window.addEventListener("resize", check);
     let live = true;
     document.fonts?.ready.then(() => live && check());
     return () => {
       live = false;
-      observer.disconnect();
+      resize?.disconnect();
+      content.disconnect();
+      window.removeEventListener("resize", check);
     };
-  }, [check, row]);
+  }, [row]);
 }

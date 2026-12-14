@@ -9,6 +9,8 @@ export type WorkPreview =
   | { kind: "command"; name: string; command?: string; silenceSince?: number }
   | { kind: "output"; line: string; silenceSince?: number };
 
+const emptyPreview: WorkPreview = { kind: "empty" };
+
 type WorkPhase = {
   key: string;
   activity: string;
@@ -84,11 +86,13 @@ export function useLiveWork(scope: string | undefined, phase: WorkPhase) {
     ready && phase.preview
       ? phase.preview
       : retained?.kind === "command" || retained?.kind === "output"
-        ? { ...retained, silenceSince: undefined }
+        ? retained.silenceSince === undefined
+          ? retained
+          : { ...retained, silenceSince: undefined }
         : ready &&
             phase.replying &&
             !(retained?.kind === "thinking" && retained.sentence)
-          ? { kind: "empty" }
+          ? emptyPreview
           : retained;
   useLayoutEffect(() => {
     accepted.current =
