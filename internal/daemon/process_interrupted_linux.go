@@ -73,6 +73,11 @@ type branchScan struct {
 	// turnError says the branch's last message is a reply that ended in an
 	// error: the provider failed the turn and Pi gave up on it.
 	turnError bool
+	// Initial assistant error in the dedicated schedule conversation, if
+	// no other input, turn ending, or wake could have intervened.
+	runFailure   *scheduleFailureFact
+	runFailureAt int64
+	runInputAt   int64
 	// reply is the entry ID of the branch's last message when that message
 	// is the model's finished answer, so the turn ended and waits for the
 	// person; replyAt is its time, Unix ms. Empty after an error, an abort
@@ -99,17 +104,21 @@ func scanBranchProcesses(b []byte) []branchProcess {
 // scanBranch reads only process lifecycle and catch-up facts from the current
 // leaf's ancestry. Commands stay daemon-side; callers project a preview.
 func scanBranch(b []byte) branchScan {
-	return scanBranchStream(bytes.NewReader(b))
+	return scanBranchStream(bytes.NewReader(b), false)
 }
 
 // scanBranchFile scans one stable pass over a native session file.
 func scanBranchFile(path string, uid int) (branchScan, bool) {
+	return scanBranchFileWithRunEvidence(path, uid, false)
+}
+
+func scanBranchFileWithRunEvidence(path string, uid int, runEvidence bool) (branchScan, bool) {
 	var scan branchScan
-	_, ok := readNativeStream(path, uid, func(r io.Reader) { scan = scanBranchStream(r) })
+	_, ok := readNativeStream(path, uid, func(r io.Reader) { scan = scanBranchStream(r, runEvidence) })
 	return scan, ok
 }
 
-func scanBranchStream(r io.Reader) branchScan {
+func scanBranchStream(r io.Reader, runEvidence bool) branchScan {
 	type fact struct {
 		id, parent   string
 		start        *branchProcess
@@ -126,6 +135,7 @@ func scanBranchStream(r io.Reader) branchScan {
 		open         bool // that message leaves its turn unfinished
 		person       bool // that message is the person's (role user)
 		failed       bool // that message is a reply the provider failed
+		failure      *scheduleFailureFact
 		answer       bool // that message is the model's finished answer
 		halted       bool // that message is a reply Pi aborted or failed
 		provider     string
@@ -149,6 +159,7 @@ func scanBranchStream(r io.Reader) branchScan {
 				Role         string          `json:"role"`
 				ToolName     string          `json:"toolName"`
 				Provider     string          `json:"provider"`
+				Model        string          `json:"model"`
 				StopReason   string          `json:"stopReason"`
 				ErrorMessage string          `json:"errorMessage"`
 				CustomType   string          `json:"customType"`
@@ -196,6 +207,9 @@ func scanBranchStream(r io.Reader) branchScan {
 					f.provider = e.Message.Provider
 					f.refused = f.failed && modelAuthFailure(e.Message.ErrorMessage)
 					f.works = stop != "error" && stop != "aborted"
+					if runEvidence && f.failed && f.at > 0 {
+						f.failure = scheduleFailureFromProvider(f.provider, e.Message.Model, e.Message.ErrorMessage, time.UnixMilli(f.at))
+					}
 				}
 			}
 		}
@@ -302,16 +316,24 @@ func scanBranchStream(r io.Reader) branchScan {
 		turnError       bool
 	}
 	var before beforeInput
+	var firstInputAt int64
+	initialTurnClosed := false
 	for _, f := range facts {
 		if !active[f.id] {
 			continue
 		}
 		if silent.next(f.silent) {
+			initialTurnClosed = true
+			scan.runFailure, scan.runFailureAt, scan.runInputAt = nil, 0, 0
 			scan.turnCut, scan.restartCut, restarted = false, false, false
 			scan.reply, scan.replyAt, scan.turnAt, scan.turnError = before.reply, before.replyAt, before.turnAt, before.turnError
 		}
 		if f.message && f.person {
 			before = beforeInput{scan.reply, scan.replyAt, scan.turnAt, scan.turnError}
+			initialTurnClosed = initialTurnClosed || firstInputAt != 0 || f.at <= 0
+			if !initialTurnClosed {
+				firstInputAt = f.at
+			}
 		}
 		if f.restartStop {
 			restarted = true
@@ -321,6 +343,8 @@ func scanBranchStream(r io.Reader) branchScan {
 		// A catch-up told the agent of the cut, and the person's own stop
 		// overrules it: neither leaves the cut for a later wake.
 		if f.catchUp || f.personStop {
+			initialTurnClosed = true
+			scan.runFailure, scan.runFailureAt, scan.runInputAt = nil, 0, 0
 			restarted = false
 			scan.restartCut = false
 		}
@@ -345,6 +369,13 @@ func scanBranchStream(r io.Reader) branchScan {
 				restarted = false
 			}
 			scan.turnCut, scan.turnError = f.open || cut, f.failed && !cut
+			scan.runFailure, scan.runFailureAt, scan.runInputAt = nil, 0, 0
+			if !initialTurnClosed && firstInputAt > 0 && f.at >= firstInputAt && scan.turnError {
+				scan.runFailure, scan.runFailureAt, scan.runInputAt = f.failure, f.at, firstInputAt
+			}
+			// A later assistant message is not proof of a retry: a new
+			// turn can also start without another person message.
+			initialTurnClosed = initialTurnClosed || !f.open
 			scan.restartCut = cut
 			scan.reply, scan.replyAt = "", 0
 			if f.answer {

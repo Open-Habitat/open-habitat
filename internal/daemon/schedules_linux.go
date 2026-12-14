@@ -105,6 +105,9 @@ type scheduleRun struct {
 	Trigger string `json:"trigger,omitempty"`
 	// CatchUp names the late run that was made instead of a skipped one.
 	CatchUp int `json:"catch_up_run,omitempty"`
+	// Acknowledgment dismisses attention, never the recorded outcome.
+	Acknowledged bool                 `json:"acknowledged,omitempty"`
+	Evidence     *scheduleFailureFact `json:"failure_evidence,omitempty"`
 }
 
 type schedule struct {
@@ -287,7 +290,8 @@ func parseStamp(s string) time.Time {
 }
 
 func (r scheduleRun) valid() bool {
-	if !validStamp(r.DueAt) || r.N < 0 || r.CatchUp < 0 {
+	if !validStamp(r.DueAt) || r.N < 0 || r.CatchUp < 0 || r.Acknowledged && r.State != "failed" ||
+		r.Evidence != nil && (r.State != "failed" || r.Reason != "turn_error" || !r.Evidence.valid()) {
 		return false
 	}
 	if r.Model != nil && (*r.Model != "" && !scheduleModel.MatchString(*r.Model) || r.State == "skipped") {
@@ -559,6 +563,30 @@ func runView(r scheduleRun) map[string]any {
 	return v
 }
 
+// Skipped and in-progress attempts do not replace the last known outcome.
+// Acknowledging the latest outcome never brings back a superseded notice.
+func (s schedule) attentionRun() map[string]any {
+	for i := len(s.Runs) - 1; i >= 0; i-- {
+		r := s.Runs[i]
+		if r.State == "running" || r.State == "skipped" {
+			continue
+		}
+		if r.State == "failed" && !r.Acknowledged {
+			return attentionRunView(r)
+		}
+		break
+	}
+	return nil
+}
+
+func attentionRunView(r scheduleRun) map[string]any {
+	v := runView(r)
+	if r.Evidence != nil {
+		v["failure_evidence"] = r.Evidence
+	}
+	return v
+}
+
 // scheduleView is a schedule on the wire (agent-schedule.schema.json#/$defs/schedule):
 // what `agent schedule list` prints and what the Ajastukset page draws.
 func scheduleView(s schedule) map[string]any {
@@ -612,10 +640,14 @@ func changeView(c scheduleChange) map[string]any {
 }
 
 // runsView lists a schedule's runs newest first, at most limit.
-func runsView(s schedule, limit int) []map[string]any {
+func runsView(s schedule, limit int, attention bool) []map[string]any {
+	project := runView
+	if attention {
+		project = attentionRunView
+	}
 	out := []map[string]any{}
 	for i := len(s.Runs) - 1; i >= 0 && len(out) < limit; i-- {
-		out = append(out, runView(s.Runs[i]))
+		out = append(out, project(s.Runs[i]))
 	}
 	return out
 }

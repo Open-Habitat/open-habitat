@@ -381,7 +381,7 @@ func TestScheduleFiringMissedRunsAndFailures(t *testing.T) {
 		t.Fatalf("workspace gone: %s %s", s.State, s.PausedBy)
 	}
 	// Every state above is on the wire as the contract says.
-	list, _, _ := c.listSchedules("", maxScheduleRuns)
+	list, _, _ := c.listSchedules("", maxScheduleRuns, false)
 	b, _ := json.Marshal(list)
 	validateAgainstSchema(t, "agent-schedule.schema.json", "", b)
 	// The shared wake timer looks at schedules: nothing due while paused.
@@ -562,7 +562,7 @@ func TestScheduleReservationsAndTheSwitch(t *testing.T) {
 	go func() { done <- c.processDueSchedules(context.Background()) }()
 	<-entered
 	setNow(time.Date(2026, 11, 21, 3, 14, 0, 0, hel))
-	if _, status, _ := c.listSchedules("", 10); status != 0 {
+	if _, status, _ := c.listSchedules("", 10, false); status != 0 {
 		t.Fatal("list")
 	}
 	if r := h.storedSchedules()[0].Runs; r[len(r)-1].State != "running" {

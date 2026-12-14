@@ -513,10 +513,20 @@ sched = json.loads((BASE / "examples" / "agent-schedule-change.json").read_text(
 for bad in ({"every": "hourly"}, {"every": "weekly"}, {"on": ["mon"]}, {"day": 29, "every": "monthly"}, {"time": "6:00"}, {"name": "a\"b"}, {"state": "paused"}, {"id": "sch_XYZ"}, {"prompt": ""}):
     must_reject("agent-schedule.schema.json", {**sched, "schedule": {**sched["schedule"], **bad}})
 schedule_person = Draft202012Validator({"$ref": schemas["agent-schedule.schema.json"]["$id"] + "#/$defs/personRequest"}, registry=registry)
-for good in ({"action": "run_now"}, {"action": "seen"}):
+for good in ({"action": "run_now"}, {"action": "seen"}, {"action": "acknowledge_run", "run": 3}):
     schedule_person.validate(good)
-for bad in ({"action": "edit"}, {}, {"action": "pause", "at": "2026-11-19T07:00:00Z"}):
+for bad in ({"action": "edit"}, {}, {"action": "pause", "at": "2026-11-19T07:00:00Z"},
+            {"action": "seen", "run": 3}, {"action": "acknowledge_run"}, {"action": "acknowledge_run", "run": 0},
+            {"action": "acknowledge_run", "run": 3, "model": ""}):
     assert not schedule_person.is_valid(bad), f"schedule person request accepted {bad!r}"
+attention_run = {"n": 3, "state": "failed", "reason": "turn_error", "due_at": "2026-12-14T04:00:00Z",
+                 "ended_at": "2026-12-14T04:01:00Z", "failure_evidence": {"cause": "provider_usage_limit", "resets_at": "2026-12-15T07:00:00Z"}}
+reply_schema = Draft202012Validator(schemas["agent-schedule.schema.json"], registry=registry)
+for attention in (None, attention_run):
+    reply_schema.validate({"schema_version": 1, "schedules": [{**sched["schedule"], "attention_run": attention}]})
+for bad in ({**attention_run, "state": "done"}, {**attention_run, "failure_evidence": {"cause": "provider_access_denied", "resets_at": "2026-12-15T07:00:00Z"}},
+            {**attention_run, "failure_evidence": {"cause": "provider_usage_limit", "raw_error": "synthetic payload"}}):
+    must_reject("agent-schedule.schema.json", {"schema_version": 1, "schedules": [{**sched["schedule"], "attention_run": bad}]})
 scheduled_run = Draft202012Validator({"$ref": schemas["history.schema.json"]["$id"] + "#/$defs/scheduledRun"}, registry=registry)
 scheduled_run.validate({"schedule_id": "sch_0123456789abcdef", "name": "README check", "run": 12, "due_at": "2026-11-30T04:00:00Z", "started_at": "2026-11-30T04:00:03Z", "trigger": "schedule", "previous": {"agent_id": "pi:2f1a7c3e-0d4b-4e5f-9a6b-7c8d9e0f1a2b", "state": "done", "due_at": "2026-11-23T04:00:00Z"}})
 for bad in ({"schedule_id": "sch_0123456789abcdef", "name": "x", "run": 0, "due_at": "2026-11-30T04:00:00Z", "started_at": "2026-11-30T04:00:03Z", "trigger": "schedule"}, {"schedule_id": "sch_0123456789abcdef", "name": "x", "run": 1, "due_at": "2026-11-30T04:00:00Z", "started_at": "2026-11-30T04:00:03Z", "trigger": "cron"}):

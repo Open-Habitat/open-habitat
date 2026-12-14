@@ -8,13 +8,15 @@ import (
 )
 
 const schedulesPath = "/api/v1/schedules"
+const scheduleAttentionHeader = "X-Open-Habitat-Schedule-Attention"
 
 var scheduleActionPath = regexp.MustCompile(`^/api/v1/schedules/sch_[0-9a-f]{16}$`)
 
 // schedules relays the person's Ajastukset place to their daemon: the list
 // of their own schedules and runs, and one action on one schedule (run now,
-// pause, resume, delete, seen, set model) or a model default preview. The daemon alone reads and writes the
-// schedules as the person; the gateway checks the request's shape, the
+// pause, resume, delete, seen, acknowledge a run, set model) or a model
+// default preview. The daemon alone reads and writes the schedules as the
+// person; the gateway checks the request's shape, the
 // session and, for an action, CSRF, and keeps nothing.
 func (a *Auth) schedules(w http.ResponseWriter, r *http.Request) {
 	list := r.URL.Path == schedulesPath
@@ -35,6 +37,9 @@ func (a *Auth) schedules(w http.ResponseWriter, r *http.Request) {
 			safe(w, 403, denied)
 			return
 		}
+	}
+	if list {
+		w.Header().Add("Vary", scheduleAttentionHeader)
 	}
 	a.proxy(w, r, s, false)
 }

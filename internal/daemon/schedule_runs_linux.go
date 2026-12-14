@@ -391,7 +391,7 @@ func (c *ConversationController) personSchedule(ctx context.Context, id, action 
 
 // listSchedules is what both the agent's `schedule list` and the browser's
 // Ajastukset read: every schedule, outcomes brought up to date first.
-func (c *ConversationController) listSchedules(workspace string, runs int) (map[string]any, int, string) {
+func (c *ConversationController) listSchedules(workspace string, runs int, attention bool) (map[string]any, int, string) {
 	c.settleRuns()
 	value, err := readSchedules(c.home)
 	if err != nil {
@@ -405,7 +405,10 @@ func (c *ConversationController) listSchedules(workspace string, runs int) (map[
 		}
 		v := scheduleView(s)
 		if runs > 0 {
-			v["runs"] = runsView(s, runs)
+			v["runs"] = runsView(s, runs, attention)
+		}
+		if attention {
+			v["attention_run"] = s.attentionRun()
 		}
 		list = append(list, v)
 	}
@@ -851,9 +854,8 @@ func (c *ConversationController) settleRuns() {
 	if err != nil {
 		return
 	}
-	type outcome struct{ state, reason, ended string }
 	now := c.wakeNow()
-	found := map[string]outcome{}
+	found := map[string]scheduleOutcome{}
 	for _, s := range value.Schedules {
 		for _, r := range s.Runs {
 			if r.State != "running" {
@@ -864,13 +866,12 @@ func (c *ConversationController) settleRuns() {
 				// Reserved but never recorded: this daemon stopped while
 				// starting it, unless it is starting it still.
 				if !c.isStarting(key) && now.Sub(parseStamp(r.StartedAt)) > 2*time.Minute {
-					found[key] = outcome{"failed", "interrupted", stamp(now)}
+					found[key] = scheduleOutcome{state: "failed", reason: "interrupted"}
 				}
 				continue
 			}
-			state, reason, ended := c.runOutcome(r.AgentID, parseStamp(r.StartedAt), now)
-			if state != "running" {
-				found[key] = outcome{state, reason, ended}
+			if o := c.runOutcome(r.AgentID, parseStamp(r.StartedAt), now); o.state != "running" {
+				found[key] = o
 			}
 		}
 	}
@@ -888,7 +889,7 @@ func (c *ConversationController) settleRuns() {
 				if !ok || r.State != "running" {
 					continue
 				}
-				r.State, r.Reason, r.EndedAt = o.state, o.reason, o.ended
+				r.State, r.Reason, r.EndedAt, r.Evidence = o.state, o.reason, o.ended, o.evidence
 				changed = true
 				if o.state == "done" && s.Notify == "attention" && r.AgentID != "" {
 					quiet = append(quiet, r.AgentID)
@@ -908,10 +909,16 @@ func (c *ConversationController) settleRuns() {
 	}
 }
 
+type scheduleOutcome struct {
+	state, reason, ended string
+	evidence             *scheduleFailureFact
+}
+
 // runOutcome reads one run's state from its conversation.
-func (c *ConversationController) runOutcome(agentID string, started, now time.Time) (string, string, string) {
+func (c *ConversationController) runOutcome(agentID string, started, now time.Time) scheduleOutcome {
 	if c.runOutcomeOf != nil {
-		return c.runOutcomeOf(agentID)
+		state, reason, ended := c.runOutcomeOf(agentID)
+		return scheduleOutcome{state: state, reason: reason, ended: ended}
 	}
 	id := strings.TrimPrefix(agentID, "pi:")
 	c.mu.Lock()
@@ -920,15 +927,15 @@ func (c *ConversationController) runOutcome(agentID string, started, now time.Ti
 	if s != nil {
 		if s.state == "start_failed" {
 			c.mu.Unlock()
-			return "failed", "start_failed", stamp(now)
+			return scheduleOutcome{state: "failed", reason: "start_failed"}
 		}
 		if s.questionID != "" {
 			c.mu.Unlock()
-			return "asks", "", stamp(now)
+			return scheduleOutcome{state: "asks", ended: stamp(now)}
 		}
 		if alive && (s.runActive || s.waking || len(s.held) > 0 || s.state == "starting" || s.state == "pending" || s.state == "accepted") {
 			c.mu.Unlock()
-			return "running", "", ""
+			return scheduleOutcome{state: "running"}
 		}
 	}
 	c.mu.Unlock()
@@ -942,13 +949,13 @@ func (c *ConversationController) runOutcome(agentID string, started, now time.Ti
 	}
 	if path == "" {
 		if alive || now.Sub(started) < 2*time.Minute {
-			return "running", "", ""
+			return scheduleOutcome{state: "running"}
 		}
-		return "failed", "interrupted", stamp(now)
+		return scheduleOutcome{state: "failed", reason: "interrupted"}
 	}
-	scan, ok := scanBranchFile(path, c.cfg.UID)
+	scan, ok := scanBranchFileWithRunEvidence(path, c.cfg.UID, true)
 	if !ok {
-		return "running", "", ""
+		return scheduleOutcome{state: "running"}
 	}
 	at := func(ms int64) string {
 		if ms <= 0 {
@@ -958,15 +965,19 @@ func (c *ConversationController) runOutcome(agentID string, started, now time.Ti
 	}
 	switch {
 	case scan.turnError:
-		return "failed", "turn_error", at(scan.last)
+		o := scheduleOutcome{state: "failed", reason: "turn_error"}
+		if !started.IsZero() && scan.runInputAt >= started.UnixMilli() && scan.runFailureAt > 0 {
+			o.ended, o.evidence = at(scan.runFailureAt), scan.runFailure
+		}
+		return o
 	case scan.reply != "":
-		return "done", "", at(scan.replyAt)
+		return scheduleOutcome{state: "done", ended: at(scan.replyAt)}
 	case now.Sub(started) > 2*time.Minute:
 		// Neither an answer nor an error, and no turn runs: the turn was
 		// stopped (an abort leaves Pi alive and idle) or Pi ended mid-turn.
-		return "failed", "interrupted", at(scan.last)
+		return scheduleOutcome{state: "failed", reason: "interrupted"}
 	}
-	return "running", "", ""
+	return scheduleOutcome{state: "running"}
 }
 
 // ---- The agent's routes ----
@@ -1016,7 +1027,7 @@ func (c *ConversationController) agentSchedules(w http.ResponseWriter, r *http.R
 	status, code := 0, ""
 	switch {
 	case r.Method == http.MethodGet && id == "":
-		reply, status, code = c.listSchedules(workspace, 0)
+		reply, status, code = c.listSchedules(workspace, 0, false)
 	case r.Method == http.MethodGet:
 		reply, status, code = c.showSchedule(id)
 	case r.Method == http.MethodPost && id == "":
@@ -1073,7 +1084,7 @@ func (c *ConversationController) showSchedule(id string) (map[string]any, int, s
 	}
 	for _, s := range value.Schedules {
 		if s.ID == id {
-			return map[string]any{"schema_version": 1, "schedule": scheduleView(s), "runs": runsView(s, maxScheduleRuns)}, 0, ""
+			return map[string]any{"schema_version": 1, "schedule": scheduleView(s), "runs": runsView(s, maxScheduleRuns, false)}, 0, ""
 		}
 	}
 	return nil, 404, "schedule_not_found"
@@ -1169,7 +1180,7 @@ func (c *ConversationController) agentScheduleRuns(w http.ResponseWriter, r *htt
 				}
 			}
 			if match {
-				historyJSON(w, map[string]any{"schema_version": 1, "schedule_id": s.ID, "name": s.Name, "runs": runsView(s, limit)})
+				historyJSON(w, map[string]any{"schema_version": 1, "schedule_id": s.ID, "name": s.Name, "runs": runsView(s, limit, false)})
 				return
 			}
 		}
@@ -1220,7 +1231,8 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 				snapshotError(w, 400, "invalid_request")
 				return
 			}
-			reply, status, code := c.listSchedules("", maxScheduleRuns)
+			w.Header().Add("Vary", scheduleAttentionHeader)
+			reply, status, code := c.listSchedules("", maxScheduleRuns, r.Header.Get(scheduleAttentionHeader) == "1")
 			if status != 0 {
 				snapshotError(w, status, code)
 				return
@@ -1255,8 +1267,9 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 		var body struct {
 			Action string          `json:"action"`
 			Model  json.RawMessage `json:"model"`
+			Run    json.RawMessage `json:"run"`
 		}
-		if decodeControl(r, &body, 512) != nil || body.Action != "set_model" && body.Model != nil {
+		if decodeControl(r, &body, 512) != nil || body.Action != "set_model" && body.Model != nil || body.Action != "acknowledge_run" && body.Run != nil {
 			snapshotError(w, 400, "invalid_request")
 			return
 		}
@@ -1273,6 +1286,13 @@ func (c *ConversationController) SchedulesHandler() http.Handler {
 				_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Second))
 			}
 			reply, status, code = c.personSchedule(r.Context(), id, body.Action)
+		case "acknowledge_run":
+			var n int
+			if json.Unmarshal(body.Run, &n) != nil || n <= 0 || int64(n) > 1<<53-1 {
+				snapshotError(w, 400, "invalid_request")
+				return
+			}
+			reply, status, code = c.acknowledgeScheduleRun(id, n)
 		case "set_model":
 			var model *string
 			if json.Unmarshal(body.Model, &model) != nil || model == nil || *model != "" && !scheduleModel.MatchString(*model) {

@@ -114,6 +114,7 @@
         "state": { "enum": ["running", "done", "asks", "failed", "skipped"] },
         "reason": { "enum": ["missed", "previous_running", "start_failed", "turn_error", "interrupted", "workspace_missing", "model_unavailable", "schedule_model_required", "model_interactive_only", "capacity", "start_unavailable"] },
         "refusal": { "$ref": "#/$defs/modelRefusal" },
+        "failure_evidence": { "$ref": "#/$defs/failureEvidence" },
         "agent_id": { "$ref": "common.schema.json#/$defs/agentId" },
         "trigger": { "enum": ["schedule", "person", "agent"] },
         "model": {
@@ -125,7 +126,24 @@
       },
       "if": { "required": ["reason"], "properties": { "reason": { "const": "model_interactive_only" } } },
       "then": { "required": ["refusal", "model"], "properties": { "state": { "const": "failed" }, "model": { "$ref": "#/$defs/modelId" } }, "not": { "required": ["agent_id"] } },
-      "else": { "not": { "required": ["refusal"] } }
+      "else": { "not": { "required": ["refusal"] } },
+      "allOf": [{
+        "if": { "required": ["failure_evidence"] },
+        "then": { "required": ["reason"], "properties": { "state": { "const": "failed" }, "reason": { "const": "turn_error" } } }
+      }]
+    },
+    "failureEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cause"],
+      "properties": {
+        "cause": { "enum": ["provider_usage_limit", "provider_rate_limit", "provider_access_denied"] },
+        "model": { "$ref": "#/$defs/modelId" },
+        "window": { "enum": ["five_hour", "seven_day"], "description": "The rejected usage window, only if identified by the provider for this run." },
+        "resets_at": { "$ref": "common.schema.json#/$defs/timestamp" }
+      },
+      "if": { "properties": { "cause": { "const": "provider_usage_limit" } } },
+      "else": { "not": { "anyOf": [{ "required": ["resets_at"] }, { "required": ["window"] }] } }
     },
     "schedule": {
       "description": "One schedule as the Ajastukset page and schedule list show it. every daily, weekdays, weekly (on) or monthly (day); time is wall-clock HH:MM in zone, so it stays the same across daylight saving. cadence_text says it in English for the agent; the browser says it in the person's language from the fields. state active (next_run_at), paused (paused_by person or agent) or paused_after_failures (paused_by failures after three failed runs in a row, or workspace when the workspace is gone). new until the person has opened it.",
@@ -155,6 +173,13 @@
         "created_by": { "$ref": "#/$defs/change" },
         "changed_by": { "$ref": "#/$defs/change" },
         "last_run": { "$ref": "#/$defs/run" },
+        "attention_run": {
+          "description": "In the browser list only, when requested with X-Open-Habitat-Schedule-Attention: 1. Null means no failed run needs acknowledgment; absence means the projection was not requested or is not supported.",
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/run", "required": ["n"], "properties": { "state": { "const": "failed" } } }
+          ]
+        },
         "runs": { "type": "array", "maxItems": 71, "items": { "$ref": "#/$defs/run" } }
       },
       "allOf": [
@@ -166,17 +191,19 @@
       ]
     },
     "personRequest": {
-      "description": "POST /api/v1/schedules/<id>: the person's Aja nyt (run_now), Keskeytä (pause), Jatka (resume), Poista (delete) or having opened it (seen).",
+      "description": "POST /api/v1/schedules/<id>: the person's action. seen only clears the schedule's new marker; acknowledge_run targets exactly one failed run.",
       "type": "object",
       "additionalProperties": false,
       "required": ["action"],
       "properties": {
-        "action": { "enum": ["run_now", "pause", "resume", "delete", "seen", "set_model"] },
-        "model": { "oneOf": [{ "$ref": "#/$defs/modelId" }, { "const": "" }], "description": "Set this schedule's own pair, or use the empty string to inherit. Does not resume the schedule." }
+        "action": { "enum": ["run_now", "pause", "resume", "delete", "seen", "set_model", "acknowledge_run"] },
+        "model": { "oneOf": [{ "$ref": "#/$defs/modelId" }, { "const": "" }], "description": "Set this schedule's own pair, or use the empty string to inherit. Does not resume the schedule." },
+        "run": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
       },
-      "if": { "properties": { "action": { "const": "set_model" } } },
-      "then": { "required": ["model"] },
-      "else": { "not": { "required": ["model"] } }
+      "allOf": [
+        { "if": { "properties": { "action": { "const": "set_model" } } }, "then": { "required": ["model"] }, "else": { "not": { "required": ["model"] } } },
+        { "if": { "properties": { "action": { "const": "acknowledge_run" } } }, "then": { "required": ["run"] }, "else": { "not": { "required": ["run"] } } }
+      ]
     }
   }
 }
