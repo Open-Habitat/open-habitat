@@ -88,6 +88,9 @@ export function useConversationHandoff(
     enabled ||
     current.nextState === "opening" ||
     current.previousState === "opening";
+  // Native turn state can invalidate an offer, not an existing link. When
+  // opted out, a status read must not restart this read (or a transition poll).
+  const offerObservation = enabled ? observation : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly requests a new observation after a browser action.
   useEffect(() => {
     if (!isConversation(id) || !csrf) return;
@@ -103,7 +106,12 @@ export function useConversationHandoff(
         if (!response.ok) return;
         const value = decodeRead(await readJSON(response, 100000), agent);
         if (!controller.signal.aborted)
-          setRead({ id: agent, csrf: binding, observation, data: value });
+          setRead({
+            id: agent,
+            csrf: binding,
+            observation: offerObservation,
+            data: value,
+          });
       } catch {
         // The last successful observation remains, but start rechecks it.
       } finally {
@@ -117,7 +125,7 @@ export function useConversationHandoff(
       clearTimeout(next);
     };
     // revision triggers an immediate read after an action.
-  }, [id, csrf, watching, revision, observation]);
+  }, [id, csrf, watching, revision, offerObservation]);
   return {
     ...current,
     offer:
