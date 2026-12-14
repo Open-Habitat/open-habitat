@@ -1,0 +1,124 @@
+.trial {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  padding-bottom: 76px;
+  box-sizing: border-box;
+  color: var(--ah-ink);
+  background: var(--ah-bg);
+}
+.trial aside,
+.preview {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ah-control-gap);
+  font-size: var(--ah-size-meta);
+  padding: var(--ah-s2);
+  background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line);
+  color: var(--ah-ink-2);
+}
+.trial aside :is(button, select) {
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: var(--ah-s1);
+  min-height: var(--ah-control-row);
+}
+.trial aside button:disabled {
+  color: var(--ah-muted);
+  cursor: default;
+}
+.trial aside button:enabled:hover {
+  color: var(--ah-accent-ink);
+}
+.trial aside option {
+  background: var(--ah-surface);
+}
+.preview {
+  position: fixed;
+  bottom: 76px;
+  inset-inline: 0;
+  border-top: 1px solid var(--ah-line);
+}
+.trial .sc-page {
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scroll-padding: var(--ah-s4);
+}
+.trial .sc-list {
+  container-type: inline-size;
+}
+@container (max-width: 325px) {
+  .trial .sc-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .trial .sc-row-state {
+    justify-self: start;
+  }
+}
+.with-action .sc-row {
+  border-bottom: 0;
+  border-radius: var(--ah-r-md) var(--ah-r-md) 0 0;
+}
+.row-action,
+.run-action {
+  display: flex;
+  align-items: center;
+  gap: var(--ah-control-gap);
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.row-action {
+  flex-wrap: wrap;
+  padding: var(--ah-s1) var(--ah-s3) var(--ah-s3);
+  justify-content: space-between;
+  min-height: var(--ah-control-row);
+  border: 1px solid var(--ah-line);
+  border-top: 0;
+  border-radius: 0 0 var(--ah-r-md) var(--ah-r-md);
+  background: var(--ah-surface);
+}
+.sc-row:hover + .row-action {
+  border-color: var(--ah-line-strong);
+}
+.sc-row[aria-current] + .row-action {
+  border-color: var(--ah-current-line);
+  background: var(--ah-current);
+}
+.with-action .sc-row:focus-visible {
+  position: relative;
+}
+.trial .sc-run-when {
+  font-size: var(--ah-size-meta);
+}
+.run-action {
+  margin: 0 0 var(--ah-s3) calc(22px + var(--ah-s2));
+}
+#receipt {
+  font-size: var(--ah-size-meta);
+  color: var(--ah-ink-2);
+}
+.trial :focus-visible {
+  outline: var(--ah-focus-width) solid var(--ah-focus);
+  outline-offset: var(--ah-focus-offset);
+}
+.trial .sc-run-what strong {
+  color: var(--ah-ink);
+}
+.trial .sc-item > summary {
+  cursor: pointer;
+}
+@media (max-width: 360px) {
+  .trial .sc-run {
+    grid-template-columns: 18px minmax(0, 1fr);
+  }
+  .trial .sc-run-state {
+    grid-column: 2;
+  }
+}
