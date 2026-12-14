@@ -1,11 +1,13 @@
 ---
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: chat:late-turn-actions-shift-open-chat
+lane: conversation-geometry
+preparation: ready
 ---
 
 # Opening a conversation moves the reply twice as changes and branch controls arrive

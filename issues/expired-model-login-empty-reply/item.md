@@ -1,11 +1,13 @@
 ---
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: chat:expired-model-login-empty-reply
+lane: provider-recovery
+preparation: ready
 ---
 
 # Expired model sign-in leaves an empty failed reply without recovery guidance

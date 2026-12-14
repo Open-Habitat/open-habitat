@@ -10,6 +10,7 @@ source_ref: taskfleet:01m9q3mqwskqhmftz25294bpap/observed:snapshot-transport-ret
 originating_run: 01m9q3mqwskqhmftz25294bpap
 originating_run_kind: spinoff
 preparation: ready
+lane: test-reliability
 ---
 
 # Snapshot transport retry case can wait on a pending retry button until timeout

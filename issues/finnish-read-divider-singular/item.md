@@ -2,13 +2,14 @@
 created: 2026-12-14
 updated: 2026-12-14
 type: bug
-status: untriaged
+status: open
 priority: low
 provenance: chat
 source_ref: taskfleet:01m9skrr04jtjb8p1vw9w4k2fn/bug-report:finnish-read-divider-singular
 originating_run: 01m9skrr04jtjb8p1vw9w4k2fn
 originating_run_kind: spinoff
-preparation: pending
+preparation: ready
+lane: unread-navigation
 ---
 
 # Finnish read divider uses the plural for one message

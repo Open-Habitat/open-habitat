@@ -1,8 +1,8 @@
 ---
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-14
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: ai-review
 source_ref: taskfleet:01m9p1vf9jvw1x7nqdkbyaprrz/review-finding:sha1:3b25102496c3404ed29892eedf0bd014f49e3df6
@@ -17,6 +17,8 @@ assessment_outcome: SPIN_OFF
 review_confidence: medium
 review_severity: medium
 review_target: 8b0cb054c..99b09cb8c
+lane: provider-recovery
+preparation: ready
 ---
 
 # A recovered provider attempt leaves a permanent quota notice

@@ -1,12 +1,14 @@
 ---
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 type: feature
 reporter: jari
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: chat:conductor-1213/adopt-runs-row
+lane: worker-adoption
+preparation: ready
 ---
 
 # Adopt another conversation's runs into the bottom row

@@ -1,11 +1,13 @@
 ---
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: chat:archive-restore-controls-oscillate
+lane: conversation-geometry
+preparation: ready
 ---
 
 # Restore controls flash and shift the reply during archive navigation

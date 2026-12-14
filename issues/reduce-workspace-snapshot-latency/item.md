@@ -1,14 +1,16 @@
 ---
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 type: improvement
-status: untriaged
+status: open
 priority: normal
 provenance: other
 provenance_detail: Operational observation during workspace-load triage
 source_ref: taskfleet:01m9q3hta7cd3kxvyfk8ktwjgk/snapshot-latency
 originating_run: 01m9q3hta7cd3kxvyfk8ktwjgk
 originating_run_kind: spinoff
+lane: snapshot-performance
+preparation: ready
 ---
 
 # Reduce the time to read the workspace snapshot on a busy installation

@@ -16,6 +16,7 @@ assessment_outcome: SPIN_OFF
 review_severity: P2
 review_target: web/src/app/useNewSinceAway.ts
 preparation: ready
+lane: unread-navigation
 ---
 
 # Loading older history can strand the unread divider and jump

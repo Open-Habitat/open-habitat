@@ -1,13 +1,15 @@
 ---
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 type: bug
-status: untriaged
+status: open
 priority: normal
 provenance: testing
 source_ref: taskfleet:01m9pvac8j75ynfkevam250xrr/baseline:live-model-proxy-in-daemon-tests
 originating_run: 01m9pvac8j75ynfkevam250xrr
 originating_run_kind: spinoff
+lane: test-reliability
+preparation: ready
 ---
 
 # Synthetic credential tests consult the installed model-key proxy

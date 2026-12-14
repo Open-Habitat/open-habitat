@@ -1,11 +1,13 @@
 ---
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 type: improvement
-status: untriaged
+status: open
 priority: normal
 provenance: chat
 source_ref: chat:editor-header-empty-picker
+lane: editor-picker
+preparation: ready
 ---
 
 # Make files discoverable when opening an empty editor from the conversation header

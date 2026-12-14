@@ -2,13 +2,14 @@
 created: 2026-12-14
 updated: 2026-12-14
 type: bug
-status: untriaged
+status: open
 priority: low
 provenance: chat
 source_ref: taskfleet:01m9sdv3b9wxqk4mttprzmvddb/report:conversation-header-wait-touches-explain
 originating_run: 01m9sdv3b9wxqk4mttprzmvddb
 originating_run_kind: spinoff
-preparation: pending
+preparation: ready
+lane: conversation-geometry
 ---
 
 # Waiting pill touches Explain in the desktop conversation header
