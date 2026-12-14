@@ -3,7 +3,7 @@ created: 2026-12-14
 updated: 2026-12-14
 type: chore
 reporter: runtime-pin-watch
-status: untriaged
+status: open
 priority: normal
 labels:
 - runtime-pin
@@ -11,6 +11,9 @@ labels:
 provenance: other
 provenance_detail: runtime pin watch
 source_ref: runtime-pin:workmux@0.1.287
+lane: runtime-pins
+lane_seq: 81
+preparation: pending
 ---
 
 # Runtime pin: workmux 0.1.287 is available (pinned 0.1.278)
