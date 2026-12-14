@@ -23,6 +23,72 @@ async function accessible(page: Page, include?: string) {
   ).toEqual([]);
 }
 
+test("@draft-model-choice a worktree draft keeps its model until the first message creates it", async ({
+  page,
+}) => {
+  await page.goto("/workspaces");
+  await page.getByTestId("github-sign-in").click();
+  await page.getByRole("link").and(page.locator('a[href*="code=42"]')).click();
+  const workspace = page
+    .getByRole("navigation")
+    .getByTestId("workspace-aurinkokello");
+  const newWorktree = page.locator("main").getByTestId("new-worktree");
+  await workspace.click();
+  await newWorktree.click();
+  await expect(page).toHaveURL(/conversation=new-worktree/);
+  const picker = page.getByTestId("composer-model-picker");
+  const menu = page.getByTestId("composer-model-menu");
+  await picker.click();
+  await menu.getByTestId("model-openai-codex-gpt-6-nova").check();
+  await menu.getByTestId("segment-high").click();
+  await page.keyboard.press("Escape");
+  const draftURL = page.url();
+  const draft = page.getByTestId("message-input");
+  await expect(draft).toHaveValue("");
+  await workspace.click();
+  await page.goBack();
+  await expect(page).toHaveURL(draftURL);
+  await expect(draft).toHaveValue("");
+  await expect(picker).toHaveAttribute("data-model", "openai-codex/gpt-6-nova");
+  await expect(picker).toHaveAttribute("data-thinking", "high");
+
+  const created = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/api/v1/conversations",
+  );
+  await draft.fill("Use the worktree draft model");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  const response = await created;
+  const choice = {
+    provider: "openai-codex",
+    model: "gpt-6-nova",
+    thinking: "high",
+  };
+  expect(response.request().postDataJSON()).toMatchObject({
+    ...choice,
+    new_worktree: { name: "use-the-worktree-draft" },
+  });
+  expect(await response.json()).toMatchObject({ startup_choice: choice });
+  await expect(page).toHaveURL(/conversation=pi:/);
+  await expect(page.locator(".ah-agent-header .ah-set-chip")).toHaveAttribute(
+    "data-model",
+    /(?:^|\/)gpt-6-nova$/,
+  );
+
+  await workspace.click();
+  await newWorktree.click();
+  await expect(page).toHaveURL(draftURL);
+  await expect(picker).toBeVisible();
+  await expect(picker).not.toHaveAttribute(
+    "data-model",
+    "openai-codex/gpt-6-nova",
+  );
+});
+
 test("@worktree-agent @a11y create, converse, ask to merge and see it merged", async ({
   page,
 }) => {
@@ -69,8 +135,12 @@ test("@worktree-agent @a11y create, converse, ask to merge and see it merged", a
     "4",
   );
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(main.locator(".ah-composer")).toContainText("gpt-6-astra");
-  await expect(main.locator(".ah-composer")).toContainText("medium");
+  const picker = main.getByTestId("composer-model-picker");
+  await expect(picker).toHaveAttribute(
+    "data-model",
+    "openai-codex/gpt-6-astra",
+  );
+  await expect(picker).toHaveAttribute("data-thinking", "medium");
   for (const theme of ["light", "dark"]) {
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;

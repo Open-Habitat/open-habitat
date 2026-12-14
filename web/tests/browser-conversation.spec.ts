@@ -3816,6 +3816,69 @@ test("@browser-conversation explicit new-conversation choice leaves native defau
   expect(page.url()).toBe(originalURL);
 });
 
+test("@draft-model-choice an empty conversation keeps its model through a visit to another conversation", async ({
+  page,
+}) => {
+  await open(page);
+  const start = page.getByTestId(/^(new-conversation|conversation-start)$/);
+  const workspace = page
+    .getByRole("navigation")
+    .getByTestId("workspace-ordinary-dir");
+  const picker = page.getByTestId("composer-model-picker");
+  const menu = page.getByTestId("composer-model-menu");
+  const input = page.getByTestId("message-input");
+  const create = async () => {
+    await start.click();
+    await expect(page).toHaveURL(/\?conversation=pi:/);
+    await expect(picker).toBeVisible();
+  };
+  await create();
+  const original = page.url();
+  await picker.click();
+  await menu.getByTestId("model-openai-codex-gpt-6-nova").check();
+  await menu.getByTestId("segment-high").click();
+  await page.keyboard.press("Escape");
+  const choice = {
+    provider: "openai-codex",
+    model: "gpt-6-nova",
+    thinking: "high",
+  };
+  const expectChoice = async () => {
+    await expect(picker).toHaveAttribute(
+      "data-model",
+      "openai-codex/gpt-6-nova",
+    );
+    await expect(picker).toHaveAttribute("data-thinking", "high");
+  };
+  await expectChoice();
+  await expect(input).toHaveValue("");
+  await workspace.click();
+  await create();
+  expect(page.url()).not.toBe(original);
+  await expect(picker).not.toHaveAttribute(
+    "data-model",
+    "openai-codex/gpt-6-nova",
+  );
+  await page.goBack(); // workspace
+  await page.goBack(); // the selected draft, without reloading the document
+  await expect(page).toHaveURL(original);
+  await expect(input).toHaveValue("");
+  await expectChoice();
+  const posted = page.waitForRequest(
+    (request) => request.method() === "POST" && request.url().endsWith("/send"),
+  );
+  await input.fill("First message with the chosen model");
+  await page
+    .getByTestId("send")
+    .and(page.locator('[data-mode="send"]'))
+    .click();
+  expect((await posted).postDataJSON()).toMatchObject({ first_choice: choice });
+  await expect(picker).toHaveCount(0);
+  const chip = page.getByTestId("conversation-model");
+  await expect(chip).toHaveAttribute("data-model", /(?:^|\/)gpt-6-nova$/);
+  await expect(chip).toHaveAttribute("data-thinking", "high");
+});
+
 test("@model-controls an empty session keeps Pi's actual model when its global default changes", async ({
   page,
 }) => {

@@ -245,7 +245,7 @@ import {
   useCreation,
 } from "./PendingConversation";
 import { PiModelList } from "./PiModelList";
-import { type Choice, PiModelSelector } from "./PiModelSelector";
+import { PiModelSelector } from "./PiModelSelector";
 import { shortModel, usePiModels } from "./PiModels";
 import { PiQuestion } from "./PiQuestion";
 import { usePermissionQuestion } from "./permissionQuestion";
@@ -273,6 +273,7 @@ import type { Agent, Snapshot, Workspace } from "./snapshot";
 import { TurnChangesRoot } from "./TurnChangesSource";
 import { useTurnIdentity } from "./turnIdentity";
 import { historyCardDelay, useConversation } from "./useConversation";
+import { draftModelKey, useDraftModelChoice } from "./useDraftModelChoice";
 import { useNewSinceAway } from "./useNewSinceAway";
 import {
   giveOpeningToReader,
@@ -634,10 +635,18 @@ function BrowserConversationContent({
   const nativeSettings = latestSettings(entries);
   const openMachines = useOpenMachines();
   const [modelExpanded, setModelExpanded] = useState(false);
-  const [modelChoice, setModelChoice] = useState<Choice>();
+  const modelDraft = id ?? (creation?.worktree ? "new-worktree" : undefined);
+  const [draftChoice, setModelChoice] = useDraftModelChoice(
+    modelDraft && draftModelKey(identity, workspace.workspace_id, modelDraft),
+  );
   const [modelBlocked, setModelBlocked] = useState(false);
   const { data: models } = usePiModels();
-  const emptyConversation = !entries.some((e) => e.kind === "user");
+  const emptyConversation = !next && !entries.some((e) => e.kind === "user");
+  const modelChoice = emptyConversation ? draftChoice : undefined;
+  useEffect(() => {
+    // Once native history contains a message, the draft intent is spent.
+    if (!emptyConversation && draftChoice) setModelChoice(undefined);
+  }, [emptyConversation, draftChoice, setModelChoice]);
   const canChooseFirstModel =
     emptyConversation && !current?.command_id && !busy && !ambiguous;
   const preferences = useSessionPreferences();
@@ -646,7 +655,7 @@ function BrowserConversationContent({
     : undefined;
   const modelText = useText(workspaceModelText);
   const selectedModel =
-    (emptyConversation && modelChoice
+    (modelChoice
       ? `${modelChoice.provider ?? "openai-codex"}/${modelChoice.model}`
       : undefined) ??
     nativeSettings.model ??
@@ -655,15 +664,15 @@ function BrowserConversationContent({
       : undefined) ??
     (workspaceModel
       ? `${workspaceModel.provider}/${workspaceModel.model}`
+      : undefined) ??
+    (!id && models?.default_model
+      ? `${models.default_provider ?? "openai-codex"}/${models.default_model}`
       : undefined);
   const selectedProvider = providerPrefix.exec(selectedModel ?? "")?.[1];
   const chatOnly = models?.routes?.some(
     (r) => r.provider === selectedProvider && r.interactive_only,
   );
-  const displayModel =
-    shortModel(
-      selectedModel ?? (!id ? (models?.default_model ?? undefined) : undefined),
-    ) ?? txt.modelUnknown;
+  const displayModel = shortModel(selectedModel) ?? txt.modelUnknown;
   const contextState = contextUsage({
     entries,
     fragments: live?.fragments,
@@ -719,15 +728,13 @@ function BrowserConversationContent({
     contextWasOpen.current = contextOpen;
   }, [contextOpen]);
   const selectedThinking =
-    (emptyConversation ? modelChoice?.thinking : undefined) ??
+    modelChoice?.thinking ??
     nativeSettings.thinking ??
     current?.startup_choice?.thinking ??
     workspaceModel?.thinking ??
     (!id ? models?.default_thinking : undefined);
-  // Choices are transient intents, never preferences shared across workspaces.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: route change resets local picker state.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the picker's UI resets on route change, not the draft choice.
   useEffect(() => {
-    setModelChoice(undefined);
     setModelBlocked(false);
     setModelExpanded(false);
   }, [workspace.workspace_id, id]);
@@ -2968,22 +2975,62 @@ function BrowserConversationContent({
     />
   );
   const commitModelOnClose = useRef<(() => void) | null>(null);
+  const modelPicker = (
+    <ComposerModelPicker
+      key={modelDraft}
+      model={selectedModel}
+      thinking={selectedThinking}
+      models={models?.models}
+      chatOnly={chatOnly}
+      commitOnClose={commitModelOnClose}
+    >
+      {(close) => (
+        <PiModelList
+          csrf={csrf}
+          conversation
+          onBlocked={setModelBlocked}
+          current={selectedModel}
+          currentThinking={selectedThinking}
+          sourceLabel={
+            modelChoice
+              ? undefined
+              : current?.startup_choice?.source === "goal"
+                ? modelText.goalSource
+                : workspaceModel ||
+                    current?.startup_choice?.source === "workspace"
+                  ? modelText.source
+                  : undefined
+          }
+          commitOnClose={commitModelOnClose}
+          onClose={close}
+          onChoice={setModelChoice}
+        />
+      )}
+    </ComposerModelPicker>
+  );
+  const creationBlocked =
+    creation &&
+    (creationBlock(creation) ||
+      (modelBlocked ? txt.chooseOtherModel : undefined));
   const composer: ComponentProps<typeof Composer> =
     creating && creation
       ? {
           csrf,
           speech,
           onDictating: creation.onDictating,
-          modelPicker: (
-            <span
-              className={`md-pill ${controlClassName({ size: "inline", presentation: "pill" })}`}
-              aria-disabled="true"
-            >
-              {displayModel}
-              {factSeparator()}
-              {selectedThinking ?? txt.agent}
-            </span>
-          ),
+          modelPicker:
+            creation.worktree?.onFirstMessage && csrf ? (
+              modelPicker
+            ) : (
+              <span
+                className={`md-pill ${controlClassName({ size: "inline", presentation: "pill" })}`}
+                aria-disabled="true"
+              >
+                {displayModel}
+                {factSeparator()}
+                {selectedThinking ?? txt.agent}
+              </span>
+            ),
           value: draft,
           goals,
           preparedPlaceholder,
@@ -2992,15 +3039,15 @@ function BrowserConversationContent({
           activity: "idle",
           selectedWorkingMode: "follow_up",
           editorAvailability: { state: "enabled" },
-          availability: creationBlock(creation)
-            ? { state: "disabled", reason: creationBlock(creation) ?? "" }
+          availability: creationBlocked
+            ? { state: "disabled", reason: creationBlocked }
             : { state: "enabled" },
           onSendNow: (text = draft) => {
-            if (!text.trim() || creationBlock(creation)) return;
+            if (!text.trim() || creationBlocked) return;
             const first = !held.waiting.length;
             sendHeld(text);
             creationView.setNotice("");
-            if (first) creation.worktree?.onFirstMessage?.(text);
+            if (first) creation.worktree?.onFirstMessage?.(text, modelChoice);
           },
           onSteer: () => {},
           onFollowUp: () => {},
@@ -3015,41 +3062,7 @@ function BrowserConversationContent({
           speech,
           modelPicker:
             canChooseFirstModel && controlled ? (
-              <ComposerModelPicker
-                key={id}
-                model={selectedModel}
-                thinking={selectedThinking}
-                models={models?.models}
-                chatOnly={chatOnly}
-                commitOnClose={commitModelOnClose}
-              >
-                {(close) => (
-                  <PiModelList
-                    csrf={csrf}
-                    conversation
-                    onBlocked={setModelBlocked}
-                    current={selectedModel}
-                    currentThinking={selectedThinking}
-                    sourceLabel={
-                      modelChoice
-                        ? undefined
-                        : current?.startup_choice?.source === "goal"
-                          ? modelText.goalSource
-                          : (
-                                !id
-                                  ? !!workspaceModel
-                                  : current?.startup_choice?.source ===
-                                    "workspace"
-                              )
-                            ? modelText.source
-                            : undefined
-                    }
-                    commitOnClose={commitModelOnClose}
-                    onClose={close}
-                    onChoice={setModelChoice}
-                  />
-                )}
-              </ComposerModelPicker>
+              modelPicker
             ) : !controlled ? (
               <span
                 className={`md-pill ${controlClassName({ size: "inline", presentation: "pill" })}`}
@@ -3741,7 +3754,7 @@ function BrowserConversationContent({
                             }
                             onGiveBack={creationView.giveBack}
                             onSend={(text) => {
-                              if (creationBlock(creation)) return false;
+                              if (creationBlocked) return false;
                               composer.onSendNow?.(text);
                               return true;
                             }}

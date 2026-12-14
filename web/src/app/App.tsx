@@ -242,6 +242,7 @@ import {
 } from "./store";
 import { TrashNotice } from "./TrashNotice";
 import { onTransportFailure } from "./transportFailure";
+import { draftModelKey, writeDraftModelChoice } from "./useDraftModelChoice";
 import { ViewHost } from "./ViewHost";
 import { resetViewLinks } from "./viewLinks";
 import type { DeletionOutcome } from "./WorkspaceDeletion";
@@ -2246,6 +2247,13 @@ export function App() {
       currentIdentity.current === person &&
       identityGeneration.current === version;
     const uncertainKey = `nah:${person}:uncertain:${workspaceId}`;
+    const modelKey =
+      person && newWorktree !== undefined
+        ? draftModelKey(person, workspaceId, "new-worktree")
+        : undefined;
+    // Hand the choice over with the create request. Even if its reply is lost,
+    // a later draft must not reuse it. Only a definite refusal gives it back.
+    if (modelKey) writeDraftModelChoice(modelKey);
     setRailStartError("");
     // Trying again after a refusal at the limit is counted for its card.
     setCreationViews((old) => ({
@@ -2306,6 +2314,8 @@ export function App() {
           // A definite refusal (such as 429 capacity) created nothing: say
           // why and leave + usable. Only a lost reply or 5xx is uncertain.
           const refusal = error instanceof WriteRefused;
+          if (refusal && modelKey && choice)
+            writeDraftModelChoice(modelKey, choice);
           const message = refusal
             ? t.app.createRefused(refusalReason(error.code, error.status))
             : sessionStorage.getItem(uncertainKey)
@@ -2620,6 +2630,8 @@ export function App() {
     });
     for (const key of Object.values(creationKeys(identity ?? "", ws)))
       sessionStorage.removeItem(key);
+    if (identity && creationViews[ws].route === "new-worktree")
+      writeDraftModelChoice(draftModelKey(identity, ws, "new-worktree"));
     setGuide(creationGuideOwner(identity ?? "", ws), undefined);
     // A link's message closes with the creation it came for, not the next +.
     setLinkArrival(creationGuideOwner(identity ?? "", ws), {});
@@ -3604,12 +3616,8 @@ export function App() {
                           ? createReason(ws) || undefined
                           : undefined,
                         onFirstMessage: firstMessage
-                          ? (text) =>
-                              startFromHome(
-                                ws,
-                                undefined,
-                                worktreeNameFrom(text),
-                              )
+                          ? (text, choice) =>
+                              startFromHome(ws, choice, worktreeNameFrom(text))
                           : undefined,
                       }
                     : undefined,

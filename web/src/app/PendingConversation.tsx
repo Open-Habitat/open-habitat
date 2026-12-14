@@ -13,6 +13,7 @@ import { CapacityCard } from "./CapacityCard";
 import type { StartPage } from "./composerReads";
 import { guideOpensItself, prepareField, setGuide } from "./goalGuide";
 import type { WaitingView } from "./heldMessages";
+import type { Choice } from "./PiModelSelector";
 import { StartPageRead } from "./StartPageRead";
 import type { Snapshot, Workspace } from "./snapshot";
 
@@ -47,7 +48,7 @@ export type Creation = {
     base?: string;
     dirty?: number;
     blocked?: string;
-    onFirstMessage?: (text: string) => void;
+    onFirstMessage?: (text: string, choice?: Choice) => void;
   };
   /** A dictation is under way: the created conversation waits for it. */
   onDictating?: (active: boolean) => void;
