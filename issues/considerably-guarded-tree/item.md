@@ -2,7 +2,7 @@
 created: 2026-12-13
 updated: 2026-12-14
 type: feature
-status: open
+status: done
 priority: normal
 provenance: chat
 source_ref: chat:conductor-1213/agent-set-title-1
@@ -11,6 +11,8 @@ originating_run_kind: technical-decision
 lane: agent-titles
 lane_seq: 1
 preparation: ready
+closed: 2026-12-14
+closed_by: implementation
 ---
 
 # agent title set command with a native source record so a person's rename wins
@@ -30,3 +32,9 @@ Implements ADR 0047 (docs/decisions/adr-0047-agent-sets-own-title.md), part 1: t
 ### 2026-12-14T09:22:17Z · @maintainer
 
 Implement ADR 0047 as a per-person, default-off experiment. When on, agent naming replaces the generator and button. When off, retain existing behaviour. Defer permanent removal until graduation; never overwrite a personal title.
+
+## Resolution
+
+### 2026-12-14T09:49:35Z · @implementation
+
+Implemented current-launch title set behind the default-off agent-titles switch. Synthetic tests exercise the real pinned Pi writer without provider access: same-key retry/conflict, stale launch, exact-entry protection against an identical terminal/native rename across restart and toggle, and persistence of both live and settled personal renames. The own-user socket and CLI validation and the race-enabled title tests pass.

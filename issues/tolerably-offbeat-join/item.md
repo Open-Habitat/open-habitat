@@ -26,3 +26,9 @@ Remove the "Luo uusi otsikko"/"Make a new title" header action (`retitle` in Nav
 ### 2026-12-14T09:22:17Z · @maintainer
 
 Implement ADR 0047 as a per-person, default-off experiment. When on, agent naming replaces the generator and button. When off, retain existing behaviour. Defer permanent removal until graduation; never overwrite a personal title.
+
+## Comments
+
+### 2026-12-14T09:49:36Z · @implementation
+
+The experiment now blocks both legacy generation routes, cancels and fences in-flight jobs through off/on/off, and leaves the first-message fallback and personal rename intact. The browser test checked the per-account switch and persistence; the header shortcut was already absent after the header redesign. Disabled accounts retain legacy generation. Permanent helper, retry, legacy CLI/route and model-rule removal waits for a separate graduation decision; this is not that cutover.

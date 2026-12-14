@@ -26,3 +26,9 @@ Add to `internal/daemon/host-context.md` (the environment guide) and `internal/c
 ### 2026-12-14T09:22:17Z · @maintainer
 
 Implement ADR 0047 as a per-person, default-off experiment. When on, agent naming replaces the generator and button. When off, retain existing behaviour. Defer permanent removal until graduation; never overwrite a personal title.
+
+## Comments
+
+### 2026-12-14T09:49:36Z · @implementation
+
+The opt-in launch prompt and agent skill now teach a short first-reply title, topic-shift retitling, title_given, and the explicit personal rename path. Synthetic tests checked prompt selection and native command behavior. An already-running agent gets the prompt after stop/resume. Still open: measure unprompted naming and wording on real conversation models with the switch enabled; no real providers or accounts were used in implementation.
