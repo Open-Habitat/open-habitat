@@ -1,0 +1,3 @@
+The lab test collects the initial conversation IDs in the workspace's main grid with a retrying assertion, adds the confirmed creation ID, and checks the same sorted list after rename, hide, undo and restore. It checks successful visibility responses and reloads in both states, so an optimistic update cannot stand in for a persisted write.
+
+The targeted lab case passed four repeats per seed with two Chromium workers and 0–60 ms fixture reply jitter (`OH_REPLY_SEED=1201`, `1202`, `1203`; `OH_REPLY_DELAY_MS=60`), under the browser suite lock. Scoped Biome checks and web TypeScript checking passed. This is host-backed synthetic evidence, not the full gate.

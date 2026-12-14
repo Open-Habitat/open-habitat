@@ -2,7 +2,7 @@
 created: 2026-12-13
 updated: 2026-12-14
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: observed while verifying release browser-gate fixes
@@ -11,6 +11,7 @@ originating_run: 01m9q3mqwskqhmftz25294bpap
 originating_run_kind: spinoff
 preparation: ready
 lane: test-reliability
+closed: 2026-12-14
 ---
 
 # Snapshot transport retry case can wait on a pending retry button until timeout

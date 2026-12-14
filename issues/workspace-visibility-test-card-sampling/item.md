@@ -2,7 +2,7 @@
 created: 2026-12-13
 updated: 2026-12-14
 type: bug
-status: open
+status: fixed
 priority: normal
 provenance: other
 provenance_detail: Clean release gate
@@ -11,6 +11,7 @@ originating_run: 01m9rc9gt2sj2dr6da411a40q8
 originating_run_kind: spinoff
 lane: test-reliability
 preparation: ready
+closed: 2026-12-14
 ---
 
 # Workspace visibility test samples the conversation grid before it settles
