@@ -185,9 +185,17 @@ for (const administrator of [true, false]) {
     page,
   }) => {
     await signIn(page, administrator ? 0 : 1);
-    const server = page.waitForResponse("**/api/v1/server");
+    // Use the signed-in cookies without borrowing a response from an app
+    // bootstrap fetch, which can be aborted even after its headers arrive.
+    const server = await page.request.get("/api/v1/server");
+    await expect(server).toBeOK();
+    expect(await server.json()).toMatchObject({ administrator });
+
     await page.goto("/settings");
-    expect(await (await server).json()).toMatchObject({ administrator });
+    // Settings renders the version from the same read that sets its role.
+    await expect(page.getByTestId("version-value")).toHaveText(
+      "0.0.0-lab (0000000)",
+    );
 
     await field(page).fill("handoff");
     await expect(option(page, "row-conversation-handoff")).toBeVisible();
