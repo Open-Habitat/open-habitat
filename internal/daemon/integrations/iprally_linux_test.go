@@ -140,13 +140,17 @@ func TestIPRallySignInConfiguresThePersonsOwnPi(t *testing.T) {
 		Servers map[string]struct {
 			URL   string `json:"url"`
 			OAuth struct {
-				Scope string `json:"scope"`
+				Scope              string `json:"scope"`
+				ClientRegistration string `json:"clientRegistration"`
 			} `json:"oauth"`
 		} `json:"mcpServers"`
 	}
 	data, _ := os.ReadFile(config)
-	if json.Unmarshal(data, &root) != nil || root.Servers[iprallyServer].URL != iprallyURL || root.Servers[iprallyServer].OAuth.Scope != iprallyScopes {
+	if json.Unmarshal(data, &root) != nil || root.Servers[iprallyServer].URL != iprallyURL {
 		t.Fatal(string(data))
+	}
+	if oauth := root.Servers[iprallyServer].OAuth; oauth.Scope != iprallyScopes || oauth.ClientRegistration != "dcr" {
+		t.Fatal(oauth)
 	}
 	ip := iprallyEntry
 	if accounts, err := ip.Accounts(env); err != nil || len(accounts) != 1 || accounts[0] != iprallyServer {
@@ -306,6 +310,61 @@ func TestIPRallyRelaysOnlyItsOwnAuthorizationHost(t *testing.T) {
 	// The abandoned new connection leaves no entry behind.
 	if accounts, _ := iprallyEntry.Accounts(env); len(accounts) != 0 {
 		t.Fatal(accounts)
+	}
+}
+
+func TestIPRallyRegistrationPreservesNativeSettingsAndState(t *testing.T) {
+	for _, tc := range []struct {
+		name, entryExtra, oauth, state string
+		migrate                        bool
+	}{
+		{"old default, no state", "", `{"scope":"offline_access"}`, "", true},
+		{"old default, abandoned sign-in", "", `{"scope":"offline_access"}`, `{"codeVerifier":"pending","oauthState":"old"}`, true},
+		{"old default, existing tokens", "", `{"scope":"offline_access"}`, `{"tokens":{"access_token":"synthetic","refresh_token":"synthetic-refresh"}}`, false},
+		{"explicit registration", "", `{"scope":"offline_access","clientRegistration":"auto"}`, "", false},
+		{"explicit credentials and callback", "", `{"clientId":"synthetic","clientSecret":"synthetic","callbackPort":49151}`, "", false},
+		{"explicit scope", "", `{"scope":"example offline_access"}`, "", false},
+		{"custom server settings", `,"transport":"streamable-http"`, `{"scope":"offline_access"}`, "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := Env{Home: newHome(t)}
+			dir := filepath.Join(env.Home, ".pi", "agent")
+			if err := os.MkdirAll(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			config := `{"mcpServers":{"` + iprallyServer + `":{"url":"` + iprallyURL + `","oauth":` + tc.oauth + tc.entryExtra + `},"other":{"url":"https://mcp.example.test/mcp"}},"extra":true}`
+			state := `{"other-key":{"tokens":{"access_token":"unrelated"}}`
+			if tc.state != "" {
+				state += `,"` + iprallyMCP.credentialKey(iprallyServer) + `":` + tc.state
+			}
+			state += `}`
+			configPath, statePath := filepath.Join(dir, "mcp.json"), filepath.Join(dir, "mcp-auth.json")
+			for path, content := range map[string]string{configPath: config, statePath: state} {
+				if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got, created, _, err := iprallyMCP.configure(context.Background(), env, iprallyServer, ""); err != nil || created || got != iprallyServer {
+				t.Fatal(got, created, err)
+			}
+			if after, err := os.ReadFile(statePath); err != nil || string(after) != state {
+				t.Fatal("configure wrote native credentials", err)
+			}
+			if !tc.migrate {
+				if after, err := os.ReadFile(configPath); err != nil || string(after) != config {
+					t.Fatal("configure changed existing settings", err)
+				}
+				return
+			}
+			root, servers, err := iprallyMCP.config(env)
+			if err != nil || string(root["extra"]) != "true" || !json.Valid(servers["other"]) || !strings.Contains(string(servers["other"]), "https://mcp.example.test/mcp") {
+				t.Fatal("configure lost unrelated settings", err)
+			}
+			var entry struct{ OAuth map[string]string }
+			if err := json.Unmarshal(servers[iprallyServer], &entry); err != nil || entry.OAuth["clientRegistration"] != "dcr" || entry.OAuth["scope"] != iprallyScopes {
+				t.Fatal("legacy default was not migrated", err)
+			}
+		})
 	}
 }
 

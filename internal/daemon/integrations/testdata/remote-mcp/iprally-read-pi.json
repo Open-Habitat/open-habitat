@@ -2,6 +2,7 @@
   "mcpServers": {
     "open_habitat_iprally": {
       "oauth": {
+        "clientRegistration": "dcr",
         "scope": "offline_access"
       },
       "url": "https://mcp.iprally.com/mcp"

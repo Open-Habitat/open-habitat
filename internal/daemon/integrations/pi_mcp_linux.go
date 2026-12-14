@@ -245,10 +245,11 @@ func (m *piMCP) configure(ctx context.Context, env Env, address string, level Le
 			return "", false, false, err
 		}
 	}
-	named, legacy, err := m.credentialKeys(env, server)
-	if err != nil || legacy {
+	states, err := m.states(env)
+	if err != nil || states[m.url] != nil {
 		return "", false, false, ToolFailed
 	}
+	state, named := states[m.credentialKey(server)]
 	scope := m.read
 	if level == LevelFull && m.write != "" {
 		scope = m.write
@@ -280,10 +281,20 @@ func (m *piMCP) configure(ctx context.Context, env Env, address string, level Le
 	if oauth == nil {
 		oauth = map[string]json.RawMessage{}
 	}
+	created := servers[server] == nil
+	// IPRally advertises metadata clients but may refuse Pi's document at
+	// sign-in. Opt into registration for our defaults only. Leave explicit
+	// settings and issued tokens alone: Pi ties tokens to the original client.
+	if m.provider == IPRally {
+		if created || level == "" && len(entry) == 2 && len(oauth) == 1 && scope == m.read && piMCPWithoutTokens(state) {
+			oauth["clientRegistration"] = json.RawMessage(`"dcr"`)
+		} else if level == "" {
+			return server, false, named, ctx.Err()
+		}
+	}
 	oauth["scope"], _ = json.Marshal(scope)
 	entry["url"], _ = json.Marshal(m.url)
 	entry["oauth"], _ = json.Marshal(oauth)
-	created := servers[server] == nil
 	servers[server], _ = json.Marshal(entry)
 	root["mcpServers"], _ = json.Marshal(servers)
 	data, _ := json.MarshalIndent(root, "", "  ")
@@ -301,6 +312,14 @@ func (m *piMCP) configure(ctx context.Context, env Env, address string, level Le
 		return "", false, false, ToolFailed
 	}
 	return server, created, named, nil
+}
+
+// Pi does not persist clientInformation for a metadata document. An
+// abandoned attempt may still have state and a PKCE verifier; Pi replaces
+// those on the next sign-in, so there is no need to log out or edit the store.
+func piMCPWithoutTokens(state json.RawMessage) bool {
+	var fields map[string]json.RawMessage
+	return state == nil || json.Unmarshal(state, &fields) == nil && fields != nil && fields["tokens"] == nil
 }
 
 // Alternative authentication cannot be represented by Pi's OAuth store.
@@ -389,10 +408,12 @@ func (m *piMCP) credentialKeys(env Env, server string) (bool, bool, error) {
 	if err != nil || states == nil {
 		return false, false, err
 	}
-	_, named := states["mcp__"+server+"|"+m.url]
+	_, named := states[m.credentialKey(server)]
 	_, legacy := states[m.url]
 	return named, legacy, nil
 }
+
+func (m *piMCP) credentialKey(server string) string { return "mcp__" + server + "|" + m.url }
 
 // states is Pi's mcp-auth.json, nil when there is none.
 func (m *piMCP) states(env Env) (map[string]json.RawMessage, error) {
